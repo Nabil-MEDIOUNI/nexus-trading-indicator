@@ -1,0 +1,9 @@
+repos:
+  - repo: local
+    hooks:
+      - id: validate-pine
+        name: Pine Script Validator
+        entry: bash scripts/validate-pine.sh
+        language: system
+        files: '\.pine$'
+        pass_filenames: false

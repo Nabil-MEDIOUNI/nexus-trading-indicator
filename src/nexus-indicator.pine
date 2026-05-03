@@ -1,0 +1,2047 @@
+// ============================================================================
+// NEXUS TRADING INDICATOR - Unified SMC Trading System
+// ============================================================================
+// Version: 1.0.0
+// Modules: Market Structure, EMA Trend Bias, Smart Money Zones, Liquidity Sweeps,
+//          Sessions, Candlestick Patterns, Trade Readiness Table
+// ============================================================================
+
+//@version=6
+indicator("Nexus Trading Indicator", shorttitle="NEXUS", overlay=true, max_lines_count=500, max_labels_count=500, max_boxes_count=500)
+
+// ============================================================================
+//                          GLOBAL SETTINGS
+// ============================================================================
+
+show_market_structure = input.bool(true, "Swing Structure", group="Global Settings", tooltip="the swing path and HH/HL/LH/LL labels.")
+show_choch_bos        = input.bool(true, "CHoCH / BOS", group="Global Settings", tooltip="confirmed structure break labels. CHoCH marks a character change; BOS marks continuation.")
+show_smc              = input.bool(true, "HTF Levels & Swing Strength", group="Global Settings", tooltip="previous Daily/Weekly levels, equal highs/lows, and strong or weak swing labels.")
+show_ema              = input.bool(true, "EMA Trend Bias", group="Global Settings", tooltip="the 50/100/200 EMAs used for trend context and directional bias.")
+show_smart_money_zones = input.bool(true, "Smart Money Zones", group="Global Settings", tooltip="order blocks, fair value gaps, and premium/equilibrium/discount zones.")
+show_liq              = input.bool(true, "Liquidity Sweeps", group="Global Settings", tooltip="swing high/low liquidity areas where price may sweep resting stops.")
+show_sessions         = input.bool(true, "Session Markers", group="Global Settings", tooltip="New York, London, and Asia session markers.")
+show_candle_patterns  = input.bool(true, "Candlestick Patterns", group="Global Settings", tooltip="common reversal and continuation candlestick pattern labels.")
+show_confluence_table = input.bool(true, "Trade Readiness Table", group="Global Settings", tooltip="the checklist that explains whether a trade is ready or still waiting.")
+
+// ============================================================================
+//                        SHARED CONSTANTS
+// ============================================================================
+
+BULLISH = 1
+BEARISH = -1
+BULLISH_LEG = 1
+BEARISH_LEG = 0
+
+// --- Colors ---
+COLOR_BULL        = #22ab94
+COLOR_BEAR        = #f7525f
+COLOR_NEUTRAL     = #878b94
+COLOR_TRANSPARENT = color.new(color.white, 100)
+COLOR_TABLE_BG    = #1e222d  // Dark table background - works on both themes
+COLOR_TABLE_SECTION = #2a2e39
+COLOR_TABLE_BORDER = #363a45  // Subtle border color
+COLOR_DISCOUNT    = #79c1f1
+COLOR_PREMIUM     = #f19579
+GREEN             = #089981
+RED               = #F23645
+GRAY              = #878b94
+MONO_BULLISH      = #b2b5be
+MONO_BEARISH      = #5d606b
+
+HISTORICAL        = "Historical"
+PRESENT           = "Present"
+COLORED           = "Colored"
+MONOCHROME        = "Monochrome"
+ATR               = "Atr"
+RANGE             = "Cumulative Mean Range"
+CLOSE             = "Close"
+HIGHLOW           = "High/Low"
+
+SMART_GROUP       = "Smart Money Zones"
+SWING_GROUP       = "Smart Money Zones"
+BLOCKS_GROUP      = "Smart Money Zones"
+GAPS_GROUP        = "Smart Money Zones"
+GAPS_STYLE_GROUP  = "Smart Money Zones"
+ZONES_GROUP       = "Smart Money Zones"
+
+// --- Magic Numbers ---
+SMC_MAX_ARRAY_SIZE = 10000 // Max bars stored for MTF level calculations
+SES_ATR_PERIOD     = 14    // ATR period for session overlap detection
+SES_OVERLAP_MULT   = 0.3   // ATR multiplier for session overlap threshold
+SMC_ATR_PERIOD     = 200   // ATR period for swing measurement and zone scaling
+SMC_MTF_LINE_EXT   = 20    // Multiplier for extending MTF level lines forward
+
+// ============================================================================
+//                        DETAILED SETTINGS
+// ============================================================================
+
+// Settings groups appear in TradingView in the order their first input appears.
+// Keep this block sorted to mirror Global Settings.
+
+// --- Market Structure ---
+ms_zigzag_len = input.int(10, "Swing Pivot Lookback", minval=1, maxval=50, group="Market Structure", tooltip="Number of bars used to confirm each swing high or swing low.")
+ms_source     = input.string("Wick", "Swing Price Source", options=["Wick", "Body"], group="Market Structure", tooltip="Use candle wicks or candle bodies when finding swing pivots.")
+ms_lineColor  = input.color(#000000, "Swing Line Color", inline="ms_col", group="Market Structure")
+ms_lineWidth  = input.int(2, "Swing Line Width", minval=1, maxval=5, inline="ms_line", group="Market Structure", tooltip="Thickness of the swing structure path.")
+ms_labelSize  = input.string("Small", "Swing Label Size", options=["Tiny", "Small", "Normal", "Large"], inline="ms_line", group="Market Structure", tooltip="Size of HH, HL, LH, and LL labels.")
+
+smc_show_hl        = input.bool(true, "Show Strong / Weak Highs & Lows", group="Market Structure", tooltip="Label the current swing high and low as strong or weak based on structure direction.")
+smc_hl_bull_color  = input.color(#000000, "Strong Low Color", inline="hl_col", group="Market Structure")
+smc_hl_bear_color  = input.color(#000000, "Strong High Color", inline="hl_col", group="Market Structure")
+smc_show_eqhl      = input.bool(true, "Show Equal Highs & Lows", group="Market Structure", tooltip="Detect consecutive swing highs or lows that form around the same price.")
+smc_eqhl_len       = input.int(3, "Equal High/Low Confirmation", minval=1, group="Market Structure", tooltip="Number of bars used to confirm an equal high or equal low.")
+smc_eqhl_threshold = input.float(0.1, "Equal High/Low Sensitivity", minval=0, maxval=0.5, step=0.1, group="Market Structure", tooltip="ATR fraction used as the equality threshold. Lower values require tighter matching levels.")
+smc_show_daily     = input.bool(true, "Show Daily High / Low", inline="daily", group="Market Structure", tooltip="Show previous daily high and low levels.")
+smc_daily_style    = input.string("Solid", "Daily Line Style", options=["Solid", "Dashed", "Dotted"], inline="daily", group="Market Structure")
+smc_daily_color    = input.color(#000000, "Daily Line Color", inline="daily", group="Market Structure")
+smc_show_weekly    = input.bool(false, "Show Weekly High / Low", inline="weekly", group="Market Structure", tooltip="Show previous weekly high and low levels.")
+smc_weekly_style   = input.string("Solid", "Weekly Line Style", options=["Solid", "Dashed", "Dotted"], inline="weekly", group="Market Structure")
+smc_weekly_color   = input.color(#000000, "Weekly Line Color", inline="weekly", group="Market Structure")
+cb_length          = input.int(1, "CHoCH / BOS Sensitivity", minval=1, group="Market Structure", tooltip="Lookback bars used to detect swing pivots for CHoCH and BOS labels.")
+cb_bullCss         = input.color(color.new(#22ab94, 0), "Bullish Break Color", group="Market Structure", inline="cb_break")
+cb_bearCss         = input.color(color.new(#f7525f, 0), "Bearish Break Color", group="Market Structure", inline="cb_break")
+
+// --- EMA Trend Bias ---
+ema_len1 = input.int(50, "Fast EMA Length", minval=1, group="EMA Trend Bias", tooltip="Period for the fast EMA used in trend bias.")
+ema_col1 = input.color(#f7525f, "Fast EMA Color", inline="ema1", group="EMA Trend Bias")
+ema_len2 = input.int(100, "Medium EMA Length", minval=1, group="EMA Trend Bias", tooltip="Period for the medium EMA used in trend bias.")
+ema_col2 = input.color(#22ab94, "Medium EMA Color", inline="ema2", group="EMA Trend Bias")
+ema_len3 = input.int(200, "Slow EMA Length", minval=1, group="EMA Trend Bias", tooltip="Period for the slow EMA used in trend bias.")
+ema_col3 = input.color(color.rgb(0, 0, 0), "Slow EMA Color", inline="ema3", group="EMA Trend Bias")
+
+// --- Smart Money Zones ---
+modeTooltip = "Historical keeps prior drawings. Present keeps only the most recent smart money drawings."
+styleTooltip = "Choose the colored theme or a monochrome theme for smart money drawings."
+showInternalOrderBlocksTooltip = "Show internal order block zones. The paired count controls how many internal blocks remain visible."
+showSwingOrderBlocksTooltip = "Show larger swing order block zones. The paired count controls how many swing blocks remain visible."
+orderBlockFilterTooltip = "Method used to filter volatile order blocks. Cumulative Mean Range can be useful when limited chart history is loaded."
+orderBlockMitigationTooltip = "Choose whether close price or high/low price action confirms order block mitigation."
+showPremiumDiscountZonesTooltip = "Show premium, equilibrium, and discount zones based on the 10-swing smart money range."
+
+modeInput = input.string(HISTORICAL, "Smart Money Drawing Mode", group=SMART_GROUP, tooltip=modeTooltip, options=[HISTORICAL, PRESENT])
+styleInput = input.string(COLORED, "Smart Money Color Theme", group=SMART_GROUP, tooltip=styleTooltip, options=[COLORED, MONOCHROME])
+showSwingsInput = false
+swingsLengthInput = input.int(10, "Smart Money Swing Length", group=SWING_GROUP, minval=10)
+showInternalOrderBlocksInput = input(true, "Show Internal Order Blocks", group=BLOCKS_GROUP, tooltip=showInternalOrderBlocksTooltip, inline="iob")
+internalOrderBlocksSizeInput = input.int(1, "Internal Blocks Shown", group=BLOCKS_GROUP, minval=1, maxval=20, inline="iob")
+showSwingOrderBlocksInput = input(false, "Show Swing Order Blocks", group=BLOCKS_GROUP, tooltip=showSwingOrderBlocksTooltip, inline="ob")
+swingOrderBlocksSizeInput = input.int(5, "Swing Blocks Shown", group=BLOCKS_GROUP, minval=1, maxval=20, inline="ob")
+orderBlockFilterInput = input.string("Atr", "Order Block Filter", group=BLOCKS_GROUP, tooltip=orderBlockFilterTooltip, options=[ATR, RANGE])
+orderBlockMitigationInput = input.string(HIGHLOW, "Order Block Mitigation", group=BLOCKS_GROUP, tooltip=orderBlockMitigationTooltip, options=[CLOSE, HIGHLOW])
+internalBullishOrderBlockColor = input.color(color.new(#3179f5, 80), "Internal Bullish Order Block Color", group=BLOCKS_GROUP)
+internalBearishOrderBlockColor = input.color(color.new(#f77c80, 80), "Internal Bearish Order Block Color", group=BLOCKS_GROUP)
+swingBullishOrderBlockColor = input.color(color.new(#1848cc, 80), "Swing Bullish Order Block Color", group=BLOCKS_GROUP)
+swingBearishOrderBlockColor = input.color(color.new(#b22833, 80), "Swing Bearish Order Block Color", group=BLOCKS_GROUP)
+showFairValueGapsInput = input(true, "Show Fair Value Gaps", group=GAPS_GROUP)
+fvg_thresholdPer = input.float(0, "Threshold %", minval=0, maxval=100, step=0.1, inline="threshold", group=GAPS_GROUP)
+fvg_auto = input(false, "Auto Threshold", inline="threshold", group=GAPS_GROUP)
+fvg_showLast = input.int(0, "Unmitigated Levels", minval=0, group=GAPS_GROUP)
+fvg_mitigationLevels = input.bool(false, "Mitigation Levels", group=GAPS_GROUP)
+fvg_tf = input.timeframe("", "FVG Timeframe", group=GAPS_GROUP)
+fvg_extend = input.int(0, "FVG Extend", minval=0, inline="extend", group=GAPS_STYLE_GROUP)
+fvg_dynamic = input(false, "Dynamic FVG", inline="extend", group=GAPS_STYLE_GROUP)
+fvg_bullCss = input.color(color.new(#089981, 70), "Bullish FVG", group=GAPS_STYLE_GROUP)
+fvg_bearCss = input.color(color.new(#f23645, 70), "Bearish FVG", group=GAPS_STYLE_GROUP)
+showPremiumDiscountZonesInput = input(true, "Show Premium / Discount Zones", group=ZONES_GROUP, tooltip=showPremiumDiscountZonesTooltip)
+premiumZoneColorInput = input.color(RED, "Premium Zone", group=ZONES_GROUP)
+equilibriumZoneColorInput = input.color(GRAY, "Equilibrium Zone", group=ZONES_GROUP)
+discountZoneColorInput = input.color(GREEN, "Discount Zone", group=ZONES_GROUP)
+
+// --- Liquidity Sweeps ---
+liq_length = input.int(14, "Liquidity Pivot Lookback", group="Liquidity Sweeps", tooltip="Number of bars used to confirm swing liquidity areas.")
+liq_area = input.string("Wick Extremity", "Sweep Zone Source", options=["Wick Extremity", "Full Range"], group="Liquidity Sweeps", tooltip="Choose whether sweep zones use only wick extremes or the full candle range.")
+liq_intraPrecision = input.bool(false, "Use Intrabar Precision", inline="liq_intrabar", group="Liquidity Sweeps", tooltip="Use a lower timeframe to calculate sweep activity inside each chart bar.")
+liq_intrabarTf = input.timeframe("1", "Intrabar Timeframe", inline="liq_intrabar", group="Liquidity Sweeps")
+liq_filterOptions = input.string("Count", "Filter Sweeps By", options=["Count", "Volume"], inline="liq_filter", group="Liquidity Sweeps", tooltip="Filter liquidity areas by touch count or volume.")
+liq_filterValue = input.float(0, "Filter Threshold", inline="liq_filter", group="Liquidity Sweeps")
+liq_showTop = input.bool(true, "Show Buy-Side Liquidity", inline="liq_top", group="Liquidity Sweeps", tooltip="Show liquidity resting above swing highs.")
+liq_topCss = input.color(color.red, "Buy-Side Line Color", inline="liq_top", group="Liquidity Sweeps")
+liq_topAreaCss = input.color(color.new(color.red, 50), "Buy-Side Area Color", inline="liq_top", group="Liquidity Sweeps")
+liq_showBtm = input.bool(true, "Show Sell-Side Liquidity", inline="liq_btm", group="Liquidity Sweeps", tooltip="Show liquidity resting below swing lows.")
+liq_btmCss = input.color(color.teal, "Sell-Side Line Color", inline="liq_btm", group="Liquidity Sweeps")
+liq_btmAreaCss = input.color(color.new(color.teal, 50), "Sell-Side Area Color", inline="liq_btm", group="Liquidity Sweeps")
+liq_labelSize = input.string("Tiny", "Liquidity Label Size", options=["Tiny", "Small", "Normal"], group="Liquidity Sweeps")
+
+// --- Sessions ---
+ses_show_ny   = input.bool(true, "Show New York Session", inline="ses_ny", group="Sessions", tooltip="Highlight the New York session. Default window is 1300-2200 UTC.")
+ses_ny_time   = input.session("1300-2200", "New York Hours", inline="ses_ny", group="Sessions")
+ses_ny_color  = input.color(#ff5d00, "New York Color", inline="ses_ny", group="Sessions")
+ses_show_ldn  = input.bool(true, "Show London Session", inline="ses_ldn", group="Sessions", tooltip="Highlight the London session. Default window is 0700-1600 UTC.")
+ses_ldn_time  = input.session("0700-1600", "London Hours", inline="ses_ldn", group="Sessions")
+ses_ldn_color = input.color(#2157f3, "London Color", inline="ses_ldn", group="Sessions")
+ses_show_asia  = input.bool(true, "Show Asia Session", inline="ses_asia", group="Sessions", tooltip="Highlight the Asia session. Default window is 0000-0900 UTC.")
+ses_asia_time  = input.session("0000-0900", "Asia Hours", inline="ses_asia", group="Sessions")
+ses_asia_color = input.color(#e91e63, "Asia Color", inline="ses_asia", group="Sessions")
+ses_show_hl      = input.bool(false, "Show Session High / Low Lines", group="Sessions", tooltip="Draw horizontal lines at each active session high and low.")
+ses_line_ext     = input.int(30, "Session Line Extension", minval=5, maxval=100, group="Sessions", tooltip="Number of bars to extend session high/low lines forward.")
+
+// --- Candlestick Patterns ---
+cp_show_hammer   = input.bool(true, "Hammer", group="Candlestick Patterns", tooltip="Bullish reversal - long lower wick, small body, appears in downtrend")
+cp_show_ihammer  = input.bool(true, "Inverted Hammer", group="Candlestick Patterns", tooltip="Bullish reversal - long upper wick, small body, appears in downtrend")
+cp_show_shooting = input.bool(true, "Shooting Star", group="Candlestick Patterns", tooltip="Bearish reversal - long upper wick, small body, appears in uptrend")
+cp_show_hanging  = input.bool(true, "Hanging Man", group="Candlestick Patterns", tooltip="Bearish reversal - long lower wick, small body, appears in uptrend")
+cp_show_bulleng  = input.bool(true, "Bullish Engulfing", group="Candlestick Patterns", tooltip="Bullish reversal - large green candle fully engulfs prior red candle")
+cp_show_beareng  = input.bool(true, "Bearish Engulfing", group="Candlestick Patterns", tooltip="Bearish reversal - large red candle fully engulfs prior green candle")
+cp_show_wm       = input.bool(true, "White Marubozu", group="Candlestick Patterns", tooltip="Strong bullish - large green candle with minimal wicks")
+cp_show_bm       = input.bool(true, "Black Marubozu", group="Candlestick Patterns", tooltip="Strong bearish - large red candle with minimal wicks")
+cp_bull_color = input.color(#22ab94, "Bullish Pattern Color", inline="cp_col", group="Candlestick Patterns")
+cp_bear_color = input.color(#f7525f, "Bearish Pattern Color", inline="cp_col", group="Candlestick Patterns")
+
+// --- Trade Readiness Table ---
+conf_show_details    = input.bool(true, "Show Detailed Checklist", group="Trade Readiness Table", tooltip="Show every checklist row. Turn this off to show only the final score and direction.")
+conf_tbl_position    = input.string("Top Right", "Table Position", options=["Top Right", "Top Left", "Bottom Right", "Bottom Left"], group="Trade Readiness Table", tooltip="Where the trade readiness table appears on the chart.")
+conf_tbl_size        = input.string("Small", "Table Text Size", options=["Tiny", "Small", "Normal"], group="Trade Readiness Table", tooltip="Text size used inside the trade readiness table.")
+conf_ready_threshold = input.int(5, "Ready Score (out of 7)", minval=1, maxval=7, group="Trade Readiness Table", tooltip="The score needed before the table can say READY. Default is 5 out of 7.")
+conf_setup_tf        = input.timeframe("15", "Setup Timeframe", group="Trade Readiness Table", tooltip="Timeframe used for the liquidity sweep and setup break. This applies to whatever chart is open.")
+conf_trigger_tf      = input.timeframe("5", "Trigger Timeframe", group="Trade Readiness Table", tooltip="Timeframe used for the final trigger break. This applies to whatever chart is open.")
+conf_sweep_lookback  = input.int(50, "Sweep Valid For (bars)", minval=5, maxval=500, group="Trade Readiness Table", tooltip="How long a liquidity sweep stays valid while waiting for the setup break. Larger numbers keep old sweeps valid longer.")
+bias_pivot_len       = input.int(5, "Structure Sensitivity", minval=1, maxval=50, group="Trade Readiness Table", tooltip="How many bars define a swing point for the table. Lower = faster but noisier. Higher = slower but cleaner.")
+
+// ============================================================================
+//                      SHARED UTILITY FUNCTIONS
+// ============================================================================
+
+f_getLabelSize(string sz) =>
+    switch sz
+        "Tiny"   => size.tiny
+        "Small"  => size.small
+        "Normal" => size.normal
+        "Large"  => size.large
+        => size.small
+
+f_getLineStyle(string style) =>
+    switch style
+        "Solid"  => line.style_solid
+        "Dashed" => line.style_dashed
+        "Dotted" => line.style_dotted
+
+// ============================================================================
+//                     MODULE: MARKET STRUCTURE
+// ============================================================================
+
+// --- Constants ---
+
+MS_SIZE = f_getLabelSize(ms_labelSize)
+
+// --- Variables ---
+
+var float[] ms_high_points_arr = array.new_float(5)
+var int[]   ms_high_index_arr  = array.new_int(5)
+var float[] ms_low_points_arr  = array.new_float(5)
+var int[]   ms_low_index_arr   = array.new_int(5)
+
+var float  ms_hiPivot  = na
+var float  ms_loPivot  = na
+var int    ms_hiBar    = na
+var int    ms_loBar    = na
+var float  ms_hiRef    = na
+var float  ms_loRef    = na
+var line   ms_liveLn   = na
+var label  ms_liveLb   = na
+
+// --- Functions ---
+
+f_ms_get_high(ind) =>
+    [array.get(ms_high_points_arr, array.size(ms_high_points_arr) - 1 - ind), array.get(ms_high_index_arr, array.size(ms_high_index_arr) - 1 - ind)]
+
+f_ms_get_low(ind) =>
+    [array.get(ms_low_points_arr, array.size(ms_low_points_arr) - 1 - ind), array.get(ms_low_index_arr, array.size(ms_low_index_arr) - 1 - ind)]
+
+f_getHiLabel(price) =>
+    result = ""
+    if na(ms_hiPivot)
+        result := "High"
+    else if price <= ms_hiPivot
+        result := "LH"
+    else
+        if na(ms_hiRef)
+            result := "High"
+        else if price > ms_hiRef
+            result := "HH"
+        else
+            result := "High"
+    result
+
+f_getLoLabel(price) =>
+    result = ""
+    if na(ms_loPivot)
+        result := "Low"
+    else if price >= ms_loPivot
+        result := "HL"
+    else
+        if na(ms_loRef)
+            result := "Low"
+        else if price < ms_loRef
+            result := "LL"
+        else
+            result := "Low"
+    result
+
+// --- Execution ---
+
+ms_hi = ms_source == "Wick" ? high : math.max(open, close)
+ms_lo = ms_source == "Wick" ? low  : math.min(open, close)
+ms_to_up   = ms_hi >= ta.highest(ms_hi, ms_zigzag_len)
+ms_to_down = ms_lo <= ta.lowest(ms_lo, ms_zigzag_len)
+
+ms_trend = 1
+ms_trend := nz(ms_trend[1], 1)
+ms_trend := ms_trend == 1 and ms_to_down ? -1 : ms_trend == -1 and ms_to_up ? 1 : ms_trend
+
+ms_last_trend_up_since   = ta.barssince(ms_to_up[1])
+ms_low_val  = ta.lowest(ms_lo, nz(ms_last_trend_up_since > 0 ? ms_last_trend_up_since : 1, 1))
+ms_low_idx  = bar_index - ta.barssince(ms_low_val == ms_lo)
+
+ms_last_trend_down_since = ta.barssince(ms_to_down[1])
+ms_high_val = ta.highest(ms_hi, nz(ms_last_trend_down_since > 0 ? ms_last_trend_down_since : 1, 1))
+ms_high_idx = bar_index - ta.barssince(ms_high_val == ms_hi)
+
+if ta.change(ms_trend) != 0 and show_market_structure
+    if ms_trend == 1
+        array.push(ms_low_points_arr, ms_low_val)
+        array.push(ms_low_index_arr, ms_low_idx)
+    if ms_trend == -1
+        array.push(ms_high_points_arr, ms_high_val)
+        array.push(ms_high_index_arr, ms_high_idx)
+
+[ms_h0, ms_h0i] = f_ms_get_high(0)
+[ms_l0, ms_l0i] = f_ms_get_low(0)
+
+if ta.change(ms_trend) != 0 and show_market_structure
+    if ms_trend == -1
+        // High pivot confirmed
+        lbl = f_getHiLabel(ms_h0)
+
+        if lbl == "High"
+            ms_hiRef := ms_h0
+            ms_loRef := na
+        else if lbl == "HH"
+            ms_hiRef := ms_h0
+
+        if not na(ms_loBar)
+            line.new(ms_loBar, ms_loPivot, ms_h0i, ms_h0, color=ms_lineColor, width=ms_lineWidth)
+            label.new(ms_h0i, ms_h0, lbl, style=label.style_label_down, color=COLOR_TRANSPARENT, textcolor=color.black, size=MS_SIZE)
+
+        ms_hiPivot := ms_h0
+        ms_hiBar   := ms_h0i
+
+    if ms_trend == 1
+        // Low pivot confirmed
+        lbl = f_getLoLabel(ms_l0)
+
+        if lbl == "Low"
+            ms_loRef := ms_l0
+            ms_hiRef := na
+        else if lbl == "LL"
+            ms_loRef := ms_l0
+
+        if not na(ms_hiBar)
+            line.new(ms_hiBar, ms_hiPivot, ms_l0i, ms_l0, color=ms_lineColor, width=ms_lineWidth)
+            label.new(ms_l0i, ms_l0, lbl, style=label.style_label_up, color=COLOR_TRANSPARENT, textcolor=color.black, size=MS_SIZE)
+
+        ms_loPivot := ms_l0
+        ms_loBar   := ms_l0i
+
+// Live leg for market structure
+if barstate.islast and show_market_structure
+    if not na(ms_liveLn)
+        line.delete(ms_liveLn)
+    if not na(ms_liveLb)
+        label.delete(ms_liveLb)
+
+    if ms_trend == -1 and not na(ms_hiBar)
+        // Trending down - show potential low
+        ms_liveLn := line.new(ms_hiBar, ms_hiPivot, ms_low_idx, ms_low_val, color=ms_lineColor, width=ms_lineWidth)
+        lbl = f_getLoLabel(ms_low_val)
+        ms_liveLb := label.new(ms_low_idx, ms_low_val, lbl, style=label.style_label_up, color=COLOR_TRANSPARENT, textcolor=color.black, size=MS_SIZE)
+
+    else if ms_trend == 1 and not na(ms_loBar)
+        // Trending up - show potential high
+        ms_liveLn := line.new(ms_loBar, ms_loPivot, ms_high_idx, ms_high_val, color=ms_lineColor, width=ms_lineWidth)
+        lbl = f_getHiLabel(ms_high_val)
+        ms_liveLb := label.new(ms_high_idx, ms_high_val, lbl, style=label.style_label_down, color=COLOR_TRANSPARENT, textcolor=color.black, size=MS_SIZE)
+
+// ============================================================================
+//                      MODULE: EMA TREND BIAS
+// ============================================================================
+
+// --- Execution ---
+
+ema1 = ta.ema(close, ema_len1)
+ema2 = ta.ema(close, ema_len2)
+ema3 = ta.ema(close, ema_len3)
+
+plot(show_ema ? ema1 : na, title="EMA 1", color=ema_col1, linewidth=1, display=display.all - display.status_line)
+plot(show_ema ? ema2 : na, title="EMA 2", color=ema_col2, linewidth=1, display=display.all - display.status_line)
+plot(show_ema ? ema3 : na, title="EMA 3", color=ema_col3, linewidth=1, display=display.all - display.status_line)
+
+// ============================================================================
+//                        MODULE: SESSIONS
+// ============================================================================
+
+// Dividers always shown
+ses_show_divider = true
+
+// --- Functions ---
+
+ses_draw_hl(bool is_active, bool show, color css, string tag) =>
+    var float ses_h = na
+    var float ses_l = na
+    var line  ses_h_line = na
+    var line  ses_l_line = na
+    var label ses_h_lbl = na
+    var label ses_l_lbl = na
+    if show
+        if is_active and not is_active[1]
+            ses_h := high
+            ses_l := low
+            line.delete(ses_h_line)
+            line.delete(ses_l_line)
+            label.delete(ses_h_lbl)
+            label.delete(ses_l_lbl)
+            ses_h_line := line.new(bar_index, ses_h, bar_index + ses_line_ext, ses_h, color=css, style=line.style_dashed)
+            ses_l_line := line.new(bar_index, ses_l, bar_index + ses_line_ext, ses_l, color=css, style=line.style_dashed)
+            ses_h_lbl := label.new(bar_index + ses_line_ext, ses_h, tag + "H", style=label.style_label_left, color=COLOR_TRANSPARENT, textcolor=css, size=size.tiny)
+            ses_l_lbl := label.new(bar_index + ses_line_ext, ses_l, tag + "L", style=label.style_label_left, color=COLOR_TRANSPARENT, textcolor=css, size=size.tiny)
+        if is_active
+            if high > ses_h
+                ses_h := high
+            if low < ses_l
+                ses_l := low
+            line.set_y1(ses_h_line, ses_h), line.set_y2(ses_h_line, ses_h)
+            line.set_y1(ses_l_line, ses_l), line.set_y2(ses_l_line, ses_l)
+        line.set_x2(ses_h_line, bar_index + ses_line_ext)
+        line.set_x2(ses_l_line, bar_index + ses_line_ext)
+        label.set_x(ses_h_lbl, bar_index + ses_line_ext), label.set_y(ses_h_lbl, ses_h)
+        label.set_x(ses_l_lbl, bar_index + ses_line_ext), label.set_y(ses_l_lbl, ses_l)
+    [ses_h, ses_l, ses_h_line, ses_l_line, ses_h_lbl, ses_l_lbl]
+
+ses_is_close(float a, float b, float thr) =>
+    not na(a) and not na(b) and math.abs(a - b) < thr
+
+// --- Execution ---
+
+ses_tf = timeframe.period
+
+var ses_tz = syminfo.timezone
+
+ses_is_ny   = nz(time(ses_tf, ses_ny_time, ses_tz)) > 0
+ses_is_ldn  = nz(time(ses_tf, ses_ldn_time, ses_tz)) > 0
+ses_is_asia = nz(time(ses_tf, ses_asia_time, ses_tz)) > 0
+
+// Only show dividers on intraday timeframes <= 30min
+ses_show_divider_tf = timeframe.isintraday and timeframe.multiplier <= 30
+
+// New York session dividers
+plotshape(show_sessions and ses_is_ny and ses_show_divider and ses_show_ny and ses_show_divider_tf, "NY"
+  , shape.square
+  , location.bottom
+  , na
+  , text = "."
+  , textcolor = ses_ny_color
+  , size = size.tiny
+  , display = display.all - display.status_line
+  , editable = false)
+
+plotshape(show_sessions and ses_is_ny != ses_is_ny[1] and ses_show_divider and ses_show_ny and ses_show_divider_tf, "NYE"
+  , shape.labelup
+  , location.bottom
+  , na
+  , text = "I"
+  , textcolor = ses_ny_color
+  , size = size.tiny
+  , display = display.all - display.status_line
+  , editable = false)
+
+// London session dividers
+plotshape(show_sessions and ses_is_ldn and ses_show_divider and ses_show_ldn and ses_show_divider_tf, "LDN"
+  , shape.labelup
+  , location.bottom
+  , na
+  , text = "."
+  , textcolor = ses_ldn_color
+  , size = size.tiny
+  , display = display.all - display.status_line
+  , editable = false)
+
+plotshape(show_sessions and ses_is_ldn != ses_is_ldn[1] and ses_show_divider and ses_show_ldn and ses_show_divider_tf, "LDNE"
+  , shape.labelup
+  , location.bottom
+  , na
+  , text = "I"
+  , textcolor = ses_ldn_color
+  , size = size.tiny
+  , display = display.all - display.status_line
+  , editable = false)
+
+// Asia session dividers
+plotshape(show_sessions and ses_is_asia and ses_show_divider and ses_show_asia and ses_show_divider_tf, "ASIA"
+  , shape.square
+  , location.bottom
+  , na
+  , text = "."
+  , textcolor = ses_asia_color
+  , size = size.tiny
+  , display = display.all - display.status_line
+  , editable = false)
+
+plotshape(show_sessions and ses_is_asia != ses_is_asia[1] and ses_show_divider and ses_show_asia and ses_show_divider_tf, "ASIAE"
+  , shape.labelup
+  , location.bottom
+  , na
+  , text = "I"
+  , textcolor = ses_asia_color
+  , size = size.tiny
+  , display = display.all - display.status_line
+  , editable = false)
+
+// Session High/Low Lines (intraday only - daily bars span all 24h so session detection is meaningless)
+if show_sessions and ses_show_hl and timeframe.isintraday
+    [ny_h, ny_l, ny_hl, ny_ll, ny_hlbl, ny_llbl] = ses_draw_hl(ses_is_ny, ses_show_ny, ses_ny_color, "NY")
+    [ld_h, ld_l, ld_hl, ld_ll, ld_hlbl, ld_llbl] = ses_draw_hl(ses_is_ldn, ses_show_ldn, ses_ldn_color, "LD")
+    [as_h, as_l, as_hl, as_ll, as_hlbl, as_llbl] = ses_draw_hl(ses_is_asia, ses_show_asia, ses_asia_color, "AS")
+
+    ses_thr = ta.atr(SES_ATR_PERIOD) * SES_OVERLAP_MULT
+
+    // LD overlaps NY → extend LD to +38
+    if ses_is_close(ld_h, ny_h, ses_thr) or ses_is_close(ld_h, ny_l, ses_thr)
+        line.set_x2(ld_hl, bar_index + ses_line_ext + 8), label.set_x(ld_hlbl, bar_index + ses_line_ext + 8)
+    if ses_is_close(ld_l, ny_h, ses_thr) or ses_is_close(ld_l, ny_l, ses_thr)
+        line.set_x2(ld_ll, bar_index + ses_line_ext + 8), label.set_x(ld_llbl, bar_index + ses_line_ext + 8)
+
+    // AS overlaps NY or LD → extend AS to +38, or +46 if both
+    as_h_vs_ny = ses_is_close(as_h, ny_h, ses_thr) or ses_is_close(as_h, ny_l, ses_thr)
+    as_h_vs_ld = ses_is_close(as_h, ld_h, ses_thr) or ses_is_close(as_h, ld_l, ses_thr)
+    if as_h_vs_ny and as_h_vs_ld
+        line.set_x2(as_hl, bar_index + ses_line_ext + 16), label.set_x(as_hlbl, bar_index + ses_line_ext + 16)
+    else if as_h_vs_ny or as_h_vs_ld
+        line.set_x2(as_hl, bar_index + ses_line_ext + 8), label.set_x(as_hlbl, bar_index + ses_line_ext + 8)
+
+    as_l_vs_ny = ses_is_close(as_l, ny_h, ses_thr) or ses_is_close(as_l, ny_l, ses_thr)
+    as_l_vs_ld = ses_is_close(as_l, ld_h, ses_thr) or ses_is_close(as_l, ld_l, ses_thr)
+    if as_l_vs_ny and as_l_vs_ld
+        line.set_x2(as_ll, bar_index + ses_line_ext + 16), label.set_x(as_llbl, bar_index + ses_line_ext + 16)
+    else if as_l_vs_ny or as_l_vs_ld
+        line.set_x2(as_ll, bar_index + ses_line_ext + 8), label.set_x(as_llbl, bar_index + ses_line_ext + 8)
+
+// ============================================================================
+//                          MODULE: SMC
+// ============================================================================
+
+// --- Constants ---
+
+// Match the Lux premium/equilibrium/discount default swing basis.
+smc_swing_len = 10
+
+// --- Types ---
+
+type smc_trailing
+    float top
+    float bottom
+    int barTime
+    int barIndex
+    int lastTopTime
+    int lastBottomTime
+
+type smc_trend
+    int bias
+
+type smc_eqDisplay
+    line l_ine = na
+    label l_abel = na
+
+type smc_pivot
+    float currentLevel
+    float lastLevel
+    bool crossed
+    int barTime = na
+    int barIndex = na
+
+// --- Variables ---
+
+var smc_pivot smc_swingHigh     = smc_pivot.new(na, na, false)
+var smc_pivot smc_swingLow      = smc_pivot.new(na, na, false)
+var smc_pivot smc_equalHigh     = smc_pivot.new(na, na, false)
+var smc_pivot smc_equalLow      = smc_pivot.new(na, na, false)
+var smc_trend smc_swingTrend    = smc_trend.new(0)
+var smc_trailing smc_trail      = smc_trailing.new()
+var smc_eqDisplay smc_eqhDisp   = smc_eqDisplay.new()
+var smc_eqDisplay smc_eqlDisp   = smc_eqDisplay.new()
+var array<float> smc_highs      = array.new<float>()
+var array<float> smc_lows       = array.new<float>()
+var array<int> smc_times        = array.new<int>()
+var smc_initialTime             = time
+
+smc_atrMeasure = ta.atr(SMC_ATR_PERIOD)
+
+// Store price data (capped at SMC_MAX_ARRAY_SIZE to prevent unbounded memory growth)
+smc_highs.push(high)
+smc_lows.push(low)
+smc_times.push(time)
+
+if smc_highs.size() > SMC_MAX_ARRAY_SIZE
+    smc_highs.shift()
+    smc_lows.shift()
+    smc_times.shift()
+
+// --- Functions ---
+
+// Leg detection for swing structure
+smc_leg(int size) =>
+    var leg = 0
+    newLegHigh = high[size] > ta.highest(size)
+    newLegLow  = low[size] < ta.lowest(size)
+    if newLegHigh
+        leg := 0
+    else if newLegLow
+        leg := 1
+    leg
+
+smc_startOfNewLeg(int leg)     => ta.change(leg) != 0
+smc_startOfBullishLeg(int leg) => ta.change(leg) == 1
+smc_startOfBearishLeg(int leg) => ta.change(leg) == -1
+
+// Draw Equal High/Low
+smc_drawEqualHL(smc_pivot p, float level, int size, bool isHigh) =>
+    smc_eqDisplay disp = isHigh ? smc_eqhDisp : smc_eqlDisp
+    string tag = isHigh ? "EQH" : "EQL"
+    color eqColor = isHigh ? smc_hl_bear_color : smc_hl_bull_color
+    string lblStyle = isHigh ? label.style_label_down : label.style_label_up
+
+    line.delete(disp.l_ine)
+    label.delete(disp.l_abel)
+
+    disp.l_ine := line.new(chart.point.new(p.barTime, na, p.currentLevel), chart.point.new(time[size], na, level), xloc=xloc.bar_time, color=eqColor, style=line.style_dotted)
+    labelPos = math.round(0.5 * (p.barIndex + bar_index - size))
+    disp.l_abel := label.new(chart.point.new(na, labelPos, level), tag, xloc.bar_index, color=COLOR_TRANSPARENT, textcolor=eqColor, style=lblStyle, size=size.tiny)
+
+// Get current structure for EQH/EQL and swing tracking
+smc_getCurrentStructure(int size, bool forEqHL) =>
+    currentLeg = smc_leg(size)
+    newPivot = smc_startOfNewLeg(currentLeg)
+    pivotLow = smc_startOfBullishLeg(currentLeg)
+    pivotHigh = smc_startOfBearishLeg(currentLeg)
+
+    if newPivot
+        if pivotLow
+            smc_pivot p = forEqHL ? smc_equalLow : smc_swingLow
+
+            if forEqHL and show_smc and smc_show_eqhl and math.abs(p.currentLevel - low[size]) < smc_eqhl_threshold * smc_atrMeasure
+                smc_drawEqualHL(p, low[size], size, false)
+
+            p.lastLevel := p.currentLevel
+            p.currentLevel := low[size]
+            p.crossed := false
+            p.barTime := time[size]
+            p.barIndex := bar_index[size]
+
+            if not forEqHL
+                smc_trail.bottom := p.currentLevel
+                smc_trail.barTime := p.barTime
+                smc_trail.barIndex := p.barIndex
+                smc_trail.lastBottomTime := p.barTime
+        else
+            smc_pivot p = forEqHL ? smc_equalHigh : smc_swingHigh
+
+            if forEqHL and show_smc and smc_show_eqhl and math.abs(p.currentLevel - high[size]) < smc_eqhl_threshold * smc_atrMeasure
+                smc_drawEqualHL(p, high[size], size, true)
+
+            p.lastLevel := p.currentLevel
+            p.currentLevel := high[size]
+            p.crossed := false
+            p.barTime := time[size]
+            p.barIndex := bar_index[size]
+
+            if not forEqHL
+                smc_trail.top := p.currentLevel
+                smc_trail.barTime := p.barTime
+                smc_trail.barIndex := p.barIndex
+                smc_trail.lastTopTime := p.barTime
+
+// Detect swing structure for trend (no display)
+// Assign ta.* to local vars first so the call executes every bar (CW10002).
+smc_detectSwingTrend() =>
+    swh_xover  = ta.crossover(close,  smc_swingHigh.currentLevel)
+    swl_xunder = ta.crossunder(close, smc_swingLow.currentLevel)
+    if swh_xover and not smc_swingHigh.crossed
+        smc_swingHigh.crossed := true
+        smc_swingTrend.bias := BULLISH
+
+    if swl_xunder and not smc_swingLow.crossed
+        smc_swingLow.crossed := true
+        smc_swingTrend.bias := BEARISH
+
+// Update trailing extremes
+smc_updateTrailing() =>
+    smc_trail.top := math.max(high, smc_trail.top)
+    smc_trail.lastTopTime := smc_trail.top == high ? time : smc_trail.lastTopTime
+    smc_trail.bottom := math.min(low, smc_trail.bottom)
+    smc_trail.lastBottomTime := smc_trail.bottom == low ? time : smc_trail.lastBottomTime
+
+// Draw Strong/Weak High Low
+smc_drawHighLowSwings() =>
+    var line topLine = line.new(na, na, na, na, color=smc_hl_bear_color, xloc=xloc.bar_time)
+    var line bottomLine = line.new(na, na, na, na, color=smc_hl_bull_color, xloc=xloc.bar_time)
+    var label topLabel = label.new(na, na, color=COLOR_TRANSPARENT, textcolor=smc_hl_bear_color, xloc=xloc.bar_time, style=label.style_label_down, size=size.tiny)
+    var label bottomLabel = label.new(na, na, color=COLOR_TRANSPARENT, textcolor=smc_hl_bull_color, xloc=xloc.bar_time, style=label.style_label_up, size=size.tiny)
+
+    rightTimeBar = last_bar_time + SMC_MTF_LINE_EXT * (time - time[1])
+
+    topLine.set_first_point(chart.point.new(smc_trail.lastTopTime, na, smc_trail.top))
+    topLine.set_second_point(chart.point.new(rightTimeBar, na, smc_trail.top))
+    topLabel.set_point(chart.point.new(rightTimeBar, na, smc_trail.top))
+    topLabel.set_text(smc_swingTrend.bias == BEARISH ? "Strong High" : "Weak High")
+
+    bottomLine.set_first_point(chart.point.new(smc_trail.lastBottomTime, na, smc_trail.bottom))
+    bottomLine.set_second_point(chart.point.new(rightTimeBar, na, smc_trail.bottom))
+    bottomLabel.set_point(chart.point.new(rightTimeBar, na, smc_trail.bottom))
+    bottomLabel.set_text(smc_swingTrend.bias == BULLISH ? "Strong Low" : "Weak Low")
+
+// Check if higher timeframe
+smc_higherTF(string tf) => timeframe.in_seconds() > timeframe.in_seconds(tf)
+
+// Draw MTF levels
+smc_drawLevels(string tf, bool sameTF, string style, color levelColor) =>
+    [topLevel, bottomLevel, leftTime, rightTime] = request.security(syminfo.tickerid, tf, [high[1], low[1], time[1], time], lookahead=barmerge.lookahead_on)
+
+    float parsedTop = sameTF ? high : topLevel
+    float parsedBottom = sameTF ? low : bottomLevel
+    int parsedLeftTime = sameTF ? time : leftTime
+    int parsedRightTime = sameTF ? time : rightTime
+    int parsedTopTime = time
+    int parsedBottomTime = time
+
+    if not sameTF
+        int leftIndex = smc_times.binary_search_rightmost(parsedLeftTime)
+        int rightIndex = smc_times.binary_search_rightmost(parsedRightTime)
+
+        if leftIndex < rightIndex
+            array<int> timeArray = smc_times.slice(leftIndex, rightIndex)
+            array<float> topArray = smc_highs.slice(leftIndex, rightIndex)
+            array<float> bottomArray = smc_lows.slice(leftIndex, rightIndex)
+
+            parsedTopTime := timeArray.size() > 0 ? timeArray.get(topArray.indexof(topArray.max())) : smc_initialTime
+            parsedBottomTime := timeArray.size() > 0 ? timeArray.get(bottomArray.indexof(bottomArray.min())) : smc_initialTime
+
+    var line topLine = line.new(na, na, na, na, xloc=xloc.bar_time, color=levelColor, style=f_getLineStyle(style))
+    var line bottomLine = line.new(na, na, na, na, xloc=xloc.bar_time, color=levelColor, style=f_getLineStyle(style))
+    var label topLabel = label.new(na, na, xloc=xloc.bar_time, text=str.format("P{0}H", tf), color=COLOR_TRANSPARENT, textcolor=levelColor, size=size.small, style=label.style_label_left)
+    var label bottomLabel = label.new(na, na, xloc=xloc.bar_time, text=str.format("P{0}L", tf), color=COLOR_TRANSPARENT, textcolor=levelColor, size=size.small, style=label.style_label_left)
+
+    rightEdge = last_bar_time + SMC_MTF_LINE_EXT * (time - time[1])
+
+    topLine.set_first_point(chart.point.new(parsedTopTime, na, parsedTop))
+    topLine.set_second_point(chart.point.new(rightEdge, na, parsedTop))
+    topLabel.set_point(chart.point.new(rightEdge, na, parsedTop))
+
+    bottomLine.set_first_point(chart.point.new(parsedBottomTime, na, parsedBottom))
+    bottomLine.set_second_point(chart.point.new(rightEdge, na, parsedBottom))
+    bottomLabel.set_point(chart.point.new(rightEdge, na, parsedBottom))
+
+// --- Execution ---
+
+// Update trailing and structure
+if show_smc and smc_show_hl
+    smc_updateTrailing()
+
+// Get swing structure (needed for Strong/Weak detection)
+smc_getCurrentStructure(smc_swing_len, false)
+
+// Detect swing trend
+smc_detectSwingTrend()
+
+// Draw Strong/Weak labels (only when SMC enabled)
+if show_smc and smc_show_hl
+    smc_drawHighLowSwings()
+
+// Get EQH/EQL structure
+if show_smc and smc_show_eqhl
+    smc_getCurrentStructure(smc_eqhl_len, true)
+
+// MTF Levels - draw on last confirmed bar or realtime
+varip int smc_currentBarIndex = bar_index
+varip int smc_lastBarIndex = bar_index
+smc_lastBarIndex := smc_currentBarIndex
+smc_currentBarIndex := bar_index
+smc_newBar = smc_currentBarIndex != smc_lastBarIndex
+
+if barstate.islastconfirmedhistory or (barstate.isrealtime and smc_newBar)
+    if show_smc and smc_show_daily and not smc_higherTF("D")
+        smc_drawLevels("D", timeframe.isdaily, smc_daily_style, smc_daily_color)
+
+    if show_smc and smc_show_weekly and not smc_higherTF("W")
+        smc_drawLevels("W", timeframe.isweekly, smc_weekly_style, smc_weekly_color)
+
+// ============================================================================
+//        MODULE: LUXALGO ORDER BLOCKS / FVG / PREMIUM-DISCOUNT ZONES
+// ============================================================================
+// Smart Money Concepts feature port from LuxAlgo, CC BY-NC-SA 4.0.
+
+smz_showInternalOrderBlocks = show_smart_money_zones and showInternalOrderBlocksInput
+smz_showSwingOrderBlocks = show_smart_money_zones and showSwingOrderBlocksInput
+smz_showFairValueGaps = show_smart_money_zones and showFairValueGapsInput
+smz_showPremiumDiscountZones = show_smart_money_zones and showPremiumDiscountZonesInput
+
+// Table compatibility: Nexus score checks use the Lux swing length as the zone lookback.
+eq_period = swingsLengthInput
+
+// --- Types ---
+
+type trailingExtremes
+    float top
+    float bottom
+    int barTime
+    int barIndex
+    int lastTopTime
+    int lastBottomTime
+
+type fvg
+    float max
+    float min
+    bool isbull
+    int t = time
+
+type trend
+    int bias
+
+type pivot
+    float currentLevel
+    float lastLevel
+    bool crossed
+    int barTime = time
+    int barIndex = bar_index
+
+type orderBlock
+    float barHigh
+    float barLow
+    int barTime
+    int bias
+
+type fvg_data
+    float max
+    float min
+    bool isbull
+    int t = time
+    int touches = 0
+    int created_bar = 0
+    bool in_touch = false
+
+// --- Variables ---
+
+var pivot swingHigh = pivot.new(na, na, false)
+var pivot swingLow = pivot.new(na, na, false)
+var pivot internalHigh = pivot.new(na, na, false)
+var pivot internalLow = pivot.new(na, na, false)
+var trend swingTrend = trend.new(0)
+var trend internalTrend = trend.new(0)
+var array<float> parsedHighs = array.new<float>()
+var array<float> parsedLows = array.new<float>()
+var array<float> highs = array.new<float>()
+var array<float> lows = array.new<float>()
+var array<int> times = array.new<int>()
+var trailingExtremes trailing = trailingExtremes.new()
+var array<orderBlock> swingOrderBlocks = array.new<orderBlock>()
+var array<orderBlock> internalOrderBlocks = array.new<orderBlock>()
+var array<box> swingOrderBlocksBoxes = array.new<box>()
+var array<box> internalOrderBlocksBoxes = array.new<box>()
+var float fvg_max_bull = na
+var float fvg_min_bull = na
+var int fvg_bull_count = 0
+var int fvg_bull_mitigated = 0
+var float fvg_max_bear = na
+var float fvg_min_bear = na
+var int fvg_bear_count = 0
+var int fvg_bear_mitigated = 0
+var int fvg_t = 0
+var array<fvg> fvg_records = array.new<fvg>(0)
+var array<box> fvg_areas = array.new<box>(0)
+var array<line> fvg_unmitigated = array.new<line>(0)
+var swingBullishColor = styleInput == MONOCHROME ? MONO_BULLISH : GREEN
+var swingBearishColor = styleInput == MONOCHROME ? MONO_BEARISH : RED
+var premiumZoneColor = styleInput == MONOCHROME ? MONO_BEARISH : premiumZoneColorInput
+var discountZoneColor = styleInput == MONOCHROME ? MONO_BULLISH : discountZoneColorInput
+
+if barstate.isfirst
+    if smz_showSwingOrderBlocks
+        for index = 1 to swingOrderBlocksSizeInput
+            swingOrderBlocksBoxes.push(box.new(na, na, na, na, xloc=xloc.bar_time, extend=extend.right))
+    if smz_showInternalOrderBlocks
+        for index = 1 to internalOrderBlocksSizeInput
+            internalOrderBlocksBoxes.push(box.new(na, na, na, na, xloc=xloc.bar_time, extend=extend.right))
+
+bearishOrderBlockMitigationSource = orderBlockMitigationInput == CLOSE ? close : high
+bullishOrderBlockMitigationSource = orderBlockMitigationInput == CLOSE ? close : low
+atrMeasure = ta.atr(200)
+volatilityMeasure = orderBlockFilterInput == ATR ? atrMeasure : ta.cum(ta.tr) / bar_index
+highVolatilityBar = (high - low) >= (2 * volatilityMeasure)
+parsedHigh = highVolatilityBar ? low : high
+parsedLow = highVolatilityBar ? high : low
+
+parsedHighs.push(parsedHigh)
+parsedLows.push(parsedLow)
+highs.push(high)
+lows.push(low)
+times.push(time)
+
+// --- LuxAlgo Functions ---
+
+leg(int size) =>
+    var leg = 0
+    newLegHigh = high[size] > ta.highest(size)
+    newLegLow = low[size] < ta.lowest(size)
+
+    if newLegHigh
+        leg := BEARISH_LEG
+    else if newLegLow
+        leg := BULLISH_LEG
+    leg
+
+startOfNewLeg(int leg) => ta.change(leg) != 0
+startOfBearishLeg(int leg) => ta.change(leg) == -1
+startOfBullishLeg(int leg) => ta.change(leg) == 1
+
+drawLabel(int labelTime, float labelPrice, string tag, color labelColor, string labelStyle) =>
+    var label l_abel = na
+
+    if modeInput == PRESENT
+        l_abel.delete()
+
+    l_abel := label.new(chart.point.new(labelTime, na, labelPrice), tag, xloc.bar_time, color=color(na), textcolor=labelColor, style=labelStyle, size=size.small)
+
+getCurrentStructure(int size, bool internal=false) =>
+    currentLeg = leg(size)
+    newPivot = startOfNewLeg(currentLeg)
+    pivotLow = startOfBullishLeg(currentLeg)
+    pivotHigh = startOfBearishLeg(currentLeg)
+
+    if newPivot
+        if pivotLow
+            pivot p_ivot = internal ? internalLow : swingLow
+
+            p_ivot.lastLevel := p_ivot.currentLevel
+            p_ivot.currentLevel := low[size]
+            p_ivot.crossed := false
+            p_ivot.barTime := time[size]
+            p_ivot.barIndex := bar_index[size]
+
+            if not internal
+                trailing.bottom := p_ivot.currentLevel
+                trailing.barTime := p_ivot.barTime
+                trailing.barIndex := p_ivot.barIndex
+                trailing.lastBottomTime := p_ivot.barTime
+
+            if showSwingsInput and not internal
+                drawLabel(time[size], p_ivot.currentLevel, p_ivot.currentLevel < p_ivot.lastLevel ? "LL" : "HL", swingBullishColor, label.style_label_up)
+        else
+            pivot p_ivot = internal ? internalHigh : swingHigh
+
+            p_ivot.lastLevel := p_ivot.currentLevel
+            p_ivot.currentLevel := high[size]
+            p_ivot.crossed := false
+            p_ivot.barTime := time[size]
+            p_ivot.barIndex := bar_index[size]
+
+            if not internal
+                trailing.top := p_ivot.currentLevel
+                trailing.barTime := p_ivot.barTime
+                trailing.barIndex := p_ivot.barIndex
+                trailing.lastTopTime := p_ivot.barTime
+
+            if showSwingsInput and not internal
+                drawLabel(time[size], p_ivot.currentLevel, p_ivot.currentLevel > p_ivot.lastLevel ? "HH" : "LH", swingBearishColor, label.style_label_down)
+
+deleteOrderBlocks(bool internal=false) =>
+    array<orderBlock> orderBlocks = internal ? internalOrderBlocks : swingOrderBlocks
+
+    for [index, eachOrderBlock] in orderBlocks
+        bool crossedOderBlock = false
+
+        if bearishOrderBlockMitigationSource > eachOrderBlock.barHigh and eachOrderBlock.bias == BEARISH
+            crossedOderBlock := true
+        else if bullishOrderBlockMitigationSource < eachOrderBlock.barLow and eachOrderBlock.bias == BULLISH
+            crossedOderBlock := true
+        if crossedOderBlock
+            orderBlocks.remove(index)
+
+storeOrdeBlock(pivot p_ivot, bool internal=false, int bias=0) =>
+    if (not internal and smz_showSwingOrderBlocks) or (internal and smz_showInternalOrderBlocks)
+        array<float> a_rray = na
+        int parsedIndex = na
+
+        if bias == BEARISH
+            a_rray := parsedHighs.slice(p_ivot.barIndex, bar_index)
+            parsedIndex := p_ivot.barIndex + a_rray.indexof(a_rray.max())
+        else
+            a_rray := parsedLows.slice(p_ivot.barIndex, bar_index)
+            parsedIndex := p_ivot.barIndex + a_rray.indexof(a_rray.min())
+
+        orderBlock o_rderBlock = orderBlock.new(parsedHighs.get(parsedIndex), parsedLows.get(parsedIndex), times.get(parsedIndex), bias)
+        array<orderBlock> orderBlocks = internal ? internalOrderBlocks : swingOrderBlocks
+
+        if orderBlocks.size() >= 100
+            orderBlocks.pop()
+        orderBlocks.unshift(o_rderBlock)
+
+drawOrderBlocks(bool internal=false) =>
+    array<orderBlock> orderBlocks = internal ? internalOrderBlocks : swingOrderBlocks
+    orderBlocksSize = orderBlocks.size()
+
+    if orderBlocksSize > 0
+        maxOrderBlocks = internal ? internalOrderBlocksSizeInput : swingOrderBlocksSizeInput
+        array<orderBlock> parsedOrdeBlocks = orderBlocks.slice(0, math.min(maxOrderBlocks, orderBlocksSize))
+        array<box> b_oxes = internal ? internalOrderBlocksBoxes : swingOrderBlocksBoxes
+
+        for [index, eachOrderBlock] in parsedOrdeBlocks
+            orderBlockColor = styleInput == MONOCHROME ? (eachOrderBlock.bias == BEARISH ? color.new(MONO_BEARISH, 80) : color.new(MONO_BULLISH, 80)) : internal ? (eachOrderBlock.bias == BEARISH ? internalBearishOrderBlockColor : internalBullishOrderBlockColor) : (eachOrderBlock.bias == BEARISH ? swingBearishOrderBlockColor : swingBullishOrderBlockColor)
+
+            box b_ox = b_oxes.get(index)
+            b_ox.set_top_left_point(chart.point.new(eachOrderBlock.barTime, na, eachOrderBlock.barHigh))
+            b_ox.set_bottom_right_point(chart.point.new(last_bar_time, na, eachOrderBlock.barLow))
+            b_ox.set_border_color(internal ? na : orderBlockColor)
+            b_ox.set_bgcolor(orderBlockColor)
+
+displayStructure(bool internal=false) =>
+    pivot p_ivot = internal ? internalHigh : swingHigh
+    trend t_rend = internal ? internalTrend : swingTrend
+
+    bullishBreak = ta.crossover(close, p_ivot.currentLevel)
+    if bullishBreak and not p_ivot.crossed
+        p_ivot.crossed := true
+        t_rend.bias := BULLISH
+
+        if (internal and smz_showInternalOrderBlocks) or (not internal and smz_showSwingOrderBlocks)
+            storeOrdeBlock(p_ivot, internal, BULLISH)
+
+    p_ivot := internal ? internalLow : swingLow
+
+    bearishBreak = ta.crossunder(close, p_ivot.currentLevel)
+    if bearishBreak and not p_ivot.crossed
+        p_ivot.crossed := true
+        t_rend.bias := BEARISH
+
+        if (internal and smz_showInternalOrderBlocks) or (not internal and smz_showSwingOrderBlocks)
+            storeOrdeBlock(p_ivot, internal, BEARISH)
+
+fvg_detect() =>
+    var new_fvg = fvg.new(na, na, false, na)
+    threshold = fvg_auto ? ta.cum((high - low) / low) / bar_index : fvg_thresholdPer / 100
+
+    bull_fvg = low > high[2] and close[1] > high[2] and (low - high[2]) / high[2] > threshold
+    bear_fvg = high < low[2] and close[1] < low[2] and (low[2] - high) / high > threshold
+
+    if bull_fvg
+        new_fvg := fvg.new(low, high[2], true)
+    else if bear_fvg
+        new_fvg := fvg.new(low[2], high, false)
+
+    [bull_fvg, bear_fvg, new_fvg]
+
+updateTrailingExtremes() =>
+    trailing.top := math.max(high, trailing.top)
+    trailing.lastTopTime := trailing.top == high ? time : trailing.lastTopTime
+    trailing.bottom := math.min(low, trailing.bottom)
+    trailing.lastBottomTime := trailing.bottom == low ? time : trailing.lastBottomTime
+
+drawZone(float labelLevel, int labelIndex, float top, float bottom, string tag, color zoneColor, string style) =>
+    var label l_abel = label.new(na, na, text=tag, color=color(na), textcolor=zoneColor, style=style, size=size.small)
+    var box b_ox = box.new(na, na, na, na, bgcolor=color.new(zoneColor, 80), border_color=color(na), xloc=xloc.bar_time)
+
+    b_ox.set_top_left_point(chart.point.new(trailing.barTime, na, top))
+    b_ox.set_bottom_right_point(chart.point.new(last_bar_time, na, bottom))
+
+    l_abel.set_point(chart.point.new(na, labelIndex, labelLevel))
+
+drawPremiumDiscountZones() =>
+    drawZone(trailing.top, math.round(0.5 * (trailing.barIndex + last_bar_index)), trailing.top, 0.95 * trailing.top + 0.05 * trailing.bottom, "Premium", premiumZoneColor, label.style_label_down)
+
+    equilibriumLevel = math.avg(trailing.top, trailing.bottom)
+    drawZone(equilibriumLevel, last_bar_index, 0.525 * trailing.top + 0.475 * trailing.bottom, 0.525 * trailing.bottom + 0.475 * trailing.top, "Equilibrium", equilibriumZoneColorInput, label.style_label_left)
+
+    drawZone(trailing.bottom, math.round(0.5 * (trailing.barIndex + last_bar_index)), 0.95 * trailing.bottom + 0.05 * trailing.top, trailing.bottom, "Discount", discountZoneColor, label.style_label_up)
+
+// --- LuxAlgo Execution ---
+
+fvg_n = bar_index
+[fvg_bull, fvg_bear, fvg_new] = request.security(syminfo.tickerid, fvg_tf, fvg_detect())
+
+if smz_showFairValueGaps and fvg_bull and fvg_new.t != fvg_t
+    if fvg_dynamic
+        fvg_max_bull := fvg_new.max
+        fvg_min_bull := fvg_new.min
+
+    if not fvg_dynamic
+        fvg_areas.unshift(box.new(fvg_n - 2, fvg_new.max, fvg_n + fvg_extend, fvg_new.min, na, bgcolor=fvg_bullCss))
+    fvg_records.unshift(fvg_new)
+
+    fvg_bull_count += 1
+    fvg_t := fvg_new.t
+else if smz_showFairValueGaps and fvg_dynamic
+    fvg_max_bull := math.max(math.min(close, fvg_max_bull), fvg_min_bull)
+
+if smz_showFairValueGaps and fvg_bear and fvg_new.t != fvg_t
+    if fvg_dynamic
+        fvg_max_bear := fvg_new.max
+        fvg_min_bear := fvg_new.min
+
+    if not fvg_dynamic
+        fvg_areas.unshift(box.new(fvg_n - 2, fvg_new.max, fvg_n + fvg_extend, fvg_new.min, na, bgcolor=fvg_bearCss))
+    fvg_records.unshift(fvg_new)
+
+    fvg_bear_count += 1
+    fvg_t := fvg_new.t
+else if smz_showFairValueGaps and fvg_dynamic
+    fvg_min_bear := math.min(math.max(close, fvg_min_bear), fvg_max_bear)
+
+if smz_showFairValueGaps and fvg_records.size() > 0
+    for i = fvg_records.size() - 1 to 0
+        get_fvg = fvg_records.get(i)
+
+        if get_fvg.isbull
+            if close < get_fvg.min
+                if fvg_mitigationLevels
+                    line.new(get_fvg.t, get_fvg.min, time, get_fvg.min, xloc.bar_time, color=fvg_bullCss, style=line.style_dashed)
+
+                if not fvg_dynamic
+                    area = fvg_areas.remove(i)
+                    area.delete()
+
+                fvg_records.remove(i)
+                fvg_bull_mitigated += 1
+        else if close > get_fvg.max
+            if fvg_mitigationLevels
+                line.new(get_fvg.t, get_fvg.max, time, get_fvg.max, xloc.bar_time, color=fvg_bearCss, style=line.style_dashed)
+
+            if not fvg_dynamic
+                area = fvg_areas.remove(i)
+                area.delete()
+
+            fvg_records.remove(i)
+            fvg_bear_mitigated += 1
+
+if smz_showFairValueGaps and barstate.islast and fvg_showLast > 0 and fvg_records.size() > 0
+    if fvg_unmitigated.size() > 0
+        for element in fvg_unmitigated
+            element.delete()
+        fvg_unmitigated.clear()
+
+    for i = 0 to math.min(fvg_showLast - 1, fvg_records.size() - 1)
+        get_fvg = fvg_records.get(i)
+        fvg_unmitigated.push(line.new(get_fvg.t, get_fvg.isbull ? get_fvg.min : get_fvg.max, time, get_fvg.isbull ? get_fvg.min : get_fvg.max, xloc.bar_time, color=get_fvg.isbull ? fvg_bullCss : fvg_bearCss))
+
+if smz_showPremiumDiscountZones
+    updateTrailingExtremes()
+
+    if not na(trailing.top) and not na(trailing.bottom)
+        drawPremiumDiscountZones()
+
+getCurrentStructure(swingsLengthInput, false)
+getCurrentStructure(5, true)
+
+if smz_showInternalOrderBlocks
+    displayStructure(true)
+
+if smz_showSwingOrderBlocks or smz_showPremiumDiscountZones
+    displayStructure()
+
+if smz_showInternalOrderBlocks
+    deleteOrderBlocks(true)
+
+if smz_showSwingOrderBlocks
+    deleteOrderBlocks()
+
+if barstate.islastconfirmedhistory or barstate.islast
+    if smz_showInternalOrderBlocks
+        drawOrderBlocks(true)
+
+    if smz_showSwingOrderBlocks
+        drawOrderBlocks()
+
+fvg_max_bull_plot = plot(fvg_max_bull, color=na)
+fvg_min_bull_plot = plot(fvg_min_bull, color=na)
+fill(fvg_max_bull_plot, fvg_min_bull_plot, color=smz_showFairValueGaps and fvg_dynamic ? fvg_bullCss : na)
+
+fvg_max_bear_plot = plot(fvg_max_bear, color=na)
+fvg_min_bear_plot = plot(fvg_min_bear, color=na)
+fill(fvg_max_bear_plot, fvg_min_bear_plot, color=smz_showFairValueGaps and fvg_dynamic ? fvg_bearCss : na)
+
+alertcondition(smz_showFairValueGaps and fvg_bull_count > fvg_bull_count[1], "Bullish FVG", "Bullish FVG detected")
+alertcondition(smz_showFairValueGaps and fvg_bear_count > fvg_bear_count[1], "Bearish FVG", "Bearish FVG detected")
+alertcondition(smz_showFairValueGaps and fvg_bull_mitigated > fvg_bull_mitigated[1], "Bullish FVG Mitigation", "Bullish FVG mitigated")
+alertcondition(smz_showFairValueGaps and fvg_bear_mitigated > fvg_bear_mitigated[1], "Bearish FVG Mitigation", "Bearish FVG mitigated")
+
+// ============================================================================
+//                    MODULE: CHoCH / BOS (Market Structure)
+// ============================================================================
+// Swing detection via ta.pivothigh / ta.pivotlow (Pine v6 compatible)
+
+// --- Swing Detection ---
+
+cb_ph = ta.pivothigh(high, cb_length, cb_length)
+cb_pl = ta.pivotlow(low, cb_length, cb_length)
+
+var float cb_upper_val = na
+var int   cb_upper_loc = na
+var bool  cb_upper_crossed = false
+
+var float cb_lower_val = na
+var int   cb_lower_loc = na
+var bool  cb_lower_crossed = false
+
+var int cb_os = 0
+
+if not na(cb_ph)
+    cb_upper_val := high[cb_length]
+    cb_upper_loc := bar_index - cb_length
+    cb_upper_crossed := false
+
+if not na(cb_pl)
+    cb_lower_val := low[cb_length]
+    cb_lower_loc := bar_index - cb_length
+    cb_lower_crossed := false
+
+// --- Bullish ChoCH/BOS: close crosses above swing high ---
+
+// Compute crossovers unconditionally to avoid CW10002 from short-circuit evaluation.
+cb_upper_xover  = ta.crossover(close,  cb_upper_val)
+cb_lower_xunder = ta.crossunder(close, cb_lower_val)
+bool cb_bull_event = cb_upper_xover  and not cb_upper_crossed
+bool cb_bear_event = cb_lower_xunder and not cb_lower_crossed
+
+if cb_bull_event
+    if show_choch_bos
+        line.new(cb_upper_loc, cb_upper_val, bar_index, cb_upper_val, color = cb_bullCss)
+        label.new(int(math.avg(bar_index, cb_upper_loc)), cb_upper_val, cb_os == -1 ? 'ChoCH' : 'BOS'
+          , color = COLOR_TRANSPARENT
+          , textcolor = cb_bullCss
+          , style = label.style_label_down
+          , size = size.tiny)
+
+    cb_upper_crossed := true
+    cb_os := 1
+
+// --- Bearish ChoCH/BOS: close crosses below swing low ---
+
+if cb_bear_event
+    if show_choch_bos
+        line.new(cb_lower_loc, cb_lower_val, bar_index, cb_lower_val, color = cb_bearCss)
+        label.new(int(math.avg(bar_index, cb_lower_loc)), cb_lower_val, cb_os == 1 ? 'ChoCH' : 'BOS'
+          , color = COLOR_TRANSPARENT
+          , textcolor = cb_bearCss
+          , style = label.style_label_up
+          , size = size.tiny)
+
+    cb_lower_crossed := true
+    cb_os := -1
+
+// ============================================================================
+//                     MODULE: LIQUIDITY SWEEPS
+// ============================================================================
+
+liq_n = bar_index
+
+// --- Variables ---
+
+var float liq_ph_top = na
+var float liq_ph_btm = na
+var bool  liq_ph_crossed = false
+var int   liq_ph_x1 = 0
+var box   liq_ph_bx = box.new(na, na, na, na
+  , bgcolor = color.new(liq_topAreaCss, 80)
+  , border_color = na)
+
+var float liq_pl_top = na
+var float liq_pl_btm = na
+var bool  liq_pl_crossed = false
+var int   liq_pl_x1 = 0
+var box   liq_pl_bx = box.new(na, na, na, na
+  , bgcolor = color.new(liq_btmAreaCss, 80)
+  , border_color = na)
+
+// --- Functions ---
+
+liq_get_data() => [high, low, volume]
+
+[liq_h, liq_l, liq_v] = request.security_lower_tf(syminfo.tickerid, liq_intrabarTf, liq_get_data())
+
+liq_get_counts(bool condition, float top, float btm) =>
+    var count = 0
+    var vol = 0.
+
+    if condition
+        count := 0
+        vol := 0.
+    else
+        if liq_intraPrecision
+            if liq_n > liq_length
+                if array.size(liq_v[liq_length]) > 0
+                    for [index, element] in liq_v[liq_length]
+                        vol += array.get(liq_l[liq_length], index) < top and array.get(liq_h[liq_length], index) > btm ? element : 0
+        else
+            vol += low[liq_length] < top and high[liq_length] > btm ? volume[liq_length] : 0
+
+        count += low[liq_length] < top and high[liq_length] > btm ? 1 : 0
+
+    [count, vol]
+
+liq_set_label(count, vol, x, y, css, lbl_style) =>
+    var label lbl = na
+    var label_size = switch liq_labelSize
+        "Tiny" => size.tiny
+        "Small" => size.small
+        "Normal" => size.normal
+
+    target = switch liq_filterOptions
+        "Count" => count
+        "Volume" => vol
+
+    if ta.crossover(target, liq_filterValue)
+        lbl := label.new(x, y, str.tostring(vol, format.volume)
+          , style = lbl_style
+          , size = label_size
+          , color = #00000000
+          , textcolor = css)
+
+    if target > liq_filterValue
+        label.set_text(lbl, str.tostring(vol, format.volume))
+
+liq_set_level(bool condition, bool crossed, float value, count, vol, css) =>
+    var line lvl = na
+
+    target = switch liq_filterOptions
+        "Count" => count
+        "Volume" => vol
+
+    if condition
+        if target[1] < liq_filterValue[1]
+            line.delete(lvl[1])
+        else if not crossed[1]
+            line.set_x2(lvl, liq_n - liq_length)
+
+        lvl := line.new(liq_n - liq_length, value, liq_n, value
+          , color = na)
+
+    if not crossed[1]
+        line.set_x2(lvl, liq_n + 3)
+
+    if crossed and not crossed[1]
+        line.set_x2(lvl, liq_n)
+        line.set_style(lvl, line.style_dashed)
+
+    if target > liq_filterValue
+        line.set_color(lvl, css)
+
+liq_set_zone(bool condition, int x, float top, float btm, count, vol, css) =>
+    var box bx = na
+
+    target = switch liq_filterOptions
+        "Count" => count
+        "Volume" => vol
+
+    if ta.crossover(target, liq_filterValue)
+        bx := box.new(x, top, x + count, btm
+          , border_color = na
+          , bgcolor = css)
+
+    if target > liq_filterValue
+        box.set_right(bx, x + count)
+
+// --- Execution ---
+
+liq_ph = ta.pivothigh(liq_length, liq_length)
+liq_pl = ta.pivotlow(liq_length, liq_length)
+liq_has_ph = not na(liq_ph)
+liq_has_pl = not na(liq_pl)
+
+// Pivot high counts
+[liq_ph_count, liq_ph_vol] = liq_get_counts(liq_has_ph, liq_ph_top, liq_ph_btm)
+
+// Pivot high data update
+if liq_has_ph and show_liq and liq_showTop
+    liq_ph_top := high[liq_length]
+    liq_ph_btm := switch liq_area
+        "Wick Extremity" => math.max(close[liq_length], open[liq_length])
+        "Full Range" => low[liq_length]
+
+    liq_ph_x1 := liq_n - liq_length
+    liq_ph_crossed := false
+
+    box.set_lefttop(liq_ph_bx, liq_ph_x1, liq_ph_top)
+    box.set_rightbottom(liq_ph_bx, liq_ph_x1, liq_ph_btm)
+else
+    liq_ph_crossed := close > liq_ph_top ? true : liq_ph_crossed
+
+    if liq_ph_crossed
+        box.set_right(liq_ph_bx, liq_ph_x1)
+    else
+        box.set_right(liq_ph_bx, liq_n + 3)
+
+if show_liq and liq_showTop
+    liq_set_zone(liq_has_ph, liq_ph_x1, liq_ph_top, liq_ph_btm, liq_ph_count, liq_ph_vol, liq_topAreaCss)
+
+    liq_set_level(liq_has_ph, liq_ph_crossed, liq_ph_top, liq_ph_count, liq_ph_vol, liq_topCss)
+
+    liq_set_label(liq_ph_count, liq_ph_vol, liq_ph_x1, liq_ph_top, liq_topCss, label.style_label_down)
+
+// Pivot low counts
+[liq_pl_count, liq_pl_vol] = liq_get_counts(liq_has_pl, liq_pl_top, liq_pl_btm)
+
+// Pivot low data update
+if liq_has_pl and show_liq and liq_showBtm
+    liq_pl_top := switch liq_area
+        "Wick Extremity" => math.min(close[liq_length], open[liq_length])
+        "Full Range" => high[liq_length]
+    liq_pl_btm := low[liq_length]
+
+    liq_pl_x1 := liq_n - liq_length
+    liq_pl_crossed := false
+
+    box.set_lefttop(liq_pl_bx, liq_pl_x1, liq_pl_top)
+    box.set_rightbottom(liq_pl_bx, liq_pl_x1, liq_pl_btm)
+else
+    liq_pl_crossed := close < liq_pl_btm ? true : liq_pl_crossed
+
+    if liq_pl_crossed
+        box.set_right(liq_pl_bx, liq_pl_x1)
+    else
+        box.set_right(liq_pl_bx, liq_n + 3)
+
+if show_liq and liq_showBtm
+    liq_set_zone(liq_has_pl, liq_pl_x1, liq_pl_top, liq_pl_btm, liq_pl_count, liq_pl_vol, liq_btmAreaCss)
+
+    liq_set_level(liq_has_pl, liq_pl_crossed, liq_pl_btm, liq_pl_count, liq_pl_vol, liq_btmCss)
+
+    liq_set_label(liq_pl_count, liq_pl_vol, liq_pl_x1, liq_pl_btm, liq_btmCss, label.style_label_up)
+
+// ============================================================================
+//                      MODULE: CANDLESTICK CHANNELS
+// ============================================================================
+// Pattern-based dynamic channels
+// Patterns converge upper/lower bands on detection, creating trend channels
+
+// --- Settings ---
+
+cp_trend_length = 14   // Stochastic period for trend context
+cp_atr_period   = 20   // ATR period for pattern body threshold
+
+// --- Variables / Functions ---
+
+cp_atr = ta.atr(cp_atr_period) / 2
+cp_st = ta.stoch(close, close, close, cp_trend_length)
+cp_downtrend = cp_st < 50
+cp_uptrend = cp_st > 50
+
+cp_d = math.abs(close - open)
+
+cp_lbl(y, txt, direction, tlt) =>
+    if show_candle_patterns
+        label.new(bar_index, y, txt, size=size.tiny, style=direction == 1 ? label.style_label_up : label.style_label_down, color=direction == 1 ? cp_bull_color : cp_bear_color, textcolor=color.white, tooltip=tlt)
+
+// --- Tooltips ---
+
+var cp_hammer_tlt = "The hammer candlestick pattern is formed of a short body with a long lower wick, and is found at the bottom of a downward trend."
+  + "\n" + "\nA hammer shows that although there were selling pressures during the day, ultimately a strong buying pressure drove the price back up."
+
+var cp_ihammer_tlt = "The inverted hammer is a similar pattern than the hammer pattern. The only difference being that the upper wick is long, while the lower wick is short."
+  + "\n" + "\nIt indicates a buying pressure, followed by a selling pressure that was not strong enough to drive the market price down. The inverse hammer suggests that buyers will soon have control of the market."
+
+var cp_bulleng_tlt = "The bullish engulfing pattern is formed of two candlesticks. The first candle is a short red body that is completely engulfed by a larger green candle."
+  + "\n" + "\nThough the second day opens lower than the first, the bullish market pushes the price up, culminating in an obvious win for buyers."
+
+var cp_wm_tlt = "The white marubozu is a single candle formation formed after a downtrend and indicating a bullish reversal."
+  + "\n" + "\nThis candlestick has a long bullish body with no upper or lower shadows, reflecting a strong buying pressure."
+
+var cp_shooting_tlt = "The shooting star is the same shape as the inverted hammer, but is formed in an uptrend: it has a small lower body, and a long upper wick."
+  + "\n" + "\nUsually, the market will gap slightly higher on opening and rally to an intra-day high before closing at a price just above the open - like a star falling to the ground."
+
+var cp_hanging_tlt = "The hanging man is the bearish equivalent of a hammer; it has the same shape but forms at the end of an uptrend."
+  + "\n" + "\nIt indicates that there was a significant sell-off during the day, but that buyers were able to push the price up again. The large sell-off is often seen as an indication that the bulls are losing control of the market."
+
+var cp_beareng_tlt = "A bearish engulfing pattern occurs at the end of an uptrend. The first candle has a small green body that is engulfed by a subsequent long red candle."
+  + "\n" + "\nIt signifies a peak or slowdown of price movement, and is a sign of an impending market downturn. The lower the second candle goes, the more significant the trend is likely to be."
+
+var cp_bm_tlt = "The black marubozu is a single candle formation formed after an uptrend and indicating a bearish reversal."
+  + "\n" + "\nThis candlestick has a long bearish body with no upper or lower shadows, reflecting a strong selling pressure."
+
+// --- Pattern Rules ---
+
+cp_hammer   = cp_downtrend and math.min(open, close) - low > 2 * cp_d and high - math.max(close, open) < cp_d / 4
+cp_ihammer  = cp_downtrend and high - math.max(open, close) > 2 * cp_d and math.min(close, open) - low < cp_d / 4
+
+cp_shooting = cp_uptrend and high - math.max(open, close) > 2 * cp_d and math.min(close, open) - low < cp_d / 4
+cp_hanging  = cp_uptrend and math.min(open, close) - low > 2 * cp_d and high - math.max(close, open) < cp_d / 4
+
+cp_bulleng  = cp_downtrend and close > open and close[1] < open[1] and close > open[1] and cp_d > cp_atr
+cp_beareng  = cp_uptrend and close < open and close[1] > open[1] and close < open[1] and cp_d > cp_atr
+
+cp_wm = close > open and high - math.max(open, close) + math.min(open, close) - low < cp_d / 10 and cp_d > cp_atr and cp_downtrend[1]
+cp_bm = close < open and high - math.max(open, close) + math.min(open, close) - low < cp_d / 10 and cp_d > cp_atr and cp_uptrend[1]
+
+// --- Channel Calculation ---
+
+// Bullish Patterns
+if cp_hammer and cp_show_hammer
+    cp_lbl(low, "H", 1, cp_hammer_tlt)
+
+if cp_ihammer and cp_show_ihammer
+    cp_lbl(low, "IH", 1, cp_ihammer_tlt)
+
+if cp_bulleng and cp_show_bulleng
+    cp_lbl(low, "BE", 1, cp_bulleng_tlt)
+
+if cp_wm and cp_show_wm
+    cp_lbl(low, "WM", 1, cp_wm_tlt)
+
+// Bearish Patterns
+if cp_shooting and cp_show_shooting
+    cp_lbl(high, "SS", 0, cp_shooting_tlt)
+
+if cp_hanging and cp_show_hanging
+    cp_lbl(high, "HM", 0, cp_hanging_tlt)
+
+if cp_beareng and cp_show_beareng
+    cp_lbl(high, "BE", 0, cp_beareng_tlt)
+
+if cp_bm and cp_show_bm
+    cp_lbl(high, "BM", 0, cp_bm_tlt)
+
+// ============================================================================
+//                       MODULE: MTF BIAS
+// ============================================================================
+// Fixed TF stack (D/4H/1H voting + Weekly context, 15m/5m/1m entry, 15m/1H/4H FVG).
+// Reads the same TFs regardless of which chart the user opens so the table
+// shows the same information everywhere.
+
+// --- CHoCH detection (stateless) ---
+// Returns +1 / -1 / 0 based on the direction of the MOST RECENT close-vs-pivot
+// crossing event. No `var` state — deterministic across chart timeframes when
+// called via request.security.
+
+bias_choch() =>
+    ph = ta.pivothigh(high, bias_pivot_len, bias_pivot_len)
+    pl = ta.pivotlow(low, bias_pivot_len, bias_pivot_len)
+
+    // Most recent confirmed pivot levels
+    last_ph_val = ta.valuewhen(not na(ph), high[1], 0)
+    last_pl_val = ta.valuewhen(not na(pl), low[1], 0)
+
+    // Crossing events against those levels (assign ta.* to vars first — CW10002)
+    bull_xover  = ta.crossover(close,  last_ph_val)
+    bear_xunder = ta.crossunder(close, last_pl_val)
+    bull_event = not na(last_ph_val) and bull_xover
+    bear_event = not na(last_pl_val) and bear_xunder
+
+    // Bar index of the last bull and bear event (na if never happened)
+    last_bull_bar = ta.valuewhen(bull_event, bar_index, 0)
+    last_bear_bar = ta.valuewhen(bear_event, bar_index, 0)
+
+    // Bias = direction of the more recent event
+    na(last_bull_bar) and na(last_bear_bar) ? 0 : na(last_bull_bar) ? -1 : na(last_bear_bar) ? 1 : last_bull_bar > last_bear_bar ? 1 : -1
+
+// --- EMA alignment (EMA 50 vs EMA 100 & 200) ---
+
+bias_ema() =>
+    e1 = ta.ema(close, 50)
+    e2 = ta.ema(close, 100)
+    e3 = ta.ema(close, 200)
+    e1 > e2 and e1 > e3 ? 1 : e1 < e2 and e1 < e3 ? -1 : 0
+
+// --- Combined (returns latest-closed-bar values via default lookahead_off) ---
+// Using lookahead_off in request.security gives the value from the latest CLOSED
+// bar of the requested TF — same answer regardless of chart TF.
+
+bias_combined_confirmed() =>
+    [bias_choch(), bias_ema()]
+
+// --- Fixed bias requests (voting + context) ---
+// Voting:  Daily / 4H / 1H these decide direction.
+// Context: Weekly bonus when aligned, never a veto.
+
+[vote_h_choch, vote_h_ema] = request.security(syminfo.tickerid, "D",   bias_combined_confirmed())
+[vote_m_choch, vote_m_ema] = request.security(syminfo.tickerid, "240", bias_combined_confirmed())
+[vote_l_choch, vote_l_ema] = request.security(syminfo.tickerid, "60",  bias_combined_confirmed())
+[ctx_choch,    ctx_ema]    = request.security(syminfo.tickerid, "W",   bias_combined_confirmed())
+[tf15_choch,   tf15_ema]   = request.security(syminfo.tickerid, "15",  bias_combined_confirmed())
+[tf5_choch,    tf5_ema]    = request.security(syminfo.tickerid, "5",   bias_combined_confirmed())
+
+vote_high_label = "Daily"
+vote_mid_label  = "4H"
+vote_low_label  = "1H"
+ctx_label       = "Weekly"
+
+bias_color(int b) => b == 1 ? COLOR_BULL : b == -1 ? COLOR_BEAR : COLOR_NEUTRAL
+
+// ============================================================================
+//                     MODULE: CONFLUENCE TABLE
+// ============================================================================
+// Voting TFs (high/mid/low) decide direction + base score.
+// Context TF (one rung above voting) is a bonus when aligned, never a veto.
+// Entry TFs (chart + 1 above + 1 below) confirm timing.
+
+// --- Helper functions ---
+
+conf_arrow(int val) => val == 1 ? "▲" : val == -1 ? "▼" : "-"
+tf_state(int choch, int ema) => conf_arrow(choch) + " / EMA " + conf_arrow(ema)
+f_tf_label(string tf) => tf == "1" ? "1m" : tf == "5" ? "5m" : tf == "15" ? "15m" : tf == "60" ? "1H" : tf == "240" ? "4H" : tf == "D" ? "Daily" : tf == "W" ? "Weekly" : tf
+tf_state_color(int choch, int ema) => choch != 0 and choch == ema ? bias_color(choch) : choch != 0 ? COLOR_PREMIUM : COLOR_NEUTRAL
+
+choch_tip(string tf, int b) =>
+    b == 1 ? tf + ": market structure points up" : b == -1 ? tf + ": market structure points down" : tf + ": no clear structure direction"
+
+ema_tip(string tf, int b) =>
+    b == 1 ? tf + ": EMA trend points up" : b == -1 ? tf + ": EMA trend points down" : tf + ": EMA trend is mixed"
+
+tf_tip(string tf, int choch, int ema) =>
+    choch_tip(tf, choch) + "\n" + ema_tip(tf, ema) + "\nLeft arrow = structure. EMA arrow = moving-average trend."
+
+conf_tbl_pos = switch conf_tbl_position
+    "Top Right"    => position.top_right
+    "Top Left"     => position.top_left
+    "Bottom Right" => position.bottom_right
+    "Bottom Left"  => position.bottom_left
+
+conf_size = switch conf_tbl_size
+    "Tiny"   => size.tiny
+    "Small"  => size.small
+    "Normal" => size.normal
+
+// --- Direction (Daily structure leads, never overridden by LTF) ---
+// Daily structure sets the trade direction. EMA remains visible context, but it
+// does not block the Daily bias by itself.
+daily_bias_valid = vote_h_choch != 0
+daily_ema_conflict = vote_h_choch != 0 and vote_h_ema != 0 and vote_h_ema != vote_h_choch
+conf_direction = daily_bias_valid ? vote_h_choch : 0
+conf_dir_text  = conf_direction == 1 ? "LONG" : conf_direction == -1 ? "SHORT" : "WAIT"
+conf_dir_color = conf_direction == 1 ? COLOR_BULL : conf_direction == -1 ? COLOR_BEAR : COLOR_NEUTRAL
+
+// --- Multi-TF FVG Entry Detection ---
+// FVG registry with quality filters:
+//   1. Middle-candle body must be ≥50% of its range (filters doji/weak middles).
+//   2. Age cap: FVGs older than FVG_AGE_CAP bars auto-expire.
+//   3. Touch counting: each fresh re-entry into the zone increments a counter.
+//   4. Touch cap: FVGs are removed after FVG_TOUCH_CAP touches (filled).
+
+FVG_AGE_CAP   = 200  // Bars after creation before auto-expiry
+FVG_TOUCH_CAP = 2    // Max touches before considered filled
+
+fvg_zone_detect() =>
+    var array<fvg_data> records = array.new<fvg_data>(0)
+
+    threshold = fvg_auto ? ta.cum((high - low) / low) / bar_index : fvg_thresholdPer / 100
+
+    bull_fvg = low > high[2] and close[1] > high[2] and (low - high[2]) / high[2] > threshold
+    bear_fvg = high < low[2] and close[1] < low[2] and (low[2] - high) / high > threshold
+
+    if bull_fvg
+        records.unshift(fvg_data.new(low, high[2], true, time, 0, bar_index, false))
+        if records.size() > 20
+            records.pop()
+    if bear_fvg
+        records.unshift(fvg_data.new(low[2], high, false, time, 0, bar_index, false))
+        if records.size() > 20
+            records.pop()
+
+    // Find nearest active bull/bear FVG; apply lifecycle filters.
+    float bull_top = na
+    float bull_btm = na
+    float bear_top = na
+    float bear_btm = na
+
+    if records.size() > 0
+        for i = records.size() - 1 to 0
+            r = records.get(i)
+            should_remove = false
+
+            // Age expiry
+            if bar_index - r.created_bar > FVG_AGE_CAP
+                should_remove := true
+
+            if not should_remove
+                if r.isbull
+                    // Mitigation: close below FVG bottom
+                    if close < r.min
+                        should_remove := true
+                    else
+                        // Touch tracking: low entered the zone (without closing through)
+                        in_zone_now = low <= r.max and low >= r.min
+                        if in_zone_now and not r.in_touch
+                            r.touches += 1
+                            r.in_touch := true
+                        else if not in_zone_now
+                            r.in_touch := false
+
+                        if r.touches > FVG_TOUCH_CAP
+                            should_remove := true
+                        else if na(bull_top)
+                            bull_top := r.max
+                            bull_btm := r.min
+                else
+                    // Mitigation: close above FVG top
+                    if close > r.max
+                        should_remove := true
+                    else
+                        in_zone_now = high >= r.min and high <= r.max
+                        if in_zone_now and not r.in_touch
+                            r.touches += 1
+                            r.in_touch := true
+                        else if not in_zone_now
+                            r.in_touch := false
+
+                        if r.touches > FVG_TOUCH_CAP
+                            should_remove := true
+                        else if na(bear_top)
+                            bear_top := r.max
+                            bear_btm := r.min
+
+            if should_remove
+                records.remove(i)
+
+    [bull_top, bull_btm, bear_top, bear_btm]
+
+// --- Per-TF zone packer (deterministic, runs inside request.security) ---
+// Returns FVG zone bounds + EQ membership flags for a TF,
+// so that factor 2 (Daily-aligned 4H zone) and factor 5 (price in same-direction
+// zone on 4H/1H/setup-TF) read the SAME values regardless of which chart TF the
+// user is viewing. All state is local to the function — no chart-TF leakage.
+
+f_zone_pack(int eq_lb) =>
+    // Rolling-lookback EQ midpoint (mirrors main module logic)
+    eqz_h = ta.highest(high, eq_lb)
+    eqz_l = ta.lowest(low,  eq_lb)
+    eq_mid_z = math.avg(eqz_h, eqz_l)
+    eq_disc_z = not na(eq_mid_z) and close <= eq_mid_z
+    eq_prem_z = not na(eq_mid_z) and close >= eq_mid_z
+
+    // FVG bounds via existing detector
+    [bt_z, bb_z, st_z, sb_z] = fvg_zone_detect()
+
+    [bt_z, bb_z, st_z, sb_z, eq_disc_z, eq_prem_z]
+
+// Setup-TF resolution must be set before zone calls so t1 follows
+// the selected setup timeframe.
+zp_setup_tf = conf_setup_tf
+
+// FVG + EQ zone packs from fixed TFs: setup-TF (t1), 1H (t2), 4H (t3).
+// Each call returns 4 floats (FVG bounds) + 2 booleans (EQ membership), so
+// factor 5 reads FVG/EQ at all three TFs without leaking chart-TF state.
+[fvg_t1_bull_top, fvg_t1_bull_btm, fvg_t1_bear_top, fvg_t1_bear_btm, stf_eq_discount, stf_eq_premium] = request.security(syminfo.tickerid, zp_setup_tf, f_zone_pack(eq_period))
+[fvg_t2_bull_top, fvg_t2_bull_btm, fvg_t2_bear_top, fvg_t2_bear_btm, h1_eq_discount,  h1_eq_premium]  = request.security(syminfo.tickerid, "60",         f_zone_pack(eq_period))
+[fvg_t3_bull_top, fvg_t3_bull_btm, fvg_t3_bear_top, fvg_t3_bear_btm, h4_eq_discount,  h4_eq_premium]  = request.security(syminfo.tickerid, "240",        f_zone_pack(eq_period))
+
+fvg_t1_label = f_tf_label(zp_setup_tf)
+fvg_t2_label = "1H"
+fvg_t3_label = "4H"
+
+// Check if current price (close) is inside any active FVG across the 3 TFs.
+// Use close only — using bar low/high makes the check chart-TF-dependent,
+// because a higher-TF bar's range covers far more price action than a lower one.
+// Highest TF (t3) takes priority for the label.
+fvg_in_t3_bull = not na(fvg_t3_bull_top) and close >= fvg_t3_bull_btm and close <= fvg_t3_bull_top
+fvg_in_t3_bear = not na(fvg_t3_bear_top) and close >= fvg_t3_bear_btm and close <= fvg_t3_bear_top
+fvg_in_t2_bull = not na(fvg_t2_bull_top) and close >= fvg_t2_bull_btm and close <= fvg_t2_bull_top
+fvg_in_t2_bear = not na(fvg_t2_bear_top) and close >= fvg_t2_bear_btm and close <= fvg_t2_bear_top
+fvg_in_t1_bull = not na(fvg_t1_bull_top) and close >= fvg_t1_bull_btm and close <= fvg_t1_bull_top
+fvg_in_t1_bear = not na(fvg_t1_bear_top) and close >= fvg_t1_bear_btm and close <= fvg_t1_bear_top
+
+fvg_in_bull = fvg_in_t3_bull or fvg_in_t2_bull or fvg_in_t1_bull
+fvg_in_bear = fvg_in_t3_bear or fvg_in_t2_bear or fvg_in_t1_bear
+entry_at_fvg = fvg_in_bull or fvg_in_bear
+
+// FVG TF label for table (highest matching takes priority)
+fvg_tf_label = fvg_in_t3_bull or fvg_in_t3_bear ? fvg_t3_label : fvg_in_t2_bull or fvg_in_t2_bear ? fvg_t2_label : fvg_in_t1_bull or fvg_in_t1_bear ? fvg_t1_label : ""
+fvg_dir_label = fvg_in_bull ? "bullish" : fvg_in_bear ? "bearish" : ""
+
+// FVG zone levels for tooltip
+fvg_entry_top = fvg_in_t3_bull ? fvg_t3_bull_top : fvg_in_t3_bear ? fvg_t3_bear_top : fvg_in_t2_bull ? fvg_t2_bull_top : fvg_in_t2_bear ? fvg_t2_bear_top : fvg_in_t1_bull ? fvg_t1_bull_top : fvg_in_t1_bear ? fvg_t1_bear_top : float(na)
+fvg_entry_btm = fvg_in_t3_bull ? fvg_t3_bull_btm : fvg_in_t3_bear ? fvg_t3_bear_btm : fvg_in_t2_bull ? fvg_t2_bull_btm : fvg_in_t2_bear ? fvg_t2_bear_btm : fvg_in_t1_bull ? fvg_t1_bull_btm : fvg_in_t1_bear ? fvg_t1_bear_btm : float(na)
+
+fvg_tfs_text = fvg_t1_label + ", " + fvg_t2_label + ", " + fvg_t3_label
+
+// --- Opposing FVG warning ---
+// When direction is set, check if an opposing-direction FVG sits within ~1 ATR
+// of price (above for longs, below for shorts) — a counter-trend zone ahead.
+// ATR is fetched from a fixed 1H reference so the threshold is the same on
+// every chart TF (chart-TF ATR varies wildly: 15m ATR vs W ATR).
+
+opp_atr = request.security(syminfo.tickerid, "60", ta.atr(14))
+
+// For LONG: opposing = active BEAR FVG with bottom within 1 ATR above current close.
+// For SHORT: opposing = active BULL FVG with top within 1 ATR below current close.
+opp_t1_long  = conf_direction == 1  and not na(fvg_t1_bear_btm) and fvg_t1_bear_btm > close and (fvg_t1_bear_btm - close) <= opp_atr
+opp_t2_long  = conf_direction == 1  and not na(fvg_t2_bear_btm) and fvg_t2_bear_btm > close and (fvg_t2_bear_btm - close) <= opp_atr
+opp_t3_long  = conf_direction == 1  and not na(fvg_t3_bear_btm) and fvg_t3_bear_btm > close and (fvg_t3_bear_btm - close) <= opp_atr
+opp_t1_short = conf_direction == -1 and not na(fvg_t1_bull_top) and fvg_t1_bull_top < close and (close - fvg_t1_bull_top) <= opp_atr
+opp_t2_short = conf_direction == -1 and not na(fvg_t2_bull_top) and fvg_t2_bull_top < close and (close - fvg_t2_bull_top) <= opp_atr
+opp_t3_short = conf_direction == -1 and not na(fvg_t3_bull_top) and fvg_t3_bull_top < close and (close - fvg_t3_bull_top) <= opp_atr
+
+opposing_fvg_near = opp_t1_long or opp_t2_long or opp_t3_long or opp_t1_short or opp_t2_short or opp_t3_short
+// Highest TF takes priority for the label
+opposing_fvg_label = opp_t3_long or opp_t3_short ? fvg_t3_label : opp_t2_long or opp_t2_short ? fvg_t2_label : opp_t1_long or opp_t1_short ? fvg_t1_label : ""
+
+// ============================================================================
+//          MODULE: CHART-AGNOSTIC EXECUTION TFs + SETUP-TF SWEEP
+// ============================================================================
+// Setup and trigger timeframes come from the table settings.
+
+setup_tf = conf_setup_tf
+trigger_tf = conf_trigger_tf
+
+// --- Setup-TF security bundle ---
+// One call per TF returning (choch, ema, sweep_high_pending, sweep_low_pending,
+// sweep_high_confirmed, sweep_low_confirmed, sweep_dir).
+// Sweep state machine (E-1, factor 3):
+//   1. Wick beyond a prominent swing high → set pending_sweep_high state.
+//   2. Within N bars, if a body close BELOW the most recent swing low (downside
+//      BOS) fires → confirm sweep, clear state.
+//   3. If N bars elapse without confirming BOS → clear state (continuation, not
+//      a sweep).
+// Mirror for swing-low / upside BOS.
+
+// `sweep_pivot_len` and lookback are passed through `bias_pivot_len` and
+// `conf_sweep_lookback` (declared up top).
+
+f_setup_pack(int piv_len, int lookback) =>
+    ph = ta.pivothigh(high, piv_len, piv_len)
+    pl = ta.pivotlow(low, piv_len, piv_len)
+
+    var float last_ph = na
+    var float last_pl = na
+    if not na(ph)
+        last_ph := high[piv_len]
+    if not na(pl)
+        last_pl := low[piv_len]
+
+    // Wick-beyond detection (E-1: wick alone qualifies, even barely-wicked levels)
+    wick_swept_high = not na(last_ph) and high > last_ph and close <= last_ph
+    wick_swept_low  = not na(last_pl) and low  < last_pl and close >= last_pl
+
+    // BOS = body close beyond most-recent opposite swing
+    bos_up   = not na(last_ph) and close > last_ph
+    bos_down = not na(last_pl) and close < last_pl
+
+    var int pending_sweep_high_bar = na   // wick-swept-high pending → expect bos_down
+    var int pending_sweep_low_bar  = na   // wick-swept-low  pending → expect bos_up
+
+    var int confirmed_dir = 0   // +1 = sweep-low + bos_up confirmed (long), -1 mirror
+
+    if wick_swept_high
+        pending_sweep_high_bar := bar_index
+    if wick_swept_low
+        pending_sweep_low_bar := bar_index
+
+    // Confirm: BOS within lookback window, opposite direction to pending sweep
+    if not na(pending_sweep_high_bar) and bar_index - pending_sweep_high_bar <= lookback and bos_down
+        confirmed_dir := -1
+        pending_sweep_high_bar := na
+
+    if not na(pending_sweep_low_bar) and bar_index - pending_sweep_low_bar <= lookback and bos_up
+        confirmed_dir := 1
+        pending_sweep_low_bar := na
+
+    // Time out stale pending state
+    if not na(pending_sweep_high_bar) and bar_index - pending_sweep_high_bar > lookback
+        pending_sweep_high_bar := na
+    if not na(pending_sweep_low_bar) and bar_index - pending_sweep_low_bar > lookback
+        pending_sweep_low_bar := na
+
+    pending_high = not na(pending_sweep_high_bar)
+    pending_low  = not na(pending_sweep_low_bar)
+
+    [bias_choch(), bias_ema(), pending_high, pending_low, confirmed_dir, bos_up, bos_down]
+
+// Setup TF: sweep + BOS state machine
+[setup_choch, setup_ema, setup_pending_high, setup_pending_low, setup_sweep_dir, setup_bos_up, setup_bos_down] = request.security(syminfo.tickerid, setup_tf, f_setup_pack(bias_pivot_len, conf_sweep_lookback))
+
+// Trigger TF: just CHoCH/EMA + BOS event (factor 6)
+[trig_choch, trig_ema, _trig_ph, _trig_pl, _trig_sweep, trig_bos_up, trig_bos_down] = request.security(syminfo.tickerid, trigger_tf, f_setup_pack(bias_pivot_len, conf_sweep_lookback))
+
+setup_label = f_tf_label(setup_tf)
+trigger_label = f_tf_label(trigger_tf)
+
+// === HTF support branch ===
+// 4H must support Daily or be pulling back into a valid Daily-side zone. 1H can
+// confirm the same direction, stay neutral, or show the active pullback zone.
+factor2_4h_aligned = conf_direction != 0 and vote_m_choch == conf_direction
+factor2_4h_retrace = conf_direction != 0 and vote_m_choch != 0 and vote_m_choch != conf_direction and (
+   (conf_direction == 1  and (fvg_in_t3_bull or h4_eq_discount)) or
+   (conf_direction == -1 and (fvg_in_t3_bear or h4_eq_premium)))
+factor2_1h_aligned = conf_direction != 0 and (vote_l_choch == conf_direction or vote_l_choch == 0)
+factor2_1h_retrace = conf_direction != 0 and vote_l_choch != 0 and vote_l_choch != conf_direction and (
+   (conf_direction == 1  and (fvg_in_t2_bull or h1_eq_discount)) or
+   (conf_direction == -1 and (fvg_in_t2_bear or h1_eq_premium)))
+factor2_4h_ok = factor2_4h_aligned or factor2_4h_retrace
+factor2_1h_ok = factor2_1h_aligned or factor2_1h_retrace
+factor2_aligned = factor2_4h_aligned and factor2_1h_aligned
+factor2_retrace = factor2_4h_retrace or factor2_1h_retrace
+h4_conflict = conf_direction != 0 and vote_m_choch != 0 and vote_m_choch != conf_direction and not factor2_4h_retrace
+h1_conflict = conf_direction != 0 and vote_l_choch != 0 and vote_l_choch != conf_direction and not factor2_1h_retrace
+htf_conflict = h4_conflict or h1_conflict
+factor2_true = factor2_4h_ok and factor2_1h_ok
+
+// === Factor 5 — price inside a same-direction zone ===
+// FVG entry membership and premium/discount membership are scored separately.
+// All three TFs are read via request.security so the value is chart-TF-independent.
+entry_zone_long  = fvg_in_t3_bull or fvg_in_t2_bull or fvg_in_t1_bull
+entry_zone_short = fvg_in_t3_bear or fvg_in_t2_bear or fvg_in_t1_bear
+entry_zone_true  = (conf_direction == 1 and entry_zone_long) or (conf_direction == -1 and entry_zone_short)
+eq_side_long     = h4_eq_discount or h1_eq_discount or stf_eq_discount
+eq_side_short    = h4_eq_premium  or h1_eq_premium  or stf_eq_premium
+eq_side_true     = (conf_direction == 1 and eq_side_long) or (conf_direction == -1 and eq_side_short)
+
+// === §7 7-factor canonical scoring ===
+// 1. Daily structure creates the bias. EMA is context only.
+factor1 = daily_bias_valid
+// 2. 4H and 1H support Daily or show a valid pullback.
+factor2 = factor2_true
+// 3. Setup-TF sweep confirmed by BOS in the Daily direction.
+factor3 = (conf_direction == 1 and setup_sweep_dir == 1) or (conf_direction == -1 and setup_sweep_dir == -1)
+// 4. Trigger-TF BOS in the Daily direction.
+factor4 = (conf_direction == 1 and trig_bos_up) or (conf_direction == -1 and trig_bos_down) or (conf_direction != 0 and trig_choch == conf_direction)
+// 5. Price has returned into a same-direction FVG.
+factor5 = entry_zone_true
+// 6. Price is on the correct premium/discount side.
+factor6 = eq_side_true
+// 7. No opposing FVG ahead within ~1 ATR.
+factor7 = not opposing_fvg_near
+
+// Score = count of factors true (max 7)
+conf_score = (factor1 ? 1 : 0) + (factor2 ? 1 : 0) + (factor3 ? 1 : 0) + (factor4 ? 1 : 0) + (factor5 ? 1 : 0) + (factor6 ? 1 : 0) + (factor7 ? 1 : 0)
+
+// --- Helper for table cell ---
+f_factor_cell(bool ok) => ok ? "✓" : "✗"
+f_factor_color(bool ok) => ok ? COLOR_BULL : COLOR_NEUTRAL
+
+// --- Always-render desktop confluence table ---
+var table conf_tbl = table.new(conf_tbl_pos, 3, 32, border_width=1, border_color=COLOR_TABLE_BORDER, bgcolor=COLOR_TABLE_BG, frame_width=1, frame_color=COLOR_TABLE_BORDER)
+
+if show_confluence_table and barstate.islast
+    int row = 0
+
+    daily_detail = not daily_bias_valid ? "Wait Daily" : conf_direction == 1 ? "Long bias" : "Short bias"
+    daily_check_detail = not daily_bias_valid ? "No break" : conf_direction == 1 ? "Long only" : "Short only"
+    daily_tip = daily_bias_valid ? (daily_ema_conflict ? "Daily structure sets the trade direction. EMA disagrees, so treat it as risk context instead of a hard block." : "Daily structure sets the trade direction. EMA agrees with the same side.") : "Daily has no confirmed structure direction yet."
+
+    h4_detail = conf_direction == 0 ? "Wait Daily" : factor2_4h_retrace ? "Pullback ok" : factor2_4h_aligned ? "Supports" : "Conflict"
+    h4_color = factor2_4h_ok ? COLOR_BULL : h4_conflict ? COLOR_BEAR : COLOR_NEUTRAL
+    h1_detail = conf_direction == 0 ? "Wait Daily" : factor2_1h_retrace ? "Pullback ok" : vote_l_choch == conf_direction ? "Supports" : vote_l_choch == 0 ? "Neutral" : "Conflict"
+    h1_color = factor2_1h_ok ? COLOR_BULL : h1_conflict ? COLOR_BEAR : COLOR_NEUTRAL
+    htf_detail = factor2 ? "Continue" : htf_conflict ? "Conflict" : conf_direction == 0 ? "After Daily" : "Wait 4H/1H"
+
+    f15_role = setup_tf == "15" ? "Setup TF" : trigger_tf == "15" ? "Trigger TF" : "View"
+    f5_role = setup_tf == "5" ? "Setup TF" : trigger_tf == "5" ? "Trigger TF" : "View"
+    sweep_state_text = setup_sweep_dir == 1 ? "Long setup" : setup_sweep_dir == -1 ? "Short setup" : setup_pending_high ? "High swept" : setup_pending_low ? "Low swept" : "No sweep"
+    setup_detail = factor3 ? "Ready" : (setup_pending_high or setup_pending_low) ? "Wait BOS" : "No sweep"
+    trigger_detail = factor4 ? "Triggered" : factor3 ? "Wait 5m BOS" : "After setup"
+    retest_detail = factor5 ? (fvg_tf_label + " FVG") : factor4 ? "Wait retest" : "After trigger"
+    eq_detail = factor6 ? (conf_direction == 1 ? "Discount" : "Premium") : conf_direction == 1 ? "Need discount" : conf_direction == -1 ? "Need premium" : "Neutral"
+    path_detail = opposing_fvg_near ? "Blocked " + opposing_fvg_label : "Clear"
+
+    scenario_text = not factor1 ? "WAIT DAILY" : htf_conflict ? "NO TRADE" : not factor2 ? "WAIT HTF" : not factor3 ? "WAIT 15m" : not factor4 ? "WAIT 5m" : not factor5 ? "WAIT RETEST" : not factor6 ? "WAIT EQ" : not factor7 ? "PATH BLOCKED" : conf_direction == 1 ? "ENTER LONG" : "ENTER SHORT"
+    scenario_action = (scenario_text == "ENTER LONG" or scenario_text == "ENTER SHORT") and conf_score >= conf_ready_threshold ? "READY" : (scenario_text == "NO TRADE" or scenario_text == "PATH BLOCKED") ? "NO TRADE" : "WAIT"
+    scenario_color = scenario_action == "READY" ? COLOR_BULL : scenario_action == "NO TRADE" ? COLOR_BEAR : COLOR_PREMIUM
+    score_detail = "Daily bias " + f_factor_cell(factor1) + " | HTF support " + f_factor_cell(factor2) + " | 15m setup " + f_factor_cell(factor3) + " | 5m trigger " + f_factor_cell(factor4) + " | 5m retest " + f_factor_cell(factor5) + " | EQ side " + f_factor_cell(factor6) + " | Risk/path " + f_factor_cell(factor7)
+    decision_state = conf_dir_text + " " + str.tostring(conf_score) + "/7"
+    decision_tip = score_detail + "\nDecision: " + scenario_text + " (" + scenario_action + ")"
+    dir_tip = daily_bias_valid ? "Trade direction comes from Daily structure. Lower timeframes can confirm it, but they cannot override it." : "Wait because Daily has no clear structure direction yet."
+
+    // === HEADER ===
+    table.cell(conf_tbl, 0, row, "Step", text_color=color.white, text_size=conf_size, bgcolor=COLOR_TABLE_BG)
+    table.cell(conf_tbl, 1, row, "Bias / EMA", text_color=color.white, text_size=conf_size, bgcolor=COLOR_TABLE_BG)
+    table.cell(conf_tbl, 2, row, "Action", text_color=color.white, text_size=conf_size, bgcolor=COLOR_TABLE_BG)
+    row += 1
+
+    if conf_show_details
+        // === MARKET DIRECTION ===
+        table.cell(conf_tbl, 0, row, "Market Direction", text_color=color.white, text_size=conf_size, bgcolor=COLOR_TABLE_SECTION, tooltip="Top-down read from Weekly to 5m. Daily structure defines direction; EMA remains visible beside it.")
+        table.cell(conf_tbl, 1, row, "", bgcolor=COLOR_TABLE_SECTION)
+        table.cell(conf_tbl, 2, row, "", bgcolor=COLOR_TABLE_SECTION)
+        table.merge_cells(conf_tbl, 0, row, 2, row)
+        row += 1
+
+        table.cell(conf_tbl, 0, row, "Weekly", text_color=color.white, text_size=conf_size, bgcolor=COLOR_TABLE_BG, tooltip="Weekly is background context only. It explains the larger trend without deciding the trade.")
+        table.cell(conf_tbl, 1, row, tf_state(ctx_choch, ctx_ema), text_color=tf_state_color(ctx_choch, ctx_ema), text_size=conf_size, bgcolor=COLOR_TABLE_BG, tooltip=tf_tip("Weekly", ctx_choch, ctx_ema))
+        table.cell(conf_tbl, 2, row, "Background", text_color=COLOR_NEUTRAL, text_size=conf_size, bgcolor=COLOR_TABLE_BG, tooltip="Use Weekly to understand the larger backdrop. It is not scored.")
+        row += 1
+
+        table.cell(conf_tbl, 0, row, "Daily", text_color=color.white, text_size=conf_size, bgcolor=COLOR_TABLE_BG, tooltip="Daily structure sets the only trade direction. The EMA arrow is context, not a hard gate.")
+        table.cell(conf_tbl, 1, row, tf_state(vote_h_choch, vote_h_ema), text_color=tf_state_color(vote_h_choch, vote_h_ema), text_size=conf_size, bgcolor=COLOR_TABLE_BG, tooltip=tf_tip("Daily", vote_h_choch, vote_h_ema))
+        table.cell(conf_tbl, 2, row, daily_detail, text_color=factor1 ? conf_dir_color : COLOR_NEUTRAL, text_size=conf_size, bgcolor=COLOR_TABLE_BG, tooltip=daily_tip)
+        row += 1
+
+        table.cell(conf_tbl, 0, row, "4H", text_color=color.white, text_size=conf_size, bgcolor=COLOR_TABLE_BG, tooltip="4H should support Daily or show a valid pullback into a Daily-side FVG or EQ zone.")
+        table.cell(conf_tbl, 1, row, tf_state(vote_m_choch, vote_m_ema), text_color=tf_state_color(vote_m_choch, vote_m_ema), text_size=conf_size, bgcolor=COLOR_TABLE_BG, tooltip=tf_tip("4H", vote_m_choch, vote_m_ema))
+        table.cell(conf_tbl, 2, row, h4_detail, text_color=h4_color, text_size=conf_size, bgcolor=COLOR_TABLE_BG, tooltip="4H passes when it aligns with Daily, or when the opposing move is a controlled pullback into a valid zone.")
+        row += 1
+
+        table.cell(conf_tbl, 0, row, "1H", text_color=color.white, text_size=conf_size, bgcolor=COLOR_TABLE_BG, tooltip="1H confirms whether the pullback remains usable or has become an opposing conflict.")
+        table.cell(conf_tbl, 1, row, tf_state(vote_l_choch, vote_l_ema), text_color=tf_state_color(vote_l_choch, vote_l_ema), text_size=conf_size, bgcolor=COLOR_TABLE_BG, tooltip=tf_tip("1H", vote_l_choch, vote_l_ema))
+        table.cell(conf_tbl, 2, row, h1_detail, text_color=h1_color, text_size=conf_size, bgcolor=COLOR_TABLE_BG, tooltip="1H can align, stay neutral, or validate the pullback through a same-side zone.")
+        row += 1
+
+        table.cell(conf_tbl, 0, row, "15m", text_color=color.white, text_size=conf_size, bgcolor=COLOR_TABLE_BG, tooltip="15m keeps its structure arrow and EMA arrow visible. By default it is the setup timeframe.")
+        table.cell(conf_tbl, 1, row, tf_state(tf15_choch, tf15_ema), text_color=tf_state_color(tf15_choch, tf15_ema), text_size=conf_size, bgcolor=COLOR_TABLE_BG, tooltip=tf_tip("15m", tf15_choch, tf15_ema))
+        table.cell(conf_tbl, 2, row, f15_role, text_color=f15_role == "View" ? COLOR_NEUTRAL : COLOR_BULL, text_size=conf_size, bgcolor=COLOR_TABLE_BG, tooltip=f15_role == "Setup TF" ? "Selected for liquidity sweep plus setup BOS." : f15_role == "Trigger TF" ? "Selected for the final trigger BOS." : "Visible context only.")
+        row += 1
+
+        table.cell(conf_tbl, 0, row, "5m", text_color=color.white, text_size=conf_size, bgcolor=COLOR_TABLE_BG, tooltip="5m keeps its structure arrow and EMA arrow visible. By default it is the trigger timeframe.")
+        table.cell(conf_tbl, 1, row, tf_state(tf5_choch, tf5_ema), text_color=tf_state_color(tf5_choch, tf5_ema), text_size=conf_size, bgcolor=COLOR_TABLE_BG, tooltip=tf_tip("5m", tf5_choch, tf5_ema))
+        table.cell(conf_tbl, 2, row, f5_role, text_color=f5_role == "View" ? COLOR_NEUTRAL : COLOR_BULL, text_size=conf_size, bgcolor=COLOR_TABLE_BG, tooltip=f5_role == "Setup TF" ? "Selected for liquidity sweep plus setup BOS." : f5_role == "Trigger TF" ? "Selected for the final trigger BOS." : "Visible context only.")
+        row += 1
+
+        // === TRADE CHECKLIST ===
+        table.cell(conf_tbl, 0, row, "Trade Checklist", text_color=color.white, text_size=conf_size, bgcolor=COLOR_TABLE_SECTION, tooltip="Seven checks used to decide whether this is ready, waiting, or blocked.")
+        table.cell(conf_tbl, 1, row, "", bgcolor=COLOR_TABLE_SECTION)
+        table.cell(conf_tbl, 2, row, "", bgcolor=COLOR_TABLE_SECTION)
+        table.merge_cells(conf_tbl, 0, row, 2, row)
+        row += 1
+
+        f1_tip = "Check 1 passes when Daily structure has a clear direction. EMA is shown as context and does not invalidate the Daily by itself."
+        table.cell(conf_tbl, 0, row, "Daily bias", text_color=color.white, text_size=conf_size, bgcolor=COLOR_TABLE_BG, tooltip=f1_tip)
+        table.cell(conf_tbl, 1, row, f_factor_cell(factor1), text_color=f_factor_color(factor1), text_size=conf_size, bgcolor=COLOR_TABLE_BG, tooltip=f1_tip)
+        table.cell(conf_tbl, 2, row, daily_check_detail, text_color=factor1 ? conf_dir_color : COLOR_NEUTRAL, text_size=conf_size, bgcolor=COLOR_TABLE_BG, tooltip=f1_tip)
+        row += 1
+
+        f2_tip = "Check 2 passes when 4H and 1H support Daily, or when they show an acceptable pullback into a Daily-side FVG or EQ zone."
+        table.cell(conf_tbl, 0, row, "HTF support", text_color=color.white, text_size=conf_size, bgcolor=COLOR_TABLE_BG, tooltip=f2_tip)
+        table.cell(conf_tbl, 1, row, f_factor_cell(factor2), text_color=f_factor_color(factor2), text_size=conf_size, bgcolor=COLOR_TABLE_BG, tooltip=f2_tip)
+        table.cell(conf_tbl, 2, row, htf_detail, text_color=factor2 ? COLOR_BULL : htf_conflict ? COLOR_BEAR : COLOR_NEUTRAL, text_size=conf_size, bgcolor=COLOR_TABLE_BG, tooltip=f2_tip)
+        row += 1
+
+        f3_tip = "Check 3 passes when the setup timeframe takes liquidity and confirms that sweep with a structure break in the Daily direction."
+        table.cell(conf_tbl, 0, row, "15m setup", text_color=color.white, text_size=conf_size, bgcolor=COLOR_TABLE_BG, tooltip=f3_tip)
+        table.cell(conf_tbl, 1, row, f_factor_cell(factor3), text_color=f_factor_color(factor3), text_size=conf_size, bgcolor=COLOR_TABLE_BG, tooltip=f3_tip)
+        table.cell(conf_tbl, 2, row, setup_detail, text_color=factor3 ? COLOR_BULL : (setup_pending_high or setup_pending_low) ? COLOR_PREMIUM : COLOR_NEUTRAL, text_size=conf_size, bgcolor=COLOR_TABLE_BG, tooltip=setup_label + ": " + sweep_state_text)
+        row += 1
+
+        f4_tip = "Check 4 passes when the trigger timeframe breaks structure in the Daily direction."
+        table.cell(conf_tbl, 0, row, "5m trigger", text_color=color.white, text_size=conf_size, bgcolor=COLOR_TABLE_BG, tooltip=f4_tip)
+        table.cell(conf_tbl, 1, row, f_factor_cell(factor4), text_color=f_factor_color(factor4), text_size=conf_size, bgcolor=COLOR_TABLE_BG, tooltip=f4_tip)
+        table.cell(conf_tbl, 2, row, trigger_detail, text_color=factor4 ? COLOR_BULL : COLOR_NEUTRAL, text_size=conf_size, bgcolor=COLOR_TABLE_BG, tooltip=trigger_label + ": " + tf_state(trig_choch, trig_ema))
+        row += 1
+
+        f5_tip = "Check 5 passes when price is back inside a same-direction FVG. This is the retest/entry-zone check."
+        table.cell(conf_tbl, 0, row, "5m retest", text_color=color.white, text_size=conf_size, bgcolor=COLOR_TABLE_BG, tooltip=f5_tip)
+        table.cell(conf_tbl, 1, row, f_factor_cell(factor5), text_color=f_factor_color(factor5), text_size=conf_size, bgcolor=COLOR_TABLE_BG, tooltip=f5_tip)
+        table.cell(conf_tbl, 2, row, retest_detail, text_color=factor5 ? COLOR_BULL : COLOR_NEUTRAL, text_size=conf_size, bgcolor=COLOR_TABLE_BG, tooltip=f5_tip)
+        row += 1
+
+        f6_tip = "Check 6 passes when price is on the correct premium/discount side for the Daily direction."
+        table.cell(conf_tbl, 0, row, "EQ side", text_color=color.white, text_size=conf_size, bgcolor=COLOR_TABLE_BG, tooltip=f6_tip)
+        table.cell(conf_tbl, 1, row, f_factor_cell(factor6), text_color=f_factor_color(factor6), text_size=conf_size, bgcolor=COLOR_TABLE_BG, tooltip=f6_tip)
+        table.cell(conf_tbl, 2, row, eq_detail, text_color=factor6 ? COLOR_BULL : COLOR_NEUTRAL, text_size=conf_size, bgcolor=COLOR_TABLE_BG, tooltip=f6_tip)
+        row += 1
+
+        f7_tip = opposing_fvg_near ? "Check 7 fails because an opposing FVG is close ahead of price." : "Check 7 passes because no opposing FVG is close ahead of price."
+        table.cell(conf_tbl, 0, row, "Risk/path", text_color=color.white, text_size=conf_size, bgcolor=COLOR_TABLE_BG, tooltip=f7_tip)
+        table.cell(conf_tbl, 1, row, f_factor_cell(factor7), text_color=f_factor_color(factor7), text_size=conf_size, bgcolor=COLOR_TABLE_BG, tooltip=f7_tip)
+        table.cell(conf_tbl, 2, row, path_detail, text_color=factor7 ? COLOR_BULL : COLOR_BEAR, text_size=conf_size, bgcolor=COLOR_TABLE_BG, tooltip=f7_tip)
+        row += 1
+
+    table.cell(conf_tbl, 0, row, "Decision", text_color=color.white, text_size=conf_size, bgcolor=COLOR_TABLE_SECTION, tooltip="Seven checks used to decide whether this is ready, waiting, or blocked.")
+    table.cell(conf_tbl, 1, row, "", bgcolor=COLOR_TABLE_SECTION)
+    table.cell(conf_tbl, 2, row, "", bgcolor=COLOR_TABLE_SECTION)
+    table.merge_cells(conf_tbl, 0, row, 2, row)
+    row += 1
+
+    table.cell(conf_tbl, 0, row, "Trade", text_color=color.white, text_size=conf_size, bgcolor=COLOR_TABLE_SECTION, tooltip=decision_tip)
+    table.cell(conf_tbl, 1, row, decision_state, text_color=conf_dir_color, text_size=conf_size, bgcolor=COLOR_TABLE_SECTION, tooltip=dir_tip)
+    table.cell(conf_tbl, 2, row, scenario_text, text_color=scenario_color, text_size=conf_size, bgcolor=COLOR_TABLE_SECTION, tooltip=decision_tip)
