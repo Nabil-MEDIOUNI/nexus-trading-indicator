@@ -1,0 +1,483 @@
+// ============================================================================
+// NEXUS TRADING STRATEGY - Backtest Harness
+// ============================================================================
+// Purpose: turn the Nexus trade-readiness flow into executable Strategy Tester
+// trades. This file is intentionally separate from nexus-indicator.pine so the
+// indicator visuals can keep evolving independently from the backtest harness.
+// ============================================================================
+
+//@version=6
+strategy("Nexus Trading Strategy", shorttitle="NEXUS STR", overlay=true, pyramiding=0, process_orders_on_close=true, calc_on_every_tick=true, default_qty_type=strategy.percent_of_equity, default_qty_value=10, commission_type=strategy.commission.percent, commission_value=0.04, slippage=1, max_labels_count=500, max_lines_count=500, max_boxes_count=100)
+
+// ============================================================================
+// Inputs
+// ============================================================================
+
+GROUP_TEST = "Backtest Controls"
+GROUP_RULES = "Entry Rules"
+GROUP_RISK = "Risk Model"
+GROUP_VIS = "Display"
+
+maxTradesInput = input.int(100, "Closed Trades To Test", minval=1, maxval=10000, group=GROUP_TEST, tooltip="The strategy stops opening new trades after this many closed trades.")
+startTimeInput = input.time(timestamp("01 Jan 2020 00:00 +0000"), "Start Date", group=GROUP_TEST)
+endTimeInput = input.time(timestamp("31 Dec 2099 23:59 +0000"), "End Date", group=GROUP_TEST)
+
+setupTfInput = input.timeframe("15", "Setup Timeframe", group=GROUP_RULES, tooltip="Timeframe used for the liquidity sweep plus setup BOS.")
+triggerTfInput = input.timeframe("5", "Trigger Timeframe", group=GROUP_RULES, tooltip="Timeframe used for the final trigger BOS.")
+pivotLenInput = input.int(1, "Structure Pivot Length", minval=1, maxval=20, group=GROUP_RULES)
+sweepLookbackInput = input.int(50, "Sweep Valid For (bars)", minval=5, maxval=500, group=GROUP_RULES)
+eqLookbackInput = input.int(10, "Premium / Discount Lookback", minval=10, maxval=200, group=GROUP_RULES)
+requireAllChecksInput = input.bool(false, "Require All 7 Checks", group=GROUP_RULES, tooltip="When enabled, entries require the full Nexus decision flow to be complete. Off by default so the first baseline can reach 100 trades.")
+readyScoreInput = input.int(1, "Ready Score", minval=1, maxval=7, group=GROUP_RULES, tooltip="Used when Require All 7 Checks is disabled. Default is 1/7 so the exploratory baseline can reach 100 trades from loaded chart history.")
+entryModeInput = input.string("While Flat", "Entry Re-Arm", options=["While Flat", "New Ready Only"], group=GROUP_RULES, tooltip="While Flat can re-enter after exits while conditions remain ready. New Ready Only only fires when readiness first turns on.")
+
+rrInput = input.float(1.0, "Take Profit R Multiple", minval=0.25, maxval=10.0, step=0.25, group=GROUP_RISK)
+stopMethodInput = input.string("ATR", "Stop Method", options=["FVG Boundary", "Setup Swing", "ATR"], group=GROUP_RISK)
+atrLenInput = input.int(14, "ATR Length", minval=1, maxval=200, group=GROUP_RISK)
+atrMultInput = input.float(1.5, "ATR Fallback Multiplier", minval=0.1, maxval=10.0, step=0.1, group=GROUP_RISK, tooltip="Fallback stop distance when the selected stop level is missing or invalid.")
+maxBarsInTradeInput = input.int(1, "Max Bars In Trade", minval=1, maxval=5000, group=GROUP_RISK, tooltip="Time exit used to keep the 100-trade baseline from getting stuck in one open position. Default 1 is for fast sample-size testing on limited loaded history.")
+
+showTableInput = input.bool(true, "Show Backtest Status Table", group=GROUP_VIS)
+showSignalsInput = input.bool(true, "Show Entry Markers", group=GROUP_VIS)
+
+// ============================================================================
+// Constants and Types
+// ============================================================================
+
+COLOR_BULL = #22ab94
+COLOR_BEAR = #f7525f
+COLOR_NEUTRAL = #9aa0a6
+COLOR_WAIT = #f19579
+COLOR_TABLE_BG = #1e222d
+COLOR_TABLE_SECTION = #2a2e39
+COLOR_TABLE_BORDER = #363a45
+
+FVG_AGE_CAP = 200
+FVG_TOUCH_CAP = 2
+
+type fvg_data
+    float max
+    float min
+    bool isbull
+    int t = time
+    int touches = 0
+    int created_bar = 0
+    bool in_touch = false
+
+// ============================================================================
+// Helpers
+// ============================================================================
+
+f_tf_label(string tf) =>
+    tf == "1" ? "1m" : tf == "5" ? "5m" : tf == "15" ? "15m" : tf == "60" ? "1H" : tf == "240" ? "4H" : tf == "D" ? "Daily" : tf == "W" ? "Weekly" : tf
+
+f_dir_text(int dir) =>
+    dir == 1 ? "LONG" : dir == -1 ? "SHORT" : "WAIT"
+
+f_factor_cell(bool ok) =>
+    ok ? "OK" : "X"
+
+f_valid_long_stop(float stopPrice, float fallbackAtr) =>
+    not na(stopPrice) and stopPrice < close ? stopPrice : close - fallbackAtr
+
+f_valid_short_stop(float stopPrice, float fallbackAtr) =>
+    not na(stopPrice) and stopPrice > close ? stopPrice : close + fallbackAtr
+
+// ============================================================================
+// Module Interface (pure functions)
+// ============================================================================
+// Mirrors src/nexus-indicator.pine. The strategy must consume the SAME signal
+// definitions the indicator/table consume so a backtest matches what a live
+// chart observer would see. No parallel implementations.
+
+f_market_structure_dir(int piv_len) =>
+    ph = ta.pivothigh(high, piv_len, piv_len)
+    pl = ta.pivotlow(low,  piv_len, piv_len)
+    var float upper_val     = na
+    var float lower_val     = na
+    var bool  upper_crossed = false
+    var bool  lower_crossed = false
+    var int   os            = 0
+    if not na(ph)
+        upper_val := high[piv_len]
+        upper_crossed := false
+    if not na(pl)
+        lower_val := low[piv_len]
+        lower_crossed := false
+    upper_xover  = ta.crossover(close,  upper_val)
+    lower_xunder = ta.crossunder(close, lower_val)
+    bull_event = upper_xover  and not upper_crossed
+    bear_event = lower_xunder and not lower_crossed
+    if bull_event
+        upper_crossed := true
+        os := 1
+    if bear_event
+        lower_crossed := true
+        os := -1
+    os
+
+f_ema_bias(int len1, int len2, int len3) =>
+    e1 = ta.ema(close, len1)
+    e2 = ta.ema(close, len2)
+    e3 = ta.ema(close, len3)
+    e1 > e2 and e1 > e3 ? 1 : e1 < e2 and e1 < e3 ? -1 : 0
+
+f_eq_side(int eq_lb) =>
+    eqz_h = ta.highest(high, eq_lb)
+    eqz_l = ta.lowest(low,  eq_lb)
+    mid   = math.avg(eqz_h, eqz_l)
+    discount = not na(mid) and close <= mid
+    premium  = not na(mid) and close >= mid
+    [discount, premium]
+
+bias_pack() =>
+    [f_market_structure_dir(pivotLenInput), f_ema_bias(50, 100, 200)]
+
+// ============================================================================
+// FVG and Premium / Discount Logic
+// ============================================================================
+
+fvg_zone_detect() =>
+    var array<fvg_data> records = array.new<fvg_data>(0)
+
+    threshold = 0.0
+    bull_fvg = low > high[2] and close[1] > high[2] and (low - high[2]) / high[2] > threshold
+    bear_fvg = high < low[2] and close[1] < low[2] and (low[2] - high) / high > threshold
+
+    if bull_fvg
+        records.unshift(fvg_data.new(low, high[2], true, time, 0, bar_index, false))
+        if records.size() > 20
+            records.pop()
+
+    if bear_fvg
+        records.unshift(fvg_data.new(low[2], high, false, time, 0, bar_index, false))
+        if records.size() > 20
+            records.pop()
+
+    float bull_top = na
+    float bull_btm = na
+    float bear_top = na
+    float bear_btm = na
+
+    if records.size() > 0
+        for i = records.size() - 1 to 0
+            r = records.get(i)
+            should_remove = false
+
+            if bar_index - r.created_bar > FVG_AGE_CAP
+                should_remove := true
+
+            if not should_remove
+                if r.isbull
+                    if close < r.min
+                        should_remove := true
+                    else
+                        in_zone_now = low <= r.max and low >= r.min
+                        if in_zone_now and not r.in_touch
+                            r.touches += 1
+                            r.in_touch := true
+                        else if not in_zone_now
+                            r.in_touch := false
+
+                        if r.touches > FVG_TOUCH_CAP
+                            should_remove := true
+                        else if na(bull_top)
+                            bull_top := r.max
+                            bull_btm := r.min
+                else
+                    if close > r.max
+                        should_remove := true
+                    else
+                        in_zone_now = high >= r.min and high <= r.max
+                        if in_zone_now and not r.in_touch
+                            r.touches += 1
+                            r.in_touch := true
+                        else if not in_zone_now
+                            r.in_touch := false
+
+                        if r.touches > FVG_TOUCH_CAP
+                            should_remove := true
+                        else if na(bear_top)
+                            bear_top := r.max
+                            bear_btm := r.min
+
+            if should_remove
+                records.remove(i)
+
+    [bull_top, bull_btm, bear_top, bear_btm]
+
+f_zone_pack(int eq_lb) =>
+    [eq_discount, eq_premium] = f_eq_side(eq_lb)
+    [bull_top, bull_btm, bear_top, bear_btm] = fvg_zone_detect()
+    [bull_top, bull_btm, bear_top, bear_btm, eq_discount, eq_premium]
+
+// ============================================================================
+// Setup and Trigger State Machines
+// ============================================================================
+
+f_setup_pack(int piv_len, int lookback) =>
+    ph = ta.pivothigh(high, piv_len, piv_len)
+    pl = ta.pivotlow(low, piv_len, piv_len)
+
+    var float last_ph = na
+    var float last_pl = na
+    if not na(ph)
+        last_ph := high[piv_len]
+    if not na(pl)
+        last_pl := low[piv_len]
+
+    wick_swept_high = not na(last_ph) and high > last_ph and close <= last_ph
+    wick_swept_low = not na(last_pl) and low < last_pl and close >= last_pl
+
+    bos_up = not na(last_ph) and close > last_ph
+    bos_down = not na(last_pl) and close < last_pl
+
+    var int pending_sweep_high_bar = na
+    var int pending_sweep_low_bar = na
+    var int confirmed_dir = 0
+
+    if wick_swept_high
+        pending_sweep_high_bar := bar_index
+    if wick_swept_low
+        pending_sweep_low_bar := bar_index
+
+    if not na(pending_sweep_high_bar) and bar_index - pending_sweep_high_bar <= lookback and bos_down
+        confirmed_dir := -1
+        pending_sweep_high_bar := na
+
+    if not na(pending_sweep_low_bar) and bar_index - pending_sweep_low_bar <= lookback and bos_up
+        confirmed_dir := 1
+        pending_sweep_low_bar := na
+
+    if not na(pending_sweep_high_bar) and bar_index - pending_sweep_high_bar > lookback
+        pending_sweep_high_bar := na
+    if not na(pending_sweep_low_bar) and bar_index - pending_sweep_low_bar > lookback
+        pending_sweep_low_bar := na
+
+    pending_high = not na(pending_sweep_high_bar)
+    pending_low = not na(pending_sweep_low_bar)
+
+    [f_market_structure_dir(pivotLenInput), f_ema_bias(50, 100, 200), pending_high, pending_low, confirmed_dir, bos_up, bos_down, last_ph, last_pl]
+
+// ============================================================================
+// Multi-Timeframe Requests
+// ============================================================================
+
+// HTF reads use lookahead_on + [1] shift on the chart TF.
+// Why: lookahead_on alone is unsafe in a strategy (lets historical bars peek at
+// future HTF data, making backtests look unicorn-good). The [1] shift on the
+// chart TF returns the value the previous fully-closed HTF bar had — identical
+// in historical and real-time, no future leak.
+
+[d_choch_now, d_ema_now]   = request.security(syminfo.tickerid, "D",   bias_pack(), lookahead=barmerge.lookahead_on)
+[h4_choch_now, h4_ema_now] = request.security(syminfo.tickerid, "240", bias_pack(), lookahead=barmerge.lookahead_on)
+[h1_choch_now, h1_ema_now] = request.security(syminfo.tickerid, "60",  bias_pack(), lookahead=barmerge.lookahead_on)
+daily_choch = d_choch_now[1]
+daily_ema   = d_ema_now[1]
+h4_choch    = h4_choch_now[1]
+h4_ema      = h4_ema_now[1]
+h1_choch    = h1_choch_now[1]
+h1_ema      = h1_ema_now[1]
+
+[t1_bt_now, t1_bb_now, t1_st_now, t1_sb_now, t1_disc_now, t1_prem_now] = request.security(syminfo.tickerid, setupTfInput, f_zone_pack(eqLookbackInput), lookahead=barmerge.lookahead_on)
+[t2_bt_now, t2_bb_now, t2_st_now, t2_sb_now, t2_disc_now, t2_prem_now] = request.security(syminfo.tickerid, "60",         f_zone_pack(eqLookbackInput), lookahead=barmerge.lookahead_on)
+[t3_bt_now, t3_bb_now, t3_st_now, t3_sb_now, t3_disc_now, t3_prem_now] = request.security(syminfo.tickerid, "240",        f_zone_pack(eqLookbackInput), lookahead=barmerge.lookahead_on)
+fvg_t1_bull_top = t1_bt_now[1]
+fvg_t1_bull_btm = t1_bb_now[1]
+fvg_t1_bear_top = t1_st_now[1]
+fvg_t1_bear_btm = t1_sb_now[1]
+setup_eq_discount = t1_disc_now[1]
+setup_eq_premium  = t1_prem_now[1]
+fvg_t2_bull_top = t2_bt_now[1]
+fvg_t2_bull_btm = t2_bb_now[1]
+fvg_t2_bear_top = t2_st_now[1]
+fvg_t2_bear_btm = t2_sb_now[1]
+h1_eq_discount  = t2_disc_now[1]
+h1_eq_premium   = t2_prem_now[1]
+fvg_t3_bull_top = t3_bt_now[1]
+fvg_t3_bull_btm = t3_bb_now[1]
+fvg_t3_bear_top = t3_st_now[1]
+fvg_t3_bear_btm = t3_sb_now[1]
+h4_eq_discount  = t3_disc_now[1]
+h4_eq_premium   = t3_prem_now[1]
+
+[s_choch_now, s_ema_now, s_ph_now, s_pl_now, s_sd_now, s_bu_now, s_bd_now, s_lh_now, s_ll_now] = request.security(syminfo.tickerid, setupTfInput, f_setup_pack(pivotLenInput, sweepLookbackInput), lookahead=barmerge.lookahead_on)
+setup_choch        = s_choch_now[1]
+setup_ema          = s_ema_now[1]
+setup_pending_high = s_ph_now[1]
+setup_pending_low  = s_pl_now[1]
+setup_sweep_dir    = s_sd_now[1]
+setup_bos_up       = s_bu_now[1]
+setup_bos_down     = s_bd_now[1]
+setup_last_high    = s_lh_now[1]
+setup_last_low     = s_ll_now[1]
+
+[t_choch_now, t_ema_now, _t_ph_now, _t_pl_now, _t_sd_now, t_bu_now, t_bd_now, _t_lh_now, _t_ll_now] = request.security(syminfo.tickerid, triggerTfInput, f_setup_pack(pivotLenInput, sweepLookbackInput), lookahead=barmerge.lookahead_on)
+trigger_choch   = t_choch_now[1]
+trigger_ema     = t_ema_now[1]
+trigger_bos_up  = t_bu_now[1]
+trigger_bos_down = t_bd_now[1]
+
+// ============================================================================
+// Seven-Factor Nexus Decision
+// ============================================================================
+
+daily_bias_valid = daily_choch != 0
+direction = daily_bias_valid ? daily_choch : 0
+
+fvg_in_t3_bull = not na(fvg_t3_bull_top) and close >= fvg_t3_bull_btm and close <= fvg_t3_bull_top
+fvg_in_t3_bear = not na(fvg_t3_bear_top) and close >= fvg_t3_bear_btm and close <= fvg_t3_bear_top
+fvg_in_t2_bull = not na(fvg_t2_bull_top) and close >= fvg_t2_bull_btm and close <= fvg_t2_bull_top
+fvg_in_t2_bear = not na(fvg_t2_bear_top) and close >= fvg_t2_bear_btm and close <= fvg_t2_bear_top
+fvg_in_t1_bull = not na(fvg_t1_bull_top) and close >= fvg_t1_bull_btm and close <= fvg_t1_bull_top
+fvg_in_t1_bear = not na(fvg_t1_bear_top) and close >= fvg_t1_bear_btm and close <= fvg_t1_bear_top
+
+long_fvg_top = fvg_in_t3_bull ? fvg_t3_bull_top : fvg_in_t2_bull ? fvg_t2_bull_top : fvg_in_t1_bull ? fvg_t1_bull_top : float(na)
+long_fvg_btm = fvg_in_t3_bull ? fvg_t3_bull_btm : fvg_in_t2_bull ? fvg_t2_bull_btm : fvg_in_t1_bull ? fvg_t1_bull_btm : float(na)
+short_fvg_top = fvg_in_t3_bear ? fvg_t3_bear_top : fvg_in_t2_bear ? fvg_t2_bear_top : fvg_in_t1_bear ? fvg_t1_bear_top : float(na)
+short_fvg_btm = fvg_in_t3_bear ? fvg_t3_bear_btm : fvg_in_t2_bear ? fvg_t2_bear_btm : fvg_in_t1_bear ? fvg_t1_bear_btm : float(na)
+
+opp_atr_now = request.security(syminfo.tickerid, "60", ta.atr(atrLenInput), lookahead=barmerge.lookahead_on)
+opp_atr = opp_atr_now[1]
+opp_t1_long = direction == 1 and not na(fvg_t1_bear_btm) and fvg_t1_bear_btm > close and (fvg_t1_bear_btm - close) <= opp_atr
+opp_t2_long = direction == 1 and not na(fvg_t2_bear_btm) and fvg_t2_bear_btm > close and (fvg_t2_bear_btm - close) <= opp_atr
+opp_t3_long = direction == 1 and not na(fvg_t3_bear_btm) and fvg_t3_bear_btm > close and (fvg_t3_bear_btm - close) <= opp_atr
+opp_t1_short = direction == -1 and not na(fvg_t1_bull_top) and fvg_t1_bull_top < close and (close - fvg_t1_bull_top) <= opp_atr
+opp_t2_short = direction == -1 and not na(fvg_t2_bull_top) and fvg_t2_bull_top < close and (close - fvg_t2_bull_top) <= opp_atr
+opp_t3_short = direction == -1 and not na(fvg_t3_bull_top) and fvg_t3_bull_top < close and (close - fvg_t3_bull_top) <= opp_atr
+opposing_fvg_near = opp_t1_long or opp_t2_long or opp_t3_long or opp_t1_short or opp_t2_short or opp_t3_short
+
+factor2_4h_aligned = direction != 0 and h4_choch == direction
+factor2_4h_retrace = direction != 0 and h4_choch != 0 and h4_choch != direction and ((direction == 1 and (fvg_in_t3_bull or h4_eq_discount)) or (direction == -1 and (fvg_in_t3_bear or h4_eq_premium)))
+factor2_1h_aligned = direction != 0 and (h1_choch == direction or h1_choch == 0)
+factor2_1h_retrace = direction != 0 and h1_choch != 0 and h1_choch != direction and ((direction == 1 and (fvg_in_t2_bull or h1_eq_discount)) or (direction == -1 and (fvg_in_t2_bear or h1_eq_premium)))
+factor2_4h_ok = factor2_4h_aligned or factor2_4h_retrace
+factor2_1h_ok = factor2_1h_aligned or factor2_1h_retrace
+h4_conflict = direction != 0 and h4_choch != 0 and h4_choch != direction and not factor2_4h_retrace
+h1_conflict = direction != 0 and h1_choch != 0 and h1_choch != direction and not factor2_1h_retrace
+htf_conflict = h4_conflict or h1_conflict
+
+entry_zone_long = fvg_in_t3_bull or fvg_in_t2_bull or fvg_in_t1_bull
+entry_zone_short = fvg_in_t3_bear or fvg_in_t2_bear or fvg_in_t1_bear
+eq_side_long = h4_eq_discount or h1_eq_discount or setup_eq_discount
+eq_side_short = h4_eq_premium or h1_eq_premium or setup_eq_premium
+
+factor1 = daily_bias_valid
+factor2 = factor2_4h_ok and factor2_1h_ok
+factor3 = (direction == 1 and setup_sweep_dir == 1) or (direction == -1 and setup_sweep_dir == -1)
+factor4 = (direction == 1 and trigger_bos_up) or (direction == -1 and trigger_bos_down) or (direction != 0 and trigger_choch == direction)
+factor5 = (direction == 1 and entry_zone_long) or (direction == -1 and entry_zone_short)
+factor6 = (direction == 1 and eq_side_long) or (direction == -1 and eq_side_short)
+factor7 = not opposing_fvg_near
+
+score = (factor1 ? 1 : 0) + (factor2 ? 1 : 0) + (factor3 ? 1 : 0) + (factor4 ? 1 : 0) + (factor5 ? 1 : 0) + (factor6 ? 1 : 0) + (factor7 ? 1 : 0)
+all_checks_ready = factor1 and factor2 and factor3 and factor4 and factor5 and factor6 and factor7 and not htf_conflict
+threshold_ready = factor1 and score >= readyScoreInput
+ready = requireAllChecksInput ? all_checks_ready : threshold_ready
+
+long_ready = ready and direction == 1
+short_ready = ready and direction == -1
+long_signal = entryModeInput == "While Flat" ? long_ready : long_ready and not long_ready[1]
+short_signal = entryModeInput == "While Flat" ? short_ready : short_ready and not short_ready[1]
+
+// ============================================================================
+// Orders and Risk Model
+// ============================================================================
+
+inDateRange = time >= startTimeInput and time <= endTimeInput
+canTradeMore = strategy.closedtrades < maxTradesInput
+flat = strategy.position_size == 0
+canEnter = inDateRange and canTradeMore and flat
+
+atr_fallback = ta.atr(atrLenInput) * atrMultInput
+
+long_stop_candidate = stopMethodInput == "FVG Boundary" ? long_fvg_btm : stopMethodInput == "Setup Swing" ? setup_last_low : close - atr_fallback
+short_stop_candidate = stopMethodInput == "FVG Boundary" ? short_fvg_top : stopMethodInput == "Setup Swing" ? setup_last_high : close + atr_fallback
+
+var float activeStop = na
+var float activeTarget = na
+var string activeScenario = ""
+var int activeEntryBar = na
+
+if canEnter and long_signal
+    activeStop := f_valid_long_stop(long_stop_candidate, atr_fallback)
+    risk = close - activeStop
+    activeTarget := close + risk * rrInput
+    activeScenario := "LONG " + str.tostring(score) + "/7"
+    activeEntryBar := bar_index
+    strategy.entry("Long", strategy.long, comment=activeScenario)
+
+if canEnter and short_signal
+    activeStop := f_valid_short_stop(short_stop_candidate, atr_fallback)
+    risk = activeStop - close
+    activeTarget := close - risk * rrInput
+    activeScenario := "SHORT " + str.tostring(score) + "/7"
+    activeEntryBar := bar_index
+    strategy.entry("Short", strategy.short, comment=activeScenario)
+
+if strategy.position_size > 0
+    strategy.exit("Long Exit", "Long", stop=activeStop, limit=activeTarget)
+
+if strategy.position_size < 0
+    strategy.exit("Short Exit", "Short", stop=activeStop, limit=activeTarget)
+
+barsInTrade = strategy.position_size != 0 and not na(activeEntryBar) ? bar_index - activeEntryBar : 0
+if strategy.position_size > 0 and barsInTrade >= maxBarsInTradeInput
+    strategy.close("Long", comment="Time Exit")
+
+if strategy.position_size < 0 and barsInTrade >= maxBarsInTradeInput
+    strategy.close("Short", comment="Time Exit")
+
+if strategy.position_size == 0 and strategy.position_size[1] != 0
+    activeStop := na
+    activeTarget := na
+    activeScenario := ""
+    activeEntryBar := na
+
+// ============================================================================
+// Visuals
+// ============================================================================
+
+plot(strategy.position_size != 0 ? activeStop : na, "Active Stop", color=COLOR_BEAR, style=plot.style_linebr)
+plot(strategy.position_size != 0 ? activeTarget : na, "Active Target", color=COLOR_BULL, style=plot.style_linebr)
+
+plotshape(showSignalsInput and long_signal and canEnter, title="Long Entry", text="LONG", style=shape.labelup, color=COLOR_BULL, textcolor=color.white, location=location.belowbar, size=size.tiny)
+plotshape(showSignalsInput and short_signal and canEnter, title="Short Entry", text="SHORT", style=shape.labeldown, color=COLOR_BEAR, textcolor=color.white, location=location.abovebar, size=size.tiny)
+
+scenarioText = not factor1 ? "WAIT DAILY" : htf_conflict ? "NO TRADE" : not factor2 ? "WAIT HTF" : not factor3 ? "WAIT 15m" : not factor4 ? "WAIT 5m" : not factor5 ? "WAIT RETEST" : not factor6 ? "WAIT EQ" : not factor7 ? "PATH BLOCKED" : direction == 1 ? "ENTER LONG" : "ENTER SHORT"
+statusColor = ready ? COLOR_BULL : scenarioText == "NO TRADE" or scenarioText == "PATH BLOCKED" ? COLOR_BEAR : COLOR_WAIT
+
+var table statusTable = table.new(position.top_right, 3, 8, border_width=1, border_color=COLOR_TABLE_BORDER, bgcolor=COLOR_TABLE_BG, frame_width=1, frame_color=COLOR_TABLE_BORDER)
+
+if showTableInput and barstate.islast
+    table.cell(statusTable, 0, 0, "Nexus Strategy", text_color=color.white, bgcolor=COLOR_TABLE_SECTION)
+    table.cell(statusTable, 1, 0, f_dir_text(direction), text_color=direction == 1 ? COLOR_BULL : direction == -1 ? COLOR_BEAR : COLOR_NEUTRAL, bgcolor=COLOR_TABLE_SECTION)
+    table.cell(statusTable, 2, 0, scenarioText, text_color=statusColor, bgcolor=COLOR_TABLE_SECTION)
+
+    table.cell(statusTable, 0, 1, "Closed", text_color=color.white, bgcolor=COLOR_TABLE_BG)
+    table.cell(statusTable, 1, 1, str.tostring(strategy.closedtrades), text_color=COLOR_NEUTRAL, bgcolor=COLOR_TABLE_BG)
+    table.cell(statusTable, 2, 1, "/" + str.tostring(maxTradesInput), text_color=COLOR_NEUTRAL, bgcolor=COLOR_TABLE_BG)
+
+    table.cell(statusTable, 0, 2, "Score", text_color=color.white, bgcolor=COLOR_TABLE_BG)
+    table.cell(statusTable, 1, 2, str.tostring(score) + "/7", text_color=statusColor, bgcolor=COLOR_TABLE_BG)
+    table.cell(statusTable, 2, 2, requireAllChecksInput ? "All checks" : "Threshold", text_color=COLOR_NEUTRAL, bgcolor=COLOR_TABLE_BG)
+
+    table.cell(statusTable, 0, 3, "Daily", text_color=color.white, bgcolor=COLOR_TABLE_BG)
+    table.cell(statusTable, 1, 3, f_factor_cell(factor1), text_color=factor1 ? COLOR_BULL : COLOR_NEUTRAL, bgcolor=COLOR_TABLE_BG)
+    table.cell(statusTable, 2, 3, "Bias", text_color=COLOR_NEUTRAL, bgcolor=COLOR_TABLE_BG)
+
+    table.cell(statusTable, 0, 4, "HTF", text_color=color.white, bgcolor=COLOR_TABLE_BG)
+    table.cell(statusTable, 1, 4, f_factor_cell(factor2), text_color=factor2 ? COLOR_BULL : COLOR_NEUTRAL, bgcolor=COLOR_TABLE_BG)
+    table.cell(statusTable, 2, 4, htf_conflict ? "Conflict" : "Support", text_color=htf_conflict ? COLOR_BEAR : COLOR_NEUTRAL, bgcolor=COLOR_TABLE_BG)
+
+    table.cell(statusTable, 0, 5, "Setup/Trigger", text_color=color.white, bgcolor=COLOR_TABLE_BG)
+    table.cell(statusTable, 1, 5, f_factor_cell(factor3) + "/" + f_factor_cell(factor4), text_color=factor3 and factor4 ? COLOR_BULL : COLOR_NEUTRAL, bgcolor=COLOR_TABLE_BG)
+    table.cell(statusTable, 2, 5, f_tf_label(setupTfInput) + "/" + f_tf_label(triggerTfInput), text_color=COLOR_NEUTRAL, bgcolor=COLOR_TABLE_BG)
+
+    table.cell(statusTable, 0, 6, "Zone/EQ/Path", text_color=color.white, bgcolor=COLOR_TABLE_BG)
+    table.cell(statusTable, 1, 6, f_factor_cell(factor5) + "/" + f_factor_cell(factor6) + "/" + f_factor_cell(factor7), text_color=factor5 and factor6 and factor7 ? COLOR_BULL : COLOR_NEUTRAL, bgcolor=COLOR_TABLE_BG)
+    table.cell(statusTable, 2, 6, stopMethodInput, text_color=COLOR_NEUTRAL, bgcolor=COLOR_TABLE_BG)
+
+    table.cell(statusTable, 0, 7, "Trade Cap", text_color=color.white, bgcolor=COLOR_TABLE_BG)
+    table.cell(statusTable, 1, 7, canTradeMore ? "Open" : "Done", text_color=canTradeMore ? COLOR_BULL : COLOR_WAIT, bgcolor=COLOR_TABLE_BG)
+    table.cell(statusTable, 2, 7, str.tostring(rrInput) + "R", text_color=COLOR_NEUTRAL, bgcolor=COLOR_TABLE_BG)

@@ -192,6 +192,7 @@ conf_show_details    = input.bool(true, "Show Detailed Checklist", group="Trade 
 conf_tbl_position    = input.string("Top Right", "Table Position", options=["Top Right", "Top Left", "Bottom Right", "Bottom Left"], group="Trade Readiness Table", tooltip="Where the trade readiness table appears on the chart.")
 conf_tbl_size        = input.string("Small", "Table Text Size", options=["Tiny", "Small", "Normal"], group="Trade Readiness Table", tooltip="Text size used inside the trade readiness table.")
 conf_ready_threshold = input.int(5, "Ready Score (out of 7)", minval=1, maxval=7, group="Trade Readiness Table", tooltip="The score needed before the table can say READY. Default is 5 out of 7.")
+conf_debug_log       = input.bool(false, "Debug Log (verification)", group="Trade Readiness Table", tooltip="When enabled, prints the table's full state to the Pine Console on every tick. Use only for verifying the table reflects what the chart shows; turn off for normal use.")
 conf_setup_tf        = input.timeframe("15", "Setup Timeframe", group="Trade Readiness Table", tooltip="Timeframe used for the liquidity sweep and setup break. This applies to whatever chart is open.")
 conf_trigger_tf      = input.timeframe("5", "Trigger Timeframe", group="Trade Readiness Table", tooltip="Timeframe used for the final trigger break. This applies to whatever chart is open.")
 conf_sweep_lookback  = input.int(50, "Sweep Valid For (bars)", minval=5, maxval=500, group="Trade Readiness Table", tooltip="How long a liquidity sweep stays valid while waiting for the setup break. Larger numbers keep old sweeps valid longer.")
@@ -214,6 +215,73 @@ f_getLineStyle(string style) =>
         "Solid"  => line.style_solid
         "Dashed" => line.style_dashed
         "Dotted" => line.style_dotted
+
+// ============================================================================
+//                  MODULE INTERFACE: PURE FUNCTIONS
+// ============================================================================
+// Canonical signal definitions for the Market Structure (CHoCH/BOS), EMA Trend
+// Bias, and Premium/Discount modules. Both the chart-rendering modules AND the
+// confluence table consume these — no parallel implementations. Calling them
+// via request.security with lookahead_on gives a faithful per-TF projection.
+
+// Market structure direction — most-recent close-vs-pivot crossing event.
+// Returns: [os, prev_os, bull_event, bear_event, upper_val, upper_loc, lower_val, lower_loc]
+//   os         = +1 / -1 / 0   (current direction)
+//   prev_os    = direction before the latest event (used to label CHoCH vs BOS)
+//   bull/bear_event = true on the bar an event fires
+//   upper_val/loc, lower_val/loc = most recent confirmed pivot for label drawing
+f_market_structure_dir(int piv_len) =>
+    ph = ta.pivothigh(high, piv_len, piv_len)
+    pl = ta.pivotlow(low,  piv_len, piv_len)
+    var float upper_val     = na
+    var int   upper_loc     = na
+    var float lower_val     = na
+    var int   lower_loc     = na
+    var bool  upper_crossed = false
+    var bool  lower_crossed = false
+    var int   os            = 0
+    var int   prev_os       = 0
+    if not na(ph)
+        upper_val := high[piv_len]
+        upper_loc := bar_index - piv_len
+        upper_crossed := false
+    if not na(pl)
+        lower_val := low[piv_len]
+        lower_loc := bar_index - piv_len
+        lower_crossed := false
+    upper_xover  = ta.crossover(close,  upper_val)
+    lower_xunder = ta.crossunder(close, lower_val)
+    bull_event = upper_xover  and not upper_crossed
+    bear_event = lower_xunder and not lower_crossed
+    if bull_event
+        prev_os := os
+        upper_crossed := true
+        os := 1
+    if bear_event
+        prev_os := os
+        lower_crossed := true
+        os := -1
+    [os, prev_os, bull_event, bear_event, upper_val, upper_loc, lower_val, lower_loc]
+
+// EMA trend bias — fast vs medium vs slow alignment.
+// Returns: [bias, e1, e2, e3]
+//   bias = +1 (fast > medium > slow), -1 (mirror), 0 (mixed)
+f_ema_bias(int len1, int len2, int len3) =>
+    e1 = ta.ema(close, len1)
+    e2 = ta.ema(close, len2)
+    e3 = ta.ema(close, len3)
+    bias = e1 > e2 and e1 > e3 ? 1 : e1 < e2 and e1 < e3 ? -1 : 0
+    [bias, e1, e2, e3]
+
+// Premium/Discount membership — close vs rolling-lookback midpoint.
+// Returns: [discount, premium, mid]
+f_eq_side(int eq_lb) =>
+    eqz_h = ta.highest(high, eq_lb)
+    eqz_l = ta.lowest(low,  eq_lb)
+    mid   = math.avg(eqz_h, eqz_l)
+    discount = not na(mid) and close <= mid
+    premium  = not na(mid) and close >= mid
+    [discount, premium, mid]
 
 // ============================================================================
 //                     MODULE: MARKET STRUCTURE
@@ -1172,66 +1240,28 @@ alertcondition(smz_showFairValueGaps and fvg_bear_mitigated > fvg_bear_mitigated
 // ============================================================================
 //                    MODULE: CHoCH / BOS (Market Structure)
 // ============================================================================
-// Swing detection via ta.pivothigh / ta.pivotlow (Pine v6 compatible)
+// Direction signal sourced from f_market_structure_dir — the same pure function
+// the confluence table consumes via request.security on every TF. Single source
+// of truth: same input (cb_length), same primitives (ta.pivothigh + crossover),
+// same answer everywhere.
 
-// --- Swing Detection ---
+[cb_os, cb_prev_os, cb_bull_event, cb_bear_event, cb_upper_val, cb_upper_loc, cb_lower_val, cb_lower_loc] = f_market_structure_dir(cb_length)
 
-cb_ph = ta.pivothigh(high, cb_length, cb_length)
-cb_pl = ta.pivotlow(low, cb_length, cb_length)
+if cb_bull_event and show_choch_bos
+    line.new(cb_upper_loc, cb_upper_val, bar_index, cb_upper_val, color = cb_bullCss)
+    label.new(int(math.avg(bar_index, cb_upper_loc)), cb_upper_val, cb_prev_os == -1 ? 'ChoCH' : 'BOS'
+      , color = COLOR_TRANSPARENT
+      , textcolor = cb_bullCss
+      , style = label.style_label_down
+      , size = size.tiny)
 
-var float cb_upper_val = na
-var int   cb_upper_loc = na
-var bool  cb_upper_crossed = false
-
-var float cb_lower_val = na
-var int   cb_lower_loc = na
-var bool  cb_lower_crossed = false
-
-var int cb_os = 0
-
-if not na(cb_ph)
-    cb_upper_val := high[cb_length]
-    cb_upper_loc := bar_index - cb_length
-    cb_upper_crossed := false
-
-if not na(cb_pl)
-    cb_lower_val := low[cb_length]
-    cb_lower_loc := bar_index - cb_length
-    cb_lower_crossed := false
-
-// --- Bullish ChoCH/BOS: close crosses above swing high ---
-
-// Compute crossovers unconditionally to avoid CW10002 from short-circuit evaluation.
-cb_upper_xover  = ta.crossover(close,  cb_upper_val)
-cb_lower_xunder = ta.crossunder(close, cb_lower_val)
-bool cb_bull_event = cb_upper_xover  and not cb_upper_crossed
-bool cb_bear_event = cb_lower_xunder and not cb_lower_crossed
-
-if cb_bull_event
-    if show_choch_bos
-        line.new(cb_upper_loc, cb_upper_val, bar_index, cb_upper_val, color = cb_bullCss)
-        label.new(int(math.avg(bar_index, cb_upper_loc)), cb_upper_val, cb_os == -1 ? 'ChoCH' : 'BOS'
-          , color = COLOR_TRANSPARENT
-          , textcolor = cb_bullCss
-          , style = label.style_label_down
-          , size = size.tiny)
-
-    cb_upper_crossed := true
-    cb_os := 1
-
-// --- Bearish ChoCH/BOS: close crosses below swing low ---
-
-if cb_bear_event
-    if show_choch_bos
-        line.new(cb_lower_loc, cb_lower_val, bar_index, cb_lower_val, color = cb_bearCss)
-        label.new(int(math.avg(bar_index, cb_lower_loc)), cb_lower_val, cb_os == 1 ? 'ChoCH' : 'BOS'
-          , color = COLOR_TRANSPARENT
-          , textcolor = cb_bearCss
-          , style = label.style_label_up
-          , size = size.tiny)
-
-    cb_lower_crossed := true
-    cb_os := -1
+if cb_bear_event and show_choch_bos
+    line.new(cb_lower_loc, cb_lower_val, bar_index, cb_lower_val, color = cb_bearCss)
+    label.new(int(math.avg(bar_index, cb_lower_loc)), cb_lower_val, cb_prev_os == 1 ? 'ChoCH' : 'BOS'
+      , color = COLOR_TRANSPARENT
+      , textcolor = cb_bearCss
+      , style = label.style_label_up
+      , size = size.tiny)
 
 // ============================================================================
 //                     MODULE: LIQUIDITY SWEEPS
@@ -1511,57 +1541,31 @@ if cp_bm and cp_show_bm
 // Reads the same TFs regardless of which chart the user opens so the table
 // shows the same information everywhere.
 
-// --- CHoCH detection (stateless) ---
-// Returns +1 / -1 / 0 based on the direction of the MOST RECENT close-vs-pivot
-// crossing event. No `var` state — deterministic across chart timeframes when
-// called via request.security.
-
-bias_choch() =>
-    ph = ta.pivothigh(high, bias_pivot_len, bias_pivot_len)
-    pl = ta.pivotlow(low, bias_pivot_len, bias_pivot_len)
-
-    // Most recent confirmed pivot levels
-    last_ph_val = ta.valuewhen(not na(ph), high[1], 0)
-    last_pl_val = ta.valuewhen(not na(pl), low[1], 0)
-
-    // Crossing events against those levels (assign ta.* to vars first — CW10002)
-    bull_xover  = ta.crossover(close,  last_ph_val)
-    bear_xunder = ta.crossunder(close, last_pl_val)
-    bull_event = not na(last_ph_val) and bull_xover
-    bear_event = not na(last_pl_val) and bear_xunder
-
-    // Bar index of the last bull and bear event (na if never happened)
-    last_bull_bar = ta.valuewhen(bull_event, bar_index, 0)
-    last_bear_bar = ta.valuewhen(bear_event, bar_index, 0)
-
-    // Bias = direction of the more recent event
-    na(last_bull_bar) and na(last_bear_bar) ? 0 : na(last_bull_bar) ? -1 : na(last_bear_bar) ? 1 : last_bull_bar > last_bear_bar ? 1 : -1
-
-// --- EMA alignment (EMA 50 vs EMA 100 & 200) ---
-
-bias_ema() =>
-    e1 = ta.ema(close, 50)
-    e2 = ta.ema(close, 100)
-    e3 = ta.ema(close, 200)
-    e1 > e2 and e1 > e3 ? 1 : e1 < e2 and e1 < e3 ? -1 : 0
-
-// --- Combined (returns latest-closed-bar values via default lookahead_off) ---
-// Using lookahead_off in request.security gives the value from the latest CLOSED
-// bar of the requested TF — same answer regardless of chart TF.
-
-bias_combined_confirmed() =>
-    [bias_choch(), bias_ema()]
+// --- Per-TF bias pack ---
+// Wraps the canonical f_market_structure_dir + f_ema_bias module functions
+// for one timeframe. Same inputs (cb_length, ema_len1/2/3) the chart uses, so
+// the table cannot drift from the chart's plotted EMAs or CHoCH/BOS module.
+bias_pack() =>
+    [os, _prev, _be, _ar, _uv, _ul, _lv, _ll] = f_market_structure_dir(cb_length)
+    [ebias, _e1, _e2, _e3] = f_ema_bias(ema_len1, ema_len2, ema_len3)
+    [os, ebias]
 
 // --- Fixed bias requests (voting + context) ---
-// Voting:  Daily / 4H / 1H these decide direction.
+// Voting:  Daily / 4H / 1H — these decide direction.
 // Context: Weekly bonus when aligned, never a veto.
+//
+// lookahead_on returns the developing HTF bar's running value in real time.
+// Safe here because the table renders only on barstate.islast, so the
+// historical-bar future-leak that lookahead_on introduces is never visible.
+// This is what makes the table actually live (vs. lookahead_off, which returns
+// the last fully-closed HTF bar all the way until the next HTF bar closes).
 
-[vote_h_choch, vote_h_ema] = request.security(syminfo.tickerid, "D",   bias_combined_confirmed())
-[vote_m_choch, vote_m_ema] = request.security(syminfo.tickerid, "240", bias_combined_confirmed())
-[vote_l_choch, vote_l_ema] = request.security(syminfo.tickerid, "60",  bias_combined_confirmed())
-[ctx_choch,    ctx_ema]    = request.security(syminfo.tickerid, "W",   bias_combined_confirmed())
-[tf15_choch,   tf15_ema]   = request.security(syminfo.tickerid, "15",  bias_combined_confirmed())
-[tf5_choch,    tf5_ema]    = request.security(syminfo.tickerid, "5",   bias_combined_confirmed())
+[vote_h_choch, vote_h_ema] = request.security(syminfo.tickerid, "D",   bias_pack(), lookahead=barmerge.lookahead_on)
+[vote_m_choch, vote_m_ema] = request.security(syminfo.tickerid, "240", bias_pack(), lookahead=barmerge.lookahead_on)
+[vote_l_choch, vote_l_ema] = request.security(syminfo.tickerid, "60",  bias_pack(), lookahead=barmerge.lookahead_on)
+[ctx_choch,    ctx_ema]    = request.security(syminfo.tickerid, "W",   bias_pack(), lookahead=barmerge.lookahead_on)
+[tf15_choch,   tf15_ema]   = request.security(syminfo.tickerid, "15",  bias_pack(), lookahead=barmerge.lookahead_on)
+[tf5_choch,    tf5_ema]    = request.security(syminfo.tickerid, "5",   bias_pack(), lookahead=barmerge.lookahead_on)
 
 vote_high_label = "Daily"
 vote_mid_label  = "4H"
@@ -1580,7 +1584,10 @@ bias_color(int b) => b == 1 ? COLOR_BULL : b == -1 ? COLOR_BEAR : COLOR_NEUTRAL
 // --- Helper functions ---
 
 conf_arrow(int val) => val == 1 ? "▲" : val == -1 ? "▼" : "-"
-tf_state(int choch, int ema) => conf_arrow(choch) + " / EMA " + conf_arrow(ema)
+// Trailing " *" is the live-cell marker — signals that the EMA half of this
+// cell ticks intra-bar (continuous value), while the structure half stays on
+// confirmed pivots. Documented in the heartbeat-row tooltip.
+tf_state(int choch, int ema) => conf_arrow(choch) + " / EMA " + conf_arrow(ema) + " *"
 f_tf_label(string tf) => tf == "1" ? "1m" : tf == "5" ? "5m" : tf == "15" ? "15m" : tf == "60" ? "1H" : tf == "240" ? "4H" : tf == "D" ? "Daily" : tf == "W" ? "Weekly" : tf
 tf_state_color(int choch, int ema) => choch != 0 and choch == ema ? bias_color(choch) : choch != 0 ? COLOR_PREMIUM : COLOR_NEUTRAL
 
@@ -1704,16 +1711,10 @@ fvg_zone_detect() =>
 // user is viewing. All state is local to the function — no chart-TF leakage.
 
 f_zone_pack(int eq_lb) =>
-    // Rolling-lookback EQ midpoint (mirrors main module logic)
-    eqz_h = ta.highest(high, eq_lb)
-    eqz_l = ta.lowest(low,  eq_lb)
-    eq_mid_z = math.avg(eqz_h, eqz_l)
-    eq_disc_z = not na(eq_mid_z) and close <= eq_mid_z
-    eq_prem_z = not na(eq_mid_z) and close >= eq_mid_z
-
-    // FVG bounds via existing detector
+    // EQ membership via canonical f_eq_side (same function the chart consumes).
+    [eq_disc_z, eq_prem_z, _eq_mid_z] = f_eq_side(eq_lb)
+    // FVG bounds via canonical fvg_zone_detect (same function the chart consumes).
     [bt_z, bb_z, st_z, sb_z] = fvg_zone_detect()
-
     [bt_z, bb_z, st_z, sb_z, eq_disc_z, eq_prem_z]
 
 // Setup-TF resolution must be set before zone calls so t1 follows
@@ -1721,11 +1722,11 @@ f_zone_pack(int eq_lb) =>
 zp_setup_tf = conf_setup_tf
 
 // FVG + EQ zone packs from fixed TFs: setup-TF (t1), 1H (t2), 4H (t3).
-// Each call returns 4 floats (FVG bounds) + 2 booleans (EQ membership), so
-// factor 5 reads FVG/EQ at all three TFs without leaking chart-TF state.
-[fvg_t1_bull_top, fvg_t1_bull_btm, fvg_t1_bear_top, fvg_t1_bear_btm, stf_eq_discount, stf_eq_premium] = request.security(syminfo.tickerid, zp_setup_tf, f_zone_pack(eq_period))
-[fvg_t2_bull_top, fvg_t2_bull_btm, fvg_t2_bear_top, fvg_t2_bear_btm, h1_eq_discount,  h1_eq_premium]  = request.security(syminfo.tickerid, "60",         f_zone_pack(eq_period))
-[fvg_t3_bull_top, fvg_t3_bull_btm, fvg_t3_bear_top, fvg_t3_bear_btm, h4_eq_discount,  h4_eq_premium]  = request.security(syminfo.tickerid, "240",        f_zone_pack(eq_period))
+// lookahead_on so the table reflects the developing HTF bar (table renders on
+// barstate.islast only — no historical leak).
+[fvg_t1_bull_top, fvg_t1_bull_btm, fvg_t1_bear_top, fvg_t1_bear_btm, stf_eq_discount, stf_eq_premium] = request.security(syminfo.tickerid, zp_setup_tf, f_zone_pack(eq_period), lookahead=barmerge.lookahead_on)
+[fvg_t2_bull_top, fvg_t2_bull_btm, fvg_t2_bear_top, fvg_t2_bear_btm, h1_eq_discount,  h1_eq_premium]  = request.security(syminfo.tickerid, "60",         f_zone_pack(eq_period), lookahead=barmerge.lookahead_on)
+[fvg_t3_bull_top, fvg_t3_bull_btm, fvg_t3_bear_top, fvg_t3_bear_btm, h4_eq_discount,  h4_eq_premium]  = request.security(syminfo.tickerid, "240",        f_zone_pack(eq_period), lookahead=barmerge.lookahead_on)
 
 fvg_t1_label = f_tf_label(zp_setup_tf)
 fvg_t2_label = "1H"
@@ -1762,7 +1763,7 @@ fvg_tfs_text = fvg_t1_label + ", " + fvg_t2_label + ", " + fvg_t3_label
 // ATR is fetched from a fixed 1H reference so the threshold is the same on
 // every chart TF (chart-TF ATR varies wildly: 15m ATR vs W ATR).
 
-opp_atr = request.security(syminfo.tickerid, "60", ta.atr(14))
+opp_atr = request.security(syminfo.tickerid, "60", ta.atr(14), lookahead=barmerge.lookahead_on)
 
 // For LONG: opposing = active BEAR FVG with bottom within 1 ATR above current close.
 // For SHORT: opposing = active BULL FVG with top within 1 ATR below current close.
@@ -1818,41 +1819,57 @@ f_setup_pack(int piv_len, int lookback) =>
     bos_up   = not na(last_ph) and close > last_ph
     bos_down = not na(last_pl) and close < last_pl
 
-    var int pending_sweep_high_bar = na   // wick-swept-high pending → expect bos_down
-    var int pending_sweep_low_bar  = na   // wick-swept-low  pending → expect bos_up
+    var int pending_sweep_high_bar = na
+    var int pending_sweep_low_bar  = na
 
     var int confirmed_dir = 0   // +1 = sweep-low + bos_up confirmed (long), -1 mirror
+    // Freshness tracking: timestamp of the most recent confirmation / BOS rising
+    // edge. Returned to the table as ms-since-event so cells can show "✓ Xm ago"
+    // and a stale ✓ doesn't masquerade as a fresh signal. Time (not bar_index)
+    // because bar_index inside request.security refers to the requested TF.
+    var int confirmed_time = na
+    var int bos_up_time    = na
+    var int bos_down_time  = na
 
     if wick_swept_high
         pending_sweep_high_bar := bar_index
     if wick_swept_low
         pending_sweep_low_bar := bar_index
 
-    // Confirm: BOS within lookback window, opposite direction to pending sweep
     if not na(pending_sweep_high_bar) and bar_index - pending_sweep_high_bar <= lookback and bos_down
         confirmed_dir := -1
+        confirmed_time := time
         pending_sweep_high_bar := na
 
     if not na(pending_sweep_low_bar) and bar_index - pending_sweep_low_bar <= lookback and bos_up
         confirmed_dir := 1
+        confirmed_time := time
         pending_sweep_low_bar := na
 
-    // Time out stale pending state
     if not na(pending_sweep_high_bar) and bar_index - pending_sweep_high_bar > lookback
         pending_sweep_high_bar := na
     if not na(pending_sweep_low_bar) and bar_index - pending_sweep_low_bar > lookback
         pending_sweep_low_bar := na
 
+    if bos_up and not bos_up[1]
+        bos_up_time := time
+    if bos_down and not bos_down[1]
+        bos_down_time := time
+
     pending_high = not na(pending_sweep_high_bar)
     pending_low  = not na(pending_sweep_low_bar)
 
-    [bias_choch(), bias_ema(), pending_high, pending_low, confirmed_dir, bos_up, bos_down]
+    // Bias signals come from the canonical pure functions (same chart inputs).
+    [os, _po, _be, _ar, _uv, _ul, _lv, _ll] = f_market_structure_dir(cb_length)
+    [ebias, _e1, _e2, _e3] = f_ema_bias(ema_len1, ema_len2, ema_len3)
 
-// Setup TF: sweep + BOS state machine
-[setup_choch, setup_ema, setup_pending_high, setup_pending_low, setup_sweep_dir, setup_bos_up, setup_bos_down] = request.security(syminfo.tickerid, setup_tf, f_setup_pack(bias_pivot_len, conf_sweep_lookback))
+    [os, ebias, pending_high, pending_low, confirmed_dir, bos_up, bos_down, confirmed_time, bos_up_time, bos_down_time]
 
-// Trigger TF: just CHoCH/EMA + BOS event (factor 6)
-[trig_choch, trig_ema, _trig_ph, _trig_pl, _trig_sweep, trig_bos_up, trig_bos_down] = request.security(syminfo.tickerid, trigger_tf, f_setup_pack(bias_pivot_len, conf_sweep_lookback))
+// Setup TF: sweep + BOS state machine. lookahead_on for live setup-TF state.
+[setup_choch, setup_ema, setup_pending_high, setup_pending_low, setup_sweep_dir, setup_bos_up, setup_bos_down, setup_confirmed_time, _setup_bos_up_time, _setup_bos_down_time] = request.security(syminfo.tickerid, setup_tf, f_setup_pack(bias_pivot_len, conf_sweep_lookback), lookahead=barmerge.lookahead_on)
+
+// Trigger TF: CHoCH/EMA + BOS event (factor 4). lookahead_on for live trigger BOS.
+[trig_choch, trig_ema, _trig_ph, _trig_pl, _trig_sweep, trig_bos_up, trig_bos_down, _trig_confirmed_time, trig_bos_up_time, trig_bos_down_time] = request.security(syminfo.tickerid, trigger_tf, f_setup_pack(bias_pivot_len, conf_sweep_lookback), lookahead=barmerge.lookahead_on)
 
 setup_label = f_tf_label(setup_tf)
 trigger_label = f_tf_label(trigger_tf)
@@ -1910,11 +1927,34 @@ conf_score = (factor1 ? 1 : 0) + (factor2 ? 1 : 0) + (factor3 ? 1 : 0) + (factor
 f_factor_cell(bool ok) => ok ? "✓" : "✗"
 f_factor_color(bool ok) => ok ? COLOR_BULL : COLOR_NEUTRAL
 
+// "Xs/m/h/d ago" since the given timestamp (ms epoch). Empty string if na.
+// Used to stamp event-driven factors so a stale ✓ doesn't look fresh.
+f_ago(int t) =>
+    result = ""
+    if not na(t)
+        ms = timenow - t
+        result := ms < 60000 ? str.tostring(math.floor(ms / 1000)) + "s ago" : ms < 3600000 ? str.tostring(math.floor(ms / 60000)) + "m ago" : ms < 86400000 ? str.tostring(math.floor(ms / 3600000)) + "h ago" : str.tostring(math.floor(ms / 86400000)) + "d ago"
+    result
+
+f_factor_cell_stamped(bool ok, int event_time) => ok ? "✓ " + f_ago(event_time) : "✗"
+
 // --- Always-render desktop confluence table ---
 var table conf_tbl = table.new(conf_tbl_pos, 3, 32, border_width=1, border_color=COLOR_TABLE_BORDER, bgcolor=COLOR_TABLE_BG, frame_width=1, frame_color=COLOR_TABLE_BORDER)
 
 if show_confluence_table and barstate.islast
     int row = 0
+
+    // === HEARTBEAT ===
+    // Refreshes on every script run. If this stops moving, the table is stuck
+    // (TradingView tab throttled, security errored, or script halted) — and
+    // the rest of the table can no longer be trusted as live.
+    heartbeat_text = "● Updated " + str.format_time(timenow, "HH:mm:ss", "UTC") + " UTC"
+    heartbeat_tip  = "Updates each tick. If this timestamp is frozen, the table is stuck and values may be stale. Cells marked with * tick intra-bar (continuous live values); cells without * update only on bar close (confirmed values such as CHoCH/BOS)."
+    table.cell(conf_tbl, 0, row, heartbeat_text, text_color=color.white, text_size=conf_size, bgcolor=COLOR_TABLE_SECTION, tooltip=heartbeat_tip)
+    table.cell(conf_tbl, 1, row, "", bgcolor=COLOR_TABLE_SECTION, tooltip=heartbeat_tip)
+    table.cell(conf_tbl, 2, row, "", bgcolor=COLOR_TABLE_SECTION, tooltip=heartbeat_tip)
+    table.merge_cells(conf_tbl, 0, row, 2, row)
+    row += 1
 
     daily_detail = not daily_bias_valid ? "Wait Daily" : conf_direction == 1 ? "Long bias" : "Short bias"
     daily_check_detail = not daily_bias_valid ? "No break" : conf_direction == 1 ? "Long only" : "Short only"
@@ -2006,15 +2046,16 @@ if show_confluence_table and barstate.islast
         table.cell(conf_tbl, 2, row, htf_detail, text_color=factor2 ? COLOR_BULL : htf_conflict ? COLOR_BEAR : COLOR_NEUTRAL, text_size=conf_size, bgcolor=COLOR_TABLE_BG, tooltip=f2_tip)
         row += 1
 
-        f3_tip = "Check 3 passes when the setup timeframe takes liquidity and confirms that sweep with a structure break in the Daily direction."
+        f3_tip = "Check 3 passes when the setup timeframe takes liquidity and confirms that sweep with a structure break in the Daily direction. Stamp shows time since the sweep+BOS confirmed — older = less actionable."
         table.cell(conf_tbl, 0, row, "15m setup", text_color=color.white, text_size=conf_size, bgcolor=COLOR_TABLE_BG, tooltip=f3_tip)
-        table.cell(conf_tbl, 1, row, f_factor_cell(factor3), text_color=f_factor_color(factor3), text_size=conf_size, bgcolor=COLOR_TABLE_BG, tooltip=f3_tip)
+        table.cell(conf_tbl, 1, row, f_factor_cell_stamped(factor3, setup_confirmed_time), text_color=f_factor_color(factor3), text_size=conf_size, bgcolor=COLOR_TABLE_BG, tooltip=f3_tip)
         table.cell(conf_tbl, 2, row, setup_detail, text_color=factor3 ? COLOR_BULL : (setup_pending_high or setup_pending_low) ? COLOR_PREMIUM : COLOR_NEUTRAL, text_size=conf_size, bgcolor=COLOR_TABLE_BG, tooltip=setup_label + ": " + sweep_state_text)
         row += 1
 
-        f4_tip = "Check 4 passes when the trigger timeframe breaks structure in the Daily direction."
+        f4_event_time = conf_direction == 1 ? trig_bos_up_time : conf_direction == -1 ? trig_bos_down_time : int(na)
+        f4_tip = "Check 4 passes when the trigger timeframe breaks structure in the Daily direction. Stamp shows time since the BOS first fired."
         table.cell(conf_tbl, 0, row, "5m trigger", text_color=color.white, text_size=conf_size, bgcolor=COLOR_TABLE_BG, tooltip=f4_tip)
-        table.cell(conf_tbl, 1, row, f_factor_cell(factor4), text_color=f_factor_color(factor4), text_size=conf_size, bgcolor=COLOR_TABLE_BG, tooltip=f4_tip)
+        table.cell(conf_tbl, 1, row, f_factor_cell_stamped(factor4, f4_event_time), text_color=f_factor_color(factor4), text_size=conf_size, bgcolor=COLOR_TABLE_BG, tooltip=f4_tip)
         table.cell(conf_tbl, 2, row, trigger_detail, text_color=factor4 ? COLOR_BULL : COLOR_NEUTRAL, text_size=conf_size, bgcolor=COLOR_TABLE_BG, tooltip=trigger_label + ": " + tf_state(trig_choch, trig_ema))
         row += 1
 
@@ -2045,3 +2086,22 @@ if show_confluence_table and barstate.islast
     table.cell(conf_tbl, 0, row, "Trade", text_color=color.white, text_size=conf_size, bgcolor=COLOR_TABLE_SECTION, tooltip=decision_tip)
     table.cell(conf_tbl, 1, row, decision_state, text_color=conf_dir_color, text_size=conf_size, bgcolor=COLOR_TABLE_SECTION, tooltip=dir_tip)
     table.cell(conf_tbl, 2, row, scenario_text, text_color=scenario_color, text_size=conf_size, bgcolor=COLOR_TABLE_SECTION, tooltip=decision_tip)
+
+    // === DEBUG LOG (verification) ===
+    // Audit trail of every table refresh. Enable conf_debug_log, watch the Pine
+    // Console while the chart ticks, and grep for staleness — e.g. heartbeat
+    // moves but a TF's CHoCH/EMA doesn't change when it should.
+    if conf_debug_log
+        f4_dbg_time = conf_direction == 1 ? trig_bos_up_time : conf_direction == -1 ? trig_bos_down_time : int(na)
+        log.info("[Nexus] HB=" + str.format_time(timenow, "HH:mm:ss", "UTC") +
+             " Dir=" + conf_dir_text +
+             " W="   + str.tostring(ctx_choch)    + "/" + str.tostring(ctx_ema) +
+             " D="   + str.tostring(vote_h_choch) + "/" + str.tostring(vote_h_ema) +
+             " 4H="  + str.tostring(vote_m_choch) + "/" + str.tostring(vote_m_ema) +
+             " 1H="  + str.tostring(vote_l_choch) + "/" + str.tostring(vote_l_ema) +
+             " 15m=" + str.tostring(tf15_choch)   + "/" + str.tostring(tf15_ema) +
+             " 5m="  + str.tostring(tf5_choch)    + "/" + str.tostring(tf5_ema) +
+             " F1-7=" + str.tostring(factor1) + str.tostring(factor2) + str.tostring(factor3) + str.tostring(factor4) + str.tostring(factor5) + str.tostring(factor6) + str.tostring(factor7) +
+             " Score=" + str.tostring(conf_score) +
+             " Setup=" + f_ago(setup_confirmed_time) +
+             " Trigger=" + f_ago(f4_dbg_time))
