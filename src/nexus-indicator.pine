@@ -55,11 +55,20 @@ SMC_MTF_LINE_EXT   = 20    // Multiplier for extending MTF level lines forward
 // this block sorted to match Global Settings top-down.
 
 // --- Swing Structure ---
-ms_zigzag_len = input.int(10, "Swing Pivot Lookback", minval=1, maxval=50, group="Swing Structure", tooltip="Number of bars used to confirm each swing high or swing low.")
+ms_zigzag_len = input.int(11, "HTF Swing Pivot Lookback", minval=1, maxval=50, group="Swing Structure", tooltip="Primary swing pivot lookback. Below 1H this is calculated on 1H candles; on 1H and above it uses the chart timeframe.")
 ms_source     = input.string("Wick", "Swing Price Source", options=["Wick", "Body"], group="Swing Structure", tooltip="Use candle wicks or candle bodies when finding swing pivots.")
-ms_lineColor  = input.color(#000000, "Swing Line Color", inline="ms_col", group="Swing Structure")
-ms_lineWidth  = input.int(1, "Swing Line Width", minval=1, maxval=5, inline="ms_line", group="Swing Structure", tooltip="Thickness of the swing structure path.")
-ms_labelSize  = input.string("Small", "Swing Label Size", options=["Tiny", "Small", "Normal", "Large"], inline="ms_line", group="Swing Structure", tooltip="Size of HH, HL, LH, and LL labels.")
+ms_lineColor  = input.color(#000000, "HTF Swing Line Color", inline="ms_col", group="Swing Structure")
+ms_lineWidth  = input.int(1, "HTF Swing Line Width", minval=1, maxval=5, inline="ms_line", group="Swing Structure", tooltip="Thickness of the primary swing structure path.")
+ms_lineStyle  = input.string("Solid", "HTF Swing Line Style", options=["Solid", "Dashed", "Dotted"], inline="ms_line", group="Swing Structure")
+ms_showLabels = input.bool(true, "Show HTF Swing Labels", inline="ms_lbl", group="Swing Structure")
+ms_labelSize  = input.string("Tiny", "HTF Swing Label Size", options=["Tiny", "Small", "Normal", "Large"], inline="ms_lbl", group="Swing Structure", tooltip="Size of HH, HL, LH, and LL labels for the primary swing.")
+ms_chartTfShow = input.bool(true, "Show Chart-TF Swing Below 1H", group="Swing Structure", tooltip="On charts below 1H, draw a second swing structure from the chart timeframe.")
+ms_chartTfLen = input.int(10, "Chart-TF Swing Pivot Lookback", minval=1, maxval=50, group="Swing Structure", tooltip="Pivot lookback for the second chart-timeframe swing shown below 1H.")
+ms_chartTfColor = input.color(#000000, "Chart-TF Swing Line Color", inline="ms_ctf_col", group="Swing Structure")
+ms_chartTfWidth = input.int(1, "Chart-TF Swing Line Width", minval=1, maxval=5, inline="ms_ctf_line", group="Swing Structure")
+ms_chartTfStyle = input.string("Dashed", "Chart-TF Swing Line Style", options=["Solid", "Dashed", "Dotted"], inline="ms_ctf_line", group="Swing Structure")
+ms_chartTfShowLabels = input.bool(false, "Show Chart-TF Swing Labels", inline="ms_ctf_lbl", group="Swing Structure")
+ms_chartTfLabelSize = input.string("Tiny", "Chart-TF Swing Label Size", options=["Tiny", "Small", "Normal", "Large"], inline="ms_ctf_lbl", group="Swing Structure")
 
 // --- CHoCH / BOS ---
 cb_length          = input.int(1, "CHoCH / BOS Sensitivity", minval=1, group="CHoCH / BOS", tooltip="Lookback bars used to detect swing pivots for CHoCH and BOS labels.")
@@ -157,7 +166,7 @@ ses_use_exchange = input(false, 'Use Exchange Timezone', group='Session Timezone
 // Range options
 ses_bg_transp   = input.float(95, 'Range Area Transparency', group='Session Ranges')
 ses_show_outline = input(true, 'Range Outline',              group='Session Ranges')
-ses_show_txt    = input(true, 'Range Label',                 group='Session Ranges')
+ses_show_txt    = input(false, 'Range Label',                 group='Session Ranges')
 
 // Sessions Dashboard removed in lite - the active session is reported by the
 // Market Direction table's Session row, sourced from 5m for accuracy.
@@ -267,125 +276,242 @@ f_ema_channel(int slow_len, int fast_len) =>
 // --- Constants ---
 
 MS_SIZE = f_getLabelSize(ms_labelSize)
+MS_CHART_TF_SIZE = f_getLabelSize(ms_chartTfLabelSize)
+MS_LOWER_TF_ANCHOR = "60"
 
 // --- Variables ---
 
-var float[] ms_high_points_arr = array.new_float(5)
-var int[]   ms_high_index_arr  = array.new_int(5)
-var float[] ms_low_points_arr  = array.new_float(5)
-var int[]   ms_low_index_arr   = array.new_int(5)
-
-var float  ms_hiPivot  = na
-var float  ms_loPivot  = na
-var int    ms_hiBar    = na
-var int    ms_loBar    = na
-var float  ms_hiRef    = na
-var float  ms_loRef    = na
-var line   ms_liveLn   = na
-var label  ms_liveLb   = na
+var int   ms_lastEventTime        = na
+var line  ms_liveLn               = na
+var label ms_liveLb               = na
+var int   ms_chartTfLastEventTime = na
+var line  ms_chartTfLiveLn        = na
+var label ms_chartTfLiveLb        = na
+var array<float> ms_anchorHighs = array.new<float>()
+var array<float> ms_anchorLows  = array.new<float>()
+var array<int> ms_anchorTimes   = array.new<int>()
 
 // --- Functions ---
 
-f_ms_get_high(ind) =>
-    [array.get(ms_high_points_arr, array.size(ms_high_points_arr) - 1 - ind), array.get(ms_high_index_arr, array.size(ms_high_index_arr) - 1 - ind)]
-
-f_ms_get_low(ind) =>
-    [array.get(ms_low_points_arr, array.size(ms_low_points_arr) - 1 - ind), array.get(ms_low_index_arr, array.size(ms_low_index_arr) - 1 - ind)]
-
-f_getHiLabel(price) =>
+f_ms_getHiLabel(float price, float pivot, float ref) =>
     result = ""
-    if na(ms_hiPivot)
+    if na(pivot)
         result := "High"
-    else if price <= ms_hiPivot
+    else if price <= pivot
         result := "LH"
     else
-        if na(ms_hiRef)
+        if na(ref)
             result := "High"
-        else if price > ms_hiRef
+        else if price > ref
             result := "HH"
         else
             result := "High"
     result
 
-f_getLoLabel(price) =>
+f_ms_getLoLabel(float price, float pivot, float ref) =>
     result = ""
-    if na(ms_loPivot)
+    if na(pivot)
         result := "Low"
-    else if price >= ms_loPivot
+    else if price >= pivot
         result := "HL"
     else
-        if na(ms_loRef)
+        if na(ref)
             result := "Low"
-        else if price < ms_loRef
+        else if price < ref
             result := "LL"
         else
             result := "Low"
     result
 
+f_ms_state(int piv_len, string price_source) =>
+    ms_hi = price_source == "Wick" ? high : math.max(open, close)
+    ms_lo = price_source == "Wick" ? low  : math.min(open, close)
+    ms_to_up = ms_hi >= ta.highest(ms_hi, piv_len)
+    ms_to_down = ms_lo <= ta.lowest(ms_lo, piv_len)
+    var int trend = 1
+    trend := nz(trend[1], 1)
+    trend := trend == 1 and ms_to_down ? -1 : trend == -1 and ms_to_up ? 1 : trend
+    trendChanged = ta.change(trend) != 0
+    lastTrendUpSince = ta.barssince(ms_to_up[1])
+    lowLookback = nz(lastTrendUpSince > 0 ? lastTrendUpSince : 1, 1)
+    lowVal = ta.lowest(ms_lo, lowLookback)
+    lowBarsBack = nz(ta.barssince(lowVal == ms_lo), 0)
+    lowTime = time[lowBarsBack]
+    lastTrendDownSince = ta.barssince(ms_to_down[1])
+    highLookback = nz(lastTrendDownSince > 0 ? lastTrendDownSince : 1, 1)
+    highVal = ta.highest(ms_hi, highLookback)
+    highBarsBack = nz(ta.barssince(highVal == ms_hi), 0)
+    highTime = time[highBarsBack]
+    var float hiPivot = na
+    var float loPivot = na
+    var int hiTime = na
+    var int loTime = na
+    var float hiRef = na
+    var float loRef = na
+    var bool hiCrossed = false
+    var bool loCrossed = false
+    var int bias = 0
+    bool event = false
+    bool eventIsHigh = false
+    float eventPrice = na
+    int eventTime = na
+    float eventFromPrice = na
+    int eventFromTime = na
+    string eventLabel = ""
+    if trendChanged
+        if trend == -1
+            lbl = f_ms_getHiLabel(highVal, hiPivot, hiRef)
+            if lbl == "High"
+                hiRef := highVal
+                loRef := na
+            else if lbl == "HH"
+                hiRef := highVal
+            event := true
+            eventIsHigh := true
+            eventPrice := highVal
+            eventTime := highTime
+            eventFromPrice := loPivot
+            eventFromTime := loTime
+            eventLabel := lbl
+            hiPivot := highVal
+            hiTime := highTime
+            hiCrossed := false
+        if trend == 1
+            lbl = f_ms_getLoLabel(lowVal, loPivot, loRef)
+            if lbl == "Low"
+                loRef := lowVal
+                hiRef := na
+            else if lbl == "LL"
+                loRef := lowVal
+            event := true
+            eventIsHigh := false
+            eventPrice := lowVal
+            eventTime := lowTime
+            eventFromPrice := hiPivot
+            eventFromTime := hiTime
+            eventLabel := lbl
+            loPivot := lowVal
+            loTime := lowTime
+            loCrossed := false
+    hiXover = ta.crossover(close, hiPivot)
+    loXunder = ta.crossunder(close, loPivot)
+    if hiXover and not hiCrossed
+        hiCrossed := true
+        bias := BULLISH
+    if loXunder and not loCrossed
+        loCrossed := true
+        bias := BEARISH
+    float liveFromPrice = na
+    int liveFromTime = na
+    float livePrice = na
+    int liveTime = na
+    string liveLabel = ""
+    if trend == -1 and not na(hiTime)
+        liveFromPrice := hiPivot
+        liveFromTime := hiTime
+        livePrice := lowVal
+        liveTime := lowTime
+        liveLabel := f_ms_getLoLabel(lowVal, loPivot, loRef)
+    else if trend == 1 and not na(loTime)
+        liveFromPrice := loPivot
+        liveFromTime := loTime
+        livePrice := highVal
+        liveTime := highTime
+        liveLabel := f_ms_getHiLabel(highVal, hiPivot, hiRef)
+    [trend, event, eventIsHigh, eventPrice, eventTime, eventFromPrice, eventFromTime, eventLabel, liveFromPrice, liveFromTime, livePrice, liveTime, liveLabel, hiPivot, hiTime, loPivot, loTime, bias]
+
+f_ms_projectTime(int sourceTime, bool isHigh, bool useHourly) =>
+    int projected = sourceTime
+    if useHourly and not na(sourceTime)
+        int anchorMs = timeframe.in_seconds(MS_LOWER_TF_ANCHOR) * 1000
+        int endTime = sourceTime + anchorMs
+        float best = na
+        int count = ms_anchorTimes.size()
+        if count > 0
+            for offset = 0 to count - 1
+                i = count - 1 - offset
+                barTime = ms_anchorTimes.get(i)
+                if barTime < sourceTime
+                    break
+                if barTime < endTime
+                    candidate = isHigh ? ms_anchorHighs.get(i) : ms_anchorLows.get(i)
+                    betterHigh = isHigh and (na(best) or candidate > best)
+                    betterLow = not isHigh and (na(best) or candidate < best)
+                    if betterHigh or betterLow
+                        best := candidate
+                        projected := barTime
+    projected
+
 // --- Execution ---
 
-ms_hi = ms_source == "Wick" ? high : math.max(open, close)
-ms_lo = ms_source == "Wick" ? low  : math.min(open, close)
-ms_to_up   = ms_hi >= ta.highest(ms_hi, ms_zigzag_len)
-ms_to_down = ms_lo <= ta.lowest(ms_lo, ms_zigzag_len)
+ms_useHourlyStructure = timeframe.isintraday and timeframe.in_seconds() <= timeframe.in_seconds(MS_LOWER_TF_ANCHOR)
+ms_showChartTfStructure = ms_chartTfShow and timeframe.isintraday and timeframe.in_seconds() < timeframe.in_seconds(MS_LOWER_TF_ANCHOR)
+ms_anchorHigh = ms_source == "Wick" ? high : math.max(open, close)
+ms_anchorLow = ms_source == "Wick" ? low : math.min(open, close)
 
-ms_trend = 1
-ms_trend := nz(ms_trend[1], 1)
-ms_trend := ms_trend == 1 and ms_to_down ? -1 : ms_trend == -1 and ms_to_up ? 1 : ms_trend
+ms_anchorHighs.push(ms_anchorHigh)
+ms_anchorLows.push(ms_anchorLow)
+ms_anchorTimes.push(time)
 
-ms_last_trend_up_since   = ta.barssince(ms_to_up[1])
-ms_low_val  = ta.lowest(ms_lo, nz(ms_last_trend_up_since > 0 ? ms_last_trend_up_since : 1, 1))
-ms_low_idx  = bar_index - ta.barssince(ms_low_val == ms_lo)
+if ms_anchorTimes.size() > SMC_MAX_ARRAY_SIZE
+    ms_anchorHighs.shift()
+    ms_anchorLows.shift()
+    ms_anchorTimes.shift()
 
-ms_last_trend_down_since = ta.barssince(ms_to_down[1])
-ms_high_val = ta.highest(ms_hi, nz(ms_last_trend_down_since > 0 ? ms_last_trend_down_since : 1, 1))
-ms_high_idx = bar_index - ta.barssince(ms_high_val == ms_hi)
+[ms_chartTrend, ms_chartEvent, ms_chartEventIsHigh, ms_chartEventPrice, ms_chartEventTime, ms_chartEventFromPrice, ms_chartEventFromTime, ms_chartEventLabel, ms_chartLiveFromPrice, ms_chartLiveFromTime, ms_chartLivePrice, ms_chartLiveTime, ms_chartLiveLabel, ms_chartHighPrice, ms_chartHighTime, ms_chartLowPrice, ms_chartLowTime, ms_chartBias] = f_ms_state(ms_zigzag_len, ms_source)
+[ms_hourTrend, ms_hourEvent, ms_hourEventIsHigh, ms_hourEventPrice, ms_hourEventTime, ms_hourEventFromPrice, ms_hourEventFromTime, ms_hourEventLabel, ms_hourLiveFromPrice, ms_hourLiveFromTime, ms_hourLivePrice, ms_hourLiveTime, ms_hourLiveLabel, ms_hourHighPrice, ms_hourHighTime, ms_hourLowPrice, ms_hourLowTime, ms_hourBias] = request.security(syminfo.tickerid, MS_LOWER_TF_ANCHOR, f_ms_state(ms_zigzag_len, ms_source), lookahead=barmerge.lookahead_on)
+[ms_chartTfTrend, ms_chartTfEvent, ms_chartTfEventIsHigh, ms_chartTfEventPrice, ms_chartTfEventTime, ms_chartTfEventFromPrice, ms_chartTfEventFromTime, ms_chartTfEventLabel, ms_chartTfLiveFromPrice, ms_chartTfLiveFromTime, ms_chartTfLivePrice, ms_chartTfLiveTime, ms_chartTfLiveLabel, _ms_chartTfHighPrice, _ms_chartTfHighTime, _ms_chartTfLowPrice, _ms_chartTfLowTime, _ms_chartTfBias] = f_ms_state(ms_chartTfLen, ms_source)
 
-if ta.change(ms_trend) != 0 and show_market_structure
-    if ms_trend == 1
-        array.push(ms_low_points_arr, ms_low_val)
-        array.push(ms_low_index_arr, ms_low_idx)
-    if ms_trend == -1
-        array.push(ms_high_points_arr, ms_high_val)
-        array.push(ms_high_index_arr, ms_high_idx)
+ms_trend = ms_useHourlyStructure ? ms_hourTrend : ms_chartTrend
+ms_event = ms_useHourlyStructure ? ms_hourEvent : ms_chartEvent
+ms_eventIsHigh = ms_useHourlyStructure ? ms_hourEventIsHigh : ms_chartEventIsHigh
+ms_eventPrice = ms_useHourlyStructure ? ms_hourEventPrice : ms_chartEventPrice
+ms_eventTime = ms_useHourlyStructure ? ms_hourEventTime : ms_chartEventTime
+ms_eventFromPrice = ms_useHourlyStructure ? ms_hourEventFromPrice : ms_chartEventFromPrice
+ms_eventFromTime = ms_useHourlyStructure ? ms_hourEventFromTime : ms_chartEventFromTime
+ms_eventLabel = ms_useHourlyStructure ? ms_hourEventLabel : ms_chartEventLabel
+ms_liveFromPrice = ms_useHourlyStructure ? ms_hourLiveFromPrice : ms_chartLiveFromPrice
+ms_liveFromTime = ms_useHourlyStructure ? ms_hourLiveFromTime : ms_chartLiveFromTime
+ms_livePrice = ms_useHourlyStructure ? ms_hourLivePrice : ms_chartLivePrice
+ms_liveTime = ms_useHourlyStructure ? ms_hourLiveTime : ms_chartLiveTime
+ms_liveLabel = ms_useHourlyStructure ? ms_hourLiveLabel : ms_chartLiveLabel
+ms_swingHighPrice = ms_useHourlyStructure ? ms_hourHighPrice : ms_chartHighPrice
+ms_swingHighTime = ms_useHourlyStructure ? ms_hourHighTime : ms_chartHighTime
+ms_swingLowPrice = ms_useHourlyStructure ? ms_hourLowPrice : ms_chartLowPrice
+ms_swingLowTime = ms_useHourlyStructure ? ms_hourLowTime : ms_chartLowTime
+ms_swingBiasRaw = ms_useHourlyStructure ? ms_hourBias : ms_chartBias
+ms_swingBias = ms_swingBiasRaw != 0 ? ms_swingBiasRaw : ms_trend == -1 ? BEARISH : BULLISH
+ms_eventDrawTime = f_ms_projectTime(ms_eventTime, ms_eventIsHigh, ms_useHourlyStructure)
+ms_eventFromDrawTime = f_ms_projectTime(ms_eventFromTime, not ms_eventIsHigh, ms_useHourlyStructure)
+ms_liveIsHigh = ms_trend == 1
+ms_liveFromIsHigh = ms_trend == -1
+ms_liveDrawTime = f_ms_projectTime(ms_liveTime, ms_liveIsHigh, ms_useHourlyStructure)
+ms_liveFromDrawTime = f_ms_projectTime(ms_liveFromTime, ms_liveFromIsHigh, ms_useHourlyStructure)
+ms_swingHighDrawTime = f_ms_projectTime(ms_swingHighTime, true, ms_useHourlyStructure)
+ms_swingLowDrawTime = f_ms_projectTime(ms_swingLowTime, false, ms_useHourlyStructure)
+ms_visibleHighPrice = ms_trend == 1 and not na(ms_livePrice) ? ms_livePrice : ms_swingHighPrice
+ms_visibleHighDrawTime = ms_trend == 1 and not na(ms_liveDrawTime) ? ms_liveDrawTime : ms_swingHighDrawTime
+ms_visibleLowPrice = ms_trend == -1 and not na(ms_livePrice) ? ms_livePrice : ms_swingLowPrice
+ms_visibleLowDrawTime = ms_trend == -1 and not na(ms_liveDrawTime) ? ms_liveDrawTime : ms_swingLowDrawTime
+ms_chartTfNewEvent = show_market_structure and ms_showChartTfStructure and ms_chartTfEvent and (na(ms_chartTfLastEventTime) or ms_chartTfEventTime != ms_chartTfLastEventTime)
 
-[ms_h0, ms_h0i] = f_ms_get_high(0)
-[ms_l0, ms_l0i] = f_ms_get_low(0)
+ms_newEvent = show_market_structure and ms_event and (na(ms_lastEventTime) or ms_eventTime != ms_lastEventTime)
 
-if ta.change(ms_trend) != 0 and show_market_structure
-    if ms_trend == -1
-        // High pivot confirmed
-        lbl = f_getHiLabel(ms_h0)
+if ms_newEvent
+    if not na(ms_eventFromDrawTime) and not na(ms_eventDrawTime)
+        line.new(ms_eventFromDrawTime, ms_eventFromPrice, ms_eventDrawTime, ms_eventPrice, xloc=xloc.bar_time, color=ms_lineColor, width=ms_lineWidth, style=f_getLineStyle(ms_lineStyle))
+        if ms_showLabels
+            labelStyle = ms_eventIsHigh ? label.style_label_down : label.style_label_up
+            label.new(ms_eventDrawTime, ms_eventPrice, ms_eventLabel, xloc=xloc.bar_time, style=labelStyle, color=COLOR_TRANSPARENT, textcolor=color.black, size=MS_SIZE)
+    ms_lastEventTime := ms_eventTime
 
-        if lbl == "High"
-            ms_hiRef := ms_h0
-            ms_loRef := na
-        else if lbl == "HH"
-            ms_hiRef := ms_h0
-
-        if not na(ms_loBar)
-            line.new(ms_loBar, ms_loPivot, ms_h0i, ms_h0, color=ms_lineColor, width=ms_lineWidth)
-            label.new(ms_h0i, ms_h0, lbl, style=label.style_label_down, color=COLOR_TRANSPARENT, textcolor=color.black, size=MS_SIZE)
-
-        ms_hiPivot := ms_h0
-        ms_hiBar   := ms_h0i
-
-    if ms_trend == 1
-        // Low pivot confirmed
-        lbl = f_getLoLabel(ms_l0)
-
-        if lbl == "Low"
-            ms_loRef := ms_l0
-            ms_hiRef := na
-        else if lbl == "LL"
-            ms_loRef := ms_l0
-
-        if not na(ms_hiBar)
-            line.new(ms_hiBar, ms_hiPivot, ms_l0i, ms_l0, color=ms_lineColor, width=ms_lineWidth)
-            label.new(ms_l0i, ms_l0, lbl, style=label.style_label_up, color=COLOR_TRANSPARENT, textcolor=color.black, size=MS_SIZE)
-
-        ms_loPivot := ms_l0
-        ms_loBar   := ms_l0i
+if ms_chartTfNewEvent
+    if not na(ms_chartTfEventFromTime) and not na(ms_chartTfEventTime)
+        line.new(ms_chartTfEventFromTime, ms_chartTfEventFromPrice, ms_chartTfEventTime, ms_chartTfEventPrice, xloc=xloc.bar_time, color=ms_chartTfColor, width=ms_chartTfWidth, style=f_getLineStyle(ms_chartTfStyle))
+        if ms_chartTfShowLabels
+            chartTfLabelStyle = ms_chartTfEventIsHigh ? label.style_label_down : label.style_label_up
+            label.new(ms_chartTfEventTime, ms_chartTfEventPrice, ms_chartTfEventLabel, xloc=xloc.bar_time, style=chartTfLabelStyle, color=COLOR_TRANSPARENT, textcolor=color.black, size=MS_CHART_TF_SIZE)
+    ms_chartTfLastEventTime := ms_chartTfEventTime
 
 // Live leg for market structure
 if barstate.islast and show_market_structure
@@ -394,17 +520,22 @@ if barstate.islast and show_market_structure
     if not na(ms_liveLb)
         label.delete(ms_liveLb)
 
-    if ms_trend == -1 and not na(ms_hiBar)
-        // Trending down - show potential low
-        ms_liveLn := line.new(ms_hiBar, ms_hiPivot, ms_low_idx, ms_low_val, color=ms_lineColor, width=ms_lineWidth)
-        lbl = f_getLoLabel(ms_low_val)
-        ms_liveLb := label.new(ms_low_idx, ms_low_val, lbl, style=label.style_label_up, color=COLOR_TRANSPARENT, textcolor=color.black, size=MS_SIZE)
+    if not na(ms_liveFromDrawTime) and not na(ms_liveDrawTime)
+        ms_liveLn := line.new(ms_liveFromDrawTime, ms_liveFromPrice, ms_liveDrawTime, ms_livePrice, xloc=xloc.bar_time, color=ms_lineColor, width=ms_lineWidth, style=f_getLineStyle(ms_lineStyle))
+        if ms_showLabels
+            liveStyle = ms_trend == -1 ? label.style_label_up : label.style_label_down
+            ms_liveLb := label.new(ms_liveDrawTime, ms_livePrice, ms_liveLabel, xloc=xloc.bar_time, style=liveStyle, color=COLOR_TRANSPARENT, textcolor=color.black, size=MS_SIZE)
 
-    else if ms_trend == 1 and not na(ms_loBar)
-        // Trending up - show potential high
-        ms_liveLn := line.new(ms_loBar, ms_loPivot, ms_high_idx, ms_high_val, color=ms_lineColor, width=ms_lineWidth)
-        lbl = f_getHiLabel(ms_high_val)
-        ms_liveLb := label.new(ms_high_idx, ms_high_val, lbl, style=label.style_label_down, color=COLOR_TRANSPARENT, textcolor=color.black, size=MS_SIZE)
+    if not na(ms_chartTfLiveLn)
+        line.delete(ms_chartTfLiveLn)
+    if not na(ms_chartTfLiveLb)
+        label.delete(ms_chartTfLiveLb)
+
+    if ms_showChartTfStructure and not na(ms_chartTfLiveFromTime) and not na(ms_chartTfLiveTime)
+        ms_chartTfLiveLn := line.new(ms_chartTfLiveFromTime, ms_chartTfLiveFromPrice, ms_chartTfLiveTime, ms_chartTfLivePrice, xloc=xloc.bar_time, color=ms_chartTfColor, width=ms_chartTfWidth, style=f_getLineStyle(ms_chartTfStyle))
+        if ms_chartTfShowLabels
+            chartTfLiveStyle = ms_chartTfTrend == -1 ? label.style_label_up : label.style_label_down
+            ms_chartTfLiveLb := label.new(ms_chartTfLiveTime, ms_chartTfLivePrice, ms_chartTfLiveLabel, xloc=xloc.bar_time, style=chartTfLiveStyle, color=COLOR_TRANSPARENT, textcolor=color.black, size=MS_CHART_TF_SIZE)
 
 // ============================================================================
 //                       MODULE: EMA CHANNEL
@@ -675,8 +806,8 @@ plot(ses_vwap_d, 'Session D VWAP', sesd_css, 1, plot.style_linebr)
 
 // --- Constants ---
 
-// Default swing basis for HTF levels and equal high/low detection.
-smc_swing_len = 10
+// Equal highs/lows keep their own detector. Strong/Weak Highs & Lows reuse
+// the Market Structure swing state so both modules agree.
 
 // --- Types ---
 
@@ -824,7 +955,7 @@ smc_updateTrailing() =>
     smc_trail.lastBottomTime := smc_trail.bottom == low ? time : smc_trail.lastBottomTime
 
 // Draw Strong/Weak High Low
-smc_drawHighLowSwings() =>
+smc_drawHighLowSwings(float topLevel, int topTime, float bottomLevel, int bottomTime, int bias) =>
     var line topLine = line.new(na, na, na, na, color=smc_hl_bear_color, xloc=xloc.bar_time)
     var line bottomLine = line.new(na, na, na, na, color=smc_hl_bull_color, xloc=xloc.bar_time)
     var label topLabel = label.new(na, na, color=COLOR_TRANSPARENT, textcolor=smc_hl_bear_color, xloc=xloc.bar_time, style=label.style_label_down, size=size.tiny)
@@ -832,15 +963,17 @@ smc_drawHighLowSwings() =>
 
     rightTimeBar = last_bar_time + SMC_MTF_LINE_EXT * (time - time[1])
 
-    topLine.set_first_point(chart.point.new(smc_trail.lastTopTime, na, smc_trail.top))
-    topLine.set_second_point(chart.point.new(rightTimeBar, na, smc_trail.top))
-    topLabel.set_point(chart.point.new(rightTimeBar, na, smc_trail.top))
-    topLabel.set_text(smc_swingTrend.bias == BEARISH ? "Strong High" : "Weak High")
+    if not na(topLevel) and not na(topTime)
+        topLine.set_first_point(chart.point.new(topTime, na, topLevel))
+        topLine.set_second_point(chart.point.new(rightTimeBar, na, topLevel))
+        topLabel.set_point(chart.point.new(rightTimeBar, na, topLevel))
+        topLabel.set_text(bias == BEARISH ? "Strong High" : "Weak High")
 
-    bottomLine.set_first_point(chart.point.new(smc_trail.lastBottomTime, na, smc_trail.bottom))
-    bottomLine.set_second_point(chart.point.new(rightTimeBar, na, smc_trail.bottom))
-    bottomLabel.set_point(chart.point.new(rightTimeBar, na, smc_trail.bottom))
-    bottomLabel.set_text(smc_swingTrend.bias == BULLISH ? "Strong Low" : "Weak Low")
+    if not na(bottomLevel) and not na(bottomTime)
+        bottomLine.set_first_point(chart.point.new(bottomTime, na, bottomLevel))
+        bottomLine.set_second_point(chart.point.new(rightTimeBar, na, bottomLevel))
+        bottomLabel.set_point(chart.point.new(rightTimeBar, na, bottomLevel))
+        bottomLabel.set_text(bias == BULLISH ? "Strong Low" : "Weak Low")
 
 // Check if higher timeframe
 smc_higherTF(string tf) => timeframe.in_seconds() > timeframe.in_seconds(tf)
@@ -885,19 +1018,9 @@ smc_drawLevels(string tf, bool sameTF, string style, color levelColor) =>
 
 // --- Execution ---
 
-// Update trailing and structure
+// Draw Strong/Weak labels from the same swing state used by Swing Structure.
 if show_smc and smc_show_hl
-    smc_updateTrailing()
-
-// Get swing structure (needed for Strong/Weak detection)
-smc_getCurrentStructure(smc_swing_len, false)
-
-// Detect swing trend
-smc_detectSwingTrend()
-
-// Draw Strong/Weak labels (only when SMC enabled)
-if show_smc and smc_show_hl
-    smc_drawHighLowSwings()
+    smc_drawHighLowSwings(ms_visibleHighPrice, ms_visibleHighDrawTime, ms_visibleLowPrice, ms_visibleLowDrawTime, ms_swingBias)
 
 // Get EQH/EQL structure
 if show_smc and smc_show_eqhl
