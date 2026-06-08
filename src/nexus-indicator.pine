@@ -22,6 +22,11 @@ COLOR_TRANSPARENT = color.new(color.white, 100)
 COLOR_TABLE_BG    = #1e222d
 COLOR_TABLE_BORDER = #363a45
 COLOR_CONFLICT    = #f19579
+COLOR_TARGET_UP   = #06b690
+COLOR_TARGET_DOWN = #b67006
+COLOR_TARGET_HIT  = #16ac09
+COLOR_TARGET_FAIL = #db1e1e
+COLOR_TARGET_ENTRY = #1d80dd
 
 MAX_STORED_BARS      = 10000
 LEVELS_ATR_PERIOD    = 200
@@ -49,6 +54,7 @@ const string GR_NY_LUNCH      = "14 - Session: New York Lunch"
 const string GR_NY_PM         = "15 - Session: New York PM"
 const string GR_SESS_STYLE    = "16 - Sessions Style"
 const string GR_MDT           = "17 - Market Direction Table"
+const string GR_TARGET_TREND  = "18 - Target Trend"
 
 // --- Modules ---
 show_market_structure = input.bool(true, "Show Swing Structure", group=GR_MODULES, tooltip="Draw the swing path and HH/HL/LH/LL labels.")
@@ -58,6 +64,7 @@ show_daily_levels     = input.bool(true, "Show Daily Levels", group=GR_MODULES, 
 show_channel          = input.bool(true, "Show EMA Channel", group=GR_MODULES, tooltip="Show the fast/slow EMA pair used as the trend gate.")
 show_sessions         = input.bool(true, "Show Sessions", group=GR_MODULES, tooltip="Show New York, London, and Asia session markers.")
 show_market_direction_table = input.bool(true, "Show Market Direction Table", group=GR_MODULES, tooltip="Show multi-timeframe structure direction, EMA trend, and active session.")
+show_target_trend     = input.bool(true, "Show Target Trend", group=GR_MODULES, tooltip="Show 5-minute ATR trend flips, target levels, stop level, and hit/fail labels.")
 
 // --- Swing Structure ---
 ms_zigzag_len = input.int(7, "HTF Pivot Length", minval=1, maxval=50, group=GR_SWING, tooltip="Primary swing pivot length. Below 1H this is calculated on 1H candles; on 1H and above it uses the chart timeframe.")
@@ -175,6 +182,11 @@ ses_fill_transp = input.int(95, "Session Fill Transparency", minval=0, maxval=10
 mdt_position = input.string("Top Right", "Table Position", options=["Top Right", "Top Left", "Bottom Right", "Bottom Left"], group=GR_MDT, tooltip="Where the market direction table appears on the chart.")
 mdt_size     = input.string("Small", "Table Text Size", options=["Tiny", "Small", "Normal"], group=GR_MDT, tooltip="Text size used inside the market direction table.")
 mdt_live_updates = input.bool(true, "Live Table Updates", group=GR_MDT, tooltip="Update table bias from developing candles. Faster, but values can change before candles close.")
+
+// --- Target Trend ---
+target_trend_len = input.int(10, "Trend Length", minval=1, group=GR_TARGET_TREND)
+target_trend_offset = input.int(0, "Set Targets", group=GR_TARGET_TREND)
+target_trend_extend_bars = input.int(20, "Line Extension Bars", minval=1, maxval=200, group=GR_TARGET_TREND)
 
 // ============================================================================
 //                      SHARED UTILITY FUNCTIONS
@@ -799,6 +811,144 @@ if ses_tf_ok
     ses_process(nypm_show, nypm_txt, ses_nypm_active, nypm_color, nypm_extend, nypm_fill, nypm_mid)
 
 // ============================================================================
+//                    MODULE: TARGET TREND
+// ============================================================================
+
+tt_atr_value = ta.sma(ta.atr(200), 200) * 0.8
+tt_sma_high = ta.sma(high, target_trend_len) + tt_atr_value
+tt_sma_low = ta.sma(low, target_trend_len) - tt_atr_value
+tt_plot_color = color.new(chart.fg_color, 80)
+tt_is_5m_chart = timeframe.isminutes and timeframe.multiplier == 5
+tt_active = show_target_trend and tt_is_5m_chart
+
+var bool tt_trend = false
+if ta.crossover(close, tt_sma_high) and barstate.isconfirmed
+    tt_trend := true
+if ta.crossunder(close, tt_sma_low) and barstate.isconfirmed
+    tt_trend := false
+
+tt_clear_targets(array<line> target_lines, array<label> target_labels) =>
+    int line_count = array.size(target_lines)
+    if line_count > 0
+        for i = 0 to line_count - 1
+            line.delete(array.get(target_lines, i))
+    int label_count = array.size(target_labels)
+    if label_count > 0
+        for i = 0 to label_count - 1
+            label.delete(array.get(target_labels, i))
+    array.clear(target_lines)
+    array.clear(target_labels)
+
+tt_draw_targets(array<line> target_lines, array<label> target_labels, bool signal_start, bool signal_clear, bool direction, int trend_count) =>
+    if signal_start
+        tt_clear_targets(target_lines, target_labels)
+        float base = direction ? tt_sma_low : tt_sma_high
+        float dir_mult = direction ? 1.0 : -1.0
+        float target_len1 = tt_atr_value * (5 + target_trend_offset) * dir_mult
+        float target_len2 = tt_atr_value * (10 + target_trend_offset * 2) * dir_mult
+        float target_len3 = tt_atr_value * (15 + target_trend_offset * 3) * dir_mult
+        float target1 = close + target_len1
+        float target2 = close + target_len2
+        float target3 = close + target_len3
+        int right_bar = bar_index + target_trend_extend_bars
+        line stop_line = line.new(bar_index, base, right_bar, base, color=chart.fg_color)
+        line entry_line = line.new(bar_index, close, right_bar, close, color=chart.fg_color)
+        line target1_line = line.new(bar_index, target1, right_bar, target1, color=chart.fg_color)
+        line target2_line = line.new(bar_index, target2, right_bar, target2, color=chart.fg_color)
+        line target3_line = line.new(bar_index, target3, right_bar, target3, color=chart.fg_color)
+        linefill.new(stop_line, entry_line, color.new(COLOR_TARGET_DOWN, 95))
+        linefill.new(entry_line, target3_line, color.new(COLOR_TARGET_UP, 95))
+        label stop_label = label.new(right_bar, base, str.tostring(base, format.mintick), color=chart.fg_color, textcolor=chart.bg_color, style=label.style_label_left, size=size.small)
+        label entry_label = label.new(right_bar, close, str.tostring(close, format.mintick), color=chart.fg_color, textcolor=chart.bg_color, style=label.style_label_left, size=size.small)
+        label target1_label = label.new(right_bar, target1, "1 - " + str.tostring(target1, format.mintick), color=chart.fg_color, textcolor=chart.bg_color, style=label.style_label_left, size=size.small)
+        label target2_label = label.new(right_bar, target2, "2 - " + str.tostring(target2, format.mintick), color=chart.fg_color, textcolor=chart.bg_color, style=label.style_label_left, size=size.small)
+        label target3_label = label.new(right_bar, target3, "3 - " + str.tostring(target3, format.mintick), color=chart.fg_color, textcolor=chart.bg_color, style=label.style_label_left, size=size.small)
+        array.push(target_lines, stop_line)
+        array.push(target_lines, entry_line)
+        array.push(target_lines, target1_line)
+        array.push(target_lines, target2_line)
+        array.push(target_lines, target3_line)
+        array.push(target_labels, stop_label)
+        array.push(target_labels, entry_label)
+        array.push(target_labels, target1_label)
+        array.push(target_labels, target2_label)
+        array.push(target_labels, target3_label)
+    if signal_clear
+        tt_clear_targets(target_lines, target_labels)
+    int live_count = array.size(target_lines)
+    if live_count > 0 and array.size(target_labels) == live_count
+        line stop_line = array.get(target_lines, 0)
+        label stop_label = array.get(target_labels, 0)
+        line entry_line = array.get(target_lines, 1)
+        label entry_label = array.get(target_labels, 1)
+        float stop_price = line.get_y2(stop_line)
+        bool stop_hit = high >= stop_price and low <= stop_price and trend_count > 1
+        if stop_hit
+            label.set_text(stop_label, "  ✖  ")
+            label.set_textcolor(stop_label, COLOR_TARGET_FAIL)
+        if live_count > 2
+            for i = 2 to live_count - 1
+                line target_line = array.get(target_lines, i)
+                label target_label = array.get(target_labels, i)
+                float target_price = line.get_y2(target_line)
+                bool target_hit = high >= target_price and low <= target_price and trend_count > 1
+                if target_hit
+                    label.set_text(target_label, "   ✔   ")
+                    label.set_textcolor(target_label, COLOR_TARGET_HIT)
+                    line.set_style(target_line, line.style_dashed)
+                    line.set_color(target_line, tt_plot_color)
+        bool active_direction = direction ? tt_trend : not tt_trend
+        if active_direction
+            for i = 0 to live_count - 1
+                line target_line = array.get(target_lines, i)
+                label target_label = array.get(target_labels, i)
+                int right_bar = bar_index + target_trend_extend_bars
+                line.set_x2(target_line, right_bar)
+                label.set_x(target_label, right_bar)
+            label.set_textcolor(stop_label, COLOR_TARGET_FAIL)
+            line.set_color(stop_line, COLOR_TARGET_FAIL)
+            line.set_style(entry_line, line.style_solid)
+            line.set_color(entry_line, COLOR_TARGET_UP)
+            label.set_text(entry_label, "◉ " + str.tostring(line.get_y2(entry_line), format.mintick))
+            label.set_textcolor(entry_label, COLOR_TARGET_ENTRY)
+
+tt_trend_value = tt_trend ? tt_sma_low : tt_sma_high
+tt_trend_color = tt_trend ? COLOR_TARGET_UP : COLOR_TARGET_DOWN
+tt_was_up = tt_trend[1] == true
+tt_was_down = tt_trend[1] == false
+tt_signal_up = tt_active and tt_trend and tt_was_down
+tt_signal_down = tt_active and not tt_trend and tt_was_up
+
+var array<line> tt_up_lines = array.new_line()
+var array<label> tt_up_labels = array.new_label()
+var array<line> tt_down_lines = array.new_line()
+var array<label> tt_down_labels = array.new_label()
+var int tt_count_up = 0
+var int tt_count_down = 0
+
+if tt_trend
+    tt_count_down := 0
+    tt_count_up += 1
+else
+    tt_count_up := 0
+    tt_count_down += 1
+
+if tt_active
+    tt_draw_targets(tt_down_lines, tt_down_labels, tt_signal_down, tt_signal_up, false, tt_count_down)
+    tt_draw_targets(tt_up_lines, tt_up_labels, tt_signal_up, tt_signal_down, true, tt_count_up)
+
+if not tt_active and (array.size(tt_up_lines) > 0 or array.size(tt_down_lines) > 0)
+    tt_clear_targets(tt_up_lines, tt_up_labels)
+    tt_clear_targets(tt_down_lines, tt_down_labels)
+
+tt_sig_up_price = tt_signal_up ? low - tt_atr_value * 2 : na
+tt_sig_down_price = tt_signal_down ? high + tt_atr_value * 2 : na
+
+plotshape(tt_sig_up_price, title="Target Trend Up", style=shape.triangleup, location=location.absolute, color=COLOR_TARGET_UP, size=size.tiny)
+plotshape(tt_sig_up_price, title="Target Trend Up Glow", style=shape.triangleup, location=location.absolute, color=color.new(COLOR_TARGET_UP, 80), size=size.small)
+plotshape(tt_sig_down_price, title="Target Trend Down", style=shape.triangledown, location=location.absolute, color=COLOR_TARGET_DOWN, size=size.tiny)
+plotshape(tt_sig_down_price, title="Target Trend Down Glow", style=shape.triangledown, location=location.absolute, color=color.new(COLOR_TARGET_DOWN, 80), size=size.small)
+// ============================================================================
 //                 MODULE: DAILY LEVELS & EQUAL H/L
 // ============================================================================
 
@@ -961,7 +1111,7 @@ bias_pack() =>
     [internal_state, swing_state, ch_state]
 
 mdt_array_last_int(array<int> values, int fallback) =>
-    valueCount = values.size()
+    valueCount = not na(values) ? values.size() : 0
     valueCount > 0 ? values.get(valueCount - 1) : fallback
 
 // --- Fixed bias requests ---
