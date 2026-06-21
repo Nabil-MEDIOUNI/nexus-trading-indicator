@@ -150,7 +150,7 @@ ldn_mid = input.bool(false, "Show London Midpoint", group=GR_LONDON)
 ldn_fill = input.bool(true, "Fill London Box", group=GR_LONDON)
 
 nyam_show = input.bool(true, "Show New York AM", group=GR_NY_AM)
-nyam_txt = input.string("NY AM", "New York AM Label", group=GR_NY_AM)
+nyam_txt = input.string("New York AM", "New York AM Label", group=GR_NY_AM)
 nyam_session = input.session("0930-1100", "New York AM Time", group=GR_NY_AM)
 nyam_color = input.color(#ff5d00, "New York AM Color", group=GR_NY_AM)
 nyam_extend = input.bool(true, "Extend New York AM High / Low", group=GR_NY_AM)
@@ -158,7 +158,7 @@ nyam_mid = input.bool(false, "Show New York AM Midpoint", group=GR_NY_AM)
 nyam_fill = input.bool(true, "Fill New York AM Box", group=GR_NY_AM)
 
 nylu_show = input.bool(true, "Show New York Lunch", group=GR_NY_LUNCH)
-nylu_txt = input.string("NY Lunch", "New York Lunch Label", group=GR_NY_LUNCH)
+nylu_txt = input.string("New York Lunch", "New York Lunch Label", group=GR_NY_LUNCH)
 nylu_session = input.session("1200-1300", "New York Lunch Time", group=GR_NY_LUNCH)
 nylu_color = input.color(#878b94, "New York Lunch Color", group=GR_NY_LUNCH)
 nylu_extend = input.bool(true, "Extend New York Lunch High / Low", group=GR_NY_LUNCH)
@@ -166,7 +166,7 @@ nylu_mid = input.bool(false, "Show New York Lunch Midpoint", group=GR_NY_LUNCH)
 nylu_fill = input.bool(true, "Fill New York Lunch Box", group=GR_NY_LUNCH)
 
 nypm_show = input.bool(true, "Show New York PM", group=GR_NY_PM)
-nypm_txt = input.string("NY PM", "New York PM Label", group=GR_NY_PM)
+nypm_txt = input.string("New York PM", "New York PM Label", group=GR_NY_PM)
 nypm_session = input.session("1330-1600", "New York PM Time", group=GR_NY_PM)
 nypm_color = input.color(#ff5d00, "New York PM Color", group=GR_NY_PM)
 nypm_extend = input.bool(true, "Extend New York PM High / Low", group=GR_NY_PM)
@@ -174,7 +174,7 @@ nypm_mid = input.bool(false, "Show New York PM Midpoint", group=GR_NY_PM)
 nypm_fill = input.bool(true, "Fill New York PM Box", group=GR_NY_PM)
 
 ses_extreme_lines = input.bool(true, "Show Session Extreme Lines", group=GR_SESS_STYLE)
-ses_show_names = input.bool(true, "Show Session Names", group=GR_SESS_STYLE)
+ses_show_names = input.bool(false, "Show Session Names", group=GR_SESS_STYLE)
 ses_line_width = input.int(1, "Session Line Width", group=GR_SESS_STYLE)
 ses_fill_transp = input.int(95, "Session Fill Transparency", minval=0, maxval=100, group=GR_SESS_STYLE)
 
@@ -447,10 +447,12 @@ if ms_anchorTimes.size() > MAX_STORED_BARS
     ms_anchorTimes.shift()
 
 [ms_chartTrend, ms_chartEvent, ms_chartEventIsHigh, ms_chartEventPrice, ms_chartEventTime, ms_chartEventFromPrice, ms_chartEventFromTime, ms_chartEventLabel, ms_chartLiveFromPrice, ms_chartLiveFromTime, ms_chartLivePrice, ms_chartLiveTime, ms_chartLiveLabel] = f_ms_state(ms_zigzag_len, ms_source)
-[ms_hourTrend, ms_hourEvent, ms_hourEventIsHigh, ms_hourEventPrice, ms_hourEventTime, ms_hourEventFromPrice, ms_hourEventFromTime, ms_hourEventLabel, ms_hourLiveFromPrice, ms_hourLiveFromTime, ms_hourLivePrice, ms_hourLiveTime, ms_hourLiveLabel] = request.security(syminfo.tickerid, MS_LOWER_TF_ANCHOR, f_ms_state(ms_zigzag_len, ms_source), lookahead=barmerge.lookahead_on)
+[ms_hourTrend, ms_hourEvent, ms_hourEventIsHigh, ms_hourEventPrice, ms_hourEventTime, ms_hourEventFromPrice, ms_hourEventFromTime, ms_hourEventLabel, _ms_hourConfirmedLiveFromPrice, _ms_hourConfirmedLiveFromTime, _ms_hourConfirmedLivePrice, _ms_hourConfirmedLiveTime, _ms_hourConfirmedLiveLabel] = request.security(syminfo.tickerid, MS_LOWER_TF_ANCHOR, f_ms_state(ms_zigzag_len, ms_source), lookahead=barmerge.lookahead_off)
+[ms_hourLiveTrend, _ms_hourLiveEvent, _ms_hourLiveEventIsHigh, _ms_hourLiveEventPrice, _ms_hourLiveEventTime, _ms_hourLiveEventFromPrice, _ms_hourLiveEventFromTime, _ms_hourLiveEventLabel, ms_hourLiveFromPrice, ms_hourLiveFromTime, ms_hourLivePrice, ms_hourLiveTime, ms_hourLiveLabel] = request.security(syminfo.tickerid, MS_LOWER_TF_ANCHOR, f_ms_state(ms_zigzag_len, ms_source), lookahead=barmerge.lookahead_on)
 [ms_chartTfTrend, ms_chartTfEvent, ms_chartTfEventIsHigh, ms_chartTfEventPrice, ms_chartTfEventTime, ms_chartTfEventFromPrice, ms_chartTfEventFromTime, ms_chartTfEventLabel, ms_chartTfLiveFromPrice, ms_chartTfLiveFromTime, ms_chartTfLivePrice, ms_chartTfLiveTime, ms_chartTfLiveLabel] = f_ms_state(ms_chartTfLen, ms_source)
 
 ms_trend = ms_useHourlyStructure ? ms_hourTrend : ms_chartTrend
+ms_liveTrend = ms_useHourlyStructure ? ms_hourLiveTrend : ms_chartTrend
 ms_event = ms_useHourlyStructure ? ms_hourEvent : ms_chartEvent
 ms_eventIsHigh = ms_useHourlyStructure ? ms_hourEventIsHigh : ms_chartEventIsHigh
 ms_eventPrice = ms_useHourlyStructure ? ms_hourEventPrice : ms_chartEventPrice
@@ -465,8 +467,8 @@ ms_liveTime = ms_useHourlyStructure ? ms_hourLiveTime : ms_chartLiveTime
 ms_liveLabel = ms_useHourlyStructure ? ms_hourLiveLabel : ms_chartLiveLabel
 ms_eventDrawTime = f_ms_projectTime(ms_eventTime, ms_eventIsHigh, ms_useHourlyStructure)
 ms_eventFromDrawTime = f_ms_projectTime(ms_eventFromTime, not ms_eventIsHigh, ms_useHourlyStructure)
-ms_liveIsHigh = ms_trend == 1
-ms_liveFromIsHigh = ms_trend == -1
+ms_liveIsHigh = ms_liveTrend == 1
+ms_liveFromIsHigh = ms_liveTrend == -1
 ms_liveDrawTime = f_ms_projectTime(ms_liveTime, ms_liveIsHigh, ms_useHourlyStructure)
 ms_liveFromDrawTime = f_ms_projectTime(ms_liveFromTime, ms_liveFromIsHigh, ms_useHourlyStructure)
 ms_chartTfNewEvent = show_market_structure and ms_showChartTfStructure and ms_chartTfEvent and (na(ms_chartTfLastEventTime) or ms_chartTfEventTime != ms_chartTfLastEventTime)
@@ -498,7 +500,7 @@ if barstate.islast and show_market_structure
     if not na(ms_liveFromDrawTime) and not na(ms_liveDrawTime)
         ms_liveLn := line.new(ms_liveFromDrawTime, ms_liveFromPrice, ms_liveDrawTime, ms_livePrice, xloc=xloc.bar_time, color=ms_lineColor, width=ms_lineWidth, style=f_getLineStyle(ms_lineStyle))
         if ms_showLabels
-            liveStyle = ms_trend == -1 ? label.style_label_up : label.style_label_down
+            liveStyle = ms_liveTrend == -1 ? label.style_label_up : label.style_label_down
             ms_liveLb := label.new(ms_liveDrawTime, ms_livePrice, ms_liveLabel, xloc=xloc.bar_time, style=liveStyle, color=COLOR_TRANSPARENT, textcolor=color.black, size=MS_SIZE)
 
     if not na(ms_chartTfLiveLn)
@@ -884,7 +886,7 @@ tt_draw_targets(array<line> target_lines, array<label> target_labels, bool signa
         float stop_price = line.get_y2(stop_line)
         bool stop_hit = high >= stop_price and low <= stop_price and trend_count > 1
         if stop_hit
-            label.set_text(stop_label, "  ✖  ")
+            label.set_text(stop_label, "  ÃƒÆ’Ã‚Â¢Ãƒâ€¦Ã¢â‚¬Å“ÃƒÂ¢Ã¢â€šÂ¬Ã¢â‚¬Å“  ")
             label.set_textcolor(stop_label, COLOR_TARGET_FAIL)
         if live_count > 2
             for i = 2 to live_count - 1
@@ -893,7 +895,7 @@ tt_draw_targets(array<line> target_lines, array<label> target_labels, bool signa
                 float target_price = line.get_y2(target_line)
                 bool target_hit = high >= target_price and low <= target_price and trend_count > 1
                 if target_hit
-                    label.set_text(target_label, "   ✔   ")
+                    label.set_text(target_label, "   ÃƒÆ’Ã‚Â¢Ãƒâ€¦Ã¢â‚¬Å“ÃƒÂ¢Ã¢â€šÂ¬Ã‚Â   ")
                     label.set_textcolor(target_label, COLOR_TARGET_HIT)
                     line.set_style(target_line, line.style_dashed)
                     line.set_color(target_line, tt_plot_color)
@@ -941,13 +943,6 @@ if not tt_active and (array.size(tt_up_lines) > 0 or array.size(tt_down_lines) >
     tt_clear_targets(tt_up_lines, tt_up_labels)
     tt_clear_targets(tt_down_lines, tt_down_labels)
 
-tt_sig_up_price = tt_signal_up ? low - tt_atr_value * 2 : na
-tt_sig_down_price = tt_signal_down ? high + tt_atr_value * 2 : na
-
-plotshape(tt_sig_up_price, title="Target Trend Up", style=shape.triangleup, location=location.absolute, color=COLOR_TARGET_UP, size=size.tiny)
-plotshape(tt_sig_up_price, title="Target Trend Up Glow", style=shape.triangleup, location=location.absolute, color=color.new(COLOR_TARGET_UP, 80), size=size.small)
-plotshape(tt_sig_down_price, title="Target Trend Down", style=shape.triangledown, location=location.absolute, color=COLOR_TARGET_DOWN, size=size.tiny)
-plotshape(tt_sig_down_price, title="Target Trend Down Glow", style=shape.triangledown, location=location.absolute, color=color.new(COLOR_TARGET_DOWN, 80), size=size.small)
 // ============================================================================
 //                 MODULE: DAILY LEVELS & EQUAL H/L
 // ============================================================================
@@ -1206,6 +1201,70 @@ mdt_ema_tip(string tf, int state) =>
 mdt_tf_label_tip(string tf) =>
     tf + " context row. Internal = CHoCH/BOS direction, Swing = confirmed swing bias, EMA = momentum filter."
 
+mdt_kz_tip() =>
+    tip = "Time Filter\n" +
+         "- Trade only inside London / NY AM / NY PM.\n" +
+         "- Avoid NY lunch / manipulation time.\n" +
+         "- No killzone = no trade."
+    tip
+
+mdt_bias_tip() =>
+    tip = "Bias Filter\n" +
+         "- 4H swing bias is clear.\n" +
+         "- 1H swing/internal agrees with 4H.\n" +
+         "- 5m swing and 5m internal match.\n" +
+         "- Do not build the idea from 1m.\n" +
+         "- If HTF is unclear: no trade."
+    tip
+
+mdt_aplus_tip() =>
+    tip = "Core Difference\n" +
+         "A+ = liquidity is swept during the killzone.\n" +
+         "Strongest setup.\n\n" +
+         "A+ Setup\n" +
+         "- Liquidity is swept during the killzone.\n" +
+         "- Sweep can be Asia high/low, London high/low, PDH/PDL, EQH/EQL.\n" +
+         "- Price rejects after the sweep.\n" +
+         "- 15m or 5m structure confirms direction.\n" +
+         "- 5m gives a clear close.\n" +
+         "- Volume supports the move.\n" +
+         "- Entry comes from FVG, IFVG, retest, or displacement continuation.\n" +
+         "- SL goes beyond the sweep.\n" +
+         "- TP goes before opposing liquidity.\n\n" +
+         "Simple Rule\n" +
+         "Sweep, confirmation, and entry all happen inside the killzone."
+    tip
+
+mdt_a_tip() =>
+    tip = "Core Difference\n" +
+         "A = liquidity is swept before the killzone.\n" +
+         "Killzone confirmation gives permission.\n\n" +
+         "A Setup\n" +
+         "- Liquidity is swept before the killzone opens.\n" +
+         "- Do not enter before the killzone.\n" +
+         "- Price rejects from the swept liquidity.\n" +
+         "- Inside the killzone, price confirms direction.\n" +
+         "- 15m or 5m structure shifts in your direction.\n" +
+         "- 5m gives a clear close.\n" +
+         "- Entry comes from FVG, IFVG, retest, or displacement continuation.\n" +
+         "- SL goes beyond the pre-open sweep or true invalidation.\n" +
+         "- TP goes before opposing liquidity.\n\n" +
+         "Simple Rule\n" +
+         "Pre-open sweep gives the idea. Killzone confirmation gives permission."
+    tip
+
+mdt_hard_no_tip() =>
+    tip = "Final Check\n" +
+         "Was liquidity taken, did price reject, did structure confirm, and is my SL where the idea is wrong?\n" +
+         "If no: no trade.\n\n" +
+         "Hard No\n" +
+         "- No SL = no trade.\n" +
+         "- SL too wide = reduce size or skip.\n" +
+         "- TP exactly on liquidity = move it before the level.\n" +
+         "- Emotional after win/loss = no trade.\n" +
+         "- Wanting to force-close = follow the plan."
+    tip
+
 mdt_pos = switch mdt_position
     "Top Right"    => position.top_right
     "Top Left"     => position.top_left
@@ -1217,52 +1276,64 @@ mdt_text_size = switch mdt_size
     "Small"  => size.small
     "Normal" => size.normal
 
-var table mdt_tbl = table.new(mdt_pos, 4, 8, border_width=1, border_color=COLOR_TABLE_BORDER, bgcolor=COLOR_TABLE_BG, frame_width=1, frame_color=COLOR_TABLE_BORDER)
-var bool mdt_session_merged = false
+var table mdt_tbl = table.new(mdt_pos, 7, 10, border_width=1, border_color=COLOR_TABLE_BORDER, bgcolor=COLOR_TABLE_BG, frame_width=1, frame_color=COLOR_TABLE_BORDER)
+var bool mdt_detail_rows_merged = false
 
 if show_market_direction_table and barstate.islast
     int row = 0
 
+    if not mdt_detail_rows_merged
+        for merged_row = 0 to 6
+            table.merge_cells(mdt_tbl, 1, merged_row, 2, merged_row)
+            table.merge_cells(mdt_tbl, 3, merged_row, 4, merged_row)
+            table.merge_cells(mdt_tbl, 5, merged_row, 6, merged_row)
+        table.merge_cells(mdt_tbl, 1, 7, 6, 7)
+        table.merge_cells(mdt_tbl, 1, 8, 3, 8)
+        table.merge_cells(mdt_tbl, 4, 8, 6, 8)
+        table.merge_cells(mdt_tbl, 1, 9, 3, 9)
+        table.merge_cells(mdt_tbl, 4, 9, 6, 9)
+        mdt_detail_rows_merged := true
+
     table.cell(mdt_tbl, 0, row, "TF", text_color=color.white, text_size=mdt_text_size, bgcolor=COLOR_TABLE_BG)
     table.cell(mdt_tbl, 1, row, "Internal", text_color=color.white, text_size=mdt_text_size, bgcolor=COLOR_TABLE_BG)
-    table.cell(mdt_tbl, 2, row, "Swing", text_color=color.white, text_size=mdt_text_size, bgcolor=COLOR_TABLE_BG)
-    table.cell(mdt_tbl, 3, row, "EMA", text_color=color.white, text_size=mdt_text_size, bgcolor=COLOR_TABLE_BG)
+    table.cell(mdt_tbl, 3, row, "Swing", text_color=color.white, text_size=mdt_text_size, bgcolor=COLOR_TABLE_BG)
+    table.cell(mdt_tbl, 5, row, "EMA", text_color=color.white, text_size=mdt_text_size, bgcolor=COLOR_TABLE_BG)
     row += 1
 
     table.cell(mdt_tbl, 0, row, "Weekly", text_color=color.white, text_size=mdt_text_size, bgcolor=COLOR_TABLE_BG, tooltip=mdt_tf_label_tip("Weekly"))
     table.cell(mdt_tbl, 1, row, mdt_bias_text(ctx_internal), text_color=mdt_state_color(ctx_internal), text_size=mdt_text_size, bgcolor=COLOR_TABLE_BG, tooltip=mdt_internal_tip("Weekly", ctx_internal))
-    table.cell(mdt_tbl, 2, row, mdt_swing_text(ctx_swing), text_color=mdt_state_color(ctx_swing), text_size=mdt_text_size, bgcolor=COLOR_TABLE_BG, tooltip=mdt_swing_tip("Weekly", ctx_swing))
-    table.cell(mdt_tbl, 3, row, mdt_ema_text(ctx_ema), text_color=mdt_state_color(ctx_ema), text_size=mdt_text_size, bgcolor=COLOR_TABLE_BG, tooltip=mdt_ema_tip("Weekly", ctx_ema))
+    table.cell(mdt_tbl, 3, row, mdt_swing_text(ctx_swing), text_color=mdt_state_color(ctx_swing), text_size=mdt_text_size, bgcolor=COLOR_TABLE_BG, tooltip=mdt_swing_tip("Weekly", ctx_swing))
+    table.cell(mdt_tbl, 5, row, mdt_ema_text(ctx_ema), text_color=mdt_state_color(ctx_ema), text_size=mdt_text_size, bgcolor=COLOR_TABLE_BG, tooltip=mdt_ema_tip("Weekly", ctx_ema))
     row += 1
 
     table.cell(mdt_tbl, 0, row, "Daily", text_color=color.white, text_size=mdt_text_size, bgcolor=COLOR_TABLE_BG, tooltip=mdt_tf_label_tip("Daily"))
     table.cell(mdt_tbl, 1, row, mdt_bias_text(vote_h_internal), text_color=mdt_state_color(vote_h_internal), text_size=mdt_text_size, bgcolor=COLOR_TABLE_BG, tooltip=mdt_internal_tip("Daily", vote_h_internal))
-    table.cell(mdt_tbl, 2, row, mdt_swing_text(vote_h_swing), text_color=mdt_state_color(vote_h_swing), text_size=mdt_text_size, bgcolor=COLOR_TABLE_BG, tooltip=mdt_swing_tip("Daily", vote_h_swing))
-    table.cell(mdt_tbl, 3, row, mdt_ema_text(vote_h_ema), text_color=mdt_state_color(vote_h_ema), text_size=mdt_text_size, bgcolor=COLOR_TABLE_BG, tooltip=mdt_ema_tip("Daily", vote_h_ema))
+    table.cell(mdt_tbl, 3, row, mdt_swing_text(vote_h_swing), text_color=mdt_state_color(vote_h_swing), text_size=mdt_text_size, bgcolor=COLOR_TABLE_BG, tooltip=mdt_swing_tip("Daily", vote_h_swing))
+    table.cell(mdt_tbl, 5, row, mdt_ema_text(vote_h_ema), text_color=mdt_state_color(vote_h_ema), text_size=mdt_text_size, bgcolor=COLOR_TABLE_BG, tooltip=mdt_ema_tip("Daily", vote_h_ema))
     row += 1
 
     table.cell(mdt_tbl, 0, row, "4H", text_color=color.white, text_size=mdt_text_size, bgcolor=COLOR_TABLE_BG, tooltip=mdt_tf_label_tip("4H"))
     table.cell(mdt_tbl, 1, row, mdt_bias_text(vote_m_internal), text_color=mdt_state_color(vote_m_internal), text_size=mdt_text_size, bgcolor=COLOR_TABLE_BG, tooltip=mdt_internal_tip("4H", vote_m_internal))
-    table.cell(mdt_tbl, 2, row, mdt_swing_text(vote_m_swing), text_color=mdt_state_color(vote_m_swing), text_size=mdt_text_size, bgcolor=COLOR_TABLE_BG, tooltip=mdt_swing_tip("4H", vote_m_swing))
-    table.cell(mdt_tbl, 3, row, mdt_ema_text(vote_m_ema), text_color=mdt_state_color(vote_m_ema), text_size=mdt_text_size, bgcolor=COLOR_TABLE_BG, tooltip=mdt_ema_tip("4H", vote_m_ema))
+    table.cell(mdt_tbl, 3, row, mdt_swing_text(vote_m_swing), text_color=mdt_state_color(vote_m_swing), text_size=mdt_text_size, bgcolor=COLOR_TABLE_BG, tooltip=mdt_swing_tip("4H", vote_m_swing))
+    table.cell(mdt_tbl, 5, row, mdt_ema_text(vote_m_ema), text_color=mdt_state_color(vote_m_ema), text_size=mdt_text_size, bgcolor=COLOR_TABLE_BG, tooltip=mdt_ema_tip("4H", vote_m_ema))
     row += 1
 
     table.cell(mdt_tbl, 0, row, "1H", text_color=color.white, text_size=mdt_text_size, bgcolor=COLOR_TABLE_BG, tooltip=mdt_tf_label_tip("1H"))
     table.cell(mdt_tbl, 1, row, mdt_bias_text(vote_l_internal), text_color=mdt_state_color(vote_l_internal), text_size=mdt_text_size, bgcolor=COLOR_TABLE_BG, tooltip=mdt_internal_tip("1H", vote_l_internal))
-    table.cell(mdt_tbl, 2, row, mdt_swing_text(vote_l_swing), text_color=mdt_state_color(vote_l_swing), text_size=mdt_text_size, bgcolor=COLOR_TABLE_BG, tooltip=mdt_swing_tip("1H", vote_l_swing))
-    table.cell(mdt_tbl, 3, row, mdt_ema_text(vote_l_ema), text_color=mdt_state_color(vote_l_ema), text_size=mdt_text_size, bgcolor=COLOR_TABLE_BG, tooltip=mdt_ema_tip("1H", vote_l_ema))
+    table.cell(mdt_tbl, 3, row, mdt_swing_text(vote_l_swing), text_color=mdt_state_color(vote_l_swing), text_size=mdt_text_size, bgcolor=COLOR_TABLE_BG, tooltip=mdt_swing_tip("1H", vote_l_swing))
+    table.cell(mdt_tbl, 5, row, mdt_ema_text(vote_l_ema), text_color=mdt_state_color(vote_l_ema), text_size=mdt_text_size, bgcolor=COLOR_TABLE_BG, tooltip=mdt_ema_tip("1H", vote_l_ema))
     row += 1
 
     table.cell(mdt_tbl, 0, row, "15m", text_color=color.white, text_size=mdt_text_size, bgcolor=COLOR_TABLE_BG, tooltip=mdt_tf_label_tip("15m"))
     table.cell(mdt_tbl, 1, row, mdt_bias_text(tf15_internal), text_color=mdt_state_color(tf15_internal), text_size=mdt_text_size, bgcolor=COLOR_TABLE_BG, tooltip=mdt_internal_tip("15m", tf15_internal))
-    table.cell(mdt_tbl, 2, row, mdt_swing_text(tf15_swing), text_color=mdt_state_color(tf15_swing), text_size=mdt_text_size, bgcolor=COLOR_TABLE_BG, tooltip=mdt_swing_tip("15m", tf15_swing))
-    table.cell(mdt_tbl, 3, row, mdt_ema_text(tf15_ema), text_color=mdt_state_color(tf15_ema), text_size=mdt_text_size, bgcolor=COLOR_TABLE_BG, tooltip=mdt_ema_tip("15m", tf15_ema))
+    table.cell(mdt_tbl, 3, row, mdt_swing_text(tf15_swing), text_color=mdt_state_color(tf15_swing), text_size=mdt_text_size, bgcolor=COLOR_TABLE_BG, tooltip=mdt_swing_tip("15m", tf15_swing))
+    table.cell(mdt_tbl, 5, row, mdt_ema_text(tf15_ema), text_color=mdt_state_color(tf15_ema), text_size=mdt_text_size, bgcolor=COLOR_TABLE_BG, tooltip=mdt_ema_tip("15m", tf15_ema))
     row += 1
 
     table.cell(mdt_tbl, 0, row, "5m", text_color=color.white, text_size=mdt_text_size, bgcolor=COLOR_TABLE_BG, tooltip=mdt_tf_label_tip("5m"))
     table.cell(mdt_tbl, 1, row, mdt_bias_text(tf5_internal), text_color=mdt_state_color(tf5_internal), text_size=mdt_text_size, bgcolor=COLOR_TABLE_BG, tooltip=mdt_internal_tip("5m", tf5_internal))
-    table.cell(mdt_tbl, 2, row, mdt_swing_text(tf5_swing), text_color=mdt_state_color(tf5_swing), text_size=mdt_text_size, bgcolor=COLOR_TABLE_BG, tooltip=mdt_swing_tip("5m", tf5_swing))
-    table.cell(mdt_tbl, 3, row, mdt_ema_text(tf5_ema), text_color=mdt_state_color(tf5_ema), text_size=mdt_text_size, bgcolor=COLOR_TABLE_BG, tooltip=mdt_ema_tip("5m", tf5_ema))
+    table.cell(mdt_tbl, 3, row, mdt_swing_text(tf5_swing), text_color=mdt_state_color(tf5_swing), text_size=mdt_text_size, bgcolor=COLOR_TABLE_BG, tooltip=mdt_swing_tip("5m", tf5_swing))
+    table.cell(mdt_tbl, 5, row, mdt_ema_text(tf5_ema), text_color=mdt_state_color(tf5_ema), text_size=mdt_text_size, bgcolor=COLOR_TABLE_BG, tooltip=mdt_ema_tip("5m", tf5_ema))
     row += 1
 
     sess_as_on = ses5_asia and as_show
@@ -1280,7 +1351,16 @@ if show_market_direction_table and barstate.islast
     sess_p3 = mdt_session_join(sess_p1, sess_p2)
     sess_join = mdt_session_join(sess_p3, sess_nypm_str)
     sess_text  = sess_join == "" ? "-" : sess_join
-    if not mdt_session_merged
-        table.merge_cells(mdt_tbl, 0, row, 3, row)
-        mdt_session_merged := true
-    table.cell(mdt_tbl, 0, row, "Session: " + sess_text, text_color=color.white, text_size=mdt_text_size, bgcolor=COLOR_TABLE_BG)
+
+    table.cell(mdt_tbl, 0, row, "KZ", text_color=color.white, text_size=mdt_text_size, bgcolor=COLOR_TABLE_BG)
+    table.cell(mdt_tbl, 1, row, sess_text, text_color=color.white, text_size=mdt_text_size, bgcolor=COLOR_TABLE_BG, text_halign=text.align_left, tooltip=mdt_kz_tip())
+    row += 1
+
+    table.cell(mdt_tbl, 0, row, "Setup", text_color=color.white, text_size=mdt_text_size, bgcolor=COLOR_TABLE_BG)
+    table.cell(mdt_tbl, 1, row, "A+", text_color=COLOR_BULL, text_size=mdt_text_size, bgcolor=COLOR_TABLE_BG, tooltip=mdt_aplus_tip())
+    table.cell(mdt_tbl, 4, row, "A", text_color=color.white, text_size=mdt_text_size, bgcolor=COLOR_TABLE_BG, tooltip=mdt_a_tip())
+    row += 1
+
+    table.cell(mdt_tbl, 0, row, "Check", text_color=color.white, text_size=mdt_text_size, bgcolor=COLOR_TABLE_BG)
+    table.cell(mdt_tbl, 1, row, "Bias", text_color=color.white, text_size=mdt_text_size, bgcolor=COLOR_TABLE_BG, tooltip=mdt_bias_tip())
+    table.cell(mdt_tbl, 4, row, "Hard No", text_color=color.white, text_size=mdt_text_size, bgcolor=COLOR_TABLE_BG, tooltip=mdt_hard_no_tip())
