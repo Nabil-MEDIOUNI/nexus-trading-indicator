@@ -886,7 +886,7 @@ tt_draw_targets(array<line> target_lines, array<label> target_labels, bool signa
         float stop_price = line.get_y2(stop_line)
         bool stop_hit = high >= stop_price and low <= stop_price and trend_count > 1
         if stop_hit
-            label.set_text(stop_label, "  ÃƒÆ’Ã‚Â¢Ãƒâ€¦Ã¢â‚¬Å“ÃƒÂ¢Ã¢â€šÂ¬Ã¢â‚¬Å“  ")
+            label.set_text(stop_label, "  ✖  ")
             label.set_textcolor(stop_label, COLOR_TARGET_FAIL)
         if live_count > 2
             for i = 2 to live_count - 1
@@ -895,7 +895,7 @@ tt_draw_targets(array<line> target_lines, array<label> target_labels, bool signa
                 float target_price = line.get_y2(target_line)
                 bool target_hit = high >= target_price and low <= target_price and trend_count > 1
                 if target_hit
-                    label.set_text(target_label, "   ÃƒÆ’Ã‚Â¢Ãƒâ€¦Ã¢â‚¬Å“ÃƒÂ¢Ã¢â€šÂ¬Ã‚Â   ")
+                    label.set_text(target_label, "   ✔   ")
                     label.set_textcolor(target_label, COLOR_TARGET_HIT)
                     line.set_style(target_line, line.style_dashed)
                     line.set_color(target_line, tt_plot_color)
