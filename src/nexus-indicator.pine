@@ -67,7 +67,7 @@ show_market_direction_table = input.bool(true, "Show Market Direction Table", gr
 show_target_trend     = input.bool(true, "Show Target Trend", group=GR_MODULES, tooltip="Show 5-minute ATR trend flips, target levels, stop level, and hit/fail labels.")
 
 // --- Swing Structure ---
-ms_zigzag_len = input.int(7, "HTF Pivot Length", minval=1, maxval=50, group=GR_SWING, tooltip="Primary swing pivot length. Below 1H this is calculated on 1H candles; on 1H and above it uses the chart timeframe.")
+ms_zigzag_len = input.int(10, "HTF Pivot Length", minval=1, maxval=50, group=GR_SWING, tooltip="Primary swing pivot length. Below 1H this is calculated on 1H candles; on 1H and above it uses the chart timeframe.")
 ms_source     = input.string("Wick", "Pivot Source", options=["Wick", "Body"], group=GR_SWING, tooltip="Use candle wicks or candle bodies when finding pivots.")
 ms_chartTfShow = input.bool(true, "Show Chart TF Structure Below 1H", group=GR_CHART_SWING, tooltip="Draw a lighter chart-timeframe swing path on charts below 1H.")
 ms_chartTfLen = input.int(7, "Chart TF Pivot Length", minval=1, maxval=50, group=GR_CHART_SWING)
@@ -397,17 +397,13 @@ f_ms_breakBias(string labelText) =>
 
 f_swing_structure_bias(int piv_len, string price_source) =>
     [_trend, _event, _eventIsHigh, _eventPrice, _eventTime, _eventFromPrice, _eventFromTime, eventLabel, _liveFromPrice, _liveFromTime, _livePrice, _liveTime, liveLabel] = f_ms_state(piv_len, price_source)
-    eventLabelBias = f_ms_labelBias(eventLabel)
-    eventBreakBias = f_ms_breakBias(eventLabel)
-    liveBreakBias = f_ms_breakBias(liveLabel)
-    breakBias = liveBreakBias != 0 ? liveBreakBias : eventBreakBias
-    var int confirmedBias = 0
-    if breakBias != 0
-        confirmedBias := breakBias
-    else if confirmedBias == 0 and eventLabelBias != 0
-        confirmedBias := eventLabelBias
-    confirmedBias
-
+    activeLabel = liveLabel != "" ? liveLabel : eventLabel
+    var int swingBias = 0
+    if activeLabel == "Low" or activeLabel == "LL" or activeLabel == "LH"
+        swingBias := -1
+    else if activeLabel == "High" or activeLabel == "HH"
+        swingBias := 1
+    swingBias
 f_ms_projectTime(int sourceTime, bool isHigh, bool useHourly) =>
     int projected = sourceTime
     if useHourly and not na(sourceTime)
@@ -1101,9 +1097,12 @@ if barstate.islastconfirmedhistory or (barstate.isrealtime and levels_newBar)
 
 bias_pack() =>
     [internal_state, _prev, _be, _ar, _uv, _ul, _lv, _ll] = f_market_structure_dir(cb_length)
-    swing_state = f_swing_structure_bias(ms_zigzag_len, ms_source)
+    swing_piv_len = timeframe.isintraday and timeframe.in_seconds() < timeframe.in_seconds(MS_LOWER_TF_ANCHOR) ? ms_chartTfLen : ms_zigzag_len
+    swing_state = f_swing_structure_bias(swing_piv_len, ms_source)
     [ch_state, _es, _ef] = f_ema_channel(ema_ch_slow_len, ema_ch_fast_len)
     [internal_state, swing_state, ch_state]
+
+[chart_internal_bias, chart_swing_bias, chart_ema_bias] = bias_pack()
 
 mdt_array_last_int(array<int> values, int fallback) =>
     valueCount = not na(values) ? values.size() : 0
@@ -1159,6 +1158,31 @@ tf5_internal    = tf_5_secs   < chart_secs ? mdt_array_last_int(tf5_internal_ltf
 tf5_swing       = tf_5_secs   < chart_secs ? mdt_array_last_int(tf5_swing_ltf, tf5_swing_sec) : tf5_swing_sec
 tf5_ema         = tf_5_secs   < chart_secs ? mdt_array_last_int(tf5_ema_ltf, tf5_ema_sec) : tf5_ema_sec
 
+if chart_secs == tf_w_secs
+    ctx_internal := chart_internal_bias
+    ctx_swing := chart_swing_bias
+    ctx_ema := chart_ema_bias
+else if chart_secs == tf_d_secs
+    vote_h_internal := chart_internal_bias
+    vote_h_swing := chart_swing_bias
+    vote_h_ema := chart_ema_bias
+else if chart_secs == tf_240_secs
+    vote_m_internal := chart_internal_bias
+    vote_m_swing := chart_swing_bias
+    vote_m_ema := chart_ema_bias
+else if chart_secs == tf_60_secs
+    vote_l_internal := chart_internal_bias
+    vote_l_swing := chart_swing_bias
+    vote_l_ema := chart_ema_bias
+else if chart_secs == tf_15_secs
+    tf15_internal := chart_internal_bias
+    tf15_swing := chart_swing_bias
+    tf15_ema := chart_ema_bias
+else if chart_secs == tf_5_secs
+    tf5_internal := chart_internal_bias
+    tf5_swing := chart_swing_bias
+    tf5_ema := chart_ema_bias
+
 // --- 5m session detection ---
 
 ses_pack() =>
@@ -1193,13 +1217,13 @@ mdt_internal_tip(string tf, int state) =>
     state == 1 ? tf + ": internal structure points up" : state == -1 ? tf + ": internal structure points down" : tf + ": no clear internal structure direction"
 
 mdt_swing_tip(string tf, int state) =>
-    state == 1 ? tf + ": confirmed swing structure is bullish" : state == -1 ? tf + ": confirmed swing structure is bearish" : tf + ": no confirmed swing structure bias"
+    state == 1 ? tf + ": last live leg bias is bullish (High / HH or HL after bullish)" : state == -1 ? tf + ": last live leg bias is bearish (Low / LL / LH or HL after bearish)" : tf + ": no directional live swing label yet"
 
 mdt_ema_tip(string tf, int state) =>
     state == 1 ? tf + ": fast EMA above slow EMA and close above both" : state == -1 ? tf + ": fast EMA below slow EMA and close below both" : tf + ": EMA stack and price are not aligned"
 
 mdt_tf_label_tip(string tf) =>
-    tf + " context row. Internal = CHoCH/BOS direction, Swing = confirmed swing bias, EMA = momentum filter."
+    tf + " context row. Internal = CHoCH/BOS direction, Swing = live leg bias with HL inheriting prior bias, EMA = momentum filter."
 
 mdt_kz_tip() =>
     tip = "Time Filter\n" +
