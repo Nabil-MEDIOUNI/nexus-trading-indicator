@@ -8,7 +8,7 @@
 // ============================================================================
 
 //@version=6
-indicator("Nexus Trading Indicator", shorttitle="NEXUS", overlay=true, max_lines_count=500, max_labels_count=500, max_boxes_count=500)
+indicator("Nexus Trading Indicator", shorttitle="NEXUS", overlay=true, max_lines_count=500, max_labels_count=500, max_boxes_count=500, max_bars_back=5000)
 
 // ============================================================================
 //                        SHARED CONSTANTS
@@ -71,6 +71,8 @@ ms_zigzag_len = input.int(10, "HTF Pivot Length", minval=1, maxval=50, group=GR_
 ms_source     = input.string("Wick", "Pivot Source", options=["Wick", "Body"], group=GR_SWING, tooltip="Use candle wicks or candle bodies when finding pivots.")
 ms_chartTfShow = input.bool(true, "Show Chart TF Structure Below 1H", group=GR_CHART_SWING, tooltip="Draw a lighter chart-timeframe swing path on charts below 1H.")
 ms_chartTfLen = input.int(7, "Chart TF Pivot Length", minval=1, maxval=50, group=GR_CHART_SWING)
+ms_chartTfShowLabels = input.bool(false, "Show Chart TF Labels", group=GR_CHART_SWING, tooltip="Show labels on the dashed lower-timeframe structure drawn below 1H.")
+ms_chartTfLabelColor = input.color(#6b7280, "Chart TF Label Color", group=GR_CHART_SWING)
 ms_lineColor  = input.color(#000000, "Swing Line Color", group=GR_SWING_STYLE)
 ms_lineWidth  = input.int(1, "Swing Line Width", minval=1, maxval=5, group=GR_SWING_STYLE)
 ms_lineStyle  = input.string("Solid", "Swing Line Style", options=["Solid", "Dashed", "Dotted"], group=GR_SWING_STYLE)
@@ -79,7 +81,6 @@ ms_labelSize  = input.string("Tiny", "Swing Label Size", options=["Tiny", "Small
 ms_chartTfColor = color.new(ms_lineColor, 35)
 ms_chartTfWidth = ms_lineWidth
 ms_chartTfStyle = "Dashed"
-ms_chartTfShowLabels = false
 ms_chartTfLabelSize = ms_labelSize
 
 // --- HTF Candles ---
@@ -315,12 +316,12 @@ f_ms_state(int piv_len, string price_source) =>
     trend := trend == 1 and ms_to_down ? -1 : trend == -1 and ms_to_up ? 1 : trend
     trendChanged = ta.change(trend) != 0
     lastTrendUpSince = ta.barssince(ms_to_up[1])
-    lowLookback = nz(lastTrendUpSince > 0 ? lastTrendUpSince : 1, 1)
+    lowLookback = math.min(nz(lastTrendUpSince > 0 ? lastTrendUpSince : 1, 1), 5000)
     lowVal = ta.lowest(ms_lo, lowLookback)
     lowBarsBack = nz(ta.barssince(lowVal == ms_lo), 0)
     lowTime = time[lowBarsBack]
     lastTrendDownSince = ta.barssince(ms_to_down[1])
-    highLookback = nz(lastTrendDownSince > 0 ? lastTrendDownSince : 1, 1)
+    highLookback = math.min(nz(lastTrendDownSince > 0 ? lastTrendDownSince : 1, 1), 5000)
     highVal = ta.highest(ms_hi, highLookback)
     highBarsBack = nz(ta.barssince(highVal == ms_hi), 0)
     highTime = time[highBarsBack]
@@ -396,14 +397,16 @@ f_ms_breakBias(string labelText) =>
     labelText == "HH" or labelText == "High" ? 1 : labelText == "LL" or labelText == "Low" ? -1 : 0
 
 f_swing_structure_bias(int piv_len, string price_source) =>
-    [_trend, _event, _eventIsHigh, _eventPrice, _eventTime, _eventFromPrice, _eventFromTime, eventLabel, _liveFromPrice, _liveFromTime, _livePrice, _liveTime, liveLabel] = f_ms_state(piv_len, price_source)
+    [_trend, event, _eventIsHigh, _eventPrice, _eventTime, _eventFromPrice, _eventFromTime, eventLabel, _liveFromPrice, _liveFromTime, _livePrice, _liveTime, liveLabel] = f_ms_state(piv_len, price_source)
+    liveBreakBias = liveLabel == "High" ? 1 : liveLabel == "Low" ? -1 : 0
+    barsSinceHigh = ta.barssince(event and eventLabel == "High")
+    barsSinceLow = ta.barssince(event and eventLabel == "Low")
+    bool hasHigh = not na(barsSinceHigh)
+    bool hasLow = not na(barsSinceLow)
+    int regimeBias = hasHigh and hasLow ? barsSinceHigh < barsSinceLow ? 1 : -1 : hasHigh ? 1 : hasLow ? -1 : 0
     activeLabel = liveLabel != "" ? liveLabel : eventLabel
-    var int swingBias = 0
-    if activeLabel == "Low" or activeLabel == "LL" or activeLabel == "LH"
-        swingBias := -1
-    else if activeLabel == "High" or activeLabel == "HH"
-        swingBias := 1
-    swingBias
+    fallbackBias = activeLabel == "LL" or activeLabel == "LH" or activeLabel == "Low" ? -1 : activeLabel == "HH" or activeLabel == "HL" or activeLabel == "High" ? 1 : 0
+    liveBreakBias != 0 ? liveBreakBias : regimeBias != 0 ? regimeBias : fallbackBias
 f_ms_projectTime(int sourceTime, bool isHigh, bool useHourly) =>
     int projected = sourceTime
     if useHourly and not na(sourceTime)
@@ -484,7 +487,7 @@ if ms_chartTfNewEvent
         line.new(ms_chartTfEventFromTime, ms_chartTfEventFromPrice, ms_chartTfEventTime, ms_chartTfEventPrice, xloc=xloc.bar_time, color=ms_chartTfColor, width=ms_chartTfWidth, style=f_getLineStyle(ms_chartTfStyle))
         if ms_chartTfShowLabels
             chartTfLabelStyle = ms_chartTfEventIsHigh ? label.style_label_down : label.style_label_up
-            label.new(ms_chartTfEventTime, ms_chartTfEventPrice, ms_chartTfEventLabel, xloc=xloc.bar_time, style=chartTfLabelStyle, color=COLOR_TRANSPARENT, textcolor=color.black, size=MS_CHART_TF_SIZE)
+            label.new(ms_chartTfEventTime, ms_chartTfEventPrice, timeframe.period + " " + ms_chartTfEventLabel, xloc=xloc.bar_time, style=chartTfLabelStyle, color=COLOR_TRANSPARENT, textcolor=ms_chartTfLabelColor, size=MS_CHART_TF_SIZE)
     ms_chartTfLastEventTime := ms_chartTfEventTime
 
 if barstate.islast and show_market_structure
@@ -508,7 +511,7 @@ if barstate.islast and show_market_structure
         ms_chartTfLiveLn := line.new(ms_chartTfLiveFromTime, ms_chartTfLiveFromPrice, ms_chartTfLiveTime, ms_chartTfLivePrice, xloc=xloc.bar_time, color=ms_chartTfColor, width=ms_chartTfWidth, style=f_getLineStyle(ms_chartTfStyle))
         if ms_chartTfShowLabels
             chartTfLiveStyle = ms_chartTfTrend == -1 ? label.style_label_up : label.style_label_down
-            ms_chartTfLiveLb := label.new(ms_chartTfLiveTime, ms_chartTfLivePrice, ms_chartTfLiveLabel, xloc=xloc.bar_time, style=chartTfLiveStyle, color=COLOR_TRANSPARENT, textcolor=color.black, size=MS_CHART_TF_SIZE)
+            ms_chartTfLiveLb := label.new(ms_chartTfLiveTime, ms_chartTfLivePrice, timeframe.period + " " + ms_chartTfLiveLabel, xloc=xloc.bar_time, style=chartTfLiveStyle, color=COLOR_TRANSPARENT, textcolor=ms_chartTfLabelColor, size=MS_CHART_TF_SIZE)
 
 // ============================================================================
 //                       MODULE: EMA CHANNEL
