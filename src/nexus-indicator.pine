@@ -37,27 +37,28 @@ LEVELS_MTF_LINE_EXT  = 20
 // ============================================================================
 
 const string GR_MODULES       = "00 - Modules"
-const string GR_SWING         = "01 - Swing Structure"
-const string GR_SWING_STYLE   = "02 - Swing Structure Style"
-const string GR_CHART_SWING   = "03 - Chart TF Structure"
-const string GR_HTF_CANDLES   = "04 - HTF Candles"
-const string GR_HTF_STYLE     = "05 - HTF Candles Style"
-const string GR_CHOCH_BOS     = "06 - CHoCH / BOS"
-const string GR_DAILY_LEVELS  = "07 - Daily Levels"
-const string GR_EQUAL_LEVELS  = "08 - Equal Highs / Lows"
-const string GR_EMA_CHANNEL   = "09 - EMA Channel"
-const string GR_SESSIONS      = "10 - Sessions General"
-const string GR_ASIA          = "11 - Session: Asia"
-const string GR_LONDON        = "12 - Session: London"
-const string GR_NY_AM         = "13 - Session: New York AM"
-const string GR_NY_LUNCH      = "14 - Session: New York Lunch"
-const string GR_NY_PM         = "15 - Session: New York PM"
-const string GR_SESS_STYLE    = "16 - Sessions Style"
-const string GR_MDT           = "17 - Market Direction Table"
-const string GR_TARGET_TREND  = "18 - Target Trend"
+const string GR_STRUCTURE     = "01 - Market Structure"
+const string GR_LOWER_TF      = "02 - Lower Timeframe Structure"
+const string GR_SWING         = "03 - 1H+ Swing Structure"
+const string GR_SWING_STYLE   = "04 - Structure Style"
+const string GR_HTF_CANDLES   = "05 - HTF Candles"
+const string GR_HTF_STYLE     = "06 - HTF Candles Style"
+const string GR_CHOCH_BOS     = "07 - CHoCH / BOS"
+const string GR_DAILY_LEVELS  = "08 - Daily Levels"
+const string GR_EQUAL_LEVELS  = "09 - Equal Highs / Lows"
+const string GR_EMA_CHANNEL   = "10 - EMA Channel"
+const string GR_SESSIONS      = "11 - Sessions General"
+const string GR_ASIA          = "12 - Session: Asia"
+const string GR_LONDON        = "13 - Session: London"
+const string GR_NY_AM         = "14 - Session: New York AM"
+const string GR_NY_LUNCH      = "15 - Session: New York Lunch"
+const string GR_NY_PM         = "16 - Session: New York PM"
+const string GR_SESS_STYLE    = "17 - Sessions Style"
+const string GR_MDT           = "18 - Market Direction Table"
+const string GR_TARGET_TREND  = "19 - Target Trend"
 
 // --- Modules ---
-show_market_structure = input.bool(true, "Show Swing Structure", group=GR_MODULES, tooltip="Draw the swing path and HH/HL/LH/LL labels.")
+show_market_structure = input.bool(true, "Show Market Structure", group=GR_MODULES, tooltip="Draw the active structure paths and HH/HL/LH/LL labels.")
 show_htf_candles      = input.bool(false, "Show HTF Candles", group=GR_MODULES, tooltip="Draw selected higher-timeframe candles to the right of price.")
 show_choch_bos        = input.bool(false, "Show CHoCH / BOS", group=GR_MODULES, tooltip="Show confirmed structure break labels. CHoCH marks a character change; BOS marks continuation.")
 show_daily_levels     = input.bool(true, "Show Daily Levels", group=GR_MODULES, tooltip="Show previous daily levels and equal highs/lows.")
@@ -66,22 +67,28 @@ show_sessions         = input.bool(true, "Show Sessions", group=GR_MODULES, tool
 show_market_direction_table = input.bool(true, "Show Market Direction Table", group=GR_MODULES, tooltip="Show multi-timeframe structure direction, EMA trend, and active session.")
 show_target_trend     = input.bool(true, "Show Target Trend", group=GR_MODULES, tooltip="Show 5-minute ATR trend flips, target levels, stop level, and hit/fail labels.")
 
-// --- Swing Structure ---
-ms_zigzag_len = input.int(10, "HTF Pivot Length", minval=1, maxval=50, group=GR_SWING, tooltip="Primary swing pivot length. Below 1H this is calculated on 1H candles; on 1H and above it uses the chart timeframe.")
-ms_source     = input.string("Wick", "Pivot Source", options=["Wick", "Body"], group=GR_SWING, tooltip="Use candle wicks or candle bodies when finding pivots.")
-ms_chartTfShow = input.bool(true, "Show Chart TF Structure Below 1H", group=GR_CHART_SWING, tooltip="Draw a lighter chart-timeframe swing path on charts below 1H.")
-ms_chartTfLen = input.int(7, "Chart TF Pivot Length", minval=1, maxval=50, group=GR_CHART_SWING)
-ms_chartTfShowLabels = input.bool(false, "Show Chart TF Labels", group=GR_CHART_SWING, tooltip="Show labels on the dashed lower-timeframe structure drawn below 1H.")
-ms_chartTfLabelColor = input.color(#6b7280, "Chart TF Label Color", group=GR_CHART_SWING)
-ms_lineColor  = input.color(#000000, "Swing Line Color", group=GR_SWING_STYLE)
-ms_lineWidth  = input.int(1, "Swing Line Width", minval=1, maxval=5, group=GR_SWING_STYLE)
-ms_lineStyle  = input.string("Solid", "Swing Line Style", options=["Solid", "Dashed", "Dotted"], group=GR_SWING_STYLE)
-ms_showLabels = input.bool(true, "Show Swing Labels", group=GR_SWING_STYLE)
-ms_labelSize  = input.string("Tiny", "Swing Label Size", options=["Tiny", "Small", "Normal", "Large"], group=GR_SWING_STYLE)
-ms_chartTfColor = color.new(ms_lineColor, 35)
+// --- Market Structure ---
+ms_source = input.string("Wick", "Pivot Source", options=["Wick", "Body"], group=GR_STRUCTURE, tooltip="Use candle wicks or candle bodies when finding structure pivots.")
+ms_lowerTfShow = input.bool(true, "Show Lower TF Structure Below 1H", group=GR_LOWER_TF, tooltip="Draw the current chart structure as dashed lines on charts below 1H.")
+ms_lowerTfLen = input.int(7, "Lower TF Pivot Length", minval=1, maxval=50, group=GR_LOWER_TF, tooltip="Sensitivity for dashed lower-timeframe structure on charts below 1H.")
+ms_lowerTfShowLabels = input.bool(false, "Show Lower TF Labels", group=GR_LOWER_TF, tooltip="Show labels on the dashed lower-timeframe structure.")
+ms_anchorSwingLen = input.int(10, "1H Swing Pivot Length", minval=1, maxval=50, group=GR_SWING, tooltip="Sensitivity for the solid 1H swing shown while charting below 1H.")
+ms_chartSwingLen = input.int(10, "Chart Swing Pivot Length", minval=1, maxval=50, group=GR_SWING, tooltip="Sensitivity for the chart swing shown on 1H and higher timeframes.")
+ms_showLabels = input.bool(true, "Show Swing Labels", group=GR_SWING, tooltip="Show labels on the solid 1H/chart swing structure.")
+ms_lineColor = input.color(#000000, "Swing Line Color", group=GR_SWING_STYLE)
+ms_lineWidth = input.int(1, "Swing Line Width", minval=1, maxval=5, group=GR_SWING_STYLE)
+ms_lowerTfTransparency = input.int(35, "Lower TF Line Transparency", minval=0, maxval=90, group=GR_SWING_STYLE)
+ms_labelSize = input.string("Tiny", "Label Size", options=["Tiny", "Small", "Normal", "Large"], group=GR_SWING_STYLE)
+ms_lowerTfLabelColor = input.color(#6b7280, "Lower TF Label Color", group=GR_SWING_STYLE)
+ms_chartTfShow = ms_lowerTfShow
+ms_chartTfLen = ms_lowerTfLen
+ms_chartTfShowLabels = ms_lowerTfShowLabels
+ms_lineStyle = "Solid"
+ms_chartTfColor = color.new(ms_lineColor, ms_lowerTfTransparency)
 ms_chartTfWidth = ms_lineWidth
 ms_chartTfStyle = "Dashed"
 ms_chartTfLabelSize = ms_labelSize
+ms_chartTfLabelColor = ms_lowerTfLabelColor
 
 // --- HTF Candles ---
 const int HTF_MAX_CANDLES = 10
@@ -431,7 +438,7 @@ f_ms_projectTime(int sourceTime, bool isHigh, bool useHourly) =>
 
 // --- Execution ---
 
-ms_useHourlyStructure = timeframe.isintraday and timeframe.in_seconds() <= timeframe.in_seconds(MS_LOWER_TF_ANCHOR)
+ms_useHourlyStructure = timeframe.isintraday and timeframe.in_seconds() < timeframe.in_seconds(MS_LOWER_TF_ANCHOR)
 ms_showChartTfStructure = ms_chartTfShow and timeframe.isintraday and timeframe.in_seconds() < timeframe.in_seconds(MS_LOWER_TF_ANCHOR)
 ms_anchorHigh = ms_source == "Wick" ? high : math.max(open, close)
 ms_anchorLow = ms_source == "Wick" ? low : math.min(open, close)
@@ -445,9 +452,9 @@ if ms_anchorTimes.size() > MAX_STORED_BARS
     ms_anchorLows.shift()
     ms_anchorTimes.shift()
 
-[ms_chartTrend, ms_chartEvent, ms_chartEventIsHigh, ms_chartEventPrice, ms_chartEventTime, ms_chartEventFromPrice, ms_chartEventFromTime, ms_chartEventLabel, ms_chartLiveFromPrice, ms_chartLiveFromTime, ms_chartLivePrice, ms_chartLiveTime, ms_chartLiveLabel] = f_ms_state(ms_zigzag_len, ms_source)
-[ms_hourTrend, ms_hourEvent, ms_hourEventIsHigh, ms_hourEventPrice, ms_hourEventTime, ms_hourEventFromPrice, ms_hourEventFromTime, ms_hourEventLabel, _ms_hourConfirmedLiveFromPrice, _ms_hourConfirmedLiveFromTime, _ms_hourConfirmedLivePrice, _ms_hourConfirmedLiveTime, _ms_hourConfirmedLiveLabel] = request.security(syminfo.tickerid, MS_LOWER_TF_ANCHOR, f_ms_state(ms_zigzag_len, ms_source), lookahead=barmerge.lookahead_off)
-[ms_hourLiveTrend, _ms_hourLiveEvent, _ms_hourLiveEventIsHigh, _ms_hourLiveEventPrice, _ms_hourLiveEventTime, _ms_hourLiveEventFromPrice, _ms_hourLiveEventFromTime, _ms_hourLiveEventLabel, ms_hourLiveFromPrice, ms_hourLiveFromTime, ms_hourLivePrice, ms_hourLiveTime, ms_hourLiveLabel] = request.security(syminfo.tickerid, MS_LOWER_TF_ANCHOR, f_ms_state(ms_zigzag_len, ms_source), lookahead=barmerge.lookahead_on)
+[ms_chartTrend, ms_chartEvent, ms_chartEventIsHigh, ms_chartEventPrice, ms_chartEventTime, ms_chartEventFromPrice, ms_chartEventFromTime, ms_chartEventLabel, ms_chartLiveFromPrice, ms_chartLiveFromTime, ms_chartLivePrice, ms_chartLiveTime, ms_chartLiveLabel] = f_ms_state(ms_chartSwingLen, ms_source)
+[ms_hourTrend, ms_hourEvent, ms_hourEventIsHigh, ms_hourEventPrice, ms_hourEventTime, ms_hourEventFromPrice, ms_hourEventFromTime, ms_hourEventLabel, _ms_hourConfirmedLiveFromPrice, _ms_hourConfirmedLiveFromTime, _ms_hourConfirmedLivePrice, _ms_hourConfirmedLiveTime, _ms_hourConfirmedLiveLabel] = request.security(syminfo.tickerid, MS_LOWER_TF_ANCHOR, f_ms_state(ms_anchorSwingLen, ms_source), lookahead=barmerge.lookahead_off)
+[ms_hourLiveTrend, _ms_hourLiveEvent, _ms_hourLiveEventIsHigh, _ms_hourLiveEventPrice, _ms_hourLiveEventTime, _ms_hourLiveEventFromPrice, _ms_hourLiveEventFromTime, _ms_hourLiveEventLabel, ms_hourLiveFromPrice, ms_hourLiveFromTime, ms_hourLivePrice, ms_hourLiveTime, ms_hourLiveLabel] = request.security(syminfo.tickerid, MS_LOWER_TF_ANCHOR, f_ms_state(ms_anchorSwingLen, ms_source), lookahead=barmerge.lookahead_on)
 [ms_chartTfTrend, ms_chartTfEvent, ms_chartTfEventIsHigh, ms_chartTfEventPrice, ms_chartTfEventTime, ms_chartTfEventFromPrice, ms_chartTfEventFromTime, ms_chartTfEventLabel, ms_chartTfLiveFromPrice, ms_chartTfLiveFromTime, ms_chartTfLivePrice, ms_chartTfLiveTime, ms_chartTfLiveLabel] = f_ms_state(ms_chartTfLen, ms_source)
 
 ms_trend = ms_useHourlyStructure ? ms_hourTrend : ms_chartTrend
@@ -1100,7 +1107,7 @@ if barstate.islastconfirmedhistory or (barstate.isrealtime and levels_newBar)
 
 bias_pack() =>
     [internal_state, _prev, _be, _ar, _uv, _ul, _lv, _ll] = f_market_structure_dir(cb_length)
-    swing_piv_len = timeframe.isintraday and timeframe.in_seconds() < timeframe.in_seconds(MS_LOWER_TF_ANCHOR) ? ms_chartTfLen : ms_zigzag_len
+    swing_piv_len = timeframe.isintraday and timeframe.in_seconds() < timeframe.in_seconds(MS_LOWER_TF_ANCHOR) ? ms_lowerTfLen : ms_chartSwingLen
     swing_state = f_swing_structure_bias(swing_piv_len, ms_source)
     [ch_state, _es, _ef] = f_ema_channel(ema_ch_slow_len, ema_ch_fast_len)
     [internal_state, swing_state, ch_state]
