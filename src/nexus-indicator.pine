@@ -31,7 +31,6 @@ COLOR_TARGET_ENTRY = #1d80dd
 MAX_STORED_BARS      = 10000
 LEVELS_ATR_PERIOD    = 200
 LEVELS_MTF_LINE_EXT  = 20
-SUPERTREND_MAX_POINTS = 5000
 
 // ============================================================================
 //                        DETAILED SETTINGS
@@ -48,7 +47,6 @@ const string GR_CHOCH_BOS     = "07 - CHoCH / BOS"
 const string GR_DAILY_LEVELS  = "08 - Daily Levels"
 const string GR_EQUAL_LEVELS  = "09 - Equal Highs / Lows"
 const string GR_EMA_CHANNEL   = "10 - EMA Channel"
-const string GR_SUPERTREND    = "11 - Supertrend"
 const string GR_SESSIONS      = "12 - Sessions General"
 const string GR_ASIA          = "13 - Session: Asia"
 const string GR_LONDON        = "14 - Session: London"
@@ -62,10 +60,9 @@ const string GR_TARGET_TREND  = "20 - Target Trend"
 // --- Modules ---
 show_market_structure = input.bool(true, "Show Market Structure", group=GR_MODULES, tooltip="Draw the active structure paths and HH/HL/LH/LL labels.")
 show_htf_candles      = input.bool(false, "Show HTF Candles", group=GR_MODULES, tooltip="Draw selected higher-timeframe candles to the right of price.")
-show_choch_bos        = input.bool(false, "Show CHoCH / BOS", group=GR_MODULES, tooltip="Show confirmed structure break labels. CHoCH marks a character change; BOS marks continuation.")
+show_choch_bos        = input.bool(true, "Show CHoCH / BOS", group=GR_MODULES, tooltip="Show confirmed structure break labels. CHoCH marks a character change; BOS marks continuation.")
 show_daily_levels     = input.bool(true, "Show Daily Levels", group=GR_MODULES, tooltip="Show previous daily levels and equal highs/lows.")
 show_channel          = input.bool(true, "Show EMA Channel", group=GR_MODULES, tooltip="Show the fast/slow EMA pair used as the trend gate.")
-show_supertrend       = input.bool(true, "Show Supertrend", group=GR_MODULES, tooltip="Show the active Supertrend line and trend highlighter.")
 show_sessions         = input.bool(true, "Show Sessions", group=GR_MODULES, tooltip="Show New York, London, and Asia session markers.")
 show_market_direction_table = input.bool(true, "Show Market Direction Table", group=GR_MODULES, tooltip="Show multi-timeframe structure direction, EMA trend, and active session.")
 show_target_trend     = input.bool(true, "Show Target Trend", group=GR_MODULES, tooltip="Show 5-minute ATR trend flips, target levels, stop level, and hit/fail labels.")
@@ -117,6 +114,7 @@ htf_border_color   = input.color(#363a45, "Border Color", group=GR_HTF_STYLE)
 
 // --- CHoCH / BOS ---
 cb_length          = input.int(1, "Structure Break Sensitivity", minval=1, group=GR_CHOCH_BOS, tooltip="Lookback bars used to detect swing pivots for CHoCH and BOS labels.")
+cb_max_count       = input.int(2, "Max CHoCH / BOS Shown", minval=1, maxval=50, group=GR_CHOCH_BOS, tooltip="Maximum number of recent structure break labels kept on the chart.")
 cb_bullCss         = input.color(color.new(#22ab94, 0), "Bullish Break Color", group=GR_CHOCH_BOS)
 cb_bearCss         = input.color(color.new(#f7525f, 0), "Bearish Break Color", group=GR_CHOCH_BOS)
 
@@ -135,15 +133,6 @@ ema_ch_slow_len = input.int(14, "Slow EMA Length", minval=1, group=GR_EMA_CHANNE
 ema_ch_fast_len = input.int(8,  "Fast EMA Length", minval=1, group=GR_EMA_CHANNEL, tooltip="Period for the fast EMA (close). Default 8. Fast above slow = uptrend; fast below slow = downtrend.")
 ema_ch_slow_col = input.color(#22ab94, "Slow EMA Color", group=GR_EMA_CHANNEL)
 ema_ch_fast_col = input.color(#f7525f, "Fast EMA Color", group=GR_EMA_CHANNEL)
-
-// --- Supertrend ---
-supertrend_period = input.int(10, "ATR Period", minval=1, group=GR_SUPERTREND)
-supertrend_source = input.source(hl2, "Source", group=GR_SUPERTREND)
-supertrend_multiplier = input.float(3.0, "ATR Multiplier", minval=0.1, step=0.1, group=GR_SUPERTREND)
-supertrend_use_atr = input.bool(true, "Use Built-In ATR", group=GR_SUPERTREND, tooltip="When off, ATR is calculated as a simple moving average of true range.")
-supertrend_highlight = input.bool(true, "Show Highlighter", group=GR_SUPERTREND)
-supertrend_bull_col = input.color(#22ab94, "Bullish Color", group=GR_SUPERTREND)
-supertrend_bear_col = input.color(#f7525f, "Bearish Color", group=GR_SUPERTREND)
 
 // --- Sessions ---
 ses_drawing_limit = input.int(3, "Session Drawing Limit", minval=1, group=GR_SESSIONS, tooltip="Only this many session boxes and pivot sets are kept for each session.")
@@ -270,21 +259,6 @@ f_ema_channel(int slow_len, int fast_len) =>
     bear_stack = e_fast < e_slow
     state = bull_stack and close > e_fast and close > e_slow ? 1 : bear_stack and close < e_fast and close < e_slow ? -1 : 0
     [state, e_slow, e_fast]
-
-f_supertrend(float src, int periods, float multiplier, bool use_atr) =>
-    atr_sma = ta.sma(ta.tr(true), periods)
-    atr_value = use_atr ? ta.atr(periods) : atr_sma
-    up = src - multiplier * atr_value
-    up1 = nz(up[1], up)
-    up := close[1] > up1 ? math.max(up, up1) : up
-    dn = src + multiplier * atr_value
-    dn1 = nz(dn[1], dn)
-    dn := close[1] < dn1 ? math.min(dn, dn1) : dn
-    var int trend = 1
-    trend := nz(trend[1], trend)
-    trend := trend == -1 and close > dn1 ? 1 : trend == 1 and close < up1 ? -1 : trend
-    active_line = trend == 1 ? up : dn
-    [trend, active_line]
 
 // ============================================================================
 //                     MODULE: MARKET STRUCTURE
@@ -560,51 +534,6 @@ p_ema_fast = plot(show_channel ? ch_e_fast : na, title="EMA Fast", color=ema_ch_
 fill(p_ema_slow, p_ema_fast, color=show_channel ? color.new(color.gray, 88) : na, title="Channel Fill")
 
 // ============================================================================
-//                       MODULE: SUPERTREND
-// ============================================================================
-
-[supertrend_dir, supertrend_line] = f_supertrend(supertrend_source, supertrend_period, supertrend_multiplier, supertrend_use_atr)
-supertrend_color = supertrend_dir == 1 ? supertrend_bull_col : supertrend_bear_col
-supertrend_fill_color = show_supertrend and supertrend_highlight ? color.new(supertrend_color, 88) : na
-supertrend_flip = not na(supertrend_dir[1]) and supertrend_dir != supertrend_dir[1]
-
-var array<chart.point> supertrend_points = array.new<chart.point>()
-var array<chart.point> supertrend_base_points = array.new<chart.point>()
-var array<chart.point> supertrend_fill_points = array.new<chart.point>()
-var polyline supertrend_active_line = na
-var polyline supertrend_active_fill = na
-
-if supertrend_flip
-    array.clear(supertrend_points)
-    array.clear(supertrend_base_points)
-
-if not na(supertrend_line)
-    array.push(supertrend_points, chart.point.from_index(bar_index, supertrend_line))
-    array.push(supertrend_base_points, chart.point.from_index(bar_index, ohlc4))
-    if array.size(supertrend_points) > SUPERTREND_MAX_POINTS
-        array.shift(supertrend_points)
-        array.shift(supertrend_base_points)
-
-if barstate.islast
-    if not na(supertrend_active_line)
-        polyline.delete(supertrend_active_line)
-        supertrend_active_line := na
-    if not na(supertrend_active_fill)
-        polyline.delete(supertrend_active_fill)
-        supertrend_active_fill := na
-
-    supertrend_point_count = array.size(supertrend_points)
-    if show_supertrend and supertrend_point_count >= 2
-        if supertrend_highlight
-            array.clear(supertrend_fill_points)
-            for point_index = 0 to supertrend_point_count - 1
-                array.push(supertrend_fill_points, array.get(supertrend_points, point_index))
-            for point_index = supertrend_point_count - 1 to 0
-                array.push(supertrend_fill_points, array.get(supertrend_base_points, point_index))
-            supertrend_active_fill := polyline.new(supertrend_fill_points, curved=false, closed=true, xloc=xloc.bar_index, line_color=COLOR_TRANSPARENT, fill_color=supertrend_fill_color)
-        supertrend_active_line := polyline.new(supertrend_points, curved=false, closed=false, xloc=xloc.bar_index, line_color=supertrend_color, line_style=line.style_solid, line_width=2)
-
-// ============================================================================
 //                         MODULE: HTF CANDLES
 // ============================================================================
 
@@ -739,21 +668,32 @@ if barstate.islast
 
 [_cb_os, cb_prev_os, cb_bull_event, cb_bear_event, cb_upper_val, cb_upper_loc, cb_lower_val, cb_lower_loc] = f_market_structure_dir(cb_length)
 
+var cb_lines  = array.new<line>()
+var cb_labels = array.new<label>()
+
 if cb_bull_event and show_choch_bos
-    line.new(cb_upper_loc, cb_upper_val, bar_index, cb_upper_val, color = cb_bullCss)
-    label.new(int(math.avg(bar_index, cb_upper_loc)), cb_upper_val, cb_prev_os == -1 ? 'ChoCH' : 'BOS'
+    cb_bull_line = line.new(cb_upper_loc, cb_upper_val, bar_index, cb_upper_val, color = cb_bullCss)
+    cb_bull_label = label.new(int(math.avg(bar_index, cb_upper_loc)), cb_upper_val, cb_prev_os == -1 ? 'ChoCH' : 'BOS'
       , color = COLOR_TRANSPARENT
       , textcolor = cb_bullCss
       , style = label.style_label_down
       , size = size.tiny)
+    array.push(cb_lines, cb_bull_line)
+    array.push(cb_labels, cb_bull_label)
 
 if cb_bear_event and show_choch_bos
-    line.new(cb_lower_loc, cb_lower_val, bar_index, cb_lower_val, color = cb_bearCss)
-    label.new(int(math.avg(bar_index, cb_lower_loc)), cb_lower_val, cb_prev_os == 1 ? 'ChoCH' : 'BOS'
+    cb_bear_line = line.new(cb_lower_loc, cb_lower_val, bar_index, cb_lower_val, color = cb_bearCss)
+    cb_bear_label = label.new(int(math.avg(bar_index, cb_lower_loc)), cb_lower_val, cb_prev_os == 1 ? 'ChoCH' : 'BOS'
       , color = COLOR_TRANSPARENT
       , textcolor = cb_bearCss
       , style = label.style_label_up
       , size = size.tiny)
+    array.push(cb_lines, cb_bear_line)
+    array.push(cb_labels, cb_bear_label)
+
+while array.size(cb_lines) > cb_max_count
+    line.delete(array.shift(cb_lines))
+    label.delete(array.shift(cb_labels))
 
 // ============================================================================
 //                        MODULE: SESSIONS
