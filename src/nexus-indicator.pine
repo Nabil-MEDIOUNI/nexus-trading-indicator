@@ -38,8 +38,8 @@ LEVELS_MTF_LINE_EXT  = 20
 
 const string GR_MODULES       = "00 - Modules"
 const string GR_STRUCTURE     = "01 - Market Structure"
-const string GR_LOWER_TF      = "02 - Lower Timeframe Structure"
-const string GR_SWING         = "03 - 1H+ Swing Structure"
+const string GR_LOWER_TF      = "02 - Structure Below 1H"
+const string GR_SWING         = "03 - Structure At/Above 1H"
 const string GR_SWING_STYLE   = "04 - Structure Style"
 const string GR_HTF_CANDLES   = "05 - HTF Candles"
 const string GR_HTF_STYLE     = "06 - HTF Candles Style"
@@ -69,12 +69,12 @@ show_target_trend     = input.bool(true, "Show Target Trend", group=GR_MODULES, 
 
 // --- Market Structure ---
 ms_source = input.string("Wick", "Pivot Source", options=["Wick", "Body"], group=GR_STRUCTURE, tooltip="Use candle wicks or candle bodies when finding structure pivots.")
-ms_lowerTfShow = input.bool(true, "Show Lower TF Structure Below 1H", group=GR_LOWER_TF, tooltip="Draw the current chart structure as dashed lines on charts below 1H.")
-ms_lowerTfLen = input.int(7, "Lower TF Pivot Length", minval=1, maxval=50, group=GR_LOWER_TF, tooltip="Sensitivity for dashed lower-timeframe structure on charts below 1H.")
-ms_lowerTfShowLabels = input.bool(false, "Show Lower TF Labels", group=GR_LOWER_TF, tooltip="Show labels on the dashed lower-timeframe structure.")
-ms_anchorSwingLen = input.int(10, "1H Swing Pivot Length", minval=1, maxval=50, group=GR_SWING, tooltip="Sensitivity for the solid 1H swing shown while charting below 1H.")
-ms_chartSwingLen = input.int(10, "Chart Swing Pivot Length", minval=1, maxval=50, group=GR_SWING, tooltip="Sensitivity for the chart swing shown on 1H and higher timeframes.")
-ms_showLabels = input.bool(true, "Show Swing Labels", group=GR_SWING, tooltip="Show labels on the solid 1H/chart swing structure.")
+ms_lowerTfShow = input.bool(true, "Show Chart-TF Overlay", group=GR_LOWER_TF, tooltip="Draw an extra dashed line using the raw chart timeframe (instead of the projected 1H swing) on charts below 1H.")
+ms_lowerTfLen = input.int(7, "Chart-TF Overlay Pivot Length", minval=1, maxval=50, group=GR_LOWER_TF, tooltip="Sensitivity for the secondary dashed chart-timeframe overlay on charts below 1H. Does not affect the primary swing structure or the Market Direction Table.")
+ms_lowerTfShowLabels = input.bool(false, "Show Chart-TF Overlay Labels", group=GR_LOWER_TF, tooltip="Show labels on the secondary dashed chart-timeframe overlay.")
+ms_anchorSwingLen = input.int(10, "Swing Pivot Length", minval=1, maxval=50, group=GR_LOWER_TF, tooltip="Sensitivity for the primary swing structure (solid lines/labels) while charting below 1H. Also drives the Swing column of the Market Direction Table for below-1H timeframes.")
+ms_chartSwingLen = input.int(10, "Swing Pivot Length", minval=1, maxval=50, group=GR_SWING, tooltip="Sensitivity for the primary swing structure while charting at 1H or higher. Also drives the Swing column of the Market Direction Table for 1H+ timeframes.")
+ms_showLabels = input.bool(true, "Show Swing Labels", group=GR_SWING, tooltip="Show labels on the primary swing structure.")
 ms_lineColor = input.color(#000000, "Swing Line Color", group=GR_SWING_STYLE)
 ms_lineWidth = input.int(1, "Swing Line Width", minval=1, maxval=5, group=GR_SWING_STYLE)
 ms_lowerTfTransparency = input.int(35, "Lower TF Line Transparency", minval=0, maxval=90, group=GR_SWING_STYLE)
@@ -114,7 +114,7 @@ htf_border_color   = input.color(#363a45, "Border Color", group=GR_HTF_STYLE)
 
 // --- CHoCH / BOS ---
 cb_length          = input.int(1, "Structure Break Sensitivity", minval=1, group=GR_CHOCH_BOS, tooltip="Lookback bars used to detect swing pivots for CHoCH and BOS labels.")
-cb_max_count       = input.int(2, "Max CHoCH / BOS Shown", minval=1, maxval=50, group=GR_CHOCH_BOS, tooltip="Maximum number of recent structure break labels kept on the chart.")
+cb_max_count       = input.int(2, "Max CHoCH / BOS Shown", minval=1, maxval=50, group=GR_CHOCH_BOS, tooltip="Target number of recent structure break labels kept on the chart. The most recent CHoCH is always kept, even if that means showing more than this many labels, so BOS never appears without the CHoCH it continues from.")
 cb_bullCss         = input.color(color.new(#22ab94, 0), "Bullish Break Color", group=GR_CHOCH_BOS)
 cb_bearCss         = input.color(color.new(#f7525f, 0), "Bearish Break Color", group=GR_CHOCH_BOS)
 
@@ -668,32 +668,41 @@ if barstate.islast
 
 [_cb_os, cb_prev_os, cb_bull_event, cb_bear_event, cb_upper_val, cb_upper_loc, cb_lower_val, cb_lower_loc] = f_market_structure_dir(cb_length)
 
-var cb_lines  = array.new<line>()
-var cb_labels = array.new<label>()
+var cb_lines   = array.new<line>()
+var cb_labels  = array.new<label>()
+var cb_isChoch = array.new<bool>()
 
 if cb_bull_event and show_choch_bos
+    bool cb_bull_isChoch = cb_prev_os == -1
     cb_bull_line = line.new(cb_upper_loc, cb_upper_val, bar_index, cb_upper_val, color = cb_bullCss)
-    cb_bull_label = label.new(int(math.avg(bar_index, cb_upper_loc)), cb_upper_val, cb_prev_os == -1 ? 'ChoCH' : 'BOS'
+    cb_bull_label = label.new(int(math.avg(bar_index, cb_upper_loc)), cb_upper_val, cb_bull_isChoch ? 'ChoCH' : 'BOS'
       , color = COLOR_TRANSPARENT
       , textcolor = cb_bullCss
       , style = label.style_label_down
       , size = size.tiny)
     array.push(cb_lines, cb_bull_line)
     array.push(cb_labels, cb_bull_label)
+    array.push(cb_isChoch, cb_bull_isChoch)
 
 if cb_bear_event and show_choch_bos
+    bool cb_bear_isChoch = cb_prev_os == 1
     cb_bear_line = line.new(cb_lower_loc, cb_lower_val, bar_index, cb_lower_val, color = cb_bearCss)
-    cb_bear_label = label.new(int(math.avg(bar_index, cb_lower_loc)), cb_lower_val, cb_prev_os == 1 ? 'ChoCH' : 'BOS'
+    cb_bear_label = label.new(int(math.avg(bar_index, cb_lower_loc)), cb_lower_val, cb_bear_isChoch ? 'ChoCH' : 'BOS'
       , color = COLOR_TRANSPARENT
       , textcolor = cb_bearCss
       , style = label.style_label_up
       , size = size.tiny)
     array.push(cb_lines, cb_bear_line)
     array.push(cb_labels, cb_bear_label)
+    array.push(cb_isChoch, cb_bear_isChoch)
 
-while array.size(cb_lines) > cb_max_count
-    line.delete(array.shift(cb_lines))
-    label.delete(array.shift(cb_labels))
+if array.size(cb_lines) > cb_max_count
+    cb_lastChochIdx = array.lastindexof(cb_isChoch, true)
+    cb_keepCount = cb_lastChochIdx >= 0 ? math.max(cb_max_count, array.size(cb_isChoch) - cb_lastChochIdx) : cb_max_count
+    while array.size(cb_lines) > cb_keepCount
+        line.delete(array.shift(cb_lines))
+        label.delete(array.shift(cb_labels))
+        array.shift(cb_isChoch)
 
 // ============================================================================
 //                        MODULE: SESSIONS
@@ -1119,7 +1128,7 @@ if barstate.islastconfirmedhistory or (barstate.isrealtime and levels_newBar)
 
 bias_pack() =>
     [internal_state, _prev, _be, _ar, _uv, _ul, _lv, _ll] = f_market_structure_dir(cb_length)
-    swing_piv_len = timeframe.isintraday and timeframe.in_seconds() < timeframe.in_seconds(MS_LOWER_TF_ANCHOR) ? ms_lowerTfLen : ms_chartSwingLen
+    swing_piv_len = timeframe.isintraday and timeframe.in_seconds() < timeframe.in_seconds(MS_LOWER_TF_ANCHOR) ? ms_anchorSwingLen : ms_chartSwingLen
     swing_state = f_swing_structure_bias(swing_piv_len, ms_source)
     [ch_state, _es, _ef] = f_ema_channel(ema_ch_slow_len, ema_ch_fast_len)
     [internal_state, swing_state, ch_state]
