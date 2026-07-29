@@ -61,11 +61,11 @@ const string GR_TARGET_TREND  = "20 - Target Trend"
 show_market_structure = input.bool(true, "Show Market Structure", group=GR_MODULES, tooltip="Draw the active structure paths and HH/HL/LH/LL labels.")
 show_htf_candles      = input.bool(false, "Show HTF Candles", group=GR_MODULES, tooltip="Draw selected higher-timeframe candles to the right of price.")
 show_choch_bos        = input.bool(true, "Show CHoCH / BOS", group=GR_MODULES, tooltip="Show confirmed structure break labels. CHoCH marks a character change; BOS marks continuation.")
-show_daily_levels     = input.bool(true, "Show Daily Levels", group=GR_MODULES, tooltip="Show previous daily levels and equal highs/lows.")
+show_daily_levels     = input.bool(true, "Show Daily Levels", group=GR_MODULES, tooltip="Show previous 4H, daily and weekly levels, plus equal highs/lows.")
 show_channel          = input.bool(true, "Show EMA Channel", group=GR_MODULES, tooltip="Show the fast/slow EMA pair used as the trend gate.")
 show_sessions         = input.bool(true, "Show Sessions", group=GR_MODULES, tooltip="Show New York, London, and Asia session markers.")
 show_market_direction_table = input.bool(true, "Show Market Direction Table", group=GR_MODULES, tooltip="Show multi-timeframe structure direction, EMA trend, and active session.")
-show_target_trend     = input.bool(true, "Show Target Trend", group=GR_MODULES, tooltip="Show 5-minute ATR trend flips, target levels, stop level, and hit/fail labels.")
+show_target_trend     = input.bool(false, "Show Target Trend", group=GR_MODULES, tooltip="Show 5-minute ATR trend flips, target levels, stop level, and hit/fail labels.")
 
 // --- Market Structure ---
 ms_source = input.string("Wick", "Pivot Source", options=["Wick", "Body"], group=GR_STRUCTURE, tooltip="Use candle wicks or candle bodies when finding structure pivots.")
@@ -119,7 +119,7 @@ cb_bullCss         = input.color(color.new(#22ab94, 0), "Bullish Break Color", g
 cb_bearCss         = input.color(color.new(#f7525f, 0), "Bearish Break Color", group=GR_CHOCH_BOS)
 
 // --- Daily Levels & Equal H/L ---
-levels_show_daily     = input.bool(true, "Show Previous Daily High / Low", group=GR_DAILY_LEVELS, tooltip="Show previous daily high and low levels.")
+levels_show_daily     = input.bool(true, "Show Previous Daily High / Low", group=GR_DAILY_LEVELS, tooltip="Show previous daily high and low levels. Visible on charts at or below the 4H timeframe.")
 levels_daily_style    = input.string("Solid", "Daily Level Line Style", options=["Solid", "Dashed", "Dotted"], group=GR_DAILY_LEVELS)
 levels_daily_color    = input.color(#000000, "Daily Level Color", group=GR_DAILY_LEVELS)
 levels_show_eqhl      = input.bool(true, "Show Equal Highs / Lows", group=GR_EQUAL_LEVELS, tooltip="Detect consecutive swing highs or lows around the same price.")
@@ -196,6 +196,14 @@ mdt_live_updates = input.bool(true, "Live Table Updates", group=GR_MDT, tooltip=
 target_trend_len = input.int(10, "Trend Length", minval=1, group=GR_TARGET_TREND)
 target_trend_offset = input.int(0, "Set Targets", group=GR_TARGET_TREND)
 target_trend_extend_bars = input.int(20, "Line Extension Bars", minval=1, maxval=200, group=GR_TARGET_TREND)
+
+// --- Previous Period Levels (appended here to preserve existing input IDs) ---
+levels_show_4h      = input.bool(true, "Show Previous 4H High / Low", group=GR_DAILY_LEVELS, tooltip="Show previous 4-hour high and low levels. Visible on charts at or below the 1H timeframe.")
+levels_4h_style     = input.string("Solid", "4H Level Line Style", options=["Solid", "Dashed", "Dotted"], group=GR_DAILY_LEVELS)
+levels_4h_color     = input.color(#000000, "4H Level Color", group=GR_DAILY_LEVELS)
+levels_show_weekly  = input.bool(true, "Show Previous Weekly High / Low", group=GR_DAILY_LEVELS, tooltip="Show previous weekly high and low levels. Visible only on the Daily timeframe.")
+levels_weekly_style = input.string("Solid", "Weekly Level Line Style", options=["Solid", "Dashed", "Dotted"], group=GR_DAILY_LEVELS)
+levels_weekly_color = input.color(#000000, "Weekly Level Color", group=GR_DAILY_LEVELS)
 
 // ============================================================================
 //                      SHARED UTILITY FUNCTIONS
@@ -323,16 +331,30 @@ f_ms_state(int piv_len, string price_source) =>
     trend := nz(trend[1], 1)
     trend := trend == 1 and ms_to_down ? -1 : trend == -1 and ms_to_up ? 1 : trend
     trendChanged = ta.change(trend) != 0
-    lastTrendUpSince = ta.barssince(ms_to_up[1])
-    lowLookback = math.min(nz(lastTrendUpSince > 0 ? lastTrendUpSince : 1, 1), 5000)
-    lowVal = ta.lowest(ms_lo, lowLookback)
-    lowBarsBack = nz(ta.barssince(lowVal == ms_lo), 0)
-    lowTime = time[lowBarsBack]
-    lastTrendDownSince = ta.barssince(ms_to_down[1])
-    highLookback = math.min(nz(lastTrendDownSince > 0 ? lastTrendDownSince : 1, 1), 5000)
-    highVal = ta.highest(ms_hi, highLookback)
-    highBarsBack = nz(ta.barssince(highVal == ms_hi), 0)
-    highTime = time[highBarsBack]
+
+    // Track the true swing extreme with a running accumulator anchored to the
+    // last trend flip, instead of rescanning a variable-width ta.highest/ta.lowest
+    // window. A window derived from "bars since the last N-bar breakout" can shrink
+    // below the true swing length and silently drop the real extreme wick; a running
+    // max/min reset exactly on trendChanged can't lose it.
+    var float runHigh = na
+    var int   runHighTime = na
+    var float runLow = na
+    var int   runLowTime = na
+
+    if trend == 1
+        if trendChanged or na(runHigh) or ms_hi > runHigh
+            runHigh := ms_hi
+            runHighTime := time
+    if trend == -1
+        if trendChanged or na(runLow) or ms_lo < runLow
+            runLow := ms_lo
+            runLowTime := time
+
+    highVal = runHigh
+    highTime = runHighTime
+    lowVal = runLow
+    lowTime = runLowTime
     var float hiPivot = na
     var float loPivot = na
     var int hiTime = na
@@ -1068,7 +1090,7 @@ levels_getCurrentStructure(int size) =>
 
 levels_higherTF(string tf) => timeframe.in_seconds() > timeframe.in_seconds(tf)
 
-levels_drawLevels(string tf, bool sameTF, string style, color levelColor) =>
+levels_drawLevels(string tf, bool sameTF, string style, color levelColor, string topText, string bottomText) =>
     [topLevel, bottomLevel, leftTime, rightTime] = request.security(syminfo.tickerid, tf, [high[1], low[1], time[1], time], lookahead=barmerge.lookahead_on)
 
     float parsedTop = sameTF ? high : topLevel
@@ -1092,8 +1114,8 @@ levels_drawLevels(string tf, bool sameTF, string style, color levelColor) =>
 
     var line topLine = line.new(na, na, na, na, xloc=xloc.bar_time, color=levelColor, style=f_getLineStyle(style))
     var line bottomLine = line.new(na, na, na, na, xloc=xloc.bar_time, color=levelColor, style=f_getLineStyle(style))
-    var label topLabel = label.new(na, na, xloc=xloc.bar_time, text=str.format("P{0}H", tf), color=COLOR_TRANSPARENT, textcolor=levelColor, size=size.small, style=label.style_label_left)
-    var label bottomLabel = label.new(na, na, xloc=xloc.bar_time, text=str.format("P{0}L", tf), color=COLOR_TRANSPARENT, textcolor=levelColor, size=size.small, style=label.style_label_left)
+    var label topLabel = label.new(na, na, xloc=xloc.bar_time, text=topText, color=COLOR_TRANSPARENT, textcolor=levelColor, size=size.small, style=label.style_label_left)
+    var label bottomLabel = label.new(na, na, xloc=xloc.bar_time, text=bottomText, color=COLOR_TRANSPARENT, textcolor=levelColor, size=size.small, style=label.style_label_left)
 
     rightEdge = last_bar_time + LEVELS_MTF_LINE_EXT * (time - time[1])
 
@@ -1117,8 +1139,12 @@ levels_currentBarIndex := bar_index
 levels_newBar = levels_currentBarIndex != levels_lastBarIndex
 
 if barstate.islastconfirmedhistory or (barstate.isrealtime and levels_newBar)
-    if show_daily_levels and levels_show_daily and not levels_higherTF("D")
-        levels_drawLevels("D", timeframe.isdaily, levels_daily_style, levels_daily_color)
+    if show_daily_levels and levels_show_4h and not levels_higherTF("60")
+        levels_drawLevels("240", timeframe.period == "240", levels_4h_style, levels_4h_color, "P4HH", "P4HL")
+    if show_daily_levels and levels_show_daily and not levels_higherTF("240")
+        levels_drawLevels("D", timeframe.isdaily, levels_daily_style, levels_daily_color, "PDH", "PDL")
+    if show_daily_levels and levels_show_weekly and timeframe.isdaily
+        levels_drawLevels("W", timeframe.isweekly, levels_weekly_style, levels_weekly_color, "PWH", "PWL")
 
 // ============================================================================
 //                       MODULE: MTF BIAS
