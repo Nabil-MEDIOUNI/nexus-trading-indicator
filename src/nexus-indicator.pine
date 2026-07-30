@@ -1132,13 +1132,7 @@ levels_drawLevels(string tf, bool sameTF, string style, color levelColor, string
 if show_daily_levels and levels_show_eqhl
     levels_getCurrentStructure(levels_eqhl_len)
 
-varip int levels_currentBarIndex = bar_index
-varip int levels_lastBarIndex = bar_index
-levels_lastBarIndex := levels_currentBarIndex
-levels_currentBarIndex := bar_index
-levels_newBar = levels_currentBarIndex != levels_lastBarIndex
-
-if barstate.islastconfirmedhistory or (barstate.isrealtime and levels_newBar)
+if barstate.islast
     if show_daily_levels and levels_show_4h and not levels_higherTF("60")
         levels_drawLevels("240", timeframe.period == "240", levels_4h_style, levels_4h_color, "P4HH", "P4HL")
     if show_daily_levels and levels_show_daily and not levels_higherTF("240")
