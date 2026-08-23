@@ -66,7 +66,7 @@ show_daily_levels     = input.bool(true, "Show Daily Levels", group=GR_MODULES, 
 show_channel          = input.bool(true, "Show EMA Channel", group=GR_MODULES, tooltip="Show the fast/slow EMA pair used as the trend gate.")
 show_sessions         = input.bool(true, "Show Sessions", group=GR_MODULES, tooltip="Show New York, London, and Asia session markers.")
 show_market_direction_table = input.bool(true, "Show Market Direction Table", group=GR_MODULES, tooltip="Show multi-timeframe structure direction, EMA trend, and active session.")
-show_target_trend     = input.bool(false, "Show Target Trend", group=GR_MODULES, tooltip="Show 5-minute ATR trend flips, target levels, stop level, and hit/fail labels.")
+show_target_trend     = input.bool(true, "Show Target Trend", group=GR_MODULES, tooltip="Show confirmed 1-hour ATR trend flips, target levels, stop level, and hit/fail labels on 1-hour and lower chart timeframes.")
 
 // --- Market Structure ---
 ms_source = input.string("Wick", "Pivot Source", options=["Wick", "Body"], group=GR_STRUCTURE, tooltip="Use candle wicks or candle bodies when finding structure pivots.")
@@ -206,9 +206,9 @@ levels_weekly_style = input.string("Solid", "Weekly Level Line Style", options=[
 levels_weekly_color = input.color(#000000, "Weekly Level Color", group=GR_DAILY_LEVELS)
 
 // --- Entry Signal (appended here to preserve existing input IDs) ---
-entry_sweep_expiry = input.int(24, "Sweep Valid For (bars)", minval=1, maxval=200, group=GR_ENTRY, tooltip="How long a liquidity sweep stays usable as the basis for an entry. Counted in chart bars.")
-entry_trigger_bars = input.int(3, "Trigger Valid For (bars)", minval=1, maxval=20, group=GR_ENTRY, tooltip="How many bars the entry stays armed after the 5m internal structure flips into the bias direction.")
-entry_require_ema  = input.bool(true, "Require 5m EMA Alignment", group=GR_ENTRY, tooltip="Block the entry while the 5m EMA state is neutral. Neutral means price is not on the correct side of both EMAs, which is usually chop.")
+entry_sweep_expiry = input.int(24, "Sweep Valid For (5m bars)", minval=1, maxval=200, group=GR_ENTRY, tooltip="How long a liquidity sweep stays usable as the basis for an entry. Always counted in fixed 5-minute bars, regardless of the chart timeframe.")
+entry_trigger_bars = input.int(3, "Trigger Valid For (5m bars)", minval=1, maxval=20, group=GR_ENTRY, tooltip="How many fixed 5-minute bars the entry stays armed after internal structure flips into the bias direction.")
+entry_require_ema  = input.bool(true, "Include 5m EMA In Grade", group=GR_ENTRY, tooltip="When enabled, aligned 5-minute EMA adds one quality point. EMA disagreement lowers the grade but never blocks a core-valid entry.")
 
 // ============================================================================
 //                      SHARED UTILITY FUNCTIONS
@@ -921,132 +921,173 @@ if ses_tf_ok
 //                    MODULE: TARGET TREND
 // ============================================================================
 
-tt_atr_value = ta.sma(ta.atr(200), 200) * 0.8
-tt_sma_high = ta.sma(high, target_trend_len) + tt_atr_value
-tt_sma_low = ta.sma(low, target_trend_len) - tt_atr_value
-tt_plot_color = color.new(chart.fg_color, 80)
-tt_is_5m_chart = timeframe.isminutes and timeframe.multiplier == 5
-tt_active = show_target_trend and tt_is_5m_chart
+const string TT_TIMEFRAME = "60"
+const int TT_HOUR_MS = 60 * 60 * 1000
 
-var bool tt_trend = false
-if ta.crossover(close, tt_sma_high) and barstate.isconfirmed
-    tt_trend := true
-if ta.crossunder(close, tt_sma_low) and barstate.isconfirmed
-    tt_trend := false
+// Process the previous 1H candle at the opening of the next one. Published
+// values therefore come only from closed candles and do not repaint.
+tt_snapshot_pack() =>
+    atr_value = ta.sma(ta.atr(200), 200) * 0.8
+    sma_high = ta.sma(high, target_trend_len) + atr_value
+    sma_low = ta.sma(low, target_trend_len) - atr_value
+    bull_cross = ta.crossover(close, sma_high)
+    bear_cross = ta.crossunder(close, sma_low)
+    confirmed_bull = bull_cross[1] and not na(atr_value[1])
+    confirmed_bear = bear_cross[1] and not na(atr_value[1])
 
-tt_clear_targets(array<line> target_lines, array<label> target_labels) =>
-    int line_count = array.size(target_lines)
-    if line_count > 0
-        for i = 0 to line_count - 1
-            line.delete(array.get(target_lines, i))
-    int label_count = array.size(target_labels)
-    if label_count > 0
-        for i = 0 to label_count - 1
-            label.delete(array.get(target_labels, i))
-    array.clear(target_lines)
-    array.clear(target_labels)
+    var int trend = 0
+    var int event_time = na
+    var float stop_price = na
+    var float entry_price = na
+    var float target1_price = na
+    var float target2_price = na
+    var float target3_price = na
+    var bool stop_hit = false
+    var bool target1_hit = false
+    var bool target2_hit = false
+    var bool target3_hit = false
 
-tt_draw_targets(array<line> target_lines, array<label> target_labels, bool signal_start, bool signal_clear, bool direction, int trend_count) =>
-    if signal_start
-        tt_clear_targets(target_lines, target_labels)
-        float base = direction ? tt_sma_low : tt_sma_high
-        float dir_mult = direction ? 1.0 : -1.0
-        float target_len1 = tt_atr_value * (5 + target_trend_offset) * dir_mult
-        float target_len2 = tt_atr_value * (10 + target_trend_offset * 2) * dir_mult
-        float target_len3 = tt_atr_value * (15 + target_trend_offset * 3) * dir_mult
-        float target1 = close + target_len1
-        float target2 = close + target_len2
-        float target3 = close + target_len3
-        int right_bar = bar_index + target_trend_extend_bars
-        line stop_line = line.new(bar_index, base, right_bar, base, color=chart.fg_color)
-        line entry_line = line.new(bar_index, close, right_bar, close, color=chart.fg_color)
-        line target1_line = line.new(bar_index, target1, right_bar, target1, color=chart.fg_color)
-        line target2_line = line.new(bar_index, target2, right_bar, target2, color=chart.fg_color)
-        line target3_line = line.new(bar_index, target3, right_bar, target3, color=chart.fg_color)
-        linefill.new(stop_line, entry_line, color.new(COLOR_TARGET_DOWN, 95))
-        linefill.new(entry_line, target3_line, color.new(COLOR_TARGET_UP, 95))
-        label stop_label = label.new(right_bar, base, str.tostring(base, format.mintick), color=chart.fg_color, textcolor=chart.bg_color, style=label.style_label_left, size=size.small)
-        label entry_label = label.new(right_bar, close, str.tostring(close, format.mintick), color=chart.fg_color, textcolor=chart.bg_color, style=label.style_label_left, size=size.small)
-        label target1_label = label.new(right_bar, target1, "1 - " + str.tostring(target1, format.mintick), color=chart.fg_color, textcolor=chart.bg_color, style=label.style_label_left, size=size.small)
-        label target2_label = label.new(right_bar, target2, "2 - " + str.tostring(target2, format.mintick), color=chart.fg_color, textcolor=chart.bg_color, style=label.style_label_left, size=size.small)
-        label target3_label = label.new(right_bar, target3, "3 - " + str.tostring(target3, format.mintick), color=chart.fg_color, textcolor=chart.bg_color, style=label.style_label_left, size=size.small)
-        array.push(target_lines, stop_line)
-        array.push(target_lines, entry_line)
-        array.push(target_lines, target1_line)
-        array.push(target_lines, target2_line)
-        array.push(target_lines, target3_line)
-        array.push(target_labels, stop_label)
-        array.push(target_labels, entry_label)
-        array.push(target_labels, target1_label)
-        array.push(target_labels, target2_label)
-        array.push(target_labels, target3_label)
-    if signal_clear
-        tt_clear_targets(target_lines, target_labels)
-    int live_count = array.size(target_lines)
-    if live_count > 0 and array.size(target_labels) == live_count
-        line stop_line = array.get(target_lines, 0)
-        label stop_label = array.get(target_labels, 0)
-        line entry_line = array.get(target_lines, 1)
-        label entry_label = array.get(target_labels, 1)
-        float stop_price = line.get_y2(stop_line)
-        bool stop_hit = high >= stop_price and low <= stop_price and trend_count > 1
-        if stop_hit
-            label.set_text(stop_label, "  ✖  ")
-            label.set_textcolor(stop_label, COLOR_TARGET_FAIL)
-        if live_count > 2
-            for i = 2 to live_count - 1
-                line target_line = array.get(target_lines, i)
-                label target_label = array.get(target_labels, i)
-                float target_price = line.get_y2(target_line)
-                bool target_hit = high >= target_price and low <= target_price and trend_count > 1
-                if target_hit
-                    label.set_text(target_label, "   ✔   ")
-                    label.set_textcolor(target_label, COLOR_TARGET_HIT)
-                    line.set_style(target_line, line.style_dashed)
-                    line.set_color(target_line, tt_plot_color)
-        bool active_direction = direction ? tt_trend : not tt_trend
-        if active_direction
-            for i = 0 to live_count - 1
-                line target_line = array.get(target_lines, i)
-                label target_label = array.get(target_labels, i)
-                int right_bar = bar_index + target_trend_extend_bars
-                line.set_x2(target_line, right_bar)
-                label.set_x(target_label, right_bar)
-            label.set_textcolor(stop_label, COLOR_TARGET_FAIL)
-            line.set_color(stop_line, COLOR_TARGET_FAIL)
-            line.set_style(entry_line, line.style_solid)
-            line.set_color(entry_line, COLOR_TARGET_UP)
-            label.set_text(entry_label, "◉ " + str.tostring(line.get_y2(entry_line), format.mintick))
-            label.set_textcolor(entry_label, COLOR_TARGET_ENTRY)
+    if confirmed_bull or confirmed_bear
+        trend := confirmed_bull ? 1 : -1
+        event_time := time[1]
+        entry_price := close[1]
+        stop_price := confirmed_bull ? sma_low[1] : sma_high[1]
+        dir_mult = confirmed_bull ? 1.0 : -1.0
+        target1_price := entry_price + atr_value[1] * (5 + target_trend_offset) * dir_mult
+        target2_price := entry_price + atr_value[1] * (10 + target_trend_offset * 2) * dir_mult
+        target3_price := entry_price + atr_value[1] * (15 + target_trend_offset * 3) * dir_mult
+        stop_hit := false
+        target1_hit := false
+        target2_hit := false
+        target3_hit := false
+    else if trend != 0 and not na(event_time) and time[1] > event_time
+        stop_hit := stop_hit or (high[1] >= stop_price and low[1] <= stop_price)
+        target1_hit := target1_hit or (high[1] >= target1_price and low[1] <= target1_price)
+        target2_hit := target2_hit or (high[1] >= target2_price and low[1] <= target2_price)
+        target3_hit := target3_hit or (high[1] >= target3_price and low[1] <= target3_price)
 
-tt_trend_value = tt_trend ? tt_sma_low : tt_sma_high
-tt_trend_color = tt_trend ? COLOR_TARGET_UP : COLOR_TARGET_DOWN
-tt_was_up = tt_trend[1] == true
-tt_was_down = tt_trend[1] == false
-tt_signal_up = tt_active and tt_trend and tt_was_down
-tt_signal_down = tt_active and not tt_trend and tt_was_up
+    [trend, event_time, time, stop_price, entry_price, target1_price, target2_price, target3_price, stop_hit, target1_hit, target2_hit, target3_hit]
 
-var array<line> tt_up_lines = array.new_line()
-var array<label> tt_up_labels = array.new_label()
-var array<line> tt_down_lines = array.new_line()
-var array<label> tt_down_labels = array.new_label()
-var int tt_count_up = 0
-var int tt_count_down = 0
+tt_array_last_int(array<int> values, int fallback) =>
+    value_count = not na(values) ? values.size() : 0
+    value_count > 0 ? values.get(value_count - 1) : fallback
 
-if tt_trend
-    tt_count_down := 0
-    tt_count_up += 1
-else
-    tt_count_up := 0
-    tt_count_down += 1
+tt_array_last_float(array<float> values, float fallback) =>
+    value_count = not na(values) ? values.size() : 0
+    value_count > 0 ? values.get(value_count - 1) : fallback
 
-if tt_active
-    tt_draw_targets(tt_down_lines, tt_down_labels, tt_signal_down, tt_signal_up, false, tt_count_down)
-    tt_draw_targets(tt_up_lines, tt_up_labels, tt_signal_up, tt_signal_down, true, tt_count_up)
+tt_array_last_bool(array<bool> values, bool fallback) =>
+    value_count = not na(values) ? values.size() : 0
+    value_count > 0 ? values.get(value_count - 1) : fallback
 
-if not tt_active and (array.size(tt_up_lines) > 0 or array.size(tt_down_lines) > 0)
-    tt_clear_targets(tt_up_lines, tt_up_labels)
-    tt_clear_targets(tt_down_lines, tt_down_labels)
+[tt_trend_sec, tt_event_time_sec, tt_asof_time_sec, tt_stop_sec, tt_entry_sec, tt_target1_sec, tt_target2_sec, tt_target3_sec, tt_stop_hit_sec, tt_target1_hit_sec, tt_target2_hit_sec, tt_target3_hit_sec] = request.security(syminfo.tickerid, TT_TIMEFRAME, tt_snapshot_pack(), lookahead=barmerge.lookahead_on)
+[tt_trend_ltf, tt_event_time_ltf, tt_asof_time_ltf, tt_stop_ltf, tt_entry_ltf, tt_target1_ltf, tt_target2_ltf, tt_target3_ltf, tt_stop_hit_ltf, tt_target1_hit_ltf, tt_target2_hit_ltf, tt_target3_hit_ltf] = request.security_lower_tf(syminfo.tickerid, TT_TIMEFRAME, tt_snapshot_pack(), ignore_invalid_timeframe=true)
+
+tt_use_lower_data = timeframe.in_seconds() > timeframe.in_seconds(TT_TIMEFRAME)
+tt_trend_state = tt_use_lower_data ? tt_array_last_int(tt_trend_ltf, tt_trend_sec) : tt_trend_sec
+tt_event_time = tt_use_lower_data ? tt_array_last_int(tt_event_time_ltf, tt_event_time_sec) : tt_event_time_sec
+tt_asof_time = tt_use_lower_data ? tt_array_last_int(tt_asof_time_ltf, tt_asof_time_sec) : tt_asof_time_sec
+tt_stop_price = tt_use_lower_data ? tt_array_last_float(tt_stop_ltf, tt_stop_sec) : tt_stop_sec
+tt_entry_price = tt_use_lower_data ? tt_array_last_float(tt_entry_ltf, tt_entry_sec) : tt_entry_sec
+tt_target1_price = tt_use_lower_data ? tt_array_last_float(tt_target1_ltf, tt_target1_sec) : tt_target1_sec
+tt_target2_price = tt_use_lower_data ? tt_array_last_float(tt_target2_ltf, tt_target2_sec) : tt_target2_sec
+tt_target3_price = tt_use_lower_data ? tt_array_last_float(tt_target3_ltf, tt_target3_sec) : tt_target3_sec
+tt_stop_hit = tt_use_lower_data ? tt_array_last_bool(tt_stop_hit_ltf, tt_stop_hit_sec) : tt_stop_hit_sec
+tt_target1_hit = tt_use_lower_data ? tt_array_last_bool(tt_target1_hit_ltf, tt_target1_hit_sec) : tt_target1_hit_sec
+tt_target2_hit = tt_use_lower_data ? tt_array_last_bool(tt_target2_hit_ltf, tt_target2_hit_sec) : tt_target2_hit_sec
+tt_target3_hit = tt_use_lower_data ? tt_array_last_bool(tt_target3_hit_ltf, tt_target3_hit_sec) : tt_target3_hit_sec
+tt_snapshot_ready = tt_trend_state != 0 and not na(tt_event_time) and not na(tt_asof_time) and not na(tt_stop_price) and not na(tt_entry_price)
+tt_right_time = tt_snapshot_ready ? tt_asof_time + target_trend_extend_bars * TT_HOUR_MS : na
+tt_hit_line_color = color.new(chart.fg_color, 80)
+tt_display_active = show_target_trend and timeframe.in_seconds() <= timeframe.in_seconds(TT_TIMEFRAME)
+
+var int tt_draw_event_time = na
+var line tt_stop_line = na
+var line tt_entry_line = na
+var line tt_target1_line = na
+var line tt_target2_line = na
+var line tt_target3_line = na
+var label tt_stop_label = na
+var label tt_entry_label = na
+var label tt_target1_label = na
+var label tt_target2_label = na
+var label tt_target3_label = na
+var linefill tt_risk_fill = na
+var linefill tt_reward_fill = na
+
+tt_new_snapshot = tt_display_active and tt_snapshot_ready and (na(tt_draw_event_time) or tt_draw_event_time != tt_event_time)
+tt_remove_snapshot = not tt_display_active or tt_new_snapshot
+
+if tt_remove_snapshot
+    line.delete(tt_stop_line)
+    line.delete(tt_entry_line)
+    line.delete(tt_target1_line)
+    line.delete(tt_target2_line)
+    line.delete(tt_target3_line)
+    label.delete(tt_stop_label)
+    label.delete(tt_entry_label)
+    label.delete(tt_target1_label)
+    label.delete(tt_target2_label)
+    label.delete(tt_target3_label)
+    linefill.delete(tt_risk_fill)
+    linefill.delete(tt_reward_fill)
+    tt_stop_line := na
+    tt_entry_line := na
+    tt_target1_line := na
+    tt_target2_line := na
+    tt_target3_line := na
+    tt_stop_label := na
+    tt_entry_label := na
+    tt_target1_label := na
+    tt_target2_label := na
+    tt_target3_label := na
+    tt_risk_fill := na
+    tt_reward_fill := na
+    tt_draw_event_time := na
+
+if tt_display_active and tt_snapshot_ready and na(tt_stop_line)
+    tt_stop_line := line.new(tt_event_time, tt_stop_price, tt_right_time, tt_stop_price, xloc=xloc.bar_time, color=COLOR_TARGET_FAIL)
+    tt_entry_line := line.new(tt_event_time, tt_entry_price, tt_right_time, tt_entry_price, xloc=xloc.bar_time, color=COLOR_TARGET_ENTRY)
+    tt_target1_line := line.new(tt_event_time, tt_target1_price, tt_right_time, tt_target1_price, xloc=xloc.bar_time, color=chart.fg_color)
+    tt_target2_line := line.new(tt_event_time, tt_target2_price, tt_right_time, tt_target2_price, xloc=xloc.bar_time, color=chart.fg_color)
+    tt_target3_line := line.new(tt_event_time, tt_target3_price, tt_right_time, tt_target3_price, xloc=xloc.bar_time, color=chart.fg_color)
+    tt_stop_label := label.new(tt_right_time, tt_stop_price, str.tostring(tt_stop_price, format.mintick), xloc=xloc.bar_time, color=chart.fg_color, textcolor=COLOR_TARGET_FAIL, style=label.style_label_left, size=size.small)
+    tt_entry_label := label.new(tt_right_time, tt_entry_price, "◉ " + str.tostring(tt_entry_price, format.mintick), xloc=xloc.bar_time, color=chart.fg_color, textcolor=COLOR_TARGET_ENTRY, style=label.style_label_left, size=size.small)
+    tt_target1_label := label.new(tt_right_time, tt_target1_price, "1 - " + str.tostring(tt_target1_price, format.mintick), xloc=xloc.bar_time, color=chart.fg_color, textcolor=chart.bg_color, style=label.style_label_left, size=size.small)
+    tt_target2_label := label.new(tt_right_time, tt_target2_price, "2 - " + str.tostring(tt_target2_price, format.mintick), xloc=xloc.bar_time, color=chart.fg_color, textcolor=chart.bg_color, style=label.style_label_left, size=size.small)
+    tt_target3_label := label.new(tt_right_time, tt_target3_price, "3 - " + str.tostring(tt_target3_price, format.mintick), xloc=xloc.bar_time, color=chart.fg_color, textcolor=chart.bg_color, style=label.style_label_left, size=size.small)
+    tt_risk_fill := linefill.new(tt_stop_line, tt_entry_line, color.new(COLOR_TARGET_DOWN, 95))
+    tt_reward_fill := linefill.new(tt_entry_line, tt_target3_line, color.new(COLOR_TARGET_UP, 95))
+    tt_draw_event_time := tt_event_time
+
+if tt_display_active and tt_snapshot_ready and not na(tt_stop_line)
+    line.set_x2(tt_stop_line, tt_right_time)
+    line.set_x2(tt_entry_line, tt_right_time)
+    line.set_x2(tt_target1_line, tt_right_time)
+    line.set_x2(tt_target2_line, tt_right_time)
+    line.set_x2(tt_target3_line, tt_right_time)
+    label.set_x(tt_stop_label, tt_right_time)
+    label.set_x(tt_entry_label, tt_right_time)
+    label.set_x(tt_target1_label, tt_right_time)
+    label.set_x(tt_target2_label, tt_right_time)
+    label.set_x(tt_target3_label, tt_right_time)
+    if tt_stop_hit
+        label.set_text(tt_stop_label, "  ✖  ")
+    if tt_target1_hit
+        label.set_text(tt_target1_label, "   ✔   ")
+        label.set_textcolor(tt_target1_label, COLOR_TARGET_HIT)
+        line.set_style(tt_target1_line, line.style_dashed)
+        line.set_color(tt_target1_line, tt_hit_line_color)
+    if tt_target2_hit
+        label.set_text(tt_target2_label, "   ✔   ")
+        label.set_textcolor(tt_target2_label, COLOR_TARGET_HIT)
+        line.set_style(tt_target2_line, line.style_dashed)
+        line.set_color(tt_target2_line, tt_hit_line_color)
+    if tt_target3_hit
+        label.set_text(tt_target3_label, "   ✔   ")
+        label.set_textcolor(tt_target3_label, COLOR_TARGET_HIT)
+        line.set_style(tt_target3_line, line.style_dashed)
+        line.set_color(tt_target3_line, tt_hit_line_color)
 
 // ============================================================================
 //                 MODULE: DAILY LEVELS & EQUAL H/L
@@ -1318,136 +1359,185 @@ bias_color(int b) => b == 1 ? COLOR_BULL : b == -1 ? COLOR_BEAR : COLOR_NEUTRAL
 // ============================================================================
 //                       MODULE: ENTRY SIGNAL
 // ============================================================================
-// Projects the modules that already exist into a single A+ / A / no-trade
-// verdict. Nothing here re-derives structure, EMA or session state: the bias
-// comes from the swing votes, the timing from the session flags, and the
-// trigger from the same 5m internal state the table already shows.
-//
-// Discrete events (sweep, structure flip) are latched on confirmed bars only.
-// Continuous state (EMA, bias) is read live, so the row reacts within the bar.
+// The execution engine is evaluated in a fixed 5m context. It processes the
+// previous closed 5m candle at the opening of the next one, so sweep and trigger
+// ages never depend on chart bars. Long and short sweeps are latched separately.
 
-// --- Killzone instance ---
-// London, NY AM and NY PM are tradeable. Asia builds levels and NY Lunch is
-// skipped, so neither opens a killzone instance.
+const string ENTRY_TIMEFRAME = "5"
 
-entry_kz_id = ses_ldn_active ? 1 : ses_nyam_active ? 2 : ses_nypm_active ? 3 : 0
-entry_kz_open = entry_kz_id != 0
-entry_kz_name = entry_kz_id == 1 ? ldn_txt : entry_kz_id == 2 ? nyam_txt : entry_kz_id == 3 ? nypm_txt : ""
-
-var int entry_kz_instance = 0
-if entry_kz_open and not entry_kz_open[1]
-    entry_kz_instance += 1
-
-// --- Liquidity levels a sweep can take ---
-
-[entry_pdh, entry_pdl] = request.security(syminfo.tickerid, "D", [high[1], low[1]], lookahead=barmerge.lookahead_on)
-
-// Returns the high and low of the last *completed* run of a session. The live
-// session is deliberately excluded: its extreme is still moving, so trading a
-// break of it would not be a sweep of resting liquidity.
-// The previous-bar flag is resolved at the call site rather than with `active[1]`
-// inside the function, so the series history belongs to the caller and cannot be
-// affected by how the function is inlined.
-f_entry_sessionRange(bool active, bool wasActive) =>
-    var float runHigh  = na
-    var float runLow   = na
+f_entry_sessionRange(bool active, bool wasActive, float barHigh, float barLow) =>
+    var float runHigh = na
+    var float runLow = na
     var float doneHigh = na
-    var float doneLow  = na
-    if active
+    var float doneLow = na
+    if active and not na(barHigh)
         if not wasActive
-            runHigh := high
-            runLow  := low
+            runHigh := barHigh
+            runLow := barLow
         else
-            runHigh := math.max(runHigh, high)
-            runLow  := math.min(runLow, low)
+            runHigh := math.max(runHigh, barHigh)
+            runLow := math.min(runLow, barLow)
     if not active and wasActive
         doneHigh := runHigh
-        doneLow  := runLow
+        doneLow := runLow
     [doneHigh, doneLow]
 
-[entry_asia_high, entry_asia_low] = f_entry_sessionRange(ses_as_active,   ses_as_active[1])
-[entry_ldn_high,  entry_ldn_low]  = f_entry_sessionRange(ses_ldn_active,  ses_ldn_active[1])
-[entry_nyam_high, entry_nyam_low] = f_entry_sessionRange(ses_nyam_active, ses_nyam_active[1])
+f_entry_sweptHigh(float level, float barHigh, float barClose) => not na(level) and barHigh > level and barClose < level
+f_entry_sweptLow(float level, float barLow, float barClose) => not na(level) and barLow < level and barClose > level
+f_entry_sweepMeta(int kzInstance, int nameCode) => (kzInstance + 1) * 10 + nameCode
 
-// --- Sweep detection ---
-// A sweep is a wick through the level followed by a close back on the original
-// side. Taking out a high sets up a short, taking out a low sets up a long.
+entry_snapshot_pack() =>
+    asia_active = ses_active(as_session)
+    london_active = ses_active(ldn_session)
+    nyam_active = ses_active(nyam_session)
+    nypm_active = ses_active(nypm_session)
+    current_kz_id = london_active ? 1 : nyam_active ? 2 : nypm_active ? 3 : 0
+    previous_kz_id = london_active[1] ? 1 : nyam_active[1] ? 2 : nypm_active[1] ? 3 : 0
 
-f_entry_sweptHigh(float lvl) => not na(lvl) and high > lvl and close < lvl
-f_entry_sweptLow(float lvl)  => not na(lvl) and low  < lvl and close > lvl
+    var int kz_instance = 0
+    old_kz_instance = kz_instance
+    if current_kz_id != 0 and current_kz_id != previous_kz_id
+        kz_instance += 1
+    processed_kz_instance = previous_kz_id != 0 ? old_kz_instance : -1
 
-var int    entry_sweep_dir  = 0
-var int    entry_sweep_bar  = na
-var int    entry_sweep_kz   = -1
-var string entry_sweep_name = ""
+    processed_ready = not na(time[1])
+    processed_high = high[1]
+    processed_low = low[1]
+    processed_close = close[1]
+    processed_day = time("D")[1]
 
-if barstate.isconfirmed
-    int hitDir = 0
-    string hitName = ""
-    if f_entry_sweptLow(entry_asia_low)
-        hitDir := 1
-        hitName := "Asia low"
-    else if f_entry_sweptLow(entry_pdl)
-        hitDir := 1
-        hitName := "PDL"
-    else if f_entry_sweptLow(entry_ldn_low)
-        hitDir := 1
-        hitName := "London low"
-    else if f_entry_sweptLow(entry_nyam_low)
-        hitDir := 1
-        hitName := "NY AM low"
-    else if f_entry_sweptHigh(entry_asia_high)
-        hitDir := -1
-        hitName := "Asia high"
-    else if f_entry_sweptHigh(entry_pdh)
-        hitDir := -1
-        hitName := "PDH"
-    else if f_entry_sweptHigh(entry_ldn_high)
-        hitDir := -1
-        hitName := "London high"
-    else if f_entry_sweptHigh(entry_nyam_high)
-        hitDir := -1
-        hitName := "NY AM high"
-    if hitDir != 0
-        entry_sweep_dir  := hitDir
-        entry_sweep_bar  := bar_index
-        entry_sweep_kz   := entry_kz_open ? entry_kz_instance : -1
-        entry_sweep_name := hitName
+    [asia_high, asia_low] = f_entry_sessionRange(asia_active[1], asia_active[2], processed_high, processed_low)
+    [london_high, london_low] = f_entry_sessionRange(london_active[1], london_active[2], processed_high, processed_low)
+    [nyam_high, nyam_low] = f_entry_sessionRange(nyam_active[1], nyam_active[2], processed_high, processed_low)
 
-entry_sweep_age   = na(entry_sweep_bar) ? na : bar_index - entry_sweep_bar
-entry_sweep_fresh = not na(entry_sweep_age) and entry_sweep_age <= entry_sweep_expiry
+    var int tracked_day = na
+    var float running_day_high = na
+    var float running_day_low = na
+    var float previous_day_high = na
+    var float previous_day_low = na
+    var int processed_bar_count = 0
+    var int long_sweep_bar = na
+    var int long_sweep_meta = -1
+    var int short_sweep_bar = na
+    var int short_sweep_meta = -1
+    var int last_internal_state = 0
+    var int trigger_up_bar = na
+    var int trigger_down_bar = na
 
-// --- Trigger: 5m internal flip, latched on confirmed bars ---
+    [internal_state, _entry_prev_internal, _entry_bull_event, _entry_bear_event, _entry_upper, _entry_upper_loc, _entry_lower, _entry_lower_loc] = f_market_structure_dir(cb_length)
+    [ema_state, _entry_slow_ema, _entry_fast_ema] = f_ema_channel(ema_ch_slow_len, ema_ch_fast_len)
+    processed_internal = internal_state[1]
+    processed_ema = ema_state[1]
 
-var int entry_tf5_confirmed = 0
-if barstate.isconfirmed
-    entry_tf5_confirmed := tf5_internal
+    if processed_ready
+        processed_bar_count += 1
 
-entry_flip_up = entry_tf5_confirmed == 1  and entry_tf5_confirmed[1] != 1
-entry_flip_dn = entry_tf5_confirmed == -1 and entry_tf5_confirmed[1] != -1
-entry_bars_up = ta.barssince(entry_flip_up)
-entry_bars_dn = ta.barssince(entry_flip_dn)
-entry_trig_up = not na(entry_bars_up) and entry_bars_up <= entry_trigger_bars
-entry_trig_dn = not na(entry_bars_dn) and entry_bars_dn <= entry_trigger_bars
+        if na(tracked_day)
+            tracked_day := processed_day
+            running_day_high := processed_high
+            running_day_low := processed_low
+        else if processed_day != tracked_day
+            previous_day_high := running_day_high
+            previous_day_low := running_day_low
+            tracked_day := processed_day
+            running_day_high := processed_high
+            running_day_low := processed_low
+        else
+            running_day_high := math.max(running_day_high, processed_high)
+            running_day_low := math.min(running_day_low, processed_low)
 
-// --- Gates ---
+        int long_name_code = 0
+        if f_entry_sweptLow(asia_low, processed_low, processed_close)
+            long_name_code := 1
+        else if f_entry_sweptLow(previous_day_low, processed_low, processed_close)
+            long_name_code := 2
+        else if f_entry_sweptLow(london_low, processed_low, processed_close)
+            long_name_code := 3
+        else if f_entry_sweptLow(nyam_low, processed_low, processed_close)
+            long_name_code := 4
+        if long_name_code != 0
+            long_sweep_bar := processed_bar_count
+            long_sweep_meta := f_entry_sweepMeta(processed_kz_instance, long_name_code)
 
-entry_bias_long  = vote_h_swing == 1  and vote_m_swing == 1  and vote_l_swing == 1
-entry_bias_short = vote_h_swing == -1 and vote_m_swing == -1 and vote_l_swing == -1
-entry_bias_dir   = entry_bias_long ? 1 : entry_bias_short ? -1 : 0
-entry_ema_long   = not entry_require_ema or tf5_ema == 1
-entry_ema_short  = not entry_require_ema or tf5_ema == -1
+        int short_name_code = 0
+        if f_entry_sweptHigh(asia_high, processed_high, processed_close)
+            short_name_code := 5
+        else if f_entry_sweptHigh(previous_day_high, processed_high, processed_close)
+            short_name_code := 6
+        else if f_entry_sweptHigh(london_high, processed_high, processed_close)
+            short_name_code := 7
+        else if f_entry_sweptHigh(nyam_high, processed_high, processed_close)
+            short_name_code := 8
+        if short_name_code != 0
+            short_sweep_bar := processed_bar_count
+            short_sweep_meta := f_entry_sweepMeta(processed_kz_instance, short_name_code)
 
-entry_long  = entry_bias_long  and entry_kz_open and entry_sweep_fresh and entry_sweep_dir == 1  and entry_trig_up and entry_ema_long
-entry_short = entry_bias_short and entry_kz_open and entry_sweep_fresh and entry_sweep_dir == -1 and entry_trig_dn and entry_ema_short
-entry_dir   = entry_long ? 1 : entry_short ? -1 : 0
+        if processed_internal == 1 and last_internal_state != 1
+            trigger_up_bar := processed_bar_count
+        if processed_internal == -1 and last_internal_state != -1
+            trigger_down_bar := processed_bar_count
+        last_internal_state := processed_internal
 
-// A+ means the sweep happened inside the killzone that is running right now.
-// Anything else that still qualifies is an A: the sweep came first, and the
-// killzone only granted permission afterwards.
-entry_is_aplus = entry_dir != 0 and entry_sweep_kz == entry_kz_instance
-entry_text     = entry_dir == 0 ? "-" : entry_is_aplus ? "A+" : "A"
-entry_color    = entry_dir == 1 ? COLOR_BULL : entry_dir == -1 ? COLOR_BEAR : COLOR_NEUTRAL
+    long_sweep_age = na(long_sweep_bar) ? -1 : processed_bar_count - long_sweep_bar
+    short_sweep_age = na(short_sweep_bar) ? -1 : processed_bar_count - short_sweep_bar
+    trigger_up_age = na(trigger_up_bar) ? -1 : processed_bar_count - trigger_up_bar
+    trigger_down_age = na(trigger_down_bar) ? -1 : processed_bar_count - trigger_down_bar
+    [current_kz_id, kz_instance, long_sweep_age, long_sweep_meta, short_sweep_age, short_sweep_meta, trigger_up_age, trigger_down_age, processed_ema]
+
+[entry_kz_id_sec, entry_kz_instance_sec, entry_long_sweep_age_sec, entry_long_sweep_meta_sec, entry_short_sweep_age_sec, entry_short_sweep_meta_sec, entry_trigger_up_age_sec, entry_trigger_down_age_sec, entry_ema_state_sec] = request.security(syminfo.tickerid, ENTRY_TIMEFRAME, entry_snapshot_pack(), lookahead=barmerge.lookahead_on)
+[entry_kz_id_ltf, entry_kz_instance_ltf, entry_long_sweep_age_ltf, entry_long_sweep_meta_ltf, entry_short_sweep_age_ltf, entry_short_sweep_meta_ltf, entry_trigger_up_age_ltf, entry_trigger_down_age_ltf, entry_ema_state_ltf] = request.security_lower_tf(syminfo.tickerid, ENTRY_TIMEFRAME, entry_snapshot_pack(), ignore_invalid_timeframe=true)
+
+entry_use_lower_data = timeframe.in_seconds() > timeframe.in_seconds(ENTRY_TIMEFRAME)
+entry_kz_id = entry_use_lower_data ? mdt_array_last_int(entry_kz_id_ltf, entry_kz_id_sec) : entry_kz_id_sec
+entry_kz_instance = entry_use_lower_data ? mdt_array_last_int(entry_kz_instance_ltf, entry_kz_instance_sec) : entry_kz_instance_sec
+entry_long_sweep_age = entry_use_lower_data ? mdt_array_last_int(entry_long_sweep_age_ltf, entry_long_sweep_age_sec) : entry_long_sweep_age_sec
+entry_long_sweep_meta = entry_use_lower_data ? mdt_array_last_int(entry_long_sweep_meta_ltf, entry_long_sweep_meta_sec) : entry_long_sweep_meta_sec
+entry_short_sweep_age = entry_use_lower_data ? mdt_array_last_int(entry_short_sweep_age_ltf, entry_short_sweep_age_sec) : entry_short_sweep_age_sec
+entry_short_sweep_meta = entry_use_lower_data ? mdt_array_last_int(entry_short_sweep_meta_ltf, entry_short_sweep_meta_sec) : entry_short_sweep_meta_sec
+entry_trigger_up_age = entry_use_lower_data ? mdt_array_last_int(entry_trigger_up_age_ltf, entry_trigger_up_age_sec) : entry_trigger_up_age_sec
+entry_trigger_down_age = entry_use_lower_data ? mdt_array_last_int(entry_trigger_down_age_ltf, entry_trigger_down_age_sec) : entry_trigger_down_age_sec
+entry_ema_state = entry_use_lower_data ? mdt_array_last_int(entry_ema_state_ltf, entry_ema_state_sec) : entry_ema_state_sec
+
+// 4H and 1H define the setup direction. Daily, 1H Target Trend and 5m EMA
+// contribute quality points instead of blocking an otherwise valid entry.
+entry_bias_long = vote_m_swing == 1 and vote_l_swing == 1
+entry_bias_short = vote_m_swing == -1 and vote_l_swing == -1
+entry_bias_dir = entry_bias_long ? 1 : entry_bias_short ? -1 : 0
+entry_kz_open = entry_kz_id != 0
+entry_kz_name = entry_kz_id == 1 ? ldn_txt : entry_kz_id == 2 ? nyam_txt : entry_kz_id == 3 ? nypm_txt : ""
+entry_sweep_age = entry_bias_dir == 1 ? entry_long_sweep_age : entry_bias_dir == -1 ? entry_short_sweep_age : -1
+entry_sweep_meta = entry_bias_dir == 1 ? entry_long_sweep_meta : entry_bias_dir == -1 ? entry_short_sweep_meta : -1
+entry_sweep_kz = entry_sweep_meta >= 0 ? int(math.floor(entry_sweep_meta / 10)) - 1 : -1
+entry_sweep_name_code = entry_sweep_meta >= 0 ? entry_sweep_meta % 10 : 0
+entry_sweep_name = switch entry_sweep_name_code
+    1 => "Asia low"
+    2 => "PDL"
+    3 => "London low"
+    4 => "NY AM low"
+    5 => "Asia high"
+    6 => "PDH"
+    7 => "London high"
+    8 => "NY AM high"
+    => ""
+
+entry_sweep_fresh = entry_sweep_age >= 0 and entry_sweep_age <= entry_sweep_expiry
+entry_trigger_age = entry_bias_dir == 1 ? entry_trigger_up_age : entry_bias_dir == -1 ? entry_trigger_down_age : -1
+entry_trigger_ready = entry_trigger_age >= 0 and entry_trigger_age <= entry_trigger_bars
+entry_watch = entry_bias_dir != 0
+entry_armed = entry_watch and entry_kz_open and entry_sweep_fresh
+entry_confirmed = entry_armed and entry_trigger_ready
+
+entry_same_kz = entry_confirmed and entry_sweep_kz >= 0 and entry_sweep_kz == entry_kz_instance
+entry_daily_ok = entry_confirmed and vote_h_swing == entry_bias_dir
+entry_target_ok = entry_confirmed and tt_trend_state == entry_bias_dir
+entry_ema_ok = entry_confirmed and (not entry_require_ema or entry_ema_state == entry_bias_dir)
+entry_score = (entry_same_kz ? 1 : 0) + (entry_daily_ok ? 1 : 0) + (entry_target_ok ? 1 : 0) + (entry_ema_ok ? 1 : 0)
+entry_grade = entry_score == 4 ? "A+" : entry_score >= 2 ? "A" : "B"
+entry_arrow = entry_bias_dir == 1 ? "▲" : entry_bias_dir == -1 ? "▼" : ""
+entry_text = not entry_watch ? "-" : entry_confirmed ? entry_grade + " " + entry_arrow : entry_armed ? "ARMED " + entry_arrow : "WATCH " + entry_arrow
+entry_dir = entry_confirmed ? entry_bias_dir : 0
+entry_is_aplus = entry_confirmed and entry_score == 4
+entry_color = entry_bias_dir == 1 ? COLOR_BULL : entry_bias_dir == -1 ? COLOR_BEAR : COLOR_NEUTRAL
 
 // ============================================================================
 //                  MODULE: MARKET DIRECTION TABLE
@@ -1487,35 +1577,40 @@ mdt_kz_tip() =>
 mdt_mark(bool ok) => ok ? "[x] " : "[  ] "
 
 mdt_entry_tip() =>
-    string dirWord = entry_dir == 1 ? "LONG" : entry_dir == -1 ? "SHORT" : ""
-    string head = entry_dir == 0 ? "No entry ready" : (entry_is_aplus ? "A+ " : "A ") + dirWord
-    string grade = entry_dir == 0 ? "" :
-         entry_is_aplus
-             ? "\nSweep, confirmation and entry all inside this killzone."
-             : "\nSweep came before this killzone opened, so the killzone only gave permission. Weaker than A+."
+    string dirWord = entry_bias_dir == 1 ? "LONG" : entry_bias_dir == -1 ? "SHORT" : ""
+    string head = "No setup: 4H and 1H swings disagree"
+    if entry_watch
+        head := entry_confirmed ? entry_grade + " " + dirWord : entry_armed ? "ARMED " + dirWord : "WATCH " + dirWord
 
-    bool biasOk  = entry_bias_dir != 0
+    bool biasOk = entry_bias_dir != 0
     bool sweepOk = entry_sweep_fresh
-    bool alignOk = biasOk and sweepOk and entry_sweep_dir == entry_bias_dir
-    bool trigOk  = entry_bias_dir == 1 ? entry_trig_up : entry_bias_dir == -1 ? entry_trig_dn : false
-    bool emaOk   = entry_bias_dir == 1 ? entry_ema_long : entry_bias_dir == -1 ? entry_ema_short : false
+    bool triggerOk = entry_trigger_ready
+    bool sameKzOk = sweepOk and entry_sweep_kz >= 0 and entry_sweep_kz == entry_kz_instance
+    bool dailyOk = biasOk and vote_h_swing == entry_bias_dir
+    bool targetOk = biasOk and tt_trend_state == entry_bias_dir
+    bool emaOk = biasOk and (not entry_require_ema or entry_ema_state == entry_bias_dir)
 
-    string biasLine = mdt_mark(biasOk) + "Bias: " +
-         (biasOk ? (entry_bias_dir == 1 ? "Daily, 4H and 1H all up" : "Daily, 4H and 1H all down")
-                 : "Daily, 4H and 1H do not agree")
-    string kzLine = mdt_mark(entry_kz_open) + "Killzone: " +
-         (entry_kz_open ? entry_kz_name + " is open" : "none open, or Asia / Lunch")
-    string sweepLine = mdt_mark(sweepOk) + "Sweep: " +
-         (sweepOk ? entry_sweep_name + " taken " + str.tostring(entry_sweep_age) + " bars ago"
-                  : "no fresh sweep")
-    string alignLine = mdt_mark(alignOk) + "Sweep direction matches the bias"
-    string trigLine = mdt_mark(trigOk) + "Trigger: " +
-         (trigOk ? "5m structure flipped into the bias" : "waiting for the 5m flip")
-    string emaLine = mdt_mark(emaOk) + "5m EMA: " +
-         (tf5_ema == 1 ? "up" : tf5_ema == -1 ? "down" : "neutral, treat as chop")
+    string biasText = entry_bias_dir == 1 ? "4H and 1H swings point up" : entry_bias_dir == -1 ? "4H and 1H swings point down" : "4H and 1H do not agree"
+    string biasLine = mdt_mark(biasOk) + "Bias: " + biasText
+    string kzText = entry_kz_open ? entry_kz_name + " is open" : "none open, or Asia / Lunch"
+    string kzLine = mdt_mark(entry_kz_open) + "Killzone: " + kzText
+    string sweepText = sweepOk ? entry_sweep_name + " taken " + str.tostring(entry_sweep_age) + " fixed 5m bars ago" : "no fresh sweep matching the bias"
+    string sweepLine = mdt_mark(sweepOk) + "Sweep: " + sweepText
+    string sameKzText = sameKzOk ? "sweep occurred in this killzone" : "sweep came from outside this killzone"
+    string sameKzLine = mdt_mark(sameKzOk) + "Quality: " + sameKzText
+    string triggerText = triggerOk ? "5m structure flipped " + str.tostring(entry_trigger_age) + " bars ago" : "waiting for the fixed 5m structure flip"
+    string triggerLine = mdt_mark(triggerOk) + "Trigger: " + triggerText
+    string dailyText = vote_h_swing == 1 ? "up" : vote_h_swing == -1 ? "down" : "neutral"
+    string dailyLine = mdt_mark(dailyOk) + "Daily swing: " + dailyText
+    string targetText = tt_trend_state == 1 ? "up" : tt_trend_state == -1 ? "down" : "neutral"
+    string targetLine = mdt_mark(targetOk) + "Confirmed 1H Target Trend: " + targetText
+    string emaText = not entry_require_ema ? "grading disabled (point granted)" : entry_ema_state == 1 ? "up" : entry_ema_state == -1 ? "down" : "neutral"
+    string emaLine = mdt_mark(emaOk) + "5m EMA: " + emaText
+    string scoreLine = entry_confirmed ? "\nGrade: " + entry_grade + " (" + str.tostring(entry_score) + "/4 quality points)" : ""
 
-    tip = head + grade + "\n\n" +
-         biasLine + "\n" + kzLine + "\n" + sweepLine + "\n" + alignLine + "\n" + trigLine + "\n" + emaLine +
+    tip = head + scoreLine + "\n\n" +
+         biasLine + "\n" + kzLine + "\n" + sweepLine + "\n" + triggerLine + "\n\n" +
+         sameKzLine + "\n" + dailyLine + "\n" + targetLine + "\n" + emaLine +
          "\n\nStop goes past the swept wick. Target goes just before the next opposite level, and skip the trade if that is under 1.2R."
     tip
 
