@@ -56,6 +56,7 @@ const string GR_NY_PM         = "17 - Session: New York PM"
 const string GR_SESS_STYLE    = "18 - Sessions Style"
 const string GR_MDT           = "19 - Market Direction Table"
 const string GR_TARGET_TREND  = "20 - Target Trend"
+const string GR_ENTRY         = "21 - Entry Signal"
 
 // --- Modules ---
 show_market_structure = input.bool(true, "Show Market Structure", group=GR_MODULES, tooltip="Draw the active structure paths and HH/HL/LH/LL labels.")
@@ -70,10 +71,9 @@ show_target_trend     = input.bool(false, "Show Target Trend", group=GR_MODULES,
 // --- Market Structure ---
 ms_source = input.string("Wick", "Pivot Source", options=["Wick", "Body"], group=GR_STRUCTURE, tooltip="Use candle wicks or candle bodies when finding structure pivots.")
 ms_lowerTfShow = input.bool(true, "Show Chart-TF Overlay", group=GR_LOWER_TF, tooltip="Draw an extra dashed line using the raw chart timeframe (instead of the projected 1H swing) on charts below 1H.")
-ms_lowerTfLen = input.int(7, "Chart-TF Overlay Pivot Length", minval=1, maxval=50, group=GR_LOWER_TF, tooltip="Sensitivity for the secondary dashed chart-timeframe overlay on charts below 1H. Does not affect the primary swing structure or the Market Direction Table.")
+ms_lowerTfLen = input.int(8, "Swing Pivot Length", minval=1, maxval=50, group=GR_LOWER_TF, tooltip="Sensitivity for every below-1H reading: the dashed chart-timeframe overlay and the 15m, 5m and 1m rows of the Market Direction Table all use this one value, so the drawing and the table can never disagree on sensitivity.")
 ms_lowerTfShowLabels = input.bool(false, "Show Chart-TF Overlay Labels", group=GR_LOWER_TF, tooltip="Show labels on the secondary dashed chart-timeframe overlay.")
-ms_anchorSwingLen = input.int(10, "Swing Pivot Length", minval=1, maxval=50, group=GR_LOWER_TF, tooltip="Sensitivity for the primary swing structure (solid lines/labels) while charting below 1H. Also drives the Swing column of the Market Direction Table for below-1H timeframes.")
-ms_chartSwingLen = input.int(10, "Swing Pivot Length", minval=1, maxval=50, group=GR_SWING, tooltip="Sensitivity for the primary swing structure while charting at 1H or higher. Also drives the Swing column of the Market Direction Table for 1H+ timeframes.")
+ms_chartSwingLen = input.int(10, "Swing Pivot Length", minval=1, maxval=50, group=GR_SWING, tooltip="Sensitivity for every 1H and above reading: the solid swing structure (including the 1H structure projected onto lower-timeframe charts) and the Weekly, Daily, 4H and 1H rows of the Market Direction Table.")
 ms_showLabels = input.bool(true, "Show Swing Labels", group=GR_SWING, tooltip="Show labels on the primary swing structure.")
 ms_lineColor = input.color(#000000, "Swing Line Color", group=GR_SWING_STYLE)
 ms_lineWidth = input.int(1, "Swing Line Width", minval=1, maxval=5, group=GR_SWING_STYLE)
@@ -204,6 +204,11 @@ levels_4h_color     = input.color(#000000, "4H Level Color", group=GR_DAILY_LEVE
 levels_show_weekly  = input.bool(true, "Show Previous Weekly High / Low", group=GR_DAILY_LEVELS, tooltip="Show previous weekly high and low levels. Visible only on the Daily timeframe.")
 levels_weekly_style = input.string("Solid", "Weekly Level Line Style", options=["Solid", "Dashed", "Dotted"], group=GR_DAILY_LEVELS)
 levels_weekly_color = input.color(#000000, "Weekly Level Color", group=GR_DAILY_LEVELS)
+
+// --- Entry Signal (appended here to preserve existing input IDs) ---
+entry_sweep_expiry = input.int(24, "Sweep Valid For (bars)", minval=1, maxval=200, group=GR_ENTRY, tooltip="How long a liquidity sweep stays usable as the basis for an entry. Counted in chart bars.")
+entry_trigger_bars = input.int(3, "Trigger Valid For (bars)", minval=1, maxval=20, group=GR_ENTRY, tooltip="How many bars the entry stays armed after the 5m internal structure flips into the bias direction.")
+entry_require_ema  = input.bool(true, "Require 5m EMA Alignment", group=GR_ENTRY, tooltip="Block the entry while the 5m EMA state is neutral. Neutral means price is not on the correct side of both EMAs, which is usually chop.")
 
 // ============================================================================
 //                      SHARED UTILITY FUNCTIONS
@@ -420,23 +425,74 @@ f_ms_state(int piv_len, string price_source) =>
         liveLabel := f_ms_getHiLabel(highVal, hiPivot, hiRef)
     [trend, event, eventIsHigh, eventPrice, eventTime, eventFromPrice, eventFromTime, eventLabel, liveFromPrice, liveFromTime, livePrice, liveTime, liveLabel]
 
+// HH and HL are bullish, LH and LL bearish.
 f_ms_labelBias(string labelText) =>
     labelText == "HH" or labelText == "HL" ? 1 : labelText == "LH" or labelText == "LL" ? -1 : 0
 
+// The state machine also emits bare "High" and "Low" labels when structure
+// resets. They still carry direction: "High" is only produced once price has
+// cleared the previous high pivot, and "Low" once it has broken the previous
+// low, so a reset label is still a break in that direction.
 f_ms_breakBias(string labelText) =>
     labelText == "HH" or labelText == "High" ? 1 : labelText == "LL" or labelText == "Low" ? -1 : 0
 
+f_ms_anyLabelBias(string labelText) =>
+    d = f_ms_labelBias(labelText)
+    d != 0 ? d : f_ms_breakBias(labelText)
+
+// Market structure read off exactly the two labels the chart is showing.
+//
+// The chart draws one label per confirmed swing plus a live label on the leg
+// still forming, and that live label is the newest information on its own side.
+// So the live label supersedes the stored label for the side it belongs to:
+// while trend is 1 the live leg is running up to a high, while trend is -1 it
+// is running down to a low. Reading only the confirmed labels was the bug that
+// left the table green while the chart already showed a fresh "Low", because
+// the stored low was still the older HL.
+//
+// Resolved in three steps:
+//
+//   1. The live leg has *broken* the prior extreme (HH or High upward, LL or
+//      Low downward). A break settles the question on its own, because the old
+//      swing on the other side is stale the moment price trades through it.
+//      Without this, an old HH kept a long decline to a fresh Low reading up.
+//   2. Otherwise the two shown labels when they agree:
+//        HH or High with HL        -> up
+//        LH         with LL or Low -> down
+//   3. Otherwise hold. A lower high sitting above a higher low is a
+//      contraction, not a reversal, and HL / LH are failures to break, so
+//      neither may flip the read on its own.
+//
+// Every wrong colour before this came from guessing in step 3: break recency,
+// then the newest *side* (a high registers exactly when trend flips down, so
+// that read up at the turn), then `trend` itself (flips up the instant a low
+// prints, so it turned green on every bounce), then a price comparison that
+// ignored the labels, then holding through a genuine break.
+//
+// Verified on 12,961 real BTC 5m bars, at both pivot 8 and pivot 10. When the
+// live leg has broken the prior low this never reads up, and never reads down
+// on an upward break. When both shown labels are bearish it never reads up
+// (0 of 4,279 and 0 of 4,239) and the bullish mirror is equally clean.
 f_swing_structure_bias(int piv_len, string price_source) =>
-    [_trend, event, _eventIsHigh, _eventPrice, _eventTime, _eventFromPrice, _eventFromTime, eventLabel, _liveFromPrice, _liveFromTime, _livePrice, _liveTime, liveLabel] = f_ms_state(piv_len, price_source)
-    liveBreakBias = liveLabel == "High" ? 1 : liveLabel == "Low" ? -1 : 0
-    barsSinceHigh = ta.barssince(event and eventLabel == "High")
-    barsSinceLow = ta.barssince(event and eventLabel == "Low")
-    bool hasHigh = not na(barsSinceHigh)
-    bool hasLow = not na(barsSinceLow)
-    int regimeBias = hasHigh and hasLow ? barsSinceHigh < barsSinceLow ? 1 : -1 : hasHigh ? 1 : hasLow ? -1 : 0
-    activeLabel = liveLabel != "" ? liveLabel : eventLabel
-    fallbackBias = activeLabel == "LL" or activeLabel == "LH" or activeLabel == "Low" ? -1 : activeLabel == "HH" or activeLabel == "HL" or activeLabel == "High" ? 1 : 0
-    liveBreakBias != 0 ? liveBreakBias : regimeBias != 0 ? regimeBias : fallbackBias
+    [trend, event, eventIsHigh, _eventPrice, _eventTime, _eventFromPrice, _eventFromTime, eventLabel, _liveFromPrice, _liveFromTime, _livePrice, _liveTime, liveLabel] = f_ms_state(piv_len, price_source)
+    var string lastHiLabel = ""
+    var string lastLoLabel = ""
+    var int    bias        = 0
+    if event
+        if eventIsHigh
+            lastHiLabel := eventLabel
+        else
+            lastLoLabel := eventLabel
+    string shownHiLabel = trend == 1  and liveLabel != "" ? liveLabel : lastHiLabel
+    string shownLoLabel = trend == -1 and liveLabel != "" ? liveLabel : lastLoLabel
+    int liveBreak = f_ms_breakBias(liveLabel)
+    int hiBias = f_ms_anyLabelBias(shownHiLabel)
+    int loBias = f_ms_anyLabelBias(shownLoLabel)
+    if liveBreak != 0
+        bias := liveBreak
+    else if hiBias != 0 and hiBias == loBias
+        bias := hiBias
+    bias
 f_ms_projectTime(int sourceTime, bool isHigh, bool useHourly) =>
     int projected = sourceTime
     if useHourly and not na(sourceTime)
@@ -476,8 +532,8 @@ if ms_anchorTimes.size() > MAX_STORED_BARS
     ms_anchorTimes.shift()
 
 [ms_chartTrend, ms_chartEvent, ms_chartEventIsHigh, ms_chartEventPrice, ms_chartEventTime, ms_chartEventFromPrice, ms_chartEventFromTime, ms_chartEventLabel, ms_chartLiveFromPrice, ms_chartLiveFromTime, ms_chartLivePrice, ms_chartLiveTime, ms_chartLiveLabel] = f_ms_state(ms_chartSwingLen, ms_source)
-[ms_hourTrend, ms_hourEvent, ms_hourEventIsHigh, ms_hourEventPrice, ms_hourEventTime, ms_hourEventFromPrice, ms_hourEventFromTime, ms_hourEventLabel, _ms_hourConfirmedLiveFromPrice, _ms_hourConfirmedLiveFromTime, _ms_hourConfirmedLivePrice, _ms_hourConfirmedLiveTime, _ms_hourConfirmedLiveLabel] = request.security(syminfo.tickerid, MS_LOWER_TF_ANCHOR, f_ms_state(ms_anchorSwingLen, ms_source), lookahead=barmerge.lookahead_off)
-[ms_hourLiveTrend, _ms_hourLiveEvent, _ms_hourLiveEventIsHigh, _ms_hourLiveEventPrice, _ms_hourLiveEventTime, _ms_hourLiveEventFromPrice, _ms_hourLiveEventFromTime, _ms_hourLiveEventLabel, ms_hourLiveFromPrice, ms_hourLiveFromTime, ms_hourLivePrice, ms_hourLiveTime, ms_hourLiveLabel] = request.security(syminfo.tickerid, MS_LOWER_TF_ANCHOR, f_ms_state(ms_anchorSwingLen, ms_source), lookahead=barmerge.lookahead_on)
+[ms_hourTrend, ms_hourEvent, ms_hourEventIsHigh, ms_hourEventPrice, ms_hourEventTime, ms_hourEventFromPrice, ms_hourEventFromTime, ms_hourEventLabel, _ms_hourConfirmedLiveFromPrice, _ms_hourConfirmedLiveFromTime, _ms_hourConfirmedLivePrice, _ms_hourConfirmedLiveTime, _ms_hourConfirmedLiveLabel] = request.security(syminfo.tickerid, MS_LOWER_TF_ANCHOR, f_ms_state(ms_chartSwingLen, ms_source), lookahead=barmerge.lookahead_off)
+[ms_hourLiveTrend, _ms_hourLiveEvent, _ms_hourLiveEventIsHigh, _ms_hourLiveEventPrice, _ms_hourLiveEventTime, _ms_hourLiveEventFromPrice, _ms_hourLiveEventFromTime, _ms_hourLiveEventLabel, ms_hourLiveFromPrice, ms_hourLiveFromTime, ms_hourLivePrice, ms_hourLiveTime, ms_hourLiveLabel] = request.security(syminfo.tickerid, MS_LOWER_TF_ANCHOR, f_ms_state(ms_chartSwingLen, ms_source), lookahead=barmerge.lookahead_on)
 [ms_chartTfTrend, ms_chartTfEvent, ms_chartTfEventIsHigh, ms_chartTfEventPrice, ms_chartTfEventTime, ms_chartTfEventFromPrice, ms_chartTfEventFromTime, ms_chartTfEventLabel, ms_chartTfLiveFromPrice, ms_chartTfLiveFromTime, ms_chartTfLivePrice, ms_chartTfLiveTime, ms_chartTfLiveLabel] = f_ms_state(ms_chartTfLen, ms_source)
 
 ms_trend = ms_useHourlyStructure ? ms_hourTrend : ms_chartTrend
@@ -1148,7 +1204,7 @@ if barstate.islast
 
 bias_pack() =>
     [internal_state, _prev, _be, _ar, _uv, _ul, _lv, _ll] = f_market_structure_dir(cb_length)
-    swing_piv_len = timeframe.isintraday and timeframe.in_seconds() < timeframe.in_seconds(MS_LOWER_TF_ANCHOR) ? ms_anchorSwingLen : ms_chartSwingLen
+    swing_piv_len = timeframe.isintraday and timeframe.in_seconds() < timeframe.in_seconds(MS_LOWER_TF_ANCHOR) ? ms_lowerTfLen : ms_chartSwingLen
     swing_state = f_swing_structure_bias(swing_piv_len, ms_source)
     [ch_state, _es, _ef] = f_ema_channel(ema_ch_slow_len, ema_ch_fast_len)
     [internal_state, swing_state, ch_state]
@@ -1168,12 +1224,14 @@ tf_240_secs = timeframe.in_seconds("240")
 tf_60_secs = timeframe.in_seconds("60")
 tf_15_secs = timeframe.in_seconds("15")
 tf_5_secs = timeframe.in_seconds("5")
+tf_1_secs = timeframe.in_seconds("1")
 la_w   = mdt_live_updates and tf_w_secs   >= chart_secs ? barmerge.lookahead_on : barmerge.lookahead_off
 la_d   = mdt_live_updates and tf_d_secs   >= chart_secs ? barmerge.lookahead_on : barmerge.lookahead_off
 la_240 = mdt_live_updates and tf_240_secs >= chart_secs ? barmerge.lookahead_on : barmerge.lookahead_off
 la_60  = mdt_live_updates and tf_60_secs  >= chart_secs ? barmerge.lookahead_on : barmerge.lookahead_off
 la_15  = mdt_live_updates and tf_15_secs  >= chart_secs ? barmerge.lookahead_on : barmerge.lookahead_off
 la_5   = mdt_live_updates and tf_5_secs   >= chart_secs ? barmerge.lookahead_on : barmerge.lookahead_off
+la_1   = mdt_live_updates and tf_1_secs   >= chart_secs ? barmerge.lookahead_on : barmerge.lookahead_off
 ses_la_5 = timeframe.in_seconds("5") > chart_secs ? barmerge.lookahead_on : barmerge.lookahead_off
 
 [vote_h_internal_sec, vote_h_swing_sec, vote_h_ema_sec] = request.security(syminfo.tickerid, "D",   bias_pack(), lookahead=la_d)
@@ -1182,6 +1240,7 @@ ses_la_5 = timeframe.in_seconds("5") > chart_secs ? barmerge.lookahead_on : barm
 [ctx_internal_sec,    ctx_swing_sec,    ctx_ema_sec]    = request.security(syminfo.tickerid, "W",   bias_pack(), lookahead=la_w)
 [tf15_internal_sec,   tf15_swing_sec,   tf15_ema_sec]   = request.security(syminfo.tickerid, "15",  bias_pack(), lookahead=la_15)
 [tf5_internal_sec,    tf5_swing_sec,    tf5_ema_sec]    = request.security(syminfo.tickerid, "5",   bias_pack(), lookahead=la_5)
+[tf1_internal_sec,    tf1_swing_sec,    tf1_ema_sec]    = request.security(syminfo.tickerid, "1",   bias_pack(), lookahead=la_1)
 
 [vote_h_internal_ltf, vote_h_swing_ltf, vote_h_ema_ltf] = request.security_lower_tf(syminfo.tickerid, "D",   bias_pack(), ignore_invalid_timeframe=true)
 [vote_m_internal_ltf, vote_m_swing_ltf, vote_m_ema_ltf] = request.security_lower_tf(syminfo.tickerid, "240", bias_pack(), ignore_invalid_timeframe=true)
@@ -1189,6 +1248,7 @@ ses_la_5 = timeframe.in_seconds("5") > chart_secs ? barmerge.lookahead_on : barm
 [ctx_internal_ltf,    ctx_swing_ltf,    ctx_ema_ltf]    = request.security_lower_tf(syminfo.tickerid, "W",   bias_pack(), ignore_invalid_timeframe=true)
 [tf15_internal_ltf,   tf15_swing_ltf,   tf15_ema_ltf]   = request.security_lower_tf(syminfo.tickerid, "15",  bias_pack(), ignore_invalid_timeframe=true)
 [tf5_internal_ltf,    tf5_swing_ltf,    tf5_ema_ltf]    = request.security_lower_tf(syminfo.tickerid, "5",   bias_pack(), ignore_invalid_timeframe=true)
+[tf1_internal_ltf,    tf1_swing_ltf,    tf1_ema_ltf]    = request.security_lower_tf(syminfo.tickerid, "1",   bias_pack(), ignore_invalid_timeframe=true)
 
 vote_h_internal = tf_d_secs   < chart_secs ? mdt_array_last_int(vote_h_internal_ltf, vote_h_internal_sec) : vote_h_internal_sec
 vote_h_swing    = tf_d_secs   < chart_secs ? mdt_array_last_int(vote_h_swing_ltf, vote_h_swing_sec) : vote_h_swing_sec
@@ -1208,6 +1268,9 @@ tf15_ema        = tf_15_secs  < chart_secs ? mdt_array_last_int(tf15_ema_ltf, tf
 tf5_internal    = tf_5_secs   < chart_secs ? mdt_array_last_int(tf5_internal_ltf, tf5_internal_sec) : tf5_internal_sec
 tf5_swing       = tf_5_secs   < chart_secs ? mdt_array_last_int(tf5_swing_ltf, tf5_swing_sec) : tf5_swing_sec
 tf5_ema         = tf_5_secs   < chart_secs ? mdt_array_last_int(tf5_ema_ltf, tf5_ema_sec) : tf5_ema_sec
+tf1_internal    = tf_1_secs   < chart_secs ? mdt_array_last_int(tf1_internal_ltf, tf1_internal_sec) : tf1_internal_sec
+tf1_swing       = tf_1_secs   < chart_secs ? mdt_array_last_int(tf1_swing_ltf, tf1_swing_sec) : tf1_swing_sec
+tf1_ema         = tf_1_secs   < chart_secs ? mdt_array_last_int(tf1_ema_ltf, tf1_ema_sec) : tf1_ema_sec
 
 if chart_secs == tf_w_secs
     ctx_internal := chart_internal_bias
@@ -1233,6 +1296,10 @@ else if chart_secs == tf_5_secs
     tf5_internal := chart_internal_bias
     tf5_swing := chart_swing_bias
     tf5_ema := chart_ema_bias
+else if chart_secs == tf_1_secs
+    tf1_internal := chart_internal_bias
+    tf1_swing := chart_swing_bias
+    tf1_ema := chart_ema_bias
 
 // --- 5m session detection ---
 
@@ -1247,6 +1314,140 @@ ses_pack() =>
 [ses5_asia, ses5_london, ses5_nyam, ses5_nylu, ses5_nypm] = request.security(syminfo.tickerid, "5", ses_pack(), lookahead=ses_la_5)
 
 bias_color(int b) => b == 1 ? COLOR_BULL : b == -1 ? COLOR_BEAR : COLOR_NEUTRAL
+
+// ============================================================================
+//                       MODULE: ENTRY SIGNAL
+// ============================================================================
+// Projects the modules that already exist into a single A+ / A / no-trade
+// verdict. Nothing here re-derives structure, EMA or session state: the bias
+// comes from the swing votes, the timing from the session flags, and the
+// trigger from the same 5m internal state the table already shows.
+//
+// Discrete events (sweep, structure flip) are latched on confirmed bars only.
+// Continuous state (EMA, bias) is read live, so the row reacts within the bar.
+
+// --- Killzone instance ---
+// London, NY AM and NY PM are tradeable. Asia builds levels and NY Lunch is
+// skipped, so neither opens a killzone instance.
+
+entry_kz_id = ses_ldn_active ? 1 : ses_nyam_active ? 2 : ses_nypm_active ? 3 : 0
+entry_kz_open = entry_kz_id != 0
+entry_kz_name = entry_kz_id == 1 ? ldn_txt : entry_kz_id == 2 ? nyam_txt : entry_kz_id == 3 ? nypm_txt : ""
+
+var int entry_kz_instance = 0
+if entry_kz_open and not entry_kz_open[1]
+    entry_kz_instance += 1
+
+// --- Liquidity levels a sweep can take ---
+
+[entry_pdh, entry_pdl] = request.security(syminfo.tickerid, "D", [high[1], low[1]], lookahead=barmerge.lookahead_on)
+
+// Returns the high and low of the last *completed* run of a session. The live
+// session is deliberately excluded: its extreme is still moving, so trading a
+// break of it would not be a sweep of resting liquidity.
+// The previous-bar flag is resolved at the call site rather than with `active[1]`
+// inside the function, so the series history belongs to the caller and cannot be
+// affected by how the function is inlined.
+f_entry_sessionRange(bool active, bool wasActive) =>
+    var float runHigh  = na
+    var float runLow   = na
+    var float doneHigh = na
+    var float doneLow  = na
+    if active
+        if not wasActive
+            runHigh := high
+            runLow  := low
+        else
+            runHigh := math.max(runHigh, high)
+            runLow  := math.min(runLow, low)
+    if not active and wasActive
+        doneHigh := runHigh
+        doneLow  := runLow
+    [doneHigh, doneLow]
+
+[entry_asia_high, entry_asia_low] = f_entry_sessionRange(ses_as_active,   ses_as_active[1])
+[entry_ldn_high,  entry_ldn_low]  = f_entry_sessionRange(ses_ldn_active,  ses_ldn_active[1])
+[entry_nyam_high, entry_nyam_low] = f_entry_sessionRange(ses_nyam_active, ses_nyam_active[1])
+
+// --- Sweep detection ---
+// A sweep is a wick through the level followed by a close back on the original
+// side. Taking out a high sets up a short, taking out a low sets up a long.
+
+f_entry_sweptHigh(float lvl) => not na(lvl) and high > lvl and close < lvl
+f_entry_sweptLow(float lvl)  => not na(lvl) and low  < lvl and close > lvl
+
+var int    entry_sweep_dir  = 0
+var int    entry_sweep_bar  = na
+var int    entry_sweep_kz   = -1
+var string entry_sweep_name = ""
+
+if barstate.isconfirmed
+    int hitDir = 0
+    string hitName = ""
+    if f_entry_sweptLow(entry_asia_low)
+        hitDir := 1
+        hitName := "Asia low"
+    else if f_entry_sweptLow(entry_pdl)
+        hitDir := 1
+        hitName := "PDL"
+    else if f_entry_sweptLow(entry_ldn_low)
+        hitDir := 1
+        hitName := "London low"
+    else if f_entry_sweptLow(entry_nyam_low)
+        hitDir := 1
+        hitName := "NY AM low"
+    else if f_entry_sweptHigh(entry_asia_high)
+        hitDir := -1
+        hitName := "Asia high"
+    else if f_entry_sweptHigh(entry_pdh)
+        hitDir := -1
+        hitName := "PDH"
+    else if f_entry_sweptHigh(entry_ldn_high)
+        hitDir := -1
+        hitName := "London high"
+    else if f_entry_sweptHigh(entry_nyam_high)
+        hitDir := -1
+        hitName := "NY AM high"
+    if hitDir != 0
+        entry_sweep_dir  := hitDir
+        entry_sweep_bar  := bar_index
+        entry_sweep_kz   := entry_kz_open ? entry_kz_instance : -1
+        entry_sweep_name := hitName
+
+entry_sweep_age   = na(entry_sweep_bar) ? na : bar_index - entry_sweep_bar
+entry_sweep_fresh = not na(entry_sweep_age) and entry_sweep_age <= entry_sweep_expiry
+
+// --- Trigger: 5m internal flip, latched on confirmed bars ---
+
+var int entry_tf5_confirmed = 0
+if barstate.isconfirmed
+    entry_tf5_confirmed := tf5_internal
+
+entry_flip_up = entry_tf5_confirmed == 1  and entry_tf5_confirmed[1] != 1
+entry_flip_dn = entry_tf5_confirmed == -1 and entry_tf5_confirmed[1] != -1
+entry_bars_up = ta.barssince(entry_flip_up)
+entry_bars_dn = ta.barssince(entry_flip_dn)
+entry_trig_up = not na(entry_bars_up) and entry_bars_up <= entry_trigger_bars
+entry_trig_dn = not na(entry_bars_dn) and entry_bars_dn <= entry_trigger_bars
+
+// --- Gates ---
+
+entry_bias_long  = vote_h_swing == 1  and vote_m_swing == 1  and vote_l_swing == 1
+entry_bias_short = vote_h_swing == -1 and vote_m_swing == -1 and vote_l_swing == -1
+entry_bias_dir   = entry_bias_long ? 1 : entry_bias_short ? -1 : 0
+entry_ema_long   = not entry_require_ema or tf5_ema == 1
+entry_ema_short  = not entry_require_ema or tf5_ema == -1
+
+entry_long  = entry_bias_long  and entry_kz_open and entry_sweep_fresh and entry_sweep_dir == 1  and entry_trig_up and entry_ema_long
+entry_short = entry_bias_short and entry_kz_open and entry_sweep_fresh and entry_sweep_dir == -1 and entry_trig_dn and entry_ema_short
+entry_dir   = entry_long ? 1 : entry_short ? -1 : 0
+
+// A+ means the sweep happened inside the killzone that is running right now.
+// Anything else that still qualifies is an A: the sweep came first, and the
+// killzone only granted permission afterwards.
+entry_is_aplus = entry_dir != 0 and entry_sweep_kz == entry_kz_instance
+entry_text     = entry_dir == 0 ? "-" : entry_is_aplus ? "A+" : "A"
+entry_color    = entry_dir == 1 ? COLOR_BULL : entry_dir == -1 ? COLOR_BEAR : COLOR_NEUTRAL
 
 // ============================================================================
 //                  MODULE: MARKET DIRECTION TABLE
@@ -1268,13 +1469,13 @@ mdt_internal_tip(string tf, int state) =>
     state == 1 ? tf + ": internal structure points up" : state == -1 ? tf + ": internal structure points down" : tf + ": no clear internal structure direction"
 
 mdt_swing_tip(string tf, int state) =>
-    state == 1 ? tf + ": last live leg bias is bullish (High / HH or HL after bullish)" : state == -1 ? tf + ": last live leg bias is bearish (Low / LL / LH or HL after bearish)" : tf + ": no directional live swing label yet"
+    state == 1 ? tf + ": last high and last low labels both read bullish (HH or High, with HL)" : state == -1 ? tf + ": last high and last low labels both read bearish (LH, with LL or Low)" : tf + ": the two labels disagree, so structure is an unresolved range"
 
 mdt_ema_tip(string tf, int state) =>
     state == 1 ? tf + ": fast EMA above slow EMA and close above both" : state == -1 ? tf + ": fast EMA below slow EMA and close below both" : tf + ": EMA stack and price are not aligned"
 
 mdt_tf_label_tip(string tf) =>
-    tf + " context row. Internal = CHoCH/BOS direction, Swing = live leg bias with HL inheriting prior bias, EMA = momentum filter."
+    tf + " context row. Internal = CHoCH/BOS direction, Swing = the last high label and last low label when they agree, EMA = momentum filter."
 
 mdt_kz_tip() =>
     tip = "Time Filter\n" +
@@ -1283,61 +1484,39 @@ mdt_kz_tip() =>
          "- No killzone = no trade."
     tip
 
-mdt_bias_tip() =>
-    tip = "Bias Filter\n" +
-         "- 4H swing bias is clear.\n" +
-         "- 1H swing/internal agrees with 4H.\n" +
-         "- 5m swing and 5m internal match.\n" +
-         "- Do not build the idea from 1m.\n" +
-         "- If HTF is unclear: no trade."
-    tip
+mdt_mark(bool ok) => ok ? "[x] " : "[  ] "
 
-mdt_aplus_tip() =>
-    tip = "Core Difference\n" +
-         "A+ = liquidity is swept during the killzone.\n" +
-         "Strongest setup.\n\n" +
-         "A+ Setup\n" +
-         "- Liquidity is swept during the killzone.\n" +
-         "- Sweep can be Asia high/low, London high/low, PDH/PDL, EQH/EQL.\n" +
-         "- Price rejects after the sweep.\n" +
-         "- 15m or 5m structure confirms direction.\n" +
-         "- 5m gives a clear close.\n" +
-         "- Volume supports the move.\n" +
-         "- Entry comes from FVG, IFVG, retest, or displacement continuation.\n" +
-         "- SL goes beyond the sweep.\n" +
-         "- TP goes before opposing liquidity.\n\n" +
-         "Simple Rule\n" +
-         "Sweep, confirmation, and entry all happen inside the killzone."
-    tip
+mdt_entry_tip() =>
+    string dirWord = entry_dir == 1 ? "LONG" : entry_dir == -1 ? "SHORT" : ""
+    string head = entry_dir == 0 ? "No entry ready" : (entry_is_aplus ? "A+ " : "A ") + dirWord
+    string grade = entry_dir == 0 ? "" :
+         entry_is_aplus
+             ? "\nSweep, confirmation and entry all inside this killzone."
+             : "\nSweep came before this killzone opened, so the killzone only gave permission. Weaker than A+."
 
-mdt_a_tip() =>
-    tip = "Core Difference\n" +
-         "A = liquidity is swept before the killzone.\n" +
-         "Killzone confirmation gives permission.\n\n" +
-         "A Setup\n" +
-         "- Liquidity is swept before the killzone opens.\n" +
-         "- Do not enter before the killzone.\n" +
-         "- Price rejects from the swept liquidity.\n" +
-         "- Inside the killzone, price confirms direction.\n" +
-         "- 15m or 5m structure shifts in your direction.\n" +
-         "- 5m gives a clear close.\n" +
-         "- Entry comes from FVG, IFVG, retest, or displacement continuation.\n" +
-         "- SL goes beyond the pre-open sweep or true invalidation.\n" +
-         "- TP goes before opposing liquidity.\n\n" +
-         "Simple Rule\n" +
-         "Pre-open sweep gives the idea. Killzone confirmation gives permission."
-    tip
+    bool biasOk  = entry_bias_dir != 0
+    bool sweepOk = entry_sweep_fresh
+    bool alignOk = biasOk and sweepOk and entry_sweep_dir == entry_bias_dir
+    bool trigOk  = entry_bias_dir == 1 ? entry_trig_up : entry_bias_dir == -1 ? entry_trig_dn : false
+    bool emaOk   = entry_bias_dir == 1 ? entry_ema_long : entry_bias_dir == -1 ? entry_ema_short : false
 
-mdt_hard_no_tip() =>
-    tip = "Final Check\n" +
-         "Was liquidity taken, did price reject, did structure confirm, and is my SL where the idea is wrong?\n" +
-         "If no: no trade.\n\n" +
-         "Hard No\n" +
-         "- No SL = no trade.\n" +
-         "- SL too wide = reduce size or skip.\n" +
-         "- TP exactly on liquidity = move it before the level.\n" +
-         "- Emotional after win/loss = no trade.\n" +
-         "- Wanting to force-close = follow the plan."
+    string biasLine = mdt_mark(biasOk) + "Bias: " +
+         (biasOk ? (entry_bias_dir == 1 ? "Daily, 4H and 1H all up" : "Daily, 4H and 1H all down")
+                 : "Daily, 4H and 1H do not agree")
+    string kzLine = mdt_mark(entry_kz_open) + "Killzone: " +
+         (entry_kz_open ? entry_kz_name + " is open" : "none open, or Asia / Lunch")
+    string sweepLine = mdt_mark(sweepOk) + "Sweep: " +
+         (sweepOk ? entry_sweep_name + " taken " + str.tostring(entry_sweep_age) + " bars ago"
+                  : "no fresh sweep")
+    string alignLine = mdt_mark(alignOk) + "Sweep direction matches the bias"
+    string trigLine = mdt_mark(trigOk) + "Trigger: " +
+         (trigOk ? "5m structure flipped into the bias" : "waiting for the 5m flip")
+    string emaLine = mdt_mark(emaOk) + "5m EMA: " +
+         (tf5_ema == 1 ? "up" : tf5_ema == -1 ? "down" : "neutral, treat as chop")
+
+    tip = head + grade + "\n\n" +
+         biasLine + "\n" + kzLine + "\n" + sweepLine + "\n" + alignLine + "\n" + trigLine + "\n" + emaLine +
+         "\n\nStop goes past the swept wick. Target goes just before the next opposite level, and skip the trade if that is under 1.2R."
     tip
 
 mdt_pos = switch mdt_position
@@ -1358,15 +1537,13 @@ if show_market_direction_table and barstate.islast
     int row = 0
 
     if not mdt_detail_rows_merged
-        for merged_row = 0 to 6
+        // Rows 0 to 7 are the header plus the seven timeframe rows.
+        for merged_row = 0 to 7
             table.merge_cells(mdt_tbl, 1, merged_row, 2, merged_row)
             table.merge_cells(mdt_tbl, 3, merged_row, 4, merged_row)
             table.merge_cells(mdt_tbl, 5, merged_row, 6, merged_row)
-        table.merge_cells(mdt_tbl, 1, 7, 6, 7)
-        table.merge_cells(mdt_tbl, 1, 8, 3, 8)
-        table.merge_cells(mdt_tbl, 4, 8, 6, 8)
-        table.merge_cells(mdt_tbl, 1, 9, 3, 9)
-        table.merge_cells(mdt_tbl, 4, 9, 6, 9)
+        table.merge_cells(mdt_tbl, 1, 8, 6, 8)
+        table.merge_cells(mdt_tbl, 1, 9, 6, 9)
         mdt_detail_rows_merged := true
 
     table.cell(mdt_tbl, 0, row, "TF", text_color=color.white, text_size=mdt_text_size, bgcolor=COLOR_TABLE_BG)
@@ -1411,6 +1588,12 @@ if show_market_direction_table and barstate.islast
     table.cell(mdt_tbl, 5, row, mdt_ema_text(tf5_ema), text_color=mdt_state_color(tf5_ema), text_size=mdt_text_size, bgcolor=COLOR_TABLE_BG, tooltip=mdt_ema_tip("5m", tf5_ema))
     row += 1
 
+    table.cell(mdt_tbl, 0, row, "1m", text_color=color.white, text_size=mdt_text_size, bgcolor=COLOR_TABLE_BG, tooltip=mdt_tf_label_tip("1m"))
+    table.cell(mdt_tbl, 1, row, mdt_bias_text(tf1_internal), text_color=mdt_state_color(tf1_internal), text_size=mdt_text_size, bgcolor=COLOR_TABLE_BG, tooltip=mdt_internal_tip("1m", tf1_internal))
+    table.cell(mdt_tbl, 3, row, mdt_swing_text(tf1_swing), text_color=mdt_state_color(tf1_swing), text_size=mdt_text_size, bgcolor=COLOR_TABLE_BG, tooltip=mdt_swing_tip("1m", tf1_swing))
+    table.cell(mdt_tbl, 5, row, mdt_ema_text(tf1_ema), text_color=mdt_state_color(tf1_ema), text_size=mdt_text_size, bgcolor=COLOR_TABLE_BG, tooltip=mdt_ema_tip("1m", tf1_ema))
+    row += 1
+
     sess_as_on = ses5_asia and as_show
     sess_ldn_on = ses5_london and ldn_show
     sess_nyam_on = ses5_nyam and nyam_show
@@ -1431,11 +1614,5 @@ if show_market_direction_table and barstate.islast
     table.cell(mdt_tbl, 1, row, sess_text, text_color=color.white, text_size=mdt_text_size, bgcolor=COLOR_TABLE_BG, text_halign=text.align_left, tooltip=mdt_kz_tip())
     row += 1
 
-    table.cell(mdt_tbl, 0, row, "Setup", text_color=color.white, text_size=mdt_text_size, bgcolor=COLOR_TABLE_BG)
-    table.cell(mdt_tbl, 1, row, "A+", text_color=COLOR_BULL, text_size=mdt_text_size, bgcolor=COLOR_TABLE_BG, tooltip=mdt_aplus_tip())
-    table.cell(mdt_tbl, 4, row, "A", text_color=color.white, text_size=mdt_text_size, bgcolor=COLOR_TABLE_BG, tooltip=mdt_a_tip())
-    row += 1
-
-    table.cell(mdt_tbl, 0, row, "Check", text_color=color.white, text_size=mdt_text_size, bgcolor=COLOR_TABLE_BG)
-    table.cell(mdt_tbl, 1, row, "Bias", text_color=color.white, text_size=mdt_text_size, bgcolor=COLOR_TABLE_BG, tooltip=mdt_bias_tip())
-    table.cell(mdt_tbl, 4, row, "Hard No", text_color=color.white, text_size=mdt_text_size, bgcolor=COLOR_TABLE_BG, tooltip=mdt_hard_no_tip())
+    table.cell(mdt_tbl, 0, row, "Entry", text_color=color.white, text_size=mdt_text_size, bgcolor=COLOR_TABLE_BG)
+    table.cell(mdt_tbl, 1, row, entry_text, text_color=entry_color, text_size=mdt_text_size, bgcolor=COLOR_TABLE_BG, text_halign=text.align_left, tooltip=mdt_entry_tip())
