@@ -3,7 +3,7 @@
 // ============================================================================
 // Author: Nabil Mediouni
 // Version: 1.0.0
-// Modules: Market Structure, HTF Candles, EMA Channel, Daily Levels,
+// Modules: Market Structure, EMA Channel, Daily Levels,
 //          Equal H/L, Sessions, Market Direction Table
 // ============================================================================
 
@@ -22,11 +22,6 @@ COLOR_TRANSPARENT = color.new(color.white, 100)
 COLOR_TABLE_BG    = #1e222d
 COLOR_TABLE_BORDER = #363a45
 COLOR_CONFLICT    = #f19579
-COLOR_TARGET_UP   = #06b690
-COLOR_TARGET_DOWN = #b67006
-COLOR_TARGET_HIT  = #16ac09
-COLOR_TARGET_FAIL = #db1e1e
-COLOR_TARGET_ENTRY = #1d80dd
 
 MAX_STORED_BARS      = 10000
 LEVELS_ATR_PERIOD    = 200
@@ -41,8 +36,6 @@ const string GR_STRUCTURE     = "01 - Market Structure"
 const string GR_LOWER_TF      = "02 - Structure Below 1H"
 const string GR_SWING         = "03 - Structure At/Above 1H"
 const string GR_SWING_STYLE   = "04 - Structure Style"
-const string GR_HTF_CANDLES   = "05 - HTF Candles"
-const string GR_HTF_STYLE     = "06 - HTF Candles Style"
 const string GR_CHOCH_BOS     = "07 - CHoCH / BOS"
 const string GR_DAILY_LEVELS  = "08 - Daily Levels"
 const string GR_EQUAL_LEVELS  = "09 - Equal Highs / Lows"
@@ -55,18 +48,15 @@ const string GR_NY_LUNCH      = "16 - Session: New York Lunch"
 const string GR_NY_PM         = "17 - Session: New York PM"
 const string GR_SESS_STYLE    = "18 - Sessions Style"
 const string GR_MDT           = "19 - Market Direction Table"
-const string GR_TARGET_TREND  = "20 - Target Trend"
 const string GR_ENTRY         = "21 - Entry Signal"
 
 // --- Modules ---
 show_market_structure = input.bool(true, "Show Market Structure", group=GR_MODULES, tooltip="Draw the active structure paths and HH/HL/LH/LL labels.")
-show_htf_candles      = input.bool(false, "Show HTF Candles", group=GR_MODULES, tooltip="Draw selected higher-timeframe candles to the right of price.")
 show_choch_bos        = input.bool(true, "Show CHoCH / BOS", group=GR_MODULES, tooltip="Show confirmed structure break labels. CHoCH marks a character change; BOS marks continuation.")
 show_daily_levels     = input.bool(true, "Show Daily Levels", group=GR_MODULES, tooltip="Show previous 4H, daily and weekly levels, plus equal highs/lows.")
 show_channel          = input.bool(true, "Show EMA Channel", group=GR_MODULES, tooltip="Show the fast/slow EMA pair used as the trend gate.")
 show_sessions         = input.bool(true, "Show Sessions", group=GR_MODULES, tooltip="Show New York, London, and Asia session markers.")
 show_market_direction_table = input.bool(true, "Show Market Direction Table", group=GR_MODULES, tooltip="Show multi-timeframe structure direction, EMA trend, and active session.")
-show_target_trend     = input.bool(true, "Show Target Trend", group=GR_MODULES, tooltip="Show confirmed 1-hour ATR trend flips, target levels, stop level, and hit/fail labels on 1-hour and lower chart timeframes.")
 
 // --- Market Structure ---
 ms_source = input.string("Wick", "Pivot Source", options=["Wick", "Body"], group=GR_STRUCTURE, tooltip="Use candle wicks or candle bodies when finding structure pivots.")
@@ -89,28 +79,6 @@ ms_chartTfWidth = ms_lineWidth
 ms_chartTfStyle = "Dashed"
 ms_chartTfLabelSize = ms_labelSize
 ms_chartTfLabelColor = ms_lowerTfLabelColor
-
-// --- HTF Candles ---
-const int HTF_MAX_CANDLES = 10
-
-htf_candle_count = input.int(10, "Candles Per Timeframe", minval=1, maxval=HTF_MAX_CANDLES, group=GR_HTF_CANDLES)
-htf_c1_show = input.bool(true, "Show HTF 1", group=GR_HTF_CANDLES)
-htf_c1_tf   = input.timeframe("60", "HTF 1 Timeframe", group=GR_HTF_CANDLES)
-htf_c2_show = input.bool(false, "Show HTF 2", group=GR_HTF_CANDLES)
-htf_c2_tf   = input.timeframe("240", "HTF 2 Timeframe", group=GR_HTF_CANDLES)
-htf_c3_show = input.bool(false, "Show HTF 3", group=GR_HTF_CANDLES)
-htf_c3_tf   = input.timeframe("D", "HTF 3 Timeframe", group=GR_HTF_CANDLES)
-htf_c4_show = input.bool(false, "Show HTF 4", group=GR_HTF_CANDLES)
-htf_c4_tf   = input.timeframe("W", "HTF 4 Timeframe", group=GR_HTF_CANDLES)
-
-htf_candle_offset  = input.int(24, "Right Offset", minval=1, maxval=40, group=GR_HTF_STYLE)
-htf_candle_width   = input.int(4, "Candle Width", minval=2, maxval=8, group=GR_HTF_STYLE)
-htf_candle_spacing = input.int(3, "Candle Spacing", minval=1, maxval=3, group=GR_HTF_STYLE)
-htf_group_spacing  = input.int(10, "Timeframe Group Gap", minval=2, maxval=10, group=GR_HTF_STYLE)
-htf_bull_body      = input.color(color.new(#22ab94, 15), "Bullish Body Color", group=GR_HTF_STYLE)
-htf_bear_body      = input.color(color.new(#f7525f, 15), "Bearish Body Color", group=GR_HTF_STYLE)
-htf_wick_color     = input.color(#363a45, "Wick Color", group=GR_HTF_STYLE)
-htf_border_color   = input.color(#363a45, "Border Color", group=GR_HTF_STYLE)
 
 // --- CHoCH / BOS ---
 cb_length          = input.int(1, "Structure Break Sensitivity", minval=1, group=GR_CHOCH_BOS, tooltip="Lookback bars used to detect swing pivots for CHoCH and BOS labels.")
@@ -191,11 +159,6 @@ ses_fill_transp = input.int(95, "Session Fill Transparency", minval=0, maxval=10
 mdt_position = input.string("Top Right", "Table Position", options=["Top Right", "Top Left", "Bottom Right", "Bottom Left"], group=GR_MDT, tooltip="Where the market direction table appears on the chart.")
 mdt_size     = input.string("Small", "Table Text Size", options=["Tiny", "Small", "Normal"], group=GR_MDT, tooltip="Text size used inside the market direction table.")
 mdt_live_updates = input.bool(true, "Live Table Updates", group=GR_MDT, tooltip="Update table bias from developing candles. Faster, but values can change before candles close.")
-
-// --- Target Trend ---
-target_trend_len = input.int(10, "Trend Length", minval=1, group=GR_TARGET_TREND)
-target_trend_offset = input.int(0, "Set Targets", group=GR_TARGET_TREND)
-target_trend_extend_bars = input.int(20, "Line Extension Bars", minval=1, maxval=200, group=GR_TARGET_TREND)
 
 // --- Previous Period Levels (appended here to preserve existing input IDs) ---
 levels_show_4h      = input.bool(true, "Show Previous 4H High / Low", group=GR_DAILY_LEVELS, tooltip="Show previous 4-hour high and low levels. Visible on charts at or below the 1H timeframe.")
@@ -612,135 +575,6 @@ p_ema_fast = plot(show_channel ? ch_e_fast : na, title="EMA Fast", color=ema_ch_
 fill(p_ema_slow, p_ema_fast, color=show_channel ? color.new(color.gray, 88) : na, title="Channel Fill")
 
 // ============================================================================
-//                         MODULE: HTF CANDLES
-// ============================================================================
-
-// --- Types ---
-
-type htf_candle
-    float o
-    float h
-    float l
-    float c
-    box body
-    line wickUp
-    line wickDown
-
-// --- Variables ---
-
-var array<htf_candle> htf_c1_candles = array.new<htf_candle>()
-var array<htf_candle> htf_c2_candles = array.new<htf_candle>()
-var array<htf_candle> htf_c3_candles = array.new<htf_candle>()
-var array<htf_candle> htf_c4_candles = array.new<htf_candle>()
-
-// --- Functions ---
-
-f_htfValidTimeframe(string tf) =>
-    int chartSeconds = timeframe.in_seconds()
-    int htfSeconds = timeframe.in_seconds(tf)
-    htfSeconds >= timeframe.in_seconds("D") and htfSeconds > chartSeconds ? true : chartSeconds < htfSeconds and htfSeconds % chartSeconds == 0
-
-f_htfSetWidth(int candleCount) =>
-    candleCount * htf_candle_width + math.max(candleCount - 1, 0) * htf_candle_spacing
-
-f_deleteHtfCandle(htf_candle candle) =>
-    if not na(candle.body)
-        box.delete(candle.body)
-    if not na(candle.wickUp)
-        line.delete(candle.wickUp)
-    if not na(candle.wickDown)
-        line.delete(candle.wickDown)
-
-f_clearHtfSet(array<htf_candle> candles) =>
-    while array.size(candles) > 0
-        htf_candle candle = array.pop(candles)
-        f_deleteHtfCandle(candle)
-
-f_trimHtfSet(array<htf_candle> candles) =>
-    while array.size(candles) > htf_candle_count
-        htf_candle candle = array.pop(candles)
-        f_deleteHtfCandle(candle)
-
-f_updateHtfCandleVisual(htf_candle candle) =>
-    float bodyTop = math.max(candle.o, candle.c)
-    float bodyBottom = math.min(candle.o, candle.c)
-    color bodyColor = candle.c >= candle.o ? htf_bull_body : htf_bear_body
-    box.set_top(candle.body, bodyTop)
-    box.set_bottom(candle.body, bodyBottom)
-    box.set_bgcolor(candle.body, bodyColor)
-    box.set_border_color(candle.body, htf_border_color)
-    line.set_y1(candle.wickUp, candle.h)
-    line.set_y2(candle.wickUp, bodyTop)
-    line.set_color(candle.wickUp, htf_wick_color)
-    line.set_y1(candle.wickDown, bodyBottom)
-    line.set_y2(candle.wickDown, candle.l)
-    line.set_color(candle.wickDown, htf_wick_color)
-
-f_repositionHtfSet(array<htf_candle> candles, int offset) =>
-    int candleCount = array.size(candles)
-    if candleCount > 0
-        for displayIndex = 0 to candleCount - 1
-            int i = candleCount - displayIndex - 1
-            htf_candle candle = array.get(candles, i)
-            int left = bar_index + offset + displayIndex * (htf_candle_width + htf_candle_spacing)
-            int right = left + htf_candle_width
-            int center = int(math.round((left + right) * 0.5))
-            box.set_left(candle.body, left)
-            box.set_right(candle.body, right)
-            line.set_x1(candle.wickUp, center)
-            line.set_x2(candle.wickUp, center)
-            line.set_x1(candle.wickDown, center)
-            line.set_x2(candle.wickDown, center)
-            f_updateHtfCandleVisual(candle)
-
-f_monitorHtfSet(array<htf_candle> candles, bool enabled, string tf) =>
-    if enabled
-        int htfTime = time(tf)
-        bool isNewCandle = not na(htfTime) and (array.size(candles) == 0 or ta.change(htfTime) > 0)
-        if isNewCandle
-            color bodyColor = close >= open ? htf_bull_body : htf_bear_body
-            box body = box.new(bar_index, math.max(open, close), bar_index + htf_candle_width, math.min(open, close), xloc=xloc.bar_index, bgcolor=bodyColor, border_color=htf_border_color)
-            line wickUp = line.new(bar_index, high, bar_index, math.max(open, close), xloc=xloc.bar_index, color=htf_wick_color, width=1)
-            line wickDown = line.new(bar_index, math.min(open, close), bar_index, low, xloc=xloc.bar_index, color=htf_wick_color, width=1)
-            htf_candle candle = htf_candle.new(open, high, low, close, body, wickUp, wickDown)
-            array.unshift(candles, candle)
-        else if array.size(candles) > 0
-            htf_candle candle = array.get(candles, 0)
-            candle.h := math.max(candle.h, high)
-            candle.l := math.min(candle.l, low)
-            candle.c := close
-            array.set(candles, 0, candle)
-        f_trimHtfSet(candles)
-    else
-        f_clearHtfSet(candles)
-
-// --- Execution ---
-
-htf_c1_active = show_htf_candles and htf_c1_show and f_htfValidTimeframe(htf_c1_tf)
-htf_c2_active = show_htf_candles and htf_c2_show and f_htfValidTimeframe(htf_c2_tf)
-htf_c3_active = show_htf_candles and htf_c3_show and f_htfValidTimeframe(htf_c3_tf)
-htf_c4_active = show_htf_candles and htf_c4_show and f_htfValidTimeframe(htf_c4_tf)
-
-f_monitorHtfSet(htf_c1_candles, htf_c1_active, htf_c1_tf)
-f_monitorHtfSet(htf_c2_candles, htf_c2_active, htf_c2_tf)
-f_monitorHtfSet(htf_c3_candles, htf_c3_active, htf_c3_tf)
-f_monitorHtfSet(htf_c4_candles, htf_c4_active, htf_c4_tf)
-
-if barstate.islast
-    int htfOffset = htf_candle_offset
-    if htf_c1_active
-        f_repositionHtfSet(htf_c1_candles, htfOffset)
-        htfOffset += f_htfSetWidth(array.size(htf_c1_candles)) + htf_group_spacing
-    if htf_c2_active
-        f_repositionHtfSet(htf_c2_candles, htfOffset)
-        htfOffset += f_htfSetWidth(array.size(htf_c2_candles)) + htf_group_spacing
-    if htf_c3_active
-        f_repositionHtfSet(htf_c3_candles, htfOffset)
-        htfOffset += f_htfSetWidth(array.size(htf_c3_candles)) + htf_group_spacing
-    if htf_c4_active
-        f_repositionHtfSet(htf_c4_candles, htfOffset)
-
-// ============================================================================
 //                    MODULE: CHoCH / BOS (Market Structure)
 // ============================================================================
 
@@ -916,178 +750,6 @@ if ses_tf_ok
     ses_process(nyam_show, nyam_txt, ses_nyam_active, nyam_color, nyam_extend, nyam_fill, nyam_mid)
     ses_process(nylu_show, nylu_txt, ses_nylu_active, nylu_color, nylu_extend, nylu_fill, nylu_mid)
     ses_process(nypm_show, nypm_txt, ses_nypm_active, nypm_color, nypm_extend, nypm_fill, nypm_mid)
-
-// ============================================================================
-//                    MODULE: TARGET TREND
-// ============================================================================
-
-const string TT_TIMEFRAME = "60"
-const int TT_HOUR_MS = 60 * 60 * 1000
-
-// Process the previous 1H candle at the opening of the next one. Published
-// values therefore come only from closed candles and do not repaint.
-tt_snapshot_pack() =>
-    atr_value = ta.sma(ta.atr(200), 200) * 0.8
-    sma_high = ta.sma(high, target_trend_len) + atr_value
-    sma_low = ta.sma(low, target_trend_len) - atr_value
-    bull_cross = ta.crossover(close, sma_high)
-    bear_cross = ta.crossunder(close, sma_low)
-    confirmed_bull = bull_cross[1] and not na(atr_value[1])
-    confirmed_bear = bear_cross[1] and not na(atr_value[1])
-
-    var int trend = 0
-    var int event_time = na
-    var float stop_price = na
-    var float entry_price = na
-    var float target1_price = na
-    var float target2_price = na
-    var float target3_price = na
-    var bool stop_hit = false
-    var bool target1_hit = false
-    var bool target2_hit = false
-    var bool target3_hit = false
-
-    if confirmed_bull or confirmed_bear
-        trend := confirmed_bull ? 1 : -1
-        event_time := time[1]
-        entry_price := close[1]
-        stop_price := confirmed_bull ? sma_low[1] : sma_high[1]
-        dir_mult = confirmed_bull ? 1.0 : -1.0
-        target1_price := entry_price + atr_value[1] * (5 + target_trend_offset) * dir_mult
-        target2_price := entry_price + atr_value[1] * (10 + target_trend_offset * 2) * dir_mult
-        target3_price := entry_price + atr_value[1] * (15 + target_trend_offset * 3) * dir_mult
-        stop_hit := false
-        target1_hit := false
-        target2_hit := false
-        target3_hit := false
-    else if trend != 0 and not na(event_time) and time[1] > event_time
-        stop_hit := stop_hit or (high[1] >= stop_price and low[1] <= stop_price)
-        target1_hit := target1_hit or (high[1] >= target1_price and low[1] <= target1_price)
-        target2_hit := target2_hit or (high[1] >= target2_price and low[1] <= target2_price)
-        target3_hit := target3_hit or (high[1] >= target3_price and low[1] <= target3_price)
-
-    [trend, event_time, time, stop_price, entry_price, target1_price, target2_price, target3_price, stop_hit, target1_hit, target2_hit, target3_hit]
-
-tt_array_last_int(array<int> values, int fallback) =>
-    value_count = not na(values) ? values.size() : 0
-    value_count > 0 ? values.get(value_count - 1) : fallback
-
-tt_array_last_float(array<float> values, float fallback) =>
-    value_count = not na(values) ? values.size() : 0
-    value_count > 0 ? values.get(value_count - 1) : fallback
-
-tt_array_last_bool(array<bool> values, bool fallback) =>
-    value_count = not na(values) ? values.size() : 0
-    value_count > 0 ? values.get(value_count - 1) : fallback
-
-[tt_trend_sec, tt_event_time_sec, tt_asof_time_sec, tt_stop_sec, tt_entry_sec, tt_target1_sec, tt_target2_sec, tt_target3_sec, tt_stop_hit_sec, tt_target1_hit_sec, tt_target2_hit_sec, tt_target3_hit_sec] = request.security(syminfo.tickerid, TT_TIMEFRAME, tt_snapshot_pack(), lookahead=barmerge.lookahead_on)
-[tt_trend_ltf, tt_event_time_ltf, tt_asof_time_ltf, tt_stop_ltf, tt_entry_ltf, tt_target1_ltf, tt_target2_ltf, tt_target3_ltf, tt_stop_hit_ltf, tt_target1_hit_ltf, tt_target2_hit_ltf, tt_target3_hit_ltf] = request.security_lower_tf(syminfo.tickerid, TT_TIMEFRAME, tt_snapshot_pack(), ignore_invalid_timeframe=true)
-
-tt_use_lower_data = timeframe.in_seconds() > timeframe.in_seconds(TT_TIMEFRAME)
-tt_trend_state = tt_use_lower_data ? tt_array_last_int(tt_trend_ltf, tt_trend_sec) : tt_trend_sec
-tt_event_time = tt_use_lower_data ? tt_array_last_int(tt_event_time_ltf, tt_event_time_sec) : tt_event_time_sec
-tt_asof_time = tt_use_lower_data ? tt_array_last_int(tt_asof_time_ltf, tt_asof_time_sec) : tt_asof_time_sec
-tt_stop_price = tt_use_lower_data ? tt_array_last_float(tt_stop_ltf, tt_stop_sec) : tt_stop_sec
-tt_entry_price = tt_use_lower_data ? tt_array_last_float(tt_entry_ltf, tt_entry_sec) : tt_entry_sec
-tt_target1_price = tt_use_lower_data ? tt_array_last_float(tt_target1_ltf, tt_target1_sec) : tt_target1_sec
-tt_target2_price = tt_use_lower_data ? tt_array_last_float(tt_target2_ltf, tt_target2_sec) : tt_target2_sec
-tt_target3_price = tt_use_lower_data ? tt_array_last_float(tt_target3_ltf, tt_target3_sec) : tt_target3_sec
-tt_stop_hit = tt_use_lower_data ? tt_array_last_bool(tt_stop_hit_ltf, tt_stop_hit_sec) : tt_stop_hit_sec
-tt_target1_hit = tt_use_lower_data ? tt_array_last_bool(tt_target1_hit_ltf, tt_target1_hit_sec) : tt_target1_hit_sec
-tt_target2_hit = tt_use_lower_data ? tt_array_last_bool(tt_target2_hit_ltf, tt_target2_hit_sec) : tt_target2_hit_sec
-tt_target3_hit = tt_use_lower_data ? tt_array_last_bool(tt_target3_hit_ltf, tt_target3_hit_sec) : tt_target3_hit_sec
-tt_snapshot_ready = tt_trend_state != 0 and not na(tt_event_time) and not na(tt_asof_time) and not na(tt_stop_price) and not na(tt_entry_price)
-tt_right_time = tt_snapshot_ready ? tt_asof_time + target_trend_extend_bars * TT_HOUR_MS : na
-tt_hit_line_color = color.new(chart.fg_color, 80)
-tt_display_active = show_target_trend and timeframe.in_seconds() <= timeframe.in_seconds(TT_TIMEFRAME)
-
-var int tt_draw_event_time = na
-var line tt_stop_line = na
-var line tt_entry_line = na
-var line tt_target1_line = na
-var line tt_target2_line = na
-var line tt_target3_line = na
-var label tt_stop_label = na
-var label tt_entry_label = na
-var label tt_target1_label = na
-var label tt_target2_label = na
-var label tt_target3_label = na
-var linefill tt_risk_fill = na
-var linefill tt_reward_fill = na
-
-tt_new_snapshot = tt_display_active and tt_snapshot_ready and (na(tt_draw_event_time) or tt_draw_event_time != tt_event_time)
-tt_remove_snapshot = not tt_display_active or tt_new_snapshot
-
-if tt_remove_snapshot
-    line.delete(tt_stop_line)
-    line.delete(tt_entry_line)
-    line.delete(tt_target1_line)
-    line.delete(tt_target2_line)
-    line.delete(tt_target3_line)
-    label.delete(tt_stop_label)
-    label.delete(tt_entry_label)
-    label.delete(tt_target1_label)
-    label.delete(tt_target2_label)
-    label.delete(tt_target3_label)
-    linefill.delete(tt_risk_fill)
-    linefill.delete(tt_reward_fill)
-    tt_stop_line := na
-    tt_entry_line := na
-    tt_target1_line := na
-    tt_target2_line := na
-    tt_target3_line := na
-    tt_stop_label := na
-    tt_entry_label := na
-    tt_target1_label := na
-    tt_target2_label := na
-    tt_target3_label := na
-    tt_risk_fill := na
-    tt_reward_fill := na
-    tt_draw_event_time := na
-
-if tt_display_active and tt_snapshot_ready and na(tt_stop_line)
-    tt_stop_line := line.new(tt_event_time, tt_stop_price, tt_right_time, tt_stop_price, xloc=xloc.bar_time, color=COLOR_TARGET_FAIL)
-    tt_entry_line := line.new(tt_event_time, tt_entry_price, tt_right_time, tt_entry_price, xloc=xloc.bar_time, color=COLOR_TARGET_ENTRY)
-    tt_target1_line := line.new(tt_event_time, tt_target1_price, tt_right_time, tt_target1_price, xloc=xloc.bar_time, color=chart.fg_color)
-    tt_target2_line := line.new(tt_event_time, tt_target2_price, tt_right_time, tt_target2_price, xloc=xloc.bar_time, color=chart.fg_color)
-    tt_target3_line := line.new(tt_event_time, tt_target3_price, tt_right_time, tt_target3_price, xloc=xloc.bar_time, color=chart.fg_color)
-    tt_stop_label := label.new(tt_right_time, tt_stop_price, str.tostring(tt_stop_price, format.mintick), xloc=xloc.bar_time, color=chart.fg_color, textcolor=COLOR_TARGET_FAIL, style=label.style_label_left, size=size.small)
-    tt_entry_label := label.new(tt_right_time, tt_entry_price, "◉ " + str.tostring(tt_entry_price, format.mintick), xloc=xloc.bar_time, color=chart.fg_color, textcolor=COLOR_TARGET_ENTRY, style=label.style_label_left, size=size.small)
-    tt_target1_label := label.new(tt_right_time, tt_target1_price, "1 - " + str.tostring(tt_target1_price, format.mintick), xloc=xloc.bar_time, color=chart.fg_color, textcolor=chart.bg_color, style=label.style_label_left, size=size.small)
-    tt_target2_label := label.new(tt_right_time, tt_target2_price, "2 - " + str.tostring(tt_target2_price, format.mintick), xloc=xloc.bar_time, color=chart.fg_color, textcolor=chart.bg_color, style=label.style_label_left, size=size.small)
-    tt_target3_label := label.new(tt_right_time, tt_target3_price, "3 - " + str.tostring(tt_target3_price, format.mintick), xloc=xloc.bar_time, color=chart.fg_color, textcolor=chart.bg_color, style=label.style_label_left, size=size.small)
-    tt_risk_fill := linefill.new(tt_stop_line, tt_entry_line, color.new(COLOR_TARGET_DOWN, 95))
-    tt_reward_fill := linefill.new(tt_entry_line, tt_target3_line, color.new(COLOR_TARGET_UP, 95))
-    tt_draw_event_time := tt_event_time
-
-if tt_display_active and tt_snapshot_ready and not na(tt_stop_line)
-    line.set_x2(tt_stop_line, tt_right_time)
-    line.set_x2(tt_entry_line, tt_right_time)
-    line.set_x2(tt_target1_line, tt_right_time)
-    line.set_x2(tt_target2_line, tt_right_time)
-    line.set_x2(tt_target3_line, tt_right_time)
-    label.set_x(tt_stop_label, tt_right_time)
-    label.set_x(tt_entry_label, tt_right_time)
-    label.set_x(tt_target1_label, tt_right_time)
-    label.set_x(tt_target2_label, tt_right_time)
-    label.set_x(tt_target3_label, tt_right_time)
-    if tt_stop_hit
-        label.set_text(tt_stop_label, "  ✖  ")
-    if tt_target1_hit
-        label.set_text(tt_target1_label, "   ✔   ")
-        label.set_textcolor(tt_target1_label, COLOR_TARGET_HIT)
-        line.set_style(tt_target1_line, line.style_dashed)
-        line.set_color(tt_target1_line, tt_hit_line_color)
-    if tt_target2_hit
-        label.set_text(tt_target2_label, "   ✔   ")
-        label.set_textcolor(tt_target2_label, COLOR_TARGET_HIT)
-        line.set_style(tt_target2_line, line.style_dashed)
-        line.set_color(tt_target2_line, tt_hit_line_color)
-    if tt_target3_hit
-        label.set_text(tt_target3_label, "   ✔   ")
-        label.set_textcolor(tt_target3_label, COLOR_TARGET_HIT)
-        line.set_style(tt_target3_line, line.style_dashed)
-        line.set_color(tt_target3_line, tt_hit_line_color)
 
 // ============================================================================
 //                 MODULE: DAILY LEVELS & EQUAL H/L
@@ -1498,8 +1160,8 @@ entry_trigger_up_age = entry_use_lower_data ? mdt_array_last_int(entry_trigger_u
 entry_trigger_down_age = entry_use_lower_data ? mdt_array_last_int(entry_trigger_down_age_ltf, entry_trigger_down_age_sec) : entry_trigger_down_age_sec
 entry_ema_state = entry_use_lower_data ? mdt_array_last_int(entry_ema_state_ltf, entry_ema_state_sec) : entry_ema_state_sec
 
-// 4H and 1H define the setup direction. Daily, 1H Target Trend and 5m EMA
-// contribute quality points instead of blocking an otherwise valid entry.
+// 4H and 1H define the setup direction. Daily context and 5m EMA contribute
+// quality points instead of blocking an otherwise valid entry.
 entry_bias_long = vote_m_swing == 1 and vote_l_swing == 1
 entry_bias_short = vote_m_swing == -1 and vote_l_swing == -1
 entry_bias_dir = entry_bias_long ? 1 : entry_bias_short ? -1 : 0
@@ -1529,14 +1191,13 @@ entry_confirmed = entry_armed and entry_trigger_ready
 
 entry_same_kz = entry_confirmed and entry_sweep_kz >= 0 and entry_sweep_kz == entry_kz_instance
 entry_daily_ok = entry_confirmed and vote_h_swing == entry_bias_dir
-entry_target_ok = entry_confirmed and tt_trend_state == entry_bias_dir
 entry_ema_ok = entry_confirmed and (not entry_require_ema or entry_ema_state == entry_bias_dir)
-entry_score = (entry_same_kz ? 1 : 0) + (entry_daily_ok ? 1 : 0) + (entry_target_ok ? 1 : 0) + (entry_ema_ok ? 1 : 0)
-entry_grade = entry_score == 4 ? "A+" : entry_score >= 2 ? "A" : "B"
+entry_score = (entry_same_kz ? 1 : 0) + (entry_daily_ok ? 1 : 0) + (entry_ema_ok ? 1 : 0)
+entry_grade = entry_score == 3 ? "A+" : entry_score >= 2 ? "A" : "B"
 entry_arrow = entry_bias_dir == 1 ? "▲" : entry_bias_dir == -1 ? "▼" : ""
 entry_text = not entry_watch ? "-" : entry_confirmed ? entry_grade + " " + entry_arrow : entry_armed ? "ARMED " + entry_arrow : "WATCH " + entry_arrow
 entry_dir = entry_confirmed ? entry_bias_dir : 0
-entry_is_aplus = entry_confirmed and entry_score == 4
+entry_is_aplus = entry_confirmed and entry_score == 3
 entry_color = entry_bias_dir == 1 ? COLOR_BULL : entry_bias_dir == -1 ? COLOR_BEAR : COLOR_NEUTRAL
 
 // ============================================================================
@@ -1574,44 +1235,11 @@ mdt_kz_tip() =>
          "- No killzone = no trade."
     tip
 
-mdt_mark(bool ok) => ok ? "[x] " : "[  ] "
-
-mdt_entry_tip() =>
-    string dirWord = entry_bias_dir == 1 ? "LONG" : entry_bias_dir == -1 ? "SHORT" : ""
-    string head = "No setup: 4H and 1H swings disagree"
-    if entry_watch
-        head := entry_confirmed ? entry_grade + " " + dirWord : entry_armed ? "ARMED " + dirWord : "WATCH " + dirWord
-
-    bool biasOk = entry_bias_dir != 0
-    bool sweepOk = entry_sweep_fresh
-    bool triggerOk = entry_trigger_ready
-    bool sameKzOk = sweepOk and entry_sweep_kz >= 0 and entry_sweep_kz == entry_kz_instance
-    bool dailyOk = biasOk and vote_h_swing == entry_bias_dir
-    bool targetOk = biasOk and tt_trend_state == entry_bias_dir
-    bool emaOk = biasOk and (not entry_require_ema or entry_ema_state == entry_bias_dir)
-
-    string biasText = entry_bias_dir == 1 ? "4H and 1H swings point up" : entry_bias_dir == -1 ? "4H and 1H swings point down" : "4H and 1H do not agree"
-    string biasLine = mdt_mark(biasOk) + "Bias: " + biasText
-    string kzText = entry_kz_open ? entry_kz_name + " is open" : "none open, or Asia / Lunch"
-    string kzLine = mdt_mark(entry_kz_open) + "Killzone: " + kzText
-    string sweepText = sweepOk ? entry_sweep_name + " taken " + str.tostring(entry_sweep_age) + " fixed 5m bars ago" : "no fresh sweep matching the bias"
-    string sweepLine = mdt_mark(sweepOk) + "Sweep: " + sweepText
-    string sameKzText = sameKzOk ? "sweep occurred in this killzone" : "sweep came from outside this killzone"
-    string sameKzLine = mdt_mark(sameKzOk) + "Quality: " + sameKzText
-    string triggerText = triggerOk ? "5m structure flipped " + str.tostring(entry_trigger_age) + " bars ago" : "waiting for the fixed 5m structure flip"
-    string triggerLine = mdt_mark(triggerOk) + "Trigger: " + triggerText
-    string dailyText = vote_h_swing == 1 ? "up" : vote_h_swing == -1 ? "down" : "neutral"
-    string dailyLine = mdt_mark(dailyOk) + "Daily swing: " + dailyText
-    string targetText = tt_trend_state == 1 ? "up" : tt_trend_state == -1 ? "down" : "neutral"
-    string targetLine = mdt_mark(targetOk) + "Confirmed 1H Target Trend: " + targetText
-    string emaText = not entry_require_ema ? "grading disabled (point granted)" : entry_ema_state == 1 ? "up" : entry_ema_state == -1 ? "down" : "neutral"
-    string emaLine = mdt_mark(emaOk) + "5m EMA: " + emaText
-    string scoreLine = entry_confirmed ? "\nGrade: " + entry_grade + " (" + str.tostring(entry_score) + "/4 quality points)" : ""
-
-    tip = head + scoreLine + "\n\n" +
-         biasLine + "\n" + kzLine + "\n" + sweepLine + "\n" + triggerLine + "\n\n" +
-         sameKzLine + "\n" + dailyLine + "\n" + targetLine + "\n" + emaLine +
-         "\n\nStop goes past the swept wick. Target goes just before the next opposite level, and skip the trade if that is under 1.2R."
+mdt_rule_tip() =>
+    tip = "Risk Management\n" +
+         "- Risk no more than 1% of account equity per trade.\n" +
+         "- The 1% is the maximum loss if the stop is hit.\n" +
+         "- Skip the trade if the next target offers less than 1.2R.\n"
     tip
 
 mdt_pos = switch mdt_position
@@ -1709,5 +1337,5 @@ if show_market_direction_table and barstate.islast
     table.cell(mdt_tbl, 1, row, sess_text, text_color=color.white, text_size=mdt_text_size, bgcolor=COLOR_TABLE_BG, text_halign=text.align_left, tooltip=mdt_kz_tip())
     row += 1
 
-    table.cell(mdt_tbl, 0, row, "Entry", text_color=color.white, text_size=mdt_text_size, bgcolor=COLOR_TABLE_BG)
-    table.cell(mdt_tbl, 1, row, entry_text, text_color=entry_color, text_size=mdt_text_size, bgcolor=COLOR_TABLE_BG, text_halign=text.align_left, tooltip=mdt_entry_tip())
+    table.cell(mdt_tbl, 0, row, "Rule", text_color=color.white, text_size=mdt_text_size, bgcolor=COLOR_TABLE_BG)
+    table.cell(mdt_tbl, 1, row, "Risk max 1% / trade", text_color=COLOR_CONFLICT, text_size=mdt_text_size, bgcolor=COLOR_TABLE_BG, text_halign=text.align_left, tooltip=mdt_rule_tip())
