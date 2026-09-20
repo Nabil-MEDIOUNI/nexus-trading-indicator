@@ -176,3 +176,17 @@ test("missed trades: listed in their own section, kept out of the detection resu
   assert.match(md, /sweep of the Asia low/);
   assert.match(md, /No trades taken yet/);
 });
+
+test("selection check: taken setups and untouched detections are compared, missed trades stay out", () => {
+  const taken = mk("t1", 0, { source: "manual", outcome: "win", rMultiple: 1.4 });
+  const left1 = mk("a1", 60, { source: "auto", outcome: "loss", rMultiple: -1.1 });
+  const left2 = mk("a2", 120, { source: "auto", outcome: "loss", rMultiple: -1.1 });
+  const missed = mk("m1", 180, { source: "manual", origin: "missed", taken: false, outcome: "win", rMultiple: 1.4 });
+  const sc = R.selectionCheck([taken, left1, left2, missed]);
+  assert.strictEqual(sc.taken.n, 1);
+  assert.strictEqual(sc.left.n, 2);
+  const md = R.buildReport([taken, left1, left2, missed], { today: "2026-09-21" });
+  assert.match(md, /Your selection versus the scanner/);
+  assert.match(md, /Not enough yet/);
+  assert.doesNotMatch(md, /—/);
+});

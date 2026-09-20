@@ -192,6 +192,24 @@ function autopsySection(detection, autopsy) {
   return L;
 }
 
+// Does the trader's own selection beat the scanner? Compare the setups the trader took with the detections left untouched.
+// A taken setup keeps the id of its detection, so both piles are setups the scanner found. Missed trades are a different question.
+function selectionCheck(entries) {
+  const closed = entries.filter((t) => t.isClosed && !t.isMissed);
+  const taken = closed.filter((t) => !t.isAuto && t.taken !== false), left = closed.filter((t) => t.isAuto);
+  return { taken: stats(taken), left: stats(left), takenList: taken, leftList: left };
+}
+
+function selectionSection(sc) {
+  const L = ["## Your selection versus the scanner", "", "The scanner finds setups, you choose which to take. If the trades you took do better than the ones you left, your judgement is the edge and the detector should learn from your choices. If not, your filter adds nothing yet.", ""];
+  L.push("| Pile | Trades | Win rate | Total R | Expectancy R |", "|---|---|---|---|---|");
+  for (const [name, x] of [["Setups you took", sc.taken], ["Detections you left alone", sc.left]]) L.push(`| ${name} | ${x.n} | ${Math.round(x.winRate * 100)}% | ${fr(x.totalR)} | ${fr(x.expR)} |`);
+  L.push("");
+  if (sc.taken.n < MIN_GROUP || sc.left.n < MIN_GROUP) L.push(`Not enough yet: this comparison needs at least ${MIN_GROUP} trades in each pile (now ${sc.taken.n} taken and ${sc.left.n} left alone). Until then it is an observation only.`, "");
+  else L.push(`Difference in expectancy: ${fr(sc.taken.expR - sc.left.expR)}R per trade in favour of ${sc.taken.expR >= sc.left.expR ? "your selection" : "leaving them all"}. Fewer than about 100 trades in each pile is still weak evidence.`, "");
+  return L;
+}
+
 function processSection(pc) {
   const L = ["## Process check (your own trades)", "", "A loss where the rules were followed is a good trade. The score here is the process, never the result. Auto detections are left out.", ""];
   if (!pc.n) return L.concat("No trades taken yet.", "");
@@ -227,6 +245,7 @@ function buildReport(entries, opts = {}) {
   L.push("");
 
   L.push(...processSection(processCheck(entries.filter((t) => !t.isAuto && t.taken !== false))));
+  L.push(...selectionSection(selectionCheck(entries)));
 
   L.push("## Missed by the app", "");
   if (!missed.length) L.push("None. Trades you add by hand as missed detections are listed here, because they show where the detector is too narrow.", "");
@@ -352,4 +371,4 @@ async function main(argv) {
 
 if (require.main === module) main(process.argv);
 
-module.exports = { MIN_GROUP, deriveR, normalize, loadEntries, stats, groupBy, splitPiles, processCheck, sampleWarning, toBerlin, buildReport };
+module.exports = { MIN_GROUP, deriveR, normalize, loadEntries, stats, groupBy, splitPiles, processCheck, selectionCheck, sampleWarning, toBerlin, buildReport };
