@@ -41,6 +41,11 @@ JOURNAL_DIR = os.path.abspath(
 SCREENSHOT_DIR = os.path.join(JOURNAL_DIR, "screenshots")
 JOURNAL_FILE = os.path.join(JOURNAL_DIR, "journal.json")
 TV_DRAWINGS_FILE = os.path.join(JOURNAL_DIR, "tv-drawings.json")
+ALERTS_FILE = os.path.join(JOURNAL_DIR, "alerts.json")
+WATCHER_FILE = os.path.join(JOURNAL_DIR, "watcher.json")
+WATCHER_MAX_AGE = (
+    120  # seconds: the watcher counts as running while its heartbeat is this recent
+)
 TV_BRIDGE = os.path.join(APP_DIR, "tv-bridge.js")
 
 # Hot reload: the browser listens on /api/dev/reload and is told when an app file changes.
@@ -90,6 +95,43 @@ def load_journal():
         return []
     with open(JOURNAL_FILE, "r", encoding="utf-8") as f:
         return json.load(f)
+
+
+def read_json_file(path, default):
+    try:
+        with open(path, "r", encoding="utf-8") as f:
+            return json.load(f)
+    except (OSError, ValueError):
+        return default
+
+
+def watcher_state():
+    """Whether the background watcher (npm run watch) is running, and the setups it has already alerted."""
+    hb = read_json_file(WATCHER_FILE, {})
+    updated = hb.get("updatedAt") or 0
+    alive = (
+        bool(hb.get("alive", True))
+        and (time.time() * 1000 - updated) <= WATCHER_MAX_AGE * 1000
+    )
+    return {
+        "alive": alive,
+        "updatedAt": updated,
+        "keys": list(read_json_file(ALERTS_FILE, {}).keys()),
+    }
+
+
+def ack_alerts(keys):
+    """The page alerted these setups itself, so the watcher must not alert them again."""
+    ledger = read_json_file(ALERTS_FILE, {})
+    now = int(time.time() * 1000)
+    for k in keys:
+        if isinstance(k, str) and k:
+            ledger.setdefault(k, now)
+    os.makedirs(JOURNAL_DIR, exist_ok=True)
+    tmp = ALERTS_FILE + ".tmp"
+    with open(tmp, "w", encoding="utf-8") as f:
+        json.dump(ledger, f)
+    os.replace(tmp, ALERTS_FILE)
 
 
 def save_journal(entries):
@@ -272,6 +314,8 @@ class AppHandler(SimpleHTTPRequestHandler):
             self._json(200, {"entries": load_journal()})
         elif parsed.path == "/api/tradingview/drawings":
             self._json(200, {"drawings": load_tv_drawings()})
+        elif parsed.path == "/api/watcher":
+            self._json(200, watcher_state())
         elif parsed.path == "/api/dev/reload":
             self.serve_dev_reload()
         elif parsed.path == "/api/tradingview/health":
@@ -295,6 +339,10 @@ class AppHandler(SimpleHTTPRequestHandler):
                 self.handle_journal_write()
             except Exception as e:
                 self._json(500, {"error": f"could not save: {e}"})
+        elif parsed.path == "/api/watcher/ack":
+            d = self.read_json_body() or {}
+            ack_alerts(d.get("keys") or [])
+            self._json(200, {"ok": True})
         elif parsed.path == "/api/tradingview/position":
             self.handle_tv_position()
         elif parsed.path == "/api/tradingview/remove":
@@ -584,6 +632,15 @@ class AppHandler(SimpleHTTPRequestHandler):
                 entry[field] = float(data[field])
 
         status = data.get("status")
+        if (
+            existing
+            and existing.get("status") == "closed"
+            and status == "open"
+            and data.get("source") == "auto"
+        ):
+            # The page and the watcher both auto-journal. A closed trade is never reopened by a repeat save.
+            self._json(200, {"ok": True, "entry": existing})
+            return
         if status == "open":
             entry["status"] = "open"
             entry["openedAt"] = time.time()

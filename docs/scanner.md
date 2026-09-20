@@ -70,11 +70,20 @@ Clicking a row opens a right-hand panel: entry, stop and take profit with copy b
 
 **TradingView.** `tv-bridge.js` talks to TradingView Desktop over its debug port (`--remote-debugging-port=9222`, or the `tv_launch` tool of the TradingView MCP). The panel can draw the position (entry, stop, target) on the chart, open TradingView on that coin and timeframe scrolled to the trade once drawn, and remove the drawing. Only drawings the app made are ever removed.
 
+### Alerts when the browser is closed (`npm run watch`)
+
+`scanner/tools/watch.js` is a small Node process that does what the page does, without the page. Every 45 seconds it scans the 15 coins with the same engine, saves each detection of the day to the journal through the running server (`source: auto`, same key as the page, so nothing is saved twice), settles open trades from candles with the same rule, and raises a Windows toast for every new valid setup. Valid means the same as in the page: running, inside its 60 minute window, not at its stop or target, and at least 1.5R. Start the server first (`npm run dev`), then run `npm run watch` in a second terminal and leave it open.
+
+- **One alert per setup, ever.** The alert ledger is the file `scanner/trade-journal/alerts.json`, so a restart never repeats an alert. On the very first run the setups already on screen are remembered silently.
+- **No double alerts with the page.** The watcher writes a heartbeat (`watcher.json`) every loop. The page asks `GET /api/watcher`: while the watcher is running and has already alerted a setup, the page stays quiet about it, and when the page alerts first it tells the server (`POST /api/watcher/ack`) so the watcher stays quiet. While the watcher runs, the page also leaves journaling and settling to it. The server never reopens a closed auto entry, so both can save the same trade safely.
+- **If something breaks.** With the server down, alerts still work and journaling waits, with one clear message. A Kraken error for a coin keeps that coin's last good data and is logged once. If the toast cannot be shown, it falls back to the console and a beep. The watcher counts as stopped when its heartbeat is older than 2 minutes.
+
 ### The journal
 
 - **Auto journaling.** Every detection of the day is saved automatically as `source: "auto"` with a frozen snapshot: coin, killzone, direction, grade, entry, stop, target, reward in R, scenario, confluences, the rule settings, candles around the entry, ATR, previous levels and the engine version. Auto entries never use the trader's risk.
 - **Manual trades.** A trade the trader takes is saved as `source: "manual"`. Only manual trades count toward Risk today.
 - **Settling.** `outcome.js` decides how an open trade ends from closed 5m candles: stop first (if one candle touches both), then target, or the 16:00 New York day end (no overnight), fees included. `journal-core.js` builds the close request. The app runs this on startup and every minute, with or without the chart open, so the trader is never asked who won.
+- **Autopsy (what happened after the entry)**: `autopsy.js` is a pure module that reads the 5m candles after a trade's entry and reports the best and worst move in R, the stop width in ATR (14 candles before entry), the time to the result, whether a stop was only a wick with the target reached within 36 candles, and whether price reached 1R before the stop (a near miss). It gives at most three plain findings, observations only, never a verdict on the rules. The trade panel shows it as **What happened** using candles the app already loads (the 5m candles load once per coin if missing, otherwise it says Not enough candles), and `scanner/tools/review.js` adds an Autopsy line per closed trade plus the table **What went wrong across trades** from Binance 5m candles (approximate, not Kraken). Under 20 trades it is observation only.
 - **Missed trades and unique trades**: the Add missed trade button saves a setup the scanner did not find (`origin: missed`, `taken` true or false). Only a taken one uses risk, none of them sit in Live, and price settles them like any other trade. Trades never share a key, so two trades of one coin on one day stay separate, numbered #1, #2 in the table, and the review lists missed trades in their own section.
 - **Lifecycle rules** (all in `journal-core.js`, unit tested): auto never counts toward risk, an open auto entry stays in Live while it is enterable, a manual or closed entry leaves Live, and the entry time is the confirmation candle, not the save time.
 - **Storage.** `scanner/trade-journal/journal.json` (one step back in `journal.json.bak`), screenshots, `tv-drawings.json` and reviews. The whole folder is kept out of git because it holds the trader's own trades. Kraken and Binance prices differ slightly, so tests compare structure, not exact prices.
@@ -92,7 +101,7 @@ Clicking a row opens a right-hand panel: entry, stop and take profit with copy b
 | `scanner/test/` | Unit tests (`*.test.js`) and `test_server.py`, with saved candles in `fixtures/` |
 | `e2e/` | Browser tests. Each test starts its own server with a temporary journal |
 
-Tests: `npm run test:scanner` (143 unit tests), `npm run test:server` (23), `npm run test:e2e` (163 browser tests), `npm run lint`.
+Tests: `npm run test:scanner` (171 unit tests), `npm run test:server` (29), `npm run test:e2e` (163 browser tests), `npm run lint`.
 
 ---
 

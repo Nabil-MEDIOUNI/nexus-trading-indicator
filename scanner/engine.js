@@ -264,5 +264,5 @@ function emaChannelSeries(bars, slowLen = 14, fastLen = 8) {
 
 if (typeof window !== "undefined") window.NexusEngine = { swingStructureSeries, internalStructureSeries, emaChannelSeries, sessionOf, tagSessions, nyOffsetHours };
 if (typeof module !== "undefined") {
-  module.exports = { swingStructureSeries, internalStructureSeries, emaChannelSeries, BINANCE_PAIRS, KRAKEN_PAIRS, WATCHLIST, fetchBinance, sessionOf, tagSessions, nyOffsetHours };
+  module.exports = { swingStructureSeries, internalStructureSeries, emaChannelSeries, BINANCE_PAIRS, KRAKEN_PAIRS, WATCHLIST, fetchBinance, fetchKraken, fetchSeries, sessionOf, tagSessions, nyOffsetHours };
 }

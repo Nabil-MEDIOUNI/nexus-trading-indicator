@@ -55,7 +55,7 @@ npm install                      # once, for the tests
 python scanner/server.py 8000    # then open http://localhost:8000 (or: npm run dev)
 ```
 
-Hot reload is on while you develop: save any file in `scanner/` and the open page updates by itself (a stylesheet change swaps in place, a script or HTML change reloads the page and keeps your tab, filters and open trade). Set `NEXUS_DEV_RELOAD=0` to turn it off.
+For alerts while the browser is closed, run `npm run watch` in a second terminal (Windows toasts, auto-journal and settling). Hot reload is on while you develop: save any file in `scanner/` and the open page updates by itself (a stylesheet change swaps in place, a script or HTML change reloads the page and keeps your tab, filters and open trade). Set `NEXUS_DEV_RELOAD=0` to turn it off.
 
 | Command | What it does |
 |---|---|

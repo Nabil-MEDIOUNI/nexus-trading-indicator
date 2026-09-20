@@ -94,5 +94,59 @@
     return out;
   }
 
-  return { berlinDayOf, dayNumbers, isEnterable, createAlertLedger, MIN_RR, isAuto, isOpen, isClosed, countsTowardRisk, isMissed, staysInLive, entryMs, riskUsedToday, leavesLive, settlement, nyDayOf };
+  // ---------------------------------------------------------------- shared by the background watcher (tools/watch.js)
+  const TF_MS = { "5m": 300000, "15m": 900000, "1h": 3600000, "4h": 14400000, "1d": 86400000 };
+  // A scanned setup is confirmed when its candle closes.
+  const confirmedAtMs = (r) => (r.entryTime != null ? r.entryTime : r.time) + (r.exactEntry ? 0 : TF_MS[r.tf] || 900000);
+
+  // The watcher writes a heartbeat every loop. It counts as alive while the beat is recent.
+  const heartbeatFresh = (hb, now, maxAgeMs) => !!hb && Number.isFinite(hb.updatedAt) && hb.alive !== false && now - hb.updatedAt <= (maxAgeMs || 120000);
+
+  // Average true range of the last 14 candles, saved with each entry for the review.
+  function atrOf(bars) {
+    const last = (bars || []).slice(-14);
+    if (last.length < 14) return null;
+    const trs = last.map((b, i, a) => (i === 0 ? b.high - b.low : Math.max(b.high - b.low, Math.abs(b.high - a[i - 1].close), Math.abs(b.low - a[i - 1].close))));
+    return trs.reduce((x, y) => x + y, 0) / trs.length;
+  }
+
+  // The journal entry for a detection. Same fields the page saves when it auto-journals, so a watcher entry and a page entry are the same.
+  // ctx: { now, candles5m, levels: { prevDailyHigh, ... }, rules, engineVersion, berlinTime, result (settlement result or null) }
+  function buildAutoEntry(d, ctx) {
+    const entryTime = d.entryTime || d.time, res = ctx.result || null, lv = ctx.levels || {};
+    const entryCandles = (ctx.candles5m || []).slice(-50);
+    const entry = {
+      id: d.key, coin: d.coin, tf: d.tf || "1h", time: entryTime, sess: d.sess, pattern: d.pattern, dir: d.dir, grade: d.grade,
+      entry: d.entry, stop: d.stop, target: d.target, rewardR: d.rewardR, riskUsd: d.riskUsd,
+      status: res ? "closed" : "open", source: "auto", autoJournaledAt: ctx.now, detectionSnapshot: d,
+      entryCandles, atrAtEntry: atrOf(entryCandles),
+      prevDailyHigh: lv.prevDailyHigh ?? null, prevDailyLow: lv.prevDailyLow ?? null,
+      prevH4High: lv.prevH4High ?? null, prevH4Low: lv.prevH4Low ?? null,
+      prevWeekHigh: lv.prevWeekHigh ?? null, prevWeekLow: lv.prevWeekLow ?? null,
+      snapshot: {
+        styleId: d.styleId, style: d.pattern, zone: d.zone, targetKind: d.targetKind, scenario: d.scenario, confluences: d.confluences,
+        gradePoints: d.points, execTf: d.execTf, riskPct: d.riskPct, prevCloseLoc: d.prevCloseLoc, sweptLabel: d.sweptLabel,
+        sweepTime: d.time, entryTime, berlinTime: ctx.berlinTime, rules: ctx.rules, engineVersion: ctx.engineVersion,
+      },
+    };
+    if (res) {
+      entry.outcome = res.outcome; entry.rMultiple = res.rMultiple;
+      entry.dollarResult = Number.isFinite(d.riskUsd) ? res.rMultiple * d.riskUsd : null; entry.closedAt = ctx.now;
+    }
+    return entry;
+  }
+
+  // One watcher decision, pure. rows: the scanned setups as table rows. journalIds: ids already saved. ledger: an alert ledger.
+  // Returns which setups alert, which are only remembered (first run), and which detections of today still need saving.
+  function planWatch({ rows, journalIds, ledger, now, freshMs }) {
+    const valid = rows.filter((r) => isEnterable(r, now, confirmedAtMs(r), freshMs, undefined));
+    const first = ledger.isFirstRun();
+    const alerts = first ? [] : valid.filter((r) => !ledger.has(r.key));
+    const seed = first ? valid : [];
+    const today = berlinDayOf(now);
+    const toJournal = rows.filter((r) => !journalIds.has(r.key) && berlinDayOf(confirmedAtMs(r)) === today);
+    return { alerts, seed, toJournal, first };
+  }
+
+  return { confirmedAtMs, heartbeatFresh, atrOf, buildAutoEntry, planWatch, berlinDayOf, dayNumbers, isEnterable, createAlertLedger, MIN_RR, isAuto, isOpen, isClosed, countsTowardRisk, isMissed, staysInLive, entryMs, riskUsedToday, leavesLive, settlement, nyDayOf };
 });

@@ -281,6 +281,7 @@ function drawerContent(r) {
   $("detailCopyBtn").hidden = !!r.pending;
   renderTv(r);
   updateJournalUI(r);
+  renderAutopsy(r);
 }
 
 // ---------------------------------------------------------------- draw the position on TradingView
@@ -351,16 +352,41 @@ $("detailTvRemoveBtn").addEventListener("click", () => detailRow && removeFromTr
 const candleLoads = new Set();
 const CANDLE_MS_LOAD = { "5m": 300000, "15m": 900000, "1h": 3600000, "4h": 14400000, "1d": 86400000 };
 const CANDLE_DAYS_LOAD = { "5m": 2.3, "15m": 7, "1h": 28, "4h": 110, "1d": 250 };
-function loadMissingCandles(r, tf) {
+function loadMissingCandles(r, tf, quiet) {
   const key = `${r.coin}|${tf}`;
   if (r.backtest || candleLoads.has(key) || !KRAKEN_PAIRS[r.coin]) return;
   candleLoads.add(key);
-  chart.showMessage("Loading candles…");
+  if (!quiet) chart.showMessage("Loading candles…");
   fetchSeries("kraken", r.coin, tf, CANDLE_DAYS_LOAD[tf])
     .then((bars) => { barsByCoinTf[key] = bars.filter((b) => b.time + CANDLE_MS_LOAD[tf] <= Date.now()); })
-    .catch(() => { chart.showMessage("Could not load candles for " + r.coin + ". Check the connection and try again."); })
-    .finally(() => { candleLoads.delete(key); if (detailRow && detailRow.coin === r.coin && chartTf === tf && (barsByCoinTf[key] || []).length > 1) drawChart(); });
+    .catch(() => { if (!quiet) chart.showMessage("Could not load candles for " + r.coin + ". Check the connection and try again."); })
+    .finally(() => {
+      candleLoads.delete(key);
+      if (detailRow && detailRow.coin === r.coin && chartTf === tf && (barsByCoinTf[key] || []).length > 1) drawChart();
+      if (detailRow && detailRow.coin === r.coin && tf === "5m") renderAutopsy(detailRow);
+    });
 }
+// What happened after the entry, from the 5m candles the app already has. Observations only. Loads the 5m candles once per coin when missing.
+const autopsyTried = new Set();
+function renderAutopsy(r) {
+  const box = $("autopsyBox");
+  if (!r || r.pending || r.backtest) { box.hidden = true; return; }
+  box.hidden = false;
+  const bars = barsFor(r, "5m"), key = `${r.coin}|5m`;
+  const say = (t) => { setHTML($("autopsyList"), `<li>${esc(t)}</li>`); setHTML($("autopsyStats"), ""); };
+  if (bars.length < 2) {
+    if (!autopsyTried.has(key)) { autopsyTried.add(key); loadMissingCandles(r, "5m", true); }
+    return say(candleLoads.has(key) ? "Loading candles…" : "Not enough candles");
+  }
+  const a = NexusAutopsy.analyzeTrade({ dir: r.dir, entry: r.entry, stop: r.stop, target: r.target, entryTime: r.entryTime != null ? r.entryTime : r.time }, bars, Date.now());
+  if (!a.enough) return say(a.reason);
+  const item = (k, v) => `<div><dt>${k}</dt><dd>${esc(v)}</dd></div>`;
+  const result = a.exit === "stop" ? `Stop after ${a.minutesToResolution} min` : a.exit === "target" ? `Target after ${a.minutesToResolution} min` : a.exit === "day end" ? "Day end" : `Running ${a.minutesToResolution} min`;
+  setHTML($("autopsyList"), a.findings.map((f) => `<li>${esc(f)}</li>`).join(""));
+  setHTML($("autopsyStats"), item("Best move", `${fmtNum(a.mfeR, 2)}R`) + item("Worst move", `${fmtNum(a.maeR, 2)}R`) +
+    item("Stop width", a.stopDistanceInAtr !== null ? `${fmtNum(a.stopDistanceInAtr, 1)} ATR` : `${fmtNum(a.stopDistancePct, 2)}%`) + item("Result", result));
+}
+
 function drawChart() {
   if (!detailRow) return;
   feed.setChart(detailRow.backtest ? null : detailRow.coin, chartTf); renderFeedState();
@@ -529,7 +555,7 @@ async function liveTick() {
       scannedByKey.clear(); scanned.forEach((v, k) => scannedByKey.set(k, v));
       logRows(fresh);
       alertValidSetups(fresh);
-      batchAutoJournal(null, { quiet: true }).then(() => { settleOpenTrades(); }).catch(() => {});
+      if (!watcher.alive) batchAutoJournal(null, { quiet: true }).then(() => { settleOpenTrades(); }).catch(() => {}); // the watcher journals and settles while it runs
     }
     lastCheckAt = Date.now(); nextTickAt = Date.now() + LIVE_POLL_MS;
     window.__stats.ticks++; window.__stats.lastTickMs = Math.round(performance.now() - t0); if (window.__stats.firstScanMs == null) window.__stats.firstScanMs = window.__stats.lastTickMs;
@@ -545,12 +571,23 @@ async function liveTick() {
 }
 // One alert per valid setup, ever: the ledger survives a reload. Only a setup you could take right now alerts, never a wait for confirmation.
 const alertLedger = NexusJournal.createAlertLedger(localStorage, "nexusAlerted", 3 * 86400000);
+// The background watcher (npm run watch) alerts when the browser is closed. While it runs, the page leaves the alert to it for the
+// setups it has already alerted, and tells the server about the ones it alerted itself so the watcher stays quiet about them.
+const watcher = { alive: false, keys: new Set() };
+function refreshWatcher() {
+  fetch("/api/watcher", { cache: "no-store" }).then((r) => (r.ok ? r.json() : null)).then((w) => { if (w) { watcher.alive = !!w.alive; watcher.keys = new Set(w.keys || []); } }).catch(() => { watcher.alive = false; });
+}
+refreshWatcher();
+function ackAlert(key) { fetch("/api/watcher/ack", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ keys: [key] }) }).catch(() => {}); }
 function alertValidSetups(rows) {
   const now = Date.now(), valid = rows.filter((r) => rowEnterable(r, now));
+  refreshWatcher();
   if (alertLedger.isFirstRun()) { valid.forEach((r) => alertLedger.add(r.key, now)); if (!valid.length) alertLedger.add("_init", now); return; }
   for (const row of valid) {
     if (alertLedger.has(row.key)) continue;
     alertLedger.add(row.key, now);
+    if (watcher.alive && watcher.keys.has(row.key)) continue; // the watcher already alerted this one
+    ackAlert(row.key);
     notify(`ENTRY NOW: ${row.grade} ${row.pattern} ${row.dir === 1 ? "Long" : "Short"} ${row.coin}`, `Entry ${fmtPrice(row.entry)}, stop ${fmtPrice(row.stop)}, take profit ${fmtPrice(row.target)} (${fmtNum(row.rewardR, 1)}R)`);
   }
 }
