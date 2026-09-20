@@ -1,0 +1,13 @@
+{
+  "note": "Market Direction Table read from the Nexus Trading Indicator on TradingView (KRAKEN:BTCUSD) with data_get_pine_tables on 2026-09-19 around 11:45 UTC. Wick pivots, pivot length 10, sensitivity 1, EMA 14/8.",
+  "pivotLength": 10,
+  "rows": [
+    { "tf": "Weekly", "internal": "▲", "swing": "▼", "ema": "▲" },
+    { "tf": "Daily", "internal": "▲", "swing": "▼", "ema": "▲" },
+    { "tf": "4H", "internal": "▲", "swing": "▲", "ema": "▲" },
+    { "tf": "1H", "internal": "▲", "swing": "▲", "ema": "▲" },
+    { "tf": "15m", "internal": "▼", "swing": "▲", "ema": "▲" },
+    { "tf": "5m", "internal": "▼", "swing": "▲", "ema": "◆" },
+    { "tf": "1m", "internal": "▲", "swing": "▲", "ema": "▲" }
+  ]
+}
