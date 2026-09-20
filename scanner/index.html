@@ -99,7 +99,7 @@
         </div>
         <div id="viewPanel" role="tabpanel" aria-labelledby="tab-live">
           <div class="toolbar">
-            <p class="totals" id="viewTotals"></p>
+            <div class="totals" id="viewTotals"></div>
             <div class="tools" id="viewTools"></div>
           </div>
           <div class="tbl-wrap"><table id="mainTable" class="trades"></table></div>
@@ -109,17 +109,22 @@
 
     <section id="backtestTab" role="tabpanel" aria-labelledby="tabBacktestBtn" hidden>
       <h2 class="sr">Backtest</h2>
-      <div class="bt-controls">
-        <div class="field coin"><label for="symbol">Coin</label><select id="symbol" name="symbol"></select></div>
-        <div class="field"><label for="daysBack">Days back</label><input name="daysBack" type="number" id="daysBack" value="200" min="5" max="365" autocomplete="off"></div>
-        <div class="field"><label for="btAccountSize">Account ($)</label><input name="btAccountSize" type="number" id="btAccountSize" value="5000" min="100" step="100" autocomplete="off"></div>
-        <div class="field"><label for="btRiskPctA">Risk on A (%)</label><input name="btRiskPctA" type="number" id="btRiskPctA" value="0.5" min="0.1" max="5" step="0.1" autocomplete="off"></div>
-        <div class="field"><label for="btRiskPctAPlus">Risk on A+ (%)</label><input name="btRiskPctAPlus" type="number" id="btRiskPctAPlus" value="1" min="0.1" max="5" step="0.1" autocomplete="off"></div>
-        <button id="runBtn" class="btn primary" type="button"><svg class="ic sm" aria-hidden="true" focusable="false"><use href="#i-play"/></svg>Run backtest</button>
-        <div class="bt-progress" id="btProgress" hidden aria-hidden="true"><span></span></div>
+      <div class="bt-card">
+        <div class="bt-controls">
+          <div class="field coin"><label for="symbol">Coin</label><select id="symbol" name="symbol"></select></div>
+          <div class="field"><label for="daysBack">Days back</label><input name="daysBack" type="number" id="daysBack" value="200" min="5" max="365" autocomplete="off"></div>
+          <div class="field"><label for="btAccountSize">Account ($)</label><input name="btAccountSize" type="number" id="btAccountSize" value="5000" min="100" step="100" autocomplete="off"></div>
+          <div class="field"><label for="btRiskPctA">Risk on A (%)</label><input name="btRiskPctA" type="number" id="btRiskPctA" value="0.5" min="0.1" max="5" step="0.1" autocomplete="off"></div>
+          <div class="field"><label for="btRiskPctAPlus">Risk on A+ (%)</label><input name="btRiskPctAPlus" type="number" id="btRiskPctAPlus" value="1" min="0.1" max="5" step="0.1" autocomplete="off"></div>
+          <button id="runBtn" class="btn primary" type="button"><svg class="ic sm" aria-hidden="true" focusable="false"><use href="#i-play"/></svg><svg class="ic sm spin" aria-hidden="true" focusable="false"><use href="#i-loader"/></svg><span class="lbl">Run backtest</span></button>
+        </div>
       </div>
-      <p class="bt-line" id="status" role="status">Binance data, same engine as the live scan, fee 0.05% per side. Hypothetical results.</p>
-      <p class="bt-line" id="summary"></p>
+      <div class="bt-run" id="btRun">
+        <div class="bt-progress" id="btProgress" hidden aria-hidden="true"><span></span></div>
+        <p class="bt-note" id="status" role="status">Binance data, same engine as the live scan, fee 0.05% per side. Hypothetical results.</p>
+        <span class="chip caution" id="btCaution" hidden>Under 700 days. Run scanner/tools/backtest2.js for a longer test before drawing conclusions.</span>
+      </div>
+      <div class="bt-stats" id="summary"></div>
       <div class="tbl-wrap"><table id="btTable" class="trades"></table></div>
     </section>
     </div>

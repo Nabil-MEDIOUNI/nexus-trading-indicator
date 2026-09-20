@@ -93,23 +93,25 @@ function renderTools() {
     t.innerHTML = "";
   } else if (liveView === "journaled") {
     t.innerHTML = `<div class="searchbox">${icon("search")}<label class="sr" for="fSearch">Search the journal</label><input type="search" id="fSearch" name="search" autocomplete="off" spellcheck="false" placeholder="Search trades"></div>` +
-      `<label class="check-inline">Outcome <select id="fOutcome" name="outcome" autocomplete="off"><option value="">All</option><option value="win">Win</option><option value="loss">Loss</option><option value="breakeven">Breakeven</option></select></label>` +
-      `<label class="check-inline">Coin <select id="fCoin" name="coin" autocomplete="off"><option value="">All</option>${WATCHLIST.map((c) => `<option>${c}</option>`).join("")}</select></label>` +
+      `<label class="check-inline"><span class="sr">Outcome</span><select id="fOutcome" name="outcome" autocomplete="off"><option value="">All outcomes</option><option value="win">Win</option><option value="loss">Loss</option><option value="breakeven">Breakeven</option></select></label>` +
+      `<label class="check-inline"><span class="sr">Coin</span><select id="fCoin" name="coin" autocomplete="off"><option value="">All coins</option>${WATCHLIST.map((c) => `<option>${c}</option>`).join("")}</select></label>` +
       `<button class="btn" id="addTradeBtn" type="button">${icon("pencil", "sm")}Add missed trade</button>` +
       `<button class="btn" id="exportBtn" type="button">${icon("download", "sm")}Export</button>`;
     $("fSearch").value = viewState.jSearch; $("fOutcome").value = viewState.jOutcome; $("fCoin").value = viewState.jCoin;
   } else t.innerHTML = "";
 }
 
-function totalsText(rows) {
+function totalsHtml(rows) {
   if (liveView !== "journaled") return "";
   const closed = rows.map((r) => journalById[r.key]).filter((e) => e && e.status === "closed");
   const wins = closed.filter((e) => e.outcome === "win").length, losses = closed.filter((e) => e.outcome === "loss").length;
   const rs = closed.map((e) => e.rMultiple).filter(Number.isFinite), usd = closed.map((e) => e.dollarResult).filter(Number.isFinite);
-  const parts = [`${rows.length} ${rows.length === 1 ? "trade" : "trades"}`, `${wins} ${wins === 1 ? "win" : "wins"}`, `${losses} ${losses === 1 ? "loss" : "losses"}`];
-  if (rs.length) parts.push(`average ${fmtR(rs.reduce((a, b) => a + b, 0) / rs.length)}`);
-  if (usd.length) parts.push(`total ${fmtUsd(usd.reduce((a, b) => a + b, 0))}`);
-  return parts.join(", ");
+  const tone = (n) => (n > 0 ? " pos" : n < 0 ? " neg" : "");
+  const chip = (v, k, cls) => `<span class="chip"><b class="${cls || ""}">${v}</b> ${k}</span>`;
+  const parts = [chip(rows.length, rows.length === 1 ? "trade" : "trades"), chip(wins, wins === 1 ? "win" : "wins"), chip(losses, losses === 1 ? "loss" : "losses")];
+  if (rs.length) { const avg = rs.reduce((a, b) => a + b, 0) / rs.length; parts.push(chip(fmtR(avg), "average", tone(avg))); }
+  if (usd.length) { const tot = usd.reduce((a, b) => a + b, 0); parts.push(chip(fmtUsd(tot), "total", tone(tot))); }
+  return parts.join(" ");
 }
 
 // Several trades on one coin in one day stay clearly apart: each gets its number of the day (#1, #2 ...) next to the coin.
@@ -124,9 +126,9 @@ function renderList() {
   refreshTradeTags();
   const now = Date.now(), rows = rowsFor(liveView, now);
   renderTools();
-  setText($("viewTotals"), totalsText(rows));
+  setHTML($("viewTotals"), totalsHtml(rows));
   const loading = scanning && lastResults.size === 0 && liveView === "live";
-  const empty = !liveTimer && !lastResults.size && liveView === "live" ? "Press Start to scan the watchlist." : EMPTY[liveView];
+  const empty = !liveTimer && !lastResults.size && liveView === "live" ? "Press Start to scan the 15 coins. Valid setups appear here, with one alert for each." : EMPTY[liveView];
   const sel = detailRow && detailRow.key;
   tradeTable.render(rows, { selectedKey: sel, sort: sortByView[liveView], empty, loading, now });
   syncWatch();

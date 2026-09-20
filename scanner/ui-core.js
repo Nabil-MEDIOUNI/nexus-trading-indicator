@@ -226,7 +226,9 @@ function tradeColumns() {
     { id: "coin", label: "Coin", w: 76, sort: (r) => r.coin, cell: (r) => {
       const tag = typeof tradeTags !== "undefined" && tradeTags.get(r.key), many = tag && tag.total > 1;
       const no = many ? `<span class="trade-no" title="${esc(r.coin)} trade ${tag.n} of ${tag.total} today">#${tag.n}</span>` : "";
-      return `<button type="button" class="row-open" data-action="open" aria-label="${esc(tradeRowLabel(r))}${many ? `, trade ${tag.n} of ${tag.total} today` : ""}">${esc(r.coin)}</button>${no}`;
+      const kind = r.source === "auto" ? ["auto", "AUTO"] : r.origin === "missed" ? ["missed", "MISSED"] : r.source === "manual" ? ["taken", "TAKEN"] : null;
+      const narrow = kind ? `<span class="src-narrow ${kind[0]}" title="${kind[1] === "AUTO" ? "Found by the scanner and saved automatically" : kind[1] === "MISSED" ? "A trade you spotted that the scanner missed" : "A trade you took"}">${kind[1]}</span>` : "";
+      return `<button type="button" class="row-open" data-action="open" aria-label="${esc(tradeRowLabel(r))}${many ? `, trade ${tag.n} of ${tag.total} today` : ""}">${esc(r.coin)}</button>${no}${narrow}`;
     } },
     { id: "time", label: "Time (Berlin)", w: 128, cls: "col-time mono", sort: (r) => confirmedAt(r), cell: (r) => fmtBerlin(confirmedAt(r)) },
     { id: "sess", label: "Killzone", w: 84, cls: "col-sess", cell: (r) => esc(SESS_NAME[r.sess] || r.sess || "-") },
@@ -234,7 +236,7 @@ function tradeColumns() {
       const badge = r.source === "auto" ? '<span class="source-badge auto" title="Found by the scanner and saved automatically. It does not use your risk.">AUTO</span>'
         : r.origin === "missed" ? `<span class="source-badge missed" title="A trade you spotted that the scanner missed${r.taken ? ", and you took it" : ", you did not take it"}">${r.taken ? "MISSED, TAKEN" : "MISSED"}</span>`
         : r.source === "manual" ? '<span class="source-badge taken" title="A trade you took">TAKEN</span>' : "";
-      return esc(r.pattern || "-") + badge;
+      return badge + esc(r.pattern || "-");
     } },
     { id: "side", label: "Side", w: 84, cell: (r) => `<span class="side ${r.dir === 1 ? "long" : "short"}">${icon(r.dir === 1 ? "arrow-up" : "arrow-down", "sm")}${r.dir === 1 ? "Long" : "Short"}</span>` },
     { id: "grade", label: "Grade", w: 58, cls: "col-grade", sort: gradeRank, cell: (r) => (r.grade === "A+" ? `<span class="grade-ap">A+</span>` : r.grade === "A" ? `<span class="grade-a">A</span>` : "-") },

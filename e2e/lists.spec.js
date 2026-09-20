@@ -77,7 +77,7 @@ test.describe("journaled filters", () => {
     await seedTrade(app, { id: "ALGO|win", coin: "ALGO" }, "closed");
     await seedTrade(app, { id: "BTC|win", coin: "BTC", time: 1789700000000 }, "closed");
     await openApp(page, { hash: "#view=journaled" });
-    await expect(page.locator("#viewTotals")).toContainText("2 trades, 2 wins, 0 losses");
+    await expect(page.locator("#viewTotals")).toContainText(/2 trades\s+2 wins\s+0 losses/);
     await page.locator("#fSearch").fill("btc");
     await expect(page.locator("#mainTable tbody tr")).toHaveCount(1);
     await expect(page).toHaveURL(/q=btc/);
