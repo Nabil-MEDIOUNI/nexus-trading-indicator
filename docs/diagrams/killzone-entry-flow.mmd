@@ -1,0 +1,52 @@
+flowchart TD
+    Start([Start: new killzone opens]) --> Bias{Daily and 4H swing<br/>on the table point<br/>the same way?}
+
+    Bias -->|No, they disagree| Skip1([No trade.<br/>Smallest size or wait])
+    Bias -->|Yes| Structure{Swing labels<br/>HH/HL or LH/LL<br/>match that direction?}
+
+    Structure -->|No, structure disagrees| Skip1
+    Structure -->|Yes| KZTime{Is it London, NY AM<br/>or NY PM right now?}
+
+    KZTime -->|"No (Asia or Lunch)"| MarkOnly([Do not enter.<br/>Just mark session<br/>high and low])
+    KZTime -->|Yes| Judas[["Remember: the first<br/>20-40 min is usually fake.<br/>Do not act on it"]]
+
+    Judas --> Sweep{Has this killzone<br/>broken the PREVIOUS<br/>killzone's high or low?}
+
+    Sweep -->|Not yet| WaitSweep([Wait.<br/>No sweep, no trade])
+    Sweep -->|Yes| Close{Did the candle CLOSE<br/>beyond that level,<br/>or back inside it?}
+
+    Close -->|"Closed beyond it"| Continuation[/Continuation setup:<br/>trade with the sweep/]
+    Close -->|"Closed back inside"| Reversal[/Reversal setup:<br/>trade against the sweep/]
+
+    Continuation --> Confluence
+    Reversal --> Confluence
+
+    Confluence{"Does the sweep sit on<br/>a Previous-4H high/low<br/>or take an EQH/EQL?<br/>(manual level check)"}
+
+    Confluence -->|Yes, on a level| GradeA[["Level-backed.<br/>Full planned size"]]
+    Confluence -->|No level under it| GradeB[["No level under it.<br/>Half size, or skip"]]
+
+    GradeA --> Trigger
+    GradeB --> Trigger
+
+    Trigger{Closed 5-min candle<br/>shows a ChoCH or BOS<br/>in your direction?}
+
+    Trigger -->|No, not yet| StandDown([Stand down.<br/>No trade this session])
+    Trigger -->|Yes| Entry[/Enter on the close./]
+
+    Entry --> Stop[Stop-loss: just beyond<br/>the high or low that<br/>got swept]
+    Stop --> Targets["Target 1: opposite edge<br/>of the session box / EMA<br/>Target 2: Previous 4H level<br/>Target 3: Previous Week level<br/>(only if Daily bias agrees)"]
+
+    classDef gate fill:#FFF3CD,stroke:#8A6D1D,stroke-width:2px,color:#000000
+    classDef stop fill:#F3E5F5,stroke:#6A1B9A,stroke-width:2px,color:#000000
+    classDef setup fill:#E3F2FD,stroke:#1565C0,stroke-width:2px,color:#000000
+    classDef grade fill:#E8F5E9,stroke:#1B5E20,stroke-width:2px,color:#000000
+    classDef go fill:#E0F2F1,stroke:#00695C,stroke-width:2px,color:#000000
+    classDef start fill:#E8F5E9,stroke:#1B5E20,stroke-width:2px,color:#000000
+
+    class Start start
+    class Bias,Structure,KZTime,Sweep,Close,Confluence,Trigger gate
+    class Skip1,MarkOnly,WaitSweep,StandDown stop
+    class Continuation,Reversal,Entry setup
+    class GradeA,GradeB grade
+    class Judas,Stop,Targets go

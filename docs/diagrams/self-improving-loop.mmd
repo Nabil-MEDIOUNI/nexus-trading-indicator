@@ -1,0 +1,43 @@
+flowchart TD
+    Detect([Scanner finds a setup]) --> Valid{"Valid right now?<br/>Running, inside 60 minutes,<br/>not at stop or target, 1.5R or more"}
+    Valid -->|No| Quiet([No alert, no row in Live])
+    Valid -->|Yes| Alert["One alert per setup<br/>Never again after a reload"]
+
+    Detect --> Snap["Every detection is saved automatically<br/>source: auto, with a frozen snapshot<br/>Never uses your risk"]
+    Alert --> Take{"You take the trade?"}
+    Take -->|Yes| Manual["Saved as manual<br/>Counts toward Risk today"]
+    Take -->|No| Snap
+
+    Snap --> Settle
+    Manual --> Settle["Price decides, with or without the chart open<br/>Stop first, target, or 16:00 New York day end<br/>Fees included"]
+    Settle --> Journal([Journaled: outcome and R])
+
+    Journal --> Process{"Process check first<br/>Rules followed?<br/>After a loss: same size,<br/>no quick re-entry?"}
+    Process -->|Tilt sign| Talk[["Talk to the trader.<br/>Never changes the detector"]]
+    Process -->|Clean| Bank[["Detection evidence bank"]]
+
+    Bank --> Enough{"Enough setups behind<br/>a pattern? At least 20"}
+    Enough -->|No| Bank
+    Enough -->|Yes| Propose["Agent proposes ONE change<br/>with setups affected and<br/>expectancy in R before and after"]
+
+    Propose --> Test["Test on 700 days, older 70 percent<br/>and newer 30 percent, fees included"]
+    Test --> Better{"Better on both halves?"}
+    Better -->|No| Reject([Rejected, reason logged])
+    Better -->|Yes| Human{"You approve?"}
+    Human -->|No| Reject
+    Human -->|Yes| Ship["New engine version<br/>Old version kept, can be reverted"]
+    Ship --> Detect
+
+    Locked[["LOCKED, the agent cannot touch:<br/>1.5R minimum, risk per grade,<br/>daily loss cap, killzones,<br/>no overnight, one SL and one TP"]]
+
+    classDef gate fill:#FFF3CD,stroke:#8A6D1D,stroke-width:2px,color:#000000
+    classDef stop fill:#F3E5F5,stroke:#6A1B9A,stroke-width:2px,color:#000000
+    classDef step fill:#E3F2FD,stroke:#1565C0,stroke-width:2px,color:#000000
+    classDef store fill:#E8F5E9,stroke:#1B5E20,stroke-width:2px,color:#000000
+    classDef lock fill:#FDECEA,stroke:#B71C1C,stroke-width:2px,stroke-dasharray:6 4,color:#000000
+
+    class Valid,Take,Process,Enough,Better,Human gate
+    class Quiet,Reject stop
+    class Alert,Snap,Manual,Settle,Propose,Test,Ship,Detect step
+    class Journal,Bank store
+    class Talk,Locked lock

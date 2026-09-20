@@ -1,0 +1,29 @@
+flowchart TD
+    Start([Before entry]) --> Pressure{FOMO, revenge,<br/>greed, or pressure?}
+    Pressure -->|Yes| Pause[Pause and step away]
+    Pause --> Clear{Clear mind again?}
+    Clear -->|No| Stop([No trade])
+    Clear -->|Yes| Rules[Return to the rules]
+    Pressure -->|No| Rules
+    Rules --> Setup{Setup is clear<br/>and planned?}
+    Setup -->|No| Stop
+    Setup -->|Yes| Trade([Take the planned trade])
+    Trade --> Manage[One SL and one TP<br/>No normal movement]
+    Manage --> Result{Result}
+    Result -->|Win| Next([Next trade: same plan, same size])
+    Result -->|Loss| Good[["Rules followed = a good trade.<br/>No revenge, no bigger size,<br/>no trying to win it back"]]
+    Good --> Next
+    Next --> Start
+
+    classDef start fill:#E8F5E9,stroke:#1B5E20,stroke-width:2px,color:#000000
+    classDef decision fill:#FFF3CD,stroke:#8A6D1D,stroke-width:2px,color:#000000
+    classDef process fill:#E3F2FD,stroke:#1565C0,stroke-width:2px,color:#000000
+    classDef danger fill:#FFEBEE,stroke:#B71C1C,stroke-width:2px,color:#000000
+    classDef finish fill:#E0F2F1,stroke:#00695C,stroke-width:2px,color:#000000
+
+    class Start start
+    class Pressure,Clear,Setup decision
+    class Pause,Rules,Manage process
+    class Stop danger
+    class Trade,Next finish
+    class Good start

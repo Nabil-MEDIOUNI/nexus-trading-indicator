@@ -1,0 +1,13 @@
+flowchart LR
+    Main([First payout]) --> Eval[Pass evaluation]
+    Eval --> Funded[Activate funded account]
+    Funded --> Rules[Meet payout conditions]
+    Rules --> Paid([Receive first payout])
+
+    classDef goal fill:#E8F5E9,stroke:#1B5E20,stroke-width:2px,color:#000000
+    classDef step fill:#E3F2FD,stroke:#1565C0,stroke-width:2px,color:#000000
+    classDef finish fill:#E0F2F1,stroke:#00695C,stroke-width:2px,color:#000000
+
+    class Main goal
+    class Eval,Funded,Rules step
+    class Paid finish
