@@ -1,0 +1,36 @@
+{
+ "generatedAt": "2026-09-19T17:02:04.703Z",
+ "days": 700,
+ "coins": [
+  "BTC",
+  "ETH",
+  "SOL",
+  "XRP",
+  "DOGE",
+  "LTC",
+  "ADA",
+  "ALGO",
+  "BNB",
+  "DOT",
+  "JUP",
+  "ATOM",
+  "CRV",
+  "LINK",
+  "JTO"
+ ],
+ "styles": [
+  "killzone-sweep"
+ ],
+ "fee": 0.0005,
+ "daysWithAnySetup": 642,
+ "shareOfDaysWithAnySetup": 0.917,
+ "setupsPerDayAllCoins": 4.04,
+ "setupsPerKillzone": {
+  "London": 1052,
+  "NYAM": 934,
+  "NYPM": 842
+ },
+ "killzonesWithSetupShare": 0.09,
+ "tradesTested": 2828,
+ "expectancyR": -0.061
+}

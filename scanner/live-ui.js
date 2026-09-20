@@ -1,0 +1,615 @@
+// Live tab: scan loop, detection log, the five lists (one keyed table each), killzone clock and the detail drawer.
+
+const LIVE_POLL_MS = 45000;
+const barsByCoinTf = {};          // `${coin}|${tf}` -> candles, shared with the backtest tab
+const lastResults = new Map();    // coin -> last good scan result. A coin that fails one tick keeps its old result.
+let liveTimer = null, liveBusy = false, nextTickAt = 0, lastCheckAt = 0, lastScanSig = "";
+let liveView = "live", detailRow = null, chartTf = "15m";
+const viewState = { jSearch: "", jOutcome: "", jCoin: "" };
+const VIEWS = ["live", "journaled"];
+const sortByView = { live: { id: "time", dir: -1 }, journaled: { id: "time", dir: -1 } };
+window.__stats = { ticks: 0, keyChanges: 0, firstScanMs: null, lastTickMs: null };
+
+// Set text or html only when it changed, so an unchanged tick touches no DOM.
+const setText = (el, t) => { if (el.textContent !== t) el.textContent = t; };
+const setHTML = (el, h) => { if (el._h !== h) { el.innerHTML = h; el._h = h; } };
+
+// ---------------------------------------------------------------- detection log
+// Every setup the scanner ever detects is kept here, so nothing disappears when Kraken's candle window slides.
+const LOG_KEY = "nexusDetections", LOG_CAP = 600;
+let detLog = {};
+try { detLog = JSON.parse(localStorage.getItem(LOG_KEY) || "{}"); } catch (e) { detLog = {}; }
+const SNAP_FIELDS = ["key", "coin", "tf", "execTf", "dir", "grade", "pattern", "styleId", "sess", "time", "entryTime", "entry", "stop", "target", "targetKind", "rewardR", "riskUsd", "positionSize", "riskPct", "outcome", "rMultiple", "dollarResult", "resolvedTime", "zone", "scenario", "confluences", "points"];
+function saveLog() {
+  const keys = Object.keys(detLog);
+  if (keys.length > LOG_CAP) keys.sort((a, b) => detLog[a].firstSeen - detLog[b].firstSeen).slice(0, keys.length - LOG_CAP).forEach((k) => delete detLog[k]);
+  try { localStorage.setItem(LOG_KEY, JSON.stringify(detLog)); } catch (e) { /* storage full or blocked, the live view still works */ }
+}
+function logRows(rows) {
+  let changed = false;
+  for (const r of rows) {
+    const cur = detLog[r.key];
+    if (!cur) { const snap = {}; SNAP_FIELDS.forEach((f) => { if (r[f] !== undefined) snap[f] = r[f]; }); detLog[r.key] = { key: r.key, firstSeen: Date.now(), snap }; changed = true; continue; }
+    if (cur.snap.entry !== r.entry || cur.snap.stop !== r.stop) window.__stats.keyChanges++;
+    if (cur.snap.outcome !== r.outcome || cur.snap.resolvedTime !== r.resolvedTime) { cur.snap.outcome = r.outcome; cur.snap.resolvedTime = r.resolvedTime; cur.snap.rMultiple = r.rMultiple; cur.snap.dollarResult = r.dollarResult; changed = true; }
+  }
+  if (changed) saveLog();
+}
+const logToRow = (d) => Object.assign({}, d.snap, { key: d.key, loggedAt: d.firstSeen });
+
+// ---------------------------------------------------------------- rows for each list
+const allScanned = () => [...scannedByKey.values()];
+const isFresh = (r, now) => r.outcome === "open" && now - confirmedAt(r) <= FRESH_MS;
+
+function berlinMidnight(now) {
+  const [d, m, y] = berlinFmt(now, { day: "2-digit", month: "2-digit", year: "numeric" }).split("/").map(Number);
+  return berlinInputToMs(`${y}-${String(m).padStart(2, "0")}-${String(d).padStart(2, "0")}T00:00`);
+}
+
+const rowEnterable = (r, now) => NexusJournal.isEnterable(r, now, confirmedAt(r), FRESH_MS, liveHits.get(r.key));
+function rowsFor(view, now) {
+  const entries = Object.values(journalById);
+  if (view === "live") {
+    // Only what you could take right now, plus the trades you took yourself that are still running.
+    const scanned = allScanned().filter((r) => rowEnterable(r, now) && !NexusJournal.leavesLive(journalById[r.key]));
+    const have = new Set(scanned.map((r) => r.key));
+    const saved = entries.filter((e) => !have.has(e.id) && NexusJournal.staysInLive(e, rowEnterable(journalToRow(e), now))).map(journalToRow);
+    return scanned.concat(saved);
+  }
+  // Journaled: everything that is closed, and auto-saved setups that can no longer be entered but have not reached stop or target yet.
+  const inLive = new Set(rowsFor("live", now).map((r) => r.key));
+  const q = viewState.jSearch.trim().toLowerCase();
+  return entries.filter((e) => !inLive.has(e.id) && (!viewState.jOutcome || e.outcome === viewState.jOutcome) && (!viewState.jCoin || e.coin === viewState.jCoin) &&
+    (!q || [e.coin, e.pattern, e.sess, e.entryNote, e.exitNote, e.detectionVerdict].join(" ").toLowerCase().includes(q))).map(journalToRow);
+}
+
+const EMPTY = {
+  live: "No valid setup right now. You get an alert when one appears.",
+  journaled: "Nothing here yet. Setups are saved here once they can no longer be entered.",
+};
+
+// ---------------------------------------------------------------- tables
+const tradeTable = makeTable($("mainTable"), tradeColumns(), { caption: "Trades", onSort: (id) => sortBy(id), onRow: (k) => openKey(k), onAction: (a, k, el) => rowAction(a, k, el) });
+function sortBy(id) {
+  const s = sortByView[liveView]; if (!s) return;
+  sortByView[liveView] = s.id === id ? { id, dir: -s.dir } : { id, dir: id === "coin" ? 1 : -1 };
+  renderList();
+}
+function openKey(key) { const r = findRow(key); if (r) openDetail(r); }
+function rowAction(act, key, el) {
+  const r = findRow(key);
+  if (act === "copytrade" && r) copyText(tradeText(r), "the trade").then((ok) => { if (ok && el) flashDone(el); });
+  else if (act === "tv" && r) drawOnTradingView(r, el);
+  else if (act === "edit") openEdit(key);
+  else if (act === "delete") openDelete(key);
+}
+
+let toolsView = "";
+function renderTools() {
+  if (toolsView === liveView) return;
+  toolsView = liveView;
+  const t = $("viewTools");
+  if (liveView === "live") {
+    t.innerHTML = "";
+  } else if (liveView === "journaled") {
+    t.innerHTML = `<div class="searchbox">${icon("search")}<label class="sr" for="fSearch">Search the journal</label><input type="search" id="fSearch" name="search" autocomplete="off" spellcheck="false" placeholder="Search trades"></div>` +
+      `<label class="check-inline">Outcome <select id="fOutcome" name="outcome" autocomplete="off"><option value="">All</option><option value="win">Win</option><option value="loss">Loss</option><option value="breakeven">Breakeven</option></select></label>` +
+      `<label class="check-inline">Coin <select id="fCoin" name="coin" autocomplete="off"><option value="">All</option>${WATCHLIST.map((c) => `<option>${c}</option>`).join("")}</select></label>` +
+      `<button class="btn" id="addTradeBtn" type="button">${icon("pencil", "sm")}Add missed trade</button>` +
+      `<button class="btn" id="exportBtn" type="button">${icon("download", "sm")}Export</button>`;
+    $("fSearch").value = viewState.jSearch; $("fOutcome").value = viewState.jOutcome; $("fCoin").value = viewState.jCoin;
+  } else t.innerHTML = "";
+}
+
+function totalsText(rows) {
+  if (liveView !== "journaled") return "";
+  const closed = rows.map((r) => journalById[r.key]).filter((e) => e && e.status === "closed");
+  const wins = closed.filter((e) => e.outcome === "win").length, losses = closed.filter((e) => e.outcome === "loss").length;
+  const rs = closed.map((e) => e.rMultiple).filter(Number.isFinite), usd = closed.map((e) => e.dollarResult).filter(Number.isFinite);
+  const parts = [`${rows.length} ${rows.length === 1 ? "trade" : "trades"}`, `${wins} ${wins === 1 ? "win" : "wins"}`, `${losses} ${losses === 1 ? "loss" : "losses"}`];
+  if (rs.length) parts.push(`average ${fmtR(rs.reduce((a, b) => a + b, 0) / rs.length)}`);
+  if (usd.length) parts.push(`total ${fmtUsd(usd.reduce((a, b) => a + b, 0))}`);
+  return parts.join(", ");
+}
+
+// Several trades on one coin in one day stay clearly apart: each gets its number of the day (#1, #2 ...) next to the coin.
+let tradeTags = new Map();
+function refreshTradeTags() {
+  const rows = Object.values(journalById).map(journalToRow).concat(allScanned().filter((r) => rowEnterable(r, Date.now())));
+  tradeTags = NexusJournal.dayNumbers(rows, confirmedAt);
+}
+
+let scanning = false;
+function renderList() {
+  refreshTradeTags();
+  const now = Date.now(), rows = rowsFor(liveView, now);
+  renderTools();
+  setText($("viewTotals"), totalsText(rows));
+  const loading = scanning && lastResults.size === 0 && liveView === "live";
+  const empty = !liveTimer && !lastResults.size && liveView === "live" ? "Press Start to scan the watchlist." : EMPTY[liveView];
+  const sel = detailRow && detailRow.key;
+  tradeTable.render(rows, { selectedKey: sel, sort: sortByView[liveView], empty, loading, now });
+  syncWatch();
+  const entries = Object.values(journalById);
+  const counts = { live: rowsFor("live", now).length, journaled: rowsFor("journaled", now).length };
+  document.querySelectorAll("[data-count]").forEach((el) => setText(el, counts[el.dataset.count] ? String(counts[el.dataset.count]) : ""));
+}
+
+// The killzone clock: three cards, no trades in them.
+function renderStrip() {
+  const now = Date.now(), cards = NexusLive.buildBoard(now, [], []);
+  const html = cards.map((c) => {
+    const s = c.status === "active" ? "Active, " + c.countdownText : c.countdownText[0].toUpperCase() + c.countdownText.slice(1);
+    const f = c.status === "active" ? Math.min(1, Math.max(0, (now - c.start) / (c.end - c.start))) : c.status === "finished" ? 1 : 0;
+    return `<article class="kz ${c.status}" aria-label="${esc(c.name)}"><h3>${esc(c.name)}</h3><p class="t">${c.startText} to ${c.endText}<span class="tz"> Berlin</span></p><p class="s">${esc(s)}</p><div class="bar" aria-hidden="true"><span style="width:${(f * 100).toFixed(1)}%"></span></div></article>`;
+  }).join("");
+  setHTML($("kzBoard"), html);
+}
+const renderAll = () => { renderStrip(); renderList(); };
+
+// ---------------------------------------------------------------- detail drawer
+const chart = new CandleChart($("chartWrap"));
+// ---------------------------------------------------------------- live candles and live price checks
+// The socket adds the forming candle and the newest ones on top of the closed candles of the scan. They are only drawn and watched,
+// the scan itself never sees them.
+const liveCandles = new Map();   // "COIN|tf" -> Map(time -> candle)
+function withLive(base, coin, tf) {
+  const m = liveCandles.get(coin + "|" + tf);
+  if (!m || !m.size || !base.length) return base;
+  const out = base.filter((b) => !m.has(b.time));
+  for (const c of m.values()) if (c.time >= base[0].time) out.push(c);
+  return out.sort((a, b) => a.time - b.time);
+}
+function storeCandle(coin, tf, c) {
+  const key = coin + "|" + tf; let m = liveCandles.get(key);
+  if (!m) { m = new Map(); liveCandles.set(key, m); }
+  m.set(c.time, c);
+  if (m.size > 400) { const keep = new Set([...m.keys()].sort((a, b) => a - b).slice(-300)); for (const k of [...m.keys()]) if (!keep.has(k)) m.delete(k); }
+}
+const barsFor = (r, tf) => (r.backtest ? btBars[`${r.coin}|${tf}`] : withLive(barsByCoinTf[`${r.coin}|${tf}`] || [], r.coin, tf)) || [];
+const TF_DAYS = { "5m": 1 / 288, "15m": 1 / 96, "1h": 1 / 24, "4h": 1 / 6, "1d": 1 };
+async function refillChart(coin, tf, days) {
+  try {
+    const bars = await fetchSeries("kraken", coin, tf, Math.max(days, 3 * TF_DAYS[tf]));
+    bars.forEach((b) => storeCandle(coin, tf, b));
+    if (detailRow && !detailRow.backtest && detailRow.coin === coin && chartTf === tf) drawChart();
+  } catch (e) { /* the socket or the next poll fills it in */ }
+}
+
+// The trades being watched: the ones you took, the fresh live setups and the one open in the panel.
+function watchedRows() {
+  const rows = [], now = Date.now();
+  for (const e of Object.values(journalById)) if (e.status === "open") rows.push(journalToRow(e));
+  for (const r of scannedByKey.values()) if (isFresh(r, now) && !journalById[r.key]) rows.push(r);
+  if (detailRow && !detailRow.pending && !detailRow.backtest && !rows.some((x) => x.key === detailRow.key)) rows.push(detailRow);
+  return rows;
+}
+// A candle (or a single price) that reaches the take profit or the stop marks the trade. If one candle reaches both, the stop counts first.
+function checkHits(coin, c) {
+  for (const r of watchedRows()) {
+    if (r.coin !== coin || liveHits.has(r.key) || r.outcome !== "open" || !Number.isFinite(r.entry)) continue;
+    const after = c.time >= confirmedAt(r), hi = after ? c.high : c.close, lo = after ? c.low : c.close;
+    const stopHit = r.dir === 1 ? lo <= r.stop : hi >= r.stop, tpHit = r.dir === 1 ? hi >= r.target : lo <= r.target;
+    if (!stopHit && !tpHit) continue;
+    const kind = stopHit ? "loss" : "win", price = kind === "win" ? r.target : r.stop;
+    liveHits.set(r.key, { kind, price, time: c.time });
+    const what = kind === "win" ? "Take profit" : "Stop loss", side = r.dir === 1 ? "long" : "short";
+    toast(`${what} reached: ${r.coin} ${side} at ${fmtPrice(price)}`, kind === "loss");
+    notify(`${what.toUpperCase()} reached: ${r.coin} ${side}`, `Price touched ${fmtPrice(price)}.`);
+    renderList();
+    if (journalById[r.key] && journalById[r.key].status === "open") settleOpenTrades();
+    if (detailRow && detailRow.key === r.key) { drawerContent(detailRow); drawChart(); }
+  }
+}
+const feed = KrakenFeed.create({
+  onCandle(coin, tf, c) { storeCandle(coin, tf, c); if (detailRow && !detailRow.backtest && detailRow.coin === coin && chartTf === tf) drawChart(); checkHits(coin, c); },
+  onPrice(coin, price) { checkHits(coin, { time: Date.now(), high: price, low: price, close: price }); },
+  onState() { renderFeedState(); },
+  onResume(ch) { if (ch) refillChart(ch.coin, ch.tf, 0); },
+  poll(ch) { refillChart(ch.coin, ch.tf, 0.25); },
+});
+let watchSig = "";
+function syncWatch() {
+  const coins = [...new Set(watchedRows().map((r) => r.coin))].sort(), sig = coins.join(",");
+  if (sig !== watchSig) { watchSig = sig; feed.setWatch(coins); }
+}
+const FEED_UI = { connecting: ["busy", "Connecting\u2026"], live: ["on", "Live"], reconnecting: ["warn", "Reconnecting\u2026"], polling: ["busy", "Polling every 5 seconds"], paused: ["", "Paused"], off: ["", ""] };
+function renderFeedState() {
+  const show = !!(detailRow && !detailRow.backtest) && feed.state !== "off";
+  $("chartLive").hidden = !show;
+  if (!show) return;
+  const [cls, txt] = FEED_UI[feed.state] || ["", ""], d = $("chartLiveDot"), c = "dot " + cls + (cls === "busy" ? " pulse" : "");
+  if (d.className !== c) d.className = c;
+  setText($("chartLiveTxt"), txt); $("chartLive").title = txt;
+}
+const displayRow = (r) => { const hit = liveHits.get(r.key); return hit && r.outcome === "open" ? Object.assign({}, r, { outcome: hit.kind, resolvedTime: hit.time }) : r; };
+
+function renderChecklist(r) {
+  const box = $("checklistBox");
+  box.hidden = !!r.pending || !!r.backtest || !!journalById[r.key] || !r.zone;
+  if (box.hidden) return;
+  const now = Date.now(), left = Math.max(0, readLiveInputs().accountSize * 0.01 - riskUsedToday());
+  const fresh = isFresh(r, now), items = [];
+  const add = (ok, t) => items.push(`<li class="${ok ? "" : "warn"}">${t}</li>`);
+  add(fresh, fresh ? "The confirmation is fresh and the trade has not hit its stop or take profit." : "This setup is not fresh. Do not chase it, wait for the next one.");
+  add(true, "The gate passed at the confirmation.");
+  add(r.rewardR >= 1.5, `Reward to risk is ${fmtNum(r.rewardR, 2)}R (minimum 1.5R).`);
+  add(left > 0, `Risk left today: $${fmtNum(left, 0, true)}.`);
+  add(true, `Set the stop at ${fmtPrice(r.stop)} and the take profit at ${fmtPrice(r.target)} before you enter, then leave both alone.`);
+  setHTML($("takeChecklist"), items.join(""));
+}
+
+function updateJournalUI(r) {
+  const e = r.backtest || r.pending ? null : journalById[r.key];
+  const autoOpen = !!e && NexusJournal.isAuto(e) && NexusJournal.isOpen(e); // saved by the app, not taken by you yet
+  const show = { notTakenBox: !r.pending && !r.backtest && (!e || autoOpen), openTradeInfo: !!e && e.status === "open" && !autoOpen, closedTradeInfo: !!e && e.status === "closed", detailEditBtn: !!e && !autoOpen, detailDeleteBtn: !!e && !autoOpen, detailSep: !!e && !autoOpen };
+  for (const [id, v] of Object.entries(show)) $(id).hidden = !v;
+  renderChecklist(r);
+  if (!e) return;
+  const thumb = (img, p) => { img.hidden = !p; const src = p ? "/" + p + "?t=" + (e.editedAt || e.openedAt || 0) : ""; if (p && img.getAttribute("src") !== src) img.src = src; };
+  if (e.status === "open") {
+    setText($("openedAtText"), "This trade is open" + (e.openedAt ? ", saved " + berlinFmt(e.openedAt * 1000, { day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" }) + " Berlin." : "."));
+    thumb($("entryThumb"), e.entryScreenshot);
+    setText($("entryNoteDisplay"), e.entryNote || "");
+    return;
+  }
+  const o = e.outcome;
+  $("closedBanner").className = "banner " + (o === "win" ? "win" : o === "loss" ? "loss" : "");
+  setText($("closedBanner"), (o ? o[0].toUpperCase() + o.slice(1) : "Closed") + (Number.isFinite(e.rMultiple) ? ` at ${fmtR(e.rMultiple)}` : "") +
+    (Number.isFinite(e.dollarResult) ? ` (${fmtUsd(e.dollarResult)})` : "") + (e.detectionVerdict ? `. ${e.detectionVerdict}.` : "") + (e.followedRules === false ? " Rules were broken." : ""));
+  thumb($("closedEntryThumb"), e.entryScreenshot); thumb($("closedExitThumb"), e.exitScreenshot);
+  setText($("closedNotes"), [e.entryNote && "Entry: " + e.entryNote, e.exitNote && "Exit: " + e.exitNote].filter(Boolean).join("\n"));
+}
+
+function drawerContent(r) {
+  rowStore.set(r.key, r);
+  const journal = r.backtest ? null : journalById[r.key], st = statusOf(r, journal, Date.now());
+  setText($("dTitle"), `${r.coin} ${r.dir === 1 ? "long" : "short"}${r.grade && r.grade !== "-" ? ", " + r.grade : ""}${r.pending ? ", forming" : ""}`);
+  setText($("dSub"), r.pending ? `${r.pattern}, ${SESS_NAME[r.sess] || r.sess}, now` : `${r.pattern || "-"}, ${SESS_NAME[r.sess] || r.sess || "-"}, ${fmtBerlin(confirmedAt(r))} Berlin`);
+  const copy = (k) => (r.pending ? "" : `<button class="icon-btn sm" type="button" data-copy="${k}" data-rowkey="${esc(r.key)}" aria-label="Copy ${k === "target" ? "take profit" : k === "stop" ? "stop loss" : "entry"}" data-tip="Copy">${icon("copy", "sm")}</button>`);
+  const stopSub = r.pending ? `beyond the ${r.zone.kind === "level" ? "retest wick" : "sweep"}` : `${pct(r.entry, r.stop)} below entry`.replace("below", r.dir === 1 ? "below" : "above");
+  const tpSub = r.pending ? "1.5R from the entry" : `${pct(r.target, r.entry)} ${r.dir === 1 ? "above" : "below"} entry` + (Number.isFinite(r.rewardR) ? `, ${fmtNum(r.rewardR, 1)}R` : "");
+  setHTML($("dPrices"),
+    `<div class="p"><div class="k"><span>Entry</span>${copy("entry")}</div><span class="v">${r.pending ? "-" : fmtPrice(r.entry)}</span><span class="s">${r.pending ? "when it confirms" : "at the candle close"}</span></div>` +
+    `<div class="p stop"><div class="k"><span>Stop loss</span>${copy("stop")}</div><span class="v">${r.pending ? "-" : fmtPrice(r.stop)}</span><span class="s">${stopSub}</span></div>` +
+    `<div class="p tp"><div class="k"><span>Take profit</span>${copy("target")}</div><span class="v">${r.pending ? "-" : fmtPrice(r.target)}</span><span class="s">${tpSub}</span></div>`);
+  const meta = [];
+  if (!r.pending) meta.push(Number.isFinite(r.riskUsd) ? `Risk $${fmtNum(r.riskUsd, 0, true)}` + (Number.isFinite(r.positionSize) ? `, size ${fmtSize(r.positionSize)}` : "") : "Risk not recorded");
+  meta.push(`Status: ${st.text}`);
+  setHTML($("dMeta"), meta.map((m) => `<span>${esc(m)}</span>`).join(""));
+  setText($("dText"), describe(r) + (r.backtest && r.outcome !== "open" ? `\nResult: ${r.outcome} at ${fmtR(r.rMultiple)} = ${fmtUsd(r.dollarResult)}, fee included.` : ""));
+  $("detailCopyBtn").hidden = !!r.pending;
+  renderTv(r);
+  updateJournalUI(r);
+}
+
+// ---------------------------------------------------------------- draw the position on TradingView
+// The server keeps a record of the drawings this app made (trade-journal/tv-drawings.json), so "Remove" only ever deletes our own.
+const tvLocal = { drawn: {}, busy: new Set() };
+async function loadTvDrawings() {
+  try { tvLocal.drawn = (await (await fetch("/api/tradingview/drawings", { cache: "no-store" })).json()).drawings || {}; } catch (e) { tvLocal.drawn = {}; }
+}
+function setTvMessage(msg, isError) {
+  const el = $("tvState");
+  el.hidden = !msg; setText(el, msg || ""); el.style.color = isError ? "var(--neg)" : "";
+}
+function renderTv(r) {
+  const btn = $("detailTvBtn"), rm = $("detailTvRemoveBtn"), drawn = !!tvLocal.drawn[r.key], busy = tvLocal.busy.has(r.key);
+  btn.hidden = !!r.pending; rm.hidden = !!r.pending || !drawn; $("detailTvOpenBtn").hidden = !!r.pending || !drawn;
+  btn.disabled = busy; btn.classList.toggle("busy", busy); btn.setAttribute("aria-busy", String(busy));
+  const label = busy ? "Drawing on TradingView\u2026" : drawn ? "Redraw on TradingView" : "Draw on TradingView";
+  btn.setAttribute("aria-label", label); btn.setAttribute("data-tip", label + " (D)");
+  btn.querySelector("use").setAttribute("href", busy ? "#i-loader" : "#i-chart");
+}
+async function tvRequest(path, body) {
+  const res = await fetch(path, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
+  let data = {}; try { data = await res.json(); } catch (e) { /* empty body */ }
+  if (!res.ok || data.ok === false) throw Object.assign(new Error(data.message || "TradingView did not accept the request."), { fix: data.fix || "", code: data.code || "" });
+  return data;
+}
+async function drawOnTradingView(r, rowBtn) {
+  if (!r || r.pending || !Number.isFinite(r.entry)) return toast("Nothing to draw yet. The entry, stop and take profit appear when the setup confirms.", true);
+  if (tvLocal.busy.has(r.key)) return;
+  tvLocal.busy.add(r.key);
+  if (rowBtn) { rowBtn.classList.add("busy"); rowBtn.setAttribute("aria-busy", "true"); }
+  if (detailRow && detailRow.key === r.key) { renderTv(r); setTvMessage("Drawing on TradingView\u2026"); }
+  try {
+    const data = await tvRequest("/api/tradingview/position", { key: r.key, coin: r.coin, tf: r.tf || "15m", dir: r.dir, entry: r.entry, stop: r.stop, target: r.target, time: confirmedAt(r) });
+    tvLocal.drawn[r.key] = { id: data.entity_id, symbol: data.symbol, tf: r.tf };
+    toast("Drawn on TradingView");
+    if (detailRow && detailRow.key === r.key) setTvMessage(`Drawn on TradingView as ${data.symbol}, ${fmtNum(data.risk_reward, 2)}R.`);
+    if (rowBtn) flashDone(rowBtn);
+  } catch (err) {
+    const msg = err.message + (err.fix ? " " + err.fix : "");
+    toast(err.message, true);
+    if (detailRow && detailRow.key === r.key) setTvMessage(msg, true);
+  } finally {
+    tvLocal.busy.delete(r.key);
+    if (rowBtn) { rowBtn.classList.remove("busy"); rowBtn.removeAttribute("aria-busy"); }
+    if (detailRow && detailRow.key === r.key) renderTv(r);
+  }
+}
+async function removeFromTradingView(r) {
+  if (!r || !tvLocal.drawn[r.key]) return;
+  try {
+    await tvRequest("/api/tradingview/remove", { key: r.key });
+    delete tvLocal.drawn[r.key];
+    toast("Removed from TradingView"); setTvMessage("");
+  } catch (err) { toast(err.message, true); setTvMessage(err.message + (err.fix ? " " + err.fix : ""), true); }
+  if (detailRow && detailRow.key === r.key) renderTv(r);
+}
+async function openInTradingView(r) {
+  if (!r || !tvLocal.drawn[r.key]) return;
+  try { await tvRequest("/api/tradingview/open", { key: r.key, time: confirmedAt(r) }); toast("Opened in TradingView"); }
+  catch (err) { toast(err.message, true); setTvMessage(err.message + (err.fix ? " " + err.fix : ""), true); }
+}
+$("detailTvOpenBtn").addEventListener("click", () => detailRow && openInTradingView(detailRow));
+$("detailTvBtn").addEventListener("click", () => detailRow && drawOnTradingView(detailRow));
+$("detailTvRemoveBtn").addEventListener("click", () => detailRow && removeFromTradingView(detailRow));
+
+// A trade opened from the address bar or the journal before the live scan has candles for its coin loads them itself.
+const candleLoads = new Set();
+const CANDLE_MS_LOAD = { "5m": 300000, "15m": 900000, "1h": 3600000, "4h": 14400000, "1d": 86400000 };
+const CANDLE_DAYS_LOAD = { "5m": 2.3, "15m": 7, "1h": 28, "4h": 110, "1d": 250 };
+function loadMissingCandles(r, tf) {
+  const key = `${r.coin}|${tf}`;
+  if (r.backtest || candleLoads.has(key) || !KRAKEN_PAIRS[r.coin]) return;
+  candleLoads.add(key);
+  chart.showMessage("Loading candles…");
+  fetchSeries("kraken", r.coin, tf, CANDLE_DAYS_LOAD[tf])
+    .then((bars) => { barsByCoinTf[key] = bars.filter((b) => b.time + CANDLE_MS_LOAD[tf] <= Date.now()); })
+    .catch(() => { chart.showMessage("Could not load candles for " + r.coin + ". Check the connection and try again."); })
+    .finally(() => { candleLoads.delete(key); if (detailRow && detailRow.coin === r.coin && chartTf === tf && (barsByCoinTf[key] || []).length > 1) drawChart(); });
+}
+function drawChart() {
+  if (!detailRow) return;
+  feed.setChart(detailRow.backtest ? null : detailRow.coin, chartTf); renderFeedState();
+  const bars = barsFor(detailRow, chartTf);
+  if (bars.length < 2) { loadMissingCandles(detailRow, chartTf); return; }
+  chart.setData(bars, displayRow(detailRow), chartTf);
+}
+
+function openDetail(r) {
+  const fresh = !detailRow || detailRow.key !== r.key;
+  detailRow = r;
+  writeHash();
+  const dlg = $("drawer"); if (!dlg.open) dlg.showModal();
+  if (fresh) {
+    $("tradeRiskPct").value = ((r.grade === "A+" ? readLiveInputs().riskPctAPlus : readLiveInputs().riskPctA) * 100).toFixed(2).replace(/\.?0+$/, "");
+    setText($("takeStatus"), ""); setText($("closeStatus"), "");
+    ["outcomeSelect", "rMultipleInput", "dollarResultInput", "exitScreenshotInput", "exitNoteInput"].forEach((id) => { $(id).value = ""; });
+    $("followedRulesInput").checked = true;
+    $("drawerBody").scrollTop = 0; setTvMessage("");
+  }
+  drawerContent(r);
+  drawChart();
+  renderList();
+}
+// The dialog gives focus back to the element that opened it and Escape closes it, this runs after either.
+function closeDetail() { const dlg = $("drawer"); if (dlg.open) dlg.close(); else afterDetailClosed(); }
+function afterDetailClosed() { detailRow = null; writeHash(); feed.setChart(null, chartTf); renderFeedState(); renderList(); }
+$("drawer").addEventListener("close", afterDetailClosed);
+$("drawer").addEventListener("click", (e) => { if (e.target === $("drawer")) closeDetail(); });
+function refreshDetail() {
+  if (!detailRow) return;
+  const row = findRow(detailRow.key);
+  if (!row) return;
+  detailRow = row; drawerContent(row); drawChart();
+}
+
+function findRow(key) {
+  if (key.startsWith("bt|")) return btRows.find((x) => x.key === key) || null;
+  if (journalById[key]) return journalToRow(journalById[key]);
+  return scannedByKey.get(key) || (detLog[key] && logToRow(detLog[key])) || null;
+}
+
+// Called by the journal code after a save or delete.
+function afterJournalChange(key, deleted) {
+  updateRiskBudget();
+  if (detailRow && detailRow.key === key) {
+    const row = deleted && !scannedByKey.has(key) && !detLog[key] ? null : findRow(key);
+    if (row) { detailRow = row; drawerContent(row); drawChart(); } else closeDetail();
+  }
+  renderList();
+}
+
+// ---------------------------------------------------------------- events
+function setView(v, push) {
+  if (!VIEWS.includes(v)) v = "live";
+  liveView = v;
+  document.querySelectorAll("#viewTabs button").forEach((x) => { const on = x.dataset.view === v; x.setAttribute("aria-selected", String(on)); x.tabIndex = on ? 0 : -1; if (on) $("viewPanel").setAttribute("aria-labelledby", x.id); });
+  renderList();
+  if (push !== false) writeHash();
+}
+$("viewTabs").addEventListener("click", (e) => { const b = e.target.closest("[data-view]"); if (b) setView(b.dataset.view); });
+$("viewTabs").addEventListener("keydown", (e) => {
+  const i = VIEWS.indexOf(liveView);
+  const j = e.key === "ArrowRight" ? (i + 1) % VIEWS.length : e.key === "ArrowLeft" ? (i + VIEWS.length - 1) % VIEWS.length : e.key === "Home" ? 0 : e.key === "End" ? VIEWS.length - 1 : -1;
+  if (j >= 0) { e.preventDefault(); setView(VIEWS[j]); document.querySelector(`#viewTabs [data-view="${VIEWS[j]}"]`).focus(); }
+});
+$("viewTools").addEventListener("input", (e) => {
+  const id = e.target.id;
+  if (id === "fSearch") viewState.jSearch = e.target.value; else if (id === "fOutcome") viewState.jOutcome = e.target.value; else if (id === "fCoin") viewState.jCoin = e.target.value;
+  renderList(); writeHash();
+});
+$("viewTools").addEventListener("click", (e) => { if (e.target.closest("#exportBtn")) exportJournal(); else if (e.target.closest("#addTradeBtn")) openAddDialog(); });
+$("detailCloseBtn").addEventListener("click", closeDetail);
+$("detailCopyBtn").addEventListener("click", () => detailRow && copyText(tradeText(detailRow), "the trade").then((ok) => { if (ok) flashDone($("detailCopyBtn")); }));
+$("detailEditBtn").addEventListener("click", () => detailRow && openEdit(detailRow.key));
+$("detailDeleteBtn").addEventListener("click", () => detailRow && openDelete(detailRow.key));
+$("chartReset").addEventListener("click", () => chart.reset());
+$("chartFit").addEventListener("click", () => chart.fitPrice());
+function setChartTf(tf, focus) {
+  chartTf = tf; writeHash();
+  document.querySelectorAll("#tfTabs button.tf").forEach((x) => { const on = x.dataset.tf === tf; x.setAttribute("aria-selected", String(on)); x.tabIndex = on ? 0 : -1; if (on && focus) x.focus(); });
+  drawChart();
+}
+$("tfTabs").addEventListener("click", (e) => { const b = e.target.closest("button.tf"); if (b) setChartTf(b.dataset.tf); });
+$("tfTabs").addEventListener("keydown", (e) => {
+  const order = ["5m", "15m", "1h", "4h", "1d"], i = order.indexOf(chartTf);
+  const n = e.key === "ArrowRight" ? (i + 1) % order.length : e.key === "ArrowLeft" ? (i + order.length - 1) % order.length : e.key === "Home" ? 0 : e.key === "End" ? order.length - 1 : -1;
+  if (n >= 0) { e.preventDefault(); setChartTf(order[n], true); }
+});
+// The three settings are always visible and remembered on this computer.
+const SETTINGS_KEY = "nexusSettings";
+try { const saved = JSON.parse(localStorage.getItem(SETTINGS_KEY) || "{}"); for (const id of ["accountSize", "riskPctA", "riskPctAPlus"]) if (saved[id] != null) $(id).value = saved[id]; } catch (e) { /* storage blocked */ }
+["accountSize", "riskPctA", "riskPctAPlus"].forEach((id) => $(id).addEventListener("input", () => {
+  try { localStorage.setItem(SETTINGS_KEY, JSON.stringify(Object.fromEntries(["accountSize", "riskPctA", "riskPctAPlus"].map((k) => [k, $(k).value])))); } catch (e) { /* storage blocked */ }
+  updateRiskBudget(); if (detailRow) refreshDetail();
+}));
+
+$("takeTradeBtn").addEventListener("click", async () => {
+  const r = detailRow; if (!r || r.pending || r.backtest) return;
+  const account = readLiveInputs().accountSize, chosen = Math.min(1, Math.max(0.05, +$("tradeRiskPct").value || 0.5));
+  const remaining = account * 0.01 - riskUsedToday();
+  if (remaining <= 0 && !window.confirm("Today's 1% risk budget is already used. Save this trade anyway?")) return;
+  const riskUsd = Math.max(0, Math.min(account * chosen / 100, remaining > 0 ? remaining : Infinity));
+  if (riskUsd < account * chosen / 100) toast(`Risk reduced to $${fmtNum(riskUsd, 0, true)} to stay inside the 1% daily budget`);
+  try {
+    await openJournalTrade(Object.assign({}, r, { riskUsd, positionSize: riskUsd / Math.abs(r.entry - r.stop) }), "", null);
+    toast("Saved as running"); afterJournalChange(r.key);
+  } catch (err) { setText($("takeStatus"), err.message); toast(err.message, true); }
+});
+$("confirmCloseBtn").addEventListener("click", async () => {
+  const r = detailRow; if (!r) return;
+  const outcome = $("outcomeSelect").value;
+  if (!outcome) { setText($("closeStatus"), "Choose an outcome first."); return; }
+  try {
+    const file = $("exitScreenshotInput").files[0];
+    await closeJournalTrade(r.key, { outcome, rMultiple: $("rMultipleInput").value, dollarResult: $("dollarResultInput").value, note: $("exitNoteInput").value,
+      screenshot: file ? await fileToBase64(file) : null, followedRules: $("followedRulesInput").checked,
+      detectionVerdict: outcome === "win" ? "The setup was right" : outcome === "loss" ? "The setup was wrong" : "Not judged" });
+    toast("Trade closed"); afterJournalChange(r.key);
+  } catch (err) { setText($("closeStatus"), err.message); toast(err.message, true); }
+});
+
+// ---------------------------------------------------------------- scan loop
+const scanBar = $("scanBar"), scanFill = scanBar.firstElementChild;
+const setProgress = (f) => { scanFill.style.transform = `scaleX(${f})`; };
+const setLive = (state, text) => { const d = $("liveDot"), c = "dot " + state + (state === "busy" ? " pulse" : ""); if (d.className !== c) d.className = c; setText($("liveStatus"), text); };
+const yieldFrame = () => new Promise((r) => setTimeout(r, 0));
+// One button: Start when idle, a spinner while starting, Stop while running.
+function setStartState(state) {
+  const b = $("liveToggleBtn"), lbl = b.querySelector(".lbl");
+  b.classList.toggle("loading", state === "starting"); b.disabled = state === "starting";
+  b.classList.toggle("primary", state !== "running");
+  b.querySelector("use").setAttribute("href", state === "running" ? "#i-stop" : "#i-play");
+  lbl.textContent = state === "starting" ? "Starting\u2026" : state === "running" ? "Stop" : "Start";
+  b.setAttribute("aria-busy", String(state === "starting"));
+  b.setAttribute("aria-label", state === "running" ? "Stop the scan" : state === "starting" ? "Starting the scan" : "Start the scan");
+}
+
+async function liveTick() {
+  if (liveBusy) return;
+  liveBusy = true; scanning = true;
+  const t0 = performance.now();
+  const inputs = readLiveInputs(), opts = { fee: 0.0005, accountSize: inputs.accountSize, riskPctA: inputs.riskPctA, riskPctAPlus: inputs.riskPctAPlus };
+  const failed = [];
+  let done = 0, next = 0;
+  const slow = () => performance.now() - t0 > 350; // a tick that only reads cached candles shows no progress at all
+  async function scanOne(coin) {
+    try {
+      const r = await NexusLive.runCoin(coin, opts);
+      lastResults.set(coin, r);
+      for (const [tf, key] of [["m5", "5m"], ["m15", "15m"], ["h1", "1h"], ["h4", "4h"], ["d", "1d"]]) barsByCoinTf[`${coin}|${key}`] = r.data[tf];
+    } catch (e) { console.warn("live scan failed for", coin, e); failed.push(coin); }
+    done++;
+    if (slow()) { scanBar.classList.add("on"); setProgress(Math.max(0.03, done / WATCHLIST.length)); setLive("busy", `Scanning ${done} of ${WATCHLIST.length} coins\u2026`); }
+    await yieldFrame();
+  }
+  const worker = async () => { while (next < WATCHLIST.length) await scanOne(WATCHLIST[next++]); };
+  try {
+    await Promise.all([worker(), worker(), worker()]);
+    const fresh = [], scanned = new Map();
+    for (const [coin, r] of lastResults) for (const s of r.setups) { const row = NexusLive.toUi(s, coin, opts); scanned.set(row.key, row); fresh.push(row); }
+    const sig = fresh.map((r) => [r.key, r.outcome, r.resolvedTime, r.entry, r.stop, r.target].join(",")).join(";") + "|" + [...lastResults].map(([c, r]) => c + ":" + r.pending.map((p) => p.zoneKey + p.gateOk).join(",")).join(";") + "|" + [...lastResults.values()].map((r) => r.data.m5[r.data.m5.length - 1].time).join(",");
+    const changed = sig !== lastScanSig;
+    if (changed) {
+      lastScanSig = sig;
+      scannedByKey.clear(); scanned.forEach((v, k) => scannedByKey.set(k, v));
+      logRows(fresh);
+      alertValidSetups(fresh);
+      batchAutoJournal(null, { quiet: true }).then(() => { settleOpenTrades(); }).catch(() => {});
+    }
+    lastCheckAt = Date.now(); nextTickAt = Date.now() + LIVE_POLL_MS;
+    window.__stats.ticks++; window.__stats.lastTickMs = Math.round(performance.now() - t0); if (window.__stats.firstScanMs == null) window.__stats.firstScanMs = window.__stats.lastTickMs;
+    scanning = false;
+    if (changed) { updateRiskBudget(); renderAll(); refreshDetail(); restoreTradeFromHash(); }
+    else renderStrip();
+    if (liveTimer) { setStartState("running"); $("nextCheck").hidden = false; }
+    setLive(failed.length ? "warn" : "on", `Live, checked ${berlinFmt(lastCheckAt, { hour: "2-digit", minute: "2-digit", second: "2-digit" })}, ${WATCHLIST.length - failed.length} of ${WATCHLIST.length} coins` + (failed.length ? ` (${failed.join(", ")} kept old data)` : ""));
+  } finally {
+    liveBusy = false; scanning = false;
+    if (scanBar.classList.contains("on")) { setProgress(1); setTimeout(() => { if (!liveBusy) { scanBar.classList.remove("on"); setProgress(0); } }, 450); }
+  }
+}
+// One alert per valid setup, ever: the ledger survives a reload. Only a setup you could take right now alerts, never a wait for confirmation.
+const alertLedger = NexusJournal.createAlertLedger(localStorage, "nexusAlerted", 3 * 86400000);
+function alertValidSetups(rows) {
+  const now = Date.now(), valid = rows.filter((r) => rowEnterable(r, now));
+  if (alertLedger.isFirstRun()) { valid.forEach((r) => alertLedger.add(r.key, now)); if (!valid.length) alertLedger.add("_init", now); return; }
+  for (const row of valid) {
+    if (alertLedger.has(row.key)) continue;
+    alertLedger.add(row.key, now);
+    notify(`ENTRY NOW: ${row.grade} ${row.pattern} ${row.dir === 1 ? "Long" : "Short"} ${row.coin}`, `Entry ${fmtPrice(row.entry)}, stop ${fmtPrice(row.stop)}, take profit ${fmtPrice(row.target)} (${fmtNum(row.rewardR, 1)}R)`);
+  }
+}
+
+// The address bar mirrors the state, so a refresh or a shared link comes back to the same view, trade and chart timeframe.
+function writeHash() {
+  const p = new URLSearchParams();
+  if (!$("backtestTab").hidden) p.set("tab", "backtest");
+  if (liveView !== "live") p.set("view", liveView);
+  if (liveView === "journaled") { if (viewState.jSearch) p.set("q", viewState.jSearch); if (viewState.jOutcome) p.set("outcome", viewState.jOutcome); if (viewState.jCoin) p.set("coin", viewState.jCoin); }
+  if (detailRow) { p.set("trade", detailRow.key); if (chartTf !== "15m") p.set("tf", chartTf); }
+  const h = p.toString() ? "#" + p.toString() : "";
+  if (location.hash !== h) history.replaceState(null, "", location.pathname + location.search + h);
+}
+let hashTrade = null;
+function readHash() {
+  const p = new URLSearchParams(location.hash.slice(1));
+  viewState.jSearch = p.get("q") || ""; viewState.jOutcome = p.get("outcome") || ""; viewState.jCoin = p.get("coin") || "";
+  if (VIEWS.includes(p.get("view"))) setView(p.get("view"), false);
+  if (["5m", "15m", "1h", "4h", "1d"].includes(p.get("tf"))) { chartTf = p.get("tf"); document.querySelectorAll("#tfTabs button.tf").forEach((x) => { const on = x.dataset.tf === chartTf; x.setAttribute("aria-selected", String(on)); x.tabIndex = on ? 0 : -1; }); }
+  hashTrade = p.get("trade");
+}
+function restoreTradeFromHash() {
+  if (!hashTrade) return;
+  const r = findRow(hashTrade);
+  if (r) { hashTrade = null; openDetail(r); }
+}
+
+function notify(title, body) {
+  if (window.Notification && Notification.permission === "granted") new Notification(title, { body });
+  try {
+    const ctx = new (window.AudioContext || window.webkitAudioContext)(), osc = ctx.createOscillator(), g = ctx.createGain();
+    osc.frequency.value = title.includes("ENTRY") ? 1200 : 880; osc.connect(g); g.connect(ctx.destination); g.gain.setValueAtTime(0.12, ctx.currentTime);
+    osc.start(); osc.stop(ctx.currentTime + 0.25); osc.onended = () => ctx.close();
+  } catch (e) { /* audio blocked until the first click */ }
+}
+
+function updateNotifyChip() {
+  const b = $("liveToggleBtn"); if (!window.Notification || !b) return;
+  b.title = Notification.permission === "granted" ? "" : "Desktop notifications are off, the scan only beeps.";
+}
+function startLive() {
+  if (liveTimer) return;
+  if (window.Notification && Notification.permission === "default") Notification.requestPermission().then(updateNotifyChip).catch(() => {});
+  setStartState("starting");
+  try { localStorage.setItem("nexusLiveRunning", "1"); } catch (e) { /* ignore */ }
+  liveTimer = setInterval(liveTick, LIVE_POLL_MS);
+  scanning = true; setLive("busy", "Starting\u2026"); renderList();
+  liveTick();
+}
+function stopLive() {
+  clearInterval(liveTimer); liveTimer = null;
+  setStartState("idle"); $("nextCheck").hidden = true;
+  setLive("", "Stopped");
+  try { localStorage.removeItem("nexusLiveRunning"); } catch (e) { /* ignore */ }
+  renderList();
+}
+const toggleLive = () => (liveTimer ? stopLive() : startLive());
+$("liveToggleBtn").addEventListener("click", toggleLive);
+// Times that move on their own: the countdown each second, the "min left" texts and the clock once a minute.
+setInterval(() => { if (liveTimer && nextTickAt) setText($("nextCheckIn"), liveBusy ? "scanning" : Math.max(0, Math.round((nextTickAt - Date.now()) / 1000)) + "\u00a0s"); }, 1000);
+setInterval(() => { if (!$("liveTab").hidden) { renderAll(); if (detailRow) refreshDetail(); } }, 30000);

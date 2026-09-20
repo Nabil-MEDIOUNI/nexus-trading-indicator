@@ -1,0 +1,384 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="color-scheme" content="light">
+<meta name="theme-color" content="#f6f7f9">
+<meta name="description" content="Live scanner for killzone sweeps and broken-level retests, with a trade journal.">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 26 26'%3E%3Crect width='26' height='26' rx='7' fill='%230b5cad'/%3E%3Cpath d='M8 7v12M13 9v9M18 6v11' stroke='white' stroke-width='2' stroke-linecap='round'/%3E%3C/svg%3E">
+<title>Nexus Scanner</title>
+<link rel="preload" href="fonts/geist-latin.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="preload" href="fonts/geist-mono-latin.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="style.css?v=11">
+</head>
+<body>
+  <a class="skip" href="#main">Skip to main content</a>
+  <div class="scanbar" id="scanBar" aria-hidden="true"><span></span></div>
+
+  <!-- Icons: Lucide (ISC License, https://lucide.dev). Drawn with a 1.5px stroke. -->
+  <svg width="0" height="0" style="position:absolute" aria-hidden="true" focusable="false">
+    <symbol id="i-play" viewBox="0 0 24 24"><polygon points="6 3 20 12 6 21 6 3"/></symbol>
+    <symbol id="i-stop" viewBox="0 0 24 24"><rect width="16" height="16" x="4" y="4" rx="2"/></symbol>
+    <symbol id="i-loader" viewBox="0 0 24 24"><path d="M21 12a9 9 0 1 1-6.219-8.56"/></symbol>
+    <symbol id="i-copy" viewBox="0 0 24 24"><rect width="14" height="14" x="8" y="8" rx="2" ry="2"/><path d="M4 16c-1.1 0-2-.9-2-2V4c0-1.1.9-2 2-2h10c1.1 0 2 .9 2 2"/></symbol>
+    <symbol id="i-check" viewBox="0 0 24 24"><path d="M20 6 9 17l-5-5"/></symbol>
+    <symbol id="i-x" viewBox="0 0 24 24"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></symbol>
+    <symbol id="i-pencil" viewBox="0 0 24 24"><path d="M21.174 6.812a1 1 0 0 0-3.986-3.987L3.842 16.174a2 2 0 0 0-.5.83l-1.321 4.352a.5.5 0 0 0 .623.622l4.353-1.32a2 2 0 0 0 .83-.497z"/><path d="m15 5 4 4"/></symbol>
+    <symbol id="i-trash" viewBox="0 0 24 24"><path d="M3 6h18"/><path d="M19 6v14c0 1-1 2-2 2H7c-1 0-2-1-2-2V6"/><path d="M8 6V4c0-1 1-2 2-2h4c1 0 2 1 2 2v2"/><line x1="10" x2="10" y1="11" y2="17"/><line x1="14" x2="14" y1="11" y2="17"/></symbol>
+    <symbol id="i-download" viewBox="0 0 24 24"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" x2="12" y1="15" y2="3"/></symbol>
+    <symbol id="i-search" viewBox="0 0 24 24"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/></symbol>
+    <symbol id="i-updown" viewBox="0 0 24 24"><path d="m7 15 5 5 5-5"/><path d="m7 9 5-5 5 5"/></symbol>
+    <symbol id="i-up" viewBox="0 0 24 24"><path d="m18 15-6-6-6 6"/></symbol>
+    <symbol id="i-down" viewBox="0 0 24 24"><path d="m6 9 6 6 6-6"/></symbol>
+    <symbol id="i-help" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><path d="M9.09 9a3 3 0 0 1 5.83 1c0 2-3 3-3 3"/><path d="M12 17h.01"/></symbol>
+    <symbol id="i-keyboard" viewBox="0 0 24 24"><path d="M10 8h.01"/><path d="M12 12h.01"/><path d="M14 8h.01"/><path d="M16 12h.01"/><path d="M18 8h.01"/><path d="M6 8h.01"/><path d="M7 16h10"/><path d="M8 12h.01"/><rect width="20" height="16" x="2" y="4" rx="2"/></symbol>
+    <symbol id="i-chart" viewBox="0 0 24 24"><path d="M9 5v4"/><rect width="4" height="6" x="7" y="9" rx="1"/><path d="M9 15v2"/><path d="M17 3v2"/><rect width="4" height="8" x="15" y="5" rx="1"/><path d="M17 13v3"/><path d="M3 3v16a2 2 0 0 0 2 2h16"/></symbol>
+    <symbol id="i-eraser" viewBox="0 0 24 24"><path d="m7 21-4.3-4.3c-1-1-1-2.5 0-3.4l9.6-9.6c1-1 2.5-1 3.4 0l5.6 5.6c1 1 1 2.5 0 3.4L13 21"/><path d="M22 21H7"/><path d="m5 11 9 9"/></symbol>
+    <symbol id="i-zap" viewBox="0 0 24 24"><path d="M4 14a1 1 0 0 1-.78-1.63l9.9-10.2a.5.5 0 0 1 .86.46l-1.92 6.02A1 1 0 0 0 13 10h7a1 1 0 0 1 .78 1.63l-9.9 10.2a.5.5 0 0 1-.86-.46l1.92-6.02A1 1 0 0 0 11 14z"/></symbol>
+    <symbol id="i-bookmark" viewBox="0 0 24 24"><path d="m19 21-7-4-7 4V5a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2v16z"/></symbol>
+    <symbol id="i-book" viewBox="0 0 24 24"><path d="M12 7v14"/><path d="M3 18a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1h5a4 4 0 0 1 4 4 4 4 0 0 1 4-4h5a1 1 0 0 1 1 1v13a1 1 0 0 1-1 1h-6a3 3 0 0 0-3 3 3 3 0 0 0-3-3z"/></symbol>
+    <symbol id="i-arrow-up" viewBox="0 0 24 24"><path d="M7 7h10v10"/><path d="M7 17 17 7"/></symbol>
+    <symbol id="i-arrow-down" viewBox="0 0 24 24"><path d="M7 7l10 10"/><path d="M17 7v10H7"/></symbol>
+    <symbol id="i-vertical" viewBox="0 0 24 24"><polyline points="8 18 12 22 16 18"/><polyline points="8 6 12 2 16 6"/><line x1="12" x2="12" y1="2" y2="22"/></symbol>
+    <symbol id="i-reset" viewBox="0 0 24 24"><path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"/><path d="M3 3v5h5"/></symbol>
+  </svg>
+
+  <header class="topbar">
+    <div class="wrap topbar-in">
+      <div class="brand">
+        <svg viewBox="0 0 26 26" aria-hidden="true" focusable="false"><rect width="26" height="26" rx="7" fill="#0b5cad"/><path d="M8 7v12M13 9v9M18 6v11" stroke="#fff" stroke-width="2" stroke-linecap="round"/></svg>
+        <h1 translate="no">Nexus</h1>
+      </div>
+      <nav aria-label="Sections">
+        <div class="seg" role="tablist" aria-label="Sections" id="mainTabs">
+          <button id="tabLiveBtn" role="tab" aria-selected="true" aria-controls="liveTab" type="button">Live scan</button>
+          <button id="tabBacktestBtn" role="tab" aria-selected="false" aria-controls="backtestTab" tabindex="-1" type="button">Backtest</button>
+        </div>
+      </nav>
+      <div class="top-right">
+        <div class="live-status">
+          <span class="dot" id="liveDot" aria-hidden="true"></span>
+          <span class="txt" id="liveStatus">Not running</span>
+          <span class="txt" id="nextCheck" hidden>Next check in <b id="nextCheckIn" class="mono">-</b></span>
+        </div>
+        <button id="liveToggleBtn" class="btn primary" type="button" aria-keyshortcuts="S" aria-busy="false" aria-label="Start the scan">
+          <svg class="ic sm" aria-hidden="true" focusable="false"><use href="#i-play"/></svg>
+          <svg class="ic sm spin" aria-hidden="true" focusable="false"><use href="#i-loader"/></svg>
+          <span class="lbl">Start</span>
+        </button>
+        <button id="shortcutsBtn" class="icon-btn" type="button" aria-label="Keyboard shortcuts" data-tip="Shortcuts (?)" aria-keyshortcuts="?"><svg class="ic" aria-hidden="true" focusable="false"><use href="#i-keyboard"/></svg></button>
+        <button id="helpBtn" class="icon-btn" type="button" aria-label="How a setup is found" data-tip="How it works" data-tip-align="left"><svg class="ic" aria-hidden="true" focusable="false"><use href="#i-help"/></svg></button>
+      </div>
+    </div>
+  </header>
+
+  <main id="main" tabindex="-1">
+    <div class="wrap">
+    <section id="liveTab" role="tabpanel" aria-labelledby="tabLiveBtn">
+      <h2 class="sr">Live scan</h2>
+      <div class="strip" role="group" aria-label="Account and risk">
+        <div class="strip-in">
+          <div class="fld"><label for="accountSize">Account ($)</label><input type="number" id="accountSize" name="accountSize" value="5000" min="100" step="100" inputmode="decimal" autocomplete="off"></div>
+          <div class="fld"><label for="riskPctA">Risk on A (%)</label><input type="number" id="riskPctA" name="riskPctA" value="0.5" min="0.1" max="5" step="0.1" inputmode="decimal" autocomplete="off"></div>
+          <div class="fld"><label for="riskPctAPlus">Risk on A+ (%)</label><input type="number" id="riskPctAPlus" name="riskPctAPlus" value="1" min="0.1" max="5" step="0.1" inputmode="decimal" autocomplete="off"></div>
+          <p class="budget" id="budgetChip">Risk today <b id="budgetText">$0 of $50</b></p>
+        </div>
+      </div>
+
+      <h3 class="sr">Killzones today</h3>
+      <div class="kz-cards" id="kzBoard"></div>
+
+      <div class="views">
+        <h3 class="sr">Trades</h3>
+        <div class="tabs-row">
+          <div class="tabs" role="tablist" aria-label="Trade lists" id="viewTabs">
+            <button role="tab" id="tab-live" aria-controls="viewPanel" aria-selected="true" data-view="live" type="button"><svg class="ic sm" aria-hidden="true" focusable="false"><use href="#i-zap"/></svg>Live<span class="count" data-count="live"></span></button>
+            <button role="tab" id="tab-journaled" aria-controls="viewPanel" aria-selected="false" tabindex="-1" data-view="journaled" type="button"><svg class="ic sm" aria-hidden="true" focusable="false"><use href="#i-book"/></svg>Journaled<span class="count" data-count="journaled"></span></button>
+          </div>
+        </div>
+        <div id="viewPanel" role="tabpanel" aria-labelledby="tab-live">
+          <div class="toolbar">
+            <p class="totals" id="viewTotals"></p>
+            <div class="tools" id="viewTools"></div>
+          </div>
+          <div class="tbl-wrap"><table id="mainTable" class="trades"></table></div>
+        </div>
+      </div>
+    </section>
+
+    <section id="backtestTab" role="tabpanel" aria-labelledby="tabBacktestBtn" hidden>
+      <h2 class="sr">Backtest</h2>
+      <div class="bt-controls">
+        <div class="field coin"><label for="symbol">Coin</label><select id="symbol" name="symbol"></select></div>
+        <div class="field"><label for="daysBack">Days back</label><input name="daysBack" type="number" id="daysBack" value="200" min="5" max="365" autocomplete="off"></div>
+        <div class="field"><label for="btAccountSize">Account ($)</label><input name="btAccountSize" type="number" id="btAccountSize" value="5000" min="100" step="100" autocomplete="off"></div>
+        <div class="field"><label for="btRiskPctA">Risk on A (%)</label><input name="btRiskPctA" type="number" id="btRiskPctA" value="0.5" min="0.1" max="5" step="0.1" autocomplete="off"></div>
+        <div class="field"><label for="btRiskPctAPlus">Risk on A+ (%)</label><input name="btRiskPctAPlus" type="number" id="btRiskPctAPlus" value="1" min="0.1" max="5" step="0.1" autocomplete="off"></div>
+        <button id="runBtn" class="btn primary" type="button"><svg class="ic sm" aria-hidden="true" focusable="false"><use href="#i-play"/></svg>Run backtest</button>
+        <div class="bt-progress" id="btProgress" hidden aria-hidden="true"><span></span></div>
+      </div>
+      <p class="bt-line" id="status" role="status">Binance data, same engine as the live scan, fee 0.05% per side. Hypothetical results.</p>
+      <p class="bt-line" id="summary"></p>
+      <div class="tbl-wrap"><table id="btTable" class="trades"></table></div>
+    </section>
+    </div>
+  </main>
+
+  <footer class="wrap foot">
+    <span>Live data from Kraken, backtests from Binance. The journal stays on this computer.</span>
+    <button class="linkbtn" type="button" id="footHelpBtn">How a setup is found</button>
+    <div id="announcer" class="sr" role="status" aria-live="polite"></div>
+  </footer>
+
+  <!-- Trade detail: a side panel that is a modal dialog, so focus stays inside and Escape closes it -->
+  <dialog class="drawer" id="drawer" aria-labelledby="dTitle">
+    <div class="drawer-head">
+      <div class="ttl"><h2 id="dTitle">Trade</h2><p id="dSub"></p></div>
+      <div class="d-toolbar" role="toolbar" aria-label="Trade actions">
+        <button class="icon-btn" id="detailCopyBtn" type="button" aria-label="Copy trade" data-tip="Copy trade (C)" aria-keyshortcuts="C"><svg class="ic" aria-hidden="true" focusable="false"><use href="#i-copy"/></svg></button>
+        <button class="icon-btn" id="detailTvBtn" type="button" aria-label="Draw on TradingView" data-tip="Draw on TradingView (D)" aria-keyshortcuts="D"><svg class="ic" aria-hidden="true" focusable="false"><use href="#i-chart"/></svg></button>
+        <button class="icon-btn" id="detailTvOpenBtn" type="button" aria-label="Open in TradingView" data-tip="Open in TradingView" hidden><svg class="ic" aria-hidden="true" focusable="false"><use href="#i-arrow-up"/></svg></button>
+        <button class="icon-btn" id="detailTvRemoveBtn" type="button" aria-label="Remove from TradingView" data-tip="Remove from TradingView" hidden><svg class="ic" aria-hidden="true" focusable="false"><use href="#i-eraser"/></svg></button>
+        <span class="sep" aria-hidden="true" id="detailSep"></span>
+        <button class="icon-btn" id="detailEditBtn" type="button" aria-label="Edit journal entry" data-tip="Edit (E)" aria-keyshortcuts="E" hidden><svg class="ic" aria-hidden="true" focusable="false"><use href="#i-pencil"/></svg></button>
+        <button class="icon-btn danger" id="detailDeleteBtn" type="button" aria-label="Delete journal entry" data-tip="Delete (Delete)" aria-keyshortcuts="Delete" hidden><svg class="ic" aria-hidden="true" focusable="false"><use href="#i-trash"/></svg></button>
+        <button class="icon-btn" id="detailCloseBtn" type="button" aria-label="Close" data-tip="Close (Esc)" data-tip-align="left"><svg class="ic" aria-hidden="true" focusable="false"><use href="#i-x"/></svg></button>
+      </div>
+    </div>
+    <div class="drawer-body" id="drawerBody">
+      <div class="prices" id="dPrices" role="group" aria-label="Price levels"></div>
+      <div class="d-meta" id="dMeta"></div>
+      <p class="tv-state" id="tvState" role="status" aria-live="polite" hidden></p>
+
+      <div class="chart-bar">
+        <div role="tablist" aria-label="Chart timeframe" id="tfTabs" style="display:flex;gap:2px">
+          <button class="tf" role="tab" data-tf="5m" aria-selected="false" tabindex="-1" type="button">5m</button>
+          <button class="tf" role="tab" data-tf="15m" aria-selected="true" type="button">15m</button>
+          <button class="tf" role="tab" data-tf="1h" aria-selected="false" tabindex="-1" type="button">1H</button>
+          <button class="tf" role="tab" data-tf="4h" aria-selected="false" tabindex="-1" type="button">4H</button>
+          <button class="tf" role="tab" data-tf="1d" aria-selected="false" tabindex="-1" type="button">1D</button>
+        </div>
+        <span class="sp"></span>
+        <span class="chart-live" id="chartLive" hidden><span class="dot" id="chartLiveDot" aria-hidden="true"></span><span class="txt" id="chartLiveTxt">Live</span></span>
+        <button class="icon-btn sm" id="chartFit" type="button" aria-label="Fit the price range" data-tip="Fit price (F)"><svg class="ic" aria-hidden="true" focusable="false"><use href="#i-vertical"/></svg></button>
+        <button class="icon-btn sm" id="chartReset" type="button" aria-label="Reset the chart view" data-tip="Reset view (0)" data-tip-align="left"><svg class="ic" aria-hidden="true" focusable="false"><use href="#i-reset"/></svg></button>
+      </div>
+      <div class="chart-wrap" id="chartWrap">
+        <canvas id="chartBase" aria-hidden="true"></canvas>
+        <canvas id="chartOv" class="ov"></canvas>
+        <div class="chart-tip" id="chartTip" aria-hidden="true"></div>
+      </div>
+
+      <details class="sec" id="whyBox">
+        <summary class="linkbtn" style="display:inline-block">Why this setup</summary>
+        <p class="d-text" id="dText"></p>
+      </details>
+
+      <div class="sec" id="checklistBox"><h3>Before you take it</h3><ul class="checks" id="takeChecklist"></ul></div>
+
+      <div class="sec" id="notTakenBox">
+        <div class="row-actions">
+          <label class="check-inline">Risk for this trade (%) <input name="tradeRiskPct" type="number" id="tradeRiskPct" step="0.05" min="0.05" max="1" value="0.5" style="width:84px" autocomplete="off"></label>
+          <button id="takeTradeBtn" class="btn primary" type="button"><svg class="ic sm" aria-hidden="true" focusable="false"><use href="#i-bookmark"/></svg>I'm taking this trade</button>
+        </div>
+        <p id="takeStatus" class="form-note" role="status"></p>
+      </div>
+
+      <div class="sec" id="openTradeInfo" hidden>
+        <p class="banner" id="openedAtText">This trade is open.</p>
+        <div class="thumbs"><div><img id="entryThumb" width="1860" height="1080" loading="lazy" hidden alt="Screenshot taken at entry"></div></div>
+        <p class="muted" id="entryNoteDisplay" style="margin-top:8px"></p>
+        <h3 style="margin-top:20px">Close the trade</h3>
+        <div class="form-row">
+          <label for="outcomeSelect">Outcome
+            <select id="outcomeSelect" name="outcomeSelect">
+              <option value="">Choose one</option>
+              <option value="win">Take profit hit (win)</option>
+              <option value="loss">Stop loss hit (loss)</option>
+              <option value="breakeven">Closed early or breakeven</option>
+            </select>
+          </label>
+          <label for="rMultipleInput">R multiple, optional<input name="rMultipleInput" type="number" id="rMultipleInput" step="0.01" placeholder="For example 2.5 or -1…" autocomplete="off"></label>
+          <label for="dollarResultInput">Dollar result, optional<input name="dollarResultInput" type="number" id="dollarResultInput" step="1" placeholder="For example 60 or -25…" autocomplete="off"></label>
+        </div>
+        <label class="check-row" for="followedRulesInput"><input name="followedRulesInput" type="checkbox" id="followedRulesInput" checked autocomplete="off">I followed my rules on this trade</label>
+        <label for="exitScreenshotInput" style="margin-top:12px">Screenshot at close, optional<input name="exitScreenshotInput" type="file" id="exitScreenshotInput" accept="image/*" autocomplete="off"></label>
+        <label for="exitNoteInput" style="margin-top:12px">What happened, what you adjusted (entry, stop, target), could the rules have allowed it?
+          <input name="exitNoteInput" type="text" id="exitNoteInput" placeholder="A short note…" autocomplete="off">
+        </label>
+        <div class="row-actions" style="margin-top:14px"><button id="confirmCloseBtn" class="btn primary" type="button">Save and close trade</button><span id="closeStatus" class="form-note" role="status"></span></div>
+      </div>
+
+      <div class="sec" id="closedTradeInfo" hidden>
+        <p class="banner" id="closedBanner"></p>
+        <div class="thumbs">
+          <div><p>At entry</p><img id="closedEntryThumb" width="1860" height="1080" loading="lazy" hidden alt="Screenshot taken at entry"></div>
+          <div><p>At close</p><img id="closedExitThumb" width="1860" height="1080" loading="lazy" hidden alt="Screenshot taken at close"></div>
+        </div>
+        <p class="muted" id="closedNotes" style="margin-top:8px;white-space:pre-line"></p>
+      </div>
+      <div id="detailJournalBar" hidden></div>
+    </div>
+  </dialog>
+
+  <dialog class="dlg" id="editDialog" aria-labelledby="editTitle">
+    <form method="dialog" id="editForm" novalidate style="display:flex;flex-direction:column;min-height:0;flex:1">
+      <div class="dlg-head"><h2 id="editTitle">Edit journal entry</h2><button class="icon-btn" type="button" data-close="editDialog" aria-label="Close" data-tip="Close (Esc)" data-tip-align="left"><svg class="ic" aria-hidden="true" focusable="false"><use href="#i-x"/></svg></button></div>
+      <div class="dlg-body">
+        <div class="form-error" id="edError" role="alert" hidden></div>
+        <div class="form-grid">
+          <div class="field"><label for="edCoin">Coin</label><input name="edCoin" type="text" id="edCoin" spellcheck="false" autocapitalize="characters" autocomplete="off"></div>
+          <div class="field"><label for="edDir">Side</label><select id="edDir" name="edDir"><option value="1">Long</option><option value="-1">Short</option></select></div>
+          <div class="field"><label for="edSess">Killzone</label><select id="edSess" name="edSess"><option value="London">London</option><option value="NYAM">NY AM</option><option value="NYPM">NY PM</option><option value="">Other</option></select></div>
+          <div class="field"><label for="edGrade">Grade</label><select id="edGrade" name="edGrade"><option value="A+">A+</option><option value="A">A</option><option value="-">None</option></select></div>
+          <div class="field wide"><label for="edPattern">Style</label><input name="edPattern" type="text" id="edPattern" autocomplete="off"></div>
+          <div class="field wide"><label for="edTime">Time (Berlin)</label><input name="edTime" type="datetime-local" id="edTime" autocomplete="off"></div>
+          <div class="field"><label for="edEntry">Entry</label><input name="edEntry" type="number" id="edEntry" step="any" autocomplete="off"></div>
+          <div class="field"><label for="edStop">Stop loss</label><input name="edStop" type="number" id="edStop" step="any" autocomplete="off"></div>
+          <div class="field"><label for="edTarget">Take profit</label><input name="edTarget" type="number" id="edTarget" step="any" autocomplete="off"></div>
+          <div class="field"><label for="edRisk">Risk ($)</label><input name="edRisk" type="number" id="edRisk" step="any" autocomplete="off"></div>
+        </div>
+        <div class="rr-readout" id="edRR" role="status">Reward to risk appears when entry, stop and target are filled.</div>
+        <div class="form-grid">
+          <div class="field"><label for="edStatus">Status</label><select id="edStatus" name="edStatus"><option value="open">Open (running)</option><option value="closed">Closed</option></select></div>
+          <div class="field"><label for="edOutcome">Outcome</label><select id="edOutcome" name="edOutcome"><option value="">None</option><option value="win">Win</option><option value="loss">Loss</option><option value="breakeven">Breakeven</option></select></div>
+          <div class="field"><label for="edR">R multiple</label><input name="edR" type="number" id="edR" step="any" autocomplete="off"></div>
+          <div class="field"><label for="edUsd">Dollar result</label><input name="edUsd" type="number" id="edUsd" step="any" autocomplete="off"></div>
+          <div class="field wide"><label for="edVerdict">Detection verdict</label><input name="edVerdict" type="text" id="edVerdict" placeholder="For example, missed or the setup was right…" autocomplete="off"></div>
+        </div>
+        <label class="check-row" for="edFollowed"><input name="edFollowed" type="checkbox" id="edFollowed" autocomplete="off">I followed my rules on this trade</label>
+        <div class="field" style="margin-top:12px"><label for="edEntryNote">Entry note</label><textarea id="edEntryNote" name="edEntryNote" autocomplete="off"></textarea></div>
+        <div class="field" style="margin-top:12px"><label for="edExitNote">Exit note (what you adjusted, could the rules have allowed it)</label><textarea id="edExitNote" name="edExitNote" autocomplete="off"></textarea></div>
+        <div class="form-grid">
+          <div class="field wide"><label for="edEntryFile">Entry screenshot</label>
+            <div class="shot-edit"><img id="edEntryShot" width="1860" height="1080" loading="lazy" alt="Entry screenshot" hidden><div><input name="edEntryFile" type="file" id="edEntryFile" accept="image/*" autocomplete="off"><label class="check-row" for="edEntryRemove"><input name="edEntryRemove" type="checkbox" id="edEntryRemove" autocomplete="off">Remove this screenshot</label></div></div>
+          </div>
+          <div class="field wide"><label for="edExitFile">Exit screenshot</label>
+            <div class="shot-edit"><img id="edExitShot" width="1860" height="1080" loading="lazy" alt="Exit screenshot" hidden><div><input name="edExitFile" type="file" id="edExitFile" accept="image/*" autocomplete="off"><label class="check-row" for="edExitRemove"><input name="edExitRemove" type="checkbox" id="edExitRemove" autocomplete="off">Remove this screenshot</label></div></div>
+          </div>
+        </div>
+      </div>
+      <div class="dlg-foot">
+        <button class="btn" type="button" data-close="editDialog">Cancel</button>
+        <button class="btn primary" type="submit" id="edSaveBtn">Save changes</button>
+      </div>
+    </form>
+  </dialog>
+
+  <dialog class="dlg" id="addDialog" aria-labelledby="addTitle">
+    <form method="dialog" id="addForm" novalidate style="display:flex;flex-direction:column;min-height:0;flex:1">
+      <div class="dlg-head"><h2 id="addTitle">Add a trade the app missed</h2><button class="icon-btn" type="button" data-close="addDialog" aria-label="Close" data-tip="Close (Esc)" data-tip-align="left"><svg class="ic" aria-hidden="true" focusable="false"><use href="#i-x"/></svg></button></div>
+      <div class="dlg-body">
+        <p class="form-note">Use this when you spotted a valid setup that the scanner did not find. It is saved as a missed detection, so the review can learn from it. Price settles it automatically from the candles.</p>
+        <div class="form-error" id="addError" role="alert" hidden></div>
+        <div class="form-grid">
+          <div class="field"><label for="adCoin">Coin</label><select id="adCoin" name="adCoin"></select></div>
+          <div class="field"><label for="adDir">Side</label><select id="adDir" name="adDir"><option value="1">Long</option><option value="-1">Short</option></select></div>
+          <div class="field"><label for="adSess">Killzone</label><select id="adSess" name="adSess"><option value="London">London</option><option value="NYAM">NY AM</option><option value="NYPM">NY PM</option></select></div>
+          <div class="field"><label for="adGrade">Grade</label><select id="adGrade" name="adGrade"><option value="A+">A+</option><option value="A" selected>A</option></select></div>
+          <div class="field wide"><label for="adTime">Entry time (Berlin)</label><input name="adTime" type="datetime-local" id="adTime" autocomplete="off"></div>
+          <div class="field"><label for="adEntry">Entry</label><input name="adEntry" type="number" id="adEntry" step="any" autocomplete="off"></div>
+          <div class="field"><label for="adStop">Stop loss</label><input name="adStop" type="number" id="adStop" step="any" autocomplete="off"></div>
+          <div class="field"><label for="adTarget">Take profit</label><input name="adTarget" type="number" id="adTarget" step="any" autocomplete="off"></div>
+        </div>
+        <div class="rr-readout" id="adRR" role="status">Reward to risk appears when entry, stop and target are filled.</div>
+        <div class="field" style="margin-top:12px"><label for="adNote">Why it is valid (what the scanner missed)</label><textarea id="adNote" name="adNote" autocomplete="off"></textarea></div>
+        <label class="check-row" for="adTook"><input name="adTook" type="checkbox" id="adTook" autocomplete="off">I took this trade with real money</label>
+        <p class="form-note">Leave this off if you only spotted it. A trade you did not take never uses your daily risk.</p>
+      </div>
+      <div class="dlg-foot">
+        <button class="btn" type="button" data-close="addDialog">Cancel</button>
+        <button class="btn primary" type="submit" id="adSaveBtn">Save trade</button>
+      </div>
+    </form>
+  </dialog>
+
+  <dialog class="dlg" id="confirmDialog" aria-labelledby="confirmTitle">
+    <div class="dlg-head"><h2 id="confirmTitle">Delete this trade?</h2></div>
+    <div class="dlg-body">
+      <p id="confirmLead"></p>
+      <ul class="delete-list" id="confirmList"></ul>
+      <div class="form-error" id="confirmError" role="alert" hidden></div>
+    </div>
+    <div class="dlg-foot">
+      <button class="btn" type="button" id="confirmCancel" autofocus>Cancel</button>
+      <button class="btn danger solid" type="button" id="confirmOk"><svg class="ic sm" aria-hidden="true" focusable="false"><use href="#i-trash"/></svg>Delete</button>
+    </div>
+  </dialog>
+
+  <dialog class="dlg" id="shortcutsDialog" aria-labelledby="shortcutsTitle">
+    <div class="dlg-head"><h2 id="shortcutsTitle">Keyboard shortcuts</h2><button class="icon-btn" type="button" data-close="shortcutsDialog" aria-label="Close" data-tip="Close (Esc)" data-tip-align="left"><svg class="ic" aria-hidden="true" focusable="false"><use href="#i-x"/></svg></button></div>
+    <div class="dlg-body" tabindex="0" role="region" aria-label="Keyboard shortcuts list">
+      <p class="muted">Shortcuts do nothing while you type in a field.</p>
+      <table class="keys">
+        <caption class="sr">Keyboard shortcuts</caption>
+        <thead><tr><th scope="col">Keys</th><th scope="col">What they do</th></tr></thead>
+        <tbody>
+          <tr><td><span class="kbd">?</span></td><td>Open this list</td></tr>
+          <tr><td><span class="kbd">g</span> then <span class="kbd">l</span> / <span class="kbd">j</span></td><td>Go to Live or Journaled</td></tr>
+          <tr><td><span class="kbd">s</span></td><td>Start or stop the scan</td></tr>
+          <tr><td><span class="kbd">/</span></td><td>Search the journal</td></tr>
+          <tr><td><span class="kbd">↑</span> <span class="kbd">↓</span> in a list</td><td>Move between trades</td></tr>
+          <tr><td><span class="kbd">Enter</span> on a trade</td><td>Open the trade panel</td></tr>
+          <tr><td><span class="kbd">Esc</span></td><td>Close the panel or a dialog</td></tr>
+          <tr><td><span class="kbd">c</span></td><td>Copy the trade (panel open, or a trade focused in the list)</td></tr>
+          <tr><td><span class="kbd">d</span></td><td>Draw the trade on TradingView</td></tr>
+          <tr><td><span class="kbd">e</span> / <span class="kbd">Delete</span></td><td>Edit or delete a journaled trade</td></tr>
+          <tr><td><span class="kbd">←</span> <span class="kbd">→</span> <span class="kbd">↑</span> <span class="kbd">↓</span> on the chart</td><td>Pan time and price</td></tr>
+          <tr><td><span class="kbd">+</span> / <span class="kbd">-</span> on the chart</td><td>Zoom time. With <span class="kbd">Shift</span> zoom price</td></tr>
+          <tr><td><span class="kbd">0</span> / <span class="kbd">f</span> on the chart</td><td>Reset the view, fit the price range</td></tr>
+          <tr><td><span class="kbd">Home</span> / <span class="kbd">End</span> on the chart</td><td>Jump to the oldest or the newest candle</td></tr>
+        </tbody>
+      </table>
+    </div>
+    <div class="dlg-foot"><button class="btn primary" type="button" data-close="shortcutsDialog">Close</button></div>
+  </dialog>
+
+  <dialog class="dlg help" id="helpDialog" aria-labelledby="helpTitle">
+    <div class="dlg-head"><h2 id="helpTitle">How a setup is found</h2><button class="icon-btn" type="button" data-close="helpDialog" aria-label="Close" data-tip="Close (Esc)" data-tip-align="left"><svg class="ic" aria-hidden="true" focusable="false"><use href="#i-x"/></svg></button></div>
+    <div class="dlg-body" tabindex="0" role="region" aria-label="How a setup is found, in detail">
+      <p><strong>No proven edge yet.</strong> Over 700 days on 15 coins every style is about break-even before fees and slightly negative after them. Fees are the biggest blocker. You decide every trade, and the journal is how the system learns what works for you.</p>
+      <h3>The idea</h3>
+      <ol>
+        <li><strong>Killzone against the one before.</strong> London against Asia, NY AM against London, NY PM against NY AM. No order blocks or FVGs.</li>
+        <li><strong>Sweep.</strong> The killzone trades beyond the previous low (long) or high (short) and closes back inside. Then a 5m or 15m CHoCH back the other way closes inside the same killzone. Gate: the 1H swing agrees and no EMA is against the trade.</li>
+        <li><strong>Broken level retest.</strong> The killzone breaks the previous high (long) or low (short) and holds. Price returns to the level, then a 5m or 15m CHoCH or BOS in the break direction confirms. Gate: the 15m EMA at the killzone start and the 1H swing agree.</li>
+        <li><strong>Stop and target.</strong> Stop just beyond the sweep or the retest wick, target 1.5R. A setup whose round-trip fee would cost more than 0.15R is skipped. One trade per killzone per direction.</li>
+        <li><strong>Grade.</strong> Sweep: A+ when the 4H swing is not with the trade. Retest: A+ when the Daily, 4H and 1H swing all agree. These are leads from the backtest, not proof.</li>
+        <li><strong>Risk.</strong> A+ up to 1% of the account, A below that, the whole day never above 1%.</li>
+      </ol>
+      <h3>Where things are saved</h3>
+      <ul>
+        <li>Journal: <code>trade-journal/journal.json</code>. Screenshots: <code>trade-journal/screenshots/</code>. Edit and delete change those files.</li>
+        <li>Detected setups are also kept in this browser, so a setup never disappears silently.</li>
+      </ul>
+      <h3>Draw on TradingView</h3>
+      <ul>
+        <li>Start TradingView Desktop with the debug port: <code>--remote-debugging-port=9222</code>. The TradingView MCP tool <code>tv_launch</code> does this for you.</li>
+        <li>Open a trade and choose the chart icon. The app switches the chart to the coin and timeframe and draws the position. The remove icon deletes only the drawing this app made.</li>
+      </ul>
+    </div>
+    <div class="dlg-foot"><button class="btn primary" type="button" data-close="helpDialog">Close</button></div>
+  </dialog>
+
+  <div class="toast" id="toast" popover="manual" aria-hidden="true"></div>
+
+  <script src="asof.js"></script>
+  <script src="engine.js?v=2"></script>
+  <script src="zones.js?v=1"></script>
+  <script src="killzones.js?v=1"></script>
+  <script src="setups.js?v=1"></script>
+  <script src="outcome.js?v=1"></script>
+  <script src="journal-core.js?v=1"></script>
+  <script src="live.js?v=2"></script>
+  <script src="ui-core.js?v=11"></script>
+  <script src="chart.js?v=11"></script>
+  <script src="live-feed.js?v=11"></script>
+  <script src="journal-ui.js?v=11"></script>
+  <script src="live-ui.js?v=11"></script>
+  <script src="backtest-ui.js?v=11"></script>
+  <script src="app.js?v=11"></script>
+  <script src="dev-reload.js"></script>
+</body>
+</html>
