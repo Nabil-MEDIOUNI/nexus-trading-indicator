@@ -1,6 +1,41 @@
-# Runtime / generated
+# OS and editor
 .DS_Store
+Thumbs.db
+.vscode/
+.idea/
+
+# Dependencies and build output
 node_modules/
 dist/
 build/
+coverage/
 package-lock.json
+
+# Test output and scratch files
+test-results/
+playwright-report/
+e2e/.tmp/
+e2e/.tmp-*
+.playwright-mcp/
+*.tsbuildinfo
+
+# Secrets
+.env
+.env.*
+
+# Logs and temp files
+*.log
+*.tmp
+__pycache__/
+
+# Scanner data that is generated or private (the trader's own trades never go into git)
+.cache/
+scanner/.cache/
+scanner/research/data/
+scanner/trade-journal/journal.json
+scanner/trade-journal/journal.json.bak
+scanner/trade-journal/journal.json.tmp
+scanner/trade-journal/screenshots/
+scanner/trade-journal/reviews/
+scanner/trade-journal/tv-drawings.json
+scanner/trade-journal/tv-drawings.json.tmp
