@@ -102,7 +102,7 @@ ema_ch_slow_col = input.color(#22ab94, "Slow EMA Color", group=GR_EMA_CHANNEL)
 ema_ch_fast_col = input.color(#f7525f, "Fast EMA Color", group=GR_EMA_CHANNEL)
 
 // --- Sessions ---
-ses_drawing_limit = input.int(3, "Session Drawing Limit", minval=1, group=GR_SESSIONS, tooltip="Only this many session boxes and pivot sets are kept for each session.")
+ses_drawing_limit = input.int(3, "Session Pivot Line Limit", minval=1, group=GR_SESSIONS, tooltip="How many recent high / mid / low pivot lines are kept per session. These share TradingView's 500-line budget with the structure and equal-H/L drawings, so keep this small. Box history is controlled separately by 'Session Box History Limit'.")
 ses_tf_limit = input.timeframe("30", "Session Timeframe Limit", group=GR_SESSIONS, tooltip="Session drawings appear on intraday charts at or below this timeframe.")
 ses_timezone = input.string("America/New_York", "Session Timezone", options=["America/New_York", "GMT-12", "GMT-11", "GMT-10", "GMT-9", "GMT-8", "GMT-7", "GMT-6", "GMT-5", "GMT-4", "GMT-3", "GMT-2", "GMT-1", "GMT+0", "GMT+1", "GMT+2", "GMT+3", "GMT+4", "GMT+5", "GMT+6", "GMT+7", "GMT+8", "GMT+9", "GMT+10", "GMT+11", "GMT+12", "GMT+13", "GMT+14"], group=GR_SESSIONS)
 ses_extend_mode = input.string("Until Mitigated", "Pivot Extension Mode", options=["Until Mitigated", "Past Mitigation"], group=GR_SESSIONS)
@@ -166,6 +166,9 @@ levels_4h_color     = input.color(#000000, "4H Level Color", group=GR_DAILY_LEVE
 levels_show_weekly  = input.bool(true, "Show Previous Weekly High / Low", group=GR_DAILY_LEVELS, tooltip="Show previous weekly high and low levels. Visible only on the Daily timeframe.")
 levels_weekly_style = input.string("Solid", "Weekly Level Line Style", options=["Solid", "Dashed", "Dotted"], group=GR_DAILY_LEVELS)
 levels_weekly_color = input.color(#000000, "Weekly Level Color", group=GR_DAILY_LEVELS)
+
+// --- Sessions (declared last so existing input IDs are not shifted) ---
+ses_box_limit = input.int(80, "Session Box History Limit", minval=1, maxval=100, group=GR_SESSIONS, tooltip="How many recent killzone boxes are kept per session. Boxes are used only by this module and cap out at TradingView's 500-box limit (5 sessions x 100). ~80 gives roughly four months of history on the 5m chart.")
 
 // ============================================================================
 //                      SHARED UTILITY FUNCTIONS
@@ -663,7 +666,7 @@ ses_process(bool enabled, string sessionName, bool sessionActive, color sessionC
             array.unshift(hiValid, true)
             array.unshift(midValid, true)
             array.unshift(loValid, true)
-            if array.size(boxes) > ses_drawing_limit
+            if array.size(boxes) > ses_box_limit
                 box oldBox = array.pop(boxes)
                 box.delete(oldBox)
             if array.size(hiLines) > ses_drawing_limit
