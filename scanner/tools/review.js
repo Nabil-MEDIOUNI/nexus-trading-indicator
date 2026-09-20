@@ -10,6 +10,7 @@
 
 const fs = require("fs");
 const path = require("path");
+const Autopsy = require("../autopsy.js");
 
 const MIN_GROUP = 20;
 
@@ -150,7 +151,7 @@ function totalsRow(label, list) {
   return `| ${label} | ${s.n} | ${pct(s.winRate)} | ${fr(s.totalR)} | ${fr(s.expR)} |`;
 }
 
-function tradeBlock(t, mfe) {
+function tradeBlock(t, mfe, autopsy) {
   const snap = t.snapshot || {};
   const rules = t.followedRules === true ? "yes" : t.followedRules === false ? "NO" : "not recorded";
   const lines = [
@@ -170,8 +171,25 @@ function tradeBlock(t, mfe) {
   lines.push(`- Screenshots (paths relative to the scanner folder): entry ${clean(t.entryScreenshot) || "none"}, exit ${clean(t.exitScreenshot) || "none"}`);
   const x = mfe && mfe[t.id];
   if (x) lines.push(`- Approximate (Binance price, not Kraken): price went ${x.mfeR.toFixed(2)}R in favour and ${x.maeR.toFixed(2)}R against before the trade closed`);
+  const a = autopsy && autopsy[t.id];
+  if (a && a.enough) lines.push(`- Autopsy (approximate, Binance 5m price): ${a.findings.join(" ")}`);
   lines.push("");
   return lines;
+}
+
+// What price did after the entry, counted across the trades that have candles. Observations only.
+function autopsySection(detection, autopsy) {
+  const L = ["## What went wrong across trades", ""];
+  const items = detection.map((t) => ({ style: t.style, a: autopsy && autopsy[t.id] })).filter((x) => x.a && x.a.enough);
+  if (!items.length) return L.concat("No candle data was loaded for these trades (run without --no-network, or the price lookup failed).", "");
+  const S = Autopsy.summarize(items), f2 = (x) => x.toFixed(2);
+  L.push(`Approximate, from Binance 5m candles (not Kraken), for ${S.all.n} of ${detection.length} trades. These are observations about price, never a verdict on the rules.`, "");
+  L.push("| Style | Trades | Stops | Wick then target within 36 candles | Near misses (1R before the stop) | Stops under 1 ATR | Average best move R | Average worst move R |", "|---|---|---|---|---|---|---|---|");
+  const row = (label, x) => `| ${label} | ${x.n} | ${x.stops} | ${x.swept} | ${x.nearMiss} | ${x.tightStops} | ${f2(x.avgMfeR)} | ${f2(x.avgMaeR)} |`;
+  for (const g of S.byStyle) L.push(row(g.style, g));
+  L.push(row("All", S.all), "");
+  if (S.all.n < MIN_GROUP) L.push(`Sample size warning: ${S.all.n} trades is observation only (need at least ${MIN_GROUP} before any of this counts as a pattern).`, "");
+  return L;
 }
 
 function processSection(pc) {
@@ -227,6 +245,8 @@ function buildReport(entries, opts = {}) {
   L.push(...groupTable("By killzone scenario", groupBy(detection, (t) => t.scenario)));
   L.push(...confluenceTable(detection));
 
+  L.push(...autopsySection(detection, opts.autopsy));
+
   L.push("## Behaviour pile (rules broken)", "");
   if (!behaviour.length) L.push("None.", "");
   for (const t of behaviour) L.push(`- ${toBerlin(tradeMs(t))} ${t.coin || "?"} ${dirName(t)}, ${t.r === null ? "R unknown" : fr(t.r) + "R"}. ${clean(t.exitNote) || clean(t.entryNote) || "no note"}`);
@@ -234,7 +254,7 @@ function buildReport(entries, opts = {}) {
 
   L.push("## Closed trades", "");
   if (!closed.length) L.push("None yet.", "");
-  for (const t of closed) L.push(...tradeBlock(t, opts.mfe));
+  for (const t of closed) L.push(...tradeBlock(t, opts.mfe, opts.autopsy));
 
   L.push("## Running trades", "");
   if (!running.length) L.push("None.", "");
@@ -243,6 +263,26 @@ function buildReport(entries, opts = {}) {
   }
   L.push("");
   return L.join("\n");
+}
+
+// Best effort and approximate: Binance 5m candles around the entry, not Kraken. Feeds the autopsy.
+async function fetchCandles5m(t) {
+  const start = require("../journal-core.js").entryMs(t);
+  if (!Number.isFinite(start) || !t.coin) return null;
+  const from = start - 20 * 300000, to = Math.min(Date.now(), start + 24 * 3600000);
+  const url = `https://api.binance.com/api/v3/klines?symbol=${t.coin}USDT&interval=5m&startTime=${from}&endTime=${to}&limit=500`;
+  const ctl = new AbortController();
+  const timer = setTimeout(() => ctl.abort(), 8000);
+  try {
+    const res = await fetch(url, { signal: ctl.signal });
+    if (!res.ok) return null;
+    const rows = await res.json();
+    return Array.isArray(rows) && rows.length ? rows.map((r) => ({ time: +r[0], open: +r[1], high: +r[2], low: +r[3], close: +r[4] })) : null;
+  } catch (e) {
+    return null;
+  } finally {
+    clearTimeout(timer);
+  }
 }
 
 // Best effort and approximate: Binance 15m candles, not Kraken.
@@ -283,15 +323,18 @@ async function main(argv) {
   if (!fs.existsSync(file)) { console.error(`Journal not found: ${file}`); process.exit(1); }
 
   const entries = loadEntries(file);
-  const mfe = {};
+  const mfe = {}, autopsy = {};
   if (network) {
     for (const t of entries.filter((x) => x.isClosed)) {
-      const x = await fetchExcursion(t);
+      const candles = await fetchCandles5m(t);
+      const a = candles && Autopsy.analyzeTrade({ dir: t.dir, entry: t.entry, stop: t.stop, target: t.target, entryTime: require("../journal-core.js").entryMs(t) }, candles, Date.now());
+      if (a && a.enough) { autopsy[t.id] = a; mfe[t.id] = { mfeR: a.mfeR, maeR: a.maeR }; continue; }
+      const x = await fetchExcursion(t); // older lookup as the fallback
       if (x) mfe[t.id] = x;
     }
   }
   const today = toBerlin(Date.now()).slice(0, 10);
-  const report = buildReport(entries, { today, mfe });
+  const report = buildReport(entries, { today, mfe, autopsy });
   fs.mkdirSync(outDir, { recursive: true });
   const outFile = path.join(outDir, `${today}-review.md`);
   fs.writeFileSync(outFile, report, "utf8");
