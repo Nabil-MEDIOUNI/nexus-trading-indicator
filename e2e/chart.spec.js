@@ -6,6 +6,7 @@ async function openChart(page) {
   await page.locator(".row-open").first().click();
   await expect(page.locator("#chartOv")).toBeVisible();
   await page.waitForFunction(() => chart.view && chart.lay);
+  await page.locator("#chartWrap").evaluate((e) => e.scrollIntoView({ block: "center" })); // the panel scrolls, so bring the whole chart into view like a person would
 }
 const geo = (page) => page.evaluate(() => ({
   barPx: chart.lay.barPx, range: chart.cur.hi - chart.cur.lo, ph: chart.lay.ph, pw: chart.lay.pw, L: chart.lay.L, R: chart.lay.R, T: chart.lay.T, w: chart.w, h: chart.h,

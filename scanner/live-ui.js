@@ -272,7 +272,7 @@ function announceResolved(e) {
 }
 const feed = KrakenFeed.create({
   onCandle(coin, tf, c) { storeCandle(coin, tf, c); if (detailRow && !detailRow.backtest && detailRow.coin === coin && chartTf === tf) drawChart(); if (tf === "5m") scheduleTouchCheck(); },
-  onPrice(coin, price) { livePrice.set(coin, { price, time: Date.now() }); scheduleTouchCheck(); },
+  onPrice(coin, price) { livePrice.set(coin, { price, time: Date.now() }); scheduleTouchCheck(); if (detailRow && detailRow.coin === coin) schedulePaintStatus(); },
   onState() { renderFeedState(); },
   onResume(ch) { if (ch) refillChart(ch.coin, ch.tf, 0); },
   poll(ch) { refillChart(ch.coin, ch.tf, 0.25); },
@@ -314,7 +314,7 @@ function updateJournalUI(r) {
   for (const [id, v] of Object.entries(show)) $(id).hidden = !v;
   renderChecklist(r);
   if (!e) return;
-  const thumb = (img, p) => { img.hidden = !p; const src = p ? "/" + p + "?t=" + (e.editedAt || e.openedAt || 0) : ""; if (p && img.getAttribute("src") !== src) img.src = src; };
+  const thumb = (img, p) => { img.hidden = !p; if (img.parentElement.parentElement.classList.contains("thumbs")) img.parentElement.hidden = !p; const src = p ? "/" + p + "?t=" + (e.editedAt || e.openedAt || 0) : ""; if (p && img.getAttribute("src") !== src) img.src = src; };
   if (e.status === "open") {
     setText($("openedAtText"), "This trade is open" + (e.openedAt ? ", saved " + berlinFmt(e.openedAt * 1000, { day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" }) + " Berlin." : "."));
     thumb($("entryThumb"), e.entryScreenshot);
@@ -322,11 +322,71 @@ function updateJournalUI(r) {
     return;
   }
   const o = e.outcome;
-  $("closedBanner").className = "banner " + (o === "win" ? "win" : o === "loss" ? "loss" : "");
-  setText($("closedBanner"), (o ? o[0].toUpperCase() + o.slice(1) : "Closed") + (Number.isFinite(e.rMultiple) ? ` at ${fmtR(e.rMultiple)}` : "") +
-    (Number.isFinite(e.dollarResult) ? ` (${fmtUsd(e.dollarResult)})` : "") + (e.detectionVerdict ? `. ${e.detectionVerdict}.` : "") + (e.followedRules === false ? " Rules were broken." : ""));
+  const verdict = [e.detectionVerdict ? e.detectionVerdict + "." : "", e.followedRules === false ? "Rules were broken." : ""].filter(Boolean).join(" ");
+  $("closedBanner").className = "banner";
+  $("closedBanner").hidden = !verdict;
+  setText($("closedBanner"), verdict);
   thumb($("closedEntryThumb"), e.entryScreenshot); thumb($("closedExitThumb"), e.exitScreenshot);
   setText($("closedNotes"), [e.entryNote && "Entry: " + e.entryNote, e.exitNote && "Exit: " + e.exitNote].filter(Boolean).join("\n"));
+}
+
+// ---------------------------------------------------------------- the status banner and the rule checks in the trade panel
+const pctFrom = (p, level) => fmtNum((Math.abs(p - level) / p) * 100, 2) + "%";
+function statusView(r, journal) {
+  const now = Date.now(), lp = livePrice.get(r.coin);
+  const closedJ = journal && journal.status === "closed" ? journal : null;
+  const outcome = closedJ ? closedJ.outcome : r.outcome;
+  const tookIt = !!journal && !(NexusJournal.isAuto(journal) && journal.status === "open");
+  const rM = closedJ ? closedJ.rMultiple : r.rMultiple, usd = closedJ ? closedJ.dollarResult : r.dollarResult;
+  const money = (Number.isFinite(rM) ? fmtR(rM) : "") + (Number.isFinite(usd) ? ` (${fmtUsd(usd)})` : "");
+  const at = Number.isFinite(r.resolvedTime) ? ` at ${fmtBerlin(r.resolvedTime)} Berlin` : "";
+  if (r.pending) return { tone: "wait", pill: "Forming", head: "Forming, nothing to enter yet", sub: "The confirmation candle has not closed. The entry, stop and take profit appear when it does." };
+  if (outcome === "win") return { tone: "win", pill: "Target reached", head: "Take profit reached", sub: (money ? money + ". " : "") + (r.backtest ? "Backtest result, fees included." : `A closed 5 minute candle reached the target${at}.`) };
+  if (outcome === "loss") return { tone: "loss", pill: "Stopped out", head: "Stop loss reached", sub: (money ? money + ". " : "") + (r.backtest ? "Backtest result, fees included." : `A closed 5 minute candle reached the stop${at}.`) };
+  if (outcome && outcome !== "open") return { tone: "idle", pill: "Closed", head: "Closed", sub: money || "The trade is closed." };
+  if (r.backtest) return { tone: "run", pill: "Still open", head: "Still open at the end of the test", sub: "No stop or take profit was reached in the data." };
+  if (r.touching) return { tone: "warn", pill: "At the " + r.touching, head: `Price is at your ${r.touching === "stop" ? "stop loss" : "take profit"} right now`, sub: "Only a closed 5 minute candle decides the result, so price can still turn back." };
+  const near = lp ? `Price ${fmtPrice(lp.price)}. ${pctFrom(lp.price, r.stop)} from your stop, ${pctFrom(lp.price, r.target)} from your take profit.` : "Waiting for the live price.";
+  if (tookIt) return { tone: "run", pill: "Running", head: "You took this trade and it is running", sub: near };
+  const left = FRESH_MS - (now - confirmedAt(r));
+  if (left > 0) return { tone: "run", pill: "Valid now", head: "Valid now, you could still take it", sub: `Fresh for ${Math.ceil(left / 60000)} more minutes. ${lp ? near : ""}`.trim() };
+  return { tone: "idle", pill: "Expired", head: "Expired, do not chase it", sub: "The 60 minute window has passed. Wait for the next setup." };
+}
+function paintStatus(r) {
+  if (!r) return;
+  const v = statusView(r, r.backtest ? null : journalById[r.key]), el = $("dStatus"), pill = $("dPill");
+  const cls = "d-status " + v.tone;
+  if (el.className !== cls) el.className = cls;
+  setHTML(el, `<p class="hd">${esc(v.head)}</p><p class="sb">${esc(v.sub)}</p>`);
+  const pc = "pill " + v.tone;
+  if (pill.className !== pc) pill.className = pc;
+  pill.hidden = false; setText(pill, v.pill);
+}
+let statusPaintQueued = false;
+function schedulePaintStatus() {
+  if (statusPaintQueued || !detailRow) return;
+  statusPaintQueued = true;
+  requestAnimationFrame(() => { statusPaintQueued = false; if (detailRow) paintStatus(findRow(detailRow.key) || detailRow); });
+}
+// The rules a setup passed, in the order the scanner checks them.
+function ruleChecksFor(r) {
+  if (r.pending || !r.zone) return [];
+  const c = r.confluences || [], has = (t) => c.includes(t), z = r.zone, retest = z.kind === "level";
+  const tf = r.execTf === "m15" ? "15m" : "5m", sess = SESS_NAME[r.sess] || r.sess || "the";
+  const out = [];
+  out.push([true, `The setup formed inside the ${sess} killzone.`]);
+  out.push([true, retest ? `Price broke and held the ${zoneText(z, r.dir)}, then came back to it.` : `Price swept the ${zoneText(z, r.dir)}.`]);
+  out.push([true, `A ${tf} ${z.chochType || "CHoCH"} closed ${retest ? "in the break direction" : "back inside the previous range"}${Number.isFinite(confirmedAt(r)) ? ` at ${fmtBerlin(confirmedAt(r))} Berlin` : ""}.`]);
+  out.push([true, retest ? "The 15m EMA at the start of the killzone and the 1H swing agree with the trade." : (has("1H swing agrees") || !c.length ? "The 1H swing agrees, and neither the 15m nor the 5m EMA is against the trade." : "The 1H swing and the EMAs allowed the trade.")]);
+  const gradeWhy = !c.length ? `Graded ${r.grade || "A"}.` : retest ? (r.grade === "A+" ? "Graded A+ because the Daily, 4H and 1H swings all agree." : "Graded A because not all of the Daily, 4H and 1H swings agree.")
+    : (r.grade === "A+" ? "Graded A+ because the 4H swing is not with the trade." : "Graded A because the 4H swing agrees with the trade.");
+  out.push([true, gradeWhy]);
+  out.push([!Number.isFinite(r.rewardR) || r.rewardR >= 1.5 - 1e-6, `Reward to risk is ${fmtNum(r.rewardR, 2)}R, the minimum is 1.5R.`]);
+  return out;
+}
+function renderRuleChecks(r) {
+  const items = ruleChecksFor(r);
+  setHTML($("ruleChecks"), items.map(([ok, t]) => `<li class="${ok ? "pass" : "fail"}"><span class="mark" aria-hidden="true"></span><span>${esc(t)}</span><span class="sr">${ok ? "Passed" : "Not met"}</span></li>`).join(""));
 }
 
 function drawerContent(r) {
@@ -335,17 +395,23 @@ function drawerContent(r) {
   setText($("dTitle"), `${r.coin} ${r.dir === 1 ? "long" : "short"}${r.grade && r.grade !== "-" ? ", " + r.grade : ""}${r.pending ? ", forming" : ""}`);
   setText($("dSub"), r.pending ? `${r.pattern}, ${SESS_NAME[r.sess] || r.sess}, now` : `${r.pattern || "-"}, ${SESS_NAME[r.sess] || r.sess || "-"}, ${fmtBerlin(confirmedAt(r))} Berlin`);
   const copy = (k) => (r.pending ? "" : `<button class="icon-btn sm" type="button" data-copy="${k}" data-rowkey="${esc(r.key)}" aria-label="Copy ${k === "target" ? "take profit" : k === "stop" ? "stop loss" : "entry"}" data-tip="Copy">${icon("copy", "sm")}</button>`);
-  const stopSub = r.pending ? `beyond the ${r.zone.kind === "level" ? "retest wick" : "sweep"}` : `${pct(r.entry, r.stop)} below entry`.replace("below", r.dir === 1 ? "below" : "above");
+  const stopSub = r.pending ? `beyond the ${r.zone.kind === "level" ? "retest wick" : "sweep"}` : `${pct(r.entry, r.stop)} ${r.dir === 1 ? "below" : "above"} entry, 1R risk`;
   const tpSub = r.pending ? "1.5R from the entry" : `${pct(r.target, r.entry)} ${r.dir === 1 ? "above" : "below"} entry` + (Number.isFinite(r.rewardR) ? `, ${fmtNum(r.rewardR, 1)}R` : "");
   setHTML($("dPrices"),
     `<div class="p"><div class="k"><span>Entry</span>${copy("entry")}</div><span class="v">${r.pending ? "-" : fmtPrice(r.entry)}</span><span class="s">${r.pending ? "when it confirms" : "at the candle close"}</span></div>` +
     `<div class="p stop"><div class="k"><span>Stop loss</span>${copy("stop")}</div><span class="v">${r.pending ? "-" : fmtPrice(r.stop)}</span><span class="s">${stopSub}</span></div>` +
     `<div class="p tp"><div class="k"><span>Take profit</span>${copy("target")}</div><span class="v">${r.pending ? "-" : fmtPrice(r.target)}</span><span class="s">${tpSub}</span></div>`);
   const meta = [];
-  if (!r.pending) meta.push(Number.isFinite(r.riskUsd) ? `Risk $${fmtNum(r.riskUsd, 0, true)}` + (Number.isFinite(r.positionSize) ? `, size ${fmtSize(r.positionSize)}` : "") : "Risk not recorded");
-  meta.push(`Status: ${st.text}`);
+  if (!r.pending) {
+    meta.push(Number.isFinite(r.riskUsd) ? `Risk $${fmtNum(r.riskUsd, 0, true)}` + (Number.isFinite(r.positionSize) ? `, size ${fmtSize(r.positionSize)}` : "") : "Risk not recorded");
+    if (Number.isFinite(r.rewardR)) meta.push(`Reward to risk ${fmtNum(r.rewardR, 1)}R`);
+  }
+  if (r.sess) meta.push(`${SESS_NAME[r.sess] || r.sess} killzone`);
   setHTML($("dMeta"), meta.map((m) => `<span>${esc(m)}</span>`).join(""));
-  setText($("dText"), describe(r) + (r.backtest && r.outcome !== "open" ? `\nResult: ${r.outcome} at ${fmtR(r.rMultiple)} = ${fmtUsd(r.dollarResult)}, fee included.` : ""));
+  paintStatus(r);
+  renderRuleChecks(r);
+  const words = describe(r), hasChecks = ruleChecksFor(r).length > 0;
+  setText($("dText"), (hasChecks ? words.split("\n").slice(1).join("\n") : words) + (r.backtest && r.outcome !== "open" ? `\nResult: ${r.outcome} at ${fmtR(r.rMultiple)} = ${fmtUsd(r.dollarResult)}, fee included.` : ""));
   $("detailCopyBtn").hidden = !!r.pending;
   renderTv(r);
   updateJournalUI(r);
@@ -369,6 +435,7 @@ function renderTv(r) {
   const label = busy ? "Drawing on TradingView\u2026" : drawn ? "Redraw on TradingView" : "Draw on TradingView";
   btn.setAttribute("aria-label", label); btn.setAttribute("data-tip", label + " (D)");
   btn.querySelector("use").setAttribute("href", busy ? "#i-loader" : "#i-chart");
+  const lbl = btn.querySelector(".lbl"); if (lbl) setText(lbl, busy ? "Drawing\u2026" : drawn ? "Redraw on TradingView" : "Draw on TradingView");
 }
 async function tvRequest(path, body) {
   const res = await fetch(path, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });

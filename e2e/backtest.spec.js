@@ -42,7 +42,7 @@ test.describe("backtest", () => {
     await expect(page.locator("#drawer")).toBeVisible();
     await page.waitForFunction(() => chart.lay);
     await expect(page.locator("#dPrices .v")).toHaveCount(3);
-    await expect(page.locator("#dMeta")).toContainText("Status:");
+    await expect(page.locator("#dStatus")).toContainText(/Backtest result|Still open/);
     await expect(page.locator("#notTakenBox")).toBeHidden(); // a backtest trade is never journaled
     await expect(page.locator("#chartLive")).toBeHidden();
   });

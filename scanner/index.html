@@ -149,19 +149,17 @@
   <!-- Trade detail: a side panel that is a modal dialog, so focus stays inside and Escape closes it -->
   <dialog class="drawer" id="drawer" aria-labelledby="dTitle">
     <div class="drawer-head">
-      <div class="ttl"><h2 id="dTitle">Trade</h2><p id="dSub"></p></div>
+      <div class="ttl">
+        <div class="ttl-row"><h2 id="dTitle">Trade</h2><span class="pill" id="dPill" hidden></span></div>
+        <p id="dSub"></p>
+      </div>
       <div class="d-toolbar" role="toolbar" aria-label="Trade actions">
         <button class="icon-btn" id="detailCopyBtn" type="button" aria-label="Copy trade" data-tip="Copy trade (C)" aria-keyshortcuts="C"><svg class="ic" aria-hidden="true" focusable="false"><use href="#i-copy"/></svg></button>
-        <button class="icon-btn" id="detailTvBtn" type="button" aria-label="Draw on TradingView" data-tip="Draw on TradingView (D)" aria-keyshortcuts="D"><svg class="ic" aria-hidden="true" focusable="false"><use href="#i-chart"/></svg></button>
-        <button class="icon-btn" id="detailTvOpenBtn" type="button" aria-label="Open in TradingView" data-tip="Open in TradingView" hidden><svg class="ic" aria-hidden="true" focusable="false"><use href="#i-arrow-up"/></svg></button>
-        <button class="icon-btn" id="detailTvRemoveBtn" type="button" aria-label="Remove from TradingView" data-tip="Remove from TradingView" hidden><svg class="ic" aria-hidden="true" focusable="false"><use href="#i-eraser"/></svg></button>
-        <span class="sep" aria-hidden="true" id="detailSep"></span>
-        <button class="icon-btn" id="detailEditBtn" type="button" aria-label="Edit journal entry" data-tip="Edit (E)" aria-keyshortcuts="E" hidden><svg class="ic" aria-hidden="true" focusable="false"><use href="#i-pencil"/></svg></button>
-        <button class="icon-btn danger" id="detailDeleteBtn" type="button" aria-label="Delete journal entry" data-tip="Delete (Delete)" aria-keyshortcuts="Delete" hidden><svg class="ic" aria-hidden="true" focusable="false"><use href="#i-trash"/></svg></button>
         <button class="icon-btn" id="detailCloseBtn" type="button" aria-label="Close" data-tip="Close (Esc)" data-tip-align="left"><svg class="ic" aria-hidden="true" focusable="false"><use href="#i-x"/></svg></button>
       </div>
     </div>
-    <div class="drawer-body" id="drawerBody">
+    <div class="drawer-body" id="drawerBody" tabindex="-1" autofocus>
+      <div class="d-status" id="dStatus" role="status"></div>
       <div class="prices" id="dPrices" role="group" aria-label="Price levels"></div>
       <div class="d-meta" id="dMeta"></div>
       <p class="tv-state" id="tvState" role="status" aria-live="polite" hidden></p>
@@ -184,6 +182,12 @@
         <canvas id="chartOv" class="ov"></canvas>
         <div class="chart-tip" id="chartTip" aria-hidden="true"></div>
       </div>
+      <ul class="legend" id="chartLegend" aria-label="Chart legend">
+        <li><i class="lg entry"></i>Entry</li>
+        <li><i class="lg stop"></i>Stop loss</li>
+        <li><i class="lg tp"></i>Take profit</li>
+        <li><i class="lg lvl"></i>Level that was swept</li>
+      </ul>
 
       <div class="sec" id="autopsyBox" hidden>
         <h3>What happened</h3>
@@ -191,20 +195,13 @@
         <dl class="autopsy-stats" id="autopsyStats"></dl>
       </div>
 
-      <details class="sec" id="whyBox">
-        <summary class="linkbtn" style="display:inline-block">Why this setup</summary>
+      <details class="sec why" id="whyBox">
+        <summary>Why this setup</summary>
+        <ol class="rule-checks" id="ruleChecks"></ol>
         <p class="d-text" id="dText"></p>
       </details>
 
       <div class="sec" id="checklistBox"><h3>Before you take it</h3><ul class="checks" id="takeChecklist"></ul></div>
-
-      <div class="sec" id="notTakenBox">
-        <div class="row-actions">
-          <label class="check-inline">Risk for this trade (%) <input name="tradeRiskPct" type="number" id="tradeRiskPct" step="0.05" min="0.05" max="1" value="0.5" style="width:84px" autocomplete="off"></label>
-          <button id="takeTradeBtn" class="btn primary" type="button"><svg class="ic sm" aria-hidden="true" focusable="false"><use href="#i-bookmark"/></svg>I'm taking this trade</button>
-        </div>
-        <p id="takeStatus" class="form-note" role="status"></p>
-      </div>
 
       <div class="sec" id="openTradeInfo" hidden>
         <p class="banner" id="openedAtText">This trade is open.</p>
@@ -232,6 +229,7 @@
       </div>
 
       <div class="sec" id="closedTradeInfo" hidden>
+        <h3>Journal</h3>
         <p class="banner" id="closedBanner"></p>
         <div class="thumbs">
           <div><p>At entry</p><img id="closedEntryThumb" width="1860" height="1080" loading="lazy" hidden alt="Screenshot taken at entry"></div>
@@ -240,6 +238,22 @@
         <p class="muted" id="closedNotes" style="margin-top:8px;white-space:pre-line"></p>
       </div>
       <div id="detailJournalBar" hidden></div>
+    </div>
+    <div class="drawer-foot" id="drawerFoot">
+      <div class="take" id="notTakenBox">
+        <label class="check-inline take-risk" for="tradeRiskPct">Risk for this trade (%) <input name="tradeRiskPct" type="number" id="tradeRiskPct" step="0.05" min="0.05" max="1" value="0.5" autocomplete="off"></label>
+        <button id="takeTradeBtn" class="btn primary" type="button"><svg class="ic sm" aria-hidden="true" focusable="false"><use href="#i-bookmark"/></svg>I'm taking this trade</button>
+        <p id="takeStatus" class="form-note" role="status"></p>
+      </div>
+      <div class="d-actions" role="toolbar" aria-label="More actions">
+        <button class="btn" id="detailTvBtn" type="button" aria-label="Draw on TradingView" data-tip="Draw on TradingView (D)" aria-keyshortcuts="D"><svg class="ic sm" aria-hidden="true" focusable="false"><use href="#i-chart"/></svg><span class="lbl">Draw on TradingView</span></button>
+        <button class="btn" id="detailTvOpenBtn" type="button" aria-label="Open in TradingView" data-tip="Open in TradingView" hidden><svg class="ic sm" aria-hidden="true" focusable="false"><use href="#i-arrow-up"/></svg><span class="lbl">Open in TradingView</span></button>
+        <button class="btn" id="detailTvRemoveBtn" type="button" aria-label="Remove from TradingView" data-tip="Remove from TradingView" hidden><svg class="ic sm" aria-hidden="true" focusable="false"><use href="#i-eraser"/></svg><span class="lbl">Remove drawing</span></button>
+        <span class="sep" aria-hidden="true" id="detailSep" hidden></span>
+        <span class="sp"></span>
+        <button class="btn" id="detailEditBtn" type="button" aria-label="Edit journal entry" data-tip="Edit (E)" aria-keyshortcuts="E" hidden><svg class="ic sm" aria-hidden="true" focusable="false"><use href="#i-pencil"/></svg><span class="lbl">Edit</span></button>
+        <button class="btn danger" id="detailDeleteBtn" type="button" aria-label="Delete journal entry" data-tip="Delete (Delete)" aria-keyshortcuts="Delete" hidden><svg class="ic sm" aria-hidden="true" focusable="false"><use href="#i-trash"/></svg><span class="lbl">Delete</span></button>
+      </div>
     </div>
   </dialog>
 

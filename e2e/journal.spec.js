@@ -59,7 +59,7 @@ test.describe("closing a trade", () => {
     await page.locator("#exitScreenshotInput").setInputFiles({ name: "exit.png", mimeType: "image/png", buffer: PNG });
     await page.locator("#confirmCloseBtn").click();
     await expect(page.locator("#announcer")).toContainText("Trade closed");
-    await expect(page.locator("#closedBanner")).toContainText("Win at +1.50R (+$75)");
+    await expect(page.locator("#dStatus")).toContainText("+1.50R (+$75)");
     const [e] = await journalEntries(app);
     expect(e).toMatchObject({ status: "closed", outcome: "win", rMultiple: 1.5, dollarResult: 75, exitNote: "took profit early", followedRules: true, detectionVerdict: "The setup was right" });
     expect(shots(app)).toEqual(["ALGO_run-exit.png"]);
