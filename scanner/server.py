@@ -133,11 +133,65 @@ def changed_kind(old, new):
     return "css" if all(k.endswith(".css") for k in diff) else "reload"
 
 
+def _read_journal_file(path):
+    with open(path, "r", encoding="utf-8") as f:
+        data = json.load(f)
+    if not isinstance(data, list):
+        raise ValueError("the journal must be a list of trades")
+    return data
+
+
+def _set_aside(path, name):
+    """Keep a broken file for the trader instead of deleting it."""
+    dest = os.path.join(JOURNAL_DIR, f"{name}-{time.time_ns()}")
+    os.replace(path, dest)
+    log.error("kept the unreadable file as %s", dest)
+
+
+def _recover_journal():
+    """journal.json cannot be read: keep it aside, restore the one step back backup when it is readable, else start empty."""
+    _set_aside(JOURNAL_FILE, "journal.corrupt")
+    recovered = []
+    backup = JOURNAL_FILE + ".bak"
+    if os.path.exists(backup):
+        try:
+            recovered = _read_journal_file(backup)
+        except (ValueError, OSError):
+            _set_aside(backup, "journal.json.bak.corrupt")
+    tmp = JOURNAL_FILE + ".tmp"
+    with open(tmp, "w", encoding="utf-8") as f:
+        json.dump(recovered, f, indent=2)
+    os.replace(tmp, JOURNAL_FILE)
+    log.warning("journal.json was unreadable, restored %d trades", len(recovered))
+    return recovered
+
+
 def load_journal():
-    if not os.path.exists(JOURNAL_FILE):
-        return []
-    with open(JOURNAL_FILE, "r", encoding="utf-8") as f:
-        return json.load(f)
+    with JOURNAL_LOCK:
+        if not os.path.exists(JOURNAL_FILE):
+            return []
+        try:
+            return _read_journal_file(JOURNAL_FILE)
+        except (ValueError, OSError) as err:
+            log.error("journal.json cannot be read: %s", err)
+            return _recover_journal()
+
+
+DISMISSED_FILE = os.path.join(JOURNAL_DIR, "dismissed.json")
+
+
+def load_dismissed():
+    """Ids of detections the trader deleted. The page and the watcher never save them again unless the trader restores them."""
+    data = read_json_file(DISMISSED_FILE, [])
+    return [x for x in data if isinstance(x, str)] if isinstance(data, list) else []
+
+
+def save_dismissed(ids):
+    os.makedirs(JOURNAL_DIR, exist_ok=True)
+    tmp = DISMISSED_FILE + ".tmp"
+    with open(tmp, "w", encoding="utf-8") as f:
+        json.dump(sorted(set(ids)), f)
+    os.replace(tmp, DISMISSED_FILE)
 
 
 def read_json_file(path, default):
@@ -243,6 +297,8 @@ JOURNAL_NUMBERS = [
     "rMultiple",
     "dollarResult",
     "autoJournaledAt",
+    "resolvedTime",
+    "exitPrice",
 ]
 MAX_TEXT = 5000
 MAX_SHOT = 10 * 1024 * 1024
@@ -279,7 +335,12 @@ def check_journal_payload(data):
         bad("source must be auto or manual.")
     if data.get("origin") not in (None, "missed"):
         bad("origin must be missed.")
-    for k in ("taken", "followedRules"):
+    coin = data.get("coin")
+    if coin is not None and not (
+        isinstance(coin, str) and re.fullmatch(r"[A-Z0-9]{2,10}", coin)
+    ):
+        bad("coin must be 2 to 10 capital letters or digits.")
+    for k in ("taken", "followedRules", "autoSettled"):
         if data.get(k) is not None and not isinstance(data[k], bool):
             bad(f"{k} must be true or false.")
     for k in ("snapshot", "detectionSnapshot"):
@@ -530,7 +591,7 @@ class AppHandler(BaseHTTPRequestHandler):
                     b"The journal file cannot be read. Fix or restore trade-journal/journal.json (journal.json.bak is one step back).",
                 )
                 return
-            self._json(200, {"entries": entries})
+            self._json(200, {"entries": entries, "dismissed": load_dismissed()})
         elif parsed.path == "/api/tradingview/drawings":
             self._json(200, {"drawings": load_tv_drawings()})
         elif parsed.path == "/api/watcher":
@@ -556,6 +617,16 @@ class AppHandler(BaseHTTPRequestHandler):
             except Exception as e:  # noqa: BLE001 - keep the old message the page shows
                 log.exception("journal save failed")
                 self._json(500, {"error": f"could not save: {e}"})
+        elif parsed.path == "/api/journal/restore":
+            d = self.read_json_body() or {}
+            eid = d.get("id")
+            if not (isinstance(eid, str) and 0 < len(eid) <= 300):
+                raise HttpError(
+                    400, "bad_request", "id must be a text of 1 to 300 characters."
+                )
+            with JOURNAL_LOCK:
+                save_dismissed([x for x in load_dismissed() if x != eid])
+            self._json(200, {"ok": True, "restored": eid})
         elif parsed.path == "/api/watcher/ack":
             d = self.read_json_body() or {}
             ack_alerts(d.get("keys") or [])
@@ -821,6 +892,25 @@ class AppHandler(BaseHTTPRequestHandler):
         entry_id = data.get("id") or f"trade-{int(time.time() * 1000)}"
         entries = load_journal()
         existing = next((e for e in entries if e.get("id") == entry_id), None)
+        source = data.get("source")
+        # An automatic save is only ever a first save. The page and the watcher both do it, so a repeat, a race, a trade the
+        # trader already took or closed, and a detection the trader deleted must all change nothing.
+        if source == "auto":
+            if entry_id in load_dismissed():
+                self._json(200, {"ok": True, "dismissed": True, "entry": None})
+                return
+            if existing:
+                self._json(200, {"ok": True, "entry": existing})
+                return
+        if data.get("autoSettled"):
+            if existing is None:
+                self._json(404, {"error": "no such trade"})
+                return
+            if existing.get("status") != "open" or existing.get("manualOverride"):
+                self._json(200, {"ok": True, "entry": existing})
+                return
+        if data.get("status") == "open":
+            self._check_open_prices(data, existing)
         entry = dict(existing) if existing else {"id": entry_id}
 
         # Fields present on open (a fresh entry always carries these; a close
@@ -858,16 +948,22 @@ class AppHandler(BaseHTTPRequestHandler):
                 entry[field] = float(data[field])
 
         status = data.get("status")
-        if (
-            existing
-            and existing.get("status") == "closed"
-            and status == "open"
-            and data.get("source") == "auto"
-        ):
-            # The page and the watcher both auto-journal. A closed trade is never reopened by a repeat save.
-            self._json(200, {"ok": True, "entry": existing})
-            return
         if status == "open":
+            for k in (
+                "outcome",
+                "rMultiple",
+                "dollarResult",
+                "closedAt",
+                "resolvedTime",
+                "exitPrice",
+                "manualOverride",
+                "autoSettled",
+            ):
+                entry.pop(k, None)
+            if source == "manual" and entry_id in load_dismissed():
+                save_dismissed(
+                    [x for x in load_dismissed() if x != entry_id]
+                )  # taking a setup again is the trader's decision
             entry["status"] = "open"
             entry["openedAt"] = time.time()
             entry["entryNote"] = data.get("entryNote", "")
@@ -882,6 +978,17 @@ class AppHandler(BaseHTTPRequestHandler):
             entry["outcome"] = data.get("outcome")
             entry["rMultiple"] = data.get("rMultiple")
             entry["dollarResult"] = data.get("dollarResult")
+            for k in ("resolvedTime", "exitPrice"):
+                if data.get(k) is not None:
+                    entry[k] = data[k]
+                else:
+                    entry.pop(k, None)
+            if data.get("autoSettled") or source == "auto":
+                entry["autoSettled"] = True
+                entry.pop("manualOverride", None)
+            else:  # a result the trader set by hand is never overwritten by the automatic settling
+                entry["manualOverride"] = True
+                entry.pop("autoSettled", None)
             entry["exitNote"] = data.get("exitNote", "")
             entry["followedRules"] = data.get("followedRules", True)
             entry["detectionVerdict"] = data.get("detectionVerdict", "")
@@ -895,6 +1002,51 @@ class AppHandler(BaseHTTPRequestHandler):
         entries.append(entry)
         save_journal(entries)
         self._json(200, {"ok": True, "entry": entry})
+
+    def _check_open_prices(self, data, existing):
+        """A trade that opens needs real prices on the right sides, and an entry time that is not in the future."""
+        merged = dict(existing or {})
+        merged.update({k: v for k, v in data.items() if v is not None})
+        touches_prices = any(
+            k in data for k in ("entry", "stop", "target", "dir", "time")
+        )
+        if existing is not None and not touches_prices:
+            return
+        if (
+            existing is None
+            and not touches_prices
+            and data.get("source") not in ("auto", "manual")
+        ):
+            return  # a bare save with no trade data has nothing to check
+        try:
+            entry, stop, target = (
+                float(merged["entry"]),
+                float(merged["stop"]),
+                float(merged["target"]),
+            )
+            direction = int(merged["dir"])
+        except (KeyError, TypeError, ValueError):
+            raise HttpError(
+                400,
+                "bad_request",
+                "A trade needs an entry, a stop loss, a take profit and a side.",
+            )
+        if not (entry > 0 and stop > 0 and target > 0):
+            raise HttpError(
+                400,
+                "bad_request",
+                "Entry, stop loss and take profit must be above zero.",
+            )
+        ok = (stop < entry < target) if direction == 1 else (target < entry < stop)
+        if not ok:
+            raise HttpError(
+                400,
+                "bad_request",
+                "The stop loss and the take profit must sit on the correct sides of the entry.",
+            )
+        t = merged.get("time")
+        if _is_number(t) and t > time.time() * 1000 + 5 * 60 * 1000:
+            raise HttpError(400, "bad_request", "The entry time is in the future.")
 
     def _save_screenshot(self, entry_id, tag, image_b64):
         """Decode and save a base64 screenshot, returning its relative path,
@@ -958,11 +1110,34 @@ class AppHandler(BaseHTTPRequestHandler):
                 if fields["status"] not in ("open", "closed"):
                     raise ValueError("status must be open or closed")
                 if fields["status"] == "open" and entry.get("status") == "closed":
-                    for k in ["outcome", "rMultiple", "dollarResult", "closedAt"]:
+                    for k in [
+                        "outcome",
+                        "rMultiple",
+                        "dollarResult",
+                        "closedAt",
+                        "resolvedTime",
+                        "exitPrice",
+                        "autoSettled",
+                    ]:
                         entry.pop(k, None)
                 if fields["status"] == "closed" and entry.get("status") != "closed":
                     entry["closedAt"] = time.time()
                 entry["status"] = fields["status"]
+            if "status" in fields or "outcome" in fields:
+                if entry.get("status") == "closed":
+                    entry["manualOverride"] = (
+                        True  # a result set by hand is never overwritten by the automatic settling
+                    )
+                    entry.pop("autoSettled", None)
+                else:
+                    entry.pop("manualOverride", None)
+            if entry.get("status") == "closed" and any(
+                k in fields for k in ("entry", "stop", "target", "time", "dir")
+            ):
+                for k in ("resolvedTime", "exitPrice"):
+                    entry.pop(
+                        k, None
+                    )  # the candle that decided the old prices no longer applies
             for k in ["entry", "stop", "target"]:
                 if entry.get(k) is not None and float(entry[k]) <= 0:
                     raise ValueError(f"{k} must be above zero")
@@ -1001,6 +1176,9 @@ class AppHandler(BaseHTTPRequestHandler):
             return
         kept = [e for e in entries if e.get("id") != entry_id]
         save_journal(kept)
+        save_dismissed(
+            load_dismissed() + [entry_id]
+        )  # the next detection batch must not bring it back
         for key in ("entryScreenshot", "exitScreenshot"):
             remove_screenshot(gone.get(key))
         self._json(200, {"ok": True, "deleted": entry_id})

@@ -223,7 +223,17 @@ class BoundaryTests(base.ServerCase):
                 "Content-Type": "application/json",
             },
             "POST",
-            json.dumps({"id": "ok-1", "status": "open", "coin": "ALGO", "dir": 1}),
+            json.dumps(
+                {
+                    "id": "ok-1",
+                    "status": "open",
+                    "coin": "ALGO",
+                    "dir": 1,
+                    "entry": 1.0,
+                    "stop": 0.9,
+                    "target": 1.2,
+                }
+            ),
         )
         self.assertEqual(res.status, 200)
 
@@ -283,6 +293,8 @@ class BoundaryTests(base.ServerCase):
                     "coin": "ALGO",
                     "dir": 1,
                     "entry": 1.0,
+                    "stop": 0.9,
+                    "target": 1.2,
                 },
             )
 

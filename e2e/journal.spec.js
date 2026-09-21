@@ -213,10 +213,20 @@ test.describe("exporting", () => {
 });
 
 test.describe("the server", () => {
-  test("a broken journal file shows a message instead of an empty page", async ({ page, app }) => {
+  test("a broken journal file is restored from the backup and kept aside, the page still loads", async ({ page, app }) => {
     await seedTrade(app, { id: "ALGO|x" }, "closed");
+    await seedTrade(app, { id: "ALGO|y" }, "closed"); // the second save makes the backup hold the first trade
     fs.writeFileSync(path.join(app.dir, "journal.json"), "{not json");
     await openApp(page, { hash: "#view=journaled" });
-    await expect(page.locator("#announcer")).toContainText(/Could not load the journal/);
+    await expect(page.locator("#mainTable tbody tr")).toHaveCount(1); // the backup, one step back
+    expect(fs.readdirSync(app.dir).some((n) => n.startsWith("journal.corrupt-"))).toBe(true); // the broken file is not thrown away
+    await expect(page.locator("#announcer")).not.toContainText(/Could not load the journal/);
+  });
+
+  test("a broken journal file with no backup opens an empty journal and keeps the broken file", async ({ page, app }) => {
+    fs.writeFileSync(path.join(app.dir, "journal.json"), "{not json");
+    await openApp(page, { hash: "#view=journaled" });
+    await expect(page.locator("#mainTable tbody tr.empty")).toBeVisible();
+    expect(fs.readdirSync(app.dir).some((n) => n.startsWith("journal.corrupt-"))).toBe(true);
   });
 });

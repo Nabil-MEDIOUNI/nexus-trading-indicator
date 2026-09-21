@@ -99,7 +99,7 @@ class ServerCase(unittest.TestCase):
 class JournalTests(ServerCase):
     def test_empty_journal(self):
         status, body = self.api.call("GET", "/api/journal")
-        self.assertEqual((status, body), (200, {"entries": []}))
+        self.assertEqual((status, body), (200, {"entries": [], "dismissed": []}))
 
     def test_open_and_close_a_trade(self):
         status, body = self.open_trade()
@@ -209,7 +209,7 @@ class JournalTests(ServerCase):
         status, _ = self.api.call("DELETE", "/api/journal?id=zz-1")
         self.assertEqual(status, 200)
         self.assertEqual(os.listdir(os.path.join(TMP, "screenshots")), [])
-        self.assertEqual(self.api.call("GET", "/api/journal")[1], {"entries": []})
+        self.assertEqual(self.api.call("GET", "/api/journal")[1]["entries"], [])
 
     def test_every_save_keeps_a_one_step_backup(self):
         self.open_trade()
