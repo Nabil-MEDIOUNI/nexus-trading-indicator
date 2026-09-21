@@ -66,12 +66,18 @@
     { sess: "NYPM", name: "NY PM", from: [13, 30], to: [16, 0] },
   ];
   const berlinTime = (ms) => new Date(ms).toLocaleTimeString("en-GB", { timeZone: "Europe/Berlin", hour: "2-digit", minute: "2-digit" });
+  // A window edge in New York clock time, as UTC. On the day New York changes its clock (2 o'clock does not exist) the offset at the edge itself decides,
+  // so the card agrees with the engine (sessionOf) on every day of the year.
+  function boundary(y, m, d, hm, off) {
+    const guess = Date.UTC(y, m - 1, d, hm[0] + off, hm[1]), at = E.nyOffsetHours(guess);
+    return at === off ? guess : Date.UTC(y, m - 1, d, hm[0] + at, hm[1]);
+  }
   function windowsFor(now) {
     const [y, m, d] = new Date(now).toLocaleDateString("en-CA", { timeZone: "Europe/Berlin" }).split("-").map(Number);
     const off = E.nyOffsetHours(Date.UTC(y, m - 1, d, 12));
     return WINDOWS.map((w) => ({
       ...w, nyDate: `${y}-${pad(m)}-${pad(d)}`,
-      start: Date.UTC(y, m - 1, d, w.from[0] + off, w.from[1]), end: Date.UTC(y, m - 1, d, w.to[0] + off, w.to[1]),
+      start: boundary(y, m, d, w.from, off), end: boundary(y, m, d, w.to, off),
     }));
   }
   function countdown(ms) {

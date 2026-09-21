@@ -141,7 +141,7 @@ class CandleChart {
     this.resize();
     const ctx = this.base.getContext("2d"), dpr = this.dpr, w = this.w, h = this.h;
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0); ctx.clearRect(0, 0, w, h);
-    this.lay = null; this.rects = []; this.marks = null;
+    this.lay = null; this.rects = []; this.marks = null; this.bands = [];
     if (this.msg || this.bars.length < 2) { this.text(ctx, this.msg || "No candles for this timeframe yet.", w / 2, h / 2, CH.ink3, "center", 13); this.drawOverlay(); return; }
     if (!this.view) { this.view = this.defaultView(); if (!this.view) { this.text(ctx, "This trade is older than the candles available for this timeframe.", w / 2, h / 2, CH.ink3, "center", 13); this.drawOverlay(); return; } }
     this.view = this.clampView(this.view);
@@ -180,6 +180,7 @@ class CandleChart {
         const a = Math.max(L, xs(runStart)), b = Math.min(L + pw, xs(end));
         if (b <= a) return;
         if (runSess !== "Asia") { ctx.fillStyle = CH.tint; ctx.fillRect(a, T, b - a, ph); }
+        this.bands.push({ name: runSess, first: runStart, last: end - 1 });
         ctx.font = "13px " + CH.family;
         const tw = ctx.measureText(name).width, lx = Math.max(a + 8, lastSessRight + 12);
         if (lx + tw <= b - 4) { this.text(ctx, name, lx, T - 18, CH.ink3, "left", 13); lastSessRight = lx + tw; }

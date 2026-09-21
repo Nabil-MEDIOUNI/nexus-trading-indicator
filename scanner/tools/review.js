@@ -346,7 +346,7 @@ async function main(argv) {
   if (network) {
     for (const t of entries.filter((x) => x.isClosed)) {
       const candles = await fetchCandles5m(t);
-      const a = candles && Autopsy.analyzeTrade({ dir: t.dir, entry: t.entry, stop: t.stop, target: t.target, entryTime: require("../journal-core.js").entryMs(t) }, candles, Date.now());
+      const a = candles && Autopsy.analyzeTrade({ dir: t.dir, entry: t.entry, stop: t.stop, target: t.target, entryAt: require("../journal-core.js").entryAt(t) }, candles, Date.now());
       if (a && a.enough) { autopsy[t.id] = a; mfe[t.id] = { mfeR: a.mfeR, maeR: a.maeR }; continue; }
       const x = await fetchExcursion(t); // older lookup as the fallback
       if (x) mfe[t.id] = x;

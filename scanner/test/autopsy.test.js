@@ -147,3 +147,12 @@ test("autopsy: a stop that price ran to at once says price never moved in the tr
   const r = A.analyzeTrade(long, pre().concat([c(1, 100.02, 99.6), c(2, 100.02, 98.9), ...quiet(3, 60)]), NOW);
   assert.strictEqual(r.findings[0], "Price never moved in the trade's favor. It reached the stop after 10 minutes.");
 });
+
+test("autopsy: a 15m confirmation candle - the 5m candles inside it are before the entry and are not counted", () => {
+  const T = Date.UTC(2026, 8, 21, 8, 0), M5 = 300000, b = (i, h, l) => ({ time: T + i * M5, open: 100, high: h, low: l, close: 100 });
+  const bars = [b(-3, 100.3, 99.7), b(-2, 100.3, 99.7), b(-1, 100.3, 99.7), b(0, 100.3, 98.0), b(1, 100.3, 99.7), b(2, 100.3, 99.7), b(3, 100.4, 99.8), b(4, 100.4, 99.8)];
+  const trade = { dir: 1, entry: 100, stop: 99, target: 101.5, entryAt: T + 3 * M5 }; // the 15m candle T..T+15m closes at T+3*5m
+  const r = A.analyzeTrade(trade, bars, T + 6 * M5);
+  assert.strictEqual(r.enough, true);
+  assert.strictEqual(r.exit, "open"); // the wick to 98.0 inside the confirmation candle happened before the entry
+});

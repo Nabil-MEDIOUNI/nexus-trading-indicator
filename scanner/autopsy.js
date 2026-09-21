@@ -22,16 +22,17 @@
   const notEnough = (reason) => ({ enough: false, reason, findings: [] });
   const f1 = (x) => x.toFixed(1);
 
-  // trade: { dir, entry, stop, target, entryTime } where entryTime is the open time of the confirmation candle.
-  // bars: 5m candles in time order. Only candles that opened after the entry and have closed are looked at.
+  // trade: { dir, entry, stop, target, entryAt } where entryAt is the moment of the entry (the CLOSE of the confirmation candle).
+  // An older caller may pass entryTime, the open of a 5m confirmation candle. Same rule as tradeState in outcome.js.
+  // bars: 5m candles in time order. Only candles that opened at or after the entry and have closed are looked at.
   function analyzeTrade(trade, bars, now) {
-    const { dir, entry, stop, target } = trade, t0 = trade.entryTime, risk = Math.abs(entry - stop);
+    const { dir, entry, stop, target } = trade, t0 = Number.isFinite(trade.entryAt) ? trade.entryAt : trade.entryTime + MS5, risk = Math.abs(entry - stop);
     if (![entry, stop, target, t0].every(Number.isFinite) || !(risk > 0) || !Array.isArray(bars) || !bars.length) return notEnough("Not enough candles");
     if (bars[0].time > t0) return notEnough("Not enough candles"); // the candles must reach back to the entry, or the result would be a guess
-    const after = bars.filter((b) => b.time > t0 && b.time + MS5 <= now);
+    const after = bars.filter((b) => b.time >= t0 && b.time + MS5 <= now);
     if (!after.length) return notEnough("No closed candle after the entry yet");
 
-    const rr = Math.abs(target - entry) / risk, endUtc = Outcome.dayEndUtc(t0);
+    const rr = Math.abs(target - entry) / risk, endUtc = Outcome.dayEndUtc(t0 - 1);
     const favor = (b) => (dir === 1 ? b.high - entry : entry - b.low) / risk;
     const adverse = (b) => (dir === 1 ? entry - b.low : b.high - entry) / risk;
     let mfe = 0, mae = 0, exit = "open", resIdx = -1, lastInDay = -1;
@@ -60,9 +61,9 @@
       depthPct = (depth / stop) * 100;
     }
 
-    const atr = atrAt(bars, t0);
+    const atr = atrAt(bars, t0 - MS5); // the 14 candles that closed before the entry
     const stopDistancePct = (risk / entry) * 100, stopDistanceInAtr = atr ? risk / atr : null;
-    const minutes = resIdx >= 0 ? Math.round((after[resIdx].time - t0) / 60000) : Math.round((after[after.length - 1].time - t0) / 60000);
+    const minutes = resIdx >= 0 ? Math.round((after[resIdx].time + MS5 - t0) / 60000) : Math.round((after[after.length - 1].time + MS5 - t0) / 60000); // until the deciding candle closed
     const nearMiss = exit === "stop" && mfe >= 1;
     const reachedFraction = exit === "target" ? 1 : Math.min(1, mfe / rr);
 
