@@ -10,6 +10,7 @@
 const fs = require("fs");
 const path = require("path");
 const E = require("../engine.js");
+const { flag, run } = require("./cli.js");
 const S = require("../setups.js");
 
 const MIN_TRADES = 100;
@@ -279,9 +280,9 @@ function makeEvaluator({ coins, days, log }) {
 // ---------------------------------------------------------------- command line
 async function main() {
   const args = process.argv.slice(2);
-  const opt = (n, d) => { const i = args.indexOf("--" + n); return i >= 0 ? args[i + 1] : d; };
-  const days = +opt("days", 700), generations = +opt("generations", 4), population = +opt("population", 12), seed = +opt("seed", 1);
-  const coins = opt("coins", E.WATCHLIST.join(",")).split(",").filter(Boolean);
+  const days = flag(args, "days", 700, { type: "int", min: 30, max: 2000 }), generations = flag(args, "generations", 4, { type: "int", min: 1, max: 30 });
+  const population = flag(args, "population", 12, { type: "int", min: 4, max: 80 }), seed = flag(args, "seed", 1, { type: "int" });
+  const coins = flag(args, "coins", E.WATCHLIST, { type: "list", allowed: E.WATCHLIST });
   const started = Date.now();
   console.log(`Evolution run: ${coins.length} coins, ${days} days, population ${population}, ${generations} generations, seed ${seed}`);
   const baseline = baselineConfig();
@@ -300,6 +301,6 @@ async function main() {
   console.log(`Report: ${file}\nRuntime: ${((Date.now() - started) / 1000).toFixed(0)} s`);
 }
 
-if (require.main === module) main().catch((e) => { console.error(e); process.exit(1); });
+if (require.main === module) run(main, { name: "evolve" });
 
 module.exports = { MUTABLE, MUTABLE_KEYS, LOCKED, MIN_TRADES, makeRng, validateConfig, mutate, configKey, baselineConfig, diffFromBaseline, splitBlocks, inBlock, summarize, fitness, decideVerdict, runTournament, buildReport };

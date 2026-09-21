@@ -101,7 +101,7 @@ Clicking a row opens a right-hand panel: entry, stop and take profit with copy b
 | `scanner/test/` | Unit tests (`*.test.js`) and `test_server.py`, with saved candles in `fixtures/` |
 | `e2e/` | Browser tests. Each test starts its own server with a temporary journal |
 
-Tests: `npm run test:scanner` (173 unit tests), `npm run test:server` (55), `npm run test:e2e` (169 browser tests), `npm run lint`.
+Tests: `npm run test:scanner` (177 unit tests), `npm run test:server` (55), `npm run test:e2e` (169 browser tests), `npm run lint`.
 
 ---
 

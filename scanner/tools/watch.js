@@ -118,7 +118,7 @@ async function main() {
   process.on("SIGINT", stop); process.on("SIGTERM", stop);
 
   const api = async (method, p, body) => {
-    const res = await fetch(o.url + p, { method, headers: { "Content-Type": "application/json" }, body: body ? JSON.stringify(body) : undefined });
+    const res = await fetch(o.url + p, { signal: AbortSignal.timeout(8000), method, headers: { "Content-Type": "application/json" }, body: body ? JSON.stringify(body) : undefined });
     if (!res.ok) throw new Error(`${method} ${p} answered ${res.status}`);
     return res.json();
   };

@@ -18,13 +18,28 @@ const WATCHLIST = Object.keys(KRAKEN_PAIRS); // live scan covers every coin here
 // public OHLC endpoint only keeps a short window per interval (about 2.5
 // days on 5m, 7.5 days on 15m, 30+ days on 1H, 100+ days on 4H/1D). Good
 // for a live/rolling scanner, not a long backtest.
+// One request with a timeout and a single retry on a network error or a 5xx answer, so a stalled connection never hangs a scan or a backtest.
+async function fetchWithTimeout(url, timeoutMs = 20000, retries = 1) {
+  for (let attempt = 0; ; attempt++) {
+    const ctl = new AbortController(), timer = setTimeout(() => ctl.abort(), timeoutMs);
+    try {
+      const res = await fetch(url, { signal: ctl.signal });
+      if (res.status >= 500 && attempt < retries) { await new Promise((r) => setTimeout(r, 400 * (attempt + 1))); continue; }
+      return res;
+    } catch (e) {
+      if (attempt >= retries) throw new Error(e && e.name === "AbortError" ? `Request timed out after ${timeoutMs / 1000} s: ${url.split("?")[0]}` : `Network error: ${(e && e.message) || e}`);
+      await new Promise((r) => setTimeout(r, 400 * (attempt + 1)));
+    } finally { clearTimeout(timer); }
+  }
+}
+
 async function fetchKraken(pairCode, intervalMin, sinceSec) {
   const bars = [];
   let cursor = sinceSec;
   const seen = new Set();
   for (let page = 0; page < 40; page++) {
     const url = `/api/kraken?endpoint=OHLC&pair=${pairCode}&interval=${intervalMin}&since=${cursor}`;
-    const res = await fetch(url);
+    const res = await fetchWithTimeout(url);
     const data = await res.json();
     if (data.error && data.error.length) throw new Error("Kraken: " + data.error.join(", "));
     const key = Object.keys(data.result).find((k) => k !== "last");
@@ -54,7 +69,7 @@ async function fetchBinance(symbol, interval, startMs, endMs) {
   let cursor = startMs;
   while (cursor < endMs) {
     const url = `https://api.binance.com/api/v3/klines?symbol=${symbol}&interval=${interval}&startTime=${cursor}&endTime=${endMs}&limit=1000`;
-    const res = await fetch(url);
+    const res = await fetchWithTimeout(url);
     if (!res.ok) throw new Error(`Binance error ${res.status}`);
     const rows = await res.json();
     if (!rows.length) break;
@@ -264,5 +279,5 @@ function emaChannelSeries(bars, slowLen = 14, fastLen = 8) {
 
 if (typeof window !== "undefined") window.NexusEngine = { swingStructureSeries, internalStructureSeries, emaChannelSeries, sessionOf, tagSessions, nyOffsetHours };
 if (typeof module !== "undefined") {
-  module.exports = { swingStructureSeries, internalStructureSeries, emaChannelSeries, BINANCE_PAIRS, KRAKEN_PAIRS, WATCHLIST, fetchBinance, fetchKraken, fetchSeries, sessionOf, tagSessions, nyOffsetHours };
+  module.exports = { swingStructureSeries, internalStructureSeries, emaChannelSeries, BINANCE_PAIRS, KRAKEN_PAIRS, WATCHLIST, fetchBinance, fetchKraken, fetchSeries, fetchWithTimeout, sessionOf, tagSessions, nyOffsetHours };
 }

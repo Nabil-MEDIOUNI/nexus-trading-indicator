@@ -111,4 +111,4 @@ const line = (label, st) => `${label.padEnd(30)} n=${String(st.n).padStart(4)}  
     fs.writeFileSync(path.join(__dirname, "..", "coverage.json"), JSON.stringify(cov, null, 1));
     console.log("Wrote coverage.json", JSON.stringify(cov));
   }
-})();
+})().catch((e) => { console.error("backtest2: " + ((e && e.message) || e)); process.exit(1); });
