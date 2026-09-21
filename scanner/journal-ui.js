@@ -280,14 +280,41 @@ const EF = () => ({
   r: $("edR"), usd: $("edUsd"), verdict: $("edVerdict"), followed: $("edFollowed"), entryNote: $("edEntryNote"), exitNote: $("edExitNote"),
 });
 
+
+// ---------------------------------------------------------------- live summary and warnings for the add and edit dialogs
+// p: { dir, entry, stop, target, riskUsd, status, outcome, rMultiple, dollarResult, used (risk already used today, without this trade), counts (does this trade use risk) }
+function paintTradeSummary(prefix, p) {
+  const n = (v) => Number.isFinite(v), set = (id, t) => setText($(prefix + id), t);
+  const have = n(p.entry) && n(p.stop) && n(p.target) && p.entry > 0 && p.stop > 0 && p.target > 0;
+  const risk = have ? Math.abs(p.entry - p.stop) : NaN;
+  const okSide = have && (p.dir === 1 ? p.stop < p.entry && p.target > p.entry : p.stop > p.entry && p.target < p.entry);
+  const rr = have && risk > 0 ? Math.abs(p.target - p.entry) / risk : NaN;
+  set("SumRR", n(rr) && okSide ? `${fmtNum(rr, 2)}R` : "-");
+  set("SumStop", have && okSide ? pct(p.entry, p.stop) + (p.dir === 1 ? " below" : " above") : "-");
+  set("SumRisk", n(p.riskUsd) ? `$${fmtNum(p.riskUsd, 2, true)}` : "Not counted");
+  let result = "Running";
+  if (p.status === "closed") {
+    const o = p.outcome === "win" ? "Win" : p.outcome === "loss" ? "Loss" : p.outcome === "breakeven" ? "Breakeven" : "Closed";
+    result = o + (n(p.rMultiple) ? ` ${fmtR(p.rMultiple)}` : "") + (n(p.dollarResult) ? ` (${fmtUsd(p.dollarResult)})` : "");
+  } else if (prefix === "ad") result = "By price";
+  set("SumResult", result);
+  const cap = readLiveInputs().accountSize * 0.01, warns = [];
+  if (!have) { /* nothing to warn about yet, the strip shows dashes until the prices are filled in */ }
+  else if (!okSide) warns.push(`For a ${p.dir === 1 ? "long" : "short"} the stop must be ${p.dir === 1 ? "below" : "above"} the entry and the take profit ${p.dir === 1 ? "above" : "below"} it.`);
+  else if (n(rr) && rr < 1.5 - 1e-6) warns.push(`Reward to risk is ${fmtNum(rr, 2)}R. Your rules need at least 1.5R, so they would not allow this trade.`);
+  if (p.counts && n(p.riskUsd) && p.used + p.riskUsd > cap + 1e-6) warns.push(`This trade takes today's risk to $${fmtNum(p.used + p.riskUsd, 0, true)}. Your daily limit is $${fmtNum(cap, 0, true)}.`);
+  const list = $(prefix + "Warn");
+  setHTML(list, warns.map((w) => `<li>${esc(w)}</li>`).join(""));
+  list.hidden = !warns.length;
+  const sum = $(prefix + "Sum"); sum.classList.toggle("bad", have && !okSide);
+  return { ok: have && okSide, rr };
+}
+
 function updateEditRR() {
-  const f = EF(), e = parseFloat(f.entry.value), s = parseFloat(f.stop.value), t = parseFloat(f.target.value), out = $("edRR");
-  if (![e, s, t].every(Number.isFinite)) { out.textContent = "Reward to risk appears when entry, stop and target are filled."; out.classList.remove("bad"); return; }
-  const dir = +f.dir.value, okSide = dir === 1 ? s < e && t > e : s > e && t < e;
-  const rr = e === s ? NaN : Math.abs(t - e) / Math.abs(e - s);
-  out.classList.toggle("bad", !okSide || !(rr >= 1.5));
-  out.textContent = !okSide ? `Stop and take profit are on the wrong side of the entry for a ${dir === 1 ? "long" : "short"}.` :
-    `Reward to risk: ${fmtNum(rr, 2)}R` + (rr < 1.5 ? " (below your 1.5R minimum)" : "") + `. Stop is ${pct(e, s)} away, take profit ${pct(t, e)}.`;
+  const f = EF(), e = journalById[editingKey], val = (x) => (x.value === "" ? NaN : parseFloat(x.value));
+  const counts = !!e && NexusJournal.countsTowardRisk(e);
+  const used = NexusJournal.riskUsedToday(Object.values(journalById).filter((x) => x.id !== editingKey), Date.now());
+  paintTradeSummary("ed", { dir: +f.dir.value, entry: val(f.entry), stop: val(f.stop), target: val(f.target), riskUsd: val(f.risk), status: f.status.value, outcome: f.outcome.value, rMultiple: val(f.r), dollarResult: val(f.usd), used, counts });
 }
 
 function openEdit(key) {
@@ -354,11 +381,12 @@ function openDelete(key) {
   if (!e) return toast("That trade is not in the journal", true);
   deletingKey = key;
   $("confirmLead").textContent = `This permanently removes ${e.coin} ${e.dir === 1 ? "long" : "short"}, ${fmtBerlin(e.time)} Berlin, from the journal.`;
-  const items = ["The journal entry with its notes and prices"];
-  if (e.entryScreenshot) items.push("Entry screenshot file: " + e.entryScreenshot.split("/").pop());
-  if (e.exitScreenshot) items.push("Exit screenshot file: " + e.exitScreenshot.split("/").pop());
+  const items = ["The journal entry with its notes and prices."];
+  if (e.entryScreenshot) items.push("The entry screenshot, " + e.entryScreenshot.split("/").pop() + ".");
+  if (e.exitScreenshot) items.push("The exit screenshot, " + e.exitScreenshot.split("/").pop() + ".");
   $("confirmList").innerHTML = items.map((t) => `<li>${esc(t)}</li>`).join("");
   $("confirmError").hidden = true;
+  $("confirmAuto").hidden = !NexusJournal.isAuto(e);
   $("confirmDialog").showModal();
   $("confirmCancel").focus();
 }
@@ -384,7 +412,7 @@ function exportJournal() {
 }
 
 $("editForm").addEventListener("submit", saveEdit);
-["edEntry", "edStop", "edTarget", "edDir"].forEach((id) => $(id).addEventListener("input", updateEditRR));
+["edEntry", "edStop", "edTarget", "edDir", "edRisk", "edStatus", "edOutcome", "edR", "edUsd"].forEach((id) => { $(id).addEventListener("input", updateEditRR); $(id).addEventListener("change", updateEditRR); });
 $("confirmOk").addEventListener("click", confirmDelete);
 $("confirmCancel").addEventListener("click", () => $("confirmDialog").close());
 
@@ -441,11 +469,12 @@ async function settleOpenTrades() {
 
 // ---------------------------------------------------------------- add a trade the app missed
 function updateAddRR() {
-  const e = parseFloat($("adEntry").value), s = parseFloat($("adStop").value), t = parseFloat($("adTarget").value), out = $("adRR");
-  if (![e, s, t].every(Number.isFinite)) { out.textContent = "Reward to risk appears when entry, stop and target are filled."; out.classList.remove("bad"); return; }
-  const risk = Math.abs(e - s), rr = risk > 0 ? Math.abs(t - e) / risk : 0;
-  out.textContent = `Reward to risk ${fmtNum(rr, 2)}R` + (rr < 1.5 ? ". Below the 1.5R minimum, so the rules would not allow it." : ".");
-  out.classList.toggle("bad", rr < 1.5);
+  const dir = +$("adDir").value, took = $("adTook").checked, grade = $("adGrade").value, inputs = readLiveInputs();
+  const val = (id) => ($(id).value === "" ? NaN : parseFloat($(id).value));
+  const riskUsd = took ? Math.round(inputs.accountSize * (grade === "A+" ? inputs.riskPctAPlus : inputs.riskPctA) * 100) / 100 : NaN;
+  const r = paintTradeSummary("ad", { dir, entry: val("adEntry"), stop: val("adStop"), target: val("adTarget"), riskUsd, status: "open", used: riskUsedToday(), counts: took });
+  const t = $("adRR"); t.hidden = true; setText(t, "");
+  return r;
 }
 function showAddError(msg) { const b = $("addError"); b.textContent = msg; b.hidden = false; b.scrollIntoView({ block: "nearest" }); }
 function openAddDialog() {
@@ -483,3 +512,25 @@ async function saveAdded(ev) {
 }
 $("addForm").addEventListener("submit", saveAdded);
 $("addForm").addEventListener("input", updateAddRR);
+$("addForm").addEventListener("change", updateAddRR);
+
+// ---------------------------------------------------------------- dismissed trades: the ones you deleted, with a way back
+function renderDismissed() {
+  const ids = [...dismissedIds], list = $("dismissedList");
+  $("dismissedEmpty").hidden = ids.length > 0;
+  setHTML(list, ids.map((id) => {
+    const d = detLog[id] && detLog[id].snap, name = d ? `${d.coin} ${d.dir === 1 ? "long" : "short"}, ${SESS_NAME[d.sess] || d.sess || ""}, ${fmtBerlin(d.entryTime || d.time)} Berlin` : id.replace(/\|/g, " ").slice(0, 60);
+    return `<li><span class="dn">${esc(name)}</span><button class="btn" type="button" data-restore="${esc(id)}">Restore</button></li>`;
+  }).join(""));
+}
+function openDismissed() { renderDismissed(); $("dismissedDialog").showModal(); }
+$("dismissedList").addEventListener("click", async (ev) => {
+  const b = ev.target.closest("[data-restore]"); if (!b) return;
+  b.disabled = true;
+  try {
+    await journalRequest("POST", { id: b.dataset.restore }, "/restore");
+    dismissedIds.delete(b.dataset.restore);
+    toast("Trade restored. The scanner can save it again.");
+    renderDismissed(); afterJournalChange(); if (typeof renderTools === "function") { toolsView = ""; renderList(); }
+  } catch (err) { b.disabled = false; toast(err.message, true); }
+});

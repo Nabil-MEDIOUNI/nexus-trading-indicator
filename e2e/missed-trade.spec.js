@@ -56,7 +56,7 @@ test.describe("add a trade the app missed", () => {
   test("a reward to risk below 1.5R is flagged before saving", async ({ page }) => {
     await openAdd(page);
     await fill(page, { entry: "0.1", stop: "0.09", target: "0.105" });
-    await expect(page.locator("#adRR")).toContainText("Below the 1.5R minimum");
+    await expect(page.locator("#adWarn")).toContainText("need at least 1.5R");
   });
 });
 

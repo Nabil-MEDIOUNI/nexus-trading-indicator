@@ -75,9 +75,9 @@ test.describe("editing a trade", () => {
     await page.locator(".row-open").first().click();
     await page.locator("#detailEditBtn").click();
     await expect(page.locator("#edEntry")).toHaveValue("0.0968");
-    await expect(page.locator("#edRR")).toContainText("2.52R");
+    await expect(page.locator("#edSumRR")).toHaveText("2.52R");
     await page.locator("#edTarget").fill("0.1");
-    await expect(page.locator("#edRR")).toContainText("2.64R"); // live, before saving
+    await expect(page.locator("#edSumRR")).toHaveText("2.64R"); // live, before saving
     await page.locator("#edCoin").fill("btc");
     await page.locator("#edDir").selectOption("1");
     await page.locator("#edGrade").selectOption("A");
@@ -113,8 +113,8 @@ test.describe("editing a trade", () => {
     await expect(page.locator("#edError")).toHaveText("A closed trade needs an outcome (win, loss or breakeven).");
     expect((await journalEntries(app))[0].entry).toBe(0.0968);
     await page.locator("#edStop").fill("0.2");
-    await expect(page.locator("#edRR")).toContainText("wrong side");
-    await expect(page.locator("#edRR")).toHaveClass(/bad/);
+    await expect(page.locator("#edWarn")).toContainText("must be");
+    await expect(page.locator("#edSum")).toHaveClass(/bad/);
   });
 
   test("a closed trade can be reopened, which clears its result", async ({ page, app }) => {
@@ -165,8 +165,8 @@ test.describe("deleting a trade", () => {
     const dialog = page.locator("#confirmDialog");
     await expect(dialog).toBeVisible();
     await expect(dialog).toContainText("permanently removes ALGO long");
-    await expect(dialog).toContainText("Entry screenshot file: ALGO_gone-entry.png");
-    await expect(dialog).toContainText("Exit screenshot file: ALGO_gone-exit.png");
+    await expect(dialog).toContainText("The entry screenshot, ALGO_gone-entry.png.");
+    await expect(dialog).toContainText("The exit screenshot, ALGO_gone-exit.png.");
     await expect(page.locator("#confirmCancel")).toBeFocused();
     await page.locator("#confirmCancel").click();
     expect((await journalEntries(app)).length).toBe(2);

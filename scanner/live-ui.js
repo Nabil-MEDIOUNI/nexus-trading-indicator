@@ -126,6 +126,7 @@ function renderTools() {
     t.innerHTML = `<div class="searchbox">${icon("search")}<label class="sr" for="fSearch">Search the journal</label><input type="search" id="fSearch" name="search" autocomplete="off" spellcheck="false" placeholder="Search trades"></div>` +
       `<label class="check-inline"><span class="sr">Outcome</span><select id="fOutcome" name="outcome" autocomplete="off"><option value="">All outcomes</option><option value="win">Win</option><option value="loss">Loss</option><option value="breakeven">Breakeven</option></select></label>` +
       `<label class="check-inline"><span class="sr">Coin</span><select id="fCoin" name="coin" autocomplete="off"><option value="">All coins</option>${WATCHLIST.map((c) => `<option>${c}</option>`).join("")}</select></label>` +
+      `<button class="btn" id="dismissedBtn" type="button" hidden>Dismissed trades <span class="count" id="dismissedCount"></span></button>` +
       `<button class="btn" id="addTradeBtn" type="button">${icon("pencil", "sm")}Add missed trade</button>` +
       `<button class="btn" id="exportBtn" type="button">${icon("download", "sm")}Export</button>`;
     $("fSearch").value = viewState.jSearch; $("fOutcome").value = viewState.jOutcome; $("fCoin").value = viewState.jCoin;
@@ -157,6 +158,8 @@ function renderList() {
   refreshTradeTags();
   const now = Date.now(), rows = rowsFor(liveView, now);
   renderTools();
+  const dBtn = $("dismissedBtn");
+  if (dBtn) { dBtn.hidden = !dismissedIds.size; setText($("dismissedCount"), String(dismissedIds.size)); }
   setHTML($("viewTotals"), totalsHtml(rows));
   const loading = scanning && lastResults.size === 0 && liveView === "live";
   const empty = !liveTimer && !lastResults.size && liveView === "live" ? "Press Start to scan the 15 coins. Valid setups appear here, with one alert for each." : EMPTY[liveView];
@@ -609,7 +612,7 @@ $("viewTools").addEventListener("input", (e) => {
   if (id === "fSearch") viewState.jSearch = e.target.value; else if (id === "fOutcome") viewState.jOutcome = e.target.value; else if (id === "fCoin") viewState.jCoin = e.target.value;
   renderList(); writeHash("replace");
 });
-$("viewTools").addEventListener("click", (e) => { if (e.target.closest("#exportBtn")) exportJournal(); else if (e.target.closest("#addTradeBtn")) openAddDialog(); });
+$("viewTools").addEventListener("click", (e) => { if (e.target.closest("#exportBtn")) exportJournal(); else if (e.target.closest("#addTradeBtn")) openAddDialog(); else if (e.target.closest("#dismissedBtn")) openDismissed(); });
 $("detailCloseBtn").addEventListener("click", closeDetail);
 $("detailCopyBtn").addEventListener("click", () => detailRow && copyText(tradeText(detailRow), "the trade").then((ok) => { if (ok) flashDone($("detailCopyBtn")); }));
 $("detailEditBtn").addEventListener("click", () => detailRow && openEdit(detailRow.key));

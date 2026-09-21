@@ -142,8 +142,11 @@
   </main>
 
   <footer class="wrap foot">
-    <span>Live data from Kraken, backtests from Binance. The journal stays on this computer.</span>
-    <button class="linkbtn" type="button" id="footHelpBtn">How a setup is found</button>
+    <ul class="foot-facts">
+      <li><svg class="ic sm" aria-hidden="true" focusable="false"><use href="#i-chart"/></svg><span><b>Prices</b> Live setups use Kraken. Backtests use Binance.</span></li>
+      <li><svg class="ic sm" aria-hidden="true" focusable="false"><use href="#i-book"/></svg><span><b>Privacy</b> Your journal stays on this computer.</span></li>
+    </ul>
+    <button class="btn" type="button" id="footHelpBtn"><svg class="ic sm" aria-hidden="true" focusable="false"><use href="#i-help"/></svg>How a setup is found</button>
     <div id="announcer" class="sr" role="status" aria-live="polite"></div>
   </footer>
 
@@ -258,34 +261,58 @@
     </div>
   </dialog>
 
-  <dialog class="dlg" id="editDialog" aria-labelledby="editTitle">
-    <form method="dialog" id="editForm" novalidate style="display:flex;flex-direction:column;min-height:0;flex:1">
-      <div class="dlg-head"><h2 id="editTitle">Edit journal entry</h2><button class="icon-btn" type="button" data-close="editDialog" aria-label="Close" data-tip="Close (Esc)" data-tip-align="left"><svg class="ic" aria-hidden="true" focusable="false"><use href="#i-x"/></svg></button></div>
+  <dialog class="dlg dlg-wide" id="editDialog" aria-labelledby="editTitle">
+    <form method="dialog" id="editForm" novalidate class="dlg-form">
+      <div class="dlg-head"><div><h2 id="editTitle">Edit journal entry</h2><p class="dlg-sub">Change anything about this trade. Your changes are saved to the journal on this computer.</p></div><button class="icon-btn" type="button" data-close="editDialog" aria-label="Close" data-tip="Close (Esc)" data-tip-align="left"><svg class="ic" aria-hidden="true" focusable="false"><use href="#i-x"/></svg></button></div>
       <div class="dlg-body">
         <div class="form-error" id="edError" role="alert" hidden></div>
-        <div class="form-grid">
-          <div class="field"><label for="edCoin">Coin</label><input name="edCoin" type="text" id="edCoin" spellcheck="false" autocapitalize="characters" autocomplete="off"></div>
-          <div class="field"><label for="edDir">Side</label><select id="edDir" name="edDir"><option value="1">Long</option><option value="-1">Short</option></select></div>
-          <div class="field"><label for="edSess">Killzone</label><select id="edSess" name="edSess"><option value="London">London</option><option value="NYAM">NY AM</option><option value="NYPM">NY PM</option><option value="">Other</option></select></div>
-          <div class="field"><label for="edGrade">Grade</label><select id="edGrade" name="edGrade"><option value="A+">A+</option><option value="A">A</option><option value="-">None</option></select></div>
-          <div class="field wide"><label for="edPattern">Style</label><input name="edPattern" type="text" id="edPattern" autocomplete="off"></div>
-          <div class="field wide"><label for="edTime">Time (Berlin)</label><input name="edTime" type="datetime-local" id="edTime" autocomplete="off"></div>
-          <div class="field"><label for="edEntry">Entry</label><input name="edEntry" type="number" id="edEntry" step="any" autocomplete="off"></div>
-          <div class="field"><label for="edStop">Stop loss</label><input name="edStop" type="number" id="edStop" step="any" autocomplete="off"></div>
-          <div class="field"><label for="edTarget">Take profit</label><input name="edTarget" type="number" id="edTarget" step="any" autocomplete="off"></div>
-          <div class="field"><label for="edRisk">Risk ($)</label><input name="edRisk" type="number" id="edRisk" step="any" autocomplete="off"></div>
+        <section class="dlg-sec" aria-labelledby="edH1">
+          <h3 id="edH1">Trade</h3>
+          <div class="form-grid">
+            <div class="field"><label for="edCoin">Coin</label><input name="edCoin" type="text" id="edCoin" spellcheck="false" autocapitalize="characters" autocomplete="off"></div>
+            <div class="field"><label for="edDir">Side</label><select id="edDir" name="edDir"><option value="1">Long</option><option value="-1">Short</option></select></div>
+            <div class="field"><label for="edSess">Killzone</label><select id="edSess" name="edSess"><option value="London">London</option><option value="NYAM">NY AM</option><option value="NYPM">NY PM</option><option value="">Other</option></select></div>
+            <div class="field"><label for="edGrade">Grade</label><select id="edGrade" name="edGrade"><option value="A+">A+</option><option value="A">A</option><option value="-">None</option></select></div>
+            <div class="field wide"><label for="edPattern">Style</label><input name="edPattern" type="text" id="edPattern" autocomplete="off"></div>
+            <div class="field wide"><label for="edTime">Entry time (Berlin)</label><input name="edTime" type="datetime-local" id="edTime" autocomplete="off"></div>
+          </div>
+        </section>
+        <section class="dlg-sec" aria-labelledby="edH2">
+          <h3 id="edH2">Prices</h3>
+          <div class="form-grid three">
+            <div class="field"><label for="edEntry">Entry</label><input name="edEntry" type="number" id="edEntry" step="any" autocomplete="off"></div>
+            <div class="field"><label for="edStop">Stop loss</label><input name="edStop" type="number" id="edStop" step="any" autocomplete="off"></div>
+            <div class="field"><label for="edTarget">Take profit</label><input name="edTarget" type="number" id="edTarget" step="any" autocomplete="off"></div>
+            <div class="field"><label for="edRisk">Risk ($)</label><input name="edRisk" type="number" id="edRisk" step="any" autocomplete="off"></div>
+          </div>
+        <div class="summary" id="edSum" role="status" aria-live="polite">
+          <div class="sum-item"><span class="k">Reward to risk</span><span class="v" id="edSumRR">-</span></div>
+          <div class="sum-item"><span class="k">Stop distance</span><span class="v" id="edSumStop">-</span></div>
+          <div class="sum-item"><span class="k">Risk</span><span class="v" id="edSumRisk">-</span></div>
+          <div class="sum-item"><span class="k">Result</span><span class="v" id="edSumResult">-</span></div>
         </div>
-        <div class="rr-readout" id="edRR" role="status">Reward to risk appears when entry, stop and target are filled.</div>
-        <div class="form-grid">
-          <div class="field"><label for="edStatus">Status</label><select id="edStatus" name="edStatus"><option value="open">Open (running)</option><option value="closed">Closed</option></select></div>
-          <div class="field"><label for="edOutcome">Outcome</label><select id="edOutcome" name="edOutcome"><option value="">None</option><option value="win">Win</option><option value="loss">Loss</option><option value="breakeven">Breakeven</option></select></div>
-          <div class="field"><label for="edR">R multiple</label><input name="edR" type="number" id="edR" step="any" autocomplete="off"></div>
-          <div class="field"><label for="edUsd">Dollar result</label><input name="edUsd" type="number" id="edUsd" step="any" autocomplete="off"></div>
-          <div class="field wide"><label for="edVerdict">Detection verdict</label><input name="edVerdict" type="text" id="edVerdict" placeholder="For example, missed or the setup was right…" autocomplete="off"></div>
-        </div>
-        <label class="check-row" for="edFollowed"><input name="edFollowed" type="checkbox" id="edFollowed" autocomplete="off">I followed my rules on this trade</label>
-        <div class="field" style="margin-top:12px"><label for="edEntryNote">Entry note</label><textarea id="edEntryNote" name="edEntryNote" autocomplete="off"></textarea></div>
-        <div class="field" style="margin-top:12px"><label for="edExitNote">Exit note (what you adjusted, could the rules have allowed it)</label><textarea id="edExitNote" name="edExitNote" autocomplete="off"></textarea></div>
+        <ul class="warn-list" id="edWarn" hidden></ul>
+          <div class="rr-readout" id="edRR" role="status" hidden></div>
+        </section>
+        <section class="dlg-sec" aria-labelledby="edH3">
+          <h3 id="edH3">Result</h3>
+          <div class="form-grid">
+            <div class="field"><label for="edStatus">Status</label><select id="edStatus" name="edStatus"><option value="open">Open (running)</option><option value="closed">Closed</option></select></div>
+            <div class="field"><label for="edOutcome">Outcome</label><select id="edOutcome" name="edOutcome"><option value="">None</option><option value="win">Win</option><option value="loss">Loss</option><option value="breakeven">Breakeven</option></select></div>
+            <div class="field"><label for="edR">R multiple</label><input name="edR" type="number" id="edR" step="any" autocomplete="off"></div>
+            <div class="field"><label for="edUsd">Dollar result</label><input name="edUsd" type="number" id="edUsd" step="any" autocomplete="off"></div>
+            <div class="field wide"><label for="edVerdict">What this shows about the scanner</label><input name="edVerdict" type="text" id="edVerdict" placeholder="For example: missed, or the setup was right" autocomplete="off"></div>
+          </div>
+          <label class="check-row" for="edFollowed"><input name="edFollowed" type="checkbox" id="edFollowed" autocomplete="off">I followed my rules on this trade</label>
+          <p class="help">A trade where you broke a rule is kept out of the detection results in the review.</p>
+        </section>
+        <section class="dlg-sec" aria-labelledby="edH4">
+          <h3 id="edH4">Notes</h3>
+          <div class="field"><label for="edEntryNote">Entry note</label><textarea id="edEntryNote" name="edEntryNote" autocomplete="off" rows="3"></textarea></div>
+          <div class="field"><label for="edExitNote">Exit note</label><textarea id="edExitNote" name="edExitNote" autocomplete="off" rows="3"></textarea><p class="help">What you adjusted, and whether the rules allowed it.</p></div>
+        </section>
+        <section class="dlg-sec" aria-labelledby="edH5">
+          <h3 id="edH5">Screenshots</h3>
         <div class="form-grid">
           <div class="field wide"><label for="edEntryFile">Entry screenshot</label>
             <div class="shot-edit"><img id="edEntryShot" width="1860" height="1080" loading="lazy" alt="Entry screenshot" hidden><div><input name="edEntryFile" type="file" id="edEntryFile" accept="image/*" autocomplete="off"><label class="check-row" for="edEntryRemove"><input name="edEntryRemove" type="checkbox" id="edEntryRemove" autocomplete="off">Remove this screenshot</label></div></div>
@@ -294,6 +321,7 @@
             <div class="shot-edit"><img id="edExitShot" width="1860" height="1080" loading="lazy" alt="Exit screenshot" hidden><div><input name="edExitFile" type="file" id="edExitFile" accept="image/*" autocomplete="off"><label class="check-row" for="edExitRemove"><input name="edExitRemove" type="checkbox" id="edExitRemove" autocomplete="off">Remove this screenshot</label></div></div>
           </div>
         </div>
+        </section>
       </div>
       <div class="dlg-foot">
         <button class="btn" type="button" data-close="editDialog">Cancel</button>
@@ -302,26 +330,49 @@
     </form>
   </dialog>
 
-  <dialog class="dlg" id="addDialog" aria-labelledby="addTitle">
-    <form method="dialog" id="addForm" novalidate style="display:flex;flex-direction:column;min-height:0;flex:1">
-      <div class="dlg-head"><h2 id="addTitle">Add a trade the app missed</h2><button class="icon-btn" type="button" data-close="addDialog" aria-label="Close" data-tip="Close (Esc)" data-tip-align="left"><svg class="ic" aria-hidden="true" focusable="false"><use href="#i-x"/></svg></button></div>
+  <dialog class="dlg dlg-wide" id="addDialog" aria-labelledby="addTitle">
+    <form method="dialog" id="addForm" novalidate class="dlg-form">
+      <div class="dlg-head"><div><h2 id="addTitle">Add a trade the scanner missed</h2><p class="dlg-sub">Use this when you spotted a valid setup that the scanner did not find.</p></div><button class="icon-btn" type="button" data-close="addDialog" aria-label="Close" data-tip="Close (Esc)" data-tip-align="left"><svg class="ic" aria-hidden="true" focusable="false"><use href="#i-x"/></svg></button></div>
       <div class="dlg-body">
-        <p class="form-note">Use this when you spotted a valid setup that the scanner did not find. It is saved as a missed detection, so the review can learn from it. Price settles it automatically from the candles.</p>
         <div class="form-error" id="addError" role="alert" hidden></div>
-        <div class="form-grid">
-          <div class="field"><label for="adCoin">Coin</label><select id="adCoin" name="adCoin"></select></div>
-          <div class="field"><label for="adDir">Side</label><select id="adDir" name="adDir"><option value="1">Long</option><option value="-1">Short</option></select></div>
-          <div class="field"><label for="adSess">Killzone</label><select id="adSess" name="adSess"><option value="London">London</option><option value="NYAM">NY AM</option><option value="NYPM">NY PM</option></select></div>
-          <div class="field"><label for="adGrade">Grade</label><select id="adGrade" name="adGrade"><option value="A+">A+</option><option value="A" selected>A</option></select></div>
-          <div class="field wide"><label for="adTime">Entry time (Berlin)</label><input name="adTime" type="datetime-local" id="adTime" autocomplete="off"></div>
-          <div class="field"><label for="adEntry">Entry</label><input name="adEntry" type="number" id="adEntry" step="any" autocomplete="off"></div>
-          <div class="field"><label for="adStop">Stop loss</label><input name="adStop" type="number" id="adStop" step="any" autocomplete="off"></div>
-          <div class="field"><label for="adTarget">Take profit</label><input name="adTarget" type="number" id="adTarget" step="any" autocomplete="off"></div>
+        <section class="dlg-sec" aria-labelledby="adH1">
+          <h3 id="adH1">Trade</h3>
+          <div class="form-grid">
+            <div class="field"><label for="adCoin">Coin</label><select id="adCoin" name="adCoin"></select></div>
+            <div class="field"><label for="adDir">Side</label><select id="adDir" name="adDir"><option value="1">Long</option><option value="-1">Short</option></select></div>
+            <div class="field"><label for="adSess">Killzone</label><select id="adSess" name="adSess"><option value="London">London</option><option value="NYAM">NY AM</option><option value="NYPM">NY PM</option></select></div>
+            <div class="field"><label for="adGrade">Grade</label><select id="adGrade" name="adGrade"><option value="A+">A+</option><option value="A" selected>A</option></select></div>
+            <div class="field wide"><label for="adTime">Entry time (Berlin)</label><input name="adTime" type="datetime-local" id="adTime" autocomplete="off"><p class="help">The time the entry candle closed. It must already have happened.</p></div>
+          </div>
+        </section>
+        <section class="dlg-sec" aria-labelledby="adH2">
+          <h3 id="adH2">Prices</h3>
+          <div class="form-grid three">
+            <div class="field"><label for="adEntry">Entry</label><input name="adEntry" type="number" id="adEntry" step="any" autocomplete="off"></div>
+            <div class="field"><label for="adStop">Stop loss</label><input name="adStop" type="number" id="adStop" step="any" autocomplete="off"></div>
+            <div class="field"><label for="adTarget">Take profit</label><input name="adTarget" type="number" id="adTarget" step="any" autocomplete="off"></div>
+          </div>
+        <div class="summary" id="adSum" role="status" aria-live="polite">
+          <div class="sum-item"><span class="k">Reward to risk</span><span class="v" id="adSumRR">-</span></div>
+          <div class="sum-item"><span class="k">Stop distance</span><span class="v" id="adSumStop">-</span></div>
+          <div class="sum-item"><span class="k">Risk</span><span class="v" id="adSumRisk">-</span></div>
+          <div class="sum-item"><span class="k">Result</span><span class="v" id="adSumResult">-</span></div>
         </div>
-        <div class="rr-readout" id="adRR" role="status">Reward to risk appears when entry, stop and target are filled.</div>
-        <div class="field" style="margin-top:12px"><label for="adNote">Why it is valid (what the scanner missed)</label><textarea id="adNote" name="adNote" autocomplete="off"></textarea></div>
-        <label class="check-row" for="adTook"><input name="adTook" type="checkbox" id="adTook" autocomplete="off">I took this trade with real money</label>
-        <p class="form-note">Leave this off if you only spotted it. A trade you did not take never uses your daily risk.</p>
+        <ul class="warn-list" id="adWarn" hidden></ul>
+          <div class="rr-readout" id="adRR" role="status" hidden></div>
+        </section>
+        <section class="dlg-sec" aria-labelledby="adH3">
+          <h3 id="adH3">Notes</h3>
+          <div class="field"><label for="adNote">Why it is valid</label><textarea id="adNote" name="adNote" autocomplete="off" rows="3"></textarea><p class="help">Say what the scanner missed. The review uses this to learn where the scanner is too strict.</p></div>
+        </section>
+        <section class="dlg-sec" aria-labelledby="adH4">
+          <h3 id="adH4">Did you take it?</h3>
+          <label class="check-row" for="adTook"><input name="adTook" type="checkbox" id="adTook" autocomplete="off">I took this trade with real money</label>
+          <ul class="bullets">
+            <li>Tick this only if you really entered. It then counts toward your daily risk.</li>
+            <li>Leave it off if you only spotted it. It never uses your risk, and price still settles it from the candles.</li>
+          </ul>
+        </section>
       </div>
       <div class="dlg-foot">
         <button class="btn" type="button" data-close="addDialog">Cancel</button>
@@ -331,16 +382,27 @@
   </dialog>
 
   <dialog class="dlg" id="confirmDialog" aria-labelledby="confirmTitle">
-    <div class="dlg-head"><h2 id="confirmTitle">Delete this trade?</h2></div>
+    <div class="dlg-head"><div><h2 id="confirmTitle">Delete this trade?</h2><p class="dlg-sub">This cannot be undone.</p></div></div>
     <div class="dlg-body">
       <p id="confirmLead"></p>
-      <ul class="delete-list" id="confirmList"></ul>
+      <p class="help" style="margin-top:12px">These will be removed from this computer:</p>
+      <ul class="delete-list bullets" id="confirmList"></ul>
+      <p class="help" id="confirmAuto" hidden>A trade found by the scanner is not saved again after you delete it. You can bring it back from Dismissed trades in the Journaled tab.</p>
       <div class="form-error" id="confirmError" role="alert" hidden></div>
     </div>
     <div class="dlg-foot">
-      <button class="btn" type="button" id="confirmCancel" autofocus>Cancel</button>
-      <button class="btn danger solid" type="button" id="confirmOk"><svg class="ic sm" aria-hidden="true" focusable="false"><use href="#i-trash"/></svg>Delete</button>
+      <button class="btn" type="button" id="confirmCancel" autofocus>Keep the trade</button>
+      <button class="btn danger solid" type="button" id="confirmOk"><svg class="ic sm" aria-hidden="true" focusable="false"><use href="#i-trash"/></svg>Delete trade</button>
     </div>
+  </dialog>
+
+  <dialog class="dlg" id="dismissedDialog" aria-labelledby="dismissedTitle">
+    <div class="dlg-head"><div><h2 id="dismissedTitle">Dismissed trades</h2><p class="dlg-sub">Trades you deleted. The scanner does not save them again.</p></div><button class="icon-btn" type="button" data-close="dismissedDialog" aria-label="Close" data-tip="Close (Esc)" data-tip-align="left"><svg class="ic" aria-hidden="true" focusable="false"><use href="#i-x"/></svg></button></div>
+    <div class="dlg-body">
+      <ul class="dismissed-list" id="dismissedList"></ul>
+      <p class="help" id="dismissedEmpty" hidden>Nothing is dismissed.</p>
+    </div>
+    <div class="dlg-foot"><button class="btn primary" type="button" data-close="dismissedDialog">Done</button></div>
   </dialog>
 
   <dialog class="dlg" id="shortcutsDialog" aria-labelledby="shortcutsTitle">

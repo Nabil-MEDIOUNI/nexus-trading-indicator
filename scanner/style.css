@@ -198,7 +198,7 @@ input[type="checkbox"] { width: 16px; min-height: 0; height: 16px; margin: 0; ac
 input[type="file"] { border: 0; padding: 6px 0; min-height: 0; background: none; font-size: var(--text-sm); }
 textarea { min-height: 72px; padding: 8px 10px; resize: vertical; }
 label { display: block; font-size: var(--text-sm); font-weight: 500; color: var(--ink2); }
-label > input, label > select, label > textarea, .field > input, .field > select, .field > textarea { margin-top: 4px; }
+label > input, label > select, label > textarea, .field > input, .field > select, .field > textarea { margin-top: 6px; }
 .field { display: block; min-width: 0; }
 
 .tbl-wrap { overflow-x: auto; }
@@ -362,7 +362,7 @@ body.chart-dragging { user-select: none; -webkit-user-select: none; }
 .tv-state { font-size: var(--text-sm); color: var(--ink2); }
 
 /* Dialogs ---------------------------------------------------------------------------- */
-dialog.dlg { border: 1px solid var(--line); border-radius: 12px; padding: 0; width: calc(100% - 32px); max-width: 680px; background: var(--surface); overscroll-behavior: contain; max-height: calc(100dvh - 32px); }
+dialog.dlg { border: 1px solid var(--line); border-radius: 12px; padding: 0; width: calc(100% - 32px); max-width: 560px; background: var(--surface); overscroll-behavior: contain; max-height: calc(100dvh - 32px); }
 dialog.dlg[open] { display: flex; flex-direction: column; }
 .dlg-head { display: flex; justify-content: space-between; align-items: center; gap: 12px; padding: 16px 16px 8px 24px; flex: none; }
 .dlg-head h2 { font-size: var(--text-lg); font-weight: 600; }
@@ -422,8 +422,11 @@ dialog.dlg[open] { display: flex; flex-direction: column; }
 #btTable { margin-top: 8px; }
 
 /* Footer ----------------------------------------------------------------------------- */
-.foot { width: 100%; box-sizing: border-box; margin-top: 48px; padding-bottom: 32px; color: var(--ink2); font-size: var(--text-sm); display: flex; gap: 16px; flex-wrap: wrap; align-items: center; }
-.foot .linkbtn { font-size: var(--text-sm); }
+.foot { width: 100%; box-sizing: border-box; margin-top: 48px; padding-top: 24px; padding-bottom: 40px; border-top: 1px solid var(--line); color: var(--ink2); font-size: var(--text-sm); display: flex; gap: 16px 32px; flex-wrap: wrap; align-items: center; justify-content: space-between; }
+.foot-facts { display: flex; flex-wrap: wrap; gap: 8px 32px; margin: 0; padding: 0; list-style: none; }
+.foot-facts li { display: inline-flex; align-items: flex-start; gap: 10px; max-width: 42ch; }
+.foot-facts .ic { margin-top: 3px; color: var(--ink3); flex: none; }
+.foot-facts b { color: var(--ink); font-weight: 600; margin-right: 6px; }
 main { padding-bottom: 8px; flex: 1 0 auto; }
 
 /* First paint: reserve the space that the app fills in a moment later, so nothing jumps. */
@@ -514,3 +517,65 @@ main:focus, main:focus-visible, section:focus, .tbl-wrap:focus, .tbl-wrap:focus-
 
 .more { display: flex; align-items: center; justify-content: center; gap: 16px; padding: 16px 0 4px; color: var(--ink2); font-size: var(--text-sm); }
 .more[hidden] { display: none; }
+
+/* Journal dialogs: grouped sections, a live summary, plain warnings ---------------------- */
+dialog.dlg.dlg-wide { max-width: 760px; }
+.dlg-form { display: flex; flex-direction: column; min-height: 0; flex: 1; }
+.dlg-head { align-items: flex-start; padding: 24px 24px 12px 32px; }
+.dlg-head h2 { font-size: var(--text-xl); font-weight: 600; letter-spacing: -0.01em; line-height: 1.25; }
+.dlg-sub { margin-top: 4px; color: var(--ink2); font-size: var(--text-sm); max-width: 56ch; }
+.dlg-body { padding: 8px 32px 24px; }
+.dlg-foot { padding: 16px 32px 20px; background: var(--surface); }
+.dlg-sec { padding: 20px 0; border-top: 1px solid var(--line); }
+.dlg-sec:first-of-type { border-top: 0; padding-top: 8px; }
+.dlg-sec h3 { font-size: var(--text-lg); font-weight: 600; margin: 0 0 12px; }
+.dlg-sec > .field + .field { margin-top: 12px; }
+.form-grid.three { grid-template-columns: repeat(3, 1fr); }
+.form-grid { gap: 16px; margin-top: 0; }
+.help { margin: 6px 0 0; color: var(--ink2); font-size: var(--text-sm); max-width: 62ch; }
+.bullets { margin: 8px 0 0; padding-left: 20px; list-style: disc; color: var(--ink2); font-size: var(--text-sm); }
+.bullets li { margin: 4px 0; padding-left: 4px; max-width: 62ch; }
+.bullets li::marker { color: var(--ink3); }
+.summary { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 0; margin-top: 16px; border: 1px solid var(--line); border-radius: 8px; background: var(--bg); }
+.summary .sum-item { padding: 12px 16px; min-width: 0; }
+.summary .sum-item + .sum-item { border-left: 1px solid var(--line); }
+.summary .k { display: block; color: var(--ink2); font-size: var(--text-sm); }
+.summary .v { display: block; margin-top: 2px; font-size: var(--text-lg); font-weight: 600; font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
+.summary.bad { border-color: rgba(179, 38, 30, .45); }
+.warn-list { margin: 12px 0 0; padding: 0; list-style: none; }
+.warn-list li { position: relative; padding-left: 24px; margin: 6px 0; color: var(--neg); font-weight: 500; max-width: 64ch; }
+.warn-list li::before { content: "!"; position: absolute; left: 0; top: 2px; width: 16px; height: 16px; border-radius: 50%; border: 1.5px solid currentColor; font-size: 12px; line-height: 13px; text-align: center; font-weight: 700; }
+.form-error { padding: 10px 14px; border: 1px solid rgba(179, 38, 30, .35); border-radius: 8px; background: rgba(179, 38, 30, .06); }
+.dismissed-list { list-style: none; margin: 0; padding: 0; }
+.dismissed-list li { display: flex; align-items: center; justify-content: space-between; gap: 16px; padding: 12px 0; border-bottom: 1px solid var(--line); }
+.dismissed-list li:last-child { border-bottom: 0; }
+.dismissed-list .dn { min-width: 0; overflow-wrap: anywhere; }
+.delete-list.bullets { color: var(--ink); font-size: var(--text-base); }
+#dismissedBtn .count { margin-left: 4px; }
+@media (max-width: 700px) {
+  .form-grid.three { grid-template-columns: 1fr 1fr; }
+  .summary { grid-template-columns: 1fr 1fr; }
+  .summary .sum-item:nth-child(3) { border-left: 0; }
+  .summary .sum-item:nth-child(n + 3) { border-top: 1px solid var(--line); }
+  .dlg-head { padding: 16px 12px 8px 16px; }
+  .dlg-body { padding: 8px 16px 16px; }
+  .dlg-foot { padding: 12px 16px 16px; }
+}
+@media (max-width: 480px) { .form-grid.three { grid-template-columns: 1fr; } }
+
+.form-grid { align-items: start; }
+.field > label { display: block; line-height: 1.3; }
+.field > textarea { width: 100%; min-height: 84px; resize: vertical; }
+.summary .v { font-size: var(--text-base); white-space: nowrap; }
+.summary .sum-item { padding: 12px 14px; }
+.dlg-head .icon-btn { margin-top: -4px; }
+/* selects keep their own width in the grid, so every field in a row starts at the same height and has the same width */
+.form-grid .field > select, .form-grid .field > input:not([type="checkbox"]) { width: 100%; }
+.form-grid .field > select { min-height: 36px; }
+
+/* One scrollbar at a time: while a dialog or the trade panel is open the page behind does not scroll, the dialog itself does not
+   scroll, and only its own body does. The gutter stays reserved so nothing shifts when the page is locked. */
+html { scrollbar-gutter: stable; }
+html:has(dialog[open]) { overflow: hidden; }
+dialog.dlg, dialog.drawer { overflow: hidden; }
+.dlg-body, .drawer-body { overflow-y: auto; overscroll-behavior: contain; scrollbar-gutter: stable; }

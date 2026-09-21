@@ -101,7 +101,7 @@ Clicking a row opens a right-hand panel: entry, stop and take profit with copy b
 | `scanner/test/` | Unit tests (`*.test.js`) and `test_server.py`, with saved candles in `fixtures/` |
 | `e2e/` | Browser tests. Each test starts its own server with a temporary journal |
 
-Tests: `npm run test:scanner` (202 unit tests), `npm run test:server` (77), `npm run test:e2e` (195 browser tests), `npm run lint`.
+Tests: `npm run test:scanner` (202 unit tests), `npm run test:server` (77), `npm run test:e2e` (214 browser tests), `npm run lint`.
 
 ---
 
@@ -283,6 +283,14 @@ The first design used a CHoCH on 1H, 4H or Daily to create an order block, an FV
 - **Journal rules (server).** A save is atomic and one at a time. An automatic save is only ever a first save, so a repeat, a race, a trade you took, a closed trade or a trade you deleted is left alone. Deleting adds the id to `dismissed.json`, and `POST /api/journal/restore` brings a detection back. A result you set by hand (`manualOverride`) is never overwritten by the settling. A broken `journal.json` is kept aside as `journal.corrupt-*` and restored from `journal.json.bak`. Bad prices, a coin name that is not letters and digits, and an entry time in the future are refused.
 - **Checks.** `tools/audit_rules.js` tests all 5731 setups of the 700 day backtest against 14 rules (killzone, confirmation candle inside it, 1.5R, fee cap, sides, no overnight, one trade per coin killzone and direction, unique keys): all pass, and 974 coin-days had two or more trades. `tools/verify_candles.js` compares the app's candles with Kraken: 9 series (BTC, ETH, ALGO at 5m, 15m, 1h) match exactly, aligned, no gaps or duplicates. The killzone cards agree with the engine on every day of 2026 (the card was wrong on 8 March, when New York skips 2 o'clock).
 - **Speed** (`tools/perf_profile.js`, 500 entry journal, Edge): the Journaled list draws 50 rows and pages the rest, a list render went from 77 ms to 15 ms, a tab switch from 431 ms to 61 ms median (Journaled 94 ms), the load long tasks from 648 ms to 149 ms, a live candle message reaches the canvas in 2.4 ms and a chart redraw takes 1 ms. The engine scan of 15 coins still runs on the main thread (single blocks up to about 100 ms, 250 ms before); a Web Worker would remove that.
+
+### The page: panel, tables and dialogs
+
+- **Trade panel:** a wide side panel (760 to 1100 px on a desktop, full screen on a phone) with a sticky header (coin, side, grade, style and a status pill), a status banner from the one trade state function, three price cards, the chart with a legend, "What happened", a numbered "Why this setup" checklist and a sticky action bar (take, draw on TradingView, open in TradingView, edit, delete).
+- **Tables:** trades are grouped by Berlin day (Today, Yesterday, then dates like Fri 18 Sep) with the number of trades and the day's result in R and dollars. Groups fold and stay folded after a reload. Sorting by any other column drops the groups and says so. Live shows day headers only when it holds more than one day.
+- **Source and grade:** the Source column says Auto, Taken, Missed or Backtest. Grades A and A+ use the same bordered badge and differ only in emphasis.
+- **Dialogs:** add missed trade, edit and delete are grouped into Trade, Prices, Result, Notes and Screenshots, with a live strip (reward to risk, stop distance, risk, result) and plain warnings (wrong side, below 1.5R, above the daily limit). Deleted detections are listed under Dismissed trades in the Journaled tab, with a Restore button.
+- **One scrollbar:** while a dialog or the panel is open the page behind is locked and only the dialog body scrolls (`e2e/dialogs.spec.js`).
 
 ### Performance and first paint
 
