@@ -434,6 +434,7 @@ function findRow(key) {
 // Called by the journal code after a save or delete.
 function afterJournalChange(key, deleted) {
   updateRiskBudget();
+  saveJournalCache();
   if (detailRow && detailRow.key === key) {
     const row = deleted && !scannedByKey.has(key) && !detLog[key] ? null : findRow(key);
     if (row) { detailRow = row; drawerContent(row); drawChart(); } else closeDetail();

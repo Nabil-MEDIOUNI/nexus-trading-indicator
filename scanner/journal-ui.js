@@ -12,11 +12,33 @@ function readLiveInputs() {
   };
 }
 
+// The last journal is kept in this browser, so the first frame after a reload already shows the trades while the server answers.
+const JOURNAL_CACHE_KEY = "nexusJournalCache", JOURNAL_CACHE_MAX = 150;
+function readJournalCache() {
+  try { const a = JSON.parse(localStorage.getItem(JOURNAL_CACHE_KEY) || "null"); return Array.isArray(a) ? a : null; } catch (e) { return null; }
+}
+let cacheTimer = 0;
+function saveJournalCache() {
+  clearTimeout(cacheTimer);
+  cacheTimer = setTimeout(() => {
+    const slim = Object.values(journalById).sort((a, b) => (b.time || 0) - (a.time || 0)).slice(0, JOURNAL_CACHE_MAX).map((e) => {
+      const { entryCandles, detectionSnapshot, ...rest } = e;
+      if (rest.snapshot && rest.snapshot.rules) rest.snapshot = { ...rest.snapshot, rules: undefined };
+      return rest;
+    });
+    try { localStorage.setItem(JOURNAL_CACHE_KEY, JSON.stringify(slim)); } catch (err) { /* storage full or blocked, the next load just waits for the server */ }
+  }, 300);
+}
+function applyJournal(entries) {
+  journalById = {};
+  (entries || []).forEach((e) => { journalById[e.id] = e; });
+}
+
 async function loadJournal() {
   try {
     const data = await (await fetch("/api/journal", { cache: "no-store" })).json();
-    journalById = {};
-    (data.entries || []).forEach((e) => { journalById[e.id] = e; });
+    applyJournal(data.entries);
+    saveJournalCache();
   } catch (e) { console.warn("could not load trade journal", e); toast("Could not load the journal, is the server running?", true); }
 }
 

@@ -47,9 +47,9 @@ test("headers and cells use one type style in every table", async ({ page, app }
   for (const view of ["live", "journaled"]) {
     await page.locator(`#tab-${view}`).click();
     const r = await read();
-    expect(r.th, `${view} headers`).toEqual(["Geist|13px|500"]);
-    expect(r.td.every((x) => x.endsWith("|14px")), `${view} cells ${r.td}`).toBe(true);
-    expect(r.num.every((x) => x.startsWith("Geist Mono|14px")), `${view} numbers ${r.num}`).toBe(true);
+    expect(r.th, `${view} headers`).toEqual(["Geist|14px|500"]);
+    expect(r.td.every((x) => x.endsWith("|15px")), `${view} cells ${r.td}`).toBe(true);
+    expect(r.num.every((x) => x.startsWith("Geist Mono|15px")), `${view} numbers ${r.num}`).toBe(true);
   }
   await page.locator("#tabBacktestBtn").click();
   await page.locator("#symbol").selectOption("ALGO");
@@ -57,8 +57,8 @@ test("headers and cells use one type style in every table", async ({ page, app }
   await page.locator("#runBtn").click();
   await expect(page.locator("#status")).toContainText(/Done/, { timeout: 60000 });
   const r = await read();
-  expect(r.th).toEqual(["Geist|13px|500"]);
-  expect(r.td.every((x) => x.endsWith("|14px")), `backtest cells ${r.td}`).toBe(true);
+  expect(r.th).toEqual(["Geist|14px|500"]);
+  expect(r.td.every((x) => x.endsWith("|15px")), `backtest cells ${r.td}`).toBe(true);
 });
 
 test("the whole row shows the pointer and the hover color, in every table", async ({ page, app }) => {

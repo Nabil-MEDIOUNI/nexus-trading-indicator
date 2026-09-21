@@ -57,15 +57,24 @@ document.addEventListener("keydown", (e) => {
 // Test hook, only active with ?asof (see asof.js): ?coins=ALGO limits the watchlist so the tests only need fixtures for those coins.
 if (window.__asof) { const c = new URLSearchParams(location.search).get("coins"); if (c) { const keep = c.split(",").filter((x) => KRAKEN_PAIRS[x]); WATCHLIST.length = 0; WATCHLIST.push(...keep); } }
 
-(async function start() {
-  updateNotifyChip();
-  await Promise.all([loadJournal(), loadTvDrawings()]);
+// Boot in two steps. Everything that can be drawn from what this browser already knows is drawn in the same task as the scripts,
+// so the first paint is complete (tab, list, killzones, cached journal). Then the server answers and the page only updates what changed.
+function firstRender() {
   updateRiskBudget();
   readHash();
   if (new URLSearchParams(location.hash.slice(1)).get("tab") === "backtest") showTab("backtest", false);
   renderAll();
   renderBtTable();
   restoreTradeFromHash();
+}
+
+(async function start() {
+  updateNotifyChip();
+  const cached = readJournalCache();
+  if (cached) applyJournal(cached);
+  firstRender();
+  await Promise.all([loadJournal(), loadTvDrawings()]);
+  updateRiskBudget(); renderAll(); restoreTradeFromHash(); // rows update in place by key, so an unchanged journal touches no DOM
 
   // Auto-journal detections on startup (silent, no UI)
   try {

@@ -10,7 +10,8 @@
       if (!href || /^https?:/.test(href)) return;
       const next = l.cloneNode();
       next.href = href.replace(/([?&])hr=\d+&?/, "$1").replace(/[?&]$/, "") + (href.includes("?") ? "&" : "?") + "hr=" + Date.now();
-      next.onload = () => l.remove();
+      next.onload = () => requestAnimationFrame(() => l.remove()); // the old sheet stays until the new one is painted, so nothing flashes
+      next.onerror = () => next.remove();
       l.after(next);
     });
   }

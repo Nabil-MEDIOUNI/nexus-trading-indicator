@@ -11,6 +11,16 @@
 <link rel="preload" href="fonts/geist-latin.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="preload" href="fonts/geist-mono-latin.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="stylesheet" href="style.css?v=11">
+<script>
+/* Runs before the first paint: the address bar decides which tab and list the first frame shows. */
+(function () {
+  try {
+    var h = new URLSearchParams(location.hash.slice(1)), d = document.documentElement;
+    d.dataset.tab = h.get("tab") === "backtest" ? "backtest" : "live";
+    d.dataset.view = h.get("view") === "journaled" ? "journaled" : "live";
+  } catch (e) { /* the app still starts on Live */ }
+})();
+</script>
 </head>
 <body>
   <a class="skip" href="#main">Skip to main content</a>
@@ -87,7 +97,7 @@
       </div>
 
       <h3 class="sr">Killzones today</h3>
-      <div class="kz-cards" id="kzBoard"></div>
+      <div class="kz-cards" id="kzBoard"><article class="kz skel" aria-hidden="true"><h3>&nbsp;</h3><p class="t">&nbsp;</p><p class="s">&nbsp;</p><div class="bar"><span style="width:0"></span></div></article><article class="kz skel" aria-hidden="true"><h3>&nbsp;</h3><p class="t">&nbsp;</p><p class="s">&nbsp;</p><div class="bar"><span style="width:0"></span></div></article><article class="kz skel" aria-hidden="true"><h3>&nbsp;</h3><p class="t">&nbsp;</p><p class="s">&nbsp;</p><div class="bar"><span style="width:0"></span></div></article></div>
 
       <div class="views">
         <h3 class="sr">Trades</h3>
@@ -375,6 +385,23 @@
 
   <div class="toast" id="toast" popover="manual" aria-hidden="true"></div>
 
+  <script>
+    /* Runs before the first paint, after the markup exists: tabs, list and saved inputs are already right in the first frame. */
+    (function () {
+      try {
+        var d = document.documentElement, $ = function (id) { return document.getElementById(id); };
+        var bt = d.dataset.tab === "backtest", jr = d.dataset.view === "journaled";
+        function pick(pairs) { pairs.forEach(function (x) { var b = $(x[0]); b.setAttribute("aria-selected", String(x[1])); b.tabIndex = x[1] ? 0 : -1; }); }
+        $("liveTab").hidden = bt; $("backtestTab").hidden = !bt;
+        pick([["tabLiveBtn", !bt], ["tabBacktestBtn", bt]]);
+        pick([["tab-live", !jr], ["tab-journaled", jr]]);
+        $("viewPanel").setAttribute("aria-labelledby", jr ? "tab-journaled" : "tab-live");
+        var s = JSON.parse(localStorage.getItem("nexusSettings") || "{}");
+        ["accountSize", "riskPctA", "riskPctAPlus"].forEach(function (id) { if (s[id] != null) $(id).value = s[id]; });
+      } catch (e) { /* storage blocked, the app fills everything in when it starts */ }
+    })();
+  </script>
+  <!-- scripts:start (the build script bundles these in order) -->
   <script src="asof.js"></script>
   <script src="engine.js?v=2"></script>
   <script src="zones.js?v=1"></script>
@@ -391,6 +418,7 @@
   <script src="live-ui.js?v=11"></script>
   <script src="backtest-ui.js?v=11"></script>
   <script src="app.js?v=11"></script>
+  <!-- scripts:end -->
   <script src="dev-reload.js"></script>
 </body>
 </html>

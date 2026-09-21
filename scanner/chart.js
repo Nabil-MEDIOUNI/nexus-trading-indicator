@@ -152,9 +152,9 @@ class CandleChart {
         const a = Math.max(L, xs(runStart)), b = Math.min(L + pw, xs(end));
         if (b <= a) return;
         if (runSess !== "Asia") { ctx.fillStyle = CH.tint; ctx.fillRect(a, T, b - a, ph); }
-        ctx.font = "12px " + CH.family;
+        ctx.font = "13px " + CH.family;
         const tw = ctx.measureText(name).width, lx = Math.max(a + 8, lastSessRight + 12);
-        if (lx + tw <= b - 4) { this.text(ctx, name, lx, T - 18, CH.ink3, "left", 12); lastSessRight = lx + tw; }
+        if (lx + tw <= b - 4) { this.text(ctx, name, lx, T - 18, CH.ink3, "left", 13); lastSessRight = lx + tw; }
       };
       for (let i = i0; i <= i1; i++) { const s = sessionOf(bars[i].time); if (s !== runSess) { flush(i); runStart = i; runSess = s; } }
       flush(i1 + 1);
@@ -182,11 +182,11 @@ class CandleChart {
       else { tick = newDay && dayCount % dayStep === 0; label = dayLabel(v); strong = true; }
       if (!tick || i < i0) continue;
       const tx = xc(i); if (tx < L || tx > L + pw) continue;
-      ctx.font = "12px " + CH.mono;
+      ctx.font = "13px " + CH.mono;
       const lw = ctx.measureText(label).width;
       if (tx - lw / 2 < lastLabelX + 24) continue;
       ctx.strokeStyle = CH.grid; ctx.beginPath(); ctx.moveTo(px(tx), T); ctx.lineTo(px(tx), T + ph + 4); ctx.stroke();
-      this.text(ctx, label, tx, h - 12, strong ? CH.ink : CH.ink3, "center", 12, strong, false, true);
+      this.text(ctx, label, tx, h - 12, strong ? CH.ink : CH.ink3, "center", 13, strong, false, true);
       lastLabelX = tx + lw / 2;
     }
 
@@ -266,25 +266,25 @@ class CandleChart {
       let fy = y(f.p); if (f.c === null && inView.some((o) => o.c && Math.abs(y(o.p) - fy) < 12)) continue;
       fy = Math.max(fy, prevY + 24); prevY = fy; flagYs.push(fy);
       const x0 = L + pw + 4, fw = R - 8;
-      if (f.c) { ctx.fillStyle = f.c; ctx.fillRect(x0, fy - 9, fw, 18); this.text(ctx, fmtPrice(f.p), x0 + fw / 2, fy + 4, "#fff", "center", 12, false, false, true); }
-      else { ctx.strokeStyle = CH.ink3; ctx.fillStyle = "#fff"; ctx.fillRect(x0, fy - 9, fw, 18); ctx.strokeRect(x0 + 0.5, fy - 8.5, fw - 1, 17); this.text(ctx, fmtPrice(f.p), x0 + fw / 2, fy + 4, CH.ink, "center", 12, false, false, true); }
+      if (f.c) { ctx.fillStyle = f.c; ctx.fillRect(x0, fy - 9, fw, 18); this.text(ctx, fmtPrice(f.p), x0 + fw / 2, fy + 4, "#fff", "center", 13, false, false, true); }
+      else { ctx.strokeStyle = CH.ink3; ctx.fillStyle = "#fff"; ctx.fillRect(x0, fy - 9, fw, 18); ctx.strokeRect(x0 + 0.5, fy - 8.5, fw - 1, 17); this.text(ctx, fmtPrice(f.p), x0 + fw / 2, fy + 4, CH.ink, "center", 13, false, false, true); }
     }
-    for (const g of gridLabels) if (!flagYs.some((fy) => Math.abs(fy - g.y) < 16)) this.text(ctx, g.s, L + pw + 12, g.y + 4, CH.ink3, "left", 12, false, false, true);
-    if (r && r.pending) this.text(ctx, "Waiting for confirmation", L + 8, T + 16, CH.accent, "left", 12);
+    for (const g of gridLabels) if (!flagYs.some((fy) => Math.abs(fy - g.y) < 16)) this.text(ctx, g.s, L + pw + 12, g.y + 4, CH.ink3, "left", 13, false, false, true);
+    if (r && r.pending) this.text(ctx, "Waiting for confirmation", L + 8, T + 16, CH.accent, "left", 13);
     this.drawOverlay();
   }
 
   text(ctx, s, x, y, color, align, size, bold, bg, mono) {
-    ctx.font = (bold ? "600 " : "") + (size || 12) + "px " + (mono ? CH.mono : CH.family);
+    ctx.font = (bold ? "600 " : "") + (size || 13) + "px " + (mono ? CH.mono : CH.family);
     if (bg) {
       const tw = ctx.measureText(s).width, x0 = align === "center" ? x - tw / 2 : align === "right" ? x - tw : x;
-      ctx.fillStyle = "rgba(245,246,248,0.9)"; ctx.fillRect(x0 - 3, y - (size || 12), tw + 6, (size || 12) + 5);
+      ctx.fillStyle = "rgba(245,246,248,0.9)"; ctx.fillRect(x0 - 3, y - (size || 13), tw + 6, (size || 13) + 5);
     }
     ctx.fillStyle = color; ctx.textAlign = align || "left"; ctx.fillText(s, x, y); ctx.textAlign = "left";
   }
   // A label with a soft background that moves away (in dir) until it no longer overlaps another label.
   place(ctx, s, x, y, color, align, dir) {
-    ctx.font = "12px " + CH.family;
+    ctx.font = "13px " + CH.family;
     const tw = ctx.measureText(s).width + 8, x0 = align === "center" ? x - tw / 2 : align === "right" ? x - tw : x - 3;
     let yy = y;
     for (let k = 0; k < 6; k++) {
@@ -308,11 +308,11 @@ class CandleChart {
     ctx.strokeStyle = "rgba(21,24,31,0.35)"; ctx.lineWidth = 1; ctx.setLineDash([2, 3]);
     ctx.beginPath(); ctx.moveTo(Math.round(cx) + 0.5, T); ctx.lineTo(Math.round(cx) + 0.5, T + ph); ctx.moveTo(L, Math.round(hv.y) + 0.5); ctx.lineTo(L + pw, Math.round(hv.y) + 0.5); ctx.stroke(); ctx.setLineDash([]);
     const step = niceStep(lay.yTop - lay.yBot, 6), dec = Math.max(decimalsFor(step), priceDecimals(price) - 1);
-    ctx.fillStyle = CH.ink; ctx.fillRect(L + pw + 4, hv.y - 9, R - 8, 18); this.text(ctx, fmtNum(price, dec), L + pw + 4 + (R - 8) / 2, hv.y + 4, "#fff", "center", 12, false, false, true);
+    ctx.fillStyle = CH.ink; ctx.fillRect(L + pw + 4, hv.y - 9, R - 8, 18); this.text(ctx, fmtNum(price, dec), L + pw + 4 + (R - 8) / 2, hv.y + 4, "#fff", "center", 13, false, false, true);
     const v = bp(b.time), tl = `${dayLabel(v)} ${hm2(v)}`;
-    ctx.font = "12px " + CH.mono; const tw = ctx.measureText(tl).width + 14;
+    ctx.font = "13px " + CH.mono; const tw = ctx.measureText(tl).width + 14;
     ctx.fillStyle = CH.ink; ctx.fillRect(Math.min(Math.max(cx - tw / 2, L), L + pw - tw), T + ph + 4, tw, 16);
-    this.text(ctx, tl, Math.min(Math.max(cx, L + tw / 2), L + pw - tw / 2), T + ph + 16, "#fff", "center", 12, false, false, true);
+    this.text(ctx, tl, Math.min(Math.max(cx, L + tw / 2), L + pw - tw / 2), T + ph + 16, "#fff", "center", 13, false, false, true);
     const r = this.row; let rTxt = "";
     if (r && !r.pending && Number.isFinite(r.entry) && r.entry !== r.stop) rTxt = `<div class="r">At cursor ${fmtPrice(price)}, ${fmtR((price - r.entry) * (r.dir || 1) / Math.abs(r.entry - r.stop))}</div>`;
     this.tip.innerHTML = `<div>${v.wd} ${dayLabel(v)} ${hm2(v)} Berlin</div><div>O ${fmtPrice(b.open)}  H ${fmtPrice(b.high)}</div><div>L ${fmtPrice(b.low)}  C ${fmtPrice(b.close)}</div>${rTxt}`;

@@ -101,7 +101,7 @@ Clicking a row opens a right-hand panel: entry, stop and take profit with copy b
 | `scanner/test/` | Unit tests (`*.test.js`) and `test_server.py`, with saved candles in `fixtures/` |
 | `e2e/` | Browser tests. Each test starts its own server with a temporary journal |
 
-Tests: `npm run test:scanner` (171 unit tests), `npm run test:server` (29), `npm run test:e2e` (163 browser tests), `npm run lint`.
+Tests: `npm run test:scanner` (173 unit tests), `npm run test:server` (55), `npm run test:e2e` (169 browser tests), `npm run lint`.
 
 ---
 
@@ -275,6 +275,13 @@ The first design used a CHoCH on 1H, 4H or Daily to create an order block, an FV
 - Questions from the edge research: is "Daily bias" the Daily swing, the previous day close, or the trader's own reading of the story? Which levels exactly count as "important" (equal highs, previous week, 4H order block)? Without order blocks, is the "retracement zone" the 0.5 of the leg, a fair value gap, or something else? Is the "first realistic target" the nearest level or a fixed R? Does the trader use limit orders (maker fee)?
 
 ---
+
+### Performance and first paint
+
+- **Production bundle:** `npm run build` concatenates the ordered plain scripts into one minified file and the stylesheet into one, with content hashes and gzip and brotli copies in `scanner/dist/` (ignored by git). `npm start` builds and serves it with `--prod`. `npm run dev` serves the sources with hot reload.
+- **Server:** threaded, gzip or brotli for text, ETag and 304, long cache for fonts and hashed files, a short cache on the Kraken proxy, input limits on the journal.
+- **Measured on 2026-09-21 (Edge, localhost):** development sources need 24 requests and 238 KB, DOMContentLoaded 302 ms cold and 120 ms warm. The production bundle needs 8 requests and 195 KB, DOMContentLoaded 169 ms cold and 69 ms warm. The JavaScript is 132 KB minified, 47 KB gzip, 41 KB brotli. Most of the remaining bytes are the fonts.
+- **No layout jump on reload:** a small script in `<head>` sets the tab and view from the address bar and the saved inputs before the first paint, the last journal is drawn from a local copy immediately and refreshed from the server, and the areas filled by scripts have reserved heights. Layout shift is 0 on reload of Live, Journaled and Backtest at 1280 and 1440 (`e2e/first-paint.spec.js`).
 
 ## 6. Detection changelog
 

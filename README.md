@@ -91,6 +91,8 @@ docs/                    trading-rules.md, scanner.md, research/, diagrams/
 e2e/                     browser tests
 ```
 
+For development use `npm run dev` (hot reload). `npm start` builds and serves the minified production bundle.
+
 ## Disclaimer
 
 This software is for educational and research purposes. Trading involves substantial risk of loss. Past performance does not guarantee future results. The author is not responsible for financial losses.
