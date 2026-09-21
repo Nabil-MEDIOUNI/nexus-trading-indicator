@@ -23,8 +23,9 @@ test("live list: an open auto entry stays, a manual or closed one leaves", () =>
   assert.strictEqual(J.leavesLive(undefined), false);
 });
 
-test("entry time is the confirmation candle, not the save time", () => {
-  assert.strictEqual(J.entryMs(trade({ snapshot: { entryTime: T0 + 5 }, time: 1 })), T0 + 5);
+test("entry time is the stored time (an edit wins over the snapshot), never the save time", () => {
+  assert.strictEqual(J.entryMs(trade({ snapshot: { entryTime: T0 + 5 }, time: T0 })), T0);
+  assert.strictEqual(J.entryMs(trade({ snapshot: { entryTime: T0 + 5 }, time: undefined, openedAt: 1 })), T0 + 5);
   assert.strictEqual(J.entryMs(trade({ snapshot: null })), T0);
 });
 

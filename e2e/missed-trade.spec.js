@@ -63,7 +63,7 @@ test.describe("add a trade the app missed", () => {
 test.describe("trades of one coin stay apart", () => {
   test("two trades on the same coin and day get their own number and different keys", async ({ page, app }) => {
     await seedTrade(app, { id: "ALGO|first", time: ASOF - 5 * 3600000, sess: "London" }, "closed");
-    await seedTrade(app, { id: "ALGO|second", time: ASOF - 2 * 3600000, sess: "NYAM", dir: -1 }, "closed");
+    await seedTrade(app, { id: "ALGO|second", time: ASOF - 2 * 3600000, sess: "NYAM", dir: -1, stop: 0.09985, target: 0.09559 }, "closed");
     await openApp(page, { hash: "#view=journaled" });
     await expect(page.locator("#mainTable tbody tr")).toHaveCount(2);
     const tags = await page.locator("#mainTable tbody tr").evaluateAll((rows) => rows.map((r) => r.querySelector(".trade-no")?.textContent + "|" + r.querySelector(".row-open").getAttribute("aria-label")));

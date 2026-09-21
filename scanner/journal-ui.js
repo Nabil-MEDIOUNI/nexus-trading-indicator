@@ -29,15 +29,18 @@ function saveJournalCache() {
     try { localStorage.setItem(JOURNAL_CACHE_KEY, JSON.stringify(slim)); } catch (err) { /* storage full or blocked, the next load just waits for the server */ }
   }, 300);
 }
-function applyJournal(entries) {
+// Detections the trader deleted. The scan and the watcher never save them again unless the trader restores them.
+let dismissedIds = new Set();
+function applyJournal(entries, dismissed) {
   journalById = {};
   (entries || []).forEach((e) => { journalById[e.id] = e; });
+  if (Array.isArray(dismissed)) dismissedIds = new Set(dismissed);
 }
 
 async function loadJournal() {
   try {
     const data = await (await fetch("/api/journal", { cache: "no-store" })).json();
-    applyJournal(data.entries);
+    applyJournal(data.entries, data.dismissed);
     saveJournalCache();
   } catch (e) { console.warn("could not load trade journal", e); toast("Could not load the journal, is the server running?", true); }
 }
@@ -110,7 +113,7 @@ async function runAutoJournal(dateRangeMs, quiet) {
 
   const toProcess = [];
   for (const [key, logEntry] of Object.entries(detLog)) {
-    if (!logEntry.snap || journalById[key]) continue; // already journaled
+    if (!logEntry.snap || journalById[key] || dismissedIds.has(key)) continue; // already journaled, or deleted by the trader
     const time = logEntry.snap.time || logEntry.snap.sweepTime;
     if (time && time >= start && time <= end) {
       toProcess.push({ key, logEntry, detection: logEntry.snap });
@@ -187,7 +190,7 @@ async function runAutoJournal(dateRangeMs, quiet) {
         }
 
         // Settle from the 5m candles after the entry, the same rule the live watch uses
-        const s = NexusJournal.settlement({ status: "open", dir: d.dir, entry: d.entry, stop: d.stop, target: d.target, riskUsd: d.riskUsd, time: entryTime }, bars5m, Date.now());
+        const s = NexusJournal.settlement(NexusJournal.probeOf(d), bars5m, Date.now());
         if (s) { outcome = s.result.outcome; rMultiple = s.result.rMultiple; }
       } catch (err) {
         console.warn(`could not fetch data for ${d.coin}`, err);
@@ -364,6 +367,7 @@ async function confirmDelete() {
     $("confirmOk").disabled = true;
     await journalRequest("DELETE", null, "?id=" + encodeURIComponent(deletingKey));
     delete journalById[deletingKey];
+    dismissedIds.add(deletingKey);
     $("confirmDialog").close();
     toast("Journal entry deleted");
     afterJournalChange(deletingKey, true);
@@ -392,7 +396,10 @@ function journalToRow(e) {
     key: e.id, coin: e.coin, tf: e.tf || scanned.tf || "15m", time: e.time, entryTime: e.time, sess: e.sess, pattern: e.pattern, dir: e.dir, grade: e.grade,
     entry: e.entry, stop: e.stop, target: e.target, rewardR: e.rewardR, riskUsd: e.riskUsd, positionSize: size,
     zone: scanned.zone || (e.snapshot && e.snapshot.zone) || null, outcome: e.status === "closed" ? (e.outcome || "closed") : "open",
-    rMultiple: e.rMultiple, dollarResult: e.dollarResult, resolvedTime: scanned.resolvedTime || null, fromJournal: true,
+    rMultiple: e.rMultiple, dollarResult: e.dollarResult, fromJournal: true,
+    // The marker on the chart comes from the saved result, never from a scan that may use other candles.
+    resolvedTime: Number.isFinite(e.resolvedTime) ? e.resolvedTime : null,
+    endAt: e.status === "closed" ? (Number.isFinite(e.resolvedTime) ? e.resolvedTime : Number.isFinite(e.closedAt) ? e.closedAt * 1000 : null) : null,
     source: e.source, origin: e.origin, taken: e.taken,
     exactEntry: !scanned.key && !(e.snapshot && e.snapshot.sweepTime != null),
   });
@@ -409,20 +416,26 @@ let settling = false;
 async function settleOpenTrades() {
   if (settling) return 0;
   settling = true;
-  let closed = 0;
+  let closed = 0, refreshed = false;
   try {
     const barsByCoin = {};
     for (const e of Object.values(journalById).filter(NexusJournal.isOpen)) {
       try {
-        if (!barsByCoin[e.coin]) barsByCoin[e.coin] = await fetchSeries("kraken", e.coin, "5m", 3);
+        if (!barsByCoin[e.coin]) {
+          barsByCoin[e.coin] = await fetchSeries("kraken", e.coin, "5m", 3);
+          // Keep the closed candles for the table and the chart, so every open trade has a state even when it is not being scanned.
+          const closedNow = barsByCoin[e.coin].filter((b) => b.time + 300000 <= Date.now()), have = barsByCoinTf[e.coin + "|5m"];
+          if (!have || !have.length || closedNow.length >= have.length) { barsByCoinTf[e.coin + "|5m"] = closedNow; refreshed = true; }
+        }
         const s = NexusJournal.settlement(e, barsByCoin[e.coin], Date.now());
         if (!s) continue;
         s.body.exitNote = `Closed automatically: ${s.result.exit} at ${fmtBerlin(s.result.resolvedTime)} Berlin.`;
         journalById[e.id] = (await journalRequest("POST", s.body)).entry; closed++;
+        if (typeof announceResolved === "function") announceResolved(journalById[e.id]);
       } catch (err) { console.warn("could not settle", e.id, err); }
     }
   } finally { settling = false; }
-  if (closed) afterJournalChange();
+  if (closed) afterJournalChange(); else if (refreshed && typeof renderList === "function") renderList();
   return closed;
 }
 

@@ -13,8 +13,17 @@
   // Only trades you took use your risk. An auto detection, or a missed trade you did not take, never does.
   const countsTowardRisk = (e) => !isAuto(e) && e.taken !== false;
 
-  // When the trade was entered (the confirmation candle), not when the app saved it.
-  const entryMs = (e) => (e.snapshot && e.snapshot.entryTime) || e.time || (e.openedAt ? e.openedAt * 1000 : null);
+  // The time stored on the entry: the OPEN of the confirmation candle for a detected setup, the typed moment for a trade added by hand.
+  // An edit of the time in the journal wins over the frozen snapshot.
+  const entryMs = (e) => (Number.isFinite(e.time) ? e.time : (e.snapshot && e.snapshot.entryTime) || (e.openedAt ? e.openedAt * 1000 : null));
+
+  // A setup found by the scanner keeps the sweep time in its snapshot. Everything else (added by hand, older entries) holds the exact entry moment.
+  const isExactEntry = (e) => !(e.snapshot && e.snapshot.sweepTime != null);
+  // The moment the trade was entered: the CLOSE of the confirmation candle for a detected setup. Same rule as confirmedAt in the page.
+  const entryAt = (e) => { const t = entryMs(e); return t == null ? null : t + (isExactEntry(e) ? 0 : TF_MS[e.tf] || 900000); };
+  // A detection that is about to be saved, as an entry the state rules understand: the confirmation candle closes at entryTime + its timeframe.
+  const probeOf = (d) => ({ status: "open", dir: d.dir, entry: d.entry, stop: d.stop, target: d.target, riskUsd: d.riskUsd, tf: d.tf, time: d.entryTime || d.time, snapshot: { sweepTime: d.time, entryTime: d.entryTime || d.time } });
+  const tradeOf = (e) => ({ dir: e.dir, entry: e.entry, stop: e.stop, target: e.target, entryAt: entryAt(e) });
 
   const nyDayOf = (ms) => new Date(ms - E.nyOffsetHours(ms) * 3600000).toISOString().slice(0, 10);
 
@@ -39,12 +48,13 @@
   // The close request for an open entry, or null while it is still running. candles: closed 5m candles.
   function settlement(e, candles, now) {
     if (!isOpen(e) || ![e.entry, e.stop, e.target].every(Number.isFinite)) return null;
-    const res = Outcome.resolveTrade({ dir: e.dir, entry: e.entry, stop: e.stop, target: e.target, entryTime: entryMs(e) }, candles, now);
+    const res = Outcome.resolveTrade(tradeOf(e), candles, now);
     if (!res) return null;
     return {
       result: res,
       body: {
-        id: e.id, status: "closed", outcome: res.outcome, rMultiple: res.rMultiple,
+        id: e.id, status: "closed", autoSettled: true, outcome: res.outcome, rMultiple: res.rMultiple,
+        resolvedTime: res.resolvedTime, exitPrice: res.exitPrice,
         dollarResult: Number.isFinite(e.riskUsd) ? res.rMultiple * e.riskUsd : null,
         exitNote: `Closed automatically: ${res.exit}.`,
         followedRules: e.followedRules !== false,
@@ -130,7 +140,7 @@
       },
     };
     if (res) {
-      entry.outcome = res.outcome; entry.rMultiple = res.rMultiple;
+      entry.outcome = res.outcome; entry.rMultiple = res.rMultiple; entry.resolvedTime = res.resolvedTime; entry.exitPrice = res.exitPrice; entry.autoSettled = true;
       entry.dollarResult = Number.isFinite(d.riskUsd) ? res.rMultiple * d.riskUsd : null; entry.closedAt = ctx.now;
     }
     return entry;
@@ -148,5 +158,5 @@
     return { alerts, seed, toJournal, first };
   }
 
-  return { confirmedAtMs, heartbeatFresh, atrOf, buildAutoEntry, planWatch, berlinDayOf, dayNumbers, isEnterable, createAlertLedger, MIN_RR, isAuto, isOpen, isClosed, countsTowardRisk, isMissed, staysInLive, entryMs, riskUsedToday, leavesLive, settlement, nyDayOf };
+  return { probeOf, entryAt, tradeOf, isExactEntry, confirmedAtMs, heartbeatFresh, atrOf, buildAutoEntry, planWatch, berlinDayOf, dayNumbers, isEnterable, createAlertLedger, MIN_RR, isAuto, isOpen, isClosed, countsTowardRisk, isMissed, staysInLive, entryMs, riskUsedToday, leavesLive, settlement, nyDayOf };
 });

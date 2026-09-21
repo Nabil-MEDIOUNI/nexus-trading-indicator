@@ -65,7 +65,7 @@ class CandleChart {
   setData(bars, row, tf) {
     const nb = bars || [], last = nb.length ? nb[nb.length - 1] : null;
     const vk = row ? row.key + "|" + tf : "";
-    const sig = [vk, row && row.entry, row && row.stop, row && row.target, row && row.outcome, row && row.resolvedTime, nb.length, last && last.time, last && last.close].join("|");
+    const sig = [vk, row && row.entry, row && row.stop, row && row.target, row && row.outcome, row && row.resolvedTime, row && row.endAt, row && row.touching, nb.length, last && last.time, last && last.close].join("|");
     if (sig === this.sig && this.w === this.wrap.clientWidth) return;
     if (vk === this.vk && this.view && this.bars.length && nb.length) this.remap(this.bars, nb);
     else if (vk !== this.vk) { const s = this.views.get(vk); this.view = s ? s.view : null; this.yv = s ? s.yv : null; }
@@ -113,7 +113,7 @@ class CandleChart {
     this.resize();
     const ctx = this.base.getContext("2d"), dpr = this.dpr, w = this.w, h = this.h;
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0); ctx.clearRect(0, 0, w, h);
-    this.lay = null; this.rects = [];
+    this.lay = null; this.rects = []; this.marks = null;
     if (this.msg || this.bars.length < 2) { this.text(ctx, this.msg || "No candles for this timeframe yet.", w / 2, h / 2, CH.ink3, "center", 13); this.drawOverlay(); return; }
     if (!this.view) { this.view = this.defaultView(); if (!this.view) { this.text(ctx, "This trade is older than the candles available for this timeframe.", w / 2, h / 2, CH.ink3, "center", 13); this.drawOverlay(); return; } }
     this.view = this.clampView(this.view);
@@ -208,7 +208,10 @@ class CandleChart {
     const ei = r ? findBarIdxByTime(bars, markTime(r)) : -1;
     const flags = [];
     if (hasLv && ei >= 0) {
-      const ex = Math.max(L, Math.min(L + pw, xc(ei))), right = L + pw;
+      // The box runs from the entry to the candle that decided the trade, or to the newest candle while it is still running.
+      const ex = Math.max(L, Math.min(L + pw, xc(ei))), endIdx = r.endAt != null ? findBarIdxByTime(bars, r.endAt) : -1;
+      const right = endIdx >= ei ? Math.max(ex, Math.min(L + pw, xc(endIdx))) : L + pw;
+      this.marks = { entryIdx: ei, endIdx, boxEnd: right, plotRight: L + pw };
       const shade = (a, b, col) => { const top = Math.max(T, Math.min(y(a), y(b))), bot = Math.min(T + ph, Math.max(y(a), y(b))); if (bot > top) { ctx.fillStyle = col; ctx.fillRect(ex, top, right - ex, bot - top); } };
       shade(r.entry, r.stop, "rgba(179,55,47,0.07)"); shade(r.entry, r.target, "rgba(27,127,75,0.07)");
       const line = (price, color) => {
@@ -250,6 +253,14 @@ class CandleChart {
           ctx.fillStyle = "#fff"; ctx.strokeStyle = col; ctx.lineWidth = 2; ctx.beginPath(); ctx.arc(hx, hy, 4.5, 0, Math.PI * 2); ctx.fill(); ctx.stroke(); ctx.lineWidth = 1;
           this.place(ctx, won ? "Take profit hit" : "Stop loss hit", Math.min(hx, L + pw - 46), hy + (won ? -12 : 20), col, "center", won ? -1 : 1);
         }
+      }
+    }
+    // A price at the stop or the target while its candle is still open is only a hint, drawn as an empty ring.
+    if (r && !r.pending && r.touching && Number.isFinite(r.entry) && bars.length) {
+      const hp = r.touching === "stop" ? r.stop : r.target, col = r.touching === "stop" ? CH.loss : CH.win, tx = xc(bars.length - 1), ty = y(hp);
+      if (tx >= L && tx <= L + pw && ty > T && ty < T + ph) {
+        ctx.strokeStyle = col; ctx.lineWidth = 2; ctx.setLineDash([3, 3]); ctx.beginPath(); ctx.arc(tx, ty, 6, 0, Math.PI * 2); ctx.stroke(); ctx.setLineDash([]); ctx.lineWidth = 1;
+        this.place(ctx, r.touching === "stop" ? "At the stop now, candle still open" : "At the target now, candle still open", Math.min(tx, L + pw - 90), ty + (r.touching === "stop" ? 22 : -14), col, "center", r.touching === "stop" ? 1 : -1);
       }
     }
     if (levelLabel) this.place(ctx, levelLabel.s, levelLabel.x, levelLabel.y, CH.ink2, "left", 1);

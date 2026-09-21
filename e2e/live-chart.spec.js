@@ -3,6 +3,7 @@ const { test, expect, openApp, seedTrade } = require("./fixtures");
 
 const T0830 = Date.UTC(2026, 8, 19, 8, 30);
 const lastBar = (page) => page.evaluate(() => { const b = chart.bars[chart.bars.length - 1]; return { time: b.time, close: b.close, high: b.high, n: chart.bars.length }; });
+const journalOf = async (app) => (await (await fetch(app.url + "/api/journal")).json()).entries;
 const subs = (socket) => socket.subscriptions.map((s) => s.channel + (s.interval ? ":" + s.interval : "")).sort();
 
 async function openLive(page) {
@@ -158,58 +159,88 @@ test.describe("connection states", () => {
 
 test.describe("take profit and stop loss", () => {
   const trade = { id: "ALGO|taken", time: T0830, entry: 0.0968, stop: 0.09559, target: 0.09985 };
+  const AT = T0830 + 20 * 60000; // the page replays 08:50, so the 5m candles of 08:30 to 08:45 are closed
+  const S5 = 300000;
+  const open5m = async (page, socket) => {
+    await page.locator(".row-open").first().click();
+    await expect(page.locator("#drawer")).toBeVisible();
+    await page.locator('#tfTabs [data-tf="5m"]').click();
+    await expect.poll(() => subs(socket)).toEqual(["ohlc:5", "ticker"]);
+    await page.waitForFunction(() => chart.view && chart.lay);
+  };
 
-  test("a price at the take profit marks a taken trade, with a toast, a status and a chart marker", async ({ page, app, socket }) => {
+  test("a price at the take profit is only a hint until a closed candle decides", async ({ page, app, socket }) => {
     await seedTrade(app, trade, "open");
-    await openApp(page);
+    await openApp(page, { asof: AT });
     await expect.poll(() => subs(socket)).toEqual(["ticker"]);
     socket.emit({ channel: "ticker", type: "update", data: [{ symbol: "ALGO/USD", last: 0.1001 }] });
-    await expect(page.locator("#announcer")).toContainText("Take profit reached: ALGO long at 0.099850");
-    await expect(page.locator("#mainTable tbody tr").first()).toContainText("Taken, take profit reached");
+    await expect(page.locator("#mainTable tbody tr").first()).toContainText("Taken, at the target now");
+    await expect(page.locator("#announcer")).not.toContainText("Take profit reached");
     await page.locator(".row-open").first().click();
-    await expect(page.locator("#chartOv")).toBeVisible();
     await page.waitForFunction(() => chart.lay);
-    expect(await page.evaluate(() => chart.row.outcome)).toBe("win");
+    expect(await page.evaluate(() => ({ outcome: chart.row.outcome, touching: chart.row.touching, resolved: chart.row.resolvedTime }))).toEqual({ outcome: "open", touching: "target", resolved: null });
+    expect((await journalOf(app))[0].status).toBe("open"); // nothing is saved from a price
   });
 
-  test("a price at the stop marks it as a stop loss", async ({ page, app, socket }) => {
+  test("a closed 5m candle that reaches the take profit decides: toast, status, marker on that candle, box ends there", async ({ page, app, socket }) => {
     await seedTrade(app, trade, "open");
-    await openApp(page);
-    await expect.poll(() => subs(socket)).toEqual(["ticker"]);
-    socket.emit({ channel: "ticker", type: "update", data: [{ symbol: "ALGO/USD", last: 0.0950 }] });
-    await expect(page.locator("#announcer")).toContainText("Stop loss reached: ALGO long at 0.095590");
+    await openApp(page, { asof: AT });
+    await open5m(page, socket);
+    socket.ohlc("ALGO/USD", 5, { time: T0830 + S5, open: 0.0969, high: 0.0999, low: 0.0968, close: 0.0975 });
+    await expect(page.locator("#toast")).toContainText("Take profit reached");
+    await expect(page.locator("#mainTable tbody tr").first()).toContainText("Taken, take profit reached");
+    const row = await page.evaluate(() => ({ outcome: chart.row.outcome, resolved: chart.row.resolvedTime, end: chart.row.endAt, touching: chart.row.touching }));
+    expect(row).toEqual({ outcome: "win", resolved: T0830 + S5, end: T0830 + S5, touching: null });
+  });
+
+  test("a closed 5m candle that reaches the stop is a stop loss", async ({ page, app, socket }) => {
+    await seedTrade(app, trade, "open");
+    await openApp(page, { asof: AT });
+    await open5m(page, socket);
+    socket.ohlc("ALGO/USD", 5, { time: T0830 + S5, open: 0.0966, high: 0.0968, low: 0.0950, close: 0.0956 });
+    await expect(page.locator("#toast")).toContainText("Stop loss reached");
     await expect(page.locator("#mainTable tbody tr").first()).toContainText("Taken, stop reached");
   });
 
-  test("a candle whose high reaches the take profit counts, the toast shows above the open panel", async ({ page, app, socket }) => {
+  test("the forming candle never decides, even when its wick is beyond the stop", async ({ page, app, socket }) => {
     await seedTrade(app, trade, "open");
-    await openApp(page);
-    await page.locator(".row-open").first().click();
-    await expect(page.locator("#chartLiveTxt")).toHaveText("Live");
-    socket.ohlc("ALGO/USD", 15, { time: T0830, open: 0.0969, high: 0.0999, low: 0.0968, close: 0.0975 });
-    await expect(page.locator("#toast")).toBeVisible();
-    await expect(page.locator("#toast")).toContainText("Take profit reached");
-    await expect(page.locator("#dMeta")).toContainText("take profit reached");
+    await openApp(page, { asof: AT });
+    await open5m(page, socket);
+    const forming = await page.evaluate(() => Math.floor(Date.now() / 300000) * 300000);
+    socket.ohlc("ALGO/USD", 5, { time: forming, open: 0.0966, high: 0.0968, low: 0.0950, close: 0.0966 });
+    await page.waitForTimeout(700);
+    await expect(page.locator("#mainTable tbody tr").first()).toContainText("Taken, running");
+    expect(await page.evaluate(() => chart.row.outcome)).toBe("open");
   });
 
-  test("a live setup that reaches its take profit leaves Live and shows the result in Journaled", async ({ page, socket }) => {
+  test("a candle from before the entry never decides, even when its wick is beyond the stop", async ({ page, app, socket }) => {
+    await seedTrade(app, trade, "open");
+    await openApp(page, { asof: AT });
+    await open5m(page, socket);
+    socket.ohlc("ALGO/USD", 5, { time: T0830 - S5, open: 0.0966, high: 0.0968, low: 0.0950, close: 0.0966 });
+    await page.waitForTimeout(700);
+    await expect(page.locator("#mainTable tbody tr").first()).toContainText("Taken, running");
+  });
+
+  test("a live setup whose price is at its take profit leaves Live and is not called a result", async ({ page, socket }) => {
     await openApp(page, { start: true });
     await expect.poll(() => subs(socket)).toEqual(["ticker"]);
     socket.emit({ channel: "ticker", type: "update", data: [{ symbol: "ALGO/USD", last: 0.1 }] });
     await expect(page.locator("#mainTable tbody tr.empty")).toBeVisible(); // nothing left to enter
     await page.locator("#tab-journaled").click();
-    await expect(page.locator("#mainTable tbody tr").first()).toContainText("Take profit reached");
+    await expect(page.locator("#mainTable tbody tr").first()).toContainText("At the target now");
+    await expect(page.locator("#mainTable tbody tr").first()).not.toContainText("Take profit reached");
   });
 
-  test("a price in between changes nothing, and a hit is only announced once", async ({ page, app, socket }) => {
+  test("a price in between changes nothing, and a hint never raises a toast", async ({ page, app, socket }) => {
     await seedTrade(app, trade, "open");
-    await openApp(page);
+    await openApp(page, { asof: AT });
     await expect.poll(() => subs(socket)).toEqual(["ticker"]);
     socket.emit({ channel: "ticker", type: "update", data: [{ symbol: "ALGO/USD", last: 0.0972 }] });
-    await page.waitForTimeout(300);
+    await page.waitForTimeout(600);
     await expect(page.locator("#mainTable tbody tr").first()).toContainText("Taken, running");
     for (let i = 0; i < 3; i++) socket.emit({ channel: "ticker", type: "update", data: [{ symbol: "ALGO/USD", last: 0.1001 }] });
-    await expect(page.locator("#mainTable tbody tr").first()).toContainText("take profit reached");
-    expect(await page.evaluate(() => liveHits.size)).toBe(1);
+    await expect(page.locator("#mainTable tbody tr").first()).toContainText("Taken, at the target now");
+    await expect(page.locator("#toast")).toBeHidden();
   });
 });

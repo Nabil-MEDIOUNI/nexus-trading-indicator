@@ -154,12 +154,13 @@ async function main() {
 
     // 3. what the journal already holds
     let journal = null;
-    try { journal = (await api("GET", "/api/journal")).entries; if (serverDown) { serverDown = false; log("Server is back."); } }
+    let dismissed = [];
+    try { const data = await api("GET", "/api/journal"); journal = data.entries; dismissed = data.dismissed || []; if (serverDown) { serverDown = false; log("Server is back."); } }
     catch (e) { if (!serverDown) { serverDown = true; log(`Server not reachable at ${o.url}. Alerts still work, journaling waits. Start it with: npm run dev`); } }
 
     // 4. alerts (a fresh ledger read every loop, so the page's acknowledgements count)
     const ledger = openLedger();
-    const plan = decide({ rows, journalIds: new Set((journal || []).map((e) => e.id)), ledger, now });
+    const plan = decide({ rows, journalIds: new Set((journal || []).map((e) => e.id).concat(dismissed)), ledger, now });
     if (plan.first) log(`First run: ${plan.seed.length} setup(s) on screen remembered silently, alerts start with the next new setup.`);
     for (const r of plan.alerts) { const t = alertText(r); log(`ALERT ${t.title}. ${t.body}`); toast(t.title, t.body).then((ok) => { if (!ok) log("Toast could not be shown, used the console and a beep."); }); }
 
@@ -168,7 +169,7 @@ async function main() {
       for (const r of plan.toJournal) {
         try {
           const res = last.get(r.coin), levels = await levelsFor(r.coin, res.data);
-          const probe = { status: "open", dir: r.dir, entry: r.entry, stop: r.stop, target: r.target, riskUsd: r.riskUsd, time: r.entryTime || r.time };
+          const probe = J.probeOf(r);
           const s = J.settlement(probe, res.data.m5, now);
           const entry = J.buildAutoEntry(r, { now, candles5m: res.data.m5, levels, rules: Object.assign({}, S.DEFAULTS), engineVersion: S.ENGINE_VERSION, berlinTime: new Date(r.entryTime || r.time).toLocaleString("en-GB", { timeZone: "Europe/Berlin", day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" }), result: s && s.result });
           await api("POST", "/api/journal", entry);

@@ -89,15 +89,14 @@ const confirmedAt = (r) => (r.entryTime != null ? r.entryTime : r.time) + (r.exa
 // The candle the trade was confirmed on, as a timestamp that falls inside that candle on any chart timeframe.
 const markTime = (r) => (r.exactEntry ? (r.entryTime != null ? r.entryTime : r.time) : confirmedAt(r) - 1);
 
-// Set by the live price watcher: key -> { kind: "win" | "loss", price, time }.
-const liveHits = new Map();
-
 // One phrase for where a trade stands. journal is the saved journal entry when there is one.
 function statusOf(r, journal, now) {
   if (r.pending) return { cls: "", text: "Waiting for confirmation" };
-  const hit = liveHits.get(r.key);
   if (journal && !(journal.source === "auto" && journal.status === "open")) { // an open auto entry is a detection, not a trade you took
-    if (journal.status === "open") return hit ? { cls: hit.kind === "win" ? "win" : "loss", text: hit.kind === "win" ? "Taken, take profit reached" : "Taken, stop reached" } : { cls: "taken", text: "Taken, running" };
+    if (journal.status === "open") {
+      if (r.outcome === "win" || r.outcome === "loss") return { cls: r.outcome, text: r.outcome === "win" ? "Taken, take profit reached" : "Taken, stop reached" }; // decided by closed candles, saved within a minute
+      return r.touching ? { cls: "taken", text: r.touching === "stop" ? "Taken, at the stop now" : "Taken, at the target now" } : { cls: "taken", text: "Taken, running" };
+    }
     const o = journal.outcome, name = o ? o[0].toUpperCase() + o.slice(1) : "Closed";
     const extra = (Number.isFinite(journal.rMultiple) ? " " + fmtR(journal.rMultiple) : "") + (Number.isFinite(journal.dollarResult) ? " " + fmtUsd(journal.dollarResult) : "");
     return { cls: o === "win" ? "win" : o === "loss" ? "loss" : "", text: name + extra };
@@ -106,7 +105,7 @@ function statusOf(r, journal, now) {
   if (r.backtest && r.outcome === "open") return { cls: "", text: "Still open" };
   if (r.outcome === "win") return { cls: "win", text: "Target hit" };
   if (r.outcome === "loss") return { cls: "loss", text: "Stop hit" };
-  if (hit) return { cls: hit.kind === "win" ? "win" : "loss", text: hit.kind === "win" ? "Take profit reached" : "Stop reached" };
+  if (r.touching) return { cls: "faint", text: r.touching === "stop" ? "At the stop now" : "At the target now" };
   const left = FRESH_MS - (now - confirmedAt(r));
   if (left > 0) return { cls: "", text: `Fresh, ${Math.ceil(left / 60000)} min left` };
   return { cls: "faint", text: "Expired" };

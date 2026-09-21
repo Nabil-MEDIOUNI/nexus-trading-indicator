@@ -46,7 +46,30 @@ function berlinMidnight(now) {
   return berlinInputToMs(`${y}-${String(m).padStart(2, "0")}-${String(d).padStart(2, "0")}T00:00`);
 }
 
-const rowEnterable = (r, now) => NexusJournal.isEnterable(r, now, confirmedAt(r), FRESH_MS, liveHits.get(r.key));
+// One state per trade, from closed 5m candles (see outcome.js). The table, the panel, the chart and the settling all read it.
+const MS5_UI = 300000;
+const livePrice = new Map(); // coin -> latest trade price from the socket. It only adds a hint, it never decides a result.
+function closedFive(coin, now) {
+  return withLive(barsByCoinTf[coin + "|5m"] || [], coin, "5m").filter((b) => b.time + MS5_UI <= now);
+}
+function resolveRow(r, now) {
+  if (!r || r.backtest || r.pending || ![r.entry, r.stop, r.target].every(Number.isFinite)) return r;
+  now = now || Date.now();
+  const je = journalById[r.key], saved = !!je && je.status === "closed";
+  const trade = { dir: r.dir, entry: r.entry, stop: r.stop, target: r.target, entryAt: confirmedAt(r) };
+  const lp = livePrice.get(r.coin), st = NexusOutcome.tradeState(trade, closedFive(r.coin, now), now, saved || !lp ? null : { price: lp.price });
+  if (saved) { // the saved result stays. Candles only fill in where the marker goes, and only when they agree with it.
+    const agree = (st.state === "stop" && r.outcome === "loss") || (st.state === "target" && r.outcome === "win");
+    return r.resolvedTime == null && agree ? Object.assign({}, r, { resolvedTime: st.resolvedAt, endAt: st.resolvedAt }) : r;
+  }
+  if (st.state === "unknown") return r; // no candles back to the entry: keep what the scan or the journal says
+  const won = st.outcome === "win" || st.outcome === "loss";
+  return Object.assign({}, r, {
+    outcome: st.outcome, rMultiple: won ? st.rMultiple : 0, dollarResult: won && Number.isFinite(r.riskUsd) ? st.rMultiple * r.riskUsd : null,
+    resolvedTime: st.resolvedAt, endAt: st.resolvedAt, exitPrice: st.exitPrice, touching: st.touching,
+  });
+}
+const rowEnterable = (r, now) => { const x = resolveRow(r, now); return NexusJournal.isEnterable(x, now, confirmedAt(x), FRESH_MS, x.touching); };
 function rowsFor(view, now) {
   const entries = Object.values(journalById);
   if (view === "live") {
@@ -54,13 +77,13 @@ function rowsFor(view, now) {
     const scanned = allScanned().filter((r) => rowEnterable(r, now) && !NexusJournal.leavesLive(journalById[r.key]));
     const have = new Set(scanned.map((r) => r.key));
     const saved = entries.filter((e) => !have.has(e.id) && NexusJournal.staysInLive(e, rowEnterable(journalToRow(e), now))).map(journalToRow);
-    return scanned.concat(saved);
+    return scanned.concat(saved).map((r) => resolveRow(r, now));
   }
   // Journaled: everything that is closed, and auto-saved setups that can no longer be entered but have not reached stop or target yet.
   const inLive = new Set(rowsFor("live", now).map((r) => r.key));
   const q = viewState.jSearch.trim().toLowerCase();
   return entries.filter((e) => !inLive.has(e.id) && (!viewState.jOutcome || e.outcome === viewState.jOutcome) && (!viewState.jCoin || e.coin === viewState.jCoin) &&
-    (!q || [e.coin, e.pattern, e.sess, e.entryNote, e.exitNote, e.detectionVerdict].join(" ").toLowerCase().includes(q))).map(journalToRow);
+    (!q || [e.coin, e.pattern, e.sess, e.entryNote, e.exitNote, e.detectionVerdict].join(" ").toLowerCase().includes(q))).map(journalToRow).map((r) => resolveRow(r, now));
 }
 
 const EMPTY = {
@@ -186,26 +209,42 @@ function watchedRows() {
   if (detailRow && !detailRow.pending && !detailRow.backtest && !rows.some((x) => x.key === detailRow.key)) rows.push(detailRow);
   return rows;
 }
-// A candle (or a single price) that reaches the take profit or the stop marks the trade. If one candle reaches both, the stop counts first.
-function checkHits(coin, c) {
-  for (const r of watchedRows()) {
-    if (r.coin !== coin || liveHits.has(r.key) || r.outcome !== "open" || !Number.isFinite(r.entry)) continue;
-    const after = c.time >= confirmedAt(r), hi = after ? c.high : c.close, lo = after ? c.low : c.close;
-    const stopHit = r.dir === 1 ? lo <= r.stop : hi >= r.stop, tpHit = r.dir === 1 ? hi >= r.target : lo <= r.target;
-    if (!stopHit && !tpHit) continue;
-    const kind = stopHit ? "loss" : "win", price = kind === "win" ? r.target : r.stop;
-    liveHits.set(r.key, { kind, price, time: c.time });
-    const what = kind === "win" ? "Take profit" : "Stop loss", side = r.dir === 1 ? "long" : "short";
-    toast(`${what} reached: ${r.coin} ${side} at ${fmtPrice(price)}`, kind === "loss");
-    notify(`${what.toUpperCase()} reached: ${r.coin} ${side}`, `Price touched ${fmtPrice(price)}.`);
+// The socket only adds a hint. A price at the stop shows as "at the stop now" until a closed candle decides. Nothing is saved from it.
+let touchTimer = 0, touchSig = "";
+function scheduleTouchCheck() {
+  if (touchTimer) return;
+  touchTimer = setTimeout(() => {
+    touchTimer = 0;
+    const now = Date.now(), rows = watchedRows().map((r) => resolveRow(r, now));
+    const sig = rows.map((r) => r.key + ":" + (r.touching || "") + ":" + r.outcome).join(",");
+    if (sig === touchSig) return;
+    touchSig = sig;
     renderList();
-    if (journalById[r.key] && journalById[r.key].status === "open") settleOpenTrades();
-    if (detailRow && detailRow.key === r.key) { drawerContent(detailRow); drawChart(); }
-  }
+    if (detailRow) { const row = findRow(detailRow.key); if (row) { detailRow = row; drawerContent(row); drawChart(); } }
+    for (const r of rows) {
+      const je = journalById[r.key];
+      if (!je || je.status !== "open" || (r.outcome !== "win" && r.outcome !== "loss")) continue;
+      announceResolved({ id: r.key, coin: r.coin, dir: r.dir, target: r.target, stop: r.stop, outcome: r.outcome, source: je.source, taken: je.taken });
+      settleSoon();
+    }
+  }, 400);
+}
+let settleTimer = 0;
+function settleSoon() { if (settleTimer) return; settleTimer = setTimeout(() => { settleTimer = 0; settleOpenTrades(); }, 1500); }
+// Called when a trade you took is decided by closed candles. Once per trade and result, whichever of the table or the saving notices first.
+const announced = new Set();
+function announceResolved(e) {
+  if (!e || NexusJournal.isAuto(e) || e.taken === false || (e.outcome !== "win" && e.outcome !== "loss")) return;
+  const mark = e.id + "|" + e.outcome;
+  if (announced.has(mark)) return;
+  announced.add(mark);
+  const win = e.outcome === "win", side = e.dir === 1 ? "long" : "short", price = win ? e.target : e.stop;
+  toast(`${win ? "Take profit" : "Stop loss"} reached: ${e.coin} ${side} at ${fmtPrice(price)}`, !win);
+  notify(`${win ? "TAKE PROFIT" : "STOP LOSS"} reached: ${e.coin} ${side}`, `A closed candle touched ${fmtPrice(price)}.`);
 }
 const feed = KrakenFeed.create({
-  onCandle(coin, tf, c) { storeCandle(coin, tf, c); if (detailRow && !detailRow.backtest && detailRow.coin === coin && chartTf === tf) drawChart(); checkHits(coin, c); },
-  onPrice(coin, price) { checkHits(coin, { time: Date.now(), high: price, low: price, close: price }); },
+  onCandle(coin, tf, c) { storeCandle(coin, tf, c); if (detailRow && !detailRow.backtest && detailRow.coin === coin && chartTf === tf) drawChart(); if (tf === "5m") scheduleTouchCheck(); },
+  onPrice(coin, price) { livePrice.set(coin, { price, time: Date.now() }); scheduleTouchCheck(); },
   onState() { renderFeedState(); },
   onResume(ch) { if (ch) refillChart(ch.coin, ch.tf, 0); },
   poll(ch) { refillChart(ch.coin, ch.tf, 0.25); },
@@ -224,7 +263,6 @@ function renderFeedState() {
   if (d.className !== c) d.className = c;
   setText($("chartLiveTxt"), txt); $("chartLive").title = txt;
 }
-const displayRow = (r) => { const hit = liveHits.get(r.key); return hit && r.outcome === "open" ? Object.assign({}, r, { outcome: hit.kind, resolvedTime: hit.time }) : r; };
 
 function renderChecklist(r) {
   const box = $("checklistBox");
@@ -394,7 +432,7 @@ function drawChart() {
   feed.setChart(detailRow.backtest ? null : detailRow.coin, chartTf); renderFeedState();
   const bars = barsFor(detailRow, chartTf);
   if (bars.length < 2) { loadMissingCandles(detailRow, chartTf); return; }
-  chart.setData(bars, displayRow(detailRow), chartTf);
+  chart.setData(bars, resolveRow(detailRow), chartTf);
 }
 
 function openDetail(r) {
@@ -427,8 +465,8 @@ function refreshDetail() {
 
 function findRow(key) {
   if (key.startsWith("bt|")) return btRows.find((x) => x.key === key) || null;
-  if (journalById[key]) return journalToRow(journalById[key]);
-  return scannedByKey.get(key) || (detLog[key] && logToRow(detLog[key])) || null;
+  const raw = journalById[key] ? journalToRow(journalById[key]) : scannedByKey.get(key) || (detLog[key] && logToRow(detLog[key])) || null;
+  return raw ? resolveRow(raw) : null;
 }
 
 // Called by the journal code after a save or delete.
@@ -487,8 +525,20 @@ try { const saved = JSON.parse(localStorage.getItem(SETTINGS_KEY) || "{}"); for 
   updateRiskBudget(); if (detailRow) refreshDetail();
 }));
 
+// Why a setup can no longer be taken, or "" when it can. A setup that already hit its stop or target, or whose price is at one now, is over.
+function takeBlocker(r, now) {
+  const je = journalById[r.key], x = resolveRow(r, now);
+  if (je && je.status === "closed") return "This trade is already closed. It can no longer be taken.";
+  if (x.outcome === "win") return "This setup already reached its take profit. It can no longer be taken.";
+  if (x.outcome === "loss") return "This setup already reached its stop loss. It can no longer be taken.";
+  if (x.touching) return `Price is at the ${x.touching === "stop" ? "stop loss" : "take profit"} right now. Wait for the next setup.`;
+  return "";
+}
 $("takeTradeBtn").addEventListener("click", async () => {
   const r = detailRow; if (!r || r.pending || r.backtest) return;
+  const blocked = takeBlocker(r, Date.now());
+  if (blocked) { setText($("takeStatus"), blocked); toast(blocked, true); return; }
+  if (Date.now() - confirmedAt(r) > FRESH_MS && !window.confirm("This setup is older than 60 minutes and price may have moved far from the entry. Take it anyway?")) return;
   const account = readLiveInputs().accountSize, chosen = Math.min(1, Math.max(0.05, +$("tradeRiskPct").value || 0.5));
   const remaining = account * 0.01 - riskUsedToday();
   if (remaining <= 0 && !window.confirm("Today's 1% risk budget is already used. Save this trade anyway?")) return;
@@ -556,7 +606,7 @@ async function liveTick() {
     if (changed) {
       lastScanSig = sig;
       scannedByKey.clear(); scanned.forEach((v, k) => scannedByKey.set(k, v));
-      logRows(fresh);
+      logRows(fresh.map((r) => resolveRow(r)));
       alertValidSetups(fresh);
       if (!watcher.alive) batchAutoJournal(null, { quiet: true }).then(() => { settleOpenTrades(); }).catch(() => {}); // the watcher journals and settles while it runs
     }
