@@ -14,13 +14,16 @@
     "evolve": "node scanner/tools/evolve.js",
     "test:all": "npm run test:scanner && npm run test:server && npm run test:e2e",
     "lint": "python -m ruff check scanner && python -m ruff format --check scanner",
-    "watch": "node scanner/tools/watch.js"
+    "watch": "node scanner/tools/watch.js",
+    "build": "node scanner/tools/build.js",
+    "start": "node scanner/tools/build.js && python scanner/server.py 8000 --prod"
   },
   "devDependencies": {
     "@axe-core/playwright": "^4.13.0",
     "@commitlint/cli": "^20.5.0",
     "@commitlint/config-conventional": "^20.5.0",
     "@playwright/test": "^1.63.0",
+    "esbuild": "^0.28.2",
     "husky": "^9.1.7"
   }
 }

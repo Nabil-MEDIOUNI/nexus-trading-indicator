@@ -12,29 +12,48 @@ Four jobs:
      to see whether the A/A+ rules match what actually happened.
   4. Draw a trade as a position on the TradingView chart, through tv-bridge.js.
 
-Run with:  python server.py [port]
+Run with:  python server.py [port] [--prod]
 Then open: http://localhost:8000
+
+--prod serves the minified bundle in dist/ (made by npm run build) and turns hot reload off.
+Without dist/ it falls back to the source files.
 
 Environment:
   NEXUS_JOURNAL_DIR      where the journal and screenshots live (tests use a temp folder)
   NEXUS_TV_MCP_DIR       the TradingView MCP folder (read by tv-bridge.js)
   NEXUS_TV_BRIDGE_MOCK   1 = pretend to draw, "notrunning" or "chart" = pretend an error (tests only)
+  NEXUS_PROD             1 = same as --prod
+  NEXUS_DEV_RELOAD       0 = hot reload off
 """
 
+import argparse
 import base64
 import json
+import logging
+import math
 import os
 import re
 import shutil
+import signal
+import socket
 import subprocess
 import sys
+import threading
 import time
-import urllib.request
 import urllib.parse
-from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
-KRAKEN_BASE = "https://api.kraken.com/0/public"
+import httpkit
+from httpkit import HttpError
+
+log = logging.getLogger("nexus")
+STARTED = time.time()
+KRAKEN = httpkit.KrakenProxy()
+JOURNAL_LOCK = (
+    threading.RLock()
+)  # the page and the watcher both write the journal, one write at a time
 APP_DIR = os.path.dirname(os.path.abspath(__file__))
+DIST_DIR = os.path.join(APP_DIR, "dist")
 JOURNAL_DIR = os.path.abspath(
     os.environ.get("NEXUS_JOURNAL_DIR") or os.path.join(APP_DIR, "trade-journal")
 )
@@ -63,8 +82,32 @@ WATCH_SKIP = {
 }
 
 
+def prod_enabled():
+    return os.environ.get("NEXUS_PROD") == "1"
+
+
+def static_root():
+    """The folder the page is served from: the built bundle in production, the sources otherwise."""
+    if prod_enabled() and os.path.isfile(os.path.join(DIST_DIR, "index.html")):
+        return DIST_DIR
+    return APP_DIR
+
+
 def dev_reload_enabled():
-    return os.environ.get("NEXUS_DEV_RELOAD", "1") != "0"
+    return os.environ.get("NEXUS_DEV_RELOAD", "1") != "0" and not prod_enabled()
+
+
+_snap_cache = {"dir": None, "at": 0.0, "snap": {}}
+_snap_lock = threading.Lock()
+
+
+def shared_snapshot():
+    """watch_snapshot, but at most twice a second however many browser tabs are listening."""
+    with _snap_lock:
+        now = time.monotonic()
+        if _snap_cache["dir"] != WATCH_DIR or now - _snap_cache["at"] > 0.4:
+            _snap_cache.update(dir=WATCH_DIR, at=now, snap=watch_snapshot())
+        return _snap_cache["snap"]
 
 
 def watch_snapshot():
@@ -122,16 +165,19 @@ def watcher_state():
 
 def ack_alerts(keys):
     """The page alerted these setups itself, so the watcher must not alert them again."""
-    ledger = read_json_file(ALERTS_FILE, {})
-    now = int(time.time() * 1000)
-    for k in keys:
-        if isinstance(k, str) and k:
-            ledger.setdefault(k, now)
-    os.makedirs(JOURNAL_DIR, exist_ok=True)
-    tmp = ALERTS_FILE + ".tmp"
-    with open(tmp, "w", encoding="utf-8") as f:
-        json.dump(ledger, f)
-    os.replace(tmp, ALERTS_FILE)
+    if not isinstance(keys, list):
+        raise HttpError(400, "bad_request", "keys must be a list.")
+    with JOURNAL_LOCK:
+        ledger = read_json_file(ALERTS_FILE, {})
+        now = int(time.time() * 1000)
+        for k in keys[:500]:
+            if isinstance(k, str) and 0 < len(k) <= 300:
+                ledger.setdefault(k, now)
+        os.makedirs(JOURNAL_DIR, exist_ok=True)
+        tmp = ALERTS_FILE + ".tmp"
+        with open(tmp, "w", encoding="utf-8") as f:
+            json.dump(ledger, f)
+        os.replace(tmp, ALERTS_FILE)
 
 
 def save_journal(entries):
@@ -175,6 +221,80 @@ EDITABLE_NUMERIC_FIELDS = [
     "prevWeekHigh",
     "prevWeekLow",
 ]
+
+# What a journal save may carry. Anything else in the body is ignored, wrong types are refused.
+JOURNAL_TEXT = [
+    "coin",
+    "tf",
+    "sess",
+    "pattern",
+    "grade",
+    "entryNote",
+    "exitNote",
+    "detectionVerdict",
+]
+JOURNAL_NUMBERS = [
+    "time",
+    "entry",
+    "stop",
+    "target",
+    "rewardR",
+    "riskUsd",
+    "rMultiple",
+    "dollarResult",
+    "autoJournaledAt",
+]
+MAX_TEXT = 5000
+MAX_SHOT = 10 * 1024 * 1024
+
+
+def _is_number(v):
+    return isinstance(v, (int, float)) and not isinstance(v, bool) and math.isfinite(v)
+
+
+def check_journal_payload(data):
+    """A clear 400 for a save with a wrong type or size. Old clients that send fewer fields keep working."""
+
+    def bad(msg):
+        raise HttpError(400, "bad_request", msg)
+
+    eid = data.get("id")
+    if eid is not None and not (isinstance(eid, str) and 0 < len(eid) <= 300):
+        bad("id must be a text of 1 to 300 characters.")
+    if data.get("status") not in (None, "open", "closed"):
+        bad("status must be open or closed.")
+    if data.get("outcome") not in (None, "win", "loss", "breakeven"):
+        bad("outcome must be win, loss or breakeven.")
+    for k in JOURNAL_TEXT:
+        v = data.get(k)
+        if v is not None and not (isinstance(v, str) and len(v) <= MAX_TEXT):
+            bad(f"{k} must be text of at most {MAX_TEXT} characters.")
+    for k in JOURNAL_NUMBERS:
+        v = data.get(k)
+        if v is not None and not _is_number(v):
+            bad(f"{k} must be a number.")
+    if data.get("dir") not in (None, 1, -1):
+        bad("dir must be 1 (long) or -1 (short).")
+    if data.get("source") not in (None, "auto", "manual"):
+        bad("source must be auto or manual.")
+    if data.get("origin") not in (None, "missed"):
+        bad("origin must be missed.")
+    for k in ("taken", "followedRules"):
+        if data.get(k) is not None and not isinstance(data[k], bool):
+            bad(f"{k} must be true or false.")
+    for k in ("snapshot", "detectionSnapshot"):
+        if data.get(k) is not None and not isinstance(data[k], dict):
+            bad(f"{k} must be an object.")
+    candles = data.get("entryCandles")
+    if candles is not None and not (isinstance(candles, list) and len(candles) <= 5000):
+        bad("entryCandles must be a list of at most 5000 candles.")
+    for k in EDITABLE_NUMERIC_FIELDS:
+        if data.get(k) is not None and not _is_number(data[k]):
+            bad(f"{k} must be a number.")
+    for k in ("entryScreenshot", "exitScreenshot"):
+        v = data.get(k)
+        if v is not None and not (isinstance(v, str) and len(v) <= MAX_SHOT):
+            bad(f"{k} must be an image as text of at most 10 MB.")
 
 
 def remove_screenshot(rel_path):
@@ -294,24 +414,123 @@ def run_tv_bridge(action, payload):
         }
 
 
-class AppHandler(SimpleHTTPRequestHandler):
+class AppHandler(BaseHTTPRequestHandler):
+    # HTTP/1.1 keeps the connection open, so the page's 15 or so files do not each pay for a new one.
+    # Every answer therefore carries a Content-Length (the event stream closes its connection on purpose).
+    protocol_version = "HTTP/1.1"
+    server_version = "Nexus"
+    sys_version = ""
+
     def log_message(self, fmt, *args):
         pass  # keep the console quiet
 
-    def _json(self, status, payload):
-        body = json.dumps(payload).encode()
+    # ---- sending
+
+    def _send(self, status, headers, body=b""):
         self.send_response(status)
-        self.send_header("Content-Type", "application/json")
-        self.send_header("Access-Control-Allow-Origin", "*")
+        for k, v in headers.items():
+            self.send_header(k, v)
+        if "Content-Length" not in headers and status != 304:
+            self.send_header("Content-Length", str(len(body)))
         self.end_headers()
-        self.wfile.write(body)
+        if body and self.command != "HEAD":
+            self.wfile.write(body)
+
+    def _json(self, status, payload):
+        self._send(
+            status,
+            {"Content-Type": "application/json", "Cache-Control": "no-store"},
+            json.dumps(payload).encode(),
+        )
+
+    def _error(self, err):
+        # The request body may be unread (a refused host or an oversized body), so the next bytes on this
+        # connection would be read as a new request. Close it after any error answer.
+        body = json.dumps({"error": err.message, "code": err.code}).encode()
+        self._send(
+            err.status,
+            {
+                "Content-Type": "application/json",
+                "Cache-Control": "no-store",
+                "Connection": "close",
+            },
+            body,
+        )
+
+    # ---- reading
+
+    def read_json_body(self):
+        """The JSON object of the request, or None when it is not valid JSON. Too large is a 413."""
+        try:
+            return httpkit.read_json(self.headers, self.rfile)
+        except HttpError as err:
+            if err.status == 413:
+                self.close_connection = (
+                    True  # the unread body would confuse the next request
+                )
+                raise
+            return None
+
+    # ---- one guard for every route: same machine only, structured errors, a crash never kills the thread
+
+    def _dispatch(self, unsafe, route):
+        try:
+            httpkit.check_local(self.headers, unsafe)
+            route()
+        except HttpError as err:
+            self._error(err)
+        except (BrokenPipeError, ConnectionResetError, ConnectionAbortedError):
+            self.close_connection = True  # the browser left, nothing to answer
+        except Exception:  # noqa: BLE001 - the last line of defence, logged with the request
+            log.exception("%s %s failed", self.command, self.path)
+            try:
+                self._json(500, {"error": "internal error", "code": "internal"})
+            except OSError:
+                self.close_connection = True
 
     def do_GET(self):
+        self._dispatch(False, self._get)
+
+    def do_HEAD(self):
+        self._dispatch(False, self._get)
+
+    def do_POST(self):
+        self._dispatch(True, self._post)
+
+    def do_DELETE(self):
+        self._dispatch(True, self._delete)
+
+    # ---- routes
+
+    def _get(self):
         parsed = urllib.parse.urlparse(self.path)
         if parsed.path == "/api/kraken":
             self.proxy_kraken(parsed)
+        elif parsed.path == "/api/health":
+            self._json(
+                200,
+                {
+                    "ok": True,
+                    "uptime": round(time.time() - STARTED, 1),
+                    "prod": prod_enabled(),
+                },
+            )
         elif parsed.path == "/api/journal":
-            self._json(200, {"entries": load_journal()})
+            try:
+                entries = load_journal()
+            except (ValueError, OSError) as err:
+                # Plain text on purpose: the page treats an answer it cannot parse as JSON as "could not load the journal".
+                log.error("journal file cannot be read: %s", err)
+                self._send(
+                    500,
+                    {
+                        "Content-Type": "text/plain; charset=utf-8",
+                        "Cache-Control": "no-store",
+                    },
+                    b"The journal file cannot be read. Fix or restore trade-journal/journal.json (journal.json.bak is one step back).",
+                )
+                return
+            self._json(200, {"entries": entries})
         elif parsed.path == "/api/tradingview/drawings":
             self._json(200, {"drawings": load_tv_drawings()})
         elif parsed.path == "/api/watcher":
@@ -322,22 +541,20 @@ class AppHandler(SimpleHTTPRequestHandler):
             self._json(200, run_tv_bridge("health", {}))
         elif parsed.path.startswith("/trade-journal/screenshots/"):
             self.serve_screenshot(parsed.path)
+        elif parsed.path.startswith("/api/"):
+            self._json(404, {"error": "not found", "code": "not_found"})
         else:
-            SimpleHTTPRequestHandler.do_GET(self)
+            self.serve_static(parsed.path)
 
-    def end_headers(self):
-        # This is a local dev tool under active edit, a stale cached app.js
-        # served over a fresh page load is a real, confusing failure mode,
-        # not a performance concern worth trading away for it.
-        self.send_header("Cache-Control", "no-store")
-        SimpleHTTPRequestHandler.end_headers(self)
-
-    def do_POST(self):
+    def _post(self):
         parsed = urllib.parse.urlparse(self.path)
         if parsed.path == "/api/journal":
             try:
                 self.handle_journal_write()
-            except Exception as e:
+            except HttpError:
+                raise
+            except Exception as e:  # noqa: BLE001 - keep the old message the page shows
+                log.exception("journal save failed")
                 self._json(500, {"error": f"could not save: {e}"})
         elif parsed.path == "/api/watcher/ack":
             d = self.read_json_body() or {}
@@ -350,15 +567,29 @@ class AppHandler(SimpleHTTPRequestHandler):
         elif parsed.path == "/api/tradingview/open":
             self.handle_tv_open()
         else:
-            self._json(404, {"error": "not found"})
+            self._json(404, {"error": "not found", "code": "not_found"})
 
-    def read_json_body(self):
-        try:
-            length = int(self.headers.get("Content-Length", 0))
-            data = json.loads(self.rfile.read(length) or b"{}")
-            return data if isinstance(data, dict) else None
-        except Exception:
-            return None
+    def _delete(self):
+        parsed = urllib.parse.urlparse(self.path)
+        if parsed.path == "/api/journal":
+            self.handle_journal_delete()
+        else:
+            self._json(404, {"error": "not found", "code": "not_found"})
+
+    # ---- files
+
+    def _send_file(self, full, cache=None):
+        status, headers, body = httpkit.file_response(
+            full, self.headers, self.command, cache
+        )
+        self._send(status, headers, body)
+
+    def serve_static(self, url_path):
+        full = httpkit.resolve_static(static_root(), url_path)
+        if full is None:
+            self._json(404, {"error": "not found", "code": "not_found"})
+            return
+        self._send_file(full)
 
     def serve_screenshot(self, url_path):
         """Screenshots live in the journal folder, which can sit outside the app folder (tests use a temp one)."""
@@ -368,19 +599,11 @@ class AppHandler(SimpleHTTPRequestHandler):
             not name
             or not full.startswith(os.path.abspath(SCREENSHOT_DIR) + os.sep)
             or not os.path.isfile(full)
+            or os.path.splitext(name)[1].lower() not in (".png", ".jpg", ".jpeg")
         ):
             self._json(404, {"error": "no such screenshot"})
             return
-        with open(full, "rb") as f:
-            body = f.read()
-        self.send_response(200)
-        self.send_header(
-            "Content-Type",
-            "image/png" if name.lower().endswith(".png") else "image/jpeg",
-        )
-        self.send_header("Content-Length", str(len(body)))
-        self.end_headers()
-        self.wfile.write(body)
+        self._send_file(full, "no-cache")
 
     def serve_dev_reload(self):
         """Server-sent events: one 'reload' or 'css' event whenever an app file changes. Ends when the browser leaves."""
@@ -399,7 +622,7 @@ class AppHandler(SimpleHTTPRequestHandler):
             self.wfile.flush()
             while True:
                 time.sleep(0.5)
-                now = watch_snapshot()
+                now = shared_snapshot()
                 kind = changed_kind(seen, now)
                 if kind:
                     seen, quiet = now, 0
@@ -501,13 +724,17 @@ class AppHandler(SimpleHTTPRequestHandler):
                 "remove", {"entity_id": old.get("id"), "symbol": old.get("symbol")}
             )
         if result.get("ok"):
-            drawings[key] = {
-                "id": result.get("entity_id"),
-                "symbol": result.get("symbol"),
-                "tf": tf,
-                "drawnAt": time.time(),
-            }
-            save_tv_drawings(drawings)
+            with (
+                JOURNAL_LOCK
+            ):  # the bridge took a while, read the record again before changing it
+                drawings = load_tv_drawings()
+                drawings[key] = {
+                    "id": result.get("entity_id"),
+                    "symbol": result.get("symbol"),
+                    "tf": tf,
+                    "drawnAt": time.time(),
+                }
+                save_tv_drawings(drawings)
         self._json(200 if result.get("ok") else 502, result)
 
     def handle_tv_open(self):
@@ -551,43 +778,42 @@ class AppHandler(SimpleHTTPRequestHandler):
             "remove", {"entity_id": rec.get("id"), "symbol": rec.get("symbol")}
         )
         if result.get("ok") or result.get("code") == "gone":
-            drawings.pop(key, None)
-            save_tv_drawings(drawings)
+            with JOURNAL_LOCK:
+                drawings = load_tv_drawings()
+                drawings.pop(key, None)
+                save_tv_drawings(drawings)
             self._json(200, {"ok": True, "removed": bool(result.get("removed", True))})
         else:
             self._json(502, result)
 
-    def do_DELETE(self):
-        parsed = urllib.parse.urlparse(self.path)
-        if parsed.path == "/api/journal":
-            self.handle_journal_delete()
-        else:
-            self._json(404, {"error": "not found"})
-
     def proxy_kraken(self, parsed):
-        qs = urllib.parse.parse_qs(parsed.query)
-        endpoint = qs.get("endpoint", ["OHLC"])[0]
-        forward = {k: v[0] for k, v in qs.items() if k != "endpoint"}
-        url = f"{KRAKEN_BASE}/{endpoint}?{urllib.parse.urlencode(forward)}"
-        try:
-            with urllib.request.urlopen(url, timeout=15) as resp:
-                body = resp.read()
-            self.send_response(200)
-            self.send_header("Content-Type", "application/json")
-            self.send_header("Access-Control-Allow-Origin", "*")
-            self.end_headers()
-            self.wfile.write(body)
-        except Exception as e:
-            self._json(502, {"error": [str(e)]})
+        status, body, state = KRAKEN.request(parsed.query)
+        self._send(
+            status,
+            {
+                "Content-Type": "application/json",
+                "Cache-Control": "no-store",
+                "X-Cache": state,
+            },
+            body,
+        )
 
     def handle_journal_write(self):
         try:
-            length = int(self.headers.get("Content-Length", 0))
-            data = json.loads(self.rfile.read(length) or b"{}")
-        except Exception as e:
-            self._json(400, {"error": f"bad request body: {e}"})
+            data = httpkit.read_json(self.headers, self.rfile)
+        except HttpError as err:
+            if err.status == 413:
+                self.close_connection = True
+                raise
+            self._json(
+                400, {"error": f"bad request body: {err.message}", "code": err.code}
+            )
             return
+        check_journal_payload(data)
+        with JOURNAL_LOCK:
+            self._journal_write_locked(data)
 
+    def _journal_write_locked(self, data):
         if data.get("edit"):
             self.handle_journal_edit(data)
             return
@@ -684,8 +910,14 @@ class AppHandler(SimpleHTTPRequestHandler):
         safe_id = re.sub(r"[^A-Za-z0-9._-]", "_", str(entry_id))
         filename = f"{safe_id}-{tag}.{ext}"
         filepath = os.path.join(SCREENSHOT_DIR, filename)
+        try:
+            raw = base64.b64decode(b64data, validate=False)
+        except ValueError:
+            raise HttpError(
+                400, "bad_request", "The screenshot is not a valid image."
+            ) from None
         with open(filepath, "wb") as f:
-            f.write(base64.b64decode(b64data))
+            f.write(raw)
         return f"trade-journal/screenshots/{filename}"
 
     def handle_journal_edit(self, data):
@@ -752,6 +984,10 @@ class AppHandler(SimpleHTTPRequestHandler):
         self._json(200, {"ok": True, "entry": entry})
 
     def handle_journal_delete(self):
+        with JOURNAL_LOCK:
+            self._journal_delete_locked()
+
+    def _journal_delete_locked(self):
         parsed = urllib.parse.urlparse(self.path)
         qs = urllib.parse.parse_qs(parsed.query)
         entry_id = qs.get("id", [None])[0]
@@ -770,11 +1006,75 @@ class AppHandler(SimpleHTTPRequestHandler):
         self._json(200, {"ok": True, "deleted": entry_id})
 
 
-if __name__ == "__main__":
-    port = int(sys.argv[1]) if len(sys.argv) > 1 else 8000
+class NexusServer(ThreadingHTTPServer):
+    """One server per port. On Windows the default lets a second copy share a port silently and answer some requests
+    with old code, so the port is taken exclusively and a second start fails with a clear message."""
+
+    daemon_threads = True
+    allow_reuse_address = os.name != "nt"
+
+    def server_bind(self):
+        if os.name == "nt" and hasattr(socket, "SO_EXCLUSIVEADDRUSE"):
+            self.socket.setsockopt(socket.SOL_SOCKET, socket.SO_EXCLUSIVEADDRUSE, 1)
+        super().server_bind()
+
+
+def main(argv=None):
+    parser = argparse.ArgumentParser(description="Local server for the Nexus scanner.")
+    parser.add_argument(
+        "port",
+        nargs="?",
+        type=int,
+        default=8000,
+        help="port to listen on (default 8000)",
+    )
+    parser.add_argument(
+        "--prod",
+        action="store_true",
+        help="serve the minified bundle in dist/ (npm run build)",
+    )
+    args = parser.parse_args(argv)
+    if not 1 <= args.port <= 65535:
+        parser.error("port must be between 1 and 65535")
+    if args.prod:
+        os.environ["NEXUS_PROD"] = "1"
+    logging.basicConfig(
+        level=logging.WARNING, format="%(asctime)s %(levelname)s %(name)s: %(message)s"
+    )
     os.makedirs(JOURNAL_DIR, exist_ok=True)
-    server = ThreadingHTTPServer(("127.0.0.1", port), AppHandler)
-    print(f"Nexus A+ Scanner running at http://localhost:{port}")
+    try:
+        httpd = NexusServer(("127.0.0.1", args.port), AppHandler)
+    except OSError as err:
+        print(
+            f"Cannot start on port {args.port}: {err}. Is another copy of the server already running?",
+            file=sys.stderr,
+        )
+        return 1
+    mode = "production bundle" if static_root() == DIST_DIR else "source files"
+    if prod_enabled() and static_root() != DIST_DIR:
+        print(
+            "dist/ is missing, so the source files are served. Run npm run build first.",
+            file=sys.stderr,
+        )
+    print(f"Nexus scanner running at http://localhost:{args.port} ({mode})")
     print(f"Trade journal: {JOURNAL_FILE}")
     print("Press Ctrl+C to stop.")
-    server.serve_forever()
+
+    def stop(*_):
+        threading.Thread(
+            target=httpd.shutdown, daemon=True
+        ).start()  # shutdown must not run on the serving thread
+
+    signal.signal(signal.SIGINT, stop)
+    if hasattr(signal, "SIGTERM"):
+        signal.signal(signal.SIGTERM, stop)
+    try:
+        httpd.serve_forever()
+    finally:
+        httpd.server_close()
+    print("Stopped.")
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())
