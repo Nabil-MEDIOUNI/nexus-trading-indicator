@@ -174,7 +174,7 @@ test.describe("take profit and stop loss", () => {
     await openApp(page, { asof: AT });
     await expect.poll(() => subs(socket)).toEqual(["ticker"]);
     socket.emit({ channel: "ticker", type: "update", data: [{ symbol: "ALGO/USD", last: 0.1001 }] });
-    await expect(page.locator("#mainTable tbody tr").first()).toContainText("Taken, at the target now");
+    await expect(page.locator("#mainTable tbody tr[data-k]").first()).toContainText("Taken, at the target now");
     await expect(page.locator("#announcer")).not.toContainText("Take profit reached");
     await page.locator(".row-open").first().click();
     await page.waitForFunction(() => chart.lay);
@@ -188,7 +188,7 @@ test.describe("take profit and stop loss", () => {
     await open5m(page, socket);
     socket.ohlc("ALGO/USD", 5, { time: T0830 + S5, open: 0.0969, high: 0.0999, low: 0.0968, close: 0.0975 });
     await expect(page.locator("#toast")).toContainText("Take profit reached");
-    await expect(page.locator("#mainTable tbody tr").first()).toContainText("Taken, take profit reached");
+    await expect(page.locator("#mainTable tbody tr[data-k]").first()).toContainText("Taken, take profit reached");
     const row = await page.evaluate(() => ({ outcome: chart.row.outcome, resolved: chart.row.resolvedTime, end: chart.row.endAt, touching: chart.row.touching }));
     expect(row).toEqual({ outcome: "win", resolved: T0830 + S5, end: T0830 + S5, touching: null });
   });
@@ -199,7 +199,7 @@ test.describe("take profit and stop loss", () => {
     await open5m(page, socket);
     socket.ohlc("ALGO/USD", 5, { time: T0830 + S5, open: 0.0966, high: 0.0968, low: 0.0950, close: 0.0956 });
     await expect(page.locator("#toast")).toContainText("Stop loss reached");
-    await expect(page.locator("#mainTable tbody tr").first()).toContainText("Taken, stop reached");
+    await expect(page.locator("#mainTable tbody tr[data-k]").first()).toContainText("Taken, stop reached");
   });
 
   test("the forming candle never decides, even when its wick is beyond the stop", async ({ page, app, socket }) => {
@@ -209,7 +209,7 @@ test.describe("take profit and stop loss", () => {
     const forming = await page.evaluate(() => Math.floor(Date.now() / 300000) * 300000);
     socket.ohlc("ALGO/USD", 5, { time: forming, open: 0.0966, high: 0.0968, low: 0.0950, close: 0.0966 });
     await page.waitForTimeout(700);
-    await expect(page.locator("#mainTable tbody tr").first()).toContainText("Taken, running");
+    await expect(page.locator("#mainTable tbody tr[data-k]").first()).toContainText("Taken, running");
     expect(await page.evaluate(() => chart.row.outcome)).toBe("open");
   });
 
@@ -219,7 +219,7 @@ test.describe("take profit and stop loss", () => {
     await open5m(page, socket);
     socket.ohlc("ALGO/USD", 5, { time: T0830 - S5, open: 0.0966, high: 0.0968, low: 0.0950, close: 0.0966 });
     await page.waitForTimeout(700);
-    await expect(page.locator("#mainTable tbody tr").first()).toContainText("Taken, running");
+    await expect(page.locator("#mainTable tbody tr[data-k]").first()).toContainText("Taken, running");
   });
 
   test("a live setup whose price is at its take profit leaves Live and is not called a result", async ({ page, socket }) => {
@@ -228,8 +228,8 @@ test.describe("take profit and stop loss", () => {
     socket.emit({ channel: "ticker", type: "update", data: [{ symbol: "ALGO/USD", last: 0.1 }] });
     await expect(page.locator("#mainTable tbody tr.empty")).toBeVisible(); // nothing left to enter
     await page.locator("#tab-journaled").click();
-    await expect(page.locator("#mainTable tbody tr").first()).toContainText("At the target now");
-    await expect(page.locator("#mainTable tbody tr").first()).not.toContainText("Take profit reached");
+    await expect(page.locator("#mainTable tbody tr[data-k]").first()).toContainText("At the target now");
+    await expect(page.locator("#mainTable tbody tr[data-k]").first()).not.toContainText("Take profit reached");
   });
 
   test("a price in between changes nothing, and a hint never raises a toast", async ({ page, app, socket }) => {
@@ -238,9 +238,9 @@ test.describe("take profit and stop loss", () => {
     await expect.poll(() => subs(socket)).toEqual(["ticker"]);
     socket.emit({ channel: "ticker", type: "update", data: [{ symbol: "ALGO/USD", last: 0.0972 }] });
     await page.waitForTimeout(600);
-    await expect(page.locator("#mainTable tbody tr").first()).toContainText("Taken, running");
+    await expect(page.locator("#mainTable tbody tr[data-k]").first()).toContainText("Taken, running");
     for (let i = 0; i < 3; i++) socket.emit({ channel: "ticker", type: "update", data: [{ symbol: "ALGO/USD", last: 0.1001 }] });
-    await expect(page.locator("#mainTable tbody tr").first()).toContainText("Taken, at the target now");
+    await expect(page.locator("#mainTable tbody tr[data-k]").first()).toContainText("Taken, at the target now");
     await expect(page.locator("#toast")).toBeHidden();
   });
 });

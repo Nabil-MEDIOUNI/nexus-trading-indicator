@@ -76,7 +76,7 @@ test.describe("scan", () => {
 test.describe("the detected ALGO London setup", () => {
   test("appears as a fresh A+ long in the Live table", async ({ page }) => {
     await openApp(page, { start: true });
-    const row = page.locator("#mainTable tbody tr").first();
+    const row = page.locator("#mainTable tbody tr[data-k]").first();
     await expect(row).toContainText("ALGO");
     await expect(row).toContainText("Long");
     await expect(row).toContainText("A+");
@@ -130,6 +130,6 @@ test.describe("account and risk settings", () => {
     await page.locator("#riskPctAPlus").fill("0.4");
     await page.locator("#toggleNothing").count();
     await startScan(page);
-    await expect(page.locator("#mainTable tbody tr").first().locator("td.num").last()).toHaveText("$20");
+    await expect(page.locator("#mainTable tbody tr[data-k]").first().locator("td.num").last()).toHaveText("$20");
   });
 });

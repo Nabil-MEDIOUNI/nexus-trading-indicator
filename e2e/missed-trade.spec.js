@@ -24,7 +24,7 @@ test.describe("add a trade the app missed", () => {
     expect(e).toMatchObject({ coin: "ALGO", origin: "missed", taken: false, source: "manual", status: "open", riskUsd: null });
     expect(e.id).toMatch(/^MISSED\|ALGO\|/);
     await expect(page.locator("#budgetText")).toHaveText("$0 of $50");
-    await expect(page.locator("#mainTable tbody .source-badge.missed")).toHaveText("MISSED");
+    await expect(page.locator("#mainTable tbody .src.missed")).toHaveText("Missed");
     await page.locator("#tab-live").click();
     await expect(page.locator("#mainTable tbody .row-open")).toHaveCount(0); // a trade you only spotted never sits in Live
   });
@@ -41,7 +41,7 @@ test.describe("add a trade the app missed", () => {
     const used = await page.evaluate(() => NexusJournal.riskUsedToday(Object.values(journalById), Object.values(journalById)[0].openedAt * 1000));
     expect(used).toBe(50);
     await page.locator("#tab-live").click();
-    await expect(page.locator("#mainTable tbody .source-badge.missed")).toHaveText("MISSED, TAKEN");
+    await expect(page.locator("#mainTable tbody .src.missed")).toHaveText("Missed, taken");
   });
 
   test("a stop or target on the wrong side is refused with a clear message", async ({ page, app }) => {
@@ -65,8 +65,8 @@ test.describe("trades of one coin stay apart", () => {
     await seedTrade(app, { id: "ALGO|first", time: ASOF - 5 * 3600000, sess: "London" }, "closed");
     await seedTrade(app, { id: "ALGO|second", time: ASOF - 2 * 3600000, sess: "NYAM", dir: -1, stop: 0.09985, target: 0.09559 }, "closed");
     await openApp(page, { hash: "#view=journaled" });
-    await expect(page.locator("#mainTable tbody tr")).toHaveCount(2);
-    const tags = await page.locator("#mainTable tbody tr").evaluateAll((rows) => rows.map((r) => r.querySelector(".trade-no")?.textContent + "|" + r.querySelector(".row-open").getAttribute("aria-label")));
+    await expect(page.locator("#mainTable tbody tr[data-k]")).toHaveCount(2);
+    const tags = await page.locator("#mainTable tbody tr[data-k]").evaluateAll((rows) => rows.map((r) => r.querySelector(".trade-no")?.textContent + "|" + r.querySelector(".row-open").getAttribute("aria-label")));
     expect(tags.sort()).toEqual(["#1|Open ALGO long details, trade 1 of 2 today", "#2|Open ALGO short details, trade 2 of 2 today"]);
     expect(new Set((await journalEntries(app)).map((e) => e.id)).size).toBe(2);
   });
@@ -75,7 +75,7 @@ test.describe("trades of one coin stay apart", () => {
     await seedTrade(app, { id: "ALGO|yesterday", time: ASOF - 30 * 3600000 }, "closed");
     await seedTrade(app, { id: "ALGO|today", time: ASOF - 2 * 3600000 }, "closed");
     await openApp(page, { hash: "#view=journaled" });
-    await expect(page.locator("#mainTable tbody tr")).toHaveCount(2);
+    await expect(page.locator("#mainTable tbody tr[data-k]")).toHaveCount(2);
     await expect(page.locator("#mainTable tbody .trade-no")).toHaveCount(0);
   });
 });

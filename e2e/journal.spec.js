@@ -92,8 +92,8 @@ test.describe("editing a trade", () => {
     const [e] = await journalEntries(app);
     expect(e).toMatchObject({ coin: "BTC", grade: "A", target: 0.1, outcome: "loss", rMultiple: -1, dollarResult: -50, detectionVerdict: "The setup was wrong", exitNote: "stopped out" });
     expect(e.rewardR).toBe(2.64);
-    await expect(page.locator("#mainTable tbody tr").first()).toContainText("BTC");
-    await expect(page.locator("#mainTable tbody tr").first()).toContainText("Loss");
+    await expect(page.locator("#mainTable tbody tr[data-k]").first()).toContainText("BTC");
+    await expect(page.locator("#mainTable tbody tr[data-k]").first()).toContainText("Loss");
   });
 
   test("bad input shows an error next to the form and saves nothing", async ({ page, app }) => {
@@ -177,7 +177,7 @@ test.describe("deleting a trade", () => {
     await expect(page.locator("#tab-journaled .count")).toHaveText("1");
     expect((await journalEntries(app)).map((x) => x.id)).toEqual(["ALGO|stay"]);
     expect(shots(app)).toEqual([]);
-    await expect(page.locator("#mainTable tbody tr")).toHaveCount(1);
+    await expect(page.locator("#mainTable tbody tr[data-k]")).toHaveCount(1);
   });
 
   test("a trade that is already gone shows the server error and keeps the dialog open", async ({ page, app }) => {
@@ -196,7 +196,7 @@ test.describe("deleting a trade", () => {
     await seedTrade(app, { id: "ALGO|keep" }, "closed");
     await openApp(page, { hash: "#view=journaled" });
     await page.reload();
-    await expect(page.locator("#mainTable tbody tr")).toHaveCount(1);
+    await expect(page.locator("#mainTable tbody tr[data-k]")).toHaveCount(1);
   });
 });
 
@@ -218,7 +218,7 @@ test.describe("the server", () => {
     await seedTrade(app, { id: "ALGO|y" }, "closed"); // the second save makes the backup hold the first trade
     fs.writeFileSync(path.join(app.dir, "journal.json"), "{not json");
     await openApp(page, { hash: "#view=journaled" });
-    await expect(page.locator("#mainTable tbody tr")).toHaveCount(1); // the backup, one step back
+    await expect(page.locator("#mainTable tbody tr[data-k]")).toHaveCount(1); // the backup, one step back
     expect(fs.readdirSync(app.dir).some((n) => n.startsWith("journal.corrupt-"))).toBe(true); // the broken file is not thrown away
     await expect(page.locator("#announcer")).not.toContainText(/Could not load the journal/);
   });

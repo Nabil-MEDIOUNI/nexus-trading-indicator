@@ -22,7 +22,7 @@ test.describe("one state for the table, the panel and the chart", () => {
     expect(saved.autoSettled).toBe(true);
     expect(Number.isFinite(saved.resolvedTime)).toBe(true);
     expect(saved.resolvedTime).toBeGreaterThan(ENTRY);
-    await expect(page.locator("#mainTable tbody tr").first()).toContainText("Win");
+    await expect(page.locator("#mainTable tbody tr[data-k]").first()).toContainText("Win");
     await openTradePanel(page);
     for (const tf of Object.keys(TFS)) {
       await page.locator(`#tfTabs [data-tf="${tf}"]`).click();
@@ -46,7 +46,7 @@ test.describe("one state for the table, the panel and the chart", () => {
     await seedTrade(app, { id: "ALGO|running", time: ENTRY, entry: 0.0968, stop: 0.09, target: 0.5 }, "open");
     await openApp(page, { asof: AFTER }); // a running trade you took sits in Live
     await page.waitForTimeout(2500);
-    await expect(page.locator("#mainTable tbody tr").first()).toContainText("Taken, running");
+    await expect(page.locator("#mainTable tbody tr[data-k]").first()).toContainText("Taken, running");
     await openTradePanel(page);
     for (const tf of Object.keys(TFS)) {
       await page.locator(`#tfTabs [data-tf="${tf}"]`).click();
@@ -62,7 +62,7 @@ test.describe("one state for the table, the panel and the chart", () => {
     const id = await seedTrade(app, { id: "ALGO|stopped", time: ENTRY, entry: 0.0985, stop: 0.0978, target: 0.1 }, "open");
     await openApp(page, { asof: AFTER, hash: "#view=journaled" });
     await expect.poll(async () => (await journalEntries(app)).find((e) => e.id === id).status, { timeout: 30000 }).toBe("closed");
-    await expect(page.locator("#mainTable tbody tr").first()).toContainText("Loss");
+    await expect(page.locator("#mainTable tbody tr[data-k]").first()).toContainText("Loss");
     await openTradePanel(page);
     const m = await page.evaluate(() => ({ outcome: chart.row.outcome, resolved: chart.row.resolvedTime }));
     expect(m.outcome).toBe("loss");
@@ -77,6 +77,6 @@ test.describe("one state for the table, the panel and the chart", () => {
     await page.waitForTimeout(3000);
     const e = (await journalEntries(app)).find((x) => x.id === id);
     expect(e).toMatchObject({ status: "closed", outcome: "loss", manualOverride: true });
-    await expect(page.locator("#mainTable tbody tr").first()).toContainText("Loss");
+    await expect(page.locator("#mainTable tbody tr[data-k]").first()).toContainText("Loss");
   });
 });

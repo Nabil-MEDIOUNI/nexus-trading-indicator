@@ -10,11 +10,11 @@ test.describe("tabs", () => {
     await openApp(page);
     await expect(page.locator("#tab-live .count")).toHaveText("1");
     await expect(page.locator("#tab-journaled .count")).toHaveText("1");
-    await expect(page.locator("#mainTable tbody tr")).toHaveCount(1);
+    await expect(page.locator("#mainTable tbody tr[data-k]")).toHaveCount(1);
     await page.locator("#tab-journaled").click();
     await expect(page.locator("#tab-journaled")).toHaveAttribute("aria-selected", "true");
     await expect(page).toHaveURL(/view=journaled/);
-    await expect(page.locator("#mainTable tbody tr")).toHaveCount(1);
+    await expect(page.locator("#mainTable tbody tr[data-k]")).toHaveCount(1);
     await page.locator("#tab-live").click();
     await expect(page).not.toHaveURL(/view=/);
     await expect(page.locator("#tab-taken")).toHaveCount(0);
@@ -24,7 +24,7 @@ test.describe("tabs", () => {
     await seedTrade(app, { id: "ALGO|closed" }, "closed");
     await openApp(page, { hash: "#view=journaled" });
     await expect(page.locator("#tab-journaled")).toHaveAttribute("aria-selected", "true");
-    await expect(page.locator("#mainTable tbody tr")).toHaveCount(1);
+    await expect(page.locator("#mainTable tbody tr[data-k]")).toHaveCount(1);
   });
 
   test("Live shows only what can still be entered, an older setup moves to Journaled", async ({ page, app }) => {
@@ -79,7 +79,7 @@ test.describe("journaled filters", () => {
     await openApp(page, { hash: "#view=journaled" });
     await expect(page.locator("#viewTotals")).toContainText(/2 trades\s+2 wins\s+0 losses/);
     await page.locator("#fSearch").fill("btc");
-    await expect(page.locator("#mainTable tbody tr")).toHaveCount(1);
+    await expect(page.locator("#mainTable tbody tr[data-k]")).toHaveCount(1);
     await expect(page).toHaveURL(/q=btc/);
     await page.locator("#fSearch").fill("");
     await page.locator("#fCoin").selectOption("ALGO");
@@ -124,7 +124,7 @@ test.describe("clipboard", () => {
 
   test("the row copy icon copies the trade", async ({ page }) => {
     await openApp(page, { start: true });
-    const row = page.locator("#mainTable tbody tr").first();
+    const row = page.locator("#mainTable tbody tr[data-k]").first();
     await row.hover();
     await row.locator('[data-action="copytrade"]').click();
     expect(await page.evaluate(() => navigator.clipboard.readText())).toContain("ALGO LONG");

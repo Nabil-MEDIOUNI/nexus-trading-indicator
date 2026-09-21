@@ -72,7 +72,7 @@ test.describe("with a working bridge", () => {
 
   test("the row icon draws too, and the D key", async ({ page, app }) => {
     await openApp(page, { start: true });
-    const row = page.locator("#mainTable tbody tr").first();
+    const row = page.locator("#mainTable tbody tr[data-k]").first();
     await row.hover();
     await row.locator('[data-action="tv"]').click();
     await expect(page.locator("#announcer")).toContainText("Drawn on TradingView");

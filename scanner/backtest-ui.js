@@ -23,8 +23,10 @@ BT_FIELDS.forEach((id) => $(id).addEventListener("input", () => {
   try { localStorage.setItem(BT_KEY, JSON.stringify(Object.fromEntries(BT_FIELDS.map((k) => [k, $(k).value])))); } catch (e) { /* storage blocked */ }
 }));
 
+const btGroup = dayGroups("bt", () => renderBtTable());
 const btTable = makeTable($("btTable"), tradeColumns(), {
   caption: "Backtest trades",
+  group: btGroup,
   onSort: (id) => { const c = tradeColumns().find((x) => x.id === id); if (!c || !c.sort) return; Object.assign(btSort, btSort.id === id ? { dir: -btSort.dir } : { id, dir: id === "coin" ? 1 : -1 }); renderBtTable(); },
   onRow: (k) => { const r = btRows.find((x) => x.key === k); if (r) openDetail(r); },
   onAction: (a, k, el) => {
@@ -33,7 +35,10 @@ const btTable = makeTable($("btTable"), tradeColumns(), {
     else if (a === "tv") drawOnTradingView(r, el);
   },
 });
-function renderBtTable() { btTable.render(btRows, { sort: btSort, empty: "Run a backtest to see trades here.", now: Date.now(), selectedKey: detailRow && detailRow.key, dim: (r) => r.skipped }); }
+function renderBtTable() {
+  const grouped = btSort.id === "time" && btRows.length > 0;
+  btTable.render(btRows, { sort: btSort, empty: "Run a backtest to see trades here.", now: Date.now(), selectedKey: detailRow && detailRow.key, dim: (r) => r.skipped, grouped, groupStats: grouped ? dayStats(btRows, btGroup) : null });
+}
 
 // One A+ loss ends the day and the 1% daily cap ends it too, per New York day. Later setups that day are marked skipped.
 function applyDailyRiskGate(rows, accountSize) {

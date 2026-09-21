@@ -99,7 +99,8 @@ const EMPTY = {
 };
 
 // ---------------------------------------------------------------- tables
-const tradeTable = makeTable($("mainTable"), tradeColumns(), { caption: "Trades", onSort: (id) => sortBy(id), onRow: (k) => openKey(k), onAction: (a, k, el) => rowAction(a, k, el) });
+const listGroup = dayGroups(() => liveView, () => renderList());
+const tradeTable = makeTable($("mainTable"), tradeColumns(), { caption: "Trades", group: listGroup, onSort: (id) => sortBy(id), onRow: (k) => openKey(k), onAction: (a, k, el) => rowAction(a, k, el) });
 function sortBy(id) {
   const s = sortByView[liveView]; if (!s) return;
   sortByView[liveView] = s.id === id ? { id, dir: -s.dir } : { id, dir: id === "coin" ? 1 : -1 };
@@ -163,7 +164,14 @@ function renderList() {
   // Only the first page is drawn: a journal of hundreds of trades would make every tab switch and sort slow. Totals still count them all.
   let shown = rows;
   if (rows.length > viewState.shown) shown = sortRowsFor(rows, sortByView[liveView]).slice(0, viewState.shown);
-  tradeTable.render(shown, { selectedKey: sel, sort: sortByView[liveView], empty, loading, now });
+  // Day headers show when the list is sorted by time. Live has one day most of the time, so it only shows them when two days appear.
+  const sortNow = sortByView[liveView], byTime = !sortNow || sortNow.id === "time", days = new Set(rows.map((r) => dayKeyOf(confirmedAt(r))));
+  const grouped = byTime && (liveView === "journaled" || days.size > 1);
+  const note = $("groupNote"), sortCol = !byTime && tradeColumns().find((c) => c.id === sortNow.id);
+  const noteText = sortCol && days.size > 1 ? `Days are not shown while the table is sorted by ${sortCol.label.toLowerCase()}. Sort by time to group the trades by day.` : "";
+  if (note.hidden === !!noteText) note.hidden = !noteText;
+  setText(note, noteText);
+  tradeTable.render(shown, { selectedKey: sel, sort: sortNow, empty, loading, now, grouped, groupStats: grouped ? dayStats(rows, listGroup) : null });
   renderMore(rows.length, shown.length);
   syncWatch();
   const entries = Object.values(journalById);

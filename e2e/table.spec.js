@@ -66,7 +66,7 @@ test("the whole row shows the pointer and the hover color, in every table", asyn
   await openApp(page, { start: true });
   for (const view of ["live", "journaled"]) {
     await page.locator(`#tab-${view}`).click();
-    const row = page.locator("#mainTable tbody tr").first();
+    const row = page.locator("#mainTable tbody tr[data-k]").first();
     for (const i of [1, 4, 6]) {
       const td = row.locator("td").nth(i);
       if (!(await td.isVisible())) continue;
@@ -83,7 +83,7 @@ test("the whole row shows the pointer and the hover color, in every table", asyn
 test("clicking anywhere on a row opens the trade (padding included)", async ({ page, app }) => {
   await seed(app);
   await openApp(page, { hash: "#view=journaled" });
-  const box = await page.locator("#mainTable tbody tr td").nth(3).boundingBox();
+  const box = await page.locator("#mainTable tbody tr[data-k] td").nth(3).boundingBox();
   await page.mouse.click(box.x + 3, box.y + 3);
   await expect(page.locator("#drawer")).toBeVisible();
 });

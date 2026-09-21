@@ -24,7 +24,7 @@ test.describe("backtest", () => {
     await run(page);
     await expect(page.locator("#summary")).toContainText("setups");
     await expect(page.locator("#status")).toContainText("net of the 0.05% fee");
-    const rows = page.locator("#btTable tbody tr:not(.empty)");
+    const rows = page.locator("#btTable tbody tr[data-k]");
     expect(await rows.count()).toBeGreaterThan(0);
     const cells = await rows.first().locator("td.num").allInnerTexts();
     const [entry, stop, target] = cells.slice(0, 3).map(parseFloat);
@@ -74,7 +74,7 @@ test.describe("backtest", () => {
     await page.locator("#tabBacktestBtn").click();
     await run(page);
     const skipped = await page.evaluate(() => btRows.filter((r) => r.skipped).length);
-    const shown = await page.locator("#btTable tbody tr:not(.empty)").count();
+    const shown = await page.locator("#btTable tbody tr[data-k]").count();
     expect(shown).toBe(await page.evaluate(() => btRows.length));
     expect(skipped).toBeGreaterThanOrEqual(0);
   });

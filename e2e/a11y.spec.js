@@ -98,7 +98,7 @@ test.describe("what axe cannot see", () => {
     await expect(page.locator("#mainTable tbody .side").first()).toContainText("Long");
     expect(await page.locator("#mainTable tbody .side svg").count()).toBeGreaterThan(0);
     await page.locator("#tab-journaled").click();
-    await expect(page.locator("#mainTable tbody tr").first()).toContainText(/Win/);
+    await expect(page.locator("#mainTable tbody tr[data-k]").first()).toContainText(/Win/);
   });
 
   test.describe("reduced motion", () => {
