@@ -5,7 +5,8 @@ const barsByCoinTf = {};          // `${coin}|${tf}` -> candles, shared with the
 const lastResults = new Map();    // coin -> last good scan result. A coin that fails one tick keeps its old result.
 let liveTimer = null, liveBusy = false, nextTickAt = 0, lastCheckAt = 0, lastScanSig = "";
 let liveView = "live", detailRow = null, chartTf = "15m";
-const viewState = { jSearch: "", jOutcome: "", jCoin: "" };
+const PAGE = 50;
+const viewState = { shown: PAGE, jSearch: "", jOutcome: "", jCoin: "" };
 const VIEWS = ["live", "journaled"];
 const sortByView = { live: { id: "time", dir: -1 }, journaled: { id: "time", dir: -1 } };
 window.__stats = { ticks: 0, keyChanges: 0, firstScanMs: null, lastTickMs: null };
@@ -49,13 +50,19 @@ function berlinMidnight(now) {
 // One state per trade, from closed 5m candles (see outcome.js). The table, the panel, the chart and the settling all read it.
 const MS5_UI = 300000;
 const livePrice = new Map(); // coin -> latest trade price from the socket. It only adds a hint, it never decides a result.
+const closedFiveCache = new Map(); // coin -> { stamp, src, bars }, valid for one second and one candle array
 function closedFive(coin, now) {
-  return withLive(barsByCoinTf[coin + "|5m"] || [], coin, "5m").filter((b) => b.time + MS5_UI <= now);
+  const src = barsByCoinTf[coin + "|5m"], stamp = Math.floor(now / 1000), hit = closedFiveCache.get(coin);
+  if (hit && hit.stamp === stamp && hit.src === src) return hit.bars;
+  const bars = withLive(src || [], coin, "5m").filter((b) => b.time + MS5_UI <= now);
+  closedFiveCache.set(coin, { stamp, src, bars });
+  return bars;
 }
 function resolveRow(r, now) {
   if (!r || r.backtest || r.pending || ![r.entry, r.stop, r.target].every(Number.isFinite)) return r;
   now = now || Date.now();
   const je = journalById[r.key], saved = !!je && je.status === "closed";
+  if (saved && r.resolvedTime != null) return r; // the result and its candle are both saved
   const trade = { dir: r.dir, entry: r.entry, stop: r.stop, target: r.target, entryAt: confirmedAt(r) };
   const lp = livePrice.get(r.coin), st = NexusOutcome.tradeState(trade, closedFive(r.coin, now), now, saved || !lp ? null : { price: lp.price });
   if (saved) { // the saved result stays. Candles only fill in where the marker goes, and only when they agree with it.
@@ -153,11 +160,32 @@ function renderList() {
   const loading = scanning && lastResults.size === 0 && liveView === "live";
   const empty = !liveTimer && !lastResults.size && liveView === "live" ? "Press Start to scan the 15 coins. Valid setups appear here, with one alert for each." : EMPTY[liveView];
   const sel = detailRow && detailRow.key;
-  tradeTable.render(rows, { selectedKey: sel, sort: sortByView[liveView], empty, loading, now });
+  // Only the first page is drawn: a journal of hundreds of trades would make every tab switch and sort slow. Totals still count them all.
+  let shown = rows;
+  if (rows.length > viewState.shown) shown = sortRowsFor(rows, sortByView[liveView]).slice(0, viewState.shown);
+  tradeTable.render(shown, { selectedKey: sel, sort: sortByView[liveView], empty, loading, now });
+  renderMore(rows.length, shown.length);
   syncWatch();
   const entries = Object.values(journalById);
   const counts = { live: rowsFor("live", now).length, journaled: rowsFor("journaled", now).length };
   document.querySelectorAll("[data-count]").forEach((el) => setText(el, counts[el.dataset.count] ? String(counts[el.dataset.count]) : ""));
+}
+
+function sortRowsFor(rows, sort) {
+  const c = sort && tradeColumns().find((x) => x.id === sort.id);
+  if (!c || !c.sort) return rows;
+  return rows.slice().sort((a, b) => { const x = c.sort(a), y = c.sort(b); return sort.dir * (typeof x === "string" ? x.localeCompare(y) : (x > y) - (x < y)); });
+}
+function renderMore(total, shown) {
+  let wrap = $("moreWrap");
+  if (!wrap) {
+    $("mainTable").parentElement.insertAdjacentHTML("afterend", '<div class="more" id="moreWrap" hidden><span id="moreNote"></span><button class="btn" id="showMoreBtn" type="button">Show more</button></div>');
+    wrap = $("moreWrap");
+    $("showMoreBtn").addEventListener("click", () => { viewState.shown += PAGE; renderList(); });
+  }
+  const more = total > shown;
+  if (wrap.hidden === more) wrap.hidden = !more;
+  if (more) { setText($("moreNote"), `Showing ${shown} of ${total} trades`); setText($("showMoreBtn"), `Show ${Math.min(PAGE, total - shown)} more`); }
 }
 
 // The killzone clock: three cards, no trades in them.
@@ -418,7 +446,7 @@ function renderAutopsy(r) {
     if (!autopsyTried.has(key)) { autopsyTried.add(key); loadMissingCandles(r, "5m", true); }
     return say(candleLoads.has(key) ? "Loading candles…" : "Not enough candles");
   }
-  const a = NexusAutopsy.analyzeTrade({ dir: r.dir, entry: r.entry, stop: r.stop, target: r.target, entryTime: r.entryTime != null ? r.entryTime : r.time }, bars, Date.now());
+  const a = NexusAutopsy.analyzeTrade({ dir: r.dir, entry: r.entry, stop: r.stop, target: r.target, entryAt: confirmedAt(r) }, bars, Date.now());
   if (!a.enough) return say(a.reason);
   const item = (k, v) => `<div><dt>${k}</dt><dd>${esc(v)}</dd></div>`;
   const result = a.exit === "stop" ? `Stop after ${a.minutesToResolution} min` : a.exit === "target" ? `Target after ${a.minutesToResolution} min` : a.exit === "day end" ? "Day end" : `Running ${a.minutesToResolution} min`;
@@ -488,6 +516,7 @@ function afterJournalChange(key, deleted) {
 // ---------------------------------------------------------------- events
 function setView(v, push) {
   if (!VIEWS.includes(v)) v = "live";
+  if (v !== liveView) viewState.shown = PAGE;
   liveView = v;
   document.querySelectorAll("#viewTabs button").forEach((x) => { const on = x.dataset.view === v; x.setAttribute("aria-selected", String(on)); x.tabIndex = on ? 0 : -1; if (on) $("viewPanel").setAttribute("aria-labelledby", x.id); });
   renderList();
@@ -501,6 +530,7 @@ $("viewTabs").addEventListener("keydown", (e) => {
 });
 $("viewTools").addEventListener("input", (e) => {
   const id = e.target.id;
+  viewState.shown = PAGE;
   if (id === "fSearch") viewState.jSearch = e.target.value; else if (id === "fOutcome") viewState.jOutcome = e.target.value; else if (id === "fCoin") viewState.jCoin = e.target.value;
   renderList(); writeHash("replace");
 });

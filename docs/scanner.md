@@ -101,7 +101,7 @@ Clicking a row opens a right-hand panel: entry, stop and take profit with copy b
 | `scanner/test/` | Unit tests (`*.test.js`) and `test_server.py`, with saved candles in `fixtures/` |
 | `e2e/` | Browser tests. Each test starts its own server with a temporary journal |
 
-Tests: `npm run test:scanner` (177 unit tests), `npm run test:server` (55), `npm run test:e2e` (169 browser tests), `npm run lint`.
+Tests: `npm run test:scanner` (202 unit tests), `npm run test:server` (77), `npm run test:e2e` (195 browser tests), `npm run lint`.
 
 ---
 
@@ -275,6 +275,14 @@ The first design used a CHoCH on 1H, 4H or Daily to create an order block, an FV
 - Questions from the edge research: is "Daily bias" the Daily swing, the previous day close, or the trader's own reading of the story? Which levels exactly count as "important" (equal highs, previous week, 4H order block)? Without order blocks, is the "retracement zone" the 0.5 of the leg, a fair value gap, or something else? Is the "first realistic target" the nearest level or a fixed R? Does the trader use limit orders (maker fee)?
 
 ---
+
+### Trade state, page state and journal rules (2026-09-21)
+
+- **One trade state.** A trade stood as "stop hit" in the table while the chart still drew it running. Causes found: a live price or a forming candle could set a result that was never saved (and was lost on reload), the chart box always ran to the right edge, a saved result had no candle time so no marker was drawn, and for a 15m setup the 5m candles inside the confirmation candle (before the entry) were counted. Now `tradeState` in `outcome.js` is the only rule: waiting, running, stop, target, day end or unknown. Only closed 5m candles that open at or after the entry decide, a candle that contains the entry moment is ignored, and the stop counts first. The live price only adds an "at the stop now" hint. A saved result keeps `resolvedTime`, the chart box ends on that candle and the marker sits on it in every timeframe.
+- **Page state.** `app-state.js` reads and writes the address bar: tab, list, journal filters, sort of each list, open trade and chart timeframe. Tabs, lists and a newly opened trade add a history entry so Back and Forward work, filters and sorting replace it. Invalid values fall back to the default. The chart timeframe, the chart zoom (stored by candle time), the backtest form and the settings are remembered on this computer.
+- **Journal rules (server).** A save is atomic and one at a time. An automatic save is only ever a first save, so a repeat, a race, a trade you took, a closed trade or a trade you deleted is left alone. Deleting adds the id to `dismissed.json`, and `POST /api/journal/restore` brings a detection back. A result you set by hand (`manualOverride`) is never overwritten by the settling. A broken `journal.json` is kept aside as `journal.corrupt-*` and restored from `journal.json.bak`. Bad prices, a coin name that is not letters and digits, and an entry time in the future are refused.
+- **Checks.** `tools/audit_rules.js` tests all 5731 setups of the 700 day backtest against 14 rules (killzone, confirmation candle inside it, 1.5R, fee cap, sides, no overnight, one trade per coin killzone and direction, unique keys): all pass, and 974 coin-days had two or more trades. `tools/verify_candles.js` compares the app's candles with Kraken: 9 series (BTC, ETH, ALGO at 5m, 15m, 1h) match exactly, aligned, no gaps or duplicates. The killzone cards agree with the engine on every day of 2026 (the card was wrong on 8 March, when New York skips 2 o'clock).
+- **Speed** (`tools/perf_profile.js`, 500 entry journal, Edge): the Journaled list draws 50 rows and pages the rest, a list render went from 77 ms to 15 ms, a tab switch from 431 ms to 61 ms median (Journaled 94 ms), the load long tasks from 648 ms to 149 ms, a live candle message reaches the canvas in 2.4 ms and a chart redraw takes 1 ms. The engine scan of 15 coins still runs on the main thread (single blocks up to about 100 ms, 250 ms before); a Web Worker would remove that.
 
 ### Performance and first paint
 

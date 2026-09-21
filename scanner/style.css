@@ -462,3 +462,6 @@ html[data-view="journaled"] #viewPanel .toolbar { display: flex !important; min-
 main:focus, main:focus-visible, section:focus, .tbl-wrap:focus, .tbl-wrap:focus-visible, dialog:focus, dialog:focus-visible, .drawer-body:focus-visible, .trades tbody tr:focus, .trades tbody tr:focus-visible { outline: none; }
 .tbl-wrap { overflow-x: auto; }
 @media (min-width: 1000px) { .tbl-wrap { overflow-x: visible; } }
+
+.more { display: flex; align-items: center; justify-content: center; gap: 16px; padding: 16px 0 4px; color: var(--ink2); font-size: var(--text-sm); }
+.more[hidden] { display: none; }

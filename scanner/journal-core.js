@@ -84,7 +84,8 @@
   }
 
   // The calendar day in Berlin, the clock the trader reads the table in.
-  const berlinDayOf = (ms) => new Intl.DateTimeFormat("en-CA", { timeZone: "Europe/Berlin", year: "numeric", month: "2-digit", day: "2-digit" }).format(ms);
+  const BERLIN_DAY = new Intl.DateTimeFormat("en-CA", { timeZone: "Europe/Berlin", year: "numeric", month: "2-digit", day: "2-digit" }); // built once, it is slow to create
+  const berlinDayOf = (ms) => BERLIN_DAY.format(ms);
 
   // Trades of the same coin on the same Berlin day, numbered by time, so two trades never look alike.
   // rows: anything with key and coin. atMs(row) gives its entry time. Returns Map key -> { n, total }.
