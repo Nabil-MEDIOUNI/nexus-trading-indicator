@@ -532,7 +532,7 @@ dialog.dlg.dlg-wide { max-width: 760px; }
 .dlg-sec > .field + .field { margin-top: 12px; }
 .form-grid.three { grid-template-columns: repeat(3, 1fr); }
 .form-grid { gap: 16px; margin-top: 0; }
-.help { margin: 6px 0 0; color: var(--ink2); font-size: var(--text-sm); max-width: 62ch; }
+.help:not(dialog) { margin: 6px 0 0; color: var(--ink2); font-size: var(--text-sm); max-width: 62ch; }
 .bullets { margin: 8px 0 0; padding-left: 20px; list-style: disc; color: var(--ink2); font-size: var(--text-sm); }
 .bullets li { margin: 4px 0; padding-left: 4px; max-width: 62ch; }
 .bullets li::marker { color: var(--ink3); }
