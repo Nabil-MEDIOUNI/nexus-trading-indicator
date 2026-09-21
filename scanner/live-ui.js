@@ -96,7 +96,7 @@ const tradeTable = makeTable($("mainTable"), tradeColumns(), { caption: "Trades"
 function sortBy(id) {
   const s = sortByView[liveView]; if (!s) return;
   sortByView[liveView] = s.id === id ? { id, dir: -s.dir } : { id, dir: id === "coin" ? 1 : -1 };
-  renderList();
+  renderList(); writeHash("replace");
 }
 function openKey(key) { const r = findRow(key); if (r) openDetail(r); }
 function rowAction(act, key, el) {
@@ -453,7 +453,12 @@ function openDetail(r) {
 }
 // The dialog gives focus back to the element that opened it and Escape closes it, this runs after either.
 function closeDetail() { const dlg = $("drawer"); if (dlg.open) dlg.close(); else afterDetailClosed(); }
-function afterDetailClosed() { detailRow = null; writeHash(); feed.setChart(null, chartTf); renderFeedState(); renderList(); }
+function afterDetailClosed() {
+  const opened = !applying && history.state && history.state.trade;
+  detailRow = null; feed.setChart(null, chartTf); renderFeedState(); renderList();
+  if (opened) history.back(); // the entry that opening the trade added goes away, so Back never reopens a closed panel
+  else writeHash("replace");
+}
 $("drawer").addEventListener("close", afterDetailClosed);
 $("drawer").addEventListener("click", (e) => { if (e.target === $("drawer")) closeDetail(); });
 function refreshDetail() {
@@ -497,7 +502,7 @@ $("viewTabs").addEventListener("keydown", (e) => {
 $("viewTools").addEventListener("input", (e) => {
   const id = e.target.id;
   if (id === "fSearch") viewState.jSearch = e.target.value; else if (id === "fOutcome") viewState.jOutcome = e.target.value; else if (id === "fCoin") viewState.jCoin = e.target.value;
-  renderList(); writeHash();
+  renderList(); writeHash("replace");
 });
 $("viewTools").addEventListener("click", (e) => { if (e.target.closest("#exportBtn")) exportJournal(); else if (e.target.closest("#addTradeBtn")) openAddDialog(); });
 $("detailCloseBtn").addEventListener("click", closeDetail);
@@ -507,8 +512,8 @@ $("detailDeleteBtn").addEventListener("click", () => detailRow && openDelete(det
 $("chartReset").addEventListener("click", () => chart.reset());
 $("chartFit").addEventListener("click", () => chart.fitPrice());
 function setChartTf(tf, focus) {
-  chartTf = tf; writeHash();
-  document.querySelectorAll("#tfTabs button.tf").forEach((x) => { const on = x.dataset.tf === tf; x.setAttribute("aria-selected", String(on)); x.tabIndex = on ? 0 : -1; if (on && focus) x.focus(); });
+  chartTf = tf; writeHash("replace"); paintTfTabs();
+  if (focus) { const b = document.querySelector(`#tfTabs button.tf[data-tf="${tf}"]`); if (b) b.focus(); }
   drawChart();
 }
 $("tfTabs").addEventListener("click", (e) => { const b = e.target.closest("button.tf"); if (b) setChartTf(b.dataset.tf); });
@@ -614,6 +619,7 @@ async function liveTick() {
     window.__stats.ticks++; window.__stats.lastTickMs = Math.round(performance.now() - t0); if (window.__stats.firstScanMs == null) window.__stats.firstScanMs = window.__stats.lastTickMs;
     scanning = false;
     if (changed) { updateRiskBudget(); renderAll(); refreshDetail(); restoreTradeFromHash(); }
+    if (hashTrade && lastResults.size) dropStaleTrade(); // the first scan is in and the trade in the address is not there
     else renderStrip();
     if (liveTimer) { setStartState("running"); $("nextCheck").hidden = false; }
     setLive(failed.length ? "warn" : "on", `Live, checked ${berlinFmt(lastCheckAt, { hour: "2-digit", minute: "2-digit", second: "2-digit" })}, ${WATCHLIST.length - failed.length} of ${WATCHLIST.length} coins` + (failed.length ? ` (${failed.join(", ")} kept old data)` : ""));
@@ -645,29 +651,68 @@ function alertValidSetups(rows) {
   }
 }
 
-// The address bar mirrors the state, so a refresh or a shared link comes back to the same view, trade and chart timeframe.
-function writeHash() {
-  const p = new URLSearchParams();
-  if (!$("backtestTab").hidden) p.set("tab", "backtest");
-  if (liveView !== "live") p.set("view", liveView);
-  if (liveView === "journaled") { if (viewState.jSearch) p.set("q", viewState.jSearch); if (viewState.jOutcome) p.set("outcome", viewState.jOutcome); if (viewState.jCoin) p.set("coin", viewState.jCoin); }
-  if (detailRow) { p.set("trade", detailRow.key); if (chartTf !== "15m") p.set("tf", chartTf); }
-  const h = p.toString() ? "#" + p.toString() : "";
-  if (location.hash !== h) history.replaceState(null, "", location.pathname + location.search + h);
+// ---------------------------------------------------------------- page state (see app-state.js)
+// The address bar is the single source of truth: tab, list, filters, sort, open trade and chart timeframe. Changes that Back should
+// return to (tab, list, a trade opened) push a history entry, filter typing and sorting replace it. Back and Forward re-apply it.
+const SORT_IDS = tradeColumns().filter((c) => c.sort).map((c) => c.id);
+const TF_KEY = "nexusChartTf";
+let lastState = null, applying = false, hashTrade = null;
+function stateNow() {
+  return {
+    tab: $("backtestTab").hidden ? "live" : "backtest", view: liveView, q: viewState.jSearch, outcome: viewState.jOutcome, coin: viewState.jCoin,
+    trade: detailRow && !detailRow.backtest ? detailRow.key : "", tf: chartTf, sl: NexusState.formatSort(sortByView.live), sj: NexusState.formatSort(sortByView.journaled),
+  };
 }
-let hashTrade = null;
+function writeHash(kind) {
+  if (applying) return;
+  const st = stateNow(), h = NexusState.serialize(st), k = kind || NexusState.navKind(lastState, st);
+  lastState = st;
+  try { localStorage.setItem(TF_KEY, chartTf); } catch (e) { /* storage blocked */ }
+  if (location.hash === h || (!location.hash && !h)) return;
+  const url = location.pathname + location.search + h;
+  if (k === "push") history.pushState({ nx: 1, trade: !!st.trade }, "", url); else history.replaceState(history.state, "", url);
+}
+function paintTfTabs() {
+  document.querySelectorAll("#tfTabs button.tf").forEach((x) => { const on = x.dataset.tf === chartTf; x.setAttribute("aria-selected", String(on)); x.tabIndex = on ? 0 : -1; });
+}
+// Make the filter controls show the state (they are only in the page while the Journaled list is open).
+function syncFilterControls() {
+  const f = { fSearch: viewState.jSearch, fOutcome: viewState.jOutcome, fCoin: viewState.jCoin };
+  for (const [id, v] of Object.entries(f)) { const el = $(id); if (el && el.value !== v) el.value = v; }
+}
+// Put the page in the state of the address bar. Used at start and for Back and Forward. Nothing is written back while it runs.
 function readHash() {
-  const p = new URLSearchParams(location.hash.slice(1));
-  viewState.jSearch = p.get("q") || ""; viewState.jOutcome = p.get("outcome") || ""; viewState.jCoin = p.get("coin") || "";
-  if (VIEWS.includes(p.get("view"))) setView(p.get("view"), false);
-  if (["5m", "15m", "1h", "4h", "1d"].includes(p.get("tf"))) { chartTf = p.get("tf"); document.querySelectorAll("#tfTabs button.tf").forEach((x) => { const on = x.dataset.tf === chartTf; x.setAttribute("aria-selected", String(on)); x.tabIndex = on ? 0 : -1; }); }
-  hashTrade = p.get("trade");
+  const st = NexusState.parseHash(location.hash, { coins: WATCHLIST, sortIds: SORT_IDS });
+  applying = true;
+  try {
+    viewState.jSearch = st.q; viewState.jOutcome = st.outcome; viewState.jCoin = st.coin;
+    sortByView.live = NexusState.parseSort(st.sl); sortByView.journaled = NexusState.parseSort(st.sj);
+    let saved = null; try { saved = localStorage.getItem(TF_KEY); } catch (e) { /* storage blocked */ }
+    const hasTf = new URLSearchParams(location.hash.slice(1)).has("tf");
+    chartTf = hasTf ? st.tf : NexusState.TFS.includes(saved) ? saved : st.tf;
+    paintTfTabs();
+    if (typeof showTab === "function") showTab(st.tab, false);
+    setView(st.view, false);
+    toolsView = ""; renderTools(); syncFilterControls(); // the list controls are built again from the state
+    hashTrade = st.trade || null;
+    if (!st.trade && detailRow) { const dlg = $("drawer"); if (dlg.open) dlg.close(); else afterDetailClosed(); }
+    else if (st.trade && detailRow && detailRow.key !== st.trade) hashTrade = st.trade;
+    restoreTradeFromHash();
+  } finally { applying = false; }
+  lastState = stateNow();
 }
 function restoreTradeFromHash() {
   if (!hashTrade) return;
+  if (detailRow && detailRow.key === hashTrade) { hashTrade = null; return; }
   const r = findRow(hashTrade);
   if (r) { hashTrade = null; openDetail(r); }
 }
+// A trade in the address that does not exist (any more) is dropped once the journal and the first scan had their chance to show it.
+function dropStaleTrade() {
+  if (!hashTrade) return;
+  hashTrade = null; writeHash("replace");
+}
+window.addEventListener("popstate", () => readHash());
 
 function notify(title, body) {
   if (window.Notification && Notification.permission === "granted") new Notification(title, { body });

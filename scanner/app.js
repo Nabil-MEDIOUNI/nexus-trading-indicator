@@ -62,7 +62,6 @@ if (window.__asof) { const c = new URLSearchParams(location.search).get("coins")
 function firstRender() {
   updateRiskBudget();
   readHash();
-  if (new URLSearchParams(location.hash.slice(1)).get("tab") === "backtest") showTab("backtest", false);
   renderAll();
   renderBtTable();
   restoreTradeFromHash();
@@ -75,6 +74,8 @@ function firstRender() {
   firstRender();
   await Promise.all([loadJournal(), loadTvDrawings()]);
   updateRiskBudget(); renderAll(); restoreTradeFromHash(); // rows update in place by key, so an unchanged journal touches no DOM
+  let scanWillRun = false; try { scanWillRun = localStorage.getItem("nexusLiveRunning") === "1"; } catch (e) { /* storage blocked */ }
+  if (hashTrade && !scanWillRun) dropStaleTrade(); // a trade in the address that nothing shows any more
 
   // Auto-journal detections on startup (silent, no UI)
   try {

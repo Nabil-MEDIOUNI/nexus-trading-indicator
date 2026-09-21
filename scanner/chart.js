@@ -68,7 +68,7 @@ class CandleChart {
     const sig = [vk, row && row.entry, row && row.stop, row && row.target, row && row.outcome, row && row.resolvedTime, row && row.endAt, row && row.touching, nb.length, last && last.time, last && last.close].join("|");
     if (sig === this.sig && this.w === this.wrap.clientWidth) return;
     if (vk === this.vk && this.view && this.bars.length && nb.length) this.remap(this.bars, nb);
-    else if (vk !== this.vk) { const s = this.views.get(vk); this.view = s ? s.view : null; this.yv = s ? s.yv : null; }
+    else if (vk !== this.vk) { const s = this.views.get(vk) || this.restoreView(vk, nb); this.view = s ? s.view : null; this.yv = s ? s.yv : null; }
     this.vk = vk; this.sig = sig; this.bars = nb; this.row = row; this.tf = tf; this.msg = "";
     this.schedule();
   }
@@ -79,7 +79,35 @@ class CandleChart {
     if (!(shift >= 0 && newBars[shift].time === t0)) { const j = findBarIdxByTime(oldBars, newBars[0].time); shift = j >= 0 && oldBars[j].time === newBars[0].time ? -j : 0; }
     this.view = { from: this.view.from + shift, to: this.view.to + shift };
   }
-  save() { if (this.vk && this.view) this.views.set(this.vk, { view: this.view, yv: this.yv }); }
+  save() {
+    if (!this.vk || !this.view) return;
+    this.views.set(this.vk, { view: this.view, yv: this.yv });
+    clearTimeout(this.saveTimer);
+    this.saveTimer = setTimeout(() => this.persistViews(), 500);
+  }
+  // Zoom is stored by candle time, so it still fits after a reload when the candle window has moved.
+  persistViews() {
+    try {
+      if (!this.bars.length || !this.vk) return;
+      const iv = this.bars.length > 1 ? this.bars[1].time - this.bars[0].time : 0, t0 = this.bars[0].time, v = this.views.get(this.vk);
+      if (!iv || !v) return;
+      const all = JSON.parse(localStorage.getItem("nexusChartViews") || "{}");
+      delete all[this.vk];
+      all[this.vk] = { f: t0 + v.view.from * iv, t: t0 + v.view.to * iv, yv: v.yv || null };
+      const keys = Object.keys(all); while (keys.length > 30) delete all[keys.shift()];
+      localStorage.setItem("nexusChartViews", JSON.stringify(all));
+    } catch (e) { /* storage blocked or full, the zoom is just not remembered */ }
+  }
+  restoreView(vk, bars) {
+    try {
+      const a = JSON.parse(localStorage.getItem("nexusChartViews") || "{}")[vk];
+      if (!a || !bars.length || bars.length < 2) return null;
+      const iv = bars[1].time - bars[0].time, t0 = bars[0].time;
+      const from = (a.f - t0) / iv, to = (a.t - t0) / iv;
+      if (!Number.isFinite(from) || !Number.isFinite(to) || to - from < 6 || to < 0 || from > bars.length) return null;
+      return { view: { from, to }, yv: a.yv && Number.isFinite(a.yv.lo) && Number.isFinite(a.yv.hi) ? a.yv : null };
+    } catch (e) { return null; }
+  }
   reset() { this.view = null; this.yv = null; if (this.vk) this.views.delete(this.vk); this.schedule(); }
   fitPrice() { this.yv = null; this.save(); this.schedule(); }
   showMessage(text) { this.msg = text; this.sig = ""; this.bars = []; this.schedule(); }

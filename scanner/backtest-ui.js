@@ -13,6 +13,16 @@ for (const k of Object.keys(KRAKEN_PAIRS)) {
   $("symbol").appendChild(opt);
 }
 
+// The form values are remembered on this computer, so a reload or a visit to another tab finds the run the way you left it.
+const BT_KEY = "nexusBacktest", BT_FIELDS = ["symbol", "daysBack", "btAccountSize", "btRiskPctA", "btRiskPctAPlus"];
+try {
+  const saved = JSON.parse(localStorage.getItem(BT_KEY) || "{}");
+  for (const id of BT_FIELDS) if (saved[id] != null && (id !== "symbol" || KRAKEN_PAIRS[saved[id]])) $(id).value = saved[id];
+} catch (e) { /* storage blocked */ }
+BT_FIELDS.forEach((id) => $(id).addEventListener("input", () => {
+  try { localStorage.setItem(BT_KEY, JSON.stringify(Object.fromEntries(BT_FIELDS.map((k) => [k, $(k).value])))); } catch (e) { /* storage blocked */ }
+}));
+
 const btTable = makeTable($("btTable"), tradeColumns(), {
   caption: "Backtest trades",
   onSort: (id) => { const c = tradeColumns().find((x) => x.id === id); if (!c || !c.sort) return; Object.assign(btSort, btSort.id === id ? { dir: -btSort.dir } : { id, dir: id === "coin" ? 1 : -1 }); renderBtTable(); },
