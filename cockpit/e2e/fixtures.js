@@ -2,7 +2,7 @@
 //  - app: a fresh Python server per test with its own temporary journal folder (the real journal is never touched)
 //  - the page answers /api/kraken from saved candles (cockpit/tests/fixtures) and never reaches the real Kraken
 //  - a quiet fake Kraken WebSocket is installed on every page, tests can drive it with the socket fixture
-//  - openApp() replays 2026-09-19 08:31 UTC, one minute after the ALGO London setup confirmed
+//  - openApp() replays 2026-09-19 08:31 UTC on the saved ALGO candles
 const { test: base, expect } = require("@playwright/test");
 const { AxeBuilder } = require("@axe-core/playwright");
 const { spawn, spawnSync } = require("child_process");
@@ -31,13 +31,9 @@ function freePort() {
 async function startServer(env) {
   const port = await freePort();
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), "nexus-e2e-"));
-  // The interface tests run on the saved ALGO day, which holds a killzone sweep setup (the live style until engine 2026-09-25-a).
-  // They test the lists, the panel, the chart and the dialogs, not the rule, so their server approves the sweep style, the same way
-  // the trader's approval file works. Tests of the killzone system itself pass NEXUS_E2E_SYSTEM: "1" and run the live default.
-  if (!(env && env.NEXUS_E2E_SYSTEM === "1")) fs.writeFileSync(path.join(dir, "approved-settings.json"), JSON.stringify({ options: {}, styles: ["killzone-sweep"], at: "2026-09-25T00:00:00Z", from: "e2e: the interface tests run the sweep fixture day" }));
   const proc = spawn(process.env.PYTHON || "python", [path.join(COCKPIT, "server", "server.py"), String(port)], {
     // No candle warmer: a test server never reaches the real Kraken and never holds a database file open in its temp folder.
-    cwd: COCKPIT, env: { ...process.env, NEXUS_JOURNAL_DIR: dir, NEXUS_DEV_RELOAD: "0", NEXUS_WARM: "0", NEXUS_HISTORY: "0", NEXUS_BACKTEST_SERVER: "0", NEXUS_AI_REVIEW: "0", ...env }, stdio: "ignore", windowsHide: true,
+    cwd: COCKPIT, env: { ...process.env, NEXUS_JOURNAL_DIR: dir, NEXUS_DEV_RELOAD: "0", NEXUS_WARM: "0", NEXUS_HISTORY: "0", ...env }, stdio: "ignore", windowsHide: true,
   });
   const url = `http://127.0.0.1:${port}`;
   for (let i = 0; i < 150; i++) {
@@ -74,51 +70,8 @@ async function installKraken(page) {
     const candles = ALGO[key].filter((b) => b.time >= from && b.time + ms <= to).map((b) => [b.time, b.open, b.high, b.low, b.close, b.volume || 0]);
     return route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify({ coin: "ALGO", tf: u.searchParams.get("tf"), candles, forming: null, complete: true, gone: false, missing: false, closedOnly: true }) });
   });
-  // Binance for the backtest tab: the same candles, in Binance's kline format.
-  await page.route(/api\.binance\.com/, async (route) => {
-    const u = new URL(route.request().url());
-    const key = { "5m": "m5", "15m": "m15", "1h": "h1", "4h": "h4", "1d": "d" }[u.searchParams.get("interval")];
-    const from = Number(u.searchParams.get("startTime") || 0), to = Number(u.searchParams.get("endTime") || Infinity), ms = { m5: 300000, m15: 900000, h1: 3600000, h4: 14400000, d: 86400000 }[key];
-    if (u.searchParams.get("symbol") !== "ALGOUSDT" || !key) return route.fulfill({ status: 400, contentType: "application/json", body: "{}" });
-    const rows = ALGO[key].filter((b) => b.time >= from && b.time <= to).slice(0, 1000).map((b) => [b.time, String(b.open), String(b.high), String(b.low), String(b.close), String(b.volume), b.time + ms - 1]);
-    return route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify(rows) });
-  });
   // Fonts come from the local fallback in tests, so they never depend on the network.
   await page.route(/fonts\.(googleapis|gstatic)\.com/, (route) => route.abort());
-}
-
-// A small, fixed trust model, so Enter now's evidence and expected R never depend on whatever a real `--write-ranking` run last
-// left on disk (cockpit/web/ranking-model.json is not checked in: running the backtest locally regenerates it, and it must
-// never make a test pass or fail by accident). "all" and killzone-sweep|A+|London cover the classic ALGO fixture; the rest give
-// every FACTORS id in ranking.js a bucket so a test can add its own trades and still see a real, non-zero expected R.
-const FIXTURE_RANKING_MODEL = {
-  version: 2,
-  cuts: { er4h: [0.13, 0.31], volRank: [0.33, 0.65] },
-  buckets: {
-    all: [400, 40],
-    "setup=killzone-sweep|A+": [120, 18], "setup=killzone-system|A+": [280, 22],
-    "killzone=London": [120, 18], "killzone=NYAM": [140, 12], "killzone=NYPM": [140, 10],
-    "coin=ALGO": [40, 6], "coinkz=ALGO|London": [15, 3],
-    "h4int=with": [200, 30], "h4int=against": [200, 10],
-    "trend4h=clean": [130, 24], "trend4h=mixed": [140, 10], "trend4h=choppy": [130, 6],
-    "vol=calm": [130, 10], "vol=normal": [140, 14], "vol=wild": [130, 16],
-    "htf=3": [80, 14], "htf=2": [160, 18], "htf=1": [160, 8],
-  },
-  // killzone-sweep|A+|London (the classic ALGO fixture's setup) is a retired style: a real trust model never keeps building its
-  // sample, so a small main count below EVIDENCE_MIN.main (30, ranking.js) reads as "insufficient" here too, same as the real
-  // model. That still gives progress.spec.js and ai-post-review.spec.js a real sample and expected R to show (evidenceHtml
-  // blanks both only when the sample is exactly 0), while ai-review.spec.js's AI take alert gate (aiAlertAllowed) needs exactly
-  // this: "insufficient" is neither "supported" nor "mixed", so it fails closed, as the real model does for a retired style.
-  evidence: {
-    "killzone-sweep|A+|London": { main: [5, 0.5], hold: [0, 0], recent: [0, 0] },
-    "killzone-system|A+|NYAM": { main: [140, 12], hold: [100, 8], recent: [20, 3] },
-    "killzone-system|A+|NYPM": { main: [140, 10], hold: [100, 7], recent: [20, 2] },
-  },
-  evidenceDays: { main: 365, hold: 365, recent: 90 },
-  generatedAt: "2026-09-01T00:00:00.000Z", days: 365, engineVersion: "fixture", trades: 400,
-};
-async function installRankingModel(page) {
-  await page.route(/\/ranking-model\.json/, (route) => route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify(FIXTURE_RANKING_MODEL) }));
 }
 
 // A fake Kraken v2 WebSocket. It acknowledges subscriptions, and the test decides what candles arrive.
@@ -149,10 +102,10 @@ async function installSocket(page) {
   return ctl;
 }
 
-// A journal trade for the tests, made through the real API of the temporary server. status: "open" (a trade you took, shown in Live) or "closed" (Journaled).
+// A trade logged by hand, made through the real API of the temporary server. status: "open" (in Open) or "closed" (in History).
 async function seedTrade(app, over = {}, status = "closed") {
-  const id = over.id || "ALGO|seed-" + Math.random().toString(36).slice(2, 8);
-  const base = { id, status: "open", coin: "ALGO", tf: "15m", time: ASOF - 3 * 3600000, sess: "London", pattern: "Killzone sweep + CHoCH", dir: 1, grade: "A+", entry: 0.0968, stop: 0.09559, target: 0.09985, rewardR: 2.52, riskUsd: 50, entryNote: "seed entry" };
+  const id = over.id || "TRADE|ALGO|seed-" + Math.random().toString(36).slice(2, 8);
+  const base = { id, status: "open", source: "manual", coin: "ALGO", tf: "5m", time: ASOF - 3 * 3600000, sess: "London", dir: 1, entry: 0.0968, stop: 0.09559, target: 0.09985, rewardR: 2.52, entryNote: "seed entry" };
   const post = (body) => fetch(app.url + "/api/journal", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) }).then((r) => r.json());
   // A running seed gets a stop and target price never reaches, so the app cannot settle it behind the test's back.
   const wide = status === "open" ? { stop: 0.05, target: 0.5 } : {};
@@ -165,24 +118,18 @@ const journalEntries = async (app) => (await (await fetch(app.url + "/api/journa
 
 const test = base.extend({
   tvMock: ["1", { option: true }],
-  serverEnv: [{}, { option: true }], // extra server settings for one test, for example the AI opinion with the fake Claude
+  serverEnv: [{}, { option: true }], // extra server settings for one test
   app: async ({ tvMock, serverEnv }, use) => { const s = await startServer({ NEXUS_TV_BRIDGE_MOCK: tvMock, ...serverEnv }); await use(s); await s.stop(); },
   baseURL: async ({ app }, use) => { await use(app.url); },
   // Every page gets the fake Kraken REST and WebSocket, so a test never reaches the real Kraken.
-  page: async ({ page }, use) => { await installKraken(page); await installRankingModel(page); page.socketCtl = await installSocket(page); await use(page); },
+  page: async ({ page }, use) => { await installKraken(page); page.socketCtl = await installSocket(page); await use(page); },
   socket: async ({ page }, use) => { await use(page.socketCtl); },
 });
 
-// Open the app at the replayed moment, scanning only ALGO. hash is for example "#view=history".
-async function openApp(page, { hash = "", asof = ASOF, coins = "ALGO", start = false } = {}) {
-  await page.goto(`/?asof=${asof}&coins=${coins}${hash}`);
+// Open the app at the replayed moment. hash is for example "#view=history".
+async function openApp(page, { hash = "", asof = ASOF } = {}) {
+  await page.goto(`/?asof=${asof}${hash}`);
   await expect(page.locator("h1")).toBeVisible();
-  if (start) await startScan(page);
-}
-
-async function startScan(page) {
-  await page.getByRole("button", { name: /^start/i }).click();
-  await expect(page.locator("#liveStatus")).toContainText(/checked/i, { timeout: 30000 });
 }
 
 // Zero axe violations, as one readable list when it fails.
@@ -195,4 +142,4 @@ async function expectNoViolations(page, label) {
 // Page level sideways scrolling: true when the page is wider than the window.
 const hasHorizontalOverflow = (page) => page.evaluate(() => document.documentElement.scrollWidth > document.documentElement.clientWidth);
 
-module.exports = { test, expect, installKraken, seedTrade, journalEntries, openApp, startScan, expectNoViolations, hasHorizontalOverflow, installSocket, ASOF, ALGO_TRADE, ALGO, ROOT, COCKPIT };
+module.exports = { test, expect, installKraken, seedTrade, journalEntries, openApp, expectNoViolations, hasHorizontalOverflow, installSocket, ASOF, ALGO_TRADE, ALGO, ROOT, COCKPIT };

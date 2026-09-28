@@ -4,18 +4,14 @@
   "private": true,
   "scripts": {
     "dev": "python cockpit/server/server.py 8000",
-    "dev:ai": "python cockpit/server/server.py 8000 --ai-review",
     "prepare": "husky",
     "test:unit": "node --test \"cockpit/tests/*.test.js\"",
     "test:server": "python -m unittest discover -s cockpit/tests -p \"test_*.py\"",
     "test:e2e": "playwright test",
     "test:e2e:headed": "playwright test --headed",
-    "evolve": "node cockpit/tools/evolve.js",
     "test:all": "npm run test:unit && npm run test:server && npm run test:e2e",
     "lint": "python -m ruff check cockpit && python -m ruff format --check cockpit",
     "validate:pine": "bash indicator/validate.sh indicator/nexus.pine",
-    "watch": "node cockpit/tools/watcher.js",
-    "shadow": "node --max-old-space-size=4000 cockpit/tools/shadow.js",
     "build": "node cockpit/tools/build.js",
     "start": "node cockpit/tools/build.js && python cockpit/server/server.py 8000 --prod"
   },

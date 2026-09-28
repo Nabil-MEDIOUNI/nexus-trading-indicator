@@ -1,221 +1,151 @@
-// The journal: take a trade, close it, edit, delete, export. Every test runs against a temporary journal folder, never the real one.
-const fs = require("fs");
-const path = require("path");
-const { test, expect, openApp, seedTrade, journalEntries } = require("./fixtures");
+// The journal of trades logged by hand: the two lists, adding, editing, closing by hand, deleting, closing at a level by itself,
+// the History filters and the export.
+const { test, expect, openApp, seedTrade, journalEntries, ASOF, ALGO } = require("./fixtures");
 
-const PNG = Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==", "base64");
-const PNG_URL = "data:image/png;base64," + PNG.toString("base64");
-const shots = (app) => { const d = path.join(app.dir, "screenshots"); return fs.existsSync(d) ? fs.readdirSync(d).sort() : []; };
+const MS5 = 300000;
+// A trade whose take profit the saved ALGO candles really reached after its entry, so the app must close it by itself: a long
+// when price rose after the entry, a short when it fell. The stop is far away on the other side.
+function touchedTrade() {
+  const time = ASOF - 3 * 3600000, bars = ALGO.m5.filter((b) => b.time >= time && b.time + MS5 <= ASOF);
+  const entry = bars[0].open, high = Math.max(...bars.map((b) => b.high)), low = Math.min(...bars.map((b) => b.low));
+  const up = high - entry, down = entry - low;
+  expect(Math.max(up, down)).toBeGreaterThan(0); // price moved after the entry, otherwise this test would prove nothing
+  return up >= down ? { time, dir: 1, entry, stop: entry * 0.5, target: entry + up * 0.5 } : { time, dir: -1, entry, stop: entry * 2, target: entry - down * 0.5 };
+}
 
-test.describe("taking a trade", () => {
-  test("I'm taking this trade saves a running entry with everything the engine saw", async ({ page, app }) => {
-    await openApp(page, { start: true });
-    await page.locator("#enterTable .row-open").first().click();
-    await expect(page.locator("#notTakenBox")).toBeVisible();
-    await page.locator("#takeTradeBtn").click();
-    await expect(page.locator("#announcer")).toContainText("Saved: you are in this trade");
-    await expect(page.locator("#notTakenBox")).toBeHidden();
-    await expect(page.locator("#openTradeInfo")).toBeVisible();
-    const [e] = await journalEntries(app);
-    expect(e.status).toBe("open");
-    expect(e.coin).toBe("ALGO");
-    expect(e.dir).toBe(1);
-    expect(e.entry).toBeCloseTo(0.09711, 5);
-    expect(e.grade).toBe("A+");
-    expect(e.snapshot.engineVersion).toMatch(/^2026-/);
-    expect(e.snapshot.zone.kind).toBe("sweep");
-    await expect(page.locator("#tab-open .count")).toHaveText("1"); // your running trade is in Open
-    await expect(page.locator("#tab-enter .count")).toHaveText("");
-    await expect(page.locator("#tab-history .count")).toHaveText("");
-    expect(e.context && e.context.structure && e.context.placement).toBeTruthy(); // the market at the entry is saved with it
+test.describe("the lists", () => {
+  test("an empty journal says so in both lists", async ({ page }) => {
+    await openApp(page);
+    await expect(page.locator("#openTable tbody")).toContainText("No open trades");
+    await page.getByRole("tab", { name: /history/i }).click();
+    await expect(page.locator("#historyTable tbody")).toContainText("No closed trades yet");
   });
-});
 
-test.describe("closing a trade", () => {
-  test("closed by hand: the exit price is enough, the result follows from it and the trade moves to History", async ({ page, app }) => {
-    await seedTrade(app, { id: "ALGO|run", time: 1789806600000 }, "open");
-    await openApp(page, { hash: "#view=open" });
-    await page.locator("#openTable .row-open").first().click();
-    await page.locator("#confirmCloseBtn").click();
-    await expect(page.locator("#closeStatus")).toHaveText("Enter the price you closed at.");
-    expect((await journalEntries(app))[0].status).toBe("open");
-    await page.locator("#exitPriceInput").fill("0.099");
-    await expect(page.locator("#exitPreview")).toContainText("+0.04R");
-    await page.locator("#exitNoteInput").fill("took profit early");
-    await page.locator("#exitScreenshotInput").setInputFiles({ name: "exit.png", mimeType: "image/png", buffer: PNG });
-    await page.locator("#confirmCloseBtn").click();
-    await expect(page.locator("#announcer")).toContainText("Trade closed");
-    await expect(page.locator("#dStatus")).toContainText("Closed, +0.04R");
-    const [e] = await journalEntries(app);
-    expect(e).toMatchObject({ status: "closed", outcome: "win", exitPrice: 0.099, exitNote: "took profit early", followedRules: true, manualOverride: true });
-    expect(e.rMultiple).toBeCloseTo(0.0449, 3);
-    expect(Number.isFinite(e.resolvedTime)).toBe(true);
-    expect(e.exitKind).toBeUndefined(); // no level was touched
-    expect(shots(app)).toEqual(["ALGO_run-exit.png"]);
-    await expect(page.locator("#tab-open .count")).toHaveText("");
-    await expect(page.locator("#tab-history .count")).toHaveText("1");
+  test("a running trade is in Open, a closed one in History, each counted on its tab", async ({ app, page }) => {
+    await seedTrade(app, { id: "TRADE|ALGO|run" }, "open");
+    await seedTrade(app, { id: "TRADE|ALGO|done" }, "closed");
+    await openApp(page);
+    await expect(page.locator("#openTable tbody tr[data-k]")).toHaveCount(1);
+    await expect(page.locator('[data-count="open"]')).toHaveText("1");
+    await expect(page.locator('[data-count="history"]')).toHaveText("1");
+    await page.getByRole("tab", { name: /history/i }).click();
+    await expect(page).toHaveURL(/view=history/);
+    const row = page.locator("#historyTable tbody tr[data-k]");
+    await expect(row).toHaveCount(1);
+    await expect(row).toContainText("Take profit");
+    await expect(row).toContainText("+2.52R");
+    await expect(page.locator("#viewTotals")).toContainText("+2.52R");
   });
-});
 
-test.describe("editing a trade", () => {
-  test("every field can change, and the server recomputes the reward to risk", async ({ page, app }) => {
-    await seedTrade(app, { id: "ALGO|edit" }, "closed");
+  test("the History search and the coin and exit filters narrow the list", async ({ app, page }) => {
+    await seedTrade(app, { id: "TRADE|ALGO|a", entryNote: "clean retrace" });
+    await seedTrade(app, { id: "TRADE|ALGO|b", entryNote: "late entry" });
     await openApp(page, { hash: "#view=history" });
-    await page.locator(".row-open").first().click();
-    await page.locator("#detailEditBtn").click();
-    await expect(page.locator("#edEntry")).toHaveValue("0.0968");
-    await expect(page.locator("#edSumRR")).toHaveText("2.52R");
-    await page.locator("#edTarget").fill("0.1");
-    await expect(page.locator("#edSumRR")).toHaveText("2.64R"); // live, before saving
-    await page.locator("#edCoin").fill("btc");
-    await page.locator("#edDir").selectOption("1");
-    await page.locator("#edGrade").selectOption("A");
-    await page.locator("#edOutcome").selectOption("loss");
-    await page.locator("#edR").fill("-1");
-    await page.locator("#edVerdict").fill("The setup was wrong");
-    await page.locator("#edExitNote").fill("stopped out");
-    await page.locator("#edSaveBtn").click();
-    await expect(page.locator("#announcer")).toContainText("Journal entry saved");
-    await expect(page.locator("#editDialog")).toBeHidden();
-    const [e] = await journalEntries(app);
-    expect(e).toMatchObject({ coin: "BTC", grade: "A", target: 0.1, outcome: "loss", rMultiple: -1, detectionVerdict: "The setup was wrong", exitNote: "stopped out" });
-    expect(e.rewardR).toBe(2.64);
-    await expect(page.locator("#historyTable tbody tr[data-k]").first()).toContainText("BTC");
-    await expect(page.locator('#historyTable tbody tr[data-k] td[data-c="result"] .money').first()).toHaveText("-1.00R");
-    await expect(page.locator('#historyTable tbody tr[data-k] td[data-c="result"] .money').first()).toHaveClass(/loss/);
-  });
-
-  test("bad input shows an error next to the form and saves nothing", async ({ page, app }) => {
-    await seedTrade(app, { id: "ALGO|bad" }, "closed");
-    await openApp(page, { hash: "#view=history" });
-    await page.locator(".row-open").first().click();
-    await page.locator("#detailEditBtn").click();
-    await page.locator("#edEntry").fill("");
-    await page.locator("#edSaveBtn").click();
-    await expect(page.locator("#edError")).toBeVisible();
-    await expect(page.locator("#edError")).toHaveText("Entry must be a number above zero.");
-    await expect(page.locator("#edError")).toHaveAttribute("role", "alert");
-    await page.locator("#edEntry").fill("0.0968");
-    await page.locator("#edStatus").selectOption("closed");
-    await page.locator("#edOutcome").selectOption("");
-    await page.locator("#edSaveBtn").click();
-    await expect(page.locator("#edError")).toHaveText("A closed trade needs an outcome (win, loss or breakeven).");
-    expect((await journalEntries(app))[0].entry).toBe(0.0968);
-    await page.locator("#edStop").fill("0.2");
-    await expect(page.locator("#edWarn")).toContainText("must be");
-    await expect(page.locator("#edSum")).toHaveClass(/bad/);
-  });
-
-  test("a closed trade can be reopened, which clears its result", async ({ page, app }) => {
-    await seedTrade(app, { id: "ALGO|reopen" }, "closed");
-    await openApp(page, { hash: "#view=history" });
-    await page.locator(".row-open").first().click();
-    await page.locator("#detailEditBtn").click();
-    await page.locator("#edStatus").selectOption("open");
-    await page.locator("#edSaveBtn").click();
-    await expect(page.locator("#tab-open .count")).toHaveText("1");
-    await expect(page.locator("#tab-history .count")).toHaveText("");
-    const [e] = await journalEntries(app);
-    expect(e.status).toBe("open");
-    expect(e.outcome == null).toBe(true);
-  });
-
-  test("screenshots can be replaced and removed, and the files follow", async ({ page, app }) => {
-    await seedTrade(app, { id: "ALGO|shots", entryScreenshot: PNG_URL }, "closed");
-    expect(shots(app)).toEqual(["ALGO_shots-entry.png"]);
-    await openApp(page, { hash: "#view=history" });
-    await page.locator(".row-open").first().click();
-    await page.locator("#detailEditBtn").click();
-    await expect(page.locator("#edEntryShot")).toBeVisible();
-    await page.locator("#edExitFile").setInputFiles({ name: "exit.png", mimeType: "image/png", buffer: PNG });
-    await page.locator("#edEntryRemove").check();
-    await page.locator("#edSaveBtn").click();
-    await expect(page.locator("#editDialog")).toBeHidden();
-    expect(shots(app)).toEqual(["ALGO_shots-exit.png"]);
-    const [e] = await journalEntries(app);
-    expect(e.entryScreenshot).toBeUndefined();
-    expect(e.exitScreenshot).toContain("ALGO_shots-exit.png");
-    // the saved screenshot is served back to the page
-    await page.locator("#detailEditBtn").click();
-    await expect(page.locator("#edExitShot")).toBeVisible();
-    expect(await page.locator("#edExitShot").evaluate((i) => i.complete && i.naturalWidth > 0)).toBe(true);
-  });
-});
-
-test.describe("deleting a trade", () => {
-  test("names what goes, removes the entry and its screenshot files, and updates the lists", async ({ page, app }) => {
-    await seedTrade(app, { id: "ALGO|gone", entryScreenshot: PNG_URL, exitScreenshot: PNG_URL }, "closed");
-    await seedTrade(app, { id: "ALGO|stay", time: 1789700000000 }, "closed");
-    expect(shots(app)).toEqual(["ALGO_gone-entry.png", "ALGO_gone-exit.png"]);
-    await openApp(page, { hash: "#view=history" });
-    await expect(page.locator("#tab-history .count")).toHaveText("2");
-    await page.locator(".row-open").first().click();
-    await page.locator("#detailDeleteBtn").click();
-    const dialog = page.locator("#confirmDialog");
-    await expect(dialog).toBeVisible();
-    await expect(dialog).toContainText("permanently removes ALGO long");
-    await expect(dialog).toContainText("The entry screenshot, ALGO_gone-entry.png.");
-    await expect(dialog).toContainText("The exit screenshot, ALGO_gone-exit.png.");
-    await expect(page.locator("#confirmCancel")).toBeFocused();
-    await page.locator("#confirmCancel").click();
-    expect((await journalEntries(app)).length).toBe(2);
-    await page.locator("#detailDeleteBtn").click();
-    await page.locator("#confirmOk").click();
-    await expect(page.locator("#announcer")).toContainText("Journal entry deleted");
-    await expect(page.locator("#drawer")).toBeHidden();
-    await expect(page.locator("#tab-history .count")).toHaveText("1");
-    expect((await journalEntries(app)).map((x) => x.id)).toEqual(["ALGO|stay"]);
-    expect(shots(app)).toEqual([]);
+    await expect(page.locator("#historyTable tbody tr[data-k]")).toHaveCount(2);
+    await page.locator("#fSearch").fill("retrace");
     await expect(page.locator("#historyTable tbody tr[data-k]")).toHaveCount(1);
-  });
-
-  test("a trade that is already gone shows the server error and keeps the dialog open", async ({ page, app }) => {
-    await seedTrade(app, { id: "ALGO|late" }, "closed");
-    await openApp(page, { hash: "#view=history" });
-    await page.locator(".row-open").first().click();
-    await page.locator("#detailDeleteBtn").click();
-    await fetch(app.url + "/api/journal?id=" + encodeURIComponent("ALGO|late"), { method: "DELETE" });
-    await page.locator("#confirmOk").click();
-    await expect(page.locator("#confirmError")).toBeVisible();
-    await expect(page.locator("#confirmError")).toContainText("no such trade");
-    await expect(page.locator("#confirmDialog")).toBeVisible();
-  });
-
-  test("the journal survives a reload", async ({ page, app }) => {
-    await seedTrade(app, { id: "ALGO|keep" }, "closed");
-    await openApp(page, { hash: "#view=history" });
-    await page.reload();
-    await expect(page.locator("#historyTable tbody tr[data-k]")).toHaveCount(1);
+    await page.locator("#fSearch").fill("");
+    await page.locator("#fExit").selectOption("stop");
+    await expect(page.locator("#historyTable tbody")).toContainText("No closed trades yet");
+    await page.locator("#fExit").selectOption("");
+    await page.locator("#fCoin").selectOption("BTC");
+    await expect(page.locator("#historyTable tbody tr[data-k]")).toHaveCount(0);
   });
 });
 
-test.describe("exporting", () => {
-  test("Export downloads the whole journal as a JSON file", async ({ page, app }) => {
-    await seedTrade(app, { id: "ALGO|one" }, "closed");
-    await seedTrade(app, { id: "ALGO|two", time: 1789700000000 }, "closed");
-    await openApp(page, { hash: "#view=history" });
-    const [download] = await Promise.all([page.waitForEvent("download"), page.locator("#exportBtn").click()]);
-    expect(download.suggestedFilename()).toMatch(/^nexus-journal-\d{4}-\d{2}-\d{2}\.json$/);
-    const data = JSON.parse(fs.readFileSync(await download.path(), "utf8"));
-    expect(data.map((x) => x.id).sort()).toEqual(["ALGO|one", "ALGO|two"]);
+test.describe("adding a trade", () => {
+  test("the dialog shows the reward to risk live and saves a trade logged by hand", async ({ app, page }) => {
+    await openApp(page);
+    await page.getByRole("button", { name: "Add trade" }).click();
+    const dlg = page.locator("#addDialog");
+    await expect(dlg.getByRole("heading", { name: "Add trade" })).toBeVisible();
+    await dlg.locator("#adCoin").selectOption("ALGO");
+    await dlg.locator("#adEntry").fill("0.0968");
+    await dlg.locator("#adStop").fill("0.05");
+    await dlg.locator("#adTarget").fill("0.5");
+    await expect(dlg.locator("#adSumRR")).toHaveText(/R$/);
+    await dlg.locator("#adNote").fill("my own read");
+    await dlg.getByRole("button", { name: "Add trade" }).click();
+    await expect(dlg).not.toBeVisible();
+    await expect(page.locator("#openTable tbody tr[data-k]")).toHaveCount(1);
+    const [e] = await journalEntries(app);
+    expect(e).toMatchObject({ coin: "ALGO", dir: 1, entry: 0.0968, stop: 0.05, target: 0.5, source: "manual", status: "open", entryNote: "my own read" });
+  });
+
+  test("a stop on the wrong side is refused with a clear message and nothing is saved", async ({ app, page }) => {
+    await openApp(page);
+    await page.getByRole("button", { name: "Add trade" }).click();
+    await page.locator("#adEntry").fill("0.0968");
+    await page.locator("#adStop").fill("0.1");
+    await page.locator("#adTarget").fill("0.12");
+    await expect(page.locator("#adWarn")).toContainText("the stop must be below the entry");
+    await page.locator("#addDialog").getByRole("button", { name: "Add trade" }).click();
+    await expect(page.locator("#addError")).toContainText("correct sides");
+    expect(await journalEntries(app)).toEqual([]);
   });
 });
 
-test.describe("the server", () => {
-  test("a broken journal file is restored from the backup and kept aside, the page still loads", async ({ page, app }) => {
-    await seedTrade(app, { id: "ALGO|x" }, "closed");
-    await seedTrade(app, { id: "ALGO|y" }, "closed"); // the second save makes the backup hold the first trade
-    fs.writeFileSync(path.join(app.dir, "journal.json"), "{not json");
-    await openApp(page, { hash: "#view=history" });
-    await expect(page.locator("#historyTable tbody tr[data-k]")).toHaveCount(1); // the backup, one step back
-    expect(fs.readdirSync(app.dir).some((n) => n.startsWith("journal.corrupt-"))).toBe(true); // the broken file is not thrown away
-    await expect(page.locator("#announcer")).not.toContainText(/Could not load the journal/);
+test.describe("a trade closes", () => {
+  test("by itself the moment price touches its take profit", async ({ app, page }) => {
+    const t = touchedTrade();
+    await seedTrade(app, { id: "TRADE|ALGO|touch", ...t }, "open");
+    await openApp(page);
+    await expect.poll(async () => (await journalEntries(app))[0].status).toBe("closed");
+    const [e] = await journalEntries(app);
+    expect(e).toMatchObject({ outcome: "win", exitKind: "target", autoSettled: true });
+    expect(e.resolvedTime).toBeGreaterThanOrEqual(t.time);
+    await page.getByRole("tab", { name: /history/i }).click();
+    await expect(page.locator("#historyTable tbody tr[data-k]")).toContainText("Take profit");
   });
 
-  test("a broken journal file with no backup opens an empty journal and keeps the broken file", async ({ page, app }) => {
-    fs.writeFileSync(path.join(app.dir, "journal.json"), "{not json");
-    await openApp(page, { hash: "#view=history" });
-    await expect(page.locator("#historyTable tbody tr.empty")).toBeVisible();
-    expect(fs.readdirSync(app.dir).some((n) => n.startsWith("journal.corrupt-"))).toBe(true);
+  test("by hand at an exit price, the result follows from the price", async ({ app, page }) => {
+    await seedTrade(app, { id: "TRADE|ALGO|hand" }, "open");
+    await openApp(page);
+    await page.locator("#openTable .row-open").click();
+    await page.locator("#exitPriceInput").fill("0.1");
+    await expect(page.locator("#exitPreview")).toHaveText(/^Result: \+/);
+    await page.getByRole("button", { name: "Save and close trade" }).click();
+    await expect.poll(async () => (await journalEntries(app))[0].status).toBe("closed");
+    const [e] = await journalEntries(app);
+    expect(e.exitPrice).toBe(0.1);
+    expect(e.manualOverride).toBe(true);
+    expect(e.rMultiple).toBeGreaterThan(0);
   });
+});
+
+test.describe("editing and deleting", () => {
+  test("an edit saves the new prices and the server recomputes the reward to risk", async ({ app, page }) => {
+    await seedTrade(app, { id: "TRADE|ALGO|edit" }, "open");
+    await openApp(page);
+    await page.locator("#openTable .menu-btn").click();
+    await page.getByRole("menuitem", { name: "Edit journal entry" }).click();
+    await page.locator("#edTarget").fill("0.6");
+    await page.locator("#edExitNote").fill("moved nothing");
+    await page.getByRole("button", { name: "Save changes" }).click();
+    await expect(page.locator("#editDialog")).not.toBeVisible();
+    const [e] = await journalEntries(app);
+    expect(e.target).toBe(0.6);
+    expect(e.rewardR).toBeCloseTo((0.6 - 0.0968) / (0.0968 - 0.05), 1);
+  });
+
+  test("delete asks first, Keep changes nothing, Delete removes the trade", async ({ app, page }) => {
+    await seedTrade(app, { id: "TRADE|ALGO|del" }, "closed");
+    await openApp(page, { hash: "#view=history" });
+    await page.locator("#historyTable .menu-btn").click();
+    await page.getByRole("menuitem", { name: "Delete journal entry" }).click();
+    await page.getByRole("button", { name: "Keep the trade" }).click();
+    expect(await journalEntries(app)).toHaveLength(1);
+    await page.locator("#historyTable .menu-btn").click();
+    await page.getByRole("menuitem", { name: "Delete journal entry" }).click();
+    await page.getByRole("button", { name: "Delete trade" }).click();
+    await expect(page.locator("#historyTable tbody")).toContainText("No closed trades yet");
+    expect(await journalEntries(app)).toEqual([]);
+  });
+});
+
+test("Export downloads the journal as JSON", async ({ app, page }) => {
+  await seedTrade(app, { id: "TRADE|ALGO|exp" }, "closed");
+  await openApp(page);
+  const [dl] = await Promise.all([page.waitForEvent("download"), page.getByRole("button", { name: "Export" }).click()]);
+  expect(dl.suggestedFilename()).toMatch(/^nexus-journal-\d{4}-\d{2}-\d{2}\.json$/);
 });

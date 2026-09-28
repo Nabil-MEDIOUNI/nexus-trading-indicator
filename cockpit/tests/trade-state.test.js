@@ -2,7 +2,7 @@
 const test = require("node:test");
 const assert = require("node:assert");
 const { tradeState, resolveTrade } = require("../engine/trade-state.js");
-const J = require("../engine/journal-rules.js");
+const J = require("../engine/journal.js");
 
 const MS5 = 300000, MS15 = 900000;
 const T0 = Date.UTC(2026, 8, 21, 8, 0); // 10:00 Berlin, a 15m and 5m boundary

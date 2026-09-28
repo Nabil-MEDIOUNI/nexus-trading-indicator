@@ -106,7 +106,7 @@ class ServerCase(unittest.TestCase):
 class JournalTests(ServerCase):
     def test_empty_journal(self):
         status, body = self.api.call("GET", "/api/journal")
-        self.assertEqual((status, body), (200, {"entries": [], "dismissed": []}))
+        self.assertEqual((status, body), (200, {"entries": []}))
 
     def test_open_and_close_a_trade(self):
         status, body = self.open_trade()
@@ -421,108 +421,3 @@ class DevReloadTests(ServerCase):
 
 if __name__ == "__main__":
     unittest.main()
-
-
-class WatcherTests(ServerCase):
-    def write(self, name, data):
-        with open(os.path.join(TMP, name), "w", encoding="utf-8") as f:
-            json.dump(data, f)
-
-    def test_no_watcher_means_not_alive(self):
-        status, body = self.api.call("GET", "/api/watcher")
-        self.assertEqual(status, 200)
-        self.assertEqual(
-            body,
-            {
-                "alive": False,
-                "updatedAt": 0,
-                "keys": [],
-                "lastError": None,
-                "lastErrorAt": None,
-                "fatal": None,
-            },
-        )
-
-    def test_a_scan_failure_is_visible_without_the_watcher_looking_dead(self):
-        # One bad tick logs an error and tries again next tick (tools/watcher.js): the heartbeat stays alive, but the page
-        # needs the error to show a warning instead of a chip that looks perfectly healthy.
-        self.write(
-            "watcher.json",
-            {
-                "pid": 1,
-                "alive": True,
-                "updatedAt": int(time.time() * 1000),
-                "lastError": "Kraken timed out",
-                "lastErrorAt": 1700000000000,
-            },
-        )
-        body = self.api.call("GET", "/api/watcher")[1]
-        self.assertTrue(body["alive"])
-        self.assertEqual(body["lastError"], "Kraken timed out")
-        self.assertEqual(body["lastErrorAt"], 1700000000000)
-
-    def test_a_fatal_crash_is_named_once_the_heartbeat_reports_it_dead(self):
-        self.write(
-            "watcher.json",
-            {
-                "pid": 1,
-                "alive": False,
-                "updatedAt": int(time.time() * 1000),
-                "fatal": "TypeError: x is not a function",
-            },
-        )
-        body = self.api.call("GET", "/api/watcher")[1]
-        self.assertFalse(body["alive"])
-        self.assertEqual(body["fatal"], "TypeError: x is not a function")
-
-    def test_a_recent_heartbeat_is_alive_and_lists_the_alerted_setups(self):
-        self.write(
-            "watcher.json",
-            {"pid": 1, "alive": True, "updatedAt": int(time.time() * 1000)},
-        )
-        self.write("alerts.json", {"ALGO|a": 1, "BTC|b": 2})
-        body = self.api.call("GET", "/api/watcher")[1]
-        self.assertTrue(body["alive"])
-        self.assertEqual(sorted(body["keys"]), ["ALGO|a", "BTC|b"])
-
-    def test_a_stale_or_stopped_heartbeat_is_not_alive(self):
-        self.write(
-            "watcher.json",
-            {"alive": True, "updatedAt": int((time.time() - 300) * 1000)},
-        )
-        self.assertFalse(self.api.call("GET", "/api/watcher")[1]["alive"])
-        self.write(
-            "watcher.json", {"alive": False, "updatedAt": int(time.time() * 1000)}
-        )
-        self.assertFalse(self.api.call("GET", "/api/watcher")[1]["alive"])
-
-    def test_ack_adds_keys_without_losing_the_old_ones(self):
-        self.write("alerts.json", {"old": 1})
-        self.assertEqual(
-            self.api.call("POST", "/api/watcher/ack", {"keys": ["new", "old", 5]})[0],
-            200,
-        )
-        keys = self.api.call("GET", "/api/watcher")[1]["keys"]
-        self.assertEqual(sorted(keys), ["new", "old"])
-
-    def test_a_closed_auto_entry_is_never_reopened_by_a_repeat_save(self):
-        self.open_trade("auto-1", source="auto")
-        self.api.call(
-            "POST",
-            "/api/journal",
-            {"id": "auto-1", "status": "closed", "outcome": "win", "rMultiple": 1.4},
-        )
-        status, body = self.open_trade("auto-1", source="auto")
-        self.assertEqual(status, 200)
-        self.assertEqual(body["entry"]["status"], "closed")
-        entry = self.api.call("GET", "/api/journal")[1]["entries"][0]
-        self.assertEqual((entry["status"], entry["outcome"]), ("closed", "win"))
-
-    def test_a_manual_open_can_still_reopen_an_entry(self):
-        self.open_trade("m-1", source="manual")
-        self.api.call(
-            "POST", "/api/journal", {"id": "m-1", "status": "closed", "outcome": "loss"}
-        )
-        self.assertEqual(
-            self.open_trade("m-1", source="manual")[1]["entry"]["status"], "open"
-        )

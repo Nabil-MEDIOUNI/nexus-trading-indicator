@@ -6,9 +6,8 @@ Four jobs:
   1. Serve the page (cockpit/web) and the engine scripts it loads (cockpit/engine, under /engine/).
   2. Proxy Kraken's public REST API (Kraken sends no CORS headers, so the
      page can't call it directly, a same-origin call to this server can).
-  3. Keep the trade journal: every trade is saved to cockpit/data/journal.json,
-     with optional screenshots in cockpit/data/screenshots/. This is the record the
-     review and the self-improving loop read.
+  3. Keep the journal of trades the trader logs by hand: cockpit/data/journal.json,
+     with optional screenshots in cockpit/data/screenshots/.
   4. Draw a trade as a position on the TradingView chart, through cockpit/tools/tradingview.js.
 
 Run with:  python cockpit/server/server.py [port] [--prod]
@@ -44,8 +43,6 @@ import time
 import urllib.parse
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
-import ai_review
-import whatif
 import candle_store
 import http_utils
 from http_utils import HttpError
@@ -53,9 +50,7 @@ from http_utils import HttpError
 log = logging.getLogger("nexus")
 STARTED = time.time()
 KRAKEN = http_utils.KrakenProxy()
-JOURNAL_LOCK = (
-    threading.RLock()
-)  # the page and the watcher both write the journal, one write at a time
+JOURNAL_LOCK = threading.RLock()  # one journal write at a time
 SERVER_DIR = os.path.dirname(os.path.abspath(__file__))
 COCKPIT_DIR = os.path.dirname(SERVER_DIR)
 WEB_DIR = os.path.join(COCKPIT_DIR, "web")
@@ -67,17 +62,6 @@ JOURNAL_DIR = os.path.abspath(
 SCREENSHOT_DIR = os.path.join(JOURNAL_DIR, "screenshots")
 JOURNAL_FILE = os.path.join(JOURNAL_DIR, "journal.json")
 TV_DRAWINGS_FILE = os.path.join(JOURNAL_DIR, "tv-drawings.json")
-ALERTS_FILE = os.path.join(JOURNAL_DIR, "alerts.json")
-WATCHER_FILE = os.path.join(JOURNAL_DIR, "watcher.json")
-FORMING_FILE = os.path.join(
-    JOURNAL_DIR, "forming.json"
-)  # written by the watcher: setups whose trigger candle is still open
-SHADOW_FILE = os.path.join(
-    JOURNAL_DIR, "shadow.json"
-)  # written by tools/shadow.js (the forward record of the provisional candidates)
-WATCHER_MAX_AGE = (
-    120  # seconds: the watcher counts as running while its heartbeat is this recent
-)
 TV_BRIDGE = os.environ.get("NEXUS_TV_BRIDGE_SCRIPT") or os.path.join(
     COCKPIT_DIR, "tools", "tradingview.js"
 )
@@ -99,131 +83,6 @@ _candles = {"store": None}
 _candles_lock = threading.Lock()
 
 
-def _read_json_list(name):
-    """A JSON array from the data folder, or an empty list when it is missing or broken."""
-    try:
-        with open(os.path.join(JOURNAL_DIR, name), encoding="utf-8") as f:
-            data = json.load(f)
-        return data if isinstance(data, list) else []
-    except (OSError, ValueError):
-        return []
-
-
-def _latest_nightly():
-    """The newest nightly folder with results: the agent's findings (findings.md) and the improvement study (JSON)."""
-    base = os.path.join(JOURNAL_DIR, "nightly")
-    if not os.path.isdir(base):
-        return {}
-    for day in sorted(os.listdir(base), reverse=True):
-        d = os.path.join(base, day)
-        out = {}
-        f = os.path.join(d, "findings.md")
-        s = os.path.join(d, "improvement-study.json")
-        if os.path.isfile(f):
-            with open(f, encoding="utf-8") as fh:
-                out["findings"] = {"date": day, "text": fh.read()[:40_000]}
-        if os.path.isfile(s):
-            try:
-                with open(s, encoding="utf-8") as fh:
-                    out["study"] = dict(json.load(fh), date=day)
-            except (OSError, ValueError):
-                pass
-        if out:
-            return out
-    return {}
-
-
-# ---- the trader's decisions on the nightly ideas, and the settings they approved
-# approved-settings.json: { "options": {detector options}, "styles": [style ids] or null, "at": time, "from": the idea }.
-# The page, the watcher and the backtest read it, so an approved idea goes live without editing the detector's code.
-# decisions.json: every decision, valid or not, with the trader's note. The nightly agent reads both.
-SETTING_KEYS = {
-    "entryMode": ("close", "level", "half"),
-    "skipWhen": None,
-    "styles": None,
-    "fixedRR": None,
-    "structStop": ("extreme", "swing15", "swing1h", "session"),
-    "maxStopR": None,
-    "targetMode": ("fixed", "level", "capped"),
-    "capRR": None,
-    "pathCheck": ("none", "htf", "all"),
-    "confirmHold": None,
-    "contGate": ("story", "strict"),
-    "onlyWhen": None,
-}
-FEATURE = re.compile(
-    r"^[A-Za-z0-9+-]{2,40}$"
-)  # a Nexus feature name (engine/conditions.js)
-CANDIDATES_FILE = os.path.join(COCKPIT_DIR, "research", "frozen-candidates.json")
-
-
-def live_candidates():
-    """The live provisional candidates of research/frozen-candidates.json (the Backtesting page can run them by their spec id)."""
-    reg = read_json_file(CANDIDATES_FILE, {"candidates": []})
-    keys = ("specId", "label", "livePattern", "session", "status", "rule", "evidence")
-    return [
-        {k: c.get(k) for k in keys} for c in reg.get("candidates", []) if c.get("live")
-    ]
-
-
-STYLE_IDS = {
-    "killzone-system",
-    "killzone-sweep",
-    "killzone-level-retest",
-    "continuation",
-    "poi-reversal",
-}
-
-
-def parse_setting(text):
-    """A candidate's --set text as settings, or raises ValueError when it is not a setting the Cockpit can apply."""
-    out = {}
-    for part in str(text or "").split(","):
-        if "=" not in part:
-            raise ValueError(
-                "This idea is an estimate, not a setting yet: it has to be built as a detector setting and tested before it can be applied."
-            )
-        k, v = part.split("=", 1)
-        k, v = k.strip(), v.strip()
-        if k not in SETTING_KEYS:
-            raise ValueError(f"{k} cannot be changed from the page.")
-        if k == "onlyWhen":
-            rules = [r for r in v.split("|") if r]
-            if not rules or any(
-                not all(FEATURE.match(x) for x in r.split("&")) for r in rules
-            ):
-                raise ValueError("onlyWhen has a rule the Cockpit does not know.")
-            out[k] = rules
-        elif k in ("skipWhen", "styles"):
-            vals = (
-                [x for x in v.split("+") if x]
-                if k == "styles"
-                else [x for x in re.split(r"\+(?=[a-z])", v) if x]
-            )
-            ok = (
-                (lambda x: x in STYLE_IDS)
-                if k == "styles"
-                else (lambda x: bool(FEATURE.match(x)))
-            )
-            if not vals or not all(ok(x) for x in vals):
-                raise ValueError(f"{k} has a value the Cockpit does not know.")
-            out[k] = vals
-        elif k == "confirmHold":
-            out[k] = v == "true"
-        elif SETTING_KEYS[k]:
-            if v not in SETTING_KEYS[k]:
-                raise ValueError(f"{k} must be one of {', '.join(SETTING_KEYS[k])}.")
-            out[k] = v
-        else:
-            n = float(v)
-            if k == "fixedRR" and n < 1.5:
-                raise ValueError("The target never goes below 1.5R.")
-            out[k] = n
-    if not out:
-        raise ValueError("Nothing to apply.")
-    return out
-
-
 def _unchanged(old, new):
     """True when an edited value equals the saved one (numbers compared as numbers, empty and None alike)."""
     if old in (None, "") and new in (None, ""):
@@ -234,431 +93,6 @@ def _unchanged(old, new):
         except (TypeError, ValueError):
             return False
     return old == new
-
-
-def load_approved():
-    try:
-        with open(
-            os.path.join(JOURNAL_DIR, "approved-settings.json"), encoding="utf-8"
-        ) as f:
-            data = json.load(f)
-        return data if isinstance(data, dict) else {}
-    except (OSError, ValueError):
-        return {}
-
-
-def save_decision(d):
-    """Records a decision; a valid one with a setting also becomes the approved settings. Returns (decision, approved)."""
-    verdict = d.get("verdict")
-    if verdict not in ("valid", "not-valid"):
-        raise HttpError(400, "bad_request", "verdict must be valid or not-valid.")
-    note = str(d.get("note") or "")[:2000]
-    if verdict == "not-valid" and not note.strip():
-        raise HttpError(400, "bad_request", "Say in a few words why it is not valid.")
-    name, setting, night = (
-        str(d.get("name") or "")[:300],
-        str(d.get("set") or "")[:300],
-        str(d.get("date") or "")[:10],
-    )
-    approved = load_approved()
-    applied = False
-    if verdict == "valid":
-        try:
-            parsed = parse_setting(setting)
-        except ValueError as e:
-            raise HttpError(400, "not_applicable", str(e)) from e
-        options = dict(approved.get("options") or {})
-        styles = approved.get("styles")
-        for k, v in parsed.items():
-            if k == "styles":
-                styles = v
-            else:
-                options[k] = v
-        approved = {
-            "options": options,
-            "styles": styles,
-            "at": int(time.time() * 1000),
-            "from": name,
-        }
-        _write_json("approved-settings.json", approved)
-        applied = True
-    decision = {
-        "at": int(time.time() * 1000),
-        "date": night,
-        "name": name,
-        "set": setting,
-        "verdict": verdict,
-        "note": note,
-        "applied": applied,
-    }
-    _write_json("decisions.json", _read_json_list("decisions.json") + [decision])
-    return decision, approved
-
-
-_AI = None
-
-
-def ai_reviewer():
-    """The AI opinion service (cockpit/server/ai_review.py), made on first use so the data folder is the one in effect."""
-    global _AI
-    if _AI is None or _AI.dir != JOURNAL_DIR:
-        _AI = ai_review.Reviewer(JOURNAL_DIR)
-        _AI.on_post_done = _test_ai_suggestion
-    return _AI
-
-
-_WI = None
-
-
-def what_if():
-    """The What if service (cockpit/server/whatif.py): a trade's alternatives and the backtest of a change. Research only."""
-    global _WI
-    if _WI is None or _WI.dir != JOURNAL_DIR:
-        _WI = whatif.WhatIf(JOURNAL_DIR)
-    return _WI
-
-
-def _test_ai_suggestion(result):
-    """A finished post-trade review: its correction (a Nexus condition) or its same-time variant is backtested at once, so the
-    panel can say whether the change would have helped. Research only; nothing becomes live."""
-    keys = []
-    if result.get("condition"):
-        keys.append("condition:" + result["condition"])
-    if str(result.get("candidateId") or "").startswith("variant:"):
-        keys.append(result["candidateId"])
-    for k in keys:
-        try:
-            what_if().test(k)
-        except Exception as err:  # noqa: BLE001 - a test that cannot start never spoils the review
-            log.warning("no test for %s: %s", k, err)
-
-
-def whatif_alternatives(query, self_url):
-    """GET /api/whatif?id=: the alternatives Nexus had at the entry of a closed trade, each settled like a real trade."""
-    tid = (urllib.parse.parse_qs(query).get("id") or [""])[0]
-    if not any(e.get("id") == tid for e in load_journal()):
-        raise HttpError(404, "not_found", "no such trade")
-    try:
-        return what_if().alternatives(tid, self_url)
-    except ValueError as err:
-        raise HttpError(400, "bad_request", str(err)) from err
-    except Exception as err:  # noqa: BLE001 - the snapshot tool could not build it (open trade, too few candles)
-        raise HttpError(409, "no_alternatives", str(err)[:200]) from err
-
-
-def whatif_test(body):
-    """POST /api/whatif/test {key}: backtest one change against the live rule, in the background. Research only."""
-    try:
-        rec, started = what_if().test((body or {}).get("key"))
-    except ValueError as err:
-        raise HttpError(400, "bad_request", str(err)) from err
-    return {"test": rec, "started": started}
-
-
-def ai_state():
-    """GET /api/ai: whether the AI review is on, its alert policy, and every record: the pre-entry reviews (with their trade's
-    outcome), the post-trade reviews, the corrections, the trader's decisions and the research results, each on its own."""
-    if not ai_review.enabled():
-        return {"enabled": False}
-    try:
-        entries = load_journal()
-    except (ValueError, OSError):
-        entries = []
-    return {
-        "enabled": True,
-        "threshold": ai_review.threshold(),
-        "evidencePolicy": ai_review.evidence_policy(),
-        **ai_reviewer().sections(entries),
-    }
-
-
-def _ai_on():
-    if not ai_review.enabled():
-        raise HttpError(
-            409,
-            "ai_disabled",
-            "The AI review is off (start the server with NEXUS_AI_REVIEW=1).",
-        )
-
-
-def ai_post_request(body, self_url):
-    """POST /api/ai/post-review {id, retry}: review a closed loss or a trade added by hand (the Review with AI button and the
-    nightly catch-up; a saved trade starts it by itself). retry: true runs an unavailable review again."""
-    _ai_on()
-    tid = (body or {}).get("id")
-    entry = next((e for e in load_journal() if e.get("id") == tid), None)
-    if entry is None:
-        raise HttpError(404, "not_found", "no such trade")
-    if not ai_review.should_review(entry):
-        raise HttpError(
-            409,
-            "not_reviewed",
-            "Only a closed losing trade or a closed trade added by hand gets a post-trade review.",
-        )
-    review, started = ai_reviewer().request_post(
-        tid, self_url, retry=(body or {}).get("retry") is True
-    )
-    if entry.get("afterExit") and not started:
-        review = ai_reviewer().enrich_post(entry, self_url)
-    return {"review": review, "started": started}
-
-
-def ai_correction(body):
-    """POST /api/ai/correction {id, decision, note}: keep (queue for the nightly test), reject or later. Never live."""
-    _ai_on()
-    b = body or {}
-    try:
-        return {
-            "decision": ai_reviewer().decide(
-                b.get("id"), b.get("decision"), b.get("note")
-            )
-        }
-    except LookupError as err:
-        raise HttpError(404, "not_found", str(err)) from None
-    except ValueError as err:
-        raise HttpError(400, "bad_request", str(err)) from None
-
-
-def ai_research(body):
-    """POST /api/ai/research {items}: the nightly correction test saves what it found. Research only."""
-    _ai_on()
-    try:
-        return {"saved": ai_reviewer().save_research((body or {}).get("items"))}
-    except ValueError as err:
-        raise HttpError(400, "bad_request", str(err)) from None
-
-
-def ai_request(body):
-    """POST /api/ai/review: review a fresh setup once. Off, stale or malformed requests change nothing."""
-    if not ai_review.enabled():
-        raise HttpError(
-            409,
-            "ai_disabled",
-            "The AI opinion is off (start the server with NEXUS_AI_REVIEW=1).",
-        )
-    try:
-        review, started = ai_reviewer().request((body or {}).get("snapshot"))
-    except LookupError as err:
-        raise HttpError(409, "not_fresh", str(err)) from None
-    except ValueError as err:
-        raise HttpError(400, "bad_request", str(err)) from None
-    return {"review": review, "started": started}
-
-
-def _write_json(name, data):
-    path = os.path.join(JOURNAL_DIR, name)
-    tmp = path + ".tmp"
-    with open(tmp, "w", encoding="utf-8") as f:
-        json.dump(data, f, indent=1)
-    os.replace(tmp, path)
-
-
-BACKTEST_COINS = {
-    "BTC",
-    "ETH",
-    "SOL",
-    "XRP",
-    "DOGE",
-    "LTC",
-    "ADA",
-    "ALGO",
-    "BNB",
-    "DOT",
-    "JUP",
-    "ATOM",
-    "CRV",
-    "LINK",
-    "JTO",
-}
-BACKTEST_KEEP = (
-    "key",
-    "coin",
-    "styleId",
-    "pattern",
-    "execTf",
-    "dir",
-    "grade",
-    "sess",
-    "time",
-    "entryTime",
-    "entry",
-    "stop",
-    "target",
-    "targetKind",
-    "rewardR",
-    "riskPct",
-    "outcome",
-    "rGross",
-    "rMultiple",
-    "feeR",
-    "resolvedTime",
-    "exitKind",
-    "zone",
-    "sweptLabel",
-    "scenario",
-    "confluences",
-    "points",
-    "groupKey",
-    "facts",
-    "mode",
-    "kzEnd",
-    "openR",
-    "openAt",
-    "preOpen",
-    "setupId",
-    "setupName",
-    "checks",
-    "group",
-    "state",
-    "move",
-    "stopKind",
-    "labels",
-    "grossR",
-)
-
-
-def run_backtest(d):
-    """The Backtest page: the same engine as the nightly study (cockpit/tools/backtest.js, Binance candles from the cache,
-    fees included, one trade per coin, the approved settings), for one coin or all 15. Returns the trades."""
-    if os.environ.get("NEXUS_BACKTEST_SERVER") == "0":
-        raise HttpError(503, "unavailable", "Server backtests are off here.")
-    coins = d.get("coins")
-    coins = (
-        sorted(BACKTEST_COINS)
-        if coins == "all"
-        else [coins]
-        if isinstance(coins, str)
-        else coins
-    )
-    if not coins or any(c not in BACKTEST_COINS for c in coins):
-        raise HttpError(400, "bad_request", "coins must be all or a watchlist coin.")
-    try:
-        days = int(d.get("days"))
-    except (TypeError, ValueError):
-        days = 0
-    if not 30 <= days <= 365:
-        raise HttpError(
-            400, "bad_request", "days must be between 30 and 365 (one year at most)."
-        )
-    cand_ids = {c["specId"] for c in live_candidates()}
-    styles = [s for s in (d.get("styles") or []) if s in STYLE_IDS or s in cand_ids]
-    # an idea from a nightly run (its setting, checked like an approval) runs on top of the live settings
-    extra = []
-    if d.get("set"):
-        try:
-            parsed = parse_setting(d.get("set"))
-        except ValueError as e:
-            raise HttpError(400, "not_applicable", str(e)) from e
-        for k, v in parsed.items():
-            if k == "styles":
-                styles = v
-            elif k == "onlyWhen":
-                extra.append("onlyWhen=" + "|".join(v))
-            elif isinstance(v, list):
-                extra.append(k + "=" + "+".join(v))
-            elif isinstance(v, bool):
-                extra.append(f"{k}={str(v).lower()}")
-            else:
-                extra.append(f"{k}={v}")
-    dump = os.path.join(
-        JOURNAL_DIR, f"backtest-{os.getpid()}-{int(time.time() * 1000)}.json"
-    )
-    args = [
-        "node",
-        os.path.join(COCKPIT_DIR, "tools", "backtest.js"),
-        "--days",
-        str(days),
-        "--coins",
-        ",".join(coins),
-        "--dump",
-        dump,
-    ]
-    sets = (["styles=" + "+".join(styles)] if styles else []) + extra
-    if sets:
-        args += ["--set", ",".join(sets)]
-    try:
-        r = subprocess.run(
-            args,
-            capture_output=True,
-            text=True,
-            timeout=600,
-            cwd=os.path.dirname(COCKPIT_DIR),
-        )
-        if r.returncode != 0:
-            raise HttpError(
-                502,
-                "backtest_failed",
-                (r.stderr or r.stdout or "the backtest failed")[-400:],
-            )
-        with open(dump, encoding="utf-8") as fh:
-            trades = json.load(fh)
-    finally:
-        if os.path.exists(dump):
-            os.remove(dump)
-    return {
-        "trades": [{k: t.get(k) for k in BACKTEST_KEEP} for t in trades],
-        "days": days,
-        "coins": coins,
-        "styles": styles,
-        "set": extra,
-    }
-
-
-def load_nightly(day):
-    """One night's findings and improvement study, for the Progress window."""
-    if not (
-        isinstance(day, str)
-        and len(day) == 10
-        and day[4] == "-"
-        and day[7] == "-"
-        and day.replace("-", "").isdigit()
-    ):
-        raise HttpError(400, "bad_request", "date must look like 2026-09-24.")
-    d = os.path.join(JOURNAL_DIR, "nightly", day)
-    out = {"date": day}
-    try:
-        with open(os.path.join(d, "findings.md"), encoding="utf-8") as fh:
-            out["findings"] = fh.read()[:40_000]
-    except OSError:
-        pass
-    for key, name in (
-        ("study", "improvement-study.json"),
-        ("patterns", "patterns.json"),
-        ("coins", "coins.json"),
-        ("corrections", "corrections.json"),
-        ("evolve", "evolve.json"),
-    ):
-        try:
-            with open(os.path.join(d, name), encoding="utf-8") as fh:
-                out[key] = json.load(fh)
-        except (OSError, ValueError):
-            pass
-    # every other report of the night (older nights have only these)
-    reports = {}
-    if os.path.isdir(d):
-        for name in sorted(os.listdir(d)):
-            if name.endswith(".md") and name not in ("findings.md", "agent-prompt.md"):
-                try:
-                    with open(os.path.join(d, name), encoding="utf-8") as fh:
-                        reports[name[:-3]] = fh.read()[:60_000]
-                except OSError:
-                    pass
-    out["reports"] = reports
-    return out
-
-
-def load_progress():
-    """The nightly progress snapshots (tools/nightly.js), the improvement log (the trade-improvement-analysis skill), and
-    the newest night's findings and improvement study."""
-    return dict(
-        {
-            "progress": _read_json_list("progress.json"),
-            "improvements": _read_json_list("improvements.json"),
-            "decisions": _read_json_list("decisions.json"),
-            "approved": load_approved(),
-        },
-        **_latest_nightly(),
-    )
 
 
 def candles():
@@ -769,66 +203,12 @@ def load_journal():
             return _recover_journal()
 
 
-DISMISSED_FILE = os.path.join(JOURNAL_DIR, "dismissed.json")
-
-
-def load_dismissed():
-    """Ids of detections the trader deleted. The page and the watcher never save them again unless the trader restores them."""
-    data = read_json_file(DISMISSED_FILE, [])
-    return [x for x in data if isinstance(x, str)] if isinstance(data, list) else []
-
-
-def save_dismissed(ids):
-    os.makedirs(JOURNAL_DIR, exist_ok=True)
-    tmp = DISMISSED_FILE + ".tmp"
-    with open(tmp, "w", encoding="utf-8") as f:
-        json.dump(sorted(set(ids)), f)
-    os.replace(tmp, DISMISSED_FILE)
-
-
 def read_json_file(path, default):
     try:
         with open(path, "r", encoding="utf-8") as f:
             return json.load(f)
     except (OSError, ValueError):
         return default
-
-
-def watcher_state():
-    """Whether the background watcher (npm run watch) is running, and the setups it has already alerted."""
-    hb = read_json_file(WATCHER_FILE, {})
-    updated = hb.get("updatedAt") or 0
-    alive = (
-        bool(hb.get("alive", True))
-        and (time.time() * 1000 - updated) <= WATCHER_MAX_AGE * 1000
-    )
-    return {
-        "alive": alive,
-        "updatedAt": updated,
-        "keys": list(read_json_file(ALERTS_FILE, {}).keys()),
-        # A scan tick can fail without the watcher dying (it logs and tries again next tick); the chip shows this so a real
-        # problem is visible without opening the terminal, instead of just looking healthy while quietly failing every 5 minutes.
-        "lastError": hb.get("lastError"),
-        "lastErrorAt": hb.get("lastErrorAt"),
-        "fatal": hb.get("fatal"),
-    }
-
-
-def ack_alerts(keys):
-    """The page alerted these setups itself, so the watcher must not alert them again."""
-    if not isinstance(keys, list):
-        raise HttpError(400, "bad_request", "keys must be a list.")
-    with JOURNAL_LOCK:
-        ledger = read_json_file(ALERTS_FILE, {})
-        now = int(time.time() * 1000)
-        for k in keys[:500]:
-            if isinstance(k, str) and 0 < len(k) <= 300:
-                ledger.setdefault(k, now)
-        os.makedirs(JOURNAL_DIR, exist_ok=True)
-        tmp = ALERTS_FILE + ".tmp"
-        with open(tmp, "w", encoding="utf-8") as f:
-            json.dump(ledger, f)
-        os.replace(tmp, ALERTS_FILE)
 
 
 def save_journal(entries):
@@ -893,14 +273,10 @@ JOURNAL_NUMBERS = [
     "riskUsd",
     "rMultiple",
     "dollarResult",
-    "autoJournaledAt",
     "resolvedTime",
     "exitPrice",
 ]
-# Objects the Cockpit writes for the review and the self-improving loop:
-#   context   the market at the entry (structure, levels, sessions, EMAs, where the stop and target sit), written with the trade
-#   afterExit what price did after the exit, until a verdict or 24 hours (after-exit.js followUp), written by /api/journal/annotate
-#   exitContext the market when the trade closed (trade-context.js exitContextAt), written with the after-exit verdict
+# Objects that trades journaled before the 2026-09-28 reset may carry; checked so a restored old record still saves.
 JOURNAL_OBJECTS = ["context", "afterExit", "exitContext"]
 MAX_OBJECT = 200_000
 MAX_TEXT = 5000
@@ -934,8 +310,8 @@ def check_journal_payload(data):
             bad(f"{k} must be a number.")
     if data.get("dir") not in (None, 1, -1):
         bad("dir must be 1 (long) or -1 (short).")
-    if data.get("source") not in (None, "auto", "manual"):
-        bad("source must be auto or manual.")
+    if data.get("source") not in (None, "manual"):
+        bad("source must be manual.")
     if data.get("origin") not in (None, "missed"):
         bad("origin must be missed.")
     coin = data.get("coin")
@@ -943,7 +319,7 @@ def check_journal_payload(data):
         isinstance(coin, str) and re.fullmatch(r"[A-Z0-9]{2,10}", coin)
     ):
         bad("coin must be 2 to 10 capital letters or digits.")
-    for k in ("taken", "followedRules", "autoSettled", "grossR"):
+    for k in ("taken", "followedRules", "autoSettled"):
         if data.get(k) is not None and not isinstance(data[k], bool):
             bad(f"{k} must be true or false.")
     for k in ("snapshot", "detectionSnapshot"):
@@ -957,11 +333,6 @@ def check_journal_payload(data):
             isinstance(v, dict) and len(json.dumps(v)) <= MAX_OBJECT
         ):
             bad(f"{k} must be an object of at most {MAX_OBJECT // 1000} KB.")
-    blocked = data.get("blockedBy")
-    if blocked is not None and not (
-        isinstance(blocked, str) and 0 < len(blocked) <= 300
-    ):
-        bad("blockedBy must be the id of another trade.")
     candles = data.get("entryCandles")
     if candles is not None and not (isinstance(candles, list) and len(candles) <= 5000):
         bad("entryCandles must be a list of at most 5000 candles.")
@@ -1270,50 +641,9 @@ class AppHandler(BaseHTTPRequestHandler):
                     b"The journal file cannot be read. Fix or restore cockpit/data/journal.json (journal.json.bak is one step back).",
                 )
                 return
-            if urllib.parse.parse_qs(parsed.query).get("open") == ["1"]:
-                # only the trades that still run, without their candles: what the watcher's fast lane checks against live prices
-                slim = [
-                    {
-                        k: v
-                        for k, v in e.items()
-                        if k not in ("entryCandles", "context", "detectionSnapshot")
-                    }
-                    for e in entries
-                    if e.get("status") == "open"
-                ]
-                self._json(200, {"entries": slim, "dismissed": []})
-                return
-            self._json(200, {"entries": entries, "dismissed": load_dismissed()})
-        elif parsed.path == "/api/progress":
-            self._json(200, load_progress())
-        elif parsed.path == "/api/settings":
-            self._json(200, load_approved())
-        elif parsed.path == "/api/nightly":
-            self._json(
-                200,
-                load_nightly(urllib.parse.parse_qs(parsed.query).get("date", [""])[0]),
-            )
+            self._json(200, {"entries": entries})
         elif parsed.path == "/api/tradingview/drawings":
             self._json(200, {"drawings": load_tv_drawings()})
-        elif parsed.path == "/api/watcher":
-            self._json(200, watcher_state())
-        elif parsed.path == "/api/forming":
-            self._json(200, read_json_file(FORMING_FILE, {"updatedAt": 0, "rows": []}))
-        elif parsed.path == "/api/candidates":
-            self._json(200, {"candidates": live_candidates()})
-        elif parsed.path == "/api/shadow":
-            self._json(
-                200,
-                read_json_file(
-                    SHADOW_FILE, {"candidates": [], "observations": [], "empty": True}
-                ),
-            )
-        elif parsed.path == "/api/ai":
-            self._json(200, ai_state())
-        elif parsed.path == "/api/whatif":
-            self._json(200, whatif_alternatives(parsed.query, self._self_url()))
-        elif parsed.path == "/api/whatif/tests":
-            self._json(200, {"tests": what_if().all()})
         elif parsed.path == "/api/dev/reload":
             self.serve_dev_reload()
         elif parsed.path == "/api/tradingview/health":
@@ -1335,37 +665,6 @@ class AppHandler(BaseHTTPRequestHandler):
             except Exception as e:  # noqa: BLE001 - keep the old message the page shows
                 log.exception("journal save failed")
                 self._json(500, {"error": f"could not save: {e}"})
-        elif parsed.path == "/api/journal/annotate":
-            self.handle_journal_annotate()
-        elif parsed.path == "/api/backtest":
-            self._json(200, run_backtest(self.read_json_body() or {}))
-        elif parsed.path == "/api/decision":
-            decision, approved = save_decision(self.read_json_body() or {})
-            self._json(200, {"ok": True, "decision": decision, "approved": approved})
-        elif parsed.path == "/api/journal/restore":
-            d = self.read_json_body() or {}
-            eid = d.get("id")
-            if not (isinstance(eid, str) and 0 < len(eid) <= 300):
-                raise HttpError(
-                    400, "bad_request", "id must be a text of 1 to 300 characters."
-                )
-            with JOURNAL_LOCK:
-                save_dismissed([x for x in load_dismissed() if x != eid])
-            self._json(200, {"ok": True, "restored": eid})
-        elif parsed.path == "/api/ai/review":
-            self._json(200, ai_request(self.read_json_body()))
-        elif parsed.path == "/api/ai/post-review":
-            self._json(200, ai_post_request(self.read_json_body(), self._self_url()))
-        elif parsed.path == "/api/ai/correction":
-            self._json(200, ai_correction(self.read_json_body()))
-        elif parsed.path == "/api/ai/research":
-            self._json(200, ai_research(self.read_json_body()))
-        elif parsed.path == "/api/whatif/test":
-            self._json(200, whatif_test(self.read_json_body()))
-        elif parsed.path == "/api/watcher/ack":
-            d = self.read_json_body() or {}
-            ack_alerts(d.get("keys") or [])
-            self._json(200, {"ok": True})
         elif parsed.path == "/api/tradingview/position":
             self.handle_tv_position()
         elif parsed.path == "/api/tradingview/remove":
@@ -1639,70 +938,6 @@ class AppHandler(BaseHTTPRequestHandler):
         with JOURNAL_LOCK:
             self._journal_write_locked(data)
 
-    def handle_journal_annotate(self):
-        """Add what the Cockpit learned about a saved trade, without touching its prices, status or result:
-        afterExit (the follow-up verdict), context (the market at the entry), exitContext (the market at the exit) and
-        blockedBy (the trade that was open on the
-        same coin). null removes a field. The page and the watcher both call this, so a repeat changes nothing."""
-        data = self.read_json_body() or {}
-        eid = data.get("id")
-        if not (isinstance(eid, str) and 0 < len(eid) <= 300):
-            raise HttpError(
-                400, "bad_request", "id must be a text of 1 to 300 characters."
-            )
-        fields = {
-            k: data[k]
-            for k in ("afterExit", "context", "exitContext", "blockedBy")
-            if k in data
-        }
-        if not fields:
-            raise HttpError(
-                400,
-                "bad_request",
-                "Nothing to add: send afterExit, context, exitContext or blockedBy.",
-            )
-        check_journal_payload(fields)
-        with JOURNAL_LOCK:
-            entries = load_journal()
-            entry = next((e for e in entries if e.get("id") == eid), None)
-            if entry is None:
-                raise HttpError(404, "not_found", "no such trade")
-            if (
-                fields.get("afterExit") is not None
-                or fields.get("exitContext") is not None
-            ) and entry.get("status") != "closed":
-                raise HttpError(
-                    409,
-                    "conflict",
-                    "Only a closed trade has an after-exit verdict or an exit context.",
-                )
-            for k, v in fields.items():
-                if v is None:
-                    entry.pop(k, None)
-                else:
-                    entry[k] = v
-            save_journal(entries)
-        self._ai_after_save(entry)
-        self._json(200, {"ok": True, "entry": entry})
-
-    def _self_url(self):
-        host, port = self.server.server_address[:2]
-        return f"http://{'127.0.0.1' if host in ('0.0.0.0', '') else host}:{port}"
-
-    def _ai_after_save(self, entry):
-        """A loss starts its post-trade AI review at once; an after-exit verdict is added to that same review later.
-        Only with the AI review on, never an error for the journal save."""
-        if not ai_review.enabled() or not isinstance(entry, dict):
-            return
-        try:
-            rv = ai_reviewer()
-            if entry.get("afterExit"):
-                rv.enrich_post(entry, self._self_url())
-            elif ai_review.should_review(entry):
-                rv.request_post(entry["id"], self._self_url())
-        except Exception:  # noqa: BLE001 - the AI review is advisory: the journal save already happened
-            log.exception("AI review hook failed for %s", entry.get("id"))
-
     def _journal_write_locked(self, data):
         if data.get("edit"):
             self.handle_journal_edit(data)
@@ -1711,16 +946,6 @@ class AppHandler(BaseHTTPRequestHandler):
         entry_id = data.get("id") or f"trade-{int(time.time() * 1000)}"
         entries = load_journal()
         existing = next((e for e in entries if e.get("id") == entry_id), None)
-        source = data.get("source")
-        # An automatic save is only ever a first save. The page and the watcher both do it, so a repeat, a race, a trade the
-        # trader already took or closed, and a detection the trader deleted must all change nothing.
-        if source == "auto":
-            if entry_id in load_dismissed():
-                self._json(200, {"ok": True, "dismissed": True, "entry": None})
-                return
-            if existing:
-                self._json(200, {"ok": True, "entry": existing})
-                return
         if data.get("autoSettled"):
             if existing is None:
                 self._json(404, {"error": "no such trade"})
@@ -1752,16 +977,10 @@ class AppHandler(BaseHTTPRequestHandler):
             "origin",
             "taken",
             "context",
-            "blockedBy",
-            "grossR",  # a research candidate: settled in gross R, like the backtest that chose it (no fee)
         ]:
             if field in data:
                 entry[field] = data[field]
 
-        # Auto-journaling fields
-        for field in ["autoJournaledAt"]:
-            if field in data:
-                entry[field] = data[field]
         for field in EDITABLE_OBJECTS:
             if field in data:
                 entry[field] = data[field]
@@ -1785,10 +1004,6 @@ class AppHandler(BaseHTTPRequestHandler):
                 "exitContext",
             ):
                 entry.pop(k, None)
-            if source == "manual" and entry_id in load_dismissed():
-                save_dismissed(
-                    [x for x in load_dismissed() if x != entry_id]
-                )  # taking a setup again is the trader's decision
             entry["status"] = "open"
             entry["openedAt"] = time.time()
             entry["entryNote"] = data.get("entryNote", "")
@@ -1808,7 +1023,7 @@ class AppHandler(BaseHTTPRequestHandler):
                     entry[k] = data[k]
                 else:
                     entry.pop(k, None)
-            if data.get("autoSettled") or source == "auto":
+            if data.get("autoSettled"):
                 entry["autoSettled"] = True
                 entry.pop("manualOverride", None)
             else:  # a result the trader set by hand is never overwritten by the automatic settling
@@ -1826,7 +1041,6 @@ class AppHandler(BaseHTTPRequestHandler):
         entries = [e for e in entries if e.get("id") != entry_id]
         entries.append(entry)
         save_journal(entries)
-        self._ai_after_save(entry)
         self._json(200, {"ok": True, "entry": entry})
 
     def _check_open_prices(self, data, existing):
@@ -1838,11 +1052,7 @@ class AppHandler(BaseHTTPRequestHandler):
         )
         if existing is not None and not touches_prices:
             return
-        if (
-            existing is None
-            and not touches_prices
-            and data.get("source") not in ("auto", "manual")
-        ):
+        if existing is None and not touches_prices and data.get("source") != "manual":
             return  # a bare save with no trade data has nothing to check
         try:
             entry, stop, target = (
@@ -1999,7 +1209,6 @@ class AppHandler(BaseHTTPRequestHandler):
                     entry[key] = saved
         entry["editedAt"] = time.time()
         save_journal([entry if x.get("id") == entry_id else x for x in entries])
-        self._ai_after_save(entry)
         self._json(200, {"ok": True, "entry": entry})
 
     def handle_journal_delete(self):
@@ -2020,9 +1229,6 @@ class AppHandler(BaseHTTPRequestHandler):
             return
         kept = [e for e in entries if e.get("id") != entry_id]
         save_journal(kept)
-        save_dismissed(
-            load_dismissed() + [entry_id]
-        )  # the next detection batch must not bring it back
         for key in ("entryScreenshot", "exitScreenshot"):
             remove_screenshot(gone.get(key))
         self._json(200, {"ok": True, "deleted": entry_id})
@@ -2055,14 +1261,7 @@ def main(argv=None):
         action="store_true",
         help="serve the minified bundle in dist/ (npm run build)",
     )
-    parser.add_argument(
-        "--ai-review",
-        action="store_true",
-        help="turn the local Claude AI review on (npm run dev does); NEXUS_AI_REVIEW=0 still turns it off",
-    )
     args = parser.parse_args(argv)
-    if args.ai_review and os.environ.get("NEXUS_AI_REVIEW") != "0":
-        os.environ["NEXUS_AI_REVIEW"] = "1"
     if not 1 <= args.port <= 65535:
         parser.error("port must be between 1 and 65535")
     if args.prod:
@@ -2090,11 +1289,6 @@ def main(argv=None):
     if os.environ.get("NEXUS_WARM", "1") != "0":
         # Keeps the 5m, 15m and 1H candles of every watchlist coin in the store, so no candle ever slips out of Kraken's window.
         candle_store.Warmer(candles()).start()
-    print(
-        "AI review: on (local Claude Code, advisory; NEXUS_AI_REVIEW=0 turns it off)"
-        if ai_review.enabled()
-        else "AI review: off (npm run dev turns it on)"
-    )
     print("Press Ctrl+C to stop.")
 
     def stop(*_):

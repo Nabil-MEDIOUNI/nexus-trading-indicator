@@ -1141,3 +1141,8 @@ tr.is-forming td { background: linear-gradient(90deg, rgba(201, 138, 0, .07), tr
 
 /* Backtesting: the note under the setups takes its own line and keeps a readable width */
 .bt-setups-note { flex: 0 0 100%; max-width: none; box-sizing: border-box; padding-right: max(0px, calc(100% - 90ch)); }
+
+/* ---- header (2026-09-28): four main tabs since the Journal tab was added. On a narrow screen the row wraps instead of making the
+   whole page scroll sideways. */
+@media (max-width: 700px) { #mainTabs { flex-wrap: wrap; } }
+@media (max-width: 480px) { #mainTabs button { padding: 0 8px; } }

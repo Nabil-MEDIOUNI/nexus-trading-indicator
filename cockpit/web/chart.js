@@ -442,15 +442,6 @@ class CandleChart {
         // The trade closed the moment price touched the level: the marker sits on that level, in the candle that touched it.
         const won = r.outcome === "win", hp = won ? r.target : r.stop;
         const col = won ? CH.win : CH.loss, hx = xc(hitIdx), hy = y(hp);
-        // After the exit: the window the Cockpit followed to judge the stop and the target, up to the verdict or 24 hours.
-        const a = r.afterExit, endIdx = a && Number.isFinite(a.endAt) ? findBarIdxByTime(bars, a.endAt - 1) : bars.length - 1;
-        if (endIdx > hitIdx) {
-          const ax = Math.max(L, Math.min(L + pw, xs(hitIdx + 1))), bx = Math.max(L, Math.min(L + pw, xs(endIdx + 1)));
-          if (bx > ax) {
-            ctx.fillStyle = CH.after; ctx.fillRect(ax, T, bx - ax, ph);
-            this.afterBand = { ax, bx, label: a && a.verdict && a.verdict !== "watching" ? NexusAfterExit.labelOf(a.verdict, r.exitKind) : watchingText(r) };
-          }
-        }
         if (hx >= L && hx <= L + pw && hy > T && hy < T + ph) {
           ctx.fillStyle = "#fff"; ctx.strokeStyle = col; ctx.lineWidth = 2; ctx.beginPath();
           ctx.arc(hx, hy, 3.5, 0, Math.PI * 2);
