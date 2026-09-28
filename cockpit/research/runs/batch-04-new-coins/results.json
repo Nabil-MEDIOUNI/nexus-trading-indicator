@@ -1,0 +1,340 @@
+{
+  "results": [
+    {
+      "specId": "b04-london-ema-pullback-f50-leg",
+      "specHash": "b0663bd8435646106b9a94c0b6a014d0b15c6dd61c777a0960ceade95ebd95d4",
+      "session": "London",
+      "summary": {
+        "candidates": 3973,
+        "settled": 3973,
+        "unresolved": 0,
+        "wins": 790,
+        "losses": 3183,
+        "winRate": 0.199,
+        "avgR": 0.01,
+        "totalR": 39.307,
+        "medianR": -1,
+        "quantiles": {
+          "p10": -1,
+          "p25": -1,
+          "p75": -1,
+          "p90": 3.525
+        },
+        "payoff": 4.079,
+        "avgPlannedR": 5.239,
+        "sequenceDrawdownR": 105.866,
+        "sameBarAmbiguous": 2,
+        "uniqueSignals": 3973,
+        "overlapClusters": 3237,
+        "marketClusters": 1435,
+        "ci90": [
+          -0.064,
+          0.084
+        ],
+        "pNotPositive": 0.414,
+        "bootstrapClusters": 1435,
+        "clusterMeanR": 0.146
+      },
+      "validated": false,
+      "threshold": {
+        "pNotPositiveBelow": 0.011,
+        "settledAtLeast": 150,
+        "readsCounted": 9
+      },
+      "bySymbol": {
+        "AVAX": {
+          "settled": 438,
+          "avgR": 0.052
+        },
+        "UNI": {
+          "settled": 477,
+          "avgR": -0.088
+        },
+        "AAVE": {
+          "settled": 444,
+          "avgR": -0.055
+        },
+        "NEAR": {
+          "settled": 463,
+          "avgR": -0.208
+        },
+        "FIL": {
+          "settled": 416,
+          "avgR": 0.291
+        },
+        "ETC": {
+          "settled": 381,
+          "avgR": 0.084
+        },
+        "BCH": {
+          "settled": 372,
+          "avgR": 0.039
+        },
+        "XLM": {
+          "settled": 336,
+          "avgR": 0.102
+        },
+        "TRX": {
+          "settled": 138,
+          "avgR": -0.11
+        },
+        "INJ": {
+          "settled": 508,
+          "avgR": -0.015
+        }
+      }
+    },
+    {
+      "specId": "b04-london-ema-pullback-f38-leg",
+      "specHash": "d020022cceca36e32e72658c75f5be52509e3b09030ba10a2949060ab036d7e6",
+      "session": "London",
+      "summary": {
+        "candidates": 4207,
+        "settled": 4207,
+        "unresolved": 0,
+        "wins": 917,
+        "losses": 3290,
+        "winRate": 0.218,
+        "avgR": -0.014,
+        "totalR": -58.777,
+        "medianR": -1,
+        "quantiles": {
+          "p10": -1,
+          "p25": -1,
+          "p75": -1,
+          "p90": 3.126
+        },
+        "payoff": 3.524,
+        "avgPlannedR": 4.349,
+        "sequenceDrawdownR": 167.538,
+        "sameBarAmbiguous": 2,
+        "uniqueSignals": 4207,
+        "overlapClusters": 3401,
+        "marketClusters": 1480,
+        "ci90": [
+          -0.082,
+          0.056
+        ],
+        "pNotPositive": 0.638,
+        "bootstrapClusters": 1480,
+        "clusterMeanR": 0.113
+      },
+      "validated": false,
+      "threshold": {
+        "pNotPositiveBelow": 0.011,
+        "settledAtLeast": 150,
+        "readsCounted": 9
+      },
+      "bySymbol": {
+        "AVAX": {
+          "settled": 446,
+          "avgR": 0.067
+        },
+        "UNI": {
+          "settled": 490,
+          "avgR": -0.16
+        },
+        "AAVE": {
+          "settled": 472,
+          "avgR": -0.03
+        },
+        "NEAR": {
+          "settled": 477,
+          "avgR": -0.186
+        },
+        "FIL": {
+          "settled": 452,
+          "avgR": 0.196
+        },
+        "ETC": {
+          "settled": 400,
+          "avgR": 0.005
+        },
+        "BCH": {
+          "settled": 424,
+          "avgR": -0.033
+        },
+        "XLM": {
+          "settled": 341,
+          "avgR": 0.04
+        },
+        "TRX": {
+          "settled": 181,
+          "avgR": 0.021
+        },
+        "INJ": {
+          "settled": 524,
+          "avgR": -0.002
+        }
+      }
+    },
+    {
+      "specId": "b04-nypm-ema-pullback-f50-leg",
+      "specHash": "573ddbecf82471032ec29050c4721f79cec82ffa21d0eaaf0c2b375058876dd9",
+      "session": "NYPM",
+      "summary": {
+        "candidates": 2432,
+        "settled": 2432,
+        "unresolved": 0,
+        "wins": 603,
+        "losses": 1829,
+        "winRate": 0.248,
+        "avgR": 0.176,
+        "totalR": 428.909,
+        "medianR": -1,
+        "quantiles": {
+          "p10": -1,
+          "p25": -1,
+          "p75": -1,
+          "p90": 3.48
+        },
+        "payoff": 3.744,
+        "avgPlannedR": 4.463,
+        "sequenceDrawdownR": 132.002,
+        "sameBarAmbiguous": 4,
+        "uniqueSignals": 2432,
+        "overlapClusters": 2083,
+        "marketClusters": 1115,
+        "ci90": [
+          0.082,
+          0.278
+        ],
+        "pNotPositive": 0.001,
+        "bootstrapClusters": 1115,
+        "clusterMeanR": 0.199
+      },
+      "validated": true,
+      "threshold": {
+        "pNotPositiveBelow": 0.011,
+        "settledAtLeast": 150,
+        "readsCounted": 9
+      },
+      "bySymbol": {
+        "AVAX": {
+          "settled": 268,
+          "avgR": 0.015
+        },
+        "UNI": {
+          "settled": 253,
+          "avgR": 0.189
+        },
+        "AAVE": {
+          "settled": 277,
+          "avgR": -0.004
+        },
+        "NEAR": {
+          "settled": 264,
+          "avgR": 0.22
+        },
+        "FIL": {
+          "settled": 263,
+          "avgR": 0.092
+        },
+        "ETC": {
+          "settled": 253,
+          "avgR": 0.311
+        },
+        "BCH": {
+          "settled": 244,
+          "avgR": 0.241
+        },
+        "XLM": {
+          "settled": 250,
+          "avgR": 0.252
+        },
+        "TRX": {
+          "settled": 73,
+          "avgR": 0.243
+        },
+        "INJ": {
+          "settled": 287,
+          "avgR": 0.271
+        }
+      }
+    },
+    {
+      "specId": "b04-nypm-not-extreme-f50-leg",
+      "specHash": "6ab2621f916983652b875f6b61785a4c49804a6decf235fb4f998f9f312edfae",
+      "session": "NYPM",
+      "summary": {
+        "candidates": 3881,
+        "settled": 3881,
+        "unresolved": 0,
+        "wins": 759,
+        "losses": 3122,
+        "winRate": 0.196,
+        "avgR": 0.102,
+        "totalR": 396.787,
+        "medianR": -1,
+        "quantiles": {
+          "p10": -1,
+          "p25": -1,
+          "p75": -1,
+          "p90": 3.547
+        },
+        "payoff": 4.636,
+        "avgPlannedR": 6.969,
+        "sequenceDrawdownR": 118.361,
+        "sameBarAmbiguous": 3,
+        "uniqueSignals": 3881,
+        "overlapClusters": 3395,
+        "marketClusters": 1632,
+        "ci90": [
+          0.016,
+          0.189
+        ],
+        "pNotPositive": 0.026,
+        "bootstrapClusters": 1632,
+        "clusterMeanR": 0.228
+      },
+      "validated": false,
+      "threshold": {
+        "pNotPositiveBelow": 0.011,
+        "settledAtLeast": 150,
+        "readsCounted": 9
+      },
+      "bySymbol": {
+        "AVAX": {
+          "settled": 428,
+          "avgR": 0.017
+        },
+        "UNI": {
+          "settled": 410,
+          "avgR": 0.061
+        },
+        "AAVE": {
+          "settled": 425,
+          "avgR": 0.014
+        },
+        "NEAR": {
+          "settled": 482,
+          "avgR": -0.015
+        },
+        "FIL": {
+          "settled": 435,
+          "avgR": 0.121
+        },
+        "ETC": {
+          "settled": 400,
+          "avgR": 0.064
+        },
+        "BCH": {
+          "settled": 376,
+          "avgR": 0.461
+        },
+        "XLM": {
+          "settled": 340,
+          "avgR": 0.019
+        },
+        "TRX": {
+          "settled": 127,
+          "avgR": 0.551
+        },
+        "INJ": {
+          "settled": 458,
+          "avgR": 0.082
+        }
+      }
+    }
+  ]
+}

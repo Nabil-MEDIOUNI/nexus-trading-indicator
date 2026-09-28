@@ -1,0 +1,74 @@
+{
+  "schema": "nexus-run-manifest/1",
+  "kind": "research-development",
+  "runId": "batch-01-development-BTC",
+  "batchId": "batch-01",
+  "planSha256": "86c3b92e48575592125b15ef00e206832d67ee28965b55000194f867ef678fcc",
+  "command": "node cockpit/research/experiments.js development --plan cockpit/research/plans/batch-01.json --coins BTC",
+  "generatedAt": "2026-09-26T09:24:34.228Z",
+  "runSeconds": 15,
+  "window": {
+    "from": "2022-08-15",
+    "to": "2026-09-19",
+    "status": "contaminated",
+    "note": "examined repeatedly by earlier studies (killzone study, group backtest); used for discovery and walk-forward checks only"
+  },
+  "coins": [
+    "BTC"
+  ],
+  "events": 24996,
+  "source": {
+    "exchange": "Binance",
+    "sourceRole": "historical-proxy",
+    "note": "USDT pairs; Kraken keeps too little history through its API. Results are proxy evidence, not Kraken operational proof."
+  },
+  "code": {
+    "engine/candidates.js": "f6918118402449ca8bf0d1a133f3fd8cab728484cd686f12ffce79ce684156bb",
+    "engine/specs.js": "6aa872b11e2e815f3fe947e07e399f1c96fbbd984893806b1815262054f4645c",
+    "engine/settlement.js": "4b41897978df2b6dfbbe6ff2d4757cf6a28e732cd4d4333ae1bff97db7a58245",
+    "engine/stats.js": "c6ede29119870e2e038804c545e32abdcf99a83d39517630f160c77a08117866",
+    "engine/market.js": "101d7e7fa8fa59cf43b6a234786b4007a0c52bbdc8f4c062c44bd3b56bfb88fc",
+    "research/experiments.js": "5fe185404a91e83bc08bedb7dd84965fe574527a4a47c15e1ccb1dfa13f754e2"
+  },
+  "inputs": {
+    "BTC": {
+      "exchange": "Binance",
+      "sourceRole": "historical-proxy",
+      "symbol": "BTCUSDT",
+      "series": {
+        "5m": {
+          "sha256": "a0dec2e806b51f9b566742aa00153970f29f1e83b61e1acdeba9e7694cd3994c",
+          "bars": 706286,
+          "gaps": 15
+        },
+        "15m": {
+          "sha256": "e44188f784e2073bed07a6e375e6bc305ebaebd49e5638446da4ed88138aff9f",
+          "bars": 235431,
+          "gaps": 15
+        },
+        "1h": {
+          "sha256": "48bc745a60e937690a7d7ddd1c71a64fc420f62c75e40f68abd7b0f777cbc9bd",
+          "bars": 58864,
+          "gaps": 15
+        },
+        "4h": {
+          "sha256": "370bbe277714910598f1eb401e9f1f23881aa588cd9cb5253491fd4b46257ee1",
+          "bars": 14723,
+          "gaps": 1
+        },
+        "1d": {
+          "sha256": "c514069a92844e7a3f66a3aa58ef123ae3e8b811b45acabc377d40678d28871e",
+          "bars": 2454,
+          "gaps": 0
+        }
+      }
+    }
+  },
+  "outputs": {
+    "outcomes": "data/research/experiments/batch-01-development-BTC/outcomes.jsonl",
+    "outcomesSha256": "373043dbd65f0b403eec259f57dbb7057bfda21abc284486852f609e92c52e99"
+  },
+  "trials": 144,
+  "passing": [],
+  "finalists": []
+}

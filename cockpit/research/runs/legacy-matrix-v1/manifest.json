@@ -1,0 +1,563 @@
+{
+  "schema": "nexus-run-manifest/1",
+  "kind": "legacy-matrix-reproduction",
+  "status": "legacy",
+  "runId": "legacy-matrix-v1@2026-09-20T00:00:00Z",
+  "command": "node --max-old-space-size=8000 cockpit/research/legacy/run-legacy-baseline.js --days 730 --as-of 2026-09-20T00:00:00Z",
+  "generatedAt": "2026-09-26T09:11:56.668Z",
+  "asOf": "2026-09-20T00:00:00Z",
+  "days": 730,
+  "runSeconds": 39,
+  "code": {
+    "killzone-matrix-v1.js": "240203689fb27ac74094d46358c53b9d7cb4765ec326abcb44b18fa6fbd7ca4f",
+    "engine-2026-09-25-a/market.js": "101d7e7fa8fa59cf43b6a234786b4007a0c52bbdc8f4c062c44bd3b56bfb88fc",
+    "engine-2026-09-25-a/detector.js": "af114775c9bb761ce801bbb25d8589bb053f64c62fd8cefcfe52e10da1ed541b",
+    "engine-2026-09-25-a/killzone-compare.js": "f7e0679b7261b0f91747f566269402d6edbf050db79de34038bf97516250bf17",
+    "engine-2026-09-25-a/killzone-groups.js": "16e06538a1493d24f47e1f4d63c6897e8fa385c0466039a1052fe04dc9c51728",
+    "engine-2026-09-25-a/conditions.js": "4f7e9de991d52e2335f215a19f02aa4a9e65fb173d87ee02310fa5e29e00ddb6",
+    "engine-2026-09-25-a/order-blocks.js": "3c29635754f20a13de39a19b578cd25f61ac48dafc38e8e9fb3be22a66d6f5e1"
+  },
+  "inputs": [
+    {
+      "coin": "BTC",
+      "tf": "5m",
+      "file": "BTC_5m_1400_2026-09-23.json",
+      "sha256": "c73b3298a5d2026bb26a3429b24e16819e69df645d024e152c6e003a89310435",
+      "source": "binance (BINANCE_PAIRS, USDT quote) via tools/backtest.js cache"
+    },
+    {
+      "coin": "BTC",
+      "tf": "15m",
+      "file": "BTC_15m_1500_2026-09-20.json",
+      "sha256": "59ff64b79fe492e43fb73c715dccdbac5db008578d0701a5a76f04b12946bd57",
+      "source": "binance (BINANCE_PAIRS, USDT quote) via tools/backtest.js cache"
+    },
+    {
+      "coin": "BTC",
+      "tf": "1h",
+      "file": "BTC_1h_1560_2026-09-20.json",
+      "sha256": "41a4e575094a37f34634c591706771219cb8519ca7a06882106263736226834f",
+      "source": "binance (BINANCE_PAIRS, USDT quote) via tools/backtest.js cache"
+    },
+    {
+      "coin": "BTC",
+      "tf": "4h",
+      "file": "BTC_4h_1560_2026-09-20.json",
+      "sha256": "e5dcb84a2488988569d9adda567c2c0feb14dbded6b315a2f911600bde560dc4",
+      "source": "binance (BINANCE_PAIRS, USDT quote) via tools/backtest.js cache"
+    },
+    {
+      "coin": "BTC",
+      "tf": "1d",
+      "file": "BTC_1d_1560_2026-09-20.json",
+      "sha256": "db0c4b98ab8b9a29e5bb44a4696f0de8f0a52c9c44d80e13f1383021dfe2563f",
+      "source": "binance (BINANCE_PAIRS, USDT quote) via tools/backtest.js cache"
+    },
+    {
+      "coin": "ETH",
+      "tf": "5m",
+      "file": "ETH_5m_1400_2026-09-23.json",
+      "sha256": "30a06272e7936332a32417f5f9a91fda9e4aa9b39119cb64b5fa2b15acdac0ce",
+      "source": "binance (BINANCE_PAIRS, USDT quote) via tools/backtest.js cache"
+    },
+    {
+      "coin": "ETH",
+      "tf": "15m",
+      "file": "ETH_15m_1500_2026-09-20.json",
+      "sha256": "7c047db1176bd7d33b55ce980cdfac5cb1defa39e154d0a6ca5a09bba796bf7d",
+      "source": "binance (BINANCE_PAIRS, USDT quote) via tools/backtest.js cache"
+    },
+    {
+      "coin": "ETH",
+      "tf": "1h",
+      "file": "ETH_1h_1560_2026-09-20.json",
+      "sha256": "130d97f2216ecfc1bde24fca89ae7c87235a88ed3dfc2b15aeb8fa9f48e4aabf",
+      "source": "binance (BINANCE_PAIRS, USDT quote) via tools/backtest.js cache"
+    },
+    {
+      "coin": "ETH",
+      "tf": "4h",
+      "file": "ETH_4h_1560_2026-09-20.json",
+      "sha256": "467547ea47ca1e7878e7f47adb8f72b1487da791dc447eb73be3a86b31e3a7ad",
+      "source": "binance (BINANCE_PAIRS, USDT quote) via tools/backtest.js cache"
+    },
+    {
+      "coin": "ETH",
+      "tf": "1d",
+      "file": "ETH_1d_1560_2026-09-20.json",
+      "sha256": "aa930d6bed5bffb15f8add7b2021588e204a68edbf6676cc69561bab6c85df64",
+      "source": "binance (BINANCE_PAIRS, USDT quote) via tools/backtest.js cache"
+    },
+    {
+      "coin": "SOL",
+      "tf": "5m",
+      "file": "SOL_5m_1400_2026-09-23.json",
+      "sha256": "e52ebb4890a097312f5853f79ecbf8a7a2f11db2ffcb306fdeb64c539a03128c",
+      "source": "binance (BINANCE_PAIRS, USDT quote) via tools/backtest.js cache"
+    },
+    {
+      "coin": "SOL",
+      "tf": "15m",
+      "file": "SOL_15m_1500_2026-09-20.json",
+      "sha256": "2ac208774e0f761627cec2ae2cade396ffc2020680d8ba80bdb89a722e647b9a",
+      "source": "binance (BINANCE_PAIRS, USDT quote) via tools/backtest.js cache"
+    },
+    {
+      "coin": "SOL",
+      "tf": "1h",
+      "file": "SOL_1h_1560_2026-09-20.json",
+      "sha256": "00a2057592d3ca4cb8189d043317b327613073429eb10c1f848cb4d5191bee7e",
+      "source": "binance (BINANCE_PAIRS, USDT quote) via tools/backtest.js cache"
+    },
+    {
+      "coin": "SOL",
+      "tf": "4h",
+      "file": "SOL_4h_1560_2026-09-20.json",
+      "sha256": "1f05325d390c137569351efea53dfc5e62618ad0214352ed092c058ba8a8a615",
+      "source": "binance (BINANCE_PAIRS, USDT quote) via tools/backtest.js cache"
+    },
+    {
+      "coin": "SOL",
+      "tf": "1d",
+      "file": "SOL_1d_1560_2026-09-20.json",
+      "sha256": "08f1739ee5e08e0789b307532b49ca52543c127e6f333c9127340b666ce6de58",
+      "source": "binance (BINANCE_PAIRS, USDT quote) via tools/backtest.js cache"
+    },
+    {
+      "coin": "XRP",
+      "tf": "5m",
+      "file": "XRP_5m_1400_2026-09-23.json",
+      "sha256": "e13b3c2ca405b22c90a3a202eafdd456c29148cf2bdb1acc565946abf1d628bd",
+      "source": "binance (BINANCE_PAIRS, USDT quote) via tools/backtest.js cache"
+    },
+    {
+      "coin": "XRP",
+      "tf": "15m",
+      "file": "XRP_15m_1500_2026-09-20.json",
+      "sha256": "45c2cae503bd1bdb2658eceb2f972a9a4c9faee52e87860a18a9efbe9c1d986c",
+      "source": "binance (BINANCE_PAIRS, USDT quote) via tools/backtest.js cache"
+    },
+    {
+      "coin": "XRP",
+      "tf": "1h",
+      "file": "XRP_1h_1560_2026-09-20.json",
+      "sha256": "e89c19213db6d004b926f097c1762c0bd39f0448206ae14e9df974d0ce787850",
+      "source": "binance (BINANCE_PAIRS, USDT quote) via tools/backtest.js cache"
+    },
+    {
+      "coin": "XRP",
+      "tf": "4h",
+      "file": "XRP_4h_1560_2026-09-20.json",
+      "sha256": "e7baec05ddc8dc0eee1494929ca79e27db279a5cc63f163e1a77936cd593e378",
+      "source": "binance (BINANCE_PAIRS, USDT quote) via tools/backtest.js cache"
+    },
+    {
+      "coin": "XRP",
+      "tf": "1d",
+      "file": "XRP_1d_1560_2026-09-20.json",
+      "sha256": "3f18884e295619a5ea4e28e9e3368eca8e4ca6478d0e6ae99eeaeafd9f87eff8",
+      "source": "binance (BINANCE_PAIRS, USDT quote) via tools/backtest.js cache"
+    },
+    {
+      "coin": "DOGE",
+      "tf": "5m",
+      "file": "DOGE_5m_1400_2026-09-23.json",
+      "sha256": "c81dc1ebb16d3b2953be8521dc8a316018a614e9fd0f0ce9c0d3675b3009957a",
+      "source": "binance (BINANCE_PAIRS, USDT quote) via tools/backtest.js cache"
+    },
+    {
+      "coin": "DOGE",
+      "tf": "15m",
+      "file": "DOGE_15m_1400_2026-09-23.json",
+      "sha256": "0fa84e532ef7bcbab4a947d9be0ef08c700c7232830c604f154ca26a4249bab6",
+      "source": "binance (BINANCE_PAIRS, USDT quote) via tools/backtest.js cache"
+    },
+    {
+      "coin": "DOGE",
+      "tf": "1h",
+      "file": "DOGE_1h_1460_2026-09-23.json",
+      "sha256": "4227932797785c4a7f02e5ce73ef734072c8904ec19a5ddafe5f4a16c2ff991f",
+      "source": "binance (BINANCE_PAIRS, USDT quote) via tools/backtest.js cache"
+    },
+    {
+      "coin": "DOGE",
+      "tf": "4h",
+      "file": "DOGE_4h_1460_2026-09-23.json",
+      "sha256": "c6acfd9dcbc5c68a34fc32d172068d86937d22c7f8b51e67a10d7691074cd501",
+      "source": "binance (BINANCE_PAIRS, USDT quote) via tools/backtest.js cache"
+    },
+    {
+      "coin": "DOGE",
+      "tf": "1d",
+      "file": "DOGE_1d_1460_2026-09-23.json",
+      "sha256": "4eb534475bce612d5fa04b4b6108604eee46e3fb749c45bee664aaaf9166b780",
+      "source": "binance (BINANCE_PAIRS, USDT quote) via tools/backtest.js cache"
+    },
+    {
+      "coin": "LTC",
+      "tf": "5m",
+      "file": "LTC_5m_1400_2026-09-23.json",
+      "sha256": "97cb8e31dd5b779f6e3262719d211b9b33896c61a7a55be94ef23f8a2e7b5065",
+      "source": "binance (BINANCE_PAIRS, USDT quote) via tools/backtest.js cache"
+    },
+    {
+      "coin": "LTC",
+      "tf": "15m",
+      "file": "LTC_15m_1400_2026-09-23.json",
+      "sha256": "c7f53da65b131462f239c330e5865a06ac46b9688f6363c29a64b9e4477be247",
+      "source": "binance (BINANCE_PAIRS, USDT quote) via tools/backtest.js cache"
+    },
+    {
+      "coin": "LTC",
+      "tf": "1h",
+      "file": "LTC_1h_1460_2026-09-23.json",
+      "sha256": "1e5ec0f1563091548deb4b48d2317d2134efd2bc2217b0dbb81c5e862e2002e9",
+      "source": "binance (BINANCE_PAIRS, USDT quote) via tools/backtest.js cache"
+    },
+    {
+      "coin": "LTC",
+      "tf": "4h",
+      "file": "LTC_4h_1460_2026-09-23.json",
+      "sha256": "399a4b1770d9a0691b1deb0d32e15f71272172c26864390567a7860a1644eafb",
+      "source": "binance (BINANCE_PAIRS, USDT quote) via tools/backtest.js cache"
+    },
+    {
+      "coin": "LTC",
+      "tf": "1d",
+      "file": "LTC_1d_1460_2026-09-23.json",
+      "sha256": "57b12a86fa7d395c8b9e3d2273bba7691676dc581df470eaf27247356966fbe6",
+      "source": "binance (BINANCE_PAIRS, USDT quote) via tools/backtest.js cache"
+    },
+    {
+      "coin": "ADA",
+      "tf": "5m",
+      "file": "ADA_5m_1400_2026-09-23.json",
+      "sha256": "452ddc1cc3adedd406a632f51a4595291c830b6214e367edf13a182a36be954b",
+      "source": "binance (BINANCE_PAIRS, USDT quote) via tools/backtest.js cache"
+    },
+    {
+      "coin": "ADA",
+      "tf": "15m",
+      "file": "ADA_15m_1400_2026-09-23.json",
+      "sha256": "7a1d7528a1425dec6646e16c057388a4babc9394a9979a826416cf79ccd6afde",
+      "source": "binance (BINANCE_PAIRS, USDT quote) via tools/backtest.js cache"
+    },
+    {
+      "coin": "ADA",
+      "tf": "1h",
+      "file": "ADA_1h_1460_2026-09-23.json",
+      "sha256": "9445156166493e1ffbff68ef42aaa9fcb7c63f0a427cab1876d48cdb758cdf39",
+      "source": "binance (BINANCE_PAIRS, USDT quote) via tools/backtest.js cache"
+    },
+    {
+      "coin": "ADA",
+      "tf": "4h",
+      "file": "ADA_4h_1460_2026-09-23.json",
+      "sha256": "0fbdaff47e55b839d093d825c13723ae1a93f632541876e2fe3abc8620ba2146",
+      "source": "binance (BINANCE_PAIRS, USDT quote) via tools/backtest.js cache"
+    },
+    {
+      "coin": "ADA",
+      "tf": "1d",
+      "file": "ADA_1d_1460_2026-09-23.json",
+      "sha256": "d43d7dd05e20fd7f96fbc0d55be0e9567b61c9c57e5cf20a31aa802bc6799d5d",
+      "source": "binance (BINANCE_PAIRS, USDT quote) via tools/backtest.js cache"
+    },
+    {
+      "coin": "ALGO",
+      "tf": "5m",
+      "file": "ALGO_5m_1400_2026-09-23.json",
+      "sha256": "40e4466bab007e79050b72503e8fa5239de0a8cf275ecb14df1039c9229f9bdc",
+      "source": "binance (BINANCE_PAIRS, USDT quote) via tools/backtest.js cache"
+    },
+    {
+      "coin": "ALGO",
+      "tf": "15m",
+      "file": "ALGO_15m_1400_2026-09-23.json",
+      "sha256": "ea4efebc9de6e3e3193d1a736d2cf985f0739541ae986d2c1800b8d4d85999f5",
+      "source": "binance (BINANCE_PAIRS, USDT quote) via tools/backtest.js cache"
+    },
+    {
+      "coin": "ALGO",
+      "tf": "1h",
+      "file": "ALGO_1h_1460_2026-09-23.json",
+      "sha256": "76ebb2ce11bdb8be4cff19c4c4535d8a60bf98c11ee9e7281ad9c5cae59b3472",
+      "source": "binance (BINANCE_PAIRS, USDT quote) via tools/backtest.js cache"
+    },
+    {
+      "coin": "ALGO",
+      "tf": "4h",
+      "file": "ALGO_4h_1460_2026-09-23.json",
+      "sha256": "6dc8d0fb15628507d56f17eb7690b781591fd6deda0ae37e93fbe6fa7a5e962a",
+      "source": "binance (BINANCE_PAIRS, USDT quote) via tools/backtest.js cache"
+    },
+    {
+      "coin": "ALGO",
+      "tf": "1d",
+      "file": "ALGO_1d_1460_2026-09-23.json",
+      "sha256": "7af491bf0c62bef6270a1885ed294d2e07f53bb443dfcbcf2e6672e4daa38ff8",
+      "source": "binance (BINANCE_PAIRS, USDT quote) via tools/backtest.js cache"
+    },
+    {
+      "coin": "BNB",
+      "tf": "5m",
+      "file": "BNB_5m_1400_2026-09-23.json",
+      "sha256": "1c4fbfed348dd78017417a412c12cf490f68693dfdc418dabb242f725215601b",
+      "source": "binance (BINANCE_PAIRS, USDT quote) via tools/backtest.js cache"
+    },
+    {
+      "coin": "BNB",
+      "tf": "15m",
+      "file": "BNB_15m_1400_2026-09-23.json",
+      "sha256": "5a6e35272cbbf1d673c59be676072d906a951144f4db585143a0233babfc44dc",
+      "source": "binance (BINANCE_PAIRS, USDT quote) via tools/backtest.js cache"
+    },
+    {
+      "coin": "BNB",
+      "tf": "1h",
+      "file": "BNB_1h_1460_2026-09-23.json",
+      "sha256": "0ad4be399f4d2b9fd74be9f0028a23205b004951ec9698fab2f90744f0a67ee1",
+      "source": "binance (BINANCE_PAIRS, USDT quote) via tools/backtest.js cache"
+    },
+    {
+      "coin": "BNB",
+      "tf": "4h",
+      "file": "BNB_4h_1460_2026-09-23.json",
+      "sha256": "aefa447c4ba92213668608cdd595f4714d90251eff6f00d578b61699868647e1",
+      "source": "binance (BINANCE_PAIRS, USDT quote) via tools/backtest.js cache"
+    },
+    {
+      "coin": "BNB",
+      "tf": "1d",
+      "file": "BNB_1d_1460_2026-09-23.json",
+      "sha256": "31644e16eed920f4fffedc3854b7b2ae0bc4221f127e6d804e86346d3f9b82f6",
+      "source": "binance (BINANCE_PAIRS, USDT quote) via tools/backtest.js cache"
+    },
+    {
+      "coin": "DOT",
+      "tf": "5m",
+      "file": "DOT_5m_1400_2026-09-23.json",
+      "sha256": "5328dad758527d56b907f5b2005149a428a263df13d1ce21a26dfc39def49c54",
+      "source": "binance (BINANCE_PAIRS, USDT quote) via tools/backtest.js cache"
+    },
+    {
+      "coin": "DOT",
+      "tf": "15m",
+      "file": "DOT_15m_1400_2026-09-23.json",
+      "sha256": "e3854dbd3db80aada35219c0f8a37ea70107a0c3952092be0f1b63308290e9c7",
+      "source": "binance (BINANCE_PAIRS, USDT quote) via tools/backtest.js cache"
+    },
+    {
+      "coin": "DOT",
+      "tf": "1h",
+      "file": "DOT_1h_1460_2026-09-23.json",
+      "sha256": "e657faec95809cdb7ab1d4717ab7907732570c2d4eac94402d898aa01f02fac0",
+      "source": "binance (BINANCE_PAIRS, USDT quote) via tools/backtest.js cache"
+    },
+    {
+      "coin": "DOT",
+      "tf": "4h",
+      "file": "DOT_4h_1460_2026-09-23.json",
+      "sha256": "6636cca54283a6e776ed41abdea7722a43fc486f01267a580ff88aec22068c6b",
+      "source": "binance (BINANCE_PAIRS, USDT quote) via tools/backtest.js cache"
+    },
+    {
+      "coin": "DOT",
+      "tf": "1d",
+      "file": "DOT_1d_1460_2026-09-23.json",
+      "sha256": "bfb57397cf262d00cac8ead332000ea66e1dc9769374a30a1a520998d3121791",
+      "source": "binance (BINANCE_PAIRS, USDT quote) via tools/backtest.js cache"
+    },
+    {
+      "coin": "JUP",
+      "tf": "5m",
+      "file": "JUP_5m_1460_2026-09-25.json",
+      "sha256": "d80c284f6928c19d2e57d85720feaf770038c8e33e33abd705e456a80ea751ca",
+      "source": "binance (BINANCE_PAIRS, USDT quote) via tools/backtest.js cache"
+    },
+    {
+      "coin": "JUP",
+      "tf": "15m",
+      "file": "JUP_15m_1460_2026-09-25.json",
+      "sha256": "f2ba677cd2e1b5180fc0bc7a60dbe949b8dcff165369fecc1b94b58e90c51234",
+      "source": "binance (BINANCE_PAIRS, USDT quote) via tools/backtest.js cache"
+    },
+    {
+      "coin": "JUP",
+      "tf": "1h",
+      "file": "JUP_1h_1520_2026-09-25.json",
+      "sha256": "0e988c764c57043a1246daf34ee0aec2af81eec99ef1be04849c8069372f51f6",
+      "source": "binance (BINANCE_PAIRS, USDT quote) via tools/backtest.js cache"
+    },
+    {
+      "coin": "JUP",
+      "tf": "4h",
+      "file": "JUP_4h_1520_2026-09-25.json",
+      "sha256": "227f5c0e52488a876e2e84a398390fa590984f2abf802e072f4b5fd2d47ef805",
+      "source": "binance (BINANCE_PAIRS, USDT quote) via tools/backtest.js cache"
+    },
+    {
+      "coin": "JUP",
+      "tf": "1d",
+      "file": "JUP_1d_1520_2026-09-24.json",
+      "sha256": "d65b1979628f1f98d5a3175b611a635422cdfdca7624e8aa7249a4b30582988a",
+      "source": "binance (BINANCE_PAIRS, USDT quote) via tools/backtest.js cache"
+    },
+    {
+      "coin": "ATOM",
+      "tf": "5m",
+      "file": "ATOM_5m_1400_2026-09-23.json",
+      "sha256": "d6d88eef1e83cda16645aecf947ed566d59490a29018f5b27d66ddd7de53d505",
+      "source": "binance (BINANCE_PAIRS, USDT quote) via tools/backtest.js cache"
+    },
+    {
+      "coin": "ATOM",
+      "tf": "15m",
+      "file": "ATOM_15m_1400_2026-09-23.json",
+      "sha256": "e3ebbbb8d4712082ed14fca7729af296ad3550dfd7148dfb474edf21c17ffc61",
+      "source": "binance (BINANCE_PAIRS, USDT quote) via tools/backtest.js cache"
+    },
+    {
+      "coin": "ATOM",
+      "tf": "1h",
+      "file": "ATOM_1h_1460_2026-09-23.json",
+      "sha256": "5d178720be3e5993d919b6324896d6e19f79c616aa18e09027aa0474e0cc0da3",
+      "source": "binance (BINANCE_PAIRS, USDT quote) via tools/backtest.js cache"
+    },
+    {
+      "coin": "ATOM",
+      "tf": "4h",
+      "file": "ATOM_4h_1460_2026-09-23.json",
+      "sha256": "1b4412922461c4979141dbe8dcfcffd710910a96bc0adf975f5063e20dae9894",
+      "source": "binance (BINANCE_PAIRS, USDT quote) via tools/backtest.js cache"
+    },
+    {
+      "coin": "ATOM",
+      "tf": "1d",
+      "file": "ATOM_1d_1460_2026-09-23.json",
+      "sha256": "3b93338f3c03d5069c8c3c65406c091b8ccb289f9f86e4e22e4ed573c24fff38",
+      "source": "binance (BINANCE_PAIRS, USDT quote) via tools/backtest.js cache"
+    },
+    {
+      "coin": "CRV",
+      "tf": "5m",
+      "file": "CRV_5m_1400_2026-09-23.json",
+      "sha256": "c704ae549049d9812fcb9012247c55689a652a0debd8d1f32d78fd7b919757cf",
+      "source": "binance (BINANCE_PAIRS, USDT quote) via tools/backtest.js cache"
+    },
+    {
+      "coin": "CRV",
+      "tf": "15m",
+      "file": "CRV_15m_1400_2026-09-23.json",
+      "sha256": "e361bfa88013d917fe51840d9319a77cf3d7c3ccaf608e06892f9bcf52ba25b7",
+      "source": "binance (BINANCE_PAIRS, USDT quote) via tools/backtest.js cache"
+    },
+    {
+      "coin": "CRV",
+      "tf": "1h",
+      "file": "CRV_1h_1460_2026-09-23.json",
+      "sha256": "cb5743408ed95ffd87b7c34d7fc39c0bb101d0bf13aa7d35ff8c8e8569ee764e",
+      "source": "binance (BINANCE_PAIRS, USDT quote) via tools/backtest.js cache"
+    },
+    {
+      "coin": "CRV",
+      "tf": "4h",
+      "file": "CRV_4h_1460_2026-09-23.json",
+      "sha256": "5d713a0f25463df95d7ce282b007fc25589a8601c7c9e91dc9acf2e61c38126c",
+      "source": "binance (BINANCE_PAIRS, USDT quote) via tools/backtest.js cache"
+    },
+    {
+      "coin": "CRV",
+      "tf": "1d",
+      "file": "CRV_1d_1460_2026-09-23.json",
+      "sha256": "d7e7d0378928538a68368a3ec954d3e59eb07dbe483862dc39e7edf6ba069f58",
+      "source": "binance (BINANCE_PAIRS, USDT quote) via tools/backtest.js cache"
+    },
+    {
+      "coin": "LINK",
+      "tf": "5m",
+      "file": "LINK_5m_1400_2026-09-23.json",
+      "sha256": "1127a5006a9239239a03da3866922662f7961d063634d84bd7a9980c8e0c46b4",
+      "source": "binance (BINANCE_PAIRS, USDT quote) via tools/backtest.js cache"
+    },
+    {
+      "coin": "LINK",
+      "tf": "15m",
+      "file": "LINK_15m_1400_2026-09-23.json",
+      "sha256": "c641d838c60b942ab05707108e50da04ba92eb68bbc50191aceb56f25516d1b0",
+      "source": "binance (BINANCE_PAIRS, USDT quote) via tools/backtest.js cache"
+    },
+    {
+      "coin": "LINK",
+      "tf": "1h",
+      "file": "LINK_1h_1460_2026-09-23.json",
+      "sha256": "9a30a55c023298bb8e143679ae84ef926310bd86538fe5ded5f3c2592418c9d2",
+      "source": "binance (BINANCE_PAIRS, USDT quote) via tools/backtest.js cache"
+    },
+    {
+      "coin": "LINK",
+      "tf": "4h",
+      "file": "LINK_4h_1460_2026-09-23.json",
+      "sha256": "309925f6201991c08e4fa895f56f303cbcf2037d129c1abfec75a0372edef523",
+      "source": "binance (BINANCE_PAIRS, USDT quote) via tools/backtest.js cache"
+    },
+    {
+      "coin": "LINK",
+      "tf": "1d",
+      "file": "LINK_1d_1460_2026-09-23.json",
+      "sha256": "0b3cb48da94f110ad5cc0a97e3522ea807db74c9463c43861f9d4082b7ca6d61",
+      "source": "binance (BINANCE_PAIRS, USDT quote) via tools/backtest.js cache"
+    },
+    {
+      "coin": "JTO",
+      "tf": "5m",
+      "file": "JTO_5m_1460_2026-09-25.json",
+      "sha256": "9f1fe0576dabfc8c003c362127dd31832441b4351223fb84288cd15509e6b88b",
+      "source": "binance (BINANCE_PAIRS, USDT quote) via tools/backtest.js cache"
+    },
+    {
+      "coin": "JTO",
+      "tf": "15m",
+      "file": "JTO_15m_1460_2026-09-25.json",
+      "sha256": "8e23314f6df9a62aa4d6d2cc3b807e929ae24a45bf278d6183cd3a1f8c2a9497",
+      "source": "binance (BINANCE_PAIRS, USDT quote) via tools/backtest.js cache"
+    },
+    {
+      "coin": "JTO",
+      "tf": "1h",
+      "file": "JTO_1h_1520_2026-09-25.json",
+      "sha256": "14ae1bb2e462ab3a2ca51b3b4615e69d33f23ea38bf94d7fb64fcebd34e6f674",
+      "source": "binance (BINANCE_PAIRS, USDT quote) via tools/backtest.js cache"
+    },
+    {
+      "coin": "JTO",
+      "tf": "4h",
+      "file": "JTO_4h_1520_2026-09-25.json",
+      "sha256": "f92653905b8928446a936bb6bd7f5e9314924468672d0873c021a5af10ec59b4",
+      "source": "binance (BINANCE_PAIRS, USDT quote) via tools/backtest.js cache"
+    },
+    {
+      "coin": "JTO",
+      "tf": "1d",
+      "file": "JTO_1d_1520_2026-09-24.json",
+      "sha256": "42a14db14914671b5888d1369b1c95e1ed0e6bbc3b88c8f586dcf265aabd3a1e",
+      "source": "binance (BINANCE_PAIRS, USDT quote) via tools/backtest.js cache"
+    }
+  ],
+  "output": {
+    "file": "data/research/legacy-matrix-v1/2026-09-20T00-00-00Z/killzone-study.json",
+    "sha256": "638fb93cc4bd15bc5e0472b4feda49eb32ab59fed925894f614cbbbcb2ae9916",
+    "moments": 166568,
+    "killzones": 32994
+  },
+  "source": {
+    "exchange": "Binance",
+    "sourceRole": "historical-proxy",
+    "note": "USDT pairs; not Kraken prices"
+  },
+  "reproduction": {
+    "previousOutputSha256": "638fb93cc4bd15bc5e0472b4feda49eb32ab59fed925894f614cbbbcb2ae9916",
+    "identical": true,
+    "previousGeneratedAt": "2026-09-26T09:11:15.698Z"
+  }
+}

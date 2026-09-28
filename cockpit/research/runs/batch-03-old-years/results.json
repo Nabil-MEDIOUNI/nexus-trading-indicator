@@ -1,0 +1,308 @@
+{
+  "results": [
+    {
+      "specId": "b03-london-ema-pullback-leg",
+      "specHash": "f800d1f01f446f5ca56bf9003ac19af564bb62b128703c81da08269afbf2db4e",
+      "session": "London",
+      "summary": {
+        "candidates": 816,
+        "settled": 816,
+        "unresolved": 0,
+        "wins": 203,
+        "losses": 613,
+        "winRate": 0.249,
+        "avgR": -0.076,
+        "totalR": -62.015,
+        "medianR": -1,
+        "quantiles": {
+          "p10": -1,
+          "p25": -1,
+          "p75": -1,
+          "p90": 2.703
+        },
+        "payoff": 2.714,
+        "avgPlannedR": 3.124,
+        "sequenceDrawdownR": 97.453,
+        "sameBarAmbiguous": 0,
+        "uniqueSignals": 816,
+        "overlapClusters": 675,
+        "marketClusters": 380,
+        "ci90": [
+          -0.2,
+          0.066
+        ],
+        "pNotPositive": 0.818,
+        "bootstrapClusters": 380,
+        "clusterMeanR": -0.005
+      },
+      "validated": false,
+      "threshold": {
+        "pNotPositiveBelow": 0.025,
+        "settledAtLeast": 100,
+        "readsCounted": 4
+      },
+      "bySymbol": {
+        "BTC": {
+          "settled": 137,
+          "avgR": -0.243
+        },
+        "ETH": {
+          "settled": 149,
+          "avgR": -0.489
+        },
+        "XRP": {
+          "settled": 107,
+          "avgR": 0.196
+        },
+        "LTC": {
+          "settled": 149,
+          "avgR": 0.24
+        },
+        "BNB": {
+          "settled": 100,
+          "avgR": -0.301
+        },
+        "ADA": {
+          "settled": 113,
+          "avgR": 0.13
+        },
+        "LINK": {
+          "settled": 49,
+          "avgR": 0.109
+        },
+        "ATOM": {
+          "settled": 12,
+          "avgR": -0.204
+        }
+      }
+    },
+    {
+      "specId": "b03-nyam-asia-swept-s15",
+      "specHash": "531b0af0ee8553848869b3b43aedd3ceb54fe772d2ad83611a3fe7e8bbc888b7",
+      "session": "NYAM",
+      "summary": {
+        "candidates": 82,
+        "settled": 82,
+        "unresolved": 0,
+        "wins": 13,
+        "losses": 69,
+        "winRate": 0.159,
+        "avgR": -0.471,
+        "totalR": -38.608,
+        "medianR": -1,
+        "quantiles": {
+          "p10": -1,
+          "p25": -1,
+          "p75": -1,
+          "p90": 1.789
+        },
+        "payoff": 2.338,
+        "avgPlannedR": 3.563,
+        "sequenceDrawdownR": 38.608,
+        "sameBarAmbiguous": 0,
+        "uniqueSignals": 82,
+        "overlapClusters": 70,
+        "marketClusters": 62,
+        "ci90": [
+          -0.71,
+          -0.211
+        ],
+        "pNotPositive": 0.998,
+        "bootstrapClusters": 62,
+        "clusterMeanR": -0.413
+      },
+      "validated": false,
+      "threshold": {
+        "pNotPositiveBelow": 0.025,
+        "settledAtLeast": 100,
+        "readsCounted": 4
+      },
+      "bySymbol": {
+        "BTC": {
+          "settled": 10,
+          "avgR": -0.73
+        },
+        "ETH": {
+          "settled": 14,
+          "avgR": -0.456
+        },
+        "XRP": {
+          "settled": 9,
+          "avgR": -0.297
+        },
+        "LTC": {
+          "settled": 17,
+          "avgR": -0.583
+        },
+        "BNB": {
+          "settled": 16,
+          "avgR": -0.484
+        },
+        "ADA": {
+          "settled": 10,
+          "avgR": -0.17
+        },
+        "LINK": {
+          "settled": 2,
+          "avgR": -1
+        },
+        "ATOM": {
+          "settled": 4,
+          "avgR": -0.223
+        }
+      }
+    },
+    {
+      "specId": "b03-nypm-ema-pullback-leg",
+      "specHash": "4676c3f6a86e7e67fef611ec773390e358a543b555d540758e2fe92ce1fd445d",
+      "session": "NYPM",
+      "summary": {
+        "candidates": 356,
+        "settled": 356,
+        "unresolved": 0,
+        "wins": 88,
+        "losses": 268,
+        "winRate": 0.247,
+        "avgR": -0.145,
+        "totalR": -51.47,
+        "medianR": -1,
+        "quantiles": {
+          "p10": -1,
+          "p25": -1,
+          "p75": -1,
+          "p90": 2.208
+        },
+        "payoff": 2.461,
+        "avgPlannedR": 2.961,
+        "sequenceDrawdownR": 72.075,
+        "sameBarAmbiguous": 0,
+        "uniqueSignals": 356,
+        "overlapClusters": 313,
+        "marketClusters": 219,
+        "ci90": [
+          -0.304,
+          0.027
+        ],
+        "pNotPositive": 0.92,
+        "bootstrapClusters": 219,
+        "clusterMeanR": -0.124
+      },
+      "validated": false,
+      "threshold": {
+        "pNotPositiveBelow": 0.025,
+        "settledAtLeast": 100,
+        "readsCounted": 4
+      },
+      "bySymbol": {
+        "BTC": {
+          "settled": 47,
+          "avgR": 0.078
+        },
+        "ETH": {
+          "settled": 46,
+          "avgR": -0.22
+        },
+        "XRP": {
+          "settled": 62,
+          "avgR": -0.334
+        },
+        "LTC": {
+          "settled": 54,
+          "avgR": -0.141
+        },
+        "BNB": {
+          "settled": 64,
+          "avgR": -0.097
+        },
+        "ADA": {
+          "settled": 58,
+          "avgR": -0.337
+        },
+        "LINK": {
+          "settled": 23,
+          "avgR": 0.182
+        },
+        "ATOM": {
+          "settled": 2,
+          "avgR": 2.447
+        }
+      }
+    },
+    {
+      "specId": "b03-nypm-mixed-pullback-s1h",
+      "specHash": "1741831b4565f46d048dc833cf897a5d7fb30bcba45ad29eea9ac2840cfba1c2",
+      "session": "NYPM",
+      "summary": {
+        "candidates": 106,
+        "settled": 106,
+        "unresolved": 0,
+        "wins": 30,
+        "losses": 76,
+        "winRate": 0.283,
+        "avgR": -0.075,
+        "totalR": -7.992,
+        "medianR": -1,
+        "quantiles": {
+          "p10": -1,
+          "p25": -1,
+          "p75": 1.549,
+          "p90": 2.182
+        },
+        "payoff": 2.267,
+        "avgPlannedR": 2.829,
+        "sequenceDrawdownR": 23.792,
+        "sameBarAmbiguous": 2,
+        "uniqueSignals": 106,
+        "overlapClusters": 78,
+        "marketClusters": 69,
+        "ci90": [
+          -0.36,
+          0.242
+        ],
+        "pNotPositive": 0.678,
+        "bootstrapClusters": 69,
+        "clusterMeanR": 0.008
+      },
+      "validated": false,
+      "threshold": {
+        "pNotPositiveBelow": 0.025,
+        "settledAtLeast": 100,
+        "readsCounted": 4
+      },
+      "bySymbol": {
+        "BTC": {
+          "settled": 4,
+          "avgR": 1.367
+        },
+        "ETH": {
+          "settled": 21,
+          "avgR": -0.302
+        },
+        "XRP": {
+          "settled": 17,
+          "avgR": -0.28
+        },
+        "LTC": {
+          "settled": 28,
+          "avgR": -0.181
+        },
+        "BNB": {
+          "settled": 13,
+          "avgR": 0.653
+        },
+        "ADA": {
+          "settled": 15,
+          "avgR": -0.215
+        },
+        "LINK": {
+          "settled": 6,
+          "avgR": -0.542
+        },
+        "ATOM": {
+          "settled": 2,
+          "avgR": 0.349
+        }
+      }
+    }
+  ]
+}

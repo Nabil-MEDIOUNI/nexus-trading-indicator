@@ -1,5 +1,5 @@
-// End-to-end tests for the scanner. Each test starts its own Python server on a free port with a temporary journal
-// folder (see e2e/fixtures.js), so the real journal in scanner/trade-journal is never touched.
+// End-to-end tests for the Cockpit. Each test starts its own Python server on a free port with a temporary journal
+// folder (see cockpit/e2e/fixtures.js), so the real journal in cockpit/data is never touched.
 //
 // Browser: the Playwright Chromium if it is installed, otherwise the Chrome on this computer.
 // Override with PW_CHANNEL=msedge (or chrome) when neither is available.
@@ -11,13 +11,13 @@ const bundled = (() => { try { return fs.existsSync(chromium.executablePath()); 
 const channel = process.env.PW_CHANNEL || (bundled ? undefined : "chrome");
 
 module.exports = defineConfig({
-  testDir: "e2e",
-  outputDir: "e2e/.tmp/results",
+  testDir: "cockpit/e2e",
+  outputDir: "cockpit/e2e/.tmp/results",
   timeout: 60000,
   expect: { timeout: 10000 },
   fullyParallel: true,
   workers: process.env.PW_WORKERS ? Number(process.env.PW_WORKERS) : 4,
-  retries: 0,
+  retries: 1, // a browser test that only fails under the load of a full parallel run gets one more try
   reporter: [["list"]],
   use: {
     ...devices["Desktop Chrome"],

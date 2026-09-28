@@ -1,0 +1,517 @@
+{
+  "schema": "nexus-run-manifest/1",
+  "kind": "research-holdout",
+  "runId": "batch-07-holdout",
+  "batchId": "batch-07",
+  "planSha256": "84e6d4fefac1155f592c0de4bd1e219f0f6474184130e641533a9c86ef730495",
+  "generatedAt": "2026-09-26T19:07:17.811Z",
+  "runSeconds": 185,
+  "window": {
+    "from": "2020-09-01",
+    "to": "2022-08-01",
+    "status": "partly used",
+    "note": "each read counts in the significance bar"
+  },
+  "coins": [
+    "BTC",
+    "ETH",
+    "SOL",
+    "XRP",
+    "DOGE",
+    "LTC",
+    "ADA",
+    "ALGO",
+    "BNB",
+    "DOT",
+    "JUP",
+    "ATOM",
+    "CRV",
+    "LINK",
+    "JTO"
+  ],
+  "events": 143015,
+  "inputs": {
+    "BTC": {
+      "exchange": "Binance",
+      "sourceRole": "historical-proxy",
+      "symbol": "BTCUSDT",
+      "series": {
+        "5m": {
+          "sha256": "a0dec2e806b51f9b566742aa00153970f29f1e83b61e1acdeba9e7694cd3994c",
+          "bars": 706286,
+          "gaps": 15
+        },
+        "15m": {
+          "sha256": "e44188f784e2073bed07a6e375e6bc305ebaebd49e5638446da4ed88138aff9f",
+          "bars": 235431,
+          "gaps": 15
+        },
+        "1h": {
+          "sha256": "48bc745a60e937690a7d7ddd1c71a64fc420f62c75e40f68abd7b0f777cbc9bd",
+          "bars": 58864,
+          "gaps": 15
+        },
+        "4h": {
+          "sha256": "370bbe277714910598f1eb401e9f1f23881aa588cd9cb5253491fd4b46257ee1",
+          "bars": 14723,
+          "gaps": 1
+        },
+        "1d": {
+          "sha256": "c514069a92844e7a3f66a3aa58ef123ae3e8b811b45acabc377d40678d28871e",
+          "bars": 2454,
+          "gaps": 0
+        }
+      }
+    },
+    "ETH": {
+      "exchange": "Binance",
+      "sourceRole": "historical-proxy",
+      "symbol": "ETHUSDT",
+      "series": {
+        "5m": {
+          "sha256": "3fca7535b1606d0f1f5c08b6146561e00fd8c13078e3b84c155a8d704cc5a277",
+          "bars": 706286,
+          "gaps": 15
+        },
+        "15m": {
+          "sha256": "db9e818798fa9d9540de4717bcd2edfc81b0e157ebdd33b4796f78c052554cbe",
+          "bars": 235431,
+          "gaps": 15
+        },
+        "1h": {
+          "sha256": "804c1f3be06e80ef766e9c4b4f92022e8092773f6819efaf0e3aaf0c1f25955a",
+          "bars": 58864,
+          "gaps": 15
+        },
+        "4h": {
+          "sha256": "6f30778049a05d7cb7d69e62b4b1764a7c90d0802e8a91f7927c222d08774a5d",
+          "bars": 14723,
+          "gaps": 1
+        },
+        "1d": {
+          "sha256": "72999eb49154bcf1d56b83a07aa1852477925340e48c47b670c575fafd889107",
+          "bars": 2454,
+          "gaps": 0
+        }
+      }
+    },
+    "SOL": {
+      "exchange": "Binance",
+      "sourceRole": "historical-proxy",
+      "symbol": "SOLUSDT",
+      "series": {
+        "5m": {
+          "sha256": "b7895f2bf1b00c7099cc13e0deb446edf27902cd88698031d1586a44e679a323",
+          "bars": 642169,
+          "gaps": 10
+        },
+        "15m": {
+          "sha256": "553957285a43c43931f42656f567b7cd9189d747044cf8d18b122b4a45d6f895",
+          "bars": 214058,
+          "gaps": 10
+        },
+        "1h": {
+          "sha256": "ff5f521377220c5d5f7354d3663c1588cde501536917edfe7eedd469dea71f66",
+          "bars": 53518,
+          "gaps": 10
+        },
+        "4h": {
+          "sha256": "84b0ee7bbcdffb15584e786fb11dac84756dc04d56b43d97557c63f95d11e013",
+          "bars": 13385,
+          "gaps": 0
+        },
+        "1d": {
+          "sha256": "b0b75ad914524ea914db31851e677388caf6b21917c80e6b849205909374e3b6",
+          "bars": 2231,
+          "gaps": 0
+        }
+      }
+    },
+    "XRP": {
+      "exchange": "Binance",
+      "sourceRole": "historical-proxy",
+      "symbol": "XRPUSDT",
+      "series": {
+        "5m": {
+          "sha256": "c3c3c3397a6376acf5c7a3c48389ef4e969155c5007727a5efeeb15dabf67999",
+          "bars": 706286,
+          "gaps": 15
+        },
+        "15m": {
+          "sha256": "cb00ccf7338ec72079e8611c90cbd19ea3567bb476b40d616a1b352ad6565b63",
+          "bars": 235431,
+          "gaps": 15
+        },
+        "1h": {
+          "sha256": "fff43e64d65541b9349388a675c623cb06b58780c765c411bd0adddbb2182527",
+          "bars": 58864,
+          "gaps": 15
+        },
+        "4h": {
+          "sha256": "5f630202c30b59d132b6577c5bb64efc11dae17f6b3402c158c32fe8cb47d622",
+          "bars": 14723,
+          "gaps": 1
+        },
+        "1d": {
+          "sha256": "f229a5150ade93d90554581d4a7661e3fbc57579c53815becd701c7446abc0ba",
+          "bars": 2454,
+          "gaps": 0
+        }
+      }
+    },
+    "DOGE": {
+      "exchange": "Binance",
+      "sourceRole": "historical-proxy",
+      "symbol": "DOGEUSDT",
+      "series": {
+        "5m": {
+          "sha256": "ab155515be878eb45de4594be1cce7ae730c3e63972c1c9812a7847b7155b43b",
+          "bars": 706286,
+          "gaps": 15
+        },
+        "15m": {
+          "sha256": "ba15b9393a3df00a343f97674bbfd89b93f26cf2eccf1eace7b9424ee3a58057",
+          "bars": 235431,
+          "gaps": 15
+        },
+        "1h": {
+          "sha256": "8eba3fcf975fe7ef6120e5d11f38b6bc410d64e15fce3eeff4faeb9d1d7c3f44",
+          "bars": 58864,
+          "gaps": 15
+        },
+        "4h": {
+          "sha256": "7244ca6b1e6b0c2354441a435b270810529cf16fc4cf38a7952caa66bc3bb76b",
+          "bars": 14723,
+          "gaps": 1
+        },
+        "1d": {
+          "sha256": "f554ad9e70bd8afdbf8d2fe7bdacb826b2840c8836c326313daf30dac4e934ec",
+          "bars": 2454,
+          "gaps": 0
+        }
+      }
+    },
+    "LTC": {
+      "exchange": "Binance",
+      "sourceRole": "historical-proxy",
+      "symbol": "LTCUSDT",
+      "series": {
+        "5m": {
+          "sha256": "34311e83691dc9ed972368cc3e4e859a1e28fc386b48a323c66af0744420b3b1",
+          "bars": 706286,
+          "gaps": 15
+        },
+        "15m": {
+          "sha256": "ceaf7057ce68944ed0fda7df7511afca0354b633603c9d6a14acc31a38cec4e0",
+          "bars": 235431,
+          "gaps": 15
+        },
+        "1h": {
+          "sha256": "fd7006af877c944aed3043d63174091015c9ea696712c897ec6400e897da9a84",
+          "bars": 58864,
+          "gaps": 15
+        },
+        "4h": {
+          "sha256": "7a480567276b086bc17723f387adb3f8f00fe4cce95692cfa8a8485af548bd3a",
+          "bars": 14723,
+          "gaps": 1
+        },
+        "1d": {
+          "sha256": "645313ac1aea2b502c8fef307262d02f4643951a940ddfb709424b41607470da",
+          "bars": 2454,
+          "gaps": 0
+        }
+      }
+    },
+    "ADA": {
+      "exchange": "Binance",
+      "sourceRole": "historical-proxy",
+      "symbol": "ADAUSDT",
+      "series": {
+        "5m": {
+          "sha256": "1bf3feeef17681e8845b62bf37898b8a045476480bc4c90e81534ca02d55c0fe",
+          "bars": 706286,
+          "gaps": 15
+        },
+        "15m": {
+          "sha256": "f2ca580fe4ce6efc501a83e66784efa945f50c2da76a9030575cb4f014e178d1",
+          "bars": 235431,
+          "gaps": 15
+        },
+        "1h": {
+          "sha256": "68c9778c1b13e9b437d0a8e946b7e642856b2cf36dbbbacbfaf694285706f085",
+          "bars": 58864,
+          "gaps": 15
+        },
+        "4h": {
+          "sha256": "429dbaab6531308d8a430d567ace4e36b6cb7daafee3ae8f693cf3b8abc987e0",
+          "bars": 14723,
+          "gaps": 1
+        },
+        "1d": {
+          "sha256": "0a78242cb2ec093a3b514b3d1350c3118614271635e2e54e1c02faf23efb6f2f",
+          "bars": 2454,
+          "gaps": 0
+        }
+      }
+    },
+    "ALGO": {
+      "exchange": "Binance",
+      "sourceRole": "historical-proxy",
+      "symbol": "ALGOUSDT",
+      "series": {
+        "5m": {
+          "sha256": "6ca6d5e241834333577ef88ebad0ace420d9614f45d6ab80581c7c84e46246d0",
+          "bars": 706286,
+          "gaps": 15
+        },
+        "15m": {
+          "sha256": "810ec6a16a5827629b01aa1d900e5dadc120ef63e39e6167daa69fdd34092c41",
+          "bars": 235431,
+          "gaps": 15
+        },
+        "1h": {
+          "sha256": "8a5aacf98a4a880b41726ff2492fc7c55ece96a3c1f39ff928bf6ec363a6aba8",
+          "bars": 58864,
+          "gaps": 15
+        },
+        "4h": {
+          "sha256": "db510792d127b3f6b354b88029321ad02019631e9d2b37db0782377b21e51543",
+          "bars": 14723,
+          "gaps": 1
+        },
+        "1d": {
+          "sha256": "b3e4b489020e763fa233777f84b42821f560d85f410c9b82a5a006ac42204cf1",
+          "bars": 2454,
+          "gaps": 0
+        }
+      }
+    },
+    "BNB": {
+      "exchange": "Binance",
+      "sourceRole": "historical-proxy",
+      "symbol": "BNBUSDT",
+      "series": {
+        "5m": {
+          "sha256": "bcce67a807184d844ca4a2967b79aaa5f4e9277a4f9d4ba461821043a8d050c5",
+          "bars": 706286,
+          "gaps": 15
+        },
+        "15m": {
+          "sha256": "3f0cd9bd55f8fa2b1f30237960cc3d88c6114248918f5eb1adf82db951cfd42c",
+          "bars": 235431,
+          "gaps": 15
+        },
+        "1h": {
+          "sha256": "101e36aef43c2dc6a19f8bc3d760347483b516e61817742377f377447e54c0d3",
+          "bars": 58864,
+          "gaps": 15
+        },
+        "4h": {
+          "sha256": "f64bc6f794cd86ab28465e600d046bf14d539858ab8f8ecd253466d014ce3dd9",
+          "bars": 14723,
+          "gaps": 1
+        },
+        "1d": {
+          "sha256": "99d6b4ba5356d5aa3d9d4d86f8f47872da187b69baef09a01d155198773fd4e3",
+          "bars": 2454,
+          "gaps": 0
+        }
+      }
+    },
+    "DOT": {
+      "exchange": "Binance",
+      "sourceRole": "historical-proxy",
+      "symbol": "DOTUSDT",
+      "series": {
+        "5m": {
+          "sha256": "943fc6422eb6ab3fa519b6bcd5c2979279c16f7e7dd07ee9e141cdc59de3bc5f",
+          "bars": 639949,
+          "gaps": 10
+        },
+        "15m": {
+          "sha256": "f7e7c3ae4013b2592ff69885c8855daed8032f84987bcb495481deb634cafa13",
+          "bars": 213318,
+          "gaps": 10
+        },
+        "1h": {
+          "sha256": "5b343caf52ca6ba331e0d7d05bce4bb5298bc5b48de60bdc4c373643393f5e4d",
+          "bars": 53333,
+          "gaps": 10
+        },
+        "4h": {
+          "sha256": "c3d70f77cba8fca185becd8ee3a7c857470eb7bcd263be3c40b311c2797e402c",
+          "bars": 13339,
+          "gaps": 0
+        },
+        "1d": {
+          "sha256": "f3bfa3d139c3a9df017e92e82db46d8c28720bcfe098d849d1468fe3fd0942b6",
+          "bars": 2224,
+          "gaps": 0
+        }
+      }
+    },
+    "JUP": {
+      "exchange": "Binance",
+      "sourceRole": "historical-proxy",
+      "symbol": "JUPUSDT",
+      "series": {
+        "5m": {
+          "sha256": "e52b07a1214b106bed569d6b0ce55d6b7e1bf41e4e6af8234179ff2c95744f2f",
+          "bars": 277152,
+          "gaps": 0
+        },
+        "15m": {
+          "sha256": "e54a8ee63cc8fc92e52a9f0aa40f06a2e7d5059d1e5b28ca3b48d26b7e495819",
+          "bars": 92384,
+          "gaps": 0
+        },
+        "1h": {
+          "sha256": "291391192bfe2fabf9ae838b2f9efc7801b50c577dd04d953536a92e6c5cc49b",
+          "bars": 23096,
+          "gaps": 0
+        },
+        "4h": {
+          "sha256": "8330046605aaaa16658b8d103d560ae6b6d3d823bb94de7fd8bf4f2f1565c914",
+          "bars": 5774,
+          "gaps": 0
+        },
+        "1d": {
+          "sha256": "d790c2e39741446a15c5b4ec79eafcc416f189464b33f796d9fa0144e4db7de2",
+          "bars": 963,
+          "gaps": 0
+        }
+      }
+    },
+    "ATOM": {
+      "exchange": "Binance",
+      "sourceRole": "historical-proxy",
+      "symbol": "ATOMUSDT",
+      "series": {
+        "5m": {
+          "sha256": "91fb21f395f96452a5c8de52ca81108b8913896f4c91ca591b77be81dc467774",
+          "bars": 706286,
+          "gaps": 15
+        },
+        "15m": {
+          "sha256": "0071990c62b0a21e276f8c6b5a3a1764017163c1b5b4c6ba241519431c691d4c",
+          "bars": 235431,
+          "gaps": 15
+        },
+        "1h": {
+          "sha256": "b099a2cd6140011e69f9eb40518b32aabf880ad3c10d81cf6d38a40887f4dfd0",
+          "bars": 58864,
+          "gaps": 15
+        },
+        "4h": {
+          "sha256": "cc151662f18a714c6cc0e50c3a60d42bfd53ac2a2f261fb7144d775d8d3a7f0c",
+          "bars": 14723,
+          "gaps": 1
+        },
+        "1d": {
+          "sha256": "7f7e5d60a827a5ff2b60e5b9932a2f7ef81fc7a2276992c867eb2a72e579227e",
+          "bars": 2454,
+          "gaps": 0
+        }
+      }
+    },
+    "CRV": {
+      "exchange": "Binance",
+      "sourceRole": "historical-proxy",
+      "symbol": "CRVUSDT",
+      "series": {
+        "5m": {
+          "sha256": "ff782f16c86f0e0f57d6b352a15914539cc59fc9277d09a633f5168196238f49",
+          "bars": 641041,
+          "gaps": 10
+        },
+        "15m": {
+          "sha256": "7436c1bab93464536cbb8892170f7f14267529b7adc062910011a3df81f93552",
+          "bars": 213682,
+          "gaps": 10
+        },
+        "1h": {
+          "sha256": "44e3b1b2d225ec153467b8b73b11241da22cf16ab3dce380b76943762205892d",
+          "bars": 53424,
+          "gaps": 10
+        },
+        "4h": {
+          "sha256": "38716d66e869028d72e57fdb302cdf56611da69ec9a10c604504778444c6bf94",
+          "bars": 13361,
+          "gaps": 0
+        },
+        "1d": {
+          "sha256": "c4e168f9819d0f36d867bc7042e26bc830787c51201447709f46219621f894fe",
+          "bars": 2227,
+          "gaps": 0
+        }
+      }
+    },
+    "LINK": {
+      "exchange": "Binance",
+      "sourceRole": "historical-proxy",
+      "symbol": "LINKUSDT",
+      "series": {
+        "5m": {
+          "sha256": "b421a7322f678150075bee30991f66ad0a713d922ddb8953615f472613328626",
+          "bars": 706286,
+          "gaps": 15
+        },
+        "15m": {
+          "sha256": "05341a410edd53208a422d3f8acd22f4ab38df45364d7f119ab7dfba07ac3c4f",
+          "bars": 235431,
+          "gaps": 15
+        },
+        "1h": {
+          "sha256": "ff9ed5c5323ff2dee93a1e5ce804aeaf7aea06ecf2e116027572245e9fe84b36",
+          "bars": 58864,
+          "gaps": 15
+        },
+        "4h": {
+          "sha256": "efbc1fe98aaad17b812e6f59a77720d67dd4f1568f7834413c6af5942f36afe4",
+          "bars": 14723,
+          "gaps": 1
+        },
+        "1d": {
+          "sha256": "0cf10b67ef1de04ca1d79949eb7aa7fe8ad335bae3703284bc73e899678875c0",
+          "bars": 2454,
+          "gaps": 0
+        }
+      }
+    },
+    "JTO": {
+      "exchange": "Binance",
+      "sourceRole": "historical-proxy",
+      "symbol": "JTOUSDT",
+      "series": {
+        "5m": {
+          "sha256": "7e9133a0feb55cc1ec46630fa32aa0fb2c2c6a9b1303b46f4b4ebe5731669a5f",
+          "bars": 292986,
+          "gaps": 0
+        },
+        "15m": {
+          "sha256": "f191da8126e81d57ae5033bd8f8cf7775d38e4f2de43326432d09bc9eb9d3cbb",
+          "bars": 97662,
+          "gaps": 0
+        },
+        "1h": {
+          "sha256": "bcdc395ed254ee7e6099c1b67285d73f5074ddb17795792bdd8ee2fec593db5e",
+          "bars": 24416,
+          "gaps": 0
+        },
+        "4h": {
+          "sha256": "20ed3f1ede07bb632050966f7a965787ab21282224d234fc5723e5fd57edbfba",
+          "bars": 6104,
+          "gaps": 0
+        },
+        "1d": {
+          "sha256": "46b3629a35b055c469b603f04a40ebb08293f784d458c6839017975b39448d57",
+          "bars": 1018,
+          "gaps": 0
+        }
+      }
+    }
+  },
+  "outcomesSha256": "f1e01c7d97db2054188fd12e9fa2572c3e6673db8084a6823f0c0f7d8e36d92f",
+  "command": "node cockpit/research/experiments.js holdout --no-gate --plan cockpit/research/plans/batch-07.json"
+}

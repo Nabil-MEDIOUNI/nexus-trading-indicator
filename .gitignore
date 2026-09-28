@@ -14,8 +14,8 @@ package-lock.json
 # Test output and scratch files
 test-results/
 playwright-report/
-e2e/.tmp/
-e2e/.tmp-*
+cockpit/e2e/.tmp/
+cockpit/e2e/.tmp-*
 .playwright-mcp/
 *.tsbuildinfo
 
@@ -27,19 +27,9 @@ e2e/.tmp-*
 *.log
 *.tmp
 __pycache__/
+.ruff_cache/
 
-# Scanner data that is generated or private (the trader's own trades never go into git)
+# Cockpit data: generated or private (the trader's own trades never go into git)
 .cache/
-scanner/.cache/
-scanner/research/data/
-scanner/trade-journal/journal.json
-scanner/trade-journal/journal.json.bak
-scanner/trade-journal/journal.json.tmp
-scanner/trade-journal/screenshots/
-scanner/trade-journal/reviews/
-scanner/trade-journal/tv-drawings.json
-scanner/trade-journal/tv-drawings.json.tmp
-scanner/trade-journal/alerts.json
-scanner/trade-journal/alerts.json.tmp
-scanner/trade-journal/watcher.json
-scanner/trade-journal/watcher.json.tmp
+cockpit/data/
+cockpit/research/data/

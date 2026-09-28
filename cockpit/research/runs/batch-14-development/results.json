@@ -1,0 +1,1400 @@
+{
+  "results": [
+    {
+      "specId": "b14-london-h4-choch-silver-bullet",
+      "family": "4H CHoCH with the trade, and inside the killzone's middle third",
+      "role": "family",
+      "parent": "b08-london-h4-choch-h1-pd-z",
+      "sessions": [
+        "London"
+      ],
+      "specHash": "d0db4a46ff773943730790d8e38d6b78fa6f32f9bfe80971b3b7caf9149a1119",
+      "conditions": [
+        "the last 4H break is a CHoCH in the trade's direction",
+        "at least 45 minutes into the killzone",
+        "at most 105 minutes into the killzone"
+      ],
+      "stopKind": "level-pd",
+      "targetGroups": [
+        "levels",
+        "swings",
+        "zones"
+      ],
+      "triggerKinds": [
+        "CHoCH",
+        "BOS"
+      ],
+      "triggerTfs": [
+        "5m",
+        "15m"
+      ],
+      "minMinutes": 0,
+      "rejections": {
+        "at least 45 minutes into the killzone": 7412,
+        "the last 4H break is a CHoCH in the trade's direction": 104862,
+        "at most 105 minutes into the killzone": 14163,
+        "no level-pd reference": 231,
+        "stop closer than the minimum risk": 53,
+        "no opposing structural reference beyond the entry": 150,
+        "insufficient warmup": 3047
+      },
+      "summary": {
+        "candidates": 12595,
+        "settled": 12533,
+        "unresolved": 62,
+        "wins": 5071,
+        "losses": 7462,
+        "winRate": 0.405,
+        "avgR": 0.101,
+        "totalR": 1267.615,
+        "medianR": -1,
+        "quantiles": {
+          "p10": -1,
+          "p25": -1,
+          "p75": 1.586,
+          "p90": 1.767
+        },
+        "payoff": 1.721,
+        "avgPlannedR": 1.76,
+        "sequenceDrawdownR": 217.591,
+        "sameBarAmbiguous": 0,
+        "uniqueSignals": 12533,
+        "overlapClusters": 6945,
+        "marketClusters": 2123,
+        "ci90": [
+          0.053,
+          0.148
+        ],
+        "pNotPositive": 0,
+        "bootstrapClusters": 2123,
+        "clusterMeanR": 0.029
+      },
+      "folds": [
+        {
+          "from": "2023-08-15",
+          "to": "2024-02-15",
+          "settled": 1560,
+          "avgR": 0.106
+        },
+        {
+          "from": "2024-02-15",
+          "to": "2024-08-15",
+          "settled": 1467,
+          "avgR": 0.032
+        },
+        {
+          "from": "2024-08-15",
+          "to": "2025-02-15",
+          "settled": 1570,
+          "avgR": 0.172
+        },
+        {
+          "from": "2025-02-15",
+          "to": "2025-08-15",
+          "settled": 1736,
+          "avgR": 0.163
+        },
+        {
+          "from": "2025-08-15",
+          "to": "2026-02-15",
+          "settled": 1710,
+          "avgR": 0.166
+        },
+        {
+          "from": "2026-02-15",
+          "to": "2026-09-19",
+          "settled": 1672,
+          "avgR": 0.203
+        }
+      ],
+      "foldsPositive": 6,
+      "groups": {
+        "A": {
+          "settled": 7278,
+          "avgR": 0.134
+        },
+        "B": {
+          "settled": 5255,
+          "avgR": 0.056
+        }
+      },
+      "byTf": {
+        "5m": {
+          "settled": 8896,
+          "avgR": 0.099
+        },
+        "15m": {
+          "settled": 3637,
+          "avgR": 0.106
+        }
+      },
+      "byDir": {
+        "long": {
+          "settled": 6489,
+          "avgR": 0.06
+        },
+        "short": {
+          "settled": 6044,
+          "avgR": 0.146
+        }
+      },
+      "bySymbol": {
+        "BTC": {
+          "settled": 961,
+          "avgR": 0.1
+        },
+        "ETH": {
+          "settled": 938,
+          "avgR": 0.087
+        },
+        "SOL": {
+          "settled": 861,
+          "avgR": 0.202
+        },
+        "XRP": {
+          "settled": 935,
+          "avgR": 0.104
+        },
+        "DOGE": {
+          "settled": 925,
+          "avgR": 0.146
+        },
+        "LTC": {
+          "settled": 993,
+          "avgR": 0.116
+        },
+        "ADA": {
+          "settled": 862,
+          "avgR": 0.206
+        },
+        "ALGO": {
+          "settled": 803,
+          "avgR": 0.122
+        },
+        "BNB": {
+          "settled": 827,
+          "avgR": 0.071
+        },
+        "DOT": {
+          "settled": 849,
+          "avgR": -0.02
+        },
+        "JUP": {
+          "settled": 458,
+          "avgR": 0.132
+        },
+        "ATOM": {
+          "settled": 932,
+          "avgR": 0.052
+        },
+        "CRV": {
+          "settled": 868,
+          "avgR": 0.069
+        },
+        "LINK": {
+          "settled": 864,
+          "avgR": 0.032
+        },
+        "JTO": {
+          "settled": 457,
+          "avgR": 0.124
+        }
+      },
+      "passes": true,
+      "failReasons": []
+    },
+    {
+      "specId": "b14-london-h4-choch",
+      "family": "4H CHoCH with the trade, no condition on time",
+      "role": "family",
+      "parent": "b08-london-h4-choch-h1-pd-z",
+      "sessions": [
+        "London"
+      ],
+      "specHash": "0c6e227cbfe55f417b2dfc0c039249153f165f04eb0aee55a2f46c309e1610f7",
+      "conditions": [
+        "the last 4H break is a CHoCH in the trade's direction"
+      ],
+      "stopKind": "level-pd",
+      "targetGroups": [
+        "levels",
+        "swings",
+        "zones"
+      ],
+      "triggerKinds": [
+        "CHoCH",
+        "BOS"
+      ],
+      "triggerTfs": [
+        "5m",
+        "15m"
+      ],
+      "minMinutes": 0,
+      "rejections": {
+        "the last 4H break is a CHoCH in the trade's direction": 104862,
+        "stop closer than the minimum risk": 127,
+        "no level-pd reference": 492,
+        "no opposing structural reference beyond the entry": 454,
+        "insufficient warmup": 3047
+      },
+      "summary": {
+        "candidates": 33531,
+        "settled": 33389,
+        "unresolved": 142,
+        "wins": 13235,
+        "losses": 20154,
+        "winRate": 0.396,
+        "avgR": 0.078,
+        "totalR": 2591.634,
+        "medianR": -1,
+        "quantiles": {
+          "p10": -1,
+          "p25": -1,
+          "p75": 1.58,
+          "p90": 1.765
+        },
+        "payoff": 1.719,
+        "avgPlannedR": 1.759,
+        "sequenceDrawdownR": 373.388,
+        "sameBarAmbiguous": 0,
+        "uniqueSignals": 33389,
+        "overlapClusters": 10096,
+        "marketClusters": 2438,
+        "ci90": [
+          0.035,
+          0.119
+        ],
+        "pNotPositive": 0.002,
+        "bootstrapClusters": 2438,
+        "clusterMeanR": -0.017
+      },
+      "folds": [
+        {
+          "from": "2023-08-15",
+          "to": "2024-02-15",
+          "settled": 4098,
+          "avgR": 0.058
+        },
+        {
+          "from": "2024-02-15",
+          "to": "2024-08-15",
+          "settled": 3910,
+          "avgR": 0.02
+        },
+        {
+          "from": "2024-08-15",
+          "to": "2025-02-15",
+          "settled": 4085,
+          "avgR": 0.174
+        },
+        {
+          "from": "2025-02-15",
+          "to": "2025-08-15",
+          "settled": 4560,
+          "avgR": 0.075
+        },
+        {
+          "from": "2025-08-15",
+          "to": "2026-02-15",
+          "settled": 4374,
+          "avgR": 0.152
+        },
+        {
+          "from": "2026-02-15",
+          "to": "2026-09-19",
+          "settled": 4898,
+          "avgR": 0.111
+        }
+      ],
+      "foldsPositive": 6,
+      "groups": {
+        "A": {
+          "settled": 19350,
+          "avgR": 0.097
+        },
+        "B": {
+          "settled": 14039,
+          "avgR": 0.051
+        }
+      },
+      "byTf": {
+        "5m": {
+          "settled": 24740,
+          "avgR": 0.075
+        },
+        "15m": {
+          "settled": 8649,
+          "avgR": 0.086
+        }
+      },
+      "byDir": {
+        "long": {
+          "settled": 17094,
+          "avgR": 0.035
+        },
+        "short": {
+          "settled": 16295,
+          "avgR": 0.123
+        }
+      },
+      "bySymbol": {
+        "BTC": {
+          "settled": 2641,
+          "avgR": 0.066
+        },
+        "ETH": {
+          "settled": 2505,
+          "avgR": 0.065
+        },
+        "SOL": {
+          "settled": 2242,
+          "avgR": 0.148
+        },
+        "XRP": {
+          "settled": 2500,
+          "avgR": 0.083
+        },
+        "DOGE": {
+          "settled": 2463,
+          "avgR": 0.095
+        },
+        "LTC": {
+          "settled": 2582,
+          "avgR": 0.042
+        },
+        "ADA": {
+          "settled": 2321,
+          "avgR": 0.15
+        },
+        "ALGO": {
+          "settled": 2096,
+          "avgR": 0.143
+        },
+        "BNB": {
+          "settled": 2254,
+          "avgR": 0.068
+        },
+        "DOT": {
+          "settled": 2282,
+          "avgR": -0.006
+        },
+        "JUP": {
+          "settled": 1173,
+          "avgR": 0.107
+        },
+        "ATOM": {
+          "settled": 2482,
+          "avgR": 0.052
+        },
+        "CRV": {
+          "settled": 2297,
+          "avgR": 0.048
+        },
+        "LINK": {
+          "settled": 2312,
+          "avgR": 0.026
+        },
+        "JTO": {
+          "settled": 1239,
+          "avgR": 0.127
+        }
+      },
+      "passes": true,
+      "failReasons": []
+    },
+    {
+      "specId": "b14-london-silver-bullet",
+      "family": "the killzone's middle third, no condition on the 4H CHoCH",
+      "role": "family",
+      "parent": "b08-london-h4-choch-h1-pd-z",
+      "sessions": [
+        "London"
+      ],
+      "specHash": "9101a79d6a9516b9026219b90d163671a2b6bdb9c1d8353094bbb6f10904d18f",
+      "conditions": [
+        "at least 45 minutes into the killzone",
+        "at most 105 minutes into the killzone"
+      ],
+      "stopKind": "level-pd",
+      "targetGroups": [
+        "levels",
+        "swings",
+        "zones"
+      ],
+      "triggerKinds": [
+        "CHoCH",
+        "BOS"
+      ],
+      "triggerTfs": [
+        "5m",
+        "15m"
+      ],
+      "minMinutes": 0,
+      "rejections": {
+        "at least 45 minutes into the killzone": 30477,
+        "at most 105 minutes into the killzone": 56593,
+        "no level-pd reference": 4310,
+        "stop closer than the minimum risk": 466,
+        "no opposing structural reference beyond the entry": 591,
+        "insufficient warmup": 3047
+      },
+      "summary": {
+        "candidates": 47029,
+        "settled": 46851,
+        "unresolved": 178,
+        "wins": 17732,
+        "losses": 29119,
+        "winRate": 0.378,
+        "avgR": 0.046,
+        "totalR": 2147.134,
+        "medianR": -1,
+        "quantiles": {
+          "p10": -1,
+          "p25": -1,
+          "p75": 1.582,
+          "p90": 1.798
+        },
+        "payoff": 1.763,
+        "avgPlannedR": 1.826,
+        "sequenceDrawdownR": 386.855,
+        "sameBarAmbiguous": 2,
+        "uniqueSignals": 46851,
+        "overlapClusters": 25923,
+        "marketClusters": 2915,
+        "ci90": [
+          0.014,
+          0.08
+        ],
+        "pNotPositive": 0.013,
+        "bootstrapClusters": 2915,
+        "clusterMeanR": -0.035
+      },
+      "folds": [
+        {
+          "from": "2023-08-15",
+          "to": "2024-02-15",
+          "settled": 5400,
+          "avgR": 0.082
+        },
+        {
+          "from": "2024-02-15",
+          "to": "2024-08-15",
+          "settled": 5413,
+          "avgR": 0.015
+        },
+        {
+          "from": "2024-08-15",
+          "to": "2025-02-15",
+          "settled": 6353,
+          "avgR": 0.106
+        },
+        {
+          "from": "2025-02-15",
+          "to": "2025-08-15",
+          "settled": 6334,
+          "avgR": 0.053
+        },
+        {
+          "from": "2025-08-15",
+          "to": "2026-02-15",
+          "settled": 6251,
+          "avgR": 0.041
+        },
+        {
+          "from": "2026-02-15",
+          "to": "2026-09-19",
+          "settled": 6756,
+          "avgR": 0.061
+        }
+      ],
+      "foldsPositive": 6,
+      "groups": {
+        "A": {
+          "settled": 27343,
+          "avgR": 0.053
+        },
+        "B": {
+          "settled": 19508,
+          "avgR": 0.036
+        }
+      },
+      "byTf": {
+        "5m": {
+          "settled": 33266,
+          "avgR": 0.04
+        },
+        "15m": {
+          "settled": 13585,
+          "avgR": 0.061
+        }
+      },
+      "byDir": {
+        "long": {
+          "settled": 23588,
+          "avgR": 0.003
+        },
+        "short": {
+          "settled": 23263,
+          "avgR": 0.089
+        }
+      },
+      "bySymbol": {
+        "BTC": {
+          "settled": 3653,
+          "avgR": 0.051
+        },
+        "ETH": {
+          "settled": 3635,
+          "avgR": 0.059
+        },
+        "SOL": {
+          "settled": 3388,
+          "avgR": 0.066
+        },
+        "XRP": {
+          "settled": 3445,
+          "avgR": 0.117
+        },
+        "DOGE": {
+          "settled": 3400,
+          "avgR": 0.058
+        },
+        "LTC": {
+          "settled": 3469,
+          "avgR": -0.019
+        },
+        "ADA": {
+          "settled": 3333,
+          "avgR": 0.031
+        },
+        "ALGO": {
+          "settled": 3020,
+          "avgR": 0.063
+        },
+        "BNB": {
+          "settled": 3143,
+          "avgR": 0.099
+        },
+        "DOT": {
+          "settled": 3133,
+          "avgR": -0.038
+        },
+        "JUP": {
+          "settled": 1647,
+          "avgR": 0.043
+        },
+        "ATOM": {
+          "settled": 3421,
+          "avgR": 0.042
+        },
+        "CRV": {
+          "settled": 3183,
+          "avgR": 0.008
+        },
+        "LINK": {
+          "settled": 3283,
+          "avgR": 0.063
+        },
+        "JTO": {
+          "settled": 1698,
+          "avgR": 0.034
+        }
+      },
+      "passes": true,
+      "failReasons": []
+    },
+    {
+      "specId": "b14-london-base",
+      "family": "baseline",
+      "role": "family",
+      "parent": "b08-london-h4-choch-h1-pd-z",
+      "sessions": [
+        "London"
+      ],
+      "specHash": "726947c4bddd158fe3a34260cf2c79bf36c17a813c5b76eb9ceadda3345456ce",
+      "conditions": [],
+      "stopKind": "level-pd",
+      "targetGroups": [
+        "levels",
+        "swings",
+        "zones"
+      ],
+      "triggerKinds": [
+        "CHoCH",
+        "BOS"
+      ],
+      "triggerTfs": [
+        "5m",
+        "15m"
+      ],
+      "minMinutes": 0,
+      "rejections": {
+        "no level-pd reference": 11893,
+        "stop closer than the minimum risk": 1296,
+        "no opposing structural reference beyond the entry": 1686,
+        "insufficient warmup": 3047
+      },
+      "summary": {
+        "candidates": 124591,
+        "settled": 124125,
+        "unresolved": 466,
+        "wins": 46744,
+        "losses": 77381,
+        "winRate": 0.377,
+        "avgR": 0.039,
+        "totalR": 4855.878,
+        "medianR": -1,
+        "quantiles": {
+          "p10": -1,
+          "p25": -1,
+          "p75": 1.579,
+          "p90": 1.791
+        },
+        "payoff": 1.759,
+        "avgPlannedR": 1.825,
+        "sequenceDrawdownR": 808.857,
+        "sameBarAmbiguous": 8,
+        "uniqueSignals": 124125,
+        "overlapClusters": 36084,
+        "marketClusters": 2972,
+        "ci90": [
+          0.011,
+          0.069
+        ],
+        "pNotPositive": 0.013,
+        "bootstrapClusters": 2972,
+        "clusterMeanR": -0.046
+      },
+      "folds": [
+        {
+          "from": "2023-08-15",
+          "to": "2024-02-15",
+          "settled": 14628,
+          "avgR": 0.065
+        },
+        {
+          "from": "2024-02-15",
+          "to": "2024-08-15",
+          "settled": 14671,
+          "avgR": 0.02
+        },
+        {
+          "from": "2024-08-15",
+          "to": "2025-02-15",
+          "settled": 16383,
+          "avgR": 0.093
+        },
+        {
+          "from": "2025-02-15",
+          "to": "2025-08-15",
+          "settled": 16612,
+          "avgR": 0.023
+        },
+        {
+          "from": "2025-08-15",
+          "to": "2026-02-15",
+          "settled": 16522,
+          "avgR": 0.05
+        },
+        {
+          "from": "2026-02-15",
+          "to": "2026-09-19",
+          "settled": 18213,
+          "avgR": 0.024
+        }
+      ],
+      "foldsPositive": 6,
+      "groups": {
+        "A": {
+          "settled": 72450,
+          "avgR": 0.045
+        },
+        "B": {
+          "settled": 51675,
+          "avgR": 0.03
+        }
+      },
+      "byTf": {
+        "5m": {
+          "settled": 92171,
+          "avgR": 0.036
+        },
+        "15m": {
+          "settled": 31954,
+          "avgR": 0.049
+        }
+      },
+      "byDir": {
+        "long": {
+          "settled": 62509,
+          "avgR": 0.007
+        },
+        "short": {
+          "settled": 61616,
+          "avgR": 0.072
+        }
+      },
+      "bySymbol": {
+        "BTC": {
+          "settled": 9650,
+          "avgR": 0.054
+        },
+        "ETH": {
+          "settled": 9715,
+          "avgR": 0.055
+        },
+        "SOL": {
+          "settled": 8931,
+          "avgR": 0.051
+        },
+        "XRP": {
+          "settled": 9140,
+          "avgR": 0.073
+        },
+        "DOGE": {
+          "settled": 9178,
+          "avgR": 0.043
+        },
+        "LTC": {
+          "settled": 9077,
+          "avgR": -0.013
+        },
+        "ADA": {
+          "settled": 8738,
+          "avgR": 0.047
+        },
+        "ALGO": {
+          "settled": 8021,
+          "avgR": 0.052
+        },
+        "BNB": {
+          "settled": 8347,
+          "avgR": 0.065
+        },
+        "DOT": {
+          "settled": 8235,
+          "avgR": -0.018
+        },
+        "JUP": {
+          "settled": 4420,
+          "avgR": 0.053
+        },
+        "ATOM": {
+          "settled": 8995,
+          "avgR": 0.03
+        },
+        "CRV": {
+          "settled": 8532,
+          "avgR": 0.015
+        },
+        "LINK": {
+          "settled": 8588,
+          "avgR": 0.037
+        },
+        "JTO": {
+          "settled": 4558,
+          "avgR": 0.049
+        }
+      },
+      "passes": true,
+      "failReasons": []
+    },
+    {
+      "specId": "b14-london-placebo-0",
+      "family": "placebo control",
+      "role": "placebo",
+      "parent": "b08-london-h4-choch-h1-pd-z",
+      "sessions": [
+        "London"
+      ],
+      "specHash": "7b04719a1e396b4b9cc8d61a462807c32bdeb0ed1f76dba197652e08891e885c",
+      "conditions": [
+        "placebo: half of the signals, chosen by the id (no market meaning)"
+      ],
+      "stopKind": "level-pd",
+      "targetGroups": [
+        "levels",
+        "swings",
+        "zones"
+      ],
+      "triggerKinds": [
+        "CHoCH",
+        "BOS"
+      ],
+      "triggerTfs": [
+        "5m",
+        "15m"
+      ],
+      "minMinutes": 0,
+      "rejections": {
+        "placebo: half of the signals, chosen by the id (no market meaning)": 69858,
+        "no level-pd reference": 5904,
+        "stop closer than the minimum risk": 630,
+        "no opposing structural reference beyond the entry": 820,
+        "insufficient warmup": 3047
+      },
+      "summary": {
+        "candidates": 62254,
+        "settled": 62021,
+        "unresolved": 233,
+        "wins": 23371,
+        "losses": 38650,
+        "winRate": 0.377,
+        "avgR": 0.04,
+        "totalR": 2508.678,
+        "medianR": -1,
+        "quantiles": {
+          "p10": -1,
+          "p25": -1,
+          "p75": 1.58,
+          "p90": 1.792
+        },
+        "payoff": 1.761,
+        "avgPlannedR": 1.825,
+        "sequenceDrawdownR": 466.072,
+        "sameBarAmbiguous": 4,
+        "uniqueSignals": 62021,
+        "overlapClusters": 30300,
+        "marketClusters": 2962,
+        "ci90": [
+          0.011,
+          0.07
+        ],
+        "pNotPositive": 0.011,
+        "bootstrapClusters": 2962,
+        "clusterMeanR": -0.043
+      },
+      "folds": [
+        {
+          "from": "2023-08-15",
+          "to": "2024-02-15",
+          "settled": 7249,
+          "avgR": 0.068
+        },
+        {
+          "from": "2024-02-15",
+          "to": "2024-08-15",
+          "settled": 7319,
+          "avgR": 0.031
+        },
+        {
+          "from": "2024-08-15",
+          "to": "2025-02-15",
+          "settled": 8213,
+          "avgR": 0.105
+        },
+        {
+          "from": "2025-02-15",
+          "to": "2025-08-15",
+          "settled": 8371,
+          "avgR": 0.018
+        },
+        {
+          "from": "2025-08-15",
+          "to": "2026-02-15",
+          "settled": 8316,
+          "avgR": 0.044
+        },
+        {
+          "from": "2026-02-15",
+          "to": "2026-09-19",
+          "settled": 9109,
+          "avgR": 0.017
+        }
+      ],
+      "foldsPositive": 6,
+      "groups": {
+        "A": {
+          "settled": 36100,
+          "avgR": 0.049
+        },
+        "B": {
+          "settled": 25921,
+          "avgR": 0.028
+        }
+      },
+      "byTf": {
+        "5m": {
+          "settled": 45978,
+          "avgR": 0.037
+        },
+        "15m": {
+          "settled": 16043,
+          "avgR": 0.05
+        }
+      },
+      "byDir": {
+        "long": {
+          "settled": 31061,
+          "avgR": 0.006
+        },
+        "short": {
+          "settled": 30960,
+          "avgR": 0.075
+        }
+      },
+      "bySymbol": {
+        "BTC": {
+          "settled": 4866,
+          "avgR": 0.059
+        },
+        "ETH": {
+          "settled": 4843,
+          "avgR": 0.071
+        },
+        "SOL": {
+          "settled": 4475,
+          "avgR": 0.07
+        },
+        "XRP": {
+          "settled": 4437,
+          "avgR": 0.059
+        },
+        "DOGE": {
+          "settled": 4582,
+          "avgR": 0.063
+        },
+        "LTC": {
+          "settled": 4552,
+          "avgR": -0.043
+        },
+        "ADA": {
+          "settled": 4338,
+          "avgR": 0.069
+        },
+        "ALGO": {
+          "settled": 4007,
+          "avgR": 0.046
+        },
+        "BNB": {
+          "settled": 4181,
+          "avgR": 0.056
+        },
+        "DOT": {
+          "settled": 4133,
+          "avgR": -0.021
+        },
+        "JUP": {
+          "settled": 2233,
+          "avgR": 0.037
+        },
+        "ATOM": {
+          "settled": 4496,
+          "avgR": 0.053
+        },
+        "CRV": {
+          "settled": 4339,
+          "avgR": 0.019
+        },
+        "LINK": {
+          "settled": 4297,
+          "avgR": 0.022
+        },
+        "JTO": {
+          "settled": 2242,
+          "avgR": 0.038
+        }
+      },
+      "passes": true,
+      "failReasons": []
+    },
+    {
+      "specId": "b14-london-placebo-1",
+      "family": "placebo control",
+      "role": "placebo",
+      "parent": "b08-london-h4-choch-h1-pd-z",
+      "sessions": [
+        "London"
+      ],
+      "specHash": "15210cd81a4bda18fd5f939c8dc310929e61caba6fd9751d5e398886fa5b4ec8",
+      "conditions": [
+        "placebo: the other half"
+      ],
+      "stopKind": "level-pd",
+      "targetGroups": [
+        "levels",
+        "swings",
+        "zones"
+      ],
+      "triggerKinds": [
+        "CHoCH",
+        "BOS"
+      ],
+      "triggerTfs": [
+        "5m",
+        "15m"
+      ],
+      "minMinutes": 0,
+      "rejections": {
+        "placebo: the other half": 69608,
+        "no level-pd reference": 5989,
+        "stop closer than the minimum risk": 666,
+        "no opposing structural reference beyond the entry": 866,
+        "insufficient warmup": 3047
+      },
+      "summary": {
+        "candidates": 62337,
+        "settled": 62104,
+        "unresolved": 233,
+        "wins": 23373,
+        "losses": 38731,
+        "winRate": 0.376,
+        "avgR": 0.038,
+        "totalR": 2347.2,
+        "medianR": -1,
+        "quantiles": {
+          "p10": -1,
+          "p25": -1,
+          "p75": 1.579,
+          "p90": 1.79
+        },
+        "payoff": 1.758,
+        "avgPlannedR": 1.825,
+        "sequenceDrawdownR": 359.677,
+        "sameBarAmbiguous": 4,
+        "uniqueSignals": 62104,
+        "overlapClusters": 30369,
+        "marketClusters": 2964,
+        "ci90": [
+          0.01,
+          0.067
+        ],
+        "pNotPositive": 0.013,
+        "bootstrapClusters": 2964,
+        "clusterMeanR": -0.043
+      },
+      "folds": [
+        {
+          "from": "2023-08-15",
+          "to": "2024-02-15",
+          "settled": 7379,
+          "avgR": 0.062
+        },
+        {
+          "from": "2024-02-15",
+          "to": "2024-08-15",
+          "settled": 7352,
+          "avgR": 0.01
+        },
+        {
+          "from": "2024-08-15",
+          "to": "2025-02-15",
+          "settled": 8170,
+          "avgR": 0.08
+        },
+        {
+          "from": "2025-02-15",
+          "to": "2025-08-15",
+          "settled": 8241,
+          "avgR": 0.029
+        },
+        {
+          "from": "2025-08-15",
+          "to": "2026-02-15",
+          "settled": 8206,
+          "avgR": 0.055
+        },
+        {
+          "from": "2026-02-15",
+          "to": "2026-09-19",
+          "settled": 9104,
+          "avgR": 0.031
+        }
+      ],
+      "foldsPositive": 6,
+      "groups": {
+        "A": {
+          "settled": 36350,
+          "avgR": 0.041
+        },
+        "B": {
+          "settled": 25754,
+          "avgR": 0.033
+        }
+      },
+      "byTf": {
+        "5m": {
+          "settled": 46193,
+          "avgR": 0.034
+        },
+        "15m": {
+          "settled": 15911,
+          "avgR": 0.048
+        }
+      },
+      "byDir": {
+        "long": {
+          "settled": 31448,
+          "avgR": 0.008
+        },
+        "short": {
+          "settled": 30656,
+          "avgR": 0.068
+        }
+      },
+      "bySymbol": {
+        "BTC": {
+          "settled": 4784,
+          "avgR": 0.048
+        },
+        "ETH": {
+          "settled": 4872,
+          "avgR": 0.04
+        },
+        "SOL": {
+          "settled": 4456,
+          "avgR": 0.032
+        },
+        "XRP": {
+          "settled": 4703,
+          "avgR": 0.087
+        },
+        "DOGE": {
+          "settled": 4596,
+          "avgR": 0.024
+        },
+        "LTC": {
+          "settled": 4525,
+          "avgR": 0.016
+        },
+        "ADA": {
+          "settled": 4400,
+          "avgR": 0.025
+        },
+        "ALGO": {
+          "settled": 4014,
+          "avgR": 0.059
+        },
+        "BNB": {
+          "settled": 4166,
+          "avgR": 0.074
+        },
+        "DOT": {
+          "settled": 4102,
+          "avgR": -0.015
+        },
+        "JUP": {
+          "settled": 2187,
+          "avgR": 0.07
+        },
+        "ATOM": {
+          "settled": 4499,
+          "avgR": 0.007
+        },
+        "CRV": {
+          "settled": 4193,
+          "avgR": 0.011
+        },
+        "LINK": {
+          "settled": 4291,
+          "avgR": 0.051
+        },
+        "JTO": {
+          "settled": 2316,
+          "avgR": 0.06
+        }
+      },
+      "passes": true,
+      "failReasons": []
+    }
+  ],
+  "paired": {},
+  "walkForward": {
+    "perFold": [
+      {
+        "fold": [
+          "2023-08-15",
+          "2024-02-15"
+        ],
+        "session": "London",
+        "chosen": "b14-london-base",
+        "trainLower90": -0.037,
+        "trainAvgR": 0.017,
+        "trainSettled": 27096,
+        "testSettled": 14628,
+        "testAvgR": 0.065
+      },
+      {
+        "fold": [
+          "2023-08-15",
+          "2024-02-15"
+        ],
+        "session": "NYAM",
+        "chosen": null
+      },
+      {
+        "fold": [
+          "2023-08-15",
+          "2024-02-15"
+        ],
+        "session": "NYPM",
+        "chosen": null
+      },
+      {
+        "fold": [
+          "2024-02-15",
+          "2024-08-15"
+        ],
+        "session": "London",
+        "chosen": "b14-london-base",
+        "trainLower90": -0.011,
+        "trainAvgR": 0.034,
+        "trainSettled": 41724,
+        "testSettled": 14671,
+        "testAvgR": 0.02
+      },
+      {
+        "fold": [
+          "2024-02-15",
+          "2024-08-15"
+        ],
+        "session": "NYAM",
+        "chosen": null
+      },
+      {
+        "fold": [
+          "2024-02-15",
+          "2024-08-15"
+        ],
+        "session": "NYPM",
+        "chosen": null
+      },
+      {
+        "fold": [
+          "2024-08-15",
+          "2025-02-15"
+        ],
+        "session": "London",
+        "chosen": "b14-london-placebo-0",
+        "trainLower90": -0.008,
+        "trainAvgR": 0.035,
+        "trainSettled": 28012,
+        "testSettled": 8213,
+        "testAvgR": 0.105
+      },
+      {
+        "fold": [
+          "2024-08-15",
+          "2025-02-15"
+        ],
+        "session": "NYAM",
+        "chosen": null
+      },
+      {
+        "fold": [
+          "2024-08-15",
+          "2025-02-15"
+        ],
+        "session": "NYPM",
+        "chosen": null
+      },
+      {
+        "fold": [
+          "2025-02-15",
+          "2025-08-15"
+        ],
+        "session": "London",
+        "chosen": "b14-london-placebo-0",
+        "trainLower90": 0.016,
+        "trainAvgR": 0.051,
+        "trainSettled": 36225,
+        "testSettled": 8371,
+        "testAvgR": 0.018
+      },
+      {
+        "fold": [
+          "2025-02-15",
+          "2025-08-15"
+        ],
+        "session": "NYAM",
+        "chosen": null
+      },
+      {
+        "fold": [
+          "2025-02-15",
+          "2025-08-15"
+        ],
+        "session": "NYPM",
+        "chosen": null
+      },
+      {
+        "fold": [
+          "2025-08-15",
+          "2026-02-15"
+        ],
+        "session": "London",
+        "chosen": "b14-london-h4-choch",
+        "trainLower90": 0.009,
+        "trainAvgR": 0.057,
+        "trainSettled": 24117,
+        "testSettled": 4374,
+        "testAvgR": 0.152
+      },
+      {
+        "fold": [
+          "2025-08-15",
+          "2026-02-15"
+        ],
+        "session": "NYAM",
+        "chosen": null
+      },
+      {
+        "fold": [
+          "2025-08-15",
+          "2026-02-15"
+        ],
+        "session": "NYPM",
+        "chosen": null
+      },
+      {
+        "fold": [
+          "2026-02-15",
+          "2026-09-19"
+        ],
+        "session": "London",
+        "chosen": "b14-london-h4-choch-silver-bullet",
+        "trainLower90": 0.036,
+        "trainAvgR": 0.086,
+        "trainSettled": 10861,
+        "testSettled": 1672,
+        "testAvgR": 0.203
+      },
+      {
+        "fold": [
+          "2026-02-15",
+          "2026-09-19"
+        ],
+        "session": "NYAM",
+        "chosen": null
+      },
+      {
+        "fold": [
+          "2026-02-15",
+          "2026-09-19"
+        ],
+        "session": "NYPM",
+        "chosen": null
+      }
+    ],
+    "bySession": {
+      "London": {
+        "folds": 6,
+        "testSettled": 51929,
+        "testAvgR": 0.063,
+        "positiveFolds": 6
+      },
+      "NYAM": {
+        "folds": 0,
+        "testSettled": 0,
+        "testAvgR": null,
+        "positiveFolds": 0
+      },
+      "NYPM": {
+        "folds": 0,
+        "testSettled": 0,
+        "testAvgR": null,
+        "positiveFolds": 0
+      }
+    }
+  }
+}

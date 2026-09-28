@@ -3,7 +3,7 @@ repos:
     hooks:
       - id: validate-pine
         name: Pine Script Validator
-        entry: bash scripts/validate-pine.sh
+        entry: bash indicator/validate.sh
         language: system
         files: '\.pine$'
         pass_filenames: false

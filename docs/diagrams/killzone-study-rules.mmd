@@ -1,0 +1,38 @@
+flowchart TD
+    Start([A killzone opens:<br/>London, NY AM or NY PM]) --> Wait[["Wait 30 minutes.<br/>The first 30 minutes lose money<br/>in every killzone"]]
+    Wait --> Which{Which killzone?}
+
+    Which -->|London| LTrend{Is there a clear trend?<br/>4H and 1H swing point the same way,<br/>4H not choppy}
+    LTrend -->|No: sideways or mixed| NoL([No trade in London])
+    LTrend -->|Yes| Cont
+
+    Which -->|NY AM| ATrend{What is the market doing?}
+    ATrend -->|Clear trend| Cont
+    ATrend -->|Pulling back against the trend| Retr[/Retracement trade is allowed:<br/>a 5m or 15m CHoCH<br/>against the trend/]
+    ATrend -->|Sideways, 4H choppy| Side{Has this killzone already<br/>taken BOTH sides<br/>of London's range?}
+    Side -->|Yes| Both[/Trade the next<br/>5m or 15m CHoCH/]
+    Side -->|No| NoA([No trade.<br/>Reversals in a sideways<br/>market lose])
+
+    Which -->|NY PM| PSweep{Did NY AM sweep one side<br/>of London and close<br/>back inside?}
+    PSweep -->|No| NoP([No trade in NY PM.<br/>Following the trend fails here])
+    PSweep -->|Yes| Away[/Trade AWAY from the side<br/>NY AM swept, on a 5m or 15m<br/>CHoCH or BOS back inside/]
+
+    Cont[/Continuation, a pullback in a trend:<br/>1. price broke a level and held beyond it<br/>2. the 5m or 15m pulled back<br/>3. a CHoCH turns it back with the trend/]
+
+    Cont --> Enter
+    Retr --> Enter
+    Both --> Enter
+    Away --> Enter
+
+    Enter([Enter at the close<br/>of the CHoCH candle]) --> Manage[["Stop: beyond the Nexus protected level.<br/>Take profit: 2.5R, never under 1.5R.<br/>The trade may keep running<br/>after the killzone ends.<br/>One trade per coin. Stop the day at -1R"]]
+
+    classDef start fill:#E6E6FA,stroke:#333,stroke-width:2px,color:#1a1a4d
+    classDef question fill:#FFD700,stroke:#333,stroke-width:2px,color:black
+    classDef trade fill:#90EE90,stroke:#333,stroke-width:2px,color:#0b3d0b
+    classDef notrade fill:#FFB6C1,stroke:#DC143C,stroke-width:2px,color:black
+    classDef note fill:#87CEEB,stroke:#333,stroke-width:2px,color:#0b2545
+    class Start,Enter start
+    class Which,LTrend,ATrend,Side,PSweep question
+    class Cont,Retr,Both,Away trade
+    class NoL,NoA,NoP notrade
+    class Wait,Manage note

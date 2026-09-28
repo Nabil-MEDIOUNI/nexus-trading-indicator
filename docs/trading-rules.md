@@ -1,6 +1,6 @@
 # Trading rules
 
-The rules the trader follows, and the checklist for every entry. The indicator, the scanner and the journal serve these rules. They never replace them. How the scanner works is in [scanner.md](scanner.md).
+The rules the trader follows, and the checklist for every entry. The indicator, the Cockpit and the journal serve these rules. They never replace them. How the Cockpit works is in [cockpit.md](cockpit.md).
 
 ## Goal
 
@@ -12,7 +12,7 @@ Path: pass the 5,000 dollar evaluation, activate the funded account, trade the s
 
 ## The strategy in one sentence
 
-Trade clear retracements and reversals during London, New York AM and New York PM. Use the Daily bias and the 4H and 1H context for direction and location. Wait for clear confirmation on 5m or 15m, enter from a retracement zone, check the EMAs as confluence, and target at least 1.5R.
+Trade a pullback in a trend during London, New York AM and New York PM, read from the Nexus features: the bigger picture points one way, a Nexus level broke and held, the 5m or 15m pulled back, then a 5m or 15m CHoCH or BOS turns price back with the trend. Enter at the close of that candle, stop at the Nexus protected level, take profit at 2.5R (never under 1.5R). Everything is measured in R.
 
 ## Daily process
 
@@ -49,7 +49,18 @@ Market structure means the last leg and the one before it. HH and HL is up, LH a
 
 Context, then an important level or liquidity, then clear confirmation, then a retracement to an entry zone, then the EMA check as confluence, then the risk and target check, then one planned trade. No clear story means no trade.
 
-## Three setups
+## The killzone system (live since 2026-09-25, New York AM and New York PM only)
+
+One setup per killzone, each a short list of Nexus checks. No trade in the first 30 minutes of a killzone (the fake move). Every check must pass; the Cockpit shows each one with pass or fail. Take profit at 2.5R. Four years of history, every year positive on two separate groups of coins (docs/cockpit.md, "The killzone system").
+
+| Killzone | Setup | The checks | Stop |
+|---|---|---|---|
+| New York AM | NY AM pullback continuation | a Nexus level broke and held; the trigger is a CHoCH; 2 of 3 Daily, 4H, 1H swings and the 4H internal structure with the trade; the 5m or 15m pulled back; the 1H EMA not against; the stop at most 1 percent away | the Nexus protected level |
+| New York PM | NY PM pullback continuation | a Nexus level broke and held; the Asia high or low is held; the 15m EMA against the trade (the pullback); a 5m or 15m CHoCH or BOS back with it | the Nexus protected level |
+
+**London has no fixed 2.5R setup of its own.** The London 1H pullback row this table once listed here is not live: the 2026-09-26 research found nothing for London at the trigger close, so `detector.js` excludes it and it carries no evidence. London's only live signal today is a provisional candidate (a 4H CHoCH with the 1H swing, target now includes order blocks and fair value gaps, `docs/cockpit.md` sections 10, 11 and 14), a different rule from the killzone system: variable R:R with a 1.5R minimum, not a fixed 2.5R, and marked provisional in the app until its own forward record decides. The older setups below (and the killzone sweep of 2026-09-24) are kept as the trader's background; the Cockpit no longer trades them because they lost on four years.
+
+## The older setups (background, not traded by the Cockpit)
 
 **Continuation.** The higher-timeframe story supports the direction. Price retraces to an important area. Lower-timeframe confirmation appears. Enter from the retracement zone.
 
@@ -69,14 +80,15 @@ Context, then an important level or liquidity, then clear confirmation, then a r
 
 - 1R is 1 percent of nominal capital. On the 5,000 dollar evaluation, 1R is 50 dollars. Think in percentages, never pips.
 - The personal daily loss limit is 1R. The target is 3 to 4 percent a week, 1.2 to 1.5R per trade.
-- An A+ setup can risk up to 1R. A valid setup below A+ uses less than 1R. The sum of the day's trades never exceeds 1 percent.
+- Since 2026-09-25 every taken trade of the killzone system risks exactly 0.33 percent of the account. A and A+ are setup-quality labels and never select a different risk. There is no cap on the number of coins in a killzone (the app does not hide setups), but only one trade per coin at a time. Your own limit: a new trade only when the risk of every open trade (whatever day it opened) plus today's closed results plus the new trade stays within the day's 1 percent.
+- Results and targets are spoken in R and R:R only.
 - The next trade is allowed only when risk remains, the killzone is active, the setup is fresh, and confidence comes from the setup rather than the previous result.
 - There is no fixed maximum number of trades.
 - Never overleverage, average into a loser, increase risk after a loss, or increase risk after a win.
 
 ## Trade management
 
-One stop loss and one take profit, both set before entry, not moved during normal management. Break-even is rare and is not the default. No adding, reducing or averaging. No overnight positions.
+One stop loss and one take profit, both set before entry, not moved during normal management. Break-even is rare and is not the default. No adding, reducing or averaging. The trade runs until price touches the stop or the take profit, even past the New York close or midnight: there is no time exit (changed on 2026-09-23, it replaced the old "no overnight" rule). One trade per coin at a time: while a trade on a coin is open, a new setup on that coin is skipped, in Enter now or running (2026-09-27). There is no cap on the number of coins in a killzone: the app does not hide a setup because 3 are already showing (the 3-coins-per-killzone cap is a modelling assumption of the four-year account backtest only, never a live limit).
 
 ## Psychology
 
@@ -86,9 +98,13 @@ No FOMO. No revenge trading. No forced trades. No greed-based risk increase. No 
 
 ![Psychology firewall](diagrams/psychology-firewall.png)
 
+## The AI review
+
+The Cockpit can ask a local Claude for a second opinion (off by default). It is advice, never a rule: it cannot change these rules, a stop, a target or the risk, and a trade is never taken or skipped because of it alone. A loss is judged on what was known at the entry, never on the stop that came after it. A correction it suggests goes live only after it passed the test on the history and you approved it. A trade you add by hand is reviewed too, even a win: the review says which Nexus check kept the Cockpit from showing it, and a correction that would loosen that check is tested the same way before it can reach you.
+
 ## Review
 
-Review the setup before judging the result. Separate normal losses from rule violations. Record the setup type, Daily bias, location, confirmation, entry, risk, target, EMA check and emotional state. Improve one repeated weakness at a time, and never change the system because of one trade. The journal review starts with a process check (rules followed, and what happened after each loss) before it looks at detection. See [scanner.md](scanner.md).
+Review the setup before judging the result. Separate normal losses from rule violations. Record the setup type, Daily bias, location, confirmation, entry, risk, target, EMA check and emotional state. Improve one repeated weakness at a time, and never change the system because of one trade. The journal review starts with a process check (rules followed, and what happened after each loss) before it looks at detection. See [cockpit.md](cockpit.md).
 
 ---
 
@@ -98,7 +114,7 @@ A simple, mechanical checklist for entering a trade with the Nexus indicator. Ki
 
 ![Killzone entry flow](diagrams/killzone-entry-flow.png)
 
-**Two different labels, do not mix them.** Step 7 is the trader's manual level check: a setup is either *level-backed* or not, and that only decides how much of the planned size to use. The scanner has its own grade, A+ or A, set by fixed rules (see [scanner.md](scanner.md)). Risk always follows the risk rules above.
+**Two different labels, do not mix them.** Step 7 is the trader's manual level check: a setup is either *level-backed* or not. The Cockpit has its own grade, A+ or A, set by fixed rules (see [cockpit.md](cockpit.md)); the grade never changes risk. Risk always follows the fixed 0.33 percent system rule above.
 
 ### Words used here
 

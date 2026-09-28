@@ -1,0 +1,2109 @@
+{
+  "schema": "nexus-research-plan/1",
+  "batchId": "batch-09",
+  "frozenAt": "2026-09-27T12:00:00Z",
+  "parentBatch": "batch-08",
+  "motivation": "Batch 08's own finding: London's plain baseline also passed development, about half the h4-choch-h1 family's per-trade edge but five times the sample, so the edge is not exclusively that one narrow picture. This batch reads a genuine top-down cascade (engine/candidates.js cascadeOf: Weekly, then Daily, then 4H, then 1H, in that order, not an unordered count) against the live families of London and NY AM, and isolates the two halves of London's own live family (the 4H CHoCH and the 1H swing) to see which is doing the work. Stop and target are held fixed to each session's current live combo throughout, so only the entry condition changes. NY PM is not read here: its only live candidate is a retrace entry, not the trigger-close entry this line of batches reads.",
+  "priorPeeks": [
+    "Batches 01 to 08 and the direction study were seen before this plan. Batch 08 adopted order-block and fair-value-gap targets for London (b08-london-h4-choch-h1-pd-z) and read but did not adopt an order-block stop for NY AM; this batch does not repeat either read, it holds both stop/target combos fixed and reads new entry-condition families against them."
+  ],
+  "source": {
+    "exchange": "Binance",
+    "sourceRole": "historical-proxy",
+    "note": "USDT pairs; proxy evidence, not Kraken operational proof."
+  },
+  "windows": {
+    "warmup": [
+      "2020-01-01",
+      "2020-09-01"
+    ],
+    "holdout": {
+      "from": "2020-09-01",
+      "to": "2022-08-01",
+      "status": "partly used",
+      "note": "each read counts in the significance bar"
+    },
+    "development": {
+      "from": "2022-08-15",
+      "to": "2026-09-19",
+      "status": "contaminated"
+    },
+    "folds": [
+      [
+        "2023-08-15",
+        "2024-02-15"
+      ],
+      [
+        "2024-02-15",
+        "2024-08-15"
+      ],
+      [
+        "2024-08-15",
+        "2025-02-15"
+      ],
+      [
+        "2025-02-15",
+        "2025-08-15"
+      ],
+      [
+        "2025-08-15",
+        "2026-02-15"
+      ],
+      [
+        "2026-02-15",
+        "2026-09-19"
+      ]
+    ],
+    "oldYears": {
+      "coins": [
+        "BTC",
+        "ETH",
+        "XRP",
+        "LTC",
+        "BNB",
+        "ADA",
+        "LINK",
+        "ATOM"
+      ],
+      "from": "2018-09-01",
+      "to": "2019-12-31",
+      "status": "read in batches 03 to 08",
+      "note": "each further read counts in the significance bar"
+    },
+    "newCoinHoldout": {
+      "coins": [
+        "AVAX",
+        "UNI",
+        "AAVE",
+        "NEAR",
+        "FIL",
+        "ETC",
+        "BCH",
+        "XLM",
+        "TRX",
+        "INJ"
+      ],
+      "from": "2022-08-15",
+      "to": "2026-09-19",
+      "status": "read in batches 02 to 08",
+      "note": "each further read counts in the significance bar"
+    }
+  },
+  "coinGroups": {
+    "A": [
+      "BTC",
+      "ETH",
+      "SOL",
+      "XRP",
+      "DOGE",
+      "LTC",
+      "ADA",
+      "ALGO"
+    ],
+    "B": [
+      "BNB",
+      "DOT",
+      "JUP",
+      "ATOM",
+      "CRV",
+      "LINK",
+      "JTO"
+    ]
+  },
+  "successCriterion": {
+    "development": "settled (filled) >= 150; mean R > 0; 90% lower bound > 0; at least 4 of 6 folds positive; both coin groups positive",
+    "finalists": "per session at most 2 passing specs with the highest 90% lower bounds; placebo specs can never be finalists",
+    "holdouts": "each finalist is read once on the old years and once on the new coins (then, if both pass, once on 2020-09 to 2022-08): settled >= 100 or 150, mean R > 0 and cluster-bootstrap p(mean <= 0) below 0.10 / (all reads of that window so far). Validated only when every read passes.",
+    "unit": "gross mechanical R per settled observation"
+  },
+  "specs": [
+    {
+      "status": "candidate",
+      "universe": {
+        "symbols": [
+          "BTC",
+          "ETH",
+          "SOL",
+          "XRP",
+          "DOGE",
+          "LTC",
+          "ADA",
+          "ALGO",
+          "BNB",
+          "DOT",
+          "JUP",
+          "ATOM",
+          "CRV",
+          "LINK",
+          "JTO"
+        ],
+        "exchange": "Kraken (live) / Binance USDT (historical proxy)"
+      },
+      "dataPolicy": {
+        "closedCandlesOnly": true,
+        "liveSource": "Kraken",
+        "historicalSource": "Binance USDT proxy when Kraken coverage is insufficient, never blended",
+        "gaps": "unresolved, never settled through a gap"
+      },
+      "context": {
+        "higherTimeframes": [
+          "Weekly",
+          "Daily",
+          "4H",
+          "1H"
+        ],
+        "executionTimeframes": [
+          "15m",
+          "5m"
+        ],
+        "includedFeatures": [
+          "swing structure",
+          "internal structure",
+          "EMA state",
+          "CHoCH/BOS",
+          "killzone behaviour",
+          "prior session, Daily, 4H and Weekly levels"
+        ],
+        "excludedFeatures": [
+          "RSI",
+          "volume",
+          "EQH/EQL",
+          "fees",
+          "money",
+          "account",
+          "AI opinions",
+          "approvals"
+        ]
+      },
+      "dedupeRule": {
+        "logicalSignal": "symbol + trigger timeframe + confirmation time + direction",
+        "candidateId": "spec key + logical signal"
+      },
+      "overlapRule": {
+        "overlapCluster": "symbol + killzone day + session + direction",
+        "marketCluster": "killzone day + session + direction",
+        "suppression": "none: every distinct qualifying candidate is kept"
+      },
+      "settlementRule": {
+        "version": "gross-r-5m/1",
+        "resolutionTimeframe": "5m",
+        "sameBarPolicy": "stop-first",
+        "timeExit": "none",
+        "gapPolicy": "unresolved"
+      },
+      "postExitPolicy": {
+        "version": "post-exit/1",
+        "horizonHours": 12,
+        "verdicts": "none"
+      },
+      "specId": "b09-london-cascade-full",
+      "semanticVersion": "0.1.0",
+      "createdAt": "2026-09-27T12:00:00Z",
+      "sourceCommit": null,
+      "family": "a full top-down cascade: Weekly, Daily, 4H and 1H all with the trade in an unbroken chain",
+      "sessions": [
+        "London"
+      ],
+      "trigger": {
+        "allowedTimeframes": [
+          "5m",
+          "15m"
+        ],
+        "confirmation": {
+          "event": "closed internal-structure break (CHoCH or BOS, sensitivity 1)",
+          "kinds": [
+            "CHoCH",
+            "BOS"
+          ],
+          "minMinutesIntoKillzone": 0
+        }
+      },
+      "entryRule": {
+        "kind": "trigger-close",
+        "conditions": [
+          {
+            "feature": "cascade.full",
+            "op": "eq",
+            "value": true,
+            "text": "Weekly, Daily, 4H and 1H all agree with the trade, Weekly first"
+          }
+        ]
+      },
+      "stopRule": {
+        "kind": "level-pd",
+        "invalidationReferencePolicy": {
+          "minRiskPct": 0.0015,
+          "knownAt": "at or before confirmedAt"
+        },
+        "bufferPolicy": {
+          "kind": "pct",
+          "value": 0.0002
+        }
+      },
+      "targetRule": {
+        "firstRealisticStructuralTarget": true,
+        "minimumR": 1.5,
+        "referencePolicy": {
+          "groups": [
+            "levels",
+            "swings",
+            "zones"
+          ],
+          "price": "the reference itself, no front-running"
+        },
+        "firstAtLeastMinimum": true
+      },
+      "hypothesis": "The genuine top-down read: the higher timeframe actually sets the direction the lower ones confirm, not just an unordered majority.",
+      "successCriterion": "see the plan",
+      "alternativesExamined": [],
+      "role": "family",
+      "parent": "b08-london-h4-choch-h1-pd-z"
+    },
+    {
+      "status": "candidate",
+      "universe": {
+        "symbols": [
+          "BTC",
+          "ETH",
+          "SOL",
+          "XRP",
+          "DOGE",
+          "LTC",
+          "ADA",
+          "ALGO",
+          "BNB",
+          "DOT",
+          "JUP",
+          "ATOM",
+          "CRV",
+          "LINK",
+          "JTO"
+        ],
+        "exchange": "Kraken (live) / Binance USDT (historical proxy)"
+      },
+      "dataPolicy": {
+        "closedCandlesOnly": true,
+        "liveSource": "Kraken",
+        "historicalSource": "Binance USDT proxy when Kraken coverage is insufficient, never blended",
+        "gaps": "unresolved, never settled through a gap"
+      },
+      "context": {
+        "higherTimeframes": [
+          "Weekly",
+          "Daily",
+          "4H",
+          "1H"
+        ],
+        "executionTimeframes": [
+          "15m",
+          "5m"
+        ],
+        "includedFeatures": [
+          "swing structure",
+          "internal structure",
+          "EMA state",
+          "CHoCH/BOS",
+          "killzone behaviour",
+          "prior session, Daily, 4H and Weekly levels"
+        ],
+        "excludedFeatures": [
+          "RSI",
+          "volume",
+          "EQH/EQL",
+          "fees",
+          "money",
+          "account",
+          "AI opinions",
+          "approvals"
+        ]
+      },
+      "dedupeRule": {
+        "logicalSignal": "symbol + trigger timeframe + confirmation time + direction",
+        "candidateId": "spec key + logical signal"
+      },
+      "overlapRule": {
+        "overlapCluster": "symbol + killzone day + session + direction",
+        "marketCluster": "killzone day + session + direction",
+        "suppression": "none: every distinct qualifying candidate is kept"
+      },
+      "settlementRule": {
+        "version": "gross-r-5m/1",
+        "resolutionTimeframe": "5m",
+        "sameBarPolicy": "stop-first",
+        "timeExit": "none",
+        "gapPolicy": "unresolved"
+      },
+      "postExitPolicy": {
+        "version": "post-exit/1",
+        "horizonHours": 12,
+        "verdicts": "none"
+      },
+      "specId": "b09-london-cascade-3plus",
+      "semanticVersion": "0.1.0",
+      "createdAt": "2026-09-27T12:00:00Z",
+      "sourceCommit": null,
+      "family": "a top-down cascade of at least 3 (Weekly, Daily, 4H, or Weekly, Daily, 1H is not this: the chain starts at Weekly)",
+      "sessions": [
+        "London"
+      ],
+      "trigger": {
+        "allowedTimeframes": [
+          "5m",
+          "15m"
+        ],
+        "confirmation": {
+          "event": "closed internal-structure break (CHoCH or BOS, sensitivity 1)",
+          "kinds": [
+            "CHoCH",
+            "BOS"
+          ],
+          "minMinutesIntoKillzone": 0
+        }
+      },
+      "entryRule": {
+        "kind": "trigger-close",
+        "conditions": [
+          {
+            "feature": "cascade.htf",
+            "op": "gte",
+            "value": 3,
+            "text": "at least 3 of Weekly, Daily, 4H and 1H agree with the trade in an unbroken chain from Weekly"
+          }
+        ]
+      },
+      "stopRule": {
+        "kind": "level-pd",
+        "invalidationReferencePolicy": {
+          "minRiskPct": 0.0015,
+          "knownAt": "at or before confirmedAt"
+        },
+        "bufferPolicy": {
+          "kind": "pct",
+          "value": 0.0002
+        }
+      },
+      "targetRule": {
+        "firstRealisticStructuralTarget": true,
+        "minimumR": 1.5,
+        "referencePolicy": {
+          "groups": [
+            "levels",
+            "swings",
+            "zones"
+          ],
+          "price": "the reference itself, no front-running"
+        },
+        "firstAtLeastMinimum": true
+      },
+      "hypothesis": "The full cascade may be too rare to trade often; one exception allowed, still ordered.",
+      "successCriterion": "see the plan",
+      "alternativesExamined": [],
+      "role": "family",
+      "parent": "b08-london-h4-choch-h1-pd-z"
+    },
+    {
+      "status": "candidate",
+      "universe": {
+        "symbols": [
+          "BTC",
+          "ETH",
+          "SOL",
+          "XRP",
+          "DOGE",
+          "LTC",
+          "ADA",
+          "ALGO",
+          "BNB",
+          "DOT",
+          "JUP",
+          "ATOM",
+          "CRV",
+          "LINK",
+          "JTO"
+        ],
+        "exchange": "Kraken (live) / Binance USDT (historical proxy)"
+      },
+      "dataPolicy": {
+        "closedCandlesOnly": true,
+        "liveSource": "Kraken",
+        "historicalSource": "Binance USDT proxy when Kraken coverage is insufficient, never blended",
+        "gaps": "unresolved, never settled through a gap"
+      },
+      "context": {
+        "higherTimeframes": [
+          "Weekly",
+          "Daily",
+          "4H",
+          "1H"
+        ],
+        "executionTimeframes": [
+          "15m",
+          "5m"
+        ],
+        "includedFeatures": [
+          "swing structure",
+          "internal structure",
+          "EMA state",
+          "CHoCH/BOS",
+          "killzone behaviour",
+          "prior session, Daily, 4H and Weekly levels"
+        ],
+        "excludedFeatures": [
+          "RSI",
+          "volume",
+          "EQH/EQL",
+          "fees",
+          "money",
+          "account",
+          "AI opinions",
+          "approvals"
+        ]
+      },
+      "dedupeRule": {
+        "logicalSignal": "symbol + trigger timeframe + confirmation time + direction",
+        "candidateId": "spec key + logical signal"
+      },
+      "overlapRule": {
+        "overlapCluster": "symbol + killzone day + session + direction",
+        "marketCluster": "killzone day + session + direction",
+        "suppression": "none: every distinct qualifying candidate is kept"
+      },
+      "settlementRule": {
+        "version": "gross-r-5m/1",
+        "resolutionTimeframe": "5m",
+        "sameBarPolicy": "stop-first",
+        "timeExit": "none",
+        "gapPolicy": "unresolved"
+      },
+      "postExitPolicy": {
+        "version": "post-exit/1",
+        "horizonHours": 12,
+        "verdicts": "none"
+      },
+      "specId": "b09-london-cascade-any",
+      "semanticVersion": "0.1.0",
+      "createdAt": "2026-09-27T12:00:00Z",
+      "sourceCommit": null,
+      "family": "Weekly itself agrees with the trade (the cascade at least starts)",
+      "sessions": [
+        "London"
+      ],
+      "trigger": {
+        "allowedTimeframes": [
+          "5m",
+          "15m"
+        ],
+        "confirmation": {
+          "event": "closed internal-structure break (CHoCH or BOS, sensitivity 1)",
+          "kinds": [
+            "CHoCH",
+            "BOS"
+          ],
+          "minMinutesIntoKillzone": 0
+        }
+      },
+      "entryRule": {
+        "kind": "trigger-close",
+        "conditions": [
+          {
+            "feature": "cascade.htf",
+            "op": "gte",
+            "value": 1,
+            "text": "at least Weekly agrees with the trade"
+          }
+        ]
+      },
+      "stopRule": {
+        "kind": "level-pd",
+        "invalidationReferencePolicy": {
+          "minRiskPct": 0.0015,
+          "knownAt": "at or before confirmedAt"
+        },
+        "bufferPolicy": {
+          "kind": "pct",
+          "value": 0.0002
+        }
+      },
+      "targetRule": {
+        "firstRealisticStructuralTarget": true,
+        "minimumR": 1.5,
+        "referencePolicy": {
+          "groups": [
+            "levels",
+            "swings",
+            "zones"
+          ],
+          "price": "the reference itself, no front-running"
+        },
+        "firstAtLeastMinimum": true
+      },
+      "hypothesis": "The weakest genuine top-down read: does the very top of the chain matter at all.",
+      "successCriterion": "see the plan",
+      "alternativesExamined": [],
+      "role": "family",
+      "parent": "b08-london-h4-choch-h1-pd-z"
+    },
+    {
+      "status": "candidate",
+      "universe": {
+        "symbols": [
+          "BTC",
+          "ETH",
+          "SOL",
+          "XRP",
+          "DOGE",
+          "LTC",
+          "ADA",
+          "ALGO",
+          "BNB",
+          "DOT",
+          "JUP",
+          "ATOM",
+          "CRV",
+          "LINK",
+          "JTO"
+        ],
+        "exchange": "Kraken (live) / Binance USDT (historical proxy)"
+      },
+      "dataPolicy": {
+        "closedCandlesOnly": true,
+        "liveSource": "Kraken",
+        "historicalSource": "Binance USDT proxy when Kraken coverage is insufficient, never blended",
+        "gaps": "unresolved, never settled through a gap"
+      },
+      "context": {
+        "higherTimeframes": [
+          "Weekly",
+          "Daily",
+          "4H",
+          "1H"
+        ],
+        "executionTimeframes": [
+          "15m",
+          "5m"
+        ],
+        "includedFeatures": [
+          "swing structure",
+          "internal structure",
+          "EMA state",
+          "CHoCH/BOS",
+          "killzone behaviour",
+          "prior session, Daily, 4H and Weekly levels"
+        ],
+        "excludedFeatures": [
+          "RSI",
+          "volume",
+          "EQH/EQL",
+          "fees",
+          "money",
+          "account",
+          "AI opinions",
+          "approvals"
+        ]
+      },
+      "dedupeRule": {
+        "logicalSignal": "symbol + trigger timeframe + confirmation time + direction",
+        "candidateId": "spec key + logical signal"
+      },
+      "overlapRule": {
+        "overlapCluster": "symbol + killzone day + session + direction",
+        "marketCluster": "killzone day + session + direction",
+        "suppression": "none: every distinct qualifying candidate is kept"
+      },
+      "settlementRule": {
+        "version": "gross-r-5m/1",
+        "resolutionTimeframe": "5m",
+        "sameBarPolicy": "stop-first",
+        "timeExit": "none",
+        "gapPolicy": "unresolved"
+      },
+      "postExitPolicy": {
+        "version": "post-exit/1",
+        "horizonHours": 12,
+        "verdicts": "none"
+      },
+      "specId": "b09-london-h4-choch-only",
+      "semanticVersion": "0.1.0",
+      "createdAt": "2026-09-27T12:00:00Z",
+      "sourceCommit": null,
+      "family": "4H CHoCH with the trade, no condition on the 1H swing",
+      "sessions": [
+        "London"
+      ],
+      "trigger": {
+        "allowedTimeframes": [
+          "5m",
+          "15m"
+        ],
+        "confirmation": {
+          "event": "closed internal-structure break (CHoCH or BOS, sensitivity 1)",
+          "kinds": [
+            "CHoCH",
+            "BOS"
+          ],
+          "minMinutesIntoKillzone": 0
+        }
+      },
+      "entryRule": {
+        "kind": "trigger-close",
+        "conditions": [
+          {
+            "feature": "ev.H4",
+            "op": "eq",
+            "value": "CHoCH",
+            "text": "the last 4H break is a CHoCH in the trade's direction"
+          }
+        ]
+      },
+      "stopRule": {
+        "kind": "level-pd",
+        "invalidationReferencePolicy": {
+          "minRiskPct": 0.0015,
+          "knownAt": "at or before confirmedAt"
+        },
+        "bufferPolicy": {
+          "kind": "pct",
+          "value": 0.0002
+        }
+      },
+      "targetRule": {
+        "firstRealisticStructuralTarget": true,
+        "minimumR": 1.5,
+        "referencePolicy": {
+          "groups": [
+            "levels",
+            "swings",
+            "zones"
+          ],
+          "price": "the reference itself, no front-running"
+        },
+        "firstAtLeastMinimum": true
+      },
+      "hypothesis": "Isolates half of the live family: is the 4H CHoCH alone doing the work batch 07/08 credited to it and the 1H swing together.",
+      "successCriterion": "see the plan",
+      "alternativesExamined": [],
+      "role": "family",
+      "parent": "b08-london-h4-choch-h1-pd-z"
+    },
+    {
+      "status": "candidate",
+      "universe": {
+        "symbols": [
+          "BTC",
+          "ETH",
+          "SOL",
+          "XRP",
+          "DOGE",
+          "LTC",
+          "ADA",
+          "ALGO",
+          "BNB",
+          "DOT",
+          "JUP",
+          "ATOM",
+          "CRV",
+          "LINK",
+          "JTO"
+        ],
+        "exchange": "Kraken (live) / Binance USDT (historical proxy)"
+      },
+      "dataPolicy": {
+        "closedCandlesOnly": true,
+        "liveSource": "Kraken",
+        "historicalSource": "Binance USDT proxy when Kraken coverage is insufficient, never blended",
+        "gaps": "unresolved, never settled through a gap"
+      },
+      "context": {
+        "higherTimeframes": [
+          "Weekly",
+          "Daily",
+          "4H",
+          "1H"
+        ],
+        "executionTimeframes": [
+          "15m",
+          "5m"
+        ],
+        "includedFeatures": [
+          "swing structure",
+          "internal structure",
+          "EMA state",
+          "CHoCH/BOS",
+          "killzone behaviour",
+          "prior session, Daily, 4H and Weekly levels"
+        ],
+        "excludedFeatures": [
+          "RSI",
+          "volume",
+          "EQH/EQL",
+          "fees",
+          "money",
+          "account",
+          "AI opinions",
+          "approvals"
+        ]
+      },
+      "dedupeRule": {
+        "logicalSignal": "symbol + trigger timeframe + confirmation time + direction",
+        "candidateId": "spec key + logical signal"
+      },
+      "overlapRule": {
+        "overlapCluster": "symbol + killzone day + session + direction",
+        "marketCluster": "killzone day + session + direction",
+        "suppression": "none: every distinct qualifying candidate is kept"
+      },
+      "settlementRule": {
+        "version": "gross-r-5m/1",
+        "resolutionTimeframe": "5m",
+        "sameBarPolicy": "stop-first",
+        "timeExit": "none",
+        "gapPolicy": "unresolved"
+      },
+      "postExitPolicy": {
+        "version": "post-exit/1",
+        "horizonHours": 12,
+        "verdicts": "none"
+      },
+      "specId": "b09-london-h1-swing-only",
+      "semanticVersion": "0.1.0",
+      "createdAt": "2026-09-27T12:00:00Z",
+      "sourceCommit": null,
+      "family": "1H swing with the trade, no condition on the 4H CHoCH",
+      "sessions": [
+        "London"
+      ],
+      "trigger": {
+        "allowedTimeframes": [
+          "5m",
+          "15m"
+        ],
+        "confirmation": {
+          "event": "closed internal-structure break (CHoCH or BOS, sensitivity 1)",
+          "kinds": [
+            "CHoCH",
+            "BOS"
+          ],
+          "minMinutesIntoKillzone": 0
+        }
+      },
+      "entryRule": {
+        "kind": "trigger-close",
+        "conditions": [
+          {
+            "feature": "sw.H1",
+            "op": "eq",
+            "value": 1,
+            "text": "the 1H swing points the trade's way"
+          }
+        ]
+      },
+      "stopRule": {
+        "kind": "level-pd",
+        "invalidationReferencePolicy": {
+          "minRiskPct": 0.0015,
+          "knownAt": "at or before confirmedAt"
+        },
+        "bufferPolicy": {
+          "kind": "pct",
+          "value": 0.0002
+        }
+      },
+      "targetRule": {
+        "firstRealisticStructuralTarget": true,
+        "minimumR": 1.5,
+        "referencePolicy": {
+          "groups": [
+            "levels",
+            "swings",
+            "zones"
+          ],
+          "price": "the reference itself, no front-running"
+        },
+        "firstAtLeastMinimum": true
+      },
+      "hypothesis": "Isolates the other half: is the 1H swing alone doing the work.",
+      "successCriterion": "see the plan",
+      "alternativesExamined": [],
+      "role": "family",
+      "parent": "b08-london-h4-choch-h1-pd-z"
+    },
+    {
+      "status": "candidate",
+      "universe": {
+        "symbols": [
+          "BTC",
+          "ETH",
+          "SOL",
+          "XRP",
+          "DOGE",
+          "LTC",
+          "ADA",
+          "ALGO",
+          "BNB",
+          "DOT",
+          "JUP",
+          "ATOM",
+          "CRV",
+          "LINK",
+          "JTO"
+        ],
+        "exchange": "Kraken (live) / Binance USDT (historical proxy)"
+      },
+      "dataPolicy": {
+        "closedCandlesOnly": true,
+        "liveSource": "Kraken",
+        "historicalSource": "Binance USDT proxy when Kraken coverage is insufficient, never blended",
+        "gaps": "unresolved, never settled through a gap"
+      },
+      "context": {
+        "higherTimeframes": [
+          "Weekly",
+          "Daily",
+          "4H",
+          "1H"
+        ],
+        "executionTimeframes": [
+          "15m",
+          "5m"
+        ],
+        "includedFeatures": [
+          "swing structure",
+          "internal structure",
+          "EMA state",
+          "CHoCH/BOS",
+          "killzone behaviour",
+          "prior session, Daily, 4H and Weekly levels"
+        ],
+        "excludedFeatures": [
+          "RSI",
+          "volume",
+          "EQH/EQL",
+          "fees",
+          "money",
+          "account",
+          "AI opinions",
+          "approvals"
+        ]
+      },
+      "dedupeRule": {
+        "logicalSignal": "symbol + trigger timeframe + confirmation time + direction",
+        "candidateId": "spec key + logical signal"
+      },
+      "overlapRule": {
+        "overlapCluster": "symbol + killzone day + session + direction",
+        "marketCluster": "killzone day + session + direction",
+        "suppression": "none: every distinct qualifying candidate is kept"
+      },
+      "settlementRule": {
+        "version": "gross-r-5m/1",
+        "resolutionTimeframe": "5m",
+        "sameBarPolicy": "stop-first",
+        "timeExit": "none",
+        "gapPolicy": "unresolved"
+      },
+      "postExitPolicy": {
+        "version": "post-exit/1",
+        "horizonHours": 12,
+        "verdicts": "none"
+      },
+      "specId": "b09-london-placebo-0",
+      "semanticVersion": "0.1.0",
+      "createdAt": "2026-09-27T12:00:00Z",
+      "sourceCommit": null,
+      "family": "placebo control",
+      "sessions": [
+        "London"
+      ],
+      "trigger": {
+        "allowedTimeframes": [
+          "5m",
+          "15m"
+        ],
+        "confirmation": {
+          "event": "closed internal-structure break (CHoCH or BOS, sensitivity 1)",
+          "kinds": [
+            "CHoCH",
+            "BOS"
+          ],
+          "minMinutesIntoKillzone": 0
+        }
+      },
+      "entryRule": {
+        "kind": "trigger-close",
+        "conditions": [
+          {
+            "feature": "placebo.bit",
+            "op": "eq",
+            "value": 0,
+            "text": "placebo: half of the signals, chosen by the id (no market meaning)"
+          }
+        ]
+      },
+      "stopRule": {
+        "kind": "level-pd",
+        "invalidationReferencePolicy": {
+          "minRiskPct": 0.0015,
+          "knownAt": "at or before confirmedAt"
+        },
+        "bufferPolicy": {
+          "kind": "pct",
+          "value": 0.0002
+        }
+      },
+      "targetRule": {
+        "firstRealisticStructuralTarget": true,
+        "minimumR": 1.5,
+        "referencePolicy": {
+          "groups": [
+            "levels",
+            "swings",
+            "zones"
+          ],
+          "price": "the reference itself, no front-running"
+        },
+        "firstAtLeastMinimum": true
+      },
+      "hypothesis": "Control: a meaningless half of this window's baseline.",
+      "successCriterion": "see the plan",
+      "alternativesExamined": [],
+      "role": "placebo",
+      "parent": "b08-london-h4-choch-h1-pd-z"
+    },
+    {
+      "status": "candidate",
+      "universe": {
+        "symbols": [
+          "BTC",
+          "ETH",
+          "SOL",
+          "XRP",
+          "DOGE",
+          "LTC",
+          "ADA",
+          "ALGO",
+          "BNB",
+          "DOT",
+          "JUP",
+          "ATOM",
+          "CRV",
+          "LINK",
+          "JTO"
+        ],
+        "exchange": "Kraken (live) / Binance USDT (historical proxy)"
+      },
+      "dataPolicy": {
+        "closedCandlesOnly": true,
+        "liveSource": "Kraken",
+        "historicalSource": "Binance USDT proxy when Kraken coverage is insufficient, never blended",
+        "gaps": "unresolved, never settled through a gap"
+      },
+      "context": {
+        "higherTimeframes": [
+          "Weekly",
+          "Daily",
+          "4H",
+          "1H"
+        ],
+        "executionTimeframes": [
+          "15m",
+          "5m"
+        ],
+        "includedFeatures": [
+          "swing structure",
+          "internal structure",
+          "EMA state",
+          "CHoCH/BOS",
+          "killzone behaviour",
+          "prior session, Daily, 4H and Weekly levels"
+        ],
+        "excludedFeatures": [
+          "RSI",
+          "volume",
+          "EQH/EQL",
+          "fees",
+          "money",
+          "account",
+          "AI opinions",
+          "approvals"
+        ]
+      },
+      "dedupeRule": {
+        "logicalSignal": "symbol + trigger timeframe + confirmation time + direction",
+        "candidateId": "spec key + logical signal"
+      },
+      "overlapRule": {
+        "overlapCluster": "symbol + killzone day + session + direction",
+        "marketCluster": "killzone day + session + direction",
+        "suppression": "none: every distinct qualifying candidate is kept"
+      },
+      "settlementRule": {
+        "version": "gross-r-5m/1",
+        "resolutionTimeframe": "5m",
+        "sameBarPolicy": "stop-first",
+        "timeExit": "none",
+        "gapPolicy": "unresolved"
+      },
+      "postExitPolicy": {
+        "version": "post-exit/1",
+        "horizonHours": 12,
+        "verdicts": "none"
+      },
+      "specId": "b09-london-placebo-1",
+      "semanticVersion": "0.1.0",
+      "createdAt": "2026-09-27T12:00:00Z",
+      "sourceCommit": null,
+      "family": "placebo control",
+      "sessions": [
+        "London"
+      ],
+      "trigger": {
+        "allowedTimeframes": [
+          "5m",
+          "15m"
+        ],
+        "confirmation": {
+          "event": "closed internal-structure break (CHoCH or BOS, sensitivity 1)",
+          "kinds": [
+            "CHoCH",
+            "BOS"
+          ],
+          "minMinutesIntoKillzone": 0
+        }
+      },
+      "entryRule": {
+        "kind": "trigger-close",
+        "conditions": [
+          {
+            "feature": "placebo.bit",
+            "op": "eq",
+            "value": 1,
+            "text": "placebo: the other half"
+          }
+        ]
+      },
+      "stopRule": {
+        "kind": "level-pd",
+        "invalidationReferencePolicy": {
+          "minRiskPct": 0.0015,
+          "knownAt": "at or before confirmedAt"
+        },
+        "bufferPolicy": {
+          "kind": "pct",
+          "value": 0.0002
+        }
+      },
+      "targetRule": {
+        "firstRealisticStructuralTarget": true,
+        "minimumR": 1.5,
+        "referencePolicy": {
+          "groups": [
+            "levels",
+            "swings",
+            "zones"
+          ],
+          "price": "the reference itself, no front-running"
+        },
+        "firstAtLeastMinimum": true
+      },
+      "hypothesis": "Control: the other meaningless half.",
+      "successCriterion": "see the plan",
+      "alternativesExamined": [],
+      "role": "placebo",
+      "parent": "b08-london-h4-choch-h1-pd-z"
+    },
+    {
+      "status": "candidate",
+      "universe": {
+        "symbols": [
+          "BTC",
+          "ETH",
+          "SOL",
+          "XRP",
+          "DOGE",
+          "LTC",
+          "ADA",
+          "ALGO",
+          "BNB",
+          "DOT",
+          "JUP",
+          "ATOM",
+          "CRV",
+          "LINK",
+          "JTO"
+        ],
+        "exchange": "Kraken (live) / Binance USDT (historical proxy)"
+      },
+      "dataPolicy": {
+        "closedCandlesOnly": true,
+        "liveSource": "Kraken",
+        "historicalSource": "Binance USDT proxy when Kraken coverage is insufficient, never blended",
+        "gaps": "unresolved, never settled through a gap"
+      },
+      "context": {
+        "higherTimeframes": [
+          "Weekly",
+          "Daily",
+          "4H",
+          "1H"
+        ],
+        "executionTimeframes": [
+          "15m",
+          "5m"
+        ],
+        "includedFeatures": [
+          "swing structure",
+          "internal structure",
+          "EMA state",
+          "CHoCH/BOS",
+          "killzone behaviour",
+          "prior session, Daily, 4H and Weekly levels"
+        ],
+        "excludedFeatures": [
+          "RSI",
+          "volume",
+          "EQH/EQL",
+          "fees",
+          "money",
+          "account",
+          "AI opinions",
+          "approvals"
+        ]
+      },
+      "dedupeRule": {
+        "logicalSignal": "symbol + trigger timeframe + confirmation time + direction",
+        "candidateId": "spec key + logical signal"
+      },
+      "overlapRule": {
+        "overlapCluster": "symbol + killzone day + session + direction",
+        "marketCluster": "killzone day + session + direction",
+        "suppression": "none: every distinct qualifying candidate is kept"
+      },
+      "settlementRule": {
+        "version": "gross-r-5m/1",
+        "resolutionTimeframe": "5m",
+        "sameBarPolicy": "stop-first",
+        "timeExit": "none",
+        "gapPolicy": "unresolved"
+      },
+      "postExitPolicy": {
+        "version": "post-exit/1",
+        "horizonHours": 12,
+        "verdicts": "none"
+      },
+      "specId": "b09-nyam-cascade-full",
+      "semanticVersion": "0.1.0",
+      "createdAt": "2026-09-27T12:00:00Z",
+      "sourceCommit": null,
+      "family": "a full top-down cascade: Weekly, Daily, 4H and 1H all with the trade in an unbroken chain",
+      "sessions": [
+        "NYAM"
+      ],
+      "trigger": {
+        "allowedTimeframes": [
+          "5m",
+          "15m"
+        ],
+        "confirmation": {
+          "event": "closed internal-structure break (CHoCH or BOS, sensitivity 1)",
+          "kinds": [
+            "CHoCH",
+            "BOS"
+          ],
+          "minMinutesIntoKillzone": 0
+        }
+      },
+      "entryRule": {
+        "kind": "trigger-close",
+        "conditions": [
+          {
+            "feature": "cascade.full",
+            "op": "eq",
+            "value": true,
+            "text": "Weekly, Daily, 4H and 1H all agree with the trade, Weekly first"
+          }
+        ]
+      },
+      "stopRule": {
+        "kind": "level-p4h",
+        "invalidationReferencePolicy": {
+          "minRiskPct": 0.0015,
+          "knownAt": "at or before confirmedAt"
+        },
+        "bufferPolicy": {
+          "kind": "pct",
+          "value": 0.0002
+        }
+      },
+      "targetRule": {
+        "firstRealisticStructuralTarget": true,
+        "minimumR": 1.5,
+        "referencePolicy": {
+          "groups": [
+            "levels",
+            "swings",
+            "fib"
+          ],
+          "price": "the reference itself, no front-running"
+        },
+        "firstAtLeastMinimum": true
+      },
+      "hypothesis": "The genuine top-down read: the higher timeframe actually sets the direction the lower ones confirm, not just an unordered majority.",
+      "successCriterion": "see the plan",
+      "alternativesExamined": [],
+      "role": "family",
+      "parent": "b07-nyam-asia-held-mixed-c-p4h-s"
+    },
+    {
+      "status": "candidate",
+      "universe": {
+        "symbols": [
+          "BTC",
+          "ETH",
+          "SOL",
+          "XRP",
+          "DOGE",
+          "LTC",
+          "ADA",
+          "ALGO",
+          "BNB",
+          "DOT",
+          "JUP",
+          "ATOM",
+          "CRV",
+          "LINK",
+          "JTO"
+        ],
+        "exchange": "Kraken (live) / Binance USDT (historical proxy)"
+      },
+      "dataPolicy": {
+        "closedCandlesOnly": true,
+        "liveSource": "Kraken",
+        "historicalSource": "Binance USDT proxy when Kraken coverage is insufficient, never blended",
+        "gaps": "unresolved, never settled through a gap"
+      },
+      "context": {
+        "higherTimeframes": [
+          "Weekly",
+          "Daily",
+          "4H",
+          "1H"
+        ],
+        "executionTimeframes": [
+          "15m",
+          "5m"
+        ],
+        "includedFeatures": [
+          "swing structure",
+          "internal structure",
+          "EMA state",
+          "CHoCH/BOS",
+          "killzone behaviour",
+          "prior session, Daily, 4H and Weekly levels"
+        ],
+        "excludedFeatures": [
+          "RSI",
+          "volume",
+          "EQH/EQL",
+          "fees",
+          "money",
+          "account",
+          "AI opinions",
+          "approvals"
+        ]
+      },
+      "dedupeRule": {
+        "logicalSignal": "symbol + trigger timeframe + confirmation time + direction",
+        "candidateId": "spec key + logical signal"
+      },
+      "overlapRule": {
+        "overlapCluster": "symbol + killzone day + session + direction",
+        "marketCluster": "killzone day + session + direction",
+        "suppression": "none: every distinct qualifying candidate is kept"
+      },
+      "settlementRule": {
+        "version": "gross-r-5m/1",
+        "resolutionTimeframe": "5m",
+        "sameBarPolicy": "stop-first",
+        "timeExit": "none",
+        "gapPolicy": "unresolved"
+      },
+      "postExitPolicy": {
+        "version": "post-exit/1",
+        "horizonHours": 12,
+        "verdicts": "none"
+      },
+      "specId": "b09-nyam-cascade-3plus",
+      "semanticVersion": "0.1.0",
+      "createdAt": "2026-09-27T12:00:00Z",
+      "sourceCommit": null,
+      "family": "a top-down cascade of at least 3 (Weekly, Daily, 4H, or Weekly, Daily, 1H is not this: the chain starts at Weekly)",
+      "sessions": [
+        "NYAM"
+      ],
+      "trigger": {
+        "allowedTimeframes": [
+          "5m",
+          "15m"
+        ],
+        "confirmation": {
+          "event": "closed internal-structure break (CHoCH or BOS, sensitivity 1)",
+          "kinds": [
+            "CHoCH",
+            "BOS"
+          ],
+          "minMinutesIntoKillzone": 0
+        }
+      },
+      "entryRule": {
+        "kind": "trigger-close",
+        "conditions": [
+          {
+            "feature": "cascade.htf",
+            "op": "gte",
+            "value": 3,
+            "text": "at least 3 of Weekly, Daily, 4H and 1H agree with the trade in an unbroken chain from Weekly"
+          }
+        ]
+      },
+      "stopRule": {
+        "kind": "level-p4h",
+        "invalidationReferencePolicy": {
+          "minRiskPct": 0.0015,
+          "knownAt": "at or before confirmedAt"
+        },
+        "bufferPolicy": {
+          "kind": "pct",
+          "value": 0.0002
+        }
+      },
+      "targetRule": {
+        "firstRealisticStructuralTarget": true,
+        "minimumR": 1.5,
+        "referencePolicy": {
+          "groups": [
+            "levels",
+            "swings",
+            "fib"
+          ],
+          "price": "the reference itself, no front-running"
+        },
+        "firstAtLeastMinimum": true
+      },
+      "hypothesis": "The full cascade may be too rare to trade often; one exception allowed, still ordered.",
+      "successCriterion": "see the plan",
+      "alternativesExamined": [],
+      "role": "family",
+      "parent": "b07-nyam-asia-held-mixed-c-p4h-s"
+    },
+    {
+      "status": "candidate",
+      "universe": {
+        "symbols": [
+          "BTC",
+          "ETH",
+          "SOL",
+          "XRP",
+          "DOGE",
+          "LTC",
+          "ADA",
+          "ALGO",
+          "BNB",
+          "DOT",
+          "JUP",
+          "ATOM",
+          "CRV",
+          "LINK",
+          "JTO"
+        ],
+        "exchange": "Kraken (live) / Binance USDT (historical proxy)"
+      },
+      "dataPolicy": {
+        "closedCandlesOnly": true,
+        "liveSource": "Kraken",
+        "historicalSource": "Binance USDT proxy when Kraken coverage is insufficient, never blended",
+        "gaps": "unresolved, never settled through a gap"
+      },
+      "context": {
+        "higherTimeframes": [
+          "Weekly",
+          "Daily",
+          "4H",
+          "1H"
+        ],
+        "executionTimeframes": [
+          "15m",
+          "5m"
+        ],
+        "includedFeatures": [
+          "swing structure",
+          "internal structure",
+          "EMA state",
+          "CHoCH/BOS",
+          "killzone behaviour",
+          "prior session, Daily, 4H and Weekly levels"
+        ],
+        "excludedFeatures": [
+          "RSI",
+          "volume",
+          "EQH/EQL",
+          "fees",
+          "money",
+          "account",
+          "AI opinions",
+          "approvals"
+        ]
+      },
+      "dedupeRule": {
+        "logicalSignal": "symbol + trigger timeframe + confirmation time + direction",
+        "candidateId": "spec key + logical signal"
+      },
+      "overlapRule": {
+        "overlapCluster": "symbol + killzone day + session + direction",
+        "marketCluster": "killzone day + session + direction",
+        "suppression": "none: every distinct qualifying candidate is kept"
+      },
+      "settlementRule": {
+        "version": "gross-r-5m/1",
+        "resolutionTimeframe": "5m",
+        "sameBarPolicy": "stop-first",
+        "timeExit": "none",
+        "gapPolicy": "unresolved"
+      },
+      "postExitPolicy": {
+        "version": "post-exit/1",
+        "horizonHours": 12,
+        "verdicts": "none"
+      },
+      "specId": "b09-nyam-cascade-any",
+      "semanticVersion": "0.1.0",
+      "createdAt": "2026-09-27T12:00:00Z",
+      "sourceCommit": null,
+      "family": "Weekly itself agrees with the trade (the cascade at least starts)",
+      "sessions": [
+        "NYAM"
+      ],
+      "trigger": {
+        "allowedTimeframes": [
+          "5m",
+          "15m"
+        ],
+        "confirmation": {
+          "event": "closed internal-structure break (CHoCH or BOS, sensitivity 1)",
+          "kinds": [
+            "CHoCH",
+            "BOS"
+          ],
+          "minMinutesIntoKillzone": 0
+        }
+      },
+      "entryRule": {
+        "kind": "trigger-close",
+        "conditions": [
+          {
+            "feature": "cascade.htf",
+            "op": "gte",
+            "value": 1,
+            "text": "at least Weekly agrees with the trade"
+          }
+        ]
+      },
+      "stopRule": {
+        "kind": "level-p4h",
+        "invalidationReferencePolicy": {
+          "minRiskPct": 0.0015,
+          "knownAt": "at or before confirmedAt"
+        },
+        "bufferPolicy": {
+          "kind": "pct",
+          "value": 0.0002
+        }
+      },
+      "targetRule": {
+        "firstRealisticStructuralTarget": true,
+        "minimumR": 1.5,
+        "referencePolicy": {
+          "groups": [
+            "levels",
+            "swings",
+            "fib"
+          ],
+          "price": "the reference itself, no front-running"
+        },
+        "firstAtLeastMinimum": true
+      },
+      "hypothesis": "The weakest genuine top-down read: does the very top of the chain matter at all.",
+      "successCriterion": "see the plan",
+      "alternativesExamined": [],
+      "role": "family",
+      "parent": "b07-nyam-asia-held-mixed-c-p4h-s"
+    },
+    {
+      "status": "candidate",
+      "universe": {
+        "symbols": [
+          "BTC",
+          "ETH",
+          "SOL",
+          "XRP",
+          "DOGE",
+          "LTC",
+          "ADA",
+          "ALGO",
+          "BNB",
+          "DOT",
+          "JUP",
+          "ATOM",
+          "CRV",
+          "LINK",
+          "JTO"
+        ],
+        "exchange": "Kraken (live) / Binance USDT (historical proxy)"
+      },
+      "dataPolicy": {
+        "closedCandlesOnly": true,
+        "liveSource": "Kraken",
+        "historicalSource": "Binance USDT proxy when Kraken coverage is insufficient, never blended",
+        "gaps": "unresolved, never settled through a gap"
+      },
+      "context": {
+        "higherTimeframes": [
+          "Weekly",
+          "Daily",
+          "4H",
+          "1H"
+        ],
+        "executionTimeframes": [
+          "15m",
+          "5m"
+        ],
+        "includedFeatures": [
+          "swing structure",
+          "internal structure",
+          "EMA state",
+          "CHoCH/BOS",
+          "killzone behaviour",
+          "prior session, Daily, 4H and Weekly levels"
+        ],
+        "excludedFeatures": [
+          "RSI",
+          "volume",
+          "EQH/EQL",
+          "fees",
+          "money",
+          "account",
+          "AI opinions",
+          "approvals"
+        ]
+      },
+      "dedupeRule": {
+        "logicalSignal": "symbol + trigger timeframe + confirmation time + direction",
+        "candidateId": "spec key + logical signal"
+      },
+      "overlapRule": {
+        "overlapCluster": "symbol + killzone day + session + direction",
+        "marketCluster": "killzone day + session + direction",
+        "suppression": "none: every distinct qualifying candidate is kept"
+      },
+      "settlementRule": {
+        "version": "gross-r-5m/1",
+        "resolutionTimeframe": "5m",
+        "sameBarPolicy": "stop-first",
+        "timeExit": "none",
+        "gapPolicy": "unresolved"
+      },
+      "postExitPolicy": {
+        "version": "post-exit/1",
+        "horizonHours": 12,
+        "verdicts": "none"
+      },
+      "specId": "b09-nyam-h4-choch-only",
+      "semanticVersion": "0.1.0",
+      "createdAt": "2026-09-27T12:00:00Z",
+      "sourceCommit": null,
+      "family": "4H CHoCH with the trade, no condition on the 1H swing",
+      "sessions": [
+        "NYAM"
+      ],
+      "trigger": {
+        "allowedTimeframes": [
+          "5m",
+          "15m"
+        ],
+        "confirmation": {
+          "event": "closed internal-structure break (CHoCH or BOS, sensitivity 1)",
+          "kinds": [
+            "CHoCH",
+            "BOS"
+          ],
+          "minMinutesIntoKillzone": 0
+        }
+      },
+      "entryRule": {
+        "kind": "trigger-close",
+        "conditions": [
+          {
+            "feature": "ev.H4",
+            "op": "eq",
+            "value": "CHoCH",
+            "text": "the last 4H break is a CHoCH in the trade's direction"
+          }
+        ]
+      },
+      "stopRule": {
+        "kind": "level-p4h",
+        "invalidationReferencePolicy": {
+          "minRiskPct": 0.0015,
+          "knownAt": "at or before confirmedAt"
+        },
+        "bufferPolicy": {
+          "kind": "pct",
+          "value": 0.0002
+        }
+      },
+      "targetRule": {
+        "firstRealisticStructuralTarget": true,
+        "minimumR": 1.5,
+        "referencePolicy": {
+          "groups": [
+            "levels",
+            "swings",
+            "fib"
+          ],
+          "price": "the reference itself, no front-running"
+        },
+        "firstAtLeastMinimum": true
+      },
+      "hypothesis": "Isolates half of the live family: is the 4H CHoCH alone doing the work batch 07/08 credited to it and the 1H swing together.",
+      "successCriterion": "see the plan",
+      "alternativesExamined": [],
+      "role": "family",
+      "parent": "b07-nyam-asia-held-mixed-c-p4h-s"
+    },
+    {
+      "status": "candidate",
+      "universe": {
+        "symbols": [
+          "BTC",
+          "ETH",
+          "SOL",
+          "XRP",
+          "DOGE",
+          "LTC",
+          "ADA",
+          "ALGO",
+          "BNB",
+          "DOT",
+          "JUP",
+          "ATOM",
+          "CRV",
+          "LINK",
+          "JTO"
+        ],
+        "exchange": "Kraken (live) / Binance USDT (historical proxy)"
+      },
+      "dataPolicy": {
+        "closedCandlesOnly": true,
+        "liveSource": "Kraken",
+        "historicalSource": "Binance USDT proxy when Kraken coverage is insufficient, never blended",
+        "gaps": "unresolved, never settled through a gap"
+      },
+      "context": {
+        "higherTimeframes": [
+          "Weekly",
+          "Daily",
+          "4H",
+          "1H"
+        ],
+        "executionTimeframes": [
+          "15m",
+          "5m"
+        ],
+        "includedFeatures": [
+          "swing structure",
+          "internal structure",
+          "EMA state",
+          "CHoCH/BOS",
+          "killzone behaviour",
+          "prior session, Daily, 4H and Weekly levels"
+        ],
+        "excludedFeatures": [
+          "RSI",
+          "volume",
+          "EQH/EQL",
+          "fees",
+          "money",
+          "account",
+          "AI opinions",
+          "approvals"
+        ]
+      },
+      "dedupeRule": {
+        "logicalSignal": "symbol + trigger timeframe + confirmation time + direction",
+        "candidateId": "spec key + logical signal"
+      },
+      "overlapRule": {
+        "overlapCluster": "symbol + killzone day + session + direction",
+        "marketCluster": "killzone day + session + direction",
+        "suppression": "none: every distinct qualifying candidate is kept"
+      },
+      "settlementRule": {
+        "version": "gross-r-5m/1",
+        "resolutionTimeframe": "5m",
+        "sameBarPolicy": "stop-first",
+        "timeExit": "none",
+        "gapPolicy": "unresolved"
+      },
+      "postExitPolicy": {
+        "version": "post-exit/1",
+        "horizonHours": 12,
+        "verdicts": "none"
+      },
+      "specId": "b09-nyam-h1-swing-only",
+      "semanticVersion": "0.1.0",
+      "createdAt": "2026-09-27T12:00:00Z",
+      "sourceCommit": null,
+      "family": "1H swing with the trade, no condition on the 4H CHoCH",
+      "sessions": [
+        "NYAM"
+      ],
+      "trigger": {
+        "allowedTimeframes": [
+          "5m",
+          "15m"
+        ],
+        "confirmation": {
+          "event": "closed internal-structure break (CHoCH or BOS, sensitivity 1)",
+          "kinds": [
+            "CHoCH",
+            "BOS"
+          ],
+          "minMinutesIntoKillzone": 0
+        }
+      },
+      "entryRule": {
+        "kind": "trigger-close",
+        "conditions": [
+          {
+            "feature": "sw.H1",
+            "op": "eq",
+            "value": 1,
+            "text": "the 1H swing points the trade's way"
+          }
+        ]
+      },
+      "stopRule": {
+        "kind": "level-p4h",
+        "invalidationReferencePolicy": {
+          "minRiskPct": 0.0015,
+          "knownAt": "at or before confirmedAt"
+        },
+        "bufferPolicy": {
+          "kind": "pct",
+          "value": 0.0002
+        }
+      },
+      "targetRule": {
+        "firstRealisticStructuralTarget": true,
+        "minimumR": 1.5,
+        "referencePolicy": {
+          "groups": [
+            "levels",
+            "swings",
+            "fib"
+          ],
+          "price": "the reference itself, no front-running"
+        },
+        "firstAtLeastMinimum": true
+      },
+      "hypothesis": "Isolates the other half: is the 1H swing alone doing the work.",
+      "successCriterion": "see the plan",
+      "alternativesExamined": [],
+      "role": "family",
+      "parent": "b07-nyam-asia-held-mixed-c-p4h-s"
+    },
+    {
+      "status": "candidate",
+      "universe": {
+        "symbols": [
+          "BTC",
+          "ETH",
+          "SOL",
+          "XRP",
+          "DOGE",
+          "LTC",
+          "ADA",
+          "ALGO",
+          "BNB",
+          "DOT",
+          "JUP",
+          "ATOM",
+          "CRV",
+          "LINK",
+          "JTO"
+        ],
+        "exchange": "Kraken (live) / Binance USDT (historical proxy)"
+      },
+      "dataPolicy": {
+        "closedCandlesOnly": true,
+        "liveSource": "Kraken",
+        "historicalSource": "Binance USDT proxy when Kraken coverage is insufficient, never blended",
+        "gaps": "unresolved, never settled through a gap"
+      },
+      "context": {
+        "higherTimeframes": [
+          "Weekly",
+          "Daily",
+          "4H",
+          "1H"
+        ],
+        "executionTimeframes": [
+          "15m",
+          "5m"
+        ],
+        "includedFeatures": [
+          "swing structure",
+          "internal structure",
+          "EMA state",
+          "CHoCH/BOS",
+          "killzone behaviour",
+          "prior session, Daily, 4H and Weekly levels"
+        ],
+        "excludedFeatures": [
+          "RSI",
+          "volume",
+          "EQH/EQL",
+          "fees",
+          "money",
+          "account",
+          "AI opinions",
+          "approvals"
+        ]
+      },
+      "dedupeRule": {
+        "logicalSignal": "symbol + trigger timeframe + confirmation time + direction",
+        "candidateId": "spec key + logical signal"
+      },
+      "overlapRule": {
+        "overlapCluster": "symbol + killzone day + session + direction",
+        "marketCluster": "killzone day + session + direction",
+        "suppression": "none: every distinct qualifying candidate is kept"
+      },
+      "settlementRule": {
+        "version": "gross-r-5m/1",
+        "resolutionTimeframe": "5m",
+        "sameBarPolicy": "stop-first",
+        "timeExit": "none",
+        "gapPolicy": "unresolved"
+      },
+      "postExitPolicy": {
+        "version": "post-exit/1",
+        "horizonHours": 12,
+        "verdicts": "none"
+      },
+      "specId": "b09-nyam-placebo-0",
+      "semanticVersion": "0.1.0",
+      "createdAt": "2026-09-27T12:00:00Z",
+      "sourceCommit": null,
+      "family": "placebo control",
+      "sessions": [
+        "NYAM"
+      ],
+      "trigger": {
+        "allowedTimeframes": [
+          "5m",
+          "15m"
+        ],
+        "confirmation": {
+          "event": "closed internal-structure break (CHoCH or BOS, sensitivity 1)",
+          "kinds": [
+            "CHoCH",
+            "BOS"
+          ],
+          "minMinutesIntoKillzone": 0
+        }
+      },
+      "entryRule": {
+        "kind": "trigger-close",
+        "conditions": [
+          {
+            "feature": "placebo.bit",
+            "op": "eq",
+            "value": 0,
+            "text": "placebo: half of the signals, chosen by the id (no market meaning)"
+          }
+        ]
+      },
+      "stopRule": {
+        "kind": "level-p4h",
+        "invalidationReferencePolicy": {
+          "minRiskPct": 0.0015,
+          "knownAt": "at or before confirmedAt"
+        },
+        "bufferPolicy": {
+          "kind": "pct",
+          "value": 0.0002
+        }
+      },
+      "targetRule": {
+        "firstRealisticStructuralTarget": true,
+        "minimumR": 1.5,
+        "referencePolicy": {
+          "groups": [
+            "levels",
+            "swings",
+            "fib"
+          ],
+          "price": "the reference itself, no front-running"
+        },
+        "firstAtLeastMinimum": true
+      },
+      "hypothesis": "Control: a meaningless half of this window's baseline.",
+      "successCriterion": "see the plan",
+      "alternativesExamined": [],
+      "role": "placebo",
+      "parent": "b07-nyam-asia-held-mixed-c-p4h-s"
+    },
+    {
+      "status": "candidate",
+      "universe": {
+        "symbols": [
+          "BTC",
+          "ETH",
+          "SOL",
+          "XRP",
+          "DOGE",
+          "LTC",
+          "ADA",
+          "ALGO",
+          "BNB",
+          "DOT",
+          "JUP",
+          "ATOM",
+          "CRV",
+          "LINK",
+          "JTO"
+        ],
+        "exchange": "Kraken (live) / Binance USDT (historical proxy)"
+      },
+      "dataPolicy": {
+        "closedCandlesOnly": true,
+        "liveSource": "Kraken",
+        "historicalSource": "Binance USDT proxy when Kraken coverage is insufficient, never blended",
+        "gaps": "unresolved, never settled through a gap"
+      },
+      "context": {
+        "higherTimeframes": [
+          "Weekly",
+          "Daily",
+          "4H",
+          "1H"
+        ],
+        "executionTimeframes": [
+          "15m",
+          "5m"
+        ],
+        "includedFeatures": [
+          "swing structure",
+          "internal structure",
+          "EMA state",
+          "CHoCH/BOS",
+          "killzone behaviour",
+          "prior session, Daily, 4H and Weekly levels"
+        ],
+        "excludedFeatures": [
+          "RSI",
+          "volume",
+          "EQH/EQL",
+          "fees",
+          "money",
+          "account",
+          "AI opinions",
+          "approvals"
+        ]
+      },
+      "dedupeRule": {
+        "logicalSignal": "symbol + trigger timeframe + confirmation time + direction",
+        "candidateId": "spec key + logical signal"
+      },
+      "overlapRule": {
+        "overlapCluster": "symbol + killzone day + session + direction",
+        "marketCluster": "killzone day + session + direction",
+        "suppression": "none: every distinct qualifying candidate is kept"
+      },
+      "settlementRule": {
+        "version": "gross-r-5m/1",
+        "resolutionTimeframe": "5m",
+        "sameBarPolicy": "stop-first",
+        "timeExit": "none",
+        "gapPolicy": "unresolved"
+      },
+      "postExitPolicy": {
+        "version": "post-exit/1",
+        "horizonHours": 12,
+        "verdicts": "none"
+      },
+      "specId": "b09-nyam-placebo-1",
+      "semanticVersion": "0.1.0",
+      "createdAt": "2026-09-27T12:00:00Z",
+      "sourceCommit": null,
+      "family": "placebo control",
+      "sessions": [
+        "NYAM"
+      ],
+      "trigger": {
+        "allowedTimeframes": [
+          "5m",
+          "15m"
+        ],
+        "confirmation": {
+          "event": "closed internal-structure break (CHoCH or BOS, sensitivity 1)",
+          "kinds": [
+            "CHoCH",
+            "BOS"
+          ],
+          "minMinutesIntoKillzone": 0
+        }
+      },
+      "entryRule": {
+        "kind": "trigger-close",
+        "conditions": [
+          {
+            "feature": "placebo.bit",
+            "op": "eq",
+            "value": 1,
+            "text": "placebo: the other half"
+          }
+        ]
+      },
+      "stopRule": {
+        "kind": "level-p4h",
+        "invalidationReferencePolicy": {
+          "minRiskPct": 0.0015,
+          "knownAt": "at or before confirmedAt"
+        },
+        "bufferPolicy": {
+          "kind": "pct",
+          "value": 0.0002
+        }
+      },
+      "targetRule": {
+        "firstRealisticStructuralTarget": true,
+        "minimumR": 1.5,
+        "referencePolicy": {
+          "groups": [
+            "levels",
+            "swings",
+            "fib"
+          ],
+          "price": "the reference itself, no front-running"
+        },
+        "firstAtLeastMinimum": true
+      },
+      "hypothesis": "Control: the other meaningless half.",
+      "successCriterion": "see the plan",
+      "alternativesExamined": [],
+      "role": "placebo",
+      "parent": "b07-nyam-asia-held-mixed-c-p4h-s"
+    }
+  ]
+}

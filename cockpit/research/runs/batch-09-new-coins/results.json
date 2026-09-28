@@ -1,0 +1,172 @@
+{
+  "results": [
+    {
+      "specId": "b09-london-h4-choch-only",
+      "specHash": "92ff646892668b8c78fba64137cca0d080b159cc932e9abae6b45db354d31d13",
+      "session": "London",
+      "summary": {
+        "candidates": 22518,
+        "settled": 22430,
+        "unresolved": 88,
+        "wins": 8652,
+        "losses": 13778,
+        "winRate": 0.386,
+        "avgR": 0.052,
+        "totalR": 1173.6,
+        "medianR": -1,
+        "quantiles": {
+          "p10": -1,
+          "p25": -1,
+          "p75": 1.575,
+          "p90": 1.763
+        },
+        "payoff": 1.728,
+        "avgPlannedR": 1.762,
+        "sequenceDrawdownR": 254.662,
+        "sameBarAmbiguous": 0,
+        "uniqueSignals": 22430,
+        "overlapClusters": 7148,
+        "marketClusters": 2344,
+        "ci90": [
+          0.01,
+          0.094
+        ],
+        "pNotPositive": 0.022,
+        "bootstrapClusters": 2344,
+        "clusterMeanR": -0.032
+      },
+      "validated": false,
+      "threshold": {
+        "pNotPositiveBelow": 0.004,
+        "settledAtLeast": 150,
+        "readsCounted": 24
+      },
+      "bySymbol": {
+        "AVAX": {
+          "settled": 2120,
+          "avgR": 0.053
+        },
+        "UNI": {
+          "settled": 2400,
+          "avgR": 0.065
+        },
+        "AAVE": {
+          "settled": 2344,
+          "avgR": -0.006
+        },
+        "NEAR": {
+          "settled": 2115,
+          "avgR": 0.051
+        },
+        "FIL": {
+          "settled": 2185,
+          "avgR": 0.087
+        },
+        "ETC": {
+          "settled": 2226,
+          "avgR": 0.138
+        },
+        "BCH": {
+          "settled": 2442,
+          "avgR": 0.02
+        },
+        "XLM": {
+          "settled": 2067,
+          "avgR": -0.016
+        },
+        "TRX": {
+          "settled": 2095,
+          "avgR": 0.031
+        },
+        "INJ": {
+          "settled": 2436,
+          "avgR": 0.095
+        }
+      }
+    },
+    {
+      "specId": "b09-london-cascade-any",
+      "specHash": "0ee9591e7d8ace0e39f9a98d4771bafadf2d2062e94e8d2b020e58a724b19be1",
+      "session": "London",
+      "summary": {
+        "candidates": 40353,
+        "settled": 40206,
+        "unresolved": 147,
+        "wins": 15237,
+        "losses": 24969,
+        "winRate": 0.379,
+        "avgR": 0.054,
+        "totalR": 2174.613,
+        "medianR": -1,
+        "quantiles": {
+          "p10": -1,
+          "p25": -1,
+          "p75": 1.583,
+          "p90": 1.806
+        },
+        "payoff": 1.781,
+        "avgPlannedR": 1.84,
+        "sequenceDrawdownR": 873.897,
+        "sameBarAmbiguous": 2,
+        "uniqueSignals": 40206,
+        "overlapClusters": 12441,
+        "marketClusters": 2587,
+        "ci90": [
+          0.017,
+          0.09
+        ],
+        "pNotPositive": 0.008,
+        "bootstrapClusters": 2587,
+        "clusterMeanR": -0.016
+      },
+      "validated": false,
+      "threshold": {
+        "pNotPositiveBelow": 0.004,
+        "settledAtLeast": 150,
+        "readsCounted": 24
+      },
+      "bySymbol": {
+        "AVAX": {
+          "settled": 3762,
+          "avgR": 0.096
+        },
+        "UNI": {
+          "settled": 4345,
+          "avgR": -0.071
+        },
+        "AAVE": {
+          "settled": 4346,
+          "avgR": 0.004
+        },
+        "NEAR": {
+          "settled": 4080,
+          "avgR": 0.047
+        },
+        "FIL": {
+          "settled": 3967,
+          "avgR": 0.088
+        },
+        "ETC": {
+          "settled": 3919,
+          "avgR": 0.145
+        },
+        "BCH": {
+          "settled": 4226,
+          "avgR": 0.017
+        },
+        "XLM": {
+          "settled": 3590,
+          "avgR": 0.012
+        },
+        "TRX": {
+          "settled": 3702,
+          "avgR": 0.199
+        },
+        "INJ": {
+          "settled": 4269,
+          "avgR": 0.033
+        }
+      }
+    }
+  ]
+}

@@ -1,43 +1,36 @@
 flowchart TD
-    Detect([Scanner finds a setup]) --> Valid{"Valid right now?<br/>Running, inside 60 minutes,<br/>not at stop or target, 1.5R or more"}
-    Valid -->|No| Quiet([No alert, no row in Live])
-    Valid -->|Yes| Alert["One alert per setup<br/>Never again after a reload"]
+    Detect([The Cockpit finds a setup<br/>long or short, in a killzone]) --> Journal["Every trade is journaled<br/>with the market at the entry and the exit"]
+    Journal --> Lesson{"Its lesson<br/>when it closes"}
+    Lesson -->|Win by the rules| Good([Good trade])
+    Lesson -->|Market not clean| Slop([Slop])
+    Lesson -->|One thing wrong| Fix([Improvable: stop or entry])
+    Lesson -->|Inside the rules| Normal([Normal loss])
 
-    Detect --> Snap["Every detection is saved automatically<br/>source: auto, with a frozen snapshot<br/>Never uses your risk"]
-    Alert --> Take{"You take the trade?"}
-    Take -->|Yes| Manual["Saved as manual<br/>Counts toward Risk today"]
-    Take -->|No| Snap
+    Good --> Night
+    Slop --> Night
+    Fix --> Night
+    Normal --> Night
+    Night["Every night at 23:45 on the last year<br/>Patterns: follow these, leave these out<br/>Evolution: weakest deleted, best copied"]
+    Night --> Check{"Holds in months<br/>it never saw?"}
+    Check -->|No| Drop([Dropped, nothing changes])
+    Check -->|Yes| Report["Short report on the Progress page<br/>with real examples and charts"]
+    Report --> You{"You decide"}
+    You -->|Not valid, with a note| Drop
+    You -->|Valid| Live["Live at once<br/>the journal checks it going forward"]
+    Live --> Detect
 
-    Snap --> Settle
-    Manual --> Settle["Price decides, with or without the chart open<br/>Stop first, target, or 16:00 New York day end<br/>Fees included"]
-    Settle --> Journal([Journaled: outcome and R])
-
-    Journal --> Process{"Process check first<br/>Rules followed?<br/>After a loss: same size,<br/>no quick re-entry?"}
-    Process -->|Tilt sign| Talk[["Talk to the trader.<br/>Never changes the detector"]]
-    Process -->|Clean| Bank[["Detection evidence bank"]]
-
-    Bank --> Enough{"Enough setups behind<br/>a pattern? At least 20"}
-    Enough -->|No| Bank
-    Enough -->|Yes| Propose["Agent proposes ONE change<br/>with setups affected and<br/>expectancy in R before and after"]
-
-    Propose --> Test["Test on 700 days, older 70 percent<br/>and newer 30 percent, fees included"]
-    Test --> Better{"Better on both halves?"}
-    Better -->|No| Reject([Rejected, reason logged])
-    Better -->|Yes| Human{"You approve?"}
-    Human -->|No| Reject
-    Human -->|Yes| Ship["New engine version<br/>Old version kept, can be reverted"]
-    Ship --> Detect
-
-    Locked[["LOCKED, the agent cannot touch:<br/>1.5R minimum, risk per grade,<br/>daily loss cap, killzones,<br/>no overnight, one SL and one TP"]]
+    Locked[["Never changed by the loop:<br/>1.5R minimum, fixed 0.33% risk per taken trade, 1 percent a day,<br/>killzones, one stop and one take profit,<br/>one trade per coin"]]
 
     classDef gate fill:#FFF3CD,stroke:#8A6D1D,stroke-width:2px,color:#000000
     classDef stop fill:#F3E5F5,stroke:#6A1B9A,stroke-width:2px,color:#000000
     classDef step fill:#E3F2FD,stroke:#1565C0,stroke-width:2px,color:#000000
-    classDef store fill:#E8F5E9,stroke:#1B5E20,stroke-width:2px,color:#000000
+    classDef good fill:#E8F5E9,stroke:#1B5E20,stroke-width:2px,color:#000000
+    classDef bad fill:#FDECEA,stroke:#B71C1C,stroke-width:2px,color:#000000
     classDef lock fill:#FDECEA,stroke:#B71C1C,stroke-width:2px,stroke-dasharray:6 4,color:#000000
 
-    class Valid,Take,Process,Enough,Better,Human gate
-    class Quiet,Reject stop
-    class Alert,Snap,Manual,Settle,Propose,Test,Ship,Detect step
-    class Journal,Bank store
-    class Talk,Locked lock
+    class Lesson,Check,You gate
+    class Drop stop
+    class Detect,Journal,Night,Report,Live step
+    class Good good
+    class Slop,Fix,Normal bad
+    class Locked lock

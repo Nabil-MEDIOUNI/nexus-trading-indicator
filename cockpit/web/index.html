@@ -1,0 +1,670 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="color-scheme" content="light">
+<meta name="theme-color" content="#f6f7f9">
+<meta name="description" content="Nexus Cockpit: killzone setups ranked by their track record, every trade followed to its stop or take profit and journaled for the review.">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 26 26'%3E%3Crect width='26' height='26' rx='7' fill='%230b5cad'/%3E%3Cpath d='M8 7v12M13 9v9M18 6v11' stroke='white' stroke-width='2' stroke-linecap='round'/%3E%3C/svg%3E">
+<title>Nexus Cockpit</title>
+<link rel="preload" href="fonts/geist-latin.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="preload" href="fonts/geist-mono-latin.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="style.css?v=11">
+<script>
+/* Runs before the first paint: the address bar decides which tab and list the first frame shows. */
+(function () {
+  try {
+    var h = new URLSearchParams(location.hash.slice(1)), d = document.documentElement;
+    var tb = h.get("tab");
+    d.dataset.tab = tb === "backtest" || tb === "progress" ? tb : "live";
+    var v = h.get("view");
+    d.dataset.view = v === "open" || v === "history" ? v : "enter";
+  } catch (e) { /* the app still starts on Enter now */ }
+})();
+</script>
+</head>
+<body>
+  <a class="skip" href="#main">Skip to main content</a>
+  <div class="scanbar" id="scanBar" aria-hidden="true"><span></span></div>
+
+  <!-- Icons: Lucide (ISC License, https://lucide.dev). Drawn with a 1.5px stroke. -->
+  <svg width="0" height="0" style="position:absolute" aria-hidden="true" focusable="false">
+    <symbol id="i-play" viewBox="0 0 24 24"><polygon points="6 3 20 12 6 21 6 3"/></symbol>
+    <symbol id="i-stop" viewBox="0 0 24 24"><rect width="16" height="16" x="4" y="4" rx="2"/></symbol>
+    <symbol id="i-loader" viewBox="0 0 24 24"><path d="M21 12a9 9 0 1 1-6.219-8.56"/></symbol>
+    <symbol id="i-copy" viewBox="0 0 24 24"><rect width="14" height="14" x="8" y="8" rx="2" ry="2"/><path d="M4 16c-1.1 0-2-.9-2-2V4c0-1.1.9-2 2-2h10c1.1 0 2 .9 2 2"/></symbol>
+    <symbol id="i-check" viewBox="0 0 24 24"><path d="M20 6 9 17l-5-5"/></symbol>
+    <symbol id="i-x" viewBox="0 0 24 24"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></symbol>
+    <symbol id="i-pencil" viewBox="0 0 24 24"><path d="M21.174 6.812a1 1 0 0 0-3.986-3.987L3.842 16.174a2 2 0 0 0-.5.83l-1.321 4.352a.5.5 0 0 0 .623.622l4.353-1.32a2 2 0 0 0 .83-.497z"/><path d="m15 5 4 4"/></symbol>
+    <symbol id="i-trash" viewBox="0 0 24 24"><path d="M3 6h18"/><path d="M19 6v14c0 1-1 2-2 2H7c-1 0-2-1-2-2V6"/><path d="M8 6V4c0-1 1-2 2-2h4c1 0 2 1 2 2v2"/><line x1="10" x2="10" y1="11" y2="17"/><line x1="14" x2="14" y1="11" y2="17"/></symbol>
+    <symbol id="i-download" viewBox="0 0 24 24"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" x2="12" y1="15" y2="3"/></symbol>
+    <symbol id="i-search" viewBox="0 0 24 24"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/></symbol>
+    <symbol id="i-updown" viewBox="0 0 24 24"><path d="m7 15 5 5 5-5"/><path d="m7 9 5-5 5 5"/></symbol>
+    <symbol id="i-up" viewBox="0 0 24 24"><path d="m18 15-6-6-6 6"/></symbol>
+    <symbol id="i-down" viewBox="0 0 24 24"><path d="m6 9 6 6 6-6"/></symbol>
+    <symbol id="i-more" viewBox="0 0 24 24"><circle cx="12" cy="12" r="1"/><circle cx="19" cy="12" r="1"/><circle cx="5" cy="12" r="1"/></symbol>
+    <symbol id="i-info" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><path d="M12 16v-4"/><path d="M12 8h.01"/></symbol>
+    <symbol id="i-help" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><path d="M9.09 9a3 3 0 0 1 5.83 1c0 2-3 3-3 3"/><path d="M12 17h.01"/></symbol>
+    <symbol id="i-keyboard" viewBox="0 0 24 24"><path d="M10 8h.01"/><path d="M12 12h.01"/><path d="M14 8h.01"/><path d="M16 12h.01"/><path d="M18 8h.01"/><path d="M6 8h.01"/><path d="M7 16h10"/><path d="M8 12h.01"/><rect width="20" height="16" x="2" y="4" rx="2"/></symbol>
+    <symbol id="i-chart" viewBox="0 0 24 24"><path d="M9 5v4"/><rect width="4" height="6" x="7" y="9" rx="1"/><path d="M9 15v2"/><path d="M17 3v2"/><rect width="4" height="8" x="15" y="5" rx="1"/><path d="M17 13v3"/><path d="M3 3v16a2 2 0 0 0 2 2h16"/></symbol>
+    <symbol id="i-eraser" viewBox="0 0 24 24"><path d="m7 21-4.3-4.3c-1-1-1-2.5 0-3.4l9.6-9.6c1-1 2.5-1 3.4 0l5.6 5.6c1 1 1 2.5 0 3.4L13 21"/><path d="M22 21H7"/><path d="m5 11 9 9"/></symbol>
+    <symbol id="i-zap" viewBox="0 0 24 24"><path d="M4 14a1 1 0 0 1-.78-1.63l9.9-10.2a.5.5 0 0 1 .86.46l-1.92 6.02A1 1 0 0 0 13 10h7a1 1 0 0 1 .78 1.63l-9.9 10.2a.5.5 0 0 1-.86-.46l1.92-6.02A1 1 0 0 0 11 14z"/></symbol>
+    <symbol id="i-bookmark" viewBox="0 0 24 24"><path d="m19 21-7-4-7 4V5a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2v16z"/></symbol>
+    <symbol id="i-book" viewBox="0 0 24 24"><path d="M12 7v14"/><path d="M3 18a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1h5a4 4 0 0 1 4 4 4 4 0 0 1 4-4h5a1 1 0 0 1 1 1v13a1 1 0 0 1-1 1h-6a3 3 0 0 0-3 3 3 3 0 0 0-3-3z"/></symbol>
+    <symbol id="i-arrow-up" viewBox="0 0 24 24"><path d="M7 7h10v10"/><path d="M7 17 17 7"/></symbol>
+    <symbol id="i-arrow-down" viewBox="0 0 24 24"><path d="M7 7l10 10"/><path d="M17 7v10H7"/></symbol>
+    <symbol id="i-vertical" viewBox="0 0 24 24"><polyline points="8 18 12 22 16 18"/><polyline points="8 6 12 2 16 6"/><line x1="12" x2="12" y1="2" y2="22"/></symbol>
+    <symbol id="i-reset" viewBox="0 0 24 24"><path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"/><path d="M3 3v5h5"/></symbol>
+  </svg>
+
+  <header class="topbar">
+    <div class="wrap topbar-in">
+      <div class="brand">
+        <svg viewBox="0 0 26 26" aria-hidden="true" focusable="false"><rect width="26" height="26" rx="7" fill="#0b5cad"/><path d="M8 7v12M13 9v9M18 6v11" stroke="#fff" stroke-width="2" stroke-linecap="round"/></svg>
+        <h1 translate="no">Nexus <span class="brand-sub">Cockpit</span></h1>
+      </div>
+      <nav aria-label="Sections">
+        <div class="seg" role="tablist" aria-label="Sections" id="mainTabs">
+          <button id="tabLiveBtn" role="tab" aria-selected="true" aria-controls="liveTab" type="button">Forward Testing</button>
+          <button id="tabBacktestBtn" role="tab" aria-selected="false" aria-controls="backtestTab" tabindex="-1" type="button">Backtesting</button>
+          <button id="tabProgressBtn" role="tab" aria-selected="false" aria-controls="progressTab" tabindex="-1" type="button">Evidence</button>
+        </div>
+      </nav>
+      <div class="top-right">
+        <div class="activity" id="activity" role="status" aria-live="polite" hidden><svg class="ic sm spin" aria-hidden="true" focusable="false"><use href="#i-loader"/></svg><span class="txt"></span></div>
+        <div class="live-status">
+          <span class="dot" id="liveDot" aria-hidden="true"></span>
+          <span class="txt" id="liveStatus">Not running</span>
+          <span class="txt" id="nextCheck" hidden>next scan <b id="nextCheckIn" class="mono">-</b></span>
+        </div>
+        <button id="liveToggleBtn" class="btn primary" type="button" aria-keyshortcuts="S" aria-busy="false" aria-label="Start the scan">
+          <svg class="ic sm" aria-hidden="true" focusable="false"><use href="#i-play"/></svg>
+          <svg class="ic sm spin" aria-hidden="true" focusable="false"><use href="#i-loader"/></svg>
+          <span class="lbl">Start</span>
+        </button>
+        <button id="shortcutsBtn" class="icon-btn" type="button" aria-label="Keyboard shortcuts" data-tip="Shortcuts (?)" aria-keyshortcuts="?"><svg class="ic" aria-hidden="true" focusable="false"><use href="#i-keyboard"/></svg></button>
+        <button id="helpBtn" class="icon-btn" type="button" aria-label="How it works" data-tip="How it works" data-tip-align="left"><svg class="ic" aria-hidden="true" focusable="false"><use href="#i-help"/></svg></button>
+      </div>
+    </div>
+  </header>
+
+  <main id="main" tabindex="-1">
+    <div class="wrap">
+    <section id="liveTab" role="tabpanel" aria-labelledby="tabLiveBtn">
+      <h2 class="sr">Forward Testing</h2>
+      <h3 class="sr">Killzones today</h3>
+      <div class="kz-cards" id="kzBoard"><article class="kz skel" aria-hidden="true"><h3>&nbsp;</h3><p class="t">&nbsp;</p><p class="s">&nbsp;</p><p class="c">&nbsp;</p><div class="bar"><span style="width:0"></span></div></article><article class="kz skel" aria-hidden="true"><h3>&nbsp;</h3><p class="t">&nbsp;</p><p class="s">&nbsp;</p><p class="c">&nbsp;</p><div class="bar"><span style="width:0"></span></div></article><article class="kz skel" aria-hidden="true"><h3>&nbsp;</h3><p class="t">&nbsp;</p><p class="s">&nbsp;</p><p class="c">&nbsp;</p><div class="bar"><span style="width:0"></span></div></article></div>
+
+      <div class="views">
+        <h3 class="sr">Trades</h3>
+        <div class="tabs-row">
+          <div class="tabs" role="tablist" aria-label="Trade lists" id="viewTabs">
+            <button role="tab" id="tab-enter" aria-controls="viewPanel" aria-selected="true" data-view="enter" type="button"><svg class="ic sm" aria-hidden="true" focusable="false"><use href="#i-zap"/></svg>Enter now<span class="count" data-count="enter"></span></button>
+            <button role="tab" id="tab-open" aria-controls="viewPanel" aria-selected="false" tabindex="-1" data-view="open" type="button"><svg class="ic sm" aria-hidden="true" focusable="false"><use href="#i-play"/></svg>Open<span class="count" data-count="open"></span></button>
+            <button role="tab" id="tab-history" aria-controls="viewPanel" aria-selected="false" tabindex="-1" data-view="history" type="button"><svg class="ic sm" aria-hidden="true" focusable="false"><use href="#i-book"/></svg>History<span class="count" data-count="history"></span></button>
+          </div>
+        </div>
+        <div id="viewPanel" role="tabpanel" aria-labelledby="tab-enter">
+          <div class="toolbar">
+            <div class="totals" id="viewTotals"></div>
+            <div class="tools" id="viewTools"></div>
+          </div>
+          <p class="view-hint" id="viewHint"></p>
+          <p class="group-note" id="groupNote" hidden></p>
+          <div class="tbl-wrap" data-for="enter"><table id="enterTable" class="trades"></table></div>
+          <div class="tbl-wrap" data-for="open" hidden><table id="openTable" class="trades"></table></div>
+          <div class="tbl-wrap" data-for="history" hidden><table id="historyTable" class="trades"></table></div>
+        </div>
+      </div>
+    </section>
+
+    <section id="backtestTab" role="tabpanel" aria-labelledby="tabBacktestBtn" hidden>
+      <h2 class="pr-title">Backtesting</h2>
+      <p class="pr-sub">All three killzones on up to a year of Binance candles, with the live rules, one trade per coin, in R.</p>
+      <div class="bt-card">
+        <div class="bt-controls">
+          <div class="field coin"><label for="symbol">Coins</label><select id="symbol" name="symbol"><option value="ALL">All 15 coins</option></select></div>
+          <div class="field period"><span class="field-lbl" id="periodLbl">Period</span>
+            <div class="seg" role="group" aria-labelledby="periodLbl" id="periodSeg">
+              <button type="button" data-days="90">3 months</button><button type="button" data-days="180">6 months</button><button type="button" data-days="365">1 year</button>
+            </div>
+          </div>
+          <div class="field days"><label for="daysBack">Days</label><input name="daysBack" type="number" id="daysBack" value="365" min="5" max="365" autocomplete="off"></div>
+          <button id="runBtn" class="btn primary" type="button"><svg class="ic sm" aria-hidden="true" focusable="false"><use href="#i-play"/></svg><svg class="ic sm spin" aria-hidden="true" focusable="false"><use href="#i-loader"/></svg><span class="lbl">Run backtest</span></button>
+        </div>
+        <fieldset class="bt-setups"><legend>Setups</legend>
+          <label class="check-inline"><input type="checkbox" name="btStyle" value="killzone-system" checked>Killzone system: NY AM and NY PM pullback continuation<span class="live-tag on">live</span></label>
+          <p class="bt-setups-note" id="btSetupsNote">Runs the live rules on Binance candles, one trade per coin, in R. The killzone system covers NY AM and NY PM. The three provisional candidates (London, NY AM, NY PM) run here too with the same code as the forward recorder; their frozen research results are on the Evidence page. London 1H pullback is research only.</p>
+        </fieldset>
+      </div>
+      <div class="bt-run" id="btRun">
+        <div class="bt-progress" id="btProgress" hidden aria-hidden="true"><span></span></div>
+        <p class="bt-note" id="status" role="status">Choose the coins and a period, then run.</p>
+      </div>
+      <div class="bt-summary" id="summary"></div>
+      <div class="tbl-wrap"><table id="btTable" class="trades"></table></div>
+    </section>
+    <section id="progressTab" role="tabpanel" aria-labelledby="tabProgressBtn" hidden>
+      <h2 class="pr-title">Evidence</h2>
+      <p class="pr-sub">What the journal and the history show, in R. Facts only: nothing on this page changes a rule.</p>
+      <div id="progressBody"></div>
+    </section>
+    </div>
+  </main>
+
+  <footer class="wrap foot">
+    <ul class="foot-facts">
+      <li><svg class="ic sm" aria-hidden="true" focusable="false"><use href="#i-chart"/></svg><span><b>Prices</b> Live setups use Kraken. Backtests use Binance.</span></li>
+      <li><svg class="ic sm" aria-hidden="true" focusable="false"><use href="#i-book"/></svg><span><b>Privacy</b> Your journal stays on this computer.</span></li>
+    </ul>
+    <button class="btn" type="button" id="footHelpBtn"><svg class="ic sm" aria-hidden="true" focusable="false"><use href="#i-help"/></svg>How it works</button>
+    <div id="announcer" class="sr" role="status" aria-live="polite"></div>
+  </footer>
+
+  <!-- Trade detail: a side panel that is a modal dialog, so focus stays inside and Escape closes it -->
+  <dialog class="drawer" id="drawer" aria-labelledby="dTitle">
+    <div class="drawer-head">
+      <div class="ttl">
+        <div class="ttl-row"><h2 id="dTitle">Trade</h2><span class="pill" id="dPill" hidden></span></div>
+        <p id="dSub"></p>
+      </div>
+      <div class="d-toolbar" role="toolbar" aria-label="Trade actions">
+        <button class="icon-btn" id="detailCopyBtn" type="button" aria-label="Copy trade" data-tip="Copy trade (C)" aria-keyshortcuts="C"><svg class="ic" aria-hidden="true" focusable="false"><use href="#i-copy"/></svg></button>
+        <button class="icon-btn" id="detailCloseBtn" type="button" aria-label="Close" data-tip="Close (Esc)" data-tip-align="left"><svg class="ic" aria-hidden="true" focusable="false"><use href="#i-x"/></svg></button>
+      </div>
+    </div>
+    <div class="drawer-body" id="drawerBody" tabindex="-1" autofocus>
+      <div class="d-chart">
+        <div class="chart-bar">
+          <div role="tablist" aria-label="Chart timeframe" id="tfTabs" style="display:flex;gap:2px">
+            <button class="tf" role="tab" data-tf="1m" aria-selected="false" tabindex="-1" type="button">1m</button>
+            <button class="tf" role="tab" data-tf="5m" aria-selected="false" tabindex="-1" type="button">5m</button>
+            <button class="tf" role="tab" data-tf="15m" aria-selected="true" type="button">15m</button>
+            <button class="tf" role="tab" data-tf="1h" aria-selected="false" tabindex="-1" type="button">1H</button>
+            <button class="tf" role="tab" data-tf="4h" aria-selected="false" tabindex="-1" type="button">4H</button>
+            <button class="tf" role="tab" data-tf="1d" aria-selected="false" tabindex="-1" type="button">1D</button>
+          </div>
+          <div class="layers-menu">
+            <button class="tf" id="layersBtn" type="button" aria-expanded="false" aria-controls="layersPanel">Indicators<svg class="ic sm" aria-hidden="true" focusable="false"><use href="#i-down"/></svg></button>
+            <div class="layers-panel" id="layersPanel" hidden>
+              <p class="lp-title">Show on the chart</p>
+              <div class="layers" role="group" aria-label="Indicator layers">
+              <button class="tf layer" type="button" data-layer="structure" aria-pressed="true">Swings</button>
+              <button class="tf layer" type="button" data-layer="breaks" aria-pressed="true">CHoCH / BOS</button>
+              <button class="tf layer" type="button" data-layer="ema" aria-pressed="true">EMA</button>
+              <button class="tf layer" type="button" data-layer="sessions" aria-pressed="true">Sessions</button>
+              <button class="tf layer" type="button" data-layer="levels" aria-pressed="true">Levels</button>
+              <button class="tf layer" type="button" data-layer="table" aria-pressed="true">Table</button>
+              <button class="tf layer" type="button" data-layer="volume" aria-pressed="true">Volume</button>
+              <button class="tf layer" type="button" data-layer="rsi" aria-pressed="true">RSI</button>
+              </div>
+              <p class="lp-title">What the lines mean</p>
+            <ul class="legend" id="chartLegend" aria-label="Chart legend">
+              <li><i class="lg entry"></i>Entry</li>
+              <li><i class="lg stop"></i>Stop loss</li>
+              <li><i class="lg tp"></i>Take profit</li>
+              <li><i class="lg lvl"></i>Level that was swept</li>
+              <li><i class="lg after"></i>After the exit</li>
+              <li><i class="lg ema-fast"></i>Fast EMA 8</li>
+              <li><i class="lg ema-slow"></i>Slow EMA 14</li>
+              <li><i class="lg choch"></i>CHoCH and BOS (green up, red down)</li>
+              <li><i class="lg lvl"></i>Previous 4H, Daily, Weekly high and low</li>
+            </ul>
+            </div>
+          </div>
+          <span class="sp"></span>
+          <span class="chart-live" id="chartLive" hidden><span class="dot" id="chartLiveDot" aria-hidden="true"></span><span class="txt" id="chartLiveTxt">Live</span></span>
+          <button class="icon-btn sm" id="chartFit" type="button" aria-label="Fit the price range" data-tip="Fit price (F)"><svg class="ic" aria-hidden="true" focusable="false"><use href="#i-vertical"/></svg></button>
+          <button class="icon-btn sm" id="chartReset" type="button" aria-label="Reset the chart view" data-tip="Reset view (0)" data-tip-align="left"><svg class="ic" aria-hidden="true" focusable="false"><use href="#i-reset"/></svg></button>
+        </div>
+        <div class="chart-wrap" id="chartWrap">
+          <canvas id="chartBase" aria-hidden="true"></canvas>
+          <canvas id="chartOv" class="ov"></canvas>
+          <div class="chart-tip" id="chartTip" aria-hidden="true"></div>
+        </div>
+        <p class="chart-note" id="chartNote" hidden>Some candles here come from Binance because Kraken no longer keeps them. Prices can differ slightly from Kraken.</p>
+      </div>
+      <div class="d-side" id="dSide">
+        <div class="d-status" id="dStatus" role="status"></div>
+        <div class="prices" id="dPrices" role="group" aria-label="Price levels"></div>
+        <div class="d-meta" id="dMeta"></div>
+        <div class="d-why" id="dWhy"></div>
+        <p class="tv-state" id="tvState" role="status" aria-live="polite" hidden></p>
+
+        <div class="sec story" id="storyBox" hidden>
+          <h3>What Nexus saw</h3>
+          <h4>At the entry: why the Cockpit took it</h4>
+          <ul class="story-list" id="storyEntry"></ul>
+          <h4 id="storyExitH">At the exit: what had changed</h4>
+          <ul class="story-list" id="storyExit"></ul>
+          <h4 id="storyLearnH">What to learn</h4>
+          <ul class="story-list learn" id="storyLearn"></ul>
+        </div>
+
+        <div class="sec whatif" id="whatIfBox" hidden>
+          <h3>What if</h3>
+          <div id="whatIfBody" aria-live="polite"></div>
+        </div>
+
+        <div class="sec ai-post" id="aiPostBox" hidden>
+          <h3>AI review</h3>
+          <div id="aiPostBody" aria-live="polite"></div>
+        </div>
+
+        <div class="sec" id="autopsyBox" hidden>
+          <h3>What happened</h3>
+          <ul class="autopsy-list" id="autopsyList"></ul>
+          <dl class="autopsy-stats" id="autopsyStats"></dl>
+        </div>
+
+        <details class="sec why" id="whyBox">
+          <summary>Why this setup</summary>
+          <ol class="rule-checks" id="ruleChecks"></ol>
+          <p class="d-text" id="dText"></p>
+        </details>
+
+        <div class="sec" id="checklistBox"><h3>Before you take it</h3><ul class="checks" id="takeChecklist"></ul></div>
+
+        <div class="sec" id="openTradeInfo" hidden>
+          <p class="banner" id="openedAtText">This trade is open.</p>
+          <div class="thumbs"><div><img id="entryThumb" width="1860" height="1080" loading="lazy" hidden alt="Screenshot taken at entry"></div></div>
+          <p class="muted" id="entryNoteDisplay" style="margin-top:8px"></p>
+          <h3 style="margin-top:20px">Closed it yourself?</h3>
+          <p class="help">The Cockpit closes the trade by itself the moment price touches your stop or take profit. Use this only when you closed it by hand before that.</p>
+          <div class="form-row">
+            <label for="exitPriceInput">Exit price<input name="exitPriceInput" type="number" id="exitPriceInput" step="any" placeholder="The price you closed at…" autocomplete="off"></label>
+            <p class="form-note" id="exitPreview" role="status"></p>
+          </div>
+          <label class="check-row" for="followedRulesInput"><input name="followedRulesInput" type="checkbox" id="followedRulesInput" checked autocomplete="off">I followed my rules on this trade</label>
+          <label for="exitScreenshotInput" style="margin-top:12px">Screenshot at close, optional<input name="exitScreenshotInput" type="file" id="exitScreenshotInput" accept="image/*" autocomplete="off"></label>
+          <label for="exitNoteInput" style="margin-top:12px">What happened, what you adjusted (entry, stop, target), could the rules have allowed it?
+            <input name="exitNoteInput" type="text" id="exitNoteInput" placeholder="A short note…" autocomplete="off">
+          </label>
+          <div class="row-actions" style="margin-top:14px"><button id="confirmCloseBtn" class="btn primary" type="button">Save and close trade</button><span id="closeStatus" class="form-note" role="status"></span></div>
+        </div>
+
+        <div class="sec" id="closedTradeInfo" hidden>
+          <h3>Journal</h3>
+          <p class="banner" id="closedBanner"></p>
+          <div class="thumbs">
+            <div><p>At entry</p><img id="closedEntryThumb" width="1860" height="1080" loading="lazy" hidden alt="Screenshot taken at entry"></div>
+            <div><p>At close</p><img id="closedExitThumb" width="1860" height="1080" loading="lazy" hidden alt="Screenshot taken at close"></div>
+          </div>
+          <p class="muted" id="closedNotes" style="margin-top:8px;white-space:pre-line"></p>
+        </div>
+        <div id="detailJournalBar" hidden></div>
+      </div>
+    </div>
+    <div class="drawer-foot" id="drawerFoot">
+      <div class="take" id="notTakenBox">
+        <label class="check-inline take-risk" for="tradeRiskPct">System risk for this trade (%) <input name="tradeRiskPct" type="number" id="tradeRiskPct" value="0.33" readonly aria-readonly="true"></label>
+        <button id="takeTradeBtn" class="btn primary" type="button"><svg class="ic sm" aria-hidden="true" focusable="false"><use href="#i-bookmark"/></svg>I'm taking this trade</button>
+        <p id="takeStatus" class="form-note" role="status"></p>
+      </div>
+      <div class="d-actions" role="toolbar" aria-label="More actions">
+        <button class="btn" id="detailTvBtn" type="button" aria-label="Draw on TradingView" data-tip="Draw on TradingView (D)" aria-keyshortcuts="D"><svg class="ic sm" aria-hidden="true" focusable="false"><use href="#i-chart"/></svg><span class="lbl">Draw on TradingView</span></button>
+        <button class="btn" id="detailTvOpenBtn" type="button" aria-label="Open in TradingView" data-tip="Open in TradingView" hidden><svg class="ic sm" aria-hidden="true" focusable="false"><use href="#i-arrow-up"/></svg><span class="lbl">Open in TradingView</span></button>
+        <button class="btn" id="detailTvRemoveBtn" type="button" aria-label="Remove from TradingView" data-tip="Remove from TradingView" hidden><svg class="ic sm" aria-hidden="true" focusable="false"><use href="#i-eraser"/></svg><span class="lbl">Remove drawing</span></button>
+        <span class="sep" aria-hidden="true" id="detailSep" hidden></span>
+        <span class="sp"></span>
+        <button class="btn" id="detailEditBtn" type="button" aria-label="Edit journal entry" data-tip="Edit (E)" aria-keyshortcuts="E" hidden><svg class="ic sm" aria-hidden="true" focusable="false"><use href="#i-pencil"/></svg><span class="lbl">Edit</span></button>
+        <button class="btn danger" id="detailDeleteBtn" type="button" aria-label="Delete journal entry" data-tip="Delete (Delete)" aria-keyshortcuts="Delete" hidden><svg class="ic sm" aria-hidden="true" focusable="false"><use href="#i-trash"/></svg><span class="lbl">Delete</span></button>
+      </div>
+    </div>
+  </dialog>
+
+  <dialog class="dlg dlg-wide" id="editDialog" aria-labelledby="editTitle">
+    <form method="dialog" id="editForm" novalidate class="dlg-form">
+      <div class="dlg-head"><div><h2 id="editTitle">Edit journal entry</h2><p class="dlg-sub">Change anything about this trade. Your changes are saved to the journal on this computer.</p></div><button class="icon-btn" type="button" data-close="editDialog" aria-label="Close" data-tip="Close (Esc)" data-tip-align="left"><svg class="ic" aria-hidden="true" focusable="false"><use href="#i-x"/></svg></button></div>
+      <div class="dlg-body">
+        <div class="form-error" id="edError" role="alert" hidden></div>
+        <section class="dlg-sec" aria-labelledby="edH1">
+          <h3 id="edH1">Trade</h3>
+          <div class="form-grid">
+            <div class="field"><label for="edCoin">Coin</label><input name="edCoin" type="text" id="edCoin" spellcheck="false" autocapitalize="characters" autocomplete="off"></div>
+            <div class="field"><label for="edDir">Side</label><select id="edDir" name="edDir"><option value="1">Long</option><option value="-1">Short</option></select></div>
+            <div class="field"><label for="edSess">Killzone</label><select id="edSess" name="edSess"><option value="London">London</option><option value="NYAM">NY AM</option><option value="NYPM">NY PM</option><option value="">Other</option></select></div>
+            <div class="field"><label for="edGrade">Grade</label><select id="edGrade" name="edGrade"><option value="A+">A+</option><option value="A">A</option><option value="-">None</option></select></div>
+            <div class="field wide"><label for="edPattern">Style</label><input name="edPattern" type="text" id="edPattern" autocomplete="off"></div>
+            <div class="field wide"><label for="edTime">Entry time (Berlin)</label><input name="edTime" type="datetime-local" id="edTime" autocomplete="off"></div>
+          </div>
+        </section>
+        <section class="dlg-sec" aria-labelledby="edH2">
+          <h3 id="edH2">Prices</h3>
+          <div class="form-grid three">
+            <div class="field"><label for="edEntry">Entry</label><input name="edEntry" type="number" id="edEntry" step="any" autocomplete="off"></div>
+            <div class="field"><label for="edStop">Stop loss</label><input name="edStop" type="number" id="edStop" step="any" autocomplete="off"></div>
+            <div class="field"><label for="edTarget">Take profit</label><input name="edTarget" type="number" id="edTarget" step="any" autocomplete="off"></div>
+            <input name="edRisk" type="hidden" id="edRisk"><!-- old dollar risk, kept untouched on edit, never shown -->
+          </div>
+        <div class="summary" id="edSum" role="status" aria-live="polite">
+          <div class="sum-item"><span class="k">Reward to risk</span><span class="v" id="edSumRR">-</span></div>
+          <div class="sum-item"><span class="k">Stop distance</span><span class="v" id="edSumStop">-</span></div>
+          <div class="sum-item"><span class="k">Result</span><span class="v" id="edSumResult">-</span></div>
+        </div>
+        <ul class="warn-list" id="edWarn" hidden></ul>
+          <div class="rr-readout" id="edRR" role="status" hidden></div>
+        </section>
+        <section class="dlg-sec" aria-labelledby="edH3">
+          <h3 id="edH3">Result</h3>
+          <div class="form-grid">
+            <div class="field"><label for="edStatus">Status</label><select id="edStatus" name="edStatus"><option value="open">Open (running)</option><option value="closed">Closed</option></select></div>
+            <div class="field"><label for="edOutcome">Outcome</label><select id="edOutcome" name="edOutcome"><option value="">None</option><option value="win">Win</option><option value="loss">Loss</option><option value="breakeven">Breakeven</option></select></div>
+            <div class="field"><label for="edR">R multiple</label><input name="edR" type="number" id="edR" step="any" autocomplete="off"></div>
+            <input name="edUsd" type="hidden" id="edUsd"><!-- old dollar result, kept untouched on edit, never shown -->
+            <div class="field wide"><label for="edVerdict">What this shows about the Cockpit</label><input name="edVerdict" type="text" id="edVerdict" placeholder="For example: missed, or the setup was right" autocomplete="off"></div>
+          </div>
+          <label class="check-row" for="edFollowed"><input name="edFollowed" type="checkbox" id="edFollowed" autocomplete="off">I followed my rules on this trade</label>
+          <p class="help">A trade where you broke a rule is kept out of the detection results in the review.</p>
+        </section>
+        <section class="dlg-sec" aria-labelledby="edH4">
+          <h3 id="edH4">Notes</h3>
+          <div class="field"><label for="edEntryNote">Entry note</label><textarea id="edEntryNote" name="edEntryNote" autocomplete="off" rows="3"></textarea></div>
+          <div class="field"><label for="edExitNote">Exit note</label><textarea id="edExitNote" name="edExitNote" autocomplete="off" rows="3"></textarea><p class="help">What you adjusted, and whether the rules allowed it.</p></div>
+        </section>
+        <section class="dlg-sec" aria-labelledby="edH5">
+          <h3 id="edH5">Screenshots</h3>
+        <div class="form-grid">
+          <div class="field wide"><label for="edEntryFile">Entry screenshot</label>
+            <div class="shot-edit"><img id="edEntryShot" width="1860" height="1080" loading="lazy" alt="Entry screenshot" hidden><div><input name="edEntryFile" type="file" id="edEntryFile" accept="image/*" autocomplete="off"><label class="check-row" for="edEntryRemove"><input name="edEntryRemove" type="checkbox" id="edEntryRemove" autocomplete="off">Remove this screenshot</label></div></div>
+          </div>
+          <div class="field wide"><label for="edExitFile">Exit screenshot</label>
+            <div class="shot-edit"><img id="edExitShot" width="1860" height="1080" loading="lazy" alt="Exit screenshot" hidden><div><input name="edExitFile" type="file" id="edExitFile" accept="image/*" autocomplete="off"><label class="check-row" for="edExitRemove"><input name="edExitRemove" type="checkbox" id="edExitRemove" autocomplete="off">Remove this screenshot</label></div></div>
+          </div>
+        </div>
+        </section>
+      </div>
+      <div class="dlg-foot">
+        <button class="btn" type="button" data-close="editDialog">Cancel</button>
+        <button class="btn primary" type="submit" id="edSaveBtn">Save changes</button>
+      </div>
+    </form>
+  </dialog>
+
+  <dialog class="dlg dlg-wide" id="addDialog" aria-labelledby="addTitle">
+    <form method="dialog" id="addForm" novalidate class="dlg-form">
+      <div class="dlg-head"><div><h2 id="addTitle">Add observation</h2><p class="dlg-sub">Give the side, the prices and the time. The Cockpit fills in the rest: setup, killzone, grade, why, and the market at that moment.</p></div><button class="icon-btn" type="button" data-close="addDialog" aria-label="Close" data-tip="Close (Esc)" data-tip-align="left"><svg class="ic" aria-hidden="true" focusable="false"><use href="#i-x"/></svg></button></div>
+      <div class="dlg-body">
+        <div class="form-error" id="addError" role="alert" hidden></div>
+        <section class="dlg-sec" aria-labelledby="adH1">
+          <h3 id="adH1">Trade</h3>
+          <div class="form-grid">
+            <div class="field"><label for="adCoin">Coin</label><select id="adCoin" name="adCoin"></select></div>
+            <div class="field"><label for="adDir">Side</label><select id="adDir" name="adDir"><option value="1">Long</option><option value="-1">Short</option></select></div>
+            <div class="field wide"><label for="adTime">Entry time (Berlin)</label><input name="adTime" type="datetime-local" id="adTime" autocomplete="off"><p class="help">When you entered. It must already have happened.</p></div>
+          </div>
+        </section>
+        <section class="dlg-sec" aria-labelledby="adH2">
+          <h3 id="adH2">Prices</h3>
+          <div class="form-grid three">
+            <div class="field"><label for="adEntry">Entry</label><input name="adEntry" type="number" id="adEntry" step="any" autocomplete="off"></div>
+            <div class="field"><label for="adStop">Stop loss</label><input name="adStop" type="number" id="adStop" step="any" autocomplete="off"></div>
+            <div class="field"><label for="adTarget">Take profit</label><input name="adTarget" type="number" id="adTarget" step="any" autocomplete="off"></div>
+          </div>
+        <div class="summary" id="adSum" role="status" aria-live="polite">
+          <div class="sum-item"><span class="k">Reward to risk</span><span class="v" id="adSumRR">-</span></div>
+          <div class="sum-item"><span class="k">Stop distance</span><span class="v" id="adSumStop">-</span></div>
+          <div class="sum-item"><span class="k">Result</span><span class="v" id="adSumResult">-</span></div>
+        </div>
+        <ul class="warn-list" id="adWarn" hidden></ul>
+          <div class="rr-readout" id="adRR" role="status" hidden></div>
+        </section>
+        <section class="dlg-sec" aria-labelledby="adH3">
+          <h3 id="adH3">Optional</h3>
+          <div class="field"><span class="field-label" id="adShotLbl">Screenshot</span><div class="file-pick"><label class="btn" for="adShot"><svg class="ic sm" aria-hidden="true" focusable="false"><use href="#i-download"/></svg>Choose an image</label><input name="adShot" type="file" id="adShot" class="sr" accept="image/*" autocomplete="off" aria-labelledby="adShotLbl"><span class="file-name" id="adShotName">No screenshot yet</span></div></div>
+          <div class="field"><label for="adNote">Notes</label><textarea id="adNote" name="adNote" autocomplete="off" rows="3" placeholder="Anything the Cockpit cannot see…"></textarea></div>
+          <p class="help">Price closes the trade at the stop or the take profit. Nothing here is an order and no money is tracked.</p>
+        </section>
+      </div>
+      <div class="dlg-foot">
+        <button class="btn" type="button" data-close="addDialog">Cancel</button>
+        <button class="btn primary" type="submit" id="adSaveBtn">Add observation</button>
+      </div>
+    </form>
+  </dialog>
+
+  <!-- One nightly run: the agent's findings and every idea it tested, each with your decision -->
+  <dialog class="dlg dlg-wide" id="nightDialog" aria-labelledby="nightTitle">
+    <div class="dlg-head"><div><h2 id="nightTitle">Nightly run</h2><p class="dlg-sub" id="nightSub">What the Cockpit found and tested. Nothing changes until you mark an idea as valid.</p></div><button class="icon-btn" type="button" data-close="nightDialog" aria-label="Close" data-tip="Close (Esc)" data-tip-align="left"><svg class="ic" aria-hidden="true" focusable="false"><use href="#i-x"/></svg></button></div>
+    <div class="dlg-body" id="nightBody"></div>
+  </dialog>
+
+  <dialog class="dlg" id="confirmDialog" aria-labelledby="confirmTitle">
+    <div class="dlg-head"><div><h2 id="confirmTitle">Delete this trade?</h2><p class="dlg-sub">This cannot be undone.</p></div></div>
+    <div class="dlg-body">
+      <p id="confirmLead"></p>
+      <p class="help" style="margin-top:12px">These will be removed from this computer:</p>
+      <ul class="delete-list bullets" id="confirmList"></ul>
+      <p class="help" id="confirmAuto" hidden>A trade found by the Cockpit is not saved again after you delete it. You can bring it back from Dismissed trades in the History tab.</p>
+      <div class="form-error" id="confirmError" role="alert" hidden></div>
+    </div>
+    <div class="dlg-foot">
+      <button class="btn" type="button" id="confirmCancel" autofocus>Keep the trade</button>
+      <button class="btn danger solid" type="button" id="confirmOk"><svg class="ic sm" aria-hidden="true" focusable="false"><use href="#i-trash"/></svg>Delete trade</button>
+    </div>
+  </dialog>
+
+  <dialog class="dlg" id="dismissedDialog" aria-labelledby="dismissedTitle">
+    <div class="dlg-head"><div><h2 id="dismissedTitle">Dismissed trades</h2><p class="dlg-sub">Trades you deleted. The Cockpit does not save them again.</p></div><button class="icon-btn" type="button" data-close="dismissedDialog" aria-label="Close" data-tip="Close (Esc)" data-tip-align="left"><svg class="ic" aria-hidden="true" focusable="false"><use href="#i-x"/></svg></button></div>
+    <div class="dlg-body">
+      <ul class="dismissed-list" id="dismissedList"></ul>
+      <p class="help" id="dismissedEmpty" hidden>Nothing is dismissed.</p>
+    </div>
+    <div class="dlg-foot"><button class="btn primary" type="button" data-close="dismissedDialog">Done</button></div>
+  </dialog>
+
+  <dialog class="dlg" id="shortcutsDialog" aria-labelledby="shortcutsTitle">
+    <div class="dlg-head"><h2 id="shortcutsTitle">Keyboard shortcuts</h2><button class="icon-btn" type="button" data-close="shortcutsDialog" aria-label="Close" data-tip="Close (Esc)" data-tip-align="left"><svg class="ic" aria-hidden="true" focusable="false"><use href="#i-x"/></svg></button></div>
+    <div class="dlg-body" tabindex="0" role="region" aria-label="Keyboard shortcuts list">
+      <p class="muted">Shortcuts do nothing while you type in a field.</p>
+      <table class="keys">
+        <caption class="sr">Keyboard shortcuts</caption>
+        <thead><tr><th scope="col">Keys</th><th scope="col">What they do</th></tr></thead>
+        <tbody>
+          <tr><td><span class="kbd">?</span></td><td>Open this list</td></tr>
+          <tr><td><span class="kbd">g</span> then <span class="kbd">e</span> / <span class="kbd">o</span> / <span class="kbd">h</span></td><td>Go to Enter now, Open or History</td></tr>
+          <tr><td><span class="kbd">s</span></td><td>Start or stop the scan</td></tr>
+          <tr><td><span class="kbd">/</span></td><td>Search the history</td></tr>
+          <tr><td><span class="kbd">↑</span> <span class="kbd">↓</span> in a list</td><td>Move between trades</td></tr>
+          <tr><td><span class="kbd">Enter</span> on a trade</td><td>Open the trade panel</td></tr>
+          <tr><td><span class="kbd">Esc</span></td><td>Close the panel or a dialog</td></tr>
+          <tr><td><span class="kbd">c</span></td><td>Copy the trade (panel open, or a trade focused in the list)</td></tr>
+          <tr><td><span class="kbd">d</span></td><td>Draw the trade on TradingView</td></tr>
+          <tr><td><span class="kbd">e</span> / <span class="kbd">Delete</span></td><td>Edit or delete a journaled trade</td></tr>
+          <tr><td><span class="kbd">←</span> <span class="kbd">→</span> <span class="kbd">↑</span> <span class="kbd">↓</span> on the chart</td><td>Pan time and price</td></tr>
+          <tr><td><span class="kbd">+</span> / <span class="kbd">-</span> on the chart</td><td>Zoom time. With <span class="kbd">Shift</span> zoom price</td></tr>
+          <tr><td><span class="kbd">0</span> / <span class="kbd">f</span> on the chart</td><td>Reset the view, fit the price range</td></tr>
+          <tr><td><span class="kbd">Home</span> / <span class="kbd">End</span> on the chart</td><td>Jump to the oldest or the newest candle</td></tr>
+        </tbody>
+      </table>
+    </div>
+    <div class="dlg-foot"><button class="btn primary" type="button" data-close="shortcutsDialog">Close</button></div>
+  </dialog>
+
+  <dialog class="dlg dlg-wide help" id="helpDialog" aria-labelledby="helpTitle">
+    <div class="dlg-head"><h2 id="helpTitle">How it works</h2><button class="icon-btn" type="button" data-close="helpDialog" aria-label="Close" data-tip="Close (Esc)" data-tip-align="left"><svg class="ic" aria-hidden="true" focusable="false"><use href="#i-x"/></svg></button></div>
+    <div class="help-tabs" role="tablist" aria-label="How it works">
+      <button type="button" role="tab" id="helpTabWords" aria-selected="true" aria-controls="helpWords">In words</button>
+      <button type="button" role="tab" id="helpTabPics" aria-selected="false" aria-controls="helpPics" tabindex="-1">In pictures</button>
+    </div>
+    <div class="dlg-body" id="helpWords" role="tabpanel" aria-labelledby="helpTabWords" tabindex="0">
+      <p class="help-lead">The Cockpit watches 15 coins in London, NY AM and NY PM. It marks a setup while its trigger candle is still forming, alerts the second that candle closes and confirms it, and follows every trade to its stop or take profit. You decide every trade and every change. Everything is in R.</p>
+      <div class="help-now" id="helpNow" role="status"></div>
+
+      <h3>1. When</h3>
+      <p>Only in the three killzones, Berlin time: <strong>London 08:00 to 11:00</strong>, <strong>NY AM 15:30 to 17:00</strong>, <strong>NY PM 19:30 to 22:00</strong>. Asia (02:00 to 06:00) only gives levels. NY Lunch is not traded. Each killzone is read against the one before it.</p>
+
+      <h3>2. The setups</h3>
+      <p>No trade in the first 30 minutes of a killzone: that is where the fake moves happen. After that, a setup appears only when every check of its rule passes. A short is the mirror of a long. Two kinds, kept apart so you always know how much evidence stands behind them:</p>
+      <ol class="help-checks">
+        <li><strong>Killzone system (tested on four years).</strong> Stop at the Nexus protected level, take profit 2.5R.
+          <ul>
+            <li><em>NY AM pullback continuation</em>: a Nexus level broke and held, 2 of the 3 Daily, 4H and 1H swings and the 4H internal structure point your way, the 5m or 15m pulled back, then a CHoCH turns it back.</li>
+            <li><em>NY PM pullback continuation</em>: a Nexus level broke and held, the Asia high or low is held, the 15m EMA is against you (the pullback), then a 5m or 15m CHoCH or BOS turns it back.</li>
+          </ul>
+        </li>
+        <li><strong>Provisional candidates (a small edge, not proven).</strong> One per killzone, marked <em>P</em>, with their backtest in four periods on the Evidence page. Target: the first level, swing or equilibrium at least 1.5R away. Win rates are around a third, so a run of losses is normal.
+          <ul>
+            <li><em>London 4H CHoCH, Silver Bullet</em>: the last 4H break is a CHoCH your way, and the trigger falls between 45 and 105 minutes into the killzone (ICT's own idea: the better trades concentrate in the killzone's middle third, not the whole window). Stop beyond the previous day level.</li>
+            <li><em>NY AM after continuation</em>: the killzone right before this one (London) itself broke its own previous level and held, in a direction this trade continues (ICT's AMD idea: one session's own move sets up the next session's). Stop at the break-leg extreme.</li>
+            <li><em>NY PM EMA pullback</em>: the 15m EMA against you and the 1H EMA not. A limit order at half of the break leg waits for the retest.</li>
+          </ul>
+        </li>
+      </ol>
+      <p>London 1H pullback is research only and never shown.</p>
+
+      <h3>3. The trade</h3>
+      <ul>
+        <li>Entry at the close of the confirming candle (a limit order waits for its price). One stop and one take profit, set before the entry, never moved.</li>
+        <li><strong>The stop is never a guess.</strong> It sits at a named structure beyond the entry: the Nexus protected level or the break-leg extreme (the same idea, the extreme of the leg that made the break), the previous day or 4H level, a confirmed 1H or 4H swing leg, or an unmitigated 1H or 4H order block or fair value gap (the provisional candidates, whichever the research found best for that setup). Never the internal leg alone and never picked to make the R:R work out.</li>
+        <li><strong>The target follows the same rule: never fixed in advance, never picked to hit a round number.</strong> The killzone system takes a fixed 2.5R, because that is what its own four-year backtest was built and proved on. The provisional candidates take the first realistic structural reference (a level, a swing, an equilibrium, or an order block or fair value gap ahead of the entry) that is at least 1.5R away, skipping a nearer one below that: a clean setup can pay 1.5R, a setup with more room behind it can pay far more, and the number is never the same trade to trade unless the market happens to repeat itself.</li>
+        <li>The trade closes <strong>the second price touches</strong> the stop or the take profit. Nobody waits for the candle to close, and a candle that touches both counts the stop. There is no time limit and no day end.</li>
+        <li><strong>One trade per coin.</strong> While a coin has a setup in Enter now or a running trade, it gets no second setup. It can only come back once the first one has closed or left.</li>
+        <li>Your risk plan: 0.33 percent of the account a trade, and never more than 1 percent lost in a day. The page shows R only and does not size positions.</li>
+      </ul>
+
+      <h3>4. The lists</h3>
+      <ul>
+        <li><strong>Enter now</strong> shows only what is still valid. A marked <em>Forming</em> row is a setup whose trigger candle has not closed yet: it has a countdown, no alert, and it disappears if the candle closes without the break. A confirmed setup gets one alert the second it confirms. It stays while its killzone runs (the time left is the killzone's end) and price is still near the entry. If price runs away or the killzone ends, it leaves Enter now by itself: nothing stale stays in the list. The Cockpit keeps following it as a trade in Open, and it comes back to Enter now if price returns to the entry while the killzone runs.</li>
+        <li><strong>Evidence</strong> in each row says how comparable trades did in the last year, the year before and the last 90 days (supported, mixed, negative, insufficient, or provisional), with the expected result and the sample.</li>
+        <li><strong>Open</strong>: running, taken or not. <strong>History</strong>: closed, with price followed a few hours longer to judge the stop and the target. Open a trade to see its chart with the Nexus features and its story: why it was taken, how it ended, what to learn.</li>
+      </ul>
+
+      <h3>5. How it learns</h3>
+      <ul>
+        <li>Every trade is saved with the market at the entry and the exit, and gets a lesson: good trade, slop, improvable or normal loss. A loss where the rules were followed is a good trade.</li>
+        <li>You run the research tools yourself, whenever you want. Each one tests an idea against real history and writes a short report. Nothing changes by itself: you mark each idea <strong>Valid</strong> or <strong>Not valid</strong> on the <strong>Evidence</strong> page.</li>
+        <li>The forward record decides. After 20 to 30 closed trades a setup is compared with its backtest: it stays, is demoted to recorded only, or is promoted when a fresh untouched period agrees.</li>
+      </ul>
+    </div>
+    <div class="dlg-body help-pics" id="helpPics" role="tabpanel" aria-labelledby="helpTabPics" tabindex="0" hidden>
+      <figure>
+        <figcaption>The trading day in Berlin time</figcaption>
+        <svg viewBox="0 0 640 118" role="img" aria-label="A day from 00:00 to 24:00 Berlin: Asia 02:00 to 06:00 gives levels only, London 08:00 to 11:00, NY AM 15:30 to 17:00 and NY PM 19:30 to 22:00 are traded, NY Lunch 18:00 to 19:00 is not">
+          <defs><marker id="hpArrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0 L10 5 L0 10 z" fill="currentColor"/></marker></defs>
+          <line x1="20" y1="88" x2="620" y2="88" class="hp-axis"/>
+          <g class="hp-ticks"><line x1="20" y1="84" x2="20" y2="92"/><line x1="120" y1="84" x2="120" y2="92"/><line x1="220" y1="84" x2="220" y2="92"/><line x1="320" y1="84" x2="320" y2="92"/><line x1="420" y1="84" x2="420" y2="92"/><line x1="520" y1="84" x2="520" y2="92"/><line x1="620" y1="84" x2="620" y2="92"/></g>
+          <text x="20" y="108" class="hp-n">00:00</text><text x="120" y="108" class="hp-n">04:00</text><text x="220" y="108" class="hp-n">08:00</text><text x="320" y="108" class="hp-n">12:00</text><text x="420" y="108" class="hp-n">16:00</text><text x="520" y="108" class="hp-n">20:00</text><text x="620" y="108" class="hp-n">24:00</text>
+          <rect x="70" y="42" width="100" height="36" rx="6" class="hp-ref"/><text x="120" y="65" class="hp-t hp-s">Asia</text><text x="120" y="32" class="hp-n">levels only</text>
+          <rect x="220" y="42" width="75" height="36" rx="6" class="hp-kz"/><text x="257.5" y="65" class="hp-t hp-s">London</text><text x="257.5" y="32" class="hp-n">08:00 to 11:00</text>
+          <rect x="407.5" y="42" width="37.5" height="36" rx="6" class="hp-kz"/><text x="426" y="65" class="hp-t hp-s">AM</text><text x="426" y="18" class="hp-n">NY AM</text><text x="426" y="32" class="hp-n">15:30 to 17:00</text>
+          <rect x="470" y="42" width="25" height="36" rx="6" class="hp-off"/><text x="482.5" y="65" class="hp-n">L</text>
+          <rect x="507.5" y="42" width="62.5" height="36" rx="6" class="hp-kz"/><text x="538.75" y="65" class="hp-t hp-s">PM</text><text x="538.75" y="18" class="hp-n">NY PM</text><text x="538.75" y="32" class="hp-n">19:30 to 22:00</text>
+        </svg>
+        <p class="help-cap">To scale. Grey L is NY Lunch (18:00 to 19:00), not traded. Each killzone is compared with the one before it: London with Asia, NY AM with London, NY PM with NY AM.</p>
+      </figure>
+      <figure>
+        <figcaption>NY AM and NY PM: a pullback in a trend, a long (a short is the mirror)</figcaption>
+        <svg viewBox="0 0 640 230" role="img" aria-label="The trend is up, price breaks a Nexus level and holds above it, pulls back on the 5m or 15m, then a CHoCH turns it back up; entry at its close, stop under the pullback, take profit 2.5 times the risk above the entry">
+          <line x1="20" y1="130" x2="380" y2="130" class="hp-level"/><text x="24" y="124" class="hp-n hp-l">a Nexus level</text>
+          <polyline points="30,190 70,172 100,178 140,150 175,158 205,126 235,110 262,122 285,132 300,138 318,128 338,114 360,108" class="hp-price"/>
+          <line x1="296" y1="118" x2="362" y2="118" class="hp-choch"/><text x="330" y="100" class="hp-n">CHoCH</text>
+          <rect x="360" y="30" width="250" height="78" class="hp-tp"/><rect x="360" y="108" width="250" height="32" class="hp-sl"/>
+          <line x1="360" y1="108" x2="610" y2="108" class="hp-entry"/>
+          <text x="600" y="50" class="hp-n hp-r">take profit 2.5R</text><text x="600" y="102" class="hp-n hp-r">entry at the candle close</text><text x="600" y="134" class="hp-n hp-r">stop under the pullback</text>
+          <text x="210" y="100" class="hp-n">broke and held</text><text x="290" y="160" class="hp-n">the pullback</text>
+          <text x="30" y="215" class="hp-n hp-l">the 4H and 1H point up: the pullback is bought, not faded</text>
+        </svg>
+      <p class="help-cap">The level is the previous killzone, the previous NY PM, an equal high or low, or the previous day. This is the proven system: same-day, almost every trade done within a day. London runs a different, provisional setup with a moving target instead of a fixed 2.5R, so it usually takes much longer to close, often days, sometimes more than a week.</p>
+      </figure>
+      <figure>
+        <figcaption>Where a trade is</figcaption>
+        <svg viewBox="0 0 660 130" role="img" aria-label="Forming while the trigger candle is open, Enter now once it closes and confirms, Open when price runs away or the killzone ends, back to Enter now when price returns, History when the stop or take profit is touched, then after the exit">
+          <rect x="10" y="40" width="104" height="44" rx="8" class="hp-box hp-soft"/><text x="62" y="67" class="hp-t hp-s">Forming</text>
+          <rect x="144" y="40" width="104" height="44" rx="8" class="hp-box"/><text x="196" y="67" class="hp-t">Enter now</text>
+          <rect x="278" y="40" width="104" height="44" rx="8" class="hp-box"/><text x="330" y="67" class="hp-t">Open</text>
+          <rect x="412" y="40" width="104" height="44" rx="8" class="hp-box"/><text x="464" y="67" class="hp-t">History</text>
+          <rect x="546" y="40" width="104" height="44" rx="8" class="hp-box hp-soft"/><text x="598" y="67" class="hp-t hp-s">After the exit</text>
+          <path d="M114 62 L144 62" class="hp-arrow"/><path d="M248 52 L278 52" class="hp-arrow"/><path d="M278 74 L248 74" class="hp-arrow"/><path d="M382 62 L412 62" class="hp-arrow"/><path d="M516 62 L546 62" class="hp-arrow"/>
+          <text x="62" y="30" class="hp-n">candle closes</text><text x="263" y="30" class="hp-n">ran away</text><text x="263" y="98" class="hp-n">returns</text><text x="397" y="30" class="hp-n">stop or target</text>
+          <text x="62" y="110" class="hp-n">no alert yet</text><text x="196" y="110" class="hp-n">one alert</text>
+        </svg>
+      </figure>
+      <figure>
+        <figcaption>How the Cockpit learns: by hand, not on a schedule</figcaption>
+        <svg viewBox="0 0 640 170" role="img" aria-label="You run a research tool, it tests an idea against four years of history and a holdout year it has not seen, you decide valid or not valid, the journal checks the change on new trades going forward, and you can run the tools again whenever you choose">
+          <rect x="20" y="20" width="170" height="54" rx="8" class="hp-box"/><text x="105" y="44" class="hp-t">1. You run a tool</text><text x="105" y="62" class="hp-n">by hand, whenever you choose</text>
+          <rect x="235" y="20" width="170" height="54" rx="8" class="hp-box"/><text x="320" y="44" class="hp-t">2. History answers</text><text x="320" y="62" class="hp-n">four years, plus an unseen holdout</text>
+          <rect x="450" y="20" width="170" height="54" rx="8" class="hp-box"/><text x="535" y="44" class="hp-t">3. You decide</text><text x="535" y="62" class="hp-n">valid, or not with a note</text>
+          <rect x="235" y="104" width="170" height="54" rx="8" class="hp-box"/><text x="320" y="128" class="hp-t">4. New trades check it</text><text x="320" y="146" class="hp-n">does it hold live, 20 to 30 trades in?</text>
+          <path d="M190 47 L235 47" class="hp-arrow"/><path d="M405 47 L450 47" class="hp-arrow"/><path d="M535 74 L535 131 L405 131" class="hp-arrow"/><path d="M235 131 L105 131 L105 74" class="hp-arrow"/>
+        </svg>
+        <p class="help-cap">No step here runs by itself. You start every research run, and you make every decision.</p>
+      </figure>
+    </div>
+    <div class="dlg-foot"><button class="btn primary" type="button" data-close="helpDialog">Close</button></div>
+  </dialog>
+
+  <div class="toast" id="toast" popover="manual" aria-hidden="true"></div>
+
+  <div id="rowMenu" class="row-menu" popover="manual" role="menu" aria-label="Trade actions"></div>
+  <div id="infoPop" class="info-pop" popover="manual" role="tooltip"><div class="info-pop-body" id="infoPopBody"></div><span class="info-pop-arrow" aria-hidden="true"></span></div>
+
+  <script>
+    /* Runs before the first paint, after the markup exists: tabs, list and saved inputs are already right in the first frame. */
+    (function () {
+      try {
+        var d = document.documentElement, $ = function (id) { return document.getElementById(id); };
+        var bt = d.dataset.tab === "backtest", pg = d.dataset.tab === "progress", v = d.dataset.view || "enter";
+        function pick(pairs) { pairs.forEach(function (x) { var b = $(x[0]); b.setAttribute("aria-selected", String(x[1])); b.tabIndex = x[1] ? 0 : -1; }); }
+        $("liveTab").hidden = bt || pg; $("backtestTab").hidden = !bt; $("progressTab").hidden = !pg;
+        pick([["tabLiveBtn", !bt && !pg], ["tabBacktestBtn", bt], ["tabProgressBtn", pg]]);
+        pick([["tab-enter", v === "enter"], ["tab-open", v === "open"], ["tab-history", v === "history"]]);
+        $("viewPanel").setAttribute("aria-labelledby", "tab-" + v);
+        document.querySelectorAll("#viewPanel .tbl-wrap").forEach(function (w) { w.hidden = w.getAttribute("data-for") !== v; });
+        // the setups listed on the Backtesting page (backtest-view.js keeps the list of the last visit): drawn now, so the form does not change size when the app starts
+        var bs = JSON.parse(localStorage.getItem("nexusBtSetups") || "null"), fs = document.querySelector(".bt-setups");
+        if (bs && bs.length && fs) {
+          fs.querySelectorAll("label").forEach(function (l) { l.remove(); });
+          var at = fs.querySelector("legend");
+          bs.forEach(function (c) {
+            var lab = document.createElement("label"), inp = document.createElement("input"), tag = document.createElement("span");
+            lab.className = "check-inline"; inp.type = "checkbox"; inp.name = "btStyle"; inp.value = c.id; inp.checked = !!c.checked;
+            tag.className = "live-tag" + (c.on ? " on" : ""); tag.textContent = c.tag;
+            lab.appendChild(inp); lab.appendChild(document.createTextNode(c.name)); lab.appendChild(tag);
+            at.after(lab); at = lab;
+          });
+        }
+        var s = JSON.parse(localStorage.getItem("nexusSettings") || "{}");
+        // the toolbar, hint and tab counts of the last visit (trades-view.js rememberFrame), so the first frame already has their size
+        var f = (JSON.parse(localStorage.getItem("nexusFrame") || "{}") || {})[v];
+        if (f && !bt) {
+          $("viewTotals").innerHTML = f.totals || ""; $("viewTools").innerHTML = f.tools || ""; $("viewHint").textContent = f.hint || "";
+          document.querySelectorAll("[data-count]").forEach(function (el) { var n = f.counts && f.counts[el.getAttribute("data-count")]; el.textContent = n ? String(n) : ""; });
+        }
+      } catch (e) { /* storage blocked, the app fills everything in when it starts */ }
+    })();
+  </script>
+  <!-- scripts:start (the build script bundles these in order) -->
+  <script src="fake-clock.js"></script>
+  <script src="engine/market.js"></script>
+  <script src="engine/order-blocks.js"></script>
+  <script src="engine/killzone-compare.js"></script>
+  <script src="engine/killzone-groups.js"></script>
+  <script src="engine/conditions.js"></script>
+  <script src="engine/rsi-divergence.js"></script>
+  <script src="engine/detector.js"></script>
+  <script src="engine/trade-state.js"></script>
+  <script src="engine/journal-rules.js"></script>
+  <script src="engine/after-exit.js"></script>
+  <script src="engine/trade-context.js"></script>
+  <script src="engine/trade-story.js"></script>
+  <script src="engine/ranking.js"></script>
+  <script src="engine/ai-review.js"></script>
+  <script src="engine/nexus-overlay.js"></script>
+  <script src="url-state.js"></script>
+  <script src="scan.js"></script>
+  <script src="candidate-rows.js"></script>
+  <script src="ui-kit.js"></script>
+  <script src="chart.js"></script>
+  <script src="price-feed.js"></script>
+  <script src="journal-dialogs.js"></script>
+  <script src="trades-view.js"></script>
+  <script src="backtest-view.js"></script>
+  <script src="progress-view.js"></script>
+  <script src="main.js"></script>
+  <!-- scripts:end -->
+  <script src="dev-reload.js"></script>
+</body>
+</html>
