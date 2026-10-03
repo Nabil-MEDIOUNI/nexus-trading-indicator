@@ -77,6 +77,7 @@ const Indicators = (function () {
       inputs: [
         { id: "length", label: "RSI length", type: "int", def: 14, min: 1, max: 200, group: "Inputs" },
         { id: "maLength", label: "RSI-based MA length", type: "int", def: 14, min: 1, max: 200, group: "Inputs" },
+        { id: "divergence", label: "Calculate divergence (regular, like TradingView)", type: "bool", def: false, group: "Inputs" },
         { id: "showMa", label: "RSI-based MA", type: "bool", def: true, group: "Style" },
         { id: "color", label: "RSI line", type: "color", def: "#7e57c2", group: "Style" },
       ],

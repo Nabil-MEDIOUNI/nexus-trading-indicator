@@ -108,6 +108,7 @@
             left = hitBox.x2 + 3;
           }
           placed.push({ x1: left, x2: left + w, y1: top, y2: top + h });
+          if (it.bg) { ctx.fillStyle = it.bg; ctx.fillRect(Math.round(X(left - 3)), Math.round(Y(top - 1)), Math.round((w + 6) * hr), Math.round((h + 2) * vr)); ctx.fillStyle = it.color; }
           ctx.textAlign = "left"; ctx.textBaseline = "top"; ctx.fillText(it.text, Math.round(X(left)), Math.round(Y(top + 1)));
           ctx.restore();
         }
@@ -530,7 +531,9 @@
           line.createPriceLine({ price: 30, color: "#787B86", lineWidth: 1, lineStyle: LWC.LineStyle.Dashed, axisLabelVisible: false });
           const band = { _v: { renderer: () => ({ draw: (t) => t.useMediaCoordinateSpace(({ context: ctx, mediaSize }) => { const a = line.priceToCoordinate(70), z = line.priceToCoordinate(30); if (a == null || z == null) return; ctx.fillStyle = "rgba(126,87,194,0.1)"; ctx.fillRect(0, Math.min(a, z), mediaSize.width, Math.abs(z - a)); }) }), zOrder: () => "bottom" }, paneViews() { return [this._v]; }, updateAllViews() {} };
           line.attachPrimitive(band);
-          rsi = { line, ma, ob, os, all: [ob, os, line, ma] };
+          const marks = new Drawings({ xOf: (t) => self.xOf(t), series: line }); // the divergence lines and labels, in the RSI pane
+          line.attachPrimitive(marks);
+          rsi = { line, ma, ob, os, marks, all: [ob, os, line, ma] };
           const panes = chart.panes(); if (panes[1]) panes[1].setHeight(Math.round(el.clientHeight * 0.22));
         }
         const rv = REG ? val("rsi") : { length: 14, maLength: 14, showMa: true, color: "#7e57c2" }, L = rv.maLength;
@@ -543,6 +546,14 @@
           if (rv.showMa && pts.length >= L) { let sum = 0; for (let q = pts.length - L; q < pts.length; q++) sum += pts[q].value; mas.push({ time, value: sum / L }); }
         }
         rsi.line.setData(pts); rsi.ob.setData(pts); rsi.os.setData(pts); rsi.ma.setData(mas);
+        // regular divergences exactly as TradingView's built-in draws them (engine/rsi-divergence.js), when switched on
+        const dv = [];
+        if (rv.divergence && root.NexusRsiDivergence) for (const x of NexusRsiDivergence.divergences(b, r, ms)) {
+          const col = x.kind === "bull" ? "#4caf50" : "#f23645";
+          dv.push({ type: "line", t1: x.t1, p1: x.v1, t2: x.t2, p2: x.v2, color: col, width: 2 });
+          dv.push({ type: "label", t: x.t2, p: x.v2, text: x.kind === "bull" ? " Bull " : " Bear ", color: "#ffffff", bg: col, above: x.kind === "bear", size: 9 });
+        }
+        rsi.marks.set(dv);
       } else if (rsi) { for (const x of rsi.all) chart.removeSeries(x); rsi = null; }
       // a journal trade: entry, stop and take profit from its candle to the right edge
       if (state.trade) {

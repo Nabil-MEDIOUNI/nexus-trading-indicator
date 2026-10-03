@@ -214,7 +214,7 @@ Legend: `[x]` done with date and evidence, `[~]` in progress, `[ ]` left. Who do
 - [x] 2026-10-03 Liquidity: the port of `liquidity.pine` (Liquidity Swings [LuxAlgo]) on the chart, equal to TradingView (D29 replaces D12's plan).
 - [x] 2026-10-03 S/R channels: the port of `sp-rs.pine` on the chart, equal to TradingView (D29 replaces D18's plan).
 - [ ] The CHoCH retracement (D15) moves to the strategy work (D29): not a concept.
-- [~] 2026-10-03 RSI pane like TradingView's built-in (line, bands, background, gradients, SMA 14); the RSI follows `ta.rsi` line by line. Open: value parity (TradingView refuses a fifth indicator on the trader's chart: the plan's limit) and the regular and hidden divergences (D16).
+- [x] 2026-10-03 RSI pane like TradingView's built-in (line, bands, background, gradients, SMA 14) and its divergence, ported from `rsi.pine` ("Calculate divergence", off by default like TradingView; regular only, the built-in has no hidden ones, so D16's "hidden" falls away by D29): the same divergences as a line-by-line emulation of the Pine on 3 captures (`tests/rsi-divergence.test.js`). Open: RSI value parity against TradingView's numbers (the trader's plan allows no fifth indicator on the chart).
 
 **Phase 6, Research base**
 - [ ] Study harness (`cockpit/research/lib/`) and the findings ledger; rules fingerprinted before a run.
