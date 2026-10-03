@@ -47,42 +47,53 @@
     set(items) { this.items = items; if (this.p) this.p.requestUpdate(); }
     x(t) { return this.owner.xOf(t); }
     y(p) { return this.owner.series.priceToCoordinate(p); }
+    // Drawn in device pixels, like TradingView: a 1 px line is one device pixel wide and sits on the pixel grid, so it stays thin
+    // and sharp on any display scale (in CSS pixels a 1 px line smeared over two device pixels on a 125 % screen).
     draw(target) {
-      target.useMediaCoordinateSpace(({ context: ctx, mediaSize }) => {
-        // labels last, each moved right until it no longer covers one already placed (labels at one spot sit side by side)
+      target.useBitmapCoordinateSpace(({ context: ctx, bitmapSize, horizontalPixelRatio: hr, verticalPixelRatio: vr }) => {
+        const X = (x) => x * hr, Y = (y) => y * vr, W = bitmapSize.width;
+        const lwOf = (w) => Math.max(1, Math.floor((w || 1) * hr));
+        const crisp = (v, lw) => Math.round(v) + (lw % 2 ? 0.5 : 0);
+        const dashOf = (d, lw) => (d === "dashed" ? [6 * hr, 4 * hr] : d === "dotted" ? [lw, 2 * lw] : []);
         const placed = [], labels = [];
         for (const it of this.items) {
-          if (it.type === "label") { labels.push(it); continue; }
+          if (it.type === "label") { labels.push(it); continue; } // labels last, kept apart
           ctx.save();
           if (it.type === "box") {
-            const x1 = it.extend ? 0 : this.x(it.t1), x2 = it.extend ? mediaSize.width : this.x(it.t2), y1 = this.y(it.top), y2 = this.y(it.bottom); // extend: both sides, like extend.both
-            if ([x1, x2, y1, y2].some((v) => v == null)) { ctx.restore(); continue; }
-            ctx.fillStyle = it.fill; ctx.fillRect(x1, Math.min(y1, y2), x2 - x1, Math.abs(y2 - y1));
-            if (it.border) { ctx.strokeStyle = it.border; ctx.lineWidth = 1; ctx.setLineDash(it.dash === "dotted" ? [1, 2] : []); ctx.strokeRect(x1, Math.min(y1, y2), x2 - x1, Math.abs(y2 - y1)); }
+            const x1 = it.extend ? 0 : this.x(it.t1), x2 = it.extend ? null : this.x(it.t2), y1 = this.y(it.top), y2 = this.y(it.bottom); // extend: both sides, like extend.both
+            if ([x1, y1, y2].some((v) => v == null) || (!it.extend && x2 == null)) { ctx.restore(); continue; }
+            const L = Math.round(X(x1)), R = it.extend ? W : Math.round(X(x2)), T = Math.round(Y(Math.min(y1, y2))), B = Math.round(Y(Math.max(y1, y2)));
+            ctx.fillStyle = it.fill; ctx.fillRect(L, T, R - L, Math.max(1, B - T));
+            if (it.border) { const lw = lwOf(1); ctx.strokeStyle = it.border; ctx.lineWidth = lw; ctx.setLineDash(it.dash === "dotted" ? [lw, 2 * lw] : []); ctx.strokeRect(crisp(L, lw), crisp(T, lw), R - L - lw, Math.max(0, B - T - lw)); }
           } else if (it.type === "line") {
-            const x1 = this.x(it.t1), x2 = it.toRight ? mediaSize.width : this.x(it.t2), y1 = this.y(it.p1), y2 = this.y(it.p2);
-            if ([x1, x2, y1, y2].some((v) => v == null)) { ctx.restore(); continue; }
-            ctx.strokeStyle = it.color; ctx.lineWidth = it.width || 1; ctx.globalAlpha = it.alpha == null ? 1 : it.alpha;
-            ctx.setLineDash(it.dash === "dashed" ? [6, 4] : it.dash === "dotted" ? [1, 2] : []);
-            ctx.beginPath(); ctx.moveTo(x1, y1); ctx.lineTo(x2, y2); ctx.stroke();
+            const x1 = this.x(it.t1), x2 = it.toRight ? null : this.x(it.t2), y1 = this.y(it.p1), y2 = this.y(it.p2);
+            if ([x1, y1, y2].some((v) => v == null) || (!it.toRight && x2 == null)) { ctx.restore(); continue; }
+            const lw = lwOf(it.width);
+            let ax = X(x1), bx = it.toRight ? W : X(x2), ay = Y(y1), by = Y(y2);
+            if (Math.abs(ay - by) < 0.01) { ay = by = crisp(ay, lw); ax = Math.round(ax); bx = Math.round(bx); } // horizontal: on the pixel grid
+            ctx.strokeStyle = it.color; ctx.lineWidth = lw; ctx.globalAlpha = it.alpha == null ? 1 : it.alpha;
+            ctx.setLineDash(dashOf(it.dash, lw));
+            ctx.beginPath(); ctx.moveTo(ax, ay); ctx.lineTo(bx, by); ctx.stroke();
           } else if (it.type === "band") {
             // the EMA channel fill: a polygon between two lines given as [{ t, a, b }]
             const pts = it.points.map((q) => [this.x(q.t), this.y(q.a), this.y(q.b)]).filter((q) => q.every((v) => v != null));
             if (pts.length > 1) {
-              ctx.fillStyle = it.fill; ctx.beginPath(); ctx.moveTo(pts[0][0], pts[0][1]);
-              for (const q of pts) ctx.lineTo(q[0], q[1]);
-              for (let k = pts.length - 1; k >= 0; k--) ctx.lineTo(pts[k][0], pts[k][2]);
+              ctx.fillStyle = it.fill; ctx.beginPath(); ctx.moveTo(X(pts[0][0]), Y(pts[0][1]));
+              for (const q of pts) ctx.lineTo(X(q[0]), Y(q[1]));
+              for (let k = pts.length - 1; k >= 0; k--) ctx.lineTo(X(pts[k][0]), Y(pts[k][2]));
               ctx.closePath(); ctx.fill();
             }
           }
           ctx.restore();
         }
+        // labels: measured and placed in CSS pixels (each moved right of one it would cover), drawn in device pixels
         for (const it of labels) {
           const x0 = this.x(it.t), y = this.y(it.p);
           if (x0 == null || y == null) continue;
           ctx.save();
-          ctx.font = `${it.size || 10}px -apple-system, "Segoe UI", sans-serif`; ctx.fillStyle = it.color;
-          const w = ctx.measureText(it.text).width, h = (it.size || 10) + 2, right = it.side === "right";
+          const size = it.size || 10;
+          ctx.font = `${size * vr}px -apple-system, "Segoe UI", sans-serif`; ctx.fillStyle = it.color;
+          const w = ctx.measureText(it.text).width / hr, h = size + 2, right = it.side === "right";
           const align = right ? "left" : it.align || "center";
           let left = right ? x0 + 4 : align === "left" ? x0 : x0 - w / 2;
           const top = right ? y - h / 2 : it.above ? y - 3 - h : y + 3;
@@ -92,7 +103,7 @@
             left = hitBox.x2 + 3;
           }
           placed.push({ x1: left, x2: left + w, y1: top, y2: top + h });
-          ctx.textAlign = "left"; ctx.textBaseline = "top"; ctx.fillText(it.text, left, top + 1);
+          ctx.textAlign = "left"; ctx.textBaseline = "top"; ctx.fillText(it.text, Math.round(X(left)), Math.round(Y(top + 1)));
           ctx.restore();
         }
       });
