@@ -134,7 +134,7 @@ Legend: `[x]` done with date and evidence, `[~]` in progress, `[ ]` left. Who do
 - Updated: 2026-10-03 afternoon (Opus 5.5). Since the morning: D27 (table like TradingView, 63 of 63 cells), D28 (the chart draws Nexus from its own candles with the overlay engine), 1H-swing skip on thin markets, session known-time leak, previous levels from the clock, legend, volume, toolbar column, coin picker, floating drawing bar, right click ends a tool, refresh never loses a drawing, forming candles from one Kraken call per coin. Suites: unit 147, server 95, e2e 45, lint clean. `smc.pine` deleted on the trader's request.
 - Running in the background: `python cockpit/tools/kraken_history.py fill LINK,DOT,ADA,DOGE,SOL,LTC,XRP,ETH,BTC` (log in the session temp folder, `fill2.log`; it is resumable, rerun the same command if it stopped). **Coverage on 2026-10-03 10:22 UTC:** JTO, ATOM, CRV, ALGO, BNB, JUP complete; LINK at about 2026-09-21; DOT, ADA, DOGE, SOL, LTC, XRP, ETH, BTC end at 2026-07-01 (BTC alone needs about 2 hours of calls). The server's keeper fills the rest by itself whenever `npm run dev` runs. After the fill: `python cockpit/tools/kraken_history.py agg`, then `npm run map`.
 - The bug the trader reported on 2026-10-03 (swings on the wrong candles) is fixed and guarded (D24). Nothing else is known broken.
-- **Next step:** (1) side-by-side screenshots per timeframe vs TradingView (label sizes and offsets, table, legend); (2) the full drawing settings dialog, lock, hide, shortcuts (phase 4); (3) SRchannel parity once the trader re-adds it on TradingView (it errors there); (4) re-check the table's KZ text and new styles in a screenshot (styled 2026-10-03 from nexus.pine: #1e222d, #363a45 borders, orange neutral diamond); (5) the fill (`fill2.log`) still runs: then `agg`, `npm run map`, `check-live`, BTC candle check. Restore the trader's TradingView chart to `KRAKEN:SOLUSD` 15m after every comparison (it is restored now).
+- **Next step:** (1) every drawing tool checked against TradingView one by one (fib levels and labels, rectangle text, horizontal ray label, path), and their full settings; (2) side-by-side screenshots per timeframe; (3) SRchannel parity: the trader's TradingView now shows SRchannel drawing (it was in error before), capture it with `tv-capture.js --study "Support Resistance|SRchannel"`; (4) the fill (`fill3.log`), then `agg`, `npm run map`, `check-live`. The trader's TradingView: SOLUSD 15m, Liquidity Swings hidden and SRchannel shown by the trader; leave them.
 
 **Phase 0, Cleanup: done 2026-09-28** (`163d39e`)
 - [x] Tag `archive/strategies-2026-09-28`, data backup, branch `foundation`; strategy layer removed; interim Journal page; docs and memory rewritten. Tests then: unit 95, server 78, e2e 26.
@@ -186,18 +186,18 @@ Legend: `[x]` done with date and evidence, `[~]` in progress, `[ ]` left. Who do
   - [~] 2026-10-03 The floating bar of a drawing like TradingView's (template, line color, fill, width, style, text, delete), shown as soon as a drawing is made. Left: the full settings dialog (coordinates, visibility), lock, hide.
   - [~] 2026-10-03 The table styled from nexus.pine (background, borders, small text, orange neutral diamond, KZ from the Nexus sessions joined with " / "); the RSI pane like rsi.pine. Left: screenshot comparison of label and text sizes.
   - [ ] Every concept of the pines kept (nexus.pine, liquidity.pine, sp-rs.pine, rsi.pine) is on the chart and equal to TradingView; smc.pine is gone.
-  - [ ] (the trader, 2026-10-03, fourth message) A timeframe switch keeps the view where the trader was (no auto positioning).
-  - [ ] Right click in the chart opens a quick-action menu like TradingView: reset chart view, remove drawings, remove indicators, hide or show all, and the like. Drop the reset and scale buttons from the top bar.
-  - [ ] Tooltips of the tools follow the hovered button (not stuck below).
-  - [ ] The magnet works before the first click: the crosshair snaps while a tool is picked.
-  - [ ] Labels never overlap: labels at the same place are moved side by side; labels and the table smaller.
-  - [ ] The table's KZ row is plain text, "-" when no killzone is active.
-  - [ ] Coin switch fast (measure, find the cause with evidence, fix; nodejs-best-practices, improve-codebase-architecture).
-  - [ ] The chart back to the page width aligned with the top bar, with a fullscreen button for more room.
-  - [ ] Smaller, cleaner fonts for the timeframes and the coin picker; a cleaner Indicators dropdown.
-  - [ ] Each indicator row in the legend: show or hide, settings (adjustable like TradingView), delete; no overlap between hover, click and drag.
+  - [x] 2026-10-03 A timeframe switch keeps the right-edge moment and the candle spacing; from the live edge it stays live (e2e, fails without the fix).
+  - [x] 2026-10-03 Right-click quick actions: reset chart view (Alt+R), remove drawings, hide or show all indicators, fullscreen; the fit and reset buttons left the bar (e2e).
+  - [x] 2026-10-03 Tooltips sit next to their tool (the buttons were not positioned).
+  - [x] 2026-10-03 The magnet snaps before the first click: dot and dashed price line, the draft follows (e2e, fails without the fix).
+  - [x] 2026-10-03 Labels placed last and moved right of any label they would cover; labels 8 and 10 px; the table smaller.
+  - [x] 2026-10-03 KZ plain text (the cell had taken the app's killzone card style through a class name clash).
+  - [x] 2026-10-03 Coin switch: measured 13 requests each waiting on Kraken; one shared candle client (web/candle-client.js), closed candles at once from the local history, live candle from the socket. JTO 0.5 s to 0.12 s; coins whose history is not filled yet still wait on Kraken until the fill ends.
+  - [x] 2026-10-03 The chart back to the page width under the top bar; a fullscreen button.
+  - [x] 2026-10-03 Smaller timeframe buttons and coin picker; the Indicators menu lists every indicator with a check, a click adds or removes it.
+  - [x] 2026-10-03 Indicator registry (web/indicators.js): every indicator adjustable in a settings dialog (live, Cancel, Defaults), legend rows with show or hide, settings and remove on hover, double click opens settings (e2e).
   - [ ] Every drawing tool works fully (colors, lines, text) with a better experience.
-  - [ ] Long and short position: 1.5 R:R by default, identical to TradingView's tool, and its zones fill green or red as price moves through them.
+  - [x] 2026-10-03 Position tool like TradingView's (properties read through the MCP): 1.5 R:R by default, zones rgba 0.22, the trade filled along price until stop or target, stats in R on hover or selection (e2e checks 1.5).
 - [ ] Replay mode: step through bars with the map at that moment (what each concept knew then).
 - [ ] The three empty strategy tabs stay empty (D4); nothing to do unless the trader asks.
 
