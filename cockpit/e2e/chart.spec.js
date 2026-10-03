@@ -113,11 +113,12 @@ test.describe("drawings sit on their candles", () => {
     await nexus.hover();
     await nexus.locator('[data-lg-act="eye"]').click();
     await expect(page.locator('#cvLegend .lg-row[data-lg="nexus"]')).toHaveClass(/off/);
-    expect(await page.evaluate(() => ChartView.chart.state.baseItems.filter((i) => i.type === "label").length)).toBe(0);
+    const nexusLabels = () => page.evaluate(() => ChartView.chart.state.baseItems.filter((i) => i.type === "label" && /^(HH|HL|LH|LL|High|Low|ChoCH|BOS|EQH|EQL|P4HH|P4HL|PDH|PDL|PWH|PWL)$/.test(i.text)).length);
+    expect(await nexusLabels()).toBe(0); // Liquidity Swings stays: it is its own indicator
     await expect(page.locator("#cvTable")).toBeEmpty();
     await page.locator('#cvLegend .lg-row[data-lg="nexus"] [data-lg-act="eye"]').click();
     await expect(page.locator('#cvLegend .lg-row[data-lg="nexus"]')).not.toHaveClass(/off/);
-    expect(await page.evaluate(() => ChartView.chart.state.baseItems.filter((i) => i.type === "label").length)).toBeGreaterThan(0);
+    expect(await nexusLabels()).toBeGreaterThan(0);
   });
 });
 
