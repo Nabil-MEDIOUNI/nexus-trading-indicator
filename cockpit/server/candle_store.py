@@ -12,8 +12,7 @@ Rules
     asked again and again. Ranges older than Kraken's window are marked "gone": they are reported, not retried.
   * One lock per (pair, timeframe), so parallel requests for the same series make one upstream call.
   * History: a range Kraken's API no longer has ("gone") comes from the local Kraken history (kraken_history.py: Kraken's
-    own archive plus its trades, back to each market's first trade), exact Kraken candles. Without that database the old
-    Binance fallback can still be passed as `history` (the coin against USDT, marked "approx").
+    own archive plus its trades, back to each market's first trade), exact Kraken candles.
 
 The upstream fetch is a plain function (pair code, interval in minutes, since in seconds) -> Kraken rows, so tests
 pass a fake one.
@@ -50,8 +49,6 @@ PAIRS = {
 }
 TF_MIN = {"1m": 1, "5m": 5, "15m": 15, "1h": 60, "4h": 240, "1d": 1440}
 TF_MS = {k: v * 60000 for k, v in TF_MIN.items()}
-BINANCE_BASE = "https://api.binance.com/api/v3/klines"
-TF_BINANCE = {"1m": "1m", "5m": "5m", "15m": "15m", "1h": "1h", "4h": "4h", "1d": "1d"}
 PAGE = 720  # Kraken answers at most this many candles
 MAX_ROWS = 5000  # the most candles one request may ask for
 # 1m is genuine Kraken 1m (Kraken keeps about 12 hours of it); the store keeps every closed one from now on
@@ -98,25 +95,6 @@ def fetch_upstream(pair, interval_min, since_sec, timeout=10.0, retries=1):
     raise UpstreamError(f"Kraken could not be reached: {str(last)[:120]}")
 
 
-def fetch_history(coin, tf, start_ms, end_ms, timeout=10.0):
-    """Closed candles from Binance (the coin against USDT) as [t ms, o, h, l, c, v], at most 1000 from start_ms."""
-    url = (
-        f"{BINANCE_BASE}?symbol={coin}USDT&interval={TF_BINANCE[tf]}"
-        f"&startTime={int(start_ms)}&endTime={int(end_ms)}&limit=1000"
-    )
-    try:
-        with urllib.request.urlopen(url, timeout=timeout) as res:
-            rows = json.loads(res.read())
-    except (urllib.error.URLError, TimeoutError, OSError, ValueError) as e:
-        raise UpstreamError(f"Binance could not be reached: {str(e)[:120]}")
-    if not isinstance(rows, list):
-        raise UpstreamError("Binance: unexpected answer")
-    return [
-        [int(r[0]), float(r[1]), float(r[2]), float(r[3]), float(r[4]), float(r[5])]
-        for r in rows
-    ]
-
-
 def _merge(intervals):
     out = []
     for a, b in sorted(intervals):
@@ -135,14 +113,11 @@ class CandleStore:
         clock=time.time,
         min_gap=0.3,
         tail_ttl=5.0,
-        history=None,
         local=None,
     ):
         self.path = path
         self.fetch = fetch
-        # fetch_history in the server, None in tests unless a test passes a fake one
-        self.history = history
-        # the local Kraken history (kraken_history.History) or None; it wins over `history` for gone ranges
+        # the local Kraken history (kraken_history.History) or None: it answers the ranges Kraken's API no longer has
         self.local = local
         self.clock = clock
         self.min_gap = min_gap
@@ -166,15 +141,6 @@ class CandleStore:
             self._db.execute(
                 "CREATE TABLE IF NOT EXISTS coverage (pair TEXT NOT NULL, tf TEXT NOT NULL, t0 INTEGER NOT NULL,"
                 " t1 INTEGER NOT NULL, gone INTEGER NOT NULL DEFAULT 0)"
-            )
-            self._db.execute(
-                "CREATE TABLE IF NOT EXISTS history (pair TEXT NOT NULL, tf TEXT NOT NULL, t INTEGER NOT NULL,"
-                " o REAL NOT NULL, h REAL NOT NULL, l REAL NOT NULL, c REAL NOT NULL, v REAL NOT NULL,"
-                " PRIMARY KEY (pair, tf, t)) WITHOUT ROWID"
-            )
-            self._db.execute(
-                "CREATE TABLE IF NOT EXISTS hcoverage (pair TEXT NOT NULL, tf TEXT NOT NULL, t0 INTEGER NOT NULL,"
-                " t1 INTEGER NOT NULL)"
             )
 
     def close(self):
@@ -345,7 +311,7 @@ class CandleStore:
                     self._checked[(pair, tf)] = time.monotonic()
         return asked
 
-    # ---- history fallback (ranges Kraken no longer has)
+    # ---- ranges Kraken no longer has (answered by the local history)
 
     def _gone_ranges(self, pair, tf, frm, end):
         return _merge(
@@ -354,80 +320,6 @@ class CandleStore:
                 for a, b, g in self._coverage(pair, tf)
                 if g and not (b < frm or a > end)
             ]
-        )
-
-    def _history_missing(self, pair, tf, a, b):
-        ms = TF_MS[tf]
-        with self._db_lock:
-            got = self._db.execute(
-                "SELECT t0, t1 FROM hcoverage WHERE pair=? AND tf=?", (pair, tf)
-            ).fetchall()
-        out, cur = [], a
-        for x, y in _merge([list(r) for r in got]):
-            if y < cur:
-                continue
-            if x > b:
-                break
-            if x > cur:
-                out.append([cur, min(x - ms, b)])
-            cur = max(cur, y + ms)
-            if cur > b:
-                break
-        if cur <= b:
-            out.append([cur, b])
-        return [r for r in out if r[0] <= r[1]]
-
-    def _fill_history(self, pair, tf, a, b):
-        """Fill [a, b] from the history source. Returns False when it could not be reached."""
-        ms = TF_MS[tf]
-        cursor, calls = a, 0
-        while cursor <= b and calls < 8:
-            try:
-                rows = self.history(pair, tf, cursor, b)
-            except UpstreamError:
-                return False
-            calls += 1
-            with self._db_lock:
-                self._db.execute("BEGIN")
-                for r in rows:
-                    if a <= r[0] <= b:
-                        self._db.execute(
-                            "INSERT OR IGNORE INTO history VALUES (?,?,?,?,?,?,?,?)",
-                            (pair, tf, *r),
-                        )
-                self._db.execute("COMMIT")
-            last = rows[-1][0] if rows else b
-            with self._db_lock:
-                self._db.execute(
-                    "INSERT INTO hcoverage VALUES (?,?,?,?)",
-                    (pair, tf, cursor, b if len(rows) < 1000 else last),
-                )
-            if len(rows) < 1000:
-                break
-            cursor = last + ms
-        return True
-
-    def _history_rows(self, pair, tf, frm, end):
-        """History candles for the gone parts of [frm, end], asked once. None without a history source."""
-        if not self.history:
-            return None
-        ranges = self._gone_ranges(pair, tf, frm, end)
-        if not ranges:
-            return []
-        with self._key_lock(("history", pair, tf)):
-            for a, b in ranges:
-                for x, y in self._history_missing(pair, tf, a, b):
-                    self._fill_history(pair, tf, x, y)
-        with self._db_lock:
-            return self._db.execute(
-                "SELECT t, o, h, l, c, v FROM history WHERE pair=? AND tf=? AND t>=? AND t<=? ORDER BY t",
-                (pair, tf, frm, end),
-            ).fetchall()
-
-    def _history_complete(self, coin, tf, frm, end):
-        return all(
-            not self._history_missing(coin, tf, a, b)
-            for a, b in self._gone_ranges(coin, tf, frm, end)
         )
 
     # ---- reading
@@ -544,11 +436,9 @@ class CandleStore:
         to,
         now=None,
         with_forming=True,
-        allow_history=True,
         allow_fetch=True,
     ):
         """Closed candles with open time in [frm, to] as [t, o, h, l, c, v], plus the forming one when the range reaches now.
-        allow_history=False answers Kraken candles only (Forward Testing): gone ranges stay gone, never filled from Binance.
         allow_fetch=False answers at once from what is stored (the local history and the store), never asking Kraken: the chart
         paints with it, then the socket and a full request add the newest candles."""
         self.validate(coin, tf)
@@ -586,7 +476,6 @@ class CandleStore:
             forming = self.forming(coin, tf, now)
         missing = bool(self._missing(coin, tf, frm_a, end)) if end >= frm_a else False
         gone = end >= frm_a and self.gone_in(coin, tf, frm_a, end)
-        approx = False
         if gone and self.local is not None and tf in LOCAL_TFS:
             ranges = self._gone_ranges(coin, tf, frm_a, end)
             have = {r[0] for r in rows}
@@ -598,23 +487,14 @@ class CandleStore:
             rows = sorted(list(rows) + [tuple(r) for r in extra], key=lambda r: r[0])
             # still gone only where the local history does not cover the minutes either
             gone = any(self.local.gaps(coin, a, b + ms) for a, b in ranges)
-        elif gone and allow_history:
-            hist = self._history_rows(coin, tf, frm_a, end)
-            if hist is not None:
-                have = {r[0] for r in rows}
-                extra = [r for r in hist if r[0] not in have]
-                rows = sorted(list(rows) + extra, key=lambda r: r[0])
-                approx = bool(extra)
-                gone = not self._history_complete(coin, tf, frm_a, end)
         if pre:
             have = {r[0] for r in pre}
             rows = pre + [r for r in rows if r[0] not in have]
         return {
             "coin": coin,
             "tf": tf,
-            "source": "kraken" if not approx else "kraken+binance-approx",
-            # some candles came from Binance (the coin against USDT) because Kraken no longer had them
-            "approx": approx,
+            "source": "kraken",
+            "approx": False,  # kept for older readers: every candle is Kraken's
             "candles": [list(r) for r in rows],
             "forming": forming,
             "complete": not missing and not gone,
@@ -699,6 +579,5 @@ __all__ = [
     "TF_MIN",
     "UpstreamError",
     "fetch_upstream",
-    "fetch_history",
     "safe_name",
 ]

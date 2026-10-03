@@ -100,10 +100,9 @@ async function main() {
   fs.writeFileSync(path.join(DIST, cssName), css);
   fs.writeFileSync(path.join(DIST, "index.html"), page);
   fs.cpSync(path.join(WEB, "fonts"), path.join(DIST, "fonts"), { recursive: true });
-  if (fs.existsSync(path.join(WEB, "coverage.json"))) fs.copyFileSync(path.join(WEB, "coverage.json"), path.join(DIST, "coverage.json"));
 
   const rows = [];
-  for (const name of [jsName, cssName, "index.html", "coverage.json"]) {
+  for (const name of [jsName, cssName, "index.html"]) {
     const file = path.join(DIST, name);
     if (!fs.existsSync(file)) continue;
     const s = writeCompressed(file);

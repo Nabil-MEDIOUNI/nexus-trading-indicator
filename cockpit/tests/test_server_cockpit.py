@@ -135,50 +135,5 @@ class CandleEndpoint(base.ServerCase):
             self.assertEqual(status, 400, q)
 
 
-class HistoryFallback(unittest.TestCase):
-    """A range Kraken no longer has is filled from the history source (Binance in the server), marked approx."""
-
-    def test_old_candles_come_from_history_and_kraken_wins_where_both_exist(self):
-        now_s = 1789800000 + 800 * 300
-        first = 1789800000 + 80 * 300  # Kraken's window starts here
-
-        def kraken(pair, interval, since):
-            return [
-                [first + i * 300, "2", "2.2", "1.9", "2.1", "2.1", "5", 3]
-                for i in range(720)
-            ]
-
-        asked = []
-
-        def history(pair, tf, start_ms, end_ms):
-            asked.append((start_ms, end_ms))
-            return [
-                [t, 1.0, 1.2, 0.9, 1.1, 7.0] for t in range(start_ms, end_ms + 1, MS5)
-            ]
-
-        d = tempfile.mkdtemp(prefix="nexus-hist-")
-        store = server.candle_store.CandleStore(
-            os.path.join(d, "c.sqlite"),
-            fetch=kraken,
-            clock=lambda: now_s,
-            min_gap=0,
-            history=history,
-        )
-        frm = 1789800000 * 1000
-        body = store.get("ALGO", "5m", frm, frm + 100 * MS5, with_forming=False)
-        self.assertTrue(body["approx"])
-        self.assertFalse(body["gone"])
-        times = [c[0] for c in body["candles"]]
-        self.assertEqual(times, [frm + i * MS5 for i in range(101)])
-        self.assertEqual(body["candles"][0][4], 1.1)  # from history
-        self.assertEqual(
-            body["candles"][-1][4], 2.1
-        )  # Kraken wins where it has the candle
-        n = len(asked)
-        store.get("ALGO", "5m", frm, frm + 100 * MS5, with_forming=False)
-        self.assertEqual(len(asked), n)  # asked once, then served from the store
-        store.close()
-
-
 if __name__ == "__main__":
     unittest.main()

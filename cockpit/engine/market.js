@@ -1,97 +1,12 @@
-// Market blocks shared by the live app, the setup engine and the tests.
-// They are checked against the Nexus Pine indicator on TradingView (see test/parity.test.js):
-//   - the coin lists for Kraken (live) and Binance (backtests), and candle loading for both
+// Market blocks shared by the chart, the market map and the studies, checked against the Nexus Pine indicator on TradingView:
+//   - the 15 Kraken coins (KRAKEN_PAIRS, WATCHLIST)
 //   - killzone clock windows in New York time (sessionOf, tagSessions)
-//   - swing structure, internal structure (CHoCH and BOS) and the EMA channel
-// Setups are built from these blocks in detector.js.
+//   - swing structure, internal structure (CHoCH and BOS), the EMA channel and the RSI
+// Candles come from the server (/api/candles, the Kraken history), never from here.
 
 const KRAKEN_PAIRS = { BTC: "XBTUSD", ETH: "ETHUSD", SOL: "SOLUSD", XRP: "XRPUSD", DOGE: "DOGEUSD", LTC: "LTCUSD", ADA: "ADAUSD", ALGO: "ALGOUSD", BNB: "BNBUSD", DOT: "DOTUSD", JUP: "JUPUSD", ATOM: "ATOMUSD", CRV: "CRVUSD", LINK: "LINKUSD", JTO: "JTOUSD" };
-const BINANCE_PAIRS = { BTC: "BTCUSDT", ETH: "ETHUSDT", SOL: "SOLUSDT", XRP: "XRPUSDT", DOGE: "DOGEUSDT", LTC: "LTCUSDT", ADA: "ADAUSDT", ALGO: "ALGOUSDT", BNB: "BNBUSDT", DOT: "DOTUSDT", JUP: "JUPUSDT", ATOM: "ATOMUSDT", CRV: "CRVUSDT", LINK: "LINKUSDT", JTO: "JTOUSDT" };
 
-const WATCHLIST = Object.keys(KRAKEN_PAIRS); // live scan covers every coin here
-
-// ----------------------------------------------------------------------------
-// Data sources
-// ----------------------------------------------------------------------------
-
-// Kraken, via the local proxy in server.py. Real Kraken Pro prices, but the
-// public OHLC endpoint only keeps a short window per interval (about 2.5
-// days on 5m, 7.5 days on 15m, 30+ days on 1H, 100+ days on 4H/1D). Good
-// for a live/rolling scanner, not a long backtest.
-// One request with a timeout and a single retry on a network error or a 5xx answer, so a stalled connection never hangs a scan or a backtest.
-async function fetchWithTimeout(url, timeoutMs = 20000, retries = 1) {
-  for (let attempt = 0; ; attempt++) {
-    const ctl = new AbortController(), timer = setTimeout(() => ctl.abort(), timeoutMs);
-    try {
-      const res = await fetch(url, { signal: ctl.signal });
-      if (res.status >= 500 && attempt < retries) { await new Promise((r) => setTimeout(r, 400 * (attempt + 1))); continue; }
-      return res;
-    } catch (e) {
-      if (attempt >= retries) throw new Error(e && e.name === "AbortError" ? `Request timed out after ${timeoutMs / 1000} s: ${url.split("?")[0]}` : `Network error: ${(e && e.message) || e}`);
-      await new Promise((r) => setTimeout(r, 400 * (attempt + 1)));
-    } finally { clearTimeout(timer); }
-  }
-}
-
-async function fetchKraken(pairCode, intervalMin, sinceSec) {
-  const bars = [];
-  let cursor = sinceSec;
-  const seen = new Set();
-  for (let page = 0; page < 40; page++) {
-    const url = `/api/kraken?endpoint=OHLC&pair=${pairCode}&interval=${intervalMin}&since=${cursor}`;
-    const res = await fetchWithTimeout(url);
-    const data = await res.json();
-    if (data.error && data.error.length) throw new Error("Kraken: " + data.error.join(", "));
-    const key = Object.keys(data.result).find((k) => k !== "last");
-    const rows = data.result[key];
-    if (!rows || !rows.length) break;
-    for (const r of rows) {
-      const t = r[0] * 1000;
-      if (seen.has(t)) continue;
-      seen.add(t);
-      bars.push({ time: t, open: +r[1], high: +r[2], low: +r[3], close: +r[4], volume: +r[6] });
-    }
-    const nextCursor = data.result.last;
-    if (nextCursor === cursor) break;
-    cursor = nextCursor;
-    if (rows.length < 700) break; // fewer than a full page: we've caught up to "now"
-    await new Promise((r) => setTimeout(r, 150));
-  }
-  bars.sort((a, b) => a.time - b.time);
-  return bars;
-}
-
-// Binance, fetched directly (Binance's public API allows browser CORS).
-// Approximate price (BTCUSDT, not BTCUSD) but much deeper history — used
-// only for statistically checking the system, not for real price levels.
-async function fetchBinance(symbol, interval, startMs, endMs) {
-  const bars = [];
-  let cursor = startMs;
-  while (cursor < endMs) {
-    const url = `https://api.binance.com/api/v3/klines?symbol=${symbol}&interval=${interval}&startTime=${cursor}&endTime=${endMs}&limit=1000`;
-    const res = await fetchWithTimeout(url);
-    if (!res.ok) throw new Error(`Binance error ${res.status}`);
-    const rows = await res.json();
-    if (!rows.length) break;
-    for (const r of rows) bars.push({ time: r[0], open: +r[1], high: +r[2], low: +r[3], close: +r[4], volume: +r[5] });
-    cursor = rows[rows.length - 1][6] + 1;
-    if (rows.length < 1000) break;
-    await new Promise((r) => setTimeout(r, 120));
-  }
-  return bars;
-}
-
-const KRAKEN_INTERVAL = { "5m": 5, "15m": 15, "1h": 60, "4h": 240, "1d": 1440 };
-const BINANCE_INTERVAL = { "5m": "5m", "15m": "15m", "1h": "1h", "4h": "4h", "1d": "1d" };
-
-async function fetchSeries(source, symbolKey, tfLabel, days) {
-  const now = Date.now();
-  if (source === "kraken") {
-    const sinceSec = Math.floor((now - days * 86400000) / 1000);
-    return await fetchKraken(KRAKEN_PAIRS[symbolKey], KRAKEN_INTERVAL[tfLabel], sinceSec);
-  }
-  return await fetchBinance(BINANCE_PAIRS[symbolKey], BINANCE_INTERVAL[tfLabel], now - days * 86400000, now);
-}
+const WATCHLIST = Object.keys(KRAKEN_PAIRS); // the coins of the Cockpit
 
 // ----------------------------------------------------------------------------
 // Sessions / killzones — real US daylight-saving calendar
@@ -299,7 +214,7 @@ function rsiSeries(bars, len = 14) {
   return out;
 }
 
-if (typeof window !== "undefined") window.NexusMarket = { rsiSeries, swingStructureSeries, internalStructureSeries, emaChannelSeries, sessionOf, tagSessions, nyOffsetHours, KRAKEN_PAIRS, BINANCE_PAIRS, WATCHLIST };
+if (typeof window !== "undefined") window.NexusMarket = { rsiSeries, swingStructureSeries, internalStructureSeries, emaChannelSeries, sessionOf, tagSessions, nyOffsetHours, KRAKEN_PAIRS, WATCHLIST };
 if (typeof module !== "undefined") {
-  module.exports = { rsiSeries, swingStructureSeries, internalStructureSeries, emaChannelSeries, BINANCE_PAIRS, KRAKEN_PAIRS, WATCHLIST, fetchBinance, fetchKraken, fetchSeries, fetchWithTimeout, sessionOf, tagSessions, nyOffsetHours };
+  module.exports = { rsiSeries, swingStructureSeries, internalStructureSeries, emaChannelSeries, KRAKEN_PAIRS, WATCHLIST, sessionOf, tagSessions, nyOffsetHours };
 }
