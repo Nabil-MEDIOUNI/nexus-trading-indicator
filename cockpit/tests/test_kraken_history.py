@@ -220,6 +220,49 @@ class ServedByTheCandleStore(unittest.TestCase):
         finally:
             shutil.rmtree(d, ignore_errors=True)
 
+    def test_candles_the_history_covers_are_served_without_asking_kraken(self):
+        import candle_store
+
+        d = tempfile.mkdtemp(prefix="nexus-local-")
+        try:
+            h = K.History(os.path.join(d, "h.sqlite"))
+            ms = 5 * MIN
+            start = 1789800000 * 1000
+            h.insert_m1(
+                "ALGO",
+                [(start + i * MIN, 1.0, 1.1, 0.9, 1.05, 2.0, 1) for i in range(100)],
+            )
+            h.add_span("ALGO", "trades", start, start + 100 * MIN)
+            h.rebuild_agg("ALGO")
+            calls = []
+
+            def fake(pair, interval, since):
+                calls.append(since)
+                return [
+                    [int(since) + i * 300, "1", "1.2", "0.9", "1.1", "1.1", "5", 3]
+                    for i in range(3)
+                ]
+
+            now = (
+                start + 100 * MIN
+            )  # the history reaches now: every closed 5m candle is local
+            store = candle_store.CandleStore(
+                os.path.join(d, "c.sqlite"),
+                fetch=fake,
+                clock=lambda: now // 1000,
+                min_gap=0,
+                local=h,
+            )
+            got = store.get("ALGO", "5m", start, now - ms, with_forming=False)
+            self.assertEqual(calls, [])
+            self.assertEqual(len(got["candles"]), 20)
+            self.assertTrue(got["complete"])
+            self.assertEqual(got["candles"][0][:5], [start, 1.0, 1.1, 0.9, 1.05])
+            store.close()
+            h.close()
+        finally:
+            shutil.rmtree(d, ignore_errors=True)
+
 
 class TopUp(unittest.TestCase):
     def test_new_minutes_come_from_the_ohlc_api_and_a_minute_without_trades_is_not_a_candle(

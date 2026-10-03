@@ -29,7 +29,22 @@ const ChartView = (function () {
     if (toolsCoin !== view.coin) { toolsCoin = view.coin; tools.setCoin(view.coin); } // drawings belong to the coin, not the timeframe
   }
 
-  // The Nexus table: per timeframe the internal structure, the swing structure and the EMA state, as the map knew them now.
+  // The Nexus table: per timeframe the internal structure, the swing structure and the EMA state, computed like TradingView's
+  // table with "Live Table Updates" on: the candles of each timeframe INCLUDING the one still forming (decision D27; checked
+  // against TradingView's table on JTO on 2026-10-03, 21 of 21 cells equal). The map's history stays closed candles only.
+  const TABLE_TFS = ["1w", "1d", "4h", "1h", "15m", "5m", "1m"], TABLE_BARS = 1000; // more than the swing (400) and EMA (300) warm-ups
+  async function liveRow(coin, tf) {
+    const ms = NexusConcepts.TF_MS[tf], now = Date.now();
+    try {
+      const res = await fetch(`/api/candles?coin=${coin}&tf=${tf}&from=${now - TABLE_BARS * ms}&to=${now}&forming=1`, { cache: "no-store" });
+      if (!res.ok) return { tf, internal: null, swing: null, ema: null };
+      const d = await res.json(), bars = (d.candles || []).map((r) => ({ time: r[0], open: r[1], high: r[2], low: r[3], close: r[4] }));
+      if (d.forming) bars.push({ time: d.forming[0], open: d.forming[1], high: d.forming[2], low: d.forming[3], close: d.forming[4] });
+      if (bars.length < 3) return { tf, internal: null, swing: null, ema: null };
+      const m = NexusConcepts.mapAt(NexusConcepts.events(bars, tf, ["swing", "internal"]), NexusConcepts.series(bars, tf), Infinity);
+      return { tf, internal: m.internal, swing: m.swingBias, ema: m.ema };
+    } catch (e) { return { tf, internal: null, swing: null, ema: null }; }
+  }
   const arrow = (v) => (v === 1 ? '<span class="up">▲</span>' : v === -1 ? '<span class="down">▼</span>' : v === 0 ? '<span class="flat">◆</span>' : '<span class="flat">-</span>');
   const NAME = { "1w": "Weekly", "1d": "Daily", "4h": "4H", "1h": "1H", "15m": "15m", "5m": "5m", "1m": "1m" };
   async function paintTable() {
@@ -37,8 +52,9 @@ const ChartView = (function () {
     const el = $("cvTable");
     if (!chartObj || !chartObj.layers.table) { el.innerHTML = ""; return; }
     try {
-      const d = await (await fetch(`/api/map/state?coin=${view.coin}`, { cache: "no-store" })).json();
-      if (!d.available) { el.innerHTML = ""; return; }
+      const coin = view.coin, rows = await Promise.all(TABLE_TFS.map((tf) => liveRow(coin, tf)));
+      if (coin !== view.coin) return; // the coin changed while the rows loaded
+      const d = { rows };
       const kz = NexusMarket.sessionOf(Date.now()), kzName = { London: "London", NYAM: "New York AM", NYPM: "New York PM", NYLunch: "New York Lunch", Asia: "Asia" }[kz] || "-";
       el.innerHTML = `<table><thead><tr><th scope="col">TF</th><th scope="col">Int</th><th scope="col">Swing</th><th scope="col">EMA</th></tr></thead><tbody>${d.rows.map((r) => `<tr><td class="tf">${NAME[r.tf]}</td><td>${arrow(r.internal)}</td><td>${arrow(r.swing)}</td><td>${arrow(r.ema)}</td></tr>`).join("")}<tr><td class="tf">KZ</td><td colspan="3">${kzName}</td></tr></tbody></table>`;
     } catch (e) { el.innerHTML = ""; }

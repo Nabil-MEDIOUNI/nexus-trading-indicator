@@ -487,7 +487,21 @@ class CandleStore:
             )
         end = min((to // ms) * ms, self.last_closed_open(tf, now))
         frm_a = (frm // ms) * ms
-        self.ensure(coin, tf, frm_a, end, now)
+        # The local Kraken history (verified equal to Kraken's own candles, plan 0.8 phase 1) answers every candle it covers
+        # without a call to Kraken; Kraken's API is asked only for the newest candles the history has not reached yet.
+        pre = []
+        if self.local is not None and tf in LOCAL_TFS and end >= frm_a:
+            covered = self.local.covered_until(coin) or 0
+            last_local = min(
+                end, ((covered // ms) * ms) - ms
+            )  # the newest candle whose minutes are all covered
+            if last_local >= frm_a and not self.local.gaps(
+                coin, frm_a, last_local + ms
+            ):
+                pre = [tuple(r) for r in self.local.rows(coin, tf, frm_a, last_local)]
+                frm_a = last_local + ms
+        if end >= frm_a:
+            self.ensure(coin, tf, frm_a, end, now)
         rows = self._select(coin, tf, frm_a, end) if end >= frm_a else []
         forming = None
         if with_forming and to >= (now // ms) * ms:
@@ -514,6 +528,9 @@ class CandleStore:
                 rows = sorted(list(rows) + extra, key=lambda r: r[0])
                 approx = bool(extra)
                 gone = not self._history_complete(coin, tf, frm_a, end)
+        if pre:
+            have = {r[0] for r in pre}
+            rows = pre + [r for r in rows if r[0] not in have]
         return {
             "coin": coin,
             "tf": tf,
