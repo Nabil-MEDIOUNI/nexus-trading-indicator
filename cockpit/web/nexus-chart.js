@@ -22,7 +22,7 @@
   // The Nexus indicator's colors (engine/nexus-overlay.js SETTINGS.colors).
   const NX = { structure: "#000000", bull: "#22ab94", bear: "#f7525f", emaSlow: "#22ab94", emaFast: "#f7525f", levels: "#000000", fill: "rgba(128,128,128,0.12)",
     sessions: { Asia: "#e91e63", London: "#2157f3", NYAM: "#ff5d00", NYLunch: "#878b94", NYPM: "#ff5d00" } };
-  const DEFAULT_LAYERS = { nexus: true, volume: true, swings: true, breaks: true, ema: true, sessions: true, levels: true, equal: true, table: true, rsi: true, htf: true };
+  const DEFAULT_LAYERS = { nexus: true, volume: true, liquidity: true, srchannel: false, swings: true, breaks: true, ema: true, sessions: true, levels: true, equal: true, table: true, rsi: true, htf: true };
   const LAYER_KEY = "nexusLwcLayers";
 
   const berlin = new Intl.DateTimeFormat("en-GB", { timeZone: "Europe/Berlin", hourCycle: "h23", year: "numeric", month: "short", day: "2-digit", hour: "2-digit", minute: "2-digit", weekday: "short" });
@@ -253,7 +253,7 @@
         const C = ov.settings.colors;
         // sessions (charts up to 30 minutes): the boxes, then the session high and low lines until price trades through them
         if (on.sessions) {
-          for (const x of ov.sessions.boxes) items.push({ type: "box", t1: x.t1, t2: x.t2 + ms, top: x.top, bottom: x.bottom, fill: hexA(x.color, 0.05), border: x.color, dash: "dotted" });
+          for (const x of ov.sessions.boxes) items.push({ type: "box", t1: x.t1, t2: x.t2, top: x.top, bottom: x.bottom, fill: hexA(x.color, 0.05), border: x.color, dash: "dotted" });
           for (const x of ov.sessions.lines) items.push({ type: "line", t1: x.t1, p1: x.y, t2: x.t2, p2: x.y, color: x.color, width: 1, dash: "dotted" });
         }
         // swing structure: solid black with HH / HL / LH / LL labels (below 1H the 1H structure on the candle that made each
@@ -291,6 +291,14 @@
           emaSlow.setData(ov.ema.map((x) => ({ time: Math.floor(x.t / 1000), value: x.slow })));
           items.unshift({ type: "band", points: ov.ema.map((x) => ({ t: x.t, a: x.fast, b: x.slow })), fill: C.channelFill });
         } else { emaFast.setData([]); emaSlow.setData([]); }
+      }
+      // Liquidity Swings [LuxAlgo] with the trader's inputs (engine/liquidity-swings.js, equal to TradingView on the captures)
+      if (on.liquidity && root.NexusLiquidity) {
+        const lq = NexusLiquidity.liquiditySwings(b);
+        for (const x of lq.areas) items.push({ type: "box", t1: x.t1, t2: x.t2, top: x.top, bottom: x.bottom, fill: x.color });
+        for (const x of lq.zones) items.push({ type: "box", t1: x.t1, t2: x.t2, top: x.top, bottom: x.bottom, fill: x.color });
+        for (const x of lq.levels) items.push({ type: "line", t1: x.t1, p1: x.y, t2: x.t2, p2: x.y, color: x.color, width: 1, dash: x.dashed ? "dashed" : null });
+        for (const x of lq.labels) items.push({ type: "label", t: x.t, p: x.y, text: x.text, color: x.color, above: x.above, size: FONT.tiny });
       }
       // RSI(14) in its own pane, TradingView's built-in RSI
       if (on.rsi) {
