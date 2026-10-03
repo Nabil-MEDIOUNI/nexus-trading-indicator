@@ -52,6 +52,7 @@
     <symbol id="i-arrow-up" viewBox="0 0 24 24"><path d="M7 7h10v10"/><path d="M7 17 17 7"/></symbol>
     <symbol id="i-arrow-down" viewBox="0 0 24 24"><path d="M7 7l10 10"/><path d="M17 7v10H7"/></symbol>
     <symbol id="i-vertical" viewBox="0 0 24 24"><polyline points="8 18 12 22 16 18"/><polyline points="8 6 12 2 16 6"/><line x1="12" x2="12" y1="2" y2="22"/></symbol>
+    <symbol id="i-max" viewBox="0 0 24 24"><path d="M8 3H5a2 2 0 0 0-2 2v3"/><path d="M21 8V5a2 2 0 0 0-2-2h-3"/><path d="M3 16v3a2 2 0 0 0 2 2h3"/><path d="M16 21h3a2 2 0 0 0 2-2v-3"/></symbol>
     <symbol id="i-reset" viewBox="0 0 24 24"><path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"/><path d="M3 3v5h5"/></symbol>
   </svg>
   <header class="topbar">
@@ -124,8 +125,7 @@
         </div>
         <span class="sp"></span>
         <span class="cv-status" id="cvStatus" role="status" aria-live="polite"></span>
-        <button class="icon-btn sm" id="cvFit" type="button" aria-label="Fit all candles" data-tip="Fit"><svg class="ic" aria-hidden="true" focusable="false"><use href="#i-vertical"/></svg></button>
-        <button class="icon-btn sm" id="cvReset" type="button" aria-label="Reset the chart view" data-tip="Reset view" data-tip-align="left"><svg class="ic" aria-hidden="true" focusable="false"><use href="#i-reset"/></svg></button>
+        <button class="icon-btn sm" id="cvFull" type="button" aria-label="Fullscreen" aria-pressed="false" data-tip="Fullscreen" data-tip-align="left"><svg class="ic" aria-hidden="true" focusable="false"><use href="#i-max"/></svg></button>
       </div>
       <div class="cv-wrap" id="cvWrap">
         <div class="dt-bar" id="dtBar" role="toolbar" aria-label="Drawing tools" aria-orientation="vertical">
@@ -143,6 +143,7 @@
         </div>
         <div class="cv-chart" id="cvChart"></div>
         <div class="cv-legend" id="cvLegend" aria-label="Chart legend"></div>
+        <div class="cv-ctx" id="cvCtx" role="menu" aria-label="Chart actions" hidden></div>
         <div class="dt-menu" id="dtMenu" hidden></div>
         <div class="nx-table" id="cvTable" aria-label="Nexus market direction"></div>
       </div>

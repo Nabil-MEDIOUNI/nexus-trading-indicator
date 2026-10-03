@@ -1203,12 +1203,18 @@ tr.is-forming td { background: linear-gradient(90deg, rgba(201, 138, 0, .07), tr
 .dt-menu .dt-icon:hover { background: #fde8ea; color: #f23645; }
 .dt-menu .dt-icon svg { width: 18px; height: 18px; }
 
-/* the Chart tab fills the window like TradingView: full width, the chart down to the bottom edge, no footer */
-body.chart-mode main > .wrap { max-width: none; padding-left: 8px; padding-right: 8px; }
-body.chart-mode .foot { display: none; }
-body.chart-mode main { padding-bottom: 0; }
-body.chart-mode .cv-wrap { height: calc(100vh - 128px); margin-top: 4px; border-radius: 4px; }
-body.chart-mode .cv-bar { margin-top: 4px; }
+/* fullscreen: the Chart tab takes the whole screen (the bar above the chart stays) */
+#chartTab:fullscreen { background: #fff; padding: 6px 8px; overflow: hidden; }
+#chartTab:fullscreen .chart-bar { margin-top: 0; }
+#chartTab:fullscreen .cv-wrap { height: calc(100vh - 56px); margin-top: 6px; }
+/* the right-click menu of the chart, like TradingView's */
+.cv-ctx { position: absolute; z-index: 40; min-width: 220px; padding: 6px 0; background: #fff; border: 1px solid #e0e3eb; border-radius: 6px; box-shadow: 0 4px 16px rgba(19,23,34,.16); font: 13px/1 -apple-system, BlinkMacSystemFont, "Trebuchet MS", Roboto, Ubuntu, sans-serif; color: #131722; }
+.cv-ctx[hidden] { display: none; }
+.cv-ctx button { display: block; width: 100%; text-align: left; padding: 8px 14px; border: 0; background: none; font: inherit; color: inherit; cursor: pointer; white-space: nowrap; }
+.cv-ctx button:hover, .cv-ctx button:focus-visible { background: #f0f3fa; outline: none; }
+.cv-ctx button:disabled { color: #b2b5be; cursor: default; background: none; }
+.cv-ctx .cx-key { float: right; margin-left: 24px; color: #787b86; font-size: 12px; }
+.cv-ctx hr { border: 0; border-top: 1px solid #e0e3eb; margin: 6px 0; }
 
 /* the coin picker, like TradingView's symbol search */
 .sym-pick { position: relative; }

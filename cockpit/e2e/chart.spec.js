@@ -190,6 +190,28 @@ test.describe("the drawing tools", () => {
     expect((await (await fetch(app.url + "/api/drawings?coin=ALGO")).json()).drawings.length).toBe(1);
   });
 
+  test("a right click with the cursor opens the quick actions: reset view, remove drawings, hide indicators", async ({ page }) => {
+    await openChart(page);
+    await page.waitForFunction(() => ChartView.chart.state.ready === "ALGO|15m");
+    const box = await page.locator("#cvChart").boundingBox();
+    await page.locator('#dtBar [data-tool="horzray"]').click();
+    await page.mouse.click(box.x + 400, box.y + 200);
+    await page.waitForFunction(() => ChartView.tools.list.length === 1);
+    await page.mouse.click(box.x + 500, box.y + 300, { button: "right" });
+    await expect(page.locator("#cvCtx")).toBeVisible();
+    await expect(page.locator('#cvCtx [data-ctx="clear"]')).toHaveText("Remove 1 drawing");
+    await page.locator('#cvCtx [data-ctx="clear"]').click();
+    await expect(page.locator("#cvCtx")).toBeHidden();
+    expect(await page.evaluate(() => ChartView.tools.list.length)).toBe(0);
+    await page.mouse.click(box.x + 500, box.y + 300, { button: "right" });
+    await page.locator('#cvCtx [data-ctx="indicators"]').click();
+    expect(await page.evaluate(() => ["nexus", "volume", "liquidity", "rsi"].every((k) => ChartView.chart.layers[k] === false))).toBe(true);
+    await page.mouse.click(box.x + 500, box.y + 300, { button: "right" });
+    await expect(page.locator('#cvCtx [data-ctx="indicators"]')).toHaveText("Show all indicators");
+    await page.keyboard.press("Escape");
+    await expect(page.locator("#cvCtx")).toBeHidden();
+  });
+
   test("a horizontal ray is one click, and a template restyles the selected rectangle", async ({ page }) => {
     await openChart(page);
     const b = await bar(page, -30), p = await at(page, b.time, (b.high + b.low) / 2);

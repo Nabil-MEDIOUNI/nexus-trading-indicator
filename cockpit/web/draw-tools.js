@@ -258,6 +258,7 @@ const DrawTools = (function () {
       else if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "z" && !e.shiftKey) { e.preventDefault(); doUndo(); }
       else if ((e.ctrlKey || e.metaKey) && (e.key.toLowerCase() === "y" || (e.key.toLowerCase() === "z" && e.shiftKey))) { e.preventDefault(); doRedo(); }
     });
+    function clear() { if (!list.length) return; const before = snapshot(); list = []; selected = null; commit(before); paintMenu(); } // undo brings them back
     function remove(d) { const before = snapshot(); list = list.filter((x) => x !== d); if (selected === d) selected = null; commit(before); paintMenu(); }
     function restore(json) { const id = selected && selected.id; list = JSON.parse(json); selected = list.find((x) => x.id === id) || null; save(); redraw(); paintMenu(); }
     function doUndo() { if (!undo.length) return; redo.push(snapshot()); restore(undo.pop()); }
@@ -320,7 +321,7 @@ const DrawTools = (function () {
     const withAlpha = (hex, a) => `rgba(${parseInt(hex.slice(1, 3), 16)}, ${parseInt(hex.slice(3, 5), 16)}, ${parseInt(hex.slice(5, 7), 16)}, ${a})`;
 
     select("cursor");
-    return { setCoin, select, get list() { return list; }, get tool() { return tool; }, get magnet() { return magnet; }, undo: doUndo, redo: doRedo };
+    return { setCoin, select, clear, get list() { return list; }, get tool() { return tool; }, get magnet() { return magnet; }, undo: doUndo, redo: doRedo };
   }
 
   return { attach, DEFAULTS, TEMPLATES, NAMES };

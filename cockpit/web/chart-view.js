@@ -104,8 +104,51 @@ const ChartView = (function () {
   const setMenu = (open) => { $("cvLayersPanel").hidden = !open; $("cvLayersBtn").setAttribute("aria-expanded", String(open)); };
   $("cvLayersBtn").addEventListener("click", () => setMenu($("cvLayersPanel").hidden));
   document.addEventListener("pointerdown", (e) => { if (!$("cvLayersPanel").hidden && !e.target.closest("#chartTab .layers-menu")) setMenu(false); });
-  $("cvFit").addEventListener("click", () => chartObj && chartObj.fit());
-  $("cvReset").addEventListener("click", () => chartObj && chartObj.reset());
+  // fullscreen, for when the trader needs the room (Escape or the button leaves it)
+  const full = () => document.fullscreenElement === $("chartTab");
+  $("cvFull").addEventListener("click", () => { if (full()) document.exitFullscreen(); else $("chartTab").requestFullscreen().catch(() => {}); });
+  document.addEventListener("fullscreenchange", () => { $("cvFull").setAttribute("aria-pressed", String(full())); $("cvFull").dataset.tip = full() ? "Exit fullscreen" : "Fullscreen"; });
+
+  // The right-click menu of the chart, like TradingView's quick actions. A drawing tool in use takes the right click first
+  // (it ends the tool); with the cursor the menu opens.
+  const ctxEl = $("cvCtx");
+  function closeCtx() { ctxEl.hidden = true; ctxEl.innerHTML = ""; }
+  function openCtx(x, y) {
+    const n = tools ? tools.list.length : 0, L = chartObj.layers, anyOn = ["nexus", "volume", "liquidity", "srchannel", "rsi"].some((k) => L[k] !== false);
+    const items = [
+      ["reset", "Reset chart view", "Alt+R"],
+      null,
+      ["clear", n ? `Remove ${n} drawing${n === 1 ? "" : "s"}` : "Remove drawings", "", !n],
+      ["indicators", anyOn ? "Hide all indicators" : "Show all indicators", ""],
+      null,
+      ["full", full() ? "Exit fullscreen" : "Fullscreen", ""],
+    ];
+    ctxEl.innerHTML = items.map((it) => (it ? `<button type="button" role="menuitem" data-ctx="${it[0]}"${it[3] ? " disabled" : ""}>${it[1]}${it[2] ? `<span class="cx-key">${it[2]}</span>` : ""}</button>` : "<hr>")).join("");
+    ctxEl.hidden = false;
+    const wrap = $("cvWrap").getBoundingClientRect(), w = ctxEl.offsetWidth, h = ctxEl.offsetHeight;
+    ctxEl.style.left = Math.min(x, wrap.width - w - 4) + "px"; ctxEl.style.top = Math.min(y, wrap.height - h - 4) + "px";
+    const first = ctxEl.querySelector("button:not(:disabled)"); if (first) first.focus();
+  }
+  $("cvWrap").addEventListener("contextmenu", (e) => {
+    if (!chartObj || e.target.closest(".cv-ctx, .dt-bar, .dt-menu, .cv-legend")) return;
+    e.preventDefault();
+    const r = $("cvWrap").getBoundingClientRect(); openCtx(e.clientX - r.left, e.clientY - r.top);
+  });
+  ctxEl.addEventListener("click", (e) => {
+    const b = e.target.closest("button[data-ctx]"); if (!b || b.disabled) return;
+    const act = b.dataset.ctx; closeCtx();
+    if (act === "reset") chartObj.reset();
+    else if (act === "clear" && tools) tools.clear();
+    else if (act === "indicators") { const on = !["nexus", "volume", "liquidity", "srchannel", "rsi"].some((k) => chartObj.layers[k] !== false); chartObj.setLayers({ nexus: on, volume: on, liquidity: on, rsi: on, srchannel: false }); paintTable(); Legend.paint(); }
+    else if (act === "full") $("cvFull").click();
+  });
+  ctxEl.addEventListener("keydown", (e) => {
+    const bs = [...ctxEl.querySelectorAll("button:not(:disabled)")], i = bs.indexOf(document.activeElement);
+    if (e.key === "Escape") { e.preventDefault(); closeCtx(); }
+    else if (e.key === "ArrowDown" || e.key === "ArrowUp") { e.preventDefault(); const n = bs[(i + (e.key === "ArrowDown" ? 1 : -1) + bs.length) % bs.length]; if (n) n.focus(); }
+  });
+  document.addEventListener("pointerdown", (e) => { if (!ctxEl.hidden && !e.target.closest(".cv-ctx")) closeCtx(); });
+  document.addEventListener("keydown", (e) => { if (e.altKey && e.key.toLowerCase() === "r" && chartObj && !$("chartTab").hidden) { e.preventDefault(); chartObj.reset(); } });
 
   // The legend at the top left, like TradingView's: "JTO / U.S. Dollar · 15 · Kraken", the open, high, low, close and change of
   // the candle under the crosshair (the newest one otherwise), then one row per indicator with an eye to hide or show it and,
