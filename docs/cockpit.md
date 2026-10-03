@@ -147,8 +147,9 @@ Legend: `[x]` done with date and evidence, `[~]` in progress, `[ ]` left. Who do
 - [x] 2026-10-03 The candle store serves ranges Kraken's API no longer has from the local history (exact, not "approx"); weekly and monthly candles from `/api/candles?tf=1w|1M`; Binance is no longer used by the app.
 - [~] Fill the gap 2026-07-01 to now for the 11 coins that are not complete (see Handoff).
 - [ ] `check-live` PASS for every coin (our candles equal Kraken's OHLC API on its last 720 per timeframe) after the fill. The first attempt on JTO failed with small volume differences before the trade-id fix; re-run after the fill.
-- [~] 2026-10-03 Candles vs TradingView (MCP `data_get_ohlcv`): JTO 1m, 7 sampled candles equal to the last digit (open, high, low, close, volume); TradingView draws NO candle for a minute without trades and neither do we (the empty-minute rule holds). JTO weekly: weeks start Monday 00:00 UTC in both, 2 complete weeks equal to the last digit. Still open: monthly boundary, a daily and a 4H sample, and a coin with a long history (BTC) once its fill is done.
-- [ ] Measure the database sizes (history and map) and write them here.
+- [x] 2026-10-03 Candles equal TradingView's `KRAKEN:` candles (MCP `data_get_ohlcv`), JTO, to the last digit on open, high, low, close and volume: 1m (7 sampled), 4H (3), Daily (2), Weekly (2), Monthly (2). TradingView draws no candle for a minute without trades and neither do we. Boundaries equal: 4H at 00, 04, 08 UTC; days at 00:00 UTC; weeks Monday 00:00 UTC; months the 1st 00:00 UTC. Repeat on BTC once its fill is done (item below).
+- [x] 2026-10-03 Database sizes (outside OneDrive, D22): history `kraken-history.sqlite` 3.1 GB, map `market-map.sqlite` 2.5 GB, with 11 coins still filling from 2026-07-01.
+- [ ] After the fill: repeat the candle check on BTC (1m, 4H, Daily, Weekly, Monthly) and `check-live` for every coin.
 
 **Phase 2, Engine and map**
 - [x] 2026-09-28 `engine/concepts.js`: events with drawn time and known time for swing, internal (CHoCH, BOS), equal highs and lows, sessions (ended ranges and taken highs and lows), previous-period levels; series for the EMA channel and RSI. Pure, no clock.
