@@ -1252,14 +1252,23 @@ tr.is-forming td { background: linear-gradient(90deg, rgba(201, 138, 0, .07), tr
 .nx-table { font-size: 10px; }
 .nx-table th, .nx-table td { padding: 2px 5px; }
 
-/* the Indicators menu, like TradingView's: one line per indicator, a check on the ones on the chart */
-.layers-panel { width: 280px; padding: 6px 0; }
-.layers-panel .lp-title { padding: 4px 14px 6px; margin: 0; }
+/* the Indicators button and menu, like TradingView's: an fx icon, a search, one line per indicator saying whether it is on */
+.ind-btn { display: inline-flex; align-items: center; gap: 6px; }
+.ind-btn .ind-fx { width: 18px; height: 18px; }
+.layers-menu { border-left-color: #e0e3eb; }
+.layers-panel { width: 320px; padding: 8px 0 6px; border-color: #e0e3eb; border-radius: 6px; box-shadow: 0 4px 16px rgba(19,23,34,.16); }
+.ind-search { padding: 0 8px 6px; }
+.ind-search input { width: 100%; box-sizing: border-box; height: 32px; padding: 0 10px; border: 1px solid #e0e3eb; border-radius: 4px; font: 13px var(--font); }
+.ind-search input:focus { outline: 2px solid var(--accent); outline-offset: -1px; }
 .ind-list { list-style: none; margin: 0; padding: 0; }
 .ind-list li { display: block; }
-.ind-list button { display: block; width: 100%; text-align: left; padding: 8px 14px; border: 0; background: none; font: 13px var(--font); color: #131722; cursor: pointer; white-space: nowrap; }
+.ind-list button { display: block; width: 100%; text-align: left; padding: 0 14px; line-height: 34px; border: 0; background: none; font: 13px var(--font); color: #131722; cursor: pointer; white-space: nowrap; }
 .ind-list button:hover, .ind-list button:focus-visible { background: #f0f3fa; outline: none; }
-.ind-list .ind-check { display: inline-block; width: 18px; color: #2962ff; font-weight: 700; }
+.ind-list .ind-name { display: inline-block; vertical-align: middle; max-width: 210px; overflow: hidden; text-overflow: ellipsis; }
+.ind-list .ind-state { float: right; font-size: 12px; color: #2962ff; }
+.ind-list .ind-state.on { color: #787b86; }
+.ind-list button:hover .ind-state.on::after { content: " · Remove"; color: #f23645; }
+.ind-list .ind-none { display: block; padding: 8px 14px; color: #787b86; font-size: 13px; }
 
 /* legend rows: the buttons appear on hover in their own strip, so hovering never shifts the text and never covers the chart's drag */
 .cv-legend .lg-row { gap: 6px; padding: 1px 4px 1px 2px; }
@@ -1289,3 +1298,4 @@ tr.is-forming td { background: linear-gradient(90deg, rgba(201, 138, 0, .07), tr
 .ind-bool input { width: 16px; height: 16px; margin: 0; accent-color: #2962ff; }
 .ind-foot { display: flex; align-items: center; gap: 8px; padding: 12px 20px; border-top: 1px solid #e0e3eb; }
 .ind-foot .sp { flex: 1; }
+.layers-panel .ind-list button { padding: 8px 14px; line-height: 18px; min-height: 34px; }

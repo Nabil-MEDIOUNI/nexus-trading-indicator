@@ -99,15 +99,22 @@ const ChartView = (function () {
   // The Indicators menu, like TradingView's: every indicator the Cockpit has, a check on the ones on the chart; a click adds or
   // removes it (removing keeps its settings for when it comes back)
   function paintIndMenu() {
-    $("cvLayersPanel").innerHTML = `<p class="lp-title">Indicators</p><ul class="ind-list" role="menu">${Object.entries(Indicators.DEFS).map(([k, d]) => `<li role="none"><button type="button" role="menuitemcheckbox" data-ind="${k}" aria-checked="${Indicators.has(k)}"><span class="ind-check" aria-hidden="true">${Indicators.has(k) ? "✓" : ""}</span>${d.name}</button></li>`).join("")}</ul>`;
+    const q = (indQuery || "").trim().toLowerCase(), items = Object.entries(Indicators.DEFS).filter(([, d]) => !q || d.name.toLowerCase().includes(q) || d.short.toLowerCase().includes(q));
+    const list = items.map(([k, d]) => { const on = Indicators.has(k); return `<li role="none"><button type="button" role="menuitemcheckbox" data-ind="${k}" aria-checked="${on}"><span class="ind-name">${d.name}</span><span class="ind-state${on ? " on" : ""}">${on ? "On chart" : "Add"}</span></button></li>`; }).join("") || '<li class="ind-none">No indicator matches</li>';
+    const box = $("cvLayersPanel");
+    if (!box.querySelector("#indSearch")) box.innerHTML = '<div class="ind-search"><label class="sr" for="indSearch">Search indicators</label><input id="indSearch" type="search" placeholder="Search" autocomplete="off" spellcheck="false"></div><ul class="ind-list" role="menu" aria-label="Indicators"></ul>';
+    box.querySelector(".ind-list").innerHTML = list;
   }
+  let indQuery = "";
+  $("cvLayersPanel").addEventListener("input", (e) => { if (e.target.id === "indSearch") { indQuery = e.target.value; paintIndMenu(); } });
+  $("cvLayersPanel").addEventListener("keydown", (e) => { if (e.key === "Escape") { setMenu(false); $("cvLayersBtn").focus(); } });
   $("cvLayersPanel").addEventListener("click", (e) => {
     const b = e.target.closest("button[data-ind]"); if (!b) return;
     const k = b.dataset.ind;
     if (Indicators.has(k)) Indicators.remove(k); else { Indicators.add(k); if (chartObj) chartObj.setLayers({ [k]: true }); }
     paintIndMenu();
   });
-  const setMenu = (open) => { if (open) paintIndMenu(); $("cvLayersPanel").hidden = !open; $("cvLayersBtn").setAttribute("aria-expanded", String(open)); };
+  const setMenu = (open) => { if (open) { indQuery = ""; $("cvLayersPanel").innerHTML = ""; paintIndMenu(); } $("cvLayersPanel").hidden = !open; $("cvLayersBtn").setAttribute("aria-expanded", String(open)); if (open) $("indSearch").focus(); };
   $("cvLayersBtn").addEventListener("click", () => setMenu($("cvLayersPanel").hidden));
   document.addEventListener("pointerdown", (e) => { if (!$("cvLayersPanel").hidden && !e.target.closest("#chartTab .layers-menu")) setMenu(false); });
   // fullscreen, for when the trader needs the room (Escape or the button leaves it)
