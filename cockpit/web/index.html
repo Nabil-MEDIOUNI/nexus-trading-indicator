@@ -109,19 +109,7 @@
         </div>
         <div class="layers-menu">
           <button class="tf" id="cvLayersBtn" type="button" aria-expanded="false" aria-controls="cvLayersPanel">Indicators<svg class="ic sm" aria-hidden="true" focusable="false"><use href="#i-down"/></svg></button>
-          <div class="layers-panel" id="cvLayersPanel" hidden>
-            <p class="lp-title">Nexus on the chart</p>
-            <div class="layers" role="group" aria-label="Nexus layers">
-              <button class="tf layer" type="button" data-cvlayer="swings" aria-pressed="true">Swings</button>
-              <button class="tf layer" type="button" data-cvlayer="breaks" aria-pressed="true">CHoCH / BOS</button>
-              <button class="tf layer" type="button" data-cvlayer="ema" aria-pressed="true">EMA</button>
-              <button class="tf layer" type="button" data-cvlayer="sessions" aria-pressed="true">Sessions</button>
-              <button class="tf layer" type="button" data-cvlayer="levels" aria-pressed="true">Levels</button>
-              <button class="tf layer" type="button" data-cvlayer="equal" aria-pressed="true">EQH / EQL</button>
-              <button class="tf layer" type="button" data-cvlayer="table" aria-pressed="true">Table</button>
-              <button class="tf layer" type="button" data-cvlayer="rsi" aria-pressed="true">RSI</button>
-            </div>
-          </div>
+          <div class="layers-panel" id="cvLayersPanel" hidden></div>
         </div>
         <span class="sp"></span>
         <span class="cv-status" id="cvStatus" role="status" aria-live="polite"></span>
@@ -144,6 +132,11 @@
         <div class="cv-chart" id="cvChart"></div>
         <div class="cv-legend" id="cvLegend" aria-label="Chart legend"></div>
         <div class="cv-ctx" id="cvCtx" role="menu" aria-label="Chart actions" hidden></div>
+        <dialog class="ind-dlg" id="indDlg" aria-labelledby="indDlgTitle">
+          <div class="ind-head"><h2 id="indDlgTitle">Settings</h2></div>
+          <div class="ind-body" id="indDlgBody"></div>
+          <div class="ind-foot"><button type="button" class="btn ghost" id="indDlgDefaults">Defaults</button><span class="sp"></span><button type="button" class="btn ghost" id="indDlgCancel">Cancel</button><button type="button" class="btn primary" id="indDlgOk">Ok</button></div>
+        </dialog>
         <div class="dt-menu" id="dtMenu" hidden></div>
         <div class="nx-table" id="cvTable" aria-label="Nexus market direction"></div>
       </div>
@@ -506,6 +499,7 @@
   <script src="killzones.js"></script>
   <script src="price-feed.js"></script>
   <script src="candle-client.js"></script>
+  <script src="indicators.js"></script>
   <script src="nexus-chart.js"></script>
   <script src="journal-view.js"></script>
   <script src="draw-tools.js"></script>

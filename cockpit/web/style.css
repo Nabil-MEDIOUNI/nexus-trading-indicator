@@ -1251,3 +1251,41 @@ tr.is-forming td { background: linear-gradient(90deg, rgba(201, 138, 0, .07), tr
 .sym-btn { font-size: 13px; min-height: 30px; padding: 0 8px; }
 .nx-table { font-size: 10px; }
 .nx-table th, .nx-table td { padding: 2px 5px; }
+
+/* the Indicators menu, like TradingView's: one line per indicator, a check on the ones on the chart */
+.layers-panel { width: 280px; padding: 6px 0; }
+.layers-panel .lp-title { padding: 4px 14px 6px; margin: 0; }
+.ind-list { list-style: none; margin: 0; padding: 0; }
+.ind-list li { display: block; }
+.ind-list button { display: block; width: 100%; text-align: left; padding: 8px 14px; border: 0; background: none; font: 13px var(--font); color: #131722; cursor: pointer; white-space: nowrap; }
+.ind-list button:hover, .ind-list button:focus-visible { background: #f0f3fa; outline: none; }
+.ind-list .ind-check { display: inline-block; width: 18px; color: #2962ff; font-weight: 700; }
+
+/* legend rows: the buttons appear on hover in their own strip, so hovering never shifts the text and never covers the chart's drag */
+.cv-legend .lg-row { gap: 6px; padding: 1px 4px 1px 2px; }
+.cv-legend .lg-btns { display: none; align-items: center; gap: 1px; margin-left: 2px; background: #fff; border-radius: 4px; }
+.cv-legend .lg-row:hover .lg-btns, .cv-legend .lg-row:focus-within .lg-btns { display: inline-flex; }
+.cv-legend .lg-row.off .lg-btns { display: inline-flex; }
+.cv-legend .lg-row.off .lg-btns button:not(.lg-eye) { display: none; }
+.cv-legend .lg-row.off:hover .lg-btns button { display: grid; }
+.cv-legend .lg-row .lg-btns button { display: grid; width: 22px; height: 22px; position: relative; }
+.cv-legend .lg-row .lg-btns button[data-lg-act="remove"]:hover { background: #fde8ea; color: #f23645; }
+.cv-legend [data-tip]::after { top: calc(100% + 4px); }
+
+/* the settings dialog of an indicator, like TradingView's */
+.ind-dlg { width: min(440px, calc(100vw - 32px)); max-height: min(640px, calc(100vh - 48px)); padding: 0; border: 1px solid #e0e3eb; border-radius: 8px; box-shadow: 0 12px 40px rgba(19,23,34,.25); color: #131722; font: 13px var(--font); }
+.ind-dlg::backdrop { background: rgba(19,23,34,.35); }
+.ind-head { padding: 16px 20px 8px; border-bottom: 1px solid #e0e3eb; }
+.ind-head h2 { margin: 0; font-size: 16px; font-weight: 600; }
+.ind-body { padding: 8px 20px 4px; overflow-y: auto; max-height: calc(min(640px, 100vh - 48px) - 120px); }
+.ind-g { border: 0; padding: 0; margin: 10px 0 14px; }
+.ind-g legend { padding: 0; margin-bottom: 6px; font-size: 11px; font-weight: 600; color: #787b86; text-transform: uppercase; letter-spacing: .04em; }
+.ind-f { display: flex; align-items: center; justify-content: space-between; gap: 16px; min-height: 34px; }
+.ind-f > label { color: #131722; }
+.ind-f input[type="number"], .ind-f select { width: 130px; height: 30px; box-sizing: border-box; padding: 0 8px; border: 1px solid #d1d4dc; border-radius: 4px; font: inherit; background-color: #fff; }
+.ind-f input[type="color"] { width: 34px; height: 26px; padding: 0; border: 1px solid #d1d4dc; border-radius: 4px; background: none; cursor: pointer; }
+.ind-f input:focus-visible, .ind-f select:focus-visible { outline: 2px solid var(--accent); outline-offset: 0; }
+.ind-bool { justify-content: flex-start; gap: 10px; cursor: pointer; }
+.ind-bool input { width: 16px; height: 16px; margin: 0; accent-color: #2962ff; }
+.ind-foot { display: flex; align-items: center; gap: 8px; padding: 12px 20px; border-top: 1px solid #e0e3eb; }
+.ind-foot .sp { flex: 1; }

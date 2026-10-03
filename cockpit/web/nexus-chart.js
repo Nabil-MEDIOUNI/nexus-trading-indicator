@@ -118,7 +118,10 @@
     const VOL = { up: "rgba(38,166,154,0.5)", down: "rgba(239,83,80,0.5)" };
     const volume = chart.addSeries(LWC.HistogramSeries, { priceScaleId: "vol", priceFormat: { type: "volume" }, priceLineVisible: false, lastValueVisible: false });
     chart.priceScale("vol").applyOptions({ scaleMargins: { top: 0.75, bottom: 0 } });
-    const volOf = (b) => ({ time: Math.floor(b.time / 1000), value: b.volume || 0, color: b.close >= b.open ? VOL.up : VOL.down });
+    const REG = typeof Indicators !== "undefined" ? Indicators : null, val = (k) => (REG ? REG.values(k) : {}); // a const of web/indicators.js: not on window
+    const rgba = (hex, a) => { const m = /^#?([0-9a-f]{2})([0-9a-f]{2})([0-9a-f]{2})$/i.exec(hex || ""); return m ? `rgba(${parseInt(m[1], 16)},${parseInt(m[2], 16)},${parseInt(m[3], 16)},${a})` : hex; };
+    const volOf = (b, v = val("volume")) => ({ time: Math.floor(b.time / 1000), value: b.volume || 0, color: b.close >= b.open ? (v.up ? rgba(v.up, 0.5) : VOL.up) : (v.down ? rgba(v.down, 0.5) : VOL.down) });
+    const setVolume = () => { const v = val("volume"); volume.setData(shown().volume ? state.bars.map((b) => volOf(b, v)) : []); };
     const emaFast = chart.addSeries(LWC.LineSeries, { color: NX.emaFast, lineWidth: 1, priceLineVisible: false, lastValueVisible: false, crosshairMarkerVisible: false });
     const emaSlow = chart.addSeries(LWC.LineSeries, { color: NX.emaSlow, lineWidth: 1, priceLineVisible: false, lastValueVisible: false, crosshairMarkerVisible: false });
     let rsi = null;
@@ -162,7 +165,7 @@
       state.bars = bars; state.idx = new Map(bars.map((b, i) => [b.time, i]));
       series.applyOptions({ priceFormat: { type: "price", precision: decimals(bars.length ? bars[bars.length - 1].close : 1), minMove: Math.pow(10, -decimals(bars.length ? bars[bars.length - 1].close : 1)) } });
       series.setData(bars.map(lw));
-      volume.setData(layers.volume ? bars.map(volOf) : []);
+      setVolume();
       if (range && added > 0) chart.timeScale().setVisibleLogicalRange({ from: range.from + added, to: range.to + added });
     }
 
@@ -249,7 +252,7 @@
         if (c.time < last.time) return;
         if (c.time === last.time) state.bars[state.bars.length - 1] = c; else { state.bars.push(c); state.idx.set(c.time, state.bars.length - 1); }
         series.update(lw(c));
-        if (layers.volume) volume.update(volOf(c));
+        if (shown().volume) volume.update(volOf(c));
         if (c.time > last.time) setTimeout(loadContext, 1500); // a candle closed: the higher timeframes moved on too
         scheduleRender();
       },
@@ -268,14 +271,22 @@
     }
     // what shows: the Nexus row of the legend hides or shows every Nexus drawing at once, like the eye on TradingView
     const NEXUS_PARTS = ["swings", "breaks", "equal", "levels", "sessions", "ema", "htf", "table"];
-    const shown = () => (layers.nexus ? layers : Object.assign({}, layers, Object.fromEntries(NEXUS_PARTS.map((k) => [k, false]))));
+    // what shows: an indicator on the chart (the registry) and not hidden (its eye); the Nexus parts from the Nexus settings
+    const shown = () => {
+      const has = (k) => !REG || REG.has(k), out = Object.assign({}, layers), nx = REG ? REG.values("nexus") : layers;
+      for (const k of ["volume", "liquidity", "srchannel", "rsi"]) out[k] = layers[k] !== false && has(k);
+      out.nexus = layers.nexus !== false && has("nexus");
+      for (const k of NEXUS_PARTS) out[k] = out.nexus && (k === "htf" || nx[k] !== false);
+      return out;
+    };
     self.shown = shown;
     function render() {
       lastRender = Date.now();
       const on = shown(), items = [], b = state.bars, tf = state.tf, ms = TF_MS[tf], ctx = state.ctx || {};
       if (!b.length) { drawings.set([]); return; }
       const last = b[b.length - 1], rightEdge = last.time + 20 * ms;
-      const ov = NexusOverlay.overlay({ tfMin: ms / MIN, candles: b, h1: ctx.h1 || [], h4: ctx.h4 || [], d: ctx.d || [], w: ctx.w || [] });
+      const nx = val("nexus"), nxSet = REG ? { swingLen: nx.swingLen, lowerLen: nx.lowerLen, cbLength: nx.cbLength, cbMax: nx.cbMax, emaFast: nx.emaFast, emaSlow: nx.emaSlow, eqThreshold: nx.eqThreshold } : undefined;
+      const ov = NexusOverlay.overlay({ tfMin: ms / MIN, candles: b, h1: ctx.h1 || [], h4: ctx.h4 || [], d: ctx.d || [], w: ctx.w || [] }, nxSet);
       state.overlay = ov;
       if (ov) {
         const C = ov.settings.colors;
@@ -322,14 +333,14 @@
       }
       // Liquidity Swings [LuxAlgo] with the trader's inputs (engine/liquidity-swings.js, equal to TradingView on the captures)
       if (on.liquidity && root.NexusLiquidity) {
-        const lq = NexusLiquidity.liquiditySwings(b);
+        const lv = val("liquidity"), lq = NexusLiquidity.liquiditySwings(b, REG ? Object.assign({}, lv, { topArea: rgba(lv.top, 0.5), btmArea: rgba(lv.btm, 0.5), topZone: rgba(lv.top, 0.2), btmZone: rgba(lv.btm, 0.2) }) : undefined);
         for (const x of lq.areas) items.push({ type: "box", t1: x.t1, t2: x.t2, top: x.top, bottom: x.bottom, fill: x.color });
         for (const x of lq.zones) items.push({ type: "box", t1: x.t1, t2: x.t2, top: x.top, bottom: x.bottom, fill: x.color });
         for (const x of lq.levels) items.push({ type: "line", t1: x.t1, p1: x.y, t2: x.t2, p2: x.y, color: x.color, width: 1, dash: x.dashed ? "dashed" : null });
         for (const x of lq.labels) items.push({ type: "label", t: x.t, p: x.y, text: x.text, color: x.color, above: x.above, size: FONT.tiny });
       }
       // Support Resistance Channels (SRchannel, engine/sr-channels.js): bands across the whole chart, colored by the last close
-      if (on.srchannel && root.NexusSR) for (const x of NexusSR.srChannels(b)) items.unshift({ type: "box", extend: true, t1: b[0].time, t2: last.time, top: x.top, bottom: x.bottom, fill: x.color, border: x.color });
+      if (on.srchannel && root.NexusSR) for (const x of NexusSR.srChannels(b, REG ? val("srchannel") : undefined)) items.unshift({ type: "box", extend: true, t1: b[0].time, t2: last.time, top: x.top, bottom: x.bottom, fill: x.color, border: x.color });
       // RSI(14) in its own pane, TradingView's built-in RSI
       if (on.rsi) {
         if (!rsi) {
@@ -348,12 +359,14 @@
           rsi = { line, ma, ob, os, all: [ob, os, line, ma] };
           const panes = chart.panes(); if (panes[1]) panes[1].setHeight(Math.round(el.clientHeight * 0.22));
         }
-        const r = NexusMarket.rsiSeries(b, 14), pts = [], mas = [];
+        const rv = REG ? val("rsi") : { length: 14, maLength: 14, showMa: true, color: "#7e57c2" }, L = rv.maLength;
+        rsi.line.applyOptions({ color: rv.color });
+        const r = NexusMarket.rsiSeries(b, rv.length), pts = [], mas = [];
         for (let k = 0; k < b.length; k++) {
           if (r[k] == null) continue;
           const time = Math.floor(b[k].time / 1000);
           pts.push({ time, value: r[k] });
-          if (pts.length >= 14) { let sum = 0; for (let q = pts.length - 14; q < pts.length; q++) sum += pts[q].value; mas.push({ time, value: sum / 14 }); }
+          if (rv.showMa && pts.length >= L) { let sum = 0; for (let q = pts.length - L; q < pts.length; q++) sum += pts[q].value; mas.push({ time, value: sum / L }); }
         }
         rsi.line.setData(pts); rsi.ob.setData(pts); rsi.os.setData(pts); rsi.ma.setData(mas);
       } else if (rsi) { for (const x of rsi.all) chart.removeSeries(x); rsi = null; }
@@ -376,9 +389,10 @@
 
     self.setLayers = (next) => {
       layers = Object.assign({}, layers, next); try { localStorage.setItem(LAYER_KEY, JSON.stringify(layers)); } catch (e) { /* storage blocked */ }
-      if ("volume" in next) volume.setData(layers.volume ? state.bars.map(volOf) : []);
+      setVolume();
       render();
     };
+    if (REG) REG.onChange(() => { setVolume(); render(); });
     self.setTrade = (tr) => { state.trade = tr; render(); };
     self.fit = () => chart.timeScale().fitContent();
     self.reset = () => { chart.timeScale().resetTimeScale(); chart.priceScale("right").applyOptions({ autoScale: true }); chart.timeScale().scrollToRealTime(); };

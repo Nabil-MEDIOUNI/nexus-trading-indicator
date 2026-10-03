@@ -21,7 +21,6 @@ const ChartView = (function () {
     if (chartObj) return chartObj;
     chartObj = NexusChart.create($("cvChart"), { onStatus: status, onRender: () => Legend.paint() });
     tools = DrawTools.attach(chartObj, { toolbar: $("dtBar"), menu: $("dtMenu") });
-    document.querySelectorAll("[data-cvlayer]").forEach((b) => b.setAttribute("aria-pressed", String(!!chartObj.layers[b.dataset.cvlayer])));
     return chartObj;
   }
   function load() {
@@ -97,11 +96,18 @@ const ChartView = (function () {
     if (n < 0) return;
     e.preventDefault(); view.tf = TFS[n]; save(); paintTfs(); load(); document.querySelector(`#cvTfs [data-tf="${view.tf}"]`).focus();
   });
-  document.querySelectorAll("[data-cvlayer]").forEach((b) => b.addEventListener("click", () => {
-    const on = b.getAttribute("aria-pressed") !== "true"; b.setAttribute("aria-pressed", String(on));
-    ensure().setLayers({ [b.dataset.cvlayer]: on }); if (b.dataset.cvlayer === "table") paintTable();
-  }));
-  const setMenu = (open) => { $("cvLayersPanel").hidden = !open; $("cvLayersBtn").setAttribute("aria-expanded", String(open)); };
+  // The Indicators menu, like TradingView's: every indicator the Cockpit has, a check on the ones on the chart; a click adds or
+  // removes it (removing keeps its settings for when it comes back)
+  function paintIndMenu() {
+    $("cvLayersPanel").innerHTML = `<p class="lp-title">Indicators</p><ul class="ind-list" role="menu">${Object.entries(Indicators.DEFS).map(([k, d]) => `<li role="none"><button type="button" role="menuitemcheckbox" data-ind="${k}" aria-checked="${Indicators.has(k)}"><span class="ind-check" aria-hidden="true">${Indicators.has(k) ? "✓" : ""}</span>${d.name}</button></li>`).join("")}</ul>`;
+  }
+  $("cvLayersPanel").addEventListener("click", (e) => {
+    const b = e.target.closest("button[data-ind]"); if (!b) return;
+    const k = b.dataset.ind;
+    if (Indicators.has(k)) Indicators.remove(k); else { Indicators.add(k); if (chartObj) chartObj.setLayers({ [k]: true }); }
+    paintIndMenu();
+  });
+  const setMenu = (open) => { if (open) paintIndMenu(); $("cvLayersPanel").hidden = !open; $("cvLayersBtn").setAttribute("aria-expanded", String(open)); };
   $("cvLayersBtn").addEventListener("click", () => setMenu($("cvLayersPanel").hidden));
   document.addEventListener("pointerdown", (e) => { if (!$("cvLayersPanel").hidden && !e.target.closest("#chartTab .layers-menu")) setMenu(false); });
   // fullscreen, for when the trader needs the room (Escape or the button leaves it)
@@ -114,7 +120,7 @@ const ChartView = (function () {
   const ctxEl = $("cvCtx");
   function closeCtx() { ctxEl.hidden = true; ctxEl.innerHTML = ""; }
   function openCtx(x, y) {
-    const n = tools ? tools.list.length : 0, L = chartObj.layers, anyOn = ["nexus", "volume", "liquidity", "srchannel", "rsi"].some((k) => L[k] !== false);
+    const n = tools ? tools.list.length : 0, L = chartObj.layers, anyOn = Indicators.added().some((k) => L[k] !== false);
     const items = [
       ["reset", "Reset chart view", "Alt+R"],
       null,
@@ -139,7 +145,7 @@ const ChartView = (function () {
     const act = b.dataset.ctx; closeCtx();
     if (act === "reset") chartObj.reset();
     else if (act === "clear" && tools) tools.clear();
-    else if (act === "indicators") { const on = !["nexus", "volume", "liquidity", "srchannel", "rsi"].some((k) => chartObj.layers[k] !== false); chartObj.setLayers({ nexus: on, volume: on, liquidity: on, rsi: on, srchannel: false }); paintTable(); Legend.paint(); }
+    else if (act === "indicators") { const on = !Indicators.added().some((k) => chartObj.layers[k] !== false); chartObj.setLayers(Object.fromEntries(Indicators.added().map((k) => [k, on]))); paintTable(); Legend.paint(); }
     else if (act === "full") $("cvFull").click();
   });
   ctxEl.addEventListener("keydown", (e) => {
@@ -161,15 +167,8 @@ const ChartView = (function () {
     let hover = null, built = false;
     const fmt = (v, d) => (v == null ? "" : Number(v).toFixed(d));
     const vfmt = (v) => (v >= 1e9 ? (v / 1e9).toFixed(2) + " B" : v >= 1e6 ? (v / 1e6).toFixed(2) + " M" : v >= 1e3 ? (v / 1e3).toFixed(2) + " K" : (v || 0).toFixed(2));
-    function rows() {
-      return [
-        { key: "nexus", name: "NEXUS", gear: true },
-        { key: "volume", name: () => `Vol · ${view.coin}`, value: (b) => b && vfmt(b.volume) },
-        { key: "liquidity", name: "Liquidity Swings [LuxAlgo]" },
-        { key: "srchannel", name: "SRchannel" },
-        { key: "rsi", name: "RSI 14 close" },
-      ];
-    }
+    const CROSS = '<svg viewBox="0 0 18 18" aria-hidden="true"><path d="M4.5 4.5l9 9M13.5 4.5l-9 9" stroke="currentColor" stroke-width="1.3"/></svg>';
+    const NAMES = { nexus: () => "NEXUS", volume: () => `Vol · ${view.coin}`, liquidity: () => "Liquidity Swings [LuxAlgo]", srchannel: () => "SRchannel", rsi: () => { const v = Indicators.values("rsi"); return `RSI ${v.length} close`; } };
     function paint() {
       const c = chartObj; if (!c || !c.bars.length) { el.innerHTML = ""; return; }
       const b = c.bars, bar = (hover && c.barAt(hover)) || b[b.length - 1], i = b.indexOf(bar), prev = i > 0 ? b[i - 1] : null;
@@ -177,29 +176,61 @@ const ChartView = (function () {
       const ch = prev ? bar.close - prev.close : 0, cls = bar.close >= bar.open ? "up" : "down";
       const L = c.layers;
       el.innerHTML = `<div class="lg-sym"><b>${view.coin} / U.S. Dollar · ${TFN[view.tf] || view.tf} · Kraken</b><span class="lg-ohlc ${cls}"><span>O${fmt(bar.open, d)}</span><span>H${fmt(bar.high, d)}</span><span>L${fmt(bar.low, d)}</span><span>C${fmt(bar.close, d)}</span><span>${ch >= 0 ? "+" : "−"}${fmt(Math.abs(ch), d)} (${ch >= 0 ? "+" : "−"}${prev ? fmt(Math.abs(ch / prev.close) * 100, 2) : "0.00"}%)</span></span></div>` +
-        rows().map((r) => {
-          const on = L[r.key] !== false, name = typeof r.name === "function" ? r.name() : r.name, val = r.value && on ? r.value(bar) : "";
-          return `<div class="lg-row${on ? "" : " off"}" data-lg="${r.key}"><span class="lg-name">${name}</span>${val ? `<span class="lg-val ${cls}">${val}</span>` : ""}` +
-            `<button type="button" class="lg-eye" data-lg-act="eye" aria-pressed="${on}" aria-label="${on ? "Hide" : "Show"} ${name}">${on ? EYE : EYE_OFF}</button>` +
-            (r.gear ? `<button type="button" data-lg-act="gear" aria-label="${name} settings">${GEAR}</button>` : "") + "</div>";
+        Indicators.added().map((k) => {
+          const on = L[k] !== false, name = NAMES[k](), val = k === "volume" && on ? vfmt(bar.volume) : "";
+          return `<div class="lg-row${on ? "" : " off"}" data-lg="${k}"><span class="lg-name">${name}</span>${val ? `<span class="lg-val ${cls}">${val}</span>` : ""}` +
+            `<span class="lg-btns"><button type="button" class="lg-eye" data-lg-act="eye" aria-pressed="${on}" aria-label="${on ? "Hide" : "Show"} ${name}" data-tip="${on ? "Hide" : "Show"}">${on ? EYE : EYE_OFF}</button>` +
+            `<button type="button" data-lg-act="gear" aria-label="${name} settings" data-tip="Settings">${GEAR}</button>` +
+            `<button type="button" data-lg-act="remove" aria-label="Remove ${name}" data-tip="Remove">${CROSS}</button></span></div>`;
         }).join("");
     }
     el.addEventListener("click", (e) => {
       const btn = e.target.closest("button[data-lg-act]"); if (!btn || !chartObj) return;
-      const key = btn.closest(".lg-row").dataset.lg;
-      if (btn.dataset.lgAct === "eye") {
-        chartObj.setLayers({ [key]: chartObj.layers[key] === false });
-        if (key === "nexus") paintTable();
-        document.querySelectorAll(`[data-cvlayer="${key}"]`).forEach((x) => x.setAttribute("aria-pressed", String(chartObj.layers[key])));
-        paint();
-      } else setMenu(true);
+      const key = btn.closest(".lg-row").dataset.lg, act = btn.dataset.lgAct;
+      if (act === "eye") { chartObj.setLayers({ [key]: chartObj.layers[key] === false }); if (key === "nexus") paintTable(); paint(); }
+      else if (act === "gear") Settings.open(key);
+      else if (act === "remove") Indicators.remove(key);
     });
+    // a double click on a row opens its settings, like TradingView
+    el.addEventListener("dblclick", (e) => { const row = e.target.closest(".lg-row"); if (row && !e.target.closest("button")) Settings.open(row.dataset.lg); });
     function hook() {
       if (built || !chartObj) return; built = true;
       chartObj.chart.subscribeCrosshairMove((p) => { const t = p && p.time != null ? p.time * 1000 : null; if (t !== hover) { hover = t; paint(); } });
     }
     return { paint() { hook(); paint(); } };
   })();
+
+  const Settings = (function () {
+    const dlg = $("indDlg");
+    let key = null, before = null;
+    const esc = (t) => String(t).replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]);
+    function field(inp, v) {
+      const id = `ind-${inp.id}`;
+      if (inp.type === "bool") return `<label class="ind-f ind-bool" for="${id}"><input type="checkbox" id="${id}" data-in="${inp.id}"${v ? " checked" : ""}><span>${esc(inp.label)}</span></label>`;
+      const ctl = inp.type === "select" ? `<select id="${id}" data-in="${inp.id}">${inp.options.map((o) => `<option${o === v ? " selected" : ""}>${esc(o)}</option>`).join("")}</select>`
+        : inp.type === "color" ? `<input type="color" id="${id}" data-in="${inp.id}" value="${v}">`
+        : `<input type="number" id="${id}" data-in="${inp.id}" value="${v}" min="${inp.min}" max="${inp.max}" step="${inp.step || 1}" inputmode="decimal">`;
+      return `<div class="ind-f"><label for="${id}">${esc(inp.label)}</label>${ctl}</div>`;
+    }
+    function paint() {
+      const d = Indicators.DEFS[key], v = Indicators.values(key), groups = [];
+      for (const inp of d.inputs) { let g = groups.find((x) => x.name === inp.group); if (!g) groups.push((g = { name: inp.group, items: [] })); g.items.push(inp); }
+      $("indDlgTitle").textContent = d.name;
+      $("indDlgBody").innerHTML = groups.map((g) => `<fieldset class="ind-g"><legend>${esc(g.name)}</legend>${g.items.map((inp) => field(inp, v[inp.id])).join("")}</fieldset>`).join("");
+    }
+    function open(k) { key = k; before = Indicators.values(k); paint(); if (!dlg.open) dlg.showModal(); }
+    $("indDlgBody").addEventListener("change", (e) => {
+      const t = e.target.closest("[data-in]"); if (!t) return;
+      Indicators.set(key, { [t.dataset.in]: t.type === "checkbox" ? t.checked : t.value });
+      if (key === "nexus") paintTable();
+    });
+    $("indDlgOk").addEventListener("click", () => dlg.close());
+    $("indDlgCancel").addEventListener("click", () => { Indicators.set(key, before); if (key === "nexus") paintTable(); dlg.close(); });
+    $("indDlgDefaults").addEventListener("click", () => { Indicators.reset(key); paint(); if (key === "nexus") paintTable(); });
+    dlg.addEventListener("cancel", () => { Indicators.set(key, before); }); // Escape is Cancel
+    return { open };
+  })();
+  Indicators.onChange(() => { Legend.paint(); });
 
   return { show() { if (!chartObj) load(); }, get chart() { return chartObj; }, get tools() { return tools; }, get view() { return view; } };
 })();

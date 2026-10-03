@@ -93,17 +93,35 @@ test.describe("the chart", () => {
     await page.waitForFunction(() => ChartView.chart.coin === "ALGO" && ChartView.chart.bars.length > 50);
   });
 
-  test("the Nexus layers switch on and off and are remembered", async ({ page }) => {
+  test("every indicator has settings, can be removed and added back, and its settings are remembered", async ({ page }) => {
     await openChart(page);
-    await page.locator("#cvLayersBtn").click();
-    const swings = page.locator('[data-cvlayer="swings"]');
-    await expect(swings).toHaveAttribute("aria-pressed", "true");
-    await swings.click();
-    await expect(swings).toHaveAttribute("aria-pressed", "false");
-    expect(await page.evaluate(() => ChartView.chart.layers.swings)).toBe(false);
+    await page.waitForFunction(() => ChartView.chart.state.ready === "ALGO|15m");
+    // the Nexus settings: switch the swings off; the chart drops them at once and remembers it
+    const row = page.locator('#cvLegend .lg-row[data-lg="nexus"]');
+    await row.hover();
+    await row.locator('[data-lg-act="gear"]').click();
+    await expect(page.locator("#indDlg")).toBeVisible();
+    await expect(page.locator("#indDlgTitle")).toHaveText("Nexus Trading Indicator");
+    await page.locator("#ind-swings").uncheck();
+    expect(await page.evaluate(() => ChartView.chart.shown().swings)).toBe(false);
+    await page.locator("#indDlgOk").click();
     await page.reload();
-    await page.waitForFunction(() => typeof ChartView !== "undefined" && ChartView.chart);
-    expect(await page.evaluate(() => ChartView.chart.layers.swings)).toBe(false);
+    await page.waitForFunction(() => typeof ChartView !== "undefined" && ChartView.chart && ChartView.chart.state.ready === "ALGO|15m");
+    expect(await page.evaluate(() => ChartView.chart.shown().swings)).toBe(false);
+    // Liquidity Swings: change the pivot lookback, Cancel puts it back
+    const lq = page.locator('#cvLegend .lg-row[data-lg="liquidity"]');
+    await lq.hover(); await lq.locator('[data-lg-act="gear"]').click();
+    await page.locator("#ind-length").fill("20"); await page.locator("#ind-length").press("Tab");
+    expect(await page.evaluate(() => Indicators.values("liquidity").length)).toBe(20);
+    await page.locator("#indDlgCancel").click();
+    expect(await page.evaluate(() => Indicators.values("liquidity").length)).toBe(14);
+    // remove Volume from the legend, add it back from the Indicators menu
+    const vol = page.locator('#cvLegend .lg-row[data-lg="volume"]');
+    await vol.hover(); await vol.locator('[data-lg-act="remove"]').click();
+    await expect(page.locator('#cvLegend .lg-row[data-lg="volume"]')).toHaveCount(0);
+    await page.locator("#cvLayersBtn").click();
+    await page.locator('#cvLayersPanel [data-ind="volume"]').click();
+    await expect(page.locator('#cvLegend .lg-row[data-lg="volume"]')).toHaveCount(1);
   });
 });
 

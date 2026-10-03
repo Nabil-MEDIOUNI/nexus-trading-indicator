@@ -14,7 +14,7 @@
   else root.NexusLiquidity = factory();
 })(typeof self !== "undefined" ? self : this, function () {
   // the trader's inputs on TradingView (read through the MCP on 2026-10-03)
-  const SETTINGS = { length: 14, area: "Wick Extremity", filter: "Count", filterValue: 0, showTop: true, showBtm: true, top: "#f7525f", topArea: "rgba(247,82,95,0.5)", btm: "#22ab94", btmArea: "rgba(34,171,148,0.5)", limit: 500 };
+  const SETTINGS = { length: 14, area: "Wick Extremity", filter: "Count", filterValue: 0, showTop: true, showBtm: true, top: "#f7525f", topArea: "rgba(247,82,95,0.5)", topZone: "rgba(247,82,95,0.2)", btm: "#22ab94", btmArea: "rgba(34,171,148,0.5)", btmZone: "rgba(34,171,148,0.2)", limit: 500 };
 
   // ta.pivothigh / ta.pivotlow(length, length): the centre bar against `length` bars each side; an equal value on the left still
   // makes a pivot, on the right it does not
@@ -100,7 +100,7 @@
       zones: keep(zones, st.limit - 2).map(T),
       levels: keep(levels, st.limit).filter((l) => l.color).map(T),
       labels: keep(labels, st.limit).map((l) => ({ t: timeAt(l.x), y: l.y, text: l.text, color: l.color, above: l.above })),
-      areas: sides.filter((S) => S.area).map((S) => Object.assign(T(S.area), { color: S.high ? "rgba(247,82,95,0.2)" : "rgba(34,171,148,0.2)" })),
+      areas: sides.filter((S) => S.area).map((S) => Object.assign(T(S.area), { color: S.high ? st.topZone : st.btmZone })), // color.new(area, 80)
     };
   }
 
