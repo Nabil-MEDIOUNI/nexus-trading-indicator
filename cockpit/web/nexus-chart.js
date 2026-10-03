@@ -170,14 +170,23 @@
     // 2026-10-03: the EMA of the map started 3 candles early and every drawing sat 3 candles left of its candle).
     const base = () => { const i = chart.timeScale().timeToIndex(Math.floor(state.bars[0].time / 1000), false); return i == null ? 0 : i; };
     // time (ms) -> x coordinate, through the slot (fractions between candles, beyond the last candle too)
+    // a slot (fractions too) -> x. The library's logicalToCoordinate answers 0 for a fraction of a slot (found 2026-10-03: a point
+    // drawn on 15m fell between two 1H candles and every drawing collapsed to the left edge), so fractions are interpolated
+    // between the two whole slots around them.
+    const slotX = (L) => {
+      const ts = chart.timeScale(), i = Math.floor(L), f = L - i, a = ts.logicalToCoordinate(i);
+      if (a == null || f === 0) return a;
+      const z = ts.logicalToCoordinate(i + 1);
+      return z == null ? a : a + f * (z - a);
+    };
     self.xOf = (t) => {
       const b = state.bars; if (!b.length) return null;
       const ms = TF_MS[state.tf], o = base();
       let lo = 0, hi = b.length - 1;
-      if (t <= b[0].time) return chart.timeScale().logicalToCoordinate(o + (t - b[0].time) / ms);
-      if (t >= b[hi].time) return chart.timeScale().logicalToCoordinate(o + hi + (t - b[hi].time) / ms);
+      if (t <= b[0].time) return slotX(o + (t - b[0].time) / ms);
+      if (t >= b[hi].time) return slotX(o + hi + (t - b[hi].time) / ms);
       while (hi - lo > 1) { const m = (lo + hi) >> 1; if (b[m].time <= t) lo = m; else hi = m; }
-      return chart.timeScale().logicalToCoordinate(o + lo + (t - b[lo].time) / (b[hi].time - b[lo].time));
+      return slotX(o + lo + (t - b[lo].time) / (b[hi].time - b[lo].time));
     };
 
     // x coordinate -> time (ms), the inverse of xOf; and the candle that holds a moment (for the magnet)
@@ -215,6 +224,37 @@
       if (right >= b.length - 1) return { live: true, width: lr.to - lr.from };
       return { live: false, time: b[Math.max(0, Math.floor(right))].time, width: lr.to - lr.from };
     }
+    // Put the view back where the trader was: the same moment at the right edge and the same candle spacing, or the live edge.
+    // Always after render(): the EMA, volume and RSI series share the time axis with the candles, so the slots are only right
+    // once every series holds the new candles (positioning before that put the view days off, then a jump; found 2026-10-03).
+    // bars: the candles the view is placed on; called BEFORE they are set when they replace others (the library keeps the visible
+    // range across a data swap and applies a range set afterwards one frame late: set first, both land in the same frame)
+    function placeView(view, bars = state.bars, o0 = base()) {
+      const ts = chart.timeScale(), b = bars;
+      if (!b.length) return;
+      if (!view || view.live) { if (view) ts.setVisibleLogicalRange({ from: o0 + b.length - view.width + 10, to: o0 + b.length + 10 }); else ts.setVisibleLogicalRange({ from: o0 + b.length - 140, to: o0 + b.length + 10 }); return; }
+      let i = 0; for (let lo = 0, hi = b.length - 1; lo <= hi;) { const m = (lo + hi) >> 1; if (b[m].time <= view.time) { i = m; lo = m + 1; } else hi = m - 1; }
+      ts.setVisibleLogicalRange({ from: o0 + i - view.width, to: o0 + i });
+    }
+    // the other series (EMA, volume, RSI) emptied before new candles go in: the candles alone then define the time axis, so the
+    // slots are the candles' indexes at once and the view lands right in the same frame (no frame on the old slots)
+    function clearSeries() { emaFast.setData([]); emaSlow.setData([]); volume.setData([]); if (rsi) for (const x of rsi.all) x.setData([]); }
+    // merge newer candles quietly (the full answer after a quick paint, or after the page comes back), the view stays put
+    function mergeBars(more) {
+      const have = new Set(state.bars.map((x) => x.time)), add = more.filter((x) => !have.has(x.time));
+      if (!add.length) return false;
+      const view = viewNow(), merged = state.bars.concat(add).sort((a, z) => a.time - z.time);
+      placeView(view, merged, base());
+      setBars(merged, false);
+      render();
+      return true;
+    }
+    // the page came back (another tab, the computer woke up): the newest candles and the higher timeframes, nothing moves
+    self.refresh = async () => {
+      const b = state.bars, seq = state.seq; if (!b.length || rp.on) return;
+      const ms = TF_MS[state.tf], from = b[b.length - 1].time - 3 * ms;
+      try { const { bars } = await fetchCandles(state.coin, state.tf, from, Date.now() + ms, !WS_TF[state.tf]); if (seq === state.seq) { mergeBars(bars); loadContext(); } } catch (e) { /* the next candle from the socket fills it */ }
+    };
     self.load = async (coin, tf, o = {}) => {
       if (rp.on) { clearInterval(rp.timer); rp.timer = 0; rp.on = false; rp.all = null; rp.ctxAll = null; if (opts.onReplay) opts.onReplay(self.replay.state()); } // a new coin or timeframe ends the replay
       const keep = o.keepView && state.tf && state.tf !== tf ? viewNow() : null; // a timeframe switch keeps the view
@@ -235,31 +275,23 @@
         const [{ bars }, ctx] = await Promise.all([fetchCandles(coin, tf, from, to, live && !WS_TF[tf], quick), fetchContext(coin, tf, from, quick)]);
         if (seq !== state.seq) return;
         state.ctx = ctx;
+        // the library shows new data at once but applies a new visible range one frame later: the chart is hidden for that frame
+        // and fades back in on the right view (no frame of the new candles in the old place)
+        el.style.transition = "none"; el.style.opacity = "0";
+        requestAnimationFrame(() => requestAnimationFrame(() => { el.style.transition = "opacity 120ms ease-out"; el.style.opacity = "1"; }));
+        clearSeries();
+        // the view first (in the new candles' slots: they start at 0 once the other series are empty), then the candles
+        if (!(o.around && !live)) placeView(keep && !keep.live && bars.length && keep.time >= bars[0].time ? keep : keep ? { live: true, width: keep.width } : null, bars, 0);
         setBars(bars, false);
         if (o.around && !live) self.scrollToTime(o.around);
-        else if (keep && !keep.live && bars.length && keep.time >= bars[0].time) {
-          let i = 0; for (let lo = 0, hi = bars.length - 1; lo <= hi;) { const m = (lo + hi) >> 1; if (bars[m].time <= keep.time) { i = m; lo = m + 1; } else hi = m - 1; }
-          const o0 = base(); chart.timeScale().setVisibleLogicalRange({ from: o0 + i - keep.width, to: o0 + i });
-        } else {
-          if (keep) chart.timeScale().setVisibleLogicalRange({ from: bars.length - keep.width + 10, to: bars.length + 10 }); // same spacing
-          chart.timeScale().scrollToRealTime();
-        }
         feed.setChart(live && WS_TF[tf] ? coin : null, WS_TF[tf] || "1m");
         feed.setWatch(live ? [coin] : []);
+        render(); // the drawings and the other series, on the candles' own slots
         status({ loading: false, text: bars.length ? "" : `No ${tf} candles for ${coin}.` });
-        render();
         state.ready = `${coin}|${tf}`;
         if (quick) loadContext(); // the forming higher-timeframe candles (the live leg), a moment later
         // the full answer (Kraken asked for what the stored history has not reached yet) merges in quietly
-        if (quick) fetchCandles(coin, tf, from, to, false).then(({ bars: full }) => {
-          if (seq !== state.seq || rp.on || !full.length) return;
-          const have = new Set(state.bars.map((x) => x.time)), add = full.filter((x) => !have.has(x.time));
-          if (!add.length) return;
-          const lr = chart.timeScale().getVisibleLogicalRange(), atEnd = lr && lr.to >= base() + state.bars.length - 2;
-          setBars(state.bars.concat(add).sort((a, z) => a.time - z.time), false);
-          if (atEnd) chart.timeScale().scrollToRealTime(); else if (lr) chart.timeScale().setVisibleLogicalRange(lr);
-          render();
-        }, () => {});
+        if (quick) fetchCandles(coin, tf, from, to, false).then(({ bars: full }) => { if (seq === state.seq && !rp.on && full.length) mergeBars(full); }, () => {});
       } catch (err) { if (seq === state.seq) status({ loading: false, error: true, text: err.message }); }
     };
     async function loadOlder() {
@@ -365,7 +397,7 @@
         if (c.time > last.time) setTimeout(loadContext, 1500); // a candle closed: the higher timeframes moved on too
         scheduleRender();
       },
-      onPrice() {}, onState(s) { status({ feed: s }); }, onResume() { self.load(state.coin, state.tf); }, poll() {},
+      onPrice() {}, onState(s) { status({ feed: s }); }, onResume() { self.refresh(); }, poll() {},
     });
 
     // ---- what is drawn

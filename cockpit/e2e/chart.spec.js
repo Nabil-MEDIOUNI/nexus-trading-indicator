@@ -421,6 +421,47 @@ test.describe("the drawing tools", () => {
     expect(await page.evaluate(() => ChartView.tools.list[2].style.width)).toBe(1);
   });
 
+  test("a drawing made on 15m sits on the same moment on every timeframe (points between candles included)", async ({ page }) => {
+    await openChart(page);
+    const b0 = await bar(page, -40), b1 = await bar(page, -20);
+    const a = await at(page, b0.time, b0.high), z = await at(page, b1.time, b1.low);
+    await page.locator('#dtBar [data-tool="rect"]').click();
+    await page.mouse.click(a.x, a.y); await page.mouse.click(z.x, z.y);
+    await page.waitForFunction(() => ChartView.tools.list.length === 1);
+    for (const tf of ["1h", "4h", "1d", "5m", "15m"]) {
+      await page.locator(`#cvTfs [data-tf="${tf}"]`).click();
+      await page.waitForFunction((t) => ChartView.chart.state.ready === "ALGO|" + t, tf);
+      const r = await page.evaluate(() => {
+        const c = ChartView.chart, ts = c.chart.timeScale(), d = ChartView.tools.list[0];
+        return d.points.map((q) => {
+          // between the two candles around the point, in proportion to its time
+          const b = c.bars; let i = 0; for (let k = 0; k < b.length; k++) if (b[k].time <= q.t) i = k;
+          const xa = ts.timeToCoordinate(Math.floor(b[i].time / 1000)), xb = b[i + 1] ? ts.timeToCoordinate(Math.floor(b[i + 1].time / 1000)) : null;
+          const want = xb == null || xa == null ? null : xa + ((q.t - b[i].time) / (b[i + 1].time - b[i].time)) * (xb - xa);
+          return { x: c.xOf(q.t), want };
+        });
+      });
+      for (const q of r) if (q.want != null) expect(Math.abs(q.x - q.want), `${tf}: x ${q.x} want ${q.want}`).toBeLessThan(0.5);
+    }
+  });
+
+  test("drawings stay with their coin: switching to another coin and back, and a reload, keep every one", async ({ app, page }) => {
+    await openChart(page);
+    const b0 = await bar(page, -40), b1 = await bar(page, -25), p0 = await at(page, b0.time, b0.high), p1 = await at(page, b1.time, b1.low);
+    await page.locator('#dtBar [data-tool="rect"]').click(); await page.mouse.click(p0.x, p0.y); await page.mouse.click(p1.x, p1.y);
+    await page.locator('#dtBar [data-tool="long"]').click(); await page.mouse.click(p1.x, p1.y);
+    await page.locator('#dtBar [data-tool="horzray"]').click(); await page.mouse.click(p0.x, p0.y + 20);
+    await page.waitForFunction(() => ChartView.tools.list.length === 3);
+    await page.locator("#cvSymBtn").click(); await page.keyboard.type("eth"); await page.keyboard.press("Enter");
+    await page.waitForFunction(() => ChartView.chart.coin === "ETH");
+    expect(await page.evaluate(() => ChartView.tools.list.length)).toBe(0); // ETH has its own
+    await page.locator("#cvSymBtn").click(); await page.keyboard.type("algo"); await page.keyboard.press("Enter");
+    await page.waitForFunction(() => ChartView.chart.coin === "ALGO" && ChartView.tools.list.length === 3);
+    await page.reload();
+    await page.waitForFunction(() => typeof ChartView !== "undefined" && ChartView.tools && ChartView.tools.list.length === 3);
+    expect((await (await fetch(app.url + "/api/drawings?coin=ALGO")).json()).drawings.length).toBe(3);
+  });
+
   test("a fib retracement has the trader's levels", async ({ page }) => {
     await openChart(page);
     const b0 = await bar(page, -40), b1 = await bar(page, -15);
