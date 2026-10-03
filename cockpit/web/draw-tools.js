@@ -49,6 +49,12 @@ const DrawTools = (function () {
   const NAMES = { cursor: "Cursor", horzray: "Horizontal ray", path: "Path", rect: "Rectangle", fib: "Fib retracement", long: "Long position", short: "Short position" };
   const MAGNET_PX = 10, HIT_PX = 6;
   const clone = (o) => JSON.parse(JSON.stringify(o));
+  // the trader's own default per tool ("Save as default" in the template menu, like TradingView), kept on this computer; the
+  // TradingView defaults above stay underneath ("Reset default")
+  const MINE_KEY = "nexusToolDefaults";
+  const mine = () => { try { return JSON.parse(localStorage.getItem(MINE_KEY) || "{}"); } catch (e) { return {}; } };
+  const defaultOf = (t) => clone(mine()[t] || DEFAULTS[t]);
+  const saveMine = (t, style) => { const m = mine(); if (style) m[t] = clone(style); else delete m[t]; try { localStorage.setItem(MINE_KEY, JSON.stringify(m)); } catch (e) { /* storage blocked */ } };
   const dashOf = (d) => (d === 1 ? [2, 3] : d === 2 ? [6, 4] : []);
 
   function attach(nc, ui) {
@@ -239,7 +245,7 @@ const DrawTools = (function () {
 
     // ---- creating, selecting, dragging
     function newDrawing(t, pt) {
-      const d = { id: `${t}-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 6)}`, tool: t, points: [pt], style: clone(DEFAULTS[t]), template: null };
+      const d = { id: `${t}-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 6)}`, tool: t, points: [pt], style: defaultOf(t), template: null };
       if (t === "long" || t === "short") {
         const r = pt.p * 0.01, up = t === "long" ? 1 : -1;
         d.points = [pt, { t: pt.t, p: pt.p - up * r }, { t: pt.t, p: pt.p + up * 1.5 * r }, { t: pt.t + 25 * nc.tfMs(), p: pt.p }]; // 1.5 R:R by default (the trader)
@@ -363,7 +369,7 @@ const DrawTools = (function () {
       m.hidden = false;
       m.innerHTML = `<span class="dt-name">${NAMES[d.tool]}</span>` +
         `<span class="dt-div" aria-hidden="true"></span>` +
-        (names.length ? `<label class="sr" for="dtTpl">Template</label><select id="dtTpl" data-tip="Template"><option value="">${d.template ? esc(d.template) : "Template"}</option><option value="__default">Default</option>${names.map((n) => `<option>${esc(n)}</option>`).join("")}</select>` : "") +
+        (names.length ? `<label class="sr" for="dtTpl">Template</label><select id="dtTpl" data-tip="Template"><option value="">${d.template ? esc(d.template) : "Template"}</option><option value="__default">Default</option>${names.map((n) => `<option>${esc(n)}</option>`).join("")}<option value="__save">Save as default</option><option value="__reset">Reset default</option></select>` : `<label class="sr" for="dtTpl">Template</label><select id="dtTpl" data-tip="Template"><option value="">Template</option><option value="__default">Default</option><option value="__save">Save as default</option><option value="__reset">Reset default</option></select>`) +
         (lk ? SWATCH("dtColor", "Line color", d.style[lk], "Line color") : "") +
         (d.style.fill !== undefined ? SWATCH("dtFill", "Fill color", d.style.fill, "Fill color") : "") +
         (d.style.width !== undefined ? `<label class="sr" for="dtWidth">Line width</label><select id="dtWidth" data-tip="Line width">${[1, 2, 3, 4].map((w) => `<option value="${w}"${w === d.style.width ? " selected" : ""}>${w}px</option>`).join("")}</select>` : "") +
@@ -382,7 +388,8 @@ const DrawTools = (function () {
       const d = selected; if (!d) return;
       const before = snapshot(), lk = lineKey(d);
       if (e.target.id === "dtTpl" && e.target.value) {
-        d.style = clone(e.target.value === "__default" ? DEFAULTS[d.tool] : TEMPLATES[d.tool][e.target.value]);
+        if (e.target.value === "__save" || e.target.value === "__reset") { saveMine(d.tool, e.target.value === "__save" ? d.style : null); paintMenu(); return; }
+        d.style = clone(e.target.value === "__default" ? defaultOf(d.tool) : TEMPLATES[d.tool][e.target.value]);
         d.template = e.target.value === "__default" ? null : e.target.value;
       }
       if (e.target.id === "dtColor" && lk) d.style[lk] = withAlpha(e.target.value, Math.max(alphaOf(d.style[lk]), lk === "border" && alphaOf(d.style[lk]) === 0 ? 1 : 0));
@@ -463,7 +470,7 @@ const DrawTools = (function () {
     $("dtDlgOk").addEventListener("click", () => ddClose(true));
     $("dtDlgCancel").addEventListener("click", () => ddClose(false));
     dlg.addEventListener("cancel", (e) => { e.preventDefault(); ddClose(false); });
-    $("dtDlgDefaults").addEventListener("click", () => { if (!dd) return; dd.style = clone(DEFAULTS[dd.tool]); dd.template = null; ddPaint(); redraw(); paintMenu(); });
+    $("dtDlgDefaults").addEventListener("click", () => { if (!dd) return; dd.style = defaultOf(dd.tool); dd.template = null; ddPaint(); redraw(); paintMenu(); });
     const toHex = (c) => { const m = /rgba?\((\d+),\s*(\d+),\s*(\d+)/.exec(c || ""); return m ? "#" + [m[1], m[2], m[3]].map((v) => (+v).toString(16).padStart(2, "0")).join("") : /^#[0-9a-f]{6}$/i.test(c || "") ? c : "#000000"; };
     const alphaOf = (c) => { const m = /rgba\([^)]*,\s*([\d.]+)\)/.exec(c || ""); return m ? +m[1] : 1; };
     const withAlpha = (hex, a) => `rgba(${parseInt(hex.slice(1, 3), 16)}, ${parseInt(hex.slice(3, 5), 16)}, ${parseInt(hex.slice(5, 7), 16)}, ${a})`;

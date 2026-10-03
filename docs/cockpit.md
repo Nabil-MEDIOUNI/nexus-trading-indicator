@@ -206,7 +206,7 @@ Legend: `[x]` done with date and evidence, `[~]` in progress, `[ ]` left. Who do
 - [x] 2026-10-03 Each tool compared with TradingView on the same candles: placement, handles, labels (fib levels and prices, the position tool's percent and R:R), line styles. List and close the differences.
 - [x] 2026-10-03 The settings panel of each tool as complete as the trader uses it (line style, width, extend left and right, text size and alignment, the position tool's risk fields in R only).
 - [x] 2026-10-03 TradingView's shortcuts for the tools (Alt+H and the like), copy and paste of a drawing, lock and hide.
-- [ ] Save the user's chosen defaults per tool (right now the TradingView defaults are built in).
+- [x] 2026-10-03 Save as default and Reset default per tool in the template menu (e2e); the TradingView defaults stay underneath.
 
 **Phase 5, New concepts** (Pine first, then the port, each with parity and cut tests)
 - [ ] FVG in `nexus.pine` (the trader's definition D19; confirmed, forming, per timeframe from 1min to M, drawn in the trader's FVG template style) and its port. `smc.pine` deleted 2026-10-03 on the trader's request (FVG, fib and order blocks to be designed better).

@@ -355,6 +355,20 @@ test.describe("the drawing tools", () => {
     await expect(page.locator('#dtBar [data-tool="horzray"]')).toHaveAttribute("aria-pressed", "true");
   });
 
+  test("Save as default makes the next drawing of that tool use the style, Reset default goes back", async ({ page }) => {
+    await openChart(page);
+    const box = await page.locator("#cvChart").boundingBox();
+    const ray = async (y) => { await page.locator('#dtBar [data-tool="horzray"]').click(); await page.mouse.click(box.x + 400, box.y + y); };
+    await ray(150);
+    await page.locator("#dtWidth").selectOption("3");
+    await page.locator("#dtTpl").selectOption("__save");
+    await ray(250);
+    expect(await page.evaluate(() => ChartView.tools.list[1].style.width)).toBe(3);
+    await page.locator("#dtTpl").selectOption("__reset");
+    await ray(350);
+    expect(await page.evaluate(() => ChartView.tools.list[2].style.width)).toBe(1);
+  });
+
   test("a fib retracement has the trader's levels", async ({ page }) => {
     await openChart(page);
     const b0 = await bar(page, -40), b1 = await bar(page, -15);
