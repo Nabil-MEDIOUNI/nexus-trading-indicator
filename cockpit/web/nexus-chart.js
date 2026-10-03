@@ -305,13 +305,30 @@
       // RSI(14) in its own pane, TradingView's built-in RSI
       if (on.rsi) {
         if (!rsi) {
-          rsi = chart.addSeries(LWC.LineSeries, { color: "#7E57C2", lineWidth: 1, priceLineVisible: false, lastValueVisible: true, crosshairMarkerVisible: false, priceFormat: { type: "price", precision: 2, minMove: 0.01 } }, 1);
-          for (const [v, c] of [[70, "#787B86"], [50, "#787B86"], [30, "#787B86"]]) rsi.createPriceLine({ price: v, color: c, lineWidth: 1, lineStyle: LWC.LineStyle.Dashed, axisLabelVisible: false });
+          // TradingView's built-in RSI (indicator/rsi.pine): the line #7E57C2, bands 70 and 30 (#787B86, the middle one at half),
+          // the purple background between them, green above 70 and red below 30 as gradients, and the RSI-based SMA 14 in yellow
+          const P = 1, fmt = { type: "price", precision: 2, minMove: 0.01 };
+          const ob = chart.addSeries(LWC.BaselineSeries, { baseValue: { type: "price", price: 70 }, topLineColor: "rgba(0,0,0,0)", bottomLineColor: "rgba(0,0,0,0)", topFillColor1: "rgba(76,175,80,0.55)", topFillColor2: "rgba(76,175,80,0.05)", bottomFillColor1: "rgba(0,0,0,0)", bottomFillColor2: "rgba(0,0,0,0)", lineWidth: 1, priceLineVisible: false, lastValueVisible: false, crosshairMarkerVisible: false, priceFormat: fmt }, P);
+          const os = chart.addSeries(LWC.BaselineSeries, { baseValue: { type: "price", price: 30 }, topLineColor: "rgba(0,0,0,0)", bottomLineColor: "rgba(0,0,0,0)", topFillColor1: "rgba(0,0,0,0)", topFillColor2: "rgba(0,0,0,0)", bottomFillColor1: "rgba(242,54,69,0.05)", bottomFillColor2: "rgba(242,54,69,0.55)", lineWidth: 1, priceLineVisible: false, lastValueVisible: false, crosshairMarkerVisible: false, priceFormat: fmt }, P);
+          const line = chart.addSeries(LWC.LineSeries, { color: "#7E57C2", lineWidth: 1, priceLineVisible: false, lastValueVisible: true, crosshairMarkerVisible: false, priceFormat: fmt }, P);
+          const ma = chart.addSeries(LWC.LineSeries, { color: "#FFEB3B", lineWidth: 1, priceLineVisible: false, lastValueVisible: true, crosshairMarkerVisible: false, priceFormat: fmt }, P);
+          line.createPriceLine({ price: 70, color: "#787B86", lineWidth: 1, lineStyle: LWC.LineStyle.Dashed, axisLabelVisible: false });
+          line.createPriceLine({ price: 50, color: "rgba(120,123,134,0.5)", lineWidth: 1, lineStyle: LWC.LineStyle.Dashed, axisLabelVisible: false });
+          line.createPriceLine({ price: 30, color: "#787B86", lineWidth: 1, lineStyle: LWC.LineStyle.Dashed, axisLabelVisible: false });
+          const band = { _v: { renderer: () => ({ draw: (t) => t.useMediaCoordinateSpace(({ context: ctx, mediaSize }) => { const a = line.priceToCoordinate(70), z = line.priceToCoordinate(30); if (a == null || z == null) return; ctx.fillStyle = "rgba(126,87,194,0.1)"; ctx.fillRect(0, Math.min(a, z), mediaSize.width, Math.abs(z - a)); }) }), zOrder: () => "bottom" }, paneViews() { return [this._v]; }, updateAllViews() {} };
+          line.attachPrimitive(band);
+          rsi = { line, ma, ob, os, all: [ob, os, line, ma] };
           const panes = chart.panes(); if (panes[1]) panes[1].setHeight(Math.round(el.clientHeight * 0.22));
         }
-        const r = NexusMarket.rsiSeries(b, 14);
-        rsi.setData(b.map((x, k) => (r[k] == null ? null : { time: Math.floor(x.time / 1000), value: r[k] })).filter(Boolean));
-      } else if (rsi) { chart.removeSeries(rsi); rsi = null; }
+        const r = NexusMarket.rsiSeries(b, 14), pts = [], mas = [];
+        for (let k = 0; k < b.length; k++) {
+          if (r[k] == null) continue;
+          const time = Math.floor(b[k].time / 1000);
+          pts.push({ time, value: r[k] });
+          if (pts.length >= 14) { let sum = 0; for (let q = pts.length - 14; q < pts.length; q++) sum += pts[q].value; mas.push({ time, value: sum / 14 }); }
+        }
+        rsi.line.setData(pts); rsi.ob.setData(pts); rsi.os.setData(pts); rsi.ma.setData(mas);
+      } else if (rsi) { for (const x of rsi.all) chart.removeSeries(x); rsi = null; }
       // a journal trade: entry, stop and take profit from its candle to the right edge
       if (state.trade) {
         const tr = state.trade;
