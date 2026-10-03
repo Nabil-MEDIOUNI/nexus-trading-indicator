@@ -128,6 +128,27 @@ test.describe("the drawing tools", () => {
     expect((await fetch(app.url + "/api/drawings?coin=BTC").then((r) => r.json())).drawings).toEqual([]); // drawings belong to their coin
   });
 
+  test("a right click ends the path like TradingView: the path is kept and the cursor is back", async ({ app, page }) => {
+    await openChart(page);
+    const b0 = await bar(page, -40), b1 = await bar(page, -30), b2 = await bar(page, -20);
+    const p0 = await at(page, b0.time, b0.high), p1 = await at(page, b1.time, b1.low), p2 = await at(page, b2.time, b2.high);
+    await page.locator('#dtBar [data-tool="path"]').click();
+    await page.mouse.click(p0.x, p0.y); await page.mouse.click(p1.x, p1.y); await page.mouse.click(p2.x, p2.y);
+    await page.mouse.click(p2.x + 40, p2.y + 20, { button: "right" });
+    await page.waitForFunction(() => ChartView.tools.list.length === 1);
+    expect(await page.evaluate(() => ChartView.tools.list[0].points.length)).toBe(3);
+    await expect(page.locator('#dtBar [data-tool="cursor"]')).toHaveAttribute("aria-pressed", "true");
+    // a right click with a tool picked and nothing drawn yet only drops the tool
+    await page.locator('#dtBar [data-tool="rect"]').click();
+    await page.mouse.click(p1.x, p1.y, { button: "right" });
+    await expect(page.locator('#dtBar [data-tool="cursor"]')).toHaveAttribute("aria-pressed", "true");
+    expect(await page.evaluate(() => ChartView.tools.list.length)).toBe(1);
+    // a reload at once (before the delayed save) keeps the drawing: the waiting change is sent when the page closes
+    await page.reload();
+    await page.waitForFunction(() => typeof ChartView !== "undefined" && ChartView.tools && ChartView.tools.list.length === 1);
+    expect((await (await fetch(app.url + "/api/drawings?coin=ALGO")).json()).drawings.length).toBe(1);
+  });
+
   test("a horizontal ray is one click, and a template restyles the selected rectangle", async ({ page }) => {
     await openChart(page);
     const b = await bar(page, -30), p = await at(page, b.time, (b.high + b.low) / 2);

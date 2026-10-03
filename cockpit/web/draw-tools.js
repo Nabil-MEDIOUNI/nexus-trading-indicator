@@ -49,15 +49,29 @@ const DrawTools = (function () {
     const commit = (before) => { undo.push(before); if (undo.length > 100) undo.shift(); redo.length = 0; save(); redraw(); };
 
     // ---- persistence
-    let saveTimer = 0;
+    // Saved on the server per coin, a moment after each change; a change still waiting is sent when the page closes (a refresh
+    // never loses it). Nothing is saved for a coin whose drawings did not load: an empty list must never overwrite them.
+    let saveTimer = 0, pending = null, loaded = false;
+    const send = (body, keepalive) => fetch("/api/drawings", { method: "POST", headers: { "Content-Type": "application/json" }, body, keepalive }).catch(() => {});
     function save() {
+      if (!loaded) return;
       clearTimeout(saveTimer);
-      const c = coin, body = JSON.stringify({ coin: c, drawings: list });
-      saveTimer = setTimeout(() => fetch("/api/drawings", { method: "POST", headers: { "Content-Type": "application/json" }, body }).catch(() => {}), 300);
+      pending = JSON.stringify({ coin, drawings: list });
+      saveTimer = setTimeout(flush, 300);
     }
+    function flush(keepalive) { clearTimeout(saveTimer); if (pending) { const body = pending; pending = null; send(body, !!keepalive); } }
+    window.addEventListener("pagehide", () => flush(true));
+    document.addEventListener("visibilitychange", () => { if (document.visibilityState === "hidden") flush(true); });
     async function setCoin(c) {
-      coin = c; selected = null; draft = null; undo.length = 0; redo.length = 0;
-      try { list = (await (await fetch(`/api/drawings?coin=${c}`, { cache: "no-store" })).json()).drawings || []; } catch (e) { list = []; }
+      flush(); // the previous coin's last change first
+      coin = c; selected = null; draft = null; undo.length = 0; redo.length = 0; loaded = false; list = [];
+      try {
+        const res = await fetch(`/api/drawings?coin=${c}`, { cache: "no-store" });
+        if (!res.ok) throw new Error(String(res.status));
+        const got = (await res.json()).drawings || [];
+        if (coin !== c) return;
+        list = got; loaded = true;
+      } catch (e) { if (coin === c) setTimeout(() => { if (coin === c && !loaded) setCoin(c); }, 3000); } // try again; never save over them
       redraw(); paintMenu();
     }
 
@@ -220,6 +234,13 @@ const DrawTools = (function () {
       const before = drag.before; drag = null; block(false);
       try { el.releasePointerCapture(e.pointerId); } catch (err) { /* already released */ }
       if (moved) commit(before);
+    }, true);
+    // right click, like TradingView: ends the tool in use and goes back to the cursor (a path of two points or more is kept)
+    el.addEventListener("contextmenu", (e) => {
+      if (tool === "cursor" && !draft) return;
+      e.preventDefault(); e.stopPropagation();
+      if (draft && draft.tool === "path" && draft.points.length >= 2) finishDraft();
+      else { draft = null; block(false); select("cursor"); redraw(); }
     }, true);
     el.addEventListener("dblclick", (e) => { if (draft && draft.tool === "path") { e.preventDefault(); e.stopPropagation(); finishDraft(); } }, true);
     function finishDraft() {
