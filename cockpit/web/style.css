@@ -1187,13 +1187,21 @@ tr.is-forming td { background: linear-gradient(90deg, rgba(201, 138, 0, .07), tr
 .dt-bar button[aria-pressed="true"] { background: #e3effd; color: #2962ff; }
 .dt-bar button:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
 .dt-sep { height: 1px; background: var(--line); margin: 2px 4px; }
-.dt-menu { position: absolute; left: 50%; top: 8px; transform: translateX(-50%); z-index: 4; display: flex; align-items: center; gap: 8px; padding: 4px 8px; background: #fff; border: 1px solid var(--line); border-radius: 6px; box-shadow: 0 1px 4px rgba(0,0,0,.08); font-size: var(--text-xs); }
+.dt-menu { position: absolute; left: 50%; top: 8px; transform: translateX(-50%); z-index: 5; display: flex; align-items: center; gap: 4px; padding: 4px 6px; background: #fff; border: 1px solid #e0e3eb; border-radius: 6px; box-shadow: 0 2px 8px rgba(19,23,34,.15); font: 13px var(--font); color: #131722; white-space: nowrap; }
 .dt-menu[hidden] { display: none; }
-.dt-menu select, .dt-menu input[type="text"] { font: inherit; padding: 2px 4px; border: 1px solid var(--line); border-radius: 4px; }
-.dt-menu input[type="color"] { width: 24px; height: 20px; padding: 0; border: 0; background: none; }
-.dt-menu .dt-col { display: inline-flex; align-items: center; gap: 4px; color: var(--ink2); }
-.dt-menu .dt-name { font-weight: 600; }
-.dt-menu .btn { min-height: 26px; padding: 0 8px; }
+.dt-menu .dt-name { font-weight: 600; padding: 0 6px; }
+.dt-menu .dt-div { width: 1px; height: 22px; background: #e0e3eb; margin: 0 2px; }
+.dt-menu select, .dt-menu input[type="text"] { height: 28px; box-sizing: border-box; font: inherit; color: inherit; padding: 0 22px 0 8px; border: 1px solid transparent; border-radius: 4px; background-color: transparent; background-position: right 6px center; }
+.dt-menu input[type="text"] { padding: 0 8px; border-color: #e0e3eb; width: 96px; }
+.dt-menu select:hover, .dt-menu input[type="text"]:hover { background-color: #f0f3fa; }
+.dt-menu select:focus-visible, .dt-menu input:focus-visible { outline: 2px solid var(--accent); outline-offset: -1px; }
+.dt-menu .dt-sw { position: relative; width: 28px; height: 28px; display: inline-grid; place-items: center; border-radius: 4px; cursor: pointer; }
+.dt-menu .dt-sw:hover { background: #f0f3fa; }
+.dt-menu .dt-sw input { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; cursor: pointer; border: 0; padding: 0; }
+.dt-menu .dt-sw-c { width: 16px; height: 16px; border-radius: 3px; box-shadow: inset 0 0 0 1px rgba(19,23,34,.25); pointer-events: none; }
+.dt-menu .dt-icon { width: 28px; height: 28px; display: inline-grid; place-items: center; border: 0; border-radius: 4px; background: none; color: #131722; cursor: pointer; padding: 0; }
+.dt-menu .dt-icon:hover { background: #fde8ea; color: #f23645; }
+.dt-menu .dt-icon svg { width: 18px; height: 18px; }
 
 /* the Chart tab fills the window like TradingView: full width, the chart down to the bottom edge, no footer */
 body.chart-mode main > .wrap { max-width: none; padding-left: 8px; padding-right: 8px; }

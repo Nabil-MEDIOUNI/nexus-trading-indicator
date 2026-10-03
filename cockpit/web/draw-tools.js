@@ -198,7 +198,7 @@ const DrawTools = (function () {
         e.preventDefault(); e.stopPropagation();
         if (!draft) {
           draft = newDrawing(tool, pt);
-          if (POINTS[tool] === 1) { const before = snapshot(); list.push(draft); selected = draft; draft = null; commit(before); select("cursor"); }
+          if (POINTS[tool] === 1) { const before = snapshot(); list.push(draft); selected = draft; draft = null; commit(before); select("cursor"); paintMenu(); }
           else block(true);
         } else {
           draft.points.push(pt);
@@ -248,7 +248,7 @@ const DrawTools = (function () {
       const ok = draft.tool === "path" ? draft.points.length >= 2 : draft.points.length >= POINTS[draft.tool];
       const before = snapshot();
       if (ok) { list.push(draft); selected = draft; }
-      draft = null; block(false); if (ok) commit(before); select("cursor"); redraw();
+      draft = null; block(false); if (ok) commit(before); select("cursor"); paintMenu(); redraw();
     }
     document.addEventListener("keydown", (e) => {
       if ($("chartTab").hidden || (e.target && e.target.closest && e.target.closest("input, textarea, select"))) return;
@@ -277,33 +277,44 @@ const DrawTools = (function () {
       else if (b.dataset.act === "undo") doUndo();
       else if (b.dataset.act === "redo") doRedo();
     });
+    // The floating toolbar of the selected drawing, like TradingView's: template, line color, fill, line width, line style,
+    // text and delete, each a compact control with its tooltip. It shows as soon as a drawing is made or selected.
+    const lineKey = (d) => (d.style.color !== undefined ? "color" : d.style.border !== undefined ? "border" : d.style.line !== undefined ? "line" : null);
+    const SWATCH = (id, label, color, tip) => `<label class="dt-sw" data-tip="${tip}"><span class="sr">${label}</span><input type="color" id="${id}" value="${toHex(color)}"><span class="dt-sw-c" style="background:${color}"></span></label>`;
     function paintMenu() {
       const m = ui.menu;
       if (!selected) { m.hidden = true; m.innerHTML = ""; return; }
-      const d = selected, names = Object.keys(TEMPLATES[d.tool] || {});
+      const d = selected, names = Object.keys(TEMPLATES[d.tool] || {}), lk = lineKey(d);
       m.hidden = false;
-      m.innerHTML = `<span class="dt-name">${NAMES[d.tool]}${d.template ? `: ${esc(d.template)}` : ""}</span>` +
-        (names.length ? `<label class="sr" for="dtTpl">Template</label><select id="dtTpl"><option value="">Template…</option><option value="__default">Default</option>${names.map((n) => `<option>${esc(n)}</option>`).join("")}</select>` : "") +
-        (d.style.color !== undefined ? `<label class="dt-col">Color<input type="color" id="dtColor" value="${toHex(d.style.color)}"></label>` : "") +
-        (d.style.fill !== undefined ? `<label class="dt-col">Fill<input type="color" id="dtFill" value="${toHex(d.style.fill)}"></label>` : "") +
-        (d.style.width !== undefined ? `<label class="dt-col">Width<select id="dtWidth">${[1, 2, 3, 4].map((w) => `<option${w === d.style.width ? " selected" : ""}>${w}</option>`).join("")}</select></label>` : "") +
-        (d.style.text !== undefined ? `<label class="dt-col">Text<input type="text" id="dtText" value="${esc(d.style.text || "")}" size="10"></label>` : "") +
-        `<button type="button" class="btn danger" id="dtDel">Delete</button>`;
+      m.innerHTML = `<span class="dt-name">${NAMES[d.tool]}</span>` +
+        `<span class="dt-div" aria-hidden="true"></span>` +
+        (names.length ? `<label class="sr" for="dtTpl">Template</label><select id="dtTpl" data-tip="Template"><option value="">${d.template ? esc(d.template) : "Template"}</option><option value="__default">Default</option>${names.map((n) => `<option>${esc(n)}</option>`).join("")}</select>` : "") +
+        (lk ? SWATCH("dtColor", "Line color", d.style[lk], "Line color") : "") +
+        (d.style.fill !== undefined ? SWATCH("dtFill", "Fill color", d.style.fill, "Fill color") : "") +
+        (d.style.width !== undefined ? `<label class="sr" for="dtWidth">Line width</label><select id="dtWidth" data-tip="Line width">${[1, 2, 3, 4].map((w) => `<option value="${w}"${w === d.style.width ? " selected" : ""}>${w}px</option>`).join("")}</select>` : "") +
+        (d.style.dash !== undefined ? `<label class="sr" for="dtDash">Line style</label><select id="dtDash" data-tip="Line style">${[["0", "Solid"], ["2", "Dashed"], ["1", "Dotted"]].map(([v, n]) => `<option value="${v}"${+v === d.style.dash ? " selected" : ""}>${n}</option>`).join("")}</select>` : "") +
+        (d.style.text !== undefined ? `<label class="sr" for="dtText">Text</label><input type="text" id="dtText" value="${esc(d.style.text || "")}" placeholder="Text" size="8">` : "") +
+        `<span class="dt-div" aria-hidden="true"></span>` +
+        `<button type="button" class="dt-icon" id="dtDel" aria-label="Delete" data-tip="Delete"><svg viewBox="0 0 18 18" aria-hidden="true"><path d="M3.5 5h11M7 5V3.5h4V5M5 5l.8 9.5h6.4L13 5" fill="none" stroke="currentColor" stroke-width="1.2"/></svg></button>`;
     }
+    ui.menu.addEventListener("input", (e) => { // the swatch follows the color as it is picked
+      if (e.target.type === "color") { const c = e.target.parentElement.querySelector(".dt-sw-c"); if (c) c.style.background = e.target.value; }
+    });
     ui.menu.addEventListener("change", (e) => {
       const d = selected; if (!d) return;
-      const before = snapshot();
+      const before = snapshot(), lk = lineKey(d);
       if (e.target.id === "dtTpl" && e.target.value) {
         d.style = clone(e.target.value === "__default" ? DEFAULTS[d.tool] : TEMPLATES[d.tool][e.target.value]);
         d.template = e.target.value === "__default" ? null : e.target.value;
       }
-      if (e.target.id === "dtColor") d.style.color = e.target.value;
+      if (e.target.id === "dtColor" && lk) d.style[lk] = withAlpha(e.target.value, Math.max(alphaOf(d.style[lk]), lk === "border" && alphaOf(d.style[lk]) === 0 ? 1 : 0));
       if (e.target.id === "dtFill") d.style.fill = withAlpha(e.target.value, alphaOf(d.style.fill));
       if (e.target.id === "dtWidth") d.style.width = +e.target.value;
+      if (e.target.id === "dtDash") d.style.dash = +e.target.value;
       if (e.target.id === "dtText") d.style.text = e.target.value;
       commit(before); paintMenu();
     });
-    ui.menu.addEventListener("click", (e) => { if (e.target.id === "dtDel" && selected) remove(selected); });
+    ui.menu.addEventListener("click", (e) => { if (e.target.closest("#dtDel") && selected) remove(selected); });
     const toHex = (c) => { const m = /rgba?\((\d+),\s*(\d+),\s*(\d+)/.exec(c || ""); return m ? "#" + [m[1], m[2], m[3]].map((v) => (+v).toString(16).padStart(2, "0")).join("") : /^#[0-9a-f]{6}$/i.test(c || "") ? c : "#000000"; };
     const alphaOf = (c) => { const m = /rgba\([^)]*,\s*([\d.]+)\)/.exec(c || ""); return m ? +m[1] : 1; };
     const withAlpha = (hex, a) => `rgba(${parseInt(hex.slice(1, 3), 16)}, ${parseInt(hex.slice(3, 5), 16)}, ${parseInt(hex.slice(5, 7), 16)}, ${a})`;
