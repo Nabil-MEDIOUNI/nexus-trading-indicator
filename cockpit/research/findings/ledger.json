@@ -352,6 +352,18 @@
       "srClear",
       "liqSwingTaken",
       "zones2plus"
-    ]
+    ],
+    "results": {
+      "comparisons": 122,
+      "helps": {
+        "A-5m": [],
+        "A-15m": [],
+        "B-5m": [],
+        "B-15m": [],
+        "C-5m": [],
+        "C-15m": []
+      }
+    },
+    "ranAt": "2026-10-03T21:14:37.808Z"
   }
 ]
