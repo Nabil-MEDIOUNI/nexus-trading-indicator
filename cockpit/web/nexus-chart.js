@@ -129,6 +129,29 @@
     const self = { chart, series, get layers() { return layers; }, get bars() { return state.bars; }, get coin() { return state.coin; }, get tf() { return state.tf; }, state };
     const drawings = new Drawings(self);
     series.attachPrimitive(drawings);
+    // The countdown to the candle close under the last price on the price scale, like TradingView (mm:ss, hh:mm:ss from an hour,
+    // days for the week and the month), in the color of the newest candle; updated every second.
+    const countdown = {
+      _views: [{
+        coordinate: () => { const b = state.bars[state.bars.length - 1]; const y = b ? series.priceToCoordinate(b.close) : null; return y == null ? -100 : y + 17; },
+        text: () => {
+          const b = state.bars[state.bars.length - 1], ms = TF_MS[state.tf]; if (!b || !ms) return "";
+          const end = state.tf === "1M" ? Date.UTC(new Date(b.time).getUTCFullYear(), new Date(b.time).getUTCMonth() + 1, 1) : b.time + ms; // a month ends on the 1st
+          let left = Math.max(0, Math.round((end - Date.now()) / 1000));
+          const d = Math.floor(left / 86400); left -= d * 86400;
+          const h = Math.floor(left / 3600), m = Math.floor((left % 3600) / 60), sec = left % 60, two = (x) => String(x).padStart(2, "0");
+          return d ? `${d}d ${two(h)}:${two(m)}` : h ? `${two(h)}:${two(m)}:${two(sec)}` : `${two(m)}:${two(sec)}`;
+        },
+        textColor: () => "#ffffff",
+        backColor: () => { const b = state.bars[state.bars.length - 1]; return b && b.close < b.open ? THEME.down : THEME.up; },
+        visible: () => { const b = state.bars[state.bars.length - 1], ms = TF_MS[state.tf]; return !!b && !!ms && b.time + ms > Date.now() && !state.until; },
+        tickVisible: () => false,
+      }],
+      attached(p) { this.p = p; this.timer = setInterval(() => this.p && this.p.requestUpdate(), 1000); },
+      detached() { clearInterval(this.timer); this.p = null; },
+      updateAllViews() {}, priceAxisViews() { return this._views; },
+    };
+    series.attachPrimitive(countdown);
     const status = (s) => opts.onStatus && opts.onStatus(s);
 
     // The library numbers the slots of its time axis itself (every series adds its points to it), so the slot of the first candle
