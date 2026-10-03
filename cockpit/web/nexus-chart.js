@@ -245,7 +245,15 @@
     function mergeBars(more) {
       const have = new Set(state.bars.map((x) => x.time)), add = more.filter((x) => !have.has(x.time));
       if (!add.length) return false;
-      const view = viewNow(), merged = state.bars.concat(add).sort((a, z) => a.time - z.time);
+      const view = viewNow(), last = state.bars[state.bars.length - 1].time, merged = state.bars.concat(add).sort((a, z) => a.time - z.time);
+      if (add.every((x) => x.time > last)) {
+        // only newer candles: every slot on screen stays where it is, so the view is not touched (no frame where a click lands on
+        // the wrong candle); at the live edge it follows the new candles, like TradingView
+        const lr = chart.timeScale().getVisibleLogicalRange();
+        setBars(merged, false); render();
+        if (view && view.live && lr) chart.timeScale().setVisibleLogicalRange({ from: lr.from + add.length, to: lr.to + add.length });
+        return true;
+      }
       placeView(view, merged, base());
       setBars(merged, false);
       render();
