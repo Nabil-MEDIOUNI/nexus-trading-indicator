@@ -8,9 +8,15 @@ Write in plain English. Never use an em dash. Use Berlin time when giving clock 
 
 On 2026-09-28 every strategy and every setup detector was removed. Outside feedback said no result could be trusted yet (no honest timing, no leak test, no real concepts to enter on, rules tuned on the data they were judged on, no random baseline). The Cockpit is being rebuilt as a foundation: a chart that feels like TradingView and one market map of trading concepts, exact against TradingView, each stamped with the moment it became known, and each measured against random price levels. Strategies come back later, built on proven parts, with their rules written before any test.
 
-**Read `docs/cockpit.md` section 0 before any work.** It holds the design, the decision log (D1 to D21, with the reasons), the phases 0 to 7 and the concept findings. The old strategy system is in the git tag `archive/strategies-2026-09-28` (submodule and parent); do not rebuild any of it unless the trader asks.
+**Read `docs/cockpit.md` section 0 before any work.** It holds the design, the decision log (D1 to D26, with the reasons), the phases 0 to 7, the plan with its status (0.8) and the concept findings. The old strategy system is in the git tag `archive/strategies-2026-09-28` (submodule and parent); do not rebuild any of it unless the trader asks.
 
-Phase 0 (cleanup) is done. Next is phase 1: Kraken-only candles back to each coin's listing, built from Kraken's published 1m archives plus the trades API for the gap, verified against Kraken's own and TradingView's candles.
+## How the work is orchestrated (read this, then the plan)
+
+1. **Load the `orchestrate` skill first** (`.agents/skills/orchestrate/SKILL.md` in the parent folder, linked into `.claude/skills/`). It is the rulebook for who does what and how tokens are spent.
+2. **Read the plan:** `docs/cockpit.md` section **0.8 Plan and status**. It has a Handoff block (what is running, what is next), every phase with `[x]` done, `[~]` in progress and `[ ]` left, each with date and evidence. Work the first unchecked item of the current phase. Anything not in the plan goes into the plan first.
+3. **Update the plan as you go and before you stop**, even when stopped early: tick items with date and evidence, add newly found work, rewrite the Handoff block. Decisions go to the decision log (0.3). A session that leaves the plan stale is unfinished.
+4. **Models:** Opus 5.5 brainstorms, designs, debugs hard problems and reviews a finished phase (use the `Agent` tool with `model: "opus"`, a short self-contained brief, one decision memo of at most 300 words back). Sonnet 5.5 builds: code, tests, tools, browser checks, docs, commits. Two failed fixes of one problem means escalate to Opus with the evidence, no third guess. Opus does not reopen logged decisions; Sonnet does not override them.
+5. **Done means verified against TradingView** (parity with MCP captures, cut test, warm-up test, pixels in a real browser, speed measured), and a visual bug is fixed only when a test fails without the fix and passes with it.
 
 ## Repo layout
 
@@ -22,10 +28,10 @@ This file lives in the `nexus-trading-indicator/` git submodule. Everything proj
 | `indicator/smc.pine`, `liquidity.pine`, `sp-rs.pine` | To be retired in phase 5: the FVG (D9, D19) and S/R channels (D18) move into `nexus.pine`; liquidity is built on Nexus swings (D12). |
 | `indicator/rsi.pine` | TradingView's built-in RSI, the reference for the RSI pane (D16). |
 | `indicator/validate.sh` | Run after every Pine edit: `npm run validate:pine` (v6 files only). |
-| `cockpit/engine/` | Pure logic: `market.js` (structure, EMA, sessions, RSI), `nexus-overlay.js` (what the Nexus indicator draws, as data, tested against TradingView captures), `trade-state.js` (where a trade stands), `journal.js` (the entry moment, settling and the exit kind of a hand-logged trade), `canonical.js` (hashes, for research rule fingerprints), `stats.js`, `prop-math.js`. `order-blocks.js` and `rsi-divergence.js` are unused until phase 5 replaces them. |
-| `cockpit/web/` | The interim page, plain scripts, no build step: `index.html`, `style.css`, `ui-kit.js`, `chart.js` (hand-drawn canvas chart, replaced by Lightweight Charts in phase 3), `price-feed.js` (Kraken WebSocket), `killzones.js`, `journal-view.js`, `main.js`, `dev-reload.js`, `fake-clock.js` (test hook). |
-| `cockpit/server/` | `server.py` (serves the page and `/engine/`, the journal API for trades logged by hand, the Kraken proxy, the candle store, TradingView through one persistent bridge), `candle_store.py`, `http_utils.py`. |
-| `cockpit/tools/` | `tradingview.js` and `tv-switch.js` (the bridge), `tv-capture.js` and `tv-parity.js` (capture what Nexus drew on TradingView and compare), `parity-table.js`, `verify-candles.js`, `price-stream.js`, `perf-profile.js`, `build.js`, `cli-flags.js`, `prop-math.js`. |
+| `cockpit/engine/` | Pure logic: `market.js` (structure, EMA, sessions, RSI), `nexus-overlay.js` (what the Nexus indicator draws, as data, tested against TradingView captures), `concepts.js` (the market map: every concept as events with a drawn time and a known time, `drawnSwings` for the chart), `trade-state.js` (where a trade stands), `journal.js` (the entry moment, settling and the exit kind of a hand-logged trade), `canonical.js` (hashes, for research rule fingerprints), `stats.js`, `prop-math.js`. `order-blocks.js` and `rsi-divergence.js` are unused until phase 5 replaces them. |
+| `cockpit/web/` | The page, plain scripts, no build step: `index.html`, `style.css`, `ui-kit.js`, `nexus-chart.js` (the chart on Lightweight Charts in `vendor/`, the Nexus layers, positioned by the library's own time-axis slots), `chart-view.js` (the Chart tab, the Nexus table), `draw-tools.js` (the 7 drawing tools, templates, weak magnet, undo), `price-feed.js` (Kraken WebSocket), `killzones.js`, `journal-view.js` (the Journal tab and the trade panel), `main.js`, `dev-reload.js`, `fake-clock.js` (test hook). |
+| `cockpit/server/` | `server.py` (serves the page and `/engine/`, the journal API for trades logged by hand, `/api/candles`, `/api/map`, `/api/drawings`, the Kraken proxy, TradingView through one persistent bridge), `kraken_history.py` (every 1m candle since each market started, from Kraken's archive and trades, the keeper that keeps it current), `market_map.py` (reads the map), `candle_store.py`, `http_utils.py`. The history and map databases live outside OneDrive (D22). |
+| `cockpit/tools/` | `kraken_history.py` (`npm run history`: import, fill, agg, check-archive, check-live, status), `build-map.js` (`npm run map`), `tradingview.js` and `tv-switch.js` (the bridge), `tv-capture.js` and `tv-parity.js` (capture what Nexus drew on TradingView and compare), `parity-table.js`, `verify-candles.js`, `price-stream.js`, `perf-profile.js`, `build.js`, `cli-flags.js`, `prop-math.js`. |
 | `cockpit/research/findings/` | The concept studies: each run's script, raw results and output. The plain-English summary is `docs/cockpit.md` section 0.5. |
 | `cockpit/tests/` | Unit tests (`*.test.js`), server tests (`test_*.py`), saved candles and TradingView captures in `fixtures/`. |
 | `cockpit/e2e/` | Playwright browser tests. Each test starts its own server with a temporary journal and fake Kraken data. |
@@ -55,8 +61,9 @@ Pine rules that must hold:
 - The drawing and the table must use the same pivot length.
 - TradingView limits: 500 lines, 500 labels, 500 boxes. Session box history is capped separately from session pivot lines; FVGs and S/R channels will need their own caps.
 
-## 2. The Nexus Cockpit (interim, until phase 3)
+## 2. The Nexus Cockpit
 
+- **Chart**: the first tab. Lightweight Charts with the trader's TradingView theme, 15 coins, timeframes 1m to M, the Nexus layers drawn from the market map (`/api/map`), the Nexus table, an RSI pane and the 7 drawing tools (saved per coin). Every drawing must sit on its candle: positions come from the library's own slots (D24).
 - **Journal**: trades the trader logs by hand (Add trade: coin, side, entry, stop, take profit, time, optional screenshot and notes), `source: "manual"` only. A trade closes the second price touches its stop or take profit (the forming 5m candle and the live Kraken price count; one candle touching both counts the stop; no time limit). Closed by hand: the exit price gives the result. Open and History lists, the trade panel with the chart and the Nexus drawings, Draw on TradingView, edit, delete, export.
 - **Forward Testing, Backtesting, Evidence**: empty pages ("no strategy yet") until a strategy exists (D4).
 - **R only**: no dollars, no position sizes. The trade state still deducts the 0.05 percent round-trip fee from R results, as before the reset.

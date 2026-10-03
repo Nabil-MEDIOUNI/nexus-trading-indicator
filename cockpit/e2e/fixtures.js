@@ -126,9 +126,10 @@ const test = base.extend({
   socket: async ({ page }, use) => { await use(page.socketCtl); },
 });
 
-// Open the app at the replayed moment. hash is for example "#view=history".
+// Open the app at the replayed moment, on the Journal unless the hash names a tab. hash is for example "#view=history".
 async function openApp(page, { hash = "", asof = ASOF } = {}) {
-  await page.goto(`/?asof=${asof}${hash}`);
+  const h = hash.includes("tab=") ? hash : "#tab=journal" + (hash ? "&" + hash.slice(1) : "");
+  await page.goto(`/?asof=${asof}${h}`);
   await expect(page.locator("h1")).toBeVisible();
 }
 

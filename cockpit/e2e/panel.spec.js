@@ -6,7 +6,7 @@ async function openPanel(app, page) {
   await openApp(page);
   await page.locator("#openTable .row-open").click();
   await expect(page.locator("#drawer")).toBeVisible();
-  await page.waitForFunction(() => chart.bars && chart.bars.length > 20);
+  await page.waitForFunction(() => panelChart.bars && panelChart.bars.length > 20);
 }
 
 test("the panel shows the prices, the status and a chart of the trade's own candles", async ({ app, page }) => {
@@ -16,14 +16,14 @@ test("the panel shows the prices, the status and a chart of the trade's own cand
   await expect(page.locator("#dStatus")).toContainText("You are in this trade");
   await expect(page).toHaveURL(/trade=TRADE%7CALGO%7Cpanel/);
   // the Nexus drawings are computed for the chart (the overlay settles on the history before the view)
-  expect(await page.evaluate(() => chart.bars[0].time < chart.bars[chart.bars.length - 1].time)).toBe(true);
+  expect(await page.evaluate(() => panelChart.bars[0].time < panelChart.bars[panelChart.bars.length - 1].time)).toBe(true);
 });
 
 test("the timeframe tabs switch the chart and the address bar remembers it", async ({ app, page }) => {
   await openPanel(app, page);
   await page.locator('#tfTabs [data-tf="1h"]').click();
   await expect(page.locator('#tfTabs [data-tf="1h"]')).toHaveAttribute("aria-selected", "true");
-  await page.waitForFunction(() => chart.bars.length > 2 && chart.bars[1].time - chart.bars[0].time >= 3600000);
+  await page.waitForFunction(() => panelChart.bars.length > 2 && panelChart.bars[1].time - panelChart.bars[0].time >= 3600000);
   await expect(page).toHaveURL(/tf=1h/);
 });
 

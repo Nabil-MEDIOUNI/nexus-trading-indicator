@@ -306,15 +306,14 @@ function renderStrip() {
 const renderAll = () => { renderStrip(); renderList(); };
 
 // ---------------------------------------------------------------- the socket: live candles and live prices
-const chart = new CandleChart($("chartWrap"));
 let touchTimer = 0;
 function scheduleTouchCheck() { if (touchTimer) return; touchTimer = setTimeout(() => { touchTimer = 0; settleOpenTrades(); }, 800); }
 const feed = KrakenFeed.create({
-  onCandle(coin, tf, c) { storeCandle(coin, tf, c); if (detailRow && detailRow.coin === coin && chartTf === tf) drawChart(); },
+  onCandle(coin, tf, c) { storeCandle(coin, tf, c); },
   onPrice(coin, price) { livePrice.set(coin, { price, time: Date.now() }); schedulePnl(coin); if (touches(coin, price)) scheduleTouchCheck(); if (detailRow && detailRow.coin === coin) schedulePaintStatus(); },
   onState() { renderFeedState(); },
-  onResume(ch) { if (ch) refreshChartTail(); },
-  poll() { refreshChartTail(); },
+  onResume() {},
+  poll() {},
 });
 // A live price at or beyond the stop or the take profit of an open trade on that coin.
 function touches(coin, price) {
@@ -341,90 +340,24 @@ function renderFeedState() {
 }
 const isClosedRow = (r) => r.outcome === "win" || r.outcome === "loss" || r.outcome === "breakeven" || r.outcome === "closed";
 
-// ---------------------------------------------------------------- chart data: only the range a trade needs
-// A closed trade has a fixed end, a few hours after its exit, so its chart is loaded once and never grows.
-const AFTER_MS = 6 * 3600000, CONTEXT_MS = { "1m": 6 * 3600000, "5m": 24 * 3600000, "15m": 3 * 86400000, "1h": 10 * 86400000, "4h": 40 * 86400000, "1d": 200 * 86400000 };
-const isFrozen = (r) => isClosedRow(r) && Number.isFinite(r.resolvedTime || r.closedAtMs) && Date.now() > (r.resolvedTime || r.closedAtMs) + AFTER_MS;
-const chartEndOf = (r, now) => (isFrozen(r) ? (r.resolvedTime || r.closedAtMs) + AFTER_MS : now);
-function chartRange(tf, entryAt, endAt) {
-  const ms = CHART_TF_MS[tf] || MS5_UI;
-  return { from: Math.floor((entryAt - (CONTEXT_MS[tf] || CONTEXT_MS["5m"])) / ms) * ms, to: Math.max(endAt, entryAt) };
-}
-const chartData = new Map(); // `${key}|${tf}` -> { bars, at, frozen, gone }
-const chartLoading = new Set();
-const chartFailed = new Map(); // chart key -> when its last load failed: no new request for 15 seconds
-// The other timeframes a chart needs (for the Nexus drawings and the Market Direction Table), loaded once per trade and shared.
-const chartAux = new Map(); // trade key -> { promise, at, frozen }
-function auxFor(r, to, frozen) {
-  const hit = chartAux.get(r.key);
-  if (hit && (hit.frozen || Date.now() - hit.at < 20000)) return hit.promise;
-  const DAY = 86400000, get = (t2, from) => storeCandles(r.coin, t2, from, to, !frozen).then((x) => x.bars).catch(() => []);
-  const promise = Promise.all([get("1h", to - 30 * DAY), get("4h", to - 90 * DAY), get("1d", to - 400 * DAY), get("15m", to - 4 * DAY), get("5m", to - 1.5 * DAY), get("1m", to - 0.5 * DAY)])
-    .then(([h1, h4, d, m15, m5, m1]) => ({ h1, h4, d, w: weeksOf(d), m15, m5, m1 }));
-  chartAux.set(r.key, { promise, at: Date.now(), frozen });
-  return promise;
-}
-function chartBars(r, tf) {
-  const k = r.key + "|" + tf, d = chartData.get(k), now = Date.now();
-  if (!d || (!d.frozen && now - d.at > 20000)) loadChart(r, tf);
-  if (!d) return [];
-  return d.frozen ? d.bars : withLive(d.bars, r.coin, tf);
-}
-function loadChart(r, tf) {
-  const k = r.key + "|" + tf;
-  if (chartLoading.has(k) || !KRAKEN_PAIRS[r.coin] || !Number.isFinite(confirmedAt(r))) return;
-  if (Date.now() - (chartFailed.get(k) || 0) < 15000) return;
-  chartLoading.add(k);
-  const now = Date.now(), frozen = isFrozen(r), rng = chartRange(tf, confirmedAt(r), chartEndOf(r, now));
-  const shown = () => detailRow && detailRow.key === r.key && chartTf === tf;
-  if (!chartData.has(k) && shown()) chart.showMessage("Loading candles…");
-  // The Nexus drawings need history before what is on screen (400 candles, like TradingView they settle on a longer history).
-  const ms = CHART_TF_MS[tf];
-  const work = () => Promise.all([storeCandles(r.coin, tf, rng.from - 400 * ms, rng.to, !frozen), auxFor(r, rng.to, frozen)]);
-  (shown() ? Activity.run(`Loading the ${r.coin} chart`, work) : work())
-    .then(([d, a]) => { chartFailed.delete(k); chartData.set(k, { bars: d.bars, aux: a, at: Date.now(), frozen, gone: d.gone, approx: d.approx }); })
-    .catch(() => { chartFailed.set(k, Date.now()); if (!chartData.has(k) && shown()) chart.showMessage("Could not load candles for " + r.coin + ". Check that the server runs, then try again."); })
-    .finally(() => { chartLoading.delete(k); if (shown()) { drawChart(); prefetchCharts(r); } });
-}
-// Once the chart shows, the other timeframes load quietly in the background, so switching timeframes is instant.
-function prefetchCharts(r) { for (const t of Object.keys(CHART_TF_MS)) if (!chartData.has(r.key + "|" + t)) loadChart(r, t); }
-const CHART_TF_MS = { "1m": 60000, "5m": 300000, "15m": 900000, "1h": 3600000, "4h": 14400000, "1d": 86400000 };
-// Weekly candles from Daily ones (a week starts Monday 00:00 UTC, like Kraken and TradingView).
-function weeksOf(days) {
-  const out = [];
-  for (const b of days || []) {
-    const dow = (new Date(b.time).getUTCDay() + 6) % 7, wk = b.time - dow * 86400000;
-    const w = out[out.length - 1];
-    if (w && w.time === wk) { w.high = Math.max(w.high, b.high); w.low = Math.min(w.low, b.low); w.close = b.close; }
-    else out.push({ time: wk, open: b.open, high: b.high, low: b.low, close: b.close });
-  }
-  return out;
-}
-function refreshChartTail() {
-  const d = detailRow && !isFrozen(detailRow) && chartData.get(detailRow.key + "|" + chartTf);
-  if (!d) return;
-  for (const k of [...storeHits.keys()]) if (k.startsWith(detailRow.coin + "|")) storeHits.delete(k);
-  chartAux.delete(detailRow.key);
-  d.at = 0; drawChart();
-}
-// The candles of a timeframe are spaced exactly one candle apart (gaps are wider, never narrower). Anything else is another timeframe's data.
-function barsMatchTf(bars, tf) {
-  const ms = CHART_TF_MS[tf];
-  if (!ms) return true;
-  let min = Infinity;
-  for (let i = 1; i < Math.min(bars.length, 120); i++) { const dt = bars[i].time - bars[i - 1].time; if (dt > 0 && dt < min) min = dt; }
-  return min === Infinity || (min >= ms && min % ms === 0);
-}
+// ---------------------------------------------------------------- the trade's chart (web/nexus-chart.js)
+// One chart for the panel, created the first time a trade opens. An old trade opens centred on its entry; a running one on now.
+let panelChart = null, panelKey = "";
+const isFrozen = (r) => isClosedRow(r) && Date.now() - (r.resolvedTime || r.closedAtMs || 0) > 6 * 3600000;
 function drawChart() {
   if (!detailRow) return;
-  feed.setChart(isFrozen(detailRow) ? null : detailRow.coin, chartTf); renderFeedState();
-  const bars = chartBars(detailRow, chartTf), d = chartData.get(detailRow.key + "|" + chartTf);
-  if (bars.length < 2) { chart.showMessage(d ? (d.gone ? "No candles for this time: Kraken no longer keeps them and the backup source had none." : `No ${chartTf} candles for ${detailRow.coin} yet.`) : chartFailed.has(detailRow.key + "|" + chartTf) ? `Could not load ${chartTf} candles for ${detailRow.coin}. Check that the server runs, then switch timeframe to try again.` : "Loading candles…"); return; }
-  if (!barsMatchTf(bars, chartTf)) { chartData.delete(detailRow.key + "|" + chartTf); chart.showMessage(`The ${chartTf} candles did not load correctly. Switch timeframe and back to try again.`); return; }
-  $("chartNote").hidden = !(d && d.approx);
-  if (d && d.gone && bars.length < 20) { chart.showMessage("No candles for this time: Kraken no longer keeps them and the backup source had none."); return; }
-  chart.setShadows([]);
-  chart.setData(bars, detailRow, chartTf, d && d.aux);
+  if (!panelChart) {
+    panelChart = NexusChart.create($("chartWrap"), { onStatus: () => renderFeedState() });
+    document.querySelectorAll(".layers .layer[data-layer]").forEach((b) => b.setAttribute("aria-pressed", String(!!panelChart.layers[b.dataset.layer])));
+  }
+  const r = detailRow, k = r.key + "|" + chartTf;
+  if (k !== panelKey) {
+    panelKey = k;
+    const end = isFrozen(r) ? (r.resolvedTime || r.closedAtMs) + 6 * 3600000 : null;
+    panelChart.load(r.coin, chartTf, { around: confirmedAt(r), until: end });
+  }
+  panelChart.setTrade({ time: confirmedAt(r), dir: r.dir, entry: r.entry, stop: r.stop, target: r.target });
+  renderFeedState();
 }
 
 // ---------------------------------------------------------------- the trade panel
@@ -511,7 +444,7 @@ function openDetail(r) {
 function closeDetail() { const dlg = $("drawer"); if (dlg.open) dlg.close(); else afterDetailClosed(); }
 function afterDetailClosed() {
   const opened = !applying && history.state && history.state.trade;
-  detailRow = null; feed.setChart(null, chartTf); renderFeedState(); renderList();
+  detailRow = null; panelKey = ""; if (panelChart) panelChart.stop(); renderFeedState(); renderList();
   if (opened) history.back(); // the entry that opening the trade added goes away, so Back never reopens a closed panel
   else writeHash("replace");
 }
@@ -852,12 +785,11 @@ $("detailCloseBtn").addEventListener("click", closeDetail);
 $("detailCopyBtn").addEventListener("click", () => detailRow && copyText(tradeText(detailRow), "the trade").then((ok) => { if (ok) flashDone($("detailCopyBtn")); }));
 $("detailEditBtn").addEventListener("click", () => detailRow && openEdit(detailRow.key));
 $("detailDeleteBtn").addEventListener("click", () => detailRow && openDelete(detailRow.key));
-$("chartReset").addEventListener("click", () => chart.reset());
-$("chartFit").addEventListener("click", () => chart.fitPrice());
+$("chartReset").addEventListener("click", () => panelChart && panelChart.reset());
+$("chartFit").addEventListener("click", () => panelChart && panelChart.fit());
 // Indicator layers: each button turns one layer of the Nexus indicator on or off, remembered on this computer.
-document.querySelectorAll(".layers .layer").forEach((b) => {
-  b.setAttribute("aria-pressed", String(!!chartLayers[b.dataset.layer]));
-  b.addEventListener("click", () => { const on = b.getAttribute("aria-pressed") !== "true"; b.setAttribute("aria-pressed", String(on)); setChartLayer(b.dataset.layer, on); chart.schedule(true); });
+document.querySelectorAll(".layers .layer[data-layer]").forEach((b) => {
+  b.addEventListener("click", () => { const on = b.getAttribute("aria-pressed") !== "true"; b.setAttribute("aria-pressed", String(on)); if (panelChart) panelChart.setLayers({ [b.dataset.layer]: on }); });
 });
 function setLayersMenu(open) { $("layersPanel").hidden = !open; $("layersBtn").setAttribute("aria-expanded", String(open)); }
 $("layersBtn").addEventListener("click", () => setLayersMenu($("layersPanel").hidden));

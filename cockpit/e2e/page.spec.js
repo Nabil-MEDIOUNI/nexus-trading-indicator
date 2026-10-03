@@ -2,9 +2,9 @@
 const { test, expect, openApp, seedTrade, expectNoViolations, hasHorizontalOverflow } = require("./fixtures");
 
 test.describe("the main tabs", () => {
-  test("Journal first; Forward Testing, Backtesting and Evidence say there is no strategy yet", async ({ page }) => {
-    await openApp(page);
-    await expect(page.getByRole("tab", { name: "Journal" })).toHaveAttribute("aria-selected", "true");
+  test("Chart first; Forward Testing, Backtesting and Evidence say there is no strategy yet", async ({ page }) => {
+    await openApp(page, { hash: "#tab=chart" });
+    await expect(page.getByRole("tab", { name: "Chart" })).toHaveAttribute("aria-selected", "true");
     for (const [name, hash] of [["Forward Testing", "tab=live"], ["Backtesting", "tab=backtest"], ["Evidence", "tab=progress"]]) {
       await page.getByRole("tab", { name }).click();
       await expect(page).toHaveURL(new RegExp(hash));
@@ -13,19 +13,19 @@ test.describe("the main tabs", () => {
   });
 
   test("the arrow keys, Home and End move between the tabs with one tab stop", async ({ page }) => {
-    await openApp(page);
-    await page.getByRole("tab", { name: "Journal" }).focus();
+    await openApp(page, { hash: "#tab=chart" });
+    await page.getByRole("tab", { name: "Chart" }).focus();
     await page.keyboard.press("ArrowRight");
-    await expect(page.getByRole("tab", { name: "Forward Testing" })).toBeFocused();
+    await expect(page.getByRole("tab", { name: "Journal" })).toBeFocused();
     await page.keyboard.press("End");
     await expect(page.getByRole("tab", { name: "Evidence" })).toHaveAttribute("aria-selected", "true");
     await page.keyboard.press("Home");
-    await expect(page.getByRole("tab", { name: "Journal" })).toHaveAttribute("aria-selected", "true");
+    await expect(page.getByRole("tab", { name: "Chart" })).toHaveAttribute("aria-selected", "true");
     await expect(page.locator("#mainTabs [role=tab][tabindex='0']")).toHaveCount(1);
   });
 
   test("the address bar decides the first frame, before the app scripts arrive", async ({ page }) => {
-    await page.route(/journal-view\.js|main\.js/, (route) => route.abort());
+    await page.route(/journal-view\.js|chart-view\.js|main\.js/, (route) => route.abort());
     await page.goto("/#tab=progress");
     await expect(page.getByRole("tab", { name: "Evidence" })).toHaveAttribute("aria-selected", "true");
     await expect(page.locator("#progressTab")).toBeVisible();
@@ -33,10 +33,10 @@ test.describe("the main tabs", () => {
   });
 
   test("Back returns to the previous tab", async ({ page }) => {
-    await openApp(page);
+    await openApp(page, { hash: "#tab=chart" });
     await page.getByRole("tab", { name: "Evidence" }).click();
     await page.goBack();
-    await expect(page.getByRole("tab", { name: "Journal" })).toHaveAttribute("aria-selected", "true");
+    await expect(page.getByRole("tab", { name: "Chart" })).toHaveAttribute("aria-selected", "true");
   });
 
   test("the killzone cards show the three killzones in Berlin time", async ({ page }) => {

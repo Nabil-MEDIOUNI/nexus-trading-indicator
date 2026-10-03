@@ -47,6 +47,11 @@ Outside feedback said no result of the Cockpit could be trusted yet: nothing gua
 | D19 | FVG definition: the trader's (middle candle body at least 1.3 times the 20-candle average body, gap at least 0.1% of price). LuxAlgo's rule stays only as a measured variant | LuxAlgo auto threshold; any gap | 0.5.2: the trader's definition passes, LuxAlgo never beats it by the margin in all years and both coin groups |
 | D20 | Pivot lengths stay as on the trader's chart: internal CHoCH / BOS 1, swing structure 10 | 2, 3, 5; 8, 14 | 0.5.3: no other length beats them |
 | D21 | One JavaScript concept engine, precomputed on the server; the market map stored as events that each carry a drawn time and a known time | Python engine with JS drawing; compute in the browser | one engine and one truth for the chart, the tests, the studies and future strategies; honest timing lives in the data |
+| D22 | The Kraken history lives outside OneDrive (`%LOCALAPPDATA%\nexus-cockpit\kraken-history.sqlite`, `market-map.sqlite`; `NEXUS_KRAKEN_DB`, `NEXUS_MAP_DB`) | inside `cockpit/data` | tens of millions of rows; OneDrive would sync a multi-GB database that can be rebuilt in an hour |
+| D23 | The 1m history is kept in the map for the last 400 days only; 5m and up for the whole history | 1m for the whole history | the 1m event store would be the largest part of the map by far; studies on 1m use the history database directly |
+| D24 | Drawings are positioned by the chart library's own time-axis slots (`timeToIndex`), never by an assumed index; the EMA and RSI lines only get points that have a candle | index = array position | found 2026-10-03: map lines started 3 candles early and every drawing sat 3 candles left of its candle; guarded by `e2e/chart.spec.js` and `tests/chart-swings.test.js` |
+| D25 | Work is orchestrated by the `orchestrate` skill: Opus 5.5 thinks and decides (brainstorm, design, hard debugging, phase review), Sonnet 5.5 builds; the plan in 0.8 is the memory every agent reads first and updates last | one model for everything; plan only in chat | the trader's call (2026-10-03): best token use at high quality, and any agent can continue |
+| D26 | The history keeps itself current while the server runs: the keeper tops coins up from Kraken's OHLC API and fills any larger gap from the trades API in slices | a manual fill command only | long fills cannot depend on one terminal session; the CLI stays for a first full fill |
 
 ### 0.4 Design
 
@@ -62,7 +67,7 @@ Outside feedback said no result of the Cockpit could be trusted yet: nothing gua
 
 **Tests and errors.** In `npm test`: parity with TradingView per concept and timeframe (captures from several coins, every timeframe, stored as fixtures, re-captured when `nexus.pine` changes; same times, prices to the tick, labels); the cut test per concept (the map built with the future removed must be identical up to the cut at several random cuts); candle tests (Kraken overlap, higher timeframes, empty minutes against gaps); Playwright page tests (open under 1 second, switch under 0.3 seconds, every tool, template, magnet, undo, saving, toggles, table, RSI, journal). A data gap shows as a gap and in `/api/health`; Kraken unreachable keeps stored data with a "live data paused" marker; an engine error stops only that concept for that coin and timeframe with a visible warning; a concept failing parity or the cut test is marked "not verified"; a stale map catches up in the background with visible progress.
 
-**Order of work.** Each phase ends with tests green and the trader's review.
+**Order of work.** The live checklist with dates and evidence is 0.8; this table is the design. Each phase ends with tests green and the trader's review.
 
 | Phase | What | Done when |
 |---|---|---|
@@ -118,3 +123,73 @@ Done on the branch `foundation`, after the git tag `archive/strategies-2026-09-2
 - New: `engine/journal.js` (the entry moment, the trade, settling and the exit kind of a hand-logged trade, the part of the old journal rules a journal still needs) and an interim page: `web/journal-view.js`, `web/killzones.js` and a new `main.js` and `index.html`, with the same header, cards, tables, trade panel, chart and dialogs as before, compared side by side in a browser. `web/url-state.js` was removed too (it described the old lists); `main.js` keeps the address bar state itself.
 - The journal accepts `source: "manual"` only. The server no longer has `/api/journal/annotate`, `/api/journal/restore`, the dismissed list or `?open=1`.
 - Browser tests: the old suite (about 176 tests, built around starting the scan and the detected ALGO setup) was replaced by 26 tests of the journal page (`e2e/journal.spec.js`, `panel.spec.js`, `page.spec.js`): the lists, adding, editing, closing by hand and at a level, deleting, filters, export, the trade panel and its chart timeframes, the address bar, TradingView, the keyboard, axe at 320, 768 and 1440 px and no sideways scrolling. The chart's own behavior (axes, zoom, hover) gets its full suite in phase 3 with Lightweight Charts. On narrow screens the four main tabs now wrap onto a second row (`style.css`, last rule).
+
+### 0.8 Plan and status (the memory of the project: read first, update last)
+
+Legend: `[x]` done with date and evidence, `[~]` in progress, `[ ]` left. Who does what and how: the `orchestrate` skill (`.agents/skills/orchestrate/SKILL.md`). Update this section when you finish an item, not at the end of the day. A phase is done only when its "done when" in 0.4 holds and every item below is `[x]`.
+
+**Handoff (rewrite at the end of every session)**
+- Updated: 2026-10-03, Sonnet 5.5 session, after a weekly-limit pause. Branch `foundation`. Phase 0 is committed (`163d39e`, parent `abc3217`). Everything from phase 1 on is **not committed yet**: run the suites (`npm run test:unit`, `npm run test:server`, `npm run test:e2e`, `npm run lint`, `npm run build`: 131 / 93 / 41 / clean / ok on 2026-10-03) and commit phases 1 to 4 as they finish.
+- Running in the background: `python cockpit/tools/kraken_history.py fill ALGO,ATOM,LINK,DOT,ADA,DOGE,SOL,LTC,XRP,ETH,BTC` (it is resumable and stops at the tool's time limit). **Coverage on 2026-10-03:** JTO, BNB, JUP, CRV are complete; ALGO is at 2026-09-20; ATOM, LINK, DOT, ADA, DOGE, SOL, LTC, XRP, ETH, BTC end at 2026-07-01 (BTC alone needs about 2 hours of calls). The server's keeper (`kraken_history.Keeper`) fills the rest by itself whenever `npm run dev` runs; the command line `fill` is the same work. After the fill: `python cockpit/tools/kraken_history.py agg`, then `npm run map` (continues from where each series stopped).
+- The bug the trader reported on 2026-10-03 (swings on the wrong candles) is fixed and guarded (D24). Nothing else is known broken.
+- **Next step:** finish phase 1 (the open items below), then phase 2's TradingView hand-in-hand captures, then commit. Use Opus 5.5 for the empty-minute and boundary decision if a parity test disagrees.
+
+**Phase 0, Cleanup: done 2026-09-28** (`163d39e`)
+- [x] Tag `archive/strategies-2026-09-28`, data backup, branch `foundation`; strategy layer removed; interim Journal page; docs and memory rewritten. Tests then: unit 95, server 78, e2e 26.
+
+**Phase 1, Candles (Kraken only)**
+- [x] 2026-09-28 Archive format probed: 5 parts of about 2 GB, HTTP range reads work, Kraken's file server needs a browser user agent (`kraken_history.py` `RemoteParts`).
+- [x] 2026-09-28 1m candles of all 15 coins imported from the archive to 2026-06-30 (BTC back to 2013-10, LTC 2013-10, ETH 2015-08, XRP 2017-05, ADA 2018-09, ATOM 2019-04, LINK 2019-09, DOGE 2019-12, ALGO 2020-01, DOT 2020-08, CRV 2020-09, SOL 2021-06, JTO 2023-12, JUP 2024-01, BNB 2025-04).
+- [x] 2026-09-28 Higher timeframes built from 1m (5m to 1M, UTC days, Monday weeks, calendar months) and compared with Kraken's own 5m, 15m, 1h, 4h and 1d files over the whole archive: 15 coins x 5 timeframes, 0 differences (`kraken_history.py check-archive`: PASS).
+- [x] 2026-09-28 Trades-API fill with the trade-id fix (a page repeats the last trade of the page before; found when the live check showed small volume differences), purge command, tests (`tests/test_kraken_history.py`, 11).
+- [x] 2026-10-03 Keeper: tops up from the OHLC API and fills any gap from the trades API in slices, by itself while the server runs (D26, tested: 6 hours, 360 minutes, none missing or doubled).
+- [x] 2026-10-03 The candle store serves ranges Kraken's API no longer has from the local history (exact, not "approx"); weekly and monthly candles from `/api/candles?tf=1w|1M`; Binance is no longer used by the app.
+- [~] Fill the gap 2026-07-01 to now for the 11 coins that are not complete (see Handoff).
+- [ ] `check-live` PASS for every coin (our candles equal Kraken's OHLC API on its last 720 per timeframe) after the fill. The first attempt on JTO failed with small volume differences before the trade-id fix; re-run after the fill.
+- [ ] Candles equal TradingView's `KRAKEN:` candles (MCP `data_get_ohlcv`) for each coin x timeframe sampled: the empty-minute rule (does TradingView show a candle for a minute without trades?) and the W and M boundaries confirmed. Decision to take with Opus if they differ.
+- [ ] Measure the database sizes (history and map) and write them here.
+
+**Phase 2, Engine and map**
+- [x] 2026-09-28 `engine/concepts.js`: events with drawn time and known time for swing, internal (CHoCH, BOS), equal highs and lows, sessions (ended ranges and taken highs and lows), previous-period levels; series for the EMA channel and RSI. Pure, no clock.
+- [x] 2026-09-28 Tests `tests/concepts-map.test.js` (26): parity with the overlay (which equals TradingView), the cut test at three cuts per capture, the warm-up test, the map at a moment.
+- [x] 2026-09-28 `tools/build-map.js` (continues from where it stopped; equals a full rebuild: `tests/build-map.test.js`), `server/market_map.py` with `GET /api/map` (only what was known by `at`) and `/api/map/state` (the Nexus table), a refresher while the server runs (`tests/test_market_map.py`).
+- [x] 2026-10-03 The chart's swing labels equal TradingView's labels, candle and price, on all 8 captures (`tests/chart-swings.test.js`); the swing drawing logic is `concepts.js drawnSwings`.
+- [ ] Event-level parity for the previous-period levels, the internal breaks' kept list, and equal highs and lows against fresh TradingView captures on Kraken-history candles (end to end: history, map, then compare with `tv-capture.js`), for BTC and ETH on 5m, 15m, 1H, 4H.
+- [ ] RSI parity: our RSI(14) equals TradingView's RSI values (`data_get_study_values`) on 3 coins and 3 timeframes; the divergence part waits for phase 5.
+- [ ] The Nexus table from the map (`/api/map/state`) equals the table TradingView shows (Pine table via `data_get_pine_tables`) on 3 coins at 3 moments; the existing fixtures `nexus-table.json` cover the engine, not the map.
+- [ ] Map size measured; 1m thinning decision (D23) confirmed or changed.
+- [~] First full map build done 2026-10-03 for the history as filled then; it grows as the fill completes (`npm run map`).
+
+**Phase 3, Chart (Lightweight Charts)**
+- [x] 2026-10-03 Lightweight Charts 5.2.1 vendored (`web/vendor`, Apache-2.0), the trader's TradingView theme read through the MCP, 15 coins, 8 timeframes (1m to M), live candles from the Kraken socket, older candles load as you scroll back, layers (swings, CHoCH and BOS, EMA with its fill, sessions, levels, EQH and EQL, table, RSI pane) with toggles remembered, the Nexus table, the trade panel of the Journal on the same chart (`web/nexus-chart.js`, `chart-view.js`).
+- [x] 2026-10-03 Drawings sit on their candles: offset 0.00 px at 5m, 15m, 1H, 4H; regression guards `e2e/chart.spec.js` "drawings sit on their candles" (fails without the fix) and `tests/chart-swings.test.js`.
+- [ ] Higher-timeframe context drawn the way the indicator does it: previous 4H, Daily, Weekly levels, sessions, and the live (forming) swing leg, compared with TradingView screenshots of the same range.
+- [ ] Speed measured and written here: open under 1 second, timeframe or coin switch under 0.3 seconds (a Playwright timing test; add `tools/perf-profile.js` numbers).
+- [ ] Side by side with TradingView on the same coin, timeframe and range: price scale, time axis labels (Berlin time), crosshair, last price tag, candle colors, wheel and drag behavior; list every difference and fix or log it.
+- [ ] Replay mode: step through bars with the map at that moment (what each concept knew then).
+- [ ] The three empty strategy tabs stay empty (D4); nothing to do unless the trader asks.
+
+**Phase 4, Drawing tools**
+- [x] 2026-10-03 The 7 favorites (cursor, horizontal ray, path, rectangle, fib retracement, long and short position) with the trader's saved defaults and the 13 templates, weak magnet, select and move, drag a point, delete, undo and redo, saved on the server per coin (`web/draw-tools.js`, `/api/drawings`; 8 browser tests).
+- [ ] Each tool compared with TradingView on the same candles: placement, handles, labels (fib levels and prices, the position tool's percent and R:R), line styles. List and close the differences.
+- [ ] The settings panel of each tool as complete as the trader uses it (line style, width, extend left and right, text size and alignment, the position tool's risk fields in R only).
+- [ ] TradingView's shortcuts for the tools (Alt+H and the like), copy and paste of a drawing, lock and hide.
+- [ ] Save the user's chosen defaults per tool (right now the TradingView defaults are built in).
+
+**Phase 5, New concepts** (Pine first, then the port, each with parity and cut tests)
+- [ ] FVG in `nexus.pine` (the trader's definition D19; confirmed, forming, per timeframe from 1min to M, drawn in the trader's FVG template style) and its port; retire `smc.pine`.
+- [ ] Liquidity states (untaken, swept, taken; D12) on the Nexus swings and EQH and EQL; retire `liquidity.pine`.
+- [ ] S/R channels (D18) in `nexus.pine` and the port; retire `sp-rs.pine`.
+- [ ] The CHoCH retracement (D15): origin, 0.5, FVG and order block zones, one to three together.
+- [ ] RSI pane exactly like TradingView's built-in, with regular and hidden divergences (D16).
+
+**Phase 6, Research base**
+- [ ] Study harness (`cockpit/research/lib/`) and the findings ledger; rules fingerprinted before a run.
+- [ ] Re-run the three studies of 0.5 on the Kraken history; record both sources; then delete `cockpit/data/cache` (Binance).
+
+**Phase 7, Concept studies** (layer 1 alone, layer 2 inside the context above, layer 3 planned combinations, 0.6)
+- [ ] Layer 1 for every concept. [ ] Layer 2, first the swing-bias hypothesis of 0.5.3. [ ] Layer 3, first the CHoCH retracement.
+
+**Process**
+- [x] 2026-10-03 `orchestrate` skill (D25) and this plan.
+- [ ] Commit phases 1 to 4 (submodule first, then the pointer in the parent) once the Handoff steps are done.

@@ -11,9 +11,9 @@ Rules
   * `coverage` remembers which ranges were already asked from Kraken, so a real gap in trading (no candle) is not
     asked again and again. Ranges older than Kraken's window are marked "gone": they are reported, not retried.
   * One lock per (pair, timeframe), so parallel requests for the same series make one upstream call.
-  * History fallback: a range Kraken no longer has ("gone") is filled from Binance (the coin against USDT) into a
-    separate table, so a year-old trade still has its chart and can still be checked. Kraken candles always win where
-    both exist, and the answer says "approx" when any candle came from Binance.
+  * History: a range Kraken's API no longer has ("gone") comes from the local Kraken history (kraken_history.py: Kraken's
+    own archive plus its trades, back to each market's first trade), exact Kraken candles. Without that database the old
+    Binance fallback can still be passed as `history` (the coin against USDT, marked "approx").
 
 The upstream fetch is a plain function (pair code, interval in minutes, since in seconds) -> Kraken rows, so tests
 pass a fake one.
@@ -56,6 +56,14 @@ PAGE = 720  # Kraken answers at most this many candles
 MAX_ROWS = 5000  # the most candles one request may ask for
 # 1m is genuine Kraken 1m (Kraken keeps about 12 hours of it); the store keeps every closed one from now on
 WARM_TFS = ("1m", "5m", "15m", "1h")
+LOCAL_TFS = (
+    "1m",
+    "5m",
+    "15m",
+    "1h",
+    "4h",
+    "1d",
+)  # the timeframes the local Kraken history serves
 FULL_PAGE = 700  # a page this long means Kraken sent its whole window
 
 
@@ -128,11 +136,14 @@ class CandleStore:
         min_gap=0.3,
         tail_ttl=5.0,
         history=None,
+        local=None,
     ):
         self.path = path
         self.fetch = fetch
         # fetch_history in the server, None in tests unless a test passes a fake one
         self.history = history
+        # the local Kraken history (kraken_history.History) or None; it wins over `history` for gone ranges
+        self.local = local
         self.clock = clock
         self.min_gap = min_gap
         self.tail_ttl = tail_ttl
@@ -484,7 +495,18 @@ class CandleStore:
         missing = bool(self._missing(coin, tf, frm_a, end)) if end >= frm_a else False
         gone = end >= frm_a and self.gone_in(coin, tf, frm_a, end)
         approx = False
-        if gone and allow_history:
+        if gone and self.local is not None and tf in LOCAL_TFS:
+            ranges = self._gone_ranges(coin, tf, frm_a, end)
+            have = {r[0] for r in rows}
+            extra = []
+            for a, b in ranges:
+                extra += [
+                    r for r in self.local.rows(coin, tf, a, b) if r[0] not in have
+                ]
+            rows = sorted(list(rows) + [tuple(r) for r in extra], key=lambda r: r[0])
+            # still gone only where the local history does not cover the minutes either
+            gone = any(self.local.gaps(coin, a, b + ms) for a, b in ranges)
+        elif gone and allow_history:
             hist = self._history_rows(coin, tf, frm_a, end)
             if hist is not None:
                 have = {r[0] for r in rows}

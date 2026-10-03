@@ -1,12 +1,13 @@
 // Startup, the main tabs, the address bar and the keyboard shortcuts. The work is in ui-kit.js, chart.js, price-feed.js and journal-view.js.
 
-const MAIN_TABS = [["journal", "tabJournalBtn", "journalTab"], ["live", "tabLiveBtn", "liveTab"], ["backtest", "tabBacktestBtn", "backtestTab"], ["progress", "tabProgressBtn", "progressTab"]];
+const MAIN_TABS = [["chart", "tabChartBtn", "chartTab"], ["journal", "tabJournalBtn", "journalTab"], ["live", "tabLiveBtn", "liveTab"], ["backtest", "tabBacktestBtn", "backtestTab"], ["progress", "tabProgressBtn", "progressTab"]];
 const tabNow = () => (MAIN_TABS.find(([, , panel]) => !$(panel).hidden) || MAIN_TABS[0])[0];
 function showTab(name, push) {
-  if (!MAIN_TABS.some(([n]) => n === name)) name = "journal";
+  if (!MAIN_TABS.some(([n]) => n === name)) name = "chart";
   for (const [n, btn, panel] of MAIN_TABS) { const on = n === name; $(panel).hidden = !on; $(btn).setAttribute("aria-selected", String(on)); $(btn).tabIndex = on ? 0 : -1; }
   document.documentElement.dataset.tab = name;
   if (name !== "journal" && detailRow) closeDetail();
+  if (name === "chart") ChartView.show();
   if (push !== false) writeHash();
 }
 for (const [n, btn] of MAIN_TABS) $(btn).addEventListener("click", () => showTab(n));
@@ -26,7 +27,7 @@ function stateNow() {
 }
 function serialize(st) {
   const p = new URLSearchParams();
-  if (st.tab !== "journal") p.set("tab", st.tab);
+  if (st.tab !== "chart") p.set("tab", st.tab);
   if (st.tab === "journal") {
     if (st.view !== "open") p.set("view", st.view);
     if (st.view === "history") for (const k of ["q", "coin", "exit"]) if (st[k]) p.set(k, st[k]);
@@ -53,7 +54,7 @@ function readHash() {
     let saved = null; try { saved = localStorage.getItem("nexusChartTf"); } catch (e) { /* storage blocked */ }
     chartTf = p.has("tf") ? pick("tf", CHART_TFS, "15m") : CHART_TFS.includes(saved) ? saved : "15m";
     paintTfTabs();
-    showTab(pick("tab", MAIN_TABS.map((t) => t[0]), "journal"), false);
+    showTab(pick("tab", MAIN_TABS.map((t) => t[0]), "chart"), false);
     setView(pick("view", VIEWS, "open"), false);
     toolsView = ""; renderTools(); syncFilterControls();
     hashTrade = (p.get("trade") || "").slice(0, 300) || null;

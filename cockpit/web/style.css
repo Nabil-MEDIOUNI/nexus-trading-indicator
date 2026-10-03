@@ -1146,3 +1146,34 @@ tr.is-forming td { background: linear-gradient(90deg, rgba(201, 138, 0, .07), tr
    whole page scroll sideways. */
 @media (max-width: 700px) { #mainTabs { flex-wrap: wrap; } }
 @media (max-width: 480px) { #mainTabs button { padding: 0 8px; } }
+
+/* ---- the Chart tab (2026-09-28): Lightweight Charts with the trader's TradingView theme, the Nexus table over its top right */
+.cv-bar { margin-top: 16px; }
+.cv-coin { min-height: 32px; padding: 0 8px; border: 1px solid var(--line); border-radius: 6px; background: var(--surface); font: 600 var(--text-sm)/1 var(--font); }
+.cv-tfs { display: flex; gap: 2px; flex-wrap: wrap; }
+.cv-status { font-size: var(--text-xs); color: var(--ink2); }
+.cv-wrap { position: relative; height: calc(100vh - 210px); min-height: 420px; margin-top: 8px; border: 1px solid var(--line); border-radius: 8px; overflow: hidden; background: #fff; }
+.nx-table { position: absolute; top: 8px; right: 72px; z-index: 3; font: 600 10px/1.5 var(--font); background: #131722; color: #fff; border-radius: 4px; padding: 4px 6px; pointer-events: none; }
+.nx-table:empty { display: none; }
+.nx-table table { border-collapse: collapse; }
+.nx-table th, .nx-table td { padding: 1px 6px; text-align: center; }
+.nx-table th { color: #b2b5be; font-weight: 500; }
+.nx-table td.tf { text-align: left; }
+.nx-table .up { color: #22ab94; } .nx-table .down { color: #f7525f; } .nx-table .flat { color: #787b86; }
+@media (max-width: 700px) { .cv-wrap { height: 60vh; } .nx-table { right: 56px; font-size: 9px; } }
+
+/* ---- drawing tools (2026-09-28): the trader's TradingView favorites as a floating toolbar on the chart's left */
+.dt-bar { position: absolute; left: 6px; top: 8px; z-index: 4; display: flex; flex-direction: column; gap: 2px; padding: 4px; background: #fff; border: 1px solid var(--line); border-radius: 6px; box-shadow: 0 1px 4px rgba(0,0,0,.08); }
+.dt-bar button { width: 32px; height: 32px; display: grid; place-items: center; border: 0; border-radius: 4px; background: none; color: #131722; cursor: pointer; }
+.dt-bar button svg { width: 24px; height: 24px; }
+.dt-bar button:hover { background: rgba(20,23,31,.06); }
+.dt-bar button[aria-pressed="true"] { background: #e3effd; color: #2962ff; }
+.dt-bar button:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
+.dt-sep { height: 1px; background: var(--line); margin: 2px 4px; }
+.dt-menu { position: absolute; left: 50%; top: 8px; transform: translateX(-50%); z-index: 4; display: flex; align-items: center; gap: 8px; padding: 4px 8px; background: #fff; border: 1px solid var(--line); border-radius: 6px; box-shadow: 0 1px 4px rgba(0,0,0,.08); font-size: var(--text-xs); }
+.dt-menu[hidden] { display: none; }
+.dt-menu select, .dt-menu input[type="text"] { font: inherit; padding: 2px 4px; border: 1px solid var(--line); border-radius: 4px; }
+.dt-menu input[type="color"] { width: 24px; height: 20px; padding: 0; border: 0; background: none; }
+.dt-menu .dt-col { display: inline-flex; align-items: center; gap: 4px; color: var(--ink2); }
+.dt-menu .dt-name { font-weight: 600; }
+.dt-menu .btn { min-height: 26px; padding: 0 8px; }

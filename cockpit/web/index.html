@@ -17,7 +17,7 @@
   try {
     var h = new URLSearchParams(location.hash.slice(1)), d = document.documentElement;
     var tb = h.get("tab");
-    d.dataset.tab = tb === "live" || tb === "backtest" || tb === "progress" ? tb : "journal";
+    d.dataset.tab = tb === "journal" || tb === "live" || tb === "backtest" || tb === "progress" ? tb : "chart";
     d.dataset.view = h.get("view") === "history" ? "history" : "open";
   } catch (e) { /* the app still starts on the journal */ }
 })();
@@ -62,7 +62,8 @@
       </div>
       <nav aria-label="Sections">
         <div class="seg" role="tablist" aria-label="Sections" id="mainTabs">
-          <button id="tabJournalBtn" role="tab" aria-selected="true" aria-controls="journalTab" type="button">Journal</button>
+          <button id="tabChartBtn" role="tab" aria-selected="true" aria-controls="chartTab" type="button">Chart</button>
+          <button id="tabJournalBtn" role="tab" aria-selected="false" aria-controls="journalTab" tabindex="-1" type="button">Journal</button>
           <button id="tabLiveBtn" role="tab" aria-selected="false" aria-controls="liveTab" tabindex="-1" type="button">Forward Testing</button>
           <button id="tabBacktestBtn" role="tab" aria-selected="false" aria-controls="backtestTab" tabindex="-1" type="button">Backtesting</button>
           <button id="tabProgressBtn" role="tab" aria-selected="false" aria-controls="progressTab" tabindex="-1" type="button">Evidence</button>
@@ -82,7 +83,62 @@
 
   <main id="main" tabindex="-1">
     <div class="wrap">
-    <section id="journalTab" role="tabpanel" aria-labelledby="tabJournalBtn">
+    <section id="chartTab" role="tabpanel" aria-labelledby="tabChartBtn">
+      <h2 class="sr">Chart</h2>
+      <div class="cv-bar chart-bar">
+        <label class="sr" for="cvCoin">Coin</label>
+        <select id="cvCoin" name="cvCoin" class="cv-coin" autocomplete="off"></select>
+        <div role="tablist" aria-label="Chart timeframe" id="cvTfs" class="cv-tfs">
+          <button class="tf" role="tab" data-tf="1m" aria-selected="false" tabindex="-1" type="button">1m</button>
+          <button class="tf" role="tab" data-tf="5m" aria-selected="false" tabindex="-1" type="button">5m</button>
+          <button class="tf" role="tab" data-tf="15m" aria-selected="true" type="button">15m</button>
+          <button class="tf" role="tab" data-tf="1h" aria-selected="false" tabindex="-1" type="button">1H</button>
+          <button class="tf" role="tab" data-tf="4h" aria-selected="false" tabindex="-1" type="button">4H</button>
+          <button class="tf" role="tab" data-tf="1d" aria-selected="false" tabindex="-1" type="button">D</button>
+          <button class="tf" role="tab" data-tf="1w" aria-selected="false" tabindex="-1" type="button">W</button>
+          <button class="tf" role="tab" data-tf="1M" aria-selected="false" tabindex="-1" type="button">M</button>
+        </div>
+        <div class="layers-menu">
+          <button class="tf" id="cvLayersBtn" type="button" aria-expanded="false" aria-controls="cvLayersPanel">Indicators<svg class="ic sm" aria-hidden="true" focusable="false"><use href="#i-down"/></svg></button>
+          <div class="layers-panel" id="cvLayersPanel" hidden>
+            <p class="lp-title">Nexus on the chart</p>
+            <div class="layers" role="group" aria-label="Nexus layers">
+              <button class="tf layer" type="button" data-cvlayer="swings" aria-pressed="true">Swings</button>
+              <button class="tf layer" type="button" data-cvlayer="breaks" aria-pressed="true">CHoCH / BOS</button>
+              <button class="tf layer" type="button" data-cvlayer="ema" aria-pressed="true">EMA</button>
+              <button class="tf layer" type="button" data-cvlayer="sessions" aria-pressed="true">Sessions</button>
+              <button class="tf layer" type="button" data-cvlayer="levels" aria-pressed="true">Levels</button>
+              <button class="tf layer" type="button" data-cvlayer="equal" aria-pressed="true">EQH / EQL</button>
+              <button class="tf layer" type="button" data-cvlayer="table" aria-pressed="true">Table</button>
+              <button class="tf layer" type="button" data-cvlayer="rsi" aria-pressed="true">RSI</button>
+            </div>
+          </div>
+        </div>
+        <span class="sp"></span>
+        <span class="cv-status" id="cvStatus" role="status" aria-live="polite"></span>
+        <button class="icon-btn sm" id="cvFit" type="button" aria-label="Fit all candles" data-tip="Fit"><svg class="ic" aria-hidden="true" focusable="false"><use href="#i-vertical"/></svg></button>
+        <button class="icon-btn sm" id="cvReset" type="button" aria-label="Reset the chart view" data-tip="Reset view" data-tip-align="left"><svg class="ic" aria-hidden="true" focusable="false"><use href="#i-reset"/></svg></button>
+      </div>
+      <div class="cv-wrap" id="cvWrap">
+        <div class="dt-bar" id="dtBar" role="toolbar" aria-label="Drawing tools" aria-orientation="vertical">
+          <button type="button" data-tool="cursor" aria-pressed="true" aria-label="Cursor" data-tip="Cursor" data-tip-align="right"><svg viewBox="0 0 28 28" aria-hidden="true" focusable="false"><path d="M9 6l12 9-5.5.8 3.2 6.2-2.3 1.2-3.2-6.3L9 20.5z" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linejoin="round"/></svg></button>
+          <button type="button" data-tool="horzray" aria-pressed="false" aria-label="Horizontal ray" data-tip="Horizontal ray" data-tip-align="right"><svg viewBox="0 0 28 28" aria-hidden="true" focusable="false"><circle cx="7" cy="14" r="2.2" fill="none" stroke="currentColor" stroke-width="1.4"/><path d="M9.5 14H24" stroke="currentColor" stroke-width="1.4"/></svg></button>
+          <button type="button" data-tool="path" aria-pressed="false" aria-label="Path" data-tip="Path" data-tip-align="right"><svg viewBox="0 0 28 28" aria-hidden="true" focusable="false"><path d="M5 20l6-8 5 5 7-10" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linejoin="round"/><circle cx="23" cy="7" r="1.8" fill="currentColor"/></svg></button>
+          <button type="button" data-tool="rect" aria-pressed="false" aria-label="Rectangle" data-tip="Rectangle" data-tip-align="right"><svg viewBox="0 0 28 28" aria-hidden="true" focusable="false"><rect x="6" y="8" width="16" height="12" fill="none" stroke="currentColor" stroke-width="1.4"/></svg></button>
+          <button type="button" data-tool="fib" aria-pressed="false" aria-label="Fib retracement" data-tip="Fib retracement" data-tip-align="right"><svg viewBox="0 0 28 28" aria-hidden="true" focusable="false"><path d="M4 7h20M4 12h20M4 17h20M4 22h20" stroke="currentColor" stroke-width="1.4"/><path d="M6 22L22 7" stroke="currentColor" stroke-width="1.2" stroke-dasharray="2 2"/></svg></button>
+          <button type="button" data-tool="long" aria-pressed="false" aria-label="Long position" data-tip="Long position" data-tip-align="right"><svg viewBox="0 0 28 28" aria-hidden="true" focusable="false"><rect x="6" y="6" width="16" height="9" fill="rgba(34,171,148,.35)"/><rect x="6" y="15" width="16" height="6" fill="rgba(247,82,95,.35)"/><path d="M6 15h16" stroke="currentColor" stroke-width="1.4"/></svg></button>
+          <button type="button" data-tool="short" aria-pressed="false" aria-label="Short position" data-tip="Short position" data-tip-align="right"><svg viewBox="0 0 28 28" aria-hidden="true" focusable="false"><rect x="6" y="6" width="16" height="6" fill="rgba(247,82,95,.35)"/><rect x="6" y="12" width="16" height="9" fill="rgba(34,171,148,.35)"/><path d="M6 12h16" stroke="currentColor" stroke-width="1.4"/></svg></button>
+          <span class="dt-sep" aria-hidden="true"></span>
+          <button type="button" data-act="magnet" aria-pressed="true" aria-label="Weak magnet" data-tip="Weak magnet" data-tip-align="right"><svg viewBox="0 0 28 28" aria-hidden="true" focusable="false"><path d="M8 6v8a6 6 0 0012 0V6h-4v8a2 2 0 01-4 0V6z" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linejoin="round"/></svg></button>
+          <button type="button" data-act="undo" aria-label="Undo" data-tip="Undo (Ctrl+Z)" data-tip-align="right"><svg viewBox="0 0 28 28" aria-hidden="true" focusable="false"><path d="M10 9L6 13l4 4" fill="none" stroke="currentColor" stroke-width="1.4"/><path d="M6 13h11a5 5 0 010 10h-3" fill="none" stroke="currentColor" stroke-width="1.4"/></svg></button>
+          <button type="button" data-act="redo" aria-label="Redo" data-tip="Redo (Ctrl+Y)" data-tip-align="right"><svg viewBox="0 0 28 28" aria-hidden="true" focusable="false"><path d="M18 9l4 4-4 4" fill="none" stroke="currentColor" stroke-width="1.4"/><path d="M22 13H11a5 5 0 000 10h3" fill="none" stroke="currentColor" stroke-width="1.4"/></svg></button>
+        </div>
+        <div class="dt-menu" id="dtMenu" hidden></div>
+        <div class="nx-table" id="cvTable" aria-label="Nexus market direction"></div>
+      </div>
+    </section>
+
+    <section id="journalTab" role="tabpanel" aria-labelledby="tabJournalBtn" hidden>
       <h2 class="sr">Journal</h2>
       <h3 class="sr">Killzones today</h3>
       <div class="kz-cards" id="kzBoard"><article class="kz skel" aria-hidden="true"><h3>&nbsp;</h3><p class="t">&nbsp;</p><p class="s">&nbsp;</p><p class="c">&nbsp;</p><div class="bar"><span style="width:0"></span></div></article><article class="kz skel" aria-hidden="true"><h3>&nbsp;</h3><p class="t">&nbsp;</p><p class="s">&nbsp;</p><p class="c">&nbsp;</p><div class="bar"><span style="width:0"></span></div></article><article class="kz skel" aria-hidden="true"><h3>&nbsp;</h3><p class="t">&nbsp;</p><p class="s">&nbsp;</p><p class="c">&nbsp;</p><div class="bar"><span style="width:0"></span></div></article></div>
@@ -162,13 +218,13 @@
             <div class="layers-panel" id="layersPanel" hidden>
               <p class="lp-title">Show on the chart</p>
               <div class="layers" role="group" aria-label="Indicator layers">
-              <button class="tf layer" type="button" data-layer="structure" aria-pressed="true">Swings</button>
+              <button class="tf layer" type="button" data-layer="swings" aria-pressed="true">Swings</button>
               <button class="tf layer" type="button" data-layer="breaks" aria-pressed="true">CHoCH / BOS</button>
               <button class="tf layer" type="button" data-layer="ema" aria-pressed="true">EMA</button>
               <button class="tf layer" type="button" data-layer="sessions" aria-pressed="true">Sessions</button>
               <button class="tf layer" type="button" data-layer="levels" aria-pressed="true">Levels</button>
               <button class="tf layer" type="button" data-layer="table" aria-pressed="true">Table</button>
-              <button class="tf layer" type="button" data-layer="volume" aria-pressed="true">Volume</button>
+              <button class="tf layer" type="button" data-layer="equal" aria-pressed="true">EQH / EQL</button>
               <button class="tf layer" type="button" data-layer="rsi" aria-pressed="true">RSI</button>
               </div>
               <p class="lp-title">What the lines mean</p>
@@ -189,11 +245,7 @@
           <button class="icon-btn sm" id="chartReset" type="button" aria-label="Reset the chart view" data-tip="Reset view (0)" data-tip-align="left"><svg class="ic" aria-hidden="true" focusable="false"><use href="#i-reset"/></svg></button>
         </div>
         <div class="chart-wrap" id="chartWrap">
-          <canvas id="chartBase" aria-hidden="true"></canvas>
-          <canvas id="chartOv" class="ov"></canvas>
-          <div class="chart-tip" id="chartTip" aria-hidden="true"></div>
         </div>
-        <p class="chart-note" id="chartNote" hidden>Some candles here come from Binance because Kraken no longer keeps them. Prices can differ slightly from Kraken.</p>
       </div>
       <div class="d-side" id="dSide">
         <div class="d-status" id="dStatus" role="status"></div>
@@ -419,8 +471,8 @@
     /* Runs before the first paint, after the markup exists: the tab and the list are already right in the first frame. */
     (function () {
       try {
-        var d = document.documentElement, $ = function (id) { return document.getElementById(id); }, t = d.dataset.tab || "journal", v = d.dataset.view || "open";
-        [["journal", "tabJournalBtn", "journalTab"], ["live", "tabLiveBtn", "liveTab"], ["backtest", "tabBacktestBtn", "backtestTab"], ["progress", "tabProgressBtn", "progressTab"]].forEach(function (x) {
+        var d = document.documentElement, $ = function (id) { return document.getElementById(id); }, t = d.dataset.tab || "chart", v = d.dataset.view || "open";
+        [["chart", "tabChartBtn", "chartTab"], ["journal", "tabJournalBtn", "journalTab"], ["live", "tabLiveBtn", "liveTab"], ["backtest", "tabBacktestBtn", "backtestTab"], ["progress", "tabProgressBtn", "progressTab"]].forEach(function (x) {
           var on = x[0] === t; $(x[2]).hidden = !on; $(x[1]).setAttribute("aria-selected", String(on)); $(x[1]).tabIndex = on ? 0 : -1;
         });
         [["tab-open", "open"], ["tab-history", "history"]].forEach(function (x) { var on = x[1] === v, b = $(x[0]); b.setAttribute("aria-selected", String(on)); b.tabIndex = on ? 0 : -1; });
@@ -434,12 +486,16 @@
   <script src="engine/market.js"></script>
   <script src="engine/trade-state.js"></script>
   <script src="engine/journal.js"></script>
+  <script src="vendor/lightweight-charts.standalone.production.js"></script>
   <script src="engine/nexus-overlay.js"></script>
+  <script src="engine/concepts.js"></script>
   <script src="ui-kit.js"></script>
   <script src="killzones.js"></script>
-  <script src="chart.js"></script>
   <script src="price-feed.js"></script>
+  <script src="nexus-chart.js"></script>
   <script src="journal-view.js"></script>
+  <script src="draw-tools.js"></script>
+  <script src="chart-view.js"></script>
   <script src="main.js"></script>
   <!-- scripts:end -->
   <script src="dev-reload.js"></script>

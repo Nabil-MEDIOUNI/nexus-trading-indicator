@@ -1,0 +1,295 @@
+// The drawing tools of the Chart tab: the trader's 7 TradingView favorites (cursor, horizontal ray, path, rectangle, fib
+// retracement, long and short position), with their saved TradingView defaults, their 13 templates (read through the MCP on
+// 2026-09-28, docs/cockpit.md 0.3 D2), the weak magnet, select, move, drag a point, delete, undo and redo.
+// Drawings belong to the coin, not the timeframe, and are saved on the server (/api/drawings).
+//
+//   const tools = DrawTools.attach(nexusChart, { toolbar, menu })
+//   tools.setCoin(coin)   load that coin's drawings
+//   tools.select(tool)    "cursor" | "horzray" | "path" | "rect" | "fib" | "long" | "short"
+const DrawTools = (function () {
+  const BULL = "#22ab94", BEAR = "#f7525f";
+  // ---- the trader's saved defaults (TradingView linetool* settings)
+  const DEFAULTS = {
+    horzray: { color: "rgba(247, 82, 95, 1)", width: 1, dash: 0, text: "", textColor: "rgba(0, 0, 0, 1)", fontSize: 10, showPrice: false },
+    path: { color: "rgba(0, 0, 0, 1)", width: 2, dash: 0 },
+    rect: { border: "rgba(0, 0, 0, 0)", width: 1, dash: 2, fill: "rgba(247, 82, 95, 0.2)", extendRight: true, middle: { show: false, color: "rgba(0, 0, 0, 1)", dash: 2 }, text: "", textColor: "rgba(0, 0, 0, 1)", fontSize: 10, bold: true },
+    fib: {
+      levels: [[0, "rgba(0, 0, 0, 1)"], [0.5, "#4caf50"], [1, "rgba(0, 0, 0, 1)"], [-0.236, "rgba(247, 82, 95, 1)"], [-0.618, "rgba(247, 82, 95, 1)"]].map(([coeff, color]) => ({ coeff, color })),
+      width: 2, trend: { color: "#808080", width: 2, dash: 2 }, extendRight: true, showCoeffs: true, showPrices: false, fontSize: 10,
+    },
+    long: { width: 2, line: "#22ab94", profit: "rgba(34, 171, 148, 0.22)", stop: "rgba(247, 82, 95, 0.22)", textColor: "#ffffff" },
+    short: { width: 2, line: "#22ab94", profit: "rgba(34, 171, 148, 0.22)", stop: "rgba(247, 82, 95, 0.22)", textColor: "#ffffff" },
+  };
+  // ---- the trader's templates (TradingView drawing templates)
+  const fvg = (text, fontSize, fill, border, middle) => ({ border: border || "rgba(0, 0, 0, 1)", width: 1, dash: 2, fill, extendRight: true, middle: { show: true, color: middle || "rgba(0, 0, 0, 1)", dash: 2 }, text, textColor: "rgba(0, 0, 0, 1)", fontSize, bold: true });
+  const TEMPLATES = {
+    horzray: { "Available Liquidity": { color: "rgba(0, 0, 0, 1)", width: 1, dash: 2, text: "$", textColor: "rgba(0, 0, 0, 1)", fontSize: 10, showPrice: true } },
+    path: { "4H": { color: "rgba(233, 30, 99, 1)", width: 1, dash: 0 }, D: { color: "rgba(0, 0, 0, 1)", width: 2, dash: 0 } },
+    rect: {
+      "Demand Zone": { border: "rgba(0, 0, 0, 0)", width: 1, dash: 2, fill: "rgba(34, 171, 148, 0.2)", extendRight: true, middle: { show: false }, text: "", textColor: "rgba(0, 0, 0, 1)", fontSize: 8, bold: true },
+      "Supply Zone": { border: "rgba(0, 0, 0, 0)", width: 1, dash: 2, fill: "rgba(247, 82, 95, 0.2)", extendRight: true, middle: { show: false }, text: "", textColor: "rgba(0, 0, 0, 1)", fontSize: 10, bold: true },
+      "FVG (1min)": fvg("FVG (1min)", 8, "rgba(219, 219, 219, 0.2)"), "FVG (5min)": fvg("FVG (5min)", 8, "rgba(219, 219, 219, 0.2)"),
+      "FVG (15min)": fvg("FVG (15min)", 8, "rgba(219, 219, 219, 0.2)"), "FVG (1H)": fvg("FVG (1H)", 10, "rgba(219, 219, 219, 0.2)"),
+      "FVG (4H)": fvg("FVG (4H)", 10, "rgba(219, 219, 219, 0.2)"), "FVG (D)": fvg("FVG (D)", 10, "rgba(219, 219, 219, 0.2)"),
+      "FVG (W)": fvg("FVG (W)", 10, "rgba(184, 184, 184, 0.2)"), "FVG (M)": Object.assign(fvg("FVG (M)", 10, "rgba(184, 184, 184, 0.2)", "rgba(255, 255, 255, 0)", "#9c27b0"), { dash: 0 }),
+    },
+    fib: {}, long: {}, short: {},
+  };
+  const POINTS = { horzray: 1, path: Infinity, rect: 2, fib: 2, long: 1, short: 1 };
+  const NAMES = { cursor: "Cursor", horzray: "Horizontal ray", path: "Path", rect: "Rectangle", fib: "Fib retracement", long: "Long position", short: "Short position" };
+  const MAGNET_PX = 10, HIT_PX = 6;
+  const clone = (o) => JSON.parse(JSON.stringify(o));
+  const dashOf = (d) => (d === 1 ? [2, 3] : d === 2 ? [6, 4] : []);
+
+  function attach(nc, ui) {
+    const chart = nc.chart, el = chart.chartElement().parentElement;
+    let coin = null, list = [], tool = "cursor", draft = null, selected = null, drag = null, magnet = true, hover = null;
+    const undo = [], redo = [];
+    const snapshot = () => JSON.stringify(list);
+    const commit = (before) => { undo.push(before); if (undo.length > 100) undo.shift(); redo.length = 0; save(); redraw(); };
+
+    // ---- persistence
+    let saveTimer = 0;
+    function save() {
+      clearTimeout(saveTimer);
+      const c = coin, body = JSON.stringify({ coin: c, drawings: list });
+      saveTimer = setTimeout(() => fetch("/api/drawings", { method: "POST", headers: { "Content-Type": "application/json" }, body }).catch(() => {}), 300);
+    }
+    async function setCoin(c) {
+      coin = c; selected = null; draft = null; undo.length = 0; redo.length = 0;
+      try { list = (await (await fetch(`/api/drawings?coin=${c}`, { cache: "no-store" })).json()).drawings || []; } catch (e) { list = []; }
+      redraw(); paintMenu();
+    }
+
+    // ---- coordinates: pixel <-> time / price, with the weak magnet
+    const px = (pt) => ({ x: nc.xOf(pt.t), y: nc.series.priceToCoordinate(pt.p) });
+    function pointAt(x, y, useMagnet) {
+      let t = nc.timeOf(x), p = nc.series.coordinateToPrice(y);
+      if (t == null || p == null) return null;
+      if (useMagnet && magnet) {
+        const b = nc.barAt(t + nc.tfMs() / 2);
+        if (b) {
+          // weak magnet: snap to the open, high, low or close only when the pointer is close to it
+          let best = null, bestD = MAGNET_PX;
+          for (const v of [b.open, b.high, b.low, b.close]) { const d = Math.abs(nc.series.priceToCoordinate(v) - y); if (d <= bestD) { best = v; bestD = d; } }
+          if (best !== null) { p = best; t = b.time; }
+        }
+      }
+      return { t, p };
+    }
+    const local = (e) => { const r = el.getBoundingClientRect(); return { x: e.clientX - r.left, y: e.clientY - r.top }; };
+
+    // ---- rendering (a series primitive)
+    const prim = {
+      _v: { renderer: () => ({ draw: (target) => target.useMediaCoordinateSpace(({ context: ctx, mediaSize }) => { for (const d of list) drawOne(ctx, mediaSize, d, d === selected); if (draft) drawOne(ctx, mediaSize, draft, true); }) }), zOrder: () => "top" },
+      attached(p) { this.p = p; }, detached() { this.p = null; }, paneViews() { return [this._v]; }, updateAllViews() {},
+    };
+    nc.series.attachPrimitive(prim);
+    const redraw = () => prim.p && prim.p.requestUpdate();
+    nc.chart.timeScale().subscribeVisibleLogicalRangeChange(redraw);
+
+    function line(ctx, a, b, color, width, dash) { ctx.strokeStyle = color; ctx.lineWidth = width; ctx.setLineDash(dashOf(dash)); ctx.beginPath(); ctx.moveTo(a.x, a.y); ctx.lineTo(b.x, b.y); ctx.stroke(); ctx.setLineDash([]); }
+    function text(ctx, s, x, y, color, size, align, base, bold) { ctx.font = `${bold ? "600 " : ""}${size}px -apple-system, "Segoe UI", sans-serif`; ctx.fillStyle = color; ctx.textAlign = align || "left"; ctx.textBaseline = base || "middle"; ctx.fillText(s, x, y); }
+    const handle = (ctx, q) => { ctx.fillStyle = "#fff"; ctx.strokeStyle = "#2962FF"; ctx.lineWidth = 1.5; ctx.beginPath(); ctx.arc(q.x, q.y, 4, 0, Math.PI * 2); ctx.fill(); ctx.stroke(); };
+    const fmt = (p) => { const a = Math.abs(p), d = a >= 1000 ? 2 : a >= 10 ? 3 : a >= 1 ? 4 : a >= 0.1 ? 5 : 6; return p.toFixed(d); };
+
+    function drawOne(ctx, size, d, sel) {
+      const s = d.style, P = d.points.map(px);
+      if (P.some((q) => q.x == null || q.y == null)) return;
+      ctx.save();
+      if (d.tool === "horzray") {
+        line(ctx, P[0], { x: size.width, y: P[0].y }, s.color, s.width, s.dash);
+        if (s.text) text(ctx, s.text, size.width - 8, P[0].y - 7, s.textColor, s.fontSize, "right");
+        if (s.showPrice) text(ctx, fmt(d.points[0].p), P[0].x + 4, P[0].y - 7, s.color, s.fontSize);
+      } else if (d.tool === "path") {
+        ctx.strokeStyle = s.color; ctx.lineWidth = s.width; ctx.setLineDash(dashOf(s.dash)); ctx.beginPath(); ctx.moveTo(P[0].x, P[0].y);
+        for (const q of P.slice(1)) ctx.lineTo(q.x, q.y);
+        if (d === draft && hover) ctx.lineTo(hover.x, hover.y);
+        ctx.stroke();
+      } else if (d.tool === "rect") {
+        const a = P[0], b = P[1] || hover || a, x1 = Math.min(a.x, b.x), x2 = s.extendRight ? size.width : Math.max(a.x, b.x), y1 = Math.min(a.y, b.y), y2 = Math.max(a.y, b.y);
+        ctx.fillStyle = s.fill; ctx.fillRect(x1, y1, x2 - x1, y2 - y1);
+        if (s.border && !/,\s*0\)$/.test(s.border)) { ctx.strokeStyle = s.border; ctx.lineWidth = s.width; ctx.setLineDash(dashOf(s.dash)); ctx.strokeRect(x1, y1, x2 - x1, y2 - y1); ctx.setLineDash([]); }
+        if (s.middle && s.middle.show) line(ctx, { x: x1, y: (y1 + y2) / 2 }, { x: x2, y: (y1 + y2) / 2 }, s.middle.color, 1, s.middle.dash);
+        if (s.text) text(ctx, s.text, x2 - 6, (y1 + y2) / 2, s.textColor, s.fontSize, "right", "middle", s.bold);
+      } else if (d.tool === "fib") {
+        const a = P[0], b = P[1] || hover || a, pa = d.points[0].p, pb = d.points[1] ? d.points[1].p : nc.series.coordinateToPrice(b.y);
+        if (s.trend) line(ctx, a, b, s.trend.color, s.trend.width, s.trend.dash);
+        const x1 = Math.min(a.x, b.x), x2 = s.extendRight ? size.width : Math.max(a.x, b.x);
+        for (const L of s.levels) {
+          const price = pb + (pa - pb) * L.coeff, y = nc.series.priceToCoordinate(price); if (y == null) continue;
+          line(ctx, { x: x1, y }, { x: x2, y }, L.color, s.width, 0);
+          const label = (s.showCoeffs ? String(L.coeff) : "") + (s.showPrices ? ` (${fmt(price)})` : "");
+          if (label) text(ctx, label, x1 - 4, y, L.color, s.fontSize, "right");
+        }
+      } else if (d.tool === "long" || d.tool === "short") {
+        const e = d.points[0], st = d.points[1], tg = d.points[2];
+        const xa = P[0].x, xb = d.points[3] ? nc.xOf(d.points[3].t) : xa + 120, ye = P[0].y, ys = nc.series.priceToCoordinate(st.p), yt = nc.series.priceToCoordinate(tg.p);
+        ctx.fillStyle = s.profit; ctx.fillRect(xa, Math.min(ye, yt), xb - xa, Math.abs(yt - ye));
+        ctx.fillStyle = s.stop; ctx.fillRect(xa, Math.min(ye, ys), xb - xa, Math.abs(ys - ye));
+        line(ctx, { x: xa, y: ye }, { x: xb, y: ye }, "#787B86", 1, 0);
+        const rr = Math.abs(tg.p - e.p) / Math.abs(e.p - st.p);
+        const box = (txt, y, bg) => { ctx.font = "11px -apple-system, Segoe UI, sans-serif"; const w = ctx.measureText(txt).width + 10; ctx.fillStyle = bg; ctx.fillRect((xa + xb) / 2 - w / 2, y - 9, w, 18); text(ctx, txt, (xa + xb) / 2, y, s.textColor, 11, "center"); };
+        box(`Target ${fmt(tg.p)}  ${(Math.abs(tg.p - e.p) / e.p * 100).toFixed(2)}%  ${rr.toFixed(2)}R`, yt + (d.tool === "long" ? -12 : 12), BULL);
+        box(`Stop ${fmt(st.p)}  ${(Math.abs(st.p - e.p) / e.p * 100).toFixed(2)}%  1R`, ys + (d.tool === "long" ? 12 : -12), BEAR);
+        box(`R:R ${rr.toFixed(2)}`, ye, "#131722");
+      }
+      if (sel) for (const q of handlesOf(d)) handle(ctx, q);
+      ctx.restore();
+    }
+    function handlesOf(d) {
+      if (d.tool === "long" || d.tool === "short") {
+        const xa = nc.xOf(d.points[0].t), xb = d.points[3] ? nc.xOf(d.points[3].t) : xa + 120;
+        return [{ x: xa, y: nc.series.priceToCoordinate(d.points[0].p), i: 0 }, { x: xa, y: nc.series.priceToCoordinate(d.points[1].p), i: 1 }, { x: xa, y: nc.series.priceToCoordinate(d.points[2].p), i: 2 }, { x: xb, y: nc.series.priceToCoordinate(d.points[0].p), i: 3 }];
+      }
+      return d.points.map((pt, i) => Object.assign(px(pt), { i }));
+    }
+
+    // ---- hit testing
+    const distSeg = (p, a, b) => { const dx = b.x - a.x, dy = b.y - a.y, L = dx * dx + dy * dy, u = L ? Math.max(0, Math.min(1, ((p.x - a.x) * dx + (p.y - a.y) * dy) / L)) : 0; return Math.hypot(p.x - a.x - u * dx, p.y - a.y - u * dy); };
+    function hit(p) {
+      for (let k = list.length - 1; k >= 0; k--) {
+        const d = list[k], H = handlesOf(d);
+        for (const q of H) if (Math.hypot(q.x - p.x, q.y - p.y) <= HIT_PX + 2) return { d, handle: q.i };
+        const P = d.points.map(px), w = el.clientWidth;
+        if (d.tool === "horzray" && p.x >= P[0].x - HIT_PX && Math.abs(p.y - P[0].y) <= HIT_PX) return { d };
+        if (d.tool === "path") for (let i = 1; i < P.length; i++) if (distSeg(p, P[i - 1], P[i]) <= HIT_PX) return { d };
+        if (d.tool === "rect" || d.tool === "fib") {
+          const x1 = Math.min(P[0].x, P[1].x), x2 = d.style.extendRight ? w : Math.max(P[0].x, P[1].x), y1 = Math.min(P[0].y, P[1].y), y2 = Math.max(P[0].y, P[1].y);
+          if (p.x >= x1 - HIT_PX && p.x <= x2 + HIT_PX && p.y >= y1 - HIT_PX && p.y <= y2 + HIT_PX) return { d };
+        }
+        if (d.tool === "long" || d.tool === "short") {
+          const xa = H[0].x, xb = H[3].x, ys = [H[0].y, H[1].y, H[2].y];
+          if (p.x >= xa && p.x <= xb && p.y >= Math.min(...ys) && p.y <= Math.max(...ys)) return { d };
+        }
+      }
+      return null;
+    }
+
+    // ---- creating, selecting, dragging
+    function newDrawing(t, pt) {
+      const d = { id: `${t}-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 6)}`, tool: t, points: [pt], style: clone(DEFAULTS[t]), template: null };
+      if (t === "long" || t === "short") {
+        const r = pt.p * 0.01, up = t === "long" ? 1 : -1;
+        d.points = [pt, { t: pt.t, p: pt.p - up * r }, { t: pt.t, p: pt.p + up * 2 * r }, { t: pt.t + 25 * nc.tfMs(), p: pt.p }];
+      }
+      return d;
+    }
+    const block = (on) => chart.applyOptions({ handleScroll: !on, handleScale: !on });
+    el.addEventListener("pointerdown", (e) => {
+      if (e.button !== 0) return;
+      const p = local(e);
+      if (tool !== "cursor") {
+        const pt = pointAt(p.x, p.y, true); if (!pt) return;
+        e.preventDefault(); e.stopPropagation();
+        if (!draft) {
+          draft = newDrawing(tool, pt);
+          if (POINTS[tool] === 1) { const before = snapshot(); list.push(draft); selected = draft; draft = null; commit(before); select("cursor"); }
+          else block(true);
+        } else {
+          draft.points.push(pt);
+          if (draft.points.length >= POINTS[tool]) finishDraft();
+        }
+        redraw(); return;
+      }
+      const h = hit(p);
+      selected = h ? h.d : null; paintMenu();
+      if (h) { e.preventDefault(); block(true); drag = { d: h.d, handle: h.handle, from: pointAt(p.x, p.y, false), orig: clone(h.d.points), before: snapshot() }; el.setPointerCapture(e.pointerId); }
+      redraw();
+    }, true);
+    el.addEventListener("pointermove", (e) => {
+      const p = local(e);
+      hover = p;
+      if (draft) { redraw(); return; }
+      if (!drag) { el.style.cursor = tool !== "cursor" ? "crosshair" : hit(p) ? "pointer" : ""; return; }
+      const pt = pointAt(p.x, p.y, drag.handle != null); if (!pt || !drag.from) return;
+      const d = drag.d;
+      if (drag.handle == null) {
+        const dt = pt.t - drag.from.t, dp = pt.p - drag.from.p;
+        d.points = drag.orig.map((q) => ({ t: q.t + dt, p: q.p + dp }));
+      } else if (d.tool === "long" || d.tool === "short") {
+        if (drag.handle === 0) { const dp = pt.p - drag.orig[0].p, dt = pt.t - drag.orig[0].t; d.points = drag.orig.map((q, i) => ({ t: q.t + dt, p: i === 3 ? q.p + dp : q.p + dp })); }
+        else if (drag.handle === 3) d.points[3] = { t: Math.max(pt.t, drag.orig[0].t + nc.tfMs()), p: d.points[0].p };
+        else d.points[drag.handle] = { t: drag.orig[drag.handle].t, p: pt.p };
+      } else d.points[drag.handle] = pt;
+      redraw();
+    }, true);
+    el.addEventListener("pointerup", (e) => {
+      if (!drag) return;
+      const moved = JSON.stringify(drag.d.points) !== JSON.stringify(drag.orig);
+      const before = drag.before; drag = null; block(false);
+      try { el.releasePointerCapture(e.pointerId); } catch (err) { /* already released */ }
+      if (moved) commit(before);
+    }, true);
+    el.addEventListener("dblclick", (e) => { if (draft && draft.tool === "path") { e.preventDefault(); e.stopPropagation(); finishDraft(); } }, true);
+    function finishDraft() {
+      if (!draft) return;
+      const ok = draft.tool === "path" ? draft.points.length >= 2 : draft.points.length >= POINTS[draft.tool];
+      const before = snapshot();
+      if (ok) { list.push(draft); selected = draft; }
+      draft = null; block(false); if (ok) commit(before); select("cursor"); redraw();
+    }
+    document.addEventListener("keydown", (e) => {
+      if ($("chartTab").hidden || (e.target && e.target.closest && e.target.closest("input, textarea, select"))) return;
+      if (e.key === "Escape" && draft) { if (draft.tool === "path" && draft.points.length >= 2) finishDraft(); else { draft = null; block(false); select("cursor"); redraw(); } e.preventDefault(); }
+      else if (e.key === "Enter" && draft && draft.tool === "path") { e.preventDefault(); finishDraft(); }
+      else if ((e.key === "Delete" || e.key === "Backspace") && selected) { e.preventDefault(); remove(selected); }
+      else if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "z" && !e.shiftKey) { e.preventDefault(); doUndo(); }
+      else if ((e.ctrlKey || e.metaKey) && (e.key.toLowerCase() === "y" || (e.key.toLowerCase() === "z" && e.shiftKey))) { e.preventDefault(); doRedo(); }
+    });
+    function remove(d) { const before = snapshot(); list = list.filter((x) => x !== d); if (selected === d) selected = null; commit(before); paintMenu(); }
+    function restore(json) { const id = selected && selected.id; list = JSON.parse(json); selected = list.find((x) => x.id === id) || null; save(); redraw(); paintMenu(); }
+    function doUndo() { if (!undo.length) return; redo.push(snapshot()); restore(undo.pop()); }
+    function doRedo() { if (!redo.length) return; undo.push(snapshot()); restore(redo.pop()); }
+
+    // ---- the toolbar and the menu of the selected drawing
+    function select(t) {
+      tool = t; if (t !== "cursor") { selected = null; paintMenu(); }
+      ui.toolbar.querySelectorAll("[data-tool]").forEach((b) => b.setAttribute("aria-pressed", String(b.dataset.tool === tool)));
+      el.style.cursor = t === "cursor" ? "" : "crosshair";
+      redraw();
+    }
+    ui.toolbar.addEventListener("click", (e) => {
+      const b = e.target.closest("button"); if (!b) return;
+      if (b.dataset.tool) { if (draft) { draft = null; block(false); } select(b.dataset.tool); }
+      else if (b.dataset.act === "magnet") { magnet = !magnet; b.setAttribute("aria-pressed", String(magnet)); }
+      else if (b.dataset.act === "undo") doUndo();
+      else if (b.dataset.act === "redo") doRedo();
+    });
+    function paintMenu() {
+      const m = ui.menu;
+      if (!selected) { m.hidden = true; m.innerHTML = ""; return; }
+      const d = selected, names = Object.keys(TEMPLATES[d.tool] || {});
+      m.hidden = false;
+      m.innerHTML = `<span class="dt-name">${NAMES[d.tool]}${d.template ? `: ${esc(d.template)}` : ""}</span>` +
+        (names.length ? `<label class="sr" for="dtTpl">Template</label><select id="dtTpl"><option value="">Template…</option><option value="__default">Default</option>${names.map((n) => `<option>${esc(n)}</option>`).join("")}</select>` : "") +
+        (d.style.color !== undefined ? `<label class="dt-col">Color<input type="color" id="dtColor" value="${toHex(d.style.color)}"></label>` : "") +
+        (d.style.fill !== undefined ? `<label class="dt-col">Fill<input type="color" id="dtFill" value="${toHex(d.style.fill)}"></label>` : "") +
+        (d.style.width !== undefined ? `<label class="dt-col">Width<select id="dtWidth">${[1, 2, 3, 4].map((w) => `<option${w === d.style.width ? " selected" : ""}>${w}</option>`).join("")}</select></label>` : "") +
+        (d.style.text !== undefined ? `<label class="dt-col">Text<input type="text" id="dtText" value="${esc(d.style.text || "")}" size="10"></label>` : "") +
+        `<button type="button" class="btn danger" id="dtDel">Delete</button>`;
+    }
+    ui.menu.addEventListener("change", (e) => {
+      const d = selected; if (!d) return;
+      const before = snapshot();
+      if (e.target.id === "dtTpl" && e.target.value) {
+        d.style = clone(e.target.value === "__default" ? DEFAULTS[d.tool] : TEMPLATES[d.tool][e.target.value]);
+        d.template = e.target.value === "__default" ? null : e.target.value;
+      }
+      if (e.target.id === "dtColor") d.style.color = e.target.value;
+      if (e.target.id === "dtFill") d.style.fill = withAlpha(e.target.value, alphaOf(d.style.fill));
+      if (e.target.id === "dtWidth") d.style.width = +e.target.value;
+      if (e.target.id === "dtText") d.style.text = e.target.value;
+      commit(before); paintMenu();
+    });
+    ui.menu.addEventListener("click", (e) => { if (e.target.id === "dtDel" && selected) remove(selected); });
+    const toHex = (c) => { const m = /rgba?\((\d+),\s*(\d+),\s*(\d+)/.exec(c || ""); return m ? "#" + [m[1], m[2], m[3]].map((v) => (+v).toString(16).padStart(2, "0")).join("") : /^#[0-9a-f]{6}$/i.test(c || "") ? c : "#000000"; };
+    const alphaOf = (c) => { const m = /rgba\([^)]*,\s*([\d.]+)\)/.exec(c || ""); return m ? +m[1] : 1; };
+    const withAlpha = (hex, a) => `rgba(${parseInt(hex.slice(1, 3), 16)}, ${parseInt(hex.slice(3, 5), 16)}, ${parseInt(hex.slice(5, 7), 16)}, ${a})`;
+
+    select("cursor");
+    return { setCoin, select, get list() { return list; }, get tool() { return tool; }, get magnet() { return magnet; }, undo: doUndo, redo: doRedo };
+  }
+
+  return { attach, DEFAULTS, TEMPLATES, NAMES };
+})();

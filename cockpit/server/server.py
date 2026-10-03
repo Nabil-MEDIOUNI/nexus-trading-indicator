@@ -44,6 +44,8 @@ import urllib.parse
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
 import candle_store
+import kraken_history
+import market_map
 import http_utils
 from http_utils import HttpError
 
@@ -62,6 +64,7 @@ JOURNAL_DIR = os.path.abspath(
 SCREENSHOT_DIR = os.path.join(JOURNAL_DIR, "screenshots")
 JOURNAL_FILE = os.path.join(JOURNAL_DIR, "journal.json")
 TV_DRAWINGS_FILE = os.path.join(JOURNAL_DIR, "tv-drawings.json")
+MAP = market_map.MarketMap()  # read only; tools/build-map.js writes it
 TV_BRIDGE = os.environ.get("NEXUS_TV_BRIDGE_SCRIPT") or os.path.join(
     COCKPIT_DIR, "tools", "tradingview.js"
 )
@@ -98,16 +101,109 @@ def _unchanged(old, new):
 def candles():
     with _candles_lock:
         if _candles["store"] is None:
-            # Older ranges Kraken no longer has come from Binance (NEXUS_HISTORY=0 turns that off, the tests do)
-            history = (
-                None
-                if os.environ.get("NEXUS_HISTORY") == "0"
-                else candle_store.fetch_history
-            )
+            # Older ranges Kraken's API no longer has come from the local Kraken history (tools/kraken_history.py builds it),
+            # when it exists. NEXUS_HISTORY=0 turns it off (the tests do). Kraken only: no Binance candles (decision D6).
+            local = None
+            if os.environ.get("NEXUS_HISTORY") != "0" and os.path.exists(
+                kraken_history.default_db()
+            ):
+                local = kraken_history.History()
             _candles["store"] = candle_store.CandleStore(
-                os.path.join(JOURNAL_DIR, "candles.sqlite"), history=history
+                os.path.join(JOURNAL_DIR, "candles.sqlite"), local=local
             )
         return _candles["store"]
+
+
+DRAWINGS_DIR = os.path.join(JOURNAL_DIR, "drawings")
+MAX_DRAWINGS = 2000
+DRAWING_TOOLS = {"horzray", "path", "rect", "fib", "long", "short"}
+
+
+def _drawings_file(coin):
+    if coin not in candle_store.PAIRS:
+        raise HttpError(400, "bad_request", "Unknown coin.")
+    return os.path.join(DRAWINGS_DIR, f"{coin}.json")
+
+
+def load_drawings(coin):
+    """The trader's own drawings on one coin (they belong to the coin, not the timeframe, like on TradingView)."""
+    return read_json_file(_drawings_file(coin), [])
+
+
+def save_drawings(coin, drawings):
+    path = _drawings_file(coin)
+    if not isinstance(drawings, list) or len(drawings) > MAX_DRAWINGS:
+        raise HttpError(
+            400, "bad_request", f"drawings must be a list of at most {MAX_DRAWINGS}."
+        )
+    for d in drawings:
+        pts = d.get("points") if isinstance(d, dict) else None
+        if (
+            not isinstance(d, dict)
+            or d.get("tool") not in DRAWING_TOOLS
+            or not isinstance(pts, list)
+            or not 1 <= len(pts) <= 200
+            or not all(
+                isinstance(p, dict)
+                and _is_number(p.get("t"))
+                and _is_number(p.get("p"))
+                for p in pts
+            )
+        ):
+            raise HttpError(
+                400,
+                "bad_request",
+                "A drawing needs a known tool and its points (time and price).",
+            )
+    if len(json.dumps(drawings)) > 2_000_000:
+        raise HttpError(400, "bad_request", "The drawings are too large.")
+    os.makedirs(DRAWINGS_DIR, exist_ok=True)
+    tmp = path + ".tmp"
+    with open(tmp, "w", encoding="utf-8") as f:
+        json.dump(drawings, f)
+    os.replace(tmp, path)
+    return len(drawings)
+
+
+def long_candles(coin, tf, frm, to):
+    """Weekly and monthly candles, from the local Kraken history only (Kraken's API has no monthly candles). The newest one is
+    still open: it is answered as the forming candle, built from the minutes the history holds."""
+    if coin not in candle_store.PAIRS:
+        raise HttpError(400, "bad_request", "Unknown coin.")
+    local = candles().local
+    if local is None or to < frm:
+        return {
+            "coin": coin,
+            "tf": tf,
+            "candles": [],
+            "forming": None,
+            "complete": False,
+            "gone": True,
+            "missing": False,
+        }
+    rows = local.rows(coin, tf, frm, to)
+    covered = local.covered_until(coin) or 0
+    forming = None
+    if rows:
+        start = rows[-1][0]
+        nxt = kraken_history.bucket_start(
+            tf, start + (8 if tf == "1w" else 32) * 86400000
+        )
+        if tf == "1w":
+            nxt = start + 7 * 86400000
+        if nxt > covered:
+            forming = rows.pop()
+    return {
+        "coin": coin,
+        "tf": tf,
+        "source": "kraken",
+        "approx": False,
+        "candles": rows,
+        "forming": forming,
+        "complete": True,
+        "gone": False,
+        "missing": False,
+    }
 
 
 def static_root():
@@ -617,6 +713,21 @@ class AppHandler(BaseHTTPRequestHandler):
             self.proxy_kraken(parsed)
         elif parsed.path == "/api/candles":
             self.serve_candles(parsed)
+        elif parsed.path == "/api/map":
+            self.serve_map(parsed)
+        elif parsed.path == "/api/drawings":
+            coin = (urllib.parse.parse_qs(parsed.query).get("coin") or [""])[0]
+            self._json(200, {"coin": coin, "drawings": load_drawings(coin)})
+        elif parsed.path == "/api/map/state":
+            q = urllib.parse.parse_qs(parsed.query)
+            at = (q.get("at") or [""])[0]
+            try:
+                at = int(at) if at else None
+            except ValueError:
+                raise HttpError(
+                    400, "bad_request", "at must be milliseconds."
+                ) from None
+            self._json(200, MAP.state((q.get("coin") or [""])[0], at))
         elif parsed.path == "/api/health":
             self._json(
                 200,
@@ -665,6 +776,12 @@ class AppHandler(BaseHTTPRequestHandler):
             except Exception as e:  # noqa: BLE001 - keep the old message the page shows
                 log.exception("journal save failed")
                 self._json(500, {"error": f"could not save: {e}"})
+        elif parsed.path == "/api/drawings":
+            d = self.read_json_body() or {}
+            self._json(
+                200,
+                {"ok": True, "saved": save_drawings(d.get("coin"), d.get("drawings"))},
+            )
         elif parsed.path == "/api/tradingview/position":
             self.handle_tv_position()
         elif parsed.path == "/api/tradingview/remove":
@@ -699,6 +816,20 @@ class AppHandler(BaseHTTPRequestHandler):
             return
         self._send_file(full)
 
+    def serve_map(self, parsed):
+        """The market map of one coin and timeframe: the concept events drawn in [from, to] and known by `at` (default now)."""
+        q = urllib.parse.parse_qs(parsed.query)
+        one = lambda k: (q.get(k) or [""])[0]  # noqa: E731
+        try:
+            frm, to = int(one("from")), int(one("to"))
+            at = int(one("at")) if one("at") else None
+        except ValueError:
+            raise HttpError(
+                400, "bad_request", "from, to and at must be milliseconds."
+            ) from None
+        concepts = [c for c in one("concepts").split(",") if c] or None
+        self._json(200, MAP.query(one("coin"), one("tf"), frm, to, at, concepts))
+
     def serve_candles(self, parsed):
         """Candles of one coin and timeframe with open time in [from, to] (ms), plus the forming one when the range reaches now.
         Answer: {candles: [[t, o, h, l, c, v]], forming, complete, gone, missing}."""
@@ -711,6 +842,9 @@ class AppHandler(BaseHTTPRequestHandler):
                 400, "bad_request", "from and to must be milliseconds."
             ) from None
         with_forming = one("forming") != "0"
+        if one("tf") in ("1w", "1M"):
+            self._json(200, long_candles(one("coin"), one("tf"), frm, to))
+            return
         self._json(
             200,
             candles().get(one("coin"), one("tf"), frm, to, with_forming=with_forming),
@@ -1289,6 +1423,12 @@ def main(argv=None):
     if os.environ.get("NEXUS_WARM", "1") != "0":
         # Keeps the 5m, 15m and 1H candles of every watchlist coin in the store, so no candle ever slips out of Kraken's window.
         candle_store.Warmer(candles()).start()
+        # Keeps the Kraken history (every 1m candle since each market started) current, once its gap is filled.
+        if candles().local is not None:
+            kraken_history.Keeper(candles().local, log=log.warning).start()
+        # Keeps the market map current (once it exists: npm run map builds it the first time).
+        if MAP.available():
+            market_map.Refresher(COCKPIT_DIR, log=log.warning).start()
     print("Press Ctrl+C to stop.")
 
     def stop(*_):
