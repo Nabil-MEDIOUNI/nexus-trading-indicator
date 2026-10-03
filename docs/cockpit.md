@@ -54,6 +54,7 @@ Outside feedback said no result of the Cockpit could be trusted yet: nothing gua
 | D26 | The history keeps itself current while the server runs: the keeper tops coins up from Kraken's OHLC API and fills any larger gap from the trades API in slices | a manual fill command only | long fills cannot depend on one terminal session; the CLI stays for a first full fill |
 | D27 | The Chart tab's Nexus table is computed like TradingView's table with "Live Table Updates" on: each timeframe's candles including the one still forming. The market map (history, research) stays closed candles only, stamped with the moment each value became known | the table read from the map (`/api/map/state`, closed candles only) | measured 2026-10-03: the map's table differed from TradingView on the 4H and 1H rows, only because TradingView reads the forming candle; with it, 63 of 63 cells equal on JTO, ATOM, CRV. The trader watches the table live, the honest history stays separate |
 | D28 | The chart computes every Nexus drawing from the candles it shows with `engine/nexus-overlay.js` (the port proven equal to TradingView on the captures), with the forming candle like the indicator; the higher-timeframe candles it needs (1H, 4H, Daily, Weekly) load with the chart. The market map stays the honest history for research and replay | the chart drawing from the market map | 2026-10-03: the trader saw no Nexus drawings at all; the map is only as current as the history fill and its last build, and the chart had drawn previous levels from the period start instead of the candle tip. TradingView computes from its candles; so does the chart now |
+| D29 | Follow the pines (the trader, 2026-10-03): S/R channels stay the port of `sp-rs.pine` (D18 changed) and liquidity stays the port of `liquidity.pine`, LuxAlgo's Liquidity Swings (D12 changed), both equal to TradingView and on the chart. The CHoCH retracement (D15) is a strategy, not a concept: it waits for the strategy work. FVG is the concept still to build | move S/R channels into nexus.pine, replace LuxAlgo with Nexus liquidity states, build the CHoCH retracement now | the trader: "we follow the pine", "choch retracement is just a strategy not a concept", "liquidity is also done" |
 
 ### 0.4 Design
 
@@ -210,9 +211,9 @@ Legend: `[x]` done with date and evidence, `[~]` in progress, `[ ]` left. Who do
 
 **Phase 5, New concepts** (Pine first, then the port, each with parity and cut tests)
 - [ ] FVG in `nexus.pine` (the trader's definition D19; confirmed, forming, per timeframe from 1min to M, drawn in the trader's FVG template style) and its port. `smc.pine` deleted 2026-10-03 on the trader's request (FVG, fib and order blocks to be designed better).
-- [ ] Liquidity states (untaken, swept, taken; D12) on the Nexus swings and EQH and EQL; retire `liquidity.pine`.
-- [ ] S/R channels (D18) in `nexus.pine` and the port; retire `sp-rs.pine`.
-- [ ] The CHoCH retracement (D15): origin, 0.5, FVG and order block zones, one to three together.
+- [x] 2026-10-03 Liquidity: the port of `liquidity.pine` (Liquidity Swings [LuxAlgo]) on the chart, equal to TradingView (D29 replaces D12's plan).
+- [x] 2026-10-03 S/R channels: the port of `sp-rs.pine` on the chart, equal to TradingView (D29 replaces D18's plan).
+- [ ] The CHoCH retracement (D15) moves to the strategy work (D29): not a concept.
 - [ ] RSI pane exactly like TradingView's built-in, with regular and hidden divergences (D16).
 
 **Phase 6, Research base**
