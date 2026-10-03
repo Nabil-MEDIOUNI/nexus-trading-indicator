@@ -56,7 +56,7 @@ async function main() {
   await new Promise((r) => setTimeout(r, 5000)); // the indicator recalculates on the new data
   // Show more history, so more of what the indicator drew has candles under it (TradingView loads the range on demand).
   const bars = flag(argv, "bars", 1500, { type: "int", min: 100, max: 20000 });
-  const minutes = { D: 1440, "1D": 1440, W: 10080 }[tf] || +tf;
+  const minutes = { D: 1440, "1D": 1440, W: 10080, "1W": 10080, M: 43200, "1M": 43200 }[tf] || +tf;
   const want = Date.now() - bars * minutes * MIN_MS;
   for (let k = 0; k < 8; k++) {
     const first = await conn.evaluate("window.TradingViewApi.activeChart()._chartWidget.model().model().mainSeries().bars().first().value[0] * 1000");

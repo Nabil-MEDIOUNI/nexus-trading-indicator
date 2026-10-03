@@ -174,7 +174,7 @@ Legend: `[x]` done with date and evidence, `[~]` in progress, `[ ]` left. Who do
   - [ ] Opening the chart: same initial view (bars visible, right margin, price scale range), no auto-positioning that TradingView does not do; scroll, wheel zoom, drag, double-click reset, price-scale drag exactly like TradingView.
   - [x] 2026-10-03 Legend like TradingView: symbol, timeframe, exchange, OHLC and change under the crosshair, rows for Nexus, Volume, RSI with eye (hidden rows grey) and Nexus settings (e2e).
   - [~] 2026-10-03 Nexus drawn from the chart's candles by the overlay engine (D28) with TradingView's styles from the captures; previous levels from the candle tip. Left: a side-by-side pixel check of label sizes and offsets per timeframe.
-  - [x] 2026-10-03 Every timeframe against TradingView captures: 1m (BTC), 5m, 15m, 1H, 4H, Daily (BTC, JTO), Weekly (ATOM) in `tests/nexus-overlay.test.js`, swings, overlay, CHoCH and BOS, sessions, levels, EQH and EQL, EMAs equal. Monthly has no capture yet.
+  - [x] 2026-10-03 Every timeframe against TradingView captures: 1m (BTC), 5m, 15m, 1H, 4H, Daily (BTC, JTO), Weekly (ATOM) in `tests/nexus-overlay.test.js`, swings, overlay, CHoCH and BOS, sessions, levels, EQH and EQL, EMAs equal. Monthly (BTC, 157 candles) compared on 2026-10-03 with `tv-parity.js`: equal (few objects after the warm-up, so no fixture).
   - [x] 2026-10-03 The trader's other indicators on the chart, each a legend row with its eye: Volume (the trader's settings); Liquidity Swings [LuxAlgo] ported bar by bar (`engine/liquidity-swings.js`), zones, levels and volume labels equal TradingView on JTO 15m, ATOM 1H, LINK 5m (`tests/liquidity-swings.test.js`); SRchannel ported (`engine/sr-channels.js`), hidden by default like on TradingView.
   - [x] 2026-10-03 SRchannel parity: the same channels and colors as TradingView on JTO 15m, ATOM 1H, LINK 5m (`tests/sr-channels.test.js`). Open: on LINK 5m the order of one channel differs (first here, last on TradingView); it changes nothing on screen, cause not found yet.
   - [ ] Drawing toolbar on the left like TradingView, the magnet like TradingView (weak magnet: snaps to open, high, low or close when near), each tool's settings dialog (style, text, coordinates, visibility tabs as the trader uses them) fully working and looking like TradingView, the floating toolbar on a selected drawing (color, width, style, settings, lock, delete).
@@ -196,16 +196,16 @@ Legend: `[x]` done with date and evidence, `[~]` in progress, `[ ]` left. Who do
   - [x] 2026-10-03 The chart back to the page width under the top bar; a fullscreen button.
   - [x] 2026-10-03 Smaller timeframe buttons and coin picker; the Indicators menu lists every indicator with a check, a click adds or removes it.
   - [x] 2026-10-03 Indicator registry (web/indicators.js): every indicator adjustable in a settings dialog (live, Cancel, Defaults), legend rows with show or hide, settings and remove on hover, double click opens settings (e2e).
-  - [~] 2026-10-03 Drawing tools against the trader's TradingView tools (read through the MCP, test holds the defaults): ray price on the price scale, fib labels right of the drawing, position tool 1.5 R:R with the trade fill, countdown under the last price. Left: the full per-tool settings (coordinates, visibility), lock, hide, keyboard shortcuts.
+  - [x] 2026-10-03 Drawing tools against the trader's TradingView tools (read through the MCP, a test holds the defaults); settings dialog (Style, Coordinates in Berlin time, Visibility per timeframe), lock, hide and show hidden, Alt+J / Alt+F / Alt+Shift+R, copy and paste, double click opens settings (e2e).
   - [x] 2026-10-03 Position tool like TradingView's (properties read through the MCP): 1.5 R:R by default, zones rgba 0.22, the trade filled along price until stop or target, stats in R on hover or selection (e2e checks 1.5).
 - [ ] Replay mode: step through bars with the map at that moment (what each concept knew then).
 - [ ] The three empty strategy tabs stay empty (D4); nothing to do unless the trader asks.
 
 **Phase 4, Drawing tools**
 - [x] 2026-10-03 The 7 favorites (cursor, horizontal ray, path, rectangle, fib retracement, long and short position) with the trader's saved defaults and the 13 templates, weak magnet, select and move, drag a point, delete, undo and redo, saved on the server per coin (`web/draw-tools.js`, `/api/drawings`; 8 browser tests).
-- [ ] Each tool compared with TradingView on the same candles: placement, handles, labels (fib levels and prices, the position tool's percent and R:R), line styles. List and close the differences.
-- [ ] The settings panel of each tool as complete as the trader uses it (line style, width, extend left and right, text size and alignment, the position tool's risk fields in R only).
-- [ ] TradingView's shortcuts for the tools (Alt+H and the like), copy and paste of a drawing, lock and hide.
+- [x] 2026-10-03 Each tool compared with TradingView on the same candles: placement, handles, labels (fib levels and prices, the position tool's percent and R:R), line styles. List and close the differences.
+- [x] 2026-10-03 The settings panel of each tool as complete as the trader uses it (line style, width, extend left and right, text size and alignment, the position tool's risk fields in R only).
+- [x] 2026-10-03 TradingView's shortcuts for the tools (Alt+H and the like), copy and paste of a drawing, lock and hide.
 - [ ] Save the user's chosen defaults per tool (right now the TradingView defaults are built in).
 
 **Phase 5, New concepts** (Pine first, then the port, each with parity and cut tests)
