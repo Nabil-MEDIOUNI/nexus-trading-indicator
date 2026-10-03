@@ -309,6 +309,52 @@ test.describe("the drawing tools", () => {
     expect(D.long).toMatchObject({ profit: "rgba(34, 171, 148, 0.22)", stop: "rgba(247, 82, 95, 0.22)", textColor: "#ffffff" });
   });
 
+  test("a drawing has settings (style, coordinates, visibility), lock, hide, shortcuts and copy and paste like TradingView", async ({ page }) => {
+    await openChart(page);
+    const b0 = await bar(page, -40), b1 = await bar(page, -20);
+    const a = await at(page, b0.time, b0.high), z = await at(page, b1.time, b1.low);
+    await page.keyboard.press("Alt+Shift+R"); // TradingView's rectangle shortcut
+    await expect(page.locator('#dtBar [data-tool="rect"]')).toHaveAttribute("aria-pressed", "true");
+    await page.mouse.click(a.x + 3, a.y + 3); await page.mouse.click(z.x + 3, z.y - 3);
+    await page.waitForFunction(() => ChartView.tools.list.length === 1);
+    // settings: a wider border shows at once; Cancel puts it back; Ok keeps a change
+    await page.locator("#dtSet").click();
+    await expect(page.locator("#dtDlg")).toBeVisible();
+    await page.locator("#dtf-width").selectOption("3");
+    expect(await page.evaluate(() => ChartView.tools.list[0].style.width)).toBe(3);
+    await page.locator("#dtDlgCancel").click();
+    expect(await page.evaluate(() => ChartView.tools.list[0].style.width)).toBe(1);
+    await page.locator("#dtSet").click();
+    await page.locator('#dtDlg [data-tab="coords"]').click();
+    await page.locator("#dtc-0").fill(String(b0.high * 1.01)); await page.locator("#dtc-0").press("Tab");
+    await page.locator('#dtDlg [data-tab="vis"]').click();
+    await page.locator("#dtv-15m").uncheck();
+    await page.locator("#dtDlgOk").click();
+    const d = await page.evaluate(() => ChartView.tools.list[0]);
+    expect(d.points[0].p).toBeCloseTo(b0.high * 1.01, 8);
+    expect(d.vis["15m"]).toBe(false); // switched off on this timeframe: not drawn, not hit
+    await page.evaluate(() => { const x = ChartView.tools.list[0]; delete x.vis; });
+    // lock: Delete does nothing; unlock, hide, show again from the chart's menu
+    await page.mouse.click(a.x + 6, a.y + 6);
+    await page.locator("#dtLock").click();
+    expect(await page.evaluate(() => ChartView.tools.list[0].locked)).toBe(true);
+    await page.keyboard.press("Delete");
+    expect(await page.evaluate(() => ChartView.tools.list.length)).toBe(1);
+    await page.locator("#dtLock").click();
+    await page.locator("#dtHide").click();
+    expect(await page.evaluate(() => ChartView.tools.list[0].hidden)).toBe(true);
+    const box = await page.locator("#cvChart").boundingBox();
+    await page.mouse.click(box.x + 300, box.y + 300, { button: "right" });
+    await page.locator('#cvCtx [data-ctx="unhide"]').click();
+    expect(await page.evaluate(() => ChartView.tools.list[0].hidden)).toBeUndefined();
+    // copy and paste, and Alt+J picks the horizontal ray
+    await page.mouse.click(a.x + 6, a.y + 6);
+    await page.keyboard.press("Control+c"); await page.keyboard.press("Control+v");
+    expect(await page.evaluate(() => ChartView.tools.list.length)).toBe(2);
+    await page.keyboard.press("Alt+j");
+    await expect(page.locator('#dtBar [data-tool="horzray"]')).toHaveAttribute("aria-pressed", "true");
+  });
+
   test("a fib retracement has the trader's levels", async ({ page }) => {
     await openChart(page);
     const b0 = await bar(page, -40), b1 = await bar(page, -15);

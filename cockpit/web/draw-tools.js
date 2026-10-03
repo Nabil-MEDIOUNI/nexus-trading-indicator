@@ -36,6 +36,16 @@ const DrawTools = (function () {
     fib: {}, long: {}, short: {},
   };
   const POINTS = { horzray: 1, path: Infinity, rect: 2, fib: 2, long: 1, short: 1 };
+  // the settings of each tool, like TradingView's dialog: [path in the style, label, type]
+  const FIELDS = {
+    horzray: [["color", "Line color", "color"], ["width", "Line width", "width"], ["dash", "Line style", "dash"], ["showPrice", "Price label on the scale", "bool"], ["text", "Text", "text"], ["textColor", "Text color", "color"], ["fontSize", "Text size", "font"], ["bold", "Bold", "bool"]],
+    path: [["color", "Line color", "color"], ["width", "Line width", "width"], ["dash", "Line style", "dash"]],
+    rect: [["border", "Border", "colorOn"], ["width", "Border width", "width"], ["dash", "Border style", "dash"], ["fill", "Background", "color"], ["extendRight", "Extend right", "bool"], ["middle.show", "Middle line", "bool"], ["middle.color", "Middle line color", "color"], ["text", "Text", "text"], ["textColor", "Text color", "color"], ["fontSize", "Text size", "font"], ["bold", "Bold", "bool"]],
+    fib: [["width", "Levels width", "width"], ["extendRight", "Extend right", "bool"], ["showCoeffs", "Show levels", "bool"], ["showPrices", "Show prices", "bool"], ["fontSize", "Labels size", "font"], ["trend.color", "Trend line color", "color"], ["trend.width", "Trend line width", "width"], ["trend.dash", "Trend line style", "dash"]],
+    long: [["profit", "Target background", "color"], ["stop", "Stop background", "color"], ["textColor", "Text color", "color"], ["fontSize", "Text size", "font"]],
+    short: [["profit", "Target background", "color"], ["stop", "Stop background", "color"], ["textColor", "Text color", "color"], ["fontSize", "Text size", "font"]],
+  };
+  const TFS = ["1m", "5m", "15m", "1h", "4h", "1d", "1w", "1M"], TF_NAME = { "1m": "1 minute", "5m": "5 minutes", "15m": "15 minutes", "1h": "1 hour", "4h": "4 hours", "1d": "1 day", "1w": "1 week", "1M": "1 month" };
   const NAMES = { cursor: "Cursor", horzray: "Horizontal ray", path: "Path", rect: "Rectangle", fib: "Fib retracement", long: "Long position", short: "Short position" };
   const MAGNET_PX = 10, HIT_PX = 6;
   const clone = (o) => JSON.parse(JSON.stringify(o));
@@ -95,7 +105,7 @@ const DrawTools = (function () {
 
     // ---- rendering (a series primitive)
     const prim = {
-      _v: { renderer: () => ({ draw: (target) => target.useMediaCoordinateSpace(({ context: ctx, mediaSize }) => { for (const d of list) drawOne(ctx, mediaSize, d, d === selected); if (draft) drawOne(ctx, mediaSize, draft, true); if (snap) drawSnap(ctx, mediaSize); }) }), zOrder: () => "top" },
+      _v: { renderer: () => ({ draw: (target) => target.useMediaCoordinateSpace(({ context: ctx, mediaSize }) => { for (const d of list) if (shownNow(d)) drawOne(ctx, mediaSize, d, d === selected); if (draft) drawOne(ctx, mediaSize, draft, true); if (snap) drawSnap(ctx, mediaSize); }) }), zOrder: () => "top" },
       attached(p) { this.p = p; }, detached() { this.p = null; }, paneViews() { return [this._v]; }, updateAllViews() {},
       // a horizontal ray with "show price" puts its price on the price scale in its own color, like TradingView
       priceAxisViews() {
@@ -114,6 +124,8 @@ const DrawTools = (function () {
     const handle = (ctx, q) => { ctx.fillStyle = "#fff"; ctx.strokeStyle = "#2962FF"; ctx.lineWidth = 1.5; ctx.beginPath(); ctx.arc(q.x, q.y, 4, 0, Math.PI * 2); ctx.fill(); ctx.stroke(); };
     const fmt = (p) => { const a = Math.abs(p), d = a >= 1000 ? 2 : a >= 10 ? 3 : a >= 1 ? 4 : a >= 0.1 ? 5 : 6; return p.toFixed(d); };
 
+    // a drawing shows unless it is hidden or switched off for the chart's timeframe (its Visibility settings)
+    const shownNow = (d) => !d.hidden && !(d.vis && d.vis[nc.tf] === false);
     function drawSnap(ctx, size) {
       const q = px(snap); if (q.x == null || q.y == null) return;
       ctx.save(); line(ctx, { x: 0, y: q.y }, { x: size.width, y: q.y }, "rgba(41,98,255,0.6)", 1, 2);
@@ -207,7 +219,8 @@ const DrawTools = (function () {
     const distSeg = (p, a, b) => { const dx = b.x - a.x, dy = b.y - a.y, L = dx * dx + dy * dy, u = L ? Math.max(0, Math.min(1, ((p.x - a.x) * dx + (p.y - a.y) * dy) / L)) : 0; return Math.hypot(p.x - a.x - u * dx, p.y - a.y - u * dy); };
     function hit(p) {
       for (let k = list.length - 1; k >= 0; k--) {
-        const d = list[k], H = handlesOf(d);
+        const d = list[k]; if (!shownNow(d)) continue;
+        const H = handlesOf(d);
         for (const q of H) if (Math.hypot(q.x - p.x, q.y - p.y) <= HIT_PX + 2) return { d, handle: q.i };
         const P = d.points.map(px), w = el.clientWidth;
         if (d.tool === "horzray" && p.x >= P[0].x - HIT_PX && Math.abs(p.y - P[0].y) <= HIT_PX) return { d };
@@ -252,6 +265,7 @@ const DrawTools = (function () {
       }
       const h = hit(p);
       selected = h ? h.d : null; paintMenu();
+      if (h && h.d.locked) { e.preventDefault(); redraw(); return; } // locked: selected, never moved
       if (h) { e.preventDefault(); block(true); drag = { d: h.d, handle: h.handle, from: pointAt(p.x, p.y, false), orig: clone(h.d.points), before: snapshot() }; el.setPointerCapture(e.pointerId); }
       redraw();
     }, true);
@@ -309,10 +323,15 @@ const DrawTools = (function () {
       if ($("chartTab").hidden || (e.target && e.target.closest && e.target.closest("input, textarea, select"))) return;
       if (e.key === "Escape" && draft) { if (draft.tool === "path" && draft.points.length >= 2) finishDraft(); else { draft = null; block(false); select("cursor"); redraw(); } e.preventDefault(); }
       else if (e.key === "Enter" && draft && draft.tool === "path") { e.preventDefault(); finishDraft(); }
-      else if ((e.key === "Delete" || e.key === "Backspace") && selected) { e.preventDefault(); remove(selected); }
+      else if ((e.key === "Delete" || e.key === "Backspace") && selected && !selected.locked) { e.preventDefault(); remove(selected); }
+      else if (e.altKey && !e.ctrlKey && (e.code === "KeyJ" || e.code === "KeyF" || (e.code === "KeyR" && e.shiftKey))) { e.preventDefault(); select(e.code === "KeyJ" ? "horzray" : e.code === "KeyF" ? "fib" : "rect"); } // TradingView: Alt+J ray, Alt+F fib, Alt+Shift+R rectangle
+      else if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "c" && selected) { clip = clone(selected); }
+      else if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "v" && clip) { e.preventDefault(); const before = snapshot(), d = Object.assign(clone(clip), { id: `${clip.tool}-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 6)}` }); list.push(d); selected = d; commit(before); paintMenu(); }
       else if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "z" && !e.shiftKey) { e.preventDefault(); doUndo(); }
       else if ((e.ctrlKey || e.metaKey) && (e.key.toLowerCase() === "y" || (e.key.toLowerCase() === "z" && e.shiftKey))) { e.preventDefault(); doRedo(); }
     });
+    let clip = null;
+    function showAll() { if (!list.some((d) => d.hidden)) return; const before = snapshot(); list.forEach((d) => { delete d.hidden; }); commit(before); }
     function clear() { if (!list.length) return; const before = snapshot(); list = []; selected = null; commit(before); paintMenu(); } // undo brings them back
     function remove(d) { const before = snapshot(); list = list.filter((x) => x !== d); if (selected === d) selected = null; commit(before); paintMenu(); }
     function restore(json) { const id = selected && selected.id; list = JSON.parse(json); selected = list.find((x) => x.id === id) || null; save(); redraw(); paintMenu(); }
@@ -351,6 +370,9 @@ const DrawTools = (function () {
         (d.style.dash !== undefined ? `<label class="sr" for="dtDash">Line style</label><select id="dtDash" data-tip="Line style">${[["0", "Solid"], ["2", "Dashed"], ["1", "Dotted"]].map(([v, n]) => `<option value="${v}"${+v === d.style.dash ? " selected" : ""}>${n}</option>`).join("")}</select>` : "") +
         (d.style.text !== undefined ? `<label class="sr" for="dtText">Text</label><input type="text" id="dtText" value="${esc(d.style.text || "")}" placeholder="Text" size="8">` : "") +
         `<span class="dt-div" aria-hidden="true"></span>` +
+        `<button type="button" class="dt-icon dt-plain" id="dtSet" aria-label="Settings" data-tip="Settings"><svg viewBox="0 0 18 18" aria-hidden="true"><circle cx="9" cy="9" r="2.4" fill="none" stroke="currentColor" stroke-width="1.2"/><path d="M9 1.8v2.1M9 14.1v2.1M1.8 9h2.1M14.1 9h2.1M3.9 3.9l1.5 1.5M12.6 12.6l1.5 1.5M3.9 14.1l1.5-1.5M12.6 5.4l1.5-1.5" stroke="currentColor" stroke-width="1.2"/></svg></button>` +
+        `<button type="button" class="dt-icon dt-plain" id="dtLock" aria-pressed="${!!d.locked}" aria-label="${d.locked ? "Unlock" : "Lock"}" data-tip="${d.locked ? "Unlock" : "Lock"}"><svg viewBox="0 0 18 18" aria-hidden="true"><rect x="4" y="8" width="10" height="7" rx="1" fill="none" stroke="currentColor" stroke-width="1.2"/><path d="${d.locked ? "M6 8V6a3 3 0 0 1 6 0v2" : "M6 8V6a3 3 0 0 1 5.8-1"}" fill="none" stroke="currentColor" stroke-width="1.2"/></svg></button>` +
+        `<button type="button" class="dt-icon dt-plain" id="dtHide" aria-label="Hide" data-tip="Hide"><svg viewBox="0 0 18 18" aria-hidden="true"><path d="M1.5 9S4.5 3.8 9 3.8 16.5 9 16.5 9 13.5 14.2 9 14.2 1.5 9 1.5 9z" fill="none" stroke="currentColor"/><path d="M3 15L15 3" stroke="currentColor"/></svg></button>` +
         `<button type="button" class="dt-icon" id="dtDel" aria-label="Delete" data-tip="Delete"><svg viewBox="0 0 18 18" aria-hidden="true"><path d="M3.5 5h11M7 5V3.5h4V5M5 5l.8 9.5h6.4L13 5" fill="none" stroke="currentColor" stroke-width="1.2"/></svg></button>`;
     }
     ui.menu.addEventListener("input", (e) => { // the swatch follows the color as it is picked
@@ -370,13 +392,84 @@ const DrawTools = (function () {
       if (e.target.id === "dtText") d.style.text = e.target.value;
       commit(before); paintMenu();
     });
-    ui.menu.addEventListener("click", (e) => { if (e.target.closest("#dtDel") && selected) remove(selected); });
+    ui.menu.addEventListener("click", (e) => {
+      if (!selected) return;
+      if (e.target.closest("#dtDel") && !selected.locked) remove(selected);
+      else if (e.target.closest("#dtSet")) openSettings(selected);
+      else if (e.target.closest("#dtLock")) { const before = snapshot(); selected.locked = !selected.locked; commit(before); paintMenu(); }
+      else if (e.target.closest("#dtHide")) { const before = snapshot(); selected.hidden = true; const d = selected; selected = null; commit(before); paintMenu(); d && redraw(); }
+    });
+    // a double click on a drawing opens its settings, like TradingView
+    el.addEventListener("dblclick", (e) => { if (draft || tool !== "cursor") return; const h = hit(local(e)); if (h) { e.preventDefault(); e.stopPropagation(); selected = h.d; paintMenu(); openSettings(h.d); } });
+
+    // ---- the settings dialog of a drawing: Style, Coordinates, Visibility; changes show at once, Cancel puts the drawing back
+    const dlg = document.createElement("dialog");
+    dlg.className = "ind-dlg dt-dlg"; dlg.id = "dtDlg"; dlg.setAttribute("aria-labelledby", "dtDlgTitle");
+    dlg.innerHTML = '<div class="ind-head"><h2 id="dtDlgTitle">Settings</h2><div class="dt-tabs" role="tablist"><button type="button" role="tab" data-tab="style" aria-selected="true">Style</button><button type="button" role="tab" data-tab="coords" aria-selected="false">Coordinates</button><button type="button" role="tab" data-tab="vis" aria-selected="false">Visibility</button></div></div><div class="ind-body" id="dtDlgBody"></div><div class="ind-foot"><button type="button" class="btn ghost" id="dtDlgDefaults">Defaults</button><span class="sp"></span><button type="button" class="btn ghost" id="dtDlgCancel">Cancel</button><button type="button" class="btn primary" id="dtDlgOk">Ok</button></div>';
+    document.body.appendChild(dlg);
+    let dd = null, ddBefore = null, ddTab = "style";
+    const getP = (o, path) => path.split(".").reduce((x, k) => (x == null ? undefined : x[k]), o);
+    const setP = (o, path, v) => { const ks = path.split("."), last = ks.pop(); let x = o; for (const k of ks) { if (x[k] == null) x[k] = {}; x = x[k]; } x[last] = v; };
+    const berlin = (t) => new Date(t).toLocaleString("en-GB", { timeZone: "Europe/Berlin", day: "2-digit", month: "short", year: "numeric", hour: "2-digit", minute: "2-digit" });
+    function ddField([path, label, type]) {
+      const v = getP(dd.style, path), id = `dtf-${path.replace(/\./g, "-")}`;
+      // a color that can be switched off (TradingView's checkbox before the border color): off means fully transparent
+      if (type === "colorOn") { const on = alphaOf(v) > 0; return `<div class="ind-f"><label class="ind-bool" for="${id}-on"><input type="checkbox" id="${id}-on" data-p="${path}" data-t="on"${on ? " checked" : ""}><span>${label}</span></label><input type="color" id="${id}" data-p="${path}" data-t="color" value="${toHex(v)}"${on ? "" : " disabled"} aria-label="${label} color"></div>`; }
+      if (type === "bool") return `<label class="ind-f ind-bool" for="${id}"><input type="checkbox" id="${id}" data-p="${path}" data-t="bool"${v ? " checked" : ""}><span>${label}</span></label>`;
+      const ctl = type === "color" ? `<input type="color" id="${id}" data-p="${path}" data-t="color" value="${toHex(v)}">`
+        : type === "width" ? `<select id="${id}" data-p="${path}" data-t="num">${[1, 2, 3, 4].map((w) => `<option value="${w}"${w === v ? " selected" : ""}>${w}px</option>`).join("")}</select>`
+        : type === "dash" ? `<select id="${id}" data-p="${path}" data-t="num">${[["0", "Solid"], ["2", "Dashed"], ["1", "Dotted"]].map(([x, n]) => `<option value="${x}"${+x === v ? " selected" : ""}>${n}</option>`).join("")}</select>`
+        : type === "font" ? `<select id="${id}" data-p="${path}" data-t="num">${[8, 10, 12, 14, 16, 20, 24].map((f) => `<option value="${f}"${f === v ? " selected" : ""}>${f}</option>`).join("")}</select>`
+        : `<input type="text" id="${id}" data-p="${path}" data-t="text" value="${esc(v || "")}">`;
+      return `<div class="ind-f"><label for="${id}">${label}</label>${ctl}</div>`;
+    }
+    function ddPaint() {
+      $("dtDlgTitle").textContent = NAMES[dd.tool];
+      dlg.querySelectorAll("[data-tab]").forEach((b) => b.setAttribute("aria-selected", String(b.dataset.tab === ddTab)));
+      let html = "";
+      if (ddTab === "style") {
+        html = `<fieldset class="ind-g"><legend>Style</legend>${(FIELDS[dd.tool] || []).map(ddField).join("")}</fieldset>`;
+        if (dd.tool === "fib") html += `<fieldset class="ind-g"><legend>Levels</legend>${dd.style.levels.map((L, k) => `<div class="ind-f"><label for="dtl-${k}">Level</label><span class="dt-lv"><input type="number" step="0.001" id="dtl-${k}" data-lv="${k}" value="${L.coeff}"><input type="color" data-lvc="${k}" value="${toHex(L.color)}" aria-label="Level ${L.coeff} color"></span></div>`).join("")}</fieldset>`;
+      } else if (ddTab === "coords") {
+        const names = dd.tool === "long" || dd.tool === "short" ? ["Entry", "Stop", "Target", "End"] : dd.points.map((x, k) => `Point ${k + 1}`);
+        html = `<fieldset class="ind-g"><legend>Coordinates (Berlin time)</legend>${dd.points.map((q, k) => (names[k] === "End" ? `<div class="ind-f"><span>End</span><span class="dt-time">${berlin(q.t)}</span></div>` : `<div class="ind-f"><label for="dtc-${k}">${names[k]} <span class="dt-time">${berlin(q.t)}</span></label><input type="number" step="any" id="dtc-${k}" data-pt="${k}" value="${+fmt(q.p)}"></div>`)).join("")}</fieldset>`;
+      } else {
+        html = `<fieldset class="ind-g"><legend>Show on</legend>${TFS.map((tf) => `<label class="ind-f ind-bool" for="dtv-${tf}"><input type="checkbox" id="dtv-${tf}" data-vis="${tf}"${!dd.vis || dd.vis[tf] !== false ? " checked" : ""}><span>${TF_NAME[tf]}</span></label>`).join("")}</fieldset>`;
+      }
+      $("dtDlgBody").innerHTML = html;
+    }
+    function openSettings(d) { dd = d; ddBefore = clone(d); ddTab = "style"; ddPaint(); if (!dlg.open) dlg.showModal(); }
+    // only the dialog's own tab buttons (the page's <body> carries a data-tab too: closest() must not climb to it)
+    dlg.addEventListener("click", (e) => { const t = e.target.closest(".dt-tabs [data-tab]"); if (t && dd) { ddTab = t.dataset.tab; ddPaint(); } });
+    $("dtDlgBody").addEventListener("change", (e) => {
+      const t = e.target; if (!dd) return;
+      if (t.dataset.p) {
+        const v = t.dataset.t === "on" ? withAlpha(toHex(getP(dd.style, t.dataset.p)), t.checked ? 1 : 0) : t.dataset.t === "bool" ? t.checked : t.dataset.t === "num" ? +t.value : t.dataset.t === "color" ? withAlpha(t.value, Math.max(alphaOf(getP(dd.style, t.dataset.p)), t.dataset.p === "border" && alphaOf(getP(dd.style, t.dataset.p)) === 0 ? 1 : 0)) : t.value;
+        setP(dd.style, t.dataset.p, v); dd.template = null;
+      }
+      if (t.dataset.lv != null) dd.style.levels[+t.dataset.lv].coeff = +t.value;
+      if (t.dataset.lvc != null) dd.style.levels[+t.dataset.lvc].color = t.value;
+      if (t.dataset.pt != null && Number.isFinite(+t.value)) dd.points[+t.dataset.pt].p = +t.value;
+      if (t.dataset.vis) { dd.vis = dd.vis || {}; dd.vis[t.dataset.vis] = t.checked; }
+      if (t.dataset.t === "on") ddPaint(); // enable or disable its color
+      redraw(); paintMenu();
+    });
+    const ddClose = (keep) => {
+      if (!dd) return;
+      if (keep) commit(JSON.stringify(list.map((x) => (x === dd ? ddBefore : x)))); // undo goes back to the drawing as it was before the dialog
+      else { Object.keys(dd).forEach((k) => delete dd[k]); Object.assign(dd, ddBefore); redraw(); }
+      dd = null; paintMenu(); if (dlg.open) dlg.close();
+    };
+    $("dtDlgOk").addEventListener("click", () => ddClose(true));
+    $("dtDlgCancel").addEventListener("click", () => ddClose(false));
+    dlg.addEventListener("cancel", (e) => { e.preventDefault(); ddClose(false); });
+    $("dtDlgDefaults").addEventListener("click", () => { if (!dd) return; dd.style = clone(DEFAULTS[dd.tool]); dd.template = null; ddPaint(); redraw(); paintMenu(); });
     const toHex = (c) => { const m = /rgba?\((\d+),\s*(\d+),\s*(\d+)/.exec(c || ""); return m ? "#" + [m[1], m[2], m[3]].map((v) => (+v).toString(16).padStart(2, "0")).join("") : /^#[0-9a-f]{6}$/i.test(c || "") ? c : "#000000"; };
     const alphaOf = (c) => { const m = /rgba\([^)]*,\s*([\d.]+)\)/.exec(c || ""); return m ? +m[1] : 1; };
     const withAlpha = (hex, a) => `rgba(${parseInt(hex.slice(1, 3), 16)}, ${parseInt(hex.slice(3, 5), 16)}, ${parseInt(hex.slice(5, 7), 16)}, ${a})`;
 
     select("cursor");
-    return { setCoin, select, clear, get snap() { return snap; }, get list() { return list; }, get tool() { return tool; }, get magnet() { return magnet; }, undo: doUndo, redo: doRedo };
+    return { setCoin, select, clear, showAll, openSettings: (d) => openSettings(d), get hiddenCount() { return list.filter((d) => d.hidden).length; }, get snap() { return snap; }, get list() { return list; }, get tool() { return tool; }, get magnet() { return magnet; }, undo: doUndo, redo: doRedo };
   }
 
   return { attach, DEFAULTS, TEMPLATES, NAMES };

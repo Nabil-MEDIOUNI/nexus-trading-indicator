@@ -132,6 +132,7 @@ const ChartView = (function () {
       ["reset", "Reset chart view", "Alt+R"],
       null,
       ["clear", n ? `Remove ${n} drawing${n === 1 ? "" : "s"}` : "Remove drawings", "", !n],
+      ["unhide", tools && tools.hiddenCount ? `Show ${tools.hiddenCount} hidden drawing${tools.hiddenCount === 1 ? "" : "s"}` : "Show hidden drawings", "", !(tools && tools.hiddenCount)],
       ["indicators", anyOn ? "Hide all indicators" : "Show all indicators", ""],
       null,
       ["full", full() ? "Exit fullscreen" : "Fullscreen", ""],
@@ -152,6 +153,7 @@ const ChartView = (function () {
     const act = b.dataset.ctx; closeCtx();
     if (act === "reset") chartObj.reset();
     else if (act === "clear" && tools) tools.clear();
+    else if (act === "unhide" && tools) tools.showAll();
     else if (act === "indicators") { const on = !Indicators.added().some((k) => chartObj.layers[k] !== false); chartObj.setLayers(Object.fromEntries(Indicators.added().map((k) => [k, on]))); paintTable(); Legend.paint(); }
     else if (act === "full") $("cvFull").click();
   });

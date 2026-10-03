@@ -1299,3 +1299,18 @@ tr.is-forming td { background: linear-gradient(90deg, rgba(201, 138, 0, .07), tr
 .ind-foot { display: flex; align-items: center; gap: 8px; padding: 12px 20px; border-top: 1px solid #e0e3eb; }
 .ind-foot .sp { flex: 1; }
 .layers-panel .ind-list button { padding: 8px 14px; line-height: 18px; min-height: 34px; }
+
+/* the settings dialog of a drawing: tabs like TradingView's (Style, Coordinates, Visibility) */
+.dt-tabs { display: flex; gap: 2px; margin-top: 10px; }
+.dt-tabs button { border: 0; background: none; padding: 6px 10px 8px; font: 13px var(--font); color: #787b86; cursor: pointer; border-bottom: 2px solid transparent; }
+.dt-tabs button[aria-selected="true"] { color: #131722; border-bottom-color: #2962ff; }
+.dt-tabs button:hover { color: #131722; }
+.ind-head { padding-bottom: 0; }
+.dt-dlg .ind-f input[type="text"] { width: 160px; height: 30px; box-sizing: border-box; padding: 0 8px; border: 1px solid #d1d4dc; border-radius: 4px; font: inherit; }
+.dt-dlg .dt-lv { display: inline-flex; gap: 6px; align-items: center; }
+.dt-dlg .dt-lv input[type="number"] { width: 90px; }
+.dt-dlg .dt-time { color: #787b86; font-size: 12px; margin-left: 6px; }
+.dt-menu .dt-icon.dt-plain:hover { background: #f0f3fa; color: #131722; }
+.dt-menu .dt-icon[aria-pressed="true"] { color: #2962ff; }
+.ind-f > .ind-bool { display: inline-flex; align-items: center; gap: 10px; cursor: pointer; }
+.ind-f input[type="color"]:disabled { opacity: .35; cursor: default; }
