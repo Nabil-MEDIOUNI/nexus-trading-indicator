@@ -106,6 +106,22 @@ test.describe("the chart", () => {
     expect(await page.evaluate(() => ChartView.chart.bars.length)).toBe(total);
   });
 
+  test("a switch swaps candles and drawings together: never the old drawings on the new candles", async ({ page }) => {
+    await openChart(page);
+    await page.waitForFunction(() => ChartView.chart.state.ready === "ALGO|15m");
+    // the higher timeframes answer slower, like on a real network: the window where the old drawings could show
+    await page.route(/\/api\/candles\?.*tf=(4h|1d)/, async (route) => { await new Promise((r) => setTimeout(r, 400)); await route.fallback(); });
+    await page.waitForTimeout(5200); // past the candle client's 5 s cache, so the switch really asks
+    // watch every frame: the overlay drawn must always belong to the candles shown
+    await page.evaluate(() => { window.__bad = 0; window.__frames = 0; const tick = () => { const c = ChartView.chart, o = c.state.overlay; window.__frames++; if (o && c.bars.length && o.ema.length && o.ema[o.ema.length - 1].t !== c.bars[c.bars.length - 1].time && o.ema[0].t !== c.bars[0].time) window.__bad++; if (window.__frames < 240) requestAnimationFrame(tick); }; requestAnimationFrame(tick); });
+    await page.locator('#cvTfs [data-tf="1h"]').click();
+    await page.waitForFunction(() => ChartView.chart.state.ready === "ALGO|1h");
+    await page.locator('#cvTfs [data-tf="4h"]').click();
+    await page.waitForFunction(() => ChartView.chart.state.ready === "ALGO|4h");
+    await page.waitForFunction(() => window.__frames >= 60);
+    expect(await page.evaluate(() => window.__bad)).toBe(0);
+  });
+
   test("the arrow keys move between the timeframes", async ({ page }) => {
     await openChart(page);
     await page.locator('#cvTfs [data-tf="15m"]').focus();

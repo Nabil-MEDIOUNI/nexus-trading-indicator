@@ -328,6 +328,45 @@ class ServedByTheCandleStore(unittest.TestCase):
         finally:
             shutil.rmtree(d, ignore_errors=True)
 
+    def test_stored_only_answers_at_once_without_asking_kraken(self):
+        import candle_store
+
+        d = tempfile.mkdtemp(prefix="nexus-stored-")
+        try:
+            h = K.History(os.path.join(d, "h.sqlite"))
+            start = 1789800000 * 1000
+            h.insert_m1(
+                "ALGO",
+                [(start + i * MIN, 1.0, 1.1, 0.9, 1.05, 2.0, 1) for i in range(60)],
+            )
+            h.add_span("ALGO", "trades", start, start + 60 * MIN)
+            h.rebuild_agg("ALGO")
+            calls = []
+
+            def fake(pair, interval, since):
+                calls.append(since)
+                return []
+
+            now = (
+                start + 200 * MIN
+            )  # the history ends 140 minutes before now: a full answer would ask Kraken
+            store = candle_store.CandleStore(
+                os.path.join(d, "c.sqlite"),
+                fetch=fake,
+                clock=lambda: now // 1000,
+                min_gap=0,
+                local=h,
+            )
+            got = store.get(
+                "ALGO", "5m", start, now, with_forming=False, allow_fetch=False
+            )
+            self.assertEqual(calls, [])
+            self.assertEqual(len(got["candles"]), 12)  # what the history holds
+            store.close()
+            h.close()
+        finally:
+            shutil.rmtree(d, ignore_errors=True)
+
 
 class TopUp(unittest.TestCase):
     def test_new_minutes_come_from_the_ohlc_api_and_a_minute_without_trades_is_not_a_candle(

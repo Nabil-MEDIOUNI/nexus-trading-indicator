@@ -536,9 +536,21 @@ class CandleStore:
             self._forming_cache[key] = (time.monotonic(), cand)
             return cand
 
-    def get(self, coin, tf, frm, to, now=None, with_forming=True, allow_history=True):
+    def get(
+        self,
+        coin,
+        tf,
+        frm,
+        to,
+        now=None,
+        with_forming=True,
+        allow_history=True,
+        allow_fetch=True,
+    ):
         """Closed candles with open time in [frm, to] as [t, o, h, l, c, v], plus the forming one when the range reaches now.
-        allow_history=False answers Kraken candles only (Forward Testing): gone ranges stay gone, never filled from Binance."""
+        allow_history=False answers Kraken candles only (Forward Testing): gone ranges stay gone, never filled from Binance.
+        allow_fetch=False answers at once from what is stored (the local history and the store), never asking Kraken: the chart
+        paints with it, then the socket and a full request add the newest candles."""
         self.validate(coin, tf)
         now = self.now_ms() if now is None else now
         ms = TF_MS[tf]
@@ -566,7 +578,8 @@ class CandleStore:
                 pre = [tuple(r) for r in self.local.rows(coin, tf, frm_a, last_local)]
                 frm_a = last_local + ms
         if end >= frm_a:
-            self.ensure(coin, tf, frm_a, end, now)
+            if allow_fetch:
+                self.ensure(coin, tf, frm_a, end, now)
         rows = self._select(coin, tf, frm_a, end) if end >= frm_a else []
         forming = None
         if with_forming and to >= (now // ms) * ms:

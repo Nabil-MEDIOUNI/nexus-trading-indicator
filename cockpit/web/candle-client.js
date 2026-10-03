@@ -2,19 +2,20 @@
 // shared, an answer is kept for a few seconds. The chart's higher timeframes and the Nexus table ask for the same standard window
 // (recent(): the last 1000 candles with the forming one), so a coin switch asks for each timeframe once, not two or three times.
 //
-//   CandleClient.get(coin, tf, from, to, forming) -> Promise<{ bars, gone }>   bars: { time, open, high, low, close, volume }
+//   CandleClient.get(coin, tf, from, to, forming, stored) -> Promise<{ bars, gone }>   bars: { time, open, high, low, close, volume }; stored: no wait on Kraken
 //   CandleClient.recent(coin, tf)                 -> the last 1000 candles of tf, the forming one included
 const CandleClient = (function () {
   const MIN = 60000, TF_MS = { "1m": MIN, "5m": 5 * MIN, "15m": 15 * MIN, "1h": 60 * MIN, "4h": 240 * MIN, "1d": 1440 * MIN, "1w": 10080 * MIN, "1M": 43200 * MIN };
   const KEEP_MS = 5000, RECENT = 1000;
   const cache = new Map(); // key -> { at, promise }
   const toBar = (r) => ({ time: r[0], open: r[1], high: r[2], low: r[3], close: r[4], volume: r[5] || 0 });
-  function get(coin, tf, from, to, forming) {
-    const key = `${coin}|${tf}|${Math.floor(from)}|${Math.floor(to)}|${forming ? 1 : 0}`, now = Date.now();
+  // stored: answer at once from what the server has stored (no wait on Kraken); the newest candles come with the socket
+  function get(coin, tf, from, to, forming, stored) {
+    const key = `${coin}|${tf}|${Math.floor(from)}|${Math.floor(to)}|${forming ? 1 : 0}|${stored ? 1 : 0}`, now = Date.now();
     const hit = cache.get(key);
     if (hit && now - hit.at < KEEP_MS) return hit.promise;
     const promise = (async () => {
-      const res = await fetch(`/api/candles?coin=${coin}&tf=${tf}&from=${Math.floor(from)}&to=${Math.floor(to)}&forming=${forming ? 1 : 0}`, { cache: "no-store" });
+      const res = await fetch(`/api/candles?coin=${coin}&tf=${tf}&from=${Math.floor(from)}&to=${Math.floor(to)}&forming=${forming ? 1 : 0}${stored ? "&fetch=0" : ""}`, { cache: "no-store" });
       const d = await res.json().catch(() => ({}));
       if (!res.ok) throw new Error(d.message || d.error || `The server answered ${res.status}`);
       const bars = (d.candles || []).map(toBar);

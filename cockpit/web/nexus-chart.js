@@ -192,7 +192,7 @@
     self.tfMs = () => TF_MS[state.tf];
     const toBar = (r) => ({ time: r[0], open: r[1], high: r[2], low: r[3], close: r[4], volume: r[5] || 0 });
     const lw = (b) => ({ time: Math.floor(b.time / 1000), open: b.open, high: b.high, low: b.low, close: b.close });
-    const fetchCandles = (coin, tf, from, to, forming) => CandleClient.get(coin, tf, from, to, forming); // shared, deduplicated (web/candle-client.js)
+    const fetchCandles = (coin, tf, from, to, forming, stored) => CandleClient.get(coin, tf, from, to, forming, stored); // shared, deduplicated (web/candle-client.js)
 
     function setBars(bars, keepView) {
       const range = keepView ? chart.timeScale().getVisibleLogicalRange() : null, added = keepView ? bars.length - state.bars.length : 0;
@@ -229,8 +229,12 @@
       try {
         // the closed candles come from the local history at once; the live candle arrives with the socket's snapshot (a timeframe
         // without a socket, week and month, asks for it here)
-        const { bars } = await fetchCandles(coin, tf, from, Math.min(end + ms, from + 4900 * ms), live && !WS_TF[tf]);
+        // candles (stored ones at once, no wait on Kraken) and the higher timeframes are prepared together and swapped in one frame:
+        // the old coin's or timeframe's drawings never show on the new candles, and nothing appears in pieces
+        const to = Math.min(end + ms, from + 4900 * ms), quick = live && !!WS_TF[tf];
+        const [{ bars }, ctx] = await Promise.all([fetchCandles(coin, tf, from, to, live && !WS_TF[tf], quick), fetchContext(coin, tf, from, quick)]);
         if (seq !== state.seq) return;
+        state.ctx = ctx;
         setBars(bars, false);
         if (o.around && !live) self.scrollToTime(o.around);
         else if (keep && !keep.live && bars.length && keep.time >= bars[0].time) {
@@ -243,7 +247,19 @@
         feed.setChart(live && WS_TF[tf] ? coin : null, WS_TF[tf] || "1m");
         feed.setWatch(live ? [coin] : []);
         status({ loading: false, text: bars.length ? "" : `No ${tf} candles for ${coin}.` });
-        await loadContext();
+        render();
+        state.ready = `${coin}|${tf}`;
+        if (quick) loadContext(); // the forming higher-timeframe candles (the live leg), a moment later
+        // the full answer (Kraken asked for what the stored history has not reached yet) merges in quietly
+        if (quick) fetchCandles(coin, tf, from, to, false).then(({ bars: full }) => {
+          if (seq !== state.seq || rp.on || !full.length) return;
+          const have = new Set(state.bars.map((x) => x.time)), add = full.filter((x) => !have.has(x.time));
+          if (!add.length) return;
+          const lr = chart.timeScale().getVisibleLogicalRange(), atEnd = lr && lr.to >= base() + state.bars.length - 2;
+          setBars(state.bars.concat(add).sort((a, z) => a.time - z.time), false);
+          if (atEnd) chart.timeScale().scrollToRealTime(); else if (lr) chart.timeScale().setVisibleLogicalRange(lr);
+          render();
+        }, () => {});
       } catch (err) { if (seq === state.seq) status({ loading: false, error: true, text: err.message }); }
     };
     async function loadOlder() {
@@ -317,17 +333,22 @@
       },
     };
 
-    async function loadContext() {
-      const b = state.bars; if (!b.length) return;
-      const seq = state.seq, tf = state.tf, ms = TF_MS[tf], now = Date.now(), want = {};
-      if (ms < 60 * MIN) want.h1 = ["1h", Math.max(b[0].time - CTX_WARM_H * 3600000, now - 4900 * 3600000)];
+    // quick: stored candles only (no forming one, no wait on Kraken), for the swap; the full context follows a moment later
+    async function fetchContext(coin, tf, first, quick) {
+      const ms = TF_MS[tf], now = Date.now(), want = {};
+      if (ms < 60 * MIN) want.h1 = ["1h", Math.max(first - CTX_WARM_H * 3600000, now - 4900 * 3600000)];
       if (ms <= 60 * MIN) want.h4 = ["4h", now - 30 * 14400000];
       if (ms <= 240 * MIN) want.d = ["1d", now - 30 * 86400000];
       if (ms === 1440 * MIN) want.w = ["1w", now - 30 * 604800000];
-      const got = await Promise.all(Object.entries(want).map(([k, [ctf, from]]) => (from >= now - 999 * TF_MS[ctf] ? CandleClient.recent(state.coin, ctf) : fetchCandles(state.coin, ctf, from, now + TF_MS[ctf], true)).then((r) => [k, r.bars], () => [k, []])));
+      const got = await Promise.all(Object.entries(want).map(([k, [ctf, from]]) => (quick ? fetchCandles(coin, ctf, Math.floor(from / TF_MS[ctf]) * TF_MS[ctf], Math.floor(now / TF_MS[ctf]) * TF_MS[ctf] + TF_MS[ctf], false, true) : from >= now - 999 * TF_MS[ctf] ? CandleClient.recent(coin, ctf) : fetchCandles(coin, ctf, from, now + TF_MS[ctf], true)).then((r) => [k, r.bars], () => [k, []])));
+      return Object.fromEntries(got);
+    }
+    async function loadContext() {
+      const b = state.bars; if (!b.length) return;
+      const seq = state.seq, got = await fetchContext(state.coin, state.tf, b[0].time);
       if (seq !== state.seq) return;
-      if (rp.on) { rp.ctxAll = Object.fromEntries(got); state.ctx = cutCtx(); render(); return; } // replay: only what was known then
-      state.ctx = Object.fromEntries(got);
+      if (rp.on) { rp.ctxAll = got; state.ctx = cutCtx(); render(); return; } // replay: only what was known then
+      state.ctx = got;
       render();
       state.ready = `${state.coin}|${state.tf}`; // candles and higher timeframes are in, the drawings are complete (tests and tools wait for it)
     }

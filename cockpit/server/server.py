@@ -842,12 +842,20 @@ class AppHandler(BaseHTTPRequestHandler):
                 400, "bad_request", "from and to must be milliseconds."
             ) from None
         with_forming = one("forming") != "0"
+        allow_fetch = one("fetch") != "0"  # fetch=0: what is stored only, at once
         if one("tf") in ("1w", "1M"):
             self._json(200, long_candles(one("coin"), one("tf"), frm, to))
             return
         self._json(
             200,
-            candles().get(one("coin"), one("tf"), frm, to, with_forming=with_forming),
+            candles().get(
+                one("coin"),
+                one("tf"),
+                frm,
+                to,
+                with_forming=with_forming,
+                allow_fetch=allow_fetch,
+            ),
         )
 
     def serve_screenshot(self, url_path):
