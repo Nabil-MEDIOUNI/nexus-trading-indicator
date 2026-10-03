@@ -25,8 +25,8 @@ for (const f of files) {
     assert.deepStrictEqual(bad, []);
     // the comparison must have had something to compare
     const n = Object.fromEntries(report.map((r) => [r.name, r.tv]));
-    assert.ok(n["swing labels"] >= (+cap.resolution === 1 ? 10 : 20), `swing labels compared: ${n["swing labels"]}`); // a 1m capture covers under 6 days
-    assert.ok(n["previous levels"] >= 2 || cap.resolution === "D" || cap.resolution === "1D", "previous levels compared");
+    assert.ok(n["swing labels"] >= (+cap.resolution === 1 || /W/.test(cap.resolution) ? 10 : 20), `swing labels compared: ${n["swing labels"]}`); // a 1m capture covers under 6 days, a weekly one has fewer swings
+    assert.ok(n["previous levels"] >= 2 || ["D", "1D", "W", "1W"].includes(String(cap.resolution)), "previous levels compared"); // weekly charts draw none
     if (+cap.resolution <= 30) assert.ok(n["session boxes"] >= (+cap.resolution === 1 ? 20 : 50), "session boxes compared");
   });
 }

@@ -10,7 +10,7 @@ const path = require("path");
 const C = require("../engine/concepts.js");
 
 const DIR = path.join(__dirname, "fixtures", "tv");
-const TF = { 1: "1m", 5: "5m", 15: "15m", 60: "1h", 240: "4h", D: "1d", "1D": "1d" };
+const TF = { 1: "1m", 5: "5m", 15: "15m", 60: "1h", 240: "4h", D: "1d", "1D": "1d", W: "1w", "1W": "1w" };
 const toBars = (rows) => rows.map((r) => ({ time: r[0], open: r[1], high: r[2], low: r[3], close: r[4] }));
 const SW = ["HH", "HL", "LH", "LL", "High", "Low"];
 
@@ -27,7 +27,7 @@ for (const f of fs.readdirSync(DIR).filter((x) => x.endsWith(".json")).sort()) {
     const onlyUs = [...us].filter((k) => !tv.has(k)), onlyTv = [...tv].filter((k) => !us.has(k));
     assert.deepStrictEqual(onlyUs, [], "a label we draw that TradingView does not");
     assert.ok(onlyTv.length <= 1, `labels only TradingView has: ${onlyTv.join(" | ")}`);
-    assert.ok(us.size >= (+cap.resolution === 1 ? 5 : 15), `labels compared: ${us.size}`);
+    assert.ok(us.size >= (+cap.resolution === 1 || /W/.test(cap.resolution) ? 5 : 15), `labels compared: ${us.size}`); // weekly: 389 candles, few swings
     // and every label sits on the extreme of its candle
     const byT = new Map(bars.map((b) => [b.time, b]));
     for (const l of ours.filter((x) => x.t >= t0 && x.t < tN)) {

@@ -11,7 +11,7 @@ const C = require("../engine/concepts.js");
 const O = require("../engine/nexus-overlay.js");
 
 const DIR = path.join(__dirname, "fixtures", "tv");
-const TF = { 1: "1m", 5: "5m", 15: "15m", 60: "1h", 240: "4h", D: "1d", "1D": "1d" };
+const TF = { 1: "1m", 5: "5m", 15: "15m", 60: "1h", 240: "4h", D: "1d", "1D": "1d", W: "1w", "1W": "1w" };
 const caps = fs.readdirSync(DIR).filter((f) => f.endsWith(".json")).sort().map((f) => {
   const cap = JSON.parse(fs.readFileSync(path.join(DIR, f), "utf8"));
   const tf = TF[cap.resolution], ms = C.TF_MS[tf];
@@ -64,7 +64,8 @@ for (const cap of caps) {
     }
   });
 
-  test(`warm-up ${cap.name}: a run started from a window matches the full history after the warm-up`, () => {
+  // the warm-up needs the window plus the longest warm-up (equal highs: 1200 candles); a weekly capture is shorter than that
+  test(`warm-up ${cap.name}: a run started from a window matches the full history after the warm-up`, { skip: cap.bars.length < 1600 && "too few candles for the warm-up" }, () => {
     for (const k of [300, Math.floor(cap.bars.length / 4)]) {
       const win = cap.bars.slice(k), part = C.events(win, cap.tf);
       for (const concept of C.CONCEPTS) {

@@ -6,7 +6,7 @@
 const fs = require("fs");
 const O = require("../engine/nexus-overlay.js");
 
-const TF = { "1": 1, "5": 5, "15": 15, "30": 30, "60": 60, "240": 240, "1D": 1440, "D": 1440 };
+const TF = { "1": 1, "5": 5, "15": 15, "30": 30, "60": 60, "240": 240, "1D": 1440, "D": 1440, "1W": 10080, "W": 10080 };
 const toBars = (rows) => rows.map((r) => ({ time: r[0], open: r[1], high: r[2], low: r[3], close: r[4] }));
 const argb = (v) => { const x = v >>> 0; const a = (x >>> 24) & 255, b = (x >>> 16) & 255, g = (x >>> 8) & 255, r = x & 255; return { hex: "#" + [r, g, b].map((n) => n.toString(16).padStart(2, "0")).join(""), alpha: a / 255 }; };
 const near = (a, b) => Math.abs(a - b) <= Math.max(1e-9, Math.abs(b) * 1e-9);
