@@ -45,7 +45,7 @@ const ChartView = (function () {
       return { tf, internal: m.internal, swing: m.swingBias, ema: m.ema };
     } catch (e) { return { tf, internal: null, swing: null, ema: null }; }
   }
-  const arrow = (v) => (v === 1 ? '<span class="up">▲</span>' : v === -1 ? '<span class="down">▼</span>' : v === 0 ? '<span class="flat">◆</span>' : '<span class="flat">-</span>');
+  const arrow = (v) => (v === 1 ? '<span class="up">▲</span>' : v === -1 ? '<span class="down">▼</span>' : v === 0 ? '<span class="flat">◆</span>' : '<span class="none">-</span>');
   const NAME = { "1w": "Weekly", "1d": "Daily", "4h": "4H", "1h": "1H", "15m": "15m", "5m": "5m", "1m": "1m" };
   // the rows appear as each timeframe's candles arrive (a slow one never holds the others back); "Int" like TradingView's "Internal"
   let tableSeq = 0;
@@ -54,10 +54,11 @@ const ChartView = (function () {
     const el = $("cvTable"), seq = ++tableSeq;
     if (!chartObj || !chartObj.shown().table) { el.innerHTML = ""; return; }
     const coin = view.coin, rows = TABLE_TFS.map((tf) => ({ tf, internal: null, swing: null, ema: null }));
-    const kz = NexusMarket.sessionOf(Date.now()), kzName = { London: "London", NYAM: "New York AM", NYPM: "New York PM", NYLunch: "New York Lunch", Asia: "Asia" }[kz] || "-";
+    // KZ like the indicator: every session running now, by name, joined with " / " (nexus.pine mdt_session_join), "-" when none
+    const kzName = NexusOverlay.SETTINGS.sessions.filter((x) => NexusOverlay.inSession(Date.now(), x)).map((x) => x.name).join(" / ") || "-";
     const draw = () => {
       if (seq !== tableSeq || coin !== view.coin) return;
-      el.innerHTML = `<table><thead><tr><th scope="col">TF</th><th scope="col">Internal</th><th scope="col">Swing</th><th scope="col">EMA</th></tr></thead><tbody>${rows.map((r) => `<tr><td class="tf">${NAME[r.tf]}</td><td>${arrow(r.internal)}</td><td>${arrow(r.swing)}</td><td>${arrow(r.ema)}</td></tr>`).join("")}<tr><td class="tf">KZ</td><td colspan="3">${kzName}</td></tr></tbody></table>`;
+      el.innerHTML = `<table><thead><tr><th scope="col">TF</th><th scope="col">Internal</th><th scope="col">Swing</th><th scope="col">EMA</th></tr></thead><tbody>${rows.map((r) => `<tr><td class="tf">${NAME[r.tf]}</td><td>${arrow(r.internal)}</td><td>${arrow(r.swing)}</td><td>${arrow(r.ema)}</td></tr>`).join("")}<tr><td class="tf">KZ</td><td class="kz" colspan="3">${kzName}</td></tr></tbody></table>`;
     };
     draw();
     await Promise.all(TABLE_TFS.map((tf, k) => liveRow(coin, tf).then((r) => { rows[k] = r; draw(); })));

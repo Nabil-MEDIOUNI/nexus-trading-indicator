@@ -1229,3 +1229,13 @@ body.chart-mode .cv-bar { margin-top: 4px; }
 .sym-list .sym-n { color: #787b86; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .sym-list .sym-x { color: #787b86; font-size: 12px; }
 .sym-list .sym-none { display: block; color: #787b86; cursor: default; padding: 8px 10px; }
+
+/* the Nexus table exactly like the indicator's (nexus.pine table.new): #1e222d, 1 px #363a45 borders and frame, white text at
+   TradingView's small size, arrows #22ab94 / #f7525f, the neutral diamond #f19579, the killzone left aligned */
+.nx-table { background: #1e222d; border: 1px solid #363a45; border-radius: 0; padding: 0; font: 400 11px/1 -apple-system, BlinkMacSystemFont, "Trebuchet MS", Roboto, Ubuntu, sans-serif; color: #fff; }
+.nx-table th, .nx-table td { padding: 4px 7px; border: 1px solid #363a45; color: #fff; font-weight: 400; }
+.nx-table th { color: #fff; }
+.nx-table td.tf { text-align: center; }
+.nx-table td.kz { text-align: left; }
+.nx-table .up { color: #22ab94; } .nx-table .down { color: #f7525f; } .nx-table .flat { color: #f19579; }
+.nx-table .none { color: #787b86; }
