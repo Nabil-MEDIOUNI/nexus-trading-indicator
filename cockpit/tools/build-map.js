@@ -14,7 +14,7 @@ const { DatabaseSync } = require("node:sqlite");
 const C = require("../engine/concepts.js");
 const { flag, run } = require("./cli-flags.js");
 
-const VERSION = "concepts-2026-09-28-a"; // change it when a concept changes: the map is then rebuilt from the start
+const VERSION = "concepts-2026-10-03-a"; // change it when a concept changes: the map is then rebuilt from the start
 const COINS = ["BTC", "ETH", "SOL", "XRP", "DOGE", "LTC", "ADA", "ALGO", "BNB", "DOT", "JUP", "ATOM", "CRV", "LINK", "JTO"];
 const TFS = ["1m", "5m", "15m", "1h", "4h", "1d", "1w"];
 const ONE_M_DAYS = 400; // 1m is kept for the last 400 days only (the store size, docs/cockpit.md 0.4 risk 4)

@@ -99,8 +99,10 @@
           if (b.low < cur.low) { cur.low = b.low; cur.lowAt = b.time; }
           cur.last = i;
         }
+        // the session is known to be over when the first candle after it closes (in a thin market that can be much later than
+        // its last candle: JTO 15m, 2026-09-14), the box itself ends with its last candle
         if (!active && prevActive && cur) {
-          const ev = { id: `session|${tf}|${s.key}|${cur.start}`, concept: "session", kind: "session", tf, key: s.key, drawnAt: cur.start, knownAt: closeOf(bars, cur.last, tf), end: closeOf(bars, cur.last, tf), high: cur.high, low: cur.low, highAt: cur.highAt, lowAt: cur.lowAt };
+          const ev = { id: `session|${tf}|${s.key}|${cur.start}`, concept: "session", kind: "session", tf, key: s.key, drawnAt: cur.start, knownAt: closeOf(bars, i, tf), end: closeOf(bars, cur.last, tf), high: cur.high, low: cur.low, highAt: cur.highAt, lowAt: cur.lowAt };
           out.push(ev);
           open.push({ ev, highOk: true, lowOk: true });
           // the indicator keeps the lines of the 3 most recent sessions of each kind, taken or not
@@ -168,7 +170,9 @@
   function drawnSwings(tf, own, h1, bars) {
     const sw = (list) => list.filter((e) => e.kind === "swing");
     if (TF_MS[tf] >= 60 * MIN) return sw(own).map((e) => ({ t: e.drawnAt, y: e.price, text: e.label, isHigh: e.side === "high" }));
-    return sw(h1).map((e) => ({ t: projectTime(bars, e.drawnAt, e.side === "high"), y: e.price, text: e.label, isHigh: e.side === "high" }));
+    // an event the chart never shows (no chart candle closed while its hour was the newest closed one) is not drawn: O.hourSeen
+    const tfMin = TF_MS[tf] / MIN;
+    return sw(h1).filter((e) => O.hourSeen(bars, tfMin, e.knownAt)).map((e) => ({ t: projectTime(bars, e.drawnAt, e.side === "high"), y: e.price, text: e.label, isHigh: e.side === "high" }));
   }
 
   return { events, series, mapAt, projectTime, drawnSwings, TF_MS, WARMUP, warmupBars, swingLen, CONCEPTS: Object.keys(CONCEPTS) };
