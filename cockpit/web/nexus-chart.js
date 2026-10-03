@@ -22,7 +22,7 @@
   // The Nexus indicator's colors (engine/nexus-overlay.js SETTINGS.colors).
   const NX = { structure: "#000000", bull: "#22ab94", bear: "#f7525f", emaSlow: "#22ab94", emaFast: "#f7525f", levels: "#000000", fill: "rgba(128,128,128,0.12)",
     sessions: { Asia: "#e91e63", London: "#2157f3", NYAM: "#ff5d00", NYLunch: "#878b94", NYPM: "#ff5d00" } };
-  const DEFAULT_LAYERS = { nexus: true, volume: true, liquidity: true, srchannel: false, swings: true, breaks: true, ema: true, sessions: true, levels: true, equal: true, table: true, rsi: true, htf: true };
+  const DEFAULT_LAYERS = { nexus: true, volume: true, liquidity: true, srchannel: false, fvg: true, swings: true, breaks: true, ema: true, sessions: true, levels: true, equal: true, table: true, rsi: true, htf: true };
   const LAYER_KEY = "nexusLwcLayers";
 
   const berlin = new Intl.DateTimeFormat("en-GB", { timeZone: "Europe/Berlin", hourCycle: "h23", year: "numeric", month: "short", day: "2-digit", hour: "2-digit", minute: "2-digit", weekday: "short" });
@@ -60,11 +60,16 @@
           if (it.type === "label") { labels.push(it); continue; } // labels last, kept apart
           ctx.save();
           if (it.type === "box") {
-            const x1 = it.extend ? 0 : this.x(it.t1), x2 = it.extend ? null : this.x(it.t2), y1 = this.y(it.top), y2 = this.y(it.bottom); // extend: both sides, like extend.both
-            if ([x1, y1, y2].some((v) => v == null) || (!it.extend && x2 == null)) { ctx.restore(); continue; }
-            const L = Math.round(X(x1)), R = it.extend ? W : Math.round(X(x2)), T = Math.round(Y(Math.min(y1, y2))), B = Math.round(Y(Math.max(y1, y2)));
+            const toRight = it.extend || it.extendRight; // extend: both sides, like extend.both; extendRight: to the right edge
+            const x1 = it.extend ? 0 : this.x(it.t1), x2 = toRight ? null : this.x(it.t2), y1 = this.y(it.top), y2 = this.y(it.bottom);
+            if ([x1, y1, y2].some((v) => v == null) || (!toRight && x2 == null)) { ctx.restore(); continue; }
+            const L = Math.round(X(x1)), R = toRight ? W : Math.round(X(x2)), T = Math.round(Y(Math.min(y1, y2))), B = Math.round(Y(Math.max(y1, y2)));
+            if (R <= L) { ctx.restore(); continue; }
+            if (it.alpha != null) ctx.globalAlpha = it.alpha;
             ctx.fillStyle = it.fill; ctx.fillRect(L, T, R - L, Math.max(1, B - T));
-            if (it.border) { const lw = lwOf(1); ctx.strokeStyle = it.border; ctx.lineWidth = lw; ctx.setLineDash(it.dash === "dotted" ? [lw, 2 * lw] : []); ctx.strokeRect(crisp(L, lw), crisp(T, lw), R - L - lw, Math.max(0, B - T - lw)); }
+            if (it.border) { const lw = lwOf(1); ctx.strokeStyle = it.border; ctx.lineWidth = lw; ctx.setLineDash(it.dash === "dotted" ? [lw, 2 * lw] : it.dash === "dashed" ? [4 * hr, 3 * hr] : []); ctx.strokeRect(crisp(L, lw), crisp(T, lw), R - L - lw, Math.max(0, B - T - lw)); }
+            if (it.middle) { const lw = lwOf(1), ym = crisp((T + B) / 2, lw); ctx.strokeStyle = it.middle; ctx.lineWidth = lw; ctx.setLineDash([4 * hr, 3 * hr]); ctx.beginPath(); ctx.moveTo(L, ym); ctx.lineTo(R, ym); ctx.stroke(); }
+            if (it.text) { const fs = (it.textSize || 10) * vr; ctx.setLineDash([]); ctx.font = `${it.bold ? "600 " : ""}${fs}px -apple-system, "Segoe UI", sans-serif`; ctx.fillStyle = it.textColor || "#000"; ctx.textAlign = "right"; ctx.textBaseline = "middle"; ctx.fillText(it.text, R - 6 * hr, (T + B) / 2); }
           } else if (it.type === "line") {
             const x1 = this.x(it.t1), x2 = it.toRight ? null : this.x(it.t2), y1 = this.y(it.p1), y2 = this.y(it.p2);
             if ([x1, y1, y2].some((v) => v == null) || (!it.toRight && x2 == null)) { ctx.restore(); continue; }
@@ -425,7 +430,7 @@
     // what shows: an indicator on the chart (the registry) and not hidden (its eye); the Nexus parts from the Nexus settings
     const shown = () => {
       const has = (k) => !REG || REG.has(k), out = Object.assign({}, layers), nx = REG ? REG.values("nexus") : layers;
-      for (const k of ["volume", "liquidity", "srchannel", "rsi"]) out[k] = layers[k] !== false && has(k);
+      for (const k of ["volume", "liquidity", "srchannel", "rsi", "fvg"]) out[k] = layers[k] !== false && has(k);
       out.nexus = layers.nexus !== false && has("nexus");
       for (const k of NEXUS_PARTS) out[k] = out.nexus && (k === "htf" || nx[k] !== false);
       return out;
@@ -489,6 +494,24 @@
         for (const x of lq.zones) items.push({ type: "box", t1: x.t1, t2: x.t2, top: x.top, bottom: x.bottom, fill: x.color });
         for (const x of lq.levels) items.push({ type: "line", t1: x.t1, p1: x.y, t2: x.t2, p2: x.y, color: x.color, width: 1, dash: x.dashed ? "dashed" : null });
         for (const x of lq.labels) items.push({ type: "label", t: x.t, p: x.y, text: x.text, color: x.color, above: x.above, size: FONT.tiny });
+      }
+      // Fair value gaps (engine/fvg.js, the trader's definition D19) in the trader's FVG templates: the chart's own and, on lower
+      // timeframes, those of 1H, 4H and Daily (Weekly on the Daily chart); valid ones only (not closed through), the forming one
+      // faded (D11). In a replay the moment is the replay candle's close, so nothing later is known.
+      if (on.fvg && root.NexusFvg) {
+        const fv = val("fvg"), last = b[b.length - 1], nowRef = rp.on ? last.time + ms : Date.now();
+        const opt = { strongMult: fv.strongMult || 1.3, lookback: fv.lookback || 20, minGapPct: (fv.minGapPct == null ? 0.1 : fv.minGapPct) / 100, now: nowRef };
+        const NAME = { 1: "1min", 5: "5min", 15: "15min", 60: "1H", 240: "4H", 1440: "D", 10080: "W", 43200: "M" };
+        const sets = [];
+        if (fv.chartTf !== false) sets.push([b, ms]);
+        for (const [key, span] of [["h1", 60 * MIN], ["h4", 240 * MIN], ["d", 1440 * MIN], ["w", 10080 * MIN]]) if (span > ms && fv[key] && ctx[key] && ctx[key].length) sets.push([ctx[key], span]);
+        for (const [list, span] of sets) {
+          const name = `FVG (${NAME[span / MIN] || ""})`, small = span <= 15 * MIN, wide = span >= 10080 * MIN;
+          for (const z of NexusFvg.active(NexusFvg.fvgs(list, span, opt), span === ms ? fv.maxPerSide || 3 : fv.htfPerSide || 2, last.close)) {
+            if (z.forming && fv.forming === false) continue;
+            items.unshift({ type: "box", extendRight: true, t1: z.t1, top: z.hi, bottom: z.lo, fill: wide ? "rgba(184,184,184,0.2)" : "rgba(219,219,219,0.2)", border: "rgba(0,0,0,1)", dash: "dashed", middle: "rgba(0,0,0,1)", text: name, textColor: "rgba(0,0,0,1)", textSize: small ? 8 : 10, bold: true, alpha: z.forming ? 0.45 : null });
+          }
+        }
       }
       // Support Resistance Channels (SRchannel, engine/sr-channels.js): bands across the whole chart, colored by the last close
       if (on.srchannel && root.NexusSR) for (const x of NexusSR.srChannels(b, REG ? val("srchannel") : undefined)) items.unshift({ type: "box", extend: true, t1: b[0].time, t2: last.time, top: x.top, bottom: x.bottom, fill: x.color, border: x.color });

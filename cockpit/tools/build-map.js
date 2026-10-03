@@ -14,7 +14,7 @@ const { DatabaseSync } = require("node:sqlite");
 const C = require("../engine/concepts.js");
 const { flag, run } = require("./cli-flags.js");
 
-const VERSION = "concepts-2026-10-03-a"; // change it when a concept changes: the map is then rebuilt from the start
+const VERSION = "concepts-2026-10-03-b"; // + fair value gaps // change it when a concept changes: the map is then rebuilt from the start
 const COINS = ["BTC", "ETH", "SOL", "XRP", "DOGE", "LTC", "ADA", "ALGO", "BNB", "DOT", "JUP", "ATOM", "CRV", "LINK", "JTO"];
 const TFS = ["1m", "5m", "15m", "1h", "4h", "1d", "1w"];
 const ONE_M_DAYS = 400; // 1m is kept for the last 400 days only (the store size, docs/cockpit.md 0.4 risk 4)
@@ -62,7 +62,9 @@ function buildOne(hist, map, coin, tf, full, log) {
   const bars = candles(hist, coin, tf, from);
   if (bars.length < 3) return 0;
   const keepFrom = fresh ? -Infinity : bars[Math.min(bars.length - 1, warm)].time;
-  const evts = C.events(bars, tf).filter((e) => e.drawnAt >= keepFrom);
+  // FVG ends are not taken from the window: a gap can stay open for months, longer than any window. The gaps still open are
+  // carried in the map itself (an fvg event without its |end), and each run checks its new candles for a close through them.
+  const evts = C.events(bars, tf).filter((e) => e.drawnAt >= keepFrom && e.kind !== "fvg-end");
   const ser = C.series(bars, tf);
   map.exec("BEGIN");
   try {
@@ -71,6 +73,22 @@ function buildOne(hist, map, coin, tf, full, log) {
     for (const e of evts) {
       const { id, concept, kind, drawnAt, knownAt, tf: _t, ...data } = e;
       ins.run(coin, tf, id, concept, kind, drawnAt, knownAt, JSON.stringify(data));
+    }
+    const open = fresh ? [] : map.prepare("SELECT e.id, e.known_at, e.data FROM events e WHERE e.coin=? AND e.tf=? AND e.kind='fvg' AND NOT EXISTS (SELECT 1 FROM events x WHERE x.coin=e.coin AND x.tf=e.tf AND x.id=e.id || '|end')").all(coin, tf).map((r) => Object.assign({ id: r.id, knownAt: r.known_at }, JSON.parse(r.data)));
+    const fresh_fvgs = evts.filter((e) => e.kind === "fvg");
+    const seen = new Set(open.map((z) => z.id));
+    for (const z of fresh_fvgs) if (!seen.has(z.id)) open.push({ id: z.id, knownAt: z.knownAt, dir: z.dir, lo: z.lo, hi: z.hi, drawnAt: z.drawnAt });
+    let ends = 0;
+    for (const z of open) {
+      for (const b of bars) {
+        if (b.time < z.knownAt) continue; // candles after the third one closed
+        if (z.dir === 1 ? b.close < z.lo : b.close > z.hi) {
+          const drawnAt = z.drawnAt != null ? z.drawnAt : Number(z.id.split("|")[2]);
+          ins.run(coin, tf, z.id + "|end", "fvg", "fvg-end", drawnAt, b.time + ms, JSON.stringify({ dir: z.dir, lo: z.lo, hi: z.hi }));
+          ends++;
+          break;
+        }
+      }
     }
     const rsi = new Map(ser.rsi.map((x) => [x.t, x.value]));
     const sins = map.prepare("INSERT OR REPLACE INTO series VALUES (?,?,?,?,?,?,?,?)");

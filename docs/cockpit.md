@@ -210,11 +210,11 @@ Legend: `[x]` done with date and evidence, `[~]` in progress, `[ ]` left. Who do
 - [x] 2026-10-03 Save as default and Reset default per tool in the template menu (e2e); the TradingView defaults stay underneath.
 
 **Phase 5, New concepts** (Pine first, then the port, each with parity and cut tests)
-- [ ] FVG in `nexus.pine` (the trader's definition D19; confirmed, forming, per timeframe from 1min to M, drawn in the trader's FVG template style) and its port. `smc.pine` deleted 2026-10-03 on the trader's request (FVG, fib and order blocks to be designed better).
+- [x] 2026-10-03 FVG (D19, D11, D29): `engine/fvg.js`, the trader's definition, the same gaps as the validated study code on all 13 TradingView captures, the trader's own ETH 1H reading of 2026-09-28 found at the exact prices, a cut test; on the chart as its own indicator in the trader's FVG templates (the chart's timeframe and 1H, 4H, Daily, Weekly on lower ones, nearest valid gaps, the forming one faded, every input adjustable); in the market map with its end carried across runs (a continued map equals a full rebuild). No TradingView parity: the trader's FVG pine was deleted (the definition is the trader's own).
 - [x] 2026-10-03 Liquidity: the port of `liquidity.pine` (Liquidity Swings [LuxAlgo]) on the chart, equal to TradingView (D29 replaces D12's plan).
 - [x] 2026-10-03 S/R channels: the port of `sp-rs.pine` on the chart, equal to TradingView (D29 replaces D18's plan).
 - [ ] The CHoCH retracement (D15) moves to the strategy work (D29): not a concept.
-- [ ] RSI pane exactly like TradingView's built-in, with regular and hidden divergences (D16).
+- [~] 2026-10-03 RSI pane like TradingView's built-in (line, bands, background, gradients, SMA 14); the RSI follows `ta.rsi` line by line. Open: value parity (TradingView refuses a fifth indicator on the trader's chart: the plan's limit) and the regular and hidden divergences (D16).
 
 **Phase 6, Research base**
 - [ ] Study harness (`cockpit/research/lib/`) and the findings ledger; rules fingerprinted before a run.

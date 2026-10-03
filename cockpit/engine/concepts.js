@@ -11,16 +11,16 @@
 //   series(bars, tf)  -> { ema: [{ t, knownAt, fast, slow, state }], rsi: [{ t, knownAt, value }] }
 //   warmupBars(concept, tf)  candles before which a run started from a window may still differ from the full history
 (function (root, factory) {
-  if (typeof module === "object" && module.exports) module.exports = factory(require("./market.js"), require("./nexus-overlay.js"));
-  else root.NexusConcepts = factory(root.NexusMarket, root.NexusOverlay);
-})(typeof self !== "undefined" ? self : this, function (E, O) {
+  if (typeof module === "object" && module.exports) module.exports = factory(require("./market.js"), require("./nexus-overlay.js"), require("./fvg.js"));
+  else root.NexusConcepts = factory(root.NexusMarket, root.NexusOverlay, root.NexusFvg);
+})(typeof self !== "undefined" ? self : this, function (E, O, F) {
   const MIN = 60000;
   const TF_MS = { "1m": MIN, "5m": 5 * MIN, "15m": 15 * MIN, "1h": 60 * MIN, "4h": 240 * MIN, "1d": 1440 * MIN, "1w": 10080 * MIN };
   const ST = O.SETTINGS;
   // The pivot length of the swing structure: the trader's chart uses 10 on every timeframe (decision D20).
   const swingLen = (tf) => (TF_MS[tf] < 60 * MIN ? ST.lowerLen : ST.swingLen);
   // Candles after which a run started from a window gives the same events as the full history (measured by the warm-up test).
-  const WARMUP = { swing: 400, internal: 50, equal: 1200, session: 0, period: 2, ema: 300, rsi: 300 };
+  const WARMUP = { swing: 400, internal: 50, equal: 1200, session: 0, period: 2, fvg: 25, ema: 300, rsi: 300 };
   // Sessions need days, not candles: a session's high or low stays open until it is taken, for its 3 most recent sessions of
   // each kind (the indicator's Session Pivot Line Limit), so 4 days of candles hold everything a session event depends on.
   const WARMUP_MS = { session: 4 * 86400000 };
@@ -127,7 +127,18 @@
     return bars.map((b) => ({ id: `period|${tf}|${b.time}`, concept: "period", kind: "period", tf, drawnAt: b.time, knownAt: b.time + TF_MS[tf], high: b.high, low: b.low }));
   }
 
-  const CONCEPTS = { swing: swingEvents, internal: internalEvents, equal: equalEvents, session: sessionEvents, period: periodEvents };
+  // ---- fair value gaps (engine/fvg.js, the trader's definition D19): known at the third candle's close, ended at the close through
+  function fvgEvents(bars, tf) {
+    const out = [];
+    if (!F) return out;
+    for (const z of F.fvgs(bars, TF_MS[tf])) {
+      const id = `fvg|${tf}|${z.t1}|${z.dir}`;
+      out.push({ id, concept: "fvg", kind: "fvg", tf, drawnAt: z.t1, knownAt: z.knownAt, dir: z.dir, lo: z.lo, hi: z.hi });
+      if (z.closedThroughAt) out.push({ id: id + "|end", concept: "fvg", kind: "fvg-end", tf, drawnAt: z.t1, knownAt: z.closedThroughAt, dir: z.dir, lo: z.lo, hi: z.hi });
+    }
+    return out;
+  }
+  const CONCEPTS = { swing: swingEvents, internal: internalEvents, equal: equalEvents, session: sessionEvents, period: periodEvents, fvg: fvgEvents };
 
   function events(bars, tf, only) {
     if (!TF_MS[tf]) throw new Error("unknown timeframe " + tf);

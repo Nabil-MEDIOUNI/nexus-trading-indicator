@@ -56,6 +56,22 @@ const Indicators = (function () {
         { id: "loopback", label: "Loopback period", type: "int", def: 290, min: 100, max: 400, group: "Inputs" },
       ],
     },
+    fvg: {
+      name: "Fair Value Gaps", short: "FVG",
+      inputs: [
+        { id: "strongMult", label: "Strong candle: body at least x the average", type: "float", def: 1.3, min: 1, max: 5, step: 0.1, group: "Definition (the trader's, D19)" },
+        { id: "lookback", label: "Average body over candles", type: "int", def: 20, min: 5, max: 200, group: "Definition (the trader's, D19)" },
+        { id: "minGapPct", label: "Minimum gap (% of price)", type: "float", def: 0.1, min: 0, max: 5, step: 0.01, group: "Definition (the trader's, D19)" },
+        { id: "chartTf", label: "The chart's timeframe", type: "bool", def: true, group: "Show" },
+        { id: "h1", label: "1H on lower timeframes", type: "bool", def: true, group: "Show" },
+        { id: "h4", label: "4H on lower timeframes", type: "bool", def: true, group: "Show" },
+        { id: "d", label: "Daily on lower timeframes", type: "bool", def: false, group: "Show" },
+        { id: "w", label: "Weekly on the Daily chart", type: "bool", def: false, group: "Show" },
+        { id: "forming", label: "The forming gap (faded, D11)", type: "bool", def: true, group: "Show" },
+        { id: "maxPerSide", label: "Nearest gaps per side, chart timeframe", type: "int", def: 3, min: 1, max: 30, group: "Show" },
+        { id: "htfPerSide", label: "Nearest gaps per side, higher timeframes", type: "int", def: 2, min: 1, max: 30, group: "Show" },
+      ],
+    },
     rsi: {
       name: "Relative Strength Index", short: "RSI",
       inputs: [
@@ -67,9 +83,17 @@ const Indicators = (function () {
     },
   };
   // on a new chart: the trader's TradingView chart (Nexus, Volume, Liquidity Swings, SRchannel hidden) plus the RSI pane
-  const START = ["nexus", "volume", "liquidity", "srchannel", "rsi"];
-  let st = { added: START.slice(), values: {} };
-  try { const s = JSON.parse(localStorage.getItem(KEY) || "null"); if (s && Array.isArray(s.added)) st = { added: s.added.filter((k) => DEFS[k]), values: s.values || {} }; } catch (e) { /* storage blocked */ }
+  const START = ["nexus", "volume", "liquidity", "srchannel", "fvg", "rsi"];
+  let st = { added: START.slice(), values: {}, known: Object.keys(DEFS) };
+  try {
+    const s = JSON.parse(localStorage.getItem(KEY) || "null");
+    if (s && Array.isArray(s.added)) {
+      st = { added: s.added.filter((k) => DEFS[k]), values: s.values || {}, known: s.known || ["nexus", "volume", "liquidity", "srchannel", "rsi"] };
+      // an indicator new to the Cockpit (FVG, 2026-10-03) joins the chart once, after which the trader decides
+      for (const k of START) if (!st.known.includes(k) && !st.added.includes(k)) st.added.splice(Math.max(0, st.added.indexOf("rsi")), 0, k);
+      st.known = Object.keys(DEFS);
+    }
+  } catch (e) { /* storage blocked */ }
   const subs = [];
   const save = () => { try { localStorage.setItem(KEY, JSON.stringify(st)); } catch (e) { /* storage blocked */ } subs.forEach((f) => f()); };
   const clean = (inp, v) => {

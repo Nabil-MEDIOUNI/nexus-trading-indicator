@@ -189,7 +189,7 @@ const ChartView = (function () {
     const fmt = (v, d) => (v == null ? "" : Number(v).toFixed(d));
     const vfmt = (v) => (v >= 1e9 ? (v / 1e9).toFixed(2) + " B" : v >= 1e6 ? (v / 1e6).toFixed(2) + " M" : v >= 1e3 ? (v / 1e3).toFixed(2) + " K" : (v || 0).toFixed(2));
     const CROSS = '<svg viewBox="0 0 18 18" aria-hidden="true"><path d="M4.5 4.5l9 9M13.5 4.5l-9 9" stroke="currentColor" stroke-width="1.3"/></svg>';
-    const NAMES = { nexus: () => "NEXUS", volume: () => `Vol · ${view.coin}`, liquidity: () => "Liquidity Swings [LuxAlgo]", srchannel: () => "SRchannel", rsi: () => { const v = Indicators.values("rsi"); return `RSI ${v.length} close`; } };
+    const NAMES = { fvg: () => "FVG", nexus: () => "NEXUS", volume: () => `Vol · ${view.coin}`, liquidity: () => "Liquidity Swings [LuxAlgo]", srchannel: () => "SRchannel", rsi: () => { const v = Indicators.values("rsi"); return `RSI ${v.length} close`; } };
     function paint() {
       const c = chartObj; if (!c || !c.bars.length) { el.innerHTML = ""; return; }
       const b = c.bars, bar = (hover && c.barAt(hover)) || b[b.length - 1], i = b.indexOf(bar), prev = i > 0 ? b[i - 1] : null;
