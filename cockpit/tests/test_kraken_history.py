@@ -263,6 +263,71 @@ class ServedByTheCandleStore(unittest.TestCase):
         finally:
             shutil.rmtree(d, ignore_errors=True)
 
+    def test_the_forming_candles_of_every_timeframe_come_from_one_call_and_the_local_minutes(
+        self,
+    ):
+        import candle_store
+
+        d = tempfile.mkdtemp(prefix="nexus-form-")
+        try:
+            h = K.History(os.path.join(d, "h.sqlite"))
+            day = utc(2026, 10, 3, 0, 0)
+            now = (
+                day + 15 * 60 * MIN + 30 * 1000
+            )  # 15:00:30 UTC: the day opened 900 minutes ago, more than Kraken's 720
+            # the local history holds the day up to 12:00 (its keeper is a little behind), Kraken's recent minutes the rest
+            h.insert_m1(
+                "ALGO",
+                [
+                    (day + i * MIN, 1.0, 2.0 if i == 5 else 1.5, 0.5, 1.2, 1.0, 1)
+                    for i in range(720)
+                ],
+            )
+            h.add_span("ALGO", "trades", day - 60 * MIN, day + 720 * MIN)
+            calls = []
+
+            def fake(pair, interval, since):
+                calls.append(interval)
+                t0 = (now - 720 * MIN) // 1000 // 60 * 60
+                return [
+                    [
+                        t0 + 60 * i,
+                        "1.2",
+                        "1.3" if i != 700 else "3.0",
+                        "0.9",
+                        "1.25",
+                        "1.25",
+                        "2",
+                        1,
+                    ]
+                    for i in range(721)
+                ]
+
+            store = candle_store.CandleStore(
+                os.path.join(d, "c.sqlite"),
+                fetch=fake,
+                clock=lambda: now // 1000,
+                min_gap=0,
+                local=h,
+            )
+            got = {
+                tf: store.forming("ALGO", tf, now)
+                for tf in ("1m", "5m", "15m", "1h", "4h", "1d")
+            }
+            self.assertEqual(calls, [1])  # one call for every timeframe
+            self.assertEqual(got["1d"][0], day)
+            self.assertEqual(got["1d"][1], 1.0)  # the day's first minute is local
+            self.assertEqual(
+                got["1d"][2], 3.0
+            )  # the high came in Kraken's recent minutes
+            self.assertEqual(got["1d"][4], 1.25)
+            self.assertEqual(got["1h"][0], day + 15 * 60 * MIN)
+            self.assertEqual(got["1m"][0], day + 15 * 60 * MIN)
+            store.close()
+            h.close()
+        finally:
+            shutil.rmtree(d, ignore_errors=True)
+
 
 class TopUp(unittest.TestCase):
     def test_new_minutes_come_from_the_ohlc_api_and_a_minute_without_trades_is_not_a_candle(

@@ -439,9 +439,74 @@ class CandleStore:
                 (pair, tf, frm, end),
             ).fetchall()
 
+    def _recent_minutes(self, coin, now):
+        """Kraken's last 720 1m candles of a coin (the newest one forming), one call per coin, cached for 3 seconds."""
+        key = (coin, "recent-1m")
+        hit = self._forming_cache.get(key)
+        if hit and time.monotonic() - hit[0] < 3.0:
+            return hit[1]
+        with self._key_lock(("recent", coin)):
+            hit = self._forming_cache.get(key)
+            if hit and time.monotonic() - hit[0] < 3.0:
+                return hit[1]
+            self._wait_turn()
+            try:
+                rows = self.fetch(PAIRS[coin], 1, (now - 720 * 60000) / 1000)
+            except UpstreamError:
+                return None
+            out = [
+                [
+                    int(r[0]) * 1000,
+                    float(r[1]),
+                    float(r[2]),
+                    float(r[3]),
+                    float(r[4]),
+                    float(r[6]),
+                ]
+                for r in rows
+            ]
+            self._forming_cache[key] = (time.monotonic(), out)
+            return out
+
+    def _forming_from_minutes(self, coin, tf, now):
+        """The open candle of tf built from its minutes: the local history up to where it is covered, then Kraken's recent 1m
+        candles (one call per coin for every timeframe). None when the minutes since the candle opened are not all at hand."""
+        ms = TF_MS[tf]
+        start = (now // ms) * ms
+        recent = self._recent_minutes(coin, now)
+        if not recent:
+            return None
+        first_recent = recent[0][0]
+        mins = []
+        if start < first_recent:
+            if self.local is None:
+                return None
+            covered = self.local.covered_until(coin) or 0
+            if covered < first_recent or self.local.gaps(coin, start, first_recent):
+                return None
+            mins = [
+                list(r) for r in self.local.rows(coin, "1m", start, first_recent - 1)
+            ]
+        mins += [r for r in recent if r[0] >= max(start, first_recent)]
+        if not mins:
+            return None
+        return [
+            start,
+            mins[0][1],
+            max(r[2] for r in mins),
+            min(r[3] for r in mins),
+            mins[-1][4],
+            sum(r[5] for r in mins),
+        ]
+
     def forming(self, coin, tf, now=None):
-        """The candle that is open right now, from Kraken, cached for 2 seconds. Never stored."""
+        """The candle that is open right now, never stored: built from Kraken's recent 1m candles (one call per coin, shared by
+        every timeframe) and the local history; a call for this timeframe alone only when those minutes are not at hand."""
         now = self.now_ms() if now is None else now
+        if self.local is not None:
+            got = self._forming_from_minutes(coin, tf, now)
+            if got is not None:
+                return got
         ms = TF_MS[tf]
         key = (coin, tf)
         hit = self._forming_cache.get(key)
