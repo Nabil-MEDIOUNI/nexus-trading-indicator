@@ -1242,6 +1242,12 @@ tr.is-forming td { background: linear-gradient(90deg, rgba(201, 138, 0, .07), tr
 .nx-table th, .nx-table td { padding: 4px 7px; border: 1px solid #363a45; color: #fff; font-weight: 400; }
 .nx-table th { color: #fff; }
 .nx-table td.tf { text-align: center; }
-.nx-table td.kz { text-align: left; }
+.nx-table td.nx-kz { text-align: left; color: #fff; } /* plain text, "-" when none */
 .nx-table .up { color: #22ab94; } .nx-table .down { color: #f7525f; } .nx-table .flat { color: #f19579; }
 .nx-table .none { color: #787b86; }
+
+/* compact chart controls: smaller timeframe buttons and coin picker, a smaller Nexus table */
+.chart-bar .tf { font-size: 12px; min-height: 28px; padding: 0 8px; }
+.sym-btn { font-size: 13px; min-height: 30px; padding: 0 8px; }
+.nx-table { font-size: 10px; }
+.nx-table th, .nx-table td { padding: 2px 5px; }

@@ -54,7 +54,7 @@ const ChartView = (function () {
     const kzName = NexusOverlay.SETTINGS.sessions.filter((x) => NexusOverlay.inSession(Date.now(), x)).map((x) => x.name).join(" / ") || "-";
     const draw = () => {
       if (seq !== tableSeq || coin !== view.coin) return;
-      el.innerHTML = `<table><thead><tr><th scope="col">TF</th><th scope="col">Internal</th><th scope="col">Swing</th><th scope="col">EMA</th></tr></thead><tbody>${rows.map((r) => `<tr><td class="tf">${NAME[r.tf]}</td><td>${arrow(r.internal)}</td><td>${arrow(r.swing)}</td><td>${arrow(r.ema)}</td></tr>`).join("")}<tr><td class="tf">KZ</td><td class="kz" colspan="3">${kzName}</td></tr></tbody></table>`;
+      el.innerHTML = `<table><thead><tr><th scope="col">TF</th><th scope="col">Internal</th><th scope="col">Swing</th><th scope="col">EMA</th></tr></thead><tbody>${rows.map((r) => `<tr><td class="tf">${NAME[r.tf]}</td><td>${arrow(r.internal)}</td><td>${arrow(r.swing)}</td><td>${arrow(r.ema)}</td></tr>`).join("")}<tr><td class="tf">KZ</td><td class="nx-kz" colspan="3">${kzName}</td></tr></tbody></table>`;
     };
     draw();
     await Promise.all(TABLE_TFS.map((tf, k) => liveRow(coin, tf).then((r) => { rows[k] = r; draw(); })));

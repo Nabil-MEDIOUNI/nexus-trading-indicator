@@ -49,7 +49,10 @@
     y(p) { return this.owner.series.priceToCoordinate(p); }
     draw(target) {
       target.useMediaCoordinateSpace(({ context: ctx, mediaSize }) => {
+        // labels last, each moved right until it no longer covers one already placed (labels at one spot sit side by side)
+        const placed = [], labels = [];
         for (const it of this.items) {
+          if (it.type === "label") { labels.push(it); continue; }
           ctx.save();
           if (it.type === "box") {
             const x1 = it.extend ? 0 : this.x(it.t1), x2 = it.extend ? mediaSize.width : this.x(it.t2), y1 = this.y(it.top), y2 = this.y(it.bottom); // extend: both sides, like extend.both
@@ -62,12 +65,6 @@
             ctx.strokeStyle = it.color; ctx.lineWidth = it.width || 1; ctx.globalAlpha = it.alpha == null ? 1 : it.alpha;
             ctx.setLineDash(it.dash === "dashed" ? [6, 4] : it.dash === "dotted" ? [1, 2] : []);
             ctx.beginPath(); ctx.moveTo(x1, y1); ctx.lineTo(x2, y2); ctx.stroke();
-          } else if (it.type === "label") {
-            const x = this.x(it.t), y = this.y(it.p);
-            if (x == null || y == null) { ctx.restore(); continue; }
-            ctx.font = `${it.size || 10}px -apple-system, "Segoe UI", sans-serif`; ctx.fillStyle = it.color; ctx.textAlign = it.align || "center";
-            if (it.side === "right") { ctx.textAlign = "left"; ctx.textBaseline = "middle"; ctx.fillText(it.text, x + 4, y); } // label_left: the text right of the point
-            else { ctx.textBaseline = it.above ? "bottom" : "top"; ctx.fillText(it.text, x, y + (it.above ? -3 : 3)); }
           } else if (it.type === "band") {
             // the EMA channel fill: a polygon between two lines given as [{ t, a, b }]
             const pts = it.points.map((q) => [this.x(q.t), this.y(q.a), this.y(q.b)]).filter((q) => q.every((v) => v != null));
@@ -78,6 +75,24 @@
               ctx.closePath(); ctx.fill();
             }
           }
+          ctx.restore();
+        }
+        for (const it of labels) {
+          const x0 = this.x(it.t), y = this.y(it.p);
+          if (x0 == null || y == null) continue;
+          ctx.save();
+          ctx.font = `${it.size || 10}px -apple-system, "Segoe UI", sans-serif`; ctx.fillStyle = it.color;
+          const w = ctx.measureText(it.text).width, h = (it.size || 10) + 2, right = it.side === "right";
+          const align = right ? "left" : it.align || "center";
+          let left = right ? x0 + 4 : align === "left" ? x0 : x0 - w / 2;
+          const top = right ? y - h / 2 : it.above ? y - 3 - h : y + 3;
+          for (let k = 0; k < 8; k++) {
+            const hitBox = placed.find((r) => left < r.x2 && left + w > r.x1 && top < r.y2 && top + h > r.y1);
+            if (!hitBox) break;
+            left = hitBox.x2 + 3;
+          }
+          placed.push({ x1: left, x2: left + w, y1: top, y2: top + h });
+          ctx.textAlign = "left"; ctx.textBaseline = "top"; ctx.fillText(it.text, left, top + 1);
           ctx.restore();
         }
       });
@@ -244,7 +259,7 @@
     // ---- what is drawn
     // TradingView's styles of each Nexus object, read from the captures (tools/tv-capture.js, 2026-10-03): label sizes tiny and
     // small, swing text #363a45, lines 1 px; solid, dashed (6 4) and dotted (1 2) like TradingView's line styles.
-    const FONT = { tiny: 9, small: 11 }, TEXT = "#363a45";
+    const FONT = { tiny: 8, small: 10 }, TEXT = "#363a45"; // smaller, as the trader asked (TradingView tiny and small on a compact chart)
     let renderTimer = 0, lastRender = 0;
     function scheduleRender() {
       if (renderTimer) return;
