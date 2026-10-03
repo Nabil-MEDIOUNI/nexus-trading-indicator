@@ -119,9 +119,32 @@ Verdicts: FVGs are real but mild (price turns away from a gap about 2 to 4 point
 - 0.5.2 FVG: weaker than on Binance. Rejection minus random, all timeframes, per year: T -0.4 +0.7 +1.9 +3.0, X +1.8 +3.4 +4.4 +4.8, P -0.8 -0.6 +0.6 +1.8. No definition passes F1 on Kraken (T and P miss years 1 and 2, X misses year 1 by 0.2); on Binance T and X passed. F2 keeps T (X minus T at 1H and up, group A +0.9 -0.6 -0.7 -0.5, group B +0.5 +0.9 +1.5 +1.8). Verdict across both sources: the trader's definition stays; FVGs are at most a mild effect that was absent in 2022 to 2024 on Kraken, never a proven edge on their own. Continuation still about 0.
 - 0.5.3 Pivot lengths: the same verdicts. P1 keeps internal length 1, P2 keeps swing length 10 (no other length beats them by 2 points in all years and both groups). A CHoCH or BOS alone: at most about +2 points (all, per year +0.7 +1.4 +1.7 0.0). Swing bias change at length 10 per timeframe, all years: 1H +2.1, 4H +4.8, D +3.6: the layer 2 hypothesis holds on both sources.
 
+**0.5.5 Layer 1, the remaining concepts alone (2026-10-03, Kraken).** `research/findings/2026-10-03-kraken/layer1-concepts.js`, rules L1 to L3 written before the run, the same period, coins and splits. Direction concepts (continuation of 1 ATR with the event before 1 ATR against, against random candles of the same timeframe and direction): EMA channel flip 5m to D and RSI regular divergence 15m to 4H. Level concepts (rejection on the first touch, against distance-matched random levels): previous 4H, Daily and Weekly high and low, the Asia, London and New York AM session high and low, S/R channels on 1H, 4H and D.
+
+| Concept | TF | n | minus baseline, y1 y2 y3 y4 | Verdict |
+|---|---|---|---|---|
+| EMA flip | 5m to 4H | 15,930 to 685,385 | between -0.7 and +2.5 | no information |
+| EMA flip | D | 2,618 | +3.2 +5.2 -2.4 +0.4 | no information |
+| RSI divergence | 15m, 1H | 24,222 and 6,688 | between -0.5 and +2.8 | no information |
+| RSI divergence | 4H | 1,489 | +8.4 +6.6 +6.8 -0.7 | no information (fails year 4); hypothesis |
+| Previous-period high / low | 4H, D, W | 65,081 / 11,186 / 1,527 | between -3.6 and +3.1 | no information |
+| Session high / low | Asia, London, NY AM (1H) | about 23,000 each | between -3.3 and +1.1 | no information |
+| S/R channel | 1H, 4H, D | 12,702 / 3,123 / 279 | mostly negative (D: -11.1 in year 2, small sample) | no information |
+
+Verdicts: L1 and L2: no concept carries information alone on any timeframe. Each level is reached about as often as a random level at the same distance (touched 42% to 80% against the same within 3 points), so the levels are not special places for price to go to either. L3, hypotheses for layer 2: (a) the 4H RSI divergence (+7 points in years 1 to 3, both groups, gone in year 4); (b) S/R channels and session lows reject slightly less than random, like the Nexus swings in 0.5.1: price that reaches a level tends to trade through it.
+
+**What layer 1 says overall (0.5.1 to 0.5.5).** Alone, no concept on the chart is an edge: not a level, not a zone, not a structure break, not an EMA flip. That is the expected result and it is useful: an edge, if there is one, sits in a combination with context and timing, which is what the trader's rules already say (bias from Daily, 4H and 1H, timing from the killzone, trigger on 5m or 15m). The candidates that layer 2 tests first are the ones that showed something on both sources or in most years: the swing bias change on 4H and D (0.5.3), the 4H RSI divergence (a), touched levels traded through (0.5.1 and b), FVG rejection (mild, 0.5.2 and 0.5.4).
+
 ### 0.6 The concept research program
 
 Every concept gets a study: Nexus swings, internal structure, EMA channel, sessions and killzones, previous-period levels, EQH / EQL, FVG (confirmed and forming), liquidity states, S/R channels, the CHoCH retracement, RSI and its divergences. Layer 1: each concept alone, per timeframe. Layer 2: each concept split by a fixed Nexus context from the timeframes above (swing bias, internal state, EMA state, session). Layer 3: planned combinations only, starting with the CHoCH retracement (0.5, FVG, order block; one, two or three together). Studies describe what a concept does; its rule always comes from the Pine file or the trader. Nothing in research changes the app.
+
+**The road from the concepts to a strategy (2026-10-03, after layer 1).** Layer 1 found no edge in any concept alone (0.5.5). The edge, if there is one, is in context, timing and the trader's own combination. Each step below starts with its rules written into the script and the ledger before the run.
+1. **Hold-out.** The candles from 2026-07-01 on are never used by a study until a strategy is final; they are its first honest out-of-sample test. The study period stays 2022-07-01 to 2026-07-01.
+2. **Layer 2, context.** The layer 1 candidates (the swing bias change on 4H and D, the 4H RSI divergence, touched levels traded through, FVG rejection) and the trader's trigger (a closed 5m or 15m internal flip) split by the context known at that moment, read from the market map: the Daily, 4H and 1H swing bias with the event, against it, or mixed; inside a killzone or outside. A context matters when "with" beats both its random baseline and "against" by at least 2 points in all 4 years and both coin groups.
+3. **Layer 3, the trader's strategy as written.** Strategy S1 is `docs/trading-rules.md` turned into code, no tuning: bias from Daily, 4H and 1H, the killzone, the closed 5m or 15m flip, entry only from the retracement zone (D15: the leg's 0.5, the FVG, the order block), the stop beyond the swing leg, the first target at least 1.5R, one trade per coin. Measured in R after the 0.05% round-trip fee, per year and coin group, against the same entries in random direction and against random entries under the same context, and run through the prop rules (1R daily cap) to read the pass rate of a 5,000 USD evaluation. Variants (one, two or three zones together) are listed before the run, counted, and judged with the same bar.
+4. **The trader's replay study, beside step 3.** The trader trades the rules in the Cockpit replay (cut at a random past moment, step forward), 50 or more trades logged with the replay moment. Compared with S1 on the same moments, it shows where discretion adds or costs R: the parts the trader sees that the code does not are written down as rules before they are tested.
+5. **Forward test, then live.** A strategy that passes runs on the hold-out, then in the Forward Testing tab on live candles with the same code as its backtest (D4 ends), then on the evaluation with 1R risk.
 
 ### 0.7 Phase 0 log (2026-09-28)
 
@@ -233,7 +256,11 @@ Legend: `[x]` done with date and evidence, `[~]` in progress, `[ ]` left. Who do
 - [x] 2026-10-03 Re-run on the Kraken history (`research/findings/2026-10-03-kraken/`, ledger): liquidity and pivot-length verdicts unchanged; the FVG definition no longer passes F1 on Kraken (mild, absent in 2022 to 2024), F2 still keeps the trader's definition (0.5.4). Binance cache deleted.
 
 **Phase 7, Concept studies** (layer 1 alone, layer 2 inside the context above, layer 3 planned combinations, 0.6)
-- [~] 2026-10-03 Layer 1: liquidity, FVG, CHoCH / BOS and the swing bias in 0.5.1 to 0.5.4; the EMA flip, RSI divergence, previous-period levels, session levels and S/R channels running (`layer1-concepts.js`). [ ] Layer 2, first the swing-bias hypothesis of 0.5.3. [ ] Layer 3 waits for the strategy work (D29).
+- [x] 2026-10-03 Layer 1: liquidity, FVG, CHoCH / BOS and the swing bias (0.5.1 to 0.5.4); the EMA flip, RSI divergence, previous-period levels, session levels and S/R channels (`layer1-concepts.js`, ledger, 0.5.5): no concept carries information alone; hypotheses listed for layer 2.
+- [ ] Layer 2 (0.6 road step 2): rules first, then the run, into 0.5.6.
+- [ ] Layer 3: strategy S1 = `docs/trading-rules.md` as code (0.6 road step 3), its spec and variants written before the run; prop pass rate.
+- [ ] The trader's replay study (0.6 road step 4): the replay needs a "log this trade at the replay moment" in the trade dialog.
+- [ ] Hold-out from 2026-07-01 untouched until a strategy is final (0.6 road step 1).
 
 **Process**
 - [x] 2026-10-03 `orchestrate` skill (D25) and this plan.
