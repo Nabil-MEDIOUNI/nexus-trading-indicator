@@ -421,25 +421,21 @@ test.describe("the drawing tools", () => {
     expect(await page.evaluate(() => ChartView.tools.list[2].style.width)).toBe(1);
   });
 
-  test("a drawing made on 15m sits on the same moment on every timeframe (points between candles included)", async ({ page }) => {
+  test("a drawing made on 5m sits on the candle that contains its points on every timeframe, like TradingView", async ({ page }) => {
     await openChart(page);
+    await page.locator('#cvTfs [data-tf="5m"]').click();
+    await page.waitForFunction(() => ChartView.chart.state.ready === "ALGO|5m");
     const b0 = await bar(page, -40), b1 = await bar(page, -20);
     const a = await at(page, b0.time, b0.high), z = await at(page, b1.time, b1.low);
     await page.locator('#dtBar [data-tool="rect"]').click();
     await page.mouse.click(a.x, a.y); await page.mouse.click(z.x, z.y);
     await page.waitForFunction(() => ChartView.tools.list.length === 1);
-    for (const tf of ["1h", "4h", "1d", "5m", "15m"]) {
+    for (const tf of ["15m", "1h", "4h", "1d", "5m"]) {
       await page.locator(`#cvTfs [data-tf="${tf}"]`).click();
       await page.waitForFunction((t) => ChartView.chart.state.ready === "ALGO|" + t, tf);
       const r = await page.evaluate(() => {
-        const c = ChartView.chart, ts = c.chart.timeScale(), d = ChartView.tools.list[0];
-        return d.points.map((q) => {
-          // between the two candles around the point, in proportion to its time
-          const b = c.bars; let i = 0; for (let k = 0; k < b.length; k++) if (b[k].time <= q.t) i = k;
-          const xa = ts.timeToCoordinate(Math.floor(b[i].time / 1000)), xb = b[i + 1] ? ts.timeToCoordinate(Math.floor(b[i + 1].time / 1000)) : null;
-          const want = xb == null || xa == null ? null : xa + ((q.t - b[i].time) / (b[i + 1].time - b[i].time)) * (xb - xa);
-          return { x: c.xOf(q.t), want };
-        });
+        const c = ChartView.chart, ts = c.chart.timeScale(), d = ChartView.tools.list[0], b = c.bars;
+        return d.points.map((q) => { let i = 0; for (let k = 0; k < b.length; k++) if (b[k].time <= q.t) i = k; const ms = c.tfMs(); return { x: c.xOf(q.t), want: b[i].time + ms > q.t ? ts.timeToCoordinate(Math.floor(b[i].time / 1000)) : null }; }); // only where the candle that contains the point exists
       });
       for (const q of r) if (q.want != null) expect(Math.abs(q.x - q.want), `${tf}: x ${q.x} want ${q.want}`).toBeLessThan(0.5);
     }
@@ -460,6 +456,20 @@ test.describe("the drawing tools", () => {
     await page.reload();
     await page.waitForFunction(() => typeof ChartView !== "undefined" && ChartView.tools && ChartView.tools.list.length === 3);
     expect((await (await fetch(app.url + "/api/drawings?coin=ALGO")).json()).drawings.length).toBe(3);
+  });
+
+  test("hovering a drawing shows its anchor points and the move cursor, like TradingView", async ({ page }) => {
+    await openChart(page);
+    const b0 = await bar(page, -40), b1 = await bar(page, -20), a = await at(page, b0.time, b0.high), z = await at(page, b1.time, b1.low);
+    await page.locator('#dtBar [data-tool="rect"]').click(); await page.mouse.click(a.x, a.y); await page.mouse.click(z.x, z.y);
+    await page.waitForFunction(() => ChartView.tools.list.length === 1);
+    const box = await page.locator("#cvChart").boundingBox();
+    await page.mouse.click(box.x + 60, box.y + box.height - 60); // deselect
+    await page.mouse.move((a.x + z.x) / 2, (a.y + z.y) / 2);
+    await expect.poll(() => page.evaluate(() => document.getElementById("cvChart").style.cursor)).toBe("move");
+    expect(await page.evaluate(() => ChartView.tools.hovered && ChartView.tools.hovered.tool)).toBe("rect");
+    await page.mouse.move(a.x, a.y);
+    await expect.poll(() => page.evaluate(() => document.getElementById("cvChart").style.cursor)).toBe("pointer");
   });
 
   test("a fib retracement has the trader's levels", async ({ page }) => {

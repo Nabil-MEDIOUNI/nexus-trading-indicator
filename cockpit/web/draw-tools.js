@@ -210,7 +210,7 @@ const DrawTools = (function () {
           box([`${exit ? "Closed" : "Open"} P&L: ${pl >= 0 ? "+" : ""}${pl.toFixed(2)}R`, `Risk/Reward Ratio: ${rr.toFixed(2)}`], ye, "#787b86");
         }
       }
-      if (sel) for (const q of handlesOf(d)) handle(ctx, q);
+      if (sel || d === hoverD) for (const q of handlesOf(d)) handle(ctx, q); // like TradingView: the anchor points show on hover too
       ctx.restore();
     }
     function handlesOf(d) {
@@ -286,7 +286,8 @@ const DrawTools = (function () {
       if (draft) { redraw(); return; }
       if (!drag) {
         const h = tool === "cursor" ? hit(p) : null, hd = h ? h.d : null;
-        el.style.cursor = tool !== "cursor" ? "crosshair" : h ? "pointer" : "";
+        // over an anchor point: the point can be dragged; over the drawing: it can be moved (locked: just selected)
+        el.style.cursor = tool !== "cursor" ? "crosshair" : !h ? "" : h.d.locked ? "default" : h.handle != null ? "pointer" : "move";
         if (hd !== hoverD) { hoverD = hd; redraw(); }
         return;
       }
@@ -476,7 +477,7 @@ const DrawTools = (function () {
     const withAlpha = (hex, a) => `rgba(${parseInt(hex.slice(1, 3), 16)}, ${parseInt(hex.slice(3, 5), 16)}, ${parseInt(hex.slice(5, 7), 16)}, ${a})`;
 
     select("cursor");
-    return { setCoin, select, clear, showAll, openSettings: (d) => openSettings(d), get hiddenCount() { return list.filter((d) => d.hidden).length; }, get snap() { return snap; }, get list() { return list; }, get tool() { return tool; }, get magnet() { return magnet; }, undo: doUndo, redo: doRedo };
+    return { setCoin, select, clear, showAll, get hovered() { return hoverD; }, openSettings: (d) => openSettings(d), get hiddenCount() { return list.filter((d) => d.hidden).length; }, get snap() { return snap; }, get list() { return list; }, get tool() { return tool; }, get magnet() { return magnet; }, undo: doUndo, redo: doRedo };
   }
 
   return { attach, DEFAULTS, TEMPLATES, NAMES };

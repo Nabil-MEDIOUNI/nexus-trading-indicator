@@ -179,14 +179,16 @@
       const z = ts.logicalToCoordinate(i + 1);
       return z == null ? a : a + f * (z - a);
     };
+    // time -> x, like TradingView: a moment sits on the candle that contains it (a point drawn at 10:35 on 5m is on the 10:00 candle
+    // of a 1H chart, not 58 % of the way to the next one). Before the first candle and after the last, whole steps of the timeframe.
     self.xOf = (t) => {
       const b = state.bars; if (!b.length) return null;
       const ms = TF_MS[state.tf], o = base();
       let lo = 0, hi = b.length - 1;
-      if (t <= b[0].time) return slotX(o + (t - b[0].time) / ms);
-      if (t >= b[hi].time) return slotX(o + hi + (t - b[hi].time) / ms);
+      if (t < b[0].time) return slotX(o + Math.floor((t - b[0].time) / ms));
+      if (t >= b[hi].time) return slotX(o + hi + Math.floor((t - b[hi].time) / ms));
       while (hi - lo > 1) { const m = (lo + hi) >> 1; if (b[m].time <= t) lo = m; else hi = m; }
-      return slotX(o + lo + (t - b[lo].time) / (b[hi].time - b[lo].time));
+      return slotX(o + lo);
     };
 
     // x coordinate -> time (ms), the inverse of xOf; and the candle that holds a moment (for the magnet)
