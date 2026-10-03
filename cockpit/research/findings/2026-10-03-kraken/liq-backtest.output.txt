@@ -1,0 +1,22 @@
+Differences against matched random levels, in points. hold = random reach minus level reach (positive: the level holds more).
+rej = level rejection rate after a touch minus random (positive: rejects more). sweepGap = (rev|sweep - rev|take) minus the same for random.
+5m   N  n 353140  reach 56% vs 57%  rej 33% vs 35%  | hold y1-4 +0.6 +0.6 +1.6 +0.6 all +0.9  | rej y1-4 -2.6 -2.6 -2.0 +1.1 all -1.4  | sweepGap y1-4 -0.7 +0.4 +1.2 +2.8
+5m   L  n 232048  reach 49% vs 49%  rej 34% vs 35%  | hold y1-4 +0.0 +0.3 +0.1 +0.4 all +0.2  | rej y1-4 -2.6 -2.9 -2.7 +0.3 all -1.9  | sweepGap y1-4 +2.2 +1.5 +2.7 +5.9
+5m   F  n 2100310  reach 80% vs 80%  rej 34% vs 34%  | hold y1-4 +0.8 +0.6 +0.2 -0.3 all +0.3  | rej y1-4 -0.6 -1.9 -0.8 +2.1 all -0.2  | sweepGap y1-4 -1.4 +0.0 +0.5 +1.7
+5m   E  n  46013  reach 73% vs 72%  rej 32% vs 35%  | hold y1-4 -1.5 +0.6 -0.2 -1.6 all -0.7  | rej y1-4 -4.3 -4.6 -4.2 -1.4 all -3.5  | sweepGap y1-4 -0.9 -1.2 +1.5 +2.2
+15m  N  n 129526  reach 59% vs 59%  rej 37% vs 40%  | hold y1-4 -1.5 -0.7 +1.2 +0.4 all -0.1  | rej y1-4 -4.3 -2.9 -3.5 -0.2 all -2.6  | sweepGap y1-4 +4.3 +1.5 +0.6 +3.2
+15m  L  n  86699  reach 51% vs 50%  rej 37% vs 40%  | hold y1-4 -2.1 -1.6 -0.9 +1.0 all -0.9  | rej y1-4 -3.5 -2.9 -3.5 -1.3 all -2.8  | sweepGap y1-4 +9.2 +2.9 +0.8 +3.9
+15m  F  n 803115  reach 82% vs 82%  rej 38% vs 39%  | hold y1-4 -0.2 +0.1 +0.5 +0.1 all +0.1  | rej y1-4 -0.7 -1.4 -1.2 +1.2 all -0.5  | sweepGap y1-4 +1.3 +0.2 -0.1 +1.4
+15m  E  n  19756  reach 77% vs 75%  rej 36% vs 40%  | hold y1-4 -3.6 -1.8 -1.2 -2.1 all -2.1  | rej y1-4 -5.4 -7.0 -3.6 -1.7 all -4.2  | sweepGap y1-4 +4.8 +1.6 +1.5 +7.0
+1H   N  n  33591  reach 59% vs 59%  rej 40% vs 44%  | hold y1-4 -1.4 -0.8 +0.3 +0.7 all -0.2  | rej y1-4 -6.1 -2.6 -4.1 -2.5 all -3.7  | sweepGap y1-4 +10.3 +0.5 -2.9 -4.1
+1H   L  n  22341  reach 51% vs 51%  rej 39% vs 44%  | hold y1-4 -0.3 -0.5 +0.8 +0.5 all +0.1  | rej y1-4 -5.8 -4.7 -6.1 -2.9 all -4.8  | sweepGap y1-4 +6.8 +1.9 -0.2 +2.7
+1H   F  n 215996  reach 83% vs 83%  rej 42% vs 43%  | hold y1-4 -0.3 -0.3 +0.6 +0.3 all +0.1  | rej y1-4 -1.2 -0.7 -2.3 +0.1 all -1.0  | sweepGap y1-4 +3.4 +0.8 -1.6 -0.4
+1H   E  n   5499  reach 77% vs 75%  rej 37% vs 45%  | hold y1-4 -3.2 -4.0 -1.1 -2.4 all -2.7  | rej y1-4 -10.3 -4.2 -7.4 -7.7 all -7.3  | sweepGap y1-4 +7.1 -3.2 +0.0 -0.2
+4H   N  n   8099  reach 57% vs 59%  rej 40% vs 47%  | hold y1-4 -1.0 +2.8 +1.9 +2.7 all +1.7  | rej y1-4 -8.6 -2.7 -10.1 -7.7 all -7.3  | sweepGap y1-4 -2.7 +6.1 -1.8 -9.1
+4H   L  n   5585  reach 51% vs 52%  rej 40% vs 46%  | hold y1-4 +2.9 +1.5 -0.5 +1.1 all +1.2  | rej y1-4 -9.4 +0.3 -7.0 -6.8 all -5.7  | sweepGap y1-4 +8.0 -1.4 -6.0 -11.3
+4H   F  n  55373  reach 84% vs 84%  rej 45% vs 46%  | hold y1-4 -0.2 +0.0 -0.1 +0.6 all +0.1  | rej y1-4 -1.7 +0.3 -2.3 -0.5 all -1.0  | sweepGap y1-4 +4.0 +2.8 -3.4 -0.9
+4H   E  n   1409  reach 78% vs 77%  rej 40% vs 43%  | hold y1-4 -2.8 +1.4 -1.5 -2.1 all -1.2  | rej y1-4 -5.2 -1.3 -3.6 -0.2 all -2.6  | sweepGap y1-4 +7.2 +3.0 +0.7 +4.7
+D    N  n   1348  reach 56% vs 55%  rej 44% vs 51%  | hold y1-4 -6.7 +4.7 -7.2 +2.4 all -1.8  | rej y1-4 -5.5 -12.0 -8.9 +1.1 all -6.2  | sweepGap y1-4 -3.1 +15.4 +14.4 -1.2
+D    L  n    921  reach 49% vs 53%  rej 42% vs 43%  | hold y1-4 -2.6 +11.2 -3.6 +9.3 all +3.7  | rej y1-4 +2.9 -8.3 -10.9 +7.9 all -1.8  | sweepGap y1-4 +25.6 +0.9 +4.9 -17.9
+D    F  n   9065  reach 83% vs 84%  rej 46% vs 47%  | hold y1-4 -3.8 +2.6 -0.4 +3.7 all +0.7  | rej y1-4 +0.2 +0.1 -3.7 -2.3 all -1.5  | sweepGap y1-4 +2.5 +4.6 -8.8 -4.1
+D    E  n    240  reach 76% vs 78%  rej 38% vs 49%  | hold y1-4 +3.6 +5.8 -17.6 +13.0 all +1.7  | rej y1-4 -16.2 -6.4 -14.2 -9.9 all -11.0  | sweepGap y1-4 -9.6 +42.7 -20.1 -14.2

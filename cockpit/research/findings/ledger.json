@@ -1,0 +1,28 @@
+[
+  {
+    "study": "liquidity-levels",
+    "script": "research/findings/2026-10-03-kraken/liq-backtest.js",
+    "rulesHash": "ca5830f9164b29dbbffa6241cb86c7ec8533e04386667f8df61e470a76b057ab",
+    "registeredAt": "2026-10-03T17:00:18.892Z",
+    "source": "kraken",
+    "period": "2022-07-01..2026-07-01",
+    "results": {
+      "json": "liq-backtest.json",
+      "output": "liq-backtest.output.txt"
+    },
+    "ranAt": "2026-10-03T17:02:03.063Z"
+  },
+  {
+    "study": "fvg-definition-and-pivot-lengths",
+    "script": "cockpit/research/findings/2026-10-03-kraken/open-questions.js",
+    "rulesHash": "076602816599676410548aaed9ab5c228740e497f9e0d18f0bdc79470547ae9c",
+    "registeredAt": "2026-10-03T17:02:03.462Z",
+    "source": "kraken",
+    "period": "2022-07-01..2026-07-01",
+    "results": {
+      "json": "open-questions.json",
+      "output": "open-questions.output.txt"
+    },
+    "ranAt": "2026-10-03T17:03:20.385Z"
+  }
+]

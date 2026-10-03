@@ -1,0 +1,3 @@
+BTC ETH SOL XRP DOGE LTC ADA ALGO BNB DOT JUP ATOM CRV LINK JTO 
+(node:28508) ExperimentalWarning: SQLite is an experimental feature and might change at any time
+(Use `node --trace-warnings ...` to show where the warning was created)

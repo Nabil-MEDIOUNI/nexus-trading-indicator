@@ -1,0 +1,46 @@
+Q1 FVG definitions. cont / rej = definition minus baseline, points. Per timeframe, all years:
+  5m   T  n  661669  cont 49.8% vs 49.8% (-0.0)  touched 90%  rej 56.6% vs 55.3% (+1.2)
+  5m   X  n  452490  cont 49.5% vs 49.7% (-0.2)  touched 90%  rej 55.1% vs 51.1% (+4.0)
+  5m   P  n 2577138  cont 50.0% vs 49.7% (+0.4)  touched 90%  rej 45.4% vs 45.3% (+0.1)
+  15m  T  n  245988  cont 50.0% vs 49.9% (+0.1)  touched 90%  rej 59.6% vs 57.9% (+1.7)
+  15m  X  n  141320  cont 50.0% vs 49.9% (+0.1)  touched 89%  rej 60.1% vs 56.5% (+3.6)
+  15m  P  n  708748  cont 50.0% vs 50.0% (-0.1)  touched 91%  rej 50.8% vs 50.1% (+0.8)
+  1H   T  n   62152  cont 50.5% vs 50.1% (+0.4)  touched 90%  rej 62.6% vs 60.9% (+1.7)
+  1H   X  n   34621  cont 50.3% vs 49.8% (+0.5)  touched 89%  rej 64.3% vs 62.2% (+2.1)
+  1H   P  n  128210  cont 50.3% vs 49.8% (+0.5)  touched 90%  rej 56.2% vs 55.1% (+1.1)
+  4H   T  n   16413  cont 51.7% vs 50.1% (+1.7)  touched 89%  rej 63.7% vs 62.2% (+1.5)
+  4H   X  n    9062  cont 50.9% vs 50.2% (+0.8)  touched 90%  rej 66.6% vs 64.9% (+1.7)
+  4H   P  n   26255  cont 51.3% vs 50.3% (+1.0)  touched 90%  rej 59.5% vs 58.0% (+1.5)
+  D    T  n    2702  cont 50.1% vs 50.0% (+0.1)  touched 88%  rej 64.2% vs 61.6% (+2.5)
+  D    X  n    1475  cont 48.9% vs 51.2% (-2.3)  touched 89%  rej 67.3% vs 65.0% (+2.3)
+  D    P  n    4031  cont 49.9% vs 49.7% (+0.2)  touched 88%  rej 59.8% vs 59.4% (+0.4)
+
+Q1 per year (y1..y4), pooled:
+  T  cont all TFs -0.3 -0.1 +0.8 -0.3  | rej all TFs -0.4 +0.7 +1.9 +3.0  | rej 1H+ +0.9 +2.2 +1.1 +2.3
+  X  cont all TFs -0.6 -0.3 +0.3 -0.1  | rej all TFs +1.8 +3.4 +4.4 +4.8  | rej 1H+ +1.7 +2.2 +1.3 +3.0
+  P  cont all TFs +0.3 +0.4 +0.6 -0.2  | rej all TFs -0.8 -0.6 +0.6 +1.8  | rej 1H+ +0.4 +1.2 +0.9 +2.0
+  F2 X minus T, rej 1H+, group A: +0.9 -0.6 -0.7 -0.5
+  F2 X minus T, rej 1H+, group B: +0.5 +0.9 +1.5 +1.8
+  F2 P minus T, rej 1H+, group A: -0.2 -1.2 +0.3 -0.3
+  F2 P minus T, rej 1H+, group B: -1.0 -0.7 -0.7 -0.1
+
+Q2a internal pivot length, cont minus random (pooled 5m-4H), per year:
+  len 1  all +0.7 +1.4 +1.7 -0.0  | CHoCH +1.1 +1.9 +1.8 +0.1  | BOS +0.2 +0.7 +1.6 -0.2  | n 1270237
+  len 2  all +0.9 +1.7 +2.0 +0.1  | CHoCH +1.2 +2.2 +2.0 +0.3  | BOS +0.5 +1.1 +1.9 -0.0  | n 792503
+  len 3  all +0.7 +1.5 +2.0 +0.1  | CHoCH +1.5 +2.0 +2.2 +0.3  | BOS -0.1 +1.0 +1.8 -0.1  | n 579978
+  len 5  all +0.6 +1.3 +2.3 +0.1  | CHoCH +1.2 +1.9 +2.5 -0.0  | BOS -0.1 +0.6 +2.0 +0.3  | n 379895
+  P1 len 2 minus len 1, group A: +0.1 +0.3 +0.1 -0.0
+  P1 len 2 minus len 1, group B: +0.3 +0.3 +0.5 +0.4
+  P1 len 3 minus len 1, group A: -0.2 +0.1 +0.0 -0.1
+  P1 len 3 minus len 1, group B: +0.6 +0.3 +0.6 +0.5
+  P1 len 5 minus len 1, group A: -0.4 -0.2 +0.1 -0.3
+  P1 len 5 minus len 1, group B: +0.4 +0.3 +1.3 +0.7
+
+Q2b swing pivot length, cont minus random at a bias change (pooled 5m-D), per year:
+  len 8  +0.6 +2.1 +2.5 +0.4  per TF all years: 5m +1.3  15m +1.3  1H +1.3  4H +2.4  D +11.4
+  len 10  +0.5 +1.7 +2.0 +1.0  per TF all years: 5m +1.3  15m +0.9  1H +2.1  4H +4.8  D +3.6
+  len 14  +0.7 +0.9 +3.1 +0.1  per TF all years: 5m +1.0  15m +1.0  1H +2.9  4H +7.1  D +4.8
+  P2 len 8 minus len 10, group A: -0.0 +0.3 +0.7 -0.4
+  P2 len 8 minus len 10, group B: +0.4 +0.5 -0.1 -0.8
+  P2 len 14 minus len 10, group A: -0.2 -0.7 +0.6 -1.1
+  P2 len 14 minus len 10, group B: +1.0 -0.8 +1.9 -0.5
