@@ -43,7 +43,7 @@ const DrawTools = (function () {
 
   function attach(nc, ui) {
     const chart = nc.chart, el = chart.chartElement().parentElement;
-    let coin = null, list = [], tool = "cursor", draft = null, selected = null, drag = null, magnet = true, hover = null, snap = null;
+    let coin = null, list = [], tool = "cursor", draft = null, selected = null, drag = null, magnet = true, hover = null, snap = null, hoverD = null;
     const undo = [], redo = [];
     const snapshot = () => JSON.stringify(list);
     const commit = (before) => { undo.push(before); if (undo.length > 100) undo.shift(); redo.length = 0; save(); redraw(); };
@@ -142,16 +142,47 @@ const DrawTools = (function () {
           if (label) text(ctx, label, x1 - 4, y, L.color, s.fontSize, "right");
         }
       } else if (d.tool === "long" || d.tool === "short") {
-        const e = d.points[0], st = d.points[1], tg = d.points[2];
-        const xa = P[0].x, xb = d.points[3] ? nc.xOf(d.points[3].t) : xa + 120, ye = P[0].y, ys = nc.series.priceToCoordinate(st.p), yt = nc.series.priceToCoordinate(tg.p);
+        const e = d.points[0], st = d.points[1], tg = d.points[2], up = d.tool === "long" ? 1 : -1;
+        const xa = P[0].x, tEnd = d.points[3] ? d.points[3].t : e.t + 25 * nc.tfMs(), xb = nc.xOf(tEnd), ye = P[0].y, ys = nc.series.priceToCoordinate(st.p), yt = nc.series.priceToCoordinate(tg.p);
+        // the zones, TradingView's colors (rgba 0.22)
         ctx.fillStyle = s.profit; ctx.fillRect(xa, Math.min(ye, yt), xb - xa, Math.abs(yt - ye));
         ctx.fillStyle = s.stop; ctx.fillRect(xa, Math.min(ye, ys), xb - xa, Math.abs(ys - ye));
+        // the trade as price moved after the entry: from the entry to each close (to the stop or target once touched), filled
+        // darker in the zone it is in, and a dashed line from the entry to where it stands or ended, like TradingView
+        const bars = nc.bars, path = [];
+        let exit = null;
+        for (const b of bars) {
+          if (b.time <= e.t || b.time > tEnd) continue;
+          const hitStop = up === 1 ? b.low <= st.p : b.high >= st.p, hitTarget = up === 1 ? b.high >= tg.p : b.low <= tg.p;
+          if (hitStop || hitTarget) { exit = { t: b.time, p: hitStop ? st.p : tg.p }; path.push(exit); break; } // one candle touching both counts the stop
+          path.push({ t: b.time, p: b.close });
+        }
+        if (path.length) {
+          for (let k = 0; k < path.length; k++) {
+            const x1 = nc.xOf(k ? path[k - 1].t : e.t), x2 = nc.xOf(path[k].t), y2 = nc.series.priceToCoordinate(path[k].p);
+            if (x1 == null || x2 == null || y2 == null) continue;
+            const win = up * (path[k].p - e.p) >= 0;
+            ctx.fillStyle = win ? "rgba(34,171,148,0.30)" : "rgba(247,82,95,0.30)";
+            ctx.fillRect(x1, Math.min(ye, y2), Math.max(1, x2 - x1), Math.abs(y2 - ye));
+          }
+          const last = path[path.length - 1], lx = nc.xOf(last.t), ly = nc.series.priceToCoordinate(last.p);
+          if (lx != null && ly != null) line(ctx, { x: xa, y: ye }, { x: lx, y: ly }, "#787B86", 1, 2);
+        }
         line(ctx, { x: xa, y: ye }, { x: xb, y: ye }, "#787B86", 1, 0);
-        const rr = Math.abs(tg.p - e.p) / Math.abs(e.p - st.p);
-        const box = (txt, y, bg) => { ctx.font = "11px -apple-system, Segoe UI, sans-serif"; const w = ctx.measureText(txt).width + 10; ctx.fillStyle = bg; ctx.fillRect((xa + xb) / 2 - w / 2, y - 9, w, 18); text(ctx, txt, (xa + xb) / 2, y, s.textColor, 11, "center"); };
-        box(`Target ${fmt(tg.p)}  ${(Math.abs(tg.p - e.p) / e.p * 100).toFixed(2)}%  ${rr.toFixed(2)}R`, yt + (d.tool === "long" ? -12 : 12), BULL);
-        box(`Stop ${fmt(st.p)}  ${(Math.abs(st.p - e.p) / e.p * 100).toFixed(2)}%  1R`, ys + (d.tool === "long" ? 12 : -12), BEAR);
-        box(`R:R ${rr.toFixed(2)}`, ye, "#131722");
+        // the stats, only when the tool is hovered or selected (TradingView's alwaysShowStats off); in R only
+        if (sel || d === hoverD) {
+          const risk = Math.abs(e.p - st.p), rr = Math.abs(tg.p - e.p) / risk, now = path.length ? path[path.length - 1].p : e.p, pl = (up * (now - e.p)) / risk;
+          const box = (lines, y, bg) => {
+            ctx.font = `${s.fontSize || 12}px -apple-system, "Segoe UI", sans-serif`;
+            const w = Math.max(...lines.map((t) => ctx.measureText(t).width)) + 16, h = lines.length * 16 + 8, x = (xa + xb) / 2 - w / 2;
+            ctx.fillStyle = bg; ctx.beginPath(); if (ctx.roundRect) ctx.roundRect(x, y - h / 2, w, h, 3); else ctx.rect(x, y - h / 2, w, h); ctx.fill();
+            lines.forEach((t, k) => text(ctx, t, x + w / 2, y - h / 2 + 12 + k * 16, s.textColor, s.fontSize || 12, "center"));
+          };
+          const pct = (p) => ((Math.abs(p - e.p) / e.p) * 100).toFixed(2);
+          box([`Target: ${fmt(Math.abs(tg.p - e.p))} (${pct(tg.p)}%) ${rr.toFixed(2)}R`], yt - up * 16, "#22ab94");
+          box([`Stop: ${fmt(Math.abs(st.p - e.p))} (${pct(st.p)}%) 1R`], ys + up * 16, "#f7525f");
+          box([`${exit ? "Closed" : "Open"} P&L: ${pl >= 0 ? "+" : ""}${pl.toFixed(2)}R`, `Risk/Reward Ratio: ${rr.toFixed(2)}`], ye, "#787b86");
+        }
       }
       if (sel) for (const q of handlesOf(d)) handle(ctx, q);
       ctx.restore();
@@ -190,7 +221,7 @@ const DrawTools = (function () {
       const d = { id: `${t}-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 6)}`, tool: t, points: [pt], style: clone(DEFAULTS[t]), template: null };
       if (t === "long" || t === "short") {
         const r = pt.p * 0.01, up = t === "long" ? 1 : -1;
-        d.points = [pt, { t: pt.t, p: pt.p - up * r }, { t: pt.t, p: pt.p + up * 2 * r }, { t: pt.t + 25 * nc.tfMs(), p: pt.p }];
+        d.points = [pt, { t: pt.t, p: pt.p - up * r }, { t: pt.t, p: pt.p + up * 1.5 * r }, { t: pt.t + 25 * nc.tfMs(), p: pt.p }]; // 1.5 R:R by default (the trader)
       }
       return d;
     }
@@ -225,7 +256,12 @@ const DrawTools = (function () {
       hover = snap ? px(snap) : p;
       if (snap || was) redraw();
       if (draft) { redraw(); return; }
-      if (!drag) { el.style.cursor = tool !== "cursor" ? "crosshair" : hit(p) ? "pointer" : ""; return; }
+      if (!drag) {
+        const h = tool === "cursor" ? hit(p) : null, hd = h ? h.d : null;
+        el.style.cursor = tool !== "cursor" ? "crosshair" : h ? "pointer" : "";
+        if (hd !== hoverD) { hoverD = hd; redraw(); }
+        return;
+      }
       const pt = pointAt(p.x, p.y, drag.handle != null); if (!pt || !drag.from) return;
       const d = drag.d;
       if (drag.handle == null) {

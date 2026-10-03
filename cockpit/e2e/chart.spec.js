@@ -289,6 +289,7 @@ test.describe("the drawing tools", () => {
     expect(d.tool).toBe("long");
     expect(d.points[1].p).toBeLessThan(d.points[0].p); // the stop below the entry
     expect(d.points[2].p).toBeGreaterThan(d.points[0].p); // the target above it
+    expect((d.points[2].p - d.points[0].p) / (d.points[0].p - d.points[1].p)).toBeCloseTo(1.5, 6); // 1.5 R:R by default
     await page.keyboard.press("Delete");
     await page.waitForFunction(() => ChartView.tools.list.length === 0);
     await page.keyboard.press("Control+z");
