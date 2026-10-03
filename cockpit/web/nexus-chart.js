@@ -159,6 +159,7 @@
     self.load = async (coin, tf, o = {}) => {
       const seq = ++state.seq;
       Object.assign(state, { coin, tf, maps: {}, done: false });
+      chart.timeScale().applyOptions({ fixLeftEdge: false });
       status({ loading: true, text: `Loading ${coin} ${tf}…` });
       const ms = TF_MS[tf], now = Date.now();
       const end = o.until ? Math.min(now, o.until) : now, live = !o.until || o.until >= now;
@@ -181,12 +182,14 @@
       try {
         const { bars } = await fetchCandles(state.coin, state.tf, first - Math.min(PAGE, 4900) * ms, first - 1, false);
         if (seq !== state.seq) return;
-        if (!bars.length) { state.done = true; return; }
+        // the start of the coin's history: like TradingView, the chart stops at its oldest candle instead of scrolling into nothing
+        if (!bars.length) { state.done = true; chart.timeScale().applyOptions({ fixLeftEdge: true }); return; }
         setBars(bars.filter((b) => b.time < first).concat(state.bars), true);
         await loadMaps();
       } finally { state.loadingOlder = false; }
     }
-    chart.timeScale().subscribeVisibleLogicalRangeChange((r) => { if (r && r.from < 30) loadOlder(); });
+    // older candles are asked for well before the left edge is reached, so a fast drag never runs into an empty chart
+    chart.timeScale().subscribeVisibleLogicalRangeChange((r) => { if (r && state.bars.length && r.from - base() < 300) loadOlder(); });
 
     // the map of the chart timeframe, and of the higher timeframes the Nexus indicator draws on it
     async function loadMaps() {
