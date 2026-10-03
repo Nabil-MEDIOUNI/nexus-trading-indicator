@@ -186,6 +186,18 @@ Legend: `[x]` done with date and evidence, `[~]` in progress, `[ ]` left. Who do
   - [~] 2026-10-03 The floating bar of a drawing like TradingView's (template, line color, fill, width, style, text, delete), shown as soon as a drawing is made. Left: the full settings dialog (coordinates, visibility), lock, hide.
   - [~] 2026-10-03 The table styled from nexus.pine (background, borders, small text, orange neutral diamond, KZ from the Nexus sessions joined with " / "); the RSI pane like rsi.pine. Left: screenshot comparison of label and text sizes.
   - [ ] Every concept of the pines kept (nexus.pine, liquidity.pine, sp-rs.pine, rsi.pine) is on the chart and equal to TradingView; smc.pine is gone.
+  - [ ] (the trader, 2026-10-03, fourth message) A timeframe switch keeps the view where the trader was (no auto positioning).
+  - [ ] Right click in the chart opens a quick-action menu like TradingView: reset chart view, remove drawings, remove indicators, hide or show all, and the like. Drop the reset and scale buttons from the top bar.
+  - [ ] Tooltips of the tools follow the hovered button (not stuck below).
+  - [ ] The magnet works before the first click: the crosshair snaps while a tool is picked.
+  - [ ] Labels never overlap: labels at the same place are moved side by side; labels and the table smaller.
+  - [ ] The table's KZ row is plain text, "-" when no killzone is active.
+  - [ ] Coin switch fast (measure, find the cause with evidence, fix; nodejs-best-practices, improve-codebase-architecture).
+  - [ ] The chart back to the page width aligned with the top bar, with a fullscreen button for more room.
+  - [ ] Smaller, cleaner fonts for the timeframes and the coin picker; a cleaner Indicators dropdown.
+  - [ ] Each indicator row in the legend: show or hide, settings (adjustable like TradingView), delete; no overlap between hover, click and drag.
+  - [ ] Every drawing tool works fully (colors, lines, text) with a better experience.
+  - [ ] Long and short position: 1.5 R:R by default, identical to TradingView's tool, and its zones fill green or red as price moves through them.
 - [ ] Replay mode: step through bars with the map at that moment (what each concept knew then).
 - [ ] The three empty strategy tabs stay empty (D4); nothing to do unless the trader asks.
 
