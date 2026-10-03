@@ -163,7 +163,7 @@
     // o.around: open centred on that moment (an old trade's entry); o.until: the chart ends there (a closed trade, no live candles)
     self.load = async (coin, tf, o = {}) => {
       const seq = ++state.seq;
-      Object.assign(state, { coin, tf, ctx: {}, done: false });
+      Object.assign(state, { coin, tf, ctx: {}, done: false, ready: null });
       chart.timeScale().applyOptions({ fixLeftEdge: false });
       status({ loading: true, text: `Loading ${coin} ${tf}…` });
       const ms = TF_MS[tf], now = Date.now();
@@ -210,6 +210,7 @@
       if (seq !== state.seq) return;
       state.ctx = Object.fromEntries(got);
       render();
+      state.ready = `${state.coin}|${state.tf}`; // candles and higher timeframes are in, the drawings are complete (tests and tools wait for it)
     }
 
     // ---- live candles
