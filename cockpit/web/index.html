@@ -111,6 +111,7 @@
           <button class="tf ind-btn" id="cvLayersBtn" type="button" aria-expanded="false" aria-controls="cvLayersPanel"><svg class="ind-fx" viewBox="0 0 20 20" aria-hidden="true" focusable="false"><path d="M7.5 15.5c-.4 1.3-1.4 2-2.5 1.6M7.5 15.5l1.6-9.7c.3-1.6 1.4-2.4 2.8-1.9M6 8.5h5" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round"/><path d="M12 10l4 5M16 10l-4 5" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round"/></svg><span>Indicators</span></button>
           <div class="layers-panel" id="cvLayersPanel" hidden></div>
         </div>
+        <button class="tf rp-btn" id="cvReplay" type="button" aria-pressed="false"><svg class="ind-fx" viewBox="0 0 20 20" aria-hidden="true" focusable="false"><path d="M9 5L3 10l6 5zM17 5l-6 5 6 5z" fill="currentColor"/></svg><span>Replay</span></button>
         <span class="sp"></span>
         <span class="cv-status" id="cvStatus" role="status" aria-live="polite"></span>
         <button class="icon-btn sm" id="cvFull" type="button" aria-label="Fullscreen" aria-pressed="false" data-tip="Fullscreen" data-tip-align="left"><svg class="ic" aria-hidden="true" focusable="false"><use href="#i-max"/></svg></button>
@@ -132,6 +133,15 @@
         <div class="cv-chart" id="cvChart"></div>
         <div class="cv-legend" id="cvLegend" aria-label="Chart legend"></div>
         <div class="cv-ctx" id="cvCtx" role="menu" aria-label="Chart actions" hidden></div>
+        <div class="rp-pick" id="cvReplayPick" hidden>Click a candle to start the replay there <button type="button" class="btn ghost" id="cvReplayPickCancel">Cancel</button></div>
+        <div class="rp-bar" id="cvReplayBar" role="toolbar" aria-label="Replay" hidden>
+          <button type="button" id="rpPlay" aria-label="Play" data-tip="Play"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M6 4l10 6-10 6z" fill="currentColor"/></svg></button>
+          <button type="button" id="rpStep" aria-label="Forward one candle (Shift+Right)" data-tip="Forward (Shift+→)"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M4 4l9 6-9 6z" fill="currentColor"/><rect x="14" y="4" width="2.2" height="12" fill="currentColor"/></svg></button>
+          <label class="sr" for="rpSpeed">Speed</label>
+          <select id="rpSpeed" data-tip="Speed"><option value="1">1 candle / s</option><option value="3">3 / s</option><option value="10">10 / s</option></select>
+          <span class="rp-time" id="rpTime"></span>
+          <button type="button" class="btn ghost" id="rpExit">Jump to real time</button>
+        </div>
         <dialog class="ind-dlg" id="indDlg" aria-labelledby="indDlgTitle">
           <div class="ind-head"><h2 id="indDlgTitle">Settings</h2></div>
           <div class="ind-body" id="indDlgBody"></div>

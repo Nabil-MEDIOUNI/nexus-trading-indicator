@@ -1314,3 +1314,23 @@ tr.is-forming td { background: linear-gradient(90deg, rgba(201, 138, 0, .07), tr
 .dt-menu .dt-icon[aria-pressed="true"] { color: #2962ff; }
 .ind-f > .ind-bool { display: inline-flex; align-items: center; gap: 10px; cursor: pointer; }
 .ind-f input[type="color"]:disabled { opacity: .35; cursor: default; }
+
+/* replay, like TradingView's Bar Replay: the pick hint, the floating control bar at the bottom of the chart */
+.rp-btn { display: inline-flex; align-items: center; gap: 6px; }
+.rp-btn[aria-pressed="true"] { background: #e3effd; color: #2962ff; }
+.rp-pick { position: absolute; left: 50%; top: 10px; transform: translateX(-50%); z-index: 6; display: flex; align-items: center; gap: 10px; padding: 6px 8px 6px 14px; background: #131722; color: #fff; border-radius: 6px; font: 13px var(--font); }
+.rp-pick[hidden] { display: none; }
+.rp-pick .btn { min-height: 26px; color: #fff; border-color: #50535e; background: none; }
+.cv-chart.rp-picking { cursor: crosshair; }
+.rp-bar { position: absolute; left: 50%; bottom: 40px; transform: translateX(-50%); z-index: 6; display: flex; align-items: center; gap: 4px; padding: 4px 6px; background: #fff; border: 1px solid #e0e3eb; border-radius: 6px; box-shadow: 0 2px 8px rgba(19,23,34,.15); font: 13px var(--font); white-space: nowrap; }
+.rp-bar[hidden] { display: none; }
+.rp-bar > button:not(.btn) { position: relative; width: 30px; height: 30px; display: inline-grid; place-items: center; border: 0; border-radius: 4px; background: none; color: #131722; cursor: pointer; }
+.rp-bar > button:not(.btn):hover { background: #f0f3fa; }
+.rp-bar > button:disabled { color: #b2b5be; cursor: default; background: none; }
+.rp-bar svg { width: 18px; height: 18px; }
+.rp-bar select { height: 28px; border: 1px solid transparent; border-radius: 4px; font: inherit; padding: 0 22px 0 8px; background-color: transparent; }
+.rp-bar select:hover { background-color: #f0f3fa; }
+.rp-bar .rp-time { padding: 0 8px; color: #131722; }
+.rp-bar .btn { min-height: 28px; padding: 0 10px; }
+.rp-bar [data-tip]::after { top: auto; bottom: calc(100% + 6px); }
+.nx-table th, .nx-table td { padding: 5px 7px; line-height: 1.15; } /* more vertical room in the cells (the trader, 2026-10-03) */

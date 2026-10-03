@@ -77,6 +77,35 @@ test.describe("the chart", () => {
     expect(v.right).toBeLessThan(v.last);
   });
 
+  test("replay: pick a candle, step forward, nothing drawn from later candles, back to real time", async ({ page }) => {
+    await openChart(page);
+    await page.waitForFunction(() => ChartView.chart.state.ready === "ALGO|15m");
+    const total = await page.evaluate(() => ChartView.chart.bars.length);
+    const b = await bar(page, -120), pt = await at(page, b.time, b.close);
+    await page.locator("#cvReplay").click();
+    await expect(page.locator("#cvReplayPick")).toBeVisible();
+    await page.mouse.click(pt.x, pt.y);
+    await expect(page.locator("#cvReplayBar")).toBeVisible();
+    const check = () => page.evaluate(() => {
+      const c = ChartView.chart, last = c.bars[c.bars.length - 1].time, ov = c.state.overlay;
+      const times = [...ov.swings.labels.map((l) => l.t), ...ov.breaks.map((x) => x.t2), ...ov.equal.map((x) => x.t2), ...ov.sessions.boxes.map((x) => x.t2)];
+      return { last, n: c.bars.length, later: times.filter((t) => t > last).length, ctxLater: Object.values(c.state.ctx).flat().filter((x) => x.time > last).length };
+    });
+    let r = await check();
+    expect(r.last).toBeLessThanOrEqual(b.time);
+    expect(r.later).toBe(0); // no drawing from a candle after the replay moment
+    expect(r.ctxLater).toBe(0); // no higher-timeframe candle opening after it
+    await page.locator("#rpStep").click();
+    await page.keyboard.press("Shift+ArrowRight");
+    const r2 = await check();
+    expect(r2.n).toBe(r.n + 2);
+    expect(r2.later).toBe(0);
+    await expect(page.locator("#rpTime")).toContainText("Replay");
+    await page.locator("#rpExit").click();
+    await expect(page.locator("#cvReplayBar")).toBeHidden();
+    expect(await page.evaluate(() => ChartView.chart.bars.length)).toBe(total);
+  });
+
   test("the arrow keys move between the timeframes", async ({ page }) => {
     await openChart(page);
     await page.locator('#cvTfs [data-tf="15m"]').focus();
@@ -264,17 +293,18 @@ test.describe("the drawing tools", () => {
     expect(off).not.toBe(b.high); // magnet off
   });
 
-  test("with a tool picked the magnet snaps the crosshair before the first click", async ({ page }) => {
+  test("with a tool picked the magnet snaps before the first click, from up to 30 px, to the nearest open, high, low or close", async ({ page }) => {
     await openChart(page);
-    // a candle whose high stands at least 25 px clear of its open, close and low, so the high is the nearest price
-    const b = await page.evaluate(() => { const c = ChartView.chart, y = (v) => c.series.priceToCoordinate(v); for (let k = c.bars.length - 10; k > 50; k--) { const x = c.bars[k]; if ([x.open, x.close, x.low].every((v) => y(v) - y(x.high) > 25)) return x; } return null; });
+    // a candle in view, below the legend
+    const b = await page.evaluate(() => { const c = ChartView.chart, y = (v) => c.series.priceToCoordinate(v); for (let k = c.bars.length - 10; k > 50; k--) { const x = c.bars[k], xx = c.xOf(x.time); if (xx > 80 && xx < c.chart.timeScale().width() - 80 && y(x.high) > 180) return x; } return null; });
     expect(b).not.toBeNull();
     const hi = await at(page, b.time, b.high);
     await page.locator('#dtBar [data-tool="horzray"]').click();
-    await page.mouse.move(hi.x, hi.y + 6); // 6 px under the high: inside the weak magnet
+    await page.mouse.move(hi.x, hi.y + 22); // 22 px under the high: inside the magnet's 30 px
     await page.waitForFunction(() => ChartView.tools.snap);
-    expect(await page.evaluate(() => ChartView.tools.snap)).toMatchObject({ t: b.time, p: b.high });
-    await page.mouse.move(hi.x, hi.y - 40); // 40 px above the high, far from every price of the candle: no snap
+    const want = await page.evaluate(([bb, py]) => { const c = ChartView.chart, y = (v) => c.series.priceToCoordinate(v); return [bb.open, bb.high, bb.low, bb.close].reduce((a, v) => (Math.abs(y(v) - py) < Math.abs(y(a) - py) ? v : a)); }, [b, (await at(page, b.time, b.high)).y - (await page.locator("#cvChart").boundingBox()).y + 22]);
+    expect(await page.evaluate(() => ChartView.tools.snap)).toMatchObject({ t: b.time, p: want });
+    await page.mouse.move(hi.x, hi.y - 45); // 45 px above the high, beyond the magnet: no snap
     await page.waitForFunction(() => !ChartView.tools.snap);
     expect(await page.evaluate(() => ChartView.tools.list.length)).toBe(0); // nothing drawn yet
   });

@@ -19,7 +19,7 @@ const ChartView = (function () {
   }
   function ensure() {
     if (chartObj) return chartObj;
-    chartObj = NexusChart.create($("cvChart"), { onStatus: status, onRender: () => Legend.paint() });
+    chartObj = NexusChart.create($("cvChart"), { onStatus: status, onRender: () => Legend.paint(), onReplay: (s) => Replay.paint(s) });
     tools = DrawTools.attach(chartObj, { toolbar: $("dtBar"), menu: $("dtMenu") });
     return chartObj;
   }
@@ -32,9 +32,21 @@ const ChartView = (function () {
   // table with "Live Table Updates" on: the candles of each timeframe INCLUDING the one still forming (decision D27; checked
   // against TradingView's table on JTO on 2026-10-03, 21 of 21 cells equal). The map's history stays closed candles only.
   const TABLE_TFS = ["1w", "1d", "4h", "1h", "15m", "5m", "1m"]; // each row reads CandleClient.recent: 1000 candles, more than the swing (400) and EMA (300) warm-ups
+  // in a replay: each timeframe's candles closed by the replay moment, and its open candle built from the chart's candles
+  async function replayCandles(coin, tf) {
+    const ms = CandleClient.TF_MS[tf], s = chartObj.replay.state(), chartMs = CandleClient.TF_MS[view.tf], end = s.time + chartMs;
+    const { bars } = await CandleClient.get(coin, tf, end - 1000 * ms, end, false);
+    const closed = bars.filter((b) => b.time + ms <= end);
+    if (ms > chartMs) {
+      const start = tf === "1w" ? Math.floor((s.time - 4 * 86400000) / ms) * ms + 4 * 86400000 : Math.floor(s.time / ms) * ms;
+      const inside = chartObj.bars.filter((b) => b.time >= start);
+      if (inside.length) closed.push({ time: start, open: inside[0].open, high: Math.max(...inside.map((b) => b.high)), low: Math.min(...inside.map((b) => b.low)), close: inside[inside.length - 1].close });
+    }
+    return { bars: closed };
+  }
   async function liveRow(coin, tf) {
     try {
-      const { bars } = await CandleClient.recent(coin, tf); // the same window the chart's higher timeframes use: asked once
+      const { bars } = chartObj && chartObj.replay.on ? await replayCandles(coin, tf) : await CandleClient.recent(coin, tf); // the same window the chart's higher timeframes use: asked once
       if (bars.length < 3) return { tf, internal: null, swing: null, ema: null };
       const m = NexusConcepts.mapAt(NexusConcepts.events(bars, tf, ["swing", "internal"]), NexusConcepts.series(bars, tf), Infinity);
       return { tf, internal: m.internal, swing: m.swingBias, ema: m.ema };
@@ -207,6 +219,39 @@ const ChartView = (function () {
       chartObj.chart.subscribeCrosshairMove((p) => { const t = p && p.time != null ? p.time * 1000 : null; if (t !== hover) { hover = t; paint(); } });
     }
     return { paint() { hook(); paint(); } };
+  })();
+
+  // Replay, like TradingView's Bar Replay: pick a candle, then step or play forward; Shift+Right steps one candle
+  const Replay = (function () {
+    let picking = false, lastTableT = 0;
+    const berlin = (t) => new Date(t).toLocaleString("en-GB", { timeZone: "Europe/Berlin", day: "2-digit", month: "short", year: "numeric", hour: "2-digit", minute: "2-digit" });
+    function pick(on) { picking = on; $("cvReplayPick").hidden = !on; $("cvChart").classList.toggle("rp-picking", on); }
+    $("cvReplay").addEventListener("click", () => { if (chartObj && chartObj.replay.on) chartObj.replay.stop(); else pick(!picking); });
+    $("cvReplayPickCancel").addEventListener("click", () => pick(false));
+    $("cvChart").addEventListener("click", (e) => {
+      if (!picking || !chartObj) return;
+      const r = $("cvChart").getBoundingClientRect(), t = chartObj.timeOf(e.clientX - r.left);
+      pick(false); if (t != null) chartObj.replay.start(t);
+    });
+    $("rpPlay").addEventListener("click", () => { const s = chartObj.replay.state(); if (s.playing) chartObj.replay.pause(); else chartObj.replay.play(+$("rpSpeed").value); });
+    $("rpStep").addEventListener("click", () => chartObj.replay.step(1));
+    $("rpSpeed").addEventListener("change", () => { if (chartObj.replay.state().playing) chartObj.replay.play(+$("rpSpeed").value); });
+    $("rpExit").addEventListener("click", () => chartObj.replay.stop());
+    document.addEventListener("keydown", (e) => {
+      if (!chartObj || !chartObj.replay.on || $("chartTab").hidden || (e.target.closest && e.target.closest("input, select, textarea"))) return;
+      if (e.shiftKey && e.key === "ArrowRight") { e.preventDefault(); chartObj.replay.step(1); }
+      else if (e.key === "Escape" && !document.querySelector("dialog[open]")) chartObj.replay.stop();
+    });
+    function paint(s) {
+      $("cvReplayBar").hidden = !s.on; $("cvReplay").setAttribute("aria-pressed", String(s.on));
+      $("rpPlay").setAttribute("aria-label", s.playing ? "Pause" : "Play"); $("rpPlay").dataset.tip = s.playing ? "Pause" : "Play";
+      $("rpPlay").innerHTML = s.playing ? '<svg viewBox="0 0 20 20" aria-hidden="true"><rect x="5" y="4" width="3.5" height="12" fill="currentColor"/><rect x="11.5" y="4" width="3.5" height="12" fill="currentColor"/></svg>' : '<svg viewBox="0 0 20 20" aria-hidden="true"><path d="M6 4l10 6-10 6z" fill="currentColor"/></svg>';
+      $("rpStep").disabled = !!s.atEnd;
+      $("rpTime").textContent = s.on && s.time ? `Replay · ${berlin(s.time)}` : "";
+      // the table follows the replay moment (at most every half second while playing)
+      if (!s.on || Date.now() - lastTableT > 500) { lastTableT = Date.now(); paintTable(); }
+    }
+    return { paint };
   })();
 
   const Settings = (function () {

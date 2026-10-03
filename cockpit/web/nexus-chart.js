@@ -205,6 +205,7 @@
       return { live: false, time: b[Math.max(0, Math.floor(right))].time, width: lr.to - lr.from };
     }
     self.load = async (coin, tf, o = {}) => {
+      if (rp.on) { clearInterval(rp.timer); rp.timer = 0; rp.on = false; rp.all = null; rp.ctxAll = null; if (opts.onReplay) opts.onReplay(self.replay.state()); } // a new coin or timeframe ends the replay
       const keep = o.keepView && state.tf && state.tf !== tf ? viewNow() : null; // a timeframe switch keeps the view
       const seq = ++state.seq;
       Object.assign(state, { coin, tf, ctx: {}, done: false, ready: null });
@@ -243,7 +244,9 @@
         if (seq !== state.seq) return;
         // the start of the coin's history: like TradingView, the chart stops at its oldest candle instead of scrolling into nothing
         if (!bars.length) { state.done = true; chart.timeScale().applyOptions({ fixLeftEdge: true }); return; }
-        setBars(bars.filter((b) => b.time < first).concat(state.bars), true);
+        const older = bars.filter((b) => b.time < first);
+        if (rp.on) { rp.all = older.concat(rp.all); rp.i += older.length; }
+        setBars(older.concat(state.bars), true);
         await loadContext();
       } finally { state.loadingOlder = false; }
     }
@@ -253,6 +256,56 @@
     // the candles of the higher timeframes the Nexus indicator asks for: 1H (the structure below 1H, with the 1H swing warm-up
     // before the first chart candle), 4H, Daily and Weekly (the previous-period levels). The forming candle is included.
     const CTX_WARM_H = 450;
+    // ---- replay, like TradingView's Bar Replay: the chart ends at a chosen candle and moves forward one candle at a time. Every
+    // drawing is computed from the candles up to it, and the higher timeframes are cut there too (their candle that is still
+    // open then is built from the chart's own candles), so the chart shows exactly what each concept knew at that moment.
+    const rp = { on: false, all: null, ctxAll: null, i: 0, timer: 0 };
+    const SPAN = { h1: 60 * MIN, h4: 240 * MIN, d: 1440 * MIN, w: 10080 * MIN };
+    const periodStart = (t, span) => (span === 10080 * MIN ? Math.floor((t - 4 * 1440 * MIN) / span) * span + 4 * 1440 * MIN : Math.floor(t / span) * span);
+    function cutCtx() {
+      const out = {}, b = state.bars, last = b[b.length - 1]; if (!last) return out;
+      const end = last.time + TF_MS[state.tf];
+      for (const [k, list] of Object.entries(rp.ctxAll || {})) {
+        const span = SPAN[k], start = periodStart(last.time, span);
+        const closed = (list || []).filter((x) => x.time + span <= end && x.time < start);
+        const inside = b.filter((x) => x.time >= start); // the open higher-timeframe candle, from the chart's candles so far
+        if (inside.length) closed.push({ time: start, open: inside[0].open, high: Math.max(...inside.map((x) => x.high)), low: Math.min(...inside.map((x) => x.low)), close: inside[inside.length - 1].close, volume: inside.reduce((a, x) => a + (x.volume || 0), 0) });
+        out[k] = closed;
+      }
+      return out;
+    }
+    function replayShow(full) {
+      const cut = rp.all.slice(0, rp.i + 1);
+      if (full) setBars(cut, false);
+      else { const c = cut[cut.length - 1]; state.bars.push(c); state.idx.set(c.time, state.bars.length - 1); series.update(lw(c)); if (shown().volume) volume.update(volOf(c)); }
+      state.ctx = cutCtx(); render();
+      if (opts.onReplay) opts.onReplay(self.replay.state());
+    }
+    self.replay = {
+      get on() { return rp.on; },
+      state: () => ({ on: rp.on, playing: !!rp.timer, time: rp.on && state.bars.length ? state.bars[state.bars.length - 1].time : null, atEnd: rp.on && rp.i >= rp.all.length - 1 }),
+      start(t) {
+        if (!state.bars.length) return false;
+        if (!rp.on) { rp.all = state.bars.slice(); rp.ctxAll = state.ctx; }
+        let i = 0; for (let k = 0; k < rp.all.length; k++) if (rp.all[k].time <= t) i = k;
+        rp.on = true; rp.i = Math.max(1, i); feed.setChart(null, "1m");
+        const lr = chart.timeScale().getVisibleLogicalRange(), width = lr ? lr.to - lr.from : 120;
+        replayShow(true);
+        chart.timeScale().setVisibleLogicalRange({ from: base() + rp.i - width + 20, to: base() + rp.i + 20 });
+        return true;
+      },
+      step(n = 1) { if (!rp.on) return; for (let k = 0; k < n && rp.i < rp.all.length - 1; k++) { rp.i++; replayShow(false); } if (rp.i >= rp.all.length - 1) self.replay.pause(); },
+      play(perSecond = 1) { if (!rp.on) return; self.replay.pause(); rp.timer = setInterval(() => self.replay.step(1), Math.max(50, 1000 / perSecond)); if (opts.onReplay) opts.onReplay(self.replay.state()); },
+      pause() { clearInterval(rp.timer); rp.timer = 0; if (opts.onReplay && rp.on) opts.onReplay(self.replay.state()); },
+      stop() {
+        if (!rp.on) return; self.replay.pause();
+        rp.on = false; setBars(rp.all, false); state.ctx = rp.ctxAll; rp.all = null; rp.ctxAll = null;
+        feed.setChart(WS_TF[state.tf] ? state.coin : null, WS_TF[state.tf] || "1m");
+        render(); chart.timeScale().scrollToRealTime();
+        if (opts.onReplay) opts.onReplay(self.replay.state());
+      },
+    };
+
     async function loadContext() {
       const b = state.bars; if (!b.length) return;
       const seq = state.seq, tf = state.tf, ms = TF_MS[tf], now = Date.now(), want = {};
@@ -262,6 +315,7 @@
       if (ms === 1440 * MIN) want.w = ["1w", now - 30 * 604800000];
       const got = await Promise.all(Object.entries(want).map(([k, [ctf, from]]) => (from >= now - 999 * TF_MS[ctf] ? CandleClient.recent(state.coin, ctf) : fetchCandles(state.coin, ctf, from, now + TF_MS[ctf], true)).then((r) => [k, r.bars], () => [k, []])));
       if (seq !== state.seq) return;
+      if (rp.on) { rp.ctxAll = Object.fromEntries(got); state.ctx = cutCtx(); render(); return; } // replay: only what was known then
       state.ctx = Object.fromEntries(got);
       render();
       state.ready = `${state.coin}|${state.tf}`; // candles and higher timeframes are in, the drawings are complete (tests and tools wait for it)
@@ -270,7 +324,7 @@
     // ---- live candles
     const feed = KrakenFeed.create({
       onCandle(coin, tf, c) {
-        if (coin !== state.coin || tf !== WS_TF[state.tf] || !state.bars.length) return;
+        if (rp.on || coin !== state.coin || tf !== WS_TF[state.tf] || !state.bars.length) return; // replay: the future stays out
         const last = state.bars[state.bars.length - 1];
         if (c.time < last.time) return;
         if (c.time === last.time) state.bars[state.bars.length - 1] = c; else { state.bars.push(c); state.idx.set(c.time, state.bars.length - 1); }

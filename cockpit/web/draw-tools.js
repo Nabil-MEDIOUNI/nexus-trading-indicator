@@ -47,7 +47,7 @@ const DrawTools = (function () {
   };
   const TFS = ["1m", "5m", "15m", "1h", "4h", "1d", "1w", "1M"], TF_NAME = { "1m": "1 minute", "5m": "5 minutes", "15m": "15 minutes", "1h": "1 hour", "4h": "4 hours", "1d": "1 day", "1w": "1 week", "1M": "1 month" };
   const NAMES = { cursor: "Cursor", horzray: "Horizontal ray", path: "Path", rect: "Rectangle", fib: "Fib retracement", long: "Long position", short: "Short position" };
-  const MAGNET_PX = 10, HIT_PX = 6;
+  const MAGNET_PX = 30, HIT_PX = 6; // the magnet pulls from 30 px (the trader found 10 px too close to use)
   const clone = (o) => JSON.parse(JSON.stringify(o));
   // the trader's own default per tool ("Save as default" in the template menu, like TradingView), kept on this computer; the
   // TradingView defaults above stay underneath ("Reset default")
