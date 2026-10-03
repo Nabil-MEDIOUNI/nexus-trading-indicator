@@ -4,6 +4,7 @@ const MAIN_TABS = [["chart", "tabChartBtn", "chartTab"], ["journal", "tabJournal
 const tabNow = () => (MAIN_TABS.find(([, , panel]) => !$(panel).hidden) || MAIN_TABS[0])[0];
 function showTab(name, push) {
   if (!MAIN_TABS.some(([n]) => n === name)) name = "chart";
+  document.body.classList.toggle("chart-mode", name === "chart"); // the chart fills the window, like TradingView
   for (const [n, btn, panel] of MAIN_TABS) { const on = n === name; $(panel).hidden = !on; $(btn).setAttribute("aria-selected", String(on)); $(btn).tabIndex = on ? 0 : -1; }
   document.documentElement.dataset.tab = name;
   if (name !== "journal" && detailRow) closeDetail();

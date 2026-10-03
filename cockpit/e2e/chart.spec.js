@@ -28,6 +28,25 @@ test.describe("the chart", () => {
     expect(await page.evaluate(() => NexusChart.THEME.up)).toBe("rgba(34, 171, 148, 1)");
   });
 
+  test("the coin picker filters as you type and picks with Enter, the mouse or Escape to close", async ({ page }) => {
+    await openChart(page);
+    await expect(page.locator("#cvSymText")).toHaveText("ALGOUSD");
+    await page.locator("#cvSymBtn").click();
+    await expect(page.locator("#cvSymList li[data-coin]")).toHaveCount(15);
+    await page.keyboard.type("eth");
+    await expect(page.locator("#cvSymList li[data-coin]")).toHaveCount(1);
+    await page.keyboard.press("Enter");
+    await expect(page.locator("#cvSymPop")).toBeHidden();
+    await expect(page.locator("#cvSymText")).toHaveText("ETHUSD");
+    await expect(page.locator("#cvCoin")).toHaveValue("ETH");
+    await page.locator("#cvSymBtn").click();
+    await page.locator('#cvSymList li[data-coin="ALGO"]').click();
+    await expect(page.locator("#cvSymText")).toHaveText("ALGOUSD");
+    await page.locator("#cvSymBtn").click();
+    await page.keyboard.press("Escape");
+    await expect(page.locator("#cvSymPop")).toBeHidden();
+  });
+
   test("a timeframe switch loads that timeframe and the next visit remembers it", async ({ page }) => {
     await openChart(page);
     await page.locator('#cvTfs [data-tf="1h"]').click();

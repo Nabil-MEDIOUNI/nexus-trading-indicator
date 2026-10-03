@@ -87,7 +87,15 @@
       <h2 class="sr">Chart</h2>
       <div class="cv-bar chart-bar">
         <label class="sr" for="cvCoin">Coin</label>
-        <select id="cvCoin" name="cvCoin" class="cv-coin" autocomplete="off"></select>
+        <select id="cvCoin" name="cvCoin" class="cv-coin sr" autocomplete="off" tabindex="-1" aria-hidden="true"></select>
+        <div class="sym-pick">
+          <button type="button" class="sym-btn" id="cvSymBtn" aria-haspopup="listbox" aria-expanded="false" aria-controls="cvSymList"><span id="cvSymText">BTCUSD</span><svg class="ic sm" aria-hidden="true" focusable="false"><use href="#i-down"/></svg></button>
+          <div class="sym-pop" id="cvSymPop" hidden>
+            <label class="sr" for="cvSymFilter">Search a coin</label>
+            <input id="cvSymFilter" type="search" placeholder="Search" autocomplete="off" spellcheck="false">
+            <ul class="sym-list" id="cvSymList" role="listbox" aria-label="Coins"></ul>
+          </div>
+        </div>
         <div role="tablist" aria-label="Chart timeframe" id="cvTfs" class="cv-tfs">
           <button class="tf" role="tab" data-tf="1m" aria-selected="false" tabindex="-1" type="button">1m</button>
           <button class="tf" role="tab" data-tf="5m" aria-selected="false" tabindex="-1" type="button">5m</button>

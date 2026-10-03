@@ -64,7 +64,36 @@ const ChartView = (function () {
     if (seq === tableSeq) tableTimer = setTimeout(paintTable, 30000);
   }
 
-  $("cvCoin").addEventListener("change", () => { view.coin = $("cvCoin").value; save(); load(); });
+  $("cvCoin").addEventListener("change", () => { view.coin = $("cvCoin").value; save(); load(); paintSym(); });
+
+  // The coin picker, like TradingView's symbol search: the symbol on a button, a list with the exchange, a filter as you type,
+  // arrow keys and Enter. It sets the hidden select above, which stays the one source of the choice.
+  const symPop = $("cvSymPop"), symList = $("cvSymList"), symFilter = $("cvSymFilter");
+  let symActive = 0;
+  function paintSym() { $("cvSymText").textContent = view.coin + "USD"; }
+  function symItems() { const q = symFilter.value.trim().toUpperCase(); return WATCHLIST.filter((c) => !q || (c + "USD").includes(q)); }
+  function paintSymList() {
+    const items = symItems(); symActive = Math.min(symActive, Math.max(0, items.length - 1));
+    symList.innerHTML = items.map((c, i) => `<li role="option" id="sym-${c}" data-coin="${c}" aria-selected="${c === view.coin}" class="${i === symActive ? "active" : ""}"><span class="sym-c">${c}USD</span><span class="sym-n">${c} / U.S. Dollar</span><span class="sym-x">Kraken</span></li>`).join("") || '<li class="sym-none">No coin matches</li>';
+    const act = items[symActive]; symFilter.setAttribute("aria-activedescendant", act ? "sym-" + act : "");
+  }
+  function openSym(open) {
+    symPop.hidden = !open; $("cvSymBtn").setAttribute("aria-expanded", String(open));
+    if (open) { symFilter.value = ""; symActive = Math.max(0, WATCHLIST.indexOf(view.coin)); paintSymList(); symFilter.focus(); const a = symList.querySelector(".active"); if (a) a.scrollIntoView({ block: "nearest" }); }
+  }
+  function pickSym(c) { openSym(false); $("cvSymBtn").focus(); if (c && c !== view.coin) { $("cvCoin").value = c; $("cvCoin").dispatchEvent(new Event("change")); } }
+  $("cvSymBtn").addEventListener("click", () => openSym(symPop.hidden));
+  symFilter.addEventListener("input", () => { symActive = 0; paintSymList(); });
+  symFilter.addEventListener("keydown", (e) => {
+    const items = symItems();
+    if (e.key === "ArrowDown" || e.key === "ArrowUp") { e.preventDefault(); symActive = (symActive + (e.key === "ArrowDown" ? 1 : -1) + items.length) % Math.max(1, items.length); paintSymList(); const a = symList.querySelector(".active"); if (a) a.scrollIntoView({ block: "nearest" }); }
+    else if (e.key === "Enter") { e.preventDefault(); pickSym(items[symActive]); }
+    else if (e.key === "Escape") { e.preventDefault(); pickSym(null); }
+  });
+  symList.addEventListener("click", (e) => { const li = e.target.closest("li[data-coin]"); if (li) pickSym(li.dataset.coin); });
+  symList.addEventListener("mousemove", (e) => { const li = e.target.closest("li[data-coin]"); if (!li) return; const i = symItems().indexOf(li.dataset.coin); if (i !== symActive) { symActive = i; paintSymList(); } });
+  document.addEventListener("pointerdown", (e) => { if (!symPop.hidden && !e.target.closest(".sym-pick")) openSym(false); });
+  paintSym();
   $("cvTfs").addEventListener("click", (e) => { const b = e.target.closest(".tf"); if (!b) return; view.tf = b.dataset.tf; save(); paintTfs(); load(); });
   $("cvTfs").addEventListener("keydown", (e) => {
     const i = TFS.indexOf(view.tf), n = e.key === "ArrowRight" ? (i + 1) % TFS.length : e.key === "ArrowLeft" ? (i + TFS.length - 1) % TFS.length : -1;

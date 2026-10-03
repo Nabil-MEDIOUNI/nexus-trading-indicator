@@ -1194,3 +1194,30 @@ tr.is-forming td { background: linear-gradient(90deg, rgba(201, 138, 0, .07), tr
 .dt-menu .dt-col { display: inline-flex; align-items: center; gap: 4px; color: var(--ink2); }
 .dt-menu .dt-name { font-weight: 600; }
 .dt-menu .btn { min-height: 26px; padding: 0 8px; }
+
+/* the Chart tab fills the window like TradingView: full width, the chart down to the bottom edge, no footer */
+body.chart-mode main > .wrap { max-width: none; padding-left: 8px; padding-right: 8px; }
+body.chart-mode .foot { display: none; }
+body.chart-mode main { padding-bottom: 0; }
+body.chart-mode .cv-wrap { height: calc(100vh - 128px); margin-top: 4px; border-radius: 4px; }
+body.chart-mode .cv-bar { margin-top: 4px; }
+
+/* the coin picker, like TradingView's symbol search */
+.sym-pick { position: relative; }
+.sym-btn { display: inline-flex; align-items: center; gap: 6px; min-height: 34px; padding: 0 10px; border: 1px solid var(--line); border-radius: 6px; background: #fff; color: #131722; font: 600 14px/1 var(--font); cursor: pointer; }
+.sym-btn:hover { background: #f0f3fa; }
+.sym-btn:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+.sym-pop { position: absolute; left: 0; top: calc(100% + 4px); z-index: 30; width: 360px; max-width: calc(100vw - 24px); background: #fff; border: 1px solid #e0e3eb; border-radius: 6px; box-shadow: 0 4px 16px rgba(19,23,34,.16); padding: 8px; }
+.sym-pop[hidden] { display: none; }
+.sym-pop input { width: 100%; box-sizing: border-box; min-height: 34px; padding: 0 10px; border: 1px solid #e0e3eb; border-radius: 4px; font: 14px var(--font); }
+.sym-pop input:focus { outline: 2px solid var(--accent); outline-offset: -1px; }
+.sym-list { list-style: none; margin: 6px 0 0; padding: 0; max-height: 360px; overflow-y: auto; }
+.sym-list li { display: block; line-height: 36px; padding: 0 10px; border-radius: 4px; cursor: pointer; font-size: 13px; color: #131722; white-space: nowrap; }
+.sym-list li > span { display: inline-block; vertical-align: middle; }
+.sym-list .sym-c { width: 92px; } .sym-list .sym-n { width: 170px; } .sym-list .sym-x { float: right; }
+.sym-list li.active { background: #f0f3fa; }
+.sym-list li[aria-selected="true"] .sym-c { color: #2962ff; }
+.sym-list .sym-c { font-weight: 600; }
+.sym-list .sym-n { color: #787b86; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.sym-list .sym-x { color: #787b86; font-size: 12px; }
+.sym-list .sym-none { display: block; color: #787b86; cursor: default; padding: 8px 10px; }
