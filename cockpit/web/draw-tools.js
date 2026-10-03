@@ -43,7 +43,7 @@ const DrawTools = (function () {
 
   function attach(nc, ui) {
     const chart = nc.chart, el = chart.chartElement().parentElement;
-    let coin = null, list = [], tool = "cursor", draft = null, selected = null, drag = null, magnet = true, hover = null;
+    let coin = null, list = [], tool = "cursor", draft = null, selected = null, drag = null, magnet = true, hover = null, snap = null;
     const undo = [], redo = [];
     const snapshot = () => JSON.stringify(list);
     const commit = (before) => { undo.push(before); if (undo.length > 100) undo.shift(); redo.length = 0; save(); redraw(); };
@@ -86,7 +86,7 @@ const DrawTools = (function () {
           // weak magnet: snap to the open, high, low or close only when the pointer is close to it
           let best = null, bestD = MAGNET_PX;
           for (const v of [b.open, b.high, b.low, b.close]) { const d = Math.abs(nc.series.priceToCoordinate(v) - y); if (d <= bestD) { best = v; bestD = d; } }
-          if (best !== null) { p = best; t = b.time; }
+          if (best !== null) return { t: b.time, p: best, snapped: true };
         }
       }
       return { t, p };
@@ -95,7 +95,7 @@ const DrawTools = (function () {
 
     // ---- rendering (a series primitive)
     const prim = {
-      _v: { renderer: () => ({ draw: (target) => target.useMediaCoordinateSpace(({ context: ctx, mediaSize }) => { for (const d of list) drawOne(ctx, mediaSize, d, d === selected); if (draft) drawOne(ctx, mediaSize, draft, true); }) }), zOrder: () => "top" },
+      _v: { renderer: () => ({ draw: (target) => target.useMediaCoordinateSpace(({ context: ctx, mediaSize }) => { for (const d of list) drawOne(ctx, mediaSize, d, d === selected); if (draft) drawOne(ctx, mediaSize, draft, true); if (snap) drawSnap(ctx, mediaSize); }) }), zOrder: () => "top" },
       attached(p) { this.p = p; }, detached() { this.p = null; }, paneViews() { return [this._v]; }, updateAllViews() {},
     };
     nc.series.attachPrimitive(prim);
@@ -107,6 +107,11 @@ const DrawTools = (function () {
     const handle = (ctx, q) => { ctx.fillStyle = "#fff"; ctx.strokeStyle = "#2962FF"; ctx.lineWidth = 1.5; ctx.beginPath(); ctx.arc(q.x, q.y, 4, 0, Math.PI * 2); ctx.fill(); ctx.stroke(); };
     const fmt = (p) => { const a = Math.abs(p), d = a >= 1000 ? 2 : a >= 10 ? 3 : a >= 1 ? 4 : a >= 0.1 ? 5 : 6; return p.toFixed(d); };
 
+    function drawSnap(ctx, size) {
+      const q = px(snap); if (q.x == null || q.y == null) return;
+      ctx.save(); line(ctx, { x: 0, y: q.y }, { x: size.width, y: q.y }, "rgba(41,98,255,0.6)", 1, 2);
+      ctx.fillStyle = "#2962FF"; ctx.beginPath(); ctx.arc(q.x, q.y, 3, 0, Math.PI * 2); ctx.fill(); ctx.restore();
+    }
     function drawOne(ctx, size, d, sel) {
       const s = d.style, P = d.points.map(px);
       if (P.some((q) => q.x == null || q.y == null)) return;
@@ -213,7 +218,12 @@ const DrawTools = (function () {
     }, true);
     el.addEventListener("pointermove", (e) => {
       const p = local(e);
-      hover = p;
+      // the magnet shows before the first click too, like TradingView: with a tool picked (or a drawing in hand) the point jumps to
+      // the open, high, low or close it would snap to, marked with a dot and a dashed price line; the draft follows it
+      const sp = tool !== "cursor" || draft ? pointAt(p.x, p.y, true) : null;
+      const was = snap; snap = sp && sp.snapped ? sp : null;
+      hover = snap ? px(snap) : p;
+      if (snap || was) redraw();
       if (draft) { redraw(); return; }
       if (!drag) { el.style.cursor = tool !== "cursor" ? "crosshair" : hit(p) ? "pointer" : ""; return; }
       const pt = pointAt(p.x, p.y, drag.handle != null); if (!pt || !drag.from) return;
@@ -228,6 +238,7 @@ const DrawTools = (function () {
       } else d.points[drag.handle] = pt;
       redraw();
     }, true);
+    el.addEventListener("pointerleave", () => { if (snap) { snap = null; redraw(); } });
     el.addEventListener("pointerup", (e) => {
       if (!drag) return;
       const moved = JSON.stringify(drag.d.points) !== JSON.stringify(drag.orig);
@@ -321,7 +332,7 @@ const DrawTools = (function () {
     const withAlpha = (hex, a) => `rgba(${parseInt(hex.slice(1, 3), 16)}, ${parseInt(hex.slice(3, 5), 16)}, ${parseInt(hex.slice(5, 7), 16)}, ${a})`;
 
     select("cursor");
-    return { setCoin, select, clear, get list() { return list; }, get tool() { return tool; }, get magnet() { return magnet; }, undo: doUndo, redo: doRedo };
+    return { setCoin, select, clear, get snap() { return snap; }, get list() { return list; }, get tool() { return tool; }, get magnet() { return magnet; }, undo: doUndo, redo: doRedo };
   }
 
   return { attach, DEFAULTS, TEMPLATES, NAMES };

@@ -246,6 +246,21 @@ test.describe("the drawing tools", () => {
     expect(off).not.toBe(b.high); // magnet off
   });
 
+  test("with a tool picked the magnet snaps the crosshair before the first click", async ({ page }) => {
+    await openChart(page);
+    // a candle whose high stands at least 25 px clear of its open, close and low, so the high is the nearest price
+    const b = await page.evaluate(() => { const c = ChartView.chart, y = (v) => c.series.priceToCoordinate(v); for (let k = c.bars.length - 10; k > 50; k--) { const x = c.bars[k]; if ([x.open, x.close, x.low].every((v) => y(v) - y(x.high) > 25)) return x; } return null; });
+    expect(b).not.toBeNull();
+    const hi = await at(page, b.time, b.high);
+    await page.locator('#dtBar [data-tool="horzray"]').click();
+    await page.mouse.move(hi.x, hi.y + 6); // 6 px under the high: inside the weak magnet
+    await page.waitForFunction(() => ChartView.tools.snap);
+    expect(await page.evaluate(() => ChartView.tools.snap)).toMatchObject({ t: b.time, p: b.high });
+    await page.mouse.move(hi.x, hi.y - 40); // 40 px above the high, far from every price of the candle: no snap
+    await page.waitForFunction(() => !ChartView.tools.snap);
+    expect(await page.evaluate(() => ChartView.tools.list.length)).toBe(0); // nothing drawn yet
+  });
+
   test("a long position is one click with entry, stop and target, and Delete and undo work", async ({ page }) => {
     await openChart(page);
     const b = await bar(page, -30), p = await at(page, b.time, b.close);

@@ -1181,7 +1181,7 @@ tr.is-forming td { background: linear-gradient(90deg, rgba(201, 138, 0, .07), tr
 .cv-legend .lg-row button:hover { background: #f0f3fa; }
 .cv-legend .lg-row button svg { width: 18px; height: 18px; }
 .cv-legend .lg-val { margin-left: 4px; }
-.dt-bar button { width: 32px; height: 32px; display: grid; place-items: center; border: 0; border-radius: 4px; background: none; color: #131722; cursor: pointer; }
+.dt-bar button { position: relative; /* its tooltip sits next to it */ width: 32px; height: 32px; display: grid; place-items: center; border: 0; border-radius: 4px; background: none; color: #131722; cursor: pointer; }
 .dt-bar button svg { width: 24px; height: 24px; }
 .dt-bar button:hover { background: rgba(20,23,31,.06); }
 .dt-bar button[aria-pressed="true"] { background: #e3effd; color: #2962ff; }
