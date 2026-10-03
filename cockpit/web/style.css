@@ -1318,10 +1318,21 @@ tr.is-forming td { background: linear-gradient(90deg, rgba(201, 138, 0, .07), tr
 /* replay, like TradingView's Bar Replay: the pick hint, the floating control bar at the bottom of the chart */
 .rp-btn { display: inline-flex; align-items: center; gap: 6px; }
 .rp-btn[aria-pressed="true"] { background: #e3effd; color: #2962ff; }
-.rp-pick { position: absolute; left: 50%; top: 10px; transform: translateX(-50%); z-index: 6; display: flex; align-items: center; gap: 10px; padding: 6px 8px 6px 14px; background: #131722; color: #fff; border-radius: 6px; font: 13px var(--font); }
+.rp-pick { position: absolute; left: 50%; top: 10px; transform: translateX(-50%); z-index: 7; display: flex; align-items: center; gap: 10px; padding: 6px 6px 6px 12px; background: #fff; color: #131722; border: 1px solid #e0e3eb; border-radius: 6px; box-shadow: 0 2px 8px rgba(19,23,34,.15); font: 13px var(--font); white-space: nowrap; }
 .rp-pick[hidden] { display: none; }
-.rp-pick .btn { min-height: 26px; color: #fff; border-color: #50535e; background: none; }
-.cv-chart.rp-picking { cursor: crosshair; }
+.rp-pick svg { width: 18px; height: 18px; color: #2962ff; }
+.rp-cancel { height: 28px; padding: 0 12px; border: 1px solid #d1d4dc; border-radius: 4px; background: #fff; color: #131722; font: inherit; cursor: pointer; }
+.rp-cancel:hover { background: #f0f3fa; border-color: #b2b5be; }
+.rp-cancel:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+.cv-chart.rp-picking, .cv-chart.rp-picking * { cursor: crosshair !important; }
+/* the cut: a dashed vertical line with scissors at the top, everything after it shaded */
+.rp-cut { position: absolute; top: 0; bottom: 0; z-index: 5; width: 0; pointer-events: none; }
+.rp-cut[hidden] { display: none; }
+.rp-cut .rp-line { position: absolute; top: 0; bottom: 28px; left: 0; border-left: 1px dashed #2962ff; }
+.rp-cut .rp-shade { position: absolute; top: 0; bottom: 28px; left: 1px; width: 100vw; max-width: 4000px; background: rgba(19,23,34,.06); }
+.rp-cut .rp-sc { position: absolute; top: 42px; left: -13px; width: 26px; height: 26px; display: grid; place-items: center; background: #2962ff; color: #fff; border-radius: 50%; box-shadow: 0 1px 4px rgba(19,23,34,.25); }
+.rp-cut .rp-sc svg { width: 16px; height: 16px; }
+.cv-wrap { overflow: hidden; }
 .rp-bar { position: absolute; left: 50%; bottom: 40px; transform: translateX(-50%); z-index: 6; display: flex; align-items: center; gap: 4px; padding: 4px 6px; background: #fff; border: 1px solid #e0e3eb; border-radius: 6px; box-shadow: 0 2px 8px rgba(19,23,34,.15); font: 13px var(--font); white-space: nowrap; }
 .rp-bar[hidden] { display: none; }
 .rp-bar > button:not(.btn) { position: relative; width: 30px; height: 30px; display: inline-grid; place-items: center; border: 0; border-radius: 4px; background: none; color: #131722; cursor: pointer; }

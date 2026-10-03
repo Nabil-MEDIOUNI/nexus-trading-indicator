@@ -225,18 +225,29 @@ const ChartView = (function () {
   const Replay = (function () {
     let picking = false, lastTableT = 0;
     const berlin = (t) => new Date(t).toLocaleString("en-GB", { timeZone: "Europe/Berlin", day: "2-digit", month: "short", year: "numeric", hour: "2-digit", minute: "2-digit" });
-    function pick(on) { picking = on; $("cvReplayPick").hidden = !on; $("cvChart").classList.toggle("rp-picking", on); }
+    function pick(on) { picking = on; $("cvReplayPick").hidden = !on; $("cvChart").classList.toggle("rp-picking", on); if (!on) $("cvReplayCut").hidden = true; $("cvReplay").setAttribute("aria-pressed", String(on || (chartObj && chartObj.replay.on))); }
+    // the cut line follows the pointer, on the candle it would start from; everything after it is shaded (what replay hides)
+    $("cvChart").addEventListener("pointermove", (e) => {
+      if (!picking || !chartObj) return;
+      const r = $("cvChart").getBoundingClientRect(), t = chartObj.timeOf(e.clientX - r.left), b = t != null ? chartObj.barAt(t + chartObj.tfMs() / 2) : null;
+      const x = b ? chartObj.xOf(b.time) : null, cut = $("cvReplayCut");
+      if (x == null) { cut.hidden = true; return; }
+      cut.hidden = false; cut.style.left = (r.left - $("cvWrap").getBoundingClientRect().left + x) + "px";
+      cut.querySelector(".rp-shade").style.width = Math.max(0, chartObj.chart.timeScale().width() - x) + "px"; // up to the price scale
+    });
+    $("cvChart").addEventListener("pointerleave", () => { $("cvReplayCut").hidden = true; });
     $("cvReplay").addEventListener("click", () => { if (chartObj && chartObj.replay.on) chartObj.replay.stop(); else pick(!picking); });
     $("cvReplayPickCancel").addEventListener("click", () => pick(false));
     $("cvChart").addEventListener("click", (e) => {
       if (!picking || !chartObj) return;
-      const r = $("cvChart").getBoundingClientRect(), t = chartObj.timeOf(e.clientX - r.left);
-      pick(false); if (t != null) chartObj.replay.start(t);
+      const r = $("cvChart").getBoundingClientRect(), t = chartObj.timeOf(e.clientX - r.left), b = t != null ? chartObj.barAt(t + chartObj.tfMs() / 2) : null;
+      pick(false); if (b) chartObj.replay.start(b.time);
     });
     $("rpPlay").addEventListener("click", () => { const s = chartObj.replay.state(); if (s.playing) chartObj.replay.pause(); else chartObj.replay.play(+$("rpSpeed").value); });
     $("rpStep").addEventListener("click", () => chartObj.replay.step(1));
     $("rpSpeed").addEventListener("change", () => { if (chartObj.replay.state().playing) chartObj.replay.play(+$("rpSpeed").value); });
     $("rpExit").addEventListener("click", () => chartObj.replay.stop());
+    document.addEventListener("keydown", (e) => { if (picking && e.key === "Escape") { e.preventDefault(); pick(false); } });
     document.addEventListener("keydown", (e) => {
       if (!chartObj || !chartObj.replay.on || $("chartTab").hidden || (e.target.closest && e.target.closest("input, select, textarea"))) return;
       if (e.shiftKey && e.key === "ArrowRight") { e.preventDefault(); chartObj.replay.step(1); }
