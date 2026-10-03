@@ -154,21 +154,39 @@
     // ---- loading
     const PAGE = 1500;
     // o.around: open centred on that moment (an old trade's entry); o.until: the chart ends there (a closed trade, no live candles)
+    // Where the trader is looking, to keep it across a timeframe switch like TradingView: the time at the right edge and how many
+    // candles fit (the candle spacing), or "live" when the newest candle is in view.
+    function viewNow() {
+      const b = state.bars, lr = chart.timeScale().getVisibleLogicalRange();
+      if (!b.length || !lr) return null;
+      const right = lr.to - base();
+      if (right >= b.length - 1) return { live: true, width: lr.to - lr.from };
+      return { live: false, time: b[Math.max(0, Math.floor(right))].time, width: lr.to - lr.from };
+    }
     self.load = async (coin, tf, o = {}) => {
+      const keep = o.keepView && state.tf && state.tf !== tf ? viewNow() : null; // a timeframe switch keeps the view
       const seq = ++state.seq;
       Object.assign(state, { coin, tf, ctx: {}, done: false, ready: null });
       chart.timeScale().applyOptions({ fixLeftEdge: false });
       status({ loading: true, text: `Loading ${coin} ${tf}…` });
       const ms = TF_MS[tf], now = Date.now();
       const end = o.until ? Math.min(now, o.until) : now, live = !o.until || o.until >= now;
-      const from = o.around && end - o.around > (PAGE / 2) * ms ? o.around - (PAGE / 2) * ms : end - PAGE * ms;
+      let from = o.around && end - o.around > (PAGE / 2) * ms ? o.around - (PAGE / 2) * ms : end - PAGE * ms;
+      if (keep && !keep.live && keep.time - 300 * ms < from && end - (keep.time - 300 * ms) < 4800 * ms) from = keep.time - 300 * ms; // reach back to it
       try {
         // the closed candles come from the local history at once; the live candle arrives with the socket's snapshot (a timeframe
         // without a socket, week and month, asks for it here)
         const { bars } = await fetchCandles(coin, tf, from, Math.min(end + ms, from + 4900 * ms), live && !WS_TF[tf]);
         if (seq !== state.seq) return;
         setBars(bars, false);
-        if (o.around && !live) self.scrollToTime(o.around); else chart.timeScale().scrollToRealTime();
+        if (o.around && !live) self.scrollToTime(o.around);
+        else if (keep && !keep.live && bars.length && keep.time >= bars[0].time) {
+          let i = 0; for (let lo = 0, hi = bars.length - 1; lo <= hi;) { const m = (lo + hi) >> 1; if (bars[m].time <= keep.time) { i = m; lo = m + 1; } else hi = m - 1; }
+          const o0 = base(); chart.timeScale().setVisibleLogicalRange({ from: o0 + i - keep.width, to: o0 + i });
+        } else {
+          if (keep) chart.timeScale().setVisibleLogicalRange({ from: bars.length - keep.width + 10, to: bars.length + 10 }); // same spacing
+          chart.timeScale().scrollToRealTime();
+        }
         feed.setChart(live && WS_TF[tf] ? coin : null, WS_TF[tf] || "1m");
         feed.setWatch(live ? [coin] : []);
         status({ loading: false, text: bars.length ? "" : `No ${tf} candles for ${coin}.` });

@@ -25,7 +25,7 @@ const ChartView = (function () {
     return chartObj;
   }
   function load() {
-    ensure().load(view.coin, view.tf); paintTable();
+    ensure().load(view.coin, view.tf, { keepView: true }); paintTable(); // a timeframe switch keeps the moment in view
     if (toolsCoin !== view.coin) { toolsCoin = view.coin; tools.setCoin(view.coin); } // drawings belong to the coin, not the timeframe
   }
 

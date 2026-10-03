@@ -56,6 +56,27 @@ test.describe("the chart", () => {
     await expect(page.locator('#cvTfs [data-tf="1h"]')).toHaveAttribute("aria-selected", "true");
   });
 
+  test("a timeframe switch keeps the moment in view like TradingView, and the live edge stays live", async ({ page }) => {
+    await openChart(page);
+    await page.waitForFunction(() => ChartView.chart.state.ready === "ALGO|15m");
+    const rightTime = () => page.evaluate(() => { const c = ChartView.chart, ts = c.chart.timeScale(), r = ts.getVisibleRange(); return { right: r.to * 1000, last: c.bars[c.bars.length - 1].time }; });
+    // the live view: the newest candle is in view after the switch too
+    await page.locator('#cvTfs [data-tf="1h"]').click();
+    await page.waitForFunction(() => ChartView.chart.state.ready === "ALGO|1h");
+    let v = await rightTime();
+    expect(v.right).toBeGreaterThanOrEqual(v.last);
+    await page.locator('#cvTfs [data-tf="15m"]').click();
+    await page.waitForFunction(() => ChartView.chart.state.ready === "ALGO|15m");
+    // scrolled back: the same moment stays at the right edge
+    await page.evaluate(() => { const c = ChartView.chart, ts = c.chart.timeScale(), lr = ts.getVisibleLogicalRange(); ts.setVisibleLogicalRange({ from: lr.from - 300, to: lr.to - 300 }); });
+    const before = (await rightTime()).right;
+    await page.locator('#cvTfs [data-tf="1h"]').click();
+    await page.waitForFunction(() => ChartView.chart.state.ready === "ALGO|1h");
+    v = await rightTime();
+    expect(Math.abs(v.right - before)).toBeLessThanOrEqual(2 * 3600000);
+    expect(v.right).toBeLessThan(v.last);
+  });
+
   test("the arrow keys move between the timeframes", async ({ page }) => {
     await openChart(page);
     await page.locator('#cvTfs [data-tf="15m"]').focus();
