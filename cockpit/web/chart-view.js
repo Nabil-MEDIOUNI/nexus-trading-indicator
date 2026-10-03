@@ -126,6 +126,7 @@ const ChartView = (function () {
         { key: "nexus", name: "NEXUS", gear: true },
         { key: "volume", name: () => `Vol · ${view.coin}`, value: (b) => b && vfmt(b.volume) },
         { key: "liquidity", name: "Liquidity Swings [LuxAlgo]" },
+        { key: "srchannel", name: "SRchannel" },
         { key: "rsi", name: "RSI 14 close" },
       ];
     }

@@ -52,7 +52,7 @@
         for (const it of this.items) {
           ctx.save();
           if (it.type === "box") {
-            const x1 = this.x(it.t1), x2 = this.x(it.t2), y1 = this.y(it.top), y2 = this.y(it.bottom);
+            const x1 = it.extend ? 0 : this.x(it.t1), x2 = it.extend ? mediaSize.width : this.x(it.t2), y1 = this.y(it.top), y2 = this.y(it.bottom); // extend: both sides, like extend.both
             if ([x1, x2, y1, y2].some((v) => v == null)) { ctx.restore(); continue; }
             ctx.fillStyle = it.fill; ctx.fillRect(x1, Math.min(y1, y2), x2 - x1, Math.abs(y2 - y1));
             if (it.border) { ctx.strokeStyle = it.border; ctx.lineWidth = 1; ctx.setLineDash(it.dash === "dotted" ? [1, 2] : []); ctx.strokeRect(x1, Math.min(y1, y2), x2 - x1, Math.abs(y2 - y1)); }
@@ -300,6 +300,8 @@
         for (const x of lq.levels) items.push({ type: "line", t1: x.t1, p1: x.y, t2: x.t2, p2: x.y, color: x.color, width: 1, dash: x.dashed ? "dashed" : null });
         for (const x of lq.labels) items.push({ type: "label", t: x.t, p: x.y, text: x.text, color: x.color, above: x.above, size: FONT.tiny });
       }
+      // Support Resistance Channels (SRchannel, engine/sr-channels.js): bands across the whole chart, colored by the last close
+      if (on.srchannel && root.NexusSR) for (const x of NexusSR.srChannels(b)) items.unshift({ type: "box", extend: true, t1: b[0].time, t2: last.time, top: x.top, bottom: x.bottom, fill: x.color, border: x.color });
       // RSI(14) in its own pane, TradingView's built-in RSI
       if (on.rsi) {
         if (!rsi) {
