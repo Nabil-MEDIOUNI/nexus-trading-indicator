@@ -47,3 +47,20 @@ test("the trader's own reading (D15, ETH 1H, 2026-09-28): the two bullish FVGs a
   const day = F.fvgs(bars(rows), 3600000).filter((z) => z.dir === 1 && z.t1 >= Date.UTC(2026, 8, 28, 9) && z.t1 < Date.UTC(2026, 8, 28, 13));
   assert.deepStrictEqual(day.map((z) => [z.lo, z.hi]), [[2658.46, 2664.07], [2668.61, 2679.7]]);
 });
+
+test("the chart's filter (2026-10-03): nearest per side, fresh only, minimum height in ATR", () => {
+  const z = (dir, lo, hi, touched, atr) => ({ dir, lo, hi, closedThroughAt: null, firstTouchAt: touched ? 1 : null, atr });
+  const list = [z(1, 90, 92, false, 4), z(1, 95, 96, true, 4), z(1, 97, 97.5, false, 4), z(-1, 105, 108, false, 4), z(-1, 110, 111, false, null)];
+  assert.deepStrictEqual(F.active(list, 1, 100).map((x) => x.lo), [97, 105]); // nearest per side
+  assert.deepStrictEqual(F.active(list, 1, 100, { fresh: true }).map((x) => x.lo), [97, 105]); // 95 was touched
+  assert.deepStrictEqual(F.active(list, 5, 100, { fresh: true }).map((x) => x.lo), [97, 90, 105, 110]);
+  assert.deepStrictEqual(F.active(list, 5, 100, { fresh: true, minAtr: 0.25 }).map((x) => x.lo), [90, 105, 110]); // 0.5 < 1; no ATR yet keeps it
+  assert.deepStrictEqual(F.active(list, 5, 100, { minAtr: 0 }).map((x) => x.lo), [97, 95, 90, 105, 110]);
+});
+
+test("each gap carries the ATR(14) at its third candle, null before 14 candles", () => {
+  const b = Array.from({ length: 40 }, (_, i) => ({ time: i * 60000, open: 100, high: 101, low: 99, close: 100 }));
+  b[30] = { time: 30 * 60000, open: 100, high: 110, low: 100, close: 110 }; b[31] = { time: 31 * 60000, open: 110, high: 112, low: 105, close: 111 };
+  const g = F.fvgs(b, 60000).find((x) => x.tImpulse === 30 * 60000);
+  assert.ok(g && g.atr > 2 && g.atr < 4, `atr ${g && g.atr}`);
+});

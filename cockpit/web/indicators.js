@@ -1,28 +1,75 @@
-// The indicators of the chart, in one place: what each one is, its inputs (the trader's TradingView settings are the defaults),
-// which ones are on the chart, which are hidden, and the values the trader set. The legend, the Indicators menu, the settings
-// dialog and the chart read from here. Kept on this computer (localStorage), like TradingView keeps a chart's indicators.
+// The indicators of the chart, in one place. Two indicators (the trader, 2026-10-03): NEXUS, which holds every module (market
+// structure, CHoCH / BOS, EMA channel, sessions and levels, equal highs and lows, the table, FVG, Liquidity Swings, S/R channels and
+// the RSI pane), and Volume. Each module has its own Show switch and its own inputs, one page each in the settings; the trader's
+// TradingView settings are the defaults. Kept on this computer (localStorage), like TradingView keeps a chart's indicators.
 //
-//   Indicators.DEFS[key]            { name, short, inputs: [{ id, label, type: int|float|bool|select|color, def, min, max, step, options, group }] }
-//   Indicators.added()              the keys on the chart, in order
-//   Indicators.values(key)          the inputs, defaults filled in
-//   Indicators.set(key, values)     save new inputs; Indicators.reset(key) back to the defaults
-//   Indicators.add(key) / remove(key)
-//   Indicators.onChange(fn)         called after any change
+//   Indicators.DEFS[key]          { name, short, inputs: [{ id, label, type: int|float|bool|select|color, def, min, max, step, options, group }] }
+//   Indicators.added()            the keys on the chart, in order ("nexus", "volume")
+//   Indicators.values(key)        the inputs, defaults filled in; a module key ("fvg", "liquidity", "srchannel", "rsi") gives that
+//                                 module's own inputs, without their prefix
+//   Indicators.shows(module)      whether a Nexus module is switched on
+//   Indicators.set(key, values) / reset(key) / add(key) / remove(key) / move(key, before) / onChange(fn)
 const Indicators = (function () {
   const KEY = "nexusIndicators";
+  const show = (id, group, def = true) => ({ id, label: "Show", type: "bool", def, group, show: true });
   const NEXUS_PARTS = [["swings", "Market structure (swings)"], ["breaks", "CHoCH / BOS"], ["ema", "EMA channel"], ["sessions", "Sessions"], ["levels", "Previous-period levels"], ["equal", "Equal highs / lows"], ["table", "Market direction table"]];
+  // the modules that were indicators of their own until 2026-10-03, and the prefix of their inputs inside Nexus
+  const MODULES = { fvg: "fvg_", liquidity: "liq_", srchannel: "sr_", rsi: "rsi_" };
   const DEFS = {
     nexus: {
       name: "Nexus Trading Indicator", short: "NEXUS",
       inputs: [
+        show("swings", "Market structure"),
         { id: "swingLen", label: "Swing pivot length (1H and up)", type: "int", def: 10, min: 1, max: 50, group: "Market structure" },
         { id: "lowerLen", label: "Swing pivot length (below 1H)", type: "int", def: 10, min: 1, max: 50, group: "Market structure" },
+        show("breaks", "CHoCH / BOS"),
         { id: "cbLength", label: "Structure break sensitivity", type: "int", def: 1, min: 1, max: 20, group: "CHoCH / BOS" },
         { id: "cbMax", label: "Max CHoCH / BOS shown", type: "int", def: 2, min: 1, max: 20, group: "CHoCH / BOS" },
+        show("ema", "EMA channel"),
         { id: "emaFast", label: "EMA fast", type: "int", def: 8, min: 1, max: 500, group: "EMA channel" },
         { id: "emaSlow", label: "EMA slow", type: "int", def: 14, min: 1, max: 500, group: "EMA channel" },
-        { id: "eqThreshold", label: "Equal highs / lows threshold (ATR)", type: "float", def: 0.1, min: 0.01, max: 1, step: 0.01, group: "Equal highs / lows" },
-        ...NEXUS_PARTS.map(([id, label]) => ({ id, label, type: "bool", def: true, group: "Show" })),
+        { id: "sessions", label: "Session boxes and their high and low", type: "bool", def: true, group: "Sessions and levels" },
+        { id: "levels", label: "Previous 4H, Daily and Weekly high and low", type: "bool", def: true, group: "Sessions and levels" },
+        show("equal", "Equal highs / lows"),
+        { id: "eqThreshold", label: "Threshold (ATR)", type: "float", def: 0.1, min: 0.01, max: 1, step: 0.01, group: "Equal highs / lows" },
+        show("table", "Market direction table"),
+        show("fvg", "Fair value gaps"),
+        { id: "fvg_strongMult", label: "Strong candle: body at least x the average", type: "float", def: 1.3, min: 1, max: 5, step: 0.1, group: "Fair value gaps" },
+        { id: "fvg_lookback", label: "Average body over candles", type: "int", def: 20, min: 5, max: 200, group: "Fair value gaps" },
+        { id: "fvg_minGapPct", label: "Minimum gap (% of price)", type: "float", def: 0.1, min: 0, max: 5, step: 0.01, group: "Fair value gaps" },
+        { id: "fvg_chartTf", label: "The chart's timeframe", type: "bool", def: true, group: "Fair value gaps" },
+        { id: "fvg_lowTf", label: "The chart's timeframe also on 1m and 5m", type: "bool", def: false, group: "Fair value gaps" },
+        { id: "fvg_h1", label: "1H on lower timeframes", type: "bool", def: true, group: "Fair value gaps" },
+        { id: "fvg_h4", label: "4H on lower timeframes", type: "bool", def: true, group: "Fair value gaps" },
+        { id: "fvg_d", label: "Daily on lower timeframes", type: "bool", def: false, group: "Fair value gaps" },
+        { id: "fvg_w", label: "Weekly on the Daily chart", type: "bool", def: false, group: "Fair value gaps" },
+        { id: "fvg_forming", label: "The forming gap (faded)", type: "bool", def: true, group: "Fair value gaps" },
+        { id: "fvg_maxPerSide", label: "Nearest gaps per side, chart timeframe", type: "int", def: 1, min: 1, max: 30, group: "Fair value gaps" },
+        { id: "fvg_htfPerSide", label: "Nearest gaps per side, higher timeframes", type: "int", def: 1, min: 1, max: 30, group: "Fair value gaps" },
+        { id: "fvg_fresh", label: "Only gaps price has not come back into", type: "bool", def: true, group: "Fair value gaps" },
+        { id: "fvg_minAtr", label: "Minimum gap height (x ATR 14, 0 = off)", type: "float", def: 0.25, min: 0, max: 5, step: 0.05, group: "Fair value gaps" },
+        show("liquidity", "Liquidity Swings"),
+        { id: "liq_length", label: "Pivot lookback", type: "int", def: 14, min: 1, max: 100, group: "Liquidity Swings" },
+        { id: "liq_area", label: "Swing area", type: "select", def: "Wick Extremity", options: ["Wick Extremity", "Full Range"], group: "Liquidity Swings" },
+        { id: "liq_filter", label: "Filter areas by", type: "select", def: "Count", options: ["Count", "Volume"], group: "Liquidity Swings" },
+        { id: "liq_filterValue", label: "Filter value", type: "float", def: 0, min: 0, max: 1e12, step: 1, group: "Liquidity Swings" },
+        { id: "liq_showTop", label: "Swing high", type: "bool", def: true, group: "Liquidity Swings" },
+        { id: "liq_top", label: "Swing high color", type: "color", def: "#f7525f", group: "Liquidity Swings" },
+        { id: "liq_showBtm", label: "Swing low", type: "bool", def: true, group: "Liquidity Swings" },
+        { id: "liq_btm", label: "Swing low color", type: "color", def: "#22ab94", group: "Liquidity Swings" },
+        show("srchannel", "S/R channels", false), // hidden by default, like on the trader's TradingView chart
+        { id: "sr_prd", label: "Pivot period", type: "int", def: 10, min: 4, max: 30, group: "S/R channels" },
+        { id: "sr_source", label: "Source", type: "select", def: "High/Low", options: ["High/Low", "Close/Open"], group: "S/R channels" },
+        { id: "sr_channelW", label: "Maximum channel width %", type: "int", def: 5, min: 1, max: 8, group: "S/R channels" },
+        { id: "sr_minStrength", label: "Minimum strength", type: "int", def: 1, min: 1, max: 20, group: "S/R channels" },
+        { id: "sr_maxNum", label: "Maximum number of S/R", type: "int", def: 6, min: 1, max: 10, group: "S/R channels" },
+        { id: "sr_loopback", label: "Loopback period", type: "int", def: 290, min: 100, max: 400, group: "S/R channels" },
+        show("rsi", "RSI pane"),
+        { id: "rsi_length", label: "RSI length", type: "int", def: 14, min: 1, max: 200, group: "RSI pane" },
+        { id: "rsi_maLength", label: "RSI-based MA length", type: "int", def: 14, min: 1, max: 200, group: "RSI pane" },
+        { id: "rsi_showMa", label: "RSI-based MA", type: "bool", def: true, group: "RSI pane" },
+        { id: "rsi_color", label: "RSI line", type: "color", def: "#7e57c2", group: "RSI pane" },
+        { id: "rsi_divergence", label: "Calculate divergence (regular, like TradingView)", type: "bool", def: false, group: "RSI pane" },
       ],
     },
     volume: {
@@ -32,67 +79,23 @@ const Indicators = (function () {
         { id: "down", label: "Falling", type: "color", def: "#ef5350", group: "Style" },
       ],
     },
-    liquidity: {
-      name: "Liquidity Swings [LuxAlgo]", short: "Liquidity Swings [LuxAlgo]",
-      inputs: [
-        { id: "length", label: "Pivot lookback", type: "int", def: 14, min: 1, max: 100, group: "Inputs" },
-        { id: "area", label: "Swing area", type: "select", def: "Wick Extremity", options: ["Wick Extremity", "Full Range"], group: "Inputs" },
-        { id: "filter", label: "Filter areas by", type: "select", def: "Count", options: ["Count", "Volume"], group: "Inputs" },
-        { id: "filterValue", label: "Filter value", type: "float", def: 0, min: 0, max: 1e12, step: 1, group: "Inputs" },
-        { id: "showTop", label: "Swing high", type: "bool", def: true, group: "Style" },
-        { id: "top", label: "Swing high color", type: "color", def: "#f7525f", group: "Style" },
-        { id: "showBtm", label: "Swing low", type: "bool", def: true, group: "Style" },
-        { id: "btm", label: "Swing low color", type: "color", def: "#22ab94", group: "Style" },
-      ],
-    },
-    srchannel: {
-      name: "Support Resistance Channels", short: "SRchannel",
-      inputs: [
-        { id: "prd", label: "Pivot period", type: "int", def: 10, min: 4, max: 30, group: "Inputs" },
-        { id: "source", label: "Source", type: "select", def: "High/Low", options: ["High/Low", "Close/Open"], group: "Inputs" },
-        { id: "channelW", label: "Maximum channel width %", type: "int", def: 5, min: 1, max: 8, group: "Inputs" },
-        { id: "minStrength", label: "Minimum strength", type: "int", def: 1, min: 1, max: 20, group: "Inputs" },
-        { id: "maxNum", label: "Maximum number of S/R", type: "int", def: 6, min: 1, max: 10, group: "Inputs" },
-        { id: "loopback", label: "Loopback period", type: "int", def: 290, min: 100, max: 400, group: "Inputs" },
-      ],
-    },
-    fvg: {
-      name: "Fair Value Gaps", short: "FVG",
-      inputs: [
-        { id: "strongMult", label: "Strong candle: body at least x the average", type: "float", def: 1.3, min: 1, max: 5, step: 0.1, group: "Definition (the trader's, D19)" },
-        { id: "lookback", label: "Average body over candles", type: "int", def: 20, min: 5, max: 200, group: "Definition (the trader's, D19)" },
-        { id: "minGapPct", label: "Minimum gap (% of price)", type: "float", def: 0.1, min: 0, max: 5, step: 0.01, group: "Definition (the trader's, D19)" },
-        { id: "chartTf", label: "The chart's timeframe", type: "bool", def: true, group: "Show" },
-        { id: "h1", label: "1H on lower timeframes", type: "bool", def: true, group: "Show" },
-        { id: "h4", label: "4H on lower timeframes", type: "bool", def: true, group: "Show" },
-        { id: "d", label: "Daily on lower timeframes", type: "bool", def: false, group: "Show" },
-        { id: "w", label: "Weekly on the Daily chart", type: "bool", def: false, group: "Show" },
-        { id: "forming", label: "The forming gap (faded, D11)", type: "bool", def: true, group: "Show" },
-        { id: "maxPerSide", label: "Nearest gaps per side, chart timeframe", type: "int", def: 3, min: 1, max: 30, group: "Show" },
-        { id: "htfPerSide", label: "Nearest gaps per side, higher timeframes", type: "int", def: 2, min: 1, max: 30, group: "Show" },
-      ],
-    },
-    rsi: {
-      name: "Relative Strength Index", short: "RSI",
-      inputs: [
-        { id: "length", label: "RSI length", type: "int", def: 14, min: 1, max: 200, group: "Inputs" },
-        { id: "maLength", label: "RSI-based MA length", type: "int", def: 14, min: 1, max: 200, group: "Inputs" },
-        { id: "divergence", label: "Calculate divergence (regular, like TradingView)", type: "bool", def: false, group: "Inputs" },
-        { id: "showMa", label: "RSI-based MA", type: "bool", def: true, group: "Style" },
-        { id: "color", label: "RSI line", type: "color", def: "#7e57c2", group: "Style" },
-      ],
-    },
   };
-  // on a new chart: the trader's TradingView chart (Nexus, Volume, Liquidity Swings, SRchannel hidden) plus the RSI pane
-  const START = ["nexus", "volume", "liquidity", "srchannel", "fvg", "rsi"];
-  let st = { added: START.slice(), values: {}, known: Object.keys(DEFS) };
+  const START = ["nexus", "volume"];
+  let st = { added: START.slice(), values: {}, v: 2 };
   try {
     const s = JSON.parse(localStorage.getItem(KEY) || "null");
     if (s && Array.isArray(s.added)) {
-      st = { added: s.added.filter((k) => DEFS[k]), values: s.values || {}, known: s.known || ["nexus", "volume", "liquidity", "srchannel", "rsi"] };
-      // an indicator new to the Cockpit (FVG, 2026-10-03) joins the chart once, after which the trader decides
-      for (const k of START) if (!st.known.includes(k) && !st.added.includes(k)) st.added.splice(Math.max(0, st.added.indexOf("rsi")), 0, k);
-      st.known = Object.keys(DEFS);
+      st = { added: s.added.filter((k) => DEFS[k]), values: s.values || {}, v: 2 };
+      if (!s.v || s.v < 2) {
+        // until 2026-10-03 FVG, Liquidity Swings, S/R channels and RSI were indicators of their own: their values move into Nexus
+        const nx = (st.values.nexus = st.values.nexus || {});
+        for (const [k, pre] of Object.entries(MODULES)) {
+          for (const [id, v] of Object.entries((s.values || {})[k] || {})) nx[pre + id] = v;
+          if (!s.added.includes(k)) nx[k] = false; // removed from the chart before: the module stays off
+          delete st.values[k];
+        }
+        for (const k of START) if (!st.added.includes(k)) st.added.push(k);
+      }
     }
   } catch (e) { /* storage blocked */ }
   const subs = [];
@@ -104,15 +107,23 @@ const Indicators = (function () {
     if (inp.type === "color") return /^#[0-9a-f]{6}$/i.test(v) ? v : inp.def;
     return v;
   };
-  function values(key) {
+  function own(key) {
     const d = DEFS[key], mine = st.values[key] || {}, out = {};
     for (const inp of d.inputs) out[inp.id] = inp.id in mine ? clean(inp, mine[inp.id]) : inp.def;
     return out;
   }
+  function values(key) {
+    if (DEFS[key]) return own(key);
+    const pre = MODULES[key]; if (!pre) return {};
+    const nx = own("nexus"), out = {};
+    for (const [id, v] of Object.entries(nx)) if (id.startsWith(pre)) out[id.slice(pre.length)] = v;
+    return out;
+  }
   return {
-    DEFS, NEXUS_PARTS,
+    DEFS, NEXUS_PARTS, MODULES,
     added: () => st.added.slice(),
-    has: (key) => st.added.includes(key),
+    has: (key) => (DEFS[key] ? st.added.includes(key) : MODULES[key] ? st.added.includes("nexus") : false),
+    shows: (module) => own("nexus")[module] !== false,
     values,
     set(key, v) { const d = DEFS[key], out = {}; for (const inp of d.inputs) if (inp.id in v) out[inp.id] = clean(inp, v[inp.id]); st.values[key] = Object.assign({}, st.values[key], out); save(); },
     reset(key) { delete st.values[key]; save(); },

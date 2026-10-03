@@ -141,7 +141,7 @@ test.describe("the chart", () => {
   test("legend: the buttons stay a moment after the pointer leaves, and dragging a row reorders the indicators", async ({ page }) => {
     await openChart(page);
     await page.waitForFunction(() => ChartView.chart.state.ready === "ALGO|15m");
-    const row = page.locator('#cvLegend .lg-row[data-lg="liquidity"]');
+    const row = page.locator('#cvLegend .lg-row[data-lg="volume"]');
     await row.hover();
     const box = await page.locator("#cvChart").boundingBox();
     await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2); // leave the legend
@@ -149,15 +149,15 @@ test.describe("the chart", () => {
     await page.waitForTimeout(900);
     await expect(row.locator('[data-lg-act="gear"]')).toBeHidden();
     const before = await page.evaluate(() => Indicators.added());
-    const from = await page.locator('#cvLegend .lg-row[data-lg="rsi"] .lg-name').boundingBox(), to = await page.locator('#cvLegend .lg-row[data-lg="nexus"]').boundingBox();
+    const from = await page.locator('#cvLegend .lg-row[data-lg="volume"] .lg-name').boundingBox(), to = await page.locator('#cvLegend .lg-row[data-lg="nexus"]').boundingBox();
     await page.mouse.move(from.x + 5, from.y + from.height / 2); await page.mouse.down();
     await page.mouse.move(to.x + 10, to.y + 3, { steps: 10 }); await page.mouse.up();
     const after = await page.evaluate(() => Indicators.added());
-    expect(after[0]).toBe("rsi");
+    expect(after[0]).toBe("volume");
     expect(after.slice().sort()).toEqual(before.slice().sort());
     await page.reload();
     await page.waitForFunction(() => typeof Indicators !== "undefined");
-    expect((await page.evaluate(() => Indicators.added()))[0]).toBe("rsi"); // remembered
+    expect((await page.evaluate(() => Indicators.added()))[0]).toBe("volume"); // remembered
   });
 
   test("every indicator has settings, can be removed and added back, and its settings are remembered", async ({ page }) => {
@@ -175,10 +175,10 @@ test.describe("the chart", () => {
     await page.reload();
     await page.waitForFunction(() => typeof ChartView !== "undefined" && ChartView.chart && ChartView.chart.state.ready === "ALGO|15m");
     expect(await page.evaluate(() => ChartView.chart.shown().swings)).toBe(false);
-    // Liquidity Swings: change the pivot lookback, Cancel puts it back
-    const lq = page.locator('#cvLegend .lg-row[data-lg="liquidity"]');
-    await lq.hover(); await lq.locator('[data-lg-act="gear"]').click();
-    await page.locator("#ind-length").fill("20"); await page.locator("#ind-length").press("Tab");
+    // Liquidity Swings, a module of Nexus with its own page: change the pivot lookback, Cancel puts it back
+    await row.hover(); await row.locator('[data-lg-act="gear"]').click();
+    await page.locator('#indDlgBody [data-page="Liquidity Swings"]').click();
+    await page.locator("#ind-liq_length").fill("20"); await page.locator("#ind-liq_length").press("Tab");
     expect(await page.evaluate(() => Indicators.values("liquidity").length)).toBe(20);
     await page.locator("#indDlgCancel").click();
     expect(await page.evaluate(() => Indicators.values("liquidity").length)).toBe(14);
@@ -296,7 +296,7 @@ test.describe("the drawing tools", () => {
     expect(await page.evaluate(() => ChartView.tools.list.length)).toBe(0);
     await page.mouse.click(box.x + 500, box.y + 300, { button: "right" });
     await page.locator('#cvCtx [data-ctx="indicators"]').click();
-    expect(await page.evaluate(() => ["nexus", "volume", "liquidity", "rsi"].every((k) => ChartView.chart.layers[k] === false))).toBe(true);
+    expect(await page.evaluate(() => ["nexus", "volume"].every((k) => ChartView.chart.layers[k] === false))).toBe(true);
     await page.mouse.click(box.x + 500, box.y + 300, { button: "right" });
     await expect(page.locator('#cvCtx [data-ctx="indicators"]')).toHaveText("Show all indicators");
     await page.keyboard.press("Escape");

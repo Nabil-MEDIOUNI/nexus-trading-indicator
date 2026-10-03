@@ -189,7 +189,7 @@ const ChartView = (function () {
     const fmt = (v, d) => (v == null ? "" : Number(v).toFixed(d));
     const vfmt = (v) => (v >= 1e9 ? (v / 1e9).toFixed(2) + " B" : v >= 1e6 ? (v / 1e6).toFixed(2) + " M" : v >= 1e3 ? (v / 1e3).toFixed(2) + " K" : (v || 0).toFixed(2));
     const CROSS = '<svg viewBox="0 0 18 18" aria-hidden="true"><path d="M4.5 4.5l9 9M13.5 4.5l-9 9" stroke="currentColor" stroke-width="1.3"/></svg>';
-    const NAMES = { fvg: () => "FVG", nexus: () => "NEXUS", volume: () => `Vol · ${view.coin}`, liquidity: () => "Liquidity Swings [LuxAlgo]", srchannel: () => "SRchannel", rsi: () => { const v = Indicators.values("rsi"); return `RSI ${v.length} close`; } };
+    const NAMES = { nexus: () => "NEXUS", volume: () => `Vol · ${view.coin}` };
     function paint() {
       const c = chartObj; if (!c || !c.bars.length) { el.innerHTML = ""; return; }
       const b = c.bars, bar = (hover && c.barAt(hover)) || b[b.length - 1], i = b.indexOf(bar), prev = i > 0 ? b[i - 1] : null;
@@ -298,17 +298,25 @@ const ChartView = (function () {
         : `<input type="number" id="${id}" data-in="${inp.id}" value="${v}" min="${inp.min}" max="${inp.max}" step="${inp.step || 1}" inputmode="decimal">`;
       return `<div class="ind-f"><label for="${id}">${esc(inp.label)}</label>${ctl}</div>`;
     }
+    let page = null;
     function paint() {
       const d = Indicators.DEFS[key], v = Indicators.values(key), groups = [];
       for (const inp of d.inputs) { let g = groups.find((x) => x.name === inp.group); if (!g) groups.push((g = { name: inp.group, items: [] })); g.items.push(inp); }
       $("indDlgTitle").textContent = d.name;
-      $("indDlgBody").innerHTML = groups.map((g) => `<fieldset class="ind-g"><legend>${esc(g.name)}</legend>${g.items.map((inp) => field(inp, v[inp.id])).join("")}</fieldset>`).join("");
+      // one page per module, the modules listed on the left (like TradingView's sections), each with its own Show switch first
+      if (!groups.some((g) => g.name === page)) page = groups[0].name;
+      const many = groups.length > 2, cur = many ? groups.filter((g) => g.name === page) : groups;
+      const nav = many ? `<nav class="ind-nav" aria-label="Modules">${groups.map((g) => { const sw = g.items.find((x) => x.show); return `<button type="button" data-page="${esc(g.name)}" aria-current="${g.name === page}">${esc(g.name)}${sw && v[sw.id] === false ? '<span class="ind-off">off</span>' : ""}</button>`; }).join("")}</nav>` : "";
+      $("indDlgBody").classList.toggle("paged", many);
+      $("indDlgBody").innerHTML = nav + `<div class="ind-page">${cur.map((g) => `<fieldset class="ind-g"><legend>${esc(g.name)}</legend>${g.items.map((inp) => field(inp, v[inp.id])).join("")}</fieldset>`).join("")}</div>`;
     }
-    function open(k) { key = k; before = Indicators.values(k); paint(); if (!dlg.open) dlg.showModal(); }
+    $("indDlgBody").addEventListener("click", (e) => { const b = e.target.closest("[data-page]"); if (b) { page = b.dataset.page; paint(); } });
+    function open(k) { key = k; page = null; before = Indicators.values(k); paint(); if (!dlg.open) dlg.showModal(); }
     $("indDlgBody").addEventListener("change", (e) => {
       const t = e.target.closest("[data-in]"); if (!t) return;
       Indicators.set(key, { [t.dataset.in]: t.type === "checkbox" ? t.checked : t.value });
       if (key === "nexus") paintTable();
+      if (t.type === "checkbox" && Indicators.DEFS[key].inputs.some((x) => x.id === t.dataset.in && x.show)) paint(); // the "off" mark in the list
     });
     $("indDlgOk").addEventListener("click", () => dlg.close());
     $("indDlgCancel").addEventListener("click", () => { Indicators.set(key, before); if (key === "nexus") paintTable(); dlg.close(); });

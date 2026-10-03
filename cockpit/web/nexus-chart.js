@@ -427,11 +427,11 @@
       renderTimer = setTimeout(() => { renderTimer = 0; render(); }, wait);
     }
     // what shows: the Nexus row of the legend hides or shows every Nexus drawing at once, like the eye on TradingView
-    const NEXUS_PARTS = ["swings", "breaks", "equal", "levels", "sessions", "ema", "htf", "table"];
+    const NEXUS_PARTS = ["swings", "breaks", "equal", "levels", "sessions", "ema", "htf", "table", "fvg", "liquidity", "srchannel", "rsi"]; // every module of Nexus
     // what shows: an indicator on the chart (the registry) and not hidden (its eye); the Nexus parts from the Nexus settings
     const shown = () => {
       const has = (k) => !REG || REG.has(k), out = Object.assign({}, layers), nx = REG ? REG.values("nexus") : layers;
-      for (const k of ["volume", "liquidity", "srchannel", "rsi", "fvg"]) out[k] = layers[k] !== false && has(k);
+      out.volume = layers.volume !== false && has("volume");
       out.nexus = layers.nexus !== false && has("nexus");
       for (const k of NEXUS_PARTS) out[k] = out.nexus && (k === "htf" || nx[k] !== false);
       return out;
@@ -504,11 +504,11 @@
         const opt = { strongMult: fv.strongMult || 1.3, lookback: fv.lookback || 20, minGapPct: (fv.minGapPct == null ? 0.1 : fv.minGapPct) / 100, now: nowRef };
         const NAME = { 1: "1min", 5: "5min", 15: "15min", 60: "1H", 240: "4H", 1440: "D", 10080: "W", 43200: "M" };
         const sets = [];
-        if (fv.chartTf !== false) sets.push([b, ms]);
+        if (fv.chartTf !== false && (ms > 5 * MIN || fv.lowTf)) sets.push([b, ms]); // not on 1m and 5m unless asked: too noisy there
         for (const [key, span] of [["h1", 60 * MIN], ["h4", 240 * MIN], ["d", 1440 * MIN], ["w", 10080 * MIN]]) if (span > ms && fv[key] && ctx[key] && ctx[key].length) sets.push([ctx[key], span]);
         for (const [list, span] of sets) {
           const name = `FVG (${NAME[span / MIN] || ""})`, small = span <= 15 * MIN, wide = span >= 10080 * MIN;
-          for (const z of NexusFvg.active(NexusFvg.fvgs(list, span, opt), span === ms ? fv.maxPerSide || 3 : fv.htfPerSide || 2, last.close)) {
+          for (const z of NexusFvg.active(NexusFvg.fvgs(list, span, opt), span === ms ? fv.maxPerSide || 1 : fv.htfPerSide || 1, last.close, { fresh: fv.fresh !== false, minAtr: fv.minAtr == null ? 0.25 : fv.minAtr })) {
             if (z.forming && fv.forming === false) continue;
             items.unshift({ type: "box", extendRight: true, t1: z.t1, top: z.hi, bottom: z.lo, fill: wide ? "rgba(184,184,184,0.2)" : "rgba(219,219,219,0.2)", border: "rgba(0,0,0,1)", dash: "dashed", middle: "rgba(0,0,0,1)", text: name, textColor: "rgba(0,0,0,1)", textSize: small ? 8 : 10, bold: true, alpha: z.forming ? 0.45 : null });
           }
