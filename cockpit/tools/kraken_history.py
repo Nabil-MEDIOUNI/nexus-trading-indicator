@@ -60,13 +60,20 @@ def cmd_import(h, coins):
         )
 
 
-def cmd_fill(h, coins):
+def cmd_fill(h, coins, slice_calls=200):
+    """Fill in slices of `slice_calls` calls; after each slice the higher timeframes of what it added are rebuilt, so a fill that
+    is stopped (a time limit, a closed window) always leaves complete weekly and monthly candles up to where it got."""
     for coin in coins:
-        t0 = time.time()
-        calls = h.fill_trades(coin, log=lambda m: print(m, flush=True))
-        h.rebuild_agg(
-            coin, frm=K.ARCHIVE_END_MS
-        )  # the higher timeframes of the filled range
+        t0, calls = time.time(), 0
+        while True:
+            before = h.covered_until(coin)
+            n = h.fill_trades(
+                coin, log=lambda m: print(m, flush=True), max_calls=slice_calls
+            )
+            calls += n
+            h.rebuild_agg(coin, frm=before)  # the buckets the slice touched
+            if n < slice_calls or h.covered_until(coin) == before:
+                break
         print(
             f"{coin}: covered to {fmt(h.covered_until(coin))} UTC, {calls} calls, {time.time() - t0:.0f} s",
             flush=True,

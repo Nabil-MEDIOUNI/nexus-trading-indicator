@@ -367,6 +367,68 @@ class ServedByTheCandleStore(unittest.TestCase):
         finally:
             shutil.rmtree(d, ignore_errors=True)
 
+    def test_weekly_and_monthly_past_the_history_come_from_daily_candles(self):
+        import candle_store
+        import server
+
+        d = tempfile.mkdtemp(prefix="nexus-long-")
+        try:
+            h = K.History(os.path.join(d, "h.sqlite"))
+            mon = utc(2026, 9, 7, 0, 0)  # a Monday
+            # the history covers Monday 7 to Wednesday 9 (3 days of minutes), the week is not complete from it
+            h.insert_m1(
+                "ALGO",
+                [(mon + i * MIN, 1.0, 1.1, 0.9, 1.0, 1.0, 1) for i in range(3 * 1440)],
+            )
+            h.add_span("ALGO", "trades", mon, mon + 3 * 1440 * MIN)
+            h.rebuild_agg("ALGO")
+            now = mon + 9 * 86400000 + 3600000  # Wednesday 16 Sept, 01:00
+            day = 86400000
+
+            def fake(
+                pair, interval, since
+            ):  # Kraken's daily candles from Monday 7 to Wednesday 16 (open)
+                return [
+                    [
+                        (mon + k * day) // 1000,
+                        "1",
+                        str(2 + k),
+                        "0.5",
+                        str(1 + k / 10),
+                        "1",
+                        "10",
+                        1,
+                    ]
+                    for k in range(10)
+                ]
+
+            store = candle_store.CandleStore(
+                os.path.join(d, "c.sqlite"),
+                fetch=fake,
+                clock=lambda: now // 1000,
+                min_gap=0,
+                local=h,
+            )
+            old = server._candles["store"]
+            server._candles["store"] = store
+            try:
+                got = server.long_candles("ALGO", "1w", mon - 7 * day, now, now=now)
+            finally:
+                server._candles["store"] = old
+            # the week of 7 Sept, complete: from the daily candles (the history held only 3 of its days)
+            self.assertEqual([c[0] for c in got["candles"]], [mon])
+            self.assertEqual(
+                got["candles"][0][2], 2 + 6
+            )  # the highest daily high of the week (Sunday 13)
+            self.assertEqual(got["candles"][0][4], 1 + 6 / 10)  # Sunday's close
+            self.assertEqual(
+                got["forming"][0], mon + 7 * day
+            )  # the week of now is the forming one
+            store.close()
+            h.close()
+        finally:
+            shutil.rmtree(d, ignore_errors=True)
+
 
 class TopUp(unittest.TestCase):
     def test_new_minutes_come_from_the_ohlc_api_and_a_minute_without_trades_is_not_a_candle(

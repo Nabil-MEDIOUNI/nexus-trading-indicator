@@ -165,9 +165,10 @@ def save_drawings(coin, drawings):
     return len(drawings)
 
 
-def long_candles(coin, tf, frm, to):
-    """Weekly and monthly candles, from the local Kraken history only (Kraken's API has no monthly candles). The newest one is
-    still open: it is answered as the forming candle, built from the minutes the history holds."""
+def long_candles(coin, tf, frm, to, now=None):
+    """Weekly and monthly candles (Kraken's API has no monthly ones). From the local Kraken history up to where it covers every
+    minute; after that, from daily candles of the candle store (Kraken's own, its last 720 days), which add up exactly to weeks
+    (Monday 00:00 UTC) and calendar months because days start at 00:00 UTC. The newest candle is the forming one."""
     if coin not in candle_store.PAIRS:
         raise HttpError(400, "bad_request", "Unknown coin.")
     local = candles().local
@@ -181,18 +182,43 @@ def long_candles(coin, tf, frm, to):
             "gone": True,
             "missing": False,
         }
-    rows = local.rows(coin, tf, frm, to)
+    now = int(time.time() * 1000) if now is None else now
     covered = local.covered_until(coin) or 0
+    # the candle that holds the end of coverage is not complete from the history: from its start, daily candles take over
+    cut = kraken_history.bucket_start(tf, covered) if covered else frm
+    rows = [r for r in local.rows(coin, tf, frm, to) if r[0] < cut]
+    days = []
+    if cut <= to and cut < now:
+        try:
+            got = candles().get(
+                coin,
+                "1d",
+                max(frm, cut),
+                min(to + 31 * 86400000, now),
+                with_forming=True,
+            )
+            days = [list(r) for r in got["candles"]] + (
+                [list(got["forming"])] if got.get("forming") else []
+            )
+        except Exception:  # Kraken unreachable: the history alone
+            days = []
+    tail = {}
+    for d in days:
+        if d[0] < cut:
+            continue
+        b = kraken_history.bucket_start(tf, d[0])
+        if b not in tail:
+            tail[b] = [b, d[1], d[2], d[3], d[4], d[5] if len(d) > 5 else 0]
+        else:
+            t = tail[b]
+            t[2] = max(t[2], d[2])
+            t[3] = min(t[3], d[3])
+            t[4] = d[4]
+            t[5] += d[5] if len(d) > 5 else 0
+    rows += [tail[b] for b in sorted(tail) if frm <= b <= to]
     forming = None
-    if rows:
-        start = rows[-1][0]
-        nxt = kraken_history.bucket_start(
-            tf, start + (8 if tf == "1w" else 32) * 86400000
-        )
-        if tf == "1w":
-            nxt = start + 7 * 86400000
-        if nxt > covered:
-            forming = rows.pop()
+    if rows and kraken_history.bucket_start(tf, now) == rows[-1][0]:
+        forming = rows.pop()  # the candle of now is still open
     return {
         "coin": coin,
         "tf": tf,
