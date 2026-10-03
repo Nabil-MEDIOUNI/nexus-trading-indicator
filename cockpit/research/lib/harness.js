@@ -126,7 +126,7 @@ function register(study, scriptFile, meta = {}, file = LEDGER) {
   const rules = rulesOf(scriptFile), hash = sha256(rules), list = readLedger(file);
   const done = list.filter((e) => e.study === study && e.results);
   if (done.length && done.some((e) => e.rulesHash !== hash)) throw new Error(`${study}: the decision rules changed after results exist (rules are never tuned on the data they are judged on); give the changed study a new name`);
-  const entry = { study, script: path.relative(path.join(__dirname, "..", ".."), scriptFile).replace(/\\/g, "/"), rulesHash: hash, registeredAt: new Date().toISOString(), ...meta };
+  const entry = { study, script: path.relative(path.join(__dirname, "..", "..", ".."), scriptFile).replace(/\\/g, "/"), rulesHash: hash, registeredAt: new Date().toISOString(), ...meta };
   list.push(entry);
   writeLedger(list, file);
   return { entry, rules, hash };
