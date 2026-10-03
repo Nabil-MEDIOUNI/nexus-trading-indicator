@@ -140,14 +140,7 @@
     self.tfMs = () => TF_MS[state.tf];
     const toBar = (r) => ({ time: r[0], open: r[1], high: r[2], low: r[3], close: r[4], volume: r[5] || 0 });
     const lw = (b) => ({ time: Math.floor(b.time / 1000), open: b.open, high: b.high, low: b.low, close: b.close });
-    async function fetchCandles(coin, tf, from, to, forming) {
-      const res = await fetch(`/api/candles?coin=${coin}&tf=${tf}&from=${Math.floor(from)}&to=${Math.floor(to)}&forming=${forming ? 1 : 0}`, { cache: "no-store" });
-      const d = await res.json().catch(() => ({}));
-      if (!res.ok) throw new Error(d.message || d.error || `The server answered ${res.status}`);
-      const bars = (d.candles || []).map(toBar);
-      if (d.forming) bars.push(toBar(d.forming));
-      return { bars, gone: !!d.gone };
-    }
+    const fetchCandles = (coin, tf, from, to, forming) => CandleClient.get(coin, tf, from, to, forming); // shared, deduplicated (web/candle-client.js)
 
     function setBars(bars, keepView) {
       const range = keepView ? chart.timeScale().getVisibleLogicalRange() : null, added = keepView ? bars.length - state.bars.length : 0;
@@ -170,7 +163,9 @@
       const end = o.until ? Math.min(now, o.until) : now, live = !o.until || o.until >= now;
       const from = o.around && end - o.around > (PAGE / 2) * ms ? o.around - (PAGE / 2) * ms : end - PAGE * ms;
       try {
-        const { bars } = await fetchCandles(coin, tf, from, Math.min(end + ms, from + 4900 * ms), live);
+        // the closed candles come from the local history at once; the live candle arrives with the socket's snapshot (a timeframe
+        // without a socket, week and month, asks for it here)
+        const { bars } = await fetchCandles(coin, tf, from, Math.min(end + ms, from + 4900 * ms), live && !WS_TF[tf]);
         if (seq !== state.seq) return;
         setBars(bars, false);
         if (o.around && !live) self.scrollToTime(o.around); else chart.timeScale().scrollToRealTime();
@@ -206,7 +201,7 @@
       if (ms <= 60 * MIN) want.h4 = ["4h", now - 30 * 14400000];
       if (ms <= 240 * MIN) want.d = ["1d", now - 30 * 86400000];
       if (ms === 1440 * MIN) want.w = ["1w", now - 30 * 604800000];
-      const got = await Promise.all(Object.entries(want).map(([k, [ctf, from]]) => fetchCandles(state.coin, ctf, from, now + TF_MS[ctf], true).then((r) => [k, r.bars], () => [k, []])));
+      const got = await Promise.all(Object.entries(want).map(([k, [ctf, from]]) => (from >= now - 999 * TF_MS[ctf] ? CandleClient.recent(state.coin, ctf) : fetchCandles(state.coin, ctf, from, now + TF_MS[ctf], true)).then((r) => [k, r.bars], () => [k, []])));
       if (seq !== state.seq) return;
       state.ctx = Object.fromEntries(got);
       render();

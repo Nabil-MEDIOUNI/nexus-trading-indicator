@@ -32,14 +32,10 @@ const ChartView = (function () {
   // The Nexus table: per timeframe the internal structure, the swing structure and the EMA state, computed like TradingView's
   // table with "Live Table Updates" on: the candles of each timeframe INCLUDING the one still forming (decision D27; checked
   // against TradingView's table on JTO on 2026-10-03, 21 of 21 cells equal). The map's history stays closed candles only.
-  const TABLE_TFS = ["1w", "1d", "4h", "1h", "15m", "5m", "1m"], TABLE_BARS = 1000; // more than the swing (400) and EMA (300) warm-ups
+  const TABLE_TFS = ["1w", "1d", "4h", "1h", "15m", "5m", "1m"]; // each row reads CandleClient.recent: 1000 candles, more than the swing (400) and EMA (300) warm-ups
   async function liveRow(coin, tf) {
-    const ms = NexusConcepts.TF_MS[tf], now = Date.now();
     try {
-      const res = await fetch(`/api/candles?coin=${coin}&tf=${tf}&from=${now - TABLE_BARS * ms}&to=${now}&forming=1`, { cache: "no-store" });
-      if (!res.ok) return { tf, internal: null, swing: null, ema: null };
-      const d = await res.json(), bars = (d.candles || []).map((r) => ({ time: r[0], open: r[1], high: r[2], low: r[3], close: r[4] }));
-      if (d.forming) bars.push({ time: d.forming[0], open: d.forming[1], high: d.forming[2], low: d.forming[3], close: d.forming[4] });
+      const { bars } = await CandleClient.recent(coin, tf); // the same window the chart's higher timeframes use: asked once
       if (bars.length < 3) return { tf, internal: null, swing: null, ema: null };
       const m = NexusConcepts.mapAt(NexusConcepts.events(bars, tf, ["swing", "internal"]), NexusConcepts.series(bars, tf), Infinity);
       return { tf, internal: m.internal, swing: m.swingBias, ema: m.ema };
