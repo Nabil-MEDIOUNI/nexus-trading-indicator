@@ -177,6 +177,14 @@ Legend: `[x]` done with date and evidence, `[~]` in progress, `[ ]` left. Who do
   - [ ] Every timeframe (1m to M) and every coin: drawings equal TradingView, including the 1H swings on the lower timeframes; coin and timeframe switch fast and correct.
   - [ ] The other indicators on the trader's chart: Volume (TradingView's built-in, bottom of the price pane); Liquidity Swings and S/R channels arrive with phase 5.
   - [ ] Drawing toolbar on the left like TradingView, the magnet like TradingView (weak magnet: snaps to open, high, low or close when near), each tool's settings dialog (style, text, coordinates, visibility tabs as the trader uses them) fully working and looking like TradingView, the floating toolbar on a selected drawing (color, width, style, settings, lock, delete).
+  - [ ] (the trader, 2026-10-03, third message) The chart takes more of the page (TradingView fills the window).
+  - [ ] Clicks and hovers in the chart like TradingView everywhere; tooltips follow the hovered button.
+  - [ ] Right click in the chart ends the active tool and goes back to the cursor (the path tool can never be left today).
+  - [ ] A page refresh never loses drawings (verify save and load on the real server, a browser test with a reload in the middle of drawing).
+  - [ ] The coin dropdown looks right (TradingView's symbol search style), the timeframe and indicator controls too.
+  - [ ] Each tool's settings (the floating bar and the dialog) look clean: aligned elements, spacing, no broken layout.
+  - [ ] Labels, texts, the table (fonts, sizes, borders, header 'Internal'), price and time axes styled like TradingView.
+  - [ ] Every concept of the pines kept (nexus.pine, liquidity.pine, sp-rs.pine, rsi.pine) is on the chart and equal to TradingView; smc.pine is gone.
 - [ ] Replay mode: step through bars with the map at that moment (what each concept knew then).
 - [ ] The three empty strategy tabs stay empty (D4); nothing to do unless the trader asks.
 
@@ -188,7 +196,7 @@ Legend: `[x]` done with date and evidence, `[~]` in progress, `[ ]` left. Who do
 - [ ] Save the user's chosen defaults per tool (right now the TradingView defaults are built in).
 
 **Phase 5, New concepts** (Pine first, then the port, each with parity and cut tests)
-- [ ] FVG in `nexus.pine` (the trader's definition D19; confirmed, forming, per timeframe from 1min to M, drawn in the trader's FVG template style) and its port; retire `smc.pine`.
+- [ ] FVG in `nexus.pine` (the trader's definition D19; confirmed, forming, per timeframe from 1min to M, drawn in the trader's FVG template style) and its port. `smc.pine` deleted 2026-10-03 on the trader's request (FVG, fib and order blocks to be designed better).
 - [ ] Liquidity states (untaken, swept, taken; D12) on the Nexus swings and EQH and EQL; retire `liquidity.pine`.
 - [ ] S/R channels (D18) in `nexus.pine` and the port; retire `sp-rs.pine`.
 - [ ] The CHoCH retracement (D15): origin, 0.5, FVG and order block zones, one to three together.

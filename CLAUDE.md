@@ -25,7 +25,7 @@ This file lives in the `nexus-trading-indicator/` git submodule. Everything proj
 | Path | What it is |
 |---|---|
 | `indicator/nexus.pine` | The Nexus indicator, one file, Pine v6. The specification of every concept (decision D7: where concepts overlap, Nexus wins). |
-| `indicator/smc.pine`, `liquidity.pine`, `sp-rs.pine` | To be retired in phase 5: the FVG (D9, D19) and S/R channels (D18) move into `nexus.pine`; liquidity is built on Nexus swings (D12). |
+| `indicator/liquidity.pine`, `sp-rs.pine` | To be retired in phase 5: the S/R channels (D18) move into `nexus.pine`; liquidity is built on Nexus swings (D12). `smc.pine` was deleted on 2026-10-03 (the trader: FVG, fib and order blocks will be handled in a better way). |
 | `indicator/rsi.pine` | TradingView's built-in RSI, the reference for the RSI pane (D16). |
 | `indicator/validate.sh` | Run after every Pine edit: `npm run validate:pine` (v6 files only). |
 | `cockpit/engine/` | Pure logic: `market.js` (structure, EMA, sessions, RSI), `nexus-overlay.js` (what the Nexus indicator draws, as data, tested against TradingView captures), `concepts.js` (the market map: every concept as events with a drawn time and a known time, `drawnSwings` for the chart), `trade-state.js` (where a trade stands), `journal.js` (the entry moment, settling and the exit kind of a hand-logged trade), `canonical.js` (hashes, for research rule fingerprints), `stats.js`, `prop-math.js`. `order-blocks.js` and `rsi-divergence.js` are unused until phase 5 replaces them. |
