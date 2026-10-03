@@ -10,7 +10,7 @@ const DrawTools = (function () {
   const BULL = "#22ab94", BEAR = "#f7525f";
   // ---- the trader's saved defaults (TradingView linetool* settings)
   const DEFAULTS = {
-    horzray: { color: "rgba(247, 82, 95, 1)", width: 1, dash: 0, text: "", textColor: "rgba(0, 0, 0, 1)", fontSize: 10, showPrice: false },
+    horzray: { color: "rgba(247, 82, 95, 1)", width: 1, dash: 0, text: "", textColor: "rgba(0, 0, 0, 1)", fontSize: 10, showPrice: true }, // showPrice on, like the trader's TradingView (read 2026-10-03)
     path: { color: "rgba(0, 0, 0, 1)", width: 2, dash: 0 },
     rect: { border: "rgba(0, 0, 0, 0)", width: 1, dash: 2, fill: "rgba(247, 82, 95, 0.2)", extendRight: true, middle: { show: false, color: "rgba(0, 0, 0, 1)", dash: 2 }, text: "", textColor: "rgba(0, 0, 0, 1)", fontSize: 10, bold: true },
     fib: {
@@ -97,6 +97,13 @@ const DrawTools = (function () {
     const prim = {
       _v: { renderer: () => ({ draw: (target) => target.useMediaCoordinateSpace(({ context: ctx, mediaSize }) => { for (const d of list) drawOne(ctx, mediaSize, d, d === selected); if (draft) drawOne(ctx, mediaSize, draft, true); if (snap) drawSnap(ctx, mediaSize); }) }), zOrder: () => "top" },
       attached(p) { this.p = p; }, detached() { this.p = null; }, paneViews() { return [this._v]; }, updateAllViews() {},
+      // a horizontal ray with "show price" puts its price on the price scale in its own color, like TradingView
+      priceAxisViews() {
+        return list.filter((d) => d.tool === "horzray" && d.style.showPrice).map((d) => ({
+          coordinate: () => nc.series.priceToCoordinate(d.points[0].p), text: () => fmt(d.points[0].p), textColor: () => "#ffffff",
+          backColor: () => toHex(d.style.color), visible: () => true, tickVisible: () => true,
+        }));
+      },
     };
     nc.series.attachPrimitive(prim);
     const redraw = () => prim.p && prim.p.requestUpdate();
@@ -118,8 +125,8 @@ const DrawTools = (function () {
       ctx.save();
       if (d.tool === "horzray") {
         line(ctx, P[0], { x: size.width, y: P[0].y }, s.color, s.width, s.dash);
-        if (s.text) text(ctx, s.text, size.width - 8, P[0].y - 7, s.textColor, s.fontSize, "right");
-        if (s.showPrice) text(ctx, fmt(d.points[0].p), P[0].x + 4, P[0].y - 7, s.color, s.fontSize);
+        // the text right aligned and centred on the line (horzLabelsAlign right, vertLabelsAlign middle); the price is on the price scale
+        if (s.text) { ctx.font = `${s.bold ? "600 " : ""}${s.fontSize}px -apple-system, "Segoe UI", sans-serif`; const w = ctx.measureText(s.text).width; ctx.fillStyle = "#fff"; ctx.fillRect(size.width - 12 - w, P[0].y - s.fontSize / 2 - 1, w + 6, s.fontSize + 2); text(ctx, s.text, size.width - 9, P[0].y, s.textColor, s.fontSize, "right", "middle", s.bold); }
       } else if (d.tool === "path") {
         ctx.strokeStyle = s.color; ctx.lineWidth = s.width; ctx.setLineDash(dashOf(s.dash)); ctx.beginPath(); ctx.moveTo(P[0].x, P[0].y);
         for (const q of P.slice(1)) ctx.lineTo(q.x, q.y);
@@ -139,7 +146,8 @@ const DrawTools = (function () {
           const price = pb + (pa - pb) * L.coeff, y = nc.series.priceToCoordinate(price); if (y == null) continue;
           line(ctx, { x: x1, y }, { x: x2, y }, L.color, s.width, 0);
           const label = (s.showCoeffs ? String(L.coeff) : "") + (s.showPrices ? ` (${fmt(price)})` : "");
-          if (label) text(ctx, label, x1 - 4, y, L.color, s.fontSize, "right");
+          // TradingView's labels right (horzLabelsAlign right) and centred on the level (vertLabelsAlign middle): after the drawing's right point
+          if (label) text(ctx, label, Math.max(a.x, b.x) + 4, y, L.color, s.fontSize, "left", "middle");
         }
       } else if (d.tool === "long" || d.tool === "short") {
         const e = d.points[0], st = d.points[1], tg = d.points[2], up = d.tool === "long" ? 1 : -1;

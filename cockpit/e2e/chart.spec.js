@@ -298,6 +298,17 @@ test.describe("the drawing tools", () => {
     await page.waitForFunction(() => ChartView.tools.list.length === 0);
   });
 
+  test("the drawing defaults equal the trader's TradingView tools (read through the MCP on 2026-10-03)", async ({ page }) => {
+    await openChart(page);
+    const D = await page.evaluate(() => DrawTools.DEFAULTS);
+    expect(D.horzray).toMatchObject({ color: "rgba(247, 82, 95, 1)", width: 1, dash: 0, showPrice: true, fontSize: 10 });
+    expect(D.path).toMatchObject({ color: "rgba(0, 0, 0, 1)", width: 2, dash: 0 });
+    expect(D.rect).toMatchObject({ border: "rgba(0, 0, 0, 0)", width: 1, dash: 2, fill: "rgba(247, 82, 95, 0.2)", extendRight: true, fontSize: 10, bold: true });
+    expect(D.fib.levels.map((l) => l.coeff)).toEqual([0, 0.5, 1, -0.236, -0.618]);
+    expect(D.fib).toMatchObject({ width: 2, extendRight: true, showCoeffs: true, showPrices: false, fontSize: 10, trend: { color: "#808080", width: 2, dash: 2 } });
+    expect(D.long).toMatchObject({ profit: "rgba(34, 171, 148, 0.22)", stop: "rgba(247, 82, 95, 0.22)", textColor: "#ffffff" });
+  });
+
   test("a fib retracement has the trader's levels", async ({ page }) => {
     await openChart(page);
     const b0 = await bar(page, -40), b1 = await bar(page, -15);
