@@ -1,0 +1,10 @@
+Killzone lab, strategies A to C, Kraken 15 coins, 2022-07-01 to 2026-07-01. Average R after fees; baselines on the same trades.
+
+A-5m   n  3907  win 34%  avg -0.24R  total -944R  maxDD -947R  streak 20  | years -0.34 -0.31 -0.07 -0.25 | groups A -0.27 B -0.17 | random -0.22 other way -0.29 | London -0.26 NYAM -0.05 NYPM -0.20 | pass 16% in 5 days  => K1 no K2 no
+A-15m  n  2740  win 34%  avg -0.18R  total -490R  maxDD -506R  streak 17  | years -0.26 -0.22 -0.12 -0.11 | groups A -0.21 B -0.10 | random -0.22 other way -0.11 | London -0.18 NYAM -0.22 NYPM -0.14 | pass 18% in 10 days  => K1 no K2 no
+B-5m   n  4530  win 35%  avg -0.14R  total -621R  maxDD -656R  streak 24  | years -0.26 -0.14 -0.02 -0.13 | groups A -0.17 B -0.08 | random -0.18 other way -0.16 | London -0.16 NYAM +0.02 NYPM -0.07 | pass 22% in 5 days  => K1 no K2 no
+B-15m  n  2464  win 35%  avg -0.13R  total -311R  maxDD -327R  streak 19  | years -0.26 -0.11 -0.03 -0.10 | groups A -0.13 B -0.12 | random -0.14 other way -0.11 | London -0.10 NYAM -0.07 NYPM -0.27 | pass 22% in 11 days  => K1 no K2 no
+C-5m   n  2613  win 35%  avg -0.19R  total -485R  maxDD -527R  streak 15  | years -0.36 -0.14 -0.06 -0.17 | groups A -0.23 B -0.10 | random -0.24 other way -0.22 | London -0.21 NYAM -0.05 NYPM -0.18 | pass 18% in 10 days  => K1 no K2 no
+C-15m  n  1278  win 35%  avg -0.15R  total -191R  maxDD -206R  streak 16  | years -0.21 -0.16 +0.04 -0.21 | groups A -0.18 B -0.09 | random -0.08 other way -0.14 | London -0.17 NYAM -0.07 NYPM -0.14 | pass 19% in 26 days  => K1 no K2 no
+
+Skipped setups: A-5m|stop wider than 1% of price 3058; A-5m|no Nexus level at 1.5R or more 69; A-15m|stop wider than 1% of price 2852; A-15m|no Nexus level at 1.5R or more 38; B-5m|stop wider than 1% of price 14190; B-5m|no Nexus level at 1.5R or more 188; B-15m|stop wider than 1% of price 8147; B-15m|no Nexus level at 1.5R or more 75; C-5m|stop wider than 1% of price 5410; C-5m|no Nexus level at 1.5R or more 27; C-15m|stop wider than 1% of price 3211; C-15m|no Nexus level at 1.5R or more 11

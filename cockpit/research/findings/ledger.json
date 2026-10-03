@@ -243,5 +243,115 @@
       ]
     },
     "ranAt": "2026-10-03T19:28:27.632Z"
+  },
+  {
+    "study": "killzone-lab-base",
+    "script": "cockpit/tools/backtest.js",
+    "rulesHash": "82d975eaccab0179cb0c7865219e69aea52112ae01f3fea9b620136b406f7cf8",
+    "registeredAt": "2026-10-03T20:59:16.263Z",
+    "source": "kraken",
+    "period": "2022-07-01..2026-07-01",
+    "variants": [
+      "A-5m",
+      "A-15m",
+      "B-5m",
+      "B-15m",
+      "C-5m",
+      "C-15m"
+    ],
+    "results": {
+      "A-5m": {
+        "n": 3907,
+        "avgR": -0.24165828412859636,
+        "verdict": {
+          "K1": false,
+          "K2": false,
+          "finalist": false
+        },
+        "passRate": 0.16
+      },
+      "A-15m": {
+        "n": 2740,
+        "avgR": -0.1787352702613777,
+        "verdict": {
+          "K1": false,
+          "K2": false,
+          "finalist": false
+        },
+        "passRate": 0.1805
+      },
+      "B-5m": {
+        "n": 4530,
+        "avgR": -0.1369779393273766,
+        "verdict": {
+          "K1": false,
+          "K2": false,
+          "finalist": false
+        },
+        "passRate": 0.218
+      },
+      "B-15m": {
+        "n": 2464,
+        "avgR": -0.1261710897071548,
+        "verdict": {
+          "K1": false,
+          "K2": false,
+          "finalist": false
+        },
+        "passRate": 0.2215
+      },
+      "C-5m": {
+        "n": 2613,
+        "avgR": -0.18551754551048755,
+        "verdict": {
+          "K1": false,
+          "K2": false,
+          "finalist": false
+        },
+        "passRate": 0.1785
+      },
+      "C-15m": {
+        "n": 1278,
+        "avgR": -0.14930343595013276,
+        "verdict": {
+          "K1": false,
+          "K2": false,
+          "finalist": false
+        },
+        "passRate": 0.188
+      }
+    },
+    "ranAt": "2026-10-03T21:04:42.189Z"
+  },
+  {
+    "study": "killzone-lab-conditions",
+    "script": "cockpit/research/findings/2026-10-03-kraken/killzone-lab-conditions.js",
+    "rulesHash": "37476b03f2523f1d3bdbcd5d1ea45c18cb44fd35e83161bc30cc5619350d804d",
+    "registeredAt": "2026-10-03T21:05:28.592Z",
+    "source": "kraken",
+    "period": "2022-07-01..2026-07-01",
+    "conditions": [
+      "bias4h",
+      "biasD",
+      "biasW",
+      "internal1h",
+      "internal4h",
+      "table",
+      "ema15",
+      "ema1h",
+      "emaNotAgainst1h",
+      "firstHour",
+      "asiaTaken",
+      "pdSide",
+      "liquidityAtSetup",
+      "imbalanceFilled",
+      "impulseStronger",
+      "rsiDivergence",
+      "rsiRoom",
+      "volumeSpike",
+      "srClear",
+      "liqSwingTaken",
+      "zones2plus"
+    ]
   }
 ]

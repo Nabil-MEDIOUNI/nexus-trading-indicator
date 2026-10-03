@@ -15,6 +15,7 @@
     "build": "node cockpit/tools/build.js",
     "start": "node cockpit/tools/build.js && python cockpit/server/server.py 8000 --prod",
     "map": "node --no-warnings cockpit/tools/build-map.js",
+    "backtest": "node --no-warnings --max-old-space-size=8192 cockpit/tools/backtest.js",
     "history": "python cockpit/tools/kraken_history.py"
   },
   "devDependencies": {
