@@ -24,5 +24,13 @@
       "output": "open-questions.output.txt"
     },
     "ranAt": "2026-10-03T17:03:20.385Z"
+  },
+  {
+    "study": "layer1-concepts",
+    "script": "cockpit/research/findings/2026-10-03-kraken/layer1-concepts.js",
+    "rulesHash": "c4d3bf725f9364af82201b0a9d79e2a62dd1296c5eff00c39bd4f738a9f0d8a8",
+    "registeredAt": "2026-10-03T19:19:09.727Z",
+    "source": "kraken",
+    "period": "2022-07-01..2026-07-01"
   }
 ]
