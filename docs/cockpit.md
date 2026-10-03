@@ -199,6 +199,11 @@ Legend: `[x]` done with date and evidence, `[~]` in progress, `[ ]` left. Who do
   - [x] 2026-10-03 Indicator registry (web/indicators.js): every indicator adjustable in a settings dialog (live, Cancel, Defaults), legend rows with show or hide, settings and remove on hover, double click opens settings (e2e).
   - [x] 2026-10-03 Drawing tools against the trader's TradingView tools (read through the MCP, a test holds the defaults); settings dialog (Style, Coordinates in Berlin time, Visibility per timeframe), lock, hide and show hidden, Alt+J / Alt+F / Alt+Shift+R, copy and paste, double click opens settings (e2e).
   - [x] 2026-10-03 Position tool like TradingView's (properties read through the MCP): 1.5 R:R by default, zones rgba 0.22, the trade filled along price until stop or target, stats in R on hover or selection (e2e checks 1.5).
+  - [ ] (the trader, 2026-10-03, sixth review) Fib: dragged by its lines only (the gaps between stay free for the chart), level numbers on the left next to their lines.
+  - [ ] Weekly and monthly: every candle there, like TradingView (candles were missing), and the indicators on them.
+  - [ ] Position tool: the zones fill only once price reaches the entry, like TradingView; changing the width works.
+  - [ ] Legend: the buttons stay a moment after the pointer leaves; rows can be dragged to reorder the indicators.
+  - [ ] Settings dialogs with more room between inputs; the table smaller.
 - [ ] Replay mode: step through bars with the map at that moment (what each concept knew then).
 - [ ] The three empty strategy tabs stay empty (D4); nothing to do unless the trader asks.
 
