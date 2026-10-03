@@ -53,18 +53,20 @@
   }
 
   // entry, stop, target and R, or a skip reason
-  function plan(s, { strategy, dir, trigTf, extreme, extra = [], why }) {
-    const entry = s.candle(trigTf).close, atr = s.atr(trigTf);
+  function plan(s, { strategy, dir, trigTf, extreme, extra = [], only = false, why, opts = {} }) {
+    const entry = s.candle(trigTf).close, atr = s.atr(trigTf), maxStop = opts.maxStopPct || RULES.maxStopPct;
+    // the 1H structure stop: beyond the last 1H swing point on the stop side, if it is further than the setup's own extreme
+    if (opts.stop === "swing1h") { const sw = s.recent("1h", (e) => e.kind === "swing" && e.side === (dir === 1 ? "low" : "high"), s.t - 30 * DAY, 1)[0]; if (sw && (extreme - sw.price) * dir > 0) extreme = sw.price; }
     if (atr === null) return { skip: "no ATR yet" };
     const stop = extreme - dir * RULES.stopAtr * atr, risk = (entry - stop) * dir;
     if (!(risk > 0)) return { skip: "stop not beyond the entry" };
-    if (risk / entry > RULES.maxStopPct) return { skip: "stop wider than 1% of price" };
+    if (risk / entry > maxStop) return { skip: `stop wider than ${maxStop * 100}% of price` };
     let best = null;
-    for (const l of levels(s).concat(extra)) {
+    for (const l of only ? extra : levels(s).concat(extra)) {
       const d = (l.price - entry) * dir;
       if (d >= RULES.minR * risk && (!best || d < (best.price - entry) * dir)) best = l;
     }
-    if (!best) return { skip: "no Nexus level at 1.5R or more" };
+    if (!best) return { skip: only ? "no target at 1.5R or more" : "no Nexus level at 1.5R or more" };
     return {
       candidate: {
         coin: s.coin, side: dir, entry, stop, target: best.price, r: ((best.price - entry) * dir) / risk, knownAt: s.t,
@@ -150,5 +152,72 @@
     return null;
   }
 
-  return { STRATEGIES: { A, B, C }, RULES, levels, plan, trigger };
+  // N, the narrative zone trade (the trader's transcript "Why most traders stay broke", 2026-10-03): the Daily swing bias says who is
+  // in control; the zone is a 4H demand (long) or supply (short) zone, the trader's order block (the base before an impulsive move),
+  // still valid; price trades back into it within the last 8 trigger candles and the trigger timeframe shifts structure with the
+  // bias (a CHoCH) while price is still near the zone (within 1 ATR of the 1H). Stop beyond the zone's far edge or the low (high)
+  // made in it. Target: the opposite 4H swing point the narrative draws to (the nearest at 1.5R or more, within 30 days), nothing else.
+  function N(s, { trigTf }) {
+    const dir = s.bias("1d");
+    if (!dir || !trigger(s, trigTf, dir)) return null;
+    const atr1h = s.atr("1h");
+    if (!atr1h) return null;
+    const ended = new Set(s.recent("4h", (e) => e.kind === "ob-end", s.t - 60 * DAY).map((e) => e.id.replace(/\|end$/, "")));
+    const zones = s.recent("4h", (e) => e.kind === "ob" && e.dir === dir && !ended.has(e.id), s.t - 30 * DAY, 10);
+    const recent = lastCandles(s, trigTf, 8), entry = s.candle(trigTf).close;
+    for (const z of zones) {
+      const near = dir === 1 ? z.hi : z.lo, far = dir === 1 ? z.lo : z.hi;
+      if ((entry - near) * dir > atr1h || (entry - far) * dir <= 0) continue; // still near the zone, not beyond it
+      if (!recent.some((c) => (dir === 1 ? c.low <= z.hi : c.high >= z.lo))) continue; // price came into the zone
+      const made = dir === 1 ? Math.min(...recent.map((c) => c.low)) : Math.max(...recent.map((c) => c.high));
+      const extreme = dir === 1 ? Math.min(far, made) : Math.max(far, made);
+      const opposite = s.recent("4h", (e) => e.kind === "swing" && e.side === (dir === 1 ? "high" : "low"), s.t - 30 * DAY, 10).map((e) => ({ price: e.price, name: `4h ${e.label}` }));
+      return plan(s, { strategy: "N", dir, trigTf, extreme, extra: opposite, only: true, why: [`Daily swing bias ${dir === 1 ? "up" : "down"}`, `price in the 4H ${dir === 1 ? "demand" : "supply"} zone ${fmt(z.lo)} to ${fmt(z.hi)} (known ${iso(z.knownAt)})`, `${trigTf} CHoCH ${dir === 1 ? "up" : "down"}`] });
+    }
+    return null;
+  }
+
+  // D, the flip after invalidation (the transcript's alternative scenario; 0.5.7 and strategy N: zones that price comes back into
+  // are traded through more often than they hold): a 4H zone (the trader's order block) was closed through in the last 24 hours;
+  // the trade goes the way of the break; now a trigger CHoCH that way inside a killzone. Stop beyond the extreme of the last 8 trigger
+  // candles (the pullback after the break). Target the nearest Nexus level at 1.5R or more (D33).
+  function D(s, { trigTf, ...opts }) {
+    const brk = s.recent("4h", (e) => e.kind === "ob-end", s.t - DAY, 1)[0];
+    if (!brk) return null;
+    const dir = -brk.dir;
+    if (!trigger(s, trigTf, dir)) return null;
+    const recent = lastCandles(s, trigTf, 8);
+    const extreme = dir === 1 ? Math.min(...recent.map((c) => c.low)) : Math.max(...recent.map((c) => c.high));
+    return plan(s, { strategy: "D", dir, trigTf, extreme, opts, why: [`4H ${brk.dir === 1 ? "demand" : "supply"} zone ${fmt(brk.lo)} to ${fmt(brk.hi)} closed through at ${iso(brk.knownAt)}`, `trade the break: ${dir === 1 ? "long" : "short"}`, `${trigTf} CHoCH ${dir === 1 ? "up" : "down"}`] });
+  }
+
+  // M, momentum after a 4H swing bias change (the one layer 1 finding that held on both sources, 0.5.3): the 4H swing bias changed
+  // to the trade's direction in the last 3 days; now a trigger CHoCH that way inside a killzone. Stop beyond the extreme of the last
+  // 8 trigger candles. Target the nearest Nexus level at 1.5R or more (D33).
+  function M(s, { trigTf, ...opts }) {
+    const ch = s.recent("4h", (e) => e.kind === "bias", s.t - 3 * DAY, 1)[0];
+    if (!ch || s.bias("4h") !== ch.dir) return null;
+    const dir = ch.dir;
+    if (!trigger(s, trigTf, dir)) return null;
+    const recent = lastCandles(s, trigTf, 8);
+    const extreme = dir === 1 ? Math.min(...recent.map((c) => c.low)) : Math.max(...recent.map((c) => c.high));
+    return plan(s, { strategy: "M", dir, trigTf, extreme, opts, why: [`4H swing bias changed ${dir === 1 ? "up" : "down"} at ${iso(ch.knownAt)}`, `${trigTf} CHoCH ${dir === 1 ? "up" : "down"}`] });
+  }
+
+  // H, the higher-timeframe bias change at its own scale (layer 1, 0.5.3: a 4H or Daily swing bias change carries direction over a
+  // full ATR of that timeframe, on both sources): the swing bias of opts.htf ("4h" or "1d") changed in the last 24 hours and still
+  // holds; enter at the first killzone trigger close after the change (no other trigger). Stop 1 ATR(14) of that timeframe beyond the
+  // entry, target 1.5R. One trade per change.
+  function Hb(s, { trigTf, htf = "4h" }) {
+    const ch = s.recent(htf, (e) => e.kind === "bias", s.t - DAY, 1)[0];
+    if (!ch || s.bias(htf) !== ch.dir) return null;
+    const ms = TF_MS[trigTf];
+    for (let c = s.t - ms; c > ch.knownAt; c -= ms) if (["London", "NYAM", "NYPM"].includes(s.past(c).killzone)) return null; // not the first killzone close after it
+    const dir = ch.dir, entry = s.candle(trigTf).close, atr = s.atr(htf);
+    if (!atr) return { skip: "no ATR yet" };
+    const stop = entry - dir * atr, target = entry + dir * 1.5 * atr;
+    return { candidate: { coin: s.coin, side: dir, entry, stop, target, r: 1.5, knownAt: s.t, strategy: "H", trigTf, killzone: s.killzone, why: [`${htf} swing bias changed ${dir === 1 ? "up" : "down"} at ${iso(ch.knownAt)}`, `first killzone close after it: ${iso(s.t)}`, `stop and target at 1 and 1.5 ATR(${htf}) = ${fmt(atr)}`] } };
+  }
+
+  return { STRATEGIES: { A, B, C, N, D, M, H: Hb }, RULES, levels, plan, trigger };
 });

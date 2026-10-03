@@ -1,0 +1,3 @@
+Killzone lab, the hold-out of H-1d. Kraken 15 coins, 2026-07-01 to 2026-09-03. Average R after fees (taker 0.05% a side).
+
+H-1d             n    17  win 41%  avg +0.00R (before fees +0.03, fee +0.03, median stop 4.12%)  total +0R  maxDD -6R  streak 6 | years   -     -     -   +0.00 | groups A +0.11 B -0.19 | random +0.30 other way -0.14 | London +0.00 NYAM   -   NYPM   -   | pass 25% in 1466 days  => no

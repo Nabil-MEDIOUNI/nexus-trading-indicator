@@ -28,13 +28,13 @@ const MIN = 60000, DAY = 1440 * MIN, MS5 = 5 * MIN;
 const OUT_DIR = path.join(__dirname, "..", "data", "lab");
 const FINDINGS = path.join(__dirname, "..", "research", "findings", "2026-10-03-kraken");
 const VARIANTS = [];
-for (const st of Object.keys(S.STRATEGIES)) for (const trigTf of ["5m", "15m"]) VARIANTS.push({ key: `${st}-${trigTf}`, st, trigTf });
+for (const st of ["A", "B", "C"]) for (const trigTf of ["5m", "15m"]) VARIANTS.push({ key: `${st}-${trigTf}`, st, trigTf });
 
-function load(db, coin) {
+function load(db, coin, period = H.PERIOD) {
   const bars = {};
   for (const tf of ["5m", "15m", "1h", "4h", "1d", "1w"]) {
     const back = tf === "1w" ? 600 * DAY : tf === "1d" ? 300 * DAY : 60 * DAY;
-    bars[tf] = db.prepare("SELECT t, o, h, l, c, v FROM agg WHERE pair=? AND tf=? AND t>=? AND t<? ORDER BY t").all(coin, tf, H.PERIOD.from - back, H.PERIOD.to + 45 * DAY)
+    bars[tf] = db.prepare("SELECT t, o, h, l, c, v FROM agg WHERE pair=? AND tf=? AND t>=? AND t<? ORDER BY t").all(coin, tf, period.from - back, period.to + 45 * DAY)
       .map((r) => ({ time: r.t, open: r.o, high: r.h, low: r.l, close: r.c, volume: r.v }));
   }
   return bars;
@@ -46,9 +46,9 @@ function resolve(b5, tr) {
   return T.resolveTrade({ dir: tr.side, entry: tr.entry, stop: tr.stop, target: tr.target, entryAt: tr.knownAt }, win, Infinity);
 }
 
-function runCoin(db, coin, rnd, withConditions = false) {
+function runCoin(db, coin, rnd, withConditions = false, variants = VARIANTS) {
   const bars = load(db, coin), run = R.createRun({ coin, bars }), b5 = bars["5m"], trades = [], skips = {};
-  for (const v of VARIANTS) {
+  for (const v of variants) {
     const moments = run.moments(v.trigTf, H.PERIOD.from, H.PERIOD.to);
     const byKz = {}; for (const t of moments) (byKz[run.stateAt(t).killzone] ||= []).push(t);
     let openUntil = 0;
