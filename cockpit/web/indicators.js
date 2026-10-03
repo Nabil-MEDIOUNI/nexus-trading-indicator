@@ -118,6 +118,7 @@ const Indicators = (function () {
     reset(key) { delete st.values[key]; save(); },
     add(key) { if (DEFS[key] && !st.added.includes(key)) { st.added.push(key); save(); } },
     remove(key) { st.added = st.added.filter((k) => k !== key); save(); },
+    move(key, before) { const a = st.added.filter((k) => k !== key), i = before == null ? a.length : a.indexOf(before); a.splice(i < 0 ? a.length : i, 0, key); st.added = a; save(); }, // the legend order
     onChange(fn) { subs.push(fn); },
   };
 })();

@@ -164,8 +164,8 @@ const DrawTools = (function () {
           const price = pb + (pa - pb) * L.coeff, y = nc.series.priceToCoordinate(price); if (y == null) continue;
           line(ctx, { x: x1, y }, { x: x2, y }, L.color, s.width, 0);
           const label = (s.showCoeffs ? String(L.coeff) : "") + (s.showPrices ? ` (${fmt(price)})` : "");
-          // TradingView's labels right (horzLabelsAlign right) and centred on the level (vertLabelsAlign middle): after the drawing's right point
-          if (label) text(ctx, label, Math.max(a.x, b.x) + 4, y, L.color, s.fontSize, "left", "middle");
+          // the level number on the left of the fib, next to its line (the trader, 2026-10-03)
+          if (label) text(ctx, label, x1 - 4, y, L.color, s.fontSize, "right", "middle");
         }
       } else if (d.tool === "long" || d.tool === "short") {
         const e = d.points[0], st = d.points[1], tg = d.points[2], up = d.tool === "long" ? 1 : -1;
@@ -176,23 +176,26 @@ const DrawTools = (function () {
         // the trade as price moved after the entry: from the entry to each close (to the stop or target once touched), filled
         // darker in the zone it is in, and a dashed line from the entry to where it stands or ended, like TradingView
         const bars = nc.bars, path = [];
-        let exit = null;
+        let exit = null, entered = null;
         for (const b of bars) {
           if (b.time <= e.t || b.time > tEnd) continue;
+          // like TradingView, the trade opens on the first candle that trades through the entry price; nothing fills before
+          if (!entered) { if (b.low <= e.p && e.p <= b.high) entered = b.time; else continue; }
           const hitStop = up === 1 ? b.low <= st.p : b.high >= st.p, hitTarget = up === 1 ? b.high >= tg.p : b.low <= tg.p;
           if (hitStop || hitTarget) { exit = { t: b.time, p: hitStop ? st.p : tg.p }; path.push(exit); break; } // one candle touching both counts the stop
           path.push({ t: b.time, p: b.close });
         }
         if (path.length) {
           for (let k = 0; k < path.length; k++) {
-            const x1 = nc.xOf(k ? path[k - 1].t : e.t), x2 = nc.xOf(path[k].t), y2 = nc.series.priceToCoordinate(path[k].p);
+            const x1 = nc.xOf(k ? path[k - 1].t : entered), x2 = nc.xOf(path[k].t), y2 = nc.series.priceToCoordinate(path[k].p);
             if (x1 == null || x2 == null || y2 == null) continue;
             const win = up * (path[k].p - e.p) >= 0;
             ctx.fillStyle = win ? "rgba(34,171,148,0.30)" : "rgba(247,82,95,0.30)";
             ctx.fillRect(x1, Math.min(ye, y2), Math.max(1, x2 - x1), Math.abs(y2 - ye));
           }
           const last = path[path.length - 1], lx = nc.xOf(last.t), ly = nc.series.priceToCoordinate(last.p);
-          if (lx != null && ly != null) line(ctx, { x: xa, y: ye }, { x: lx, y: ly }, "#787B86", 1, 2);
+          const ex = nc.xOf(entered);
+          if (lx != null && ly != null && ex != null) line(ctx, { x: ex, y: ye }, { x: lx, y: ly }, "#787B86", 1, 2);
         }
         line(ctx, { x: xa, y: ye }, { x: xb, y: ye }, "#787B86", 1, 0);
         // the stats, only when the tool is hovered or selected (TradingView's alwaysShowStats off); in R only
@@ -207,7 +210,7 @@ const DrawTools = (function () {
           const pct = (p) => ((Math.abs(p - e.p) / e.p) * 100).toFixed(2);
           box([`Target: ${fmt(Math.abs(tg.p - e.p))} (${pct(tg.p)}%) ${rr.toFixed(2)}R`], yt - up * 16, "#22ab94");
           box([`Stop: ${fmt(Math.abs(st.p - e.p))} (${pct(st.p)}%) 1R`], ys + up * 16, "#f7525f");
-          box([`${exit ? "Closed" : "Open"} P&L: ${pl >= 0 ? "+" : ""}${pl.toFixed(2)}R`, `Risk/Reward Ratio: ${rr.toFixed(2)}`], ye, "#787b86");
+          box([entered ? `${exit ? "Closed" : "Open"} P&L: ${pl >= 0 ? "+" : ""}${pl.toFixed(2)}R` : "Not triggered: price has not reached the entry", `Risk/Reward Ratio: ${rr.toFixed(2)}`], ye, "#787b86");
         }
       }
       if (sel || d === hoverD) for (const q of handlesOf(d)) handle(ctx, q); // like TradingView: the anchor points show on hover too
@@ -231,12 +234,20 @@ const DrawTools = (function () {
         const P = d.points.map(px), w = el.clientWidth;
         if (d.tool === "horzray" && p.x >= P[0].x - HIT_PX && Math.abs(p.y - P[0].y) <= HIT_PX) return { d };
         if (d.tool === "path") for (let i = 1; i < P.length; i++) if (distSeg(p, P[i - 1], P[i]) <= HIT_PX) return { d };
-        if (d.tool === "rect" || d.tool === "fib") {
+        // a fib is grabbed by its lines only (the levels and the trend line): the space between them stays free for the chart
+        if (d.tool === "fib") {
+          const pa = d.points[0].p, pb = d.points[1].p, x1 = Math.min(P[0].x, P[1].x), x2 = d.style.extendRight ? w : Math.max(P[0].x, P[1].x);
+          if (p.x >= x1 - HIT_PX && p.x <= x2 + HIT_PX) for (const L of d.style.levels) { const y = nc.series.priceToCoordinate(pb + (pa - pb) * L.coeff); if (y != null && Math.abs(p.y - y) <= HIT_PX) return { d }; }
+          if (d.style.trend && distSeg(p, P[0], P[1]) <= HIT_PX) return { d };
+          continue;
+        }
+        if (d.tool === "rect") {
           const x1 = Math.min(P[0].x, P[1].x), x2 = d.style.extendRight ? w : Math.max(P[0].x, P[1].x), y1 = Math.min(P[0].y, P[1].y), y2 = Math.max(P[0].y, P[1].y);
           if (p.x >= x1 - HIT_PX && p.x <= x2 + HIT_PX && p.y >= y1 - HIT_PX && p.y <= y2 + HIT_PX) return { d };
         }
         if (d.tool === "long" || d.tool === "short") {
           const xa = H[0].x, xb = H[3].x, ys = [H[0].y, H[1].y, H[2].y];
+          if (Math.abs(p.x - xb) <= HIT_PX && p.y >= Math.min(...ys) && p.y <= Math.max(...ys)) return { d, handle: 3 }; // the right edge resizes
           if (p.x >= xa && p.x <= xb && p.y >= Math.min(...ys) && p.y <= Math.max(...ys)) return { d };
         }
       }
@@ -287,7 +298,7 @@ const DrawTools = (function () {
       if (!drag) {
         const h = tool === "cursor" ? hit(p) : null, hd = h ? h.d : null;
         // over an anchor point: the point can be dragged; over the drawing: it can be moved (locked: just selected)
-        el.style.cursor = tool !== "cursor" ? "crosshair" : !h ? "" : h.d.locked ? "default" : h.handle != null ? "pointer" : "move";
+        el.style.cursor = tool !== "cursor" ? "crosshair" : !h ? "" : h.d.locked ? "default" : h.handle === 3 && (h.d.tool === "long" || h.d.tool === "short") ? "ew-resize" : h.handle != null ? "pointer" : "move";
         if (hd !== hoverD) { hoverD = hd; redraw(); }
         return;
       }

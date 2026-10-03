@@ -199,7 +199,7 @@ const ChartView = (function () {
       el.innerHTML = `<div class="lg-sym"><b>${view.coin} / U.S. Dollar · ${TFN[view.tf] || view.tf} · Kraken</b><span class="lg-ohlc ${cls}"><span>O${fmt(bar.open, d)}</span><span>H${fmt(bar.high, d)}</span><span>L${fmt(bar.low, d)}</span><span>C${fmt(bar.close, d)}</span><span>${ch >= 0 ? "+" : "−"}${fmt(Math.abs(ch), d)} (${ch >= 0 ? "+" : "−"}${prev ? fmt(Math.abs(ch / prev.close) * 100, 2) : "0.00"}%)</span></span></div>` +
         Indicators.added().map((k) => {
           const on = L[k] !== false, name = NAMES[k](), val = k === "volume" && on ? vfmt(bar.volume) : "";
-          return `<div class="lg-row${on ? "" : " off"}" data-lg="${k}"><span class="lg-name">${name}</span>${val ? `<span class="lg-val ${cls}">${val}</span>` : ""}` +
+          return `<div class="lg-row${on ? "" : " off"}${k === stay ? " stay" : ""}" data-lg="${k}" title="Drag to reorder"><span class="lg-name">${name}</span>${val ? `<span class="lg-val ${cls}">${val}</span>` : ""}` +
             `<span class="lg-btns"><button type="button" class="lg-eye" data-lg-act="eye" aria-pressed="${on}" aria-label="${on ? "Hide" : "Show"} ${name}" data-tip="${on ? "Hide" : "Show"}">${on ? EYE : EYE_OFF}</button>` +
             `<button type="button" data-lg-act="gear" aria-label="${name} settings" data-tip="Settings">${GEAR}</button>` +
             `<button type="button" data-lg-act="remove" aria-label="Remove ${name}" data-tip="Remove">${CROSS}</button></span></div>`;
@@ -214,6 +214,27 @@ const ChartView = (function () {
     });
     // a double click on a row opens its settings, like TradingView
     el.addEventListener("dblclick", (e) => { const row = e.target.closest(".lg-row"); if (row && !e.target.closest("button")) Settings.open(row.dataset.lg); });
+    // the buttons stay a moment after the pointer leaves the row (reaching the settings button is easy, nothing closes under it)
+    let stay = null, stayTimer = 0;
+    el.addEventListener("pointerover", (e) => { const row = e.target.closest(".lg-row"); if (!row) return; clearTimeout(stayTimer); if (stay !== row.dataset.lg) { stay = row.dataset.lg; el.querySelectorAll(".lg-row").forEach((r) => r.classList.toggle("stay", r === row)); } });
+    el.addEventListener("pointerleave", () => { clearTimeout(stayTimer); stayTimer = setTimeout(() => { stay = null; el.querySelectorAll(".lg-row.stay").forEach((r) => r.classList.remove("stay")); }, 600); });
+    // drag a row up or down to reorder the indicators (saved): pointer events, the row lifts after a 4 px move
+    let drag = null;
+    el.addEventListener("pointerdown", (e) => { const row = e.target.closest(".lg-row"); if (!row || e.button !== 0 || e.target.closest("button")) return; drag = { key: row.dataset.lg, y: e.clientY, on: false }; });
+    document.addEventListener("pointermove", (e) => {
+      if (!drag) return;
+      if (!drag.on && Math.abs(e.clientY - drag.y) < 4) return;
+      drag.on = true;
+      const over = document.elementFromPoint(e.clientX, e.clientY), row = over && over.closest && over.closest("#cvLegend .lg-row");
+      el.querySelectorAll(".lg-row").forEach((r) => { r.classList.toggle("dragging", r.dataset.lg === drag.key); r.classList.toggle("drop", !!row && r === row && r.dataset.lg !== drag.key); });
+      drag.target = row && row.dataset.lg !== drag.key ? { key: row.dataset.lg, after: e.clientY > row.getBoundingClientRect().top + row.getBoundingClientRect().height / 2 } : null;
+    });
+    document.addEventListener("pointerup", () => {
+      if (!drag) return;
+      const d = drag; drag = null;
+      el.querySelectorAll(".lg-row").forEach((r) => r.classList.remove("dragging", "drop"));
+      if (d.on && d.target) { const keys = Indicators.added(), i = keys.indexOf(d.target.key); Indicators.move(d.key, d.target.after ? keys[i + 1] : d.target.key); }
+    });
     function hook() {
       if (built || !chartObj) return; built = true;
       chartObj.chart.subscribeCrosshairMove((p) => { const t = p && p.time != null ? p.time * 1000 : null; if (t !== hover) { hover = t; paint(); } });

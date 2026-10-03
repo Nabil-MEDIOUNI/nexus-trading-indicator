@@ -138,6 +138,28 @@ test.describe("the chart", () => {
     await page.waitForFunction(() => ChartView.chart.coin === "ALGO" && ChartView.chart.bars.length > 50);
   });
 
+  test("legend: the buttons stay a moment after the pointer leaves, and dragging a row reorders the indicators", async ({ page }) => {
+    await openChart(page);
+    await page.waitForFunction(() => ChartView.chart.state.ready === "ALGO|15m");
+    const row = page.locator('#cvLegend .lg-row[data-lg="liquidity"]');
+    await row.hover();
+    const box = await page.locator("#cvChart").boundingBox();
+    await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2); // leave the legend
+    await expect(row.locator('[data-lg-act="gear"]')).toBeVisible(); // still there right after leaving
+    await page.waitForTimeout(900);
+    await expect(row.locator('[data-lg-act="gear"]')).toBeHidden();
+    const before = await page.evaluate(() => Indicators.added());
+    const from = await page.locator('#cvLegend .lg-row[data-lg="rsi"] .lg-name').boundingBox(), to = await page.locator('#cvLegend .lg-row[data-lg="nexus"]').boundingBox();
+    await page.mouse.move(from.x + 5, from.y + from.height / 2); await page.mouse.down();
+    await page.mouse.move(to.x + 10, to.y + 3, { steps: 10 }); await page.mouse.up();
+    const after = await page.evaluate(() => Indicators.added());
+    expect(after[0]).toBe("rsi");
+    expect(after.slice().sort()).toEqual(before.slice().sort());
+    await page.reload();
+    await page.waitForFunction(() => typeof Indicators !== "undefined");
+    expect((await page.evaluate(() => Indicators.added()))[0]).toBe("rsi"); // remembered
+  });
+
   test("every indicator has settings, can be removed and added back, and its settings are remembered", async ({ page }) => {
     await openChart(page);
     await page.waitForFunction(() => ChartView.chart.state.ready === "ALGO|15m");
@@ -470,6 +492,33 @@ test.describe("the drawing tools", () => {
     expect(await page.evaluate(() => ChartView.tools.hovered && ChartView.tools.hovered.tool)).toBe("rect");
     await page.mouse.move(a.x, a.y);
     await expect.poll(() => page.evaluate(() => document.getElementById("cvChart").style.cursor)).toBe("pointer");
+  });
+
+  test("a fib is grabbed by its lines only; the gaps between its levels stay free for the chart", async ({ page }) => {
+    await openChart(page);
+    const b0 = await bar(page, -50), b1 = await bar(page, -20), a = await at(page, b0.time, b0.low), z = await at(page, b1.time, b1.high);
+    await page.locator('#dtBar [data-tool="fib"]').click(); await page.mouse.click(a.x, a.y); await page.mouse.click(z.x, z.y);
+    await page.waitForFunction(() => ChartView.tools.list.length === 1);
+    const box = await page.locator("#cvChart").boundingBox();
+    await page.mouse.click(box.x + 60, box.y + box.height - 60); // deselect
+    const ys = await page.evaluate(() => { const c = ChartView.chart, d = ChartView.tools.list[0], r = document.getElementById("cvChart").getBoundingClientRect(), pa = d.points[0].p, pb = d.points[1].p; return [0, 0.5].map((k) => r.top + c.series.priceToCoordinate(pb + (pa - pb) * k)); });
+    const x = a.x + 8; // near the left end: the trend line and the handles are at level 1 there, far from the gap between 0 and 0.5
+    await page.mouse.move(x, (ys[0] + ys[1]) / 2); // between the 0 and 0.5 levels
+    await expect.poll(() => page.evaluate(() => document.getElementById("cvChart").style.cursor)).toBe("");
+    await page.mouse.move(x, ys[1]); // on the 0.5 level
+    await expect.poll(() => page.evaluate(() => document.getElementById("cvChart").style.cursor)).toBe("move");
+  });
+
+  test("a position resizes from its right edge, not only its small handle", async ({ page }) => {
+    await openChart(page);
+    const b = await bar(page, -60), p0 = await at(page, b.time, b.close);
+    await page.locator('#dtBar [data-tool="long"]').click(); await page.mouse.click(p0.x, p0.y);
+    await page.waitForFunction(() => ChartView.tools.list.length === 1);
+    const g = await page.evaluate(() => { const c = ChartView.chart, d = ChartView.tools.list[0], r = document.getElementById("cvChart").getBoundingClientRect(); return { x: r.left + c.xOf(d.points[3].t), y: r.top + c.series.priceToCoordinate((d.points[0].p + d.points[2].p) / 2), t: d.points[3].t }; });
+    await page.mouse.move(g.x, g.y); // on the right edge, halfway up the target zone
+    await expect.poll(() => page.evaluate(() => document.getElementById("cvChart").style.cursor)).toBe("ew-resize");
+    await page.mouse.down(); await page.mouse.move(g.x + 120, g.y, { steps: 8 }); await page.mouse.up();
+    expect(await page.evaluate(() => ChartView.tools.list[0].points[3].t)).toBeGreaterThan(g.t);
   });
 
   test("a fib retracement has the trader's levels", async ({ page }) => {
