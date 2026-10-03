@@ -146,7 +146,7 @@ Legend: `[x]` done with date and evidence, `[~]` in progress, `[ ]` left. Who do
 - [x] 2026-10-03 The candle store serves ranges Kraken's API no longer has from the local history (exact, not "approx"); weekly and monthly candles from `/api/candles?tf=1w|1M`; Binance is no longer used by the app.
 - [~] Fill the gap 2026-07-01 to now for the 11 coins that are not complete (see Handoff).
 - [ ] `check-live` PASS for every coin (our candles equal Kraken's OHLC API on its last 720 per timeframe) after the fill. The first attempt on JTO failed with small volume differences before the trade-id fix; re-run after the fill.
-- [ ] Candles equal TradingView's `KRAKEN:` candles (MCP `data_get_ohlcv`) for each coin x timeframe sampled: the empty-minute rule (does TradingView show a candle for a minute without trades?) and the W and M boundaries confirmed. Decision to take with Opus if they differ.
+- [~] 2026-10-03 Candles vs TradingView (MCP `data_get_ohlcv`): JTO 1m, 7 sampled candles equal to the last digit (open, high, low, close, volume); TradingView draws NO candle for a minute without trades and neither do we (the empty-minute rule holds). JTO weekly: weeks start Monday 00:00 UTC in both, 2 complete weeks equal to the last digit. Still open: monthly boundary, a daily and a 4H sample, and a coin with a long history (BTC) once its fill is done.
 - [ ] Measure the database sizes (history and map) and write them here.
 
 **Phase 2, Engine and map**
@@ -164,7 +164,7 @@ Legend: `[x]` done with date and evidence, `[~]` in progress, `[ ]` left. Who do
 - [x] 2026-10-03 Lightweight Charts 5.2.1 vendored (`web/vendor`, Apache-2.0), the trader's TradingView theme read through the MCP, 15 coins, 8 timeframes (1m to M), live candles from the Kraken socket, older candles load as you scroll back, layers (swings, CHoCH and BOS, EMA with its fill, sessions, levels, EQH and EQL, table, RSI pane) with toggles remembered, the Nexus table, the trade panel of the Journal on the same chart (`web/nexus-chart.js`, `chart-view.js`).
 - [x] 2026-10-03 Drawings sit on their candles: offset 0.00 px at 5m, 15m, 1H, 4H; regression guards `e2e/chart.spec.js` "drawings sit on their candles" (fails without the fix) and `tests/chart-swings.test.js`.
 - [ ] Higher-timeframe context drawn the way the indicator does it: previous 4H, Daily, Weekly levels, sessions, and the live (forming) swing leg, compared with TradingView screenshots of the same range.
-- [ ] Speed measured and written here: open under 1 second, timeframe or coin switch under 0.3 seconds (a Playwright timing test; add `tools/perf-profile.js` numbers).
+- [x] 2026-10-03 Speed measured on the real server and real history with `node cockpit/tools/chart-speed.js` (Edge, JTO, 5 rounds): open 130 ms warm (first cold open 880 ms), timeframe switch 50 to 75 ms on all 8 timeframes (worst 119 ms), coin switch 13 to 17 ms. Targets (open under 1 s, switch under 0.3 s) hold. Not measured: BTC with its 12 years on 1m/5m (waits for the fill).
 - [ ] Side by side with TradingView on the same coin, timeframe and range: price scale, time axis labels (Berlin time), crosshair, last price tag, candle colors, wheel and drag behavior; list every difference and fix or log it.
 - [ ] Replay mode: step through bars with the map at that moment (what each concept knew then).
 - [ ] The three empty strategy tabs stay empty (D4); nothing to do unless the trader asks.
