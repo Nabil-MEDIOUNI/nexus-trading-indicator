@@ -198,6 +198,12 @@ test.describe("the drawing tools", () => {
     await expect(page.locator('#dtBar [data-act="magnet"]')).toHaveAttribute("aria-pressed", "true");
   });
 
+  test("every toolbar icon sits in the centre of its button", async ({ page }) => {
+    await openChart(page);
+    const off = await page.$$eval("#dtBar button", (bs) => bs.map((x) => { const a = x.getBoundingClientRect(), s = x.querySelector("svg").getBoundingClientRect(); return Math.max(Math.abs(a.left + a.width / 2 - (s.left + s.width / 2)), Math.abs(a.top + a.height / 2 - (s.top + s.height / 2))); }));
+    expect(Math.max(...off)).toBeLessThan(0.6);
+  });
+
   test("a rectangle with two clicks keeps the trader's defaults, is saved on the server and comes back after a reload", async ({ app, page }) => {
     await openChart(page);
     const b0 = await bar(page, -40), b1 = await bar(page, -20);
