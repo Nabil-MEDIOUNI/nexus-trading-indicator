@@ -12,10 +12,10 @@ On 2026-09-28 every strategy and every setup detector was removed. Outside feedb
 
 ## How the work is orchestrated (read this, then the plan)
 
-1. **Load the `orchestrate` skill first** (`.agents/skills/orchestrate/SKILL.md` in the parent folder, linked into `.claude/skills/`). It is the rulebook for who does what and how tokens are spent.
+1. **Load the `orchestrate` skill first** (`.agents/skills/orchestrate/SKILL.md` in the parent folder, linked into `.claude/skills/`). It is the rulebook for how the work is run and how tokens are spent.
 2. **Read the plan:** `docs/cockpit.md` section **0.8 Plan and status**. It has a Handoff block (what is running, what is next), every phase with `[x]` done, `[~]` in progress and `[ ]` left, each with date and evidence. Work the first unchecked item of the current phase. Anything not in the plan goes into the plan first.
 3. **Update the plan as you go and before you stop**, even when stopped early: tick items with date and evidence, add newly found work, rewrite the Handoff block. Decisions go to the decision log (0.3). A session that leaves the plan stale is unfinished.
-4. **Models:** Opus 5.5 brainstorms, designs, debugs hard problems and reviews a finished phase (use the `Agent` tool with `model: "opus"`, a short self-contained brief, one decision memo of at most 300 words back). Sonnet 5.5 builds: code, tests, tools, browser checks, docs, commits. Two failed fixes of one problem means escalate to Opus with the evidence, no third guess. Opus does not reopen logged decisions; Sonnet does not override them.
+4. **Hard problems:** design choices go into the decision log with their alternatives before building. Two failed fixes of one problem means stop and go back to the evidence (`systematic-debugging`), no third guess. Logged decisions are not reopened or overridden silently.
 5. **Done means verified against TradingView** (parity with MCP captures, cut test, warm-up test, pixels in a real browser, speed measured), and a visual bug is fixed only when a test fails without the fix and passes with it.
 
 ## Repo layout
