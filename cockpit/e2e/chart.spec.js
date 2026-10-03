@@ -12,7 +12,7 @@ async function openChart(page, hash = "#tab=chart") {
   await page.waitForFunction(() => typeof ChartView !== "undefined" && ChartView.chart && ChartView.chart.bars.length > 50);
 }
 // the page position of a time and a price on the chart
-const at = (page, t, p) => page.evaluate(([t, p]) => { const c = ChartView.chart, r = document.getElementById("cvWrap").getBoundingClientRect(); return { x: r.left + c.xOf(t), y: r.top + c.series.priceToCoordinate(p) }; }, [t, p]);
+const at = (page, t, p) => page.evaluate(([t, p]) => { const c = ChartView.chart, r = document.getElementById("cvChart").getBoundingClientRect(); return { x: r.left + c.xOf(t), y: r.top + c.series.priceToCoordinate(p) }; }, [t, p]);
 const bar = (page, i) => page.evaluate((i) => { const b = ChartView.chart.bars; return b[i < 0 ? b.length + i : i]; }, i);
 
 test.describe("the chart", () => {
@@ -70,33 +70,35 @@ test.describe("the chart", () => {
 test.describe("drawings sit on their candles", () => {
   // The bug of 2026-10-03: the map's EMA / RSI points started 3 candles before the first candle, the library counted them as
   // slots of its time axis, and every drawing sat 3 candles to the left of its candle. The map here does exactly that.
-  test("a map series that starts before the first candle moves nothing", async ({ page }) => {
-    const MS = 900000;
-    await page.route(/\/api\/map\?/, async (route) => {
-      const u = new URL(route.request().url()), from = Number(u.searchParams.get("from")), to = Number(u.searchParams.get("to"));
-      const bars = ALGO.m15.filter((b) => b.time >= from - 3 * MS && b.time + MS <= to);
-      const mid = bars[Math.floor(bars.length / 2)];
-      // below 1H the chart draws the 1H swings, each on the candle inside its hour that made the extreme
-      const hour = Math.floor(mid.time / 3600000) * 3600000, inHour = bars.filter((b) => b.time >= hour && b.time < hour + 3600000);
-      const events = u.searchParams.get("tf") === "1h" ? [{ id: "swing|1h|1|h", concept: "swing", kind: "swing", drawnAt: hour, knownAt: hour + 3 * 3600000, side: "high", label: "HH", price: Math.max(...inHour.map((b) => b.high)) }] : [];
-      const early = [3, 2, 1].map((k) => ({ t: bars[0].time - k * MS, knownAt: bars[0].time - (k - 1) * MS, fast: bars[0].close, slow: bars[0].close, state: 0, rsi: 50 })); // before the first candle
-      const series = u.searchParams.get("tf") === "15m" ? early.concat(bars.map((b) => ({ t: b.time, knownAt: b.time + MS, fast: b.close, slow: b.close, state: 0, rsi: 50 }))) : [];
-      await route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify({ available: true, events, series, version: "t", builtTo: to }) });
-    });
+  test("every candle and every Nexus drawing sits on its candle's slot", async ({ page }) => {
     await openChart(page);
-    await page.waitForFunction(() => ChartView.chart.state.maps["15m"] && ChartView.chart.state.maps["15m"].series.length > 50);
+    await page.waitForFunction(() => ChartView.chart.state.overlay && ChartView.chart.state.overlay.swings.labels.length > 0);
     const r = await page.evaluate(() => {
       const c = ChartView.chart, ts = c.chart.timeScale(), b = c.bars;
       let worst = 0;
       for (const bar of b) worst = Math.max(worst, Math.abs(c.xOf(bar.time) - ts.timeToCoordinate(Math.floor(bar.time / 1000))));
-      const label = c.state.baseItems.find((i) => i.type === "label" && i.text === "HH");
-      return { slot0: ts.timeToIndex(Math.floor(b[0].time / 1000), false), worst, label: label ? Math.abs(c.xOf(label.t) - ts.timeToCoordinate(Math.floor(label.t / 1000))) : null, extraPoints: c.state.maps["15m"].series.filter((x) => !c.state.idx.has(x.t)).length };
+      let label = 0;
+      for (const l of c.state.overlay.swings.labels) { const x = ts.timeToCoordinate(Math.floor(l.t / 1000)); if (x != null) label = Math.max(label, Math.abs(c.xOf(l.t) - x)); }
+      return { slot0: ts.timeToIndex(Math.floor(b[0].time / 1000), false), worst, label };
     });
-    expect(r.extraPoints).toBeGreaterThan(0); // the mock really starts early
-    expect(r.slot0).toBe(0); // and the axis is still the candles
+    expect(r.slot0).toBe(0); // the axis is the candles
     expect(r.worst).toBeLessThan(0.01);
-    expect(r.label).not.toBeNull();
     expect(r.label).toBeLessThan(0.01);
+  });
+
+  test("the legend shows the candle and hides or shows Nexus and Volume like TradingView's eye", async ({ page }) => {
+    await openChart(page);
+    await page.waitForFunction(() => ChartView.chart.state.overlay);
+    await expect(page.locator("#cvLegend .lg-sym")).toContainText("ALGO / U.S. Dollar · 15 · Kraken");
+    const nexus = page.locator('#cvLegend .lg-row[data-lg="nexus"]');
+    await nexus.hover();
+    await nexus.locator('[data-lg-act="eye"]').click();
+    await expect(page.locator('#cvLegend .lg-row[data-lg="nexus"]')).toHaveClass(/off/);
+    expect(await page.evaluate(() => ChartView.chart.state.baseItems.filter((i) => i.type === "label").length)).toBe(0);
+    await expect(page.locator("#cvTable")).toBeEmpty();
+    await page.locator('#cvLegend .lg-row[data-lg="nexus"] [data-lg-act="eye"]').click();
+    await expect(page.locator('#cvLegend .lg-row[data-lg="nexus"]')).not.toHaveClass(/off/);
+    expect(await page.evaluate(() => ChartView.chart.state.baseItems.filter((i) => i.type === "label").length)).toBeGreaterThan(0);
   });
 });
 

@@ -1,12 +1,13 @@
 // The chart, on TradingView's Lightweight Charts (web/vendor, v5.2.1, Apache-2.0), with the trader's TradingView theme and the
-// Nexus drawings read from the market map (/api/map, docs/cockpit.md 0.4).
+// Nexus drawings computed from the candles on the chart by engine/nexus-overlay.js, the port that equals what the indicator draws
+// on TradingView (tests/nexus-overlay.test.js, decision D28). The market map (/api/map) is the honest history for research.
 //
 //   const c = NexusChart.create(element, { onStatus })
 //   c.load(coin, tf)          candles from /api/candles (older ones load as you scroll back), live from the Kraken socket
 //   c.setLayers({ ... })      which Nexus drawings show; c.layers is the current set
 //   c.setTrade(trade | null)  a journal trade: its entry, stop and take profit, and the candle it was entered on
 //   c.destroy()
-// Only closed candles are drawn from the map; the forming candle comes from the socket and is never a map event.
+// Like the indicator on TradingView, the drawings use the forming candle too and update as it moves.
 (function (root) {
   const LWC = root.LightweightCharts;
   const MIN = 60000;
@@ -21,7 +22,7 @@
   // The Nexus indicator's colors (engine/nexus-overlay.js SETTINGS.colors).
   const NX = { structure: "#000000", bull: "#22ab94", bear: "#f7525f", emaSlow: "#22ab94", emaFast: "#f7525f", levels: "#000000", fill: "rgba(128,128,128,0.12)",
     sessions: { Asia: "#e91e63", London: "#2157f3", NYAM: "#ff5d00", NYLunch: "#878b94", NYPM: "#ff5d00" } };
-  const DEFAULT_LAYERS = { swings: true, breaks: true, ema: true, sessions: true, levels: true, equal: true, table: true, rsi: true, htf: true };
+  const DEFAULT_LAYERS = { nexus: true, volume: true, swings: true, breaks: true, ema: true, sessions: true, levels: true, equal: true, table: true, rsi: true, htf: true };
   const LAYER_KEY = "nexusLwcLayers";
 
   const berlin = new Intl.DateTimeFormat("en-GB", { timeZone: "Europe/Berlin", hourCycle: "h23", year: "numeric", month: "short", day: "2-digit", hour: "2-digit", minute: "2-digit", weekday: "short" });
@@ -54,18 +55,19 @@
             const x1 = this.x(it.t1), x2 = this.x(it.t2), y1 = this.y(it.top), y2 = this.y(it.bottom);
             if ([x1, x2, y1, y2].some((v) => v == null)) { ctx.restore(); continue; }
             ctx.fillStyle = it.fill; ctx.fillRect(x1, Math.min(y1, y2), x2 - x1, Math.abs(y2 - y1));
-            if (it.border) { ctx.strokeStyle = it.border; ctx.lineWidth = 1; ctx.strokeRect(x1, Math.min(y1, y2), x2 - x1, Math.abs(y2 - y1)); }
+            if (it.border) { ctx.strokeStyle = it.border; ctx.lineWidth = 1; ctx.setLineDash(it.dash === "dotted" ? [1, 2] : []); ctx.strokeRect(x1, Math.min(y1, y2), x2 - x1, Math.abs(y2 - y1)); }
           } else if (it.type === "line") {
             const x1 = this.x(it.t1), x2 = it.toRight ? mediaSize.width : this.x(it.t2), y1 = this.y(it.p1), y2 = this.y(it.p2);
             if ([x1, x2, y1, y2].some((v) => v == null)) { ctx.restore(); continue; }
             ctx.strokeStyle = it.color; ctx.lineWidth = it.width || 1; ctx.globalAlpha = it.alpha == null ? 1 : it.alpha;
-            ctx.setLineDash(it.dash === "dashed" ? [6, 4] : it.dash === "dotted" ? [2, 3] : []);
+            ctx.setLineDash(it.dash === "dashed" ? [6, 4] : it.dash === "dotted" ? [1, 2] : []);
             ctx.beginPath(); ctx.moveTo(x1, y1); ctx.lineTo(x2, y2); ctx.stroke();
           } else if (it.type === "label") {
             const x = this.x(it.t), y = this.y(it.p);
             if (x == null || y == null) { ctx.restore(); continue; }
             ctx.font = `${it.size || 10}px -apple-system, "Segoe UI", sans-serif`; ctx.fillStyle = it.color; ctx.textAlign = it.align || "center";
-            ctx.textBaseline = it.above ? "bottom" : "top"; ctx.fillText(it.text, x, y + (it.above ? -3 : 3));
+            if (it.side === "right") { ctx.textAlign = "left"; ctx.textBaseline = "middle"; ctx.fillText(it.text, x + 4, y); } // label_left: the text right of the point
+            else { ctx.textBaseline = it.above ? "bottom" : "top"; ctx.fillText(it.text, x, y + (it.above ? -3 : 3)); }
           } else if (it.type === "band") {
             // the EMA channel fill: a polygon between two lines given as [{ t, a, b }]
             const pts = it.points.map((q) => [this.x(q.t), this.y(q.a), this.y(q.b)]).filter((q) => q.every((v) => v != null));
@@ -96,10 +98,16 @@
       localization: { timeFormatter: timeFormat },
     });
     const series = chart.addSeries(LWC.CandlestickSeries, { upColor: THEME.up, downColor: THEME.down, borderUpColor: THEME.border, borderDownColor: THEME.border, wickUpColor: THEME.wick, wickDownColor: THEME.wick, priceLineVisible: true, lastValueVisible: true });
+    // TradingView's built-in Volume as the trader has it (read through the MCP 2026-10-03): #26a69a up, #ef5350 down, 50 percent
+    // transparent, colored by the candle's own open and close, average hidden, in the price pane on its own scale (bottom quarter)
+    const VOL = { up: "rgba(38,166,154,0.5)", down: "rgba(239,83,80,0.5)" };
+    const volume = chart.addSeries(LWC.HistogramSeries, { priceScaleId: "vol", priceFormat: { type: "volume" }, priceLineVisible: false, lastValueVisible: false });
+    chart.priceScale("vol").applyOptions({ scaleMargins: { top: 0.75, bottom: 0 } });
+    const volOf = (b) => ({ time: Math.floor(b.time / 1000), value: b.volume || 0, color: b.close >= b.open ? VOL.up : VOL.down });
     const emaFast = chart.addSeries(LWC.LineSeries, { color: NX.emaFast, lineWidth: 1, priceLineVisible: false, lastValueVisible: false, crosshairMarkerVisible: false });
     const emaSlow = chart.addSeries(LWC.LineSeries, { color: NX.emaSlow, lineWidth: 1, priceLineVisible: false, lastValueVisible: false, crosshairMarkerVisible: false });
     let rsi = null;
-    const state = { coin: null, tf: null, bars: [], idx: new Map(), maps: {}, trade: null, loadingOlder: false, done: false, seq: 0 };
+    const state = { coin: null, tf: null, bars: [], idx: new Map(), ctx: {}, trade: null, loadingOlder: false, done: false, seq: 0 };
     const self = { chart, series, get layers() { return layers; }, get bars() { return state.bars; }, get coin() { return state.coin; }, get tf() { return state.tf; }, state };
     const drawings = new Drawings(self);
     series.attachPrimitive(drawings);
@@ -140,16 +148,13 @@
       if (d.forming) bars.push(toBar(d.forming));
       return { bars, gone: !!d.gone };
     }
-    async function fetchMap(coin, tf, from, to) {
-      const res = await fetch(`/api/map?coin=${coin}&tf=${tf}&from=${Math.floor(from)}&to=${Math.floor(to)}`, { cache: "no-store" });
-      return res.ok ? res.json() : { available: false, events: [], series: [] };
-    }
 
     function setBars(bars, keepView) {
       const range = keepView ? chart.timeScale().getVisibleLogicalRange() : null, added = keepView ? bars.length - state.bars.length : 0;
       state.bars = bars; state.idx = new Map(bars.map((b, i) => [b.time, i]));
       series.applyOptions({ priceFormat: { type: "price", precision: decimals(bars.length ? bars[bars.length - 1].close : 1), minMove: Math.pow(10, -decimals(bars.length ? bars[bars.length - 1].close : 1)) } });
       series.setData(bars.map(lw));
+      volume.setData(layers.volume ? bars.map(volOf) : []);
       if (range && added > 0) chart.timeScale().setVisibleLogicalRange({ from: range.from + added, to: range.to + added });
     }
 
@@ -158,7 +163,7 @@
     // o.around: open centred on that moment (an old trade's entry); o.until: the chart ends there (a closed trade, no live candles)
     self.load = async (coin, tf, o = {}) => {
       const seq = ++state.seq;
-      Object.assign(state, { coin, tf, maps: {}, done: false });
+      Object.assign(state, { coin, tf, ctx: {}, done: false });
       chart.timeScale().applyOptions({ fixLeftEdge: false });
       status({ loading: true, text: `Loading ${coin} ${tf}…` });
       const ms = TF_MS[tf], now = Date.now();
@@ -172,7 +177,7 @@
         feed.setChart(live && WS_TF[tf] ? coin : null, WS_TF[tf] || "1m");
         feed.setWatch(live ? [coin] : []);
         status({ loading: false, text: bars.length ? "" : `No ${tf} candles for ${coin}.` });
-        await loadMaps();
+        await loadContext();
       } catch (err) { if (seq === state.seq) status({ loading: false, error: true, text: err.message }); }
     };
     async function loadOlder() {
@@ -185,24 +190,26 @@
         // the start of the coin's history: like TradingView, the chart stops at its oldest candle instead of scrolling into nothing
         if (!bars.length) { state.done = true; chart.timeScale().applyOptions({ fixLeftEdge: true }); return; }
         setBars(bars.filter((b) => b.time < first).concat(state.bars), true);
-        await loadMaps();
+        await loadContext();
       } finally { state.loadingOlder = false; }
     }
     // older candles are asked for well before the left edge is reached, so a fast drag never runs into an empty chart
     chart.timeScale().subscribeVisibleLogicalRangeChange((r) => { if (r && state.bars.length && r.from - base() < 300) loadOlder(); });
 
-    // the map of the chart timeframe, and of the higher timeframes the Nexus indicator draws on it
-    async function loadMaps() {
+    // the candles of the higher timeframes the Nexus indicator asks for: 1H (the structure below 1H, with the 1H swing warm-up
+    // before the first chart candle), 4H, Daily and Weekly (the previous-period levels). The forming candle is included.
+    const CTX_WARM_H = 450;
+    async function loadContext() {
       const b = state.bars; if (!b.length) return;
-      const seq = state.seq, from = b[0].time, to = b[b.length - 1].time + TF_MS[state.tf];
-      const tfs = new Set([state.tf]);
-      if (TF_MS[state.tf] < 60 * MIN) tfs.add("1h"); // below 1H the Nexus structure comes from 1H
-      for (const p of ["4h", "1d", "1w"]) tfs.add(p); // previous-period levels
-      const got = await Promise.all([...tfs].map((tf) => fetchMap(state.coin, tf, from - (tf === "1w" ? 14 : 3) * TF_MS[tf], to).then((m) => [tf, m])));
+      const seq = state.seq, tf = state.tf, ms = TF_MS[tf], now = Date.now(), want = {};
+      if (ms < 60 * MIN) want.h1 = ["1h", Math.max(b[0].time - CTX_WARM_H * 3600000, now - 4900 * 3600000)];
+      if (ms <= 60 * MIN) want.h4 = ["4h", now - 30 * 14400000];
+      if (ms <= 240 * MIN) want.d = ["1d", now - 30 * 86400000];
+      if (ms === 1440 * MIN) want.w = ["1w", now - 30 * 604800000];
+      const got = await Promise.all(Object.entries(want).map(([k, [ctf, from]]) => fetchCandles(state.coin, ctf, from, now + TF_MS[ctf], true).then((r) => [k, r.bars], () => [k, []])));
       if (seq !== state.seq) return;
-      state.maps = Object.fromEntries(got);
+      state.ctx = Object.fromEntries(got);
       render();
-      if (opts.onMap) opts.onMap(state.maps);
     }
 
     // ---- live candles
@@ -213,79 +220,86 @@
         if (c.time < last.time) return;
         if (c.time === last.time) state.bars[state.bars.length - 1] = c; else { state.bars.push(c); state.idx.set(c.time, state.bars.length - 1); }
         series.update(lw(c));
-        if (c.time > last.time) setTimeout(loadMaps, 3000); // a candle closed: the map may hold new events a moment later
-        renderLive();
+        if (layers.volume) volume.update(volOf(c));
+        if (c.time > last.time) setTimeout(loadContext, 1500); // a candle closed: the higher timeframes moved on too
+        scheduleRender();
       },
       onPrice() {}, onState(s) { status({ feed: s }); }, onResume() { self.load(state.coin, state.tf); }, poll() {},
     });
 
     // ---- what is drawn
-    const known = (tf) => (state.maps[tf] && state.maps[tf].events) || [];
+    // TradingView's styles of each Nexus object, read from the captures (tools/tv-capture.js, 2026-10-03): label sizes tiny and
+    // small, swing text #363a45, lines 1 px; solid, dashed (6 4) and dotted (1 2) like TradingView's line styles.
+    const FONT = { tiny: 9, small: 11 }, TEXT = "#363a45";
+    let renderTimer = 0, lastRender = 0;
+    function scheduleRender() {
+      if (renderTimer) return;
+      const wait = Math.max(0, 500 - (Date.now() - lastRender)); // at most two redraws a second from the live candle
+      renderTimer = setTimeout(() => { renderTimer = 0; render(); }, wait);
+    }
+    // what shows: the Nexus row of the legend hides or shows every Nexus drawing at once, like the eye on TradingView
+    const NEXUS_PARTS = ["swings", "breaks", "equal", "levels", "sessions", "ema", "htf", "table"];
+    const shown = () => (layers.nexus ? layers : Object.assign({}, layers, Object.fromEntries(NEXUS_PARTS.map((k) => [k, false]))));
+    self.shown = shown;
     function render() {
-      const items = [], b = state.bars, tf = state.tf, ms = TF_MS[tf];
+      lastRender = Date.now();
+      const on = shown(), items = [], b = state.bars, tf = state.tf, ms = TF_MS[tf], ctx = state.ctx || {};
       if (!b.length) { drawings.set([]); return; }
       const last = b[b.length - 1], rightEdge = last.time + 20 * ms;
-      // swing structure: at 1H and up the chart's own; below 1H the 1H structure, each point on the chart candle inside the hour that
-      // made it (engine/concepts.js drawnSwings, compared with TradingView's labels in tests/chart-swings.test.js)
-      if (layers.swings) {
-        const own = known(tf), labeled = NexusConcepts.drawnSwings(tf, own, known("1h"), b);
-        for (let k = 1; k < labeled.length; k++) items.push({ type: "line", t1: labeled[k - 1].t, p1: labeled[k - 1].y, t2: labeled[k].t, p2: labeled[k].y, color: NX.structure, width: 1 });
-        for (const e of labeled) items.push({ type: "label", t: e.t, p: e.y, text: e.text, color: NX.structure, above: e.isHigh, size: 10 });
-        if (ms < 60 * MIN) {
-          const dashed = own.filter((e) => e.kind === "swing");
-          for (let k = 1; k < dashed.length; k++) items.push({ type: "line", t1: dashed[k - 1].drawnAt, p1: dashed[k - 1].price, t2: dashed[k].drawnAt, p2: dashed[k].price, color: NX.structure, width: 1, dash: "dashed", alpha: 0.65 });
+      const ov = NexusOverlay.overlay({ tfMin: ms / MIN, candles: b, h1: ctx.h1 || [], h4: ctx.h4 || [], d: ctx.d || [], w: ctx.w || [] });
+      state.overlay = ov;
+      if (ov) {
+        const C = ov.settings.colors;
+        // sessions (charts up to 30 minutes): the boxes, then the session high and low lines until price trades through them
+        if (on.sessions) {
+          for (const x of ov.sessions.boxes) items.push({ type: "box", t1: x.t1, t2: x.t2 + ms, top: x.top, bottom: x.bottom, fill: hexA(x.color, 0.05), border: x.color, dash: "dotted" });
+          for (const x of ov.sessions.lines) items.push({ type: "line", t1: x.t1, p1: x.y, t2: x.t2, p2: x.y, color: x.color, width: 1, dash: "dotted" });
         }
-      }
-      // CHoCH / BOS: the latest two, and back to the latest CHoCH (the indicator's kept list)
-      if (layers.breaks) {
-        const br = known(tf).filter((e) => e.kind === "choch" || e.kind === "bos");
-        let keep = 2; for (let k = br.length - 1; k >= 0; k--) if (br[k].kind === "choch") { keep = Math.max(2, br.length - k); break; }
-        for (const e of br.slice(-keep)) {
-          const col = e.dir === 1 ? NX.bull : NX.bear;
-          items.push({ type: "line", t1: e.pivotAt, p1: e.level, t2: e.drawnAt, p2: e.level, color: col, width: 1 });
-          items.push({ type: "label", t: (e.pivotAt + e.drawnAt) / 2, p: e.level, text: e.kind === "choch" ? "ChoCH" : "BOS", color: col, above: e.dir === 1, size: 10 });
+        // swing structure: solid black with HH / HL / LH / LL labels (below 1H the 1H structure on the candle that made each
+        // extreme), the live leg, and below 1H the chart's own structure dashed without labels
+        if (on.swings) {
+          for (const l of ov.swings.lines) items.push({ type: "line", t1: l.t1, p1: l.y1, t2: l.t2, p2: l.y2, color: C.structure, width: 1 });
+          for (const l of ov.swings.labels) items.push({ type: "label", t: l.t, p: l.y, text: l.text, color: TEXT, above: l.isHigh, size: FONT.tiny });
+          const lv = ov.swings.live;
+          if (lv && lv.t1 != null && lv.y1 != null) {
+            items.push({ type: "line", t1: lv.t1, p1: lv.y1, t2: lv.t2, p2: lv.y2, color: C.structure, width: 1 });
+            items.push({ type: "label", t: lv.t2, p: lv.y2, text: lv.text, color: TEXT, above: lv.isHigh, size: FONT.tiny });
+          }
+          for (const l of ov.overlay) items.push({ type: "line", t1: l.t1, p1: l.y1, t2: l.t2, p2: l.y2, color: C.structure, width: 1, dash: "dashed", alpha: C.overlayAlpha });
         }
-      }
-      // equal highs and lows: the latest of each
-      if (layers.equal) for (const kind of ["eqh", "eql"]) {
-        const e = known(tf).filter((x) => x.kind === kind).pop();
-        if (e) { items.push({ type: "line", t1: e.t1, p1: e.level1, t2: e.t2, p2: e.level2, color: NX.levels, dash: "dotted" }); items.push({ type: "label", t: (e.t1 + e.t2) / 2, p: kind === "eqh" ? Math.max(e.level1, e.level2) : Math.min(e.level1, e.level2), text: kind.toUpperCase(), color: NX.levels, above: kind === "eqh", size: 9 }); }
-      }
-      // previous-period levels: previous 4H (charts up to 1H), Daily (up to 4H), Weekly (Daily and up)
-      if (layers.levels) {
-        const one = (ptf, top, bottom) => {
-          const lastClosed = known(ptf).filter((e) => e.kind === "period" && e.knownAt <= last.time + ms).pop();
-          if (!lastClosed) return;
-          const from = Math.max(b[0].time, lastClosed.drawnAt);
-          items.push({ type: "line", t1: from, p1: lastClosed.high, t2: rightEdge, p2: lastClosed.high, color: NX.levels }, { type: "label", t: rightEdge, p: lastClosed.high, text: top, color: NX.levels, above: true, size: 10 });
-          items.push({ type: "line", t1: from, p1: lastClosed.low, t2: rightEdge, p2: lastClosed.low, color: NX.levels }, { type: "label", t: rightEdge, p: lastClosed.low, text: bottom, color: NX.levels, above: false, size: 10 });
-        };
-        if (ms <= 60 * MIN) one("4h", "P4HH", "P4HL");
-        if (ms <= 240 * MIN) one("1d", "PDH", "PDL");
-        if (ms >= 1440 * MIN) one("1w", "PWH", "PWL");
-      }
-      // sessions (charts up to 30 minutes): the ended sessions from the map, the running one from the candles (live, not an event)
-      if (layers.sessions && ms <= 30 * MIN) {
-        for (const e of known(tf).filter((x) => x.kind === "session")) {
-          const col = NX.sessions[e.key] || "#878b94";
-          items.push({ type: "box", t1: e.drawnAt, t2: e.end, top: e.high, bottom: e.low, fill: hexA(col, 0.07), border: hexA(col, 0.5) });
+        // CHoCH / BOS: from the pivot to the breaking candle, the label in the middle (the indicator's kept list)
+        if (on.breaks) for (const x of ov.breaks) {
+          const col = x.dir === 1 ? C.bull : C.bear;
+          items.push({ type: "line", t1: x.t1, p1: x.y, t2: x.t2, p2: x.y, color: col, width: 1 });
+          items.push({ type: "label", t: x.tLabel, p: x.y, text: x.text, color: col, above: x.dir === 1, size: FONT.tiny });
         }
+        // equal highs and lows: dotted from pivot to pivot, the label in the middle
+        if (on.equal) for (const x of ov.equal) {
+          const hi = x.text === "EQH";
+          items.push({ type: "line", t1: x.t1, p1: x.y1, t2: x.t2, p2: x.y2, color: C.equal, width: 1, dash: "dotted" });
+          items.push({ type: "label", t: x.tLabel, p: hi ? Math.max(x.y1, x.y2) : Math.min(x.y1, x.y2), text: x.text, color: C.equal, above: hi, size: FONT.tiny });
+        }
+        // previous-period levels: from the candle that made the high or low, 20 candles past the last one, the label at the end
+        if (on.levels) for (const x of ov.levels) {
+          items.push({ type: "line", t1: x.t1, p1: x.y, t2: x.t2, p2: x.y, color: C.levels, width: 1 });
+          items.push({ type: "label", t: x.t2, p: x.y, text: x.text, color: C.levels, side: "right", size: FONT.small });
+        }
+        // EMA channel and its fill
+        if (on.ema) {
+          emaFast.setData(ov.ema.map((x) => ({ time: Math.floor(x.t / 1000), value: x.fast })));
+          emaSlow.setData(ov.ema.map((x) => ({ time: Math.floor(x.t / 1000), value: x.slow })));
+          items.unshift({ type: "band", points: ov.ema.map((x) => ({ t: x.t, a: x.fast, b: x.slow })), fill: C.channelFill });
+        } else { emaFast.setData([]); emaSlow.setData([]); }
       }
-      // EMA channel and its fill
-      // only points that have a candle: the axis of the chart is its candles, nothing else may add slots to it
-      const ser = ((state.maps[tf] && state.maps[tf].series) || []).filter((x) => state.idx.has(x.t));
-      if (layers.ema && ser.length) {
-        emaFast.setData(ser.map((x) => ({ time: Math.floor(x.t / 1000), value: x.fast })));
-        emaSlow.setData(ser.map((x) => ({ time: Math.floor(x.t / 1000), value: x.slow })));
-        items.unshift({ type: "band", points: ser.map((x) => ({ t: x.t, a: x.fast, b: x.slow })), fill: NX.fill });
-      } else { emaFast.setData([]); emaSlow.setData([]); }
-      if (layers.rsi && ser.length) {
+      // RSI(14) in its own pane, TradingView's built-in RSI
+      if (on.rsi) {
         if (!rsi) {
           rsi = chart.addSeries(LWC.LineSeries, { color: "#7E57C2", lineWidth: 1, priceLineVisible: false, lastValueVisible: true, crosshairMarkerVisible: false, priceFormat: { type: "price", precision: 2, minMove: 0.01 } }, 1);
           for (const [v, c] of [[70, "#787B86"], [50, "#787B86"], [30, "#787B86"]]) rsi.createPriceLine({ price: v, color: c, lineWidth: 1, lineStyle: LWC.LineStyle.Dashed, axisLabelVisible: false });
           const panes = chart.panes(); if (panes[1]) panes[1].setHeight(Math.round(el.clientHeight * 0.22));
         }
-        rsi.setData(ser.filter((x) => x.rsi != null).map((x) => ({ time: Math.floor(x.t / 1000), value: x.rsi })));
+        const r = NexusMarket.rsiSeries(b, 14);
+        rsi.setData(b.map((x, k) => (r[k] == null ? null : { time: Math.floor(x.time / 1000), value: r[k] })).filter(Boolean));
       } else if (rsi) { chart.removeSeries(rsi); rsi = null; }
       // a journal trade: entry, stop and take profit from its candle to the right edge
       if (state.trade) {
@@ -299,28 +313,16 @@
         items.push({ type: "box", t1: tr.time, t2: rightEdge, top: Math.max(tr.entry, tr.stop), bottom: Math.min(tr.entry, tr.stop), fill: hexA(NX.bear, 0.08) });
       }
       state.baseItems = items;
-      renderLive();
-      if (opts.onRender) opts.onRender();
-    }
-    // the running session box, recomputed as candles arrive
-    function renderLive() {
-      const items = (state.baseItems || []).slice(), b = state.bars, ms = TF_MS[state.tf];
-      if (layers.sessions && ms <= 30 * MIN && b.length) {
-        const endKnown = new Set(known(state.tf).filter((x) => x.kind === "session").map((x) => x.key + "|" + x.drawnAt));
-        for (const s of NexusOverlay.SETTINGS.sessions) {
-          if (!NexusOverlay.inSession(b[b.length - 1].time, s)) continue;
-          let k = b.length - 1; while (k > 0 && NexusOverlay.inSession(b[k - 1].time, s)) k--;
-          if (endKnown.has(s.key + "|" + b[k].time)) continue;
-          let top = -Infinity, bottom = Infinity; for (let i = k; i < b.length; i++) { top = Math.max(top, b[i].high); bottom = Math.min(bottom, b[i].low); }
-          const col = NX.sessions[s.key] || "#878b94";
-          items.push({ type: "box", t1: b[k].time, t2: b[b.length - 1].time + ms, top, bottom, fill: hexA(col, 0.07), border: hexA(col, 0.5) });
-        }
-      }
       drawings.set(items);
+      if (opts.onRender) opts.onRender();
     }
     const hexA = (hex, a) => { const m = /^#?([0-9a-f]{2})([0-9a-f]{2})([0-9a-f]{2})$/i.exec(hex); return m ? `rgba(${parseInt(m[1], 16)},${parseInt(m[2], 16)},${parseInt(m[3], 16)},${a})` : hex; };
 
-    self.setLayers = (next) => { layers = Object.assign({}, layers, next); try { localStorage.setItem(LAYER_KEY, JSON.stringify(layers)); } catch (e) { /* storage blocked */ } render(); };
+    self.setLayers = (next) => {
+      layers = Object.assign({}, layers, next); try { localStorage.setItem(LAYER_KEY, JSON.stringify(layers)); } catch (e) { /* storage blocked */ }
+      if ("volume" in next) volume.setData(layers.volume ? state.bars.map(volOf) : []);
+      render();
+    };
     self.setTrade = (tr) => { state.trade = tr; render(); };
     self.fit = () => chart.timeScale().fitContent();
     self.reset = () => { chart.timeScale().resetTimeScale(); chart.priceScale("right").applyOptions({ autoScale: true }); chart.timeScale().scrollToRealTime(); };

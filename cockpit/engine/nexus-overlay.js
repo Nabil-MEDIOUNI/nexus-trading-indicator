@@ -170,17 +170,22 @@
   function levels(chart, st) {
     const c = chart.candles, out = [], last = c[c.length - 1], step = c.length > 1 ? c[c.length - 1].time - c[c.length - 2].time : chart.tfMin * MIN;
     const right = last.time + st.extRight * step;
-    const one = (htf, top, bottom) => {
-      if (!htf || htf.length < 2) return;
-      let k = htf.length - 1; while (k > 0 && htf[k].time > last.time) k--; // the higher timeframe candle the last chart candle is in
-      const prev = htf[k - 1], from = prev.time, to = htf[k].time;
+    // the period the last chart candle is in comes from the clock (UTC 4H blocks and days, weeks from Monday), never from the
+    // higher-timeframe candles: the forming one may be missing (it failed to load) and must not turn yesterday into today
+    const DAY = 1440 * MIN, periodStart = (t, span) => (span === 7 * DAY ? Math.floor((t - 4 * DAY) / span) * span + 4 * DAY : Math.floor(t / span) * span);
+    const one = (htf, span, top, bottom) => {
+      if (!htf || !htf.length) return;
+      const to = periodStart(last.time, span);
+      let k = htf.length - 1; while (k >= 0 && htf[k].time >= to) k--; // the newest higher-timeframe candle before this period
+      if (k < 0) return;
+      const prev = htf[k], from = prev.time;
       let hiT = null, loT = null, hi = -Infinity, lo = Infinity;
       for (const b of c) { if (b.time < from || b.time >= to) continue; if (b.high > hi) { hi = b.high; hiT = b.time; } if (b.low < lo) { lo = b.low; loT = b.time; } }
       out.push({ text: top, y: prev.high, t1: hiT !== null ? hiT : c[0].time, t2: right }, { text: bottom, y: prev.low, t1: loT !== null ? loT : c[0].time, t2: right });
     };
-    if (chart.tfMin <= 60) one(chart.h4, "P4HH", "P4HL");
-    if (chart.tfMin <= 240) one(chart.d, "PDH", "PDL");
-    if (chart.tfMin === 1440) one(chart.w, "PWH", "PWL");
+    if (chart.tfMin <= 60) one(chart.h4, 240 * MIN, "P4HH", "P4HL");
+    if (chart.tfMin <= 240) one(chart.d, 1440 * MIN, "PDH", "PDL");
+    if (chart.tfMin === 1440) one(chart.w, 10080 * MIN, "PWH", "PWL");
     return out;
   }
 

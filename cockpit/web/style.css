@@ -107,6 +107,7 @@ input:focus-visible, select:focus-visible, textarea:focus-visible { outline: 2px
 }
 [data-tip]:hover::after, [data-tip]:focus-visible::after { opacity: 1; visibility: visible; }
 [data-tip][data-tip-align="left"]::after { left: auto; right: 0; transform: none; }
+[data-tip][data-tip-align="right"]::after { left: calc(100% + 8px); top: 50%; transform: translateY(-50%); } /* the vertical drawing toolbar: tips to the right, like TradingView */
 [data-tip].tip-up::after { top: auto; bottom: calc(100% + 6px); }
 .linkbtn { background: none; border: 0; padding: 4px 0; cursor: pointer; color: var(--accent); font-weight: 500; text-decoration: underline; text-underline-offset: 3px; }
 .linkbtn:hover { color: var(--accent-hover); }
@@ -1162,8 +1163,24 @@ tr.is-forming td { background: linear-gradient(90deg, rgba(201, 138, 0, .07), tr
 .nx-table .up { color: #22ab94; } .nx-table .down { color: #f7525f; } .nx-table .flat { color: #787b86; }
 @media (max-width: 700px) { .cv-wrap { height: 60vh; } .nx-table { right: 56px; font-size: 9px; } }
 
-/* ---- drawing tools (2026-09-28): the trader's TradingView favorites as a floating toolbar on the chart's left */
-.dt-bar { position: absolute; left: 6px; top: 8px; z-index: 4; display: flex; flex-direction: column; gap: 2px; padding: 4px; background: #fff; border: 1px solid var(--line); border-radius: 6px; box-shadow: 0 1px 4px rgba(0,0,0,.08); }
+/* ---- drawing tools: the trader's TradingView favorites in a full-height column on the chart's left, like TradingView's toolbar */
+.dt-bar { position: absolute; left: 0; top: 0; bottom: 0; width: 48px; box-sizing: border-box; z-index: 4; display: flex; flex-direction: column; align-items: center; gap: 4px; padding: 6px 0; background: #fff; border-right: 4px solid #f0f3fa; }
+.cv-chart { position: absolute; left: 48px; top: 0; right: 0; bottom: 0; }
+/* the legend, like TradingView's: the symbol line with open, high, low, close and change, then one row per indicator */
+.cv-legend { position: absolute; left: 56px; top: 6px; z-index: 3; font: 400 13px/1.6 -apple-system, BlinkMacSystemFont, "Trebuchet MS", Roboto, Ubuntu, sans-serif; color: #131722; pointer-events: none; }
+.cv-legend .lg-sym { display: flex; gap: 10px; align-items: baseline; white-space: nowrap; }
+.cv-legend .lg-sym b { font-weight: 400; font-size: 15px; }
+.cv-legend .lg-ohlc span { margin-right: 6px; }
+.cv-legend .up { color: #089981; } .cv-legend .down { color: #f23645; }
+.cv-legend .lg-row { display: flex; align-items: center; gap: 4px; min-height: 26px; pointer-events: auto; width: max-content; padding: 0 4px 0 0; border-radius: 4px; }
+.cv-legend .lg-row:hover { background: rgba(255,255,255,.9); box-shadow: 0 0 0 1px #e0e3eb; }
+.cv-legend .lg-row .lg-name { padding-left: 2px; }
+.cv-legend .lg-row.off .lg-name { color: #b2b5be; }
+.cv-legend .lg-row button { display: none; width: 24px; height: 24px; border: 0; border-radius: 4px; background: none; color: #131722; cursor: pointer; padding: 0; place-items: center; }
+.cv-legend .lg-row:hover button, .cv-legend .lg-row button:focus-visible, .cv-legend .lg-row.off button.lg-eye { display: grid; }
+.cv-legend .lg-row button:hover { background: #f0f3fa; }
+.cv-legend .lg-row button svg { width: 18px; height: 18px; }
+.cv-legend .lg-val { margin-left: 4px; }
 .dt-bar button { width: 32px; height: 32px; display: grid; place-items: center; border: 0; border-radius: 4px; background: none; color: #131722; cursor: pointer; }
 .dt-bar button svg { width: 24px; height: 24px; }
 .dt-bar button:hover { background: rgba(20,23,31,.06); }

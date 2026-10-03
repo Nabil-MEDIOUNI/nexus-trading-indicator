@@ -19,7 +19,7 @@ const ChartView = (function () {
   }
   function ensure() {
     if (chartObj) return chartObj;
-    chartObj = NexusChart.create($("cvWrap"), { onStatus: status });
+    chartObj = NexusChart.create($("cvChart"), { onStatus: status, onRender: () => Legend.paint() });
     tools = DrawTools.attach(chartObj, { toolbar: $("dtBar"), menu: $("dtMenu") });
     document.querySelectorAll("[data-cvlayer]").forEach((b) => b.setAttribute("aria-pressed", String(!!chartObj.layers[b.dataset.cvlayer])));
     return chartObj;
@@ -47,18 +47,21 @@ const ChartView = (function () {
   }
   const arrow = (v) => (v === 1 ? '<span class="up">▲</span>' : v === -1 ? '<span class="down">▼</span>' : v === 0 ? '<span class="flat">◆</span>' : '<span class="flat">-</span>');
   const NAME = { "1w": "Weekly", "1d": "Daily", "4h": "4H", "1h": "1H", "15m": "15m", "5m": "5m", "1m": "1m" };
+  // the rows appear as each timeframe's candles arrive (a slow one never holds the others back); "Int" like TradingView's "Internal"
+  let tableSeq = 0;
   async function paintTable() {
     clearTimeout(tableTimer);
-    const el = $("cvTable");
-    if (!chartObj || !chartObj.layers.table) { el.innerHTML = ""; return; }
-    try {
-      const coin = view.coin, rows = await Promise.all(TABLE_TFS.map((tf) => liveRow(coin, tf)));
-      if (coin !== view.coin) return; // the coin changed while the rows loaded
-      const d = { rows };
-      const kz = NexusMarket.sessionOf(Date.now()), kzName = { London: "London", NYAM: "New York AM", NYPM: "New York PM", NYLunch: "New York Lunch", Asia: "Asia" }[kz] || "-";
-      el.innerHTML = `<table><thead><tr><th scope="col">TF</th><th scope="col">Int</th><th scope="col">Swing</th><th scope="col">EMA</th></tr></thead><tbody>${d.rows.map((r) => `<tr><td class="tf">${NAME[r.tf]}</td><td>${arrow(r.internal)}</td><td>${arrow(r.swing)}</td><td>${arrow(r.ema)}</td></tr>`).join("")}<tr><td class="tf">KZ</td><td colspan="3">${kzName}</td></tr></tbody></table>`;
-    } catch (e) { el.innerHTML = ""; }
-    tableTimer = setTimeout(paintTable, 30000);
+    const el = $("cvTable"), seq = ++tableSeq;
+    if (!chartObj || !chartObj.shown().table) { el.innerHTML = ""; return; }
+    const coin = view.coin, rows = TABLE_TFS.map((tf) => ({ tf, internal: null, swing: null, ema: null }));
+    const kz = NexusMarket.sessionOf(Date.now()), kzName = { London: "London", NYAM: "New York AM", NYPM: "New York PM", NYLunch: "New York Lunch", Asia: "Asia" }[kz] || "-";
+    const draw = () => {
+      if (seq !== tableSeq || coin !== view.coin) return;
+      el.innerHTML = `<table><thead><tr><th scope="col">TF</th><th scope="col">Internal</th><th scope="col">Swing</th><th scope="col">EMA</th></tr></thead><tbody>${rows.map((r) => `<tr><td class="tf">${NAME[r.tf]}</td><td>${arrow(r.internal)}</td><td>${arrow(r.swing)}</td><td>${arrow(r.ema)}</td></tr>`).join("")}<tr><td class="tf">KZ</td><td colspan="3">${kzName}</td></tr></tbody></table>`;
+    };
+    draw();
+    await Promise.all(TABLE_TFS.map((tf, k) => liveRow(coin, tf).then((r) => { rows[k] = r; draw(); })));
+    if (seq === tableSeq) tableTimer = setTimeout(paintTable, 30000);
   }
 
   $("cvCoin").addEventListener("change", () => { view.coin = $("cvCoin").value; save(); load(); });
@@ -77,6 +80,55 @@ const ChartView = (function () {
   document.addEventListener("pointerdown", (e) => { if (!$("cvLayersPanel").hidden && !e.target.closest("#chartTab .layers-menu")) setMenu(false); });
   $("cvFit").addEventListener("click", () => chartObj && chartObj.fit());
   $("cvReset").addEventListener("click", () => chartObj && chartObj.reset());
+
+  // The legend at the top left, like TradingView's: "JTO / U.S. Dollar · 15 · Kraken", the open, high, low, close and change of
+  // the candle under the crosshair (the newest one otherwise), then one row per indicator with an eye to hide or show it and,
+  // for Nexus, the settings (which Nexus parts are drawn). A hidden indicator stays listed in grey, like on TradingView.
+  const Legend = (function () {
+    const el = $("cvLegend"), TFN = { "1m": "1", "5m": "5", "15m": "15", "1h": "1h", "4h": "4h", "1d": "1D", "1w": "1W", "1M": "1M" };
+    const EYE = '<svg viewBox="0 0 18 18" aria-hidden="true"><path d="M1.5 9S4.5 3.8 9 3.8 16.5 9 16.5 9 13.5 14.2 9 14.2 1.5 9 1.5 9z" fill="none" stroke="currentColor"/><circle cx="9" cy="9" r="2.3" fill="none" stroke="currentColor"/></svg>';
+    const EYE_OFF = '<svg viewBox="0 0 18 18" aria-hidden="true"><path d="M1.5 9S4.5 3.8 9 3.8 16.5 9 16.5 9 13.5 14.2 9 14.2 1.5 9 1.5 9z" fill="none" stroke="currentColor"/><path d="M3 15L15 3" stroke="currentColor"/></svg>';
+    const GEAR = '<svg viewBox="0 0 18 18" aria-hidden="true"><circle cx="9" cy="9" r="2.4" fill="none" stroke="currentColor"/><path d="M9 1.8v2.1M9 14.1v2.1M1.8 9h2.1M14.1 9h2.1M3.9 3.9l1.5 1.5M12.6 12.6l1.5 1.5M3.9 14.1l1.5-1.5M12.6 5.4l1.5-1.5" stroke="currentColor"/></svg>';
+    let hover = null, built = false;
+    const fmt = (v, d) => (v == null ? "" : Number(v).toFixed(d));
+    const vfmt = (v) => (v >= 1e9 ? (v / 1e9).toFixed(2) + " B" : v >= 1e6 ? (v / 1e6).toFixed(2) + " M" : v >= 1e3 ? (v / 1e3).toFixed(2) + " K" : (v || 0).toFixed(2));
+    function rows() {
+      return [
+        { key: "nexus", name: "NEXUS", gear: true },
+        { key: "volume", name: () => `Vol · ${view.coin}`, value: (b) => b && vfmt(b.volume) },
+        { key: "rsi", name: "RSI 14 close" },
+      ];
+    }
+    function paint() {
+      const c = chartObj; if (!c || !c.bars.length) { el.innerHTML = ""; return; }
+      const b = c.bars, bar = (hover && c.barAt(hover)) || b[b.length - 1], i = b.indexOf(bar), prev = i > 0 ? b[i - 1] : null;
+      const d = Math.max(0, String(bar.close).split(".")[1] ? String(bar.close).split(".")[1].length : 0, 2);
+      const ch = prev ? bar.close - prev.close : 0, cls = bar.close >= bar.open ? "up" : "down";
+      const L = c.layers;
+      el.innerHTML = `<div class="lg-sym"><b>${view.coin} / U.S. Dollar · ${TFN[view.tf] || view.tf} · Kraken</b><span class="lg-ohlc ${cls}"><span>O${fmt(bar.open, d)}</span><span>H${fmt(bar.high, d)}</span><span>L${fmt(bar.low, d)}</span><span>C${fmt(bar.close, d)}</span><span>${ch >= 0 ? "+" : "−"}${fmt(Math.abs(ch), d)} (${ch >= 0 ? "+" : "−"}${prev ? fmt(Math.abs(ch / prev.close) * 100, 2) : "0.00"}%)</span></span></div>` +
+        rows().map((r) => {
+          const on = L[r.key] !== false, name = typeof r.name === "function" ? r.name() : r.name, val = r.value && on ? r.value(bar) : "";
+          return `<div class="lg-row${on ? "" : " off"}" data-lg="${r.key}"><span class="lg-name">${name}</span>${val ? `<span class="lg-val ${cls}">${val}</span>` : ""}` +
+            `<button type="button" class="lg-eye" data-lg-act="eye" aria-pressed="${on}" aria-label="${on ? "Hide" : "Show"} ${name}">${on ? EYE : EYE_OFF}</button>` +
+            (r.gear ? `<button type="button" data-lg-act="gear" aria-label="${name} settings">${GEAR}</button>` : "") + "</div>";
+        }).join("");
+    }
+    el.addEventListener("click", (e) => {
+      const btn = e.target.closest("button[data-lg-act]"); if (!btn || !chartObj) return;
+      const key = btn.closest(".lg-row").dataset.lg;
+      if (btn.dataset.lgAct === "eye") {
+        chartObj.setLayers({ [key]: chartObj.layers[key] === false });
+        if (key === "nexus") paintTable();
+        document.querySelectorAll(`[data-cvlayer="${key}"]`).forEach((x) => x.setAttribute("aria-pressed", String(chartObj.layers[key])));
+        paint();
+      } else setMenu(true);
+    });
+    function hook() {
+      if (built || !chartObj) return; built = true;
+      chartObj.chart.subscribeCrosshairMove((p) => { const t = p && p.time != null ? p.time * 1000 : null; if (t !== hover) { hover = t; paint(); } });
+    }
+    return { paint() { hook(); paint(); } };
+  })();
 
   return { show() { if (!chartObj) load(); }, get chart() { return chartObj; }, get tools() { return tools; }, get view() { return view; } };
 })();
