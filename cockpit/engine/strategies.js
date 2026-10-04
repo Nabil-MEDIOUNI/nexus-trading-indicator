@@ -13,9 +13,9 @@
 //     opts: { trigTf: "5m" | "15m" }
 //   candidate: { coin, side: 1 | -1, entry, stop, target, r, knownAt, strategy, trigTf, killzone, why: [text] }
 (function (root, factory) {
-  if (typeof module === "object" && module.exports) module.exports = factory(require("./zones.js"));
-  else root.NexusStrategies = factory(root.NexusZones);
-})(typeof self !== "undefined" ? self : this, function (Z) {
+  if (typeof module === "object" && module.exports) module.exports = factory(require("./zones.js"), require("./market.js"));
+  else root.NexusStrategies = factory(root.NexusZones, root.NexusMarket);
+})(typeof self !== "undefined" ? self : this, function (Z, E) {
   const MIN = 60000, HOUR = 60 * MIN, DAY = 24 * HOUR;
   const TF_MS = { "5m": 5 * MIN, "15m": 15 * MIN, "1h": HOUR, "4h": 4 * HOUR, "1d": DAY, "1w": 7 * DAY };
   const RULES = { minR: 1.5, stopAtr: 0.1, maxStopPct: 0.01, sweepLookback: 12, zoneLookback: 4 };
@@ -219,5 +219,61 @@
     return { candidate: { coin: s.coin, side: dir, entry, stop, target, r: 1.5, knownAt: s.t, strategy: "H", trigTf, killzone: s.killzone, why: [`${htf} swing bias changed ${dir === 1 ? "up" : "down"} at ${iso(ch.knownAt)}`, `first killzone close after it: ${iso(s.t)}`, `stop and target at 1 and 1.5 ATR(${htf}) = ${fmt(atr)}`] } };
   }
 
-  return { STRATEGIES: { A, B, C, N, D, M, H: Hb }, RULES, levels, plan, trigger };
+  // ---- P, the ICT daily profile (the transcript "Master ICT Killzones in 6 minutes", 2026-10-04): Asia (20:00 to 24:00 New York)
+  // builds the range; London (02:00 to 05:00) takes one side of it; the market expands in the higher-timeframe direction; New York
+  // (07:00 to 10:00, the video's killzone) retraces into the London expansion and continues. The entry is a LIMIT order at the 15m
+  // order block (the trader's definition), the stop beyond the block, the target a fixed multiple (the video: 1:3). Returns
+  // { order: { side, entry, stop, target, r, knownAt, validUntil, strategy, why } }: the order fills only if price trades back to it.
+  const nyHour = (t) => { const d = new Date(t - E.nyOffsetHours(t) * 3600000); return d.getUTCHours() + d.getUTCMinutes() / 60; };
+  const nyDayStart = (t) => { const off = E.nyOffsetHours(t) * 3600000, d = new Date(t - off); return Date.UTC(d.getUTCFullYear(), d.getUTCMonth(), d.getUTCDate()) + off; };
+  const inLondon = (t) => { const h = nyHour(t); return h >= 2 && h < 5; };
+  const inNyIct = (t) => { const h = nyHour(t); return h >= 7 && h < 10; };
+  function order(s, { strategy, dir, ob, rr, why }) {
+    const atr = s.atr("15m");
+    if (!atr) return { skip: "no ATR yet" };
+    const entry = dir === 1 ? ob.hi : ob.lo, stop = (dir === 1 ? ob.lo : ob.hi) - dir * 0.1 * atr, risk = (entry - stop) * dir;
+    if (!(risk > 0)) return { skip: "no risk" };
+    if (risk / entry > 0.03) return { skip: "stop wider than 3% of price" };
+    const close = s.candle("15m").close;
+    if ((close - entry) * dir <= 0) return { skip: "price already beyond the entry" };
+    return { order: { coin: s.coin, side: dir, entry, stop, target: entry + dir * rr * risk, r: rr, knownAt: s.t, validUntil: nyDayStart(s.t - 1) + 10 * 3600000, strategy, trigTf: "15m", killzone: inLondon(s.t - 1) ? "London" : "NYICT", why: why.concat([`${dir === 1 ? "buy" : "sell"} limit ${fmt(entry)} at the 15m order block ${fmt(ob.lo)} to ${fmt(ob.hi)}`, `stop ${fmt(stop)}, target ${fmt(entry + dir * rr * risk)} (${rr}R)`]) } };
+  }
+  // the Asia range of today (it ended at 00:00 New York) and when its sides were taken
+  function asiaToday(s) {
+    const a = s.recent("5m", (e) => e.kind === "session" && e.key === "Asia", s.t - DAY, 1)[0];
+    if (!a || a.drawnAt < nyDayStart(s.t - 1) - 5 * HOUR) return null;
+    const taken = s.recent("5m", (e) => e.kind === "taken" && e.key === "Asia" && e.sessionStart === a.drawnAt, a.knownAt);
+    const at = (side) => { const e = taken.find((x) => x.side === side); return e ? e.knownAt : null; };
+    return { a, highTakenAt: at("high"), lowTakenAt: at("low") };
+  }
+  // P-London: in London, the Daily bias; the Asia side against it was swept; a 15m order block with the bias forms after the sweep:
+  // the limit order goes at that block when it becomes known (once per block)
+  function PL(s, { rr = 3 }) {
+    if (!inLondon(s.t - 1)) return null;
+    const dir = s.bias("1d"), A_ = dir && asiaToday(s);
+    if (!A_) return null;
+    const sweptAt = dir === 1 ? A_.lowTakenAt : A_.highTakenAt;
+    if (!sweptAt) return null;
+    const ob = s.recent("15m", (e) => e.kind === "ob" && e.dir === dir && e.knownAt === s.t && e.impulseAt >= sweptAt - 15 * MIN, s.t, 1)[0];
+    if (!ob) return null;
+    return order(s, { strategy: "P-London", dir, ob, rr, why: [`Daily swing bias ${dir === 1 ? "up" : "down"}`, `Asia ${dir === 1 ? "low" : "high"} swept in London at ${iso(sweptAt)}`, `15m order block after the sweep`] });
+  }
+  // P-NY: at the first 15m close of the New York window (07:00), the Daily bias; London expanded beyond the Asia range with the bias;
+  // the limit order goes at the newest 15m order block with the bias formed in London, still valid
+  function PN(s, { rr = 3 }) {
+    if (!inNyIct(s.t - 1) || inNyIct(s.t - 1 - 15 * MIN)) return null; // the first 15m close of the window only
+    const dir = s.bias("1d"), A_ = dir && asiaToday(s);
+    if (!A_) return null;
+    const day = nyDayStart(s.t - 1), lStart = day + 2 * HOUR, lEnd = day + 5 * HOUR;
+    const london = lastCandles(s, "15m", 40).filter((c) => c.time >= lStart && c.time < lEnd);
+    if (london.length < 8) return null;
+    const expanded = dir === 1 ? Math.max(...london.map((c) => c.high)) > A_.a.high : Math.min(...london.map((c) => c.low)) < A_.a.low;
+    if (!expanded) return null;
+    const ended = new Set(s.recent("15m", (e) => e.kind === "ob-end", lStart).map((e) => e.id.replace(/\|end$/, "")));
+    const ob = s.recent("15m", (e) => e.kind === "ob" && e.dir === dir && e.impulseAt >= lStart && e.impulseAt < lEnd && !ended.has(e.id), lStart, 1)[0];
+    if (!ob) return null;
+    return order(s, { strategy: "P-NY", dir, ob, rr, why: [`Daily swing bias ${dir === 1 ? "up" : "down"}`, `London expanded beyond the Asia ${dir === 1 ? "high" : "low"}`, `New York retracement into the London 15m order block`] });
+  }
+
+  return { STRATEGIES: { A, B, C, N, D, M, H: Hb, PL, PN }, inLondon, inNyIct, RULES, levels, plan, trigger };
 });

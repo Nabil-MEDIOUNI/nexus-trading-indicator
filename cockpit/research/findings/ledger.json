@@ -687,5 +687,66 @@
       }
     },
     "ranAt": "2026-10-03T21:37:48.170Z"
+  },
+  {
+    "study": "killzone-lab-ict",
+    "script": "cockpit/research/findings/2026-10-03-kraken/killzone-lab-ict.js",
+    "rulesHash": "9498ce0a1fc7e3824e1a1fbdc173e16c5b059f2ea69f42481af3d1a8f0e68ae7",
+    "registeredAt": "2026-10-04T06:33:40.730Z",
+    "source": "kraken",
+    "period": "2022-07-01..2026-07-01",
+    "variants": [
+      "P-London-3R",
+      "P-London-2R",
+      "P-NY-3R",
+      "P-NY-2R"
+    ],
+    "results": {
+      "P-London-3R": {
+        "n": 1521,
+        "avgR": -0.409802168590576,
+        "grossR": -0.22731010749082858,
+        "verdict": {
+          "K1": false,
+          "K2": false,
+          "finalist": false
+        },
+        "passRate": 0.101
+      },
+      "P-London-2R": {
+        "n": 1549,
+        "avgR": -0.42929334133080704,
+        "grossR": -0.24687222395305544,
+        "verdict": {
+          "K1": false,
+          "K2": false,
+          "finalist": false
+        },
+        "passRate": 0.048
+      },
+      "P-NY-3R": {
+        "n": 587,
+        "avgR": -0.3922473997501259,
+        "grossR": -0.20287627916971004,
+        "verdict": {
+          "K1": false,
+          "K2": false,
+          "finalist": false
+        },
+        "passRate": 0.124
+      },
+      "P-NY-2R": {
+        "n": 592,
+        "avgR": -0.35212162589113294,
+        "grossR": -0.15993216227801496,
+        "verdict": {
+          "K1": false,
+          "K2": false,
+          "finalist": false
+        },
+        "passRate": 0.056
+      }
+    },
+    "ranAt": "2026-10-04T06:35:34.318Z"
   }
 ]

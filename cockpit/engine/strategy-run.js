@@ -89,13 +89,14 @@
       return s;
     }
 
-    function moments(triggerTf, from = -Infinity, to = Infinity) {
+    // pred (optional) decides from the candle's open time instead of the three killzones
+    function moments(triggerTf, from = -Infinity, to = Infinity, pred = null) {
       const d = D[triggerTf], out = [];
       if (!d) return out;
       for (const c of d.b) {
         const close = c.time + d.ms;
         if (close < from || close >= to) continue;
-        if (KILLZONES.includes(E.sessionOf(c.time))) out.push(close);
+        if (pred ? pred(c.time) : KILLZONES.includes(E.sessionOf(c.time))) out.push(close);
       }
       return out;
     }
