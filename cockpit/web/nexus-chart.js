@@ -289,7 +289,9 @@
     };
     self.load = async (coin, tf, o = {}) => {
       // a replay keeps its moment and its play across a timeframe switch (the trader looks deeper without losing the place)
-      const keepPast = rp.on && state.live === false && coin === state.coin;
+      // a chart of the past stays one: asked with an end in the past, or a replay on one kept across a switch (2026-10-04: the
+      // replay's reach, the moment plus 400 candles, capped at now, made a review chart live, its higher timeframes from today)
+      const keepPast = (Number.isFinite(o.until) && o.until < Date.now()) || (rp.on && state.live === false && coin === state.coin);
       const was = rp.on && state.bars.length && coin === state.coin ? { t: rp.moment, playing: !!rp.timer, speed: rp.speed || 1 } : Number.isFinite(o.replayAt) ? { t: o.replayAt, playing: false, speed: 1 } : null;
       if (was) o = Object.assign({}, o, { until: Math.min(Date.now(), Math.max(o.until || 0, was.t + 400 * TF_MS[tf])) });
       if (rp.on) { clearInterval(rp.timer); rp.timer = 0; rp.on = false; rp.all = null; rp.ctxAll = null; if (opts.onReplay) opts.onReplay(self.replay.state()); } // a new coin or timeframe ends the replay

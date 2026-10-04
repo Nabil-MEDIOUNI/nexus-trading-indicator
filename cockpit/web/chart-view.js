@@ -56,11 +56,41 @@ const ChartView = (function () {
     const t = reviewTrade, ms = CandleClient.TF_MS[view.tf];
     return { id: "review-position", tool: t.dir === 1 ? "long" : "short", points: [{ t: t.time, p: t.entry }, { t: t.time, p: t.stop }, { t: t.time, p: t.target }, { t: t.time + 12 * ms, p: t.entry }], style: Object.assign({}, DrawTools.DEFAULTS[t.dir === 1 ? "long" : "short"]), template: null };
   }
+  const reviewPosition = () => { const d = reviewDrawings.filter((x) => x.tool === "long" || x.tool === "short").pop(); return d ? { side: d.tool === "long" ? 1 : -1, entryTime: d.points[0].t, entry: d.points[0].p, stop: d.points[1].p, target: d.points[2].p } : null; };
   function reviewReport() {
-    const d = reviewDrawings.filter((x) => x.tool === "long" || x.tool === "short").pop();
-    const position = d ? { side: d.tool === "long" ? 1 : -1, entryTime: d.points[0].t, entry: d.points[0].p, stop: d.points[1].p, target: d.points[2].p } : null;
-    window.parent.postMessage({ review: "position", position }, location.origin);
+    window.parent.postMessage({ review: "position", position: reviewPosition() }, location.origin);
+    reviewResult();
   }
+  // the result at a glance (the trader, 2026-10-04): the position on the chart, the rules' or the trader's own, played through the
+  // 1m candles from its entry to the replay moment (the same on every chart timeframe). Open until price touches the stop or the
+  // target; one candle touching both counts the stop (the rules). The 1m candles are asked once per entry and window.
+  let resultCache = null; // { key, promise }
+  function minuteBars(from, to) {
+    const key = `${view.coin}|${from}|${to}`;
+    if (!resultCache || resultCache.key !== key) resultCache = { key, promise: CandleClient.get(view.coin, "1m", from, to, false).then((r) => r.bars, () => []) };
+    return resultCache.promise;
+  }
+  let resultSeq = 0;
+  async function reviewResult() {
+    const el = $("rpResult"), p = REVIEW && chartObj && chartObj.replay.on ? reviewPosition() : null, m = chartObj && chartObj.moment(), seq = ++resultSeq;
+    if (!p || m == null) { el.hidden = true; return; }
+    const rr = Math.abs(p.target - p.entry) / Math.abs(p.entry - p.stop);
+    let out = null;
+    if (m > p.entryTime) {
+      const to = Math.max(m, Number.isFinite(REVIEW_END) ? REVIEW_END : 0) + 24 * 3600000, bars = await minuteBars(p.entryTime, to - (to % 3600000));
+      if (seq !== resultSeq) return; // a newer moment or position came first
+      for (const b of bars) {
+        if (b.time < p.entryTime || b.time + 60000 > m) continue;
+        const stop = p.side === 1 ? b.low <= p.stop : b.high >= p.stop, target = p.side === 1 ? b.high >= p.target : b.low <= p.target;
+        if (stop) { out = "loss"; break; }
+        if (target) { out = "win"; break; }
+      }
+    }
+    el.hidden = false;
+    el.className = "rp-result" + (out ? " " + out : "");
+    el.textContent = out === "win" ? `Target hit +${rr.toFixed(1)}R` : out === "loss" ? "Stop hit -1R" : m > p.entryTime ? "Open" : "At the entry";
+  }
+
   if (REVIEW) window.addEventListener("message", (e) => {
     if (e.origin !== location.origin || !e.data || !chartObj) return;
     if (e.data.review === "reset" && reviewTrade) { reviewDrawings = [rulesPosition()]; tools.setList(reviewDrawings); reviewReport(); return; }
@@ -137,6 +167,7 @@ const ChartView = (function () {
     const act = items[symActive]; symFilter.setAttribute("aria-activedescendant", act ? "sym-" + act : "");
   }
   function openSym(open) {
+    if (REVIEW && open) return; // a review is one setup: its coin is fixed (the trader, 2026-10-04)
     symPop.hidden = !open; $("cvSymBtn").setAttribute("aria-expanded", String(open));
     if (open) { symFilter.value = ""; symActive = Math.max(0, WATCHLIST.indexOf(view.coin)); paintSymList(); symFilter.focus(); const a = symList.querySelector(".active"); if (a) a.scrollIntoView({ block: "nearest" }); }
   }
@@ -319,6 +350,9 @@ const ChartView = (function () {
     $("rpStep").addEventListener("click", () => chartObj.replay.step(1));
     $("rpSpeed").addEventListener("change", () => { if (chartObj.replay.state().playing) chartObj.replay.play(+$("rpSpeed").value); });
     $("rpExit").addEventListener("click", () => chartObj.replay.stop());
+    // review: the replay back to the setup's entry (the call, the position and the conversation stay)
+    if (REVIEW) { $("cvSymBtn").tabIndex = -1; $("cvSymBtn").setAttribute("aria-disabled", "true"); }
+    if (REVIEW) { $("rpEntry").hidden = false; $("rpEntry").addEventListener("click", () => { chartObj.replay.pause(); chartObj.replay.startAt(Number(RP.get("at"))); }); }
     document.addEventListener("keydown", (e) => { if (picking && e.key === "Escape") { e.preventDefault(); pick(false); } });
     document.addEventListener("keydown", (e) => {
       if (!chartObj || !chartObj.replay.on || $("chartTab").hidden || (e.target.closest && e.target.closest("input, select, textarea"))) return;
@@ -326,9 +360,14 @@ const ChartView = (function () {
       else if (e.key === "Escape" && !REVIEW && !document.querySelector("dialog[open]")) chartObj.replay.stop();
     });
     function paint(s) {
+      reviewResult();
       $("cvReplayBar").hidden = !s.on; $("cvReplay").setAttribute("aria-pressed", String(s.on));
-      $("rpPlay").setAttribute("aria-label", s.playing ? "Pause" : "Play"); $("rpPlay").dataset.tip = s.playing ? "Pause" : "Play";
-      $("rpPlay").innerHTML = s.playing ? '<svg viewBox="0 0 20 20" aria-hidden="true"><rect x="5" y="4" width="3.5" height="12" fill="currentColor"/><rect x="11.5" y="4" width="3.5" height="12" fill="currentColor"/></svg>' : '<svg viewBox="0 0 20 20" aria-hidden="true"><path d="M6 4l10 6-10 6z" fill="currentColor"/></svg>';
+      // the icon only when playing changes (2026-10-04: rewritten on every step, a click held across a step was lost: Pause did nothing)
+      if ($("rpPlay").dataset.playing !== String(s.playing)) {
+        $("rpPlay").dataset.playing = String(s.playing);
+        $("rpPlay").setAttribute("aria-label", s.playing ? "Pause" : "Play"); $("rpPlay").dataset.tip = s.playing ? "Pause" : "Play";
+        $("rpPlay").innerHTML = s.playing ? '<svg viewBox="0 0 20 20" aria-hidden="true"><rect x="5" y="4" width="3.5" height="12" fill="currentColor"/><rect x="11.5" y="4" width="3.5" height="12" fill="currentColor"/></svg>' : '<svg viewBox="0 0 20 20" aria-hidden="true"><path d="M6 4l10 6-10 6z" fill="currentColor"/></svg>';
+      }
       $("rpStep").disabled = !!s.atEnd;
       $("rpTime").textContent = s.on && s.moment ? `Replay · ${berlin(s.moment)}` : "";
       // the table follows the replay moment (at most every half second while playing, and the last moment always)

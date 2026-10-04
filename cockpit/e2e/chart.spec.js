@@ -609,6 +609,12 @@ test.describe("review mode (web/review.html opens the chart in a frame)", () => 
     await page.keyboard.press("Escape");
     await page.waitForTimeout(800);
     expect(await page.evaluate(() => ChartView.chart.replay.on)).toBe(true);
+    // one setup: no coin picker, no Indicators; "Back to the entry" resets the replay
+    await expect(page.locator("#cvLayersBtn")).toBeHidden();
+    await page.locator("#cvSymBtn").click({ force: true });
+    await expect(page.locator("#cvSymPop")).toBeHidden();
+    await page.getByRole("button", { name: "Back to the entry" }).click();
+    await page.waitForFunction((t) => { const b = ChartView.chart.state.bars; return b[b.length - 1].time === t; }, AT - 900000);
     expect(await lastBar(page)).toBeLessThan(Date.now() - 86400000); // history only (the replay may load past END)
     expect(await page.evaluate((t) => ChartView.chart.state.bars.some((b) => b.time === t), live)).toBe(false);
     const inView = await page.evaluate(() => { const c = ChartView.chart, h = document.getElementById("cvChart").clientHeight; return [0.0935, 0.104].every((p) => { const y = c.series.priceToCoordinate(p); return y !== null && y >= 0 && y <= h; }); });
@@ -724,6 +730,28 @@ test.describe("replay you can steer (the trader, 2026-10-04)", () => {
     expect(today).toEqual([]);
   });
 
+  test("Pause works while the replay plays fast: a real click with the button held a moment", async ({ page }) => {
+    // 2026-10-04: "play and pause buttons are buggy": every step rewrote the button's icon, so a click held across a step was
+    // lost (7 of 7 on the real server at 10 candles a second)
+    await page.goto(url());
+    await ready(page, "ALGO|15m");
+    await page.selectOption("#rpSpeed", "10");
+    const box = await page.locator("#rpPlay").boundingBox(), x = box.x + box.width / 2, y = box.y + box.height / 2;
+    const click = async () => { await page.mouse.move(x, y); await page.mouse.down(); await page.waitForTimeout(150); await page.mouse.up(); };
+    for (let k = 0; k < 3; k++) {
+      await click(); await page.waitForTimeout(300);
+      expect(await page.evaluate(() => ChartView.chart.replay.state().playing), `play ${k}`).toBe(true);
+      await click(); await page.waitForTimeout(300);
+      expect(await page.evaluate(() => ChartView.chart.replay.state().playing), `pause ${k}`).toBe(false);
+    }
+    // the bar stays put while playing: the button under the pointer never moves
+    const xs = new Set();
+    await page.evaluate(() => ChartView.chart.replay.play(10));
+    for (let k = 0; k < 10; k++) { xs.add(Math.round((await page.locator("#rpPlay").boundingBox()).x)); await page.waitForTimeout(90); }
+    await page.evaluate(() => ChartView.chart.replay.pause());
+    expect([...xs]).toHaveLength(1);
+  });
+
   test("the replay goes on past the candles it first loaded", async ({ page }) => {
     await page.goto(url());
     await ready(page, "ALGO|15m");
@@ -763,6 +791,15 @@ test.describe("the review page: the trader corrects the trade and teaches the sy
     await page.getByRole("button", { name: "Skip it" }).click();
     await page.getByRole("button", { name: "Not real liquidity" }).click(); // the reasons show for a skip
     await page.locator("#rvMsg").fill("The real liquidity was the Asia low, not this swing.");
+    // Claude phrases the notes: a suggestion, the trader's text kept unless they use it
+    await page.getByRole("button", { name: "Help me phrase it" }).click();
+    await expect(page.locator("#rvPhrase")).toContainText("What I understood", { timeout: 20000 });
+    await page.getByRole("button", { name: "Keep mine" }).click();
+    await expect(page.locator("#rvMsg")).toHaveValue("The real liquidity was the Asia low, not this swing.");
+    await page.getByRole("button", { name: "Help me phrase it" }).click();
+    await page.getByRole("button", { name: "Use this" }).click();
+    await expect(page.locator("#rvMsg")).toHaveValue(/What I understood/);
+    await page.locator("#rvMsg").fill("The real liquidity was the Asia low, not this swing.");
     await page.getByRole("button", { name: "Send to Claude" }).click();
     await expect(page.locator("#rvConv")).toContainText("you moved the position", { timeout: 20000 });
     await expect(page.locator("#rvConv")).toContainText("the sweep must take the Asia low");
@@ -771,23 +808,31 @@ test.describe("the review page: the trader corrects the trade and teaches the sy
     expect(saved.dialog.length).toBe(2);
     const drawings = await page.evaluate(() => fetch("/api/drawings?coin=ALGO").then((r) => r.json()).then((d) => d.drawings));
     expect(drawings).toEqual([]); // the review's position never reaches the trader's own drawings
-    // start over: the call and the position back, the conversation kept
-    await page.getByRole("button", { name: "Start over" }).click();
-    await expect(page.locator("#rvPos")).toContainText("The rules' position");
+    // done only when submitted (2026-10-04): a draft until then; the chosen answer clicked again clears it; a change after a
+    // submit asks for a new one; there is no "Start over"
+    await expect(page.getByRole("button", { name: "Start over" })).toHaveCount(0);
+    await expect(page.locator("#rvCount")).toContainText("0 of 1 submitted");
+    await page.getByRole("button", { name: "Submit review" }).click();
+    await expect(page.getByRole("button", { name: "Submitted" })).toBeDisabled();
+    await expect(page.locator("#rvCount")).toContainText("1 of 1 submitted");
+    expect(await page.evaluate(() => fetch("/api/lab/review").then((r) => r.json()).then((d) => Object.values(d.labels)[0].submitted))).toBe(true);
+    await page.getByRole("button", { name: "Skip it" }).click(); // clicked again: cleared, the setup is open again
     await expect(page.getByRole("button", { name: "Skip it" })).toHaveAttribute("aria-pressed", "false");
-    await expect(page.locator("#rvConv")).toContainText("the sweep must take the Asia low");
+    await expect(page.getByRole("button", { name: "Submit review" })).toBeDisabled(); // take or skip first
+    await expect(page.locator("#rvCount")).toContainText("0 of 1 submitted");
+    await expect(page.locator("#rvConv")).toContainText("the sweep must take the Asia low"); // the conversation stays
   });
-  test("an empty answer is not counted, and Previous and Next walk every setup in order whatever the list shows", async ({ page, app }) => {
+  test("only a submitted answer is counted, and Previous and Next walk every setup in order whatever the list shows", async ({ page, app }) => {
     // 2026-10-04: an empty label (left by starting over) counted as answered, and on "Setup 2 of 144" Previous said "This is the
     // first one" because the list hid the answered first setup
     const AT = ASOF - 4 * 3600000 - ((ASOF - 4 * 3600000) % 900000);
     const one = (k) => ({ id: `sweep|ALGO|15m|${AT - k * 900000}`, set: "sweep", coin: "ALGO", kz: "London", trigTf: "15m", t: AT - k * 900000, side: 1, entry: 0.0968, stop: 0.0955, target: 0.0990, targetName: "PDH", plannedR: 1.7, outcome: { R: 1.6, exit: "target", mins: 60 }, level: "Asia low", levelKind: "Asia", ctx: {} });
     fs.mkdirSync(path.join(app.dir, "lab"), { recursive: true });
     fs.writeFileSync(path.join(app.dir, "lab", "review-sample.json"), JSON.stringify({ madeAt: "test", setups: [one(2), one(1)] }));
-    fs.writeFileSync(path.join(app.dir, "lab", "labels.json"), JSON.stringify({ [one(1).id]: { mine: null, decision: "take", reason: "", notes: "", at: 1 }, [one(2).id]: { mine: null, decision: null, reason: "", notes: "", at: 1 } }));
+    fs.writeFileSync(path.join(app.dir, "lab", "labels.json"), JSON.stringify({ [one(1).id]: { mine: null, decision: "take", reason: "", notes: "", submitted: true, at: 1 }, [one(2).id]: { mine: null, decision: "skip", reason: "", notes: "", at: 1 } }));
     await page.goto("/review.html");
-    await expect(page.locator("#rvCount")).toContainText("1 of 2 answered");
-    await expect(page.locator(".rv-step")).toContainText("Setup 1 of 2"); // the empty one is still to do, so it opens first
+    await expect(page.locator("#rvCount")).toContainText("1 of 2 submitted");
+    await expect(page.locator(".rv-step")).toContainText("Setup 1 of 2"); // the draft is still to do, so it opens first
     await page.getByRole("button", { name: "Next setup" }).click();
     await expect(page.locator(".rv-step")).toContainText("Setup 2 of 2"); // the answered one, though the list hides it
     await page.getByRole("button", { name: "Previous" }).click();

@@ -122,6 +122,35 @@ class Review(base.ServerCase):
         finally:
             server.CLAUDE_CMD = "claude"
 
+    def test_phrasing_asks_claude_opus_with_the_notes_and_saves_nothing(self):
+        fake = os.path.join(server.LAB_DIR, "fake_claude.py")
+        with open(fake, "w", encoding="utf-8") as f:
+            f.write(
+                "import sys\n"
+                "prompt = sys.stdin.read()\n"
+                "print('model ' + sys.argv[sys.argv.index('--model') + 1])\n"
+                "print('notes seen' if 'sweep looks small' in prompt else 'no notes')\n"
+            )
+        server.CLAUDE_CMD = fake
+        try:
+            body = {
+                "id": "sweep|SOL|15m|1",
+                "decision": "skip",
+                "notes": "sweep looks small, no story",
+            }
+            status, got = self.api.call("POST", "/api/lab/phrase", body)
+            self.assertEqual(status, 200, got)
+            self.assertIn("model claude-opus-5-5", got["text"])
+            self.assertIn("notes seen", got["text"])
+            self.assertFalse(
+                os.path.exists(server.LABELS_FILE)
+            )  # phrasing saves nothing
+            self.assertEqual(
+                self.api.call("POST", "/api/lab/phrase", dict(body, notes=" "))[0], 400
+            )
+        finally:
+            server.CLAUDE_CMD = "claude"
+
     def test_bad_labels_are_refused(self):
         for bad in (
             {},
@@ -129,6 +158,8 @@ class Review(base.ServerCase):
             {"id": "a", "mine": "yes"},
             {"id": "a", "decision": "maybe"},
             {"id": "a", "reason": "x" * 3000},
+            {"id": "a", "submitted": "yes"},
+            {"id": "a", "submitted": True},  # a submitted review needs take or skip
         ):
             self.assertEqual(self.api.call("POST", "/api/lab/label", bad)[0], 400, bad)
         self.assertFalse(os.path.exists(server.LABELS_FILE))

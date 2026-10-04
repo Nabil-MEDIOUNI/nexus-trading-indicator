@@ -355,10 +355,13 @@ LABEL_FIELDS = {
     "decision": (str, type(None)),
     "reason": str,
     "notes": str,
+    # the trader submitted the review: only then is the setup done (2026-10-04)
+    "submitted": (bool, type(None)),
 }
 
 
 CLAUDE_CMD = os.environ.get("NEXUS_CLAUDE_CMD", "claude")  # tests set a stand-in
+CLAUDE_MODEL = "claude-opus-5-5"  # the review's Claude: Opus 5.5, named, never the CLI's default (the trader, 2026-10-04)
 TEACH_RULES = """The setups come from the Nexus Cockpit's killzone lab (docs/cockpit.md 0.10). How the code finds a setup today:
 - Killzones London 02:00 to 05:00, New York AM 09:30 to 11:00, New York PM 13:30 to 16:00 (New York time).
 - Sweep then change of character: a candle wicks beyond a liquidity level (Asia, a previous killzone or session high or low,
@@ -383,7 +386,7 @@ def ask_claude(prompt):
                     shutil.which(CLAUDE_CMD) or CLAUDE_CMD
                 ]  # on Windows claude is an npm .cmd shim: the full path
             )
-            + ["-p", "--output-format", "text"],
+            + ["-p", "--model", CLAUDE_MODEL, "--output-format", "text"],
             input=prompt,
             capture_output=True,
             text=True,
@@ -425,6 +428,35 @@ def position_result(setup_id):
         )
     except (OSError, subprocess.SubprocessError, ValueError):
         return None
+
+
+def phrase(body):
+    """The trader's own notes on a setup, phrased clearly by Claude for the trader to use or not. Nothing is saved."""
+    notes = body.get("notes") if isinstance(body, dict) else None
+    if not isinstance(notes, str) or not notes.strip() or len(notes) > 4000:
+        raise HttpError(
+            400, "bad_request", "Write your notes first (at most 4000 characters)."
+        )
+    setup = {s["id"]: s for s in load_review()["setups"]}.get(body.get("id"))
+    if not setup:
+        raise HttpError(400, "bad_request", "Unknown setup.")
+    decision = (
+        body.get("decision")
+        if body.get("decision") in ("take", "skip")
+        else "not decided yet"
+    )
+    prompt = f"""A day trader is reviewing a setup on a chart and wrote quick notes on what they see and how it feels. Rewrite the notes
+as a clear observation in the trader's own voice (first person), plain English, short sentences, no em dashes, at most 120 words.
+Keep every point the trader made and its meaning; add no new observation, no advice, no judgement; keep their trading terms
+(CHoCH, BOS, FVG, sweep, liquidity, killzone, HH, HL, LH, LL). Answer with the rewritten text only.
+
+THE SETUP (for the terms; times in UTC milliseconds)
+{json.dumps(setup)}
+THE TRADER'S CALL: {decision}
+
+THE NOTES
+{notes.strip()}"""
+    return {"text": ask_claude(prompt)}
 
 
 def teach(body):
@@ -534,6 +566,8 @@ def save_label(body):
         label[k] = v
     if label["decision"] not in (None, "take", "skip"):
         raise HttpError(400, "bad_request", "decision must be take or skip.")
+    if label["submitted"] and not label["decision"]:
+        raise HttpError(400, "bad_request", "Say take it or skip it before you submit.")
     # the trader's own position, dragged on the chart: where the trade should have been
     pos = body.get("position")
     if pos is not None:
@@ -1040,6 +1074,8 @@ class AppHandler(BaseHTTPRequestHandler):
                 200,
                 {"ok": True, "saved": save_drawings(d.get("coin"), d.get("drawings"))},
             )
+        elif parsed.path == "/api/lab/phrase":
+            self._json(200, phrase(self.read_json_body()))
         elif parsed.path == "/api/lab/teach":
             self._json(200, teach(self.read_json_body()))
         elif parsed.path == "/api/lab/backtest-positions":
