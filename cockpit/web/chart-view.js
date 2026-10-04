@@ -31,7 +31,7 @@ const ChartView = (function () {
   });
   function ensure() {
     if (chartObj) return chartObj;
-    chartObj = NexusChart.create($("cvChart"), { onStatus: status, onRender: () => Legend.paint(), onReplay: (s) => Replay.paint(s) });
+    chartObj = NexusChart.create($("cvChart"), { onStatus: status, onRender: () => Legend.paint(), onReplay: (s) => Replay.paint(s), onReady: () => paintTable() });
     tools = DrawTools.attach(chartObj, REVIEW ? { toolbar: $("dtBar"), menu: $("dtMenu"), memory: { load: () => reviewDrawings, onChange: (l) => { reviewDrawings = l; reviewReport(); } } } : { toolbar: $("dtBar"), menu: $("dtMenu") });
     return chartObj;
   }
@@ -46,7 +46,6 @@ const ChartView = (function () {
     reviewTrade = reviewTrade || { time: at, dir: num("side"), entry: num("entry"), stop: num("stop"), target: num("target") };
     chartObj.setTrade(Object.assign(reviewTrade, { markOnly: true })); // the exit mark and the price scale; the position is a drawing
     if (!reviewPlaced) { reviewDrawings = [rulesPosition()]; tools.setList(reviewDrawings); reviewReport(); }
-    if (!reviewPlaced) chartObj.replay.startAt(reviewShown || at); // everything that had happened by the setup's moment
     reviewPlaced = true; // a timeframe switch later keeps the replay where the trader is (nexus-chart.js)
     window.parent.postMessage({ review: "ready", at }, location.origin);
   }
@@ -80,7 +79,9 @@ const ChartView = (function () {
     chartObj.replay.startAt(reviewShown);
   });
   function load() {
-    ensure().load(view.coin, view.tf, REVIEW && Number.isFinite(REVIEW_END) ? { keepView: true, until: REVIEW_END } : { keepView: true }); paintTable(); // a timeframe switch keeps the moment in view
+    // a timeframe switch keeps the moment in view; the review opens at the setup's moment (everything that had happened by then,
+    // drawn once). The table follows when the chart is ready (onReady).
+    ensure().load(view.coin, view.tf, REVIEW && Number.isFinite(REVIEW_END) ? { keepView: true, until: REVIEW_END, replayAt: reviewPlaced ? undefined : Number(RP.get("at")) } : { keepView: true });
     if (REVIEW) reviewSetup();
     if (toolsCoin !== view.coin) { toolsCoin = view.coin; tools.setCoin(view.coin); } // drawings belong to the coin, not the timeframe
   }
@@ -89,21 +90,12 @@ const ChartView = (function () {
   // table with "Live Table Updates" on: the candles of each timeframe INCLUDING the one still forming (decision D27; checked
   // against TradingView's table on JTO on 2026-10-03, 21 of 21 cells equal). The map's history stays closed candles only.
   const TABLE_TFS = ["1w", "1d", "4h", "1h", "15m", "5m", "1m"]; // each row reads CandleClient.recent: 1000 candles, more than the swing (400) and EMA (300) warm-ups
-  // in a replay: each timeframe's candles closed by the replay moment, and its open candle built from the chart's candles
-  async function replayCandles(coin, tf) {
-    const ms = CandleClient.TF_MS[tf], s = chartObj.replay.state(), chartMs = CandleClient.TF_MS[view.tf], end = s.time + chartMs;
-    const { bars } = await CandleClient.get(coin, tf, end - 1000 * ms, end, false);
-    const closed = bars.filter((b) => b.time + ms <= end);
-    if (ms > chartMs) {
-      const start = tf === "1w" ? Math.floor((s.time - 4 * 86400000) / ms) * ms + 4 * 86400000 : Math.floor(s.time / ms) * ms;
-      const inside = chartObj.bars.filter((b) => b.time >= start);
-      if (inside.length) closed.push({ time: start, open: inside[0].open, high: Math.max(...inside.map((b) => b.high)), low: Math.min(...inside.map((b) => b.low)), close: inside[inside.length - 1].close });
-    }
-    return { bars: closed };
-  }
-  async function liveRow(coin, tf) {
+  // moment: a replay's moment or a past chart's end: each timeframe's candles closed by then and the one forming then
+  // (CandleClient.at, the same for every chart timeframe: 2026-10-04 the table read today's candles at load and the chart's own
+  // candles in a replay, so one moment showed different rows on 5m and 1h). null: the live chart.
+  async function liveRow(coin, tf, moment) {
     try {
-      const { bars } = chartObj && chartObj.replay.on ? await replayCandles(coin, tf) : await CandleClient.recent(coin, tf); // the same window the chart's higher timeframes use: asked once
+      const { bars } = moment != null ? await CandleClient.at(coin, tf, moment) : await CandleClient.recent(coin, tf); // the same window the chart's higher timeframes use: asked once
       if (bars.length < 3) return { tf, internal: null, swing: null, ema: null };
       const m = NexusConcepts.mapAt(NexusConcepts.events(bars, tf, ["swing", "internal"]), NexusConcepts.series(bars, tf), Infinity);
       return { tf, internal: m.internal, swing: m.swingBias, ema: m.ema };
@@ -117,15 +109,17 @@ const ChartView = (function () {
     clearTimeout(tableTimer);
     const el = $("cvTable"), seq = ++tableSeq;
     if (!chartObj || !chartObj.shown().table) { el.innerHTML = ""; return; }
-    const coin = view.coin, rows = TABLE_TFS.map((tf) => ({ tf, internal: null, swing: null, ema: null }));
-    // KZ like the indicator: every session running now, by name, joined with " / " (nexus.pine mdt_session_join), "-" when none
-    const kzName = NexusOverlay.SETTINGS.sessions.filter((x) => NexusOverlay.inSession(Date.now(), x)).map((x) => x.name).join(" / ") || "-";
+    if (chartObj.state.ready !== `${view.coin}|${view.tf}`) return; // loading: the moment is not known yet (painted when ready)
+    const coin = view.coin, moment = chartObj.moment(), rows = TABLE_TFS.map((tf) => ({ tf, internal: null, swing: null, ema: null }));
+    // KZ like the indicator: every session running at the moment, by name, joined with " / " (nexus.pine mdt_session_join), "-" when none
+    const kzName = NexusOverlay.SETTINGS.sessions.filter((x) => NexusOverlay.inSession(moment != null ? moment : Date.now(), x)).map((x) => x.name).join(" / ") || "-";
     const draw = () => {
       if (seq !== tableSeq || coin !== view.coin) return;
       el.innerHTML = `<table><thead><tr><th scope="col">TF</th><th scope="col">Internal</th><th scope="col">Swing</th><th scope="col">EMA</th></tr></thead><tbody>${rows.map((r) => `<tr><td class="tf">${NAME[r.tf]}</td><td>${arrow(r.internal)}</td><td>${arrow(r.swing)}</td><td>${arrow(r.ema)}</td></tr>`).join("")}<tr><td class="tf">KZ</td><td class="nx-kz" colspan="3">${kzName}</td></tr></tbody></table>`;
     };
+    if (!el.querySelector("table")) draw(); // the first time: the empty table at once
+    await Promise.all(TABLE_TFS.map((tf, k) => liveRow(coin, tf, moment).then((r) => { rows[k] = r; })));
     draw();
-    await Promise.all(TABLE_TFS.map((tf, k) => liveRow(coin, tf).then((r) => { rows[k] = r; draw(); })));
     if (seq === tableSeq) tableTimer = setTimeout(paintTable, 30000);
   }
 
@@ -301,7 +295,7 @@ const ChartView = (function () {
 
   // Replay, like TradingView's Bar Replay: pick a candle, then step or play forward; Shift+Right steps one candle
   const Replay = (function () {
-    let picking = false, lastTableT = 0;
+    let picking = false, lastTableT = 0, tableLater = 0;
     const berlin = (t) => new Date(t).toLocaleString("en-GB", { timeZone: "Europe/Berlin", day: "2-digit", month: "short", year: "numeric", hour: "2-digit", minute: "2-digit" });
     function pick(on) { picking = on; $("cvReplayPick").hidden = !on; $("cvChart").classList.toggle("rp-picking", on); if (!on) $("cvReplayCut").hidden = true; $("cvReplay").setAttribute("aria-pressed", String(on || (chartObj && chartObj.replay.on))); }
     // the cut line follows the pointer, on the candle it would start from; everything after it is shaded (what replay hides)
@@ -329,16 +323,17 @@ const ChartView = (function () {
     document.addEventListener("keydown", (e) => {
       if (!chartObj || !chartObj.replay.on || $("chartTab").hidden || (e.target.closest && e.target.closest("input, select, textarea"))) return;
       if (e.shiftKey && e.key === "ArrowRight") { e.preventDefault(); chartObj.replay.step(1); }
-      else if (e.key === "Escape" && !document.querySelector("dialog[open]")) chartObj.replay.stop();
+      else if (e.key === "Escape" && !REVIEW && !document.querySelector("dialog[open]")) chartObj.replay.stop();
     });
     function paint(s) {
       $("cvReplayBar").hidden = !s.on; $("cvReplay").setAttribute("aria-pressed", String(s.on));
       $("rpPlay").setAttribute("aria-label", s.playing ? "Pause" : "Play"); $("rpPlay").dataset.tip = s.playing ? "Pause" : "Play";
       $("rpPlay").innerHTML = s.playing ? '<svg viewBox="0 0 20 20" aria-hidden="true"><rect x="5" y="4" width="3.5" height="12" fill="currentColor"/><rect x="11.5" y="4" width="3.5" height="12" fill="currentColor"/></svg>' : '<svg viewBox="0 0 20 20" aria-hidden="true"><path d="M6 4l10 6-10 6z" fill="currentColor"/></svg>';
       $("rpStep").disabled = !!s.atEnd;
-      $("rpTime").textContent = s.on && s.time ? `Replay · ${berlin(s.time)}` : "";
-      // the table follows the replay moment (at most every half second while playing)
-      if (!s.on || Date.now() - lastTableT > 500) { lastTableT = Date.now(); paintTable(); }
+      $("rpTime").textContent = s.on && s.moment ? `Replay · ${berlin(s.moment)}` : "";
+      // the table follows the replay moment (at most every half second while playing, and the last moment always)
+      clearTimeout(tableLater);
+      if (!s.on || Date.now() - lastTableT > 500) { lastTableT = Date.now(); paintTable(); } else tableLater = setTimeout(() => { lastTableT = Date.now(); paintTable(); }, 500);
     }
     return { paint };
   })();

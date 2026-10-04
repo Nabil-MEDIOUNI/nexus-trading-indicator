@@ -4,6 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Setup review</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 26 26'%3E%3Crect width='26' height='26' rx='7' fill='%230b5cad'/%3E%3Cpath d='M8 7v12M13 9v9M18 6v11' stroke='white' stroke-width='2' stroke-linecap='round'/%3E%3C/svg%3E">
 <link rel="stylesheet" href="style.css?v=11">
 <style>
   body { margin: 0; background: var(--bg); color: var(--ink); font: var(--text-base)/1.5 var(--font); }
@@ -29,19 +30,6 @@
   .rv-detail h2 { font-size: 20px; margin: 0; }
   .rv-detail .sub { color: var(--ink3); font-size: var(--text-sm); margin: 2px 0 10px; display: block; }
   .rv-story { background: var(--bg); border: 1px solid var(--line); border-radius: 8px; padding: 12px 14px; font-size: var(--text-base); line-height: 1.55; }
-  .rv-result { margin-top: 12px; border-radius: 8px; padding: 12px 14px; display: grid; gap: 6px; font-size: var(--text-sm); }
-  .rv-result.win { background: rgba(23, 107, 61, 0.1); border: 1px solid rgba(23, 107, 61, 0.35); }
-  .rv-result.loss { background: rgba(179, 38, 30, 0.08); border: 1px solid rgba(179, 38, 30, 0.35); }
-  .rv-result .badge { font-size: 22px; font-weight: 700; }
-  .rv-result.win .badge { color: var(--pos); } .rv-result.loss .badge { color: var(--neg); }
-  .rv-result .call { color: var(--ink2); }
-  .rv-more { margin-top: 12px; border: 1px solid var(--line); border-radius: 8px; padding: 6px 12px; }
-  .rv-more summary { cursor: pointer; font-weight: 500; padding: 4px 0; }
-  .rv-ctx { width: 100%; border-collapse: collapse; font-size: var(--text-sm); margin: 4px 0 6px; }
-  .rv-ctx .grp td { padding: 8px 0 2px; font-weight: 600; color: var(--ink2); }
-  .rv-ctx th { text-align: left; font-weight: 400; color: var(--ink3); padding: 2px 8px 2px 0; width: 42%; }
-  .rv-ctx td { padding: 2px 0; }
-  .rv-ctx .ok { color: var(--pos); } .rv-ctx .bad { color: var(--neg); } .rv-ctx .mid { color: var(--ink3); }
   .rv-btns { display: flex; gap: 8px; flex-wrap: wrap; margin-bottom: 8px; }
   .rv-btns button, .rv-bar button { font: inherit; font-size: var(--text-sm); padding: 7px 14px; border-radius: 6px; border: 1px solid var(--field); background: var(--surface); color: var(--ink); cursor: pointer; }
   .rv-btns button[aria-pressed="true"] { background: var(--accent); border-color: var(--accent); color: #fff; }
@@ -59,8 +47,7 @@
   .rv-btns .primary-soft { border-color: var(--accent); color: var(--accent); font-weight: 600; }
   .rv-sec { border-top: 1px solid var(--line); margin-top: 16px; padding-top: 4px; }
   .rv-sec h3 { font-size: var(--text-base); margin: 10px 0 8px; display: flex; gap: 8px; align-items: center; }
-  .rv-sec .n { display: inline-grid; place-items: center; width: 22px; height: 22px; border-radius: 50%; background: var(--accent); color: #fff; font-size: 12px; font-weight: 600; }
-  .rv-sec .q { margin: 10px 0 6px; font-weight: 500; }
+  .rv-sec .q { display: block; margin: 10px 0 6px; font-weight: 500; }
   .help { color: var(--ink3); font-size: var(--text-xs); margin: 6px 0; line-height: 1.5; }
   .rv-btns .primary { background: var(--accent); border-color: var(--accent); color: #fff; font-weight: 600; }
   .rv-btns button:disabled { opacity: 0.45; cursor: not-allowed; }
@@ -82,7 +69,7 @@
     <div class="rv-head">
       <h1>Setup review</h1>
       <p id="rvCount">Loading…</p>
-      <p>For each setup: look, make your call, see the result, then teach the system what is wrong.</p>
+      <p>For each setup: read the chart at the entry, say if you would take it and why, drag the position to where you would trade.</p>
       <div class="rv-filters">
         <select id="rvSet" aria-label="Set"><option value="">All sets</option><option value="sweep">Sweep then CHoCH</option><option value="break">Break and continue</option></select>
         <select id="rvKz" aria-label="Killzone"><option value="">All killzones</option><option>London</option><option>NYAM</option><option>NYPM</option></select>

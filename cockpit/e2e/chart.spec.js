@@ -213,6 +213,33 @@ test.describe("drawings sit on their candles", () => {
     expect(r.label).toBeLessThan(0.01);
   });
 
+  test("fair value gaps that overlap keep their names apart, and each higher timeframe has its own colour", async ({ page }) => {
+    // 2026-10-04: "fvgs overlap, the labels collide and they all have the same style"
+    await openChart(page);
+    await page.waitForFunction(() => ChartView.chart.state.ready === "ALGO|15m");
+    const layout = await page.evaluate(async () => {
+      const c = ChartView.chart, b = c.state.bars, t1 = b[b.length - 30].time, mid = b[b.length - 1].close;
+      const box = (text, lo, hi) => ({ type: "box", extendRight: true, t1, top: hi, bottom: lo, fill: "rgba(0,0,0,0.1)", border: "#000", dash: "dashed", middle: "#000", text, textColor: "#000", textSize: 10, bold: true });
+      c.layer.set([box("FVG (1H)", mid * 0.999, mid * 1.001), box("FVG (4H)", mid * 0.9992, mid * 1.0012)]); // nearly the same middle
+      await new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)));
+      return c.layer.textLayout;
+    });
+    expect(layout.map((x) => x.text).sort()).toEqual(["FVG (1H)", "FVG (4H)"]);
+    const [a, b] = layout.sort((x, y) => x.top - y.top);
+    expect(b.top).toBeGreaterThanOrEqual(a.bottom); // one under the other, not on top of each other
+    // the real gaps: the 1H and 4H ones on a 15m chart are drawn in their own colours, the chart's own in the trader's black
+    await page.evaluate(() => ChartView.chart.render());
+    const colours = await page.evaluate(() => Object.fromEntries(ChartView.chart.state.baseItems.filter((i) => i.type === "box" && /^FVG/.test(i.text || "")).map((i) => [i.text, i.border])));
+    for (const [name, col] of Object.entries(colours)) expect(col, name).toBe({ "FVG (15min)": "rgba(0,0,0,1)", "FVG (1H)": "rgba(41,98,255,0.85)", "FVG (4H)": "rgba(156,39,176,0.85)" }[name]);
+    expect(Object.keys(colours).length).toBeGreaterThan(0);
+    // the 15m gaps on the 5m chart (2026-10-04: "15min fvg is not appearing on the 5min and 1min")
+    await page.locator('#cvTfs [data-tf="5m"]').click();
+    await page.waitForFunction(() => ChartView.chart.state.ready === "ALGO|5m");
+    const on5 = await page.evaluate(() => ChartView.chart.state.baseItems.filter((i) => i.type === "box" && i.text === "FVG (15min)").map((i) => i.border));
+    expect(on5.length).toBeGreaterThan(0);
+    expect(on5[0]).toBe("rgba(216,27,96,0.85)");
+  });
+
   test("the legend shows the candle and hides or shows Nexus and Volume like TradingView's eye", async ({ page }) => {
     await openChart(page);
     await page.waitForFunction(() => ChartView.chart.state.overlay);
@@ -568,7 +595,7 @@ test.describe("review mode (web/review.html opens the chart in a frame)", () => 
   const AT = ASOF - 4 * 3600000 - ((ASOF - 4 * 3600000) % 900000), END = ASOF - 30 * 60000;
   const url = (o = {}) => "/?" + new URLSearchParams(Object.assign({ asof: END, review: "1", coin: "ALGO", tf: "15m", at: AT, end: END, side: 1, entry: 0.0968, stop: 0.0935, target: 0.104 }, o)) + "#tab=chart";
   const lastBar = (page) => page.evaluate(() => { const b = ChartView.chart.state.bars; return b[b.length - 1].time; });
-  test("blind at the setup's candle, forward through the trade, never a live candle, stop and target in view", async ({ page, socket }) => {
+  test("blind at the setup's candle, forward through the trade, never a live candle, stop and target in view, no way out of the replay", async ({ page, socket }) => {
     await page.goto(url());
     await page.waitForFunction(() => typeof ChartView !== "undefined" && ChartView.chart && ChartView.chart.replay.on);
     expect(await lastBar(page)).toBe(AT - 900000); // the setup's own candle (it closed at AT)
@@ -576,8 +603,12 @@ test.describe("review mode (web/review.html opens the chart in a frame)", () => 
     expect(await lastBar(page)).toBe(AT); // the replay moves into the trade
     const live = Date.now() - (Date.now() % 900000);
     socket.ohlc("ALGO/USD", 15, { time: live, open: 1, high: 1, low: 1, close: 1 }); // a live candle must never land here
-    await page.getByRole("button", { name: "Jump to real time" }).click();
+    // a review is always a replay: no way out (no Jump to real time, no Replay toggle, Escape does nothing)
+    await expect(page.locator("#rpExit")).toBeHidden();
+    await expect(page.locator("#cvReplay")).toBeHidden();
+    await page.keyboard.press("Escape");
     await page.waitForTimeout(800);
+    expect(await page.evaluate(() => ChartView.chart.replay.on)).toBe(true);
     expect(await lastBar(page)).toBeLessThan(Date.now() - 86400000); // history only (the replay may load past END)
     expect(await page.evaluate((t) => ChartView.chart.state.bars.some((b) => b.time === t), live)).toBe(false);
     const inView = await page.evaluate(() => { const c = ChartView.chart, h = document.getElementById("cvChart").clientHeight; return [0.0935, 0.104].every((p) => { const y = c.series.priceToCoordinate(p); return y !== null && y >= 0 && y <= h; }); });
@@ -639,6 +670,60 @@ test.describe("replay you can steer (the trader, 2026-10-04)", () => {
     expect(four.close).toBeCloseTo(at15close, 10);
   });
 
+  test("a timeframe switch draws the replay once: the first drawing already holds the forming candle", async ({ page }) => {
+    // 2026-10-04: after a switch the chart drew the last closed candle, then ~50 ms later the forming one, so every Nexus level
+    // and break was drawn twice and moved under the trader's eyes
+    await page.goto(url());
+    await ready(page, "ALGO|15m");
+    await page.evaluate(() => {
+      window.__seen = new Set();
+      const tick = () => { const c = ChartView.chart, b = c.state.bars; if (c.state.ready === "ALGO|4h" && c.replay.on && b.length) window.__seen.add(b[b.length - 1].time); requestAnimationFrame(tick); };
+      tick();
+    });
+    await page.locator('#cvTfs [data-tf="4h"]').click();
+    await ready(page, "ALGO|4h");
+    await page.waitForTimeout(800);
+    const seen = await page.evaluate(() => [...window.__seen]);
+    expect(seen).toEqual([AT - (AT % (4 * 3600000))]); // only the 4h candle forming at the moment, from the first frame on
+  });
+
+  test("the Nexus table shows the state at the replay moment, the same on every timeframe, its killzone then", async ({ page }) => {
+    // 2026-10-04: at load the table read today's candles (the replay was not on yet) and kept them; KZ read the real clock
+    const table = () => page.evaluate(() => [...document.querySelectorAll("#cvTable tbody tr")].map((tr) => [...tr.cells].map((td) => { const s = td.querySelector("span"); return s ? ({ up: 1, down: -1, flat: 0 })[s.className] ?? null : td.textContent.trim(); })));
+    // the expected rows, computed here: each timeframe's candles closed by the moment, its forming candle from a lower timeframe
+    const expected = () => page.evaluate(async (m) => {
+      const base = { "1w": "1h", "1d": "15m", "4h": "5m", "1h": "1m", "15m": "1m", "5m": "1m", "1m": null }, out = [];
+      for (const tf of ["1w", "1d", "4h", "1h", "15m", "5m", "1m"]) {
+        const ms = CandleClient.TF_MS[tf], open = tf === "1w" ? Math.floor((m - 4 * 86400000) / ms) * ms + 4 * 86400000 : Math.floor(m / ms) * ms;
+        const got = await CandleClient.get("ALGO", tf, open - 1000 * ms, open, false).catch(() => null); // the e2e Kraken has no 1m or 1w
+        if (!got) { out.push([null, null, null]); continue; }
+        const bars = got.bars.filter((b) => b.time < open);
+        if (m > open && base[tf]) {
+          const l = ((await CandleClient.get("ALGO", base[tf], open, m, false).catch(() => null)) || { bars: [] }).bars.filter((x) => x.time >= open && x.time + CandleClient.TF_MS[base[tf]] <= m);
+          if (l.length) bars.push({ time: open, open: l[0].open, high: Math.max(...l.map((x) => x.high)), low: Math.min(...l.map((x) => x.low)), close: l[l.length - 1].close });
+        }
+        if (bars.length < 3) { out.push([null, null, null]); continue; }
+        const r = NexusConcepts.mapAt(NexusConcepts.events(bars, tf, ["swing", "internal"]), NexusConcepts.series(bars, tf), Infinity);
+        out.push([r.internal ?? null, r.swingBias ?? null, r.ema ?? null]);
+      }
+      out.push(NexusOverlay.SETTINGS.sessions.filter((x) => NexusOverlay.inSession(m, x)).map((x) => x.name).join(" / ") || "-");
+      return out;
+    }, AT);
+    const shown = async () => { const t = await table(); return t.slice(0, 7).map((r) => r.slice(1)).concat([t[7] ? t[7][1] : null]); };
+    const today = []; // a chart of the past never asks for today's candles (the forming candle of now)
+    page.on("request", (r) => { if (r.url().includes("/api/candles") && r.url().includes("forming=1")) today.push(r.url()); });
+    await page.goto(url({ asof: END + 3 * 86400000 })); // today is three days later
+    await ready(page, "ALGO|15m");
+    const want = await expected();
+    await expect.poll(shown, { timeout: 5000 }).toEqual(want);
+    for (const tf of ["1h", "4h", "5m", "15m"]) {
+      await page.locator(`#cvTfs [data-tf="${tf}"]`).click();
+      await ready(page, `ALGO|${tf}`);
+      await expect.poll(shown, { timeout: 5000 }).toEqual(want);
+    }
+    expect(today).toEqual([]);
+  });
+
   test("the replay goes on past the candles it first loaded", async ({ page }) => {
     await page.goto(url());
     await ready(page, "ALGO|15m");
@@ -675,8 +760,8 @@ test.describe("the review page: the trader corrects the trade and teaches the sy
     await page.mouse.move(box.x + h.x, box.y + h.y); await page.mouse.down(); await page.mouse.move(box.x + h.x, box.y + h.y - 30, { steps: 6 }); await page.mouse.up();
     await expect(page.locator("#rvPos")).toContainText("Your position");
     // the call, then teaching
-    await page.getByRole("button", { name: "No, not my setup" }).click();
     await page.getByRole("button", { name: "Skip it" }).click();
+    await page.getByRole("button", { name: "Not real liquidity" }).click(); // the reasons show for a skip
     await page.locator("#rvMsg").fill("The real liquidity was the Asia low, not this swing.");
     await page.getByRole("button", { name: "Send to Claude" }).click();
     await expect(page.locator("#rvConv")).toContainText("you moved the position", { timeout: 20000 });
@@ -686,11 +771,26 @@ test.describe("the review page: the trader corrects the trade and teaches the sy
     expect(saved.dialog.length).toBe(2);
     const drawings = await page.evaluate(() => fetch("/api/drawings?coin=ALGO").then((r) => r.json()).then((d) => d.drawings));
     expect(drawings).toEqual([]); // the review's position never reaches the trader's own drawings
-    // reset: answers and position back, the conversation kept
-    await page.getByRole("button", { name: "Reset this setup" }).click();
+    // start over: the call and the position back, the conversation kept
+    await page.getByRole("button", { name: "Start over" }).click();
     await expect(page.locator("#rvPos")).toContainText("The rules' position");
     await expect(page.getByRole("button", { name: "Skip it" })).toHaveAttribute("aria-pressed", "false");
     await expect(page.locator("#rvConv")).toContainText("the sweep must take the Asia low");
   });
+  test("an empty answer is not counted, and Previous and Next walk every setup in order whatever the list shows", async ({ page, app }) => {
+    // 2026-10-04: an empty label (left by starting over) counted as answered, and on "Setup 2 of 144" Previous said "This is the
+    // first one" because the list hid the answered first setup
+    const AT = ASOF - 4 * 3600000 - ((ASOF - 4 * 3600000) % 900000);
+    const one = (k) => ({ id: `sweep|ALGO|15m|${AT - k * 900000}`, set: "sweep", coin: "ALGO", kz: "London", trigTf: "15m", t: AT - k * 900000, side: 1, entry: 0.0968, stop: 0.0955, target: 0.0990, targetName: "PDH", plannedR: 1.7, outcome: { R: 1.6, exit: "target", mins: 60 }, level: "Asia low", levelKind: "Asia", ctx: {} });
+    fs.mkdirSync(path.join(app.dir, "lab"), { recursive: true });
+    fs.writeFileSync(path.join(app.dir, "lab", "review-sample.json"), JSON.stringify({ madeAt: "test", setups: [one(2), one(1)] }));
+    fs.writeFileSync(path.join(app.dir, "lab", "labels.json"), JSON.stringify({ [one(1).id]: { mine: null, decision: "take", reason: "", notes: "", at: 1 }, [one(2).id]: { mine: null, decision: null, reason: "", notes: "", at: 1 } }));
+    await page.goto("/review.html");
+    await expect(page.locator("#rvCount")).toContainText("1 of 2 answered");
+    await expect(page.locator(".rv-step")).toContainText("Setup 1 of 2"); // the empty one is still to do, so it opens first
+    await page.getByRole("button", { name: "Next setup" }).click();
+    await expect(page.locator(".rv-step")).toContainText("Setup 2 of 2"); // the answered one, though the list hides it
+    await page.getByRole("button", { name: "Previous" }).click();
+    await expect(page.locator(".rv-step")).toContainText("Setup 1 of 2");
+  });
 });
-

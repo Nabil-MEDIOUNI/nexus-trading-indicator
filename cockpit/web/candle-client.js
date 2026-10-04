@@ -4,6 +4,7 @@
 //
 //   CandleClient.get(coin, tf, from, to, forming, stored) -> Promise<{ bars, gone, upstreamError }>   bars: { time, open, high, low, close, volume }; stored: no wait on Kraken
 //   CandleClient.recent(coin, tf)                 -> the last 1000 candles of tf, the forming one included
+//   CandleClient.at(coin, tf, moment)             -> the 1000 candles of tf closed by a past moment, plus the one forming then
 //   window event "nexus:upstream": detail { coin, tf, message } when Kraken could not be reached, null when a full answer came
 const CandleClient = (function () {
   const MIN = 60000, TF_MS = { "1m": MIN, "5m": 5 * MIN, "15m": 15 * MIN, "1h": 60 * MIN, "4h": 240 * MIN, "1d": 1440 * MIN, "1w": 10080 * MIN, "1M": 43200 * MIN };
@@ -36,5 +37,25 @@ const CandleClient = (function () {
     const ms = TF_MS[tf], open = Math.floor(Date.now() / ms) * ms;
     return get(coin, tf, open - RECENT * ms, open + ms, true);
   }
-  return { get, recent, TF_MS };
+  // a moment in the past (the replay, the review): what each timeframe looked like then. Its candles closed by the moment, and
+  // the one still forming then built from a lower timeframe up to the moment, like TradingView's replay. The chart and the
+  // Nexus table both use these, so the table at a moment is the same whatever the chart's timeframe (2026-10-04).
+  const BASE = { "5m": "1m", "15m": "1m", "1h": "1m", "4h": "5m", "1d": "15m", "1w": "1h", "1M": "1h" };
+  const DAY = 1440 * MIN;
+  const openAt = (tf, t) => (tf === "1w" ? Math.floor((t - 4 * DAY) / TF_MS[tf]) * TF_MS[tf] + 4 * DAY : Math.floor(t / TF_MS[tf]) * TF_MS[tf]); // weeks open on Monday
+  async function formingAt(coin, tf, open, moment) {
+    const b = BASE[tf]; if (!b || moment <= open) return null;
+    const bms = TF_MS[b], { bars } = await get(coin, b, open, moment, false); // then only the candles closed by the moment
+    const l = bars.filter((x) => x.time >= open && x.time + bms <= moment);
+    if (!l.length) return null;
+    return { time: open, open: l[0].open, high: Math.max(...l.map((x) => x.high)), low: Math.min(...l.map((x) => x.low)), close: l[l.length - 1].close, volume: l.reduce((a, x) => a + (x.volume || 0), 0) };
+  }
+  async function at(coin, tf, moment) {
+    const ms = TF_MS[tf], open = openAt(tf, moment);
+    const [{ bars }, forming] = await Promise.all([get(coin, tf, open - RECENT * ms, open, false), formingAt(coin, tf, open, moment).catch(() => null)]);
+    const closed = bars.filter((b) => b.time < open && b.time + ms <= moment);
+    if (forming) closed.push(forming);
+    return { bars: closed };
+  }
+  return { get, recent, at, formingAt, openAt, TF_MS };
 })();

@@ -55,7 +55,7 @@
         const lwOf = (w) => Math.max(1, Math.floor((w || 1) * hr));
         const crisp = (v, lw) => Math.round(v) + (lw % 2 ? 0.5 : 0);
         const dashOf = (d, lw) => (d === "dashed" ? [6 * hr, 4 * hr] : d === "dotted" ? [lw, 2 * lw] : []);
-        const placed = [], labels = [];
+        const placed = [], labels = [], boxTexts = [];
         for (const it of this.items) {
           if (it.type === "label") { labels.push(it); continue; } // labels last, kept apart
           ctx.save();
@@ -69,7 +69,7 @@
             ctx.fillStyle = it.fill; ctx.fillRect(L, T, R - L, Math.max(1, B - T));
             if (it.border) { const lw = lwOf(1); ctx.strokeStyle = it.border; ctx.lineWidth = lw; ctx.setLineDash(it.dash === "dotted" ? [lw, 2 * lw] : it.dash === "dashed" ? [4 * hr, 3 * hr] : []); ctx.strokeRect(crisp(L, lw), crisp(T, lw), R - L - lw, Math.max(0, B - T - lw)); }
             if (it.middle) { const lw = lwOf(1), ym = crisp((T + B) / 2, lw); ctx.strokeStyle = it.middle; ctx.lineWidth = lw; ctx.setLineDash([4 * hr, 3 * hr]); ctx.beginPath(); ctx.moveTo(L, ym); ctx.lineTo(R, ym); ctx.stroke(); }
-            if (it.text) { const fs = (it.textSize || 10) * vr; ctx.setLineDash([]); ctx.font = `${it.bold ? "600 " : ""}${fs}px -apple-system, "Segoe UI", sans-serif`; ctx.fillStyle = it.textColor || "#000"; ctx.textAlign = "right"; ctx.textBaseline = "middle"; ctx.fillText(it.text, R - 6 * hr, (T + B) / 2); }
+            if (it.text) boxTexts.push({ text: it.text, fs: (it.textSize || 10) * vr, bold: it.bold, color: it.textColor || "#000", x: R - 6 * hr, y: (T + B) / 2, alpha: it.alpha });
           } else if (it.type === "line") {
             const x1 = this.x(it.t1), x2 = it.toRight ? null : this.x(it.t2), y1 = this.y(it.p1), y2 = this.y(it.p2);
             if ([x1, y1, y2].some((v) => v == null) || (!it.toRight && x2 == null)) { ctx.restore(); continue; }
@@ -89,6 +89,22 @@
               ctx.closePath(); ctx.fill();
             }
           }
+          ctx.restore();
+        }
+        // box names (the FVGs): kept apart top to bottom, on a light backing off the dashed lines, so gaps that overlap stay
+        // readable (2026-10-04: the trader saw "FVG (1H)" and "FVG (4H)" drawn over each other)
+        boxTexts.sort((a, b) => a.y - b.y);
+        let below = -Infinity;
+        this.textLayout = []; // where each name went, in CSS pixels (tests read it)
+        for (const t of boxTexts) {
+          ctx.save();
+          ctx.font = `${t.bold ? "600 " : ""}${t.fs}px -apple-system, "Segoe UI", sans-serif`;
+          const w = ctx.measureText(t.text).width, h = t.fs + 4 * vr, y = Math.max(t.y, below + h / 2 + vr);
+          below = y + h / 2;
+          this.textLayout.push({ text: t.text, top: (y - h / 2) / vr, bottom: (y + h / 2) / vr });
+          if (t.alpha != null) ctx.globalAlpha = t.alpha;
+          ctx.fillStyle = "rgba(255,255,255,0.85)"; ctx.fillRect(Math.round(t.x - w - 3 * hr), Math.round(y - h / 2), Math.round(w + 6 * hr), Math.round(h));
+          ctx.fillStyle = t.color; ctx.textAlign = "right"; ctx.textBaseline = "middle"; ctx.fillText(t.text, t.x, y);
           ctx.restore();
         }
         // labels: measured and placed in CSS pixels (each moved right of one it would cover), drawn in device pixels
@@ -273,7 +289,8 @@
     };
     self.load = async (coin, tf, o = {}) => {
       // a replay keeps its moment and its play across a timeframe switch (the trader looks deeper without losing the place)
-      const was = rp.on && state.bars.length && coin === state.coin ? { t: rp.moment, playing: !!rp.timer, speed: rp.speed || 1 } : null;
+      const keepPast = rp.on && state.live === false && coin === state.coin;
+      const was = rp.on && state.bars.length && coin === state.coin ? { t: rp.moment, playing: !!rp.timer, speed: rp.speed || 1 } : Number.isFinite(o.replayAt) ? { t: o.replayAt, playing: false, speed: 1 } : null;
       if (was) o = Object.assign({}, o, { until: Math.min(Date.now(), Math.max(o.until || 0, was.t + 400 * TF_MS[tf])) });
       if (rp.on) { clearInterval(rp.timer); rp.timer = 0; rp.on = false; rp.all = null; rp.ctxAll = null; if (opts.onReplay) opts.onReplay(self.replay.state()); } // a new coin or timeframe ends the replay
       const keep = o.keepView && state.tf && state.tf !== tf ? viewNow() : null; // a timeframe switch keeps the view
@@ -282,7 +299,7 @@
       chart.timeScale().applyOptions({ fixLeftEdge: false });
       status({ loading: true, text: `Loading ${coin} ${tf}…` });
       const ms = TF_MS[tf], now = Date.now();
-      const end = o.until ? Math.min(now, o.until) : now, live = !o.until || o.until >= now;
+      const end = o.until ? Math.min(now, o.until) : now, live = (!o.until || o.until >= now) && !keepPast; // a replay on a chart of the past stays on the past after a switch (2026-10-04: a review switched to 1h became a live chart)
       state.end = end;
       state.live = live; // a chart of the past (a closed trade, the review page) never takes the live feed, not even after a replay
       let from = o.around && end - o.around > (PAGE / 2) * ms ? o.around - (PAGE / 2) * ms : end - PAGE * ms;
@@ -293,7 +310,10 @@
         // candles (stored ones at once, no wait on Kraken) and the higher timeframes are prepared together and swapped in one frame:
         // the old coin's or timeframe's drawings never show on the new candles, and nothing appears in pieces
         const to = Math.min(end + ms, from + 4900 * ms), quick = live && !!WS_TF[tf];
-        const [{ bars }, ctx] = await Promise.all([fetchCandles(coin, tf, from, to, live && !WS_TF[tf], quick), fetchContext(coin, tf, from, quick, live ? undefined : end)]);
+        // a replay's forming candle comes with them: the first drawing is already the one at the moment (2026-10-04: it came ~50 ms
+        // later, so every switch drew the Nexus layers twice and they moved under the trader's eyes)
+        const open = was ? CandleClient.openAt(tf, was.t) : 0;
+        const [{ bars }, ctx, forming] = await Promise.all([fetchCandles(coin, tf, from, to, live && !WS_TF[tf], quick), fetchContext(coin, tf, from, quick, live ? undefined : end), was ? CandleClient.formingAt(coin, tf, open, was.t).catch(() => null) : null]);
         if (seq !== state.seq) return;
         state.ctx = ctx;
         // the library shows new data at once but applies a new visible range one frame later: the chart is hidden for that frame
@@ -307,10 +327,15 @@
         if (o.around && !live) self.scrollToTime(o.around);
         feed.setChart(live && WS_TF[tf] ? coin : null, WS_TF[tf] || "1m");
         feed.setWatch(live ? [coin] : []);
-        render(); // the drawings and the other series, on the candles' own slots
+        if (was && bars.length) {
+          const i = lastClosed(bars, was.t), ok = bars[Math.max(1, i)].time + ms === open;
+          startHere(was.t, ok ? forming : null); // draws once, at the moment
+          if (!ok && was.t > bars[Math.max(1, i)].time + ms) self.replay.startAt(was.t); // the candles have a gap there: the forming one follows
+          if (was.playing) self.replay.play(was.speed);
+        } else render(); // the drawings and the other series, on the candles' own slots
         status({ loading: false, text: bars.length ? "" : `No ${tf} candles for ${coin}.` });
         state.ready = `${coin}|${tf}`;
-        if (was) { self.replay.startAt(was.t); if (was.playing) self.replay.play(was.speed); }
+        if (opts.onReady) opts.onReady();
         if (quick) loadContext(); // the forming higher-timeframe candles (the live leg), a moment later
         // the full answer (Kraken asked for what the stored history has not reached yet) merges in quietly
         if (quick) fetchCandles(coin, tf, from, to, false).then(({ bars: full }) => { if (seq === state.seq && !rp.on && full.length) mergeBars(full); }, () => {});
@@ -340,7 +365,7 @@
     // ---- replay, like TradingView's Bar Replay: the chart ends at a chosen candle and moves forward one candle at a time. Every
     // drawing is computed from the candles up to it, and the higher timeframes are cut there too (their candle that is still
     // open then is built from the chart's own candles), so the chart shows exactly what each concept knew at that moment.
-    const rp = { on: false, all: null, ctxAll: null, i: 0, timer: 0, speed: 1, noMore: false, ext: null, moment: null, partial: null };
+    const rp = { on: false, all: null, ctxAll: null, i: 0, timer: 0, speed: 1, noMore: false, ext: null, moment: null, partial: null, tok: 0 };
     // the next candles of the chart's timeframe and of its higher timeframes, when the replay nears the end of what it holds: a
     // replay goes on through the whole history (the trader, 2026-10-04: "don't limit me")
     function extendReplay() {
@@ -355,7 +380,7 @@
         if (opts.onReplay) opts.onReplay(self.replay.state());
       }, () => {}).finally(() => { rp.ext = null; });
     }
-    const SPAN = { h1: 60 * MIN, h4: 240 * MIN, d: 1440 * MIN, w: 10080 * MIN };
+    const SPAN = { m15: 15 * MIN, h1: 60 * MIN, h4: 240 * MIN, d: 1440 * MIN, w: 10080 * MIN };
     const periodStart = (t, span) => (span === 10080 * MIN ? Math.floor((t - 4 * 1440 * MIN) / span) * span + 4 * 1440 * MIN : Math.floor(t / span) * span);
     function cutCtx() {
       const out = {}, b = state.bars, last = b[b.length - 1]; if (!last) return out;
@@ -372,21 +397,17 @@
     // the replay's clock (2026-10-04: it used to be the close of the last finished candle, so a switch to a higher timeframe moved
     // it back, 14:45 became 12:00 on 4h). rp.moment is the moment; on a timeframe whose candle is still forming then, the forming
     // candle is built from a lower timeframe up to the moment, like TradingView's replay.
-    const BASE = (ms) => (ms <= 60 * MIN ? "1m" : ms <= 240 * MIN ? "5m" : ms <= 1440 * MIN ? "15m" : "1h");
-    async function formingAt(open, m) {
-      const b = BASE(TF_MS[state.tf]), bms = TF_MS[b], seq = state.seq;
-      const { bars } = await fetchCandles(state.coin, b, open, m, false); // then only the candles closed by the moment
-      const l = bars.filter((x) => x.time >= open && x.time + bms <= m);
-      if (seq !== state.seq || !l.length) return null;
-      return { time: open, open: l[0].open, high: Math.max(...l.map((x) => x.high)), low: Math.min(...l.map((x) => x.low)), close: l[l.length - 1].close, volume: l.reduce((a, x) => a + (x.volume || 0), 0) };
-    }
-    function place(i, moment) {
+    const lastClosed = (all, moment) => { const ms = TF_MS[state.tf]; let i = 0; for (let k = 0; k < all.length; k++) if (all[k].time + ms <= moment) i = k; return i; };
+    // place(i, moment, partial): candle i is the last closed one, partial the candle forming at the moment (fetched before: one draw)
+    function place(i, moment, partial) {
       const lr = chart.timeScale().getVisibleLogicalRange(), width = lr ? lr.to - lr.from : 120;
-      rp.on = true; rp.i = Math.max(1, i); rp.noMore = false; rp.partial = null; rp.moment = moment; feed.setChart(null, "1m");
+      rp.on = true; rp.i = Math.max(1, i); rp.noMore = false; rp.partial = partial || null; rp.moment = moment; rp.tok++; feed.setChart(null, "1m");
       replayShow(true);
       chart.timeScale().setVisibleLogicalRange({ from: base() + rp.i - width + 20, to: base() + rp.i + 20 });
-      const ms = TF_MS[state.tf], open = rp.all[rp.i].time + ms;
-      if (moment > open) formingAt(open, moment).then((c) => { if (c && rp.on && rp.moment === moment && rp.all[rp.i] && rp.all[rp.i].time + ms === open) { rp.partial = c; replayShow(true); } }, () => {});
+    }
+    function startHere(moment, partial) {
+      if (!rp.on) { rp.all = state.bars.slice(); rp.ctxAll = state.ctx; }
+      place(lastClosed(rp.all, moment), moment, partial);
     }
     function replayShow(full) {
       const cut = rp.all.slice(0, rp.i + 1);
@@ -404,16 +425,17 @@
         if (!state.bars.length) return false;
         if (!rp.on) { rp.all = state.bars.slice(); rp.ctxAll = state.ctx; }
         let i = 0; for (let k = 0; k < rp.all.length; k++) if (rp.all[k].time <= t) i = k;
-        place(i, rp.all[Math.max(1, i)].time + TF_MS[state.tf]);
+        place(i, rp.all[Math.max(1, i)].time + TF_MS[state.tf], null);
         return true;
       },
       // startAt(moment): everything that had happened by that moment, the candle forming then included
-      startAt(moment) {
+      // (the forming candle is fetched first, then everything is drawn once)
+      async startAt(moment) {
         if (!state.bars.length) return false;
-        if (!rp.on) { rp.all = state.bars.slice(); rp.ctxAll = state.ctx; }
-        const ms = TF_MS[state.tf];
-        let i = 0; for (let k = 0; k < rp.all.length; k++) if (rp.all[k].time + ms <= moment) i = k;
-        place(i, moment);
+        const all = rp.on ? rp.all : state.bars, ms = TF_MS[state.tf], seq = state.seq, tok = ++rp.tok, open = all[Math.max(1, lastClosed(all, moment))].time + ms;
+        const partial = moment > open ? await CandleClient.formingAt(state.coin, state.tf, open, moment).catch(() => null) : null;
+        if (seq !== state.seq || tok !== rp.tok) return false; // a newer load or placement came first
+        startHere(moment, partial);
         return true;
       },
       step(n = 1) {
@@ -439,7 +461,8 @@
     // quick: stored candles only (no forming one, no wait on Kraken), for the swap; the full context follows a moment later
     // end: the chart's last moment (a chart of the past takes its higher timeframes from that past, not from today: 2026-10-04)
     async function fetchContext(coin, tf, first, quick, end) {
-      const ms = TF_MS[tf], realNow = Date.now(), now = Number.isFinite(end) ? Math.min(end, realNow) : realNow, past = now < realNow - ms, want = {};
+      const ms = TF_MS[tf], realNow = Date.now(), now = Number.isFinite(end) ? Math.min(end, realNow) : realNow, past = Number.isFinite(end), want = {};
+      if (ms < 15 * MIN) want.m15 = ["15m", Math.max(first - 200 * 15 * MIN, now - 4900 * 15 * MIN)]; // the 15m gaps on 1m and 5m (2026-10-04)
       if (ms < 60 * MIN) want.h1 = ["1h", Math.max(first - CTX_WARM_H * 3600000, now - 4900 * 3600000)];
       if (ms <= 60 * MIN) want.h4 = ["4h", now - 30 * 14400000];
       if (ms <= 240 * MIN) want.d = ["1d", now - 30 * 86400000];
@@ -455,6 +478,7 @@
       state.ctx = got;
       render();
       state.ready = `${state.coin}|${state.tf}`; // candles and higher timeframes are in, the drawings are complete (tests and tools wait for it)
+      if (opts.onReady) opts.onReady();
     }
 
     // ---- live candles
@@ -493,6 +517,7 @@
       return out;
     };
     self.shown = shown;
+    self.moment = () => (rp.on ? rp.moment : state.live === false ? state.end : null);
     function render() {
       lastRender = Date.now();
       const on = shown(), items = [], b = state.bars, tf = state.tf, ms = TF_MS[tf], ctx = state.ctx || {};
@@ -559,14 +584,18 @@
         const fv = val("fvg"), last = b[b.length - 1], nowRef = rp.on ? last.time + ms : Date.now();
         const opt = { strongMult: fv.strongMult || 1.3, lookback: fv.lookback || 20, minGapPct: (fv.minGapPct == null ? 0.1 : fv.minGapPct) / 100, now: nowRef };
         const NAME = { 1: "1min", 5: "5min", 15: "15min", 60: "1H", 240: "4H", 1440: "D", 10080: "W", 43200: "M" };
+        const FVG_TF = { 15: "216,27,96", 60: "41,98,255", 240: "156,39,176", 1440: "230,81,0", 10080: "0,121,107" }; // 15m pink, 1H blue, 4H purple, Daily orange, Weekly teal
         const sets = [];
         if (fv.chartTf !== false && (ms > 5 * MIN || fv.lowTf)) sets.push([b, ms]); // not on 1m and 5m unless asked: too noisy there
-        for (const [key, span] of [["h1", 60 * MIN], ["h4", 240 * MIN], ["d", 1440 * MIN], ["w", 10080 * MIN]]) if (span > ms && fv[key] && ctx[key] && ctx[key].length) sets.push([ctx[key], span]);
+        for (const [key, span] of [["m15", 15 * MIN], ["h1", 60 * MIN], ["h4", 240 * MIN], ["d", 1440 * MIN], ["w", 10080 * MIN]]) if (span > ms && fv[key] && ctx[key] && ctx[key].length) sets.push([ctx[key], span]);
         for (const [list, span] of sets) {
           const name = `FVG (${NAME[span / MIN] || ""})`, small = span <= 15 * MIN, wide = span >= 10080 * MIN;
           for (const z of NexusFvg.active(NexusFvg.fvgs(list, span, opt), span === ms ? fv.maxPerSide || 1 : fv.htfPerSide || 1, last.close, { fresh: fv.fresh !== false, minAtr: fv.minAtr == null ? 0.25 : fv.minAtr })) {
             if (z.forming && fv.forming === false) continue;
-            items.unshift({ type: "box", extendRight: true, t1: z.t1, top: z.hi, bottom: z.lo, fill: wide ? "rgba(184,184,184,0.2)" : "rgba(219,219,219,0.2)", border: "rgba(0,0,0,1)", dash: "dashed", middle: "rgba(0,0,0,1)", text: name, textColor: "rgba(0,0,0,1)", textSize: small ? 8 : 10, bold: true, alpha: z.forming ? 0.45 : null });
+            // the chart's own gaps in the trader's template (black, grey fill); each higher timeframe in a colour of its own (D39)
+            const c = span === ms ? null : FVG_TF[span / MIN];
+            const col = (a) => (c ? `rgba(${c},${a})` : `rgba(0,0,0,${a})`);
+            items.unshift({ type: "box", extendRight: true, t1: z.t1, top: z.hi, bottom: z.lo, fill: c ? col(0.07) : wide ? "rgba(184,184,184,0.2)" : "rgba(219,219,219,0.2)", border: col(c ? 0.85 : 1), dash: "dashed", middle: col(c ? 0.55 : 1), text: name, textColor: col(1), textSize: small ? 8 : 10, bold: true, alpha: z.forming ? 0.45 : null });
           }
         }
       }
@@ -658,6 +687,7 @@
     self.stop = () => { state.seq++; feed.setChart(null, "1m"); feed.setWatch([]); };
     self.destroy = () => { feed.setChart(null, "1m"); feed.setWatch([]); chart.remove(); };
     self.render = render;
+    self.layer = drawings; // the Nexus drawings (tests: set items, read the text layout)
     return self;
   }
 

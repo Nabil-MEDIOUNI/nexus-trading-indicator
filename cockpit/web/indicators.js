@@ -39,6 +39,7 @@ const Indicators = (function () {
         { id: "fvg_minGapPct", label: "Minimum gap (% of price)", type: "float", def: 0.1, min: 0, max: 5, step: 0.01, group: "Fair value gaps" },
         { id: "fvg_chartTf", label: "The chart's timeframe", type: "bool", def: true, group: "Fair value gaps" },
         { id: "fvg_lowTf", label: "The chart's timeframe also on 1m and 5m", type: "bool", def: false, group: "Fair value gaps" },
+        { id: "fvg_m15", label: "15m on 1m and 5m", type: "bool", def: true, group: "Fair value gaps" },
         { id: "fvg_h1", label: "1H on lower timeframes", type: "bool", def: true, group: "Fair value gaps" },
         { id: "fvg_h4", label: "4H on lower timeframes", type: "bool", def: true, group: "Fair value gaps" },
         { id: "fvg_d", label: "Daily on lower timeframes", type: "bool", def: false, group: "Fair value gaps" },
