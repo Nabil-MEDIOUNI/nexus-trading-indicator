@@ -748,5 +748,19 @@
       }
     },
     "ranAt": "2026-10-04T06:35:34.318Z"
+  },
+  {
+    "study": "killzone-discovery",
+    "script": "cockpit/research/findings/2026-10-03-kraken/killzone-discovery.js",
+    "rulesHash": "de3e708fb02f2fc9f177c01692243489230d5e61fb32a7be2d1d5eb2159967c5",
+    "registeredAt": "2026-10-04T07:08:23.277Z",
+    "source": "kraken",
+    "data": "cockpit/data/lab/setups.json",
+    "results": {
+      "tried": 769165,
+      "candidates": 5064,
+      "validated": []
+    },
+    "ranAt": "2026-10-04T07:16:52.191Z"
   }
 ]

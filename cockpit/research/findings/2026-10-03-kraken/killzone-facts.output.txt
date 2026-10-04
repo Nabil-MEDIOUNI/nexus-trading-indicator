@@ -1,0 +1,32 @@
+Killzone facts, Kraken 15 coins, 2022-07-01 to 2026-07-01 (54779 killzones). Range in ATR(14) of the 1H at the open; direction: the close at least half the range from the open.
+
+London: 17744 killzones, average range 1.73 ATR(1H); up 24%, down 23%, range 53%
+  against the killzone before it (17505): continues 11%, reverses 10%; takes its high only 44%, its low only 39%, both 6%, neither 11%
+  liquidity taken first: none 18%, swing high 13%, Asia low 8%, EQ low 8%, Asia high 8%, EQ high 7%, swing low 7%, P4H low 6%, P4H high 6%, prevKZ high 4%, prevKZ low 4%, PD high 3%, PD low 2%, session high 2%, session low 2%, PW low 1%, PW high 1%
+  high first 7729: closes the other way 10%, the same way 38%; low first 6902: closes the other way 10%, the same way 39%
+  the hour before moved (>0.3 ATR) and the killzone went the same way: 49% of 4753; the hour after continued the killzone: 45% of 4717
+  with the 4H swing bias at the open: 49% of 8319 directional killzones
+  with the 1H swing bias at the open: 49% of 8319 directional killzones
+  the bias changed during the killzone: 4H 1%, 1H 5%
+  4H and 1H aligned at the open: the killzone goes with them 48% of 5458
+
+NYAM: 18683 killzones, average range 1.91 ATR(1H); up 23%, down 23%, range 53%
+  against the killzone before it (17618): continues 11%, reverses 11%; takes its high only 36%, its low only 42%, both 10%, neither 11%
+  liquidity taken first: none 17%, swing high 12%, P4H low 11%, P4H high 10%, swing low 8%, EQ low 7%, EQ high 7%, session low 6%, session high 4%, prevKZ low 4%, prevKZ high 3%, PD low 3%, PD high 3%, Asia low 2%, Asia high 1%, PW high 1%, PW low 1%
+  high first 7838: closes the other way 11%, the same way 38%; low first 7679: closes the other way 10%, the same way 38%
+  the hour before moved (>0.3 ATR) and the killzone went the same way: 45% of 5583; the hour after continued the killzone: 48% of 6104
+  with the 4H swing bias at the open: 49% of 8698 directional killzones
+  with the 1H swing bias at the open: 48% of 8698 directional killzones
+  the bias changed during the killzone: 4H 1%, 1H 8%
+  4H and 1H aligned at the open: the killzone goes with them 47% of 5595
+
+NYPM: 18352 killzones, average range 1.76 ATR(1H); up 24%, down 21%, range 55%
+  against the killzone before it (18126): continues 10%, reverses 11%; takes its high only 40%, its low only 40%, both 7%, neither 13%
+  liquidity taken first: session high 18%, session low 17%, none 13%, swing high 11%, swing low 6%, EQ high 6%, EQ low 6%, P4H high 5%, P4H low 5%, prevKZ low 3%, prevKZ high 3%, PD low 2%, PD high 2%, PW low 1%, PW high 1%, Asia high 0%, Asia low 0%
+  high first 8530: closes the other way 8%, the same way 38%; low first 7495: closes the other way 10%, the same way 36%
+  the hour before moved (>0.3 ATR) and the killzone went the same way: 50% of 5281; the hour after continued the killzone: 43% of 5101
+  with the 4H swing bias at the open: 50% of 8242 directional killzones
+  with the 1H swing bias at the open: 50% of 8242 directional killzones
+  the bias changed during the killzone: 4H 2%, 1H 6%
+  4H and 1H aligned at the open: the killzone goes with them 50% of 5332
+

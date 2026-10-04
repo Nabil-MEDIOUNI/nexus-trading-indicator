@@ -1,0 +1,42 @@
+Killzone discovery (0.10, rules X1 to X4), Kraken 15 coins. The sweep then CHoCH trade, same-day exit, target a Nexus level at 1.5R or more within 1 Daily ATR, fees in R.
+
+Base cells, discovery half (2022-07 to 2024-07):
+London 5m  sweep n   9119 avg -0.247R
+London 5m  leg   n   9110 avg -0.198R
+London 15m sweep n   4629 avg -0.115R
+London 15m leg   n   4600 avg -0.101R
+NYAM   5m  sweep n   5942 avg -0.155R
+NYAM   5m  leg   n   5924 avg -0.104R
+NYAM   15m sweep n   2556 avg -0.154R
+NYAM   15m leg   n   2514 avg -0.124R
+NYPM   5m  sweep n   8256 avg -0.228R
+NYPM   5m  leg   n   8234 avg -0.181R
+NYPM   15m sweep n   3766 avg -0.129R
+NYPM   15m leg   n   3730 avg -0.098R
+any    5m  sweep n  23317 avg -0.217R
+any    5m  leg   n  23268 avg -0.168R
+any    15m sweep n  10951 avg -0.129R
+any    15m leg   n  10844 avg -0.105R
+
+Mixes tried: 769165. Candidates (X2): 5064. The 10 best, validated once on 2024-07 to 2026-07 (X3):
+
+          NYAM 5m stop sweep | ema1h=with & zone4h=discount & firstTaken=EQ low
+    discovery n 60 avg +0.90 years +0.80 +1.03 groups +0.86 +1.08 | validation n 66 avg -0.08 years +0.23 -0.34 groups +0.07 -0.40 pass 10%
+          NYAM 5m stop leg | h4=with & ema1h=none & firstTaken=P4H high
+    discovery n 69 avg +0.61 years +0.88 +0.08 groups +0.80 +0.15 | validation n 138 avg +0.04 years -0.30 +0.29 groups +0.01 +0.12 pass 34%
+          London 15m stop sweep | i1=against & firstTaken=P4H high & pdSide=true
+    discovery n 70 avg +0.59 years +0.63 +0.51 groups +0.63 +0.47 | validation n 59 avg -0.39 years -0.59 -0.21 groups -0.38 -0.39 pass 0%
+          NYAM 5m stop leg | d=with & ema1h=none & firstTaken=P4H high
+    discovery n 76 avg +0.55 years +0.63 +0.39 groups +0.64 +0.36 | validation n 155 avg -0.02 years -0.19 +0.11 groups -0.03 -0.01 pass 28%
+          London 15m stop sweep | hourBefore=against & stopPct=>1 & swept=PD
+    discovery n 87 avg +0.54 years +0.74 +0.38 groups +0.71 +0.34 | validation n 79 avg -0.27 years -0.21 -0.32 groups -0.27 -0.28 pass 14%
+          NYAM 5m stop leg | i1=with & firstTaken=EQ low & stopPct=0.3-0.6
+    discovery n 72 avg +0.54 years +0.83 +0.31 groups +0.57 +0.45 | validation n 64 avg -0.06 years +0.09 -0.16 groups +0.20 -0.45 pass 21%
+          London 5m stop leg | stopPct=0.6-1 & rsiDivergence=true & liqSwingTaken=false
+    discovery n 67 avg +0.54 years +0.64 +0.46 groups +0.40 +0.94 | validation n 163 avg -0.32 years -0.33 -0.30 groups -0.21 -0.55 pass 3%
+          NYAM 5m stop sweep | ema1h=none & hourBefore=flat & firstTaken=P4H high
+    discovery n 73 avg +0.54 years +0.75 +0.22 groups +0.67 +0.19 | validation n 99 avg -0.12 years -0.08 -0.16 groups -0.18 +0.08 pass 17%
+          NYAM 5m stop sweep | d=against & ema1h=with & firstTaken=EQ low
+    discovery n 70 avg +0.54 years +0.57 +0.50 groups +0.64 +0.23 | validation n 105 avg +0.13 years +0.32 -0.00 groups +0.14 +0.11 pass 30%
+          NYAM 5m stop leg | ema1h=none & ema15=against & firstTaken=P4H high
+    discovery n 93 avg +0.53 years +0.69 +0.33 groups +0.68 +0.10 | validation n 145 avg -0.13 years -0.25 -0.02 groups -0.12 -0.15 pass 13%
