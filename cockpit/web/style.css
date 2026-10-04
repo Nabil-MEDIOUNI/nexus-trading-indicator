@@ -1376,3 +1376,6 @@ tr.is-forming td { background: linear-gradient(90deg, rgba(201, 138, 0, .07), tr
 .ind-nav button[aria-current="true"] { background: #e3effd; color: #2962ff; font-weight: 600; }
 .ind-nav .ind-off { float: right; font-size: 11px; color: #9598a1; font-weight: 400; }
 .ind-body.paged .ind-page { padding: 8px 24px 16px; overflow-y: auto; }
+
+/* the review page's chart frame (web/review.html): only the chart, no app header */
+.review-mode .topbar { display: none; }

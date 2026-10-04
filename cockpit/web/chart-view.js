@@ -9,6 +9,7 @@ const ChartView = (function () {
   // in blind mode the replay cut at the setup's candle so nothing after the decision is on the chart.
   const RP = new URLSearchParams(location.search), REVIEW = RP.get("review") === "1";
   if (REVIEW) { if (WATCHLIST.includes(RP.get("coin"))) view.coin = RP.get("coin"); if (TFS.includes(RP.get("tf"))) view.tf = RP.get("tf"); }
+  if (REVIEW) document.body.classList.add("review-mode"); // the chart takes the whole frame (style.css)
   if (!WATCHLIST.includes(view.coin)) view.coin = "BTC";
   if (!TFS.includes(view.tf)) view.tf = "15m";
   const save = () => { if (REVIEW) return; try { localStorage.setItem(KEY, JSON.stringify(view)); } catch (e) { /* storage blocked */ } };
@@ -34,20 +35,30 @@ const ChartView = (function () {
     tools = DrawTools.attach(chartObj, { toolbar: $("dtBar"), menu: $("dtMenu") });
     return chartObj;
   }
-  // review mode: once the chart holds the candles, the setup is drawn and, in blind mode, the replay stops at its candle
+  // review mode: the chart holds the setup's whole day (until the end of the review window, never the live feed), the setup is
+  // drawn, and the replay starts at its candle (blind: nothing after the decision shows; Forward and Play walk through the trade).
+  // The review page sends { review: "show", until, exit } to replay to a moment and mark the exit, without reloading.
+  const REVIEW_END = Number(RP.get("end"));
   async function reviewSetup() {
     const at = Number(RP.get("at")), num = (k) => Number(RP.get(k)), ms = CandleClient.TF_MS[view.tf];
     if (!Number.isFinite(at)) return;
     for (let i = 0; i < 120 && !(chartObj.state.ready === `${view.coin}|${view.tf}` && chartObj.state.bars.length > 20); i++) await new Promise((r) => setTimeout(r, 250));
-    chartObj.setTrade({ time: at, dir: num("side"), entry: num("entry"), stop: num("stop"), target: num("target") });
-    // always inside the replay, which keeps the live price feed out (a live candle on a past chart would be wrong): blind, the last
-    // candle is the setup's own (it closed at `at`); revealed, the chart runs to the end of the review window (the page's asof)
-    const until = RP.get("reveal") === "1" ? Number(RP.get("asof")) : at;
-    chartObj.replay.start(until - ms);
+    reviewTrade = reviewTrade || { time: at, dir: num("side"), entry: num("entry"), stop: num("stop"), target: num("target") };
+    chartObj.setTrade(reviewTrade);
+    if (!reviewPlaced) chartObj.replay.start((reviewShown || at) - ms); // the last candle on the chart closed at that moment
+    reviewPlaced = true; // a timeframe switch later keeps the replay where the trader is (nexus-chart.js)
     window.parent.postMessage({ review: "ready", at }, location.origin);
   }
+  let reviewTrade = null, reviewShown = null, reviewPlaced = false;
+  if (REVIEW) window.addEventListener("message", (e) => {
+    if (e.origin !== location.origin || !e.data || e.data.review !== "show" || !chartObj) return;
+    const ms = CandleClient.TF_MS[view.tf];
+    reviewShown = Number(e.data.until);
+    if (e.data.exit && reviewTrade) { Object.assign(reviewTrade, e.data.exit); chartObj.setTrade(reviewTrade); }
+    chartObj.replay.start(reviewShown - ms);
+  });
   function load() {
-    ensure().load(view.coin, view.tf, { keepView: true }); paintTable(); // a timeframe switch keeps the moment in view
+    ensure().load(view.coin, view.tf, REVIEW && Number.isFinite(REVIEW_END) ? { keepView: true, until: REVIEW_END } : { keepView: true }); paintTable(); // a timeframe switch keeps the moment in view
     if (REVIEW) reviewSetup();
     if (toolsCoin !== view.coin) { toolsCoin = view.coin; tools.setCoin(view.coin); } // drawings belong to the coin, not the timeframe
   }

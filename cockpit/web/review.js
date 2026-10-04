@@ -1,15 +1,65 @@
-// The temporary review page (docs/cockpit.md 0.10): the trader opens backtested setups on the chart at their moment and teaches the
-// rules. Blind first: the chart stops at the setup's candle and the result stays hidden until the trader has decided take or skip;
-// then "Show what happened" replays the rest of the day. Every answer is saved on the server (/api/lab/label).
+// The temporary review page (docs/cockpit.md 0.10, D38): the trader checks backtested setups on the chart at their moment and teaches
+// the rules. Blind first: the chart's replay stops at the setup's candle and the result stays hidden until the trader has answered;
+// Forward and Play in the chart walk through the trade; "Show what happened" replays to the end of the trade in the same chart and
+// marks where it ended. Every answer is saved on the server (/api/lab/label).
 (function () {
   const $ = (id) => document.getElementById(id);
-  const REASONS = ["Not real liquidity", "Sweep too small", "CHoCH not clean", "Against the 4H / 1H story", "Price not at a point of interest", "Stop in the wrong place", "Target not realistic", "Wrong killzone timing", "No clear story", "Chasing, no retracement"];
-  const TF_MS = { "5m": 300000, "15m": 900000 };
+  const REASONS = ["Not real liquidity", "Sweep too small", "CHoCH not clean", "Against the 4H / 1H story", "Not at a point of interest", "Stop in the wrong place", "Target not realistic", "Wrong time in the killzone", "No clear story", "Chasing, no retracement"];
+  const KZ = { London: "London", NYAM: "New York AM", NYPM: "New York PM" };
   const berlin = new Intl.DateTimeFormat("en-GB", { timeZone: "Europe/Berlin", weekday: "short", day: "2-digit", month: "short", year: "numeric", hour: "2-digit", minute: "2-digit" });
+  const clock = new Intl.DateTimeFormat("en-GB", { timeZone: "Europe/Berlin", hour: "2-digit", minute: "2-digit" });
   const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]);
-  const fmt = (x) => (Math.abs(x) >= 100 ? x.toFixed(2) : Math.abs(x) >= 1 ? x.toFixed(4) : x.toPrecision(5));
-  let data = { setups: [], labels: {} }, cur = null, revealed = false;
+  const price = (x) => (Math.abs(x) >= 1000 ? x.toFixed(1) : Math.abs(x) >= 100 ? x.toFixed(2) : Math.abs(x) >= 1 ? x.toFixed(4) : x.toPrecision(4));
+  const pct = (a, b) => ((Math.abs(a - b) / b) * 100).toFixed(2) + "%";
+  const mins = (m) => (m < 90 ? `${Math.round(m)} minutes` : `${(m / 60).toFixed(1)} hours`);
+  let data = { setups: [], labels: {} }, cur = null, revealed = false, draft = null;
 
+  // ---- plain words for the codes of the data set
+  // a level's name as the data set writes it ("Asia high", "PDH", "P4HL", "1h HL", "15m EQH", "4h LH", "London high", "1h FVG", "4H 0.5")
+  function levelWords(n) {
+    if (!n) return "a level";
+    const m = /^(PD|P4H|PW)([HL])$/.exec(n);
+    if (m) return `the previous ${{ PD: "day's", P4H: "4-hour candle's", PW: "week's" }[m[1]]} ${m[2] === "H" ? "high" : "low"}`;
+    let x = /^(\d+[mh]) (EQH|EQL)$/i.exec(n);
+    if (x) return `the ${x[1].toUpperCase()} equal ${x[2].toUpperCase() === "EQH" ? "highs" : "lows"}`;
+    x = /^(\d+[mh]) (HH|HL|LH|LL|High|Low)$/i.exec(n);
+    if (x) return `the ${x[1].toUpperCase()} swing ${{ HH: "high (a higher high)", LH: "high (a lower high)", HL: "low (a higher low)", LL: "low (a lower low)", High: "high", Low: "low" }[x[2]]}`;
+    x = /^(Asia|London|NYAM|NYLunch|NYPM) (high|low)$/.exec(n);
+    if (x) return `the ${{ Asia: "Asia session", London: "London session", NYAM: "New York AM session", NYLunch: "New York lunch", NYPM: "New York PM session" }[x[1]]} ${x[2]}`;
+    if (/high$/.test(n) && /^(London|NYAM|NYPM)/.test(n)) return "the previous killzone's high";
+    if (n === "1h FVG") return "the edge of a 1H fair value gap";
+    if (n === "4H 0.5") return "the middle (0.5) of the 4H leg";
+    if (n === "S/R") return "a 1H support / resistance channel";
+    return n;
+  }
+  const trend = (rel, side) => (rel === "with" ? (side === 1 ? "▲ up" : "▼ down") : rel === "against" ? (side === 1 ? "▼ down" : "▲ up") : "◆ no trend");
+  const agrees = (rel) => (rel === "with" ? '<span class="ok">agrees</span>' : rel === "against" ? '<span class="bad">against</span>' : '<span class="mid">neutral</span>');
+
+  function story(s) {
+    const buy = s.side === 1, kz = KZ[s.kz] || s.kz, lvl = levelWords(s.level);
+    const what = s.set === "break"
+      ? `In the ${kz} killzone, a ${s.trigTf} candle closed ${buy ? "above" : "below"} ${lvl}: a <b>break</b>. The rules ${buy ? "buy" : "sell"} the break at that close.`
+      : `In the ${kz} killzone, price wicked ${buy ? "below" : "above"} ${lvl} and closed back ${buy ? "above" : "below"} it: a <b>liquidity sweep</b>. Then the ${s.trigTf} chart turned ${buy ? "up" : "down"} (a <b>change of character</b>). The rules ${buy ? "buy" : "sell"} at that close.`;
+    return `${what}<br><br><b>Entry</b> ${price(s.entry)} · <b>stop</b> ${price(s.stop)} (${pct(s.stop, s.entry)} away, ${s.set === "break" ? "beyond the break candle" : "beyond the sweep"}) · <b>target</b> ${price(s.target)} at ${levelWords(s.targetName)}, <b>${s.plannedR.toFixed(1)} times the risk</b>.`;
+  }
+  function context(s) {
+    const c = s.ctx, side = s.side;
+    const row = (name, val, note) => `<tr><th>${name}</th><td>${val}</td><td>${note || ""}</td></tr>`;
+    const zone = c.zone4h === "discount" ? `on the trade's good side (${side === 1 ? "lower" : "upper"} half)` : c.zone4h === "premium" ? `on the expensive side (${side === 1 ? "upper" : "lower"} half)` : "unknown";
+    const poi = c.poi === "none" ? "no" : `yes, inside a ${c.poi.toUpperCase()} order block or FVG`;
+    const prev = c.prevKz === "with" ? "moved the same way" : c.prevKz === "against" ? "moved the other way" : "went sideways";
+    const hour = c.hourBefore === "with" ? "moved the same way" : c.hourBefore === "against" ? "moved the other way" : "was flat";
+    return `<table class="rv-ctx">
+      <tr class="grp"><td colspan="3">Trend at the killzone's open (swing structure)</td></tr>
+      ${row("Weekly", trend(c.w, side), agrees(c.w))}${row("Daily", trend(c.d, side), agrees(c.d))}${row("4H", trend(c.h4, side), agrees(c.h4))}${row("1H", trend(c.h1, side), agrees(c.h1))}
+      <tr class="grp"><td colspan="3">Short-term structure (internal)</td></tr>
+      ${row("4H", trend(c.i4, side), agrees(c.i4))}${row("1H", trend(c.i1, side), agrees(c.i1))}${row("EMA 1H / 15m", `${c.ema1h} / ${c.ema15}`.replace(/with/g, "with the trade").replace(/against/g, "against").replace(/none/g, "flat"))}
+      <tr class="grp"><td colspan="3">Where and when</td></tr>
+      ${row("Price in the 4H leg", zone)}${row("At a point of interest", poi)}${row("The killzone before", prev)}${row("The hour before", hour)}${row("First liquidity taken", esc(c.firstTaken.replace("prevKZ", "previous killzone").replace("PD", "previous day").replace("P4H", "previous 4H").replace("EQ", "equal").replace("none", "none yet")))}
+    </table>`;
+  }
+
+  // ---- the list
   const label = (s) => data.labels[s.id] || null;
   function filtered() {
     const set = $("rvSet").value, kz = $("rvKz").value, tf = $("rvTf").value, done = $("rvDone").value;
@@ -17,93 +67,108 @@
   }
   function paintList() {
     const list = filtered(), n = data.setups.length, done = data.setups.filter(label).length;
-    $("rvCount").textContent = `${done} of ${n} labelled · ${list.length} shown`;
+    $("rvCount").textContent = `${done} of ${n} answered · ${list.length} in this list`;
     $("rvList").innerHTML = list.map((s) => {
-      const l = label(s), tag = l ? (l.mine ? '<span class="tag mine">mine</span>' : l.mine === false ? '<span class="tag not">not mine</span>' : '<span class="tag">noted</span>') : "";
-      return `<li><button type="button" data-id="${esc(s.id)}" aria-current="${cur && cur.id === s.id}">${tag}<strong>${esc(s.coin)}</strong> ${s.side === 1 ? "long" : "short"} · ${esc(s.kz)} ${esc(s.trigTf)}<br><span class="t">${esc(berlin.format(new Date(s.t)))}</span></button></li>`;
+      const l = label(s), tag = l ? (l.mine ? '<span class="tag mine">my setup</span>' : l.mine === false ? '<span class="tag not">not mine</span>' : '<span class="tag">answered</span>') : "";
+      return `<li><button type="button" data-id="${esc(s.id)}" aria-current="${cur && cur.id === s.id}">${tag}<strong>${esc(s.coin)}</strong> ${s.side === 1 ? "buy" : "sell"} · ${esc(KZ[s.kz] || s.kz)} · ${esc(s.trigTf)}<br><span class="t">${esc(berlin.format(new Date(s.t)))}</span></button></li>`;
     }).join("") || '<li class="rv-empty">Nothing here with these filters.</li>';
   }
 
-  // the chart frame: blind at the setup's close, or the rest of the day when revealed
-  function openChart(s, reveal) {
-    const asof = reveal ? s.t + Math.max(4 * 3600000, (s.outcome.mins + 120) * 60000) : s.t;
-    const q = new URLSearchParams({ asof, review: "1", coin: s.coin, tf: s.trigTf, at: s.t, side: s.side, entry: s.entry, stop: s.stop, target: s.target, reveal: reveal ? "1" : "0" });
+  // ---- the chart: one frame per setup, the whole day loaded, the replay at the setup's candle
+  function endOf(s) { return s.t + Math.min(20 * 3600000, Math.max(4 * 3600000, (s.outcome.mins + 180) * 60000)); }
+  function openChart(s) {
+    const end = endOf(s);
+    const q = new URLSearchParams({ asof: end, review: "1", coin: s.coin, tf: s.trigTf, at: s.t, end, side: s.side, entry: s.entry, stop: s.stop, target: s.target });
     $("rvFrame").src = `/?${q}#tab=chart`;
   }
+  function showOnChart(s) {
+    const exitTime = s.t + s.outcome.mins * 60000;
+    const exit = { exitTime, exitKind: s.outcome.exit, exitText: s.outcome.exit === "target" ? "Target hit" : s.outcome.exit === "stop" ? "Stop hit" : "Closed at the day's end" };
+    $("rvFrame").contentWindow.postMessage({ review: "show", until: Math.min(endOf(s), exitTime + 3600000), exit }, location.origin);
+  }
 
-  const CTX = [["w", "Weekly swing"], ["d", "Daily swing"], ["h4", "4H swing"], ["h1", "1H swing"], ["i4", "4H internal"], ["i1", "1H internal"], ["align", "4H and 1H with the trade"], ["ema1h", "1H EMA"], ["ema15", "15m EMA"], ["zone4h", "4H leg (premium or discount)"], ["poi", "In a point of interest"], ["prevKz", "Killzone before it"], ["hourBefore", "The hour before"], ["firstTaken", "Liquidity taken first"], ["stopPct", "Stop size (% of price)"]];
+  // ---- the setup
   function paintDetail() {
     const s = cur;
     if (!s) return;
-    const l = label(s) || { mine: null, decision: null, reason: "", notes: "" };
-    const chosen = new Set((l.reason || "").split(" · ").filter((x) => REASONS.includes(x)));
-    const free = (l.reason || "").split(" · ").filter((x) => x && !REASONS.includes(x)).join(" · ");
-    const out = s.outcome, showOut = revealed || l.decision;
+    const l = draft;
+    const idx = data.setups.indexOf(s) + 1;
+    const out = s.outcome, win = out.R > 0;
     $("rvDetail").innerHTML = `
-      <h2>${esc(s.coin)} ${s.side === 1 ? "long" : "short"} · ${esc(s.kz)} · ${esc(s.trigTf)} trigger</h2>
-      <p class="sub">${esc(berlin.format(new Date(s.t)))} (Berlin) · ${esc(s.setTitle)}</p>
-      <table>
-        <tr><th>${s.set === "break" ? "Level broken" : "Liquidity swept"}</th><td>${esc(s.level)} (${esc(s.levelKind)})</td></tr>
-        <tr><th>Entry</th><td>${fmt(s.entry)} at the ${esc(s.trigTf)} close</td></tr>
-        <tr><th>Stop</th><td>${fmt(s.stop)}</td></tr>
-        <tr><th>Target</th><td>${fmt(s.target)} (${esc(s.targetName)}, ${s.plannedR.toFixed(2)}R)</td></tr>
-      </table>
-      <h3>What Nexus knew at the killzone's open (relative to this trade)</h3>
-      <table>${CTX.map(([k, n]) => `<tr><th>${n}</th><td>${esc(s.ctx[k] === undefined ? "-" : s.ctx[k])}</td></tr>`).join("")}</table>
-      <h3>1. Is this the setup you mean?</h3>
-      <div class="rv-btns"><button type="button" data-mine="1" aria-pressed="${l.mine === true}">Yes, my setup</button><button type="button" data-mine="0" aria-pressed="${l.mine === false}">No, not my setup</button></div>
-      <div class="rv-chips" aria-label="Why not">${REASONS.map((r) => `<button type="button" data-reason="${esc(r)}" aria-pressed="${chosen.has(r)}">${esc(r)}</button>`).join("")}</div>
-      <label for="rvReason" class="sub">In your words: what is wrong, or what would make it right</label>
-      <textarea id="rvReason">${esc(free)}</textarea>
-      <h3>2. Would you take it? (decide before you look)</h3>
-      <div class="rv-btns"><button type="button" data-dec="take" aria-pressed="${l.decision === "take"}">Take</button><button type="button" data-dec="skip" aria-pressed="${l.decision === "skip"}">Skip</button></div>
-      <label for="rvNotes" class="sub">Notes (what you see on the chart, what you would do differently)</label>
-      <textarea id="rvNotes">${esc(l.notes || "")}</textarea>
-      <div class="rv-btns" style="margin-top:10px"><button type="button" id="rvSave">Save</button><button type="button" id="rvReveal" ${showOut ? "" : 'disabled title="Decide take or skip first"'}>Show what happened</button><button type="button" id="rvNext">Next setup</button><span class="rv-saved" id="rvSaved" role="status"></span></div>
-      ${showOut && revealed ? `<div class="rv-out">Result by the rules: <strong class="${out.R > 0 ? "pos" : "neg"}">${out.R >= 0 ? "+" : ""}${out.R.toFixed(2)}R</strong> after fees, ${out.exit === "time" ? "closed at the end of the day" : `the ${out.exit} was hit`} after ${Math.round(out.mins)} minutes.</div>` : ""}`;
+      <p class="rv-step">Setup ${idx} of ${data.setups.length} · ${esc(s.set === "break" ? "Break and continue" : "Sweep then change of character")}</p>
+      <h2>${esc(s.coin)} · ${s.side === 1 ? "Buy" : "Sell"} · ${esc(KZ[s.kz] || s.kz)}</h2>
+      <p class="sub">${esc(berlin.format(new Date(s.t)))} Berlin · ${esc(s.trigTf)} chart</p>
+      <div class="rv-story">${story(s)}</div>
+      ${revealed ? `<div class="rv-result ${win ? "win" : "loss"}" role="status"><span class="badge">${out.exit === "time" ? (win ? "SMALL WIN" : "SMALL LOSS") : win ? "WIN" : "LOSS"} ${out.R >= 0 ? "+" : ""}${out.R.toFixed(2)}R</span>
+        <span>${out.exit === "target" ? `Price reached the target ${mins(out.mins)} after the entry (${clock.format(new Date(s.t + out.mins * 60000))} Berlin).` : out.exit === "stop" ? `Price hit the stop ${mins(out.mins)} after the entry (${clock.format(new Date(s.t + out.mins * 60000))} Berlin).` : `Neither stop nor target by the end of the day: closed at the day's end, ${mins(out.mins)} after the entry.`} Fees included.</span>
+        ${l.decision ? `<span class="call">Your call: <b>${l.decision === "take" ? "Take" : "Skip"}</b>, ${(l.decision === "take") === win ? "a good call by the result." : l.decision === "take" ? "this one lost; judge the process, not one result." : "you skipped a winner; was it really outside your rules?"}</span>` : ""}</div>` : ""}
+      <details class="rv-more"><summary>What Nexus showed at the killzone's open</summary>${context(s)}</details>
+      <div class="rv-q">
+        <p class="q"><span class="n">1</span> Is this the setup you trade?</p>
+        <div class="rv-btns"><button type="button" data-mine="1" aria-pressed="${l.mine === true}">Yes, my setup</button><button type="button" data-mine="0" aria-pressed="${l.mine === false}">No, not my setup</button></div>
+        <div class="rv-why" ${l.mine === false ? "" : "hidden"}>
+          <p class="sub">What is wrong with it? (pick any, add your own words)</p>
+          <div class="rv-chips">${REASONS.map((r) => `<button type="button" data-reason="${esc(r)}" aria-pressed="${l.reasons.includes(r)}">${esc(r)}</button>`).join("")}</div>
+        </div>
+        <label for="rvReason" class="sub">${l.mine === false ? "In your words: what would make it right" : "In your words (optional): what you see"}</label>
+        <textarea id="rvReason" rows="2">${esc(l.text)}</textarea>
+        <p class="q"><span class="n">2</span> Would you take this trade? Decide before you look.</p>
+        <div class="rv-btns"><button type="button" data-dec="take" aria-pressed="${l.decision === "take"}">Take it</button><button type="button" data-dec="skip" aria-pressed="${l.decision === "skip"}">Skip it</button></div>
+      </div>`;
+    paintBar();
+  }
+  // the action bar: always on screen
+  function paintBar() {
+    const l = draft, can = !!(cur && l && l.decision);
+    $("rvBar").innerHTML = cur ? `
+      <button type="button" id="rvReveal" class="primary" ${can && !revealed ? "" : "disabled"}>${revealed ? "Result shown" : "3 · Show what happened"}</button>
+      <button type="button" id="rvNext">Next setup →</button>
+      <span class="hint" id="rvHint" role="status">${!can ? "Answer 2 (take or skip) to see the result. In the chart, ▶ plays the trade candle by candle." : revealed ? "Saved. The chart shows the trade to its end." : "Your answers are saved when you show the result or go on."}</span>` : "";
   }
 
-  function current() {
-    const chosen = [...document.querySelectorAll("[data-reason][aria-pressed='true']")].map((b) => b.dataset.reason);
-    const free = $("rvReason").value.trim(), mineBtn = document.querySelector("[data-mine][aria-pressed='true']"), decBtn = document.querySelector("[data-dec][aria-pressed='true']");
-    return { id: cur.id, mine: mineBtn ? mineBtn.dataset.mine === "1" : null, decision: decBtn ? decBtn.dataset.dec : null, reason: chosen.concat(free ? [free] : []).join(" · "), notes: $("rvNotes").value.trim() };
-  }
   async function save() {
-    const body = current();
+    const l = draft, body = { id: cur.id, mine: l.mine, decision: l.decision, reason: l.reasons.concat(l.text ? [l.text] : []).join(" · "), notes: "" };
     const res = await fetch("/api/lab/label", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
     const d = await res.json().catch(() => ({}));
-    if (!res.ok) { $("rvSaved").textContent = "Not saved: " + (d.message || res.status); return false; }
+    if (!res.ok) { $("rvHint").textContent = "Not saved: " + (d.message || res.status); return false; }
     data.labels[cur.id] = d.label;
-    $("rvSaved").textContent = "Saved";
     paintList();
     return true;
   }
   function select(id) {
     cur = data.setups.find((s) => s.id === id) || null;
     revealed = false;
+    const l = cur && label(cur);
+    const parts = l && l.reason ? l.reason.split(" · ") : [];
+    draft = { mine: l ? l.mine : null, decision: l ? l.decision : null, reasons: parts.filter((x) => REASONS.includes(x)), text: parts.filter((x) => !REASONS.includes(x)).join(" · ") };
     paintList(); paintDetail();
-    if (cur) openChart(cur, false);
+    $("rvDetail").scrollTop = 0;
+    if (cur) openChart(cur);
   }
 
+  document.addEventListener("input", (e) => { if (e.target.id === "rvReason" && draft) draft.text = e.target.value.trim(); });
   document.addEventListener("click", async (e) => {
     const b = e.target.closest("button");
     if (!b) return;
     if (b.dataset.id) return select(b.dataset.id);
     if (!cur) return;
-    if (b.dataset.mine !== undefined) { document.querySelectorAll("[data-mine]").forEach((x) => x.setAttribute("aria-pressed", String(x === b))); return; }
-    if (b.dataset.reason) { b.setAttribute("aria-pressed", String(b.getAttribute("aria-pressed") !== "true")); return; }
-    if (b.dataset.dec) { document.querySelectorAll("[data-dec]").forEach((x) => x.setAttribute("aria-pressed", String(x === b))); $("rvReveal").disabled = false; $("rvReveal").removeAttribute("title"); return; }
-    if (b.id === "rvSave") return save();
-    if (b.id === "rvReveal") { if (await save()) { revealed = true; paintDetail(); openChart(cur, true); } return; }
-    if (b.id === "rvNext") { await save(); const list = filtered(), i = list.findIndex((s) => s.id === cur.id); const nx = list[i + 1] || list.find((s) => !label(s)); if (nx) select(nx.id); }
+    if (b.dataset.mine !== undefined) { draft.mine = b.dataset.mine === "1"; return paintDetail(); }
+    if (b.dataset.reason) { const r = b.dataset.reason; draft.reasons = draft.reasons.includes(r) ? draft.reasons.filter((x) => x !== r) : draft.reasons.concat([r]); b.setAttribute("aria-pressed", String(draft.reasons.includes(r))); return; }
+    if (b.dataset.dec) { draft.decision = b.dataset.dec; return paintDetail(); }
+    if (b.id === "rvReveal") { if (await save()) { revealed = true; paintDetail(); showOnChart(cur); } return; }
+    if (b.id === "rvNext") {
+      if (draft.mine !== null || draft.decision || draft.text || draft.reasons.length) await save();
+      const list = filtered(), i = list.findIndex((s) => s.id === cur.id), nx = list[i + 1] || list.find((s) => s.id !== cur.id && !label(s));
+      if (nx) select(nx.id); else $("rvHint").textContent = "That was the last one in this list.";
+    }
   });
   for (const id of ["rvSet", "rvKz", "rvTf", "rvDone"]) $(id).addEventListener("change", paintList);
 
   fetch("/api/lab/review", { cache: "no-store" }).then((r) => r.json()).then((d) => {
     data = d;
-    if (!data.setups.length) { $("rvCount").textContent = "No sample yet: run node cockpit/tools/review-sample.js"; return; }
+    if (!data.setups.length) { $("rvCount").textContent = "No setups to review yet."; return; }
     paintList();
-    const first = filtered()[0];
+    const first = filtered()[0] || data.setups[0];
     if (first) select(first.id);
   }).catch(() => { $("rvCount").textContent = "The review data could not be loaded."; });
 })();

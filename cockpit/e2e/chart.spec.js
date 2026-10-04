@@ -1,6 +1,6 @@
 // The Chart tab: the Lightweight Charts chart with the Nexus layers, the coin and timeframe, the remembered choice, and the
 // drawing tools (the trader's 7 favorites, the weak magnet, templates, undo and redo, saved on the server per coin).
-const { test, expect, openApp, expectNoViolations, hasHorizontalOverflow, ALGO } = require("./fixtures");
+const { test, expect, openApp, expectNoViolations, hasHorizontalOverflow, ALGO, ASOF } = require("./fixtures");
 
 // The e2e Kraken only has ALGO candles, so the chart starts on ALGO.
 test.beforeEach(async ({ page }) => {
@@ -555,5 +555,81 @@ test.describe("Kraken unreachable", () => {
     page.upstreamDown = null;
     await page.locator('#cvTfs [data-tf="1h"]').click();
     await expect(page.locator("#cvUpstream")).toBeHidden();
+  });
+});
+
+test.describe("review mode (web/review.html opens the chart in a frame)", () => {
+  // 2026-10-04, the trader: the review's replay could not move forward (the frame held no candles after the decision), "Jump to
+  // real time" put today's live candle at the end of a past chart, the target was off the chart. Review mode loads the setup's
+  // whole day, starts the replay at the setup's candle, never connects the live feed, keeps stop and target in view, and replays
+  // to a moment when the review page asks (no reload).
+  const AT = ASOF - 4 * 3600000 - ((ASOF - 4 * 3600000) % 900000), END = ASOF - 30 * 60000;
+  const url = (o = {}) => "/?" + new URLSearchParams(Object.assign({ asof: END, review: "1", coin: "ALGO", tf: "15m", at: AT, end: END, side: 1, entry: 0.0968, stop: 0.0935, target: 0.104 }, o)) + "#tab=chart";
+  const lastBar = (page) => page.evaluate(() => { const b = ChartView.chart.state.bars; return b[b.length - 1].time; });
+  test("blind at the setup's candle, forward through the trade, never a live candle, stop and target in view", async ({ page, socket }) => {
+    await page.goto(url());
+    await page.waitForFunction(() => typeof ChartView !== "undefined" && ChartView.chart && ChartView.chart.replay.on);
+    expect(await lastBar(page)).toBe(AT - 900000); // the setup's own candle (it closed at AT)
+    await page.locator("#rpStep").click();
+    expect(await lastBar(page)).toBe(AT); // the replay moves into the trade
+    const live = Date.now() - (Date.now() % 900000);
+    socket.ohlc("ALGO/USD", 15, { time: live, open: 1, high: 1, low: 1, close: 1 }); // a live candle must never land here
+    await page.getByRole("button", { name: "Jump to real time" }).click();
+    await page.waitForTimeout(800);
+    expect(await lastBar(page)).toBeLessThan(Date.now() - 86400000); // history only (the replay may load past END)
+    expect(await page.evaluate((t) => ChartView.chart.state.bars.some((b) => b.time === t), live)).toBe(false);
+    const inView = await page.evaluate(() => { const c = ChartView.chart, h = document.getElementById("cvChart").clientHeight; return [0.0935, 0.104].every((p) => { const y = c.series.priceToCoordinate(p); return y !== null && y >= 0 && y <= h; }); });
+    expect(inView).toBe(true);
+  });
+  test("the review page replays to a moment without reloading the chart", async ({ page }) => {
+    await page.goto(url());
+    await page.waitForFunction(() => typeof ChartView !== "undefined" && ChartView.chart && ChartView.chart.replay.on);
+    await page.evaluate(() => { window.__same = true; });
+    await page.evaluate((t) => window.postMessage({ review: "show", until: t }, location.origin), AT + 2 * 3600000);
+    await page.waitForFunction((t) => { const b = ChartView.chart.state.bars; return b[b.length - 1].time >= t - 900000; }, AT + 2 * 3600000);
+    expect(await page.evaluate(() => window.__same)).toBe(true); // the same page: no reload
+  });
+});
+
+test.describe("replay you can steer (the trader, 2026-10-04)", () => {
+  // "when I change timeframes to look deeper" the replay ended; "it's blocked middle way" (Play stopped at the end of the loaded
+  // candles); a chart of the past took its higher timeframes from today. The replay now keeps its moment and its play across a
+  // timeframe switch, loads the next candles when it reaches the end, and a past chart's higher timeframes belong to that past.
+  const AT = ASOF - 4 * 3600000 - ((ASOF - 4 * 3600000) % 900000), END = AT + 2 * 3600000;
+  const url = (o = {}) => "/?" + new URLSearchParams(Object.assign({ asof: END, review: "1", coin: "ALGO", tf: "15m", at: AT, end: END, side: 1, entry: 0.0968, stop: 0.0935, target: 0.104 }, o)) + "#tab=chart";
+  const lastBar = (page) => page.evaluate(() => { const b = ChartView.chart.state.bars; return b[b.length - 1].time; });
+  const ready = (page, key) => page.waitForFunction((key) => typeof ChartView !== "undefined" && ChartView.chart && ChartView.chart.state.ready === key && ChartView.chart.replay.on, key);
+
+  test("a timeframe switch keeps the replay's moment and its play", async ({ page }) => {
+    await page.goto(url());
+    await ready(page, "ALGO|15m");
+    await page.locator("#rpStep").click(); await page.locator("#rpStep").click(); // two candles into the trade: 30 minutes after AT
+    const moment = AT + 30 * 60000;
+    expect(await lastBar(page)).toBe(moment - 900000);
+    await page.locator("#rpPlay").click();
+    await page.locator('#cvTfs [data-tf="5m"]').click();
+    await ready(page, "ALGO|5m");
+    const t5 = await lastBar(page);
+    expect(t5).toBeGreaterThanOrEqual(moment - 300000); // the same moment (or a little later: it keeps playing), not back at AT
+    expect(await page.evaluate(() => ChartView.chart.replay.state().playing)).toBe(true);
+  });
+
+  test("the replay goes on past the candles it first loaded", async ({ page }) => {
+    await page.goto(url());
+    await ready(page, "ALGO|15m");
+    await page.evaluate((t) => ChartView.chart.replay.start(t), END - 2 * 900000); // two candles before the end of what was loaded
+    for (let i = 0; i < 6; i++) { await page.locator("#rpStep").click(); await page.waitForTimeout(150); }
+    await page.waitForFunction((end) => ChartView.chart.state.bars[ChartView.chart.state.bars.length - 1].time >= end, END);
+  });
+
+  test("a chart of the past takes its higher timeframes from that past, not from today", async ({ page }) => {
+    await openChart(page); // the normal chart, the clock at the fixture's moment
+    await page.waitForFunction(() => ChartView.chart.state.ready === "ALGO|15m");
+    const until = ASOF - 3 * 86400000;
+    await page.evaluate((until) => ChartView.chart.load("ALGO", "15m", { until }), until);
+    await page.waitForFunction(() => ChartView.chart.state.ready === "ALGO|15m");
+    const ctx = await page.evaluate(() => Object.fromEntries(Object.entries(ChartView.chart.state.ctx).map(([k, l]) => [k, l.length ? l[l.length - 1].time : null])));
+    expect(Object.values(ctx).some((t) => t !== null)).toBe(true);
+    for (const [k, t] of Object.entries(ctx)) if (t !== null) expect(t, k).toBeLessThanOrEqual(until);
   });
 });
