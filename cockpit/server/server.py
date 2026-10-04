@@ -358,6 +358,128 @@ LABEL_FIELDS = {
 }
 
 
+CLAUDE_CMD = os.environ.get("NEXUS_CLAUDE_CMD", "claude")  # tests set a stand-in
+TEACH_RULES = """The setups come from the Nexus Cockpit's killzone lab (docs/cockpit.md 0.10). How the code finds a setup today:
+- Killzones London 02:00 to 05:00, New York AM 09:30 to 11:00, New York PM 13:30 to 16:00 (New York time).
+- Sweep then change of character: a candle wicks beyond a liquidity level (Asia, a previous killzone or session high or low,
+  the previous day or 4H candle high or low, equal highs or lows, a 1H or 4H swing point) and closes back inside; within 12
+  candles of the trigger timeframe (5m or 15m) an internal change of character (CHoCH, pivot length 1) the other way. Entry at
+  its close.
+- Break and continue: a candle opens on one side of such a level and closes beyond it; entry at that close, the break's way.
+- Stop: beyond the sweep's extreme (or beyond the break candle) plus 0.1 ATR of the trigger timeframe.
+- Target: the nearest Nexus level in the trade's direction at least 1.5R away and within one Daily ATR; none means no trade.
+- Exit: the stop or the target touched (the stop first when one candle touches both), or the end of the New York day.
+- Fees: 0.05% each side, in R. The trader trades a prop account: 1% risk a trade, at least 1.5R, day trades only."""
+
+
+def ask_claude(prompt):
+    """One answer from the local Claude (Claude Code's print mode). Returns the text, or raises HttpError."""
+    try:
+        r = subprocess.run(
+            (
+                [sys.executable, CLAUDE_CMD]
+                if CLAUDE_CMD.endswith(".py")
+                else [CLAUDE_CMD]
+            )
+            + ["-p", "--output-format", "text"],
+            input=prompt,
+            capture_output=True,
+            text=True,
+            encoding="utf-8",
+            timeout=240,
+            cwd=LAB_DIR,
+        )
+    except (OSError, subprocess.SubprocessError) as e:
+        raise HttpError(
+            502, "claude_unavailable", f"Claude could not be asked: {str(e)[:160]}"
+        ) from None
+    text = (r.stdout or "").strip()
+    if r.returncode != 0 or not text:
+        raise HttpError(
+            502,
+            "claude_unavailable",
+            f"Claude did not answer: {(r.stderr or '').strip()[:160]}",
+        )
+    return text
+
+
+def position_result(setup_id):
+    """The trader's own position of one setup on the Kraken history (tools/review-positions.js --id), or None."""
+    tool = os.path.join(
+        os.path.dirname(os.path.abspath(__file__)), "..", "tools", "review-positions.js"
+    )
+    try:
+        r = subprocess.run(
+            ["node", "--no-warnings", tool, "--id", setup_id],
+            env=dict(os.environ, NEXUS_LAB_DIR=LAB_DIR),
+            capture_output=True,
+            text=True,
+            timeout=120,
+        )
+        return (
+            json.loads(r.stdout)
+            if r.returncode == 0 and r.stdout.strip() not in ("", "null")
+            else None
+        )
+    except (OSError, subprocess.SubprocessError, ValueError):
+        return None
+
+
+def teach(body):
+    """The trader corrects one setup and says what is wrong; Claude answers what it understood and which rule it would change."""
+    message = body.get("message") if isinstance(body, dict) else None
+    if not isinstance(message, str) or not message.strip() or len(message) > 4000:
+        raise HttpError(
+            400, "bad_request", "Write what is wrong (at most 4000 characters)."
+        )
+    setup = {s["id"]: s for s in load_review()["setups"]}.get(body.get("id"))
+    if not setup:
+        raise HttpError(400, "bad_request", "Unknown setup.")
+    label = save_label(body)
+    mine = position_result(body["id"]) if label.get("position") else None
+    dialog = (read_json_file(LABELS_FILE, {}).get(body["id"]) or {}).get("dialog", [])
+    history = (
+        "\n".join(f"{m['from'].upper()}: {m['text']}" for m in dialog[-8:])
+        or "(none yet)"
+    )
+    prompt = f"""You are the research assistant of a day trader's Nexus Cockpit. The trader is teaching you how they really trade by
+correcting setups the backtest took. Your job: understand the correction and turn it into a concrete, testable rule change.
+
+{TEACH_RULES}
+
+THE SETUP (times in UTC milliseconds, prices in USD)
+{json.dumps(setup)}
+
+THE TRADER'S ANSWERS
+Is this my setup: {label.get("mine")}. Would I take it: {label.get("decision")}. Reasons ticked: {label.get("reason") or "-"}.
+The trader's own position (dragged on the chart): {json.dumps(label.get("position"))}
+How the trader's position would have done on the Kraken history: {json.dumps(mine)}
+
+THE CONVERSATION ON THIS SETUP SO FAR
+{history}
+
+THE TRADER NOW SAYS
+{message.strip()}
+
+Answer in plain English for the trader, at most 170 words, no em dashes, no tables, three short parts with these headings:
+What I understood:
+The rule I would change: (one concrete rule the code can test, naming the definition it replaces)
+My question: (one question if something is unclear, else "None")."""
+    reply = ask_claude(prompt)
+    now = int(time.time() * 1000)
+    labels = read_json_file(LABELS_FILE, {})
+    entry = labels.setdefault(body["id"], label)
+    entry["dialog"] = entry.get("dialog", []) + [
+        {"from": "trader", "text": message.strip(), "at": now},
+        {"from": "claude", "text": reply, "at": now},
+    ]
+    tmp = LABELS_FILE + ".tmp"
+    with open(tmp, "w", encoding="utf-8") as f:
+        json.dump(labels, f, indent=1)
+    os.replace(tmp, LABELS_FILE)
+    return {"reply": reply, "dialog": entry["dialog"], "mine": mine}
+
+
 def backtest_positions():
     """Run cockpit/tools/review-positions.js: the trader's dragged positions on the Kraken history, against the rules' trades."""
     tool = os.path.join(
@@ -439,6 +561,10 @@ def save_label(body):
     label["at"] = int(time.time() * 1000)
     os.makedirs(LAB_DIR, exist_ok=True)
     labels = read_json_file(LABELS_FILE, {})
+    if "dialog" in (labels.get(body["id"]) or {}):
+        label["dialog"] = labels[body["id"]][
+            "dialog"
+        ]  # the conversation with Claude stays
     labels[body["id"]] = label
     tmp = LABELS_FILE + ".tmp"
     with open(tmp, "w", encoding="utf-8") as f:
@@ -912,6 +1038,8 @@ class AppHandler(BaseHTTPRequestHandler):
                 200,
                 {"ok": True, "saved": save_drawings(d.get("coin"), d.get("drawings"))},
             )
+        elif parsed.path == "/api/lab/teach":
+            self._json(200, teach(self.read_json_body()))
         elif parsed.path == "/api/lab/backtest-positions":
             self._json(200, backtest_positions())
         elif parsed.path == "/api/lab/label":

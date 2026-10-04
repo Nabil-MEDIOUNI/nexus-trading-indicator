@@ -88,6 +88,40 @@ class Review(base.ServerCase):
             body = {"id": "a", "position": pos}
             self.assertEqual(self.api.call("POST", "/api/lab/label", body)[0], 400, pos)
 
+    def test_teaching_asks_claude_with_the_setup_and_keeps_the_conversation(self):
+        fake = os.path.join(server.LAB_DIR, "fake_claude.py")
+        with open(fake, "w", encoding="utf-8") as f:
+            f.write(
+                "import sys\n"
+                "prompt = sys.stdin.read()\n"
+                "print('What I understood: ' + ('saw the setup' if 'sweep|SOL|15m|1' in prompt else 'no setup'))\n"
+                "print('The rule I would change: ' + ('saw the words' if 'the sweep was a minor swing' in prompt else 'no words'))\n"
+            )
+        server.CLAUDE_CMD = fake
+        try:
+            body = {
+                "id": "sweep|SOL|15m|1",
+                "mine": False,
+                "decision": "skip",
+                "reason": "",
+                "notes": "",
+                "message": "the sweep was a minor swing",
+            }
+            status, got = self.api.call("POST", "/api/lab/teach", body)
+            self.assertEqual(status, 200, got)
+            self.assertIn("saw the setup", got["reply"])
+            self.assertIn("saw the words", got["reply"])
+            self.assertEqual([m["from"] for m in got["dialog"]], ["trader", "claude"])
+            # a later answer to the same setup keeps the conversation
+            self.api.call("POST", "/api/lab/label", dict(body, decision="take"))
+            labels = self.api.call("GET", "/api/lab/review")[1]["labels"]
+            self.assertEqual(len(labels["sweep|SOL|15m|1"]["dialog"]), 2)
+            self.assertEqual(
+                self.api.call("POST", "/api/lab/teach", dict(body, message=""))[0], 400
+            )
+        finally:
+            server.CLAUDE_CMD = "claude"
+
     def test_bad_labels_are_refused(self):
         for bad in (
             {},

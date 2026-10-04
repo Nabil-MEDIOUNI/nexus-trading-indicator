@@ -65,6 +65,14 @@ const ChartView = (function () {
   if (REVIEW) window.addEventListener("message", (e) => {
     if (e.origin !== location.origin || !e.data || !chartObj) return;
     if (e.data.review === "reset" && reviewTrade) { reviewDrawings = [rulesPosition()]; tools.setList(reviewDrawings); reviewReport(); return; }
+    // the whole setup over: the rules' position, no exit mark, the replay back at the setup's moment
+    if (e.data.review === "restart" && reviewTrade) {
+      for (const k of ["exitTime", "exitKind", "exitText", "exitPrice"]) delete reviewTrade[k];
+      reviewShown = null; chartObj.setTrade(reviewTrade);
+      reviewDrawings = [rulesPosition()]; tools.setList(reviewDrawings); reviewReport();
+      chartObj.replay.startAt(Number(RP.get("at")));
+      return;
+    }
     if (e.data.review !== "show") return;
     const ms = CandleClient.TF_MS[view.tf];
     reviewShown = Number(e.data.until);

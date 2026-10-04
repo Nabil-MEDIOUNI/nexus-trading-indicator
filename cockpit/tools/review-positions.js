@@ -13,12 +13,14 @@ const T = require("../engine/trade-state.js");
 const DIR = process.env.NEXUS_LAB_DIR || path.join(__dirname, "..", "data", "lab"), MIN = 60000, DAY = 1440 * MIN, FEE = 0.0005;
 const read = (f, d) => { try { return JSON.parse(fs.readFileSync(path.join(DIR, f), "utf8")); } catch (e) { return d; } };
 
-function run() {
+// only: one setup's id (the review page's teaching loop asks for the one position the trader just made)
+function run(only) {
   const labels = read("labels.json", {}), sample = read("review-sample.json", { setups: [] });
   const byId = new Map(sample.setups.map((s) => [s.id, s]));
   const db = new DatabaseSync(H.HISTORY, { readOnly: true });
   const rows = [];
   for (const [id, l] of Object.entries(labels)) {
+    if (only && id !== only) continue;
     const s = byId.get(id), p = l.position;
     if (!s || !p) continue;
     const bars = db.prepare("SELECT t, o, h, l, c FROM agg WHERE pair=? AND tf='5m' AND t>=? AND t<? ORDER BY t").all(s.coin, p.entryTime - 5 * MIN, p.entryTime + DAY)
@@ -55,11 +57,13 @@ function run() {
     avgTargetR: { rules: avg(rows.map((r) => r.changes.targetR.rules)), mine: avg(rows.map((r) => r.changes.targetR.mine)) },
   };
   const out = { ranAt: new Date().toISOString(), summary, rows };
-  fs.writeFileSync(path.join(DIR, "review-positions.json"), JSON.stringify(out, null, 1));
+  if (!only) fs.writeFileSync(path.join(DIR, "review-positions.json"), JSON.stringify(out, null, 1));
   return out;
 }
 
-if (require.main === module) {
+if (require.main === module && process.argv[2] === "--id") {
+  process.stdout.write(JSON.stringify(run(process.argv[3]).rows[0] || null));
+} else if (require.main === module) {
   const { summary } = run(), f = (x, d = 2) => (x === null ? "-" : x.toFixed(d));
   console.log(`${summary.positions} positions of yours. Average R: the rules ${f(summary.avgR.rules)}, yours ${f(summary.avgR.mine)} (wins ${summary.wins.rules} against ${summary.wins.mine}; ${summary.notFilled} of yours not filled; ${summary.sideFlipped} the other way). Entry moved ${f(summary.avgEntryMinutes, 0)} minutes on average; stop ${f(summary.avgStopPct.rules)}% against yours ${f(summary.avgStopPct.mine)}%; target ${f(summary.avgTargetR.rules, 1)}R against ${f(summary.avgTargetR.mine, 1)}R.`);
 }

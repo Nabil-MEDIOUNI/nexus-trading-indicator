@@ -659,29 +659,38 @@ test.describe("replay you can steer (the trader, 2026-10-04)", () => {
   });
 });
 
-test.describe("the review page: the trader drags the position where it should have been", () => {
-  test("the rules' position is drawn, dragging it changes the card, Submit saves it, Reset brings the rules' back", async ({ page, app }) => {
+test.describe("the review page: the trader corrects the trade and teaches the system", () => {
+  test.use({ serverEnv: { NEXUS_CLAUDE_CMD: path.join(__dirname, "fake-claude.py") } });
+  test("drag the position, send what is wrong, Claude answers, reset starts the setup over; the trader's drawings stay untouched", async ({ page, app }) => {
     const AT = ASOF - 4 * 3600000 - ((ASOF - 4 * 3600000) % 900000);
-    const setup = { id: `sweep|ALGO|15m|${AT}`, set: "sweep", setTitle: "Sweep then CHoCH (iteration 1)", coin: "ALGO", kz: "London", trigTf: "15m", t: AT, side: 1, entry: 0.0968, stop: 0.0955, target: 0.0990, targetName: "PDH", plannedR: 1.7, outcome: { R: 1.6, exit: "target", mins: 60 }, level: "Asia low", levelKind: "Asia", sweepAt: AT - 1800000, ctx: { w: "with", d: "with", h4: "with", h1: "against", i4: "with", i1: "against", align: 1, ema1h: "with", ema15: "with", zone4h: "discount", poi: "none", prevKz: "against", hourBefore: "flat", firstTaken: "Asia low", stopPct: "0.6-1" } };
+    const setup = { id: `sweep|ALGO|15m|${AT}`, set: "sweep", setTitle: "Sweep", coin: "ALGO", kz: "London", trigTf: "15m", t: AT, side: 1, entry: 0.0968, stop: 0.0955, target: 0.0990, targetName: "PDH", plannedR: 1.7, outcome: { R: 1.6, exit: "target", mins: 60 }, level: "Asia low", levelKind: "Asia", sweepAt: AT - 1800000, ctx: { w: "with", d: "with", h4: "with", h1: "against", i4: "with", i1: "against", align: 1, ema1h: "with", ema15: "with", zone4h: "discount", poi: "none", prevKz: "against", hourBefore: "flat", firstTaken: "Asia low", stopPct: "0.6-1" } };
     fs.mkdirSync(path.join(app.dir, "lab"), { recursive: true });
     fs.writeFileSync(path.join(app.dir, "lab", "review-sample.json"), JSON.stringify({ madeAt: "test", setups: [setup] }));
     await page.goto("/review.html");
-    await expect(page.locator("#rvPos")).toContainText("rules' position", { timeout: 20000 });
-    await expect(page.locator("#rvPos")).toContainText("Buy at 0.09680");
+    await expect(page.locator("#rvPos")).toContainText("The rules' position", { timeout: 20000 });
+    // the chart's own position, dragged: a farther target for the buy
     const frame = page.frames().find((f) => f.url().includes("review=1"));
     const box = await page.locator("#rvFrame").boundingBox();
     const h = await frame.evaluate(() => { const c = ChartView.chart, d = ChartView.tools.list.find((x) => x.tool === "long"), r = document.getElementById("cvChart").getBoundingClientRect(); return { x: r.left + c.xOf(d.points[2].t), y: r.top + c.series.priceToCoordinate(d.points[2].p) }; });
     await page.mouse.move(box.x + h.x, box.y + h.y); await page.mouse.down(); await page.mouse.move(box.x + h.x, box.y + h.y - 30, { steps: 6 }); await page.mouse.up();
-    await expect(page.locator("#rvPos")).toContainText("You changed it");
-    await page.getByRole("button", { name: "Submit my position" }).click();
-    await expect(page.getByRole("button", { name: "✓ Your position is saved" })).toBeVisible();
-    const saved = await page.evaluate(() => fetch("/api/lab/review").then((r) => r.json()).then((d) => Object.values(d.labels)[0].position));
-    expect(saved.side).toBe(1);
-    expect(saved.target).toBeGreaterThan(0.0990); // dragged up: a farther target for the buy
-    await page.waitForTimeout(600);
+    await expect(page.locator("#rvPos")).toContainText("Your position");
+    // the call, then teaching
+    await page.getByRole("button", { name: "No, not my setup" }).click();
+    await page.getByRole("button", { name: "Skip it" }).click();
+    await page.locator("#rvMsg").fill("The real liquidity was the Asia low, not this swing.");
+    await page.getByRole("button", { name: "Send to Claude" }).click();
+    await expect(page.locator("#rvConv")).toContainText("you moved the position", { timeout: 20000 });
+    await expect(page.locator("#rvConv")).toContainText("the sweep must take the Asia low");
+    const saved = await page.evaluate(() => fetch("/api/lab/review").then((r) => r.json()).then((d) => Object.values(d.labels)[0]));
+    expect(saved.position.target).toBeGreaterThan(0.0990);
+    expect(saved.dialog.length).toBe(2);
     const drawings = await page.evaluate(() => fetch("/api/drawings?coin=ALGO").then((r) => r.json()).then((d) => d.drawings));
     expect(drawings).toEqual([]); // the review's position never reaches the trader's own drawings
-    await page.getByRole("button", { name: "Reset to the rules' position" }).click();
-    await expect(page.locator("#rvPos")).toContainText("rules' position");
+    // reset: answers and position back, the conversation kept
+    await page.getByRole("button", { name: "Reset this setup" }).click();
+    await expect(page.locator("#rvPos")).toContainText("The rules' position");
+    await expect(page.getByRole("button", { name: "Skip it" })).toHaveAttribute("aria-pressed", "false");
+    await expect(page.locator("#rvConv")).toContainText("the sweep must take the Asia low");
   });
 });
+
