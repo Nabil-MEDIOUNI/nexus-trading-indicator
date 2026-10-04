@@ -4,9 +4,14 @@ const ChartView = (function () {
   const KEY = "nexusChartView", TFS = ["1m", "5m", "15m", "1h", "4h", "1d", "1w", "1M"];
   let view = { coin: "BTC", tf: "15m" }, chartObj = null, tools = null, toolsCoin = null, tableTimer = 0;
   try { view = Object.assign(view, JSON.parse(localStorage.getItem(KEY) || "{}")); } catch (e) { /* storage blocked */ }
+  // The review page (web/review.html) opens the chart in a frame with ?review=1&coin=..&tf=..&at=..: that coin and timeframe
+  // (never saved over the trader's own view), the setup's entry, stop and target drawn as an overlay (never a saved drawing), and
+  // in blind mode the replay cut at the setup's candle so nothing after the decision is on the chart.
+  const RP = new URLSearchParams(location.search), REVIEW = RP.get("review") === "1";
+  if (REVIEW) { if (WATCHLIST.includes(RP.get("coin"))) view.coin = RP.get("coin"); if (TFS.includes(RP.get("tf"))) view.tf = RP.get("tf"); }
   if (!WATCHLIST.includes(view.coin)) view.coin = "BTC";
   if (!TFS.includes(view.tf)) view.tf = "15m";
-  const save = () => { try { localStorage.setItem(KEY, JSON.stringify(view)); } catch (e) { /* storage blocked */ } };
+  const save = () => { if (REVIEW) return; try { localStorage.setItem(KEY, JSON.stringify(view)); } catch (e) { /* storage blocked */ } };
 
   $("cvCoin").innerHTML = WATCHLIST.map((c) => `<option value="${c}">${c}USD</option>`).join("");
   $("cvCoin").value = view.coin;
@@ -29,8 +34,21 @@ const ChartView = (function () {
     tools = DrawTools.attach(chartObj, { toolbar: $("dtBar"), menu: $("dtMenu") });
     return chartObj;
   }
+  // review mode: once the chart holds the candles, the setup is drawn and, in blind mode, the replay stops at its candle
+  async function reviewSetup() {
+    const at = Number(RP.get("at")), num = (k) => Number(RP.get(k)), ms = CandleClient.TF_MS[view.tf];
+    if (!Number.isFinite(at)) return;
+    for (let i = 0; i < 120 && !(chartObj.state.ready === `${view.coin}|${view.tf}` && chartObj.state.bars.length > 20); i++) await new Promise((r) => setTimeout(r, 250));
+    chartObj.setTrade({ time: at, dir: num("side"), entry: num("entry"), stop: num("stop"), target: num("target") });
+    // always inside the replay, which keeps the live price feed out (a live candle on a past chart would be wrong): blind, the last
+    // candle is the setup's own (it closed at `at`); revealed, the chart runs to the end of the review window (the page's asof)
+    const until = RP.get("reveal") === "1" ? Number(RP.get("asof")) : at;
+    chartObj.replay.start(until - ms);
+    window.parent.postMessage({ review: "ready", at }, location.origin);
+  }
   function load() {
     ensure().load(view.coin, view.tf, { keepView: true }); paintTable(); // a timeframe switch keeps the moment in view
+    if (REVIEW) reviewSetup();
     if (toolsCoin !== view.coin) { toolsCoin = view.coin; tools.setCoin(view.coin); } // drawings belong to the coin, not the timeframe
   }
 

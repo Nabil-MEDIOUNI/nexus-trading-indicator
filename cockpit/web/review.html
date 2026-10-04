@@ -1,0 +1,69 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Setup review</title>
+<link rel="stylesheet" href="style.css?v=11">
+<style>
+  body { margin: 0; background: var(--bg); color: var(--ink); font: var(--text-base)/1.45 var(--font); }
+  .rv { display: grid; grid-template-columns: 300px 380px 1fr; height: 100vh; }
+  .rv-col { overflow: auto; border-right: 1px solid var(--line); background: var(--surface); }
+  .rv-head { padding: 14px 16px 10px; border-bottom: 1px solid var(--line); position: sticky; top: 0; background: var(--surface); z-index: 1; }
+  .rv-head h1 { font-size: var(--text-lg); margin: 0 0 4px; }
+  .rv-head p { margin: 0 0 8px; color: var(--ink3); font-size: var(--text-sm); }
+  .rv-filters { display: flex; flex-wrap: wrap; gap: 6px; }
+  .rv-filters select { font: inherit; font-size: var(--text-sm); padding: 4px 6px; border: 1px solid var(--line); border-radius: 6px; background: var(--surface); color: var(--ink); }
+  .rv-list { list-style: none; margin: 0; padding: 0; }
+  .rv-list button { all: unset; box-sizing: border-box; display: block; width: 100%; padding: 9px 16px; border-bottom: 1px solid var(--line); cursor: pointer; font-size: var(--text-sm); }
+  .rv-list button:hover { background: var(--hover); }
+  .rv-list button:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
+  .rv-list button[aria-current="true"] { background: var(--accent-soft); }
+  .rv-list .t { color: var(--ink3); }
+  .rv-list .tag { float: right; font-size: var(--text-xs); padding: 1px 6px; border-radius: 10px; background: var(--hover); color: var(--ink2); }
+  .rv-list .tag.mine { background: rgba(23, 107, 61, 0.12); color: var(--pos); }
+  .rv-list .tag.not { background: rgba(179, 38, 30, 0.1); color: var(--neg); }
+  .rv-detail { padding: 14px 16px 24px; }
+  .rv-detail h2 { font-size: var(--text-lg); margin: 0 0 2px; }
+  .rv-detail .sub { color: var(--ink3); font-size: var(--text-sm); margin: 0 0 12px; }
+  .rv-detail table { border-collapse: collapse; width: 100%; font-size: var(--text-sm); margin-bottom: 12px; }
+  .rv-detail th { text-align: left; font-weight: 500; color: var(--ink3); padding: 3px 8px 3px 0; width: 46%; }
+  .rv-detail td { padding: 3px 0; font-family: var(--mono); font-size: var(--text-xs); }
+  .rv-detail h3 { font-size: var(--text-sm); margin: 14px 0 6px; color: var(--ink2); }
+  .rv-btns { display: flex; gap: 8px; flex-wrap: wrap; margin-bottom: 8px; }
+  .rv-btns button { font: inherit; font-size: var(--text-sm); padding: 6px 12px; border-radius: 6px; border: 1px solid var(--line); background: var(--surface); color: var(--ink); cursor: pointer; }
+  .rv-btns button[aria-pressed="true"] { background: var(--accent); border-color: var(--accent); color: #fff; }
+  .rv-btns button:focus-visible, .rv-chips button:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+  .rv-chips { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 8px; }
+  .rv-chips button { font: inherit; font-size: var(--text-xs); padding: 3px 9px; border-radius: 12px; border: 1px solid var(--line); background: var(--surface); color: var(--ink2); cursor: pointer; }
+  .rv-chips button[aria-pressed="true"] { border-color: var(--neg); color: var(--neg); background: rgba(179, 38, 30, 0.06); }
+  textarea { width: 100%; box-sizing: border-box; min-height: 64px; font: inherit; font-size: var(--text-sm); padding: 8px; border: 1px solid var(--field); border-radius: 6px; background: var(--surface); color: var(--ink); }
+  .rv-out { margin-top: 12px; padding: 10px 12px; border-radius: 6px; background: var(--hover); font-size: var(--text-sm); }
+  .rv-out .pos { color: var(--pos); } .rv-out .neg { color: var(--neg); }
+  .rv-saved { color: var(--ink3); font-size: var(--text-xs); margin-left: 6px; }
+  .rv-frame { width: 100%; height: 100%; border: 0; background: var(--surface); }
+  .rv-empty { padding: 24px 16px; color: var(--ink3); }
+  @media (max-width: 1100px) { .rv { grid-template-columns: 1fr; height: auto; } .rv-col { max-height: 60vh; } .rv-frame { height: 80vh; } }
+</style>
+</head>
+<body>
+<main class="rv">
+  <section class="rv-col" aria-label="Setups">
+    <div class="rv-head">
+      <h1>Setup review</h1>
+      <p id="rvCount">Loading…</p>
+      <div class="rv-filters">
+        <select id="rvSet" aria-label="Set"><option value="">All sets</option><option value="sweep">Sweep then CHoCH</option><option value="break">Break and continue</option></select>
+        <select id="rvKz" aria-label="Killzone"><option value="">All killzones</option><option>London</option><option>NYAM</option><option>NYPM</option></select>
+        <select id="rvTf" aria-label="Trigger timeframe"><option value="">5m and 15m</option><option>5m</option><option>15m</option></select>
+        <select id="rvDone" aria-label="Labelled"><option value="todo">Not labelled</option><option value="">All</option><option value="done">Labelled</option></select>
+      </div>
+    </div>
+    <ul class="rv-list" id="rvList"></ul>
+  </section>
+  <section class="rv-col rv-detail" id="rvDetail" aria-label="The setup"><p class="rv-empty">Pick a setup on the left.</p></section>
+  <section aria-label="Chart"><iframe class="rv-frame" id="rvFrame" title="The chart at the setup's moment"></iframe></section>
+</main>
+<script src="review.js"></script>
+</body>
+</html>

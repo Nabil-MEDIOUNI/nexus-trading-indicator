@@ -345,6 +345,57 @@ def save_journal(entries):
     os.replace(tmp, JOURNAL_FILE)
 
 
+# ---- the temporary review page (web/review.html, docs/cockpit.md 0.10): the trader checks the backtested setups on the chart
+# and teaches the rules: is this my setup, and would I take it. The sample comes from tools/review-sample.js; the labels are the
+# trader's own and are kept beside it.
+LAB_DIR = os.path.join(JOURNAL_DIR, "lab")
+LABELS_FILE = os.path.join(LAB_DIR, "labels.json")
+LABEL_FIELDS = {
+    "mine": (bool, type(None)),
+    "decision": (str, type(None)),
+    "reason": str,
+    "notes": str,
+}
+
+
+def load_review():
+    sample = read_json_file(os.path.join(LAB_DIR, "review-sample.json"), {"setups": []})
+    return {
+        "setups": sample.get("setups", []),
+        "madeAt": sample.get("madeAt"),
+        "labels": read_json_file(LABELS_FILE, {}),
+    }
+
+
+def save_label(body):
+    if (
+        not isinstance(body, dict)
+        or not isinstance(body.get("id"), str)
+        or not body["id"]
+        or len(body["id"]) > 120
+    ):
+        raise HttpError(400, "bad_request", "id must be the setup's id.")
+    label = {}
+    for k, kinds in LABEL_FIELDS.items():
+        v = body.get(k, "" if kinds is str else None)
+        if not isinstance(v, kinds):
+            raise HttpError(400, "bad_request", f"{k} has the wrong type.")
+        if isinstance(v, str) and len(v) > 2000:
+            raise HttpError(400, "bad_request", f"{k} is too long.")
+        label[k] = v
+    if label["decision"] not in (None, "take", "skip"):
+        raise HttpError(400, "bad_request", "decision must be take or skip.")
+    label["at"] = int(time.time() * 1000)
+    os.makedirs(LAB_DIR, exist_ok=True)
+    labels = read_json_file(LABELS_FILE, {})
+    labels[body["id"]] = label
+    tmp = LABELS_FILE + ".tmp"
+    with open(tmp, "w", encoding="utf-8") as f:
+        json.dump(labels, f, indent=1)
+    os.replace(tmp, LABELS_FILE)
+    return label
+
+
 EDITABLE_TEXT = [
     "coin",
     "tf",
@@ -779,6 +830,8 @@ class AppHandler(BaseHTTPRequestHandler):
                 )
                 return
             self._json(200, {"entries": entries})
+        elif parsed.path == "/api/lab/review":
+            self._json(200, load_review())
         elif parsed.path == "/api/tradingview/drawings":
             self._json(200, {"drawings": load_tv_drawings()})
         elif parsed.path == "/api/dev/reload":
@@ -808,6 +861,8 @@ class AppHandler(BaseHTTPRequestHandler):
                 200,
                 {"ok": True, "saved": save_drawings(d.get("coin"), d.get("drawings"))},
             )
+        elif parsed.path == "/api/lab/label":
+            self._json(200, {"ok": True, "label": save_label(self.read_json_body())})
         elif parsed.path == "/api/tradingview/position":
             self.handle_tv_position()
         elif parsed.path == "/api/tradingview/remove":
