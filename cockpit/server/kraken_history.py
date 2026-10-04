@@ -28,6 +28,11 @@ import time
 import urllib.error
 import urllib.request
 
+try:
+    from . import tls  # noqa: F401  (one HTTPS context: the company proxy's CA, see tls.py)
+except ImportError:
+    import tls  # noqa: F401
+
 ARCHIVE_BASE = "https://assets.kraken.com/marketing/institutions"
 ARCHIVE_FULL = "Kraken_OHLCVT_Full_2026Q2.zip"
 ARCHIVE_PARTS = 5

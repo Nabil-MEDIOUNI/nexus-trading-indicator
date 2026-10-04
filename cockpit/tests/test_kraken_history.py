@@ -367,6 +367,48 @@ class ServedByTheCandleStore(unittest.TestCase):
         finally:
             shutil.rmtree(d, ignore_errors=True)
 
+    def test_an_unreachable_kraken_still_answers_the_stored_candles_marked_missing(
+        self,
+    ):
+        """2026-10-04: the company proxy's certificate made every Kraken call fail; the whole request failed with a 502 and the
+        chart and the Nexus table lost every candle the history already held. Now the stored candles come back, marked missing,
+        with the reason, so the page can say the newest candles are not there."""
+        import candle_store
+
+        d = tempfile.mkdtemp(prefix="nexus-down-")
+        try:
+            h = K.History(os.path.join(d, "h.sqlite"))
+            start = 1789800000 * 1000
+            h.insert_m1(
+                "ALGO",
+                [(start + i * MIN, 1.0, 1.1, 0.9, 1.05, 2.0, 1) for i in range(60)],
+            )
+            h.add_span("ALGO", "trades", start, start + 60 * MIN)
+            h.rebuild_agg("ALGO")
+
+            def down(pair, interval, since):
+                raise candle_store.UpstreamError(
+                    "Kraken could not be reached: certificate verify failed"
+                )
+
+            now = start + 200 * MIN
+            store = candle_store.CandleStore(
+                os.path.join(d, "c.sqlite"),
+                fetch=down,
+                clock=lambda: now // 1000,
+                min_gap=0,
+                local=h,
+            )
+            got = store.get("ALGO", "5m", start, now, with_forming=True)
+            self.assertEqual(len(got["candles"]), 12)  # what the history holds
+            self.assertTrue(got["missing"])
+            self.assertFalse(got["complete"])
+            self.assertIn("certificate", got["upstreamError"])
+            store.close()
+            h.close()
+        finally:
+            shutil.rmtree(d, ignore_errors=True)
+
     def test_weekly_and_monthly_past_the_history_come_from_daily_candles(self):
         import candle_store
         import server

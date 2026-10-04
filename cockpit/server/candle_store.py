@@ -27,6 +27,11 @@ import time
 import urllib.error
 import urllib.request
 
+try:
+    from . import tls  # noqa: F401  (one HTTPS context: the company proxy's CA, see tls.py)
+except ImportError:
+    import tls  # noqa: F401
+
 from http_utils import HttpError
 
 KRAKEN_BASE = "https://api.kraken.com/0/public"
@@ -467,14 +472,29 @@ class CandleStore:
             ):
                 pre = [tuple(r) for r in self.local.rows(coin, tf, frm_a, last_local)]
                 frm_a = last_local + ms
+        # Kraken unreachable (2026-10-04: a company proxy's certificate) must never cost the candles already stored: they are
+        # answered, marked missing, with the reason, and the page says the newest candles are not there
+        upstream_error = None
         if end >= frm_a:
             if allow_fetch:
-                self.ensure(coin, tf, frm_a, end, now)
+                try:
+                    self.ensure(coin, tf, frm_a, end, now)
+                except HttpError as e:
+                    if e.code != "upstream_error":
+                        raise
+                    upstream_error = e.message
         rows = self._select(coin, tf, frm_a, end) if end >= frm_a else []
         forming = None
         if with_forming and to >= (now // ms) * ms:
-            forming = self.forming(coin, tf, now)
-        missing = bool(self._missing(coin, tf, frm_a, end)) if end >= frm_a else False
+            try:
+                forming = self.forming(coin, tf, now)
+            except (HttpError, UpstreamError) as e:
+                if isinstance(e, HttpError) and e.code != "upstream_error":
+                    raise
+                upstream_error = upstream_error or str(getattr(e, "message", e))
+        missing = (
+            bool(self._missing(coin, tf, frm_a, end)) if end >= frm_a else False
+        ) or upstream_error is not None
         gone = end >= frm_a and self.gone_in(coin, tf, frm_a, end)
         if gone and self.local is not None and tf in LOCAL_TFS:
             ranges = self._gone_ranges(coin, tf, frm_a, end)
@@ -500,6 +520,7 @@ class CandleStore:
             "complete": not missing and not gone,
             "gone": gone,  # part of the range is older than Kraken's window and was never stored
             "missing": missing,  # part of the range could not be asked yet (Kraken unreachable), retried later
+            "upstreamError": upstream_error,  # why, when Kraken could not be reached
             "closedOnly": to <= end + ms - 1 and forming is None,
         }
 

@@ -17,6 +17,12 @@ const ChartView = (function () {
     const el = $("cvStatus");
     if (s.text !== undefined) { el.textContent = s.text; el.classList.toggle("err", !!s.error); }
   }
+  // Kraken unreachable: the newest candles may be missing; said in the header until a full answer comes (candle-client.js)
+  window.addEventListener("nexus:upstream", (e) => {
+    const el = $("cvUpstream");
+    if (e.detail) { el.textContent = "Kraken could not be reached: the newest candles may be missing. Retrying."; el.title = e.detail.message; el.hidden = false; }
+    else el.hidden = true;
+  });
   function ensure() {
     if (chartObj) return chartObj;
     chartObj = NexusChart.create($("cvChart"), { onStatus: status, onRender: () => Legend.paint(), onReplay: (s) => Replay.paint(s) });

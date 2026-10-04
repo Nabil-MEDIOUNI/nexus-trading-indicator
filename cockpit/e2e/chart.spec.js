@@ -542,3 +542,18 @@ for (const width of [320, 768, 1440]) {
     expect(await hasHorizontalOverflow(page)).toBe(false);
   });
 }
+
+test.describe("Kraken unreachable", () => {
+  // 2026-10-04: a company proxy's certificate made the server's Kraken calls fail; the page lost the candles and the Nexus table
+  // showed "-" everywhere with no word why. Now the stored candles still draw and the header says the newest may be missing.
+  test("the chart still draws the stored candles and says the newest may be missing, until a full answer comes", async ({ page }) => {
+    page.upstreamDown = "Kraken could not be reached: certificate verify failed";
+    await openChart(page);
+    await expect(page.locator("#cvUpstream")).toBeVisible();
+    await expect(page.locator("#cvUpstream")).toContainText("Kraken could not be reached");
+    expect(await page.evaluate(() => ChartView.chart.bars.length)).toBeGreaterThan(50);
+    page.upstreamDown = null;
+    await page.locator('#cvTfs [data-tf="1h"]').click();
+    await expect(page.locator("#cvUpstream")).toBeHidden();
+  });
+});

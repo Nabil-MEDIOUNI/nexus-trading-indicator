@@ -68,7 +68,9 @@ async function installKraken(page) {
     // the one forming at the replayed moment is never sent (it would show the future).
     const ms = { m5: 300000, m15: 900000, h1: 3600000, h4: 14400000, d: 86400000 }[key];
     const candles = ALGO[key].filter((b) => b.time >= from && b.time + ms <= to).map((b) => [b.time, b.open, b.high, b.low, b.close, b.volume || 0]);
-    return route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify({ coin: "ALGO", tf: u.searchParams.get("tf"), candles, forming: null, complete: true, gone: false, missing: false, closedOnly: true }) });
+    // page.upstreamDown (a test sets it): the server could not reach Kraken, the stored candles come back marked missing
+    const down = page.upstreamDown && !u.searchParams.has("fetch") ? { missing: true, complete: false, upstreamError: page.upstreamDown } : {};
+    return route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify(Object.assign({ coin: "ALGO", tf: u.searchParams.get("tf"), candles, forming: null, complete: true, gone: false, missing: false, closedOnly: true }, down)) });
   });
   // Fonts come from the local fallback in tests, so they never depend on the network.
   await page.route(/fonts\.(googleapis|gstatic)\.com/, (route) => route.abort());
