@@ -68,7 +68,7 @@ const LabView = (function () {
     if (!trades) { $("labItems").innerHTML = '<li class="lab-empty">Loading the trades…</li>'; return; }
     const live = trades.filter((t) => !t.deletedAt), list = filtered(false);
     const sub = live.filter((t) => t.submitted).length, top = live.filter((t) => t.grade === "A+" || t.grade === "A").length;
-    $("labCount").textContent = `${list.length} of ${live.length} trades. ${sub} submitted, ${top} graded A+ or A.`;
+    $("labCount").textContent = `${list.length} of ${live.length} trades, ${sub} submitted, ${top} A+ or A`;
     $("labItems").innerHTML = list.map((t) => {
       const r = rOf(t), kz = kzOf(t);
       const grade = t.grade ? `<span class="lab-grade g-${t.grade === "A+" ? "ap" : t.grade === "A" ? "a" : "skip"}">${esc(t.grade)}</span>` : "";

@@ -91,3 +91,26 @@ for (const width of [320, 768, 1440]) {
     await expectNoViolations(page, `add trade, ${width}px`);
   });
 }
+
+test.describe("every page loads, reloads and holds still", () => {
+  // 2026-10-04: "things are seen before the full page is loaded", "layout shifts on reload", "reloading pages don't break the app"
+  test("each address loads and reloads with no script error and no layout shift", async ({ page, app }) => {
+    const fs = require("fs"), path = require("path");
+    const AT = Date.UTC(2026, 8, 19, 4, 30);
+    fs.mkdirSync(path.join(app.dir, "lab"), { recursive: true });
+    fs.writeFileSync(path.join(app.dir, "lab", "review-sample.json"), JSON.stringify({ madeAt: "t", setups: [{ id: `sweep|ALGO|15m|${AT}`, set: "sweep", setTitle: "Sweep", coin: "ALGO", kz: "London", trigTf: "15m", t: AT, side: 1, entry: 0.0968, stop: 0.0955, target: 0.099, targetName: "PDH", plannedR: 1.7, outcome: { R: 1.6, exit: "target", mins: 60 }, level: "Asia low" }] }));
+    const errors = [];
+    page.on("pageerror", (e) => errors.push(e.message));
+    await page.addInitScript(() => { window.__shift = 0; new PerformanceObserver((l) => { for (const e of l.getEntries()) if (!e.hadRecentInput) window.__shift += e.value; }).observe({ type: "layout-shift", buffered: true }); });
+    for (const u of ["/", "/#tab=chart", "/playbook", `/playbook/${encodeURIComponent("rules|sweep|ALGO|15m|" + AT)}`, "/playbook/new"]) {
+      for (const pass of ["load", "reload"]) {
+        if (pass === "load") await page.goto(u); else await page.reload();
+        await expect(page.locator("html")).not.toHaveClass(/booting/);
+        await page.waitForTimeout(1200);
+        const shift = await page.evaluate(() => window.__shift);
+        expect(shift, `${u} ${pass}`).toBeLessThan(0.001);
+      }
+    }
+    expect(errors).toEqual([]);
+  });
+});
