@@ -1,7 +1,8 @@
 #!/usr/bin/env node
 // Steps 3 and 4 of the discovery protocol (docs/cockpit.md 0.10): the mixes of Nexus features that make the sweep then CHoCH trade
 // of the killzones go our way. Discovery on the first half only, validation once on the second half.
-//   node cockpit/research/findings/2026-10-03-kraken/killzone-discovery.js
+//   node cockpit/research/findings/2026-10-03-kraken/killzone-discovery.js            iteration 1 (sweep then CHoCH)
+//   LAB_MODE=break node ...killzone-discovery.js                                       iteration 2 (break and continue; stop "sweep" = the break candle)
 //
 // DECISION RULES, written before the first run (do not edit after seeing results):
 //   X1 The setups: every sweep then CHoCH of cockpit/data/lab/setups.json with a target (Q6). A base cell is a killzone (London,
@@ -20,8 +21,9 @@ const path = require("path"), fs = require("fs");
 const H = require(path.join(__dirname, "..", "..", "lib", "harness.js"));
 const B = require(path.join(__dirname, "..", "..", "..", "tools", "backtest.js"));
 
-H.register("killzone-discovery", __filename, { source: "kraken", data: "cockpit/data/lab/setups.json" });
-const setups = JSON.parse(fs.readFileSync(path.join(__dirname, "..", "..", "..", "data", "lab", "setups.json"), "utf8"));
+const STUDY = process.env.LAB_MODE === "break" ? "killzone-discovery-break" : "killzone-discovery", DATA = process.env.LAB_MODE === "break" ? "setups-break.json" : "setups.json";
+H.register(STUDY, __filename, { source: "kraken", data: "cockpit/data/lab/setups.json" });
+const setups = JSON.parse(fs.readFileSync(path.join(__dirname, "..", "..", "..", "data", "lab", DATA), "utf8"));
 const COND = ["rsiDivergence", "rsiRoom", "volumeSpike", "srClear", "liqSwingTaken", "impulseStronger", "imbalanceFilled", "asiaTaken", "liquidityAtSetup", "pdSide", "firstHour"];
 // the feature values of a setup (Q2 at the killzone's open and at the trade, Q8)
 function features(s) {
@@ -99,5 +101,5 @@ for (const cd of top) {
 const text = lines.join("\n");
 console.log(text);
 fs.writeFileSync(path.join(__dirname, "killzone-discovery.output.txt"), text + "\n");
-fs.writeFileSync(path.join(__dirname, "killzone-discovery.json"), JSON.stringify({ tried, candidates: candidates.length, results }, null, 1));
-H.record("killzone-discovery", { tried, candidates: candidates.length, validated: results.filter((r) => r.validated).map((r) => r.name) });
+fs.writeFileSync(path.join(__dirname, `${STUDY}.json`), JSON.stringify({ tried, candidates: candidates.length, results }, null, 1));
+H.record(STUDY, { tried, candidates: candidates.length, validated: results.filter((r) => r.validated).map((r) => r.name) });

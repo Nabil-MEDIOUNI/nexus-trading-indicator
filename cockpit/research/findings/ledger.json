@@ -762,5 +762,13 @@
       "validated": []
     },
     "ranAt": "2026-10-04T07:16:52.191Z"
+  },
+  {
+    "study": "killzone-discovery-break",
+    "script": "cockpit/research/findings/2026-10-03-kraken/killzone-discovery.js",
+    "rulesHash": "de3e708fb02f2fc9f177c01692243489230d5e61fb32a7be2d1d5eb2159967c5",
+    "registeredAt": "2026-10-04T08:17:42.121Z",
+    "source": "kraken",
+    "data": "cockpit/data/lab/setups.json"
   }
 ]
