@@ -46,7 +46,7 @@ const ChartView = (function () {
     reviewTrade = reviewTrade || { time: at, dir: num("side"), entry: num("entry"), stop: num("stop"), target: num("target") };
     chartObj.setTrade(Object.assign(reviewTrade, { markOnly: true })); // the exit mark and the price scale; the position is a drawing
     if (!reviewPlaced) { reviewDrawings = [rulesPosition()]; tools.setList(reviewDrawings); reviewReport(); }
-    if (!reviewPlaced) chartObj.replay.start((reviewShown || at) - ms); // the last candle on the chart closed at that moment
+    if (!reviewPlaced) chartObj.replay.startAt(reviewShown || at); // everything that had happened by the setup's moment
     reviewPlaced = true; // a timeframe switch later keeps the replay where the trader is (nexus-chart.js)
     window.parent.postMessage({ review: "ready", at }, location.origin);
   }
@@ -69,7 +69,7 @@ const ChartView = (function () {
     const ms = CandleClient.TF_MS[view.tf];
     reviewShown = Number(e.data.until);
     if (e.data.exit && reviewTrade) { Object.assign(reviewTrade, e.data.exit); chartObj.setTrade(reviewTrade); }
-    chartObj.replay.start(reviewShown - ms);
+    chartObj.replay.startAt(reviewShown);
   });
   function load() {
     ensure().load(view.coin, view.tf, REVIEW && Number.isFinite(REVIEW_END) ? { keepView: true, until: REVIEW_END } : { keepView: true }); paintTable(); // a timeframe switch keeps the moment in view

@@ -616,6 +616,29 @@ test.describe("replay you can steer (the trader, 2026-10-04)", () => {
     expect(await page.evaluate(() => ChartView.chart.replay.state().playing)).toBe(true);
   });
 
+  test("the replay moment never moves when the timeframe goes up and down; a higher timeframe shows its forming candle", async ({ page }) => {
+    // 2026-10-04: blind at 14:45 on 15m, then 1h, 4h, 5m: the moment fell to 12:00 (the close of the last finished 4h candle)
+    await page.goto(url());
+    await ready(page, "ALGO|15m");
+    const moment = AT; // blind: the setup's candle closed at AT
+    const at15 = await page.evaluate(() => ChartView.chart.replay.state().moment);
+    expect(at15).toBe(moment);
+    for (const [tf, key] of [["1h", "ALGO|1h"], ["4h", "ALGO|4h"], ["5m", "ALGO|5m"], ["15m", "ALGO|15m"]]) {
+      await page.locator(`#cvTfs [data-tf="${tf}"]`).click();
+      await ready(page, key);
+      await page.waitForFunction((m) => ChartView.chart.replay.state().moment === m, moment);
+    }
+    // back on 15m: the setup's candle is the last one again
+    expect(await lastBar(page)).toBe(moment - 900000);
+    // on 4h the last candle is the one forming at the moment, its close the price at the moment
+    await page.locator('#cvTfs [data-tf="4h"]').click();
+    await ready(page, "ALGO|4h");
+    const four = await page.evaluate((m) => { const b = ChartView.chart.state.bars, last = b[b.length - 1]; return { open: last.time, close: last.close, ok: last.time <= m && m < last.time + 4 * 3600000 }; }, moment);
+    expect(four.ok).toBe(true);
+    const at15close = ALGO.m15.find((c) => c.time === moment - 900000).close;
+    expect(four.close).toBeCloseTo(at15close, 10);
+  });
+
   test("the replay goes on past the candles it first loaded", async ({ page }) => {
     await page.goto(url());
     await ready(page, "ALGO|15m");
