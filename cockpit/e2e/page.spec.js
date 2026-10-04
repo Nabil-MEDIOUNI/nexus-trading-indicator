@@ -1,40 +1,41 @@
-// The page itself: the main tabs, the empty strategy tabs, the first frame, the keyboard, accessibility and every screen width.
+// The page itself: the main tabs (Journal, Playbook, Chart: D47), the first frame, the keyboard, accessibility and every screen width.
 const { test, expect, openApp, seedTrade, expectNoViolations, hasHorizontalOverflow } = require("./fixtures");
 
 test.describe("the main tabs", () => {
-  test("Chart first; Forward Testing, Backtesting and Evidence say there is no strategy yet", async ({ page }) => {
-    await openApp(page, { hash: "#tab=chart" });
-    await expect(page.getByRole("tab", { name: "Chart" })).toHaveAttribute("aria-selected", "true");
-    for (const [name, hash] of [["Forward Testing", "tab=live"], ["Backtesting", "tab=backtest"], ["Evidence", "tab=progress"]]) {
-      await page.getByRole("tab", { name }).click();
-      await expect(page).toHaveURL(new RegExp(hash));
-      await expect(page.getByRole("tabpanel", { name })).toContainText("No strategy yet");
-    }
+  test("Journal first, then the Playbook and the Chart; the empty strategy tabs are gone", async ({ page }) => {
+    await page.goto("/");
+    await expect(page.getByRole("tab", { name: "Journal" })).toHaveAttribute("aria-selected", "true");
+    expect(await page.getByRole("tab").filter({ has: page.locator("xpath=self::*[ancestor::*[@id='mainTabs']]") }).allInnerTexts()).toEqual(["Journal", "Playbook", "Chart"]);
+    for (const name of ["Forward Testing", "Backtesting", "Evidence"]) await expect(page.getByRole("tab", { name })).toHaveCount(0);
   });
 
   test("the arrow keys, Home and End move between the tabs with one tab stop", async ({ page }) => {
-    await openApp(page, { hash: "#tab=chart" });
-    await page.getByRole("tab", { name: "Chart" }).focus();
+    await openApp(page);
+    await page.getByRole("tab", { name: "Journal" }).focus();
     await page.keyboard.press("ArrowRight");
-    await expect(page.getByRole("tab", { name: "Journal" })).toBeFocused();
+    await expect(page.getByRole("tab", { name: "Playbook" })).toBeFocused();
     await page.keyboard.press("End");
-    await expect(page.getByRole("tab", { name: "Evidence" })).toHaveAttribute("aria-selected", "true");
-    await page.keyboard.press("Home");
     await expect(page.getByRole("tab", { name: "Chart" })).toHaveAttribute("aria-selected", "true");
+    await page.keyboard.press("Home");
+    await expect(page.getByRole("tab", { name: "Journal" })).toHaveAttribute("aria-selected", "true");
     await expect(page.locator("#mainTabs [role=tab][tabindex='0']")).toHaveCount(1);
   });
 
   test("the address bar decides the first frame, before the app scripts arrive", async ({ page }) => {
-    await page.route(/journal-view\.js|chart-view\.js|main\.js/, (route) => route.abort());
-    await page.goto("/#tab=progress");
-    await expect(page.getByRole("tab", { name: "Evidence" })).toHaveAttribute("aria-selected", "true");
-    await expect(page.locator("#progressTab")).toBeVisible();
+    await page.route(/journal-view\.js|chart-view\.js|lab-view\.js|main\.js/, (route) => route.abort());
+    await page.goto("/#tab=chart");
+    await expect(page.getByRole("tab", { name: "Chart" })).toHaveAttribute("aria-selected", "true");
+    await expect(page.locator("#chartTab")).toBeVisible();
+    await expect(page.locator("#journalTab")).toBeHidden();
+    await page.goto("/playbook");
+    await expect(page.getByRole("tab", { name: "Playbook" })).toHaveAttribute("aria-selected", "true");
+    await expect(page.locator("#labTab")).toBeVisible();
     await expect(page.locator("#journalTab")).toBeHidden();
   });
 
   test("Back returns to the previous tab", async ({ page }) => {
     await openApp(page, { hash: "#tab=chart" });
-    await page.getByRole("tab", { name: "Evidence" }).click();
+    await page.getByRole("tab", { name: "Journal" }).click();
     await page.goBack();
     await expect(page.getByRole("tab", { name: "Chart" })).toHaveAttribute("aria-selected", "true");
   });
@@ -81,8 +82,9 @@ for (const width of [320, 768, 1440]) {
     expect(await hasHorizontalOverflow(page)).toBe(false);
     await page.getByRole("tab", { name: /history/i }).click();
     await expectNoViolations(page, `history, ${width}px`);
-    await page.getByRole("tab", { name: "Evidence" }).click();
-    await expectNoViolations(page, `evidence, ${width}px`);
+    await page.getByRole("tab", { name: "Playbook" }).click();
+    await expect(page.locator("#labItems .lab-empty, #labItems button").first()).toBeVisible();
+    await expectNoViolations(page, `playbook, ${width}px`);
     expect(await hasHorizontalOverflow(page)).toBe(false);
     await page.getByRole("tab", { name: "Journal" }).click();
     await page.getByRole("button", { name: "Add trade" }).click();

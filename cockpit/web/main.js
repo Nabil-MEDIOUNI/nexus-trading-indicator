@@ -1,12 +1,13 @@
 // Startup, the main tabs, the address bar and the keyboard shortcuts. The work is in ui-kit.js, chart.js, price-feed.js and journal-view.js.
 
-const MAIN_TABS = [["chart", "tabChartBtn", "chartTab"], ["journal", "tabJournalBtn", "journalTab"], ["live", "tabLiveBtn", "liveTab"], ["backtest", "tabBacktestBtn", "backtestTab"], ["progress", "tabProgressBtn", "progressTab"]];
+const MAIN_TABS = [["journal", "tabJournalBtn", "journalTab"], ["lab", "tabLabBtn", "labTab"], ["chart", "tabChartBtn", "chartTab"]]; // Journal first (D47)
 const tabNow = () => (MAIN_TABS.find(([, , panel]) => !$(panel).hidden) || MAIN_TABS[0])[0];
 function showTab(name, push) {
-  if (!MAIN_TABS.some(([n]) => n === name)) name = "chart";
+  if (!MAIN_TABS.some(([n]) => n === name)) name = "journal";
   for (const [n, btn, panel] of MAIN_TABS) { const on = n === name; $(panel).hidden = !on; $(btn).setAttribute("aria-selected", String(on)); $(btn).tabIndex = on ? 0 : -1; }
   document.documentElement.dataset.tab = name;
   if (name !== "journal" && detailRow) closeDetail();
+  if (name === "lab") LabView.show(); else LabView.hide(); // the Lab borrows the chart and gives it back (lab-view.js)
   if (name === "chart") ChartView.show();
   if (push !== false) writeHash();
 }
@@ -23,11 +24,11 @@ $("mainTabs").addEventListener("keydown", (e) => {
 // Anything invalid falls back to its default. Only what differs from the default is written.
 let lastState = null, applying = false, hashTrade = null;
 function stateNow() {
-  return { tab: tabNow(), view: liveView, q: viewState.q, coin: viewState.coin, exit: viewState.exit, trade: detailRow ? detailRow.key : "", tf: chartTf };
+  return { tab: tabNow(), lab: LabView.path(), view: liveView, q: viewState.q, coin: viewState.coin, exit: viewState.exit, trade: detailRow ? detailRow.key : "", tf: chartTf };
 }
 function serialize(st) {
   const p = new URLSearchParams();
-  if (st.tab !== "chart") p.set("tab", st.tab);
+  if (st.tab !== "journal") p.set("tab", st.tab);
   if (st.tab === "journal") {
     if (st.view !== "open") p.set("view", st.view);
     if (st.view === "history") for (const k of ["q", "coin", "exit"]) if (st[k]) p.set(k, st[k]);
@@ -39,10 +40,11 @@ function serialize(st) {
 function writeHash(kind) {
   if (applying) return;
   const st = stateNow(), h = serialize(st);
-  const push = kind ? kind === "push" : !lastState || lastState.tab !== st.tab || lastState.view !== st.view || (st.trade && st.trade !== lastState.trade);
+  const push = kind ? kind === "push" : !lastState || lastState.tab !== st.tab || lastState.view !== st.view || (st.trade && st.trade !== lastState.trade) || (st.tab === "lab" && st.lab !== lastState.lab);
   lastState = st;
-  if (location.hash === h || (!location.hash && !h)) return;
-  const url = location.pathname + location.search + h;
+  // the Lab has paths of its own (/lab, /lab/<trade>, /lab/new, D45); the other tabs live at / with the hash
+  const url = (st.tab === "lab" ? st.lab : "/") + location.search + (st.tab === "lab" ? "" : h);
+  if (location.pathname + location.search + location.hash === url) return;
   if (push) history.pushState({ nx: 1, trade: !!st.trade }, "", url); else history.replaceState(history.state, "", url);
 }
 function readHash() {
@@ -54,7 +56,9 @@ function readHash() {
     let saved = null; try { saved = localStorage.getItem("nexusChartTf"); } catch (e) { /* storage blocked */ }
     chartTf = p.has("tf") ? pick("tf", CHART_TFS, "15m") : CHART_TFS.includes(saved) ? saved : "15m";
     paintTfTabs();
-    showTab(pick("tab", MAIN_TABS.map((t) => t[0]), "chart"), false);
+    const inLab = location.pathname === "/playbook" || location.pathname.startsWith("/playbook/");
+    showTab(inLab ? "lab" : pick("tab", MAIN_TABS.map((t) => t[0]), "journal"), false);
+    if (inLab) LabView.route(location.pathname);
     setView(pick("view", VIEWS, "open"), false);
     toolsView = ""; renderTools(); syncFilterControls();
     hashTrade = (p.get("trade") || "").slice(0, 300) || null;
@@ -112,6 +116,7 @@ document.addEventListener("keydown", (e) => {
   if (cached) applyJournal(cached);
   readHash();
   renderAll();
+  requestAnimationFrame(() => document.documentElement.classList.remove("booting")); // shown once filled in (index.html)
   await Promise.all([loadJournal(), loadTvDrawings()]);
   renderAll(); restoreTradeFromHash();
   if (hashTrade) { hashTrade = null; writeHash("replace"); } // a trade in the address that is not in the journal

@@ -915,12 +915,21 @@ class AppHandler(BaseHTTPRequestHandler):
             self.serve_screenshot(parsed.path)
         elif parsed.path.startswith("/api/"):
             self._json(404, {"error": "not found", "code": "not_found"})
-        elif parsed.path == "/lab" or parsed.path.startswith("/lab/"):
-            # the Lab's own addresses (/lab, /lab/<trade id>, /lab/new): the app, which routes by its path (D45)
+        elif parsed.path == "/playbook" or parsed.path.startswith("/playbook/"):
+            # the Playbook's own addresses (/playbook, /playbook/<trade id>, /playbook/new): the app, which routes by its path (D45)
             self.serve_static("/index.html")
-        elif parsed.path == "/review.html":
-            # the temporary review page became the Lab
-            self._send(302, {"Location": "/lab", "Content-Length": "0"})
+        elif parsed.path in ("/review.html", "/lab") or parsed.path.startswith("/lab/"):
+            # the temporary review page, then the Lab: both became the Playbook (D47)
+            rest = parsed.path[len("/lab") :] if parsed.path.startswith("/lab") else ""
+            self._send(
+                302,
+                {
+                    "Location": "/playbook"
+                    + rest
+                    + (("?" + parsed.query) if parsed.query else ""),
+                    "Content-Length": "0",
+                },
+            )
         else:
             self.serve_static(parsed.path)
 

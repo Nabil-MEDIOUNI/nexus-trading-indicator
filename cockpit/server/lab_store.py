@@ -108,6 +108,7 @@ def _from_rules(setup, label):
         "submitted": bool(label.get("submitted")),
         "submittedAt": label.get("at") if label.get("submitted") else None,
         "entryChart": None,
+        "drawings": [],
         "rules": {
             k: setup.get(k)
             for k in (
@@ -382,3 +383,57 @@ def get(lab_dir, trade_id):
         if t["id"] == trade_id:
             return t
     raise StoreError("unknown trade")
+
+
+def _reviewed(t):
+    """A trade the trader has worked on: a grade, a conversation, a lesson or a note, a name of their own, or submitted."""
+    named = t.get("name") and t.get("rules") and t["name"] != t["rules"].get("setTitle")
+    return bool(
+        t.get("grade")
+        or t.get("dialog")
+        or t.get("drawings")
+        or t.get("submitted")
+        or named
+    )
+
+
+def import_rules(lab_dir, setups):
+    """A new review sample of rules setups (research/findings/...): the rules setups not reviewed yet give way to it, the reviewed
+    ones and the trader's own trades stay. Every trade removed is in the log, whole."""
+    with _lock:
+        trades = _read(lab_dir) or []
+        keep, gone = [], []
+        for t in trades:
+            (gone if t["source"] == "rules" and not _reviewed(t) else keep).append(t)
+        have = {t["id"] for t in keep}
+        new = [
+            _from_rules(s, None)
+            for s in setups
+            if s.get("id") and "rules|" + s["id"] not in have
+        ]
+        _write(
+            lab_dir,
+            keep + new,
+            {"what": "sample replaced", "removed": gone, "added": len(new)},
+        )
+        return {"kept": len(keep), "removed": len(gone), "added": len(new)}
+
+
+if (
+    __name__ == "__main__"
+):  # python cockpit/server/lab_store.py import <review-sample.json> [lab dir]
+    import sys
+
+    if len(sys.argv) >= 3 and sys.argv[1] == "import":
+        here = os.path.dirname(os.path.abspath(__file__))
+        target = (
+            sys.argv[3]
+            if len(sys.argv) > 3
+            else os.path.join(here, "..", "data", "lab")
+        )
+        with open(sys.argv[2], encoding="utf-8") as f:
+            print(json.dumps(import_rules(target, json.load(f)["setups"])))
+    else:
+        print(
+            "usage: python cockpit/server/lab_store.py import <review-sample.json> [lab dir]"
+        )

@@ -1,0 +1,458 @@
+// The Playbook (docs/cockpit.md D45, D47; LabView in the code): the center of observations. Every trade the trader reviews, the
+// rules' setups and the trader's own, in one list (/api/lab/trades, server/lab_store.py); one trade at a time beside the chart,
+// which the Playbook borrows from the Chart tab (chart-view.js openTrade), replayed from its entry. The review is the grade (A+, A,
+// Skip), quick answers, the trader's lessons (their own positions on the trade) and the conversation with Claude: the trader's
+// first message is the why, every message can be edited or deleted, Claude (Opus 5.5, high effort) reads the trade, the entry read
+// and the chart as the trader sees it (server/lab_claude.py). Submit closes the review. New trade: pick the coin, the timeframe and
+// the moment, draw a long or a short, and the trade is the trader's own. Deleting always asks; a trade goes to the bin.
+// Addresses: /playbook, /playbook/<trade id>, /playbook/new (main.js routes them; /lab and review.html forward here).
+const LabView = (function () {
+  const GRADES = ["A+", "A", "Skip"], GRADE_RANK = { "A+": 0, A: 1, Skip: 2 };
+  const QUICK = ["Not real liquidity", "Sweep too small", "CHoCH not clean", "Against the 4H and 1H story", "Not at a point of interest", "Stop in the wrong place", "Target not realistic", "Wrong time in the killzone", "No clear story", "Chasing, no retracement"];
+  const KZ_CODE = { London: "London", NYAM: "New York AM", NYPM: "New York PM" }, KILLZONES = ["London", "New York AM", "New York PM"];
+  const TFS_NEW = [["1m", "1m"], ["5m", "5m"], ["15m", "15m"], ["1h", "1H"], ["4h", "4H"]];
+  const berlin = new Intl.DateTimeFormat("en-GB", { timeZone: "Europe/Berlin", weekday: "short", day: "numeric", month: "short", year: "numeric", hour: "2-digit", minute: "2-digit" });
+  const clock = new Intl.DateTimeFormat("en-GB", { timeZone: "Europe/Berlin", hour: "2-digit", minute: "2-digit" });
+  const esc = (s) => String(s == null ? "" : s).replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]);
+  const price = (x) => (Math.abs(x) >= 1000 ? x.toFixed(1) : Math.abs(x) >= 100 ? x.toFixed(2) : Math.abs(x) >= 1 ? x.toFixed(4) : x.toPrecision(4));
+  const pct = (a, b) => ((Math.abs(a - b) / b) * 100).toFixed(2) + "%";
+  const api = async (method, url, body) => {
+    const res = await fetch(url, { method, headers: { "Content-Type": "application/json" }, body: body ? JSON.stringify(body) : undefined, cache: "no-store" });
+    const d = await res.json().catch(() => ({}));
+    if (!res.ok) throw new Error(d.message || d.error || `The server answered ${res.status}`);
+    return d;
+  };
+
+  // picking: the New trade form is open (before the chart); draft: its choice, the chart open at the moment, no position yet
+  let trades = null, cur = null, draft = null, picking = null, active = false, pendingRoute = null, thinking = false, editing = null, undoMsg = null, before = null;
+  const filter = { source: "all", state: "" };
+  const phrasing = {}; // box id -> "asking" or { text }
+  const compose = {}; // trade id -> the message being written
+  const byId = (id) => (trades || []).find((t) => t.id === id) || null;
+  const current = () => byId(cur);
+
+  // ---- the facts of a trade
+  const kzOf = (t) => (t.rules && KZ_CODE[t.rules.kz]) || (typeof NexusOverlay !== "undefined" ? NexusOverlay.SETTINGS.sessions.filter((x) => KILLZONES.includes(x.name) && NexusOverlay.inSession(t.entryTime, x)).map((x) => x.name)[0] : null) || null;
+  const rOf = (t) => (t.rules && t.rules.outcome && Number.isFinite(t.rules.outcome.R) ? t.rules.outcome.R : null);
+  const rewardOf = (t) => Math.abs(t.target - t.entry) / Math.abs(t.entry - t.stop);
+  const endOf = (t) => t.entryTime + (t.rules && t.rules.outcome ? Math.min(20 * 3600000, Math.max(4 * 3600000, (t.rules.outcome.mins + 180) * 60000)) : 24 * 3600000);
+  const titleOf = (t) => t.name || (t.source === "rules" ? (t.rules && t.rules.setTitle) || "Rules setup" : "My trade");
+  const rText = (r) => `${r > 0 ? "+" : ""}${r.toFixed(1)}R`;
+
+  // ---- the list
+  function filtered(all) {
+    const q = $("labSearch").value.trim().toLowerCase(), src = filter.source, st = filter.state, g = $("labGrade").value, kz = $("labKz").value, tf = $("labTf").value;
+    const list = (trades || []).filter((t) => {
+      if (src === "bin" ? !t.deletedAt : t.deletedAt) return false;
+      if (all) return true;
+      if (src === "rules" && t.source !== "rules") return false;
+      if (src === "mine" && t.source !== "mine") return false;
+      if (g && (g === "none" ? t.grade : t.grade !== g)) return false;
+      if (st && (st === "done") !== !!t.submitted) return false;
+      if (kz && (kz === "none" ? kzOf(t) : kzOf(t) !== kz)) return false;
+      if (tf && t.tf !== tf) return false;
+      if (q && ![t.coin, t.name, t.tf, kzOf(t), ...(t.tags || []), ...(t.dialog || []).map((m) => m.text)].join(" ").toLowerCase().includes(q)) return false;
+      return true;
+    });
+    const key = { new: (t) => -t.entryTime, old: (t) => t.entryTime, grade: (t) => (t.grade in GRADE_RANK ? GRADE_RANK[t.grade] : 9), r: (t) => -(rOf(t) == null ? -99 : rOf(t)) }[$("labSort").value];
+    return list.sort((a, b) => key(a) - key(b) || b.entryTime - a.entryTime);
+  }
+  function paintFilters() {
+    for (const b of document.querySelectorAll("#labTab [data-source]")) b.setAttribute("aria-pressed", String(b.dataset.source === filter.source));
+    for (const b of document.querySelectorAll("#labTab [data-state]")) b.setAttribute("aria-pressed", String(b.dataset.state === filter.state));
+    const n = ["labGrade", "labKz", "labTf"].filter((id) => $(id).value).length + ($("labSort").value !== "new" ? 1 : 0);
+    $("labFiltersOn").textContent = n ? String(n) : "";
+  }
+  function paintList() {
+    paintFilters();
+    if (!trades) { $("labItems").innerHTML = '<li class="lab-empty">Loading the trades…</li>'; return; }
+    const live = trades.filter((t) => !t.deletedAt), list = filtered(false);
+    const sub = live.filter((t) => t.submitted).length, top = live.filter((t) => t.grade === "A+" || t.grade === "A").length;
+    $("labCount").textContent = `${list.length} of ${live.length} trades. ${sub} submitted, ${top} graded A+ or A.`;
+    $("labItems").innerHTML = list.map((t) => {
+      const r = rOf(t), kz = kzOf(t);
+      const grade = t.grade ? `<span class="lab-grade g-${t.grade === "A+" ? "ap" : t.grade === "A" ? "a" : "skip"}">${esc(t.grade)}</span>` : "";
+      const state = t.submitted ? '<span class="lab-state done">Submitted</span>' : (t.dialog || []).length || t.grade || (t.drawings || []).length ? '<span class="lab-state">Draft</span>' : "";
+      return `<li><button type="button" data-trade="${esc(t.id)}" aria-current="${t.id === cur}">` +
+        `<span class="row1"><strong>${esc(t.coin)}</strong><span class="side ${t.side === 1 ? "buy" : "sell"}">${t.side === 1 ? "Buy" : "Sell"}</span><span class="tf">${esc(t.tf)}</span>${grade}</span>` +
+        `<span class="row2"><span class="nm">${esc(titleOf(t))}</span>${r == null ? "" : `<span class="res ${r > 0 ? "win" : "loss"}">${rText(r)}</span>`}</span>` +
+        `<span class="row3"><span>${esc(berlin.format(new Date(t.entryTime)))}</span>${kz ? `<span>${esc(kz)}</span>` : ""}${t.source === "mine" ? '<span class="lab-src">Mine</span>' : ""}${state}</span></button></li>`;
+    }).join("") || `<li class="lab-empty">${filter.source === "bin" ? "The bin is empty." : filter.source === "mine" ? "No trades of your own yet. New starts one." : "No trade matches these filters."}</li>`;
+  }
+
+  // ---- the trade
+  function quickVocabulary(t) {
+    const used = new Set(QUICK);
+    for (const x of trades || []) for (const q of x.tags || []) used.add(q);
+    const lastClaude = [...(t.dialog || [])].reverse().find((m) => m.from === "claude" && m.quick);
+    return { all: [...used], suggested: lastClaude ? lastClaude.quick.filter((q) => !used.has(q)) : [] };
+  }
+  function message(m, i) {
+    const who = m.from === "claude" ? "Claude" : i === 0 ? "You, the why" : "You";
+    if (editing && editing.id === m.id) {
+      return `<div class="lab-msg ${m.from} editing"><span class="who">${who}</span><label class="sr" for="labEditBox">Edit the message</label><textarea id="labEditBox">${esc(editing.text)}</textarea>` +
+        `<div class="lab-msg-acts"><button type="button" class="btn primary sm" data-msg-save="${esc(m.id)}">Save</button><button type="button" class="btn ghost sm" data-msg-cancel>Cancel</button></div></div>`;
+    }
+    const body = esc(m.text).replace(/\*\*(.+?)\*\*/g, "<b>$1</b>").replace(/\n/g, "<br>");
+    return `<div class="lab-msg ${m.from}"><span class="who">${who}${m.edited ? ' <span class="k">edited</span>' : ""}</span><div class="txt">${body}</div>` +
+      `<div class="lab-msg-acts"><button type="button" class="lab-link" data-msg-edit="${esc(m.id)}">Edit</button><button type="button" class="lab-link" data-msg-del="${esc(m.id)}">Delete</button></div></div>`;
+  }
+  function phraseBox(box) {
+    const p = phrasing[box];
+    if (p === "asking") return '<p class="k lab-wait">Claude is phrasing it. About 20 seconds.</p>';
+    if (p && p.text) return `<div class="lab-sugg"><p>${esc(p.text).replace(/\n/g, "<br>")}</p><div class="lab-btns"><button type="button" class="btn sm" data-use="${box}">Use this</button><button type="button" class="btn ghost sm" data-drop="${box}">Keep mine</button></div></div>`;
+    return `<button type="button" class="lab-link" data-phrase="${box}">Help me phrase it</button>`;
+  }
+  const cell = (k, v) => `<div><span class="k">${k}</span><b>${v}</b></div>`;
+  const numsHtml = (t) => cell("Entry", price(t.entry)) + cell("Stop", `${price(t.stop)} <span class="k">${pct(t.stop, t.entry)}</span>`) + cell("Target", price(t.target)) + cell("Reward", rewardOf(t).toFixed(1) + "R");
+
+  // New trade: the coin, the timeframe and the moment, then the chart opens there in replay
+  const localOf = (ms) => new Intl.DateTimeFormat("sv-SE", { timeZone: "Europe/Berlin", year: "numeric", month: "2-digit", day: "2-digit", hour: "2-digit", minute: "2-digit" }).format(new Date(ms)).replace(" ", "T");
+  function quickMoments() {
+    // the last start of each killzone in New York time (London 02:00, New York AM 09:30, New York PM 13:30), and a day ago
+    const out = [], now = Date.now();
+    if (typeof NexusOverlay !== "undefined") for (const name of KILLZONES) {
+      const s = NexusOverlay.SETTINGS.sessions.find((x) => x.name === name); if (!s) continue;
+      for (let t = Math.floor(now / 60000) * 60000, k = 0; k < 3 * 1440; k++, t -= 60000) if (NexusOverlay.inSession(t, s) && !NexusOverlay.inSession(t - 60000, s)) { out.push([`Last ${name}`, t]); break; }
+    }
+    out.push(["A day ago", now - 86400000]);
+    return out;
+  }
+  function pickHtml() {
+    const p = picking;
+    return `<div class="lab-new">
+      <h3 class="lab-h">New trade</h3>
+      <p class="lab-note">Pick where to look. The chart opens there in replay; step forward to your entry and draw a long or a short.</p>
+      <fieldset class="lab-field"><legend>Coin</legend><div class="lab-coins">${WATCHLIST.map((c) => `<button type="button" data-pick-coin="${c}" aria-pressed="${p.coin === c}">${c}</button>`).join("")}</div></fieldset>
+      <fieldset class="lab-field"><legend>Timeframe</legend><div class="lab-seg">${TFS_NEW.map(([v, n]) => `<button type="button" data-pick-tf="${v}" aria-pressed="${p.tf === v}">${n}</button>`).join("")}</div></fieldset>
+      <fieldset class="lab-field"><legend>Moment, Berlin time</legend>
+        <div class="lab-quick">${quickMoments().map(([n, t]) => `<button type="button" class="lab-chipbtn" data-pick-at="${t}">${esc(n)}</button>`).join("")}</div>
+        <label class="sr" for="labNewAt">Date and time, Berlin</label><input id="labNewAt" type="datetime-local" step="60" value="${esc(p.at)}"></fieldset>
+      <p class="lab-err" id="labNewErr" role="alert" hidden></p>
+      <div class="lab-btns"><button type="button" class="btn primary" id="labNewGo">Open the chart</button><button type="button" class="btn ghost" id="labNewCancel">Cancel</button></div></div>`;
+  }
+
+  function paintDetail() {
+    const el = $("labDetail"), t = current();
+    if (picking) { el.innerHTML = pickHtml(); paintBar(); return; }
+    if (draft && !t) {
+      el.innerHTML = `<div class="lab-new"><h3 class="lab-h">Draw your position</h3>
+        <p class="lab-sub">${esc(draft.coin)}, ${esc(draft.tf)}, from ${esc(berlin.format(new Date(draft.entryTime)))} Berlin</p>
+        <p class="lab-note">Step the replay forward to where you would enter, then draw. The position becomes your trade, with its own review.</p>
+        <div class="lab-btns"><button type="button" class="btn" data-tool="long">Draw a long</button><button type="button" class="btn" data-tool="short">Draw a short</button><button type="button" class="btn ghost" id="labNewCancel">Cancel</button></div></div>`;
+      paintBar(); return;
+    }
+    if (!t) { el.innerHTML = '<p class="lab-empty">Pick a trade on the left, or start a new one.</p>'; paintBar(); return; }
+    const kz = kzOf(t), r = rOf(t), d = t.dialog || [], voc = quickVocabulary(t), names = [...new Set((trades || []).map((x) => x.name).filter(Boolean))];
+    const story = t.rules ? `<p class="lab-story">${t.rules.set === "break" ? "Break and continue" : "Sweep then change of character"} at ${esc(t.rules.level || "a level")}, target at ${esc(t.rules.targetName || "a level")}.${r == null ? "" : ` The rules' result: <b class="${r > 0 ? "win" : "loss"}">${r > 0 ? "+" : ""}${r.toFixed(2)}R</b>.`}</p>` : "";
+    el.innerHTML = `
+      <header class="lab-top">
+        <div class="lab-id"><h3><span class="coin">${esc(t.coin)}</span><span class="side ${t.side === 1 ? "buy" : "sell"}">${t.side === 1 ? "Buy" : "Sell"}</span><span class="tf">${esc(t.tf)}</span></h3>
+          <p class="lab-sub">${esc(berlin.format(new Date(t.entryTime)))} Berlin${kz ? `, ${esc(kz)}` : ""}${t.source === "mine" ? ", your trade" : ""}</p></div>
+        ${t.deletedAt ? "" : `<div class="lab-verdict" role="group" aria-label="Grade">${GRADES.map((g) => `<button type="button" data-grade="${g}" aria-pressed="${t.grade === g}">${g}</button>`).join("")}</div>`}
+      </header>
+      <label class="sr" for="labName">Name of the setup</label>
+      <input id="labName" class="lab-name" list="labNames" value="${esc(t.name)}" placeholder="Name this setup" maxlength="120" autocomplete="off"${t.deletedAt ? " disabled" : ""}>
+      <datalist id="labNames">${names.map((n) => `<option value="${esc(n)}">`).join("")}</datalist>
+      ${story}
+      <div class="lab-nums">${numsHtml(t)}</div>
+      <p class="k lab-how">${t.source === "rules" ? "The faded position is the rules'. Drag it or draw a long or short: your version becomes a lesson below, the rules' stays." : "Drag the position to change this trade. Another long or short you draw is a lesson."}</p>
+      ${t.deletedAt ? `<div class="lab-btns"><button type="button" class="btn primary" id="labRestore">Restore this trade</button></div>` : `
+      <section class="lab-sec" id="labLessons">${lessonsHtml(t)}</section>
+      <section class="lab-sec"><h4>Quick answers</h4>
+        <div class="lab-chips">${voc.all.map((q) => `<button type="button" data-tag="${esc(q)}" aria-pressed="${(t.tags || []).includes(q)}">${esc(q)}</button>`).join("")}${voc.suggested.map((q) => `<button type="button" class="sugg" data-tag="${esc(q)}" aria-pressed="false" title="Suggested by Claude">${esc(q)}</button>`).join("")}
+          <span class="lab-addtag"><label class="sr" for="labTagNew">Your own quick answer</label><input id="labTagNew" placeholder="Add your own" maxlength="80" autocomplete="off"></span></div></section>
+      <section class="lab-sec lab-conv-sec"><h4>The review</h4>
+        <div class="lab-conv" id="labConv" aria-live="polite">${d.map(message).join("")}${thinking ? '<div class="lab-msg claude thinking"><span class="who">Claude</span><div class="txt">Reading the trade, the chart at the entry and your words. Up to a minute at high effort.</div></div>' : ""}</div>
+        <label class="sr" for="labAsk">${d.length ? "Your message to Claude" : "What you see and how it feels"}</label>
+        <textarea id="labAsk" placeholder="${d.length ? "Answer Claude or ask it. It sees the chart as you see it now." : "What do you see, and how does it feel? This is the why of your review."}">${esc(compose[t.id] || "")}</textarea>
+        <div class="lab-compose"><div class="lab-phrase" data-for="labAsk">${phraseBox("labAsk")}</div><span class="k">Ctrl+Enter sends</span><button type="button" class="btn" id="labSend" ${thinking ? "disabled" : ""}>${d.length ? "Send" : "Send to Claude"}</button></div></section>
+      <p class="lab-foot"><button type="button" class="lab-link danger-text" id="labDelete">Delete this trade</button></p>`}`;
+    paintBar(); fitAll();
+  }
+  // the trader's own positions on this trade: lessons, kept with it (never a new trade)
+  const lessonsOfTrade = (t) => (t.drawings || []).filter((d) => d.tool === "long" || d.tool === "short");
+  function lessonsHtml(t) {
+    const ls = lessonsOfTrade(t);
+    const head = `<h4>Your lessons${ls.length ? ` <span class="k">${ls.length}</span>` : ""}</h4>`;
+    if (!ls.length) return head + '<p class="k">Where you would have entered, stopped and taken profit: draw it on the chart and it is kept here.</p>';
+    return head + '<ul class="lab-lessons">' + ls.map((d) => {
+      const e = d.points[0].p, st = d.points[1].p, tg = d.points[2].p, rr = Math.abs(tg - e) / Math.abs(e - st);
+      return `<li><span><b>${d.tool === "long" ? "Long" : "Short"}</b> at ${price(e)}, ${esc(clock.format(new Date(d.points[0].t)))}. Stop ${price(st)}, target ${price(tg)}, ${rr.toFixed(1)}R</span><button type="button" class="lab-link" data-lesson-del="${esc(d.id)}">Delete</button></li>`;
+    }).join("") + "</ul>";
+  }
+  function paintLessons(t) { const el = $("labLessons"); if (el && current() === t) el.innerHTML = lessonsHtml(t); }
+  function paintBar() {
+    const t = current();
+    const submit = t && !t.deletedAt ? `<button type="button" class="btn primary" id="labSubmit" ${t.submitted || !t.grade ? "disabled" : ""}>${t.submitted ? "Submitted" : "Submit review"}</button>` : "";
+    const note = t && !t.deletedAt ? (t.submitted ? `Submitted ${clock.format(new Date(t.submittedAt))}. A change makes it a draft again.` : t.grade ? "" : "Grade it A+, A or Skip to submit.") : "";
+    $("labBar").innerHTML = (t ? `<button type="button" class="btn ghost" id="labPrev">Previous</button><button type="button" class="btn ghost" id="labNext">Next</button><span class="sp"></span>${submit}` : "") + `<span class="lab-hint" id="labHint" role="status">${esc(note)}</span>`;
+  }
+  const hint = (s) => { const h = $("labHint"); if (h) h.textContent = s; };
+
+  // a text box grows with its text, up to 60 % of the window, then scrolls inside
+  function fit(el) {
+    if (!el || el.tagName !== "TEXTAREA") return;
+    el.style.height = "auto";
+    const max = Math.round(window.innerHeight * 0.6), h = el.scrollHeight + (el.offsetHeight - el.clientHeight);
+    el.style.height = Math.min(h, max) + "px"; el.style.overflowY = h > max ? "auto" : "hidden";
+  }
+  const fitAll = () => document.querySelectorAll("#labDetail textarea").forEach(fit);
+
+  // ---- saving: every change at once (the store logs each one)
+  function replace(t) { const i = trades.findIndex((x) => x.id === t.id); if (i >= 0) trades[i] = t; else trades.push(t); }
+  async function change(changes, quiet) {
+    const t = current(); if (!t) return null;
+    try {
+      const d = await api("POST", "/api/lab/trades/update", { id: t.id, changes });
+      replace(d.trade); paintList();
+      if (!quiet && cur === d.trade.id) { const sc = $("labDetail").scrollTop; paintDetail(); $("labDetail").scrollTop = sc; }
+      return d.trade;
+    } catch (e) { hint("Not saved: " + e.message); return null; }
+  }
+  const later = {};
+  function changeSoon(key, changes, ms) { clearTimeout(later[key]); later[key] = setTimeout(() => change(changes, true), ms || 500); }
+
+  // ---- the chart: the trade on it, and what happens there
+  function chartTrade(t) { return { id: t.id, coin: t.coin, tf: t.tf, side: t.side, entryTime: t.entryTime, entry: t.entry, stop: t.stop, target: t.target, locked: t.source === "rules", drawings: t.drawings || [], end: endOf(t) }; }
+  const handlers = {
+    // the chart at the entry, stored once with the trade: what Claude reads (the replay is at the entry when the trade opens)
+    ready() {
+      const t = current(); if (!t || t.entryChart || t.deletedAt) return;
+      const snap = ChartView.context(); if (snap) change({ entryChart: snap }, true);
+    },
+    async position(p, created) {
+      if (created && draft && !current()) { // New trade: the first position drawn makes the trade
+        try {
+          const d = await api("POST", "/api/lab/trades", Object.assign({ coin: draft.coin, tf: draft.tf }, p));
+          trades.push(d.trade); draft = null; cur = d.trade.id; ChartView.labTradeId(d.trade.id); paintList(); paintDetail(); writeHash("replace");
+          change({ entryChart: ChartView.context() }, true);
+          hint("Your trade is saved. Review it like any other.");
+        } catch (e) { hint("Not saved: " + e.message); }
+        return;
+      }
+      const t = current(); if (!t || t.source !== "mine") return;
+      changeSoon("pos", p, 400);
+      Object.assign(t, p); const n = document.querySelector("#labDetail .lab-nums"); if (n) n.innerHTML = numsHtml(t);
+    },
+    remove() { askDelete(); },
+    removeLesson(p) { return confirmDelete("Delete this lesson?", `The position you drew: ${lessonText(p)}.`, "Delete lesson"); },
+    note(s) { hint(s); },
+    drawings(list) { const t = current(); if (t) { t.drawings = list; paintLessons(t); paintList(); } changeSoon("drawings", { drawings: list }, 400); },
+  };
+
+  function select(id, how) {
+    const t = byId(id); if (!t) return;
+    cur = id; draft = null; picking = null; editing = null; thinking = false;
+    for (const k of Object.keys(phrasing)) delete phrasing[k];
+    paintList(); paintDetail();
+    const det = $("labDetail"); if (det) det.scrollTop = 0;
+    const item = document.querySelector(`#labItems button[aria-current="true"]`); if (item) item.scrollIntoView({ block: "nearest" });
+    if (active) ChartView.openTrade(chartTrade(t), handlers);
+    if (how !== "none") writeHash(how === "replace" ? "replace" : "push");
+  }
+  function step(dir) {
+    const list = filtered(false), i = list.findIndex((t) => t.id === cur);
+    const n = list[i < 0 ? 0 : i + dir];
+    if (n) select(n.id); else hint(dir > 0 ? "That was the last one in this list." : "This is the first one.");
+  }
+
+  // ---- deleting, always with the trader's yes: a trade goes to the bin, a lesson is gone (the trade's log keeps it)
+  let confirmed = null;
+  function confirmDelete(title, text, yes) {
+    $("labConfirmTitle").textContent = title; $("labConfirmText").textContent = text; $("labConfirmYes").textContent = yes;
+    const dlg = $("labConfirm"); dlg.showModal(); $("labConfirmNo").focus();
+    return new Promise((resolve) => { confirmed = resolve; });
+  }
+  function answer(yes) { $("labConfirm").close(); const f = confirmed; confirmed = null; if (f) f(yes); }
+  $("labConfirmNo").addEventListener("click", () => answer(false));
+  $("labConfirmYes").addEventListener("click", () => answer(true));
+  $("labConfirm").addEventListener("cancel", (e) => { e.preventDefault(); answer(false); }); // Escape is Keep it
+  async function askDelete() {
+    const t = current(); if (!t) return;
+    const yes = await confirmDelete("Delete this trade?", `${t.coin} ${t.side === 1 ? "buy" : "sell"}, ${berlin.format(new Date(t.entryTime))}, ${titleOf(t)}. Its review, its lessons and its conversation go with it into the bin; you can restore it from there.`, "Delete trade");
+    if (!yes || current() !== t) return;
+    try {
+      const list = filtered(false), i = list.findIndex((x) => x.id === t.id), next = list[i + 1] || list[i - 1];
+      const d = await api("DELETE", `/api/lab/trades?id=${encodeURIComponent(t.id)}`);
+      replace(d.trade);
+      if (next) select(next.id); else { cur = null; paintList(); paintDetail(); ChartView.closeTrade(); writeHash("push"); }
+      hint("Deleted. It is in the bin.");
+    } catch (e) { hint("Not deleted: " + e.message); }
+  }
+  const lessonText = (p) => `your ${p.side === 1 ? "long" : "short"} at ${price(p.entry)}, stop ${price(p.stop)}, target ${price(p.target)}`;
+
+  // ---- Claude
+  async function send() {
+    const t = current(), box = $("labAsk"); if (!t || thinking) return;
+    const msg = (box.value || "").trim();
+    if (!msg) { hint((t.dialog || []).length ? "Write your message first." : "Write what you see first."); box.focus(); return; }
+    thinking = true;
+    t.dialog = (t.dialog || []).concat([{ id: "pending", from: "trader", text: msg, at: Date.now() }]); compose[t.id] = "";
+    paintDetail(); const c0 = $("labConv"); if (c0) c0.lastElementChild.scrollIntoView({ block: "nearest" });
+    try {
+      const d = await api("POST", "/api/lab/trades/ask", { id: t.id, message: msg, chart: ChartView.context() });
+      replace(d.trade);
+    } catch (e) {
+      t.dialog = t.dialog.filter((m) => m.id !== "pending"); compose[t.id] = msg;
+      thinking = false; paintDetail(); hint(e.message); return;
+    }
+    thinking = false;
+    if (cur === t.id) { paintDetail(); const c = $("labAsk"); if (c) c.scrollIntoView({ block: "nearest" }); }
+    paintList();
+  }
+  async function askPhrase(box) {
+    const t = current(), text = ($(box).value || "").trim(); if (!t) return;
+    if (!text) { hint("Write a few words first, Claude phrases them."); $(box).focus(); return; }
+    phrasing[box] = "asking"; paintPhrase(box);
+    try {
+      const d = await api("POST", "/api/lab/phrase", { id: t.id, text });
+      if (cur === t.id) { phrasing[box] = { text: d.text }; paintPhrase(box); }
+    } catch (e) { delete phrasing[box]; paintPhrase(box); hint(e.message); }
+  }
+  const paintPhrase = (box) => { const el = document.querySelector(`.lab-phrase[data-for="${box}"]`); if (el) el.innerHTML = phraseBox(box); };
+  async function saveDialog(dialog, note) { const t = await change({ dialog }); if (t && note) hint(note); }
+
+  // ---- New trade
+  // a Berlin wall-clock time (the input) as a moment
+  function berlinToMs(s) {
+    const m = /^(\d{4})-(\d{2})-(\d{2})T(\d{2}):(\d{2})$/.exec(s || ""); if (!m) return null;
+    const guess = Date.UTC(+m[1], +m[2] - 1, +m[3], +m[4], +m[5]);
+    const parts = Object.fromEntries(new Intl.DateTimeFormat("en-GB", { timeZone: "Europe/Berlin", year: "numeric", month: "2-digit", day: "2-digit", hour: "2-digit", minute: "2-digit", hourCycle: "h23" }).formatToParts(new Date(guess)).map((p) => [p.type, p.value]));
+    return guess - (Date.UTC(+parts.year, +parts.month - 1, +parts.day, +parts.hour, +parts.minute) - guess);
+  }
+  function openNew() {
+    const t = current();
+    before = cur; picking = { coin: t ? t.coin : ChartView.view.coin, tf: t && TFS_NEW.some(([v]) => v === t.tf) ? t.tf : "15m", at: localOf(t ? t.entryTime : Date.now() - 86400000) };
+    cur = null; draft = null;
+    paintList(); paintDetail(); writeHash("push");
+    const go = $("labNewGo"); if (go) go.focus();
+  }
+  function cancelNew() {
+    picking = null; draft = null;
+    const back = byId(before) || filtered(false)[0];
+    if (back) select(back.id); else { paintDetail(); ChartView.closeTrade(); writeHash("push"); }
+  }
+  function startNew(d) {
+    draft = d; picking = null; cur = null; editing = null;
+    paintList(); paintDetail();
+    if (active) ChartView.openTrade({ id: "new", coin: d.coin, tf: d.tf, entryTime: d.entryTime, drawings: [], end: d.entryTime + 24 * 3600000 }, handlers);
+    writeHash("replace");
+  }
+
+  // ---- events
+  $("labItems").addEventListener("click", (e) => { const b = e.target.closest("button[data-trade]"); if (b) select(b.dataset.trade); });
+  $("labTab").addEventListener("click", (e) => {
+    const b = e.target.closest("button[data-source], button[data-state]"); if (!b) return;
+    if (b.dataset.source !== undefined) filter.source = b.dataset.source; else filter.state = b.dataset.state;
+    paintList();
+  });
+  for (const id of ["labGrade", "labKz", "labTf", "labSort"]) $(id).addEventListener("change", paintList);
+  $("labSearch").addEventListener("input", paintList);
+  $("labNewBtn").addEventListener("click", openNew);
+  $("labDetail").addEventListener("input", (e) => {
+    const t = current();
+    if (e.target.id === "labAsk" && t) compose[t.id] = e.target.value;
+    if (e.target.id === "labEditBox" && editing) editing.text = e.target.value;
+    if (e.target.id === "labName" && t) { t.name = e.target.value; changeSoon("name", { name: e.target.value.trim() }, 700); }
+    if (e.target.id === "labNewAt" && picking) picking.at = e.target.value;
+    fit(e.target);
+  });
+  $("labDetail").addEventListener("keydown", (e) => {
+    if (e.target.id === "labAsk" && e.key === "Enter" && (e.ctrlKey || e.metaKey)) { e.preventDefault(); send(); }
+    if (e.target.id === "labTagNew" && e.key === "Enter") {
+      e.preventDefault(); const t = current(), v = e.target.value.trim(); if (!t || !v) return;
+      if (!(t.tags || []).includes(v)) change({ tags: (t.tags || []).concat([v]) });
+    }
+  });
+  $("labDetail").addEventListener("click", async (e) => {
+    const b = e.target.closest("button"); if (!b || b.disabled) return;
+    // New trade
+    if (b.dataset.pickCoin) { picking.coin = b.dataset.pickCoin; return paintDetail(); }
+    if (b.dataset.pickTf) { picking.tf = b.dataset.pickTf; return paintDetail(); }
+    if (b.dataset.pickAt) { picking.at = localOf(+b.dataset.pickAt); return paintDetail(); }
+    if (b.id === "labNewCancel") return cancelNew();
+    if (b.id === "labNewGo") {
+      const at = berlinToMs($("labNewAt").value), ms = CandleClient.TF_MS[picking.tf];
+      if (!Number.isFinite(at) || at > Date.now()) { const err = $("labNewErr"); err.textContent = "Pick a moment in the past."; err.hidden = false; return; }
+      return startNew({ coin: picking.coin, tf: picking.tf, entryTime: Math.floor(at / ms) * ms });
+    }
+    if (b.dataset.tool) { ChartView.tools.select(b.dataset.tool); hint(`Click on the chart where you enter: the ${b.dataset.tool} is drawn there.`); return; }
+    const t = current(); if (!t) return;
+    if (b.id === "labRestore") { try { const d = await api("POST", "/api/lab/trades/restore", { id: t.id }); replace(d.trade); paintList(); paintDetail(); hint("Restored."); } catch (err) { hint(err.message); } return; }
+    if (b.id === "labDelete") return askDelete();
+    if (b.dataset.grade) return change({ grade: t.grade === b.dataset.grade ? null : b.dataset.grade }); // the chosen grade clicked again clears it
+    if (b.dataset.tag) { const q = b.dataset.tag, has = (t.tags || []).includes(q); return change({ tags: has ? t.tags.filter((x) => x !== q) : (t.tags || []).concat([q]) }); }
+    if (b.id === "labSend") return send();
+    if (b.dataset.lessonDel) {
+      const d = lessonsOfTrade(t).find((x) => x.id === b.dataset.lessonDel); if (!d) return;
+      const p = { side: d.tool === "long" ? 1 : -1, entry: d.points[0].p, stop: d.points[1].p, target: d.points[2].p };
+      if (await confirmDelete("Delete this lesson?", `The position you drew: ${lessonText(p)}.`, "Delete lesson")) ChartView.dropLesson(d.id);
+      return;
+    }
+    if (b.dataset.phrase) return askPhrase(b.dataset.phrase);
+    if (b.dataset.drop) { delete phrasing[b.dataset.drop]; return paintPhrase(b.dataset.drop); }
+    if (b.dataset.use) { const box = b.dataset.use, p = phrasing[box]; if (!p || !p.text) return; $(box).value = p.text; compose[t.id] = p.text; delete phrasing[box]; paintPhrase(box); fit($(box)); return; }
+    if (b.dataset.msgEdit) { const m = t.dialog.find((x) => x.id === b.dataset.msgEdit); editing = { id: m.id, text: m.text }; paintDetail(); const box = $("labEditBox"); if (box) { box.focus(); fit(box); } return; }
+    if (b.dataset.msgCancel !== undefined) { editing = null; return paintDetail(); }
+    if (b.dataset.msgSave) {
+      const text = (editing && editing.text || "").trim(); if (!text) { hint("A message cannot be empty; delete it instead."); return; }
+      const dialog = t.dialog.map((m) => (m.id === b.dataset.msgSave ? Object.assign({}, m, { text, edited: true }) : m)); editing = null;
+      return saveDialog(dialog, "Saved. Claude reads the conversation as it is now.");
+    }
+    if (b.dataset.msgDel) {
+      const i = t.dialog.findIndex((m) => m.id === b.dataset.msgDel); if (i < 0) return;
+      undoMsg = { trade: t.id, at: i, m: t.dialog[i] };
+      await saveDialog(t.dialog.filter((_, k) => k !== i));
+      const h = $("labHint"); if (h) h.innerHTML = 'Message deleted. <button type="button" class="lab-link" id="labUndoMsg">Undo</button>';
+    }
+  });
+  $("labBar").addEventListener("click", async (e) => {
+    const b = e.target.closest("button"); if (!b || b.disabled) return;
+    if (b.id === "labPrev") step(-1);
+    else if (b.id === "labNext") step(1);
+    else if (b.id === "labSubmit") change({ submitted: true });
+    else if (b.id === "labUndoMsg" && undoMsg) {
+      const t = byId(undoMsg.trade); if (!t || cur !== t.id) return;
+      const dialog = t.dialog.slice(); dialog.splice(undoMsg.at, 0, undoMsg.m); undoMsg = null;
+      saveDialog(dialog, "Brought back.");
+    }
+  });
+  window.addEventListener("resize", fitAll);
+
+  // ---- data, showing and hiding, the address
+  async function loadTrades() {
+    try { trades = (await api("GET", "/api/lab/trades")).trades; }
+    catch (e) { trades = []; $("labCount").textContent = "The trades could not be loaded: " + e.message; }
+    paintList();
+    const want = pendingRoute; pendingRoute = null;
+    if (want) route(want);
+    else if (!cur && !draft && !picking) { const first = filtered(false)[0]; if (first) select(first.id, "replace"); else paintDetail(); }
+  }
+  function show() {
+    if (active) return;
+    active = true;
+    document.documentElement.classList.add("lab-on");
+    ChartView.mount($("labChart"));
+    if (trades === null) { paintList(); loadTrades(); return; }
+    const t = current();
+    if (t) ChartView.openTrade(chartTrade(t), handlers);
+    else if (draft) startNew(draft);
+  }
+  function hide() {
+    if (!active) return;
+    active = false;
+    document.documentElement.classList.remove("lab-on");
+    ChartView.closeTrade(); ChartView.unmount();
+  }
+  function path() { return cur ? "/playbook/" + encodeURIComponent(cur) : draft || picking ? "/playbook/new" : "/playbook"; }
+  function route(pathname) {
+    if (trades === null) { pendingRoute = pathname; return; }
+    const rest = decodeURIComponent(pathname.replace(/^\/playbook\/?/, ""));
+    if (rest === "new") { if (!draft && !picking) openNew(); return; }
+    if (rest && byId(rest)) { if (rest !== cur) select(rest, "none"); return; }
+    if (!rest && !cur && !draft && !picking) { const first = filtered(false)[0]; if (first) select(first.id, "replace"); }
+  }
+  paintFilters();
+  return { show, hide, path, route };
+})();

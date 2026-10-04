@@ -593,6 +593,55 @@ test.describe("the drawing tools", () => {
     expect(risks["4h"]).toBeGreaterThan(risks["15m"] * 2);
   });
 
+  test("a position's trade is the same on every timeframe: it opens when price touches the entry (a wick too) and ends at the same stop or target", async ({ page }) => {
+    // 2026-10-04: "the fill when price touches the middle entry line even with wick, precise no matter the timeframe": the fill
+    // came from the chart's own candles and skipped the one holding the entry, so on 1H it started late or not at all
+    await openChart(page);
+    const b = await bar(page, -40), p0 = await at(page, b.time, b.close);
+    await page.locator('#dtBar [data-tool="long"]').click(); await page.mouse.click(p0.x, p0.y);
+    await page.waitForFunction(() => ChartView.tools.list.length === 1);
+    const trade = () => page.waitForFunction(() => { const d = ChartView.tools.list[0], r = ChartView.tools.tradeOf(d); return r.entered != null ? { entered: r.entered, exit: r.exit && { t: r.exit.t, p: r.exit.p } } : null; }, null, { timeout: 10000 }).then((h) => h.jsonValue());
+    const on15 = await trade();
+    expect(on15.exit).toBeTruthy();
+    await page.locator('#cvTfs [data-tf="1h"]').click();
+    await page.waitForFunction(() => ChartView.chart.state.ready === "ALGO|1h");
+    await page.waitForTimeout(500);
+    const on1h = await trade();
+    expect(on1h.exit.p).toBe(on15.exit.p); // the same level ends it
+    const hour = (t) => t - (t % 3600000);
+    expect(hour(on1h.exit.t)).toBe(hour(on15.exit.t)); // in the same hour
+    expect(hour(on1h.entered)).toBe(hour(on15.entered));
+    // the stop and the target move up and down only: the cursor says so
+    await page.locator('#cvTfs [data-tf="15m"]').click();
+    await page.waitForFunction(() => ChartView.chart.state.ready === "ALGO|15m");
+    const s = await page.evaluate(() => { const c = ChartView.chart, d = ChartView.tools.list[0], r = document.getElementById("cvChart").getBoundingClientRect(); return { x: r.left + c.xOf(d.points[1].t), y: r.top + c.series.priceToCoordinate(d.points[1].p) }; });
+    await page.mouse.move(s.x, s.y);
+    await expect.poll(() => page.evaluate(() => document.getElementById("cvChart").style.cursor)).toBe("ns-resize");
+  });
+
+  test("a position opens on the wick that touches its entry inside the entry's own candle, on 1H too", async ({ page }) => {
+    // the entry at the high of a 1H candle that later hours never reach again: only the minutes of that hour touch it
+    await openChart(page);
+    await page.locator('#cvTfs [data-tf="1h"]').click();
+    await page.waitForFunction(() => ChartView.chart.state.ready === "ALGO|1h");
+    const set = await page.evaluate(() => {
+      const b = ChartView.chart.bars;
+      for (let i = b.length - 40; i > 20; i--) {
+        const h = b[i], later = b.slice(i + 1, i + 7);
+        if (later.length === 6 && later.every((x) => x.high < h.high && x.low < h.high)) {
+          const e = h.high, risk = e * 0.004;
+          const d = { id: "t-wick", tool: "long", points: [{ t: h.time, p: e }, { t: h.time, p: e - risk }, { t: h.time, p: e + 20 * risk }, { t: h.time + 6 * 3600000, p: e }], style: Object.assign({}, DrawTools.DEFAULTS.long), template: null };
+          ChartView.tools.setList([d]);
+          return { at: h.time };
+        }
+      }
+      return null;
+    });
+    expect(set).toBeTruthy();
+    const opened = await page.waitForFunction(() => { const r = ChartView.tools.tradeOf(ChartView.tools.list[0]); return r.entered != null ? r.entered : null; }, null, { timeout: 10000 }).then((h) => h.jsonValue());
+    expect(opened).toBe(set.at); // drawn from the entry's own hour
+  });
+
   test("a fib retracement has the trader's levels", async ({ page }) => {
     await openChart(page);
     const b0 = await bar(page, -40), b1 = await bar(page, -15);
@@ -630,16 +679,22 @@ test.describe("Kraken unreachable", () => {
   });
 });
 
-test.describe("review mode (web/review.html opens the chart in a frame)", () => {
+test.describe("a setup in the Lab (it replaced the review page's frame, D45)", () => {
   // 2026-10-04, the trader: the review's replay could not move forward (the frame held no candles after the decision), "Jump to
   // real time" put today's live candle at the end of a past chart, the target was off the chart. Review mode loads the setup's
   // whole day, starts the replay at the setup's candle, never connects the live feed, keeps stop and target in view, and replays
   // to a moment when the review page asks (no reload).
   const AT = ASOF - 4 * 3600000 - ((ASOF - 4 * 3600000) % 900000), END = ASOF - 30 * 60000;
-  const url = (o = {}) => "/?" + new URLSearchParams(Object.assign({ asof: END, review: "1", coin: "ALGO", tf: "15m", at: AT, end: END, side: 1, entry: 0.0968, stop: 0.0935, target: 0.104 }, o)) + "#tab=chart";
+  // one setup at AT, opened in the Lab at its address (the review page and its ?review=1 frame became the Lab, D45)
+  const openSetup = async (page, app, o = {}) => {
+    const s = { id: `sweep|ALGO|${o.tf || "15m"}|${AT}`, set: "sweep", setTitle: "Sweep", coin: "ALGO", kz: "London", trigTf: o.tf || "15m", t: AT, side: 1, entry: 0.0968, stop: 0.0935, target: 0.104, targetName: "PDH", plannedR: 2.2, outcome: { R: 1, exit: "target", mins: 30 }, level: "Asia low" };
+    fs.mkdirSync(path.join(app.dir, "lab"), { recursive: true });
+    fs.writeFileSync(path.join(app.dir, "lab", "review-sample.json"), JSON.stringify({ madeAt: "test", setups: [s] }));
+    await page.goto(`/playbook/${encodeURIComponent("rules|" + s.id)}?asof=${o.asof || END}`);
+  };
   const lastBar = (page) => page.evaluate(() => { const b = ChartView.chart.state.bars; return b[b.length - 1].time; });
-  test("blind at the setup's candle, forward through the trade, never a live candle, stop and target in view, no way out of the replay", async ({ page, socket }) => {
-    await page.goto(url());
+  test("blind at the setup's candle, forward through the trade, never a live candle, stop and target in view, no way out of the replay", async ({ page, socket, app }) => {
+    await openSetup(page, app);
     await page.waitForFunction(() => typeof ChartView !== "undefined" && ChartView.chart && ChartView.chart.replay.on);
     expect(await lastBar(page)).toBe(AT - 900000); // the setup's own candle (it closed at AT)
     await page.locator("#rpStep").click();
@@ -663,14 +718,7 @@ test.describe("review mode (web/review.html opens the chart in a frame)", () => 
     const inView = await page.evaluate(() => { const c = ChartView.chart, h = document.getElementById("cvChart").clientHeight; return [0.0935, 0.104].every((p) => { const y = c.series.priceToCoordinate(p); return y !== null && y >= 0 && y <= h; }); });
     expect(inView).toBe(true);
   });
-  test("the review page replays to a moment without reloading the chart", async ({ page }) => {
-    await page.goto(url());
-    await page.waitForFunction(() => typeof ChartView !== "undefined" && ChartView.chart && ChartView.chart.replay.on);
-    await page.evaluate(() => { window.__same = true; });
-    await page.evaluate((t) => window.postMessage({ review: "show", until: t }, location.origin), AT + 2 * 3600000);
-    await page.waitForFunction((t) => { const b = ChartView.chart.state.bars; return b[b.length - 1].time >= t - 900000; }, AT + 2 * 3600000);
-    expect(await page.evaluate(() => window.__same)).toBe(true); // the same page: no reload
-  });
+
 });
 
 test.describe("replay you can steer (the trader, 2026-10-04)", () => {
@@ -678,12 +726,18 @@ test.describe("replay you can steer (the trader, 2026-10-04)", () => {
   // candles); a chart of the past took its higher timeframes from today. The replay now keeps its moment and its play across a
   // timeframe switch, loads the next candles when it reaches the end, and a past chart's higher timeframes belong to that past.
   const AT = ASOF - 4 * 3600000 - ((ASOF - 4 * 3600000) % 900000), END = AT + 2 * 3600000;
-  const url = (o = {}) => "/?" + new URLSearchParams(Object.assign({ asof: END, review: "1", coin: "ALGO", tf: "15m", at: AT, end: END, side: 1, entry: 0.0968, stop: 0.0935, target: 0.104 }, o)) + "#tab=chart";
+  // one setup at AT, opened in the Lab at its address (the review page and its ?review=1 frame became the Lab, D45)
+  const openSetup = async (page, app, o = {}) => {
+    const s = { id: `sweep|ALGO|${o.tf || "15m"}|${AT}`, set: "sweep", setTitle: "Sweep", coin: "ALGO", kz: "London", trigTf: o.tf || "15m", t: AT, side: 1, entry: 0.0968, stop: 0.0935, target: 0.104, targetName: "PDH", plannedR: 2.2, outcome: { R: 1, exit: "target", mins: 30 }, level: "Asia low" };
+    fs.mkdirSync(path.join(app.dir, "lab"), { recursive: true });
+    fs.writeFileSync(path.join(app.dir, "lab", "review-sample.json"), JSON.stringify({ madeAt: "test", setups: [s] }));
+    await page.goto(`/playbook/${encodeURIComponent("rules|" + s.id)}?asof=${o.asof || END}`);
+  };
   const lastBar = (page) => page.evaluate(() => { const b = ChartView.chart.state.bars; return b[b.length - 1].time; });
   const ready = (page, key) => page.waitForFunction((key) => typeof ChartView !== "undefined" && ChartView.chart && ChartView.chart.state.ready === key && ChartView.chart.replay.on, key);
 
-  test("a timeframe switch keeps the replay's moment and its play", async ({ page }) => {
-    await page.goto(url());
+  test("a timeframe switch keeps the replay's moment and its play", async ({ page, app }) => {
+    await openSetup(page, app);
     await ready(page, "ALGO|15m");
     await page.locator("#rpStep").click(); await page.locator("#rpStep").click(); // two candles into the trade: 30 minutes after AT
     const moment = AT + 30 * 60000;
@@ -696,9 +750,9 @@ test.describe("replay you can steer (the trader, 2026-10-04)", () => {
     expect(await page.evaluate(() => ChartView.chart.replay.state().playing)).toBe(true);
   });
 
-  test("the replay moment never moves when the timeframe goes up and down; a higher timeframe shows its forming candle", async ({ page }) => {
+  test("the replay moment never moves when the timeframe goes up and down; a higher timeframe shows its forming candle", async ({ page, app }) => {
     // 2026-10-04: blind at 14:45 on 15m, then 1h, 4h, 5m: the moment fell to 12:00 (the close of the last finished 4h candle)
-    await page.goto(url());
+    await openSetup(page, app);
     await ready(page, "ALGO|15m");
     const moment = AT; // blind: the setup's candle closed at AT
     const at15 = await page.evaluate(() => ChartView.chart.replay.state().moment);
@@ -719,10 +773,10 @@ test.describe("replay you can steer (the trader, 2026-10-04)", () => {
     expect(four.close).toBeCloseTo(at15close, 10);
   });
 
-  test("a timeframe switch draws the replay once: the first drawing already holds the forming candle", async ({ page }) => {
+  test("a timeframe switch draws the replay once: the first drawing already holds the forming candle", async ({ page, app }) => {
     // 2026-10-04: after a switch the chart drew the last closed candle, then ~50 ms later the forming one, so every Nexus level
     // and break was drawn twice and moved under the trader's eyes
-    await page.goto(url());
+    await openSetup(page, app);
     await ready(page, "ALGO|15m");
     await page.evaluate(() => {
       window.__seen = new Set();
@@ -736,7 +790,7 @@ test.describe("replay you can steer (the trader, 2026-10-04)", () => {
     expect(seen).toEqual([AT - (AT % (4 * 3600000))]); // only the 4h candle forming at the moment, from the first frame on
   });
 
-  test("the Nexus table shows the state at the replay moment, the same on every timeframe, its killzone then", async ({ page }) => {
+  test("the Nexus table shows the state at the replay moment, the same on every timeframe, its killzone then", async ({ page, app }) => {
     // 2026-10-04: at load the table read today's candles (the replay was not on yet) and kept them; KZ read the real clock
     const table = () => page.evaluate(() => [...document.querySelectorAll("#cvTable tbody tr")].map((tr) => [...tr.cells].map((td) => { const s = td.querySelector("span"); return s ? ({ up: 1, down: -1, flat: 0 })[s.className] ?? null : td.textContent.trim(); })));
     // the expected rows, computed here: each timeframe's candles closed by the moment, its forming candle from a lower timeframe
@@ -761,7 +815,7 @@ test.describe("replay you can steer (the trader, 2026-10-04)", () => {
     const shown = async () => { const t = await table(); return t.slice(0, 7).map((r) => r.slice(1)).concat([t[7] ? t[7][1] : null]); };
     const today = []; // a chart of the past never asks for today's candles (the forming candle of now)
     page.on("request", (r) => { if (r.url().includes("/api/candles") && r.url().includes("forming=1")) today.push(r.url()); });
-    await page.goto(url({ asof: END + 3 * 86400000 })); // today is three days later
+    await openSetup(page, app, { asof: END + 3 * 86400000 }); // today is three days later
     await ready(page, "ALGO|15m");
     const want = await expected();
     await expect.poll(shown, { timeout: 5000 }).toEqual(want);
@@ -773,10 +827,10 @@ test.describe("replay you can steer (the trader, 2026-10-04)", () => {
     expect(today).toEqual([]);
   });
 
-  test("Pause works while the replay plays fast: a real click with the button held a moment", async ({ page }) => {
+  test("Pause works while the replay plays fast: a real click with the button held a moment", async ({ page, app }) => {
     // 2026-10-04: "play and pause buttons are buggy": every step rewrote the button's icon, so a click held across a step was
     // lost (7 of 7 on the real server at 10 candles a second)
-    await page.goto(url());
+    await openSetup(page, app);
     await ready(page, "ALGO|15m");
     await page.selectOption("#rpSpeed", "10");
     const box = await page.locator("#rpPlay").boundingBox(), x = box.x + box.width / 2, y = box.y + box.height / 2;
@@ -795,8 +849,8 @@ test.describe("replay you can steer (the trader, 2026-10-04)", () => {
     expect([...xs]).toHaveLength(1);
   });
 
-  test("the replay goes on past the candles it first loaded", async ({ page }) => {
-    await page.goto(url());
+  test("the replay goes on past the candles it first loaded", async ({ page, app }) => {
+    await openSetup(page, app);
     await ready(page, "ALGO|15m");
     await page.evaluate((t) => ChartView.chart.replay.start(t), END - 2 * 900000); // two candles before the end of what was loaded
     for (let i = 0; i < 6; i++) { await page.locator("#rpStep").click(); await page.waitForTimeout(150); }

@@ -1,0 +1,229 @@
+// The Lab (web/lab-view.js, docs/cockpit.md D45): every trade the trader reviews, with its own address, the chart borrowed from the
+// Chart tab and replayed from the entry, the review as a conversation with Claude, grades, quick answers, the trader's own trades
+// drawn on the chart, deleting only after a yes and the bin.
+const { test, expect, ASOF } = require("./fixtures");
+const fs = require("fs");
+const path = require("path");
+
+const AT = ASOF - 4 * 3600000 - ((ASOF - 4 * 3600000) % 900000);
+const setup = (k, side = 1) => ({ id: `sweep|ALGO|15m|${AT - k * 900000}`, set: "sweep", setTitle: "Sweep then CHoCH", coin: "ALGO", kz: "London", trigTf: "15m", t: AT - k * 900000, side, entry: 0.0968, stop: side === 1 ? 0.0955 : 0.0981, target: side === 1 ? 0.099 : 0.0946, targetName: "PDH", plannedR: 1.7, outcome: { R: k % 2 ? 1.6 : -1.05, exit: k % 2 ? "target" : "stop", mins: 60 }, level: "Asia low", levelKind: "Asia" });
+function seed(app, n = 3, labels) {
+  fs.mkdirSync(path.join(app.dir, "lab"), { recursive: true });
+  fs.writeFileSync(path.join(app.dir, "lab", "review-sample.json"), JSON.stringify({ madeAt: "test", setups: Array.from({ length: n }, (_, k) => setup(k + 1)) }));
+  if (labels) fs.writeFileSync(path.join(app.dir, "lab", "labels.json"), JSON.stringify(labels));
+}
+const idOf = (k) => `rules|sweep|ALGO|15m|${AT - k * 900000}`;
+const ready = (page) => page.waitForFunction(() => typeof ChartView !== "undefined" && ChartView.lab && ChartView.chart && ChartView.chart.replay.on && ChartView.chart.state.ready);
+const trades = (page) => page.evaluate(() => fetch("/api/lab/trades").then((r) => r.json()).then((d) => d.trades));
+const openLab = async (page, rest = "") => { await page.goto(`/playbook${rest}?asof=${ASOF}`); await ready(page); };
+
+test.use({ serverEnv: { NEXUS_CLAUDE_CMD: path.join(__dirname, "fake-claude.py") } });
+
+test.describe("the Lab", () => {
+  test("its own addresses: /playbook opens the newest trade at its entry, each trade has its address, Back and Forward walk them", async ({ page, app }) => {
+    seed(app);
+    await openLab(page);
+    await expect(page).toHaveURL(new RegExp(`/playbook/${encodeURIComponent(idOf(1)).replace(/[|]/g, "\\|")}`));
+    expect(await page.evaluate(() => ChartView.chart.replay.state().moment)).toBe(AT - 900000); // blind at the entry
+    await page.locator("#labItems button").nth(1).click();
+    await ready(page);
+    await expect(page).toHaveURL(new RegExp(encodeURIComponent(idOf(2)).replace(/[|]/g, "\\|")));
+    await page.waitForFunction((m) => ChartView.chart.replay.state().moment === m, AT - 2 * 900000);
+    await page.goBack();
+    await page.waitForFunction((id) => ChartView.lab && ChartView.lab.t.id === id, idOf(1));
+    // a trade's address opens that trade directly
+    await openLab(page, "/" + encodeURIComponent(idOf(3)));
+    expect(await page.evaluate(() => ChartView.lab.t.id)).toBe(idOf(3));
+    // the old review page forwards here
+    await page.goto(`/review.html`);
+    await expect(page).toHaveURL(/\/playbook/);
+    await page.goto(`/lab/${encodeURIComponent(idOf(2))}?asof=${ASOF}`); // the Lab's addresses forward too
+    await expect(page).toHaveURL(/\/playbook\/rules/);
+  });
+
+  test("the chart goes back to the Chart tab as the trader left it, and the Lab gets it again", async ({ page, app }) => {
+    seed(app);
+    await page.addInitScript(() => { try { localStorage.setItem("nexusChartView", JSON.stringify({ coin: "ALGO", tf: "5m" })); } catch (e) { /* storage blocked */ } });
+    await openLab(page);
+    await page.getByRole("tab", { name: "Chart" }).click();
+    await page.waitForFunction(() => document.getElementById("chartTab").contains(document.getElementById("cvRoot")) && !ChartView.lab && ChartView.chart.state.ready === "ALGO|5m");
+    expect(await page.evaluate(() => ({ replay: ChartView.chart.replay.on, lab: document.body.classList.contains("lab-mode") }))).toEqual({ replay: false, lab: false });
+    await expect(page).toHaveURL(/\/(\?[^#]*)?(#.*)?$/);
+    await page.getByRole("tab", { name: "Playbook" }).click();
+    await ready(page);
+    expect(await page.evaluate(() => document.getElementById("labChart").contains(document.getElementById("cvRoot")))).toBe(true);
+  });
+
+  test("the review: grade (click again to clear), quick answers, a name, the conversation with Claude, edit, delete and undo, submit", async ({ page, app }) => {
+    seed(app);
+    await openLab(page);
+    const id = idOf(1), saved = async () => (await trades(page)).find((t) => t.id === id);
+    await expect(page.locator("#labSubmit")).toBeDisabled(); // a grade first
+    await page.locator('[data-grade="A+"]').click();
+    await expect(page.locator('[data-grade="A+"]')).toHaveAttribute("aria-pressed", "true");
+    await page.locator('[data-grade="A+"]').click();
+    await expect(page.locator('[data-grade="A+"]')).toHaveAttribute("aria-pressed", "false");
+    await page.locator('[data-grade="A"]').click();
+    await page.getByRole("button", { name: "Sweep too small" }).click();
+    await page.locator("#labName").fill("Asia low sweep");
+    await expect.poll(async () => (await saved()).name).toBe("Asia low sweep");
+    // the first message is the why; Claude answers with the chart and the entry read
+    await page.locator("#labAsk").fill("OLD WORDS the sweep took the Asia low");
+    await page.getByRole("button", { name: "Send to Claude" }).click();
+    await expect(page.locator("#labConv")).toContainText("model claude-opus-5-5, effort high", { timeout: 20000 });
+    await expect(page.locator("#labConv")).toContainText("first answer");
+    await expect(page.locator("#labConv")).toContainText("chart seen");
+    await expect(page.locator(".lab-chips .sugg", { hasText: "clean sweep" })).toBeVisible(); // its quick answers, to pick
+    // edit the first message: Claude reads the conversation as it is now
+    await page.locator(".lab-msg.trader").first().hover();
+    await page.locator(".lab-msg.trader").first().getByRole("button", { name: "Edit" }).click();
+    await page.locator("#labEditBox").fill("the sweep took the Asia low");
+    await page.getByRole("button", { name: "Save" }).click();
+    await expect(page.locator(".lab-msg.trader").first()).toContainText("edited");
+    await page.locator("#labAsk").fill("and the 1H?");
+    await page.locator("#labAsk").press("Control+Enter");
+    await expect(page.locator(".lab-msg.claude").last()).toContainText("a follow-up", { timeout: 20000 });
+    await expect(page.locator(".lab-msg.claude").last()).toContainText("old words gone");
+    // delete a message, then undo
+    const n = (await saved()).dialog.length;
+    await page.locator(".lab-msg.claude").first().hover();
+    await page.locator(".lab-msg.claude").first().getByRole("button", { name: "Delete" }).click();
+    await expect.poll(async () => (await saved()).dialog.length).toBe(n - 1);
+    await page.locator("#labUndoMsg").click();
+    await expect.poll(async () => (await saved()).dialog.length).toBe(n);
+    // submit; a change after it makes it a draft again
+    await page.locator("#labSubmit").click();
+    await expect(page.locator("#labSubmit")).toBeDisabled();
+    const t = await saved();
+    expect([t.submitted, t.grade, t.tags]).toEqual([true, "A", ["Sweep too small"]]);
+    expect(t.entryChart && t.entryChart.nexusTable).toBeTruthy(); // the chart at the entry, kept with the trade
+    await page.getByRole("button", { name: "Not real liquidity" }).click();
+    await expect(page.locator("#labSubmit")).toBeEnabled();
+    await expect(page.locator("#labCount")).toContainText("0 submitted");
+  });
+
+  test("Help me phrase it works on the message, and keeping or using it is the trader's choice", async ({ page, app }) => {
+    seed(app);
+    await openLab(page);
+    await page.locator("#labAsk").fill("sweep small no story");
+    await page.getByRole("button", { name: "Help me phrase it" }).click();
+    await expect(page.locator(".lab-sugg")).toContainText("Phrased: sweep small no story", { timeout: 20000 });
+    await page.getByRole("button", { name: "Keep mine" }).click();
+    await expect(page.locator("#labAsk")).toHaveValue("sweep small no story");
+    await page.getByRole("button", { name: "Help me phrase it" }).click();
+    await page.getByRole("button", { name: "Use this" }).click({ timeout: 20000 });
+    await expect(page.locator("#labAsk")).toHaveValue(/^Phrased: /);
+    // the box grows with its text
+    const h0 = await page.locator("#labAsk").evaluate((e) => e.offsetHeight);
+    await page.locator("#labAsk").fill("1\n2\n3\n4\n5\n6\n7");
+    const h1 = await page.locator("#labAsk").evaluate((e) => ({ h: e.offsetHeight, fits: e.scrollHeight <= e.clientHeight + 1 }));
+    expect(h1.h).toBeGreaterThan(h0);
+    expect(h1.fits).toBe(true);
+  });
+
+  test("a new trade: pick the moment, draw a long, the panel fills; moving it updates it; deleting asks, Keep it keeps it, Delete bins it, Restore brings it back", async ({ page, app }) => {
+    seed(app, 1);
+    await openLab(page);
+    await page.getByRole("button", { name: "New trade" }).click();
+    await page.locator('[data-pick-coin="ALGO"]').click();
+    await page.locator('[data-pick-tf="15m"]').click();
+    const local = await page.evaluate((t) => new Intl.DateTimeFormat("sv-SE", { timeZone: "Europe/Berlin", year: "numeric", month: "2-digit", day: "2-digit", hour: "2-digit", minute: "2-digit" }).format(new Date(t)).replace(" ", "T"), AT - 8 * 3600000);
+    await page.locator("#labNewAt").fill(local);
+    await page.getByRole("button", { name: "Open the chart" }).click();
+    await expect(page).toHaveURL(/\/playbook\/new/);
+    await ready(page);
+    expect(await page.evaluate(() => ChartView.chart.replay.state().moment)).toBe(AT - 8 * 3600000);
+    await page.getByRole("button", { name: "Draw a long" }).click();
+    const p = await page.evaluate(() => { const c = ChartView.chart, b = c.bars[c.bars.length - 3], r = document.getElementById("cvChart").getBoundingClientRect(); return { x: r.left + c.xOf(b.time), y: r.top + c.series.priceToCoordinate(b.close) }; });
+    await page.mouse.click(p.x, p.y);
+    await expect(page.locator("#labDetail .lab-sub")).toContainText("your trade", { timeout: 10000 });
+    await expect(page).toHaveURL(/\/playbook\/mine/);
+    let mine = (await trades(page)).find((t) => t.source === "mine");
+    expect(mine.side).toBe(1);
+    // move the target up: the trade follows
+    const g = await page.evaluate(() => { const c = ChartView.chart, d = ChartView.tools.list.find((x) => x.id === "trade-position"), r = document.getElementById("cvChart").getBoundingClientRect(); return { x: r.left + c.xOf(d.points[2].t), y: r.top + c.series.priceToCoordinate(d.points[2].p) }; });
+    await page.mouse.move(g.x, g.y); await page.mouse.down(); await page.mouse.move(g.x, g.y - 40, { steps: 6 }); await page.mouse.up();
+    await expect.poll(async () => (await trades(page)).find((t) => t.id === mine.id).target).toBeGreaterThan(mine.target);
+    // removing the position asks; Keep it keeps everything
+    await page.evaluate(() => { const tl = ChartView.tools; tl.setList(tl.list); }); // nothing selected
+    await page.locator("#labDelete").click();
+    await expect(page.locator("#labConfirm")).toBeVisible();
+    await page.getByRole("button", { name: "Keep it" }).click();
+    expect((await trades(page)).find((t) => t.id === mine.id).deletedAt).toBeNull();
+    // the Delete key on the selected position asks too
+    const mid = await page.evaluate(() => { const c = ChartView.chart, d = ChartView.tools.list.find((x) => x.id === "trade-position"), r = document.getElementById("cvChart").getBoundingClientRect(); return { x: r.left + (c.xOf(d.points[0].t) + c.xOf(d.points[3].t)) / 2, y: r.top + c.series.priceToCoordinate((d.points[0].p + d.points[2].p) / 2) }; });
+    await page.mouse.click(mid.x, mid.y); // the middle of its profit zone selects it
+    await expect(page.locator("#dtMenu")).toBeVisible();
+    await page.keyboard.press("Delete");
+    await expect(page.locator("#labConfirm")).toBeVisible();
+    expect(await page.evaluate(() => ChartView.tools.list.some((d) => d.id === "trade-position"))).toBe(true); // still on the chart
+    await page.locator("#labConfirmYes").click();
+    await expect.poll(async () => (await trades(page)).find((t) => t.id === mine.id).deletedAt).not.toBeNull();
+    // the bin, and back
+    await page.locator('[data-source="bin"]').click();
+    await page.locator("#labItems button").first().click();
+    await page.getByRole("button", { name: "Restore this trade" }).click();
+    await expect.poll(async () => (await trades(page)).find((t) => t.id === mine.id).deletedAt).toBeNull();
+  });
+
+  test("on a setup, the trader's positions are lessons: dragging the rules' position keeps it and adds your version, a drawn long is another, deleting asks, nothing overrides", async ({ page, app }) => {
+    // 2026-10-04: "I couldn't move the position, adding a new position overrides the old and I couldn't delete the new and go
+    // back to the old; the position I drew shouldn't override, it shall be a lesson to that review"
+    seed(app, 2);
+    await openLab(page);
+    const id = idOf(1), saved = async () => (await trades(page)).find((t) => t.id === id);
+    const posXY = (which, k) => page.evaluate(([which, k]) => { const c = ChartView.chart, d = which === "rules" ? ChartView.tools.list.find((x) => x.id === "trade-position") : ChartView.tools.list.filter((x) => x.id !== "trade-position" && (x.tool === "long" || x.tool === "short"))[which], r = document.getElementById("cvChart").getBoundingClientRect(); return { x: r.left + (c.xOf(d.points[0].t) + c.xOf(d.points[3].t)) / 2, y: r.top + c.series.priceToCoordinate((d.points[0].p + d.points[k].p) / 2), entry: d.points[0].p }; }, [which, k]);
+    // drag the rules' position up: it springs back, your version stays where you dropped it
+    const a = await posXY("rules", 2);
+    await page.mouse.move(a.x, a.y); await page.mouse.down(); await page.mouse.move(a.x, a.y - 50, { steps: 6 }); await page.mouse.up();
+    await expect.poll(async () => (await saved()).drawings.filter((d) => d.tool === "long").length).toBe(1);
+    const rules = await page.evaluate(() => ChartView.tools.list.find((x) => x.id === "trade-position").points[0].p);
+    expect(rules).toBeCloseTo(0.0968, 10); // the rules' entry, where it was
+    const lesson = (await saved()).drawings[0];
+    expect(lesson.points[0].p).toBeGreaterThan(0.0968);
+    await expect(page.locator("#labLessons li")).toHaveCount(1);
+    // a long drawn: a second lesson on the same setup, no new trade
+    await page.locator('#dtBar [data-tool="long"]').click();
+    const p = await page.evaluate(() => { const c = ChartView.chart, b = c.bars[c.bars.length - 8], r = document.getElementById("cvChart").getBoundingClientRect(); return { x: r.left + c.xOf(b.time), y: r.top + c.series.priceToCoordinate(b.low) }; });
+    await page.mouse.click(p.x, p.y);
+    await expect(page.locator("#labLessons li")).toHaveCount(2);
+    expect((await trades(page)).filter((t) => t.source === "mine")).toHaveLength(0);
+    expect(await page.evaluate(() => ChartView.lab.t.id)).toBe(id); // still the same setup
+    // deleting a lesson asks: Keep it keeps it, Delete removes it
+    await page.locator("#labLessons [data-lesson-del]").first().click();
+    await expect(page.locator("#labConfirm")).toBeVisible();
+    await page.getByRole("button", { name: "Keep it" }).click();
+    await expect(page.locator("#labLessons li")).toHaveCount(2);
+    const b = await posXY(1, 2);
+    await page.mouse.click(b.x, b.y); await expect(page.locator("#dtMenu")).toBeVisible();
+    await page.keyboard.press("Delete");
+    await expect(page.locator("#labConfirm")).toBeVisible();
+    await page.getByRole("button", { name: "Delete lesson" }).click();
+    await expect(page.locator("#labLessons li")).toHaveCount(1);
+    await expect.poll(async () => (await saved()).drawings.filter((d) => d.tool === "long").length).toBe(1);
+    // the rules' position cannot be deleted from the chart
+    const c = await page.evaluate(() => { const ch = ChartView.chart, d = ChartView.tools.list.find((x) => x.id === "trade-position"), r = document.getElementById("cvChart").getBoundingClientRect(); return { x: r.left + (ch.xOf(d.points[0].t) + ch.xOf(d.points[3].t)) / 2, y: r.top + ch.series.priceToCoordinate(d.points[1].p) - 3 }; }); // the bottom of its stop zone, clear of the lesson
+    await page.mouse.click(c.x, c.y); await expect(page.locator("#dtMenu")).toBeVisible();
+    await page.keyboard.press("Delete");
+    await expect(page.locator("#labConfirm")).toBeHidden();
+    expect(await page.evaluate(() => ChartView.tools.list.some((x) => x.id === "trade-position"))).toBe(true);
+    // the lessons stay with the setup after leaving it and coming back
+    await page.locator("#labItems button").nth(1).click(); await ready(page);
+    await page.locator("#labItems button").nth(0).click(); await ready(page);
+    await expect(page.locator("#labLessons li")).toHaveCount(1);
+    expect(await page.evaluate(() => ChartView.tools.list.filter((x) => x.tool === "long").length)).toBe(2);
+  });
+
+  test("the page never scrolls as a whole, at the trader's zoom too", async ({ page, app }) => {
+    const long = "The 15m drew a CHoCH and most of the bias agreed, but the 1H and 4H had just made a low. ".repeat(6);
+    seed(app, 30, { [setup(1).id]: { decision: "skip", notes: long, dialog: [1, 2, 3, 4].map((k) => ({ from: k % 2 ? "trader" : "claude", text: long, at: k })) } });
+    for (const [w, h] of [[1600, 745], [1280, 650]]) {
+      await page.setViewportSize({ width: w, height: h });
+      await openLab(page, "/" + encodeURIComponent(idOf(1)));
+      await expect(page.locator(".lab-msg").first()).toBeVisible();
+      const m = await page.evaluate(() => ({ doc: document.scrollingElement.scrollHeight, inner: innerHeight, wide: document.scrollingElement.scrollWidth > innerWidth }));
+      expect(m.doc, `${w}x${h}`).toBeLessThanOrEqual(m.inner);
+      expect(m.wide).toBe(false);
+    }
+  });
+});

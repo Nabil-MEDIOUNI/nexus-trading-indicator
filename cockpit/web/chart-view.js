@@ -1,18 +1,17 @@
 // The Chart tab: one coin and timeframe on the Lightweight Charts chart (web/nexus-chart.js), the Nexus layers and the Nexus table.
 // The coin and timeframe you chose are remembered on this computer. The chart is created the first time the tab is shown.
+// The Lab (lab-view.js) borrows this chart for one trade at a time: openTrade(trade, on) moves it into the Lab and replays the
+// trade's day from its entry; closeTrade() gives it back to the Chart tab as it was (docs/cockpit.md D45).
 const ChartView = (function () {
   const KEY = "nexusChartView", TFS = ["1m", "5m", "15m", "1h", "4h", "1d", "1w", "1M"];
   let view = { coin: "BTC", tf: "15m" }, chartObj = null, tools = null, toolsCoin = null, tableTimer = 0;
   try { view = Object.assign(view, JSON.parse(localStorage.getItem(KEY) || "{}")); } catch (e) { /* storage blocked */ }
-  // The review page (web/review.html) opens the chart in a frame with ?review=1&coin=..&tf=..&at=..: that coin and timeframe
-  // (never saved over the trader's own view), the setup's entry, stop and target drawn as an overlay (never a saved drawing), and
-  // in blind mode the replay cut at the setup's candle so nothing after the decision is on the chart.
-  const RP = new URLSearchParams(location.search), REVIEW = RP.get("review") === "1";
-  if (REVIEW) { if (WATCHLIST.includes(RP.get("coin"))) view.coin = RP.get("coin"); if (TFS.includes(RP.get("tf"))) view.tf = RP.get("tf"); }
-  if (REVIEW) document.body.classList.add("review-mode"); // the chart takes the whole frame (style.css)
   if (!WATCHLIST.includes(view.coin)) view.coin = "BTC";
   if (!TFS.includes(view.tf)) view.tf = "15m";
-  const save = () => { if (REVIEW) return; try { localStorage.setItem(KEY, JSON.stringify(view)); } catch (e) { /* storage blocked */ } };
+  // lab: the trade on the chart, or null. { t: { id, coin, tf, side, entryTime, entry, stop, target, locked, drawings },
+  // on: { ready(), position(p), newPosition(p), remove() -> Promise<boolean>, drawings(list) }, drawings, placed, end }
+  let lab = null, userView = null;
+  const save = () => { if (lab) return; try { localStorage.setItem(KEY, JSON.stringify(view)); } catch (e) { /* storage blocked */ } };
 
   $("cvCoin").innerHTML = WATCHLIST.map((c) => `<option value="${c}">${c}USD</option>`).join("");
   $("cvCoin").value = view.coin;
@@ -31,39 +30,118 @@ const ChartView = (function () {
   });
   function ensure() {
     if (chartObj) return chartObj;
-    chartObj = NexusChart.create($("cvChart"), { onStatus: status, onRender: () => Legend.paint(), onReplay: (s) => Replay.paint(s), onReady: () => paintTable() });
-    tools = DrawTools.attach(chartObj, REVIEW ? { toolbar: $("dtBar"), menu: $("dtMenu"), memory: { load: () => reviewDrawings, onChange: (l) => { reviewDrawings = l; reviewReport(); } } } : { toolbar: $("dtBar"), menu: $("dtMenu") });
+    chartObj = NexusChart.create($("cvChart"), { onStatus: status, onRender: () => Legend.paint(), onReplay: (s) => Replay.paint(s), onReady: () => { const lb = lab; paintTable().then(() => { if (lab && lab === lb) labReady(); }); } }); // a Lab trade is ready with its table: the chart at the entry is stored whole
+    tools = DrawTools.attach(chartObj, { toolbar: $("dtBar"), menu: $("dtMenu") });
     return chartObj;
   }
-  // review mode: the chart holds the setup's whole day (until the end of the review window, never the live feed), the setup is
-  // drawn, and the replay starts at its candle (blind: nothing after the decision shows; Forward and Play walk through the trade).
-  // The review page sends { review: "show", until, exit } to replay to a moment and mark the exit, without reloading.
-  const REVIEW_END = Number(RP.get("end"));
-  async function reviewSetup() {
-    const at = Number(RP.get("at")), num = (k) => Number(RP.get(k)), ms = CandleClient.TF_MS[view.tf];
-    if (!Number.isFinite(at)) return;
-    for (let i = 0; i < 120 && !(chartObj.state.ready === `${view.coin}|${view.tf}` && chartObj.state.bars.length > 20); i++) await new Promise((r) => setTimeout(r, 250));
-    reviewTrade = reviewTrade || { time: at, dir: num("side"), entry: num("entry"), stop: num("stop"), target: num("target") };
-    chartObj.setTrade(Object.assign(reviewTrade, { markOnly: true })); // the exit mark and the price scale; the position is a drawing
-    if (!reviewPlaced) { reviewDrawings = [rulesPosition()]; tools.setList(reviewDrawings); reviewReport(); }
-    reviewPlaced = true; // a timeframe switch later keeps the replay where the trader is (nexus-chart.js)
-    window.parent.postMessage({ review: "ready", at }, location.origin);
+  // the chart is visible where it is now (the Chart tab or the Lab): keys and the replay act only then
+  const visible = () => $("cvRoot").offsetParent !== null;
+
+  // ---- the Lab's trade on the chart
+  const POS = "trade-position"; // the trade's own position among its drawings
+  const isPos = (d) => d.tool === "long" || d.tool === "short";
+  function positionDrawing(t) {
+    const ms = CandleClient.TF_MS[t.tf] || CandleClient.TF_MS[view.tf];
+    const style = Object.assign({}, DrawTools.DEFAULTS[t.side === 1 ? "long" : "short"], t.locked ? { line: "#787b86", profit: "rgba(34, 171, 148, 0.10)", stop: "rgba(247, 82, 95, 0.10)", textColor: "#ffffff" } : {});
+    return { id: POS, tool: t.side === 1 ? "long" : "short", points: [{ t: t.entryTime, p: t.entry }, { t: t.entryTime, p: t.stop }, { t: t.entryTime, p: t.target }, { t: t.entryTime + 12 * ms, p: t.entry }], style, template: null };
   }
-  let reviewTrade = null, reviewShown = null, reviewPlaced = false, reviewDrawings = [];
-  // the position the trader drags: the rules' position at first, then whatever the trader makes of it (or a new long or short drawn
-  // with the tools: the last one counts). Every change goes to the review page.
-  function rulesPosition() {
-    const t = reviewTrade, ms = CandleClient.TF_MS[view.tf];
-    return { id: "review-position", tool: t.dir === 1 ? "long" : "short", points: [{ t: t.time, p: t.entry }, { t: t.time, p: t.stop }, { t: t.time, p: t.target }, { t: t.time + 12 * ms, p: t.entry }], style: Object.assign({}, DrawTools.DEFAULTS[t.dir === 1 ? "long" : "short"]), template: null };
-  }
-  const reviewPosition = () => { const d = reviewDrawings.filter((x) => x.tool === "long" || x.tool === "short").pop(); return d ? { side: d.tool === "long" ? 1 : -1, entryTime: d.points[0].t, entry: d.points[0].p, stop: d.points[1].p, target: d.points[2].p } : null; };
-  function reviewReport() {
-    window.parent.postMessage({ review: "position", position: reviewPosition() }, location.origin);
+  const posOf = (d) => (d ? { side: d.tool === "long" ? 1 : -1, entryTime: d.points[0].t, entry: d.points[0].p, stop: d.points[1].p, target: d.points[2].p } : null);
+  const tradePosition = () => (lab ? posOf(lab.drawings.find((d) => d.id === POS)) : null);
+  // every change of the trade's drawings: the position moved, a new position drawn (a new trade), the position removed (the
+  // trade deleted, after the trader confirms), notes drawn or changed
+  // Every change of the trade's drawings (the trader, 2026-10-04: "the position I drew shouldn't override, it shall be a lesson to
+  // that review"):
+  //   a rules setup's position stays where the rules put it: moved, it springs back and the trader's version stays where it was
+  //     dropped, as a lesson; it is never deleted from the chart (Delete trade in the panel does that, with a yes)
+  //   every other long or short is a lesson of this trade (never a new trade); deleting one asks first
+  //   the trader's own trade's position is the trade: moved, the trade follows; removed, the trade goes to the bin after a yes
+  //   New trade (no position yet): the first long or short drawn becomes the trade
+  const lessonsOf = (l) => l.filter((d) => isPos(d) && d.id !== POS);
+  function settle(l) {
+    lab.drawings = l;
+    const now = l.find((d) => d.id === POS), pos = now ? JSON.stringify(now.points) : "", notes = l.filter((d) => d.id !== POS), notesNow = JSON.stringify(notes);
+    if (now && pos !== lab.posSeen && !lab.t.locked && lab.on.position) lab.on.position(posOf(now), false);
+    if (notesNow !== lab.notesSeen && lab.on.drawings) lab.on.drawings(notes);
+    lab.posSeen = pos; lab.notesSeen = notesNow; // copies: the tools change a drawing's points in place
     reviewResult();
   }
-  // the result at a glance (the trader, 2026-10-04): the position on the chart, the rules' or the trader's own, played through the
-  // 1m candles from its entry to the replay moment (the same on every chart timeframe). Open until price touches the stop or the
-  // target; one candle touching both counts the stop (the rules). The 1m candles are asked once per entry and window.
+  // a lesson deleted from the Lab's panel (after the trader's yes there)
+  function dropLesson(id) { if (!lab) return; const keep = lab.drawings.filter((d) => d.id !== id); tools.setList(keep); settle(keep); }
+  function labChanged(l) {
+    if (!lab) return;
+    const prev = lab.drawings, before = prev.find((d) => d.id === POS), now = l.find((d) => d.id === POS);
+    if (!before && lab.t.id === "new") {
+      const first = lessonsOf(l).pop();
+      if (first) { first.id = POS; lab.drawings = l; tools.setList(l); lab.posSeen = JSON.stringify(first.points); if (lab.on.position) lab.on.position(posOf(first), true); reviewResult(); }
+      return;
+    }
+    if (before && !now) { // the trade's own position removed
+      tools.setList(prev);
+      if (lab.t.locked) { if (lab.on.note) lab.on.note("The setup's position stays: it is what the rules did. Delete trade (below the review) removes the whole setup."); }
+      else if (lab.on.remove) lab.on.remove();
+      return;
+    }
+    const gone = lessonsOf(prev).filter((d) => !l.includes(d));
+    if (gone.length) { // a lesson removed: never without a yes
+      tools.setList(prev);
+      const d = gone[0];
+      Promise.resolve(lab.on.removeLesson ? lab.on.removeLesson(posOf(d)) : true).then((yes) => { if (yes && lab) { const keep = lab.drawings.filter((x) => x !== d); tools.setList(keep); settle(keep); } });
+      return;
+    }
+    if (now && lab.t.locked && JSON.stringify(now.points) !== lab.posSeen) { // the rules' position moved: a lesson, the original back
+      const lesson = Object.assign(JSON.parse(JSON.stringify(now)), { id: `lesson-${Date.now().toString(36)}`, locked: false, style: Object.assign({}, DrawTools.DEFAULTS[now.tool]) });
+      const back = l.map((d) => (d === now ? positionDrawing(lab.t) : d)).concat([lesson]);
+      tools.setList(back); settle(back);
+      if (lab.on.note) lab.on.note("Your version is a lesson on this setup; the rules' position stays as it was.");
+      return;
+    }
+    settle(l);
+  }
+  function openTrade(t, on) {
+    ensure();
+    if (!lab) userView = { coin: view.coin, tf: view.tf };
+    const draw = (t.drawings || []).filter((d) => d.id !== POS);
+    lab = { t, on: on || {}, drawings: Number.isFinite(t.entry) ? [positionDrawing(t)].concat(draw) : draw, placed: false, end: Math.min(Date.now(), t.end || t.entryTime + 24 * 3600000) };
+    const p0 = lab.drawings.find((d) => d.id === POS); lab.posSeen = p0 ? JSON.stringify(p0.points) : ""; lab.notesSeen = JSON.stringify(draw);
+    document.body.classList.add("lab-mode"); $("rpEntry").hidden = false;
+    view.coin = t.coin; view.tf = TFS.includes(t.tf) ? t.tf : view.tf; paintTfs(); paintSym();
+    chartObj.setTrade(Number.isFinite(t.entry) ? { time: t.entryTime, dir: t.side, entry: t.entry, stop: t.stop, target: t.target, markOnly: true } : null);
+    toolsCoin = view.coin;
+    tools.setMemory({ load: () => lab.drawings, onChange: labChanged }, view.coin);
+    load(true);
+  }
+  function closeTrade() {
+    if (!lab) return;
+    lab = null;
+    document.body.classList.remove("lab-mode"); $("rpEntry").hidden = true;
+    if (userView) Object.assign(view, userView);
+    paintTfs(); paintSym();
+    chartObj.setTrade(null);
+    toolsCoin = view.coin;
+    tools.setMemory(null, view.coin);
+    load(true);
+  }
+  function labReady() {
+    if (!lab || lab.placed) return;
+    lab.placed = true; // a timeframe switch later keeps the replay where the trader is (nexus-chart.js)
+    if (lab.on.ready) lab.on.ready();
+    reviewResult();
+  }
+  // the chart as the trader sees it now, as data: what Claude reads (lab_claude.py)
+  function context() {
+    if (!chartObj) return null;
+    const iso = (t) => new Date(t).toISOString().slice(0, 16) + "Z";
+    const drawings = (lab ? lab.drawings : tools.list).map((d) => ({ tool: d.id === POS ? `the trade's position (${d.tool})` : isPos(d) ? `the trader's own position, a lesson (${d.tool})` : d.tool, points: d.points.map((q) => ({ time: iso(q.t), price: +(+q.p).toPrecision(6) })), text: d.text || (d.style && d.style.text) || undefined }));
+    return Object.assign({}, chartObj.snapshot(), { nexusTable: lastTable, drawings });
+  }
+  function backToEntry() { if (!lab || !chartObj) return; chartObj.replay.pause(); chartObj.replay.startAt(lab.t.entryTime); }
+  // the chart moves into the Lab and back (one chart: the Lab never loads a second page)
+  function mount(el) { const root = $("cvRoot"); if (root.parentElement !== el) el.appendChild(root); }
+  function unmount() { const root = $("cvRoot"), home = $("chartTab"); if (root.parentElement !== home) home.appendChild(root); }
+
+  // the result at a glance (the trader, 2026-10-04): the position on the chart played through the 1m candles from its entry to the
+  // replay moment (the same on every chart timeframe). Open until price touches the stop or the target; one candle touching
+  // both counts the stop (the rules). The 1m candles are asked once per entry and window.
   let resultCache = null; // { key, promise }
   function minuteBars(from, to) {
     const key = `${view.coin}|${from}|${to}`;
@@ -72,12 +150,12 @@ const ChartView = (function () {
   }
   let resultSeq = 0;
   async function reviewResult() {
-    const el = $("rpResult"), p = REVIEW && chartObj && chartObj.replay.on ? reviewPosition() : null, m = chartObj && chartObj.moment(), seq = ++resultSeq;
+    const el = $("rpResult"), p = lab && chartObj && chartObj.replay.on ? tradePosition() : null, m = chartObj && chartObj.moment(), seq = ++resultSeq;
     if (!p || m == null) { el.hidden = true; return; }
     const rr = Math.abs(p.target - p.entry) / Math.abs(p.entry - p.stop);
     let out = null;
     if (m > p.entryTime) {
-      const to = Math.max(m, Number.isFinite(REVIEW_END) ? REVIEW_END : 0) + 24 * 3600000, bars = await minuteBars(p.entryTime, to - (to % 3600000));
+      const to = Math.max(m, lab.end) + 24 * 3600000, bars = await minuteBars(p.entryTime, to - (to % 3600000));
       if (seq !== resultSeq) return; // a newer moment or position came first
       for (const b of bars) {
         if (b.time < p.entryTime || b.time + 60000 > m) continue;
@@ -91,34 +169,12 @@ const ChartView = (function () {
     el.textContent = out === "win" ? `Target hit +${rr.toFixed(1)}R` : out === "loss" ? "Stop hit -1R" : m > p.entryTime ? "Open" : "At the entry";
   }
 
-  if (REVIEW) window.addEventListener("message", (e) => {
-    if (e.origin !== location.origin || !e.data || !chartObj) return;
-    if (e.data.review === "reset" && reviewTrade) { reviewDrawings = [rulesPosition()]; tools.setList(reviewDrawings); reviewReport(); return; }
-    // the whole setup over: the rules' position, no exit mark, the replay back at the setup's moment
-    if (e.data.review === "restart" && reviewTrade) {
-      for (const k of ["exitTime", "exitKind", "exitText", "exitPrice"]) delete reviewTrade[k];
-      reviewShown = null; chartObj.setTrade(reviewTrade);
-      reviewDrawings = [rulesPosition()]; tools.setList(reviewDrawings); reviewReport();
-      chartObj.replay.startAt(Number(RP.get("at")));
-      return;
-    }
-    if (e.data.review === "context") {
-      const iso = (t) => new Date(t).toISOString().slice(0, 16) + "Z";
-      const drawings = reviewDrawings.map((d) => ({ tool: d.id === "review-position" ? "the rules' position (" + d.tool + ")" : d.tool, points: d.points.map((q) => ({ time: iso(q.t), price: +(+q.p).toPrecision(6) })), text: d.text || (d.style && d.style.text) || undefined }));
-      window.parent.postMessage({ review: "context", id: e.data.id, chart: Object.assign({}, chartObj.snapshot(), { nexusTable: lastTable, drawings }) }, location.origin);
-      return;
-    }
-    if (e.data.review !== "show") return;
-    const ms = CandleClient.TF_MS[view.tf];
-    reviewShown = Number(e.data.until);
-    if (e.data.exit && reviewTrade) { Object.assign(reviewTrade, e.data.exit); chartObj.setTrade(reviewTrade); }
-    chartObj.replay.startAt(reviewShown);
-  });
-  function load() {
-    // a timeframe switch keeps the moment in view; the review opens at the setup's moment (everything that had happened by then,
-    // drawn once). The table follows when the chart is ready (onReady).
-    ensure().load(view.coin, view.tf, REVIEW && Number.isFinite(REVIEW_END) ? { keepView: true, until: REVIEW_END, replayAt: reviewPlaced ? undefined : Number(RP.get("at")) } : { keepView: true });
-    if (REVIEW) reviewSetup();
+  // fresh: a trade opened or closed (nothing of the replay before is kept); else a timeframe switch keeps the moment in view.
+  // A Lab trade opens at its entry (everything that had happened by then, drawn once). The table follows when ready (onReady).
+  function load(fresh) {
+    ensure();
+    const o = lab ? { keepView: !fresh, fresh: !!fresh, until: lab.end, replayAt: lab.placed && !fresh ? undefined : lab.t.entryTime } : { keepView: !fresh, fresh: !!fresh };
+    chartObj.load(view.coin, view.tf, o);
     if (toolsCoin !== view.coin) { toolsCoin = view.coin; tools.setCoin(view.coin); } // drawings belong to the coin, not the timeframe
   }
 
@@ -175,7 +231,7 @@ const ChartView = (function () {
     const act = items[symActive]; symFilter.setAttribute("aria-activedescendant", act ? "sym-" + act : "");
   }
   function openSym(open) {
-    if (REVIEW && open) return; // a review is one setup: its coin is fixed (the trader, 2026-10-04)
+    if (lab && open) return; // a Lab trade is one coin: fixed (the trader, 2026-10-04)
     symPop.hidden = !open; $("cvSymBtn").setAttribute("aria-expanded", String(open));
     if (open) { symFilter.value = ""; symActive = Math.max(0, WATCHLIST.indexOf(view.coin)); paintSymList(); symFilter.focus(); const a = symList.querySelector(".active"); if (a) a.scrollIntoView({ block: "nearest" }); }
   }
@@ -218,10 +274,10 @@ const ChartView = (function () {
   });
   const setMenu = (open) => { if (open) { indQuery = ""; $("cvLayersPanel").innerHTML = ""; paintIndMenu(); } $("cvLayersPanel").hidden = !open; $("cvLayersBtn").setAttribute("aria-expanded", String(open)); if (open) $("indSearch").focus(); };
   $("cvLayersBtn").addEventListener("click", () => setMenu($("cvLayersPanel").hidden));
-  document.addEventListener("pointerdown", (e) => { if (!$("cvLayersPanel").hidden && !e.target.closest("#chartTab .layers-menu")) setMenu(false); });
+  document.addEventListener("pointerdown", (e) => { if (!$("cvLayersPanel").hidden && !e.target.closest("#cvRoot .layers-menu")) setMenu(false); });
   // fullscreen, for when the trader needs the room (Escape or the button leaves it)
-  const full = () => document.fullscreenElement === $("chartTab");
-  $("cvFull").addEventListener("click", () => { if (full()) document.exitFullscreen(); else $("chartTab").requestFullscreen().catch(() => {}); });
+  const full = () => document.fullscreenElement === $("cvRoot");
+  $("cvFull").addEventListener("click", () => { if (full()) document.exitFullscreen(); else $("cvRoot").requestFullscreen().catch(() => {}); });
   document.addEventListener("fullscreenchange", () => { $("cvFull").setAttribute("aria-pressed", String(full())); $("cvFull").dataset.tip = full() ? "Exit fullscreen" : "Fullscreen"; });
 
   // The right-click menu of the chart, like TradingView's quick actions. A drawing tool in use takes the right click first
@@ -265,7 +321,7 @@ const ChartView = (function () {
     else if (e.key === "ArrowDown" || e.key === "ArrowUp") { e.preventDefault(); const n = bs[(i + (e.key === "ArrowDown" ? 1 : -1) + bs.length) % bs.length]; if (n) n.focus(); }
   });
   document.addEventListener("pointerdown", (e) => { if (!ctxEl.hidden && !e.target.closest(".cv-ctx")) closeCtx(); });
-  document.addEventListener("keydown", (e) => { if (e.altKey && e.key.toLowerCase() === "r" && chartObj && !$("chartTab").hidden) { e.preventDefault(); chartObj.reset(); } });
+  document.addEventListener("keydown", (e) => { if (e.altKey && e.key.toLowerCase() === "r" && chartObj && visible()) { e.preventDefault(); chartObj.reset(); } });
 
   // The legend at the top left, like TradingView's: "JTO / U.S. Dollar · 15 · Kraken", the open, high, low, close and change of
   // the candle under the crosshair (the newest one otherwise), then one row per indicator with an eye to hide or show it and,
@@ -358,14 +414,13 @@ const ChartView = (function () {
     $("rpStep").addEventListener("click", () => chartObj.replay.step(1));
     $("rpSpeed").addEventListener("change", () => { if (chartObj.replay.state().playing) chartObj.replay.play(+$("rpSpeed").value); });
     $("rpExit").addEventListener("click", () => chartObj.replay.stop());
-    // review: the replay back to the setup's entry (the call, the position and the conversation stay)
-    if (REVIEW) { $("cvSymBtn").tabIndex = -1; $("cvSymBtn").setAttribute("aria-disabled", "true"); }
-    if (REVIEW) { $("rpEntry").hidden = false; $("rpEntry").addEventListener("click", () => { chartObj.replay.pause(); chartObj.replay.startAt(Number(RP.get("at"))); }); }
+    // the Lab: the replay back to the trade's entry (the review, the position and the conversation stay)
+    $("rpEntry").addEventListener("click", backToEntry);
     document.addEventListener("keydown", (e) => { if (picking && e.key === "Escape") { e.preventDefault(); pick(false); } });
     document.addEventListener("keydown", (e) => {
-      if (!chartObj || !chartObj.replay.on || $("chartTab").hidden || (e.target.closest && e.target.closest("input, select, textarea"))) return;
+      if (!chartObj || !chartObj.replay.on || !visible() || (e.target.closest && e.target.closest("input, select, textarea"))) return;
       if (e.shiftKey && e.key === "ArrowRight") { e.preventDefault(); chartObj.replay.step(1); }
-      else if (e.key === "Escape" && !REVIEW && !document.querySelector("dialog[open]")) chartObj.replay.stop();
+      else if (e.key === "Escape" && !lab && !document.querySelector("dialog[open]")) chartObj.replay.stop();
     });
     function paint(s) {
       reviewResult();
@@ -425,5 +480,5 @@ const ChartView = (function () {
   })();
   Indicators.onChange(() => { Legend.paint(); });
 
-  return { show() { if (!chartObj) load(); }, get chart() { return chartObj; }, get tools() { return tools; }, get view() { return view; } };
+  return { show() { if (!chartObj) load(); }, openTrade, closeTrade, context, backToEntry, dropLesson, labTradeId(id) { if (lab) lab.t.id = id; }, mount, unmount, get lab() { return lab; }, get chart() { return chartObj; }, get tools() { return tools; }, get view() { return view; } };
 })();

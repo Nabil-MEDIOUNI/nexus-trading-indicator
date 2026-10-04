@@ -1,24 +1,21 @@
-"""A stand-in for the local Claude in the browser tests (the server's NEXUS_CLAUDE_CMD): it answers at once and says whether the
-prompt held the trader's words and position, so a test can check what the review page sent."""
+"""A stand-in for the local Claude in the browser tests (the server's NEXUS_CLAUDE_CMD): it answers at once and says what the
+prompt held, so a test can check what the Lab sent (server/lab_claude.py builds the prompt)."""
 
 import sys
 
 prompt = sys.stdin.read()
+args = sys.argv
+if "THE TRADER'S TEXT" in prompt:  # phrasing (/api/lab/phrase)
+    print("Phrased: " + prompt.split("THE TRADER'S TEXT", 1)[1].strip()[:80])
+    sys.exit(0)
 print(
-    "What I understood: "
-    + ("you moved the position" if "entryTime" in prompt else "no position")
+    "model "
+    + args[args.index("--model") + 1]
+    + ", effort "
+    + args[args.index("--effort") + 1]
 )
-print(
-    "The rule I would change: "
-    + ("the sweep must take the Asia low" if "Asia low" in prompt else "none")
-)
-print("My question: None")
-print(
-    "The chart: "
-    + (
-        "seen with the table and the position"
-        if '"nexusTable"' in prompt and "the rules' position" in prompt
-        else "not sent"
-    )
-)
-print("Conclusion: skip when the sweep is not the Asia low")
+print("first answer" if "What I see:" in prompt else "a follow-up")
+print("chart seen" if '"nexusTable"' in prompt else "no chart")
+print("my line seen" if "horzray" in prompt else "no line")
+print("old words seen" if "OLD WORDS" in prompt else "old words gone")
+print("Quick answers: clean sweep; 1H with the trade")

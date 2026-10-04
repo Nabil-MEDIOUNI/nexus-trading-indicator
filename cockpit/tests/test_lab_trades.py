@@ -292,3 +292,41 @@ class EntryRead(unittest.TestCase):
         self.assertEqual(
             lab_claude.quick_answers("x\nQuick answers: a; b ;c."), ["a", "b", "c"]
         )
+
+
+class Import(base.ServerCase):
+    def test_a_new_sample_replaces_the_unreviewed_rules_setups_and_keeps_the_reviewed_ones(
+        self,
+    ):
+        import lab_store
+
+        d = server.LAB_DIR
+        for f in ("trades.json", "trades-log.jsonl"):
+            p = os.path.join(d, f)
+            if os.path.exists(p):
+                os.remove(p)
+        two = [
+            dict(SETUP, id="sweep|SOL|15m|1000"),
+            dict(SETUP, id="sweep|SOL|15m|2000", t=2000),
+        ]
+        with open(os.path.join(d, "review-sample.json"), "w", encoding="utf-8") as f:
+            json.dump({"setups": two}, f)
+        lab_store.load(d)
+        lab_store.update(
+            d, "rules|sweep|SOL|15m|1000", {"grade": "Skip"}
+        )  # reviewed: stays
+        mine = lab_store.create(d, MINE)
+        got = lab_store.import_rules(
+            d, [dict(SETUP, id="hp|BTC|5m|9", coin="BTC", t=9)]
+        )
+        self.assertEqual(got, {"kept": 2, "removed": 1, "added": 1})
+        ids = {t["id"] for t in lab_store.load(d)}
+        self.assertEqual(
+            ids, {"rules|sweep|SOL|15m|1000", mine["id"], "rules|hp|BTC|5m|9"}
+        )
+        with open(os.path.join(d, "trades-log.jsonl"), encoding="utf-8") as f:
+            last = json.loads(f.read().strip().splitlines()[-1])
+        self.assertEqual(last["what"], "sample replaced")
+        self.assertEqual(
+            last["removed"][0]["id"], "rules|sweep|SOL|15m|2000"
+        )  # nothing lost: the log keeps it whole
