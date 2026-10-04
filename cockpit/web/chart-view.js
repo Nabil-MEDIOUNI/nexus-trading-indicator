@@ -43,7 +43,7 @@ const ChartView = (function () {
   function positionDrawing(t) {
     const ms = CandleClient.TF_MS[t.tf] || CandleClient.TF_MS[view.tf];
     const style = Object.assign({}, DrawTools.DEFAULTS[t.side === 1 ? "long" : "short"], t.locked ? { line: "#787b86", profit: "rgba(34, 171, 148, 0.10)", stop: "rgba(247, 82, 95, 0.10)", textColor: "#ffffff" } : {});
-    return { id: POS, tool: t.side === 1 ? "long" : "short", points: [{ t: t.entryTime, p: t.entry }, { t: t.entryTime, p: t.stop }, { t: t.entryTime, p: t.target }, { t: t.entryTime + 12 * ms, p: t.entry }], style, template: null };
+    return { id: POS, tool: t.side === 1 ? "long" : "short", points: [{ t: t.entryTime, p: t.entry }, { t: t.entryTime, p: t.stop }, { t: t.entryTime, p: t.target }, { t: Number.isFinite(t.exitTime) ? Math.max(t.exitTime, t.entryTime + ms) : t.entryTime + 12 * ms, p: t.entry }], style, template: null };
   }
   const posOf = (d) => (d ? { side: d.tool === "long" ? 1 : -1, entryTime: d.points[0].t, entry: d.points[0].p, stop: d.points[1].p, target: d.points[2].p } : null);
   const tradePosition = () => (lab ? posOf(lab.drawings.find((d) => d.id === POS)) : null);

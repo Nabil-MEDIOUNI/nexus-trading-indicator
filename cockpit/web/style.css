@@ -1331,7 +1331,7 @@ tr.is-forming td { background: linear-gradient(90deg, rgba(201, 138, 0, .07), tr
 .ind-body.paged .ind-page { padding: 8px 24px 16px; overflow-y: auto; }
 
 /* the first frame (index.html, main.js): the main area waits for the app's first render, nothing animates on load */
-html.booting #main { visibility: hidden; }
+html.booting #main, html.booting .foot { visibility: hidden; }
 html.booting *, html.booting *::before, html.booting *::after { transition: none !important; animation: none !important; }
 
 /* the Playbook (lab-view.js, docs/cockpit.md D45, D47): the list, the trade and its review, the chart it borrows. It fills the

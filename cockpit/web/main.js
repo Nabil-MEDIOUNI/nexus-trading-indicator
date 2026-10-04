@@ -116,9 +116,11 @@ document.addEventListener("keydown", (e) => {
   if (cached) applyJournal(cached);
   readHash();
   renderAll();
-  requestAnimationFrame(() => document.documentElement.classList.remove("booting")); // shown once filled in (index.html)
   await Promise.all([loadJournal(), loadTvDrawings()]);
   renderAll(); restoreTradeFromHash();
+  // shown once filled in with the server's journal (index.html): a first frame of the loading state, replaced a moment later,
+  // moved the footer (2026-10-04, a layout shift only under load)
+  requestAnimationFrame(() => document.documentElement.classList.remove("booting"));
   if (hashTrade) { hashTrade = null; writeHash("replace"); } // a trade in the address that is not in the journal
   renderFeedState();
   if (window.Notification && Notification.permission === "default") document.addEventListener("click", () => Notification.requestPermission().catch(() => {}), { once: true });

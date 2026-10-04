@@ -214,6 +214,47 @@ test.describe("the Lab", () => {
     expect(await page.evaluate(() => ChartView.tools.list.filter((x) => x.tool === "long").length)).toBe(2);
   });
 
+  test("the setup's position reaches to where it hit the stop or the target", async ({ page, app }) => {
+    // 2026-10-04: "the position of the review should get its width wider to the level where it hit the SL/TP"
+    seed(app, 1); // the setup's outcome: 60 minutes after its entry
+    await openLab(page);
+    const end = await page.evaluate(() => { const d = ChartView.tools.list.find((x) => x.id === "trade-position"); return d.points[3].t - d.points[0].t; });
+    expect(end).toBe(60 * 60000);
+  });
+
+  test("the replay plays at 3 candles a second by default", async ({ page, app }) => {
+    seed(app, 1);
+    await openLab(page);
+    await expect(page.locator("#rpSpeed")).toHaveValue("3");
+    const m0 = await page.evaluate(() => ChartView.chart.replay.state().moment);
+    await page.locator("#rpPlay").click();
+    await page.waitForTimeout(2000);
+    await page.locator("#rpPlay").click();
+    const steps = (await page.evaluate(() => ChartView.chart.replay.state().moment) - m0) / 900000;
+    expect(steps).toBeGreaterThanOrEqual(4); // about 6 in 2 seconds
+    expect(steps).toBeLessThanOrEqual(8);
+  });
+
+  test("switching trades and timeframes never shows a blank chart, and fast switches keep the replay at the moment", async ({ page, app }) => {
+    // 2026-10-04: "the chart sometimes appears blank when changing timeframe or coin or trade setup": every switch faded the chart
+    // to nothing for two frames; and a switch during a load forgot the replay (the chart showed what came after the entry)
+    seed(app, 3);
+    await openLab(page);
+    await page.evaluate(() => {
+      window.__blank = 0;
+      const tick = () => { if (getComputedStyle(document.getElementById("cvChart")).opacity === "0") window.__blank++; requestAnimationFrame(tick); };
+      tick();
+    });
+    for (const k of [1, 2, 0]) { await page.locator("#labItems button").nth(k).click(); await ready(page); }
+    for (const tf of ["1h", "4h", "5m", "15m"]) { await page.locator(`#cvTfs [data-tf="${tf}"]`).click(); await page.waitForTimeout(60); }
+    await page.waitForFunction(() => ChartView.chart.state.ready === "ALGO|15m");
+    await page.waitForTimeout(500);
+    expect(await page.evaluate(() => window.__blank)).toBe(0); // no frame without the chart
+    const s = await page.evaluate(() => ChartView.chart.replay.state());
+    expect(s.on).toBe(true);
+    expect(s.moment).toBe(await page.evaluate(() => ChartView.lab.t.entryTime));
+  });
+
   test("the page never scrolls as a whole, at the trader's zoom too", async ({ page, app }) => {
     const long = "The 15m drew a CHoCH and most of the bias agreed, but the 1H and 4H had just made a low. ".repeat(6);
     seed(app, 30, { [setup(1).id]: { decision: "skip", notes: long, dialog: [1, 2, 3, 4].map((k) => ({ from: k % 2 ? "trader" : "claude", text: long, at: k })) } });

@@ -214,7 +214,7 @@ const LabView = (function () {
   function changeSoon(key, changes, ms) { clearTimeout(later[key]); later[key] = setTimeout(() => change(changes, true), ms || 500); }
 
   // ---- the chart: the trade on it, and what happens there
-  function chartTrade(t) { return { id: t.id, coin: t.coin, tf: t.tf, side: t.side, entryTime: t.entryTime, entry: t.entry, stop: t.stop, target: t.target, locked: t.source === "rules", drawings: t.drawings || [], end: endOf(t) }; }
+  function chartTrade(t) { return { id: t.id, coin: t.coin, tf: t.tf, side: t.side, entryTime: t.entryTime, entry: t.entry, stop: t.stop, target: t.target, locked: t.source === "rules", drawings: t.drawings || [], end: endOf(t), exitTime: rOf(t) == null ? null : t.entryTime + t.rules.outcome.mins * 60000 }; } // the setup's position reaches its stop or target
   const handlers = {
     // the chart at the entry, stored once with the trade: what Claude reads (the replay is at the entry when the trade opens)
     ready() {

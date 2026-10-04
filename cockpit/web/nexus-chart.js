@@ -306,9 +306,11 @@
       // a chart of the past stays one: asked with an end in the past, or a replay on one kept across a switch (2026-10-04: the
       // replay's reach, the moment plus 400 candles, capped at now, made a review chart live, its higher timeframes from today)
       // o.fresh: another trade (the Lab): nothing of the replay before is kept
-      const keepPast = (Number.isFinite(o.until) && o.until < Date.now()) || (!o.fresh && rp.on && state.live === false && coin === state.coin);
-      const was = !o.fresh && rp.on && state.bars.length && coin === state.coin ? { t: rp.moment, playing: !!rp.timer, speed: rp.speed || 1 } : Number.isFinite(o.replayAt) ? { t: o.replayAt, playing: false, speed: 1 } : null;
+      const pending = !o.fresh && !rp.on && state.pendingWas && coin === state.coin ? state.pendingWas : null; // a replay a load in progress was to place
+      const keepPast = (Number.isFinite(o.until) && o.until < Date.now()) || (!o.fresh && (rp.on || pending) && state.live === false && coin === state.coin);
+      const was = !o.fresh && rp.on && state.bars.length && coin === state.coin ? { t: rp.moment, playing: !!rp.timer, speed: rp.speed || 1 } : pending ? pending : Number.isFinite(o.replayAt) ? { t: o.replayAt, playing: false, speed: 1 } : null;
       if (was) o = Object.assign({}, o, { until: Math.min(Date.now(), Math.max(o.until || 0, was.t + 400 * TF_MS[tf])) });
+      state.pendingWas = was; // until this load places it: a switch meanwhile keeps it
       if (rp.on) { clearInterval(rp.timer); rp.timer = 0; rp.on = false; rp.all = null; rp.ctxAll = null; if (opts.onReplay) opts.onReplay(self.replay.state()); } // a new coin or timeframe ends the replay
       const keep = o.keepView && state.tf && state.tf !== tf ? viewNow() : null; // a timeframe switch keeps the view
       const seq = ++state.seq;
@@ -333,10 +335,10 @@
         const [{ bars }, ctx, forming] = await Promise.all([fetchCandles(coin, tf, from, to, live && !WS_TF[tf], quick), fetchContext(coin, tf, from, quick, live ? undefined : end), was ? CandleClient.formingAt(coin, tf, open, was.t).catch(() => null) : null]);
         if (seq !== state.seq) return;
         state.ctx = ctx;
-        // the library shows new data at once but applies a new visible range one frame later: the chart is hidden for that frame
-        // and fades back in on the right view (no frame of the new candles in the old place)
-        el.style.transition = "none"; el.style.opacity = "0";
-        requestAnimationFrame(() => requestAnimationFrame(() => { el.style.transition = "opacity 120ms ease-out"; el.style.opacity = "1"; }));
+        // the library shows new data at once but applies a new visible range one frame later: a picture of the chart as it was
+        // covers those frames, so there is never a frame of the new candles in the old place nor a blank one (2026-10-04: the chart
+        // used to fade to nothing for two frames on every switch, the trader saw it as the chart going blank)
+        freeze();
         clearSeries();
         // the view first (in the new candles' slots: they start at 0 once the other series are empty), then the candles
         if (!(o.around && !live)) placeView(keep && !keep.live && bars.length && keep.time >= bars[0].time ? keep : keep ? { live: true, width: keep.width } : null, bars, 0);
@@ -347,6 +349,7 @@
         if (was && bars.length) {
           const i = lastClosed(bars, was.t), ok = bars[Math.max(1, i)].time + ms === open;
           startHere(was.t, ok ? forming : null); // draws once, at the moment
+          state.pendingWas = null;
           if (!ok && was.t > bars[Math.max(1, i)].time + ms) self.replay.startAt(was.t); // the candles have a gap there: the forming one follows
           if (was.playing) self.replay.play(was.speed);
         } else render(); // the drawings and the other series, on the candles' own slots
@@ -358,6 +361,16 @@
         if (quick) fetchCandles(coin, tf, from, to, false).then(({ bars: full }) => { if (seq === state.seq && !rp.on && full.length) mergeBars(full); }, () => {});
       } catch (err) { if (seq === state.seq) status({ loading: false, error: true, text: err.message }); }
     };
+    // a picture of the chart laid over it until the next frames are drawn on the new data
+    function freeze() {
+      const old = el.querySelector(".cv-freeze"); if (old) old.remove();
+      if (!state.bars.length && !series.data().length) return; // nothing drawn yet: nothing to cover
+      let shot = null; try { shot = chart.takeScreenshot(); } catch (e) { return; }
+      shot.className = "cv-freeze";
+      Object.assign(shot.style, { position: "absolute", left: "0", top: "0", width: el.clientWidth + "px", height: el.clientHeight + "px", zIndex: "5", pointerEvents: "none" });
+      el.appendChild(shot);
+      requestAnimationFrame(() => requestAnimationFrame(() => requestAnimationFrame(() => shot.remove())));
+    }
     async function loadOlder() {
       if (state.loadingOlder || state.done || !state.bars.length) return;
       state.loadingOlder = true;
