@@ -44,6 +44,50 @@ class Review(base.ServerCase):
         self.assertEqual(labels["sweep|SOL|15m|1"]["decision"], "take")
         self.assertTrue(labels["sweep|SOL|15m|1"]["mine"])
 
+    def test_the_traders_own_position_is_kept(self):
+        pos = {
+            "side": -1,
+            "entryTime": 1789800000000,
+            "entry": 100.0,
+            "stop": 101.0,
+            "target": 98.0,
+        }
+        body = {
+            "id": "sweep|SOL|15m|1",
+            "mine": False,
+            "decision": "take",
+            "reason": "",
+            "notes": "",
+            "position": pos,
+        }
+        self.assertEqual(self.api.call("POST", "/api/lab/label", body)[0], 200)
+        got = self.api.call("GET", "/api/lab/review")[1]["labels"]["sweep|SOL|15m|1"][
+            "position"
+        ]
+        self.assertEqual(got, pos)
+
+    def test_a_position_that_makes_no_sense_is_refused(self):
+        for pos in (
+            {
+                "side": 1,
+                "entryTime": 1,
+                "entry": 100,
+                "stop": 101,
+                "target": 102,
+            },  # a buy with its stop above the entry
+            {
+                "side": -1,
+                "entryTime": 1,
+                "entry": 100,
+                "stop": 101,
+                "target": 102,
+            },  # a sell with its target above
+            {"side": 2, "entryTime": 1, "entry": 100, "stop": 99, "target": 102},
+            {"side": 1, "entryTime": "x", "entry": 100, "stop": 99, "target": 102},
+        ):
+            body = {"id": "a", "position": pos}
+            self.assertEqual(self.api.call("POST", "/api/lab/label", body)[0], 400, pos)
+
     def test_bad_labels_are_refused(self):
         for bad in (
             {},

@@ -1,6 +1,8 @@
 // The Chart tab: the Lightweight Charts chart with the Nexus layers, the coin and timeframe, the remembered choice, and the
 // drawing tools (the trader's 7 favorites, the weak magnet, templates, undo and redo, saved on the server per coin).
 const { test, expect, openApp, expectNoViolations, hasHorizontalOverflow, ALGO, ASOF } = require("./fixtures");
+const fs = require("fs");
+const path = require("path");
 
 // The e2e Kraken only has ALGO candles, so the chart starts on ALGO.
 test.beforeEach(async ({ page }) => {
@@ -631,5 +633,32 @@ test.describe("replay you can steer (the trader, 2026-10-04)", () => {
     const ctx = await page.evaluate(() => Object.fromEntries(Object.entries(ChartView.chart.state.ctx).map(([k, l]) => [k, l.length ? l[l.length - 1].time : null])));
     expect(Object.values(ctx).some((t) => t !== null)).toBe(true);
     for (const [k, t] of Object.entries(ctx)) if (t !== null) expect(t, k).toBeLessThanOrEqual(until);
+  });
+});
+
+test.describe("the review page: the trader drags the position where it should have been", () => {
+  test("the rules' position is drawn, dragging it changes the card, Submit saves it, Reset brings the rules' back", async ({ page, app }) => {
+    const AT = ASOF - 4 * 3600000 - ((ASOF - 4 * 3600000) % 900000);
+    const setup = { id: `sweep|ALGO|15m|${AT}`, set: "sweep", setTitle: "Sweep then CHoCH (iteration 1)", coin: "ALGO", kz: "London", trigTf: "15m", t: AT, side: 1, entry: 0.0968, stop: 0.0955, target: 0.0990, targetName: "PDH", plannedR: 1.7, outcome: { R: 1.6, exit: "target", mins: 60 }, level: "Asia low", levelKind: "Asia", sweepAt: AT - 1800000, ctx: { w: "with", d: "with", h4: "with", h1: "against", i4: "with", i1: "against", align: 1, ema1h: "with", ema15: "with", zone4h: "discount", poi: "none", prevKz: "against", hourBefore: "flat", firstTaken: "Asia low", stopPct: "0.6-1" } };
+    fs.mkdirSync(path.join(app.dir, "lab"), { recursive: true });
+    fs.writeFileSync(path.join(app.dir, "lab", "review-sample.json"), JSON.stringify({ madeAt: "test", setups: [setup] }));
+    await page.goto("/review.html");
+    await expect(page.locator("#rvPos")).toContainText("rules' position", { timeout: 20000 });
+    await expect(page.locator("#rvPos")).toContainText("Buy at 0.09680");
+    const frame = page.frames().find((f) => f.url().includes("review=1"));
+    const box = await page.locator("#rvFrame").boundingBox();
+    const h = await frame.evaluate(() => { const c = ChartView.chart, d = ChartView.tools.list.find((x) => x.tool === "long"), r = document.getElementById("cvChart").getBoundingClientRect(); return { x: r.left + c.xOf(d.points[2].t), y: r.top + c.series.priceToCoordinate(d.points[2].p) }; });
+    await page.mouse.move(box.x + h.x, box.y + h.y); await page.mouse.down(); await page.mouse.move(box.x + h.x, box.y + h.y - 30, { steps: 6 }); await page.mouse.up();
+    await expect(page.locator("#rvPos")).toContainText("You changed it");
+    await page.getByRole("button", { name: "Submit my position" }).click();
+    await expect(page.getByRole("button", { name: "✓ Your position is saved" })).toBeVisible();
+    const saved = await page.evaluate(() => fetch("/api/lab/review").then((r) => r.json()).then((d) => Object.values(d.labels)[0].position));
+    expect(saved.side).toBe(1);
+    expect(saved.target).toBeGreaterThan(0.0990); // dragged up: a farther target for the buy
+    await page.waitForTimeout(600);
+    const drawings = await page.evaluate(() => fetch("/api/drawings?coin=ALGO").then((r) => r.json()).then((d) => d.drawings));
+    expect(drawings).toEqual([]); // the review's position never reaches the trader's own drawings
+    await page.getByRole("button", { name: "Reset to the rules' position" }).click();
+    await expect(page.locator("#rvPos")).toContainText("rules' position");
   });
 });

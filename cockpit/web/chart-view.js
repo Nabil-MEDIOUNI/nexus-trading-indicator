@@ -32,7 +32,7 @@ const ChartView = (function () {
   function ensure() {
     if (chartObj) return chartObj;
     chartObj = NexusChart.create($("cvChart"), { onStatus: status, onRender: () => Legend.paint(), onReplay: (s) => Replay.paint(s) });
-    tools = DrawTools.attach(chartObj, { toolbar: $("dtBar"), menu: $("dtMenu") });
+    tools = DrawTools.attach(chartObj, REVIEW ? { toolbar: $("dtBar"), menu: $("dtMenu"), memory: { load: () => reviewDrawings, onChange: (l) => { reviewDrawings = l; reviewReport(); } } } : { toolbar: $("dtBar"), menu: $("dtMenu") });
     return chartObj;
   }
   // review mode: the chart holds the setup's whole day (until the end of the review window, never the live feed), the setup is
@@ -44,14 +44,28 @@ const ChartView = (function () {
     if (!Number.isFinite(at)) return;
     for (let i = 0; i < 120 && !(chartObj.state.ready === `${view.coin}|${view.tf}` && chartObj.state.bars.length > 20); i++) await new Promise((r) => setTimeout(r, 250));
     reviewTrade = reviewTrade || { time: at, dir: num("side"), entry: num("entry"), stop: num("stop"), target: num("target") };
-    chartObj.setTrade(reviewTrade);
+    chartObj.setTrade(Object.assign(reviewTrade, { markOnly: true })); // the exit mark and the price scale; the position is a drawing
+    if (!reviewPlaced) { reviewDrawings = [rulesPosition()]; tools.setList(reviewDrawings); reviewReport(); }
     if (!reviewPlaced) chartObj.replay.start((reviewShown || at) - ms); // the last candle on the chart closed at that moment
     reviewPlaced = true; // a timeframe switch later keeps the replay where the trader is (nexus-chart.js)
     window.parent.postMessage({ review: "ready", at }, location.origin);
   }
-  let reviewTrade = null, reviewShown = null, reviewPlaced = false;
+  let reviewTrade = null, reviewShown = null, reviewPlaced = false, reviewDrawings = [];
+  // the position the trader drags: the rules' position at first, then whatever the trader makes of it (or a new long or short drawn
+  // with the tools: the last one counts). Every change goes to the review page.
+  function rulesPosition() {
+    const t = reviewTrade, ms = CandleClient.TF_MS[view.tf];
+    return { id: "review-position", tool: t.dir === 1 ? "long" : "short", points: [{ t: t.time, p: t.entry }, { t: t.time, p: t.stop }, { t: t.time, p: t.target }, { t: t.time + 12 * ms, p: t.entry }], style: Object.assign({}, DrawTools.DEFAULTS[t.dir === 1 ? "long" : "short"]), template: null };
+  }
+  function reviewReport() {
+    const d = reviewDrawings.filter((x) => x.tool === "long" || x.tool === "short").pop();
+    const position = d ? { side: d.tool === "long" ? 1 : -1, entryTime: d.points[0].t, entry: d.points[0].p, stop: d.points[1].p, target: d.points[2].p } : null;
+    window.parent.postMessage({ review: "position", position }, location.origin);
+  }
   if (REVIEW) window.addEventListener("message", (e) => {
-    if (e.origin !== location.origin || !e.data || e.data.review !== "show" || !chartObj) return;
+    if (e.origin !== location.origin || !e.data || !chartObj) return;
+    if (e.data.review === "reset" && reviewTrade) { reviewDrawings = [rulesPosition()]; tools.setList(reviewDrawings); reviewReport(); return; }
+    if (e.data.review !== "show") return;
     const ms = CandleClient.TF_MS[view.tf];
     reviewShown = Number(e.data.until);
     if (e.data.exit && reviewTrade) { Object.assign(reviewTrade, e.data.exit); chartObj.setTrade(reviewTrade); }

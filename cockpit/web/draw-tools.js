@@ -6,6 +6,8 @@
 //   const tools = DrawTools.attach(nexusChart, { toolbar, menu })
 //   tools.setCoin(coin)   load that coin's drawings
 //   tools.select(tool)    "cursor" | "horzray" | "path" | "rect" | "fib" | "long" | "short"
+//   ui.memory { load(coin) -> list, onChange(list) }: drawings kept in memory, never loaded from or saved to the server (the review
+//   page's position the trader drags, web/review.html); tools.setList(list) replaces them
 const DrawTools = (function () {
   const BULL = "#22ab94", BEAR = "#f7525f";
   // ---- the trader's saved defaults (TradingView linetool* settings)
@@ -70,6 +72,7 @@ const DrawTools = (function () {
     let saveTimer = 0, pending = null, loaded = false;
     const send = (body, keepalive) => fetch("/api/drawings", { method: "POST", headers: { "Content-Type": "application/json" }, body, keepalive }).catch(() => {});
     function save() {
+      if (ui.memory) { if (ui.memory.onChange) ui.memory.onChange(list); return; }
       if (!loaded) return;
       clearTimeout(saveTimer);
       pending = JSON.stringify({ coin, drawings: list });
@@ -81,6 +84,7 @@ const DrawTools = (function () {
     async function setCoin(c) {
       flush(); // the previous coin's last change first
       coin = c; selected = null; draft = null; undo.length = 0; redo.length = 0; loaded = false; list = [];
+      if (ui.memory) { list = (ui.memory.load && ui.memory.load(c)) || []; loaded = true; redraw(); paintMenu(); return; }
       try {
         const res = await fetch(`/api/drawings?coin=${c}`, { cache: "no-store" });
         if (!res.ok) throw new Error(String(res.status));
@@ -488,7 +492,8 @@ const DrawTools = (function () {
     const withAlpha = (hex, a) => `rgba(${parseInt(hex.slice(1, 3), 16)}, ${parseInt(hex.slice(3, 5), 16)}, ${parseInt(hex.slice(5, 7), 16)}, ${a})`;
 
     select("cursor");
-    return { setCoin, select, clear, showAll, get hovered() { return hoverD; }, openSettings: (d) => openSettings(d), get hiddenCount() { return list.filter((d) => d.hidden).length; }, get snap() { return snap; }, get list() { return list; }, get tool() { return tool; }, get magnet() { return magnet; }, undo: doUndo, redo: doRedo };
+    function setList(l) { list = l; selected = null; draft = null; redraw(); paintMenu(); }
+    return { setCoin, setList, select, clear, showAll, get hovered() { return hoverD; }, openSettings: (d) => openSettings(d), get hiddenCount() { return list.filter((d) => d.hidden).length; }, get snap() { return snap; }, get list() { return list; }, get tool() { return tool; }, get magnet() { return magnet; }, undo: doUndo, redo: doRedo };
   }
 
   return { attach, DEFAULTS, TEMPLATES, NAMES };

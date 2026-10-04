@@ -102,6 +102,7 @@
       ${revealed ? `<div class="rv-result ${win ? "win" : "loss"}" role="status"><span class="badge">${out.exit === "time" ? (win ? "SMALL WIN" : "SMALL LOSS") : win ? "WIN" : "LOSS"} ${out.R >= 0 ? "+" : ""}${out.R.toFixed(2)}R</span>
         <span>${out.exit === "target" ? `Price reached the target ${mins(out.mins)} after the entry (${clock.format(new Date(s.t + out.mins * 60000))} Berlin).` : out.exit === "stop" ? `Price hit the stop ${mins(out.mins)} after the entry (${clock.format(new Date(s.t + out.mins * 60000))} Berlin).` : `Neither stop nor target by the end of the day: closed at the day's end, ${mins(out.mins)} after the entry.`} Fees included.</span>
         ${l.decision ? `<span class="call">Your call: <b>${l.decision === "take" ? "Take" : "Skip"}</b>, ${(l.decision === "take") === win ? "a good call by the result." : l.decision === "take" ? "this one lost; judge the process, not one result." : "you skipped a winner; was it really outside your rules?"}</span>` : ""}</div>` : ""}
+      <div class="rv-pos" id="rvPos">${positionCard()}</div>
       <details class="rv-more"><summary>What Nexus showed at the killzone's open</summary>${context(s)}</details>
       <div class="rv-q">
         <p class="q"><span class="n">1</span> Is this the setup you trade?</p>
@@ -117,6 +118,24 @@
       </div>`;
     paintBar();
   }
+  // the position the trader drags on the chart (draw-tools.js in review mode): where the trade should have been
+  function positionCard() {
+    const p = draft && draft.position, s = cur;
+    if (!p) return '<p class="sub">Loading the position on the chart…</p>';
+    const same = p.side === s.side && Math.abs(p.entry - s.entry) < 1e-9 && Math.abs(p.stop - s.stop) < 1e-9 && Math.abs(p.target - s.target) < 1e-9 && Math.abs(p.entryTime - s.t) < 60000;
+    const r = Math.abs(p.target - p.entry) / Math.abs(p.entry - p.stop);
+    return `<p class="q"><span class="n">✎</span> Where should the trade have been?</p>
+      <p class="sub">Drag the position on the chart: the entry (move it in time and price), the stop and the target. ${same ? "It is still the rules' position." : "<b>You changed it.</b>"}</p>
+      <p class="rv-posline">${p.side === 1 ? "Buy" : "Sell"} at <b>${price(p.entry)}</b> · ${clock.format(new Date(p.entryTime))} Berlin · stop <b>${price(p.stop)}</b> (${pct(p.stop, p.entry)}) · target <b>${price(p.target)}</b> · <b>${r.toFixed(1)}R</b></p>
+      <div class="rv-btns"><button type="button" id="rvSubmitPos" class="${draft.submitted ? "" : "primary-soft"}">${draft.submitted ? "✓ Your position is saved" : "Submit my position"}</button><button type="button" id="rvResetPos">Reset to the rules' position</button></div>`;
+  }
+  window.addEventListener("message", (e) => {
+    if (e.origin !== location.origin || !e.data || e.data.review !== "position" || !draft) return;
+    draft.position = e.data.position;
+    if (draft.savedPosition && JSON.stringify(draft.savedPosition) !== JSON.stringify(draft.position)) draft.submitted = false;
+    const el = $("rvPos"); if (el) el.innerHTML = positionCard();
+  });
+
   // the action bar: always on screen
   function paintBar() {
     const l = draft, can = !!(cur && l && l.decision);
@@ -128,6 +147,7 @@
 
   async function save() {
     const l = draft, body = { id: cur.id, mine: l.mine, decision: l.decision, reason: l.reasons.concat(l.text ? [l.text] : []).join(" · "), notes: "" };
+    if (l.submitted && l.position) body.position = l.position;
     const res = await fetch("/api/lab/label", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
     const d = await res.json().catch(() => ({}));
     if (!res.ok) { $("rvHint").textContent = "Not saved: " + (d.message || res.status); return false; }
@@ -140,7 +160,7 @@
     revealed = false;
     const l = cur && label(cur);
     const parts = l && l.reason ? l.reason.split(" · ") : [];
-    draft = { mine: l ? l.mine : null, decision: l ? l.decision : null, reasons: parts.filter((x) => REASONS.includes(x)), text: parts.filter((x) => !REASONS.includes(x)).join(" · ") };
+    draft = { mine: l ? l.mine : null, decision: l ? l.decision : null, reasons: parts.filter((x) => REASONS.includes(x)), text: parts.filter((x) => !REASONS.includes(x)).join(" · "), position: null, submitted: !!(l && l.position), savedPosition: l && l.position ? l.position : null };
     paintList(); paintDetail();
     $("rvDetail").scrollTop = 0;
     if (cur) openChart(cur);
@@ -155,6 +175,9 @@
     if (b.dataset.mine !== undefined) { draft.mine = b.dataset.mine === "1"; return paintDetail(); }
     if (b.dataset.reason) { const r = b.dataset.reason; draft.reasons = draft.reasons.includes(r) ? draft.reasons.filter((x) => x !== r) : draft.reasons.concat([r]); b.setAttribute("aria-pressed", String(draft.reasons.includes(r))); return; }
     if (b.dataset.dec) { draft.decision = b.dataset.dec; return paintDetail(); }
+    if (b.id === "rvSubmitPos") { if (!draft.position) return; draft.submitted = true; if (await save()) { draft.savedPosition = draft.position; $("rvPos").innerHTML = positionCard(); } return; }
+    if (b.id === "rvResetPos") { $("rvFrame").contentWindow.postMessage({ review: "reset" }, location.origin); return; }
+    if (b.id === "rvBacktest") return backtestMine();
     if (b.id === "rvReveal") { if (await save()) { revealed = true; paintDetail(); showOnChart(cur); } return; }
     if (b.id === "rvNext") {
       if (draft.mine !== null || draft.decision || draft.text || draft.reasons.length) await save();
@@ -163,6 +186,19 @@
     }
   });
   for (const id of ["rvSet", "rvKz", "rvTf", "rvDone"]) $(id).addEventListener("change", paintList);
+
+  // the backtest of every position the trader submitted, against the rules' trades of the same setups
+  async function backtestMine() {
+    const out = $("rvBt");
+    out.hidden = false; out.textContent = "Running your positions on the Kraken history…";
+    const res = await fetch("/api/lab/backtest-positions", { method: "POST" }), d = await res.json().catch(() => ({}));
+    if (!res.ok) { out.textContent = d.message || "The backtest did not run."; return; }
+    const s = d.summary || {}, f = (x, k = 2) => (x === null || x === undefined ? "-" : (x >= 0 ? "+" : "") + x.toFixed(k));
+    if (!s.positions) { out.textContent = "No submitted positions yet: drag the position on a setup's chart and press Submit my position."; return; }
+    out.innerHTML = `<b>Your ${s.positions} position${s.positions === 1 ? "" : "s"} against the rules' trades on the same setups</b><br>
+      Average result: the rules <b>${f(s.avgR.rules)}R</b>, yours <b>${f(s.avgR.mine)}R</b> · winners: the rules ${s.wins.rules}, yours ${s.wins.mine}${s.notFilled ? ` · ${s.notFilled} of yours never filled` : ""}${s.sideFlipped ? ` · ${s.sideFlipped} the other way` : ""}<br>
+      What you change: entry ${f(s.avgEntryMinutes, 0)} minutes ${s.avgEntryMinutes >= 0 ? "later" : "earlier"} on average · stop ${s.avgStopPct.rules.toFixed(2)}% → ${s.avgStopPct.mine.toFixed(2)}% of price · target ${s.avgTargetR.rules.toFixed(1)}R → ${s.avgTargetR.mine.toFixed(1)}R`;
+  }
 
   fetch("/api/lab/review", { cache: "no-store" }).then((r) => r.json()).then((d) => {
     data = d;

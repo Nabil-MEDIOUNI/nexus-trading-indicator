@@ -358,6 +358,31 @@ LABEL_FIELDS = {
 }
 
 
+def backtest_positions():
+    """Run cockpit/tools/review-positions.js: the trader's dragged positions on the Kraken history, against the rules' trades."""
+    tool = os.path.join(
+        os.path.dirname(os.path.abspath(__file__)), "..", "tools", "review-positions.js"
+    )
+    env = dict(os.environ, NEXUS_LAB_DIR=LAB_DIR)
+    try:
+        subprocess.run(
+            ["node", "--no-warnings", tool],
+            env=env,
+            timeout=180,
+            check=True,
+            capture_output=True,
+        )
+    except (OSError, subprocess.SubprocessError) as e:
+        raise HttpError(
+            500,
+            "backtest_failed",
+            f"The backtest of your positions did not run: {str(e)[:160]}",
+        ) from None
+    return read_json_file(
+        os.path.join(LAB_DIR, "review-positions.json"), {"summary": {}, "rows": []}
+    )
+
+
 def load_review():
     sample = read_json_file(os.path.join(LAB_DIR, "review-sample.json"), {"setups": []})
     return {
@@ -385,6 +410,32 @@ def save_label(body):
         label[k] = v
     if label["decision"] not in (None, "take", "skip"):
         raise HttpError(400, "bad_request", "decision must be take or skip.")
+    # the trader's own position, dragged on the chart: where the trade should have been
+    pos = body.get("position")
+    if pos is not None:
+        nums = ("entryTime", "entry", "stop", "target")
+        if (
+            not isinstance(pos, dict)
+            or pos.get("side") not in (1, -1)
+            or not all(
+                isinstance(pos.get(k), (int, float))
+                and not isinstance(pos.get(k), bool)
+                for k in nums
+            )
+        ):
+            raise HttpError(
+                400,
+                "bad_request",
+                "position needs side 1 or -1, entryTime, entry, stop and target.",
+            )
+        s, e = pos["side"], pos["entry"]
+        if not ((pos["stop"] - e) * s < 0 < (pos["target"] - e) * s):
+            raise HttpError(
+                400,
+                "bad_request",
+                "the stop must be on the loss side and the target on the profit side.",
+            )
+        label["position"] = {"side": s, **{k: pos[k] for k in nums}}
     label["at"] = int(time.time() * 1000)
     os.makedirs(LAB_DIR, exist_ok=True)
     labels = read_json_file(LABELS_FILE, {})
@@ -861,6 +912,8 @@ class AppHandler(BaseHTTPRequestHandler):
                 200,
                 {"ok": True, "saved": save_drawings(d.get("coin"), d.get("drawings"))},
             )
+        elif parsed.path == "/api/lab/backtest-positions":
+            self._json(200, backtest_positions())
         elif parsed.path == "/api/lab/label":
             self._json(200, {"ok": True, "label": save_label(self.read_json_body())})
         elif parsed.path == "/api/tradingview/position":

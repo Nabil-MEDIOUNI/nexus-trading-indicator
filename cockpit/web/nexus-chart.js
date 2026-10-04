@@ -584,13 +584,15 @@
       // a journal trade: entry, stop and take profit from its candle to the right edge
       if (state.trade) {
         const tr = state.trade, t2 = tr.exitTime && tr.exitTime <= last.time + ms ? tr.exitTime + ms : rightEdge; // to the exit once it is on the chart
-        for (const [p, col, name] of [[tr.entry, "#131722", "Entry"], [tr.stop, NX.bear, "Stop"], [tr.target, NX.bull, "Target"]]) {
-          items.push({ type: "line", t1: tr.time, p1: p, t2, p2: p, color: col, width: 2 });
-          items.push({ type: "label", t: tr.time, p, text: name, color: col, above: true, size: 10, align: "left" });
+        if (!tr.markOnly) { // markOnly: the review page draws the trade as an editable position (draw-tools.js); here only the exit mark
+          for (const [p, col, name] of [[tr.entry, "#131722", "Entry"], [tr.stop, NX.bear, "Stop"], [tr.target, NX.bull, "Target"]]) {
+            items.push({ type: "line", t1: tr.time, p1: p, t2, p2: p, color: col, width: 2 });
+            items.push({ type: "label", t: tr.time, p, text: name, color: col, above: true, size: 10, align: "left" });
+          }
+          const col = tr.dir === 1 ? NX.bull : NX.bear;
+          items.push({ type: "box", t1: tr.time, t2, top: Math.max(tr.entry, tr.target), bottom: Math.min(tr.entry, tr.target), fill: hexA(col, 0.08) });
+          items.push({ type: "box", t1: tr.time, t2, top: Math.max(tr.entry, tr.stop), bottom: Math.min(tr.entry, tr.stop), fill: hexA(NX.bear, 0.08) });
         }
-        const col = tr.dir === 1 ? NX.bull : NX.bear;
-        items.push({ type: "box", t1: tr.time, t2, top: Math.max(tr.entry, tr.target), bottom: Math.min(tr.entry, tr.target), fill: hexA(col, 0.08) });
-        items.push({ type: "box", t1: tr.time, t2, top: Math.max(tr.entry, tr.stop), bottom: Math.min(tr.entry, tr.stop), fill: hexA(NX.bear, 0.08) });
         if (tr.exitTime && tr.exitTime <= last.time + ms) {
           const win = tr.exitKind === "target", p = Number.isFinite(tr.exitPrice) ? tr.exitPrice : win ? tr.target : tr.stop, c2 = win ? NX.bull : tr.exitKind === "stop" ? NX.bear : "#131722";
           items.push({ type: "label", t: tr.exitTime, p, text: tr.exitText || (win ? "Target hit" : tr.exitKind === "stop" ? "Stop hit" : "Closed"), color: c2, above: tr.dir === 1 ? win : !win, size: 11 });
