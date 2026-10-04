@@ -22,7 +22,21 @@
   // The Nexus indicator's colors (engine/nexus-overlay.js SETTINGS.colors).
   const NX = { structure: "#000000", bull: "#22ab94", bear: "#f7525f", emaSlow: "#22ab94", emaFast: "#f7525f", levels: "#000000", fill: "rgba(128,128,128,0.12)",
     sessions: { Asia: "#e91e63", London: "#2157f3", NYAM: "#ff5d00", NYLunch: "#878b94", NYPM: "#ff5d00" } };
-  const DEFAULT_LAYERS = { nexus: true, volume: true, liquidity: true, srchannel: false, fvg: true, swings: true, breaks: true, ema: true, sessions: true, levels: true, equal: true, table: true, rsi: true, htf: true };
+  // the higher timeframes the levels and gaps come from, their colours (15m pink, 1H blue, 4H purple, Daily orange, Weekly teal)
+  // and names: one place for the FVGs, the S/R channels and the liquidity levels (D41, D46)
+  const HTF_SETS = [["m15", 15 * 60000], ["h1", 60 * 60000], ["h4", 240 * 60000]];
+  const HTF_TF = { 15: "216,27,96", 60: "41,98,255", 240: "156,39,176", 1440: "230,81,0", 10080: "0,121,107" };
+  const HTF_NAME = { 15: "15min", 60: "1H", 240: "4H", 1440: "D", 10080: "W" };
+  // the higher timeframes' levels in play: the nearest one below price (or holding it) and the nearest above, at most two
+  function aroundPrice(list, lo, hi, p) {
+    let below = null, above = null;
+    for (const x of list) {
+      if (lo(x) <= p) { if (!below || hi(x) > hi(below)) below = x; }
+      else if (!above || lo(x) < lo(above)) above = x;
+    }
+    return [below, above].filter(Boolean);
+  }
+  const DEFAULT_LAYERS = { nexus: true, volume: true, liquidity: true, srchannel: true, fvg: true, swings: true, breaks: true, ema: true, sessions: true, levels: true, equal: true, table: true, rsi: true, htf: true };
   const LAYER_KEY = "nexusLwcLayers";
 
   const berlin = new Intl.DateTimeFormat("en-GB", { timeZone: "Europe/Berlin", hourCycle: "h23", year: "numeric", month: "short", day: "2-digit", hour: "2-digit", minute: "2-digit", weekday: "short" });
@@ -467,7 +481,7 @@
       const ms = TF_MS[tf], realNow = Date.now(), now = Number.isFinite(end) ? Math.min(end, realNow) : realNow, past = Number.isFinite(end), want = {};
       if (ms < 15 * MIN) want.m15 = ["15m", Math.max(first - 200 * 15 * MIN, now - 4900 * 15 * MIN)]; // the 15m gaps on 1m and 5m (2026-10-04)
       if (ms < 60 * MIN) want.h1 = ["1h", Math.max(first - CTX_WARM_H * 3600000, now - 4900 * 3600000)];
-      if (ms <= 60 * MIN) want.h4 = ["4h", now - 30 * 14400000];
+      if (ms <= 60 * MIN) want.h4 = ["4h", now - 320 * 14400000]; // enough for the 4H S/R channels and liquidity (D46)
       if (ms <= 240 * MIN) want.d = ["1d", now - 30 * 86400000];
       if (ms === 1440 * MIN) want.w = ["1w", now - 30 * 604800000];
       const got = await Promise.all(Object.entries(want).map(([k, [ctf, from]]) => (quick ? fetchCandles(coin, ctf, Math.floor(from / TF_MS[ctf]) * TF_MS[ctf], Math.floor(now / TF_MS[ctf]) * TF_MS[ctf] + TF_MS[ctf], false, true) : !past && from >= now - 999 * TF_MS[ctf] ? CandleClient.recent(coin, ctf) : fetchCandles(coin, ctf, from, past ? Math.floor(now / TF_MS[ctf]) * TF_MS[ctf] : now + TF_MS[ctf], !past)).then((r) => (past ? { bars: r.bars.filter((x) => x.time + TF_MS[ctf] <= now) } : r)).then((r) => [k, r.bars], () => [k, []])));
@@ -572,14 +586,28 @@
           items.unshift({ type: "band", points: ov.ema.map((x) => ({ t: x.t, a: x.fast, b: x.slow })), fill: C.channelFill });
         } else { emaFast.setData([]); emaSlow.setData([]); }
       }
-      // Liquidity Swings [LuxAlgo] with the trader's inputs (engine/liquidity-swings.js, equal to TradingView on the captures)
-      state.lq = null; state.fvgs = [];
+      // Liquidity Swings [LuxAlgo] with the trader's inputs (engine/liquidity-swings.js, equal to TradingView on the captures). Levels
+      // from 15m up (D46): on 15m and higher the chart's own; the 15m, 1H and 4H ones on lower charts, in their timeframe's colour,
+      // the nearest above and below price per timeframe, named
+      state.lq = null; state.fvgs = []; state.liqHtf = []; state.sr = [];
       if (on.liquidity && root.NexusLiquidity) {
-        const lv = val("liquidity"), lq = state.lq = NexusLiquidity.liquiditySwings(b, REG ? Object.assign({}, lv, { topArea: rgba(lv.top, 0.5), btmArea: rgba(lv.btm, 0.5), topZone: rgba(lv.top, 0.2), btmZone: rgba(lv.btm, 0.2) }) : undefined);
-        for (const x of lq.areas) items.push({ type: "box", t1: x.t1, t2: x.t2, top: x.top, bottom: x.bottom, fill: x.color });
-        for (const x of lq.zones) items.push({ type: "box", t1: x.t1, t2: x.t2, top: x.top, bottom: x.bottom, fill: x.color });
-        for (const x of lq.levels) items.push({ type: "line", t1: x.t1, p1: x.y, t2: x.t2, p2: x.y, color: x.color, width: 1, dash: x.dashed ? "dashed" : null });
-        for (const x of lq.labels) items.push({ type: "label", t: x.t, p: x.y, text: x.text, color: x.color, above: x.above, size: FONT.tiny });
+        const lv = val("liquidity"), opts = REG ? Object.assign({}, lv, { topArea: rgba(lv.top, 0.5), btmArea: rgba(lv.btm, 0.5), topZone: rgba(lv.top, 0.2), btmZone: rgba(lv.btm, 0.2) }) : undefined;
+        if (ms >= 15 * MIN) {
+          const lq = state.lq = NexusLiquidity.liquiditySwings(b, opts);
+          for (const x of lq.areas) items.push({ type: "box", t1: x.t1, t2: x.t2, top: x.top, bottom: x.bottom, fill: x.color });
+          for (const x of lq.zones) items.push({ type: "box", t1: x.t1, t2: x.t2, top: x.top, bottom: x.bottom, fill: x.color });
+          for (const x of lq.levels) items.push({ type: "line", t1: x.t1, p1: x.y, t2: x.t2, p2: x.y, color: x.color, width: 1, dash: x.dashed ? "dashed" : null });
+          for (const x of lq.labels) items.push({ type: "label", t: x.t, p: x.y, text: x.text, color: x.color, above: x.above, size: FONT.tiny });
+        }
+        if (!lv || lv.htf !== false) for (const [key, span] of HTF_SETS) {
+          if (span <= ms || !ctx[key] || ctx[key].length < 40) continue;
+          const c = HTF_TF[span / MIN], name = HTF_NAME[span / MIN], lq = NexusLiquidity.liquiditySwings(ctx[key], opts);
+          for (const x of aroundPrice(lq.levels.filter((x) => !x.dashed), (x) => x.y, (x) => x.y, last.close)) {
+            state.liqHtf.push({ name: `Liq (${name})`, price: x.y, since: x.t1 });
+            items.push({ type: "line", t1: x.t1, p1: x.y, t2: last.time + 20 * ms, p2: x.y, color: `rgba(${c},0.85)`, width: 1, dash: "dotted" });
+            items.push({ type: "label", t: last.time + 20 * ms, p: x.y, text: `Liq (${name})`, color: `rgba(${c},1)`, side: "right", size: FONT.tiny });
+          }
+        }
       }
       // Fair value gaps (engine/fvg.js, the trader's definition D19) in the trader's FVG templates: the chart's own and, on lower
       // timeframes, those of 1H, 4H and Daily (Weekly on the Daily chart); valid ones only (not closed through), the forming one
@@ -589,7 +617,6 @@
         state.fvgs = [];
         const opt = { strongMult: fv.strongMult || 1.3, lookback: fv.lookback || 20, minGapPct: (fv.minGapPct == null ? 0.1 : fv.minGapPct) / 100, now: nowRef };
         const NAME = { 1: "1min", 5: "5min", 15: "15min", 60: "1H", 240: "4H", 1440: "D", 10080: "W", 43200: "M" };
-        const FVG_TF = { 15: "216,27,96", 60: "41,98,255", 240: "156,39,176", 1440: "230,81,0", 10080: "0,121,107" }; // 15m pink, 1H blue, 4H purple, Daily orange, Weekly teal
         const sets = [];
         if (fv.chartTf !== false && (ms > 5 * MIN || fv.lowTf)) sets.push([b, ms]); // not on 1m and 5m unless asked: too noisy there
         for (const [key, span] of [["m15", 15 * MIN], ["h1", 60 * MIN], ["h4", 240 * MIN], ["d", 1440 * MIN], ["w", 10080 * MIN]]) if (span > ms && fv[key] && ctx[key] && ctx[key].length) sets.push([ctx[key], span]);
@@ -599,14 +626,27 @@
             if (z.forming && fv.forming === false) continue;
             state.fvgs.push({ name, top: z.hi, bottom: z.lo, from: z.t1, forming: !!z.forming });
             // the chart's own gaps in the trader's template (black, grey fill); each higher timeframe in a colour of its own (D39)
-            const c = span === ms ? null : FVG_TF[span / MIN];
+            const c = span === ms ? null : HTF_TF[span / MIN];
             const col = (a) => (c ? `rgba(${c},${a})` : `rgba(0,0,0,${a})`);
             items.unshift({ type: "box", extendRight: true, t1: z.t1, top: z.hi, bottom: z.lo, fill: c ? col(0.07) : wide ? "rgba(184,184,184,0.2)" : "rgba(219,219,219,0.2)", border: col(c ? 0.85 : 1), dash: "dashed", middle: col(c ? 0.55 : 1), text: name, textColor: col(1), textSize: small ? 8 : 10, bold: true, alpha: z.forming ? 0.45 : null });
           }
         }
       }
-      // Support Resistance Channels (SRchannel, engine/sr-channels.js): bands across the whole chart, colored by the last close
-      if (on.srchannel && root.NexusSR) for (const x of NexusSR.srChannels(b, REG ? val("srchannel") : undefined)) items.unshift({ type: "box", extend: true, t1: b[0].time, t2: last.time, top: x.top, bottom: x.bottom, fill: x.color, border: x.color });
+      // Support Resistance Channels (SRchannel, engine/sr-channels.js): bands across the whole chart, colored by the last close. From
+      // 15m up (D46): the chart's own on 15m and higher; the 15m, 1H and 4H ones on lower charts, the nearest above and below price per timeframe (or the one price is in),
+      // outlined in their timeframe's colour and named
+      if (on.srchannel && root.NexusSR) {
+        const sv = REG ? val("srchannel") : undefined;
+        if (ms >= 15 * MIN) for (const x of NexusSR.srChannels(b, sv)) { state.sr.push({ name: "S/R", top: x.top, bottom: x.bottom }); items.unshift({ type: "box", extend: true, t1: b[0].time, t2: last.time, top: x.top, bottom: x.bottom, fill: x.color, border: x.color }); }
+        if (!sv || sv.htf !== false) for (const [key, span] of HTF_SETS) {
+          if (span <= ms || !ctx[key] || ctx[key].length < 40) continue;
+          const c = HTF_TF[span / MIN], name = `S/R (${HTF_NAME[span / MIN]})`;
+          for (const x of aroundPrice(NexusSR.srChannels(ctx[key], sv), (x) => x.bottom, (x) => x.top, last.close)) {
+            state.sr.push({ name, top: x.top, bottom: x.bottom });
+            items.unshift({ type: "box", extend: true, t1: b[0].time, t2: last.time, top: x.top, bottom: x.bottom, fill: `rgba(${c},0.05)`, border: `rgba(${c},0.6)`, dash: "dashed", text: name, textColor: `rgba(${c},1)`, textSize: 9 });
+          }
+        }
+      }
       // RSI(14) in its own pane, TradingView's built-in RSI
       if (on.rsi) {
         if (!rsi) {
@@ -709,7 +749,8 @@
         levels: ov ? (ov.levels || []).map((x) => ({ label: x.text, price: px(x.y) })) : [],
         equalHighsLows: ov ? last(ov.equal, 4).map((x) => ({ label: x.text, price: px(x.text === "EQH" ? Math.max(x.y1, x.y2) : Math.min(x.y1, x.y2)) })) : [],
         fvgs: (state.fvgs || []).map((x) => ({ name: x.name, top: px(x.top), bottom: px(x.bottom), since: iso(x.from), forming: x.forming })),
-        liquidityLevels: state.lq ? last(state.lq.levels, 10).map((x) => ({ price: px(x.y), since: iso(x.t1), until: iso(x.t2), closedThrough: !!x.dashed })) : [],
+        liquidityLevels: (state.lq ? last(state.lq.levels, 10).map((x) => ({ name: "Liq", price: px(x.y), since: iso(x.t1), until: iso(x.t2), closedThrough: !!x.dashed })) : []).concat((state.liqHtf || []).map((x) => ({ name: x.name, price: px(x.price), since: iso(x.since), closedThrough: false }))),
+        srChannels: (state.sr || []).map((x) => ({ name: x.name, top: px(x.top), bottom: px(x.bottom) })),
       };
     };
     self.layer = drawings; // the Nexus drawings (tests: set items, read the text layout)

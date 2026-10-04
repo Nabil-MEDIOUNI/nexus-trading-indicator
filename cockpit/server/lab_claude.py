@@ -51,9 +51,13 @@ def entry_read(trade, chart):
         levels.append(
             (
                 x["price"],
-                "liquidity" + (" (closed through)" if x.get("closedThrough") else ""),
+                (x.get("name") or "liquidity")
+                + (" (closed through)" if x.get("closedThrough") else ""),
             )
         )
+    for x in chart.get("srChannels") or []:
+        levels.append((x["top"], f"{x.get('name') or 'S/R'} top"))
+        levels.append((x["bottom"], f"{x.get('name') or 'S/R'} bottom"))
     for x in chart.get("breaks") or []:
         levels.append((x["price"], f"{x['label']} {x.get('direction', '')}".strip()))
     gaps = chart.get("fvgs") or []
@@ -99,7 +103,7 @@ def compact_chart(chart):
     if not chart:
         return None
     keep = ("moment", "timeframe", "nexusTable", "rsi14", "volume", "lastCandles", "fvgs", "levels", "breaks", "swingPoints",
-            "liquidityLevels", "equalHighsLows", "drawings")  # fmt: skip
+            "liquidityLevels", "srChannels", "equalHighsLows", "drawings")  # fmt: skip
     return {k: chart[k] for k in keep if chart.get(k) not in (None, [], {})}
 
 

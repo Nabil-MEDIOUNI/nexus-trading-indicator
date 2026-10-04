@@ -642,6 +642,32 @@ test.describe("the drawing tools", () => {
     expect(opened).toBe(set.at); // drawn from the entry's own hour
   });
 
+  test("levels from 15m up: on 5m the 15m, 1H and 4H S/R channels and liquidity in their colours, named; on 15m the chart's own; S/R on by default", async ({ page }) => {
+    // 2026-10-04: "S/R channels has to be enabled; I don't need levels below 15min; the higher levels visible like the FVGs" (D46)
+    await openChart(page);
+    const levels = () => page.evaluate(() => {
+      const items = ChartView.chart.state.baseItems;
+      return {
+        sr: items.filter((i) => i.type === "box" && i.extend).map((i) => i.text || "own"),
+        liq: items.filter((i) => i.type === "label" && /^Liq \(/.test(i.text || "")).map((i) => i.text),
+        srOn: ChartView.chart.shown().srchannel,
+      };
+    });
+    await page.locator('#cvTfs [data-tf="5m"]').click();
+    await page.waitForFunction(() => ChartView.chart.state.ready === "ALGO|5m");
+    let l = await levels();
+    expect(l.srOn).toBe(true);
+    expect(l.sr).not.toContain("own"); // nothing of the 5m chart's own
+    expect(l.sr.some((t) => /^S\/R \((15min|1H|4H)\)$/.test(t))).toBe(true);
+    expect(l.liq.length).toBeGreaterThan(0);
+    expect(new Set(l.liq.map((t) => t.replace(/^Liq \((.+)\)$/, "$1")))).toEqual(new Set(["15min", "1H", "4H"].filter((n) => l.liq.includes(`Liq (${n})`))));
+    await page.locator('#cvTfs [data-tf="15m"]').click();
+    await page.waitForFunction(() => ChartView.chart.state.ready === "ALGO|15m");
+    l = await levels();
+    expect(l.sr).toContain("own"); // the 15m chart's own channels
+    expect(l.sr.some((t) => t === "S/R (15min)")).toBe(false); // no 15m ones drawn twice
+  });
+
   test("a fib retracement has the trader's levels", async ({ page }) => {
     await openChart(page);
     const b0 = await bar(page, -40), b1 = await bar(page, -15);
