@@ -319,6 +319,9 @@ Legend: `[x]` done with date and evidence, `[~]` in progress, `[ ]` left. Who do
 - [ ] 8.8 Forming positions: during a killzone the live candles and the forming one run through the strategies; a setup about to confirm shows entry, stop, target and R with a countdown and a Draw button; confirmed only at the close; never alerted or journaled before.
 - [x] 2026-10-03 The search continued (0.5.8): N, D, M, costs, stops, H; H-1d the first finalist, failed the hold-out (O1): not traded; the hold-out is spent (D37).
 - [ ] 8.11 Forward test (D37): H-1d, H-1d shorts, D-15m and M-15m running live on paper in the Forward Testing tab with the same code (engine/strategies.js), each judged after enough forward trades by its own rules written before it starts.
+- [x] 2026-10-04 The ICT daily profile (0.5.9): fails before fees.
+- [x] 2026-10-04 The discovery protocol written before any run (0.10, the trader's brief of 2026-10-04): questions Q1 to Q12, the method in 7 steps.
+- [ ] 0.10 step 1 killzone facts; step 2 the setup table; step 3 discovery on 2022-07 to 2024-07; step 4 validation once on 2024-07 to 2026-07; step 5 grades A+ and A.
 - [ ] 8.9 The finalists on the hold-out (once), the trader's review, go or no-go for the evaluation.
 **Process**
 - [x] 2026-10-03 `orchestrate` skill (D25) and this plan.
@@ -349,3 +352,35 @@ Legend: `[x]` done with date and evidence, `[~]` in progress, `[ ]` left. Who do
 **Live (8.8).** During a killzone the strategies run every few seconds on the live candles plus the forming one. A setup whose trigger would confirm if the candle closed now shows as a forming position: entry, stop, target, R, the countdown to the close, a Draw button for the position tool. It is confirmed only at the close, never alerted or journaled before; if the close does not confirm it, it goes away.
 
 **Performance.** The runner evaluates only at trigger closes inside killzones (about 100 moments a coin a day on 5m); a full run of 15 coins, 4 years, all variants in minutes.
+
+
+### 0.10 The killzone discovery protocol (written 2026-10-04, before any discovery run)
+
+The trader's brief of 2026-10-04, in one line: during London, NY AM and NY PM, read the context before the killzone opens, wait for a liquidity sweep, then a CHoCH on 5m or 15m; enter; stop beyond the sweep or the swing leg; target a real level at 1.5R or more; out the same day. Find the mix of Nexus features that makes this trade go our way, grade it A+ and A, keep it simple enough to follow and for the system to detect. Everything below is answered before the first run; every run is logged in 0.5 with what it mixed.
+
+**The questions a professional asks, and the answers we test**
+
+| # | Question | Our answer (what the code does) |
+|---|---|---|
+| Q1 | What is a killzone for? | Where the day's liquidity is taken and the move expands. London often makes the high or low of the day by taking the Asia range; NY AM continues London or reverses it; NY PM continues the day or retraces it (the ICT transcript). Measured first as facts (step 1 below), not assumed. |
+| Q2 | What is the context before the killzone opens? | Read at the killzone's first minute, only from what was known: the Weekly and Daily swing bias (context, never a blocker); the 4H and 1H swing and internal bias (the trader's core); the 1H and 15m EMA channel; where price sits in the 4H leg (premium above its 0.5, discount below) and whether it is inside a 4H or 1H order block or FVG (a point of interest); the retracement state (1H internal against the 1H swing = retracing, with it = continuing); which liquidity was already taken today (Asia high or low, the previous killzone's high or low, PDH or PDL, P4H high or low, EQH or EQL); how the previous killzone behaved (expanded up, expanded down, or ranged) and the previous day's session levels. |
+| Q3 | What is the trigger? | Inside the killzone a candle wicks beyond a liquidity level of Q2 (Asia, previous killzone, PDH or PDL, P4H, EQH or EQL, a 1H swing) and closes back inside: the sweep. Then, within 12 candles of the trigger timeframe, a CHoCH on 5m or 15m the other way. Entry at the CHoCH close. Nothing else is a trigger (no forced trades). |
+| Q4 | Which direction? | The CHoCH's. Aligned when the 4H and 1H swing agree with it, partly aligned when one does, counter when none. Alignment grades the trade, it does not forbid it (the trader: not aligned means a smaller target, not no trade). |
+| Q5 | Where is the stop? | Two models, both at a level price should not come back to: beyond the sweep's extreme (the liquidity taken), or beyond the 15m swing leg the CHoCH broke from; plus 0.1 ATR(14) of the trigger timeframe. Never a fixed distance. |
+| Q6 | Where is the target? | The nearest real level in the trade's direction at 1.5R or more: the opposite session level, PDH or PDL, P4H high or low, a 1H or 4H swing point, EQH or EQL, the 0.5 of the 4H leg, an S/R channel edge. It must be reachable within the day: at most 1 ATR(14) of the Daily from the entry. No such level, no trade. |
+| Q7 | How long can a trade run? | The same day only: if neither stop nor target is touched by 17:00 New York (the end of the trading day), it closes at that price. Day trading, not swing trading. |
+| Q8 | RSI, volume, S/R, Liquidity Swings? | Optional features: kept only if the discovery shows they add (Q10). |
+| Q9 | What about fees? | Taker 0.05% a side, counted in R. A stop so tight that the fee is a large part of 1R loses on its own; the discovery measures it instead of guessing a minimum. |
+| Q10 | How is a mix found without fooling ourselves? | See the method. |
+| Q11 | What is A+ and A? | A+: the validated mix with the highest average R after fees; A: the next validated mixes. A mix is valid only if it passes the validation below. |
+| Q12 | The forming position? | Later (8.8): the same code on the forming candle shows the setup before its CHoCH candle closes. Not part of the discovery. |
+
+**The method (decided now, before any run)**
+
+1. *Killzone facts.* For every killzone of every day, 15 coins, 2022-07-01 to 2026-07-01: its range against the previous killzone and the Asia range, which liquidity it took first, whether it expanded or reversed against the previous killzone, how the hour before it and the hour after it moved, and how the 4H and 1H bias changed through it. Written down as facts (0.5), each with its count.
+2. *The setup table.* Every sweep then CHoCH (Q3) in a killzone, with every context feature of Q2 at the killzone's open and at the trade, the trade under both stop models, the target of Q6, the exit of Q7, the result in R after fees. Saved (`cockpit/data/lab/setups.json`) so the discovery loops over it without recomputing Nexus.
+3. *Discovery on the first half only* (2022-07-01 to 2024-07-01): every single feature value, every pair and every triple of the Q2 features, per killzone and trigger timeframe and stop model. A mix is a candidate when, in the discovery half, it has at least 60 trades, an average R after fees of at least +0.15, positive in both discovery years and both coin groups. Candidates are ranked by average R; at most the 10 best simple ones (fewest features first at equal R) go on. Every mix tried is counted.
+4. *Validation once on the second half* (2024-07-01 to 2026-07-01), never seen by step 3: a candidate is validated when its average R after fees is at least +0.10 in each of the two validation years and both coin groups, and its pass rate on the Kraken rules (+10% before -6%, the 1R day stop, 1% risk) is at least 50% on the validation trades.
+5. *Grades.* The validated mixes become A+ and A (Q11), written as plain rules a trader can follow.
+6. *Forward test.* A+ and A run live on paper with the same code before the evaluation.
+7. *Iterate.* If nothing validates, the facts of step 1 and the failures of step 4 suggest the next mix families; each iteration is written here first, then run, then logged. The validation half is used for one decision per iteration and every iteration is counted, so the record shows how many tries a winner needed.
