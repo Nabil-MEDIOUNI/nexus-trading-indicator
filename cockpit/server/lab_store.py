@@ -14,6 +14,7 @@ A trade:
   tags          the quick answers picked, a list of short strings
   dialog        the conversation: [{id, from: "trader" or "claude", text, at, edited?}]; the trader's first message is the why
   submitted, submittedAt   the review is done only when submitted
+  drawings      the trader's drawings on this trade (lines, boxes, fibs), kept with it
   entryChart    the chart at the entry (NexusChart.snapshot plus the table), stored once, what Claude reads
   rules         for a rules setup: what the rules saw (set, killzone, level, target name, planned R, outcome); read only
   createdAt, updatedAt, deletedAt
@@ -197,12 +198,18 @@ def _check_dialog(dialog):
                 "text": _text(m.get("text", ""), 8000),
                 "at": m.get("at") if _num(m.get("at")) else _now(),
                 **({"edited": True} if m.get("edited") else {}),
+                **(
+                    {"quick": [_text(x, 80) for x in m["quick"][:6]]}
+                    if isinstance(m.get("quick"), list)
+                    else {}
+                ),
             }
         )
     return out
 
 
 EDITABLE = (
+    "drawings",
     "name",
     "grade",
     "tags",
@@ -246,6 +253,10 @@ def _apply(trade, changes):
             t[k] = _check_dialog(v)
         elif k == "submitted":
             t[k] = bool(v)
+        elif k == "drawings":
+            if not isinstance(v, list) or len(v) > 100 or len(json.dumps(v)) > 80000:
+                raise StoreError("drawings must be a list of at most 100")
+            t[k] = v
         elif k == "entryChart":
             if v is not None and (
                 not isinstance(v, dict) or len(json.dumps(v)) > 40000
@@ -309,14 +320,18 @@ def create(lab_dir, body):
         "submitted": False,
         "submittedAt": None,
         "entryChart": None,
+        "drawings": [],
         "rules": None,
         "createdAt": t,
         "updatedAt": t,
         "deletedAt": None,
     }
     _check_position(trade)
-    if "name" in body or "entryChart" in body:
-        trade = _apply(trade, {k: body[k] for k in ("name", "entryChart") if k in body})
+    extra = {
+        k: body[k] for k in ("name", "entryChart", "drawings", "dialog") if k in body
+    }
+    if extra:
+        trade = _apply(trade, extra)
     with _lock:
         trades = _read(lab_dir) or []
         trades.append(trade)

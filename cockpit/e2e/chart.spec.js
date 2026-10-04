@@ -550,6 +550,49 @@ test.describe("the drawing tools", () => {
     expect(await page.evaluate(() => ChartView.tools.list[0].points[3].t)).toBeGreaterThan(g.t);
   });
 
+  test("a position at the last candle widens when its right edge is dragged at the entry line (it never snaps back)", async ({ page }) => {
+    // 2026-10-04: "the moment I try to adjust it, it shrinks all of a sudden": the edge sits right of the last candle, the magnet
+    // took the last candle for any time after it and snapped the edge onto it when the pointer was near the entry (its close)
+    await openChart(page);
+    await page.evaluate(() => ChartView.chart.chart.timeScale().applyOptions({ rightOffset: 60 })); // room on the right, as in a replay
+    await page.waitForTimeout(200);
+    const b = await bar(page, -1), p0 = await at(page, b.time, b.close);
+    await page.locator('#dtBar [data-tool="long"]').click(); await page.mouse.click(p0.x, p0.y);
+    await page.waitForFunction(() => ChartView.tools.list.length === 1);
+    const g = await page.evaluate(() => { const c = ChartView.chart, d = ChartView.tools.list[0], r = document.getElementById("cvChart").getBoundingClientRect(); return { x: r.left + c.xOf(d.points[3].t), y: r.top + c.series.priceToCoordinate(d.points[0].p) + 2, t: d.points[3].t }; });
+    await page.mouse.move(g.x, g.y);
+    await page.mouse.down();
+    const widths = [];
+    for (let k = 1; k <= 6; k++) { await page.mouse.move(g.x + k * 8, g.y); widths.push(await page.evaluate(() => ChartView.tools.list[0].points[3].t)); }
+    await page.mouse.up();
+    for (const w of widths) expect(w).toBeGreaterThanOrEqual(g.t); // never narrower than where it started
+    expect(widths[widths.length - 1]).toBeGreaterThan(g.t);
+  });
+
+  test("a new position is sized for the timeframe it is drawn on: one ATR(14) of risk, 1.5R target", async ({ page }) => {
+    // 2026-10-04: "a 1.5 R:R of 4H is way bigger than 1.5 R:R of a 5min": the stop was 1 % of price on every timeframe
+    await openChart(page);
+    const risks = {};
+    for (const tf of ["15m", "4h"]) {
+      await page.locator(`#cvTfs [data-tf="${tf}"]`).click();
+      await page.waitForFunction((tf) => ChartView.chart.state.ready === "ALGO|" + tf, tf);
+      await page.evaluate(() => ChartView.tools.clear());
+      const b = await bar(page, -20), p0 = await at(page, b.time, b.close);
+      await page.locator('#dtBar [data-tool="long"]').click(); await page.mouse.click(p0.x, p0.y);
+      await page.waitForFunction(() => ChartView.tools.list.some((d) => d.tool === "long"));
+      const got = await page.evaluate((t) => {
+        const d = ChartView.tools.list.find((x) => x.tool === "long"), bars = ChartView.chart.bars, i = bars.findIndex((x) => x.time === d.points[0].t);
+        const tr = (k) => Math.max(bars[k].high - bars[k].low, Math.abs(bars[k].high - bars[k - 1].close), Math.abs(bars[k].low - bars[k - 1].close));
+        let atr = 0; for (let k = i - 13; k <= i; k++) atr += tr(k) / 14;
+        return { risk: d.points[0].p - d.points[1].p, reward: d.points[2].p - d.points[0].p, atr };
+      });
+      expect(got.risk, tf).toBeCloseTo(got.atr, 8);
+      expect(got.reward / got.risk, tf).toBeCloseTo(1.5, 8);
+      risks[tf] = got.risk;
+    }
+    expect(risks["4h"]).toBeGreaterThan(risks["15m"] * 2);
+  });
+
   test("a fib retracement has the trader's levels", async ({ page }) => {
     await openChart(page);
     const b0 = await bar(page, -40), b1 = await bar(page, -15);
@@ -769,98 +812,5 @@ test.describe("replay you can steer (the trader, 2026-10-04)", () => {
     const ctx = await page.evaluate(() => Object.fromEntries(Object.entries(ChartView.chart.state.ctx).map(([k, l]) => [k, l.length ? l[l.length - 1].time : null])));
     expect(Object.values(ctx).some((t) => t !== null)).toBe(true);
     for (const [k, t] of Object.entries(ctx)) if (t !== null) expect(t, k).toBeLessThanOrEqual(until);
-  });
-});
-
-test.describe("the review page: the trader corrects the trade and teaches the system", () => {
-  test.use({ serverEnv: { NEXUS_CLAUDE_CMD: path.join(__dirname, "fake-claude.py") } });
-  test("drag the position, send what is wrong, Claude answers, reset starts the setup over; the trader's drawings stay untouched", async ({ page, app }) => {
-    const AT = ASOF - 4 * 3600000 - ((ASOF - 4 * 3600000) % 900000);
-    const setup = { id: `sweep|ALGO|15m|${AT}`, set: "sweep", setTitle: "Sweep", coin: "ALGO", kz: "London", trigTf: "15m", t: AT, side: 1, entry: 0.0968, stop: 0.0955, target: 0.0990, targetName: "PDH", plannedR: 1.7, outcome: { R: 1.6, exit: "target", mins: 60 }, level: "Asia low", levelKind: "Asia", sweepAt: AT - 1800000, ctx: { w: "with", d: "with", h4: "with", h1: "against", i4: "with", i1: "against", align: 1, ema1h: "with", ema15: "with", zone4h: "discount", poi: "none", prevKz: "against", hourBefore: "flat", firstTaken: "Asia low", stopPct: "0.6-1" } };
-    fs.mkdirSync(path.join(app.dir, "lab"), { recursive: true });
-    fs.writeFileSync(path.join(app.dir, "lab", "review-sample.json"), JSON.stringify({ madeAt: "test", setups: [setup] }));
-    await page.goto("/review.html");
-    await expect(page.locator("#rvPos")).toContainText("The rules' position", { timeout: 20000 });
-    // the chart's own position, dragged: a farther target for the buy
-    const frame = page.frames().find((f) => f.url().includes("review=1"));
-    const box = await page.locator("#rvFrame").boundingBox();
-    const h = await frame.evaluate(() => { const c = ChartView.chart, d = ChartView.tools.list.find((x) => x.tool === "long"), r = document.getElementById("cvChart").getBoundingClientRect(); return { x: r.left + c.xOf(d.points[2].t), y: r.top + c.series.priceToCoordinate(d.points[2].p) }; });
-    await page.mouse.move(box.x + h.x, box.y + h.y); await page.mouse.down(); await page.mouse.move(box.x + h.x, box.y + h.y - 30, { steps: 6 }); await page.mouse.up();
-    await expect(page.locator("#rvPos")).toContainText("Your position");
-    // the call, then teaching
-    await page.getByRole("button", { name: "Skip it" }).click();
-    await page.getByRole("button", { name: "Not real liquidity" }).click(); // the reasons show for a skip
-    await page.locator("#rvMsg").fill("The real liquidity was the Asia low, not this swing.");
-    // Claude phrases the notes: a suggestion, the trader's text kept unless they use it
-    await page.getByRole("button", { name: "Help me phrase it" }).click();
-    await expect(page.locator("#rvPhrase")).toContainText("What I understood", { timeout: 20000 });
-    await page.getByRole("button", { name: "Keep mine" }).click();
-    await expect(page.locator("#rvMsg")).toHaveValue("The real liquidity was the Asia low, not this swing.");
-    await page.getByRole("button", { name: "Help me phrase it" }).click();
-    await page.getByRole("button", { name: "Use this" }).click();
-    await expect(page.locator("#rvMsg")).toHaveValue(/What I understood/);
-    await page.locator("#rvMsg").fill("The real liquidity was the Asia low, not this swing.");
-    // the conversation: its own reply box; the chart as the trader sees it goes with the message
-    await page.locator("#rvAsk").fill("The real liquidity was the Asia low, not this swing.");
-    await page.getByRole("button", { name: "Send", exact: true }).click();
-    await expect(page.locator("#rvConv")).toContainText("you moved the position", { timeout: 20000 });
-    await expect(page.locator("#rvConv")).toContainText("The chart: seen with the table and the position");
-    await expect(page.locator("#rvAsk")).toHaveValue("");
-    // agree on Claude's conclusion: kept with the review
-    await page.getByRole("button", { name: "Agree on this" }).click();
-    await expect(page.locator("#rvConcl")).toContainText("skip when the sweep is not the Asia low");
-    await expect.poll(() => page.evaluate(() => fetch("/api/lab/review").then((r) => r.json()).then((d) => Object.values(d.labels)[0].conclusion))).toBe("skip when the sweep is not the Asia low");
-    await expect(page.locator("#rvConv")).toContainText("the sweep must take the Asia low");
-    const saved = await page.evaluate(() => fetch("/api/lab/review").then((r) => r.json()).then((d) => Object.values(d.labels)[0]));
-    expect(saved.position.target).toBeGreaterThan(0.0990);
-    expect(saved.dialog.length).toBe(2);
-    const drawings = await page.evaluate(() => fetch("/api/drawings?coin=ALGO").then((r) => r.json()).then((d) => d.drawings));
-    expect(drawings).toEqual([]); // the review's position never reaches the trader's own drawings
-    // done only when submitted (2026-10-04): a draft until then; the chosen answer clicked again clears it; a change after a
-    // submit asks for a new one; there is no "Start over"
-    await expect(page.getByRole("button", { name: "Start over" })).toHaveCount(0);
-    await expect(page.locator("#rvCount")).toContainText("0 of 1 submitted");
-    await page.getByRole("button", { name: "Submit review" }).click();
-    await expect(page.getByRole("button", { name: "Submitted" })).toBeDisabled();
-    await expect(page.locator("#rvCount")).toContainText("1 of 1 submitted");
-    expect(await page.evaluate(() => fetch("/api/lab/review").then((r) => r.json()).then((d) => Object.values(d.labels)[0].submitted))).toBe(true);
-    await page.getByRole("button", { name: "Skip it" }).click(); // clicked again: cleared, the setup is open again
-    await expect(page.getByRole("button", { name: "Skip it" })).toHaveAttribute("aria-pressed", "false");
-    await expect(page.getByRole("button", { name: "Submit review" })).toBeDisabled(); // take or skip first
-    await expect(page.locator("#rvCount")).toContainText("0 of 1 submitted");
-    await expect(page.locator("#rvConv")).toContainText("the sweep must take the Asia low"); // the conversation stays
-  });
-  test("only a submitted answer is counted, and Previous and Next walk every setup in order whatever the list shows", async ({ page, app }) => {
-    // 2026-10-04: an empty label (left by starting over) counted as answered, and on "Setup 2 of 144" Previous said "This is the
-    // first one" because the list hid the answered first setup
-    const AT = ASOF - 4 * 3600000 - ((ASOF - 4 * 3600000) % 900000);
-    const one = (k) => ({ id: `sweep|ALGO|15m|${AT - k * 900000}`, set: "sweep", coin: "ALGO", kz: "London", trigTf: "15m", t: AT - k * 900000, side: 1, entry: 0.0968, stop: 0.0955, target: 0.0990, targetName: "PDH", plannedR: 1.7, outcome: { R: 1.6, exit: "target", mins: 60 }, level: "Asia low", levelKind: "Asia", ctx: {} });
-    fs.mkdirSync(path.join(app.dir, "lab"), { recursive: true });
-    fs.writeFileSync(path.join(app.dir, "lab", "review-sample.json"), JSON.stringify({ madeAt: "test", setups: [one(2), one(1)] }));
-    fs.writeFileSync(path.join(app.dir, "lab", "labels.json"), JSON.stringify({ [one(1).id]: { mine: null, decision: "take", reason: "", notes: "", submitted: true, at: 1 }, [one(2).id]: { mine: null, decision: "skip", reason: "", notes: "", at: 1 } }));
-    await page.goto("/review.html");
-    await expect(page.locator("#rvCount")).toContainText("1 of 2 submitted");
-    await expect(page.locator(".rv-step")).toContainText("Setup 1 of 2"); // the draft is still to do, so it opens first
-    await page.getByRole("button", { name: "Next setup" }).click();
-    await expect(page.locator(".rv-step")).toContainText("Setup 2 of 2"); // the answered one, though the list hides it
-    await page.getByRole("button", { name: "Previous" }).click();
-    await expect(page.locator(".rv-step")).toContainText("Setup 1 of 2");
-  });
-  test("the review page never scrolls as a whole: the list, the panel and the chart scroll inside their columns", async ({ page, app }) => {
-    // 2026-10-04: a hidden label in the panel (position absolute, no positioned parent) made the page 1785 px tall in 745
-    const AT = ASOF - 4 * 3600000 - ((ASOF - 4 * 3600000) % 900000);
-    const one = (k) => ({ id: `sweep|ALGO|15m|${AT - k * 900000}`, set: "sweep", coin: "ALGO", kz: "London", trigTf: "15m", t: AT - k * 900000, side: 1, entry: 0.0968, stop: 0.0955, target: 0.0990, targetName: "PDH", plannedR: 1.7, outcome: { R: 1.6, exit: "target", mins: 60 }, level: "Asia low", levelKind: "Asia", ctx: {} });
-    fs.mkdirSync(path.join(app.dir, "lab"), { recursive: true });
-    fs.writeFileSync(path.join(app.dir, "lab", "review-sample.json"), JSON.stringify({ madeAt: "test", setups: Array.from({ length: 30 }, (_, k) => one(k + 1)) }));
-    const long = "The 15m drew a CHoCH and most of the bias agreed, but the 1H and 4H had just made a low and took a real level below. ".repeat(4);
-    fs.writeFileSync(path.join(app.dir, "lab", "labels.json"), JSON.stringify({ [one(1).id]: { mine: null, decision: "skip", reason: "", notes: long, at: 1, dialog: [1, 2, 3, 4].map((k) => ({ from: k % 2 ? "trader" : "claude", text: long, at: k })) } })); // a long conversation: the panel is taller than the window
-    for (const [w, h] of [[1600, 745], [1280, 650]]) {
-      await page.setViewportSize({ width: w, height: h });
-      await page.goto("/review.html");
-      await expect(page.locator("#rvAsk")).toBeAttached({ timeout: 20000 });
-      const m = await page.evaluate(() => ({ doc: document.scrollingElement.scrollHeight, inner: innerHeight, wide: document.scrollingElement.scrollWidth > innerWidth }));
-      expect(m.doc, `${w}x${h}`).toBeLessThanOrEqual(m.inner);
-      expect(m.wide).toBe(false);
-    }
   });
 });

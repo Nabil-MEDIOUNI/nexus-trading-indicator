@@ -45,6 +45,7 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
 import candle_store
 import kraken_history
+import lab_claude
 import lab_store
 import market_map
 import http_utils
@@ -346,36 +347,14 @@ def save_journal(entries):
     os.replace(tmp, JOURNAL_FILE)
 
 
-# ---- the temporary review page (web/review.html, docs/cockpit.md 0.10): the trader checks the backtested setups on the chart
-# and teaches the rules: is this my setup, and would I take it. The sample comes from tools/review-sample.js; the labels are the
-# trader's own and are kept beside it.
+# ---- the Lab (docs/cockpit.md D45): every trade the trader reviews, the rules' setups and the trader's own (server/lab_store.py),
+# and the conversation with Claude about each one (server/lab_claude.py builds what Claude reads).
 LAB_DIR = os.path.join(JOURNAL_DIR, "lab")
-LABELS_FILE = os.path.join(LAB_DIR, "labels.json")
-LABEL_FIELDS = {
-    "mine": (bool, type(None)),
-    "decision": (str, type(None)),
-    "reason": str,
-    "notes": str,
-    # the trader submitted the review: only then is the setup done (2026-10-04)
-    "submitted": (bool, type(None)),
-    # what the trader and Claude agreed on in the conversation (2026-10-04)
-    "conclusion": str,
-}
-
-
 CLAUDE_CMD = os.environ.get("NEXUS_CLAUDE_CMD", "claude")  # tests set a stand-in
-CLAUDE_MODEL = "claude-opus-5-5"  # the review's Claude: Opus 5.5, named, never the CLI's default (the trader, 2026-10-04)
-TEACH_RULES = """The setups come from the Nexus Cockpit's killzone lab (docs/cockpit.md 0.10). How the code finds a setup today:
-- Killzones London 02:00 to 05:00, New York AM 09:30 to 11:00, New York PM 13:30 to 16:00 (New York time).
-- Sweep then change of character: a candle wicks beyond a liquidity level (Asia, a previous killzone or session high or low,
-  the previous day or 4H candle high or low, equal highs or lows, a 1H or 4H swing point) and closes back inside; within 12
-  candles of the trigger timeframe (5m or 15m) an internal change of character (CHoCH, pivot length 1) the other way. Entry at
-  its close.
-- Break and continue: a candle opens on one side of such a level and closes beyond it; entry at that close, the break's way.
-- Stop: beyond the sweep's extreme (or beyond the break candle) plus 0.1 ATR of the trigger timeframe.
-- Target: the nearest Nexus level in the trade's direction at least 1.5R away and within one Daily ATR; none means no trade.
-- Exit: the stop or the target touched (the stop first when one candle touches both), or the end of the New York day.
-- Fees: 0.05% each side, in R. The trader trades a prop account: 1% risk a trade, at least 1.5R, day trades only."""
+CLAUDE_MODEL = "claude-opus-5-5"  # the Lab's Claude: Opus 5.5, named, never the CLI's default (the trader, 2026-10-04)
+CLAUDE_EFFORT = (
+    "high"  # it observes and speaks with high effort (the trader, 2026-10-04)
+)
 
 
 def ask_claude(prompt):
@@ -389,12 +368,20 @@ def ask_claude(prompt):
                     shutil.which(CLAUDE_CMD) or CLAUDE_CMD
                 ]  # on Windows claude is an npm .cmd shim: the full path
             )
-            + ["-p", "--model", CLAUDE_MODEL, "--output-format", "text"],
+            + [
+                "-p",
+                "--model",
+                CLAUDE_MODEL,
+                "--effort",
+                CLAUDE_EFFORT,
+                "--output-format",
+                "text",
+            ],
             input=prompt,
             capture_output=True,
             text=True,
             encoding="utf-8",
-            timeout=240,
+            timeout=300,
             cwd=LAB_DIR,
         )
     except (OSError, subprocess.SubprocessError) as e:
@@ -411,161 +398,6 @@ def ask_claude(prompt):
     return text
 
 
-def position_result(setup_id):
-    """The trader's own position of one setup on the Kraken history (tools/review-positions.js --id), or None."""
-    tool = os.path.join(
-        os.path.dirname(os.path.abspath(__file__)), "..", "tools", "review-positions.js"
-    )
-    try:
-        r = subprocess.run(
-            ["node", "--no-warnings", tool, "--id", setup_id],
-            env=dict(os.environ, NEXUS_LAB_DIR=LAB_DIR),
-            capture_output=True,
-            text=True,
-            timeout=120,
-        )
-        return (
-            json.loads(r.stdout)
-            if r.returncode == 0 and r.stdout.strip() not in ("", "null")
-            else None
-        )
-    except (OSError, subprocess.SubprocessError, ValueError):
-        return None
-
-
-def phrase(body):
-    """The trader's own notes on a setup, phrased clearly by Claude for the trader to use or not. Nothing is saved."""
-    notes = body.get("notes") if isinstance(body, dict) else None
-    if not isinstance(notes, str) or not notes.strip() or len(notes) > 4000:
-        raise HttpError(
-            400, "bad_request", "Write your notes first (at most 4000 characters)."
-        )
-    setup = {s["id"]: s for s in load_review()["setups"]}.get(body.get("id"))
-    if not setup:
-        raise HttpError(400, "bad_request", "Unknown setup.")
-    decision = (
-        body.get("decision")
-        if body.get("decision") in ("take", "skip")
-        else "not decided yet"
-    )
-    kind = (
-        "message to their research assistant"
-        if body.get("kind") == "message"
-        else "notes on what they see and how it feels"
-    )
-    prompt = f"""A day trader is reviewing a setup on a chart and wrote quick {kind}. Rewrite it clearly in the trader's own voice
-(first person), plain English, short sentences, no em dashes, at most 120 words; a question stays a question.
-Keep every point the trader made and its meaning; add no new observation, no advice, no judgement; keep their trading terms
-(CHoCH, BOS, FVG, sweep, liquidity, killzone, HH, HL, LH, LL). Answer with the rewritten text only.
-
-THE SETUP (for the terms; times in UTC milliseconds)
-{json.dumps(setup)}
-THE TRADER'S CALL: {decision}
-
-THE TRADER'S TEXT
-{notes.strip()}"""
-    return {"text": ask_claude(prompt)}
-
-
-def teach(body):
-    """The trader corrects one setup and says what is wrong; Claude answers what it understood and which rule it would change."""
-    message = body.get("message") if isinstance(body, dict) else None
-    if not isinstance(message, str) or not message.strip() or len(message) > 4000:
-        raise HttpError(
-            400, "bad_request", "Write what is wrong (at most 4000 characters)."
-        )
-    setup = {s["id"]: s for s in load_review()["setups"]}.get(body.get("id"))
-    if not setup:
-        raise HttpError(400, "bad_request", "Unknown setup.")
-    chart = body.get("chart")
-    if chart is not None and (
-        not isinstance(chart, dict) or len(json.dumps(chart)) > 40000
-    ):
-        raise HttpError(400, "bad_request", "chart must be the chart's snapshot.")
-    label = save_label(body)
-    mine = position_result(body["id"]) if label.get("position") else None
-    dialog = (read_json_file(LABELS_FILE, {}).get(body["id"]) or {}).get("dialog", [])
-    history = (
-        "\n".join(f"{m['from'].upper()}: {m['text']}" for m in dialog[-16:])
-        or "(none yet)"
-    )
-    first = not dialog
-    how = (
-        """Answer in plain English for the trader, at most 170 words, no em dashes, no tables, three short parts with these headings:
-What I understood:
-The rule I would change: (one concrete rule the code can test, naming the definition it replaces)
-My question: (one question if something is unclear, else "None")."""
-        if first
-        else """This is a conversation. Answer what the trader just said or asked, in plain English, at most 150 words, no em dashes, no
-tables, no fixed headings. Check every claim about the chart against THE CHART below (the drawings, the Nexus table, swings,
-breaks, levels, FVGs, liquidity levels, RSI, volume, candles): when the trader is right say so; when the chart says otherwise,
-correct them with the numbers. When you and the trader agree, end with one line starting "Conclusion:" that states the agreed
-point as a testable rule or observation."""
-    )
-    prompt = f"""You are the research assistant of a day trader's Nexus Cockpit. The trader is teaching you how they really trade by
-reviewing setups the backtest took. Together you look for what makes a setup good or bad, to find the edge.
-
-{TEACH_RULES}
-
-THE SETUP (times in UTC milliseconds, prices in USD)
-{json.dumps(setup)}
-
-THE TRADER'S ANSWERS
-Would I take it: {label.get("decision") or "not decided yet"}. Reasons ticked: {label.get("reason") or "-"}.
-Notes: {label.get("notes") or "-"}
-The trader's own position (dragged on the chart): {json.dumps(label.get("position"))}
-How the trader's position would have done on the Kraken history: {json.dumps(mine)}
-
-THE CHART AS THE TRADER SEES IT NOW (the replay moment; nothing after it is shown; times UTC; the trader's drawings included)
-{json.dumps(chart) if chart else "(not sent)"}
-
-THE CONVERSATION ON THIS SETUP SO FAR
-{history}
-
-THE TRADER NOW SAYS
-{message.strip()}
-
-{how}"""
-    reply = ask_claude(prompt)
-    now = int(time.time() * 1000)
-    labels = read_json_file(LABELS_FILE, {})
-    entry = labels.setdefault(body["id"], label)
-    entry["dialog"] = entry.get("dialog", []) + [
-        {"from": "trader", "text": message.strip(), "at": now},
-        {"from": "claude", "text": reply, "at": now},
-    ]
-    tmp = LABELS_FILE + ".tmp"
-    with open(tmp, "w", encoding="utf-8") as f:
-        json.dump(labels, f, indent=1)
-    os.replace(tmp, LABELS_FILE)
-    return {"reply": reply, "dialog": entry["dialog"], "mine": mine}
-
-
-def backtest_positions():
-    """Run cockpit/tools/review-positions.js: the trader's dragged positions on the Kraken history, against the rules' trades."""
-    tool = os.path.join(
-        os.path.dirname(os.path.abspath(__file__)), "..", "tools", "review-positions.js"
-    )
-    env = dict(os.environ, NEXUS_LAB_DIR=LAB_DIR)
-    try:
-        subprocess.run(
-            ["node", "--no-warnings", tool],
-            env=env,
-            timeout=180,
-            check=True,
-            capture_output=True,
-        )
-    except (OSError, subprocess.SubprocessError) as e:
-        raise HttpError(
-            500,
-            "backtest_failed",
-            f"The backtest of your positions did not run: {str(e)[:160]}",
-        ) from None
-    return read_json_file(
-        os.path.join(LAB_DIR, "review-positions.json"), {"summary": {}, "rows": []}
-    )
-
-
 def lab_call(fn, *args):
     """A Lab store call; its refusals become 400 (404 for a trade that does not exist), in the trader's words."""
     try:
@@ -576,74 +408,65 @@ def lab_call(fn, *args):
         ) from None
 
 
-def load_review():
-    sample = read_json_file(os.path.join(LAB_DIR, "review-sample.json"), {"setups": []})
-    return {
-        "setups": sample.get("setups", []),
-        "madeAt": sample.get("madeAt"),
-        "labels": read_json_file(LABELS_FILE, {}),
-    }
+def phrase(body):
+    """Any text the trader writes about a trade (the first message, a reply), phrased clearly by Claude for the trader to use or
+    not. Nothing is saved."""
+    text = body.get("text") if isinstance(body, dict) else None
+    if not isinstance(text, str) or not text.strip() or len(text) > 4000:
+        raise HttpError(
+            400, "bad_request", "Write a few words first (at most 4000 characters)."
+        )
+    trade = lab_call(lab_store.get, body.get("id"))
+    head = {k: trade.get(k) for k in ("coin", "tf", "side", "name", "grade")}
+    prompt = f"""A day trader is reviewing a trade in the Lab and wrote this quickly. Rewrite it clearly in the trader's own voice
+(first person), plain English, short sentences, no em dashes, at most 120 words; a question stays a question. Keep every point
+and its meaning; add nothing, no advice, no judgement; keep their trading terms (CHoCH, BOS, FVG, sweep, liquidity, killzone,
+HH, HL, LH, LL, S/R). Answer with the rewritten text only.
+
+THE TRADE (for the terms): {json.dumps(head)}
+
+THE TRADER'S TEXT
+{text.strip()}"""
+    return {"text": ask_claude(prompt)}
 
 
-def save_label(body):
-    if (
-        not isinstance(body, dict)
-        or not isinstance(body.get("id"), str)
-        or not body["id"]
-        or len(body["id"]) > 120
+def ask_about_trade(body):
+    """The trader's message (if any) goes into the trade's conversation, then Claude answers from the trade, the entry read, the
+    chart at the entry, the chart now and the conversation as it stands (edited and deleted messages as the trader left them)."""
+    if not isinstance(body, dict):
+        raise HttpError(400, "bad_request", "Send the trade's id.")
+    message = body.get("message")
+    chart = body.get("chart")
+    if message is not None and (not isinstance(message, str) or len(message) > 8000):
+        raise HttpError(
+            400, "bad_request", "The message is longer than 8000 characters."
+        )
+    if chart is not None and (
+        not isinstance(chart, dict) or len(json.dumps(chart)) > 60000
     ):
-        raise HttpError(400, "bad_request", "id must be the setup's id.")
-    label = {}
-    for k, kinds in LABEL_FIELDS.items():
-        v = body.get(k, "" if kinds is str else None)
-        if not isinstance(v, kinds):
-            raise HttpError(400, "bad_request", f"{k} has the wrong type.")
-        if isinstance(v, str) and len(v) > 2000:
-            raise HttpError(400, "bad_request", f"{k} is too long.")
-        label[k] = v
-    if label["decision"] not in (None, "take", "skip"):
-        raise HttpError(400, "bad_request", "decision must be take or skip.")
-    if label["submitted"] and not label["decision"]:
-        raise HttpError(400, "bad_request", "Say take it or skip it before you submit.")
-    # the trader's own position, dragged on the chart: where the trade should have been
-    pos = body.get("position")
-    if pos is not None:
-        nums = ("entryTime", "entry", "stop", "target")
-        if (
-            not isinstance(pos, dict)
-            or pos.get("side") not in (1, -1)
-            or not all(
-                isinstance(pos.get(k), (int, float))
-                and not isinstance(pos.get(k), bool)
-                for k in nums
-            )
-        ):
-            raise HttpError(
-                400,
-                "bad_request",
-                "position needs side 1 or -1, entryTime, entry, stop and target.",
-            )
-        s, e = pos["side"], pos["entry"]
-        if not ((pos["stop"] - e) * s < 0 < (pos["target"] - e) * s):
-            raise HttpError(
-                400,
-                "bad_request",
-                "the stop must be on the loss side and the target on the profit side.",
-            )
-        label["position"] = {"side": s, **{k: pos[k] for k in nums}}
-    label["at"] = int(time.time() * 1000)
-    os.makedirs(LAB_DIR, exist_ok=True)
-    labels = read_json_file(LABELS_FILE, {})
-    if "dialog" in (labels.get(body["id"]) or {}):
-        label["dialog"] = labels[body["id"]][
-            "dialog"
-        ]  # the conversation with Claude stays
-    labels[body["id"]] = label
-    tmp = LABELS_FILE + ".tmp"
-    with open(tmp, "w", encoding="utf-8") as f:
-        json.dump(labels, f, indent=1)
-    os.replace(tmp, LABELS_FILE)
-    return label
+        raise HttpError(400, "bad_request", "chart must be the chart's snapshot.")
+    trade = lab_call(lab_store.get, body.get("id"))
+    dialog = list(trade.get("dialog") or [])
+    now = int(time.time() * 1000)
+    if message and message.strip():
+        dialog.append(
+            {"id": f"t{now}", "from": "trader", "text": message.strip(), "at": now}
+        )
+        trade = lab_call(lab_store.update, trade["id"], {"dialog": dialog})
+    if not any(m["from"] == "trader" for m in dialog):
+        raise HttpError(400, "bad_request", "Write what you see first.")
+    first = not any(m["from"] == "claude" for m in dialog)
+    reply = ask_claude(lab_claude.prompt(trade, chart, first))
+    answer = {
+        "id": f"c{int(time.time() * 1000)}",
+        "from": "claude",
+        "text": reply,
+        "at": int(time.time() * 1000),
+    }
+    quick = lab_claude.quick_answers(reply)
+    if quick:
+        answer["quick"] = quick
+    return lab_call(lab_store.update, trade["id"], {"dialog": dialog + [answer]})
 
 
 EDITABLE_TEXT = [
@@ -1080,8 +903,6 @@ class AppHandler(BaseHTTPRequestHandler):
                 )
                 return
             self._json(200, {"entries": entries})
-        elif parsed.path == "/api/lab/review":
-            self._json(200, load_review())
         elif parsed.path == "/api/lab/trades":
             self._json(200, {"trades": lab_call(lab_store.load)})
         elif parsed.path == "/api/tradingview/drawings":
@@ -1094,6 +915,12 @@ class AppHandler(BaseHTTPRequestHandler):
             self.serve_screenshot(parsed.path)
         elif parsed.path.startswith("/api/"):
             self._json(404, {"error": "not found", "code": "not_found"})
+        elif parsed.path == "/lab" or parsed.path.startswith("/lab/"):
+            # the Lab's own addresses (/lab, /lab/<trade id>, /lab/new): the app, which routes by its path (D45)
+            self.serve_static("/index.html")
+        elif parsed.path == "/review.html":
+            # the temporary review page became the Lab
+            self._send(302, {"Location": "/lab", "Content-Length": "0"})
         else:
             self.serve_static(parsed.path)
 
@@ -1132,12 +959,8 @@ class AppHandler(BaseHTTPRequestHandler):
                 self._json(200, {"trade": lab_call(lab_store.restore, b.get("id"))})
         elif parsed.path == "/api/lab/phrase":
             self._json(200, phrase(self.read_json_body()))
-        elif parsed.path == "/api/lab/teach":
-            self._json(200, teach(self.read_json_body()))
-        elif parsed.path == "/api/lab/backtest-positions":
-            self._json(200, backtest_positions())
-        elif parsed.path == "/api/lab/label":
-            self._json(200, {"ok": True, "label": save_label(self.read_json_body())})
+        elif parsed.path == "/api/lab/trades/ask":
+            self._json(200, {"trade": ask_about_trade(self.read_json_body())})
         elif parsed.path == "/api/tradingview/position":
             self.handle_tv_position()
         elif parsed.path == "/api/tradingview/remove":

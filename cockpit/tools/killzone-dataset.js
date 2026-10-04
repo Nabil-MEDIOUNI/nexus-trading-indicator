@@ -57,7 +57,10 @@ function liquidity(s, prevKz) {
   return out;
 }
 
-function runCoin(db, coin) {
+// mode "sweep" (iteration 1): a wick beyond a level and the close back inside, then a CHoCH the other way; mode "break"
+// (iteration 2): a candle that opened on the near side of a level closes beyond it, the trade goes the break's way at that close,
+// stop "sweep" = beyond the break candle's other extreme, "leg" = beyond the killzone's extreme so far on the other side
+function runCoin(db, coin, mode = "sweep") {
   const bars = B.load(db, coin), run = R.createRun({ coin, bars }), b5 = bars["5m"], b1d = bars["1d"];
   const killzones = [], setups = [];
   let prev = null;
@@ -97,19 +100,32 @@ function runCoin(db, coin) {
         for (let j = j0; j < j1; j++) {
           const c = tb[j];
           if (c.time < busyUntil) continue;
-          const sOpen = run.stateAt(c.time), lv = liquidity(sOpen, prev).filter((l) => (l.side === "high" ? c.high > l.price && c.close < l.price : c.low < l.price && c.close > l.price));
-          if (!lv.length) continue;
-          const sweepSide = lv[0].side, dir = sweepSide === "high" ? -1 : 1;
-          // the CHoCH the other way within 12 trigger candles, still inside the killzone
-          let k = j, ch = null;
-          for (; k < Math.min(j + 13, j1); k++) { const st = run.stateAt(tb[k].time + ms); if (S.trigger(st, trigTf, dir)) { ch = st; break; } }
-          if (!ch) continue;
+          const sOpen = run.stateAt(c.time);
+          let lv, dir, ch, sweepExt, legExt;
+          if (mode === "break") {
+            lv = liquidity(sOpen, prev).filter((l) => (l.side === "high" ? c.open < l.price && c.close > l.price : c.open > l.price && c.close < l.price));
+            if (!lv.length) continue;
+            dir = lv[0].side === "high" ? 1 : -1;
+            ch = run.stateAt(c.time + ms);
+            sweepExt = dir === 1 ? c.low : c.high;
+            const sofar = tb.slice(j0, j + 1);
+            legExt = dir === 1 ? Math.min(...sofar.map((x) => x.low)) : Math.max(...sofar.map((x) => x.high));
+          } else {
+            lv = liquidity(sOpen, prev).filter((l) => (l.side === "high" ? c.high > l.price && c.close < l.price : c.low < l.price && c.close > l.price));
+            if (!lv.length) continue;
+            dir = lv[0].side === "high" ? -1 : 1;
+            // the CHoCH the other way within 12 trigger candles, still inside the killzone
+            let k = j; ch = null;
+            for (; k < Math.min(j + 13, j1); k++) { const st = run.stateAt(tb[k].time + ms); if (S.trigger(st, trigTf, dir)) { ch = st; break; } }
+            if (!ch) continue;
+            const span = tb.slice(j, k + 1);
+            sweepExt = dir === 1 ? Math.min(...span.map((x) => x.low)) : Math.max(...span.map((x) => x.high));
+            const chEv = ch.recent(trigTf, (e) => e.kind === "choch" && e.knownAt === ch.t, ch.t, 1)[0];
+            const legBars = bars["15m"].slice(firstAt(bars["15m"], Math.min(chEv ? chEv.pivotAt : c.time, c.time)), firstAt(bars["15m"], ch.t));
+            legExt = legBars.length ? (dir === 1 ? Math.min(sweepExt, ...legBars.map((x) => x.low)) : Math.max(sweepExt, ...legBars.map((x) => x.high))) : sweepExt;
+          }
           const entry = ch.candle(trigTf).close, atr = ch.atr(trigTf);
           if (!atr) continue;
-          const span = tb.slice(j, k + 1), sweepExt = dir === 1 ? Math.min(...span.map((x) => x.low)) : Math.max(...span.map((x) => x.high));
-          const chEv = ch.recent(trigTf, (e) => e.kind === "choch" && e.knownAt === ch.t, ch.t, 1)[0];
-          const legBars = bars["15m"].slice(firstAt(bars["15m"], Math.min(chEv ? chEv.pivotAt : c.time, c.time)), firstAt(bars["15m"], ch.t));
-          const legExt = legBars.length ? (dir === 1 ? Math.min(sweepExt, ...legBars.map((x) => x.low)) : Math.max(sweepExt, ...legBars.map((x) => x.high))) : sweepExt;
           // the target levels (Q6): Nexus levels, the 4H leg's 0.5, the 1H S/R channel edges; within 1 Daily ATR
           const L4 = leg4h(ch), levels = S.levels(ch).concat(L4 ? [{ price: L4.half, name: "4H 0.5" }] : []);
           const h1 = ch.bars("1h"), srB = h1.list.slice(Math.max(0, h1.n - 400), h1.n);
@@ -161,16 +177,16 @@ function runCoin(db, coin) {
 }
 
 function main() {
-  const coins = process.argv[2] ? process.argv[2].split(",") : H.COINS;
+  const mode = process.env.LAB_MODE || "sweep", coins = process.argv[2] ? process.argv[2].split(",") : H.COINS;
   const db = new DatabaseSync(H.HISTORY, { readOnly: true }), outDir = path.join(__dirname, "..", "data", "lab");
   fs.mkdirSync(outDir, { recursive: true });
   let kzAll = [], suAll = [];
   for (const coin of coins) {
-    const t0 = Date.now(), r = runCoin(db, coin);
+    const t0 = Date.now(), r = runCoin(db, coin, mode);
     kzAll = kzAll.concat(r.killzones); suAll = suAll.concat(r.setups);
     console.log(`${coin}: ${r.killzones.length} killzones, ${r.setups.length} setups (${((Date.now() - t0) / 1000).toFixed(0)} s)`);
   }
-  const tag = process.argv[2] ? "-" + coins.join("-") : "";
+  const tag = (mode === "break" ? "-break" : "") + (process.argv[2] ? "-" + coins.join("-") : "");
   fs.writeFileSync(path.join(outDir, `killzones${tag}.json`), JSON.stringify(kzAll));
   fs.writeFileSync(path.join(outDir, `setups${tag}.json`), JSON.stringify(suAll));
   console.log(`saved ${kzAll.length} killzones and ${suAll.length} setups`);

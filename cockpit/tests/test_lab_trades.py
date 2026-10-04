@@ -65,7 +65,9 @@ class Trades(base.ServerCase):
             return [json.loads(x) for x in f if x.strip()]
 
     def test_the_review_sample_and_the_labels_move_in_once(self):
-        with open(server.LABELS_FILE, "w", encoding="utf-8") as f:
+        with open(
+            os.path.join(server.LAB_DIR, "labels.json"), "w", encoding="utf-8"
+        ) as f:
             json.dump(
                 {
                     SETUP["id"]: {
@@ -172,3 +174,121 @@ class Trades(base.ServerCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+FAKE = """import sys
+prompt = sys.stdin.read()
+args = " ".join(sys.argv)
+first = "What I see:" in prompt and "How to review it:" in prompt
+print("model " + sys.argv[sys.argv.index("--model") + 1] + " effort " + sys.argv[sys.argv.index("--effort") + 1])
+print("first" if first else "follow-up")
+print("deleted words seen" if "DELETE ME" in prompt else "deleted words gone")
+print("entry read seen" if "nearestBeyondStop" in prompt else "no entry read")
+print("Quick answers: stop inside liquidity; 1H against")
+"""
+
+
+class Conversation(base.ServerCase):
+    def setUp(self):
+        super().setUp()
+        os.makedirs(server.LAB_DIR, exist_ok=True)
+        for f in ("trades.json", "trades-log.jsonl", "review-sample.json"):
+            p = os.path.join(server.LAB_DIR, f)
+            if os.path.exists(p):
+                os.remove(p)
+        fake = os.path.join(server.LAB_DIR, "fake_claude.py")
+        with open(fake, "w", encoding="utf-8") as f:
+            f.write(FAKE)
+        server.CLAUDE_CMD = fake
+        chart = {
+            "swingPoints": [{"label": "HL", "price": 48.8, "time": "x"}],
+            "fvgs": [],
+            "levels": [{"label": "PDH", "price": 52.9}],
+        }
+        self.trade = self.api.call(
+            "POST", "/api/lab/trades", dict(MINE, entryChart=chart)
+        )[1]["trade"]
+
+    def tearDown(self):
+        server.CLAUDE_CMD = "claude"
+        super().tearDown()
+
+    def ask(self, **kw):
+        return self.api.call(
+            "POST", "/api/lab/trades/ask", dict({"id": self.trade["id"]}, **kw)
+        )
+
+    def test_the_conversation_is_saved_on_the_trade_and_claude_reads_it_as_it_stands(
+        self,
+    ):
+        self.assertEqual(self.ask()[0], 400)  # the trader speaks first
+        status, body = self.ask(message="DELETE ME the sweep took the Asia low")
+        self.assertEqual(status, 200, body)
+        d = body["trade"]["dialog"]
+        self.assertEqual([m["from"] for m in d], ["trader", "claude"])
+        reply = d[1]["text"]
+        self.assertIn("model claude-opus-5-5 effort high", reply)
+        self.assertIn("first", reply)
+        self.assertIn("entry read seen", reply)
+        self.assertEqual(d[1]["quick"], ["stop inside liquidity", "1H against"])
+        # the trader edits their message: Claude reads the edited conversation
+        d[0] = dict(d[0], text="the sweep took the Asia low", edited=True)
+        self.api.call(
+            "POST",
+            "/api/lab/trades/update",
+            {"id": self.trade["id"], "changes": {"dialog": d}},
+        )
+        reply = self.ask(message="and the 1H?")[1]["trade"]["dialog"][-1]["text"]
+        self.assertIn("follow-up", reply)
+        self.assertIn("deleted words gone", reply)
+
+    def test_phrasing_works_on_any_text_of_a_trade_and_saves_nothing(self):
+        before = self.api.call("GET", "/api/lab/trades")[1]["trades"]
+        status, body = self.api.call(
+            "POST",
+            "/api/lab/phrase",
+            {"id": self.trade["id"], "text": "sweep small no story"},
+        )
+        self.assertEqual(status, 200, body)
+        self.assertIn("model claude-opus-5-5", body["text"])
+        self.assertEqual(self.api.call("GET", "/api/lab/trades")[1]["trades"], before)
+        self.assertEqual(
+            self.api.call(
+                "POST", "/api/lab/phrase", {"id": self.trade["id"], "text": " "}
+            )[0],
+            400,
+        )
+
+
+class EntryRead(unittest.TestCase):
+    def test_the_stop_and_the_target_against_the_chart_at_the_entry(self):
+        import lab_claude
+
+        trade = {"entry": 50.0, "stop": 49.0, "target": 53.0, "side": 1}
+        chart = {
+            "swingPoints": [
+                {"label": "HL", "price": 48.8},
+                {"label": "HH", "price": 51.5},
+            ],
+            "levels": [
+                {"label": "PDH", "price": 52.98},
+                {"label": "PDL", "price": 49.5},
+            ],
+            "fvgs": [{"name": "FVG (1H)", "top": 51.2, "bottom": 50.8}],
+            "liquidityLevels": [{"price": 48.5, "closedThrough": False}],
+        }
+        r = lab_claude.entry_read(trade, chart)
+        self.assertEqual(r["reward"], 3.0)
+        self.assertEqual(r["stopDistancePct"], 2.0)
+        self.assertEqual(
+            r["nearestBeyondStop"][0]["name"], "swing HL"
+        )  # 48.8, the closest level past the stop
+        self.assertEqual([x["name"] for x in r["betweenEntryAndStop"]], ["PDL"])
+        self.assertEqual(
+            [x["name"] for x in r["inTheWayToTarget"]], ["swing HH", "PDH"]
+        )
+        self.assertEqual(r["fvgsInTheWay"][0]["name"], "FVG (1H)")
+        self.assertEqual(r["targetAtLevel"], ["PDH"])
+        self.assertEqual(
+            lab_claude.quick_answers("x\nQuick answers: a; b ;c."), ["a", "b", "c"]
+        )

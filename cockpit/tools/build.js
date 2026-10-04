@@ -23,7 +23,7 @@ const KEEP_OUT = new Set(["dev-reload.js"]); // hot reload is a development tool
 const kb = (n) => (n / 1024).toFixed(1) + " KB";
 const hash = (text) => crypto.createHash("sha256").update(text).digest("hex").slice(0, 8);
 // The page loads engine scripts as engine/<file> (served from cockpit/engine) and everything else from cockpit/web.
-const source = (file) => (file.startsWith("engine/") ? path.join(COCKPIT, file) : path.join(WEB, file));
+const source = (file) => ((file = file.replace(/^\//, "")), file.startsWith("engine/") ? path.join(COCKPIT, file) : path.join(WEB, file)); // index.html roots its files at / (D45)
 const read = (file) => fs.readFileSync(source(file), "utf8");
 
 function fail(message) {
@@ -87,9 +87,9 @@ async function main() {
   const jsName = `app.${hash(js)}.js`, cssName = `style.${hash(css)}.css`;
 
   let page = html
-    .replace(/<link rel="stylesheet" href="style\.css[^"]*">/, `<link rel="preload" href="${jsName}" as="script">\n<link rel="stylesheet" href="${cssName}">`)
-    .replace(/<script\s+src="dev-reload\.js"[^>]*><\/script>\s*/, "");
-  page = region ? page.replace(region, `<script src="${jsName}" defer></script>`) : page;
+    .replace(/<link rel="stylesheet" href="\/?style\.css[^"]*">/, `<link rel="preload" href="/${jsName}" as="script">\n<link rel="stylesheet" href="/${cssName}">`)
+    .replace(/<script\s+src="\/?dev-reload\.js"[^>]*><\/script>\s*/, "");
+  page = region ? page.replace(region, `<script src="/${jsName}" defer></script>`) : page;
   if (!page.includes(jsName) || !page.includes(cssName)) fail("could not rewrite index.html (the stylesheet link or the script region changed shape).");
   page = tidyHtml(page);
 

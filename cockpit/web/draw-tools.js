@@ -102,7 +102,9 @@ const DrawTools = (function () {
       if (t == null || p == null) return null;
       if (useMagnet && magnet) {
         const b = nc.barAt(t + nc.tfMs() / 2);
-        if (b) {
+        // only the candle that holds the pointer's time: after the last candle there is none (2026-10-04: barAt gave the last
+        // candle there, and a position's right edge, grabbed at its entry, snapped back onto it: the position shrank)
+        if (b && t < b.time + nc.tfMs()) {
           // weak magnet: snap to the open, high, low or close only when the pointer is close to it
           let best = null, bestD = MAGNET_PX;
           for (const v of [b.open, b.high, b.low, b.close]) { const d = Math.abs(nc.series.priceToCoordinate(v) - y); if (d <= bestD) { best = v; bestD = d; } }
@@ -214,7 +216,7 @@ const DrawTools = (function () {
           const pct = (p) => ((Math.abs(p - e.p) / e.p) * 100).toFixed(2);
           box([`Target: ${fmt(Math.abs(tg.p - e.p))} (${pct(tg.p)}%) ${rr.toFixed(2)}R`], yt - up * 16, "#22ab94");
           box([`Stop: ${fmt(Math.abs(st.p - e.p))} (${pct(st.p)}%) 1R`], ys + up * 16, "#f7525f");
-          box([entered ? `${exit ? "Closed" : "Open"} P&L: ${pl >= 0 ? "+" : ""}${pl.toFixed(2)}R` : "Not triggered: price has not reached the entry", `Risk/Reward Ratio: ${rr.toFixed(2)}`], ye, "#787b86");
+          box([entered ? `${exit ? "Closed" : "Open"} ${pl >= 0 ? "+" : ""}${pl.toFixed(2)}R` : "Not triggered"], ye, "rgba(120,123,134,0.85)"); // one short line: the chart stays visible (the trader, 2026-10-04)
         }
       }
       if (sel || d === hoverD) for (const q of handlesOf(d)) handle(ctx, q); // like TradingView: the anchor points show on hover too
@@ -259,10 +261,20 @@ const DrawTools = (function () {
     }
 
     // ---- creating, selecting, dragging
+    // the average true range of the 14 candles up to t on the chart's timeframe (2026-10-04, the trader: "a 1.5 R:R of 4H is way
+    // bigger than 1.5 R:R of a 5min"; it was 1 % of price on every timeframe)
+    function atrAt(t) {
+      const b = nc.bars; if (b.length < 16) return null;
+      let i = b.length - 1; while (i > 0 && b[i].time > t) i--;
+      if (i < 14) return null;
+      let sum = 0;
+      for (let k = i - 13; k <= i; k++) sum += Math.max(b[k].high - b[k].low, Math.abs(b[k].high - b[k - 1].close), Math.abs(b[k].low - b[k - 1].close));
+      return sum / 14;
+    }
     function newDrawing(t, pt) {
       const d = { id: `${t}-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 6)}`, tool: t, points: [pt], style: defaultOf(t), template: null };
       if (t === "long" || t === "short") {
-        const r = pt.p * 0.01, up = t === "long" ? 1 : -1;
+        const r = atrAt(pt.t) || pt.p * 0.01, up = t === "long" ? 1 : -1; // one ATR(14) of this timeframe: a 4H position is a 4H size
         d.points = [pt, { t: pt.t, p: pt.p - up * r }, { t: pt.t, p: pt.p + up * 1.5 * r }, { t: pt.t + 25 * nc.tfMs(), p: pt.p }]; // 1.5 R:R by default (the trader)
       }
       return d;
