@@ -379,7 +379,9 @@ def ask_claude(prompt):
             (
                 [sys.executable, CLAUDE_CMD]
                 if CLAUDE_CMD.endswith(".py")
-                else [CLAUDE_CMD]
+                else [
+                    shutil.which(CLAUDE_CMD) or CLAUDE_CMD
+                ]  # on Windows claude is an npm .cmd shim: the full path
             )
             + ["-p", "--output-format", "text"],
             input=prompt,

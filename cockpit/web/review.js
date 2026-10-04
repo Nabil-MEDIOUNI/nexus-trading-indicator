@@ -104,7 +104,7 @@
   }
   function conversation() {
     const d = (label(cur) || {}).dialog || [];
-    const msgs = d.map((m) => `<div class="rv-msg ${m.from}"><span class="who">${m.from === "claude" ? "Claude" : "You"}</span><div>${esc(m.text).replace(/\n/g, "<br>")}</div></div>`).join("");
+    const msgs = d.map((m) => `<div class="rv-msg ${m.from}"><span class="who">${m.from === "claude" ? "Claude" : "You"}</span><div>${esc(m.text).replace(/\*\*(.+?)\*\*/g, "<b>$1</b>").replace(/\n/g, "<br>")}</div></div>`).join("");
     return msgs + (thinking ? '<div class="rv-msg claude thinking"><span class="who">Claude</span><div>Reading the setup, your position and your words. This takes about 20 seconds.</div></div>' : "");
   }
   function paintDetail() {
