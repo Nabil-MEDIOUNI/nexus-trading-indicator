@@ -45,6 +45,7 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
 import candle_store
 import kraken_history
+import lab_store
 import market_map
 import http_utils
 from http_utils import HttpError
@@ -447,8 +448,13 @@ def phrase(body):
         if body.get("decision") in ("take", "skip")
         else "not decided yet"
     )
-    prompt = f"""A day trader is reviewing a setup on a chart and wrote quick notes on what they see and how it feels. Rewrite the notes
-as a clear observation in the trader's own voice (first person), plain English, short sentences, no em dashes, at most 120 words.
+    kind = (
+        "message to their research assistant"
+        if body.get("kind") == "message"
+        else "notes on what they see and how it feels"
+    )
+    prompt = f"""A day trader is reviewing a setup on a chart and wrote quick {kind}. Rewrite it clearly in the trader's own voice
+(first person), plain English, short sentences, no em dashes, at most 120 words; a question stays a question.
 Keep every point the trader made and its meaning; add no new observation, no advice, no judgement; keep their trading terms
 (CHoCH, BOS, FVG, sweep, liquidity, killzone, HH, HL, LH, LL). Answer with the rewritten text only.
 
@@ -456,7 +462,7 @@ THE SETUP (for the terms; times in UTC milliseconds)
 {json.dumps(setup)}
 THE TRADER'S CALL: {decision}
 
-THE NOTES
+THE TRADER'S TEXT
 {notes.strip()}"""
     return {"text": ask_claude(prompt)}
 
@@ -558,6 +564,16 @@ def backtest_positions():
     return read_json_file(
         os.path.join(LAB_DIR, "review-positions.json"), {"summary": {}, "rows": []}
     )
+
+
+def lab_call(fn, *args):
+    """A Lab store call; its refusals become 400 (404 for a trade that does not exist), in the trader's words."""
+    try:
+        return fn(LAB_DIR, *args)
+    except lab_store.StoreError as e:
+        raise HttpError(
+            404 if str(e) == "unknown trade" else 400, "bad_request", str(e)
+        ) from None
 
 
 def load_review():
@@ -1066,6 +1082,8 @@ class AppHandler(BaseHTTPRequestHandler):
             self._json(200, {"entries": entries})
         elif parsed.path == "/api/lab/review":
             self._json(200, load_review())
+        elif parsed.path == "/api/lab/trades":
+            self._json(200, {"trades": lab_call(lab_store.load)})
         elif parsed.path == "/api/tradingview/drawings":
             self._json(200, {"drawings": load_tv_drawings()})
         elif parsed.path == "/api/dev/reload":
@@ -1095,6 +1113,23 @@ class AppHandler(BaseHTTPRequestHandler):
                 200,
                 {"ok": True, "saved": save_drawings(d.get("coin"), d.get("drawings"))},
             )
+        elif parsed.path == "/api/lab/trades":
+            self._json(
+                200, {"trade": lab_call(lab_store.create, self.read_json_body())}
+            )
+        elif parsed.path in ("/api/lab/trades/update", "/api/lab/trades/restore"):
+            b = self.read_json_body() or {}
+            if parsed.path.endswith("update"):
+                self._json(
+                    200,
+                    {
+                        "trade": lab_call(
+                            lab_store.update, b.get("id"), b.get("changes")
+                        )
+                    },
+                )
+            else:
+                self._json(200, {"trade": lab_call(lab_store.restore, b.get("id"))})
         elif parsed.path == "/api/lab/phrase":
             self._json(200, phrase(self.read_json_body()))
         elif parsed.path == "/api/lab/teach":
@@ -1116,6 +1151,11 @@ class AppHandler(BaseHTTPRequestHandler):
         parsed = urllib.parse.urlparse(self.path)
         if parsed.path == "/api/journal":
             self.handle_journal_delete()
+        elif parsed.path == "/api/lab/trades":
+            q = urllib.parse.parse_qs(parsed.query)
+            self._json(
+                200, {"trade": lab_call(lab_store.delete, (q.get("id") or [""])[0])}
+            )
         else:
             self._json(404, {"error": "not found", "code": "not_found"})
 

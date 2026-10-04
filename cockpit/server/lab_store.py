@@ -1,0 +1,369 @@
+"""The Lab's trades (docs/cockpit.md D45): every trade the trader reviews, the rules' setups and the trader's own, as one kind
+of record in trades.json, every change also appended to trades-log.jsonl so nothing is ever lost. Deleting moves a trade to the
+bin (deletedAt), from where it can be restored. Pure file storage, no HTTP: server.py maps the routes onto these functions.
+
+A trade:
+  id            "rules|sweep|SOL|15m|<ms>" for a rules setup, "mine|<ms>|<random>" for one the trader drew
+  source        "rules" or "mine"
+  name          the setup's name, the trader's words ("" until named)
+  coin, tf      the coin and the timeframe the trade was found or drawn on
+  side          1 buy, -1 sell
+  entryTime     ms, the entry (the close of the trigger candle)
+  entry, stop, target   prices
+  grade         None, "A+", "A" or "Skip"
+  tags          the quick answers picked, a list of short strings
+  dialog        the conversation: [{id, from: "trader" or "claude", text, at, edited?}]; the trader's first message is the why
+  submitted, submittedAt   the review is done only when submitted
+  entryChart    the chart at the entry (NexusChart.snapshot plus the table), stored once, what Claude reads
+  rules         for a rules setup: what the rules saw (set, killzone, level, target name, planned R, outcome); read only
+  createdAt, updatedAt, deletedAt
+"""
+
+import json
+import os
+import random
+import threading
+import time
+
+GRADES = (None, "A+", "A", "Skip")
+COINS = {
+    "BTC", "ETH", "SOL", "XRP", "DOGE", "LTC", "ADA", "ALGO", "LINK", "DOT", "ATOM", "CRV", "JTO", "JUP", "BNB",
+}  # fmt: skip
+TFS = ("1m", "5m", "15m", "1h", "4h", "1d", "1w", "1M")
+_lock = threading.Lock()
+
+
+class StoreError(ValueError):
+    """A request the store refuses; the message is for the trader."""
+
+
+def _now():
+    return int(time.time() * 1000)
+
+
+def _paths(lab_dir):
+    return os.path.join(lab_dir, "trades.json"), os.path.join(
+        lab_dir, "trades-log.jsonl"
+    )
+
+
+def _read(lab_dir):
+    path, _ = _paths(lab_dir)
+    try:
+        with open(path, "r", encoding="utf-8") as f:
+            return json.load(f)
+    except FileNotFoundError:
+        return None
+    except (OSError, ValueError) as e:
+        raise StoreError(f"trades.json cannot be read: {e}") from None
+
+
+def _write(lab_dir, trades, change):
+    """Saves every trade and appends the change to the log (one JSON line: when, what, which trade, the trade after)."""
+    os.makedirs(lab_dir, exist_ok=True)
+    path, log = _paths(lab_dir)
+    tmp = path + ".tmp"
+    with open(tmp, "w", encoding="utf-8") as f:
+        json.dump(trades, f, indent=1)
+    os.replace(tmp, path)
+    with open(log, "a", encoding="utf-8") as f:
+        f.write(json.dumps(dict(change, at=_now()), separators=(",", ":")) + "\n")
+
+
+def _from_rules(setup, label):
+    """One of the review sample's setups (tools/review-sample.js), with the trader's label if there is one."""
+    label = label or {}
+    t = _now()
+    dialog = [
+        dict(m, id=f"m{i}")
+        for i, m in enumerate(label.get("dialog") or [])
+        if isinstance(m, dict) and m.get("text")
+    ]
+    if label.get("notes") and not any(m["from"] == "trader" for m in dialog):
+        dialog.insert(
+            0,
+            {
+                "id": "m-notes",
+                "from": "trader",
+                "text": label["notes"],
+                "at": label.get("at") or t,
+            },
+        )
+    decision = label.get("decision")
+    return {
+        "id": "rules|" + setup["id"],
+        "source": "rules",
+        "name": setup.get("setTitle") or setup.get("set") or "",
+        "coin": setup["coin"],
+        "tf": setup.get("trigTf") or "15m",
+        "side": setup["side"],
+        "entryTime": setup["t"],
+        "entry": setup["entry"],
+        "stop": setup["stop"],
+        "target": setup["target"],
+        "grade": "Skip" if decision == "skip" else None,
+        "tags": [x for x in (label.get("reason") or "").split(" · ") if x],
+        "dialog": dialog,
+        "submitted": bool(label.get("submitted")),
+        "submittedAt": label.get("at") if label.get("submitted") else None,
+        "entryChart": None,
+        "rules": {
+            k: setup.get(k)
+            for k in (
+                "set",
+                "setTitle",
+                "kz",
+                "level",
+                "levelKind",
+                "sweepAt",
+                "targetName",
+                "plannedR",
+                "outcome",
+                "ctx",
+            )
+        },
+        "createdAt": t,
+        "updatedAt": t,
+        "deletedAt": None,
+    }
+
+
+def load(lab_dir):
+    """Every trade (the bin included). The first time, the review sample and the trader's labels are moved in."""
+    with _lock:
+        trades = _read(lab_dir)
+        if trades is not None:
+            return trades
+        sample = _read_json(os.path.join(lab_dir, "review-sample.json"), {"setups": []})
+        labels = _read_json(os.path.join(lab_dir, "labels.json"), {})
+        trades = [
+            _from_rules(s, labels.get(s["id"]))
+            for s in sample.get("setups", [])
+            if s.get("id")
+        ]
+        if trades:
+            _write(lab_dir, trades, {"what": "moved in", "count": len(trades)})
+        return trades
+
+
+def _read_json(path, default):
+    try:
+        with open(path, "r", encoding="utf-8") as f:
+            return json.load(f)
+    except (OSError, ValueError):
+        return default
+
+
+def _num(v):
+    return (
+        isinstance(v, (int, float))
+        and not isinstance(v, bool)
+        and v == v
+        and abs(v) != float("inf")
+    )
+
+
+def _text(v, n):
+    if not isinstance(v, str) or len(v) > n:
+        raise StoreError(f"a text is longer than {n} characters or not text")
+    return v
+
+
+def _check_position(t):
+    """A position the trader drew or moved: buy with the stop below and the target above, sell the other way."""
+    for k in ("entryTime", "entry", "stop", "target"):
+        if not _num(t.get(k)):
+            raise StoreError(f"{k} must be a number")
+    if t.get("side") not in (1, -1):
+        raise StoreError("side must be 1 (buy) or -1 (sell)")
+    s = t["side"]
+    if not ((t["stop"] - t["entry"]) * s < 0 < (t["target"] - t["entry"]) * s):
+        raise StoreError(
+            "the stop and the target must sit on the two sides of the entry"
+        )
+
+
+def _check_dialog(dialog):
+    if not isinstance(dialog, list) or len(dialog) > 200:
+        raise StoreError("the conversation must be a list of at most 200 messages")
+    out = []
+    for m in dialog:
+        if not isinstance(m, dict) or m.get("from") not in ("trader", "claude"):
+            raise StoreError("each message needs from: trader or claude")
+        out.append(
+            {
+                "id": _text(m.get("id") or f"m{_now()}{random.randint(0, 9999)}", 40),
+                "from": m["from"],
+                "text": _text(m.get("text", ""), 8000),
+                "at": m.get("at") if _num(m.get("at")) else _now(),
+                **({"edited": True} if m.get("edited") else {}),
+            }
+        )
+    return out
+
+
+EDITABLE = (
+    "name",
+    "grade",
+    "tags",
+    "dialog",
+    "submitted",
+    "entryChart",
+    "entryTime",
+    "entry",
+    "stop",
+    "target",
+    "side",
+    "tf",
+)
+
+
+def _apply(trade, changes):
+    """The fields the page may change. A rules setup keeps its position (it is what the rules did); a change of the review after
+    a submit makes it a draft again unless the change is the submit itself."""
+    t = dict(trade)
+    for k, v in changes.items():
+        if k not in EDITABLE:
+            raise StoreError(f"{k} cannot be changed")
+        if (
+            k in ("entryTime", "entry", "stop", "target", "side", "tf")
+            and trade["source"] == "rules"
+        ):
+            raise StoreError(
+                "a rules setup keeps its position; draw your own trade to change it"
+            )
+        if k == "name":
+            t[k] = _text(v, 120).strip()
+        elif k == "grade":
+            if v not in GRADES:
+                raise StoreError("grade must be A+, A or Skip")
+            t[k] = v
+        elif k == "tags":
+            if not isinstance(v, list) or len(v) > 40:
+                raise StoreError("tags must be a list of at most 40")
+            t[k] = [_text(x, 80) for x in v]
+        elif k == "dialog":
+            t[k] = _check_dialog(v)
+        elif k == "submitted":
+            t[k] = bool(v)
+        elif k == "entryChart":
+            if v is not None and (
+                not isinstance(v, dict) or len(json.dumps(v)) > 40000
+            ):
+                raise StoreError("entryChart must be the chart's snapshot")
+            t[k] = v
+        elif k == "tf":
+            if v not in TFS:
+                raise StoreError("unknown timeframe")
+            t[k] = v
+        else:
+            t[k] = v
+    if any(k in changes for k in ("entryTime", "entry", "stop", "target", "side")):
+        _check_position(t)
+    if t.get("submitted") and not t.get("grade"):
+        raise StoreError("Grade it A+, A or Skip before you submit.")
+    review = {
+        "name",
+        "grade",
+        "tags",
+        "dialog",
+        "entryTime",
+        "entry",
+        "stop",
+        "target",
+        "side",
+    }
+    if trade.get("submitted") and "submitted" not in changes and review & set(changes):
+        t["submitted"] = False
+    if t.get("submitted") and not trade.get("submitted"):
+        t["submittedAt"] = _now()
+    if not t.get("submitted"):
+        t["submittedAt"] = None
+    t["updatedAt"] = _now()
+    return t
+
+
+def create(lab_dir, body):
+    """A trade the trader drew: coin, timeframe, side, entry time and the three prices; the rest starts empty."""
+    if not isinstance(body, dict):
+        raise StoreError("a trade must be an object")
+    if body.get("coin") not in COINS:
+        raise StoreError("unknown coin")
+    if body.get("tf") not in TFS:
+        raise StoreError("unknown timeframe")
+    t = _now()
+    trade = {
+        "id": f"mine|{t}|{random.randint(100000, 999999)}",
+        "source": "mine",
+        "name": "",
+        "coin": body["coin"],
+        "tf": body["tf"],
+        "side": body.get("side"),
+        "entryTime": body.get("entryTime"),
+        "entry": body.get("entry"),
+        "stop": body.get("stop"),
+        "target": body.get("target"),
+        "grade": None,
+        "tags": [],
+        "dialog": [],
+        "submitted": False,
+        "submittedAt": None,
+        "entryChart": None,
+        "rules": None,
+        "createdAt": t,
+        "updatedAt": t,
+        "deletedAt": None,
+    }
+    _check_position(trade)
+    if "name" in body or "entryChart" in body:
+        trade = _apply(trade, {k: body[k] for k in ("name", "entryChart") if k in body})
+    with _lock:
+        trades = _read(lab_dir) or []
+        trades.append(trade)
+        _write(lab_dir, trades, {"what": "created", "id": trade["id"], "trade": trade})
+    return trade
+
+
+def _change(lab_dir, trade_id, fn, what):
+    with _lock:
+        trades = _read(lab_dir) or []
+        for i, t in enumerate(trades):
+            if t["id"] == trade_id:
+                trades[i] = fn(t)
+                _write(
+                    lab_dir, trades, {"what": what, "id": trade_id, "trade": trades[i]}
+                )
+                return trades[i]
+    raise StoreError("unknown trade")
+
+
+def update(lab_dir, trade_id, changes):
+    if not isinstance(changes, dict) or not changes:
+        raise StoreError("nothing to change")
+    return _change(lab_dir, trade_id, lambda t: _apply(t, changes), "updated")
+
+
+def delete(lab_dir, trade_id):
+    """To the bin: the trade stays in the file with deletedAt, the list hides it, restore brings it back."""
+    return _change(
+        lab_dir,
+        trade_id,
+        lambda t: dict(t, deletedAt=_now(), updatedAt=_now()),
+        "deleted",
+    )
+
+
+def restore(lab_dir, trade_id):
+    return _change(
+        lab_dir,
+        trade_id,
+        lambda t: dict(t, deletedAt=None, updatedAt=_now()),
+        "restored",
+    )
+
+
+def get(lab_dir, trade_id):
+    for t in load(lab_dir):
+        if t["id"] == trade_id:
+            return t
+    raise StoreError("unknown trade")
