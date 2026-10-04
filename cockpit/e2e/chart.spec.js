@@ -800,8 +800,16 @@ test.describe("the review page: the trader corrects the trade and teaches the sy
     await page.getByRole("button", { name: "Use this" }).click();
     await expect(page.locator("#rvMsg")).toHaveValue(/What I understood/);
     await page.locator("#rvMsg").fill("The real liquidity was the Asia low, not this swing.");
-    await page.getByRole("button", { name: "Send to Claude" }).click();
+    // the conversation: its own reply box; the chart as the trader sees it goes with the message
+    await page.locator("#rvAsk").fill("The real liquidity was the Asia low, not this swing.");
+    await page.getByRole("button", { name: "Send", exact: true }).click();
     await expect(page.locator("#rvConv")).toContainText("you moved the position", { timeout: 20000 });
+    await expect(page.locator("#rvConv")).toContainText("The chart: seen with the table and the position");
+    await expect(page.locator("#rvAsk")).toHaveValue("");
+    // agree on Claude's conclusion: kept with the review
+    await page.getByRole("button", { name: "Agree on this" }).click();
+    await expect(page.locator("#rvConcl")).toContainText("skip when the sweep is not the Asia low");
+    await expect.poll(() => page.evaluate(() => fetch("/api/lab/review").then((r) => r.json()).then((d) => Object.values(d.labels)[0].conclusion))).toBe("skip when the sweep is not the Asia low");
     await expect(page.locator("#rvConv")).toContainText("the sweep must take the Asia low");
     const saved = await page.evaluate(() => fetch("/api/lab/review").then((r) => r.json()).then((d) => Object.values(d.labels)[0]));
     expect(saved.position.target).toBeGreaterThan(0.0990);
@@ -837,5 +845,22 @@ test.describe("the review page: the trader corrects the trade and teaches the sy
     await expect(page.locator(".rv-step")).toContainText("Setup 2 of 2"); // the answered one, though the list hides it
     await page.getByRole("button", { name: "Previous" }).click();
     await expect(page.locator(".rv-step")).toContainText("Setup 1 of 2");
+  });
+  test("the review page never scrolls as a whole: the list, the panel and the chart scroll inside their columns", async ({ page, app }) => {
+    // 2026-10-04: a hidden label in the panel (position absolute, no positioned parent) made the page 1785 px tall in 745
+    const AT = ASOF - 4 * 3600000 - ((ASOF - 4 * 3600000) % 900000);
+    const one = (k) => ({ id: `sweep|ALGO|15m|${AT - k * 900000}`, set: "sweep", coin: "ALGO", kz: "London", trigTf: "15m", t: AT - k * 900000, side: 1, entry: 0.0968, stop: 0.0955, target: 0.0990, targetName: "PDH", plannedR: 1.7, outcome: { R: 1.6, exit: "target", mins: 60 }, level: "Asia low", levelKind: "Asia", ctx: {} });
+    fs.mkdirSync(path.join(app.dir, "lab"), { recursive: true });
+    fs.writeFileSync(path.join(app.dir, "lab", "review-sample.json"), JSON.stringify({ madeAt: "test", setups: Array.from({ length: 30 }, (_, k) => one(k + 1)) }));
+    const long = "The 15m drew a CHoCH and most of the bias agreed, but the 1H and 4H had just made a low and took a real level below. ".repeat(4);
+    fs.writeFileSync(path.join(app.dir, "lab", "labels.json"), JSON.stringify({ [one(1).id]: { mine: null, decision: "skip", reason: "", notes: long, at: 1, dialog: [1, 2, 3, 4].map((k) => ({ from: k % 2 ? "trader" : "claude", text: long, at: k })) } })); // a long conversation: the panel is taller than the window
+    for (const [w, h] of [[1600, 745], [1280, 650]]) {
+      await page.setViewportSize({ width: w, height: h });
+      await page.goto("/review.html");
+      await expect(page.locator("#rvAsk")).toBeAttached({ timeout: 20000 });
+      const m = await page.evaluate(() => ({ doc: document.scrollingElement.scrollHeight, inner: innerHeight, wide: document.scrollingElement.scrollWidth > innerWidth }));
+      expect(m.doc, `${w}x${h}`).toBeLessThanOrEqual(m.inner);
+      expect(m.wide).toBe(false);
+    }
   });
 });

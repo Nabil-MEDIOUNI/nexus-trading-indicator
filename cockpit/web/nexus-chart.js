@@ -572,8 +572,9 @@
         } else { emaFast.setData([]); emaSlow.setData([]); }
       }
       // Liquidity Swings [LuxAlgo] with the trader's inputs (engine/liquidity-swings.js, equal to TradingView on the captures)
+      state.lq = null; state.fvgs = [];
       if (on.liquidity && root.NexusLiquidity) {
-        const lv = val("liquidity"), lq = NexusLiquidity.liquiditySwings(b, REG ? Object.assign({}, lv, { topArea: rgba(lv.top, 0.5), btmArea: rgba(lv.btm, 0.5), topZone: rgba(lv.top, 0.2), btmZone: rgba(lv.btm, 0.2) }) : undefined);
+        const lv = val("liquidity"), lq = state.lq = NexusLiquidity.liquiditySwings(b, REG ? Object.assign({}, lv, { topArea: rgba(lv.top, 0.5), btmArea: rgba(lv.btm, 0.5), topZone: rgba(lv.top, 0.2), btmZone: rgba(lv.btm, 0.2) }) : undefined);
         for (const x of lq.areas) items.push({ type: "box", t1: x.t1, t2: x.t2, top: x.top, bottom: x.bottom, fill: x.color });
         for (const x of lq.zones) items.push({ type: "box", t1: x.t1, t2: x.t2, top: x.top, bottom: x.bottom, fill: x.color });
         for (const x of lq.levels) items.push({ type: "line", t1: x.t1, p1: x.y, t2: x.t2, p2: x.y, color: x.color, width: 1, dash: x.dashed ? "dashed" : null });
@@ -584,6 +585,7 @@
       // faded (D11). In a replay the moment is the replay candle's close, so nothing later is known.
       if (on.fvg && root.NexusFvg) {
         const fv = val("fvg"), last = b[b.length - 1], nowRef = rp.on ? last.time + ms : Date.now();
+        state.fvgs = [];
         const opt = { strongMult: fv.strongMult || 1.3, lookback: fv.lookback || 20, minGapPct: (fv.minGapPct == null ? 0.1 : fv.minGapPct) / 100, now: nowRef };
         const NAME = { 1: "1min", 5: "5min", 15: "15min", 60: "1H", 240: "4H", 1440: "D", 10080: "W", 43200: "M" };
         const FVG_TF = { 15: "216,27,96", 60: "41,98,255", 240: "156,39,176", 1440: "230,81,0", 10080: "0,121,107" }; // 15m pink, 1H blue, 4H purple, Daily orange, Weekly teal
@@ -594,6 +596,7 @@
           const name = `FVG (${NAME[span / MIN] || ""})`, small = span <= 15 * MIN, wide = span >= 10080 * MIN;
           for (const z of NexusFvg.active(NexusFvg.fvgs(list, span, opt), span === ms ? fv.maxPerSide || 1 : fv.htfPerSide || 1, last.close, { fresh: fv.fresh !== false, minAtr: fv.minAtr == null ? 0.25 : fv.minAtr })) {
             if (z.forming && fv.forming === false) continue;
+            state.fvgs.push({ name, top: z.hi, bottom: z.lo, from: z.t1, forming: !!z.forming });
             // the chart's own gaps in the trader's template (black, grey fill); each higher timeframe in a colour of its own (D39)
             const c = span === ms ? null : FVG_TF[span / MIN];
             const col = (a) => (c ? `rgba(${c},${a})` : `rgba(0,0,0,${a})`);
@@ -689,6 +692,25 @@
     self.stop = () => { state.seq++; feed.setChart(null, "1m"); feed.setWatch([]); };
     self.destroy = () => { feed.setChart(null, "1m"); feed.setWatch([]); chart.remove(); };
     self.render = render;
+    self.snapshot = () => {
+      const b = state.bars, ov = state.overlay, iso = (t) => (t == null ? null : new Date(t).toISOString().slice(0, 16) + "Z"), px = (p) => +(+p).toPrecision(6);
+      if (!b.length) return null;
+      const last = (a, n) => (a || []).slice(-n);
+      const vol = b.slice(-21, -1), avg = vol.reduce((a, x) => a + (x.volume || 0), 0) / Math.max(1, vol.length);
+      const r = root.NexusMarket ? NexusMarket.rsiSeries(b, 14) : [], rv = r.length ? r[r.length - 1] : null;
+      return {
+        coin: state.coin, timeframe: state.tf, moment: iso(rp.on ? rp.moment : b[b.length - 1].time + TF_MS[state.tf]),
+        lastCandles: last(b, 5).map((x) => ({ open: iso(x.time), o: px(x.open), h: px(x.high), l: px(x.low), c: px(x.close), volume: Math.round(x.volume || 0) })),
+        volume: { last: Math.round(b[b.length - 1].volume || 0), average20: Math.round(avg) },
+        rsi14: rv == null ? null : +(typeof rv === "object" ? rv.rsi ?? rv.value : rv).toFixed(1),
+        swingPoints: ov ? last(ov.swings.labels, 8).map((x) => ({ label: x.text, price: px(x.y), time: iso(x.t) })) : [],
+        breaks: ov ? last(ov.breaks, 6).map((x) => ({ label: x.text, price: px(x.y), time: iso(x.tLabel), direction: x.dir === 1 ? "up" : "down" })) : [],
+        levels: ov ? (ov.levels || []).map((x) => ({ label: x.text, price: px(x.y) })) : [],
+        equalHighsLows: ov ? last(ov.equal, 4).map((x) => ({ label: x.text, price: px(x.text === "EQH" ? Math.max(x.y1, x.y2) : Math.min(x.y1, x.y2)) })) : [],
+        fvgs: (state.fvgs || []).map((x) => ({ name: x.name, top: px(x.top), bottom: px(x.bottom), since: iso(x.from), forming: x.forming })),
+        liquidityLevels: state.lq ? last(state.lq.levels, 10).map((x) => ({ price: px(x.y), since: iso(x.t1), until: iso(x.t2), closedThrough: !!x.dashed })) : [],
+      };
+    };
     self.layer = drawings; // the Nexus drawings (tests: set items, read the text layout)
     return self;
   }

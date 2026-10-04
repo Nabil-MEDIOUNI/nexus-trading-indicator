@@ -151,6 +151,57 @@ class Review(base.ServerCase):
         finally:
             server.CLAUDE_CMD = "claude"
 
+    def test_the_conversation_sends_the_chart_and_follow_ups_are_a_conversation(self):
+        fake = os.path.join(server.LAB_DIR, "fake_claude.py")
+        with open(fake, "w", encoding="utf-8") as f:
+            f.write(
+                "import sys\n"
+                "prompt = sys.stdin.read()\n"
+                "print('chart seen' if 'FVG (1H)' in prompt and 'my line' in prompt else 'no chart')\n"
+                "print('follow-up' if 'This is a conversation' in prompt else 'first')\n"
+            )
+        server.CLAUDE_CMD = fake
+        try:
+            chart = {
+                "fvgs": [{"name": "FVG (1H)", "top": 2, "bottom": 1}],
+                "drawings": [{"tool": "hline", "text": "my line"}],
+            }
+            body = {
+                "id": "sweep|SOL|15m|1",
+                "decision": "skip",
+                "message": "is there an FVG under the entry?",
+                "chart": chart,
+            }
+            got = self.api.call("POST", "/api/lab/teach", body)[1]
+            self.assertIn("chart seen", got["reply"])
+            self.assertIn("first", got["reply"])
+            got = self.api.call(
+                "POST", "/api/lab/teach", dict(body, message="and the RSI?")
+            )[1]
+            self.assertIn("follow-up", got["reply"])
+            self.assertEqual(len(got["dialog"]), 4)
+            self.assertEqual(
+                self.api.call("POST", "/api/lab/teach", dict(body, chart="x"))[0], 400
+            )
+            # the agreed conclusion is kept with the setup
+            self.api.call(
+                "POST",
+                "/api/lab/label",
+                {
+                    "id": "sweep|SOL|15m|1",
+                    "decision": "skip",
+                    "conclusion": "skip when the 1H swept a level against",
+                },
+            )
+            labels = self.api.call("GET", "/api/lab/review")[1]["labels"]
+            self.assertEqual(
+                labels["sweep|SOL|15m|1"]["conclusion"],
+                "skip when the 1H swept a level against",
+            )
+            self.assertEqual(len(labels["sweep|SOL|15m|1"]["dialog"]), 4)
+        finally:
+            server.CLAUDE_CMD = "claude"
+
     def test_bad_labels_are_refused(self):
         for bad in (
             {},

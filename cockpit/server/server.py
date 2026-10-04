@@ -357,6 +357,8 @@ LABEL_FIELDS = {
     "notes": str,
     # the trader submitted the review: only then is the setup done (2026-10-04)
     "submitted": (bool, type(None)),
+    # what the trader and Claude agreed on in the conversation (2026-10-04)
+    "conclusion": str,
 }
 
 
@@ -469,15 +471,33 @@ def teach(body):
     setup = {s["id"]: s for s in load_review()["setups"]}.get(body.get("id"))
     if not setup:
         raise HttpError(400, "bad_request", "Unknown setup.")
+    chart = body.get("chart")
+    if chart is not None and (
+        not isinstance(chart, dict) or len(json.dumps(chart)) > 40000
+    ):
+        raise HttpError(400, "bad_request", "chart must be the chart's snapshot.")
     label = save_label(body)
     mine = position_result(body["id"]) if label.get("position") else None
     dialog = (read_json_file(LABELS_FILE, {}).get(body["id"]) or {}).get("dialog", [])
     history = (
-        "\n".join(f"{m['from'].upper()}: {m['text']}" for m in dialog[-8:])
+        "\n".join(f"{m['from'].upper()}: {m['text']}" for m in dialog[-16:])
         or "(none yet)"
     )
+    first = not dialog
+    how = (
+        """Answer in plain English for the trader, at most 170 words, no em dashes, no tables, three short parts with these headings:
+What I understood:
+The rule I would change: (one concrete rule the code can test, naming the definition it replaces)
+My question: (one question if something is unclear, else "None")."""
+        if first
+        else """This is a conversation. Answer what the trader just said or asked, in plain English, at most 150 words, no em dashes, no
+tables, no fixed headings. Check every claim about the chart against THE CHART below (the drawings, the Nexus table, swings,
+breaks, levels, FVGs, liquidity levels, RSI, volume, candles): when the trader is right say so; when the chart says otherwise,
+correct them with the numbers. When you and the trader agree, end with one line starting "Conclusion:" that states the agreed
+point as a testable rule or observation."""
+    )
     prompt = f"""You are the research assistant of a day trader's Nexus Cockpit. The trader is teaching you how they really trade by
-correcting setups the backtest took. Your job: understand the correction and turn it into a concrete, testable rule change.
+reviewing setups the backtest took. Together you look for what makes a setup good or bad, to find the edge.
 
 {TEACH_RULES}
 
@@ -485,9 +505,13 @@ THE SETUP (times in UTC milliseconds, prices in USD)
 {json.dumps(setup)}
 
 THE TRADER'S ANSWERS
-Is this my setup: {label.get("mine")}. Would I take it: {label.get("decision")}. Reasons ticked: {label.get("reason") or "-"}.
+Would I take it: {label.get("decision") or "not decided yet"}. Reasons ticked: {label.get("reason") or "-"}.
+Notes: {label.get("notes") or "-"}
 The trader's own position (dragged on the chart): {json.dumps(label.get("position"))}
 How the trader's position would have done on the Kraken history: {json.dumps(mine)}
+
+THE CHART AS THE TRADER SEES IT NOW (the replay moment; nothing after it is shown; times UTC; the trader's drawings included)
+{json.dumps(chart) if chart else "(not sent)"}
 
 THE CONVERSATION ON THIS SETUP SO FAR
 {history}
@@ -495,10 +519,7 @@ THE CONVERSATION ON THIS SETUP SO FAR
 THE TRADER NOW SAYS
 {message.strip()}
 
-Answer in plain English for the trader, at most 170 words, no em dashes, no tables, three short parts with these headings:
-What I understood:
-The rule I would change: (one concrete rule the code can test, naming the definition it replaces)
-My question: (one question if something is unclear, else "None")."""
+{how}"""
     reply = ask_claude(prompt)
     now = int(time.time() * 1000)
     labels = read_json_file(LABELS_FILE, {})

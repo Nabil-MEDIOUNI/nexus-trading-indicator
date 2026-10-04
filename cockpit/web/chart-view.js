@@ -102,6 +102,12 @@ const ChartView = (function () {
       chartObj.replay.startAt(Number(RP.get("at")));
       return;
     }
+    if (e.data.review === "context") {
+      const iso = (t) => new Date(t).toISOString().slice(0, 16) + "Z";
+      const drawings = reviewDrawings.map((d) => ({ tool: d.id === "review-position" ? "the rules' position (" + d.tool + ")" : d.tool, points: d.points.map((q) => ({ time: iso(q.t), price: +(+q.p).toPrecision(6) })), text: d.text || (d.style && d.style.text) || undefined }));
+      window.parent.postMessage({ review: "context", id: e.data.id, chart: Object.assign({}, chartObj.snapshot(), { nexusTable: lastTable, drawings }) }, location.origin);
+      return;
+    }
     if (e.data.review !== "show") return;
     const ms = CandleClient.TF_MS[view.tf];
     reviewShown = Number(e.data.until);
@@ -134,7 +140,8 @@ const ChartView = (function () {
   const arrow = (v) => (v === 1 ? '<span class="up">▲</span>' : v === -1 ? '<span class="down">▼</span>' : v === 0 ? '<span class="flat">◆</span>' : '<span class="none">-</span>');
   const NAME = { "1w": "Weekly", "1d": "Daily", "4h": "4H", "1h": "1H", "15m": "15m", "5m": "5m", "1m": "1m" };
   // the rows appear as each timeframe's candles arrive (a slow one never holds the others back); "Int" like TradingView's "Internal"
-  let tableSeq = 0;
+  let tableSeq = 0, lastTable = null;
+  const dir = (v) => (v === 1 ? "up" : v === -1 ? "down" : v === 0 ? "flat" : null);
   async function paintTable() {
     clearTimeout(tableTimer);
     const el = $("cvTable"), seq = ++tableSeq;
@@ -149,6 +156,7 @@ const ChartView = (function () {
     };
     if (!el.querySelector("table")) draw(); // the first time: the empty table at once
     await Promise.all(TABLE_TFS.map((tf, k) => liveRow(coin, tf, moment).then((r) => { rows[k] = r; })));
+    if (seq === tableSeq) lastTable = { rows: rows.map((x) => ({ tf: NAME[x.tf], internal: dir(x.internal), swing: dir(x.swing), ema: dir(x.ema) })), killzone: kzName };
     draw();
     if (seq === tableSeq) tableTimer = setTimeout(paintTable, 30000);
   }

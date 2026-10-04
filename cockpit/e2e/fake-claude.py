@@ -13,3 +13,12 @@ print(
     + ("the sweep must take the Asia low" if "Asia low" in prompt else "none")
 )
 print("My question: None")
+print(
+    "The chart: "
+    + (
+        "seen with the table and the position"
+        if '"nexusTable"' in prompt and "the rules' position" in prompt
+        else "not sent"
+    )
+)
+print("Conclusion: skip when the sweep is not the Asia low")
