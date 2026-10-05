@@ -270,7 +270,8 @@
     function placeView(view, bars = state.bars, o0 = base()) {
       const ts = chart.timeScale(), b = bars;
       if (!b.length) return;
-      if (!view || view.live) { if (view) ts.setVisibleLogicalRange({ from: o0 + b.length - view.width + 10, to: o0 + b.length + 10 }); else ts.setVisibleLogicalRange({ from: o0 + b.length - 140, to: o0 + b.length + 10 }); return; }
+      // no view: as after Reset chart view, the chart's own candle width and 10 candles of room on the right
+      if (!view || view.live) { const w = view ? view.width : ts.width() > 0 ? ts.width() / THEME.barSpacing : 150; ts.setVisibleLogicalRange({ from: o0 + b.length - w + 10, to: o0 + b.length + 10 }); return; }
       let i = 0; for (let lo = 0, hi = b.length - 1; lo <= hi;) { const m = (lo + hi) >> 1; if (b[m].time <= view.time) { i = m; lo = m + 1; } else hi = m - 1; }
       ts.setVisibleLogicalRange({ from: o0 + i - view.width, to: o0 + i });
     }
@@ -312,8 +313,9 @@
       if (was) o = Object.assign({}, o, { until: Math.min(Date.now(), Math.max(o.until || 0, was.t + 400 * TF_MS[tf])) });
       state.pendingWas = was; // until this load places it: a switch meanwhile keeps it
       if (rp.on) { clearInterval(rp.timer); rp.timer = 0; rp.on = false; rp.all = null; rp.ctxAll = null; if (opts.onReplay) opts.onReplay(self.replay.state()); } // a new coin or timeframe ends the replay
-      const keep = o.keepView && state.tf && state.tf !== tf ? viewNow() : null; // a timeframe switch keeps the view
+      const keep = o.view && !Number.isFinite(o.view.gap) ? o.view : o.keepView && state.tf && state.tf !== tf ? viewNow() : null; // a timeframe switch keeps the view; o.view: the view the trader left this chart with (a change of tab and back)
       const seq = ++state.seq;
+      rp.centre = !!o.centre;
       Object.assign(state, { coin, tf, ctx: {}, done: false, ready: null });
       chart.timeScale().applyOptions({ fixLeftEdge: false });
       status({ loading: true, text: `Loading ${coin} ${tf}…` });
@@ -348,11 +350,15 @@
         feed.setWatch(live ? [coin] : []);
         if (was && bars.length) {
           const i = lastClosed(bars, was.t), ok = bars[Math.max(1, i)].time + ms === open;
-          startHere(was.t, ok ? forming : null); // draws once, at the moment
+          startHere(was.t, ok ? forming : null, (o.view && Number.isFinite(o.view.gap) && o.view) || !!o.fresh); // draws once, at the moment
           state.pendingWas = null;
           if (!ok && was.t > bars[Math.max(1, i)].time + ms) self.replay.startAt(was.t); // the candles have a gap there: the forming one follows
           if (was.playing) self.replay.play(was.speed);
         } else render(); // the drawings and the other series, on the candles' own slots
+        // A chart just opened (another coin, another trade, the first load) is as after Reset chart view: its price scale fits
+        // its own candles, whatever the trader had dragged on the chart before (2026-10-05). A view found again (o.view) and a
+        // timeframe switch keep what the trader set.
+        if (o.fresh && !o.view) chart.priceScale("right").applyOptions({ autoScale: true });
         status({ loading: false, text: bars.length ? "" : `No ${tf} candles for ${coin}.` });
         state.ready = `${coin}|${tf}`;
         if (opts.onReady) opts.onReady();
@@ -362,8 +368,26 @@
       } catch (err) { if (seq === state.seq) status({ loading: false, error: true, text: err.message }); }
     };
     // a picture of the chart laid over it until the next frames are drawn on the new data
+    // The chart changes hands (the Chart tab's chart and a review's are one chart, chart-view.js): from the moment the new
+    // owner's lines and name are set until its candles are in and placed, the chart is covered, with the picture of this owner's
+    // chart as it was left when there is one of this size, else a plain surface. Never one chart dressed as the other
+    // (2026-10-05: for about 300 ms the Chart tab's candles stood in the review, the price scale stretched to fit both).
+    let coverEl = null, coverTimer = 0;
+    function uncover() { clearTimeout(coverTimer); if (coverEl) { coverEl.remove(); coverEl = null; } }
+    self.shot = () => { if (!state.bars.length) return null; try { const c = chart.takeScreenshot(); c.dataset.w = chart.timeScale().width() + chart.priceScale("right").width(); return c; } catch (e) { return null; } };
+    self.cover = (pic) => {
+      uncover();
+      const c = document.createElement("div"); c.className = "cv-cover";
+      Object.assign(c.style, { position: "absolute", left: "0", top: "0", right: "0", bottom: "0", zIndex: "5", background: "#fff", pointerEvents: "none", overflow: "hidden" });
+      if (pic && Math.abs(+pic.dataset.w - el.clientWidth) <= 2) { Object.assign(pic.style, { position: "absolute", left: "0", top: "0", width: el.clientWidth + "px", height: el.clientHeight + "px" }); c.appendChild(pic); }
+      el.appendChild(c); coverEl = c; coverTimer = setTimeout(uncover, 3000); // a load that fails still gives the chart back
+    };
+    self.viewNow = () => viewNow();
+    self.priceAuto = () => chart.priceScale("right").options().autoScale;
+    self.replayView = () => { const lr = chart.timeScale().getVisibleLogicalRange(); return rp.on && lr ? { width: lr.to - lr.from, gap: lr.to - (base() + rp.i) } : null; };
     function freeze() {
       const old = el.querySelector(".cv-freeze"); if (old) old.remove();
+      if (coverEl) { const c = coverEl; coverEl = null; clearTimeout(coverTimer); requestAnimationFrame(() => requestAnimationFrame(() => requestAnimationFrame(() => c.remove()))); return; } // the cover is the picture: off with the new candles in place
       if (!state.bars.length && !series.data().length) return; // nothing drawn yet: nothing to cover
       let shot = null; try { shot = chart.takeScreenshot(); } catch (e) { return; }
       shot.className = "cv-freeze";
@@ -429,15 +453,22 @@
     // candle is built from a lower timeframe up to the moment, like TradingView's replay.
     const lastClosed = (all, moment) => { const ms = TF_MS[state.tf]; let i = 0; for (let k = 0; k < all.length; k++) if (all[k].time + ms <= moment) i = k; return i; };
     // place(i, moment, partial): candle i is the last closed one, partial the candle forming at the moment (fetched before: one draw)
-    function place(i, moment, partial) {
-      const lr = chart.timeScale().getVisibleLogicalRange(), width = lr ? lr.to - lr.from : 120;
+    // fresh: a trade just opened shows at the chart's own candle width, whatever was on the chart before (2026-10-05: it took the
+    // candle width left over from the Chart tab's wider chart, so the same trade looked different after every change of tab);
+    // otherwise the trader's zoom stays (a timeframe switch, Back to the entry)
+    // fresh as { width, gap }: the view the trader left this review with (a change of tab and back, self.replayView)
+    function place(i, moment, partial, fresh) {
+      const ts = chart.timeScale(), lr = ts.getVisibleLogicalRange(), px = ts.width(), left = fresh && typeof fresh === "object" ? fresh : null;
+      // rp.centre (a review's chart): the moment in the middle, clear of the Nexus table in the corner (the trader, 2026-10-05:
+      // "the table hides the position"); else 20 candles of room on the right, like TradingView's replay
+      const width = left ? left.width : fresh && px > 0 ? px / THEME.barSpacing : lr ? lr.to - lr.from : 120, gap = left ? left.gap : rp.centre ? width / 2 : 20;
       rp.on = true; rp.i = Math.max(1, i); rp.noMore = false; rp.partial = partial || null; rp.moment = moment; rp.tok++; feed.setChart(null, "1m");
       replayShow(true);
-      chart.timeScale().setVisibleLogicalRange({ from: base() + rp.i - width + 20, to: base() + rp.i + 20 });
+      chart.timeScale().setVisibleLogicalRange({ from: base() + rp.i - width + gap, to: base() + rp.i + gap });
     }
-    function startHere(moment, partial) {
+    function startHere(moment, partial, fresh) {
       if (!rp.on) { rp.all = state.bars.slice(); rp.ctxAll = state.ctx; }
-      place(lastClosed(rp.all, moment), moment, partial);
+      place(lastClosed(rp.all, moment), moment, partial, fresh);
     }
     function replayShow(full) {
       const cut = rp.all.slice(0, rp.i + 1);
@@ -728,10 +759,16 @@
       render();
     };
     if (REG) REG.onChange(() => { setVolume(); render(); });
+    // What always stays on the price scale: the trade's entry, stop and target (a target far below the candles was off the
+    // scale: the review, 2026-10-04) and every position drawn on the chart (keepInView, chart-view.js: a new trade's position,
+    // a lesson, a target moved; 2026-10-05 a new trade's target lay above the chart, out of reach). Not while one is dragged:
+    // the prices are given when a change is done, so the scale never runs from the pointer.
+    let keepPrices = [];
+    const withTrade = (orig) => { const r = orig(), t = state.trade; if (!r) return r; const ps = (t ? [t.stop, t.target, t.entry] : []).concat(keepPrices).filter(Number.isFinite); if (!ps.length) return r; return { priceRange: { minValue: Math.min(r.priceRange.minValue, ...ps), maxValue: Math.max(r.priceRange.maxValue, ...ps) }, margins: r.margins }; };
+    self.keepInView = (prices) => { const next = (prices || []).filter(Number.isFinite); if (next.join() === keepPrices.join()) return; keepPrices = next; series.applyOptions({ autoscaleInfoProvider: withTrade }); };
     self.setTrade = (tr) => {
       state.trade = tr;
-      // the stop and the target always on the chart (a target far below the candles was off the scale: the review, 2026-10-04)
-      series.applyOptions({ autoscaleInfoProvider: (orig) => { const r = orig(); const t = state.trade; if (!r || !t) return r; const ps = [t.stop, t.target, t.entry].filter(Number.isFinite); return { priceRange: { minValue: Math.min(r.priceRange.minValue, ...ps), maxValue: Math.max(r.priceRange.maxValue, ...ps) }, margins: r.margins }; } });
+      series.applyOptions({ autoscaleInfoProvider: withTrade });
       render();
     };
     self.fit = () => chart.timeScale().fitContent();

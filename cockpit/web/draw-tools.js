@@ -5,7 +5,8 @@
 //
 //   const tools = DrawTools.attach(nexusChart, { toolbar, menu })
 //   tools.setCoin(coin)   load that coin's drawings
-//   tools.select(tool)    "cursor" | "horzray" | "path" | "rect" | "fib" | "long" | "short"
+//   tools.select(tool)    "cursor" | "horzray" | "path" | "rect" | "fib" | "long" | "short" | "measure"
+//   ui.risk() -> the price distance of 1R (the trade under review), or null: the ruler then reads in R too
 //   ui.memory { load(coin) -> list, onChange(list) }: drawings kept in memory, never loaded from or saved to the server (a Lab
 //   trade's position and notes, lab-view.js, which saves them with the trade); tools.setList(list) replaces them;
 //   tools.setMemory(memory or null, coin) switches between a trade's drawings and the coin's saved ones at runtime
@@ -22,6 +23,8 @@ const DrawTools = (function () {
     },
     long: { width: 2, line: "#22ab94", profit: "rgba(34, 171, 148, 0.22)", stop: "rgba(247, 82, 95, 0.22)", textColor: "#ffffff" },
     short: { width: 2, line: "#22ab94", profit: "rgba(34, 171, 148, 0.22)", stop: "rgba(247, 82, 95, 0.22)", textColor: "#ffffff" },
+    // the ruler (D57): not one of the trader's TradingView favorites; like TradingView's Measure, blue up and red down
+    measure: { up: "rgba(41, 98, 255, 0.14)", down: "rgba(247, 82, 95, 0.14)", textColor: "#ffffff", fontSize: 12 },
   };
   // ---- the trader's templates (TradingView drawing templates)
   const fvg = (text, fontSize, fill, border, middle) => ({ border: border || "rgba(0, 0, 0, 1)", width: 1, dash: 2, fill, extendRight: true, middle: { show: true, color: middle || "rgba(0, 0, 0, 1)", dash: 2 }, text, textColor: "rgba(0, 0, 0, 1)", fontSize, bold: true });
@@ -36,9 +39,9 @@ const DrawTools = (function () {
       "FVG (4H)": fvg("FVG (4H)", 10, "rgba(219, 219, 219, 0.2)"), "FVG (D)": fvg("FVG (D)", 10, "rgba(219, 219, 219, 0.2)"),
       "FVG (W)": fvg("FVG (W)", 10, "rgba(184, 184, 184, 0.2)"), "FVG (M)": Object.assign(fvg("FVG (M)", 10, "rgba(184, 184, 184, 0.2)", "rgba(255, 255, 255, 0)", "#9c27b0"), { dash: 0 }),
     },
-    fib: {}, long: {}, short: {},
+    fib: {}, long: {}, short: {}, measure: {},
   };
-  const POINTS = { horzray: 1, path: Infinity, rect: 2, fib: 2, long: 1, short: 1 };
+  const POINTS = { horzray: 1, path: Infinity, rect: 2, fib: 2, long: 1, short: 1, measure: 2 };
   // the settings of each tool, like TradingView's dialog: [path in the style, label, type]
   const FIELDS = {
     horzray: [["color", "Line color", "color"], ["width", "Line width", "width"], ["dash", "Line style", "dash"], ["showPrice", "Price label on the scale", "bool"], ["text", "Text", "text"], ["textColor", "Text color", "color"], ["fontSize", "Text size", "font"], ["bold", "Bold", "bool"]],
@@ -47,9 +50,10 @@ const DrawTools = (function () {
     fib: [["width", "Levels width", "width"], ["extendRight", "Extend right", "bool"], ["showCoeffs", "Show levels", "bool"], ["showPrices", "Show prices", "bool"], ["fontSize", "Labels size", "font"], ["trend.color", "Trend line color", "color"], ["trend.width", "Trend line width", "width"], ["trend.dash", "Trend line style", "dash"]],
     long: [["profit", "Target background", "color"], ["stop", "Stop background", "color"], ["textColor", "Text color", "color"], ["fontSize", "Text size", "font"]],
     short: [["profit", "Target background", "color"], ["stop", "Stop background", "color"], ["textColor", "Text color", "color"], ["fontSize", "Text size", "font"]],
+    measure: [["up", "Background up", "color"], ["down", "Background down", "color"], ["textColor", "Text color", "color"], ["fontSize", "Text size", "font"]],
   };
   const TFS = ["1m", "5m", "15m", "1h", "4h", "1d", "1w", "1M"], TF_NAME = { "1m": "1 minute", "5m": "5 minutes", "15m": "15 minutes", "1h": "1 hour", "4h": "4 hours", "1d": "1 day", "1w": "1 week", "1M": "1 month" };
-  const NAMES = { cursor: "Cursor", horzray: "Horizontal ray", path: "Path", rect: "Rectangle", fib: "Fib retracement", long: "Long position", short: "Short position" };
+  const NAMES = { cursor: "Cursor", horzray: "Horizontal ray", path: "Path", rect: "Rectangle", fib: "Fib retracement", long: "Long position", short: "Short position", measure: "Measure" };
   const MAGNET_PX = 30, HIT_PX = 6; // the magnet pulls from 30 px (the trader found 10 px too close to use)
   const clone = (o) => JSON.parse(JSON.stringify(o));
   // the trader's own default per tool ("Save as default" in the template menu, like TradingView), kept on this computer; the
@@ -144,6 +148,19 @@ const DrawTools = (function () {
       ctx.save(); line(ctx, { x: 0, y: q.y }, { x: size.width, y: q.y }, "rgba(41,98,255,0.6)", 1, 2);
       ctx.fillStyle = "#2962FF"; ctx.beginPath(); ctx.arc(q.x, q.y, 3, 0, Math.PI * 2); ctx.fill(); ctx.restore();
     }
+    // the ruler's reading: the move from its first point to its second in price and percent, in candles of the chart's timeframe
+    // and time, and in R of the trade under review (ui.risk, chart-view.js); pb: the price under the pointer while it is drawn
+    function measure(d, pb) {
+      const a = d.points[0], z = d.points[1], p2 = z ? z.p : pb; if (!a || p2 == null) return null;
+      const dp = p2 - a.p, pct = (dp / a.p) * 100, risk = ui.risk ? ui.risk() : null, sign = dp >= 0 ? "+" : "-";
+      const bars = z ? Math.round(Math.abs(z.t - a.t) / nc.tfMs()) : null, mins = z ? Math.round(Math.abs(z.t - a.t) / 60000) : null;
+      const span = mins == null ? "" : mins < 120 ? `${mins} min` : mins < 2880 ? `${+(mins / 60).toFixed(1)} h` : `${+(mins / 1440).toFixed(1)} d`;
+      const R = risk ? Math.abs(dp) / risk : null;
+      const lines = [`${sign}${fmt(Math.abs(dp))} (${sign}${Math.abs(pct).toFixed(2)}%)`];
+      if (bars != null) lines.push(`${bars} candle${bars === 1 ? "" : "s"}, ${span}`);
+      if (R != null) lines.push(`${R.toFixed(2)}R of the trade's risk`);
+      return { price: dp, pct, bars, mins, R, lines };
+    }
     function drawOne(ctx, size, d, sel) {
       const s = d.style, P = d.points.map(px);
       if (P.some((q) => q.x == null || q.y == null)) return;
@@ -173,6 +190,22 @@ const DrawTools = (function () {
           const label = (s.showCoeffs ? String(L.coeff) : "") + (s.showPrices ? ` (${fmt(price)})` : "");
           // the level number on the left of the fib, next to its line (the trader, 2026-10-03)
           if (label) text(ctx, label, x1 - 4, y, L.color, s.fontSize, "right", "middle");
+        }
+      } else if (d.tool === "measure") {
+        const a = P[0], b = P[1] || hover || a, up = b.y <= a.y, col = up ? "#2962FF" : "#f7525f";
+        const x1 = Math.min(a.x, b.x), x2 = Math.max(a.x, b.x), y1 = Math.min(a.y, b.y), y2 = Math.max(a.y, b.y), mx = (x1 + x2) / 2, my = (y1 + y2) / 2;
+        ctx.fillStyle = up ? s.up : s.down; ctx.fillRect(x1, y1, x2 - x1, y2 - y1);
+        line(ctx, { x: mx, y: a.y }, { x: mx, y: b.y }, col, 1, 0); line(ctx, { x: a.x, y: my }, { x: b.x, y: my }, col, 1, 0);
+        const head = (x, y, dx, dy) => { ctx.fillStyle = col; ctx.beginPath(); ctx.moveTo(x, y); ctx.lineTo(x - dx * 7 - dy * 4, y - dy * 7 - dx * 4); ctx.lineTo(x - dx * 7 + dy * 4, y - dy * 7 + dx * 4); ctx.closePath(); ctx.fill(); };
+        if (Math.abs(b.y - a.y) > 10) head(mx, b.y, 0, b.y > a.y ? 1 : -1);
+        if (Math.abs(b.x - a.x) > 10) head(b.x, my, b.x > a.x ? 1 : -1, 0);
+        const m = measure(d, nc.series.coordinateToPrice(b.y));
+        if (m) {
+          const fs = s.fontSize || 12; ctx.font = `${fs}px -apple-system, "Segoe UI", sans-serif`;
+          const w = Math.max(...m.lines.map((t) => ctx.measureText(t).width)) + 16, h = m.lines.length * (fs + 4) + 8;
+          const x = Math.max(4, Math.min(size.width - w - 4, mx - w / 2)), y = up ? Math.max(4, y1 - h - 6) : Math.min(size.height - h - 4, y2 + 6);
+          ctx.fillStyle = col; ctx.beginPath(); if (ctx.roundRect) ctx.roundRect(x, y, w, h, 3); else ctx.rect(x, y, w, h); ctx.fill();
+          m.lines.forEach((t, k) => text(ctx, t, x + w / 2, y + 4 + fs / 2 + 2 + k * (fs + 4), s.textColor, fs, "center"));
         }
       } else if (d.tool === "long" || d.tool === "short") {
         const e = d.points[0], st = d.points[1], tg = d.points[2], up = d.tool === "long" ? 1 : -1;
@@ -241,6 +274,10 @@ const DrawTools = (function () {
         }
         if (d.tool === "rect") {
           const x1 = Math.min(P[0].x, P[1].x), x2 = d.style.extendRight ? w : Math.max(P[0].x, P[1].x), y1 = Math.min(P[0].y, P[1].y), y2 = Math.max(P[0].y, P[1].y);
+          if (p.x >= x1 - HIT_PX && p.x <= x2 + HIT_PX && p.y >= y1 - HIT_PX && p.y <= y2 + HIT_PX) return { d };
+        }
+        if (d.tool === "measure") {
+          const x1 = Math.min(P[0].x, P[1].x), x2 = Math.max(P[0].x, P[1].x), y1 = Math.min(P[0].y, P[1].y), y2 = Math.max(P[0].y, P[1].y);
           if (p.x >= x1 - HIT_PX && p.x <= x2 + HIT_PX && p.y >= y1 - HIT_PX && p.y <= y2 + HIT_PX) return { d };
         }
         if (d.tool === "long" || d.tool === "short") {
@@ -375,6 +412,7 @@ const DrawTools = (function () {
       const before = drag.before; drag = null; block(false);
       try { el.releasePointerCapture(e.pointerId); } catch (err) { /* already released */ }
       if (moved) commit(before);
+      placeMenu();
     }, true);
     // right click, like TradingView: ends the tool in use and goes back to the cursor (a path of two points or more is kept)
     el.addEventListener("contextmenu", (e) => {
@@ -447,6 +485,24 @@ const DrawTools = (function () {
         `<button type="button" class="dt-icon dt-plain" id="dtLock" aria-pressed="${!!d.locked}" aria-label="${d.locked ? "Unlock" : "Lock"}" data-tip="${d.locked ? "Unlock" : "Lock"}"><svg viewBox="0 0 18 18" aria-hidden="true"><rect x="4" y="8" width="10" height="7" rx="1" fill="none" stroke="currentColor" stroke-width="1.2"/><path d="${d.locked ? "M6 8V6a3 3 0 0 1 6 0v2" : "M6 8V6a3 3 0 0 1 5.8-1"}" fill="none" stroke="currentColor" stroke-width="1.2"/></svg></button>` +
         `<button type="button" class="dt-icon dt-plain" id="dtHide" aria-label="Hide" data-tip="Hide"><svg viewBox="0 0 18 18" aria-hidden="true"><path d="M1.5 9S4.5 3.8 9 3.8 16.5 9 16.5 9 13.5 14.2 9 14.2 1.5 9 1.5 9z" fill="none" stroke="currentColor"/><path d="M3 15L15 3" stroke="currentColor"/></svg></button>` +
         `<button type="button" class="dt-icon" id="dtDel" aria-label="Delete" data-tip="Delete"><svg viewBox="0 0 18 18" aria-hidden="true"><path d="M3.5 5h11M7 5V3.5h4V5M5 5l.8 9.5h6.4L13 5" fill="none" stroke="currentColor" stroke-width="1.2"/></svg></button>`;
+      placeMenu();
+    }
+    // The bar sits at the top centre of the chart (the stylesheet). When the drawing it belongs to lies under it there (a
+    // review's position opens in the middle of the chart), it moves to the side of the drawing, left when there is room, so
+    // every handle of the drawing can be grabbed. After a move of the drawing it finds its place again.
+    function placeMenu() {
+      const m = ui.menu;
+      m.style.left = ""; m.style.transform = "";
+      if (!selected || m.hidden) return;
+      const H = handlesOf(selected).filter((q) => q.x != null && q.y != null);
+      if (!H.length) return;
+      const host = el.getBoundingClientRect(), box = m.getBoundingClientRect(), wrap = m.offsetParent ? m.offsetParent.getBoundingClientRect() : host;
+      const P = selected.points.map(px).filter((q) => q.x != null && q.y != null).concat(H);
+      const x1 = host.left + Math.min(...P.map((q) => q.x)) - 12, x2 = host.left + Math.max(...P.map((q) => q.x)) + 12, y1 = host.top + Math.min(...P.map((q) => q.y)) - 12, y2 = host.top + Math.max(...P.map((q) => q.y)) + 12;
+      if (x2 < box.left || x1 > box.right || y2 < box.top || y1 > box.bottom) return; // not under it
+      const left = x1 - box.width >= host.left + 4 ? x1 - box.width : x2 + box.width <= host.right - 4 ? x2 : null;
+      if (left == null) return; // the drawing spans the chart: the bar stays where it is
+      m.style.transform = "none"; m.style.left = Math.round(left - wrap.left) + "px";
     }
     ui.menu.addEventListener("input", (e) => { // the swatch follows the color as it is picked
       if (e.target.type === "color") { const c = e.target.parentElement.querySelector(".dt-sw-c"); if (c) c.style.background = e.target.value; }
@@ -546,7 +602,7 @@ const DrawTools = (function () {
     function setList(l) { list = l; selected = null; draft = null; redraw(); paintMenu(); }
     function setMemory(m, c) { flush(); ui.memory = m || null; return setCoin(c); }
     function tradeOf(d) { const e = d.points[0], tEnd = d.points[3] ? d.points[3].t : e.t + 25 * nc.tfMs(); return tradePath(d, e, d.points[1], d.points[2], d.tool === "long" ? 1 : -1, tEnd); }
-    return { setCoin, setList, setMemory, tradeOf, select, clear, showAll, get hovered() { return hoverD; }, openSettings: (d) => openSettings(d), get hiddenCount() { return list.filter((d) => d.hidden).length; }, get snap() { return snap; }, get list() { return list; }, get tool() { return tool; }, get magnet() { return magnet; }, undo: doUndo, redo: doRedo };
+    return { measureOf: (d) => measure(d), setCoin, setList, setMemory, tradeOf, select, clear, showAll, get hovered() { return hoverD; }, openSettings: (d) => openSettings(d), get hiddenCount() { return list.filter((d) => d.hidden).length; }, get snap() { return snap; }, get list() { return list; }, get tool() { return tool; }, get magnet() { return magnet; }, undo: doUndo, redo: doRedo };
   }
 
   return { attach, DEFAULTS, TEMPLATES, NAMES };

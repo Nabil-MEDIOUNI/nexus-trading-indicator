@@ -463,6 +463,170 @@ class History:
 
     _slow_at = {}
 
+    # ---- checked against Kraken's own candles, and repaired (D58)
+    def _meta(self, k, v=None):
+        with self.lock:
+            if v is None:
+                r = self.db.execute("SELECT v FROM meta WHERE k=?", (k,)).fetchone()
+                return json.loads(r[0]) if r else None
+            self.db.execute(
+                "INSERT OR REPLACE INTO meta VALUES (?,?)", (k, json.dumps(v))
+            )
+            self.db.commit()
+            return v
+
+    def repair_hour(self, coin, hour, want, fetch=None, pause=1.1, sleep=time.sleep):
+        """One hour's 1m candles built again from every trade Kraken gives for it, asked from the start of each of its
+        minutes: Kraken's trades endpoint can leave trades out of one page and give them from another starting point
+        (2026-09-10 08:11 UTC, 23 BTC trades). The hour is rewritten only when the trades now add up to `want`, the volume of
+        Kraken's own hourly candle: then it is the complete hour. Returns {hour, before, after, want, calls, fixed}."""
+        fetch = fetch or fetch_trades
+        end, have, calls = hour + 60 * MIN, {}, 0
+        same = lambda a: abs(a - want) <= 1e-6 * max(1.0, abs(want))  # noqa: E731
+        total = lambda: sum(x[2] for x in have.values())  # noqa: E731
+        before = sum(r[5] for r in self.rows(coin, "1m", hour, end - MIN))
+        for k in range(60):
+            if same(total()):
+                break
+            since, upto = (
+                (hour + k * MIN) * 1_000_000 - 300_000_000,
+                hour + (k + 1) * MIN,
+            )
+            while True:
+                if calls:
+                    sleep(pause)
+                trades, last_ns = fetch(PAIRS[coin], since)
+                calls += 1
+                for tr in trades:
+                    tid, ms = (tr[3] if len(tr) > 3 else None), int(tr[2] * 1000)
+                    if tid is not None and hour <= ms < end:
+                        have[tid] = (tr[2], tr[0], tr[1])
+                # this minute is read once a page reaches past it (or Kraken has no more)
+                if (
+                    not trades
+                    or int(trades[-1][2] * 1000) >= upto
+                    or int(last_ns) <= since
+                ):
+                    break
+                since = int(last_ns)
+        after, fixed, replaced = total(), False, None
+        if same(after) and not same(before):
+            rows, cur = [], None
+            for tid in sorted(have, key=lambda i: (have[i][0], i)):
+                ts, price, vol = have[tid]
+                t = int(ts * 1000) // MIN * MIN
+                if cur and t != cur[0]:
+                    rows.append(tuple(cur))
+                    cur = None
+                if cur is None:
+                    cur = [t, price, price, price, price, vol, 1]
+                else:
+                    cur[2], cur[3], cur[4] = (
+                        max(cur[2], price),
+                        min(cur[3], price),
+                        price,
+                    )
+                    cur[5] += vol
+                    cur[6] += 1
+            if cur:
+                rows.append(tuple(cur))
+            with self.lock:
+                # the minutes as they were, kept with the record of the repair (meta): nothing is lost for good
+                replaced = [
+                    list(r)
+                    for r in self.db.execute(
+                        "SELECT t, o, h, l, c, v, n FROM m1 WHERE pair=? AND t>=? AND t<? ORDER BY t",
+                        (coin, hour, end),
+                    )
+                ]
+                self.db.execute("BEGIN")
+                try:
+                    self.db.execute(
+                        "DELETE FROM m1 WHERE pair=? AND t>=? AND t<?",
+                        (coin, hour, end),
+                    )
+                    self.db.executemany(
+                        "INSERT INTO m1 VALUES (?,?,?,?,?,?,?,?)",
+                        ((coin, *r) for r in rows),
+                    )
+                    self.db.execute("COMMIT")
+                except Exception:
+                    self.db.execute("ROLLBACK")
+                    raise
+            self.rebuild_agg(coin, frm=hour)
+            fixed = True
+        return {
+            "hour": hour,
+            "before": before,
+            "after": after,
+            "want": want,
+            "calls": calls,
+            "fixed": fixed,
+            "replaced": replaced,
+        }
+
+    def audit(
+        self,
+        coin,
+        hours=72,
+        fetch_ohlc=None,
+        fetch_trades=None,
+        now_ms=None,
+        max_repairs=2,
+        pause=1.1,
+        sleep=time.sleep,
+        log=None,
+    ):
+        """The last `hours` closed hours against Kraken's own hourly candles (one request). An hour whose volume differs is
+        repaired from Kraken's trades (repair_hour), at most `max_repairs` a call; each hour is tried once and remembered,
+        fixed or not (Kraken's candle can hold volume its trades never show). Returns what was tried."""
+        log = log or (lambda m: None)
+        now_ms = now_ms or int(time.time() * 1000)
+        covered = self.covered_until(coin) or 0
+        rows = (fetch_ohlc or globals()["fetch_ohlc"])(PAIRS[coin], 60)[
+            :-1
+        ]  # the last one is still open
+        ours = (
+            {
+                r[0]: r
+                for r in self.rows(
+                    coin, "1h", int(rows[0][0]) * 1000, int(rows[-1][0]) * 1000
+                )
+            }
+            if rows
+            else {}
+        )
+        out = []
+        for r in rows[-hours:]:
+            hour, want = int(r[0]) * 1000, float(r[6])
+            if int(r[7]) <= 0 or hour + 60 * MIN > min(covered, now_ms - 10 * MIN):
+                continue  # no trades, or not all of its minutes stored yet
+            mine = ours.get(hour)
+            if mine and abs(mine[5] - want) <= 1e-6 * max(1.0, abs(want)):
+                continue
+            key = f"audit:{coin}:{hour}"
+            if self._meta(key) is not None:
+                continue  # tried before
+            if max_repairs is not None and len(out) >= max_repairs:
+                break
+            res = self.repair_hour(
+                coin, hour, want, fetch=fetch_trades, pause=pause, sleep=sleep
+            )
+            self._meta(key, dict(res, at=now_ms))
+            when = time.strftime("%Y-%m-%d %H:%M", time.gmtime(hour / 1000))
+            if res["fixed"]:
+                log(
+                    f"{coin}: the hour of {when} UTC repaired from Kraken's trades: volume {res['before']:.8g} is now "
+                    f"{res['after']:.8g}, Kraken's own candle"
+                )
+            else:
+                log(
+                    f"{coin}: the hour of {when} UTC differs from Kraken's own candle (volume {res['before']:.8g}, Kraken "
+                    f"{want:.8g}) and Kraken's trades do not add up to it ({res['after']:.8g}): left as it is"
+                )
+            out.append(res)
+        return out
+
     def status(self, coin):
         with self.lock:
             n, a, b = self.db.execute(
@@ -520,17 +684,54 @@ def fetch_trades(pair, since_ns, timeout=30):
     raise RuntimeError("Kraken trades could not be read after 8 tries")
 
 
-def fetch_ohlc(pair, interval_min, since_s=0, timeout=20):
-    """Kraken's OHLC rows: [t s, o, h, l, c, vwap, volume, count]; the last row is the open candle."""
+class RateLimited(RuntimeError):
+    """Kraken said "Too many requests" and kept saying it: the caller slows down (Keeper.failed)."""
+
+
+def _limited(errors):
+    return any("Too many requests" in e or "Rate limit" in e for e in errors)
+
+
+def fetch_ohlc(pair, interval_min, since_s=0, timeout=20, sleep=time.sleep, tries=3):
+    """Kraken's OHLC rows: [t s, o, h, l, c, vwap, volume, count]; the last row is the open candle. A rate limit is waited
+    out (3 s, then 6 s) like the trades do; one that does not let up is a RateLimited."""
     url = f"{API}/OHLC?pair={pair}&interval={interval_min}&since={int(since_s)}"
-    with urllib.request.urlopen(
-        urllib.request.Request(url, headers=HEADERS), timeout=timeout
-    ) as r:
-        data = json.loads(r.read())
-    if data.get("error"):
-        raise RuntimeError("Kraken: " + ", ".join(data["error"]))
-    res = data["result"]
-    return res[next(k for k in res if k != "last")]
+    for attempt in range(tries):
+        with urllib.request.urlopen(
+            urllib.request.Request(url, headers=HEADERS), timeout=timeout
+        ) as r:
+            data = json.loads(r.read())
+        if not data.get("error"):
+            res = data["result"]
+            return res[next(k for k in res if k != "last")]
+        if not _limited(data["error"]):
+            raise RuntimeError("Kraken: " + ", ".join(data["error"]))
+        if attempt < tries - 1:
+            sleep(3 * 2**attempt)
+    raise RateLimited("Kraken: " + ", ".join(data["error"]))
+
+
+def take_lock(path):
+    """An exclusive lock on a file, held as long as the returned file stays open (the system frees it when the process ends,
+    however it ends), or None when another process holds it. The server that holds it does the background work of this
+    computer: the keeper, the candle warmer and the map builder (D58). Two servers each doing it wrote the same databases
+    ("database is locked") and shared one Kraken limit ("Too many requests")."""
+    os.makedirs(os.path.dirname(path) or ".", exist_ok=True)
+    f = open(path, "a+b")
+    try:
+        if os.name == "nt":
+            import msvcrt
+
+            f.seek(0)
+            msvcrt.locking(f.fileno(), msvcrt.LK_NBLCK, 1)
+        else:
+            import fcntl
+
+            fcntl.flock(f.fileno(), fcntl.LOCK_EX | fcntl.LOCK_NB)
+    except OSError:
+        f.close()
+        return None
+    return f
 
 
 class Keeper(threading.Thread):
@@ -560,6 +761,8 @@ class Keeper(threading.Thread):
         self.ohlc = ohlc  # and for the OHLC rows
         self.pause = pause
         self.behind = set()
+        self.cool = 0  # seconds to wait after Kraken's rate limit: 30, 60, ... 600; 0 when all is well
+        self.rounds = 0  # every 4th round one coin's last 72 hours are checked against Kraken's own candles (History.audit)
         self._halt = threading.Event()
 
     def stop(self):
@@ -587,6 +790,28 @@ class Keeper(threading.Thread):
         self.history.rebuild_agg(coin, frm=before)
         return "filled"
 
+    def failed(self, coin, e):
+        """What a failed step means: the seconds to wait before the next round. Kraken's rate limit is not a coin's failure:
+        the round stops and the keeper waits, longer each time (30 s to 10 minutes), and says so once. Nothing is lost: the
+        next top-up asks for every minute since the coin's coverage ends."""
+        if isinstance(e, RateLimited):
+            if not self.cool:
+                self.log(
+                    "Kraken's rate limit: the history keeper is slowing down until Kraken answers again (nothing is lost, "
+                    "every minute since the last one stored is asked for again)"
+                )
+            self.cool = min(600, max(30, self.cool * 2))
+            return self.cool
+        self.log(f"{coin}: history update failed: {str(e)[:120]}")
+        return 0
+
+    def worked(self):
+        if self.cool:
+            self.log(
+                "Kraken answers again: the history keeper is back to once a minute"
+            )
+        self.cool = 0
+
     def run(self):
         while not self._halt.is_set():
             started = time.monotonic()
@@ -595,10 +820,28 @@ class Keeper(threading.Thread):
                     return
                 try:
                     did = self.step(coin)
+                    self.worked()
                 except Exception as e:  # noqa: BLE001 - one coin never stops the others
-                    self.log(f"{coin}: history update failed: {str(e)[:120]}")
                     did = None
+                    if self.failed(coin, e):
+                        self._halt.wait(self.cool)
+                        break  # the rest of the round would only be refused too
                 self._halt.wait(0.2 if did == "filled" else 1.1)
+            self.rounds += 1
+            if (
+                not self.behind
+                and not self.cool
+                and self.rounds % 4 == 0
+                and self.fill is None
+            ):
+                coin = self.coins[
+                    (self.rounds // 4) % len(self.coins)
+                ]  # each coin about once an hour
+                try:
+                    self.history.audit(coin, log=self.log, pause=self.pause)
+                except Exception as e:  # noqa: BLE001 - a check that fails is tried again at the coin's next turn
+                    if isinstance(e, RateLimited):
+                        self.failed(coin, e)
             # while any coin is still behind, go straight on: the fill is the work, the cycle pause is for topping up
             if not self.behind:
                 self._halt.wait(max(1.0, self.cycle - (time.monotonic() - started)))

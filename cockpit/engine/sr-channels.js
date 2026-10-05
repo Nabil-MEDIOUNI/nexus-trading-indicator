@@ -5,6 +5,10 @@
 //   srChannels(candles, settings) -> [{ top, bottom, color }]   the channels on the last candle, strongest first; each is drawn
 //                                                                across the whole chart (extend both)
 // Kept as the original does it, quirks included: the strength sort writes only one side of each swap.
+// Pine works the channels out again on every bar that confirms a pivot, and the last of those bars decides what is drawn. Only
+// that bar is worked out here (the pivots within the loopback before it are all it reads): the same channels as going through
+// every bar, at about a hundredth of the work on a chart of 1,000 candles (a replay step asks for them each time, D56).
+// tests/sr-channels.test.js compares it with the bar-by-bar version (tests/fixtures/sr-channels-reference.js) on every cut.
 (function (root, factory) {
   if (typeof module === "object" && module.exports) module.exports = factory();
   else root.NexusSR = factory();
@@ -25,11 +29,17 @@
       for (let k = i + 1; k <= i + prd; k++) if (high ? f(c[k]) >= v : f(c[k]) <= v) return null;
       return v;
     };
+    // the last bar that confirmed a pivot, and the pivots it still holds (those within the loopback, the newest first)
+    let last = -1;
+    for (let n = c.length - 1; n >= prd; n--) if (pivot(n - prd, true) !== null || pivot(n - prd, false) !== null) { last = n; break; }
     const pivotvals = [], pivotlocs = [];
     let sr = new Array(20).fill(0);
-    for (let n = 0; n < c.length; n++) {
-      const ph = n - prd >= 0 ? pivot(n - prd, true) : null, pl = n - prd >= 0 ? pivot(n - prd, false) : null;
-      if (ph === null && pl === null) continue;
+    for (let m = Math.max(prd, last - st.loopback); last >= 0 && m < last; m++) {
+      const ph = pivot(m - prd, true), pl = pivot(m - prd, false);
+      if (ph !== null || pl !== null) { pivotvals.unshift(ph !== null ? ph : pl); pivotlocs.unshift(m); }
+    }
+    for (let n = last; n >= 0 && n === last; n++) {
+      const ph = pivot(n - prd, true), pl = pivot(n - prd, false);
       // ta.highest(300) / ta.lowest(300): na until 300 bars exist
       let cwidth = NaN;
       if (n >= 299) { let hi = -Infinity, lo = Infinity; for (let k = n - 299; k <= n; k++) { hi = Math.max(hi, c[k].high); lo = Math.min(lo, c[k].low); } cwidth = ((hi - lo) * st.channelW) / 100; }

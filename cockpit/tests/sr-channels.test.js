@@ -43,3 +43,26 @@ for (const f of fs.readdirSync(CAPS).filter((x) => x.endsWith(".json")).sort()) 
     assert.ok(ours.length >= 3);
   });
 }
+
+// the channels worked out on the last pivot bar only (D56) equal the bar-by-bar version on every cut of the candles: a replay
+// asks for them at every step
+const REF = require("./fixtures/sr-channels-reference.js");
+test("the same channels as going through every bar, on every cut", () => {
+  let cuts = 0;
+  const sets = [bars].concat(fs.readdirSync(CAPS).filter((x) => x.endsWith(".json")).sort().map((f) => JSON.parse(fs.readFileSync(path.join(CAPS, f), "utf8")).candles.map((r) => ({ time: r[0], open: r[1], high: r[2], low: r[3], close: r[4] }))));
+  for (const b of sets) {
+    const c = b.slice(-1500); // the bar-by-bar version is slow: the first 340 cuts (the warm-up), every 7th after, every one of the last 150
+    for (let n = 0; n <= c.length; n += n < 340 || n >= c.length - 150 ? 1 : 7) { const cut = c.slice(0, n); assert.deepStrictEqual(SR.srChannels(cut), REF.srChannels(cut), `cut at ${n}`); cuts++; }
+    for (const settings of [{ source: "Close/Open" }, { loopback: 100, maxNum: 3 }, { prd: 4, channelW: 2, minStrength: 2 }]) {
+      for (let n = c.length - 40; n <= c.length; n++) assert.deepStrictEqual(SR.srChannels(c.slice(0, n), settings), REF.srChannels(c.slice(0, n), settings), `cut at ${n} with ${JSON.stringify(settings)}`);
+    }
+  }
+  assert.ok(cuts > 1000, `cuts compared: ${cuts}`);
+});
+
+test("New York's offset: the daylight-saving weeks of several years, asked in any order", () => {
+  const E = require("../engine/market.js");
+  const at = (iso) => E.nyOffsetHours(Date.parse(iso));
+  assert.deepStrictEqual([at("2026-03-08T06:59:00Z"), at("2026-03-08T07:00:00Z"), at("2026-11-01T05:59:00Z"), at("2026-11-01T06:00:00Z")], [5, 4, 4, 5]);
+  assert.deepStrictEqual([at("2024-07-01T00:00:00Z"), at("2026-01-01T00:00:00Z"), at("2025-12-31T23:59:00Z"), at("2025-03-09T07:00:00Z"), at("2023-01-15T12:00:00Z")], [4, 5, 5, 4, 5]);
+});

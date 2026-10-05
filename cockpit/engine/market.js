@@ -12,16 +12,19 @@ const WATCHLIST = Object.keys(KRAKEN_PAIRS); // the coins of the Cockpit
 // Sessions / killzones — real US daylight-saving calendar
 // ----------------------------------------------------------------------------
 
+// The daylight-saving window of the last year asked: the chart asks for every candle of every session on every drawing, and
+// the window changes once a year (a replay step spent 6 ms here, D56).
+let dstYear = null; // { from, to, start, end }: the year in ms and its daylight-saving window
 function nyOffsetHours(utcMs) {
-  const d = new Date(utcMs);
-  const year = d.getUTCFullYear();
-  const marchFirst = new Date(Date.UTC(year, 2, 1)).getUTCDay();
-  const secondSundayMarch = 1 + ((7 - marchFirst) % 7) + 7;
-  const dstStart = Date.UTC(year, 2, secondSundayMarch, 7, 0, 0);
-  const novFirst = new Date(Date.UTC(year, 10, 1)).getUTCDay();
-  const firstSundayNov = 1 + ((7 - novFirst) % 7);
-  const dstEnd = Date.UTC(year, 10, firstSundayNov, 6, 0, 0);
-  return utcMs >= dstStart && utcMs < dstEnd ? 4 : 5;
+  if (!dstYear || utcMs < dstYear.from || utcMs >= dstYear.to) {
+    const year = new Date(utcMs).getUTCFullYear();
+    const marchFirst = new Date(Date.UTC(year, 2, 1)).getUTCDay();
+    const secondSundayMarch = 1 + ((7 - marchFirst) % 7) + 7;
+    const novFirst = new Date(Date.UTC(year, 10, 1)).getUTCDay();
+    const firstSundayNov = 1 + ((7 - novFirst) % 7);
+    dstYear = { from: Date.UTC(year, 0, 1), to: Date.UTC(year + 1, 0, 1), start: Date.UTC(year, 2, secondSundayMarch, 7, 0, 0), end: Date.UTC(year, 10, firstSundayNov, 6, 0, 0) };
+  }
+  return utcMs >= dstYear.start && utcMs < dstYear.end ? 4 : 5;
 }
 
 const SESSION_WINDOWS = [["Asia", 20, 24], ["London", 2, 5], ["NYAM", 9.5, 11], ["NYLunch", 12, 13], ["NYPM", 13.5, 16]];

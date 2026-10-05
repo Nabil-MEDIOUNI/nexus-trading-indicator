@@ -31,7 +31,7 @@ const ChartView = (function () {
   function ensure() {
     if (chartObj) return chartObj;
     chartObj = NexusChart.create($("cvChart"), { onStatus: status, onRender: () => Legend.paint(), onReplay: (s) => Replay.paint(s), onReady: () => { const lb = lab; paintTable().then(() => { if (lab && lab === lb) labReady(); }); } }); // a Lab trade is ready with its table: the chart at the entry is stored whole
-    tools = DrawTools.attach(chartObj, { toolbar: $("dtBar"), menu: $("dtMenu") });
+    tools = DrawTools.attach(chartObj, { toolbar: $("dtBar"), menu: $("dtMenu"), risk: () => { const p = lab ? tradePosition() : null; return p && p.entry !== p.stop ? Math.abs(p.entry - p.stop) : null; } });
     return chartObj;
   }
   // the chart is visible where it is now (the Chart tab or the Lab): keys and the replay act only then
@@ -58,8 +58,9 @@ const ChartView = (function () {
   //   the trader's own trade's position is the trade: moved, the trade follows; removed, the trade goes to the bin after a yes
   //   New trade (no position yet): the first long or short drawn becomes the trade
   const lessonsOf = (l) => l.filter((d) => isPos(d) && d.id !== POS);
+  const keepPositions = () => chartObj.keepInView(lab ? lab.drawings.filter(isPos).flatMap((d) => d.points.slice(0, 3).map((q) => q.p)) : []); // every position stays on the price scale
   function settle(l) {
-    lab.drawings = l;
+    lab.drawings = l; keepPositions();
     const now = l.find((d) => d.id === POS), pos = now ? JSON.stringify(now.points) : "", notes = l.filter((d) => d.id !== POS), notesNow = JSON.stringify(notes);
     if (now && pos !== lab.posSeen && !lab.t.rules && lab.on.position) lab.on.position(posOf(now), false);
     if (notesNow !== lab.notesSeen && lab.on.drawings) lab.on.drawings(notes);
@@ -73,7 +74,7 @@ const ChartView = (function () {
     const prev = lab.drawings, before = prev.find((d) => d.id === POS), now = l.find((d) => d.id === POS);
     if (!before && lab.t.id === "new") {
       const first = lessonsOf(l).pop();
-      if (first) { first.id = POS; lab.drawings = l; tools.setList(l); lab.posSeen = JSON.stringify(first.points); if (lab.on.position) lab.on.position(posOf(first), true); reviewResult(); }
+      if (first) { first.id = POS; lab.drawings = l; keepPositions(); tools.setList(l); lab.posSeen = JSON.stringify(first.points); if (lab.on.position) lab.on.position(posOf(first), true); reviewResult(); }
       return;
     }
     if (before && !now) { // the trade's own position removed
@@ -105,14 +106,25 @@ const ChartView = (function () {
     }
     settle(l);
   }
+  // The chart changes hands between the Chart tab and a review: each side's chart is left as a picture and a view, and found
+  // again as it was (nexus-chart.js cover). A review is found at the timeframe, the moment and the zoom the trader left it at.
+  let chartLeft = null, labLeft = null; // { key, view, pic } and { id, tf, moment, view, pic }
   function openTrade(t, on) {
     ensure();
+    const from = !lab, back = from && labLeft && labLeft.id === t.id ? labLeft : null;
+    if (from && chartObj.state.ready === `${view.coin}|${view.tf}` && !chartObj.replay.on) chartLeft = { key: `${view.coin}|${view.tf}`, view: chartObj.viewNow(), pic: chartObj.shot() };
+    else if (from) chartLeft = null;
+    labLeft = null;
     if (!lab) userView = { coin: view.coin, tf: view.tf };
     const draw = (t.drawings || []).filter((d) => d.id !== POS);
     lab = { t, on: on || {}, drawings: Number.isFinite(t.entry) ? [positionDrawing(t)].concat(draw) : draw, placed: false, end: Math.min(Date.now(), t.end || t.entryTime + 24 * 3600000) };
     const p0 = lab.drawings.find((d) => d.id === POS); lab.posSeen = p0 ? JSON.stringify(p0.points) : ""; lab.notesSeen = JSON.stringify(draw);
     document.body.classList.add("lab-mode"); $("rpEntry").hidden = false;
-    view.coin = t.coin; view.tf = TFS.includes(t.tf) ? t.tf : view.tf; paintTfs(); paintSym();
+    view.coin = t.coin; view.tf = back ? back.tf : TFS.includes(t.tf) ? t.tf : view.tf; paintTfs(); paintSym();
+    lab.resume = back; keepPositions();
+    // from the Chart tab: the review's own picture (or a plain surface); from another trade: the chart as it is now stays up
+    // until the new trade's candles are placed (never the old candles with the new trade's lines)
+    chartObj.cover(from ? (back ? back.pic : null) : chartObj.shot());
     chartObj.setTrade(Number.isFinite(t.entry) ? { time: t.entryTime, dir: t.side, entry: t.entry, stop: t.stop, target: t.target, markOnly: true } : null);
     toolsCoin = view.coin;
     tools.setMemory({ load: () => lab.drawings, onChange: labChanged }, view.coin);
@@ -120,14 +132,18 @@ const ChartView = (function () {
   }
   function closeTrade() {
     if (!lab) return;
+    labLeft = lab.placed && chartObj.replay.on && chartObj.state.ready === `${view.coin}|${view.tf}` ? { id: lab.t.id, tf: view.tf, moment: chartObj.moment(), view: chartObj.replayView(), pic: chartObj.shot() } : null;
     lab = null;
     document.body.classList.remove("lab-mode"); $("rpEntry").hidden = true;
     if (userView) Object.assign(view, userView);
+    const back = chartLeft && chartLeft.key === `${view.coin}|${view.tf}` ? chartLeft : null;
+    chartLeft = null;
     paintTfs(); paintSym();
-    chartObj.setTrade(null);
+    chartObj.cover(back ? back.pic : null);
+    chartObj.setTrade(null); keepPositions();
     toolsCoin = view.coin;
     tools.setMemory(null, view.coin);
-    load(true);
+    load(true, back && back.view);
   }
   function labReady() {
     if (!lab || lab.placed) return;
@@ -139,7 +155,7 @@ const ChartView = (function () {
   function context() {
     if (!chartObj) return null;
     const iso = (t) => new Date(t).toISOString().slice(0, 16) + "Z";
-    const drawings = (lab ? lab.drawings : tools.list).map((d) => ({ tool: d.id === POS ? `the trade's position (${d.tool})` : isPos(d) ? `the trader's own position, a lesson (${d.tool})` : d.tool, points: d.points.map((q) => ({ time: iso(q.t), price: +(+q.p).toPrecision(6) })), text: d.text || (d.style && d.style.text) || undefined, levels: d.tool === "fib" && d.style && d.style.levels ? d.style.levels.map((L) => L.coeff) : undefined }));
+    const drawings = (lab ? lab.drawings : tools.list).map((d) => ({ tool: d.id === POS ? `the trade's position (${d.tool})` : isPos(d) ? `the trader's own position, a lesson (${d.tool})` : d.tool, points: d.points.map((q) => ({ time: iso(q.t), price: +(+q.p).toPrecision(6) })), text: d.text || (d.style && d.style.text) || undefined, template: d.template || undefined, levels: d.tool === "fib" && d.style && d.style.levels ? d.style.levels.map((L) => L.coeff) : undefined }));
     return Object.assign({}, chartObj.snapshot(), { nexusTable: lastTable, drawings });
   }
   function backToEntry() { if (!lab || !chartObj) return; chartObj.replay.pause(); chartObj.replay.startAt(lab.t.entryTime); }
@@ -179,9 +195,12 @@ const ChartView = (function () {
 
   // fresh: a trade opened or closed (nothing of the replay before is kept); else a timeframe switch keeps the moment in view.
   // A Lab trade opens at its entry (everything that had happened by then, drawn once). The table follows when ready (onReady).
-  function load(fresh) {
+  // left: the view the trader left the Chart tab's chart with (closeTrade); a review left and found again: lab.resume
+  function load(fresh, left) {
     ensure();
-    const o = lab ? { keepView: !fresh, fresh: !!fresh, until: lab.end, replayAt: lab.placed && !fresh ? undefined : lab.t.entryTime } : { keepView: !fresh, fresh: !!fresh };
+    const res = lab && lab.resume; if (lab) lab.resume = null;
+    const o = lab ? { keepView: !fresh, fresh: !!fresh, centre: true, until: lab.end, replayAt: res ? res.moment : lab.placed && !fresh ? undefined : lab.t.entryTime, view: res ? res.view : undefined } : { keepView: !fresh, fresh: !!fresh, view: left || undefined };
+    if (res) lab.placed = true; // found again where it was left: its chart at the entry is stored already
     chartObj.load(view.coin, view.tf, o);
     if (toolsCoin !== view.coin) { toolsCoin = view.coin; tools.setCoin(view.coin); } // drawings belong to the coin, not the timeframe
   }
@@ -225,7 +244,7 @@ const ChartView = (function () {
     if (seq === tableSeq) tableTimer = setTimeout(paintTable, 30000);
   }
 
-  $("cvCoin").addEventListener("change", () => { view.coin = $("cvCoin").value; save(); load(); paintSym(); });
+  $("cvCoin").addEventListener("change", () => { view.coin = $("cvCoin").value; save(); load(true); paintSym(); }); // another coin: a chart just opened (as after Reset chart view)
 
   // The coin picker, like TradingView's symbol search: the symbol on a button, a list with the exchange, a filter as you type,
   // arrow keys and Enter. It sets the hidden select above, which stays the one source of the choice.

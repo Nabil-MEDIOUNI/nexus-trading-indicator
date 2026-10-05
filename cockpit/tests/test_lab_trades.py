@@ -376,7 +376,9 @@ class Result(unittest.TestCase):
             drawings,
         )
         self.assertIn("your fib 0.5", r["targetAtLevel"])  # 10 + (12 - 10) * 0.5 = 11
-        self.assertEqual(r["nearestBeyondStop"][0]["name"], "your line Asia low")
+        self.assertEqual(
+            r["nearestBeyondStop"][0]["name"], "your Asia low"
+        )  # by the name the trader gave it
         self.assertIn(
             "your fib 0",
             r["stopNearLevel"]
@@ -454,6 +456,130 @@ class Story(unittest.TestCase):
         ):
             self.assertIn('"atTheLevels"', text)
         self.assertIn("why it is A+", lab_claude.suggest_prompt(t, "why", st, []))
+
+    def test_the_facts_in_plain_lines_and_what_the_trader_sees_differently(self):
+        # 2026-10-05: "helping me and the system understand each other": the system says what it understood, the trader marks
+        # a line they see differently, Claude is told
+        import lab_claude
+
+        m = 60000
+        rows = [
+            [0, 10.2, 10.3, 10.1, 10.2, 1],
+            [m, 10.2, 10.25, 9.9, 10.15, 1],  # a sweep of the Asia low 10.0
+            [
+                2 * m,
+                10.15,
+                10.4,
+                10.05,
+                10.35,
+                1,
+            ],  # touches the trader's line at 10.05 and turns
+        ]
+        chart = {
+            "liquidityLevels": [{"name": "Asia low", "price": 10.0}],
+            "fvgs": [{"name": "FVG (15min)", "top": 10.4, "bottom": 10.3}],
+            "nexusTable": {
+                "rows": [{"tf": "4H", "swing": "up"}, {"tf": "1H", "swing": "down"}]
+            },
+            "drawings": [
+                {
+                    "tool": "rect",
+                    "template": "Demand Zone",
+                    "points": [{"price": 10.05}, {"price": 9.95}],
+                }
+            ],
+        }
+        trade = {
+            "entry": 10.35,
+            "stop": 9.85,
+            "target": 11.1,
+            "side": 1,
+            "entryTime": 3 * m,
+        }
+        st = lab_claude.story(trade, chart, rows)
+        kinds = {x["level"]: x["lastKind"] for x in st["atTheLevels"]}
+        self.assertEqual(
+            (kinds["Asia low"], kinds["your Demand Zone top"]), ("sweep", "touch")
+        )  # a touch is not a sweep
+        fs = lab_claude.facts(lab_claude.entry_read(trade, chart), st)
+        by = {f["key"].split(":")[0]: f["text"] for f in fs}
+        self.assertEqual(
+            [f["key"].split(":")[0] for f in fs],
+            ["level", "level", "trigger", "entry", "stop", "target", "timeframes"],
+        )
+        self.assertIn(
+            "wicked below it to 9.9 and closed back above (a sweep) at Asia low (10)",
+            fs[0]["text"],
+        )  # the chart's level first
+        self.assertIn("in FVG (15min)", by["entry"])
+        self.assertIn("beyond the leg's extreme 9.9", by["stop"])
+        self.assertIn("Target 1.5R, at no level, beyond the recent range", by["target"])
+        self.assertEqual(by["timeframes"], "With the swing on 4H; against it on 1H.")
+        # without candles: the lines the read alone gives
+        self.assertEqual(
+            [
+                f["key"]
+                for f in lab_claude.facts(lab_claude.entry_read(trade, chart), None)
+            ],
+            ["entry", "stop", "target"],
+        )
+        # the trader sees the stop differently: Claude is told, in both prompts
+        t = {
+            "coin": "SOL",
+            "tf": "1m",
+            "source": "mine",
+            "dialog": [],
+            "grade": "A",
+            "entryChart": chart,
+            "disputes": ["stop"],
+            **trade,
+        }
+        for text in (
+            lab_claude.suggest_prompt(t, "why", st, []),
+            lab_claude.prompt(t, None, True, st),
+        ):
+            part = text.split("WHAT THE TRADER SEES DIFFERENTLY", 1)[1]
+            self.assertIn("- Stop 4.83% from the entry", part)
+            self.assertNotIn("- Target", part)
+
+
+class Saving(unittest.TestCase):
+    def test_a_save_waits_out_a_file_another_program_holds_for_a_moment(self):
+        # 2026-10-05: Windows answered "Access is denied" to the rename of trades.json.tmp while another program (a virus
+        # scanner, the indexer) held trades.json; the save failed and the trader would read "Not saved"
+        import tempfile
+
+        import lab_store
+
+        d, real, calls = tempfile.mkdtemp(), os.replace, []
+
+        def held(a, b):
+            calls.append(b)
+            if len(calls) < 3:
+                raise PermissionError(5, "Access is denied")
+            return real(a, b)
+
+        lab_store.os.replace = held
+        try:
+            lab_store._write(d, [{"id": "x"}], {"what": "test"})
+        finally:
+            lab_store.os.replace = real
+        self.assertEqual(len(calls), 3)
+        self.assertEqual(lab_store._read(d), [{"id": "x"}])
+
+        def never(a, b):
+            raise PermissionError(5, "Access is denied")
+
+        lab_store.os.replace = never
+        try:
+            with self.assertRaises(
+                PermissionError
+            ):  # held for good: the error is not hidden
+                lab_store.replace_file(
+                    os.path.join(d, "a.tmp"), os.path.join(d, "a"), tries=3, wait=0.001
+                )
+        finally:
+            lab_store.os.replace = real
 
 
 class NoFees(unittest.TestCase):
@@ -540,6 +666,19 @@ class LockPurgeNames(base.ServerCase):
             {"id": self.mine["id"], "positions": [dict(MINE, target=54.0)]},
         )[1]
         self.assertEqual(read["trade"]["result"]["R"], 3.0)
+        self.assertIsInstance(
+            read["facts"], list
+        )  # the plain lines (no chart at the entry here: none)
+        upd = {
+            "id": self.mine["id"],
+            "changes": {"disputes": ["stop", "level:Asia low"]},
+        }
+        self.assertEqual(
+            self.api.call("POST", "/api/lab/trades/update", upd)[1]["trade"][
+                "disputes"
+            ],
+            ["stop", "level:Asia low"],
+        )
         self.assertEqual(len(read["lessons"]), 1)
 
     def test_only_a_trade_in_the_bin_is_deleted_for_good_and_the_log_keeps_it(self):

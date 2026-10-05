@@ -140,6 +140,16 @@ test.describe("the Lab", () => {
     await expect(page).toHaveURL(/\/playbook\/mine/);
     let mine = (await trades(page)).find((t) => t.source === "mine");
     expect(mine.side).toBe(1);
+    // the drawing's settings bar never lies on the drawing it belongs to (2026-10-05: the position opens in the middle of the
+    // chart, where the bar used to sit: the target could not be grabbed)
+    const clear = await page.evaluate(() => { const c = ChartView.chart, d = ChartView.tools.list.find((x) => x.id === "trade-position"), r = document.getElementById("cvChart").getBoundingClientRect(), m = document.getElementById("dtMenu").getBoundingClientRect();
+      const pts = [0, 1, 2].map((i) => ({ x: r.left + c.xOf(d.points[0].t), y: r.top + c.series.priceToCoordinate(d.points[i].p) }));
+      return { shown: !document.getElementById("dtMenu").hidden && m.width > 0, covered: pts.filter((q) => q.x >= m.left - 4 && q.x <= m.right + 4 && q.y >= m.top - 4 && q.y <= m.bottom + 4).length }; });
+    expect(clear.covered).toBe(0);
+    // the position just drawn is on the chart whole: its stop and its target inside the price scale (2026-10-05: with the entry
+    // in the middle fewer candles set the scale, and the target of a new trade lay above the chart, out of reach)
+    const inView = () => page.evaluate(() => { const c = ChartView.chart, h = document.getElementById("cvChart").clientHeight; return ChartView.tools.list.filter((x) => x.tool === "long" || x.tool === "short").flatMap((d) => d.points.slice(0, 3).map((q) => c.series.priceToCoordinate(q.p))).every((y) => y > 20 && y < h - 40); });
+    await expect.poll(inView).toBe(true);
     // move the target up: the trade follows
     const g = await page.evaluate(() => { const c = ChartView.chart, d = ChartView.tools.list.find((x) => x.id === "trade-position"), r = document.getElementById("cvChart").getBoundingClientRect(); return { x: r.left + c.xOf(d.points[2].t), y: r.top + c.series.priceToCoordinate(d.points[2].p) }; });
     await page.mouse.move(g.x, g.y); await page.mouse.down(); await page.mouse.move(g.x, g.y - 40, { steps: 6 }); await page.mouse.up();
@@ -296,9 +306,19 @@ test.describe("the Lab", () => {
     await openLab(page);
     const id = idOf(1), saved = async () => (await trades(page)).find((t) => t.id === id);
     // the read: what the entry, the stop and the target sit at (once the chart at the entry is stored)
-    await expect(page.locator("#labRead .lab-read")).toBeVisible({ timeout: 15000 });
+    await expect(page.locator("#labRead .lab-facts li").first()).toBeVisible({ timeout: 15000 });
     await expect(page.locator("#labRead")).toContainText("Entry");
     await expect(page.locator("#labRead")).toContainText("Target");
+    // the system's read in plain lines; a line the trader sees differently is marked, kept, and can be taken back
+    const stopLine = page.locator('#labRead li[data-fact="stop"]');
+    await expect(stopLine).toContainText("Stop 1.34% from the entry");
+    await stopLine.getByRole("button", { name: "I see it differently" }).click();
+    await expect.poll(async () => (await saved()).disputes).toEqual(["stop"]);
+    await expect(stopLine.getByRole("button")).toHaveAttribute("aria-pressed", "true");
+    await page.reload(); await ready(page);
+    await expect(page.locator('#labRead li[data-fact="stop"] button')).toHaveAttribute("aria-pressed", "true", { timeout: 15000 });
+    await page.locator('#labRead li[data-fact="stop"] button').click();
+    await expect.poll(async () => (await saved()).disputes).toEqual([]);
     // names: Claude suggests, one click uses one
     await page.getByRole("button", { name: "Suggest names" }).click();
     await page.getByRole("button", { name: "1H FVG reclaim" }).click();
@@ -343,6 +363,185 @@ test.describe("the Lab", () => {
     await expect.poll(async () => (await trades(page)).some((t) => t.id === mine.id)).toBe(false);
   });
 
+  test("the review by keyboard: grade, next and previous, play, back to the entry, the fields; never while typing", async ({ page, app }) => {
+    // 2026-10-05: "an easier approach": 1 2 3 grade, j k walk the trades, Space plays, e goes back to the entry, n w m the fields
+    seed(app, 3);
+    await openLab(page);
+    const id = idOf(1), saved = async (k = id) => (await trades(page)).find((t) => t.id === k);
+    await page.locator("#labDetail h3").click(); // the page has the focus, no field
+    await page.keyboard.press("2");
+    await expect.poll(async () => (await saved()).grade).toBe("A");
+    await page.keyboard.press("1");
+    await expect.poll(async () => (await saved()).grade).toBe("A+");
+    await page.keyboard.press("j");
+    await page.waitForFunction((x) => ChartView.lab && ChartView.lab.t.id === x, idOf(2));
+    await page.keyboard.press("3");
+    await expect.poll(async () => (await saved(idOf(2))).grade).toBe("Skip");
+    await page.keyboard.press("k");
+    await page.waitForFunction((x) => ChartView.lab && ChartView.lab.t.id === x, id);
+    await ready(page);
+    // Space plays and pauses; e goes back to the entry
+    const at = await page.evaluate(() => ChartView.chart.replay.state().moment);
+    await page.keyboard.press("Space");
+    await page.waitForFunction((m) => ChartView.chart.replay.state().moment > m, at);
+    await page.keyboard.press("Space");
+    expect(await page.evaluate(() => ChartView.chart.replay.state().playing)).toBe(false);
+    await page.keyboard.press("e");
+    await page.waitForFunction((m) => ChartView.chart.replay.state().moment === m, at);
+    // n: the name (and the page stays on Review: n was the Journal's Add trade); typing there grades nothing
+    await page.keyboard.press("n");
+    await expect(page.locator("#labName")).toBeFocused();
+    await expect(page.getByRole("tab", { name: "Review" })).toHaveAttribute("aria-selected", "true");
+    await page.keyboard.type("3 taps of the 1H low");
+    await expect.poll(async () => (await saved()).name).toBe("3 taps of the 1H low");
+    expect((await saved()).grade).toBe("A+");
+    await page.keyboard.press("Escape"); // out of the field
+    await expect(page.locator("#labName")).not.toBeFocused();
+    await page.keyboard.press("w");
+    await expect(page.locator("#labWhy")).toBeFocused();
+    await page.keyboard.press("Escape");
+    await page.keyboard.press("m");
+    await expect(page.locator("#labAsk")).toBeFocused();
+    // the list of shortcuts names them
+    await page.keyboard.press("Escape");
+    await page.keyboard.press("?");
+    await expect(page.locator("#shortcutsDialog")).toContainText("Grade A+, A or Skip");
+  });
+
+  test("Measure: a ruler between two points reads the move in price, percent, candles, time and R of the trade", async ({ page, app }) => {
+    // 2026-10-05: "advanced drawing and tooling": how deep was the sweep, how far the leg, in R of this trade
+    seed(app, 1);
+    await openLab(page);
+    await page.locator('#dtBar [data-tool="measure"]').click();
+    const pts = await page.evaluate(() => { const c = ChartView.chart, b = c.bars, r = document.getElementById("cvChart").getBoundingClientRect(), a = b[b.length - 20], z = b[b.length - 8];
+      return { a: { x: r.left + c.xOf(a.time), y: r.top + c.series.priceToCoordinate(a.low), t: a.time, p: a.low }, z: { x: r.left + c.xOf(z.time), y: r.top + c.series.priceToCoordinate(z.high), t: z.time, p: z.high } }; });
+    await page.mouse.click(pts.a.x, pts.a.y);
+    await page.mouse.click(pts.z.x, pts.z.y);
+    const got = await page.evaluate(() => { const d = ChartView.tools.list.find((x) => x.tool === "measure"); return d && Object.assign({ points: d.points.length }, ChartView.tools.measureOf(d)); });
+    expect(got.points).toBe(2);
+    expect(got.bars).toBe(12);
+    expect(got.mins).toBe(12 * 15);
+    expect(got.price).toBeGreaterThan(0);
+    expect(got.R).toBeCloseTo(got.price / 0.0013, 1); // the setup risks 0.0968 - 0.0955
+    expect(got.lines[0]).toMatch(/^\+0\.\d+ \(\+\d+\.\d\d%\)$/);
+    expect(got.lines[1]).toBe("12 candles, 3 h");
+    expect(got.lines[2]).toMatch(/^\d+\.\d\dR of the trade's risk$/);
+    // it is kept with the trade, as a drawing of it (not a lesson)
+    await expect.poll(async () => (await trades(page))[0].drawings.map((d) => d.tool)).toEqual(["measure"]);
+    await expect(page.locator("#labLessons li")).toHaveCount(0);
+  });
+
+  test("a trade opens at the same zoom wherever the trader came from, and a timeframe switch keeps the zoom they chose", async ({ page, app }) => {
+    // 2026-10-05: "changing page tabs make the chart look weird": a trade opened with the candle width left over from the chart
+    // shown before (the Chart tab's, wider), so the same trade looked different after every change of tab
+    seed(app, 2);
+    await page.setViewportSize({ width: 1600, height: 900 });
+    await page.addInitScript(() => { try { localStorage.setItem("nexusChartView", JSON.stringify({ coin: "ALGO", tf: "5m" })); } catch (e) { /* storage blocked */ } });
+    await openLab(page);
+    const spacing = () => page.evaluate(() => { const c = ChartView.chart, b = c.bars; return Math.round((c.xOf(b[b.length - 1].time) - c.xOf(b[b.length - 11].time)) * 10) / 100; });
+    const settled = async () => { await ready(page); await page.waitForTimeout(250); return spacing(); };
+    const first = await settled();
+    expect(Math.abs(first - 6)).toBeLessThan(0.3); // the chart's own candle width
+    // the entry in the middle of the chart, clear of the Nexus table in the corner (2026-10-05: "the table hides the position
+    // ... positioning the position in the middle by default for the review charts")
+    const entryAt = () => page.evaluate(() => { const c = ChartView.chart, host = document.getElementById("cvChart"), table = document.querySelector(".nx-table").getBoundingClientRect(), x = c.xOf(ChartView.lab.t.entryTime); return { off: Math.round(Math.abs(x - (host.clientWidth - 60) / 2)), clear: host.getBoundingClientRect().left + x + 12 * 6 < table.left }; });
+    expect((await entryAt()).off).toBeLessThan(30);
+    expect((await entryAt()).clear).toBe(true); // and its 12 candles of position end before the table
+    await page.getByRole("tab", { name: "Chart" }).click();
+    await page.waitForFunction(() => !ChartView.lab && ChartView.chart.state.ready === "ALGO|5m");
+    await page.waitForTimeout(250);
+    await page.getByRole("tab", { name: "Review" }).click();
+    expect(Math.abs((await settled()) - first)).toBeLessThan(0.2);
+    await page.locator("#labItems button").nth(1).click(); // another trade: the same zoom again
+    await page.waitForFunction((id) => ChartView.lab && ChartView.lab.t.id === id, idOf(2));
+    expect(Math.abs((await settled()) - first)).toBeLessThan(0.2);
+    // a chart opens as if Reset chart view had been clicked (2026-10-05): the price scale the trader dragged on one trade is
+    // not carried to the next, which fits its own candles again
+    const axis = await page.evaluate(() => { const r = document.getElementById("cvChart").getBoundingClientRect(); return { x: r.right - 25, y: r.top + 200 }; });
+    await page.mouse.move(axis.x, axis.y); await page.mouse.down(); await page.mouse.move(axis.x, axis.y + 90, { steps: 5 }); await page.mouse.up();
+    expect(await page.evaluate(() => ChartView.chart.priceAuto())).toBe(false);
+    await page.locator("#labItems button").nth(0).click();
+    await page.waitForFunction((id) => ChartView.lab && ChartView.lab.t.id === id, idOf(1));
+    expect(await settled()).toBeLessThan(first + 0.2);
+    expect(await page.evaluate(() => ChartView.chart.priceAuto())).toBe(true);
+    expect((await entryAt()).off).toBeLessThan(30);
+    // the pointer over the chart is TradingView's thin cross; the scales keep their own
+    const cursorAt = async (x, y) => { await page.mouse.move(x, y); return page.evaluate(([x, y]) => getComputedStyle(document.elementFromPoint(x, y)).cursor, [x, y]); };
+    const cursors = { price: await cursorAt(axis.x, axis.y), pane: await cursorAt(axis.x - 500, axis.y + 120) };
+    expect(cursors.pane).toContain("url(");
+    expect(cursors.price).toBe("ns-resize");
+    // the trader zooms in, then looks at another timeframe: the zoom stays theirs
+    const box = await page.locator("#cvChart").boundingBox();
+    await page.mouse.move(box.x + box.width / 2, box.y + box.height / 3);
+    for (let i = 0; i < 4; i++) await page.mouse.wheel(0, -240);
+    await page.waitForTimeout(250);
+    const zoomed = await spacing();
+    expect(zoomed).toBeGreaterThan(first * 1.3);
+    await page.locator('#cvTfs [data-tf="5m"]').click();
+    await page.waitForFunction(() => ChartView.chart.tf === "5m" && ChartView.chart.state.ready && ChartView.chart.replay.on);
+    await page.waitForTimeout(250);
+    expect(Math.abs((await spacing()) - zoomed)).toBeLessThan(zoomed * 0.15);
+    expect((await entryAt()).off).toBeLessThan(30); // still in the middle on the other timeframe
+  });
+
+  test("a change of tab never shows one chart dressed as the other, and the review is where the trader left it", async ({ page, app }) => {
+    // 2026-10-05: "changing tabs from chart to review is making the charts look weird the first second": for about 300 ms the
+    // Chart tab's candles stood in the review with the trade's lines and name on them (the price scale stretched to fit both)
+    seed(app, 2);
+    await page.setViewportSize({ width: 1600, height: 900 });
+    await page.addInitScript(() => { try { localStorage.setItem("nexusChartView", JSON.stringify({ coin: "ALGO", tf: "5m" })); } catch (e) { /* storage blocked */ } });
+    await openLab(page);
+    // every frame from the click on: the chart is covered, or it is wholly the chart of the tab shown
+    const watch = (want) => page.evaluate((want) => { window.__bad = []; window.__seen = 0; const t0 = performance.now(); const tick = () => {
+      const c = ChartView.chart, lab = !!ChartView.lab, covered = !!document.querySelector("#cvChart .cv-cover, #cvChart .cv-freeze");
+      const whole = want === "lab" ? lab && c.state.ready === `ALGO|${c.tf}` && c.replay.on : !lab && c.state.ready === "ALGO|5m" && !c.replay.on;
+      if (document.documentElement.dataset.tab === want) { window.__seen++; if (!covered && !whole) window.__bad.push(Math.round(performance.now() - t0)); }
+      if (performance.now() - t0 < 1500) requestAnimationFrame(tick); }; requestAnimationFrame(tick); }, want);
+    const result = async () => { await page.waitForTimeout(1600); return page.evaluate(() => ({ bad: window.__bad, seen: window.__seen > 10 })); };
+    await watch("chart"); await page.getByRole("tab", { name: "Chart" }).click();
+    expect(await result()).toEqual({ bad: [], seen: true });
+    await watch("lab"); await page.getByRole("tab", { name: "Review" }).click();
+    expect(await result()).toEqual({ bad: [], seen: true });
+    // the trader looks at 5m, three candles on, then visits the Chart tab: back in Review, the same timeframe and moment
+    await page.locator('#cvTfs [data-tf="5m"]').click();
+    await page.waitForFunction(() => ChartView.chart.tf === "5m" && ChartView.chart.state.ready && ChartView.chart.replay.on);
+    await page.evaluate(() => ChartView.chart.replay.step(3));
+    const left = await page.evaluate(() => ({ tf: ChartView.chart.tf, moment: ChartView.chart.replay.state().moment }));
+    expect(left.moment).toBe(AT - 900000 + 3 * 300000);
+    await page.getByRole("tab", { name: "Chart" }).click();
+    await page.waitForFunction(() => !ChartView.lab && ChartView.chart.state.ready === "ALGO|5m");
+    await watch("lab"); await page.getByRole("tab", { name: "Review" }).click();
+    expect(await result()).toEqual({ bad: [], seen: true });
+    expect(await page.evaluate(() => ({ tf: ChartView.chart.tf, moment: ChartView.chart.replay.state().moment }))).toEqual(left);
+    // another trade opens at its own entry and timeframe, as always; and from one setup to the next the chart is never the
+    // old candles with the new trade's lines ("changing from setups to setups makes the chart looks weird in the review")
+    await watch("lab");
+    await page.locator("#labItems button").nth(1).click();
+    expect(await result()).toEqual({ bad: [], seen: true });
+    await page.waitForFunction((id) => ChartView.lab && ChartView.lab.t.id === id && ChartView.chart.state.ready && ChartView.chart.replay.on, idOf(2));
+    expect(await page.evaluate(() => ({ tf: ChartView.chart.tf, moment: ChartView.chart.replay.state().moment }))).toEqual({ tf: "15m", moment: AT - 2 * 900000 });
+  });
+
+  test("the top bar is the same on every tab, and the Chart tab fills the window like Review", async ({ page, app }) => {
+    // 2026-10-05: "changing page tabs make the chart look weird ... no weird layouts": the top bar was 52px and full width on
+    // Review, 64px and centred on the others; the Chart tab kept its chart in a narrow column on a page that scrolled
+    seed(app, 1);
+    await page.setViewportSize({ width: 1600, height: 900 });
+    await page.addInitScript(() => { try { localStorage.setItem("nexusChartView", JSON.stringify({ coin: "ALGO", tf: "5m" })); } catch (e) { /* storage blocked */ } });
+    await openLab(page);
+    const bar = () => page.evaluate(() => ["brand", "top-right"].map((c) => { const r = document.querySelector(".topbar ." + c).getBoundingClientRect(); return [Math.round(r.left), Math.round(r.top), Math.round(r.right)]; }).concat([Math.round(document.querySelector(".topbar").getBoundingClientRect().height)]));
+    const review = await bar();
+    const frame = await page.evaluate(() => { const r = document.querySelector(".lab").getBoundingClientRect(); return { left: Math.round(r.left), right: Math.round(r.right), bottom: Math.round(r.bottom) }; });
+    await page.getByRole("tab", { name: "Chart" }).click();
+    await page.waitForFunction(() => !ChartView.lab && ChartView.chart.state.ready === "ALGO|5m");
+    expect(await bar()).toEqual(review);
+    const chart = await page.evaluate(() => { const r = document.querySelector(".cv-wrap").getBoundingClientRect(); return { left: Math.round(r.left), right: Math.round(r.right), bottom: Math.round(r.bottom) }; });
+    expect(chart).toEqual(frame); // the same frame as Review's: edge to edge, down to the bottom
+    expect(await page.evaluate(() => document.documentElement.scrollHeight > innerHeight)).toBe(false);
+    await page.getByRole("tab", { name: "Journal" }).click();
+    expect(await bar()).toEqual(review);
+  });
+
   test("one layout: the top bar lines up with the content, every control has one height, name and why are matching rows", async ({ page, app }) => {
     // 2026-10-05: "i want a better layout, the content of the sidebar, the way inputs should match and buttons, and toolbar is
     // adjusted with the content of the page and have better name than playbook"
@@ -366,6 +565,14 @@ test.describe("the Lab", () => {
     // no word of a switch or a dropdown is cut off
     const cut = await page.evaluate(() => [...document.querySelectorAll(".lab-seg button")].filter((b) => b.scrollWidth > b.clientWidth).map((b) => b.textContent));
     expect(cut).toEqual([]);
+    // no text of the sidebar or the panel is cut off, a long name and a long why included (2026-10-05: "don't like text
+    // truncating like that Sun, 4 Oct 2026, 09:35, London, your trade etc.")
+    await page.locator("#labName").fill("London previous 4H high sweep short after the Asia range");
+    await page.locator("#labName").blur();
+    await expect(page.locator("#labItems button[aria-current='true'] .nm")).toContainText("Asia range");
+    const clipped = await page.evaluate(() => [...document.querySelectorAll(".lab-side *, .lab-panel *")].filter((el) => !/^(INPUT|TEXTAREA|SELECT)$/.test(el.tagName) && !el.classList.contains("sr") && el.children.length === 0 && el.textContent.trim() && el.scrollWidth > el.clientWidth + 1 && getComputedStyle(el).overflowX !== "visible").map((el) => `${el.className}: ${el.textContent.trim().slice(0, 50)}`));
+    expect(clipped).toEqual([]);
+    await expect(page.locator(".lab-compose")).not.toContainText("Ctrl+Enter"); // "i don't need Ctrl+Enter"
     // name and why: the same row, label, input, button, edges in line
     const name = await box("#labName"), why = await box("#labWhy"), sn = await box("#labSuggest"), sw = await box("#labSuggestWhy");
     expect([name.x, name.r]).toEqual([why.x, why.r]);

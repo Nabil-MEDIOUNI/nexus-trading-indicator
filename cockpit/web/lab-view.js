@@ -27,7 +27,14 @@ const LabView = (function () {
 
   // picking: the New trade form is open (before the chart); draft: its choice, the chart open at the moment, no position yet
   let trades = null, cur = null, draft = null, picking = null, active = false, pendingRoute = null, thinking = false, editing = null, undoMsg = null, before = null;
-  const reads = {}; // trade id -> { trade, lessons } from /api/lab/trades/read, or "reading"
+  const reads = {}; // trade id -> { trade, lessons, facts } from /api/lab/trades/read, or "reading"
+  // The read of each trade is remembered on this computer and painted with the first frame; the fresh one replaces it when it
+  // comes. A trade never read before keeps what is below the read hidden until it arrives (2.5 s at most): the read has no
+  // fixed height any more (no text is cut off), so arriving later it would push everything below it (a layout shift, D57).
+  const READS_KEY = "nexusLabReads", freshRead = new Set(), shownRest = new Set();
+  const cachedReads = (() => { try { return JSON.parse(localStorage.getItem(READS_KEY) || "{}") || {}; } catch (e) { return {}; } })();
+  function keepRead(id, got) { cachedReads[id] = got; try { localStorage.setItem(READS_KEY, JSON.stringify(cachedReads)); } catch (e) { /* storage blocked or full: the read is asked again */ } }
+  const showRest = () => { const r = $("labRest"); if (r) r.classList.remove("lab-pending"); };
   let naming = null; // the names Claude suggested for the open trade, or "asking"
   let whying = null; // the lines of why Claude suggested for the open trade's grade, or "asking" (D54)
   const filter = { source: "all", state: "" };
@@ -117,6 +124,13 @@ const LabView = (function () {
   const cell = (k, v) => `<div><span class="k">${k}</span><b>${v}</b></div>`;
   const numsHtml = (t) => cell("Entry", price(t.entry)) + cell(`Stop ${pct(t.stop, t.entry)}`, price(t.stop)) + cell("Target", price(t.target)) + cell("Reward", rewardOf(t).toFixed(1) + "R");
   // what the entry, the stop and the target sit at (server/lab_claude.py entry_read: the chart at the entry and the trader's drawings)
+  // what the system understood about the trade, in plain lines (server: lab_claude.facts); the trader marks a line they see
+  // differently, and Claude is told (D57: "helping me and the system understand each other")
+  function factsHtml(t, facts) {
+    const off = new Set(t.disputes || []);
+    return `<ul class="lab-facts">${facts.map((f) => `<li data-fact="${esc(f.key)}" class="${off.has(f.key) ? "off" : ""}"><span>${esc(f.text)}</span><button type="button" data-dispute="${esc(f.key)}" aria-pressed="${off.has(f.key)}" title="${off.has(f.key) ? "You see this differently. Click to take it back." : "Mark this line as not what you see. Claude is told."}">I see it differently</button></li>`).join("")}</ul>`;
+  }
+  const readHtml = (t, got) => (got.facts && got.facts.length ? factsHtml(t, got.facts) : readLines(got.trade));
   function readLines(rd) {
     if (!rd) return "";
     const lv = (x) => `${esc(x.name)} ${price(x.price)}`;
@@ -196,18 +210,23 @@ const LabView = (function () {
     }
     if (!t) { el.innerHTML = '<p class="lab-empty">Pick a trade on the left, or start a new one.</p>'; paintBar(); return; }
     const chip = (q) => `<button type="button" data-tag="${esc(q)}" aria-pressed="${(t.tags || []).includes(q)}">${esc(q)}</button>`;
+    if (!reads[t.id] && cachedReads[t.id]) reads[t.id] = cachedReads[t.id];
     const kz = kzOf(t), d = t.dialog || [], voc = quickVocabulary(t), rd = reads[t.id] && reads[t.id] !== "reading" ? reads[t.id] : null;
+    const wait = !rd && !t.deletedAt && !shownRest.has(t.id);
+    if (wait) setTimeout(() => { shownRest.add(t.id); if (cur === t.id) showRest(); }, 2500);
     const story = t.rules ? `<p class="lab-story">${t.rules.set === "break" ? "Break and continue" : "Sweep then change of character"} at ${esc(t.rules.level || "a level")}, the rules' target at ${esc(t.rules.targetName || "a level")}.</p>` : "";
     el.innerHTML = `
       <header class="lab-top">
         <div class="lab-id"><h3><span class="coin">${esc(t.coin)}</span><span class="side ${t.side === 1 ? "buy" : "sell"}">${t.side === 1 ? "Buy" : "Sell"}</span><span class="tf">${esc(t.tf)}</span></h3>
-          <p class="lab-sub">${esc(berlin.format(new Date(t.entryTime)))}${kz ? `, ${esc(kz)}` : ""}${t.source === "mine" ? ", your trade" : ""}</p></div>
+</div>
         ${t.deletedAt ? "" : `<div class="lab-verdict" role="group" aria-label="Grade">${GRADES.map((g) => `<button type="button" data-grade="${g}" aria-pressed="${t.grade === g}">${g}</button>`).join("")}</div>`}
+        <p class="lab-sub">${esc(berlin.format(new Date(t.entryTime)))}${kz ? `, ${esc(kz)}` : ""}${t.source === "mine" ? ", your trade" : ""}</p>
       </header>
       ${formHtml(t)}
       ${story}
       <div class="lab-nums">${numsHtml(t)}</div>
-      <div id="labRead">${rd ? readLines(rd.trade) : `<p class="k lab-read-wait">${t.entryChart ? "Reading what the entry, the stop and the target sit at." : "The read comes once the chart at the entry is stored."}</p>`}</div>
+      <div id="labRead">${rd ? readHtml(t, rd) : `<p class="k lab-read-wait">${t.entryChart ? "Reading what the entry, the stop and the target sit at." : "The read comes once the chart at the entry is stored."}</p>`}</div>
+      <div id="labRest"${wait ? ' class="lab-pending"' : ""}>
       ${outcomeHtml(t)}
       ${t.deletedAt ? `<div class="lab-btns"><button type="button" class="btn primary" id="labRestore">Restore this trade</button><button type="button" class="btn ghost danger-text" id="labPurge">Delete forever</button></div>` : `
       ${t.rules || lessonsOfTrade(t).length ? `<section class="lab-sec" id="labLessons">${lessonsHtml(t)}</section>` : ""}
@@ -220,8 +239,8 @@ const LabView = (function () {
         <div class="lab-conv" id="labConv" aria-live="polite">${d.map(message).join("")}${thinking ? '<div class="lab-msg claude thinking"><span class="who">Claude</span><div class="txt">Reading the trade, the chart at the entry and your words. Up to a minute at high effort.</div></div>' : ""}</div>
         <label class="sr" for="labAsk">${d.length ? "Your message to Claude" : "What you see and how it feels"}</label>
         <textarea id="labAsk" placeholder="${d.length ? "Answer Claude or ask it. It sees the chart as you see it now." : "What do you see, and how does it feel? This is the why of your review."}">${esc(compose[t.id] || "")}</textarea>
-        <div class="lab-compose"><div class="lab-phrase" data-for="labAsk">${phraseBox("labAsk")}</div><span class="k">Ctrl+Enter</span><button type="button" class="btn" id="labSend" ${thinking ? "disabled" : ""}>${d.length ? "Send" : "Send to Claude"}</button></div></section>
-      <p class="lab-foot"><button type="button" class="lab-link danger-text" id="labDelete">Delete this trade</button></p>`}`;
+        <div class="lab-compose"><div class="lab-phrase" data-for="labAsk">${phraseBox("labAsk")}</div><button type="button" class="btn" id="labSend" ${thinking ? "disabled" : ""}>${d.length ? "Send" : "Send to Claude"}</button></div></section>
+      <p class="lab-foot"><button type="button" class="lab-link danger-text" id="labDelete">Delete this trade</button></p>`}</div>`;
     paintBar(); fitAll();
   }
   // the trader's own positions on this trade: lessons, kept with it (never a new trade)
@@ -259,11 +278,11 @@ const LabView = (function () {
   async function readTrade(t) {
     if (!t || !t.entryChart) return;
     const ls = lessonsOfTrade(t).map((d) => ({ side: d.tool === "long" ? 1 : -1, entryTime: d.points[0].t, entry: d.points[0].p, stop: d.points[1].p, target: d.points[2].p }));
-    const notes = (t.drawings || []).filter((d) => d.tool !== "long" && d.tool !== "short").map((d) => ({ tool: d.tool, points: d.points.map((q) => ({ price: q.p })), text: d.style && d.style.text, levels: d.tool === "fib" && d.style && d.style.levels ? d.style.levels.map((L) => L.coeff) : undefined }));
+    const notes = (t.drawings || []).filter((d) => d.tool !== "long" && d.tool !== "short").map((d) => ({ tool: d.tool, points: d.points.map((q) => ({ price: q.p })), text: d.style && d.style.text, template: d.template || undefined, levels: d.tool === "fib" && d.style && d.style.levels ? d.style.levels.map((L) => L.coeff) : undefined }));
     try {
       const got = await api("POST", "/api/lab/trades/read", { id: t.id, positions: ls, drawings: notes });
-      reads[t.id] = got;
-      if (cur === t.id) { const el = $("labRead"); if (el) el.innerHTML = readLines(got.trade); paintLessons(t); }
+      reads[t.id] = got; freshRead.add(t.id); shownRest.add(t.id); keepRead(t.id, got);
+      if (cur === t.id) { const el = $("labRead"); if (el) el.innerHTML = readHtml(t, got); paintLessons(t); showRest(); }
     } catch (e) { /* the read is a help: without it the review still works */ }
   }
 
@@ -319,7 +338,7 @@ const LabView = (function () {
     const item = document.querySelector(`#labItems button[aria-current="true"]`); if (item) item.scrollIntoView({ block: "nearest" });
     if (active) ChartView.openTrade(chartTrade(t), handlers);
     if (how !== "none") writeHash(how === "replace" ? "replace" : "push");
-    if (!reads[id]) readSoon(t, 0);
+    if (!freshRead.has(id)) readSoon(t, 0);
   }
   function step(dir) {
     const list = filtered(false), i = list.findIndex((t) => t.id === cur);
@@ -421,6 +440,27 @@ const LabView = (function () {
   $("labSearch").addEventListener("input", paintList);
   $("labNewBtn").addEventListener("click", openNew);
   $("labBinLink").addEventListener("click", () => { filter.source = filter.source === "bin" ? "all" : "bin"; paintList(); const first = filtered(false)[0]; if (first) select(first.id); });
+  // the review by keyboard (D57): never while typing, with a modifier, or with a dialog open
+  document.addEventListener("keydown", (e) => {
+    if (!active || e.defaultPrevented || e.ctrlKey || e.metaKey || e.altKey) return;
+    const el = e.target, typing = el && el.closest && el.closest("input, textarea, select, [contenteditable='true']");
+    if (typing) { if (e.key === "Escape" && el.closest("#labTab")) { e.preventDefault(); el.blur(); } return; }
+    if (document.querySelector("dialog[open]")) return;
+    const t = current(), k = e.key.toLowerCase(), press = (sel) => { const b = document.querySelector(sel); if (b && !b.disabled && !b.hidden) b.click(); };
+    const focus = (id) => { const f = $(id); if (f) { f.focus(); if (f.select) f.select(); f.scrollIntoView({ block: "nearest" }); } };
+    if (k === "j") step(1);
+    else if (k === "k") step(-1);
+    else if (k === "/") focus("labSearch");
+    else if (!t || t.deletedAt) return;
+    else if (k === "1" || k === "2" || k === "3") press(`#labDetail [data-grade="${GRADES[+k - 1]}"]`);
+    else if (e.key === " " && !(el && el.closest && el.closest("button, a, summary"))) press("#rpPlay");
+    else if (k === "e") press("#rpEntry");
+    else if (k === "n") focus("labName");
+    else if (k === "w") focus("labWhy");
+    else if (k === "m") focus("labAsk");
+    else return;
+    e.preventDefault();
+  });
   $("labDetail").addEventListener("input", (e) => {
     const t = current();
     if (e.target.id === "labAsk" && t) compose[t.id] = e.target.value;
@@ -456,6 +496,13 @@ const LabView = (function () {
       try { const got = await api("POST", "/api/lab/trades/names", { id: t.id }); if (cur === t.id) { naming = got.names; paintDetail(); } }
       catch (err) { naming = null; paintDetail(); hint(err.message); }
       return;
+    }
+    if (b.dataset.dispute) {
+      const off = new Set(t.disputes || []), k = b.dataset.dispute;
+      if (off.has(k)) off.delete(k); else off.add(k);
+      t.disputes = [...off];
+      const el = $("labRead"), got = reads[t.id]; if (el && got && got !== "reading") el.innerHTML = readHtml(t, got);
+      return change({ disputes: t.disputes }, true);
     }
     if (b.id === "labSuggestWhy") {
       whying = "asking"; paintDetail();
@@ -541,7 +588,7 @@ const LabView = (function () {
     if (!active) return;
     active = false;
     document.documentElement.classList.remove("lab-on");
-    ChartView.closeTrade(); ChartView.unmount();
+    ChartView.unmount(); ChartView.closeTrade(); // the chart is back in its place first: its cover is sized for it
   }
   function path() { return cur ? "/playbook/" + encodeURIComponent(cur) : draft || picking ? "/playbook/new" : "/playbook"; }
   function route(pathname) {

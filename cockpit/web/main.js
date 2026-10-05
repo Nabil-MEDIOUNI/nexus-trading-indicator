@@ -94,6 +94,7 @@ document.addEventListener("keydown", (e) => {
   if (dlg && dlg.id !== "drawer") return;
   if (t && t.closest && t.closest("#chartWrap") && ["+", "-", "=", "_", "0", "f", "F", "ArrowUp", "ArrowDown", "ArrowLeft", "ArrowRight", "Home", "End"].includes(e.key)) return; // the chart has its own keys
   const k = e.key;
+  if (document.documentElement.dataset.tab === "lab" && k !== "?") return; // Review has its own keys (lab-view.js): n is the name there, not Add trade
   if (goPending && Date.now() < goPending) {
     goPending = 0;
     const v = { o: "open", h: "history" }[k.toLowerCase()];

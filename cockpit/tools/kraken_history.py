@@ -7,6 +7,8 @@
   python cockpit/tools/kraken_history.py agg [COINS]      rebuild 5m, 15m, 1h, 4h, 1d, 1w and 1M from 1m
   python cockpit/tools/kraken_history.py check-archive [COINS]  compare the built 5m to 1d with Kraken's own archive files
   python cockpit/tools/kraken_history.py check-live [COINS]     compare with Kraken's OHLC API on its last 720 candles
+  python cockpit/tools/kraken_history.py repair [COINS]         check the last 720 hours against Kraken's own hourly candles
+                                                                and repair the hours that differ from Kraken's trades
   python cockpit/tools/kraken_history.py status [COINS]
 COINS: comma separated (default all 15). The database: NEXUS_KRAKEN_DB or %LOCALAPPDATA%\\nexus-cockpit\\kraken-history.sqlite.
 Every step can be stopped and run again; it continues from where the data ends.
@@ -196,6 +198,27 @@ def cmd_check_live(h, coins):
     return bad
 
 
+def cmd_repair(h, coins):
+    """The last 720 hours of each coin against Kraken's own hourly candles; an hour that differs is built again from Kraken's
+    trades (History.audit). The keeper does the same for the last 72 hours while the server runs."""
+    left = 0
+    for coin in coins:
+        res = h.audit(
+            coin, hours=720, max_repairs=None, log=lambda m: print(" ", m, flush=True)
+        )
+        fixed = sum(1 for r in res if r["fixed"])
+        left += len(res) - fixed
+        print(f"{coin}: {len(res)} hours differed, {fixed} repaired", flush=True)
+        time.sleep(1.1)
+    print(
+        "repair:",
+        "all hours equal Kraken's own candles"
+        if not left
+        else f"{left} hours Kraken's trades do not add up to",
+    )
+    return 0
+
+
 def cmd_status(h, coins):
     for coin in coins:
         s = h.status(coin)
@@ -213,6 +236,7 @@ def main(argv):
         "check-live",
         "status",
         "purge-fill",
+        "repair",
     ):
         print(__doc__)
         return 2
@@ -226,6 +250,7 @@ def main(argv):
         "check-archive": cmd_check_archive,
         "check-live": cmd_check_live,
         "status": cmd_status,
+        "repair": cmd_repair,
     }[argv[0]]
     res = cmd(h, coins_arg(argv[1:]))
     return 1 if isinstance(res, int) and res else 0

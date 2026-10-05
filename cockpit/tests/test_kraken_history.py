@@ -607,3 +607,276 @@ class KeeperFillsTheGap(unittest.TestCase):
             h.close()
         finally:
             shutil.rmtree(d, ignore_errors=True)
+
+
+class OneKeeper(unittest.TestCase):
+    """2026-10-05, the trader's server log: "market map update failed: build-map: database is locked" and "history update
+    failed: Kraken: EGeneral:Too many requests". Two servers ran on one computer, each with its own keeper, warmer and map
+    builder on the same databases and the same Kraken limit."""
+
+    def test_only_one_server_on_a_computer_does_the_background_work(self):
+        d = tempfile.mkdtemp(prefix="nexus-lock-")
+        try:
+            path = os.path.join(d, "kraken-history.sqlite.keeper.lock")
+            first = K.take_lock(path)
+            self.assertIsNotNone(first)
+            self.assertIsNone(K.take_lock(path))  # a second server: it only reads
+            first.close()  # the first server stops (the system frees the lock however it ends)
+            again = K.take_lock(path)
+            self.assertIsNotNone(again)  # and the other takes over
+            again.close()
+        finally:
+            shutil.rmtree(d, ignore_errors=True)
+
+    def test_a_rate_limit_is_waited_out_not_failed(self):
+        import json as _json
+
+        calls, waits = [], []
+
+        class Answer:
+            def __init__(self, data):
+                self.data = data
+
+            def __enter__(self):
+                return self
+
+            def __exit__(self, *a):
+                return False
+
+            def read(self):
+                return _json.dumps(self.data).encode()
+
+        def urlopen(req, timeout=None):
+            calls.append(1)
+            if len(calls) < 3:
+                return Answer({"error": ["EGeneral:Too many requests"]})
+            return Answer(
+                {
+                    "error": [],
+                    "result": {
+                        "ALGOUSD": [[60, "1", "2", "0.5", "1.5", "1.2", "10", 4]],
+                        "last": 60,
+                    },
+                }
+            )
+
+        real = K.urllib.request.urlopen
+        K.urllib.request.urlopen = urlopen
+        try:
+            rows = K.fetch_ohlc("ALGOUSD", 1, 0, sleep=waits.append)
+            self.assertEqual((len(calls), rows[0][0]), (3, 60))
+            self.assertEqual(waits, [3, 6])  # longer each time
+            calls.clear()
+            K.urllib.request.urlopen = lambda req, timeout=None: Answer(
+                {"error": ["EGeneral:Too many requests"]}
+            )
+            with self.assertRaises(
+                K.RateLimited
+            ):  # it never lets up: said so, by its own name
+                K.fetch_ohlc("ALGOUSD", 1, 0, sleep=lambda s: None)
+        finally:
+            K.urllib.request.urlopen = real
+
+    def test_the_keeper_slows_down_when_kraken_says_so_and_says_it_once(self):
+        d = tempfile.mkdtemp(prefix="nexus-keep-")
+        h = K.History(os.path.join(d, "h.sqlite"))
+        try:
+            said = []
+            k = K.Keeper(h, coins=["ALGO", "BTC"], log=said.append)
+            limited = K.RateLimited("Kraken: EGeneral:Too many requests")
+            self.assertEqual(
+                k.failed("ALGO", limited), 30
+            )  # the rest of this round is left: half a minute first
+            self.assertEqual(k.failed("BTC", limited), 60)  # then longer
+            self.assertEqual(k.failed("ALGO", limited), 120)
+            for _ in range(5):
+                k.failed("ALGO", limited)
+            self.assertEqual(k.failed("ALGO", limited), 600)  # ten minutes at most
+            self.assertEqual(len(said), 1)  # one line, not one a minute
+            self.assertIn("slowing down", said[0])
+            k.worked()
+            self.assertEqual(len(said), 2)  # and one when it is back
+            self.assertEqual(k.failed("ALGO", limited), 30)
+            # any other failure is a coin's own: said, and the round goes on
+            self.assertEqual(k.failed("BTC", RuntimeError("no such pair")), 0)
+            self.assertIn("BTC: history update failed: no such pair", said[-1])
+        finally:
+            h.close()
+            shutil.rmtree(d, ignore_errors=True)
+
+
+class Audit(unittest.TestCase):
+    """2026-10-05: one BTC minute (2026-09-10 08:11 UTC) had a wrong open and less volume than Kraken's own candle. Kraken's
+    trades endpoint left 23 trades out of the page the fill had asked for and gave them from another starting point. The
+    history now checks its hours against Kraken's own hourly candles and repairs the ones that differ."""
+
+    def setUp(self):
+        self.dir = tempfile.mkdtemp(prefix="nexus-audit-")
+        self.h = K.History(os.path.join(self.dir, "h.sqlite"))
+        self.hour = utc(2026, 9, 10, 8)
+        # a trade every 20 s for 2 hours: (price, volume, time s, id); three more at 08:11:01 to 08:11:03, the first at a higher price
+        self.trades = [
+            (
+                100.0 + (i % 7) * 0.1,
+                1.0,
+                (self.hour - 3600000) / 1000 + i * 20,
+                1000 + i * 10,
+            )
+            for i in range(360)
+        ]
+        at = self.hour / 1000 + 11 * 60
+        self.hidden = [
+            (105.0, 0.5, at + 1, 5001),
+            (104.0, 0.25, at + 2, 5002),
+            (101.0, 0.25, at + 3, 5003),
+        ]
+        self.calls = []
+
+    def tearDown(self):
+        self.h.close()
+        shutil.rmtree(self.dir, ignore_errors=True)
+
+    def fetch(self, shown):
+        """Kraken's trades from a moment on, 1000 a page; the hidden trades only when `shown(since)` says so."""
+
+        def f(pair, since_ns):
+            self.calls.append(since_ns)
+            every = sorted(
+                self.trades + (self.hidden if shown(since_ns) else []),
+                key=lambda r: (r[2], r[3]),
+            )
+            page = [r for r in every if r[2] * 1e9 >= since_ns][:1000]
+            return page, int(page[-1][2] * 1e9) if page else since_ns
+
+        return f
+
+    def ohlc(self, hours):
+        """Kraken's own hourly candles of the true trades: [t s, o, h, l, c, vwap, volume, count], the open one last."""
+        true = sorted(self.trades + self.hidden, key=lambda r: (r[2], r[3]))
+
+        def f(pair, interval, since=0):
+            out = []
+            for h0 in hours:
+                x = [r for r in true if h0 <= r[2] * 1000 < h0 + 3600000]
+                if x:
+                    out.append(
+                        [
+                            h0 // 1000,
+                            x[0][0],
+                            max(r[0] for r in x),
+                            min(r[0] for r in x),
+                            x[-1][0],
+                            0,
+                            sum(r[1] for r in x),
+                            len(x),
+                        ]
+                    )
+            out.append(
+                [hours[-1] // 1000 + 3600, 1, 1, 1, 1, 0, 0, 0]
+            )  # the hour still open
+            return out
+
+        return f
+
+    def filled(self):
+        self.h.add_span("BTC", "archive", self.hour - 2 * 3600000, self.hour - 3600000)
+        self.h.fill_trades(
+            "BTC",
+            now_ms=self.hour + 3600000,
+            fetch=self.fetch(lambda s: False),
+            pause=0,
+            log=lambda m: None,
+        )
+        self.h.rebuild_agg("BTC")
+        return self.h.rows("BTC", "1m", self.hour + 11 * MIN, self.hour + 11 * MIN)[0]
+
+    def test_an_hour_that_differs_from_krakens_own_candle_is_repaired_from_every_trade_seen(
+        self,
+    ):
+        before = self.filled()
+        self.assertEqual(
+            (before[1], before[5]), (100.0 + (213 % 7) * 0.1, 3.0)
+        )  # the fill never saw the three trades
+
+        # Kraken gives them only to a request that starts in the 30 s before them (as on 2026-09-10)
+        def seen_from(s):
+            return (
+                self.hour * 1e6 + 10.5 * 60e9
+                <= s
+                <= self.hour * 1e6 + 11 * 60e9 + 0.5e9
+            )
+
+        self.calls.clear()
+        said = []
+        res = self.h.audit(
+            "BTC",
+            fetch_ohlc=self.ohlc([self.hour - 3600000, self.hour]),
+            fetch_trades=self.fetch(seen_from),
+            now_ms=self.hour + 2 * 3600000,
+            pause=0,
+            sleep=lambda s: None,
+            log=said.append,
+        )
+        self.assertEqual([(r["hour"], r["fixed"]) for r in res], [(self.hour, True)])
+        after = self.h.rows("BTC", "1m", self.hour + 11 * MIN, self.hour + 11 * MIN)[0]
+        self.assertEqual(
+            after[1:6], [100.3, 105.0, 100.3, 100.5, 4.0]
+        )  # the true high, all the volume
+        self.assertEqual(
+            self.h.rows("BTC", "1h", self.hour, self.hour)[0][5], 181.0
+        )  # and the hour built from it
+        self.assertLessEqual(
+            len(self.calls), 61
+        )  # one request a minute of the hour at most
+        self.assertIn("repaired", said[0])
+        kept = self.h._meta(f"audit:BTC:{self.hour}")[
+            "replaced"
+        ]  # the minutes as they were, kept with the record
+        self.assertEqual([r[5] for r in kept if r[0] == self.hour + 11 * MIN], [3.0])
+        # the hour before was right and is left alone; nothing is asked twice
+        self.calls.clear()
+        again = self.h.audit(
+            "BTC",
+            fetch_ohlc=self.ohlc([self.hour - 3600000, self.hour]),
+            fetch_trades=self.fetch(seen_from),
+            now_ms=self.hour + 2 * 3600000,
+            pause=0,
+            sleep=lambda s: None,
+        )
+        self.assertEqual((again, self.calls), ([], []))
+
+    def test_an_hour_krakens_trades_never_add_up_to_is_left_as_it_is_and_not_asked_again(
+        self,
+    ):
+        self.filled()
+        never = self.fetch(lambda s: False)
+        self.calls.clear()
+        said = []
+        res = self.h.audit(
+            "BTC",
+            fetch_ohlc=self.ohlc([self.hour]),
+            fetch_trades=never,
+            now_ms=self.hour + 2 * 3600000,
+            pause=0,
+            sleep=lambda s: None,
+            log=said.append,
+        )
+        self.assertEqual([(r["hour"], r["fixed"]) for r in res], [(self.hour, False)])
+        self.assertEqual(
+            self.h.rows("BTC", "1m", self.hour + 11 * MIN, self.hour + 11 * MIN)[0][5],
+            3.0,
+        )  # unchanged
+        self.assertIn("do not add up", said[0])
+        self.calls.clear()
+        self.assertEqual(
+            self.h.audit(
+                "BTC",
+                fetch_ohlc=self.ohlc([self.hour]),
+                fetch_trades=never,
+                now_ms=self.hour + 2 * 3600000,
+                pause=0,
+                sleep=lambda s: None,
+            ),
+            [],
+        )
+        self.assertEqual(self.calls, [])  # remembered: not sixty requests every round

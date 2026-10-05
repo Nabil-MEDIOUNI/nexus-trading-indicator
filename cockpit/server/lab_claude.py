@@ -37,13 +37,21 @@ def drawing_levels(drawings):
             for c in d.get("levels") or [0, 0.5, 1, -0.236, -0.618]:
                 out.append((round(pts[1] + (pts[0] - pts[1]) * c, 8), f"your fib {c}"))
         elif tool == "rect" and len(pts) >= 2:
-            out.append((max(pts[0], pts[1]), "your box top"))
-            out.append((min(pts[0], pts[1]), "your box bottom"))
+            box = _own(d, "box")
+            out.append((max(pts[0], pts[1]), f"{box} top"))
+            out.append((min(pts[0], pts[1]), f"{box} bottom"))
         elif tool == "horzray" and pts:
-            out.append(
-                (pts[0], f"your line{(' ' + d['text']) if d.get('text') else ''}")
-            )
+            out.append((pts[0], _own(d, "line")))
     return out
+
+
+def _own(d, kind):
+    """A drawing by the name the trader gave it: its text, else its template ("your FVG (1H)", "your Demand Zone", "your
+    Available Liquidity"), else "your box" or "your line". The system reads a drawing as what the trader says it is (D57)."""
+    name = str(d.get("text") or "").strip() or str(d.get("template") or "").strip()
+    if name in ("$",):  # the trader's liquidity line carries a dollar sign for a text
+        name = str(d.get("template") or "liquidity").strip()
+    return f"your {name}" if name else f"your {kind}"
 
 
 def named_levels(chart, drawings=None):
@@ -111,7 +119,11 @@ def story(trade, chart, rows):
     ][-14:]
     atr = sum(trs) / len(trs)
     in_atr = lambda d: round(d / atr, 2) if atr else None  # noqa: E731
-    out = {"candlesRead": len(rows), "atr14": round(atr, 8)}
+    out = {
+        "candlesRead": len(rows),
+        "candleMins": round((rows[-1][0] - rows[-2][0]) / 60000),
+        "atr14": round(atr, 8),
+    }
 
     # the structure leading in: the last swing points and breaks before the entry
     sw = [
@@ -178,6 +190,9 @@ def story(trade, chart, rows):
             elif now == was and broke == now:
                 kind = "retest"
                 what = f"retested it from {'above' if now == 1 else 'below'}, the close held"
+            elif now == was and (lw if was == 1 else h) == p:
+                kind = "touch"  # the wick ended on the level: no trade through it
+                what = f"touched it from {'above' if was == 1 else 'below'} and turned back"
             elif now == was:
                 kind = "sweep"
                 what = (
@@ -193,15 +208,17 @@ def story(trade, chart, rows):
             "level": " / ".join(ns[:3]),
             "price": p,
             "last": seen[-1][1],
+            "lastKind": seen[-1][0],
             "lastMinsBefore": seen[-1][2],
             "firstMinsBefore": seen[0][2],
         }
-        for kind in ("sweep", "close through", "retest"):
+        for kind in ("sweep", "touch", "close through", "retest"):
             n = sum(1 for x in seen if x[0] == kind)
             if n:
                 line[
                     {
                         "sweep": "sweeps",
+                        "touch": "touches",
                         "close through": "closesThrough",
                         "retest": "retests",
                     }[kind]
@@ -253,6 +270,131 @@ def story(trade, chart, rows):
         if x.get("tf")
     }
     return out
+
+
+def facts(read, story_):
+    """What the system understood about the trade, in plain lines the trader can agree with or dispute (D57): [{key, text}].
+    From the entry read and the story before the entry; every number is one the chart gave."""
+    out, st = [], story_ or {}
+    add = lambda key, text: out.append({"key": key, "text": text})  # noqa: E731
+
+    def ago(m):
+        if m <= (st.get("candleMins") or 0):
+            return "in the candle before the entry"
+        return f"{_span(m)} before the entry"
+
+    if st:
+        cm = st.get("candleMins") or 5
+        near = [x for x in st.get("atTheLevels") or [] if x["lastMinsBefore"] <= 8 * cm]
+        own = lambda x: x["level"].startswith("your ")  # noqa: E731
+        rank = {"sweep": 0, "touch": 1, "close through": 2, "retest": 3}
+        # the chart's own levels before the trader's drawings and the break lines; a sweep before a touch before a close through
+        near.sort(
+            key=lambda x: (
+                own(x) or x["level"].split(" ")[0] in ("BOS", "ChoCH", "CHoCH"),
+                rank.get(x.get("lastKind"), 9),
+                x["lastMinsBefore"],
+            )
+        )
+        if near:
+            for x in near[:2]:
+                add(
+                    "level:" + x["level"],
+                    f"Price {x['last']} at {x['level']} ({_num(x['price'])}), {ago(x['lastMinsBefore'])}.",
+                )
+        else:
+            add(
+                "level",
+                f"Price touched no level in the {8 * cm} minutes before the entry.",
+            )
+        tc = st.get("triggerCandle") or {}
+        if tc:
+            thru = (
+                f", closing through {', '.join(tc['closedThrough'])}"
+                if tc.get("closedThrough")
+                else ""
+            )
+            add(
+                "trigger",
+                f"The candle before the entry closed {tc['direction']}, its body {tc['bodyPctOfRange']}% of its range ({tc['rangeAtr']} ATR){thru}.",
+            )
+    if read.get("entryIn") is not None:
+        rng = (st.get("range24") or {}).get("entryAtPctOfRange")
+        where = (
+            f"in {', '.join(read['entryIn'])}"
+            if read["entryIn"]
+            else "in no gap or channel"
+        )
+        add(
+            "entry",
+            f"Entry {where}"
+            + (
+                f", at {rng}% of the last 24 candles' range (0 the low, 100 the high)."
+                if rng is not None
+                else "."
+            ),
+        )
+        sv = st.get("stopVsLegExtreme") or {}
+        at = read.get("stopNearLevel") or []
+        beyond = (read.get("nearestBeyondStop") or [None])[0]
+        s = f"Stop {read['stopDistancePct']}% from the entry" + (
+            f" ({sv['stopAtr']} ATR)" if sv.get("stopAtr") is not None else ""
+        )
+        s += (
+            f", at {', '.join(at)}"
+            if at
+            else f", {beyond['pctFromStop']}% before {beyond['name']} ({_num(beyond['price'])})"
+            if beyond
+            else ", no level near it"
+        )
+        if sv:
+            s += f"; {'beyond' if sv['stopBeyondIt'] else 'inside'} the leg's extreme {_num(sv['extreme'])} by {sv['gapAtr']} ATR"
+        add("stop", s + ".")
+        way = read.get("inTheWayToTarget") or []
+        tv = st.get("targetVsRange") or {}
+        t = f"Target {read['reward']}R, " + (
+            f"at {', '.join(read['targetAtLevel'])}"
+            if read.get("targetAtLevel")
+            else f"in {', '.join(read['targetIn'])}"
+            if read.get("targetIn")
+            else "at no level"
+        )
+        if tv:
+            t += f", {'beyond' if tv['targetBeyondTheRange'] else 'inside'} the recent range"
+        if way:
+            t += f"; {len(way)} level{'' if len(way) == 1 else 's'} in the way, first {way[0]['name']} ({_num(way[0]['price'])})"
+        add("target", t + ".")
+    tfs = st.get("timeframes") or {}
+    if tfs:
+        w = [k for k, v in tfs.items() if v.get("swingWithTrade")]
+        a = [
+            k for k, v in tfs.items() if not v.get("swingWithTrade") and v.get("swing")
+        ]
+        add(
+            "timeframes",
+            (
+                "With the swing on " + ", ".join(w)
+                if w
+                else "With the swing on no timeframe"
+            )
+            + ("; against it on " + ", ".join(a) if a else "")
+            + ".",
+        )
+    return out
+
+
+def _span(m):
+    return f"{m} min" if m < 120 else f"{round(m / 60, 1)} h"
+
+
+def _num(p):
+    return f"{p:.8g}"
+
+
+def disputed(trade, facts_):
+    """The lines of facts the trader marked as not what they see (their keys are kept on the trade)."""
+    keys = set(trade.get("disputes") or [])
+    return [f["text"] for f in facts_ or [] if f["key"] in keys]
 
 
 def entry_read(trade, chart, drawings=None):
@@ -356,6 +498,15 @@ the stop against the leg's extreme and the target against the range in ATR(14) o
 Nexus table with or against the trade."""
 
 
+DISPUTE_NOTE = """WHAT THE TRADER SEES DIFFERENTLY (lines of the facts above, shown to them, which they marked as not what they see; do not
+repeat such a line as a fact: take their view into account, and in a conversation ask what they see instead)"""
+
+
+def _disputes(trade, story_):
+    lines = disputed(trade, facts(entry_read(trade, trade.get("entryChart")), story_))
+    return "\n".join("- " + x for x in lines) or "(nothing)"
+
+
 def suggest_prompt(trade, what, story_, names):
     """The prompt for Claude's three names of a setup, or three lines of why for its grade (D54): precise, from the facts."""
     dump = lambda x: json.dumps(x, separators=(",", ":"))  # noqa: E731
@@ -391,6 +542,8 @@ THE TRADE: {dump(_head(trade))}
 THE ENTRY READ (where the entry, the stop and the target sit against the chart at the entry): {dump(entry_read(trade, trade.get("entryChart")))}
 {STORY_NOTE}
 {dump(story_) if story_ else "(no candles)"}
+{DISPUTE_NOTE}
+{_disputes(trade, story_)}
 THE CONVERSATION:
 {talk}"""
 
@@ -434,6 +587,9 @@ THE ENTRY READ (worked out from the chart at the entry; prices, no judgement)
 
 {STORY_NOTE}
 {dump(story_) if story_ else "(no candles)"}
+
+{DISPUTE_NOTE}
+{_disputes(trade, story_)}
 
 THE CHART AT THE ENTRY (Nexus and the other indicators; times UTC; nothing after the entry)
 {dump(at_entry) if at_entry else "(not stored yet)"}

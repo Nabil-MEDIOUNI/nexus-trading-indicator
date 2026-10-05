@@ -1528,7 +1528,7 @@ body.lab-mode #cvSymBtn .ic, body.lab-mode #rpExit, body.lab-mode #cvReplay, bod
 
 /* One layout for the Review page (D55, the trader 2026-10-05): the top bar lines up with the content below it, every control
    of the sidebar and the panel has one height, corner and border, the name and the why are matching rows. */
-html.lab-on .topbar-in { max-width: none; min-height: 52px; padding: 4px 21px 4px 25px; } /* 25: the sidebar's content edge; 21: the chart's */
+.topbar-in { max-width: none; min-height: 52px; padding: 4px 21px 4px 25px; } /* the same on every tab (D56): nothing moves on a change of tab; 25: Review's sidebar content edge, 21: its chart's */
 html.lab-on #main > .wrap { padding-left: 12px; padding-right: 12px; }
 html.lab-on #labTab { padding-bottom: 12px; }
 .lab { --ctl: 32px; --ctl-r: 6px; margin-top: 12px; }
@@ -1564,4 +1564,34 @@ html.lab-on #labTab { padding-bottom: 12px; }
 .lab-form-row label { font-size: var(--text-sm); font-weight: 600; color: var(--ink2); white-space: nowrap; }
 .lab-form > .lab-names, .lab-form > .lab-whys, .lab-form > .lab-wait { margin: -2px 0 2px 72px; }
 .lab-bar { min-height: 76px; padding: 10px 18px; }
-@media (max-width: 760px) { html.lab-on .topbar-in { padding: 4px 16px; } }
+@media (max-width: 760px) { .topbar-in { padding: 4px 16px; } }
+/* no text is cut off (the trader, 2026-10-05): the date line has its own row under the coin and the grade, a long name, a read
+   line and a lesson wrap */
+.lab-top { flex-wrap: wrap; align-items: center; row-gap: 4px; }
+.lab-top > .lab-sub { flex-basis: 100%; margin: 0; white-space: normal; overflow: visible; }
+.lab-items .nm, .lab-count, .lab-read dd, .lab-lesson-top > span:first-child, .lab-lock .k { white-space: normal; overflow: visible; text-overflow: clip; overflow-wrap: anywhere; }
+.lab-items .row2 { align-items: flex-start; }
+#labRead { height: auto; min-height: 64px; overflow: visible; } /* its room is kept before the read arrives; a long line may add one */
+/* the system's read in plain lines; a line the trader sees differently (D57) */
+.lab-facts { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; font-size: var(--text-xs); line-height: 1.45; color: var(--ink2); }
+.lab-facts li { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 10px; align-items: start; }
+.lab-facts li > span { overflow-wrap: anywhere; }
+.lab-facts button { all: unset; cursor: pointer; white-space: nowrap; color: var(--ink3); font-size: var(--text-xs); border-bottom: 1px dotted var(--ink3); line-height: 1.3; }
+.lab-facts button:hover { color: var(--ink); border-bottom-style: solid; }
+.lab-facts button:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; border-radius: 2px; }
+.lab-facts button[aria-pressed="true"] { color: var(--neg); border-bottom: 1px solid var(--neg); font-weight: 600; }
+.lab-facts li.off > span { color: var(--ink3); text-decoration: line-through; text-decoration-color: rgba(179, 38, 30, 0.45); }
+.keys .keys-group { padding-top: 14px; text-align: left; font-size: var(--text-sm); font-weight: 600; color: var(--ink2); }
+.lab-pending { visibility: hidden; } /* what is below a read not there yet: shown with it, so nothing moves */
+/* the pointer over the chart: TradingView's thin cross (the scales keep their resize arrows, a drawing under the pointer its hand) */
+.cv-chart { cursor: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='24' height='24'%3E%3Cpath d='M11.5 2v19M2 11.5h19' stroke='%23fff' stroke-width='3' stroke-linecap='square'/%3E%3Cpath d='M11.5 2v19M2 11.5h19' stroke='%23131722' stroke-width='1'/%3E%3C/svg%3E") 11 11, crosshair; }
+/* the Chart tab fills the window like Review (D56): no narrow column, no page scroll; a narrow window keeps the scrolling page */
+@media (min-width: 901px) {
+  html[data-tab="chart"] body { display: flex; flex-direction: column; height: 100dvh; overflow: hidden; }
+  html[data-tab="chart"] #main { flex: 1; min-height: 0; display: flex; flex-direction: column; }
+  html[data-tab="chart"] #main > .wrap { flex: 1; min-height: 0; display: flex; flex-direction: column; width: 100%; box-sizing: border-box; max-width: none; padding-left: 12px; padding-right: 12px; }
+  html[data-tab="chart"] #chartTab { flex: 1; min-height: 0; display: flex; flex-direction: column; padding-bottom: 12px; }
+  html[data-tab="chart"] #chartTab #cvRoot { display: flex; flex-direction: column; flex: 1; min-height: 0; }
+  html[data-tab="chart"] #chartTab .cv-wrap { flex: 1; height: auto; min-height: 0; }
+  html[data-tab="chart"] .foot { display: none; }
+}

@@ -119,7 +119,7 @@ def candles():
 
 DRAWINGS_DIR = os.path.join(JOURNAL_DIR, "drawings")
 MAX_DRAWINGS = 2000
-DRAWING_TOOLS = {"horzray", "path", "rect", "fib", "long", "short"}
+DRAWING_TOOLS = {"horzray", "path", "rect", "fib", "long", "short", "measure"}
 
 
 def _drawings_file(coin):
@@ -164,7 +164,7 @@ def save_drawings(coin, drawings):
     tmp = path + ".tmp"
     with open(tmp, "w", encoding="utf-8") as f:
         json.dump(drawings, f)
-    os.replace(tmp, path)
+    lab_store.replace_file(tmp, path)
     return len(drawings)
 
 
@@ -312,7 +312,7 @@ def _recover_journal():
     tmp = JOURNAL_FILE + ".tmp"
     with open(tmp, "w", encoding="utf-8") as f:
         json.dump(recovered, f, indent=2)
-    os.replace(tmp, JOURNAL_FILE)
+    lab_store.replace_file(tmp, JOURNAL_FILE)
     log.warning("journal.json was unreadable, restored %d trades", len(recovered))
     return recovered
 
@@ -345,7 +345,7 @@ def save_journal(entries):
         shutil.copyfile(
             JOURNAL_FILE, JOURNAL_FILE + ".bak"
         )  # one step back if an edit or delete was a mistake
-    os.replace(tmp, JOURNAL_FILE)
+    lab_store.replace_file(tmp, JOURNAL_FILE)
 
 
 # ---- the Lab (docs/cockpit.md D45): every trade the trader reviews, the rules' setups and the trader's own (server/lab_store.py),
@@ -486,7 +486,9 @@ def read_trade(body):
         read = lab_claude.entry_read(p, trade.get("entryChart"), drawings)
         read["result"] = play_position(trade["coin"], p)
         out.append(read)
-    return {"trade": out[0], "lessons": out[1:]}
+    # what the system understood, in plain lines the trader agrees with or disputes (D57)
+    facts = lab_claude.facts(out[0], trade_story(trade))
+    return {"trade": out[0], "lessons": out[1:], "facts": facts}
 
 
 def lock_trade(body):
@@ -495,6 +497,44 @@ def lock_trade(body):
     locked = bool((body or {}).get("locked"))
     result = play_position(trade["coin"], trade) if locked else None
     return lab_call(lab_store.set_result, trade["id"], locked, result)
+
+
+_work_lock = None  # the open lock file: this server does the computer's background work while it lives
+
+
+def background_work(retry=60.0, started=None):
+    """The work one server does for the whole computer (D58): the candle warmer, the history keeper and the map builder. A
+    second server on the same computer (another port, a test, an assistant's copy) must not do it too: two wrote the same
+    databases ("build-map: database is locked") and shared one Kraken limit ("Too many requests"), seen on 2026-10-05. It
+    reads what the first one writes, and takes the work over if that one stops."""
+    global _work_lock
+    path = kraken_history.default_db() + ".keeper.lock"
+    said = False
+    while True:
+        _work_lock = kraken_history.take_lock(path)
+        if _work_lock is not None:
+            break
+        if not said:
+            log.warning(
+                "Another Cockpit server on this computer keeps the candles and the market map current. This one reads "
+                "what it writes, and takes over if it stops."
+            )
+            said = True
+        time.sleep(retry)
+    if said:
+        log.warning(
+            "The other server stopped: this one keeps the candles and the market map current now."
+        )
+    # Keeps the 5m, 15m and 1H candles of every watchlist coin in the store, so no candle ever slips out of Kraken's window.
+    candle_store.Warmer(candles()).start()
+    # Keeps the Kraken history (every 1m candle since each market started) current, once its gap is filled.
+    if candles().local is not None:
+        kraken_history.Keeper(candles().local, log=log.warning).start()
+    # Keeps the market map current (once it exists: npm run map builds it the first time).
+    if MAP.available():
+        market_map.Refresher(COCKPIT_DIR, log=log.warning).start()
+    if started:
+        started()
 
 
 def trade_story(trade):
@@ -735,7 +775,7 @@ def save_tv_drawings(data):
     tmp = TV_DRAWINGS_FILE + ".tmp"
     with open(tmp, "w", encoding="utf-8") as f:
         json.dump(data, f, indent=2)
-    os.replace(tmp, TV_DRAWINGS_FILE)
+    lab_store.replace_file(tmp, TV_DRAWINGS_FILE)
 
 
 class TvBridge:
@@ -1749,14 +1789,9 @@ def main(argv=None):
     print(f"Nexus Cockpit running at http://localhost:{args.port} ({mode})")
     print(f"Trade journal: {JOURNAL_FILE}")
     if os.environ.get("NEXUS_WARM", "1") != "0":
-        # Keeps the 5m, 15m and 1H candles of every watchlist coin in the store, so no candle ever slips out of Kraken's window.
-        candle_store.Warmer(candles()).start()
-        # Keeps the Kraken history (every 1m candle since each market started) current, once its gap is filled.
-        if candles().local is not None:
-            kraken_history.Keeper(candles().local, log=log.warning).start()
-        # Keeps the market map current (once it exists: npm run map builds it the first time).
-        if MAP.available():
-            market_map.Refresher(COCKPIT_DIR, log=log.warning).start()
+        threading.Thread(
+            target=background_work, daemon=True, name="background-work"
+        ).start()
     print("Press Ctrl+C to stop.")
 
     def stop(*_):

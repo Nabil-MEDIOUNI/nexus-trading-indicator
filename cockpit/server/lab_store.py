@@ -59,6 +59,20 @@ def _read(lab_dir):
         raise StoreError(f"trades.json cannot be read: {e}") from None
 
 
+def replace_file(tmp, path, tries=20, wait=0.025):
+    """os.replace that waits out a file another program holds for a moment. On Windows the rename is refused ("Access is
+    denied") while a virus scanner, the indexer or OneDrive has the target open; a few milliseconds later it goes through
+    (seen on 2026-10-05: one save in about 1,300 failed). Held for longer than half a second, the error is raised."""
+    for k in range(tries):
+        try:
+            os.replace(tmp, path)
+            return
+        except PermissionError:
+            if k == tries - 1:
+                raise
+            time.sleep(wait)
+
+
 def _write(lab_dir, trades, change):
     """Saves every trade and appends the change to the log (one JSON line: when, what, which trade, the trade after)."""
     os.makedirs(lab_dir, exist_ok=True)
@@ -66,7 +80,7 @@ def _write(lab_dir, trades, change):
     tmp = path + ".tmp"
     with open(tmp, "w", encoding="utf-8") as f:
         json.dump(trades, f, indent=1)
-    os.replace(tmp, path)
+    replace_file(tmp, path)
     with open(log, "a", encoding="utf-8") as f:
         f.write(json.dumps(dict(change, at=_now()), separators=(",", ":")) + "\n")
 
@@ -250,6 +264,7 @@ def _check_dialog(dialog):
 
 
 EDITABLE = (
+    "disputes",
     "gradeWhy",
     "drawings",
     "name",
@@ -298,6 +313,10 @@ def _apply(trade, changes):
             if not isinstance(v, list) or len(v) > 40:
                 raise StoreError("tags must be a list of at most 40")
             t[k] = [_text(x, 80) for x in v]
+        elif k == "disputes":  # the keys of the facts the trader sees differently (D57)
+            if not isinstance(v, list) or len(v) > 20:
+                raise StoreError("disputes must be a list of at most 20")
+            t[k] = [_text(x, 200) for x in v]
         elif k == "dialog":
             t[k] = _check_dialog(v)
         elif k == "submitted":

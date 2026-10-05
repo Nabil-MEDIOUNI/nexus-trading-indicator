@@ -261,7 +261,7 @@ test.describe("the drawing tools", () => {
   test("the toolbar holds the trader's 7 favorites, the magnet, undo and redo", async ({ page }) => {
     await openChart(page);
     const names = await page.locator("#dtBar button").evaluateAll((bs) => bs.map((b) => b.getAttribute("aria-label")));
-    expect(names).toEqual(["Cursor", "Horizontal ray", "Path", "Rectangle", "Fib retracement", "Long position", "Short position", "Weak magnet", "Undo", "Redo"]);
+    expect(names).toEqual(["Cursor", "Horizontal ray", "Path", "Rectangle", "Fib retracement", "Measure", "Long position", "Short position", "Weak magnet", "Undo", "Redo"]); // and the ruler (D57)
     await expect(page.locator('#dtBar [data-act="magnet"]')).toHaveAttribute("aria-pressed", "true");
   });
 
