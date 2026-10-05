@@ -43,7 +43,8 @@ const ChartView = (function () {
   function positionDrawing(t) {
     const ms = CandleClient.TF_MS[t.tf] || CandleClient.TF_MS[view.tf];
     const style = Object.assign({}, DrawTools.DEFAULTS[t.side === 1 ? "long" : "short"], t.rules ? { line: "#787b86", profit: "rgba(34, 171, 148, 0.10)", stop: "rgba(247, 82, 95, 0.10)", textColor: "#ffffff" } : {});
-    return { id: POS, tool: t.side === 1 ? "long" : "short", points: [{ t: t.entryTime, p: t.entry }, { t: t.entryTime, p: t.stop }, { t: t.entryTime, p: t.target }, { t: Number.isFinite(t.exitTime) ? Math.max(t.exitTime, t.entryTime + ms) : t.entryTime + 12 * ms, p: t.entry }], style, template: null, locked: !!t.fixed }; // a locked trade of the trader's own: fixed on the chart
+    // market: a rules setup is in at its entry moment (the trigger's close), a drawn position waits for its price (draw-tools.js)
+    return { id: POS, market: !!t.rules, tool: t.side === 1 ? "long" : "short", points: [{ t: t.entryTime, p: t.entry }, { t: t.entryTime, p: t.stop }, { t: t.entryTime, p: t.target }, { t: Number.isFinite(t.exitTime) ? Math.max(t.exitTime, t.entryTime + ms) : t.entryTime + 12 * ms, p: t.entry }], style, template: null, locked: !!t.fixed }; // a locked trade of the trader's own: fixed on the chart
   }
   const posOf = (d) => (d ? { side: d.tool === "long" ? 1 : -1, entryTime: d.points[0].t, entry: d.points[0].p, stop: d.points[1].p, target: d.points[2].p } : null);
   const tradePosition = () => (lab ? posOf(lab.drawings.find((d) => d.id === POS)) : null);
@@ -60,7 +61,7 @@ const ChartView = (function () {
   const lessonsOf = (l) => l.filter((d) => isPos(d) && d.id !== POS);
   const keepPositions = () => chartObj.keepInView(lab ? lab.drawings.filter(isPos).flatMap((d) => d.points.slice(0, 3).map((q) => q.p)) : []); // every position stays on the price scale
   function settle(l) {
-    lab.drawings = l; keepPositions();
+    lab.drawings = l; keepPositions(); clearTable();
     const now = l.find((d) => d.id === POS), pos = now ? JSON.stringify(now.points) : "", notes = l.filter((d) => d.id !== POS), notesNow = JSON.stringify(notes);
     if (now && pos !== lab.posSeen && !lab.t.rules && lab.on.position) lab.on.position(posOf(now), false);
     if (notesNow !== lab.notesSeen && lab.on.drawings) lab.on.drawings(notes);
@@ -98,7 +99,7 @@ const ChartView = (function () {
       return;
     }
     if (now && lab.t.rules && JSON.stringify(now.points) !== lab.posSeen) { // the rules' position moved: a lesson, the original back
-      const lesson = Object.assign(JSON.parse(JSON.stringify(now)), { id: `lesson-${Date.now().toString(36)}`, locked: false, style: Object.assign({}, DrawTools.DEFAULTS[now.tool]) });
+      const lesson = Object.assign(JSON.parse(JSON.stringify(now)), { id: `lesson-${Date.now().toString(36)}`, locked: false, market: false, style: Object.assign({}, DrawTools.DEFAULTS[now.tool]) });
       const back = l.map((d) => (d === now ? positionDrawing(lab.t) : d)).concat([lesson]);
       tools.setList(back); settle(back);
       if (lab.on.note) lab.on.note("Your version is a lesson on this setup; the rules' position stays as it was.");
@@ -140,12 +141,21 @@ const ChartView = (function () {
     chartLeft = null;
     paintTfs(); paintSym();
     chartObj.cover(back ? back.pic : null);
-    chartObj.setTrade(null); keepPositions();
+    chartObj.setTrade(null); keepPositions(); chartObj.clearTop(0);
     toolsCoin = view.coin;
     tools.setMemory(null, view.coin);
     load(true, back && back.view);
   }
+  // A position that reaches under the Nexus table (it ran for hours, or the trader scrolled it there): the price scale leaves
+  // the table's height free at the top, so the position's top edge sits below the table. Else the scale uses all its height.
+  function clearTable() {
+    if (!chartObj) return;
+    const table = $("cvTable").getBoundingClientRect(), host = $("cvChart").getBoundingClientRect();
+    const under = lab && table.width > 0 && lab.drawings.filter(isPos).some((d) => { const x1 = chartObj.xOf(d.points[0].t), x2 = d.points[3] ? chartObj.xOf(d.points[3].t) : x1; return x1 != null && x2 != null && host.left + Math.max(x1, x2) >= table.left - 8 && host.left + Math.min(x1, x2) <= table.right; });
+    chartObj.clearTop(under ? table.bottom - host.top + 10 : 0);
+  }
   function labReady() {
+    clearTable();
     if (!lab || lab.placed) return;
     lab.placed = true; // a timeframe switch later keeps the replay where the trader is (nexus-chart.js)
     if (lab.on.ready) lab.on.ready();
@@ -177,20 +187,25 @@ const ChartView = (function () {
     const el = $("rpResult"), p = lab && chartObj && chartObj.replay.on ? tradePosition() : null, m = chartObj && chartObj.moment(), seq = ++resultSeq;
     if (!p || m == null) { el.hidden = true; return; }
     const rr = Math.abs(p.target - p.entry) / Math.abs(p.entry - p.stop);
-    let out = null;
+    let out = null, waiting = false;
     if (m > p.entryTime) {
       const to = Math.max(m, lab.end) + 24 * 3600000, bars = await minuteBars(p.entryTime, to - (to % 3600000));
       if (seq !== resultSeq) return; // a newer moment or position came first
+      // as the server plays it (lab_result.py): a rules setup is in at its entry moment, the trader's own position once a
+      // minute trades through its entry price
+      let inTrade = !!lab.t.rules;
       for (const b of bars) {
-        if (b.time < p.entryTime || b.time + 60000 > m) continue;
+        if (b.time + 60000 <= p.entryTime || b.time + 60000 > m) continue;
+        if (!inTrade) { if (b.low <= p.entry && p.entry <= b.high) inTrade = true; else continue; }
         const stop = p.side === 1 ? b.low <= p.stop : b.high >= p.stop, target = p.side === 1 ? b.high >= p.target : b.low <= p.target;
         if (stop) { out = "loss"; break; }
         if (target) { out = "win"; break; }
       }
+      waiting = !inTrade;
     }
     el.hidden = false;
     el.className = "rp-result" + (out ? " " + out : "");
-    el.textContent = out === "win" ? `Target hit +${rr.toFixed(1)}R` : out === "loss" ? "Stop hit -1R" : m > p.entryTime ? "Open" : "At the entry";
+    el.textContent = out === "win" ? `Target hit +${rr.toFixed(1)}R` : out === "loss" ? "Stop hit -1R" : waiting ? "Entry price not reached" : m > p.entryTime ? "Open" : "At the entry";
   }
 
   // fresh: a trade opened or closed (nothing of the replay before is kept); else a timeframe switch keeps the moment in view.

@@ -464,6 +464,18 @@ def set_result(lab_dir, trade_id, locked, result):
     return _change(lab_dir, trade_id, fn, "locked" if locked else "unlocked")
 
 
+def set_ran(lab_dir, trade_id, result):
+    """A rules setup's result under the trader's rule (run to the stop or the target, no time exit), worked out by the server
+    on the 1m history (D60). What the study did stays in rules.outcome."""
+
+    def fn(t):
+        if t["source"] != "rules":
+            raise StoreError("only a rules setup gets this result")
+        return dict(t, result=dict(result, noFees=True), updatedAt=_now())
+
+    return _change(lab_dir, trade_id, fn, "result under the trader's rule")
+
+
 def purge(lab_dir, trade_id):
     """A trade in the bin deleted for good: gone from trades.json, kept whole in the log."""
     with _lock:

@@ -255,6 +255,45 @@ test.describe("the Lab", () => {
     expect(errors).toEqual([]);
   });
 
+  test("a rules setup is in at its entry moment, and its result is the one under the trader's rule", async ({ page, app }) => {
+    // 2026-10-05: the replay waited for the entry price on a rules setup too (a market entry at the trigger's close): when
+    // price left at once it "entered" hours or days later, another trade. And 4 setups the study closed at the day's end
+    // showed that result where the trader's rule lets the trade run to its stop or target.
+    const at = AT - 8 * 3600000, far = { id: "rules|far", source: "rules", name: "", coin: "ALGO", tf: "15m", side: 1, entryTime: at, entry: 0.09, stop: 0.089, target: 0.0915, grade: null, tags: [], dialog: [], submitted: false, submittedAt: null, entryChart: null, drawings: [],
+      rules: { set: "sweep", kz: "London", level: "Asia low", targetName: "PDH", plannedR: 1.5, outcome: { R: 0.49, exit: "time", mins: 755, noFees: true } }, result: { exit: "target", R: 1.5, at: at + 975 * 60000, mins: 975, noFees: true }, createdAt: at, updatedAt: at, deletedAt: null };
+    fs.mkdirSync(path.join(app.dir, "lab"), { recursive: true });
+    fs.writeFileSync(path.join(app.dir, "lab", "trades.json"), JSON.stringify([far]));
+    await openLab(page);
+    // the panel and the list: the result under the trader's rule, and what the study did, said once
+    await expect(page.locator(".lab-outcome .lab-res")).toHaveText("Target hit, +1.5R");
+    await expect(page.locator(".lab-outcome")).toContainText("The study closed it at the day's end at +0.5R");
+    await expect(page.locator("#labItems button[aria-current='true'] .res")).toHaveText("+1.5R");
+    // the position reaches to that exit, and its trade starts at the entry moment although the price (0.09) is far from the candles
+    const pos = await page.evaluate(() => { const d = ChartView.tools.list.find((x) => x.id === "trade-position"); return { width: d.points[3].t - d.points[0].t, market: d.market }; });
+    expect(pos).toEqual({ width: 975 * 60000, market: true });
+    await page.evaluate(() => ChartView.chart.replay.step(4));
+    await expect.poll(() => page.evaluate(() => { const d = ChartView.tools.list.find((x) => x.id === "trade-position"), tr = ChartView.tools.tradeOf(d); return tr.entered === ChartView.chart.barAt(ChartView.lab.t.entryTime).time; })).toBe(true);
+    // a position the trader draws on it (a lesson) waits for its price, as before
+    const moved = await page.evaluate(() => { const c = ChartView.chart, d = ChartView.tools.list.find((x) => x.id === "trade-position"), r = document.getElementById("cvChart").getBoundingClientRect(); return { x: r.left + (c.xOf(d.points[0].t) + c.xOf(d.points[3].t)) / 2, y: r.top + c.series.priceToCoordinate(0.0902) }; });
+    await page.mouse.move(moved.x, moved.y); await page.mouse.down(); await page.mouse.move(moved.x, moved.y - 30, { steps: 5 }); await page.mouse.up();
+    await expect.poll(() => page.evaluate(() => ChartView.tools.list.filter((x) => x.id !== "trade-position" && x.tool === "long").map((x) => !!x.market))).toEqual([false]);
+  });
+
+  test("a position that runs long stays clear of the Nexus table", async ({ page, app }) => {
+    // 2026-10-05, the walk through all 42 trades: 3 positions that ran for hours reached under the table in the corner. The
+    // price scale then leaves the table's height free at the top, so the position's top edge sits below it.
+    const at = AT - 20 * 3600000, long = { id: "rules|long", source: "rules", name: "", coin: "ALGO", tf: "15m", side: 1, entryTime: at, entry: 0.0968, stop: 0.0955, target: 0.099, grade: null, tags: [], dialog: [], submitted: false, submittedAt: null, entryChart: null, drawings: [],
+      rules: { set: "sweep", kz: "London", level: "Asia low", targetName: "PDH", plannedR: 1.7, outcome: { R: 1.69, exit: "target", mins: 900, noFees: true } }, result: { exit: "target", R: 1.69, at: at + 900 * 60000, mins: 900, noFees: true }, createdAt: at, updatedAt: at, deletedAt: null };
+    fs.mkdirSync(path.join(app.dir, "lab"), { recursive: true });
+    fs.writeFileSync(path.join(app.dir, "lab", "trades.json"), JSON.stringify([long]));
+    await page.setViewportSize({ width: 1600, height: 900 });
+    await openLab(page);
+    const where = () => page.evaluate(() => { const c = ChartView.chart, d = ChartView.tools.list.find((x) => x.id === "trade-position"), r = document.getElementById("cvChart").getBoundingClientRect(), t = document.querySelector(".nx-table").getBoundingClientRect();
+      const top = r.top + Math.min(...d.points.slice(0, 3).map((q) => c.series.priceToCoordinate(q.p))), x1 = r.left + c.xOf(d.points[0].t), x2 = r.left + c.xOf(d.points[3].t);
+      return { reachesUnder: t.width > 0 && x2 >= t.left && x1 <= t.right, clear: top >= t.bottom }; });
+    await expect.poll(where).toEqual({ reachesUnder: true, clear: true });
+  });
+
   test("the trader's own trade has no lessons (its position is the trade), and the quick answers have what was right and what was wrong", async ({ page, app }) => {
     // 2026-10-05: "why the Quick answers are all related to losses? and if it's a manual trade why do i need lesson section?"
     const at = AT - 8 * 3600000, mine = { id: "mine|1|1", source: "mine", name: "", coin: "ALGO", tf: "15m", side: 1, entryTime: at, entry: 0.0968, stop: 0.0955, target: 0.099, grade: null, tags: [], dialog: [], submitted: false, submittedAt: null, entryChart: null, drawings: [], rules: null, createdAt: at, updatedAt: at, deletedAt: null };

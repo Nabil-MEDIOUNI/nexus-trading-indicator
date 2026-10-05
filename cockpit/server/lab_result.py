@@ -3,12 +3,16 @@ the candles.
 
 The trade opens on the first minute that trades through the entry price (a wick counts), from the minute that holds the entry's
 moment on; it ends on the first minute that touches the stop or the target (both in one minute: the stop, like the rules).
-R only, no fees (D52): the trader's rule, so the panel and the replay show the same R."""
+R only, no fees (D52): the trader's rule, so the panel and the replay show the same R.
+
+market: a rules setup. It is in at its entry moment, at the trigger candle's close, wherever the price goes next (the study
+enters like that); a position the trader draws waits for its price. Without it a setup whose price left at once "entered"
+hours or days later, when the price came back: another trade (D60)."""
 
 MIN = 60000
 
 
-def play(rows, side, entry_time, entry, stop, target):
+def play(rows, side, entry_time, entry, stop, target, market=False):
     """rows: [t, o, h, l, c, v] 1m candles in time order. Returns {exit, R, at, mins} with exit "target", "stop", "open" (it
     opened and has not ended in the candles given) or "not triggered" (price never reached the entry)."""
     risk = abs(entry - stop)
@@ -19,7 +23,7 @@ def play(rows, side, entry_time, entry, stop, target):
         if t + MIN <= entry_time:
             continue
         if opened is None:
-            if lo <= entry <= h:
+            if market or lo <= entry <= h:
                 opened = max(t, entry_time)
             else:
                 continue

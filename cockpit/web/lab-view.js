@@ -46,11 +46,14 @@ const LabView = (function () {
   // ---- the facts of a trade
   const kzOf = (t) => (t.rules && KZ_CODE[t.rules.kz]) || (typeof NexusOverlay !== "undefined" ? NexusOverlay.SETTINGS.sessions.filter((x) => KILLZONES.includes(x.name) && NexusOverlay.inSession(t.entryTime, x)).map((x) => x.name)[0] : null) || null;
   // the result: the rules' outcome of a setup, or the trader's own trade once locked (D51)
-  const rOf = (t) => (t.rules && t.rules.outcome && Number.isFinite(t.rules.outcome.R) ? t.rules.outcome.R : t.result && Number.isFinite(t.result.R) ? t.result.R : null);
+  // the result: the trade run to its stop or its target (a rules setup's is worked out by the server under the trader's rule,
+  // D60; the trader's own once locked, D51), else what the study recorded for the setup
+  const ranOf = (t) => (t.result && (t.result.exit === "stop" || t.result.exit === "target") && Number.isFinite(t.result.R) ? t.result : null);
+  const rOf = (t) => (ranOf(t) ? ranOf(t).R : t.rules && t.rules.outcome && Number.isFinite(t.rules.outcome.R) ? t.rules.outcome.R : null);
   const rewardOf = (t) => Math.abs(t.target - t.entry) / Math.abs(t.entry - t.stop);
   // when the trade ended: the rules' outcome, or the locked trade's result (D52)
-  const exitOf = (t) => (t.rules && t.rules.outcome && Number.isFinite(t.rules.outcome.mins) ? t.entryTime + t.rules.outcome.mins * 60000 : t.result && Number.isFinite(t.result.at) ? t.result.at : null);
-  const endOf = (t) => t.entryTime + (t.rules && t.rules.outcome ? Math.min(20 * 3600000, Math.max(4 * 3600000, (t.rules.outcome.mins + 180) * 60000)) : 24 * 3600000);
+  const exitOf = (t) => (ranOf(t) && Number.isFinite(ranOf(t).at) ? ranOf(t).at : t.rules && t.rules.outcome && Number.isFinite(t.rules.outcome.mins) ? t.entryTime + t.rules.outcome.mins * 60000 : null);
+  const endOf = (t) => { const mins = ranOf(t) && Number.isFinite(ranOf(t).mins) ? ranOf(t).mins : t.rules && t.rules.outcome ? t.rules.outcome.mins : null; return t.entryTime + (t.rules && mins != null ? Math.min(Math.max(20 * 3600000, (mins + 180) * 60000), Math.max(4 * 3600000, (mins + 180) * 60000)) : 24 * 3600000); };
   const titleOf = (t) => t.name || "Unnamed";
   const rText = (r) => `${r > 0 ? "+" : ""}${r.toFixed(1)}R`;
 
@@ -145,6 +148,10 @@ const LabView = (function () {
   const resultClass = (res) => (res && res.exit === "target" ? "win" : res && res.exit === "stop" ? "loss" : "");
   const minsText = (m) => (m == null ? "" : m < 90 ? `after ${m} min` : `after ${(m / 60).toFixed(1)} h`);
   function outcomeHtml(t) {
+    if (t.rules && ranOf(t)) { // run to its stop or its target; when the study closed it earlier, that is said once
+      const ran = ranOf(t), o = t.rules.outcome, study = o && o.exit === "time" && Number.isFinite(o.R) ? `<span class="k lab-study">The study closed it at the day's end at ${rText(o.R)}; your rule lets the trade run to its stop or target.</span>` : "";
+      return `<p class="lab-outcome"><span class="lab-res ${resultClass(ran)}">${resultText(ran)}</span><span class="k"> ${minsText(ran.mins)}, the rules' trade</span>${study}</p>`;
+    }
     if (t.rules && t.rules.outcome) {
       const o = t.rules.outcome, res = { exit: o.exit === "time" ? (o.R > 0 ? "target" : "stop") : o.exit, R: o.R };
       return `<p class="lab-outcome"><span class="lab-res ${resultClass(res)}">${o.exit === "time" ? `Closed at the day's end, ${rText(o.R)}` : resultText(res)}</span><span class="k"> ${minsText(o.mins)}, the rules' trade</span></p>`;

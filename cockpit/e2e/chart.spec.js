@@ -881,10 +881,11 @@ test.describe("replay you can steer (the trader, 2026-10-04)", () => {
     const box = await page.locator("#rpPlay").boundingBox(), x = box.x + box.width / 2, y = box.y + box.height / 2;
     const click = async () => { await page.mouse.move(x, y); await page.mouse.down(); await page.waitForTimeout(150); await page.mouse.up(); };
     for (let k = 0; k < 3; k++) {
-      await click(); await page.waitForTimeout(300);
-      expect(await page.evaluate(() => ChartView.chart.replay.state().playing), `play ${k}`).toBe(true);
-      await click(); await page.waitForTimeout(300);
-      expect(await page.evaluate(() => ChartView.chart.replay.state().playing), `pause ${k}`).toBe(false);
+      // the state is asked until it is there, not after a fixed wait (a busy machine took longer than 300 ms: a false alarm)
+      await click();
+      await expect.poll(() => page.evaluate(() => ChartView.chart.replay.state().playing), { message: `play ${k}`, timeout: 5000 }).toBe(true);
+      await click();
+      await expect.poll(() => page.evaluate(() => ChartView.chart.replay.state().playing), { message: `pause ${k}`, timeout: 5000 }).toBe(false);
     }
     // the bar stays put while playing: the button under the pointer never moves
     const xs = new Set();

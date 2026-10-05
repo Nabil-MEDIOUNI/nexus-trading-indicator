@@ -765,6 +765,7 @@ class Keeper(threading.Thread):
         fill=None,
         pause=1.1,
         ohlc=None,
+        audit=None,
     ):
         super().__init__(daemon=True, name="kraken-history-keeper")
         self.history = history
@@ -774,6 +775,8 @@ class Keeper(threading.Thread):
         self.slice_calls = slice_calls
         self.fill = fill  # a fetch function for the trades (tests), else Kraken's
         self.ohlc = ohlc  # and for the OHLC rows
+        # the check against Kraken's own candles (History.audit); with a fake trades fetch (a test) there is none to ask
+        self.audit = audit or (history.audit if fill is None else None)
         self.pause = pause
         self.behind = set()
         self.cool = 0  # seconds to wait after Kraken's rate limit: 30, 60, ... 600; 0 when all is well
@@ -820,6 +823,19 @@ class Keeper(threading.Thread):
         self.log(f"{coin}: history update failed: {str(e)[:120]}")
         return 0
 
+    def after_round(self):
+        """Every 4th round one coin's last 72 hours are checked against Kraken's own hourly candles and repaired where they
+        differ (History.audit), each coin in turn: about once an hour each. Not while a coin is being filled or Kraken limits."""
+        self.rounds += 1
+        if self.behind or self.cool or self.rounds % 4 or not self.audit:
+            return
+        coin = self.coins[(self.rounds // 4) % len(self.coins)]
+        try:
+            self.audit(coin, log=self.log, pause=self.pause)
+        except Exception as e:  # noqa: BLE001 - a check that fails is tried again at the coin's next turn
+            if isinstance(e, RateLimited):
+                self.failed(coin, e)
+
     def worked(self):
         if self.cool:
             self.log(
@@ -842,21 +858,7 @@ class Keeper(threading.Thread):
                         self._halt.wait(self.cool)
                         break  # the rest of the round would only be refused too
                 self._halt.wait(0.2 if did == "filled" else 1.1)
-            self.rounds += 1
-            if (
-                not self.behind
-                and not self.cool
-                and self.rounds % 4 == 0
-                and self.fill is None
-            ):
-                coin = self.coins[
-                    (self.rounds // 4) % len(self.coins)
-                ]  # each coin about once an hour
-                try:
-                    self.history.audit(coin, log=self.log, pause=self.pause)
-                except Exception as e:  # noqa: BLE001 - a check that fails is tried again at the coin's next turn
-                    if isinstance(e, RateLimited):
-                        self.failed(coin, e)
+            self.after_round()
             # while any coin is still behind, go straight on: the fill is the work, the cycle pause is for topping up
             if not self.behind:
                 self._halt.wait(max(1.0, self.cycle - (time.monotonic() - started)))

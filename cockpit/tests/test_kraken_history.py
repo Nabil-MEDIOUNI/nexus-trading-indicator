@@ -940,3 +940,61 @@ class Audit(unittest.TestCase):
         )
         self.assertIn("the 4 hours from 2026-09-10 08:00 UTC repaired", said[0])
         self.assertIsNotNone(self.h._meta(f"audit240:BTC:{self.hour}"))
+
+
+class KeeperChecks(unittest.TestCase):
+    """The keeper checks the history against Kraken's own candles by itself while the server runs (D58): every 4th round one
+    coin, each in turn, and never while it is filling a gap or waiting out Kraken's rate limit."""
+
+    def setUp(self):
+        self.dir = tempfile.mkdtemp(prefix="nexus-kc-")
+        self.h = K.History(os.path.join(self.dir, "h.sqlite"))
+        self.asked, self.said = [], []
+        self.k = K.Keeper(
+            self.h,
+            coins=["BTC", "ETH", "SOL"],
+            log=self.said.append,
+            audit=lambda coin, **kw: self.asked.append(coin) or [],
+        )
+
+    def tearDown(self):
+        self.h.close()
+        shutil.rmtree(self.dir, ignore_errors=True)
+
+    def test_every_fourth_round_one_coin_is_checked_each_in_turn(self):
+        for _ in range(16):
+            self.k.after_round()
+        self.assertEqual(
+            self.asked, ["ETH", "SOL", "BTC", "ETH"]
+        )  # rounds 4, 8, 12, 16
+
+    def test_no_check_while_a_coin_is_behind_or_kraken_limits(self):
+        self.k.behind.add("BTC")
+        for _ in range(8):
+            self.k.after_round()
+        self.assertEqual(self.asked, [])
+        self.k.behind.clear()
+        self.k.cool = 60
+        for _ in range(8):
+            self.k.after_round()
+        self.assertEqual(self.asked, [])
+
+    def test_a_check_that_kraken_limits_slows_the_keeper_and_any_other_failure_waits_for_the_next_turn(
+        self,
+    ):
+        def limited(coin, **kw):
+            raise K.RateLimited("Kraken: EGeneral:Too many requests")
+
+        self.k.audit = limited
+        for _ in range(4):
+            self.k.after_round()
+        self.assertEqual(self.k.cool, 30)
+        self.assertIn("slowing down", self.said[0])
+
+        def broken(coin, **kw):
+            raise RuntimeError("no answer")
+
+        self.k.cool, self.k.audit = 0, broken
+        for _ in range(4):
+            self.k.after_round()  # nothing raised: the next turn tries again
+        self.assertEqual(self.k.cool, 0)

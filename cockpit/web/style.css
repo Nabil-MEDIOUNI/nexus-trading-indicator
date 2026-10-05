@@ -1586,6 +1586,8 @@ html.lab-on #labTab { padding-bottom: 12px; }
 /* the pointer over the chart: the system's crosshair, as on the trader's TradingView (read from its chart pane on 2026-10-05:
    cursor: crosshair); the scales keep their resize arrows, a drawing under the pointer its hand */
 .cv-chart { cursor: crosshair; }
+.lab-outcome { flex-wrap: wrap; }
+.lab-outcome .lab-study { flex-basis: 100%; margin-top: 2px; line-height: 1.45; white-space: normal; }
 /* the Chart tab fills the window like Review (D56): no narrow column, no page scroll; a narrow window keeps the scrolling page */
 @media (min-width: 901px) {
   html[data-tab="chart"] body { display: flex; flex-direction: column; height: 100dvh; overflow: hidden; }

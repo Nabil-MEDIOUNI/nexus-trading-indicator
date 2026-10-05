@@ -431,27 +431,62 @@ THE TRADER'S TEXT
     return {"text": ask_claude(prompt)}
 
 
-def play_position(coin, p):
-    """How a position did on the Kraken history: 1m candles from its entry, up to 7 days (lab_result.py)."""
+def play_position(coin, p, market=False):
+    """How a position did on the Kraken history: 1m candles from its entry, up to 7 days (lab_result.py). market: a rules
+    setup, in at its entry moment."""
     rows, start, end = (
         [],
         int(p["entryTime"]) - 60000,
         int(p["entryTime"]) + 7 * 86400000,
     )
     end = min(end, int(time.time() * 1000))
+    args = (p["side"], p["entryTime"], p["entry"], p["stop"], p["target"])
     while start < end:
         stop = min(end, start + 4900 * 60000)
         got = candles().get(coin, "1m", start, stop, with_forming=False)
         rows += got.get("candles", []) if isinstance(got, dict) else got
-        res = lab_result.play(
-            rows, p["side"], p["entryTime"], p["entry"], p["stop"], p["target"]
-        )
+        res = lab_result.play(rows, *args, market=market)
         if res["exit"] in ("stop", "target"):
             return res
         start = stop + 60000
-    return lab_result.play(
-        rows, p["side"], p["entryTime"], p["entry"], p["stop"], p["target"]
+    return lab_result.play(rows, *args, market=market)
+
+
+def has_history():
+    """The Kraken history is there to read (asked without opening the candle store: a test server must hold no file)."""
+    return os.environ.get("NEXUS_HISTORY") != "0" and os.path.exists(
+        kraken_history.default_db()
     )
+
+
+def lab_trades():
+    """Every trade of the Review tab. A rules setup gets its result under the trader's rule once (D60): in at its entry moment
+    and run to its stop or its target on the 1m history, no time exit (the study closed some at the day's end; what it did
+    stays in rules.outcome). Only with the Kraken history at hand."""
+    with _results_lock:  # the server starts on it (main); a page that asks meanwhile waits for the same pass, not a second one
+        return _lab_trades()
+
+
+_results_lock = threading.Lock()
+
+
+def _lab_trades():
+    trades = lab_call(lab_store.load)
+    todo = [
+        t
+        for t in trades
+        if t["source"] == "rules" and "result" not in t and not t.get("deletedAt")
+    ]
+    if not todo or not has_history():
+        return trades
+    for t in todo:
+        try:
+            res = play_position(t["coin"], t, market=True)
+        except Exception as e:  # noqa: BLE001 - one setup without candles never stops the list
+            log.warning("no result for %s: %s", t["id"], e)
+            continue
+        lab_call(lab_store.set_ran, t["id"], res)
+    return lab_call(lab_store.load)
 
 
 def _position(x):
@@ -484,7 +519,10 @@ def read_trade(body):
         {k: trade[k] for k in ("side", "entryTime", "entry", "stop", "target")}
     ] + positions:
         read = lab_claude.entry_read(p, trade.get("entryChart"), drawings)
-        read["result"] = play_position(trade["coin"], p)
+        # the setup itself is in at its entry moment; a position the trader drew waits for its price
+        read["result"] = play_position(
+            trade["coin"], p, market=not out and trade["source"] == "rules"
+        )
         out.append(read)
     # what the system understood, in plain lines the trader agrees with or disputes (D57)
     facts = lab_claude.facts(out[0], trade_story(trade))
@@ -1060,7 +1098,7 @@ class AppHandler(BaseHTTPRequestHandler):
                 return
             self._json(200, {"entries": entries})
         elif parsed.path == "/api/lab/trades":
-            self._json(200, {"trades": lab_call(lab_store.load)})
+            self._json(200, {"trades": lab_trades()})
         elif parsed.path == "/api/tradingview/drawings":
             self._json(200, {"drawings": load_tv_drawings()})
         elif parsed.path == "/api/dev/reload":
@@ -1803,6 +1841,10 @@ def main(argv=None):
         threading.Thread(
             target=background_work, daemon=True, name="background-work"
         ).start()
+    # the rules setups' results under the trader's rule, worked out once (about 9 s for 41): now, not at the first page load
+    threading.Thread(
+        target=lambda: lab_trades(), daemon=True, name="lab-results"
+    ).start()
     print("Press Ctrl+C to stop.")
 
     def stop(*_):

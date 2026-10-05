@@ -358,6 +358,50 @@ class Result(unittest.TestCase):
             lab_result.play(rows[:3], 1, m, 10.0, 9.5, 11.5)["exit"], "open"
         )
 
+    def test_a_rules_setup_is_in_at_its_entry_moment_a_drawn_position_waits_for_its_price(
+        self,
+    ):
+        # 2026-10-05: BTC 5m, 2023-11-18 07:30 UTC, entry 36326 at the trigger's close; the next minutes traded 36326.1 and up
+        # and never 36326 again that day. The replay waited for the entry price, so it "entered" days later: another trade.
+        # The research enters at market at the close (37 of 41 setups then agree to the minute).
+        import lab_result
+
+        m = 60000
+        rows = [
+            [0, 36316.8, 36326.0, 36316.8, 36326.0, 1],  # the trigger closes at 36326
+            [
+                m,
+                36326.1,
+                36335.6,
+                36326.1,
+                36335.6,
+                1,
+            ],  # the entry moment: price is already above
+            [2 * m, 36336.9, 36349.8, 36336.9, 36349.7, 1],
+            [3 * m, 36349.8, 36630.0, 36349.7, 36620.0, 1],  # the target 36623.3
+        ]
+        at_market = lab_result.play(rows, 1, m, 36326.0, 36220.2, 36623.3, market=True)
+        self.assertEqual(
+            (at_market["exit"], at_market["mins"], at_market["R"]), ("target", 2, 2.81)
+        )
+        self.assertEqual(
+            lab_result.play(rows, 1, m, 36326.0, 36220.2, 36623.3)["exit"],
+            "not triggered",
+        )  # a drawn position
+        # at market the entry's own minute counts: a stop in it stops the trade
+        self.assertEqual(
+            lab_result.play(
+                [[m, 36326.1, 36327, 36200.0, 36210, 1]],
+                1,
+                m,
+                36326.0,
+                36220.2,
+                36623.3,
+                market=True,
+            )["exit"],
+            "stop",
+        )
+
     def test_the_read_names_the_traders_drawings(self):
         import lab_claude
 
@@ -630,7 +674,7 @@ class LockPurgeNames(base.ServerCase):
                 os.remove(p)
         self.played = {"exit": "target", "R": 3.0, "at": 9, "mins": 30}
         self._play = server.play_position
-        server.play_position = lambda coin, p: self.played  # noqa: E731 (the candles are Kraken's; here a stand-in)
+        server.play_position = lambda coin, p, market=False: self.played  # noqa: E731 (the candles are Kraken's; here a stand-in)
         self.mine = self.api.call("POST", "/api/lab/trades", MINE)[1]["trade"]
 
     def tearDown(self):
@@ -680,6 +724,47 @@ class LockPurgeNames(base.ServerCase):
             ["stop", "level:Asia low"],
         )
         self.assertEqual(len(read["lessons"]), 1)
+
+    def test_every_rules_setup_gets_its_result_under_the_traders_rule_once(self):
+        # 2026-10-05: 4 of the 41 setups were closed "at the day's end" by the study; the trader's rule is no time exit (a trade
+        # runs to its stop or its target), and under it two of them end at the target and two at the stop
+        import lab_store
+
+        with open(
+            os.path.join(server.LAB_DIR, "review-sample.json"), "w", encoding="utf-8"
+        ) as f:
+            json.dump(
+                {
+                    "setups": [
+                        dict(SETUP, outcome={"R": 0.49, "exit": "time", "mins": 755})
+                    ]
+                },
+                f,
+            )
+        os.remove(os.path.join(server.LAB_DIR, "trades.json"))
+        played = []
+        server.play_position = lambda coin, p, market=False: (
+            played.append((coin, market))
+            or {"exit": "target", "R": 3.0, "at": 99, "mins": 975}
+        )
+        real = server.has_history
+        server.has_history = lambda: True
+        try:
+            trades = self.api.call("GET", "/api/lab/trades")[1]["trades"]
+            t = next(x for x in trades if x["source"] == "rules")
+            self.assertEqual(
+                (t["result"]["exit"], t["result"]["R"], t["result"]["mins"]),
+                ("target", 3.0, 975),
+            )
+            self.assertEqual(
+                t["rules"]["outcome"]["exit"], "time"
+            )  # what the study did stays on record
+            self.assertEqual(played, [("SOL", True)])  # at market, as the rules enter
+            self.api.call("GET", "/api/lab/trades")
+            self.assertEqual(len(played), 1)  # once
+            self.assertIsNone(lab_store.load(server.LAB_DIR)[0].get("locked"))
+        finally:
+            server.has_history = real
 
     def test_only_a_trade_in_the_bin_is_deleted_for_good_and_the_log_keeps_it(self):
         tid = self.mine["id"]

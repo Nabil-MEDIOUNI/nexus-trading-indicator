@@ -526,11 +526,12 @@ timeframe and what the price did there just before the entry (swept, closed thro
 the timeframes it trades with. Reuse a name already in use only when the setup is the same kind. Answer with the three names
 only, one per line, no numbering."""
     else:
-        ask = f"""The trader graded this trade {grade}. Suggest three different one-line reasons (at most 22 words each, plain English,
-no em dashes) why it is {grade}, each built on the facts below and naming them precisely: what the level did just before the
-entry, the trigger, where the stop sits (beyond the leg's extreme or inside it, in ATR) and where the target sits (at which
-level, inside or beyond the range, what is in the way), and the timeframes with or against it. A Skip names what breaks the
-setup. Use what the trader already said where it fits. Answer with the three lines only, one per line, no numbering."""
+        ask = f"""The trader graded this trade {grade}. Suggest three different one-line reasons (at most 20 words each)
+why it is {grade}, in the plain words a trader would write in a journal, no em dashes. Each is built on the facts below: what the level did
+just before the entry, the trigger, where the stop sits (beyond the leg's extreme or inside it) and where the target sits (at
+which level, inside or beyond the range, what is in the way), and the timeframes with or against it. Name the levels by their
+names. At most one price or number in a line, and no ATR figures: say "tight", "just inside the high" or "with room" for them.
+A Skip names what breaks the setup. Use what the trader already said where it fits. Answer with the three lines only, one per line, no numbering."""
     return f"""A day trader reviews trades in the Nexus Cockpit's Playbook to find what makes an A+ or A setup. Be precise and
 objective: every word must be true of this chart.
 

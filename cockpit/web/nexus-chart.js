@@ -764,8 +764,11 @@
     // scale: the review, 2026-10-04) and every position drawn on the chart (keepInView, chart-view.js: a new trade's position,
     // a lesson, a target moved; 2026-10-05 a new trade's target lay above the chart, out of reach). Not while one is dragged:
     // the prices are given when a change is done, so the scale never runs from the pointer.
-    let keepPrices = [];
-    const withTrade = (orig) => { const r = orig(), t = state.trade; if (!r) return r; const ps = (t ? [t.stop, t.target, t.entry] : []).concat(keepPrices).filter(Number.isFinite); if (!ps.length) return r; return { priceRange: { minValue: Math.min(r.priceRange.minValue, ...ps), maxValue: Math.max(r.priceRange.maxValue, ...ps) }, margins: r.margins }; };
+    // topClear: pixels kept free at the top of the price scale (a position that reaches under the Nexus table in the corner
+    // sits below it, chart-view.js clearTable)
+    let keepPrices = [], topClear = 0;
+    const withTrade = (orig) => { const r = orig(), t = state.trade; if (!r) return r; const ps = (t ? [t.stop, t.target, t.entry] : []).concat(keepPrices).filter(Number.isFinite); if (!ps.length && !topClear) return r; const margins = topClear ? { above: Math.max(topClear, (r.margins && r.margins.above) || 0), below: (r.margins && r.margins.below) || 0 } : r.margins; return { priceRange: { minValue: Math.min(r.priceRange.minValue, ...ps), maxValue: Math.max(r.priceRange.maxValue, ...ps) }, margins }; };
+    self.clearTop = (px) => { px = Math.max(0, Math.round(px || 0)); if (px === topClear) return; topClear = px; series.applyOptions({ autoscaleInfoProvider: withTrade }); };
     self.keepInView = (prices) => { const next = (prices || []).filter(Number.isFinite); if (next.join() === keepPrices.join()) return; keepPrices = next; series.applyOptions({ autoscaleInfoProvider: withTrade }); };
     self.setTrade = (tr) => {
       state.trade = tr;

@@ -16,6 +16,9 @@ from http.server import ThreadingHTTPServer
 
 TMP = tempfile.mkdtemp(prefix="nexus-journal-test-")
 os.environ["NEXUS_JOURNAL_DIR"] = TMP
+os.environ["NEXUS_HISTORY"] = (
+    "0"  # and never the real Kraken history: a test reads only what it made itself
+)
 sys.path.insert(
     0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "server")
 )

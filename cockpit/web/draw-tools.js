@@ -315,7 +315,7 @@ const DrawTools = (function () {
         let last = null;
         for (const b of fine) {
           if (b.time + bms <= e.t || b.time + bms > limit) continue; // the minute that holds the entry's moment counts
-          if (!entered) { if (b.low <= e.p && e.p <= b.high) entered = Math.max(b.time, e.t); else continue; }
+          if (!entered) { if (d.market || (b.low <= e.p && e.p <= b.high)) entered = Math.max(b.time, e.t); else continue; } // d.market: a rules setup, in at its entry moment
           const hitStop = up === 1 ? b.low <= st.p : b.high >= st.p, hitTarget = up === 1 ? b.high >= tg.p : b.low <= tg.p;
           if (hitStop || hitTarget) { exit = { t: b.time, p: hitStop ? st.p : tg.p }; break; }
           // one point per chart candle: the last close inside it
@@ -327,7 +327,7 @@ const DrawTools = (function () {
       }
       for (const b of nc.bars) {
         if (b.time <= e.t || b.time > tEnd) continue;
-        if (!entered) { if (b.low <= e.p && e.p <= b.high) entered = b.time; else continue; }
+        if (!entered) { if (d.market || (b.low <= e.p && e.p <= b.high)) entered = b.time; else continue; }
         const hitStop = up === 1 ? b.low <= st.p : b.high >= st.p, hitTarget = up === 1 ? b.high >= tg.p : b.low <= tg.p;
         if (hitStop || hitTarget) { exit = { t: b.time, p: hitStop ? st.p : tg.p }; path.push(exit); break; } // one candle touching both counts the stop
         path.push({ t: b.time, p: b.close });
