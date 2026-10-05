@@ -49,6 +49,25 @@ test.describe("the chart", () => {
     await expect(page.locator("#cvSymPop")).toBeHidden();
   });
 
+  test("the legend names the candles that are on the chart, never the ones still loading", async ({ page }) => {
+    // 2026-10-05: on a coin or timeframe switch the legend took the new name at the click, about 100 ms before its candles
+    await openChart(page);
+    await page.evaluate(() => { window.__bad = []; const t0 = performance.now(); const tick = () => {
+      const c = ChartView.chart, text = (document.querySelector("#cvLegend .lg-sym b") || {}).textContent || "", b = c.bars;
+      const shown = b.length > 1 ? b[1].time - b[0].time : 0, says = / · 1h · /.test(text) ? 3600000 : / · 15 · /.test(text) ? 900000 : -1;
+      if (shown && says !== shown) window.__bad.push([Math.round(performance.now() - t0), text.slice(0, 40), shown]);
+      if (performance.now() - t0 < 1200) requestAnimationFrame(tick); }; requestAnimationFrame(tick); });
+    // the pointer goes from the button onto the chart while the candles load: the crosshair repaints the legend
+    const box = await page.locator("#cvChart").boundingBox();
+    await page.route(/\/api\/candles\?.*tf=1h/, async (route) => { await new Promise((r) => setTimeout(r, 250)); await route.fallback(); });
+    await page.locator('#cvTfs [data-tf="1h"]').click();
+    for (let i = 0; i < 12; i++) await page.mouse.move(box.x + 200 + i * 25, box.y + 200 + (i % 3) * 20);
+    await page.waitForFunction(() => ChartView.chart.tf === "1h" && ChartView.chart.state.ready === "ALGO|1h");
+    await page.waitForTimeout(1300);
+    expect(await page.evaluate(() => window.__bad)).toEqual([]);
+    await expect(page.locator("#cvLegend .lg-sym b")).toContainText("ALGO / U.S. Dollar · 1h · Kraken");
+  });
+
   test("a timeframe switch loads that timeframe and the next visit remembers it", async ({ page }) => {
     await openChart(page);
     await page.locator('#cvTfs [data-tf="1h"]').click();
@@ -716,7 +735,7 @@ test.describe("a setup in the Lab (it replaced the review page's frame, D45)", (
     const s = { id: `sweep|ALGO|${o.tf || "15m"}|${AT}`, set: "sweep", setTitle: "Sweep", coin: "ALGO", kz: "London", trigTf: o.tf || "15m", t: AT, side: 1, entry: 0.0968, stop: 0.0935, target: 0.104, targetName: "PDH", plannedR: 2.2, outcome: { R: 1, exit: "target", mins: 30 }, level: "Asia low" };
     fs.mkdirSync(path.join(app.dir, "lab"), { recursive: true });
     fs.writeFileSync(path.join(app.dir, "lab", "review-sample.json"), JSON.stringify({ madeAt: "test", setups: [s] }));
-    await page.goto(`/playbook/${encodeURIComponent("rules|" + s.id)}?asof=${o.asof || END}`);
+    await page.goto(`/review/${encodeURIComponent("rules|" + s.id)}?asof=${o.asof || END}`);
   };
   const lastBar = (page) => page.evaluate(() => { const b = ChartView.chart.state.bars; return b[b.length - 1].time; });
   test("blind at the setup's candle, forward through the trade, never a live candle, stop and target in view, no way out of the replay", async ({ page, socket, app }) => {
@@ -757,7 +776,7 @@ test.describe("replay you can steer (the trader, 2026-10-04)", () => {
     const s = { id: `sweep|ALGO|${o.tf || "15m"}|${AT}`, set: "sweep", setTitle: "Sweep", coin: "ALGO", kz: "London", trigTf: o.tf || "15m", t: AT, side: 1, entry: 0.0968, stop: 0.0935, target: 0.104, targetName: "PDH", plannedR: 2.2, outcome: { R: 1, exit: "target", mins: 30 }, level: "Asia low" };
     fs.mkdirSync(path.join(app.dir, "lab"), { recursive: true });
     fs.writeFileSync(path.join(app.dir, "lab", "review-sample.json"), JSON.stringify({ madeAt: "test", setups: [s] }));
-    await page.goto(`/playbook/${encodeURIComponent("rules|" + s.id)}?asof=${o.asof || END}`);
+    await page.goto(`/review/${encodeURIComponent("rules|" + s.id)}?asof=${o.asof || END}`);
   };
   const lastBar = (page) => page.evaluate(() => { const b = ChartView.chart.state.bars; return b[b.length - 1].time; });
   const ready = (page, key) => page.waitForFunction((key) => typeof ChartView !== "undefined" && ChartView.chart && ChartView.chart.state.ready === key && ChartView.chart.replay.on, key);

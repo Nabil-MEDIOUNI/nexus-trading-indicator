@@ -1071,16 +1071,27 @@ class AppHandler(BaseHTTPRequestHandler):
             self.serve_screenshot(parsed.path)
         elif parsed.path.startswith("/api/"):
             self._json(404, {"error": "not found", "code": "not_found"})
-        elif parsed.path == "/playbook" or parsed.path.startswith("/playbook/"):
-            # the Playbook's own addresses (/playbook, /playbook/<trade id>, /playbook/new): the app, which routes by its path (D45)
+        elif parsed.path == "/review" or parsed.path.startswith("/review/"):
+            # Review's own addresses (/review, /review/<trade id>, /review/new): the app, which routes by its path (D45, D59)
             self.serve_static("/index.html")
-        elif parsed.path in ("/review.html", "/lab") or parsed.path.startswith("/lab/"):
-            # the temporary review page, then the Lab: both became the Playbook (D47)
-            rest = parsed.path[len("/lab") :] if parsed.path.startswith("/lab") else ""
+        elif parsed.path == "/review.html" or any(
+            parsed.path == old or parsed.path.startswith(old + "/")
+            for old in ("/lab", "/playbook")
+        ):
+            # the addresses it had before forward here, each with its trade: the first review page, the Lab, the Playbook
+            old = next(
+                (
+                    o
+                    for o in ("/lab", "/playbook")
+                    if parsed.path == o or parsed.path.startswith(o + "/")
+                ),
+                None,
+            )
+            rest = parsed.path[len(old) :] if old else ""
             self._send(
                 302,
                 {
-                    "Location": "/playbook"
+                    "Location": "/review"
                     + rest
                     + (("?" + parsed.query) if parsed.query else ""),
                     "Content-Length": "0",

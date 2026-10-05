@@ -362,14 +362,14 @@ const ChartView = (function () {
     const fmt = (v, d) => (v == null ? "" : Number(v).toFixed(d));
     const vfmt = (v) => (v >= 1e9 ? (v / 1e9).toFixed(2) + " B" : v >= 1e6 ? (v / 1e6).toFixed(2) + " M" : v >= 1e3 ? (v / 1e3).toFixed(2) + " K" : (v || 0).toFixed(2));
     const CROSS = '<svg viewBox="0 0 18 18" aria-hidden="true"><path d="M4.5 4.5l9 9M13.5 4.5l-9 9" stroke="currentColor" stroke-width="1.3"/></svg>';
-    const NAMES = { nexus: () => "NEXUS", volume: () => `Vol · ${view.coin}` };
+    const NAMES = { nexus: () => "NEXUS", volume: () => `Vol · ${chartObj ? chartObj.onChart.coin : view.coin}` };
     function paint() {
       const c = chartObj; if (!c || !c.bars.length) { el.innerHTML = ""; return; }
       const b = c.bars, bar = (hover && c.barAt(hover)) || b[b.length - 1], i = b.indexOf(bar), prev = i > 0 ? b[i - 1] : null;
       const d = Math.max(0, String(bar.close).split(".")[1] ? String(bar.close).split(".")[1].length : 0, 2);
       const ch = prev ? bar.close - prev.close : 0, cls = bar.close >= bar.open ? "up" : "down";
       const L = c.layers;
-      el.innerHTML = `<div class="lg-sym"><b>${view.coin} / U.S. Dollar · ${TFN[view.tf] || view.tf} · Kraken</b><span class="lg-ohlc ${cls}"><span>O${fmt(bar.open, d)}</span><span>H${fmt(bar.high, d)}</span><span>L${fmt(bar.low, d)}</span><span>C${fmt(bar.close, d)}</span><span>${ch >= 0 ? "+" : "−"}${fmt(Math.abs(ch), d)} (${ch >= 0 ? "+" : "−"}${prev ? fmt(Math.abs(ch / prev.close) * 100, 2) : "0.00"}%)</span></span></div>` +
+      el.innerHTML = `<div class="lg-sym"><b>${c.onChart.coin} / U.S. Dollar · ${TFN[c.onChart.tf] || c.onChart.tf} · Kraken</b><span class="lg-ohlc ${cls}"><span>O${fmt(bar.open, d)}</span><span>H${fmt(bar.high, d)}</span><span>L${fmt(bar.low, d)}</span><span>C${fmt(bar.close, d)}</span><span>${ch >= 0 ? "+" : "−"}${fmt(Math.abs(ch), d)} (${ch >= 0 ? "+" : "−"}${prev ? fmt(Math.abs(ch / prev.close) * 100, 2) : "0.00"}%)</span></span></div>` +
         Indicators.added().map((k) => {
           const on = L[k] !== false, name = NAMES[k](), val = k === "volume" && on ? vfmt(bar.volume) : "";
           return `<div class="lg-row${on ? "" : " off"}${k === stay ? " stay" : ""}" data-lg="${k}" title="Drag to reorder"><span class="lg-name">${name}</span>${val ? `<span class="lg-val ${cls}">${val}</span>` : ""}` +

@@ -173,7 +173,7 @@
     const emaSlow = chart.addSeries(LWC.LineSeries, { color: NX.emaSlow, lineWidth: 1, priceLineVisible: false, lastValueVisible: false, crosshairMarkerVisible: false });
     let rsi = null;
     const state = { coin: null, tf: null, bars: [], idx: new Map(), ctx: {}, trade: null, loadingOlder: false, done: false, seq: 0 };
-    const self = { chart, series, get layers() { return layers; }, get bars() { return state.bars; }, get coin() { return state.coin; }, get tf() { return state.tf; }, state };
+    const self = { chart, series, get layers() { return layers; }, get bars() { return state.bars; }, get coin() { return state.coin; }, get onChart() { return state.onChart || { coin: state.coin, tf: state.tf }; }, get tf() { return state.tf; }, state };
     const drawings = new Drawings(self);
     series.attachPrimitive(drawings);
     // The countdown to the candle close under the last price on the price scale, like TradingView (mm:ss, hh:mm:ss from an hour,
@@ -345,6 +345,7 @@
         // the view first (in the new candles' slots: they start at 0 once the other series are empty), then the candles
         if (!(o.around && !live)) placeView(keep && !keep.live && bars.length && keep.time >= bars[0].time ? keep : keep ? { live: true, width: keep.width } : null, bars, 0);
         setBars(bars, false);
+        state.onChart = { coin, tf }; // whose candles are on the chart now: the legend names these, not the ones still loading
         if (o.around && !live) self.scrollToTime(o.around);
         feed.setChart(live && WS_TF[tf] ? coin : null, WS_TF[tf] || "1m");
         feed.setWatch(live ? [coin] : []);

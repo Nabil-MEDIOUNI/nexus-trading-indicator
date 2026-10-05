@@ -300,7 +300,8 @@ def facts(read, story_):
             for x in near[:2]:
                 add(
                     "level:" + x["level"],
-                    f"Price {x['last']} at {x['level']} ({_num(x['price'])}), {ago(x['lastMinsBefore'])}.",
+                    # "touched it from below" names the level where "it" stands
+                    f"Price {x['last'].replace(' it', ' ' + x['level'] + ' (' + _num(x['price']) + ')', 1)}, {ago(x['lastMinsBefore'])}.",
                 )
         else:
             add(

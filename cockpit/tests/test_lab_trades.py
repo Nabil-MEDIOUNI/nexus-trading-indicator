@@ -508,7 +508,7 @@ class Story(unittest.TestCase):
             ["level", "level", "trigger", "entry", "stop", "target", "timeframes"],
         )
         self.assertIn(
-            "wicked below it to 9.9 and closed back above (a sweep) at Asia low (10)",
+            "Price wicked below Asia low (10) to 9.9 and closed back above (a sweep), 2 min before the entry.",
             fs[0]["text"],
         )  # the chart's level first
         self.assertIn("in FVG (15min)", by["entry"])

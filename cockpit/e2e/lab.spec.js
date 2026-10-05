@@ -15,15 +15,15 @@ function seed(app, n = 3, labels) {
 const idOf = (k) => `rules|sweep|ALGO|15m|${AT - k * 900000}`;
 const ready = (page) => page.waitForFunction(() => typeof ChartView !== "undefined" && ChartView.lab && ChartView.chart && ChartView.chart.replay.on && ChartView.chart.state.ready);
 const trades = (page) => page.evaluate(() => fetch("/api/lab/trades").then((r) => r.json()).then((d) => d.trades));
-const openLab = async (page, rest = "") => { await page.goto(`/playbook${rest}?asof=${ASOF}`); await ready(page); };
+const openLab = async (page, rest = "") => { await page.goto(`/review${rest}?asof=${ASOF}`); await ready(page); };
 
 test.use({ serverEnv: { NEXUS_CLAUDE_CMD: path.join(__dirname, "fake-claude.py") } });
 
 test.describe("the Lab", () => {
-  test("its own addresses: /playbook opens the newest trade at its entry, each trade has its address, Back and Forward walk them", async ({ page, app }) => {
+  test("its own addresses: /review opens the newest trade at its entry, each trade has its address, Back and Forward walk them", async ({ page, app }) => {
     seed(app);
     await openLab(page);
-    await expect(page).toHaveURL(new RegExp(`/playbook/${encodeURIComponent(idOf(1)).replace(/[|]/g, "\\|")}`));
+    await expect(page).toHaveURL(new RegExp(`/review/${encodeURIComponent(idOf(1)).replace(/[|]/g, "\\|")}`));
     expect(await page.evaluate(() => ChartView.chart.replay.state().moment)).toBe(AT - 900000); // blind at the entry
     await page.locator("#labItems button").nth(1).click();
     await ready(page);
@@ -34,11 +34,18 @@ test.describe("the Lab", () => {
     // a trade's address opens that trade directly
     await openLab(page, "/" + encodeURIComponent(idOf(3)));
     expect(await page.evaluate(() => ChartView.lab.t.id)).toBe(idOf(3));
-    // the old review page forwards here
+    // the addresses it had before forward here (the tab is called Review, D55, and so is its address, D59): the first review
+    // page, the Lab's and the Playbook's, each with its trade
     await page.goto(`/review.html`);
-    await expect(page).toHaveURL(/\/playbook/);
-    await page.goto(`/lab/${encodeURIComponent(idOf(2))}?asof=${ASOF}`); // the Lab's addresses forward too
-    await expect(page).toHaveURL(/\/playbook\/rules/);
+    await expect(page).toHaveURL(/\/review(\/|\?|$)/); // then the newest trade's own address
+    await page.goto(`/lab/${encodeURIComponent(idOf(2))}?asof=${ASOF}`);
+    await expect(page).toHaveURL(/\/review\/rules/);
+    await page.goto(`/playbook/${encodeURIComponent(idOf(3))}?asof=${ASOF}`);
+    await expect(page).toHaveURL(new RegExp(`/review/${encodeURIComponent(idOf(3)).replace(/[|]/g, "\\|")}\\?asof=${ASOF}`));
+    await ready(page);
+    expect(await page.evaluate(() => ChartView.lab.t.id)).toBe(idOf(3));
+    await page.goto(`/playbook`);
+    await expect(page).toHaveURL(/\/review/);
   });
 
   test("the chart goes back to the Chart tab as the trader left it, and the Lab gets it again", async ({ page, app }) => {
@@ -130,14 +137,14 @@ test.describe("the Lab", () => {
     const local = await page.evaluate((t) => new Intl.DateTimeFormat("sv-SE", { timeZone: "Europe/Berlin", year: "numeric", month: "2-digit", day: "2-digit", hour: "2-digit", minute: "2-digit" }).format(new Date(t)).replace(" ", "T"), AT - 8 * 3600000);
     await page.locator("#labNewAt").fill(local);
     await page.getByRole("button", { name: "Open the chart" }).click();
-    await expect(page).toHaveURL(/\/playbook\/new/);
+    await expect(page).toHaveURL(/\/review\/new/);
     await ready(page);
     expect(await page.evaluate(() => ChartView.chart.replay.state().moment)).toBe(AT - 8 * 3600000);
     await page.getByRole("button", { name: "Draw a long" }).click();
     const p = await page.evaluate(() => { const c = ChartView.chart, b = c.bars[c.bars.length - 3], r = document.getElementById("cvChart").getBoundingClientRect(); return { x: r.left + c.xOf(b.time), y: r.top + c.series.priceToCoordinate(b.close) }; });
     await page.mouse.click(p.x, p.y);
     await expect(page.locator("#labDetail .lab-sub")).toContainText("your trade", { timeout: 10000 });
-    await expect(page).toHaveURL(/\/playbook\/mine/);
+    await expect(page).toHaveURL(/\/review\/mine/);
     let mine = (await trades(page)).find((t) => t.source === "mine");
     expect(mine.side).toBe(1);
     // the drawing's settings bar never lies on the drawing it belongs to (2026-10-05: the position opens in the middle of the
@@ -446,7 +453,7 @@ test.describe("the Lab", () => {
     // ... positioning the position in the middle by default for the review charts")
     const entryAt = () => page.evaluate(() => { const c = ChartView.chart, host = document.getElementById("cvChart"), table = document.querySelector(".nx-table").getBoundingClientRect(), x = c.xOf(ChartView.lab.t.entryTime); return { off: Math.round(Math.abs(x - (host.clientWidth - 60) / 2)), clear: host.getBoundingClientRect().left + x + 12 * 6 < table.left }; });
     expect((await entryAt()).off).toBeLessThan(30);
-    expect((await entryAt()).clear).toBe(true); // and its 12 candles of position end before the table
+    await expect.poll(async () => (await entryAt()).clear).toBe(true); // and its 12 candles of position end before the table (which is painted a moment after the candles)
     await page.getByRole("tab", { name: "Chart" }).click();
     await page.waitForFunction(() => !ChartView.lab && ChartView.chart.state.ready === "ALGO|5m");
     await page.waitForTimeout(250);
@@ -465,10 +472,10 @@ test.describe("the Lab", () => {
     expect(await settled()).toBeLessThan(first + 0.2);
     expect(await page.evaluate(() => ChartView.chart.priceAuto())).toBe(true);
     expect((await entryAt()).off).toBeLessThan(30);
-    // the pointer over the chart is TradingView's thin cross; the scales keep their own
+    // the pointer over the chart is the crosshair TradingView uses; the scales keep their own
     const cursorAt = async (x, y) => { await page.mouse.move(x, y); return page.evaluate(([x, y]) => getComputedStyle(document.elementFromPoint(x, y)).cursor, [x, y]); };
     const cursors = { price: await cursorAt(axis.x, axis.y), pane: await cursorAt(axis.x - 500, axis.y + 120) };
-    expect(cursors.pane).toContain("url(");
+    expect(cursors.pane).toBe("crosshair"); // TradingView's own
     expect(cursors.price).toBe("ns-resize");
     // the trader zooms in, then looks at another timeframe: the zoom stays theirs
     const box = await page.locator("#cvChart").boundingBox();

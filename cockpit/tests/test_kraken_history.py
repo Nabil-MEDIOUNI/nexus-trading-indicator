@@ -880,3 +880,63 @@ class Audit(unittest.TestCase):
             [],
         )
         self.assertEqual(self.calls, [])  # remembered: not sixty requests every round
+
+    def test_older_than_the_hourly_candles_reach_the_4_hour_candles_are_checked_the_same_way(
+        self,
+    ):
+        # 2026-10-05: six coins differed from Kraken in the 4 hours from 2026-06-23 08:00 UTC, further back than Kraken's 720
+        # hourly candles reach; its 4-hour candles reach 120 days
+        self.h.add_span("BTC", "archive", self.hour - 2 * 3600000, self.hour - 3600000)
+        self.h.fill_trades(
+            "BTC",
+            now_ms=self.hour + 4 * 3600000 + 10 * MIN,
+            fetch=self.fetch(lambda s: False),
+            pause=0,
+            log=lambda m: None,
+        )
+        self.h.rebuild_agg("BTC")
+        true = sorted(self.trades + self.hidden, key=lambda r: (r[2], r[3]))
+        span = [r for r in true if self.hour <= r[2] * 1000 < self.hour + 4 * 3600000]
+
+        def four_hours(pair, interval, since=0):
+            assert interval == 240
+            return [
+                [
+                    self.hour // 1000,
+                    span[0][0],
+                    max(r[0] for r in span),
+                    min(r[0] for r in span),
+                    span[-1][0],
+                    0,
+                    sum(r[1] for r in span),
+                    len(span),
+                ],
+                [self.hour // 1000 + 4 * 3600, 1, 1, 1, 1, 0, 0, 0],
+            ]
+
+        def seen_from(s):
+            return (
+                self.hour * 1e6 + 10.5 * 60e9
+                <= s
+                <= self.hour * 1e6 + 11 * 60e9 + 0.5e9
+            )
+
+        said = []
+        res = self.h.audit(
+            "BTC",
+            interval=240,
+            fetch_ohlc=four_hours,
+            fetch_trades=self.fetch(seen_from),
+            now_ms=self.hour + 5 * 3600000,
+            pause=0,
+            sleep=lambda s: None,
+            log=said.append,
+        )
+        self.assertEqual([(r["hour"], r["fixed"]) for r in res], [(self.hour, True)])
+        self.assertEqual(self.h.rows("BTC", "4h", self.hour, self.hour)[0][5], 181.0)
+        self.assertEqual(
+            self.h.rows("BTC", "1m", self.hour + 11 * MIN, self.hour + 11 * MIN)[0][5],
+            4.0,
+        )
+        self.assertIn("the 4 hours from 2026-09-10 08:00 UTC repaired", said[0])
+        self.assertIsNotNone(self.h._meta(f"audit240:BTC:{self.hour}"))

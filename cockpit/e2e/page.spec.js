@@ -27,7 +27,7 @@ test.describe("the main tabs", () => {
     await expect(page.getByRole("tab", { name: "Chart" })).toHaveAttribute("aria-selected", "true");
     await expect(page.locator("#chartTab")).toBeVisible();
     await expect(page.locator("#journalTab")).toBeHidden();
-    await page.goto("/playbook");
+    await page.goto("/review");
     await expect(page.getByRole("tab", { name: "Review" })).toHaveAttribute("aria-selected", "true");
     await expect(page.locator("#labTab")).toBeVisible();
     await expect(page.locator("#journalTab")).toBeHidden();
@@ -102,7 +102,7 @@ test.describe("every page loads, reloads and holds still", () => {
     const errors = [];
     page.on("pageerror", (e) => errors.push(e.message));
     await page.addInitScript(() => { window.__shift = 0; new PerformanceObserver((l) => { for (const e of l.getEntries()) if (!e.hadRecentInput) window.__shift += e.value; }).observe({ type: "layout-shift", buffered: true }); });
-    for (const u of ["/", "/#tab=chart", "/playbook", `/playbook/${encodeURIComponent("rules|sweep|ALGO|15m|" + AT)}`, "/playbook/new"]) {
+    for (const u of ["/", "/#tab=chart", "/review", `/review/${encodeURIComponent("rules|sweep|ALGO|15m|" + AT)}`, "/review/new"]) {
       for (const pass of ["load", "reload"]) {
         if (pass === "load") await page.goto(u); else await page.reload();
         await expect(page.locator("html")).not.toHaveClass(/booting/);

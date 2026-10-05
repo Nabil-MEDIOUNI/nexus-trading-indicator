@@ -56,7 +56,7 @@ function readHash() {
     let saved = null; try { saved = localStorage.getItem("nexusChartTf"); } catch (e) { /* storage blocked */ }
     chartTf = p.has("tf") ? pick("tf", CHART_TFS, "15m") : CHART_TFS.includes(saved) ? saved : "15m";
     paintTfTabs();
-    const inLab = location.pathname === "/playbook" || location.pathname.startsWith("/playbook/");
+    const inLab = location.pathname === "/review" || location.pathname.startsWith("/review/");
     showTab(inLab ? "lab" : pick("tab", MAIN_TABS.map((t) => t[0]), "journal"), false);
     if (inLab) LabView.route(location.pathname);
     setView(pick("view", VIEWS, "open"), false);

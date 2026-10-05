@@ -1583,8 +1583,9 @@ html.lab-on #labTab { padding-bottom: 12px; }
 .lab-facts li.off > span { color: var(--ink3); text-decoration: line-through; text-decoration-color: rgba(179, 38, 30, 0.45); }
 .keys .keys-group { padding-top: 14px; text-align: left; font-size: var(--text-sm); font-weight: 600; color: var(--ink2); }
 .lab-pending { visibility: hidden; } /* what is below a read not there yet: shown with it, so nothing moves */
-/* the pointer over the chart: TradingView's thin cross (the scales keep their resize arrows, a drawing under the pointer its hand) */
-.cv-chart { cursor: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='24' height='24'%3E%3Cpath d='M11.5 2v19M2 11.5h19' stroke='%23fff' stroke-width='3' stroke-linecap='square'/%3E%3Cpath d='M11.5 2v19M2 11.5h19' stroke='%23131722' stroke-width='1'/%3E%3C/svg%3E") 11 11, crosshair; }
+/* the pointer over the chart: the system's crosshair, as on the trader's TradingView (read from its chart pane on 2026-10-05:
+   cursor: crosshair); the scales keep their resize arrows, a drawing under the pointer its hand */
+.cv-chart { cursor: crosshair; }
 /* the Chart tab fills the window like Review (D56): no narrow column, no page scroll; a narrow window keeps the scrolling page */
 @media (min-width: 901px) {
   html[data-tab="chart"] body { display: flex; flex-direction: column; height: 100dvh; overflow: hidden; }

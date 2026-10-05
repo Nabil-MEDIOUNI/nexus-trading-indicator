@@ -5,7 +5,7 @@
 // first message is the why, every message can be edited or deleted, Claude (Opus 5.5, high effort) reads the trade, the entry read
 // and the chart as the trader sees it (server/lab_claude.py). Submit closes the review. New trade: pick the coin, the timeframe and
 // the moment, draw a long or a short, and the trade is the trader's own. Deleting always asks; a trade goes to the bin.
-// Addresses: /playbook, /playbook/<trade id>, /playbook/new (main.js routes them; /lab and review.html forward here).
+// Addresses: /review, /review/<trade id>, /review/new (main.js routes them; /playbook, /lab and review.html forward here, D59).
 const LabView = (function () {
   const GRADES = ["A+", "A", "Skip"], GRADE_RANK = { "A+": 0, A: 1, Skip: 2 };
   // quick answers both ways (the trader, 2026-10-05: "why the Quick answers are all related to losses?"): each right one mirrors a wrong one
@@ -590,10 +590,10 @@ const LabView = (function () {
     document.documentElement.classList.remove("lab-on");
     ChartView.unmount(); ChartView.closeTrade(); // the chart is back in its place first: its cover is sized for it
   }
-  function path() { return cur ? "/playbook/" + encodeURIComponent(cur) : draft || picking ? "/playbook/new" : "/playbook"; }
+  function path() { return cur ? "/review/" + encodeURIComponent(cur) : draft || picking ? "/review/new" : "/review"; }
   function route(pathname) {
     if (trades === null) { pendingRoute = pathname; return; }
-    const rest = decodeURIComponent(pathname.replace(/^\/playbook\/?/, ""));
+    const rest = decodeURIComponent(pathname.replace(/^\/review\/?/, ""));
     if (rest === "new") { if (!draft && !picking) openNew(); return; }
     if (rest && byId(rest)) { if (rest !== cur) select(rest, "none"); return; }
     if (!rest && !cur && !draft && !picking) { const first = filtered(false)[0]; if (first) select(first.id, "replace"); }

@@ -18,7 +18,7 @@
     var h = new URLSearchParams(location.hash.slice(1)), d = document.documentElement, path = location.pathname;
     d.classList.add("booting"); setTimeout(function () { d.classList.remove("booting"); }, 2500);
     var tb = h.get("tab");
-    d.dataset.tab = path === "/playbook" || path.indexOf("/playbook/") === 0 ? "lab" : tb === "chart" ? "chart" : "journal";
+    d.dataset.tab = path === "/review" || path.indexOf("/review/") === 0 ? "lab" : tb === "chart" ? "chart" : "journal";
     if (d.dataset.tab === "lab") d.classList.add("lab-on"); // its full-width layout from the first frame
     d.dataset.view = h.get("view") === "history" ? "history" : "open";
   } catch (e) { /* the app still starts on the journal */ }

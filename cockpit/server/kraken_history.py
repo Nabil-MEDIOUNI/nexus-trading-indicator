@@ -475,17 +475,19 @@ class History:
             self.db.commit()
             return v
 
-    def repair_hour(self, coin, hour, want, fetch=None, pause=1.1, sleep=time.sleep):
-        """One hour's 1m candles built again from every trade Kraken gives for it, asked from the start of each of its
+    def repair_hour(
+        self, coin, hour, want, fetch=None, pause=1.1, sleep=time.sleep, minutes=60
+    ):
+        """One hour's 1m candles (or `minutes` of them from `hour`: a 4-hour candle's) built again from every trade Kraken gives for it, asked from the start of each of its
         minutes: Kraken's trades endpoint can leave trades out of one page and give them from another starting point
         (2026-09-10 08:11 UTC, 23 BTC trades). The hour is rewritten only when the trades now add up to `want`, the volume of
         Kraken's own hourly candle: then it is the complete hour. Returns {hour, before, after, want, calls, fixed}."""
         fetch = fetch or fetch_trades
-        end, have, calls = hour + 60 * MIN, {}, 0
+        end, have, calls = hour + minutes * MIN, {}, 0
         same = lambda a: abs(a - want) <= 1e-6 * max(1.0, abs(want))  # noqa: E731
         total = lambda: sum(x[2] for x in have.values())  # noqa: E731
         before = sum(r[5] for r in self.rows(coin, "1m", hour, end - MIN))
-        for k in range(60):
+        for k in range(minutes):
             if same(total()):
                 break
             since, upto = (
@@ -576,21 +578,25 @@ class History:
         pause=1.1,
         sleep=time.sleep,
         log=None,
+        interval=60,
     ):
-        """The last `hours` closed hours against Kraken's own hourly candles (one request). An hour whose volume differs is
+        """interval 240: the same with Kraken's 4-hour candles, which reach 120 days back where the hourly ones reach 30
+        (`hours` then counts 4-hour candles).
+        The last `hours` closed hours against Kraken's own hourly candles (one request). An hour whose volume differs is
         repaired from Kraken's trades (repair_hour), at most `max_repairs` a call; each hour is tried once and remembered,
         fixed or not (Kraken's candle can hold volume its trades never show). Returns what was tried."""
         log = log or (lambda m: None)
         now_ms = now_ms or int(time.time() * 1000)
         covered = self.covered_until(coin) or 0
-        rows = (fetch_ohlc or globals()["fetch_ohlc"])(PAIRS[coin], 60)[
+        tf, span = {60: "1h", 240: "4h"}[interval], interval * MIN
+        rows = (fetch_ohlc or globals()["fetch_ohlc"])(PAIRS[coin], interval)[
             :-1
         ]  # the last one is still open
         ours = (
             {
                 r[0]: r
                 for r in self.rows(
-                    coin, "1h", int(rows[0][0]) * 1000, int(rows[-1][0]) * 1000
+                    coin, tf, int(rows[0][0]) * 1000, int(rows[-1][0]) * 1000
                 )
             }
             if rows
@@ -599,29 +605,38 @@ class History:
         out = []
         for r in rows[-hours:]:
             hour, want = int(r[0]) * 1000, float(r[6])
-            if int(r[7]) <= 0 or hour + 60 * MIN > min(covered, now_ms - 10 * MIN):
+            if int(r[7]) <= 0 or hour + span > min(covered, now_ms - 10 * MIN):
                 continue  # no trades, or not all of its minutes stored yet
             mine = ours.get(hour)
             if mine and abs(mine[5] - want) <= 1e-6 * max(1.0, abs(want)):
                 continue
-            key = f"audit:{coin}:{hour}"
+            key = f"audit{'' if interval == 60 else interval}:{coin}:{hour}"
             if self._meta(key) is not None:
                 continue  # tried before
             if max_repairs is not None and len(out) >= max_repairs:
                 break
             res = self.repair_hour(
-                coin, hour, want, fetch=fetch_trades, pause=pause, sleep=sleep
+                coin,
+                hour,
+                want,
+                fetch=fetch_trades,
+                pause=pause,
+                sleep=sleep,
+                minutes=interval,
             )
             self._meta(key, dict(res, at=now_ms))
             when = time.strftime("%Y-%m-%d %H:%M", time.gmtime(hour / 1000))
+            what = (
+                "the hour of" if interval == 60 else f"the {interval // 60} hours from"
+            )
             if res["fixed"]:
                 log(
-                    f"{coin}: the hour of {when} UTC repaired from Kraken's trades: volume {res['before']:.8g} is now "
+                    f"{coin}: {what} {when} UTC repaired from Kraken's trades: volume {res['before']:.8g} is now "
                     f"{res['after']:.8g}, Kraken's own candle"
                 )
             else:
                 log(
-                    f"{coin}: the hour of {when} UTC differs from Kraken's own candle (volume {res['before']:.8g}, Kraken "
+                    f"{coin}: {what} {when} UTC differs from Kraken's own candle (volume {res['before']:.8g}, Kraken "
                     f"{want:.8g}) and Kraken's trades do not add up to it ({res['after']:.8g}): left as it is"
                 )
             out.append(res)

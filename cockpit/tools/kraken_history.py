@@ -7,8 +7,9 @@
   python cockpit/tools/kraken_history.py agg [COINS]      rebuild 5m, 15m, 1h, 4h, 1d, 1w and 1M from 1m
   python cockpit/tools/kraken_history.py check-archive [COINS]  compare the built 5m to 1d with Kraken's own archive files
   python cockpit/tools/kraken_history.py check-live [COINS]     compare with Kraken's OHLC API on its last 720 candles
-  python cockpit/tools/kraken_history.py repair [COINS]         check the last 720 hours against Kraken's own hourly candles
-                                                                and repair the hours that differ from Kraken's trades
+  python cockpit/tools/kraken_history.py repair [COINS]         check the last 30 days against Kraken's own hourly candles and
+                                                                the last 120 against its 4-hour candles, and repair what
+                                                                differs from Kraken's trades
   python cockpit/tools/kraken_history.py status [COINS]
 COINS: comma separated (default all 15). The database: NEXUS_KRAKEN_DB or %LOCALAPPDATA%\\nexus-cockpit\\kraken-history.sqlite.
 Every step can be stopped and run again; it continues from where the data ends.
@@ -199,22 +200,27 @@ def cmd_check_live(h, coins):
 
 
 def cmd_repair(h, coins):
-    """The last 720 hours of each coin against Kraken's own hourly candles; an hour that differs is built again from Kraken's
-    trades (History.audit). The keeper does the same for the last 72 hours while the server runs."""
+    """Each coin against Kraken's own candles: the last 720 hourly ones (30 days), then the last 720 4-hour ones (120 days,
+    further back than the hourly reach). One that differs is built again from Kraken's trades (History.audit). The keeper does
+    the same for the last 72 hours while the server runs."""
+
+    def say(m):
+        print(" ", m, flush=True)
+
     left = 0
     for coin in coins:
-        res = h.audit(
-            coin, hours=720, max_repairs=None, log=lambda m: print(" ", m, flush=True)
-        )
+        res = h.audit(coin, hours=720, max_repairs=None, log=say)
+        time.sleep(1.1)
+        res += h.audit(coin, hours=720, interval=240, max_repairs=None, log=say)
         fixed = sum(1 for r in res if r["fixed"])
         left += len(res) - fixed
-        print(f"{coin}: {len(res)} hours differed, {fixed} repaired", flush=True)
+        print(f"{coin}: {len(res)} candles differed, {fixed} repaired", flush=True)
         time.sleep(1.1)
     print(
         "repair:",
-        "all hours equal Kraken's own candles"
+        "all equal Kraken's own candles"
         if not left
-        else f"{left} hours Kraken's trades do not add up to",
+        else f"{left} candles Kraken's trades do not add up to",
     )
     return 0
 
