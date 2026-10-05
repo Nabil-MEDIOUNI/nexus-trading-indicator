@@ -1284,6 +1284,13 @@ tr.is-forming td { background: linear-gradient(90deg, rgba(201, 138, 0, .07), tr
 .cv-wrap { overflow: hidden; }
 .rp-bar { position: absolute; left: 50%; bottom: 40px; transform: translateX(-50%); z-index: 6; display: flex; align-items: center; gap: 4px; padding: 4px 6px; background: #fff; border: 1px solid #e0e3eb; border-radius: 6px; box-shadow: 0 2px 8px rgba(19,23,34,.15); font: 13px var(--font); white-space: nowrap; }
 .rp-bar[hidden] { display: none; }
+/* The replay bar has its own strip under the chart (the trader, 2026-10-05: "the replay is hiding rsi, we should find a place
+   for it outside of chart layout"): while it shows, the chart and the tools end 44px higher and the bar sits in that strip,
+   flat, so it covers no candle, no RSI and no time scale. */
+.cv-wrap:has(> .rp-bar:not([hidden])) > .cv-chart, .cv-wrap:has(> .rp-bar:not([hidden])) > .dt-bar { bottom: 44px; }
+/* in Review the replay is always on: the strip is there from the first paint, so nothing moves when the bar arrives */
+html[data-tab="lab"] .cv-wrap > .cv-chart, html[data-tab="lab"] .cv-wrap > .dt-bar { bottom: 44px; }
+.cv-wrap:has(> .rp-bar:not([hidden])) > .rp-bar { left: 0; right: 0; bottom: 0; height: 44px; box-sizing: border-box; transform: none; justify-content: center; border: 0; border-top: 1px solid #e0e3eb; border-radius: 0; box-shadow: none; }
 .rp-bar > button:not(.btn) { position: relative; width: 30px; height: 30px; display: inline-grid; place-items: center; border: 0; border-radius: 4px; background: none; color: #131722; cursor: pointer; }
 .rp-bar > button:not(.btn):hover { background: #f0f3fa; }
 .rp-bar > button:disabled { color: #b2b5be; cursor: default; background: none; }

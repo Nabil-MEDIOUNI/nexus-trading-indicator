@@ -366,18 +366,20 @@ const DrawTools = (function () {
       const key = [nc.coin, nc.tf, d.tool, d.market ? 1 : 0, e.t, e.p, st.p, tg.p, limit, minutesVer, nc.bars.length, tail && tail.time, tail && tail.close].join("|"), had = played.get(key);
       if (had) return had;
       const keep = (r) => { if (played.size > 60) played.delete(played.keys().next().value); played.set(key, r); return r; };
-      let best = null;
+      let best = null, waiting = false;
       for (const days of [1, 4, 16]) {
         const to = e.t + days * DAY, fine = minutesFor(e, to);
-        if (!Array.isArray(fine)) break; // loading or none: what the shorter reach gave, or the chart's own candles
+        if (!Array.isArray(fine)) { waiting = fine === "loading"; break; } // loading or none: what the shorter reach gave, or the chart's own candles
         best = playMinutes(fine, d, e, st, tg, up, limit);
         if (best.exit || limit <= to || to >= Date.now()) return keep(best);
       }
       if (best) return keep(best);
-      const path = [];
+      // The chart's own candles stand in. While the minutes are on their way this is a first guess, kept inside the drawn
+      // width as it always was (a later candle that touches the entry must not open a trade its own minutes would not).
+      const path = [], tEnd = d.points[3] ? d.points[3].t : e.t + 25 * nc.tfMs();
       let exit = null, entered = null;
       for (const b of nc.bars) {
-        if (b.time <= e.t) continue;
+        if (b.time <= e.t || (waiting && b.time > tEnd)) continue;
         if (!entered) { if (d.market || (b.low <= e.p && e.p <= b.high)) entered = b.time; else continue; }
         const hitStop = up === 1 ? b.low <= st.p : b.high >= st.p, hitTarget = up === 1 ? b.high >= tg.p : b.low <= tg.p;
         if (hitStop || hitTarget) { exit = { t: b.time, p: hitStop ? st.p : tg.p }; path.push(exit); break; } // one candle touching both counts the stop

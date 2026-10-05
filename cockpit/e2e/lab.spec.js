@@ -418,6 +418,21 @@ test.describe("the Lab", () => {
     if (B.drawn === "Closed") expect([L.prices[1], L.prices[2]]).toContain(B.p2);
   });
 
+  test("the replay bar has its own strip under the chart: it covers no candle and no RSI", async ({ page, app }) => {
+    // 2026-10-05: "the replay is hiding rsi, we should find a place for it outside of chart layout"
+    seed(app, 1);
+    await openLab(page);
+    const boxes = () => page.evaluate(() => { const r = (id) => { const b = document.getElementById(id).getBoundingClientRect(); return { top: Math.round(b.top), bottom: Math.round(b.bottom), left: Math.round(b.left), right: Math.round(b.right) }; }; return { chart: r("cvChart"), bar: r("cvReplayBar"), wrap: r("cvWrap") }; });
+    await expect.poll(async () => { const b = await boxes(); return b.bar.top >= b.chart.bottom; }).toBe(true);
+    const b = await boxes();
+    expect(b.bar.bottom).toBeLessThanOrEqual(b.wrap.bottom); // inside the chart frame, under the chart
+    expect(b.bar.left).toBeGreaterThanOrEqual(b.wrap.left);
+    expect(b.bar.right).toBeLessThanOrEqual(b.wrap.right);
+    // the chart itself was made smaller for it (its canvas ends where the chart ends), so nothing is cut off
+    const canvas = await page.evaluate(() => Math.round(Math.max(...[...document.querySelectorAll("#cvChart canvas")].map((c) => c.getBoundingClientRect().bottom))));
+    expect(canvas).toBeLessThanOrEqual(b.chart.bottom + 1);
+  });
+
   test("the trader's own trade has no lessons (its position is the trade), and the quick answers have what was right and what was wrong", async ({ page, app }) => {
     // 2026-10-05: "why the Quick answers are all related to losses? and if it's a manual trade why do i need lesson section?"
     const at = AT - 8 * 3600000, mine = { id: "mine|1|1", source: "mine", name: "", coin: "ALGO", tf: "15m", side: 1, entryTime: at, entry: 0.0968, stop: 0.0955, target: 0.099, grade: null, tags: [], dialog: [], submitted: false, submittedAt: null, entryChart: null, drawings: [], rules: null, createdAt: at, updatedAt: at, deletedAt: null };
