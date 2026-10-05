@@ -183,6 +183,17 @@ FAKE = """import sys
 prompt = sys.stdin.read()
 args = " ".join(sys.argv)
 first = "THIS IS THE FIRST ANSWER" in prompt
+if "WRITE THE SCRIPT" in prompt:
+    print("Some words Claude should not have written.")
+    print("STEP: must | London takes the Asia high | 09:25 | session level")
+    print("STEP: must | The 5m changes character against the sweep | 09:25 | structure")
+    print("STEP: nice | Price comes back to the 0.5 of the leg | | the trader's fib")
+    print("STEP: maybe | not a step | |")
+    print("VALID: Against the 4H swing, when the 1H has already turned")
+    print("INVALID: The sweep closes above the session high on 5m")
+    print("ASK: Does the entry have to be on 1m?")
+    print("script seen" if "1. [must] Entry at the 0.5 of the 5m leg" in prompt else "no script yet")
+    sys.exit(0)
 print("model " + sys.argv[sys.argv.index("--model") + 1] + " effort " + sys.argv[sys.argv.index("--effort") + 1])
 print("first" if first else "follow-up")
 print("deleted words seen" if "DELETE ME" in prompt else "deleted words gone")
@@ -207,7 +218,12 @@ class Conversation(base.ServerCase):
     def setUp(self):
         super().setUp()
         os.makedirs(server.LAB_DIR, exist_ok=True)
-        for f in ("trades.json", "trades-log.jsonl", "review-sample.json"):
+        for f in (
+            "trades.json",
+            "trades-log.jsonl",
+            "review-sample.json",
+            "common-ground.json",
+        ):
             p = os.path.join(server.LAB_DIR, f)
             if os.path.exists(p):
                 os.remove(p)
@@ -317,6 +333,223 @@ class Conversation(base.ServerCase):
         gid = g[0]["id"]
         left = self.api.call("DELETE", "/api/lab/ground?id=" + gid)[1]["ground"]
         self.assertEqual([x["text"] for x in left], ["Entry at the 0.5 of the 5m leg"])
+
+    def test_a_setup_has_a_script_steps_in_order_must_or_nice_and_when_it_still_counts(
+        self,
+    ):
+        # D69: what the trader says about a setup becomes its script: steps in order, each a must or a nice to have, the
+        # cases where it still counts and the ones where it does not
+        def add(**kw):
+            return self.api.call(
+                "POST", "/api/lab/ground", dict({"setup": "London Asia sweep"}, **kw)
+            )
+
+        add(text="London takes the Asia high", on="session level")
+        add(text="The 5m changes character", must=False)
+        add(text="Against the 4H swing when the 1H has turned", kind="valid")
+        status, body = add(text="The sweep closes above the high", kind="invalid")
+        self.assertEqual(status, 200, body)
+        g = body["ground"]
+        self.assertEqual(
+            [(x["kind"], x["must"]) for x in g],
+            [("step", True), ("step", False), ("valid", True), ("invalid", True)],
+        )
+        self.assertEqual(g[0]["on"], "session level")
+        self.assertEqual(add(text="x", kind="dance")[0], 400)
+        self.assertEqual(
+            self.api.call(
+                "POST", "/api/lab/ground", {"text": "no setup", "kind": "valid"}
+            )[0],
+            400,
+        )  # belongs to a setup
+
+        # changed in place: the words, must or nice, and its place among the steps
+        def upd(gid, **kw):
+            return self.api.call(
+                "POST", "/api/lab/ground/update", {"id": gid, "changes": kw}
+            )
+
+        g = upd(
+            g[1]["id"], text="The 5m changes character against the sweep", must=True
+        )[1]["ground"]
+        self.assertEqual(
+            (g[1]["text"], g[1]["must"]),
+            ("The 5m changes character against the sweep", True),
+        )
+        g = upd(g[1]["id"], move=-1)[1]["ground"]
+        self.assertEqual(
+            [x["text"] for x in g][:2],
+            [
+                "The 5m changes character against the sweep",
+                "London takes the Asia high",
+            ],
+        )
+        self.assertEqual(
+            [x["text"] for x in upd(g[0]["id"], move=-1)[1]["ground"]][0],
+            "The 5m changes character against the sweep",
+        )  # already first
+        self.assertEqual(upd("nope", text="x")[0], 400)
+        self.assertEqual(upd(g[0]["id"], text=" ")[0], 400)
+        # a sentence kept before the script existed is a step that must hold
+        import lab_store
+
+        old = lab_store.ground(server.LAB_DIR) + [
+            {
+                "id": "g-old",
+                "text": "An old rule",
+                "setup": "London Asia sweep",
+                "trade": None,
+                "at": 1,
+            }
+        ]
+        lab_store._ground_write(server.LAB_DIR, old)
+        got = self.api.call("GET", "/api/lab/ground")[1]["ground"][-1]
+        self.assertEqual((got["kind"], got["must"]), ("step", True))
+
+    def test_a_setup_renamed_keeps_its_script(self):
+        def name(n):
+            return self.api.call(
+                "POST",
+                "/api/lab/trades/update",
+                {"id": self.trade["id"], "changes": {"name": n}},
+            )
+
+        def setups():
+            return sorted(
+                {
+                    g["setup"]
+                    for g in self.api.call("GET", "/api/lab/ground")[1]["ground"]
+                }
+            )
+
+        name("London Asia sweep")
+        self.api.call(
+            "POST",
+            "/api/lab/ground",
+            {"text": "London takes the Asia high", "setup": "London Asia sweep"},
+        )
+        self.api.call("POST", "/api/lab/ground", {"text": "Holds for every trade"})
+        name("London Asia sweep, 5m turn")
+        self.assertEqual(
+            setups(), ["", "London Asia sweep, 5m turn"]
+        )  # the script went along, the general sentence stayed
+        # a name that has a script already keeps its own: the two are not mixed
+        self.api.call(
+            "POST",
+            "/api/lab/ground",
+            {"text": "Another setup's step", "setup": "NY reversal"},
+        )
+        name("NY reversal")
+        self.assertEqual(setups(), ["", "London Asia sweep, 5m turn", "NY reversal"])
+        # another trade still carries the name: the script stays with it
+        other = self.api.call(
+            "POST", "/api/lab/trades", dict(MINE, entryTime=MINE["entryTime"] + 3600000)
+        )[1]["trade"]
+        self.api.call(
+            "POST",
+            "/api/lab/trades/update",
+            {"id": other["id"], "changes": {"name": "NY reversal"}},
+        )
+        name("Something new")
+        self.assertEqual(setups(), ["", "London Asia sweep, 5m turn", "NY reversal"])
+
+    def test_claude_drafts_the_script_of_a_named_setup_and_saves_nothing(self):
+        self.assertEqual(
+            self.api.call("POST", "/api/lab/trades/script", {"id": self.trade["id"]})[
+                0
+            ],
+            400,
+        )  # name it first
+        self.api.call(
+            "POST",
+            "/api/lab/trades/update",
+            {"id": self.trade["id"], "changes": {"name": "London Asia sweep"}},
+        )
+        self.api.call(
+            "POST",
+            "/api/lab/ground",
+            {"text": "Entry at the 0.5 of the 5m leg", "setup": "London Asia sweep"},
+        )
+        status, body = self.api.call(
+            "POST", "/api/lab/trades/script", {"id": self.trade["id"]}
+        )
+        self.assertEqual(status, 200, body)
+        d = body["draft"]
+        self.assertEqual(
+            [(x["text"], x["must"], x["on"]) for x in d["steps"]],
+            [
+                ("London takes the Asia high", True, "session level"),
+                ("The 5m changes character against the sweep", True, "structure"),
+                ("Price comes back to the 0.5 of the leg", False, "the trader's fib"),
+            ],
+        )
+        self.assertIsInstance(d["steps"][0]["time"], int)
+        self.assertIsNone(d["steps"][2]["time"])
+        self.assertEqual(
+            d["valid"], ["Against the 4H swing, when the 1H has already turned"]
+        )
+        self.assertEqual(
+            d["invalid"], ["The sweep closes above the session high on 5m"]
+        )
+        self.assertEqual(d["ask"], "Does the entry have to be on 1m?")
+        self.assertEqual(
+            len(self.api.call("GET", "/api/lab/ground")[1]["ground"]), 1
+        )  # nothing saved: the trader accepts each line
+
+    def test_the_script_goes_to_claude_in_its_order_and_claude_writes_into_it(self):
+        import lab_claude
+
+        ground = [
+            {"text": "Entry at the 0.5 of the 5m leg", "setup": "London Asia sweep"},
+            {
+                "text": "A 1H FVG behind the entry",
+                "setup": "London Asia sweep",
+                "kind": "step",
+                "must": False,
+            },
+            {
+                "text": "Against the 4H when the 1H has turned",
+                "setup": "London Asia sweep",
+                "kind": "valid",
+            },
+            {
+                "text": "The sweep closes beyond the level",
+                "setup": "London Asia sweep",
+                "kind": "invalid",
+            },
+        ]
+        trade = dict(
+            MINE,
+            id="mine|1|1",
+            source="mine",
+            name="London Asia sweep",
+            dialog=[],
+            entryChart=None,
+            drawings=[],
+        )
+        p = lab_claude.prompt(trade, None, False, None, ground=ground)
+        self.assertIn("1. [must] Entry at the 0.5 of the 5m leg", p)
+        self.assertIn("2. [nice to have] A 1H FVG behind the entry", p)
+        self.assertIn("STILL COUNTS WHEN\n- Against the 4H when the 1H has turned", p)
+        self.assertIn("DOES NOT COUNT WHEN\n- The sweep closes beyond the level", p)
+        at = 1791099300000
+        got = lab_claude.parse_reply(
+            "Words.\nDO: rule | A must step\nDO: nice | A nice step\nDO: valid | Still counts\nDO: invalid | Does not count\n"
+            "CHECK: yes | Entry at the 0.5 of the 5m leg | 09:25\nCHECK: no | Another | \n",
+            at,
+        )
+        self.assertEqual(
+            [a["do"] for a in got["actions"]], ["rule", "nice", "valid", "invalid"]
+        )
+        self.assertEqual(
+            got["checks"][0],
+            {
+                "ok": "yes",
+                "rule": "Entry at the 0.5 of the 5m leg",
+                "time": at - 10 * 60000,
+            },
+        )
+        self.assertEqual(got["checks"][1], {"ok": "no", "rule": "Another"})
 
     def test_phrasing_works_on_any_text_of_a_trade_and_saves_nothing(self):
         before = self.api.call("GET", "/api/lab/trades")[1]["trades"]
@@ -691,7 +924,9 @@ class Voice(unittest.TestCase):
         self.assertIn("eyes-mine_1.png", p)
         self.assertIn("- A tap of a session high to the tick counts as a sweep", p)
         self.assertIn("THE RULES OF THIS SETUP (London Asia sweep)", p)
-        self.assertIn("- Entry at the 0.5 of the 5m leg", p)
+        self.assertIn(
+            "1. [must] Entry at the 0.5 of the 5m leg", p
+        )  # the setup's script, its steps numbered (D69)
         self.assertNotIn("Only in New York", p)  # another setup's rule
         self.assertIn("At most 70 words", p)
         self.assertIn("Berlin clock times", p)

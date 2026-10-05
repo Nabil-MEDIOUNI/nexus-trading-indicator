@@ -551,9 +551,16 @@ DO: try | <stop price> | <target price, or empty> | <label>    draws that positi
 DO: why | <one line in the trader's own words, to use as the why of the grade>
 DO: name | <a name for this setup>
 DO: remember | <one sentence you two now agree on, in the trader's words, true for every later trade>
-DO: rule | <one rule of this setup, as the trader states it>   (only when the setup has a name)
-If this setup has rules (below), check this trade against each of them, one line each, nothing else on the line:
-CHECK: yes | <the rule>      or      CHECK: no | <the rule>      or      CHECK: unsure | <the rule>
+The setup's script is how the system will later find such trades by itself. When the trader tells you what the system
+should look for, how the setup may differ and still count, or when it does not count, offer it as a line of the script, in
+the trader's words, never with a price (only when the setup has a name):
+DO: rule | <a step the setup must have>
+DO: nice | <a step that makes it better but that it can do without>
+DO: valid | <a case where the setup still counts, for example another bias on a higher timeframe>
+DO: invalid | <what makes it not this setup>
+If this setup has a script (below), check this trade against each of its steps, one line each, nothing else on the line,
+with the Berlin time where the step happened on this trade when there is one:
+CHECK: yes | <the rule> | <HH:MM or empty>      or      CHECK: no | <the rule> |      or      CHECK: unsure | <the rule> |
 When your closing question has two or three likely answers, offer them, so the trader can answer with one click:
 REPLY: <an answer in the trader's voice>; <another>
 And if short labels for THIS TRADE fit (what was right or wrong about it, never answers to your question):
@@ -566,17 +573,129 @@ def _agreed(trade, ground):
     ground = ground or []
     name = (trade.get("name") or "").strip()
     general = [g["text"] for g in ground if not (g.get("setup") or "").strip()][-40:]
-    rules = [
-        g["text"]
-        for g in ground
-        if name and (g.get("setup") or "").strip().lower() == name.lower()
-    ][-20:]
     lines = lambda xs: "\n".join("- " + x for x in xs) or "(nothing yet)"  # noqa: E731
     return f"""WHAT YOU TWO AGREED (the trader taught you these; they hold for every trade)
 {lines(general)}
 
-THE RULES OF THIS SETUP ({name or "it has no name yet"})
-{lines(rules)}"""
+{script_text(name, ground)}"""
+
+
+def script_of(name, ground):
+    """A setup's script from what is kept (lab_store.ground): its steps in order, and when it still counts and when not."""
+    name = (name or "").strip().lower()
+    mine = [
+        g
+        for g in ground or []
+        if name and (g.get("setup") or "").strip().lower() == name
+    ]
+    kind = lambda g: g.get("kind") if g.get("kind") in ("valid", "invalid") else "step"  # noqa: E731
+    return {
+        "steps": [g for g in mine if kind(g) == "step"][:30],
+        "valid": [g for g in mine if kind(g) == "valid"][:20],
+        "invalid": [g for g in mine if kind(g) == "invalid"][:20],
+    }
+
+
+def script_text(name, ground):
+    """The script as Claude reads it: the steps numbered, each a must or a nice to have."""
+    sc = script_of(name, ground)
+    steps = "\n".join(
+        f"{k + 1}. [{'nice to have' if g.get('must') is False else 'must'}] {g['text']}"
+        for k, g in enumerate(sc["steps"])
+    )
+    lines = lambda xs: "\n".join("- " + g["text"] for g in xs) or "(nothing yet)"  # noqa: E731
+    return f"""THE RULES OF THIS SETUP ({(name or "").strip() or "it has no name yet"}): its script, the steps in the order they happen
+{steps or "(nothing yet)"}
+STILL COUNTS WHEN
+{lines(sc["valid"])}
+DOES NOT COUNT WHEN
+{lines(sc["invalid"])}"""
+
+
+CONCEPTS = "session level, previous period level, liquidity, structure, FVG, S/R, EMA, RSI, the trader's fib, time of day, risk"
+
+
+def script_prompt(trade, around=None, line=None, ground=None, story_=None):
+    """The prompt for the draft of a setup's script (D69): from this trade's review, the steps that make the setup, so that
+    the system can later find such a trade by itself."""
+    dump = lambda x: json.dumps(x, separators=(",", ":"))  # noqa: E731
+    history = (
+        "\n".join(
+            f"{m['from'].upper()}: {m['text']}"
+            for m in (trade.get("dialog") or [])[-24:]
+        )
+        or "(none yet)"
+    )
+    return f"""You and a day trader review trades in the Nexus Cockpit to define the trader's setups. WRITE THE SCRIPT of this
+trade's setup: the steps that make it, in the order they happen, in the trader's own words, exact enough that a program could
+later look for the same thing on a chart. Work from what the trader said and wrote; where they said nothing, from what the
+candles show. A step is one thing that happens on the chart or one decision (the level taken, the turn, the way back, the
+entry, the stop, the target), with its timeframe when that matters. Never a price, never this day's date: the script must
+hold for the next trade of this kind.
+
+Answer with these lines only, nothing before or after:
+STEP: must | <the step, one plain sentence> | <Berlin HH:MM where it happened on this trade, or empty> | <what it rests on, one of: {CONCEPTS}>
+STEP: nice | <a step that makes the setup better but that it can do without> | <HH:MM or empty> | <what it rests on>
+VALID: <a case where the setup still counts, for example another bias on a higher timeframe, and why>
+INVALID: <what makes it not this setup, or not worth taking>
+ASK: <the one question to the trader whose answer would sharpen the script most>
+Four to eight steps, each at most 18 words. One condition a line: up to four VALID and four INVALID lines, each at most 20
+words, never several conditions joined with "or". Mark as must only what this trader treats as needed. Keep the lines of the script as it stands (below)
+unless the review contradicts them; do not repeat a line that is already there in other words. No em dashes.
+
+THE TRADE
+{dump(_head(trade))}
+Its name: {(trade.get("name") or "").strip()}
+The trader's why for the grade: {trade.get("gradeWhy") or "(none)"}
+Quick answers: {", ".join(trade.get("tags") or []) or "(none)"}
+
+{script_text(trade.get("name"), ground)}
+
+WHAT HAPPENED (Berlin time)
+{moments_text(line)}
+
+AROUND THE TRADE (worked out from the candles: the sessions, every name each price carries, what each timeframe did at those
+levels, how the trade went)
+{dump(around) if around else "(no candles)"}
+
+THE CHART AT THE ENTRY (every Nexus concept on it: structure, levels, FVG, liquidity, S/R, EMA, RSI, the trader's drawings)
+{dump(compact_chart(trade.get("entryChart")))}
+
+{STORY_NOTE}
+{dump(story_) if story_ else "(no candles)"}
+
+THE REVIEW SO FAR
+{history}"""
+
+
+def parse_script(text, entry_ms):
+    """Claude's draft told apart: the steps (must or nice, the moment on this trade, what each rests on), when the setup still
+    counts, when not, and its question. A line written wrongly is dropped."""
+    import lab_eyes
+
+    steps, valid, invalid, ask = [], [], [], ""
+    for raw in (text or "").splitlines():
+        line = raw.strip().strip("*").strip()
+        low = line.lower()
+        body = line.split(":", 1)[1].strip() if ":" in line else ""
+        if low.startswith("step:"):
+            parts = [x.strip() for x in body.split("|")] + ["", "", ""]
+            if parts[0].lower() in ("must", "nice") and parts[1]:
+                steps.append(
+                    {
+                        "text": parts[1][:400],
+                        "must": parts[0].lower() == "must",
+                        "time": lab_eyes.moment_of(parts[2], entry_ms),
+                        "on": parts[3][:40],
+                    }
+                )
+        elif low.startswith("valid:") and body:
+            valid.append(body[:400])
+        elif low.startswith("invalid:") and body:
+            invalid.append(body[:400])
+        elif low.startswith("ask:") and body:
+            ask = body[:300]
+    return {"steps": steps[:10], "valid": valid[:6], "invalid": invalid[:6], "ask": ask}
 
 
 def moments_text(line):
@@ -701,7 +820,11 @@ def parse_reply(text, entry_ms):
                 and parts[0].lower() in ("yes", "no", "unsure")
                 and parts[1]
             ):
-                checks.append({"ok": parts[0].lower(), "rule": parts[1][:200]})
+                check = {"ok": parts[0].lower(), "rule": parts[1][:200]}
+                at = lab_eyes.moment_of(parts[2], entry_ms) if len(parts) > 2 else None
+                if at is not None:
+                    check["time"] = at  # where that step happened on this trade
+                checks.append(check)
         elif low.startswith("do:"):
             parts = [x.strip() for x in line.split(":", 1)[1].split("|")]
             kind, a = parts[0].lower(), parts[1:] + ["", "", ""]
@@ -728,7 +851,10 @@ def parse_reply(text, entry_ms):
                             "target": _price(a[1]),
                         }
                     )
-            elif kind in ("why", "name", "remember", "rule") and a[0]:
+            elif (
+                kind in ("why", "name", "remember", "rule", "nice", "valid", "invalid")
+                and a[0]
+            ):
                 actions.append({"do": kind, "text": a[0][:400]})
         else:
             words.append(raw.rstrip())
@@ -737,7 +863,7 @@ def parse_reply(text, entry_ms):
         "quick": quick,
         "replies": [x[:200] for x in replies],
         "actions": actions[:6],
-        "checks": checks[:12],
+        "checks": checks[:30],
     }
 
 

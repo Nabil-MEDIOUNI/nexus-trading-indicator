@@ -743,14 +743,43 @@ def ground_api(method, body, query):
             "ground": lab_call(lab_store.ground_remove, (query.get("id") or [""])[0])
         }
     body = body if isinstance(body, dict) else {}
+    if method == "UPDATE":
+        return {
+            "ground": lab_call(
+                lab_store.ground_update, body.get("id"), body.get("changes")
+            )
+        }
     return {
         "ground": lab_call(
             lab_store.ground_add,
             body.get("text"),
             body.get("setup") or "",
             body.get("trade"),
+            body.get("kind"),
+            body.get("must"),
+            body.get("on") or "",
         )
     }
+
+
+def draft_script(body):
+    """Claude's draft of the script of a trade's setup (D69), from the review of this trade. Nothing is saved: the trader takes
+    the lines they agree with."""
+    trade = lab_call(lab_store.get, (body or {}).get("id"))
+    if not (trade.get("name") or "").strip():
+        raise HttpError(
+            400,
+            "bad_request",
+            "Name the setup first: a script belongs to a setup's name.",
+        )
+    text = lab_claude.script_prompt(
+        trade,
+        around=trade_surroundings(trade),
+        line=trade_surroundings(trade, lab_eyes.moments),
+        ground=lab_store.ground(LAB_DIR),
+        story_=trade_story(trade),
+    )
+    return {"draft": lab_claude.parse_script(ask_claude(text), int(trade["entryTime"]))}
 
 
 EDITABLE_TEXT = [
@@ -1252,6 +1281,10 @@ class AppHandler(BaseHTTPRequestHandler):
             )
         elif parsed.path == "/api/lab/ground":
             self._json(200, ground_api("POST", self.read_json_body(), {}))
+        elif parsed.path == "/api/lab/ground/update":
+            self._json(200, ground_api("UPDATE", self.read_json_body(), {}))
+        elif parsed.path == "/api/lab/trades/script":
+            self._json(200, draft_script(self.read_json_body()))
         elif parsed.path == "/api/lab/trades/read":
             self._json(200, read_trade(self.read_json_body()))
         elif parsed.path == "/api/lab/trades/lock":

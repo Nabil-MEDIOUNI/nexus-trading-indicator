@@ -478,6 +478,71 @@ test.describe("the Lab", () => {
     await expect(page.locator(".lab-quick-h")).toHaveText(["What went wrong", "What was still right"]);
   });
 
+  test("the story ends in the setup's script: steps in order, must or nice to have, when it still counts and when not, drafted by Claude and checked on the trade", async ({ page, app }) => {
+    // 2026-10-05: "i want the review filling to feel like a story that leads to have a defined system with rules that helps
+    // the system reproduce the trade ... how can the setup have different bias but still valid and when it isn't valid ...
+    // how important each one has over the script of the setup" (D69)
+    seed(app, 1);
+    await openLab(page);
+    const script = () => page.evaluate(() => fetch("/api/lab/ground").then((r) => r.json()).then((d) => d.ground.map((g) => `${g.kind}|${g.must ? "must" : "nice"}|${g.text}`)));
+    // no name yet: the script waits for it
+    await expect(page.locator("#labScript")).toContainText("Name the setup");
+    await page.locator("#labName").fill("London Asia sweep");
+    await expect(page.locator("#labScript h4")).toHaveText("The script of London Asia sweep");
+    await expect.poll(async () => (await trades(page))[0].name).toBe("London Asia sweep");
+    // a step in the trader's words, Enter adds it; a second one; the order is theirs
+    await page.locator("#labStepNew").fill("Entry after the turn"); await page.locator("#labStepNew").press("Enter");
+    await expect(page.locator(".lab-step .lab-rule-text")).toHaveText(["Entry after the turn"]);
+    await expect(page.locator("#labStepNew")).toBeFocused(); // the next step can be typed at once
+    await page.locator("#labStepNew").fill("London takes the Asia low"); await page.locator("#labStepNew").press("Enter");
+    await expect(page.locator(".lab-step .lab-rule-text")).toHaveText(["Entry after the turn", "London takes the Asia low"]);
+    await page.locator(".lab-step").nth(1).getByRole("button", { name: "Move up" }).click();
+    await expect(page.locator(".lab-step .lab-rule-text")).toHaveText(["London takes the Asia low", "Entry after the turn"]);
+    await expect(page.locator(".lab-step .num")).toHaveText(["1", "2"]);
+    // how important a step is: a must, or a nice to have
+    const must = page.locator(".lab-step").nth(1).locator("[data-rule-must]");
+    await expect(must).toHaveText("Must");
+    await must.click();
+    await expect(page.locator(".lab-step").nth(1).locator("[data-rule-must]")).toHaveText("Nice to have");
+    // its words changed in place
+    await page.locator(".lab-step .lab-rule-text").first().click();
+    await page.locator("#labRuleEdit").fill("London takes the Asia low and closes back"); await page.locator("#labRuleEdit").press("Enter");
+    await expect(page.locator(".lab-step .lab-rule-text").first()).toHaveText("London takes the Asia low and closes back");
+    // when it still counts, and when it does not
+    await page.locator("#labValidNew").fill("Against the Daily when the 4H has turned"); await page.locator("#labValidNew").press("Enter");
+    await page.locator("#labInvalidNew").fill("No killzone"); await page.locator("#labInvalidNew").press("Enter");
+    await expect.poll(script).toEqual(["step|must|London takes the Asia low and closes back", "step|nice|Entry after the turn", "valid|must|Against the Daily when the 4H has turned", "invalid|must|No killzone"]);
+    await expect(page.locator(".lab-valid li .lab-rule-text")).toHaveText(["Against the Daily when the 4H has turned"]);
+    await expect(page.locator(".lab-invalid li .lab-rule-text")).toHaveText(["No killzone"]);
+    // Claude drafts the rest from the review: nothing is kept until the trader takes a line
+    await page.locator("#labDraft").click();
+    await expect(page.locator(".lab-draft li .txt")).toHaveText(["The level is taken in the killzone", "The 1H is with the trade", "Against the 4H when the 1H has turned", "The sweep closes beyond the level"], { timeout: 15000 });
+    await expect(page.locator(".lab-draft li .kind")).toHaveText(["Step, must", "Step, nice to have", "Still counts when", "Does not count when"]);
+    await expect(page.locator(".lab-draft-ask")).toContainText("Does the entry wait for the retrace?");
+    expect((await script()).length).toBe(4);
+    await page.locator(".lab-draft li").first().getByRole("button", { name: "Add" }).click();
+    await expect(page.locator(".lab-step .lab-rule-text")).toHaveCount(3);
+    await expect(page.locator(".lab-step").nth(2).locator(".on")).toHaveText("session level"); // what the step rests on
+    await page.locator("#labDraftAll").click();
+    await expect.poll(async () => (await script()).length).toBe(8); // 4 steps, 2 still counts, 2 does not count
+    await expect(page.locator(".lab-draft li")).toHaveCount(0); // all taken: only the question of Claude is left, until dismissed
+    await expect(page.locator(".lab-draft-ask")).toBeVisible();
+    await page.locator("#labDraftDrop").click();
+    await expect(page.locator(".lab-draft")).toHaveCount(0);
+    // a line removed
+    await page.locator(".lab-invalid li").first().getByRole("button", { name: "Remove" }).click();
+    await expect.poll(async () => (await script()).length).toBe(7);
+    // Claude checks this trade against the script: the step it found kept says so, and its moment is one click away
+    await page.locator("#labCheck").click();
+    await expect(page.locator(".lab-msg.claude:not(.thinking)")).toHaveCount(1, { timeout: 15000 });
+    const kept = page.locator(".lab-step", { hasText: "Entry after the turn" }).locator(".lab-step-check");
+    await expect(kept).toHaveText(/Kept/);
+    await kept.click();
+    await expect(page.locator("#labHint")).toHaveText("The replay is at 05:00.");
+    // another trade with the same name carries the same script; one with another name does not
+    await expect(page.locator("#labScript .lab-script-count")).toHaveText("1 trade has this name");
+  });
+
   test("the trader's own trade has no lessons (its position is the trade), and the quick answers have what was right and what was wrong", async ({ page, app }) => {
     // 2026-10-05: "why the Quick answers are all related to losses? and if it's a manual trade why do i need lesson section?"
     const at = AT - 8 * 3600000, mine = { id: "mine|1|1", source: "mine", name: "", coin: "ALGO", tf: "15m", side: 1, entryTime: at, entry: 0.0968, stop: 0.0955, target: 0.099, grade: null, tags: [], dialog: [], submitted: false, submittedAt: null, entryChart: null, drawings: [], rules: null, createdAt: at, updatedAt: at, deletedAt: null };

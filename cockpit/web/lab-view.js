@@ -117,7 +117,7 @@ const LabView = (function () {
     }
     const body = esc(m.text).replace(/\*\*(.+?)\*\*/g, "<b>$1</b>").replace(/\n/g, "<br>");
     return `<div class="lab-msg ${m.from}"><span class="who">${who}${m.edited ? ' <span class="k">edited</span>' : ""}</span><div class="txt">${body}</div>${m.from === "claude" ? offersHtml(m, i) : ""}` +
-      `<div class="lab-msg-acts"><button type="button" class="lab-link" data-msg-edit="${esc(m.id)}">Edit</button><button type="button" class="lab-link" data-msg-del="${esc(m.id)}">Delete</button></div></div>`;
+      `<div class="lab-msg-acts">${icon("edit", "Edit", `data-msg-edit="${esc(m.id)}"`)}${icon("del", "Delete", `data-msg-del="${esc(m.id)}"`)}</div></div>`;
   }
   function phraseBox(box) {
     const p = phrasing[box];
@@ -210,6 +210,83 @@ const LabView = (function () {
       <div class="lab-btns"><button type="button" class="btn primary" id="labNewGo">Open the chart</button><button type="button" class="btn ghost" id="labNewCancel">Cancel</button></div></div>`;
   }
 
+  // the small icon buttons of the review: each says what it does to a screen reader and in its tip
+  const IC = {
+    up: '<svg viewBox="0 0 16 16" aria-hidden="true"><path d="M8 12.5v-9M4 7l4-4 4 4" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg>',
+    down: '<svg viewBox="0 0 16 16" aria-hidden="true"><path d="M8 3.5v9M4 9l4 4 4-4" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg>',
+    del: '<svg viewBox="0 0 16 16" aria-hidden="true"><path d="M3 4.5h10M6.5 4.5v-2h3v2M4.5 4.5l.6 8.5h5.8l.6-8.5M6.8 7v3.8M9.2 7v3.8" fill="none" stroke="currentColor" stroke-width="1.3" stroke-linecap="round" stroke-linejoin="round"/></svg>',
+    edit: '<svg viewBox="0 0 16 16" aria-hidden="true"><path d="M3 13l.6-2.8L10.9 3a1.3 1.3 0 0 1 1.9 0l.3.3a1.3 1.3 0 0 1 0 1.9L5.8 12.4z" fill="none" stroke="currentColor" stroke-width="1.3" stroke-linejoin="round"/></svg>',
+    go: '<svg viewBox="0 0 16 16" aria-hidden="true"><circle cx="8" cy="8" r="5.5" fill="none" stroke="currentColor" stroke-width="1.3"/><path d="M8 5v3.2l2 1.3" fill="none" stroke="currentColor" stroke-width="1.3" stroke-linecap="round"/></svg>',
+  };
+  const icon = (name, label, attrs) => `<button type="button" class="lab-icon" ${attrs} aria-label="${label}" title="${label}">${IC[name]}</button>`;
+
+  // ---- the setup's script (D69): where the story of a trade leads. The trader, 2026-10-05: "the review filling to feel like a
+  // story that leads to have a defined system with rules that helps the system reproduce the trade". A script belongs to a
+  // setup's name: its steps in the order they happen, each a must or a nice to have, the cases where the setup still counts
+  // and the ones where it does not. The trader writes it, Claude drafts and adds to it (the trader takes each line), and
+  // every trade with that name is checked against it. Kept with what the two agreed (/api/lab/ground).
+  const drafts = {}; // trade id -> "asking", or Claude's draft { steps, valid, invalid, ask }
+  let ruleEdit = null; // the id of the line being changed
+  const same = (a, b) => (a || "").trim().toLowerCase() === (b || "").trim().toLowerCase();
+  const scriptOf = (t) => { const mine = ground.filter((g) => (t.name || "").trim() && same(g.setup, t.name)), k = (g) => (g.kind === "valid" || g.kind === "invalid" ? g.kind : "step"); return { steps: mine.filter((g) => k(g) === "step"), valid: mine.filter((g) => k(g) === "valid"), invalid: mine.filter((g) => k(g) === "invalid") }; };
+  const lastChecks = (t) => { const m = [...(t.dialog || [])].reverse().find((x) => x.from === "claude" && (x.checks || []).length); return m ? m.checks : []; };
+  const draftLines = (d) => (d && d !== "asking" ? d.steps.map((x) => ({ kind: "step", must: x.must, text: x.text, on: x.on, time: x.time })).concat(d.valid.map((x) => ({ kind: "valid", text: x })), d.invalid.map((x) => ({ kind: "invalid", text: x }))) : []);
+  const KIND_WORDS = { valid: "Still counts when", invalid: "Does not count when" };
+  function scriptHtml(t) {
+    if (!(t.name || "").trim()) return '<h4>The setup</h4><p class="k lab-script-note">Name the setup above. Its script is written here: the steps that make it, so the system can later find trades like this one.</p>';
+    const sc = scriptOf(t), n = (trades || []).filter((x) => !x.deletedAt && same(x.name, t.name)).length, dr = drafts[t.id], checks = lastChecks(t);
+    const word = { yes: "Kept", no: "Broken", unsure: "Unclear" };
+    const text = (g) => (ruleEdit === g.id ? `<label class="sr" for="labRuleEdit">Change this line</label><textarea id="labRuleEdit" rows="1" maxlength="400" data-rule="${esc(g.id)}">${esc(g.text)}</textarea>` : `<button type="button" class="lab-rule-text" data-rule-edit="${esc(g.id)}" title="Click to change">${esc(g.text)}</button>`);
+    const step = (g, k) => {
+      const c = checks.find((x) => same(x.rule, g.text));
+      const check = c ? (Number.isFinite(c.time) ? `<button type="button" class="lab-step-check ${esc(c.ok)}" data-moment="${c.time}" title="On this trade. Click to see it on the chart.">${word[c.ok] || "Unclear"} at ${hhmm.format(new Date(c.time))}</button>` : `<span class="lab-step-check ${esc(c.ok)}" title="On this trade">${word[c.ok] || "Unclear"}</span>`) : "";
+      return `<li class="lab-step${g.must ? "" : " nice"}"><span class="num">${k + 1}</span><div class="body">${text(g)}
+        <div class="meta"><button type="button" class="lab-must" data-rule-must="${esc(g.id)}" aria-pressed="${g.must}" title="${g.must ? "The setup needs this step. Click to make it a nice to have." : "The setup is better with it. Click to make it a must."}">${g.must ? "Must" : "Nice to have"}</button>${g.on ? `<span class="on">${esc(g.on)}</span>` : ""}${check}
+        <div class="tools">${icon("up", "Move up", `data-rule-move="${esc(g.id)}:-1"${k === 0 ? " disabled" : ""}`)}${icon("down", "Move down", `data-rule-move="${esc(g.id)}:1"${k === sc.steps.length - 1 ? " disabled" : ""}`)}${icon("del", "Remove", `data-rule-del="${esc(g.id)}"`)}</div></div></div></li>`;
+    };
+    const line = (g) => `<li>${text(g)}<div class="tools">${icon("del", "Remove", `data-rule-del="${esc(g.id)}"`)}</div></li>`;
+    const add = (id, kind, label, hold) => `<div class="lab-rule-add"><label class="sr" for="${id}">${label}</label><input id="${id}" data-add-kind="${kind}" placeholder="${hold}" maxlength="400" autocomplete="off"></div>`;
+    const has = (x) => ground.some((g) => same(g.setup, t.name) && same(g.text, x.text));
+    const lines = draftLines(dr), open = lines.filter((x) => !has(x));
+    const draft = dr === "asking" ? '<p class="k lab-wait">Claude is writing the script from this review. About a minute.</p>'
+      : lines.length || (dr && dr.ask) ? `<div class="lab-draft"><h5>Claude's draft</h5><p class="k">Take the lines you agree with. Nothing is kept until you do.</p>
+        <ul>${lines.map((x, k) => `<li><span class="kind">${x.kind === "step" ? (x.must ? "Step, must" : "Step, nice to have") : KIND_WORDS[x.kind]}</span><span class="txt">${esc(x.text)}</span>${Number.isFinite(x.time) ? icon("go", `Go to ${hhmm.format(new Date(x.time))}`, `data-moment="${x.time}"`) : ""}<button type="button" class="lab-act" data-draft-add="${k}"${has(x) ? " disabled" : ""}>${has(x) ? "Added" : "Add"}</button></li>`).join("")}</ul>
+        ${dr.ask ? `<p class="lab-draft-ask"><span>Claude asks: ${esc(dr.ask)}</span><button type="button" class="lab-link" id="labDraftAnswer">Answer it</button></p>` : ""}
+        <div class="lab-btns">${open.length > 1 ? '<button type="button" class="btn sm" id="labDraftAll">Add all</button>' : ""}<button type="button" class="btn ghost sm" id="labDraftDrop">Dismiss</button></div></div>` : "";
+    return `<div class="lab-script-head"><h4>The script of ${esc(t.name.trim())}</h4><span class="k lab-script-count">${n === 1 ? "1 trade has this name" : `${n} trades have this name`}</span></div>
+      <p class="k lab-script-note">The steps that make this setup, in the order they happen. This is what the system will look for.</p>
+      <h5 class="lab-part">Steps</h5>
+      ${sc.steps.length ? `<ol class="lab-steps">${sc.steps.map(step).join("")}</ol>` : ""}
+      ${add("labStepNew", "step", "A new step", sc.steps.length ? "Add the next step" : "The first step, in your words")}
+      <h5 class="lab-part">Still counts when</h5>
+      ${sc.valid.length ? `<ul class="lab-rules lab-valid">${sc.valid.map(line).join("")}</ul>` : ""}
+      ${add("labValidNew", "valid", "A case where the setup still counts", "For example: against the 4H when the 1H has turned")}
+      <h5 class="lab-part">Does not count when</h5>
+      ${sc.invalid.length ? `<ul class="lab-rules lab-invalid">${sc.invalid.map(line).join("")}</ul>` : ""}
+      ${add("labInvalidNew", "invalid", "What makes it not this setup", "For example: the sweep closes beyond the level")}
+      <div class="lab-btns lab-script-acts"><button type="button" class="btn" id="labDraft"${dr === "asking" ? " disabled" : ""}>${sc.steps.length ? "Let Claude add to it" : "Let Claude draft it"}</button>${sc.steps.length ? `<button type="button" class="btn ghost" id="labCheck"${thinking ? " disabled" : ""}>Check this trade</button>` : ""}</div>
+      ${draft}`;
+  }
+  function paintScript(t, focus) {
+    const el = $("labScript"); if (!el || !t || current() !== t) return;
+    el.innerHTML = scriptHtml(t); el.querySelectorAll("textarea").forEach(fit);
+    const f = focus && $(focus); if (f) { f.focus(); if (f.select && focus === "labRuleEdit") f.select(); }
+  }
+  // one call for every change of what is kept: the list comes back whole
+  async function groundCall(method, path, body, focus) {
+    try { ground = (await api(method, path, body)).ground; } catch (err) { hint(err.message); return false; }
+    paintScript(current(), focus); return true;
+  }
+  const addLine = (t, x, focus) => groundCall("POST", "/api/lab/ground", { text: x.text, setup: t.name.trim(), trade: t.id, kind: x.kind, must: x.must !== false, on: x.on || "" }, focus);
+  // a draft with every line taken has done its work (its question stays until dismissed)
+  function doneDraft(t) { const d = drafts[t.id]; if (d && d !== "asking" && !d.ask && draftLines(d).every((x) => ground.some((g) => same(g.setup, t.name) && same(g.text, x.text)))) delete drafts[t.id]; if (d && d !== "asking" && d.ask && draftLines(d).every((x) => ground.some((g) => same(g.setup, t.name) && same(g.text, x.text)))) drafts[t.id] = { steps: [], valid: [], invalid: [], ask: d.ask }; paintScript(current()); }
+  async function askDraft(t) {
+    drafts[t.id] = "asking"; paintScript(t);
+    try { drafts[t.id] = (await api("POST", "/api/lab/trades/script", { id: t.id })).draft; }
+    catch (err) { delete drafts[t.id]; hint(err.message); }
+    paintScript(current());
+  }
+
   // ---- what happened: the trade as a line of moments (the server works them out on the candles, lab_eyes.moments). The
   // trader, 2026-10-05: "the review has to have a story ... story telling review line ... interactive with the chart". A
   // click puts the replay on that moment.
@@ -279,6 +356,7 @@ const LabView = (function () {
           <span class="lab-addtag"><label class="sr" for="labTagNew">Your own quick answer</label><input id="labTagNew" placeholder="Add your own" maxlength="80" autocomplete="off"></span></div>
         <div class="lab-grade-row"><span class="lab-grade-k" id="labGradeK">Grade</span><div class="lab-verdict" role="group" aria-labelledby="labGradeK">${GRADES.map((g) => `<button type="button" data-grade="${g}" aria-pressed="${t.grade === g}">${g}</button>`).join("")}</div></div>
         ${formHtml(t)}</section>
+      <section class="lab-sec lab-script-sec" id="labScript">${scriptHtml(t)}</section>
       <p class="lab-foot"><button type="button" class="lab-link danger-text" id="labDelete">Delete this trade</button></p>`}</div>`;
     paintBar(); fitAll();
   }
@@ -415,6 +493,7 @@ const LabView = (function () {
   // on the chart or in the review. Nothing happens until the trader clicks.
   const hhmm = new Intl.DateTimeFormat("en-GB", { timeZone: "Europe/Berlin", hour: "2-digit", minute: "2-digit" });
   const agreed = (text, setup) => ground.some((g) => g.text.toLowerCase() === text.toLowerCase() && (g.setup || "").toLowerCase() === (setup || "").toLowerCase());
+  const SCRIPT_ACTS = { rule: "Add to the script as a must", nice: "Add as a nice to have", valid: "Add: still counts when", invalid: "Add: does not count when" };
   function offersHtml(m, i) {
     const t = current(), last = t && i === (t.dialog || []).length - 1;
     const replies = last && !thinking && (m.replies || []).length ? `<div class="lab-replies" role="group" aria-label="Answer in one click">${m.replies.map((r, k) => `<button type="button" data-reply="${esc(m.id)}:${k}">${esc(r)}</button>`).join("")}</div>` : "";
@@ -426,7 +505,7 @@ const LabView = (function () {
       if (a.do === "why") return `<li><span class="lab-act-text">${esc(a.text)}</span><button type="button" class="lab-act" ${at}>Use as the why</button></li>`;
       if (a.do === "name") return `<li><span class="lab-act-text">${esc(a.text)}</span><button type="button" class="lab-act" ${at}>Use as the name</button></li>`;
       if (a.do === "remember") { const done = agreed(a.text, ""); return `<li><span class="lab-act-text">${esc(a.text)}</span><button type="button" class="lab-act" ${at}${done ? " disabled" : ""}>${done ? "Remembered" : "Remember this"}</button></li>`; }
-      if (a.do === "rule") { const done = t && agreed(a.text, t.name); return `<li><span class="lab-act-text">${esc(a.text)}</span><button type="button" class="lab-act" ${at}${done ? " disabled" : ""}>${done ? "A rule of this setup" : "Make it a rule of this setup"}</button></li>`; }
+      if (SCRIPT_ACTS[a.do]) { const done = t && agreed(a.text, t.name); return `<li><span class="lab-act-text">${esc(a.text)}</span><button type="button" class="lab-act" ${at}${done ? " disabled" : ""}>${done ? "In the script" : SCRIPT_ACTS[a.do]}</button></li>`; }
       return "";
     }).join("");
     return replies + (acts ? `<ul class="lab-acts">${acts}</ul>` : "");
@@ -439,9 +518,9 @@ const LabView = (function () {
     return `<ul class="lab-checks" aria-label="The rules of this setup on this trade">${m.checks.map((c) => `<li class="${esc(c.ok)}"><b>${word[c.ok] || "Unclear"}</b><span>${esc(c.rule)}</span></li>`).join("")}</ul>`;
   }
   function groundHtml(t) {
-    const mine = ground.filter((g) => !g.setup || (t.name && g.setup.toLowerCase() === t.name.toLowerCase()));
-    if (!mine.length) return "";
-    return `<details class="lab-ground"><summary>What you two agreed <span class="k">${mine.length}</span></summary><ul>${mine.map((g) => `<li><span>${esc(g.text)}</span>${g.setup ? '<span class="k">a rule of this setup</span>' : ""}<button type="button" class="lab-link" data-ground-del="${esc(g.id)}" aria-label="Remove">Remove</button></li>`).join("")}</ul></details>`;
+    const mine = ground.filter((g) => !g.setup); // a setup's own lines are its script, below the verdict
+    if (!mine.length || !t) return "";
+    return `<details class="lab-ground"><summary>What you two agreed <span class="k">${mine.length}</span></summary><ul>${mine.map((g) => `<li><span>${esc(g.text)}</span><button type="button" class="lab-link" data-ground-del="${esc(g.id)}" aria-label="Remove">Remove</button></li>`).join("")}</ul></details>`;
   }
   async function doAct(t, a, b) {
     if (a.do === "show") { if (ChartView.mark(a)) hint(Number.isFinite(a.price) ? `${a.label} is marked on the chart.` : "The replay is at that moment."); }
@@ -449,10 +528,11 @@ const LabView = (function () {
     else if (a.do === "try") { if (ChartView.tryPosition(a)) hint("That position is beside yours, under Your lessons, with how it did."); else hint("That stop is on the wrong side of the entry."); }
     else if (a.do === "why") { t.gradeWhy = a.text; await change({ gradeWhy: a.text }); }
     else if (a.do === "name") { t.name = a.text; await change({ name: a.text }); }
-    else if (a.do === "remember" || a.do === "rule") {
-      if (a.do === "rule" && !(t.name || "").trim()) { hint("Name the setup first: a rule belongs to a setup's name."); return; }
+    else if (a.do === "remember" || SCRIPT_ACTS[a.do]) {
+      const line = !!SCRIPT_ACTS[a.do];
+      if (line && !(t.name || "").trim()) { hint("Name the setup first: its script belongs to its name."); return; }
       b.disabled = true;
-      try { ground = (await api("POST", "/api/lab/ground", { text: a.text, setup: a.do === "rule" ? t.name : "", trade: t.id })).ground; const sc = $("labDetail").scrollTop; paintDetail(); $("labDetail").scrollTop = sc; }
+      try { ground = (await api("POST", "/api/lab/ground", { text: a.text, setup: line ? t.name.trim() : "", trade: t.id, kind: a.do === "valid" || a.do === "invalid" ? a.do : "step", must: a.do !== "nice" })).ground; const sc = $("labDetail").scrollTop; paintDetail(); $("labDetail").scrollTop = sc; }
       catch (err) { b.disabled = false; hint(err.message); }
     }
   }
@@ -553,7 +633,7 @@ const LabView = (function () {
     if (e.target.id === "labAsk" && t) compose[t.id] = e.target.value;
     if (e.target.id === "labEditBox" && editing) editing.text = e.target.value;
     if ((e.target.id === "labName" || e.target.id === "labWhy") && /[\r\n]/.test(e.target.value)) e.target.value = e.target.value.replace(/\s*[\r\n]+\s*/g, " "); // pasted lines: one line of words
-    if (e.target.id === "labName" && t) { t.name = e.target.value; changeSoon("name", { name: e.target.value.trim() }, 700); paintNameMatches(e.target.value); }
+    if (e.target.id === "labName" && t) { t.name = e.target.value; changeSoon("name", { name: e.target.value.trim() }, 700); paintNameMatches(e.target.value); paintScript(t); }
     if (e.target.id === "labWhy" && t) { t.gradeWhy = e.target.value; changeSoon("why", { gradeWhy: e.target.value.trim() }, 700); }
     if (e.target.id === "labNewAt" && picking) picking.at = e.target.value;
     fit(e.target);
@@ -561,6 +641,18 @@ const LabView = (function () {
   $("labDetail").addEventListener("keydown", (e) => {
     if ((e.target.id === "labName" || e.target.id === "labWhy") && e.key === "Enter") { e.preventDefault(); e.target.blur(); return; } // a name and a why are one line of words: Enter leaves the field
     if (e.target.id === "labAsk" && e.key === "Enter" && (e.ctrlKey || e.metaKey)) { e.preventDefault(); send(); }
+    // the script: Enter adds the line typed, or saves the one being changed; Escape leaves it as it was
+    if (e.target.dataset.addKind && e.key === "Enter") {
+      e.preventDefault(); const t = current(), text = e.target.value.trim();
+      if (t && text) addLine(t, { kind: e.target.dataset.addKind, text }, e.target.id);
+      return;
+    }
+    if (e.target.id === "labRuleEdit" && (e.key === "Enter" || e.key === "Escape")) {
+      e.preventDefault(); const id = e.target.dataset.rule, text = e.target.value.trim(), was = ground.find((g) => g.id === id);
+      ruleEdit = null;
+      if (e.key === "Enter" && text && was && text !== was.text) groundCall("POST", "/api/lab/ground/update", { id, changes: { text } }); else paintScript(current());
+      return;
+    }
     if (e.target.id === "labTagNew" && e.key === "Enter") {
       e.preventDefault(); const t = current(), v = e.target.value.trim(); if (!t || !v) return;
       if (!(t.tags || []).includes(v)) change({ tags: (t.tags || []).concat([v]) });
@@ -615,6 +707,17 @@ const LabView = (function () {
     if (b.dataset.grade) return change({ grade: t.grade === b.dataset.grade ? null : b.dataset.grade }); // the chosen grade clicked again clears it
     if (b.dataset.tag) { const q = b.dataset.tag, has = (t.tags || []).includes(q); return change({ tags: has ? t.tags.filter((x) => x !== q) : (t.tags || []).concat([q]) }); }
     if (b.id === "labSend") return send();
+    // the setup's script
+    if (b.dataset.ruleEdit) { ruleEdit = b.dataset.ruleEdit; return paintScript(t, "labRuleEdit"); }
+    if (b.dataset.ruleMust) { const g = ground.find((x) => x.id === b.dataset.ruleMust); if (g) groundCall("POST", "/api/lab/ground/update", { id: g.id, changes: { must: !g.must } }); return; }
+    if (b.dataset.ruleMove) { const [id, dir] = b.dataset.ruleMove.split(":"); groundCall("POST", "/api/lab/ground/update", { id, changes: { move: Number(dir) } }); return; }
+    if (b.dataset.ruleDel) { groundCall("DELETE", `/api/lab/ground?id=${encodeURIComponent(b.dataset.ruleDel)}`); return; }
+    if (b.id === "labDraft") return askDraft(t);
+    if (b.id === "labDraftDrop") { delete drafts[t.id]; return paintScript(t); }
+    if (b.dataset.draftAdd) { const x = draftLines(drafts[t.id])[Number(b.dataset.draftAdd)]; if (x) await addLine(t, x); return doneDraft(t); }
+    if (b.id === "labDraftAll") { for (const x of draftLines(drafts[t.id])) if (!ground.some((g) => same(g.setup, t.name) && same(g.text, x.text))) await addLine(t, x); return doneDraft(t); }
+    if (b.id === "labDraftAnswer") { const box = $("labAsk"), d = drafts[t.id]; if (box && d && d.ask) { box.value = `You asked: ${d.ask}\n`; compose[t.id] = box.value; fit(box); box.scrollIntoView({ block: "center" }); box.focus(); } return; }
+    if (b.id === "labCheck") return send("Check this trade against the script, step by step, with the time of each step. Then say which step is weakest on this trade.");
     if (b.id === "labStart") return send("Tell me the story of this trade as you see it on the chart, then ask me what you need to know.");
     if (b.dataset.moment) { // a moment of the story: the replay goes there
       const at = Number(b.dataset.moment);

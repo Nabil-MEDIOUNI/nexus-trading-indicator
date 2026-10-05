@@ -453,7 +453,38 @@ def _change(lab_dir, trade_id, fn, what):
 def update(lab_dir, trade_id, changes):
     if not isinstance(changes, dict) or not changes:
         raise StoreError("nothing to change")
-    return _change(lab_dir, trade_id, lambda t: _apply(t, changes), "updated")
+    old = get(lab_dir, trade_id).get("name") if "name" in changes else None
+    trade = _change(lab_dir, trade_id, lambda t: _apply(t, changes), "updated")
+    if "name" in changes:
+        _script_follows(lab_dir, old, trade.get("name"))
+    return trade
+
+
+def _script_follows(lab_dir, old, new):
+    """A setup renamed keeps its script (D69): when the last trade with the old name gets a new one, the old name's lines move
+    to the new name, unless that name has a script already."""
+    low = lambda x: (x or "").strip().lower()  # noqa: E731
+    if not low(old) or not low(new) or low(old) == low(new):
+        return
+    with _lock:
+        if any(
+            low(t.get("name")) == low(old) and not t.get("deletedAt")
+            for t in _read(lab_dir) or []
+        ):
+            return
+        items = _read_json(_ground_path(lab_dir), [])
+        if not isinstance(items, list) or any(
+            low(x.get("setup")) == low(new) for x in items
+        ):
+            return
+        if any(low(x.get("setup")) == low(old) for x in items):
+            _ground_write(
+                lab_dir,
+                [
+                    dict(x, setup=new.strip()) if low(x.get("setup")) == low(old) else x
+                    for x in items
+                ],
+            )
 
 
 def delete(lab_dir, trade_id):
@@ -510,10 +541,30 @@ def _ground_path(lab_dir):
     return os.path.join(lab_dir, "common-ground.json")
 
 
+KINDS = ("step", "valid", "invalid")
+
+
+def _whole(x):
+    """A kept sentence with every field: one from before the script (D69) is a step that must hold."""
+    return dict(
+        x,
+        kind=x.get("kind") if x.get("kind") in KINDS else "step",
+        must=x.get("must") is not False,
+        on=x.get("on") or "",
+    )
+
+
 def ground(lab_dir):
+    """What the trader and Claude agreed (D63), and each setup's script (D69). A sentence with no setup holds for every trade.
+    One with a setup's name is a line of that setup's script: kind "step" (in the file's order, must or nice to have, on: the
+    concept it rests on), "valid" (a case where the setup still counts) or "invalid" (what makes it not count)."""
     with _lock:
         got = _read_json(_ground_path(lab_dir), [])
-        return got if isinstance(got, list) else []
+        return (
+            [_whole(x) for x in got if isinstance(x, dict)]
+            if isinstance(got, list)
+            else []
+        )
 
 
 def _ground_write(lab_dir, items):
@@ -524,11 +575,18 @@ def _ground_write(lab_dir, items):
     replace_file(tmp, _ground_path(lab_dir))
 
 
-def ground_add(lab_dir, text, setup="", trade=None):
+def ground_add(lab_dir, text, setup="", trade=None, kind="step", must=True, on=""):
     text = _text(text if isinstance(text, str) else "", 400).strip()
     setup = _text(setup if isinstance(setup, str) else "", 120).strip()
+    kind = "step" if kind is None else kind
     if not text:
         raise StoreError("write what you two agree on")
+    if kind not in KINDS:
+        raise StoreError(
+            "a line of a script is a step, a case where it still counts, or one where it does not"
+        )
+    if kind != "step" and not setup:
+        raise StoreError("name the setup first: this belongs to a setup's script")
     with _lock:
         items = _read_json(_ground_path(lab_dir), [])
         if not any(
@@ -543,11 +601,52 @@ def ground_add(lab_dir, text, setup="", trade=None):
                     "setup": setup,
                     "trade": trade if isinstance(trade, str) else None,
                     "at": _now(),
+                    "kind": kind,
+                    "must": must is not False,
+                    "on": _text(on if isinstance(on, str) else "", 40).strip(),
                 }
             )
             if len(items) > 200:
                 raise StoreError("200 sentences are kept at most: remove one first")
             _ground_write(lab_dir, items)
+        return [_whole(x) for x in items]
+
+
+def ground_update(lab_dir, ground_id, changes):
+    """One line changed in place: its words, must or nice to have, what it rests on, or its place (move: -1 up, 1 down, among
+    the lines of the same setup and kind)."""
+    changes = changes if isinstance(changes, dict) else {}
+    with _lock:
+        items = [_whole(x) for x in _read_json(_ground_path(lab_dir), [])]
+        i = next((k for k, x in enumerate(items) if x.get("id") == ground_id), None)
+        if i is None:
+            raise StoreError("that sentence is not there any more")
+        x = items[i]
+        if "text" in changes:
+            text = _text(
+                changes["text"] if isinstance(changes["text"], str) else "", 400
+            ).strip()
+            if not text:
+                raise StoreError("a line needs words: remove it instead")
+            x["text"] = text
+        if "must" in changes:
+            x["must"] = changes["must"] is not False
+        if "on" in changes:
+            x["on"] = _text(
+                changes["on"] if isinstance(changes["on"], str) else "", 40
+            ).strip()
+        if changes.get("move") in (-1, 1):
+            same = [
+                k
+                for k, y in enumerate(items)
+                if (y.get("setup") or "").lower() == (x.get("setup") or "").lower()
+                and y["kind"] == x["kind"]
+            ]
+            at = same.index(i) + changes["move"]
+            if 0 <= at < len(same):
+                j = same[at]
+                items[i], items[j] = items[j], items[i]
+        _ground_write(lab_dir, items)
         return items
 
 
@@ -558,7 +657,7 @@ def ground_remove(lab_dir, ground_id):
         if len(left) == len(items):
             raise StoreError("that sentence is not there any more")
         _ground_write(lab_dir, left)
-        return left
+        return [_whole(x) for x in left]
 
 
 def purge(lab_dir, trade_id):
