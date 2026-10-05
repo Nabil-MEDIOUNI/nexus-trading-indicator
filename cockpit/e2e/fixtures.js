@@ -43,7 +43,9 @@ async function startServer(env) {
   const stop = async () => {
     if (process.platform === "win32") spawnSync("taskkill", ["/pid", String(proc.pid), "/T", "/F"], { stdio: "ignore" });
     else proc.kill();
-    fs.rmSync(dir, { recursive: true, force: true, maxRetries: 5, retryDelay: 200 }); // Windows releases the files a moment after the process ends
+    // Windows releases the files a moment after the process ends; a folder it still holds is left in the temp folder (a test
+    // never fails on its own clean-up: 2026-10-05, EPERM once in a full run)
+    try { fs.rmSync(dir, { recursive: true, force: true, maxRetries: 10, retryDelay: 300 }); } catch (e) { if (e.code !== "EPERM" && e.code !== "EBUSY") throw e; }
   };
   return { url, dir, stop };
 }
