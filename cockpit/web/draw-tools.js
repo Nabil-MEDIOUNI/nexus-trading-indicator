@@ -100,12 +100,20 @@ const DrawTools = (function () {
       redraw(); paintMenu();
     }
 
+    // Ctrl (or Cmd) held: the magnet is off while it is down. Read from every pointer event, and from the key itself so the
+    // snap mark goes and comes back without moving the pointer.
+    let ctrl = false;
+    const held = (e) => { const now = !!(e.ctrlKey || e.metaKey); if (now !== ctrl) { ctrl = now; if (ctrl && snap) snap = null; redrawSoon(); } };
+    const redrawSoon = () => { if (prim && prim.p) prim.p.requestUpdate(); };
+    for (const type of ["keydown", "keyup"]) window.addEventListener(type, held);
+    window.addEventListener("blur", () => { ctrl = false; });
+    for (const type of ["pointerdown", "pointermove"]) el.addEventListener(type, held, true);
     // ---- coordinates: pixel <-> time / price, with the weak magnet
     const px = (pt) => ({ x: nc.xOf(pt.t), y: nc.series.priceToCoordinate(pt.p) });
     function pointAt(x, y, useMagnet) {
       let t = nc.timeOf(x), p = nc.series.coordinateToPrice(y);
       if (t == null || p == null) return null;
-      if (useMagnet && magnet) {
+      if (useMagnet && magnet && !ctrl) { // Ctrl held: the magnet lets go, like TradingView
         const b = nc.barAt(t + nc.tfMs() / 2);
         // only the candle that holds the pointer's time: after the last candle there is none (2026-10-04: barAt gave the last
         // candle there, and a position's right edge, grabbed at its entry, snapped back onto it: the position shrank)

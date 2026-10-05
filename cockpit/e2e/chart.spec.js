@@ -380,6 +380,20 @@ test.describe("the drawing tools", () => {
     expect(await place(4)).toBe(b.high); // 4 px away: snapped
     const far = await place(60);
     expect(far).not.toBe(b.high); // 60 px away: left alone
+    // Ctrl held: the magnet lets go while it is down, like TradingView (the trader, 2026-10-05), and holds again after
+    await page.keyboard.down("Control");
+    const held = await place(4);
+    await page.keyboard.up("Control");
+    expect(held).not.toBe(b.high);
+    expect(Math.abs(held - b.high)).toBeLessThan(Math.abs(far - b.high)); // where the pointer was, 4 px from the high
+    expect(await place(4)).toBe(b.high); // released: it snaps again
+    // and a point dragged with Ctrl held goes where the pointer goes
+    const line = await page.evaluate(() => { const c = ChartView.chart, d = ChartView.tools.list[ChartView.tools.list.length - 1], r = document.getElementById("cvChart").getBoundingClientRect(); return { x: r.left + c.xOf(d.points[0].t) + 40, y: r.top + c.series.priceToCoordinate(d.points[0].p) }; });
+    await page.keyboard.down("Control");
+    await page.mouse.move(line.x, line.y); await page.mouse.down(); await page.mouse.move(line.x, line.y + 5, { steps: 3 }); await page.mouse.up();
+    await page.keyboard.up("Control");
+    const dragged = await page.evaluate(() => ChartView.tools.list[ChartView.tools.list.length - 1].points[0].p);
+    expect(dragged).not.toBe(b.high);
     await page.locator('#dtBar [data-act="magnet"]').click();
     const off = await place(4);
     expect(off).not.toBe(b.high); // magnet off
