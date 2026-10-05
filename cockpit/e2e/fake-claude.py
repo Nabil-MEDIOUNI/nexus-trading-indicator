@@ -24,8 +24,19 @@ print(
     + ", effort "
     + args[args.index("--effort") + 1]
 )
-print("first answer" if "What I see:" in prompt else "a follow-up")
+print("first answer" if "THIS IS THE FIRST ANSWER" in prompt else "a follow-up")
 print("chart seen" if '"nexusTable"' in prompt else "no chart")
 print("my line seen" if "horzray" in prompt else "no line")
 print("old words seen" if "OLD WORDS" in prompt else "old words gone")
+print(
+    "picture seen" if "eyes-" in prompt and "--allowedTools" in args else "no picture"
+)
+print("DO: show | the entry | 0.0968 | ")
+print("DO: goto | 05:00 | where it turned")
+print("DO: try | 0.0950 |  | a wider stop")
+print("DO: why | The sweep took the low and the 15m turned")
+print("DO: remember | A tap of a session low to the tick counts as a sweep")
+print("REPLY: A tap is enough; It needs a wick through")
+print("CHECK: yes | Entry after the turn")
+print("CHECK: no | Stop beyond the sweep")
 print("Quick answers: clean sweep; 1H with the trade")

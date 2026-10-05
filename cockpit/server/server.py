@@ -46,6 +46,7 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 import candle_store
 import kraken_history
 import lab_claude
+import lab_eyes
 import lab_result
 import lab_store
 import market_map
@@ -358,8 +359,9 @@ CLAUDE_EFFORT = (
 )
 
 
-def ask_claude(prompt):
-    """One answer from the local Claude (Claude Code's print mode). Returns the text, or raises HttpError."""
+def ask_claude(prompt, look_in=None):
+    """One answer from the local Claude (Claude Code's print mode). Returns the text, or raises HttpError. look_in: a folder
+    with the picture of the chart the prompt names; Claude may read files there (and nothing else)."""
     try:
         r = subprocess.run(
             (
@@ -377,13 +379,14 @@ def ask_claude(prompt):
                 CLAUDE_EFFORT,
                 "--output-format",
                 "text",
-            ],
+            ]
+            + (["--allowedTools", "Read"] if look_in else []),
             input=prompt,
             capture_output=True,
             text=True,
             encoding="utf-8",
             timeout=300,
-            cwd=LAB_DIR,
+            cwd=look_in or LAB_DIR,
         )
     except (OSError, subprocess.SubprocessError) as e:
         raise HttpError(
@@ -596,6 +599,55 @@ def trade_story(trade):
     return st
 
 
+def trade_surroundings(trade):
+    """Everything around the trade for Claude (lab_eyes.surroundings): 1m candles from 30 hours before the entry to 2 days
+    after it, and the 5m, 15m and 1h candles before it."""
+    if not has_history():
+        return (
+            None  # a test server, or no history yet: Claude works from the chart alone
+        )
+    at = int(trade["entryTime"])
+    get = lambda tf, frm, to: (  # noqa: E731
+        lambda got: got.get("candles", []) if isinstance(got, dict) else got
+    )(candles().get(trade["coin"], tf, frm, to, with_forming=False))
+    try:
+        end = min(at + 48 * 3600000, int(time.time() * 1000))
+        m1 = get("1m", at - 30 * 3600000, end)
+        by = {
+            tf: get(tf, at - n * candle_store.TF_MS[tf], at)
+            for tf, n in (("5m", 60), ("15m", 60), ("1h", 48))
+        }
+    except Exception as e:  # noqa: BLE001 (no candles: Claude works from the chart alone)
+        log.warning("no surroundings for %s: %s", trade.get("id"), e)
+        return None
+    if len(m1) < 3:
+        return None
+    return lab_eyes.surroundings(trade, trade.get("entryChart"), m1, by)
+
+
+EYES_DIR = os.path.join(LAB_DIR, "eyes")
+
+
+def save_picture(trade_id, picture):
+    """The chart as the trader sees it, sent with the message as a PNG data address: kept as one file a trade (the newest),
+    for Claude to look at. Returns its file name."""
+    if not isinstance(picture, str) or not picture.startswith("data:image/png;base64,"):
+        raise HttpError(400, "bad_request", "The picture must be a PNG of the chart.")
+    try:
+        raw = base64.b64decode(picture.split(",", 1)[1], validate=True)
+    except (ValueError, TypeError):
+        raise HttpError(400, "bad_request", "The picture could not be read.") from None
+    if not raw.startswith(b"\x89PNG") or len(raw) > 6 * 1024 * 1024:
+        raise HttpError(
+            400, "bad_request", "The picture must be a PNG of at most 6 MB."
+        )
+    os.makedirs(EYES_DIR, exist_ok=True)
+    name = "eyes-" + re.sub(r"[^A-Za-z0-9]+", "_", str(trade_id))[:80] + ".png"
+    with open(os.path.join(EYES_DIR, name), "wb") as f:
+        f.write(raw)
+    return name
+
+
 def suggest(body, what):
     """Claude suggests three names for a trade's setup (D51), or three lines of why for its grade (D54), from the trade, the
     entry read, what the price did before the entry, the conversation and the names in use."""
@@ -629,6 +681,7 @@ def ask_about_trade(body):
         raise HttpError(400, "bad_request", "Send the trade's id.")
     message = body.get("message")
     chart = body.get("chart")
+    picture = body.get("picture")
     if message is not None and (not isinstance(message, str) or len(message) > 8000):
         raise HttpError(
             400, "bad_request", "The message is longer than 8000 characters."
@@ -648,17 +701,49 @@ def ask_about_trade(body):
     if not any(m["from"] == "trader" for m in dialog):
         raise HttpError(400, "bad_request", "Write what you see first.")
     first = not any(m["from"] == "claude" for m in dialog)
-    reply = ask_claude(lab_claude.prompt(trade, chart, first, trade_story(trade)))
+    name = save_picture(trade["id"], picture) if picture else None
+    reply = ask_claude(
+        lab_claude.prompt(
+            trade,
+            chart,
+            first,
+            trade_story(trade),
+            around=trade_surroundings(trade),
+            picture=name,
+            ground=lab_store.ground(LAB_DIR),
+        ),
+        look_in=EYES_DIR if name else None,
+    )
+    got = lab_claude.parse_reply(reply, int(trade["entryTime"]))
     answer = {
         "id": f"c{int(time.time() * 1000)}",
         "from": "claude",
-        "text": reply,
+        "text": got["text"] or reply,
         "at": int(time.time() * 1000),
     }
-    quick = lab_claude.quick_answers(reply)
-    if quick:
-        answer["quick"] = quick
+    for k in ("quick", "replies", "actions", "checks"):
+        if got[k]:
+            answer[k] = got[k]
     return lab_call(lab_store.update, trade["id"], {"dialog": dialog + [answer]})
+
+
+def ground_api(method, body, query):
+    """What the trader and Claude agreed: the list, one more sentence (a rule when it names a setup), one removed."""
+    if method == "GET":
+        return {"ground": lab_store.ground(LAB_DIR)}
+    if method == "DELETE":
+        return {
+            "ground": lab_call(lab_store.ground_remove, (query.get("id") or [""])[0])
+        }
+    body = body if isinstance(body, dict) else {}
+    return {
+        "ground": lab_call(
+            lab_store.ground_add,
+            body.get("text"),
+            body.get("setup") or "",
+            body.get("trade"),
+        )
+    }
 
 
 EDITABLE_TEXT = [
@@ -1097,6 +1182,8 @@ class AppHandler(BaseHTTPRequestHandler):
             self._json(200, {"entries": entries})
         elif parsed.path == "/api/lab/trades":
             self._json(200, {"trades": lab_trades()})
+        elif parsed.path == "/api/lab/ground":
+            self._json(200, ground_api("GET", None, {}))
         elif parsed.path == "/api/tradingview/drawings":
             self._json(200, {"drawings": load_tv_drawings()})
         elif parsed.path == "/api/dev/reload":
@@ -1156,6 +1243,8 @@ class AppHandler(BaseHTTPRequestHandler):
             self._json(
                 200, {"trade": lab_call(lab_store.create, self.read_json_body())}
             )
+        elif parsed.path == "/api/lab/ground":
+            self._json(200, ground_api("POST", self.read_json_body(), {}))
         elif parsed.path == "/api/lab/trades/read":
             self._json(200, read_trade(self.read_json_body()))
         elif parsed.path == "/api/lab/trades/lock":
@@ -1201,6 +1290,10 @@ class AppHandler(BaseHTTPRequestHandler):
             q = urllib.parse.parse_qs(parsed.query)
             self._json(
                 200, {"trade": lab_call(lab_store.delete, (q.get("id") or [""])[0])}
+            )
+        elif parsed.path == "/api/lab/ground":
+            self._json(
+                200, ground_api("DELETE", None, urllib.parse.parse_qs(parsed.query))
             )
         else:
             self._json(404, {"error": "not found", "code": "not_found"})

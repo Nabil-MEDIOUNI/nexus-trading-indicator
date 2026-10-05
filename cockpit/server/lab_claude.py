@@ -534,9 +534,57 @@ THE CONVERSATION:
 {talk}"""
 
 
-def prompt(trade, chart_now, first, story_=None):
-    """The prompt for one answer. first: the first answer reviews the trade objectively and suggests how to review it; later
-    answers are a conversation that checks the trader's words against the chart. story_: what the price did before the entry."""
+VOICE = """HOW TO ANSWER
+You are at the chart with the trader. They know this trade: never describe it back to them.
+- At most 70 words, plain words, no em dashes, no tables, no headings, no lists.
+- Say things by their names (the Asia high, the 5m change of character, the 0.5 of the leg) and by Berlin clock times, as
+  the trader does. At most one price in the whole answer, and only when the price is the point. No ATR, no percentages.
+- The trader's words for things are theirs: learn them, never correct their vocabulary. What you two agreed (below) holds.
+- When the chart agrees with the trader, say so in a few words and build on it. When it does not, say once what you see and
+  where, by name and time.
+- End with ONE thing: the question that moves this review on, or one thing to try. Never both, never a list of questions.
+
+After the answer, on lines of their own, offer up to three things the trader can click, only ones that help right now:
+DO: show | <label> | <price> | <Berlin HH:MM, or empty>      marks that level (from that moment) on the chart
+DO: goto | <Berlin HH:MM> | <label>                            moves the replay to that moment
+DO: try | <stop price> | <target price, or empty> | <label>    draws that position beside the trader's, to compare how it did
+DO: why | <one line in the trader's own words, to use as the why of the grade>
+DO: name | <a name for this setup>
+DO: remember | <one sentence you two now agree on, in the trader's words, true for every later trade>
+DO: rule | <one rule of this setup, as the trader states it>   (only when the setup has a name)
+If this setup has rules (below), check this trade against each of them, one line each, nothing else on the line:
+CHECK: yes | <the rule>      or      CHECK: no | <the rule>      or      CHECK: unsure | <the rule>
+When your closing question has two or three likely answers, offer them, so the trader can answer with one click:
+REPLY: <an answer in the trader's voice>; <another>
+And if short labels for THIS TRADE fit (what was right or wrong about it, never answers to your question):
+Quick answers: <label>; <label>"""
+
+
+def _agreed(trade, ground):
+    """What the trader and Claude agreed, for the prompt: the sentences that hold for every trade, and the rules of this
+    trade's setup (by its name)."""
+    ground = ground or []
+    name = (trade.get("name") or "").strip()
+    general = [g["text"] for g in ground if not (g.get("setup") or "").strip()][-40:]
+    rules = [
+        g["text"]
+        for g in ground
+        if name and (g.get("setup") or "").strip().lower() == name.lower()
+    ][-20:]
+    lines = lambda xs: "\n".join("- " + x for x in xs) or "(nothing yet)"  # noqa: E731
+    return f"""WHAT YOU TWO AGREED (the trader taught you these; they hold for every trade)
+{lines(general)}
+
+THE RULES OF THIS SETUP ({name or "it has no name yet"})
+{lines(rules)}"""
+
+
+def prompt(
+    trade, chart_now, first, story_=None, around=None, picture=None, ground=None
+):
+    """The prompt for one answer (D63). around: lab_eyes.surroundings, the sessions, the names of every level, each timeframe
+    and how the trade went, in Berlin time. picture: the file name of the chart as the trader sees it now, which Claude looks
+    at. ground: what the two agreed and the rules of the trade's setup. first: the first answer of this conversation."""
     head = _head(trade)
     read = entry_read(trade, trade.get("entryChart"))
     history = (
@@ -549,41 +597,131 @@ def prompt(trade, chart_now, first, story_=None):
     now = compact_chart(chart_now)
     at_entry = compact_chart(trade.get("entryChart"))
     dump = lambda x: json.dumps(x, separators=(",", ":"))  # noqa: E731
-    how = (
-        """Answer for the trader in plain English, at most 200 words, no em dashes, no tables, with these short parts:
-What I see: the facts of this entry (the stop, the target, what is in the way, the timeframes) that matter, objectively.
-How to review it: two or three questions the trader should answer on the chart to decide.
-Quick answers: three to five short labels (two to five words each) for this trade, separated by semicolons."""
-        if first
-        else """This is a conversation. Answer what the trader just said or asked, plain English, at most 160 words, no em dashes, no
-tables. Check every claim against the chart at the entry (and the chart now, if given): when the trader is right say so; when
-the chart says otherwise, correct them with the numbers. Suggest the next thing to look at when it helps. If new short labels
-fit, end with one line "Quick answers:" and up to three labels separated by semicolons."""
+    eyes = (
+        f"""THE CHART AS THE TRADER SEES IT NOW is the picture {picture} in this folder. Look at it first, with the Read tool: the
+candles, the Nexus session boxes and levels, the trader's own lines and the position. What you see there is what the trader is
+talking about."""
+        if picture
+        else "(no picture this time)"
     )
-    return f"""You are the research partner of a day trader in the Nexus Cockpit's Lab. Together you review trades, one at a time,
-to find what makes an A+ or A setup and to build the edge from those observations. Be objective and precise.
+    start = (
+        """THIS IS THE FIRST ANSWER of this review. In two short sentences say what stands out on this chart: what is best about
+this trade and what is weakest. Then ask the one question that matters most."""
+        if first
+        else "Answer what the trader just said or asked."
+    )
+    return f"""You are the trading partner of a day trader in the Nexus Cockpit's Review. Together you go through trades one at a
+time to find what makes an A+ or A setup, and you learn how this trader sees the chart so the two of you share one language.
 
-{RULES}
+{eyes}
+
+{_agreed(trade, ground)}
 
 THE TRADE
 {dump(head)}
 
-THE ENTRY READ (worked out from the chart at the entry; prices, no judgement)
+AROUND THE TRADE (worked out from the candles, exact; every clock time is Berlin time: the sessions with their highs and lows,
+every name each price carries, what each timeframe last did at those levels, and how the trade went after its entry. The part
+after the entry is hindsight: use it to teach, never to judge the entry.)
+{dump(around) if around else "(no candles)"}
+
+THE ENTRY READ (where the entry, the stop and the target sit against the chart at the entry)
 {dump(read)}
 
 {STORY_NOTE}
 {dump(story_) if story_ else "(no candles)"}
 
-THE CHART AT THE ENTRY (Nexus and the other indicators; times UTC; nothing after the entry)
+THE CHART AT THE ENTRY (Nexus and the other indicators as data; times here are UTC; nothing after the entry)
 {dump(at_entry) if at_entry else "(not stored yet)"}
 
-THE CHART NOW (the trader's replay moment and drawings, when different from the entry)
+THE CHART NOW (the trader's replay moment and drawings as data, when different from the entry; times UTC)
 {dump(now) if now and (not at_entry or now.get("moment") != at_entry.get("moment") or now.get("drawings") != at_entry.get("drawings")) else "(the same as at the entry)"}
+
+HOW THE RULES' SETUPS ARE FOUND (for a setup the rules found; the trader's own trades follow the trader's rules above)
+{RULES}
 
 THE CONVERSATION SO FAR (as the trader left it: messages they deleted or edited are gone or changed)
 {history}
 
-{how}"""
+{VOICE}
+
+{start}"""
+
+
+def _price(x):
+    try:
+        v = float(str(x).replace(",", "").strip())
+        return v if v > 0 and v == v and v != float("inf") else None
+    except ValueError:
+        return None
+
+
+def parse_reply(text, entry_ms):
+    """Claude's answer told apart: its words for the trader, the short labels, what it offers to do (each a thing the trader
+    can click) and the check of the setup's rules. A line Claude wrote wrongly is dropped, never shown."""
+    import lab_eyes
+
+    words, actions, checks, quick, replies = [], [], [], [], []
+    for raw in (text or "").splitlines():
+        line = raw.strip().strip("*").strip()
+        low = line.lower()
+        if low.startswith("quick answers:"):
+            quick = [
+                x.strip(" .*")
+                for x in line.split(":", 1)[1].split(";")
+                if x.strip(" .*")
+            ][:6]
+        elif low.startswith("reply:"):
+            replies = [
+                x.strip(" .*")
+                for x in line.split(":", 1)[1].split(";")
+                if x.strip(" .*")
+            ][:4]
+        elif low.startswith("check:"):
+            parts = [x.strip() for x in line.split(":", 1)[1].split("|")]
+            if (
+                len(parts) >= 2
+                and parts[0].lower() in ("yes", "no", "unsure")
+                and parts[1]
+            ):
+                checks.append({"ok": parts[0].lower(), "rule": parts[1][:200]})
+        elif low.startswith("do:"):
+            parts = [x.strip() for x in line.split(":", 1)[1].split("|")]
+            kind, a = parts[0].lower(), parts[1:] + ["", "", ""]
+            if kind == "show":
+                price, at = _price(a[1]), lab_eyes.moment_of(a[2], entry_ms)
+                if a[0] and (price is not None or at is not None):
+                    actions.append(
+                        {"do": "show", "label": a[0][:80], "price": price, "time": at}
+                    )
+            elif kind == "goto":
+                at = lab_eyes.moment_of(a[0], entry_ms)
+                if at is not None:
+                    actions.append(
+                        {"do": "goto", "label": (a[1] or a[0])[:80], "time": at}
+                    )
+            elif kind == "try":
+                stop = _price(a[0])
+                if stop is not None:
+                    actions.append(
+                        {
+                            "do": "try",
+                            "label": (a[2] or "another stop")[:80],
+                            "stop": stop,
+                            "target": _price(a[1]),
+                        }
+                    )
+            elif kind in ("why", "name", "remember", "rule") and a[0]:
+                actions.append({"do": kind, "text": a[0][:400]})
+        else:
+            words.append(raw.rstrip())
+    return {
+        "text": "\n".join(words).strip(),
+        "quick": quick,
+        "replies": [x[:200] for x in replies],
+        "actions": actions[:6],
+        "checks": checks[:12],
+    }
 
 
 def quick_answers(text):

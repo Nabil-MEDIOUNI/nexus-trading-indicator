@@ -182,11 +182,23 @@ if __name__ == "__main__":
 FAKE = """import sys
 prompt = sys.stdin.read()
 args = " ".join(sys.argv)
-first = "What I see:" in prompt and "How to review it:" in prompt
+first = "THIS IS THE FIRST ANSWER" in prompt
 print("model " + sys.argv[sys.argv.index("--model") + 1] + " effort " + sys.argv[sys.argv.index("--effort") + 1])
 print("first" if first else "follow-up")
 print("deleted words seen" if "DELETE ME" in prompt else "deleted words gone")
 print("entry read seen" if "nearestBeyondStop" in prompt else "no entry read")
+print("picture seen" if "eyes-" in prompt and "--allowedTools" in args else "no picture")
+print("agreed seen" if "A tap of a session high to the tick counts as a sweep" in prompt else "nothing agreed")
+print("berlin seen" if '"clock":"Berlin time' in prompt else "no clock")
+print("DO: show | the Asia high | 52.9 | 09:25")
+print("DO: goto | 09:25 | the tap")
+print("DO: try | 48.5 | 54 | stop under the low")
+print("DO: why | The Asia low went and the 5m turned")
+print("DO: remember | A tap of a session high to the tick counts as a sweep")
+print("DO: rule | Entry at the 0.5 of the 5m leg")
+print("DO: dance | nothing")
+print("CHECK: yes | Entry at the 0.5 of the 5m leg")
+print("CHECK: no | Stop beyond the sweep")
 print("Quick answers: stop inside liquidity; 1H against")
 """
 
@@ -234,6 +246,30 @@ class Conversation(base.ServerCase):
         self.assertIn("first", reply)
         self.assertIn("entry read seen", reply)
         self.assertEqual(d[1]["quick"], ["stop inside liquidity", "1H against"])
+        # what Claude can do is taken out of its words and kept as things the trader can click (D63): a level or a moment to
+        # show, a position to try, a why, something to remember, a rule of the setup; an unknown one is dropped
+        self.assertNotIn("DO:", reply)
+        self.assertNotIn("CHECK:", reply)
+        self.assertNotIn("Quick answers:", reply)
+        acts = d[1]["actions"]
+        self.assertEqual(
+            [a["do"] for a in acts], ["show", "goto", "try", "why", "remember", "rule"]
+        )
+        self.assertEqual((acts[0]["label"], acts[0]["price"]), ("the Asia high", 52.9))
+        self.assertIsInstance(acts[0]["time"], int)
+        self.assertEqual(
+            (acts[2]["stop"], acts[2]["target"], acts[2]["label"]),
+            (48.5, 54.0, "stop under the low"),
+        )
+        self.assertEqual(
+            d[1]["checks"],
+            [
+                {"ok": "yes", "rule": "Entry at the 0.5 of the 5m leg"},
+                {"ok": "no", "rule": "Stop beyond the sweep"},
+            ],
+        )
+        self.assertIn("nothing agreed", reply)
+        self.assertIn("no picture", reply)
         # the trader edits their message: Claude reads the edited conversation
         d[0] = dict(d[0], text="the sweep took the Asia low", edited=True)
         self.api.call(
@@ -241,9 +277,46 @@ class Conversation(base.ServerCase):
             "/api/lab/trades/update",
             {"id": self.trade["id"], "changes": {"dialog": d}},
         )
-        reply = self.ask(message="and the 1H?")[1]["trade"]["dialog"][-1]["text"]
+        # what the two agreed is kept and given to Claude with every trade from then on; a rule belongs to the setup's name
+        self.assertEqual(self.api.call("GET", "/api/lab/ground")[1]["ground"], [])
+        g = self.api.call(
+            "POST",
+            "/api/lab/ground",
+            {
+                "text": "A tap of a session high to the tick counts as a sweep",
+                "trade": self.trade["id"],
+            },
+        )[1]["ground"]
+        self.assertEqual((len(g), g[0]["setup"]), (1, ""))
+        self.assertEqual(
+            self.api.call(
+                "POST",
+                "/api/lab/ground",
+                {
+                    "text": "Entry at the 0.5 of the 5m leg",
+                    "setup": "London Asia sweep",
+                },
+            )[1]["ground"][1]["setup"],
+            "London Asia sweep",
+        )
+        self.assertEqual(
+            self.api.call("POST", "/api/lab/ground", {"text": " "})[0], 400
+        )
+        # the picture of the chart as the trader sees it goes with the message (a PNG), and Claude is told to look at it
+        png = "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg=="
+        reply = self.ask(message="and the 1H?", picture=png)[1]["trade"]["dialog"][-1][
+            "text"
+        ]
         self.assertIn("follow-up", reply)
         self.assertIn("deleted words gone", reply)
+        self.assertIn("agreed seen", reply)
+        self.assertIn("picture seen", reply)
+        self.assertEqual(
+            self.ask(message="x", picture="data:text/html;base64,AAAA")[0], 400
+        )  # only a picture
+        gid = g[0]["id"]
+        left = self.api.call("DELETE", "/api/lab/ground?id=" + gid)[1]["ground"]
+        self.assertEqual([x["text"] for x in left], ["Entry at the 0.5 of the 5m leg"])
 
     def test_phrasing_works_on_any_text_of_a_trade_and_saves_nothing(self):
         before = self.api.call("GET", "/api/lab/trades")[1]["trades"]
@@ -566,6 +639,119 @@ class Story(unittest.TestCase):
                 for f in lab_claude.facts(lab_claude.entry_read(trade, chart), None)
             ],
             ["entry", "stop", "target"],
+        )
+
+
+class Voice(unittest.TestCase):
+    """2026-10-05, the trader on Claude's review of the SOL sell: "the way it talks about price with numbers, this is all non
+    human review friendly ... less text, more tools, drawing, faster call to action"."""
+
+    def test_the_prompt_gives_claude_the_surroundings_what_was_agreed_the_picture_and_how_to_talk(
+        self,
+    ):
+        import lab_claude
+
+        trade = {
+            "id": "mine|1",
+            "coin": "SOL",
+            "tf": "5m",
+            "source": "mine",
+            "side": -1,
+            "entryTime": 1791099300000,
+            "entry": 121.105,
+            "stop": 121.266,
+            "target": 120.864,
+            "name": "London Asia sweep",
+            "grade": "A+",
+            "dialog": [{"from": "trader", "text": "london swept asia high at 9:25"}],
+        }
+        around = {
+            "clock": "Berlin time (UTC+2 on this day)",
+            "sessions": [{"name": "Asia", "high": 121.27, "highAt": "05:40"}],
+        }
+        ground = [
+            {
+                "text": "A tap of a session high to the tick counts as a sweep",
+                "setup": "",
+            },
+            {"text": "Entry at the 0.5 of the 5m leg", "setup": "London Asia sweep"},
+            {"text": "Only in New York", "setup": "Another setup"},
+        ]
+        p = lab_claude.prompt(
+            trade,
+            None,
+            True,
+            None,
+            around=around,
+            picture="eyes-mine_1.png",
+            ground=ground,
+        )
+        self.assertIn("THIS IS THE FIRST ANSWER", p)
+        self.assertIn('"highAt":"05:40"', p)
+        self.assertIn("eyes-mine_1.png", p)
+        self.assertIn("- A tap of a session high to the tick counts as a sweep", p)
+        self.assertIn("THE RULES OF THIS SETUP (London Asia sweep)", p)
+        self.assertIn("- Entry at the 0.5 of the 5m leg", p)
+        self.assertNotIn("Only in New York", p)  # another setup's rule
+        self.assertIn("At most 70 words", p)
+        self.assertIn("Berlin clock times", p)
+        self.assertIn("CHECK: yes | <the rule>", p)
+        later = lab_claude.prompt(trade, None, False, None, around=around)
+        self.assertNotIn("THIS IS THE FIRST ANSWER", later)
+        self.assertIn("(no picture this time)", later)
+        self.assertIn("(nothing yet)", later)
+
+    def test_claudes_words_and_what_it_offers_to_do_are_told_apart(self):
+        import lab_claude
+
+        at = 1791099300000  # Sun 4 Oct 2026 09:35 Berlin
+        got = lab_claude.parse_reply(
+            "Yes, London tapped the Asia high and turned.\n\nDO: show | the Asia high | 121.27 | 05:40\nDO: goto | 9:25 | the tap\n**DO: remember | A tap to the tick counts as a sweep**\nDO: try | 121.3 |  | stop above the Asia high\nDO: name | x\nDO: show | no price here |  | \nCHECK: unsure | Stop beyond the sweep\nREPLY: A tag is enough; It needs a wick through\nQuick answers: clean tap; tight stop",
+            at,
+        )
+        self.assertEqual(got["text"], "Yes, London tapped the Asia high and turned.")
+        self.assertEqual(got["quick"], ["clean tap", "tight stop"])
+        self.assertEqual(
+            got["replies"], ["A tag is enough", "It needs a wick through"]
+        )  # answers to its question, one click each
+        self.assertEqual(
+            [a["do"] for a in got["actions"]],
+            ["show", "goto", "remember", "try", "name"],
+        )  # a show with nothing to show is dropped
+        self.assertEqual(
+            got["actions"][0],
+            {
+                "do": "show",
+                "label": "the Asia high",
+                "price": 121.27,
+                "time": at - 235 * 60000,
+            },
+        )
+        self.assertEqual(
+            got["actions"][1],
+            {"do": "goto", "label": "the tap", "time": at - 10 * 60000},
+        )
+        self.assertEqual(
+            got["actions"][3],
+            {
+                "do": "try",
+                "label": "stop above the Asia high",
+                "stop": 121.3,
+                "target": None,
+            },
+        )
+        self.assertEqual(
+            got["checks"], [{"ok": "unsure", "rule": "Stop beyond the sweep"}]
+        )
+        self.assertEqual(
+            lab_claude.parse_reply("Just words.", at),
+            {
+                "text": "Just words.",
+                "quick": [],
+                "replies": [],
+                "actions": [],
+                "checks": [],
+            },
         )
 
 

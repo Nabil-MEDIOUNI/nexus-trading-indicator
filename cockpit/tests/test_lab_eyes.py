@@ -1,0 +1,297 @@
+"""What Claude is given to see a trade as the trader does (cockpit/server/lab_eyes.py, docs/cockpit.md D63): Berlin time, the
+sessions with their highs and lows, every name a price carries, what each timeframe did at those levels, and how the trade
+went. The model is the trader's SOL sell of 2026-10-04: Claude had no Asia high (it had the same price as "P4HH"), spoke UTC
+where the trader thinks in Berlin time, and knew nothing of the trade after its entry.
+Run with: npm run test:server"""
+
+import calendar
+import unittest
+
+import test_server as base  # noqa: F401 - imported first so no test ever touches the real cockpit/data
+
+import lab_eyes as E
+
+MIN = 60000
+
+
+def utc(*a):
+    return calendar.timegm(a + (0,) * (6 - len(a))) * 1000
+
+
+def flat(frm, to, price):
+    """Quiet 1m candles at one price, [t, o, h, l, c, v]."""
+    return [[t, price, price, price, price, 1] for t in range(frm, to, MIN)]
+
+
+def with_bar(rows, t, o, h, low, c):
+    return [[t, o, h, low, c, 5] if r[0] == t else r for r in rows]
+
+
+class Clock(unittest.TestCase):
+    def test_berlin_time_summer_and_winter_and_the_days_the_clock_changes(self):
+        self.assertEqual(
+            E.berlin(utc(2026, 10, 4, 7, 25)), "Sun 4 Oct 09:25"
+        )  # summer time, UTC+2
+        self.assertEqual(
+            E.berlin(utc(2026, 12, 1, 7, 25)), "Tue 1 Dec 08:25"
+        )  # winter time, UTC+1
+        self.assertEqual(
+            E.berlin(utc(2026, 10, 25, 0, 59), day=False), "02:59"
+        )  # the last summer minute
+        self.assertEqual(
+            E.berlin(utc(2026, 10, 25, 1, 0), day=False), "02:00"
+        )  # the clock goes back
+        self.assertEqual(
+            E.berlin(utc(2026, 3, 29, 1, 0), day=False), "03:00"
+        )  # and forward in March
+        self.assertEqual(E.berlin_offset_hours(utc(2026, 10, 4)), 2)
+
+    def test_a_berlin_clock_time_claude_names_is_a_moment_near_the_entry(self):
+        entry = utc(2026, 10, 4, 7, 35)
+        self.assertEqual(E.moment_of("09:25", entry), utc(2026, 10, 4, 7, 25))
+        self.assertEqual(E.moment_of("5:40", entry), utc(2026, 10, 4, 3, 40))
+        self.assertEqual(
+            E.moment_of("23:50", entry), utc(2026, 10, 3, 21, 50)
+        )  # the evening before, not 14 hours ahead
+        self.assertIsNone(E.moment_of("25:00", entry))
+        self.assertIsNone(E.moment_of("soon", entry))
+
+
+class Sessions(unittest.TestCase):
+    def setUp(self):
+        # 2026-10-04: New York is UTC-4. Asia 20:00 to 24:00 New York = 00:00 to 04:00 UTC = 02:00 to 06:00 Berlin;
+        # London 02:00 to 05:00 New York = 06:00 to 09:00 UTC = 08:00 to 11:00 Berlin
+        rows = flat(utc(2026, 10, 3, 20), utc(2026, 10, 4, 9), 120.8)
+        rows = with_bar(
+            rows, utc(2026, 10, 4, 0, 0), 120.0, 120.1, 119.58, 120.0
+        )  # Asia's low, its first minute
+        rows = with_bar(
+            rows, utc(2026, 10, 4, 3, 40), 121.2, 121.27, 121.1, 121.2
+        )  # Asia's high
+        rows = with_bar(
+            rows, utc(2026, 10, 4, 6, 26), 120.7, 120.75, 120.66, 120.7
+        )  # London's low so far
+        rows = with_bar(
+            rows, utc(2026, 10, 4, 7, 25), 121.17, 121.27, 121.16, 121.19
+        )  # London taps Asia's high
+        self.rows, self.entry = rows, utc(2026, 10, 4, 7, 35)
+
+    def test_the_sessions_before_the_entry_with_their_highs_and_lows_in_berlin_time(
+        self,
+    ):
+        s = {x["name"]: x for x in E.sessions(self.rows, self.entry)}
+        self.assertEqual(
+            {
+                k: s["Asia"][k]
+                for k in (
+                    "day",
+                    "from",
+                    "to",
+                    "high",
+                    "highAt",
+                    "low",
+                    "lowAt",
+                    "running",
+                )
+            },
+            {
+                "day": "Sun 4 Oct",
+                "from": "02:00",
+                "to": "06:00",
+                "high": 121.27,
+                "highAt": "05:40",
+                "low": 119.58,
+                "lowAt": "02:00",
+                "running": False,
+            },
+        )
+        self.assertEqual(
+            (
+                s["London"]["high"],
+                s["London"]["highAt"],
+                s["London"]["low"],
+                s["London"]["lowAt"],
+                s["London"]["running"],
+            ),
+            (121.27, "09:25", 120.66, "08:26", True),
+        )
+        self.assertEqual(s["London"]["to"], "11:00")
+        # nothing after the entry is in it
+        late = with_bar(self.rows, utc(2026, 10, 4, 8, 0), 121.2, 125.0, 121.2, 121.3)
+        self.assertEqual(
+            {x["name"]: x for x in E.sessions(late, self.entry)}["London"]["high"],
+            121.27,
+        )
+
+    def test_one_price_carries_every_name_it_has(self):
+        chart = {
+            "levels": [
+                {"label": "P4HH", "price": 121.27},
+                {"label": "PDH", "price": 120.07},
+            ],
+            "srChannels": [{"name": "S/R (15min)", "top": 121.27, "bottom": 121.0}],
+            "drawings": [
+                {"tool": "fib", "points": [{"price": 121.27}, {"price": 120.94}]}
+            ],
+        }
+        names = E.level_names(chart, E.sessions(self.rows, self.entry))
+        top = next(x for x in names if x["price"] == 121.27)
+        self.assertEqual(
+            top["names"][:2], ["Asia high", "London high so far"]
+        )  # the sessions first: the trader's words
+        for n in ("previous 4H high (P4HH)", "S/R (15min) top", "your fib 1"):
+            self.assertIn(n, top["names"])
+        self.assertIn(
+            "previous day's high (PDH)",
+            next(x for x in names if x["price"] == 120.07)["names"],
+        )
+
+    def test_what_a_timeframe_did_at_the_levels_a_tap_to_the_tick_is_said_as_that(self):
+        names = E.level_names({}, E.sessions(self.rows, self.entry))
+        m5 = []  # 5m candles from the 1m ones
+        for k in range(0, len(self.rows) - 4, 5):
+            c = self.rows[k : k + 5]
+            m5.append(
+                [
+                    c[0][0],
+                    c[0][1],
+                    max(x[2] for x in c),
+                    min(x[3] for x in c),
+                    c[-1][4],
+                    5,
+                ]
+            )
+        got = E.at_levels([r for r in m5 if r[0] < self.entry], names, n=40)
+        tap = next(x for x in got if "Asia high" in x["level"])
+        self.assertEqual(
+            (tap["what"], tap["at"]),
+            ("touched it to the tick and turned down", "09:25"),
+        )
+        # a wick beyond that closes back is a sweep, with how far it went
+        swept = with_bar(
+            self.rows, utc(2026, 10, 4, 7, 25), 121.17, 121.33, 121.16, 121.19
+        )
+        got = E.at_levels([r for r in swept if r[0] < self.entry], names, n=40)
+        self.assertEqual(
+            next(x for x in got if "Asia high" in x["level"])["what"],
+            "wicked above it by 0.06 and closed back below (a sweep)",
+        )
+
+
+class Course(unittest.TestCase):
+    def test_how_the_trade_went_the_fill_the_worst_and_best_moment_the_exit_and_after(
+        self,
+    ):
+        # a sell at 121.105, stop 121.266, target 120.864, entry moment 09:35 Berlin
+        at = utc(2026, 10, 4, 7, 35)
+        rows = flat(at - 10 * MIN, at + 200 * MIN, 121.0)
+        rows = with_bar(
+            rows, at + MIN, 121.08, 121.11, 121.08, 121.1
+        )  # the first minute through the entry price: 09:36
+        rows = with_bar(
+            rows, at + 27 * MIN, 121.2, 121.23, 121.19, 121.2
+        )  # the worst moment, 10:02
+        rows = with_bar(
+            rows, at + 63 * MIN, 120.9, 120.9, 120.86, 120.87
+        )  # the target, 10:38
+        rows = with_bar(
+            rows, at + 80 * MIN, 120.7, 120.7, 120.62, 120.7
+        )  # it ran on after the exit
+        trade = {
+            "entryTime": at,
+            "side": -1,
+            "entry": 121.105,
+            "stop": 121.266,
+            "target": 120.864,
+            "source": "mine",
+        }
+        names = [
+            {"price": 121.0, "names": ["S/R (15min) bottom"]},
+            {"price": 121.27, "names": ["Asia high"]},
+        ]
+        c = E.course(trade, rows, names)
+        self.assertEqual(c["filled"], "09:36")
+        self.assertEqual(
+            (c["worst"]["at"], c["worst"]["R"], c["worst"]["fromTheStop"]),
+            ("10:02", -0.78, "0.22R"),
+        )
+        self.assertEqual(
+            (c["exit"]["what"], c["exit"]["at"], c["exit"]["afterMins"]),
+            ("target", "10:38", 62),
+        )
+        self.assertEqual(
+            c["touchedOnTheWay"][0], {"level": "S/R (15min) bottom", "at": "09:37"}
+        )
+        self.assertEqual(
+            c["afterTheExit"]["ranOn"],
+            "1.5R further in the trade's direction within the next hour",
+        )
+        # a rules setup is in at its entry moment
+        self.assertEqual(
+            E.course(dict(trade, source="rules"), rows, names)["filled"], "09:35"
+        )
+        # a position whose price never traded
+        self.assertEqual(
+            E.course(dict(trade, entry=130.0, stop=131.0, target=128.0), rows, names)[
+                "filled"
+            ],
+            "never",
+        )
+
+
+class Surroundings(unittest.TestCase):
+    def test_a_candle_still_forming_at_the_entry_is_not_read_it_holds_minutes_after_it(
+        self,
+    ):
+        at = utc(2026, 10, 4, 7, 35)
+        m1 = flat(at - 30 * 3600000, at + 3 * 3600000, 121.0)
+        m1 = with_bar(
+            m1, at + 20 * MIN, 121.0, 129.0, 121.0, 121.0
+        )  # a spike after the entry
+        h1 = [
+            [t, 121.0, 129.0 if t == utc(2026, 10, 4, 7) else 121.0, 121.0, 121.0, 60]
+            for t in range(at - 10 * 3600000 - 35 * MIN, at + 3600000, 3600000)
+        ]
+        trade = {
+            "entryTime": at,
+            "side": -1,
+            "entry": 121.0,
+            "stop": 121.3,
+            "target": 120.5,
+            "source": "mine",
+        }
+        s = E.surroundings(trade, {}, m1, {"1h": h1})
+        self.assertEqual(
+            s["timeframes"]["1h"]["lastCandle"]["closedAt"], "09:00"
+        )  # the 09:00 to 10:00 candle is not there
+        self.assertEqual(s["timeframes"]["1h"]["lastRange"]["high"], 121.0)
+        self.assertEqual(s["entry"], "Sun 4 Oct 09:35")
+        self.assertIn("Berlin time (UTC+2", s["clock"])
+        self.assertEqual(
+            s["theTradeAfterItsEntry"]["exit"]["what"], "stop"
+        )  # the trade's own course does read on
+
+    def test_a_level_with_a_session_name_is_never_crowded_out_by_the_traders_own_lines(
+        self,
+    ):
+        at = utc(2026, 10, 4, 7, 35)
+        rows = flat(at - 40 * MIN, at, 121.1)
+        rows = with_bar(
+            rows, at - 30 * MIN, 121.1, 121.27, 121.1, 121.15
+        )  # the tap of the Asia high, the oldest thing
+        names = [
+            {"price": 121.27, "names": ["Asia high", "previous 4H high (P4HH)"]}
+        ] + [
+            {"price": 121.1 + k * 0.001, "names": [f"your fib {k}"]}
+            for k in range(1, 9)
+        ]
+        for k in range(1, 9):  # eight of the trader's lines touched after it
+            rows = with_bar(
+                rows, at - (20 - k) * MIN, 121.1, 121.1 + k * 0.001, 121.1, 121.1
+            )
+        got = E.at_levels(rows, names)
+        self.assertIn("Asia high / previous 4H high (P4HH)", [x["level"] for x in got])
+
+
+if __name__ == "__main__":
+    unittest.main()

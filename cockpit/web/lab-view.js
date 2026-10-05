@@ -35,6 +35,7 @@ const LabView = (function () {
   const cachedReads = (() => { try { return JSON.parse(localStorage.getItem(READS_KEY) || "{}") || {}; } catch (e) { return {}; } })();
   function keepRead(id, got) { cachedReads[id] = got; try { localStorage.setItem(READS_KEY, JSON.stringify(cachedReads)); } catch (e) { /* storage blocked or full: the read is asked again */ } }
   const showRest = () => { const r = $("labRest"); if (r) r.classList.remove("lab-pending"); };
+  let ground = []; // what the trader and Claude agreed, kept for every trade; a rule names its setup (/api/lab/ground, D63)
   let naming = null; // the names Claude suggested for the open trade, or "asking"
   let whying = null; // the lines of why Claude suggested for the open trade's grade, or "asking" (D54)
   const filter = { source: "all", state: "" };
@@ -115,7 +116,7 @@ const LabView = (function () {
         `<div class="lab-msg-acts"><button type="button" class="btn primary sm" data-msg-save="${esc(m.id)}">Save</button><button type="button" class="btn ghost sm" data-msg-cancel>Cancel</button></div></div>`;
     }
     const body = esc(m.text).replace(/\*\*(.+?)\*\*/g, "<b>$1</b>").replace(/\n/g, "<br>");
-    return `<div class="lab-msg ${m.from}"><span class="who">${who}${m.edited ? ' <span class="k">edited</span>' : ""}</span><div class="txt">${body}</div>` +
+    return `<div class="lab-msg ${m.from}"><span class="who">${who}${m.edited ? ' <span class="k">edited</span>' : ""}</span><div class="txt">${body}</div>${m.from === "claude" ? offersHtml(m, i) : ""}` +
       `<div class="lab-msg-acts"><button type="button" class="lab-link" data-msg-edit="${esc(m.id)}">Edit</button><button type="button" class="lab-link" data-msg-del="${esc(m.id)}">Delete</button></div></div>`;
   }
   function phraseBox(box) {
@@ -246,6 +247,7 @@ const LabView = (function () {
         <div class="lab-chips lab-own">${voc.own.map(chip).join("")}${voc.suggested.map((q) => `<button type="button" class="sugg" data-tag="${esc(q)}" aria-pressed="false" title="Suggested by Claude">${esc(q)}</button>`).join("")}
           <span class="lab-addtag"><label class="sr" for="labTagNew">Your own quick answer</label><input id="labTagNew" placeholder="Add your own" maxlength="80" autocomplete="off"></span></div></section>
       <section class="lab-sec lab-conv-sec"><h4>The review</h4>
+        ${checksHtml(t)}${groundHtml(t)}
         <div class="lab-conv" id="labConv" aria-live="polite">${d.map(message).join("")}${thinking ? '<div class="lab-msg claude thinking"><span class="who">Claude</span><div class="txt">Reading the trade, the chart at the entry and your words. Up to a minute at high effort.</div></div>' : ""}</div>
         <label class="sr" for="labAsk">${d.length ? "Your message to Claude" : "What you see and how it feels"}</label>
         <textarea id="labAsk" placeholder="${d.length ? "Answer Claude or ask it. It sees the chart as you see it now." : "What do you see, and how does it feel? This is the why of your review."}">${esc(compose[t.id] || "")}</textarea>
@@ -382,15 +384,60 @@ const LabView = (function () {
   const lessonText = (p) => `your ${p.side === 1 ? "long" : "short"} at ${price(p.entry)}, stop ${price(p.stop)}, target ${price(p.target)}`;
 
   // ---- Claude
-  async function send() {
+  // What Claude offers with an answer (D63): replies to its question in one click (the newest answer only), and things to do
+  // on the chart or in the review. Nothing happens until the trader clicks.
+  const hhmm = new Intl.DateTimeFormat("en-GB", { timeZone: "Europe/Berlin", hour: "2-digit", minute: "2-digit" });
+  const agreed = (text, setup) => ground.some((g) => g.text.toLowerCase() === text.toLowerCase() && (g.setup || "").toLowerCase() === (setup || "").toLowerCase());
+  function offersHtml(m, i) {
+    const t = current(), last = t && i === (t.dialog || []).length - 1;
+    const replies = last && !thinking && (m.replies || []).length ? `<div class="lab-replies" role="group" aria-label="Answer in one click">${m.replies.map((r, k) => `<button type="button" data-reply="${esc(m.id)}:${k}">${esc(r)}</button>`).join("")}</div>` : "";
+    const acts = (m.actions || []).map((a, k) => {
+      const at = `data-act="${esc(m.id)}:${k}"`;
+      if (a.do === "show") return `<li><button type="button" class="lab-act" ${at}>Show ${esc(a.label)}</button></li>`;
+      if (a.do === "goto") return `<li><button type="button" class="lab-act" ${at}>Go to ${hhmm.format(new Date(a.time))}${a.label && a.label !== hhmm.format(new Date(a.time)) ? `, ${esc(a.label)}` : ""}</button></li>`;
+      if (a.do === "try") return `<li><button type="button" class="lab-act" ${at}>Try: ${esc(a.label)}</button></li>`;
+      if (a.do === "why") return `<li><span class="lab-act-text">${esc(a.text)}</span><button type="button" class="lab-act" ${at}>Use as the why</button></li>`;
+      if (a.do === "name") return `<li><span class="lab-act-text">${esc(a.text)}</span><button type="button" class="lab-act" ${at}>Use as the name</button></li>`;
+      if (a.do === "remember") { const done = agreed(a.text, ""); return `<li><span class="lab-act-text">${esc(a.text)}</span><button type="button" class="lab-act" ${at}${done ? " disabled" : ""}>${done ? "Remembered" : "Remember this"}</button></li>`; }
+      if (a.do === "rule") { const done = t && agreed(a.text, t.name); return `<li><span class="lab-act-text">${esc(a.text)}</span><button type="button" class="lab-act" ${at}${done ? " disabled" : ""}>${done ? "A rule of this setup" : "Make it a rule of this setup"}</button></li>`; }
+      return "";
+    }).join("");
+    return replies + (acts ? `<ul class="lab-acts">${acts}</ul>` : "");
+  }
+  // the setup's rules against this trade, as Claude last checked them
+  function checksHtml(t) {
+    const m = [...(t.dialog || [])].reverse().find((x) => x.from === "claude" && (x.checks || []).length);
+    if (!m) return "";
+    const word = { yes: "Kept", no: "Broken", unsure: "Unclear" };
+    return `<ul class="lab-checks" aria-label="The rules of this setup on this trade">${m.checks.map((c) => `<li class="${esc(c.ok)}"><b>${word[c.ok] || "Unclear"}</b><span>${esc(c.rule)}</span></li>`).join("")}</ul>`;
+  }
+  function groundHtml(t) {
+    const mine = ground.filter((g) => !g.setup || (t.name && g.setup.toLowerCase() === t.name.toLowerCase()));
+    if (!mine.length) return "";
+    return `<details class="lab-ground"><summary>What you two agreed <span class="k">${mine.length}</span></summary><ul>${mine.map((g) => `<li><span>${esc(g.text)}</span>${g.setup ? '<span class="k">a rule of this setup</span>' : ""}<button type="button" class="lab-link" data-ground-del="${esc(g.id)}" aria-label="Remove">Remove</button></li>`).join("")}</ul></details>`;
+  }
+  async function doAct(t, a, b) {
+    if (a.do === "show") { if (ChartView.mark(a)) hint(Number.isFinite(a.price) ? `${a.label} is marked on the chart.` : "The replay is at that moment."); }
+    else if (a.do === "goto") { if (ChartView.gotoMoment(a.time)) hint(`The replay is at ${hhmm.format(new Date(a.time))}.`); }
+    else if (a.do === "try") { if (ChartView.tryPosition(a)) hint("That position is beside yours, under Your lessons, with how it did."); else hint("That stop is on the wrong side of the entry."); }
+    else if (a.do === "why") { t.gradeWhy = a.text; await change({ gradeWhy: a.text }); }
+    else if (a.do === "name") { t.name = a.text; await change({ name: a.text }); }
+    else if (a.do === "remember" || a.do === "rule") {
+      if (a.do === "rule" && !(t.name || "").trim()) { hint("Name the setup first: a rule belongs to a setup's name."); return; }
+      b.disabled = true;
+      try { ground = (await api("POST", "/api/lab/ground", { text: a.text, setup: a.do === "rule" ? t.name : "", trade: t.id })).ground; const sc = $("labDetail").scrollTop; paintDetail(); $("labDetail").scrollTop = sc; }
+      catch (err) { b.disabled = false; hint(err.message); }
+    }
+  }
+  async function send(text) {
     const t = current(), box = $("labAsk"); if (!t || thinking) return;
-    const msg = (box.value || "").trim();
+    const msg = (typeof text === "string" ? text : box.value || "").trim();
     if (!msg) { hint((t.dialog || []).length ? "Write your message first." : "Write what you see first."); box.focus(); return; }
     thinking = true;
     t.dialog = (t.dialog || []).concat([{ id: "pending", from: "trader", text: msg, at: Date.now() }]); compose[t.id] = "";
     paintDetail(); const c0 = $("labConv"); if (c0) c0.lastElementChild.scrollIntoView({ block: "nearest" });
     try {
-      const d = await api("POST", "/api/lab/trades/ask", { id: t.id, message: msg, chart: ChartView.context() });
+      const d = await api("POST", "/api/lab/trades/ask", { id: t.id, message: msg, chart: ChartView.context(), picture: ChartView.picture() || undefined }); // the chart goes along, as data and as a picture
       replace(d.trade);
     } catch (e) {
       t.dialog = t.dialog.filter((m) => m.id !== "pending"); compose[t.id] = msg;
@@ -518,6 +565,9 @@ const LabView = (function () {
       catch (err) { whying = null; paintDetail(); hint(err.message); }
       return;
     }
+    if (b.dataset.reply) { const [mid, k] = b.dataset.reply.split(":"), m = (t.dialog || []).find((x) => x.id === mid); if (m && m.replies && m.replies[+k]) send(m.replies[+k]); return; }
+    if (b.dataset.act) { const [mid, k] = b.dataset.act.split(":"), m = (t.dialog || []).find((x) => x.id === mid); if (m && m.actions && m.actions[+k]) await doAct(t, m.actions[+k], b); return; }
+    if (b.dataset.groundDel) { try { ground = (await api("DELETE", `/api/lab/ground?id=${encodeURIComponent(b.dataset.groundDel)}`)).ground; } catch (err) { hint(err.message); } const sc = $("labDetail").scrollTop; paintDetail(); $("labDetail").scrollTop = sc; const g = document.querySelector(".lab-ground"); if (g) g.open = true; return; }
     if (b.dataset.dismiss) { if (b.dataset.dismiss === "names") naming = null; else whying = null; const sc = $("labDetail").scrollTop; paintDetail(); $("labDetail").scrollTop = sc; return; }
     if (b.dataset.useWhy) { whying = null; t.gradeWhy = b.dataset.useWhy; return change({ gradeWhy: b.dataset.useWhy }); }
     if (b.dataset.useName) { naming = null; t.name = b.dataset.useName; return change({ name: b.dataset.useName }); }
@@ -576,6 +626,7 @@ const LabView = (function () {
 
   // ---- data, showing and hiding, the address
   async function loadTrades() {
+    api("GET", "/api/lab/ground").then((d) => { ground = d.ground || []; if (current()) { const sc = $("labDetail").scrollTop; paintDetail(); $("labDetail").scrollTop = sc; } }, () => { /* an older server: nothing agreed yet */ });
     try { trades = (await api("GET", "/api/lab/trades")).trades; }
     catch (e) { trades = []; $("labCount").textContent = "The trades could not be loaded: " + e.message; }
     paintList();

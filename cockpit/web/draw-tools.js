@@ -122,7 +122,7 @@ const DrawTools = (function () {
 
     // ---- rendering (a series primitive)
     const prim = {
-      _v: { renderer: () => ({ draw: (target) => target.useMediaCoordinateSpace(({ context: ctx, mediaSize }) => { for (const d of list) if (shownNow(d)) drawOne(ctx, mediaSize, d, d === selected); if (draft) drawOne(ctx, mediaSize, draft, true); if (snap) drawSnap(ctx, mediaSize); }) }), zOrder: () => "top" },
+      _v: { renderer: () => ({ draw: (target) => target.useMediaCoordinateSpace(({ context: ctx, mediaSize }) => { for (const d of painted()) if (shownNow(d)) drawOne(ctx, mediaSize, d, d === selected); if (draft) drawOne(ctx, mediaSize, draft, true); if (snap) drawSnap(ctx, mediaSize); }) }), zOrder: () => "top" },
       attached(p) { this.p = p; }, detached() { this.p = null; }, paneViews() { return [this._v]; }, updateAllViews() {},
       // a horizontal ray with "show price" puts its price on the price scale in its own color, like TradingView
       priceAxisViews() {
@@ -136,6 +136,10 @@ const DrawTools = (function () {
     const redraw = () => prim.p && prim.p.requestUpdate();
     nc.chart.timeScale().subscribeVisibleLogicalRangeChange(redraw);
 
+    // A position (long or short) is painted after every other drawing, so nothing the trader or Claude draws ever covers it,
+    // and a click where two lie takes the position (2026-10-05). The primitive itself is above every indicator (zOrder top).
+    const isPosition = (d) => d.tool === "long" || d.tool === "short";
+    const painted = () => list.filter((d) => !isPosition(d)).concat(list.filter(isPosition));
     function line(ctx, a, b, color, width, dash) { ctx.strokeStyle = color; ctx.lineWidth = width; ctx.setLineDash(dashOf(dash)); ctx.beginPath(); ctx.moveTo(a.x, a.y); ctx.lineTo(b.x, b.y); ctx.stroke(); ctx.setLineDash([]); }
     function text(ctx, s, x, y, color, size, align, base, bold) { ctx.font = `${bold ? "600 " : ""}${size}px -apple-system, "Segoe UI", sans-serif`; ctx.fillStyle = color; ctx.textAlign = align || "left"; ctx.textBaseline = base || "middle"; ctx.fillText(s, x, y); }
     const handle = (ctx, q) => { ctx.fillStyle = "#fff"; ctx.strokeStyle = "#2962FF"; ctx.lineWidth = 1.5; ctx.beginPath(); ctx.arc(q.x, q.y, 4, 0, Math.PI * 2); ctx.fill(); ctx.stroke(); };
@@ -258,8 +262,9 @@ const DrawTools = (function () {
     // ---- hit testing
     const distSeg = (p, a, b) => { const dx = b.x - a.x, dy = b.y - a.y, L = dx * dx + dy * dy, u = L ? Math.max(0, Math.min(1, ((p.x - a.x) * dx + (p.y - a.y) * dy) / L)) : 0; return Math.hypot(p.x - a.x - u * dx, p.y - a.y - u * dy); };
     function hit(p) {
-      for (let k = list.length - 1; k >= 0; k--) {
-        const d = list[k]; if (!shownNow(d)) continue;
+      const order = painted();
+      for (let k = order.length - 1; k >= 0; k--) { // the topmost first
+        const d = order[k]; if (!shownNow(d)) continue;
         const H = handlesOf(d);
         for (const q of H) if (Math.hypot(q.x - p.x, q.y - p.y) <= HIT_PX + 2) return { d, handle: q.i };
         const P = d.points.map(px), w = el.clientWidth;
@@ -389,7 +394,7 @@ const DrawTools = (function () {
       if (!drag) {
         const h = tool === "cursor" ? hit(p) : null, hd = h ? h.d : null;
         // over an anchor point: the point can be dragged; over the drawing: it can be moved (locked: just selected)
-        el.style.cursor = tool !== "cursor" ? "crosshair" : !h ? "" : h.d.locked ? "default" : (h.d.tool === "long" || h.d.tool === "short") && h.handle != null ? ["move", "ns-resize", "ns-resize", "ew-resize"][h.handle] : h.handle != null ? "pointer" : "move";
+        el.style.cursor = tool !== "cursor" ? "crosshair" : !h ? "" : h.d.locked ? "default" : (h.d.tool === "long" || h.d.tool === "short") && h.handle != null ? ["ns-resize", "ns-resize", "ns-resize", "ew-resize"][h.handle] : h.handle != null ? "pointer" : "move";
         if (hd !== hoverD) { hoverD = hd; redraw(); }
         return;
       }
@@ -399,7 +404,9 @@ const DrawTools = (function () {
         const dt = pt.t - drag.from.t, dp = pt.p - drag.from.p;
         d.points = drag.orig.map((q) => ({ t: q.t + dt, p: q.p + dp }));
       } else if (d.tool === "long" || d.tool === "short") {
-        if (drag.handle === 0) { const dp = pt.p - drag.orig[0].p, dt = pt.t - drag.orig[0].t; d.points = drag.orig.map((q, i) => ({ t: q.t + dt, p: i === 3 ? q.p + dp : q.p + dp })); }
+        // the left dot on the entry line moves the position up and down: the entry, the stop and the target together, at
+        // their distances, like TradingView (the body moves it in time too; 2026-10-05). The right dot sets the width.
+        if (drag.handle === 0) { const dp = pt.p - drag.orig[0].p; d.points = drag.orig.map((q) => ({ t: q.t, p: q.p + dp })); }
         else if (drag.handle === 3) d.points[3] = { t: Math.max(pt.t, drag.orig[0].t + nc.tfMs()), p: d.points[0].p };
         else d.points[drag.handle] = { t: drag.orig[drag.handle].t, p: pt.p };
       } else d.points[drag.handle] = pt;
@@ -602,7 +609,7 @@ const DrawTools = (function () {
     function setList(l) { list = l; selected = null; draft = null; redraw(); paintMenu(); }
     function setMemory(m, c) { flush(); ui.memory = m || null; return setCoin(c); }
     function tradeOf(d) { const e = d.points[0], tEnd = d.points[3] ? d.points[3].t : e.t + 25 * nc.tfMs(); return tradePath(d, e, d.points[1], d.points[2], d.tool === "long" ? 1 : -1, tEnd); }
-    return { measureOf: (d) => measure(d), setCoin, setList, setMemory, tradeOf, select, clear, showAll, get hovered() { return hoverD; }, openSettings: (d) => openSettings(d), get hiddenCount() { return list.filter((d) => d.hidden).length; }, get snap() { return snap; }, get list() { return list; }, get tool() { return tool; }, get magnet() { return magnet; }, undo: doUndo, redo: doRedo };
+    return { paintOrder: () => painted().map((d) => d.tool), measureOf: (d) => measure(d), setCoin, setList, setMemory, tradeOf, select, clear, showAll, get hovered() { return hoverD; }, openSettings: (d) => openSettings(d), get hiddenCount() { return list.filter((d) => d.hidden).length; }, get snap() { return snap; }, get list() { return list; }, get tool() { return tool; }, get magnet() { return magnet; }, undo: doUndo, redo: doRedo };
   }
 
   return { attach, DEFAULTS, TEMPLATES, NAMES };

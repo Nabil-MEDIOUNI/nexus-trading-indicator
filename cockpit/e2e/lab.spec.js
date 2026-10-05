@@ -109,6 +109,51 @@ test.describe("the Lab", () => {
     await expect(page.locator("#labCount")).toContainText("0 submitted");
   });
 
+  test("Claude answers in a few words with things to click: show, go to, try, use, remember, a one-click reply, the rules checked", async ({ page, app }) => {
+    // 2026-10-05, the trader on Claude's review of the SOL sell: "it couldn't really see the chart ... less text, more tools,
+    // drawing, faster call to action, interactivity ... i'm trying to teach it so we can come up with a common ground"
+    seed(app, 1);
+    await openLab(page);
+    const id = idOf(1), saved = async () => (await trades(page)).find((t) => t.id === id);
+    await page.locator('[data-grade="A"]').click();
+    await page.locator("#labName").fill("Asia low sweep"); await page.locator("#labName").blur();
+    await page.locator("#labAsk").fill("the sweep took the Asia low");
+    await page.locator("#labSend").click();
+    const claude = page.locator(".lab-msg.claude").last();
+    await expect(claude).toContainText("picture seen", { timeout: 15000 }); // the chart went with the message as a picture
+    await expect(claude.locator(".txt")).not.toContainText("DO:");
+    await expect(claude.locator(".txt")).not.toContainText("CHECK:");
+    await expect(claude.locator(".txt")).not.toContainText("REPLY:");
+    // the setup's rules, checked on this trade
+    await expect(page.locator(".lab-checks li")).toHaveText(["KeptEntry after the turn", "BrokenStop beyond the sweep"]);
+    // show: the level is marked on the chart, in Claude's colour, and kept with the trade
+    await claude.getByRole("button", { name: "Show the entry" }).click();
+    await expect.poll(async () => (await saved()).drawings.filter((d) => d.by === "claude").map((d) => [d.tool, d.style.text, d.points[0].p])).toEqual([["horzray", "the entry", 0.0968]]);
+    // go to: the replay moves to that moment
+    await claude.getByRole("button", { name: /^Go to 05:00/ }).click();
+    await page.waitForFunction(() => new Intl.DateTimeFormat("en-GB", { timeZone: "Europe/Berlin", hour: "2-digit", minute: "2-digit" }).format(new Date(ChartView.chart.replay.state().moment)) === "05:00");
+    // try: that position beside the setup's own, as a lesson, with how it did
+    await claude.getByRole("button", { name: "Try: a wider stop" }).click();
+    await expect(page.locator("#labLessons li")).toHaveCount(1);
+    await expect(page.locator("#labLessons li")).toContainText("stop 0.0950");
+    // use as the why
+    await claude.getByRole("button", { name: "Use as the why" }).click();
+    await expect.poll(async () => (await saved()).gradeWhy).toBe("The sweep took the low and the 15m turned");
+    // remember: kept for every trade, listed, and it can be taken out again
+    await claude.getByRole("button", { name: "Remember this" }).click();
+    await expect(claude.getByRole("button", { name: "Remembered" })).toBeDisabled();
+    await page.locator(".lab-ground summary").click();
+    await expect(page.locator(".lab-ground li > span:first-child")).toHaveText(["A tap of a session low to the tick counts as a sweep"]);
+    expect(await page.evaluate(() => fetch("/api/lab/ground").then((r) => r.json()).then((d) => d.ground.length))).toBe(1);
+    await page.locator(".lab-ground li").getByRole("button", { name: "Remove" }).click();
+    await expect(page.locator(".lab-ground li")).toHaveCount(0);
+    // a reply in one click: Claude's question answered without typing
+    await claude.getByRole("button", { name: "A tap is enough" }).click();
+    await expect.poll(async () => (await saved()).dialog.map((m) => m.from)).toEqual(["trader", "claude", "trader", "claude"]);
+    expect((await saved()).dialog[2].text).toBe("A tap is enough");
+    await expect(page.locator(".lab-msg.claude").first().locator(".lab-replies")).toHaveCount(0); // only the newest answer offers replies
+  });
+
   test("Help me phrase it works on the message, and keeping or using it is the trader's choice", async ({ page, app }) => {
     seed(app);
     await openLab(page);
@@ -292,6 +337,43 @@ test.describe("the Lab", () => {
       const top = r.top + Math.min(...d.points.slice(0, 3).map((q) => c.series.priceToCoordinate(q.p))), x1 = r.left + c.xOf(d.points[0].t), x2 = r.left + c.xOf(d.points[3].t);
       return { reachesUnder: t.width > 0 && x2 >= t.left && x1 <= t.right, clear: top >= t.bottom }; });
     await expect.poll(where).toEqual({ reachesUnder: true, clear: true });
+  });
+
+  test("the position is drawn above every other drawing, its left dot moves it up and down, its right dot sets its width", async ({ page, app }) => {
+    // 2026-10-05: "make sure the position drawing is always top layered above everything tools and indicators. and the left
+    // side of the position circle should also be able to adjust the height of the position vertically like in tradingview
+    // and the right dot to adjust the width, i'm talking about the dots on the entry level"
+    const at = AT - 8 * 3600000, mine = { id: "mine|1|1", source: "mine", name: "", coin: "ALGO", tf: "15m", side: 1, entryTime: at, entry: 0.0968, stop: 0.0958, target: 0.0983, grade: null, tags: [], dialog: [], submitted: false, submittedAt: null, entryChart: null, drawings: [], rules: null, createdAt: at, updatedAt: at, deletedAt: null };
+    fs.mkdirSync(path.join(app.dir, "lab"), { recursive: true });
+    fs.writeFileSync(path.join(app.dir, "lab", "trades.json"), JSON.stringify([mine]));
+    await page.setViewportSize({ width: 1600, height: 900 });
+    await openLab(page);
+    const saved = async () => (await trades(page))[0];
+    // a line drawn after the position is still painted under it, and a click where both lie takes the position
+    expect(await page.evaluate(() => ChartView.mark({ label: "a level", price: 0.0968 }))).toBe(true);
+    expect(await page.evaluate(() => ChartView.tools.paintOrder())).toEqual(["horzray", "long"]);
+    const dot = (i) => page.evaluate((i) => { const c = ChartView.chart, d = ChartView.tools.list.find((x) => x.id === "trade-position"), r = document.getElementById("cvChart").getBoundingClientRect(); return { x: r.left + c.xOf(d.points[i === 3 ? 3 : 0].t), y: r.top + c.series.priceToCoordinate(d.points[0].p) }; }, i);
+    // the left dot on the entry line: up and down only, the stop and the target come along at their distances
+    const left = await dot(0);
+    await page.mouse.move(left.x, left.y);
+    expect(await page.evaluate(() => document.getElementById("cvChart").style.cursor)).toBe("ns-resize");
+    await page.mouse.down(); await page.mouse.move(left.x + 60, left.y - 40, { steps: 6 }); await page.mouse.up();
+    await expect.poll(async () => (await saved()).entry).toBeGreaterThan(0.0968);
+    let t = await saved();
+    expect(t.entryTime).toBe(at); // not sideways
+    expect(t.entry - t.stop).toBeCloseTo(0.001, 6);
+    expect(t.target - t.entry).toBeCloseTo(0.0015, 6);
+    // the right dot on the entry line: the width, nothing else
+    const width0 = await page.evaluate(() => { const d = ChartView.tools.list.find((x) => x.id === "trade-position"); return d.points[3].t - d.points[0].t; });
+    const right = await dot(3);
+    await page.mouse.move(right.x, right.y);
+    expect(await page.evaluate(() => document.getElementById("cvChart").style.cursor)).toBe("ew-resize");
+    await page.mouse.down(); await page.mouse.move(right.x + 90, right.y - 25, { steps: 6 }); await page.mouse.up();
+    expect(await page.evaluate(() => { const d = ChartView.tools.list.find((x) => x.id === "trade-position"); return d.points[3].t - d.points[0].t; })).toBeGreaterThan(width0);
+    const after = await page.evaluate(() => { const d = ChartView.tools.list.find((x) => x.id === "trade-position"); return d.points.slice(0, 3).map((q) => q.p); });
+    expect(after[0]).toBeCloseTo(t.entry, 9);
+    expect(after[1]).toBeCloseTo(t.stop, 9);
+    expect(after[2]).toBeCloseTo(t.target, 9);
   });
 
   test("the trader's own trade has no lessons (its position is the trade), and the quick answers have what was right and what was wrong", async ({ page, app }) => {

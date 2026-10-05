@@ -239,6 +239,24 @@ def _check_position(t):
         )
 
 
+def _plain(items, most):
+    """A short list of flat records of text and numbers (a message's actions and checks)."""
+    out = []
+    for x in items[:most]:
+        if not isinstance(x, dict) or len(x) > 8:
+            raise StoreError("a message's actions and checks are short records")
+        rec = {}
+        for k, v in x.items():
+            if isinstance(v, str):
+                rec[_text(k, 20)] = _text(v, 400)
+            elif v is None or _num(v):
+                rec[_text(k, 20)] = v
+            else:
+                raise StoreError("a message's actions and checks hold text and numbers")
+        out.append(rec)
+    return out
+
+
 def _check_dialog(dialog):
     if not isinstance(dialog, list) or len(dialog) > 200:
         raise StoreError("the conversation must be a list of at most 200 messages")
@@ -256,6 +274,22 @@ def _check_dialog(dialog):
                 **(
                     {"quick": [_text(x, 80) for x in m["quick"][:6]]}
                     if isinstance(m.get("quick"), list)
+                    else {}
+                ),
+                **(
+                    {"replies": [_text(x, 200) for x in m["replies"][:4]]}
+                    if isinstance(m.get("replies"), list)
+                    else {}
+                ),
+                # what Claude offered to do and its check of the setup's rules (D63): kept as the server wrote them
+                **(
+                    {"actions": _plain(m["actions"], 8)}
+                    if isinstance(m.get("actions"), list)
+                    else {}
+                ),
+                **(
+                    {"checks": _plain(m["checks"], 12)}
+                    if isinstance(m.get("checks"), list)
                     else {}
                 ),
             }
@@ -469,6 +503,62 @@ def set_ran(lab_dir, trade_id, result):
         return dict(t, result=dict(result, noFees=True), updatedAt=_now())
 
     return _change(lab_dir, trade_id, fn, "result under the trader's rule")
+
+
+# ---- the common ground: what the trader taught Claude, kept for every trade; a rule belongs to a setup's name (D63)
+def _ground_path(lab_dir):
+    return os.path.join(lab_dir, "common-ground.json")
+
+
+def ground(lab_dir):
+    with _lock:
+        got = _read_json(_ground_path(lab_dir), [])
+        return got if isinstance(got, list) else []
+
+
+def _ground_write(lab_dir, items):
+    os.makedirs(lab_dir, exist_ok=True)
+    tmp = _ground_path(lab_dir) + ".tmp"
+    with open(tmp, "w", encoding="utf-8") as f:
+        json.dump(items, f, indent=1)
+    replace_file(tmp, _ground_path(lab_dir))
+
+
+def ground_add(lab_dir, text, setup="", trade=None):
+    text = _text(text if isinstance(text, str) else "", 400).strip()
+    setup = _text(setup if isinstance(setup, str) else "", 120).strip()
+    if not text:
+        raise StoreError("write what you two agree on")
+    with _lock:
+        items = _read_json(_ground_path(lab_dir), [])
+        if not any(
+            x["text"].lower() == text.lower()
+            and (x.get("setup") or "").lower() == setup.lower()
+            for x in items
+        ):
+            items.append(
+                {
+                    "id": f"g{_now()}{random.randint(0, 999)}",
+                    "text": text,
+                    "setup": setup,
+                    "trade": trade if isinstance(trade, str) else None,
+                    "at": _now(),
+                }
+            )
+            if len(items) > 200:
+                raise StoreError("200 sentences are kept at most: remove one first")
+            _ground_write(lab_dir, items)
+        return items
+
+
+def ground_remove(lab_dir, ground_id):
+    with _lock:
+        items = _read_json(_ground_path(lab_dir), [])
+        left = [x for x in items if x.get("id") != ground_id]
+        if len(left) == len(items):
+            raise StoreError("that sentence is not there any more")
+        _ground_write(lab_dir, left)
+        return left
 
 
 def purge(lab_dir, trade_id):

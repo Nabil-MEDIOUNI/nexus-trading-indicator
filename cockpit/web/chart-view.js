@@ -169,6 +169,30 @@ const ChartView = (function () {
     return Object.assign({}, chartObj.snapshot(), { nexusTable: lastTable, drawings });
   }
   function backToEntry() { if (!lab || !chartObj) return; chartObj.replay.pause(); chartObj.replay.startAt(lab.t.entryTime); }
+  // ---- what Claude offers to do on the chart, when the trader clicks it (lab-view.js, D63)
+  // the chart as the trader sees it now, as a picture: Claude looks at it (candles, the Nexus layers, the drawings, the position)
+  function picture() { const c = chartObj && chartObj.shot(); try { const url = c ? c.toDataURL("image/png") : null; return url && url.length < 5 * 1024 * 1024 ? url : null; } catch (e) { return null; } }
+  const CLAUDE_COLOR = "rgba(126, 87, 194, 1)";
+  // a level Claude names: a labelled line from that moment on, in its own colour, kept with the trade like any drawing
+  function mark(a) {
+    if (!lab || !chartObj) return false;
+    if (!Number.isFinite(a.price)) { if (Number.isFinite(a.time)) gotoMoment(a.time); return Number.isFinite(a.time); }
+    const ms = chartObj.tfMs(), from = Number.isFinite(a.time) ? a.time : lab.t.entryTime - 30 * ms, bar = chartObj.barAt(from);
+    const d = { id: `claude-${Date.now().toString(36)}`, by: "claude", tool: "horzray", points: [{ t: bar ? bar.time : from, p: a.price }], style: Object.assign({}, DrawTools.DEFAULTS.horzray, { color: CLAUDE_COLOR, textColor: CLAUDE_COLOR, dash: 2, text: String(a.label || "").slice(0, 60), showPrice: true }) };
+    const l = lab.drawings.filter((x) => !(x.by === "claude" && x.tool === "horzray" && x.points[0].p === a.price)).concat([d]); // the same level twice is one line
+    tools.setList(l); settle(l);
+    return true;
+  }
+  function gotoMoment(t) { if (!lab || !chartObj || !Number.isFinite(t)) return false; chartObj.replay.pause(); chartObj.replay.startAt(Math.min(t, lab.end)); return true; }
+  // a position Claude suggests (another stop, another target): beside the trade's own, as a lesson, so its result can be compared
+  function tryPosition(a) {
+    const p = lab && tradePosition(); if (!p || !Number.isFinite(a.stop) || (a.stop - p.entry) * p.side >= 0) return false;
+    const rr = Math.abs(p.target - p.entry) / Math.abs(p.entry - p.stop), target = Number.isFinite(a.target) && (a.target - p.entry) * p.side > 0 ? a.target : p.entry + p.side * rr * Math.abs(p.entry - a.stop);
+    const base = positionDrawing(Object.assign({}, lab.t, { rules: false, fixed: false }));
+    const d = Object.assign(base, { id: `lesson-${Date.now().toString(36)}`, by: "claude", market: false, locked: false, points: [base.points[0], { t: base.points[1].t, p: a.stop }, { t: base.points[2].t, p: target }, base.points[3]] });
+    const l = lab.drawings.concat([d]); tools.setList(l); settle(l);
+    return true;
+  }
   // the chart moves into the Lab and back (one chart: the Lab never loads a second page)
   function mount(el) { const root = $("cvRoot"); if (root.parentElement !== el) el.appendChild(root); }
   function unmount() { const root = $("cvRoot"), home = $("chartTab"); if (root.parentElement !== home) home.appendChild(root); }
@@ -522,5 +546,5 @@ const ChartView = (function () {
   })();
   Indicators.onChange(() => { Legend.paint(); });
 
-  return { show() { if (!chartObj) load(); }, openTrade, closeTrade, context, backToEntry, dropLesson, labTradeId(id) { if (lab) lab.t.id = id; }, mount, unmount, get lab() { return lab; }, get chart() { return chartObj; }, get tools() { return tools; }, get view() { return view; } };
+  return { show() { if (!chartObj) load(); }, openTrade, closeTrade, context, backToEntry, picture, mark, gotoMoment, tryPosition, dropLesson, labTradeId(id) { if (lab) lab.t.id = id; }, mount, unmount, get lab() { return lab; }, get chart() { return chartObj; }, get tools() { return tools; }, get view() { return view; } };
 })();
