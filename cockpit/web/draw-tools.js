@@ -221,43 +221,63 @@ const DrawTools = (function () {
         }
       } else if (d.tool === "long" || d.tool === "short") {
         const e = d.points[0], st = d.points[1], tg = d.points[2], up = d.tool === "long" ? 1 : -1;
-        const xa = P[0].x, tEnd = d.points[3] ? d.points[3].t : e.t + 25 * nc.tfMs(), xb = nc.xOf(tEnd), ye = P[0].y, ys = nc.series.priceToCoordinate(st.p), yt = nc.series.priceToCoordinate(tg.p);
+        // the trade first (positionLook): the zones reach as far as the trade went when it outlasted the drawn width
+        const L = positionLook(d);
+        const xa = P[0].x, xb = nc.xOf(L.end), ye = P[0].y, ys = nc.series.priceToCoordinate(st.p), yt = nc.series.priceToCoordinate(tg.p);
         // the zones, TradingView's colors (rgba 0.22)
         ctx.fillStyle = s.profit; ctx.fillRect(xa, Math.min(ye, yt), xb - xa, Math.abs(yt - ye));
         ctx.fillStyle = s.stop; ctx.fillRect(xa, Math.min(ye, ys), xb - xa, Math.abs(ys - ye));
-        // the trade as price moved after the entry: from the entry to each close (to the stop or target once touched), filled
-        // darker in the zone it is in, and a dashed line from the entry to where it stands or ended, like TradingView
-        const { path, exit, entered } = tradePath(d, e, st, tg, up, tEnd);
-        if (path.length) {
-          for (let k = 0; k < path.length; k++) {
-            const x1 = nc.xOf(k ? path[k - 1].t : entered), x2 = nc.xOf(path[k].t), y2 = nc.series.priceToCoordinate(path[k].p);
-            if (x1 == null || x2 == null || y2 == null) continue;
-            const win = up * (path[k].p - e.p) >= 0;
-            ctx.fillStyle = win ? "rgba(34,171,148,0.30)" : "rgba(247,82,95,0.30)";
+        // The trade as price moved after the entry (positionLook): ONE block from the entry to where the price stands, or to the
+        // stop or the target once touched, in the colour of the zone it is in, and a dashed line from the entry to that point,
+        // like TradingView (the trader, 2026-10-05: it was filled candle by candle, in steps).
+        if (L.fill) {
+          const x1 = nc.xOf(L.fill.t1), x2 = nc.xOf(L.fill.t2), y2 = nc.series.priceToCoordinate(L.fill.p2);
+          if (x1 != null && x2 != null && y2 != null) {
+            ctx.fillStyle = L.fill.win ? "rgba(34,171,148,0.30)" : "rgba(247,82,95,0.30)";
             ctx.fillRect(x1, Math.min(ye, y2), Math.max(1, x2 - x1), Math.abs(y2 - ye));
+            line(ctx, { x: x1, y: ye }, { x: x2, y: y2 }, "#787B86", 1, 2);
           }
-          const last = path[path.length - 1], lx = nc.xOf(last.t), ly = nc.series.priceToCoordinate(last.p);
-          const ex = nc.xOf(entered);
-          if (lx != null && ly != null && ex != null) line(ctx, { x: ex, y: ye }, { x: lx, y: ly }, "#787B86", 1, 2);
         }
         line(ctx, { x: xa, y: ye }, { x: xb, y: ye }, "#787B86", 1, 0);
         // the stats, only when the tool is hovered or selected (TradingView's alwaysShowStats off); in R only
         if (sel || d === hoverD) {
-          const risk = Math.abs(e.p - st.p), rr = Math.abs(tg.p - e.p) / risk, now = path.length ? path[path.length - 1].p : e.p, pl = (up * (now - e.p)) / risk;
-          const box = (lines, y, bg) => {
+          const colour = { target: "#22ab94", stop: "#f7525f", state: "rgba(120,123,134,0.85)" };
+          for (const lb of L.labels) {
             ctx.font = `${s.fontSize || 12}px -apple-system, "Segoe UI", sans-serif`;
-            const w = Math.max(...lines.map((t) => ctx.measureText(t).width)) + 16, h = lines.length * 16 + 8, x = (xa + xb) / 2 - w / 2;
-            ctx.fillStyle = bg; ctx.beginPath(); if (ctx.roundRect) ctx.roundRect(x, y - h / 2, w, h, 3); else ctx.rect(x, y - h / 2, w, h); ctx.fill();
-            lines.forEach((t, k) => text(ctx, t, x + w / 2, y - h / 2 + 12 + k * 16, s.textColor, s.fontSize || 12, "center"));
-          };
-          const pct = (p) => ((Math.abs(p - e.p) / e.p) * 100).toFixed(2);
-          box([`Target: ${fmt(Math.abs(tg.p - e.p))} (${pct(tg.p)}%) ${rr.toFixed(2)}R`], yt - up * 16, "#22ab94");
-          box([`Stop: ${fmt(Math.abs(st.p - e.p))} (${pct(st.p)}%) 1R`], ys + up * 16, "#f7525f");
-          box([entered ? `${exit ? "Closed" : "Open"} ${pl >= 0 ? "+" : ""}${pl.toFixed(2)}R` : "Not triggered"], ye, "rgba(120,123,134,0.85)"); // one short line: the chart stays visible (the trader, 2026-10-04)
+            const w = ctx.measureText(lb.text).width + 16, h = 24, x = (xa + xb) / 2 - w / 2;
+            ctx.fillStyle = colour[lb.kind]; ctx.beginPath(); if (ctx.roundRect) ctx.roundRect(x, lb.y - h / 2, w, h, 3); else ctx.rect(x, lb.y - h / 2, w, h); ctx.fill();
+            text(ctx, lb.text, x + w / 2, lb.y, s.textColor, s.fontSize || 12, "center");
+          }
         }
       }
       if (sel || d === hoverD) for (const q of handlesOf(d)) handle(ctx, q); // like TradingView: the anchor points show on hover too
       ctx.restore();
+    }
+    // What a position shows besides its two zones, worked out once for the drawing and for the tests:
+    //   end     the right edge of the zones: the drawn width, or where the trade stands or ended when that is later (a trade
+    //           has no time exit, so the drawn width never ends it)
+    //   fill    { t1, t2, p1, p2, win }: the block of the trade so far, from the entry (candle and price) to where the price stands
+    //           or ended; null until a candle touches the entry line (a rules setup: until a candle after its entry moment)
+    //   labels  [{ kind, text, y }]: the target and the stop, each inside its zone at the far edge; the state ("Open +0.42R",
+    //           "Closed -1.00R") only once the trade is in, beside the entry line in the zone the trade is in. Nothing is ever
+    //           written on the entry line, and a position not yet entered says nothing: the missing block shows it (2026-10-05).
+    function positionLook(d) {
+      const e = d.points[0], st = d.points[1], tg = d.points[2], up = d.tool === "long" ? 1 : -1;
+      const tEnd = d.points[3] ? d.points[3].t : e.t + 25 * nc.tfMs();
+      const ye = nc.series.priceToCoordinate(e.p), ys = nc.series.priceToCoordinate(st.p), yt = nc.series.priceToCoordinate(tg.p);
+      const { path, exit, entered } = tradePath(d, e, st, tg, up);
+      const risk = Math.abs(e.p - st.p), rr = Math.abs(tg.p - e.p) / risk, pct = (p) => ((Math.abs(p - e.p) / e.p) * 100).toFixed(2);
+      const labels = [
+        { kind: "target", text: `Target: ${fmt(Math.abs(tg.p - e.p))} (${pct(tg.p)}%) ${rr.toFixed(2)}R`, y: yt - up * 16 },
+        { kind: "stop", text: `Stop: ${fmt(Math.abs(st.p - e.p))} (${pct(st.p)}%) 1R`, y: ys + up * 16 },
+      ];
+      let fill = null;
+      if (entered != null && path.length) {
+        const last = path[path.length - 1], pl = (up * (last.p - e.p)) / risk, win = pl >= 0;
+        fill = { t1: entered, t2: last.t, p1: e.p, p2: last.p, win };
+        labels.push({ kind: "state", text: `${exit ? "Closed" : "Open"} ${win ? "+" : ""}${pl.toFixed(2)}R`, y: ye + Math.sign((win ? yt : ys) - ye) * 16 });
+      }
+      return { end: Math.max(tEnd, fill ? fill.t2 : 0), fill, labels };
     }
     function handlesOf(d) {
       if (d.tool === "long" || d.tool === "short") {
@@ -309,43 +329,61 @@ const DrawTools = (function () {
     // the chart's own candles. Never past the chart's moment (a replay shows nothing after it). Until the minutes arrive, the
     // chart's candles after the entry's candle stand in.
     const minutes = new Map(); // key -> bars, or "loading", or "none"
-    function minutesFor(e, tEnd) {
-      const coin = nc.coin, key = `${coin}|${e.t}|${tEnd}`, got = minutes.get(key);
+    let minutesVer = 0; // grows when minutes arrive: the worked-out trades below are stale then
+    function minutesFor(e, to) {
+      const coin = nc.coin, key = `${coin}|${e.t}|${to}`, got = minutes.get(key);
       if (got !== undefined) return got;
       if (typeof CandleClient === "undefined") return "none";
       minutes.set(key, "loading");
-      const ask = (tf) => CandleClient.get(coin, tf, e.t - CandleClient.TF_MS[tf], tEnd, false).then((r) => r.bars, () => []);
-      ask("1m").then((b) => (b.length ? b : ask("5m"))).then((b) => { minutes.set(key, b.length ? b : "none"); if (coin === nc.coin) redraw(); });
+      const ask = (tf) => CandleClient.get(coin, tf, e.t - CandleClient.TF_MS[tf], to, false).then((r) => r.bars, () => []);
+      ask("1m").then((b) => (b.length ? b : ask("5m"))).then((b) => { minutes.set(key, b.length ? b : "none"); minutesVer++; if (coin === nc.coin) redraw(); });
       if (minutes.size > 200) minutes.delete(minutes.keys().next().value);
       return "loading";
     }
-    function tradePath(d, e, st, tg, up, tEnd) {
-      const m = nc.moment ? nc.moment() : null, limit = Math.min(tEnd, m == null ? Infinity : m);
-      const fine = minutesFor(e, tEnd), path = [];
-      let exit = null, entered = null;
-      if (Array.isArray(fine)) {
-        const bms = fine.length > 1 ? fine[1].time - fine[0].time : 60000;
-        let last = null;
-        for (const b of fine) {
-          if (b.time + bms <= e.t || b.time + bms > limit) continue; // the minute that holds the entry's moment counts
-          if (!entered) { if (d.market || (b.low <= e.p && e.p <= b.high)) entered = Math.max(b.time, e.t); else continue; } // d.market: a rules setup, in at its entry moment
-          const hitStop = up === 1 ? b.low <= st.p : b.high >= st.p, hitTarget = up === 1 ? b.high >= tg.p : b.low <= tg.p;
-          if (hitStop || hitTarget) { exit = { t: b.time, p: hitStop ? st.p : tg.p }; break; }
-          // one point per chart candle: the last close inside it
-          const slot = nc.barAt(b.time), at = slot ? slot.time : b.time;
-          if (last && last.slot === at) last.p = b.close; else { last = { slot: at, t: at, p: b.close }; path.push(last); }
-        }
-        if (exit) { const slot = nc.barAt(exit.t); path.push({ t: slot ? slot.time : exit.t, p: exit.p }); exit = path[path.length - 1]; }
-        return { path, exit, entered: entered == null ? null : (nc.barAt(entered) || { time: entered }).time };
+    // The trade on a list of minutes, up to the limit (the chart's moment).
+    function playMinutes(fine, d, e, st, tg, up, limit) {
+      const bms = fine.length > 1 ? fine[1].time - fine[0].time : 60000, path = [];
+      let exit = null, entered = null, last = null;
+      for (const b of fine) {
+        if (b.time + bms <= e.t || b.time + bms > limit) continue; // the minute that holds the entry's moment counts
+        if (!entered) { if (d.market || (b.low <= e.p && e.p <= b.high)) entered = Math.max(b.time, e.t); else continue; } // d.market: a rules setup, in at its entry moment
+        const hitStop = up === 1 ? b.low <= st.p : b.high >= st.p, hitTarget = up === 1 ? b.high >= tg.p : b.low <= tg.p;
+        if (hitStop || hitTarget) { exit = { t: b.time, p: hitStop ? st.p : tg.p }; break; } // one minute touching both counts the stop
+        // one point per chart candle: the last close inside it
+        const slot = nc.barAt(b.time), at = slot ? slot.time : b.time;
+        if (last && last.slot === at) last.p = b.close; else { last = { slot: at, t: at, p: b.close }; path.push(last); }
       }
+      if (exit) { const slot = nc.barAt(exit.t); path.push({ t: slot ? slot.time : exit.t, p: exit.p }); exit = path[path.length - 1]; }
+      return { path, exit, entered: entered == null ? null : (nc.barAt(entered) || { time: entered }).time };
+    }
+    // A trade runs until its stop or its target is touched (the trader's rule: no time exit), so the drawn width never ends
+    // it (2026-10-05: a narrow position said "Open +0.36R" under the badge "Stop hit -1R"). The minutes are asked for one day
+    // after the entry, then 4, then 16, only as far as the trade is still open and the chart's moment is later; worked out
+    // once per position, moment and candles (it is asked for on every repaint).
+    const DAY = 86400000, played = new Map();
+    function tradePath(d, e, st, tg, up) {
+      const m = nc.moment ? nc.moment() : null, limit = m == null ? Infinity : m, tail = nc.bars.length ? nc.bars[nc.bars.length - 1] : null;
+      const key = [nc.coin, nc.tf, d.tool, d.market ? 1 : 0, e.t, e.p, st.p, tg.p, limit, minutesVer, nc.bars.length, tail && tail.time, tail && tail.close].join("|"), had = played.get(key);
+      if (had) return had;
+      const keep = (r) => { if (played.size > 60) played.delete(played.keys().next().value); played.set(key, r); return r; };
+      let best = null;
+      for (const days of [1, 4, 16]) {
+        const to = e.t + days * DAY, fine = minutesFor(e, to);
+        if (!Array.isArray(fine)) break; // loading or none: what the shorter reach gave, or the chart's own candles
+        best = playMinutes(fine, d, e, st, tg, up, limit);
+        if (best.exit || limit <= to || to >= Date.now()) return keep(best);
+      }
+      if (best) return keep(best);
+      const path = [];
+      let exit = null, entered = null;
       for (const b of nc.bars) {
-        if (b.time <= e.t || b.time > tEnd) continue;
+        if (b.time <= e.t) continue;
         if (!entered) { if (d.market || (b.low <= e.p && e.p <= b.high)) entered = b.time; else continue; }
         const hitStop = up === 1 ? b.low <= st.p : b.high >= st.p, hitTarget = up === 1 ? b.high >= tg.p : b.low <= tg.p;
         if (hitStop || hitTarget) { exit = { t: b.time, p: hitStop ? st.p : tg.p }; path.push(exit); break; } // one candle touching both counts the stop
         path.push({ t: b.time, p: b.close });
       }
-      return { path, exit, entered };
+      return keep({ path, exit, entered });
     }
 
     // ---- creating, selecting, dragging
@@ -621,8 +659,8 @@ const DrawTools = (function () {
     select("cursor");
     function setList(l) { list = l; selected = null; draft = null; redraw(); paintMenu(); }
     function setMemory(m, c) { flush(); ui.memory = m || null; return setCoin(c); }
-    function tradeOf(d) { const e = d.points[0], tEnd = d.points[3] ? d.points[3].t : e.t + 25 * nc.tfMs(); return tradePath(d, e, d.points[1], d.points[2], d.tool === "long" ? 1 : -1, tEnd); }
-    return { paintOrder: () => painted().map((d) => d.tool), measureOf: (d) => measure(d), setCoin, setList, setMemory, tradeOf, select, clear, showAll, get hovered() { return hoverD; }, openSettings: (d) => openSettings(d), get hiddenCount() { return list.filter((d) => d.hidden).length; }, get snap() { return snap; }, get list() { return list; }, get tool() { return tool; }, get magnet() { return magnet; }, undo: doUndo, redo: doRedo };
+    function tradeOf(d) { return tradePath(d, d.points[0], d.points[1], d.points[2], d.tool === "long" ? 1 : -1); }
+    return { lookOf: (d) => positionLook(d), paintOrder: () => painted().map((d) => d.tool), measureOf: (d) => measure(d), setCoin, setList, setMemory, tradeOf, select, clear, showAll, get hovered() { return hoverD; }, openSettings: (d) => openSettings(d), get hiddenCount() { return list.filter((d) => d.hidden).length; }, get snap() { return snap; }, get list() { return list; }, get tool() { return tool; }, get magnet() { return magnet; }, undo: doUndo, redo: doRedo };
   }
 
   return { attach, DEFAULTS, TEMPLATES, NAMES };

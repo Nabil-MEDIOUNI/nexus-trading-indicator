@@ -384,6 +384,40 @@ test.describe("the Lab", () => {
     expect(after[2]).toBeCloseTo(t.target, 9);
   });
 
+  test("a position says nothing on its entry line; once a candle is in, the trade is one solid block with its state beside the line", async ({ page, app }) => {
+    // 2026-10-05: "i don't like how the dialog hiding the entry line of the not triggered in the position drawing ... better
+    // none ... once it touches a candle the position starts to draw. also the background should not just fill with the
+    // candles but the full background of red/green to be filled like in tradingview"
+    seed(app, 1);
+    await openLab(page);
+    const look = () => page.evaluate(() => { const c = ChartView.chart, d = ChartView.tools.list.find((x) => x.id === "trade-position"), L = ChartView.tools.lookOf(d), ye = c.series.priceToCoordinate(d.points[0].p); return { fill: L.fill, labels: L.labels.map((x) => ({ text: x.text, kind: x.kind, off: Math.round(Math.abs(x.y - ye)) })), entryBar: c.barAt(d.points[0].t).time, prices: d.points.slice(0, 3).map((q) => q.p) }; });
+    // at the entry moment no candle is in yet: the two zones, no block, and nothing written on the entry line
+    let L = await look();
+    expect(L.fill).toBeNull();
+    expect(L.labels.map((x) => x.kind)).toEqual(["target", "stop"]);
+    expect(L.labels.every((x) => x.off >= 12)).toBe(true);
+    // the replay goes on: the trade is ONE block from the entry candle and price to where the price stands
+    await page.evaluate(() => ChartView.chart.replay.step(3));
+    await expect.poll(async () => (await look()).fill !== null).toBe(true);
+    L = await look();
+    expect(L.fill.t1).toBe(L.entryBar);
+    expect(L.fill.t2).toBeGreaterThan(L.fill.t1);
+    expect(L.fill.p1).toBe(L.prices[0]);
+    const state = L.labels.find((x) => x.kind === "state");
+    expect(state.text).toMatch(/^(Open|Closed) [+-]\d+\.\d\dR$/);
+    expect(state.off).toBeGreaterThanOrEqual(12); // beside the entry line, never on it
+    if (/^Closed/.test(state.text)) expect([L.prices[1], L.prices[2]]).toContain(L.fill.p2); // ended: the block reaches the stop or the target exactly
+    // A trade has no time exit: it runs until its stop or its target, however narrow the position was drawn, and the drawing
+    // says what the result badge says ("has to be smarter and accurate": a narrow position said Open +0.36R under Stop hit -1R)
+    await page.evaluate(() => { const d = ChartView.tools.list.find((x) => x.id === "trade-position"); d.points[3].t = d.points[0].t + 900000; });
+    await page.evaluate(() => ChartView.chart.replay.step(5));
+    const both = () => page.evaluate(() => { const d = ChartView.tools.list.find((x) => x.id === "trade-position"), L = ChartView.tools.lookOf(d), st = L.labels.find((x) => x.kind === "state"); return { drawn: st ? st.text.split(" ")[0] : "none", badge: /hit/.test(document.getElementById("rpResult").textContent) ? "Closed" : "Open", t2: L.fill && L.fill.t2, end: L.end, width: d.points[3].t, p2: L.fill && L.fill.p2 }; });
+    await expect.poll(async () => { const b = await both(); return b.drawn === b.badge && b.t2 > b.width; }).toBe(true);
+    const B = await both();
+    expect(B.end).toBeGreaterThanOrEqual(B.t2); // the zones reach as far as the trade went
+    if (B.drawn === "Closed") expect([L.prices[1], L.prices[2]]).toContain(B.p2);
+  });
+
   test("the trader's own trade has no lessons (its position is the trade), and the quick answers have what was right and what was wrong", async ({ page, app }) => {
     // 2026-10-05: "why the Quick answers are all related to losses? and if it's a manual trade why do i need lesson section?"
     const at = AT - 8 * 3600000, mine = { id: "mine|1|1", source: "mine", name: "", coin: "ALGO", tf: "15m", side: 1, entryTime: at, entry: 0.0968, stop: 0.0955, target: 0.099, grade: null, tags: [], dialog: [], submitted: false, submittedAt: null, entryChart: null, drawings: [], rules: null, createdAt: at, updatedAt: at, deletedAt: null };
