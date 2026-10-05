@@ -9,6 +9,9 @@ import urllib.parse
 import test_server as base  # the shared server setup (never the real cockpit/data)
 
 server = base.server
+server.trade_story = lambda trade: (
+    None
+)  # the candles are Kraken's (a store here would hold its file); see Story
 
 SETUP = {
     "id": "sweep|SOL|15m|1000",
@@ -382,6 +385,77 @@ class Result(unittest.TestCase):
         )
 
 
+class Story(unittest.TestCase):
+    def test_the_story_before_the_entry_says_what_the_level_did_and_where_the_stop_and_target_sit(
+        self,
+    ):
+        import lab_claude
+
+        m = 60000
+        rows = [
+            [0, 10.2, 10.3, 10.1, 10.2, 1],
+            [
+                m,
+                10.2,
+                10.25,
+                9.9,
+                10.15,
+                1,
+            ],  # wicks below the Asia low 10.0, closes back above: a sweep
+            [2 * m, 10.15, 10.4, 10.1, 10.35, 1],  # the trigger, up
+            [
+                3 * m,
+                10.35,
+                10.5,
+                10.3,
+                10.4,
+                1,
+            ],  # the entry's own candle: not known yet
+        ]
+        chart = {
+            "liquidityLevels": [{"name": "Asia low", "price": 10.0}],
+            "nexusTable": {"rows": [{"tf": "4H", "swing": "up", "internal": "down"}]},
+        }
+        trade = {
+            "entry": 10.35,
+            "stop": 9.85,
+            "target": 11.1,
+            "side": 1,
+            "entryTime": 3 * m,
+        }
+        st = lab_claude.story(trade, chart, rows)
+        self.assertEqual(st["candlesRead"], 3)
+        lv = st["atTheLevels"][0]
+        self.assertEqual(
+            (lv["level"], lv["lastMinsBefore"], lv["sweeps"]), ("Asia low", 2, 1)
+        )
+        self.assertIn("a sweep", lv["last"])
+        self.assertEqual(st["triggerCandle"]["direction"], "with the trade")
+        self.assertEqual(st["range24"]["entryAtPctOfRange"], 90)
+        self.assertEqual(
+            (st["stopVsLegExtreme"]["extreme"], st["stopVsLegExtreme"]["stopBeyondIt"]),
+            (9.9, True),
+        )
+        self.assertTrue(st["targetVsRange"]["targetBeyondTheRange"])
+        self.assertTrue(st["timeframes"]["4H"]["swingWithTrade"])
+        # the prompts carry it
+        t = {
+            "coin": "SOL",
+            "tf": "1m",
+            "source": "mine",
+            "dialog": [],
+            "grade": "A+",
+            **trade,
+        }
+        for text in (
+            lab_claude.suggest_prompt(t, "why", st, []),
+            lab_claude.suggest_prompt(t, "names", st, []),
+            lab_claude.prompt(t, None, True, st),
+        ):
+            self.assertIn('"atTheLevels"', text)
+        self.assertIn("why it is A+", lab_claude.suggest_prompt(t, "why", st, []))
+
+
 class NoFees(unittest.TestCase):
     def test_results_stored_after_fees_are_read_without_them_once_and_the_net_is_kept(
         self,
@@ -492,10 +566,24 @@ class LockPurgeNames(base.ServerCase):
         fake = os.path.join(server.LAB_DIR, "fake_claude.py")
         with open(fake, "w", encoding="utf-8") as f:
             f.write(
-                "import sys\nsys.stdin.read()\nprint('1. London Asia sweep')\nprint('2. NY AM retrace')\nprint('3. 1H FVG reclaim')\nprint('4. extra')\n"
+                "import sys\nsys.stdin.read()\nprint('1. London Asia sweep')\nprint('2. NY AM retrace')\nprint('121.27 swept')\nprint('4. extra')\n"
             )
         server.CLAUDE_CMD = fake
         got = self.api.call("POST", "/api/lab/trades/names", {"id": self.mine["id"]})[1]
         self.assertEqual(
-            got["names"], ["London Asia sweep", "NY AM retrace", "1H FVG reclaim"]
+            got["names"], ["London Asia sweep", "NY AM retrace", "121.27 swept"]
+        )
+        # the why of the grade, the same way; only once the trade is graded
+        self.assertEqual(
+            self.api.call("POST", "/api/lab/trades/why", {"id": self.mine["id"]})[0],
+            400,
+        )
+        self.api.call(
+            "POST",
+            "/api/lab/trades/update",
+            {"id": self.mine["id"], "changes": {"grade": "A"}},
+        )
+        got = self.api.call("POST", "/api/lab/trades/why", {"id": self.mine["id"]})[1]
+        self.assertEqual(
+            got["whys"], ["London Asia sweep", "NY AM retrace", "121.27 swept"]
         )

@@ -46,22 +46,8 @@ def drawing_levels(drawings):
     return out
 
 
-def entry_read(trade, chart, drawings=None):
-    """Where the entry, the stop and the target sit against what the chart showed at the entry and the trader's own drawings, in
-    plain facts (no judgement)."""
-    e, s, t, side = trade["entry"], trade["stop"], trade["target"], trade["side"]
-    risk = abs(e - s)
-    out = {
-        "side": "buy" if side == 1 else "sell",
-        "entry": e,
-        "stop": s,
-        "target": t,
-        "stopDistancePct": _pct(s, e),
-        "reward": round(abs(t - e) / risk, 2) if risk else None,
-    }
-    if not chart:
-        return out
-    # every price level the chart had at the entry, with a name
+def named_levels(chart, drawings=None):
+    """Every price level the chart had at the entry, with a name, and the trader's own drawings: [(price, name)]."""
     levels = []
     for x in chart.get("swingPoints") or []:
         levels.append((x["price"], f"swing {x['label']}"))
@@ -85,6 +71,206 @@ def entry_read(trade, chart, drawings=None):
     levels += drawing_levels(
         drawings if drawings is not None else chart.get("drawings")
     )
+    return levels
+
+
+def _ms(iso):
+    try:
+        return int(
+            datetime.strptime(iso, "%Y-%m-%dT%H:%MZ")
+            .replace(tzinfo=timezone.utc)
+            .timestamp()
+            * 1000
+        )
+    except (TypeError, ValueError):
+        return None
+
+
+def story(trade, chart, rows):
+    """What the price did before the entry (the trader, 2026-10-05: "the ai has to be smarted by knowing what that level was
+    doing exactly and it did right before the entry and where it's heading"), from the trade's timeframe candles closed before
+    the entry (rows: [t, o, h, l, c, v]) and the levels the chart had at the entry. Facts in minutes before the entry, no
+    judgement: the structure leading in, what happened at each level (a sweep, a close through, a retest), the trigger
+    candle, the recent range, where the stop and the target sit against it, and the timeframes with or against the trade."""
+    e, s, t, side, at = (
+        trade["entry"],
+        trade["stop"],
+        trade["target"],
+        trade["side"],
+        trade["entryTime"],
+    )
+    rows = [r for r in rows or [] if r[0] < at][-60:]
+    if len(rows) < 3 or e == s:
+        return None
+    chart = chart or {}
+    before = lambda ms: round((at - ms) / 60000)  # noqa: E731
+    pct = lambda a, b: round((a - b) / b * 100, 3)  # noqa: E731
+    trs = [
+        max(r[2] - r[3], abs(r[2] - q[4]), abs(r[3] - q[4]))
+        for q, r in zip(rows, rows[1:])
+    ][-14:]
+    atr = sum(trs) / len(trs)
+    in_atr = lambda d: round(d / atr, 2) if atr else None  # noqa: E731
+    out = {"candlesRead": len(rows), "atr14": round(atr, 8)}
+
+    # the structure leading in: the last swing points and breaks before the entry
+    sw = [
+        (x["label"], x["price"], _ms(x.get("time")))
+        for x in chart.get("swingPoints") or []
+    ]
+    sw = sorted([x for x in sw if x[2] is not None and x[2] < at], key=lambda x: x[2])
+    out["structureLeadingIn"] = [
+        {"swing": lb, "price": p, "minsBefore": before(ms), "entryVsItPct": pct(e, p)}
+        for lb, p, ms in sw[-4:]
+    ]
+    out["breaksBefore"] = [
+        {
+            "break": x["label"],
+            "direction": x.get("direction"),
+            "price": x["price"],
+            "minsBefore": before(_ms(x.get("time"))),
+        }
+        for x in chart.get("breaks") or []
+        if _ms(x.get("time")) is not None and _ms(x.get("time")) < at
+    ][-3:]
+
+    # the recent range (the last 24 candles) and where the entry sits in it
+    win = rows[-24:]
+    hi, lo = max(win, key=lambda r: r[2]), min(win, key=lambda r: r[3])
+    out["range24"] = {
+        "high": hi[2],
+        "highMinsBefore": before(hi[0]),
+        "low": lo[3],
+        "lowMinsBefore": before(lo[0]),
+        "entryAtPctOfRange": round((e - lo[3]) / (hi[2] - lo[3]) * 100)
+        if hi[2] > lo[3]
+        else None,
+    }
+    # the leg into the entry: from the extreme against the trade
+    ext = lo if side == 1 else hi
+    ext_p = ext[3] if side == 1 else ext[2]
+    out["legIntoEntry"] = {
+        "from": ext_p,
+        "minsBefore": before(ext[0]),
+        "movePct": pct(e, ext_p),
+        "moveAtr": in_atr(abs(e - ext_p)),
+    }
+
+    # what happened at each level the price traded at: a sweep (a wick through, the close back), a close through, a retest
+    # (back to a level closed through, the close holding the new side); the last thing it did and how often
+    names = {}
+    for p, n in named_levels(chart):
+        names.setdefault(round(p, 10), []).append(n)
+    # one line a level (a level the price chopped through counts its crossings instead of listing each)
+    at_levels = []
+    for p, ns in names.items():
+        broke, seen = 0, []
+        for k, r in enumerate(rows):
+            o, h, lw, c = r[1], r[2], r[3], r[4]
+            prev = rows[k - 1][4] if k else o
+            was = 1 if prev > p else -1 if prev < p else 0
+            if not (lw <= p <= h) or was == 0:
+                continue
+            now = 1 if c > p else -1 if c < p else 0
+            if now == -was:
+                kind, broke = "close through", now
+                what = f"closed through it {'upward' if now == 1 else 'downward'}"
+            elif now == was and broke == now:
+                kind = "retest"
+                what = f"retested it from {'above' if now == 1 else 'below'}, the close held"
+            elif now == was:
+                kind = "sweep"
+                what = (
+                    f"wicked {'below' if was == 1 else 'above'} it to {lw if was == 1 else h} and closed back "
+                    f"{'above' if was == 1 else 'below'} (a sweep)"
+                )
+            else:
+                continue
+            seen.append((kind, what, before(r[0])))
+        if not seen:
+            continue
+        line = {
+            "level": " / ".join(ns[:3]),
+            "price": p,
+            "last": seen[-1][1],
+            "lastMinsBefore": seen[-1][2],
+            "firstMinsBefore": seen[0][2],
+        }
+        for kind in ("sweep", "close through", "retest"):
+            n = sum(1 for x in seen if x[0] == kind)
+            if n:
+                line[
+                    {
+                        "sweep": "sweeps",
+                        "close through": "closesThrough",
+                        "retest": "retests",
+                    }[kind]
+                ] = n
+        at_levels.append(line)
+    at_levels.sort(key=lambda x: x["lastMinsBefore"])
+    out["atTheLevels"] = at_levels[:10]
+
+    # the trigger candle: the last one closed before the entry
+    o, h, lw, c = rows[-1][1:5]
+    rng = h - lw
+    out["triggerCandle"] = {
+        "open": o,
+        "high": h,
+        "low": lw,
+        "close": c,
+        "direction": "flat"
+        if c == o
+        else ("with the trade" if (c - o) * side > 0 else "against the trade"),
+        "bodyPctOfRange": round(abs(c - o) / rng * 100) if rng else 0,
+        "rangeAtr": in_atr(rng),
+        "closedThrough": [
+            " / ".join(ns[:2]) for p, ns in names.items() if min(o, c) < p < max(o, c)
+        ][:4],
+    }
+    # the stop against the leg's extreme (beyond it or inside the leg), the target against the range
+    out["stopVsLegExtreme"] = {
+        "extreme": ext_p,
+        "stopBeyondIt": (s - ext_p) * -side > 0,
+        "gapPct": round(abs(s - ext_p) / ext_p * 100, 3),
+        "gapAtr": in_atr(abs(s - ext_p)),
+        "stopAtr": in_atr(abs(e - s)),
+    }
+    far = hi[2] if side == 1 else lo[3]
+    out["targetVsRange"] = {
+        "rangeEdge": far,
+        "targetBeyondTheRange": (t - far) * side > 0,
+        "targetAtr": in_atr(abs(t - e)),
+    }
+    # where it is heading: each timeframe of the Nexus table at the entry, with or against the trade
+    want = "up" if side == 1 else "down"
+    out["timeframes"] = {
+        x["tf"]: {
+            "swing": x.get("swing"),
+            "internal": x.get("internal"),
+            "swingWithTrade": x.get("swing") == want,
+        }
+        for x in (chart.get("nexusTable") or {}).get("rows") or []
+        if x.get("tf")
+    }
+    return out
+
+
+def entry_read(trade, chart, drawings=None):
+    """Where the entry, the stop and the target sit against what the chart showed at the entry and the trader's own drawings, in
+    plain facts (no judgement)."""
+    e, s, t, side = trade["entry"], trade["stop"], trade["target"], trade["side"]
+    risk = abs(e - s)
+    out = {
+        "side": "buy" if side == 1 else "sell",
+        "entry": e,
+        "stop": s,
+        "target": t,
+        "stopDistancePct": _pct(s, e),
+        "reward": round(abs(t - e) / risk, 2) if risk else None,
+    }
+    if not chart:
+        return out
+    levels = named_levels(chart, drawings)
     gaps = chart.get("fvgs") or []
     zones = [(g["name"], g["bottom"], g["top"]) for g in gaps] + [
         (x.get("name") or "S/R", x["bottom"], x["top"])
@@ -139,9 +325,7 @@ def compact_chart(chart):
     return {k: chart[k] for k in keep if chart.get(k) not in (None, [], {})}
 
 
-def prompt(trade, chart_now, first):
-    """The prompt for one answer. first: the first answer reviews the trade objectively and suggests how to review it; later
-    answers are a conversation that checks the trader's words against the chart."""
+def _head(trade):
     head = {
         "coin": trade["coin"],
         "timeframe": trade["tf"],
@@ -151,6 +335,7 @@ def prompt(trade, chart_now, first):
         else "the trader's own trade",
         "name": trade.get("name") or None,
         "grade": trade.get("grade"),
+        "whyOfTheGrade": trade.get("gradeWhy") or None,
         "quickAnswers": trade.get("tags") or [],
     }
     if trade.get("rules"):
@@ -160,6 +345,60 @@ def prompt(trade, chart_now, first):
             for k in ("set", "kz", "level", "targetName", "plannedR")
             if r.get(k) is not None
         }
+    return head
+
+
+STORY_NOTE = """THE STORY BEFORE THE ENTRY (worked out from the trade's own timeframe candles closed before the entry and the levels on the
+chart at the entry; minutes before the entry; facts, no judgement): the swing structure leading in, what the price did at each
+level (a sweep: a wick through and the close back; a close through; a retest: back to a level closed through, the close holding),
+the leg into the entry, the trigger candle, the last 24 candles' range and where the entry sits in it (0 the low, 100 the high),
+the stop against the leg's extreme and the target against the range in ATR(14) of the timeframe, and every timeframe of the
+Nexus table with or against the trade."""
+
+
+def suggest_prompt(trade, what, story_, names):
+    """The prompt for Claude's three names of a setup, or three lines of why for its grade (D54): precise, from the facts."""
+    dump = lambda x: json.dumps(x, separators=(",", ":"))  # noqa: E731
+    talk = (
+        "\n".join(
+            f"{m['from'].upper()}: {m['text']}"
+            for m in (trade.get("dialog") or [])[-8:]
+        )
+        or "(none yet)"
+    )
+    grade = trade.get("grade")
+    if what == "names":
+        ask = """Suggest three short names (two to six words, plain English, no em dashes) for this trade's setup, so each kind of
+setup can be found, graded and tested as its own strategy. Name what actually happened, from the facts below: the level and its
+timeframe and what the price did there just before the entry (swept, closed through, retested), the trigger, the killzone, and
+the timeframes it trades with. Reuse a name already in use only when the setup is the same kind. Answer with the three names
+only, one per line, no numbering."""
+    else:
+        ask = f"""The trader graded this trade {grade}. Suggest three different one-line reasons (at most 22 words each, plain English,
+no em dashes) why it is {grade}, each built on the facts below and naming them precisely: what the level did just before the
+entry, the trigger, where the stop sits (beyond the leg's extreme or inside it, in ATR) and where the target sits (at which
+level, inside or beyond the range, what is in the way), and the timeframes with or against it. A Skip names what breaks the
+setup. Use what the trader already said where it fits. Answer with the three lines only, one per line, no numbering."""
+    return f"""A day trader reviews trades in the Nexus Cockpit's Playbook to find what makes an A+ or A setup. Be precise and
+objective: every word must be true of this chart.
+
+{RULES}
+
+{ask}
+
+NAMES IN USE: {dump(names)}
+THE TRADE: {dump(_head(trade))}
+THE ENTRY READ (where the entry, the stop and the target sit against the chart at the entry): {dump(entry_read(trade, trade.get("entryChart")))}
+{STORY_NOTE}
+{dump(story_) if story_ else "(no candles)"}
+THE CONVERSATION:
+{talk}"""
+
+
+def prompt(trade, chart_now, first, story_=None):
+    """The prompt for one answer. first: the first answer reviews the trade objectively and suggests how to review it; later
+    answers are a conversation that checks the trader's words against the chart. story_: what the price did before the entry."""
+    head = _head(trade)
     read = entry_read(trade, trade.get("entryChart"))
     history = (
         "\n".join(
@@ -192,6 +431,9 @@ THE TRADE
 
 THE ENTRY READ (worked out from the chart at the entry; prices, no judgement)
 {dump(read)}
+
+{STORY_NOTE}
+{dump(story_) if story_ else "(no candles)"}
 
 THE CHART AT THE ENTRY (Nexus and the other indicators; times UTC; nothing after the entry)
 {dump(at_entry) if at_entry else "(not stored yet)"}

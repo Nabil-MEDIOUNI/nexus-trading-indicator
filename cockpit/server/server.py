@@ -497,9 +497,39 @@ def lock_trade(body):
     return lab_call(lab_store.set_result, trade["id"], locked, result)
 
 
-def suggest_names(body):
-    """Claude suggests three names for a trade's setup, from the trade, its conversation and the names in use (D51)."""
+def trade_story(trade):
+    """What the price did before the entry (lab_claude.story), from the 60 candles of the trade's timeframe closed before it."""
+    tf = str(trade.get("tf") or "15m").lower()
+    ms = candle_store.TF_MS.get(tf)
+    if not ms:
+        return None
+    at = int(trade["entryTime"])
+    try:
+        got = candles().get(trade["coin"], tf, at - 61 * ms, at, with_forming=False)
+    except Exception as e:  # noqa: BLE001 (no candles: Claude works from the chart alone)
+        log.warning("no story before the entry of %s: %s", trade.get("id"), e)
+        return None
+    rows = got.get("candles", []) if isinstance(got, dict) else got
+    st = lab_claude.story(trade, trade.get("entryChart"), rows)
+    if st is None:
+        log.warning(
+            "no story before the entry of %s: %d candles",
+            trade.get("id"),
+            len(rows or []),
+        )
+    return st
+
+
+def suggest(body, what):
+    """Claude suggests three names for a trade's setup (D51), or three lines of why for its grade (D54), from the trade, the
+    entry read, what the price did before the entry, the conversation and the names in use."""
     trade = lab_call(lab_store.get, (body or {}).get("id"))
+    if what == "why" and not trade.get("grade"):
+        raise HttpError(
+            400,
+            "bad_request",
+            "Grade the trade first: the why is the why of its grade.",
+        )
     names = sorted(
         {
             t.get("name")
@@ -507,33 +537,13 @@ def suggest_names(body):
             if t.get("name") and not t.get("deletedAt")
         }
     )
-    head = {
-        k: trade.get(k) for k in ("coin", "tf", "side", "grade", "tags", "gradeWhy")
-    }
-    talk = (
-        "\n".join(
-            f"{m['from'].upper()}: {m['text']}"
-            for m in (trade.get("dialog") or [])[-8:]
-        )
-        or "(none yet)"
-    )
-    read = lab_claude.entry_read(trade, trade.get("entryChart"))
-    prompt = f"""A day trader names the setups they review, so each kind of setup can be found, graded and tested as its own
-strategy. Suggest three short names (two to six words, plain English, no em dashes) for this trade's setup, from what the trade
-shows: the killzone, the liquidity taken, the trigger, the timeframes, the location. Reuse a name already in use when the setup
-is the same kind. Answer with the three names only, one per line, no numbering.
-
-NAMES IN USE: {json.dumps(names)}
-THE TRADE: {json.dumps(head)}
-THE ENTRY READ: {json.dumps(read, separators=(",", ":"))}
-THE CONVERSATION:
-{talk}"""
-    # a list marker at the start goes ("1.", "2)", "-"), a name's own digits stay ("1H FVG reclaim")
+    text = lab_claude.suggest_prompt(trade, what, trade_story(trade), names)
+    # a list marker at the start goes ("1. ", "2) ", "- "), a line's own digits stay ("1H FVG reclaim", "121.27 swept")
     lines = [
-        re.sub(r"^\s*(?:[-*]|\d+[.)])\s*", "", x).strip().strip("*")
-        for x in ask_claude(prompt).splitlines()
+        re.sub(r"^\s*(?:[-*]|\d+[.)])\s+", "", x).strip().strip("*").strip()
+        for x in ask_claude(text).splitlines()
     ]
-    return {"names": [x for x in lines if x][:3]}
+    return {"names" if what == "names" else "whys": [x for x in lines if x][:3]}
 
 
 def ask_about_trade(body):
@@ -562,7 +572,7 @@ def ask_about_trade(body):
     if not any(m["from"] == "trader" for m in dialog):
         raise HttpError(400, "bad_request", "Write what you see first.")
     first = not any(m["from"] == "claude" for m in dialog)
-    reply = ask_claude(lab_claude.prompt(trade, chart, first))
+    reply = ask_claude(lab_claude.prompt(trade, chart, first, trade_story(trade)))
     answer = {
         "id": f"c{int(time.time() * 1000)}",
         "from": "claude",
@@ -1067,8 +1077,9 @@ class AppHandler(BaseHTTPRequestHandler):
             self._json(
                 200, lab_call(lab_store.purge, (self.read_json_body() or {}).get("id"))
             )
-        elif parsed.path == "/api/lab/trades/names":
-            self._json(200, suggest_names(self.read_json_body()))
+        elif parsed.path in ("/api/lab/trades/names", "/api/lab/trades/why"):
+            what = "names" if parsed.path.endswith("names") else "why"
+            self._json(200, suggest(self.read_json_body(), what))
         elif parsed.path in ("/api/lab/trades/update", "/api/lab/trades/restore"):
             b = self.read_json_body() or {}
             if parsed.path.endswith("update"):

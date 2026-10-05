@@ -29,6 +29,7 @@ const LabView = (function () {
   let trades = null, cur = null, draft = null, picking = null, active = false, pendingRoute = null, thinking = false, editing = null, undoMsg = null, before = null;
   const reads = {}; // trade id -> { trade, lessons } from /api/lab/trades/read, or "reading"
   let naming = null; // the names Claude suggested for the open trade, or "asking"
+  let whying = null; // the lines of why Claude suggested for the open trade's grade, or "asking" (D54)
   const filter = { source: "all", state: "" };
   const phrasing = {}; // box id -> "asking" or { text }
   const compose = {}; // trade id -> the message being written
@@ -137,6 +138,15 @@ const LabView = (function () {
     if (t.locked && t.result) return `<p class="lab-outcome"><span class="lab-res ${resultClass(t.result)}">${resultText(t.result)}</span><span class="k"> ${minsText(t.result.mins)}</span><button type="button" class="lab-link" id="labUnlock">Unlock to move it</button></p>`;
     return `<div class="lab-lock"><button type="button" class="btn" id="labLock">Lock the position</button><span class="k">Fixes it and shows how it did.</span></div>`;
   }
+  // why the grade, one line; Claude suggests three from the facts before the entry (D54)
+  function whyHtml(t) {
+    const sugg = whying === "asking" ? '<p class="k lab-wait">Claude is reading what the price did before the entry. About 20 seconds.</p>'
+      : Array.isArray(whying) ? whying.map((w) => `<button type="button" data-use-why="${esc(w)}">${esc(w)}</button>`).join("") : "";
+    return `<div class="lab-why"><label for="labWhy">Why ${esc(t.grade)}</label>
+      <input id="labWhy" value="${esc(t.gradeWhy || "")}" placeholder="In one line: what makes it ${esc(t.grade)}" maxlength="600" autocomplete="off">
+      <button type="button" class="lab-link" id="labSuggestWhy">Suggest a why</button></div>
+      ${sugg ? `<div class="lab-whys">${sugg}</div>` : ""}`;
+  }
   function nameHtml(t) {
     const names = [...new Set((trades || []).map((x) => x.name).filter(Boolean))];
     const sugg = naming === "asking" ? '<span class="k lab-wait">Claude is thinking of names.</span>' : Array.isArray(naming) ? naming.map((n) => `<button type="button" class="lab-chipbtn" data-use-name="${esc(n)}">${esc(n)}</button>`).join("") : "";
@@ -193,7 +203,7 @@ const LabView = (function () {
           <p class="lab-sub">${esc(berlin.format(new Date(t.entryTime)))}${kz ? `, ${esc(kz)}` : ""}${t.source === "mine" ? ", your trade" : ""}</p></div>
         ${t.deletedAt ? "" : `<div class="lab-verdict" role="group" aria-label="Grade">${GRADES.map((g) => `<button type="button" data-grade="${g}" aria-pressed="${t.grade === g}">${g}</button>`).join("")}</div>`}
       </header>
-      ${t.grade && !t.deletedAt ? `<label class="lab-why"><span>Why ${esc(t.grade)}</span><input id="labWhy" value="${esc(t.gradeWhy || "")}" placeholder="In one line: what makes it ${esc(t.grade)}" maxlength="600" autocomplete="off"></label>` : ""}
+      ${t.grade && !t.deletedAt ? whyHtml(t) : ""}
       ${nameHtml(t)}
       ${story}
       <div class="lab-nums">${numsHtml(t)}</div>
@@ -302,7 +312,7 @@ const LabView = (function () {
 
   function select(id, how) {
     const t = byId(id); if (!t) return;
-    cur = id; draft = null; picking = null; editing = null; thinking = false; naming = null;
+    cur = id; draft = null; picking = null; editing = null; thinking = false; naming = null; whying = null;
     for (const k of Object.keys(phrasing)) delete phrasing[k];
     paintList(); paintDetail();
     const det = $("labDetail"); if (det) det.scrollTop = 0;
@@ -447,6 +457,13 @@ const LabView = (function () {
       catch (err) { naming = null; paintDetail(); hint(err.message); }
       return;
     }
+    if (b.id === "labSuggestWhy") {
+      whying = "asking"; paintDetail();
+      try { const got = await api("POST", "/api/lab/trades/why", { id: t.id }); if (cur === t.id) { whying = got.whys; paintDetail(); } }
+      catch (err) { whying = null; paintDetail(); hint(err.message); }
+      return;
+    }
+    if (b.dataset.useWhy) { whying = null; t.gradeWhy = b.dataset.useWhy; return change({ gradeWhy: b.dataset.useWhy }); }
     if (b.dataset.useName) { naming = null; t.name = b.dataset.useName; return change({ name: b.dataset.useName }); }
     if (b.id === "labLock" || b.id === "labUnlock") {
       const locked = b.id === "labLock"; b.disabled = true; if (locked) b.textContent = "Working out the result";

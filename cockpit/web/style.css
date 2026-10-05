@@ -1482,7 +1482,10 @@ html.lab-on .foot { display: none; }
 .lab-in-bin .lab-src-seg, .lab-in-bin .lab-state-seg, .lab-in-bin .lab-more { display: none; }
 .lab-items .nm.none { color: var(--ink3); }
 .lab-why { display: flex; align-items: center; gap: 8px; margin: 10px 0 0; font-size: var(--text-sm); }
-.lab-why span { flex: none; font-weight: 600; color: var(--ink2); }
+.lab-why label { flex: none; font-weight: 600; color: var(--ink2); }
+.lab-whys { display: flex; flex-direction: column; gap: 4px; margin-top: 6px; }
+.lab-whys button { font: inherit; font-size: var(--text-xs); text-align: left; padding: 5px 9px; border: 1px solid var(--line); border-radius: 6px; background: var(--surface); color: var(--ink2); cursor: pointer; }
+.lab-whys button:hover { border-color: var(--field); color: var(--ink); }
 .lab-why input { flex: 1; min-width: 0; font: inherit; font-size: var(--text-sm); padding: 5px 8px; border: 1px solid var(--line); border-radius: 6px; background: var(--surface); color: var(--ink); }
 .lab-why input:focus { outline: 2px solid var(--accent); outline-offset: -1px; }
 .lab-namerow { display: flex; align-items: center; gap: 10px; margin-top: 8px; }

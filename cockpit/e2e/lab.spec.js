@@ -308,6 +308,13 @@ test.describe("the Lab", () => {
     await page.locator('[data-grade="A"]').click();
     await page.locator("#labWhy").fill("clean Asia sweep with the 4H");
     await expect.poll(async () => (await saved()).gradeWhy).toBe("clean Asia sweep with the 4H");
+    // Claude suggests the why too, from what the price did before the entry (the story), one click uses one
+    await page.getByRole("button", { name: "Suggest a why" }).click();
+    const why = page.locator("[data-use-why]").first();
+    await expect(why).toContainText("Swept the Asia low"); // the story itself: tests/test_lab_trades.py Story (a test server has no candles)
+    await why.click();
+    await expect.poll(async () => (await saved()).gradeWhy).toContain("Swept the Asia low and closed back");
+    await expect(page.locator("#labWhy")).toHaveValue(/Swept the Asia low/);
     // a trade of the trader's own: lock it, it is fixed and shows how it did; unlock frees it
     await page.getByRole("button", { name: "New trade" }).click();
     await page.locator('[data-pick-coin="ALGO"]').click(); await page.locator('[data-pick-tf="15m"]').click();
