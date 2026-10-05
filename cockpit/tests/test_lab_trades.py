@@ -345,9 +345,7 @@ class Result(unittest.TestCase):
         ]
         r = lab_result.play(rows, 1, m, 10.0, 9.5, 11.5)
         self.assertEqual((r["exit"], r["at"], r["mins"]), ("target", 3 * m, 2))
-        self.assertAlmostEqual(
-            r["R"], 3.0 - 0.0005 * 21.5 / 0.5, delta=0.001
-        )  # fees in R
+        self.assertEqual(r["R"], 3.0)  # R only, no fees (D52)
         both = rows[:2] + [[2 * m, 10, 11.6, 9.4, 10, 1]]
         self.assertEqual(lab_result.play(both, 1, m, 10.0, 9.5, 11.5)["exit"], "stop")
         self.assertEqual(
@@ -384,6 +382,44 @@ class Result(unittest.TestCase):
         )
 
 
+class NoFees(unittest.TestCase):
+    def test_results_stored_after_fees_are_read_without_them_once_and_the_net_is_kept(
+        self,
+    ):
+        import tempfile
+
+        import lab_store
+
+        d = tempfile.mkdtemp()
+        out = lambda R, exit: {"R": R, "exit": exit, "mins": 30}  # noqa: E731
+        rules = lambda i, o: dict(  # noqa: E731
+            lab_store._from_rules(dict(SETUP, id=f"s{i}"), None),
+            rules=dict(plannedR=3.0, outcome=o),
+        )
+        # sell 100, stop 101, target 97: fees 0.0005 a side on 1.0 of risk
+        trades = [
+            rules(1, out(-1.1005, "stop")),
+            rules(2, out(2.9015, "target")),
+            rules(3, out(round(0.5 - 0.0005 * (100 + 99.5) / 1.0, 6), "time")),
+            dict(
+                lab_store._from_rules(dict(SETUP, id="s4"), None),
+                id="mine|4",
+                source="mine",
+                rules=None,
+                locked=True,
+                result={"exit": "target", "R": 2.9015, "at": 9, "mins": 3},
+            ),
+        ]
+        lab_store._write(d, trades, {"what": "test"})
+        got = lab_store.load(d)
+        self.assertEqual(
+            [t["rules"]["outcome"]["R"] for t in got[:3]], [-1.0, 3.0, 0.5]
+        )
+        self.assertEqual(got[3]["result"]["R"], 3.0)
+        self.assertEqual(got[0]["rules"]["outcome"]["afterFees"], -1.1005)  # the record
+        self.assertEqual(lab_store.load(d), got)  # once
+
+
 class LockPurgeNames(base.ServerCase):
     def setUp(self):
         super().setUp()
@@ -392,7 +428,7 @@ class LockPurgeNames(base.ServerCase):
             p = os.path.join(server.LAB_DIR, f)
             if os.path.exists(p):
                 os.remove(p)
-        self.played = {"exit": "target", "R": 2.9, "at": 9, "mins": 30}
+        self.played = {"exit": "target", "R": 3.0, "at": 9, "mins": 30}
         self._play = server.play_position
         server.play_position = lambda coin, p: self.played  # noqa: E731 (the candles are Kraken's; here a stand-in)
         self.mine = self.api.call("POST", "/api/lab/trades", MINE)[1]["trade"]
@@ -406,7 +442,7 @@ class LockPurgeNames(base.ServerCase):
         t = self.api.call(
             "POST", "/api/lab/trades/lock", {"id": self.mine["id"], "locked": True}
         )[1]["trade"]
-        self.assertEqual((t["locked"], t["result"]["R"]), (True, 2.9))
+        self.assertEqual((t["locked"], t["result"]["R"]), (True, 3.0))
         upd = {"id": self.mine["id"], "changes": {"stop": 48.0}}
         self.assertEqual(
             self.api.call("POST", "/api/lab/trades/update", upd)[0], 400
@@ -429,7 +465,7 @@ class LockPurgeNames(base.ServerCase):
             "/api/lab/trades/read",
             {"id": self.mine["id"], "positions": [dict(MINE, target=54.0)]},
         )[1]
-        self.assertEqual(read["trade"]["result"]["R"], 2.9)
+        self.assertEqual(read["trade"]["result"]["R"], 3.0)
         self.assertEqual(len(read["lessons"]), 1)
 
     def test_only_a_trade_in_the_bin_is_deleted_for_good_and_the_log_keeps_it(self):

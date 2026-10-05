@@ -91,43 +91,45 @@ def _from_rules(setup, label):
             },
         )
     decision = label.get("decision")
-    return {
-        "id": "rules|" + setup["id"],
-        "source": "rules",
-        "name": "",  # the trader names each setup (Claude suggests); the rules' set title stays in rules
-        "coin": setup["coin"],
-        "tf": setup.get("trigTf") or "15m",
-        "side": setup["side"],
-        "entryTime": setup["t"],
-        "entry": setup["entry"],
-        "stop": setup["stop"],
-        "target": setup["target"],
-        "grade": "Skip" if decision == "skip" else None,
-        "tags": [x for x in (label.get("reason") or "").split(" · ") if x],
-        "dialog": dialog,
-        "submitted": bool(label.get("submitted")),
-        "submittedAt": label.get("at") if label.get("submitted") else None,
-        "entryChart": None,
-        "drawings": [],
-        "rules": {
-            k: setup.get(k)
-            for k in (
-                "set",
-                "setTitle",
-                "kz",
-                "level",
-                "levelKind",
-                "sweepAt",
-                "targetName",
-                "plannedR",
-                "outcome",
-                "ctx",
-            )
-        },
-        "createdAt": t,
-        "updatedAt": t,
-        "deletedAt": None,
-    }
+    return _without_fees(
+        {
+            "id": "rules|" + setup["id"],
+            "source": "rules",
+            "name": "",  # the trader names each setup (Claude suggests); the rules' set title stays in rules
+            "coin": setup["coin"],
+            "tf": setup.get("trigTf") or "15m",
+            "side": setup["side"],
+            "entryTime": setup["t"],
+            "entry": setup["entry"],
+            "stop": setup["stop"],
+            "target": setup["target"],
+            "grade": "Skip" if decision == "skip" else None,
+            "tags": [x for x in (label.get("reason") or "").split(" · ") if x],
+            "dialog": dialog,
+            "submitted": bool(label.get("submitted")),
+            "submittedAt": label.get("at") if label.get("submitted") else None,
+            "entryChart": None,
+            "drawings": [],
+            "rules": {
+                k: setup.get(k)
+                for k in (
+                    "set",
+                    "setTitle",
+                    "kz",
+                    "level",
+                    "levelKind",
+                    "sweepAt",
+                    "targetName",
+                    "plannedR",
+                    "outcome",
+                    "ctx",
+                )
+            },
+            "createdAt": t,
+            "updatedAt": t,
+            "deletedAt": None,
+        }
+    )  # the research's outcomes are after fees; the Playbook speaks R only (D52)
 
 
 def load(lab_dir):
@@ -135,7 +137,10 @@ def load(lab_dir):
     with _lock:
         trades = _read(lab_dir)
         if trades is not None:
-            return trades
+            fixed = [_without_fees(t) for t in trades]
+            if fixed != trades:
+                _write(lab_dir, fixed, {"what": "results without fees (D52)"})
+            return fixed
         sample = _read_json(os.path.join(lab_dir, "review-sample.json"), {"setups": []})
         labels = _read_json(os.path.join(lab_dir, "labels.json"), {})
         trades = [
@@ -146,6 +151,41 @@ def load(lab_dir):
         if trades:
             _write(lab_dir, trades, {"what": "moved in", "count": len(trades)})
         return trades
+
+
+FEE = 0.0005  # what the research took off each side; only to give it back
+
+
+def _gross(R, exit, side, entry, stop, target):
+    """R as the price moved, from an R stored after fees: the stop is -1, the target its R:R, a close at the day's end solved back
+    (net = gross - fee * (entry + exit) / risk, with exit = entry + gross * risk * side)."""
+    risk = abs(entry - stop)
+    if exit == "stop":
+        return -1.0
+    if exit == "target":
+        return round((target - entry) * side / risk, 3)
+    return round((R + 2 * FEE * entry / risk) / (1 - FEE * side), 3)
+
+
+def _without_fees(t):
+    """D52: the Playbook speaks R only. A rules outcome or a locked result stored after fees is read without them, once; the
+    stored figure stays as afterFees, for the record."""
+    if not _num(t.get("entry")) or not _num(t.get("stop")) or t["entry"] == t["stop"]:
+        return t
+    args = (t["side"], t["entry"], t["stop"], t["target"])
+    rules, o = t.get("rules"), (t.get("rules") or {}).get("outcome")
+    if isinstance(o, dict) and _num(o.get("R")) and not o.get("noFees"):
+        o = dict(
+            o, R=_gross(o["R"], o.get("exit"), *args), afterFees=o["R"], noFees=True
+        )
+        t = dict(t, rules=dict(rules, outcome=o))
+    r = t.get("result")
+    if isinstance(r, dict) and _num(r.get("R")) and not r.get("noFees"):
+        r = dict(
+            r, R=_gross(r["R"], r.get("exit"), *args), afterFees=r["R"], noFees=True
+        )
+        t = dict(t, result=r)
+    return t
 
 
 def _read_json(path, default):
@@ -396,7 +436,10 @@ def set_result(lab_dir, trade_id, locked, result):
                 "only your own trades are locked; a setup's result is the rules' own"
             )
         return dict(
-            t, locked=bool(locked), result=result if locked else None, updatedAt=_now()
+            t,
+            locked=bool(locked),
+            result=dict(result, noFees=True) if locked and result else None,  # D52
+            updatedAt=_now(),
         )
 
     return _change(lab_dir, trade_id, fn, "locked" if locked else "unlocked")

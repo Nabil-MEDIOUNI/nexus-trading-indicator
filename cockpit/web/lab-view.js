@@ -38,6 +38,8 @@ const LabView = (function () {
   // the result: the rules' outcome of a setup, or the trader's own trade once locked (D51)
   const rOf = (t) => (t.rules && t.rules.outcome && Number.isFinite(t.rules.outcome.R) ? t.rules.outcome.R : t.result && Number.isFinite(t.result.R) ? t.result.R : null);
   const rewardOf = (t) => Math.abs(t.target - t.entry) / Math.abs(t.entry - t.stop);
+  // when the trade ended: the rules' outcome, or the locked trade's result (D52)
+  const exitOf = (t) => (t.rules && t.rules.outcome && Number.isFinite(t.rules.outcome.mins) ? t.entryTime + t.rules.outcome.mins * 60000 : t.result && Number.isFinite(t.result.at) ? t.result.at : null);
   const endOf = (t) => t.entryTime + (t.rules && t.rules.outcome ? Math.min(20 * 3600000, Math.max(4 * 3600000, (t.rules.outcome.mins + 180) * 60000)) : 24 * 3600000);
   const titleOf = (t) => t.name || "Unnamed";
   const rText = (r) => `${r > 0 ? "+" : ""}${r.toFixed(1)}R`;
@@ -265,7 +267,7 @@ const LabView = (function () {
   function changeSoon(key, changes, ms) { clearTimeout(later[key]); later[key] = setTimeout(() => change(changes, true), ms || 500); }
 
   // ---- the chart: the trade on it, and what happens there
-  function chartTrade(t) { return { id: t.id, coin: t.coin, tf: t.tf, side: t.side, entryTime: t.entryTime, entry: t.entry, stop: t.stop, target: t.target, rules: t.source === "rules", fixed: !!t.locked, drawings: t.drawings || [], end: endOf(t), exitTime: rOf(t) == null ? null : t.entryTime + t.rules.outcome.mins * 60000 }; } // the setup's position reaches its stop or target
+  function chartTrade(t) { return { id: t.id, coin: t.coin, tf: t.tf, side: t.side, entryTime: t.entryTime, entry: t.entry, stop: t.stop, target: t.target, rules: t.source === "rules", fixed: !!t.locked, drawings: t.drawings || [], end: endOf(t), exitTime: exitOf(t) }; } // the position reaches to where it hit its stop or target
   const handlers = {
     // the chart at the entry, stored once with the trade: what Claude reads (the replay is at the entry when the trade opens)
     ready() {

@@ -222,6 +222,22 @@ test.describe("the Lab", () => {
     expect(end).toBe(60 * 60000);
   });
 
+  test("a locked trade of the trader's own opens without an error and shows its result in R, no fees, reaching to its exit", async ({ page, app }) => {
+    // 2026-10-05: "there's inconsistancy in the take profit": the panel said +0.7R (after fees), the replay +1.5R, and the
+    // hint "Cannot read properties of null (reading 'outcome')"
+    const errors = [];
+    page.on("pageerror", (e) => errors.push(e.message));
+    const at = AT - 8 * 3600000, mine = { id: "mine|1|1", source: "mine", name: "", coin: "ALGO", tf: "15m", side: 1, entryTime: at, entry: 0.0968, stop: 0.0955, target: 0.099, grade: null, tags: [], dialog: [], submitted: false, submittedAt: null, entryChart: null, drawings: [], rules: null, createdAt: at, updatedAt: at, deletedAt: null, locked: true, result: { exit: "target", R: 1.617, at: at + 62 * 60000, mins: 62 } }; // R as it was stored, after fees
+    fs.mkdirSync(path.join(app.dir, "lab"), { recursive: true });
+    fs.writeFileSync(path.join(app.dir, "lab", "trades.json"), JSON.stringify([mine]));
+    await openLab(page);
+    await expect(page.locator(".lab-outcome .lab-res")).toHaveText("Target hit, +1.7R"); // 0.0022 / 0.0013, as the replay counts it
+    await expect(page.locator("#labHint")).not.toContainText("Cannot read");
+    const end = await page.evaluate(() => { const d = ChartView.tools.list.find((x) => x.id === "trade-position"); return d.points[3].t - d.points[0].t; });
+    expect(end).toBe(62 * 60000);
+    expect(errors).toEqual([]);
+  });
+
   test("the replay plays at 3 candles a second by default", async ({ page, app }) => {
     seed(app, 1);
     await openLab(page);
