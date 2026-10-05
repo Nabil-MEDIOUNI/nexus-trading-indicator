@@ -404,9 +404,14 @@ const DrawTools = (function () {
         const dt = pt.t - drag.from.t, dp = pt.p - drag.from.p;
         d.points = drag.orig.map((q) => ({ t: q.t + dt, p: q.p + dp }));
       } else if (d.tool === "long" || d.tool === "short") {
-        // the left dot on the entry line moves the position up and down: the entry, the stop and the target together, at
-        // their distances, like TradingView (the body moves it in time too; 2026-10-05). The right dot sets the width.
-        if (drag.handle === 0) { const dp = pt.p - drag.orig[0].p; d.points = drag.orig.map((q) => ({ t: q.t, p: q.p + dp })); }
+        // The left dot on the entry line moves the entry, up and down only: the stop and the target stay where they are, so
+        // the two zones change their height (the trader, 2026-10-05; the first version slid the whole position). The entry
+        // stays between the two, never on or past one. The body moves the whole position; the right dot sets the width.
+        if (drag.handle === 0) {
+          const s = drag.orig[1].p, g = drag.orig[2].p, gap = Math.abs(g - s) * 0.02, lo = Math.min(s, g) + gap, hi = Math.max(s, g) - gap;
+          const e = Math.min(hi, Math.max(lo, pt.p));
+          d.points = drag.orig.map((q, i) => (i === 0 || i === 3 ? { t: q.t, p: e } : { t: q.t, p: q.p }));
+        }
         else if (drag.handle === 3) d.points[3] = { t: Math.max(pt.t, drag.orig[0].t + nc.tfMs()), p: d.points[0].p };
         else d.points[drag.handle] = { t: drag.orig[drag.handle].t, p: pt.p };
       } else d.points[drag.handle] = pt;

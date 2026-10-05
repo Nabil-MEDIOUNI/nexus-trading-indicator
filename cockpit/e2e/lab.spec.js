@@ -339,7 +339,7 @@ test.describe("the Lab", () => {
     await expect.poll(where).toEqual({ reachesUnder: true, clear: true });
   });
 
-  test("the position is drawn above every other drawing, its left dot moves it up and down, its right dot sets its width", async ({ page, app }) => {
+  test("the position is drawn above every other drawing, its left dot moves the entry between the stop and the target, its right dot sets its width", async ({ page, app }) => {
     // 2026-10-05: "make sure the position drawing is always top layered above everything tools and indicators. and the left
     // side of the position circle should also be able to adjust the height of the position vertically like in tradingview
     // and the right dot to adjust the width, i'm talking about the dots on the entry level"
@@ -353,7 +353,8 @@ test.describe("the Lab", () => {
     expect(await page.evaluate(() => ChartView.mark({ label: "a level", price: 0.0968 }))).toBe(true);
     expect(await page.evaluate(() => ChartView.tools.paintOrder())).toEqual(["horzray", "long"]);
     const dot = (i) => page.evaluate((i) => { const c = ChartView.chart, d = ChartView.tools.list.find((x) => x.id === "trade-position"), r = document.getElementById("cvChart").getBoundingClientRect(); return { x: r.left + c.xOf(d.points[i === 3 ? 3 : 0].t), y: r.top + c.series.priceToCoordinate(d.points[0].p) }; }, i);
-    // the left dot on the entry line: up and down only, the stop and the target come along at their distances
+    // the left dot on the entry line moves the entry only: the stop and the target stay, so the two zones change their height
+    // (the first version slid the whole position: "it's just dragging the position now")
     const left = await dot(0);
     await page.mouse.move(left.x, left.y);
     expect(await page.evaluate(() => document.getElementById("cvChart").style.cursor)).toBe("ns-resize");
@@ -361,8 +362,15 @@ test.describe("the Lab", () => {
     await expect.poll(async () => (await saved()).entry).toBeGreaterThan(0.0968);
     let t = await saved();
     expect(t.entryTime).toBe(at); // not sideways
-    expect(t.entry - t.stop).toBeCloseTo(0.001, 6);
-    expect(t.target - t.entry).toBeCloseTo(0.0015, 6);
+    expect([t.stop, t.target]).toEqual([0.0958, 0.0983]); // where they were
+    expect(t.target - t.entry).toBeLessThan(0.0015); // the target zone is lower now, the stop zone higher
+    // and it never crosses the target: dragged far above, the entry stops short of it
+    const again = await dot(0);
+    await page.mouse.move(again.x, again.y); await page.mouse.down(); await page.mouse.move(again.x, again.y - 400, { steps: 8 }); await page.mouse.up();
+    await expect.poll(async () => (await saved()).entry).toBeGreaterThan(t.entry);
+    t = await saved();
+    expect(t.entry).toBeLessThan(0.0983);
+    expect([t.stop, t.target, t.entryTime]).toEqual([0.0958, 0.0983, at]);
     // the right dot on the entry line: the width, nothing else
     const width0 = await page.evaluate(() => { const d = ChartView.tools.list.find((x) => x.id === "trade-position"); return d.points[3].t - d.points[0].t; });
     const right = await dot(3);
