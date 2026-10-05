@@ -8,7 +8,7 @@ const ChartView = (function () {
   try { view = Object.assign(view, JSON.parse(localStorage.getItem(KEY) || "{}")); } catch (e) { /* storage blocked */ }
   if (!WATCHLIST.includes(view.coin)) view.coin = "BTC";
   if (!TFS.includes(view.tf)) view.tf = "15m";
-  // lab: the trade on the chart, or null. { t: { id, coin, tf, side, entryTime, entry, stop, target, locked, drawings },
+  // lab: the trade on the chart, or null. { t: { id, coin, tf, side, entryTime, entry, stop, target, rules, fixed, exitTime, drawings },
   // on: { ready(), position(p), newPosition(p), remove() -> Promise<boolean>, drawings(list) }, drawings, placed, end }
   let lab = null, userView = null;
   const save = () => { if (lab) return; try { localStorage.setItem(KEY, JSON.stringify(view)); } catch (e) { /* storage blocked */ } };
@@ -42,8 +42,8 @@ const ChartView = (function () {
   const isPos = (d) => d.tool === "long" || d.tool === "short";
   function positionDrawing(t) {
     const ms = CandleClient.TF_MS[t.tf] || CandleClient.TF_MS[view.tf];
-    const style = Object.assign({}, DrawTools.DEFAULTS[t.side === 1 ? "long" : "short"], t.locked ? { line: "#787b86", profit: "rgba(34, 171, 148, 0.10)", stop: "rgba(247, 82, 95, 0.10)", textColor: "#ffffff" } : {});
-    return { id: POS, tool: t.side === 1 ? "long" : "short", points: [{ t: t.entryTime, p: t.entry }, { t: t.entryTime, p: t.stop }, { t: t.entryTime, p: t.target }, { t: Number.isFinite(t.exitTime) ? Math.max(t.exitTime, t.entryTime + ms) : t.entryTime + 12 * ms, p: t.entry }], style, template: null };
+    const style = Object.assign({}, DrawTools.DEFAULTS[t.side === 1 ? "long" : "short"], t.rules ? { line: "#787b86", profit: "rgba(34, 171, 148, 0.10)", stop: "rgba(247, 82, 95, 0.10)", textColor: "#ffffff" } : {});
+    return { id: POS, tool: t.side === 1 ? "long" : "short", points: [{ t: t.entryTime, p: t.entry }, { t: t.entryTime, p: t.stop }, { t: t.entryTime, p: t.target }, { t: Number.isFinite(t.exitTime) ? Math.max(t.exitTime, t.entryTime + ms) : t.entryTime + 12 * ms, p: t.entry }], style, template: null, locked: !!t.fixed }; // a locked trade of the trader's own: fixed on the chart
   }
   const posOf = (d) => (d ? { side: d.tool === "long" ? 1 : -1, entryTime: d.points[0].t, entry: d.points[0].p, stop: d.points[1].p, target: d.points[2].p } : null);
   const tradePosition = () => (lab ? posOf(lab.drawings.find((d) => d.id === POS)) : null);
@@ -60,7 +60,7 @@ const ChartView = (function () {
   function settle(l) {
     lab.drawings = l;
     const now = l.find((d) => d.id === POS), pos = now ? JSON.stringify(now.points) : "", notes = l.filter((d) => d.id !== POS), notesNow = JSON.stringify(notes);
-    if (now && pos !== lab.posSeen && !lab.t.locked && lab.on.position) lab.on.position(posOf(now), false);
+    if (now && pos !== lab.posSeen && !lab.t.rules && lab.on.position) lab.on.position(posOf(now), false);
     if (notesNow !== lab.notesSeen && lab.on.drawings) lab.on.drawings(notes);
     lab.posSeen = pos; lab.notesSeen = notesNow; // copies: the tools change a drawing's points in place
     reviewResult();
@@ -77,7 +77,7 @@ const ChartView = (function () {
     }
     if (before && !now) { // the trade's own position removed
       tools.setList(prev);
-      if (lab.t.locked) { if (lab.on.note) lab.on.note("The setup's position stays: it is what the rules did. Delete trade (below the review) removes the whole setup."); }
+      if (lab.t.rules) { if (lab.on.note) lab.on.note("The setup's position stays: it is what the rules did. Delete trade (below the review) removes the whole setup."); }
       else if (lab.on.remove) lab.on.remove();
       return;
     }
@@ -88,7 +88,7 @@ const ChartView = (function () {
       Promise.resolve(lab.on.removeLesson ? lab.on.removeLesson(posOf(d)) : true).then((yes) => { if (yes && lab) { const keep = lab.drawings.filter((x) => x !== d); tools.setList(keep); settle(keep); } });
       return;
     }
-    if (now && lab.t.locked && JSON.stringify(now.points) !== lab.posSeen) { // the rules' position moved: a lesson, the original back
+    if (now && lab.t.rules && JSON.stringify(now.points) !== lab.posSeen) { // the rules' position moved: a lesson, the original back
       const lesson = Object.assign(JSON.parse(JSON.stringify(now)), { id: `lesson-${Date.now().toString(36)}`, locked: false, style: Object.assign({}, DrawTools.DEFAULTS[now.tool]) });
       const back = l.map((d) => (d === now ? positionDrawing(lab.t) : d)).concat([lesson]);
       tools.setList(back); settle(back);
@@ -131,7 +131,7 @@ const ChartView = (function () {
   function context() {
     if (!chartObj) return null;
     const iso = (t) => new Date(t).toISOString().slice(0, 16) + "Z";
-    const drawings = (lab ? lab.drawings : tools.list).map((d) => ({ tool: d.id === POS ? `the trade's position (${d.tool})` : isPos(d) ? `the trader's own position, a lesson (${d.tool})` : d.tool, points: d.points.map((q) => ({ time: iso(q.t), price: +(+q.p).toPrecision(6) })), text: d.text || (d.style && d.style.text) || undefined }));
+    const drawings = (lab ? lab.drawings : tools.list).map((d) => ({ tool: d.id === POS ? `the trade's position (${d.tool})` : isPos(d) ? `the trader's own position, a lesson (${d.tool})` : d.tool, points: d.points.map((q) => ({ time: iso(q.t), price: +(+q.p).toPrecision(6) })), text: d.text || (d.style && d.style.text) || undefined, levels: d.tool === "fib" && d.style && d.style.levels ? d.style.levels.map((L) => L.coeff) : undefined }));
     return Object.assign({}, chartObj.snapshot(), { nexusTable: lastTable, drawings });
   }
   function backToEntry() { if (!lab || !chartObj) return; chartObj.replay.pause(); chartObj.replay.startAt(lab.t.entryTime); }

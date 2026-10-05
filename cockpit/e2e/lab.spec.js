@@ -106,11 +106,11 @@ test.describe("the Lab", () => {
     seed(app);
     await openLab(page);
     await page.locator("#labAsk").fill("sweep small no story");
-    await page.getByRole("button", { name: "Help me phrase it" }).click();
+    await page.getByRole("button", { name: "Phrase it with Claude" }).click();
     await expect(page.locator(".lab-sugg")).toContainText("Phrased: sweep small no story", { timeout: 20000 });
     await page.getByRole("button", { name: "Keep mine" }).click();
     await expect(page.locator("#labAsk")).toHaveValue("sweep small no story");
-    await page.getByRole("button", { name: "Help me phrase it" }).click();
+    await page.getByRole("button", { name: "Phrase it with Claude" }).click();
     await page.getByRole("button", { name: "Use this" }).click({ timeout: 20000 });
     await expect(page.locator("#labAsk")).toHaveValue(/^Phrased: /);
     // the box grows with its text
@@ -160,7 +160,7 @@ test.describe("the Lab", () => {
     await page.locator("#labConfirmYes").click();
     await expect.poll(async () => (await trades(page)).find((t) => t.id === mine.id).deletedAt).not.toBeNull();
     // the bin, and back
-    await page.locator('[data-source="bin"]').click();
+    await page.locator("#labBinLink").click();
     await page.locator("#labItems button").first().click();
     await page.getByRole("button", { name: "Restore this trade" }).click();
     await expect.poll(async () => (await trades(page)).find((t) => t.id === mine.id).deletedAt).toBeNull();
@@ -253,6 +253,51 @@ test.describe("the Lab", () => {
     const s = await page.evaluate(() => ChartView.chart.replay.state());
     expect(s.on).toBe(true);
     expect(s.moment).toBe(await page.evaluate(() => ChartView.lab.t.entryTime));
+  });
+
+  test("the read, names from Claude, why the grade, lock and the result, delete forever", async ({ page, app }) => {
+    seed(app, 1);
+    await openLab(page);
+    const id = idOf(1), saved = async () => (await trades(page)).find((t) => t.id === id);
+    // the read: what the entry, the stop and the target sit at (once the chart at the entry is stored)
+    await expect(page.locator("#labRead .lab-read")).toBeVisible({ timeout: 15000 });
+    await expect(page.locator("#labRead")).toContainText("Entry");
+    await expect(page.locator("#labRead")).toContainText("Target");
+    // names: Claude suggests, one click uses one
+    await page.getByRole("button", { name: "Suggest names" }).click();
+    await page.getByRole("button", { name: "1H FVG reclaim" }).click();
+    await expect.poll(async () => (await saved()).name).toBe("1H FVG reclaim");
+    await expect(page.locator("#labItems button[aria-current='true'] .nm")).toHaveText("1H FVG reclaim");
+    // why the grade, one line
+    await page.locator('[data-grade="A"]').click();
+    await page.locator("#labWhy").fill("clean Asia sweep with the 4H");
+    await expect.poll(async () => (await saved()).gradeWhy).toBe("clean Asia sweep with the 4H");
+    // a trade of the trader's own: lock it, it is fixed and shows how it did; unlock frees it
+    await page.getByRole("button", { name: "New trade" }).click();
+    await page.locator('[data-pick-coin="ALGO"]').click(); await page.locator('[data-pick-tf="15m"]').click();
+    const local = await page.evaluate((t) => new Intl.DateTimeFormat("sv-SE", { timeZone: "Europe/Berlin", year: "numeric", month: "2-digit", day: "2-digit", hour: "2-digit", minute: "2-digit" }).format(new Date(t)).replace(" ", "T"), AT - 8 * 3600000);
+    await page.locator("#labNewAt").fill(local);
+    await page.getByRole("button", { name: "Open the chart" }).click();
+    await ready(page);
+    await page.getByRole("button", { name: "Draw a long" }).click();
+    const pt = await page.evaluate(() => { const c = ChartView.chart, b = c.bars[c.bars.length - 3], r = document.getElementById("cvChart").getBoundingClientRect(); return { x: r.left + c.xOf(b.time), y: r.top + c.series.priceToCoordinate(b.close) }; });
+    await page.mouse.click(pt.x, pt.y);
+    await expect(page.getByRole("button", { name: "Lock the position" })).toBeVisible({ timeout: 10000 });
+    await page.getByRole("button", { name: "Lock the position" }).click();
+    await expect(page.locator(".lab-outcome .lab-res")).toBeVisible({ timeout: 15000 });
+    const mine = (await trades(page)).find((t) => t.source === "mine");
+    expect(mine.locked).toBe(true);
+    expect(mine.result && mine.result.exit).toBeTruthy();
+    expect(await page.evaluate(() => ChartView.tools.list.find((d) => d.id === "trade-position").locked)).toBe(true); // fixed on the chart
+    await page.getByRole("button", { name: "Unlock to move it" }).click();
+    await expect(page.getByRole("button", { name: "Lock the position" })).toBeVisible();
+    // delete, then delete forever from the deleted trades
+    await page.locator("#labDelete").click(); await page.locator("#labConfirmYes").click();
+    await page.locator("#labBinLink").click();
+    await page.locator("#labItems button").first().click();
+    await page.getByRole("button", { name: "Delete forever" }).click();
+    await page.locator("#labConfirmYes").click();
+    await expect.poll(async () => (await trades(page)).some((t) => t.id === mine.id)).toBe(false);
   });
 
   test("the page never scrolls as a whole, at the trader's zoom too", async ({ page, app }) => {

@@ -25,8 +25,30 @@ def _pct(a, b):
     return round(abs(a - b) / b * 100, 2)
 
 
-def entry_read(trade, chart):
-    """Where the stop and the target sit against what the chart showed at the entry, in plain facts (no judgement)."""
+def drawing_levels(drawings):
+    """The trader's own drawings as named price levels: each fib level, a box's top and bottom, a horizontal line (D51)."""
+    out = []
+    for d in drawings or []:
+        tool, pts = (
+            str(d.get("tool") or ""),
+            [p.get("price") for p in d.get("points") or [] if isinstance(p, dict)],
+        )
+        if tool == "fib" and len(pts) >= 2:
+            for c in d.get("levels") or [0, 0.5, 1, -0.236, -0.618]:
+                out.append((round(pts[1] + (pts[0] - pts[1]) * c, 8), f"your fib {c}"))
+        elif tool == "rect" and len(pts) >= 2:
+            out.append((max(pts[0], pts[1]), "your box top"))
+            out.append((min(pts[0], pts[1]), "your box bottom"))
+        elif tool == "horzray" and pts:
+            out.append(
+                (pts[0], f"your line{(' ' + d['text']) if d.get('text') else ''}")
+            )
+    return out
+
+
+def entry_read(trade, chart, drawings=None):
+    """Where the entry, the stop and the target sit against what the chart showed at the entry and the trader's own drawings, in
+    plain facts (no judgement)."""
     e, s, t, side = trade["entry"], trade["stop"], trade["target"], trade["side"]
     risk = abs(e - s)
     out = {
@@ -60,7 +82,17 @@ def entry_read(trade, chart):
         levels.append((x["bottom"], f"{x.get('name') or 'S/R'} bottom"))
     for x in chart.get("breaks") or []:
         levels.append((x["price"], f"{x['label']} {x.get('direction', '')}".strip()))
+    levels += drawing_levels(
+        drawings if drawings is not None else chart.get("drawings")
+    )
     gaps = chart.get("fvgs") or []
+    zones = [(g["name"], g["bottom"], g["top"]) for g in gaps] + [
+        (x.get("name") or "S/R", x["bottom"], x["top"])
+        for x in chart.get("srChannels") or []
+    ]
+    out["entryIn"] = [n for n, lo, hi in zones if lo <= e <= hi][:4]
+    out["targetIn"] = [n for n, lo, hi in zones if lo <= t <= hi][:4]
+    out["stopIn"] = [n for n, lo, hi in zones if lo <= s <= hi][:4]
     toward_target = lambda p: (p - e) * side > 0  # noqa: E731
 
     # beyond the stop: the nearest levels just past it (does the stop hide behind structure, or sit in front of it?)

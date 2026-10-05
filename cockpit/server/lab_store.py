@@ -94,7 +94,7 @@ def _from_rules(setup, label):
     return {
         "id": "rules|" + setup["id"],
         "source": "rules",
-        "name": setup.get("setTitle") or setup.get("set") or "",
+        "name": "",  # the trader names each setup (Claude suggests); the rules' set title stays in rules
         "coin": setup["coin"],
         "tf": setup.get("trigTf") or "15m",
         "side": setup["side"],
@@ -210,6 +210,7 @@ def _check_dialog(dialog):
 
 
 EDITABLE = (
+    "gradeWhy",
     "drawings",
     "name",
     "grade",
@@ -240,6 +241,13 @@ def _apply(trade, changes):
             raise StoreError(
                 "a rules setup keeps its position; draw your own trade to change it"
             )
+        if k in ("entryTime", "entry", "stop", "target", "side") and trade.get(
+            "locked"
+        ):
+            raise StoreError("the position is locked; unlock it to move it")
+        if k == "gradeWhy":
+            t[k] = _text(v, 600).strip()
+            continue
         if k == "name":
             t[k] = _text(v, 120).strip()
         elif k == "grade":
@@ -277,6 +285,7 @@ def _apply(trade, changes):
     review = {
         "name",
         "grade",
+        "gradeWhy",
         "tags",
         "dialog",
         "entryTime",
@@ -376,6 +385,38 @@ def restore(lab_dir, trade_id):
         lambda t: dict(t, deletedAt=None, updatedAt=_now()),
         "restored",
     )
+
+
+def set_result(lab_dir, trade_id, locked, result):
+    """The trader's own trade locked (its position fixed) with how it did, or unlocked (D51). Only the server sets these."""
+
+    def fn(t):
+        if t["source"] != "mine":
+            raise StoreError(
+                "only your own trades are locked; a setup's result is the rules' own"
+            )
+        return dict(
+            t, locked=bool(locked), result=result if locked else None, updatedAt=_now()
+        )
+
+    return _change(lab_dir, trade_id, fn, "locked" if locked else "unlocked")
+
+
+def purge(lab_dir, trade_id):
+    """A trade in the bin deleted for good: gone from trades.json, kept whole in the log."""
+    with _lock:
+        trades = _read(lab_dir) or []
+        t = next((x for x in trades if x["id"] == trade_id), None)
+        if t is None:
+            raise StoreError("unknown trade")
+        if not t.get("deletedAt"):
+            raise StoreError("only a trade in the bin can be deleted for good")
+        _write(
+            lab_dir,
+            [x for x in trades if x["id"] != trade_id],
+            {"what": "deleted for good", "id": trade_id, "trade": t},
+        )
+        return {"id": trade_id}
 
 
 def get(lab_dir, trade_id):

@@ -5,6 +5,11 @@ import sys
 
 prompt = sys.stdin.read()
 args = sys.argv
+if "Suggest three short names" in prompt:  # names (/api/lab/trades/names)
+    print("1. London Asia sweep")
+    print("2. 1H FVG reclaim")
+    print("3. NY AM retrace")
+    sys.exit(0)
 if "THE TRADER'S TEXT" in prompt:  # phrasing (/api/lab/phrase)
     print("Phrased: " + prompt.split("THE TRADER'S TEXT", 1)[1].strip()[:80])
     sys.exit(0)

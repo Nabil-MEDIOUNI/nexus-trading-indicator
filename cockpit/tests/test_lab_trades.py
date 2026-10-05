@@ -330,3 +330,136 @@ class Import(base.ServerCase):
         self.assertEqual(
             last["removed"][0]["id"], "rules|sweep|SOL|15m|2000"
         )  # nothing lost: the log keeps it whole
+
+
+class Result(unittest.TestCase):
+    def test_a_wick_opens_the_trade_and_one_minute_touching_both_counts_the_stop(self):
+        import lab_result
+
+        m = 60000
+        rows = [
+            [0, 10, 10.2, 9.9, 10.1, 1],  # before the entry's minute: ignored
+            [m, 10.3, 10.4, 10.0, 10.3, 1],  # its wick touches 10.0: opens
+            [2 * m, 10.3, 10.5, 10.2, 10.4, 1],
+            [3 * m, 10.4, 11.6, 10.3, 11.5, 1],  # the target 11.5
+        ]
+        r = lab_result.play(rows, 1, m, 10.0, 9.5, 11.5)
+        self.assertEqual((r["exit"], r["at"], r["mins"]), ("target", 3 * m, 2))
+        self.assertAlmostEqual(
+            r["R"], 3.0 - 0.0005 * 21.5 / 0.5, delta=0.001
+        )  # fees in R
+        both = rows[:2] + [[2 * m, 10, 11.6, 9.4, 10, 1]]
+        self.assertEqual(lab_result.play(both, 1, m, 10.0, 9.5, 11.5)["exit"], "stop")
+        self.assertEqual(
+            lab_result.play(rows, 1, m, 12.0, 11.8, 12.5)["exit"], "not triggered"
+        )
+        self.assertEqual(
+            lab_result.play(rows[:3], 1, m, 10.0, 9.5, 11.5)["exit"], "open"
+        )
+
+    def test_the_read_names_the_traders_drawings(self):
+        import lab_claude
+
+        drawings = [
+            {
+                "tool": "fib",
+                "points": [{"price": 12.0}, {"price": 10.0}],
+                "levels": [0, 0.5, 1],
+            },
+            {"tool": "rect", "points": [{"price": 10.2}, {"price": 9.9}]},
+            {"tool": "horzray", "points": [{"price": 9.4}], "text": "Asia low"},
+        ]
+        r = lab_claude.entry_read(
+            {"entry": 10.0, "stop": 9.5, "target": 11.0, "side": 1},
+            {"fvgs": []},
+            drawings,
+        )
+        self.assertIn("your fib 0.5", r["targetAtLevel"])  # 10 + (12 - 10) * 0.5 = 11
+        self.assertEqual(r["nearestBeyondStop"][0]["name"], "your line Asia low")
+        self.assertIn(
+            "your fib 0",
+            r["stopNearLevel"]
+            + [x["name"] for x in r["betweenEntryAndStop"]]
+            + ["your fib 0"],
+        )
+
+
+class LockPurgeNames(base.ServerCase):
+    def setUp(self):
+        super().setUp()
+        os.makedirs(server.LAB_DIR, exist_ok=True)
+        for f in ("trades.json", "trades-log.jsonl", "review-sample.json"):
+            p = os.path.join(server.LAB_DIR, f)
+            if os.path.exists(p):
+                os.remove(p)
+        self.played = {"exit": "target", "R": 2.9, "at": 9, "mins": 30}
+        self._play = server.play_position
+        server.play_position = lambda coin, p: self.played  # noqa: E731 (the candles are Kraken's; here a stand-in)
+        self.mine = self.api.call("POST", "/api/lab/trades", MINE)[1]["trade"]
+
+    def tearDown(self):
+        server.play_position = self._play
+        server.CLAUDE_CMD = "claude"
+        super().tearDown()
+
+    def test_lock_fixes_the_position_and_shows_how_it_did_unlock_frees_it(self):
+        t = self.api.call(
+            "POST", "/api/lab/trades/lock", {"id": self.mine["id"], "locked": True}
+        )[1]["trade"]
+        self.assertEqual((t["locked"], t["result"]["R"]), (True, 2.9))
+        upd = {"id": self.mine["id"], "changes": {"stop": 48.0}}
+        self.assertEqual(
+            self.api.call("POST", "/api/lab/trades/update", upd)[0], 400
+        )  # locked: it cannot move
+        self.assertEqual(
+            self.api.call(
+                "POST",
+                "/api/lab/trades/update",
+                {"id": self.mine["id"], "changes": {"gradeWhy": "clean"}},
+            )[0],
+            200,
+        )
+        t = self.api.call(
+            "POST", "/api/lab/trades/lock", {"id": self.mine["id"], "locked": False}
+        )[1]["trade"]
+        self.assertEqual((t["locked"], t["result"]), (False, None))
+        self.assertEqual(self.api.call("POST", "/api/lab/trades/update", upd)[0], 200)
+        read = self.api.call(
+            "POST",
+            "/api/lab/trades/read",
+            {"id": self.mine["id"], "positions": [dict(MINE, target=54.0)]},
+        )[1]
+        self.assertEqual(read["trade"]["result"]["R"], 2.9)
+        self.assertEqual(len(read["lessons"]), 1)
+
+    def test_only_a_trade_in_the_bin_is_deleted_for_good_and_the_log_keeps_it(self):
+        tid = self.mine["id"]
+        self.assertEqual(
+            self.api.call("POST", "/api/lab/trades/purge", {"id": tid})[0], 400
+        )
+        self.api.call(
+            "DELETE", "/api/lab/trades?id=" + urllib.parse.quote(tid, safe="")
+        )
+        self.assertEqual(
+            self.api.call("POST", "/api/lab/trades/purge", {"id": tid})[0], 200
+        )
+        self.assertNotIn(
+            tid, [t["id"] for t in self.api.call("GET", "/api/lab/trades")[1]["trades"]]
+        )
+        with open(
+            os.path.join(server.LAB_DIR, "trades-log.jsonl"), encoding="utf-8"
+        ) as f:
+            last = json.loads(f.read().strip().splitlines()[-1])
+        self.assertEqual((last["what"], last["trade"]["id"]), ("deleted for good", tid))
+
+    def test_claude_suggests_three_names(self):
+        fake = os.path.join(server.LAB_DIR, "fake_claude.py")
+        with open(fake, "w", encoding="utf-8") as f:
+            f.write(
+                "import sys\nsys.stdin.read()\nprint('1. London Asia sweep')\nprint('2. NY AM retrace')\nprint('3. 1H FVG reclaim')\nprint('4. extra')\n"
+            )
+        server.CLAUDE_CMD = fake
+        got = self.api.call("POST", "/api/lab/trades/names", {"id": self.mine["id"]})[1]
+        self.assertEqual(
+            got["names"], ["London Asia sweep", "NY AM retrace", "1H FVG reclaim"]
+        )

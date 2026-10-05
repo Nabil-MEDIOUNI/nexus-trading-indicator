@@ -169,8 +169,8 @@
               <input id="labSearch" type="search" placeholder="Search" autocomplete="off" spellcheck="false">
               <button type="button" class="btn lab-newbtn" id="labNewBtn"><svg class="ic sm" aria-hidden="true" focusable="false"><use href="#i-plus"/></svg>New trade</button>
             </div>
-            <div class="lab-seg" role="group" aria-label="Which trades"><button type="button" data-source="all">All</button><button type="button" data-source="rules">Rules</button><button type="button" data-source="mine">Mine</button><button type="button" data-source="bin">Bin</button></div>
-            <div class="lab-seg" role="group" aria-label="Review state"><button type="button" data-state="">Any</button><button type="button" data-state="todo">To review</button><button type="button" data-state="done">Submitted</button></div>
+            <div class="lab-seg lab-src-seg" role="group" aria-label="Which trades"><button type="button" data-source="all">All</button><button type="button" data-source="rules" title="Setups the rules found">Setups</button><button type="button" data-source="mine" title="Trades you drew">My trades</button></div>
+            <div class="lab-seg lab-state-seg" role="group" aria-label="Review state"><button type="button" data-state="todo">To review</button><button type="button" data-state="done">Submitted</button><button type="button" data-state="">All</button></div>
             <details class="lab-more">
               <summary>Filters and order <span class="lab-on-count" id="labFiltersOn"></span></summary>
               <div class="lab-filters">
@@ -187,6 +187,7 @@
             <p class="lab-count" id="labCount" role="status"></p>
           </div>
           <ul class="lab-items" id="labItems"></ul>
+          <button type="button" class="lab-binlink" id="labBinLink">Deleted trades</button>
         </aside>
         <section class="lab-panel" aria-label="The trade">
           <div class="lab-detail" id="labDetail"></div>

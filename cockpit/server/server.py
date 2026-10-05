@@ -46,6 +46,7 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 import candle_store
 import kraken_history
 import lab_claude
+import lab_result
 import lab_store
 import market_map
 import http_utils
@@ -428,6 +429,111 @@ THE TRADE (for the terms): {json.dumps(head)}
 THE TRADER'S TEXT
 {text.strip()}"""
     return {"text": ask_claude(prompt)}
+
+
+def play_position(coin, p):
+    """How a position did on the Kraken history: 1m candles from its entry, up to 7 days (lab_result.py)."""
+    rows, start, end = (
+        [],
+        int(p["entryTime"]) - 60000,
+        int(p["entryTime"]) + 7 * 86400000,
+    )
+    end = min(end, int(time.time() * 1000))
+    while start < end:
+        stop = min(end, start + 4900 * 60000)
+        got = candles().get(coin, "1m", start, stop, with_forming=False)
+        rows += got.get("candles", []) if isinstance(got, dict) else got
+        res = lab_result.play(
+            rows, p["side"], p["entryTime"], p["entry"], p["stop"], p["target"]
+        )
+        if res["exit"] in ("stop", "target"):
+            return res
+        start = stop + 60000
+    return lab_result.play(
+        rows, p["side"], p["entryTime"], p["entry"], p["stop"], p["target"]
+    )
+
+
+def _position(x):
+    if (
+        not isinstance(x, dict)
+        or x.get("side") not in (1, -1)
+        or not all(
+            isinstance(x.get(k), (int, float)) and not isinstance(x.get(k), bool)
+            for k in ("entryTime", "entry", "stop", "target")
+        )
+    ):
+        raise HttpError(
+            400,
+            "bad_request",
+            "A position needs side, entryTime, entry, stop and target.",
+        )
+    return x
+
+
+def read_trade(body):
+    """The read of a trade's position and of each lesson: what the entry, the stop and the target sit at (the chart at the entry
+    and the trader's drawings) and how each did on the Kraken history (D51)."""
+    if not isinstance(body, dict):
+        raise HttpError(400, "bad_request", "Send the trade's id.")
+    trade = lab_call(lab_store.get, body.get("id"))
+    positions = [_position(x) for x in (body.get("positions") or [])][:20]
+    drawings = body.get("drawings") if isinstance(body.get("drawings"), list) else None
+    out = []
+    for p in [
+        {k: trade[k] for k in ("side", "entryTime", "entry", "stop", "target")}
+    ] + positions:
+        read = lab_claude.entry_read(p, trade.get("entryChart"), drawings)
+        read["result"] = play_position(trade["coin"], p)
+        out.append(read)
+    return {"trade": out[0], "lessons": out[1:]}
+
+
+def lock_trade(body):
+    """The trader's own trade locked: its position fixed and its result worked out; or unlocked again."""
+    trade = lab_call(lab_store.get, (body or {}).get("id"))
+    locked = bool((body or {}).get("locked"))
+    result = play_position(trade["coin"], trade) if locked else None
+    return lab_call(lab_store.set_result, trade["id"], locked, result)
+
+
+def suggest_names(body):
+    """Claude suggests three names for a trade's setup, from the trade, its conversation and the names in use (D51)."""
+    trade = lab_call(lab_store.get, (body or {}).get("id"))
+    names = sorted(
+        {
+            t.get("name")
+            for t in lab_store.load(LAB_DIR)
+            if t.get("name") and not t.get("deletedAt")
+        }
+    )
+    head = {
+        k: trade.get(k) for k in ("coin", "tf", "side", "grade", "tags", "gradeWhy")
+    }
+    talk = (
+        "\n".join(
+            f"{m['from'].upper()}: {m['text']}"
+            for m in (trade.get("dialog") or [])[-8:]
+        )
+        or "(none yet)"
+    )
+    read = lab_claude.entry_read(trade, trade.get("entryChart"))
+    prompt = f"""A day trader names the setups they review, so each kind of setup can be found, graded and tested as its own
+strategy. Suggest three short names (two to six words, plain English, no em dashes) for this trade's setup, from what the trade
+shows: the killzone, the liquidity taken, the trigger, the timeframes, the location. Reuse a name already in use when the setup
+is the same kind. Answer with the three names only, one per line, no numbering.
+
+NAMES IN USE: {json.dumps(names)}
+THE TRADE: {json.dumps(head)}
+THE ENTRY READ: {json.dumps(read, separators=(",", ":"))}
+THE CONVERSATION:
+{talk}"""
+    # a list marker at the start goes ("1.", "2)", "-"), a name's own digits stay ("1H FVG reclaim")
+    lines = [
+        re.sub(r"^\s*(?:[-*]|\d+[.)])\s*", "", x).strip().strip("*")
+        for x in ask_claude(prompt).splitlines()
+    ]
+    return {"names": [x for x in lines if x][:3]}
 
 
 def ask_about_trade(body):
@@ -953,6 +1059,16 @@ class AppHandler(BaseHTTPRequestHandler):
             self._json(
                 200, {"trade": lab_call(lab_store.create, self.read_json_body())}
             )
+        elif parsed.path == "/api/lab/trades/read":
+            self._json(200, read_trade(self.read_json_body()))
+        elif parsed.path == "/api/lab/trades/lock":
+            self._json(200, {"trade": lock_trade(self.read_json_body())})
+        elif parsed.path == "/api/lab/trades/purge":
+            self._json(
+                200, lab_call(lab_store.purge, (self.read_json_body() or {}).get("id"))
+            )
+        elif parsed.path == "/api/lab/trades/names":
+            self._json(200, suggest_names(self.read_json_body()))
         elif parsed.path in ("/api/lab/trades/update", "/api/lab/trades/restore"):
             b = self.read_json_body() or {}
             if parsed.path.endswith("update"):
