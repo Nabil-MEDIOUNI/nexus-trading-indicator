@@ -700,6 +700,22 @@ class Voice(unittest.TestCase):
         self.assertNotIn("THIS IS THE FIRST ANSWER", later)
         self.assertIn("(no picture this time)", later)
         self.assertIn("(nothing yet)", later)
+        # the line of moments the page shows goes along, so both speak of the same moments (D68)
+        line = [
+            {
+                "t": 1,
+                "clock": "09:25",
+                "part": "before",
+                "text": "Price touched the Asia high to the tick and turned down",
+            }
+        ]
+        with_line = lab_claude.prompt(
+            trade, None, False, None, around=around, line=line
+        )
+        self.assertIn(
+            "09:25  Price touched the Asia high to the tick and turned down", with_line
+        )
+        self.assertIn("tell it along this line", with_line)
 
     def test_claudes_words_and_what_it_offers_to_do_are_told_apart(self):
         import lab_claude

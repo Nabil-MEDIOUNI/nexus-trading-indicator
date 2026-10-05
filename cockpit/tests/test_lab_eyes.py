@@ -293,5 +293,107 @@ class Surroundings(unittest.TestCase):
         self.assertIn("Asia high / previous 4H high (P4HH)", [x["level"] for x in got])
 
 
+class Moments(unittest.TestCase):
+    """The line of moments the page shows (D68): the trade as a story the trader walks through on the chart."""
+
+    def setUp(self):
+        self.at = at = utc(2026, 10, 4, 7, 35)  # 09:35 Berlin
+        rows = flat(at - 120 * MIN, at + 200 * MIN, 121.1)
+        rows = with_bar(
+            rows, at - 10 * MIN, 121.1, 121.27, 121.1, 121.15
+        )  # 09:25, the tap of the level
+        rows = with_bar(
+            rows, at + MIN, 121.08, 121.11, 121.08, 121.1
+        )  # 09:36, through the entry price
+        rows = with_bar(
+            rows, at + 27 * MIN, 121.2, 121.23, 121.19, 121.2
+        )  # 10:02, the worst moment
+        rows = with_bar(
+            rows, at + 63 * MIN, 120.9, 120.9, 120.86, 120.87
+        )  # 10:38, the target
+        rows = with_bar(rows, at + 80 * MIN, 120.7, 120.7, 120.62, 120.7)  # it ran on
+        self.rows = rows
+        self.trade = {
+            "entryTime": at,
+            "tf": "1m",
+            "side": -1,
+            "entry": 121.105,
+            "stop": 121.266,
+            "target": 120.864,
+            "source": "mine",
+        }
+        self.chart = {
+            "timeframe": "5m",
+            "levels": [{"label": "PDH", "price": 121.27}],
+            "breaks": [
+                {
+                    "label": "ChoCH",
+                    "price": 121.02,
+                    "time": "2026-10-04T07:25Z",
+                    "direction": "down",
+                }
+            ],
+            "nexusTable": {
+                "rows": [
+                    {"tf": "4H", "swing": "up"},
+                    {"tf": "1H", "swing": "down"},
+                    {"tf": "5m", "swing": "down"},
+                ]
+            },
+        }
+
+    def test_the_trade_as_a_line_from_the_levels_before_it_to_the_hour_after_its_exit(
+        self,
+    ):
+        got = E.moments(self.trade, self.chart, self.rows, {})
+        at = self.at
+        line = [(m["part"], m["clock"], m["text"]) for m in got]
+        self.assertEqual(
+            line,
+            [
+                ("context", "09:35", "Swing structure at the entry: 4H up, 1H down"),
+                (
+                    "before",
+                    "09:25",
+                    "Price touched the London high to the tick and turned down",
+                ),  # the session's name first
+                ("before", "09:25", "5m change of character down"),
+                ("entry", "09:35", "You sold"),
+                ("entry", "09:36", "Price came to the entry: the trade is in"),
+                ("during", "09:36", "Price reached the London low"),
+                ("during", "10:02", "Furthest against the trade: -0.8R"),
+                ("exit", "10:38", "Target hit, +1.5R"),
+                ("after", "11:38", "In the next hour price ran on another 1.5R"),
+            ],
+        )
+        # where the replay goes: the close of each candle, so the candle is on the chart
+        self.assertEqual([m["t"] for m in got][1:4], [at - 9 * MIN, at - 5 * MIN, at])
+        self.assertTrue(all(isinstance(m["t"], int) for m in got))
+
+    def test_a_position_whose_price_never_traded_and_a_stopped_one(self):
+        never = E.moments(
+            dict(self.trade, entry=130.0, stop=131.0, target=128.0),
+            self.chart,
+            self.rows,
+            {},
+        )
+        self.assertEqual(never[-1]["text"], "Price never came back to the entry")
+        stopped = E.moments(dict(self.trade, stop=121.22), self.chart, self.rows, {})
+        texts = [m["text"] for m in stopped]
+        self.assertEqual(texts[-1], "Stop hit, -1R")
+        self.assertFalse(
+            any(t.startswith("Furthest against") for t in texts)
+        )  # the worst moment is the stop itself
+
+    def test_the_traders_own_lines_and_the_sr_edges_stay_out_of_the_line(self):
+        chart = dict(self.chart, drawings=[], srChannels=[])
+        self.assertIsNone(E._weight("your fib 0.5"))
+        self.assertIsNone(E._weight("S/R (15min) bottom"))
+        self.assertIsNone(E._weight("BOS up"))
+        self.assertEqual(E._weight("Asia high"), 0)
+        self.assertEqual(E._weight("previous day's high (PDH)"), 1)
+        self.assertTrue(E.moments(self.trade, chart, self.rows, {}))
+
+
 if __name__ == "__main__":
     unittest.main()

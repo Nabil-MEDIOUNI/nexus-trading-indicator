@@ -71,6 +71,7 @@ test.describe("the Lab", () => {
     await page.locator('[data-grade="A+"]').click();
     await expect(page.locator('[data-grade="A+"]')).toHaveAttribute("aria-pressed", "false");
     await page.locator('[data-grade="A"]').click();
+    await page.locator("summary.lab-quick-h").click(); // this setup won: what to do better is folded away (D68)
     await page.getByRole("button", { name: "Sweep too small" }).click();
     await page.locator("#labName").fill("Asia low sweep");
     await expect.poll(async () => (await saved()).name).toBe("Asia low sweep");
@@ -433,13 +434,57 @@ test.describe("the Lab", () => {
     expect(canvas).toBeLessThanOrEqual(b.chart.bottom + 1);
   });
 
+  test("the review is a story: what happened as moments that move the chart, the talk with Claude, and the verdict last", async ({ page, app }) => {
+    // 2026-10-05: "the review has to have a story ... we answer why A/A+ and give a name before even doing the review with
+    // claude makes no sense and the quick actions are not relevant most of the time like how can i say what went wrong in a
+    // winning trade? ... story telling review line ... interactive with the chart"
+    seed(app, 1);
+    const entry = AT - 900000;
+    const line = [
+      { t: entry - 900000, clock: "08:00", part: "before", text: "Price touched the Asia low to the tick and turned up" },
+      { t: entry, clock: "08:15", part: "entry", text: "The rules bought" },
+      { t: entry + 1800000, clock: "08:45", part: "exit", text: "Target hit, +1.7R" },
+    ];
+    await page.route("**/api/lab/trades/read", async (route) => { const res = await route.fetch(), body = await res.json(); await route.fulfill({ response: res, json: Object.assign(body, { moments: line }) }); });
+    await openLab(page);
+    // what happened: the line of moments, in parts, each one a button
+    await expect(page.locator("#labStory .lab-moment .what")).toHaveText(line.map((m) => m.text));
+    await expect(page.locator("#labStory .lab-part")).toHaveText(["Before the entry", "The trade"]);
+    // the story's order on the page: what happened, then the talk with Claude, then the verdict (quick answers, grade, name)
+    const order = await page.evaluate(() => { const at = (sel) => document.querySelector(sel).getBoundingClientRect().top + document.querySelector("#labDetail").scrollTop; return ["#labStory", "#labConv", ".lab-quick-group", ".lab-verdict", "#labName"].map(at); });
+    expect([...order].sort((a, b) => a - b)).toEqual(order);
+    // a moment clicked: the chart goes there, before the entry too, and the moment is marked
+    await page.locator("#labStory .lab-moment").first().click();
+    await expect.poll(() => page.evaluate(() => ChartView.chart.replay.state().moment)).toBe(entry - 900000);
+    await expect(page.locator("#labStory .lab-moment").first()).toHaveAttribute("aria-current", "true");
+    await page.locator("#labStory .lab-moment").nth(2).click();
+    await expect.poll(() => page.evaluate(() => ChartView.chart.replay.state().moment)).toBe(entry + 1800000);
+    await expect(page.locator('#labStory .lab-moment[aria-current="true"]')).toHaveCount(1);
+    // this setup won: the quick answers ask what made it work; what to do better is there, folded away
+    await expect(page.locator(".lab-quick-h")).toHaveText(["What made it work", "Anything you would still do better"]);
+    await expect(page.getByRole("button", { name: "Chasing, no retracement", exact: true })).toBeHidden();
+    await page.locator("summary.lab-quick-h").click();
+    await expect(page.getByRole("button", { name: "Chasing, no retracement", exact: true })).toBeVisible();
+    // the talk can start with Claude: one click, no words needed first
+    await page.locator("#labStart").click();
+    await expect(page.locator(".lab-msg.claude:not(.thinking)")).toHaveCount(1, { timeout: 15000 });
+    await expect(page.locator(".lab-msg.trader .who").first()).toHaveText("You");
+    await expect(page.locator("#labStart")).toHaveCount(0);
+  });
+
+  test("a losing trade asks what went wrong first and what was still right", async ({ page, app }) => {
+    seed(app, 2);
+    await openLab(page, "/" + encodeURIComponent(idOf(2)));
+    await expect(page.locator(".lab-quick-h")).toHaveText(["What went wrong", "What was still right"]);
+  });
+
   test("the trader's own trade has no lessons (its position is the trade), and the quick answers have what was right and what was wrong", async ({ page, app }) => {
     // 2026-10-05: "why the Quick answers are all related to losses? and if it's a manual trade why do i need lesson section?"
     const at = AT - 8 * 3600000, mine = { id: "mine|1|1", source: "mine", name: "", coin: "ALGO", tf: "15m", side: 1, entryTime: at, entry: 0.0968, stop: 0.0955, target: 0.099, grade: null, tags: [], dialog: [], submitted: false, submittedAt: null, entryChart: null, drawings: [], rules: null, createdAt: at, updatedAt: at, deletedAt: null };
     fs.mkdirSync(path.join(app.dir, "lab"), { recursive: true });
     fs.writeFileSync(path.join(app.dir, "lab", "trades.json"), JSON.stringify([mine]));
     await openLab(page);
-    await expect(page.locator(".lab-quick-group h5")).toHaveText(["What was right", "What was wrong"]);
+    await expect(page.locator(".lab-quick-h")).toHaveText(["What is right", "What is wrong"]); // no result yet: neither a win nor a loss
     await page.getByRole("button", { name: "Clean CHoCH", exact: true }).click(); // a reason for the trade
     await expect.poll(async () => (await trades(page))[0].tags).toEqual(["Clean CHoCH"]);
     await expect(page.locator("#labLessons")).toHaveCount(0);

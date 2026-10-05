@@ -579,12 +579,25 @@ THE RULES OF THIS SETUP ({name or "it has no name yet"})
 {lines(rules)}"""
 
 
+def moments_text(line):
+    """The page's line of moments as plain lines for the prompt."""
+    return "\n".join(f"{m['clock']}  {m['text']}" for m in line or []) or "(no candles)"
+
+
 def prompt(
-    trade, chart_now, first, story_=None, around=None, picture=None, ground=None
+    trade,
+    chart_now,
+    first,
+    story_=None,
+    around=None,
+    picture=None,
+    ground=None,
+    line=None,
 ):
     """The prompt for one answer (D63). around: lab_eyes.surroundings, the sessions, the names of every level, each timeframe
     and how the trade went, in Berlin time. picture: the file name of the chart as the trader sees it now, which Claude looks
-    at. ground: what the two agreed and the rules of the trade's setup. first: the first answer of this conversation."""
+    at. ground: what the two agreed and the rules of the trade's setup. first: the first answer of this conversation. line:
+    lab_eyes.moments, the line of moments the page shows beside the chart (D68)."""
     head = _head(trade)
     read = entry_read(trade, trade.get("entryChart"))
     history = (
@@ -624,6 +637,10 @@ AROUND THE TRADE (worked out from the candles, exact; every clock time is Berlin
 every name each price carries, what each timeframe last did at those levels, and how the trade went after its entry. The part
 after the entry is hindsight: use it to teach, never to judge the entry.)
 {dump(around) if around else "(no candles)"}
+
+WHAT HAPPENED, AS THE TRADER SEES IT LISTED BESIDE THE CHART (a line of moments they click to move the replay; speak of
+these moments by their clock times, and when you tell the story of the trade, tell it along this line)
+{moments_text(line)}
 
 THE ENTRY READ (where the entry, the stop and the target sit against the chart at the entry)
 {dump(read)}

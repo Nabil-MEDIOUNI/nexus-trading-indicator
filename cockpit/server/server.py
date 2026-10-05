@@ -527,7 +527,12 @@ def read_trade(body):
             trade["coin"], p, market=not out and trade["source"] == "rules"
         )
         out.append(read)
-    return {"trade": out[0], "lessons": out[1:]}
+    try:
+        line = trade_surroundings(trade, lab_eyes.moments) or []
+    except Exception as e:  # noqa: BLE001 (the line is a help: the read still answers)
+        log.warning("no moments for %s: %s", trade.get("id"), e)
+        line = []
+    return {"trade": out[0], "lessons": out[1:], "moments": line}
 
 
 def lock_trade(body):
@@ -599,7 +604,7 @@ def trade_story(trade):
     return st
 
 
-def trade_surroundings(trade):
+def trade_surroundings(trade, see=None):
     """Everything around the trade for Claude (lab_eyes.surroundings): 1m candles from 30 hours before the entry to 2 days
     after it, and the 5m, 15m and 1h candles before it."""
     if not has_history():
@@ -622,7 +627,8 @@ def trade_surroundings(trade):
         return None
     if len(m1) < 3:
         return None
-    return lab_eyes.surroundings(trade, trade.get("entryChart"), m1, by)
+    # see: another view of the same candles (lab_eyes.moments, the line of moments the page shows)
+    return (see or lab_eyes.surroundings)(trade, trade.get("entryChart"), m1, by)
 
 
 EYES_DIR = os.path.join(LAB_DIR, "eyes")
@@ -709,6 +715,7 @@ def ask_about_trade(body):
             first,
             trade_story(trade),
             around=trade_surroundings(trade),
+            line=trade_surroundings(trade, lab_eyes.moments),
             picture=name,
             ground=lab_store.ground(LAB_DIR),
         ),
