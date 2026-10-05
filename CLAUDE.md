@@ -35,7 +35,7 @@ This file lives in the `nexus-trading-indicator/` git submodule. Everything proj
 | `cockpit/research/` | `lib/harness.js` (candles, measures, splits, the findings ledger that refuses changed rules) and `findings/`: each study's script, raw results and output, `ledger.json`. The 2026-09-28 Binance scripts are kept as the record; their data is gone. The plain-English summary is `docs/cockpit.md` section 0.5, the road ahead 0.6. |
 | `cockpit/tests/` | Unit tests (`*.test.js`), server tests (`test_*.py`), saved candles and TradingView captures in `fixtures/`. |
 | `cockpit/e2e/` | Playwright browser tests. Each test starts its own server with a temporary journal and fake Kraken data. |
-| `cockpit/data/` | The journal, screenshots, candle store, TradingView drawing records and backups (the old strategy research artefacts in `backups/cache-archive-2026-10-03`). Not in git. The Binance cache was deleted on 2026-10-03 after the studies were re-run on Kraken. |
+| `cockpit/data/` | The journal, screenshots, candle store, TradingView drawing records and backups (41 MB: old journals, snapshots, trade backups; the old strategy research output was deleted on 2026-10-05). Not in git. The Binance cache was deleted on 2026-10-03 after the studies were re-run on Kraken. |
 | `docs/` | `trading-rules.md`, `cockpit.md` (section 0: the foundation), `diagrams/` (Mermaid `.mmd` plus PNG). |
 
 Outside the submodule, in the parent folder: `.agents/skills/` (project skills, linked into `.claude/skills/` so Claude finds them) and a one-line `CLAUDE.md` that imports this file. The submodule has its own commits (conventional commits, husky and commitlint). Commit inside it first, then update the pointer in the parent repo.
