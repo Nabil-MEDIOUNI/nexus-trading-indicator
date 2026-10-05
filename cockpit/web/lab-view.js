@@ -28,9 +28,9 @@ const LabView = (function () {
   // picking: the New trade form is open (before the chart); draft: its choice, the chart open at the moment, no position yet
   let trades = null, cur = null, draft = null, picking = null, active = false, pendingRoute = null, thinking = false, editing = null, undoMsg = null, before = null;
   const reads = {}; // trade id -> { trade, lessons, facts } from /api/lab/trades/read, or "reading"
-  // The read of each trade is remembered on this computer and painted with the first frame; the fresh one replaces it when it
-  // comes. A trade never read before keeps what is below the read hidden until it arrives (2.5 s at most): the read has no
-  // fixed height any more (no text is cut off), so arriving later it would push everything below it (a layout shift, D57).
+  // The read of each trade (its lessons' lines and results) is remembered on this computer and painted with the first frame;
+  // the fresh one replaces it when it comes. A trade with lessons never read before keeps what is below hidden until the read
+  // arrives (2.5 s at most): arriving later it would push everything below it (a layout shift, D57).
   const READS_KEY = "nexusLabReads", freshRead = new Set(), shownRest = new Set();
   const cachedReads = (() => { try { return JSON.parse(localStorage.getItem(READS_KEY) || "{}") || {}; } catch (e) { return {}; } })();
   function keepRead(id, got) { cachedReads[id] = got; try { localStorage.setItem(READS_KEY, JSON.stringify(cachedReads)); } catch (e) { /* storage blocked or full: the read is asked again */ } }
@@ -127,13 +127,7 @@ const LabView = (function () {
   const cell = (k, v) => `<div><span class="k">${k}</span><b>${v}</b></div>`;
   const numsHtml = (t) => cell("Entry", price(t.entry)) + cell(`Stop ${pct(t.stop, t.entry)}`, price(t.stop)) + cell("Target", price(t.target)) + cell("Reward", rewardOf(t).toFixed(1) + "R");
   // what the entry, the stop and the target sit at (server/lab_claude.py entry_read: the chart at the entry and the trader's drawings)
-  // what the system understood about the trade, in plain lines (server: lab_claude.facts); the trader marks a line they see
-  // differently, and Claude is told (D57: "helping me and the system understand each other")
-  function factsHtml(t, facts) {
-    const off = new Set(t.disputes || []);
-    return `<ul class="lab-facts">${facts.map((f) => `<li data-fact="${esc(f.key)}" class="${off.has(f.key) ? "off" : ""}"><span>${esc(f.text)}</span><button type="button" data-dispute="${esc(f.key)}" aria-pressed="${off.has(f.key)}" title="${off.has(f.key) ? "You see this differently. Click to take it back." : "Mark this line as not what you see. Claude is told."}">I see it differently</button></li>`).join("")}</ul>`;
-  }
-  const readHtml = (t, got) => (got.facts && got.facts.length ? factsHtml(t, got.facts) : readLines(got.trade));
+  // (shown for each lesson, the trader's own positions on a trade; the trade itself carries no lines of it in the panel, D61)
   function readLines(rd) {
     if (!rd) return "";
     const lv = (x) => `${esc(x.name)} ${price(x.price)}`;
@@ -219,7 +213,7 @@ const LabView = (function () {
     const chip = (q) => `<button type="button" data-tag="${esc(q)}" aria-pressed="${(t.tags || []).includes(q)}">${esc(q)}</button>`;
     if (!reads[t.id] && cachedReads[t.id]) reads[t.id] = cachedReads[t.id];
     const kz = kzOf(t), d = t.dialog || [], voc = quickVocabulary(t), rd = reads[t.id] && reads[t.id] !== "reading" ? reads[t.id] : null;
-    const wait = !rd && !t.deletedAt && !shownRest.has(t.id);
+    const wait = !rd && !t.deletedAt && !shownRest.has(t.id) && lessonsOfTrade(t).length > 0; // only a lesson's read arrives later
     if (wait) setTimeout(() => { shownRest.add(t.id); if (cur === t.id) showRest(); }, 2500);
     const story = t.rules ? `<p class="lab-story">${t.rules.set === "break" ? "Break and continue" : "Sweep then change of character"} at ${esc(t.rules.level || "a level")}, the rules' target at ${esc(t.rules.targetName || "a level")}.</p>` : "";
     el.innerHTML = `
@@ -232,7 +226,6 @@ const LabView = (function () {
       ${formHtml(t)}
       ${story}
       <div class="lab-nums">${numsHtml(t)}</div>
-      <div id="labRead">${rd ? readHtml(t, rd) : `<p class="k lab-read-wait">${t.entryChart ? "Reading what the entry, the stop and the target sit at." : "The read comes once the chart at the entry is stored."}</p>`}</div>
       <div id="labRest"${wait ? ' class="lab-pending"' : ""}>
       ${outcomeHtml(t)}
       ${t.deletedAt ? `<div class="lab-btns"><button type="button" class="btn primary" id="labRestore">Restore this trade</button><button type="button" class="btn ghost danger-text" id="labPurge">Delete forever</button></div>` : `
@@ -289,7 +282,7 @@ const LabView = (function () {
     try {
       const got = await api("POST", "/api/lab/trades/read", { id: t.id, positions: ls, drawings: notes });
       reads[t.id] = got; freshRead.add(t.id); shownRest.add(t.id); keepRead(t.id, got);
-      if (cur === t.id) { const el = $("labRead"); if (el) el.innerHTML = readHtml(t, got); paintLessons(t); showRest(); }
+      if (cur === t.id) { paintLessons(t); showRest(); }
     } catch (e) { /* the read is a help: without it the review still works */ }
   }
 
@@ -503,13 +496,6 @@ const LabView = (function () {
       try { const got = await api("POST", "/api/lab/trades/names", { id: t.id }); if (cur === t.id) { naming = got.names; paintDetail(); } }
       catch (err) { naming = null; paintDetail(); hint(err.message); }
       return;
-    }
-    if (b.dataset.dispute) {
-      const off = new Set(t.disputes || []), k = b.dataset.dispute;
-      if (off.has(k)) off.delete(k); else off.add(k);
-      t.disputes = [...off];
-      const el = $("labRead"), got = reads[t.id]; if (el && got && got !== "reading") el.innerHTML = readHtml(t, got);
-      return change({ disputes: t.disputes }, true);
     }
     if (b.id === "labSuggestWhy") {
       whying = "asking"; paintDetail();

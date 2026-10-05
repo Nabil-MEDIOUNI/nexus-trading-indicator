@@ -1491,7 +1491,6 @@ html.lab-on .foot { display: none; }
 .lab-namerow { display: flex; align-items: center; gap: 10px; margin-top: 8px; }
 .lab-namerow .lab-name { margin: 0 0 0 -6px; flex: 1; min-width: 0; }
 .lab-names { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 6px; }
-#labRead { height: 64px; margin-top: 8px; overflow: hidden; } /* the same room before and after the read arrives: nothing below it moves */
 .lab-read { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 3px 10px; margin: 0; font-size: var(--text-xs); color: var(--ink2); }
 .lab-read dt { color: var(--ink3); }
 .lab-read dd { margin: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
@@ -1571,16 +1570,6 @@ html.lab-on #labTab { padding-bottom: 12px; }
 .lab-top > .lab-sub { flex-basis: 100%; margin: 0; white-space: normal; overflow: visible; }
 .lab-items .nm, .lab-count, .lab-read dd, .lab-lesson-top > span:first-child, .lab-lock .k { white-space: normal; overflow: visible; text-overflow: clip; overflow-wrap: anywhere; }
 .lab-items .row2 { align-items: flex-start; }
-#labRead { height: auto; min-height: 64px; overflow: visible; } /* its room is kept before the read arrives; a long line may add one */
-/* the system's read in plain lines; a line the trader sees differently (D57) */
-.lab-facts { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; font-size: var(--text-xs); line-height: 1.45; color: var(--ink2); }
-.lab-facts li { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 10px; align-items: start; }
-.lab-facts li > span { overflow-wrap: anywhere; }
-.lab-facts button { all: unset; cursor: pointer; white-space: nowrap; color: var(--ink3); font-size: var(--text-xs); border-bottom: 1px dotted var(--ink3); line-height: 1.3; }
-.lab-facts button:hover { color: var(--ink); border-bottom-style: solid; }
-.lab-facts button:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; border-radius: 2px; }
-.lab-facts button[aria-pressed="true"] { color: var(--neg); border-bottom: 1px solid var(--neg); font-weight: 600; }
-.lab-facts li.off > span { color: var(--ink3); text-decoration: line-through; text-decoration-color: rgba(179, 38, 30, 0.45); }
 .keys .keys-group { padding-top: 14px; text-align: left; font-size: var(--text-sm); font-weight: 600; color: var(--ink2); }
 .lab-pending { visibility: hidden; } /* what is below a read not there yet: shown with it, so nothing moves */
 /* the pointer over the chart: the system's crosshair, as on the trader's TradingView (read from its chart pane on 2026-10-05:

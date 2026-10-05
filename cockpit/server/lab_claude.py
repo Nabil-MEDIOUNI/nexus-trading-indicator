@@ -273,7 +273,8 @@ def story(trade, chart, rows):
 
 
 def facts(read, story_):
-    """What the system understood about the trade, in plain lines the trader can agree with or dispute (D57): [{key, text}].
+    """What the system understood about the trade, in plain lines: [{key, text}]. Not shown in the panel since D61 (the trader
+    talks these through with Claude, which gets the story itself); kept, with its test, for when a short read is wanted again.
     From the entry read and the story before the entry; every number is one the chart gave."""
     out, st = [], story_ or {}
     add = lambda key, text: out.append({"key": key, "text": text})  # noqa: E731
@@ -392,12 +393,6 @@ def _num(p):
     return f"{p:.8g}"
 
 
-def disputed(trade, facts_):
-    """The lines of facts the trader marked as not what they see (their keys are kept on the trade)."""
-    keys = set(trade.get("disputes") or [])
-    return [f["text"] for f in facts_ or [] if f["key"] in keys]
-
-
 def entry_read(trade, chart, drawings=None):
     """Where the entry, the stop and the target sit against what the chart showed at the entry and the trader's own drawings, in
     plain facts (no judgement)."""
@@ -499,15 +494,6 @@ the stop against the leg's extreme and the target against the range in ATR(14) o
 Nexus table with or against the trade."""
 
 
-DISPUTE_NOTE = """WHAT THE TRADER SEES DIFFERENTLY (lines of the facts above, shown to them, which they marked as not what they see; do not
-repeat such a line as a fact: take their view into account, and in a conversation ask what they see instead)"""
-
-
-def _disputes(trade, story_):
-    lines = disputed(trade, facts(entry_read(trade, trade.get("entryChart")), story_))
-    return "\n".join("- " + x for x in lines) or "(nothing)"
-
-
 def suggest_prompt(trade, what, story_, names):
     """The prompt for Claude's three names of a setup, or three lines of why for its grade (D54): precise, from the facts."""
     dump = lambda x: json.dumps(x, separators=(",", ":"))  # noqa: E731
@@ -544,8 +530,6 @@ THE TRADE: {dump(_head(trade))}
 THE ENTRY READ (where the entry, the stop and the target sit against the chart at the entry): {dump(entry_read(trade, trade.get("entryChart")))}
 {STORY_NOTE}
 {dump(story_) if story_ else "(no candles)"}
-{DISPUTE_NOTE}
-{_disputes(trade, story_)}
 THE CONVERSATION:
 {talk}"""
 
@@ -589,9 +573,6 @@ THE ENTRY READ (worked out from the chart at the entry; prices, no judgement)
 
 {STORY_NOTE}
 {dump(story_) if story_ else "(no candles)"}
-
-{DISPUTE_NOTE}
-{_disputes(trade, story_)}
 
 THE CHART AT THE ENTRY (Nexus and the other indicators; times UTC; nothing after the entry)
 {dump(at_entry) if at_entry else "(not stored yet)"}

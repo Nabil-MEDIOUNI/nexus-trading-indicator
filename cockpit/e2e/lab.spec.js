@@ -352,19 +352,12 @@ test.describe("the Lab", () => {
     await openLab(page);
     const id = idOf(1), saved = async () => (await trades(page)).find((t) => t.id === id);
     // the read: what the entry, the stop and the target sit at (once the chart at the entry is stored)
-    await expect(page.locator("#labRead .lab-facts li").first()).toBeVisible({ timeout: 15000 });
-    await expect(page.locator("#labRead")).toContainText("Entry");
-    await expect(page.locator("#labRead")).toContainText("Target");
-    // the system's read in plain lines; a line the trader sees differently is marked, kept, and can be taken back
-    const stopLine = page.locator('#labRead li[data-fact="stop"]');
-    await expect(stopLine).toContainText("Stop 1.34% from the entry");
-    await stopLine.getByRole("button", { name: "I see it differently" }).click();
-    await expect.poll(async () => (await saved()).disputes).toEqual(["stop"]);
-    await expect(stopLine.getByRole("button")).toHaveAttribute("aria-pressed", "true");
-    await page.reload(); await ready(page);
-    await expect(page.locator('#labRead li[data-fact="stop"] button')).toHaveAttribute("aria-pressed", "true", { timeout: 15000 });
-    await page.locator('#labRead li[data-fact="stop"] button').click();
-    await expect.poll(async () => (await saved()).disputes).toEqual([]);
+    // the panel carries no lines of the system's read (the trader, 2026-10-05: "i don't actually need them right now, there's
+    // so much details i will mention and talk in the review anyway with claude about"); Claude still gets the story
+    await expect(page.locator("#labDetail .lab-nums")).toBeVisible();
+    await expect(page.locator("#labRead, .lab-facts, .lab-read")).toHaveCount(0);
+    await expect(page.locator("#labDetail")).not.toContainText("I see it differently");
+    await expect(page.locator("#labRest")).not.toHaveClass(/lab-pending/); // nothing is held back for a read any more
     // names: Claude suggests, one click uses one
     await page.getByRole("button", { name: "Suggest names" }).click();
     await page.getByRole("button", { name: "1H FVG reclaim" }).click();

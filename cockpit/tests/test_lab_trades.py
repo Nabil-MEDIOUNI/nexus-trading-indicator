@@ -567,24 +567,6 @@ class Story(unittest.TestCase):
             ],
             ["entry", "stop", "target"],
         )
-        # the trader sees the stop differently: Claude is told, in both prompts
-        t = {
-            "coin": "SOL",
-            "tf": "1m",
-            "source": "mine",
-            "dialog": [],
-            "grade": "A",
-            "entryChart": chart,
-            "disputes": ["stop"],
-            **trade,
-        }
-        for text in (
-            lab_claude.suggest_prompt(t, "why", st, []),
-            lab_claude.prompt(t, None, True, st),
-        ):
-            part = text.split("WHAT THE TRADER SEES DIFFERENTLY", 1)[1]
-            self.assertIn("- Stop 4.83% from the entry", part)
-            self.assertNotIn("- Target", part)
 
 
 class Saving(unittest.TestCase):
@@ -710,19 +692,9 @@ class LockPurgeNames(base.ServerCase):
             {"id": self.mine["id"], "positions": [dict(MINE, target=54.0)]},
         )[1]
         self.assertEqual(read["trade"]["result"]["R"], 3.0)
-        self.assertIsInstance(
-            read["facts"], list
-        )  # the plain lines (no chart at the entry here: none)
-        upd = {
-            "id": self.mine["id"],
-            "changes": {"disputes": ["stop", "level:Asia low"]},
-        }
-        self.assertEqual(
-            self.api.call("POST", "/api/lab/trades/update", upd)[1]["trade"][
-                "disputes"
-            ],
-            ["stop", "level:Asia low"],
-        )
+        self.assertNotIn(
+            "facts", read
+        )  # the panel shows no lines of the read (D61): none are worked out for it
         self.assertEqual(len(read["lessons"]), 1)
 
     def test_every_rules_setup_gets_its_result_under_the_traders_rule_once(self):

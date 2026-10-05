@@ -264,7 +264,6 @@ def _check_dialog(dialog):
 
 
 EDITABLE = (
-    "disputes",
     "gradeWhy",
     "drawings",
     "name",
@@ -313,10 +312,6 @@ def _apply(trade, changes):
             if not isinstance(v, list) or len(v) > 40:
                 raise StoreError("tags must be a list of at most 40")
             t[k] = [_text(x, 80) for x in v]
-        elif k == "disputes":  # the keys of the facts the trader sees differently (D57)
-            if not isinstance(v, list) or len(v) > 20:
-                raise StoreError("disputes must be a list of at most 20")
-            t[k] = [_text(x, 200) for x in v]
         elif k == "dialog":
             t[k] = _check_dialog(v)
         elif k == "submitted":

@@ -524,9 +524,7 @@ def read_trade(body):
             trade["coin"], p, market=not out and trade["source"] == "rules"
         )
         out.append(read)
-    # what the system understood, in plain lines the trader agrees with or disputes (D57)
-    facts = lab_claude.facts(out[0], trade_story(trade))
-    return {"trade": out[0], "lessons": out[1:], "facts": facts}
+    return {"trade": out[0], "lessons": out[1:]}
 
 
 def lock_trade(body):
