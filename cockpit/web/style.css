@@ -1577,6 +1577,26 @@ html.lab-on #labTab { padding-bottom: 12px; }
 .cv-chart { cursor: crosshair; }
 .lab-outcome { flex-wrap: wrap; }
 .lab-outcome .lab-study { flex-basis: 100%; margin-top: 2px; line-height: 1.45; white-space: normal; }
+/* the name and the why: fields that grow with what is written, one line (32px, like every control) while it is short; each has
+   the panel's full width, its label and Suggest on the line above (D62) */
+.lab-form { gap: 12px; }
+.lab-form-row { display: block; }
+.lab-field-head { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; margin-bottom: 4px; }
+.lab-form-row .lab-field-head label { line-height: 20px; }
+.lab-form-row textarea, .lab-form-row textarea.lab-name {
+  display: block; box-sizing: border-box; width: 100%; min-height: var(--ctl); height: var(--ctl); margin: 0; padding: 5px 10px; resize: none; overflow: hidden;
+  font: inherit; font-size: var(--text-sm); font-weight: 400; line-height: 20px; border: 1px solid var(--field); border-radius: var(--ctl-r); background-color: var(--surface); color: var(--ink);
+}
+.lab-form-row textarea:hover { border-color: var(--ink2); }
+.lab-form-row textarea:focus { outline: 2px solid var(--accent); outline-offset: -1px; border-color: var(--accent); }
+.lab-form-row textarea:disabled { background-color: var(--bg); color: var(--ink3); }
+.lab-form > .lab-names, .lab-form > .lab-whys, .lab-form > .lab-wait, .lab-form > #labNameMatches { margin: -6px 0 0; }
+/* Claude's suggestions, with a way to send them off */
+.lab-sugg-row { position: relative; padding-right: 28px; }
+.lab-dismiss { all: unset; box-sizing: border-box; position: absolute; top: 0; right: 0; width: 22px; height: 22px; display: grid; place-items: center; border-radius: 4px; color: var(--ink3); cursor: pointer; }
+.lab-dismiss svg { width: 12px; height: 12px; }
+.lab-dismiss:hover { background: var(--hover); color: var(--ink); }
+.lab-dismiss:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
 /* the Chart tab fills the window like Review (D56): no narrow column, no page scroll; a narrow window keeps the scrolling page */
 @media (min-width: 901px) {
   html[data-tab="chart"] body { display: flex; flex-direction: column; height: 100dvh; overflow: hidden; }

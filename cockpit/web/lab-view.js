@@ -155,22 +155,32 @@ const LabView = (function () {
   }
   // the name and the why of the grade: two matching rows (label, input, Suggest), Claude's suggestions under each (D54, D55)
   function formHtml(t) {
-    const names = [...new Set((trades || []).map((x) => x.name).filter(Boolean))];
-    const nameSugg = naming === "asking" ? '<p class="k lab-wait">Claude is thinking of names. About 20 seconds.</p>' : Array.isArray(naming) ? naming.map((n) => `<button type="button" class="lab-chipbtn" data-use-name="${esc(n)}">${esc(n)}</button>`).join("") : "";
+    const DISMISS = '<svg viewBox="0 0 16 16" aria-hidden="true"><path d="M4 4l8 8M12 4l-8 8" stroke="currentColor" stroke-width="1.4" stroke-linecap="round"/></svg>';
+    const dismiss = (what) => `<button type="button" class="lab-dismiss" data-dismiss="${what}" aria-label="Dismiss the suggested ${what}" title="Dismiss">${DISMISS}</button>`;
+    const nameSugg = naming === "asking" ? '<p class="k lab-wait">Claude is thinking of names. About 20 seconds.</p>' : Array.isArray(naming) ? naming.map((n) => `<button type="button" class="lab-chipbtn" data-use-name="${esc(n)}">${esc(n)}</button>`).join("") + dismiss("names") : "";
     const whySugg = whying === "asking" ? '<p class="k lab-wait">Claude is reading what the price did before the entry. About 20 seconds.</p>'
-      : Array.isArray(whying) ? whying.map((w) => `<button type="button" data-use-why="${esc(w)}">${esc(w)}</button>`).join("") : "";
+      : Array.isArray(whying) ? whying.map((w) => `<button type="button" data-use-why="${esc(w)}">${esc(w)}</button>`).join("") + dismiss("whys") : "";
     const gone = t.deletedAt ? " disabled" : "";
+    // the name and the why are fields that grow with what is written (fit): all of it is visible, one line while it is short.
+    // Each has the panel's full width, its label and Suggest on the line above (beside the label and a button a paragraph
+    // stood in a narrow column: the trader, 2026-10-05, "don't look that great")
     return `<div class="lab-form">
-      <div class="lab-form-row"><label for="labName">Name</label>
-        <input id="labName" class="lab-name" list="labNames" value="${esc(t.name)}" placeholder="Name this setup" maxlength="120" autocomplete="off"${gone}>
-        <button type="button" class="btn" id="labSuggest" aria-label="Suggest names"${gone}>Suggest</button></div>
-      <datalist id="labNames">${names.map((n) => `<option value="${esc(n)}">`).join("")}</datalist>
-      ${nameSugg ? `<div class="lab-names">${nameSugg}</div>` : ""}
-      ${t.grade && !t.deletedAt ? `<div class="lab-form-row"><label for="labWhy">Why ${esc(t.grade)}</label>
-        <input id="labWhy" value="${esc(t.gradeWhy || "")}" placeholder="In one line: what makes it ${esc(t.grade)}" maxlength="600" autocomplete="off">
-        <button type="button" class="btn" id="labSuggestWhy" aria-label="Suggest a why">Suggest</button></div>
-      ${whySugg ? `<div class="lab-whys">${whySugg}</div>` : ""}` : ""}
+      <div class="lab-form-row"><div class="lab-field-head"><label for="labName">Name</label><button type="button" class="lab-link" id="labSuggest" aria-label="Suggest names"${gone}>Suggest</button></div>
+        <textarea id="labName" class="lab-name" rows="1" placeholder="Name this setup" maxlength="120" autocomplete="off" spellcheck="false"${gone}>${esc(t.name)}</textarea></div>
+      <div class="lab-names" id="labNameMatches" hidden></div>
+      ${nameSugg ? `<div class="lab-names lab-sugg-row">${nameSugg}</div>` : ""}
+      ${t.grade && !t.deletedAt ? `<div class="lab-form-row"><div class="lab-field-head"><label for="labWhy">Why ${esc(t.grade)}</label><button type="button" class="lab-link" id="labSuggestWhy" aria-label="Suggest a why">Suggest</button></div>
+        <textarea id="labWhy" rows="1" placeholder="What makes it ${esc(t.grade)}" maxlength="600" autocomplete="off">${esc(t.gradeWhy || "")}</textarea></div>
+      ${whySugg ? `<div class="lab-whys lab-sugg-row">${whySugg}</div>` : ""}` : ""}
     </div>`;
+  }
+  // the names already in use that hold what is being typed: one click uses one (a setup of the same kind keeps one name)
+  function paintNameMatches(typed) {
+    const el = $("labNameMatches"); if (!el) return;
+    const q = (typed || "").trim().toLowerCase(), t = current();
+    const hits = q.length < 2 ? [] : [...new Set((trades || []).filter((x) => x !== t && !x.deletedAt).map((x) => x.name).filter(Boolean))].filter((n) => n.toLowerCase().includes(q) && n.toLowerCase() !== q).slice(0, 4);
+    el.hidden = !hits.length;
+    el.innerHTML = hits.map((n) => `<button type="button" class="lab-chipbtn" data-use-name="${esc(n)}" title="A name already in use">${esc(n)}</button>`).join("");
   }
 
   // New trade: the coin, the timeframe and the moment, then the chart opens there in replay
@@ -461,16 +471,21 @@ const LabView = (function () {
     else return;
     e.preventDefault();
   });
+  // the names in use show while the name is being written, and go a moment after the field is left (a click on one still lands)
+  $("labDetail").addEventListener("focusin", (e) => { if (e.target.id === "labName") paintNameMatches(e.target.value); });
+  $("labDetail").addEventListener("focusout", (e) => { if (e.target.id === "labName") setTimeout(() => { if (document.activeElement && document.activeElement.id === "labName") return; const el = $("labNameMatches"); if (el) el.hidden = true; }, 200); });
   $("labDetail").addEventListener("input", (e) => {
     const t = current();
     if (e.target.id === "labAsk" && t) compose[t.id] = e.target.value;
     if (e.target.id === "labEditBox" && editing) editing.text = e.target.value;
-    if (e.target.id === "labName" && t) { t.name = e.target.value; changeSoon("name", { name: e.target.value.trim() }, 700); }
+    if ((e.target.id === "labName" || e.target.id === "labWhy") && /[\r\n]/.test(e.target.value)) e.target.value = e.target.value.replace(/\s*[\r\n]+\s*/g, " "); // pasted lines: one line of words
+    if (e.target.id === "labName" && t) { t.name = e.target.value; changeSoon("name", { name: e.target.value.trim() }, 700); paintNameMatches(e.target.value); }
     if (e.target.id === "labWhy" && t) { t.gradeWhy = e.target.value; changeSoon("why", { gradeWhy: e.target.value.trim() }, 700); }
     if (e.target.id === "labNewAt" && picking) picking.at = e.target.value;
     fit(e.target);
   });
   $("labDetail").addEventListener("keydown", (e) => {
+    if ((e.target.id === "labName" || e.target.id === "labWhy") && e.key === "Enter") { e.preventDefault(); e.target.blur(); return; } // a name and a why are one line of words: Enter leaves the field
     if (e.target.id === "labAsk" && e.key === "Enter" && (e.ctrlKey || e.metaKey)) { e.preventDefault(); send(); }
     if (e.target.id === "labTagNew" && e.key === "Enter") {
       e.preventDefault(); const t = current(), v = e.target.value.trim(); if (!t || !v) return;
@@ -503,6 +518,7 @@ const LabView = (function () {
       catch (err) { whying = null; paintDetail(); hint(err.message); }
       return;
     }
+    if (b.dataset.dismiss) { if (b.dataset.dismiss === "names") naming = null; else whying = null; const sc = $("labDetail").scrollTop; paintDetail(); $("labDetail").scrollTop = sc; return; }
     if (b.dataset.useWhy) { whying = null; t.gradeWhy = b.dataset.useWhy; return change({ gradeWhy: b.dataset.useWhy }); }
     if (b.dataset.useName) { naming = null; t.name = b.dataset.useName; return change({ name: b.dataset.useName }); }
     if (b.id === "labLock" || b.id === "labUnlock") {

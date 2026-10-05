@@ -470,6 +470,49 @@ test.describe("the Lab", () => {
     await expect(page.locator("#labLessons li")).toHaveCount(0);
   });
 
+  test("the name and the why grow with what is written, Claude's suggestions can be dismissed, a name in use is one click away", async ({ page, app }) => {
+    // 2026-10-05: "Name and why setups inputs should be bigger inputs that adjust their height to the content so it's fully
+    // visible. also the claude suggestions should be dismissable so i don't have them forever there"
+    seed(app, 2);
+    await page.setViewportSize({ width: 1600, height: 900 });
+    await openLab(page);
+    const id = idOf(1), saved = async (k = id) => (await trades(page)).find((t) => t.id === k);
+    await page.locator('[data-grade="A"]').click();
+    const size = (sel) => page.locator(sel).evaluate((el) => ({ tag: el.tagName, h: Math.round(el.getBoundingClientRect().height), whole: el.scrollHeight <= el.clientHeight + 1, lines: el.value.split("\n").length }));
+    expect(await size("#labName")).toEqual({ tag: "TEXTAREA", h: 32, whole: true, lines: 1 }); // one line while it is short
+    const long = "London previous 4H high rejection, then a 5m change of character through the 15m support, short into the Asia range";
+    await page.locator("#labName").fill(long);
+    const name = await size("#labName");
+    expect(name.h).toBeGreaterThan(50); // it grew to hold the words
+    expect(name.whole).toBe(true); // all of them visible, nothing scrolled away
+    await page.locator("#labName").press("Enter"); // Enter leaves the field: a name is one line of words
+    await expect(page.locator("#labName")).not.toBeFocused();
+    await expect.poll(async () => (await saved()).name).toBe(long);
+    await page.locator("#labWhy").fill("The 4H high held to the tick, the 5m turned with a full body candle, the stop sits just above the wick and the target is the first level below");
+    const why = await size("#labWhy");
+    expect([why.tag, why.h > 50, why.whole, why.lines]).toEqual(["TEXTAREA", true, true, 1]);
+    await page.reload(); await ready(page);
+    expect((await size("#labName")).whole).toBe(true); // and after a reload
+    expect((await size("#labName")).h).toBe(name.h);
+    // Claude's suggestions: there until one is used or they are dismissed
+    await page.getByRole("button", { name: "Suggest names" }).click();
+    await expect(page.locator("[data-use-name]")).toHaveCount(3);
+    await page.getByRole("button", { name: "Dismiss the suggested names" }).click();
+    await expect(page.locator("[data-use-name]")).toHaveCount(0);
+    expect((await saved()).name).toBe(long); // nothing changed
+    await page.getByRole("button", { name: "Suggest a why" }).click();
+    await expect(page.locator("[data-use-why]")).toHaveCount(3);
+    await page.getByRole("button", { name: "Dismiss the suggested whys" }).click();
+    await expect(page.locator("[data-use-why]")).toHaveCount(0);
+    // on another trade: a name already in use is offered while typing, one click uses it
+    await page.locator("#labItems button").nth(1).click();
+    await page.waitForFunction((x) => ChartView.lab && ChartView.lab.t.id === x, idOf(2));
+    await page.locator("#labName").click();
+    await page.locator("#labName").pressSequentially("london prev");
+    await page.locator("#labNameMatches [data-use-name]").first().click();
+    await expect.poll(async () => (await saved(idOf(2))).name).toBe(long);
+  });
+
   test("a trade opens at the same zoom wherever the trader came from, and a timeframe switch keeps the zoom they chose", async ({ page, app }) => {
     // 2026-10-05: "changing page tabs make the chart look weird": a trade opened with the candle width left over from the chart
     // shown before (the Chart tab's, wider), so the same trade looked different after every change of tab
@@ -597,7 +640,7 @@ test.describe("the Lab", () => {
     expect(Math.abs(right.r - lab.r)).toBeLessThanOrEqual(12);
     // one height for every control of the sidebar and the panel
     const heights = {};
-    for (const sel of ["#labSearch", "#labNewBtn", ".lab-src-seg", ".lab-state-seg", "#labName", "#labWhy", "#labSuggest", "#labSuggestWhy", ".lab-verdict", "#labPrev", "#labNext", "#labSubmit"]) heights[sel] = (await box(sel)).h;
+    for (const sel of ["#labSearch", "#labNewBtn", ".lab-src-seg", ".lab-state-seg", "#labName", "#labWhy", ".lab-verdict", "#labPrev", "#labNext", "#labSubmit"]) heights[sel] = (await box(sel)).h;
     expect([...new Set(Object.values(heights))], JSON.stringify(heights)).toEqual([32]);
     await page.locator(".lab-more summary").click();
     expect((await box("#labGrade")).h).toBe(32);
@@ -615,6 +658,8 @@ test.describe("the Lab", () => {
     // name and why: the same row, label, input, button, edges in line
     const name = await box("#labName"), why = await box("#labWhy"), sn = await box("#labSuggest"), sw = await box("#labSuggestWhy");
     expect([name.x, name.r]).toEqual([why.x, why.r]);
+    const detail = await page.locator("#labDetail").evaluate((el) => { const r = el.getBoundingClientRect(), c = getComputedStyle(el); return { x: Math.round(r.left + parseFloat(c.paddingLeft)), w: Math.round(el.clientWidth - parseFloat(c.paddingLeft) - parseFloat(c.paddingRight)) }; });
+    expect([name.x, name.w]).toEqual([detail.x, detail.w]); // the full width of the panel: a paragraph is not a narrow column
     expect([sn.x, sn.r]).toEqual([sw.x, sw.r]);
   });
 
