@@ -53,7 +53,8 @@ const ChartView = (function () {
   // that review"):
   //   a rules setup's position stays where the rules put it: moved, it springs back and the trader's version stays where it was
   //     dropped, as a lesson; it is never deleted from the chart (Delete trade in the panel does that, with a yes)
-  //   every other long or short is a lesson of this trade (never a new trade); deleting one asks first
+  //   on a setup, every other long or short is a lesson of it (never a new trade); deleting one asks first
+  //   on the trader's own trade, another long or short is not kept: its position is the trade (2026-10-05)
   //   the trader's own trade's position is the trade: moved, the trade follows; removed, the trade goes to the bin after a yes
   //   New trade (no position yet): the first long or short drawn becomes the trade
   const lessonsOf = (l) => l.filter((d) => isPos(d) && d.id !== POS);
@@ -86,6 +87,13 @@ const ChartView = (function () {
       tools.setList(prev);
       const d = gone[0];
       Promise.resolve(lab.on.removeLesson ? lab.on.removeLesson(posOf(d)) : true).then((yes) => { if (yes && lab) { const keep = lab.drawings.filter((x) => x !== d); tools.setList(keep); settle(keep); } });
+      return;
+    }
+    const seen = new Set(JSON.parse(lab.notesSeen || "[]").map((d) => d.id)), added = lessonsOf(l).filter((d) => !seen.has(d.id));
+    if (!lab.t.rules && added.length) { // the trader's own trade: its position is the trade, no lessons (the list is changed in place)
+      const keep = l.filter((d) => !added.includes(d));
+      lab.drawings = keep; tools.setList(keep);
+      if (lab.on.note) lab.on.note(`Your trade already has its position: ${lab.t.fixed ? "unlock it, then move it" : "move it"} to change the trade.`);
       return;
     }
     if (now && lab.t.rules && JSON.stringify(now.points) !== lab.posSeen) { // the rules' position moved: a lesson, the original back

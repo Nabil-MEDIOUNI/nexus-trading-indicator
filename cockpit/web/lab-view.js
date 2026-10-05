@@ -8,7 +8,9 @@
 // Addresses: /playbook, /playbook/<trade id>, /playbook/new (main.js routes them; /lab and review.html forward here).
 const LabView = (function () {
   const GRADES = ["A+", "A", "Skip"], GRADE_RANK = { "A+": 0, A: 1, Skip: 2 };
-  const QUICK = ["Not real liquidity", "Sweep too small", "CHoCH not clean", "Against the 4H and 1H story", "Not at a point of interest", "Stop in the wrong place", "Target not realistic", "Wrong time in the killzone", "No clear story", "Chasing, no retracement"];
+  // quick answers both ways (the trader, 2026-10-05: "why the Quick answers are all related to losses?"): each right one mirrors a wrong one
+  const QUICK_RIGHT = ["Real liquidity taken", "Clean CHoCH", "With the 4H and 1H story", "At a point of interest", "Stop beyond the swing", "Realistic target", "Right time in the killzone", "Clear story", "Entry on a retracement"];
+  const QUICK_WRONG = ["Not real liquidity", "Sweep too small", "CHoCH not clean", "Against the 4H and 1H story", "Not at a point of interest", "Stop in the wrong place", "Target not realistic", "Wrong time in the killzone", "No clear story", "Chasing, no retracement"];
   const KZ_CODE = { London: "London", NYAM: "New York AM", NYPM: "New York PM" }, KILLZONES = ["London", "New York AM", "New York PM"];
   const TFS_NEW = [["1m", "1m"], ["5m", "5m"], ["15m", "15m"], ["1h", "1H"], ["4h", "4H"]];
   const berlin = new Intl.DateTimeFormat("en-GB", { timeZone: "Europe/Berlin", weekday: "short", day: "numeric", month: "short", year: "numeric", hour: "2-digit", minute: "2-digit" });
@@ -90,10 +92,10 @@ const LabView = (function () {
 
   // ---- the trade
   function quickVocabulary(t) {
-    const used = new Set(QUICK);
-    for (const x of trades || []) for (const q of x.tags || []) used.add(q);
+    const fixed = new Set(QUICK_RIGHT.concat(QUICK_WRONG)), own = new Set();
+    for (const x of trades || []) for (const q of x.tags || []) if (!fixed.has(q)) own.add(q);
     const lastClaude = [...(t.dialog || [])].reverse().find((m) => m.from === "claude" && m.quick);
-    return { all: [...used], suggested: lastClaude ? lastClaude.quick.filter((q) => !used.has(q)) : [] };
+    return { own: [...own], suggested: lastClaude ? lastClaude.quick.filter((q) => !fixed.has(q) && !own.has(q)) : [] };
   }
   function message(m, i) {
     const who = m.from === "claude" ? "Claude" : i === 0 ? "You, the why" : "You";
@@ -182,6 +184,7 @@ const LabView = (function () {
       paintBar(); return;
     }
     if (!t) { el.innerHTML = '<p class="lab-empty">Pick a trade on the left, or start a new one.</p>'; paintBar(); return; }
+    const chip = (q) => `<button type="button" data-tag="${esc(q)}" aria-pressed="${(t.tags || []).includes(q)}">${esc(q)}</button>`;
     const kz = kzOf(t), d = t.dialog || [], voc = quickVocabulary(t), rd = reads[t.id] && reads[t.id] !== "reading" ? reads[t.id] : null;
     const story = t.rules ? `<p class="lab-story">${t.rules.set === "break" ? "Break and continue" : "Sweep then change of character"} at ${esc(t.rules.level || "a level")}, the rules' target at ${esc(t.rules.targetName || "a level")}.</p>` : "";
     el.innerHTML = `
@@ -197,9 +200,11 @@ const LabView = (function () {
       <div id="labRead">${rd ? readLines(rd.trade) : `<p class="k lab-read-wait">${t.entryChart ? "Reading what the entry, the stop and the target sit at." : "The read comes once the chart at the entry is stored."}</p>`}</div>
       ${outcomeHtml(t)}
       ${t.deletedAt ? `<div class="lab-btns"><button type="button" class="btn primary" id="labRestore">Restore this trade</button><button type="button" class="btn ghost danger-text" id="labPurge">Delete forever</button></div>` : `
-      <section class="lab-sec" id="labLessons">${lessonsHtml(t)}</section>
+      ${t.rules || lessonsOfTrade(t).length ? `<section class="lab-sec" id="labLessons">${lessonsHtml(t)}</section>` : ""}
       <section class="lab-sec"><h4>Quick answers</h4>
-        <div class="lab-chips">${voc.all.map((q) => `<button type="button" data-tag="${esc(q)}" aria-pressed="${(t.tags || []).includes(q)}">${esc(q)}</button>`).join("")}${voc.suggested.map((q) => `<button type="button" class="sugg" data-tag="${esc(q)}" aria-pressed="false" title="Suggested by Claude">${esc(q)}</button>`).join("")}
+        <div class="lab-quick-group"><h5>What was right</h5><div class="lab-chips">${QUICK_RIGHT.map(chip).join("")}</div></div>
+        <div class="lab-quick-group"><h5>What was wrong</h5><div class="lab-chips">${QUICK_WRONG.map(chip).join("")}</div></div>
+        <div class="lab-chips lab-own">${voc.own.map(chip).join("")}${voc.suggested.map((q) => `<button type="button" class="sugg" data-tag="${esc(q)}" aria-pressed="false" title="Suggested by Claude">${esc(q)}</button>`).join("")}
           <span class="lab-addtag"><label class="sr" for="labTagNew">Your own quick answer</label><input id="labTagNew" placeholder="Add your own" maxlength="80" autocomplete="off"></span></div></section>
       <section class="lab-sec lab-conv-sec"><h4>The review</h4>
         <div class="lab-conv" id="labConv" aria-live="polite">${d.map(message).join("")}${thinking ? '<div class="lab-msg claude thinking"><span class="who">Claude</span><div class="txt">Reading the trade, the chart at the entry and your words. Up to a minute at high effort.</div></div>' : ""}</div>

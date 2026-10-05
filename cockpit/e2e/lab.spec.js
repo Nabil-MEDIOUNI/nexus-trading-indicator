@@ -238,6 +238,26 @@ test.describe("the Lab", () => {
     expect(errors).toEqual([]);
   });
 
+  test("the trader's own trade has no lessons (its position is the trade), and the quick answers have what was right and what was wrong", async ({ page, app }) => {
+    // 2026-10-05: "why the Quick answers are all related to losses? and if it's a manual trade why do i need lesson section?"
+    const at = AT - 8 * 3600000, mine = { id: "mine|1|1", source: "mine", name: "", coin: "ALGO", tf: "15m", side: 1, entryTime: at, entry: 0.0968, stop: 0.0955, target: 0.099, grade: null, tags: [], dialog: [], submitted: false, submittedAt: null, entryChart: null, drawings: [], rules: null, createdAt: at, updatedAt: at, deletedAt: null };
+    fs.mkdirSync(path.join(app.dir, "lab"), { recursive: true });
+    fs.writeFileSync(path.join(app.dir, "lab", "trades.json"), JSON.stringify([mine]));
+    await openLab(page);
+    await expect(page.locator(".lab-quick-group h5")).toHaveText(["What was right", "What was wrong"]);
+    await page.getByRole("button", { name: "Clean CHoCH", exact: true }).click(); // a reason for the trade
+    await expect.poll(async () => (await trades(page))[0].tags).toEqual(["Clean CHoCH"]);
+    await expect(page.locator("#labLessons")).toHaveCount(0);
+    // a second long drawn on it is not kept: the trade has its position
+    await page.locator('#dtBar [data-tool="long"]').click();
+    const p = await page.evaluate(() => { const c = ChartView.chart, b = c.bars[c.bars.length - 8], r = document.getElementById("cvChart").getBoundingClientRect(); return { x: r.left + c.xOf(b.time), y: r.top + c.series.priceToCoordinate(b.low) }; });
+    await page.mouse.click(p.x, p.y);
+    await expect(page.locator("#labHint")).toContainText("already has its position");
+    expect(await page.evaluate(() => ChartView.tools.list.filter((x) => x.tool === "long" || x.tool === "short").length)).toBe(1);
+    await page.waitForTimeout(800); // the drawings would be saved by now
+    expect((await trades(page))[0].drawings).toEqual([]);
+  });
+
   test("the replay plays at 3 candles a second by default", async ({ page, app }) => {
     seed(app, 1);
     await openLab(page);
