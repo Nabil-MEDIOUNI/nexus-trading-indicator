@@ -1479,7 +1479,7 @@ html.lab-on .foot { display: none; }
 .lab-binlink { all: unset; box-sizing: border-box; display: block; width: 100%; padding: 9px 12px; border-top: 1px solid var(--line); font-size: var(--text-xs); color: var(--ink3); cursor: pointer; }
 .lab-binlink:hover { color: var(--ink); background: var(--hover); }
 .lab-binlink:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
-.lab-in-bin .lab-src-seg, .lab-in-bin .lab-state-seg, .lab-in-bin .lab-more { display: none; }
+.lab-in-bin .lab-switch, .lab-in-bin .lab-more { display: none; }
 .lab-items .nm.none { color: var(--ink3); }
 .lab-why { display: flex; align-items: center; gap: 8px; margin: 10px 0 0; font-size: var(--text-sm); }
 .lab-why label { flex: none; font-weight: 600; color: var(--ink2); }
@@ -1525,3 +1525,43 @@ html.lab-on .foot { display: none; }
 /* a Lab trade on the chart: one coin, always a replay, no Indicators (the trader, 2026-10-04) */
 body.lab-mode #cvSymBtn, html.lab-on #cvSymBtn { pointer-events: none; }
 body.lab-mode #cvSymBtn .ic, body.lab-mode #rpExit, body.lab-mode #cvReplay, body.lab-mode #cvLayersBtn, html.lab-on #cvSymBtn .ic, html.lab-on #cvReplay, html.lab-on #cvLayersBtn { display: none; }
+
+/* One layout for the Review page (D55, the trader 2026-10-05): the top bar lines up with the content below it, every control
+   of the sidebar and the panel has one height, corner and border, the name and the why are matching rows. */
+html.lab-on .topbar-in { max-width: none; min-height: 52px; padding: 4px 21px 4px 25px; } /* 25: the sidebar's content edge; 21: the chart's */
+html.lab-on #main > .wrap { padding-left: 12px; padding-right: 12px; }
+html.lab-on #labTab { padding-bottom: 12px; }
+.lab { --ctl: 32px; --ctl-r: 6px; margin-top: 12px; }
+@media (min-width: 1201px) { .lab { grid-template-columns: 300px 400px minmax(0, 1fr); } }
+.lab-side .btn, .lab-panel .btn { height: var(--ctl); min-height: 0; padding: 0 12px; font-size: var(--text-sm); border-radius: var(--ctl-r); }
+#labSearch, .lab-form-row input, .lab-form-row input.lab-name, .lab-filters select, .lab-new input[type="datetime-local"] {
+  box-sizing: border-box; height: var(--ctl); min-height: 0; margin: 0; padding: 0 10px; font: inherit; font-size: var(--text-sm); font-weight: 400;
+  border: 1px solid var(--field); border-radius: var(--ctl-r); background-color: var(--surface); color: var(--ink);
+}
+.lab-filters select { padding-right: 24px; }
+#labSearch:hover, .lab-form-row input:hover, .lab-filters select:hover { border-color: var(--ink2); }
+#labSearch:focus, .lab-form-row input:focus, .lab-filters select:focus-visible { outline: 2px solid var(--accent); outline-offset: -1px; border-color: var(--accent); }
+.lab-form-row input:disabled { background-color: var(--bg); color: var(--ink3); }
+.lab-find { gap: 8px; }
+.lab-switch { display: grid; grid-template-columns: 44px minmax(0, 1fr); align-items: center; gap: 8px; }
+.lab-switch > span { font-size: var(--text-xs); color: var(--ink3); }
+.lab-seg { box-sizing: border-box; height: var(--ctl); padding: 2px; border-radius: var(--ctl-r); }
+.lab-seg button { flex: 1 1 auto; padding: 0 8px; border-radius: 4px; } /* by its words: "Submitted" needs more than "All" */
+.lab-verdict { box-sizing: border-box; height: var(--ctl); border-radius: var(--ctl-r); }
+.lab-verdict button { height: 100%; min-width: 44px; font-size: var(--text-sm); }
+.lab-more summary { display: flex; align-items: center; gap: 6px; height: 24px; }
+.lab-more summary::before, .lab-more[open] summary::before { content: none; }
+.lab-more summary::after { content: ""; width: 6px; height: 6px; margin: -3px 2px 0 auto; border-right: 1.5px solid var(--ink3); border-bottom: 1.5px solid var(--ink3); transform: rotate(45deg); }
+.lab-more[open] summary::after { margin-top: 3px; transform: rotate(-135deg); }
+.lab-filters { gap: 8px; }
+.lab-side > .lab-count { box-sizing: border-box; min-height: 30px; padding: 6px 12px; border-bottom: 1px solid var(--line); line-height: 18px; }
+.lab-items button { padding: 10px 12px; gap: 3px; }
+.lab-items .row1 .res { margin-left: auto; }
+.lab-items .row2 .lab-grade { margin-left: 8px; flex: none; }
+.lab-src { font-size: var(--text-xs); }
+.lab-form { display: grid; gap: 8px; margin-top: 14px; }
+.lab-form-row { display: grid; grid-template-columns: 64px minmax(0, 1fr) auto; align-items: center; gap: 8px; }
+.lab-form-row label { font-size: var(--text-sm); font-weight: 600; color: var(--ink2); white-space: nowrap; }
+.lab-form > .lab-names, .lab-form > .lab-whys, .lab-form > .lab-wait { margin: -2px 0 2px 72px; }
+.lab-bar { min-height: 76px; padding: 10px 18px; }
+@media (max-width: 760px) { html.lab-on .topbar-in { padding: 4px 16px; } }

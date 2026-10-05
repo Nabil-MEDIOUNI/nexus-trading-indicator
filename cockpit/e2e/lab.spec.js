@@ -49,7 +49,7 @@ test.describe("the Lab", () => {
     await page.waitForFunction(() => document.getElementById("chartTab").contains(document.getElementById("cvRoot")) && !ChartView.lab && ChartView.chart.state.ready === "ALGO|5m");
     expect(await page.evaluate(() => ({ replay: ChartView.chart.replay.on, lab: document.body.classList.contains("lab-mode") }))).toEqual({ replay: false, lab: false });
     await expect(page).toHaveURL(/\/(\?[^#]*)?(#.*)?$/);
-    await page.getByRole("tab", { name: "Playbook" }).click();
+    await page.getByRole("tab", { name: "Review" }).click();
     await ready(page);
     expect(await page.evaluate(() => document.getElementById("labChart").contains(document.getElementById("cvRoot")))).toBe(true);
   });
@@ -341,6 +341,35 @@ test.describe("the Lab", () => {
     await page.getByRole("button", { name: "Delete forever" }).click();
     await page.locator("#labConfirmYes").click();
     await expect.poll(async () => (await trades(page)).some((t) => t.id === mine.id)).toBe(false);
+  });
+
+  test("one layout: the top bar lines up with the content, every control has one height, name and why are matching rows", async ({ page, app }) => {
+    // 2026-10-05: "i want a better layout, the content of the sidebar, the way inputs should match and buttons, and toolbar is
+    // adjusted with the content of the page and have better name than playbook"
+    seed(app, 2);
+    await page.setViewportSize({ width: 1600, height: 900 });
+    await openLab(page);
+    await expect(page.getByRole("tab", { name: "Review" })).toHaveAttribute("aria-selected", "true");
+    await page.locator('[data-grade="A"]').click();
+    await expect(page.locator("#labWhy")).toBeVisible();
+    const box = (sel) => page.locator(sel).first().evaluate((el) => { const r = el.getBoundingClientRect(); return { x: Math.round(r.left), r: Math.round(r.right), h: Math.round(r.height), w: Math.round(r.width) }; });
+    // the top bar: the brand over the sidebar's content, the right end over the chart's right edge
+    const brand = await box(".topbar .brand"), search = await box("#labSearch"), right = await box(".topbar .top-right"), lab = await box(".lab");
+    expect(brand.x).toBe(search.x);
+    expect(Math.abs(right.r - lab.r)).toBeLessThanOrEqual(12);
+    // one height for every control of the sidebar and the panel
+    const heights = {};
+    for (const sel of ["#labSearch", "#labNewBtn", ".lab-src-seg", ".lab-state-seg", "#labName", "#labWhy", "#labSuggest", "#labSuggestWhy", ".lab-verdict", "#labPrev", "#labNext", "#labSubmit"]) heights[sel] = (await box(sel)).h;
+    expect([...new Set(Object.values(heights))], JSON.stringify(heights)).toEqual([32]);
+    await page.locator(".lab-more summary").click();
+    expect((await box("#labGrade")).h).toBe(32);
+    // no word of a switch or a dropdown is cut off
+    const cut = await page.evaluate(() => [...document.querySelectorAll(".lab-seg button")].filter((b) => b.scrollWidth > b.clientWidth).map((b) => b.textContent));
+    expect(cut).toEqual([]);
+    // name and why: the same row, label, input, button, edges in line
+    const name = await box("#labName"), why = await box("#labWhy"), sn = await box("#labSuggest"), sw = await box("#labSuggestWhy");
+    expect([name.x, name.r]).toEqual([why.x, why.r]);
+    expect([sn.x, sn.r]).toEqual([sw.x, sw.r]);
   });
 
   test("the page never scrolls as a whole, at the trader's zoom too", async ({ page, app }) => {

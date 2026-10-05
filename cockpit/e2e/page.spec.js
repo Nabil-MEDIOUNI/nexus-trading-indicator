@@ -5,7 +5,7 @@ test.describe("the main tabs", () => {
   test("Journal first, then the Playbook and the Chart; the empty strategy tabs are gone", async ({ page }) => {
     await page.goto("/");
     await expect(page.getByRole("tab", { name: "Journal" })).toHaveAttribute("aria-selected", "true");
-    expect(await page.getByRole("tab").filter({ has: page.locator("xpath=self::*[ancestor::*[@id='mainTabs']]") }).allInnerTexts()).toEqual(["Journal", "Playbook", "Chart"]);
+    expect(await page.getByRole("tab").filter({ has: page.locator("xpath=self::*[ancestor::*[@id='mainTabs']]") }).allInnerTexts()).toEqual(["Journal", "Review", "Chart"]);
     for (const name of ["Forward Testing", "Backtesting", "Evidence"]) await expect(page.getByRole("tab", { name })).toHaveCount(0);
   });
 
@@ -13,7 +13,7 @@ test.describe("the main tabs", () => {
     await openApp(page);
     await page.getByRole("tab", { name: "Journal" }).focus();
     await page.keyboard.press("ArrowRight");
-    await expect(page.getByRole("tab", { name: "Playbook" })).toBeFocused();
+    await expect(page.getByRole("tab", { name: "Review" })).toBeFocused();
     await page.keyboard.press("End");
     await expect(page.getByRole("tab", { name: "Chart" })).toHaveAttribute("aria-selected", "true");
     await page.keyboard.press("Home");
@@ -28,7 +28,7 @@ test.describe("the main tabs", () => {
     await expect(page.locator("#chartTab")).toBeVisible();
     await expect(page.locator("#journalTab")).toBeHidden();
     await page.goto("/playbook");
-    await expect(page.getByRole("tab", { name: "Playbook" })).toHaveAttribute("aria-selected", "true");
+    await expect(page.getByRole("tab", { name: "Review" })).toHaveAttribute("aria-selected", "true");
     await expect(page.locator("#labTab")).toBeVisible();
     await expect(page.locator("#journalTab")).toBeHidden();
   });
@@ -82,7 +82,7 @@ for (const width of [320, 768, 1440]) {
     expect(await hasHorizontalOverflow(page)).toBe(false);
     await page.getByRole("tab", { name: /history/i }).click();
     await expectNoViolations(page, `history, ${width}px`);
-    await page.getByRole("tab", { name: "Playbook" }).click();
+    await page.getByRole("tab", { name: "Review" }).click();
     await expect(page.locator("#labItems .lab-empty, #labItems button").first()).toBeVisible();
     await expectNoViolations(page, `playbook, ${width}px`);
     expect(await hasHorizontalOverflow(page)).toBe(false);

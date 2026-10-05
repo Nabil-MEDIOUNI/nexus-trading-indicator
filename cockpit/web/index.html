@@ -67,7 +67,7 @@
       <nav aria-label="Sections">
         <div class="seg" role="tablist" aria-label="Sections" id="mainTabs">
           <button id="tabJournalBtn" role="tab" aria-selected="true" aria-controls="journalTab" type="button">Journal</button>
-          <button id="tabLabBtn" role="tab" aria-selected="false" aria-controls="labTab" tabindex="-1" type="button">Playbook</button>
+          <button id="tabLabBtn" role="tab" aria-selected="false" aria-controls="labTab" tabindex="-1" type="button">Review</button>
           <button id="tabChartBtn" role="tab" aria-selected="false" aria-controls="chartTab" tabindex="-1" type="button">Chart</button>
         </div>
       </nav>
@@ -160,7 +160,7 @@
     </section>
 
     <section id="labTab" role="tabpanel" aria-labelledby="tabLabBtn" hidden>
-      <h2 class="sr">Playbook</h2>
+      <h2 class="sr">Review</h2>
       <div class="lab">
         <aside class="lab-side" aria-label="Trades">
           <div class="lab-head">
@@ -169,23 +169,23 @@
               <input id="labSearch" type="search" placeholder="Search" autocomplete="off" spellcheck="false">
               <button type="button" class="btn lab-newbtn" id="labNewBtn"><svg class="ic sm" aria-hidden="true" focusable="false"><use href="#i-plus"/></svg>New trade</button>
             </div>
-            <div class="lab-seg lab-src-seg" role="group" aria-label="Which trades"><button type="button" data-source="all">All</button><button type="button" data-source="rules" title="Setups the rules found">Setups</button><button type="button" data-source="mine" title="Trades you drew">My trades</button></div>
-            <div class="lab-seg lab-state-seg" role="group" aria-label="Review state"><button type="button" data-state="todo">To review</button><button type="button" data-state="done">Submitted</button><button type="button" data-state="">All</button></div>
+            <div class="lab-switch"><span id="labSrcK">Trades</span><div class="lab-seg lab-src-seg" role="group" aria-labelledby="labSrcK"><button type="button" data-source="all">All</button><button type="button" data-source="rules" title="Setups the rules found">Setups</button><button type="button" data-source="mine" title="Trades you drew">My trades</button></div></div>
+            <div class="lab-switch"><span id="labStateK">Review</span><div class="lab-seg lab-state-seg" role="group" aria-labelledby="labStateK"><button type="button" data-state="todo">To review</button><button type="button" data-state="done">Submitted</button><button type="button" data-state="">All</button></div></div>
             <details class="lab-more">
               <summary>Filters and order <span class="lab-on-count" id="labFiltersOn"></span></summary>
               <div class="lab-filters">
                 <label class="sr" for="labGrade">Grade</label>
                 <select id="labGrade"><option value="">Any grade</option><option>A+</option><option>A</option><option>Skip</option><option value="none">Not graded</option></select>
                 <label class="sr" for="labKz">Killzone</label>
-                <select id="labKz"><option value="">All killzones</option><option value="London">London</option><option value="New York AM">New York AM</option><option value="New York PM">New York PM</option><option value="none">Outside</option></select>
+                <select id="labKz"><option value="">Any killzone</option><option value="London">London</option><option value="New York AM">New York AM</option><option value="New York PM">New York PM</option><option value="none">Outside</option></select>
                 <label class="sr" for="labTf">Timeframe</label>
-                <select id="labTf"><option value="">All timeframes</option><option>1m</option><option>5m</option><option>15m</option><option value="1h">1H</option><option value="4h">4H</option></select>
+                <select id="labTf"><option value="">Any timeframe</option><option>1m</option><option>5m</option><option>15m</option><option value="1h">1H</option><option value="4h">4H</option></select>
                 <label class="sr" for="labSort">Order</label>
                 <select id="labSort"><option value="new">Newest first</option><option value="old">Oldest first</option><option value="grade">Best grade first</option><option value="r">Best result first</option></select>
               </div>
             </details>
-            <p class="lab-count" id="labCount" role="status"></p>
           </div>
+          <p class="lab-count" id="labCount" role="status"></p>
           <ul class="lab-items" id="labItems"></ul>
           <button type="button" class="lab-binlink" id="labBinLink">Deleted trades</button>
         </aside>

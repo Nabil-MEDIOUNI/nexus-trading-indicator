@@ -85,8 +85,8 @@ const LabView = (function () {
       const grade = t.grade ? `<span class="lab-grade g-${t.grade === "A+" ? "ap" : t.grade === "A" ? "a" : "skip"}">${esc(t.grade)}</span>` : "";
       const state = t.submitted ? '<span class="lab-state done">Submitted</span>' : (t.dialog || []).length || t.grade || (t.drawings || []).length ? '<span class="lab-state">Draft</span>' : "";
       return `<li><button type="button" data-trade="${esc(t.id)}" aria-current="${t.id === cur}">` +
-        `<span class="row1"><strong>${esc(t.coin)}</strong><span class="side ${t.side === 1 ? "buy" : "sell"}">${t.side === 1 ? "Buy" : "Sell"}</span><span class="tf">${esc(t.tf)}</span>${t.source === "mine" ? '<span class="lab-src">Mine</span>' : ""}${grade}</span>` +
-        `<span class="row2"><span class="nm${t.name ? "" : " none"}">${esc(titleOf(t))}</span>${r == null ? "" : `<span class="res ${r > 0 ? "win" : "loss"}">${rText(r)}</span>`}</span>` +
+        `<span class="row1"><strong>${esc(t.coin)}</strong><span class="side ${t.side === 1 ? "buy" : "sell"}">${t.side === 1 ? "Buy" : "Sell"}</span><span class="tf">${esc(t.tf)}</span>${t.source === "mine" ? '<span class="lab-src">Yours</span>' : ""}${r == null ? "" : `<span class="res ${r > 0 ? "win" : "loss"}">${rText(r)}</span>`}</span>` +
+        `<span class="row2"><span class="nm${t.name ? "" : " none"}">${esc(titleOf(t))}</span>${grade}</span>` +
         `<span class="row3"><span>${esc(berlin.format(new Date(t.entryTime)))}</span>${state}</span></button></li>`;
     }).join("") || `<li class="lab-empty">${filter.source === "bin" ? "No deleted trades." : filter.source === "mine" ? "No trades of your own yet. New trade starts one." : "No trade matches these filters."}</li>`;
   }
@@ -138,23 +138,24 @@ const LabView = (function () {
     if (t.locked && t.result) return `<p class="lab-outcome"><span class="lab-res ${resultClass(t.result)}">${resultText(t.result)}</span><span class="k"> ${minsText(t.result.mins)}</span><button type="button" class="lab-link" id="labUnlock">Unlock to move it</button></p>`;
     return `<div class="lab-lock"><button type="button" class="btn" id="labLock">Lock the position</button><span class="k">Fixes it and shows how it did.</span></div>`;
   }
-  // why the grade, one line; Claude suggests three from the facts before the entry (D54)
-  function whyHtml(t) {
-    const sugg = whying === "asking" ? '<p class="k lab-wait">Claude is reading what the price did before the entry. About 20 seconds.</p>'
-      : Array.isArray(whying) ? whying.map((w) => `<button type="button" data-use-why="${esc(w)}">${esc(w)}</button>`).join("") : "";
-    return `<div class="lab-why"><label for="labWhy">Why ${esc(t.grade)}</label>
-      <input id="labWhy" value="${esc(t.gradeWhy || "")}" placeholder="In one line: what makes it ${esc(t.grade)}" maxlength="600" autocomplete="off">
-      <button type="button" class="lab-link" id="labSuggestWhy">Suggest a why</button></div>
-      ${sugg ? `<div class="lab-whys">${sugg}</div>` : ""}`;
-  }
-  function nameHtml(t) {
+  // the name and the why of the grade: two matching rows (label, input, Suggest), Claude's suggestions under each (D54, D55)
+  function formHtml(t) {
     const names = [...new Set((trades || []).map((x) => x.name).filter(Boolean))];
-    const sugg = naming === "asking" ? '<span class="k lab-wait">Claude is thinking of names.</span>' : Array.isArray(naming) ? naming.map((n) => `<button type="button" class="lab-chipbtn" data-use-name="${esc(n)}">${esc(n)}</button>`).join("") : "";
-    return `<div class="lab-namerow"><label class="sr" for="labName">Name of the setup</label>
-      <input id="labName" class="lab-name" list="labNames" value="${esc(t.name)}" placeholder="Name this setup" maxlength="120" autocomplete="off"${t.deletedAt ? " disabled" : ""}>
-      ${t.deletedAt ? "" : '<button type="button" class="lab-link" id="labSuggest">Suggest names</button>'}</div>
+    const nameSugg = naming === "asking" ? '<p class="k lab-wait">Claude is thinking of names. About 20 seconds.</p>' : Array.isArray(naming) ? naming.map((n) => `<button type="button" class="lab-chipbtn" data-use-name="${esc(n)}">${esc(n)}</button>`).join("") : "";
+    const whySugg = whying === "asking" ? '<p class="k lab-wait">Claude is reading what the price did before the entry. About 20 seconds.</p>'
+      : Array.isArray(whying) ? whying.map((w) => `<button type="button" data-use-why="${esc(w)}">${esc(w)}</button>`).join("") : "";
+    const gone = t.deletedAt ? " disabled" : "";
+    return `<div class="lab-form">
+      <div class="lab-form-row"><label for="labName">Name</label>
+        <input id="labName" class="lab-name" list="labNames" value="${esc(t.name)}" placeholder="Name this setup" maxlength="120" autocomplete="off"${gone}>
+        <button type="button" class="btn" id="labSuggest" aria-label="Suggest names"${gone}>Suggest</button></div>
       <datalist id="labNames">${names.map((n) => `<option value="${esc(n)}">`).join("")}</datalist>
-      ${sugg ? `<div class="lab-names">${sugg}</div>` : ""}`;
+      ${nameSugg ? `<div class="lab-names">${nameSugg}</div>` : ""}
+      ${t.grade && !t.deletedAt ? `<div class="lab-form-row"><label for="labWhy">Why ${esc(t.grade)}</label>
+        <input id="labWhy" value="${esc(t.gradeWhy || "")}" placeholder="In one line: what makes it ${esc(t.grade)}" maxlength="600" autocomplete="off">
+        <button type="button" class="btn" id="labSuggestWhy" aria-label="Suggest a why">Suggest</button></div>
+      ${whySugg ? `<div class="lab-whys">${whySugg}</div>` : ""}` : ""}
+    </div>`;
   }
 
   // New trade: the coin, the timeframe and the moment, then the chart opens there in replay
@@ -203,8 +204,7 @@ const LabView = (function () {
           <p class="lab-sub">${esc(berlin.format(new Date(t.entryTime)))}${kz ? `, ${esc(kz)}` : ""}${t.source === "mine" ? ", your trade" : ""}</p></div>
         ${t.deletedAt ? "" : `<div class="lab-verdict" role="group" aria-label="Grade">${GRADES.map((g) => `<button type="button" data-grade="${g}" aria-pressed="${t.grade === g}">${g}</button>`).join("")}</div>`}
       </header>
-      ${t.grade && !t.deletedAt ? whyHtml(t) : ""}
-      ${nameHtml(t)}
+      ${formHtml(t)}
       ${story}
       <div class="lab-nums">${numsHtml(t)}</div>
       <div id="labRead">${rd ? readLines(rd.trade) : `<p class="k lab-read-wait">${t.entryChart ? "Reading what the entry, the stop and the target sit at." : "The read comes once the chart at the entry is stored."}</p>`}</div>
