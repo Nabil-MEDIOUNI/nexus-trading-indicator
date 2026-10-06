@@ -601,6 +601,28 @@ def others_text(trade, others):
     return "\n".join(rows) or "(no other reviewed trade yet)"
 
 
+def _drew(m):
+    """What Claude offered to draw with a message, for the conversation as Claude reads it back: where it put each thing, so
+    a drawing the trader moved shows as a correction."""
+    said = []
+    for a in m.get("actions") or []:
+        if a.get("do") == "show" and a.get("price") is not None:
+            said.append(f'a line "{a.get("label")}" at {a["price"]}')
+        elif a.get("do") == "box":
+            said.append(
+                f'a zone "{a.get("label")}" from {a.get("bottom")} to {a.get("top")}'
+            )
+        elif a.get("do") == "leg":
+            said.append(
+                f'a leg "{a.get("label")}" from {a.get("price")} to {a.get("price2")}'
+            )
+    return (
+        f" [you offered to draw: {'; '.join(said)}]"
+        if said and m.get("from") == "claude"
+        else ""
+    )
+
+
 def picture_text(
     trade, around=None, line=None, ground=None, others=None, story_=None, chart_now=None
 ):
@@ -613,7 +635,10 @@ def picture_text(
     at_entry = compact_chart(trade.get("entryChart"))
     talk = (trade.get("dialog") or [])[-80:]
     history = (
-        "\n".join(f"{m['from'].upper()}: {(m.get('text') or '')[:1500]}" for m in talk)
+        "\n".join(
+            f"{m['from'].upper()}: {(m.get('text') or '')[:1500]}{_drew(m)}"
+            for m in talk
+        )
         or "(none yet)"
     )
     settled, still = settled_of(trade)
@@ -1054,7 +1079,7 @@ def parse_reply(text, entry_ms):
         "text": "\n".join(words).strip(),
         "quick": quick,
         "replies": [x[:200] for x in replies],
-        "actions": actions[:6],
+        "actions": actions[:8],
         "checks": checks[:30],
         # Claude's running list of what the review settled, what it still calls open, and its word that it is done (D72)
         "settled": settled[:30],

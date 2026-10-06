@@ -185,7 +185,8 @@ const DrawTools = (function () {
         ctx.strokeStyle = s.color; ctx.lineWidth = s.width; ctx.setLineDash(dashOf(s.dash)); ctx.beginPath(); ctx.moveTo(P[0].x, P[0].y);
         for (const q of P.slice(1)) ctx.lineTo(q.x, q.y);
         if (d === draft && hover) ctx.lineTo(hover.x, hover.y);
-        ctx.stroke();
+        ctx.stroke(); ctx.setLineDash([]);
+        if (s.text && d !== draft) { const q = P[P.length - 1]; text(ctx, s.text, q.x + 6, q.y, s.textColor || s.color, s.fontSize || 12, "left", "middle"); } // a named leg says its name at its end
       } else if (d.tool === "rect") {
         const a = P[0], b = P[1] || hover || a, x1 = Math.min(a.x, b.x), x2 = s.extendRight ? size.width : Math.max(a.x, b.x), y1 = Math.min(a.y, b.y), y2 = Math.max(a.y, b.y);
         ctx.fillStyle = s.fill; ctx.fillRect(x1, y1, x2 - x1, y2 - y1);

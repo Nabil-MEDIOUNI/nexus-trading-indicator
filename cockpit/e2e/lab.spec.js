@@ -550,6 +550,116 @@ test.describe("the Lab", () => {
     await expect(page.locator("#labScript .lab-script-count")).toHaveText("1 trade has this name");
   });
 
+  test("what the talk settled goes into the script with one click, Claude says what is still open and when it is done", async ({ page, app }) => {
+    // 2026-10-06: "let the system know when it shall stop asking questions ... no repetition in things we say and show". The
+    // trader's SOL review ran to 37 messages: Claude offered the same script line in five wordings, one per answer, and never
+    // said it was done (D72)
+    seed(app, 1);
+    await openLab(page);
+    await page.locator("#labName").fill("London Asia sweep");
+    await expect.poll(async () => (await trades(page))[0].name).toBe("London Asia sweep");
+    await page.locator("#labAsk").fill("London took the Asia low"); await page.locator("#labSend").click();
+    await expect(page.locator(".lab-msg.claude:not(.thinking)")).toHaveCount(1, { timeout: 15000 });
+    // what is still open, under the talk; what is settled, once, in the script's section
+    await expect(page.locator(".lab-open")).toHaveText("Still open: the target");
+    await expect(page.locator(".lab-settled li .txt")).toHaveText(["The level is taken in London", "Price trades beyond the sweep before the fill"]);
+    await expect(page.locator(".lab-settled li .kind")).toHaveText(["Step, must", "Does not count when"]);
+    const script = () => page.evaluate(() => fetch("/api/lab/ground").then((r) => r.json()).then((d) => d.ground.map((g) => `${g.kind}|${g.text}`)));
+    expect(await script()).toEqual([]); // nothing is kept until the trader takes it
+    await page.locator("#labSettledAll").click();
+    await expect.poll(script).toEqual(["step|The level is taken in London", "invalid|Price trades beyond the sweep before the fill"]);
+    await expect(page.locator(".lab-settled")).toHaveCount(0); // all taken: nothing is said twice
+    // the steps Claude checked show on the steps themselves, not again above the talk
+    await expect(page.locator(".lab-checks li")).toHaveText(["KeptEntry after the turn", "BrokenStop beyond the sweep"]); // these two are no steps of the script
+    // a step that says the same in other punctuation is the same step (the SOL review: Claude checked "...the other way" against
+    // the step "...the other way." and the step showed no mark)
+    await page.locator("#labStepNew").fill("Stop beyond the sweep."); await page.locator("#labStepNew").press("Enter");
+    await expect(page.locator(".lab-step", { hasText: "Stop beyond the sweep." }).locator(".lab-step-check")).toHaveText("Broken");
+    await expect(page.locator(".lab-checks li")).toHaveText(["KeptEntry after the turn"]);
+    // Claude is done: it says so, asks nothing more, and the next thing to do is one click away
+    await page.locator("#labAsk").fill("that is all"); await page.locator("#labSend").click();
+    await expect(page.locator(".lab-msg.claude:not(.thinking)")).toHaveCount(2, { timeout: 15000 });
+    await expect(page.locator(".lab-done")).toContainText("I have what the script needs.");
+    await expect(page.locator(".lab-open")).toHaveCount(0);
+    await page.locator(".lab-done button").click();
+    await expect.poll(() => page.evaluate(() => { const s = document.querySelector("#labScript").getBoundingClientRect(), d = document.querySelector("#labDetail").getBoundingClientRect(); return s.top >= d.top - 2 && s.top < d.bottom; })).toBe(true); // the script is in view
+  });
+
+  test("Claude draws a zone and a leg on the chart, the trader moves the zone, and Claude is told it is its own drawing", async ({ page, app }) => {
+    // 2026-10-06: "chart has to be smart so claude can draw with me so i can correct it and therefore we correct the system"
+    seed(app, 1);
+    await openLab(page);
+    await page.locator("#labAsk").fill("draw it"); await page.locator("#labSend").click();
+    await expect(page.locator(".lab-msg.claude:not(.thinking)")).toHaveCount(1, { timeout: 15000 });
+    await page.getByRole("button", { name: "Draw the 0.5 zone" }).click();
+    await page.getByRole("button", { name: "Draw the leg" }).click();
+    const mine = () => page.evaluate(() => ChartView.tools.list.filter((d) => d.by === "claude").map((d) => ({ tool: d.tool, text: d.style.text, prices: d.points.map((q) => q.p) })).sort((x, y) => (x.tool < y.tool ? 1 : -1)));
+    await expect.poll(mine).toEqual([{ tool: "rect", text: "the 0.5 zone", prices: [0.097, 0.0966] }, { tool: "path", text: "the leg", prices: [0.0975, 0.096] }]);
+    await expect.poll(async () => (await trades(page))[0].drawings.filter((d) => d.by === "claude").length).toBe(2); // kept with the trade
+    // the same thing offered again is one drawing, not two
+    await page.getByRole("button", { name: "Draw the 0.5 zone" }).click();
+    expect((await mine()).length).toBe(2);
+    // the trader corrects the zone by dragging it; the next message tells Claude where its zone stands now
+    const at = await page.evaluate(() => { const c = ChartView.chart, d = ChartView.tools.list.find((x) => x.by === "claude" && x.tool === "rect"), r = document.getElementById("cvChart").getBoundingClientRect(); return { x: r.left + (c.xOf(d.points[0].t) + c.xOf(d.points[1].t)) / 2, y: r.top + (c.series.priceToCoordinate(d.points[0].p) + c.series.priceToCoordinate(d.points[1].p)) / 2 }; });
+    await page.mouse.move(at.x, at.y); await page.mouse.down(); await page.mouse.move(at.x, at.y - 40, { steps: 6 }); await page.mouse.up();
+    const zone = () => page.evaluate(() => ChartView.context().drawings.filter((d) => d.by === "claude" && d.tool === "rect").map((d) => d.points[0].price));
+    await expect.poll(async () => (await zone())[0] > 0.097).toBe(true); // it stands higher now, and it is still Claude's drawing
+    expect((await zone()).length).toBe(1);
+    await page.locator("#labAsk").fill("i moved it"); await page.locator("#labSend").click();
+    await expect(page.locator(".lab-msg.claude:not(.thinking)")).toHaveCount(2, { timeout: 15000 });
+    await expect(page.locator(".lab-msg.claude .txt").last()).toContainText("my zone seen");
+  });
+
+  test("the trade's page folds: each part closes and opens, the path at the top shows where the review stands, and the list of trades hides", async ({ page, app }) => {
+    // 2026-10-06: "make sure collapsible and sidebar closable, improve the ux of the application, things has to be fun and
+    // easy to use"
+    seed(app, 2);
+    await openLab(page);
+    // the path: the four parts of a review in their order, each one click away, each saying where it stands
+    await expect(page.locator(".lab-path button .nm")).toHaveText(["Story", "Talk", "Verdict", "Script"]);
+    expect(await page.evaluate(() => [...document.querySelectorAll(".lab-path *")].filter((e) => e.scrollWidth > e.clientWidth + 1).map((e) => e.textContent))).toEqual([]); // no word of it is cut off
+    await expect(page.locator('.lab-path button[data-done="true"]')).toHaveCount(0);
+    await page.locator('[data-grade="A"]').click();
+    await page.locator("#labName").fill("London Asia sweep");
+    await expect(page.locator('.lab-path button[data-go="verdict"]')).toHaveAttribute("data-done", "true"); // graded and named
+    // a part folds from its heading and stays folded, on this trade and the next, after a reload too
+    const talk = page.locator('.lab-sec[data-part="talk"]');
+    await talk.locator(".lab-fold").click();
+    await expect(page.locator("#labAsk")).toBeHidden();
+    await expect(talk.locator(".lab-fold")).toHaveAttribute("aria-expanded", "false");
+    await page.locator("#labItems button").nth(1).click();
+    await expect(page.locator("#labAsk")).toBeHidden();
+    await page.reload(); await ready(page);
+    await expect(page.locator("#labAsk")).toBeHidden();
+    // the path opens a folded part and brings it into view
+    await page.locator('.lab-path button[data-go="talk"]').click();
+    await expect(page.locator("#labAsk")).toBeVisible();
+    // the list of trades hides: the chart gets its room; Previous and Next still walk the trades
+    const width = () => page.evaluate(() => Math.round(document.querySelector("#labChart").getBoundingClientRect().width));
+    const before = await width();
+    await page.locator("#labListToggle").click();
+    await expect(page.locator(".lab-side")).toBeHidden();
+    expect(await width()).toBeGreaterThan(before + 200);
+    await expect(page.locator("#labListToggle")).toHaveAttribute("aria-expanded", "false");
+    await page.reload(); await ready(page);
+    await expect(page.locator(".lab-side")).toBeHidden(); // kept
+    await page.locator("#labNext").click();
+    await page.waitForFunction((id) => ChartView.lab && ChartView.lab.t.id === id, idOf(2));
+    await page.locator("#labListToggle").click();
+    await expect(page.locator(".lab-side")).toBeVisible();
+  });
+
+  test("the page says when the server runs older code than the files, and says nothing when it does not", async ({ page, app }) => {
+    // 2026-10-06: a fix was in the files but the trader's server had not been restarted, so the page showed the old line
+    seed(app, 1);
+    await openLab(page);
+    await expect(page.locator("#staleNote")).toBeHidden();
+    await page.route("**/api/version", (route) => route.fulfill({ json: { started: 1, changed: 2, stale: true } }));
+    await page.reload(); await ready(page);
+    await expect(page.locator("#staleNote")).toBeVisible();
+    await expect(page.locator("#staleNote")).toContainText("Stop the server and start it again");
+  });
+
   test("the trader's own trade has no lessons (its position is the trade), and the quick answers have what was right and what was wrong", async ({ page, app }) => {
     // 2026-10-05: "why the Quick answers are all related to losses? and if it's a manual trade why do i need lesson section?"
     const at = AT - 8 * 3600000, mine = { id: "mine|1|1", source: "mine", name: "", coin: "ALGO", tf: "15m", side: 1, entryTime: at, entry: 0.0968, stop: 0.0955, target: 0.099, grade: null, tags: [], dialog: [], submitted: false, submittedAt: null, entryChart: null, drawings: [], rules: null, createdAt: at, updatedAt: at, deletedAt: null };

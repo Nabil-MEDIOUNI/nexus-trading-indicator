@@ -663,6 +663,25 @@ def save_picture(trade_id, picture):
     return name
 
 
+STARTED = time.time()  # when this server's code was read
+
+
+def code_version():
+    """Whether the server's code on disk is newer than the code running: a change of cockpit/server needs a restart, and the
+    page says so instead of quietly showing old behaviour (2026-10-06)."""
+    here = os.path.dirname(os.path.abspath(__file__))
+    changed = max(
+        os.path.getmtime(os.path.join(here, f))
+        for f in os.listdir(here)
+        if f.endswith(".py")
+    )
+    return {
+        "started": int(STARTED * 1000),
+        "changed": int(changed * 1000),
+        "stale": changed > STARTED + 1,
+    }
+
+
 def claude_picture(trade):
     """What every question to Claude about a trade is given (D72): the candles around it, the line of moments, what the two
     agreed with the setups' scripts, and the trader's other trades."""
@@ -1236,6 +1255,8 @@ class AppHandler(BaseHTTPRequestHandler):
                 )
                 return
             self._json(200, {"entries": entries})
+        elif parsed.path == "/api/version":
+            self._json(200, code_version())
         elif parsed.path == "/api/lab/trades":
             self._json(200, {"trades": lab_trades()})
         elif parsed.path == "/api/lab/ground":

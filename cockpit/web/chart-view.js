@@ -165,7 +165,7 @@ const ChartView = (function () {
   function context() {
     if (!chartObj) return null;
     const iso = (t) => new Date(t).toISOString().slice(0, 16) + "Z";
-    const drawings = (lab ? lab.drawings : tools.list).map((d) => ({ tool: d.id === POS ? `the trade's position (${d.tool})` : isPos(d) ? `the trader's own position, a lesson (${d.tool})` : d.tool, points: d.points.map((q) => ({ time: iso(q.t), price: +(+q.p).toPrecision(6) })), text: d.text || (d.style && d.style.text) || undefined, template: d.template || undefined, levels: d.tool === "fib" && d.style && d.style.levels ? d.style.levels.map((L) => L.coeff) : undefined }));
+    const drawings = (lab ? lab.drawings : tools.list).map((d) => ({ tool: d.id === POS ? `the trade's position (${d.tool})` : isPos(d) ? `the trader's own position, a lesson (${d.tool})` : d.tool, points: d.points.map((q) => ({ time: iso(q.t), price: +(+q.p).toPrecision(6) })), text: d.text || (d.style && d.style.text) || undefined, template: d.template || undefined, levels: d.tool === "fib" && d.style && d.style.levels ? d.style.levels.map((L) => L.coeff) : undefined, by: d.by || undefined })); // by: "claude" for what Claude offered to draw
     return Object.assign({}, chartObj.snapshot(), { nexusTable: lastTable, drawings });
   }
   function backToEntry() { if (!lab || !chartObj) return; chartObj.replay.pause(); chartObj.replay.startAt(lab.t.entryTime); }
@@ -176,6 +176,25 @@ const ChartView = (function () {
   // a level Claude names: a labelled line from that moment on, in its own colour, kept with the trade like any drawing
   function mark(a) {
     if (!lab || !chartObj) return false;
+    // a zone or a leg (D72: "claude can draw with me so i can correct it"): a rectangle or a line between two points in
+    // Claude's colour, kept with the trade; the trader moves it like any drawing, and Claude is told where it stands
+    if (a.do === "box" || a.do === "leg") {
+      const ms0 = chartObj.tfMs(), at = (t) => { const b = chartObj.barAt(t); return b ? b.time : t; }, label = String(a.label || "").slice(0, 60);
+      if (!Number.isFinite(a.time)) return false;
+      const t2 = Number.isFinite(a.until) && a.until > a.time ? a.until : a.time + 12 * ms0;
+      let d;
+      if (a.do === "box") {
+        if (!Number.isFinite(a.top) || !Number.isFinite(a.bottom)) return false;
+        d = { tool: "rect", points: [{ t: at(a.time), p: a.top }, { t: at(t2), p: a.bottom }], style: Object.assign({}, DrawTools.DEFAULTS.rect, { fill: "rgba(126, 87, 194, 0.12)", border: CLAUDE_COLOR, color: CLAUDE_COLOR, textColor: CLAUDE_COLOR, dash: 2, text: label }) };
+      } else {
+        if (!Number.isFinite(a.price) || !Number.isFinite(a.price2)) return false;
+        d = { tool: "path", points: [{ t: at(a.time), p: a.price }, { t: at(t2), p: a.price2 }], style: Object.assign({}, DrawTools.DEFAULTS.path, { color: CLAUDE_COLOR, textColor: CLAUDE_COLOR, dash: 2, text: label }) };
+      }
+      Object.assign(d, { id: `claude-${Date.now().toString(36)}${Math.random().toString(36).slice(2, 5)}`, by: "claude" });
+      const l = lab.drawings.filter((x) => !(x.by === "claude" && x.tool === d.tool && x.style && x.style.text === label)).concat([d]); // offered again: one drawing
+      tools.setList(l); settle(l);
+      return true;
+    }
     if (!Number.isFinite(a.price)) { if (Number.isFinite(a.time)) gotoMoment(a.time); return Number.isFinite(a.time); }
     const ms = chartObj.tfMs(), from = Number.isFinite(a.time) ? a.time : lab.t.entryTime - 30 * ms, bar = chartObj.barAt(from);
     const d = { id: `claude-${Date.now().toString(36)}`, by: "claude", tool: "horzray", points: [{ t: bar ? bar.time : from, p: a.price }], style: Object.assign({}, DrawTools.DEFAULTS.horzray, { color: CLAUDE_COLOR, textColor: CLAUDE_COLOR, dash: 2, text: String(a.label || "").slice(0, 60), showPrice: true }) };

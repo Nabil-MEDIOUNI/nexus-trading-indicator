@@ -125,6 +125,9 @@ document.addEventListener("keydown", (e) => {
   if (hashTrade) { hashTrade = null; writeHash("replace"); } // a trade in the address that is not in the journal
   renderFeedState();
   if (window.Notification && Notification.permission === "default") document.addEventListener("click", () => Notification.requestPermission().catch(() => {}), { once: true });
+  // The server's code on disk can be newer than the code running (a change of cockpit/server needs a restart): say so.
+  const checkVersion = () => fetch("/api/version", { cache: "no-store" }).then((r) => (r.ok ? r.json() : null)).then((v) => { const el = $("staleNote"); if (el && v) el.hidden = !v.stale; }).catch(() => { /* an older server has no such address */ });
+  checkVersion(); setInterval(checkVersion, 60000);
   // Every minute, with or without a chart open: open trades are closed the moment price touched a level.
   settleOpenTrades();
   setInterval(settleOpenTrades, 60000);

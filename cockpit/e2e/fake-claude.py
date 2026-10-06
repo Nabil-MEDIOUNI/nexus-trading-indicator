@@ -49,3 +49,17 @@ print("REPLY: A tap is enough; It needs a wick through")
 print("CHECK: yes | Entry after the turn | 05:00")
 print("CHECK: no | Stop beyond the sweep")
 print("Quick answers: clean sweep; 1H with the trade")
+print("SETTLED: must | The level is taken in London")
+print("SETTLED: invalid | Price trades beyond the sweep before the fill")
+if "that is all" in prompt:
+    print("DONE: I have what the script needs.")
+else:
+    print("OPEN: the target")
+if "draw it" in prompt:
+    print("DO: box | the 0.5 zone | 0.0970 | 0.0966 | 05:00 | 05:30")
+    print("DO: leg | the leg | 05:00 | 0.0975 | 05:30 | 0.0960")
+print(
+    "my zone seen"
+    if '"by":"claude"' in prompt and '"rect"' in prompt
+    else "no zone of mine"
+)

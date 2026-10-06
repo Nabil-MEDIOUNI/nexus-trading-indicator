@@ -1206,6 +1206,32 @@ class Memory(unittest.TestCase):
         )
         self.assertIn("- [still counts when] Against the higher timeframes", p)
         self.assertIn("STILL OPEN, AS YOU SAID LAST: the target", p)
+        # what Claude offered to draw is in the conversation it reads back: a drawing the trader moved shows as a correction
+        drew = dict(
+            self.trade,
+            dialog=self.trade["dialog"]
+            + [
+                {
+                    "id": "cz",
+                    "from": "claude",
+                    "text": "Here.",
+                    "actions": [
+                        {
+                            "do": "box",
+                            "label": "the 0.5 zone",
+                            "top": 121.12,
+                            "bottom": 121.08,
+                            "time": 1,
+                            "until": None,
+                        }
+                    ],
+                }
+            ],
+        )
+        self.assertIn(
+            'CLAUDE: Here. [you offered to draw: a zone "the 0.5 zone" from 121.08 to 121.12]',
+            self.C.prompt(drew, None, False, None, **self.ctx),
+        )
         for word in (
             "SETTLED: must |",
             "OPEN:",
@@ -1294,6 +1320,21 @@ class Memory(unittest.TestCase):
             ],
             "I have what the script needs.",
         )
+
+
+class Version(base.ServerCase):
+    def test_the_server_says_when_its_code_on_disk_is_newer_than_the_one_running(self):
+        # 2026-10-06: the trader looked at a fixed page that still showed the old line: the server had not been restarted
+        status, v = self.api.call("GET", "/api/version")
+        self.assertEqual(status, 200, v)
+        self.assertFalse(v["stale"])
+        self.assertGreater(v["changed"], 0)
+        was = server.STARTED
+        try:
+            server.STARTED = 1.0  # started long before the files were last changed
+            self.assertTrue(self.api.call("GET", "/api/version")[1]["stale"])
+        finally:
+            server.STARTED = was
 
 
 class Saving(unittest.TestCase):
