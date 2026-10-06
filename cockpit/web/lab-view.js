@@ -237,7 +237,7 @@ const LabView = (function () {
     if (!folded) el.querySelectorAll("textarea").forEach(fit);
   }
   function goTo(part) { setFold(part, false); const el = document.querySelector(`#labDetail [data-part="${part}"]`); if (el) el.scrollIntoView({ block: "start" }); }
-  const applyList = () => { const el = document.querySelector(".lab"); if (el) el.classList.toggle("no-list", listHidden); };
+  const applyList = () => { const el = document.querySelector(".lab"); if (el) el.classList.toggle("no-list", listHidden); if (typeof setPanel === "function") setPanel(panelW); };
   // The path: the four parts of a review in their order, each saying where it stands, each one click away.
   function pathHtml(t) {
     const d = t.dialog || [], lastC = [...d].reverse().find((m) => m.from === "claude"), steps = scriptOf(t).steps.length, ms = momentsOf(t).filter((m) => m.part !== "context").length, named = !!(t.name || "").trim();
@@ -880,6 +880,30 @@ const LabView = (function () {
   }
   $("labTalk").addEventListener("click", (e) => { if (e.target.closest("#labUndoMsg")) undoDelete(); });
   $("labTalkBack").addEventListener("click", () => closeTalk());
+  // ---- the width of the trade's page (the trader, 2026-10-06: "sidebar shall be adjustable in width where i can drag but chart
+  // should have a min width"): a grip on the line between the page and the chart, by the mouse or the arrow keys, kept in
+  // this browser. The chart always keeps PANEL.chart; a double click puts the width back.
+  const PANEL = { min: 340, std: 400, chart: 720, list: 280 }; // chart: the room the chart keeps (its replay bar and the Nexus table fit in it)
+  let panelW = Number(stored("nexusLabPanel", PANEL.std)) || PANEL.std;
+  function setPanel(w, keep) {
+    const lab = document.querySelector(".lab"), grip = $("labResize"); if (!lab) return;
+    const room = lab.clientWidth - (listHidden ? 0 : PANEL.list) - PANEL.chart, most = Math.max(PANEL.min, room);
+    const shown = Math.round(Math.min(most, Math.max(PANEL.min, w)));
+    lab.style.setProperty("--lab-panel", `${shown}px`);
+    if (grip) { grip.setAttribute("aria-valuenow", String(shown)); grip.setAttribute("aria-valuemax", String(most)); }
+    if (keep) { panelW = shown; store("nexusLabPanel", shown); }
+  }
+  (function () {
+    const grip = $("labResize"); if (!grip) return;
+    let from = null;
+    grip.addEventListener("pointerdown", (e) => { if (e.button !== 0) return; e.preventDefault(); from = { x: e.clientX, w: $("labDetail").parentElement.getBoundingClientRect().width }; grip.setPointerCapture(e.pointerId); grip.classList.add("on"); document.body.classList.add("lab-resizing"); });
+    grip.addEventListener("pointermove", (e) => { if (from) setPanel(from.w + e.clientX - from.x, true); });
+    const end = () => { if (!from) return; from = null; grip.classList.remove("on"); document.body.classList.remove("lab-resizing"); };
+    grip.addEventListener("pointerup", end); grip.addEventListener("pointercancel", end);
+    grip.addEventListener("dblclick", () => setPanel(PANEL.std, true));
+    grip.addEventListener("keydown", (e) => { const d = e.key === "ArrowRight" ? 16 : e.key === "ArrowLeft" ? -16 : 0; if (!d) return; e.preventDefault(); setPanel($("labDetail").parentElement.getBoundingClientRect().width + d, true); });
+    window.addEventListener("resize", () => setPanel(panelW)); // a smaller window: the page gives way, the trader's width is kept for when there is room again
+  })();
   applyList();
   $("labBar").addEventListener("click", (e) => {
     if (!e.target.closest("#labListToggle")) return;
@@ -909,6 +933,7 @@ const LabView = (function () {
     if (active) return;
     active = true;
     document.documentElement.classList.add("lab-on");
+    setPanel(panelW);
     ChartView.mount($("labChart"));
     if (trades === null) { paintList(); loadTrades(); return; }
     const t = current();

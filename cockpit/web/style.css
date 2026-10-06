@@ -1801,3 +1801,17 @@ button.lab-step-check:hover { text-decoration: underline; }
 .lab-talk-body .lab-msg { box-sizing: border-box; min-width: 0; max-width: min(60ch, 100%); }
 .lab-talk-body .lab-act { white-space: normal; text-align: left; line-height: 1.35; }
 .lab-talk-body .lab-compose .lab-phrase { flex: 1 1 100%; }
+
+/* The width of the trade's page (D74): the trader drags the line between the page and the chart; the chart keeps its room. */
+.lab { grid-template-columns: 280px var(--lab-panel, 400px) minmax(0, 1fr); }
+.lab.no-list { grid-template-columns: var(--lab-panel, 400px) minmax(0, 1fr); }
+.lab-resize { position: absolute; z-index: 6; top: 0; bottom: 0; left: calc(280px + var(--lab-panel, 400px) - 5px); width: 9px; cursor: col-resize; touch-action: none; }
+.lab.no-list .lab-resize { left: calc(var(--lab-panel, 400px) - 5px); }
+.lab-resize::after { content: ""; position: absolute; top: 0; bottom: 0; left: 4px; width: 1px; background: transparent; transition: background 0.12s; }
+.lab-resize:hover::after, .lab-resize.on::after, .lab-resize:focus-visible::after { left: 3px; width: 3px; background: var(--accent); }
+.lab-resize:focus-visible { outline: none; }
+body.lab-resizing { cursor: col-resize; user-select: none; }
+.lab-talk-back { width: calc(280px + var(--lab-panel, 400px)); }
+.lab-talk { width: calc(280px + var(--lab-panel, 400px) - 32px); }
+.lab.no-list .lab-talk-back { width: var(--lab-panel, 400px); }
+.lab.no-list .lab-talk { width: calc(var(--lab-panel, 400px) - 32px); }

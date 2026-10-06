@@ -667,6 +667,11 @@ test.describe("the Lab", () => {
     await page.reload(); await ready(page);
     await expect(page.locator("#staleNote")).toBeVisible();
     await expect(page.locator("#staleNote")).toContainText("Stop the server and start it again");
+    // a server from before this notice has no such address: that is older code too
+    await page.unroute("**/api/version");
+    await page.route("**/api/version", (route) => route.fulfill({ status: 404, json: { error: "not_found" } }));
+    await page.reload(); await ready(page);
+    await expect(page.locator("#staleNote")).toBeVisible();
   });
 
   test("the talk is a window of its own: the chart stays, the messages scroll inside it, the box to write in stays in place, and the trader can finish it", async ({ page, app }) => {
@@ -723,6 +728,56 @@ test.describe("the Lab", () => {
     await expect(page.locator("#labTalk")).toBeVisible();
     await page.locator("#labTalkClose").click();
     await expect(page.locator("#labTalk")).toBeHidden();
+  });
+
+  test("the trade's page is as wide as the trader drags it, and the chart always keeps its room", async ({ page, app }) => {
+    // 2026-10-06: "sidebar shall be adjustable in width where i can drag but chart should have a min width of course so
+    // it's visible in a nice way"
+    seed(app, 1);
+    await page.setViewportSize({ width: 1600, height: 900 });
+    await openLab(page);
+    const w = (sel) => page.locator(sel).evaluate((el) => Math.round(el.getBoundingClientRect().width));
+    const grip = async () => { const r = await page.locator("#labResize").boundingBox(); return { x: r.x + r.width / 2, y: r.y + r.height / 2 }; };
+    const drag = async (dx) => { const g = await grip(); await page.mouse.move(g.x, g.y); await page.mouse.down(); await page.mouse.move(g.x + dx / 2, g.y, { steps: 4 }); await page.mouse.move(g.x + dx, g.y, { steps: 4 }); await page.mouse.up(); };
+    const panel0 = await w(".lab-panel"), chart0 = await w("#labChart");
+    expect(panel0).toBe(400);
+    // the grip sits on the line between the trade's page and the chart
+    const edge = await page.locator(".lab-panel").evaluate((el) => el.getBoundingClientRect().right);
+    expect(Math.abs((await grip()).x - edge)).toBeLessThanOrEqual(4);
+    await drag(150);
+    expect(await w(".lab-panel")).toBe(550);
+    expect(await w("#labChart")).toBe(chart0 - 150);
+    await expect(page.locator("#labResize")).toHaveAttribute("aria-valuenow", "550");
+    // the chart was drawn again in its new room: its canvas fills it, nothing is cut
+    await expect.poll(() => page.evaluate(() => { const c = document.querySelector("#cvChart"), k = c.querySelector("canvas"); return Math.abs(c.getBoundingClientRect().right - Math.max(...[...c.querySelectorAll("canvas")].map((x) => x.getBoundingClientRect().right))) < 3 && !!k; })).toBe(true);
+    // kept: after a reload it is as the trader left it
+    await page.reload(); await ready(page);
+    expect(await w(".lab-panel")).toBe(550);
+    // dragged as far as it goes, the chart keeps at least 720px (its replay bar and the Nexus table fit); dragged the other way, the page keeps its smallest width
+    await drag(900);
+    expect(await w("#labChart")).toBe(720);
+    expect(await page.evaluate(() => { const bar = document.querySelector("#cvReplayBar"), kids = [...bar.children].filter((k) => !k.hidden && k.getBoundingClientRect().width > 0), r = bar.getBoundingClientRect(); return kids.every((k) => k.getBoundingClientRect().left >= r.left - 1 && k.getBoundingClientRect().right <= r.right + 1); })).toBe(true); // nothing of the replay bar is cut off
+    await drag(-1400);
+    expect(await w(".lab-panel")).toBe(340);
+    // the talk's window follows the width
+    await drag(160);
+    await page.locator("#labTalkOpen").click();
+    const win = await page.locator("#labTalk").evaluate((el) => el.getBoundingClientRect()), chart = await page.locator("#labChart").evaluate((el) => el.getBoundingClientRect());
+    expect(Math.round(chart.left - win.right)).toBe(16);
+    await page.keyboard.press("Escape");
+    // by the keys too, and a double click puts it back
+    await page.locator("#labResize").focus();
+    await page.keyboard.press("ArrowRight");
+    expect(await w(".lab-panel")).toBe(516);
+    await page.locator("#labResize").dblclick();
+    expect(await w(".lab-panel")).toBe(400);
+    // a smaller window: the page gives way to the chart, down to its own smallest width
+    await drag(300);
+    await page.setViewportSize({ width: 1280, height: 800 });
+    await expect.poll(() => w(".lab-panel")).toBe(340);
+    await page.setViewportSize({ width: 1600, height: 900 });
+    await expect.poll(() => w("#labChart")).toBe(720); // the room is back: the page takes the width the trader chose, as far as the chart allows
+    expect(await w(".lab-panel")).toBeGreaterThan(500);
   });
 
   test("the trader's own trade has no lessons (its position is the trade), and the quick answers have what was right and what was wrong", async ({ page, app }) => {
