@@ -290,11 +290,12 @@ const LabView = (function () {
   // ---- what happened: the trade as a line of moments (the server works them out on the candles, lab_eyes.moments). The
   // trader, 2026-10-05: "the review has to have a story ... story telling review line ... interactive with the chart". A
   // click puts the replay on that moment.
+  const KIND_SAY = { structure: "Structure", level: "Level", ema: "EMA", rsi: "RSI", volume: "Volume", fvg: "FVG", trade: "Trade" }; // what a moment is read from
   const PARTS = [["Before the entry", ["before"]], ["The trade", ["entry", "during", "exit"]], ["After", ["after"]]];
   const momentsOf = (t) => { const rd = reads[t.id] && reads[t.id] !== "reading" ? reads[t.id] : cachedReads[t.id]; return (rd && Array.isArray(rd.moments) && rd.moments) || []; };
   function momentsHtml(t) {
     const ms = momentsOf(t); if (!ms.length) return "";
-    const row = (m) => `<li><button type="button" class="lab-moment ${esc(m.part)}${/^Target hit/.test(m.text) ? " win" : /^Stop hit/.test(m.text) ? " loss" : ""}" data-moment="${Number(m.t)}"${nowAt[t.id] === Number(m.t) ? ' aria-current="true"' : ""}><span class="clock">${esc(m.clock.slice(-5))}</span><span class="what">${esc(m.text)}${m.clock.length > 5 ? ` <span class="k">(${esc(m.clock.slice(0, -6))})</span>` : ""}</span></button></li>`;
+    const row = (m) => `<li><button type="button" class="lab-moment ${esc(m.part)}${/^Target hit/.test(m.text) ? " win" : /^Stop hit/.test(m.text) ? " loss" : ""}" data-moment="${Number(m.t)}"${nowAt[t.id] === Number(m.t) ? ' aria-current="true"' : ""}><span class="clock">${esc(m.clock.slice(-5))}</span><span class="what">${esc(m.text)}${m.clock.length > 5 ? ` <span class="k">(${esc(m.clock.slice(0, -6))})</span>` : ""}</span>${KIND_SAY[m.kind] ? `<span class="tag">${KIND_SAY[m.kind]}</span>` : ""}</button></li>`;
     // where the higher timeframes stood is said once above the line: it is no moment to go to
     const context = ms.filter((m) => m.part === "context").map((m) => `<p class="lab-context">${esc(m.text)}</p>`).join("");
     return '<h4>What happened</h4><p class="k lab-story-note">Click a moment and the chart goes there.</p>' + context + PARTS.map(([title, parts]) => { const rows = ms.filter((m) => parts.includes(m.part)); return rows.length ? `<h5 class="lab-part">${title}</h5><ol class="lab-moments">${rows.map(row).join("")}</ol>` : ""; }).join("");

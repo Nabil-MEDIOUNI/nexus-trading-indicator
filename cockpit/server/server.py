@@ -627,8 +627,24 @@ def trade_surroundings(trade, see=None):
         return None
     if len(m1) < 3:
         return None
+    # the market map around the trade (what the chart is drawn from): structure, session levels taken, EMA and RSI, on the
+    # trade's timeframe, 15m and 1H, as known by the end of the candles read
+    market = None
+    try:
+        if MAP.available():
+            tfs = {str(trade.get("tf") or "5m").lower(), "15m", "1h"} & set(
+                market_map.TFS
+            )
+            market = {
+                k: MAP.query(trade["coin"], k, at - 30 * 3600000, end, at=end)
+                for k in tfs
+            }
+    except Exception as e:  # noqa: BLE001 (no map: the line is read from the candles and the chart alone)
+        log.warning("no market map for %s: %s", trade.get("id"), e)
     # see: another view of the same candles (lab_eyes.moments, the line of moments the page shows)
-    return (see or lab_eyes.surroundings)(trade, trade.get("entryChart"), m1, by)
+    return (see or lab_eyes.surroundings)(
+        trade, trade.get("entryChart"), m1, by, market
+    )
 
 
 EYES_DIR = os.path.join(LAB_DIR, "eyes")

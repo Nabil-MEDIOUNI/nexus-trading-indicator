@@ -312,7 +312,7 @@ class Moments(unittest.TestCase):
             rows, at + 63 * MIN, 120.9, 120.9, 120.86, 120.87
         )  # 10:38, the target
         rows = with_bar(rows, at + 80 * MIN, 120.7, 120.7, 120.62, 120.7)  # it ran on
-        self.rows = rows
+        self.rows = [r[:5] + [10] for r in rows]  # one volume: no candle stands out
         self.trade = {
             "entryTime": at,
             "tf": "1m",
@@ -347,23 +347,39 @@ class Moments(unittest.TestCase):
     ):
         got = E.moments(self.trade, self.chart, self.rows, {})
         at = self.at
-        line = [(m["part"], m["clock"], m["text"]) for m in got]
+        line = [(m["part"], m["clock"], m["kind"], m["text"]) for m in got]
         self.assertEqual(
             line,
             [
-                ("context", "09:35", "Swing structure at the entry: 4H up, 1H down"),
+                (
+                    "context",
+                    "09:35",
+                    "structure",
+                    "Swing structure at the entry: 4H up, 1H down",
+                ),
+                # London is still running: its high so far is no level yet, the previous day's high is one
                 (
                     "before",
                     "09:25",
-                    "Price touched the London high to the tick and turned down",
-                ),  # the session's name first
-                ("before", "09:25", "5m change of character down"),
-                ("entry", "09:35", "You sold"),
-                ("entry", "09:36", "Price came to the entry: the trade is in"),
-                ("during", "09:36", "Price reached the London low"),
-                ("during", "10:02", "Furthest against the trade: -0.8R"),
-                ("exit", "10:38", "Target hit, +1.5R"),
-                ("after", "11:38", "In the next hour price ran on another 1.5R"),
+                    "level",
+                    "Price touched the previous day's high (PDH) to the tick and turned down",
+                ),
+                (
+                    "before",
+                    "09:25",
+                    "structure",
+                    "5m change of character down",
+                ),  # no market map: the chart's own breaks
+                ("entry", "09:35", "trade", "You sold"),
+                ("entry", "09:36", "trade", "Price came to the entry: the trade is in"),
+                ("during", "10:02", "trade", "Furthest against the trade: -0.8R"),
+                ("exit", "10:38", "trade", "Target hit, +1.5R"),
+                (
+                    "after",
+                    "11:38",
+                    "trade",
+                    "In the next hour price ran on another 1.5R",
+                ),
             ],
         )
         # where the replay goes: the close of each candle, so the candle is on the chart
@@ -393,6 +409,250 @@ class Moments(unittest.TestCase):
         self.assertEqual(E._weight("Asia high"), 0)
         self.assertEqual(E._weight("previous day's high (PDH)"), 1)
         self.assertTrue(E.moments(self.trade, chart, self.rows, {}))
+
+
+class Accuracy(unittest.TestCase):
+    """2026-10-06, the trader on the line of moments: "absolutely not accurate ... how is london low was made at 6? it starts
+    at 8 in the first place. system should be knowing everything about the nexus and the rsi and volume". Three causes: a
+    level's "made" time was any earlier candle with the same price; a level was read on candles from before it existed (the
+    candle that made it "came back to it and held"); the structure times were the chart's label places, not the candle that
+    broke. And the line knew nothing of EMA, RSI, volume and FVG (D70)."""
+
+    def setUp(self):
+        # Sunday 4 Oct 2026, Berlin = UTC+2: Asia 02:00 to 06:00, London from 08:00; the entry at 09:35
+        self.at = at = utc(2026, 10, 4, 7, 35)
+        rows = flat(utc(2026, 10, 3, 22), at + 200 * MIN, 121.0)
+        rows = with_bar(
+            rows, utc(2026, 10, 4, 3, 40), 121.0, 121.27, 121.0, 121.1
+        )  # 05:40, the Asia high
+        rows = with_bar(
+            rows, utc(2026, 10, 4, 4, 0), 121.0, 121.0, 120.94, 121.0
+        )  # 06:00 exactly, after Asia: the price London's low will have
+        rows = with_bar(
+            rows, utc(2026, 10, 4, 6, 25), 121.0, 121.0, 120.94, 120.97
+        )  # 08:25, London makes its low so far
+        rows = with_bar(
+            rows, at - 10 * MIN, 121.0, 121.27, 121.0, 121.1
+        )  # 09:25, the tap of the Asia high
+        rows = with_bar(
+            rows, at + 3 * MIN, 121.08, 121.11, 121.08, 121.1
+        )  # the trade is in
+        rows = with_bar(rows, at + 63 * MIN, 120.9, 120.9, 120.86, 120.87)  # the target
+        self.rows = [r[:5] + [100] for r in rows]
+        self.trade = {
+            "entryTime": at,
+            "tf": "5m",
+            "coin": "SOL",
+            "side": -1,
+            "entry": 121.105,
+            "stop": 121.266,
+            "target": 120.864,
+            "source": "mine",
+        }
+
+    def line(self, chart=None, market=None, rows=None):
+        return E.moments(self.trade, chart or {}, rows or self.rows, {}, market)
+
+    def test_a_level_is_read_only_from_when_it_exists_and_made_when_its_session_made_it(
+        self,
+    ):
+        got = [(m["clock"], m["text"]) for m in self.line() if m["part"] == "before"]
+        self.assertIn(("05:40", "The Asia high was made"), got)
+        self.assertIn(
+            ("09:25", "Price touched the Asia high to the tick and turned down"), got
+        )
+        texts = " | ".join(t for _, t in got)
+        self.assertNotIn(
+            "London", texts
+        )  # a session still running has no level to come back to yet
+        self.assertEqual(
+            [c for c, t in got if "Asia high" in t], ["05:40", "09:25"]
+        )  # not the candle that made it
+
+    def test_a_level_of_the_chart_counts_from_when_it_became_known(self):
+        # a swing low the chart shows, made at 08:25: the candle that made it is no touch of it
+        chart = {
+            "swingPoints": [
+                {"label": "HL", "price": 120.94, "time": "2026-10-04T06:25Z"}
+            ],
+            "levels": [{"label": "P4HH", "price": 121.27}],
+        }
+        names = E.level_names(
+            chart,
+            E.sessions([r for r in self.rows if r[0] < self.at], self.at, raw=True),
+        )
+        since = {n: x.get("since") for x in names for n in x["names"]}
+        self.assertEqual(since["swing HL"], utc(2026, 10, 4, 6, 25) + MIN)
+        self.assertEqual(
+            since["Asia high"], utc(2026, 10, 4, 4, 0)
+        )  # the session's end; the previous 4H high has the same price
+        got = [m["text"] for m in self.line(chart) if m["part"] == "before"]
+        self.assertFalse([t for t in got if "swing HL" in t], got)
+
+    def test_with_the_market_map_the_line_has_structure_at_the_candle_that_broke_and_ema_rsi_volume_fvg(
+        self,
+    ):
+        at = self.at
+
+        def ev(concept, kind, drawn, known, **kw):
+            return dict(
+                {"concept": concept, "kind": kind, "drawnAt": drawn, "knownAt": known},
+                **kw,
+            )
+
+        def ser(t, step, state, rsi):
+            return {
+                "t": t,
+                "knownAt": t + step,
+                "fast": 1,
+                "slow": 1,
+                "state": state,
+                "rsi": rsi,
+            }
+
+        m5, m15, h1 = 5 * MIN, 15 * MIN, 60 * MIN
+        market = {
+            "5m": {
+                "events": [
+                    ev(
+                        "internal",
+                        "bos",
+                        at - 25 * MIN,
+                        at - 20 * MIN,
+                        dir=1,
+                        level=121.09,
+                    ),
+                    ev("internal", "choch", at - 5 * MIN, at, dir=-1, level=121.02),
+                    ev(
+                        "internal",
+                        "choch",
+                        at + 20 * MIN,
+                        at + 25 * MIN,
+                        dir=1,
+                        level=121.11,
+                    ),  # during the trade, against it
+                    ev(
+                        "session",
+                        "taken",
+                        at + 110 * MIN,
+                        at + 115 * MIN,
+                        key="Asia",
+                        side="high",
+                        price=121.27,
+                    ),
+                    ev(
+                        "session",
+                        "taken",
+                        at - 9 * 60 * MIN,
+                        at - 9 * 60 * MIN + m5,
+                        key="NYPM",
+                        side="high",
+                        price=150.0,
+                    ),  # far away
+                ],
+                "series": [
+                    ser(at - 15 * MIN, m5, 1, 72.0),
+                    ser(at - 10 * MIN, m5, 1, 66.0),
+                    ser(at - 5 * MIN, m5, 0, 52.4),
+                ],
+            },
+            "15m": {
+                "events": [
+                    ev(
+                        "internal",
+                        "bos",
+                        at - 35 * MIN,
+                        at - 20 * MIN,
+                        dir=1,
+                        level=121.03,
+                    ),
+                    ev("swing", "bias", at - 5 * h1, at - 5 * h1 + m15, dir=1),
+                ],
+                "series": [ser(at - 20 * MIN, m15, 1, 60.7)],
+            },
+            "1h": {"events": [], "series": [ser(at - 95 * MIN, h1, 1, 68.7)]},
+        }
+        rows = [
+            r[:5] + [900 if r[0] // m5 * m5 == at - 10 * MIN else 100]
+            for r in self.rows
+        ]  # the tap candle: nine times the volume
+        chart = {
+            "fvgs": [
+                {
+                    "name": "FVG (4H)",
+                    "top": 121.2,
+                    "bottom": 121.05,
+                    "since": "2026-10-03T20:00Z",
+                }
+            ],
+            "srChannels": [{"name": "S/R (15min)", "top": 121.27, "bottom": 121.0}],
+        }
+        got = self.line(chart, market, rows)
+
+        def by(part):
+            return [
+                (m["clock"], m["kind"], m["text"]) for m in got if m["part"] == part
+            ]
+
+        self.assertEqual(
+            by("context"),
+            [
+                ("09:35", "ema", "EMA channel at the entry: 1H up, 15m up, 5m mixed"),
+                ("09:35", "rsi", "RSI at the entry: 1H 69, 15m 61, 5m 52"),
+            ],
+        )
+        before = by("before")
+        self.assertIn(
+            ("09:10", "structure", "5m break of structure up"), before
+        )  # the candle that broke, not a label's place
+        self.assertIn(("09:30", "structure", "5m change of character down"), before)
+        self.assertIn(("09:00", "structure", "15m break of structure up"), before)
+        self.assertIn(("04:35", "structure", "15m swing bias turned up"), before)
+        self.assertIn(("09:30", "ema", "5m EMA channel turned mixed"), before)
+        self.assertIn(("09:20", "rsi", "5m RSI went above 70"), before)
+        self.assertIn(
+            ("09:25", "volume", "9.0 times the usual volume on this 5m candle"), before
+        )
+        self.assertIn(
+            (
+                "09:25",
+                "level",
+                "Price touched the Asia high to the tick and turned down",
+            ),
+            before,
+        )
+        # where the replay goes for a break: the close of the candle that broke
+        self.assertEqual(
+            [m["t"] for m in got if m["text"] == "5m change of character down"], [at]
+        )
+        self.assertEqual(
+            [m["clock"] for m in got if m["part"] == "before"],
+            sorted(m["clock"] for m in got if m["part"] == "before"),
+        )
+        self.assertEqual(
+            by("entry")[:3],
+            [
+                ("09:35", "trade", "You sold"),
+                ("09:35", "fvg", "The entry is inside the 4H FVG"),
+                ("09:35", "level", "The entry is inside the 15m S/R zone"),
+            ],
+        )
+        self.assertIn(("09:55", "structure", "5m change of character up"), by("during"))
+        self.assertIn(("11:25", "level", "Price took the Asia high"), by("after"))
+        # the trade's stretch reads in the order of the clock: the candle that broke at 09:55 before the worst moment
+        trade = [m["clock"] for m in got if m["part"] in ("entry", "during")]
+        self.assertEqual(trade, sorted(trade))
+        # a session of two days ago: its level is not on the trader's chart any more
+        old = dict(
+            market["5m"]["events"][3], key="NYLunch", sessionStart=at - 40 * 60 * MIN
+        )
+        market["5m"]["events"].append(old)
+        self.assertFalse(
+            [m for m in self.line(chart, market, rows) if "New York lunch" in m["text"]]
+        )
+        self.assertFalse(
+            [m for m in got if "New York PM" in m["text"]]
+        )  # a level far from the trade says nothing
 
 
 if __name__ == "__main__":

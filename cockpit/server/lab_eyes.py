@@ -119,7 +119,7 @@ def moment_of(clock, near):
     return best
 
 
-def sessions(rows, upto, keep=6):
+def sessions(rows, upto, keep=6, raw=False):
     """The session boxes the 1m candles before `upto` give, oldest first, the last `keep`: name, the Berlin day and hours, the
     high and the low with their minutes, and whether the session was still running at `upto`. rows: [t, o, h, l, c, v]."""
     boxes = {}
@@ -162,6 +162,10 @@ def sessions(rows, upto, keep=6):
                 "running": upto < b["end"],
             }
         )
+        if raw:  # the same moments in milliseconds (never shown): when the session ends and when it made its high and low
+            out[-1].update(
+                _start=b["start"], _end=b["end"], _hiAt=b["hiAt"], _loAt=b["loAt"]
+            )
     return out[-keep:]
 
 
@@ -188,16 +192,88 @@ def level_names(chart, boxes):
     )  # a finished session's level before the one still being made: "the Asia high", then "London's so far"
     for p, n in lab_claude.named_levels(chart or {}):
         pairs.append((p, LONG.get(n, n)))
+    since = _since(chart or {}, boxes or [])
     out = []
     for p, n in pairs:
         if not isinstance(p, (int, float)):
             continue
         hit = next((x for x in out if _same(x["price"], p)), None)
         if hit is None:
-            out.append({"price": p, "names": [n]})
+            hit = {"price": p, "names": [n]}
+            out.append(hit)
         elif n not in hit["names"]:
             hit["names"].append(n)
+        # sinceOf: from when the level exists under each of its names, in milliseconds; since: the earliest of them. The
+        # trader, 2026-10-06: a level was read on candles from before it was there, the candle that made it included.
+        when = next((t for q, m, t in since if m == n and _same(q, p)), None)
+        if when is not None:
+            hit.setdefault("sinceOf", {}).setdefault(n, when)
+            hit["since"] = min(hit["sinceOf"].values())
     return sorted(out, key=lambda x: -x["price"])
+
+
+TF_MS = {
+    "1m": MIN,
+    "5m": 5 * MIN,
+    "15m": 15 * MIN,
+    "1h": HOUR,
+    "4h": 4 * HOUR,
+    "1d": 24 * HOUR,
+}
+
+
+def _iso_ms(text):
+    try:
+        return (
+            calendar.timegm(
+                datetime.datetime.strptime(text, "%Y-%m-%dT%H:%MZ").timetuple()
+            )
+            * 1000
+        )
+    except (TypeError, ValueError):
+        return None
+
+
+def _since(chart, boxes):
+    """From when each named level exists: [(price, name, ms)]. A finished session's high and low count from the session's
+    end, a running one's from the minute after it was made; a swing point and a liquidity level from their own time; the
+    previous 4H, day and week from the start of the candle running at the entry."""
+    out = []
+    for b in boxes:
+        if "_end" not in b:
+            continue
+        if b["running"]:
+            out.append((b["high"], f"{b['name']} high so far", b["_hiAt"] + MIN))
+            out.append((b["low"], f"{b['name']} low so far", b["_loAt"] + MIN))
+        else:
+            out.append((b["high"], f"{b['name']} high", b["_end"]))
+            out.append((b["low"], f"{b['name']} low", b["_end"]))
+    step = TF_MS.get(str(chart.get("timeframe") or "").lower(), MIN)
+    for x in chart.get("swingPoints") or []:
+        t = _iso_ms(x.get("time"))
+        if t is not None:
+            out.append((x["price"], f"swing {x['label']}", t + step))
+    for x in chart.get("liquidityLevels") or []:
+        t = _iso_ms(x.get("since"))
+        if t is not None:
+            name = (x.get("name") or "liquidity") + (
+                " (closed through)" if x.get("closedThrough") else ""
+            )
+            out.append((x["price"], name, t))
+    at = _iso_ms(chart.get("moment"))
+    if at is not None:
+        for x in chart.get("levels") or []:
+            label = str(x.get("label") or "")
+            span = (
+                4 * HOUR
+                if label.startswith("P4H")
+                else 24 * HOUR
+                if label.startswith("PD")
+                else None
+            )
+            if span:
+                out.append((x["price"], LONG.get(label, label), at - at % span))
+    return out
 
 
 def at_levels(rows, names, n=40, keep=6, raw=False):
@@ -213,6 +289,8 @@ def at_levels(rows, names, n=40, keep=6, raw=False):
             was = 1 if prev > p else -1 if prev < p else 0
             if not (lo <= p <= h) or was == 0:
                 continue
+            if lv.get("since") is not None and r[0] < lv["since"]:
+                continue  # the level was not there yet
             now = 1 if c > p else -1 if c < p else 0
             ext = lo if was == 1 else h
             if now == -was:
@@ -356,13 +434,14 @@ def course(trade, rows, names, ms=None):
     return out
 
 
-def surroundings(trade, chart, m1, by_tf):
+def surroundings(trade, chart, m1, by_tf, market=None):
     """Everything around the trade, as one picture for Claude. m1: 1m candles from about 30 hours before the entry to after the
     exit. by_tf: {"5m": rows, "15m": rows, "1h": rows} closed before the entry. Every clock time is Berlin time."""
     at = trade["entryTime"]
     before = [r for r in m1 or [] if r[0] < at]
-    boxes = sessions(before, at)
+    boxes = sessions(before, at, raw=True)
     names = level_names(chart, boxes)
+    boxes = [{k: v for k, v in b.items() if not k.startswith("_")} for b in boxes]
     table = {
         str(x.get("tf", "")).lower(): x
         for x in ((chart or {}).get("nexusTable") or {}).get("rows") or []
@@ -420,6 +499,8 @@ def surroundings(trade, chart, m1, by_tf):
         ][:14],
         "timeframes": frames,
         "theTradeAfterItsEntry": course(trade, m1, names),
+        # the EMA channel and the RSI of each timeframe at the entry, from the market map the chart is drawn from
+        "emaAndRsiAtTheEntry": _state(market, at) or "(no market map)",
     }
 
 
@@ -446,30 +527,129 @@ def _made(rows, price):
     return None
 
 
-def moments(trade, chart, m1, by_tf):
-    """The trade as a line of moments the trader can walk through on the chart, oldest first: where the higher timeframes
-    stood, what the price last did at each named level before the entry (and when that level was made), the entry, the worst
-    and the best moment, the levels reached on the way, the exit and the hour after it. Each: t (where the replay goes, the
-    close of that candle), clock (Berlin time), part (before, entry, during, after) and text, in plain words with no prices."""
+TF_SAY = {"1m": "1m", "5m": "5m", "15m": "15m", "1h": "1H", "4h": "4H", "1d": "Daily"}
+SESSION_SAY = {
+    "Asia": "Asia",
+    "London": "London",
+    "NYAM": "New York AM",
+    "NYLunch": "New York lunch",
+    "NYPM": "New York PM",
+}
+WAY = {
+    1: "up",
+    -1: "down",
+    0: "mixed",
+}  # the EMA channel: stacked and the close beyond both, or neither
+BREAKS = {"bos": "break of structure", "choch": "change of character"}
+
+
+def _known(market, tf, at):
+    """The newest EMA and RSI of a timeframe known at a moment (the market map's series)."""
+    for x in reversed(((market or {}).get(tf) or {}).get("series") or []):
+        if x.get("knownAt") is not None and x["knownAt"] <= at:
+            return x
+    return None
+
+
+def _state(market, at):
+    out = {}
+    for tf in ("4h", "1h", "15m", "5m", "1m"):
+        x = _known(market, tf, at)
+        if x:
+            out[TF_SAY[tf]] = {
+                "emaChannel": WAY.get(x.get("state"), "mixed"),
+                "rsi": None if x.get("rsi") is None else round(x["rsi"], 1),
+            }
+    return out
+
+
+def _bars(m1, step):
+    """The minutes as candles of a timeframe, with their volume: [t, o, h, l, c, v]."""
+    out = []
+    for r in m1 or []:
+        t = r[0] - r[0] % step
+        v = r[5] if len(r) > 5 and r[5] else 0
+        if out and out[-1][0] == t:
+            c = out[-1]
+            c[2], c[3], c[4], c[5] = max(c[2], r[2]), min(c[3], r[3]), r[4], c[5] + v
+        else:
+            out.append([t, r[1], r[2], r[3], r[4], v])
+    return out
+
+
+def _zone(name, word=""):
+    """ "FVG (4H)" said as "4H FVG", "S/R (15min)" as "15m S/R zone"."""
+    m = re.match(r"^(.*?)\s*\((.+)\)$", name or "")
+    said = f"{m.group(2).replace('min', 'm')} {m.group(1)}" if m else (name or "zone")
+    return f"{said} {word}".strip()
+
+
+def moments(trade, chart, m1, by_tf=None, market=None):
+    """The trade as a line of moments the trader walks through on the chart (D68, made exact in D70). Every moment is read
+    from what the chart itself is drawn from, and only from when it was known:
+      the market map (market: {tf: {"events", "series"}}, server/market_map.py): structure breaks at the candle that broke,
+        swing bias changes, session levels taken, equal highs and lows, the EMA channel and the RSI
+      the 1m candles (m1, with volume): what price did at each named level from the moment that level existed, when a
+        session made its high and low, volume against the 20 candles before, the trade itself
+      the chart at the entry (chart): the names of the levels, the FVGs and the S/R zones
+    Each: t (where the replay goes: the close of that candle), clock (Berlin time, of the candle itself), part (context,
+    before, entry, during, exit, after), kind (structure, level, ema, rsi, volume, fvg, trade) and text, in plain words with no
+    prices. A session still running has no level yet; the trader's own lines, break lines and S/R edges are left out."""
+    chart = chart or {}
+    m1 = m1 or []
     at = trade["entryTime"]
-    before = [r for r in m1 or [] if r[0] < at]
-    names = level_names(chart, sessions(before, at))
-    when = lambda t: berlin(t, day=berlin(t)[:-6] != berlin(at)[:-6])  # noqa: E731
+    tf = str(trade.get("tf") or "5m").lower()
+    step = TF_MS.get(tf, 5 * MIN)
+    say = TF_SAY.get(tf, tf)
+    e, s, g, side = trade["entry"], trade["stop"], trade["target"], trade["side"]
+    risk = abs(e - s)
+
+    def near(p):
+        return bool(risk) and isinstance(p, (int, float)) and abs(p - e) <= 12 * risk
+
+    before = [r for r in m1 if r[0] < at]
+    boxes = sessions(before, at, raw=True)
+    lines = []  # the levels of the line: a session still running has none yet
+    for lv in level_names(chart, boxes):
+        keep = [n for n in lv["names"] if " so far" not in n]
+        if keep:
+            known = [t for n, t in (lv.get("sinceOf") or {}).items() if n in keep]
+            lines.append(dict(lv, names=keep, since=min(known) if known else None))
+    made_at = {}
+    for b in boxes:  # oldest first: the newest session of a name wins
+        if not b["running"]:
+            made_at[f"{b['name']} high"], made_at[f"{b['name']} low"] = (
+                b["_hiAt"],
+                b["_loAt"],
+            )
+    day = berlin(at)[:-6]
     out = []
 
-    def add(t, part, text, shown=None):
+    def add(t, part, kind, text, shown=None):
+        shown = t if shown is None else shown
         out.append(
             {
                 "t": int(t),
-                "clock": when(t if shown is None else shown),
+                "clock": berlin(shown, day=berlin(shown)[:-6] != day),
                 "part": part,
+                "kind": kind,
                 "text": text,
+                "_at": shown,
+                "_n": len(out),
             }
         )
 
+    def events(tfk, concept, kinds):
+        return [
+            x
+            for x in ((market or {}).get(tfk) or {}).get("events") or []
+            if x.get("concept") == concept and x.get("kind") in kinds
+        ]
+
+    # ---- where things stood at the entry
     table = [
         x
-        for x in ((chart or {}).get("nexusTable") or {}).get("rows") or []
+        for x in (chart.get("nexusTable") or {}).get("rows") or []
         if x.get("swing") in ("up", "down")
     ]
     high = [
@@ -478,88 +658,253 @@ def moments(trade, chart, m1, by_tf):
         if str(x.get("tf")) in ("Daily", "4H", "1H")
     ]
     if high:
-        add(at, "context", "Swing structure at the entry: " + ", ".join(high), shown=at)
-    tf = str(trade.get("tf") or "5m").lower()
+        add(
+            at,
+            "context",
+            "structure",
+            "Swing structure at the entry: " + ", ".join(high),
+        )
+    state = [(k, _known(market, k, at)) for k in ("4h", "1h", "15m", "5m", "1m")]
+    state = [(k, x) for k, x in state if x]
+    if state:
+        add(
+            at,
+            "context",
+            "ema",
+            "EMA channel at the entry: "
+            + ", ".join(
+                f"{TF_SAY[k]} {WAY.get(x.get('state'), 'mixed')}" for k, x in state
+            ),
+        )
+        rsi = [
+            f"{TF_SAY[k]} {x['rsi']:.0f}" for k, x in state if x.get("rsi") is not None
+        ]
+        if rsi:
+            add(at, "context", "rsi", "RSI at the entry: " + ", ".join(rsi))
+
+    # ---- before the entry: what price did at the levels, each read only from when it existed
+    bars = _bars(m1, step)
     seen = set()
-    for label, rows, most in (
-        (tf, (by_tf or {}).get(tf) or before, 3),
-        ("1h", (by_tf or {}).get("1h"), 1),
-    ):
-        rows = rows or []
-        step = rows[1][0] - rows[0][0] if len(rows) > 1 else MIN
-        rows = [r for r in rows if r[0] + step <= at]
-        events = [
-            dict(ev, name=_plain(ev["level"]))
-            for ev in at_levels(rows, names, keep=40, raw=True)
-        ]
-        events = [
-            ev
-            for ev in events
-            if _weight(ev["name"]) is not None
-            and ev["name"] not in seen
-            and ev["_t"] >= at - 12 * HOUR
-        ]
-        events.sort(key=lambda ev: (_weight(ev["name"]), -ev["_t"]))
-        for ev in events[:most]:
-            seen.add(ev["name"])
-            made = _made(before, ev["price"]) if _weight(ev["name"]) == 0 else None
-            if made is not None and made + MIN < ev["_t"]:
-                add(made + MIN, "before", f"The {ev['name']} was made", shown=made)
-            what = re.sub(r" by [-+0-9.e]+", "", ev["what"]).replace(
-                " it", f" the {ev['name']}", 1
-            )
-            add(
-                ev["_t"] + step,
-                "before",
-                f"Price {what}" + ("" if label == tf else " (1H candle)"),
-                shown=ev["_t"],
-            )
-    # the structure breaks the chart showed at the entry, on the chart's own timeframe
-    ctf = str((chart or {}).get("timeframe") or tf)
-    cstep = {"1m": MIN, "5m": 5 * MIN, "15m": 15 * MIN, "1h": HOUR, "4h": 4 * HOUR}.get(
-        ctf.lower(), 5 * MIN
-    )
-    kinds = {"bos": "break of structure", "choch": "change of character"}
-    for br in ((chart or {}).get("breaks") or [])[-3:]:
-        try:
-            t = (
-                calendar.timegm(
-                    datetime.datetime.strptime(
-                        br["time"], "%Y-%m-%dT%H:%MZ"
-                    ).timetuple()
-                )
-                * 1000
-            )
-        except (KeyError, TypeError, ValueError):
+    for label, st, most in ((tf, step, 3), ("1h", HOUR, 1)):
+        if label != tf and st <= step:
             continue
-        kind = kinds.get(str(br.get("label", "")).lower())
-        if kind and at - 8 * HOUR <= t < at:
-            add(
-                min(t + cstep, at),
-                "before",
-                f"{ctf} {kind} {br.get('direction') or ''}".strip(),
-                shown=t,
+        rows = [b for b in (bars if st == step else _bars(m1, st)) if b[0] + st <= at]
+        found = []
+        for x in at_levels(rows, lines, keep=40, raw=True):
+            name = _plain(x["level"])
+            if _weight(name) is None or name in seen or x["_t"] < at - 12 * HOUR:
+                continue
+            found.append(dict(x, name=name))
+        found.sort(key=lambda x: (_weight(x["name"]), -x["_t"]))
+        for x in found[:most]:
+            seen.add(x["name"])
+            made = made_at.get(x["name"])
+            if made is not None and made < x["_t"]:
+                add(
+                    made - made % step + step,
+                    "before",
+                    "level",
+                    f"The {x['name']} was made",
+                    shown=made - made % MIN,
+                )
+            what = re.sub(r" by [-+0-9.e]+", "", x["what"]).replace(
+                " it", f" the {x['name']}", 1
             )
-    e, s, g, side = trade["entry"], trade["stop"], trade["target"], trade["side"]
-    risk = abs(e - s)
+            add(
+                x["_t"] + st,
+                "before",
+                "level",
+                f"Price {what}" + ("" if label == tf else " (1H candle)"),
+                shown=x["_t"],
+            )
+
+    def broke(x, tfk, part):
+        add(
+            x["knownAt"],
+            part,
+            "structure",
+            f"{TF_SAY[tfk]} {BREAKS[x['kind']]} {WAY.get(x.get('dir'), '')}".strip(),
+            shown=x["drawnAt"],
+        )
+
+    took = []
+    if market:
+        # structure, at the candle that broke: the trade's timeframe, 15m and 1H
+        for tfk, hours, most in ((tf, 3, 3), ("15m", 8, 2), ("1h", 30, 1)):
+            if tfk != tf and TF_MS[tfk] <= step:
+                continue
+            got = [
+                x
+                for x in events(tfk, "internal", BREAKS)
+                if x["knownAt"] <= at and x["drawnAt"] >= at - hours * HOUR
+            ]
+            for x in sorted(got, key=lambda x: x["knownAt"])[-most:]:
+                broke(x, tfk, "before")
+            bias = [
+                x
+                for x in events(tfk, "swing", ("bias",))
+                if x["knownAt"] <= at and x["drawnAt"] >= at - 30 * HOUR
+            ]
+            if bias:
+                x = max(bias, key=lambda x: x["knownAt"])
+                add(
+                    x["knownAt"],
+                    "before",
+                    "structure",
+                    f"{TF_SAY[tfk]} swing bias turned {WAY.get(x.get('dir'), '')}".strip(),
+                    shown=x["drawnAt"],
+                )
+            eq = [
+                x
+                for x in events(tfk, "equal", ("eqh", "eql"))
+                if x["knownAt"] <= at
+                and x["drawnAt"] >= at - 6 * HOUR
+                and near(x.get("level2", x.get("level1")))
+            ]
+            if eq and tfk in (tf, "15m"):
+                x = max(eq, key=lambda x: x["knownAt"])
+                add(
+                    x["knownAt"],
+                    "before",
+                    "level",
+                    f"{TF_SAY[tfk]} equal {'highs' if x['kind'] == 'eqh' else 'lows'} formed",
+                    shown=x["drawnAt"],
+                )
+        # the session levels price took (Nexus: traded beyond), near the trade
+        # (a session of the last 30 hours: an older one's level is not on the trader's chart any more)
+        took = sorted(
+            (
+                x
+                for x in events(tf, "session", ("taken",))
+                if near(x.get("price"))
+                and (x.get("sessionStart") or at) >= at - 30 * HOUR
+            ),
+            key=lambda x: x["drawnAt"],
+        )
+        for x in [
+            x for x in took if x["knownAt"] <= at and x["drawnAt"] >= at - 12 * HOUR
+        ][-2:]:
+            add(
+                x["knownAt"],
+                "before",
+                "level",
+                f"Price took the {SESSION_SAY.get(x.get('key'), x.get('key'))} {x.get('side')}",
+                shown=x["drawnAt"],
+            )
+        # the EMA channel's last turn and the RSI's last extreme, on the trade's timeframe
+        ser = [
+            x for x in (market.get(tf) or {}).get("series") or [] if x["knownAt"] <= at
+        ]
+        recent = [x for x in ser if x["t"] >= at - 2 * HOUR]
+        for a, b in reversed(list(zip(recent, recent[1:]))):
+            if a.get("state") != b.get("state"):
+                add(
+                    b["knownAt"],
+                    "before",
+                    "ema",
+                    f"{say} EMA channel turned {WAY.get(b.get('state'), 'mixed')}",
+                    shown=b["t"],
+                )
+                break
+        recent = [
+            x for x in ser if x["t"] >= at - 3 * HOUR and x.get("rsi") is not None
+        ]
+        for edge, word, beyond in (
+            (70, "above 70", lambda v: v >= 70),
+            (30, "below 30", lambda v: v <= 30),
+        ):
+            hits = [
+                b
+                for a, b in zip([None] + recent, recent)
+                if beyond(b["rsi"]) and (a is None or not beyond(a["rsi"]))
+            ]
+            if hits:
+                add(
+                    hits[-1]["knownAt"],
+                    "before",
+                    "rsi",
+                    f"{say} RSI went {word}",
+                    shown=hits[-1]["t"],
+                )
+    else:
+        # no market map: the structure breaks the chart showed at the entry, on the chart's own timeframe
+        ctf = str(chart.get("timeframe") or tf)
+        cstep = TF_MS.get(ctf.lower(), 5 * MIN)
+        for br in (chart.get("breaks") or [])[-3:]:
+            t = _iso_ms(br.get("time"))
+            kind = BREAKS.get(str(br.get("label", "")).lower())
+            if t is not None and kind and at - 8 * HOUR <= t < at:
+                add(
+                    min(t + cstep, at),
+                    "before",
+                    "structure",
+                    f"{ctf} {kind} {br.get('direction') or ''}".strip(),
+                    shown=t,
+                )
+    # the FVGs: the last time price came into one before the entry
+    for z in chart.get("fvgs") or []:
+        top, bottom = z.get("top"), z.get("bottom")
+        if (
+            not isinstance(top, (int, float))
+            or not isinstance(bottom, (int, float))
+            or bottom <= e <= top
+            or not (near(top) or near(bottom))
+        ):
+            continue
+        since = _iso_ms(z.get("since")) or 0
+        rows = [
+            b for b in bars if b[0] + step <= at and b[0] >= max(since, at - 6 * HOUR)
+        ]
+        inside = [b[3] <= top and b[2] >= bottom for b in rows]
+        came = [b for k, b in enumerate(rows) if inside[k] and k and not inside[k - 1]]
+        if came:
+            add(
+                came[-1][0] + step,
+                "before",
+                "fvg",
+                f"Price came into the {_zone(z.get('name'))}",
+                shown=came[-1][0],
+            )
+
+    # ---- the entry, and what it sits in
     who = "The rules" if trade.get("source") == "rules" else "You"
-    add(at, "entry", f"{who} {'bought' if side == 1 else 'sold'}")
+    add(at, "entry", "trade", f"{who} {'bought' if side == 1 else 'sold'}")
+    for z in chart.get("fvgs") or []:
+        if (
+            isinstance(z.get("top"), (int, float))
+            and isinstance(z.get("bottom"), (int, float))
+            and z["bottom"] <= e <= z["top"]
+        ):
+            add(at, "entry", "fvg", f"The entry is inside the {_zone(z.get('name'))}")
+    for z in chart.get("srChannels") or []:
+        if (
+            isinstance(z.get("top"), (int, float))
+            and isinstance(z.get("bottom"), (int, float))
+            and z["bottom"] <= e <= z["top"]
+        ):
+            add(
+                at,
+                "entry",
+                "level",
+                f"The entry is inside the {_zone(z.get('name'), 'zone')}",
+            )
     ms = {}
     if risk:
-        course(trade, m1, names, ms)
-    opened = ms.get("opened")
+        course(trade, m1, lines, ms)
+    opened, exit_ = ms.get("opened"), ms.get("exit")
     if risk and opened is None:
-        add(at + MIN, "entry", "Price never came back to the entry")
+        add(at + MIN, "entry", "trade", "Price never came back to the entry")
+    ended = exit_[0] if exit_ else (m1[-1][0] if m1 else at)
     if opened is not None:
         r_of = lambda p: (p - e) * side / risk  # noqa: E731
         if opened >= at + MIN:
             add(
                 opened + MIN,
                 "entry",
+                "trade",
                 "Price came to the entry: the trade is in",
                 shown=opened,
             )
-        exit_ = ms.get("exit")
         worst, best = ms.get("worst"), ms.get("best")
         if (
             worst
@@ -569,6 +914,7 @@ def moments(trade, chart, m1, by_tf):
             add(
                 worst[0] + MIN,
                 "during",
+                "trade",
                 f"Furthest against the trade: {max(-1.0, r_of(worst[1])):.1f}R",
                 shown=worst[0],
             )
@@ -576,6 +922,7 @@ def moments(trade, chart, m1, by_tf):
             add(
                 best[0] + MIN,
                 "during",
+                "trade",
                 f"Furthest in its favour: +{r_of(best[1]):.1f}R",
                 shown=best[0],
             )
@@ -583,12 +930,28 @@ def moments(trade, chart, m1, by_tf):
             x for x in ms.get("touched") or [] if _weight(_plain(x[1])) is not None
         ]
         for t, label in reached[:3]:
-            add(t + MIN, "during", f"Price reached the {_plain(label)}", shown=t)
+            add(
+                t + MIN,
+                "during",
+                "level",
+                f"Price reached the {_plain(label)}",
+                shown=t,
+            )
+        # structure on the trade's timeframe while the trade ran
+        got = [
+            x
+            for x in events(tf, "internal", BREAKS)
+            if at < x["knownAt"] <= ended + step
+            and x["drawnAt"] >= opened - opened % step
+        ]
+        for x in sorted(got, key=lambda x: x["knownAt"])[:3]:
+            broke(x, tf, "during")
         if exit_:
             rr = abs(g - e) / risk
             add(
                 exit_[0] + MIN,
                 "exit",
+                "trade",
                 f"Target hit, +{rr:.1f}R" if exit_[1] == "target" else "Stop hit, -1R",
                 shown=exit_[0],
             )
@@ -605,6 +968,7 @@ def moments(trade, chart, m1, by_tf):
                     add(
                         after[-1][0] + MIN,
                         "after",
+                        "trade",
                         f"In the next hour price ran on another {on:.1f}R",
                         shown=exit_[0] + 60 * MIN,
                     )
@@ -612,9 +976,59 @@ def moments(trade, chart, m1, by_tf):
                     add(
                         after[-1][0] + MIN,
                         "after",
+                        "trade",
                         "In the next hour price came back through the entry",
                         shown=exit_[0] + 60 * MIN,
                     )
-    order = {"context": 0, "before": 1, "entry": 2, "during": 3, "exit": 4, "after": 5}
-    out.sort(key=lambda x: (order[x["part"]], x["t"]))
-    return out
+        # session levels taken once the trade was in, and in the hour after it
+        said = set()
+        for x in took:
+            name = f"{SESSION_SAY.get(x.get('key'), x.get('key'))} {x.get('side')}"
+            if (
+                x["drawnAt"] < opened - opened % step
+                or x["drawnAt"] > ended + HOUR
+                or name in said
+            ):
+                continue
+            said.add(name)
+            add(
+                x["knownAt"],
+                "during" if x["drawnAt"] <= ended else "after",
+                "level",
+                f"Price took the {name}",
+                shown=x["drawnAt"],
+            )
+    # volume: a candle of the trade's timeframe with at least twice the volume of the 20 before it (the three largest)
+    spikes = []
+    for k, b in enumerate(bars):
+        if k >= 20 and at - 2 * HOUR <= b[0] <= ended + HOUR:
+            usual = sum(x[5] for x in bars[k - 20 : k]) / 20
+            if usual > 0 and b[5] >= 2 * usual:
+                spikes.append((b[5] / usual, b))
+    for ratio, b in sorted(spikes, key=lambda x: -x[0])[:3]:
+        part = "before" if b[0] + step <= at else "during" if b[0] <= ended else "after"
+        if part != "before" and opened is None:
+            continue
+        add(
+            b[0] + step,
+            part,
+            "volume",
+            f"{ratio:.1f} times the usual volume on this {say} candle",
+            shown=b[0],
+        )
+
+    # the entry and what happened while the trade ran are one stretch of time on the page ("The trade"): in the order of the
+    # clock, so a candle that broke structure at 09:55 stands before the fill at 09:59
+    order = {"context": 0, "before": 1, "entry": 2, "during": 2, "exit": 3, "after": 4}
+    past = sorted(
+        (x for x in out if x["part"] == "before"), key=lambda x: (x["_at"], x["_n"])
+    )[-14:]
+    out = [x for x in out if x["part"] != "before" or x in past]
+    out.sort(
+        key=lambda x: (
+            order[x["part"]],
+            0 if x["part"] == "context" else x["_at"],
+            x["_n"],
+        )
+    )
+    return [{k: v for k, v in x.items() if not k.startswith("_")} for x in out]

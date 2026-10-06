@@ -441,14 +441,21 @@ test.describe("the Lab", () => {
     seed(app, 1);
     const entry = AT - 900000;
     const line = [
-      { t: entry - 900000, clock: "08:00", part: "before", text: "Price touched the Asia low to the tick and turned up" },
-      { t: entry, clock: "08:15", part: "entry", text: "The rules bought" },
-      { t: entry + 1800000, clock: "08:45", part: "exit", text: "Target hit, +1.7R" },
+      { t: entry, clock: "08:15", part: "context", kind: "ema", text: "EMA channel at the entry: 1H up, 15m up" },
+      { t: entry - 900000, clock: "08:00", part: "before", kind: "level", text: "Price touched the Asia low to the tick and turned up" },
+      { t: entry, clock: "08:15", part: "entry", kind: "trade", text: "The rules bought" },
+      { t: entry + 1800000, clock: "08:45", part: "exit", kind: "trade", text: "Target hit, +1.7R" },
     ];
     await page.route("**/api/lab/trades/read", async (route) => { const res = await route.fetch(), body = await res.json(); await route.fulfill({ response: res, json: Object.assign(body, { moments: line }) }); });
     await openLab(page);
     // what happened: the line of moments, in parts, each one a button
-    await expect(page.locator("#labStory .lab-moment .what")).toHaveText(line.map((m) => m.text));
+    await expect(page.locator("#labStory .lab-moment .what")).toHaveText(line.filter((m) => m.part !== "context").map((m) => m.text));
+    // where things stood is said above the line; each moment says what it is read from (2026-10-06: "don't know what's the
+    // difference between filled dots and empty dots": the dots are all the same now, the word says the kind)
+    await expect(page.locator("#labStory .lab-context")).toHaveText(["EMA channel at the entry: 1H up, 15m up"]);
+    await expect(page.locator("#labStory .lab-moment .tag")).toHaveText(["Level", "Trade", "Trade"]);
+    const dots = await page.evaluate(() => [...document.querySelectorAll("#labStory .lab-moment")].slice(0, 2).map((b) => { const s = getComputedStyle(b, "::before"); return s.backgroundColor + s.borderTopWidth + s.width; }));
+    expect(dots[0]).toBe(dots[1]);
     await expect(page.locator("#labStory .lab-part")).toHaveText(["Before the entry", "The trade"]);
     // the story's order on the page: what happened, then the talk with Claude, then the verdict (quick answers, grade, name)
     const order = await page.evaluate(() => { const at = (sel) => document.querySelector(sel).getBoundingClientRect().top + document.querySelector("#labDetail").scrollTop; return ["#labStory", "#labConv", ".lab-quick-group", ".lab-verdict", "#labName"].map(at); });

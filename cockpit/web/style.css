@@ -1719,3 +1719,12 @@ button.lab-step-check:hover { text-decoration: underline; }
 .lab-draft-ask { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 10px; margin: 0 0 10px; font-size: var(--text-sm); line-height: 1.45; }
 .lab-step { grid-template-columns: 22px minmax(0, 1fr); padding-right: 8px; }
 .lab-step .meta .tools { margin-left: auto; }
+
+/* The line of moments, exact (D70): every dot is the same (the trader could not tell filled from empty), the word at the right
+   says what the moment is read from; the moment the replay stands at is the highlighted row. */
+.lab-moment { grid-template-columns: auto minmax(0, 1fr) auto; }
+.lab-moment::before, .lab-moment.entry::before, .lab-moment[aria-current="true"]::before { width: 8px; height: 8px; left: -5px; top: 11px; background: var(--ink3); border: 0; }
+.lab-moment.win::before { background: var(--pos); }
+.lab-moment.loss::before { background: var(--neg); }
+.lab-moment .tag { align-self: start; margin-top: 2px; font-size: 11px; line-height: 16px; color: var(--ink3); white-space: nowrap; }
+.lab-context + .lab-context { margin-top: 2px; }
