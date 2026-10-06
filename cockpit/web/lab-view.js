@@ -485,9 +485,9 @@ const LabView = (function () {
       </header>
       ${t.deletedAt ? "" : `<nav class="lab-path" id="labPath" aria-label="The review, part by part">${pathHtml(t)}</nav>`}
       ${story}
-      <div class="lab-nums">${numsHtml(t)}</div>
+      ${t.positionOff ? `<div class="lab-nopos"><p>This trade has no position. Draw one on the chart: it becomes the trade's position. Your review stays as it is.</p><div class="lab-btns"><button type="button" class="btn" data-tool="long">Draw a long</button><button type="button" class="btn" data-tool="short">Draw a short</button></div></div>` : `<div class="lab-nums">${numsHtml(t)}</div>`}
       <div id="labRest"${wait ? ' class="lab-pending"' : ""}>
-      ${outcomeHtml(t)}
+      ${t.positionOff ? "" : outcomeHtml(t)}
       ${t.deletedAt ? `${formHtml(t)}<div class="lab-btns"><button type="button" class="btn primary" id="labRestore">Restore this trade</button><button type="button" class="btn ghost danger-text" id="labPurge">Delete forever</button></div>` : `
       <section class="lab-sec lab-story-sec" id="labStory" data-part="story"${momentsOf(t).length ? "" : " hidden"}>${momentsHtml(t)}</section>
       ${t.rules || lessonsOfTrade(t).length ? `<section class="lab-sec" id="labLessons">${lessonsHtml(t)}</section>` : ""}
@@ -512,8 +512,8 @@ const LabView = (function () {
   function paintLessons(t) { const el = $("labLessons"); if (el && current() === t) el.innerHTML = lessonsHtml(t); }
   function paintBar() {
     const t = current();
-    const submit = t && !t.deletedAt ? `<button type="button" class="btn primary" id="labSubmit" ${t.submitted || !t.grade ? "disabled" : ""}>${t.submitted ? "Submitted" : "Submit review"}</button>` : "";
-    const note = t && !t.deletedAt ? (t.submitted ? `Submitted ${clock.format(new Date(t.submittedAt))}. A change makes it a draft again.` : t.grade ? "" : "Grade it A+, A or Skip to submit.") : "";
+    const submit = t && !t.deletedAt ? `<button type="button" class="btn primary" id="labSubmit" ${t.submitted || !t.grade || t.positionOff ? "disabled" : ""}>${t.submitted ? "Submitted" : "Submit review"}</button>` : "";
+    const note = t && !t.deletedAt ? (t.submitted ? `Submitted ${clock.format(new Date(t.submittedAt))}. A change makes it a draft again.` : t.positionOff ? "Draw the trade's position to submit." : t.grade ? "" : "Grade it A+, A or Skip to submit.") : "";
     const list = icon("list", listHidden ? "Show the list of trades" : "Hide the list of trades", `id="labListToggle" aria-expanded="${!listHidden}"`);
     $("labBar").innerHTML = list + (t ? `<button type="button" class="btn ghost" id="labPrev">Previous</button><button type="button" class="btn ghost" id="labNext">Next</button><span class="sp"></span>${submit}` : "") + `<span class="lab-hint" id="labHint" role="status">${esc(note)}</span>`;
   }
@@ -558,7 +558,7 @@ const LabView = (function () {
   function changeSoon(key, changes, ms) { clearTimeout(later[key]); later[key] = setTimeout(() => change(changes, true), ms || 500); }
 
   // ---- the chart: the trade on it, and what happens there
-  function chartTrade(t) { return { id: t.id, coin: t.coin, tf: t.tf, side: t.side, entryTime: t.entryTime, entry: t.entry, stop: t.stop, target: t.target, rules: t.source === "rules", fixed: !!t.locked, drawings: t.drawings || [], end: endOf(t), exitTime: exitOf(t) }; } // the position reaches to where it hit its stop or target
+  function chartTrade(t) { return { id: t.id, coin: t.coin, tf: t.tf, side: t.side, entryTime: t.entryTime, entry: t.entry, stop: t.stop, target: t.target, rules: t.source === "rules", fixed: !!t.locked, submitted: !!t.submitted, off: !!t.positionOff, drawings: t.drawings || [], end: endOf(t), exitTime: exitOf(t) }; } // the position reaches to where it hit its stop or target
   const handlers = {
     // the chart at the entry, stored once with the trade: what Claude reads (the replay is at the entry when the trade opens)
     ready() {
@@ -576,13 +576,26 @@ const LabView = (function () {
         return;
       }
       const t = current(); if (!t || t.source !== "mine") return;
+      if (t.positionOff) { // a position drawn on a trade that had lost its own (D79): the trade has one again
+        clearTimeout(later.pos); Object.assign(t, p, { positionOff: false });
+        const now = await change(Object.assign({ positionOff: false }, p));
+        if (now) { hint("That is the trade's position now."); ChartView.labTrade(chartTrade(now)); readSoon(now, 300); }
+        return;
+      }
       changeSoon("pos", p, 400);
       Object.assign(t, p); const n = document.querySelector("#labDetail .lab-nums"); if (n) n.innerHTML = numsHtml(t);
       readSoon(t, 900);
     },
-    remove() { askDelete(); },
+    // the trader took the position off their own open trade: the trade and its review stay (D79)
+    async positionOff() {
+      const t = current(); if (!t || t.source !== "mine") return;
+      clearTimeout(later.pos); t.positionOff = true;
+      const now = await change({ positionOff: true });
+      if (now) { ChartView.labTrade(chartTrade(now)); hint("The position is removed. The trade and its review stay: draw a long or a short to give it a new one."); }
+    },
     removeLesson(p) { return confirmDelete("Delete this lesson?", `The position you drew: ${lessonText(p)}.`, "Delete lesson"); },
     note(s) { hint(s); },
+    state() { const t = current(); return t ? { locked: !!t.locked, submitted: !!t.submitted } : null; },
     drawings(list) { const t = current(); if (t) { t.drawings = list; paintLessons(t); paintList(); readSoon(t, 700); } changeSoon("drawings", { drawings: list }, 400); },
   };
 

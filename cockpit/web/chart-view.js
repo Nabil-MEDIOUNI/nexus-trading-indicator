@@ -31,7 +31,7 @@ const ChartView = (function () {
   function ensure() {
     if (chartObj) return chartObj;
     chartObj = NexusChart.create($("cvChart"), { onStatus: status, onRender: () => Legend.paint(), onReplay: (s) => Replay.paint(s), onReady: () => { const lb = lab; paintTable().then(() => { if (lab && lab === lb) labReady(); }); } }); // a Lab trade is ready with its table: the chart at the entry is stored whole
-    tools = DrawTools.attach(chartObj, { toolbar: $("dtBar"), menu: $("dtMenu"), risk: () => { const p = lab ? tradePosition() : null; return p && p.entry !== p.stop ? Math.abs(p.entry - p.stop) : null; } });
+    tools = DrawTools.attach(chartObj, { toolbar: $("dtBar"), menu: $("dtMenu"), locked: () => { if (lab && lab.on.note) lab.on.note("The position is locked: unlock it to move or remove it."); }, risk: () => { const p = lab ? tradePosition() : null; return p && p.entry !== p.stop ? Math.abs(p.entry - p.stop) : null; } });
     return chartObj;
   }
   // the chart is visible where it is now (the Chart tab or the Lab): keys and the replay act only then
@@ -78,11 +78,31 @@ const ChartView = (function () {
       if (first) { first.id = POS; lab.drawings = l; keepPositions(); tools.setList(l); lab.posSeen = JSON.stringify(first.points); if (lab.on.position) lab.on.position(posOf(first), true); reviewResult(); }
       return;
     }
-    if (before && !now) { // the trade's own position removed
-      tools.setList(prev);
-      if (lab.t.rules) { if (lab.on.note) lab.on.note("The setup's position stays: it is what the rules did. Delete trade (below the review) removes the whole setup."); }
-      else if (lab.on.remove) lab.on.remove();
-      return;
+    // The trader's own trade lost its position and a long or a short is drawn (or the removal is undone): that is the
+    // trade's position again (D79).
+    if (!before && lab.t.off && !lab.t.rules) {
+      const back = now || lessonsOf(l).pop(); if (!back) { settle(l); return; }
+      back.id = POS; lab.t.off = false; lab.drawings = l; keepPositions(); tools.setList(l);
+      lab.posSeen = JSON.stringify(back.points); lab.notesSeen = JSON.stringify(l.filter((d) => d.id !== POS));
+      chartObj.setTrade({ time: back.points[0].t, dir: back.tool === "long" ? 1 : -1, entry: back.points[0].p, stop: back.points[1].p, target: back.points[2].p, markOnly: true });
+      if (lab.on.position) lab.on.position(posOf(back), false);
+      reviewResult(); return;
+    }
+    // The trade's own position removed (the Delete key, the drawing's bin, Remove drawings). It never takes the trade with
+    // it (the trader, 2026-10-06: "the position can be deleted if isn't locked yet and not cause the full trade to get deleted
+    // by it ... so we don't cause trades deletion for no proper cause"): a rules setup's, a locked one and a submitted review's
+    // stay on the chart and the page says why; the trader's own open trade keeps its review and has no position until a new
+    // one is drawn. Whatever else was removed with it (Remove drawings) is removed. The trade goes only by Delete this trade.
+    if (before && !now) {
+      const is = Object.assign({ locked: !!lab.t.fixed, submitted: !!lab.t.submitted }, lab.on.state ? lab.on.state() : null); // as the trade stands now (it may have been submitted since the chart got it)
+      const stays = lab.t.rules ? "The setup's position stays: it is what the rules did. Delete this trade (below the review) removes the whole setup."
+        : is.locked ? "The position is locked: unlock it to move or remove it."
+        : is.submitted ? "This review is submitted: its position stays. Delete this trade (below the review) removes the whole trade." : null;
+      if (stays) { const back = [before].concat(l); tools.setList(back); settle(back); if (lab.on.note) lab.on.note(stays); return; }
+      lab.t.off = true; lab.drawings = l; lab.posSeen = ""; chartObj.setTrade(null); keepPositions(); clearTable();
+      const notes = JSON.stringify(l); if (notes !== lab.notesSeen && lab.on.drawings) lab.on.drawings(l); lab.notesSeen = notes;
+      if (lab.on.positionOff) lab.on.positionOff();
+      reviewResult(); return;
     }
     const gone = lessonsOf(prev).filter((d) => !l.includes(d));
     if (gone.length) { // a lesson removed: never without a yes
@@ -118,7 +138,7 @@ const ChartView = (function () {
     labLeft = null;
     if (!lab) userView = { coin: view.coin, tf: view.tf };
     const draw = (t.drawings || []).filter((d) => d.id !== POS);
-    lab = { t, on: on || {}, drawings: Number.isFinite(t.entry) ? [positionDrawing(t)].concat(draw) : draw, placed: false, end: Math.min(Date.now(), t.end || t.entryTime + 24 * 3600000) };
+    lab = { t, on: on || {}, drawings: Number.isFinite(t.entry) && !t.off ? [positionDrawing(t)].concat(draw) : draw, placed: false, end: Math.min(Date.now(), t.end || t.entryTime + 24 * 3600000) };
     const p0 = lab.drawings.find((d) => d.id === POS); lab.posSeen = p0 ? JSON.stringify(p0.points) : ""; lab.notesSeen = JSON.stringify(draw);
     document.body.classList.add("lab-mode"); $("rpEntry").hidden = false;
     view.coin = t.coin; view.tf = back ? back.tf : TFS.includes(t.tf) ? t.tf : view.tf; paintTfs(); paintSym();
@@ -126,7 +146,7 @@ const ChartView = (function () {
     // from the Chart tab: the review's own picture (or a plain surface); from another trade: the chart as it is now stays up
     // until the new trade's candles are placed (never the old candles with the new trade's lines)
     chartObj.cover(from ? (back ? back.pic : null) : chartObj.shot());
-    chartObj.setTrade(Number.isFinite(t.entry) ? { time: t.entryTime, dir: t.side, entry: t.entry, stop: t.stop, target: t.target, markOnly: true } : null);
+    chartObj.setTrade(Number.isFinite(t.entry) && !t.off ? { time: t.entryTime, dir: t.side, entry: t.entry, stop: t.stop, target: t.target, markOnly: true } : null);
     toolsCoin = view.coin;
     tools.setMemory({ load: () => lab.drawings, onChange: labChanged }, view.coin);
     load(true);
@@ -567,5 +587,5 @@ const ChartView = (function () {
   })();
   Indicators.onChange(() => { Legend.paint(); });
 
-  return { show() { if (!chartObj) load(); }, openTrade, closeTrade, context, backToEntry, picture, mark, gotoMoment, tryPosition, dropLesson, labTradeId(id) { if (lab) lab.t.id = id; }, mount, unmount, get lab() { return lab; }, get chart() { return chartObj; }, get tools() { return tools; }, get view() { return view; } };
+  return { show() { if (!chartObj) load(); }, openTrade, closeTrade, context, backToEntry, picture, mark, gotoMoment, tryPosition, dropLesson, labTradeId(id) { if (lab) lab.t.id = id; }, labTrade(t) { if (lab && lab.t.id === t.id) lab.t = Object.assign(lab.t, { fixed: t.fixed, submitted: t.submitted, off: t.off }); }, mount, unmount, get lab() { return lab; }, get chart() { return chartObj; }, get tools() { return tools; }, get view() { return view; } };
 })();

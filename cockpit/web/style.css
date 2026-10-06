@@ -1859,3 +1859,7 @@ body.lab-resizing { cursor: col-resize; user-select: none; }
 .lab-facts { margin-top: 16px; }
 .lab-facts > summary { cursor: pointer; font-size: var(--text-xs); font-weight: 600; color: var(--ink2); }
 .lab-facts[open] > summary { margin-bottom: 8px; }
+
+/* A trade of the trader's own that lost its position (D79): the review stays, a new position is one click away. */
+.lab-nopos { margin-top: 14px; padding: 12px 14px; border-radius: 8px; background: var(--bg); }
+.lab-nopos p { margin: 0 0 10px; font-size: var(--text-sm); line-height: 1.5; }

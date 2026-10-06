@@ -148,6 +148,53 @@ class Trades(base.ServerCase):
         self.assertEqual(whats[-2:], ["deleted", "restored"])
         self.assertIn("created", whats)
 
+    def test_a_trade_can_lose_its_position_and_keep_its_review(self):
+        import lab_store
+
+        # D79 (the trader, 2026-10-06): "the position can be deleted if isn't locked yet and not cause the full trade to get
+        # deleted by it". The trade stays with its review; it has no position until a new one is drawn.
+        rules = self.trades()[0]  # the review sample's setup, moved in
+        t = self.api.call("POST", "/api/lab/trades", MINE)[1]["trade"]
+
+        def upd(**kw):
+            return self.api.call(
+                "POST", "/api/lab/trades/update", {"id": t["id"], "changes": kw}
+            )
+
+        upd(grade="A", name="London sweep")
+        status, body = upd(positionOff=True)
+        self.assertEqual(status, 200, body)
+        got = body["trade"]
+        self.assertTrue(got["positionOff"])
+        self.assertEqual(
+            (got["grade"], got["name"], got["deletedAt"]), ("A", "London sweep", None)
+        )  # the review stays
+        # without a position it cannot be locked or submitted
+        self.assertEqual(
+            self.api.call(
+                "POST", "/api/lab/trades/lock", {"id": t["id"], "locked": True}
+            )[0],
+            400,
+        )
+        self.assertEqual(upd(submitted=True)[0], 400)
+        # a new position drawn: the trade has one again, the other side too
+        got = upd(side=-1, entry=50.0, stop=51.0, target=47.0)[1]["trade"]
+        self.assertFalse(got["positionOff"])
+        self.assertEqual(got["side"], -1)
+        # a locked position stays; so does a rules setup's
+        lab_store.set_result(
+            server.LAB_DIR, t["id"], True, None
+        )  # locked (without asking the candles for its result)
+        self.assertEqual(upd(positionOff=True)[0], 400)
+        self.assertEqual(
+            self.api.call(
+                "POST",
+                "/api/lab/trades/update",
+                {"id": rules["id"], "changes": {"positionOff": True}},
+            )[0],
+            400,
+        )
+
     def test_a_rules_setup_keeps_its_position_and_bad_input_is_refused(self):
         rid = self.trades()[0]["id"]
         tid = rid

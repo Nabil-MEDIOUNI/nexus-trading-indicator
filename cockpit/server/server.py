@@ -532,6 +532,12 @@ def lock_trade(body):
     """The trader's own trade locked: its position fixed and its result worked out; or unlocked again."""
     trade = lab_call(lab_store.get, (body or {}).get("id"))
     locked = bool((body or {}).get("locked"))
+    if locked and trade.get("positionOff"):
+        raise HttpError(
+            400,
+            "bad_request",
+            "Draw the trade's position first: there is nothing to lock.",
+        )
     result = play_position(trade["coin"], trade) if locked else None
     return lab_call(lab_store.set_result, trade["id"], locked, result)
 

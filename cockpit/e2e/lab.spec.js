@@ -222,15 +222,55 @@ test.describe("the Lab", () => {
     await expect(page.locator("#labConfirm")).toBeVisible();
     await page.getByRole("button", { name: "Keep it" }).click();
     expect((await trades(page)).find((t) => t.id === mine.id).deletedAt).toBeNull();
-    // the Delete key on the selected position asks too
-    const mid = await page.evaluate(() => { const c = ChartView.chart, d = ChartView.tools.list.find((x) => x.id === "trade-position"), r = document.getElementById("cvChart").getBoundingClientRect(); return { x: r.left + (c.xOf(d.points[0].t) + c.xOf(d.points[3].t)) / 2, y: r.top + c.series.priceToCoordinate((d.points[0].p + d.points[2].p) / 2) }; });
-    await page.mouse.click(mid.x, mid.y); // the middle of its profit zone selects it
+    // The Delete key on the selected position removes the POSITION, never the trade (2026-10-06: "the position can be deleted
+    // if isn't locked yet and not cause the full trade to get deleted by it ... handle all possible scenarios")
+    const mid = () => page.evaluate(() => { const c = ChartView.chart, d = ChartView.tools.list.find((x) => x.id === "trade-position"), r = document.getElementById("cvChart").getBoundingClientRect(); return { x: r.left + (c.xOf(d.points[0].t) + c.xOf(d.points[3].t)) / 2, y: r.top + c.series.priceToCoordinate((d.points[0].p + d.points[2].p) / 2) }; });
+    const onChart = () => page.evaluate(() => ChartView.tools.list.some((d) => d.id === "trade-position"));
+    const kept = async () => (await trades(page)).find((t) => t.id === mine.id);
+    await page.locator("#labName").fill("My setup"); // a review in progress
+    await expect.poll(async () => (await kept()).name).toBe("My setup");
+    let m = await mid();
+    await page.mouse.click(m.x, m.y); // the middle of its profit zone selects it
     await expect(page.locator("#dtMenu")).toBeVisible();
     await page.keyboard.press("Delete");
-    await expect(page.locator("#labConfirm")).toBeVisible();
-    expect(await page.evaluate(() => ChartView.tools.list.some((d) => d.id === "trade-position"))).toBe(true); // still on the chart
+    await expect.poll(onChart).toBe(false);
+    await expect(page.locator("#labConfirm")).toBeHidden(); // nothing is asked: nothing is lost
+    await expect.poll(async () => { const t = await kept(); return [t.positionOff, t.deletedAt, t.name]; }).toEqual([true, null, "My setup"]);
+    await expect(page.locator(".lab-nopos")).toContainText("no position");
+    await expect(page.locator("#labSubmit")).toBeDisabled();
+    await expect(page.locator("#labLock")).toHaveCount(0);
+    // it is still there after a reload, without a position on the chart
+    await page.reload(); await ready(page);
+    expect(await onChart()).toBe(false);
+    await expect(page.locator(".lab-nopos")).toBeVisible();
+    // a short drawn now is the trade's new position (the other side, too)
+    await page.locator('.lab-nopos [data-tool="short"]').click();
+    const p2 = await page.evaluate(() => { const c = ChartView.chart, b = c.bars[c.bars.length - 4], r = document.getElementById("cvChart").getBoundingClientRect(); return { x: r.left + c.xOf(b.time), y: r.top + c.series.priceToCoordinate(b.close) }; });
+    await page.mouse.click(p2.x, p2.y);
+    await expect.poll(async () => { const t = await kept(); return [t.positionOff, t.side]; }).toEqual([false, -1]);
+    await expect.poll(onChart).toBe(true);
+    await expect(page.locator(".lab-nopos")).toHaveCount(0);
+    expect((await trades(page)).filter((t) => t.source === "mine").length).toBe(1); // still one trade, not two
+    // locked: the position stays, and the page says why
+    await page.locator("#labLock").click();
+    await expect.poll(async () => (await kept()).locked).toBe(true);
+    m = await mid(); await page.mouse.click(m.x, m.y); await page.keyboard.press("Delete");
+    await expect(page.locator("#labHint")).toContainText("locked");
+    expect(await onChart()).toBe(true);
+    await page.locator("#labUnlock").click();
+    await expect.poll(async () => (await kept()).locked).toBe(false);
+    // submitted: the position stays too
+    await page.locator('[data-grade="A"]').click();
+    await page.locator("#labSubmit").click();
+    await expect.poll(async () => (await kept()).submitted).toBe(true);
+    m = await mid(); await page.mouse.click(m.x, m.y); await page.keyboard.press("Delete");
+    await expect(page.locator("#labHint")).toContainText("submitted");
+    expect(await onChart()).toBe(true);
+    expect((await kept()).positionOff).toBeFalsy();
+    // the whole trade goes only by Delete this trade, after a yes
+    await page.locator("#labDelete").click();
     await page.locator("#labConfirmYes").click();
-    await expect.poll(async () => (await trades(page)).find((t) => t.id === mine.id).deletedAt).not.toBeNull();
+    await expect.poll(async () => (await kept()).deletedAt).not.toBeNull();
     // the bin, and back
     await page.locator("#labBinLink").click();
     await page.locator("#labItems button").first().click();

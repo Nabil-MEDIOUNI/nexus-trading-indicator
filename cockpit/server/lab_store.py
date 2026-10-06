@@ -332,6 +332,7 @@ EDITABLE = (
     "target",
     "side",
     "tf",
+    "positionOff",
 )
 
 
@@ -370,6 +371,14 @@ def _apply(trade, changes):
             t[k] = _check_dialog(v)
         elif k == "submitted":
             t[k] = bool(v)
+        elif k == "positionOff":
+            # the trader took the position off their own trade (D79): the trade and its review stay, with no position until
+            # a new one is drawn. Never a rules setup's (it is what the rules did), never a locked one.
+            if trade["source"] == "rules":
+                raise StoreError("a rules setup keeps its position")
+            if trade.get("locked") and v:
+                raise StoreError("the position is locked; unlock it to remove it")
+            t[k] = bool(v)
         elif k == "drawings":
             if not isinstance(v, list) or len(v) > 100 or len(json.dumps(v)) > 80000:
                 raise StoreError("drawings must be a list of at most 100")
@@ -388,6 +397,10 @@ def _apply(trade, changes):
             t[k] = v
     if any(k in changes for k in ("entryTime", "entry", "stop", "target", "side")):
         _check_position(t)
+        if "positionOff" not in changes:
+            t["positionOff"] = False  # a position drawn: the trade has one again
+    if t.get("submitted") and t.get("positionOff"):
+        raise StoreError("Draw the trade's position before you submit.")
     if t.get("submitted") and not t.get("grade"):
         raise StoreError("Grade it A+, A or Skip before you submit.")
     review = {

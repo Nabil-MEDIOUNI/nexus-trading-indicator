@@ -451,6 +451,9 @@ const DrawTools = (function () {
     const block = (on) => chart.applyOptions({ handleScroll: !on, handleScale: !on });
     el.addEventListener("pointerdown", (e) => {
       if (e.button !== 0) return;
+      // a click on the chart takes the keys from a field of the page: Delete then removes the selected drawing instead of
+      // going into the name the trader typed last (found 2026-10-06: the canvas takes no focus, so the field kept it)
+      { const f = document.activeElement; if (f && f !== document.body && /^(INPUT|TEXTAREA|SELECT)$/.test(f.tagName) && !el.contains(f)) f.blur(); }
       const at = local(e), pane = draft ? paneOf(draft) : paneAt(at), p = into(at, pane);
       if (tool !== "cursor") {
         if (pane === "rsi" && (tool === "long" || tool === "short")) return; // a position is a thing of prices
@@ -537,6 +540,7 @@ const DrawTools = (function () {
       if (e.key === "Escape" && draft) { if (draft.tool === "path" && draft.points.length >= 2) finishDraft(); else { draft = null; block(false); select("cursor"); redraw(); } e.preventDefault(); }
       else if (e.key === "Enter" && draft && draft.tool === "path") { e.preventDefault(); finishDraft(); }
       else if ((e.key === "Delete" || e.key === "Backspace") && selected && !selected.locked) { e.preventDefault(); remove(selected); }
+      else if ((e.key === "Delete" || e.key === "Backspace") && selected && selected.locked) { e.preventDefault(); if (ui.locked) ui.locked(selected); } // a locked drawing stays: the page says why
       else if (e.altKey && !e.ctrlKey && (e.code === "KeyJ" || e.code === "KeyF" || (e.code === "KeyR" && e.shiftKey))) { e.preventDefault(); select(e.code === "KeyJ" ? "horzray" : e.code === "KeyF" ? "fib" : "rect"); } // TradingView: Alt+J ray, Alt+F fib, Alt+Shift+R rectangle
       else if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "c" && selected) { clip = clone(selected); }
       else if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "v" && clip) { e.preventDefault(); const before = snapshot(), d = Object.assign(clone(clip), { id: `${clip.tool}-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 6)}` }); list.push(d); selected = d; commit(before); paintMenu(); }
