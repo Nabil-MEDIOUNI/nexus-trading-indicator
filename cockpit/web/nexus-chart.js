@@ -669,7 +669,7 @@
           const name = `FVG (${NAME[span / MIN] || ""})`, small = span <= 15 * MIN, wide = span >= 10080 * MIN;
           for (const z of NexusFvg.active(NexusFvg.fvgs(list, span, opt), span === ms ? fv.maxPerSide || 1 : fv.htfPerSide || 1, last.close, { fresh: fv.fresh !== false, minAtr: fv.minAtr == null ? 0.25 : fv.minAtr })) {
             if (z.forming && fv.forming === false) continue;
-            state.fvgs.push({ name, top: z.hi, bottom: z.lo, from: z.t1, forming: !!z.forming });
+            state.fvgs.push({ name, top: z.hi, bottom: z.lo, from: z.t1, knownAt: z.knownAt, forming: !!z.forming }); // knownAt: the close of its third candle, from when the gap is there
             // the chart's own gaps in the trader's template (black, grey fill); each higher timeframe in a colour of its own (D39)
             const c = span === ms ? null : HTF_TF[span / MIN];
             const col = (a) => (c ? `rgba(${c},${a})` : `rgba(0,0,0,${a})`);
@@ -802,7 +802,7 @@
         breaks: ov ? last(ov.breaks, 6).map((x) => ({ label: x.text, price: px(x.y), time: iso(x.tLabel), direction: x.dir === 1 ? "up" : "down" })) : [],
         levels: ov ? (ov.levels || []).map((x) => ({ label: x.text, price: px(x.y) })) : [],
         equalHighsLows: ov ? last(ov.equal, 4).map((x) => ({ label: x.text, price: px(x.text === "EQH" ? Math.max(x.y1, x.y2) : Math.min(x.y1, x.y2)) })) : [],
-        fvgs: (state.fvgs || []).map((x) => ({ name: x.name, top: px(x.top), bottom: px(x.bottom), since: iso(x.from), forming: x.forming })),
+        fvgs: (state.fvgs || []).map((x) => ({ name: x.name, top: px(x.top), bottom: px(x.bottom), since: iso(x.from), knownAt: Number.isFinite(x.knownAt) ? iso(x.knownAt) : undefined, forming: x.forming })),
         liquidityLevels: (state.lq ? last(state.lq.levels, 10).map((x) => ({ name: "Liq", price: px(x.y), since: iso(x.t1), until: iso(x.t2), closedThrough: !!x.dashed })) : []).concat((state.liqHtf || []).map((x) => ({ name: x.name, price: px(x.price), since: iso(x.since), closedThrough: false }))),
         srChannels: (state.sr || []).map((x) => ({ name: x.name, top: px(x.top), bottom: px(x.bottom) })),
       };

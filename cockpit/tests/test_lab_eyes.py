@@ -582,7 +582,7 @@ class Accuracy(unittest.TestCase):
                     "name": "FVG (4H)",
                     "top": 121.2,
                     "bottom": 121.05,
-                    "since": "2026-10-03T20:00Z",
+                    "since": "2026-10-03T08:00Z",  # complete long before the entry
                 }
             ],
             "srChannels": [{"name": "S/R (15min)", "top": 121.27, "bottom": 121.0}],
@@ -653,6 +653,95 @@ class Accuracy(unittest.TestCase):
         self.assertFalse(
             [m for m in got if "New York PM" in m["text"]]
         )  # a level far from the trade says nothing
+
+
+class Gaps(Accuracy):
+    """2026-10-06, the trader: "you gotta be careful with a forming FVG and a price came back to FVG: for the 4H scenario it
+    was just formed and price wouldn't make sense to say it got back to it when there's no fully formed FVG yet". The line said
+    "06:10 Price came into the 4H FVG" while that gap's third candle (06:00 to 10:00) was still open at the entry, and "03:45
+    Price came into the 1H FVG" a quarter of an hour before that gap was complete (04:00). Cause: the chart's snapshot gives a
+    gap's first candle as its start, the line read it from there and never looked at "forming". And the chart shows only gaps
+    price has not come back into, so before the entry there is no coming back to say."""
+
+    def fvg_rows(self, zone):
+        return [
+            (m["part"], m["clock"], m["text"])
+            for m in self.line({"fvgs": [zone]})
+            if m["kind"] == "fvg"
+        ]
+
+    def test_a_gap_still_forming_is_never_come_back_to_and_is_said_as_forming(self):
+        forming = {
+            "name": "FVG (4H)",
+            "top": 121.2,
+            "bottom": 121.05,
+            "since": "2026-10-03T20:00Z",
+            "forming": True,
+        }
+        self.assertEqual(
+            self.fvg_rows(forming),
+            [("entry", "09:35", "The entry is inside a 4H FVG that is still forming")],
+        )
+        away = dict(
+            forming, top=121.0, bottom=120.95
+        )  # price sat in it all morning: still nothing to say, it is not there yet
+        self.assertEqual(self.fvg_rows(away), [])
+
+    def test_before_the_entry_no_gap_is_come_back_to_and_after_it_only_a_complete_one(
+        self,
+    ):
+        # complete since 04:00 Berlin (three 1H candles from 01:00); price is inside it at 05:40 and at 09:25
+        done = {
+            "name": "FVG (1H)",
+            "top": 121.3,
+            "bottom": 121.2,
+            "since": "2026-10-03T23:00Z",
+            "forming": False,
+        }
+        self.assertEqual(self.fvg_rows(done), [])
+        # a complete gap below the entry: the trade comes into it on its way to the target
+        below = {
+            "name": "FVG (15min)",
+            "top": 120.9,
+            "bottom": 120.88,
+            "since": "2026-10-04T05:00Z",
+            "forming": False,
+        }
+        self.assertEqual(
+            self.fvg_rows(below), [("during", "10:38", "Price came into the 15m FVG")]
+        )
+        # the same gap, complete only after the trade ended (its third 15m candle closes at 11:45 Berlin): nothing
+        late = dict(below, since="2026-10-04T09:00Z")
+        self.assertEqual(self.fvg_rows(late), [])
+        # the page says when a gap became known (its third candle's close): that is used when it is there
+        known = dict(below, since="2026-10-04T05:00Z", knownAt="2026-10-04T09:45Z")
+        self.assertEqual(self.fvg_rows(known), [])
+
+    def test_claude_is_not_told_what_price_did_at_a_break_line_before_the_break(self):
+        chart = {
+            "breaks": [
+                {
+                    "label": "ChoCH",
+                    "price": 121.0,
+                    "time": "2026-10-04T07:25Z",
+                    "direction": "down",
+                }
+            ],
+            "levels": [{"label": "PDH", "price": 121.27}],
+        }
+        s = E.surroundings(
+            self.trade,
+            chart,
+            self.rows,
+            {"5m": E._bars([r for r in self.rows if r[0] < self.at], 5 * MIN)},
+        )
+        said = [
+            x["level"]
+            for f in s["timeframes"].values()
+            for x in f.get("atTheLevels") or []
+        ]
+        self.assertFalse([x for x in said if "ChoCH" in x or "BOS" in x], said)
+        self.assertTrue([x for x in said if "Asia high" in x], said)
 
 
 if __name__ == "__main__":

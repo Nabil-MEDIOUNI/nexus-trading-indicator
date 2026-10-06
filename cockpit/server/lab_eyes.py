@@ -434,6 +434,11 @@ def course(trade, rows, names, ms=None):
     return out
 
 
+def _is_break(level):
+    """A level whose only names are the chart's break lines ("BOS up", "ChoCH down")."""
+    return all(n.lower().startswith(("bos", "choch")) for n in level["names"])
+
+
 def surroundings(trade, chart, m1, by_tf, market=None):
     """Everything around the trade, as one picture for Claude. m1: 1m candles from about 30 hours before the entry to after the
     exit. by_tf: {"5m": rows, "15m": rows, "1h": rows} closed before the entry. Every clock time is Berlin time."""
@@ -478,7 +483,7 @@ def surroundings(trade, chart, m1, by_tf, market=None):
                 "lowAt": when(lo[0]),
                 "candles": len(rng),
             },
-            "atTheLevels": at_levels(rows, names),
+            "atTheLevels": at_levels(rows, [x for x in names if not _is_break(x)]),
         }
     for tf in ("4h", "daily", "weekly"):
         if tf in table:
@@ -575,6 +580,29 @@ def _bars(m1, step):
         else:
             out.append([t, r[1], r[2], r[3], r[4], v])
     return out
+
+
+SPANS = {
+    "1min": MIN,
+    "5min": 5 * MIN,
+    "15min": 15 * MIN,
+    "1H": HOUR,
+    "4H": 4 * HOUR,
+    "D": 24 * HOUR,
+    "W": 7 * 24 * HOUR,
+}
+
+
+def _gap_known(z):
+    """From when an FVG of the chart's snapshot is complete: the close of its third candle. The page says it (knownAt); an
+    older snapshot has only the first candle's time (since), so three candles of the gap's timeframe (in its name) later."""
+    known = _iso_ms(z.get("knownAt"))
+    if known is not None:
+        return known
+    m = re.search(r"\((.+)\)", z.get("name") or "")
+    since = _iso_ms(z.get("since"))
+    span = SPANS.get(m.group(1)) if m else None
+    return since + 3 * span if since is not None and span else None
 
 
 def _zone(name, word=""):
@@ -841,41 +869,27 @@ def moments(trade, chart, m1, by_tf=None, market=None):
                     f"{ctf} {kind} {br.get('direction') or ''}".strip(),
                     shown=t,
                 )
-    # the FVGs: the last time price came into one before the entry
-    for z in chart.get("fvgs") or []:
-        top, bottom = z.get("top"), z.get("bottom")
-        if (
-            not isinstance(top, (int, float))
-            or not isinstance(bottom, (int, float))
-            or bottom <= e <= top
-            or not (near(top) or near(bottom))
-        ):
-            continue
-        since = _iso_ms(z.get("since")) or 0
-        rows = [
-            b for b in bars if b[0] + step <= at and b[0] >= max(since, at - 6 * HOUR)
-        ]
-        inside = [b[3] <= top and b[2] >= bottom for b in rows]
-        came = [b for k, b in enumerate(rows) if inside[k] and k and not inside[k - 1]]
-        if came:
-            add(
-                came[-1][0] + step,
-                "before",
-                "fvg",
-                f"Price came into the {_zone(z.get('name'))}",
-                shown=came[-1][0],
-            )
-
     # ---- the entry, and what it sits in
     who = "The rules" if trade.get("source") == "rules" else "You"
     add(at, "entry", "trade", f"{who} {'bought' if side == 1 else 'sold'}")
-    for z in chart.get("fvgs") or []:
-        if (
-            isinstance(z.get("top"), (int, float))
-            and isinstance(z.get("bottom"), (int, float))
-            and z["bottom"] <= e <= z["top"]
-        ):
-            add(at, "entry", "fvg", f"The entry is inside the {_zone(z.get('name'))}")
+    gaps = [
+        z
+        for z in chart.get("fvgs") or []
+        if isinstance(z.get("top"), (int, float))
+        and isinstance(z.get("bottom"), (int, float))
+    ]
+    for z in gaps:
+        if z["bottom"] <= e <= z["top"]:
+            known = _gap_known(z)
+            still = z.get("forming") or (known is not None and known > at)
+            add(
+                at,
+                "entry",
+                "fvg",
+                f"The entry is inside a {_zone(z.get('name'))} that is still forming"
+                if still
+                else f"The entry is inside the {_zone(z.get('name'))}",
+            )
     for z in chart.get("srChannels") or []:
         if (
             isinstance(z.get("top"), (int, float))
@@ -937,6 +951,29 @@ def moments(trade, chart, m1, by_tf=None, market=None):
                 f"Price reached the {_plain(label)}",
                 shown=t,
             )
+        # a complete FVG the trade came into on its way (never one still forming, and never before the entry: the chart shows
+        # only gaps price has not come back into)
+        for z in gaps:
+            known = _gap_known(z)
+            if (
+                z.get("forming")
+                or known is None
+                or z["bottom"] <= e <= z["top"]
+                or not (near(z["top"]) or near(z["bottom"]))
+            ):
+                continue
+            rows = [r for r in m1 if opened <= r[0] <= ended and r[0] >= known]
+            came = next(
+                (r for r in rows if r[3] <= z["top"] and r[2] >= z["bottom"]), None
+            )
+            if came:
+                add(
+                    came[0] + MIN,
+                    "during",
+                    "fvg",
+                    f"Price came into the {_zone(z.get('name'))}",
+                    shown=came[0],
+                )
         # structure on the trade's timeframe while the trade ran
         got = [
             x
