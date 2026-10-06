@@ -51,7 +51,7 @@ print("CHECK: no | Stop beyond the sweep")
 print("Quick answers: clean sweep; 1H with the trade")
 print("SETTLED: must | The level is taken in London")
 print("SETTLED: invalid | Price trades beyond the sweep before the fill")
-if "that is all" in prompt:
+if "that is all" in prompt or "Finish the talk now" in prompt:
     print("DONE: I have what the script needs.")
 else:
     print("OPEN: the target")

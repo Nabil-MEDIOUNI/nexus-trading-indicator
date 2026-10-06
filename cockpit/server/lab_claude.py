@@ -783,6 +783,9 @@ order before it fills; which higher timeframe states still count.
   differs from it. When this trade looks like another one of the trader's, say which, and the one thing that is different.
 - Ask only what is still open and cannot be read from the chart, the hardest edge case first, with your own assumption in it
   ("I assume a 5m close beyond the level kills it, right?") so one word answers it.
+- When the trader tells you to finish the talk, finish it in this answer: no question. For each point still open, write your
+  best assumption from this chart and this conversation as a SETTLED line that begins with "Assumed:", so the trader can
+  correct it in the script; then DONE, and no OPEN line.
 - When none of the eight is open, stop asking. Say in one sentence that you have what the script needs and what to do next
   (take the settled lines into the script, grade the trade). No question then, and no REPLY line.
 After the answer, on lines of their own, your running list. The WHOLE list every time: everything this review has settled so

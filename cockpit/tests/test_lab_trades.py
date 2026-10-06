@@ -1239,6 +1239,8 @@ class Memory(unittest.TestCase):
             "Never ask again",
             "DO: box |",
             "DO: leg |",
+            "tells you to finish the talk",
+            "begins with",
         ):
             self.assertIn(word, p)
         self.assertNotIn(

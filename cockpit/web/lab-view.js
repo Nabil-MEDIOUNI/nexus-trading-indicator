@@ -263,6 +263,48 @@ const LabView = (function () {
       <ul>${lines.map((x, k) => `<li><span class="kind">${kindSay(x)}</span><span class="txt">${esc(x.text)}</span>${named ? `<button type="button" class="lab-act" data-settled-add="${k}">Add</button>` : ""}</li>`).join("")}</ul>
       ${named && lines.length > 1 ? '<div class="lab-btns"><button type="button" class="btn sm" id="labSettledAll">Add all</button></div>' : ""}</div>`;
   }
+  // ---- the talk's window (D73; the trader, 2026-10-06: "i need the talk to become in a modal conversation instead, i can't have
+  // a never ending scrollable sidebar"). The conversation is a window over the list and the trade's page: the chart stays whole
+  // beside it and works (Claude's Go to, Show and Draw act on it), the messages scroll inside the window, the box to write in
+  // stays at its foot. The trade's page keeps only where the talk stands and Claude's last words.
+  let talkOpen = false;
+  const FINISH = "Finish the talk now. No more questions: for anything still open, take your best assumption, list everything settled, and say you are done.";
+  function talkSummary(t) {
+    const d = t.dialog || [], lastC = [...d].reverse().find((m) => m.from === "claude"), waits = d.length && d[d.length - 1].from === "trader" && !thinking;
+    const last = lastC && !lastC.done ? `<p class="lab-last"><span class="who">Claude, last</span>${esc(lastC.text).replace(/\*\*(.+?)\*\*/g, "<b>$1</b>").replace(/\n/g, "<br>")}</p>` : "";
+    const count = `${d.length} message${d.length === 1 ? "" : "s"}`, note = thinking ? "Claude is answering." : waits ? `${count}. Your last one has no answer yet.` : d.length ? count : "Tell the story in your words, or let Claude start.";
+    return `${talkOpen ? "" : talkState(t)}${last}<div class="lab-talk-in"><button type="button" class="btn" id="labTalkOpen" aria-expanded="${talkOpen}">${d.length ? "Open the talk" : "Start the talk"}</button><span class="k">${note}</span></div>`;
+  }
+  // more ways on from the box to write in: ask again when the last message got no answer, and finish the talk (Claude stops
+  // asking, takes its best assumption for what is open and says it is done)
+  function talkMore(t) {
+    const d = t.dialog || [], last = d[d.length - 1], lastC = [...d].reverse().find((m) => m.from === "claude"); if (thinking || !d.length) return "";
+    return (last.from === "trader" ? '<button type="button" class="btn ghost" id="labRetry">Ask again</button>' : "") + (lastC && !lastC.done ? '<button type="button" class="btn ghost" id="labFinish">Finish the talk</button>' : "");
+  }
+  function paintTalk(t, html) {
+    const win = $("labTalk"), body = $("labTalkBody"); if (!win || !body) return;
+    const back = $("labTalkBack");
+    if (!t || t.deletedAt || !talkOpen) { if (!t || t.deletedAt) talkOpen = false; win.hidden = true; if (back) back.hidden = true; body.innerHTML = ""; return; }
+    if (back) back.hidden = false;
+    if (win.hidden) { const h = $("labTalkHint"); if (h) h.textContent = ""; }
+    const held = document.activeElement && document.activeElement.closest && document.activeElement.closest("#labTalk") ? document.activeElement.id : null; // the window keeps the keys through a repaint
+    const old = $("labConv"), was = old ? { top: old.scrollTop, end: old.scrollHeight - old.scrollTop - old.clientHeight < 40, n: old.children.length } : null;
+    body.innerHTML = html; win.hidden = false;
+    $("labTalkSub").textContent = `${t.coin} ${t.side === 1 ? "buy" : "sell"}, ${titleOf(t)}`;
+    body.querySelectorAll("textarea").forEach(fit);
+    if (held !== null) { const f = (held && $(held)) || $("labAsk"); if (f) f.focus({ preventScroll: true }); }
+    const conv = $("labConv"); if (conv) conv.scrollTop = !was || was.end || conv.children.length !== was.n ? conv.scrollHeight : was.top; // the newest in view, unless the trader reads further up
+  }
+  function openTalk() {
+    if (!current()) return;
+    talkOpen = true; const sc = $("labDetail").scrollTop; paintDetail(); $("labDetail").scrollTop = sc;
+    const box = $("labAsk"); if (box) box.focus();
+  }
+  function closeTalk() {
+    if (!talkOpen) return;
+    talkOpen = false; const sc = $("labDetail").scrollTop; paintDetail(); $("labDetail").scrollTop = sc;
+    const b = $("labTalkOpen"); if (b) b.focus();
+  }
   // where the talk stands: what Claude still calls open, or its word that it has what the script needs
   function talkState(t) {
     const m = [...(t.dialog || [])].reverse().find((x) => x.from === "claude"); if (!m || thinking) return "";
@@ -374,6 +416,7 @@ const LabView = (function () {
   // last: quick answers, the grade, the name and the why.
   function paintDetail() {
     const el = $("labDetail"), t = current();
+    if (picking || !t) paintTalk(null);
     if (picking) { el.innerHTML = pickHtml(); paintBar(); return; }
     if (draft && !t) {
       el.innerHTML = `<div class="lab-new"><h3 class="lab-h">Draw your position</h3>
@@ -393,7 +436,7 @@ const LabView = (function () {
         <div class="lab-conv" id="labConv" aria-live="polite">${d.map(message).join("")}${thinking ? '<div class="lab-msg claude thinking"><span class="who">Claude</span><div class="txt">Reading the trade, the chart at the entry and your words. Up to a minute at high effort.</div></div>' : ""}</div>
         ${talkState(t)}<label class="sr" for="labAsk">${d.length ? "Your message to Claude" : "The story in your words"}</label>
         <textarea id="labAsk" placeholder="${d.length ? "Answer Claude or ask it. It sees the chart as you see it now." : "Tell the story in your words: what did you see before the entry? Or let Claude start."}">${esc(compose[t.id] || "")}</textarea>
-        <div class="lab-compose"><div class="lab-phrase" data-for="labAsk">${phraseBox("labAsk")}</div>${d.length || thinking ? "" : '<button type="button" class="btn ghost" id="labStart">Let Claude start</button>'}<button type="button" class="btn" id="labSend" ${thinking ? "disabled" : ""}>${d.length ? "Send" : "Send to Claude"}</button></div>`;
+        <div class="lab-compose"><div class="lab-phrase" data-for="labAsk">${phraseBox("labAsk")}</div>${d.length || thinking ? "" : '<button type="button" class="btn ghost" id="labStart">Let Claude start</button>'}${talkMore(t)}<button type="button" class="btn" id="labSend" ${thinking ? "disabled" : ""}>${d.length ? "Send" : "Send to Claude"}</button></div>`;
     const verdictHtml = `${quickHtml(t, chip)}
         <div class="lab-chips lab-own">${voc.own.map(chip).join("")}${voc.suggested.map((q) => `<button type="button" class="sugg" data-tag="${esc(q)}" aria-pressed="false" title="Suggested by Claude">${esc(q)}</button>`).join("")}
           <span class="lab-addtag"><label class="sr" for="labTagNew">Your own quick answer</label><input id="labTagNew" placeholder="Add your own" maxlength="80" autocomplete="off"></span></div>
@@ -413,10 +456,11 @@ const LabView = (function () {
       ${t.deletedAt ? `${formHtml(t)}<div class="lab-btns"><button type="button" class="btn primary" id="labRestore">Restore this trade</button><button type="button" class="btn ghost danger-text" id="labPurge">Delete forever</button></div>` : `
       <section class="lab-sec lab-story-sec" id="labStory" data-part="story"${momentsOf(t).length ? "" : " hidden"}>${momentsHtml(t)}</section>
       ${t.rules || lessonsOfTrade(t).length ? `<section class="lab-sec" id="labLessons">${lessonsHtml(t)}</section>` : ""}
-      <section class="lab-sec lab-conv-sec" data-part="talk">${sec("talk", "Talk it through", talkHtml)}</section>
+      <section class="lab-sec lab-conv-sec" data-part="talk">${sec("talk", "Talk it through", talkSummary(t))}</section>
       <section class="lab-sec lab-verdict-sec" data-part="verdict">${sec("verdict", "Your verdict", verdictHtml)}</section>
       <section class="lab-sec lab-script-sec" id="labScript" data-part="script">${scriptHtml(t)}</section>
       <p class="lab-foot"><button type="button" class="lab-link danger-text" id="labDelete">Delete this trade</button></p>`}</div>`;
+    paintTalk(t, talkHtml);
     paintBar(); fitAll();
   }
   // the trader's own positions on this trade: lessons, kept with it (never a new trade)
@@ -438,7 +482,8 @@ const LabView = (function () {
     const list = icon("list", listHidden ? "Show the list of trades" : "Hide the list of trades", `id="labListToggle" aria-expanded="${!listHidden}"`);
     $("labBar").innerHTML = list + (t ? `<button type="button" class="btn ghost" id="labPrev">Previous</button><button type="button" class="btn ghost" id="labNext">Next</button><span class="sp"></span>${submit}` : "") + `<span class="lab-hint" id="labHint" role="status">${esc(note)}</span>`;
   }
-  const hint = (s) => { const h = $("labHint"); if (h) h.textContent = s; };
+  const hintBox = () => (talkOpen && $("labTalkHint")) || $("labHint"); // where the trader is looking: the talk's window while it is open
+  const hint = (s) => { const h = hintBox(); if (h) h.textContent = s; };
 
   // a text box grows with its text, up to 60 % of the window, then scrolls inside
   function fit(el) {
@@ -599,15 +644,15 @@ const LabView = (function () {
       catch (err) { b.disabled = false; hint(err.message); }
     }
   }
-  async function send(text) {
+  async function send(text, quiet) { // quiet: the answer shows elsewhere (the script's checks): the talk's window stays as it is
     const t = current(), box = $("labAsk"); if (!t || thinking) return;
-    const msg = (typeof text === "string" ? text : box.value || "").trim();
-    if (!msg) { hint((t.dialog || []).length ? "Write your message first." : "Write what you see first."); box.focus(); return; }
-    thinking = true;
-    t.dialog = (t.dialog || []).concat([{ id: "pending", from: "trader", text: msg, at: Date.now() }]); compose[t.id] = "";
+    const msg = (typeof text === "string" ? text : (box && box.value) || "").trim(), again = text === null && (t.dialog || []).length && t.dialog[t.dialog.length - 1].from === "trader";
+    if (!msg && !again) { hint((t.dialog || []).length ? "Write your message first." : "Write what you see first."); if (box) box.focus(); return; }
+    thinking = true; if (!quiet) talkOpen = true;
+    if (msg) { t.dialog = (t.dialog || []).concat([{ id: "pending", from: "trader", text: msg, at: Date.now() }]); compose[t.id] = ""; }
     paintDetail(); const c0 = $("labConv"); if (c0) c0.lastElementChild.scrollIntoView({ block: "nearest" });
     try {
-      const d = await api("POST", "/api/lab/trades/ask", { id: t.id, message: msg, chart: ChartView.context(), picture: ChartView.picture() || undefined }); // the chart goes along, as data and as a picture
+      const d = await api("POST", "/api/lab/trades/ask", { id: t.id, message: msg || undefined, chart: ChartView.context(), picture: ChartView.picture() || undefined }); // the chart goes along, as data and as a picture
       replace(d.trade);
     } catch (e) {
       t.dialog = t.dialog.filter((m) => m.id !== "pending"); compose[t.id] = msg;
@@ -684,14 +729,16 @@ const LabView = (function () {
     else if (k === "e") press("#rpEntry");
     else if (k === "n") focus("labName");
     else if (k === "w") focus("labWhy");
-    else if (k === "m") focus("labAsk");
+    else if (k === "m") openTalk();
     else return;
     e.preventDefault();
   });
   // the names in use show while the name is being written, and go a moment after the field is left (a click on one still lands)
-  $("labDetail").addEventListener("focusin", (e) => { if (e.target.id === "labName") paintNameMatches(e.target.value); });
-  $("labDetail").addEventListener("focusout", (e) => { if (e.target.id === "labName") setTimeout(() => { if (document.activeElement && document.activeElement.id === "labName") return; const el = $("labNameMatches"); if (el) el.hidden = true; }, 200); });
-  $("labDetail").addEventListener("input", (e) => {
+  // the trade's page and the talk's window (D73) answer the same clicks, keys and typing
+  function onPanel(type, fn) { for (const id of ["labDetail", "labTalk"]) $(id).addEventListener(type, fn); }
+  onPanel("focusin", (e) => { if (e.target.id === "labName") paintNameMatches(e.target.value); });
+  onPanel("focusout", (e) => { if (e.target.id === "labName") setTimeout(() => { if (document.activeElement && document.activeElement.id === "labName") return; const el = $("labNameMatches"); if (el) el.hidden = true; }, 200); });
+  onPanel("input", (e) => {
     const t = current();
     if (e.target.id === "labAsk" && t) compose[t.id] = e.target.value;
     if (e.target.id === "labEditBox" && editing) editing.text = e.target.value;
@@ -701,7 +748,13 @@ const LabView = (function () {
     if (e.target.id === "labNewAt" && picking) picking.at = e.target.value;
     fit(e.target);
   });
-  $("labDetail").addEventListener("keydown", (e) => {
+  // Escape closes the talk's window, from inside it or when nothing else has the keys (a repaint took the focused button away)
+  document.addEventListener("keydown", (e) => {
+    if (e.key !== "Escape" || !talkOpen || !active || editing) return;
+    const at = document.activeElement, inside = at && at.closest && at.closest("#labTalk");
+    if (inside || !at || at === document.body) { e.preventDefault(); e.stopPropagation(); closeTalk(); }
+  }, true);
+  onPanel("keydown", (e) => {
     if ((e.target.id === "labName" || e.target.id === "labWhy") && e.key === "Enter") { e.preventDefault(); e.target.blur(); return; } // a name and a why are one line of words: Enter leaves the field
     if (e.target.id === "labAsk" && e.key === "Enter" && (e.ctrlKey || e.metaKey)) { e.preventDefault(); send(); }
     // the script: Enter adds the line typed, or saves the one being changed; Escape leaves it as it was
@@ -721,7 +774,7 @@ const LabView = (function () {
       if (!(t.tags || []).includes(v)) change({ tags: (t.tags || []).concat([v]) });
     }
   });
-  $("labDetail").addEventListener("click", async (e) => {
+  onPanel("click", async (e) => {
     const b = e.target.closest("button"); if (!b || b.disabled) return;
     // New trade
     if (b.dataset.pickCoin) { picking.coin = b.dataset.pickCoin; return paintDetail(); }
@@ -771,8 +824,12 @@ const LabView = (function () {
     if (b.dataset.tag) { const q = b.dataset.tag, has = (t.tags || []).includes(q); return change({ tags: has ? t.tags.filter((x) => x !== q) : (t.tags || []).concat([q]) }); }
     if (b.id === "labSend") return send();
     if (b.dataset.fold) return setFold(b.dataset.fold, !folds[b.dataset.fold]);
+    if (b.id === "labTalkOpen" || b.dataset.go === "talk") return openTalk();
+    if (b.id === "labTalkClose") return closeTalk();
+    if (b.id === "labRetry") return send(null);
+    if (b.id === "labFinish") return send(FINISH);
     if (b.dataset.go) return goTo(b.dataset.go);
-    if (b.id === "labToScript") return goTo("script");
+    if (b.id === "labToScript") { closeTalk(); return goTo("script"); }
     if (b.dataset.openTrade) return select(b.dataset.openTrade);
     if (b.dataset.settledAdd) { const x = openSettled(t)[Number(b.dataset.settledAdd)]; if (x) await addLine(t, x); return; }
     if (b.id === "labSettledAll") { for (const x of openSettled(t)) await addLine(current(), x); return; }
@@ -785,8 +842,8 @@ const LabView = (function () {
     if (b.id === "labDraftDrop") { delete drafts[t.id]; return paintScript(t); }
     if (b.dataset.draftAdd) { const x = draftLines(drafts[t.id])[Number(b.dataset.draftAdd)]; if (x) await addLine(t, x); return doneDraft(t); }
     if (b.id === "labDraftAll") { for (const x of draftLines(drafts[t.id])) if (!ground.some((g) => same(g.setup, t.name) && same(g.text, x.text))) await addLine(t, x); return doneDraft(t); }
-    if (b.id === "labDraftAnswer") { const box = $("labAsk"), d = drafts[t.id]; if (box && d && d.ask) { box.value = `You asked: ${d.ask}\n`; compose[t.id] = box.value; fit(box); box.scrollIntoView({ block: "center" }); box.focus(); } return; }
-    if (b.id === "labCheck") return send("Check this trade against the script, step by step, with the time of each step. Then say which step is weakest on this trade.");
+    if (b.id === "labDraftAnswer") { openTalk(); const box = $("labAsk"), d = drafts[t.id]; if (box && d && d.ask) { box.value = `You asked: ${d.ask}\n`; compose[t.id] = box.value; fit(box); box.scrollIntoView({ block: "center" }); box.focus(); } return; }
+    if (b.id === "labCheck") { hint("Claude is checking this trade against the script. About a minute."); await send("Check this trade against the script, step by step, with the time of each step. Then say which step is weakest on this trade.", true); if (current() === byId(t.id)) hint("Checked: each step says how it held on this trade."); return; }
     if (b.id === "labStart") return send("Tell me the story of this trade as you see it on the chart, then ask me what you need to know.");
     if (b.dataset.moment) { // a moment of the story: the replay goes there
       const at = Number(b.dataset.moment);
@@ -813,9 +870,16 @@ const LabView = (function () {
       const i = t.dialog.findIndex((m) => m.id === b.dataset.msgDel); if (i < 0) return;
       undoMsg = { trade: t.id, at: i, m: t.dialog[i] };
       await saveDialog(t.dialog.filter((_, k) => k !== i));
-      const h = $("labHint"); if (h) h.innerHTML = 'Message deleted. <button type="button" class="lab-link" id="labUndoMsg">Undo</button>';
+      const h = hintBox(); if (h) h.innerHTML = 'Message deleted. <button type="button" class="lab-link" id="labUndoMsg">Undo</button>';
     }
   });
+  function undoDelete() {
+    const t = undoMsg && byId(undoMsg.trade); if (!t || cur !== t.id) return;
+    const dialog = t.dialog.slice(); dialog.splice(undoMsg.at, 0, undoMsg.m); undoMsg = null;
+    saveDialog(dialog, "Brought back.");
+  }
+  $("labTalk").addEventListener("click", (e) => { if (e.target.closest("#labUndoMsg")) undoDelete(); });
+  $("labTalkBack").addEventListener("click", () => closeTalk());
   applyList();
   $("labBar").addEventListener("click", (e) => {
     if (!e.target.closest("#labListToggle")) return;
@@ -827,11 +891,7 @@ const LabView = (function () {
     if (b.id === "labPrev") step(-1);
     else if (b.id === "labNext") step(1);
     else if (b.id === "labSubmit") change({ submitted: true });
-    else if (b.id === "labUndoMsg" && undoMsg) {
-      const t = byId(undoMsg.trade); if (!t || cur !== t.id) return;
-      const dialog = t.dialog.slice(); dialog.splice(undoMsg.at, 0, undoMsg.m); undoMsg = null;
-      saveDialog(dialog, "Brought back.");
-    }
+    else if (b.id === "labUndoMsg") undoDelete();
   });
   window.addEventListener("resize", fitAll);
 

@@ -15,6 +15,8 @@ function seed(app, n = 3, labels) {
 const idOf = (k) => `rules|sweep|ALGO|15m|${AT - k * 900000}`;
 const ready = (page) => page.waitForFunction(() => typeof ChartView !== "undefined" && ChartView.lab && ChartView.chart && ChartView.chart.replay.on && ChartView.chart.state.ready);
 const trades = (page) => page.evaluate(() => fetch("/api/lab/trades").then((r) => r.json()).then((d) => d.trades));
+// the talk with Claude is a window of its own (D73): open it, unless it is open
+const talk = async (page) => { if (!(await page.locator("#labTalk").isVisible())) await page.locator("#labTalkOpen").click(); await expect(page.locator("#labTalk")).toBeVisible(); };
 const openLab = async (page, rest = "") => { await page.goto(`/review${rest}?asof=${ASOF}`); await ready(page); };
 
 test.use({ serverEnv: { NEXUS_CLAUDE_CMD: path.join(__dirname, "fake-claude.py") } });
@@ -76,6 +78,7 @@ test.describe("the Lab", () => {
     await page.locator("#labName").fill("Asia low sweep");
     await expect.poll(async () => (await saved()).name).toBe("Asia low sweep");
     // the first message is the why; Claude answers with the chart and the entry read
+    await talk(page);
     await page.locator("#labAsk").fill("OLD WORDS the sweep took the Asia low");
     await page.getByRole("button", { name: "Send to Claude" }).click();
     await expect(page.locator("#labConv")).toContainText("model claude-opus-5-5, effort high", { timeout: 20000 });
@@ -100,6 +103,7 @@ test.describe("the Lab", () => {
     await page.locator("#labUndoMsg").click();
     await expect.poll(async () => (await saved()).dialog.length).toBe(n);
     // submit; a change after it makes it a draft again
+    await page.keyboard.press("Escape"); // the talk's window closes
     await page.locator("#labSubmit").click();
     await expect(page.locator("#labSubmit")).toBeDisabled();
     const t = await saved();
@@ -118,6 +122,7 @@ test.describe("the Lab", () => {
     const id = idOf(1), saved = async () => (await trades(page)).find((t) => t.id === id);
     await page.locator('[data-grade="A"]').click();
     await page.locator("#labName").fill("Asia low sweep"); await page.locator("#labName").blur();
+    await talk(page);
     await page.locator("#labAsk").fill("the sweep took the Asia low");
     await page.locator("#labSend").click();
     const claude = page.locator(".lab-msg.claude").last();
@@ -158,6 +163,7 @@ test.describe("the Lab", () => {
   test("Help me phrase it works on the message, and keeping or using it is the trader's choice", async ({ page, app }) => {
     seed(app);
     await openLab(page);
+    await talk(page);
     await page.locator("#labAsk").fill("sweep small no story");
     await page.getByRole("button", { name: "Phrase it with Claude" }).click();
     await expect(page.locator(".lab-sugg")).toContainText("Phrased: sweep small no story", { timeout: 20000 });
@@ -458,7 +464,7 @@ test.describe("the Lab", () => {
     expect(dots[0]).toBe(dots[1]);
     await expect(page.locator("#labStory .lab-part")).toHaveText(["Before the entry", "The trade"]);
     // the story's order on the page: what happened, then the talk with Claude, then the verdict (quick answers, grade, name)
-    const order = await page.evaluate(() => { const at = (sel) => document.querySelector(sel).getBoundingClientRect().top + document.querySelector("#labDetail").scrollTop; return ["#labStory", "#labConv", ".lab-quick-group", ".lab-verdict", "#labName"].map(at); });
+    const order = await page.evaluate(() => { const at = (sel) => document.querySelector(sel).getBoundingClientRect().top + document.querySelector("#labDetail").scrollTop; return ["#labStory", '[data-part="talk"]', ".lab-quick-group", ".lab-verdict", "#labName"].map(at); });
     expect([...order].sort((a, b) => a - b)).toEqual(order);
     // a moment clicked: the chart goes there, before the entry too, and the moment is marked
     await page.locator("#labStory .lab-moment").first().click();
@@ -473,6 +479,7 @@ test.describe("the Lab", () => {
     await page.locator("summary.lab-quick-h").click();
     await expect(page.getByRole("button", { name: "Chasing, no retracement", exact: true })).toBeVisible();
     // the talk can start with Claude: one click, no words needed first
+    await talk(page);
     await page.locator("#labStart").click();
     await expect(page.locator(".lab-msg.claude:not(.thinking)")).toHaveCount(1, { timeout: 15000 });
     await expect(page.locator(".lab-msg.trader .who").first()).toHaveText("You");
@@ -541,7 +548,7 @@ test.describe("the Lab", () => {
     await expect.poll(async () => (await script()).length).toBe(7);
     // Claude checks this trade against the script: the step it found kept says so, and its moment is one click away
     await page.locator("#labCheck").click();
-    await expect(page.locator(".lab-msg.claude:not(.thinking)")).toHaveCount(1, { timeout: 15000 });
+    await expect(page.locator("#labTalk")).toBeHidden(); // the answer shows on the steps: the talk's window stays closed
     const kept = page.locator(".lab-step", { hasText: "Entry after the turn" }).locator(".lab-step-check");
     await expect(kept).toHaveText(/Kept/);
     await kept.click();
@@ -558,6 +565,7 @@ test.describe("the Lab", () => {
     await openLab(page);
     await page.locator("#labName").fill("London Asia sweep");
     await expect.poll(async () => (await trades(page))[0].name).toBe("London Asia sweep");
+    await talk(page);
     await page.locator("#labAsk").fill("London took the Asia low"); await page.locator("#labSend").click();
     await expect(page.locator(".lab-msg.claude:not(.thinking)")).toHaveCount(1, { timeout: 15000 });
     // what is still open, under the talk; what is settled, once, in the script's section
@@ -566,15 +574,15 @@ test.describe("the Lab", () => {
     await expect(page.locator(".lab-settled li .kind")).toHaveText(["Step, must", "Does not count when"]);
     const script = () => page.evaluate(() => fetch("/api/lab/ground").then((r) => r.json()).then((d) => d.ground.map((g) => `${g.kind}|${g.text}`)));
     expect(await script()).toEqual([]); // nothing is kept until the trader takes it
+    await page.keyboard.press("Escape"); // the talk's window closes: the script is on the trade's page
     await page.locator("#labSettledAll").click();
     await expect.poll(script).toEqual(["step|The level is taken in London", "invalid|Price trades beyond the sweep before the fill"]);
     await expect(page.locator(".lab-settled")).toHaveCount(0); // all taken: nothing is said twice
-    // the steps Claude checked show on the steps themselves, not again above the talk
-    await expect(page.locator(".lab-checks li")).toHaveText(["KeptEntry after the turn", "BrokenStop beyond the sweep"]); // these two are no steps of the script
     // a step that says the same in other punctuation is the same step (the SOL review: Claude checked "...the other way" against
-    // the step "...the other way." and the step showed no mark)
+    // the step "...the other way." and the step showed no mark); what Claude checked that is no step shows above the talk
     await page.locator("#labStepNew").fill("Stop beyond the sweep."); await page.locator("#labStepNew").press("Enter");
     await expect(page.locator(".lab-step", { hasText: "Stop beyond the sweep." }).locator(".lab-step-check")).toHaveText("Broken");
+    await talk(page);
     await expect(page.locator(".lab-checks li")).toHaveText(["KeptEntry after the turn"]);
     // Claude is done: it says so, asks nothing more, and the next thing to do is one click away
     await page.locator("#labAsk").fill("that is all"); await page.locator("#labSend").click();
@@ -589,6 +597,7 @@ test.describe("the Lab", () => {
     // 2026-10-06: "chart has to be smart so claude can draw with me so i can correct it and therefore we correct the system"
     seed(app, 1);
     await openLab(page);
+    await talk(page);
     await page.locator("#labAsk").fill("draw it"); await page.locator("#labSend").click();
     await expect(page.locator(".lab-msg.claude:not(.thinking)")).toHaveCount(1, { timeout: 15000 });
     await page.getByRole("button", { name: "Draw the 0.5 zone" }).click();
@@ -623,17 +632,17 @@ test.describe("the Lab", () => {
     await page.locator("#labName").fill("London Asia sweep");
     await expect(page.locator('.lab-path button[data-go="verdict"]')).toHaveAttribute("data-done", "true"); // graded and named
     // a part folds from its heading and stays folded, on this trade and the next, after a reload too
-    const talk = page.locator('.lab-sec[data-part="talk"]');
-    await talk.locator(".lab-fold").click();
-    await expect(page.locator("#labAsk")).toBeHidden();
-    await expect(talk.locator(".lab-fold")).toHaveAttribute("aria-expanded", "false");
+    const part = page.locator('.lab-sec[data-part="verdict"]');
+    await part.locator(".lab-fold").click();
+    await expect(page.locator("#labName")).toBeHidden();
+    await expect(part.locator(".lab-fold")).toHaveAttribute("aria-expanded", "false");
     await page.locator("#labItems button").nth(1).click();
-    await expect(page.locator("#labAsk")).toBeHidden();
+    await expect(page.locator("#labName")).toBeHidden();
     await page.reload(); await ready(page);
-    await expect(page.locator("#labAsk")).toBeHidden();
+    await expect(page.locator("#labName")).toBeHidden();
     // the path opens a folded part and brings it into view
-    await page.locator('.lab-path button[data-go="talk"]').click();
-    await expect(page.locator("#labAsk")).toBeVisible();
+    await page.locator('.lab-path button[data-go="verdict"]').click();
+    await expect(page.locator("#labName")).toBeVisible();
     // the list of trades hides: the chart gets its room; Previous and Next still walk the trades
     const width = () => page.evaluate(() => Math.round(document.querySelector("#labChart").getBoundingClientRect().width));
     const before = await width();
@@ -658,6 +667,62 @@ test.describe("the Lab", () => {
     await page.reload(); await ready(page);
     await expect(page.locator("#staleNote")).toBeVisible();
     await expect(page.locator("#staleNote")).toContainText("Stop the server and start it again");
+  });
+
+  test("the talk is a window of its own: the chart stays, the messages scroll inside it, the box to write in stays in place, and the trader can finish it", async ({ page, app }) => {
+    // 2026-10-06: "i need the talk to become in a modal conversation instead, i can't have a never ending scrollable
+    // sidebar" and "seems like the talk is not finished, we need a way to finish it and not leave open questions" (D73)
+    seed(app, 1);
+    await openLab(page);
+    // a long talk, the trader's message last and unanswered (as the SOL review stood)
+    const long = []; for (let k = 0; k < 14; k++) long.push({ id: `c${k}`, from: "claude", text: `Agreed on point ${k}. And point ${k + 1}, does it hold on every coin and in every session?`, at: k * 2 + 1 }, { id: `t${k}`, from: "trader", text: `Yes, point ${k + 1} holds.`, at: k * 2 + 2 });
+    await page.evaluate(async ([id, dialog]) => { await fetch("/api/lab/trades/update", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ id, changes: { dialog } }) }); }, [idOf(1), long]);
+    await page.reload(); await ready(page);
+    // the trade's page holds no conversation: where the talk stands, Claude's last words, and the way in
+    await expect(page.locator("#labDetail .lab-msg")).toHaveCount(0);
+    await expect(page.locator('[data-part="talk"]')).toContainText("28 messages");
+    await expect(page.locator('[data-part="talk"] .lab-last')).toContainText("Agreed on point 13.");
+    await expect(page.locator("#labTalk")).toBeHidden();
+    const panel = await page.evaluate(() => document.querySelector("#labDetail").scrollHeight);
+    expect(panel).toBeLessThan(2200); // not a never-ending column
+    await page.locator("#labTalkOpen").click();
+    await expect(page.locator("#labTalk")).toBeVisible();
+    const box = (sel) => page.locator(sel).evaluate((el) => { const r = el.getBoundingClientRect(); return { left: r.left, right: r.right, top: r.top, bottom: r.bottom }; });
+    const win = await box("#labTalk"), chart = await box("#labChart"), ask = await box("#labAsk"), conv = await box("#labConv");
+    expect(win.right).toBeLessThanOrEqual(chart.left + 1); // the chart stays whole beside it
+    const lab = await box(".lab");
+    expect([Math.round(win.left - lab.left), Math.round(win.top - lab.top), Math.round(lab.bottom - win.bottom)].every((gap) => gap >= 12 && gap <= 24)).toBe(true); // it floats: the same margin around it
+    expect(Math.round(chart.left - win.right)).toBeGreaterThanOrEqual(12);
+    expect(ask.bottom).toBeLessThanOrEqual(win.bottom); expect(ask.top).toBeGreaterThan(conv.bottom - 1); // the box to write in: inside the window, under the messages
+    expect(win.bottom).toBeLessThanOrEqual(900); // all of it on the screen
+    const scroll = await page.locator("#labConv").evaluate((el) => ({ inside: el.scrollHeight > el.clientHeight + 20, atEnd: el.scrollHeight - el.scrollTop - el.clientHeight < 4 }));
+    expect(scroll).toEqual({ inside: true, atEnd: true }); // the messages scroll inside the window, the newest in view
+    await expect(page.locator("#labAsk")).toBeFocused();
+    // the chart works while the talk is open: the replay steps
+    const before = await page.evaluate(() => ChartView.chart.replay.state().moment);
+    await page.locator("#rpStep").click();
+    await expect.poll(() => page.evaluate(() => ChartView.chart.replay.state().moment)).toBeGreaterThan(before);
+    // the trader's last message was never answered: one click asks Claude again, nothing is typed twice
+    await page.locator("#labRetry").click();
+    await expect(page.locator(".lab-msg.claude:not(.thinking)")).toHaveCount(15, { timeout: 15000 });
+    await expect(page.locator(".lab-msg.trader")).toHaveCount(14);
+    await expect(page.locator(".lab-open")).toHaveText("Still open: the target");
+    // the trader finishes the talk: Claude asks nothing more and says it is done
+    await page.locator("#labFinish").click();
+    await expect(page.locator(".lab-done")).toContainText("I have what the script needs.", { timeout: 15000 });
+    await expect(page.locator("#labFinish")).toHaveCount(0);
+    await expect(page.locator(".lab-open")).toHaveCount(0);
+    // Escape closes the window and gives the place back; the trade's page says the talk is done
+    await page.keyboard.press("Escape");
+    await expect(page.locator("#labTalk")).toBeHidden();
+    await expect(page.locator("#labTalkOpen")).toBeFocused();
+    await expect(page.locator('[data-part="talk"] .lab-done')).toContainText("I have what the script needs.");
+    await expect(page.locator('.lab-path button[data-go="talk"]')).toHaveAttribute("data-done", "true");
+    // the path opens it too, its own button closes it
+    await page.locator('.lab-path button[data-go="talk"]').click();
+    await expect(page.locator("#labTalk")).toBeVisible();
+    await page.locator("#labTalkClose").click();
+    await expect(page.locator("#labTalk")).toBeHidden();
   });
 
   test("the trader's own trade has no lessons (its position is the trade), and the quick answers have what was right and what was wrong", async ({ page, app }) => {
@@ -806,6 +871,7 @@ test.describe("the Lab", () => {
     await expect(page.locator("#labWhy")).toBeFocused();
     await page.keyboard.press("Escape");
     await page.keyboard.press("m");
+    await talk(page);
     await expect(page.locator("#labAsk")).toBeFocused();
     // the list of shortcuts names them
     await page.keyboard.press("Escape");
@@ -1020,7 +1086,10 @@ test.describe("the Lab", () => {
     await expect(page.locator("#labItems button[aria-current='true'] .nm")).toContainText("Asia range");
     const clipped = await page.evaluate(() => [...document.querySelectorAll(".lab-side *, .lab-panel *")].filter((el) => !/^(INPUT|TEXTAREA|SELECT)$/.test(el.tagName) && !el.classList.contains("sr") && el.children.length === 0 && el.textContent.trim() && el.scrollWidth > el.clientWidth + 1 && getComputedStyle(el).overflowX !== "visible").map((el) => `${el.className}: ${el.textContent.trim().slice(0, 50)}`));
     expect(clipped).toEqual([]);
+    await talk(page);
     await expect(page.locator(".lab-compose")).not.toContainText("Ctrl+Enter"); // "i don't need Ctrl+Enter"
+    await page.keyboard.press("Escape");
+    await expect(page.locator("#labTalk")).toBeHidden(); //
     // name and why: the same row, label, input, button, edges in line
     const name = await box("#labName"), why = await box("#labWhy"), sn = await box("#labSuggest"), sw = await box("#labSuggestWhy");
     expect([name.x, name.r]).toEqual([why.x, why.r]);
@@ -1035,6 +1104,7 @@ test.describe("the Lab", () => {
     for (const [w, h] of [[1600, 745], [1280, 650]]) {
       await page.setViewportSize({ width: w, height: h });
       await openLab(page, "/" + encodeURIComponent(idOf(1)));
+      await talk(page);
       await expect(page.locator(".lab-msg").first()).toBeVisible();
       const m = await page.evaluate(() => ({ doc: document.scrollingElement.scrollHeight, inner: innerHeight, wide: document.scrollingElement.scrollWidth > innerWidth }));
       expect(m.doc, `${w}x${h}`).toBeLessThanOrEqual(m.inner);
