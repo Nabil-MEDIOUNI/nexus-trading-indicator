@@ -690,7 +690,7 @@ def moments(trade, chart, m1, by_tf=None, market=None):
             at,
             "context",
             "structure",
-            "Swing structure at the entry: " + ", ".join(high),
+            "Swing: " + ", ".join(high),
         )
     state = [(k, _known(market, k, at)) for k in ("4h", "1h", "15m", "5m", "1m")]
     state = [(k, x) for k, x in state if x]
@@ -699,7 +699,7 @@ def moments(trade, chart, m1, by_tf=None, market=None):
             at,
             "context",
             "ema",
-            "EMA channel at the entry: "
+            "EMA channel: "
             + ", ".join(
                 f"{TF_SAY[k]} {WAY.get(x.get('state'), 'mixed')}" for k, x in state
             ),
@@ -708,7 +708,7 @@ def moments(trade, chart, m1, by_tf=None, market=None):
             f"{TF_SAY[k]} {x['rsi']:.0f}" for k, x in state if x.get("rsi") is not None
         ]
         if rsi:
-            add(at, "context", "rsi", "RSI at the entry: " + ", ".join(rsi))
+            add(at, "context", "rsi", "RSI: " + ", ".join(rsi))
 
     # ---- before the entry: what price did at the levels, each read only from when it existed
     bars = _bars(m1, step)
@@ -886,9 +886,9 @@ def moments(trade, chart, m1, by_tf=None, market=None):
                 at,
                 "entry",
                 "fvg",
-                f"The entry is inside a {_zone(z.get('name'))} that is still forming"
+                f"Entry inside a {_zone(z.get('name'))} that is still forming"
                 if still
-                else f"The entry is inside the {_zone(z.get('name'))}",
+                else f"Entry inside the {_zone(z.get('name'))}",
             )
     for z in chart.get("srChannels") or []:
         if (
@@ -900,14 +900,14 @@ def moments(trade, chart, m1, by_tf=None, market=None):
                 at,
                 "entry",
                 "level",
-                f"The entry is inside the {_zone(z.get('name'), 'zone')}",
+                f"Entry inside the {_zone(z.get('name'), 'zone')}",
             )
     ms = {}
     if risk:
         course(trade, m1, lines, ms)
     opened, exit_ = ms.get("opened"), ms.get("exit")
     if risk and opened is None:
-        add(at + MIN, "entry", "trade", "Price never came back to the entry")
+        add(at + MIN, "entry", "trade", "Entry never filled")
     ended = exit_[0] if exit_ else (m1[-1][0] if m1 else at)
     if opened is not None:
         r_of = lambda p: (p - e) * side / risk  # noqa: E731
@@ -916,7 +916,7 @@ def moments(trade, chart, m1, by_tf=None, market=None):
                 opened + MIN,
                 "entry",
                 "trade",
-                "Price came to the entry: the trade is in",
+                "Entry filled",
                 shown=opened,
             )
         worst, best = ms.get("worst"), ms.get("best")
@@ -929,7 +929,7 @@ def moments(trade, chart, m1, by_tf=None, market=None):
                 worst[0] + MIN,
                 "during",
                 "trade",
-                f"Furthest against the trade: {max(-1.0, r_of(worst[1])):.1f}R",
+                f"Worst point: {max(-1.0, r_of(worst[1])):.1f}R",
                 shown=worst[0],
             )
         if best and r_of(best[1]) >= 0.2 and not (exit_ and exit_[1] == "target"):
@@ -937,7 +937,7 @@ def moments(trade, chart, m1, by_tf=None, market=None):
                 best[0] + MIN,
                 "during",
                 "trade",
-                f"Furthest in its favour: +{r_of(best[1]):.1f}R",
+                f"Best point: +{r_of(best[1]):.1f}R",
                 shown=best[0],
             )
         reached = [
@@ -1006,7 +1006,7 @@ def moments(trade, chart, m1, by_tf=None, market=None):
                         after[-1][0] + MIN,
                         "after",
                         "trade",
-                        f"In the next hour price ran on another {on:.1f}R",
+                        f"Next hour: another {on:.1f}R your way",
                         shown=exit_[0] + 60 * MIN,
                     )
                 if exit_[1] == "stop" and back >= 1.0:
@@ -1014,7 +1014,7 @@ def moments(trade, chart, m1, by_tf=None, market=None):
                         after[-1][0] + MIN,
                         "after",
                         "trade",
-                        "In the next hour price came back through the entry",
+                        "Next hour: price came back through the entry",
                         shown=exit_[0] + 60 * MIN,
                     )
         # session levels taken once the trade was in, and in the hour after it
@@ -1050,7 +1050,7 @@ def moments(trade, chart, m1, by_tf=None, market=None):
             b[0] + step,
             part,
             "volume",
-            f"{ratio:.1f} times the usual volume on this {say} candle",
+            f"Volume {ratio:.1f} times the usual",
             shown=b[0],
         )
 

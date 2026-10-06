@@ -556,6 +556,29 @@ def set_ran(lab_dir, trade_id, result):
     return _change(lab_dir, trade_id, fn, "result under the trader's rule")
 
 
+def set_proposal(lab_dir, trade_id, proposal):
+    """Claude's proposal for the verdict (D76), kept with the trade for the trader to pick from: what was right, what to do
+    better, the grade it would give and why. The trader's own answers (tags, grade, gradeWhy) are not touched."""
+    p = proposal if isinstance(proposal, dict) else {}
+    clean = {
+        "right": [
+            _text(x, 80) for x in (p.get("right") or [])[:6] if isinstance(x, str)
+        ],
+        "better": [
+            _text(x, 80) for x in (p.get("better") or [])[:4] if isinstance(x, str)
+        ],
+        "grade": p.get("grade") if p.get("grade") in ("A+", "A", "Skip") else None,
+        "why": _text(p.get("why") if isinstance(p.get("why"), str) else "", 300),
+        "at": _now(),
+    }
+    return _change(
+        lab_dir,
+        trade_id,
+        lambda t: dict(t, proposal=clean, updatedAt=_now()),
+        "Claude's proposal for the verdict",
+    )
+
+
 # ---- the common ground: what the trader taught Claude, kept for every trade; a rule belongs to a setup's name (D63)
 def _ground_path(lab_dir):
     return os.path.join(lab_dir, "common-ground.json")

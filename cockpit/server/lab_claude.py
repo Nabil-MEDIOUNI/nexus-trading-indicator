@@ -732,6 +732,52 @@ HOW THE RULES' SETUPS ARE FOUND (only for a setup the rules found)
 {RULES}"""
 
 
+def verdict_prompt(
+    trade, labels, around=None, line=None, ground=None, others=None, story_=None
+):
+    """The prompt for the verdict Claude proposes (D76): the short answers the trader picks from, and the grade it would give,
+    from the whole review of this trade and the trader's other trades."""
+    return f"""You and a day trader review trades in the Nexus Cockpit to define the trader's setups. PROPOSE THE VERDICT on this
+trade, for the trader to pick from. You know the whole review and the trader's other trades (below): judge this trade by the
+trader's own standards as they show there, not by yours, and judge the process before the result (a loss with the rules kept
+is a good trade; a win that broke the setup's script is not).
+
+Answer with these lines only, nothing before or after:
+RIGHT: <a short label, two to five words: one thing that was right about this trade>      three to six lines
+BETTER: <a short label: one thing that was wrong, or to do better next time>               none to four lines; none when nothing was
+GRADE: <A+ or A or Skip> | <one line, at most 20 words, in the trader's words: why that grade>
+Each label says one fact of THIS trade that the chart or the conversation shows; never a guess, never a price. Where a label
+already in use (below) says the same thing, use it word for word, so one label means one thing on every trade. A broken step
+of the setup's script is a BETTER line. No em dashes.
+
+LABELS ALREADY IN USE: {", ".join(labels) or "(none yet)"}
+
+{picture_text(trade, around, line, ground, others, story_)}"""
+
+
+def parse_verdict(text):
+    """Claude's proposal told apart: what was right, what to do better, the grade and its reason. A wrong line is dropped."""
+    right, better, grade, why = [], [], None, ""
+    for raw in (text or "").splitlines():
+        line = raw.strip().strip("*").strip()
+        low = line.lower()
+        body = line.split(":", 1)[1].strip(" .*") if ":" in line else ""
+        if low.startswith("right:") and body and body not in right:
+            right.append(body[:80])
+        elif low.startswith("better:") and body and body not in better:
+            better.append(body[:80])
+        elif low.startswith("grade:") and grade is None:
+            parts = [x.strip() for x in body.split("|", 1)]
+            if parts[0] in ("A+", "A", "Skip"):
+                grade, why = parts[0], (parts[1] if len(parts) > 1 else "")[:300]
+    return {
+        "right": right[:6],
+        "better": [x for x in better if x not in right][:4],
+        "grade": grade,
+        "why": why,
+    }
+
+
 def phrase_prompt(
     trade, text, around=None, line=None, ground=None, others=None, story_=None
 ):

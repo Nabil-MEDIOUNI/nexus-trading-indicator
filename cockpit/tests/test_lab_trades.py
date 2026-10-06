@@ -183,6 +183,14 @@ FAKE = """import sys
 prompt = sys.stdin.read()
 args = " ".join(sys.argv)
 first = "THIS IS THE FIRST ANSWER" in prompt
+if "PROPOSE THE VERDICT" in prompt:
+    print("RIGHT: Clean CHoCH")
+    print("RIGHT: Sweep to the tick")
+    print("BETTER: Entry before the 0.5")
+    print("GRADE: A | The turn was clean, the entry early")
+    print("GRADE: B | not a grade")
+    print("RIGHT: labels seen" if "LABELS ALREADY IN USE: Stop beyond the swing" in prompt else "RIGHT: no labels")
+    sys.exit(0)
 if "WRITE THE SCRIPT" in prompt:
     print("Some words Claude should not have written.")
     print("STEP: must | London takes the Asia high | 09:25 | session level")
@@ -596,6 +604,39 @@ class Conversation(base.ServerCase):
             "no other trade",
             self.ask(message="and now")[1]["trade"]["dialog"][-1]["text"],
         )
+
+    def test_claude_proposes_the_verdict_and_it_is_kept_with_the_trade(self):
+        # D76: the quick answers and the grade are Claude's proposal from the whole review and the other trades; the trader picks
+        other = self.api.call(
+            "POST",
+            "/api/lab/trades",
+            dict(MINE, coin="ETH", entryTime=MINE["entryTime"] + 86400000),
+        )[1]["trade"]
+        self.api.call(
+            "POST",
+            "/api/lab/trades/update",
+            {"id": other["id"], "changes": {"tags": ["Stop beyond the swing"]}},
+        )
+        status, body = self.api.call(
+            "POST", "/api/lab/trades/verdict", {"id": self.trade["id"]}
+        )
+        self.assertEqual(status, 200, body)
+        pr = body["trade"]["proposal"]
+        self.assertEqual(
+            pr["right"], ["Clean CHoCH", "Sweep to the tick", "labels seen"]
+        )  # the labels of the other trades went along
+        self.assertEqual(pr["better"], ["Entry before the 0.5"])
+        self.assertEqual(
+            (pr["grade"], pr["why"]), ("A", "The turn was clean, the entry early")
+        )
+        kept = [
+            t
+            for t in self.api.call("GET", "/api/lab/trades")[1]["trades"]
+            if t["id"] == self.trade["id"]
+        ][0]
+        self.assertEqual(kept["proposal"]["right"], pr["right"])
+        self.assertEqual(kept["tags"], [])  # nothing is chosen for the trader
+        self.assertIsNone(kept["grade"])
 
     def test_phrasing_works_on_any_text_of_a_trade_and_saves_nothing(self):
         before = self.api.call("GET", "/api/lab/trades")[1]["trades"]
@@ -1257,6 +1298,9 @@ class Memory(unittest.TestCase):
             self.C.suggest_prompt(self.trade, "why", None, [], **self.ctx)
         )
         self.has_the_picture(self.C.script_prompt(self.trade, story_=None, **self.ctx))
+        self.has_the_picture(
+            self.C.verdict_prompt(self.trade, ["Clean CHoCH"], story_=None, **self.ctx)
+        )
         p = self.C.phrase_prompt(
             self.trade, "london swept asia hi then choch", **self.ctx
         )

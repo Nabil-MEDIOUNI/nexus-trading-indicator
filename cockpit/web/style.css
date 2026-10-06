@@ -1815,3 +1815,38 @@ body.lab-resizing { cursor: col-resize; user-select: none; }
 .lab-talk { width: calc(280px + var(--lab-panel, 400px) - 32px); }
 .lab.no-list .lab-talk-back { width: var(--lab-panel, 400px); }
 .lab.no-list .lab-talk { width: calc(var(--lab-panel, 400px) - 32px); }
+
+/* The verdict is Claude's proposal (D76): the way to ask, and the grade it would give. */
+.lab-propose { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 12px; margin-top: 10px; }
+.lab-propose .k { flex: 1 1 180px; line-height: 1.45; }
+.lab-grade-say { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; margin: 8px 0 0; padding: 8px 10px; border-radius: 8px; background: var(--bg); font-size: var(--text-sm); line-height: 1.45; }
+.lab-grade-say span { flex: 1 1 200px; }
+
+/* Room to breathe (the trader, 2026-10-06: "make sure elements are breathing and not cluttered ... less duplications and use
+   easy english"): more air between the parts and the rows, what stood at the entry as three short rows. */
+.lab-sec { margin-top: 22px; padding-top: 18px; }
+.lab-sec-h { margin-bottom: 12px; }
+.lab-fold { font-size: var(--text-base); }
+.lab-path { margin-top: 14px; gap: 8px; }
+.lab-nums { margin-top: 14px; padding: 12px 14px; }
+.lab-outcome { margin-top: 12px; }
+.lab-at-entry { display: grid; gap: 4px; margin: 10px 0 0; padding: 10px 12px; border-radius: 8px; background: var(--bg); }
+.lab-context { display: grid; grid-template-columns: 96px minmax(0, 1fr); gap: 10px; margin: 0; font-size: var(--text-sm); line-height: 1.5; }
+.lab-context dt { color: var(--ink3); }
+.lab-context dd { margin: 0; color: var(--ink); overflow-wrap: anywhere; }
+.lab-part { margin: 18px 0 6px; }
+.lab-earlier { display: inline-block; margin: 0 0 4px 16px; }
+.lab-moment { padding-top: 7px; padding-bottom: 7px; }
+.lab-moment::before, .lab-moment.entry::before, .lab-moment[aria-current="true"]::before { top: 13px; }
+.lab-steps, .lab-rules { gap: 8px; }
+.lab-step, .lab-rules li { padding: 10px 8px 10px 12px; }
+.lab-rule-add { margin-top: 8px; }
+.lab-quick-group + .lab-quick-group, .lab-quick-group + .lab-own, .lab-quick-group + .lab-propose { margin-top: 14px; }
+.lab-chips { gap: 8px; }
+.lab-grade-row { margin-top: 20px; }
+.lab-verdict-sec .lab-form { margin-top: 16px; gap: 14px; }
+.lab-script-acts { margin-top: 20px; }
+.lab-foot { margin-top: 24px; }
+.lab-propose + .lab-own { margin-top: 14px; }
+.lab-propose { margin-top: 0; }
+.lab-quick-group + .lab-propose { margin-top: 14px; }

@@ -805,6 +805,30 @@ def ground_api(method, body, query):
     }
 
 
+def propose_verdict(body):
+    """Claude's proposal for a trade's verdict (D76): short answers to pick from and the grade it would give, from the whole
+    review and the trader's other trades. Kept with the trade; the trader's own answers are not touched."""
+    trade = lab_call(lab_store.get, (body or {}).get("id"))
+    labels = sorted(
+        {
+            q
+            for t in lab_store.load(LAB_DIR)
+            if not t.get("deletedAt")
+            for q in t.get("tags") or []
+        }
+    )
+    text = lab_claude.verdict_prompt(
+        trade, labels, story_=trade_story(trade), **claude_picture(trade)
+    )
+    return {
+        "trade": lab_call(
+            lab_store.set_proposal,
+            trade["id"],
+            lab_claude.parse_verdict(ask_claude(text)),
+        )
+    }
+
+
 def draft_script(body):
     """Claude's draft of the script of a trade's setup (D69), from the review of this trade. Nothing is saved: the trader takes
     the lines they agree with."""
@@ -1324,6 +1348,8 @@ class AppHandler(BaseHTTPRequestHandler):
             self._json(200, ground_api("POST", self.read_json_body(), {}))
         elif parsed.path == "/api/lab/ground/update":
             self._json(200, ground_api("UPDATE", self.read_json_body(), {}))
+        elif parsed.path == "/api/lab/trades/verdict":
+            self._json(200, propose_verdict(self.read_json_body()))
         elif parsed.path == "/api/lab/trades/script":
             self._json(200, draft_script(self.read_json_body()))
         elif parsed.path == "/api/lab/trades/read":

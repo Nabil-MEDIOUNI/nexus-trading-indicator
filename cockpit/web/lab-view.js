@@ -9,8 +9,6 @@
 const LabView = (function () {
   const GRADES = ["A+", "A", "Skip"], GRADE_RANK = { "A+": 0, A: 1, Skip: 2 };
   // quick answers both ways (the trader, 2026-10-05: "why the Quick answers are all related to losses?"): each right one mirrors a wrong one
-  const QUICK_RIGHT = ["Real liquidity taken", "Clean CHoCH", "With the 4H and 1H story", "At a point of interest", "Stop beyond the swing", "Realistic target", "Right time in the killzone", "Clear story", "Entry on a retracement"];
-  const QUICK_WRONG = ["Not real liquidity", "Sweep too small", "CHoCH not clean", "Against the 4H and 1H story", "Not at a point of interest", "Stop in the wrong place", "Target not realistic", "Wrong time in the killzone", "No clear story", "Chasing, no retracement"];
   const KZ_CODE = { London: "London", NYAM: "New York AM", NYPM: "New York PM" }, KILLZONES = ["London", "New York AM", "New York PM"];
   const TFS_NEW = [["1m", "1m"], ["5m", "5m"], ["15m", "15m"], ["1h", "1H"], ["4h", "4H"]];
   const berlin = new Intl.DateTimeFormat("en-GB", { timeZone: "Europe/Berlin", weekday: "short", day: "numeric", month: "short", year: "numeric", hour: "2-digit", minute: "2-digit" });
@@ -104,8 +102,10 @@ const LabView = (function () {
 
   // ---- the trade
   function quickVocabulary(t) {
-    const fixed = new Set(QUICK_RIGHT.concat(QUICK_WRONG)), own = new Set();
-    for (const x of trades || []) for (const q of x.tags || []) if (!fixed.has(q)) own.add(q);
+    // the answers Claude proposed for this trade stand in their groups; here: the trader's answers on every trade (one label
+    // means one thing everywhere) and this trade's picks that are in no group
+    const pr = t.proposal || {}, fixed = new Set((pr.right || []).concat(pr.better || [])), own = new Set();
+    for (const x of trades || []) if (!x.deletedAt) for (const q of x.tags || []) if (!fixed.has(q)) own.add(q);
     const lastClaude = [...(t.dialog || [])].reverse().find((m) => m.from === "claude" && m.quick);
     return { own: [...own], suggested: lastClaude ? lastClaude.quick.filter((q) => !fixed.has(q) && !own.has(q)) : [] };
   }
@@ -273,7 +273,8 @@ const LabView = (function () {
     const d = t.dialog || [], lastC = [...d].reverse().find((m) => m.from === "claude"), waits = d.length && d[d.length - 1].from === "trader" && !thinking;
     const last = lastC && !lastC.done ? `<p class="lab-last"><span class="who">Claude, last</span>${esc(lastC.text).replace(/\*\*(.+?)\*\*/g, "<b>$1</b>").replace(/\n/g, "<br>")}</p>` : "";
     const count = `${d.length} message${d.length === 1 ? "" : "s"}`, note = thinking ? "Claude is answering." : waits ? `${count}. Your last one has no answer yet.` : d.length ? count : "Tell the story in your words, or let Claude start.";
-    return `${talkOpen ? "" : talkState(t)}${last}<div class="lab-talk-in"><button type="button" class="btn" id="labTalkOpen" aria-expanded="${talkOpen}">${d.length ? "Open the talk" : "Start the talk"}</button><span class="k">${note}</span></div>`;
+    const say = thinking ? "Claude is answering." : waits ? "Your last message has no answer yet." : d.length ? "" : "Tell the story in your words, or let Claude start.";
+    return `${talkOpen ? "" : talkState(t)}<div class="lab-talk-in"><button type="button" class="btn" id="labTalkOpen" aria-expanded="${talkOpen}">${d.length ? "Open the talk" : "Start the talk"}</button>${say ? `<span class="k">${say}</span>` : ""}</div>`;
   }
   // more ways on from the box to write in: ask again when the last message got no answer, and finish the talk (Claude stops
   // asking, takes its best assumption for what is open and says it is done)
@@ -350,8 +351,8 @@ const LabView = (function () {
         <ul>${lines.map((x, k) => `<li><span class="kind">${x.kind === "step" ? (x.must ? "Step, must" : "Step, nice to have") : KIND_WORDS[x.kind]}</span><span class="txt">${esc(x.text)}</span>${Number.isFinite(x.time) ? icon("go", `Go to ${hhmm.format(new Date(x.time))}`, `data-moment="${x.time}"`) : ""}<button type="button" class="lab-act" data-draft-add="${k}"${has(x) ? " disabled" : ""}>${has(x) ? "Added" : "Add"}</button></li>`).join("")}</ul>
         ${dr.ask ? `<p class="lab-draft-ask"><span>Claude asks: ${esc(dr.ask)}</span><button type="button" class="lab-link" id="labDraftAnswer">Answer it</button></p>` : ""}
         <div class="lab-btns">${open.length > 1 ? '<button type="button" class="btn sm" id="labDraftAll">Add all</button>' : ""}<button type="button" class="btn ghost sm" id="labDraftDrop">Dismiss</button></div></div>` : "";
-    return sec("script", `The script of ${esc(t.name.trim())}`, `<p class="k lab-script-note">The steps that make this setup, in the order they happen. This is what the system will look for.</p>
-      <p class="k lab-script-count">${n === 1 ? "1 trade has this name" : `${n} trades have this name`}</p>${others}
+    return sec("script", `The script of ${esc(t.name.trim())}`, `<p class="k lab-script-note">Its steps, in order. This is what the system will look for.</p>
+      ${n > 1 ? `<p class="k lab-script-count">${n} trades have this name</p>` : ""}${others}
       <h5 class="lab-part">Steps</h5>
       ${sc.steps.length ? `<ol class="lab-steps">${sc.steps.map(step).join("")}</ol>` : ""}
       ${add("labStepNew", "step", "A new step", sc.steps.length ? "Add the next step" : "The first step, in your words")}
@@ -396,20 +397,37 @@ const LabView = (function () {
     const ms = momentsOf(t); if (!ms.length) return "";
     const row = (m) => `<li><button type="button" class="lab-moment ${esc(m.part)}${/^Target hit/.test(m.text) ? " win" : /^Stop hit/.test(m.text) ? " loss" : ""}" data-moment="${Number(m.t)}"${nowAt[t.id] === Number(m.t) ? ' aria-current="true"' : ""}><span class="clock">${esc(m.clock.slice(-5))}</span><span class="what">${esc(m.text)}${m.clock.length > 5 ? ` <span class="k">(${esc(m.clock.slice(0, -6))})</span>` : ""}</span>${KIND_SAY[m.kind] ? `<span class="tag">${KIND_SAY[m.kind]}</span>` : ""}</button></li>`;
     // where the higher timeframes stood is said once above the line: it is no moment to go to
-    const context = ms.filter((m) => m.part === "context").map((m) => `<p class="lab-context">${esc(m.text)}</p>`).join("");
-    return sec("story", "What happened", '<p class="k lab-story-note">Click a moment and the chart goes there.</p>' + context + PARTS.map(([title, parts]) => { const rows = ms.filter((m) => parts.includes(m.part)); return rows.length ? `<h5 class="lab-part">${title}</h5><ol class="lab-moments">${rows.map(row).join("")}</ol>` : ""; }).join(""));
+    const ctxRows = ms.filter((m) => m.part === "context").map((m) => { const k = m.text.indexOf(": "); return `<div class="lab-context"><dt>${esc(k > 0 ? m.text.slice(0, k) : "")}</dt><dd>${esc(k > 0 ? m.text.slice(k + 2) : m.text)}</dd></div>`; }).join("");
+    const context = ctxRows ? `<dl class="lab-at-entry" aria-label="At the entry">${ctxRows}</dl>` : "";
+    return sec("story", "What happened", '<p class="k lab-story-note">Click a moment and the chart goes there.</p>' + context + PARTS.map(([title, parts]) => {
+      const all = ms.filter((m) => parts.includes(m.part)); if (!all.length) return "";
+      // before the entry the line can be long: the last six stand, the earlier ones are one click away (kept open once asked)
+      const early = parts[0] === "before" && all.length > 8 && !allMoments[t.id] ? all.length - 6 : 0, rows = all.slice(early);
+      return `<h5 class="lab-part">${title}</h5>${early ? `<button type="button" class="lab-link lab-earlier" data-earlier="1">Show ${early} earlier</button>` : ""}<ol class="lab-moments">${rows.map(row).join("")}</ol>`;
+    }).join(""));
   }
-  const nowAt = {}; // trade id -> the moment last clicked
+  const nowAt = {}, allMoments = {}; // trade id -> the moment last clicked; trade id -> every moment before the entry is shown
   function paintMoments(t) { const el = $("labStory"); if (el && current() === t) { const h = momentsHtml(t); el.innerHTML = h; el.hidden = !h; paintPath(t); } }
   // The quick answers follow the result ("how can i say what went wrong in a winning trade?"): a win asks what made it work,
   // and what to do better waits folded; a loss asks what went wrong, then what was still right (a loss with the rules
   // followed is a good trade); with no result yet, both as they are.
+  const proposing = {}; // trade id -> true while Claude is asked
   function quickHtml(t, chip) {
-    const r = rOf(t), picked = (list) => list.some((q) => (t.tags || []).includes(q));
-    const group = (title, list, fold) => { const body = `<div class="lab-chips">${list.map(chip).join("")}</div>`; return fold && !picked(list) ? `<details class="lab-quick-group"><summary class="lab-quick-h">${title}</summary>${body}</details>` : `<div class="lab-quick-group"><h5 class="lab-quick-h">${title}</h5>${body}</div>`; };
-    return r != null && r > 0 ? group("What made it work", QUICK_RIGHT) + group("Anything you would still do better", QUICK_WRONG, true)
-      : r != null && r < 0 ? group("What went wrong", QUICK_WRONG) + group("What was still right", QUICK_RIGHT)
-      : group("What is right", QUICK_RIGHT) + group("What is wrong", QUICK_WRONG);
+    const r = rOf(t), pr = t.proposal, picked = (list) => list.some((q) => (t.tags || []).includes(q));
+    const group = (title, list, fold) => { if (!list.length) return ""; const body = `<div class="lab-chips">${list.map(chip).join("")}</div>`; return fold && !picked(list) ? `<details class="lab-quick-group"><summary class="lab-quick-h">${title}</summary>${body}</details>` : `<div class="lab-quick-group"><h5 class="lab-quick-h">${title}</h5>${body}</div>`; };
+    const ask = proposing[t.id] ? '<p class="k lab-wait">Claude is weighing this trade against the whole review and your other trades. About a minute.</p>'
+      : `<div class="lab-propose"><button type="button" class="${pr ? "lab-link" : "btn"}" id="labPropose">${pr ? "Ask Claude again" : "Let Claude propose the verdict"}</button>${pr ? "" : '<span class="k">Short answers to pick from and a grade, from the whole review and your other trades.</span>'}</div>`;
+    if (!pr) return ask;
+    const right = pr.right || [], better = pr.better || [];
+    const groups = r != null && r > 0 ? group("What made it work", right) + group("Anything you would still do better", better, true)
+      : r != null && r < 0 ? group("What went wrong", better) + group("What was still right", right)
+      : group("What is right", right) + group("What is wrong", better);
+    return groups + ask;
+  }
+  // the grade Claude would give, with its reason: said until the trader has a grade and a why of their own
+  function gradeSay(t) {
+    const pr = t.proposal; if (!pr || !pr.grade || (t.grade === pr.grade && (t.gradeWhy || "").trim())) return "";
+    return `<p class="lab-grade-say"><span>Claude would grade it ${esc(pr.grade)}${pr.why ? `: ${esc(pr.why)}` : ""}</span><button type="button" class="lab-act" id="labGradeUse">Use it</button></p>`;
   }
   // The trade's page reads as its story, top to bottom (2026-10-05: "we answer why A/A+ and give a name before even doing the
   // review with claude makes no sense"): the trade and its result, what happened, the talk with Claude, and the verdict
@@ -441,6 +459,7 @@ const LabView = (function () {
         <div class="lab-chips lab-own">${voc.own.map(chip).join("")}${voc.suggested.map((q) => `<button type="button" class="sugg" data-tag="${esc(q)}" aria-pressed="false" title="Suggested by Claude">${esc(q)}</button>`).join("")}
           <span class="lab-addtag"><label class="sr" for="labTagNew">Your own quick answer</label><input id="labTagNew" placeholder="Add your own" maxlength="80" autocomplete="off"></span></div>
         <div class="lab-grade-row"><span class="lab-grade-k" id="labGradeK">Grade</span><div class="lab-verdict" role="group" aria-labelledby="labGradeK">${GRADES.map((g) => `<button type="button" data-grade="${g}" aria-pressed="${t.grade === g}">${g}</button>`).join("")}</div></div>
+        ${gradeSay(t)}
         ${formHtml(t)}`;
     el.innerHTML = `
       <header class="lab-top">
@@ -824,6 +843,14 @@ const LabView = (function () {
     if (b.dataset.tag) { const q = b.dataset.tag, has = (t.tags || []).includes(q); return change({ tags: has ? t.tags.filter((x) => x !== q) : (t.tags || []).concat([q]) }); }
     if (b.id === "labSend") return send();
     if (b.dataset.fold) return setFold(b.dataset.fold, !folds[b.dataset.fold]);
+    if (b.dataset.earlier) { allMoments[t.id] = true; return paintMoments(t); }
+    if (b.id === "labPropose") {
+      const repaint = () => { if (cur === t.id) { const sc = $("labDetail").scrollTop; paintDetail(); $("labDetail").scrollTop = sc; } };
+      proposing[t.id] = true; repaint();
+      try { replace((await api("POST", "/api/lab/trades/verdict", { id: t.id })).trade); } catch (err) { hint(err.message); }
+      delete proposing[t.id]; repaint(); return;
+    }
+    if (b.id === "labGradeUse") { const pr = t.proposal || {}; return change({ grade: pr.grade, gradeWhy: (t.gradeWhy || "").trim() || pr.why || "" }); }
     if (b.id === "labTalkOpen" || b.dataset.go === "talk") return openTalk();
     if (b.id === "labTalkClose") return closeTalk();
     if (b.id === "labRetry") return send(null);

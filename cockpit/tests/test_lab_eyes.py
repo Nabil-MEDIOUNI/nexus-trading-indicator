@@ -355,7 +355,7 @@ class Moments(unittest.TestCase):
                     "context",
                     "09:35",
                     "structure",
-                    "Swing structure at the entry: 4H up, 1H down",
+                    "Swing: 4H up, 1H down",
                 ),
                 # London is still running: its high so far is no level yet, the previous day's high is one
                 (
@@ -371,14 +371,14 @@ class Moments(unittest.TestCase):
                     "5m change of character down",
                 ),  # no market map: the chart's own breaks
                 ("entry", "09:35", "trade", "You sold"),
-                ("entry", "09:36", "trade", "Price came to the entry: the trade is in"),
-                ("during", "10:02", "trade", "Furthest against the trade: -0.8R"),
+                ("entry", "09:36", "trade", "Entry filled"),
+                ("during", "10:02", "trade", "Worst point: -0.8R"),
                 ("exit", "10:38", "trade", "Target hit, +1.5R"),
                 (
                     "after",
                     "11:38",
                     "trade",
-                    "In the next hour price ran on another 1.5R",
+                    "Next hour: another 1.5R your way",
                 ),
             ],
         )
@@ -393,7 +393,7 @@ class Moments(unittest.TestCase):
             self.rows,
             {},
         )
-        self.assertEqual(never[-1]["text"], "Price never came back to the entry")
+        self.assertEqual(never[-1]["text"], "Entry never filled")
         stopped = E.moments(dict(self.trade, stop=121.22), self.chart, self.rows, {})
         texts = [m["text"] for m in stopped]
         self.assertEqual(texts[-1], "Stop hit, -1R")
@@ -597,8 +597,8 @@ class Accuracy(unittest.TestCase):
         self.assertEqual(
             by("context"),
             [
-                ("09:35", "ema", "EMA channel at the entry: 1H up, 15m up, 5m mixed"),
-                ("09:35", "rsi", "RSI at the entry: 1H 69, 15m 61, 5m 52"),
+                ("09:35", "ema", "EMA channel: 1H up, 15m up, 5m mixed"),
+                ("09:35", "rsi", "RSI: 1H 69, 15m 61, 5m 52"),
             ],
         )
         before = by("before")
@@ -610,9 +610,7 @@ class Accuracy(unittest.TestCase):
         self.assertIn(("04:35", "structure", "15m swing bias turned up"), before)
         self.assertIn(("09:30", "ema", "5m EMA channel turned mixed"), before)
         self.assertIn(("09:20", "rsi", "5m RSI went above 70"), before)
-        self.assertIn(
-            ("09:25", "volume", "9.0 times the usual volume on this 5m candle"), before
-        )
+        self.assertIn(("09:25", "volume", "Volume 9.0 times the usual"), before)
         self.assertIn(
             (
                 "09:25",
@@ -633,8 +631,8 @@ class Accuracy(unittest.TestCase):
             by("entry")[:3],
             [
                 ("09:35", "trade", "You sold"),
-                ("09:35", "fvg", "The entry is inside the 4H FVG"),
-                ("09:35", "level", "The entry is inside the 15m S/R zone"),
+                ("09:35", "fvg", "Entry inside the 4H FVG"),
+                ("09:35", "level", "Entry inside the 15m S/R zone"),
             ],
         )
         self.assertIn(("09:55", "structure", "5m change of character up"), by("during"))
@@ -680,7 +678,7 @@ class Gaps(Accuracy):
         }
         self.assertEqual(
             self.fvg_rows(forming),
-            [("entry", "09:35", "The entry is inside a 4H FVG that is still forming")],
+            [("entry", "09:35", "Entry inside a 4H FVG that is still forming")],
         )
         away = dict(
             forming, top=121.0, bottom=120.95

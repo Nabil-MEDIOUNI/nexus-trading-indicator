@@ -15,6 +15,14 @@ if "Suggest three different one-line reasons" in prompt:  # whys (/api/lab/trade
     print("2. With the 4H and 1H")
     print("3. Stop beyond the leg")
     sys.exit(0)
+if "PROPOSE THE VERDICT" in prompt:  # the verdict (/api/lab/trades/verdict)
+    print("RIGHT: Real liquidity taken")
+    print("RIGHT: Clean CHoCH")
+    print("BETTER: Sweep too small")
+    print("BETTER: Not real liquidity")
+    print("BETTER: Chasing, no retracement")
+    print("GRADE: A | A clean turn after a small sweep")
+    sys.exit(0)
 if (
     "WRITE THE SCRIPT" in prompt
 ):  # the draft of a setup's script (/api/lab/trades/script)
