@@ -165,7 +165,7 @@ const ChartView = (function () {
   function context() {
     if (!chartObj) return null;
     const iso = (t) => new Date(t).toISOString().slice(0, 16) + "Z";
-    const drawings = (lab ? lab.drawings : tools.list).map((d) => ({ tool: d.id === POS ? `the trade's position (${d.tool})` : isPos(d) ? `the trader's own position, a lesson (${d.tool})` : d.tool, points: d.points.map((q) => ({ time: iso(q.t), price: +(+q.p).toPrecision(6) })), text: d.text || (d.style && d.style.text) || undefined, template: d.template || undefined, levels: d.tool === "fib" && d.style && d.style.levels ? d.style.levels.map((L) => L.coeff) : undefined, by: d.by || undefined })); // by: "claude" for what Claude offered to draw
+    const drawings = (lab ? lab.drawings : tools.list).map((d) => ({ tool: d.id === POS ? `the trade's position (${d.tool})` : isPos(d) ? `the trader's own position, a lesson (${d.tool})` : d.tool, points: d.points.map((q) => ({ time: iso(q.t), price: +(+q.p).toPrecision(6) })), text: d.text || (d.style && d.style.text) || undefined, template: d.template || undefined, levels: d.tool === "fib" && d.style && d.style.levels ? d.style.levels.map((L) => L.coeff) : undefined, by: d.by || undefined, pane: d.pane === "rsi" ? "the RSI pane (its values are RSI, not prices)" : undefined })); // by: "claude" for what Claude offered to draw
     return Object.assign({}, chartObj.snapshot(), { nexusTable: lastTable, drawings });
   }
   function backToEntry() { if (!lab || !chartObj) return; chartObj.replay.pause(); chartObj.replay.startAt(lab.t.entryTime); }

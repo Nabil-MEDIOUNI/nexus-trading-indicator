@@ -776,7 +776,11 @@
       render();
     };
     self.fit = () => chart.timeScale().fitContent();
-    self.reset = () => { chart.timeScale().resetTimeScale(); chart.priceScale("right").applyOptions({ autoScale: true }); chart.timeScale().scrollToRealTime(); };
+    // (the RSI pane's own scale too: the trader, 2026-10-06, "reset chart view should also reset the rsi")
+    self.reset = () => { chart.timeScale().resetTimeScale(); chart.priceScale("right").applyOptions({ autoScale: true }); if (rsi) rsi.line.priceScale().applyOptions({ autoScale: true }); chart.timeScale().scrollToRealTime(); };
+    // the RSI pane for the drawing tools: its line (the pane's scale) and where the pane starts, in the chart's own pixels
+    self.rsiSeries = () => (rsi ? rsi.line : null);
+    self.rsiTop = () => { const ps = chart.panes(); if (!rsi || !ps[1]) return null; const h = ps[1].getHTMLElement ? ps[1].getHTMLElement() : null; return h ? Math.round(h.getBoundingClientRect().top - el.getBoundingClientRect().top) : ps[0].getHeight() + 1; };
     // the candle that holds a moment, in the middle of the view
     self.scrollToTime = (t) => {
       const b = state.bars; if (!b.length) return;

@@ -277,6 +277,48 @@ test.describe("drawings sit on their candles", () => {
 });
 
 test.describe("the drawing tools", () => {
+  test("drawings in the RSI pane: a level and a trend line are drawn, kept and moved there, and Reset chart view resets the RSI too", async ({ page }) => {
+    // 2026-10-06: "reset chart view should also reset the rsi. also i should be able to draw within the rsi area like in
+    // tradingview". A click in the RSI pane was read on the candles' price scale: the drawing landed far off the screen.
+    await openChart(page);
+    await page.waitForFunction(() => ChartView.chart.rsiTop() != null);
+    const g = await page.evaluate(() => { const r = document.getElementById("cvChart").getBoundingClientRect(); return { left: r.left, top: r.top, w: r.width, rsiTop: ChartView.chart.rsiTop() }; });
+    const drawn = () => page.evaluate(() => ChartView.tools.list.map((d) => ({ tool: d.tool, pane: d.pane || "main", p: d.points.map((q) => q.p) })));
+    const rsiAt = (y) => page.evaluate((y) => ChartView.chart.rsiSeries().coordinateToPrice(y), y);
+    const x = g.left + g.w * 0.45, y = g.top + g.rsiTop + 40;
+    // a level: where the pointer is in the RSI pane, as an RSI value
+    await page.locator('#dtBar [data-tool="horzray"]').click(); await page.mouse.click(x, y);
+    let L = await drawn();
+    expect(L.map((d) => [d.tool, d.pane])).toEqual([["horzray", "rsi"]]);
+    expect(Math.abs(L[0].p[0] - (await rsiAt(40)))).toBeLessThan(0.5);
+    expect(L[0].p[0]).toBeGreaterThan(0); expect(L[0].p[0]).toBeLessThan(100);
+    // a trend line, both points in the pane (for a divergence)
+    await page.locator('#dtBar [data-tool="path"]').click();
+    await page.mouse.click(x - 150, y + 15); await page.mouse.click(x + 40, y + 35); await page.mouse.click(x + 40, y + 35, { button: "right" });
+    L = await drawn();
+    expect(L.map((d) => [d.tool, d.pane])).toEqual([["horzray", "rsi"], ["path", "rsi"]]);
+    expect(Math.abs(L[1].p[0] - (await rsiAt(55)))).toBeLessThan(0.5);
+    expect(Math.abs(L[1].p[1] - (await rsiAt(75)))).toBeLessThan(0.5);
+    // the level is grabbed where it is drawn and moves in its pane: 25px up is a higher RSI value
+    await page.mouse.move(x + 120, y); await page.mouse.down(); await page.mouse.move(x + 120, y - 25, { steps: 5 }); await page.mouse.up();
+    const moved = (await drawn())[0].p[0];
+    expect(Math.abs(moved - (await rsiAt(15)))).toBeLessThan(0.5);
+    // the same tool in the candles' pane is a price as before; a position has no place in the RSI pane
+    await page.locator('#dtBar [data-tool="horzray"]').click(); await page.mouse.click(x, g.top + 120);
+    await page.locator('#dtBar [data-tool="long"]').click(); await page.mouse.click(x, y + 20);
+    L = await drawn();
+    expect(L.map((d) => [d.tool, d.pane])).toEqual([["horzray", "rsi"], ["path", "rsi"], ["horzray", "main"]]);
+    expect(L[2].p[0]).toBeLessThan(1); // an ALGO price, not an RSI value
+    await page.keyboard.press("Escape");
+    // kept with the coin, pane and all
+    await page.reload(); await page.waitForFunction(() => typeof ChartView !== "undefined" && ChartView.chart && ChartView.chart.state.ready && ChartView.tools.list.length === 3);
+    expect((await drawn()).map((d) => d.pane)).toEqual(["rsi", "rsi", "main"]);
+    // Reset chart view: the RSI's own scale goes back to fitting itself too
+    await page.evaluate(() => ChartView.chart.rsiSeries().priceScale().applyOptions({ autoScale: false }));
+    await page.evaluate(() => ChartView.chart.reset());
+    expect(await page.evaluate(() => ChartView.chart.rsiSeries().priceScale().options().autoScale)).toBe(true);
+  });
+
   test("the toolbar holds the trader's 7 favorites, the magnet, undo and redo", async ({ page }) => {
     await openChart(page);
     const names = await page.locator("#dtBar button").evaluateAll((bs) => bs.map((b) => b.getAttribute("aria-label")));

@@ -108,19 +108,31 @@ const DrawTools = (function () {
     for (const type of ["keydown", "keyup"]) window.addEventListener(type, held);
     window.addEventListener("blur", () => { ctrl = false; });
     for (const type of ["pointerdown", "pointermove"]) el.addEventListener(type, held, true);
+    // ---- the panes (the trader, 2026-10-06: "i should be able to draw within the rsi area like in tradingview"). A drawing
+    // lives in the candles' pane or in the RSI pane (d.pane === "rsi": its values are RSI values). `cur` is the pane in hand:
+    // every reading of a scale (ser()) and every pixel is of that pane, so the same code draws, hits and moves in both.
+    let cur = "main";
+    const rsiSer = () => (nc.rsiSeries ? nc.rsiSeries() : null);
+    const ser = () => (cur === "rsi" && rsiSer()) || nc.series;
+    const paneOf = (d) => (d && d.pane === "rsi" && rsiSer() ? "rsi" : "main");
+    const topOf = (pane) => (pane === "rsi" && nc.rsiTop ? nc.rsiTop() || 0 : 0);
+    const inPane = (pane, fn) => { const was = cur; cur = pane; try { return fn(); } finally { cur = was; } };
+    // the pane under a pointer, and the pointer in that pane's own pixels
+    const paneAt = (p) => { const top = nc.rsiTop ? nc.rsiTop() : null; return top != null && rsiSer() && p.y >= top ? "rsi" : "main"; };
+    const into = (p, pane) => ({ x: p.x, y: p.y - topOf(pane) });
     // ---- coordinates: pixel <-> time / price, with the weak magnet
-    const px = (pt) => ({ x: nc.xOf(pt.t), y: nc.series.priceToCoordinate(pt.p) });
+    const px = (pt) => ({ x: nc.xOf(pt.t), y: ser().priceToCoordinate(pt.p) });
     function pointAt(x, y, useMagnet) {
-      let t = nc.timeOf(x), p = nc.series.coordinateToPrice(y);
+      let t = nc.timeOf(x), p = ser().coordinateToPrice(y);
       if (t == null || p == null) return null;
-      if (useMagnet && magnet && !ctrl) { // Ctrl held: the magnet lets go, like TradingView
+      if (useMagnet && magnet && !ctrl && cur === "main") { // (the RSI pane has no candle to snap to) // Ctrl held: the magnet lets go, like TradingView
         const b = nc.barAt(t + nc.tfMs() / 2);
         // only the candle that holds the pointer's time: after the last candle there is none (2026-10-04: barAt gave the last
         // candle there, and a position's right edge, grabbed at its entry, snapped back onto it: the position shrank)
         if (b && t < b.time + nc.tfMs()) {
           // weak magnet: snap to the open, high, low or close only when the pointer is close to it
           let best = null, bestD = MAGNET_PX;
-          for (const v of [b.open, b.high, b.low, b.close]) { const d = Math.abs(nc.series.priceToCoordinate(v) - y); if (d <= bestD) { best = v; bestD = d; } }
+          for (const v of [b.open, b.high, b.low, b.close]) { const d = Math.abs(ser().priceToCoordinate(v) - y); if (d <= bestD) { best = v; bestD = d; } }
           if (best !== null) return { t: b.time, p: best, snapped: true };
         }
       }
@@ -130,18 +142,42 @@ const DrawTools = (function () {
 
     // ---- rendering (a series primitive)
     const prim = {
-      _v: { renderer: () => ({ draw: (target) => target.useMediaCoordinateSpace(({ context: ctx, mediaSize }) => { for (const d of painted()) if (shownNow(d)) drawOne(ctx, mediaSize, d, d === selected); if (draft) drawOne(ctx, mediaSize, draft, true); if (snap) drawSnap(ctx, mediaSize); }) }), zOrder: () => "top" },
+      _v: { renderer: () => ({ draw: (target) => target.useMediaCoordinateSpace(({ context: ctx, mediaSize }) => paintPane("main", ctx, mediaSize)) }), zOrder: () => "top" },
       attached(p) { this.p = p; }, detached() { this.p = null; }, paneViews() { return [this._v]; }, updateAllViews() {},
       // a horizontal ray with "show price" puts its price on the price scale in its own color, like TradingView
       priceAxisViews() {
-        return list.filter((d) => d.tool === "horzray" && d.style.showPrice).map((d) => ({
-          coordinate: () => nc.series.priceToCoordinate(d.points[0].p), text: () => fmt(d.points[0].p), textColor: () => "#ffffff",
+        return list.filter((d) => d.tool === "horzray" && d.style.showPrice && paneOf(d) === "main").map((d) => ({
+          coordinate: () => ser().priceToCoordinate(d.points[0].p), text: () => fmt(d.points[0].p), textColor: () => "#ffffff",
           backColor: () => toHex(d.style.color), visible: () => true, tickVisible: () => true,
         }));
       },
     };
     nc.series.attachPrimitive(prim);
-    const redraw = () => prim.p && prim.p.requestUpdate();
+    // what one pane shows: its own drawings, the one being drawn there, the magnet's mark
+    function paintPane(pane, ctx, size) {
+      inPane(pane, () => {
+        for (const d of painted()) if (shownNow(d) && paneOf(d) === pane) drawOne(ctx, size, d, d === selected);
+        if (draft && paneOf(draft) === pane) drawOne(ctx, size, draft, true);
+        if (snap && pane === "main") drawSnap(ctx, size);
+      });
+    }
+    // the RSI pane's own layer, on its line (made when the pane is there, again when the pane was made anew)
+    const rsiPrim = {
+      _v: { renderer: () => ({ draw: (target) => target.useMediaCoordinateSpace(({ context: ctx, mediaSize }) => paintPane("rsi", ctx, mediaSize)) }), zOrder: () => "top" },
+      attached(p) { this.p = p; }, detached() { this.p = null; this.on = null; }, paneViews() { return [this._v]; }, updateAllViews() {},
+      priceAxisViews() {
+        return list.filter((d) => d.tool === "horzray" && d.style.showPrice && paneOf(d) === "rsi").map((d) => ({
+          coordinate: () => inPane("rsi", () => ser().priceToCoordinate(d.points[0].p)), text: () => d.points[0].p.toFixed(2), textColor: () => "#ffffff",
+          backColor: () => toHex(d.style.color), visible: () => true, tickVisible: () => true,
+        }));
+      },
+    };
+    const redraw = () => {
+      const rs = rsiSer();
+      if (rs && rsiPrim.on !== rs) { try { rs.attachPrimitive(rsiPrim); rsiPrim.on = rs; } catch (e) { /* the pane is going away */ } }
+      if (prim.p) prim.p.requestUpdate();
+      if (rsiPrim.p) rsiPrim.p.requestUpdate();
+    };
     nc.chart.timeScale().subscribeVisibleLogicalRangeChange(redraw);
 
     // A position (long or short) is painted after every other drawing, so nothing the trader or Claude draws ever covers it,
@@ -194,11 +230,11 @@ const DrawTools = (function () {
         if (s.middle && s.middle.show) line(ctx, { x: x1, y: (y1 + y2) / 2 }, { x: x2, y: (y1 + y2) / 2 }, s.middle.color, 1, s.middle.dash);
         if (s.text) text(ctx, s.text, x2 - 6, (y1 + y2) / 2, s.textColor, s.fontSize, "right", "middle", s.bold);
       } else if (d.tool === "fib") {
-        const a = P[0], b = P[1] || hover || a, pa = d.points[0].p, pb = d.points[1] ? d.points[1].p : nc.series.coordinateToPrice(b.y);
+        const a = P[0], b = P[1] || hover || a, pa = d.points[0].p, pb = d.points[1] ? d.points[1].p : ser().coordinateToPrice(b.y);
         if (s.trend) line(ctx, a, b, s.trend.color, s.trend.width, s.trend.dash);
         const x1 = Math.min(a.x, b.x), x2 = s.extendRight ? size.width : Math.max(a.x, b.x);
         for (const L of s.levels) {
-          const price = pb + (pa - pb) * L.coeff, y = nc.series.priceToCoordinate(price); if (y == null) continue;
+          const price = pb + (pa - pb) * L.coeff, y = ser().priceToCoordinate(price); if (y == null) continue;
           line(ctx, { x: x1, y }, { x: x2, y }, L.color, s.width, 0);
           const label = (s.showCoeffs ? String(L.coeff) : "") + (s.showPrices ? ` (${fmt(price)})` : "");
           // the level number on the left of the fib, next to its line (the trader, 2026-10-03)
@@ -212,7 +248,7 @@ const DrawTools = (function () {
         const head = (x, y, dx, dy) => { ctx.fillStyle = col; ctx.beginPath(); ctx.moveTo(x, y); ctx.lineTo(x - dx * 7 - dy * 4, y - dy * 7 - dx * 4); ctx.lineTo(x - dx * 7 + dy * 4, y - dy * 7 + dx * 4); ctx.closePath(); ctx.fill(); };
         if (Math.abs(b.y - a.y) > 10) head(mx, b.y, 0, b.y > a.y ? 1 : -1);
         if (Math.abs(b.x - a.x) > 10) head(b.x, my, b.x > a.x ? 1 : -1, 0);
-        const m = measure(d, nc.series.coordinateToPrice(b.y));
+        const m = measure(d, ser().coordinateToPrice(b.y));
         if (m) {
           const fs = s.fontSize || 12; ctx.font = `${fs}px -apple-system, "Segoe UI", sans-serif`;
           const w = Math.max(...m.lines.map((t) => ctx.measureText(t).width)) + 16, h = m.lines.length * (fs + 4) + 8;
@@ -224,7 +260,7 @@ const DrawTools = (function () {
         const e = d.points[0], st = d.points[1], tg = d.points[2], up = d.tool === "long" ? 1 : -1;
         // the trade first (positionLook): the zones reach as far as the trade went when it outlasted the drawn width
         const L = positionLook(d);
-        const xa = P[0].x, xb = nc.xOf(L.end), ye = P[0].y, ys = nc.series.priceToCoordinate(st.p), yt = nc.series.priceToCoordinate(tg.p);
+        const xa = P[0].x, xb = nc.xOf(L.end), ye = P[0].y, ys = ser().priceToCoordinate(st.p), yt = ser().priceToCoordinate(tg.p);
         // the zones, TradingView's colors (rgba 0.22)
         ctx.fillStyle = s.profit; ctx.fillRect(xa, Math.min(ye, yt), xb - xa, Math.abs(yt - ye));
         ctx.fillStyle = s.stop; ctx.fillRect(xa, Math.min(ye, ys), xb - xa, Math.abs(ys - ye));
@@ -232,7 +268,7 @@ const DrawTools = (function () {
         // stop or the target once touched, in the colour of the zone it is in, and a dashed line from the entry to that point,
         // like TradingView (the trader, 2026-10-05: it was filled candle by candle, in steps).
         if (L.fill) {
-          const x1 = nc.xOf(L.fill.t1), x2 = nc.xOf(L.fill.t2), y2 = nc.series.priceToCoordinate(L.fill.p2);
+          const x1 = nc.xOf(L.fill.t1), x2 = nc.xOf(L.fill.t2), y2 = ser().priceToCoordinate(L.fill.p2);
           if (x1 != null && x2 != null && y2 != null) {
             ctx.fillStyle = L.fill.win ? "rgba(34,171,148,0.30)" : "rgba(247,82,95,0.30)";
             ctx.fillRect(x1, Math.min(ye, y2), Math.max(1, x2 - x1), Math.abs(y2 - ye));
@@ -265,7 +301,7 @@ const DrawTools = (function () {
     function positionLook(d) {
       const e = d.points[0], st = d.points[1], tg = d.points[2], up = d.tool === "long" ? 1 : -1;
       const tEnd = d.points[3] ? d.points[3].t : e.t + 25 * nc.tfMs();
-      const ye = nc.series.priceToCoordinate(e.p), ys = nc.series.priceToCoordinate(st.p), yt = nc.series.priceToCoordinate(tg.p);
+      const ye = ser().priceToCoordinate(e.p), ys = ser().priceToCoordinate(st.p), yt = ser().priceToCoordinate(tg.p);
       const { path, exit, entered } = tradePath(d, e, st, tg, up);
       const risk = Math.abs(e.p - st.p), rr = Math.abs(tg.p - e.p) / risk, pct = (p) => ((Math.abs(p - e.p) / e.p) * 100).toFixed(2);
       const labels = [
@@ -283,17 +319,21 @@ const DrawTools = (function () {
     function handlesOf(d) {
       if (d.tool === "long" || d.tool === "short") {
         const xa = nc.xOf(d.points[0].t), xb = d.points[3] ? nc.xOf(d.points[3].t) : xa + 120;
-        return [{ x: xa, y: nc.series.priceToCoordinate(d.points[0].p), i: 0 }, { x: xa, y: nc.series.priceToCoordinate(d.points[1].p), i: 1 }, { x: xa, y: nc.series.priceToCoordinate(d.points[2].p), i: 2 }, { x: xb, y: nc.series.priceToCoordinate(d.points[0].p), i: 3 }];
+        return [{ x: xa, y: ser().priceToCoordinate(d.points[0].p), i: 0 }, { x: xa, y: ser().priceToCoordinate(d.points[1].p), i: 1 }, { x: xa, y: ser().priceToCoordinate(d.points[2].p), i: 2 }, { x: xb, y: ser().priceToCoordinate(d.points[0].p), i: 3 }];
       }
       return d.points.map((pt, i) => Object.assign(px(pt), { i }));
     }
 
     // ---- hit testing
     const distSeg = (p, a, b) => { const dx = b.x - a.x, dy = b.y - a.y, L = dx * dx + dy * dy, u = L ? Math.max(0, Math.min(1, ((p.x - a.x) * dx + (p.y - a.y) * dy) / L)) : 0; return Math.hypot(p.x - a.x - u * dx, p.y - a.y - u * dy); };
-    function hit(p) {
+    function hit(at) {
+      const where = paneAt(at);
+      return inPane(where, () => hitIn(into(at, where), where));
+    }
+    function hitIn(p, where) {
       const order = painted();
       for (let k = order.length - 1; k >= 0; k--) { // the topmost first
-        const d = order[k]; if (!shownNow(d)) continue;
+        const d = order[k]; if (!shownNow(d) || paneOf(d) !== where) continue;
         const H = handlesOf(d);
         for (const q of H) if (Math.hypot(q.x - p.x, q.y - p.y) <= HIT_PX + 2) return { d, handle: q.i };
         const P = d.points.map(px), w = el.clientWidth;
@@ -302,7 +342,7 @@ const DrawTools = (function () {
         // a fib is grabbed by its lines only (the levels and the trend line): the space between them stays free for the chart
         if (d.tool === "fib") {
           const pa = d.points[0].p, pb = d.points[1].p, x1 = Math.min(P[0].x, P[1].x), x2 = d.style.extendRight ? w : Math.max(P[0].x, P[1].x);
-          if (p.x >= x1 - HIT_PX && p.x <= x2 + HIT_PX) for (const L of d.style.levels) { const y = nc.series.priceToCoordinate(pb + (pa - pb) * L.coeff); if (y != null && Math.abs(p.y - y) <= HIT_PX) return { d }; }
+          if (p.x >= x1 - HIT_PX && p.x <= x2 + HIT_PX) for (const L of d.style.levels) { const y = ser().priceToCoordinate(pb + (pa - pb) * L.coeff); if (y != null && Math.abs(p.y - y) <= HIT_PX) return { d }; }
           if (d.style.trend && distSeg(p, P[0], P[1]) <= HIT_PX) return { d };
           continue;
         }
@@ -411,12 +451,13 @@ const DrawTools = (function () {
     const block = (on) => chart.applyOptions({ handleScroll: !on, handleScale: !on });
     el.addEventListener("pointerdown", (e) => {
       if (e.button !== 0) return;
-      const p = local(e);
+      const at = local(e), pane = draft ? paneOf(draft) : paneAt(at), p = into(at, pane);
       if (tool !== "cursor") {
-        const pt = pointAt(p.x, p.y, true); if (!pt) return;
+        if (pane === "rsi" && (tool === "long" || tool === "short")) return; // a position is a thing of prices
+        const pt = inPane(pane, () => pointAt(p.x, p.y, true)); if (!pt) return;
         e.preventDefault(); e.stopPropagation();
         if (!draft) {
-          draft = newDrawing(tool, pt);
+          draft = newDrawing(tool, pt); if (pane === "rsi") draft.pane = "rsi";
           if (POINTS[tool] === 1) { const before = snapshot(); list.push(draft); selected = draft; draft = null; commit(before); select("cursor"); paintMenu(); }
           else block(true);
         } else {
@@ -425,29 +466,29 @@ const DrawTools = (function () {
         }
         redraw(); return;
       }
-      const h = hit(p);
+      const h = hit(at);
       selected = h ? h.d : null; paintMenu();
       if (h && h.d.locked) { e.preventDefault(); redraw(); return; } // locked: selected, never moved
-      if (h) { e.preventDefault(); block(true); drag = { d: h.d, handle: h.handle, from: pointAt(p.x, p.y, false), orig: clone(h.d.points), before: snapshot() }; el.setPointerCapture(e.pointerId); }
+      if (h) { e.preventDefault(); block(true); drag = { d: h.d, handle: h.handle, from: inPane(pane, () => pointAt(p.x, p.y, false)), orig: clone(h.d.points), before: snapshot() }; el.setPointerCapture(e.pointerId); }
       redraw();
     }, true);
     el.addEventListener("pointermove", (e) => {
-      const p = local(e);
+      const at = local(e), pane = drag ? paneOf(drag.d) : draft ? paneOf(draft) : paneAt(at), p = into(at, pane); // a drawing in hand stays in its pane
       // the magnet shows before the first click too, like TradingView: with a tool picked (or a drawing in hand) the point jumps to
       // the open, high, low or close it would snap to, marked with a dot and a dashed price line; the draft follows it
-      const sp = tool !== "cursor" || draft ? pointAt(p.x, p.y, true) : null;
+      const sp = tool !== "cursor" || draft ? inPane(pane, () => pointAt(p.x, p.y, true)) : null;
       const was = snap; snap = sp && sp.snapped ? sp : null;
       hover = snap ? px(snap) : p;
       if (snap || was) redraw();
       if (draft) { redraw(); return; }
       if (!drag) {
-        const h = tool === "cursor" ? hit(p) : null, hd = h ? h.d : null;
+        const h = tool === "cursor" ? hit(at) : null, hd = h ? h.d : null;
         // over an anchor point: the point can be dragged; over the drawing: it can be moved (locked: just selected)
         el.style.cursor = tool !== "cursor" ? "crosshair" : !h ? "" : h.d.locked ? "default" : (h.d.tool === "long" || h.d.tool === "short") && h.handle != null ? ["ns-resize", "ns-resize", "ns-resize", "ew-resize"][h.handle] : h.handle != null ? "pointer" : "move";
         if (hd !== hoverD) { hoverD = hd; redraw(); }
         return;
       }
-      const pt = pointAt(p.x, p.y, drag.handle != null); if (!pt || !drag.from) return;
+      const pt = inPane(pane, () => pointAt(p.x, p.y, drag.handle != null)); if (!pt || !drag.from) return;
       const d = drag.d;
       if (drag.handle == null) {
         const dt = pt.t - drag.from.t, dp = pt.p - drag.from.p;
@@ -555,10 +596,11 @@ const DrawTools = (function () {
       const m = ui.menu;
       m.style.left = ""; m.style.transform = "";
       if (!selected || m.hidden) return;
-      const H = handlesOf(selected).filter((q) => q.x != null && q.y != null);
+      const sp = paneOf(selected), down = topOf(sp), lift = (q) => ({ x: q.x, y: q.y == null ? null : q.y + down, i: q.i });
+      const H = inPane(sp, () => handlesOf(selected)).map(lift).filter((q) => q.x != null && q.y != null);
       if (!H.length) return;
       const host = el.getBoundingClientRect(), box = m.getBoundingClientRect(), wrap = m.offsetParent ? m.offsetParent.getBoundingClientRect() : host;
-      const P = selected.points.map(px).filter((q) => q.x != null && q.y != null).concat(H);
+      const P = inPane(sp, () => selected.points.map(px)).map(lift).filter((q) => q.x != null && q.y != null).concat(H);
       const x1 = host.left + Math.min(...P.map((q) => q.x)) - 12, x2 = host.left + Math.max(...P.map((q) => q.x)) + 12, y1 = host.top + Math.min(...P.map((q) => q.y)) - 12, y2 = host.top + Math.max(...P.map((q) => q.y)) + 12;
       if (x2 < box.left || x1 > box.right || y2 < box.top || y1 > box.bottom) return; // not under it
       const left = x1 - box.width >= host.left + 4 ? x1 - box.width : x2 + box.width <= host.right - 4 ? x2 : null;
