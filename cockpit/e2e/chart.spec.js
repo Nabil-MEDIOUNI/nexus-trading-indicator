@@ -121,7 +121,7 @@ test.describe("the chart", () => {
     const r2 = await check();
     expect(r2.n).toBe(r.n + 2);
     expect(r2.later).toBe(0);
-    await expect(page.locator("#rpTime")).toContainText("Replay");
+    await expect(page.locator("#rpTime")).toContainText("2026");
     await page.locator("#rpExit").click();
     await expect(page.locator("#cvReplayBar")).toBeHidden();
     expect(await page.evaluate(() => ChartView.chart.bars.length)).toBe(total);

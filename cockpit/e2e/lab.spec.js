@@ -827,6 +827,35 @@ test.describe("the Lab", () => {
     await expect(page.locator("#labPropose")).toHaveText("Ask Claude again");
   });
 
+  test("the replay steps back one candle as it steps forward, by its button and by Shift+Left", async ({ page, app }) => {
+    // 2026-10-06: "i need a way to go back in time for the replay like the way i move forward with the button i want back button"
+    seed(app, 1);
+    await openLab(page);
+    const entry = AT - 900000, m15 = 900000;
+    const now = () => page.evaluate(() => { const c = ChartView.chart; return { moment: c.replay.state().moment, last: c.bars[c.bars.length - 1].time }; });
+    expect((await now()).moment).toBe(entry);
+    await page.locator("#rpStep").click(); await page.locator("#rpStep").click();
+    await expect.poll(async () => (await now()).moment).toBe(entry + 2 * m15);
+    // back: one candle less on the chart, the moment one candle earlier
+    await page.locator("#rpBack").click();
+    await expect.poll(now).toEqual({ moment: entry + m15, last: entry });
+    // and on before the entry, as far as the trader likes: what led in
+    await page.locator("#rpBack").click(); await page.locator("#rpBack").click();
+    await expect.poll(now).toEqual({ moment: entry - m15, last: entry - 2 * m15 });
+    await expect(page.locator("#rpTime")).toContainText("2026");
+    // by the keys: Shift+Left back, Shift+Right forward
+    await page.locator("#cvChart").hover();
+    await page.keyboard.press("Shift+ArrowLeft");
+    await expect.poll(async () => (await now()).moment).toBe(entry - 2 * m15);
+    await page.keyboard.press("Shift+ArrowRight");
+    await expect.poll(async () => (await now()).moment).toBe(entry - m15);
+    // while playing, back stops the play first
+    await page.locator("#rpPlay").click();
+    await page.locator("#rpBack").click();
+    await expect.poll(() => page.evaluate(() => ChartView.chart.replay.state().playing)).toBe(false);
+    await expect(page.locator("#rpBack")).toHaveAttribute("aria-label", "Back one candle (Shift+Left)");
+  });
+
   test("the trader's own trade has no lessons (its position is the trade), and the quick answers have what was right and what was wrong", async ({ page, app }) => {
     // 2026-10-05: "why the Quick answers are all related to losses? and if it's a manual trade why do i need lesson section?"
     const at = AT - 8 * 3600000, mine = { id: "mine|1|1", source: "mine", name: "", coin: "ALGO", tf: "15m", side: 1, entryTime: at, entry: 0.0968, stop: 0.0955, target: 0.099, grade: null, tags: [], dialog: [], submitted: false, submittedAt: null, entryChart: null, drawings: [], rules: null, createdAt: at, updatedAt: at, deletedAt: null };

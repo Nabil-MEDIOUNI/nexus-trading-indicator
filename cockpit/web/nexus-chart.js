@@ -509,6 +509,14 @@
         }
         if (rp.i >= rp.all.length - 1 && rp.noMore) self.replay.pause();
       },
+      // back(n): n candles earlier (the trader, 2026-10-06: "i want back button"). From a moment inside a candle: first to that
+      // candle's open. The play stops; the chart is drawn as at that earlier moment (as Go to does).
+      back(n = 1) {
+        if (!rp.on || rp.moment == null) return false;
+        self.replay.pause();
+        const ms = TF_MS[state.tf], open = rp.partial ? rp.partial.time : rp.moment, first = rp.all.length > 1 ? rp.all[1].time + ms : rp.moment;
+        return self.replay.startAt(Math.max(first, open - (rp.partial ? n - 1 : n) * ms));
+      },
       play(perSecond = 1) { if (!rp.on) return; self.replay.pause(); rp.speed = perSecond; rp.timer = setInterval(() => self.replay.step(1), Math.max(50, 1000 / perSecond)); if (opts.onReplay) opts.onReplay(self.replay.state()); },
       pause() { clearInterval(rp.timer); rp.timer = 0; if (opts.onReplay && rp.on) opts.onReplay(self.replay.state()); },
       stop() {

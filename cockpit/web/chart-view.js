@@ -497,6 +497,7 @@ const ChartView = (function () {
     });
     $("rpPlay").addEventListener("click", () => { const s = chartObj.replay.state(); if (s.playing) chartObj.replay.pause(); else chartObj.replay.play(+$("rpSpeed").value); });
     $("rpStep").addEventListener("click", () => chartObj.replay.step(1));
+    $("rpBack").addEventListener("click", () => chartObj.replay.back(1));
     $("rpSpeed").addEventListener("change", () => { if (chartObj.replay.state().playing) chartObj.replay.play(+$("rpSpeed").value); });
     $("rpExit").addEventListener("click", () => chartObj.replay.stop());
     // the Lab: the replay back to the trade's entry (the review, the position and the conversation stay)
@@ -505,6 +506,7 @@ const ChartView = (function () {
     document.addEventListener("keydown", (e) => {
       if (!chartObj || !chartObj.replay.on || !visible() || (e.target.closest && e.target.closest("input, select, textarea"))) return;
       if (e.shiftKey && e.key === "ArrowRight") { e.preventDefault(); chartObj.replay.step(1); }
+      else if (e.shiftKey && e.key === "ArrowLeft") { e.preventDefault(); chartObj.replay.back(1); }
       else if (e.key === "Escape" && !lab && !document.querySelector("dialog[open]")) chartObj.replay.stop();
     });
     function paint(s) {
@@ -517,7 +519,7 @@ const ChartView = (function () {
         $("rpPlay").innerHTML = s.playing ? '<svg viewBox="0 0 20 20" aria-hidden="true"><rect x="5" y="4" width="3.5" height="12" fill="currentColor"/><rect x="11.5" y="4" width="3.5" height="12" fill="currentColor"/></svg>' : '<svg viewBox="0 0 20 20" aria-hidden="true"><path d="M6 4l10 6-10 6z" fill="currentColor"/></svg>';
       }
       $("rpStep").disabled = !!s.atEnd;
-      $("rpTime").textContent = s.on && s.moment ? `Replay · ${berlin(s.moment)}` : "";
+      $("rpTime").textContent = s.on && s.moment ? berlin(s.moment) : "";
       // the table follows the replay moment (at most every half second while playing, and the last moment always)
       clearTimeout(tableLater);
       if (!s.on || Date.now() - lastTableT > 500) { lastTableT = Date.now(); paintTable(); } else tableLater = setTimeout(() => { lastTableT = Date.now(); paintTable(); }, 500);
