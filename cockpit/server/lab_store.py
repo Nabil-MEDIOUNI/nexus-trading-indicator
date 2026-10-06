@@ -288,8 +288,28 @@ def _check_dialog(dialog):
                     else {}
                 ),
                 **(
-                    {"checks": _plain(m["checks"], 12)}
+                    {"checks": _plain(m["checks"], 30)}
                     if isinstance(m.get("checks"), list)
+                    else {}
+                ),
+                # Claude's running list of what the review settled, what it calls open and its word that it is done (D72)
+                **(
+                    {"settled": _plain(m["settled"], 30)}
+                    if isinstance(m.get("settled"), list)
+                    else {}
+                ),
+                **(
+                    {
+                        "open": [
+                            _text(x, 120) for x in m["open"][:8] if isinstance(x, str)
+                        ]
+                    }
+                    if isinstance(m.get("open"), list)
+                    else {}
+                ),
+                **(
+                    {"done": _text(m["done"], 300)}
+                    if isinstance(m.get("done"), str) and m["done"]
                     else {}
                 ),
             }

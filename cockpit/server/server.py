@@ -421,16 +421,9 @@ def phrase(body):
             400, "bad_request", "Write a few words first (at most 4000 characters)."
         )
     trade = lab_call(lab_store.get, body.get("id"))
-    head = {k: trade.get(k) for k in ("coin", "tf", "side", "name", "grade")}
-    prompt = f"""A day trader is reviewing a trade in the Lab and wrote this quickly. Rewrite it clearly in the trader's own voice
-(first person), plain English, short sentences, no em dashes, at most 120 words; a question stays a question. Keep every point
-and its meaning; add nothing, no advice, no judgement; keep their trading terms (CHoCH, BOS, FVG, sweep, liquidity, killzone,
-HH, HL, LH, LL, S/R). Answer with the rewritten text only.
-
-THE TRADE (for the terms): {json.dumps(head)}
-
-THE TRADER'S TEXT
-{text.strip()}"""
+    prompt = lab_claude.phrase_prompt(
+        trade, text, story_=trade_story(trade), **claude_picture(trade)
+    )
     return {"text": ask_claude(prompt)}
 
 
@@ -670,6 +663,21 @@ def save_picture(trade_id, picture):
     return name
 
 
+def claude_picture(trade):
+    """What every question to Claude about a trade is given (D72): the candles around it, the line of moments, what the two
+    agreed with the setups' scripts, and the trader's other trades."""
+    return {
+        "around": trade_surroundings(trade),
+        "line": trade_surroundings(trade, lab_eyes.moments),
+        "ground": lab_store.ground(LAB_DIR),
+        "others": [
+            t
+            for t in lab_store.load(LAB_DIR)
+            if t["id"] != trade["id"] and not t.get("deletedAt")
+        ],
+    }
+
+
 def suggest(body, what):
     """Claude suggests three names for a trade's setup (D51), or three lines of why for its grade (D54), from the trade, the
     entry read, what the price did before the entry, the conversation and the names in use."""
@@ -687,7 +695,9 @@ def suggest(body, what):
             if t.get("name") and not t.get("deletedAt")
         }
     )
-    text = lab_claude.suggest_prompt(trade, what, trade_story(trade), names)
+    text = lab_claude.suggest_prompt(
+        trade, what, trade_story(trade), names, **claude_picture(trade)
+    )
     # a list marker at the start goes ("1. ", "2) ", "- "), a line's own digits stay ("1H FVG reclaim", "121.27 swept")
     lines = [
         re.sub(r"^\s*(?:[-*]|\d+[.)])\s+", "", x).strip().strip("*").strip()
@@ -730,10 +740,8 @@ def ask_about_trade(body):
             chart,
             first,
             trade_story(trade),
-            around=trade_surroundings(trade),
-            line=trade_surroundings(trade, lab_eyes.moments),
             picture=name,
-            ground=lab_store.ground(LAB_DIR),
+            **claude_picture(trade),
         ),
         look_in=EYES_DIR if name else None,
     )
@@ -744,7 +752,7 @@ def ask_about_trade(body):
         "text": got["text"] or reply,
         "at": int(time.time() * 1000),
     }
-    for k in ("quick", "replies", "actions", "checks"):
+    for k in ("quick", "replies", "actions", "checks", "settled", "open", "done"):
         if got[k]:
             answer[k] = got[k]
     return lab_call(lab_store.update, trade["id"], {"dialog": dialog + [answer]})
@@ -789,11 +797,7 @@ def draft_script(body):
             "Name the setup first: a script belongs to a setup's name.",
         )
     text = lab_claude.script_prompt(
-        trade,
-        around=trade_surroundings(trade),
-        line=trade_surroundings(trade, lab_eyes.moments),
-        ground=lab_store.ground(LAB_DIR),
-        story_=trade_story(trade),
+        trade, story_=trade_story(trade), **claude_picture(trade)
     )
     return {"draft": lab_claude.parse_script(ask_claude(text), int(trade["entryTime"]))}
 

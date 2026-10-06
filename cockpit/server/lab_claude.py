@@ -494,44 +494,234 @@ the stop against the leg's extreme and the target against the range in ATR(14) o
 Nexus table with or against the trade."""
 
 
-def suggest_prompt(trade, what, story_, names):
-    """The prompt for Claude's three names of a setup, or three lines of why for its grade (D54): precise, from the facts."""
+SAID = {
+    "must": "must",
+    "nice": "nice to have",
+    "valid": "still counts when",
+    "invalid": "does not count when",
+}
+
+
+def settled_of(trade):
+    """Claude's running list of what this review has settled (its newest answer that carries one), and what it called open."""
+    for m in reversed(trade.get("dialog") or []):
+        if m.get("from") == "claude" and m.get("settled"):
+            return m["settled"], m.get("open") or []
+    return [], []
+
+
+def asked(trade):
+    """Every question Claude asked in this review with the trader's answer to it: [(question, answer or None)]."""
+    import re
+
+    out, talk = [], trade.get("dialog") or []
+    for k, m in enumerate(talk):
+        if m.get("from") != "claude":
+            continue
+        found = re.findall(r"[^.?!\n]*\?", m.get("text") or "")
+        if found:
+            nxt = next((x for x in talk[k + 1 :] if x.get("from") == "trader"), None)
+            out.append(
+                (
+                    found[-1].strip(),
+                    (nxt.get("text") or "").strip()[:300] if nxt else None,
+                )
+            )
+    return out
+
+
+def _reviewed(t):
+    return bool(t.get("grade") or (t.get("name") or "").strip() or t.get("dialog"))
+
+
+def others_text(trade, others):
+    """The trader's other reviewed trades for the prompt, the most alike first (the same setup's name, then side, coin and
+    timeframe), each with what its review taught: the grade and the why, the result, the quick answers, what was settled there
+    and which steps of the script it kept and broke. A trade can look like another and not be the same: Claude says which one
+    it resembles and what differs."""
+    import lab_eyes
+
+    low = lambda x: (x or "").strip().lower()  # noqa: E731
+
+    def alike(t):
+        return (
+            4
+            * (
+                bool(low(t.get("name")))
+                and low(t.get("name")) == low(trade.get("name"))
+            )
+            + (t.get("side") == trade.get("side"))
+            + (t.get("coin") == trade.get("coin"))
+            + (t.get("tf") == trade.get("tf"))
+        )
+
+    rows = []
+    for t in sorted(
+        (t for t in others or [] if _reviewed(t) and not t.get("deletedAt")),
+        key=lambda t: (-alike(t), -(t.get("entryTime") or 0)),
+    )[:12]:
+        res = t.get("result") or ((t.get("rules") or {}).get("outcome")) or {}
+        how = (
+            f"{'target' if res.get('exit') == 'target' else 'stop'} hit {res['R']:+.1f}R"
+            if res.get("exit") in ("target", "stop")
+            and isinstance(res.get("R"), (int, float))
+            else "no result yet"
+        )
+        settled, _ = settled_of(t)
+        checks = next(
+            (
+                m["checks"]
+                for m in reversed(t.get("dialog") or [])
+                if m.get("from") == "claude" and m.get("checks")
+            ),
+            [],
+        )
+        bits = [
+            f"- {t['coin']} {'buy' if t.get('side') == 1 else 'sell'} {t.get('tf')}, {lab_eyes.berlin(t['entryTime'])}, "
+            + (
+                f'"{t["name"].strip()}"'
+                if (t.get("name") or "").strip()
+                else "no name yet"
+            )
+            + f", graded {t.get('grade') or 'not yet'}, {how}."
+        ]
+        if (t.get("gradeWhy") or "").strip():
+            bits.append(f"Why: {t['gradeWhy'].strip()[:300]}")
+        if t.get("tags"):
+            bits.append("Quick answers: " + ", ".join(t["tags"][:8]) + ".")
+        if settled:
+            bits.append(
+                "Settled there: " + "; ".join(x["text"] for x in settled[:12]) + "."
+            )
+        for word, key in (("Kept", "yes"), ("Broken", "no")):
+            got = [c["rule"] for c in checks if c.get("ok") == key]
+            if got:
+                bits.append(f"{word} there: " + "; ".join(got[:8]) + ".")
+        rows.append(" ".join(bits))
+    return "\n".join(rows) or "(no other reviewed trade yet)"
+
+
+def picture_text(
+    trade, around=None, line=None, ground=None, others=None, story_=None, chart_now=None
+):
+    """Everything Claude is given about a trade, the same for every button that asks it (the talk, the names, the why, the
+    draft of the script, the phrasing; D72): the trade, what the two agreed and the setup's script, the other reviewed trades,
+    what happened, the candles around it, the entry read, the chart at the entry and now, and the whole conversation with what
+    it settled and what was already asked."""
     dump = lambda x: json.dumps(x, separators=(",", ":"))  # noqa: E731
-    talk = (
+    now = compact_chart(chart_now)
+    at_entry = compact_chart(trade.get("entryChart"))
+    talk = (trade.get("dialog") or [])[-80:]
+    history = (
+        "\n".join(f"{m['from'].upper()}: {(m.get('text') or '')[:1500]}" for m in talk)
+        or "(none yet)"
+    )
+    settled, still = settled_of(trade)
+    was = (
+        "\n".join(f"- [{SAID.get(x.get('kind'), 'must')}] {x['text']}" for x in settled)
+        or "(nothing yet)"
+    )
+    qa = (
         "\n".join(
-            f"{m['from'].upper()}: {m['text']}"
-            for m in (trade.get("dialog") or [])[-8:]
+            f"- Q: {q}\n  A: {a if a else '(not answered yet)'}"
+            for q, a in asked(trade)
         )
         or "(none yet)"
     )
+    return f"""{_agreed(trade, ground)}
+
+THE TRADE
+{dump(_head(trade))}
+
+THE TRADER'S OTHER REVIEWED TRADES (the most alike first; what was settled for the same setup's name holds for this trade too)
+{others_text(trade, others)}
+
+WHAT HAPPENED, AS THE TRADER SEES IT LISTED BESIDE THE CHART (a line of moments they click to move the replay, each read from
+the market map and the candles and only from when it was known; speak of these moments by their clock times, and tell the
+story of the trade along this line)
+{moments_text(line)}
+
+AROUND THE TRADE (worked out from the candles, exact; every clock time is Berlin time: the sessions with their highs and lows,
+every name each price carries, what each timeframe last did at those levels, the EMA channel and the RSI of each timeframe at
+the entry, and how the trade went after its entry. The part after the entry is hindsight: use it to teach, never to judge the
+entry.)
+{dump(around) if around else "(no candles)"}
+
+THE ENTRY READ (where the entry, the stop and the target sit against the chart at the entry)
+{dump(entry_read(trade, trade.get("entryChart")))}
+
+{STORY_NOTE}
+{dump(story_) if story_ else "(no candles)"}
+
+THE CHART AT THE ENTRY (Nexus and the other indicators as data: structure, levels, FVGs with whether each was still forming,
+liquidity, S/R, EMA, RSI, volume, the trader's drawings; times here are UTC; nothing after the entry)
+{dump(at_entry) if at_entry else "(not stored yet)"}
+
+THE CHART NOW (the trader's replay moment and drawings as data, when different from the entry; times UTC. A drawing marked
+"by": "claude" is one you offered and the trader put on the chart: if it stands somewhere else than you said, the trader moved
+it to correct you)
+{dump(now) if now and (not at_entry or now.get("moment") != at_entry.get("moment") or now.get("drawings") != at_entry.get("drawings")) else "(the same as at the entry)"}
+
+THE CONVERSATION SO FAR, WHOLE (as the trader left it: messages they deleted or edited are gone or changed)
+{history}
+
+SETTLED IN THIS REVIEW SO FAR (your own list from your last answer)
+{was}
+STILL OPEN, AS YOU SAID LAST: {"; ".join(still) or "(nothing listed)"}
+
+QUESTIONS YOU ALREADY ASKED IN THIS REVIEW, WITH THE ANSWERS
+{qa}"""
+
+
+def suggest_prompt(
+    trade, what, story_, names, around=None, line=None, ground=None, others=None
+):
+    """The prompt for Claude's three names of a setup, or three lines of why for its grade (D54): precise, from the facts, and
+    from the same picture the conversation has (D72)."""
+    dump = lambda x: json.dumps(x, separators=(",", ":"))  # noqa: E731
     grade = trade.get("grade")
     if what == "names":
         ask = """Suggest three short names (two to six words, plain English, no em dashes) for this trade's setup, so each kind of
 setup can be found, graded and tested as its own strategy. Name what actually happened, from the facts below: the level and its
 timeframe and what the price did there just before the entry (swept, closed through, retested), the trigger, the killzone, and
-the timeframes it trades with. Reuse a name already in use only when the setup is the same kind. Answer with the three names
-only, one per line, no numbering."""
+the timeframes it trades with. Use the words the trader used in the conversation. Reuse a name already in use (the other
+trades' names too) only when the setup is the same kind; when it looks alike but differs, the name says the difference. Answer
+with the three names only, one per line, no numbering."""
     else:
         ask = f"""The trader graded this trade {grade}. Suggest three different one-line reasons (at most 20 words each)
 why it is {grade}, in the plain words a trader would write in a journal, no em dashes. Each is built on the facts below: what the level did
 just before the entry, the trigger, where the stop sits (beyond the leg's extreme or inside it) and where the target sits (at
 which level, inside or beyond the range, what is in the way), and the timeframes with or against it. Name the levels by their
 names. At most one price or number in a line, and no ATR figures: say "tight", "just inside the high" or "with room" for them.
-A Skip names what breaks the setup. Use what the trader already said where it fits. Answer with the three lines only, one per line, no numbering."""
-    return f"""A day trader reviews trades in the Nexus Cockpit's Playbook to find what makes an A+ or A setup. Be precise and
+A Skip names what breaks the setup. Use what the trader already said and what the review settled where it fits. Answer with the three lines only, one per line, no numbering."""
+    return f"""A day trader reviews trades in the Nexus Cockpit's Review to find what makes an A+ or A setup. Be precise and
 objective: every word must be true of this chart.
-
-{RULES}
 
 {ask}
 
 NAMES IN USE: {dump(names)}
-THE TRADE: {dump(_head(trade))}
-THE ENTRY READ (where the entry, the stop and the target sit against the chart at the entry): {dump(entry_read(trade, trade.get("entryChart")))}
-{STORY_NOTE}
-{dump(story_) if story_ else "(no candles)"}
-THE CONVERSATION:
-{talk}"""
+
+{picture_text(trade, around, line, ground, others, story_)}
+
+HOW THE RULES' SETUPS ARE FOUND (only for a setup the rules found)
+{RULES}"""
+
+
+def phrase_prompt(
+    trade, text, around=None, line=None, ground=None, others=None, story_=None
+):
+    """The prompt for phrasing what the trader wrote quickly: their own points in clear words, with the chart and the
+    conversation at hand so every name of a level and every clock time is the right one (D72)."""
+    return f"""A day trader is reviewing a trade in the Nexus Cockpit's Review and wrote this quickly. Rewrite it clearly in the
+trader's own voice (first person), plain English, short sentences, no em dashes, at most 120 words; a question stays a question.
+Keep every point and its meaning; add nothing, no advice, no judgement; keep their trading terms (CHoCH, BOS, FVG, sweep,
+liquidity, killzone, HH, HL, LH, LL, S/R). Use what is below only to get the names of levels, the timeframes and the clock
+times right where the trader meant them: never to add a point they did not make. Answer with the rewritten text only.
+
+{picture_text(trade, around, line, ground, others, story_)}
+
+THE TRADER'S TEXT
+{text.strip()}"""
 
 
 VOICE = """HOW TO ANSWER
@@ -543,21 +733,43 @@ You are at the chart with the trader. They know this trade: never describe it ba
 - When the chart agrees with the trader, say so in a few words and build on it. When it does not, say once what you see and
   where, by name and time.
 - End with ONE thing: the question that moves this review on, or one thing to try. Never both, never a list of questions.
+  When you are done (below), end with neither.
 
-After the answer, on lines of their own, offer up to three things the trader can click, only ones that help right now:
+After the answer, on lines of their own, offer up to three things the trader can click, only ones that help right now and
+none you offered before:
 DO: show | <label> | <price> | <Berlin HH:MM, or empty>      marks that level (from that moment) on the chart
 DO: goto | <Berlin HH:MM> | <label>                            moves the replay to that moment
 DO: try | <stop price> | <target price, or empty> | <label>    draws that position beside the trader's, to compare how it did
 DO: why | <one line in the trader's own words, to use as the why of the grade>
 DO: name | <a name for this setup>
 DO: remember | <one sentence you two now agree on, in the trader's words, true for every later trade>
-The setup's script is how the system will later find such trades by itself. When the trader tells you what the system
-should look for, how the setup may differ and still count, or when it does not count, offer it as a line of the script, in
-the trader's words, never with a price (only when the setup has a name):
-DO: rule | <a step the setup must have>
-DO: nice | <a step that makes it better but that it can do without>
-DO: valid | <a case where the setup still counts, for example another bias on a higher timeframe>
-DO: invalid | <what makes it not this setup>
+DO: box | <label> | <top price> | <bottom price> | <from Berlin HH:MM> | <to HH:MM, or empty>     draws that zone on the chart
+DO: leg | <label> | <from HH:MM> | <price> | <to HH:MM> | <price>     draws that leg (a line between two points) on the chart
+Draw what you mean when words are not enough (the leg you read the 0.5 from, the zone you call the entry): the trader moves it
+where it belongs, and you see where it stands in THE CHART NOW. A moved drawing is a correction: take it, and say in a few
+words what you now read differently.
+
+THE SCRIPT IS THE GOAL. This review ends in the setup's script: what a program needs to find such a trade by itself. It needs
+eight things: the level and how it is taken; the trigger; the entry; the stop; the target; the time window; what cancels the
+order before it fills; which higher timeframe states still count.
+- Read THE CONVERSATION and the questions you already asked first. Never ask again what was answered, in any wording. When a
+  newer answer changes an older one, the newer one holds: say so in a few words, do not ask.
+- What was settled for this setup's name on another trade (above) holds here: do not ask it again. Ask only where this trade
+  differs from it. When this trade looks like another one of the trader's, say which, and the one thing that is different.
+- Ask only what is still open and cannot be read from the chart, the hardest edge case first, with your own assumption in it
+  ("I assume a 5m close beyond the level kills it, right?") so one word answers it.
+- When none of the eight is open, stop asking. Say in one sentence that you have what the script needs and what to do next
+  (take the settled lines into the script, grade the trade). No question then, and no REPLY line.
+After the answer, on lines of their own, your running list. The WHOLE list every time: everything this review has settled so
+far, each point once, in the order it happens on the chart, in its final wording, merged with your list from before (above).
+A changed answer replaces its old line. Never a price, never this day's date:
+SETTLED: must | <a step the setup must have>
+SETTLED: nice | <a step that makes it better but that it can do without>
+SETTLED: valid | <a case where the setup still counts, for example another bias on a higher timeframe>
+SETTLED: invalid | <what makes it not this setup, or cancels the order>
+OPEN: <one of the eight that is still open, in three to six words>      one line each; none when nothing is open
+DONE: <one sentence: what the script now holds>      only when nothing is open
+When you are done, offer what this trade teaches for every later trade (a mistake too) as DO: remember, at most two.
 If this setup has a script (below), check this trade against each of its steps, one line each, nothing else on the line,
 with the Berlin time where the step happened on this trade when there is one:
 CHECK: yes | <the rule> | <HH:MM or empty>      or      CHECK: no | <the rule> |      or      CHECK: unsure | <the rule> |
@@ -615,57 +827,28 @@ DOES NOT COUNT WHEN
 CONCEPTS = "session level, previous period level, liquidity, structure, FVG, S/R, EMA, RSI, the trader's fib, time of day, risk"
 
 
-def script_prompt(trade, around=None, line=None, ground=None, story_=None):
+def script_prompt(trade, around=None, line=None, ground=None, story_=None, others=None):
     """The prompt for the draft of a setup's script (D69): from this trade's review, the steps that make the setup, so that
-    the system can later find such a trade by itself."""
-    dump = lambda x: json.dumps(x, separators=(",", ":"))  # noqa: E731
-    history = (
-        "\n".join(
-            f"{m['from'].upper()}: {m['text']}"
-            for m in (trade.get("dialog") or [])[-24:]
-        )
-        or "(none yet)"
-    )
+    the system can later find such a trade by itself. The same picture as the conversation (D72)."""
     return f"""You and a day trader review trades in the Nexus Cockpit to define the trader's setups. WRITE THE SCRIPT of this
 trade's setup: the steps that make it, in the order they happen, in the trader's own words, exact enough that a program could
-later look for the same thing on a chart. Work from what the trader said and wrote; where they said nothing, from what the
-candles show. A step is one thing that happens on the chart or one decision (the level taken, the turn, the way back, the
-entry, the stop, the target), with its timeframe when that matters. Never a price, never this day's date: the script must
-hold for the next trade of this kind.
+later look for the same thing on a chart. Work from what the trader said and what the review settled (below: start from that
+list, it is what you two agreed); where they said nothing, from what the candles show. A step is one thing that happens on
+the chart or one decision (the level taken, the turn, the way back, the entry, the stop, the target), with its timeframe when
+that matters. Never a price, never this day's date: the script must hold for the next trade of this kind.
 
 Answer with these lines only, nothing before or after:
 STEP: must | <the step, one plain sentence> | <Berlin HH:MM where it happened on this trade, or empty> | <what it rests on, one of: {CONCEPTS}>
 STEP: nice | <a step that makes the setup better but that it can do without> | <HH:MM or empty> | <what it rests on>
 VALID: <a case where the setup still counts, for example another bias on a higher timeframe, and why>
 INVALID: <what makes it not this setup, or not worth taking>
-ASK: <the one question to the trader whose answer would sharpen the script most>
+ASK: <the one question to the trader whose answer would sharpen the script most, and that was not asked in the conversation>
 Four to eight steps, each at most 18 words. One condition a line: up to four VALID and four INVALID lines, each at most 20
 words, never several conditions joined with "or". Mark as must only what this trader treats as needed. Keep the lines of the script as it stands (below)
-unless the review contradicts them; do not repeat a line that is already there in other words. No em dashes.
+unless the review contradicts them; do not repeat a line that is already there in other words. No ASK line when the review
+left nothing open. No em dashes.
 
-THE TRADE
-{dump(_head(trade))}
-Its name: {(trade.get("name") or "").strip()}
-The trader's why for the grade: {trade.get("gradeWhy") or "(none)"}
-Quick answers: {", ".join(trade.get("tags") or []) or "(none)"}
-
-{script_text(trade.get("name"), ground)}
-
-WHAT HAPPENED (Berlin time)
-{moments_text(line)}
-
-AROUND THE TRADE (worked out from the candles: the sessions, every name each price carries, what each timeframe did at those
-levels, how the trade went)
-{dump(around) if around else "(no candles)"}
-
-THE CHART AT THE ENTRY (every Nexus concept on it: structure, levels, FVG, liquidity, S/R, EMA, RSI, the trader's drawings)
-{dump(compact_chart(trade.get("entryChart")))}
-
-{STORY_NOTE}
-{dump(story_) if story_ else "(no candles)"}
-
-THE REVIEW SO FAR
-{history}"""
+{picture_text(trade, around, line, ground, others, story_)}"""
 
 
 def parse_script(text, entry_ms):
@@ -712,23 +895,12 @@ def prompt(
     picture=None,
     ground=None,
     line=None,
+    others=None,
 ):
     """The prompt for one answer (D63). around: lab_eyes.surroundings, the sessions, the names of every level, each timeframe
     and how the trade went, in Berlin time. picture: the file name of the chart as the trader sees it now, which Claude looks
     at. ground: what the two agreed and the rules of the trade's setup. first: the first answer of this conversation. line:
-    lab_eyes.moments, the line of moments the page shows beside the chart (D68)."""
-    head = _head(trade)
-    read = entry_read(trade, trade.get("entryChart"))
-    history = (
-        "\n".join(
-            f"{m['from'].upper()}: {m['text']}"
-            for m in (trade.get("dialog") or [])[-16:]
-        )
-        or "(none yet)"
-    )
-    now = compact_chart(chart_now)
-    at_entry = compact_chart(trade.get("entryChart"))
-    dump = lambda x: json.dumps(x, separators=(",", ":"))  # noqa: E731
+    lab_eyes.moments, the line of moments the page shows beside the chart (D68). others: the trader's other trades (D72)."""
     eyes = (
         f"""THE CHART AS THE TRADER SEES IT NOW is the picture {picture} in this folder. Look at it first, with the Read tool: the
 candles, the Nexus session boxes and levels, the trader's own lines and the position. What you see there is what the trader is
@@ -744,40 +916,14 @@ this trade and what is weakest. Then ask the one question that matters most."""
     )
     return f"""You are the trading partner of a day trader in the Nexus Cockpit's Review. Together you go through trades one at a
 time to find what makes an A+ or A setup, and you learn how this trader sees the chart so the two of you share one language.
+Take your time: read everything below before you answer.
 
 {eyes}
 
-{_agreed(trade, ground)}
-
-THE TRADE
-{dump(head)}
-
-AROUND THE TRADE (worked out from the candles, exact; every clock time is Berlin time: the sessions with their highs and lows,
-every name each price carries, what each timeframe last did at those levels, and how the trade went after its entry. The part
-after the entry is hindsight: use it to teach, never to judge the entry.)
-{dump(around) if around else "(no candles)"}
-
-WHAT HAPPENED, AS THE TRADER SEES IT LISTED BESIDE THE CHART (a line of moments they click to move the replay; speak of
-these moments by their clock times, and when you tell the story of the trade, tell it along this line)
-{moments_text(line)}
-
-THE ENTRY READ (where the entry, the stop and the target sit against the chart at the entry)
-{dump(read)}
-
-{STORY_NOTE}
-{dump(story_) if story_ else "(no candles)"}
-
-THE CHART AT THE ENTRY (Nexus and the other indicators as data; times here are UTC; nothing after the entry)
-{dump(at_entry) if at_entry else "(not stored yet)"}
-
-THE CHART NOW (the trader's replay moment and drawings as data, when different from the entry; times UTC)
-{dump(now) if now and (not at_entry or now.get("moment") != at_entry.get("moment") or now.get("drawings") != at_entry.get("drawings")) else "(the same as at the entry)"}
+{picture_text(trade, around, line, ground, others, story_, chart_now)}
 
 HOW THE RULES' SETUPS ARE FOUND (for a setup the rules found; the trader's own trades follow the trader's rules above)
 {RULES}
-
-THE CONVERSATION SO FAR (as the trader left it: messages they deleted or edited are gone or changed)
-{history}
 
 {VOICE}
 
@@ -798,6 +944,7 @@ def parse_reply(text, entry_ms):
     import lab_eyes
 
     words, actions, checks, quick, replies = [], [], [], [], []
+    settled, still, done = [], [], ""
     for raw in (text or "").splitlines():
         line = raw.strip().strip("*").strip()
         low = line.lower()
@@ -813,6 +960,15 @@ def parse_reply(text, entry_ms):
                 for x in line.split(":", 1)[1].split(";")
                 if x.strip(" .*")
             ][:4]
+        elif low.startswith("settled:"):
+            parts = [x.strip() for x in line.split(":", 1)[1].split("|", 1)]
+            if len(parts) == 2 and parts[0].lower() in SAID and parts[1]:
+                settled.append({"kind": parts[0].lower(), "text": parts[1][:400]})
+        elif low.startswith("open:"):
+            if line.split(":", 1)[1].strip(" .*"):
+                still.append(line.split(":", 1)[1].strip(" .*")[:120])
+        elif low.startswith("done:"):
+            done = line.split(":", 1)[1].strip()[:300]
         elif low.startswith("check:"):
             parts = [x.strip() for x in line.split(":", 1)[1].split("|")]
             if (
@@ -827,7 +983,7 @@ def parse_reply(text, entry_ms):
                 checks.append(check)
         elif low.startswith("do:"):
             parts = [x.strip() for x in line.split(":", 1)[1].split("|")]
-            kind, a = parts[0].lower(), parts[1:] + ["", "", ""]
+            kind, a = parts[0].lower(), parts[1:] + ["", "", "", "", ""]
             if kind == "show":
                 price, at = _price(a[1]), lab_eyes.moment_of(a[2], entry_ms)
                 if a[0] and (price is not None or at is not None):
@@ -851,6 +1007,42 @@ def parse_reply(text, entry_ms):
                             "target": _price(a[1]),
                         }
                     )
+            elif kind == "box":
+                top, bottom, t1 = (
+                    _price(a[1]),
+                    _price(a[2]),
+                    lab_eyes.moment_of(a[3], entry_ms),
+                )
+                if a[0] and top is not None and bottom is not None and t1 is not None:
+                    actions.append(
+                        {
+                            "do": "box",
+                            "label": a[0][:80],
+                            "top": max(top, bottom),
+                            "bottom": min(top, bottom),
+                            "time": t1,
+                            "until": lab_eyes.moment_of(
+                                a[4] if len(a) > 4 else "", entry_ms
+                            ),
+                        }
+                    )
+            elif kind == "leg":
+                t1, p1 = lab_eyes.moment_of(a[1], entry_ms), _price(a[2])
+                t2, p2 = (
+                    lab_eyes.moment_of(a[3] if len(a) > 3 else "", entry_ms),
+                    _price(a[4] if len(a) > 4 else ""),
+                )
+                if a[0] and None not in (t1, p1, t2, p2):
+                    actions.append(
+                        {
+                            "do": "leg",
+                            "label": a[0][:80],
+                            "time": t1,
+                            "price": p1,
+                            "until": t2,
+                            "price2": p2,
+                        }
+                    )
             elif (
                 kind in ("why", "name", "remember", "rule", "nice", "valid", "invalid")
                 and a[0]
@@ -864,6 +1056,10 @@ def parse_reply(text, entry_ms):
         "replies": [x[:200] for x in replies],
         "actions": actions[:6],
         "checks": checks[:30],
+        # Claude's running list of what the review settled, what it still calls open, and its word that it is done (D72)
+        "settled": settled[:30],
+        "open": still[:8],
+        "done": done,
     }
 
 

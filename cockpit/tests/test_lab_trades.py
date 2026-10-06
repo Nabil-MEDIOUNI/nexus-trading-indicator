@@ -211,6 +211,12 @@ print("DO: dance | nothing")
 print("CHECK: yes | Entry at the 0.5 of the 5m leg")
 print("CHECK: no | Stop beyond the sweep")
 print("Quick answers: stop inside liquidity; 1H against")
+print("SETTLED: must | London takes the Asia high, a touch is enough")
+print("SETTLED: invalid | Price trades beyond the sweep before the fill")
+print("SETTLED: dance | not a line")
+print("OPEN: the target")
+print("others seen" if "ETH buy" in prompt else "no other trade")
+print("DONE: I have what the script needs." if "that is all" in prompt else "not done")
 """
 
 
@@ -285,6 +291,24 @@ class Conversation(base.ServerCase):
             ],
         )
         self.assertIn("nothing agreed", reply)
+        # Claude's running list of what is settled, what is still open, and whether it is done (D72): kept with the answer
+        self.assertEqual(
+            d[1]["settled"],
+            [
+                {
+                    "kind": "must",
+                    "text": "London takes the Asia high, a touch is enough",
+                },
+                {
+                    "kind": "invalid",
+                    "text": "Price trades beyond the sweep before the fill",
+                },
+            ],
+        )
+        self.assertEqual(d[1]["open"], ["the target"])
+        self.assertNotIn("done", d[1])
+        self.assertNotIn("SETTLED:", reply)
+        self.assertNotIn("OPEN:", reply)
         self.assertIn("no picture", reply)
         # the trader edits their message: Claude reads the edited conversation
         d[0] = dict(d[0], text="the sweep took the Asia low", edited=True)
@@ -550,6 +574,28 @@ class Conversation(base.ServerCase):
             },
         )
         self.assertEqual(got["checks"][1], {"ok": "no", "rule": "Another"})
+
+    def test_claude_says_when_it_is_done_and_sees_the_other_trades(self):
+        other = self.api.call(
+            "POST",
+            "/api/lab/trades",
+            dict(MINE, coin="ETH", entryTime=MINE["entryTime"] + 86400000),
+        )[1]["trade"]
+        self.api.call(
+            "POST",
+            "/api/lab/trades/update",
+            {"id": other["id"], "changes": {"name": "London Asia sweep", "grade": "A"}},
+        )
+        d = self.ask(message="that is all")[1]["trade"]["dialog"]
+        self.assertEqual(d[1]["done"], "I have what the script needs.")
+        self.assertIn("others seen", d[1]["text"])
+        self.assertNotIn("DONE:", d[1]["text"])
+        # a trade in the bin teaches nothing
+        self.api.call("DELETE", "/api/lab/trades?id=" + other["id"])
+        self.assertIn(
+            "no other trade",
+            self.ask(message="and now")[1]["trade"]["dialog"][-1]["text"],
+        )
 
     def test_phrasing_works_on_any_text_of_a_trade_and_saves_nothing(self):
         before = self.api.call("GET", "/api/lab/trades")[1]["trades"]
@@ -950,7 +996,7 @@ class Voice(unittest.TestCase):
         self.assertIn(
             "09:25  Price touched the Asia high to the tick and turned down", with_line
         )
-        self.assertIn("tell it along this line", with_line)
+        self.assertIn("along this line", with_line)
 
     def test_claudes_words_and_what_it_offers_to_do_are_told_apart(self):
         import lab_claude
@@ -1002,7 +1048,251 @@ class Voice(unittest.TestCase):
                 "replies": [],
                 "actions": [],
                 "checks": [],
+                "settled": [],
+                "open": [],
+                "done": "",
             },
+        )
+
+
+class Memory(unittest.TestCase):
+    """2026-10-06. The trader's review of their SOL trade ran to 37 messages: Claude asked which low sets the 0 of the leg
+    twice, whether the order stays when the 5m flips back three times, and offered the same script line in five wordings. It
+    read only the last 16 messages, kept no list of what was settled, and had to end every answer with a question. And the
+    names, the why, the draft and the phrasing each saw less than the conversation did (D72)."""
+
+    def setUp(self):
+        import lab_claude
+
+        self.C = lab_claude
+        talk = [
+            {
+                "id": "t0",
+                "from": "trader",
+                "text": "London swept the Asia high, then a 5m CHoCH.",
+            },
+            {
+                "id": "c0",
+                "from": "claude",
+                "text": "Agreed. Which low sets the 0 of the leg: the change of character candle, or the lowest low?",
+            },
+            {
+                "id": "t1",
+                "from": "trader",
+                "text": "The low of the change of character candle",
+            },
+        ]
+        for k in range(20):  # twenty more exchanges: the first ones are far behind
+            talk.append(
+                {
+                    "id": f"c{k + 1}",
+                    "from": "claude",
+                    "text": f"Noted {k}. Does point {k} hold on every coin?",
+                }
+            )
+            talk.append(
+                {"id": f"t{k + 2}", "from": "trader", "text": f"Yes for point {k}"}
+            )
+        talk[-2]["settled"] = [
+            {
+                "kind": "must",
+                "text": "The fib 0 is the low of the change of character candle",
+            },
+            {"kind": "valid", "text": "Against the higher timeframes"},
+        ]
+        talk[-2]["open"] = ["the target"]
+        self.trade = dict(
+            MINE,
+            id="mine|1|1",
+            source="mine",
+            name="London Asia sweep",
+            grade="A",
+            gradeWhy="Swept and turned",
+            tags=["Clean CHoCH"],
+            dialog=talk,
+            entryChart=None,
+            drawings=[],
+        )
+        self.ctx = {
+            "around": {"sessions": [{"name": "Asia", "highAt": "05:40"}]},
+            "line": [
+                {
+                    "t": 1,
+                    "clock": "09:25",
+                    "part": "before",
+                    "kind": "level",
+                    "text": "Price touched the Asia high to the tick and turned down",
+                }
+            ],
+            "ground": [
+                {"text": "A touch counts as a sweep", "setup": ""},
+                {"text": "Entry at the 0.5 of the leg", "setup": "London Asia sweep"},
+            ],
+            "others": [
+                dict(
+                    MINE,
+                    id="mine|2|2",
+                    source="mine",
+                    coin="ETH",
+                    side=1,
+                    name="London Asia sweep",
+                    grade="A+",
+                    gradeWhy="Took the Asia low and turned",
+                    tags=["Clean CHoCH"],
+                    result={"exit": "stop", "R": -1.0},
+                    dialog=[
+                        {
+                            "id": "x",
+                            "from": "claude",
+                            "text": "ok",
+                            "settled": [{"kind": "must", "text": "Entry on the 1m"}],
+                            "checks": [
+                                {"ok": "no", "rule": "Entry at the 0.5 of the leg"}
+                            ],
+                        }
+                    ],
+                ),
+                dict(
+                    MINE,
+                    id="mine|3|3",
+                    source="mine",
+                    coin="BTC",
+                    side=-1,
+                    name="NY reversal",
+                    grade="Skip",
+                    gradeWhy="",
+                    tags=[],
+                    dialog=[],
+                ),
+                dict(
+                    MINE,
+                    id="mine|4|4",
+                    source="mine",
+                    coin="XRP",
+                    side=1,
+                    name="",
+                    grade=None,
+                    gradeWhy="",
+                    tags=[],
+                    dialog=[],
+                ),  # not reviewed: says nothing
+            ],
+        }
+
+    def has_the_picture(self, p):
+        self.assertIn(
+            "09:25  Price touched the Asia high to the tick and turned down", p
+        )  # what happened
+        self.assertIn('"highAt":"05:40"', p)  # around the trade
+        self.assertIn("1. [must] Entry at the 0.5 of the leg", p)  # the script
+        self.assertIn("- A touch counts as a sweep", p)  # what the two agreed
+        self.assertIn(
+            "TRADER: London swept the Asia high, then a 5m CHoCH.", p
+        )  # the whole conversation, from its first word
+        self.assertIn("TRADER: Yes for point 19", p)
+        self.assertIn(
+            "- [must] The fib 0 is the low of the change of character candle", p
+        )  # what is settled
+        self.assertIn("ETH buy", p)  # the other trades
+
+    def test_the_conversation_is_read_whole_with_what_is_settled_and_what_was_asked(
+        self,
+    ):
+        p = self.C.prompt(self.trade, None, False, None, **self.ctx)
+        self.has_the_picture(p)
+        self.assertIn(
+            "Q: Which low sets the 0 of the leg: the change of character candle, or the lowest low?\n  A: The low of the change of character candle",
+            p,
+        )
+        self.assertIn("- [still counts when] Against the higher timeframes", p)
+        self.assertIn("STILL OPEN, AS YOU SAID LAST: the target", p)
+        for word in (
+            "SETTLED: must |",
+            "OPEN:",
+            "DONE:",
+            "Never ask again",
+            "DO: box |",
+            "DO: leg |",
+        ):
+            self.assertIn(word, p)
+        self.assertNotIn(
+            "DO: rule |", p
+        )  # a script line is offered once, in the settled list, not with every answer
+
+    def test_every_claude_button_has_the_same_picture(self):
+        self.has_the_picture(
+            self.C.suggest_prompt(
+                self.trade, "names", None, ["London Asia sweep"], **self.ctx
+            )
+        )
+        self.has_the_picture(
+            self.C.suggest_prompt(self.trade, "why", None, [], **self.ctx)
+        )
+        self.has_the_picture(self.C.script_prompt(self.trade, story_=None, **self.ctx))
+        p = self.C.phrase_prompt(
+            self.trade, "london swept asia hi then choch", **self.ctx
+        )
+        self.has_the_picture(p)
+        self.assertIn("THE TRADER'S TEXT\nlondon swept asia hi then choch", p)
+
+    def test_the_other_trades_are_told_the_most_alike_first_and_what_they_taught(self):
+        said = self.C.others_text(self.trade, self.ctx["others"])
+        rows = [x for x in said.splitlines() if x.startswith("- ")]
+        self.assertEqual(len(rows), 2)  # the one not reviewed says nothing
+        self.assertTrue(
+            rows[0].startswith("- ETH buy 5m, "), rows[0]
+        )  # the same setup's name first
+        self.assertIn('"London Asia sweep", graded A+, stop hit -1.0R', rows[0])
+        self.assertIn("Why: Took the Asia low and turned", rows[0])
+        self.assertIn("Settled there: Entry on the 1m", rows[0])
+        self.assertIn("Broken there: Entry at the 0.5 of the leg", rows[0])
+        self.assertTrue(rows[1].startswith("- BTC sell 5m, "), rows[1])
+        self.assertEqual(
+            self.C.others_text(self.trade, []), "(no other reviewed trade yet)"
+        )
+
+    def test_claudes_lists_and_drawings_are_told_apart_from_its_words(self):
+        at = 1791099300000
+        got = self.C.parse_reply(
+            "Agreed.\nSETTLED: must | The level is taken in London\nSETTLED: nice | The 1m lines up\nSETTLED: valid | Against the 4H\n"
+            "SETTLED: invalid | London closes before the fill\nSETTLED: maybe | no\nOPEN: the target\nOPEN: \nDONE: \n"
+            "DO: box | the leg's 0.5 zone | 121.12 | 121.08 | 09:25 | 09:35\nDO: leg | the change of character leg | 09:25 | 121.27 | 09:30 | 120.94\nDO: box | no prices | x | y | 09:25 |\n",
+            at,
+        )
+        self.assertEqual(got["text"], "Agreed.")
+        self.assertEqual(
+            [x["kind"] for x in got["settled"]], ["must", "nice", "valid", "invalid"]
+        )
+        self.assertEqual(got["open"], ["the target"])
+        self.assertEqual(got["done"], "")
+        self.assertEqual(
+            got["actions"][0],
+            {
+                "do": "box",
+                "label": "the leg's 0.5 zone",
+                "top": 121.12,
+                "bottom": 121.08,
+                "time": at - 10 * 60000,
+                "until": at,
+            },
+        )
+        self.assertEqual(
+            got["actions"][1],
+            {
+                "do": "leg",
+                "label": "the change of character leg",
+                "time": at - 10 * 60000,
+                "price": 121.27,
+                "until": at - 5 * 60000,
+                "price2": 120.94,
+            },
+        )
+        self.assertEqual(len(got["actions"]), 2)
+        self.assertEqual(
+            self.C.parse_reply("All there.\nDONE: I have what the script needs.", at)[
+                "done"
+            ],
+            "I have what the script needs.",
         )
 
 
