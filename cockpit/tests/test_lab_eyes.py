@@ -653,6 +653,240 @@ class Accuracy(unittest.TestCase):
         )  # a level far from the trade says nothing
 
 
+class Fifteen(Accuracy):
+    """2026-10-06, the trader on their second trade (SOL, 15m): "the what happened is really confusing and makes no sense and
+    the timing is wrong". Seen on that trade: every 15m structure row stood twice (the trade's own timeframe was read again as
+    "the 15m"); seven rows stood at 08:45 in no order; levels far from the trade and levels on the losing side were listed as
+    "reached"; and a sweep was timed by its candle's open (09:00) though its high came eight minutes later."""
+
+    def test_the_trades_own_timeframe_is_read_once(self):
+        at = self.at
+        ev = {
+            "concept": "internal",
+            "kind": "bos",
+            "drawnAt": at - 30 * MIN,
+            "knownAt": at - 15 * MIN,
+            "dir": 1,
+            "level": 121.0,
+        }
+        bias = {
+            "concept": "swing",
+            "kind": "bias",
+            "drawnAt": at - 30 * MIN,
+            "knownAt": at - 15 * MIN,
+            "dir": 1,
+        }
+        got = E.moments(
+            dict(self.trade, tf="15m"),
+            {},
+            self.rows,
+            {},
+            {"15m": {"events": [ev, bias], "series": []}},
+        )
+        self.assertEqual(
+            [m["text"] for m in got if m["kind"] == "structure"],
+            ["15m break of structure up", "15m swing bias turned up"],
+        )
+        got = E.moments(
+            dict(self.trade, tf="1h"),
+            {},
+            self.rows,
+            {},
+            {"1h": {"events": [dict(ev, knownAt=at)], "series": []}},
+        )
+        self.assertEqual(
+            [m["text"] for m in got if m["kind"] == "structure"],
+            ["1H break of structure up"],
+        )
+
+    def test_a_wick_is_timed_by_its_minute_when_that_is_not_the_candles_open(self):
+        rows = with_bar(
+            self.rows, self.at - 10 * MIN, 121.0, 121.0, 121.0, 121.0
+        )  # no tap at 09:25 ...
+        rows = with_bar(
+            rows, self.at - 7 * MIN, 121.0, 121.30, 121.0, 121.1
+        )  # ... the 09:25 candle's high comes at 09:28, above the Asia high
+        got = [
+            (m["clock"], m["text"])
+            for m in self.line(rows=[r[:5] + [100] for r in rows])
+            if "Asia high" in m["text"] and "made" not in m["text"]
+        ]
+        self.assertEqual(
+            got,
+            [
+                (
+                    "09:25",
+                    "Price wicked above the Asia high and closed back below (a sweep), the high at 09:28",
+                )
+            ],
+        )
+
+    def test_only_levels_by_the_trade_are_said_and_reached_means_on_the_way_to_the_target(
+        self,
+    ):
+        at = self.at
+        rows = with_bar(
+            self.rows, at + 27 * MIN, 121.2, 121.23, 121.19, 121.2
+        )  # against the trade, up to a level above the entry
+        chart = {
+            "moment": "2026-10-05T07:35Z",
+            "levels": [
+                {"label": "PDL", "price": 120.88},
+                {"label": "PDH", "price": 121.2},
+            ],
+        }
+        far = {
+            "concept": "session",
+            "kind": "taken",
+            "drawnAt": at - 30 * MIN,
+            "knownAt": at - 25 * MIN,
+            "key": "London",
+            "side": "low",
+            "price": 121.105 - 3 * 0.161,
+            "sessionStart": at - 2 * 60 * MIN,
+        }
+        got = E.moments(
+            self.trade,
+            chart,
+            [r[:5] + [100] for r in rows],
+            {},
+            {"5m": {"events": [far], "series": []}},
+        )
+        said = [m["text"] for m in got]
+        self.assertIn(
+            "Price reached the previous day's low (PDL)", said
+        )  # on the way to the target
+        self.assertFalse(
+            [t for t in said if "reached the previous day's high" in t], said
+        )  # the losing side: the worst point says it
+        self.assertFalse(
+            [t for t in said if "London low" in t], said
+        )  # three times the risk away from the entry: not this trade's level
+
+    def test_rows_of_one_candle_stand_in_one_order_level_structure_ema_volume(self):
+        at, m5 = self.at, 5 * MIN
+        market = {
+            "5m": {
+                "events": [
+                    {
+                        "concept": "internal",
+                        "kind": "choch",
+                        "drawnAt": at - 10 * MIN,
+                        "knownAt": at - 5 * MIN,
+                        "dir": -1,
+                        "level": 121.0,
+                    }
+                ],
+                "series": [
+                    {
+                        "t": at - 15 * MIN,
+                        "knownAt": at - 10 * MIN,
+                        "state": 1,
+                        "rsi": 50.0,
+                    },
+                    {
+                        "t": at - 10 * MIN,
+                        "knownAt": at - 5 * MIN,
+                        "state": 0,
+                        "rsi": 50.0,
+                    },
+                ],
+            }
+        }
+        rows = [
+            r[:5] + [900 if r[0] // m5 * m5 == at - 10 * MIN else 100]
+            for r in self.rows
+        ]
+        got = [
+            m["kind"]
+            for m in E.moments(self.trade, {}, rows, {}, market)
+            if m["part"] == "before" and m["clock"] == "09:25"
+        ]
+        self.assertEqual(got, ["level", "structure", "ema", "volume"])
+
+
+class EveryTimeframe(Accuracy):
+    """What must hold of the line whatever timeframe the trade was taken on (checked on both of the trader's real trades as
+    1m, 5m, 15m, 1H and 4H on 2026-10-06, and here on every run)."""
+
+    def test_no_row_twice_parts_in_order_and_nothing_on_the_wrong_side_of_the_entry(
+        self,
+    ):
+        at = self.at
+        ev = [
+            {
+                "concept": "internal",
+                "kind": "bos",
+                "drawnAt": at - 2 * 3600000,
+                "knownAt": at - 3600000,
+                "dir": 1,
+                "level": 121.0,
+            },
+            {
+                "concept": "swing",
+                "kind": "bias",
+                "drawnAt": at - 2 * 3600000,
+                "knownAt": at - 3600000,
+                "dir": 1,
+            },
+            {
+                "concept": "internal",
+                "kind": "choch",
+                "drawnAt": at + 20 * MIN,
+                "knownAt": at + 25 * MIN,
+                "dir": 1,
+                "level": 121.11,
+            },
+        ]
+        ser = [
+            {"t": at - 2 * 3600000, "knownAt": at - 3600000, "state": 1, "rsi": 71.0}
+        ]
+        market = {
+            tf: {"events": ev, "series": ser} for tf in ("1m", "5m", "15m", "1h", "4h")
+        }
+        chart = {
+            "moment": "2026-10-04T07:35Z",
+            "levels": [{"label": "PDH", "price": 121.27}],
+            "fvgs": [
+                {
+                    "name": "FVG (1H)",
+                    "top": 121.2,
+                    "bottom": 121.0,
+                    "since": "2026-10-03T08:00Z",
+                }
+            ],
+        }
+        order = {
+            "context": 0,
+            "before": 1,
+            "entry": 2,
+            "during": 2,
+            "exit": 3,
+            "after": 4,
+        }
+        for tf in ("1m", "5m", "15m", "1h", "4h", "1d"):
+            got = E.moments(dict(self.trade, tf=tf), chart, self.rows, {}, market)
+            said = [(m["part"], m["clock"], m["text"]) for m in got]
+            self.assertEqual(len(said), len(set(said)), (tf, said))
+            self.assertEqual(
+                [order[m["part"]] for m in got],
+                sorted(order[m["part"]] for m in got),
+                tf,
+            )
+            for m in got:
+                if m["part"] == "before":
+                    self.assertLessEqual(m["t"], at, (tf, m))
+                if m["part"] in ("during", "exit", "after"):
+                    self.assertGreaterEqual(m["t"], at, (tf, m))
+                self.assertNotIn("so far", m["text"])
+                self.assertNotIn("None", m["text"])
+            self.assertEqual(
+                [m["text"] for m in got if m["part"] == "exit"],
+                ["Target hit, +1.5R"],
+                tf,
+            )
+
+
 class Gaps(Accuracy):
     """2026-10-06, the trader: "you gotta be careful with a forming FVG and a price came back to FVG: for the 4H scenario it
     was just formed and price wouldn't make sense to say it got back to it when there's no fully formed FVG yet". The line said

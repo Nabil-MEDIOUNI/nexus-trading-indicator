@@ -183,6 +183,12 @@ FAKE = """import sys
 prompt = sys.stdin.read()
 args = " ".join(sys.argv)
 first = "THIS IS THE FIRST ANSWER" in prompt
+if "WRITE WHAT HAPPENED" in prompt:
+    print("Here is the story.")
+    print("STORY: 09:25 | London ran the Asia high to the tick and turned")
+    print("STORY: 25:99 | no such time")
+    print("STORY: 09:35 | You sold the 0.5 of the leg")
+    sys.exit(0)
 if "PROPOSE THE VERDICT" in prompt:
     print("RIGHT: Clean CHoCH")
     print("RIGHT: Sweep to the tick")
@@ -637,6 +643,28 @@ class Conversation(base.ServerCase):
         self.assertEqual(kept["proposal"]["right"], pr["right"])
         self.assertEqual(kept["tags"], [])  # nothing is chosen for the trader
         self.assertIsNone(kept["grade"])
+
+    def test_claude_writes_what_happened_and_it_is_kept_with_the_trade(self):
+        # D77: what happened is told by Claude from the facts and the candles, each line at its moment; kept with the trade
+        status, body = self.api.call(
+            "POST", "/api/lab/trades/story", {"id": self.trade["id"]}
+        )
+        self.assertEqual(status, 200, body)
+        story = body["trade"]["story"]
+        self.assertEqual(
+            [x["text"] for x in story],
+            [
+                "London ran the Asia high to the tick and turned",
+                "You sold the 0.5 of the leg",
+            ],
+        )  # a line with no real time is dropped
+        self.assertTrue(all(isinstance(x["t"], int) and x["clock"] for x in story))
+        kept = [
+            t
+            for t in self.api.call("GET", "/api/lab/trades")[1]["trades"]
+            if t["id"] == self.trade["id"]
+        ][0]
+        self.assertEqual(len(kept["story"]), 2)
 
     def test_phrasing_works_on_any_text_of_a_trade_and_saves_nothing(self):
         before = self.api.call("GET", "/api/lab/trades")[1]["trades"]
@@ -1298,6 +1326,21 @@ class Memory(unittest.TestCase):
             self.C.suggest_prompt(self.trade, "why", None, [], **self.ctx)
         )
         self.has_the_picture(self.C.script_prompt(self.trade, story_=None, **self.ctx))
+        told = dict(
+            self.trade,
+            story=[{"t": 1, "clock": "09:25", "text": "London ran the Asia high"}],
+        )
+        p = self.C.story_prompt(
+            told, "09:25 121.0 121.27 121.0 121.1 500", story_=None, **self.ctx
+        )
+        self.has_the_picture(p)
+        self.assertIn(
+            "09:25 121.0 121.27 121.0 121.1 500", p
+        )  # the candles themselves, for the exact minute
+        self.assertIn(
+            "09:25  London ran the Asia high",
+            self.C.prompt(told, None, False, None, **self.ctx),
+        )  # the talk knows the story the trader reads
         self.has_the_picture(
             self.C.verdict_prompt(self.trade, ["Clean CHoCH"], story_=None, **self.ctx)
         )

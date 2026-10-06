@@ -457,14 +457,24 @@ test.describe("the Lab", () => {
     ];
     await page.route("**/api/lab/trades/read", async (route) => { const res = await route.fetch(), body = await res.json(); await route.fulfill({ response: res, json: Object.assign(body, { moments: line }) }); });
     await openLab(page);
+    // what happened is told by Claude (D77: "it has to be written with claude instead since it'll have better overview"): a
+    // few lines, each at its moment, written once when the trade is first opened and kept with it; one click goes there
+    await expect(page.locator("#labStory .lab-told .what")).toHaveText(["The Asia low was taken and price turned up", "The rules bought after the 15m turned"], { timeout: 15000 });
+    await page.locator("#labStory .lab-told button").first().click();
+    await expect(page.locator("#labHint")).toHaveText("The replay is at 05:00.");
+    await expect.poll(async () => ((await trades(page)).find((t) => t.id === idOf(1)).story || []).length).toBe(2);
+    // everything the system saw stands under it, folded: the facts the story is written from
+    await expect(page.locator("#labStory .lab-facts summary")).toHaveText("Everything the system saw (3)");
+    await expect(page.locator("#labStory .lab-facts .lab-moment").first()).toBeHidden();
+    await page.locator("#labStory .lab-facts summary").click();
     // what happened: the line of moments, in parts, each one a button
-    await expect(page.locator("#labStory .lab-moment .what")).toHaveText(line.filter((m) => m.part !== "context").map((m) => m.text));
+    await expect(page.locator("#labStory .lab-facts .lab-moment .what")).toHaveText(line.filter((m) => m.part !== "context").map((m) => m.text));
     // where things stood is said above the line; each moment says what it is read from (2026-10-06: "don't know what's the
     // difference between filled dots and empty dots": the dots are all the same now, the word says the kind)
     await expect(page.locator("#labStory .lab-context dt")).toHaveText(["EMA channel"]);
     await expect(page.locator("#labStory .lab-context dd")).toHaveText(["1H up, 15m up"]);
-    await expect(page.locator("#labStory .lab-moment .tag")).toHaveText(["Level", "Trade", "Trade"]);
-    const dots = await page.evaluate(() => [...document.querySelectorAll("#labStory .lab-moment")].slice(0, 2).map((b) => { const s = getComputedStyle(b, "::before"); return s.backgroundColor + s.borderTopWidth + s.width; }));
+    await expect(page.locator("#labStory .lab-facts .lab-moment .tag")).toHaveText(["Level", "Trade", "Trade"]);
+    const dots = await page.evaluate(() => [...document.querySelectorAll("#labStory .lab-facts .lab-moment")].slice(0, 2).map((b) => { const s = getComputedStyle(b, "::before"); return s.backgroundColor + s.borderTopWidth + s.width; }));
     expect(dots[0]).toBe(dots[1]);
     await expect(page.locator("#labStory .lab-part")).toHaveText(["Before the entry", "The trade"]);
     // the story's order on the page: what happened, then the talk with Claude, then the verdict (quick answers, grade, name)
@@ -472,12 +482,12 @@ test.describe("the Lab", () => {
     const order = await page.evaluate(() => { const at = (sel) => document.querySelector(sel).getBoundingClientRect().top + document.querySelector("#labDetail").scrollTop; return ["#labStory", '[data-part="talk"]', ".lab-quick-group", ".lab-verdict", "#labName"].map(at); });
     expect([...order].sort((a, b) => a - b)).toEqual(order);
     // a moment clicked: the chart goes there, before the entry too, and the moment is marked
-    await page.locator("#labStory .lab-moment").first().click();
+    await page.locator("#labStory .lab-facts .lab-moment").first().click();
     await expect.poll(() => page.evaluate(() => ChartView.chart.replay.state().moment)).toBe(entry - 900000);
-    await expect(page.locator("#labStory .lab-moment").first()).toHaveAttribute("aria-current", "true");
-    await page.locator("#labStory .lab-moment").nth(2).click();
+    await expect(page.locator("#labStory .lab-facts .lab-moment").first()).toHaveAttribute("aria-current", "true");
+    await page.locator("#labStory .lab-facts .lab-moment").nth(2).click();
     await expect.poll(() => page.evaluate(() => ChartView.chart.replay.state().moment)).toBe(entry + 1800000);
-    await expect(page.locator('#labStory .lab-moment[aria-current="true"]')).toHaveCount(1);
+    await expect(page.locator('#labStory .lab-facts .lab-moment[aria-current="true"]')).toHaveCount(1);
     // this setup won: the quick answers ask what made it work; what to do better is there, folded away
     await expect(page.locator(".lab-quick-h")).toHaveText(["What made it work", "Anything you would still do better"]);
     await expect(page.getByRole("button", { name: "Chasing, no retracement", exact: true })).toBeHidden();

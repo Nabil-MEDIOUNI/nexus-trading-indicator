@@ -556,6 +556,28 @@ def set_ran(lab_dir, trade_id, result):
     return _change(lab_dir, trade_id, fn, "result under the trader's rule")
 
 
+def set_story(lab_dir, trade_id, story):
+    """What happened as Claude told it (D77), kept with the trade: [{t, clock, text}]."""
+    clean = [
+        {
+            "t": int(x["t"]),
+            "clock": _text(str(x.get("clock") or ""), 30),
+            "text": _text(x["text"], 300),
+        }
+        for x in (story or [])[:10]
+        if isinstance(x, dict)
+        and _num(x.get("t"))
+        and isinstance(x.get("text"), str)
+        and x["text"].strip()
+    ]
+    return _change(
+        lab_dir,
+        trade_id,
+        lambda t: dict(t, story=clean, updatedAt=_now()),
+        "what happened, told by Claude",
+    )
+
+
 def set_proposal(lab_dir, trade_id, proposal):
     """Claude's proposal for the verdict (D76), kept with the trade for the trader to pick from: what was right, what to do
     better, the grade it would give and why. The trader's own answers (tags, grade, gradeWhy) are not touched."""

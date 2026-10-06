@@ -672,6 +672,9 @@ the entry, and how the trade went after its entry. The part after the entry is h
 entry.)
 {dump(around) if around else "(no candles)"}
 
+WHAT HAPPENED, AS YOU TOLD IT (the story the trader reads above the system's line; when the trader corrects it, they are right)
+{told_text(trade)}
+
 THE ENTRY READ (where the entry, the stop and the target sit against the chart at the entry)
 {dump(entry_read(trade, trade.get("entryChart")))}
 
@@ -730,6 +733,65 @@ NAMES IN USE: {dump(names)}
 
 HOW THE RULES' SETUPS ARE FOUND (only for a setup the rules found)
 {RULES}"""
+
+
+def told_text(trade):
+    """The story of the trade as Claude wrote it and the trader reads it (D77)."""
+    return (
+        "\n".join(f"{x['clock']}  {x['text']}" for x in trade.get("story") or [])
+        or "(not written yet)"
+    )
+
+
+def story_prompt(
+    trade, candles, around=None, line=None, ground=None, others=None, story_=None
+):
+    """The prompt for what happened, told by Claude (D77): from the system's observations and the candles themselves, a few
+    lines the trader reads first, each at its exact moment."""
+    return f"""You and a day trader review trades in the Nexus Cockpit. WRITE WHAT HAPPENED on this trade: the story a good
+trader would tell at the chart, from what led in to how it ended. The trader reads it first and clicks a line to see that
+moment, so every line must be true of the candles below and stand at the right minute.
+
+Answer with these lines only, nothing before or after:
+STORY: <Berlin HH:MM> | <one plain sentence, at most 22 words>
+Five to eight lines, in the order of time. Tell it as cause and effect, not as a list of indicators: where the higher
+timeframes stood and which level price was working (one line), the move into that level and what price did there (a sweep,
+a touch, a close through), the trigger on the trade's timeframe, the entry and what it sat in, the worst moment, the exit,
+and what price did after when that teaches something. Say a timeframe when it matters ("the 15m candle of 09:00"). Leave out
+what does not belong to this trade's idea, even when the system saw it.
+Time: a thing that happens inside a candle stands at its own minute (read it from the 1m candles: the minute of the high of
+a sweep, the minute price traded at the entry); a candle's close stands at the close. Never a time you cannot point to in the
+candles. Names of levels as the trader says them. At most one price in the whole story. No em dashes.
+
+THE CANDLES (Berlin time, open time of each candle, then open high low close volume)
+{candles}
+
+{picture_text(trade, around, line, ground, others, story_)}"""
+
+
+def parse_story(text, entry_ms):
+    """Claude's story told apart: [{t, clock, text}], each line at its moment (Berlin time near the entry). A line whose time
+    cannot be read is dropped."""
+    import lab_eyes
+
+    out = []
+    for raw in (text or "").splitlines():
+        line = raw.strip().strip("*").strip()
+        if not line.lower().startswith("story:"):
+            continue
+        parts = [x.strip() for x in line.split(":", 1)[1].split("|", 1)]
+        t = lab_eyes.moment_of(parts[0], entry_ms) if len(parts) == 2 else None
+        if t is not None and parts[1]:
+            out.append(
+                {
+                    "t": t,
+                    "clock": lab_eyes.berlin(
+                        t, day=lab_eyes.berlin(t)[:-6] != lab_eyes.berlin(entry_ms)[:-6]
+                    ),
+                    "text": parts[1][:300],
+                }
+            )
+    return sorted(out, key=lambda x: x["t"])[:10]
 
 
 def verdict_prompt(
@@ -917,7 +979,9 @@ STEP: nice | <a step that makes the setup better but that it can do without> | <
 VALID: <a case where the setup still counts, for example another bias on a higher timeframe, and why>
 INVALID: <what makes it not this setup, or not worth taking>
 ASK: <the one question to the trader whose answer would sharpen the script most, and that was not asked in the conversation>
-Four to eight steps, each at most 18 words. One condition a line: up to four VALID and four INVALID lines, each at most 20
+Each step says exactly what must be seen: which level, on which timeframe, and what the candle does there (touches, wicks
+beyond and closes back, closes through), so that two people reading the chart would agree whether it happened. No step like
+"price reacts" or "structure confirms". Four to eight steps, each at most 18 words. One condition a line: up to four VALID and four INVALID lines, each at most 20
 words, never several conditions joined with "or". Mark as must only what this trader treats as needed. Keep the lines of the script as it stands (below)
 unless the review contradicts them; do not repeat a line that is already there in other words. No ASK line when the review
 left nothing open. No em dashes.

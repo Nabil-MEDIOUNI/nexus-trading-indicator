@@ -373,13 +373,13 @@ def course(trade, rows, names, ms=None):
         for lv in names or []:
             if (
                 lo <= lv["price"] <= h
-                and min(e, s) - risk <= lv["price"] <= max(e, g) + risk
+                and min(s, g) <= lv["price"] <= max(s, g)
                 and not _same(lv["price"], e)
             ):
                 label = " / ".join(lv["names"][:2])
                 if all(x["level"] != label for x in touched):
                     touched.append({"level": label, "at": berlin(t, day=False)})
-                    marks.append((t, label))
+                    marks.append((t, label, lv["price"]))
         hit_stop = lo <= s if side == 1 else h >= s
         hit_target = h >= g if side == 1 else lo <= g
         if hit_stop or hit_target:
@@ -605,11 +605,59 @@ def _gap_known(z):
     return since + 3 * span if since is not None and span else None
 
 
+def _wick_minute(m1, t, step, what):
+    """For a wick or a touch read on a candle longer than a minute: the minute of that candle's high or low, when it is not the
+    candle's own open (the trader, 2026-10-06: a sweep timed 09:00 by its 15m candle had its high at 09:08)."""
+    side = (
+        "high"
+        if ("above" in what or "turned down" in what)
+        else "low"
+        if ("below" in what or "turned up" in what)
+        else None
+    )
+    if step <= MIN or side is None or "closed through" in what or "came back" in what:
+        return ""
+    rows = [r for r in m1 or [] if t <= r[0] < t + step]
+    if not rows:
+        return ""
+    r = (
+        max(rows, key=lambda r: r[2])
+        if side == "high"
+        else min(rows, key=lambda r: r[3])
+    )
+    return "" if r[0] == t else f", the {side} at {berlin(r[0], day=False)}"
+
+
 def _zone(name, word=""):
     """ "FVG (4H)" said as "4H FVG", "S/R (15min)" as "15m S/R zone"."""
     m = re.match(r"^(.*?)\s*\((.+)\)$", name or "")
     said = f"{m.group(2).replace('min', 'm')} {m.group(1)}" if m else (name or "zone")
     return f"{said} {word}".strip()
+
+
+def candles_text(trade, chart, m1, by_tf=None, market=None):
+    """The candles around a trade as plain rows for Claude (D77), so a story's times can be read off them: the trade's own
+    timeframe from four hours before the entry to an hour after the exit (two days at most), and every minute from forty
+    minutes before the entry to twenty after."""
+    at = trade["entryTime"]
+    tf = str(trade.get("tf") or "5m").lower()
+    step = TF_MS.get(tf, 5 * MIN)
+    ms = {}
+    if abs(trade["entry"] - trade["stop"]):
+        course(trade, m1, [], ms)
+    end = (ms["exit"][0] if ms.get("exit") else at + 4 * HOUR) + HOUR
+
+    def row(r):
+        return f"{berlin(r[0], day=False)} {r[1]:g} {r[2]:g} {r[3]:g} {r[4]:g} {round(r[5]) if len(r) > 5 and r[5] else 0}"
+
+    big = [row(b) for b in _bars(m1, step) if at - 4 * HOUR <= b[0] <= end][-160:]
+    fine = [row(r) for r in m1 or [] if at - 40 * MIN <= r[0] <= at + 20 * MIN]
+    return (
+        f"{TF_SAY.get(tf, tf)} candles:\n"
+        + "\n".join(big)
+        + "\n1m candles around the entry:\n"
+        + "\n".join(fine)
+    )
 
 
 def moments(trade, chart, m1, by_tf=None, market=None):
@@ -634,6 +682,15 @@ def moments(trade, chart, m1, by_tf=None, market=None):
 
     def near(p):
         return bool(risk) and isinstance(p, (int, float)) and abs(p - e) <= 12 * risk
+
+    def by(
+        p,
+    ):  # a level of this trade: within one and a half times its risk of the entry or of the stop
+        return (
+            bool(risk)
+            and isinstance(p, (int, float))
+            and min(abs(p - e), abs(p - s)) <= 1.5 * risk
+        )
 
     before = [r for r in m1 if r[0] < at]
     boxes = sessions(before, at, raw=True)
@@ -713,14 +770,19 @@ def moments(trade, chart, m1, by_tf=None, market=None):
     # ---- before the entry: what price did at the levels, each read only from when it existed
     bars = _bars(m1, step)
     seen = set()
-    for label, st, most in ((tf, step, 3), ("1h", HOUR, 1)):
-        if label != tf and st <= step:
-            continue
+    for k, (label, st, most) in enumerate(((tf, step, 3), ("1h", HOUR, 1))):
+        if k and st <= step:
+            continue  # the trade's own timeframe was read already, and nothing below it is read
         rows = [b for b in (bars if st == step else _bars(m1, st)) if b[0] + st <= at]
         found = []
         for x in at_levels(rows, lines, keep=40, raw=True):
             name = _plain(x["level"])
-            if _weight(name) is None or name in seen or x["_t"] < at - 12 * HOUR:
+            if (
+                _weight(name) is None
+                or name in seen
+                or x["_t"] < at - 12 * HOUR
+                or not by(x["price"])
+            ):
                 continue
             found.append(dict(x, name=name))
         found.sort(key=lambda x: (_weight(x["name"]), -x["_t"]))
@@ -737,7 +799,7 @@ def moments(trade, chart, m1, by_tf=None, market=None):
                 )
             what = re.sub(r" by [-+0-9.e]+", "", x["what"]).replace(
                 " it", f" the {x['name']}", 1
-            )
+            ) + _wick_minute(m1, x["_t"], st, x["what"])
             add(
                 x["_t"] + st,
                 "before",
@@ -758,9 +820,11 @@ def moments(trade, chart, m1, by_tf=None, market=None):
     took = []
     if market:
         # structure, at the candle that broke: the trade's timeframe, 15m and 1H
-        for tfk, hours, most in ((tf, 3, 3), ("15m", 8, 2), ("1h", 30, 1)):
-            if tfk != tf and TF_MS[tfk] <= step:
-                continue
+        for k, (tfk, hours, most) in enumerate(
+            ((tf, 3, 3), ("15m", 8, 2), ("1h", 30, 1))
+        ):
+            if k and TF_MS[tfk] <= step:
+                continue  # the trade's own timeframe was read already (2026-10-06: every 15m row of a 15m trade stood twice)
             got = [
                 x
                 for x in events(tfk, "internal", BREAKS)
@@ -804,7 +868,7 @@ def moments(trade, chart, m1, by_tf=None, market=None):
             (
                 x
                 for x in events(tf, "session", ("taken",))
-                if near(x.get("price"))
+                if by(x.get("price"))
                 and (x.get("sessionStart") or at) >= at - 30 * HOUR
             ),
             key=lambda x: x["drawnAt"],
@@ -940,10 +1004,12 @@ def moments(trade, chart, m1, by_tf=None, market=None):
                 f"Best point: +{r_of(best[1]):.1f}R",
                 shown=best[0],
             )
-        reached = [
-            x for x in ms.get("touched") or [] if _weight(_plain(x[1])) is not None
+        reached = [  # on the way to the target only: a level on the other side is said by the worst point
+            x
+            for x in ms.get("touched") or []
+            if _weight(_plain(x[1])) is not None and (x[2] - e) * side > 0
         ]
-        for t, label in reached[:3]:
+        for t, label, _ in reached[:3]:
             add(
                 t + MIN,
                 "during",
@@ -1061,11 +1127,28 @@ def moments(trade, chart, m1, by_tf=None, market=None):
         (x for x in out if x["part"] == "before"), key=lambda x: (x["_at"], x["_n"])
     )[-14:]
     out = [x for x in out if x["part"] != "before" or x in past]
-    out.sort(
-        key=lambda x: (
+    kinds = {
+        "trade": 0,
+        "level": 1,
+        "fvg": 1,
+        "structure": 2,
+        "ema": 3,
+        "rsi": 4,
+        "volume": 5,
+    }  # rows of one candle: one order
+
+    def place(
+        x,
+    ):  # the entry and what it sits in first, as written; then by the minute, rows of one minute in one order
+        first = x["part"] == "entry"
+        return (
             order[x["part"]],
-            0 if x["part"] == "context" else x["_at"],
+            0 if x["part"] == "context" else x["_at"] - x["_at"] % step,
+            -1 if first else 0,
+            x["_n"] if first else x["_at"],
+            kinds.get(x["kind"], 9),
             x["_n"],
         )
-    )
+
+    out.sort(key=place)
     return [{k: v for k, v in x.items() if not k.startswith("_")} for x in out]
