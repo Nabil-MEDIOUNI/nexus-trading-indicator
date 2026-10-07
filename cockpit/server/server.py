@@ -815,16 +815,24 @@ def tell_story(body):
     """What happened on a trade, told by Claude from the system's observations and the candles (D77). Kept with the trade."""
     trade = lab_call(lab_store.get, (body or {}).get("id"))
     candles_ = trade_surroundings(trade, lab_eyes.candles_text) or "(no candles)"
+    picture = claude_picture(trade)
     text = lab_claude.story_prompt(
-        trade, candles_, story_=trade_story(trade), **claude_picture(trade)
+        trade, candles_, story_=trade_story(trade), **picture
     )
-    return {
-        "trade": lab_call(
-            lab_store.set_story,
-            trade["id"],
-            lab_claude.parse_story(ask_claude(text), int(trade["entryTime"])),
+    at = int(trade["entryTime"])
+    story = lab_claude.parse_story(ask_claude(text), at)
+    # D81: a line that contradicts the outcome goes back to Claude once, with why; what is still wrong is dropped
+    wrong = lab_claude.check_story(story, trade, picture["line"])
+    if wrong:
+        log.warning(
+            "story of %s: %d wrong lines, asking again", trade["id"], len(wrong)
         )
-    }
+        story = lab_claude.parse_story(
+            ask_claude(text + "\n\n" + lab_claude.wrong_text(wrong)), at
+        )
+        bad = [x for x, _ in lab_claude.check_story(story, trade, picture["line"])]
+        story = [x for x in story if x not in bad]
+    return {"trade": lab_call(lab_store.set_story, trade["id"], story)}
 
 
 def propose_verdict(body):

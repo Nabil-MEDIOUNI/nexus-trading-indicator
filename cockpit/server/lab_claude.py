@@ -5,6 +5,7 @@ The chart at the entry is the page's NexusChart.snapshot() plus the Nexus table,
 swingPoints, breaks, levels, equalHighsLows, fvgs, liquidityLevels, rsi14, volume, lastCandles, nexusTable, drawings."""
 
 import json
+import re
 from datetime import datetime, timezone
 
 RULES = """How the lab's rules find a setup (docs/cockpit.md 0.10): killzones London 02:00 to 05:00, New York AM 09:30 to 11:00,
@@ -759,14 +760,100 @@ timeframes stood and which level price was working (one line), the move into tha
 a touch, a close through), the trigger on the trade's timeframe, the entry and what it sat in, the worst moment, the exit,
 and what price did after when that teaches something. Say a timeframe when it matters ("the 15m candle of 09:00"). Leave out
 what does not belong to this trade's idea, even when the system saw it.
+Read the chart top down, as the trader does: the structure of the higher timeframes first (Daily, 4H, 1H swing and
+internal), then the levels nearest the price above and below it (today's sessions, the previous day's and 4H levels, the
+liquidity and the S/R zones there), then the trade's own timeframe. Today's Asia and London are what count in a London trade;
+yesterday's New York sessions are far behind them and are named only when nothing of today is at that price.
 Time: a thing that happens inside a candle stands at its own minute (read it from the 1m candles: the minute of the high of
 a sweep, the minute price traded at the entry); a candle's close stands at the close. Never a time you cannot point to in the
 candles. Names of levels as the trader says them. At most one price in the whole story. No em dashes.
+
+{outcome_text(trade, line)}
 
 THE CANDLES (Berlin time, open time of each candle, then open high low close volume)
 {candles}
 
 {picture_text(trade, around, line, ground, others, story_)}"""
+
+
+R_SAID = re.compile(r"([-+]?\d+(?:\.\d+)?)\s?R\b")
+HIT = r"(?:closes? |runs? |trades? |goes? |breaks? |pushes? )?(?:through|past|beyond|over|above|below|into|to|at|hits?|takes?|took|tags?|tagged|reach(?:es|ed)?|fills?|triggers?)"
+
+
+def outcome_text(trade, line):
+    """The trade's outcome as fixed facts for the story (D81): the trade rows of the line (the fill, the worst point, the exit)
+    and what never happened (the stop on a trade that hit its target, the target on a stopped one)."""
+    rows = [m for m in (line or []) if m.get("kind") == "trade"]
+    if not rows:
+        return ""
+    res = (trade.get("result") or {}).get("exit")
+    never = {
+        "target": "The stop was never touched",
+        "stop": "The target was never reached",
+    }.get(res, "")
+    return (
+        "THE OUTCOME (fixed facts; every line of the story must agree with them): "
+        + "; ".join(f"{m['text']} at {m['clock']}" for m in rows)
+        + "."
+        + (f" {never}." if never else "")
+    )
+
+
+def check_story(story, trade, line):
+    """The lines of a story that contradict the trade's outcome (D81), each with why: the stop hit on a trade that reached its
+    target (or the other way round), the exit at another minute than the one the candles gave, a loss deeper than the worst
+    point. 2026-10-07: Claude told "through the stop, -1R" at 10:10 on a trade whose worst point was -0.7R and whose target
+    was hit at 11:16; the 10:10 candle's high was 122.04 against a stop at 122.26."""
+    res = (trade.get("result") or {}).get("exit")
+    rows = [m for m in (line or []) if m.get("kind") == "trade"]
+    exit_at = next((m["t"] for m in rows if m.get("part") == "exit"), None)
+    exit_clock = next((m["clock"] for m in rows if m.get("part") == "exit"), None)
+    worst = None
+    for m in rows:
+        w = re.search(r"Worst point: ([-+]?\d+(?:\.\d+)?)R", m.get("text") or "")
+        if w:
+            worst = float(w.group(1))
+    if res == "stop" and (trade.get("result") or {}).get("R") is not None:
+        worst = min(worst if worst is not None else 0, float(trade["result"]["R"]))
+    wrong = []
+    for x in story or []:
+        low = x["text"].lower()
+        rs = [float(v) for v in R_SAID.findall(x["text"])]
+        stop_hit = "stop" in low and (
+            any(v <= -0.95 for v in rs)
+            or re.search(HIT + r" (?:the |your |its |his |her )?stop\b", low)
+            or re.search(
+                r"stop(?:ped)? (?:is |was |gets |got )?(?:hit|taken|triggered|out)", low
+            )
+        )
+        target_hit = "target" in low and (
+            re.search(HIT + r" (?:the |your |its |his |her )?target\b", low)
+            or re.search(
+                r"target (?:is |was |gets |got )?(?:hit|reached|filled|taken)", low
+            )
+            or any(v >= 0.95 for v in rs)
+        )
+        if res == "target" and stop_hit:
+            wrong.append((x, "the stop was never touched"))
+        elif res == "stop" and target_hit:
+            wrong.append((x, "the target was never reached"))
+        elif (
+            exit_at is not None
+            and ((res == "target" and target_hit) or (res == "stop" and stop_hit))
+            and abs(int(x["t"]) - int(exit_at)) > 10 * 60 * 1000
+        ):
+            wrong.append((x, f"the {res} was hit at {exit_clock}"))
+        elif worst is not None and any(v < worst - 0.05 for v in rs if v < 0):
+            wrong.append((x, f"the worst point was {worst:g}R"))
+    return wrong
+
+
+def wrong_text(wrong):
+    """What Claude is told when its story had wrong lines (D81): the lines and why, and the ask to tell it again."""
+    return (
+        "YOUR LAST STORY HAD LINES THAT CONTRADICT THE OUTCOME. Tell the whole story again, with these put right:\n"
+        + "\n".join(f"- {x['clock']} | {x['text']}  <- {why}" for x, why in wrong)
+    )
 
 
 def parse_story(text, entry_ms):
@@ -860,6 +947,9 @@ THE TRADER'S TEXT
 VOICE = """HOW TO ANSWER
 You are at the chart with the trader. They know this trade: never describe it back to them.
 - At most 70 words, plain words, no em dashes, no tables, no headings, no lists.
+- Read top down, as the trader does: higher timeframes' structure, then the levels nearest the price above and below it
+  (today's sessions, the previous day's and 4H levels, the liquidity and the S/R zones), then the trade's timeframe.
+  Yesterday's New York sessions are far behind today's Asia and London: name them only when nothing of today is there.
 - Say things by their names (the Asia high, the 5m change of character, the 0.5 of the leg) and by Berlin clock times, as
   the trader does. At most one price in the whole answer, and only when the price is the point. No ATR, no percentages.
 - The trader's words for things are theirs: learn them, never correct their vocabulary. What you two agreed (below) holds.

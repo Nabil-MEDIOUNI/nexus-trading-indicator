@@ -173,7 +173,7 @@ def _same(a, b):
     return abs(a - b) <= max(abs(a), abs(b)) * 1e-9
 
 
-def level_names(chart, boxes):
+def level_names(chart, boxes, today=None):
     """Every price level the trader can see at the entry, each with every name it carries, the sessions' names first (they are
     the trader's words): [{price, names}], highest first. A session older than the newest of its name is "the Asia before"."""
     import lab_claude  # the chart's own levels and the trader's drawings (named there)
@@ -185,8 +185,10 @@ def level_names(chart, boxes):
         seen.add(b["name"])
         to = running if b["running"] else done
         so_far = " so far" if b["running"] else ""
-        to.append((b["high"], f"{b['name']} high{so_far}"))
-        to.append((b["low"], f"{b['name']} low{so_far}"))
+        # a session of another day than the entry's says so: yesterday's New York is far behind today's Asia (D80)
+        old = "yesterday's " if today and b.get("day") and b["day"] != today else ""
+        to.append((b["high"], f"{old}{b['name']} high{so_far}"))
+        to.append((b["low"], f"{old}{b['name']} low{so_far}"))
     pairs = (
         done + running
     )  # a finished session's level before the one still being made: "the Asia high", then "London's so far"
@@ -242,12 +244,15 @@ def _since(chart, boxes):
     for b in boxes:
         if "_end" not in b:
             continue
-        if b["running"]:
-            out.append((b["high"], f"{b['name']} high so far", b["_hiAt"] + MIN))
-            out.append((b["low"], f"{b['name']} low so far", b["_loAt"] + MIN))
-        else:
-            out.append((b["high"], f"{b['name']} high", b["_end"]))
-            out.append((b["low"], f"{b['name']} low", b["_end"]))
+        for old in ("", "yesterday's "):  # under either name (level_names says the day)
+            if b["running"]:
+                out.append(
+                    (b["high"], f"{old}{b['name']} high so far", b["_hiAt"] + MIN)
+                )
+                out.append((b["low"], f"{old}{b['name']} low so far", b["_loAt"] + MIN))
+            else:
+                out.append((b["high"], f"{old}{b['name']} high", b["_end"]))
+                out.append((b["low"], f"{old}{b['name']} low", b["_end"]))
     step = TF_MS.get(str(chart.get("timeframe") or "").lower(), MIN)
     for x in chart.get("swingPoints") or []:
         t = _iso_ms(x.get("time"))
@@ -322,12 +327,17 @@ def at_levels(rows, names, n=40, keep=6, raw=False):
                 }
             )
     out.sort(key=lambda x: -x["_t"])
-    # a session's level is never crowded out by the break lines and the trader's own lines: the two most recent of those
-    # first, then the most recent of all
-    session = lambda x: any(n in x["level"] for n, _, _ in SESSIONS)  # noqa: E731
-    first = [x for x in out if session(x)][:2]
-    rest = [x for x in out if x not in first][: max(0, keep - len(first))]
-    picked = sorted(first + rest, key=lambda x: -x["_t"])
+
+    # by rank (D80: today's sessions and the previous period first, yesterday's sessions last), then the most recent
+    def rank(x):
+        return min(
+            (_weight(n) for n in x["level"].split(" / ") if _weight(n) is not None),
+            default=3,
+        )
+
+    picked = sorted(
+        sorted(out, key=lambda x: (rank(x), -x["_t"]))[:keep], key=lambda x: -x["_t"]
+    )
     # raw: with "_t", the candle of each event in milliseconds (moments, below)
     return (
         picked if raw else [{k: v for k, v in x.items() if k != "_t"} for x in picked]
@@ -445,7 +455,7 @@ def surroundings(trade, chart, m1, by_tf, market=None):
     at = trade["entryTime"]
     before = [r for r in m1 or [] if r[0] < at]
     boxes = sessions(before, at, raw=True)
-    names = level_names(chart, boxes)
+    names = level_names(chart, boxes, today=berlin(at)[:-6])
     boxes = [{k: v for k, v in b.items() if not k.startswith("_")} for b in boxes]
     table = {
         str(x.get("tf", "")).lower(): x
@@ -510,18 +520,68 @@ def surroundings(trade, chart, m1, by_tf, market=None):
 
 
 def _weight(name):
-    """Which levels belong in the line of moments: a session's high or low first (0), then the previous period's, equal
-    highs and lows, liquidity and swing points (1). The trader's own lines, break lines and S/R edges are left out: the
-    first are the trader's tools, the breaks have their own moments, the edges are too many."""
+    """The rank of a level in the line of moments and in what Claude is told, lowest first (D80, top down): today's session
+    highs and lows, the previous day's, 4H and week's levels and swing points (0); liquidity, equal highs and lows and the
+    edges of S/R zones (1); yesterday's sessions (2). The trader's own lines and the break lines are left out: the first are
+    the trader's tools, the breaks have their own moments."""
     low = name.lower()
-    if low.startswith(("your ", "bos", "choch", "s/r")):
+    if low.startswith(("your ", "bos", "choch")):
         return None
-    return 0 if any(n.lower() in low for n, _, _ in SESSIONS) else 1
+    if low.startswith("yesterday"):
+        return 2
+    if any(n.lower() in low for n, _, _ in SESSIONS) or low.startswith(
+        ("previous", "swing")
+    ):
+        return 0
+    return 1
+
+
+def _said_one(name):
+    """One name as the trader says it."""
+    name = name.replace(" so far", "")
+    name = re.sub(
+        r"^Liq \((\w+)\)$",
+        lambda m: f"{m.group(1).replace('min', 'm')} liquidity",
+        name,
+    )
+    name = re.sub(
+        r"^S/R \((\w+)\) (top|bottom)$",
+        lambda m: f"{m.group(1).replace('min', 'm')} S/R zone {m.group(2)}",
+        name,
+    )
+    name = re.sub(
+        r"^previous (day's|4H|week's) (high|low) \((\w+)\)$", r"previous \1 \2", name
+    )
+    name = re.sub(r"^equal (highs|lows) \(\w+\)$", r"equal \1", name)
+    return name
+
+
+def _said(label, most=2):
+    """A level with every name it carries, as the line says it: "the Asia high (also the previous day's high and 15m
+    liquidity)". The names stand by rank (D80): yesterday's sessions are said only when the level has no other name; the
+    trader's own lines and the break lines are not among the names."""
+    names = [
+        (_weight(n.replace(" so far", "")), k, _said_one(n))
+        for k, n in enumerate(label.split(" / "))
+    ]
+    names = [x for x in names if x[0] is not None]
+    if not names:
+        return _said_one(label.split(" / ")[0])
+    names.sort()
+    if names[0][0] < 2:
+        names = [x for x in names if x[0] < 2]
+    rest = [n for _, _, n in names[1 : 1 + most]]
+    return names[0][2] + (f" (also {' and '.join(rest)})" if rest else "")
+
+
+def _the(said):
+    """The article before a level's name: none before "yesterday's"."""
+    return "" if said.startswith("yesterday's") else "the "
 
 
 def _plain(label):
     """A level's first name as the line says it: a running session's "so far" is left out."""
-    return label.split(" / ")[0].replace(" so far", "")
+    return _said_one(label.split(" / ")[0])
 
 
 def _made(rows, price):
@@ -695,7 +755,7 @@ def moments(trade, chart, m1, by_tf=None, market=None):
     before = [r for r in m1 if r[0] < at]
     boxes = sessions(before, at, raw=True)
     lines = []  # the levels of the line: a session still running has none yet
-    for lv in level_names(chart, boxes):
+    for lv in level_names(chart, boxes, today=berlin(at)[:-6]):
         keep = [n for n in lv["names"] if " so far" not in n]
         if keep:
             known = [t for n, t in (lv.get("sinceOf") or {}).items() if n in keep]
@@ -742,13 +802,57 @@ def moments(trade, chart, m1, by_tf=None, market=None):
         for x in table
         if str(x.get("tf")) in ("Daily", "4H", "1H")
     ]
-    if high:
+    inner = [
+        f"{x['tf']} {x['internal']}"
+        for x in (chart.get("nexusTable") or {}).get("rows") or []
+        if x.get("internal") in ("up", "down")
+        and str(x.get("tf")) in ("Daily", "4H", "1H", "15m", "5m")
+    ]
+    if high or inner:
         add(
             at,
             "context",
             "structure",
-            "Swing: " + ", ".join(high),
+            "Swing: "
+            + ", ".join(high)
+            + (". Internal: " + ", ".join(inner) if inner else ""),
+            shown=at,
         )
+
+    # the levels around the entry, nearest first (D80): what the price is working, with the stop and the target marked
+    def around_entry(side_up):
+        near_ = [
+            lv
+            for lv in lines
+            if (lv["price"] > e) == side_up
+            and lv["price"] != e
+            and abs(lv["price"] - e) <= 3 * risk
+            and any(_weight(n) is not None for n in lv["names"])
+        ]
+        today_ = [
+            lv
+            for lv in near_
+            if min(_weight(n) for n in lv["names"] if _weight(n) is not None) < 2
+        ]
+        near_ = sorted(today_ or near_, key=lambda lv: abs(lv["price"] - e))
+        edge = s if (s > e) == side_up else g
+        word_ = "stop" if edge == s else "target"
+        at_edge = min(near_, key=lambda lv: abs(lv["price"] - edge), default=None)
+        if at_edge is not None and not (
+            risk and abs(at_edge["price"] - edge) <= 0.1 * risk
+        ):
+            at_edge = None
+        # the three nearest, and the level the stop or the target sits on even when it is further
+        near_ = [lv for lv in near_ if lv is at_edge or lv in near_[:3]]
+        said = []
+        for lv in near_:
+            mark = f" (your {word_})" if lv is at_edge else ""
+            said_ = _said(" / ".join(lv["names"]))
+            said.append(f"{lv['price']:g} {_the(said_)}{said_}{mark}")
+        if risk and at_edge is None:
+            said.append(f"{edge:g} (your {word_})")
+        return said
+
     state = [(k, _known(market, k, at)) for k in ("4h", "1h", "15m", "5m", "1m")]
     state = [(k, x) for k, x in state if x]
     if state:
@@ -766,6 +870,16 @@ def moments(trade, chart, m1, by_tf=None, market=None):
         ]
         if rsi:
             add(at, "context", "rsi", "RSI: " + ", ".join(rsi))
+    for word, side_up in (("Above", True), ("Below", False)):
+        said = around_entry(side_up)
+        if said:
+            add(
+                at,
+                "context",
+                "level",
+                f"{word} the entry: " + "; ".join(said),
+                shown=at,
+            )
 
     # ---- before the entry: what price did at the levels, each read only from when it existed
     bars = _bars(m1, step)
@@ -797,8 +911,9 @@ def moments(trade, chart, m1, by_tf=None, market=None):
                     f"The {x['name']} was made",
                     shown=made - made % MIN,
                 )
+            said_ = _said(x["level"])
             what = re.sub(r" by [-+0-9.e]+", "", x["what"]).replace(
-                " it", f" the {x['name']}", 1
+                " it", f" {_the(said_)}{said_}", 1
             ) + _wick_minute(m1, x["_t"], st, x["what"])
             add(
                 x["_t"] + st,
@@ -1146,7 +1261,7 @@ def moments(trade, chart, m1, by_tf=None, market=None):
             0 if x["part"] == "context" else x["_at"] - x["_at"] % step,
             -1 if first else 0,
             x["_n"] if first else x["_at"],
-            kinds.get(x["kind"], 9),
+            0 if x["part"] == "context" else kinds.get(x["kind"], 9),
             x["_n"],
         )
 

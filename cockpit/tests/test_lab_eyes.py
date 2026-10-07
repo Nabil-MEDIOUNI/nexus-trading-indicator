@@ -357,12 +357,20 @@ class Moments(unittest.TestCase):
                     "structure",
                     "Swing: 4H up, 1H down",
                 ),
+                # the levels around the entry, nearest first, the stop and the target marked (D80)
+                (
+                    "context",
+                    "09:35",
+                    "level",
+                    "Above the entry: 121.27 the previous day's high (your stop)",
+                ),
+                ("context", "09:35", "level", "Below the entry: 120.864 (your target)"),
                 # London is still running: its high so far is no level yet, the previous day's high is one
                 (
                     "before",
                     "09:25",
                     "level",
-                    "Price touched the previous day's high (PDH) to the tick and turned down",
+                    "Price touched the previous day's high to the tick and turned down",
                 ),
                 (
                     "before",
@@ -383,7 +391,7 @@ class Moments(unittest.TestCase):
             ],
         )
         # where the replay goes: the close of each candle, so the candle is on the chart
-        self.assertEqual([m["t"] for m in got][1:4], [at - 9 * MIN, at - 5 * MIN, at])
+        self.assertEqual([m["t"] for m in got][3:6], [at - 9 * MIN, at - 5 * MIN, at])
         self.assertTrue(all(isinstance(m["t"], int) for m in got))
 
     def test_a_position_whose_price_never_traded_and_a_stopped_one(self):
@@ -401,13 +409,16 @@ class Moments(unittest.TestCase):
             any(t.startswith("Furthest against") for t in texts)
         )  # the worst moment is the stop itself
 
-    def test_the_traders_own_lines_and_the_sr_edges_stay_out_of_the_line(self):
+    def test_the_traders_own_lines_and_the_break_lines_stay_out_of_the_line(self):
         chart = dict(self.chart, drawings=[], srChannels=[])
         self.assertIsNone(E._weight("your fib 0.5"))
-        self.assertIsNone(E._weight("S/R (15min) bottom"))
         self.assertIsNone(E._weight("BOS up"))
         self.assertEqual(E._weight("Asia high"), 0)
-        self.assertEqual(E._weight("previous day's high (PDH)"), 1)
+        self.assertEqual(E._weight("previous day's high (PDH)"), 0)
+        self.assertEqual(
+            E._weight("S/R (15min) bottom"), 1
+        )  # D80: the edges are in, after the sessions
+        self.assertEqual(E._weight("yesterday's New York lunch low"), 2)
         self.assertTrue(E.moments(self.trade, chart, self.rows, {}))
 
 
@@ -595,7 +606,7 @@ class Accuracy(unittest.TestCase):
             ]
 
         self.assertEqual(
-            by("context"),
+            [x for x in by("context") if x[1] in ("ema", "rsi")],
             [
                 ("09:35", "ema", "EMA channel: 1H up, 15m up, 5m mixed"),
                 ("09:35", "rsi", "RSI: 1H 69, 15m 61, 5m 52"),
@@ -615,7 +626,7 @@ class Accuracy(unittest.TestCase):
             (
                 "09:25",
                 "level",
-                "Price touched the Asia high to the tick and turned down",
+                "Price touched the Asia high (also 15m S/R zone top) to the tick and turned down",
             ),
             before,
         )
@@ -709,7 +720,9 @@ class Fifteen(Accuracy):
         got = [
             (m["clock"], m["text"])
             for m in self.line(rows=[r[:5] + [100] for r in rows])
-            if "Asia high" in m["text"] and "made" not in m["text"]
+            if "Asia high" in m["text"]
+            and "made" not in m["text"]
+            and m["part"] == "before"
         ]
         self.assertEqual(
             got,
@@ -754,7 +767,7 @@ class Fifteen(Accuracy):
         )
         said = [m["text"] for m in got]
         self.assertIn(
-            "Price reached the previous day's low (PDL)", said
+            "Price reached the previous day's low", said
         )  # on the way to the target
         self.assertFalse(
             [t for t in said if "reached the previous day's high" in t], said
@@ -885,6 +898,200 @@ class EveryTimeframe(Accuracy):
                 ["Target hit, +1.5R"],
                 tf,
             )
+
+
+class TopDown(unittest.TestCase):
+    """2026-10-07, the trader on a SOL sell of 09:30 Berlin: "i don't understand why the system and claude are so hooked up
+    about new york lunch, where there's asia session currently we swept, there's a PDH nearby, the fact that 1H internal and
+    swing are bearish, the fact that the price was getting close and hit the S/R of the 15min where there's high liquidity
+    above it ... top down analysis". Cause: every session's high and low ranked first, yesterday's New York sessions included,
+    and S/R edges were left out; the line and Claude followed. Now today's sessions, the previous period's levels and swing
+    points come first, liquidity, equal highs and lows and S/R edges next, yesterday's sessions last; a level says its other
+    names; and the line starts with the structure of every timeframe and the levels above and below the entry (D80)."""
+
+    def setUp(self):
+        self.at = at = utc(2026, 10, 5, 7, 35)  # Monday 09:35 Berlin
+        # Sunday evening: a New York lunch whose low (121.26) sits a tick from the Asia high; Monday: Asia 02:00 to 06:00
+        rows = flat(utc(2026, 10, 4, 15), at + 200 * MIN, 121.0)
+        rows = with_bar(
+            rows, utc(2026, 10, 4, 16, 5), 121.5, 121.5, 121.26, 121.3
+        )  # 18:05 Berlin, the NY lunch low
+        rows = with_bar(
+            rows, utc(2026, 10, 5, 3, 40), 121.0, 121.27, 121.0, 121.1
+        )  # 05:40 Berlin, the Asia high
+        rows = with_bar(
+            rows, at - 10 * MIN, 121.0, 121.27, 121.0, 121.1
+        )  # 09:25, the tap of the Asia high (and of the lunch low)
+        rows = with_bar(rows, at + 3 * MIN, 121.08, 121.11, 121.08, 121.1)
+        rows = with_bar(rows, at + 63 * MIN, 120.9, 120.9, 120.86, 120.87)
+        self.rows = [r[:5] + [100] for r in rows]
+        self.trade = {
+            "entryTime": at,
+            "tf": "5m",
+            "coin": "SOL",
+            "side": -1,
+            "entry": 121.105,
+            "stop": 121.266,
+            "target": 120.864,
+            "source": "mine",
+        }
+        self.chart = {
+            "moment": "2026-10-05T07:35Z",
+            "levels": [{"label": "PDH", "price": 121.266}],
+            "liquidityLevels": [
+                {
+                    "name": "Liq (15min)",
+                    "price": 121.27,
+                    "since": "2026-10-03T01:00Z",
+                    "closedThrough": False,
+                }
+            ],
+            "srChannels": [{"name": "S/R (15min)", "top": 121.27, "bottom": 120.98}],
+            "nexusTable": {
+                "rows": [
+                    {"tf": "Daily", "internal": "up", "swing": "up"},
+                    {"tf": "1H", "internal": "down", "swing": "down"},
+                    {"tf": "15m", "internal": "up", "swing": "up"},
+                ]
+            },
+        }
+
+    def line(self, chart=None, market=None, rows=None):
+        return E.moments(self.trade, chart or {}, rows or self.rows, {}, market)
+
+    def test_todays_asia_and_the_levels_of_the_chart_come_before_yesterdays_new_york(
+        self,
+    ):
+        got = self.line(self.chart)
+        before = [m["text"] for m in got if m["part"] == "before"]
+        tap = [t for t in before if t.startswith("Price touched the Asia high")]
+        self.assertEqual(
+            tap,
+            [
+                "Price touched the Asia high (also 15m liquidity and 15m S/R zone top) to the tick and turned down"
+            ],
+        )
+        self.assertFalse(
+            [t for t in before if "lunch" in t], before
+        )  # yesterday's New York lunch: not when today's Asia is there
+        # the S/R zone's edge is a level of the line
+        rows = with_bar(
+            self.rows, self.at - 20 * MIN, 121.0, 121.0, 120.95, 120.97
+        )  # a dip under the zone's bottom and back
+        rows = with_bar(rows, self.at - 15 * MIN, 120.97, 121.05, 120.96, 121.05)
+        said = [
+            m["text"]
+            for m in self.line(self.chart, rows=[r[:5] + [100] for r in rows])
+            if m["part"] == "before"
+        ]
+        self.assertTrue([t for t in said if "15m S/R zone bottom" in t], said)
+
+    def test_the_line_opens_top_down_with_every_timeframes_structure_and_the_levels_around_the_entry(
+        self,
+    ):
+        got = [
+            (m["kind"], m["text"])
+            for m in self.line(self.chart)
+            if m["part"] == "context"
+        ]
+        self.assertEqual(
+            got[0],
+            (
+                "structure",
+                "Swing: Daily up, 1H down. Internal: Daily up, 1H down, 15m up",
+            ),
+        )
+        above = [t for k, t in got if t.startswith("Above the entry: ")]
+        below = [t for k, t in got if t.startswith("Below the entry: ")]
+        self.assertEqual(
+            above,
+            [
+                "Above the entry: 121.266 the previous day's high (your stop); 121.27 the Asia high (also 15m liquidity and 15m S/R zone top)"
+            ],
+        )
+        self.assertEqual(
+            below,
+            [
+                "Below the entry: 121 the Asia low; 120.98 the 15m S/R zone bottom; 120.864 (your target)"
+            ],
+        )
+
+    def test_the_level_the_stop_sits_on_is_named_even_behind_three_nearer_ones_and_yesterday_has_no_the(
+        self,
+    ):
+        # three liquidity levels between the entry and the stop, the previous day's high at the stop
+        chart = dict(
+            self.chart,
+            liquidityLevels=[
+                {
+                    "name": "Liq (15min)",
+                    "price": p,
+                    "since": "2026-10-03T01:00Z",
+                    "closedThrough": False,
+                }
+                for p in (121.15, 121.18, 121.21)
+            ],
+            srChannels=[],
+        )
+        above = [
+            m["text"]
+            for m in self.line(chart)
+            if m["part"] == "context" and m["text"].startswith("Above the entry: ")
+        ]
+        self.assertEqual(
+            above,
+            [
+                "Above the entry: 121.15 the 15m liquidity; 121.18 the 15m liquidity; 121.21 the 15m liquidity; "
+                "121.266 the previous day's high (your stop)"
+            ],
+        )
+        # a trade of the New York afternoon, with nothing of today at 121.5: yesterday's lunch high is said without "the"
+        trade = dict(self.trade, entryTime=self.at + 8 * 60 * MIN, stop=121.6)
+        rows = (
+            with_bar(  # the fixture's candles end at noon: the afternoon needs its own
+                flat(utc(2026, 10, 4, 15), self.at + 9 * 60 * MIN, 121.0),
+                utc(2026, 10, 4, 16, 5),
+                121.5,
+                121.5,
+                121.26,
+                121.3,
+            )
+        )
+        rows = with_bar(
+            rows, self.at + 8 * 60 * MIN - 10 * MIN, 121.0, 121.5, 121.0, 121.1
+        )
+        said = [
+            m["text"]
+            for m in E.moments(
+                trade,
+                {"moment": "2026-10-05T15:35Z"},
+                [r[:5] + [100] for r in rows],
+                {},
+            )
+            if "lunch" in m["text"]
+        ]
+        self.assertTrue(said and all("the yesterday" not in t for t in said), said)
+        self.assertTrue(
+            any(
+                t.startswith("Price touched yesterday's New York lunch high")
+                for t in said
+            ),
+            said,
+        )
+
+    def test_claude_is_told_to_read_top_down(self):
+        import lab_claude
+
+        s = E.surroundings(self.trade, self.chart, self.rows, {})
+        names = [
+            x["level"]
+            for f in s["timeframes"].values()
+            for x in f.get("atTheLevels") or []
+        ]
+        self.assertTrue(names and all("lunch" not in n for n in names[:2]), names)
+        p = lab_claude.story_prompt(self.trade, "x")
+        self.assertIn("top down", p.lower())
+        self.assertIn("yesterday", p.lower())
 
 
 class Gaps(Accuracy):

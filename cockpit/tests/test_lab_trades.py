@@ -235,6 +235,11 @@ if "WRITE WHAT HAPPENED" in prompt:
     print("STORY: 09:25 | London ran the Asia high to the tick and turned")
     print("STORY: 25:99 | no such time")
     print("STORY: 09:35 | You sold the 0.5 of the leg")
+    if "THE OUTCOME" in prompt and "YOUR LAST STORY" not in prompt:
+        print("STORY: 09:50 | Price runs through the stop, -1R")  # wrong on a trade that hit its target (D81)
+    if "YOUR LAST STORY" in prompt:
+        print("STORY: 09:50 | Price runs over the London high, the worst point")
+        print("STORY: 10:30 | Price reaches the target, +1.5R")  # still wrong: the target was hit at 10:38
     sys.exit(0)
 if "PROPOSE THE VERDICT" in prompt:
     print("RIGHT: Clean CHoCH")
@@ -704,7 +709,7 @@ class Conversation(base.ServerCase):
                 "London ran the Asia high to the tick and turned",
                 "You sold the 0.5 of the leg",
             ],
-        )  # a line with no real time is dropped
+        )  # a line with no real time is dropped; the fake's story has no outcome block here, so nothing is checked
         self.assertTrue(all(isinstance(x["t"], int) and x["clock"] for x in story))
         kept = [
             t
@@ -712,6 +717,54 @@ class Conversation(base.ServerCase):
             if t["id"] == self.trade["id"]
         ][0]
         self.assertEqual(len(kept["story"]), 2)
+
+    def test_a_story_line_against_the_outcome_goes_back_to_claude_once_and_what_stays_wrong_is_dropped(
+        self,
+    ):
+        # D81: the fake tells "through the stop, -1R" on a trade that hit its target; asked again it puts that right but
+        # places the target at 10:30 when it was hit at 10:45: that line is dropped
+        import lab_eyes
+        import lab_store
+
+        at = self.trade["entryTime"]
+
+        def row(clock, part, text):
+            return {
+                "t": lab_eyes.moment_of(clock, at),
+                "clock": clock,
+                "part": part,
+                "kind": "trade",
+                "text": text,
+            }
+
+        line = [
+            row("09:35", "entry", "You bought"),
+            row("10:12", "during", "Worst point: -0.7R"),
+            row("10:45", "exit", "Target hit, +1.5R"),
+        ]
+        lab_store.set_result(
+            server.LAB_DIR,
+            self.trade["id"],
+            True,
+            {"exit": "target", "R": 1.5, "at": line[2]["t"], "mins": 70},
+        )
+        real = server.claude_picture
+        server.claude_picture = lambda trade: dict(real(trade), line=line)
+        try:
+            status, body = self.api.call(
+                "POST", "/api/lab/trades/story", {"id": self.trade["id"]}
+            )
+        finally:
+            server.claude_picture = real
+        self.assertEqual(status, 200, body)
+        self.assertEqual(
+            [x["text"] for x in body["trade"]["story"]],
+            [
+                "London ran the Asia high to the tick and turned",
+                "You sold the 0.5 of the leg",
+                "Price runs over the London high, the worst point",
+            ],
+        )
 
     def test_phrasing_works_on_any_text_of_a_trade_and_saves_nothing(self):
         before = self.api.call("GET", "/api/lab/trades")[1]["trades"]
@@ -1034,6 +1087,110 @@ class Story(unittest.TestCase):
                 for f in lab_claude.facts(lab_claude.entry_read(trade, chart), None)
             ],
             ["entry", "stop", "target"],
+        )
+
+
+class Outcome(unittest.TestCase):
+    """D81, 2026-10-07: Claude told "through the stop, -1R" at 10:10 on a trade that hit its target at 11:16 with a worst point
+    of -0.7R, against a prompt that said so. The story is checked against the outcome and a wrong line goes back once."""
+
+    def setUp(self):
+        import lab_claude
+        import lab_eyes
+
+        self.C = lab_claude
+        at = 1791185400000  # Mon 5 Oct 2026 09:30 Berlin
+        self.trade = {
+            "id": "x",
+            "coin": "SOL",
+            "tf": "5m",
+            "entryTime": at,
+            "side": -1,
+            "entry": 121.63,
+            "stop": 122.26,
+            "target": 120.68,
+            "source": "mine",
+            "result": {"exit": "target", "R": 1.5},
+        }
+        m = 60000
+
+        def row(t, part, text):
+            return {
+                "t": at + t * m,
+                "clock": lab_eyes.berlin(at + t * m, day=False),
+                "part": part,
+                "kind": "trade",
+                "text": text,
+            }
+
+        self.line = [
+            row(0, "entry", "You sold"),
+            row(2, "entry", "Entry filled"),
+            row(42, "during", "Worst point: -0.7R"),
+            row(106, "exit", "Target hit, +1.5R"),
+        ]
+
+    def said(self, lines):
+        return self.C.parse_story(
+            "\n".join(f"STORY: {c} | {t}" for c, t in lines), self.trade["entryTime"]
+        )
+
+    def test_the_outcome_is_told_as_fixed_facts(self):
+        s = self.C.outcome_text(self.trade, self.line)
+        self.assertIn("Worst point: -0.7R at 10:12", s)
+        self.assertIn("Target hit, +1.5R at 11:16", s)
+        self.assertIn("The stop was never touched", s)
+        self.assertIn(
+            "THE OUTCOME", self.C.story_prompt(self.trade, "c", line=self.line)
+        )
+        self.assertEqual(self.C.outcome_text(self.trade, []), "")
+
+    def test_a_stop_hit_a_target_at_the_wrong_minute_and_a_loss_past_the_worst_point_are_wrong(
+        self,
+    ):
+        story = self.said(
+            [
+                (
+                    "10:10",
+                    "The 5m candle of 10:05 closes above the London high and through the stop: -1R.",
+                ),
+                ("10:12", "Price runs over the London high, the worst point, -0.65R."),
+                (
+                    "10:50",
+                    "After tagging the swing LH, the 5m candle of 10:45 closes past the target.",
+                ),
+                (
+                    "11:16",
+                    "Price falls through the lunch lows and reaches the target, +1.5R.",
+                ),
+                ("10:20", "The stop sits above the previous day's high, untouched."),
+                ("10:30", "Price is -0.9R under water for a minute."),
+            ]
+        )
+        wrong = self.C.check_story(story, self.trade, self.line)
+        self.assertEqual(
+            [(x["clock"], why) for x, why in wrong],
+            [
+                ("10:10", "the stop was never touched"),
+                ("10:30", "the worst point was -0.7R"),
+                ("10:50", "the target was hit at 11:16"),
+            ],
+        )
+        text = self.C.wrong_text(wrong)
+        self.assertIn("YOUR LAST STORY", text)
+        self.assertIn("10:10 | The 5m candle of 10:05", text)
+        # a stopped trade: the target is never reached, the stop hit at its minute is right
+        stopped = dict(self.trade, result={"exit": "stop", "R": -1})
+        line = self.line[:3] + [dict(self.line[3], text="Stopped out, -1R")]
+        story = self.said(
+            [
+                ("11:16", "Price takes the stop, -1R."),
+                ("11:00", "Price reaches the target."),
+            ]
+        )
+        self.assertEqual(
+            [(x["clock"], why) for x, why in self.C.check_story(story, stopped, line)],
+            [("11:00", "the target was never reached")],
         )
 
 
