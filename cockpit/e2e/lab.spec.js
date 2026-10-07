@@ -483,6 +483,59 @@ test.describe("the Lab", () => {
     expect(canvas).toBeLessThanOrEqual(b.chart.bottom + 1);
   });
 
+  test("at a 1280px window with the list open, the replay bar is not cut: what has no room shortens, the buttons stay", async ({ page, app }) => {
+    // 2026-10-07, found on the trader's trade at 1280px: the list (280) and the page at its smallest (340) left the chart
+    // 640px, and the bar, centred and unable to shrink, ran out on both sides ("Back to the ent", the Back button gone)
+    seed(app, 1);
+    await page.setViewportSize({ width: 1280, height: 800 });
+    await openLab(page);
+    await expect(page.locator("#rpEntry")).toBeVisible();
+    await expect(page.locator("#rpResult")).toBeVisible();
+    const out = await page.evaluate(() => {
+      const bar = document.querySelector("#cvReplayBar"), r = bar.getBoundingClientRect();
+      return [...bar.children].filter((k) => !k.hidden && k.getBoundingClientRect().width > 0 && !k.classList.contains("sr")).filter((k) => { const b = k.getBoundingClientRect(); return b.left < r.left - 1 || b.right > r.right + 1; }).map((k) => k.id || k.tagName);
+    });
+    expect(out).toEqual([]);
+    // the buttons keep their full size and their words; only the status may shorten
+    for (const id of ["#rpBack", "#rpPlay", "#rpStep"]) expect(await page.locator(id).evaluate((el) => Math.round(el.getBoundingClientRect().width))).toBe(30);
+    expect(await page.locator("#rpEntry").evaluate((el) => el.scrollWidth <= el.clientWidth + 1)).toBe(true);
+  });
+
+  test("the entry checklist stands first: each check a fact at its minute, with, against or not read", async ({ page, app }) => {
+    // 2026-10-07 (D83): "make the system think like a human professional trader where we clearly mark a checklist of what
+    // happened to be convinced to enter a trade"
+    seed(app, 1);
+    const entry = AT - 900000;
+    const checks = [
+      { key: "direction", title: "Direction", ok: false, fact: "Daily up, 4H up, 1H down: 1 of 3 with the sell", t: entry, rule: "Daily, 4H and 1H swing: 2 or 3 with the trade" },
+      { key: "sweep", title: "Sweep", ok: true, fact: "Price took the Asia high (also previous 4H high and 15m liquidity) at 09:06, the second time (the first at 08:53), and the 5m candle of 09:10 closed back under it", t: entry - 1200000, rule: "A named level taken or touched, then closed back" },
+      { key: "zone", title: "Entry zone", ok: null, fact: "Not read: no sweep, so no leg", t: entry, rule: "Past the 0.5 of the leg" },
+    ];
+    await page.route("**/api/lab/trades/read", async (route) => { const res = await route.fetch(), body = await res.json(); await route.fulfill({ response: res, json: Object.assign(body, { checks, moments: [{ t: entry, clock: "08:15", part: "entry", kind: "trade", text: "The rules bought" }] }) }); });
+    await page.setViewportSize({ width: 1280, height: 800 }); // the page at its narrowest (340px): the facts wrap, nothing is cut
+    await openLab(page);
+    await expect(page.locator("#labEntry .lab-entry-check .nm")).toHaveText(["Direction", "Sweep", "Entry zone"]);
+    await expect(page.locator("#labEntry .lab-entry-check .what")).toHaveText(checks.map((c) => c.fact));
+    await expect(page.locator("#labEntry .lab-entry-check")).toHaveClass([/against/, /with/, /unread/]);
+    await expect(page.locator("#labEntry .lab-entry-check .sr")).toHaveText(["Against the rule:", "With the rule:", "Not read:"]);
+    await expect(page.locator("#labEntry .lab-story-note")).toContainText("1 of 3 with the trading rules");
+    await expect(page.locator('#labPath [data-go="checklist"] .st')).toHaveText("1 of 3");
+    // first on the page, before what happened
+    const tops = await page.evaluate(() => ["#labEntry", "#labStory"].map((sel) => document.querySelector(sel).getBoundingClientRect().top));
+    expect(tops[0]).toBeLessThan(tops[1]);
+    // nothing runs out of its row at the narrowest page
+    expect(await page.evaluate(() => [...document.querySelectorAll("#labEntry .lab-entry-check")].every((b) => b.scrollWidth <= b.clientWidth + 1))).toBe(true);
+    // a check clicked: the replay goes to its minute, and the check is marked
+    await page.locator("#labEntry .lab-entry-check").nth(1).click();
+    await expect.poll(() => page.evaluate(() => ChartView.chart.replay.state().moment)).toBe(entry - 1200000);
+    await expect(page.locator("#labEntry .lab-entry-check").nth(1)).toHaveAttribute("aria-current", "true");
+    // the script checks Claude makes in the talk keep their own look (the two once shared a name, a class and an id)
+    expect(await page.evaluate(() => document.querySelectorAll("#labEntry").length)).toBe(1);
+    // and it folds like every part of the page
+    await page.locator('#labEntry .lab-fold').click();
+    await expect(page.locator("#labEntry .lab-entry-check").first()).toBeHidden();
+  });
+
   test("the review is a story: what happened as moments that move the chart, the talk with Claude, and the verdict last", async ({ page, app }) => {
     // 2026-10-05: "the review has to have a story ... we answer why A/A+ and give a name before even doing the review with
     // claude makes no sense and the quick actions are not relevant most of the time like how can i say what went wrong in a
@@ -681,7 +734,7 @@ test.describe("the Lab", () => {
     seed(app, 2);
     await openLab(page);
     // the path: the four parts of a review in their order, each one click away, each saying where it stands
-    await expect(page.locator(".lab-path button .nm")).toHaveText(["Story", "Talk", "Verdict", "Script"]);
+    await expect(page.locator(".lab-path button .nm")).toHaveText(["Checklist", "Story", "Talk", "Verdict", "Script"]); // the checklist first (D83)
     expect(await page.evaluate(() => [...document.querySelectorAll(".lab-path *")].filter((e) => e.scrollWidth > e.clientWidth + 1).map((e) => e.textContent))).toEqual([]); // no word of it is cut off
     await expect(page.locator('.lab-path button[data-done="true"]')).toHaveCount(0);
     await page.locator('[data-grade="A"]').click();

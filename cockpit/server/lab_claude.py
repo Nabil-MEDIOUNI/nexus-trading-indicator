@@ -6,6 +6,8 @@ swingPoints, breaks, levels, equalHighsLows, fvgs, liquidityLevels, rsi14, volum
 
 import json
 import re
+
+from lab_checks import checklist_text
 from datetime import datetime, timezone
 
 RULES = """How the lab's rules find a setup (docs/cockpit.md 0.10): killzones London 02:00 to 05:00, New York AM 09:30 to 11:00,
@@ -625,7 +627,14 @@ def _drew(m):
 
 
 def picture_text(
-    trade, around=None, line=None, ground=None, others=None, story_=None, chart_now=None
+    trade,
+    around=None,
+    line=None,
+    ground=None,
+    others=None,
+    story_=None,
+    chart_now=None,
+    checks=None,
 ):
     """Everything Claude is given about a trade, the same for every button that asks it (the talk, the names, the why, the
     draft of the script, the phrasing; D72): the trade, what the two agreed and the setup's script, the other reviewed trades,
@@ -661,6 +670,8 @@ THE TRADE
 
 THE TRADER'S OTHER REVIEWED TRADES (the most alike first; what was settled for the same setup's name holds for this trade too)
 {others_text(trade, others)}
+
+{checklist_text(checks) or "THE ENTRY CHECKLIST: (not worked out: no candles)"}
 
 WHAT HAPPENED, AS THE TRADER SEES IT LISTED BESIDE THE CHART (a line of moments they click to move the replay, each read from
 the market map and the candles and only from when it was known; speak of these moments by their clock times, and tell the
@@ -703,7 +714,15 @@ QUESTIONS YOU ALREADY ASKED IN THIS REVIEW, WITH THE ANSWERS
 
 
 def suggest_prompt(
-    trade, what, story_, names, around=None, line=None, ground=None, others=None
+    trade,
+    what,
+    story_,
+    names,
+    around=None,
+    line=None,
+    ground=None,
+    others=None,
+    checks=None,
 ):
     """The prompt for Claude's three names of a setup, or three lines of why for its grade (D54): precise, from the facts, and
     from the same picture the conversation has (D72)."""
@@ -730,7 +749,7 @@ objective: every word must be true of this chart.
 
 NAMES IN USE: {dump(names)}
 
-{picture_text(trade, around, line, ground, others, story_)}
+{picture_text(trade, around, line, ground, others, story_, checks=checks)}
 
 HOW THE RULES' SETUPS ARE FOUND (only for a setup the rules found)
 {RULES}"""
@@ -745,7 +764,14 @@ def told_text(trade):
 
 
 def story_prompt(
-    trade, candles, around=None, line=None, ground=None, others=None, story_=None
+    trade,
+    candles,
+    around=None,
+    line=None,
+    ground=None,
+    others=None,
+    story_=None,
+    checks=None,
 ):
     """The prompt for what happened, told by Claude (D77): from the system's observations and the candles themselves, a few
     lines the trader reads first, each at its exact moment."""
@@ -773,7 +799,7 @@ candles. Names of levels as the trader says them. At most one price in the whole
 THE CANDLES (Berlin time, open time of each candle, then open high low close volume)
 {candles}
 
-{picture_text(trade, around, line, ground, others, story_)}"""
+{picture_text(trade, around, line, ground, others, story_, checks=checks)}"""
 
 
 R_SAID = re.compile(r"([-+]?\d+(?:\.\d+)?)\s?R\b")
@@ -882,7 +908,14 @@ def parse_story(text, entry_ms):
 
 
 def verdict_prompt(
-    trade, labels, around=None, line=None, ground=None, others=None, story_=None
+    trade,
+    labels,
+    around=None,
+    line=None,
+    ground=None,
+    others=None,
+    story_=None,
+    checks=None,
 ):
     """The prompt for the verdict Claude proposes (D76): the short answers the trader picks from, and the grade it would give,
     from the whole review of this trade and the trader's other trades."""
@@ -901,7 +934,7 @@ of the setup's script is a BETTER line. No em dashes.
 
 LABELS ALREADY IN USE: {", ".join(labels) or "(none yet)"}
 
-{picture_text(trade, around, line, ground, others, story_)}"""
+{picture_text(trade, around, line, ground, others, story_, checks=checks)}"""
 
 
 def parse_verdict(text):
@@ -928,7 +961,14 @@ def parse_verdict(text):
 
 
 def phrase_prompt(
-    trade, text, around=None, line=None, ground=None, others=None, story_=None
+    trade,
+    text,
+    around=None,
+    line=None,
+    ground=None,
+    others=None,
+    story_=None,
+    checks=None,
 ):
     """The prompt for phrasing what the trader wrote quickly: their own points in clear words, with the chart and the
     conversation at hand so every name of a level and every clock time is the right one (D72)."""
@@ -938,7 +978,7 @@ Keep every point and its meaning; add nothing, no advice, no judgement; keep the
 liquidity, killzone, HH, HL, LH, LL, S/R). Use what is below only to get the names of levels, the timeframes and the clock
 times right where the trader meant them: never to add a point they did not make. Answer with the rewritten text only.
 
-{picture_text(trade, around, line, ground, others, story_)}
+{picture_text(trade, around, line, ground, others, story_, checks=checks)}
 
 THE TRADER'S TEXT
 {text.strip()}"""
@@ -1053,7 +1093,9 @@ DOES NOT COUNT WHEN
 CONCEPTS = "session level, previous period level, liquidity, structure, FVG, S/R, EMA, RSI, the trader's fib, time of day, risk"
 
 
-def script_prompt(trade, around=None, line=None, ground=None, story_=None, others=None):
+def script_prompt(
+    trade, around=None, line=None, ground=None, story_=None, others=None, checks=None
+):
     """The prompt for the draft of a setup's script (D69): from this trade's review, the steps that make the setup, so that
     the system can later find such a trade by itself. The same picture as the conversation (D72)."""
     return f"""You and a day trader review trades in the Nexus Cockpit to define the trader's setups. WRITE THE SCRIPT of this
@@ -1076,7 +1118,7 @@ words, never several conditions joined with "or". Mark as must only what this tr
 unless the review contradicts them; do not repeat a line that is already there in other words. No ASK line when the review
 left nothing open. No em dashes.
 
-{picture_text(trade, around, line, ground, others, story_)}"""
+{picture_text(trade, around, line, ground, others, story_, checks=checks)}"""
 
 
 def parse_script(text, entry_ms):
@@ -1124,6 +1166,7 @@ def prompt(
     ground=None,
     line=None,
     others=None,
+    checks=None,
 ):
     """The prompt for one answer (D63). around: lab_eyes.surroundings, the sessions, the names of every level, each timeframe
     and how the trade went, in Berlin time. picture: the file name of the chart as the trader sees it now, which Claude looks
@@ -1148,7 +1191,7 @@ Take your time: read everything below before you answer.
 
 {eyes}
 
-{picture_text(trade, around, line, ground, others, story_, chart_now)}
+{picture_text(trade, around, line, ground, others, story_, chart_now, checks)}
 
 HOW THE RULES' SETUPS ARE FOUND (for a setup the rules found; the trader's own trades follow the trader's rules above)
 {RULES}

@@ -69,6 +69,21 @@ class MapEndpoint(base.ServerCase):
         _, body = self.get("coin=BTC&tf=1h&from=2000&to=10000&at=6000")
         self.assertEqual([e["id"] for e in body["events"]], ["internal|1h|3000|1"])
 
+    def test_fvgs_are_answered_only_when_asked_for(self):
+        # D82: the map holds every FVG; the Review asks for them, the default answer stays as it was
+        db = sqlite3.connect(server.MAP.path)
+        db.execute(
+            "INSERT INTO events VALUES ('BTC','1h','fvg|1h|2000|-1','fvg','fvg',2000,4000,?)",
+            (json.dumps({"dir": -1, "lo": 9, "hi": 10}),),
+        )
+        db.commit()
+        db.close()
+        _, body = self.get("coin=BTC&tf=1h&from=0&to=10000&at=6000")
+        self.assertNotIn("fvg", [e["concept"] for e in body["events"]])
+        _, body = self.get("coin=BTC&tf=1h&from=0&to=10000&at=6000&concepts=fvg")
+        self.assertEqual([e["id"] for e in body["events"]], ["fvg|1h|2000|-1"])
+        self.assertEqual(body["events"][0]["hi"], 10)
+
     def test_bad_requests_are_refused(self):
         for q in (
             "coin=NOPE&tf=1h&from=0&to=1",

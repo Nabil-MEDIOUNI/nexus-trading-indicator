@@ -1194,6 +1194,45 @@ class Outcome(unittest.TestCase):
         )
 
 
+class MarketAround(unittest.TestCase):
+    def test_the_review_asks_the_map_for_every_timeframe_its_fvgs_and_the_bias_at_the_entry(
+        self,
+    ):
+        # D82: before, the trade's timeframe, 15m and 1H only, and no FVGs
+        calls = []
+
+        class Map:
+            def available(self):
+                return True
+
+            def query(self, coin, tf, frm, to, at=None, concepts=None):
+                calls.append((tf, frm, to, at, tuple(concepts or ())))
+                return {"events": [], "series": []}
+
+            def state(self, coin, at=None):
+                return {"rows": [{"tf": "1d", "swing": 1}], "at": at}
+
+        real = server.MAP
+        server.MAP = Map()
+        try:
+            got = server.market_around(
+                {"coin": "SOL", "tf": "5m"}, 10**12, 10**12 + 3600000
+            )
+        finally:
+            server.MAP = real
+        tfs = {c[0] for c in calls}
+        self.assertEqual(tfs, {"5m", "15m", "1h", "4h", "1d", "1w"})
+        self.assertTrue(all("fvg" in c[4] and "period" in c[4] for c in calls))
+        week = next(c for c in calls if c[0] == "1w")
+        self.assertLessEqual(
+            week[1], 10**12 - 14 * 24 * 3600000
+        )  # two weeks back at least: the previous week is there
+        self.assertEqual(
+            got["state"]["at"], 10**12
+        )  # the bias as known at the entry, not at the end
+        self.assertEqual(got["state"]["rows"][0]["swing"], 1)
+
+
 class Voice(unittest.TestCase):
     """2026-10-05, the trader on Claude's review of the SOL sell: "the way it talks about price with numbers, this is all non
     human review friendly ... less text, more tools, drawing, faster call to action"."""
@@ -1397,6 +1436,22 @@ class Memory(unittest.TestCase):
                     "text": "Price touched the Asia high to the tick and turned down",
                 }
             ],
+            "checks": [  # D83: the entry checklist, fixed facts for every button
+                {
+                    "key": "trigger",
+                    "title": "Trigger",
+                    "ok": True,
+                    "fact": "5m change of character down, closed at 09:35, at the entry",
+                    "t": 1,
+                },
+                {
+                    "key": "direction",
+                    "title": "Direction",
+                    "ok": False,
+                    "fact": "Daily up, 4H up, 1H up: 0 of 3 with the sell",
+                    "t": 1,
+                },
+            ],
             "ground": [
                 {"text": "A touch counts as a sweep", "setup": ""},
                 {"text": "Entry at the 0.5 of the leg", "setup": "London Asia sweep"},
@@ -1467,6 +1522,14 @@ class Memory(unittest.TestCase):
             "- [must] The fib 0 is the low of the change of character candle", p
         )  # what is settled
         self.assertIn("ETH buy", p)  # the other trades
+        self.assertIn("THE ENTRY CHECKLIST", p)  # D83: the checklist, as fixed facts
+        self.assertIn(
+            "- Trigger (with): 5m change of character down, closed at 09:35, at the entry",
+            p,
+        )
+        self.assertIn(
+            "- Direction (against): Daily up, 4H up, 1H up: 0 of 3 with the sell", p
+        )
 
     def test_the_conversation_is_read_whole_with_what_is_settled_and_what_was_asked(
         self,
@@ -1756,6 +1819,9 @@ class LockPurgeNames(base.ServerCase):
         self.assertNotIn(
             "facts", read
         )  # the panel shows no lines of the read (D61): none are worked out for it
+        self.assertEqual(
+            read["checks"], []
+        )  # D83: no candles here, so no checklist, and the read still answers
         self.assertEqual(len(read["lessons"]), 1)
 
     def test_every_rules_setup_gets_its_result_under_the_traders_rule_once(self):

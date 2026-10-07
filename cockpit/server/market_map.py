@@ -37,6 +37,9 @@ COINS = (
     "JTO",
 )
 CONCEPTS = ("swing", "internal", "equal", "session", "period")
+ASKED_ONLY = (
+    "fvg",
+)  # answered only when asked for (D82): the Review reads them, the default answer stays as it was
 MAX_EVENTS = 20000
 
 
@@ -77,7 +80,7 @@ class MarketMap:
             raise HttpError(
                 400, "bad_request", "from and to must be milliseconds, from before to."
             )
-        concepts = [c for c in (concepts or CONCEPTS) if c in CONCEPTS]
+        concepts = [c for c in (concepts or CONCEPTS) if c in CONCEPTS + ASKED_ONLY]
         at = int(time.time() * 1000) if at is None else at
         if not self.available():
             return {

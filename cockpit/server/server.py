@@ -45,6 +45,7 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
 import candle_store
 import kraken_history
+import lab_checks
 import lab_claude
 import lab_eyes
 import lab_result
@@ -520,12 +521,26 @@ def read_trade(body):
             trade["coin"], p, market=not out and trade["source"] == "rules"
         )
         out.append(read)
-    try:
-        line = trade_surroundings(trade, lab_eyes.moments) or []
+    try:  # the line of moments and the entry checklist (D83), from one fetch of the candles and the map
+        both = (
+            trade_surroundings(
+                trade,
+                lambda *a: {
+                    "moments": lab_eyes.moments(*a),
+                    "checks": lab_checks.checklist(*a),
+                },
+            )
+            or {}
+        )
     except Exception as e:  # noqa: BLE001 (the line is a help: the read still answers)
         log.warning("no moments for %s: %s", trade.get("id"), e)
-        line = []
-    return {"trade": out[0], "lessons": out[1:], "moments": line}
+        both = {}
+    return {
+        "trade": out[0],
+        "lessons": out[1:],
+        "moments": both.get("moments") or [],
+        "checks": both.get("checks") or [],
+    }
 
 
 def lock_trade(body):
@@ -603,6 +618,37 @@ def trade_story(trade):
     return st
 
 
+# how far back the Review reads each timeframe of the map (D82): the day before for the small ones, the weeks before for the
+# 4H, the months before for the day, and more than the previous week for the week
+MAP_BACK = {
+    "1m": 30 * 3600000,
+    "5m": 30 * 3600000,
+    "15m": 30 * 3600000,
+    "1h": 5 * 24 * 3600000,
+    "4h": 14 * 24 * 3600000,
+    "1d": 60 * 24 * 3600000,
+    "1w": 400 * 24 * 3600000,
+}
+
+
+def market_around(trade, at, end):
+    """The market map around a trade (D82): the trade's timeframe, 15m, 1H, 4H, Daily and Weekly, each with its structure,
+    session levels, equal highs and lows, previous-period levels and FVGs, known by `end`; and the swing bias of every
+    timeframe as known at the entry (`state`). None when there is no map."""
+    if not MAP.available():
+        return None
+    tfs = {str(trade.get("tf") or "5m").lower(), "15m", "1h", "4h", "1d", "1w"} & set(
+        market_map.TFS
+    )
+    asked = list(market_map.CONCEPTS + market_map.ASKED_ONLY)
+    out = {
+        k: MAP.query(trade["coin"], k, at - MAP_BACK[k], end, at=end, concepts=asked)
+        for k in tfs
+    }
+    out["state"] = MAP.state(trade["coin"], at)
+    return out
+
+
 def trade_surroundings(trade, see=None):
     """Everything around the trade for Claude (lab_eyes.surroundings): 1m candles from 30 hours before the entry to 2 days
     after it, and the 5m, 15m and 1h candles before it."""
@@ -630,14 +676,7 @@ def trade_surroundings(trade, see=None):
     # trade's timeframe, 15m and 1H, as known by the end of the candles read
     market = None
     try:
-        if MAP.available():
-            tfs = {str(trade.get("tf") or "5m").lower(), "15m", "1h"} & set(
-                market_map.TFS
-            )
-            market = {
-                k: MAP.query(trade["coin"], k, at - 30 * 3600000, end, at=end)
-                for k in tfs
-            }
+        market = market_around(trade, at, end)
     except Exception as e:  # noqa: BLE001 (no map: the line is read from the candles and the chart alone)
         log.warning("no market map for %s: %s", trade.get("id"), e)
     # see: another view of the same candles (lab_eyes.moments, the line of moments the page shows)
@@ -694,6 +733,7 @@ def claude_picture(trade):
     return {
         "around": trade_surroundings(trade),
         "line": trade_surroundings(trade, lab_eyes.moments),
+        "checks": trade_surroundings(trade, lab_checks.checklist),
         "ground": lab_store.ground(LAB_DIR),
         "others": [
             t

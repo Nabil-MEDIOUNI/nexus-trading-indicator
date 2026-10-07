@@ -642,7 +642,7 @@ class Accuracy(unittest.TestCase):
             by("entry")[:3],
             [
                 ("09:35", "trade", "You sold"),
-                ("09:35", "fvg", "Entry inside the 4H FVG"),
+                ("09:35", "fvg", "Entry inside the 4H FVG of Sat 3 Oct 10:00"),
                 ("09:35", "level", "Entry inside the 15m S/R zone"),
             ],
         )
@@ -1119,7 +1119,13 @@ class Gaps(Accuracy):
         }
         self.assertEqual(
             self.fvg_rows(forming),
-            [("entry", "09:35", "Entry inside a 4H FVG that is still forming")],
+            [
+                (
+                    "entry",
+                    "09:35",
+                    "Entry inside a 4H FVG of Sat 3 Oct 22:00 that is still forming",
+                )
+            ],
         )
         away = dict(
             forming, top=121.0, bottom=120.95
@@ -1147,7 +1153,8 @@ class Gaps(Accuracy):
             "forming": False,
         }
         self.assertEqual(
-            self.fvg_rows(below), [("during", "10:38", "Price came into the 15m FVG")]
+            self.fvg_rows(below),
+            [("during", "10:38", "Price came into the 15m FVG of 07:00")],
         )
         # the same gap, complete only after the trade ended (its third 15m candle closes at 11:45 Berlin): nothing
         late = dict(below, since="2026-10-04T09:00Z")
@@ -1185,3 +1192,183 @@ class Gaps(Accuracy):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class FromTheMap(unittest.TestCase):
+    """D82, 2026-10-07: the map holds every FVG and every previous 4H, day and week level with the minute it became known, but
+    the Review read them from the chart's snapshot at the entry minute (the weekly ones with no time at all), because the server
+    did not answer FVGs and the Review asked only the trade's timeframe, 15m and 1H."""
+
+    def setUp(self):
+        TopDown.setUp(
+            self
+        )  # Monday 5 Oct 2026, 09:35 Berlin; the Asia high 121.27 at 05:40, tapped at 09:25
+        at = self.at
+
+        def period(tf, start, span, high, low):
+            return {
+                "id": f"period|{tf}|{start}",
+                "concept": "period",
+                "kind": "period",
+                "drawnAt": start,
+                "knownAt": start + span,
+                "high": high,
+                "low": low,
+            }
+
+        H = 60 * MIN
+        self.market = {
+            "1d": {"events": [period("1d", utc(2026, 10, 4), 24 * H, 121.27, 120.5)]},
+            "1w": {
+                "events": [period("1w", utc(2026, 9, 28), 7 * 24 * H, 125.0, 118.0)]
+            },
+            "4h": {
+                "events": [
+                    period("4h", utc(2026, 10, 5, 0), 4 * H, 121.2, 120.9),
+                    # 04:00 to 08:00 UTC is still running at 07:35 UTC: not yet a previous 4H
+                    period("4h", utc(2026, 10, 5, 4), 4 * H, 121.4, 120.8),
+                ]
+            },
+            "5m": {"events": []},
+        }
+        self.at = at
+
+    def names(self, chart=None):
+        boxes = E.sessions([r for r in self.rows if r[0] < self.at], self.at, raw=True)
+        return E.level_names(
+            chart if chart is not None else {},
+            boxes,
+            today=E.berlin(self.at)[:-6],
+            market=self.market,
+            at=self.at,
+        )
+
+    def test_the_previous_4h_day_and_week_come_from_the_map_from_the_close_of_their_period(
+        self,
+    ):
+        got = {round(x["price"], 4): x for x in self.names()}
+        self.assertIn("previous day's high (PDH)", got[121.27]["names"])
+        self.assertEqual(
+            got[121.27]["sinceOf"]["previous day's high (PDH)"], utc(2026, 10, 5)
+        )
+        self.assertIn("previous 4H high (P4HH)", got[121.2]["names"])
+        self.assertEqual(
+            got[121.2]["sinceOf"]["previous 4H high (P4HH)"], utc(2026, 10, 5, 4)
+        )
+        self.assertNotIn(121.4, got)  # the 4H still running is no previous 4H
+        self.assertEqual(got[125.0]["names"], ["previous week's high (PWH)"])
+        self.assertEqual(
+            got[125.0]["since"], utc(2026, 10, 5)
+        )  # the week had no time before (D82)
+        # the snapshot's own previous-period levels give way to the map's
+        snap = {
+            "levels": [
+                {"label": "PDH", "price": 121.266},
+                {"label": "PWH", "price": 124.0},
+            ]
+        }
+        got = {round(x["price"], 4): x["names"] for x in self.names(snap)}
+        self.assertNotIn(121.266, got)
+        self.assertNotIn(124.0, got)
+        # and with no map, the snapshot is read as before
+        self.market = None
+        got = {round(x["price"], 4): x["names"] for x in self.names(snap)}
+        self.assertIn("previous day's high (PDH)", got[121.266])
+
+    def test_the_line_names_the_tap_with_the_maps_previous_day(self):
+        got = E.moments(self.trade, {}, self.rows, {}, self.market)
+        before = [m["text"] for m in got if m["part"] == "before"]
+        self.assertIn(
+            "Price touched the Asia high (also previous day's high) to the tick and turned down",
+            before,
+        )
+
+    def test_fvgs_come_from_the_map_and_a_gap_filled_before_the_entry_is_not_entered(
+        self,
+    ):
+        at = self.at
+
+        def gap(tf, drawn, known, lo, hi, d=-1, end=None):
+            z = {
+                "id": f"fvg|{tf}|{drawn}|{d}",
+                "concept": "fvg",
+                "kind": "fvg",
+                "drawnAt": drawn,
+                "knownAt": known,
+                "dir": d,
+                "lo": lo,
+                "hi": hi,
+            }
+            out = [z]
+            if end is not None:
+                out.append(dict(z, id=z["id"] + "|end", kind="fvg-end", knownAt=end))
+            return out
+
+        def entry_rows(market, chart=None):
+            return [
+                m["text"]
+                for m in E.moments(self.trade, chart or {}, self.rows, {}, market)
+                if m["part"] == "entry" and m["kind"] == "fvg"
+            ]
+
+        market = dict(
+            self.market,
+            **{"5m": {"events": gap("5m", at - 60 * MIN, at - 45 * MIN, 121.0, 121.2)}},
+        )
+        self.assertEqual(
+            entry_rows(market), ["Entry inside the bearish 5m FVG of 08:35"]
+        )
+        # filled before the entry: the map knows, the snapshot's copy of it is not read
+        market = dict(
+            self.market,
+            **{
+                "5m": {
+                    "events": gap(
+                        "5m",
+                        at - 60 * MIN,
+                        at - 45 * MIN,
+                        121.0,
+                        121.2,
+                        end=at - 20 * MIN,
+                    )
+                }
+            },
+        )
+        snap = {
+            "fvgs": [
+                {
+                    "name": "FVG (5min)",
+                    "top": 121.2,
+                    "bottom": 121.0,
+                    "since": "2026-10-05T06:35Z",
+                }
+            ]
+        }
+        self.assertEqual(entry_rows(market, snap), [])
+        # a gap that becomes known only after the entry is not one the entry sat in
+        market = dict(
+            self.market,
+            **{
+                "1h": {"events": gap("1h", at - 120 * MIN, at + 10 * MIN, 121.0, 121.3)}
+            },
+        )
+        self.assertEqual(entry_rows(market), [])
+        # ended after the entry: it was open when the trade went in
+        market = dict(
+            self.market,
+            **{
+                "15m": {
+                    "events": gap(
+                        "15m",
+                        at - 90 * MIN,
+                        at - 45 * MIN,
+                        121.0,
+                        121.2,
+                        end=at + 30 * MIN,
+                    )
+                }
+            },
+        )
+        self.assertEqual(
+            entry_rows(market), ["Entry inside the bearish 15m FVG of 08:05"]
+        )

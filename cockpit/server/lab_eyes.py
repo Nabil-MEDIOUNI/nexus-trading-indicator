@@ -173,10 +173,102 @@ def _same(a, b):
     return abs(a - b) <= max(abs(a), abs(b)) * 1e-9
 
 
-def level_names(chart, boxes, today=None):
+PERIODS = (("4h", "P4HH", "P4HL"), ("1d", "PDH", "PDL"), ("1w", "PWH", "PWL"))
+
+
+def map_periods(market, at):
+    """The previous 4H, day and week high and low from the market map (D82), each from the close of its period: [(price, name,
+    ms)], and the short labels the map gave (the snapshot's own give way to them)."""
+    out, labels = [], set()
+    for tf, hi, lo in PERIODS:
+        got = [
+            x
+            for x in ((market or {}).get(tf) or {}).get("events") or []
+            if x.get("concept") == "period"
+            and x.get("knownAt") is not None
+            and x["knownAt"] <= at
+        ]
+        if not got:
+            continue
+        x = max(got, key=lambda x: x["knownAt"])
+        out += [(x["high"], LONG[hi], x["knownAt"]), (x["low"], LONG[lo], x["knownAt"])]
+        labels |= {hi, lo}
+    return out, labels
+
+
+SNAP_TF = {"1m": "1min", "5m": "5min", "15m": "15min", "1h": "1H", "4h": "4H"}
+
+
+def _iso(ms):
+    return (
+        datetime.datetime(1970, 1, 1) + datetime.timedelta(milliseconds=ms)
+    ).strftime("%Y-%m-%dT%H:%MZ")
+
+
+def map_gaps(market, at, entry, chart_gaps=()):
+    """The FVGs open at the entry, from the market map where it has the timeframe (D82): complete by the entry (the close of the
+    third candle) and not closed through by then, the two nearest the entry on each side per timeframe, in the snapshot's shape
+    ({name, top, bottom, since, knownAt, forming, dir}). The snapshot's gaps of a timeframe the map has give way to them; a gap
+    still forming at the entry is not taken from the map (its third candle had not closed: it was no gap yet)."""
+    have, out = set(), []
+    for tf, said in SNAP_TF.items():
+        evs = ((market or {}).get(tf) or {}).get("events")
+        if evs is None:
+            continue
+        have.add(said)
+        ends = {
+            x["id"][: -len("|end")]: x["knownAt"]
+            for x in evs
+            if x.get("concept") == "fvg" and x.get("kind") == "fvg-end"
+        }
+        open_ = [
+            x
+            for x in evs
+            if x.get("concept") == "fvg"
+            and x.get("kind") == "fvg"
+            and x["knownAt"] <= at
+            and not (x["id"] in ends and ends[x["id"]] <= at)
+        ]
+        for up in (True, False):
+            side = [x for x in open_ if ((x["lo"] + x["hi"]) / 2 > entry) == up]
+            side.sort(key=lambda x: min(abs(x["lo"] - entry), abs(x["hi"] - entry)))
+            for x in side[:2]:
+                out.append(
+                    {
+                        "name": f"FVG ({said})",
+                        "top": x["hi"],
+                        "bottom": x["lo"],
+                        "since": _iso(x["drawnAt"]),
+                        "knownAt": _iso(x["knownAt"]),
+                        "forming": False,
+                        "dir": x.get("dir"),
+                    }
+                )
+    for z in chart_gaps or []:
+        m = re.search(r"\((.+)\)", z.get("name") or "")
+        if not (m and m.group(1) in have):
+            out.append(z)
+    return out
+
+
+def level_names(chart, boxes, today=None, market=None, at=None):
     """Every price level the trader can see at the entry, each with every name it carries, the sessions' names first (they are
-    the trader's words): [{price, names}], highest first. A session older than the newest of its name is "the Asia before"."""
+    the trader's words): [{price, names}], highest first. A session older than the newest of its name is "the Asia before".
+    With the market map, the previous 4H, day and week come from it, from the close of their period (D82)."""
     import lab_claude  # the chart's own levels and the trader's drawings (named there)
+
+    periods, labels = (
+        map_periods(market, at) if market and at is not None else ([], set())
+    )
+    if labels:
+        chart = dict(
+            chart or {},
+            levels=[
+                x
+                for x in (chart or {}).get("levels") or []
+                if x.get("label") not in labels
+            ],
+        )
 
     done, running, seen = [], [], set()
     for b in reversed(boxes or []):  # the newest of each name
@@ -194,7 +286,8 @@ def level_names(chart, boxes, today=None):
     )  # a finished session's level before the one still being made: "the Asia high", then "London's so far"
     for p, n in lab_claude.named_levels(chart or {}):
         pairs.append((p, LONG.get(n, n)))
-    since = _since(chart or {}, boxes or [])
+    pairs += [(p, n) for p, n, _ in periods]
+    since = _since(chart or {}, boxes or []) + periods
     out = []
     for p, n in pairs:
         if not isinstance(p, (int, float)):
@@ -455,7 +548,7 @@ def surroundings(trade, chart, m1, by_tf, market=None):
     at = trade["entryTime"]
     before = [r for r in m1 or [] if r[0] < at]
     boxes = sessions(before, at, raw=True)
-    names = level_names(chart, boxes, today=berlin(at)[:-6])
+    names = level_names(chart, boxes, today=berlin(at)[:-6], market=market, at=at)
     boxes = [{k: v for k, v in b.items() if not k.startswith("_")} for b in boxes]
     table = {
         str(x.get("tf", "")).lower(): x
@@ -688,6 +781,19 @@ def _wick_minute(m1, t, step, what):
     return "" if r[0] == t else f", the {side} at {berlin(r[0], day=False)}"
 
 
+def _gap_said(z, at):
+    """An FVG as the line says it (D82): its direction when known, its timeframe and the candle it started on, so two gaps of
+    one timeframe are told apart on the chart ("bearish 1H FVG of Fri 2 Oct 15:00")."""
+    d = {1: "bullish ", -1: "bearish "}.get(z.get("dir"), "")
+    t = _iso_ms(z.get("since"))
+    when = (
+        f" of {berlin(t, day=berlin(t)[:-6] != berlin(at)[:-6])}"
+        if t is not None
+        else ""
+    )
+    return f"{d}{_zone(z.get('name'))}{when}"
+
+
 def _zone(name, word=""):
     """ "FVG (4H)" said as "4H FVG", "S/R (15min)" as "15m S/R zone"."""
     m = re.match(r"^(.*?)\s*\((.+)\)$", name or "")
@@ -755,7 +861,7 @@ def moments(trade, chart, m1, by_tf=None, market=None):
     before = [r for r in m1 if r[0] < at]
     boxes = sessions(before, at, raw=True)
     lines = []  # the levels of the line: a session still running has none yet
-    for lv in level_names(chart, boxes, today=berlin(at)[:-6]):
+    for lv in level_names(chart, boxes, today=berlin(at)[:-6], market=market, at=at):
         keep = [n for n in lv["names"] if " so far" not in n]
         if keep:
             known = [t for n, t in (lv.get("sinceOf") or {}).items() if n in keep]
@@ -1053,7 +1159,7 @@ def moments(trade, chart, m1, by_tf=None, market=None):
     add(at, "entry", "trade", f"{who} {'bought' if side == 1 else 'sold'}")
     gaps = [
         z
-        for z in chart.get("fvgs") or []
+        for z in map_gaps(market, at, e, chart.get("fvgs"))
         if isinstance(z.get("top"), (int, float))
         and isinstance(z.get("bottom"), (int, float))
     ]
@@ -1065,9 +1171,9 @@ def moments(trade, chart, m1, by_tf=None, market=None):
                 at,
                 "entry",
                 "fvg",
-                f"Entry inside a {_zone(z.get('name'))} that is still forming"
+                f"Entry inside a {_gap_said(z, at)} that is still forming"
                 if still
-                else f"Entry inside the {_zone(z.get('name'))}",
+                else f"Entry inside the {_gap_said(z, at)}",
             )
     for z in chart.get("srChannels") or []:
         if (
@@ -1152,7 +1258,7 @@ def moments(trade, chart, m1, by_tf=None, market=None):
                     came[0] + MIN,
                     "during",
                     "fvg",
-                    f"Price came into the {_zone(z.get('name'))}",
+                    f"Price came into the {_gap_said(z, at)}",
                     shown=came[0],
                 )
         # structure on the trade's timeframe while the trade ran

@@ -220,6 +220,8 @@ const LabView = (function () {
   };
   IC.chev = '<svg viewBox="0 0 16 16" aria-hidden="true"><path d="M4 6l4 4 4-4" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg>';
   IC.list = '<svg viewBox="0 0 16 16" aria-hidden="true"><rect x="2" y="3" width="12" height="10" rx="1.5" fill="none" stroke="currentColor" stroke-width="1.3"/><path d="M6 3v10" stroke="currentColor" stroke-width="1.3"/></svg>';
+  IC.cross = '<svg viewBox="0 0 16 16" aria-hidden="true"><path d="M4.5 4.5l7 7M11.5 4.5l-7 7" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>';
+  IC.dash = '<svg viewBox="0 0 16 16" aria-hidden="true"><path d="M4.5 8h7" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>';
   IC.check = '<svg viewBox="0 0 16 16" aria-hidden="true"><path d="M3.5 8.5l3 3 6-7" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>';
   // ---- the page folds (the trader, 2026-10-06: "make sure collapsible and sidebar closable ... fun and easy to use"): each
   // part of a trade's page closes and opens from its heading and stays so on every trade; the list of trades hides to give
@@ -241,7 +243,9 @@ const LabView = (function () {
   // The path: the four parts of a review in their order, each saying where it stands, each one click away.
   function pathHtml(t) {
     const d = t.dialog || [], lastC = [...d].reverse().find((m) => m.from === "claude"), steps = scriptOf(t).steps.length, ms = momentsOf(t).filter((m) => m.part !== "context").length, named = !!(t.name || "").trim();
+    const cs = entryChecksOf(t);
     const parts = [
+      ["checklist", "Checklist", cs.length > 0, cs.length ? `${entryWith(cs)} of ${cs.length}` : "none"],
       ["story", "Story", ms > 0, ms ? `${ms} moments` : "no candles"],
       ["talk", "Talk", !!(lastC && lastC.done), lastC && lastC.done ? "done" : d.length ? `${d.length} message${d.length === 1 ? "" : "s"}` : "not started"],
       ["verdict", "Verdict", !!(t.grade && named), t.grade ? (named ? t.grade : `${t.grade}, no name`) : "not graded"],
@@ -393,6 +397,18 @@ const LabView = (function () {
   const KIND_SAY = { structure: "Structure", level: "Level", ema: "EMA", rsi: "RSI", volume: "Volume", fvg: "FVG", trade: "Trade" }; // what a moment is read from
   const PARTS = [["Before the entry", ["before"]], ["The trade", ["entry", "during", "exit"]], ["After", ["after"]]];
   const momentsOf = (t) => { const rd = reads[t.id] && reads[t.id] !== "reading" ? reads[t.id] : cachedReads[t.id]; return (rd && Array.isArray(rd.moments) && rd.moments) || []; };
+  // ---- the entry checklist (D83; the trader, 2026-10-07: "make the system think like a human professional trader where we
+  // clearly mark a checklist of what happened to be convinced to enter a trade"): the ten checks of the trading rules, worked
+  // out by the system from the market map and the candles, each a fact at its minute. A click puts the replay there. Which
+  // checks a setup must pass is its script, not this list.
+  const entryChecksOf = (t) => { const rd = reads[t.id] && reads[t.id] !== "reading" ? reads[t.id] : cachedReads[t.id]; return (rd && Array.isArray(rd.checks) && rd.checks) || []; };
+  const ENTRY_SAY = { true: ["with", "With the rule", "check"], false: ["against", "Against the rule", "cross"], null: ["unread", "Not read", "dash"] };
+  const entryWith = (cs) => cs.filter((c) => c.ok === true).length;
+  function entryChecksHtml(t) {
+    const cs = entryChecksOf(t); if (!cs.length) return "";
+    const row = (c) => { const [cls, said, icon] = ENTRY_SAY[String(c.ok)]; return `<li><button type="button" class="lab-entry-check ${cls}" data-moment="${Number(c.t)}"${nowAt[t.id] === Number(c.t) ? ' aria-current="true"' : ""} title="${esc(c.rule || "")}"><span class="mk">${IC[icon]}</span><span class="sr">${said}: </span><span class="nm">${esc(c.title)}</span><span class="what">${esc(c.fact)}</span></button></li>`; };
+    return sec("checklist", "Checklist", `<p class="k lab-story-note">${entryWith(cs)} of ${cs.length} with the trading rules. Worked out by the system from the market map and the candles: click a line and the chart goes there.</p><ol class="lab-entry-list">${cs.map(row).join("")}</ol>`);
+  }
   function momentsHtml(t) {
     const ms = momentsOf(t); if (!ms.length) return "";
     const row = (m) => `<li><button type="button" class="lab-moment ${esc(m.part)}${/^Target hit/.test(m.text) ? " win" : /^Stop hit/.test(m.text) ? " loss" : ""}" data-moment="${Number(m.t)}"${nowAt[t.id] === Number(m.t) ? ' aria-current="true"' : ""}><span class="clock">${esc(m.clock.slice(-5))}</span><span class="what">${esc(m.text)}${m.clock.length > 5 ? ` <span class="k">(${esc(m.clock.slice(0, -6))})</span>` : ""}</span>${KIND_SAY[m.kind] ? `<span class="tag">${KIND_SAY[m.kind]}</span>` : ""}</button></li>`;
@@ -423,7 +439,7 @@ const LabView = (function () {
     delete storying[t.id]; const now = byId(t.id); if (now && cur === now.id) { paintMoments(now); paintList(); }
   }
   const nowAt = {}, allMoments = {}; // trade id -> the moment last clicked; trade id -> every moment before the entry is shown
-  function paintMoments(t) { const el = $("labStory"); if (el && current() === t) { const h = momentsHtml(t); el.innerHTML = h; el.hidden = !h; paintPath(t); if (h && !(t.story || []).length && !storyAsked.has(t.id) && !t.deletedAt && freshRead.has(t.id)) askStory(t); } }
+  function paintMoments(t) { const ce = $("labEntry"); if (ce && current() === t) { const hc = entryChecksHtml(t); ce.innerHTML = hc; ce.hidden = !hc; } const el = $("labStory"); if (el && current() === t) { const h = momentsHtml(t); el.innerHTML = h; el.hidden = !h; paintPath(t); if (h && !(t.story || []).length && !storyAsked.has(t.id) && !t.deletedAt && freshRead.has(t.id)) askStory(t); } }
   // The quick answers follow the result ("how can i say what went wrong in a winning trade?"): a win asks what made it work,
   // and what to do better waits folded; a loss asks what went wrong, then what was still right (a loss with the rules
   // followed is a good trade); with no result yet, both as they are.
@@ -489,6 +505,7 @@ const LabView = (function () {
       <div id="labRest"${wait ? ' class="lab-pending"' : ""}>
       ${t.positionOff ? "" : outcomeHtml(t)}
       ${t.deletedAt ? `${formHtml(t)}<div class="lab-btns"><button type="button" class="btn primary" id="labRestore">Restore this trade</button><button type="button" class="btn ghost danger-text" id="labPurge">Delete forever</button></div>` : `
+      <section class="lab-sec lab-entry-sec" id="labEntry" data-part="checklist"${entryChecksOf(t).length ? "" : " hidden"}>${entryChecksHtml(t)}</section>
       <section class="lab-sec lab-story-sec" id="labStory" data-part="story"${momentsOf(t).length ? "" : " hidden"}>${momentsHtml(t)}</section>
       ${t.rules || lessonsOfTrade(t).length ? `<section class="lab-sec" id="labLessons">${lessonsHtml(t)}</section>` : ""}
       <section class="lab-sec lab-conv-sec" data-part="talk">${sec("talk", "Talk it through", talkSummary(t))}</section>

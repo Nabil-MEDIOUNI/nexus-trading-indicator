@@ -1,0 +1,408 @@
+"""The entry checklist of a trade (docs/cockpit.md D83): the ten checks of docs/trading-rules.md in their order, each a fact
+with its minute, read from the market map and the 1m candles, never from Claude. Each check says ok (True: with the rule,
+False: against it, None: not read) and the fact. Which checks a setup must pass is the setup's script (D69), not this list.
+
+checklist(trade, chart, m1, by_tf=None, market=None) has the signature of lab_eyes.moments, so the server reads it the same way
+(server.trade_surroundings). market: {tf: {"events", "series"}, "state": {"rows": [{tf, swing, internal, ema}]}} (D82)."""
+
+import lab_eyes as E
+
+MIN, HOUR = E.MIN, E.HOUR
+TRADE_IN = ("London", "New York AM", "New York PM")
+WAY = {1: "up", -1: "down", 0: "mixed"}
+ORDINAL = {2: "second", 3: "third", 4: "fourth"}
+FROM_TABLE = {
+    "Daily": "1d",
+    "4H": "4h",
+    "1H": "1h",
+    "15m": "15m",
+    "5m": "5m",
+    "1m": "1m",
+    "Weekly": "1w",
+}
+WORD = {"up": 1, "down": -1, "mixed": 0}
+TFS = (
+    "1m",
+    "5m",
+    "15m",
+    "1h",
+)  # the timeframes an entry zone's FVG is read on: the trade's up to 1H
+TITLES = (
+    ("direction", "Direction", "Daily, 4H and 1H swing: 2 or 3 with the trade"),
+    ("structure", "Structure", "The trade's timeframe swing with the trade"),
+    ("timing", "Timing", "London, New York AM or New York PM, 30 minutes in or more"),
+    (
+        "sweep",
+        "Sweep",
+        "A named level taken or touched, then closed back, in the 3 hours before",
+    ),
+    (
+        "level",
+        "Level behind it",
+        "The swept level is also a previous 4H, day or week level, equal highs or lows, or liquidity",
+    ),
+    (
+        "trigger",
+        "Trigger",
+        "A closed change of character or break of structure of the trade's timeframe after the sweep",
+    ),
+    (
+        "zone",
+        "Entry zone",
+        "Past the 0.5 of the leg, in an FVG of the trade's direction, or in the order block",
+    ),
+    ("ema", "EMA", "The 1H EMA channel not against the trade (confluence only)"),
+    ("stop", "Stop", "Beyond the sweep's extreme"),
+    ("target", "Target", "At least 1.5R"),
+)
+
+
+def _rows(market, chart):
+    """The swing, internal and EMA state of each timeframe at the entry: the map's (closed candles), else the chart's table."""
+    got = ((market or {}).get("state") or {}).get("rows")
+    if got:
+        return {r["tf"]: r for r in got}, ""
+    out = {}
+    for r in ((chart or {}).get("nexusTable") or {}).get("rows") or []:
+        tf = FROM_TABLE.get(str(r.get("tf")))
+        if tf:
+            out[tf] = {k: WORD.get(r.get(k)) for k in ("swing", "internal", "ema")}
+    return out, " (the chart's table)" if out else ""
+
+
+def _clock(t, at):
+    return E.berlin(t, day=E.berlin(t)[:-6] != E.berlin(at)[:-6])
+
+
+def _levels(chart, m1, at, market):
+    """The named levels of the trade, each from when it exists (as the line reads them, lab_eyes.moments)."""
+    boxes = E.sessions([r for r in m1 if r[0] < at], at, raw=True)
+    out = []
+    for lv in E.level_names(
+        chart, boxes, today=E.berlin(at)[:-6], market=market, at=at
+    ):
+        keep = [
+            n for n in lv["names"] if " so far" not in n and E._weight(n) is not None
+        ]
+        if not keep:
+            continue
+        known = [t for n, t in (lv.get("sinceOf") or {}).items() if n in keep]
+        keep.sort(key=lambda n: E._weight(n))
+        out.append(dict(lv, names=keep, since=min(known) if known else None))
+    return out
+
+
+def _sweep(trade, m1, lines, step):
+    """The sweep before the entry (D83, rule 4): the best ranked named level on the far side of the trade that price reached in
+    the 3 hours before the entry, coming from the trade's side, and that a candle of the trade's timeframe then closed back on
+    the trade's side of, before the entry. The level, the minute it was reached, the candle that closed back, and the extreme
+    of the move from the reach to the entry."""
+    at, e, side = trade["entryTime"], trade["entry"], trade["side"]
+    risk = abs(e - trade["stop"])
+    rows = [r for r in m1 if at - 3 * HOUR <= r[0] < at]
+    best = None
+    for lv in lines:
+        p = lv["price"]
+        if not risk or abs(p - e) > 3 * risk:
+            continue
+        # every move beyond the level: from the first minute that reached it, coming from the trade's side, to the first
+        # candle of the trade's timeframe that closed back; the last whole move before the entry counts
+        reach, back, cur, moves = None, None, None, []
+        for k, r in enumerate(rows):
+            if lv.get("since") is not None and r[0] < lv["since"]:
+                continue
+            prev = rows[k - 1][4] if k else r[1]
+            came = prev < p if side == -1 else prev > p
+            got = (
+                (r[2] >= p or E._same(r[2], p))
+                if side == -1
+                else (r[3] <= p or E._same(r[3], p))
+            )
+            if cur is None and came and got:
+                cur = r
+            closes = (
+                r[0] + MIN
+            ) % step == 0  # the last minute of a candle of the trade's timeframe
+            if cur is not None and closes and (r[4] < p if side == -1 else r[4] > p):
+                reach, back, cur = cur, r[0] + MIN - step, None
+                moves.append(reach[0])
+        if reach is None:
+            continue
+        after = [r for r in rows if r[0] >= reach[0]]
+        ext = (
+            max(after, key=lambda r: r[2])
+            if side == -1
+            else min(after, key=lambda r: r[3])
+        )
+        rank = min(E._weight(n) for n in lv["names"])
+        key = (rank, -reach[0])
+        if best is None or key < best["key"]:
+            best = {
+                "key": key,
+                "level": lv,
+                "reach": reach[0],
+                "back": back,
+                "moves": moves,
+                "ext": ext[2] if side == -1 else ext[3],
+                "extAt": ext[0],
+            }
+    return best
+
+
+def _at_level(lines, p, risk):
+    """The named level within a tenth of an R of a price, the nearest."""
+    near = [lv for lv in lines if risk and abs(lv["price"] - p) <= 0.1 * risk]
+    return min(near, key=lambda lv: abs(lv["price"] - p), default=None)
+
+
+def checklist(trade, chart, m1, by_tf=None, market=None):
+    chart, m1 = chart or {}, m1 or []
+    at, tf = trade["entryTime"], str(trade.get("tf") or "5m").lower()
+    step, say = E.TF_MS.get(tf, 5 * MIN), E.TF_SAY.get(tf, tf)
+    e, s, g, side = trade["entry"], trade["stop"], trade["target"], trade["side"]
+    risk = abs(e - s)
+    word = "sell" if side == -1 else "buy"
+    state, src = _rows(market, chart)
+    lines = _levels(chart, m1, at, market)
+    out = {}
+
+    def put(key, ok, fact, t=None):
+        out[key] = {"ok": ok, "fact": fact, "t": int(at if t is None else t)}
+
+    # 1 direction: the Daily, 4H and 1H swing
+    parts = [
+        (E.TF_SAY[k], state[k]["swing"])
+        for k in ("1d", "4h", "1h")
+        if (state.get(k) or {}).get("swing") is not None
+    ]
+    if parts:
+        n = sum(1 for _, v in parts if v == side)
+        put(
+            "direction",
+            n >= 2,
+            ", ".join(f"{k} {WAY[v]}" for k, v in parts)
+            + f": {n} of {len(parts)} with the {word}{src}",
+        )
+    else:
+        put("direction", None, "Not read: no market map")
+
+    # 2 structure: the trade's timeframe swing
+    v = (state.get(tf) or {}).get("swing")
+    if v is None:
+        put("structure", None, f"Not read: no {say} swing at the entry")
+    else:
+        put(
+            "structure",
+            v == side,
+            f"{say} swing {WAY[v]}" + ("" if v == side else f": against the {word}"),
+        )
+
+    # 3 timing: the killzone, past its first 30 minutes
+    m = ((at - E.ny_offset_hours(at) * HOUR) // MIN) % 1440
+    zone = next(((n, a) for n, a, b in E.SESSIONS if a <= m < b), None)
+    if zone and zone[0] in TRADE_IN:
+        mins = m - zone[1]
+        put(
+            "timing",
+            mins >= 30,
+            f"{zone[0]}, {mins} minutes in"
+            + ("" if mins >= 30 else ": the first 30 minutes are the fake move"),
+        )
+    elif zone and zone[0] == "New York lunch":
+        put("timing", False, "New York lunch: no new trade there")
+    elif zone:
+        put("timing", False, f"{zone[0]}: reference only, no trade there")
+    else:
+        put("timing", False, "Outside the killzones")
+
+    # 4 the sweep, and 5 the level behind it
+    sw = _sweep(trade, m1, lines, step)
+    side_word = "above" if side == -1 else "below"
+    back_word = "under" if side == -1 else "above"
+    if sw:
+        names = sw["level"]["names"]
+        said = E._said(" / ".join(names))
+        verb = (
+            "touched the {} to the tick".format(said)
+            if E._same(sw["ext"], sw["level"]["price"])
+            else f"took the {said}"
+        )
+        put(
+            "sweep",
+            True,
+            f"Price {verb} at {_clock(sw['reach'], at)}"
+            + (
+                f", the {ORDINAL.get(len(sw['moves']), str(len(sw['moves'])) + 'th')} time (the first at {_clock(sw['moves'][0], at)})"
+                if len(sw["moves"]) > 1
+                else ""
+            )
+            + f", and the {say} candle of {_clock(sw['back'], at)} closed back {back_word} it",
+            sw["extAt"],
+        )
+        behind = [
+            n for n in names if n.lower().startswith(("previous", "equal", "liq"))
+        ]
+        first, rest = E._said_one(names[0]), [E._said_one(n) for n in names[1:]]
+        put(
+            "level",
+            bool(behind),
+            f"The {first} is also the {' and the '.join(rest)}"
+            if rest
+            else f"The swept level is the {first}"
+            if behind
+            else f"The {first} has no other name",
+            sw["reach"],
+        )
+    else:
+        put(
+            "sweep",
+            False,
+            f"No named level {side_word} was reached and closed back {back_word} in the 3 hours before",
+        )
+        put("level", None, "Not read: no sweep")
+
+    # 6 the trigger: a closed CHoCH or BOS of the trade's timeframe, the trade's way, after the sweep's extreme
+    after = sw["extAt"] if sw else at - 3 * HOUR
+    way = "down" if side == -1 else "up"
+    evs = ((market or {}).get(tf) or {}).get("events")
+    if evs is not None:
+        got = [
+            (x["knownAt"], x["kind"])
+            for x in evs
+            if x.get("concept") == "internal"
+            and x.get("kind") in E.BREAKS
+            and x.get("dir") == side
+            and after < x["knownAt"] <= at
+        ]
+    else:  # no map: the chart's own break lines, each known at the close of its candle
+        got = []
+        for x in chart.get("breaks") or []:
+            t = E._iso_ms(x.get("time"))
+            kind = (
+                "choch"
+                if str(x.get("label", "")).lower().startswith("choch")
+                else "bos"
+            )
+            if t is not None and x.get("direction") == way and after < t + step <= at:
+                got.append((t + step, kind))
+    if got:
+        t, kind = max(got)
+        put(
+            "trigger",
+            True,
+            f"{say} {E.BREAKS[kind]} {way}, closed at {_clock(t, at)}, "
+            + (
+                "at the entry"
+                if t == at
+                else f"{(at - t) // MIN} minutes before the entry"
+            ),
+            t,
+        )
+    else:
+        put(
+            "trigger",
+            False,
+            f"No {say} change of character or break of structure {way} "
+            + ("after the sweep" if sw else "in the 3 hours before"),
+        )
+
+    # 7 the entry zone: the 0.5 of the leg, an FVG of the trade's direction, the order block
+    if sw:
+        legs = [r for r in m1 if sw["extAt"] <= r[0] < at]
+        far = min(r[3] for r in legs) if side == -1 else max(r[2] for r in legs)
+        eq = round((sw["ext"] + far) / 2, 6)
+        past = e >= eq if side == -1 else e <= eq
+        parts = [f"{'past' if past else 'not past'} the 0.5 of the leg ({eq:g})"]
+        allowed = {E.SNAP_TF[k] for k in TFS[TFS.index(tf) :]} if tf in TFS else set()
+        gaps = [
+            z
+            for z in E.map_gaps(market, at, e, chart.get("fvgs"))
+            if z.get("dir") == side
+            and z["bottom"] <= e <= z["top"]
+            and (z.get("name") or "").strip("FVG ()") in allowed
+        ]
+        gaps.sort(
+            key=lambda z: [E.SNAP_TF[k] for k in TFS].index(z["name"].strip("FVG ()"))
+        )
+        parts.append(
+            f"inside the {E._gap_said(gaps[0], at)}"
+            if gaps
+            else f"in no FVG of the {word}"
+        )
+        start = sw["extAt"] - sw["extAt"] % step
+        bars = [b for b in E._bars(m1, step) if at - 3 * HOUR <= b[0] <= start]
+        ob = next(
+            (b for b in reversed(bars) if (b[4] > b[1] if side == -1 else b[4] < b[1])),
+            None,
+        )
+        inside_ob = bool(ob) and ob[3] <= e <= ob[2]
+        if ob:
+            parts.append(
+                f"{'inside' if inside_ob else 'not in'} the order block ({ob[3]:g} to {ob[2]:g})"
+            )
+        else:
+            parts.append("no order block before the move")
+        n = sum((past, bool(gaps), inside_ob))
+        put("zone", n >= 1, f"{n} of 3: " + ", ".join(parts))
+    else:
+        put("zone", None, "Not read: no sweep, so no leg")
+
+    # 8 EMA: the 1H channel not against the trade, the 15m said too
+    h1, m15 = (state.get("1h") or {}).get("ema"), (state.get("15m") or {}).get("ema")
+    if h1 is None:
+        put("ema", None, "Not read: no 1H EMA at the entry")
+    else:
+        against = h1 == -side
+        put(
+            "ema",
+            not against,
+            f"1H {WAY[h1]}"
+            + (f", 15m {WAY[m15]}" if m15 is not None else "")
+            + (f": against the {word}" if against else ""),
+        )
+
+    # 9 the stop: beyond the sweep's extreme
+    if sw:
+        d = round(abs(s - sw["ext"]), 4)
+        hl = "high" if side == -1 else "low"
+        beyond = (s - sw["ext"]) * -side > 0
+        put(
+            "stop",
+            beyond,
+            f"{d:g} beyond the sweep's {hl} ({sw['ext']:g})"
+            if beyond
+            else (f"{d:g} inside" if d else "At")
+            + f" the sweep's {hl} ({sw['ext']:g}): a wick back to it takes the stop",
+        )
+    else:
+        put("stop", None, "Not read: no sweep")
+
+    # 10 the target: at least 1.5R, and the level it sits at
+    if risk:
+        r = abs(g - e) / risk
+        lv = _at_level(lines, g, risk)
+        ok = (
+            round(r, 2) >= 1.5
+        )  # judged as the page shows it (1.498R is the 1.5R on the page)
+        put(
+            "target",
+            ok,
+            f"{round(r, 2):g}R"
+            + (f", at the {E._said(' / '.join(lv['names']))}" if lv else "")
+            + ("" if ok else ": under the 1.5R minimum"),
+        )
+    else:
+        put("target", None, "Not read: no stop")
+
+    return [dict(out[k], key=k, title=t, rule=rule) for k, t, rule in TITLES]
+
+
+def checklist_text(checks):
+    """The checklist as Claude reads it (D83): fixed facts, one line each."""
+    if not checks:
+        return ""
+    mark = {True: "with", False: "against", None: "not read"}
+    return (
+        "THE ENTRY CHECKLIST (worked out by the system from the market map and the candles; fixed facts, never contradict them; which checks this setup must pass is its script):\n"
+        + "\n".join(f"- {c['title']} ({mark[c['ok']]}): {c['fact']}" for c in checks)
+    )
