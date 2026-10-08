@@ -154,7 +154,10 @@ def load(lab_dir):
             fixed = [_without_fees(t) for t in trades]
             if fixed != trades:
                 _write(lab_dir, fixed, {"what": "results without fees (D52)"})
-            return fixed
+            told = _story_talk(lab_dir, fixed)
+            if told != fixed:
+                _write(lab_dir, told, {"what": "the talk each story followed (D84)"})
+            return told
         sample = _read_json(os.path.join(lab_dir, "review-sample.json"), {"setups": []})
         labels = _read_json(os.path.join(lab_dir, "labels.json"), {})
         trades = [
@@ -165,6 +168,41 @@ def load(lab_dir):
         if trades:
             _write(lab_dir, trades, {"what": "moved in", "count": len(trades)})
         return trades
+
+
+def _story_talk(lab_dir, trades):
+    """A story written before D84 has no storyTalk (how many messages of the talk it followed), and the page took it for 0: a
+    story Claude wrote after the whole talk read as out of date. The log has the minute each story was written: the messages
+    sent by then are the talk it followed. A story the log does not have stays as it is."""
+    need = {t["id"] for t in trades if t.get("story") and "storyTalk" not in t}
+    if not need:
+        return trades
+    _, log_path = _paths(lab_dir)
+    when = {}
+    try:
+        with open(log_path, "r", encoding="utf-8") as f:
+            for raw in f:
+                if "told by Claude" not in raw:
+                    continue
+                try:
+                    r = json.loads(raw)
+                except ValueError:
+                    continue
+                if r.get("id") in need and _num(r.get("at")):
+                    when[r["id"]] = r["at"]  # the last one: the story the trade has
+    except FileNotFoundError:
+        return trades
+    out = []
+    for t in trades:
+        at = when.get(t["id"])
+        if at is None or "storyTalk" in t:
+            out.append(t)
+            continue
+        n = sum(
+            1 for m in t.get("dialog") or [] if not _num(m.get("at")) or m["at"] <= at
+        )
+        out.append(dict(t, storyTalk=n))
+    return out
 
 
 FEE = 0.0005  # what the research took off each side; only to give it back

@@ -2068,6 +2068,99 @@ class NexusServer(ThreadingHTTPServer):
         super().server_bind()
 
 
+# ---- the server restarts itself when its own code changes (D85): a supervisor runs it as a child and watches cockpit/server
+SERVER_DIR = os.path.dirname(os.path.abspath(__file__))
+
+
+def supervise_enabled():
+    """The supervisor runs around a server started by hand in development: not in production, not when hot reload is off (the
+    tests), not when asked not to (NEXUS_SUPERVISE=0), and never inside the child it started (NEXUS_CHILD)."""
+    return (
+        dev_reload_enabled()
+        and os.environ.get("NEXUS_SUPERVISE", "1") != "0"
+        and not os.environ.get("NEXUS_CHILD")
+    )
+
+
+class Supervisor:
+    """Runs a command as a child and starts it again when a watched file changes. A change ends the child with its whole process
+    tree (the map builder it spawned too, so no second builder writes the map, D58) and starts the command again."""
+
+    def __init__(self, cmd, watch_dirs, exts=(".py",), settle=0.3):
+        self.cmd, self.dirs, self.exts, self.settle = (
+            list(cmd),
+            list(watch_dirs),
+            tuple(exts),
+            settle,
+        )
+        self.proc = None
+        self.snap = self._snapshot()
+
+    def _snapshot(self):
+        snap = {}
+        for base in self.dirs:
+            for root, dirs, files in os.walk(base):
+                dirs[:] = [d for d in dirs if not d.startswith((".", "__"))]
+                for name in files:
+                    if name.endswith(self.exts):
+                        full = os.path.join(root, name)
+                        try:
+                            snap[full] = os.stat(full).st_mtime_ns
+                        except OSError:
+                            pass  # replaced while saving
+        return snap
+
+    def start(self):
+        env = dict(os.environ, NEXUS_CHILD="1")
+        self.proc = subprocess.Popen(self.cmd, env=env)
+        return self.proc
+
+    def stop(self):
+        p = self.proc
+        if p is None or p.poll() is not None:
+            return
+        if (
+            os.name == "nt"
+        ):  # the whole tree: terminate() alone would leave a map builder running
+            subprocess.run(
+                ["taskkill", "/pid", str(p.pid), "/T", "/F"],
+                stdout=subprocess.DEVNULL,
+                stderr=subprocess.DEVNULL,
+            )
+        else:
+            p.terminate()
+        try:
+            p.wait(timeout=10)
+        except subprocess.TimeoutExpired:
+            p.kill()
+            p.wait(timeout=10)
+
+    def check(self):
+        """True when a watched file changed and the child was started again."""
+        snap = self._snapshot()
+        if snap == self.snap:
+            return False
+        time.sleep(self.settle)  # a save often writes twice
+        self.snap = self._snapshot()
+        self.stop()
+        self.start()
+        return True
+
+    def run(self, poll=1.0):
+        """Watch until the child ends on its own (its exit code is returned) or Ctrl+C."""
+        self.start()
+        try:
+            while True:
+                code = self.proc.poll()
+                if code is not None and not self.check():
+                    return code
+                time.sleep(poll)
+                self.check()
+        except KeyboardInterrupt:
+            self.stop()
+            return 0
+
+
 def main(argv=None):
     parser = argparse.ArgumentParser(description="Local server for the Nexus Cockpit.")
     parser.add_argument(
@@ -2087,6 +2180,15 @@ def main(argv=None):
         parser.error("port must be between 1 and 65535")
     if args.prod:
         os.environ["NEXUS_PROD"] = "1"
+    if supervise_enabled():
+        print(
+            "Watching cockpit/server: the server starts itself again when its code changes (NEXUS_SUPERVISE=0 turns this off)."
+        )
+        return Supervisor(
+            [sys.executable, os.path.abspath(__file__)]
+            + list(sys.argv[1:] if argv is None else argv),
+            [SERVER_DIR],
+        ).run()
     logging.basicConfig(
         level=logging.WARNING, format="%(asctime)s %(levelname)s %(name)s: %(message)s"
     )

@@ -1785,6 +1785,61 @@ class Saving(unittest.TestCase):
             lab_store.os.replace = real
 
 
+class StoryTalk(unittest.TestCase):
+    def test_a_story_from_before_d84_counts_the_talk_it_followed_from_the_log(self):
+        # 2026-10-08, the trader: "why the story button is not marked as filled?" on a trade whose story Claude wrote at 20:50,
+        # after the talk's last message at 20:19: a story from before D84 had no storyTalk, and the page counted it as 0
+        import tempfile
+
+        import lab_store
+
+        d = tempfile.mkdtemp()
+        talk = [
+            {
+                "id": f"m{k}",
+                "from": "trader" if k % 2 == 0 else "claude",
+                "text": "x",
+                "at": 1000 + k,
+            }
+            for k in range(4)
+        ]
+        trades = [
+            dict(
+                MINE,
+                id="a",
+                source="mine",
+                story=[{"t": 1, "clock": "09:00", "text": "x"}],
+                dialog=talk,
+            ),
+            dict(
+                MINE,
+                id="b",
+                source="mine",
+                story=[{"t": 1, "clock": "09:00", "text": "x"}],
+                dialog=talk,
+            ),  # no log line
+            dict(MINE, id="c", source="mine", dialog=talk),  # no story
+        ]
+        with open(os.path.join(d, "trades.json"), "w", encoding="utf-8") as f:
+            json.dump(trades, f)
+        with open(os.path.join(d, "trades-log.jsonl"), "w", encoding="utf-8") as f:
+            f.write(
+                json.dumps(
+                    {"what": "what happened, told by Claude", "id": "a", "at": 1002}
+                )
+                + "\n"
+            )  # after 3 of the 4
+        got = {t["id"]: t for t in lab_store.load(d)}
+        self.assertEqual(got["a"]["storyTalk"], 3)
+        self.assertNotIn(
+            "storyTalk", got["b"]
+        )  # nothing to read it from: left as it was
+        self.assertNotIn("storyTalk", got["c"])
+        self.assertEqual(
+            {t["id"]: t.get("storyTalk") for t in lab_store._read(d)}["a"], 3
+        )  # kept, so it is read once
+
+
 class NoFees(unittest.TestCase):
     def test_results_stored_after_fees_are_read_without_them_once_and_the_net_is_kept(
         self,

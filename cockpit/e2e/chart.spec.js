@@ -232,6 +232,22 @@ test.describe("drawings sit on their candles", () => {
     expect(r.label).toBeLessThan(0.01);
   });
 
+  test("labels at one price are one label, whatever layers they come from", async ({ page }) => {
+    // 2026-10-08 (D86): "we cannot have overlapping labels or levels": a 4H liquidity level at the previous 4H low gave two
+    // labels drawn over each other; now one label names both
+    await openChart(page);
+    await page.waitForFunction(() => ChartView.chart.state.ready === "ALGO|15m");
+    const layout = await page.evaluate(async () => {
+      const c = ChartView.chart, b = c.state.bars, last = b[b.length - 1], p = last.close, t = last.time + 20 * 900000;
+      const lab = (text, p, extra) => Object.assign({ type: "label", t, p, text, color: "#000", side: "right", size: 9 }, extra || {});
+      c.layer.set([lab("Liq (4H)", p), lab("P4HL", p), lab("Liq (1H)", p * 1.01), lab("P4HL", p * 1.01, { t: t - 900000 }), lab("EQL", p * 0.99)]);
+      await new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)));
+      return c.layer.labelLayout;
+    });
+    expect(layout.map((x) => x.text).sort()).toEqual(["EQL", "Liq (1H) · P4HL", "Liq (4H) · P4HL"]);
+    for (const a of layout) for (const b of layout) if (a !== b) expect(a.left >= b.right || b.left >= a.right || a.top >= b.bottom || b.top >= a.bottom).toBe(true); // none over another
+  });
+
   test("fair value gaps that overlap keep their names apart, and each higher timeframe has its own colour", async ({ page }) => {
     // 2026-10-04: "fvgs overlap, the labels collide and they all have the same style"
     await openChart(page);

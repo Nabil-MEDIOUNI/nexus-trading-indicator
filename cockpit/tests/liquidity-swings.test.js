@@ -44,3 +44,21 @@ test("volume text like Pine's format.volume", () => {
   assert.strictEqual(LS.volText(1234567), "1.235M");
 });
 test("volume under 1000 is a whole number", () => { assert.strictEqual(LS.volText(878.395), "878"); });
+
+// D86 (the trader, 2026-10-08, on BTCUSD 1H: "i see 4H liq and idk where are they coming from cause when i switch to 4H i
+// don't see them"): a level is live only while its own line still runs past the last candle and is not dashed. A lower chart
+// projects live levels only. On the BTC 4H candles of 2026-09-19 most levels that are not dashed had ended at the next pivot
+// of their side long before the last candle: the port marks closed-through on the newest level of a side only, as Pine does.
+test("a liquidity level is live only while its line runs past the last candle and is not dashed", () => {
+  const rows = JSON.parse(fs.readFileSync(path.join(__dirname, "fixtures", "kraken-btc-240-2026-09-19.json"), "utf8"));
+  const bars = rows.map((r) => ({ time: r.time, open: r.open, high: r.high, low: r.low, close: r.close, volume: r.volume }));
+  const out = LS.liquiditySwings(bars), last = bars[bars.length - 1].time;
+  const live = out.levels.filter((l) => l.live), ended = out.levels.filter((l) => !l.dashed && l.t2 <= last);
+  assert.ok(live.length >= 1 && live.length <= 2, `live levels: ${live.length} (one side each at most)`);
+  for (const l of live) { assert.ok(l.t2 > last, "a live level runs past the last candle"); assert.ok(!l.dashed); }
+  assert.ok(ended.length >= 10, `levels not dashed but ended at the next pivot: ${ended.length}`);
+  for (const l of ended) assert.ok(!l.live, `ended at ${new Date(l.t2).toISOString()}: not live`);
+  for (const l of out.levels.filter((l) => l.dashed)) assert.ok(!l.live, "closed through: not live");
+  // the rule itself, so a change to the port cannot drift from it
+  for (const l of out.levels) assert.strictEqual(!!l.live, l.t2 > last && !l.dashed);
+});

@@ -3,7 +3,7 @@
 // Only runs on localhost, and stays silent when the server has hot reload turned off.
 (function () {
   if (!/^(localhost|127\.0\.0\.1)$/.test(location.hostname) || typeof EventSource === "undefined") return;
-  let source = null, retry = 1000, stopped = false;
+  let source = null, retry = 1000, stopped = false, wasOpen = false;
   function swapCss() {
     document.querySelectorAll('link[rel="stylesheet"]').forEach((l) => {
       const href = l.getAttribute("href");
@@ -18,7 +18,10 @@
   function connect() {
     if (stopped) return;
     source = new EventSource("/api/dev/reload");
-    source.onopen = () => { retry = 1000; };
+    window.__devReloadSource = source; // the tests cut the stream through it
+    // the stream is back after a drop: the server restarted itself (a change under cockpit/server, D85), so the page is
+    // loaded again to run against the new code
+    source.onopen = () => { retry = 1000; if (wasOpen) { stopped = true; source.close(); location.reload(); return; } wasOpen = true; };
     source.addEventListener("css", swapCss);
     source.addEventListener("reload", () => location.reload());
     source.onerror = () => {

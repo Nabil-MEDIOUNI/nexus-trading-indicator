@@ -421,6 +421,61 @@ class DevReloadTests(ServerCase):
         status, _ = self.api.call("GET", "/api/dev/reload")
         self.assertEqual(status, 404)
 
+    def test_the_supervisor_restarts_the_server_when_a_server_file_changes_and_not_otherwise(
+        self,
+    ):
+        # D85 (the trader, 2026-10-08: "i want my server to refresh itself when code changes"): the server runs as the child of
+        # a supervisor that watches cockpit/server/*.py; a change ends the child and starts it again, nothing else does
+        import sys
+
+        with open(os.path.join(self.watch, "a.py"), "w") as f:
+            f.write("x = 1")
+        sup = server.Supervisor(
+            [sys.executable, "-c", "import time; time.sleep(60)"],
+            [self.watch],
+            settle=0.01,
+        )
+        sup.start()
+        try:
+            first = sup.proc.pid
+            self.assertFalse(sup.check())  # nothing changed
+            self.touch(
+                "main.js"
+            )  # a page file: the page reloads itself, the server stays
+            self.assertFalse(sup.check())
+            self.assertEqual(sup.proc.pid, first)
+            self.touch("a.py")
+            self.assertTrue(sup.check())
+            self.assertNotEqual(sup.proc.pid, first)
+            self.assertIsNone(sup.proc.poll())  # the new child runs
+            self.assertFalse(sup.check())  # and nothing changed since
+        finally:
+            sup.stop()
+        self.assertIsNotNone(sup.proc.poll())  # stopped for good
+        self.assertEqual(
+            os.environ.get("NEXUS_CHILD"), None
+        )  # the child's own mark, never the supervisor's
+
+    def test_the_supervisor_runs_only_for_a_hand_started_dev_server(self):
+        # off in production, in the tests and when asked; and never inside the child it started
+        os.environ.pop("NEXUS_SUPERVISE", None)
+        os.environ.pop("NEXUS_CHILD", None)
+        self.assertTrue(server.supervise_enabled())
+        os.environ["NEXUS_CHILD"] = "1"
+        self.assertFalse(server.supervise_enabled())
+        os.environ.pop("NEXUS_CHILD", None)
+        os.environ["NEXUS_SUPERVISE"] = "0"
+        self.assertFalse(server.supervise_enabled())
+        os.environ.pop("NEXUS_SUPERVISE", None)
+        os.environ["NEXUS_DEV_RELOAD"] = "0"
+        self.assertFalse(server.supervise_enabled())
+        os.environ.pop("NEXUS_DEV_RELOAD", None)
+        os.environ["NEXUS_PROD"] = "1"
+        try:
+            self.assertFalse(server.supervise_enabled())
+        finally:
+            os.environ.pop("NEXUS_PROD", None)
+
 
 if __name__ == "__main__":
     unittest.main()

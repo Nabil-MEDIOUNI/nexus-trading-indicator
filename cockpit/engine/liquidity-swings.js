@@ -5,7 +5,8 @@
 //   liquiditySwings(candles, settings) -> { zones, levels, labels, areas }
 //     candles   oldest first, { time, open, high, low, close, volume }
 //     zones     [{ t1, t2, top, bottom, color }]        the boxes of the swings that price traded in (set_zone)
-//     levels    [{ t1, t2, y, color, dashed }]          the swing levels, dashed once price closed through (set_level)
+//     levels    [{ t1, t2, y, color, dashed, live }]    the swing levels, dashed once price closed through (set_level); live while
+//                                                      the line still runs past the last candle and is not dashed (D86)
 //     labels    [{ t, y, text, color, above }]          the volume traded in the zone (set_label)
 //     areas     [{ t1, t2, top, bottom, color }]        the latest swing's area of each side, until it is crossed (ph_bx, pl_bx)
 //   Times past the last candle (Pine's n + 3) are given at the chart's step.
@@ -98,7 +99,7 @@
     const T = (o) => Object.assign({}, o, { t1: timeAt(o.x1), t2: timeAt(o.x2) });
     return {
       zones: keep(zones, st.limit - 2).map(T),
-      levels: keep(levels, st.limit).filter((l) => l.color).map(T),
+      levels: keep(levels, st.limit).filter((l) => l.color).map((l) => Object.assign(T(l), { live: l.x2 >= c.length && !l.dashed })),
       labels: keep(labels, st.limit).map((l) => ({ t: timeAt(l.x), y: l.y, text: l.text, color: l.color, above: l.above })),
       areas: sides.filter((S) => S.area).map((S) => Object.assign(T(S.area), { color: S.high ? st.topZone : st.btmZone })), // color.new(area, 80)
     };

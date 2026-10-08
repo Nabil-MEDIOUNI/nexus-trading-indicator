@@ -121,8 +121,17 @@
           ctx.fillStyle = t.color; ctx.textAlign = "right"; ctx.textBaseline = "middle"; ctx.fillText(t.text, t.x, y);
           ctx.restore();
         }
-        // labels: measured and placed in CSS pixels (each moved right of one it would cover), drawn in device pixels
+        // labels at one price are one label, whatever layers they come from ("Liq (4H) · P4HL"; D86, the trader: "we cannot
+        // have overlapping labels or levels"): the first keeps its place and colour, the others' names join it
+        const byPrice = new Map(), merged = [];
         for (const it of labels) {
+          const key = it.p == null ? null : `${it.side || ""}|${it.p}`, hit = key && byPrice.get(key);
+          if (hit) { if (!hit.text.split(" · ").includes(it.text)) hit.text += " · " + it.text; continue; }
+          const one = Object.assign({}, it); merged.push(one); if (key) byPrice.set(key, one);
+        }
+        this.labelLayout = []; // where each label went, in CSS pixels (tests read it)
+        // labels: measured and placed in CSS pixels (each moved right of one it would cover), drawn in device pixels
+        for (const it of merged) {
           const x0 = this.x(it.t), y = this.y(it.p);
           if (x0 == null || y == null) continue;
           ctx.save();
@@ -138,6 +147,7 @@
             left = hitBox.x2 + 3;
           }
           placed.push({ x1: left, x2: left + w, y1: top, y2: top + h });
+          this.labelLayout.push({ text: it.text, left, right: left + w, top, bottom: top + h });
           if (it.bg) { ctx.fillStyle = it.bg; ctx.fillRect(Math.round(X(left - 3)), Math.round(Y(top - 1)), Math.round((w + 6) * hr), Math.round((h + 2) * vr)); ctx.fillStyle = it.color; }
           ctx.textAlign = "left"; ctx.textBaseline = "top"; ctx.fillText(it.text, Math.round(X(left)), Math.round(Y(top + 1)));
           ctx.restore();
@@ -655,10 +665,12 @@
         if (!lv || lv.htf !== false) for (const [key, span] of HTF_SETS) {
           if (span <= ms || !ctx[key] || ctx[key].length < 40) continue;
           const c = HTF_TF[span / MIN], name = HTF_NAME[span / MIN], lq = NexusLiquidity.liquiditySwings(ctx[key], opts);
-          for (const x of aroundPrice(lq.levels.filter((x) => !x.dashed), (x) => x.y, (x) => x.y, last.close)) {
+          // live levels only, as that timeframe's own chart draws them now, each to its own end (D86: a level ended at the next
+          // pivot or closed through is no level); then the nearest above and below price
+          for (const x of aroundPrice(lq.levels.filter((x) => x.live), (x) => x.y, (x) => x.y, last.close)) {
             state.liqHtf.push({ name: `Liq (${name})`, price: x.y, since: x.t1 });
-            items.push({ type: "line", t1: x.t1, p1: x.y, t2: last.time + 20 * ms, p2: x.y, color: `rgba(${c},0.85)`, width: 1, dash: "dotted" });
-            items.push({ type: "label", t: last.time + 20 * ms, p: x.y, text: `Liq (${name})`, color: `rgba(${c},1)`, side: "right", size: FONT.tiny });
+            items.push({ type: "line", t1: x.t1, p1: x.y, t2: x.t2, p2: x.y, color: `rgba(${c},0.85)`, width: 1, dash: "dotted" });
+            items.push({ type: "label", t: Math.min(x.t2, last.time + 20 * ms), p: x.y, text: `Liq (${name})`, color: `rgba(${c},1)`, side: "right", size: FONT.tiny });
           }
         }
       }
