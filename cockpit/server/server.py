@@ -527,7 +527,7 @@ def read_trade(body):
                 trade,
                 lambda *a: {
                     "moments": lab_eyes.moments(*a),
-                    "checks": lab_checks.checklist(*a),
+                    "checks": lab_checks.checklist(*a, others=lab_store.load(LAB_DIR)),
                 },
             )
             or {}
@@ -741,7 +741,9 @@ def claude_picture(trade):
     return {
         "around": trade_surroundings(trade),
         "line": trade_surroundings(trade, lab_eyes.moments),
-        "checks": trade_surroundings(trade, lab_checks.checklist),
+        "checks": trade_surroundings(
+            trade, lambda *a: lab_checks.checklist(*a, others=lab_store.load(LAB_DIR))
+        ),
         "ground": lab_store.ground(LAB_DIR),
         "others": [
             t

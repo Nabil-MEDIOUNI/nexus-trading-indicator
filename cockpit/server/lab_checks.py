@@ -31,6 +31,7 @@ TFS = (
 )  # the timeframes an entry zone's FVG is read on: the trade's up to 1H
 TITLES = (
     ("direction", "Direction", "Daily, 4H and 1H swing: 2 or 3 with the trade"),
+    ("range", "Range", "A sell from the 4H range's premium, a buy from its discount"),
     ("structure", "Structure", "The trade's timeframe swing with the trade"),
     ("timing", "Timing", "London, New York AM or New York PM, 30 minutes in or more"),
     (
@@ -56,6 +57,7 @@ TITLES = (
     ("ema", "EMA", "The 1H EMA channel not against the trade (confluence only)"),
     ("stop", "Stop", "Beyond the sweep's extreme"),
     ("target", "Target", "At least 1.5R"),
+    ("day", "The day", "Inside the day's 1R"),
 )
 
 
@@ -172,7 +174,67 @@ def _at_level(lines, p, risk):
     return min(near, key=lambda lv: abs(lv["price"] - p), default=None)
 
 
-def checklist(trade, chart, m1, by_tf=None, market=None):
+def _ord(n):
+    return {1: "first", 2: "2nd", 3: "3rd"}.get(n, f"{n}th")
+
+
+def _range(market, at):
+    """The 4H dealing range at the entry (D90): the last 4H swing high and swing low known by then."""
+    evs = ((market or {}).get("4h") or {}).get("events") or []
+    sw = [
+        x
+        for x in evs
+        if x.get("concept") == "swing"
+        and x.get("kind") == "swing"
+        and x.get("knownAt") is not None
+        and x["knownAt"] <= at
+    ]
+    hi = max(
+        (x for x in sw if x.get("side") == "high"),
+        key=lambda x: x["knownAt"],
+        default=None,
+    )
+    lo = max(
+        (x for x in sw if x.get("side") == "low"),
+        key=lambda x: x["knownAt"],
+        default=None,
+    )
+    if not hi or not lo:
+        return None
+    return min(hi["price"], lo["price"]), max(hi["price"], lo["price"])
+
+
+def _day(trade, others):
+    """The trader's own trades of the entry's Berlin day before it (D90): which trade this is, the R of those closed before
+    it, the last one closed."""
+    at = trade["entryTime"]
+    day = E.berlin(at)[:-6]
+    same = [
+        t
+        for t in others or []
+        if t.get("source") == "mine"
+        and not t.get("deletedAt")
+        and t.get("id") != trade.get("id")
+        and isinstance(t.get("entryTime"), (int, float))
+        and t["entryTime"] < at
+        and E.berlin(t["entryTime"])[:-6] == day
+    ]
+    closed = [
+        t["result"]
+        for t in same
+        if isinstance(t.get("result"), dict)
+        and isinstance(t["result"].get("R"), (int, float))
+        and isinstance(t["result"].get("at"), (int, float))
+        and t["result"]["at"] <= at
+    ]
+    return (
+        len(same) + 1,
+        round(sum(r["R"] for r in closed), 2),
+        max(closed, key=lambda r: r["at"], default=None),
+    )
+
+
+def checklist(trade, chart, m1, by_tf=None, market=None, others=None):
     chart, m1 = chart or {}, m1 or []
     at, tf = trade["entryTime"], str(trade.get("tf") or "5m").lower()
     step, say = E.TF_MS.get(tf, 5 * MIN), E.TF_SAY.get(tf, tf)
@@ -213,6 +275,28 @@ def checklist(trade, chart, m1, by_tf=None, market=None):
             v == side,
             f"{say} swing {WAY[v]}" + ("" if v == side else f": against the {word}"),
         )
+
+    # 1b the range: a sell from the 4H premium, a buy from its discount (D90)
+    rg = _range(market, at)
+    if rg is None:
+        put("range", None, "Not read: no 4H swing high and low known at the entry")
+    else:
+        bot, top = rg
+        mid = round((bot + top) / 2, 6)
+        if e > top:
+            prem, fact = (
+                True,
+                f"Above the 4H range ({bot:g} to {top:g}): beyond its premium",
+            )
+        elif e < bot:
+            prem, fact = (
+                False,
+                f"Below the 4H range ({bot:g} to {top:g}): beyond its discount",
+            )
+        else:
+            prem = e > mid
+            fact = f"In the 4H {'premium' if prem else 'discount'}: the entry {'above' if prem else 'below'} the 0.5 ({mid:g}) of the range {bot:g} to {top:g}"
+        put("range", prem if side == -1 else not prem, fact)
 
     # 3 timing: the killzone, past its first 30 minutes
     m = ((at - E.ny_offset_hours(at) * HOUR) // MIN) % 1440
@@ -398,10 +482,22 @@ def checklist(trade, chart, m1, by_tf=None, market=None):
     else:
         put("stop", None, "Not read: no sweep")
 
+    if E.berlin(at)[:3] in (
+        "Sat",
+        "Sun",
+    ):  # D90: crypto is thin on a weekend; a fact, not a fail
+        out["timing"]["fact"] += ", on a weekend (thin market)"
+
     # 10 the target: at least 1.5R, and the level it sits at
     if risk:
         r = abs(g - e) / risk
         lv = _at_level(lines, g, risk)
+        # the target's path (D90): up to two named levels between the entry and the target, nearest first
+        path = sorted(
+            (x for x in lines if x is not lv and min(e, g) < x["price"] < max(e, g)),
+            key=lambda x: abs(x["price"] - e),
+        )[:2]
+        path_said = ", ".join(f"{_named(x['names'])} ({x['price']:g})" for x in path)
         ok = (
             round(r, 2) >= 1.5
         )  # judged as the page shows it (1.498R is the 1.5R on the page)
@@ -410,10 +506,29 @@ def checklist(trade, chart, m1, by_tf=None, market=None):
             ok,
             f"{round(r, 2):g}R"
             + (f", at {_named(lv['names'])}" if lv else "")
+            + (f", in the way: {path_said}" if path else "")
             + ("" if ok else ": under the 1.5R minimum"),
         )
     else:
         put("target", None, "Not read: no stop")
+
+    # 12 the day: which trade, the R before it, the day's 1R (D90)
+    n, before_r, last = _day(trade, others)
+    if n == 1:
+        put("day", True, "The first trade of the day")
+    else:
+        gone = before_r <= -1
+        put(
+            "day",
+            not gone,
+            f"The {_ord(n)} trade of the day: {before_r:+g}R before it"
+            + (
+                f", the last closed {(at - last['at']) // MIN} minutes before ({last['R']:+g}R)"
+                if last
+                else ""
+            )
+            + (": the day's 1R is gone" if gone else ""),
+        )
 
     return [dict(out[k], key=k, title=t, rule=rule) for k, t, rule in TITLES]
 

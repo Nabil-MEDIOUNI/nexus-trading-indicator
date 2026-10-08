@@ -70,6 +70,38 @@ class Checklist(unittest.TestCase):
                     }
                 ]
             },
+            # the 4H dealing range (D90): the last swing high 121.6 and swing low 120.2 known at the entry; its 0.5 is 120.9
+            "4h": {
+                "events": [
+                    {
+                        "id": "s1",
+                        "concept": "swing",
+                        "kind": "swing",
+                        "side": "high",
+                        "price": 121.6,
+                        "drawnAt": at - 30 * H,
+                        "knownAt": at - 20 * H,
+                    },
+                    {
+                        "id": "s2",
+                        "concept": "swing",
+                        "kind": "swing",
+                        "side": "low",
+                        "price": 120.2,
+                        "drawnAt": at - 15 * H,
+                        "knownAt": at - 6 * H,
+                    },
+                    {
+                        "id": "s3",
+                        "concept": "swing",
+                        "kind": "swing",
+                        "side": "high",
+                        "price": 125.0,
+                        "drawnAt": at - 4 * H,
+                        "knownAt": at + H,
+                    },  # not known yet
+                ]
+            },
             "5m": {
                 "events": [
                     {
@@ -112,6 +144,7 @@ class Checklist(unittest.TestCase):
             [c["key"] for c in got],
             [
                 "direction",
+                "range",
                 "structure",
                 "timing",
                 "sweep",
@@ -121,6 +154,7 @@ class Checklist(unittest.TestCase):
                 "ema",
                 "stop",
                 "target",
+                "day",
             ],
         )
         self.assertTrue(
@@ -154,7 +188,14 @@ class Checklist(unittest.TestCase):
         )
         self.assertEqual(c["ema"]["fact"], "1H down, 15m mixed")
         self.assertEqual(c["stop"]["fact"], "0.05 beyond the sweep's high (121.35)")
-        self.assertEqual(c["target"]["fact"], "1.75R")
+        self.assertEqual(
+            c["target"]["fact"], "1.75R, in the way: the Asia low (121)"
+        )  # D90: the levels on its path
+        self.assertEqual(
+            c["range"]["fact"],
+            "In the 4H premium: the entry above the 0.5 (120.9) of the range 120.2 to 121.6",
+        )
+        self.assertEqual(c["day"]["fact"], "The first trade of the day")
 
     def test_the_sweep_is_timed_from_the_first_reach_of_the_move_not_a_later_cross(
         self,
@@ -201,7 +242,10 @@ class Checklist(unittest.TestCase):
             "5m"
         ]["events"][1:]
         c = self.checks(trade, dict(self.market, **{"5m": {"events": events}}))
-        self.assertEqual((c["target"]["ok"], c["target"]["fact"]), (True, "1.5R"))
+        self.assertEqual(
+            (c["target"]["ok"], c["target"]["fact"]),
+            (True, "1.5R, in the way: the Asia low (121)"),
+        )
         self.assertEqual(
             c["trigger"]["fact"],
             "5m change of character down, closed at 09:35, at the entry",
@@ -255,6 +299,109 @@ class Checklist(unittest.TestCase):
             c["sweep"]["fact"],
         )
         self.assertNotIn("the yesterday", c["target"]["fact"])
+
+    def test_the_day_before_the_trade_and_the_weekend(self):
+        # D90: which trade of the day, the R before it, the 1R cap; a weekend says so
+        at = self.at
+        mine = dict(source="mine", deletedAt=None, coin="SOL")
+        others = [
+            dict(
+                mine,
+                id="w",
+                entryTime=at - 3 * H,
+                result={"exit": "target", "R": 1.5, "at": at - 2 * H},
+            ),
+            dict(
+                mine,
+                id="l",
+                entryTime=at - 100 * MIN,
+                result={"exit": "stop", "R": -1.0, "at": at - 40 * MIN},
+            ),
+            dict(
+                mine,
+                id="y",
+                entryTime=at - 30 * H,
+                result={"exit": "stop", "R": -1.0, "at": at - 29 * H},
+            ),  # yesterday
+            dict(
+                mine,
+                id="d",
+                entryTime=at - 50 * MIN,
+                deletedAt=1,
+                result={"exit": "stop", "R": -1.0, "at": at - 30 * MIN},
+            ),  # in the bin
+            dict(mine, id="o", entryTime=at - 20 * MIN, result=None),  # open: no R yet
+        ]
+        c = by_key(
+            C.checklist(self.trade, {}, self.rows, {}, self.market, others=others)
+        )
+        self.assertTrue(c["day"]["ok"])
+        self.assertEqual(
+            c["day"]["fact"],
+            "The 4th trade of the day: +0.5R before it, the last closed 40 minutes before (-1R)",
+        )
+        others.append(
+            dict(
+                mine,
+                id="l2",
+                entryTime=at - 30 * MIN,
+                result={"exit": "stop", "R": -1.0, "at": at - 10 * MIN},
+            )
+        )
+        c = by_key(
+            C.checklist(self.trade, {}, self.rows, {}, self.market, others=others)
+        )
+        self.assertTrue(c["day"]["ok"])
+        self.assertEqual(
+            c["day"]["fact"],
+            "The 5th trade of the day: -0.5R before it, the last closed 10 minutes before (-1R)",
+        )
+        others.append(
+            dict(
+                mine,
+                id="l3",
+                entryTime=at - 25 * MIN,
+                result={"exit": "stop", "R": -1.0, "at": at - 5 * MIN},
+            )
+        )
+        c = by_key(
+            C.checklist(self.trade, {}, self.rows, {}, self.market, others=others)
+        )
+        self.assertEqual(
+            c["day"]["fact"],
+            "The 6th trade of the day: -1.5R before it, the last closed 5 minutes before (-1R): the day's 1R is gone",
+        )
+        # Sunday: the weekend says so, it does not fail the timing
+        sunday = dict(self.trade, entryTime=at - 24 * H)
+        c = by_key(C.checklist(sunday, {}, self.rows, {}, None))
+        self.assertTrue(c["timing"]["ok"])
+        self.assertEqual(
+            c["timing"]["fact"], "London, 95 minutes in, on a weekend (thin market)"
+        )
+
+    def test_the_range_is_read_from_the_4h_swings_known_at_the_entry(self):
+        # a buy at 121.2 is in the premium: against
+        c = self.checks(
+            trade=dict(self.trade, side=1, entry=121.2, stop=121.0, target=121.6)
+        )
+        self.assertFalse(c["range"]["ok"])
+        self.assertEqual(
+            c["range"]["fact"],
+            "In the 4H premium: the entry above the 0.5 (120.9) of the range 120.2 to 121.6",
+        )
+        # beyond the range: its far side
+        c = self.checks(trade=dict(self.trade, entry=121.8, stop=122.0, target=121.4))
+        self.assertTrue(c["range"]["ok"])
+        self.assertEqual(
+            c["range"]["fact"],
+            "Above the 4H range (120.2 to 121.6): beyond its premium",
+        )
+        # no 4H swings known: not read
+        c = self.checks(market=dict(self.market, **{"4h": {"events": []}}))
+        self.assertIsNone(c["range"]["ok"])
+        self.assertEqual(
+            c["range"]["fact"], "Not read: no 4H swing high and low known at the entry"
+        )
 
     def test_what_fails_says_why(self):
         # in New York lunch, against the Daily and 4H, the stop under the sweep's high, a 1.2R target, no FVG and no map EMA
