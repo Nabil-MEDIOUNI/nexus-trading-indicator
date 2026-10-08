@@ -1785,6 +1785,49 @@ class Saving(unittest.TestCase):
             lab_store.os.replace = real
 
 
+class GoFirst(base.ServerCase):
+    def test_a_new_trade_waits_for_go_and_is_locked_only_after_it(self):
+        # D87 (the trader, 2026-10-08: "i need the system to wait for my confirmation go so it does its magic and then i can
+        # lock in the position")
+        import lab_store
+
+        os.makedirs(server.LAB_DIR, exist_ok=True)
+        t = self.api.call("POST", "/api/lab/trades", dict(MINE))[1]["trade"]
+        self.assertIs(t["ready"], False)
+        self.assertIsNone(t["entryChart"])  # no snapshot before Go
+        # moved freely: saved, still waiting
+        t = self.api.call(
+            "POST",
+            "/api/lab/trades/update",
+            {"id": t["id"], "changes": {"target": 54.0}},
+        )[1]["trade"]
+        self.assertIs(t["ready"], False)
+        # no lock before Go
+        status, body = self.api.call(
+            "POST", "/api/lab/trades/lock", {"id": t["id"], "locked": True}
+        )
+        self.assertEqual(status, 400, body)
+        self.assertIn("Go", body["error"])
+        # Go: the snapshot and ready together
+        t = self.api.call(
+            "POST",
+            "/api/lab/trades/update",
+            {
+                "id": t["id"],
+                "changes": {
+                    "ready": True,
+                    "entryChart": {"moment": "2026-10-08T07:30Z"},
+                },
+            },
+        )[1]["trade"]
+        self.assertIs(t["ready"], True)
+        self.assertEqual(t["entryChart"]["moment"], "2026-10-08T07:30Z")
+        lab_store.set_result(
+            server.LAB_DIR, t["id"], True, None
+        )  # locked (the candles' result is not asked for here)
+        self.assertTrue(lab_store.get(server.LAB_DIR, t["id"])["locked"])
+
+
 class StoryTalk(unittest.TestCase):
     def test_a_story_from_before_d84_counts_the_talk_it_followed_from_the_log(self):
         # 2026-10-08, the trader: "why the story button is not marked as filled?" on a trade whose story Claude wrote at 20:50,
@@ -1890,6 +1933,11 @@ class LockPurgeNames(base.ServerCase):
         self._play = server.play_position
         server.play_position = lambda coin, p, market=False: self.played  # noqa: E731 (the candles are Kraken's; here a stand-in)
         self.mine = self.api.call("POST", "/api/lab/trades", MINE)[1]["trade"]
+        self.api.call(
+            "POST",
+            "/api/lab/trades/update",
+            {"id": self.mine["id"], "changes": {"ready": True}},
+        )  # Go (D87)
 
     def tearDown(self):
         server.play_position = self._play

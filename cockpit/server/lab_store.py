@@ -371,6 +371,7 @@ EDITABLE = (
     "side",
     "tf",
     "positionOff",
+    "ready",
 )
 
 
@@ -417,6 +418,8 @@ def _apply(trade, changes):
             if trade.get("locked") and v:
                 raise StoreError("the position is locked; unlock it to remove it")
             t[k] = bool(v)
+        elif k == "ready":
+            t[k] = bool(v)  # D87: Go
         elif k == "drawings":
             if not isinstance(v, list) or len(v) > 100 or len(json.dumps(v)) > 80000:
                 raise StoreError("drawings must be a list of at most 100")
@@ -491,6 +494,7 @@ def create(lab_dir, body):
         "entryChart": None,
         "drawings": [],
         "rules": None,
+        "ready": False,  # D87: the trader says Go before the system reads the trade
         "createdAt": t,
         "updatedAt": t,
         "deletedAt": None,

@@ -202,6 +202,13 @@ test.describe("the Lab", () => {
     await expect(page).toHaveURL(/\/review\/mine/);
     let mine = (await trades(page)).find((t) => t.source === "mine");
     expect(mine.side).toBe(1);
+    // D87 (2026-10-08: "i'm just playing around the chart i need the system to wait for my confirmation go"): saved, not read
+    expect([mine.ready, mine.entryChart]).toEqual([false, null]);
+    await expect(page.locator("#labGo")).toBeVisible();
+    for (const sel of ["#labEntry", '[data-part="talk"]', "#labStory", "#labLock", "#labPath"]) await expect(page.locator(sel)).toHaveCount(0);
+    // the replay bar's status keeps its words while the bar has room (2026-10-08: "Entry price not r..." with room to spare)
+    await expect(page.locator("#rpResult")).toHaveText("Entry price not reached");
+    expect(await page.locator("#rpResult").evaluate((el) => el.scrollWidth <= el.clientWidth + 1)).toBe(true);
     // the drawing's settings bar never lies on the drawing it belongs to (2026-10-05: the position opens in the middle of the
     // chart, where the bar used to sit: the target could not be grabbed)
     const clear = await page.evaluate(() => { const c = ChartView.chart, d = ChartView.tools.list.find((x) => x.id === "trade-position"), r = document.getElementById("cvChart").getBoundingClientRect(), m = document.getElementById("dtMenu").getBoundingClientRect();
@@ -216,6 +223,19 @@ test.describe("the Lab", () => {
     const g = await page.evaluate(() => { const c = ChartView.chart, d = ChartView.tools.list.find((x) => x.id === "trade-position"), r = document.getElementById("cvChart").getBoundingClientRect(); return { x: r.left + c.xOf(d.points[2].t), y: r.top + c.series.priceToCoordinate(d.points[2].p) }; });
     await page.mouse.move(g.x, g.y); await page.mouse.down(); await page.mouse.move(g.x, g.y - 40, { steps: 6 }); await page.mouse.up();
     await expect.poll(async () => (await trades(page)).find((t) => t.id === mine.id).target).toBeGreaterThan(mine.target);
+    await expect(page.locator("#labEntry")).toHaveCount(0); // moved before Go: still nothing read
+    // Go: the snapshot at the entry, ready, the read; then the review and the lock are there
+    await page.locator("#labGo").click();
+    await expect.poll(async () => { const t = (await trades(page)).find((x) => x.id === mine.id); return [t.ready, !!t.entryChart]; }).toEqual([true, true]);
+    await expect(page.locator('[data-part="talk"]')).toBeVisible({ timeout: 10000 });
+    await expect(page.locator("#labLock")).toBeVisible();
+    await expect(page.locator("#labGo")).toHaveCount(0);
+    // moved after Go: the page says so and offers Go again, nothing is read behind the trader's back
+    const g2 = await page.evaluate(() => { const c = ChartView.chart, d = ChartView.tools.list.find((x) => x.id === "trade-position"), r = document.getElementById("cvChart").getBoundingClientRect(); return { x: r.left + c.xOf(d.points[2].t), y: r.top + c.series.priceToCoordinate(d.points[2].p) }; });
+    await page.mouse.move(g2.x, g2.y); await page.mouse.down(); await page.mouse.move(g2.x, g2.y - 20, { steps: 4 }); await page.mouse.up();
+    await expect(page.locator(".lab-go.again")).toBeVisible();
+    await page.getByRole("button", { name: "Go again" }).click();
+    await expect(page.locator(".lab-go.again")).toHaveCount(0);
     // removing the position asks; Keep it keeps everything
     await page.evaluate(() => { const tl = ChartView.tools; tl.setList(tl.list); }); // nothing selected
     await page.locator("#labDelete").click();
@@ -1078,6 +1098,7 @@ test.describe("the Lab", () => {
     await page.getByRole("button", { name: "Draw a long" }).click();
     const pt = await page.evaluate(() => { const c = ChartView.chart, b = c.bars[c.bars.length - 3], r = document.getElementById("cvChart").getBoundingClientRect(); return { x: r.left + c.xOf(b.time), y: r.top + c.series.priceToCoordinate(b.close) }; });
     await page.mouse.click(pt.x, pt.y);
+    await page.locator("#labGo").click({ timeout: 10000 }); // D87: Go first, then the lock
     await expect(page.getByRole("button", { name: "Lock the position" })).toBeVisible({ timeout: 10000 });
     await page.getByRole("button", { name: "Lock the position" }).click();
     await expect(page.locator(".lab-outcome .lab-res")).toBeVisible({ timeout: 15000 });

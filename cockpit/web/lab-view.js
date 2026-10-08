@@ -398,6 +398,12 @@ const LabView = (function () {
   // click puts the replay on that moment.
   const KIND_SAY = { structure: "Structure", level: "Level", ema: "EMA", rsi: "RSI", volume: "Volume", fvg: "FVG", trade: "Trade" }; // what a moment is read from
   const PARTS = [["Before the entry", ["before"]], ["The trade", ["entry", "during", "exit"]], ["After", ["after"]]];
+  // D87 (the trader, 2026-10-08: "i'm just playing around the chart i need the system to wait for my confirmation go"): a new
+  // trade of the trader's own is read only after Go; a trade from before has no ready and counts as gone
+  const isReady = (t) => !t || t.source !== "mine" || t.ready !== false;
+  const moved = {}; // trade id -> the position moved since Go: the read is of the old one
+  const goHtml = () => '<div class="lab-go"><p>Place the position as you like: nothing is read yet. When it stands where you want it, press Go. The system reads the trade (the checklist and everything it saw), the review starts, and you can lock it.</p><button type="button" class="btn primary" id="labGo">Go</button></div>';
+  const goAgainHtml = () => '<div class="lab-go again"><p>The position moved since Go: the checklist and the facts are of the old one.</p><button type="button" class="btn" id="labGo">Go again</button></div>';
   const momentsOf = (t) => { const rd = reads[t.id] && reads[t.id] !== "reading" ? reads[t.id] : cachedReads[t.id]; return (rd && Array.isArray(rd.moments) && rd.moments) || []; };
   // ---- the entry checklist (D83; the trader, 2026-10-07: "make the system think like a human professional trader where we
   // clearly mark a checklist of what happened to be convinced to enter a trade"): the ten checks of the trading rules, worked
@@ -518,18 +524,19 @@ const LabView = (function () {
         <div class="lab-grade-row"><span class="lab-grade-k" id="labGradeK">Grade</span><div class="lab-verdict" role="group" aria-labelledby="labGradeK">${GRADES.map((g) => `<button type="button" data-grade="${g}" aria-pressed="${t.grade === g}">${g}</button>`).join("")}</div></div>
         ${gradeSay(t)}
         ${formHtml(t)}`;
+    const waiting = !t.deletedAt && !isReady(t);
     el.innerHTML = `
       <header class="lab-top">
         <div class="lab-id"><h3><span class="coin">${esc(t.coin)}</span><span class="side ${t.side === 1 ? "buy" : "sell"}">${t.side === 1 ? "Buy" : "Sell"}</span><span class="tf">${esc(t.tf)}</span></h3>
 </div>
         <p class="lab-sub">${esc(berlin.format(new Date(t.entryTime)))}${kz ? `, ${esc(kz)}` : ""}${t.source === "mine" ? ", your trade" : ""}</p>
       </header>
-      ${t.deletedAt ? "" : `<nav class="lab-path" id="labPath" aria-label="The review, part by part">${pathHtml(t)}</nav>`}
+      ${t.deletedAt || waiting ? "" : `<nav class="lab-path" id="labPath" aria-label="The review, part by part">${pathHtml(t)}</nav>`}
       ${story}
       ${t.positionOff ? `<div class="lab-nopos"><p>This trade has no position. Draw one on the chart: it becomes the trade's position. Your review stays as it is.</p><div class="lab-btns"><button type="button" class="btn" data-tool="long">Draw a long</button><button type="button" class="btn" data-tool="short">Draw a short</button></div></div>` : `<div class="lab-nums">${numsHtml(t)}</div>`}
       <div id="labRest"${wait ? ' class="lab-pending"' : ""}>
-      ${t.positionOff ? "" : outcomeHtml(t)}
-      ${t.deletedAt ? `${formHtml(t)}<div class="lab-btns"><button type="button" class="btn primary" id="labRestore">Restore this trade</button><button type="button" class="btn ghost danger-text" id="labPurge">Delete forever</button></div>` : `
+      ${waiting ? (t.positionOff ? "" : goHtml()) : (moved[t.id] && !t.locked && !t.positionOff ? goAgainHtml() : "") + (t.positionOff ? "" : outcomeHtml(t))}
+      ${t.deletedAt ? `${formHtml(t)}<div class="lab-btns"><button type="button" class="btn primary" id="labRestore">Restore this trade</button><button type="button" class="btn ghost danger-text" id="labPurge">Delete forever</button></div>` : waiting ? '<p class="lab-foot"><button type="button" class="lab-link danger-text" id="labDelete">Delete this trade</button></p>' : `
       <section class="lab-sec lab-entry-sec" id="labEntry" data-part="checklist"${entryChecksOf(t).length ? "" : " hidden"}>${entryChecksHtml(t)}</section>
       ${t.rules || lessonsOfTrade(t).length ? `<section class="lab-sec" id="labLessons">${lessonsHtml(t)}</section>` : ""}
       <section class="lab-sec lab-conv-sec" data-part="talk">${sec("talk", "Talk it through", talkSummary(t))}</section>
@@ -604,7 +611,7 @@ const LabView = (function () {
   const handlers = {
     // the chart at the entry, stored once with the trade: what Claude reads (the replay is at the entry when the trade opens)
     ready() {
-      const t = current(); if (!t || t.entryChart || t.deletedAt) return;
+      const t = current(); if (!t || t.entryChart || t.deletedAt || !isReady(t)) return; // a new trade: its snapshot is taken at Go (D87)
       const snap = ChartView.context(); if (snap) change({ entryChart: snap }, true).then((x) => { if (x) readSoon(x, 0); });
     },
     async position(p, created) {
@@ -612,8 +619,7 @@ const LabView = (function () {
         try {
           const d = await api("POST", "/api/lab/trades", Object.assign({ coin: draft.coin, tf: draft.tf }, p));
           trades.push(d.trade); draft = null; cur = d.trade.id; ChartView.labTradeId(d.trade.id); paintList(); paintDetail(); writeHash("replace");
-          change({ entryChart: ChartView.context() }, true);
-          hint("Your trade is saved. Review it like any other.");
+          hint("Your trade is saved. Move the position as you like, then press Go."); // nothing is read before Go (D87)
         } catch (e) { hint("Not saved: " + e.message); }
         return;
       }
@@ -621,12 +627,13 @@ const LabView = (function () {
       if (t.positionOff) { // a position drawn on a trade that had lost its own (D79): the trade has one again
         clearTimeout(later.pos); Object.assign(t, p, { positionOff: false });
         const now = await change(Object.assign({ positionOff: false }, p));
-        if (now) { hint("That is the trade's position now."); ChartView.labTrade(chartTrade(now)); readSoon(now, 300); }
+        if (now) { hint("That is the trade's position now."); ChartView.labTrade(chartTrade(now)); if (isReady(now)) { moved[now.id] = true; const sc = $("labDetail").scrollTop; paintDetail(); $("labDetail").scrollTop = sc; } }
         return;
       }
       changeSoon("pos", p, 400);
       Object.assign(t, p); const n = document.querySelector("#labDetail .lab-nums"); if (n) n.innerHTML = numsHtml(t);
-      readSoon(t, 900);
+      // the system reads only when the trader says so (D87): after Go, a moved position offers Go again
+      if (isReady(t) && !moved[t.id]) { moved[t.id] = true; const sc = $("labDetail").scrollTop; paintDetail(); $("labDetail").scrollTop = sc; }
     },
     // the trader took the position off their own open trade: the trade and its review stay (D79)
     async positionOff() {
@@ -638,7 +645,7 @@ const LabView = (function () {
     removeLesson(p) { return confirmDelete("Delete this lesson?", `The position you drew: ${lessonText(p)}.`, "Delete lesson"); },
     note(s) { hint(s); },
     state() { const t = current(); return t ? { locked: !!t.locked, submitted: !!t.submitted } : null; },
-    drawings(list) { const t = current(); if (t) { t.drawings = list; paintLessons(t); paintList(); readSoon(t, 700); } changeSoon("drawings", { drawings: list }, 400); },
+    drawings(list) { const t = current(); if (t) { t.drawings = list; paintLessons(t); paintList(); if (t.source !== "mine") readSoon(t, 700); } changeSoon("drawings", { drawings: list }, 400); }, // the trader's own trade is read at Go (D87)
   };
 
   function select(id, how) {
@@ -650,7 +657,7 @@ const LabView = (function () {
     const item = document.querySelector(`#labItems button[aria-current="true"]`); if (item) item.scrollIntoView({ block: "nearest" });
     if (active) ChartView.openTrade(chartTrade(t), handlers);
     if (how !== "none") writeHash(how === "replace" ? "replace" : "push");
-    if (!freshRead.has(id)) readSoon(t, 0);
+    if (!freshRead.has(id) && isReady(t)) readSoon(t, 0);
   }
   function step(dir) {
     const list = filtered(false), i = list.findIndex((t) => t.id === cur);
@@ -922,6 +929,17 @@ const LabView = (function () {
     if (b.dataset.earlier) { allMoments[t.id] = true; return paintMoments(t); }
     if (b.id === "labStoryAsk") return askStory(t);
     if (b.id === "labPropose") return askVerdict(t);
+    if (b.id === "labGo") { // D87: the replay to the entry, the snapshot there, ready, then the read
+      b.disabled = true; b.textContent = "Reading the trade";
+      ChartView.gotoMoment(t.entryTime); await new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)));
+      const snap = ChartView.context(); delete moved[t.id]; // before the save draws the page again
+      const now = await change(Object.assign({ ready: true }, snap ? { entryChart: snap } : {}));
+      if (!now) return;
+      delete reads[now.id]; delete cachedReads[now.id]; freshRead.delete(now.id);
+      await readTrade(now);
+      hint("The system read the trade: the checklist and what it saw are below. Lock the position when you are sure of it.");
+      return;
+    }
     if (b.dataset.discuss) { // a line of what happened the trader sees otherwise: the talk opens with it quoted (D84)
       const x = (t.story || [])[Number(b.dataset.discuss)]; if (!x) return;
       openTalk(); const box = $("labAsk"); if (!box) return;

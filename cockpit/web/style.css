@@ -1884,7 +1884,7 @@ body.lab-resizing { cursor: col-resize; user-select: none; }
 /* A narrow chart (the list open at a 1280px window leaves it 640px): the replay bar stays inside it. While there is room the
    status keeps its fixed 15ch, so the centred bar never moves while playing; on a narrow bar it may shrink, and only it. */
 .rp-bar { container-type: inline-size; }
-@container (max-width: 700px) { .rp-bar .rp-result { flex: 0 1 15ch; min-width: 0; overflow: hidden; text-overflow: ellipsis; } }
+@container (max-width: 700px) { .rp-bar .rp-result { flex: 0 1 24ch; min-width: 0; overflow: hidden; text-overflow: ellipsis; } } /* a fixed width for the longest status ("Entry price not reached"), so the bar stays still while playing; shortened only when the bar has no room left */
 
 /* What happened, after the talk (D84): each line beside its Discuss, which stays quiet until the row is pointed at or
    focused (always there on a touch screen). */
@@ -1893,3 +1893,9 @@ body.lab-resizing { cursor: col-resize; user-select: none; }
 .lab-told-row > .lab-discuss { flex: none; margin-top: 6px; padding: 0 2px; opacity: 0; }
 .lab-told-row:hover > .lab-discuss, .lab-told-row:focus-within > .lab-discuss { opacity: 1; }
 @media (hover: none) { .lab-told-row > .lab-discuss { opacity: 1; } }
+
+/* A new trade waits for Go (D87): the words, then the one button; Go again after the position moved is quieter. */
+.lab-go { display: grid; gap: 10px; justify-items: start; margin: 14px 0 6px; padding: 14px 16px; border: 1px solid var(--line); border-radius: var(--radius); background: var(--accent-soft); }
+.lab-go p { margin: 0; font-size: var(--text-sm); line-height: 1.5; color: var(--ink2); }
+.lab-go .btn { min-width: 96px; }
+.lab-go.again { background: var(--surface); padding: 10px 12px; }

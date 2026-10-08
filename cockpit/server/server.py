@@ -547,6 +547,14 @@ def lock_trade(body):
     """The trader's own trade locked: its position fixed and its result worked out; or unlocked again."""
     trade = lab_call(lab_store.get, (body or {}).get("id"))
     locked = bool((body or {}).get("locked"))
+    if (
+        locked and trade.get("ready") is False
+    ):  # D87: a trade not read yet is not locked
+        raise HttpError(
+            400,
+            "bad_request",
+            "Press Go first: the system reads the trade, then you lock it.",
+        )
     if locked and trade.get("positionOff"):
         raise HttpError(
             400,
