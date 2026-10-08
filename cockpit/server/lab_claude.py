@@ -886,6 +886,81 @@ def wrong_text(wrong):
     )
 
 
+def redo_prompt(
+    trade,
+    candles,
+    around=None,
+    line=None,
+    ground=None,
+    others=None,
+    story_=None,
+    checks=None,
+):
+    """The prompt for Claude's whole new review of a trade (D88): one answer with what happened, the verdict, the setup's script
+    lines and what the system's own reading missed, from everything there is about the trade."""
+    return f"""You and a day trader review trades in the Nexus Cockpit to define the trader's setups. REDO THIS REVIEW, WHOLE and
+clean, with everything below: the whole conversation (what the trader saw and why they took it, what you two settled; where the
+trader corrected you or the system, they are right), the entry checklist and every fact of the line with its minute, the
+candles, the chart at the entry with every indicator, the outcome, the trader's other trades and their scripts, and the review
+as it stands (what happened, the verdict, the script). Make the parts agree with each other and with the facts. The trader
+reads your review beside theirs and takes what is right.
+
+Answer with these lines only, nothing before or after, in this order:
+STORY: <Berlin HH:MM> | <one plain sentence, at most 22 words>       five to eight lines, in the order of time: the higher
+timeframes and the level price was working, the move into it and what price did there, the trigger, the entry and what it sat
+in, the worst moment, the exit, and what price did after when that teaches something. Every line true of the candles at its
+minute, and agreeing with THE OUTCOME. At most one price in the whole story.
+RIGHT: <a short label, two to five words: one thing that was right about this trade>      three to six lines
+BETTER: <a short label: one thing that was wrong, or to do better next time>               none to four lines
+GRADE: <A+ or A or Skip> | <one line, at most 20 words, in the trader's words: why that grade>
+NAME: <the setup's name, two to six words, in the trader's words>     one to three lines; the trade's own name first when it
+has one; a name of the trader's other trades word for word when it is the same setup
+STEP: must | <the step, one plain sentence> | <Berlin HH:MM where it happened on this trade, or empty> | <what it rests on, one of: {CONCEPTS}>
+STEP: nice | <a step that makes the setup better but that it can do without> | <HH:MM or empty> | <what it rests on>
+VALID: <a case where the setup still counts>      INVALID: <what makes it not this setup>      up to four of each
+SYSTEM: <Berlin HH:MM> | <what the system's own reading (the entry checklist, the line of moments, the facts) missed or read
+wrong at that minute, against the candles and the conversation, in one sentence>      none to five lines; only what is really
+wrong or missing and that this trader trades on, never a matter of opinion
+Labels, steps and lines say what the chart shows, never a guess, never a price in a label or a step. No em dashes.
+
+{outcome_text(trade, line)}
+
+THE CANDLES (Berlin time, open time of each candle, then open high low close volume)
+{candles}
+
+{picture_text(trade, around, line, ground, others, story_, checks=checks)}"""
+
+
+def parse_system(text, entry_ms):
+    """The SYSTEM lines of Claude's new review (D88): what the system's reading missed, each at its minute. A line whose time
+    cannot be read is dropped."""
+    import lab_eyes
+
+    out = []
+    for raw in (text or "").splitlines():
+        line = raw.strip().strip("*").strip()
+        if not line.lower().startswith("system:"):
+            continue
+        parts = [x.strip() for x in line.split(":", 1)[1].split("|", 1)]
+        t = lab_eyes.moment_of(parts[0], entry_ms) if len(parts) == 2 else None
+        if t is not None and parts[1]:
+            out.append(
+                {"t": t, "clock": lab_eyes.berlin(t, day=False), "text": parts[1][:300]}
+            )
+    return out[:8]
+
+
+def parse_redo(text, entry_ms):
+    """Claude's whole new review told apart (D88)."""
+    sc = parse_script(text, entry_ms)
+    return {
+        "story": parse_story(text, entry_ms),
+        "verdict": parse_verdict(text),
+        "script": {k: sc[k] for k in ("steps", "valid", "invalid")},
+        "system": parse_system(text, entry_ms),
+    }
+
+
 def parse_story(text, entry_ms):
     """Claude's story told apart: [{t, clock, text}], each line at its moment (Berlin time near the entry). A line whose time
     cannot be read is dropped."""

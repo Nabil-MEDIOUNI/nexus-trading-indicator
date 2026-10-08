@@ -230,6 +230,19 @@ FAKE = """import sys
 prompt = sys.stdin.read()
 args = " ".join(sys.argv)
 first = "THIS IS THE FIRST ANSWER" in prompt
+if "REDO THIS REVIEW" in prompt:
+    print("STORY: 09:25 | London touched the Asia high to the tick and turned")
+    print("STORY: 09:35 | You sold the 0.5 of the leg")
+    print("RIGHT: Sweep to the tick")
+    print("BETTER: Entry before the 0.5")
+    print("GRADE: A+ | The touch and the turn as the script says")
+    print("NAME: London Asia sweep")
+    print("STEP: must | London touches the Asia high to the tick | 09:25 | session level")
+    print("STEP: nice | The 5m changes character down within six candles | 09:30 | structure")
+    print("INVALID: The 5m closes above the Asia high")
+    print("SYSTEM: 09:25 | The checklist missed the touch: it reads only wicks beyond the level")
+    print("SYSTEM: 25:99 | no such time")
+    sys.exit(0)
 if "WRITE WHAT HAPPENED" in prompt:
     print("Here is the story.")
     print("STORY: 09:25 | London ran the Asia high to the tick and turned")
@@ -1826,6 +1839,191 @@ class GoFirst(base.ServerCase):
             server.LAB_DIR, t["id"], True, None
         )  # locked (the candles' result is not asked for here)
         self.assertTrue(lab_store.get(server.LAB_DIR, t["id"])["locked"])
+
+
+class Redo(base.ServerCase):
+    """D88: Claude redoes the whole review as a proposal; the trader uses it whole or in parts; versions keep each review."""
+
+    def setUp(self):
+        super().setUp()
+        os.makedirs(server.LAB_DIR, exist_ok=True)
+        for f in (
+            "trades.json",
+            "trades-log.jsonl",
+            "review-sample.json",
+            "common-ground.json",
+            "system-notes.json",
+        ):
+            p = os.path.join(server.LAB_DIR, f)
+            if os.path.exists(p):
+                os.remove(p)
+        fake = os.path.join(server.LAB_DIR, "fake_claude.py")
+        with open(fake, "w", encoding="utf-8") as f:
+            f.write(FAKE)
+        server.CLAUDE_CMD = fake
+        self.t = self.api.call(
+            "POST", "/api/lab/trades", dict(MINE, entryTime=1791143700000)
+        )[1]["trade"]
+        self.call = lambda path, body: self.api.call(
+            "POST", path, dict({"id": self.t["id"]}, **body)
+        )
+        self.call(
+            "/api/lab/trades/update",
+            {
+                "changes": {
+                    "ready": True,
+                    "dialog": [
+                        {
+                            "id": "a",
+                            "from": "trader",
+                            "text": "London took the Asia high",
+                        }
+                    ],
+                }
+            },
+        )
+
+    def test_claude_redoes_the_whole_review_as_a_proposal_and_says_what_the_system_missed(
+        self,
+    ):
+        status, body = self.call("/api/lab/trades/redo", {})
+        self.assertEqual(status, 200, body)
+        r = body["trade"]["redo"]
+        self.assertEqual(
+            [x["text"] for x in r["story"]],
+            [
+                "London touched the Asia high to the tick and turned",
+                "You sold the 0.5 of the leg",
+            ],
+        )
+        self.assertEqual(
+            (r["verdict"]["grade"], r["verdict"]["names"]),
+            ("A+", ["London Asia sweep"]),
+        )
+        self.assertEqual(
+            [x["text"] for x in r["script"]["steps"]],
+            [
+                "London touches the Asia high to the tick",
+                "The 5m changes character down within six candles",
+            ],
+        )
+        self.assertEqual(r["script"]["invalid"], ["The 5m closes above the Asia high"])
+        self.assertEqual(
+            [x["text"] for x in r["system"]],
+            ["The checklist missed the touch: it reads only wicks beyond the level"],
+        )  # a line with no real time is dropped
+        t = body["trade"]
+        self.assertEqual(
+            (t["grade"], t["name"], t.get("story") or []), (None, "", [])
+        )  # nothing of the trader's is touched
+        with open(
+            os.path.join(server.LAB_DIR, "system-notes.json"), encoding="utf-8"
+        ) as f:
+            notes = json.load(f)
+        self.assertEqual(
+            [(n["trade"], n["text"], n["status"]) for n in notes],
+            [
+                (
+                    self.t["id"],
+                    "The checklist missed the touch: it reads only wicks beyond the level",
+                    "open",
+                )
+            ],
+        )
+
+    def test_the_proposal_is_used_whole_or_in_parts_and_the_review_before_it_is_kept(
+        self,
+    ):
+        self.call(
+            "/api/lab/trades/update",
+            {"changes": {"name": "", "grade": "A", "gradeWhy": "mine"}},
+        )
+        self.call("/api/lab/trades/redo", {})
+        # the verdict only: the trader's story and script stay as they are
+        t = self.call("/api/lab/trades/redo/use", {"parts": ["verdict"]})[1]["trade"]
+        self.assertEqual(
+            (t["grade"], t["gradeWhy"], t["name"]),
+            ("A+", "The touch and the turn as the script says", "London Asia sweep"),
+        )
+        self.assertEqual(t["tags"], ["Sweep to the tick", "Entry before the 0.5"])
+        self.assertEqual(t.get("story") or [], [])
+        self.assertEqual(
+            t["redo"]["used"], ["verdict"]
+        )  # the rest stays to be used later
+        # the script next, from the same proposal: no second version for it
+        t = self.call("/api/lab/trades/redo/use", {"parts": ["script"]})[1]["trade"]
+        self.assertEqual(len(t["versions"]), 1)
+        self.assertEqual(t["redo"]["used"], ["script", "verdict"])
+        self.assertEqual(
+            [
+                (v["n"], v["why"], v["review"]["grade"], v["review"]["gradeWhy"])
+                for v in t["versions"]
+            ],
+            [(1, "before Claude's new review was used", "A", "mine")],
+        )
+        # again, whole: what happened and the script lines of the setup too
+        self.call("/api/lab/trades/redo", {})
+        t = self.call(
+            "/api/lab/trades/redo/use", {"parts": ["story", "verdict", "script"]}
+        )[1]["trade"]
+        self.assertEqual(len(t["story"]), 2)
+        self.assertEqual(t["storyTalk"], len(t["dialog"]))
+        ground = self.api.call("GET", "/api/lab/ground")[1]["ground"]
+        mine = [
+            (g["kind"], g["text"], g["must"])
+            for g in ground
+            if g["setup"] == "London Asia sweep"
+        ]
+        self.assertIn(("step", "London touches the Asia high to the tick", True), mine)
+        self.assertIn(("invalid", "The 5m closes above the Asia high", True), mine)
+        self.assertEqual(len(t["versions"]), 2)
+        self.assertEqual(
+            self.call("/api/lab/trades/redo/use", {"parts": ["story"]})[0], 400
+        )  # no proposal left
+
+    def test_a_submit_keeps_a_version_and_start_over_empties_the_review_but_not_the_position(
+        self,
+    ):
+        self.call(
+            "/api/lab/trades/update",
+            {
+                "changes": {
+                    "name": "London Asia sweep",
+                    "grade": "A+",
+                    "gradeWhy": "clean",
+                }
+            },
+        )
+        t = self.call("/api/lab/trades/update", {"changes": {"submitted": True}})[1][
+            "trade"
+        ]
+        self.assertEqual(
+            [(v["n"], v["why"], v["review"]["name"]) for v in t["versions"]],
+            [(1, "submitted", "London Asia sweep")],
+        )
+        t = self.call("/api/lab/trades/restart", {})[1]["trade"]
+        self.assertEqual(
+            [v["why"] for v in t["versions"]], ["submitted", "started over"]
+        )
+        self.assertEqual(
+            t["versions"][1]["review"]["dialog"][0]["text"], "London took the Asia high"
+        )  # the talk is kept in it
+        self.assertEqual(
+            (
+                t["dialog"],
+                t.get("story") or [],
+                t["grade"],
+                t["gradeWhy"],
+                t["name"],
+                t["tags"],
+                t["submitted"],
+            ),
+            ([], [], None, "", "", [], False),
+        )
+        self.assertEqual(
+            (t["entry"], t["stop"], t["target"], t["ready"]),
+            (MINE["entry"], MINE["stop"], MINE["target"], True),
+        )  # the position and the read stay
 
 
 class StoryTalk(unittest.TestCase):

@@ -521,6 +521,52 @@ test.describe("the Lab", () => {
     expect(await page.locator("#rpEntry").evaluate((el) => el.scrollWidth <= el.clientWidth + 1)).toBe(true);
   });
 
+  test("Claude redoes the whole review; it is used whole or in parts; each review is kept in the history; start over", async ({ page, app }) => {
+    // 2026-10-08 (D88): "with one click it shall use all its capabilities to make the review so perfect and well aligned and it
+    // shall propose the new review fully before i submit it again and we shall have history at older review, and a feature like
+    // to start the review all over again"
+    seed(app, 1);
+    await openLab(page);
+    await page.getByRole("button", { name: "Redo the review with Claude" }).click();
+    const nw = page.locator("#labRedoNew");
+    await expect(nw).toBeVisible({ timeout: 20000 });
+    await expect(nw.locator(".lab-redo-part h5")).toHaveText(["What happened", "Verdict", "Script of London Asia low sweep", "What the system missed"]);
+    await expect(nw.locator(".lab-redo-lines").first().locator("li")).toHaveText(["05:00London took the Asia low and closed back above it", "05:30The 15m turned up and the rules bought"]);
+    await expect(nw.locator(".lab-redo-grade")).toContainText("A+");
+    await expect(nw).toContainText("The line missed that the sweep candle closed back above the Asia low");
+    let t = (await trades(page)).find((x) => x.id === idOf(1));
+    expect([t.grade, t.name, (t.story || []).length]).toEqual([null, "", 0]); // nothing of the trader's is touched
+    // the verdict only: grade, why, quick answers and the name are filled; the rest waits, marked
+    await nw.locator('[data-redo-use="verdict"]').click();
+    await expect.poll(async () => { const x = (await trades(page)).find((y) => y.id === idOf(1)); return [x.grade, x.name, (x.versions || []).length]; }).toEqual(["A+", "London Asia low sweep", 1]);
+    await expect(nw.locator(".lab-redo-part").nth(1).locator(".lab-redo-h .k")).toHaveText("Used");
+    await expect(page.locator('.lab-verdict [data-grade="A+"]')).toHaveAttribute("aria-pressed", "true");
+    // then the rest: what happened and the script's lines; the proposal is gone, no second version
+    await nw.locator('[data-redo-use="all"]').click();
+    await expect(page.locator("#labRedoNew")).toHaveCount(0);
+    await expect(page.locator("#labStory .lab-told .what")).toHaveText(["London took the Asia low and closed back above it", "The 15m turned up and the rules bought"]);
+    t = (await trades(page)).find((x) => x.id === idOf(1));
+    expect(t.versions.length).toBe(1);
+    // submitted: a version; the history lists them newest first, each opens read only
+    await page.locator("#labSubmit").click();
+    await expect(page.locator(".lab-ver .n")).toHaveText(["Version 2", "Version 1"]);
+    await expect(page.locator(".lab-ver .k").first()).toContainText("submitted");
+    await page.locator('.lab-ver[data-version="2"]').click();
+    await expect(page.locator("#labVersion")).toBeVisible();
+    await expect(page.locator("#labVersionBody")).toContainText("London took the Asia low and closed back above it");
+    await expect(page.locator("#labVersionBody")).toContainText("A+");
+    await page.locator("#labVersionClose").click();
+    await expect(page.locator("#labVersion")).toBeHidden();
+    // start over: asked first; the review becomes version 3 and starts empty, the position stays
+    await page.locator("#labRestart").click();
+    await expect(page.locator("#labConfirmText")).toContainText("version 3");
+    await page.locator("#labConfirmYes").click();
+    await expect(page.locator(".lab-ver .n")).toHaveText(["Version 3", "Version 2", "Version 1"]);
+    t = (await trades(page)).find((x) => x.id === idOf(1));
+    expect([t.grade, t.name, (t.story || []).length, t.dialog.length, t.submitted]).toEqual([null, "", 0, 0, false]);
+    expect(t.entry).toBeTruthy();
+  });
+
   test("the entry checklist stands first: each check a fact at its minute, with, against or not read", async ({ page, app }) => {
     // 2026-10-07 (D83): "make the system think like a human professional trader where we clearly mark a checklist of what
     // happened to be convinced to enter a trade"

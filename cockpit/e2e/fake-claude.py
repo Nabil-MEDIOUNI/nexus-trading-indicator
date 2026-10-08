@@ -5,6 +5,25 @@ import sys
 
 prompt = sys.stdin.read()
 args = sys.argv
+if (
+    "REDO THIS REVIEW" in prompt
+):  # Claude's whole new review (/api/lab/trades/redo, D88); first: it carries the whole talk
+    print("STORY: 05:00 | London took the Asia low and closed back above it")
+    print("STORY: 05:30 | The 15m turned up and the rules bought")
+    print("RIGHT: Real liquidity taken")
+    print("RIGHT: Clean CHoCH")
+    print("BETTER: Sweep too small")
+    print("GRADE: A+ | The sweep and the turn as the script says")
+    print("NAME: London Asia low sweep")
+    print(
+        "STEP: must | London takes the Asia low and closes back above it | 05:00 | session level"
+    )
+    print("STEP: nice | The 15m changes character up | 05:30 | structure")
+    print("INVALID: The 15m closes below the Asia low")
+    print(
+        "SYSTEM: 05:00 | The line missed that the sweep candle closed back above the Asia low"
+    )
+    sys.exit(0)
 if "Suggest three short names" in prompt:  # names (/api/lab/trades/names)
     print("1. London Asia sweep")
     print("2. 1H FVG reclaim")

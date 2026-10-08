@@ -528,11 +528,274 @@ def _change(lab_dir, trade_id, fn, what):
 def update(lab_dir, trade_id, changes):
     if not isinstance(changes, dict) or not changes:
         raise StoreError("nothing to change")
-    old = get(lab_dir, trade_id).get("name") if "name" in changes else None
+    before = get(lab_dir, trade_id)
+    old = before.get("name") if "name" in changes else None
     trade = _change(lab_dir, trade_id, lambda t: _apply(t, changes), "updated")
     if "name" in changes:
         _script_follows(lab_dir, old, trade.get("name"))
+    if trade.get("submitted") and not before.get("submitted"):
+        trade = add_version(
+            lab_dir, trade_id, "submitted"
+        )  # D88: every submitted review is kept
     return trade
+
+
+# ---- versions of a review (D88): the review as it stood, kept when it is submitted, before Claude's new review is used, and
+# when the trader starts over
+REVIEW_FIELDS = (
+    "name",
+    "grade",
+    "gradeWhy",
+    "tags",
+    "dialog",
+    "story",
+    "storyTalk",
+    "proposal",
+)
+MAX_VERSIONS = 20
+
+
+def _versioned(t, why, ground_items):
+    name = (t.get("name") or "").strip().lower()
+    script = [
+        {k: x.get(k) for k in ("text", "kind", "must", "on")}
+        for x in ground_items
+        if name and (x.get("setup") or "").strip().lower() == name
+    ]
+    versions = list(t.get("versions") or [])
+    versions.append(
+        {
+            "n": (versions[-1]["n"] + 1) if versions else 1,
+            "at": _now(),
+            "why": why,
+            "review": {k: t.get(k) for k in REVIEW_FIELDS},
+            "script": script,
+        }
+    )
+    return dict(t, versions=versions[-MAX_VERSIONS:])
+
+
+def add_version(lab_dir, trade_id, why):
+    items = ground(lab_dir)
+    return _change(
+        lab_dir,
+        trade_id,
+        lambda t: _versioned(t, why, items),
+        f"a version of the review: {why}",
+    )
+
+
+def set_redo(lab_dir, trade_id, redo):
+    """Claude's whole new review (D88), kept beside the trader's as a proposal: what happened, the verdict, the setup's script
+    lines and what the system's own reading missed. The trader's review is not touched."""
+    r = redo if isinstance(redo, dict) else {}
+    v = r.get("verdict") or {}
+    sc = r.get("script") or {}
+    clean = {
+        "at": _now(),
+        "story": [
+            {
+                "t": int(x["t"]),
+                "clock": _text(str(x.get("clock") or ""), 30),
+                "text": _text(x["text"], 300),
+            }
+            for x in (r.get("story") or [])[:10]
+            if isinstance(x, dict)
+            and _num(x.get("t"))
+            and isinstance(x.get("text"), str)
+            and x["text"].strip()
+        ],
+        "verdict": {
+            "right": [
+                _text(x, 80) for x in (v.get("right") or [])[:6] if isinstance(x, str)
+            ],
+            "better": [
+                _text(x, 80) for x in (v.get("better") or [])[:4] if isinstance(x, str)
+            ],
+            "grade": v.get("grade") if v.get("grade") in ("A+", "A", "Skip") else None,
+            "why": _text(v.get("why") if isinstance(v.get("why"), str) else "", 300),
+            "names": [
+                _text(x, 60) for x in (v.get("names") or [])[:3] if isinstance(x, str)
+            ],
+        },
+        "script": {
+            "steps": [
+                {
+                    "text": _text(x["text"], 400),
+                    "must": x.get("must") is not False,
+                    "on": _text(str(x.get("on") or ""), 40),
+                }
+                for x in (sc.get("steps") or [])[:10]
+                if isinstance(x, dict)
+                and isinstance(x.get("text"), str)
+                and x["text"].strip()
+            ],
+            "valid": [
+                _text(x, 400) for x in (sc.get("valid") or [])[:6] if isinstance(x, str)
+            ],
+            "invalid": [
+                _text(x, 400)
+                for x in (sc.get("invalid") or [])[:6]
+                if isinstance(x, str)
+            ],
+        },
+        "system": [
+            {
+                "t": int(x["t"]),
+                "clock": _text(str(x.get("clock") or ""), 30),
+                "text": _text(x["text"], 300),
+            }
+            for x in (r.get("system") or [])[:8]
+            if isinstance(x, dict)
+            and _num(x.get("t"))
+            and isinstance(x.get("text"), str)
+            and x["text"].strip()
+        ],
+    }
+    return _change(
+        lab_dir,
+        trade_id,
+        lambda t: dict(t, redo=clean, updatedAt=_now()),
+        "Claude's whole new review",
+    )
+
+
+def drop_redo(lab_dir, trade_id):
+    return _change(
+        lab_dir,
+        trade_id,
+        lambda t: dict(t, redo=None, updatedAt=_now()),
+        "Claude's new review dismissed",
+    )
+
+
+PARTS = ("story", "verdict", "script")
+
+
+def use_redo(lab_dir, trade_id, parts):
+    """Claude's new review used, whole or in parts (D88): the review before it becomes a version first. The verdict's labels
+    become the quick answers, its grade and why the trader's, its first name the setup's name when the trade has none; the
+    script's lines go into that setup's script; the review is a draft again until it is submitted."""
+    parts = [p for p in (parts or []) if p in PARTS]
+    if not parts:
+        raise StoreError("say which part of Claude's review to use")
+    t0 = get(lab_dir, trade_id)
+    r = t0.get("redo")
+    if not r:
+        raise StoreError("Claude has no new review for this trade: ask for one first")
+    items = ground(lab_dir)
+
+    used = list(r.get("used") or [])
+
+    def fn(t):
+        if not used:  # the first part used of this proposal: the review before it becomes a version
+            t = _versioned(t, "before Claude's new review was used", items)
+        else:
+            t = dict(t)
+        if "story" in parts and r.get("story"):
+            t["story"], t["storyTalk"] = r["story"], len(t.get("dialog") or [])
+        if "verdict" in parts:
+            v = r.get("verdict") or {}
+            t["proposal"] = {
+                k: v.get(k) for k in ("right", "better", "grade", "why", "names")
+            }
+            t["proposal"]["at"] = _now()
+            t["tags"] = list(
+                dict.fromkeys((v.get("right") or []) + (v.get("better") or []))
+            )
+            if v.get("grade"):
+                t["grade"], t["gradeWhy"] = (
+                    v["grade"],
+                    v.get("why") or t.get("gradeWhy") or "",
+                )
+            if v.get("names") and not (t.get("name") or "").strip():
+                t["name"] = v["names"][0]
+        done = sorted(
+            set(used) | set(parts)
+        )  # the parts used: the proposal stays until each is used or it is dismissed
+        t["redo"] = None if set(done) >= set(PARTS) else dict(r, used=done)
+        t["submitted"], t["submittedAt"], t["updatedAt"] = False, None, _now()
+        return t
+
+    trade = _change(
+        lab_dir, trade_id, fn, f"Claude's new review used: {', '.join(parts)}"
+    )
+    name = (trade.get("name") or "").strip()
+    if "script" in parts and name:
+        sc = r.get("script") or {}
+        lines = [
+            (x["text"], "step", x.get("must") is not False, x.get("on") or "")
+            for x in sc.get("steps") or []
+        ]
+        lines += [(x, "valid", True, "") for x in sc.get("valid") or []] + [
+            (x, "invalid", True, "") for x in sc.get("invalid") or []
+        ]
+        for text, kind, must, on in lines:
+            try:
+                ground_add(
+                    lab_dir,
+                    text,
+                    setup=name,
+                    trade=trade_id,
+                    kind=kind,
+                    must=must,
+                    on=on,
+                )
+            except StoreError:
+                pass  # the 200 lines kept at most: the rest is in the version and in Claude's answer
+    return trade
+
+
+def restart(lab_dir, trade_id):
+    """The review started over (D88): the review so far becomes a version; the talk, what happened and the verdict start empty.
+    The position, the lock and the system's read stay."""
+    items = ground(lab_dir)
+
+    def fn(t):
+        t = _versioned(t, "started over", items)
+        t.update(
+            dialog=[],
+            story=[],
+            storyTalk=0,
+            proposal=None,
+            tags=[],
+            grade=None,
+            gradeWhy="",
+            name="",
+            redo=None,
+        )
+        t.update(submitted=False, submittedAt=None, updatedAt=_now())
+        return t
+
+    return _change(lab_dir, trade_id, fn, "the review started over")
+
+
+def add_system_notes(lab_dir, trade_id, notes):
+    """What the system's own reading missed or read wrong, as Claude found it on a trade (D88): the list the detection fixes are
+    worked from, each kept open until a fix with a test closes it."""
+    if not notes:
+        return []
+    path = os.path.join(lab_dir, "system-notes.json")
+    with _lock:
+        items = _read_json(path, [])
+        items = items if isinstance(items, list) else []
+        for x in notes:
+            items.append(
+                {
+                    "at": _now(),
+                    "trade": trade_id,
+                    "t": x.get("t"),
+                    "clock": x.get("clock"),
+                    "text": x.get("text"),
+                    "status": "open",
+                }
+            )
+        os.makedirs(lab_dir, exist_ok=True)
+        tmp = path + ".tmp"
+        with open(tmp, "w", encoding="utf-8") as f:
+            json.dump(items[-500:], f, indent=1)
+        replace_file(tmp, path)
+        return items
 
 
 def _script_follows(lab_dir, old, new):

@@ -1899,3 +1899,32 @@ body.lab-resizing { cursor: col-resize; user-select: none; }
 .lab-go p { margin: 0; font-size: var(--text-sm); line-height: 1.5; color: var(--ink2); }
 .lab-go .btn { min-width: 96px; }
 .lab-go.again { background: var(--surface); padding: 10px 12px; }
+
+/* Claude redoes the whole review, and its history (D88) */
+.lab-redo-bar { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 12px; margin: 0 0 12px; }
+.lab-redo-sec { border: 1px solid var(--line); border-radius: var(--radius); padding: 4px 14px 12px; background: var(--accent-soft); }
+.lab-redo-part { padding: 10px 0; border-top: 1px solid var(--line); }
+.lab-redo-part:first-of-type { border-top: 0; }
+.lab-redo-h { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; }
+.lab-redo-h h5 { margin: 0 0 6px; font-size: var(--text-sm); }
+.lab-redo-lines { list-style: none; margin: 0; padding: 0; }
+.lab-redo-lines li { padding-left: 6ch; text-indent: -6ch; margin: 0 0 4px; font-size: var(--text-sm); line-height: 1.45; }
+.lab-redo-lines .clock { display: inline-block; width: 6ch; text-indent: 0; color: var(--ink3); font-variant-numeric: tabular-nums; }
+.lab-redo-grade { margin: 0 0 6px; font-size: var(--text-sm); line-height: 1.45; }
+.lab-redo-grade b { margin-right: 6px; }
+.lab-redo-chips { display: flex; flex-wrap: wrap; gap: 6px; margin: 0 0 6px; }
+.lab-redo-chips span { padding: 2px 8px; border: 1px solid var(--line); border-radius: 999px; font-size: var(--text-xs); background: var(--surface); }
+.lab-redo-chips .better { border-style: dashed; }
+.lab-redo-steps { margin: 0 0 6px; padding-left: 20px; font-size: var(--text-sm); line-height: 1.45; }
+.lab-redo-steps .k { font-size: var(--text-xs); }
+.lab-vers { list-style: none; margin: 0 0 8px; padding: 0; }
+.lab-vers li + li { margin-top: 4px; }
+.lab-ver { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 2px 12px; width: 100%; box-sizing: border-box; padding: 8px 10px; border: 1px solid var(--line); border-radius: 6px; background: var(--surface); color: var(--ink); font: inherit; font-size: var(--text-sm); text-align: left; cursor: pointer; }
+.lab-ver:hover { background: var(--hover); }
+.lab-ver:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
+.lab-ver .n { font-weight: 600; }
+.lab-ver .g { grid-column: 1 / -1; color: var(--ink2); overflow-wrap: anywhere; }
+.lab-ver-dlg { width: min(640px, calc(100vw - 32px)); max-height: min(80vh, 760px); overflow: auto; }
+.lab-ver-dlg h5 { margin: 14px 0 6px; font-size: var(--text-sm); }
+.lab-ver-talk { max-height: 260px; overflow: auto; padding: 8px 10px; border: 1px solid var(--line); border-radius: 6px; }
+.lab-ver-talk p { margin: 0 0 6px; font-size: var(--text-sm); line-height: 1.45; overflow-wrap: anywhere; }

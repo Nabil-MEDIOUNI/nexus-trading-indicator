@@ -883,6 +883,33 @@ def tell_story(body):
     return {"trade": lab_call(lab_store.set_story, trade["id"], story)}
 
 
+def redo_review(body):
+    """Claude's whole new review of a trade (D88), from everything there is about it; kept as a proposal beside the trader's.
+    What happened is checked against the outcome (D81); what the system missed goes to the list the detection fixes are
+    worked from."""
+    trade = lab_call(lab_store.get, (body or {}).get("id"))
+    candles_ = trade_surroundings(trade, lab_eyes.candles_text) or "(no candles)"
+    picture = claude_picture(trade)
+    text = lab_claude.redo_prompt(trade, candles_, story_=trade_story(trade), **picture)
+    at = int(trade["entryTime"])
+    redo = lab_claude.parse_redo(ask_claude(text), at)
+    wrong = lab_claude.check_story(redo["story"], trade, picture["line"])
+    if wrong:
+        log.warning(
+            "redo of %s: %d wrong story lines, asking again", trade["id"], len(wrong)
+        )
+        redo = lab_claude.parse_redo(
+            ask_claude(text + "\n\n" + lab_claude.wrong_text(wrong)), at
+        )
+        bad = [
+            x for x, _ in lab_claude.check_story(redo["story"], trade, picture["line"])
+        ]
+        redo["story"] = [x for x in redo["story"] if x not in bad]
+    got = lab_call(lab_store.set_redo, trade["id"], redo)
+    lab_call(lab_store.add_system_notes, trade["id"], got["redo"]["system"])
+    return {"trade": got}
+
+
 def propose_verdict(body):
     """Claude's proposal for a trade's verdict (D76): short answers to pick from and the grade it would give, from the whole
     review and the trader's other trades. Kept with the trade; the trader's own answers are not touched."""
@@ -1430,6 +1457,32 @@ class AppHandler(BaseHTTPRequestHandler):
             self._json(200, tell_story(self.read_json_body()))
         elif parsed.path == "/api/lab/trades/verdict":
             self._json(200, propose_verdict(self.read_json_body()))
+        elif parsed.path == "/api/lab/trades/redo":
+            self._json(200, redo_review(self.read_json_body()))
+        elif parsed.path == "/api/lab/trades/redo/use":
+            b = self.read_json_body() or {}
+            self._json(
+                200,
+                {"trade": lab_call(lab_store.use_redo, b.get("id"), b.get("parts"))},
+            )
+        elif parsed.path == "/api/lab/trades/redo/dismiss":
+            self._json(
+                200,
+                {
+                    "trade": lab_call(
+                        lab_store.drop_redo, (self.read_json_body() or {}).get("id")
+                    )
+                },
+            )
+        elif parsed.path == "/api/lab/trades/restart":
+            self._json(
+                200,
+                {
+                    "trade": lab_call(
+                        lab_store.restart, (self.read_json_body() or {}).get("id")
+                    )
+                },
+            )
         elif parsed.path == "/api/lab/trades/script":
             self._json(200, draft_script(self.read_json_body()))
         elif parsed.path == "/api/lab/trades/read":

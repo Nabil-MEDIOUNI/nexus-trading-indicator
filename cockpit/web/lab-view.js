@@ -404,6 +404,65 @@ const LabView = (function () {
   const moved = {}; // trade id -> the position moved since Go: the read is of the old one
   const goHtml = () => '<div class="lab-go"><p>Place the position as you like: nothing is read yet. When it stands where you want it, press Go. The system reads the trade (the checklist and everything it saw), the review starts, and you can lock it.</p><button type="button" class="btn primary" id="labGo">Go</button></div>';
   const goAgainHtml = () => '<div class="lab-go again"><p>The position moved since Go: the checklist and the facts are of the old one.</p><button type="button" class="btn" id="labGo">Go again</button></div>';
+  // ---- Claude redoes the whole review, and a review has versions (D88; the trader, 2026-10-08: "with one click it shall use
+  // all its capabilities to make the review so perfect and well aligned and it shall propose the new review fully before i
+  // submit it again and we shall have history at older review")
+  const redoing = {}; // trade id -> Claude is writing its new review
+  const when = (ms) => berlin.format(new Date(ms));
+  function redoBarHtml(t) {
+    if (redoing[t.id]) return '<div class="lab-redo-bar"><p class="k lab-wait">Claude is redoing the whole review from the talk, the chart, every indicator and your other trades. About two minutes.</p></div>';
+    return `<div class="lab-redo-bar"><button type="button" class="btn ghost" id="labRedo">${t.redo ? "Redo it again" : "Redo the review with Claude"}</button><span class="k">A whole new review, for you to compare and take what is right.</span></div>`;
+  }
+  const lineList = (xs) => `<ol class="lab-redo-lines">${xs.map((x) => `<li><span class="clock">${esc(String(x.clock || "").slice(-5))}</span><span>${esc(x.text)}</span></li>`).join("")}</ol>`;
+  function verdictView(v, name) {
+    const chips = [...(v.right || []).map((x) => ["right", x]), ...(v.better || []).map((x) => ["better", x])];
+    return `${v.grade ? `<p class="lab-redo-grade"><b>${esc(v.grade)}</b>${v.why ? ` <span>${esc(v.why)}</span>` : ""}</p>` : ""}`
+      + (chips.length ? `<p class="lab-redo-chips">${chips.map(([k, x]) => `<span class="${k}">${esc(x)}</span>`).join("")}</p>` : "")
+      + (name ? `<p class="k">Name: ${esc(name)}</p>` : "");
+  }
+  function scriptView(sc) {
+    const steps = sc.steps || [], valid = sc.valid || [], invalid = sc.invalid || [];
+    return (steps.length ? `<ol class="lab-redo-steps">${steps.map((x) => `<li><span class="k">${x.must === false ? "nice" : "must"}</span> ${esc(x.text)}</li>`).join("")}</ol>` : "")
+      + (valid.length ? `<p class="k">Still counts when</p><ul class="lab-redo-steps">${valid.map((x) => `<li>${esc(x)}</li>`).join("")}</ul>` : "")
+      + (invalid.length ? `<p class="k">Does not count when</p><ul class="lab-redo-steps">${invalid.map((x) => `<li>${esc(x)}</li>`).join("")}</ul>` : "");
+  }
+  function redoHtml(t) {
+    const r = t.redo; if (!r || redoing[t.id]) return "";
+    const used = r.used || [];
+    const part = (key, title, body, use) => body ? `<div class="lab-redo-part"><div class="lab-redo-h"><h5>${title}</h5>${used.includes(key) ? '<span class="k">Used</span>' : use ? `<button type="button" class="lab-link" data-redo-use="${key}">Use this</button>` : ""}</div>${body}</div>` : "";
+    const v = r.verdict || {}, name = (t.name || "").trim() || (v.names || [])[0] || "";
+    const sys = (r.system || []).length ? `${lineList(r.system)}<p class="k">Kept for the fixes of the system's reading.</p>` : "";
+    return `<section class="lab-sec lab-redo-sec" id="labRedoNew" data-part="redo">${sec("redo", "Claude's new review", `<p class="k lab-story-note">Written ${esc(when(r.at))} from everything there is about this trade. Take what is right: your review becomes a version in the history first.</p>`
+      + part("story", "What happened", (r.story || []).length ? lineList(r.story) : "", true)
+      + part("verdict", "Verdict", verdictView(v, name), true)
+      + part("script", `Script of ${esc(name || "the setup")}`, scriptView(r.script || {}), !!name)
+      + part("system", "What the system missed", sys, false)
+      + '<div class="lab-btns"><button type="button" class="btn primary" data-redo-use="all">Use all</button><button type="button" class="btn ghost" id="labRedoDismiss">Dismiss</button></div>')}</section>`;
+  }
+  const WHY_SAY = { submitted: "submitted", "started over": "before starting over", "before Claude's new review was used": "before Claude's new review" };
+  function historyHtml(t) {
+    const vs = [...(t.versions || [])].reverse();
+    const row = (v) => { const rv = v.review || {}; return `<li><button type="button" class="lab-ver" data-version="${v.n}"><span class="n">Version ${v.n}</span><span class="k">${esc(when(v.at))}, ${esc(WHY_SAY[v.why] || v.why)}</span><span class="g">${esc([rv.grade, rv.name].filter(Boolean).join(", ") || "not graded")}</span></button></li>`; };
+    return `<section class="lab-sec lab-hist-sec" data-part="history">${sec("history", "History", (vs.length ? `<ol class="lab-vers">${vs.map(row).join("")}</ol>` : '<p class="k">Each review is kept here when you submit it, start over, or use Claude\'s new review.</p>')
+      + '<p class="lab-told-foot"><span class="k">The talk, what happened and the verdict start empty; the position stays.</span><button type="button" class="lab-link" id="labRestart">Start the review over</button></p>')}</section>`;
+  }
+  function openVersion(t, n) {
+    const v = (t.versions || []).find((x) => x.n === n); if (!v) return;
+    const rv = v.review || {}, talk = rv.dialog || [];
+    $("labVersionTitle").textContent = `Version ${v.n}, ${when(v.at)}, ${WHY_SAY[v.why] || v.why}`;
+    $("labVersionBody").innerHTML = `${(rv.story || []).length ? `<h5>What happened</h5>${lineList(rv.story)}` : ""}`
+      + `<h5>Verdict</h5>${verdictView({ right: rv.tags || [], grade: rv.grade, why: rv.gradeWhy }, rv.name) || '<p class="k">Not graded.</p>'}`
+      + ((v.script || []).length ? `<h5>Script</h5>${scriptView({ steps: v.script.filter((x) => x.kind === "step"), valid: v.script.filter((x) => x.kind === "valid").map((x) => x.text), invalid: v.script.filter((x) => x.kind === "invalid").map((x) => x.text) })}` : "")
+      + `<h5>The talk, ${talk.length} message${talk.length === 1 ? "" : "s"}</h5>${talk.length ? `<div class="lab-ver-talk">${talk.map((m) => `<p><b>${m.from === "claude" ? "Claude" : "You"}</b> ${esc(m.text)}</p>`).join("")}</div>` : '<p class="k">No talk.</p>'}`;
+    $("labVersion").showModal(); $("labVersionClose").focus();
+  }
+  async function askRedo(t) {
+    if (redoing[t.id]) return;
+    const repaint = () => { if (cur === t.id) { const sc = $("labDetail").scrollTop; paintDetail(); $("labDetail").scrollTop = sc; } };
+    redoing[t.id] = true; repaint();
+    try { replace((await api("POST", "/api/lab/trades/redo", { id: t.id })).trade); hint("Claude's new review is below the path. Take what is right."); } catch (err) { hint(err.message); }
+    delete redoing[t.id]; repaint(); paintList();
+  }
   const momentsOf = (t) => { const rd = reads[t.id] && reads[t.id] !== "reading" ? reads[t.id] : cachedReads[t.id]; return (rd && Array.isArray(rd.moments) && rd.moments) || []; };
   // ---- the entry checklist (D83; the trader, 2026-10-07: "make the system think like a human professional trader where we
   // clearly mark a checklist of what happened to be convinced to enter a trade"): the ten checks of the trading rules, worked
@@ -418,7 +477,7 @@ const LabView = (function () {
     return sec("checklist", "Checklist", `<p class="k lab-story-note">${entryWith(cs)} of ${cs.length} with the trading rules. Worked out by the system from the market map and the candles: click a line and the chart goes there.</p><ol class="lab-entry-list">${cs.map(row).join("")}</ol>`);
   }
   function momentsHtml(t) {
-    const ms = momentsOf(t); if (!ms.length) return "";
+    const ms = momentsOf(t); if (!ms.length && !(t.story || []).length) return ""; // a story shows even with no facts from candles (D88)
     const row = (m) => `<li><button type="button" class="lab-moment ${esc(m.part)}${/^Target hit/.test(m.text) ? " win" : /^Stop hit/.test(m.text) ? " loss" : ""}" data-moment="${Number(m.t)}"${nowAt[t.id] === Number(m.t) ? ' aria-current="true"' : ""}><span class="clock">${esc(m.clock.slice(-5))}</span><span class="what">${esc(m.text)}${m.clock.length > 5 ? ` <span class="k">(${esc(m.clock.slice(0, -6))})</span>` : ""}</span>${KIND_SAY[m.kind] ? `<span class="tag">${KIND_SAY[m.kind]}</span>` : ""}</button></li>`;
     // where the higher timeframes stood is said once above the line: it is no moment to go to
     const ctxRows = ms.filter((m) => m.part === "context").map((m) => { const k = m.text.indexOf(": "); return `<div class="lab-context"><dt>${esc(k > 0 ? m.text.slice(0, k) : "")}</dt><dd>${esc(k > 0 ? m.text.slice(k + 2) : m.text)}</dd></div>`; }).join("");
@@ -435,12 +494,12 @@ const LabView = (function () {
       : told.length ? `<ol class="lab-moments lab-told">${told.map(line).join("")}</ol><p class="lab-told-foot"><span class="k">${old ? "The talk went on after Claude wrote this." : "Told by Claude after your talk. See a line otherwise? Discuss it."}</span><button type="button" class="lab-link" id="labStoryAsk">Write it again</button></p>`
       : done ? '<div class="lab-propose"><button type="button" class="btn" id="labStoryAsk">Let Claude tell what happened</button></div>'
       : '<p class="lab-told-foot"><span class="k">Claude writes what happened when your talk is done, from your words and the facts below.</span><button type="button" class="lab-link" id="labStoryAsk">Write it now</button></p>';
-    return sec("story", "What happened", story + `<details class="lab-facts"${(t.id in factsOpen ? factsOpen[t.id] : !(told.length || storying[t.id])) ? " open" : ""}><summary>Everything the system saw (${n})</summary>` + '<p class="k lab-story-note">Click a moment and the chart goes there.</p>' + context + PARTS.map(([title, parts]) => {
+    return sec("story", "What happened", story + (!ms.length ? "" : `<details class="lab-facts"${(t.id in factsOpen ? factsOpen[t.id] : !(told.length || storying[t.id])) ? " open" : ""}><summary>Everything the system saw (${n})</summary>` + '<p class="k lab-story-note">Click a moment and the chart goes there.</p>' + context + PARTS.map(([title, parts]) => {
       const all = ms.filter((m) => parts.includes(m.part)); if (!all.length) return "";
       // before the entry the line can be long: the last six stand, the earlier ones are one click away (kept open once asked)
       const early = parts[0] === "before" && all.length > 8 && !allMoments[t.id] ? all.length - 6 : 0, rows = all.slice(early);
       return `<h5 class="lab-part">${title}</h5>${early ? `<button type="button" class="lab-link lab-earlier" data-earlier="1">Show ${early} earlier</button>` : ""}<ol class="lab-moments">${rows.map(row).join("")}</ol>`;
-    }).join("") + "</details>");
+    }).join("") + "</details>"));
   }
   const factsOpen = {}; // trade id -> the trader opened or closed everything the system saw: kept through repaints
   const storying = {}; // trade id -> Claude is writing
@@ -531,18 +590,21 @@ const LabView = (function () {
 </div>
         <p class="lab-sub">${esc(berlin.format(new Date(t.entryTime)))}${kz ? `, ${esc(kz)}` : ""}${t.source === "mine" ? ", your trade" : ""}</p>
       </header>
+      ${t.deletedAt || waiting ? "" : redoBarHtml(t)}
       ${t.deletedAt || waiting ? "" : `<nav class="lab-path" id="labPath" aria-label="The review, part by part">${pathHtml(t)}</nav>`}
       ${story}
       ${t.positionOff ? `<div class="lab-nopos"><p>This trade has no position. Draw one on the chart: it becomes the trade's position. Your review stays as it is.</p><div class="lab-btns"><button type="button" class="btn" data-tool="long">Draw a long</button><button type="button" class="btn" data-tool="short">Draw a short</button></div></div>` : `<div class="lab-nums">${numsHtml(t)}</div>`}
       <div id="labRest"${wait ? ' class="lab-pending"' : ""}>
       ${waiting ? (t.positionOff ? "" : goHtml()) : (moved[t.id] && !t.locked && !t.positionOff ? goAgainHtml() : "") + (t.positionOff ? "" : outcomeHtml(t))}
       ${t.deletedAt ? `${formHtml(t)}<div class="lab-btns"><button type="button" class="btn primary" id="labRestore">Restore this trade</button><button type="button" class="btn ghost danger-text" id="labPurge">Delete forever</button></div>` : waiting ? '<p class="lab-foot"><button type="button" class="lab-link danger-text" id="labDelete">Delete this trade</button></p>' : `
+      ${redoHtml(t)}
       <section class="lab-sec lab-entry-sec" id="labEntry" data-part="checklist"${entryChecksOf(t).length ? "" : " hidden"}>${entryChecksHtml(t)}</section>
       ${t.rules || lessonsOfTrade(t).length ? `<section class="lab-sec" id="labLessons">${lessonsHtml(t)}</section>` : ""}
       <section class="lab-sec lab-conv-sec" data-part="talk">${sec("talk", "Talk it through", talkSummary(t))}</section>
-      <section class="lab-sec lab-story-sec" id="labStory" data-part="story"${momentsOf(t).length ? "" : " hidden"}>${momentsHtml(t)}</section>
+      <section class="lab-sec lab-story-sec" id="labStory" data-part="story"${momentsOf(t).length || (t.story || []).length ? "" : " hidden"}>${momentsHtml(t)}</section>
       <section class="lab-sec lab-verdict-sec" data-part="verdict">${sec("verdict", "Your verdict", verdictHtml)}</section>
       <section class="lab-sec lab-script-sec" id="labScript" data-part="script">${scriptHtml(t)}</section>
+      ${historyHtml(t)}
       <p class="lab-foot"><button type="button" class="lab-link danger-text" id="labDelete">Delete this trade</button></p>`}</div>`;
     paintTalk(t, talkHtml);
     paintBar(); fitAll();
@@ -674,6 +736,7 @@ const LabView = (function () {
   }
   function answer(yes) { $("labConfirm").close(); const f = confirmed; confirmed = null; if (f) f(yes); }
   $("labConfirmNo").addEventListener("click", () => answer(false));
+  $("labVersionClose").addEventListener("click", () => $("labVersion").close()); // a version of the review, read only (D88)
   $("labConfirmYes").addEventListener("click", () => answer(true));
   $("labConfirm").addEventListener("cancel", (e) => { e.preventDefault(); answer(false); }); // Escape is Keep it
   async function askDelete() {
@@ -929,6 +992,20 @@ const LabView = (function () {
     if (b.dataset.earlier) { allMoments[t.id] = true; return paintMoments(t); }
     if (b.id === "labStoryAsk") return askStory(t);
     if (b.id === "labPropose") return askVerdict(t);
+    if (b.id === "labRedo") return askRedo(t);
+    if (b.id === "labRedoDismiss") { try { replace((await api("POST", "/api/lab/trades/redo/dismiss", { id: t.id })).trade); } catch (err) { hint(err.message); } const sc = $("labDetail").scrollTop; paintDetail(); $("labDetail").scrollTop = sc; return; }
+    if (b.dataset.redoUse) {
+      const parts = b.dataset.redoUse === "all" ? ["story", "verdict", "script"] : [b.dataset.redoUse];
+      try { const got = (await api("POST", "/api/lab/trades/redo/use", { id: t.id, parts })).trade; replace(got); ground = (await api("GET", "/api/lab/ground")).ground; hint("Claude's review is in. The one before is kept in the history."); } catch (err) { hint(err.message); }
+      const sc = $("labDetail").scrollTop; paintDetail(); paintList(); $("labDetail").scrollTop = sc; return;
+    }
+    if (b.dataset.version) return openVersion(t, Number(b.dataset.version));
+    if (b.id === "labRestart") {
+      const n = ((t.versions || []).slice(-1)[0] || { n: 0 }).n + 1;
+      if (!(await confirmDelete("Start the review over?", `The review so far is kept in the history as version ${n}. The talk, what happened and the verdict start empty; the position and the system's read stay.`, "Start over"))) return;
+      try { replace((await api("POST", "/api/lab/trades/restart", { id: t.id })).trade); hint(`Started over. Version ${n} is in the history.`); } catch (err) { hint(err.message); }
+      talkOpen = false; naming = null; whying = null; paintDetail(); paintList(); return;
+    }
     if (b.id === "labGo") { // D87: the replay to the entry, the snapshot there, ready, then the read
       b.disabled = true; b.textContent = "Reading the trade";
       ChartView.gotoMoment(t.entryTime); await new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)));
