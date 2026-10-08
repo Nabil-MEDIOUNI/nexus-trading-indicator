@@ -1235,7 +1235,7 @@ def moments(trade, chart, m1, by_tf=None, market=None):
                 t + MIN,
                 "during",
                 "level",
-                f"Price reached the {_plain(label)}",
+                f"Price reached {_the(_plain(label))}{_plain(label)}",
                 shown=t,
             )
         # a complete FVG the trade came into on its way (never one still forming, and never before the entry: the chart shows
@@ -1361,7 +1361,9 @@ def moments(trade, chart, m1, by_tf=None, market=None):
     def place(
         x,
     ):  # the entry and what it sits in first, as written; then by the minute, rows of one minute in one order
-        first = x["part"] == "entry"
+        first = (
+            x["part"] == "entry" and x["_at"] == at
+        )  # the order's own rows; the fill and the rest by their minute (D89)
         return (
             order[x["part"]],
             0 if x["part"] == "context" else x["_at"] - x["_at"] % step,

@@ -208,6 +208,54 @@ class Checklist(unittest.TestCase):
         )
         self.assertEqual(c["stop"]["fact"], "0.0061 beyond the sweep's high (121.35)")
 
+    def test_a_sweep_closed_back_late_is_no_sweep_and_a_late_trigger_is_chasing(self):
+        # D89 (the stress test, 2026-10-08): "took the New York lunch low at 05:46, and the 15m candle of 07:30 closed back above
+        # it": two hours beyond the level is acceptance and a later reclaim; a change of character 135 minutes before the order
+        # is no trigger for it
+        at, rows = self.at, list(self.rows)
+        for k in range(
+            5, 25
+        ):  # 09:05 to 09:24: above the Asia high the whole time, 4 candles of 5m
+            rows = with_bar(
+                rows, at - 30 * MIN + (k - 5) * MIN, 121.3, 121.35, 121.28, 121.3
+            )
+        c = self.checks(rows=rows)
+        self.assertFalse(c["sweep"]["ok"])
+        self.assertEqual(
+            c["sweep"]["fact"],
+            "Price took the Asia high (also previous day's high) at 09:05, but the 5m closed back under it only with the candle of"
+            " 09:25, 4 candles later: price held beyond it first",
+        )
+        # the trigger 15 candles before the order, on a 1m trade: chasing
+        c = self.checks(
+            trade=dict(self.trade, tf="1m"),
+            market=dict(self.market, **{"1m": self.market["5m"]}),
+        )
+        self.assertFalse(c["trigger"]["ok"])
+        self.assertEqual(
+            c["trigger"]["fact"],
+            "1m change of character down, closed at 09:20, 15 minutes before the entry: too long before it (6 candles at most)",
+        )
+
+    def test_a_level_of_yesterday_is_said_without_the(self):
+        # the stress test: "Price took the yesterday's New York PM high"
+        at = self.at
+        rows = flat(utc(2026, 10, 4, 15), at + 200 * MIN, 121.0)
+        rows = with_bar(
+            rows, utc(2026, 10, 4, 16, 5), 121.2, 121.3, 121.0, 121.0
+        )  # Sunday 18:05 Berlin: the NY lunch high 121.3
+        rows = with_bar(
+            rows, at - 30 * MIN, 121.2, 121.35, 121.2, 121.25
+        )  # 09:05 Monday: above it, the 5m closes back under
+        c = self.checks(rows=rows, market={"5m": {"events": []}})
+        self.assertTrue(
+            c["sweep"]["fact"].startswith(
+                "Price took yesterday's New York lunch high at 09:05"
+            ),
+            c["sweep"]["fact"],
+        )
+        self.assertNotIn("the yesterday", c["target"]["fact"])
+
     def test_what_fails_says_why(self):
         # in New York lunch, against the Daily and 4H, the stop under the sweep's high, a 1.2R target, no FVG and no map EMA
         lunch = utc(2026, 10, 5, 16, 20)  # 18:20 Berlin

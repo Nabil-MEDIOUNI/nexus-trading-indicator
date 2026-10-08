@@ -394,6 +394,65 @@ class Moments(unittest.TestCase):
         self.assertEqual([m["t"] for m in got][3:6], [at - 9 * MIN, at - 5 * MIN, at])
         self.assertTrue(all(isinstance(m["t"], int) for m in got))
 
+    def test_the_trades_moments_stand_in_the_order_of_the_clock(self):
+        # D89 (the stress test): "16:47 Entry filled" stood before "16:45 5m break of structure down"; only the order's own rows
+        # (the order, what it sits in) come first, then every row by its minute
+        at = self.at
+        rows = with_bar(
+            self.rows, at + MIN, 121.2, 121.2, 121.2, 121.2
+        )  # 09:36: not at the entry yet
+        rows = with_bar(
+            rows, at + 2 * MIN, 121.11, 121.12, 121.08, 121.1
+        )  # 09:37: the fill
+        market = {
+            "5m": {
+                "events": [
+                    {
+                        "id": "i",
+                        "concept": "internal",
+                        "kind": "bos",
+                        "drawnAt": at,
+                        "knownAt": at + 5 * MIN,
+                        "dir": -1,
+                    }
+                ],
+                "series": [],
+            }
+        }
+        got = [
+            m
+            for m in E.moments(
+                dict(self.trade, tf="5m"), self.chart, rows, {}, market
+            )  # a 5m trade: the break and the fill in one candle
+            if m["part"] in ("entry", "during", "exit")
+        ]
+        texts = [(m["clock"], m["text"]) for m in got]
+        self.assertEqual(texts[0], ("09:35", "You sold"))
+        k_bos = next(k for k, x in enumerate(texts) if "break of structure" in x[1])
+        k_fill = texts.index(("09:37", "Entry filled"))
+        self.assertLess(k_bos, k_fill, texts)  # 09:35 before 09:37
+
+    def test_a_level_of_yesterday_reached_is_said_without_the(self):
+        # the stress test: "Price reached the yesterday's New York lunch high"
+        t = TopDown("test_claude_is_told_to_read_top_down")
+        t.setUp()
+        at = t.at
+        trade = dict(t.trade, side=1, entry=121.0, stop=120.8, target=121.6)
+        rows = with_bar(
+            t.rows, at + 20 * MIN, 121.0, 121.5, 121.0, 121.4
+        )  # up to yesterday's New York lunch high
+        said = [
+            m["text"]
+            for m in E.moments(
+                trade,
+                {"moment": "2026-10-05T07:35Z"},
+                [r[:5] + [100] for r in rows],
+                {},
+            )
+            if m["part"] == "during"
+        ]
+        self.assertIn("Price reached yesterday's New York lunch high", said)
+
     def test_a_position_whose_price_never_traded_and_a_stopped_one(self):
         never = E.moments(
             dict(self.trade, entry=130.0, stop=131.0, target=128.0),

@@ -11,6 +11,8 @@ MIN, HOUR = E.MIN, E.HOUR
 TRADE_IN = ("London", "New York AM", "New York PM")
 WAY = {1: "up", -1: "down", 0: "mixed"}
 ORDINAL = {2: "second", 3: "third", 4: "fourth"}
+MAX_BACK = 3  # D89: a sweep closes back within 3 candles of the trade's timeframe of the one that reached the level
+MAX_TRIGGER = 6  # D89: a trigger closed within 6 candles of the trade's timeframe before the order
 FROM_TABLE = {
     "Daily": "1d",
     "4H": "4h",
@@ -68,6 +70,16 @@ def _rows(market, chart):
         if tf:
             out[tf] = {k: WORD.get(r.get(k)) for k in ("swing", "internal", "ema")}
     return out, " (the chart's table)" if out else ""
+
+
+def _named(names):
+    """A level as the line says it, with "the" unless it is yesterday's (D89: "the yesterday's" was said)."""
+    said = E._said(" / ".join(names))
+    return f"{E._the(said)}{said}"
+
+
+def _cap(s):
+    return s[:1].upper() + s[1:]
 
 
 def _clock(t, at):
@@ -135,13 +147,18 @@ def _sweep(trade, m1, lines, step):
             else min(after, key=lambda r: r[3])
         )
         rank = min(E._weight(n) for n in lv["names"])
-        key = (rank, -reach[0])
+        late = (
+            back - (reach[0] - reach[0] % step) >= MAX_BACK * step
+        )  # held beyond it first: acceptance, then a reclaim
+        key = (late, rank, -reach[0])
         if best is None or key < best["key"]:
             best = {
                 "key": key,
                 "level": lv,
                 "reach": reach[0],
                 "back": back,
+                "late": late,
+                "candles": (back - (reach[0] - reach[0] % step)) // step,
                 "moves": moves,
                 "ext": ext[2] if side == -1 else ext[3],
                 "extAt": ext[0],
@@ -221,36 +238,38 @@ def checklist(trade, chart, m1, by_tf=None, market=None):
     back_word = "under" if side == -1 else "above"
     if sw:
         names = sw["level"]["names"]
-        said = E._said(" / ".join(names))
+        named = _named(names)
         verb = (
-            "touched the {} to the tick".format(said)
+            f"touched {named} to the tick"
             if E._same(sw["ext"], sw["level"]["price"])
-            else f"took the {said}"
+            else f"took {named}"
+        )
+        nth = (
+            f", the {ORDINAL.get(len(sw['moves']), str(len(sw['moves'])) + 'th')} time (the first at {_clock(sw['moves'][0], at)})"
+            if len(sw["moves"]) > 1
+            else ""
         )
         put(
             "sweep",
-            True,
-            f"Price {verb} at {_clock(sw['reach'], at)}"
-            + (
-                f", the {ORDINAL.get(len(sw['moves']), str(len(sw['moves'])) + 'th')} time (the first at {_clock(sw['moves'][0], at)})"
-                if len(sw["moves"]) > 1
-                else ""
-            )
-            + f", and the {say} candle of {_clock(sw['back'], at)} closed back {back_word} it",
+            not sw["late"],
+            f"Price {verb} at {_clock(sw['reach'], at)}{nth}, but the {say} closed back {back_word} it only with the candle of"
+            f" {_clock(sw['back'], at)}, {sw['candles']} candles later: price held beyond it first"
+            if sw["late"]
+            else f"Price {verb} at {_clock(sw['reach'], at)}{nth}, and the {say} candle of {_clock(sw['back'], at)} closed back {back_word} it",
             sw["extAt"],
         )
         behind = [
             n for n in names if n.lower().startswith(("previous", "equal", "liq"))
         ]
-        first, rest = E._said_one(names[0]), [E._said_one(n) for n in names[1:]]
+        rest = names[1:]
         put(
             "level",
             bool(behind),
-            f"The {first} is also the {' and the '.join(rest)}"
+            f"{_cap(_named([names[0]]))} is also {' and '.join(_named([n]) for n in names[1:])}"
             if rest
-            else f"The swept level is the {first}"
+            else f"The swept level is {_named([names[0]])}"
             if behind
-            else f"The {first} has no other name",
+            else f"{_cap(_named([names[0]]))} has no other name",
             sw["reach"],
         )
     else:
@@ -287,15 +306,17 @@ def checklist(trade, chart, m1, by_tf=None, market=None):
                 got.append((t + step, kind))
     if got:
         t, kind = max(got)
+        late = at - t > MAX_TRIGGER * step  # D89: chasing
         put(
             "trigger",
-            True,
+            not late,
             f"{say} {E.BREAKS[kind]} {way}, closed at {_clock(t, at)}, "
             + (
                 "at the entry"
                 if t == at
                 else f"{(at - t) // MIN} minutes before the entry"
-            ),
+            )
+            + (f": too long before it ({MAX_TRIGGER} candles at most)" if late else ""),
             t,
         )
     else:
@@ -388,7 +409,7 @@ def checklist(trade, chart, m1, by_tf=None, market=None):
             "target",
             ok,
             f"{round(r, 2):g}R"
-            + (f", at the {E._said(' / '.join(lv['names']))}" if lv else "")
+            + (f", at {_named(lv['names'])}" if lv else "")
             + ("" if ok else ": under the 1.5R minimum"),
         )
     else:
