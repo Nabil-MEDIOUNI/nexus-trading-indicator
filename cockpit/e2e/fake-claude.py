@@ -26,6 +26,7 @@ if "PROPOSE THE VERDICT" in prompt:  # the verdict (/api/lab/trades/verdict)
     print("BETTER: Not real liquidity")
     print("BETTER: Chasing, no retracement")
     print("GRADE: A | A clean turn after a small sweep")
+    print("NAME: London Asia low sweep")
     sys.exit(0)
 if (
     "WRITE THE SCRIPT" in prompt

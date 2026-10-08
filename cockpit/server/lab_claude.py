@@ -790,6 +790,10 @@ Read the chart top down, as the trader does: the structure of the higher timefra
 internal), then the levels nearest the price above and below it (today's sessions, the previous day's and 4H levels, the
 liquidity and the S/R zones there), then the trade's own timeframe. Today's Asia and London are what count in a London trade;
 yesterday's New York sessions are far behind them and are named only when nothing of today is at that price.
+THE TALK IS THE TRADER'S OWN ACCOUNT (D84): when the two of you talked the trade through (THE CONVERSATION below), tell
+the story along it: what the trader saw and why they took the trade, what you settled, in their words, each at its minute in
+the facts. Where the trader corrected you or the system, they are right. Where the facts show something the talk did not
+name, it may stand as one line.
 Time: a thing that happens inside a candle stands at its own minute (read it from the 1m candles: the minute of the high of
 a sweep, the minute price traded at the entry); a candle's close stands at the close. Never a time you cannot point to in the
 candles. Names of levels as the trader says them. At most one price in the whole story. No em dashes.
@@ -928,6 +932,8 @@ Answer with these lines only, nothing before or after:
 RIGHT: <a short label, two to five words: one thing that was right about this trade>      three to six lines
 BETTER: <a short label: one thing that was wrong, or to do better next time>               none to four lines; none when nothing was
 GRADE: <A+ or A or Skip> | <one line, at most 20 words, in the trader's words: why that grade>
+NAME: <the setup's name, two to six words, in the trader's words>                          one to three lines; when the trade
+already has a name, that name first; when one of the trader's other trades is the same setup, its name word for word
 Each label says one fact of THIS trade that the chart or the conversation shows; never a guess, never a price. Where a label
 already in use (below) says the same thing, use it word for word, so one label means one thing on every trade. A broken step
 of the setup's script is a BETTER line. No em dashes.
@@ -939,7 +945,7 @@ LABELS ALREADY IN USE: {", ".join(labels) or "(none yet)"}
 
 def parse_verdict(text):
     """Claude's proposal told apart: what was right, what to do better, the grade and its reason. A wrong line is dropped."""
-    right, better, grade, why = [], [], None, ""
+    right, better, grade, why, names = [], [], None, "", []
     for raw in (text or "").splitlines():
         line = raw.strip().strip("*").strip()
         low = line.lower()
@@ -948,6 +954,8 @@ def parse_verdict(text):
             right.append(body[:80])
         elif low.startswith("better:") and body and body not in better:
             better.append(body[:80])
+        elif low.startswith("name:") and body and body not in names:
+            names.append(body[:60])
         elif low.startswith("grade:") and grade is None:
             parts = [x.strip() for x in body.split("|", 1)]
             if parts[0] in ("A+", "A", "Skip"):
@@ -957,6 +965,7 @@ def parse_verdict(text):
         "better": [x for x in better if x not in right][:4],
         "grade": grade,
         "why": why,
+        "names": names[:3],
     }
 
 
@@ -1180,8 +1189,10 @@ talking about."""
         else "(no picture this time)"
     )
     start = (
-        """THIS IS THE FIRST ANSWER of this review. In two short sentences say what stands out on this chart: what is best about
-this trade and what is weakest. Then ask the one question that matters most."""
+        """THIS IS THE FIRST ANSWER of this review. The system already worked out the entry checklist and the facts (below):
+never ask the trader for what they say. In two short sentences say how this trade reads against the entry checklist: what
+holds, and what stands against it. Then ask the one question only the trader can answer: why they took it where a check is
+against, or what they saw that the facts do not hold."""
         if first
         else "Answer what the trader just said or asked."
     )

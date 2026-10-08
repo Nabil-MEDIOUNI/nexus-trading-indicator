@@ -247,6 +247,9 @@ if "PROPOSE THE VERDICT" in prompt:
     print("BETTER: Entry before the 0.5")
     print("GRADE: A | The turn was clean, the entry early")
     print("GRADE: B | not a grade")
+    print("NAME: Asia High Touch, 5m CHoCH")
+    print("NAME: London Asia sweep")
+    print("NAME: London Asia sweep")
     print("RIGHT: labels seen" if "LABELS ALREADY IN USE: Stop beyond the swing" in prompt else "RIGHT: no labels")
     sys.exit(0)
 if "WRITE THE SCRIPT" in prompt:
@@ -687,6 +690,10 @@ class Conversation(base.ServerCase):
         self.assertEqual(
             (pr["grade"], pr["why"]), ("A", "The turn was clean, the entry early")
         )
+        # D84: the names for the setup come with the verdict, once each, kept for the trader to pick
+        self.assertEqual(
+            pr["names"], ["Asia High Touch, 5m CHoCH", "London Asia sweep"]
+        )
         kept = [
             t
             for t in self.api.call("GET", "/api/lab/trades")[1]["trades"]
@@ -717,6 +724,34 @@ class Conversation(base.ServerCase):
             if t["id"] == self.trade["id"]
         ][0]
         self.assertEqual(len(kept["story"]), 2)
+        # D84: the story keeps how many messages of the talk it was written after; the talk going on makes it out of date
+        self.assertEqual(kept["storyTalk"], 0)
+        self.api.call(
+            "POST",
+            "/api/lab/trades/update",
+            {
+                "id": self.trade["id"],
+                "changes": {
+                    "dialog": [
+                        {
+                            "id": "a",
+                            "from": "trader",
+                            "text": "London took the Asia high",
+                        },
+                        {
+                            "id": "b",
+                            "from": "claude",
+                            "text": "Noted.",
+                            "done": "Done.",
+                        },
+                    ]
+                },
+            },
+        )
+        _, body = self.api.call(
+            "POST", "/api/lab/trades/story", {"id": self.trade["id"]}
+        )
+        self.assertEqual(body["trade"]["storyTalk"], 2)
 
     def test_a_story_line_against_the_outcome_goes_back_to_claude_once_and_what_stays_wrong_is_dropped(
         self,
@@ -1582,6 +1617,24 @@ class Memory(unittest.TestCase):
         self.assertNotIn(
             "DO: rule |", p
         )  # a script line is offered once, in the settled list, not with every answer
+
+    def test_the_talk_starts_from_the_facts_and_what_happened_is_told_along_the_talk(
+        self,
+    ):
+        # D84 (the trader, 2026-10-08: "the system already has all the fact and claude so that talking feel like smooth
+        # sailing"): the first answer reads the checklist and asks only what the facts cannot say; the story follows the talk
+        p = self.C.prompt(self.trade, None, True, None, **self.ctx)
+        self.assertIn("the entry checklist", p.lower())
+        self.assertIn("only the trader can answer", p)
+        s = self.C.story_prompt(
+            self.trade, "09:25 121.0 121.27 121.0 121.1 500", story_=None, **self.ctx
+        )
+        self.assertIn("THE TALK IS THE TRADER'S OWN ACCOUNT", s)
+        v = self.C.verdict_prompt(self.trade, [], story_=None, **self.ctx)
+        self.assertIn("NAME:", v)
+        self.assertIn(
+            "WHAT HAPPENED, AS YOU TOLD IT", v
+        )  # the verdict reads the story it follows
 
     def test_every_claude_button_has_the_same_picture(self):
         self.has_the_picture(

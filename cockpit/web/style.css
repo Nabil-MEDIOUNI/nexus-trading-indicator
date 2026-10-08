@@ -1885,3 +1885,11 @@ body.lab-resizing { cursor: col-resize; user-select: none; }
    status keeps its fixed 15ch, so the centred bar never moves while playing; on a narrow bar it may shrink, and only it. */
 .rp-bar { container-type: inline-size; }
 @container (max-width: 700px) { .rp-bar .rp-result { flex: 0 1 15ch; min-width: 0; overflow: hidden; text-overflow: ellipsis; } }
+
+/* What happened, after the talk (D84): each line beside its Discuss, which stays quiet until the row is pointed at or
+   focused (always there on a touch screen). */
+.lab-told-row { display: flex; align-items: flex-start; gap: 6px; }
+.lab-told-row > .lab-moment { flex: 1 1 auto; min-width: 0; }
+.lab-told-row > .lab-discuss { flex: none; margin-top: 6px; padding: 0 2px; opacity: 0; }
+.lab-told-row:hover > .lab-discuss, .lab-told-row:focus-within > .lab-discuss { opacity: 1; }
+@media (hover: none) { .lab-told-row > .lab-discuss { opacity: 1; } }

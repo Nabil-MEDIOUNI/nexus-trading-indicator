@@ -550,17 +550,16 @@ test.describe("the Lab", () => {
     ];
     await page.route("**/api/lab/trades/read", async (route) => { const res = await route.fetch(), body = await res.json(); await route.fulfill({ response: res, json: Object.assign(body, { moments: line }) }); });
     await openLab(page);
-    // what happened is told by Claude (D77: "it has to be written with claude instead since it'll have better overview"): a
-    // few lines, each at its moment, written once when the trade is first opened and kept with it; one click goes there
-    await expect(page.locator("#labStory .lab-told .what")).toHaveText(["The Asia low was taken and price turned up", "The rules bought after the 15m turned"], { timeout: 15000 });
-    await page.locator("#labStory .lab-told button").first().click();
-    await expect(page.locator("#labHint")).toHaveText("The replay is at 05:00.");
-    await expect.poll(async () => ((await trades(page)).find((t) => t.id === idOf(1)).story || []).length).toBe(2);
-    // everything the system saw stands under it, folded: the facts the story is written from
-    await expect(page.locator("#labStory .lab-facts summary")).toHaveText("Everything the system saw (3)");
-    await expect(page.locator("#labStory .lab-facts .lab-moment").first()).toBeHidden();
-    await page.locator("#labStory .lab-facts summary").click();
-    // what happened: the line of moments, in parts, each one a button
+    // D84 (2026-10-08: "the what happened section should be filled after i do the talk with claude instead"): before the
+    // talk there is no story, only what the system saw, open; and Write it now for a trade not worth a talk
+    await expect(page.locator("#labStory .lab-told-foot .k")).toHaveText("Claude writes what happened when your talk is done, from your words and the facts below.");
+    await expect(page.locator("#labStory .lab-told")).toHaveCount(0);
+    await expect(page.locator("#labStory .lab-facts")).toHaveAttribute("open", "");
+    await page.waitForTimeout(800);
+    expect(((await trades(page)).find((t) => t.id === idOf(1)).story || []).length).toBe(0); // nothing was asked of Claude on opening
+    await expect(page.locator(".lab-path button .nm")).toHaveText(["Checklist", "Talk", "Story", "Verdict", "Script"]);
+    await expect(page.locator('.lab-path [data-go="story"] .st')).toHaveText("not yet");
+    // the facts: the line of moments, in parts, each one a button
     await expect(page.locator("#labStory .lab-facts .lab-moment .what")).toHaveText(line.filter((m) => m.part !== "context").map((m) => m.text));
     // where things stood is said above the line; each moment says what it is read from (2026-10-06: "don't know what's the
     // difference between filled dots and empty dots": the dots are all the same now, the word says the kind)
@@ -570,10 +569,6 @@ test.describe("the Lab", () => {
     const dots = await page.evaluate(() => [...document.querySelectorAll("#labStory .lab-facts .lab-moment")].slice(0, 2).map((b) => { const s = getComputedStyle(b, "::before"); return s.backgroundColor + s.borderTopWidth + s.width; }));
     expect(dots[0]).toBe(dots[1]);
     await expect(page.locator("#labStory .lab-part")).toHaveText(["Before the entry", "The trade"]);
-    // the story's order on the page: what happened, then the talk with Claude, then the verdict (quick answers, grade, name)
-    await propose(page);
-    const order = await page.evaluate(() => { const at = (sel) => document.querySelector(sel).getBoundingClientRect().top + document.querySelector("#labDetail").scrollTop; return ["#labStory", '[data-part="talk"]', ".lab-quick-group", ".lab-verdict", "#labName"].map(at); });
-    expect([...order].sort((a, b) => a - b)).toEqual(order);
     // a moment clicked: the chart goes there, before the entry too, and the moment is marked
     await page.locator("#labStory .lab-facts .lab-moment").first().click();
     await expect.poll(() => page.evaluate(() => ChartView.chart.replay.state().moment)).toBe(entry - 900000);
@@ -581,17 +576,60 @@ test.describe("the Lab", () => {
     await page.locator("#labStory .lab-facts .lab-moment").nth(2).click();
     await expect.poll(() => page.evaluate(() => ChartView.chart.replay.state().moment)).toBe(entry + 1800000);
     await expect(page.locator('#labStory .lab-facts .lab-moment[aria-current="true"]')).toHaveCount(1);
-    // this setup won: the quick answers ask what made it work; what to do better is there, folded away
-    await expect(page.locator(".lab-quick-h")).toHaveText(["What made it work", "Anything you would still do better"]);
-    await expect(page.getByRole("button", { name: "Chasing, no retracement", exact: true })).toBeHidden();
-    await page.locator("summary.lab-quick-h").click();
-    await expect(page.getByRole("button", { name: "Chasing, no retracement", exact: true })).toBeVisible();
     // the talk can start with Claude: one click, no words needed first
     await talk(page);
     await page.locator("#labStart").click();
     await expect(page.locator(".lab-msg.claude:not(.thinking)")).toHaveCount(1, { timeout: 15000 });
     await expect(page.locator(".lab-msg.trader .who").first()).toHaveText("You");
     await expect(page.locator("#labStart")).toHaveCount(0);
+    // the talk is done: Claude writes what happened, then proposes the verdict with the setup's name (2026-10-08: "the verdict
+    // and eventually the setup, the story has to align ... so we have all the rest almost prefilled")
+    await page.locator("#labAsk").fill("that is all");
+    await page.locator("#labSend").click();
+    await expect(page.locator(".lab-done")).toBeVisible({ timeout: 15000 });
+    await page.keyboard.press("Escape");
+    await expect(page.locator("#labStory .lab-told .what")).toHaveText(["The Asia low was taken and price turned up", "The rules bought after the 15m turned"], { timeout: 20000 });
+    await expect(page.locator(".lab-quick-group").first()).toBeVisible({ timeout: 20000 });
+    await expect(page.locator("#labStory .lab-told-foot .k")).toHaveText("Told by Claude after your talk. See a line otherwise? Discuss it.");
+    await expect(page.locator('.lab-path [data-go="story"] .st')).toHaveText("2 lines");
+    // everything the system saw now stands under the story, folded
+    await expect(page.locator("#labStory .lab-facts summary")).toHaveText("Everything the system saw (3)");
+    await expect(page.locator("#labStory .lab-facts .lab-moment").first()).toBeHidden();
+    // one click on a line of the story goes to its moment
+    await page.locator("#labStory .lab-told .lab-moment").first().click();
+    await expect(page.locator("#labHint")).toHaveText("The replay is at 05:00.");
+    // the order of the page: the talk, what happened, then the verdict (quick answers, grade, name)
+    const order = await page.evaluate(() => { const at = (sel) => document.querySelector(sel).getBoundingClientRect().top + document.querySelector("#labDetail").scrollTop; return ['[data-part="talk"]', "#labStory", ".lab-quick-group", ".lab-verdict", "#labName"].map(at); });
+    expect([...order].sort((a, b) => a - b)).toEqual(order);
+    // this setup won: the quick answers ask what made it work; what to do better is there, folded away
+    await expect(page.locator(".lab-quick-h")).toHaveText(["What made it work", "Anything you would still do better"]);
+    await expect(page.getByRole("button", { name: "Chasing, no retracement", exact: true })).toBeHidden();
+    await page.locator("summary.lab-quick-h").click();
+    await expect(page.getByRole("button", { name: "Chasing, no retracement", exact: true })).toBeVisible();
+    // the name Claude proposed with the verdict: one click names the setup, and Claude drafts its script
+    await page.locator('[data-use-name="London Asia low sweep"]').click();
+    await expect.poll(async () => (await trades(page)).find((t) => t.id === idOf(1)).name).toBe("London Asia low sweep");
+    await expect(page.locator(".lab-draft")).toContainText("The level is taken in the killzone", { timeout: 20000 });
+    // a line seen otherwise: Discuss opens the talk with that line quoted
+    await page.locator("#labStory .lab-told-row").first().hover();
+    await page.locator("#labStory .lab-discuss").first().click();
+    await expect(page.locator("#labTalk")).toBeVisible();
+    await expect(page.locator("#labAsk")).toHaveValue('About 05:00 ("The Asia low was taken and price turned up"): ');
+    await expect(page.locator("#labAsk")).toBeFocused();
+    // the talk goes on and is done again: the story is written again, after the whole talk
+    await page.locator("#labAsk").pressSequentially("it was the London low");
+    await page.locator("#labSend").click();
+    await expect(page.locator(".lab-msg.claude:not(.thinking)")).toHaveCount(3, { timeout: 15000 });
+    await page.keyboard.press("Escape");
+    await expect.poll(async () => { const t = (await trades(page)).find((x) => x.id === idOf(1)); return t.storyTalk === t.dialog.length; }, { timeout: 20000 }).toBe(true);
+    await expect(page.locator("#labStory .lab-told-foot .k")).toHaveText("Told by Claude after your talk. See a line otherwise? Discuss it.");
+    // a message with no answer yet after the story: it says it is out of date, and can be written again
+    const t1 = (await trades(page)).find((x) => x.id === idOf(1));
+    await page.evaluate(async ([id, dialog]) => { await fetch("/api/lab/trades/update", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ id, changes: { dialog } }) }); }, [t1.id, t1.dialog.concat([{ id: "late", from: "trader", text: "and the stop?" }])]);
+    await page.reload(); await ready(page);
+    await expect(page.locator("#labStory .lab-told-foot .k")).toHaveText("The talk went on after Claude wrote this.");
+    await expect(page.locator('.lab-path [data-go="story"] .st')).toHaveText("old");
+    await page.unrouteAll({ behavior: "ignoreErrors" }); // a read still in flight when the test ends is no error
   });
 
   test("a losing trade asks what went wrong first and what was still right", async ({ page, app }) => {
@@ -734,7 +772,7 @@ test.describe("the Lab", () => {
     seed(app, 2);
     await openLab(page);
     // the path: the four parts of a review in their order, each one click away, each saying where it stands
-    await expect(page.locator(".lab-path button .nm")).toHaveText(["Checklist", "Story", "Talk", "Verdict", "Script"]); // the checklist first (D83)
+    await expect(page.locator(".lab-path button .nm")).toHaveText(["Checklist", "Talk", "Story", "Verdict", "Script"]); // the checklist first (D83), the talk before the story (D84)
     expect(await page.evaluate(() => [...document.querySelectorAll(".lab-path *")].filter((e) => e.scrollWidth > e.clientWidth + 1).map((e) => e.textContent))).toEqual([]); // no word of it is cut off
     await expect(page.locator('.lab-path button[data-done="true"]')).toHaveCount(0);
     await page.locator('[data-grade="A"]').click();

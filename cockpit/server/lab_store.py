@@ -586,7 +586,10 @@ def set_story(lab_dir, trade_id, story):
     return _change(
         lab_dir,
         trade_id,
-        lambda t: dict(t, story=clean, updatedAt=_now()),
+        # storyTalk: how many messages of the talk the story was written after (D84): the talk going on makes it out of date
+        lambda t: dict(
+            t, story=clean, storyTalk=len(t.get("dialog") or []), updatedAt=_now()
+        ),
         "what happened, told by Claude",
     )
 
@@ -604,6 +607,9 @@ def set_proposal(lab_dir, trade_id, proposal):
         ],
         "grade": p.get("grade") if p.get("grade") in ("A+", "A", "Skip") else None,
         "why": _text(p.get("why") if isinstance(p.get("why"), str) else "", 300),
+        "names": [
+            _text(x, 60) for x in (p.get("names") or [])[:3] if isinstance(x, str)
+        ],  # the setup's name, proposed with the verdict (D84)
         "at": _now(),
     }
     return _change(
