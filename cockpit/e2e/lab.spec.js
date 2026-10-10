@@ -1380,7 +1380,10 @@ test.describe("the Lab", () => {
     await page.waitForFunction(() => !ChartView.lab && ChartView.chart.state.ready === "ALGO|5m");
     expect(await bar()).toEqual(review);
     const chart = await page.evaluate(() => { const r = document.querySelector(".cv-wrap").getBoundingClientRect(); return { left: Math.round(r.left), right: Math.round(r.right), bottom: Math.round(r.bottom) }; });
-    expect(chart).toEqual(frame); // the same frame as Review's: edge to edge, down to the bottom
+    // the same frame as Review's, edge to edge and down to the bottom: the chart and, on its right, the watchlist (D91)
+    const side = await page.evaluate(() => { const r = document.querySelector("#cvSide").getBoundingClientRect(); return { right: Math.round(r.right), bottom: Math.round(r.bottom) }; });
+    expect([chart.left, chart.bottom]).toEqual([frame.left, frame.bottom]);
+    expect(side).toEqual({ right: frame.right, bottom: frame.bottom });
     expect(await page.evaluate(() => document.documentElement.scrollHeight > innerHeight)).toBe(false);
     await page.getByRole("tab", { name: "Journal" }).click();
     expect(await bar()).toEqual(review);
