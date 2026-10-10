@@ -1411,6 +1411,7 @@ class Voice(unittest.TestCase):
                 "settled": [],
                 "open": [],
                 "done": "",
+                "system": [],
             },
         )
 
@@ -2264,3 +2265,213 @@ class LockPurgeNames(base.ServerCase):
         self.assertEqual(
             got["whys"], ["London Asia sweep", "NY AM retrace", "121.27 swept"]
         )
+
+
+LEADS_FAKE = """import sys
+prompt = sys.stdin.read()
+print("candles seen" if "THE CANDLES (Berlin time" in prompt else "no candles section")
+print("notes seen" if "KNOWN SYSTEM NOTES" in prompt and "reads only wicks" in prompt else "no known notes")
+print("record seen" if "THE SETUP'S RECORD" in prompt else "no record")
+print("nine seen" if "nine things" in prompt and "YOUR EYES ARE THE SYSTEM'S TEST" in prompt and "Family / Variant" in prompt else "no nine")
+if "flag it" in prompt:
+    print("SYSTEM: 05:00 | The checklist read the 5m swing where this setup trades the 5m internal")
+    print("SYSTEM: no time | dropped")
+print("SETTLED: must | The level is taken in London")
+"""
+
+
+class Leads(base.ServerCase):
+    """D100 (2026-10-10): the talk leads the review. Claude's eyes in the talk hold the candles, the known system notes and the
+    setup's record; the talk flags what the system missed; the trader's Finish finishes the talk."""
+
+    def setUp(self):
+        super().setUp()
+        os.makedirs(server.LAB_DIR, exist_ok=True)
+        for f in (
+            "trades.json",
+            "trades-log.jsonl",
+            "review-sample.json",
+            "common-ground.json",
+        ):
+            p = os.path.join(server.LAB_DIR, f)
+            if os.path.exists(p):
+                os.remove(p)
+        with open(
+            os.path.join(server.LAB_DIR, "system-notes.json"), "w", encoding="utf-8"
+        ) as f:
+            json.dump(
+                [
+                    {
+                        "at": 1,
+                        "trade": "old",
+                        "t": 1791143700000,
+                        "clock": "05:00",
+                        "text": "The checklist reads only wicks beyond the level",
+                        "status": "open",
+                    },
+                    {
+                        "at": 2,
+                        "trade": "old",
+                        "t": 1791143700000,
+                        "clock": "05:10",
+                        "text": "FIXED ONE",
+                        "status": "fixed",
+                    },
+                ],
+                f,
+            )
+        fake = os.path.join(server.LAB_DIR, "fake_claude.py")
+        with open(fake, "w", encoding="utf-8") as f:
+            f.write(LEADS_FAKE)
+        server.CLAUDE_CMD = fake
+        self.t = self.api.call(
+            "POST",
+            "/api/lab/trades",
+            dict(MINE, entryTime=1791143700000, name="Asia High Touch / 15m"),
+        )[1]["trade"]
+
+    def tearDown(self):
+        server.CLAUDE_CMD = "claude"
+        super().tearDown()
+
+    def ask(self, message):
+        return self.api.call(
+            "POST", "/api/lab/trades/ask", {"id": self.t["id"], "message": message}
+        )
+
+    def notes(self):
+        with open(
+            os.path.join(server.LAB_DIR, "system-notes.json"), encoding="utf-8"
+        ) as f:
+            return json.load(f)
+
+    def test_the_talk_prompt_holds_the_candles_the_open_notes_the_record_and_the_nine_things(
+        self,
+    ):
+        status, body = self.ask("what do you see")
+        self.assertEqual(status, 200, body)
+        text = body["trade"]["dialog"][-1]["text"]
+        for want in ("candles seen", "notes seen", "record seen", "nine seen"):
+            self.assertIn(want, text)
+        # only the open notes go back to Claude
+        import lab_store
+
+        self.assertEqual(
+            [n["text"] for n in lab_store.system_notes(server.LAB_DIR)],
+            ["The checklist reads only wicks beyond the level"],
+        )
+
+    def test_the_talk_flags_what_the_system_missed_and_keeps_it_for_the_fixes(self):
+        status, body = self.ask("flag it")
+        self.assertEqual(status, 200, body)
+        m = body["trade"]["dialog"][-1]
+        self.assertEqual(
+            [(x["clock"], x["text"]) for x in m["system"]],
+            [
+                (
+                    "05:00",
+                    "The checklist read the 5m swing where this setup trades the 5m internal",
+                )
+            ],
+        )  # a line with no real time is dropped
+        self.assertNotIn("SYSTEM:", m["text"])
+        self.assertEqual(
+            [(n["trade"], n["text"], n["status"]) for n in self.notes()][-1],
+            (
+                self.t["id"],
+                "The checklist read the 5m swing where this setup trades the 5m internal",
+                "open",
+            ),
+        )
+        self.assertEqual(len(self.notes()), 3)
+        # an answer with nothing to flag adds nothing
+        self.ask("and now")
+        self.assertEqual(
+            len(self.notes()), 4
+        )  # the fake flags again (the talk holds "flag it"); the count moves by one
+
+    def test_the_traders_finish_finishes_the_talk_even_when_claude_forgets_done(self):
+        d = self.ask("what do you see")[1]["trade"]["dialog"]
+        self.assertNotIn("done", d[-1])
+        d = self.ask(
+            "Finish the talk now. No more questions: for anything still open, take your best assumption, list everything settled, and say you are done."
+        )[1]["trade"]["dialog"]
+        self.assertEqual(d[-1]["done"], "Finished at the trader's word.")
+
+
+class Family(unittest.TestCase):
+    """D100: a setup's name may carry a variant after " / "; the family's record stands above the other trades."""
+
+    def test_the_family_of_a_name(self):
+        import lab_claude
+
+        self.assertEqual(
+            lab_claude.family("Asia High Touch / 15m trigger"), "asia high touch"
+        )
+        self.assertEqual(lab_claude.family("Asia High Touch"), "asia high touch")
+        self.assertEqual(lab_claude.family(""), "")
+        self.assertEqual(lab_claude.family(None), "")
+
+    def test_the_record_of_the_family_and_the_ranking_of_the_other_trades(self):
+        import lab_claude
+
+        def t(name, R, coin="SOL", broken=None, k=1):
+            return {
+                "id": f"mine|{k}",
+                "coin": coin,
+                "tf": "5m",
+                "side": -1,
+                "entryTime": 1791099300000 + k * 3600000,
+                "name": name,
+                "grade": "A",
+                "result": {"exit": "target" if R > 0 else "stop", "R": R},
+                "dialog": [
+                    {
+                        "from": "claude",
+                        "text": "x",
+                        "checks": [{"ok": "no", "rule": r} for r in broken or []],
+                    }
+                ],
+            }
+
+        trade = {
+            "id": "mine|0",
+            "coin": "SOL",
+            "tf": "5m",
+            "side": -1,
+            "entryTime": 1791099300000,
+            "name": "Asia High Touch / 15m",
+        }
+        others = [
+            t("Asia High Touch", 1.5, k=1),
+            t("Asia High Touch / 1m", -1.0, broken=["Stop beyond the sweep"], k=2),
+            t("London FVG", 2.0, k=3),
+            t("", 1.0, k=4),
+        ]
+        rec = lab_claude.record_text(trade, others)
+        self.assertIn(
+            '("asia high touch", this trade apart): 2 reviewed trades, 1 won, 1 lost, +0.25R a trade',
+            rec,
+        )
+        self.assertIn("Steps broken there: Stop beyond the sweep (1).", rec)
+        self.assertEqual(
+            lab_claude.record_text(dict(trade, name=""), others),
+            "THE SETUP'S RECORD: (the trade has no name yet, so no record)",
+        )
+        self.assertIn(
+            "no other reviewed trade of this family yet",
+            lab_claude.record_text(dict(trade, name="NY sweep"), others),
+        )
+        # the ranking: the same name first, then the family, then the rest by side, coin and timeframe
+        rows = lab_claude.others_text(
+            trade, others + [t("Asia High Touch / 15m", 0.5, coin="BTC", k=5)]
+        ).splitlines()
+        self.assertIn("BTC", rows[0])
+        self.assertIn(
+            '"Asia High Touch / 1m"', rows[1]
+        )  # the newest of the family first
+        self.assertIn('"Asia High Touch"', rows[2])
+        self.assertIn(
+            "no name yet", rows[3]
+        )  # the same side, coin and timeframe, newer than the next
+        self.assertIn('"London FVG"', rows[4])

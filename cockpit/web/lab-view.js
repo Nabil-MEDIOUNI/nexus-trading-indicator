@@ -247,9 +247,9 @@ const LabView = (function () {
     const d = t.dialog || [], lastC = [...d].reverse().find((m) => m.from === "claude"), steps = scriptOf(t).steps.length, ms = momentsOf(t).filter((m) => m.part !== "context").length, named = !!(t.name || "").trim();
     const cs = entryChecksOf(t);
     const parts = [
-      ["checklist", "Checklist", cs.length > 0, cs.length ? `${entryWith(cs)} of ${cs.length}` : "none"],
       ["talk", "Talk", !!(lastC && lastC.done), lastC && lastC.done ? "done" : d.length ? `${d.length} message${d.length === 1 ? "" : "s"}` : "no talk"],
       ["story", "Story", (t.story || []).length > 0 && !storyOld(t), (t.story || []).length ? (storyOld(t) ? "old" : `${t.story.length} lines`) : ms ? "not yet" : "no candles"],
+      ["checklist", "Checklist", cs.length > 0, cs.length ? `${entryWith(cs)} of ${cs.length}` : "none"],
       ["verdict", "Verdict", !!(t.grade && named), t.grade ? (named ? t.grade : `${t.grade}, no name`) : "no grade"],
       ["script", "Script", steps > 0, steps ? `${steps} step${steps === 1 ? "" : "s"}` : "empty"],
     ];
@@ -263,9 +263,13 @@ const LabView = (function () {
     const all = m ? m.settled.map((x) => ({ kind: x.kind === "valid" || x.kind === "invalid" ? x.kind : "step", must: x.kind !== "nice", text: x.text })) : [];
     return all.filter((x) => !(named && ground.some((g) => same(g.setup, t.name) && same(g.text, x.text))));
   }
+  // the lines leave once Claude's redo wrote the script (it read the whole talk; its wording differs from the talk's lines, so
+  // they would stand as "not taken" forever), or when the trader hides them (2026-10-10: "why this still exist after i did
+  // the re-do with claude")
+  const redoWroteScript = (t) => (t.versions || []).some((v) => v.why === "before Claude's new review was used") && scriptOf(t).steps.length > 0;
   function settledHtml(t) {
-    const lines = openSettled(t), named = !!(t.name || "").trim(); if (!lines.length) return "";
-    return `<div class="lab-settled"><h5>From your talk with Claude</h5><p class="k">${named ? "What you two settled. Take the lines that are right into the script." : "What you two settled. Name the setup to take these into its script."}</p>
+    const lines = openSettled(t), named = !!(t.name || "").trim(); if (!lines.length || t.settledHidden || redoWroteScript(t)) return "";
+    return `<div class="lab-settled"><h5>From your talk with Claude <button type="button" class="lab-link" id="labSettledHide" aria-label="Hide what the talk settled">Hide</button></h5><p class="k">${named ? "What you two settled. Take the lines that are right into the script." : "What you two settled. Name the setup to take these into its script."}</p>
       <ul>${lines.map((x, k) => `<li><span class="kind">${kindSay(x)}</span><span class="txt">${esc(x.text)}</span>${named ? `<button type="button" class="lab-act" data-settled-add="${k}">Add</button>` : ""}</li>`).join("")}</ul>
       ${named && lines.length > 1 ? '<div class="lab-btns"><button type="button" class="btn sm" id="labSettledAll">Add all</button></div>' : ""}</div>`;
   }
@@ -280,7 +284,8 @@ const LabView = (function () {
     const last = lastC && !lastC.done ? `<p class="lab-last"><span class="who">Claude, last</span>${esc(lastC.text).replace(/\*\*(.+?)\*\*/g, "<b>$1</b>").replace(/\n/g, "<br>")}</p>` : "";
     const count = `${d.length} message${d.length === 1 ? "" : "s"}`, note = thinking ? "Claude is answering." : waits ? `${count}. Your last one has no answer yet.` : d.length ? count : "Tell the story in your words, or let Claude start.";
     const say = thinking ? "Claude is answering." : waits ? "Your last message has no answer yet." : d.length ? "" : "Tell the story in your words, or let Claude start.";
-    return `${talkOpen ? "" : talkState(t)}<div class="lab-talk-in"><button type="button" class="btn" id="labTalkOpen" aria-expanded="${talkOpen}">${d.length ? "Open the talk" : "Start the talk"}</button>${say ? `<span class="k">${say}</span>` : ""}</div>`;
+    const after = lastC && lastC.done ? "" : '<p class="k lab-after">After the talk: what happened, the checklist with what the talk found, your verdict and the script.</p>';
+    return `${talkOpen ? "" : talkState(t)}<div class="lab-talk-in"><button type="button" class="btn" id="labTalkOpen" aria-expanded="${talkOpen}">${d.length ? "Open the talk" : "Start the talk"}</button>${say ? `<span class="k">${say}</span>` : ""}</div>${after}`;
   }
   // more ways on from the box to write in: ask again when the last message got no answer, and finish the talk (Claude stops
   // asking, takes its best assumption for what is open and says it is done)
@@ -470,10 +475,15 @@ const LabView = (function () {
   const entryChecksOf = (t) => { const rd = reads[t.id] && reads[t.id] !== "reading" ? reads[t.id] : cachedReads[t.id]; return (rd && Array.isArray(rd.checks) && rd.checks) || []; };
   const ENTRY_SAY = { true: ["with", "With the rule", "check"], false: ["against", "Against the rule", "cross"], null: ["unread", "Not read", "dash"] };
   const entryWith = (cs) => cs.filter((c) => c.ok === true).length;
+  // what the talk found the system missed (D100): Claude's SYSTEM lines, each at its minute; the list the detection fixes are
+  // worked from, kept with the message and in the lab's system notes
+  const foundOf = (t) => (t.dialog || []).flatMap((m) => (m.from === "claude" && Array.isArray(m.system) ? m.system : []));
   function entryChecksHtml(t) {
-    const cs = entryChecksOf(t); if (!cs.length) return "";
+    const cs = entryChecksOf(t), found = foundOf(t); if (!cs.length && !found.length) return "";
     const row = (c) => { const [cls, said, icon] = ENTRY_SAY[String(c.ok)]; return `<li><button type="button" class="lab-entry-check ${cls}" data-moment="${Number(c.t)}"${nowAt[t.id] === Number(c.t) ? ' aria-current="true"' : ""} title="${esc(c.rule || "")}"><span class="mk">${IC[icon]}</span><span class="sr">${said}: </span><span class="nm">${esc(c.title)}</span><span class="what">${esc(c.fact)}</span></button></li>`; };
-    return sec("checklist", "Checklist", `<p class="k lab-story-note">${entryWith(cs)} of ${cs.length} with the trading rules. Worked out by the system from the market map and the candles: click a line and the chart goes there.</p><ol class="lab-entry-list">${cs.map(row).join("")}</ol>`);
+    const list = cs.length ? `<p class="k lab-story-note">${entryWith(cs)} of ${cs.length} with the trading rules. Worked out by the system from the market map and the candles: click a line and the chart goes there.</p><ol class="lab-entry-list">${cs.map(row).join("")}</ol>` : "";
+    const notes = found.length ? `<div class="lab-found"><h5 class="lab-part">What the talk found the system missed (${found.length})</h5><ol class="lab-moments">${found.map((x) => `<li><button type="button" class="lab-moment" data-moment="${Number(x.t)}"${nowAt[t.id] === Number(x.t) ? ' aria-current="true"' : ""}><span class="clock">${esc(String(x.clock || "").slice(-5))}</span><span class="what">${esc(x.text)}</span></button></li>`).join("")}</ol><p class="k">Kept for the fixes of the system's reading.</p></div>` : "";
+    return sec("checklist", "Checklist", list + notes);
   }
   function momentsHtml(t) {
     const ms = momentsOf(t); if (!ms.length && !(t.story || []).length) return ""; // the trade is read, or has a story (D88)
@@ -495,6 +505,11 @@ const LabView = (function () {
   const storying = {}; // trade id -> Claude is writing
   const lastClaude = (t) => [...(t.dialog || [])].reverse().find((m) => m.from === "claude");
   const talkDone = (t) => { const c = lastClaude(t); return !!(c && c.done); };
+  // D100 (the trader, 2026-10-10: "i need to do the talk first, and within the talk it will lead to having everything filled
+  // out ... we cannot have the system right now to fill things by itself"): the checklist, what happened, the verdict and the
+  // script show once the talk is done. A trade reviewed before (a story, a grade or a submitted review) keeps them in sight.
+  const everDone = (t) => (t.dialog || []).some((m) => m.from === "claude" && m.done); // the talk reached done once; it may go on
+  const afterTalkShown = (t) => everDone(t) || !!t.submitted || !!t.grade || (t.story || []).length > 0;
   // a story is out of date when the talk has messages it was not written after (D84; storyTalk: the server keeps the count)
   const storyOld = (t) => (t.story || []).length > 0 && (t.dialog || []).length > (Number.isFinite(t.storyTalk) ? t.storyTalk : 0);
   async function askStory(t) {
@@ -512,7 +527,7 @@ const LabView = (function () {
     const now = byId(t.id); if (now && (now.name || "").trim() && !scriptOf(now).steps.length) await askDraft(now);
   }
   const nowAt = {}; // trade id -> the moment last clicked
-  function paintMoments(t) { const ce = $("labEntry"); if (ce && current() === t) { const hc = entryChecksHtml(t); ce.innerHTML = hc; ce.hidden = !hc; } const el = $("labStory"); if (el && current() === t) { const h = momentsHtml(t); el.innerHTML = h; el.hidden = !h; paintPath(t); } }
+  function paintMoments(t) { const ce = $("labEntry"); if (ce && current() === t) { const hc = entryChecksHtml(t); ce.innerHTML = hc; ce.hidden = !hc || !afterTalkShown(t); } const el = $("labStory"); if (el && current() === t) { const h = momentsHtml(t); el.innerHTML = h; el.hidden = !h || !afterTalkShown(t); paintPath(t); } }
   // The quick answers follow the result ("how can i say what went wrong in a winning trade?"): a win asks what made it work,
   // and what to do better waits folded; a loss asks what went wrong, then what was still right (a loss with the rules
   // followed is a good trade); with no result yet, both as they are.
@@ -546,6 +561,10 @@ const LabView = (function () {
   // last: quick answers, the grade, the name and the why.
   function paintDetail() {
     const el = $("labDetail"), t = current();
+    const had = document.activeElement && el.contains(document.activeElement) ? document.activeElement.id : ""; // a repaint never takes the focus away (D100)
+    try { paintDetailNow(el, t); } finally { const f = had && $(had); if (f && document.activeElement !== f) f.focus({ preventScroll: true }); }
+  }
+  function paintDetailNow(el, t) {
     if (picking || !t) paintTalk(null);
     if (picking) { el.innerHTML = pickHtml(); paintBar(); return; }
     if (draft && !t) {
@@ -589,12 +608,12 @@ const LabView = (function () {
       ${waiting ? (t.positionOff ? "" : goHtml()) : (moved[t.id] && !t.locked && !t.positionOff ? goAgainHtml() : "") + (t.positionOff ? "" : outcomeHtml(t))}
       ${t.deletedAt ? `${formHtml(t)}<div class="lab-btns"><button type="button" class="btn primary" id="labRestore">Restore this trade</button><button type="button" class="btn ghost danger-text" id="labPurge">Delete forever</button></div>` : waiting ? '<p class="lab-foot"><button type="button" class="lab-link danger-text" id="labDelete">Delete this trade</button></p>' : `
       ${redoHtml(t)}
-      <section class="lab-sec lab-entry-sec" id="labEntry" data-part="checklist"${entryChecksOf(t).length ? "" : " hidden"}>${entryChecksHtml(t)}</section>
-      ${t.rules || lessonsOfTrade(t).length ? `<section class="lab-sec" id="labLessons">${lessonsHtml(t)}</section>` : ""}
       <section class="lab-sec lab-conv-sec" data-part="talk">${sec("talk", "Talk it through", talkSummary(t))}</section>
-      <section class="lab-sec lab-story-sec" id="labStory" data-part="story"${momentsOf(t).length || (t.story || []).length ? "" : " hidden"}>${momentsHtml(t)}</section>
-      <section class="lab-sec lab-verdict-sec" data-part="verdict">${sec("verdict", "Your verdict", verdictHtml)}</section>
-      <section class="lab-sec lab-script-sec" id="labScript" data-part="script">${scriptHtml(t)}</section>
+      ${t.rules || lessonsOfTrade(t).length ? `<section class="lab-sec" id="labLessons">${lessonsHtml(t)}</section>` : ""}
+      <section class="lab-sec lab-story-sec" id="labStory" data-part="story"${afterTalkShown(t) && (momentsOf(t).length || (t.story || []).length) ? "" : " hidden"}>${momentsHtml(t)}</section>
+      <section class="lab-sec lab-entry-sec" id="labEntry" data-part="checklist"${afterTalkShown(t) && entryChecksHtml(t) ? "" : " hidden"}>${entryChecksHtml(t)}</section>
+      <section class="lab-sec lab-verdict-sec" data-part="verdict"${afterTalkShown(t) ? "" : " hidden"}>${sec("verdict", "Your verdict", verdictHtml)}</section>
+      <section class="lab-sec lab-script-sec" id="labScript" data-part="script"${afterTalkShown(t) ? "" : " hidden"}>${scriptHtml(t)}</section>
       ${historyHtml(t)}
       <p class="lab-foot"><button type="button" class="lab-link danger-text" id="labDelete">Delete this trade</button></p>`}</div>`;
     paintTalk(t, talkHtml);
@@ -1023,6 +1042,7 @@ const LabView = (function () {
     if (b.dataset.openTrade) return select(b.dataset.openTrade);
     if (b.dataset.settledAdd) { const x = openSettled(t)[Number(b.dataset.settledAdd)]; if (x) await addLine(t, x); return; }
     if (b.id === "labSettledAll") { for (const x of openSettled(t)) await addLine(current(), x); return; }
+    if (b.id === "labSettledHide") return change({ settledHidden: true });
     // the setup's script
     if (b.dataset.ruleEdit) { ruleEdit = b.dataset.ruleEdit; return paintScript(t, "labRuleEdit"); }
     if (b.dataset.ruleMust) { const g = ground.find((x) => x.id === b.dataset.ruleMust); if (g) groundCall("POST", "/api/lab/ground/update", { id: g.id, changes: { must: !g.must } }); return; }

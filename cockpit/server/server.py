@@ -811,6 +811,13 @@ def save_picture(trade_id, picture):
     return name
 
 
+def picture_of(trade_id):
+    """The chart picture kept for a trade (the newest the talk sent), when there is one: its file name, for every prompt that
+    looks at the chart (D100: the story, the verdict and the redo see it too)."""
+    name = "eyes-" + re.sub(r"[^A-Za-z0-9]+", "_", str(trade_id))[:80] + ".png"
+    return name if os.path.exists(os.path.join(EYES_DIR, name)) else None
+
+
 STARTED = time.time()  # when this server's code was read
 
 
@@ -903,7 +910,7 @@ def ask_about_trade(body):
     if not any(m["from"] == "trader" for m in dialog):
         raise HttpError(400, "bad_request", "Write what you see first.")
     first = not any(m["from"] == "claude" for m in dialog)
-    name = save_picture(trade["id"], picture) if picture else None
+    name = save_picture(trade["id"], picture) if picture else picture_of(trade["id"])
     reply = ask_claude(
         lab_claude.prompt(
             trade,
@@ -911,20 +918,39 @@ def ask_about_trade(body):
             first,
             trade_story(trade),
             picture=name,
+            candles=trade_surroundings(trade, lab_eyes.candles_text) or "(no candles)",
+            notes=lab_store.system_notes(LAB_DIR),
             **claude_picture(trade),
         ),
         look_in=EYES_DIR if name else None,
     )
     got = lab_claude.parse_reply(reply, int(trade["entryTime"]))
+    # D100: the trader's Finish finishes the talk even when Claude forgets its DONE line
+    finish = bool(body.get("finish")) or (message or "").strip().lower().startswith(
+        "finish the talk now"
+    )
+    if finish and not got["done"]:
+        got["done"] = "Finished at the trader's word."
     answer = {
         "id": f"c{int(time.time() * 1000)}",
         "from": "claude",
         "text": got["text"] or reply,
         "at": int(time.time() * 1000),
     }
-    for k in ("quick", "replies", "actions", "checks", "settled", "open", "done"):
+    for k in (
+        "quick",
+        "replies",
+        "actions",
+        "checks",
+        "settled",
+        "open",
+        "done",
+        "system",
+    ):
         if got[k]:
             answer[k] = got[k]
+    if got["system"]:
+        lab_call(lab_store.add_system_notes, trade["id"], got["system"])
     return lab_call(lab_store.update, trade["id"], {"dialog": dialog + [answer]})
 
 
@@ -961,11 +987,13 @@ def tell_story(body):
     trade = lab_call(lab_store.get, (body or {}).get("id"))
     candles_ = trade_surroundings(trade, lab_eyes.candles_text) or "(no candles)"
     picture = claude_picture(trade)
+    pic = picture_of(trade["id"])
     text = lab_claude.story_prompt(
-        trade, candles_, story_=trade_story(trade), **picture
+        trade, candles_, story_=trade_story(trade), picture=pic, **picture
     )
     at = int(trade["entryTime"])
-    story = lab_claude.parse_story(ask_claude(text), at)
+    look = EYES_DIR if pic else None
+    story = lab_claude.parse_story(ask_claude(text, look_in=look), at)
     # D81: a line that contradicts the outcome goes back to Claude once, with why; what is still wrong is dropped
     wrong = lab_claude.check_story(story, trade, picture["line"])
     if wrong:
@@ -973,7 +1001,7 @@ def tell_story(body):
             "story of %s: %d wrong lines, asking again", trade["id"], len(wrong)
         )
         story = lab_claude.parse_story(
-            ask_claude(text + "\n\n" + lab_claude.wrong_text(wrong)), at
+            ask_claude(text + "\n\n" + lab_claude.wrong_text(wrong), look_in=look), at
         )
         bad = [x for x, _ in lab_claude.check_story(story, trade, picture["line"])]
         story = [x for x in story if x not in bad]
@@ -987,16 +1015,20 @@ def redo_review(body):
     trade = lab_call(lab_store.get, (body or {}).get("id"))
     candles_ = trade_surroundings(trade, lab_eyes.candles_text) or "(no candles)"
     picture = claude_picture(trade)
-    text = lab_claude.redo_prompt(trade, candles_, story_=trade_story(trade), **picture)
+    pic = picture_of(trade["id"])
+    text = lab_claude.redo_prompt(
+        trade, candles_, story_=trade_story(trade), picture=pic, **picture
+    )
     at = int(trade["entryTime"])
-    redo = lab_claude.parse_redo(ask_claude(text), at)
+    look = EYES_DIR if pic else None
+    redo = lab_claude.parse_redo(ask_claude(text, look_in=look), at)
     wrong = lab_claude.check_story(redo["story"], trade, picture["line"])
     if wrong:
         log.warning(
             "redo of %s: %d wrong story lines, asking again", trade["id"], len(wrong)
         )
         redo = lab_claude.parse_redo(
-            ask_claude(text + "\n\n" + lab_claude.wrong_text(wrong)), at
+            ask_claude(text + "\n\n" + lab_claude.wrong_text(wrong), look_in=look), at
         )
         bad = [
             x for x, _ in lab_claude.check_story(redo["story"], trade, picture["line"])
@@ -1019,14 +1051,17 @@ def propose_verdict(body):
             for q in t.get("tags") or []
         }
     )
+    pic = picture_of(trade["id"])
     text = lab_claude.verdict_prompt(
-        trade, labels, story_=trade_story(trade), **claude_picture(trade)
+        trade, labels, story_=trade_story(trade), picture=pic, **claude_picture(trade)
     )
     return {
         "trade": lab_call(
             lab_store.set_proposal,
             trade["id"],
-            lab_claude.parse_verdict(ask_claude(text)),
+            lab_claude.parse_verdict(
+                ask_claude(text, look_in=EYES_DIR if pic else None)
+            ),
         )
     }
 

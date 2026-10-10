@@ -19,6 +19,8 @@ const trades = (page) => page.evaluate(() => fetch("/api/lab/trades").then((r) =
 const propose = async (page) => { if (!(await page.locator(".lab-quick-group").count())) await page.locator("#labPropose").click(); await expect(page.locator(".lab-quick-group").first()).toBeVisible({ timeout: 15000 }); };
 // the talk with Claude is a window of its own (D73): open it, unless it is open
 const talk = async (page) => { if (!(await page.locator("#labTalk").isVisible())) await page.locator("#labTalkOpen").click(); await expect(page.locator("#labTalk")).toBeVisible(); };
+// D100: the verdict and the script show once the talk is done; a test that starts there seeds a finished talk first (the trader's word and Claude's done)
+const finished = async (page, id) => { await page.goto("/review?asof=" + ASOF); await ready(page); await page.evaluate((id) => fetch("/api/lab/trades/update", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ id, changes: { dialog: [{ from: "trader", text: "the sweep took the level" }, { from: "claude", text: "Done.", done: "I have what the script needs." }] } }) }).then((r) => r.json()), id); };
 const openLab = async (page, rest = "") => { await page.goto(`/review${rest}?asof=${ASOF}`); await ready(page); };
 
 test.use({ serverEnv: { NEXUS_CLAUDE_CMD: path.join(__dirname, "fake-claude.py") } });
@@ -70,16 +72,7 @@ test.describe("the Lab", () => {
     await openLab(page);
     const id = idOf(1), saved = async () => (await trades(page)).find((t) => t.id === id);
     await expect(page.locator("#labSubmit")).toBeDisabled(); // a grade first
-    await page.locator('[data-grade="A+"]').click();
-    await expect(page.locator('[data-grade="A+"]')).toHaveAttribute("aria-pressed", "true");
-    await page.locator('[data-grade="A+"]').click();
-    await expect(page.locator('[data-grade="A+"]')).toHaveAttribute("aria-pressed", "false");
-    await page.locator('[data-grade="A"]').click();
-    await propose(page);
-    await page.locator("summary.lab-quick-h").click(); // this setup won: what to do better is folded away (D68)
-    await page.getByRole("button", { name: "Sweep too small" }).click();
-    await page.locator("#labName").fill("Asia low sweep");
-    await expect.poll(async () => (await saved()).name).toBe("Asia low sweep");
+    await expect(page.locator('[data-part="verdict"]')).toBeHidden(); // the talk first (D100)
     // the first message is the why; Claude answers with the chart and the entry read
     await talk(page);
     await page.locator("#labAsk").fill("OLD WORDS the sweep took the Asia low");
@@ -87,7 +80,6 @@ test.describe("the Lab", () => {
     await expect(page.locator("#labConv")).toContainText("model claude-opus-5-5, effort high", { timeout: 20000 });
     await expect(page.locator("#labConv")).toContainText("first answer");
     await expect(page.locator("#labConv")).toContainText("chart seen");
-    await expect(page.locator(".lab-chips .sugg", { hasText: "clean sweep" })).toBeVisible(); // its quick answers, to pick
     // edit the first message: Claude reads the conversation as it is now
     await page.locator(".lab-msg.trader").first().hover();
     await page.locator(".lab-msg.trader").first().getByRole("button", { name: "Edit" }).click();
@@ -105,6 +97,22 @@ test.describe("the Lab", () => {
     await expect.poll(async () => (await saved()).dialog.length).toBe(n - 1);
     await page.locator("#labUndoMsg").click();
     await expect.poll(async () => (await saved()).dialog.length).toBe(n);
+    // the talk finished: the verdict shows (D100); the grade, the quick answers and the name
+    await page.locator("#labFinish").click();
+    await expect(page.locator(".lab-done")).toBeVisible({ timeout: 15000 });
+    await page.keyboard.press("Escape");
+    await expect(page.locator('[data-part="verdict"]')).toBeVisible();
+    await expect(page.locator(".lab-chips .sugg", { hasText: "clean sweep" })).toBeVisible(); // Claude's quick answers from the talk, to pick
+    await page.locator('[data-grade="A+"]').click();
+    await expect(page.locator('[data-grade="A+"]')).toHaveAttribute("aria-pressed", "true");
+    await page.locator('[data-grade="A+"]').click();
+    await expect(page.locator('[data-grade="A+"]')).toHaveAttribute("aria-pressed", "false");
+    await page.locator('[data-grade="A"]').click();
+    await propose(page);
+    await page.locator("summary.lab-quick-h").click(); // this setup won: what to do better is folded away (D68)
+    await page.getByRole("button", { name: "Sweep too small" }).click();
+    await page.locator("#labName").fill("Asia low sweep");
+    await expect.poll(async () => (await saved()).name).toBe("Asia low sweep");
     // submit; a change after it makes it a draft again
     await page.keyboard.press("Escape"); // the talk's window closes
     await page.locator("#labSubmit").click();
@@ -121,6 +129,7 @@ test.describe("the Lab", () => {
     // 2026-10-05, the trader on Claude's review of the SOL sell: "it couldn't really see the chart ... less text, more tools,
     // drawing, faster call to action, interactivity ... i'm trying to teach it so we can come up with a common ground"
     seed(app, 1);
+    await finished(page, idOf(1)); // D100: the talk first; this test starts after it
     await openLab(page);
     const id = idOf(1), saved = async () => (await trades(page)).find((t) => t.id === id);
     await page.locator('[data-grade="A"]').click();
@@ -158,8 +167,8 @@ test.describe("the Lab", () => {
     await expect(page.locator(".lab-ground li")).toHaveCount(0);
     // a reply in one click: Claude's question answered without typing
     await claude.getByRole("button", { name: "A tap is enough" }).click();
-    await expect.poll(async () => (await saved()).dialog.map((m) => m.from)).toEqual(["trader", "claude", "trader", "claude"]);
-    expect((await saved()).dialog[2].text).toBe("A tap is enough");
+    await expect.poll(async () => (await saved()).dialog.map((m) => m.from)).toEqual(["trader", "claude", "trader", "claude", "trader", "claude"]); // the seeded talk first
+    expect((await saved()).dialog[4].text).toBe("A tap is enough");
     await expect(page.locator(".lab-msg.claude").first().locator(".lab-replies")).toHaveCount(0); // only the newest answer offers replies
   });
 
@@ -247,6 +256,7 @@ test.describe("the Lab", () => {
     const mid = () => page.evaluate(() => { const c = ChartView.chart, d = ChartView.tools.list.find((x) => x.id === "trade-position"), r = document.getElementById("cvChart").getBoundingClientRect(); return { x: r.left + (c.xOf(d.points[0].t) + c.xOf(d.points[3].t)) / 2, y: r.top + c.series.priceToCoordinate((d.points[0].p + d.points[2].p) / 2) }; });
     const onChart = () => page.evaluate(() => ChartView.tools.list.some((d) => d.id === "trade-position"));
     const kept = async () => (await trades(page)).find((t) => t.id === mine.id);
+    await talk(page); await page.locator("#labAsk").fill("that is all"); await page.locator("#labSend").click(); await expect(page.locator(".lab-done")).toBeVisible({ timeout: 15000 }); await page.keyboard.press("Escape"); // D100: the fields show once the talk is done
     await page.locator("#labName").fill("My setup"); // a review in progress
     await expect.poll(async () => (await kept()).name).toBe("My setup");
     let m = await mid();
@@ -540,6 +550,7 @@ test.describe("the Lab", () => {
     // shall propose the new review fully before i submit it again and we shall have history at older review, and a feature like
     // to start the review all over again"
     seed(app, 1);
+    await finished(page, idOf(1)); // D100: the talk first; this test starts after it
     await openLab(page);
     await page.getByRole("button", { name: "Redo the review with Claude" }).click();
     const nw = page.locator("#labRedoNew");
@@ -594,15 +605,23 @@ test.describe("the Lab", () => {
     await page.route("**/api/lab/trades/read", async (route) => { const res = await route.fetch(), body = await res.json(); await route.fulfill({ response: res, json: Object.assign(body, { checks, moments: [{ t: entry, clock: "08:15", part: "entry", kind: "trade", text: "The rules bought" }] }) }); });
     await page.setViewportSize({ width: 1280, height: 800 }); // the page at its narrowest (340px): the facts wrap, nothing is cut
     await openLab(page);
+    // D100: the checklist shows once the talk is done (the talk leads); before that the page holds the talk only
+    await expect(page.locator('[data-part="talk"]')).toBeVisible();
+    await expect(page.locator("#labEntry")).toBeHidden();
+    await expect(page.locator("#labEntry .lab-entry-check")).toHaveCount(3); // read at Go all the same: Claude has it in the talk
+    await page.evaluate((id) => fetch("/api/lab/trades/update", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ id, changes: { dialog: [{ from: "trader", text: "the sweep" }, { from: "claude", text: "Done.", done: "I have what the script needs." }] } }) }).then((r) => r.json()), idOf(1));
+    await openLab(page);
+    await expect(page.locator("#labEntry")).toBeVisible();
     await expect(page.locator("#labEntry .lab-entry-check .nm")).toHaveText(["Direction", "Sweep", "Entry zone"]);
     await expect(page.locator("#labEntry .lab-entry-check .what")).toHaveText(checks.map((c) => c.fact));
     await expect(page.locator("#labEntry .lab-entry-check")).toHaveClass([/against/, /with/, /unread/]);
     await expect(page.locator("#labEntry .lab-entry-check .sr")).toHaveText(["Against the rule:", "With the rule:", "Not read:"]);
     await expect(page.locator("#labEntry .lab-story-note")).toContainText("1 of 3 with the trading rules");
     await expect(page.locator('#labPath [data-go="checklist"] .st')).toHaveText("1 of 3");
-    // first on the page, before what happened
-    const tops = await page.evaluate(() => ["#labEntry", "#labStory"].map((sel) => document.querySelector(sel).getBoundingClientRect().top));
+    // after the talk and what happened (D100), before the verdict
+    const tops = await page.evaluate(() => ['[data-part="talk"]', "#labEntry", '[data-part="verdict"]'].map((sel) => document.querySelector(sel).getBoundingClientRect().top));
     expect(tops[0]).toBeLessThan(tops[1]);
+    expect(tops[1]).toBeLessThan(tops[2]);
     // nothing runs out of its row at the narrowest page
     expect(await page.evaluate(() => [...document.querySelectorAll("#labEntry .lab-entry-check")].every((b) => b.scrollWidth <= b.clientWidth + 1))).toBe(true);
     // a check clicked: the replay goes to its minute, and the check is marked
@@ -637,9 +656,14 @@ test.describe("the Lab", () => {
     // one What happened (D99; 2026-10-10: "why do we have 2 what happened sections? i just want one"): the system's own line
     // of moments is Claude's input, never a second telling on the page
     await expect(page.locator("#labStory .lab-facts, #labStory .lab-moment, #labStory .lab-context")).toHaveCount(0);
+    // the talk leads (D100): before it is done the page shows the talk; what happened, the checklist, the verdict and the
+    // script wait below, hidden
+    await expect(page.locator('[data-part="talk"]')).toBeVisible();
+    await expect(page.locator(".lab-after")).toHaveText("After the talk: what happened, the checklist with what the talk found, your verdict and the script.");
+    for (const sel of ["#labStory", "#labEntry", '[data-part="verdict"]', "#labScript"]) await expect(page.locator(sel)).toBeHidden();
     await page.waitForTimeout(800);
     expect(((await trades(page)).find((t) => t.id === idOf(1)).story || []).length).toBe(0); // nothing was asked of Claude on opening
-    await expect(page.locator(".lab-path button .nm")).toHaveText(["Checklist", "Talk", "Story", "Verdict", "Script"]);
+    await expect(page.locator(".lab-path button .nm")).toHaveText(["Talk", "Story", "Checklist", "Verdict", "Script"]); // the talk first (D100)
     await expect(page.locator('.lab-path [data-go="story"] .st')).toHaveText("not yet");
     // the talk can start with Claude: one click, no words needed first
     await talk(page);
@@ -649,11 +673,16 @@ test.describe("the Lab", () => {
     await expect(page.locator("#labStart")).toHaveCount(0);
     // the talk is done: Claude writes what happened, then proposes the verdict with the setup's name (2026-10-08: "the verdict
     // and eventually the setup, the story has to align ... so we have all the rest almost prefilled")
-    await page.locator("#labAsk").fill("that is all");
+    await page.locator("#labAsk").fill("that is all, flag it");
     await page.locator("#labSend").click();
     await expect(page.locator(".lab-done")).toBeVisible({ timeout: 15000 });
     await page.keyboard.press("Escape");
     await expect(page.locator("#labStory .lab-told .what")).toHaveText(["The Asia low was taken and price turned up", "The rules bought after the 15m turned"], { timeout: 20000 });
+    // the talk is done: the rest of the review shows, and what the talk found the system missed stands under the checklist
+    for (const sel of ["#labStory", "#labEntry", '[data-part="verdict"]', "#labScript"]) await expect(page.locator(sel)).toBeVisible();
+    await expect(page.locator("#labEntry .lab-found .lab-moment .what")).toHaveText(["The checklist read the 5m swing where this setup trades the 5m internal"]);
+    await expect(page.locator("#labEntry .lab-found .lab-moment .clock")).toHaveText(["05:00"]);
+    await expect(page.locator(".lab-after")).toHaveCount(0);
     await expect(page.locator(".lab-quick-group").first()).toBeVisible({ timeout: 20000 });
     await expect(page.locator("#labStory .lab-told-foot .k")).toHaveText("Told by Claude after your talk. See a line otherwise? Discuss it.");
     await expect(page.locator('.lab-path [data-go="story"] .st')).toHaveText("2 lines");
@@ -700,6 +729,7 @@ test.describe("the Lab", () => {
 
   test("a losing trade asks what went wrong first and what was still right", async ({ page, app }) => {
     seed(app, 2);
+    await finished(page, idOf(2)); // D100: the talk first
     await openLab(page, "/" + encodeURIComponent(idOf(2)));
     await propose(page);
     await expect(page.locator(".lab-quick-h")).toHaveText(["What went wrong", "What was still right"]);
@@ -710,6 +740,7 @@ test.describe("the Lab", () => {
     // the system reproduce the trade ... how can the setup have different bias but still valid and when it isn't valid ...
     // how important each one has over the script of the setup" (D69)
     seed(app, 1);
+    await finished(page, idOf(1)); // D100: the talk first; this test starts after it
     await openLab(page);
     const script = () => page.evaluate(() => fetch("/api/lab/ground").then((r) => r.json()).then((d) => d.ground.map((g) => `${g.kind}|${g.must ? "must" : "nice"}|${g.text}`)));
     // no name yet: the script waits for it
@@ -775,6 +806,7 @@ test.describe("the Lab", () => {
     // trader's SOL review ran to 37 messages: Claude offered the same script line in five wordings, one per answer, and never
     // said it was done (D72)
     seed(app, 1);
+    await finished(page, idOf(1)); // D100: the talk first; this test starts after it
     await openLab(page);
     await page.locator("#labName").fill("London Asia sweep");
     await expect.poll(async () => (await trades(page))[0].name).toBe("London Asia sweep");
@@ -836,9 +868,11 @@ test.describe("the Lab", () => {
     // 2026-10-06: "make sure collapsible and sidebar closable, improve the ux of the application, things has to be fun and
     // easy to use"
     seed(app, 2);
+    await finished(page, idOf(2)); // D100: the talk first
+    await finished(page, idOf(1)); // D100: the talk first; this test starts after it
     await openLab(page);
     // the path: the four parts of a review in their order, each one click away, each saying where it stands
-    await expect(page.locator(".lab-path button .nm")).toHaveText(["Checklist", "Talk", "Story", "Verdict", "Script"]); // the checklist first (D83), the talk before the story (D84)
+    await expect(page.locator(".lab-path button .nm")).toHaveText(["Talk", "Story", "Checklist", "Verdict", "Script"]); // the talk first (D100), the story before the checklist
     // 9.60: the path is one row of five steps, and Redo with Claude stands in the title row, not as a block above it
     const tops = await page.locator(".lab-path button").evaluateAll((els) => els.map((e) => Math.round(e.getBoundingClientRect().top)));
     expect(new Set(tops).size).toBe(1);
@@ -846,7 +880,7 @@ test.describe("the Lab", () => {
     expect(redo.y).toBeGreaterThanOrEqual(head.y - 1);
     expect(redo.y + redo.height).toBeLessThanOrEqual(head.y + head.height + 1);
     expect(await page.evaluate(() => [...document.querySelectorAll(".lab-path *")].filter((e) => e.scrollWidth > e.clientWidth + 1).map((e) => e.textContent))).toEqual([]); // no word of it is cut off
-    await expect(page.locator('.lab-path button[data-done="true"]')).toHaveCount(0);
+    await expect(page.locator('.lab-path button[data-done="true"]')).toHaveCount(1); // the talk (seeded done, D100)
     await page.locator('[data-grade="A"]').click();
     await page.locator("#labName").fill("London Asia sweep");
     await expect(page.locator('.lab-path button[data-go="verdict"]')).toHaveAttribute("data-done", "true"); // graded and named
@@ -1003,6 +1037,7 @@ test.describe("the Lab", () => {
     // 2026-10-06: "the verdict section has to be claude generated and i choose them, i don't want static ones, and since claude
     // has an global overview it will be better, cause will help us with the review of the current setup and future ones"
     seed(app, 2);
+    await finished(page, idOf(1)); // D100: the talk first; this test starts after it
     // another trade already carries an answer of the trader's: it is offered here too, so one label means one thing everywhere
     await page.goto("/review?asof=" + ASOF); await ready(page);
     await page.evaluate(async (id) => { await fetch("/api/lab/trades/update", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ id, changes: { tags: ["Stop beyond the swing"] } }) }); }, idOf(2));
@@ -1061,7 +1096,7 @@ test.describe("the Lab", () => {
 
   test("the trader's own trade has no lessons (its position is the trade), and the quick answers have what was right and what was wrong", async ({ page, app }) => {
     // 2026-10-05: "why the Quick answers are all related to losses? and if it's a manual trade why do i need lesson section?"
-    const at = AT - 8 * 3600000, mine = { id: "mine|1|1", source: "mine", name: "", coin: "ALGO", tf: "15m", side: 1, entryTime: at, entry: 0.0968, stop: 0.0955, target: 0.099, grade: null, tags: [], dialog: [], submitted: false, submittedAt: null, entryChart: null, drawings: [], rules: null, createdAt: at, updatedAt: at, deletedAt: null };
+    const at = AT - 8 * 3600000, mine = { id: "mine|1|1", source: "mine", name: "", coin: "ALGO", tf: "15m", side: 1, entryTime: at, entry: 0.0968, stop: 0.0955, target: 0.099, grade: null, tags: [], dialog: [{ id: "a", from: "trader", text: "the sweep" }, { id: "b", from: "claude", text: "Done.", done: "I have what the script needs." }], submitted: false, submittedAt: null, entryChart: null, drawings: [], rules: null, createdAt: at, updatedAt: at, deletedAt: null };
     fs.mkdirSync(path.join(app.dir, "lab"), { recursive: true });
     fs.writeFileSync(path.join(app.dir, "lab", "trades.json"), JSON.stringify([mine]));
     await openLab(page);
@@ -1115,6 +1150,7 @@ test.describe("the Lab", () => {
 
   test("the read, names from Claude, why the grade, lock and the result, delete forever", async ({ page, app }) => {
     seed(app, 1);
+    await finished(page, idOf(1)); // D100: the talk first; this test starts after it
     await openLab(page);
     const id = idOf(1), saved = async () => (await trades(page)).find((t) => t.id === id);
     // the read: what the entry, the stop and the target sit at (once the chart at the entry is stored)
@@ -1172,6 +1208,7 @@ test.describe("the Lab", () => {
   test("the review by keyboard: grade, next and previous, play, back to the entry, the fields; never while typing", async ({ page, app }) => {
     // 2026-10-05: "an easier approach": 1 2 3 grade, j k walk the trades, Space plays, e goes back to the entry, n w m the fields
     seed(app, 3);
+    await finished(page, idOf(1)); // D100: the talk first; this test starts after it
     await openLab(page);
     const id = idOf(1), saved = async (k = id) => (await trades(page)).find((t) => t.id === k);
     await page.locator("#labDetail h3").click(); // the page has the focus, no field
@@ -1242,6 +1279,8 @@ test.describe("the Lab", () => {
     // 2026-10-05: "Name and why setups inputs should be bigger inputs that adjust their height to the content so it's fully
     // visible. also the claude suggestions should be dismissable so i don't have them forever there"
     seed(app, 2);
+    await finished(page, idOf(2)); // D100: the talk first
+    await finished(page, idOf(1)); // D100: the talk first; this test starts after it
     await page.setViewportSize({ width: 1600, height: 900 });
     await openLab(page);
     const id = idOf(1), saved = async (k = id) => (await trades(page)).find((t) => t.id === k);
@@ -1399,6 +1438,7 @@ test.describe("the Lab", () => {
     // 2026-10-05: "i want a better layout, the content of the sidebar, the way inputs should match and buttons, and toolbar is
     // adjusted with the content of the page and have better name than playbook"
     seed(app, 2);
+    await finished(page, idOf(1)); // D100: the talk first; this test starts after it
     await page.setViewportSize({ width: 1600, height: 900 });
     await openLab(page);
     await expect(page.getByRole("tab", { name: "Review" })).toHaveAttribute("aria-selected", "true");

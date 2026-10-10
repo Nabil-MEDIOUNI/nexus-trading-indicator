@@ -537,6 +537,77 @@ def _reviewed(t):
     return bool(t.get("grade") or (t.get("name") or "").strip() or t.get("dialog"))
 
 
+def family(name):
+    """The family of a setup's name: what stands before " / " (D100: "Asia High Touch, 5min CHoCH 0.5 / 15m trigger" is a
+    variant of "Asia High Touch, 5min CHoCH 0.5"). A name without a variant is its own family."""
+    return (name or "").strip().lower().split(" / ")[0].strip()
+
+
+def record_text(trade, others):
+    """The record of this trade's setup family across the trader's other reviewed trades (D100): how many, won and lost, the
+    average R, and the steps most often broken, so Claude judges this trade against what the setup has done, not alone."""
+    fam = family(trade.get("name"))
+    if not fam:
+        return "THE SETUP'S RECORD: (the trade has no name yet, so no record)"
+    mine = [
+        t
+        for t in others or []
+        if (_reviewed(t) or (t.get("result") or {}).get("exit") in ("target", "stop"))
+        and not t.get("deletedAt")
+        and family(t.get("name")) == fam
+    ]
+    rs = []
+    for t in mine:
+        res = t.get("result") or ((t.get("rules") or {}).get("outcome")) or {}
+        if res.get("exit") in ("target", "stop") and isinstance(
+            res.get("R"), (int, float)
+        ):
+            rs.append(float(res["R"]))
+    broken = {}
+    for t in mine:
+        checks = next(
+            (
+                m["checks"]
+                for m in reversed(t.get("dialog") or [])
+                if m.get("from") == "claude" and m.get("checks")
+            ),
+            [],
+        )
+        for c in checks:
+            if c.get("ok") == "no":
+                broken[c["rule"]] = broken.get(c["rule"], 0) + 1
+    if not mine:
+        return (
+            f'THE SETUP\'S RECORD ("{fam}"): no other reviewed trade of this family yet'
+        )
+    won, lost = sum(1 for r in rs if r > 0), sum(1 for r in rs if r < 0)
+    avg = f", {sum(rs) / len(rs):+.2f}R a trade" if rs else ""
+    worst = sorted(broken.items(), key=lambda x: -x[1])[:4]
+    return (
+        f'THE SETUP\'S RECORD ("{fam}", this trade apart): {len(mine)} reviewed trade{"s" if len(mine) != 1 else ""}, '
+        f"{won} won, {lost} lost{avg}"
+        + (", {} still open".format(len(mine) - len(rs)) if len(mine) - len(rs) else "")
+        + (
+            ". Steps broken there: " + "; ".join(f"{r} ({n})" for r, n in worst)
+            if worst
+            else ". No step broken there"
+        )
+        + "."
+    )
+
+
+def notes_text(notes):
+    """The open system notes for the prompt (D100): what the system is already known to miss, so Claude flags each thing once."""
+    return (
+        "\n".join(
+            f"- {n.get('clock') or ''} {n.get('text')}".strip()
+            for n in notes or []
+            if n.get("text")
+        )
+        or "(none)"
+    )
+
+
 def others_text(trade, others):
     """The trader's other reviewed trades for the prompt, the most alike first (the same setup's name, then side, coin and
     timeframe), each with what its review taught: the grade and the why, the result, the quick answers, what was settled there
@@ -547,20 +618,29 @@ def others_text(trade, others):
     low = lambda x: (x or "").strip().lower()  # noqa: E731
 
     def alike(t):
+        same = bool(low(t.get("name"))) and low(t.get("name")) == low(trade.get("name"))
         return (
-            4
+            4 * same
+            + 2
             * (
-                bool(low(t.get("name")))
-                and low(t.get("name")) == low(trade.get("name"))
+                not same
+                and bool(family(t.get("name")))
+                and family(t.get("name")) == family(trade.get("name"))
             )
             + (t.get("side") == trade.get("side"))
             + (t.get("coin") == trade.get("coin"))
             + (t.get("tf") == trade.get("tf"))
         )
 
+    # a trade with a result counts even before its review (D100: the trader's record is the trader's record)
+    has_result = lambda t: (t.get("result") or {}).get("exit") in ("target", "stop")  # noqa: E731
     rows = []
     for t in sorted(
-        (t for t in others or [] if _reviewed(t) and not t.get("deletedAt")),
+        (
+            t
+            for t in others or []
+            if (_reviewed(t) or has_result(t)) and not t.get("deletedAt")
+        ),
         key=lambda t: (-alike(t), -(t.get("entryTime") or 0)),
     )[:12]:
         res = t.get("result") or ((t.get("rules") or {}).get("outcome")) or {}
@@ -586,7 +666,7 @@ def others_text(trade, others):
                 if (t.get("name") or "").strip()
                 else "no name yet"
             )
-            + f", graded {t.get('grade') or 'not yet'}, {how}."
+            + f", graded {t.get('grade') or 'not yet'}, {how}{'' if _reviewed(t) else ', not reviewed yet'}."
         ]
         if (t.get("gradeWhy") or "").strip():
             bits.append(f"Why: {t['gradeWhy'].strip()[:300]}")
@@ -635,6 +715,7 @@ def picture_text(
     story_=None,
     chart_now=None,
     checks=None,
+    notes=None,
 ):
     """Everything Claude is given about a trade, the same for every button that asks it (the talk, the names, the why, the
     draft of the script, the phrasing; D72): the trade, what the two agreed and the setup's script, the other reviewed trades,
@@ -668,10 +749,17 @@ def picture_text(
 THE TRADE
 {dump(_head(trade))}
 
-THE TRADER'S OTHER REVIEWED TRADES (the most alike first; what was settled for the same setup's name holds for this trade too)
+{record_text(trade, others)}
+
+THE TRADER'S OTHER REVIEWED TRADES (the most alike first: the same name, then the same family; what was settled for the same
+setup's name holds for this trade too)
 {others_text(trade, others)}
 
 {checklist_text(checks) or "THE ENTRY CHECKLIST: (not worked out: no candles)"}
+
+KNOWN SYSTEM NOTES (what the system's own reading is already known to miss or read wrong, open until a fix with a test closes
+it; never flag one of these again)
+{notes_text(notes)}
 
 WHAT HAPPENED, AS THE TRADER SEES IT LISTED BESIDE THE CHART (a line of moments they click to move the replay, each read from
 the market map and the candles and only from when it was known; speak of these moments by their clock times, and tell the
@@ -772,10 +860,11 @@ def story_prompt(
     others=None,
     story_=None,
     checks=None,
+    picture=None,
 ):
     """The prompt for what happened, told by Claude (D77): from the system's observations and the candles themselves, a few
     lines the trader reads first, each at its exact moment."""
-    return f"""You and a day trader review trades in the Nexus Cockpit. WRITE WHAT HAPPENED on this trade: the story a good
+    return f"""{_eyes(picture)}You and a day trader review trades in the Nexus Cockpit. WRITE WHAT HAPPENED on this trade: the story a good
 trader would tell at the chart, from what led in to how it ended. The trader reads it first and clicks a line to see that
 moment, so every line must be true of the candles below and stand at the right minute.
 
@@ -895,10 +984,11 @@ def redo_prompt(
     others=None,
     story_=None,
     checks=None,
+    picture=None,
 ):
     """The prompt for Claude's whole new review of a trade (D88): one answer with what happened, the verdict, the setup's script
     lines and what the system's own reading missed, from everything there is about the trade."""
-    return f"""You and a day trader review trades in the Nexus Cockpit to define the trader's setups. REDO THIS REVIEW, WHOLE and
+    return f"""{_eyes(picture)}You and a day trader review trades in the Nexus Cockpit to define the trader's setups. REDO THIS REVIEW, WHOLE and
 clean, with everything below: the whole conversation (what the trader saw and why they took it, what you two settled; where the
 trader corrected you or the system, they are right), the entry checklist and every fact of the line with its minute, the
 candles, the chart at the entry with every indicator, the outcome, the trader's other trades and their scripts, and the review
@@ -995,10 +1085,11 @@ def verdict_prompt(
     others=None,
     story_=None,
     checks=None,
+    picture=None,
 ):
     """The prompt for the verdict Claude proposes (D76): the short answers the trader picks from, and the grade it would give,
     from the whole review of this trade and the trader's other trades."""
-    return f"""You and a day trader review trades in the Nexus Cockpit to define the trader's setups. PROPOSE THE VERDICT on this
+    return f"""{_eyes(picture)}You and a day trader review trades in the Nexus Cockpit to define the trader's setups. PROPOSE THE VERDICT on this
 trade, for the trader to pick from. You know the whole review and the trader's other trades (below): judge this trade by the
 trader's own standards as they show there, not by yours, and judge the process before the result (a loss with the rules kept
 is a good trade; a win that broke the setup's script is not).
@@ -1097,8 +1188,23 @@ where it belongs, and you see where it stands in THE CHART NOW. A moved drawing 
 words what you now read differently.
 
 THE SCRIPT IS THE GOAL. This review ends in the setup's script: what a program needs to find such a trade by itself. It needs
-eight things: the level and how it is taken; the trigger; the entry; the stop; the target; the time window; what cancels the
-order before it fills; which higher timeframe states still count.
+nine things: the level and how it is taken; the trigger; the entry; the stop; the target; the time window; what cancels the
+order before it fills; which higher timeframe states still count; and the trader before the entry (which trade of the day it
+was, the day's R before it, how long since the last loss, the risk planned, whether anything was chased or forced). THE ENTRY
+CHECKLIST's line The day holds the facts of the ninth: ask only what it does not say, once, near the end, in the trader's words.
+- Judge the stop and the target after the fact, once, as what to try and never as blame: the stop by the room the worst point
+  used of the 1R and by where the idea died (the sweep, the level, the leg); the target by what price did after the exit (the
+  next hour's R your way is in the facts). A stop or a target that sits in noise or leaves R on the table is a DO: try.
+- YOUR EYES ARE THE SYSTEM'S TEST. When the entry checklist, the line of moments, a fact below or an indicator on the chart
+  differs from the candles or from what the trader says they see, say it in your answer in a few words (the trader is right
+  about what they see, the candles are right about what happened) and add a line, one for each thing:
+SYSTEM: <Berlin HH:MM> | <what the system read wrong or missed at that minute, one sentence naming the check or the moment>
+  Only what is really wrong or missing and that this trader trades on, never a matter of opinion, never one already in KNOWN
+  SYSTEM NOTES below. Check a flag against the numbers first (THE ENTRY READ, THE CANDLES, the levels in AROUND THE TRADE):
+  the picture alone is never enough for a flag. These go to the ones who fix the system; never ask the trader to.
+- A setup's name may carry a variant after " / " (the family before it: "Asia High Touch, 5min CHoCH 0.5 / 15m trigger").
+  When this trade follows the family's script but for one step, offer the name as Family / Variant, never a new family. The
+  family's record (above the other trades) says what it won and lost and which steps were broken: use it when you judge.
 - Read THE CONVERSATION and the questions you already asked first. Never ask again what was answered, in any wording. When a
   newer answer changes an older one, the newer one holds: say so in a few words, do not ask.
 - What was settled for this setup's name on another trade (above) holds here: do not ask it again. Ask only where this trade
@@ -1108,7 +1214,7 @@ order before it fills; which higher timeframe states still count.
 - When the trader tells you to finish the talk, finish it in this answer: no question. For each point still open, write your
   best assumption from this chart and this conversation as a SETTLED line that begins with "Assumed:", so the trader can
   correct it in the script; then DONE, and no OPEN line.
-- When none of the eight is open, stop asking. Say in one sentence that you have what the script needs and what to do next
+- When none of the nine is open, stop asking. Say in one sentence that you have what the script needs and what to do next
   (take the settled lines into the script, grade the trade). No question then, and no REPLY line.
 After the answer, on lines of their own, your running list. The WHOLE list every time: everything this review has settled so
 far, each point once, in the order it happens on the chart, in its final wording, merged with your list from before (above).
@@ -1117,7 +1223,7 @@ SETTLED: must | <a step the setup must have>
 SETTLED: nice | <a step that makes it better but that it can do without>
 SETTLED: valid | <a case where the setup still counts, for example another bias on a higher timeframe>
 SETTLED: invalid | <what makes it not this setup, or cancels the order>
-OPEN: <one of the eight that is still open, in three to six words>      one line each; none when nothing is open
+OPEN: <one of the nine that is still open, in three to six words>      one line each; none when nothing is open
 DONE: <one sentence: what the script now holds>      only when nothing is open
 When you are done, offer what this trade teaches for every later trade (a mistake too) as DO: remember, at most two.
 If this setup has a script (below), check this trade against each of its steps, one line each, nothing else on the line,
@@ -1235,6 +1341,18 @@ def parse_script(text, entry_ms):
     return {"steps": steps[:10], "valid": valid[:6], "invalid": invalid[:6], "ask": ask}
 
 
+def _eyes(picture):
+    """The chart as the trader last saw it, for the prompts that get the picture (D100: the story, the verdict and the redo too)."""
+    return (
+        f"""THE CHART AS THE TRADER LAST SAW IT is the picture {picture} in this folder: look at it with the Read tool before you
+answer. The candles, the Nexus session boxes and levels, the trader's own lines and the position are there as the trader sees them.
+
+"""
+        if picture
+        else ""
+    )
+
+
 def moments_text(line):
     """The page's line of moments as plain lines for the prompt."""
     return "\n".join(f"{m['clock']}  {m['text']}" for m in line or []) or "(no candles)"
@@ -1251,6 +1369,8 @@ def prompt(
     line=None,
     others=None,
     checks=None,
+    candles=None,
+    notes=None,
 ):
     """The prompt for one answer (D63). around: lab_eyes.surroundings, the sessions, the names of every level, each timeframe
     and how the trade went, in Berlin time. picture: the file name of the chart as the trader sees it now, which Claude looks
@@ -1277,7 +1397,11 @@ Take your time: read everything below before you answer.
 
 {eyes}
 
-{picture_text(trade, around, line, ground, others, story_, chart_now, checks)}
+{picture_text(trade, around, line, ground, others, story_, chart_now, checks, notes=notes)}
+
+THE CANDLES (Berlin time, the open time of each candle, then open high low close volume; the trade's timeframe, then every
+minute around the entry. Read a time off them before you say it.)
+{candles or "(no candles)"}
 
 HOW THE RULES' SETUPS ARE FOUND (for a setup the rules found; the trader's own trades follow the trader's rules above)
 {RULES}
@@ -1326,6 +1450,8 @@ def parse_reply(text, entry_ms):
                 still.append(line.split(":", 1)[1].strip(" .*")[:120])
         elif low.startswith("done:"):
             done = line.split(":", 1)[1].strip()[:300]
+        elif low.startswith("system:"):
+            pass  # read whole below (parse_system), kept off the words
         elif low.startswith("check:"):
             parts = [x.strip() for x in line.split(":", 1)[1].split("|")]
             if (
@@ -1417,6 +1543,8 @@ def parse_reply(text, entry_ms):
         "settled": settled[:30],
         "open": still[:8],
         "done": done,
+        # what the system's own reading missed, as Claude saw it in this answer (D100)
+        "system": parse_system(text, entry_ms),
     }
 
 

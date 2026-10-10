@@ -350,6 +350,12 @@ def _check_dialog(dialog):
                     if isinstance(m.get("done"), str) and m["done"]
                     else {}
                 ),
+                # what the system's own reading missed, as Claude flagged it in this answer (D100)
+                **(
+                    {"system": _plain(m["system"], 8)}
+                    if isinstance(m.get("system"), list) and m["system"]
+                    else {}
+                ),
             }
         )
     return out
@@ -372,6 +378,7 @@ EDITABLE = (
     "tf",
     "positionOff",
     "ready",
+    "settledHidden",
 )
 
 
@@ -768,6 +775,13 @@ def restart(lab_dir, trade_id):
         return t
 
     return _change(lab_dir, trade_id, fn, "the review started over")
+
+
+def system_notes(lab_dir, status="open"):
+    """The system notes as kept (D88, D100): the open ones by default, newest last."""
+    items = _read_json(os.path.join(lab_dir, "system-notes.json"), [])
+    items = items if isinstance(items, list) else []
+    return [n for n in items if not status or n.get("status") == status]
 
 
 def add_system_notes(lab_dir, trade_id, notes):

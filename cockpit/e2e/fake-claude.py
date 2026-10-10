@@ -83,6 +83,10 @@ print("CHECK: no | Stop beyond the sweep")
 print("Quick answers: clean sweep; 1H with the trade")
 print("SETTLED: must | The level is taken in London")
 print("SETTLED: invalid | Price trades beyond the sweep before the fill")
+if "flag it" in prompt:  # D100: the talk flags what the system missed
+    print(
+        "SYSTEM: 05:00 | The checklist read the 5m swing where this setup trades the 5m internal"
+    )
 if "that is all" in prompt or "Finish the talk now" in prompt:
     print("DONE: I have what the script needs.")
 else:
