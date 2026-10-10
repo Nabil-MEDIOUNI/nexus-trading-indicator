@@ -443,17 +443,20 @@ const LabView = (function () {
       + part("system", "What the system missed", sys, false)
       + '<div class="lab-btns"><button type="button" class="btn primary" data-redo-use="all">Use all</button><button type="button" class="btn ghost" id="labRedoDismiss">Dismiss</button></div>')}</section>`;
   }
-  const WHY_SAY = { submitted: "submitted", "started over": "before starting over", "before Claude's new review was used": "before Claude's new review" };
+  const WHY_SAY = { submitted: "Kept when you submitted it", "started over": "Kept before you started the review over", "before Claude's new review was used": "Kept before Claude's new review was used" };
+  const stamp = new Intl.DateTimeFormat("en-GB", { timeZone: "Europe/Berlin", weekday: "short", day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" }); // "Sat 10 Oct, 19:51"
+  const gradeBadge = (g) => (g ? `<span class="lab-grade g-${g === "A+" ? "ap" : g === "A" ? "a" : "skip"}">${esc(g)}</span>` : "");
   function historyHtml(t) {
     const vs = [...(t.versions || [])].reverse();
-    const row = (v) => { const rv = v.review || {}; return `<li><button type="button" class="lab-ver" data-version="${v.n}"><span class="n">Version ${v.n}</span><span class="k">${esc(when(v.at))}, ${esc(WHY_SAY[v.why] || v.why)}</span><span class="g">${esc([rv.grade, rv.name].filter(Boolean).join(", ") || "not graded")}</span></button></li>`; };
+    // a version as a card: which one and when, the grade as a badge with the setup's name, and why it was kept
+    const row = (v) => { const rv = v.review || {}; return `<li><button type="button" class="lab-ver" data-version="${v.n}" aria-label="Open version ${v.n}"><span class="n">Version ${v.n}</span><span class="t">${esc(stamp.format(new Date(v.at)))}</span><span class="g">${gradeBadge(rv.grade)}${rv.name ? `<span class="nm">${esc(rv.name)}</span>` : rv.grade ? "" : '<span class="nm k">Not graded</span>'}</span><span class="k">${esc(WHY_SAY[v.why] || v.why)}</span></button></li>`; };
     return `<section class="lab-sec lab-hist-sec" data-part="history">${sec("history", "History", (vs.length ? `<ol class="lab-vers">${vs.map(row).join("")}</ol>` : '<p class="k">Each review is kept here when you submit it, start over, or use Claude\'s new review.</p>')
       + '<p class="lab-told-foot"><span class="k">The talk, what happened and the verdict start empty; the position stays.</span><button type="button" class="lab-link" id="labRestart">Start the review over</button></p>')}</section>`;
   }
   function openVersion(t, n) {
     const v = (t.versions || []).find((x) => x.n === n); if (!v) return;
     const rv = v.review || {}, talk = rv.dialog || [];
-    $("labVersionTitle").textContent = `Version ${v.n}, ${when(v.at)}, ${WHY_SAY[v.why] || v.why}`;
+    $("labVersionTitle").textContent = `Version ${v.n}, ${when(v.at)}. ${WHY_SAY[v.why] || v.why}.`;
     $("labVersionBody").innerHTML = `${(rv.story || []).length ? `<h5>What happened</h5>${lineList(rv.story)}` : ""}`
       + `<h5>Verdict</h5>${verdictView({ right: rv.tags || [], grade: rv.grade, why: rv.gradeWhy }, rv.name) || '<p class="k">Not graded.</p>'}`
       + ((v.script || []).length ? `<h5>Script</h5>${scriptView({ steps: v.script.filter((x) => x.kind === "step"), valid: v.script.filter((x) => x.kind === "valid").map((x) => x.text), invalid: v.script.filter((x) => x.kind === "invalid").map((x) => x.text) })}` : "")

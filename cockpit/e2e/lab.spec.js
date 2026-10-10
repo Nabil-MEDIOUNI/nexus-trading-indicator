@@ -576,6 +576,13 @@ test.describe("the Lab", () => {
     await page.locator("#labSubmit").click();
     await expect(page.locator(".lab-ver .n")).toHaveText(["Version 2", "Version 1"]);
     await expect(page.locator(".lab-ver .k").first()).toContainText("submitted");
+    // a version reads as a card: its time beside the version, the grade as a badge with the name, why it was kept below
+    await expect(page.locator(".lab-ver .t").first()).toHaveText(/^[A-Z][a-z]{2} \d{1,2} [A-Z][a-z]{2}, \d{2}:\d{2}$/);
+    await expect(page.locator('.lab-ver[data-version="2"] .lab-grade')).toHaveText("A+");
+    await expect(page.locator('.lab-ver[data-version="2"] .nm')).toHaveText("London Asia low sweep");
+    await expect(page.locator('.lab-ver[data-version="1"] .nm')).toHaveText("Not graded"); // kept before the redo's verdict was used
+    const card = await page.locator(".lab-ver").first().evaluate((el) => { const r = (s) => el.querySelector(s).getBoundingClientRect(); return { sameLine: Math.abs(r(".n").top - r(".t").top) < 4, badgeBelow: r(".g").top > r(".n").bottom - 1, whyLast: r(".k").top >= r(".g").bottom - 1, timeRight: r(".t").right <= el.getBoundingClientRect().right }; });
+    expect(card).toEqual({ sameLine: true, badgeBelow: true, whyLast: true, timeRight: true });
     await page.locator('.lab-ver[data-version="2"]').click();
     await expect(page.locator("#labVersion")).toBeVisible();
     await expect(page.locator("#labVersionBody")).toContainText("London took the Asia low and closed back above it");
