@@ -18,6 +18,56 @@ const at = (page, t, p) => page.evaluate(([t, p]) => { const c = ChartView.chart
 const bar = (page, i) => page.evaluate((i) => { const b = ChartView.chart.bars; return b[i < 0 ? b.length + i : i]; }, i);
 
 test.describe("the chart", () => {
+  test("the watchlist: the 15 coins in Majors and Rest with Kraken's ticker, a click and the keys open a coin, it sorts, resizes, folds and remembers", async ({ page, socket }) => {
+    // D91: TradingView's right panel
+    await openChart(page);
+    await page.waitForFunction(() => ChartView.chart.state.ready === "ALGO|15m");
+    const rows = page.locator("#wlTable tbody tr:not(.wl-sec)");
+    await expect(rows).toHaveCount(15);
+    await expect(page.locator("#wlTable .wl-sec")).toHaveText(["Majors", "Rest"]);
+    await expect(page.locator('#wlTable tr[aria-current="true"]')).toHaveAttribute("data-coin", "ALGO");
+    // the ticker fills the row: last, 24h change (its colour says the direction), 24h volume in dollars
+    await expect.poll(() => socket.subscriptions.filter((s) => s.channel === "ticker").length).toBeGreaterThanOrEqual(15);
+    socket.emit({ channel: "ticker", type: "update", data: [{ symbol: "BTC/USD", last: 82741.7, change_pct: -1.25, volume: 1234.5, vwap: 82000 }] });
+    const btc = page.locator('#wlTable tr[data-coin="BTC"]');
+    await expect(btc.locator('[data-k="last"]')).toHaveText("82,741.7");
+    await expect(btc.locator('[data-k="change"]')).toHaveText("-1.25%");
+    await expect(btc.locator('[data-k="change"]')).toHaveClass(/down/);
+    await expect(btc.locator('[data-k="volume"]')).toHaveText("$101.2M");
+    // a click opens the coin on the chart; Down opens the next
+    await btc.locator(".wl-coin").click();
+    await expect(page.locator("#cvCoin")).toHaveValue("BTC"); // the coin switched (the test Kraken has candles of ALGO only)
+    await expect(page.locator('#wlTable tr[aria-current="true"]')).toHaveAttribute("data-coin", "BTC");
+    await page.keyboard.press("ArrowDown");
+    await expect(page.locator("#cvCoin")).toHaveValue("ETH");
+    // a header sorts: by the 24h change, the biggest first
+    socket.emit({ channel: "ticker", type: "update", data: [{ symbol: "ETH/USD", last: 3000, change_pct: 4.5, volume: 10, vwap: 3000 }] });
+    await page.locator('#wlTable [data-sort="change"]').click();
+    await expect(page.locator("#wlTable thead th").nth(2)).toHaveAttribute("aria-sort", "descending");
+    await expect(page.locator("#wlTable tbody").first().locator("tr:not(.wl-sec)").first()).toHaveAttribute("data-coin", "ETH");
+    await page.locator('#wlTable tr[data-coin="ALGO"] .wl-coin').click(); // back to the coin the test Kraken has
+    // the width: dragged (left widens), kept between 220 and 480, double click resets; Alt+B folds; all of it remembered
+    const w = () => page.locator("#cvSide").evaluate((el) => Math.round(el.getBoundingClientRect().width));
+    expect(await w()).toBe(300);
+    const g = await page.locator("#wlGrip").boundingBox();
+    await page.mouse.move(g.x + 2, g.y + 100); await page.mouse.down(); await page.mouse.move(g.x - 98, g.y + 100, { steps: 5 }); await page.mouse.up();
+    expect(await w()).toBe(400);
+    await page.mouse.move(g.x - 98, g.y + 100); await page.mouse.down(); await page.mouse.move(g.x - 600, g.y + 100, { steps: 5 }); await page.mouse.up();
+    expect(await w()).toBe(480);
+    await page.locator("#wlGrip").dblclick();
+    expect(await w()).toBe(300);
+    await page.keyboard.press("Alt+b");
+    await expect(page.locator("#wlFold")).toHaveAttribute("aria-expanded", "false");
+    expect(await w()).toBe(40);
+    await page.reload();
+    await page.waitForFunction(() => typeof ChartView !== "undefined" && ChartView.chart && ChartView.chart.bars.length > 50);
+    await expect(page.locator("#wlFold")).toHaveAttribute("aria-expanded", "false");
+    await page.locator("#wlFold").click();
+    expect(await w()).toBe(300);
+    // the chart keeps its room: nothing scrolls sideways
+    expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
+  });
+
   test("opens on the chart with the coin list, the timeframes and the remembered choice", async ({ page }) => {
     await openChart(page);
     await expect(page.getByRole("tab", { name: "Chart" })).toHaveAttribute("aria-selected", "true");

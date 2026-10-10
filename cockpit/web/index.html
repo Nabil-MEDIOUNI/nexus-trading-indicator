@@ -96,6 +96,11 @@
     <div class="wrap">
     <section id="chartTab" role="tabpanel" aria-labelledby="tabChartBtn">
       <h2 class="sr">Chart</h2>
+      <aside class="cv-side" id="cvSide" aria-labelledby="wlTitle">
+        <div class="wl-grip" id="wlGrip" role="separator" aria-orientation="vertical" aria-label="Watchlist width" aria-valuemin="220" aria-valuemax="480" aria-valuenow="300" tabindex="0" title="Drag to resize, double click to reset"></div>
+        <div class="wl-head"><h3 id="wlTitle">Watchlist</h3><button type="button" class="icon-btn wl-fold" id="wlFold" aria-expanded="true" aria-controls="wlScroll" aria-label="Fold the watchlist (Alt+B)" aria-keyshortcuts="Alt+B"><svg class="ic sm" aria-hidden="true" focusable="false"><use href="#i-down"/></svg></button></div>
+        <div class="wl-scroll" id="wlScroll"><table class="wl-table" id="wlTable" aria-label="The coins, their last price, 24h change and 24h volume"></table></div>
+      </aside>
       <div class="cv-root" id="cvRoot">
       <div class="cv-bar chart-bar">
         <label class="sr" for="cvCoin">Coin</label>
@@ -637,6 +642,7 @@
   <script src="/draw-tools.js"></script>
   <script src="/chart-view.js"></script>
 <script src="/lab-view.js"></script>
+  <script src="/watchlist.js"></script>
   <script src="/settings-view.js"></script>
   <script src="/main.js"></script>
   <!-- scripts:end -->

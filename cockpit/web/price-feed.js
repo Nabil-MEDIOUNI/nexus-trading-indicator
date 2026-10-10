@@ -12,7 +12,8 @@ const KrakenFeed = (function () {
   const TF_OF = Object.fromEntries(Object.entries(INTERVAL).map(([k, v]) => [v, k]));
   const POLL_MS = 5000, POLL_AFTER_FAILS = 3;
 
-  // handlers: { onCandle(coin, tf, candle, type), onPrice(coin, price), onState(state), onResume(chart), poll(chart) }
+  // handlers: { onCandle(coin, tf, candle, type), onPrice(coin, price), onTicker(coin, ticker), onState(state), onResume(chart), poll(chart) }
+  // onTicker gets Kraken's whole ticker (last, change_pct, volume, vwap, high, low): the watchlist's columns (D91)
   // states: off, connecting, live, reconnecting, polling, paused
   function create(h) {
     let ws = null, state = "off", chart = null, watch = new Set();
@@ -45,7 +46,7 @@ const KrakenFeed = (function () {
           if (h.onCandle) h.onCandle(coin, tf, { time, open: +d.open, high: +d.high, low: +d.low, close: +d.close, volume: +d.volume }, m.type);
         }
       } else if (m.channel === "ticker" && Array.isArray(m.data)) {
-        for (const d of m.data) { const price = +d.last; if (Number.isFinite(price) && h.onPrice) h.onPrice(String(d.symbol).split("/")[0], price); }
+        for (const d of m.data) { const price = +d.last, coin = String(d.symbol).split("/")[0]; if (Number.isFinite(price) && h.onPrice) h.onPrice(coin, price); if (Number.isFinite(price) && h.onTicker) h.onTicker(coin, d); }
       }
     }
 

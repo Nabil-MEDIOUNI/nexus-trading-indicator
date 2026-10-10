@@ -18,6 +18,7 @@ function showTab(name, push) {
   if (name !== "journal" && detailRow) closeDetail();
   if (name === "lab") LabView.show(); else LabView.hide(); // the Lab borrows the chart and gives it back (lab-view.js)
   if (name === "chart") ChartView.show();
+  if (typeof WatchList !== "undefined") { if (name === "chart") WatchList.show(); else WatchList.hide(); } // its prices only while the Chart is on screen
   if (push !== false) writeHash();
 }
 for (const [n, btn] of MAIN_TABS) $(btn).addEventListener("click", () => showTab(n));
