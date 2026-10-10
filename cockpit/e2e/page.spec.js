@@ -8,7 +8,7 @@ test.describe("the main tabs", () => {
     await expect(page.getByRole("tab", { name: "Journal" })).toHaveAttribute("aria-selected", "true");
     const names = await page.locator("#mainTabs [role=tab]").evaluateAll((els) => els.map((e) => e.childNodes[0].textContent.trim()));
     expect(names).toEqual(["Today", "Chart", "Journal", "Review", "Setups", "Reports", "Research"]);
-    for (const name of ["Today", "Setups", "Reports", "Research"]) await expect(page.getByRole("tab", { name, exact: true })).toHaveCount(1); // "Soon" is not in the name
+    for (const name of ["Today", "Setups", "Research"]) await expect(page.getByRole("tab", { name, exact: true })).toHaveCount(1); // "Soon" is not in the name
     for (const name of ["Forward Testing", "Backtesting", "Evidence"]) await expect(page.getByRole("tab", { name })).toHaveCount(0);
   });
 
@@ -71,6 +71,34 @@ test.describe("the main tabs", () => {
     await expect(page.getByRole("link", { name: "TradingView" })).toHaveAttribute("href", "https://www.tradingview.com");
     await page.goBack();
     await expect(page.locator(".set-body h2")).toHaveText("Privacy");
+    await expectNoViolations(page);
+  });
+
+  test("Reports: the evaluation in R, the equity curve, the spread, the setups and the trades, each with its count", async ({ page, app }) => {
+    // D92: from the journal's closed trades here (the test server's reviewed trades have no result)
+    for (const [k, r] of [[1, 2.52], [2, -1], [3, 1.5]]) await seedTrade(app, { id: `TRADE|ALGO|rp-${k}`, time: 1789806660000 - (10 - k) * 3600000, rMultiple: r, pattern: k === 2 ? "Sweep" : "Asia touch" }, "closed");
+    await page.goto("/reports?asof=1789806660000");
+    await expect(page.locator(".rp-head h2")).toHaveText("Reports");
+    await expect(page.locator(".rp-empty")).toContainText("No reviewed trade with a result yet");
+    await page.locator('.rp-src [data-src="journal"]').click();
+    await expect(page.locator("#rpN")).toHaveText("3 trades: too few to judge (30 at least)");
+    await expect(page.locator(".rp-tile .rp-k")).toHaveText(["Evaluation", "Above the floor", "Today", "Record"]);
+    await expect(page.locator(".rp-tile").first().locator(".rp-v")).toContainText("of +10R");
+    await expect(page.locator("#rpEquity svg circle")).toHaveCount(3);
+    await expect(page.locator(".rp-trades tbody tr")).toHaveCount(3);
+    await expect(page.locator(".rp-card").nth(2).locator("tbody th").first()).toContainText("Asia touch");
+    // the readout on the curve: the nearest trade's numbers, values first
+    const c = await page.locator("#rpEquity svg circle").nth(1).boundingBox();
+    await page.mouse.move(c.x + c.width / 2, c.y + c.height / 2);
+    await expect(page.locator("#rpTip")).toBeVisible();
+    await expect(page.locator("#rpTip")).toContainText("Trade 2");
+    // the bars are reachable by the keys, each says its count
+    await page.locator("#rpHist rect[tabindex]").first().focus();
+    await expect(page.locator("#rpTip")).toBeVisible();
+    // the choice is kept
+    await page.reload();
+    await expect(page.locator('.rp-src [data-src="journal"]')).toHaveAttribute("aria-pressed", "true");
+    expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
     await expectNoViolations(page);
   });
 

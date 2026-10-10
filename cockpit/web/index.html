@@ -73,7 +73,7 @@
           <button id="tabJournalBtn" role="tab" aria-selected="true" aria-controls="journalTab" type="button">Journal</button>
           <button id="tabLabBtn" role="tab" aria-selected="false" aria-controls="labTab" tabindex="-1" type="button">Review</button>
           <button id="tabSetupsBtn" role="tab" aria-selected="false" aria-controls="setupsTab" tabindex="-1" type="button">Setups<span class="soon" aria-hidden="true">Soon</span></button>
-          <button id="tabReportsBtn" role="tab" aria-selected="false" aria-controls="reportsTab" tabindex="-1" type="button">Reports<span class="soon" aria-hidden="true">Soon</span></button>
+          <button id="tabReportsBtn" role="tab" aria-selected="false" aria-controls="reportsTab" tabindex="-1" type="button">Reports</button>
           <button id="tabResearchBtn" role="tab" aria-selected="false" aria-controls="researchTab" tabindex="-1" type="button">Research<span class="soon" aria-hidden="true">Soon</span></button>
         </div>
       </nav>
@@ -281,15 +281,9 @@
       </div>
     </section>
 
-    <section id="reportsTab" class="soon-page" role="tabpanel" aria-labelledby="tabReportsBtn" hidden>
-      <div class="soon-card">
-        <p class="soon-tag">Coming soon</p>
-        <h2>Reports</h2>
-        <p class="soon-lead">What your reviewed trades say, in R. Every chart says how many trades it rests on; under 30 it says that is too few to judge.</p>
-        <h3>What it will hold</h3>
-        <ul class="soon-list"><li>The evaluation meter: progress to +10% against the -6% floor, today's R against the 1R stop</li><li>The equity curve in R by trade, with the drawdown under it</li><li>The spread of results in R, and expectancy by setup and script version</li><li>Rule adherence over time, and what each kind of mistake cost in R</li><li>After a loss: how the next trade went; the killzones and weekdays; a calendar of days in R</li></ul>
-        <p class="soon-now">Today: each trade's result and checklist are in the <a href="/review">Review</a>.</p>
-      </div>
+    <section id="reportsTab" class="reports-page" role="tabpanel" aria-labelledby="tabReportsBtn" hidden>
+      <div id="reportsBody"></div>
+      <div class="rp-tip" id="rpTip" role="status" aria-live="polite" hidden></div>
     </section>
 
     <section id="researchTab" class="soon-page" role="tabpanel" aria-labelledby="tabResearchBtn" hidden>
@@ -642,6 +636,8 @@
   <script src="/draw-tools.js"></script>
   <script src="/chart-view.js"></script>
 <script src="/lab-view.js"></script>
+  <script src="/engine/reports.js"></script>
+  <script src="/reports-view.js"></script>
   <script src="/watchlist.js"></script>
   <script src="/settings-view.js"></script>
   <script src="/main.js"></script>

@@ -14,6 +14,7 @@ function showTab(name, push) {
     $(btn).setAttribute("aria-selected", String(on)); $(btn).tabIndex = on ? 0 : -1;
   }
   if (name === "settings" && window.SettingsView) SettingsView.show();
+  if (name === "reports" && window.ReportsView) ReportsView.show();
   document.documentElement.dataset.tab = name;
   if (name !== "journal" && detailRow) closeDetail();
   if (name === "lab") LabView.show(); else LabView.hide(); // the Lab borrows the chart and gives it back (lab-view.js)

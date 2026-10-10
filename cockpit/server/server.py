@@ -388,6 +388,51 @@ def delete_data(body):
     return {"ok": True, "deleted": gone}
 
 
+def report_trades():
+    """The trader's own trades with a result, for the Reports (D92): the reviewed trades whose position is locked (their result
+    is in R without fees, D52) and the journal's closed trades (their R after fees, as the Journal shows it)."""
+    out = []
+    for t in lab_store.load(LAB_DIR):
+        r = t.get("result") or {}
+        if (
+            t.get("source") == "mine"
+            and not t.get("deletedAt")
+            and r.get("exit") in ("target", "stop")
+            and isinstance(r.get("R"), (int, float))
+        ):
+            out.append(
+                {
+                    "id": t["id"],
+                    "source": "review",
+                    "coin": t.get("coin"),
+                    "tf": t.get("tf"),
+                    "side": t.get("side"),
+                    "entryTime": t.get("entryTime"),
+                    "exitAt": r.get("at") or t.get("entryTime"),
+                    "R": r["R"],
+                    "name": t.get("name") or "",
+                    "grade": t.get("grade"),
+                }
+            )
+    for e in load_journal():
+        if e.get("status") == "closed" and isinstance(e.get("rMultiple"), (int, float)):
+            out.append(
+                {
+                    "id": e.get("id"),
+                    "source": "journal",
+                    "coin": e.get("coin"),
+                    "tf": e.get("tf"),
+                    "side": e.get("dir"),
+                    "entryTime": e.get("time"),
+                    "exitAt": e.get("resolvedTime") or e.get("time"),
+                    "R": e["rMultiple"],
+                    "name": e.get("pattern") or "",
+                    "grade": e.get("grade"),
+                }
+            )
+    return {"trades": out}
+
+
 def save_journal(entries):
     os.makedirs(JOURNAL_DIR, exist_ok=True)
     tmp = JOURNAL_FILE + ".tmp"
@@ -1444,6 +1489,8 @@ class AppHandler(BaseHTTPRequestHandler):
             self._json(200, ground_api("GET", None, {}))
         elif parsed.path == "/api/tradingview/drawings":
             self._json(200, {"drawings": load_tv_drawings()})
+        elif parsed.path == "/api/reports/trades":
+            self._json(200, report_trades())
         elif parsed.path == "/api/data/export":
             body = json.dumps(export_data(), indent=1).encode("utf-8")
             self._send(
