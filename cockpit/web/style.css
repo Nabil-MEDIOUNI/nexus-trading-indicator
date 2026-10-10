@@ -2104,7 +2104,7 @@ body.lab-resizing { cursor: col-resize; user-select: none; }
 /* thin, quiet scrollbars in the panels (Windows draws wide grey ones) */
 .lab-items, .lab-detail, .lab-talk-body > .lab-conv, .wl-scroll, .drawer-body, .dlg-body, .ind-body, .ind-nav, .sym-list { scrollbar-width: thin; scrollbar-color: #c3c7d1 transparent; }
 /* a phone: the trades table scrolls sideways, but its empty line stays in view */
-@media (max-width: 700px) { .trades tr.empty td { display: block; max-width: calc(100vw - 2 * var(--gutter)); height: auto; padding: 36px 8px; } }
+/* (the phone's empty trades line: see the Journal frame, D96) */
 
 /* The review's path (D93, the trader 2026-10-10: the five tiles "look weird"): one flat strip in the manner of Kraken Pro's
    market strip, each part's name in small capitals over its state, a dot green when the part is done. Content widths, so
@@ -2151,3 +2151,53 @@ body.lab-resizing { cursor: col-resize; user-select: none; }
 .lab-detail .lab-talk-in { margin-top: 10px; }
 /* a 340px panel (a window up to 1300px): the strip's words a touch smaller and closer, so a fresh trade's five states (not yet) still share one row */
 @media (max-width: 1300px) { .lab-path { padding: 8px 12px; } .lab-path button { padding: 4px 4px; column-gap: 4px; } .lab-path .nm { font-size: 9.5px; letter-spacing: 0.03em; } .lab-path .st { font-size: 11px; } .lab-path .n { width: 6px; height: 6px; } }
+
+/* ---- The Chart in Kraken Pro's structure (D95): one frame, the chart and the watchlist flush and parted by a thin line, the
+   market strip over the chart (the coin, then LAST PRICE, 24H CHANGE, 24H HIGH, 24H LOW, 24H VOLUME in small capitals over
+   tabular numbers, from Kraken's ticker), the toolbar under it as a flat row in groups. A review has no strip (its chart is a
+   replay at a past time): the coin picker sits in the toolbar there. */
+.mk-strip { display: flex; align-items: center; gap: 8px 20px; flex-wrap: wrap; min-height: 52px; box-sizing: border-box; padding: 6px 12px; border-bottom: 1px solid var(--line); background: var(--surface); }
+.mk-strip .sym-pick { margin-right: 6px; }
+.mk-stats { display: flex; flex-wrap: wrap; gap: 6px 24px; margin: 0; }
+.mk-stats > div { display: grid; gap: 4px; min-width: 7ch; }
+.mk-stats dt { font-size: 10px; font-weight: 600; letter-spacing: 0.04em; text-transform: uppercase; color: var(--ink3); line-height: 1; white-space: nowrap; }
+.mk-stats dd { margin: 0; min-height: 15px; font-size: 14px; font-weight: 600; font-variant-numeric: tabular-nums; line-height: 1.1; white-space: nowrap; }
+.mk-stats dd.up { color: var(--pos); } .mk-stats dd.down { color: var(--neg); }
+body.lab-mode .mk-strip, html.lab-on .mk-strip { display: none; }
+html[data-tab="chart"] .chart-bar { margin: 0; min-height: 40px; box-sizing: border-box; padding: 4px 8px; gap: 4px; border-bottom: 1px solid var(--line); background: var(--surface); }
+html[data-tab="chart"] .chart-bar .cv-tfs { padding-right: 6px; margin-right: 2px; border-right: 1px solid var(--line); }
+html[data-tab="chart"] .chart-bar .layers-menu { margin-left: 0; padding-left: 0; border-left: 0; }
+html[data-tab="chart"] .chart-bar .tf { min-height: 28px; font-size: 12.5px; }
+html[data-tab="chart"] #chartTab { margin-top: 12px; border: 1px solid var(--line); border-radius: 8px; overflow: hidden; background: var(--surface); column-gap: 0; }
+html[data-tab="chart"] #chartTab > .cv-side { border: 0; border-left: 1px solid var(--line); border-radius: 0; }
+html[data-tab="chart"] #chartTab .cv-wrap { margin-top: 0; border: 0; border-radius: 0; }
+html[data-tab="chart"] .wl-head { height: 52px; } /* its line meets the strip's */
+@media (max-width: 700px) { .mk-strip { gap: 6px 14px; padding: 6px 10px; } .mk-stats { gap: 4px 14px; } .mk-stats dd { font-size: 13px; } }
+
+/* ---- The Journal in the same frame (D96): the three killzones as one strip parted by thin lines (the name in small capitals,
+   the hours, the state at the right, the progress line under each), then the frame's own tab row (Open, History) with the count
+   and the actions, then the table flush, its first and last cells on the frame's 16px edge. */
+#journalTab { margin-top: 12px; border: 1px solid var(--line); border-radius: 8px; background: var(--surface); overflow: hidden; }
+.kz-cards { gap: 0; margin: 0; border-bottom: 1px solid var(--line); }
+.kz { border: 0; border-left: 1px solid var(--line); border-radius: 0; padding: 12px 16px 12px; row-gap: 3px; }
+.kz:first-child { border-left: 0; }
+.kz.active { border-color: var(--line); }
+.kz h3 { font-size: 10px; font-weight: 600; letter-spacing: 0.04em; text-transform: uppercase; color: var(--ink3); line-height: 1.2; }
+.kz .t { font: 600 14px/1.2 var(--font); font-variant-numeric: tabular-nums; color: var(--ink); }
+.kz .s { font-size: 12.5px; }
+.kz .bar { margin-top: 10px; }
+.kz.skel { min-height: 76px; }
+.views { margin-top: 0; }
+.tabs-row { padding: 0 16px; }
+.toolbar { padding: 12px 16px 10px; }
+.view-hint, .group-note { padding: 0 16px; }
+.trades th:first-child, .trades td:first-child { padding-left: 16px; }
+.trades th:last-child, .trades td:last-child { padding-right: 16px; }
+.trades tr:last-child td { border-bottom: 0; }
+#journalTab .tbl-wrap { min-height: 160px; }
+@media (max-width: 700px) { .kz-cards { gap: 0; } .kz { border-left: 0; border-top: 1px solid var(--line); } .kz:first-child { border-top: 0; } }
+.kz .c { min-height: 0; margin-top: 0; } /* no air for a context line that is blank (it holds one space, so :empty misses it) */
+.kz .c:not(:empty) { margin-top: 6px; } /* blank, it has no line (journal-view writes nothing, not a no-break space) */
+.kz .bar { margin-top: 8px; }
+/* a phone: the table scrolls sideways inside the frame; its empty line stays in view, stuck to the visible edge, and wraps */
+@media (max-width: 700px) { .trades tr.empty td { text-align: left; } .trades tr.empty td .msg { display: inline-block; position: sticky; left: 16px; max-width: calc(100vw - 2 * var(--gutter) - 34px); white-space: normal; text-align: center; } }

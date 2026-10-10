@@ -140,7 +140,7 @@ const ChartView = (function () {
     const draw = (t.drawings || []).filter((d) => d.id !== POS);
     lab = { t, on: on || {}, drawings: Number.isFinite(t.entry) && !t.off ? [positionDrawing(t)].concat(draw) : draw, placed: false, end: Math.min(Date.now(), t.end || t.entryTime + 24 * 3600000) };
     const p0 = lab.drawings.find((d) => d.id === POS); lab.posSeen = p0 ? JSON.stringify(p0.points) : ""; lab.notesSeen = JSON.stringify(draw);
-    document.body.classList.add("lab-mode"); $("rpEntry").hidden = false;
+    document.body.classList.add("lab-mode"); $("rpEntry").hidden = false; pickHome();
     view.coin = t.coin; view.tf = back ? back.tf : TFS.includes(t.tf) ? t.tf : view.tf; paintTfs(); paintSym();
     lab.resume = back; keepPositions();
     // from the Chart tab: the review's own picture (or a plain surface); from another trade: the chart as it is now stays up
@@ -151,11 +151,13 @@ const ChartView = (function () {
     tools.setMemory({ load: () => lab.drawings, onChange: labChanged }, view.coin);
     load(true);
   }
+  // the coin picker lives in the market strip on the Chart tab (D95) and in the toolbar in a review (no strip there)
+  function pickHome() { const pick = $("cvSymBtn").closest(".sym-pick"), strip = $("cvStrip"); if (pick && strip) (lab ? document.querySelector(".chart-bar") : strip).prepend(pick); }
   function closeTrade() {
     if (!lab) return;
     labLeft = lab.placed && chartObj.replay.on && chartObj.state.ready === `${view.coin}|${view.tf}` ? { id: lab.t.id, tf: view.tf, moment: chartObj.moment(), view: chartObj.replayView(), pic: chartObj.shot() } : null;
     lab = null;
-    document.body.classList.remove("lab-mode"); $("rpEntry").hidden = true;
+    document.body.classList.remove("lab-mode"); $("rpEntry").hidden = true; pickHome();
     if (userView) Object.assign(view, userView);
     const back = chartLeft && chartLeft.key === `${view.coin}|${view.tf}` ? chartLeft : null;
     chartLeft = null;
@@ -342,6 +344,7 @@ const ChartView = (function () {
   }
   function pickSym(c) { openSym(false); $("cvSymBtn").focus(); if (c && c !== view.coin) { $("cvCoin").value = c; $("cvCoin").dispatchEvent(new Event("change")); } }
   $("cvSymBtn").addEventListener("click", () => openSym(symPop.hidden));
+  pickHome();
   symFilter.addEventListener("input", () => { symActive = 0; paintSymList(); });
   symFilter.addEventListener("keydown", (e) => {
     const items = symItems();

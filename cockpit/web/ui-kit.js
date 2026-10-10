@@ -369,7 +369,7 @@ function makeTable(table, cols, o) {
     if (ctx.loading && !rows.length) { if (state !== "skeleton") { skeleton(); state = "skeleton"; } return; }
     if (!rows.length) {
       const txt = ctx.empty || "Nothing here";
-      if (state !== "empty" || emptyText !== txt) { tbody.textContent = ""; const tr = document.createElement("tr"); tr.className = "empty"; tr.innerHTML = `<td colspan="${o.colspan ? o.colspan() : cols.length}">${esc(txt)}</td>`; tbody.appendChild(tr); state = "empty"; emptyText = txt; }
+      if (state !== "empty" || emptyText !== txt) { tbody.textContent = ""; const tr = document.createElement("tr"); tr.className = "empty"; tr.innerHTML = `<td colspan="${o.colspan ? o.colspan() : cols.length}"><span class="msg">${esc(txt)}</span></td>`; /* the span: on a phone it sticks to the visible edge (D96) */ tbody.appendChild(tr); state = "empty"; emptyText = txt; }
       return;
     }
     if (state !== "rows") { tbody.textContent = ""; state = "rows"; }

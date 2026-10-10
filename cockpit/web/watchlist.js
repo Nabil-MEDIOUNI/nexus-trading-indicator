@@ -36,13 +36,22 @@ const WatchList = (function () {
   }
   function update(coin, d) { // one row in place, with a short flash on a new price (no flash when motion is reduced)
     const prev = live.get(coin), next = { last: +d.last, change: Number.isFinite(+d.change_pct) ? +d.change_pct : prev && prev.change, volume: Number.isFinite(+d.volume) && Number.isFinite(+d.vwap) ? +d.volume * +d.vwap : prev && prev.volume };
+    next.high = Number.isFinite(+d.high) ? +d.high : prev && prev.high; next.low = Number.isFinite(+d.low) ? +d.low : prev && prev.low;
     live.set(coin, next);
+    if (coin === current()) strip(coin);
     const tr = document.querySelector(`#wlTable tr[data-coin="${coin}"]`); if (!tr) return;
     if (st.sort && st.sort !== "coin") { paint(); return; } // the order may change
     tr.querySelector('[data-k="last"]').textContent = price(next.last);
     const ch = tr.querySelector('[data-k="change"]'); ch.textContent = pct(next.change); ch.className = `num ${next.change > 0 ? "up" : next.change < 0 ? "down" : ""}`;
     tr.querySelector('[data-k="volume"]').textContent = vol(next.volume);
     if (prev && prev.last !== next.last) { tr.classList.remove("flash-up", "flash-down"); void tr.offsetWidth; tr.classList.add(next.last > prev.last ? "flash-up" : "flash-down"); }
+  }
+  function strip(coin) { // the market strip over the chart (D95): the coin on the chart, from the same ticker as the list
+    const d = live.get(coin || current()), set = (id, v, cls) => { const e = $(id); if (!e) return; e.textContent = v; if (cls !== undefined) e.className = cls; };
+    set("mkLast", d && d.last != null ? price(d.last) : "");
+    set("mkChange", d && d.change != null ? pct(d.change) : "", d && d.change > 0 ? "up" : d && d.change < 0 ? "down" : "");
+    set("mkHigh", d && d.high != null ? price(d.high) : ""); set("mkLow", d && d.low != null ? price(d.low) : "");
+    set("mkVol", d && d.volume != null ? vol(d.volume) : "");
   }
   function layout() {
     const side = $("cvSide"), tab = $("chartTab"); if (!side || !tab) return;
@@ -57,6 +66,7 @@ const WatchList = (function () {
 
   function wire() {
     const side = $("cvSide"); if (!side || side.dataset.wired) return; side.dataset.wired = "1";
+    const sel = $("cvCoin"); if (sel) sel.addEventListener("change", () => strip()); // another coin on the chart: its strip
     side.addEventListener("click", (e) => {
       const b = e.target.closest("button"); if (!b) return;
       if (b.dataset.coin) { const c = b.dataset.coin; if (c !== current()) { $("cvCoin").value = c; $("cvCoin").dispatchEvent(new Event("change")); } paint(); const n = document.querySelector(`#wlTable .wl-coin[data-coin="${c}"]`); if (n) n.focus(); return; }

@@ -103,6 +103,15 @@
         <div class="wl-scroll" id="wlScroll"><table class="wl-table" id="wlTable" aria-label="The coins, their last price, 24h change and 24h volume"></table></div>
       </aside>
       <div class="cv-root" id="cvRoot">
+      <div class="mk-strip" id="cvStrip">
+        <dl class="mk-stats" id="mkStats" aria-label="The market over 24 hours">
+          <div><dt>Last price</dt><dd id="mkLast"></dd></div>
+          <div><dt>24h change</dt><dd id="mkChange"></dd></div>
+          <div><dt>24h high</dt><dd id="mkHigh"></dd></div>
+          <div><dt>24h low</dt><dd id="mkLow"></dd></div>
+          <div><dt>24h volume</dt><dd id="mkVol"></dd></div>
+        </dl>
+      </div>
       <div class="cv-bar chart-bar">
         <label class="sr" for="cvCoin">Coin</label>
         <select id="cvCoin" name="cvCoin" class="cv-coin sr" autocomplete="off" tabindex="-1" aria-hidden="true"></select>
