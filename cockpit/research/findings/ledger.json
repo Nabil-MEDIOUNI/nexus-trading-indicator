@@ -770,5 +770,320 @@
     "registeredAt": "2026-10-04T08:17:42.121Z",
     "source": "kraken",
     "data": "cockpit/data/lab/setups.json"
+  },
+  {
+    "study": "volume-confirms-trend",
+    "script": "cockpit/research/findings/2026-10-10-volume/volume-trend.js",
+    "rulesHash": "c5aacf3d1c97d66f796dd2ded2d4f030a911001c01c9ee3da5cf0120dfb0ed65",
+    "registeredAt": "2026-10-10T17:45:14.324Z",
+    "source": "kraken",
+    "period": "2022-07-01..2026-07-01",
+    "results": {
+      "json": "volume-trend.json",
+      "output": "volume-trend.output.txt",
+      "verdicts": [
+        {
+          "concept": "v1-up",
+          "tf": "5m",
+          "years": [
+            7.4,
+            7.4,
+            7.5,
+            7.5
+          ],
+          "pass": true,
+          "robust": true
+        },
+        {
+          "concept": "v1-down",
+          "tf": "5m",
+          "years": [
+            11.8,
+            11.6,
+            11.2,
+            10.5
+          ],
+          "pass": true,
+          "robust": true
+        },
+        {
+          "concept": "v1-up",
+          "tf": "15m",
+          "years": [
+            7.8,
+            7.5,
+            7.7,
+            6.7
+          ],
+          "pass": true,
+          "robust": true
+        },
+        {
+          "concept": "v1-down",
+          "tf": "15m",
+          "years": [
+            12.8,
+            12.3,
+            11.3,
+            9.7
+          ],
+          "pass": true,
+          "robust": true
+        },
+        {
+          "concept": "v1-up",
+          "tf": "1H",
+          "years": [
+            6.4,
+            7.6,
+            9.2,
+            10
+          ],
+          "pass": true,
+          "robust": true
+        },
+        {
+          "concept": "v1-down",
+          "tf": "1H",
+          "years": [
+            12.8,
+            10.9,
+            11.6,
+            10.3
+          ],
+          "pass": true,
+          "robust": true
+        },
+        {
+          "concept": "v1-up",
+          "tf": "4H",
+          "years": [
+            8.8,
+            7.5,
+            12.4,
+            11.2
+          ],
+          "pass": true,
+          "robust": true
+        },
+        {
+          "concept": "v1-down",
+          "tf": "4H",
+          "years": [
+            11.4,
+            9.6,
+            4.9,
+            5.7
+          ],
+          "pass": false,
+          "robust": false
+        },
+        {
+          "concept": "v1-up",
+          "tf": "D",
+          "years": [
+            16.7,
+            15.1,
+            12.9,
+            17.6
+          ],
+          "pass": true,
+          "robust": true
+        },
+        {
+          "concept": "v1-down",
+          "tf": "D",
+          "years": [
+            3.5,
+            -4.7,
+            9.3,
+            4
+          ],
+          "pass": false,
+          "robust": false
+        },
+        {
+          "concept": "v2-all",
+          "tf": "5m",
+          "years": [
+            -0.4,
+            0,
+            0.5,
+            -0.5
+          ],
+          "pass": false,
+          "robust": false
+        },
+        {
+          "concept": "v2-with",
+          "tf": "5m",
+          "years": [
+            -0.6,
+            -0.6,
+            1.1,
+            -0.6
+          ],
+          "pass": false,
+          "robust": false
+        },
+        {
+          "concept": "v2-against",
+          "tf": "5m",
+          "years": [
+            -0.1,
+            0.9,
+            -0.4,
+            -0.3
+          ],
+          "pass": false,
+          "robust": false
+        },
+        {
+          "concept": "v2-all",
+          "tf": "15m",
+          "years": [
+            -0.1,
+            1.1,
+            0.7,
+            -0.4
+          ],
+          "pass": false,
+          "robust": false
+        },
+        {
+          "concept": "v2-with",
+          "tf": "15m",
+          "years": [
+            -0.7,
+            0.6,
+            0.8,
+            -0.5
+          ],
+          "pass": false,
+          "robust": false
+        },
+        {
+          "concept": "v2-against",
+          "tf": "15m",
+          "years": [
+            0.8,
+            1.9,
+            0.5,
+            -0.3
+          ],
+          "pass": false,
+          "robust": false
+        },
+        {
+          "concept": "v2-all",
+          "tf": "1H",
+          "years": [
+            1.5,
+            -0.7,
+            0.8,
+            -0.1
+          ],
+          "pass": false,
+          "robust": false
+        },
+        {
+          "concept": "v2-with",
+          "tf": "1H",
+          "years": [
+            1.3,
+            -0.3,
+            1.1,
+            -0.2
+          ],
+          "pass": false,
+          "robust": false
+        },
+        {
+          "concept": "v2-against",
+          "tf": "1H",
+          "years": [
+            1.7,
+            -1.3,
+            0.3,
+            0.2
+          ],
+          "pass": false,
+          "robust": false
+        },
+        {
+          "concept": "v2-all",
+          "tf": "4H",
+          "years": [
+            1.7,
+            0.6,
+            -1,
+            -0.2
+          ],
+          "pass": false,
+          "robust": false
+        },
+        {
+          "concept": "v2-with",
+          "tf": "4H",
+          "years": [
+            2.5,
+            2.5,
+            -3.2,
+            2.1
+          ],
+          "pass": false,
+          "robust": false
+        },
+        {
+          "concept": "v2-against",
+          "tf": "4H",
+          "years": [
+            0.5,
+            -2,
+            2,
+            -3.4
+          ],
+          "pass": false,
+          "robust": false
+        },
+        {
+          "concept": "v2-all",
+          "tf": "D",
+          "years": [
+            3.3,
+            0,
+            4.1,
+            3.5
+          ],
+          "pass": false,
+          "robust": false
+        },
+        {
+          "concept": "v2-with",
+          "tf": "D",
+          "years": [
+            -4.9,
+            1.2,
+            1.7,
+            5.4
+          ],
+          "pass": false,
+          "robust": false
+        },
+        {
+          "concept": "v2-against",
+          "tf": "D",
+          "years": [
+            15.5,
+            -1.5,
+            7.8,
+            0.7
+          ],
+          "pass": false,
+          "robust": false
+        }
+      ]
+    },
+    "ranAt": "2026-10-10T17:46:03.046Z"
   }
 ]
