@@ -74,7 +74,8 @@ async function main() {
   // before the first chart candle, then the chart goes back to where it was.
   cap.htf = {};
   const firstT = cap.candles[0][0];
-  for (const k of ["60", "240", "D", "W"]) {
+  const withHtf = flag(argv, "htf", "1") !== "0"; // --htf 0: an indicator that reads the chart's own candles only (faster)
+  for (const k of withHtf ? ["60", "240", "D", "W"] : []) {
     await chart.setTimeframe({ timeframe: k });
     await new Promise((r) => setTimeout(r, 3000));
     for (let n = 0; n < 8; n++) {
