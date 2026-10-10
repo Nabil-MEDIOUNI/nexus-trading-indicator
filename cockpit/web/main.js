@@ -4,7 +4,8 @@
 // its own address; the Journal stays the first page shown (D47) until Today is built.
 const MAIN_TABS = [["today", "tabTodayBtn", "todayTab"], ["chart", "tabChartBtn", "chartTab"], ["journal", "tabJournalBtn", "journalTab"], ["lab", "tabLabBtn", "labTab"], ["setups", "tabSetupsBtn", "setupsTab"], ["reports", "tabReportsBtn", "reportsTab"], ["research", "tabResearchBtn", "researchTab"], ["settings", "settingsBtn", "settingsTab"]];
 const TAB_BAR = MAIN_TABS.filter(([n]) => n !== "settings"); // the tabs of the top bar; the gear is a button
-const PAGE_PATH = { today: "/today", chart: "/chart", journal: "/journal", setups: "/setups", reports: "/reports", research: "/research", settings: "/settings" };
+const PAGE_PATH = { today: "/plan", chart: "/chart", journal: "/journal", setups: "/playbook", reports: "/analytics", research: "/research", settings: "/settings" };
+const PAGE_ALIAS = { "/today": "today", "/setups": "setups", "/reports": "reports" }; // the names of D91, forwarding (D93)
 const tabNow = () => (MAIN_TABS.find(([, , panel]) => !$(panel).hidden) || MAIN_TABS[2])[0];
 function showTab(name, push) {
   if (!MAIN_TABS.some(([n]) => n === name)) name = "journal";
@@ -76,7 +77,7 @@ function readHash() {
     paintTfTabs();
     const inLab = location.pathname === "/review" || location.pathname.startsWith("/review/");
     // the page from the path; the old addresses (/ and /#tab=chart) still open their page and are written anew (D91)
-    const byPath = Object.keys(PAGE_PATH).find((k) => location.pathname === PAGE_PATH[k] || (k === "settings" && location.pathname.startsWith("/settings/")));
+    const byPath = Object.keys(PAGE_PATH).find((k) => location.pathname === PAGE_PATH[k] || (k === "settings" && location.pathname.startsWith("/settings/"))) || PAGE_ALIAS[location.pathname];
     const legacy = location.pathname === "/" ? pick("tab", MAIN_TABS.map((t) => t[0]), "journal") : "journal";
     showTab(inLab ? "lab" : byPath || legacy, false);
     if (inLab) LabView.route(location.pathname);
@@ -87,7 +88,7 @@ function readHash() {
     restoreTradeFromHash();
   } finally { applying = false; }
   lastState = stateNow();
-  if (location.pathname === "/" || location.hash.includes("tab=")) writeHash("replace"); // an old address: written as the page's own
+  if (location.pathname === "/" || location.hash.includes("tab=") || PAGE_ALIAS[location.pathname]) writeHash("replace"); // an old address: written as the page's own
 }
 function restoreTradeFromHash() {
   if (!hashTrade) return;

@@ -48,8 +48,8 @@ test.describe("the Lab", () => {
     await expect(page).toHaveURL(new RegExp(`/review/${encodeURIComponent(idOf(3)).replace(/[|]/g, "\\|")}\\?asof=${ASOF}`));
     await ready(page);
     expect(await page.evaluate(() => ChartView.lab.t.id)).toBe(idOf(3));
-    await page.goto(`/playbook`);
-    await expect(page).toHaveURL(/\/review/);
+    await page.goto(`/playbook`); // the Playbook page itself now (D93); /playbook/<trade> forwards, as above
+    await expect(page.getByRole("tab", { name: "Playbook" })).toHaveAttribute("aria-selected", "true");
   });
 
   test("the chart goes back to the Chart tab as the trader left it, and the Lab gets it again", async ({ page, app }) => {
@@ -503,7 +503,7 @@ test.describe("the Lab", () => {
     expect(canvas).toBeLessThanOrEqual(b.chart.bottom + 1);
   });
 
-  test("at a 1280px window with the list open, the replay bar is not cut: what has no room shortens, the buttons stay", async ({ page, app }) => {
+  test("at a 1280px window with the list open, the replay bar is not cut: the long button words shorten, nothing is clipped", async ({ page, app }) => {
     // 2026-10-07, found on the trader's trade at 1280px: the list (280) and the page at its smallest (340) left the chart
     // 640px, and the bar, centred and unable to shrink, ran out on both sides ("Back to the ent", the Back button gone)
     seed(app, 1);
@@ -516,9 +516,23 @@ test.describe("the Lab", () => {
       return [...bar.children].filter((k) => !k.hidden && k.getBoundingClientRect().width > 0 && !k.classList.contains("sr")).filter((k) => { const b = k.getBoundingClientRect(); return b.left < r.left - 1 || b.right > r.right + 1; }).map((k) => k.id || k.tagName);
     });
     expect(out).toEqual([]);
-    // the buttons keep their full size and their words; only the status may shorten
+    // the buttons keep their full size and their words; the status is not cut either (D93: "At the en" at 1280px); the
+    // two worded buttons say it shorter instead (Entry, Real time), their full words in their names
     for (const id of ["#rpBack", "#rpPlay", "#rpStep"]) expect(await page.locator(id).evaluate((el) => Math.round(el.getBoundingClientRect().width))).toBe(30);
-    expect(await page.locator("#rpEntry").evaluate((el) => el.scrollWidth <= el.clientWidth + 1)).toBe(true);
+    for (const id of ["#rpEntry", "#rpResult", "#rpTime", "#rpSpeed"]) expect(await page.locator(id).evaluate((el) => el.scrollWidth <= el.clientWidth + 1), id).toBe(true);
+    await expect(page.locator("#rpEntry")).toHaveAccessibleName("Back to the entry");
+  });
+
+  test("at a wide window the replay bar says its words in full, the time plain, the short words hidden", async ({ page, app }) => {
+    // 2026-10-10: the Analytics gauge was also called rp-bar; its blue fill and block spans leaked into the replay bar
+    seed(app, 1);
+    await page.setViewportSize({ width: 1600, height: 900 });
+    await openLab(page);
+    await expect(page.locator("#rpEntry")).toBeVisible();
+    await expect(page.locator("#rpEntry .lg")).toBeVisible();
+    await expect(page.locator("#rpEntry .sh")).toBeHidden();
+    expect(await page.locator("#rpTime").evaluate((el) => getComputedStyle(el).backgroundColor)).toBe("rgba(0, 0, 0, 0)");
+    expect(await page.locator("#cvReplayBar").evaluate((el) => getComputedStyle(el).marginTop)).toBe("0px");
   });
 
   test("Claude redoes the whole review; it is used whole or in parts; each review is kept in the history; start over", async ({ page, app }) => {

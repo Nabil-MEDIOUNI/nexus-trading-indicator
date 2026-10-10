@@ -100,15 +100,7 @@ input:focus-visible, select:focus-visible, textarea:focus-visible { outline: 2px
 .icon-btn.done { color: var(--pos); background: rgba(23, 107, 61, 0.1); }
 .icon-btn.busy .ic { animation: spin .9s linear infinite; }
 .icon-btn.sm { width: 28px; height: 28px; }
-/* A small tooltip on hover and keyboard focus. The accessible name is the aria-label. */
-[data-tip]::after {
-  content: attr(data-tip); position: absolute; z-index: 60; left: 50%; top: calc(100% + 6px); transform: translateX(-50%); white-space: nowrap; pointer-events: none;
-  background: var(--ink); color: #fff; font: 500 var(--text-xs)/1.2 var(--font); padding: 6px 8px; border-radius: 6px; opacity: 0; visibility: hidden; transition: opacity .12s;
-}
-[data-tip]:hover::after, [data-tip]:focus-visible::after { opacity: 1; visibility: visible; }
-[data-tip][data-tip-align="left"]::after { left: auto; right: 0; transform: none; }
-[data-tip][data-tip-align="right"]::after { left: calc(100% + 8px); top: 50%; transform: translateY(-50%); } /* the vertical drawing toolbar: tips to the right, like TradingView */
-[data-tip].tip-up::after { top: auto; bottom: calc(100% + 6px); }
+/* Tooltips ([data-tip]) are drawn by shell.js in one layer above the page (D93). The accessible name is the aria-label. */
 .linkbtn { background: none; border: 0; padding: 4px 0; cursor: pointer; color: var(--accent); font-weight: 500; text-decoration: underline; text-underline-offset: 3px; }
 .linkbtn:hover { color: var(--accent-hover); }
 .kbd { display: inline-block; min-width: 22px; padding: 1px 6px; border: 1px solid var(--field); border-bottom-width: 2px; border-radius: 5px; background: var(--surface); font-size: var(--text-xs); text-align: center; color: var(--ink); }
@@ -131,7 +123,7 @@ input:focus-visible, select:focus-visible, textarea:focus-visible { outline: 2px
 .seg button[aria-selected="true"] { color: var(--accent); background: var(--accent-soft); }
 .top-right { margin-left: auto; display: flex; align-items: center; gap: 8px; min-width: 0; }
 .live-status { display: flex; align-items: center; gap: 8px; color: var(--ink2); font-size: var(--text-sm); min-width: 0; margin-right: 8px; }
-.live-status .txt { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.live-status .txt { white-space: nowrap; } /* never cut (D93): the search gives way first */
 .dot { width: 8px; height: 8px; border-radius: 50%; background: var(--field); flex: none; }
 .dot.on { background: var(--pos); }
 .dot.busy { background: var(--accent); }
@@ -508,7 +500,6 @@ html[data-view="journaled"] #viewPanel .toolbar { display: flex !important; min-
   .trades th.num .th-btn { margin-right: -8px; }
   .linkbtn { min-height: 40px; }
   input, select { min-height: 44px; }
-  [data-tip]::after { display: none; }
 }
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { transition: none !important; animation: none !important; scroll-behavior: auto !important; }
@@ -1116,10 +1107,11 @@ tr.is-forming td { background: linear-gradient(90deg, rgba(201, 138, 0, .07), tr
 .dt-bar { position: absolute; left: 0; top: 0; bottom: 0; width: 48px; box-sizing: border-box; z-index: 4; display: flex; flex-direction: column; align-items: center; gap: 4px; padding: 6px 0; background: #fff; border-right: 4px solid #f0f3fa; }
 .cv-chart { position: absolute; left: 48px; top: 0; right: 0; bottom: 0; }
 /* the legend, like TradingView's: the symbol line with open, high, low, close and change, then one row per indicator */
-.cv-legend { position: absolute; left: 56px; top: 6px; z-index: 3; font: 400 13px/1.6 -apple-system, BlinkMacSystemFont, "Trebuchet MS", Roboto, Ubuntu, sans-serif; color: #131722; pointer-events: none; }
-.cv-legend .lg-sym { display: flex; gap: 10px; align-items: baseline; white-space: nowrap; }
+.cv-legend { position: absolute; left: 56px; top: 6px; z-index: 3; max-width: calc(100% - 56px - 80px); font: 400 13px/1.6 -apple-system, BlinkMacSystemFont, "Trebuchet MS", Roboto, Ubuntu, sans-serif; color: #131722; pointer-events: none; }
+.cv-legend .lg-sym { display: flex; flex-wrap: wrap; gap: 0 10px; align-items: baseline; white-space: nowrap; } /* wraps when the chart is narrow, like TradingView's */
 .cv-legend .lg-sym b { font-weight: 400; font-size: 15px; }
-.cv-legend .lg-ohlc span { margin-right: 6px; }
+.cv-legend .lg-ohlc { white-space: normal; } /* the four values wrap on a phone's chart */
+.cv-legend .lg-ohlc span { display: inline-block; margin-right: 6px; white-space: nowrap; } /* inline blocks: the line can break between the values (no space is written between them) */
 .cv-legend .up { color: #089981; } .cv-legend .down { color: #f23645; }
 .cv-legend .lg-row { display: flex; align-items: center; gap: 4px; min-height: 26px; pointer-events: auto; width: max-content; padding: 0 4px 0 0; border-radius: 4px; }
 .cv-legend .lg-row:hover { background: rgba(255,255,255,.9); box-shadow: 0 0 0 1px #e0e3eb; }
@@ -1228,7 +1220,6 @@ tr.is-forming td { background: linear-gradient(90deg, rgba(201, 138, 0, .07), tr
 .cv-legend .lg-row.off:hover .lg-btns button { display: grid; }
 .cv-legend .lg-row .lg-btns button { display: grid; width: 22px; height: 22px; position: relative; }
 .cv-legend .lg-row .lg-btns button[data-lg-act="remove"]:hover { background: #fde8ea; color: #f23645; }
-.cv-legend [data-tip]::after { top: calc(100% + 4px); }
 
 /* the settings dialog of an indicator, like TradingView's */
 .ind-dlg { width: min(440px, calc(100vw - 32px)); max-height: min(640px, calc(100vh - 48px)); padding: 0; border: 1px solid #e0e3eb; border-radius: 8px; box-shadow: 0 12px 40px rgba(19,23,34,.25); color: #131722; font: 13px var(--font); }
@@ -1303,7 +1294,6 @@ html[data-tab="lab"] .cv-wrap > .cv-chart, html[data-tab="lab"] .cv-wrap > .dt-b
 .rp-bar .rp-result.win { background: rgba(8, 153, 129, 0.12); color: #089981; }
 .rp-bar .rp-result.loss { background: rgba(242, 54, 69, 0.12); color: #f23645; }
 .rp-bar .btn { min-height: 28px; padding: 0 10px; }
-.rp-bar [data-tip]::after { top: auto; bottom: calc(100% + 6px); }
 .nx-table th, .nx-table td { padding: 5px 7px; line-height: 1.15; } /* more vertical room in the cells (the trader, 2026-10-03) */
 .dt-bar button { padding: 0; } .dt-bar button svg { display: block; } /* icons exactly centred in their buttons */
 
@@ -1517,8 +1507,9 @@ html.lab-on .foot { display: none; }
 .lab-id .lab-sub, .lab-lock .k { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .lab-compose .lab-phrase { min-width: 0; overflow: hidden; }
 @media (max-width: 1200px) { .lab { grid-template-columns: 240px 360px minmax(0, 1fr); } }
-/* a narrow window: the list, the trade and the chart one under the other, the page scrolls */
-@media (max-width: 900px) {
+/* a narrow window (under 1100px since D93: three columns left the chart 340px at 1024): the list, the trade and the chart one
+   under the other, the page scrolls; the end of this file frees the columns from the dragged panel width */
+@media (max-width: 1100px) {
   html.lab-on body { height: auto; overflow: visible; }
   .lab { grid-template-columns: minmax(0, 1fr); grid-auto-rows: auto; }
   .lab-side { max-height: 45vh; border-right: 0; border-bottom: 1px solid var(--line); }
@@ -1884,7 +1875,9 @@ body.lab-resizing { cursor: col-resize; user-select: none; }
 /* A narrow chart (the list open at a 1280px window leaves it 640px): the replay bar stays inside it. While there is room the
    status keeps its fixed 15ch, so the centred bar never moves while playing; on a narrow bar it may shrink, and only it. */
 .rp-bar { container-type: inline-size; }
-@container (max-width: 700px) { .rp-bar .rp-result { flex: 0 1 24ch; min-width: 0; overflow: hidden; text-overflow: ellipsis; } } /* a fixed width for the longest status ("Entry price not reached"), so the bar stays still while playing; shortened only when the bar has no room left */
+/* On a narrow bar the two worded buttons say it shorter (Entry, Real time); the status keeps its width and is never cut (D93). */
+.rp-bar .btn .sh { display: none; }
+@container (max-width: 700px) { .rp-bar .btn .lg { display: none; } .rp-bar .btn .sh { display: inline; } .rp-bar .rp-result { flex: none; } }
 
 /* What happened, after the talk (D84): each line beside its Discuss, which stays quiet until the row is pointed at or
    focused (always there on a touch screen). */
@@ -1931,7 +1924,7 @@ body.lab-resizing { cursor: col-resize; user-select: none; }
 
 /* The dashboard shell (D91): the pages not built yet say so in the tab and on their page; the Berlin clock in the top bar */
 .seg button .soon { margin-left: 6px; padding: 1px 5px; border-radius: 4px; background: var(--hover); color: var(--ink3); font-size: 11px; font-weight: 500; vertical-align: 1px; }
-.berlin-clock { color: var(--ink2); font-size: var(--text-sm); font-variant-numeric: tabular-nums; }
+.berlin-clock { display: inline-block; min-width: 5ch; text-align: right; color: var(--ink2); font-size: var(--text-sm); font-variant-numeric: tabular-nums; } /* its width from the first frame: nothing beside it moves when it fills in */
 .soon-page { padding: 32px 0 48px; }
 .soon-card { max-width: 680px; margin: 0 auto; padding: 28px 32px; border: 1px solid var(--line); border-radius: 12px; background: var(--surface); }
 .soon-card h2 { margin: 4px 0 8px; font-size: var(--text-xl); }
@@ -2042,8 +2035,9 @@ body.lab-resizing { cursor: col-resize; user-select: none; }
 .rp-v { margin: 6px 0 2px; font-size: 24px; font-weight: 600; font-variant-numeric: tabular-nums; }
 .rp-of { color: var(--ink3); font-size: var(--text-sm); font-weight: 500; }
 .rp-sub { margin: 0; color: var(--ink2); font-size: var(--text-sm); line-height: 1.4; }
-.rp-bar { height: 6px; margin-top: 10px; border-radius: 3px; background: var(--hover); overflow: hidden; }
-.rp-bar span { display: block; height: 100%; background: #0b5cad; border-radius: 3px; }
+/* the gauge; rp-gauge, not rp-bar: that name is the chart's replay bar, and its rules leaked into it (found 2026-10-10) */
+.rp-gauge { height: 6px; margin-top: 10px; border-radius: 3px; background: var(--hover); overflow: hidden; }
+.rp-gauge span { display: block; height: 100%; background: #0b5cad; border-radius: 3px; }
 .rp-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
 .rp-card { min-width: 0; padding: 16px; border: 1px solid var(--line); border-radius: 10px; background: var(--surface); }
 .rp-wide { grid-column: 1 / -1; }
@@ -2069,3 +2063,91 @@ body.lab-resizing { cursor: col-resize; user-select: none; }
 .rp-tip p { margin: 0; line-height: 1.5; color: var(--ink2); }
 .rp-tip b { color: var(--ink); }
 @media (max-width: 900px) { .rp-tiles { grid-template-columns: repeat(2, minmax(0, 1fr)); } .rp-grid { grid-template-columns: minmax(0, 1fr); } }
+
+/* The shell, second pass (D93): Kraken Pro's top bar in light: 48px, bold section names underlined when active, the
+   killzone now. The tooltips live in one layer above the page (shell.js); the CSS tooltips are gone. */
+.topbar-in { min-height: 48px; }
+@media (min-width: 1101px) { .topbar-in { padding-top: 0; padding-bottom: 0; gap: 20px; } } /* one row; narrower, it wraps as before */
+.brand h1 { font-size: 17px; }
+.brand svg { width: 24px; height: 24px; }
+#mainTabs { gap: 2px; }
+#mainTabs button { position: relative; min-height: 48px; padding: 0 10px; border-radius: 0; background: none; color: var(--ink2); font-weight: 600; font-size: 14px; white-space: nowrap; }
+#mainTabs button:hover { background: none; color: var(--ink); }
+#mainTabs button[aria-selected="true"] { color: var(--ink); background: none; }
+#mainTabs button[aria-selected="true"]::before { content: ""; position: absolute; left: 10px; right: 10px; bottom: 0; height: 2px; border-radius: 2px 2px 0 0; background: var(--accent); }
+#mainTabs button:focus-visible { outline: 2px solid var(--accent); outline-offset: -4px; border-radius: 6px; }
+.kz-pill { padding: 3px 10px; border-radius: 999px; background: var(--hover); color: var(--ink2); font-size: var(--text-xs); font-weight: 600; white-space: nowrap; font-variant-numeric: tabular-nums; }
+.kz-pill.on { background: rgba(23, 107, 61, 0.1); color: var(--pos); }
+.kz-pill:empty { display: none; }
+@media (max-width: 1180px) { .kz-pill { display: none; } }
+.tip-layer { position: fixed; z-index: 2000; max-width: 280px; padding: 6px 8px; border-radius: 6px; background: var(--ink); color: #fff; font: 500 var(--text-xs)/1.35 var(--font); pointer-events: none; box-shadow: 0 4px 14px rgba(19, 23, 34, 0.18); overflow-wrap: anywhere; }
+/* the right group fills the bar from the search on and packs to the right: its edge stays put while the killzone and the clock
+   fill in after the first frame (a layout shift otherwise), and nothing in it shrinks or is cut */
+.top-right { flex: 1 0 auto; justify-content: flex-end; }
+.top-right > * { flex: none; }
+.live-status { flex: none; }
+
+/* The layouts checked on every page at 360 to 1920px (D93, 2026-10-10). */
+/* the legend ends before the Nexus table, so it wraps instead of running under it */
+.cv-wrap:has(> .nx-table:not([hidden]):not(:empty)) > .cv-legend { max-width: calc(100% - 56px - 80px - 252px); }
+/* a narrow replay bar: the speed goes first, then the time; the buttons and the result stay */
+@container (max-width: 560px) { .rp-bar select, .rp-bar label[for="rpSpeed"] { display: none; } }
+@container (max-width: 440px) { .rp-bar .rp-time { display: none; } }
+/* the Review under 1100px: one column, the dragged panel width and the talk window's width give way (set after them) */
+@media (max-width: 1100px) {
+  .lab, .lab.no-list { grid-template-columns: minmax(0, 1fr); }
+  .lab-resize { display: none; }
+  .lab-talk-back, .lab.no-list .lab-talk-back { width: auto; right: 0; }
+  .lab-talk, .lab.no-list .lab-talk { width: auto; right: 16px; }
+  #mainTabs button { min-height: 40px; }
+}
+/* thin, quiet scrollbars in the panels (Windows draws wide grey ones) */
+.lab-items, .lab-detail, .lab-talk-body > .lab-conv, .wl-scroll, .drawer-body, .dlg-body, .ind-body, .ind-nav, .sym-list { scrollbar-width: thin; scrollbar-color: #c3c7d1 transparent; }
+/* a phone: the trades table scrolls sideways, but its empty line stays in view */
+@media (max-width: 700px) { .trades tr.empty td { display: block; max-width: calc(100vw - 2 * var(--gutter)); height: auto; padding: 36px 8px; } }
+
+/* The review's path (D93, the trader 2026-10-10: the five tiles "look weird"): one flat strip in the manner of Kraken Pro's
+   market strip, each part's name in small capitals over its state, a dot green when the part is done. Content widths, so
+   nothing is ever cut; on a narrow panel a part wraps to a second row. These rules come last and replace the tiles above. */
+.lab-path { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 2px 0; margin: 12px -18px 0; padding: 6px 10px; border-top: 1px solid var(--line); border-bottom: 1px solid var(--line); } /* edge to edge, like Kraken Pro's strips */
+.lab-path button { flex: 0 1 auto; display: grid; grid-template-columns: auto minmax(0, 1fr); grid-template-rows: auto auto; column-gap: 5px; row-gap: 3px; align-items: center; justify-items: start; min-width: 0; padding: 3px 4px; border: 0; border-radius: 6px; background: none; text-align: left; }
+.lab-path button:hover { background: var(--hover); border-color: transparent; }
+.lab-path .nm { grid-row: 1; grid-column: 1 / -1; font-size: 10px; font-weight: 600; letter-spacing: 0.04em; text-transform: uppercase; color: var(--ink3); line-height: 1; }
+.lab-path .n { grid-row: 2; grid-column: 1; width: 7px; height: 7px; font-size: 0; color: transparent; background: none; box-shadow: inset 0 0 0 1.5px var(--field); }
+.lab-path .n svg { display: none; }
+.lab-path button[data-done="true"] .n { background: var(--pos); box-shadow: none; }
+.lab-path .st { grid-row: 2; grid-column: 2; font-size: 11.5px; font-weight: 600; color: var(--ink); text-align: left; white-space: nowrap; line-height: 1; font-variant-numeric: tabular-nums; }
+.lab-path button:not([data-done="true"]) .st { color: var(--ink2); font-weight: 500; }
+/* a phone's chart: the legend wraps onto the candles and the zones, so its lines sit on a light chip (contrast) */
+@media (max-width: 700px) { .cv-legend .lg-sym, .cv-legend .lg-row { background: rgba(255, 255, 255, 0.88); border-radius: 4px; padding-left: 4px; padding-right: 4px; width: max-content; max-width: 100%; } }
+/* a phone's chart: the Nexus table covered a third of a 300px chart and left the legend no room; it steps aside under 700px */
+@media (max-width: 700px) { .cv-wrap > .nx-table { display: none; } .cv-wrap:has(> .nx-table:not([hidden]):not(:empty)) > .cv-legend { max-width: calc(100% - 56px - 80px); } }
+@media (max-width: 700px) { .cv-legend .lg-sym b { white-space: normal; } } /* the coin's title wraps on a phone */
+
+/* ---- The Review panel as one system (D94, the trader 2026-10-10: "make a better decision for a better ux/ui that works well
+   for all devices ... more column alignment ... breathing in spacing and good choice of font sizes"). One left edge (20px), one
+   type scale (the coin 20px, words 14px, side notes 13px, labels 10px small capitals), the data as flush strips that run edge
+   to edge (the path, then the numbers under it, one rule between), a rule and 20px of air before each part, every number
+   tabular. These rules come last and replace the cards and sizes above. */
+.lab-detail { padding: 16px 20px 28px; font-size: 14px; line-height: 1.45; }
+.lab-detail .k, .lab-detail p.k { font-size: 13px; }
+.lab-top { align-items: center; }
+.lab-top > .lab-sub { margin-top: 4px; font-size: 13px; color: var(--ink2); }
+.lab-path { margin: 14px -20px 0; padding: 8px 14px; border-bottom: 0; }
+.lab-path button { padding: 4px 6px; }
+.lab-nums { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 0 8px; margin: 0 -20px; padding: 8px 20px 12px; border-bottom: 1px solid var(--line); border-radius: 0; background: none; }
+.lab-nums > div { display: grid; gap: 5px; min-width: 0; align-content: start; }
+.lab-nums .k { font-size: 10px; font-weight: 600; letter-spacing: 0.04em; text-transform: uppercase; color: var(--ink3); line-height: 1; white-space: nowrap; }
+.lab-nums b { font-size: 15px; font-weight: 600; font-variant-numeric: tabular-nums; line-height: 1.1; }
+.lab-outcome { margin-top: 14px; align-items: center; gap: 8px; }
+.lab-detail .lab-sec { margin: 20px -20px 0; padding: 18px 20px 0; border-top: 1px solid var(--line); }
+.lab-detail .lab-sec-h { margin: 0 0 10px; }
+.lab-detail .lab-sec-h .lab-fold span { font-size: 13px; font-weight: 600; }
+.lab-detail h5.lab-part, .lab-detail h5.lab-quick-h, .lab-detail .lab-settled h5 { font-size: 11px; font-weight: 600; letter-spacing: 0.04em; text-transform: uppercase; color: var(--ink2); }
+.lab-detail .lab-foot { margin-top: 28px; }
+@media (max-width: 480px) { .lab-nums { grid-template-columns: repeat(2, minmax(0, 1fr)); row-gap: 12px; } }
+.lab-detail .lab-done { flex-direction: column; align-items: flex-start; gap: 10px; padding: 12px 14px; }
+.lab-detail .lab-done p { flex: none; font-size: 13.5px; } /* flex none: in a column its 200px basis became height */
+.lab-detail .lab-talk-in { margin-top: 10px; }
+/* a 340px panel (a window up to 1300px): the strip's words a touch smaller and closer, so a fresh trade's five states (not yet) still share one row */
+@media (max-width: 1300px) { .lab-path { padding: 8px 12px; } .lab-path button { padding: 4px 4px; column-gap: 4px; } .lab-path .nm { font-size: 9.5px; letter-spacing: 0.03em; } .lab-path .st { font-size: 11px; } .lab-path .n { width: 6px; height: 6px; } }

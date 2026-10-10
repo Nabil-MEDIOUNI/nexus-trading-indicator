@@ -3,12 +3,12 @@ const { test, expect, openApp, seedTrade, expectNoViolations, hasHorizontalOverf
 
 test.describe("the main tabs", () => {
   test("the pages of a trading day in order, the Journal shown first; the empty strategy tabs are gone", async ({ page }) => {
-    // D91: Today, Chart, Journal, Review, Setups, Reports, Research; the ones not built yet say Soon (hidden from the name)
+    // D91, D93: Plan, Chart, Journal, Review, Playbook, Analytics, Research (the bar has no Soon pills; each page says it)
     await page.goto("/");
     await expect(page.getByRole("tab", { name: "Journal" })).toHaveAttribute("aria-selected", "true");
     const names = await page.locator("#mainTabs [role=tab]").evaluateAll((els) => els.map((e) => e.childNodes[0].textContent.trim()));
-    expect(names).toEqual(["Today", "Chart", "Journal", "Review", "Setups", "Reports", "Research"]);
-    for (const name of ["Today", "Setups", "Research"]) await expect(page.getByRole("tab", { name, exact: true })).toHaveCount(1); // "Soon" is not in the name
+    expect(names).toEqual(["Plan", "Chart", "Journal", "Review", "Playbook", "Analytics", "Research"]);
+    for (const name of ["Plan", "Playbook", "Research"]) await expect(page.getByRole("tab", { name, exact: true })).toHaveCount(1); // "Soon" is not in the name
     for (const name of ["Forward Testing", "Backtesting", "Evidence"]) await expect(page.getByRole("tab", { name })).toHaveCount(0);
   });
 
@@ -20,24 +20,25 @@ test.describe("the main tabs", () => {
     await page.keyboard.press("End");
     await expect(page.getByRole("tab", { name: "Research" })).toHaveAttribute("aria-selected", "true");
     await page.keyboard.press("Home");
-    await expect(page.getByRole("tab", { name: "Today" })).toHaveAttribute("aria-selected", "true");
+    await expect(page.getByRole("tab", { name: "Plan" })).toHaveAttribute("aria-selected", "true");
     await expect(page.locator("#mainTabs [role=tab][tabindex='0']")).toHaveCount(1);
   });
 
   test("every page has its address, the old ones forward, and the gear opens Settings", async ({ page }) => {
     // D91: /today /chart /journal /review /setups /reports /research /settings; / and /#tab=chart still open their page
-    for (const [path, tab, panel] of [["/today", "Today", "#todayTab"], ["/chart", "Chart", "#chartTab"], ["/journal", "Journal", "#journalTab"], ["/setups", "Setups", "#setupsTab"], ["/reports", "Reports", "#reportsTab"], ["/research", "Research", "#researchTab"]]) {
+    for (const [path, tab, panel] of [["/plan", "Plan", "#todayTab"], ["/chart", "Chart", "#chartTab"], ["/journal", "Journal", "#journalTab"], ["/playbook", "Playbook", "#setupsTab"], ["/analytics", "Analytics", "#reportsTab"], ["/research", "Research", "#researchTab"]]) {
       await page.goto(path + "?asof=1789806660000");
       await expect(page.getByRole("tab", { name: tab, exact: true })).toHaveAttribute("aria-selected", "true");
       await expect(page.locator(panel)).toBeVisible();
     }
     await expect(page.locator("#researchTab .soon-tag")).toHaveText("Coming soon");
+    for (const [old, now] of [["/today", /\/plan/], ["/setups", /\/playbook$/], ["/reports", /\/analytics/]]) { await page.goto(old); await expect(page).toHaveURL(now); } // the names of D91 (D93)
     await page.goto("/#tab=chart");
     await expect(page).toHaveURL(/\/chart(\?[^#]*)?$/);
     await page.goto("/");
     await expect(page).toHaveURL(/\/journal/);
-    await page.getByRole("tab", { name: "Reports", exact: true }).click();
-    await expect(page).toHaveURL(/\/reports/);
+    await page.getByRole("tab", { name: "Analytics", exact: true }).click();
+    await expect(page).toHaveURL(/\/analytics/);
     await page.goBack();
     await expect(page.getByRole("tab", { name: "Journal" })).toHaveAttribute("aria-selected", "true");
     await page.locator("#settingsBtn").click();
@@ -77,8 +78,8 @@ test.describe("the main tabs", () => {
   test("Reports: the evaluation in R, the equity curve, the spread, the setups and the trades, each with its count", async ({ page, app }) => {
     // D92: from the journal's closed trades here (the test server's reviewed trades have no result)
     for (const [k, r] of [[1, 2.52], [2, -1], [3, 1.5]]) await seedTrade(app, { id: `TRADE|ALGO|rp-${k}`, time: 1789806660000 - (10 - k) * 3600000, rMultiple: r, pattern: k === 2 ? "Sweep" : "Asia touch" }, "closed");
-    await page.goto("/reports?asof=1789806660000");
-    await expect(page.locator(".rp-head h2")).toHaveText("Reports");
+    await page.goto("/analytics?asof=1789806660000");
+    await expect(page.locator(".rp-head h2")).toHaveText("Analytics");
     await expect(page.locator(".rp-empty")).toContainText("No reviewed trade with a result yet");
     await page.locator('.rp-src [data-src="journal"]').click();
     await expect(page.locator("#rpN")).toHaveText("3 trades: too few to judge (30 at least)");
@@ -112,8 +113,8 @@ test.describe("the main tabs", () => {
     await expect(page.getByRole("tab", { name: "Review" })).toHaveAttribute("aria-selected", "true");
     await expect(page.locator("#labTab")).toBeVisible();
     await expect(page.locator("#journalTab")).toBeHidden();
-    await page.goto("/reports"); // a new page's own address, before the app scripts
-    await expect(page.getByRole("tab", { name: "Reports", exact: true })).toHaveAttribute("aria-selected", "true");
+    await page.goto("/analytics"); // a new page's own address, before the app scripts
+    await expect(page.getByRole("tab", { name: "Analytics", exact: true })).toHaveAttribute("aria-selected", "true");
     await expect(page.locator("#reportsTab")).toBeVisible();
   });
 
@@ -196,5 +197,57 @@ test.describe("every page loads, reloads and holds still", () => {
       }
     }
     expect(errors).toEqual([]);
+  });
+});
+
+test.describe("the shell: the killzone now, nothing cut (D93)", () => {
+  test("the top bar says the killzone now and its time left, or the next one", async ({ page }) => {
+    await page.goto("/journal?asof=" + Date.UTC(2026, 9, 7, 7, 0)); // 09:00 Berlin: London runs until 11:00
+    await expect(page.locator("#kzPill")).toHaveText("London ends in 2h 00m");
+    await expect(page.locator("#kzPill")).toHaveClass(/on/);
+    await page.goto("/journal?asof=" + Date.UTC(2026, 9, 7, 10, 0)); // 12:00 Berlin: NY AM next, at 15:30
+    await expect(page.locator("#kzPill")).toHaveText(/^NY AM starts in 3h 30m$/);
+  });
+
+  for (const width of [1440, 1280, 1024]) {
+    test(`every page at ${width}px: each tooltip lies whole inside the window, no visible text is clipped`, async ({ page }) => {
+      // the trader, 2026-10-10: "make sure none of the text is cut, or tooltips are cut on hovering"
+      await page.setViewportSize({ width, height: 800 });
+      for (const path of ["/plan", "/chart", "/journal", "/review", "/playbook", "/analytics", "/research", "/settings/data"]) {
+        await page.goto(path + "?asof=1789806660000");
+        await expect(page.locator("html")).not.toHaveClass(/booting/);
+        await page.waitForTimeout(path === "/chart" ? 1500 : 400);
+        const out = await page.evaluate(() => {
+          const vw = innerWidth, vh = innerHeight, bad = [];
+          for (const el of document.querySelectorAll("[data-tip]")) {
+            const r = el.getBoundingClientRect();
+            if (!r.width || !r.height || r.bottom < 0 || r.top > vh || !el.checkVisibility()) continue;
+            window.NexusTip.place(el);
+            const t = document.getElementById("tipLayer"), q = t.getBoundingClientRect();
+            if (t.hidden || t.textContent !== el.dataset.tip || q.left < 0 || q.top < 0 || q.right > vw || q.bottom > vh) bad.push("tip " + el.dataset.tip);
+          }
+          window.NexusTip.hide();
+          for (const el of document.querySelectorAll("body *")) {
+            if (el.children.length || !el.textContent.trim() || el.closest(".sr, [hidden], dialog:not([open])") || !el.checkVisibility()) continue;
+            const cs = getComputedStyle(el);
+            if (cs.overflow === "visible" && cs.textOverflow !== "ellipsis") continue;
+            if (el.scrollWidth > el.clientWidth + 1 && !el.title) bad.push("cut " + el.tagName + "." + el.className + " " + el.textContent.trim().slice(0, 30));
+          }
+          return bad;
+        });
+        expect(out, `${path} at ${width}px`).toEqual([]);
+      }
+    });
+  }
+
+  test("a tooltip shows on hover after a moment, inside the window at the right edge, and goes on leaving", async ({ page }) => {
+    await openApp(page);
+    await page.locator("#helpBtn").hover();
+    await expect(page.locator("#tipLayer")).toBeVisible();
+    await expect(page.locator("#tipLayer")).toHaveText("How it works");
+    const q = await page.locator("#tipLayer").boundingBox(), vw = page.viewportSize().width;
+    expect(q.x + q.width).toBeLessThanOrEqual(vw - 7);
+    await page.mouse.move(5, 400);
+    await expect(page.locator("#tipLayer")).toBeHidden();
   });
 });

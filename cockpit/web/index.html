@@ -18,7 +18,7 @@
     var h = new URLSearchParams(location.hash.slice(1)), d = document.documentElement, path = location.pathname;
     d.classList.add("booting"); setTimeout(function () { d.classList.remove("booting"); }, 2500);
     var tb = h.get("tab");
-    var pages = { "/today": "today", "/chart": "chart", "/journal": "journal", "/setups": "setups", "/reports": "reports", "/research": "research", "/settings": "settings" };
+    var pages = { "/plan": "today", "/today": "today", "/chart": "chart", "/journal": "journal", "/playbook": "setups", "/setups": "setups", "/analytics": "reports", "/reports": "reports", "/research": "research", "/settings": "settings" };
     d.dataset.tab = path === "/review" || path.indexOf("/review/") === 0 ? "lab" : pages[path] || (path.indexOf("/settings/") === 0 ? "settings" : path === "/" && tb && tb !== "lab" && /^(today|chart|journal|setups|reports|research|settings)$/.test(tb) ? tb : "journal");
     if (d.dataset.tab === "lab") d.classList.add("lab-on"); // its full-width layout from the first frame
     d.dataset.view = h.get("view") === "history" ? "history" : "open";
@@ -68,16 +68,17 @@
       </div>
       <nav aria-label="Sections">
         <div class="seg" role="tablist" aria-label="Sections" id="mainTabs">
-          <button id="tabTodayBtn" role="tab" aria-selected="false" aria-controls="todayTab" tabindex="-1" type="button">Today<span class="soon" aria-hidden="true">Soon</span></button>
+          <button id="tabTodayBtn" role="tab" aria-selected="false" aria-controls="todayTab" tabindex="-1" type="button">Plan</button>
           <button id="tabChartBtn" role="tab" aria-selected="false" aria-controls="chartTab" tabindex="-1" type="button">Chart</button>
           <button id="tabJournalBtn" role="tab" aria-selected="true" aria-controls="journalTab" type="button">Journal</button>
           <button id="tabLabBtn" role="tab" aria-selected="false" aria-controls="labTab" tabindex="-1" type="button">Review</button>
-          <button id="tabSetupsBtn" role="tab" aria-selected="false" aria-controls="setupsTab" tabindex="-1" type="button">Setups<span class="soon" aria-hidden="true">Soon</span></button>
-          <button id="tabReportsBtn" role="tab" aria-selected="false" aria-controls="reportsTab" tabindex="-1" type="button">Reports</button>
-          <button id="tabResearchBtn" role="tab" aria-selected="false" aria-controls="researchTab" tabindex="-1" type="button">Research<span class="soon" aria-hidden="true">Soon</span></button>
+          <button id="tabSetupsBtn" role="tab" aria-selected="false" aria-controls="setupsTab" tabindex="-1" type="button">Playbook</button>
+          <button id="tabReportsBtn" role="tab" aria-selected="false" aria-controls="reportsTab" tabindex="-1" type="button">Analytics</button>
+          <button id="tabResearchBtn" role="tab" aria-selected="false" aria-controls="researchTab" tabindex="-1" type="button">Research</button>
         </div>
       </nav>
       <div class="top-right">
+        <span class="kz-pill" id="kzPill" role="status"></span>
         <div class="activity" id="activity" role="status" aria-live="polite" hidden><svg class="ic sm spin" aria-hidden="true" focusable="false"><use href="#i-loader"/></svg><span class="txt"></span></div>
         <time class="berlin-clock" id="berlinClock" title="Berlin time"></time>
         <div class="live-status">
@@ -161,8 +162,8 @@
           <select id="rpSpeed" data-tip="Candles per second"><option value="1">1 candle/s</option><option value="3" selected>3 candles/s</option><option value="10">10 candles/s</option></select>
           <span class="rp-time" id="rpTime"></span>
           <span class="rp-result" id="rpResult" role="status" hidden></span>
-          <button type="button" class="btn ghost" id="rpEntry" hidden>Back to the entry</button>
-          <button type="button" class="btn ghost" id="rpExit">Jump to real time</button>
+          <button type="button" class="btn ghost" id="rpEntry" aria-label="Back to the entry" hidden><span class="lg">Back to the entry</span><span class="sh" aria-hidden="true">Entry</span></button>
+          <button type="button" class="btn ghost" id="rpExit" aria-label="Jump to real time"><span class="lg">Jump to real time</span><span class="sh" aria-hidden="true">Real time</span></button>
         </div>
         <dialog class="ind-dlg" id="indDlg" aria-labelledby="indDlgTitle">
           <div class="ind-head"><h2 id="indDlgTitle">Settings</h2></div>
@@ -262,7 +263,7 @@
     <section id="todayTab" class="soon-page" role="tabpanel" aria-labelledby="tabTodayBtn" hidden>
       <div class="soon-card">
         <p class="soon-tag">Coming soon</p>
-        <h2>Today</h2>
+        <h2>Plan</h2>
         <p class="soon-lead">Your plan before the session, the way professionals start their day: the story first, then the killzone.</p>
         <h3>What it will hold</h3>
         <ul class="soon-list"><li>The session plan: the bias of the higher timeframes, the levels price is working, what would cancel the idea</li><li>The R used today against your 1R cap, and the trades still open</li><li>The day's rule breaks, from the checklist of each trade</li><li>The scripts of the setups you trade, beside the chart</li><li>Warnings, never blocks: you decide</li></ul>
@@ -273,7 +274,7 @@
     <section id="setupsTab" class="soon-page" role="tabpanel" aria-labelledby="tabSetupsBtn" hidden>
       <div class="soon-card">
         <p class="soon-tag">Coming soon</p>
-        <h2>Setups</h2>
+        <h2>Playbook</h2>
         <p class="soon-lead">Your playbook: one page per setup, its rules and every trade that carries its name.</p>
         <h3>What it will hold</h3>
         <ul class="soon-list"><li>The setup's script, with each of its versions</li><li>The checks of the checklist it must pass</li><li>Every trade with its name, each with how it kept the script</li><li>Its numbers in R: trades, win rate, expectancy, with the count each rests on</li><li>Later, its backtest beside its live trades, the newest year locked</li></ul>
@@ -597,6 +598,7 @@
   <div class="toast" id="toast" popover="manual" aria-hidden="true"></div>
 
   <div id="rowMenu" class="row-menu" popover="manual" role="menu" aria-label="Trade actions"></div>
+  <div id="tipLayer" class="tip-layer" role="tooltip" hidden></div>
   <div id="infoPop" class="info-pop" popover="manual" role="tooltip"><div class="info-pop-body" id="infoPopBody"></div><span class="info-pop-arrow" aria-hidden="true"></span></div>
 
   <script>
@@ -636,6 +638,7 @@
   <script src="/draw-tools.js"></script>
   <script src="/chart-view.js"></script>
 <script src="/lab-view.js"></script>
+  <script src="/shell.js"></script>
   <script src="/engine/reports.js"></script>
   <script src="/reports-view.js"></script>
   <script src="/watchlist.js"></script>

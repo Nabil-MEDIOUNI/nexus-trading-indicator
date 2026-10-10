@@ -248,9 +248,9 @@ const LabView = (function () {
     const cs = entryChecksOf(t);
     const parts = [
       ["checklist", "Checklist", cs.length > 0, cs.length ? `${entryWith(cs)} of ${cs.length}` : "none"],
-      ["talk", "Talk", !!(lastC && lastC.done), lastC && lastC.done ? "done" : d.length ? `${d.length} message${d.length === 1 ? "" : "s"}` : "not started"],
+      ["talk", "Talk", !!(lastC && lastC.done), lastC && lastC.done ? "done" : d.length ? `${d.length} message${d.length === 1 ? "" : "s"}` : "no talk"],
       ["story", "Story", (t.story || []).length > 0 && !storyOld(t), (t.story || []).length ? (storyOld(t) ? "old" : `${t.story.length} lines`) : ms ? "not yet" : "no candles"],
-      ["verdict", "Verdict", !!(t.grade && named), t.grade ? (named ? t.grade : `${t.grade}, no name`) : "not graded"],
+      ["verdict", "Verdict", !!(t.grade && named), t.grade ? (named ? t.grade : `${t.grade}, no name`) : "no grade"],
       ["script", "Script", steps > 0, steps ? `${steps} step${steps === 1 ? "" : "s"}` : "empty"],
     ];
     return parts.map(([part, name, done, st], k) => `<button type="button" data-go="${part}" data-done="${done}"><span class="n">${done ? IC.check : k + 1}</span><span class="nm">${name}</span><span class="st">${esc(st)}</span></button>`).join("");
