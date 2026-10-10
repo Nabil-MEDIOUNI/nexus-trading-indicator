@@ -258,6 +258,14 @@ class ServedByTheCandleStore(unittest.TestCase):
             self.assertEqual(len(got["candles"]), 20)
             self.assertTrue(got["complete"])
             self.assertEqual(got["candles"][0][:5], [start, 1.0, 1.1, 0.9, 1.05])
+            # a range that starts before the market's first minute is still the history's (D97: the stress test found the
+            # daily candles before 2024 missing on four coins because the time before the first trade counted as a gap)
+            got = store.get(
+                "ALGO", "5m", start - 50 * MIN, now - ms, with_forming=False
+            )
+            self.assertEqual(calls, [])
+            self.assertEqual(len(got["candles"]), 20)
+            self.assertEqual(got["candles"][0][0], start)
             store.close()
             h.close()
         finally:

@@ -33,10 +33,11 @@ const bars = (rows) => rows.map((r) => ({ time: r[0], open: r[1], high: r[2], lo
 const near = (a, b, rel = 1e-9) => Math.abs(a - b) <= Math.max(1e-9, Math.abs(b) * rel);
 const iso = (t) => new Date(t).toISOString().replace(".000Z", "Z");
 
-function capture(coin, tf, out) {
+function capture(coin, tf, out, which) {
   const tool = path.join(__dirname, "tv-capture.js");
-  for (const [study, suffix] of STUDIES) {
+  for (const [study, suffix] of STUDIES.filter(([st]) => which.includes(st))) {
     const file = path.join(out, `${coin}USD-${tf}${suffix}.json`);
+    if (fs.existsSync(file) && !process.argv.includes("--fresh")) { console.log(`kept ${path.basename(file)} (captured ${JSON.parse(fs.readFileSync(file, "utf8")).capturedAt}; --fresh to take it again)`); continue; }
     const args = [tool, "--symbol", `KRAKEN:${coin}USD`, "--tf", tf, "--out", out, "--study", study];
     if (study !== "Nexus") args.push("--htf", "0"); // the other two draw from the chart's own candles only
     const t = Date.now();
@@ -61,12 +62,15 @@ async function candlesCheck(cap, coin, tf, server) {
   if (!tv.length) return { ok: false, compared: 0, problems: ["no candles in the capture"] };
   const ours = await ourCandles(server, coin, tf, tv[0][0], tv[tv.length - 1][0]);
   const byT = new Map(ours.map((c) => [c[0], c]));
-  const problems = [], missing = [], extra = [], diff = [], volDiff = [];
+  const problems = [], missing = [], extra = [], diff = [], volDiff = [], diffT = new Set();
   const tvT = new Set(tv.map((c) => c[0]));
+  // the live edge: candles of the last ten minutes before the capture may not have reached the history yet (the keeper
+  // writes a closed candle a moment after its close); reported apart, never a failure
+  const edge = Date.parse(cap.capturedAt || 0) - 10 * MIN_MS, lateMissing = [];
   for (const c of tv) {
     const o = byT.get(c[0]);
-    if (!o) { missing.push(iso(c[0])); continue; }
-    for (const [k, name] of [[1, "open"], [2, "high"], [3, "low"], [4, "close"]]) if (!near(o[k], c[k])) diff.push(`${iso(c[0])} ${name} tv ${c[k]} ours ${o[k]}`);
+    if (!o) { (c[0] >= edge ? lateMissing : missing).push(iso(c[0])); continue; }
+    for (const [k, name] of [[1, "open"], [2, "high"], [3, "low"], [4, "close"]]) if (!near(o[k], c[k])) { diff.push(`${iso(c[0])} ${name} tv ${c[k]} ours ${o[k]}`); diffT.add(c[0]); }
     if (c[5] != null && o[5] != null && !near(o[5], c[5], 0.01)) volDiff.push(`${iso(c[0])} volume tv ${c[5]} ours ${o[5]}`);
   }
   for (const o of ours) if (!tvT.has(o[0])) extra.push(iso(o[0]));
@@ -74,8 +78,8 @@ async function candlesCheck(cap, coin, tf, server) {
   const step = MINUTES[tf] * MIN_MS, holes = tf === "M" ? 0 : tv.filter((c, i) => i && c[0] - tv[i - 1][0] !== step).length;
   if (missing.length) problems.push(`${missing.length} TradingView candles missing on our side (first ${missing.slice(0, 3).join(", ")})`);
   if (extra.length) problems.push(`${extra.length} of our candles TradingView has not (first ${extra.slice(0, 3).join(", ")})`);
-  if (diff.length) problems.push(`${diff.length} candles with another open, high, low or close (first ${diff.slice(0, 3).join("; ")})`);
-  return { ok: !problems.length, compared: tv.length, problems, note: `${holes} holes in TradingView's own series, ${volDiff.length} candles with a volume over 1% apart` };
+  if (diff.length) problems.push(`${diffT.size} candles with another open, high, low or close (first ${diff.slice(0, 3).join("; ")})`);
+  return { ok: !problems.length, compared: tv.length, problems, note: `${holes} holes in TradingView's own series, ${volDiff.length} candles with a volume over 1% apart${lateMissing.length ? `, ${lateMissing.length} at the live edge not stored yet` : ""}`, volDiff: volDiff.slice(0, 5), diff: diff.slice(0, 20) };
 }
 
 function nexusCheck(cap) {
@@ -149,10 +153,13 @@ async function main() {
   const coins = flag(argv, "coins", "BTC").split(","), tfs = flag(argv, "tfs", "15").split(",");
   const out = flag(argv, "out", path.join(__dirname, "..", "data", "parity", new Date().toISOString().slice(0, 10)));
   const server = flag(argv, "server", "http://localhost:8000"), doCapture = argv.includes("--capture");
+  // --studies sr,liquidity,nexus: which to capture (TradingView's Basic plan runs two indicators at a time, so the channels go
+  // in a second pass with Liquidity Swings taken off the chart); the compare reads whatever captures the folder holds
+  const which = flag(argv, "studies", "sr,liquidity,nexus").split(",").map((k) => ({ sr: STUDIES[0][0], liquidity: STUDIES[1][0], nexus: STUDIES[2][0] })[k]).filter(Boolean);
   fs.mkdirSync(out, { recursive: true });
   const results = [], lines = [];
   for (const coin of coins) for (const tf of tfs) {
-    if (doCapture) capture(coin, tf, out);
+    if (doCapture) capture(coin, tf, out, which);
     const file = (suffix) => path.join(out, `${coin}USD-${tf}${suffix}.json`);
     const read = (suffix) => (fs.existsSync(file(suffix)) ? JSON.parse(fs.readFileSync(file(suffix), "utf8")) : null);
     const nx = read(""), lq = read("-liquidity-swings"), sr = read("-support-resistance-srchannel");

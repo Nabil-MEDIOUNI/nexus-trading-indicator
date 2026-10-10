@@ -463,12 +463,16 @@ class CandleStore:
         # without a call to Kraken; Kraken's API is asked only for the newest candles the history has not reached yet.
         pre = []
         if self.local is not None and tf in LOCAL_TFS and end >= frm_a:
-            covered = self.local.covered_until(coin) or 0
+            spans = self.local.spans(coin)
+            covered = spans[-1][1] if spans else 0
+            first = (
+                spans[0][0] if spans else 0
+            )  # the market's first minute: before it there is nothing to cover (D97)
             last_local = min(
                 end, ((covered // ms) * ms) - ms
             )  # the newest candle whose minutes are all covered
             if last_local >= frm_a and not self.local.gaps(
-                coin, frm_a, last_local + ms
+                coin, max(frm_a, first), last_local + ms
             ):
                 pre = [tuple(r) for r in self.local.rows(coin, tf, frm_a, last_local)]
                 frm_a = last_local + ms
