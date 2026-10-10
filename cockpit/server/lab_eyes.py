@@ -196,7 +196,17 @@ def map_periods(market, at):
     return out, labels
 
 
-SNAP_TF = {"1m": "1min", "5m": "5min", "15m": "15min", "1h": "1H", "4h": "4H"}
+# the timeframes whose gaps the map reader gives Claude, named as the chart names them (D101: the Daily and Weekly too; the
+# reader stopped at 4H and Claude never saw a Daily gap unless the chart happened to draw it)
+SNAP_TF = {
+    "1m": "1min",
+    "5m": "5min",
+    "15m": "15min",
+    "1h": "1H",
+    "4h": "4H",
+    "1d": "D",
+    "1w": "W",
+}
 
 
 def _iso(ms):
@@ -795,9 +805,11 @@ def _gap_said(z, at):
 
 
 def _zone(name, word=""):
-    """ "FVG (4H)" said as "4H FVG", "S/R (15min)" as "15m S/R zone"."""
+    """ "FVG (4H)" said as "4H FVG", "S/R (15min)" as "15m S/R zone", "FVG (D)" as "Daily FVG"."""
     m = re.match(r"^(.*?)\s*\((.+)\)$", name or "")
-    said = f"{m.group(2).replace('min', 'm')} {m.group(1)}" if m else (name or "zone")
+    tf = m.group(2).replace("min", "m") if m else ""
+    tf = {"D": "Daily", "W": "Weekly", "M": "Monthly"}.get(tf, tf)
+    said = f"{tf} {m.group(1)}" if m else (name or "zone")
     return f"{said} {word}".strip()
 
 

@@ -315,7 +315,7 @@ test.describe("drawings sit on their candles", () => {
     // the real gaps: the 1H and 4H ones on a 15m chart are drawn in their own colours, the chart's own in the trader's black
     await page.evaluate(() => ChartView.chart.render());
     const colours = await page.evaluate(() => Object.fromEntries(ChartView.chart.state.baseItems.filter((i) => i.type === "box" && /^FVG/.test(i.text || "")).map((i) => [i.text, i.border])));
-    for (const [name, col] of Object.entries(colours)) expect(col, name).toBe({ "FVG (15min)": "rgba(0,0,0,1)", "FVG (1H)": "rgba(41,98,255,0.85)", "FVG (4H)": "rgba(156,39,176,0.85)" }[name]);
+    for (const [name, col] of Object.entries(colours)) expect(col, name).toBe({ "FVG (15min)": "rgba(0,0,0,1)", "FVG (1H)": "rgba(41,98,255,0.85)", "FVG (4H)": "rgba(156,39,176,0.85)", "FVG (D)": "rgba(230,81,0,0.85)", "FVG (W)": "rgba(0,121,107,0.85)" }[name]);
     expect(Object.keys(colours).length).toBeGreaterThan(0);
     // the 15m gaps on the 5m chart (2026-10-04: "15min fvg is not appearing on the 5min and 1min")
     await page.locator('#cvTfs [data-tf="5m"]').click();

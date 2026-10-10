@@ -1431,3 +1431,59 @@ class FromTheMap(unittest.TestCase):
         self.assertEqual(
             entry_rows(market), ["Entry inside the bearish 15m FVG of 08:05"]
         )
+
+    # D101 (the trader, 2026-10-10: "FVG of the Daily and weekly are not being shown ... i need them to be aware of all the
+    # indicators"): the map reader gave Claude the gaps of 1m to 4H only; a Daily or Weekly gap reached the talk only when the
+    # chart happened to draw it. Now the reader covers the Daily and the Weekly, named as the chart names them.
+
+    def test_daily_and_weekly_gaps_from_the_map_reach_the_line_and_are_said_by_name(
+        self,
+    ):
+        at = self.at
+
+        def gap(tf, drawn, known, lo, hi, d=-1):
+            return [
+                {
+                    "id": f"fvg|{tf}|{drawn}|{d}",
+                    "concept": "fvg",
+                    "kind": "fvg",
+                    "drawnAt": drawn,
+                    "knownAt": known,
+                    "dir": d,
+                    "lo": lo,
+                    "hi": hi,
+                }
+            ]
+
+        market = dict(
+            self.market,
+            **{
+                "1d": {
+                    "events": gap(
+                        "1d", at - 3 * 24 * 60 * MIN, at - 60 * MIN, 121.0, 121.2
+                    )
+                },
+                "1w": {
+                    "events": gap(
+                        "1w",
+                        at - 21 * 24 * 60 * MIN,
+                        at - 7 * 24 * 60 * MIN,
+                        118.0,
+                        119.0,
+                    )
+                },
+            },
+        )
+        gaps = E.map_gaps(market, at, self.trade["entry"])
+        self.assertEqual(sorted(z["name"] for z in gaps), ["FVG (D)", "FVG (W)"])
+        rows = [
+            m["text"]
+            for m in E.moments(self.trade, {}, self.rows, {}, market)
+            if m["part"] == "entry" and m["kind"] == "fvg"
+        ]
+        self.assertEqual(len(rows), 1, rows)
+        self.assertTrue(
+            rows[0].startswith("Entry inside the bearish Daily FVG of "), rows[0]
+        )
+        self.assertEqual(E._zone("FVG (W)"), "Weekly FVG")
+        self.assertEqual(E._zone("FVG (4H)"), "4H FVG")
