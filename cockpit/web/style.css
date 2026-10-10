@@ -2019,3 +2019,12 @@ body.lab-resizing { cursor: col-resize; user-select: none; }
 }
 @keyframes wl-up { from { background: rgba(23, 107, 61, 0.14); } to { background: transparent; } }
 @keyframes wl-down { from { background: rgba(179, 38, 30, 0.14); } to { background: transparent; } }
+
+/* 9.60: the Review's top breathes. Redo with Claude is a quiet action of the title row; the path is one row of five steps. */
+.lab-top .lab-redo-btn { margin-left: auto; order: 2; }
+.lab-top > .lab-sub { order: 3; }
+.btn.sm { height: 28px; padding: 0 10px; font-size: var(--text-xs); }
+.lab-path { grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 4px; }
+.lab-path button { grid-template-columns: minmax(0, 1fr); justify-items: center; row-gap: 3px; padding: 8px 4px 7px; text-align: center; }
+.lab-path .nm { font-size: 12.5px; }
+.lab-path .st { text-align: center; white-space: normal; line-height: 1.25; font-size: 11px; }

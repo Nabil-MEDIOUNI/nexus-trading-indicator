@@ -411,8 +411,9 @@ const LabView = (function () {
   const when = (ms) => berlin.format(new Date(ms));
   function redoBarHtml(t) {
     if (redoing[t.id]) return '<div class="lab-redo-bar"><p class="k lab-wait">Claude is redoing the whole review from the talk, the chart, every indicator and your other trades. About two minutes.</p></div>';
-    return `<div class="lab-redo-bar"><button type="button" class="btn ghost" id="labRedo">${t.redo ? "Redo it again" : "Redo the review with Claude"}</button><span class="k">A whole new review, for you to compare and take what is right.</span></div>`;
+    return ""; // the button stands in the title row (9.60): redoBtn
   }
+  const redoBtn = (t) => (redoing[t.id] ? "" : `<button type="button" class="btn ghost sm lab-redo-btn" id="labRedo" aria-label="${t.redo ? "Redo it again" : "Redo the review with Claude"}" data-tip="A whole new review from everything there is, for you to compare and take what is right" data-tip-align="left">${t.redo ? "Redo again" : "Redo with Claude"}</button>`);
   const lineList = (xs) => `<ol class="lab-redo-lines">${xs.map((x) => `<li><span class="clock">${esc(String(x.clock || "").slice(-5))}</span><span>${esc(x.text)}</span></li>`).join("")}</ol>`;
   function verdictView(v, name) {
     const chips = [...(v.right || []).map((x) => ["right", x]), ...(v.better || []).map((x) => ["better", x])];
@@ -588,6 +589,7 @@ const LabView = (function () {
       <header class="lab-top">
         <div class="lab-id"><h3><span class="coin">${esc(t.coin)}</span><span class="side ${t.side === 1 ? "buy" : "sell"}">${t.side === 1 ? "Buy" : "Sell"}</span><span class="tf">${esc(t.tf)}</span></h3>
 </div>
+        ${t.deletedAt || !isReady(t) ? "" : redoBtn(t)}
         <p class="lab-sub">${esc(berlin.format(new Date(t.entryTime)))}${kz ? `, ${esc(kz)}` : ""}${t.source === "mine" ? ", your trade" : ""}</p>
       </header>
       ${t.deletedAt || waiting ? "" : redoBarHtml(t)}

@@ -839,6 +839,12 @@ test.describe("the Lab", () => {
     await openLab(page);
     // the path: the four parts of a review in their order, each one click away, each saying where it stands
     await expect(page.locator(".lab-path button .nm")).toHaveText(["Checklist", "Talk", "Story", "Verdict", "Script"]); // the checklist first (D83), the talk before the story (D84)
+    // 9.60: the path is one row of five steps, and Redo with Claude stands in the title row, not as a block above it
+    const tops = await page.locator(".lab-path button").evaluateAll((els) => els.map((e) => Math.round(e.getBoundingClientRect().top)));
+    expect(new Set(tops).size).toBe(1);
+    const head = await page.locator(".lab-top").boundingBox(), redo = await page.locator("#labRedo").boundingBox();
+    expect(redo.y).toBeGreaterThanOrEqual(head.y - 1);
+    expect(redo.y + redo.height).toBeLessThanOrEqual(head.y + head.height + 1);
     expect(await page.evaluate(() => [...document.querySelectorAll(".lab-path *")].filter((e) => e.scrollWidth > e.clientWidth + 1).map((e) => e.textContent))).toEqual([]); // no word of it is cut off
     await expect(page.locator('.lab-path button[data-done="true"]')).toHaveCount(0);
     await page.locator('[data-grade="A"]').click();
