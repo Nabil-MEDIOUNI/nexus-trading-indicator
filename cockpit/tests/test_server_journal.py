@@ -293,3 +293,56 @@ class JournalGuards(base.ServerCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class YourData(base.ServerCase):
+    """D91 (Settings): everything personal exported as one file, deleted for good on a typed word; the market data stays."""
+
+    def test_export_holds_everything_personal_and_delete_needs_the_word(self):
+        import json as j
+
+        self.open_trade("mine-1", source="manual")
+        os.makedirs(server.LAB_DIR, exist_ok=True)
+        with open(
+            os.path.join(server.LAB_DIR, "trades.json"), "w", encoding="utf-8"
+        ) as f:
+            j.dump([{"id": "r1", "source": "mine"}], f)
+        with open(
+            os.path.join(server.LAB_DIR, "common-ground.json"), "w", encoding="utf-8"
+        ) as f:
+            j.dump([{"id": "g1", "text": "a step"}], f)
+        os.makedirs(server.SCREENSHOT_DIR, exist_ok=True)
+        with open(os.path.join(server.SCREENSHOT_DIR, "a.png"), "wb") as f:
+            f.write(b"x")
+        os.makedirs(os.path.join(server.JOURNAL_DIR, "backups"), exist_ok=True)
+        market = os.path.join(
+            server.JOURNAL_DIR, "candles-market.sqlite"
+        )  # stands for the market data, which stays
+        with open(market, "wb") as f:
+            f.write(b"x")
+        status, body = self.api.call("GET", "/api/data/export")
+        self.assertEqual(status, 200)
+        self.assertEqual([e["id"] for e in body["journal"]], ["mine-1"])
+        self.assertEqual(body["review"]["trades"], [{"id": "r1", "source": "mine"}])
+        self.assertEqual(
+            body["review"]["common-ground"], [{"id": "g1", "text": "a step"}]
+        )
+        # no word, the wrong word: nothing goes
+        self.assertEqual(self.api.call("POST", "/api/data/delete", {})[0], 400)
+        self.assertEqual(
+            self.api.call("POST", "/api/data/delete", {"confirm": "delete"})[0], 400
+        )
+        self.assertTrue(os.path.exists(server.JOURNAL_FILE))
+        status, body = self.api.call("POST", "/api/data/delete", {"confirm": "DELETE"})
+        self.assertEqual(status, 200, body)
+        for path in (
+            server.JOURNAL_FILE,
+            server.SCREENSHOT_DIR,
+            os.path.join(server.JOURNAL_DIR, "backups"),
+            os.path.join(server.LAB_DIR, "trades.json"),
+            os.path.join(server.LAB_DIR, "common-ground.json"),
+        ):
+            self.assertFalse(os.path.exists(path), path)
+        self.assertTrue(os.path.exists(market))  # public market data stays
+        self.assertEqual(entries(self.api), [])
+        os.remove(market)

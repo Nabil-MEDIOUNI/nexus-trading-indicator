@@ -338,6 +338,56 @@ def read_json_file(path, default):
         return default
 
 
+# ---- the trader's data (D91, Settings): everything personal exported as one file, or deleted for good on a typed word. The
+# market data (the candle store, the history, the map) is public and stays.
+PERSONAL_LAB_FILES = (
+    "trades.json",
+    "trades-log.jsonl",
+    "common-ground.json",
+    "system-notes.json",
+    "review-sample.json",
+    "labels.json",
+)
+
+
+def export_data():
+    lab = {}
+    for name in ("trades.json", "common-ground.json", "system-notes.json"):
+        lab[name.rsplit(".", 1)[0]] = read_json_file(os.path.join(LAB_DIR, name), [])
+    return {
+        "exportedAt": int(time.time() * 1000),
+        "about": "Everything the Nexus Cockpit keeps about you: the journal, the reviews with their talks and versions, the setups' scripts and what the system missed. The market data is public and not in it.",
+        "journal": load_journal(),
+        "review": lab,
+    }
+
+
+def delete_data(body):
+    """Everything personal deleted for good: the journal, its screenshots, the reviews, the scripts, the notes, the backups."""
+    if not isinstance(body, dict) or body.get("confirm") != "DELETE":
+        raise HttpError(400, "bad_request", "Type DELETE to delete everything.")
+    gone = []
+    with JOURNAL_LOCK:
+        for path in (JOURNAL_FILE, JOURNAL_FILE + ".bak"):
+            if os.path.exists(path):
+                os.remove(path)
+                gone.append(os.path.basename(path))
+        for folder in (SCREENSHOT_DIR, os.path.join(JOURNAL_DIR, "backups")):
+            if os.path.isdir(folder):
+                shutil.rmtree(folder, ignore_errors=True)
+                gone.append(os.path.basename(folder))
+        for name in PERSONAL_LAB_FILES:
+            path = os.path.join(LAB_DIR, name)
+            if os.path.exists(path):
+                os.remove(path)
+                gone.append("lab/" + name)
+    log.warning(
+        "the trader deleted everything personal: %s",
+        ", ".join(gone) or "nothing was there",
+    )
+    return {"ok": True, "deleted": gone}
+
+
 def save_journal(entries):
     os.makedirs(JOURNAL_DIR, exist_ok=True)
     tmp = JOURNAL_FILE + ".tmp"
@@ -1394,6 +1444,17 @@ class AppHandler(BaseHTTPRequestHandler):
             self._json(200, ground_api("GET", None, {}))
         elif parsed.path == "/api/tradingview/drawings":
             self._json(200, {"drawings": load_tv_drawings()})
+        elif parsed.path == "/api/data/export":
+            body = json.dumps(export_data(), indent=1).encode("utf-8")
+            self._send(
+                200,
+                {
+                    "Content-Type": "application/json",
+                    "Content-Disposition": 'attachment; filename="nexus-cockpit-data.json"',
+                    "Cache-Control": "no-store",
+                },
+                body,
+            )
         elif parsed.path == "/api/dev/reload":
             self.serve_dev_reload()
         elif parsed.path == "/api/tradingview/health":
@@ -1402,6 +1463,17 @@ class AppHandler(BaseHTTPRequestHandler):
             self.serve_screenshot(parsed.path)
         elif parsed.path.startswith("/api/"):
             self._json(404, {"error": "not found", "code": "not_found"})
+        elif parsed.path in (
+            "/today",
+            "/chart",
+            "/journal",
+            "/setups",
+            "/reports",
+            "/research",
+            "/settings",
+        ) or parsed.path.startswith("/settings/"):
+            # the dashboard's pages (D91): the app, which shows the page of its path
+            self.serve_static("/index.html")
         elif parsed.path == "/review" or parsed.path.startswith("/review/"):
             # Review's own addresses (/review, /review/<trade id>, /review/new): the app, which routes by its path (D45, D59)
             self.serve_static("/index.html")
@@ -1455,6 +1527,8 @@ class AppHandler(BaseHTTPRequestHandler):
             self._json(200, ground_api("POST", self.read_json_body(), {}))
         elif parsed.path == "/api/lab/ground/update":
             self._json(200, ground_api("UPDATE", self.read_json_body(), {}))
+        elif parsed.path == "/api/data/delete":
+            self._json(200, delete_data(self.read_json_body()))
         elif parsed.path == "/api/lab/trades/story":
             self._json(200, tell_story(self.read_json_body()))
         elif parsed.path == "/api/lab/trades/verdict":

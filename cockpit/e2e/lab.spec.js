@@ -59,7 +59,7 @@ test.describe("the Lab", () => {
     await page.getByRole("tab", { name: "Chart" }).click();
     await page.waitForFunction(() => document.getElementById("chartTab").contains(document.getElementById("cvRoot")) && !ChartView.lab && ChartView.chart.state.ready === "ALGO|5m");
     expect(await page.evaluate(() => ({ replay: ChartView.chart.replay.on, lab: document.body.classList.contains("lab-mode") }))).toEqual({ replay: false, lab: false });
-    await expect(page).toHaveURL(/\/(\?[^#]*)?(#.*)?$/);
+    await expect(page).toHaveURL(/\/chart(\?[^#]*)?(#.*)?$/); // the Chart's own address (D91)
     await page.getByRole("tab", { name: "Review" }).click();
     await ready(page);
     expect(await page.evaluate(() => document.getElementById("labChart").contains(document.getElementById("cvRoot")))).toBe(true);
@@ -879,7 +879,7 @@ test.describe("the Lab", () => {
     await page.route("**/api/version", (route) => route.fulfill({ json: { started: 1, changed: 2, stale: true } }));
     await page.reload(); await ready(page);
     await expect(page.locator("#staleNote")).toBeVisible();
-    await expect(page.locator("#staleNote")).toContainText("Stop the server and start it again");
+    await expect(page.locator("#staleNote")).toContainText("It restarts itself in a few seconds");
     // a server from before this notice has no such address: that is older code too
     await page.unroute("**/api/version");
     await page.route("**/api/version", (route) => route.fulfill({ status: 404, json: { error: "not_found" } }));

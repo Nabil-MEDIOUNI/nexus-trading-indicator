@@ -2,10 +2,13 @@
 const { test, expect, openApp, seedTrade, expectNoViolations, hasHorizontalOverflow } = require("./fixtures");
 
 test.describe("the main tabs", () => {
-  test("Journal first, then the Playbook and the Chart; the empty strategy tabs are gone", async ({ page }) => {
+  test("the pages of a trading day in order, the Journal shown first; the empty strategy tabs are gone", async ({ page }) => {
+    // D91: Today, Chart, Journal, Review, Setups, Reports, Research; the ones not built yet say Soon (hidden from the name)
     await page.goto("/");
     await expect(page.getByRole("tab", { name: "Journal" })).toHaveAttribute("aria-selected", "true");
-    expect(await page.getByRole("tab").filter({ has: page.locator("xpath=self::*[ancestor::*[@id='mainTabs']]") }).allInnerTexts()).toEqual(["Journal", "Review", "Chart"]);
+    const names = await page.locator("#mainTabs [role=tab]").evaluateAll((els) => els.map((e) => e.childNodes[0].textContent.trim()));
+    expect(names).toEqual(["Today", "Chart", "Journal", "Review", "Setups", "Reports", "Research"]);
+    for (const name of ["Today", "Setups", "Reports", "Research"]) await expect(page.getByRole("tab", { name, exact: true })).toHaveCount(1); // "Soon" is not in the name
     for (const name of ["Forward Testing", "Backtesting", "Evidence"]) await expect(page.getByRole("tab", { name })).toHaveCount(0);
   });
 
@@ -15,10 +18,60 @@ test.describe("the main tabs", () => {
     await page.keyboard.press("ArrowRight");
     await expect(page.getByRole("tab", { name: "Review" })).toBeFocused();
     await page.keyboard.press("End");
-    await expect(page.getByRole("tab", { name: "Chart" })).toHaveAttribute("aria-selected", "true");
+    await expect(page.getByRole("tab", { name: "Research" })).toHaveAttribute("aria-selected", "true");
     await page.keyboard.press("Home");
-    await expect(page.getByRole("tab", { name: "Journal" })).toHaveAttribute("aria-selected", "true");
+    await expect(page.getByRole("tab", { name: "Today" })).toHaveAttribute("aria-selected", "true");
     await expect(page.locator("#mainTabs [role=tab][tabindex='0']")).toHaveCount(1);
+  });
+
+  test("every page has its address, the old ones forward, and the gear opens Settings", async ({ page }) => {
+    // D91: /today /chart /journal /review /setups /reports /research /settings; / and /#tab=chart still open their page
+    for (const [path, tab, panel] of [["/today", "Today", "#todayTab"], ["/chart", "Chart", "#chartTab"], ["/journal", "Journal", "#journalTab"], ["/setups", "Setups", "#setupsTab"], ["/reports", "Reports", "#reportsTab"], ["/research", "Research", "#researchTab"]]) {
+      await page.goto(path + "?asof=1789806660000");
+      await expect(page.getByRole("tab", { name: tab, exact: true })).toHaveAttribute("aria-selected", "true");
+      await expect(page.locator(panel)).toBeVisible();
+    }
+    await expect(page.locator("#researchTab .soon-tag")).toHaveText("Coming soon");
+    await page.goto("/#tab=chart");
+    await expect(page).toHaveURL(/\/chart(\?[^#]*)?$/);
+    await page.goto("/");
+    await expect(page).toHaveURL(/\/journal/);
+    await page.getByRole("tab", { name: "Reports", exact: true }).click();
+    await expect(page).toHaveURL(/\/reports/);
+    await page.goBack();
+    await expect(page.getByRole("tab", { name: "Journal" })).toHaveAttribute("aria-selected", "true");
+    await page.locator("#settingsBtn").click();
+    await expect(page).toHaveURL(/\/settings/);
+    await expect(page.locator("#settingsTab")).toBeVisible();
+    await expect(page.locator("#settingsBtn")).toHaveAttribute("aria-current", "page");
+    await expect(page.locator("#berlinClock")).toHaveText(/^\d\d:\d\d$/);
+  });
+
+  test("Settings: what is kept and where, export, clear the browser, delete only on the typed word; privacy, terms, credits", async ({ page }) => {
+    // D91: the trader's data and the honest pages; the chart library's attribution (its logo is hidden on the chart)
+    await page.goto("/settings?asof=1789806660000");
+    await expect(page.locator(".set-nav a")).toHaveText(["Your data", "Privacy", "Terms", "About and credits"]);
+    await expect(page.locator('.set-nav a[aria-current="page"]')).toHaveText("Your data");
+    await expect(page.locator(".set-table tbody tr")).toHaveCount(6);
+    await expect(page.getByRole("link", { name: "Export everything" })).toHaveAttribute("href", "/api/data/export");
+    const del = page.locator("#setDelete");
+    await expect(del).toBeDisabled();
+    await page.locator("#setDeleteWord").fill("delete");
+    await expect(del).toBeDisabled(); // the exact word only
+    await page.locator("#setDeleteWord").fill("DELETE");
+    await expect(del).toBeEnabled();
+    await del.click();
+    await expect(page.locator("#setNote")).toContainText("Deleted");
+    await page.getByRole("link", { name: "Privacy" }).click();
+    await expect(page).toHaveURL(/\/settings\/privacy/);
+    await expect(page.locator(".set-body h2")).toHaveText("Privacy");
+    await expect(page.locator(".set-body")).toContainText("no cookies");
+    await page.getByRole("link", { name: "About and credits" }).click();
+    await expect(page.locator(".set-body")).toContainText("TradingView Lightweight Charts");
+    await expect(page.getByRole("link", { name: "TradingView" })).toHaveAttribute("href", "https://www.tradingview.com");
+    await page.goBack();
+    await expect(page.locator(".set-body h2")).toHaveText("Privacy");
+    await expectNoViolations(page);
   });
 
   test("the address bar decides the first frame, before the app scripts arrive", async ({ page }) => {
@@ -31,6 +84,9 @@ test.describe("the main tabs", () => {
     await expect(page.getByRole("tab", { name: "Review" })).toHaveAttribute("aria-selected", "true");
     await expect(page.locator("#labTab")).toBeVisible();
     await expect(page.locator("#journalTab")).toBeHidden();
+    await page.goto("/reports"); // a new page's own address, before the app scripts
+    await expect(page.getByRole("tab", { name: "Reports", exact: true })).toHaveAttribute("aria-selected", "true");
+    await expect(page.locator("#reportsTab")).toBeVisible();
   });
 
   test("Back returns to the previous tab", async ({ page }) => {

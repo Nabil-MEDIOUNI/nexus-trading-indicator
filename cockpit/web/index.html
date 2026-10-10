@@ -18,7 +18,8 @@
     var h = new URLSearchParams(location.hash.slice(1)), d = document.documentElement, path = location.pathname;
     d.classList.add("booting"); setTimeout(function () { d.classList.remove("booting"); }, 2500);
     var tb = h.get("tab");
-    d.dataset.tab = path === "/review" || path.indexOf("/review/") === 0 ? "lab" : tb === "chart" ? "chart" : "journal";
+    var pages = { "/today": "today", "/chart": "chart", "/journal": "journal", "/setups": "setups", "/reports": "reports", "/research": "research", "/settings": "settings" };
+    d.dataset.tab = path === "/review" || path.indexOf("/review/") === 0 ? "lab" : pages[path] || (path.indexOf("/settings/") === 0 ? "settings" : path === "/" && tb && tb !== "lab" && /^(today|chart|journal|setups|reports|research|settings)$/.test(tb) ? tb : "journal");
     if (d.dataset.tab === "lab") d.classList.add("lab-on"); // its full-width layout from the first frame
     d.dataset.view = h.get("view") === "history" ? "history" : "open";
   } catch (e) { /* the app still starts on the journal */ }
@@ -45,6 +46,7 @@
     <symbol id="i-down" viewBox="0 0 24 24"><path d="m6 9 6 6 6-6"/></symbol>
     <symbol id="i-more" viewBox="0 0 24 24"><circle cx="12" cy="12" r="1"/><circle cx="19" cy="12" r="1"/><circle cx="5" cy="12" r="1"/></symbol>
     <symbol id="i-info" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><path d="M12 16v-4"/><path d="M12 8h.01"/></symbol>
+    <symbol id="i-settings" viewBox="0 0 24 24"><path d="M12.22 2h-.44a2 2 0 0 0-2 2v.18a2 2 0 0 1-1 1.73l-.43.25a2 2 0 0 1-2 0l-.15-.08a2 2 0 0 0-2.73.73l-.22.38a2 2 0 0 0 .73 2.73l.15.1a2 2 0 0 1 1 1.72v.51a2 2 0 0 1-1 1.74l-.15.09a2 2 0 0 0-.73 2.73l.22.38a2 2 0 0 0 2.73.73l.15-.08a2 2 0 0 1 2 0l.43.25a2 2 0 0 1 1 1.73V20a2 2 0 0 0 2 2h.44a2 2 0 0 0 2-2v-.18a2 2 0 0 1 1-1.73l.43-.25a2 2 0 0 1 2 0l.15.08a2 2 0 0 0 2.73-.73l.22-.39a2 2 0 0 0-.73-2.73l-.15-.08a2 2 0 0 1-1-1.74v-.5a2 2 0 0 1 1-1.74l.15-.09a2 2 0 0 0 .73-2.73l-.22-.38a2 2 0 0 0-2.73-.73l-.15.08a2 2 0 0 1-2 0l-.43-.25a2 2 0 0 1-1-1.73V4a2 2 0 0 0-2-2z"/><circle cx="12" cy="12" r="3"/></symbol>
     <symbol id="i-help" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><path d="M9.09 9a3 3 0 0 1 5.83 1c0 2-3 3-3 3"/><path d="M12 17h.01"/></symbol>
     <symbol id="i-keyboard" viewBox="0 0 24 24"><path d="M10 8h.01"/><path d="M12 12h.01"/><path d="M14 8h.01"/><path d="M16 12h.01"/><path d="M18 8h.01"/><path d="M6 8h.01"/><path d="M7 16h10"/><path d="M8 12h.01"/><rect width="20" height="16" x="2" y="4" rx="2"/></symbol>
     <symbol id="i-chart" viewBox="0 0 24 24"><path d="M9 5v4"/><rect width="4" height="6" x="7" y="9" rx="1"/><path d="M9 15v2"/><path d="M17 3v2"/><rect width="4" height="8" x="15" y="5" rx="1"/><path d="M17 13v3"/><path d="M3 3v16a2 2 0 0 0 2 2h16"/></symbol>
@@ -66,23 +68,29 @@
       </div>
       <nav aria-label="Sections">
         <div class="seg" role="tablist" aria-label="Sections" id="mainTabs">
+          <button id="tabTodayBtn" role="tab" aria-selected="false" aria-controls="todayTab" tabindex="-1" type="button">Today<span class="soon" aria-hidden="true">Soon</span></button>
+          <button id="tabChartBtn" role="tab" aria-selected="false" aria-controls="chartTab" tabindex="-1" type="button">Chart</button>
           <button id="tabJournalBtn" role="tab" aria-selected="true" aria-controls="journalTab" type="button">Journal</button>
           <button id="tabLabBtn" role="tab" aria-selected="false" aria-controls="labTab" tabindex="-1" type="button">Review</button>
-          <button id="tabChartBtn" role="tab" aria-selected="false" aria-controls="chartTab" tabindex="-1" type="button">Chart</button>
+          <button id="tabSetupsBtn" role="tab" aria-selected="false" aria-controls="setupsTab" tabindex="-1" type="button">Setups<span class="soon" aria-hidden="true">Soon</span></button>
+          <button id="tabReportsBtn" role="tab" aria-selected="false" aria-controls="reportsTab" tabindex="-1" type="button">Reports<span class="soon" aria-hidden="true">Soon</span></button>
+          <button id="tabResearchBtn" role="tab" aria-selected="false" aria-controls="researchTab" tabindex="-1" type="button">Research<span class="soon" aria-hidden="true">Soon</span></button>
         </div>
       </nav>
       <div class="top-right">
         <div class="activity" id="activity" role="status" aria-live="polite" hidden><svg class="ic sm spin" aria-hidden="true" focusable="false"><use href="#i-loader"/></svg><span class="txt"></span></div>
+        <time class="berlin-clock" id="berlinClock" title="Berlin time"></time>
         <div class="live-status">
           <span class="dot" id="liveDot" aria-hidden="true"></span>
           <span class="txt" id="liveStatus">Prices idle</span>
         </div>
         <button id="shortcutsBtn" class="icon-btn" type="button" aria-label="Keyboard shortcuts" data-tip="Shortcuts (?)" aria-keyshortcuts="?"><svg class="ic" aria-hidden="true" focusable="false"><use href="#i-keyboard"/></svg></button>
+        <button id="settingsBtn" class="icon-btn" type="button" aria-label="Settings" data-tip="Settings" aria-controls="settingsTab"><svg class="ic" aria-hidden="true" focusable="false"><use href="#i-settings"/></svg></button>
         <button id="helpBtn" class="icon-btn" type="button" aria-label="How it works" data-tip="How it works" data-tip-align="left"><svg class="ic" aria-hidden="true" focusable="false"><use href="#i-help"/></svg></button>
       </div>
     </div>
   </header>
-  <p class="stale-note" id="staleNote" role="status" hidden>The server is running older code than the files on this computer. Stop the server and start it again to get the latest.</p>
+  <p class="stale-note" id="staleNote" role="status" hidden>The server is running older code than the files on this computer. It restarts itself in a few seconds; if this stays, stop the server and start it again.</p>
 
   <main id="main" tabindex="-1">
     <div class="wrap">
@@ -244,6 +252,54 @@
           <div class="tbl-wrap" data-for="history" hidden><table id="historyTable" class="trades"></table></div>
         </div>
       </div>
+    </section>
+
+    <section id="todayTab" class="soon-page" role="tabpanel" aria-labelledby="tabTodayBtn" hidden>
+      <div class="soon-card">
+        <p class="soon-tag">Coming soon</p>
+        <h2>Today</h2>
+        <p class="soon-lead">Your plan before the session, the way professionals start their day: the story first, then the killzone.</p>
+        <h3>What it will hold</h3>
+        <ul class="soon-list"><li>The session plan: the bias of the higher timeframes, the levels price is working, what would cancel the idea</li><li>The R used today against your 1R cap, and the trades still open</li><li>The day's rule breaks, from the checklist of each trade</li><li>The scripts of the setups you trade, beside the chart</li><li>Warnings, never blocks: you decide</li></ul>
+        <p class="soon-now">Today: open the <a href="/chart">Chart</a> for the market and the <a href="/journal">Journal</a> for your trades.</p>
+      </div>
+    </section>
+
+    <section id="setupsTab" class="soon-page" role="tabpanel" aria-labelledby="tabSetupsBtn" hidden>
+      <div class="soon-card">
+        <p class="soon-tag">Coming soon</p>
+        <h2>Setups</h2>
+        <p class="soon-lead">Your playbook: one page per setup, its rules and every trade that carries its name.</p>
+        <h3>What it will hold</h3>
+        <ul class="soon-list"><li>The setup's script, with each of its versions</li><li>The checks of the checklist it must pass</li><li>Every trade with its name, each with how it kept the script</li><li>Its numbers in R: trades, win rate, expectancy, with the count each rests on</li><li>Later, its backtest beside its live trades, the newest year locked</li></ul>
+        <p class="soon-now">Today: each setup's script is in the Script part of its trades in the <a href="/review">Review</a>.</p>
+      </div>
+    </section>
+
+    <section id="reportsTab" class="soon-page" role="tabpanel" aria-labelledby="tabReportsBtn" hidden>
+      <div class="soon-card">
+        <p class="soon-tag">Coming soon</p>
+        <h2>Reports</h2>
+        <p class="soon-lead">What your reviewed trades say, in R. Every chart says how many trades it rests on; under 30 it says that is too few to judge.</p>
+        <h3>What it will hold</h3>
+        <ul class="soon-list"><li>The evaluation meter: progress to +10% against the -6% floor, today's R against the 1R stop</li><li>The equity curve in R by trade, with the drawdown under it</li><li>The spread of results in R, and expectancy by setup and script version</li><li>Rule adherence over time, and what each kind of mistake cost in R</li><li>After a loss: how the next trade went; the killzones and weekdays; a calendar of days in R</li></ul>
+        <p class="soon-now">Today: each trade's result and checklist are in the <a href="/review">Review</a>.</p>
+      </div>
+    </section>
+
+    <section id="researchTab" class="soon-page" role="tabpanel" aria-labelledby="tabResearchBtn" hidden>
+      <div class="soon-card">
+        <p class="soon-tag">Coming soon</p>
+        <h2>Research</h2>
+        <p class="soon-lead">The evidence behind the system: what each concept is worth on four years of candles, and later your setups' backtests.</p>
+        <h3>What it will hold</h3>
+        <ul class="soon-list"><li>The concept studies, each against random levels, by year and by coin group</li><li>The market map's health: what is built, up to when, checked against Kraken</li><li>The backtests of your setups' scripts, the newest year locked until a script is final</li></ul>
+        <p class="soon-now">Today: the findings are written in the project's design document, section 0.5.</p>
+      </div>
+    </section>
+
+    <section id="settingsTab" class="settings-page" role="tabpanel" aria-label="Settings" hidden>
+      <div id="settingsBody"></div>
     </section>
 
     </div>
@@ -549,9 +605,10 @@
     (function () {
       try {
         var d = document.documentElement, $ = function (id) { return document.getElementById(id); }, t = d.dataset.tab || "journal", v = d.dataset.view || "open";
-        [["journal", "tabJournalBtn", "journalTab"], ["lab", "tabLabBtn", "labTab"], ["chart", "tabChartBtn", "chartTab"]].forEach(function (x) {
+        [["today", "tabTodayBtn", "todayTab"], ["chart", "tabChartBtn", "chartTab"], ["journal", "tabJournalBtn", "journalTab"], ["lab", "tabLabBtn", "labTab"], ["setups", "tabSetupsBtn", "setupsTab"], ["reports", "tabReportsBtn", "reportsTab"], ["research", "tabResearchBtn", "researchTab"]].forEach(function (x) {
           var on = x[0] === t; $(x[2]).hidden = !on; $(x[1]).setAttribute("aria-selected", String(on)); $(x[1]).tabIndex = on ? 0 : -1;
         });
+        $("settingsTab").hidden = t !== "settings"; if (t === "settings") { $("settingsBtn").setAttribute("aria-current", "page"); $("tabJournalBtn").tabIndex = 0; }
         [["tab-open", "open"], ["tab-history", "history"]].forEach(function (x) { var on = x[1] === v, b = $(x[0]); b.setAttribute("aria-selected", String(on)); b.tabIndex = on ? 0 : -1; });
         $("viewPanel").setAttribute("aria-labelledby", "tab-" + v);
         document.querySelectorAll("#viewPanel .tbl-wrap").forEach(function (w) { w.hidden = w.getAttribute("data-for") !== v; });
@@ -580,6 +637,7 @@
   <script src="/draw-tools.js"></script>
   <script src="/chart-view.js"></script>
 <script src="/lab-view.js"></script>
+  <script src="/settings-view.js"></script>
   <script src="/main.js"></script>
   <!-- scripts:end -->
   <script src="/dev-reload.js"></script>
