@@ -632,30 +632,15 @@ test.describe("the Lab", () => {
     await openLab(page);
     // D84 (2026-10-08: "the what happened section should be filled after i do the talk with claude instead"): before the
     // talk there is no story, only what the system saw, open; and Write it now for a trade not worth a talk
-    await expect(page.locator("#labStory .lab-told-foot .k")).toHaveText("Claude writes what happened when your talk is done, from your words and the facts below.");
+    await expect(page.locator("#labStory .lab-told-foot .k")).toHaveText("Claude writes what happened when your talk is done, from your words and everything the system saw.");
     await expect(page.locator("#labStory .lab-told")).toHaveCount(0);
-    await expect(page.locator("#labStory .lab-facts")).toHaveAttribute("open", "");
+    // one What happened (D99; 2026-10-10: "why do we have 2 what happened sections? i just want one"): the system's own line
+    // of moments is Claude's input, never a second telling on the page
+    await expect(page.locator("#labStory .lab-facts, #labStory .lab-moment, #labStory .lab-context")).toHaveCount(0);
     await page.waitForTimeout(800);
     expect(((await trades(page)).find((t) => t.id === idOf(1)).story || []).length).toBe(0); // nothing was asked of Claude on opening
     await expect(page.locator(".lab-path button .nm")).toHaveText(["Checklist", "Talk", "Story", "Verdict", "Script"]);
     await expect(page.locator('.lab-path [data-go="story"] .st')).toHaveText("not yet");
-    // the facts: the line of moments, in parts, each one a button
-    await expect(page.locator("#labStory .lab-facts .lab-moment .what")).toHaveText(line.filter((m) => m.part !== "context").map((m) => m.text));
-    // where things stood is said above the line; each moment says what it is read from (2026-10-06: "don't know what's the
-    // difference between filled dots and empty dots": the dots are all the same now, the word says the kind)
-    await expect(page.locator("#labStory .lab-context dt")).toHaveText(["EMA channel"]);
-    await expect(page.locator("#labStory .lab-context dd")).toHaveText(["1H up, 15m up"]);
-    await expect(page.locator("#labStory .lab-facts .lab-moment .tag")).toHaveText(["Level", "Trade", "Trade"]);
-    const dots = await page.evaluate(() => [...document.querySelectorAll("#labStory .lab-facts .lab-moment")].slice(0, 2).map((b) => { const s = getComputedStyle(b, "::before"); return s.backgroundColor + s.borderTopWidth + s.width; }));
-    expect(dots[0]).toBe(dots[1]);
-    await expect(page.locator("#labStory .lab-part")).toHaveText(["Before the entry", "The trade"]);
-    // a moment clicked: the chart goes there, before the entry too, and the moment is marked
-    await page.locator("#labStory .lab-facts .lab-moment").first().click();
-    await expect.poll(() => page.evaluate(() => ChartView.chart.replay.state().moment)).toBe(entry - 900000);
-    await expect(page.locator("#labStory .lab-facts .lab-moment").first()).toHaveAttribute("aria-current", "true");
-    await page.locator("#labStory .lab-facts .lab-moment").nth(2).click();
-    await expect.poll(() => page.evaluate(() => ChartView.chart.replay.state().moment)).toBe(entry + 1800000);
-    await expect(page.locator('#labStory .lab-facts .lab-moment[aria-current="true"]')).toHaveCount(1);
     // the talk can start with Claude: one click, no words needed first
     await talk(page);
     await page.locator("#labStart").click();
@@ -672,11 +657,12 @@ test.describe("the Lab", () => {
     await expect(page.locator(".lab-quick-group").first()).toBeVisible({ timeout: 20000 });
     await expect(page.locator("#labStory .lab-told-foot .k")).toHaveText("Told by Claude after your talk. See a line otherwise? Discuss it.");
     await expect(page.locator('.lab-path [data-go="story"] .st')).toHaveText("2 lines");
-    // everything the system saw now stands under the story, folded
-    await expect(page.locator("#labStory .lab-facts summary")).toHaveText("Everything the system saw (3)");
-    await expect(page.locator("#labStory .lab-facts .lab-moment").first()).toBeHidden();
-    // one click on a line of the story goes to its moment
+    // still one What happened: the story's lines are the only moments in it (D99)
+    await expect(page.locator("#labStory .lab-facts")).toHaveCount(0);
+    await expect(page.locator("#labStory .lab-moment")).toHaveCount(2);
+    // one click on a line of the story goes to its moment, and the line is marked
     await page.locator("#labStory .lab-told .lab-moment").first().click();
+    await expect(page.locator("#labStory .lab-told .lab-moment").first()).toHaveAttribute("aria-current", "true");
     await expect(page.locator("#labHint")).toHaveText("The replay is at 05:00.");
     // the order of the page: the talk, what happened, then the verdict (quick answers, grade, name)
     const order = await page.evaluate(() => { const at = (sel) => document.querySelector(sel).getBoundingClientRect().top + document.querySelector("#labDetail").scrollTop; return ['[data-part="talk"]', "#labStory", ".lab-quick-group", ".lab-verdict", "#labName"].map(at); });

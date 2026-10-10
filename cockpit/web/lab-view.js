@@ -396,8 +396,6 @@ const LabView = (function () {
   // ---- what happened: the trade as a line of moments (the server works them out on the candles, lab_eyes.moments). The
   // trader, 2026-10-05: "the review has to have a story ... story telling review line ... interactive with the chart". A
   // click puts the replay on that moment.
-  const KIND_SAY = { structure: "Structure", level: "Level", ema: "EMA", rsi: "RSI", volume: "Volume", fvg: "FVG", trade: "Trade" }; // what a moment is read from
-  const PARTS = [["Before the entry", ["before"]], ["The trade", ["entry", "during", "exit"]], ["After", ["after"]]];
   // D87 (the trader, 2026-10-08: "i'm just playing around the chart i need the system to wait for my confirmation go"): a new
   // trade of the trader's own is read only after Go; a trade from before has no ready and counts as gone
   const isReady = (t) => !t || t.source !== "mine" || t.ready !== false;
@@ -478,31 +476,22 @@ const LabView = (function () {
     return sec("checklist", "Checklist", `<p class="k lab-story-note">${entryWith(cs)} of ${cs.length} with the trading rules. Worked out by the system from the market map and the candles: click a line and the chart goes there.</p><ol class="lab-entry-list">${cs.map(row).join("")}</ol>`);
   }
   function momentsHtml(t) {
-    const ms = momentsOf(t); if (!ms.length && !(t.story || []).length) return ""; // a story shows even with no facts from candles (D88)
-    const row = (m) => `<li><button type="button" class="lab-moment ${esc(m.part)}${/^Target hit/.test(m.text) ? " win" : /^Stop hit/.test(m.text) ? " loss" : ""}" data-moment="${Number(m.t)}"${nowAt[t.id] === Number(m.t) ? ' aria-current="true"' : ""}><span class="clock">${esc(m.clock.slice(-5))}</span><span class="what">${esc(m.text)}${m.clock.length > 5 ? ` <span class="k">(${esc(m.clock.slice(0, -6))})</span>` : ""}</span>${KIND_SAY[m.kind] ? `<span class="tag">${KIND_SAY[m.kind]}</span>` : ""}</button></li>`;
-    // where the higher timeframes stood is said once above the line: it is no moment to go to
-    const ctxRows = ms.filter((m) => m.part === "context").map((m) => { const k = m.text.indexOf(": "); return `<div class="lab-context"><dt>${esc(k > 0 ? m.text.slice(0, k) : "")}</dt><dd>${esc(k > 0 ? m.text.slice(k + 2) : m.text)}</dd></div>`; }).join("");
-    const context = ctxRows ? `<dl class="lab-at-entry" aria-label="At the entry">${ctxRows}</dl>` : "";
-    // Told by Claude first (D77; the trader, 2026-10-06: "the what happened is really confusing ... it has to be written with
-    // claude instead since it'll have better overview"): a few lines, each at its moment. Everything the system saw stands
-    // under it, folded: the facts the story is written from, and what a script without AI will have to read one day.
-    const told = t.story || [], n = ms.filter((m) => m.part !== "context").length;
+    const ms = momentsOf(t); if (!ms.length && !(t.story || []).length) return ""; // the trade is read, or has a story (D88)
+    // Told by Claude (D77; the trader, 2026-10-06: "the what happened is really confusing ... it has to be written with
+    // claude instead since it'll have better overview"): a few lines, each at its moment. One telling only (D99; the trader,
+    // 2026-10-10: "why do we have 2 what happened sections? i just want one"): the system's own line of moments (D70) is what
+    // Claude writes from, with the trader's words; it is not shown as a second line under the story.
+    const told = t.story || [];
     // D84 (the trader, 2026-10-08: "the what happened section should be filled after i do the talk with claude instead ... in
     // case i don't agree, i will be able to discuss a point"): written when the talk is done, each line with Discuss
     const line = (x, k) => `<li class="lab-told-row"><button type="button" class="lab-moment told" data-moment="${Number(x.t)}"${nowAt[t.id] === Number(x.t) ? ' aria-current="true"' : ""}><span class="clock">${esc(String(x.clock).slice(-5))}</span><span class="what">${esc(x.text)}</span></button><button type="button" class="lab-link lab-discuss" data-discuss="${k}" aria-label="Discuss the line of ${esc(String(x.clock).slice(-5))} with Claude">Discuss</button></li>`;
     const old = storyOld(t), done = talkDone(t);
-    const story = storying[t.id] ? '<p class="k lab-wait">Claude is writing what happened from your talk and the facts. About a minute.</p>'
+    const story = storying[t.id] ? '<p class="k lab-wait">Claude is writing what happened from your talk and everything the system saw. About a minute.</p>'
       : told.length ? `<ol class="lab-moments lab-told">${told.map(line).join("")}</ol><p class="lab-told-foot"><span class="k">${old ? "The talk went on after Claude wrote this." : "Told by Claude after your talk. See a line otherwise? Discuss it."}</span><button type="button" class="lab-link" id="labStoryAsk">Write it again</button></p>`
       : done ? '<div class="lab-propose"><button type="button" class="btn" id="labStoryAsk">Let Claude tell what happened</button></div>'
-      : '<p class="lab-told-foot"><span class="k">Claude writes what happened when your talk is done, from your words and the facts below.</span><button type="button" class="lab-link" id="labStoryAsk">Write it now</button></p>';
-    return sec("story", "What happened", story + (!ms.length ? "" : `<details class="lab-facts"${(t.id in factsOpen ? factsOpen[t.id] : !(told.length || storying[t.id])) ? " open" : ""}><summary>Everything the system saw (${n})</summary>` + '<p class="k lab-story-note">Click a moment and the chart goes there.</p>' + context + PARTS.map(([title, parts]) => {
-      const all = ms.filter((m) => parts.includes(m.part)); if (!all.length) return "";
-      // before the entry the line can be long: the last six stand, the earlier ones are one click away (kept open once asked)
-      const early = parts[0] === "before" && all.length > 8 && !allMoments[t.id] ? all.length - 6 : 0, rows = all.slice(early);
-      return `<h5 class="lab-part">${title}</h5>${early ? `<button type="button" class="lab-link lab-earlier" data-earlier="1">Show ${early} earlier</button>` : ""}<ol class="lab-moments">${rows.map(row).join("")}</ol>`;
-    }).join("") + "</details>"));
+      : '<p class="lab-told-foot"><span class="k">Claude writes what happened when your talk is done, from your words and everything the system saw.</span><button type="button" class="lab-link" id="labStoryAsk">Write it now</button></p>';
+    return sec("story", "What happened", story);
   }
-  const factsOpen = {}; // trade id -> the trader opened or closed everything the system saw: kept through repaints
   const storying = {}; // trade id -> Claude is writing
   const lastClaude = (t) => [...(t.dialog || [])].reverse().find((m) => m.from === "claude");
   const talkDone = (t) => { const c = lastClaude(t); return !!(c && c.done); };
@@ -522,7 +511,7 @@ const LabView = (function () {
     await askVerdict(byId(t.id));
     const now = byId(t.id); if (now && (now.name || "").trim() && !scriptOf(now).steps.length) await askDraft(now);
   }
-  const nowAt = {}, allMoments = {}; // trade id -> the moment last clicked; trade id -> every moment before the entry is shown
+  const nowAt = {}; // trade id -> the moment last clicked
   function paintMoments(t) { const ce = $("labEntry"); if (ce && current() === t) { const hc = entryChecksHtml(t); ce.innerHTML = hc; ce.hidden = !hc; } const el = $("labStory"); if (el && current() === t) { const h = momentsHtml(t); el.innerHTML = h; el.hidden = !h; paintPath(t); } }
   // The quick answers follow the result ("how can i say what went wrong in a winning trade?"): a win asks what made it work,
   // and what to do better waits folded; a loss asks what went wrong, then what was still right (a loss with the rules
@@ -991,7 +980,6 @@ const LabView = (function () {
     if (b.dataset.tag) { const q = b.dataset.tag, has = (t.tags || []).includes(q); return change({ tags: has ? t.tags.filter((x) => x !== q) : (t.tags || []).concat([q]) }); }
     if (b.id === "labSend") return send();
     if (b.dataset.fold) return setFold(b.dataset.fold, !folds[b.dataset.fold]);
-    if (b.dataset.earlier) { allMoments[t.id] = true; return paintMoments(t); }
     if (b.id === "labStoryAsk") return askStory(t);
     if (b.id === "labPropose") return askVerdict(t);
     if (b.id === "labRedo") return askRedo(t);
@@ -1106,8 +1094,6 @@ const LabView = (function () {
     grip.addEventListener("keydown", (e) => { const d = e.key === "ArrowRight" ? 16 : e.key === "ArrowLeft" ? -16 : 0; if (!d) return; e.preventDefault(); setPanel($("labDetail").parentElement.getBoundingClientRect().width + d, true); });
     window.addEventListener("resize", () => setPanel(panelW)); // a smaller window: the page gives way, the trader's width is kept for when there is room again
   })();
-  // only the trader's own click keeps the facts open or closed: a details drawn open fires "toggle" too, and that is no choice (D84)
-  $("labDetail").addEventListener("click", (e) => { const sm = e.target.closest && e.target.closest(".lab-facts > summary"); if (sm && cur) factsOpen[cur] = !sm.parentElement.open; }, true);
   applyList();
   $("labBar").addEventListener("click", (e) => {
     if (!e.target.closest("#labListToggle")) return;
