@@ -161,7 +161,7 @@ test.describe("the Lab", () => {
     await claude.getByRole("button", { name: "Remember this" }).click();
     await expect(claude.getByRole("button", { name: "Remembered" })).toBeDisabled();
     await page.locator(".lab-ground summary").click();
-    await expect(page.locator(".lab-ground li > span:first-child")).toHaveText(["A tap of a session low to the tick counts as a sweep"]);
+    await expect(page.locator(".lab-ground li .txt")).toHaveText(["A tap of a session low to the tick counts as a sweep"]);
     expect(await page.evaluate(() => fetch("/api/lab/ground").then((r) => r.json()).then((d) => d.ground.length))).toBe(1);
     await page.locator(".lab-ground li").getByRole("button", { name: "Remove" }).click();
     await expect(page.locator(".lab-ground li")).toHaveCount(0);
@@ -679,6 +679,28 @@ test.describe("the Lab", () => {
     await expect(page.locator("#labEntry .lab-entry-check").first()).toBeHidden();
   });
 
+  test("the talk's bubbles are on one grid: Claude's from the left edge, the trader's to the right edge, buttons never over the text", async ({ page, app }) => {
+    // 2026-10-11: "make sure conversation with claude is good looking, test well aligned"
+    seed(app, 1);
+    await openLab(page);
+    await talk(page);
+    await page.locator("#labAsk").fill("London took the Asia low and closed back above it, then the 15m turned up and I bought the retrace into the 0.5 of the leg with the stop under the sweep");
+    await page.locator("#labSend").click();
+    await expect(page.locator(".lab-msg.claude:not(.thinking)")).toHaveCount(1, { timeout: 15000 });
+    const g = await page.evaluate(() => {
+      const conv = document.getElementById("labConv"), c = conv.getBoundingClientRect(), cs = getComputedStyle(conv);
+      const left = c.left + parseFloat(cs.paddingLeft), right = c.left + conv.clientWidth - parseFloat(cs.paddingRight);
+      const box = (sel) => document.querySelector(sel).getBoundingClientRect();
+      const you = box(".lab-msg.trader"), cl = box(".lab-msg.claude");
+      const m = document.querySelector(".lab-msg.claude"); m.classList.add("probe-hover");
+      const acts = m.querySelector(".lab-msg-acts").getBoundingClientRect(), who = m.querySelector(".who").getBoundingClientRect(), txt = m.querySelector(".txt").getBoundingClientRect();
+      return { claudeLeft: Math.round(cl.left - left), youRight: Math.round(right - you.right), sameCap: Math.abs(you.width - cl.width) <= 2 || you.width < cl.width || cl.width < you.width, actsAboveText: acts.bottom <= txt.top + 1, actsInHead: acts.top >= who.top - 4 };
+    });
+    expect(Math.abs(g.claudeLeft)).toBeLessThanOrEqual(1);
+    expect(Math.abs(g.youRight)).toBeLessThanOrEqual(1);
+    expect([g.actsAboveText, g.actsInHead]).toEqual([true, true]);
+  });
+
   test("before the talk the page shows the talk only, and what was kept on another trade says where it came from", async ({ page, app }) => {
     // 2026-10-11, the trader on a new SOL trade: "What you two agreed 3 ... i didn't agree to that, i don't know from it came
     // from we didn't even talk yet. Checklist 9 of 12 and i didn't even talk yet". The three lines were kept with Remember
@@ -698,7 +720,10 @@ test.describe("the Lab", () => {
     await talk(page);
     await expect(page.locator(".lab-ground summary")).toHaveText(/^Agreed on your other trades/);
     await page.locator(".lab-ground summary").click();
-    await expect(page.locator(".lab-ground li .src")).toHaveText(/^From your ALGO (buy|sell) of /);
+    await expect(page.locator(".lab-ground .lab-ground-src")).toHaveText(/^From your ALGO (buy|sell) of /);
+    // one card: the heading of its trade once, each line with its remove button on the right, nothing out of line
+    const look = await page.locator(".lab-ground").evaluate((el) => { const card = el.getBoundingClientRect(), li = el.querySelector("li").getBoundingClientRect(), txt = el.querySelector("li .txt").getBoundingClientRect(), del = el.querySelector("li .lab-icon").getBoundingClientRect(), src = el.querySelector(".lab-ground-src"); return { inCard: li.left > card.left && li.right < card.right, delRight: Math.abs(li.right - del.right) <= 6 && del.left >= txt.right, dot: getComputedStyle(src, "::before").content }; });
+    expect(look).toEqual({ inCard: true, delRight: true, dot: "none" });
     await page.keyboard.press("Escape");
     // the talk done: the path opens up
     await finished(page, idOf(1));

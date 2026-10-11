@@ -1921,7 +1921,6 @@ body.lab-resizing { cursor: col-resize; user-select: none; }
 .lab-ver .g { grid-column: 1 / -1; display: flex; align-items: center; gap: 8px; min-width: 0; }
 .lab-ver .g .nm { overflow-wrap: anywhere; }
 .lab-ver .g .lab-grade { margin-left: 0; line-height: 18px; }
-.lab-ground li .src { display: block; font-size: var(--text-xs); }
 .lab-flags { margin-top: 8px; padding: 8px 10px; border-left: 2px solid var(--ink3); background: var(--bg); border-radius: 0 6px 6px 0; font-size: var(--text-xs); }
 .lab-flags ul { margin: 4px 0 0; padding: 0; list-style: none; }
 .lab-flags .clock { color: var(--ink3); font-variant-numeric: tabular-nums; }
@@ -2211,3 +2210,29 @@ html[data-tab="chart"] .wl-head { height: 52px; } /* its line meets the strip's 
 .kz .bar { margin-top: 8px; }
 /* a phone: the table scrolls sideways inside the frame; its empty line stays in view, stuck to the visible edge, and wraps */
 @media (max-width: 700px) { .trades tr.empty td { text-align: left; } .trades tr.empty td .msg { display: inline-block; position: sticky; left: 16px; max-width: calc(100vw - 2 * var(--gutter) - 34px); white-space: normal; text-align: center; } }
+
+/* the agreed lines in the talk (2026-10-11): one card, folded; open, the lines grouped by the trade they were kept on, each with
+   its remove button on the right; it never takes more than a third of the window from the talk */
+.lab-ground { margin: 0 0 12px; border: 1px solid var(--line); border-radius: 8px; background: var(--bg); font-size: var(--text-sm); }
+.lab-ground summary { display: flex; align-items: center; gap: 8px; min-height: 32px; padding: 0 10px; cursor: pointer; list-style: none; color: var(--ink2); font-weight: 600; font-size: var(--text-xs); }
+.lab-ground summary::-webkit-details-marker { display: none; }
+.lab-ground summary .chev { display: inline-flex; transition: transform 0.12s; transform: rotate(-90deg); }
+.lab-ground summary .chev svg { width: 12px; height: 12px; }
+.lab-ground[open] summary .chev { transform: none; }
+.lab-ground summary .n { min-width: 18px; height: 18px; padding: 0 5px; box-sizing: border-box; border-radius: 9px; background: var(--surface); border: 1px solid var(--line); font-size: 11px; line-height: 16px; text-align: center; color: var(--ink2); }
+.lab-ground-body { max-height: 33vh; overflow-y: auto; padding: 0 10px 10px; scrollbar-width: thin; }
+.lab-ground-note { margin: 0 0 8px; font-size: var(--text-xs); line-height: 1.45; color: var(--ink3); }
+.lab-ground-grp + .lab-ground-grp { margin-top: 10px; }
+.lab-ground-src { display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 8px; margin: 0 0 4px; font-size: var(--text-xs); color: var(--ink3); }
+.lab-ground-src .nm { color: var(--ink2); font-weight: 600; }
+.lab-ground ul { list-style: none; margin: 0; padding: 0; display: grid; gap: 4px; }
+.lab-ground li { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: start; gap: 8px; padding: 6px 4px 6px 10px; border-radius: 6px; background: var(--surface); border: 1px solid var(--line); }
+.lab-ground li .txt { overflow-wrap: anywhere; line-height: 1.45; color: var(--ink); }
+.lab-ground li .lab-icon { margin-top: -2px; }
+/* the bubbles on one grid: Claude's from the left edge, the trader's to the right edge, the same width cap; the edit and delete
+   buttons sit in the bubble's own head row, never over its text */
+.lab-talk-body .lab-msg { max-width: min(62ch, 88%); }
+.lab-talk-body .lab-msg.claude { justify-self: start; }
+.lab-talk-body .lab-msg .who { display: flex; align-items: center; min-height: 24px; margin-bottom: 2px; padding-right: 56px; }
+.lab-talk-body .lab-msg:not(.editing) .lab-msg-acts { top: 8px; right: 6px; box-shadow: none; background: transparent; }
+.lab-talk-body .lab-msg-acts .lab-icon { width: 24px; height: 24px; }

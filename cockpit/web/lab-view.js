@@ -813,10 +813,19 @@ const LabView = (function () {
   function groundHtml(t) {
     const mine = ground.filter((g) => !g.setup); // a setup's own lines are its script, below the verdict
     if (!mine.length || !t) return "";
-    // each line says the trade it was kept on (D102): a line from another trade is not something said in this talk
-    const src = (g) => { if (g.trade === t.id) return "Kept in this talk"; const o = byId(g.trade); return o ? `From your ${o.coin} ${o.side === 1 ? "buy" : "sell"} of ${berlin.format(new Date(o.entryTime))}${(o.name || "").trim() ? `, ${o.name.trim()}` : ""}` : g.trade ? "From a trade you deleted" : "Kept before trades were named"; };
+    // each line says the trade it was kept on (D102), grouped: one heading per trade, its lines under it
+    const when = new Intl.DateTimeFormat("en-GB", { timeZone: "Europe/Berlin", weekday: "short", day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" });
+    const head = (id) => {
+      if (id === t.id) return { k: "this", text: "Kept in this talk" };
+      const o = byId(id);
+      if (!o) return { k: id || "none", text: id ? "From a trade you deleted" : "Kept before trades were named" };
+      return { k: id, text: `From your ${o.coin} ${o.side === 1 ? "buy" : "sell"} of ${when.format(new Date(o.entryTime)).replace(",", "")}`, name: (o.name || "").trim() };
+    };
+    const groups = [];
+    for (const g of mine) { const h = head(g.trade); let grp = groups.find((x) => x.h.k === h.k); if (!grp) groups.push((grp = { h, lines: [] })); grp.lines.push(g); }
     const elsewhere = mine.some((g) => g.trade !== t.id);
-    return `<details class="lab-ground"><summary>${elsewhere ? "Agreed on your other trades" : "Agreed in this talk"} <span class="k">${mine.length}</span></summary><p class="k">Kept with Remember this. Claude reads them as rules for every trade; remove one that holds only for its setup.</p><ul>${mine.map((g) => `<li><span>${esc(g.text)}</span><span class="src k">${esc(src(g))}</span><button type="button" class="lab-link" data-ground-del="${esc(g.id)}" aria-label="Remove">Remove</button></li>`).join("")}</ul></details>`;
+    const body = groups.map(({ h, lines }) => `<div class="lab-ground-grp"><p class="lab-ground-src">${esc(h.text)}${h.name ? `<span class="nm">${esc(h.name)}</span>` : ""}</p><ul>${lines.map((g) => `<li><span class="txt">${esc(g.text)}</span>${icon("del", "Remove", `data-ground-del="${esc(g.id)}"`)}</li>`).join("")}</ul></div>`).join("");
+    return `<details class="lab-ground"><summary><span class="chev">${IC.chev}</span><span class="t">${elsewhere ? "Agreed on your other trades" : "Agreed in this talk"}</span><span class="n">${mine.length}</span></summary><div class="lab-ground-body"><p class="lab-ground-note">Kept with Remember this. Claude reads them as rules for every trade: remove one that holds only for its setup.</p>${body}</div></details>`;
   }
   async function doAct(t, a, b) {
     if (a.do === "show") { if (ChartView.mark(a)) hint(Number.isFinite(a.price) ? `${a.label} is marked on the chart.` : "The replay is at that moment."); }
