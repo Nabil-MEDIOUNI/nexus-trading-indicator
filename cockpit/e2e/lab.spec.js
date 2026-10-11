@@ -464,6 +464,43 @@ test.describe("the Lab", () => {
     expect(after[2]).toBeCloseTo(t.target, 9);
   });
 
+  test("the crosshair stays while a position is dragged, pinned to the point in hand", async ({ page, app }) => {
+    // 2026-10-10: "when i drag the position vertically or horizontally it has to still appear ... stuck to the point where i'm
+    // dragging, like in tradingview". The layer captures the pointer for a drag, so the chart got no mouse move and dropped
+    // its crosshair; now the layer tells the chart where the crosshair stands: on the dragged point (a line's price, snapped
+    // when the magnet took it), or on the pointer when the whole drawing moves.
+    const at = AT - 8 * 3600000, mine = { id: "mine|1|1", source: "mine", name: "", coin: "ALGO", tf: "15m", side: 1, entryTime: at, entry: 0.0968, stop: 0.0958, target: 0.0983, grade: null, tags: [], dialog: [], submitted: false, submittedAt: null, entryChart: null, drawings: [], rules: null, createdAt: at, updatedAt: at, deletedAt: null };
+    fs.mkdirSync(path.join(app.dir, "lab"), { recursive: true });
+    fs.writeFileSync(path.join(app.dir, "lab", "trades.json"), JSON.stringify([mine]));
+    await page.setViewportSize({ width: 1600, height: 900 });
+    await openLab(page);
+    const where = (i, mid) => page.evaluate(([i, mid]) => { const c = ChartView.chart, d = ChartView.tools.list.find((x) => x.id === "trade-position"), r = document.getElementById("cvChart").getBoundingClientRect(); const x = mid ? r.left + (c.xOf(d.points[0].t) + c.xOf(d.points[3].t)) / 2 : r.left + c.xOf(d.points[0].t); return { x, y: r.top + c.series.priceToCoordinate(d.points[i].p) }; }, [i, mid]);
+    // the crosshair on the chart's top canvas, by its own grey (#9C9C9C): the share of the column near x (the vertical line sits on a candle) and of the row at y painted in that grey
+    const lines = (x, y) => page.evaluate(([x, y]) => { const top = [...document.querySelectorAll("#cvChart canvas")][1]; const r = top.getBoundingClientRect(), k = top.width / r.width, ctx = top.getContext("2d"); const cx = Math.round((x - r.left) * k), cy = Math.round((y - r.top) * k), half = Math.ceil((ChartView.chart.chart.timeScale().options().barSpacing / 2 + 2) * k); const d = ctx.getImageData(0, 0, top.width, top.height).data; const grey = (i) => d[i + 3] > 200 && Math.abs(d[i] - 156) <= 3 && Math.abs(d[i + 1] - 156) <= 3 && Math.abs(d[i + 2] - 156) <= 3; let col = 0, row = 0; for (let x2 = Math.max(0, cx - half); x2 <= Math.min(top.width - 1, cx + half); x2++) { let n = 0; for (let y2 = 0; y2 < top.height; y2++) if (grey((y2 * top.width + x2) * 4)) n++; col = Math.max(col, n); } for (let y2 = Math.max(0, cy - 3); y2 <= Math.min(top.height - 1, cy + 3); y2++) { let n = 0; for (let x2 = 0; x2 < top.width; x2++) if (grey((y2 * top.width + x2) * 4)) n++; row = Math.max(row, n); } return { col: col / top.height, row: row / top.width }; }, [x, y]);
+    // the whole position dragged: the crosshair follows the pointer
+    const body = await where(0, true);
+    await page.mouse.move(body.x, body.y + 4); await page.waitForTimeout(150);
+    expect(await page.evaluate(() => document.getElementById("cvChart").style.cursor)).toBe("move");
+    await page.mouse.down(); await page.mouse.move(body.x - 70, body.y + 40, { steps: 6 }); await page.waitForTimeout(200); // into the candles: the replay stands at the entry, the right is empty
+    const moving = await lines(body.x - 70, body.y + 40);
+    await page.mouse.up();
+    // the dashed lines run half the way in open space (about 0.5); through the position's own box less of the grey shows
+    expect(moving.col, JSON.stringify(moving)).toBeGreaterThan(0.2);
+    expect(moving.row, JSON.stringify(moving)).toBeGreaterThan(0.2);
+    // the stop's dot dragged, the mouse wandering to the right: the crosshair stays on the dot, its candle and its price
+    const stop = await where(1, false);
+    await page.mouse.move(stop.x, stop.y); await page.waitForTimeout(150);
+    expect(await page.evaluate(() => document.getElementById("cvChart").style.cursor)).toBe("ns-resize");
+    await page.mouse.down(); await page.mouse.move(stop.x + 45, stop.y + 30, { steps: 6 }); await page.waitForTimeout(200);
+    const stopY = await page.evaluate(() => { const c = ChartView.chart, d = ChartView.tools.list.find((x) => x.id === "trade-position"), r = document.getElementById("cvChart").getBoundingClientRect(); return r.top + c.series.priceToCoordinate(d.points[1].p); });
+    const spacing = await page.evaluate(() => ChartView.chart.chart.timeScale().options().barSpacing);
+    const pinned = await lines(stop.x, stopY), atMouse = await lines(stop.x + 45, stopY);
+    await page.mouse.up();
+    expect(pinned.row, JSON.stringify(pinned)).toBeGreaterThan(0.2);
+    expect(pinned.col, JSON.stringify(pinned)).toBeGreaterThan(0.2); // on the dot's candle
+    if (spacing * 1.5 < 45) expect(atMouse.col, JSON.stringify(atMouse)).toBeLessThan(0.1); // not on the mouse's candle (when the mouse is on another one)
+  });
+
   test("a position says nothing on its entry line; once a candle is in, the trade is one solid block with its state beside the line", async ({ page, app }) => {
     // 2026-10-05: "i don't like how the dialog hiding the entry line of the not triggered in the position drawing ... better
     // none ... once it touches a candle the position starts to draw. also the background should not just fill with the

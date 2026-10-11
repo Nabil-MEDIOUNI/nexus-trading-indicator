@@ -482,6 +482,7 @@ const DrawTools = (function () {
       const sp = tool !== "cursor" || draft ? inPane(pane, () => pointAt(p.x, p.y, true)) : null;
       const was = snap; snap = sp && sp.snapped ? sp : null;
       hover = snap ? px(snap) : p;
+      if (snap) showCrosshairAt(pane, snap); // the magnet took the point: the crosshair sits on it, as in TradingView
       if (snap || was) redraw();
       if (draft) { redraw(); return; }
       if (!drag) {
@@ -508,14 +509,37 @@ const DrawTools = (function () {
         else if (drag.handle === 3) d.points[3] = { t: Math.max(pt.t, drag.orig[0].t + nc.tfMs()), p: d.points[0].p };
         else d.points[drag.handle] = { t: drag.orig[drag.handle].t, p: pt.p };
       } else d.points[drag.handle] = pt;
+      // the crosshair sits on what is in hand, as TradingView pins it: a dot in hand (a position's entry, stop, target or right
+      // dot, a line's anchor) takes both lines, so they stay on the dot's candle and price while the mouse wanders; the whole
+      // drawing in hand takes the pointer itself
+      const held = drag.handle == null ? null : d.points[Math.min(drag.handle, d.points.length - 1)];
+      showCrosshairAt(pane, held ? (d.tool === "long" || d.tool === "short" ? handleAt(d, drag.handle) : held) : pt);
       redraw();
     }, true);
+    // The crosshair stays while a drawing is dragged (the trader, 2026-10-10: "when i drag the position vertically or horizontally
+    // it has to still appear"): the layer captures the pointer for the drag, so the chart gets no mouse move and drops its
+    // crosshair; the layer tells the chart where it stands instead, at the candle under the pointer and the pointer's price.
+    // a position's dot as a point: the entry, stop and target dots sit at the left edge's time, the right dot at the entry's price
+    const handleAt = (d, i) => (i === 3 ? { t: d.points[3].t, p: d.points[0].p } : { t: d.points[0].t, p: d.points[i].p });
+    const showCrosshairAt = (pane, q) => {
+      try {
+        if (!q || q.p == null) return;
+        const s = inPane(pane, ser), bars = nc.bars || [], last = bars[bars.length - 1];
+        // the chart can only put the crosshair on a candle it shows: in the replay that is up to its moment, and past the last
+        // candle (the empty room on the right) it stays on the last one
+        const rp = nc.replay && nc.replay.state ? nc.replay.state() : null;
+        const t = rp && rp.moment != null && q.t > rp.moment ? rp.moment : q.t;
+        const b = nc.barAt(t + nc.tfMs() / 2) || nc.barAt(t) || (last && t > last.time ? last : null) || (bars.length && t < bars[0].time ? bars[0] : null);
+        if (b) chart.setCrosshairPosition(q.p, b.time / 1000, s);
+      } catch (e) { /* the chart is going away */ }
+    };
     el.addEventListener("pointerleave", () => { if (snap) { snap = null; redraw(); } });
     el.addEventListener("pointerup", (e) => {
       if (!drag) return;
       const moved = JSON.stringify(drag.d.points) !== JSON.stringify(drag.orig);
       const before = drag.before; drag = null; block(false);
       try { el.releasePointerCapture(e.pointerId); } catch (err) { /* already released */ }
+      try { chart.clearCrosshairPosition(); } catch (err) { /* the chart is going away */ } // the next mouse move draws it again
       if (moved) commit(before);
       placeMenu();
     }, true);
