@@ -486,7 +486,9 @@ def fresh_chart(chart, state):
     fvgs, liq, sr = [], [], []
     for tf, f in state.items():
         nm = SNAP_NAME.get(tf)
-        if not nm:
+        # what the chart draws: FVG, Liquidity Swings and S/R from 15m up (below it they are noise the chart never shows; Claude
+        # still reads every timeframe in EVERY TIMEFRAME AT THE ENTRY)
+        if not nm or tf in ("1m", "5m"):
             continue
         seen = set()
         for z in (f.get("fvg") or {}).values():

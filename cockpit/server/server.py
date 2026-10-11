@@ -606,11 +606,11 @@ def read_trade(body):
     trade = lab_call(lab_store.get, body.get("id"))
     positions = [_position(x) for x in (body.get("positions") or [])][:20]
     drawings = body.get("drawings") if isinstance(body.get("drawings"), list) else None
-    out = []
+    out, chart_now_ = [], trade_chart(trade)
     for p in [
         {k: trade[k] for k in ("side", "entryTime", "entry", "stop", "target")}
     ] + positions:
-        read = lab_claude.entry_read(p, trade.get("entryChart"), drawings)
+        read = lab_claude.entry_read(p, chart_now_, drawings)
         # the setup itself is in at its entry moment; a position the trader drew waits for its price
         read["result"] = play_position(
             trade["coin"], p, market=not out and trade["source"] == "rules"
@@ -752,6 +752,15 @@ def market_around(trade, at, end):
     return out
 
 
+def trade_chart(trade):
+    """The chart at the trade's entry as every reader takes it (D103): the snapshot kept at Go with the trade's own position and
+    its FVG, liquidity and S/R lists worked out fresh from every timeframe at the entry; the snapshot as it is without a history."""
+    return lab_claude.fresh_chart(
+        lab_claude.with_trade_position(trade.get("entryChart"), trade),
+        entry_state(trade),
+    )
+
+
 def trade_surroundings(trade, see=None):
     """Everything around the trade for Claude (lab_eyes.surroundings): 1m candles from 30 hours before the entry to 2 days
     after it, and the 5m, 15m and 1h candles before it."""
@@ -783,9 +792,8 @@ def trade_surroundings(trade, see=None):
     except Exception as e:  # noqa: BLE001 (no map: the line is read from the candles and the chart alone)
         log.warning("no market map for %s: %s", trade.get("id"), e)
     # see: another view of the same candles (lab_eyes.moments, the line of moments the page shows)
-    return (see or lab_eyes.surroundings)(
-        trade, trade.get("entryChart"), m1, by, market
-    )
+    # the checklist, the line of moments and the facts read the fresh chart, never the frozen snapshot (D103)
+    return (see or lab_eyes.surroundings)(trade, trade_chart(trade), m1, by, market)
 
 
 EYES_DIR = os.path.join(LAB_DIR, "eyes")

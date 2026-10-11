@@ -2674,6 +2674,64 @@ class FrozenSnapshot(unittest.TestCase):
         )  # no drawings: the snapshot as it is
 
 
+class FreshForEveryReader(unittest.TestCase):
+    """D103: the checklist, the line of moments, the facts and the entry read take the chart at the entry with the trade's own
+    position and the fresh FVG, liquidity and S/R lists (server.trade_chart), never the snapshot kept at Go as it is."""
+
+    def test_every_reader_gets_the_fresh_chart(self):
+        was = server.entry_state
+        server.entry_state = lambda t: EveryTimeframe.STATE
+        try:
+            trade = {
+                "id": "mine|1",
+                "entry": 121.1112,
+                "stop": 121.2761,
+                "target": 120.8641,
+                "entryChart": {
+                    "liquidityLevels": [{"name": "Liq (15min)", "price": 121.67}],
+                    "drawings": [
+                        {
+                            "tool": "the trade's position (short)",
+                            "points": [
+                                {"price": 121.106},
+                                {"price": 121.253},
+                                {"price": 120.885},
+                                {"price": 121.106},
+                            ],
+                        }
+                    ],
+                },
+            }
+            got = server.trade_chart(trade)
+            self.assertEqual([x["price"] for x in got["liquidityLevels"]], [123.5])
+            # below 15m nothing goes into the lists, as the chart draws none of it
+            five = dict(
+                EveryTimeframe.STATE["5m"],
+                liquidity={"above": {"price": 121.27, "since": 1}, "below": None},
+            )
+            server.entry_state = lambda t: {"5m": five}
+            self.assertEqual(server.trade_chart(trade)["liquidityLevels"], [])
+            self.assertEqual(got["drawings"][0]["points"][1]["price"], 121.2761)
+            self.assertEqual(
+                trade["entryChart"]["liquidityLevels"][0]["price"], 121.67
+            )  # the kept snapshot is not changed
+        finally:
+            server.entry_state = was
+        # without a history the snapshot stays as it is (its position still the trade's own)
+        self.assertEqual(
+            server.trade_chart(
+                {
+                    "id": "x",
+                    "entry": 1,
+                    "stop": 2,
+                    "target": 0,
+                    "entryChart": {"levels": []},
+                }
+            ),
+            {"levels": []},
+        )
+
+
 class KeptElsewhere(unittest.TestCase):
     """D102 (2026-10-11): a line kept with Remember this on one trade reached every later trade's prompt as "the trader taught
     you these; they hold for every trade", with no word of the trade it came from. It says its trade now, and Claude is told

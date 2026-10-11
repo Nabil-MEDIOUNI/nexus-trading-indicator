@@ -1513,8 +1513,14 @@ test.describe("the Lab", () => {
     const chart = await page.evaluate(() => { const r = document.querySelector(".cv-wrap").getBoundingClientRect(); return { left: Math.round(r.left), right: Math.round(r.right), bottom: Math.round(r.bottom) }; });
     // the same frame as Review's, edge to edge and down to the bottom: the chart and, on its right, the watchlist (D91)
     const side = await page.evaluate(() => { const r = document.querySelector("#cvSide").getBoundingClientRect(); return { right: Math.round(r.right), bottom: Math.round(r.bottom) }; });
-    expect([chart.left, chart.bottom]).toEqual([frame.left, frame.bottom]);
-    expect(side).toEqual({ right: frame.right, bottom: frame.bottom });
+    // since D95 the Chart tab is a card like Review's (9.69): card for card, the same edges; inside it the chart and the
+    // watchlist fill it to its border (an early rule left a 12px empty strip under the time axis, inside the border)
+    const card = await page.evaluate(() => { const r = document.querySelector("#chartTab").getBoundingClientRect(); return { left: Math.round(r.left), right: Math.round(r.right), bottom: Math.round(r.bottom) }; });
+    expect(card).toEqual(frame);
+    expect(Math.abs(chart.left - card.left)).toBeLessThanOrEqual(1);
+    expect(Math.abs(chart.bottom - card.bottom)).toBeLessThanOrEqual(1);
+    expect(Math.abs(side.right - card.right)).toBeLessThanOrEqual(1);
+    expect(Math.abs(side.bottom - card.bottom)).toBeLessThanOrEqual(1);
     expect(await page.evaluate(() => document.documentElement.scrollHeight > innerHeight)).toBe(false);
     await page.getByRole("tab", { name: "Journal" }).click();
     expect(await bar()).toEqual(review);
@@ -1558,8 +1564,10 @@ test.describe("the Lab", () => {
     // name and why: the same row, label, input, button, edges in line
     const name = await box("#labName"), why = await box("#labWhy"), sn = await box("#labSuggest"), sw = await box("#labSuggestWhy");
     expect([name.x, name.r]).toEqual([why.x, why.r]);
-    const detail = await page.locator("#labDetail").evaluate((el) => { const r = el.getBoundingClientRect(), c = getComputedStyle(el); return { x: Math.round(r.left + parseFloat(c.paddingLeft)), w: Math.round(el.clientWidth - parseFloat(c.paddingLeft) - parseFloat(c.paddingRight)) }; });
-    expect([name.x, name.w]).toEqual([detail.x, detail.w]); // the full width of the panel: a paragraph is not a narrow column
+    // the full width of its section (the trader's edit of 2026-10-10: the sections sit inside the panel's padding, no longer
+    // bleeding to its edges): a paragraph is not a narrow column
+    const detail = await page.locator('[data-part="verdict"]').evaluate((el) => { const r = el.getBoundingClientRect(), c = getComputedStyle(el); return { x: Math.round(r.left + parseFloat(c.paddingLeft)), w: Math.round(el.clientWidth - parseFloat(c.paddingLeft) - parseFloat(c.paddingRight)) }; });
+    expect([name.x, name.w]).toEqual([detail.x, detail.w]);
     expect([sn.x, sn.r]).toEqual([sw.x, sw.r]);
   });
 
