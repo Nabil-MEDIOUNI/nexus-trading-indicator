@@ -256,7 +256,7 @@ const LabView = (function () {
     ];
     // before the talk is done only the talk can be walked to (D102): the rest says it comes after it and gives nothing away
     const open = afterTalkShown(t);
-    return parts.map(([part, name, done, st0], k) => { const shut = !open && part !== "talk", st = shut ? "after the talk" : st0; done = done && !shut; return `<button type="button" data-go="${part}" data-done="${done}"${shut ? " disabled" : ""}><span class="n">${done ? IC.check : k + 1}</span><span class="nm">${name}</span><span class="st">${esc(st)}</span></button>`; }).join("");
+    return parts.map(([part, name, done, st0], k) => { const shut = !open && part !== "talk", st = shut ? "after the talk" : st0; done = done && !shut; return `<button type="button" data-go="${part}" data-done="${done}"${shut ? " disabled" : ""}><span class="n" aria-hidden="true">${done ? IC.check : ""}</span><span class="nm">${name}</span><span class="st">${esc(st)}</span></button>`; }).join("");
   }
   function paintPath(t) { const el = $("labPath"); if (el && t && current() === t) el.innerHTML = pathHtml(t); }
   // what the talk settled (Claude's running list with its last answer, D72), as lines of the script not taken yet
@@ -508,7 +508,7 @@ const LabView = (function () {
     const told = t.story || [];
     // D84 (the trader, 2026-10-08: "the what happened section should be filled after i do the talk with claude instead ... in
     // case i don't agree, i will be able to discuss a point"): written when the talk is done, each line with Discuss
-    const line = (x, k) => `<li class="lab-told-row"><button type="button" class="lab-moment told" data-moment="${Number(x.t)}"${nowAt[t.id] === Number(x.t) ? ' aria-current="true"' : ""}><span class="clock">${esc(String(x.clock).slice(-5))}</span><span class="what">${esc(x.text)}</span></button><button type="button" class="lab-link lab-discuss" data-discuss="${k}" aria-label="Discuss the line of ${esc(String(x.clock).slice(-5))} with Claude">Discuss</button></li>`;
+    const line = (x, k) => `<li class="lab-told-row"><button type="button" class="lab-moment told" data-moment="${Number(x.t)}"${nowAt[t.id] === Number(x.t) ? ' aria-current="true"' : ""}><span class="clock">${esc(String(x.clock).slice(-5))}</span><span class="what">${esc(x.text)}</span></button><button type="button" class="lab-icon lab-discuss" data-discuss="${k}" aria-label="Discuss the line of ${esc(String(x.clock).slice(-5))} with Claude" data-tip="Discuss this line with Claude"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M3 3.5h10a1 1 0 0 1 1 1v5.5a1 1 0 0 1-1 1H8l-3 2.5V11H3a1 1 0 0 1-1-1V4.5a1 1 0 0 1 1-1z" fill="none" stroke="currentColor" stroke-width="1.3" stroke-linejoin="round"/></svg></button></li>`;
     const old = storyOld(t), done = talkDone(t);
     const story = storying[t.id] ? '<p class="k lab-wait">Claude is writing what happened from your talk and everything the system saw. About a minute.</p>'
       : told.length ? `<ol class="lab-moments lab-told">${told.map(line).join("")}</ol><p class="lab-told-foot"><span class="k">${old ? ((t.storyPos && !sameList(t.storyPos, posOf(t))) ? "Written for the position before it moved." : "The talk changed after Claude wrote this.") : "Told by Claude after your talk. See a line otherwise? Discuss it."}</span><button type="button" class="lab-link" id="labStoryAsk">Write it again</button></p>`

@@ -2159,7 +2159,7 @@ body.lab-resizing { cursor: col-resize; user-select: none; }
 .lab-detail .lab-done p { flex: none; font-size: 13.5px; } /* flex none: in a column its 200px basis became height */
 .lab-detail .lab-talk-in { margin-top: 10px; }
 /* a 340px panel (a window up to 1300px): the strip's words a touch smaller and closer, so a fresh trade's five states (not yet) still share one row */
-@media (max-width: 1300px) { .lab-path { padding: 8px 12px; } .lab-path button { padding: 4px 4px; column-gap: 4px; } .lab-path .nm { font-size: 9.5px; letter-spacing: 0.03em; } .lab-path .st { font-size: 11px; } .lab-path .n { width: 6px; height: 6px; } }
+@media (max-width: 1300px) { .lab-path { padding: 8px 12px; } .lab-path button { padding: 4px 4px; column-gap: 4px; } .lab-path .nm { font-size: 11px; letter-spacing: 0.02em; } .lab-path .st { font-size: 11px; } .lab-path .n { width: 6px; height: 6px; } }
 
 /* ---- The Chart in Kraken Pro's structure (D95): one frame, the chart and the watchlist flush and parted by a thin line, the
    market strip over the chart (the coin, then LAST PRICE, 24H CHANGE, 24H HIGH, 24H LOW, 24H VOLUME in small capitals over
@@ -2263,3 +2263,24 @@ html[data-tab="chart"] .wl-head { height: 52px; } /* its line meets the strip's 
 .lab-chart-act { display: inline-flex; flex-direction: column; align-items: flex-start; gap: 1px; padding: 5px 10px !important; text-align: left; max-width: 100%; }
 .lab-chart-act .lab-act-v { font-weight: 600; }
 .lab-chart-act .lab-act-l { font-weight: 400; color: var(--ink2); overflow-wrap: anywhere; }
+
+/* The Review's spacing pass (2026-10-11, the trader: "all elements and text in review page has to have good spacing between
+   other elements and good font size, don't let buttons or text etc. be touching"): no text under 11px, at least 6px between
+   any two things the eye sees, measured by the audit in e2e/lab.spec.js */
+.lab-path .nm, .lab-nums .k { font-size: 11px; }
+.lab-talk-head p { margin-top: 4px; }
+.lab-talk-body .lab-msg .who { min-height: 28px; margin-bottom: 6px; }
+.lab-talk-body .lab-msg:not(.editing) .lab-msg-acts { gap: 6px; }
+.lab-items { padding-top: 6px; }
+.lab-field-head { margin-bottom: 8px; }
+.lab-step .tools, .lab-rules li .tools { display: flex; gap: 6px; }
+.lab-told-foot { gap: 6px 16px; }
+
+.lab-detail .lab-settled h5 { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; margin-bottom: 8px; }
+.lab-settled h5 .lab-link { text-transform: none; letter-spacing: 0; font-size: var(--text-xs); font-weight: 500; }
+.lab-redo-steps li + li, .lab-redo-lines li + li { margin-top: 6px; }
+.lab-redo-part > p, .lab-ver-dlg p.k { margin: 8px 0 6px; }
+.lab-redo-lines { margin-bottom: 8px; }
+/* the story's lines take the width: Discuss is an icon beside each line (it held 58px of every line as text) */
+.lab-told-row { gap: 2px; }
+.lab-told-row > .lab-discuss { margin-top: 4px; padding: 0; width: 26px; height: 26px; }

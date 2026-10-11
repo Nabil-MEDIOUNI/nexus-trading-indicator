@@ -2,6 +2,7 @@
 // Chart tab and replayed from the entry, the review as a conversation with Claude, grades, quick answers, the trader's own trades
 // drawn on the chart, deleting only after a yes and the bin.
 const { test, expect, ASOF } = require("./fixtures");
+const spacingAudit = require("./spacing-audit"); // D106: the Review's spacing, as the eye sees it
 const fs = require("fs");
 const path = require("path");
 
@@ -742,6 +743,68 @@ test.describe("the Lab", () => {
     // and it folds like every part of the page
     await page.locator('#labEntry .lab-fold').click();
     await expect(page.locator("#labEntry .lab-entry-check").first()).toBeHidden();
+  });
+
+  test("the Review breathes in every state: no two things closer than 6px, no text under 11px, nothing cut off", async ({ page, app }) => {
+    // 2026-10-11, the trader: "all elements and text in review page has to have good spacing between other elements and good
+    // font size, don't let buttons or text etc. be touching or almost touching ... make sure the full experience in reviewing
+    // has a solid good ui" (D106). The audit (e2e/spacing-audit.js) measures what the eye sees: a painted box by its box, any
+    // other element by its text.
+    seed(app, 2);
+    const audit = async (sel, label) => {
+      const all = [];
+      const n = await page.evaluate((s) => { const el = document.querySelector(s); return el ? Math.max(1, Math.ceil(el.scrollHeight / Math.max(1, el.clientHeight))) : 0; }, sel);
+      for (let k = 0; k < n; k++) {
+        await page.evaluate(([s, k]) => { const el = document.querySelector(s); if (el) el.scrollTop = k * el.clientHeight * 0.8; }, [sel, k]);
+        const r = await page.evaluate(`(${spacingAudit.toString()})(${JSON.stringify(sel)})`);
+        all.push(...r.near, ...r.small.map((x) => "small text " + x), ...r.cut.map((x) => "cut off " + x));
+      }
+      expect([...new Set(all)], `${label}: ${sel}`).toEqual([]);
+    };
+    for (const [w, h] of [[1280, 800], [1440, 900]]) {
+      await page.setViewportSize({ width: w, height: h });
+      // a whole review: the talk done, filled from it, a name, the script drafted and taken, a version in the history
+      await openLab(page, "/" + encodeURIComponent(idOf(1)));
+      if (w === 1280) {
+        await talk(page);
+        await page.locator("#labAsk").fill("London took the Asia low and closed back above it, flag it"); await page.locator("#labSend").click();
+        await expect(page.locator(".lab-msg.claude:not(.thinking)")).toHaveCount(1, { timeout: 15000 });
+        await page.locator("#labAsk").fill("that is all"); await page.locator("#labSend").click();
+        await expect(page.locator(".lab-done")).toBeVisible({ timeout: 15000 });
+        await page.locator("#labFill").click();
+        await expect(page.locator("#labToScript")).toBeVisible({ timeout: 30000 });
+        await page.keyboard.press("Escape");
+        await page.locator("#labName").fill("London Asia low sweep"); await page.locator("#labName").blur();
+        await expect.poll(async () => (await trades(page)).find((x) => x.id === idOf(1)).name).toBe("London Asia low sweep");
+        await page.locator("#labDraft").click();
+        await expect(page.locator(".lab-draft li").first()).toBeVisible({ timeout: 20000 });
+        await page.locator("#labDraftAll").click();
+        await page.locator('[data-grade="A"]').click();
+        await page.locator("#labSubmit").click();
+        await expect(page.locator(".lab-ver")).toHaveCount(1);
+        await openLab(page, "/" + encodeURIComponent(idOf(1)));
+      }
+      await page.evaluate(() => document.querySelectorAll(".lab details").forEach((d) => (d.open = true)));
+      await audit("#labDetail", `the review at ${w}`);
+      await audit(".lab-side", `the list at ${w}`);
+      await audit("#labBar", `the bar at ${w}`);
+      // the talk window with its answers and offers
+      await talk(page);
+      await audit("#labConv", `the talk at ${w}`);
+      await audit(".lab-talk-head", `the talk's head at ${w}`);
+      await audit(".lab-compose", `the box to write in at ${w}`);
+      await page.keyboard.press("Escape");
+      // a version opened from the history
+      await page.locator(".lab-ver").first().click();
+      await audit("#labVersion", `a version at ${w}`);
+      await page.locator("#labVersionClose").click();
+      // Claude's new review beside the trader's
+      if (w === 1280) { await page.locator("#labRedo").click(); await expect(page.locator("#labRedoNew")).toBeVisible({ timeout: 30000 }); }
+      await audit("#labRedoNew", `Claude's new review at ${w}`);
+      // a trade that waits for Go
+      await openLab(page, "/" + encodeURIComponent(idOf(2)));
+      await audit("#labDetail", `another trade at ${w}`);
+    }
   });
 
   test("a message reads line by line: labels in bold on their own line, the question apart, lists, no dash or semicolon; the offers in labelled groups", async ({ page, app }) => {
