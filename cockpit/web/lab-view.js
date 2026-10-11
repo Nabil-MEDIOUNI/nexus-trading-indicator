@@ -13,7 +13,7 @@ const LabView = (function () {
   const TFS_NEW = [["1m", "1m"], ["5m", "5m"], ["15m", "15m"], ["1h", "1H"], ["4h", "4H"]];
   const berlin = new Intl.DateTimeFormat("en-GB", { timeZone: "Europe/Berlin", weekday: "short", day: "numeric", month: "short", year: "numeric", hour: "2-digit", minute: "2-digit" });
   const clock = new Intl.DateTimeFormat("en-GB", { timeZone: "Europe/Berlin", hour: "2-digit", minute: "2-digit" });
-  const esc = (s) => String(s == null ? "" : s).replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]);
+  const esc = (s) => String(window.NexusText ? NexusText.plainText(s) : s == null ? "" : s).replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]); // D105
   const price = (x) => (Math.abs(x) >= 1000 ? x.toFixed(1) : Math.abs(x) >= 100 ? x.toFixed(2) : Math.abs(x) >= 1 ? x.toFixed(4) : x.toPrecision(4));
   const pct = (a, b) => ((Math.abs(a - b) / b) * 100).toFixed(2) + "%";
   const api = async (method, url, body) => {
@@ -115,7 +115,7 @@ const LabView = (function () {
       return `<div class="lab-msg ${m.from} editing"><span class="who">${who}</span><label class="sr" for="labEditBox">Edit the message</label><textarea id="labEditBox">${esc(editing.text)}</textarea>` +
         `<div class="lab-msg-acts"><button type="button" class="btn primary sm" data-msg-save="${esc(m.id)}">Save</button><button type="button" class="btn ghost sm" data-msg-cancel>Cancel</button></div></div>`;
     }
-    const body = esc(m.text).replace(/\*\*(.+?)\*\*/g, "<b>$1</b>").replace(/\n/g, "<br>");
+    const body = NexusText.richText(m.text, { question: m.from === "claude" }); // D105: paragraphs, lists, the closing question apart
     const flags = m.from === "claude" && Array.isArray(m.system) && m.system.length ? `<div class="lab-flags"><span class="k">Flagged for the system's fixes</span><ul>${m.system.map((x) => `<li><span class="clock">${esc(String(x.clock || "").slice(-5))}</span> ${esc(x.text)}</li>`).join("")}</ul></div>` : "";
     return `<div class="lab-msg ${m.from}"><span class="who">${who}${m.edited ? ' <span class="k">edited</span>' : ""}</span><div class="txt">${body}</div>${flags}${m.from === "claude" ? offersHtml(m, i) : ""}` +
       `<div class="lab-msg-acts">${icon("edit", "Edit", `data-msg-edit="${esc(m.id)}"`)}${icon("del", "Delete", `data-msg-del="${esc(m.id)}"`)}</div></div>`;
@@ -145,7 +145,7 @@ const LabView = (function () {
   const minsText = (m) => (m == null ? "" : m < 90 ? `after ${m} min` : `after ${(m / 60).toFixed(1)} h`);
   function outcomeHtml(t) {
     if (t.rules && ranOf(t)) { // run to its stop or its target; when the study closed it earlier, that is said once
-      const ran = ranOf(t), o = t.rules.outcome, study = o && o.exit === "time" && Number.isFinite(o.R) ? `<span class="k lab-study">The study closed it at the day's end at ${rText(o.R)}; your rule lets the trade run to its stop or target.</span>` : "";
+      const ran = ranOf(t), o = t.rules.outcome, study = o && o.exit === "time" && Number.isFinite(o.R) ? `<span class="k lab-study">The study closed it at the day's end at ${rText(o.R)}. Your rule lets the trade run to its stop or target.</span>` : "";
       return `<p class="lab-outcome"><span class="lab-res ${resultClass(ran)}">${resultText(ran)}</span><span class="k"> ${minsText(ran.mins)}, the rules' trade</span>${study}</p>`;
     }
     if (t.rules && t.rules.outcome) {
@@ -203,7 +203,7 @@ const LabView = (function () {
     const p = picking;
     return `<div class="lab-new">
       <h3 class="lab-h">New trade</h3>
-      <p class="lab-note">Pick where to look. The chart opens there in replay; step forward to your entry and draw a long or a short.</p>
+      <p class="lab-note">Pick where to look. The chart opens there in replay. Step forward to your entry and draw a long or a short.</p>
       <fieldset class="lab-field"><legend>Coin</legend><div class="lab-coins">${WATCHLIST.map((c) => `<button type="button" data-pick-coin="${c}" aria-pressed="${p.coin === c}">${c}</button>`).join("")}</div></fieldset>
       <fieldset class="lab-field"><legend>Timeframe</legend><div class="lab-seg">${TFS_NEW.map(([v, n]) => `<button type="button" data-pick-tf="${v}" aria-pressed="${p.tf === v}">${n}</button>`).join("")}</div></fieldset>
       <fieldset class="lab-field"><legend>Moment, Berlin time</legend>
@@ -284,7 +284,7 @@ const LabView = (function () {
   const FINISH = "Finish the talk now. No more questions: for anything still open, take your best assumption, list everything settled, and say you are done.";
   function talkSummary(t) {
     const d = t.dialog || [], lastC = [...d].reverse().find((m) => m.from === "claude"), waits = d.length && d[d.length - 1].from === "trader" && !thinking;
-    const last = lastC && !lastC.done ? `<p class="lab-last"><span class="who">Claude, last</span>${esc(lastC.text).replace(/\*\*(.+?)\*\*/g, "<b>$1</b>").replace(/\n/g, "<br>")}</p>` : "";
+    const last = lastC && !lastC.done ? `<div class="lab-last"><span class="who">Claude, last</span>${NexusText.richText(lastC.text, { question: true })}</div>` : "";
     const count = `${d.length} message${d.length === 1 ? "" : "s"}`, note = thinking ? "Claude is answering." : waits ? `${count}. Your last one has no answer yet.` : d.length ? count : "Tell the story in your words, or let Claude start.";
     const say = thinking ? "Claude is answering." : waits ? "Your last message has no answer yet." : d.length ? "" : "Tell the story in your words, or let Claude start.";
     const after = lastC && lastC.done ? "" : '<p class="k lab-after">After the talk: what happened, the checklist with what the talk found, your verdict and the script.</p>';
@@ -331,7 +331,7 @@ const LabView = (function () {
         : '<button type="button" class="btn sm primary" id="labFill">Fill the review from the talk</button><span class="k">Claude writes what happened, proposes the verdict and drafts the script, for you to check.</span>';
       return `<div class="lab-done"><p><b>Claude has what the script needs.</b> ${esc(m.done)}</p><div class="lab-btns">${act}</div></div>`;
     }
-    return (m.open || []).length ? `<p class="lab-open">Still open: ${esc(m.open.join("; "))}</p>` : "";
+    return (m.open || []).length ? `<p class="lab-open">Still open: ${esc(m.open.join(", "))}</p>` : "";
   }
   const icon = (name, label, attrs) => `<button type="button" class="lab-icon" ${attrs} aria-label="${label}" title="${label}">${IC[name]}</button>`;
 
@@ -415,7 +415,7 @@ const LabView = (function () {
   // trade of the trader's own is read only after Go; a trade from before has no ready and counts as gone
   const isReady = (t) => !t || t.source !== "mine" || t.ready !== false;
   const goHtml = () => '<div class="lab-go"><p>Place the position as you like: nothing is read yet. When it stands where you want it, press Go. The system reads the trade (the checklist and everything it saw), the review starts, and you can lock it.</p><button type="button" class="btn primary" id="labGo">Go</button></div>';
-  const goAgainHtml = () => '<div class="lab-go again"><p>The position moved since Go. The system reads the new one when you press Go again; until then it cannot be locked, and Claude knows the talk before the move was about the old one.</p><button type="button" class="btn primary" id="labGo">Go again</button></div>';
+  const goAgainHtml = () => '<div class="lab-go again"><p>The position moved since Go. The system reads the new one when you press Go again. Until then it cannot be locked, and Claude knows the talk before the move was about the old one.</p><button type="button" class="btn primary" id="labGo">Go again</button></div>';
   // ---- Claude redoes the whole review, and a review has versions (D88; the trader, 2026-10-08: "with one click it shall use
   // all its capabilities to make the review so perfect and well aligned and it shall propose the new review fully before i
   // submit it again and we shall have history at older review")
@@ -462,7 +462,7 @@ const LabView = (function () {
     // a version as a card: which one and when, the grade as a badge with the setup's name, and why it was kept
     const row = (v) => { const rv = v.review || {}; return `<li><button type="button" class="lab-ver" data-version="${v.n}" aria-label="Open version ${v.n}"><span class="n">Version ${v.n}</span><span class="t">${esc(stamp.format(new Date(v.at)))}</span><span class="g">${gradeBadge(rv.grade)}${rv.name ? `<span class="nm">${esc(rv.name)}</span>` : rv.grade ? "" : '<span class="nm k">Not graded</span>'}</span><span class="k">${esc(WHY_SAY[v.why] || v.why)}</span></button></li>`; };
     return `<section class="lab-sec lab-hist-sec" data-part="history">${sec("history", "History", (vs.length ? `<ol class="lab-vers">${vs.map(row).join("")}</ol>` : '<p class="k">Each review is kept here when you submit it, start over, or use Claude\'s new review.</p>')
-      + (cleanable(t) ? '<p class="lab-told-foot"><span class="k">Keeps the trade and its position; the talk, what happened, the verdict and the lock start empty.</span><button type="button" class="lab-link" id="labRestart">Clean the review</button></p>' : ""))}</section>`;
+      + (cleanable(t) ? '<p class="lab-told-foot"><span class="k">Keeps the trade and its position. The talk, what happened, the verdict and the lock start empty.</span><button type="button" class="lab-link" id="labRestart">Clean the review</button></p>' : ""))}</section>`;
   }
   function openVersion(t, n) {
     const v = (t.versions || []).find((x) => x.n === n); if (!v) return;
@@ -778,7 +778,7 @@ const LabView = (function () {
   $("labConfirm").addEventListener("cancel", (e) => { e.preventDefault(); answer(false); }); // Escape is Keep it
   async function askDelete() {
     const t = current(); if (!t) return;
-    const yes = await confirmDelete("Delete this trade?", `${t.coin} ${t.side === 1 ? "buy" : "sell"}, ${berlin.format(new Date(t.entryTime))}, ${titleOf(t)}. Its review, its lessons and its conversation go with it into the bin; you can restore it from there.`, "Delete trade");
+    const yes = await confirmDelete("Delete this trade?", `${t.coin} ${t.side === 1 ? "buy" : "sell"}, ${berlin.format(new Date(t.entryTime))}, ${titleOf(t)}. Its review, its lessons and its conversation go with it into the bin. You can restore it from there.`, "Delete trade");
     if (!yes || current() !== t) return;
     try {
       const list = filtered(false), i = list.findIndex((x) => x.id === t.id), next = list[i + 1] || list[i - 1];
@@ -798,20 +798,29 @@ const LabView = (function () {
   const SCRIPT_ACTS = { rule: "Add to the script as a must", nice: "Add as a nice to have", valid: "Add: still counts when", invalid: "Add: does not count when" };
   function offersHtml(m, i) {
     const t = current(), last = t && i === (t.dialog || []).length - 1;
-    const replies = last && !thinking && !m.done && (m.replies || []).length ? `<div class="lab-replies" role="group" aria-label="Answer in one click">${m.replies.map((r, k) => `<button type="button" data-reply="${esc(m.id)}:${k}">${esc(r)}</button>`).join("")}</div>` : "";
-    const acts = (m.actions || []).map((a, k) => {
-      const at = `data-act="${esc(m.id)}:${k}"`;
-      if (a.do === "show") return `<li><button type="button" class="lab-act" ${at}>Show ${esc(a.label)}</button></li>`;
-      if (a.do === "goto") return `<li><button type="button" class="lab-act" ${at}>Go to ${hhmm.format(new Date(a.time))}${a.label && a.label !== hhmm.format(new Date(a.time)) ? `, ${esc(a.label)}` : ""}</button></li>`;
-      if (a.do === "try") return `<li><button type="button" class="lab-act" ${at}>Try: ${esc(a.label)}</button></li>`;
-      if (a.do === "box" || a.do === "leg") return `<li><button type="button" class="lab-act" ${at}>Draw ${esc(a.label)}</button></li>`;
+    const replies = last && !thinking && !m.done && (m.replies || []).length ? `<div class="lab-offer-grp"><p class="lab-offer-h">Answer in one click</p><div class="lab-replies" role="group" aria-label="Answer in one click">${m.replies.map((r, k) => `<button type="button" data-reply="${esc(m.id)}:${k}">${esc(r)}</button>`).join("")}</div></div>` : "";
+    // a chart action: its verb, then what it is about (D105: "Go to 09:09" and "The sweep's high", never run together)
+    const chartAct = (at, verb, label) => `<li><button type="button" class="lab-act lab-chart-act" ${at} aria-label="${esc(label ? `${verb}, ${label}` : verb)}"><span class="lab-act-v">${verb}</span>${label ? `<span class="lab-act-l">${esc(label)}</span>` : ""}</button></li>`;
+    // the rest is something to keep from this answer: a line for the why, the name, every trade, or the script
+    const keepRow = (a, at) => {
       if (a.do === "why") return `<li><span class="lab-act-text">${esc(a.text)}</span><button type="button" class="lab-act" ${at}>Use as the why</button></li>`;
       if (a.do === "name") return `<li><span class="lab-act-text">${esc(a.text)}</span><button type="button" class="lab-act" ${at}>Use as the name</button></li>`;
       if (a.do === "remember") { const done = agreed(a.text, ""); return `<li><span class="lab-act-text">${esc(a.text)}</span><button type="button" class="lab-act" ${at}${done ? " disabled" : ""}>${done ? "Remembered" : "Remember this"}</button></li>`; }
       if (SCRIPT_ACTS[a.do]) { const done = t && agreed(a.text, t.name); return `<li><span class="lab-act-text">${esc(a.text)}</span><button type="button" class="lab-act" ${at}${done ? " disabled" : ""}>${done ? "In the script" : SCRIPT_ACTS[a.do]}</button></li>`; }
       return "";
-    }).join("");
-    return replies + (acts ? `<ul class="lab-acts">${acts}</ul>` : "");
+    };
+    const onChart = [], acts = [];
+    (m.actions || []).forEach((a, k) => {
+      const at = `data-act="${esc(m.id)}:${k}"`, clock = a.time ? hhmm.format(new Date(a.time)) : "";
+      if (a.do === "show") onChart.push(chartAct(at, Number.isFinite(a.price) ? "Show the level" : "Show", a.label));
+      else if (a.do === "goto") onChart.push(chartAct(at, `Go to ${clock}`, a.label && a.label !== clock ? a.label : ""));
+      else if (a.do === "try") onChart.push(chartAct(at, "Try this position", a.label));
+      else if (a.do === "box") onChart.push(chartAct(at, "Draw the zone", a.label));
+      else if (a.do === "leg") onChart.push(chartAct(at, "Draw the leg", a.label));
+      else acts.push(keepRow(a, at));
+    });
+    const grp = (title, items, cls) => (items.length ? `<div class="lab-offer-grp"><p class="lab-offer-h">${title}</p><ul class="lab-acts ${cls}">${items.join("")}</ul></div>` : "");
+    return replies + grp("On the chart", onChart, "lab-chart-acts") + grp("Keep from this answer", acts.filter(Boolean), "");
   }
   // the setup's rules against this trade, as Claude last checked them
   function checksHtml(t) {
@@ -877,7 +886,7 @@ const LabView = (function () {
     const n = ((t.versions || []).slice(-1)[0] || { n: 0 }).n + 1;
     const say = kind === "talk"
       ? ["Start the talk over?", `The talk and what Claude wrote from it (what happened, its verdict proposal) are kept in the history as version ${n} and start empty. Your grade, name and position stay.`, "Start the talk over"]
-      : ["Clean this review?", `Everything of the review is kept in the history as version ${n}: the talk, what happened, the verdict, the name and the lock start empty, as if you just opened the trade. The position stays; press Go to read it again.`, "Clean the review"];
+      : ["Clean this review?", `Everything of the review is kept in the history as version ${n}: the talk, what happened, the verdict, the name and the lock start empty, as if you just opened the trade. The position stays. Press Go to read it again.`, "Clean the review"];
     if (!(await confirmDelete(...say))) return;
     try { replace((await api("POST", "/api/lab/trades/restart", { id: t.id, kind })).trade); hint(kind === "talk" ? `The talk starts over. Version ${n} is in the history.` : `The review is clean. Version ${n} is in the history.`); } catch (err) { hint(err.message); return; }
     compose[t.id] = ""; editing = null; naming = null; whying = null; if (kind === "review") talkOpen = false;
@@ -1037,7 +1046,7 @@ const LabView = (function () {
       return;
     }
     if (b.id === "labPurge") {
-      if (!(await confirmDelete("Delete this trade forever?", `${t.coin} ${t.side === 1 ? "buy" : "sell"}, ${berlin.format(new Date(t.entryTime))}. It leaves the Playbook for good; only the change log keeps a record.`, "Delete forever"))) return;
+      if (!(await confirmDelete("Delete this trade forever?", `${t.coin} ${t.side === 1 ? "buy" : "sell"}, ${berlin.format(new Date(t.entryTime))}. It leaves the Playbook for good. Only the change log keeps a record.`, "Delete forever"))) return;
       try { await api("POST", "/api/lab/trades/purge", { id: t.id }); trades = trades.filter((x) => x.id !== t.id); cur = null; paintList(); const first = filtered(false)[0]; if (first) select(first.id); else { paintDetail(); ChartView.closeTrade(); writeHash("push"); } hint("Deleted for good."); }
       catch (err) { hint(err.message); }
       return;
@@ -1072,7 +1081,7 @@ const LabView = (function () {
       if (!now) return;
       delete reads[now.id]; delete cachedReads[now.id]; freshRead.delete(now.id);
       await readTrade(now);
-      hint("The system read the trade for Claude. Start the talk; the checklist shows when the talk is done.");
+      hint("The system read the trade for Claude. Start the talk. The checklist shows when the talk is done.");
       return;
     }
     if (b.dataset.discuss) { // a line of what happened the trader sees otherwise: the talk opens with it quoted (D84)

@@ -605,7 +605,7 @@ def surroundings(trade, chart, m1, by_tf, market=None):
                 "internal": table[tf].get("internal"),
             }
     return {
-        "clock": f"Berlin time (UTC+{berlin_offset_hours(at)} on this day); the chart blocks further down are in UTC",
+        "clock": f"Berlin time (UTC+{berlin_offset_hours(at)} on this day). The chart blocks further down are in UTC",
         "entry": berlin(at),
         "killzone": ((chart or {}).get("nexusTable") or {}).get("killzone"),
         "sessions": boxes,
@@ -995,7 +995,7 @@ def moments(trade, chart, m1, by_tf=None, market=None):
                 at,
                 "context",
                 "level",
-                f"{word} the entry: " + "; ".join(said),
+                f"{word} the entry: " + ", ".join(said),
                 shown=at,
             )
 

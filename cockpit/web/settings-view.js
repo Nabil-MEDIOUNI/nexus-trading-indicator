@@ -9,7 +9,7 @@
     ["about", "About and credits"],
   ];
   const $ = (id) => document.getElementById(id);
-  const esc = (s) => String(s == null ? "" : s).replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]);
+  const esc = (s) => String(window.NexusText ? NexusText.plainText(s) : s == null ? "" : s).replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]); // D105
   const partNow = () => { const m = location.pathname.match(/^\/settings\/([a-z]+)/); return m && PARTS.some(([k]) => k === m[1]) ? m[1] : "data"; };
   const ext = (href, text) => `<a href="${href}" target="_blank" rel="noopener noreferrer">${text}</a>`;
 
@@ -58,14 +58,14 @@
       <h3>The outside services it talks to, and what they get</h3>
       <ul class="set-list">
         <li><b>Kraken</b> (${ext("https://www.kraken.com", "kraken.com")}): the prices and candles of the coins you open, from its public API and price socket, and its public archive of past trades. Kraken gets which coin and timeframe were asked, as for anyone; no account, no key.</li>
-        <li><b>Claude</b> (Anthropic): only when you press a Claude button. The Cockpit runs the Claude Code program on this computer with that trade's review and a picture of the chart; it reaches Anthropic under your own Claude account's terms.</li>
+        <li><b>Claude</b> (Anthropic): only when you press a Claude button. The Cockpit runs the Claude Code program on this computer with that trade's review and a picture of the chart. It reaches Anthropic under your own Claude account's terms.</li>
         <li><b>TradingView</b>: only through your own TradingView Desktop app, when you press Draw on TradingView or compare drawings.</li>
       </ul>`,
     terms: () => `
       <h2>Terms</h2>
       <ul class="set-list">
         <li>A personal tool for its owner. It is not financial advice, and nothing in it is a recommendation to buy or sell.</li>
-        <li>No promise of results. Every number is history, not a forecast; the research so far found no concept that carries information on its own.</li>
+        <li>No promise of results. Every number is history, not a forecast. The research so far found no concept that carries information on its own.</li>
         <li>Trading crypto, with or without leverage, can lose more than you plan. A prop firm's own rules decide your account.</li>
         <li>Provided as it is, without any warranty. You decide every trade.</li>
       </ul>`,

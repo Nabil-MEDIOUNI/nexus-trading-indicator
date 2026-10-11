@@ -1405,7 +1405,10 @@ THE TRADER'S TEXT
 
 VOICE = """HOW TO ANSWER
 You are at the chart with the trader. They know this trade: never describe it back to them.
-- At most 70 words, plain words, no em dashes, no tables, no headings, no lists.
+- At most 70 words, plain words, no tables, no headings, no lists. Never a dash of any kind as punctuation and never a
+  semicolon: a comma or a full stop instead.
+- Lay it out one point a line: a point with a label leads with it ("The checklist backs it:", "Against it:", "Unlike Sun 4
+  Oct,"), each on its own line; the closing question alone on the last line.
 - Read top down, as the trader does: higher timeframes' structure, then the levels nearest the price above and below it
   (today's sessions, the previous day's and 4H levels, the liquidity and the S/R zones), then the trade's timeframe.
   Yesterday's New York sessions are far behind today's Asia and London: name them only when nothing of today is there.
@@ -1693,6 +1696,26 @@ def _price(x):
         return v if v > 0 and v == v and v != float("inf") else None
     except ValueError:
         return None
+
+
+def plain_text(text):
+    """No dash used as punctuation and no semicolon in anything the application shows (D105; the trader, 2026-10-11: "never
+    have dashes or ; in any of the application text ever"): a dash becomes a comma, a semicolon a full stop and a capital. A
+    minus sign in a number and a hyphen inside a word stay; a list marker at a line's start stays. The lines that use ";" as a
+    separator (REPLY:, Quick answers:) keep it there, it is never shown."""
+    out = []
+    for line in (text or "").split("\n"):
+        m = re.match(r"^(\s*)([-*•]\s+|\d+[.)]\s+)", line)
+        pre, x = (m.group(0), line[m.end() :]) if m else ("", line)
+        keep_semis = x.lstrip().lower().startswith(("reply:", "quick answers:"))
+        x = re.sub(r"\s*[‒–—―]+\s*", ", ", x)
+        x = re.sub(r"(\S)\s+-{1,2}\s+(?=\S)", r"\1, ", x)
+        if not keep_semis:
+            x = re.sub(r"\s*;\s*(\S?)", lambda g: ". " + g.group(1).upper(), x)
+        x = re.sub(r",\s*([,.!?:])", r"\1", x)
+        x = re.sub(r"^\s*,\s*", "", x).rstrip()
+        out.append(pre + x)
+    return "\n".join(out)
 
 
 def parse_reply(text, entry_ms):

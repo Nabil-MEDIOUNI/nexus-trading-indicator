@@ -122,7 +122,7 @@ const ChartView = (function () {
       const lesson = Object.assign(JSON.parse(JSON.stringify(now)), { id: `lesson-${Date.now().toString(36)}`, locked: false, market: false, style: Object.assign({}, DrawTools.DEFAULTS[now.tool]) });
       const back = l.map((d) => (d === now ? positionDrawing(lab.t) : d)).concat([lesson]);
       tools.setList(back); settle(back);
-      if (lab.on.note) lab.on.note("Your version is a lesson on this setup; the rules' position stays as it was.");
+      if (lab.on.note) lab.on.note("Your version is a lesson on this setup. The rules' position stays as it was.");
       return;
     }
     settle(l);
@@ -553,7 +553,7 @@ const ChartView = (function () {
   const Settings = (function () {
     const dlg = $("indDlg");
     let key = null, before = null;
-    const esc = (t) => String(t).replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]);
+    const esc = (t) => String(window.NexusText ? NexusText.plainText(t) : t).replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]); // D105
     function field(inp, v) {
       const id = `ind-${inp.id}`;
       if (inp.type === "bool") return `<label class="ind-f ind-bool" for="${id}"><input type="checkbox" id="${id}" data-in="${inp.id}"${v ? " checked" : ""}><span>${esc(inp.label)}</span></label>`;

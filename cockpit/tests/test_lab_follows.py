@@ -284,7 +284,7 @@ class Follows(base.ServerCase):
                     )[0]
                     for flag in withdrawn_flags:
                         self.assertNotRegex(
-                            known, re.escape(flag) + r"", f"step {step}"
+                            known, re.escape(flag) + r"\b", f"step {step}"
                         )
                     if self.trade().get("positionLog"):
                         self.assertIn(

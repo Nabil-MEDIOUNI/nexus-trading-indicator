@@ -4,7 +4,7 @@
 // engine/reports.js; the charts are plain SVG, one blue for the curve and blue and red for wins and losses (validated pair).
 (function (root) {
   const $ = (id) => document.getElementById(id);
-  const esc = (s) => String(s == null ? "" : s).replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]);
+  const esc = (s) => String(window.NexusText ? NexusText.plainText(s) : s == null ? "" : s).replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]); // D105
   const NS = "http://www.w3.org/2000/svg";
   const C = { line: "#0b5cad", win: "#2a78d6", loss: "#d03b3b", grid: "#e9ecf0", axis: "#5b6474", zero: "#c5cad3", surface: "#ffffff" };
   const KEY = "nexusReportsSource";
@@ -111,7 +111,7 @@
       + `</div>`
       + `<div class="rp-grid">`
       + `<section class="rp-card rp-wide"><div class="rp-card-h"><h3>The equity curve in R</h3><p class="k">${sampleNote(s.n)}. By trade, in the order they closed. Deepest drawdown ${Rs(NexusReports.maxDrawdown(eq), false)}.</p></div><div class="rp-chart" id="rpEquity"></div></section>`
-      + `<section class="rp-card"><div class="rp-card-h"><h3>The spread of results</h3><p class="k">Losses at -1R mean the stop held; below it is an execution break.</p></div><div class="rp-chart" id="rpHist"></div></section>`
+      + `<section class="rp-card"><div class="rp-card-h"><h3>The spread of results</h3><p class="k">Losses at -1R mean the stop held. Below it is an execution break.</p></div><div class="rp-chart" id="rpHist"></div></section>`
       + `<section class="rp-card"><div class="rp-card-h"><h3>By setup</h3><p class="k">Each setup's record. Under 30 trades a number says little.</p></div>${setupTable(trades)}</section>`
       + `</div>`
       + tradesTable(eq) + nextHtml();

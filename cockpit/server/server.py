@@ -495,7 +495,8 @@ def ask_claude(prompt, look_in=None):
             "claude_unavailable",
             f"Claude did not answer: {(r.stderr or '').strip()[:160]}",
         )
-    return text
+    # D105: no dash and no semicolon in anything the application shows, whichever prompt asked
+    return lab_claude.plain_text(text)
 
 
 def lab_call(fn, *args):

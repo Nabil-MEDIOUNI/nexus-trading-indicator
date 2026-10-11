@@ -2,7 +2,75 @@
 // Loaded after engine/market.js, engine/trade-state.js and engine/journal.js.
 
 const $ = (id) => document.getElementById(id);
-const esc = (s) => String(s == null ? "" : s).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+// ---- text the application shows (D105; the trader, 2026-10-11: "never have dashes or ; in any of the application text ever").
+// plainText: a dash used as punctuation becomes a comma, a semicolon a full stop with a capital after it. A minus sign in a
+// number (-0.236) and a hyphen inside a word stay; a list marker at a line's start stays (richText makes it a list).
+function plainText(s) {
+  return String(s == null ? "" : s).split("\n").map((line) => {
+    const m = line.match(/^(\s*)([-*•]\s+|\d+[.)]\s+)/), pre = m ? m[0] : "";
+    let x = m ? line.slice(pre.length) : line;
+    x = x.replace(/\s*[‒–—―]+\s*/g, ", ")
+      .replace(/(\S)\s+-{1,2}\s+(?=\S)/g, "$1, ")
+      .replace(/\s*;\s*(\S?)/g, (_, c) => ". " + (c ? c.toUpperCase() : ""))
+      .replace(/,\s*([,.!?:])/g, "$1")
+      .replace(/^\s*,\s*/, "")
+      .replace(/\s+$/, "");
+    return pre + x;
+  }).join("\n");
+}
+const escRaw = (s) => String(s == null ? "" : s).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+// richText: a message as HTML. Blank lines part paragraphs, a line break stays a break, lines that start with "- ", "* " or
+// "1. " are a list, **bold**, *italic* and `code` are kept, everything else is escaped. question: the closing question of an
+// answer stands as its own last paragraph (the one thing the trader answers).
+function richText(s, opts) {
+  const o = opts || {}, text = plainText(s).replace(/\r/g, "").trim();
+  if (!text) return "";
+  const inline = (t) => escRaw(t).replace(/\*\*(.+?)\*\*/g, "<b>$1</b>").replace(/(^|[\s(])\*(\S(?:[^*]*\S)?)\*(?=[\s.,!?:)]|$)/g, "$1<i>$2</i>").replace(/`([^`]+)`/g, "<code>$1</code>");
+  const blocks = [];
+  for (const chunk of text.split(/\n\s*\n/)) {
+    const lines = chunk.split("\n"), isUl = (l) => /^\s*[-*•]\s+/.test(l), isOl = (l) => /^\s*\d+[.)]\s+/.test(l);
+    let para = [];
+    const flush = () => { if (para.length) { blocks.push({ k: "p", html: para.map(inline).join("<br>") }); para = []; } };
+    for (let k = 0; k < lines.length; k++) {
+      if (isUl(lines[k]) || isOl(lines[k])) {
+        flush();
+        const ol = isOl(lines[k]), items = [];
+        while (k < lines.length && (ol ? isOl(lines[k]) : isUl(lines[k]))) { items.push(inline(lines[k].replace(/^\s*([-*•]|\d+[.)])\s+/, ""))); k++; }
+        k--; blocks.push({ k: ol ? "ol" : "ul", html: items.map((x) => `<li>${x}</li>`).join("") });
+      } else if (lines[k].trim()) para.push(lines[k].trim());
+    }
+    flush();
+  }
+  // an answer laid out (2026-10-11: "the text has to return to line when needed like 'Against it:'"): inside a paragraph of
+  // plain sentences, a sentence led by a short label ("Against it:", "The checklist backs it:") or a comparison ("Unlike Sun
+  // 4 Oct, ...") starts a line of its own, the label in bold; a clock time (09:20) is never a label
+  if (o.question) {
+    const out = [];
+    for (const b of blocks) {
+      if (b.k !== "p" || b.html.includes("<br>")) { out.push(b); continue; }
+      const sentences = b.html.split(/(?<=[.!?])\s+(?=[A-Z])/);
+      let cur = [];
+      const push = () => { if (cur.length) { out.push({ k: "p", html: cur.join(" ") }); cur = []; } };
+      for (const x of sentences) {
+        const label = x.match(/^((?:[A-Z][\w']*)(?:\s+[\w']+){0,4}):\s+(?=\S)/);
+        const leads = label || /^(Unlike|Compared with|Like on|Against that|On the other hand|The difference)\b/.test(x);
+        if (leads) { push(); cur.push(label ? `<b>${label[1]}:</b> ${x.slice(label[0].length)}` : x); }
+        else cur.push(x);
+      }
+      push();
+    }
+    blocks.length = 0; blocks.push(...out);
+    const last = blocks[blocks.length - 1];
+    if (last && last.k === "p" && !last.html.includes("<br>")) {
+      const m = last.html.match(/^(.*[.!:])\s+([^.!?]*\?)$/s); // the last sentence a question, with something before it
+      if (m) { last.html = m[1]; blocks.push({ k: "p", html: m[2], q: true }); }
+      else if (/\?$/.test(last.html) && blocks.length > 1) last.q = true;
+    }
+  }
+  return blocks.map((b) => (b.k === "p" ? `<p${b.q ? ' class="q"' : ""}>${b.html}</p>` : `<${b.k}>${b.html}</${b.k}>`)).join("");
+}
+if (typeof window !== "undefined") window.NexusText = { plainText, richText };
+const esc = (s) => escRaw(plainText(s)); // every text the page shows goes through plainText first (D105)
 const TF_MS_UI = { "1m": 60000, "5m": 300000, "15m": 900000, "1h": 3600000, "4h": 14400000, "1d": 86400000 };
 const SESS_NAME = { London: "London", NYAM: "NY AM", NYPM: "NY PM", Asia: "Asia" };
 
@@ -332,7 +400,7 @@ function makeTable(table, cols, o) {
   const hr = document.createElement("tr");
   for (const c of cols) {
     const th = document.createElement("th");
-    th.scope = "col"; if (c.cls) th.className = c.cls.replace(/mono/, "").trim();
+    th.scope = "col"; if (c.cls) th.className = c.cls.replace(/\bmono\b/, "").trim();
     if (c.sort) { th.dataset.sort = c.id; th.setAttribute("aria-sort", "none"); th.innerHTML = `<button type="button" class="th-btn">${esc(c.label)}${icon("updown")}</button>`; }
     else if (c.label.length) th.textContent = c.label;
     else th.innerHTML = '<span class="sr">Actions</span>';

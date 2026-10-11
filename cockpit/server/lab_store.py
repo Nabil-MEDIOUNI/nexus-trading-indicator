@@ -394,12 +394,12 @@ def _apply(trade, changes):
             and trade["source"] == "rules"
         ):
             raise StoreError(
-                "a rules setup keeps its position; draw your own trade to change it"
+                "a rules setup keeps its position. Draw your own trade to change it"
             )
         if k in ("entryTime", "entry", "stop", "target", "side") and trade.get(
             "locked"
         ):
-            raise StoreError("the position is locked; unlock it to move it")
+            raise StoreError("the position is locked. Unlock it to move it")
         if k == "gradeWhy":
             t[k] = _text(v, 600).strip()
             continue
@@ -423,7 +423,7 @@ def _apply(trade, changes):
             if trade["source"] == "rules":
                 raise StoreError("a rules setup keeps its position")
             if trade.get("locked") and v:
-                raise StoreError("the position is locked; unlock it to remove it")
+                raise StoreError("the position is locked. Unlock it to remove it")
             t[k] = bool(v)
         elif k == "ready":
             t[k] = bool(v)  # D87: Go
@@ -960,7 +960,7 @@ def set_result(lab_dir, trade_id, locked, result):
     def fn(t):
         if t["source"] != "mine":
             raise StoreError(
-                "only your own trades are locked; a setup's result is the rules' own"
+                "only your own trades are locked. A setup's result is the rules' own"
             )
         return dict(
             t,

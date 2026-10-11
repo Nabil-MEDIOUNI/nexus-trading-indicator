@@ -2,13 +2,13 @@
 
 Owner: Nabil Mediouni. Goal: pass the 5,000 USD prop evaluation, activate the funded account, receive the first payout. Everything here serves that goal.
 
-Write in plain English. Never use an em dash. Use Berlin time when giving clock times.
+Write in plain English. Never use an em dash. Use Berlin time when giving clock times. In any text the application shows: no dash used as punctuation and no semicolon, ever (D105; `plainText` and `lab_claude.plain_text` clean what is shown, `tests/plain-text.test.js` and the page sweep guard it).
 
 ## Where the project stands (2026-09-28): foundations first
 
 On 2026-09-28 every strategy and every setup detector was removed. Outside feedback said no result could be trusted yet (no honest timing, no leak test, no real concepts to enter on, rules tuned on the data they were judged on, no random baseline). The Cockpit is being rebuilt as a foundation: a chart that feels like TradingView and one market map of trading concepts, exact against TradingView, each stamped with the moment it became known, and each measured against random price levels. Strategies come back later, built on proven parts, with their rules written before any test.
 
-**Read `docs/cockpit.md` section 0 before any work.** It holds the design, the decision log (D1 to D104, with the reasons), the phases 0 to 7, the plan with its status (0.8) and the concept findings. The old strategy system is in the git tag `archive/strategies-2026-09-28` (submodule and parent); do not rebuild any of it unless the trader asks.
+**Read `docs/cockpit.md` section 0 before any work.** It holds the design, the decision log (D1 to D105, with the reasons), the phases 0 to 7, the plan with its status (0.8) and the concept findings. The old strategy system is in the git tag `archive/strategies-2026-09-28` (submodule and parent); do not rebuild any of it unless the trader asks.
 
 ## How the work is orchestrated (read this, then the plan)
 

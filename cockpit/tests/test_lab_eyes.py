@@ -1065,13 +1065,13 @@ class TopDown(unittest.TestCase):
         self.assertEqual(
             above,
             [
-                "Above the entry: 121.266 the previous day's high (your stop); 121.27 the Asia high (also 15m liquidity and 15m S/R zone top)"
+                "Above the entry: 121.266 the previous day's high (your stop), 121.27 the Asia high (also 15m liquidity and 15m S/R zone top)"
             ],
         )
         self.assertEqual(
             below,
             [
-                "Below the entry: 121 the Asia low; 120.98 the 15m S/R zone bottom; 120.864 (your target)"
+                "Below the entry: 121 the Asia low, 120.98 the 15m S/R zone bottom, 120.864 (your target)"
             ],
         )
 
@@ -1100,7 +1100,7 @@ class TopDown(unittest.TestCase):
         self.assertEqual(
             above,
             [
-                "Above the entry: 121.15 the 15m liquidity; 121.18 the 15m liquidity; 121.21 the 15m liquidity; "
+                "Above the entry: 121.15 the 15m liquidity, 121.18 the 15m liquidity, 121.21 the 15m liquidity, "
                 "121.266 the previous day's high (your stop)"
             ],
         )

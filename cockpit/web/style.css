@@ -2245,3 +2245,21 @@ html[data-tab="chart"] .wl-head { height: 52px; } /* its line meets the strip's 
 .lab-top .lab-clean-btn svg { width: 15px; height: 15px; }
 .lab-top .lab-top-acts .lab-redo-btn { margin-left: 0; order: 0; }
 .lab-stale { margin: 0 0 8px; padding: 6px 10px; border-radius: 6px; background: #fff7e6; color: #8a5a00; font-size: var(--text-xs); }
+
+/* D105: a message as paragraphs, lists and its closing question apart; the offers in labelled groups */
+.lab-msg .txt p { margin: 0; }
+.lab-msg .txt p + p, .lab-msg .txt p + ul, .lab-msg .txt p + ol, .lab-msg .txt ul + p, .lab-msg .txt ol + p { margin-top: 8px; }
+.lab-msg .txt ul, .lab-msg .txt ol { margin: 0; padding-left: 20px; }
+.lab-msg .txt li + li { margin-top: 2px; }
+.lab-msg .txt code { font: 12px/1.4 ui-monospace, SFMono-Regular, Consolas, monospace; padding: 0 3px; border-radius: 3px; background: var(--bg); }
+.lab-msg.claude .txt p.q { margin-top: 10px; font-weight: 600; color: var(--ink); }
+.lab-last p { margin: 0; }
+.lab-last p + p { margin-top: 6px; }
+.lab-offer-grp { margin-top: 10px; }
+.lab-offer-h { margin: 0 0 6px; font-size: 11px; font-weight: 600; letter-spacing: 0.04em; text-transform: uppercase; color: var(--ink3); }
+.lab-offer-grp .lab-replies, .lab-offer-grp .lab-acts { margin-top: 0; }
+.lab-chart-acts { display: flex !important; flex-wrap: wrap; gap: 6px !important; }
+.lab-chart-acts li { display: contents; }
+.lab-chart-act { display: inline-flex; flex-direction: column; align-items: flex-start; gap: 1px; padding: 5px 10px !important; text-align: left; max-width: 100%; }
+.lab-chart-act .lab-act-v { font-weight: 600; }
+.lab-chart-act .lab-act-l { font-weight: 400; color: var(--ink2); overflow-wrap: anywhere; }

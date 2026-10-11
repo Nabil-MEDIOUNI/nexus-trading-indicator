@@ -12,6 +12,22 @@ test.describe("the main tabs", () => {
     for (const name of ["Forward Testing", "Backtesting", "Evidence"]) await expect(page.getByRole("tab", { name })).toHaveCount(0);
   });
 
+  test("no dash used as punctuation and no semicolon in any text of any page, nor in a tooltip, a placeholder or a label", async ({ page, app }) => {
+    // 2026-10-11, the trader: "never have dashes or ; in any of the application text ever" (D105)
+    await seedTrade(app);
+    const sweep = () => page.evaluate(() => {
+      const re = /[\u2012-\u2015;]|\s-\s/, hits = new Set();
+      const walk = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
+      for (let n = walk.nextNode(); n; n = walk.nextNode()) { const p = n.parentElement; if (!p || p.closest("script,style,svg,code,[hidden]")) continue; if (re.test(n.textContent)) hits.add(n.textContent.trim().slice(0, 120)); }
+      for (const el of document.querySelectorAll("[data-tip],[placeholder],[title],[aria-label]")) for (const a of ["data-tip", "placeholder", "title", "aria-label"]) { const v = el.getAttribute(a); if (v && re.test(v)) hits.add(`${a}: ${v.slice(0, 120)}`); }
+      return [...hits];
+    });
+    for (const p of ["/plan", "/chart", "/journal", "/review", "/playbook", "/analytics", "/research", "/settings"]) {
+      await page.goto(p + "?asof=1789806660000"); await page.waitForTimeout(1500);
+      expect(await sweep(), p).toEqual([]);
+    }
+  });
+
   test("the arrow keys, Home and End move between the tabs with one tab stop", async ({ page }) => {
     await openApp(page);
     await page.getByRole("tab", { name: "Journal" }).focus();

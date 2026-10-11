@@ -145,13 +145,13 @@ test.describe("the Lab", () => {
     // the setup's rules, checked on this trade
     await expect(page.locator(".lab-checks li")).toHaveText(["KeptEntry after the turn", "BrokenStop beyond the sweep"]);
     // show: the level is marked on the chart, in Claude's colour, and kept with the trade
-    await claude.getByRole("button", { name: "Show the entry" }).click();
+    await claude.getByRole("button", { name: "Show the level, the entry" }).click();
     await expect.poll(async () => (await saved()).drawings.filter((d) => d.by === "claude").map((d) => [d.tool, d.style.text, d.points[0].p])).toEqual([["horzray", "the entry", 0.0968]]);
     // go to: the replay moves to that moment
     await claude.getByRole("button", { name: /^Go to 05:00/ }).click();
     await page.waitForFunction(() => new Intl.DateTimeFormat("en-GB", { timeZone: "Europe/Berlin", hour: "2-digit", minute: "2-digit" }).format(new Date(ChartView.chart.replay.state().moment)) === "05:00");
     // try: that position beside the setup's own, as a lesson, with how it did
-    await claude.getByRole("button", { name: "Try: a wider stop" }).click();
+    await claude.getByRole("button", { name: "Try this position, a wider stop" }).click();
     await expect(page.locator("#labLessons li")).toHaveCount(1);
     await expect(page.locator("#labLessons li")).toContainText("stop 0.0950");
     // use as the why
@@ -744,6 +744,44 @@ test.describe("the Lab", () => {
     await expect(page.locator("#labEntry .lab-entry-check").first()).toBeHidden();
   });
 
+  test("a message reads line by line: labels in bold on their own line, the question apart, lists, no dash or semicolon; the offers in labelled groups", async ({ page, app }) => {
+    // 2026-10-11: "make sure conversation text is formatted correctly for all cases ... obviously the text has to return to line
+    // when needed like 'Against it:' ... never have dashes or ; in any of the application text ever" (D105)
+    seed(app, 1);
+    await finished(page, idOf(1));
+    const text = "The checklist backs it: London took the Asia high to the tick, the 5m change of character closed at 09:20, and the entry sits at the 0.5 of the leg. Against it: Daily, 4H and 15m up \u2014 and the 1m internal turned up at 09:25; the stop sits above the PDH. Unlike Sun 4 Oct, the stop sits above the previous day's high. I assume you wanted it beyond that liquidity, right?";
+    const msgs = [
+      { id: "a", from: "trader", text: "the sweep; then the CHoCH - see\nsecond line" },
+      { id: "b", from: "claude", text: "Two things:\n- the sweep\n- the CHoCH" },
+      { id: "c", from: "trader", text: "ok" },
+      { id: "d", from: "claude", text, replies: ["Yes; above the PDH", "No"], actions: [{ do: "show", label: "London high, the sweep's extreme", price: 0.0972, time: AT - 3600000 }, { do: "goto", label: "The sweep's high", time: AT - 3600000 }, { do: "try", label: "Sun 4 Oct stop and target", stop: 0.0950, target: null }, { do: "remember", text: "A touch to the tick counts; the high is the high" }] },
+    ];
+    await page.evaluate(([id, dialog]) => fetch("/api/lab/trades/update", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ id, changes: { dialog } }) }).then((r) => r.json()), [idOf(1), msgs]);
+    await openLab(page, "/" + encodeURIComponent(idOf(1)));
+    await talk(page);
+    const last = page.locator(".lab-msg.claude").last();
+    await expect(last.locator(".txt > p")).toHaveText([
+      "The checklist backs it: London took the Asia high to the tick, the 5m change of character closed at 09:20, and the entry sits at the 0.5 of the leg.",
+      "Against it: Daily, 4H and 15m up, and the 1m internal turned up at 09:25. The stop sits above the PDH.",
+      "Unlike Sun 4 Oct, the stop sits above the previous day's high.",
+      "I assume you wanted it beyond that liquidity, right?",
+    ]);
+    await expect(last.locator(".txt > p > b")).toHaveText(["The checklist backs it:", "Against it:"]);
+    await expect(last.locator(".txt > p.q")).toHaveCount(1);
+    await expect(page.locator(".lab-msg.claude").first().locator(".txt li")).toHaveText(["the sweep", "the CHoCH"]);
+    await expect(page.locator(".lab-msg.trader").first().locator(".txt")).toHaveText("the sweep. Then the CHoCH, see\nsecond line".replace("\n", ""), { useInnerText: false });
+    // the offers: one-click answers, then what can be done on the chart, then what can be kept, each group named
+    await expect(last.locator(".lab-offer-h")).toHaveText(["Answer in one click", "On the chart", "Keep from this answer"]);
+    await expect(last.locator(".lab-chart-act .lab-act-v")).toHaveText(["Show the level", /^Go to \d\d:\d\d$/, "Try this position"]);
+    await expect(last.locator(".lab-chart-act .lab-act-l")).toHaveText(["London high, the sweep's extreme", "The sweep's high", "Sun 4 Oct stop and target"]);
+    // the verb in the page's own type, never another rule's (a ".v" class once set it in the numbers' monospace)
+    expect(await last.locator(".lab-chart-act .lab-act-v").first().evaluate((el) => getComputedStyle(el).fontFamily === getComputedStyle(el.closest(".lab-msg")).fontFamily)).toBe(true);
+    // no dash and no semicolon anywhere in the talk window
+    expect(await page.locator("#labTalk").evaluate((el) => (el.innerText.match(/[\u2012-\u2015;]|\s-\s/g) || []).length)).toBe(0);
+    // nothing runs out of the bubble
+    expect(await last.evaluate((el) => [...el.querySelectorAll("*")].every((x) => x.getBoundingClientRect().right <= el.getBoundingClientRect().right + 1))).toBe(true);
+  });
+
   test("the talk's bubbles are on one grid: Claude's from the left edge, the trader's to the right edge, buttons never over the text", async ({ page, app }) => {
     // 2026-10-11: "make sure conversation with claude is good looking, test well aligned"
     seed(app, 1);
@@ -1021,13 +1059,13 @@ test.describe("the Lab", () => {
     await talk(page);
     await page.locator("#labAsk").fill("draw it"); await page.locator("#labSend").click();
     await expect(page.locator(".lab-msg.claude:not(.thinking)")).toHaveCount(1, { timeout: 15000 });
-    await page.getByRole("button", { name: "Draw the 0.5 zone" }).click();
-    await page.getByRole("button", { name: "Draw the leg" }).click();
+    await page.getByRole("button", { name: "Draw the zone, the 0.5 zone" }).click();
+    await page.getByRole("button", { name: "Draw the leg, the leg" }).click();
     const mine = () => page.evaluate(() => ChartView.tools.list.filter((d) => d.by === "claude").map((d) => ({ tool: d.tool, text: d.style.text, prices: d.points.map((q) => q.p) })).sort((x, y) => (x.tool < y.tool ? 1 : -1)));
     await expect.poll(mine).toEqual([{ tool: "rect", text: "the 0.5 zone", prices: [0.097, 0.0966] }, { tool: "path", text: "the leg", prices: [0.0975, 0.096] }]);
     await expect.poll(async () => (await trades(page))[0].drawings.filter((d) => d.by === "claude").length).toBe(2); // kept with the trade
     // the same thing offered again is one drawing, not two
-    await page.getByRole("button", { name: "Draw the 0.5 zone" }).click();
+    await page.getByRole("button", { name: "Draw the zone, the 0.5 zone" }).click();
     expect((await mine()).length).toBe(2);
     // the trader corrects the zone by dragging it; the next message tells Claude where its zone stands now
     const at = await page.evaluate(() => { const c = ChartView.chart, d = ChartView.tools.list.find((x) => x.by === "claude" && x.tool === "rect"), r = document.getElementById("cvChart").getBoundingClientRect(); return { x: r.left + (c.xOf(d.points[0].t) + c.xOf(d.points[1].t)) / 2, y: r.top + (c.series.priceToCoordinate(d.points[0].p) + c.series.priceToCoordinate(d.points[1].p)) / 2 }; });

@@ -2780,3 +2780,32 @@ class KeptElsewhere(unittest.TestCase):
         self.assertIn("- Mine here (kept in this review)", text)
         self.assertIn("- No source", text)
         self.assertIn("never as something the trader said in", text)
+
+
+class PlainText(unittest.TestCase):
+    """D105 (2026-10-11, the trader: "never have dashes or ; in any of the application text ever"): Claude's answer is cleaned
+    before anything is parsed or kept."""
+
+    def test_dashes_and_semicolons_go_numbers_and_words_stay(self):
+        import lab_claude
+
+        got = lab_claude.plain_text(
+            "Price swept \u2014 then turned; the 1H held - fine \u2013 really.\n"
+            "Target -0.236 and a pre-entry note; done\n"
+            "- a list line; with two parts\n"
+            "REPLY: Yes; No\n"
+            "Quick answers: one; two"
+        )
+        self.assertEqual(
+            got.split("\n"),
+            [
+                "Price swept, then turned. The 1H held, fine, really.",
+                "Target -0.236 and a pre-entry note. Done",
+                "- a list line. With two parts",
+                "REPLY: Yes; No",
+                "Quick answers: one; two",
+            ],
+        )
+        r = lab_claude.parse_reply(got, 1791099300000)
+        self.assertEqual(r["replies"], ["Yes", "No"])
+        self.assertNotRegex(r["text"], "[;\u2013\u2014]")
