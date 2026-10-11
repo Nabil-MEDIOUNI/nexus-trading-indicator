@@ -1416,7 +1416,7 @@ html.lab-on .foot { display: none; }
 .lab-how { margin: 6px 0 0; line-height: 1.4; }
 .lab-sec { margin-top: 16px; padding-top: 12px; border-top: 1px solid var(--line); }
 .lab-sec h4 { margin: 0 0 8px; font-size: var(--text-sm); font-weight: 600; }
-.lab-btns { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+.lab-btns { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; padding-bottom: 16px; }
 .lab-chips { display: flex; flex-wrap: wrap; gap: 6px; }
 .lab-quick-group + .lab-quick-group, .lab-quick-group + .lab-own { margin-top: 10px; }
 .lab-quick-group h5 { margin: 0 0 6px; font-size: var(--text-xs); font-weight: 600; color: var(--ink3); }
@@ -2150,7 +2150,7 @@ body.lab-resizing { cursor: col-resize; user-select: none; }
 .lab-nums .k { font-size: 10px; font-weight: 600; letter-spacing: 0.04em; text-transform: uppercase; color: var(--ink3); line-height: 1; white-space: nowrap; }
 .lab-nums b { font-size: 15px; font-weight: 600; font-variant-numeric: tabular-nums; line-height: 1.1; }
 .lab-outcome { margin-top: 14px; align-items: center; gap: 8px; }
-.lab-detail .lab-sec { margin: 20px -20px 0; padding: 18px 20px 0; border-top: 1px solid var(--line); }
+.lab-detail .lab-sec { margin: 20px 0px 0; padding: 18px 20px 0; border-top: 1px solid var(--line); }
 .lab-detail .lab-sec-h { margin: 0 0 10px; }
 .lab-detail .lab-sec-h .lab-fold span { font-size: 13px; font-weight: 600; }
 .lab-detail h5.lab-part, .lab-detail h5.lab-quick-h, .lab-detail .lab-settled h5 { font-size: 11px; font-weight: 600; letter-spacing: 0.04em; text-transform: uppercase; color: var(--ink2); }
