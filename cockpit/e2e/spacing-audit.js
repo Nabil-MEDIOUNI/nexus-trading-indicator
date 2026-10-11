@@ -34,7 +34,16 @@ module.exports = function spacingAudit(root, min = 6, minFont = 11) {
   const rows = (el) => el.closest(".lab-items");
   const els = [...R.querySelectorAll(SEL)].filter(vis);
   const name = (el) => `${el.tagName.toLowerCase()}${el.id ? "#" + el.id : ""}${typeof el.className === "string" && el.className.trim() ? "." + el.className.trim().split(/\s+/).slice(0, 2).join(".") : ""} "${(el.innerText || el.value || el.getAttribute("aria-label") || "").trim().replace(/\s+/g, " ").slice(0, 32)}"`;
-  const E = new Map(els.map((el) => [el, edge(el)]));
+  // only what is seen: an element half scrolled out of a scrolling parent counts by its visible part
+  const clip = (el, q) => {
+    let r = { left: q.left, right: q.right, top: q.top, bottom: q.bottom };
+    for (let p = el.parentElement; p && p !== document.body; p = p.parentElement) {
+      const s = getComputedStyle(p);
+      if (/(auto|hidden|scroll)/.test(s.overflowY + s.overflowX)) { const c = p.getBoundingClientRect(); r = { left: Math.max(r.left, c.left), right: Math.min(r.right, c.right), top: Math.max(r.top, c.top), bottom: Math.min(r.bottom, c.bottom) }; }
+    }
+    return r;
+  };
+  const E = new Map(els.map((el) => [el, clip(el, edge(el))]));
   const near = [];
   for (let i = 0; i < els.length; i++) for (let j = i + 1; j < els.length; j++) {
     const a = els[i], b = els[j];

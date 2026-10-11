@@ -248,7 +248,7 @@ const LabView = (function () {
     const d = t.dialog || [], lastC = [...d].reverse().find((m) => m.from === "claude"), steps = scriptOf(t).steps.length, ms = momentsOf(t).filter((m) => m.part !== "context").length, named = !!(t.name || "").trim();
     const cs = entryChecksOf(t);
     const parts = [
-      ["talk", "Talk", !!(lastC && lastC.done), lastC && lastC.done ? "done" : d.length ? `${d.length} message${d.length === 1 ? "" : "s"}` : "no talk"],
+      ["talk", "Talk", !!(lastC && lastC.done), lastC && lastC.done ? "done" : d.length ? "started" : "not yet"], // the count is in the talk's card
       ["story", "Story", (t.story || []).length > 0 && !storyOld(t), (t.story || []).length ? (storyOld(t) ? "old" : `${t.story.length} lines`) : ms ? "not yet" : "no candles"],
       ["checklist", "Checklist", cs.length > 0, cs.length ? `${entryWith(cs)} of ${cs.length}` : "none"],
       ["verdict", "Verdict", !!(t.grade && named), t.grade ? (named ? t.grade : `${t.grade}, no name`) : "no grade"],
@@ -256,7 +256,7 @@ const LabView = (function () {
     ];
     // before the talk is done only the talk can be walked to (D102): the rest says it comes after it and gives nothing away
     const open = afterTalkShown(t);
-    return parts.map(([part, name, done, st0], k) => { const shut = !open && part !== "talk", st = shut ? "after the talk" : st0; done = done && !shut; return `<button type="button" data-go="${part}" data-done="${done}"${shut ? " disabled" : ""}><span class="n" aria-hidden="true">${done ? IC.check : ""}</span><span class="nm">${name}</span><span class="st">${esc(st)}</span></button>`; }).join("");
+    return parts.map(([part, name, done, st0], k) => { const shut = !open && part !== "talk", st = shut ? "later" : st0; done = done && !shut; return `<button type="button" data-go="${part}" data-done="${done}"${shut ? ' disabled title="After the talk"' : ""}><span class="n" aria-hidden="true">${done ? IC.check : ""}</span><span class="nm">${name}</span><span class="st">${esc(st)}</span></button>`; }).join("");
   }
   function paintPath(t) { const el = $("labPath"); if (el && t && current() === t) el.innerHTML = pathHtml(t); }
   // what the talk settled (Claude's running list with its last answer, D72), as lines of the script not taken yet
@@ -288,7 +288,12 @@ const LabView = (function () {
     const count = `${d.length} message${d.length === 1 ? "" : "s"}`, note = thinking ? "Claude is answering." : waits ? `${count}. Your last one has no answer yet.` : d.length ? count : "Tell the story in your words, or let Claude start.";
     const say = thinking ? "Claude is answering." : waits ? "Your last message has no answer yet." : d.length ? "" : "Tell the story in your words, or let Claude start.";
     const after = lastC && lastC.done ? "" : '<p class="k lab-after">After the talk: what happened, the checklist with what the talk found, your verdict and the script.</p>';
-    return `${talkOpen ? "" : talkState(t)}<div class="lab-talk-in"><button type="button" class="btn" id="labTalkOpen" aria-expanded="${talkOpen}">${d.length ? "Open the talk" : "Start the talk"}</button>${say ? `<span class="k">${say}</span>` : ""}</div>${after}`;
+    // where the talk stands, in one line with a dot: not started, waiting for Claude or for you, done
+    const stand = !d.length ? ["new", "Not started"] : thinking ? ["busy", "Claude is answering"] : lastC && lastC.done ? ["done", `Done, ${count}`] : waits ? ["busy", `${count}, your last one has no answer yet`] : ["open", `${count}, Claude is waiting for your answer`];
+    const asks = !talkOpen && lastC && !lastC.done && !waits && !thinking ? (lastC.text.match(/[^.!?\n]*\?(?=\s*$)/) || [""])[0].trim() : "";
+    const head = `<p class="lab-talk-stand ${stand[0]}"><span class="dot" aria-hidden="true"></span>${esc(stand[1])}</p>${asks ? `<p class="lab-talk-asks"><span class="k">Claude asks</span>${esc(asks)}</p>` : ""}`;
+    const button = `<div class="lab-talk-in"><button type="button" class="btn${d.length && !(lastC && lastC.done) ? " primary" : ""}" id="labTalkOpen" aria-expanded="${talkOpen}">${d.length ? "Open the talk" : "Start the talk"}</button>${!d.length && say ? `<span class="k">${say}</span>` : ""}</div>`;
+    return `<div class="lab-talk-card">${head}${talkOpen ? "" : talkState(t)}${button}${after}</div>`;
   }
   // more ways on from the box to write in: ask again when the last message got no answer, and finish the talk (Claude stops
   // asking, takes its best assumption for what is open and says it is done)
@@ -322,7 +327,8 @@ const LabView = (function () {
     const b = $("labTalkOpen"); if (b) b.focus();
   }
   // where the talk stands: what Claude still calls open, or its word that it has what the script needs
-  function talkState(t) {
+  // inWindow: in the talk's window the open points are one compact row of tags, so the conversation keeps its room (2026-10-11)
+  function talkState(t, inWindow) {
     const m = [...(t.dialog || [])].reverse().find((x) => x.from === "claude"); if (!m || thinking) return "";
     if (m.done) {
       const filled = (t.story || []).length > 0 && !storyOld(t);
@@ -331,7 +337,8 @@ const LabView = (function () {
         : '<button type="button" class="btn sm primary" id="labFill">Fill the review from the talk</button><span class="k">Claude writes what happened, proposes the verdict and drafts the script, for you to check.</span>';
       return `<div class="lab-done"><p><b>Claude has what the script needs.</b> ${esc(m.done)}</p><div class="lab-btns">${act}</div></div>`;
     }
-    return (m.open || []).length ? `<p class="lab-open">Still open: ${esc(m.open.join(", "))}</p>` : "";
+    if (inWindow && (m.open || []).length) return `<div class="lab-open lab-open-row"><span class="lab-open-h">Still open</span>${m.open.map((x) => `<span class="lab-open-tag">${esc(x.charAt(0).toUpperCase() + x.slice(1))}</span>`).join("")}</div>`;
+    return (m.open || []).length ? `<div class="lab-open"><p class="lab-open-h">Still open</p><ul>${m.open.map((x) => `<li>${esc(x.charAt(0).toUpperCase() + x.slice(1))}</li>`).join("")}</ul></div>` : "";
   }
   const icon = (name, label, attrs) => `<button type="button" class="lab-icon" ${attrs} aria-label="${label}" title="${label}">${IC[name]}</button>`;
 
@@ -609,7 +616,7 @@ const LabView = (function () {
     const story = t.rules ? `<p class="lab-story">${t.rules.set === "break" ? "Break and continue" : "Sweep then change of character"} at ${esc(t.rules.level || "a level")}, the rules' target at ${esc(t.rules.targetName || "a level")}.</p>` : "";
     const talkHtml = `<div id="labChecks">${checksHtml(t)}</div>${groundHtml(t)}
         <div class="lab-conv" id="labConv" aria-live="polite">${d.map(message).join("")}${thinking ? '<div class="lab-msg claude thinking"><span class="who">Claude</span><div class="txt">Reading the trade, the chart at the entry and your words. Up to a minute at high effort.</div></div>' : ""}</div>
-        ${talkState(t)}<label class="sr" for="labAsk">${d.length ? "Your message to Claude" : "The story in your words"}</label>
+        ${talkState(t, true)}<label class="sr" for="labAsk">${d.length ? "Your message to Claude" : "The story in your words"}</label>
         <textarea id="labAsk" placeholder="${d.length ? "Answer Claude or ask it. It sees the chart as you see it now." : "Tell the story in your words: what did you see before the entry? Or let Claude start."}">${esc(compose[t.id] || "")}</textarea>
         <div class="lab-compose"><div class="lab-phrase" data-for="labAsk">${phraseBox("labAsk")}</div>${d.length || thinking ? "" : '<button type="button" class="btn ghost" id="labStart">Let Claude start</button>'}${talkMore(t)}<button type="button" class="btn" id="labSend" ${thinking ? "disabled" : ""}>${d.length ? "Send" : "Send to Claude"}</button></div>`;
     const verdictHtml = `${quickHtml(t, chip)}

@@ -2284,3 +2284,32 @@ html[data-tab="chart"] .wl-head { height: 52px; } /* its line meets the strip's 
 /* the story's lines take the width: Discuss is an icon beside each line (it held 58px of every line as text) */
 .lab-told-row { gap: 2px; }
 .lab-told-row > .lab-discuss { margin-top: 4px; padding: 0; width: 26px; height: 26px; }
+
+/* the talk section as one card (2026-10-11): where it stands, Claude's question, what is open, the button, what follows */
+.lab-talk-card { display: grid; gap: 10px; padding: 12px 14px; border: 1px solid var(--line); border-radius: 10px; background: var(--surface); }
+.lab-talk-card > .lab-talk-in { margin-top: 0; }
+.lab-talk-stand { display: flex; align-items: center; gap: 8px; margin: 0; font-size: var(--text-sm); font-weight: 600; color: var(--ink); }
+.lab-talk-stand .dot { width: 8px; height: 8px; border-radius: 50%; background: var(--ink3); flex: none; }
+.lab-talk-stand.open .dot, .lab-talk-stand.busy .dot { background: var(--accent); }
+.lab-talk-stand.done .dot { background: var(--pos); }
+.lab-talk-asks { margin: 0; padding: 8px 10px; border-left: 2px solid var(--accent); border-radius: 0 6px 6px 0; background: var(--bg); font-size: var(--text-sm); line-height: 1.45; color: var(--ink); overflow-wrap: anywhere; }
+.lab-talk-asks .k { display: block; margin-bottom: 2px; font-size: 11px; font-weight: 600; letter-spacing: 0.04em; text-transform: uppercase; color: var(--ink3); }
+.lab-open { margin: 0; padding: 0; background: none; }
+.lab-open-h { margin: 0 0 6px; font-size: 11px; font-weight: 600; letter-spacing: 0.04em; text-transform: uppercase; color: var(--ink3); }
+.lab-open ul { margin: 0; padding: 0; list-style: none; display: grid; gap: 6px; }
+.lab-open li { position: relative; padding-left: 16px; font-size: var(--text-sm); line-height: 1.4; color: var(--ink2); overflow-wrap: anywhere; }
+.lab-open li::before { content: ""; position: absolute; left: 2px; top: 6px; width: 7px; height: 7px; box-sizing: border-box; border: 1.5px solid var(--ink3); border-radius: 2px; }
+.lab-talk-card .lab-after { margin: 0; padding-top: 10px; border-top: 1px solid var(--line); font-size: var(--text-xs); line-height: 1.45; }
+.lab-talk-card .lab-done { margin: 0; }
+/* the path: one row of five whatever each says */
+.lab-path { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); column-gap: 4px; }
+.lab-path button { min-width: 0; }
+/* the path in five narrow columns: the names in normal case (uppercase with spacing ran into the next column), a status may take two lines */
+.lab-path .nm { text-transform: none; letter-spacing: 0; font-size: 12px; white-space: nowrap; }
+.lab-path .st { white-space: normal; overflow-wrap: normal; word-break: normal; line-height: 1.25; } /* between words only */
+.lab-path button { overflow: hidden; }
+/* the open points in the talk window: one row of tags that wraps, with room above the conversation's end and the box */
+.lab-open-row { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin: 10px 0 12px; }
+.lab-open-row .lab-open-h { margin: 0 4px 0 0; }
+.lab-open-tag { padding: 3px 9px; border: 1px solid var(--line); border-radius: 12px; background: var(--bg); font-size: var(--text-xs); line-height: 1.4; color: var(--ink2); }
+.lab-talk-body > .lab-conv { margin-bottom: 4px; }

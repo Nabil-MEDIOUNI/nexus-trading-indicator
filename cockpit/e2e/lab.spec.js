@@ -788,11 +788,15 @@ test.describe("the Lab", () => {
       await audit("#labDetail", `the review at ${w}`);
       await audit(".lab-side", `the list at ${w}`);
       await audit("#labBar", `the bar at ${w}`);
+      // the path: five columns on one row, nothing of a step spills into the next
+      const path = await page.evaluate(() => { const bs = [...document.querySelectorAll(".lab-path button")]; const tops = new Set(bs.map((b) => Math.round(b.getBoundingClientRect().top))); const spill = bs.filter((b) => [...b.querySelectorAll(".nm, .st")].some((x) => x.scrollWidth > x.clientWidth + 1 || x.getBoundingClientRect().right > b.getBoundingClientRect().right + 1)).map((b) => b.dataset.go); return { rows: tops.size, spill }; });
+      expect(path, `the path at ${w}`).toEqual({ rows: 1, spill: [] });
       // the talk window with its answers and offers
       await talk(page);
       await audit("#labConv", `the talk at ${w}`);
       await audit(".lab-talk-head", `the talk's head at ${w}`);
       await audit(".lab-compose", `the box to write in at ${w}`);
+      await audit("#labTalkBody", `the whole talk window at ${w}`); // the open points, the conversation's end and the box together
       await page.keyboard.press("Escape");
       // a version opened from the history
       await page.locator(".lab-ver").first().click();
@@ -880,7 +884,7 @@ test.describe("the Lab", () => {
     await expect(page.locator('.lab-path [data-go="talk"]')).toBeEnabled();
     for (const part of ["story", "checklist", "verdict", "script"]) {
       await expect(page.locator(`.lab-path [data-go="${part}"]`)).toBeDisabled();
-      await expect(page.locator(`.lab-path [data-go="${part}"] .st`)).toHaveText("after the talk");
+      await expect(page.locator(`.lab-path [data-go="${part}"] .st`)).toHaveText("later");
     }
     // the kept line says it was agreed on another trade, and which
     await talk(page);
@@ -895,7 +899,7 @@ test.describe("the Lab", () => {
     await finished(page, idOf(1));
     await openLab(page, "/" + encodeURIComponent(idOf(1)));
     await expect(page.locator('.lab-path [data-go="checklist"]')).toBeEnabled();
-    await expect(page.locator('.lab-path [data-go="checklist"] .st')).not.toHaveText("after the talk");
+    await expect(page.locator('.lab-path [data-go="checklist"] .st')).not.toHaveText("later");
   });
 
   test("the review is a story: what happened as moments that move the chart, the talk with Claude, and the verdict last", async ({ page, app }) => {
@@ -927,7 +931,7 @@ test.describe("the Lab", () => {
     await page.waitForTimeout(800);
     expect(((await trades(page)).find((t) => t.id === idOf(1)).story || []).length).toBe(0); // nothing was asked of Claude on opening
     await expect(page.locator(".lab-path button .nm")).toHaveText(["Talk", "Story", "Checklist", "Verdict", "Script"]); // the talk first (D100)
-    await expect(page.locator('.lab-path [data-go="story"] .st')).toHaveText("after the talk"); // D102: nothing of it before the talk
+    await expect(page.locator('.lab-path [data-go="story"] .st')).toHaveText("later"); // D102: nothing of it before the talk
     // the talk can start with Claude: one click, no words needed first
     await talk(page);
     await page.locator("#labStart").click();
@@ -1089,7 +1093,7 @@ test.describe("the Lab", () => {
     await page.locator("#labAsk").fill("London took the Asia low"); await page.locator("#labSend").click();
     await expect(page.locator(".lab-msg.claude:not(.thinking)")).toHaveCount(1, { timeout: 15000 });
     // what is still open, under the talk; what is settled, once, in the script's section
-    await expect(page.locator(".lab-open")).toHaveText("Still open: the target");
+    await expect(page.locator(".lab-open-tag, .lab-open li").first()).toHaveText("The target");
     await expect(page.locator(".lab-settled li .txt")).toHaveText(["The level is taken in London", "Price trades beyond the sweep before the fill"]);
     await expect(page.locator(".lab-settled li .kind")).toHaveText(["Step, must", "Does not count when"]);
     const script = () => page.evaluate(() => fetch("/api/lab/ground").then((r) => r.json()).then((d) => d.ground.map((g) => `${g.kind}|${g.text}`)));
@@ -1215,8 +1219,8 @@ test.describe("the Lab", () => {
     await page.reload(); await ready(page);
     // the trade's page holds no conversation: where the talk stands, Claude's last words, and the way in
     await expect(page.locator("#labDetail .lab-msg")).toHaveCount(0);
-    await expect(page.locator('.lab-path button[data-go="talk"] .st')).toHaveText("28 messages"); // said once, in the path
-    await expect(page.locator('[data-part="talk"]')).toContainText("Your last message has no answer yet.");
+    await expect(page.locator('.lab-path button[data-go="talk"] .st')).toHaveText("started"); // the count is in the talk's card
+    await expect(page.locator(".lab-talk-stand")).toHaveText("28 messages, your last one has no answer yet");
     await expect(page.locator("#labTalk")).toBeHidden();
     const panel = await page.evaluate(() => document.querySelector("#labDetail").scrollHeight);
     expect(panel).toBeLessThan(2200); // not a never-ending column
@@ -1241,7 +1245,7 @@ test.describe("the Lab", () => {
     await page.locator("#labRetry").click();
     await expect(page.locator(".lab-msg.claude:not(.thinking)")).toHaveCount(15, { timeout: 15000 });
     await expect(page.locator(".lab-msg.trader")).toHaveCount(14);
-    await expect(page.locator(".lab-open")).toHaveText("Still open: the target");
+    await expect(page.locator(".lab-open-tag, .lab-open li").first()).toHaveText("The target");
     // the trader finishes the talk: Claude asks nothing more and says it is done
     await page.locator("#labFinish").click();
     await expect(page.locator(".lab-done")).toContainText("I have what the script needs.", { timeout: 15000 });
