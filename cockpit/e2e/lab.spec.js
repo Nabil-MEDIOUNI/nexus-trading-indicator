@@ -843,6 +843,17 @@ test.describe("the Lab", () => {
     await expect(last.locator(".lab-chart-act .lab-act-l")).toHaveText(["London high, the sweep's extreme", "The sweep's high", "Sun 4 Oct stop and target"]);
     // the verb in the page's own type, never another rule's (a ".v" class once set it in the numbers' monospace)
     expect(await last.locator(".lab-chart-act .lab-act-v").first().evaluate((el) => getComputedStyle(el).fontFamily === getComputedStyle(el.closest(".lab-msg")).fontFamily)).toBe(true);
+    // a name Claude offers: one click names the setup, the button says so and the window's head shows it (2026-10-11: "use as
+    // the name click is not doing anything": it saved, nothing showed it)
+    await page.evaluate(([id, dialog]) => fetch("/api/lab/trades/update", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ id, changes: { dialog } }) }).then((r) => r.json()), [idOf(1), msgs.concat([{ id: "e", from: "trader", text: "and?" }, { id: "f", from: "claude", text: "A name for it.", actions: [{ do: "name", text: "London Asia low sweep" }, { do: "why", text: "The sweep and the turn" }] }])]);
+    await openLab(page, "/" + encodeURIComponent(idOf(1)));
+    await talk(page);
+    await page.getByRole("button", { name: "Use as the name" }).click();
+    await expect(page.getByRole("button", { name: "Named" })).toBeDisabled();
+    await expect(page.locator("#labTalkSub")).toContainText("London Asia low sweep");
+    await expect(page.locator("#labTalkHint")).toContainText('The setup is named "London Asia low sweep"');
+    await page.getByRole("button", { name: "Use as the why" }).click();
+    await expect(page.getByRole("button", { name: "Used as the why" })).toBeDisabled();
     // no dash and no semicolon anywhere in the talk window
     expect(await page.locator("#labTalk").evaluate((el) => (el.innerText.match(/[\u2012-\u2015;]|\s-\s/g) || []).length)).toBe(0);
     // nothing runs out of the bubble
@@ -888,11 +899,12 @@ test.describe("the Lab", () => {
     }
     // the kept line says it was agreed on another trade, and which
     await talk(page);
-    await expect(page.locator(".lab-ground summary")).toHaveText(/^Agreed on your other trades/);
+    await expect(page.locator(".lab-ground summary")).toHaveAttribute("aria-label", /^Agreed on your other trades, 1$/); // a small button in the talk's head
+    await expect(page.locator(".lab-ground summary")).toHaveText("Agreed1");
     await page.locator(".lab-ground summary").click();
     await expect(page.locator(".lab-ground .lab-ground-src")).toHaveText(/^From your ALGO (buy|sell) of /);
     // one card: the heading of its trade once, each line with its remove button on the right, nothing out of line
-    const look = await page.locator(".lab-ground").evaluate((el) => { const card = el.getBoundingClientRect(), li = el.querySelector("li").getBoundingClientRect(), txt = el.querySelector("li .txt").getBoundingClientRect(), del = el.querySelector("li .lab-icon").getBoundingClientRect(), src = el.querySelector(".lab-ground-src"); return { inCard: li.left > card.left && li.right < card.right, delRight: Math.abs(li.right - del.right) <= 6 && del.left >= txt.right, dot: getComputedStyle(src, "::before").content }; });
+    const look = await page.locator(".lab-ground").evaluate((el) => { const card = el.querySelector(".lab-ground-body").getBoundingClientRect(), li = el.querySelector("li").getBoundingClientRect(), txt = el.querySelector("li .txt").getBoundingClientRect(), del = el.querySelector("li .lab-icon").getBoundingClientRect(), src = el.querySelector(".lab-ground-src"); return { inCard: li.left > card.left && li.right < card.right, delRight: Math.abs(li.right - del.right) <= 6 && del.left >= txt.right, dot: getComputedStyle(src, "::before").content }; });
     expect(look).toEqual({ inCard: true, delRight: true, dot: "none" });
     await page.keyboard.press("Escape");
     // the talk done: the path opens up

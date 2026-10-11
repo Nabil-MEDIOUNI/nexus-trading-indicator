@@ -312,6 +312,8 @@ const LabView = (function () {
     body.innerHTML = html; win.hidden = false;
     $("labTalkSub").textContent = `${t.coin} ${t.side === 1 ? "buy" : "sell"}, ${titleOf(t)}`;
     const rs = $("labTalkRestart"); if (rs) rs.hidden = !(t.dialog || []).length || thinking;
+    // what was agreed on other trades: a small button in the head that opens over the talk (it took a row of the talk's room)
+    const ag = $("labTalkAgreed"); if (ag) { const was = ag.querySelector("details"), open = was && was.open; ag.innerHTML = groundHtml(t); const now = ag.querySelector("details"); if (now && open) now.open = true; }
     body.querySelectorAll("textarea").forEach(fit);
     if (held !== null) { const f = (held && $(held)) || $("labAsk"); if (f) f.focus({ preventScroll: true }); }
     const conv = $("labConv"); if (conv) conv.scrollTop = !was || was.end || conv.children.length !== was.n ? conv.scrollHeight : was.top; // the newest in view, unless the trader reads further up
@@ -614,7 +616,7 @@ const LabView = (function () {
     const wait = !rd && !t.deletedAt && !shownRest.has(t.id) && lessonsOfTrade(t).length > 0; // only a lesson's read arrives later
     if (wait) setTimeout(() => { shownRest.add(t.id); if (cur === t.id) showRest(); }, 2500);
     const story = t.rules ? `<p class="lab-story">${t.rules.set === "break" ? "Break and continue" : "Sweep then change of character"} at ${esc(t.rules.level || "a level")}, the rules' target at ${esc(t.rules.targetName || "a level")}.</p>` : "";
-    const talkHtml = `<div id="labChecks">${checksHtml(t)}</div>${groundHtml(t)}
+    const talkHtml = `<div id="labChecks">${checksHtml(t)}</div>
         <div class="lab-conv" id="labConv" aria-live="polite">${d.map(message).join("")}${thinking ? '<div class="lab-msg claude thinking"><span class="who">Claude</span><div class="txt">Reading the trade, the chart at the entry and your words. Up to a minute at high effort.</div></div>' : ""}</div>
         ${talkState(t, true)}<label class="sr" for="labAsk">${d.length ? "Your message to Claude" : "The story in your words"}</label>
         <textarea id="labAsk" placeholder="${d.length ? "Answer Claude or ask it. It sees the chart as you see it now." : "Tell the story in your words: what did you see before the entry? Or let Claude start."}">${esc(compose[t.id] || "")}</textarea>
@@ -810,8 +812,8 @@ const LabView = (function () {
     const chartAct = (at, verb, label) => `<li><button type="button" class="lab-act lab-chart-act" ${at} aria-label="${esc(label ? `${verb}, ${label}` : verb)}"><span class="lab-act-v">${verb}</span>${label ? `<span class="lab-act-l">${esc(label)}</span>` : ""}</button></li>`;
     // the rest is something to keep from this answer: a line for the why, the name, every trade, or the script
     const keepRow = (a, at) => {
-      if (a.do === "why") return `<li><span class="lab-act-text">${esc(a.text)}</span><button type="button" class="lab-act" ${at}>Use as the why</button></li>`;
-      if (a.do === "name") return `<li><span class="lab-act-text">${esc(a.text)}</span><button type="button" class="lab-act" ${at}>Use as the name</button></li>`;
+      if (a.do === "why") { const done = (t.gradeWhy || "").trim() === a.text.trim(); return `<li><span class="lab-act-text">${esc(a.text)}</span><button type="button" class="lab-act" ${at}${done ? " disabled" : ""}>${done ? "Used as the why" : "Use as the why"}</button></li>`; }
+      if (a.do === "name") { const done = same(t.name, a.text); return `<li><span class="lab-act-text">${esc(a.text)}</span><button type="button" class="lab-act" ${at}${done ? " disabled" : ""}>${done ? "Named" : "Use as the name"}</button></li>`; }
       if (a.do === "remember") { const done = agreed(a.text, ""); return `<li><span class="lab-act-text">${esc(a.text)}</span><button type="button" class="lab-act" ${at}${done ? " disabled" : ""}>${done ? "Remembered" : "Remember this"}</button></li>`; }
       if (SCRIPT_ACTS[a.do]) { const done = t && agreed(a.text, t.name); return `<li><span class="lab-act-text">${esc(a.text)}</span><button type="button" class="lab-act" ${at}${done ? " disabled" : ""}>${done ? "In the script" : SCRIPT_ACTS[a.do]}</button></li>`; }
       return "";
@@ -852,15 +854,15 @@ const LabView = (function () {
     for (const g of mine) { const h = head(g.trade); let grp = groups.find((x) => x.h.k === h.k); if (!grp) groups.push((grp = { h, lines: [] })); grp.lines.push(g); }
     const elsewhere = mine.some((g) => g.trade !== t.id);
     const body = groups.map(({ h, lines }) => `<div class="lab-ground-grp"><p class="lab-ground-src">${esc(h.text)}${h.name ? `<span class="nm">${esc(h.name)}</span>` : ""}</p><ul>${lines.map((g) => `<li><span class="txt">${esc(g.text)}</span>${icon("del", "Remove", `data-ground-del="${esc(g.id)}"`)}</li>`).join("")}</ul></div>`).join("");
-    return `<details class="lab-ground"><summary><span class="chev">${IC.chev}</span><span class="t">${elsewhere ? "Agreed on your other trades" : "Agreed in this talk"}</span><span class="n">${mine.length}</span></summary><div class="lab-ground-body"><p class="lab-ground-note">Kept with Remember this. Claude reads them as rules for every trade: remove one that holds only for its setup.</p>${body}</div></details>`;
+    return `<details class="lab-ground"><summary aria-label="${elsewhere ? "Agreed on your other trades" : "Agreed in this talk"}, ${mine.length}"><span class="t">Agreed</span><span class="n">${mine.length}</span><span class="chev">${IC.chev}</span></summary><div class="lab-ground-body"><p class="lab-ground-title">${elsewhere ? "Agreed on your other trades" : "Agreed in this talk"}</p><p class="lab-ground-note">Kept with Remember this. Claude reads them as rules for every trade: remove one that holds only for its setup.</p>${body}</div></details>`;
   }
   async function doAct(t, a, b) {
     if (a.do === "show") { if (ChartView.mark(a)) hint(Number.isFinite(a.price) ? `${a.label} is marked on the chart.` : "The replay is at that moment."); }
     else if (a.do === "goto") { if (ChartView.gotoMoment(a.time)) hint(`The replay is at ${hhmm.format(new Date(a.time))}.`); }
     else if (a.do === "box" || a.do === "leg") { if (ChartView.mark(a)) hint(`${a.label} is on the chart. Move it where it belongs: Claude sees where it stands.`); else hint("That could not be drawn here."); }
     else if (a.do === "try") { if (ChartView.tryPosition(a)) hint("That position is beside yours, under Your lessons, with how it did."); else hint("That stop is on the wrong side of the entry."); }
-    else if (a.do === "why") { t.gradeWhy = a.text; await change({ gradeWhy: a.text }); }
-    else if (a.do === "name") { t.name = a.text; await change({ name: a.text }); }
+    else if (a.do === "why") { t.gradeWhy = a.text; if (await change({ gradeWhy: a.text })) hint("That is the why of your grade now. It shows in Your verdict."); }
+    else if (a.do === "name") { t.name = a.text; if (await change({ name: a.text })) hint(`The setup is named "${a.text}". Its script is kept under that name.`); }
     else if (a.do === "remember" || SCRIPT_ACTS[a.do]) {
       const line = !!SCRIPT_ACTS[a.do];
       if (line && !(t.name || "").trim()) { hint("Name the setup first: its script belongs to its name."); return; }

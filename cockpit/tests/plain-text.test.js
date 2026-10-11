@@ -71,6 +71,9 @@ test("richText: an answer laid out line by line, its question apart, lists, bold
   assert.strictEqual(richText("09:20 the CHoCH closed at the 0.5 of the leg.", { question: true }), "<p>09:20 the CHoCH closed at the 0.5 of the leg.</p>");
   // paragraphs, breaks, lists, bold, italic, code; HTML is escaped
   assert.strictEqual(richText("One\ntwo\n\n- a\n- b\n\n1. c\n2. d\n\n**b** *i* `c` <x>"), "<p>One<br>two</p><ul><li>a</li><li>b</li></ul><ol><li>c</li><li>d</li></ol><p><b>b</b> <i>i</i> <code>c</code> &lt;x&gt;</p>");
+  // in an answer a line of its own is a paragraph of its own; a list stays a list, the line after it a paragraph again
+  assert.strictEqual(richText("Agreed.\nIn hindsight it paid.\nThe target, right?", { question: true }), '<p>Agreed.</p><p>In hindsight it paid.</p><p class="q">The target, right?</p>');
+  assert.strictEqual(richText("Two things:\n- the sweep\n- the CHoCH\nThen the entry.", { question: true }), "<p>Two things:</p><ul><li>the sweep</li><li>the CHoCH</li></ul><p>Then the entry.</p>");
   // a trader's message keeps its own order: no labels in bold, no question apart
   assert.strictEqual(richText("Against it: nothing. Why?"), "<p>Against it: nothing. Why?</p>");
   // a single question stays one line; an empty text is nothing

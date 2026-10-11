@@ -27,7 +27,9 @@ function richText(s, opts) {
   if (!text) return "";
   const inline = (t) => escRaw(t).replace(/\*\*(.+?)\*\*/g, "<b>$1</b>").replace(/(^|[\s(])\*(\S(?:[^*]*\S)?)\*(?=[\s.,!?:)]|$)/g, "$1<i>$2</i>").replace(/`([^`]+)`/g, "<code>$1</code>");
   const blocks = [];
-  for (const chunk of text.split(/\n\s*\n/)) {
+  // in an answer (question mode) a line of its own is a point of its own: a paragraph, spaced like the others; a list stays a list
+  const parts = o.question ? text.split(/\n\s*\n/).flatMap((c) => c.split(/\n(?![ \t]*(?:[-*•]|\d+[.)])\s)/)) : text.split(/\n\s*\n/);
+  for (const chunk of parts) {
     const lines = chunk.split("\n"), isUl = (l) => /^\s*[-*•]\s+/.test(l), isOl = (l) => /^\s*\d+[.)]\s+/.test(l);
     let para = [];
     const flush = () => { if (para.length) { blocks.push({ k: "p", html: para.map(inline).join("<br>") }); para = []; } };

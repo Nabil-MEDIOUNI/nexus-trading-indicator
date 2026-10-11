@@ -2313,3 +2313,18 @@ html[data-tab="chart"] .wl-head { height: 52px; } /* its line meets the strip's 
 .lab-open-row .lab-open-h { margin: 0 4px 0 0; }
 .lab-open-tag { padding: 3px 9px; border: 1px solid var(--line); border-radius: 12px; background: var(--bg); font-size: var(--text-xs); line-height: 1.4; color: var(--ink2); }
 .lab-talk-body > .lab-conv { margin-bottom: 4px; }
+
+/* the talk window breathes (2026-10-11): the agreed lines a small button in the head that opens over the talk; the box to write
+   in two lines high, growing as it fills; Phrase it on the buttons' row */
+.lab-talk-head { position: relative; align-items: center; }
+.lab-talk-agreed { position: static; }
+.lab-talk-agreed .lab-ground { margin: 0; border: 0; background: none; }
+.lab-talk-agreed .lab-ground summary { min-height: 28px; padding: 0 8px 0 10px; border: 1px solid var(--line); border-radius: 6px; background: var(--surface); gap: 6px; }
+.lab-talk-agreed .lab-ground summary .chev { transform: none; }
+.lab-talk-agreed .lab-ground[open] summary .chev { transform: rotate(180deg); }
+.lab-talk-agreed .lab-ground[open] summary { background: var(--hover); }
+.lab-talk-agreed .lab-ground-body { position: absolute; z-index: 6; top: calc(100% + 6px); left: 16px; right: 16px; max-height: 55vh; padding: 12px 14px 14px; border: 1px solid var(--line); border-radius: 10px; background: var(--surface); box-shadow: 0 8px 24px rgba(19, 23, 34, 0.16); }
+.lab-ground-title { margin: 0 0 6px; font-size: var(--text-sm); font-weight: 600; color: var(--ink); }
+.lab-talk-body > textarea#labAsk { min-height: 52px; }
+.lab-talk-body .lab-compose .lab-phrase:has(> .lab-link) { flex: 1 1 auto; }
+.lab-talk-body .lab-compose { margin-top: 8px; }
