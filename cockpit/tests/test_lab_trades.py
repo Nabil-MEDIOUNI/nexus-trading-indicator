@@ -2003,9 +2003,7 @@ class Redo(base.ServerCase):
             [(1, "submitted", "London Asia sweep")],
         )
         t = self.call("/api/lab/trades/restart", {})[1]["trade"]
-        self.assertEqual(
-            [v["why"] for v in t["versions"]], ["submitted", "started over"]
-        )
+        self.assertEqual([v["why"] for v in t["versions"]], ["submitted", "cleaned"])
         self.assertEqual(
             t["versions"][1]["review"]["dialog"][0]["text"], "London took the Asia high"
         )  # the talk is kept in it
@@ -2022,9 +2020,16 @@ class Redo(base.ServerCase):
             ([], [], None, "", "", [], False),
         )
         self.assertEqual(
-            (t["entry"], t["stop"], t["target"], t["ready"]),
-            (MINE["entry"], MINE["stop"], MINE["target"], True),
-        )  # the position and the read stay
+            (
+                t["entry"],
+                t["stop"],
+                t["target"],
+                t["ready"],
+                t.get("locked"),
+                t.get("entryChart"),
+            ),
+            (MINE["entry"], MINE["stop"], MINE["target"], False, False, None),
+        )  # D104: the position stays; the lock and the read go, as if the trade were just opened (Go again)
 
 
 class StoryTalk(unittest.TestCase):

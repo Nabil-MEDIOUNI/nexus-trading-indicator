@@ -516,6 +516,34 @@ def fresh_chart(chart, state):
     return dict(chart, fvgs=fvgs, liquidityLevels=liq, srChannels=sr)
 
 
+def with_moves(talk, trade):
+    """The talk with the trader's moves of the position between its messages, by time (D104): what was said before a move
+    speaks of the old position. The position now is in THE ENTRY READ."""
+    moves = []
+    for x in trade.get("positionLog") or []:
+        b = x.get("before") or {}
+        if not b.get("entry"):
+            continue
+        moves.append(
+            {
+                "from": "move",
+                "at": x.get("at") or 0,
+                "text": f"THE TRADER MOVED THE POSITION here (it was entry {b['entry']:g}, stop {b['stop']:g}, target "
+                f"{b['target']:g} at {lab_eyes_berlin(b.get('entryTime'))}); what was said before this line speaks of that old "
+                "position, not of the one now.",
+            }
+        )
+    if not moves:
+        return list(talk)
+    return sorted(list(talk) + moves, key=lambda m: m.get("at") or 0)
+
+
+def lab_eyes_berlin(ms):
+    import lab_eyes
+
+    return lab_eyes.berlin(ms) if ms else "an earlier time"
+
+
 def with_trade_position(chart, trade):
     """The snapshot with the trade's own position (D103): the snapshot is kept when the trader presses Go and the position can
     move after it, so its drawing of the position can be an old one (the SOL review of 4 Oct: the snapshot held a stop of
@@ -933,7 +961,9 @@ def picture_text(
     history = (
         "\n".join(
             f"{m['from'].upper()}: {(m.get('text') or '')[:1500]}{_drew(m)}"
-            for m in talk
+            if m.get("from") != "move"
+            else m["text"]
+            for m in with_moves(talk, trade)
         )
         or "(none yet)"
     )

@@ -443,10 +443,26 @@ def _apply(trade, changes):
             t[k] = v
         else:
             t[k] = v
-    if any(k in changes for k in ("entryTime", "entry", "stop", "target", "side")):
+    pos_keys = ("entryTime", "entry", "stop", "target", "side")
+    if any(k in changes for k in pos_keys):
         _check_position(t)
         if "positionOff" not in changes:
             t["positionOff"] = False  # a position drawn: the trade has one again
+        # D104: the server knows the position moved, not only the page. After Go the read was of the old position: it goes
+        # (ready false, the snapshot dropped, Go again before a lock), and the move is logged so the talk knows what was said
+        # of which position
+        moved = any(t.get(k) != trade.get(k) for k in pos_keys)
+        if (
+            moved
+            and trade.get("source") == "mine"
+            and trade.get("ready") is not False
+            and "ready" not in changes
+        ):
+            t["ready"] = False
+            t["entryChart"] = None
+            log = list(trade.get("positionLog") or [])
+            log.append({"at": _now(), "before": {k: trade.get(k) for k in pos_keys}})
+            t["positionLog"] = log[-20:]
     if t.get("submitted") and t.get("positionOff"):
         raise StoreError("Draw the trade's position before you submit.")
     if t.get("submitted") and not t.get("grade"):
@@ -538,6 +554,30 @@ def update(lab_dir, trade_id, changes):
     before = get(lab_dir, trade_id)
     old = before.get("name") if "name" in changes else None
     trade = _change(lab_dir, trade_id, lambda t: _apply(t, changes), "updated")
+    if "dialog" in changes:
+        # D104: the flags of a Claude message the trader deleted are withdrawn with it; an undo brings them back
+        now_ids, was_ids = set(talk_ids(trade)), set(talk_ids(before))
+
+        def claude(d):
+            return [m for m in d or [] if m.get("from") == "claude" and m.get("system")]
+
+        gone = [m for m in claude(before.get("dialog")) if m.get("id") not in now_ids]
+        back = [m for m in claude(trade.get("dialog")) if m.get("id") not in was_ids]
+        if gone:
+            withdraw_system_notes(
+                lab_dir,
+                trade_id,
+                [m["id"] for m in gone],
+                [x.get("text") for m in gone for x in m["system"]],
+            )
+        if back:
+            withdraw_system_notes(
+                lab_dir,
+                trade_id,
+                [m["id"] for m in back],
+                [x.get("text") for m in back for x in m["system"]],
+                reopen=True,
+            )
     if "name" in changes:
         _script_follows(lab_dir, old, trade.get("name"))
     if trade.get("submitted") and not before.get("submitted"):
@@ -753,28 +793,49 @@ def use_redo(lab_dir, trade_id, parts):
     return trade
 
 
-def restart(lab_dir, trade_id):
-    """The review started over (D88): the review so far becomes a version; the talk, what happened and the verdict start empty.
-    The position, the lock and the system's read stay."""
+def restart(lab_dir, trade_id, kind="review"):
+    """Start over (D88, D104), the review so far kept as a version first. kind "talk": the talk and everything written from it
+    (what happened, Claude's proposal, its new review) start empty; the trader's own verdict, name and the position stay.
+    kind "review": the trade as if just opened to look at a position: the talk, what happened, the verdict, the name, the lock,
+    the result and the system's read all go (Go again); only the position and the trade itself stay."""
+    if kind not in ("talk", "review"):
+        raise StoreError("start over the talk or the review")
     items = ground(lab_dir)
 
     def fn(t):
-        t = _versioned(t, "started over", items)
+        t = _versioned(
+            t, "started the talk over" if kind == "talk" else "cleaned", items
+        )
         t.update(
             dialog=[],
             story=[],
             storyTalk=0,
+            storyIds=[],
+            storyPos=None,
             proposal=None,
-            tags=[],
-            grade=None,
-            gradeWhy="",
-            name="",
             redo=None,
         )
+        if kind == "review":
+            t.update(tags=[], grade=None, gradeWhy="", name="")
+        if (
+            kind == "review" and t["source"] == "mine"
+        ):  # a rules setup has no Go and no lock: its read stays
+            t.update(
+                locked=False,
+                result=None,
+                ready=False,
+                entryChart=None,
+                positionLog=[],
+            )
         t.update(submitted=False, submittedAt=None, updatedAt=_now())
         return t
 
-    return _change(lab_dir, trade_id, fn, "the review started over")
+    return _change(
+        lab_dir,
+        trade_id,
+        fn,
+        "the talk started over" if kind == "talk" else "the review cleaned",
+    )
 
 
 def system_notes(lab_dir, status="open"):
@@ -784,7 +845,41 @@ def system_notes(lab_dir, status="open"):
     return [n for n in items if not status or n.get("status") == status]
 
 
-def add_system_notes(lab_dir, trade_id, notes):
+def withdraw_system_notes(lab_dir, trade_id, msg_ids, texts=(), reopen=False):
+    """The flags of Claude's messages the trader deleted (D104): withdrawn, so they are no longer fed back as known. Matched by
+    the message's id, or by the trade and the text for notes kept before ids were."""
+    path = os.path.join(lab_dir, "system-notes.json")
+    msg_ids, texts = set(msg_ids or ()), set(texts or ())
+    if not msg_ids and not texts:
+        return 0
+    with _lock:
+        items = _read_json(path, [])
+        items = items if isinstance(items, list) else []
+        n = 0
+        for x in items:
+            if (
+                x.get("status") != ("withdrawn" if reopen else "open")
+                or x.get("trade") != trade_id
+            ):
+                continue
+            if (x.get("msg") and x["msg"] in msg_ids) or (
+                not x.get("msg") and x.get("text") in texts
+            ):
+                if reopen:  # the message came back (an undo): its flags are open again
+                    x["status"] = "open"
+                    x.pop("withdrawnAt", None)
+                else:
+                    x["status"], x["withdrawnAt"] = "withdrawn", _now()
+                n += 1
+        if n:
+            tmp = path + ".tmp"
+            with open(tmp, "w", encoding="utf-8") as f:
+                json.dump(items[-500:], f, indent=1)
+            replace_file(tmp, path)
+        return n
+
+
+def add_system_notes(lab_dir, trade_id, notes, msg_id=None):
     """What the system's own reading missed or read wrong, as Claude found it on a trade (D88): the list the detection fixes are
     worked from, each kept open until a fix with a test closes it."""
     if not notes:
@@ -802,6 +897,7 @@ def add_system_notes(lab_dir, trade_id, notes):
                     "clock": x.get("clock"),
                     "text": x.get("text"),
                     "status": "open",
+                    **({"msg": msg_id} if msg_id else {}),
                 }
             )
         os.makedirs(lab_dir, exist_ok=True)
@@ -888,6 +984,16 @@ def set_ran(lab_dir, trade_id, result):
     return _change(lab_dir, trade_id, fn, "result under the trader's rule")
 
 
+def talk_ids(t):
+    """The talk as it stands, by its messages' ids (D104)."""
+    return [m.get("id") for m in t.get("dialog") or [] if isinstance(m, dict)]
+
+
+def position_of(t):
+    """The position as it stands (D104): what a story or a proposal was written for."""
+    return [t.get(k) for k in ("side", "entryTime", "entry", "stop", "target")]
+
+
 def set_story(lab_dir, trade_id, story):
     """What happened as Claude told it (D77), kept with the trade: [{t, clock, text}]."""
     clean = [
@@ -906,8 +1012,15 @@ def set_story(lab_dir, trade_id, story):
         lab_dir,
         trade_id,
         # storyTalk: how many messages of the talk the story was written after (D84): the talk going on makes it out of date
+        # storyIds and storyPos (D104): the messages and the position it was written from; a deleted message or a moved
+        # position makes it out of date, not only a longer talk
         lambda t: dict(
-            t, story=clean, storyTalk=len(t.get("dialog") or []), updatedAt=_now()
+            t,
+            story=clean,
+            storyTalk=len(t.get("dialog") or []),
+            storyIds=talk_ids(t),
+            storyPos=position_of(t),
+            updatedAt=_now(),
         ),
         "what happened, told by Claude",
     )
@@ -934,7 +1047,12 @@ def set_proposal(lab_dir, trade_id, proposal):
     return _change(
         lab_dir,
         trade_id,
-        lambda t: dict(t, proposal=clean, updatedAt=_now()),
+        # the talk and the position it was proposed from (D104)
+        lambda t: dict(
+            t,
+            proposal=dict(clean, ids=talk_ids(t), pos=position_of(t)),
+            updatedAt=_now(),
+        ),
         "Claude's proposal for the verdict",
     )
 

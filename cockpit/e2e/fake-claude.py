@@ -67,6 +67,12 @@ print(
 )
 print("first answer" if "THIS IS THE FIRST ANSWER" in prompt else "a follow-up")
 print("chart seen" if '"nexusTable"' in prompt else "no chart")
+print("moved seen" if "THE TRADER MOVED THE POSITION" in prompt else "no move")
+print(
+    "old talk gone"
+    if "the sweep took the Asia low, flag it" not in prompt
+    else "old talk read"
+)
 print("my line seen" if "horzray" in prompt else "no line")
 print("old words seen" if "OLD WORDS" in prompt else "old words gone")
 print(

@@ -281,6 +281,9 @@ test.describe("the Lab", () => {
     await expect.poll(onChart).toBe(true);
     await expect(page.locator(".lab-nopos")).toHaveCount(0);
     expect((await trades(page)).filter((t) => t.source === "mine").length).toBe(1); // still one trade, not two
+    // a new position is read with Go before it is locked (D104)
+    await expect(page.locator(".lab-go.again")).toBeVisible();
+    await page.locator("#labGo").click();
     // locked: the position stays, and the page says why
     await page.locator("#labLock").click();
     await expect.poll(async () => (await kept()).locked).toBe(true);
@@ -362,6 +365,68 @@ test.describe("the Lab", () => {
     await openLab(page);
     const end = await page.evaluate(() => { const d = ChartView.tools.list.find((x) => x.id === "trade-position"); return d.points[3].t - d.points[0].t; });
     expect(end).toBe(60 * 60000);
+  });
+
+  test("the review follows what is there now: lock, talk, delete both messages, unlock, move, Go again, talk; start the talk over; clean the review", async ({ page, app }) => {
+    // 2026-10-11 (D104): "i deleted claude's message and mine and i changed the position place and then locked it again. it
+    // seems like the system and claude are not smart to random changes like i did ... also i want the option to wipe the
+    // entire conversation with one click ... or clean the review of a trade fully, unlike delete, keep the trade"
+    const errors = []; page.on("pageerror", (e) => errors.push(e.message));
+    const at = AT - 8 * 3600000, mine = { id: "mine|1|1", source: "mine", name: "", coin: "ALGO", tf: "15m", side: 1, entryTime: at, entry: 0.0968, stop: 0.0955, target: 0.099, grade: null, tags: [], dialog: [], submitted: false, submittedAt: null, entryChart: null, drawings: [], rules: null, createdAt: at, updatedAt: at, deletedAt: null, ready: true };
+    fs.mkdirSync(path.join(app.dir, "lab"), { recursive: true });
+    fs.writeFileSync(path.join(app.dir, "lab", "trades.json"), JSON.stringify([mine]));
+    await openLab(page);
+    const saved = async () => (await trades(page))[0];
+    const post = (url, body) => page.evaluate(([u, b]) => fetch(u, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(b) }).then((r) => r.json()), [url, body]);
+    await page.locator("#labLock").click();
+    await expect.poll(async () => (await saved()).locked).toBe(true);
+    // the talk, then both messages deleted
+    await talk(page);
+    await page.locator("#labAsk").fill("the sweep took the Asia low, flag it"); await page.locator("#labSend").click();
+    await expect(page.locator(".lab-msg.claude:not(.thinking)")).toHaveCount(1, { timeout: 15000 });
+    await expect(page.locator("#labTalkRestart")).toBeVisible();
+    for (let k = 2; k > 0; k--) { await page.locator(".lab-msg").first().hover(); await page.locator(".lab-msg").first().getByRole("button", { name: "Delete" }).click(); await expect.poll(async () => (await saved()).dialog.length).toBe(k - 1); }
+    await expect(page.locator("#labTalkRestart")).toBeHidden(); // nothing left to start over
+    await page.keyboard.press("Escape");
+    // unlocked and moved: Go again, no lock until then; the page says so after a reload too (the server holds it)
+    await page.locator("#labUnlock").click();
+    await expect.poll(async () => (await saved()).locked).toBe(false);
+    await post("/api/lab/trades/update", { id: mine.id, changes: { entry: 0.0970, stop: 0.0957, target: 0.0992 } });
+    await page.reload(); await ready(page);
+    await expect(page.locator(".lab-go.again")).toBeVisible();
+    await expect(page.locator("#labLock")).toHaveCount(0);
+    expect((await saved()).entryChart).toBeNull();
+    await page.locator("#labGo").click();
+    await expect(page.locator("#labLock")).toBeVisible({ timeout: 15000 });
+    await expect(page.locator(".lab-go")).toHaveCount(0);
+    // the talk again: Claude reads that the position moved, and nothing of the deleted messages
+    await talk(page);
+    await page.locator("#labAsk").fill("a new look"); await page.locator("#labSend").click();
+    await expect(page.locator(".lab-msg.claude:not(.thinking)")).toHaveCount(1, { timeout: 15000 });
+    await expect(page.locator(".lab-msg.claude .txt")).toContainText("moved seen");
+    await expect(page.locator(".lab-msg.claude .txt")).toContainText("old talk gone");
+    // start the talk over: one click, asked first, kept in the history
+    await page.locator("#labTalkRestart").click();
+    await expect(page.locator("#labConfirmText")).toContainText("Start the talk over".length ? "The talk and what Claude wrote from it" : "");
+    await page.locator("#labConfirmYes").click();
+    await expect.poll(async () => (await saved()).dialog.length).toBe(0);
+    await page.keyboard.press("Escape");
+    // clean the review: the trade and its position stay, everything else as if just opened
+    await post("/api/lab/trades/update", { id: mine.id, changes: { name: "London sweep", grade: "A" } });
+    await page.reload(); await ready(page);
+    // Redo with Claude and Clean stand on the title's line, also in the narrowest panel (1280px)
+    await page.setViewportSize({ width: 1280, height: 800 });
+    const line = await page.evaluate(() => { const r = (q) => document.querySelector(q).getBoundingClientRect(); return [r(".lab-id").top, r("#labRedo").top, r("#labClean").top].map((x) => Math.round(x)); });
+    expect(Math.abs(line[1] - line[0])).toBeLessThanOrEqual(6);
+    expect(line[2]).toBe(line[1]);
+    await page.locator("#labClean").click();
+    await expect(page.locator("#labConfirmText")).toContainText("as if you just opened the trade");
+    await page.locator("#labConfirmYes").click();
+    await expect.poll(async () => { const t = await saved(); return [t.name, t.grade, t.locked, t.ready, t.dialog.length, t.entry]; }).toEqual(["", null, false, false, 0, 0.0970]);
+    await expect(page.locator(".lab-go")).toBeVisible();
+    await expect(page.locator("#labClean")).toHaveCount(0); // nothing left to clean
+    await expect(page.locator(".lab-ver .k").first()).toHaveText("Kept before you cleaned the review");
+    expect(errors).toEqual([]);
   });
 
   test("a locked trade of the trader's own opens without an error and shows its result in R, no fees, reaching to its exit", async ({ page, app }) => {
@@ -823,7 +888,7 @@ test.describe("the Lab", () => {
     await page.locator("#labSend").click();
     await expect(page.locator(".lab-msg.claude:not(.thinking)")).toHaveCount(3, { timeout: 15000 });
     await page.keyboard.press("Escape");
-    await expect(page.locator("#labStory .lab-told-foot .k")).toHaveText("The talk went on after Claude wrote this.");
+    await expect(page.locator("#labStory .lab-told-foot .k")).toHaveText("The talk changed after Claude wrote this.");
     await page.locator("#labStoryAsk").click();
     await expect.poll(async () => { const t = (await trades(page)).find((x) => x.id === idOf(1)); return t.storyTalk === t.dialog.length; }, { timeout: 20000 }).toBe(true);
     await expect(page.locator("#labStory .lab-told-foot .k")).toHaveText("Told by Claude after your talk. See a line otherwise? Discuss it.");
@@ -831,7 +896,7 @@ test.describe("the Lab", () => {
     const t1 = (await trades(page)).find((x) => x.id === idOf(1));
     await page.evaluate(async ([id, dialog]) => { await fetch("/api/lab/trades/update", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ id, changes: { dialog } }) }); }, [t1.id, t1.dialog.concat([{ id: "late", from: "trader", text: "and the stop?" }])]);
     await page.reload(); await ready(page);
-    await expect(page.locator("#labStory .lab-told-foot .k")).toHaveText("The talk went on after Claude wrote this.");
+    await expect(page.locator("#labStory .lab-told-foot .k")).toHaveText("The talk changed after Claude wrote this.");
     await expect(page.locator('.lab-path [data-go="story"] .st')).toHaveText("old");
     await page.unrouteAll({ behavior: "ignoreErrors" }); // a read still in flight when the test ends is no error
   });

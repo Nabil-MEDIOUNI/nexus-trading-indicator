@@ -1001,7 +1001,7 @@ def ask_about_trade(body):
         if got[k]:
             answer[k] = got[k]
     if got["system"]:
-        lab_call(lab_store.add_system_notes, trade["id"], got["system"])
+        lab_call(lab_store.add_system_notes, trade["id"], got["system"], answer["id"])
     return lab_call(lab_store.update, trade["id"], {"dialog": dialog + [answer]})
 
 
@@ -1693,9 +1693,11 @@ class AppHandler(BaseHTTPRequestHandler):
             self._json(
                 200,
                 {
-                    "trade": lab_call(
-                        lab_store.restart, (self.read_json_body() or {}).get("id")
-                    )
+                    "trade": (
+                        lambda b: lab_call(
+                            lab_store.restart, b.get("id"), b.get("kind") or "review"
+                        )
+                    )(self.read_json_body() or {})
                 },
             )
         elif parsed.path == "/api/lab/trades/script":

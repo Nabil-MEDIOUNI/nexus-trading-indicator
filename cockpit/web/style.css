@@ -2236,3 +2236,12 @@ html[data-tab="chart"] .wl-head { height: 52px; } /* its line meets the strip's 
 .lab-talk-body .lab-msg .who { display: flex; align-items: center; min-height: 24px; margin-bottom: 2px; padding-right: 56px; }
 .lab-talk-body .lab-msg:not(.editing) .lab-msg-acts { top: 8px; right: 6px; box-shadow: none; background: transparent; }
 .lab-talk-body .lab-msg-acts .lab-icon { width: 24px; height: 24px; }
+
+/* D104: the resets: Start the talk over in the talk window's head, Clean review beside Redo with Claude; an out-of-date proposal says so */
+.lab-talk-head-acts { display: flex; align-items: center; gap: 8px; flex: none; }
+.lab-top .lab-top-acts { display: flex; align-items: center; gap: 6px; margin-left: auto; order: 2; }
+.lab-top .lab-top-acts .btn.sm { padding: 0 8px; }
+.lab-top .lab-clean-btn { width: 28px; padding: 0; justify-content: center; }
+.lab-top .lab-clean-btn svg { width: 15px; height: 15px; }
+.lab-top .lab-top-acts .lab-redo-btn { margin-left: 0; order: 0; }
+.lab-stale { margin: 0 0 8px; padding: 6px 10px; border-radius: 6px; background: #fff7e6; color: #8a5a00; font-size: var(--text-xs); }
