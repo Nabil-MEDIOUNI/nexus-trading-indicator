@@ -350,6 +350,8 @@ def _check_dialog(dialog):
                     if isinstance(m.get("done"), str) and m["done"]
                     else {}
                 ),
+                # D108: the trader wrapped the talk up on this answer (Claude's DONE alone is a proposal)
+                **({"wrapped": True} if m.get("wrapped") and m.get("done") else {}),
                 # what the system's own reading missed, as Claude flagged it in this answer (D100)
                 **(
                     {"system": _plain(m["system"], 8)}
@@ -705,6 +707,20 @@ def set_redo(lab_dir, trade_id, redo):
         lambda t: dict(t, redo=clean, updatedAt=_now()),
         "Claude's whole new review",
     )
+
+
+def drop_version(lab_dir, trade_id, n):
+    """One version out of the trade's history, for good (D109). The review as it stands is not touched."""
+    if not _num(n):
+        raise StoreError("send the version's number")
+
+    def drop(t):
+        vs = list(t.get("versions") or [])
+        if not any(v.get("n") == n for v in vs):
+            raise StoreError(f"there is no version {n}")
+        return dict(t, versions=[v for v in vs if v.get("n") != n])
+
+    return _change(lab_dir, trade_id, drop, f"version {n} deleted")
 
 
 def drop_redo(lab_dir, trade_id):

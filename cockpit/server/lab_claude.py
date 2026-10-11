@@ -1468,6 +1468,8 @@ SYSTEM: <Berlin HH:MM> | <what the system read wrong or missed at that minute, o
   correct it in the script; then DONE, and no OPEN line.
 - When none of the nine is open, stop asking. Say in one sentence that you have what the script needs and what to do next
   (take the settled lines into the script, grade the trade). No question then, and no REPLY line.
+- Your DONE only proposes the end: the trader wraps the talk up. When the trader writes on after your DONE, the talk goes on:
+  answer what was said, take any change into the list, and give DONE again only when nothing is open.
 After the answer, on lines of their own, your running list. The WHOLE list every time: everything this review has settled so
 far, each point once, in the order it happens on the chart, in its final wording, merged with your list from before (above).
 A changed answer replaces its old line. Never a price, never this day's date:

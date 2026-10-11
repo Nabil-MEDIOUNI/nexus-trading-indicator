@@ -31,7 +31,14 @@ const ChartView = (function () {
   function ensure() {
     if (chartObj) return chartObj;
     chartObj = NexusChart.create($("cvChart"), { onStatus: status, onRender: () => Legend.paint(), onReplay: (s) => Replay.paint(s), onReady: () => { const lb = lab; paintTable().then(() => { if (lab && lab === lb) labReady(); }); } }); // a Lab trade is ready with its table: the chart at the entry is stored whole
-    tools = DrawTools.attach(chartObj, { toolbar: $("dtBar"), menu: $("dtMenu"), locked: () => { if (lab && lab.on.note) lab.on.note("The position is locked: unlock it to move or remove it."); }, risk: () => { const p = lab ? tradePosition() : null; return p && p.entry !== p.stop ? Math.abs(p.entry - p.stop) : null; } });
+    // D110: a drawing is deleted only after a yes (a lesson of the Review asks its own question when it goes)
+    const confirmRemove = (d) => {
+      if (!window.NexusConfirm || (lab && lessonsOf([d]).length)) return true;
+      const pos = d.id === "trade-position";
+      if (pos && lab) { const is = Object.assign({ locked: !!lab.t.fixed, submitted: !!lab.t.submitted }, lab.on.state ? lab.on.state() : null); if (is.locked || is.submitted) return true; } // refused anyway: the page says why at once
+      return NexusConfirm(pos ? "Delete the position?" : "Delete this drawing?", pos ? "The trade's position leaves the chart. Draw it again or undo to bring it back." : "It leaves the chart. Undo brings it back.", pos ? "Delete position" : "Delete drawing");
+    };
+    tools = DrawTools.attach(chartObj, { toolbar: $("dtBar"), menu: $("dtMenu"), confirmRemove, locked: () => { if (lab && lab.on.note) lab.on.note("The position is locked: unlock it to move or remove it."); }, risk: () => { const p = lab ? tradePosition() : null; return p && p.entry !== p.stop ? Math.abs(p.entry - p.stop) : null; } });
     return chartObj;
   }
   // the chart is visible where it is now (the Chart tab or the Lab): keys and the replay act only then

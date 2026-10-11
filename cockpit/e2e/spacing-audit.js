@@ -16,7 +16,7 @@ module.exports = function spacingAudit(root, min = 6, minFont = 11) {
     }
     return true;
   };
-  const vis = (el) => { const r = el.getBoundingClientRect(), s = getComputedStyle(el); return r.width > 2 && r.height > 2 && s.visibility !== "hidden" && s.display !== "none" && s.opacity !== "0" && !el.closest("[hidden]") && clipOk(el, r); };
+  const vis = (el) => { const r = el.getBoundingClientRect(), s = getComputedStyle(el); return r.width > 2 && r.height > 2 && s.visibility !== "hidden" && s.display !== "none" && s.opacity !== "0" && !el.closest("[hidden]") && !(el.closest("details:not([open])") && !el.closest("summary")) && clipOk(el, r); };
   const painted = (s) => (s.backgroundColor && !/rgba\(0, 0, 0, 0\)|transparent/.test(s.backgroundColor)) || ["Top", "Right", "Bottom", "Left"].some((k) => parseFloat(s[`border${k}Width`]) > 0 && s[`border${k}Style`] !== "none") || s.boxShadow !== "none";
   const edge = (el) => {
     const r = el.getBoundingClientRect(), s = getComputedStyle(el);

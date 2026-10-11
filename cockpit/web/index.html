@@ -232,11 +232,6 @@
         </section>
         <div class="lab-chart" id="labChart"></div>
       </div>
-      <dialog class="lab-dlg" id="labConfirm" aria-labelledby="labConfirmTitle">
-        <h3 id="labConfirmTitle">Delete this trade?</h3>
-        <p id="labConfirmText"></p>
-        <div class="lab-dlg-btns"><button type="button" class="btn ghost" id="labConfirmNo">Keep it</button><button type="button" class="btn danger" id="labConfirmYes">Delete</button></div>
-      </dialog>
       <dialog class="lab-dlg lab-ver-dlg" id="labVersion" aria-labelledby="labVersionTitle">
         <h3 id="labVersionTitle">Version</h3>
         <div id="labVersionBody"></div>
@@ -611,6 +606,12 @@
   <div id="tipLayer" class="tip-layer" role="tooltip" hidden></div>
   <div id="infoPop" class="info-pop" popover="manual" role="tooltip"><div class="info-pop-body" id="infoPopBody"></div><span class="info-pop-arrow" aria-hidden="true"></span></div>
 
+  <!-- D110: the one confirm dialog of every page, before the scripts that use it -->
+  <dialog class="lab-dlg" id="labConfirm" aria-labelledby="labConfirmTitle">
+        <h3 id="labConfirmTitle">Delete this trade?</h3>
+        <p id="labConfirmText"></p>
+        <div class="lab-dlg-btns"><button type="button" class="btn ghost" id="labConfirmNo">Keep it</button><button type="button" class="btn danger" id="labConfirmYes">Delete</button></div>
+      </dialog>
   <script>
     /* Runs before the first paint, after the markup exists: the tab and the list are already right in the first frame. */
     (function () {

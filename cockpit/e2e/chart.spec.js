@@ -535,6 +535,7 @@ test.describe("the drawing tools", () => {
     expect(d.points[2].p).toBeGreaterThan(d.points[0].p); // the target above it
     expect((d.points[2].p - d.points[0].p) / (d.points[0].p - d.points[1].p)).toBeCloseTo(1.5, 6); // 1.5 R:R by default
     await page.keyboard.press("Delete");
+    await expect(page.locator("#labConfirmTitle")).toHaveText("Delete this drawing?"); await page.locator("#labConfirmYes").click();
     await page.waitForFunction(() => ChartView.tools.list.length === 0);
     await page.keyboard.press("Control+z");
     await page.waitForFunction(() => ChartView.tools.list.length === 1);

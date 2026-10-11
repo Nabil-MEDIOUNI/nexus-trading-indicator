@@ -5,6 +5,10 @@ import sys
 
 prompt = sys.stdin.read()
 args = sys.argv
+if "wait long" in prompt:  # D107: a slow answer, for the Stop test
+    import time
+
+    time.sleep(30)
 if (
     "REDO THIS REVIEW" in prompt
 ):  # Claude's whole new review (/api/lab/trades/redo, D88); first: it carries the whole talk

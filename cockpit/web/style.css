@@ -2328,3 +2328,24 @@ html[data-tab="chart"] .wl-head { height: 52px; } /* its line meets the strip's 
 .lab-talk-body > textarea#labAsk { min-height: 52px; }
 .lab-talk-body .lab-compose .lab-phrase:has(> .lab-link) { flex: 1 1 auto; }
 .lab-talk-body .lab-compose { margin-top: 8px; }
+
+/* D107: a wait on Claude with its Stop beside it */
+.lab-wait-row { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+.lab-wait-row > .lab-wait { margin: 0; flex: 1 1 200px; }
+.lab-msg.thinking .lab-stop { margin-top: 8px; }
+/* D108: Claude proposes to wrap up, the trader decides: one quiet row, the box to write in stays the main thing */
+.lab-ready { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; padding: 8px 12px; border: 1px solid var(--line); border-radius: 8px; background: var(--bg); }
+.lab-ready > p { margin: 0; flex: 1 1 220px; font-size: var(--text-sm); line-height: 1.45; color: var(--ink2); }
+.lab-ready > p b { color: var(--ink); }
+
+/* D109: each version of the history with its delete beside it */
+.lab-vers li.lab-ver-row { display: flex; align-items: flex-start; gap: 6px; }
+.lab-ver-row > .lab-ver { flex: 1 1 auto; min-width: 0; }
+.lab-ver-row > .lab-icon { flex: none; margin-top: 6px; }
+
+/* the end of the talk in its window: one row, what Claude holds folded under it */
+.lab-ready.lab-done { margin: 0; }
+.lab-ready > .lab-btns { margin: 0; }
+.lab-ready > .lab-holds { flex: 1 0 100%; order: 3; font-size: var(--text-sm); color: var(--ink2); }
+.lab-ready > .lab-holds > summary { cursor: pointer; font-size: var(--text-xs); color: var(--ink3); width: max-content; }
+.lab-ready > .lab-holds > p { margin: 6px 0 0; line-height: 1.45; }

@@ -563,7 +563,7 @@ const DrawTools = (function () {
       if (el.offsetParent === null || (e.target && e.target.closest && e.target.closest("input, textarea, select"))) return;
       if (e.key === "Escape" && draft) { if (draft.tool === "path" && draft.points.length >= 2) finishDraft(); else { draft = null; block(false); select("cursor"); redraw(); } e.preventDefault(); }
       else if (e.key === "Enter" && draft && draft.tool === "path") { e.preventDefault(); finishDraft(); }
-      else if ((e.key === "Delete" || e.key === "Backspace") && selected && !selected.locked) { e.preventDefault(); remove(selected); }
+      else if ((e.key === "Delete" || e.key === "Backspace") && selected && !selected.locked) { e.preventDefault(); askRemove(selected); }
       else if ((e.key === "Delete" || e.key === "Backspace") && selected && selected.locked) { e.preventDefault(); if (ui.locked) ui.locked(selected); } // a locked drawing stays: the page says why
       else if (e.altKey && !e.ctrlKey && (e.code === "KeyJ" || e.code === "KeyF" || (e.code === "KeyR" && e.shiftKey))) { e.preventDefault(); select(e.code === "KeyJ" ? "horzray" : e.code === "KeyF" ? "fib" : "rect"); } // TradingView: Alt+J ray, Alt+F fib, Alt+Shift+R rectangle
       else if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "c" && selected) { clip = clone(selected); }
@@ -575,6 +575,8 @@ const DrawTools = (function () {
     function showAll() { if (!list.some((d) => d.hidden)) return; const before = snapshot(); list.forEach((d) => { delete d.hidden; }); commit(before); }
     function clear() { if (!list.length) return; const before = snapshot(); list = []; selected = null; commit(before); paintMenu(); } // undo brings them back
     function remove(d) { const before = snapshot(); list = list.filter((x) => x !== d); if (selected === d) selected = null; commit(before); paintMenu(); }
+    // D110: the trader's Delete asks first (the page's confirm); a drawing that is gone meanwhile stays gone
+    function askRemove(d) { Promise.resolve(ui.confirmRemove ? ui.confirmRemove(d) : true).then((yes) => { if (yes && list.includes(d)) remove(d); }); }
     function restore(json) { const id = selected && selected.id; list = JSON.parse(json); selected = list.find((x) => x.id === id) || null; save(); redraw(); paintMenu(); }
     function doUndo() { if (!undo.length) return; redo.push(snapshot()); restore(undo.pop()); }
     function doRedo() { if (!redo.length) return; undo.push(snapshot()); restore(redo.pop()); }
@@ -655,7 +657,7 @@ const DrawTools = (function () {
     });
     ui.menu.addEventListener("click", (e) => {
       if (!selected) return;
-      if (e.target.closest("#dtDel") && !selected.locked) remove(selected);
+      if (e.target.closest("#dtDel") && !selected.locked) askRemove(selected);
       else if (e.target.closest("#dtSet")) openSettings(selected);
       else if (e.target.closest("#dtLock")) { const before = snapshot(); selected.locked = !selected.locked; commit(before); paintMenu(); }
       else if (e.target.closest("#dtHide")) { const before = snapshot(); selected.hidden = true; const d = selected; selected = null; commit(before); paintMenu(); d && redraw(); }

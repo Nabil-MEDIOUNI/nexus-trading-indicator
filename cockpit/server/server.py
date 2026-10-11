@@ -455,11 +455,56 @@ CLAUDE_EFFORT = (
 )
 
 
+# D107: every call of Claude can be stopped. The page names its call (the X-Claude-Call header); a stop ends the process and
+# the request answers 409 "stopped", so nothing of the answer is kept.
+_claude_lock = threading.Lock()
+_claude_running = {}  # call id -> the Popen of Claude
+_claude_stopped = (
+    set()
+)  # call ids the trader stopped (a stop may come before the call starts)
+_claude_call = threading.local()  # the call id of the request this thread serves
+STOPPED = "Stopped. Claude's answer was not kept."
+
+
+def _kill_tree(p):
+    if p.poll() is not None:
+        return
+    if os.name == "nt":  # claude is an npm .cmd shim: the whole tree
+        subprocess.run(
+            ["taskkill", "/pid", str(p.pid), "/T", "/F"],
+            stdout=subprocess.DEVNULL,
+            stderr=subprocess.DEVNULL,
+        )
+    else:
+        p.kill()
+
+
+def stop_claude(body):
+    """The trader's Stop (D107): the named call ends, whether it runs now or is about to start."""
+    call = (body or {}).get("call") if isinstance(body, dict) else None
+    if not isinstance(call, str) or not call or len(call) > 64:
+        raise HttpError(400, "bad_request", "Send the call to stop.")
+    with _claude_lock:
+        if len(_claude_stopped) > 500:
+            _claude_stopped.clear()
+        _claude_stopped.add(call)
+        p = _claude_running.get(call)
+    if p is not None:
+        _kill_tree(p)
+    return {"stopped": p is not None}
+
+
 def ask_claude(prompt, look_in=None):
     """One answer from the local Claude (Claude Code's print mode). Returns the text, or raises HttpError. look_in: a folder
-    with the picture of the chart the prompt names; Claude may read files there (and nothing else)."""
+    with the picture of the chart the prompt names; Claude may read files there (and nothing else). The trader can stop it
+    (D107): then HttpError 409 "stopped"."""
+    call = getattr(_claude_call, "id", None)
+    with _claude_lock:
+        if call and call in _claude_stopped:
+            _claude_stopped.discard(call)
+            raise HttpError(409, "stopped", STOPPED)
     try:
-        r = subprocess.run(
+        p = subprocess.Popen(
             (
                 [sys.executable, CLAUDE_CMD]
                 if CLAUDE_CMD.endswith(".py")
@@ -477,23 +522,52 @@ def ask_claude(prompt, look_in=None):
                 "text",
             ]
             + (["--allowedTools", "Read"] if look_in else []),
-            input=prompt,
-            capture_output=True,
+            stdin=subprocess.PIPE,
+            stdout=subprocess.PIPE,
+            stderr=subprocess.PIPE,
             text=True,
             encoding="utf-8",
-            timeout=300,
             cwd=look_in or LAB_DIR,
         )
     except (OSError, subprocess.SubprocessError) as e:
         raise HttpError(
             502, "claude_unavailable", f"Claude could not be asked: {str(e)[:160]}"
         ) from None
-    text = (r.stdout or "").strip()
-    if r.returncode != 0 or not text:
+    if call:
+        with _claude_lock:
+            _claude_running[call] = p
+            late = call in _claude_stopped  # the stop came while the process started
+        if late:
+            _kill_tree(p)
+    try:
+        out, err = p.communicate(prompt, timeout=300)
+    except subprocess.TimeoutExpired:
+        _kill_tree(p)
+        p.communicate()
+        raise HttpError(
+            502, "claude_unavailable", "Claude took longer than five minutes."
+        ) from None
+    except (
+        OSError
+    ) as e:  # the pipe broke: the process was stopped while it read the prompt
+        p.wait()
+        out, err = "", str(e)
+    finally:
+        if call:
+            with _claude_lock:
+                _claude_running.pop(call, None)
+    if call:
+        with _claude_lock:
+            stopped = call in _claude_stopped
+            _claude_stopped.discard(call)
+        if stopped:
+            raise HttpError(409, "stopped", STOPPED)
+    text = (out or "").strip()
+    if p.returncode != 0 or not text:
         raise HttpError(
             502,
             "claude_unavailable",
-            f"Claude did not answer: {(r.stderr or '').strip()[:160]}",
+            f"Claude did not answer: {(err or '').strip()[:160]}",
         )
     # D105: no dash and no semicolon in anything the application shows, whichever prompt asked
     return lab_claude.plain_text(text)
@@ -1001,6 +1075,8 @@ def ask_about_trade(body):
     ):
         if got[k]:
             answer[k] = got[k]
+    if finish:  # D108: the trader finished it, so the talk is wrapped up (Claude's DONE alone only proposes it)
+        answer["wrapped"] = True
     if got["system"]:
         lab_call(lab_store.add_system_notes, trade["id"], got["system"], answer["id"])
     return lab_call(lab_store.update, trade["id"], {"dialog": dialog + [answer]})
@@ -1498,7 +1574,10 @@ class AppHandler(BaseHTTPRequestHandler):
             http_utils.check_local(self.headers, unsafe)
             route()
         except HttpError as err:
-            self._error(err)
+            try:
+                self._error(err)
+            except OSError:  # a stopped call: the page left before the answer (D107)
+                self.close_connection = True
         except (BrokenPipeError, ConnectionResetError, ConnectionAbortedError):
             self.close_connection = True  # the browser left, nothing to answer
         except Exception:  # noqa: BLE001 - the last line of defence, logged with the request
@@ -1515,6 +1594,7 @@ class AppHandler(BaseHTTPRequestHandler):
         self._dispatch(False, self._get)
 
     def do_POST(self):
+        _claude_call.id = (self.headers.get("X-Claude-Call") or "")[:64] or None  # D107
         self._dispatch(True, self._post)
 
     def do_DELETE(self):
@@ -1681,6 +1761,12 @@ class AppHandler(BaseHTTPRequestHandler):
                 200,
                 {"trade": lab_call(lab_store.use_redo, b.get("id"), b.get("parts"))},
             )
+        elif parsed.path == "/api/lab/trades/version/delete":
+            b = self.read_json_body() or {}
+            self._json(
+                200,
+                {"trade": lab_call(lab_store.drop_version, b.get("id"), b.get("n"))},
+            )
         elif parsed.path == "/api/lab/trades/redo/dismiss":
             self._json(
                 200,
@@ -1729,6 +1815,8 @@ class AppHandler(BaseHTTPRequestHandler):
                 self._json(200, {"trade": lab_call(lab_store.restore, b.get("id"))})
         elif parsed.path == "/api/lab/phrase":
             self._json(200, phrase(self.read_json_body()))
+        elif parsed.path == "/api/lab/stop":
+            self._json(200, stop_claude(self.read_json_body()))
         elif parsed.path == "/api/lab/trades/ask":
             self._json(200, {"trade": ask_about_trade(self.read_json_body())})
         elif parsed.path == "/api/tradingview/position":
