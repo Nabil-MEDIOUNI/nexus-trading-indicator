@@ -215,11 +215,15 @@ def _iso(ms):
     ).strftime("%Y-%m-%dT%H:%MZ")
 
 
-def map_gaps(market, at, entry, chart_gaps=()):
+def map_gaps(market, at, entry, chart_gaps=(), drawn=False):
     """The FVGs open at the entry, from the market map where it has the timeframe (D82): complete by the entry (the close of the
     third candle) and not closed through by then, the two nearest the entry on each side per timeframe, in the snapshot's shape
     ({name, top, bottom, since, knownAt, forming, dir}). The snapshot's gaps of a timeframe the map has give way to them; a gap
-    still forming at the entry is not taken from the map (its third candle had not closed: it was no gap yet)."""
+    still forming at the entry is not taken from the map (its third candle had not closed: it was no gap yet).
+    drawn (D111): the chart's gaps are the entry read's, by the chart's own rule (engine/drawn.js), so they are the answer: the
+    map holds no touch and would bring back gaps price had come back into, which the chart no longer draws."""
+    if drawn:
+        return list(chart_gaps or [])
     have, out = set(), []
     for tf, said in SNAP_TF.items():
         evs = ((market or {}).get(tf) or {}).get("events")
@@ -1171,7 +1175,9 @@ def moments(trade, chart, m1, by_tf=None, market=None):
     add(at, "entry", "trade", f"{who} {'bought' if side == 1 else 'sold'}")
     gaps = [
         z
-        for z in map_gaps(market, at, e, chart.get("fvgs"))
+        for z in map_gaps(
+            market, at, e, chart.get("fvgs"), chart.get("fvgsFrom") == "state"
+        )
         if isinstance(z.get("top"), (int, float))
         and isinstance(z.get("bottom"), (int, float))
     ]

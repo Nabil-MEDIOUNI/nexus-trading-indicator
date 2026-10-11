@@ -27,15 +27,9 @@
   const HTF_SETS = [["m15", 15 * 60000], ["h1", 60 * 60000], ["h4", 240 * 60000]];
   const HTF_TF = { 15: "216,27,96", 60: "41,98,255", 240: "156,39,176", 1440: "230,81,0", 10080: "0,121,107" };
   const HTF_NAME = { 15: "15min", 60: "1H", 240: "4H", 1440: "D", 10080: "W" };
-  // the higher timeframes' levels in play: the nearest one below price (or holding it) and the nearest above, at most two
-  function aroundPrice(list, lo, hi, p) {
-    let below = null, above = null;
-    for (const x of list) {
-      if (lo(x) <= p) { if (!below || hi(x) > hi(below)) below = x; }
-      else if (!above || lo(x) < lo(above)) above = x;
-    }
-    return [below, above].filter(Boolean);
-  }
+  // the higher timeframes' levels in play: the nearest one below price (or holding it) and the nearest above, at most two (D111:
+  // engine/drawn.js holds the one copy of what the chart draws, the entry read reads from it too)
+  const aroundPrice = (list, lo, hi, p) => root.NexusDrawn.aroundPrice(list, lo, hi, p);
   const DEFAULT_LAYERS = { nexus: true, volume: true, liquidity: true, srchannel: true, fvg: true, swings: true, breaks: true, ema: true, sessions: true, levels: true, equal: true, table: true, rsi: true, htf: true };
   const LAYER_KEY = "nexusLwcLayers";
 
@@ -677,17 +671,16 @@
       // Fair value gaps (engine/fvg.js, the trader's definition D19) in the trader's FVG templates: the chart's own and, on lower
       // timeframes, those of 1H, 4H and Daily (Weekly on the Daily chart); valid ones only (not closed through), the forming one
       // faded (D11). In a replay the moment is the replay candle's close, so nothing later is known.
-      if (on.fvg && root.NexusFvg) {
+      if (on.fvg && root.NexusDrawn) {
         const fv = val("fvg"), last = b[b.length - 1], nowRef = rp.on ? last.time + ms : Date.now();
         state.fvgs = [];
-        const opt = { strongMult: fv.strongMult || 1.3, lookback: fv.lookback || 20, minGapPct: (fv.minGapPct == null ? 0.1 : fv.minGapPct) / 100, now: nowRef };
         const NAME = { 1: "1min", 5: "5min", 15: "15min", 60: "1H", 240: "4H", 1440: "D", 10080: "W", 43200: "M" };
         const sets = [];
         if (fv.chartTf !== false && (ms > 5 * MIN || fv.lowTf)) sets.push([b, ms]); // not on 1m and 5m unless asked: too noisy there
         for (const [key, span] of [["m15", 15 * MIN], ["h1", 60 * MIN], ["h4", 240 * MIN], ["d", 1440 * MIN], ["w", 10080 * MIN]]) if (span > ms && fv[key] && ctx[key] && ctx[key].length) sets.push([ctx[key], span]);
         for (const [list, span] of sets) {
           const name = `FVG (${NAME[span / MIN] || ""})`, small = span <= 15 * MIN, wide = span >= 10080 * MIN;
-          for (const z of NexusFvg.active(NexusFvg.fvgs(list, span, opt), span === ms ? fv.maxPerSide || 1 : fv.htfPerSide || 1, last.close, { fresh: fv.fresh !== false, minAtr: fv.minAtr == null ? 0.25 : fv.minAtr })) {
+          for (const z of NexusDrawn.fvgShown(list, span, { now: nowRef, price: last.close, perSide: span === ms ? fv.maxPerSide : fv.htfPerSide, settings: fv })) {
             if (z.forming && fv.forming === false) continue;
             state.fvgs.push({ name, top: z.hi, bottom: z.lo, from: z.t1, knownAt: z.knownAt, forming: !!z.forming }); // knownAt: the close of its third candle, from when the gap is there
             // the chart's own gaps in the trader's template (black, grey fill); each higher timeframe in a colour of its own (D39)

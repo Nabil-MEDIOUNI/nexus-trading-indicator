@@ -928,8 +928,9 @@ def entry_state(trade):
     kept beside the trade's picture, read again when the entry moves. None without a history (a test server)."""
     if not has_history():
         return None
-    # the version first: a state kept by an older engine is worked out again (v2: a break names its candle's open)
-    key = f"v2|{trade['coin']}|{int(trade['entryTime'])}|{float(trade['entry']):.10g}"
+    # the version first: a state kept by an older engine is worked out again (v2: a break names its candle's open; v3: the FVGs
+    # as the chart draws them, D111)
+    key = f"v3|{trade['coin']}|{int(trade['entryTime'])}|{float(trade['entry']):.10g}"
     path = os.path.join(
         EYES_DIR,
         "state-" + re.sub(r"[^A-Za-z0-9]+", "_", str(trade["id"]))[:80] + ".json",

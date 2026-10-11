@@ -1,5 +1,6 @@
 // The page itself: the main tabs (Journal, Playbook, Chart: D47), the first frame, the keyboard, accessibility and every screen width.
 const { test, expect, openApp, seedTrade, expectNoViolations, hasHorizontalOverflow } = require("./fixtures");
+const spacingAudit = require("./spacing-audit"); // D106, D113: the spacing as the eye sees it
 
 test.describe("the main tabs", () => {
   test("the pages of a trading day in order, the Journal shown first; the empty strategy tabs are gone", async ({ page }) => {
@@ -255,6 +256,39 @@ test.describe("the shell: the killzone now, nothing cut (D93)", () => {
       }
     });
   }
+
+  for (const width of [1440, 1280, 1024]) {
+    test(`every page breathes at ${width}px: nothing touching, no text under 11px, nothing cut or out of its box, room in every card`, async ({ page }) => {
+      // the trader, 2026-10-11: "look on how text is broken ... again i want the full application to never have such bugs ... no
+      // spacing being applied at the bottom, no breathing space". The Review's audit (e2e/spacing-audit.js, D106) on every page.
+      // Not measured: what the chart library draws, and the Nexus table (TradingView's own small table, the trader's look).
+      await page.setViewportSize({ width, height: 800 });
+      for (const path of ["/plan", "/chart", "/journal", "/review", "/playbook", "/analytics", "/research", "/settings/data"]) {
+        await page.goto(path + "?asof=1789806660000");
+        await expect(page.locator("html")).not.toHaveClass(/booting/);
+        await page.waitForTimeout(path === "/chart" ? 1500 : 500);
+        const r = await page.evaluate(`(${spacingAudit.toString()})("body", 6, 11, ".tv-lightweight-charts, .sr, .nx-table")`);
+        expect([...r.near, ...r.small.map((x) => "small text " + x), ...r.cut.map((x) => "cut " + x), ...r.room.map((x) => "room " + x)], `${path} at ${width}px`).toEqual([]);
+      }
+    });
+  }
+
+  test("the Journal with trades and the trade panel breathe at 1280 and 1440", async ({ app, page }) => {
+    await seedTrade(app, { id: "TRADE|ALGO|open1" }, "open");
+    await seedTrade(app, { id: "TRADE|ALGO|done1", entryNote: "clean retrace after the sweep" }, "closed");
+    const audit = async (sel, label) => { const r = await page.evaluate(`(${spacingAudit.toString()})(${JSON.stringify(sel)}, 6, 11, ".tv-lightweight-charts, .sr, .nx-table")`); expect([...r.near, ...r.small.map((x) => "small text " + x), ...r.cut.map((x) => "cut " + x), ...r.room.map((x) => "room " + x)], label).toEqual([]); };
+    for (const [w, h] of [[1280, 800], [1440, 900]]) {
+      await page.setViewportSize({ width: w, height: h });
+      await openApp(page);
+      await expect(page.locator("#openTable .row-open")).toBeVisible();
+      await audit("body", `the Journal with trades at ${w}`);
+      await page.locator("#openTable .row-open").click();
+      await expect(page.locator("#drawer")).toBeVisible();
+      await page.waitForTimeout(800);
+      await audit("#drawer", `the trade panel at ${w}`);
+      await page.keyboard.press("Escape");
+    }
+  });
 
   test("a tooltip shows on hover after a moment, inside the window at the right edge, and goes on leaving", async ({ page }) => {
     await openApp(page);

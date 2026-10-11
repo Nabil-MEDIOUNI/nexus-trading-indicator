@@ -895,6 +895,31 @@ def withdraw_system_notes(lab_dir, trade_id, msg_ids, texts=(), reopen=False):
         return n
 
 
+def fix_system_notes(lab_dir, contains, fix):
+    """A flag the system's fixes closed (D111): every open note whose text holds `contains` is marked fixed, with the fix (the
+    decision and its test), so it is no longer fed to Claude as a known miss. Returns how many were closed."""
+    path = os.path.join(lab_dir, "system-notes.json")
+    if not contains or not fix:
+        return 0
+    with _lock:
+        items = _read_json(path, [])
+        items = items if isinstance(items, list) else []
+        n = 0
+        for x in items:
+            if (
+                x.get("status") == "open"
+                and contains.lower() in (x.get("text") or "").lower()
+            ):
+                x["status"], x["fixedAt"], x["fix"] = "fixed", _now(), fix
+                n += 1
+        if n:
+            tmp = path + ".tmp"
+            with open(tmp, "w", encoding="utf-8") as f:
+                json.dump(items[-500:], f, indent=1)
+            replace_file(tmp, path)
+        return n
+
+
 def add_system_notes(lab_dir, trade_id, notes, msg_id=None):
     """What the system's own reading missed or read wrong, as Claude found it on a trade (D88): the list the detection fixes are
     worked from, each kept open until a fix with a test closes it."""

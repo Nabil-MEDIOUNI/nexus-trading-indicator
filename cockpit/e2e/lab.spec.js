@@ -775,6 +775,35 @@ test.describe("the Lab", () => {
     await expect(page.locator("#labEntry .lab-entry-check").first()).toBeHidden();
   });
 
+  test("the waits and the questions breathe too: Claude filling the review with its Stop, and the confirm dialog", async ({ page, app }) => {
+    // the trader, 2026-10-11, on the talk card while Claude filled the review: "look on how text is broken ... no spacing being
+    // applied at the bottom, no breathing space" (the wait line ran out of its card, the Stop sat on 28px of empty room)
+    seed(app, 1);
+    const audit = async (sel, label) => { const r = await page.evaluate(`(${spacingAudit.toString()})(${JSON.stringify(sel)})`); expect([...r.near, ...r.small.map((x) => "small text " + x), ...r.cut.map((x) => "cut off " + x), ...r.room.map((x) => "room " + x)], label).toEqual([]); };
+    await openLab(page, "/" + encodeURIComponent(idOf(1)));
+    await talk(page);
+    await page.locator("#labAsk").fill("that is all, slow story"); await page.locator("#labSend").click(); // the story takes its time: the wait shows
+    await page.locator("#labWrap").click({ timeout: 15000 });
+    await page.keyboard.press("Escape");
+    for (const [w, h] of [[1280, 800], [1440, 900], [1100, 760]]) {
+      await page.setViewportSize({ width: w, height: h });
+      await expect(page.locator('[data-part="talk"] #labFill')).toBeVisible();
+      await audit('[data-part="talk"]', `the talk's card, done, at ${w}`);
+    }
+    await page.locator('[data-part="talk"] #labFill').click();
+    await expect(page.locator('[data-part="talk"] .lab-wait-row .lab-stop')).toBeVisible({ timeout: 5000 });
+    for (const [w, h] of [[1280, 800], [1440, 900], [1100, 760]]) {
+      await page.setViewportSize({ width: w, height: h });
+      await audit('[data-part="talk"]', `the talk's card while Claude fills the review, at ${w}`);
+    }
+    await page.locator('[data-part="talk"] .lab-stop').click();
+    // the confirm dialog
+    await page.locator("#labDelete").click();
+    await expect(page.locator("#labConfirm")).toBeVisible();
+    await audit("#labConfirm", "the confirm dialog");
+    await page.locator("#labConfirmNo").click();
+  });
+
   test("the Review breathes in every state: no two things closer than 6px, no text under 11px, nothing cut off", async ({ page, app }) => {
     // 2026-10-11, the trader: "all elements and text in review page has to have good spacing between other elements and good
     // font size, don't let buttons or text etc. be touching or almost touching ... make sure the full experience in reviewing
@@ -787,7 +816,7 @@ test.describe("the Lab", () => {
       for (let k = 0; k < n; k++) {
         await page.evaluate(([s, k]) => { const el = document.querySelector(s); if (el) el.scrollTop = k * el.clientHeight * 0.8; }, [sel, k]);
         const r = await page.evaluate(`(${spacingAudit.toString()})(${JSON.stringify(sel)})`);
-        all.push(...r.near, ...r.small.map((x) => "small text " + x), ...r.cut.map((x) => "cut off " + x));
+        all.push(...r.near, ...r.small.map((x) => "small text " + x), ...r.cut.map((x) => "cut off " + x), ...r.room.map((x) => "room " + x));
       }
       expect([...new Set(all)], `${label}: ${sel}`).toEqual([]);
     };
@@ -1740,6 +1769,17 @@ test.describe("the Lab", () => {
     expect(await result()).toEqual({ bad: [], seen: true });
     await page.waitForFunction((id) => ChartView.lab && ChartView.lab.t.id === id && ChartView.chart.state.ready && ChartView.chart.replay.on, idOf(2));
     expect(await page.evaluate(() => ({ tf: ChartView.chart.tf, moment: ChartView.chart.replay.state().moment }))).toEqual({ tf: "15m", moment: AT - 2 * 900000 });
+  });
+
+  test("the Nexus table's timeframes have the columns' font size and colour, on the Review as on the Chart", async ({ page, app }) => {
+    // the trader, 2026-10-11: "make the nexus table timeframes use the same font size as the columns and the same color"
+    seed(app, 1);
+    await finished(page, idOf(1));
+    await openLab(page, "/" + encodeURIComponent(idOf(1)));
+    await expect(page.locator("#cvTable td.tf").first()).toBeVisible({ timeout: 15000 });
+    const look = () => page.evaluate(() => { const st = (el) => { const s = getComputedStyle(el); return [s.fontSize, s.color, s.fontWeight]; }; return { th: st(document.querySelector("#cvTable th")), tf: [...document.querySelectorAll("#cvTable td.tf")].map(st) }; });
+    const r = await look();
+    for (const x of r.tf) expect(x).toEqual(r.th);
   });
 
   test("the top bar is the same on every tab, and the Chart tab fills the window like Review", async ({ page, app }) => {

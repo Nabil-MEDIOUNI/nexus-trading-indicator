@@ -2679,6 +2679,89 @@ class FrozenSnapshot(unittest.TestCase):
         )  # no drawings: the snapshot as it is
 
 
+class TalkConverges(unittest.TestCase):
+    """D112 (the trader, 2026-10-11: "talking with claude would ultimately lead to saying it has everything it needs, no i don't
+    have an endless talks"): the 4 Oct talk took 18 questions and two Finish presses. Claude is told where the talk stands and,
+    from the trader's 8th answer, to finish with its assumptions."""
+
+    def talk(self, n, done=None):
+        out = []
+        for k in range(n):
+            out.append({"from": "trader", "text": f"answer {k}"})
+            out.append(
+                {
+                    "from": "claude",
+                    "text": "q?",
+                    "open": ["the stop"],
+                    **({"done": done} if done and k == n - 1 else {}),
+                }
+            )
+        return out
+
+    def test_the_pace_says_where_the_talk_stands_and_ends_it_at_the_budget(self):
+        import lab_claude as L
+
+        self.assertEqual(L.pace_text({"dialog": self.talk(2)}, first=True), "")
+        early = L.pace_text({"dialog": self.talk(2)})
+        self.assertIn("answered 2 times", early)
+        self.assertIn("1 open: the stop", early)
+        self.assertNotIn("last answer", early)
+        self.assertIn(
+            "near its end", L.pace_text({"dialog": self.talk(L.TALK_BUDGET - 2)})
+        )
+        last = L.pace_text({"dialog": self.talk(L.TALK_BUDGET)})
+        self.assertIn("This is the last answer of this talk: no question", last)
+        self.assertIn('"Assumed:"', last)
+        self.assertNotIn(
+            "last answer",
+            L.pace_text({"dialog": self.talk(L.TALK_BUDGET, done="All there.")}),
+        )
+        self.assertIn("THE TALK CONVERGES", L.VOICE)
+        self.assertIn("never a new topic", L.VOICE)
+
+
+class DrawnGapsOnly(unittest.TestCase):
+    """D111 (the SOL review of 5 Oct): the checklist and the line of moments took the market map's gaps, any gap not closed
+    through, touched or not; the chart draws only the ones price has not come back into. With the entry read the readers take
+    its gaps (the chart's rule, engine/drawn.js); the map's raw gaps are the fallback without the history."""
+
+    MARKET = {
+        "1d": {
+            "events": [
+                {
+                    "id": "g1",
+                    "concept": "fvg",
+                    "kind": "fvg",
+                    "knownAt": 1,
+                    "drawnAt": 1,
+                    "dir": -1,
+                    "lo": 118.92,
+                    "hi": 124.61,
+                }
+            ]
+        }
+    }
+
+    def test_the_entry_reads_gaps_win_over_the_maps(self):
+        import lab_claude
+        import lab_eyes
+
+        chart = lab_claude.fresh_chart(
+            {"levels": []},
+            {"1d": {"fvg": {"inside": None, "above": None, "below": None}}},
+        )
+        self.assertEqual(chart["fvgsFrom"], "state")
+        got = lab_eyes.map_gaps(
+            self.MARKET, 10, 121.6, chart["fvgs"], chart.get("fvgsFrom") == "state"
+        )
+        self.assertEqual(
+            got, []
+        )  # the touched Daily gap of the map is not read: the chart does not draw it
+        # without the entry read the map is the fallback
+        got = lab_eyes.map_gaps(self.MARKET, 10, 121.6, [])
+        self.assertEqual([(z["bottom"], z["top"]) for z in got], [(118.92, 124.61)])
+
+
 class FreshForEveryReader(unittest.TestCase):
     """D103: the checklist, the line of moments, the facts and the entry read take the chart at the entry with the trade's own
     position and the fresh FVG, liquidity and S/R lists (server.trade_chart), never the snapshot kept at Go as it is."""

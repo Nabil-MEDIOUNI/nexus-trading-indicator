@@ -95,5 +95,37 @@ class Wrapped(unittest.TestCase):
         self.assertNotIn("wrapped", got[1])
 
 
+class FixedFlags(base.ServerCase):
+    def test_a_fixed_flag_is_no_longer_open(self):
+        os.makedirs(server.LAB_DIR, exist_ok=True)
+        p = os.path.join(server.LAB_DIR, "system-notes.json")
+        if os.path.exists(p):
+            os.remove(p)
+        server.lab_store.add_system_notes(
+            server.LAB_DIR,
+            "t1",
+            [
+                {
+                    "t": 1,
+                    "clock": "09:30",
+                    "text": "The entry read counts a bearish Daily FVG as overhead",
+                },
+                {"t": 2, "clock": "09:31", "text": "Another miss"},
+            ],
+        )
+        self.assertEqual(
+            server.lab_store.fix_system_notes(
+                server.LAB_DIR, "daily fvg", "D111, tests/drawn.test.js"
+            ),
+            1,
+        )
+        self.assertEqual(
+            [x["text"] for x in server.lab_store.system_notes(server.LAB_DIR)],
+            ["Another miss"],
+        )
+        fixed = server.lab_store.system_notes(server.LAB_DIR, "fixed")
+        self.assertEqual(fixed[0]["fix"], "D111, tests/drawn.test.js")
+
+
 if __name__ == "__main__":
     unittest.main()

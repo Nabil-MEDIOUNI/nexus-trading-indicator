@@ -421,7 +421,9 @@ def checklist(trade, chart, m1, by_tf=None, market=None, others=None):
         allowed = {E.SNAP_TF[k] for k in TFS[TFS.index(tf) :]} if tf in TFS else set()
         gaps = [
             z
-            for z in E.map_gaps(market, at, e, chart.get("fvgs"))
+            for z in E.map_gaps(
+                market, at, e, chart.get("fvgs"), chart.get("fvgsFrom") == "state"
+            )
             if z.get("dir") == side
             and z["bottom"] <= e <= z["top"]
             and (z.get("name") or "").strip("FVG ()") in allowed

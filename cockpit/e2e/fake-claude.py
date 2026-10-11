@@ -38,6 +38,12 @@ if "Suggest three different one-line reasons" in prompt:  # whys (/api/lab/trade
     print("2. With the 4H and 1H")
     print("3. Stop beyond the leg")
     sys.exit(0)
+if (
+    "WRITE WHAT HAPPENED" in prompt and "slow story" in prompt
+):  # a story that takes its time, for the waits' test
+    import time
+
+    time.sleep(30)
 if "WRITE WHAT HAPPENED" in prompt:  # the story of a trade (/api/lab/trades/story)
     print("STORY: 05:00 | The Asia low was taken and price turned up")
     print("STORY: 05:30 | The rules bought after the 15m turned")

@@ -1745,7 +1745,7 @@ button.lab-step-check:hover { text-decoration: underline; }
 @media (prefers-reduced-motion: reduce) { .lab-fold svg { transition: none; } }
 .lab-open { margin: 8px 0; padding: 6px 10px; border-radius: 6px; background: var(--bg); font-size: var(--text-xs); color: var(--ink2); line-height: 1.45; }
 .lab-done { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 12px; margin: 8px 0; padding: 10px 12px; border-radius: 8px; background: rgba(23, 107, 61, 0.08); }
-.lab-done p { margin: 0; flex: 1 1 200px; font-size: var(--text-sm); line-height: 1.45; }
+.lab-done > p { margin: 0; flex: 1 1 200px; font-size: var(--text-sm); line-height: 1.45; }
 .lab-settled { margin-top: 14px; padding: 12px; border-radius: 8px; background: var(--bg); }
 .lab-settled h5 { margin: 0 0 2px; font-size: var(--text-sm); font-weight: 600; }
 .lab-settled > .k { margin: 0 0 8px; }
@@ -2146,7 +2146,7 @@ body.lab-resizing { cursor: col-resize; user-select: none; }
 .lab-path button { padding: 4px 6px; }
 .lab-nums { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 0 8px; margin: 0 -20px; padding: 8px 20px 12px; border-bottom: 1px solid var(--line); border-radius: 0; background: none; }
 .lab-nums > div { display: grid; gap: 5px; min-width: 0; align-content: start; }
-.lab-nums .k { font-size: 10px; font-weight: 600; letter-spacing: 0.04em; text-transform: uppercase; color: var(--ink3); line-height: 1; white-space: nowrap; }
+.lab-nums .k { font-size: 11px; font-weight: 600; letter-spacing: 0.04em; text-transform: uppercase; color: var(--ink3); line-height: 1; white-space: nowrap; }
 .lab-nums b { font-size: 15px; font-weight: 600; font-variant-numeric: tabular-nums; line-height: 1.1; }
 .lab-outcome { margin-top: 14px; align-items: center; gap: 8px; }
 .lab-detail .lab-sec { margin: 20px 0px 0; padding: 18px 20px 0; border-top: 1px solid var(--line); }
@@ -2156,7 +2156,7 @@ body.lab-resizing { cursor: col-resize; user-select: none; }
 .lab-detail .lab-foot { margin-top: 28px; }
 @media (max-width: 480px) { .lab-nums { grid-template-columns: repeat(2, minmax(0, 1fr)); row-gap: 12px; } }
 .lab-detail .lab-done { flex-direction: column; align-items: flex-start; gap: 10px; padding: 12px 14px; }
-.lab-detail .lab-done p { flex: none; font-size: 13.5px; } /* flex none: in a column its 200px basis became height */
+.lab-detail .lab-done > p { flex: none; font-size: 13.5px; } /* flex none: in a column its 200px basis became height */
 .lab-detail .lab-talk-in { margin-top: 10px; }
 /* a 340px panel (a window up to 1300px): the strip's words a touch smaller and closer, so a fresh trade's five states (not yet) still share one row */
 @media (max-width: 1300px) { .lab-path { padding: 8px 12px; } .lab-path button { padding: 4px 4px; column-gap: 4px; } .lab-path .nm { font-size: 11px; letter-spacing: 0.02em; } .lab-path .st { font-size: 11px; } .lab-path .n { width: 6px; height: 6px; } }
@@ -2169,7 +2169,7 @@ body.lab-resizing { cursor: col-resize; user-select: none; }
 .mk-strip .sym-pick { margin-right: 6px; }
 .mk-stats { display: flex; flex-wrap: wrap; gap: 6px 24px; margin: 0; }
 .mk-stats > div { display: grid; gap: 4px; min-width: 7ch; }
-.mk-stats dt { font-size: 10px; font-weight: 600; letter-spacing: 0.04em; text-transform: uppercase; color: var(--ink3); line-height: 1; white-space: nowrap; }
+.mk-stats dt { font-size: 11px; font-weight: 600; letter-spacing: 0.04em; text-transform: uppercase; color: var(--ink3); line-height: 1; white-space: nowrap; }
 .mk-stats dd { margin: 0; min-height: 15px; font-size: 14px; font-weight: 600; font-variant-numeric: tabular-nums; line-height: 1.1; white-space: nowrap; }
 .mk-stats dd.up { color: var(--pos); } .mk-stats dd.down { color: var(--neg); }
 body.lab-mode .mk-strip, html.lab-on .mk-strip { display: none; }
@@ -2191,7 +2191,7 @@ html[data-tab="chart"] .wl-head { height: 52px; } /* its line meets the strip's 
 .kz { border: 0; border-left: 1px solid var(--line); border-radius: 0; padding: 12px 16px 12px; row-gap: 3px; }
 .kz:first-child { border-left: 0; }
 .kz.active { border-color: var(--line); }
-.kz h3 { font-size: 10px; font-weight: 600; letter-spacing: 0.04em; text-transform: uppercase; color: var(--ink3); line-height: 1.2; }
+.kz h3 { font-size: 11px; font-weight: 600; letter-spacing: 0.04em; text-transform: uppercase; color: var(--ink3); line-height: 1.2; margin-bottom: 4px; } /* 11px and room under it (D113) */
 .kz .t { font: 600 14px/1.2 var(--font); font-variant-numeric: tabular-nums; color: var(--ink); }
 .kz .s { font-size: 12.5px; }
 .kz .bar { margin-top: 10px; }
@@ -2349,3 +2349,23 @@ html[data-tab="chart"] .wl-head { height: 52px; } /* its line meets the strip's 
 .lab-ready > .lab-holds { flex: 1 0 100%; order: 3; font-size: var(--text-sm); color: var(--ink2); }
 .lab-ready > .lab-holds > summary { cursor: pointer; font-size: var(--text-xs); color: var(--ink3); width: max-content; }
 .lab-ready > .lab-holds > p { margin: 6px 0 0; line-height: 1.45; }
+
+/* the Nexus table's timeframes as its columns (the trader, 2026-10-11): the Review's .lab .tf (the trade list's timeframe tag)
+   must not reach into the table */
+.nx-table td.tf, .lab .nx-table td.tf { font-size: inherit; color: #fff; font-weight: 400; }
+
+/* breathing inside a card (2026-10-11, the trader: "look on how text is broken ... no spacing being applied at the bottom, no
+   breathing space"): a row of buttons keeps its 16px below where content follows it, never as the last thing inside a card (the
+   card's own padding is its room); in a card laid out as a column the row is as wide as the card, so a wait line wraps in it */
+:is(.lab-done, .lab-ready, .lab-settled, .lab-talk-card, .lab-draft, .lab-redo-bar, .lab-propose) > .lab-btns:last-child { padding-bottom: 0; }
+.lab-done > .lab-btns { align-self: stretch; }
+.lab-btns > .lab-wait-row { flex: 1 1 100%; min-width: 0; }
+.lab-wait-row > .lab-wait { min-width: 0; overflow-wrap: anywhere; }
+
+/* Analytics' list of what comes next: its lines apart (D113) */
+.rp-next li + li { margin-top: 6px; }
+
+/* the trade panel breathes (D113): its icon buttons apart, the status line clear of its heading */
+.d-toolbar { display: flex; gap: 6px; }
+#chartFit + #chartReset { margin-left: 6px; }
+.d-status .sb { margin-top: 6px; }

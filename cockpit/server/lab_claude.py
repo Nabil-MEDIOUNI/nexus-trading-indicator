@@ -513,7 +513,8 @@ def fresh_chart(chart, state):
                 sr.append(
                     {"name": f"S/R ({nm})", "top": c["top"], "bottom": c["bottom"]}
                 )
-    return dict(chart, fvgs=fvgs, liquidityLevels=liq, srChannels=sr)
+    # fvgsFrom: the gaps are the entry read's, by the chart's rule (D111): the readers take them, never the map's raw ones
+    return dict(chart, fvgs=fvgs, liquidityLevels=liq, srChannels=sr, fvgsFrom="state")
 
 
 def with_moves(talk, trade):
@@ -1466,6 +1467,13 @@ SYSTEM: <Berlin HH:MM> | <what the system read wrong or missed at that minute, o
 - When the trader tells you to finish the talk, finish it in this answer: no question. For each point still open, write your
   best assumption from this chart and this conversation as a SETTLED line that begins with "Assumed:", so the trader can
   correct it in the script; then DONE, and no OPEN line.
+- THE TALK CONVERGES (D112; the trader, 2026-10-11: "talking with claude would ultimately lead to saying it has everything it
+  needs, no i don't have an endless talks, but conversation has to be meaningful and complete so it has all facts"). Every
+  answer moves the nine forward: take what the trader said into your list, then ask about the open point that matters most for
+  the script, one question per answer. OPEN holds only the nine things, never a new topic: a detail of a point already settled
+  is a SETTLED line, never an open point, and the OPEN list never grows unless the trader changed an answer. Read every point
+  you can from the chart, the checklist and the facts first and ask only what they cannot say. Aim to be done within about six
+  answers of the trader; THE PACE OF THIS TALK (at the end) says where the talk stands.
 - When none of the nine is open, stop asking. Say in one sentence that you have what the script needs and what to do next
   (take the settled lines into the script, grade the trade). No question then, and no REPLY line.
 - Your DONE only proposes the end: the trader wraps the talk up. When the trader writes on after your DONE, the talk goes on:
@@ -1672,6 +1680,7 @@ against, or what they saw that the facts do not hold."""
         if first
         else "Answer what the trader just said or asked."
     )
+    pace = pace_text(trade, first)
     return f"""You are the trading partner of a day trader in the Nexus Cockpit's Review. Together you go through trades one at a
 time to find what makes an A+ or A setup, and you learn how this trader sees the chart so the two of you share one language.
 Take your time: read everything below before you answer.
@@ -1689,7 +1698,39 @@ HOW THE RULES' SETUPS ARE FOUND (for a setup the rules found; the trader's own t
 
 {VOICE}
 
-{start}"""
+{pace}{start}"""
+
+
+TALK_BUDGET = 8  # D112: from the trader's 8th answer on, Claude finishes the talk with its assumptions (the trader wraps it up)
+
+
+def pace_text(trade, first=False):
+    """Where the talk stands (D112): how many answers the trader gave, what Claude's last list still had open, and from the
+    budget on the order to finish in this answer, every open point as an assumption the trader can correct in the script."""
+    if first:
+        return ""
+    talk = (trade or {}).get("dialog") or []
+    answers = sum(1 for m in talk if m.get("from") == "trader")
+    last = next((m for m in reversed(talk) if m.get("from") == "claude"), None)
+    open_ = [x for x in ((last or {}).get("open") or []) if isinstance(x, str)]
+    said = f"{len(open_)} open: {'; '.join(open_)}" if open_ else "nothing open"
+    head = f"THE PACE OF THIS TALK: the trader has answered {answers} time{'s' if answers != 1 else ''}. Your last list had {said}.\n"
+    if last and last.get("done"):
+        return (
+            head
+            + "You said you have what the script needs: answer what the trader said, and say DONE again when nothing is open.\n\n"
+        )
+    if answers >= TALK_BUDGET:
+        return head + (
+            "This is the last answer of this talk: no question. Take what the trader just said, write each point still open as a "
+            'SETTLED line that begins with "Assumed:", from this chart and this conversation, then DONE, and no OPEN line.\n\n'
+        )
+    if answers >= TALK_BUDGET - 2:
+        return (
+            head
+            + "The talk is near its end: ask only what the script cannot do without, the one question that settles the most.\n\n"
+        )
+    return head + "\n"
 
 
 def _price(x):

@@ -629,7 +629,7 @@ const DrawTools = (function () {
     // every handle of the drawing can be grabbed. After a move of the drawing it finds its place again.
     function placeMenu() {
       const m = ui.menu;
-      m.style.left = ""; m.style.transform = "";
+      m.style.left = ""; m.style.transform = ""; m.style.top = "";
       if (!selected || m.hidden) return;
       const sp = paneOf(selected), down = topOf(sp), lift = (q) => ({ x: q.x, y: q.y == null ? null : q.y + down, i: q.i });
       const H = inPane(sp, () => handlesOf(selected)).map(lift).filter((q) => q.x != null && q.y != null);
@@ -639,7 +639,11 @@ const DrawTools = (function () {
       const x1 = host.left + Math.min(...P.map((q) => q.x)) - 12, x2 = host.left + Math.max(...P.map((q) => q.x)) + 12, y1 = host.top + Math.min(...P.map((q) => q.y)) - 12, y2 = host.top + Math.max(...P.map((q) => q.y)) + 12;
       if (x2 < box.left || x1 > box.right || y2 < box.top || y1 > box.bottom) return; // not under it
       const left = x1 - box.width >= host.left + 4 ? x1 - box.width : x2 + box.width <= host.right - 4 ? x2 : null;
-      if (left == null) return; // the drawing spans the chart: the bar stays where it is
+      if (left == null) { // too wide for either side (2026-10-11: the bar lay on a review position's target handle): below it, else above it
+        const top = y2 + box.height <= host.bottom - 4 ? y2 : y1 - box.height >= host.top + 4 ? y1 - box.height : null;
+        if (top != null) m.style.top = Math.round(top - wrap.top) + "px";
+        return;
+      }
       m.style.transform = "none"; m.style.left = Math.round(left - wrap.left) + "px";
     }
     ui.menu.addEventListener("input", (e) => { // the swatch follows the color as it is picked

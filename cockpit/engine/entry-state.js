@@ -4,9 +4,9 @@
 // Liquidity Swings, S/R channels; all parity-tested against TradingView) and states what each says at that moment.
 // Pure: no I/O. The tool cockpit/tools/entry-state.js feeds it from the history.
 (function (root, factory) {
-  if (typeof module === "object" && module.exports) module.exports = factory(require("./market.js"), require("./nexus-overlay.js"), require("./fvg.js"), require("./liquidity-swings.js"), require("./sr-channels.js"), require("./rsi-divergence.js"));
-  else root.NexusEntryState = factory(root.NexusMarket, root.NexusOverlay, root.NexusFvg, root.NexusLiquiditySwings, root.NexusSrChannels, root.NexusRsiDivergence);
-})(typeof self !== "undefined" ? self : this, function (M, O, F, L, SR, DV) {
+  if (typeof module === "object" && module.exports) module.exports = factory(require("./market.js"), require("./nexus-overlay.js"), require("./drawn.js"), require("./rsi-divergence.js"));
+  else root.NexusEntryState = factory(root.NexusMarket, root.NexusOverlay, root.NexusDrawn, root.NexusRsiDivergence);
+})(typeof self !== "undefined" ? self : this, function (M, O, D, DV) {
   const MIN = 60000;
   const TFS = [["1m", 1], ["5m", 5], ["15m", 15], ["1h", 60], ["4h", 240], ["1d", 1440], ["1w", 10080]];
   const r6 = (x) => (x == null || !Number.isFinite(x) ? null : Number(x.toPrecision(8)));
@@ -27,17 +27,18 @@
     const em = M.emaChannelSeries(bars, st.emaSlow, st.emaFast)[n - 1];
     const rsi = M.rsiSeries(bars, 14), divs = DV.divergences(bars, rsi, ms).filter((d) => d.knownAt <= at);
     const dv = divs[divs.length - 1];
-    // the trader's FVG: the nearest gap still open on each side (complete by the moment, not closed through), and whether price came back into it
-    const gaps = F.fvgs(bars, ms, { now: at }).filter((z) => !z.forming && z.knownAt <= at && z.closedThroughAt === null);
+    // the trader's FVG as this timeframe's chart draws it (D111, engine/drawn.js): complete by the moment, not closed through, not
+    // come back into, tall enough, the nearest per direction; nothing the chart does not draw
+    const gaps = D.fvgShown(bars, ms, { now: at, price: close }).filter((z) => !z.forming && z.knownAt <= at);
     const near = (list, above) => list.filter((z) => (above ? z.lo > close : z.hi < close)).sort((a, b) => (above ? a.lo - b.lo : b.hi - a.hi))[0] || null;
     const inside = gaps.filter((z) => z.lo <= close && close <= z.hi).sort((a, b) => b.knownAt - a.knownAt)[0] || null;
     const gap = (z) => (z ? { dir: z.dir > 0 ? "bullish" : "bearish", lo: r6(z.lo), hi: r6(z.hi), from: z.t1, known: z.knownAt, touched: z.firstTouchAt !== null } : null);
     // Liquidity Swings: the levels still live (not traded through), the nearest above and below
-    const ls = L.liquiditySwings(bars).levels.filter((x) => x.live);
+    const ls = D.liquidityShown(bars).filter((x) => x.live);
     const lv = (above) => ls.filter((x) => (above ? x.y > close : x.y < close)).sort((a, b) => (above ? a.y - b.y : b.y - a.y))[0] || null;
     const level = (x) => (x ? { price: r6(x.y), since: x.t1 } : null);
     // S/R channels (the last 290 candles, as the indicator): the one price stands in, the nearest above and below
-    const ch = SR.srChannels(bars.slice(-600));
+    const ch = D.srShown(bars.slice(-600));
     const chIn = ch.find((c) => c.bottom <= close && close <= c.top) || null;
     const chUp = ch.filter((c) => c.bottom > close).sort((a, b) => a.bottom - b.bottom)[0] || null;
     const chDn = ch.filter((c) => c.top < close).sort((a, b) => b.top - a.top)[0] || null;
