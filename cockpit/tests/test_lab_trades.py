@@ -2475,3 +2475,48 @@ class Family(unittest.TestCase):
             "no name yet", rows[3]
         )  # the same side, coin and timeframe, newer than the next
         self.assertIn('"London FVG"', rows[4])
+
+
+class KeptElsewhere(unittest.TestCase):
+    """D102 (2026-10-11): a line kept with Remember this on one trade reached every later trade's prompt as "the trader taught
+    you these; they hold for every trade", with no word of the trade it came from. It says its trade now, and Claude is told
+    it was not said in this review."""
+
+    def test_a_kept_line_says_the_trade_it_came_from(self):
+        import lab_claude
+
+        sol = {
+            "id": "mine|1",
+            "coin": "SOL",
+            "side": -1,
+            "tf": "5m",
+            "entryTime": 1791099300000,
+            "name": "Asia High Touch",
+        }
+        new = {
+            "id": "mine|2",
+            "coin": "SOL",
+            "side": -1,
+            "tf": "5m",
+            "entryTime": 1791186900000,
+            "name": "",
+        }
+        ground = [
+            {
+                "id": "g1",
+                "text": "A touch to the tick counts as a sweep",
+                "setup": "",
+                "trade": "mine|1",
+            },
+            {"id": "g2", "text": "Mine here", "setup": "", "trade": "mine|2"},
+            {"id": "g3", "text": "No source", "setup": "", "trade": ""},
+        ]
+        text = lab_claude._agreed(new, ground, [sol, new])
+        self.assertIn("WHAT YOU AGREED ON OTHER TRADES", text)
+        self.assertIn(
+            '- A touch to the tick counts as a sweep (kept on the SOL sell of Sun 4 Oct 09:35, "Asia High Touch")',
+            text,
+        )
+        self.assertIn("- Mine here (kept in this review)", text)
+        self.assertIn("- No source", text)
+        self.assertIn("never as something the trader said in", text)

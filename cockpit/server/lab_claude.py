@@ -744,7 +744,7 @@ def picture_text(
         )
         or "(none yet)"
     )
-    return f"""{_agreed(trade, ground)}
+    return f"""{_agreed(trade, ground, others)}
 
 THE TRADE
 {dump(_head(trade))}
@@ -1235,14 +1235,33 @@ And if short labels for THIS TRADE fit (what was right or wrong about it, never 
 Quick answers: <label>; <label>"""
 
 
-def _agreed(trade, ground):
-    """What the trader and Claude agreed, for the prompt: the sentences that hold for every trade, and the rules of this
-    trade's setup (by its name)."""
+def _agreed(trade, ground, others=None):
+    """What the trader and Claude agreed, for the prompt: the sentences kept with Remember this, each with the trade it was
+    kept on (D102), and the rules of this trade's setup (by its name)."""
+    import lab_eyes
+
     ground = ground or []
     name = (trade.get("name") or "").strip()
-    general = [g["text"] for g in ground if not (g.get("setup") or "").strip()][-40:]
+    by = {t["id"]: t for t in others or [] if t.get("id")}
+
+    def src(g):
+        if not g.get("trade"):
+            return ""
+        if g["trade"] == trade.get("id"):
+            return " (kept in this review)"
+        o = by.get(g["trade"])
+        if not o:
+            return " (kept on a trade since deleted)"
+        nm = (o.get("name") or "").strip()
+        return f" (kept on the {o['coin']} {'buy' if o.get('side') == 1 else 'sell'} of {lab_eyes.berlin(o['entryTime'])}{f', "{nm}"' if nm else ''})"
+
+    general = [
+        g["text"] + src(g) for g in ground if not (g.get("setup") or "").strip()
+    ][-40:]
     lines = lambda xs: "\n".join("- " + x for x in xs) or "(nothing yet)"  # noqa: E731
-    return f"""WHAT YOU TWO AGREED (the trader taught you these; they hold for every trade)
+    return f"""WHAT YOU AGREED ON OTHER TRADES (the trader kept these with Remember this, each in the review it says; they hold for
+every trade unless they name a setup's own steps. Use them as what was agreed there, never as something the trader said in
+this review; a line that fits only its own setup does not bind this trade)
 {lines(general)}
 
 {script_text(name, ground)}"""

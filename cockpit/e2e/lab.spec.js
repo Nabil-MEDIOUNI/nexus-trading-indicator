@@ -679,6 +679,34 @@ test.describe("the Lab", () => {
     await expect(page.locator("#labEntry .lab-entry-check").first()).toBeHidden();
   });
 
+  test("before the talk the page shows the talk only, and what was kept on another trade says where it came from", async ({ page, app }) => {
+    // 2026-10-11, the trader on a new SOL trade: "What you two agreed 3 ... i didn't agree to that, i don't know from it came
+    // from we didn't even talk yet. Checklist 9 of 12 and i didn't even talk yet". The three lines were kept with Remember
+    // this in the talk of another trade, unnamed then, so they were stored for every trade and shown with no source; the path
+    // at the top still read the checklist while its section waited for the talk.
+    seed(app, 2);
+    fs.writeFileSync(path.join(app.dir, "lab", "common-ground.json"), JSON.stringify([{ id: "g1", text: "A touch of a session high or low to the tick counts as a sweep", setup: "", trade: idOf(2), at: AT, kind: "step", must: true, on: "" }]));
+    await openLab(page, "/" + encodeURIComponent(idOf(1)));
+    await expect(page.locator('[data-part="talk"]')).toBeVisible();
+    // the path: only the talk can be walked to; the rest says it comes after the talk and gives away nothing of it
+    await expect(page.locator('.lab-path [data-go="talk"]')).toBeEnabled();
+    for (const part of ["story", "checklist", "verdict", "script"]) {
+      await expect(page.locator(`.lab-path [data-go="${part}"]`)).toBeDisabled();
+      await expect(page.locator(`.lab-path [data-go="${part}"] .st`)).toHaveText("after the talk");
+    }
+    // the kept line says it was agreed on another trade, and which
+    await talk(page);
+    await expect(page.locator(".lab-ground summary")).toHaveText(/^Agreed on your other trades/);
+    await page.locator(".lab-ground summary").click();
+    await expect(page.locator(".lab-ground li .src")).toHaveText(/^From your ALGO (buy|sell) of /);
+    await page.keyboard.press("Escape");
+    // the talk done: the path opens up
+    await finished(page, idOf(1));
+    await openLab(page, "/" + encodeURIComponent(idOf(1)));
+    await expect(page.locator('.lab-path [data-go="checklist"]')).toBeEnabled();
+    await expect(page.locator('.lab-path [data-go="checklist"] .st')).not.toHaveText("after the talk");
+  });
+
   test("the review is a story: what happened as moments that move the chart, the talk with Claude, and the verdict last", async ({ page, app }) => {
     // 2026-10-05: "the review has to have a story ... we answer why A/A+ and give a name before even doing the review with
     // claude makes no sense and the quick actions are not relevant most of the time like how can i say what went wrong in a
@@ -708,7 +736,7 @@ test.describe("the Lab", () => {
     await page.waitForTimeout(800);
     expect(((await trades(page)).find((t) => t.id === idOf(1)).story || []).length).toBe(0); // nothing was asked of Claude on opening
     await expect(page.locator(".lab-path button .nm")).toHaveText(["Talk", "Story", "Checklist", "Verdict", "Script"]); // the talk first (D100)
-    await expect(page.locator('.lab-path [data-go="story"] .st')).toHaveText("not yet");
+    await expect(page.locator('.lab-path [data-go="story"] .st')).toHaveText("after the talk"); // D102: nothing of it before the talk
     // the talk can start with Claude: one click, no words needed first
     await talk(page);
     await page.locator("#labStart").click();
@@ -720,6 +748,14 @@ test.describe("the Lab", () => {
     await page.locator("#labAsk").fill("that is all, flag it");
     await page.locator("#labSend").click();
     await expect(page.locator(".lab-done")).toBeVisible({ timeout: 15000 });
+    // the flag stands in Claude's message, where the trader reads it (D102)
+    await expect(page.locator(".lab-msg.claude .lab-flags li").last()).toContainText("The checklist read the 5m swing");
+    // nothing is asked of Claude by itself (D102: "the system should not do anything yet without me knowing about it"): no
+    // story, no verdict, until the trader fills the review from the talk
+    await page.waitForTimeout(1500);
+    let saved = (await trades(page)).find((t) => t.id === idOf(1));
+    expect([(saved.story || []).length, !!saved.proposal]).toEqual([0, false]);
+    await page.locator("#labFill").click();
     await page.keyboard.press("Escape");
     await expect(page.locator("#labStory .lab-told .what")).toHaveText(["The Asia low was taken and price turned up", "The rules bought after the 15m turned"], { timeout: 20000 });
     // the talk is done: the rest of the review shows, and what the talk found the system missed stands under the checklist
@@ -748,6 +784,8 @@ test.describe("the Lab", () => {
     // the name Claude proposed with the verdict: one click names the setup, and Claude drafts its script
     await page.locator('[data-use-name="London Asia low sweep"]').click();
     await expect.poll(async () => (await trades(page)).find((t) => t.id === idOf(1)).name).toBe("London Asia low sweep");
+    await expect(page.locator(".lab-draft")).toHaveCount(0); // D102: a name picked asks Claude nothing by itself
+    await page.locator("#labDraft").click();
     await expect(page.locator(".lab-draft")).toContainText("The level is taken in the killzone", { timeout: 20000 });
     // a line seen otherwise: Discuss opens the talk with that line quoted
     await page.locator("#labStory .lab-told-row").first().hover();
@@ -755,11 +793,13 @@ test.describe("the Lab", () => {
     await expect(page.locator("#labTalk")).toBeVisible();
     await expect(page.locator("#labAsk")).toHaveValue('About 05:00 ("The Asia low was taken and price turned up"): ');
     await expect(page.locator("#labAsk")).toBeFocused();
-    // the talk goes on and is done again: the story is written again, after the whole talk
+    // the talk goes on: the story says it is out of date and is written again at the trader's word, after the whole talk (D102)
     await page.locator("#labAsk").pressSequentially("it was the London low");
     await page.locator("#labSend").click();
     await expect(page.locator(".lab-msg.claude:not(.thinking)")).toHaveCount(3, { timeout: 15000 });
     await page.keyboard.press("Escape");
+    await expect(page.locator("#labStory .lab-told-foot .k")).toHaveText("The talk went on after Claude wrote this.");
+    await page.locator("#labStoryAsk").click();
     await expect.poll(async () => { const t = (await trades(page)).find((x) => x.id === idOf(1)); return t.storyTalk === t.dialog.length; }, { timeout: 20000 }).toBe(true);
     await expect(page.locator("#labStory .lab-told-foot .k")).toHaveText("Told by Claude after your talk. See a line otherwise? Discuss it.");
     // a message with no answer yet after the story: it says it is out of date, and can be written again
@@ -878,7 +918,9 @@ test.describe("the Lab", () => {
     await expect(page.locator(".lab-msg.claude:not(.thinking)")).toHaveCount(2, { timeout: 15000 });
     await expect(page.locator(".lab-done")).toContainText("I have what the script needs.");
     await expect(page.locator(".lab-open")).toHaveCount(0);
-    await page.locator(".lab-done button").click();
+    // D102: the trader fills the review from the talk; then the script is one click away
+    await page.locator("#labFill").click();
+    await page.locator("#labToScript").click({ timeout: 20000 });
     await expect.poll(() => page.evaluate(() => { const s = document.querySelector("#labScript").getBoundingClientRect(), d = document.querySelector("#labDetail").getBoundingClientRect(); return s.top >= d.top - 2 && s.top < d.bottom; })).toBe(true); // the script is in view
   });
 
