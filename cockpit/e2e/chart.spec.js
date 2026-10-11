@@ -523,6 +523,29 @@ test.describe("the drawing tools", () => {
     expect(await page.evaluate(() => ChartView.tools.list.length)).toBe(0); // nothing drawn yet
   });
 
+  test("the price axis stays on top: a position drawn under it never takes the pointer, the axis still scales the chart", async ({ page }) => {
+    // the trader, 2026-10-11: "the axe that enable me to adjust the height of the chart, has to be top layer, if a position is
+    // drawn behind it now, the cursor thinks i'm hovering over the position and i can't adjust the height of the chart"
+    await openChart(page);
+    const b = await bar(page, -3), p = await at(page, b.time, b.close);
+    await page.locator('#dtBar [data-tool="long"]').click();
+    await page.mouse.click(p.x, p.y); // 25 candles long from three before the last: it reaches under the price axis
+    await page.waitForFunction(() => ChartView.tools.list.length === 1);
+    const before = await page.evaluate(() => JSON.stringify(ChartView.tools.list[0].points));
+    const axis = await page.evaluate(() => {
+      const c = ChartView.chart, d = ChartView.tools.list[0], r = document.getElementById("cvChart").getBoundingClientRect();
+      const y = c.series.priceToCoordinate((d.points[0].p + d.points[2].p) / 2); // inside the profit zone
+      return { x: r.left + c.chart.timeScale().width() + 20, y: r.top + y, ref: d.points[2].p };
+    });
+    const yOf = (v) => page.evaluate((v) => ChartView.chart.series.priceToCoordinate(v), v);
+    const y0 = await yOf(axis.ref);
+    await page.mouse.move(axis.x, axis.y);
+    expect(await page.evaluate(() => document.getElementById("cvChart").style.cursor)).not.toMatch(/move|pointer|resize/);
+    await page.mouse.down(); await page.mouse.move(axis.x, axis.y + 80, { steps: 8 }); await page.mouse.up();
+    expect(Math.abs((await yOf(axis.ref)) - y0)).toBeGreaterThan(5); // the chart's height scale moved
+    expect(await page.evaluate(() => JSON.stringify(ChartView.tools.list[0].points))).toBe(before); // the position did not
+  });
+
   test("a long position is one click with entry, stop and target, and Delete and undo work", async ({ page }) => {
     await openChart(page);
     const b = await bar(page, -30), p = await at(page, b.time, b.close);

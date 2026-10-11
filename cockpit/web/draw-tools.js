@@ -326,7 +326,11 @@ const DrawTools = (function () {
 
     // ---- hit testing
     const distSeg = (p, a, b) => { const dx = b.x - a.x, dy = b.y - a.y, L = dx * dx + dy * dy, u = L ? Math.max(0, Math.min(1, ((p.x - a.x) * dx + (p.y - a.y) * dy) / L)) : 0; return Math.hypot(p.x - a.x - u * dx, p.y - a.y - u * dy); };
+    // the axes are the chart's, on top of every drawing (the trader, 2026-10-11: "the axe that enable me to adjust the height of
+    // the chart, has to be top layer"): over the price scale or the time scale nothing is hit, so the axis drags as always
+    const onAxis = (at) => { try { const ts = chart.timeScale(), h = chart.chartElement().getBoundingClientRect().height; return at.x >= ts.width() || at.y >= h - ts.height(); } catch (e) { return false; } };
     function hit(at) {
+      if (onAxis(at)) return null;
       const where = paneAt(at);
       return inPane(where, () => hitIn(into(at, where), where));
     }
@@ -456,6 +460,7 @@ const DrawTools = (function () {
       { const f = document.activeElement; if (f && f !== document.body && /^(INPUT|TEXTAREA|SELECT)$/.test(f.tagName) && !el.contains(f)) f.blur(); }
       const at = local(e), pane = draft ? paneOf(draft) : paneAt(at), p = into(at, pane);
       if (tool !== "cursor") {
+        if (!draft && onAxis(at)) return; // the axis is the chart's: a new drawing starts on the candles only
         if (pane === "rsi" && (tool === "long" || tool === "short")) return; // a position is a thing of prices
         const pt = inPane(pane, () => pointAt(p.x, p.y, true)); if (!pt) return;
         e.preventDefault(); e.stopPropagation();
