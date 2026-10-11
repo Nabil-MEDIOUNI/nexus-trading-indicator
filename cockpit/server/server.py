@@ -837,10 +837,53 @@ def code_version():
     }
 
 
+ENTRY_STATE = os.path.join(COCKPIT_DIR, "tools", "entry-state.js")
+
+
+def entry_state(trade):
+    """Every indicator on every timeframe at the trade's entry (D103), from the history through cockpit/tools/entry-state.js;
+    kept beside the trade's picture, read again when the entry moves. None without a history (a test server)."""
+    if not has_history():
+        return None
+    # the version first: a state kept by an older engine is worked out again (v2: a break names its candle's open)
+    key = f"v2|{trade['coin']}|{int(trade['entryTime'])}|{float(trade['entry']):.10g}"
+    path = os.path.join(
+        EYES_DIR,
+        "state-" + re.sub(r"[^A-Za-z0-9]+", "_", str(trade["id"]))[:80] + ".json",
+    )
+    got = read_json_file(path, None)
+    if isinstance(got, dict) and got.get("key") == key:
+        return got.get("state")
+    try:
+        r = subprocess.run(
+            [
+                "node",
+                "--no-warnings",
+                ENTRY_STATE,
+                trade["coin"],
+                str(int(trade["entryTime"])),
+                str(trade["entry"]),
+            ],
+            capture_output=True,
+            text=True,
+            timeout=60,
+        )
+        state = json.loads(r.stdout) if r.returncode == 0 and r.stdout.strip() else None
+    except (OSError, subprocess.SubprocessError, ValueError) as e:
+        log.warning("no entry state for %s: %s", trade.get("id"), e)
+        return None
+    if state:
+        os.makedirs(EYES_DIR, exist_ok=True)
+        with open(path, "w", encoding="utf-8") as f:
+            json.dump({"key": key, "state": state}, f)
+    return state
+
+
 def claude_picture(trade):
     """What every question to Claude about a trade is given (D72): the candles around it, the line of moments, what the two
-    agreed with the setups' scripts, and the trader's other trades."""
+    agreed with the setups' scripts, the trader's other trades, and every indicator on every timeframe at the entry (D103)."""
     return {
+        "state": entry_state(trade),
         "around": trade_surroundings(trade),
         "line": trade_surroundings(trade, lab_eyes.moments),
         "checks": trade_surroundings(

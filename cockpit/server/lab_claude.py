@@ -466,6 +466,77 @@ def compact_chart(chart):
     return {k: chart[k] for k in keep if chart.get(k) not in (None, [], {})}
 
 
+SNAP_NAME = {
+    "1m": "1min",
+    "5m": "5min",
+    "15m": "15min",
+    "1h": "1H",
+    "4h": "4H",
+    "1d": "D",
+    "1w": "W",
+}
+
+
+def fresh_chart(chart, state):
+    """The snapshot kept at Go with its FVG, liquidity and S/R lists worked out fresh from EVERY TIMEFRAME AT THE ENTRY (D103):
+    the kept lists are the chart of that day, for the timeframe open then (the SOL review of 4 Oct held a 15m liquidity level
+    price had closed through 38 times since). Named as the chart names them, so the entry read and the line read them alike."""
+    if not chart or not state:
+        return chart
+    fvgs, liq, sr = [], [], []
+    for tf, f in state.items():
+        nm = SNAP_NAME.get(tf)
+        if not nm:
+            continue
+        seen = set()
+        for z in (f.get("fvg") or {}).values():
+            if z and (z["lo"], z["hi"]) not in seen:
+                seen.add((z["lo"], z["hi"]))
+                fvgs.append(
+                    {
+                        "name": f"FVG ({nm})",
+                        "top": z["hi"],
+                        "bottom": z["lo"],
+                        "dir": 1 if z["dir"] == "bullish" else -1,
+                        "forming": False,
+                    }
+                )
+        for x in (f.get("liquidity") or {}).values():
+            if x:
+                liq.append(
+                    {"name": f"Liq ({nm})", "price": x["price"], "closedThrough": False}
+                )
+        for c in (f.get("sr") or {}).values():
+            if c:
+                sr.append(
+                    {"name": f"S/R ({nm})", "top": c["top"], "bottom": c["bottom"]}
+                )
+    return dict(chart, fvgs=fvgs, liquidityLevels=liq, srChannels=sr)
+
+
+def with_trade_position(chart, trade):
+    """The snapshot with the trade's own position (D103): the snapshot is kept when the trader presses Go and the position can
+    move after it, so its drawing of the position can be an old one (the SOL review of 4 Oct: the snapshot held a stop of
+    121.253, the trade 121.276). The trade's entry, stop and target are the truth; the drawing takes them."""
+    if not chart or not chart.get("drawings"):
+        return chart
+    out, changed = [], False
+    for d in chart["drawings"]:
+        if (
+            str(d.get("tool", "")).startswith("the trade's position")
+            and len(d.get("points") or []) >= 3
+            and trade.get("entry")
+        ):
+            pts = [dict(x) for x in d["points"]]
+            for i, k in ((0, "entry"), (1, "stop"), (2, "target")):
+                pts[i]["price"] = round(float(trade[k]), 8)
+            if len(pts) > 3:
+                pts[3]["price"] = pts[0]["price"]
+            d, changed = dict(d, points=pts), True
+        out.append(d)
+    return dict(chart, drawings=out) if changed else chart
+
+
 def _head(trade):
     head = {
         "coin": trade["coin"],
@@ -596,6 +667,133 @@ def record_text(trade, others):
     )
 
 
+def state_text(state, trade):
+    """Every indicator on every timeframe at the entry (D103, cockpit/tools/entry-state.js): computed from the candles that
+    closed by the entry with the chart's own ports, whatever the chart showed. One block per timeframe, Berlin time."""
+    import lab_eyes
+
+    if not state:
+        return "EVERY TIMEFRAME AT THE ENTRY: (not worked out: no candle history here)"
+    at = trade["entryTime"]
+
+    def when(ms):
+        return lab_eyes.berlin(
+            ms, day=lab_eyes.berlin(ms)[:-6] != lab_eyes.berlin(at)[:-6]
+        )
+
+    say = {
+        "1m": "1m",
+        "5m": "5m",
+        "15m": "15m",
+        "1h": "1H",
+        "4h": "4H",
+        "1d": "Daily",
+        "1w": "Weekly",
+    }
+    out = []
+    for tf in ("1w", "1d", "4h", "1h", "15m", "5m", "1m"):
+        f = state.get(tf)
+        if not f:
+            continue
+        sw, it, em, rsi = f["swing"], f["internal"], f["ema"], f["rsi"]
+        piv = ", ".join(
+            f"{x['label']} {x['price']:g} ({when(x['at'])})"
+            for x in sw.get("last") or []
+        )
+        br = it.get("lastBreak")
+        rows = [
+            f"structure: swing {sw['bias']}"
+            + (f" (last pivots {piv})" if piv else "")
+            + f"; internal {it['state']}"
+            + (
+                f", last {br['kind']} {br['dir']} through {br['level']:g} on the {say[tf]} candle of {when(br.get('candle', br['at']))}"
+                if br
+                else ""
+            ),
+            f"EMA channel {em['state']}; RSI {rsi['value']}"
+            + (
+                f", last divergence {rsi['divergence']['kind']} (known {when(rsi['divergence']['known'])})"
+                if rsi.get("divergence")
+                else ""
+            ),
+        ]
+        g = f["fvg"]
+
+        def gap(z):
+            seen = ", price came back into it" if z["touched"] else ", untouched"
+            return (
+                f"{z['dir']} {z['lo']:g} to {z['hi']:g} (from {when(z['from'])}{seen})"
+            )
+
+        rows.append(
+            "FVG: "
+            + "; ".join(
+                x
+                for x in [
+                    f"entry inside {gap(g['inside'])}" if g.get("inside") else "",
+                    f"nearest above {gap(g['above'])}" if g.get("above") else "",
+                    f"nearest below {gap(g['below'])}" if g.get("below") else "",
+                ]
+                if x
+            )
+            if any(g.values())
+            else "FVG: none open near"
+        )
+        lq = f["liquidity"]
+        rows.append(
+            "Liquidity Swings (untaken): "
+            + "; ".join(
+                x
+                for x in [
+                    f"above {lq['above']['price']:g} (since {when(lq['above']['since'])})"
+                    if lq.get("above")
+                    else "",
+                    f"below {lq['below']['price']:g} (since {when(lq['below']['since'])})"
+                    if lq.get("below")
+                    else "",
+                ]
+                if x
+            )
+            if any(lq.values())
+            else "Liquidity Swings: none untaken near"
+        )
+        sr = f["sr"]
+        z = lambda c: f"{c['bottom']:g} to {c['top']:g}"  # noqa: E731
+        rows.append(
+            "S/R channels: "
+            + "; ".join(
+                x
+                for x in [
+                    f"entry inside {z(sr['inside'])}" if sr.get("inside") else "",
+                    f"above {z(sr['above'])}" if sr.get("above") else "",
+                    f"below {z(sr['below'])}" if sr.get("below") else "",
+                ]
+                if x
+            )
+            if any(sr.values())
+            else "S/R channels: none"
+        )
+        v = f["volume"]
+        legs = v.get("legs")
+        rows.append(
+            "volume: last candle "
+            + (
+                f"{v['lastVsAverage']:g} times the 20 before it"
+                if v.get("lastVsAverage") is not None
+                else "unknown"
+            )
+            + (
+                f"; the last leg ({legs['last']}) {legs['ratio']:g} times the volume per candle of the leg before it"
+                if legs and legs.get("ratio") is not None
+                else ""
+            )
+        )
+        out.append(f"{say[tf]} (closed to {when(f['closedTo'])}): " + " | ".join(rows))
+    return """EVERY TIMEFRAME AT THE ENTRY (each indicator of the chart on each timeframe, worked out from the candles closed by the
+entry with the chart's own ports, whatever the chart showed; above and below are from the entry price; nothing after the entry)
+""" + "\n".join(out)
+
+
 def notes_text(notes):
     """The open system notes for the prompt (D100): what the system is already known to miss, so Claude flags each thing once."""
     return (
@@ -716,6 +914,7 @@ def picture_text(
     chart_now=None,
     checks=None,
     notes=None,
+    state=None,
 ):
     """Everything Claude is given about a trade, the same for every button that asks it (the talk, the names, the why, the
     draft of the script, the phrasing; D72): the trade, what the two agreed and the setup's script, the other reviewed trades,
@@ -723,7 +922,11 @@ def picture_text(
     it settled and what was already asked."""
     dump = lambda x: json.dumps(x, separators=(",", ":"))  # noqa: E731
     now = compact_chart(chart_now)
-    at_entry = compact_chart(trade.get("entryChart"))
+    # D103: the snapshot kept at Go with the trade's own position and its FVG, liquidity and S/R lists worked out fresh
+    entry_chart = fresh_chart(
+        with_trade_position(trade.get("entryChart"), trade), state
+    )
+    at_entry = compact_chart(entry_chart)
     talk = (trade.get("dialog") or [])[-80:]
     history = (
         "\n".join(
@@ -761,6 +964,8 @@ KNOWN SYSTEM NOTES (what the system's own reading is already known to miss or re
 it; never flag one of these again)
 {notes_text(notes)}
 
+{state_text(state, trade)}
+
 WHAT HAPPENED, AS THE TRADER SEES IT LISTED BESIDE THE CHART (a line of moments they click to move the replay, each read from
 the market map and the candles and only from when it was known; speak of these moments by their clock times, and tell the
 story of the trade along this line)
@@ -776,13 +981,15 @@ WHAT HAPPENED, AS YOU TOLD IT (the story the trader reads above the system's lin
 {told_text(trade)}
 
 THE ENTRY READ (where the entry, the stop and the target sit against the chart at the entry)
-{dump(entry_read(trade, trade.get("entryChart")))}
+{dump(entry_read(trade, entry_chart))}
 
 {STORY_NOTE}
 {dump(story_) if story_ else "(no candles)"}
 
 THE CHART AT THE ENTRY (Nexus and the other indicators as data: structure, levels, FVGs with whether each was still forming,
-liquidity, S/R, EMA, RSI, volume, the trader's drawings; times here are UTC; nothing after the entry)
+liquidity, S/R, EMA, RSI, volume, the trader's drawings; times here are UTC; nothing after the entry. It was kept when the
+trader pressed Go, by the chart of that day and for the timeframe open then: where it differs from EVERY TIMEFRAME AT THE
+ENTRY, that one holds, it is worked out fresh; the position in it is the trade's own)
 {dump(at_entry) if at_entry else "(not stored yet)"}
 
 THE CHART NOW (the trader's replay moment and drawings as data, when different from the entry; times UTC. A drawing marked
@@ -811,6 +1018,7 @@ def suggest_prompt(
     ground=None,
     others=None,
     checks=None,
+    state=None,
 ):
     """The prompt for Claude's three names of a setup, or three lines of why for its grade (D54): precise, from the facts, and
     from the same picture the conversation has (D72)."""
@@ -837,7 +1045,7 @@ objective: every word must be true of this chart.
 
 NAMES IN USE: {dump(names)}
 
-{picture_text(trade, around, line, ground, others, story_, checks=checks)}
+{picture_text(trade, around, line, ground, others, story_, checks=checks, state=state)}
 
 HOW THE RULES' SETUPS ARE FOUND (only for a setup the rules found)
 {RULES}"""
@@ -861,6 +1069,7 @@ def story_prompt(
     story_=None,
     checks=None,
     picture=None,
+    state=None,
 ):
     """The prompt for what happened, told by Claude (D77): from the system's observations and the candles themselves, a few
     lines the trader reads first, each at its exact moment."""
@@ -892,7 +1101,7 @@ candles. Names of levels as the trader says them. At most one price in the whole
 THE CANDLES (Berlin time, open time of each candle, then open high low close volume)
 {candles}
 
-{picture_text(trade, around, line, ground, others, story_, checks=checks)}"""
+{picture_text(trade, around, line, ground, others, story_, checks=checks, state=state)}"""
 
 
 R_SAID = re.compile(r"([-+]?\d+(?:\.\d+)?)\s?R\b")
@@ -985,6 +1194,7 @@ def redo_prompt(
     story_=None,
     checks=None,
     picture=None,
+    state=None,
 ):
     """The prompt for Claude's whole new review of a trade (D88): one answer with what happened, the verdict, the setup's script
     lines and what the system's own reading missed, from everything there is about the trade."""
@@ -1018,7 +1228,7 @@ Labels, steps and lines say what the chart shows, never a guess, never a price i
 THE CANDLES (Berlin time, open time of each candle, then open high low close volume)
 {candles}
 
-{picture_text(trade, around, line, ground, others, story_, checks=checks)}"""
+{picture_text(trade, around, line, ground, others, story_, checks=checks, state=state)}"""
 
 
 def parse_system(text, entry_ms):
@@ -1086,6 +1296,7 @@ def verdict_prompt(
     story_=None,
     checks=None,
     picture=None,
+    state=None,
 ):
     """The prompt for the verdict Claude proposes (D76): the short answers the trader picks from, and the grade it would give,
     from the whole review of this trade and the trader's other trades."""
@@ -1106,7 +1317,7 @@ of the setup's script is a BETTER line. No em dashes.
 
 LABELS ALREADY IN USE: {", ".join(labels) or "(none yet)"}
 
-{picture_text(trade, around, line, ground, others, story_, checks=checks)}"""
+{picture_text(trade, around, line, ground, others, story_, checks=checks, state=state)}"""
 
 
 def parse_verdict(text):
@@ -1144,6 +1355,7 @@ def phrase_prompt(
     others=None,
     story_=None,
     checks=None,
+    state=None,
 ):
     """The prompt for phrasing what the trader wrote quickly: their own points in clear words, with the chart and the
     conversation at hand so every name of a level and every clock time is the right one (D72)."""
@@ -1153,7 +1365,7 @@ Keep every point and its meaning; add nothing, no advice, no judgement; keep the
 liquidity, killzone, HH, HL, LH, LL, S/R). Use what is below only to get the names of levels, the timeframes and the clock
 times right where the trader meant them: never to add a point they did not make. Answer with the rewritten text only.
 
-{picture_text(trade, around, line, ground, others, story_, checks=checks)}
+{picture_text(trade, around, line, ground, others, story_, checks=checks, state=state)}
 
 THE TRADER'S TEXT
 {text.strip()}"""
@@ -1195,6 +1407,11 @@ CHECKLIST's line The day holds the facts of the ninth: ask only what it does not
 - Judge the stop and the target after the fact, once, as what to try and never as blame: the stop by the room the worst point
   used of the 1R and by where the idea died (the sweep, the level, the leg); the target by what price did after the exit (the
   next hour's R your way is in the facts). A stop or a target that sits in noise or leaves R on the table is a DO: try.
+- EVERY TIMEFRAME AT THE ENTRY (below) is the whole chart, Weekly down to 1m, whatever the trader had open: structure, FVG,
+  Liquidity Swings, S/R, EMA, RSI and its divergence, volume. Before you say done you have read the trade against all of it:
+  say once, by name and timeframe, what stood against the trade or what it traded into (a Daily FVG overhead, untaken 4H
+  liquidity behind the stop, a 1H bearish divergence), and when everything agreed, say that in a few words. Never list
+  indicators; name only what matters for this trade.
 - YOUR EYES ARE THE SYSTEM'S TEST. When the entry checklist, the line of moments, a fact below or an indicator on the chart
   differs from the candles or from what the trader says they see, say it in your answer in a few words (the trader is right
   about what they see, the candles are right about what happened) and add a line, one for each thing:
@@ -1303,7 +1520,14 @@ CONCEPTS = "session level, previous period level, liquidity, structure, FVG, S/R
 
 
 def script_prompt(
-    trade, around=None, line=None, ground=None, story_=None, others=None, checks=None
+    trade,
+    around=None,
+    line=None,
+    ground=None,
+    story_=None,
+    others=None,
+    checks=None,
+    state=None,
 ):
     """The prompt for the draft of a setup's script (D69): from this trade's review, the steps that make the setup, so that
     the system can later find such a trade by itself. The same picture as the conversation (D72)."""
@@ -1327,7 +1551,7 @@ words, never several conditions joined with "or". Mark as must only what this tr
 unless the review contradicts them; do not repeat a line that is already there in other words. No ASK line when the review
 left nothing open. No em dashes.
 
-{picture_text(trade, around, line, ground, others, story_, checks=checks)}"""
+{picture_text(trade, around, line, ground, others, story_, checks=checks, state=state)}"""
 
 
 def parse_script(text, entry_ms):
@@ -1390,6 +1614,7 @@ def prompt(
     checks=None,
     candles=None,
     notes=None,
+    state=None,
 ):
     """The prompt for one answer (D63). around: lab_eyes.surroundings, the sessions, the names of every level, each timeframe
     and how the trade went, in Berlin time. picture: the file name of the chart as the trader sees it now, which Claude looks
@@ -1416,7 +1641,7 @@ Take your time: read everything below before you answer.
 
 {eyes}
 
-{picture_text(trade, around, line, ground, others, story_, chart_now, checks, notes=notes)}
+{picture_text(trade, around, line, ground, others, story_, chart_now, checks, notes=notes, state=state)}
 
 THE CANDLES (Berlin time, the open time of each candle, then open high low close volume; the trade's timeframe, then every
 minute around the entry. Read a time off them before you say it.)

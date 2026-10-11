@@ -2477,6 +2477,203 @@ class Family(unittest.TestCase):
         self.assertIn('"London FVG"', rows[4])
 
 
+class EveryTimeframe(unittest.TestCase):
+    """D103 (2026-10-11, the trader: "i don't think claude and system are doing great in having the full information of all
+    indicators ... also all timeframes"): every indicator on every timeframe at the entry, from cockpit/tools/entry-state.js,
+    goes into the prompt as one block per timeframe, Weekly first, and Claude is told to read the trade against all of it."""
+
+    STATE = {
+        "1d": {
+            "closedTo": 1791072000000,
+            "swing": {
+                "bias": "up",
+                "last": [{"label": "HL", "price": 95.73, "at": 1789430400000}],
+            },
+            "internal": {
+                "state": "up",
+                "lastBreak": {
+                    "kind": "BOS",
+                    "dir": "up",
+                    "level": 119.78,
+                    "at": 1790380800000,
+                },
+            },
+            "ema": {"state": "up", "fast": 118.6, "slow": 116.8},
+            "rsi": {
+                "value": 63.5,
+                "divergence": {"kind": "bearish", "known": 1789171200000},
+            },
+            "fvg": {
+                "inside": {
+                    "dir": "bearish",
+                    "lo": 118.92,
+                    "hi": 124.61,
+                    "from": 1769558400000,
+                    "known": 1769817600000,
+                    "touched": True,
+                },
+                "above": None,
+                "below": None,
+            },
+            "liquidity": {
+                "above": {"price": 123.5, "since": 1790000000000},
+                "below": None,
+            },
+            "sr": {
+                "inside": None,
+                "above": {"top": 125.0, "bottom": 123.9},
+                "below": None,
+            },
+            "volume": {"lastVsAverage": 1.4, "legs": {"last": "up", "ratio": 1.2}},
+        },
+        "5m": {
+            "closedTo": 1791099300000,
+            "swing": {"bias": "up", "last": []},
+            "internal": {
+                "state": "down",
+                "lastBreak": {
+                    "kind": "CHoCH",
+                    "dir": "down",
+                    "level": 121.02,
+                    "candle": 1791099000000,
+                    "at": 1791099300000,
+                },
+            },
+            "ema": {"state": "mixed", "fast": 121.0, "slow": 121.0},
+            "rsi": {"value": 52.4, "divergence": None},
+            "fvg": {"inside": None, "above": None, "below": None},
+            "liquidity": {"above": None, "below": None},
+            "sr": {"inside": None, "above": None, "below": None},
+            "volume": {"lastVsAverage": None, "legs": None},
+        },
+    }
+
+    def test_the_block_says_every_module_of_every_timeframe_weekly_first(self):
+        import lab_claude
+
+        trade = {
+            "id": "mine|1",
+            "coin": "SOL",
+            "side": -1,
+            "tf": "5m",
+            "entryTime": 1791099300000,
+            "entry": 121.11,
+            "stop": 121.28,
+            "target": 120.86,
+            "source": "mine",
+        }
+        text = lab_claude.state_text(self.STATE, trade)
+        daily, five = [x for x in text.splitlines() if x.startswith(("Daily", "5m"))]
+        self.assertLess(text.index("Daily ("), text.index("5m ("))  # top down
+        for want in (
+            "swing up",
+            "internal up, last BOS up through 119.78",
+            "EMA channel up",
+            "RSI 63.5, last divergence bearish",
+            "entry inside bearish 118.92 to 124.61",
+            "price came back into it",
+            "Liquidity Swings (untaken): above 123.5",
+            "S/R channels: above 123.9 to 125",
+            "last candle 1.4 times the 20 before it",
+            "the last leg (up) 1.2 times",
+        ):
+            self.assertIn(want, daily)
+        for want in (
+            "internal down, last CHoCH down through 121.02 on the 5m candle of 09:30",
+            "FVG: none open near",
+            "Liquidity Swings: none untaken near",
+            "S/R channels: none",
+            "volume: last candle unknown",
+        ):
+            self.assertIn(want, five)
+        self.assertIn("(not worked out", lab_claude.state_text(None, trade))
+        # in the talk's prompt, with the rule to read the trade against all of it
+        p = lab_claude.prompt(
+            dict(trade, dialog=[{"from": "trader", "text": "x"}]),
+            None,
+            True,
+            None,
+            state=self.STATE,
+        )
+        self.assertIn("EVERY TIMEFRAME AT THE ENTRY (each indicator", p)
+        self.assertIn(
+            "Before you say done you have read the trade against all of it", p
+        )
+        self.assertIn(daily, p)
+        # and in the story's and the verdict's
+        self.assertIn(daily, lab_claude.story_prompt(trade, "x", state=self.STATE))
+        self.assertIn(daily, lab_claude.verdict_prompt(trade, [], state=self.STATE))
+
+
+class FrozenSnapshot(unittest.TestCase):
+    """D103, found in a live talk on 2026-10-11: the snapshot kept at Go held the position as it stood then (stop 121.253),
+    the trade's stop was 121.276; Claude flagged the stop as under the Asia high. The trade's position replaces it."""
+
+    def test_the_position_in_the_snapshot_is_the_trades_own(self):
+        import lab_claude
+
+        chart = {
+            "drawings": [
+                {"tool": "fib", "points": [{"time": "x", "price": 121.27}]},
+                {
+                    "tool": "the trade's position (short)",
+                    "points": [
+                        {"time": "a", "price": 121.106},
+                        {"time": "a", "price": 121.253},
+                        {"time": "a", "price": 120.885},
+                        {"time": "b", "price": 121.106},
+                    ],
+                },
+            ]
+        }
+        trade = {"entry": 121.1112, "stop": 121.2761, "target": 120.8641}
+        got = lab_claude.with_trade_position(chart, trade)
+        self.assertEqual(
+            [x["price"] for x in got["drawings"][1]["points"]],
+            [121.1112, 121.2761, 120.8641, 121.1112],
+        )
+        self.assertEqual(got["drawings"][0], chart["drawings"][0])
+        self.assertEqual(
+            chart["drawings"][1]["points"][1]["price"], 121.253
+        )  # the kept snapshot is not changed
+        # with the fresh state, the lists it works out are left out of the kept snapshot in the prompt; without it they stay
+        t = dict(
+            trade,
+            id="mine|1",
+            coin="SOL",
+            side=-1,
+            tf="5m",
+            entryTime=1791099300000,
+            source="mine",
+            dialog=[{"from": "trader", "text": "x"}],
+            entryChart={
+                "liquidityLevels": [{"name": "Liq (15min)", "price": 121.67}],
+                "fvgs": [
+                    {
+                        "name": "FVG (1H)",
+                        "top": 121.9,
+                        "bottom": 120.7,
+                        "since": "2026-10-03T10:00Z",
+                    }
+                ],
+                "levels": [{"label": "AH", "price": 121.27}],
+            },
+        )
+        with_state = lab_claude.prompt(t, None, True, None, state=EveryTimeframe.STATE)
+        self.assertNotIn(
+            "121.67", with_state
+        )  # neither in the snapshot nor in the entry read
+        self.assertIn(
+            '"name":"Liq (D)","price":123.5', with_state
+        )  # the fresh ones, named as the chart names them
+        self.assertIn('"AH"', with_state)
+        self.assertIn("121.67", lab_claude.prompt(t, None, True, None))
+        same = {"levels": []}
+        self.assertIs(
+            lab_claude.with_trade_position(same, trade), same
+        )  # no drawings: the snapshot as it is
+
+
 class KeptElsewhere(unittest.TestCase):
     """D102 (2026-10-11): a line kept with Remember this on one trade reached every later trade's prompt as "the trader taught
     you these; they hold for every trade", with no word of the trade it came from. It says its trade now, and Claude is told
