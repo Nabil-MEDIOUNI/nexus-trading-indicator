@@ -364,7 +364,7 @@ const LabView = (function () {
     if (m.done) {
       const filled = (t.story || []).length > 0 && !storyOld(t);
       const fill = '<button type="button" class="btn sm primary" id="labFill" data-tip="Claude writes what happened, proposes the verdict and drafts the script, for you to check">Fill the review from the talk</button>';
-      const act = filling[t.id] ? waitLine("Claude is filling the review: what happened, then the verdict, then the script. About three minutes.", "fill")
+      const act = filling[t.id] ? waitLine("Claude is filling the review from this talk.", "fill")
         : filled ? '<button type="button" class="btn sm" id="labToScript">Go to the script</button>'
         : inWindow ? fill : fill + '<span class="k">Claude writes what happened, proposes the verdict and drafts the script, for you to check.</span>';
       if (inWindow) return `<div class="lab-done lab-ready"><p><b>Talk wrapped up.</b> Write on to open it again.</p>${holds}<div class="lab-btns">${act}</div></div>`;
@@ -587,13 +587,51 @@ const LabView = (function () {
   // have all the rest almost prefilled"): Claude writes what happened, then proposes the verdict with the setup's name, and
   // drafts the script once the setup has a name. Each reads the talk and the one before it.
   const filling = {}; // trade id -> Claude is filling the review at the trader's word (D102)
+  const filled = {}; // trade id -> Claude filled the review in this visit: the note to check it shows
+  const FILL_STEPS = [["story", "What happened"], ["verdict", "The verdict"], ["script", "The script"]];
   async function afterTalk(t) {
-    filling[t.id] = true; paintDetail();
+    if (!t || filling[t.id]) return;
+    const step = (k) => { filling[t.id] = { step: k }; if (cur === t.id) paintDetail(); };
+    const save = async (changes) => { try { replace((await api("POST", "/api/lab/trades/update", { id: t.id, changes })).trade); } catch (err) { hint(err.message); } };
+    let done = false;
     try {
-      await askStory(t); if (!filling[t.id]) return;
-      await askVerdict(byId(t.id)); if (!filling[t.id]) return;
-      const now = byId(t.id); if (now && (now.name || "").trim() && !scriptOf(now).steps.length) await askDraft(now);
-    } finally { delete filling[t.id]; paintDetail(); }
+      step("story"); await askStory(byId(t.id) || t); if (!filling[t.id]) return;
+      // the verdict, filled in (D115): the grade, its why, the setup's name and the quick answers, where the trader set none
+      step("verdict"); await askVerdict(byId(t.id)); if (!filling[t.id]) return;
+      let now = byId(t.id); const pr = (now && now.proposal) || {}, ch = {};
+      if (!now.grade && pr.grade) ch.grade = pr.grade;
+      if (!(now.gradeWhy || "").trim() && pr.why) ch.gradeWhy = pr.why;
+      if (!(now.name || "").trim() && (pr.names || [])[0]) ch.name = pr.names[0];
+      if (!(now.tags || []).length && [...(pr.right || []), ...(pr.better || [])].length) ch.tags = [...(pr.right || []), ...(pr.better || [])];
+      if (Object.keys(ch).length) await save(ch);
+      if (!filling[t.id]) return;
+      // the script, written and taken (D115): every line of Claude's draft goes into the script; its question stays to answer
+      step("script"); now = byId(t.id);
+      if (now && (now.name || "").trim()) {
+        await askDraft(now); if (!filling[t.id]) return;
+        const d = drafts[t.id];
+        if (d && d !== "asking") {
+          for (const x of draftLines(d)) if (!ground.some((g) => same(g.setup, now.name) && same(g.text, x.text))) await addLine(now, x);
+          if (d.ask) drafts[t.id] = { steps: [], valid: [], invalid: [], ask: d.ask }; else delete drafts[t.id];
+        }
+      }
+      done = true;
+    } finally {
+      delete filling[t.id];
+      if (done) { filled[t.id] = true; hint("Claude filled the review from your talk. Check each part. Where something is wrong, say it in the talk."); }
+      if (cur === t.id) paintDetail();
+    }
+  }
+  // while Claude fills the review the page waits (D115): which step it is on, Stop, and every part held until it is done
+  function fillBarHtml(t) {
+    const f = filling[t.id];
+    if (f) {
+      const at = FILL_STEPS.findIndex(([k]) => k === f.step);
+      const steps = FILL_STEPS.map(([k, label], i) => `<li class="${i < at ? "done" : i === at ? "now" : ""}">${label}</li>`).join("");
+      return `<div class="lab-fillbar" role="status" aria-live="polite"><div class="lab-fillbar-top"><p><b>Claude is filling the review from your talk.</b> ${esc(FILL_STEPS[at][1])}, step ${at + 1} of 3.</p><button type="button" class="btn ghost sm lab-stop" data-stop="fill" aria-label="Stop Claude">Stop</button></div><ol class="lab-fill-steps">${steps}</ol></div>`;
+    }
+    if (filled[t.id]) return '<div class="lab-fillbar done" role="status"><div class="lab-fillbar-top"><p><b>Claude filled the review from your talk.</b> Check each part below. Where something is wrong, say it in the talk.</p><button type="button" class="btn ghost sm" id="labFilledOk">Got it</button></div></div>';
+    return "";
   }
   const nowAt = {}; // trade id -> the moment last clicked
   function paintMoments(t) { const ce = $("labEntry"); if (ce && current() === t) { const hc = entryChecksHtml(t); ce.innerHTML = hc; ce.hidden = !hc || !afterTalkShown(t); } const el = $("labStory"); if (el && current() === t) { const h = momentsHtml(t); el.innerHTML = h; el.hidden = !h || !afterTalkShown(t); paintPath(t); } }
@@ -655,7 +693,7 @@ const LabView = (function () {
         <div class="lab-conv" id="labConv" aria-live="polite">${d.map(message).join("")}${thinking ? '<div class="lab-msg claude thinking"><span class="who">Claude</span><div class="txt">Reading the trade, the chart at the entry and your words. Up to a minute at high effort.</div><button type="button" class="btn ghost sm lab-stop" data-stop="talk" id="labStop" aria-label="Stop Claude">Stop</button></div>' : ""}</div>
         ${talkState(t, true)}<label class="sr" for="labAsk">${d.length ? "Your message to Claude" : "The story in your words"}</label>
         <textarea id="labAsk" placeholder="${d.length ? "Answer Claude or ask it. It sees the chart as you see it now." : "Tell the story in your words: what did you see before the entry? Or let Claude start."}">${esc(compose[t.id] || "")}</textarea>
-        <div class="lab-compose"><div class="lab-phrase" data-for="labAsk">${phraseBox("labAsk")}</div>${d.length || thinking ? "" : '<button type="button" class="btn ghost" id="labStart">Let Claude start</button>'}${talkMore(t)}<button type="button" class="btn" id="labSend" ${thinking ? "disabled" : ""}>${d.length ? "Send" : "Send to Claude"}</button></div>`;
+        <div class="lab-compose"><div class="lab-phrase" data-for="labAsk">${phraseBox("labAsk")}</div>${d.length || thinking ? "" : '<button type="button" class="btn ghost" id="labStart">Let Claude start</button>'}${talkMore(t)}<button type="button" class="btn" id="labSend" ${thinking || filling[t.id] ? "disabled" : ""}${filling[t.id] ? ' title="Claude is filling the review from this talk"' : ""}>${d.length ? "Send" : "Send to Claude"}</button></div>`;
     const verdictHtml = `${quickHtml(t, chip)}
         <div class="lab-chips lab-own">${voc.own.map(chip).join("")}${voc.suggested.map((q) => `<button type="button" class="sugg" data-tag="${esc(q)}" aria-pressed="false" title="Suggested by Claude">${esc(q)}</button>`).join("")}
           <span class="lab-addtag"><label class="sr" for="labTagNew">Your own quick answer</label><input id="labTagNew" placeholder="Add your own" maxlength="80" autocomplete="off"></span></div>
@@ -667,25 +705,28 @@ const LabView = (function () {
       <header class="lab-top">
         <div class="lab-id"><h3><span class="coin">${esc(t.coin)}</span><span class="side ${t.side === 1 ? "buy" : "sell"}">${t.side === 1 ? "Buy" : "Sell"}</span><span class="tf">${esc(t.tf)}</span></h3>
 </div>
-        <div class="lab-top-acts">${t.deletedAt || !isReady(t) ? "" : redoBtn(t)}${!t.deletedAt && t.source === "mine" && cleanable(t) ? '<button type="button" class="btn ghost sm lab-clean-btn" id="labClean" aria-label="Clean the review" data-tip="Clean the review: keep the trade and its position, clear the talk, what happened, the verdict and the lock" data-tip-align="left"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M3.5 8a4.5 4.5 0 1 0 1.4-3.25M3.5 2.5v2.75h2.75" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg></button>' : ""}</div>
+        <div class="lab-top-acts"${filling[t.id] ? " inert" : ""}>${t.deletedAt || !isReady(t) ? "" : redoBtn(t)}${!t.deletedAt && t.source === "mine" && cleanable(t) ? '<button type="button" class="btn ghost sm lab-clean-btn" id="labClean" aria-label="Clean the review" data-tip="Clean the review: keep the trade and its position, clear the talk, what happened, the verdict and the lock" data-tip-align="left"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M3.5 8a4.5 4.5 0 1 0 1.4-3.25M3.5 2.5v2.75h2.75" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg></button>' : ""}</div>
         <p class="lab-sub">${esc(berlin.format(new Date(t.entryTime)))}${kz ? `, ${esc(kz)}` : ""}${t.source === "mine" ? ", your trade" : ""}</p>
       </header>
       ${t.deletedAt || waiting ? "" : redoBarHtml(t)}
-      ${t.deletedAt || waiting ? "" : `<nav class="lab-path" id="labPath" aria-label="The review, part by part">${pathHtml(t)}</nav>`}
+      ${t.deletedAt || waiting ? "" : `<nav class="lab-path${filling[t.id] ? " lab-held" : ""}" id="labPath" aria-label="The review, part by part"${filling[t.id] ? " inert" : ""}>${pathHtml(t)}</nav>`}
       ${story}
       ${t.positionOff ? `<div class="lab-nopos"><p>This trade has no position. Draw one on the chart: it becomes the trade's position. Your review stays as it is.</p><div class="lab-btns"><button type="button" class="btn" data-tool="long">Draw a long</button><button type="button" class="btn" data-tool="short">Draw a short</button></div></div>` : `<div class="lab-nums">${numsHtml(t)}</div>`}
+      ${t.deletedAt || waiting ? "" : fillBarHtml(t)}
       <div id="labRest"${wait ? ' class="lab-pending"' : ""}>
       ${waiting ? (t.positionOff ? "" : (t.positionLog || []).length ? goAgainHtml() : goHtml()) : t.positionOff ? "" : outcomeHtml(t)}
       ${t.deletedAt ? `${formHtml(t)}<div class="lab-btns"><button type="button" class="btn primary" id="labRestore">Restore this trade</button><button type="button" class="btn ghost danger-text" id="labPurge">Delete forever</button></div>` : waiting ? `${(t.versions || []).length ? historyHtml(t) : ""}<p class="lab-foot"><button type="button" class="lab-link danger-text" id="labDelete">Delete this trade</button></p>` : `
       ${redoHtml(t)}
       <section class="lab-sec lab-conv-sec" data-part="talk">${sec("talk", "Talk it through", talkSummary(t))}</section>
+      <div class="lab-parts${filling[t.id] ? " lab-held" : ""}" id="labParts"${filling[t.id] ? ' inert aria-busy="true"' : ""}>
       ${t.rules || lessonsOfTrade(t).length ? `<section class="lab-sec" id="labLessons">${lessonsHtml(t)}</section>` : ""}
       <section class="lab-sec lab-story-sec" id="labStory" data-part="story"${afterTalkShown(t) && (momentsOf(t).length || (t.story || []).length) ? "" : " hidden"}>${momentsHtml(t)}</section>
       <section class="lab-sec lab-entry-sec" id="labEntry" data-part="checklist"${afterTalkShown(t) && entryChecksHtml(t) ? "" : " hidden"}>${entryChecksHtml(t)}</section>
       <section class="lab-sec lab-verdict-sec" data-part="verdict"${afterTalkShown(t) ? "" : " hidden"}>${sec("verdict", "Your verdict", verdictHtml)}</section>
       <section class="lab-sec lab-script-sec" id="labScript" data-part="script"${afterTalkShown(t) ? "" : " hidden"}>${scriptHtml(t)}</section>
       ${historyHtml(t)}
-      <p class="lab-foot"><button type="button" class="lab-link danger-text" id="labDelete">Delete this trade</button></p>`}</div>`;
+      <p class="lab-foot"><button type="button" class="lab-link danger-text" id="labDelete">Delete this trade</button></p>
+      </div>`}</div>`;
     paintTalk(t, talkHtml);
     paintBar(); fitAll();
   }
@@ -931,6 +972,7 @@ const LabView = (function () {
     thinking = false;
     if (cur === t.id) { paintDetail(); const c = $("labAsk"); if (c) c.scrollIntoView({ block: "nearest" }); }
     paintList();
+    { const now = byId(t.id), c = now && lastClaude(now); if (c && c.done && c.wrapped && !talkDone(t)) { closeTalk(); afterTalk(now); } } // Finish wrapped it up: the fill starts (D115)
     // D102: nothing is asked of Claude by itself; the talk done offers "Fill the review from the talk" (talkState)
   }
   // start over (D104): the talk alone, or the whole review; asked first, the review so far kept in the history
@@ -1112,6 +1154,7 @@ const LabView = (function () {
     if (b.dataset.fold) return setFold(b.dataset.fold, !folds[b.dataset.fold]);
     if (b.id === "labStoryAsk") { if ((t.story || []).length && (!(await confirmDelete("Write what happened again?", "Claude writes it again from the talk and everything the system saw. The lines there now are replaced.", "Write it again", "Cancel")))) return; return askStory(t); }
     if (b.id === "labFill") return afterTalk(t);
+    if (b.id === "labFilledOk") { delete filled[t.id]; return paintDetail(); }
     if (b.id === "labPropose") { if (t.proposal && (!(await confirmDelete("Ask Claude again?", "Claude proposes the verdict again. Its proposal there now is replaced. Your own answers stay.", "Ask again", "Cancel")))) return; return askVerdict(t); }
     if (b.id === "labRedo") { if (!(await confirmDelete("Redo the review with Claude?", "Claude writes a whole new review from the talk, the chart, every indicator and your other trades. About two minutes. Yours stays as it is until you take parts of it.", "Redo with Claude", "Cancel"))) return; return askRedo(t); }
     if (b.id === "labRedoDismiss") { if (!(await confirmDelete("Dismiss Claude's new review?", "It is gone for good. Your review stays as it is.", "Dismiss"))) return; try { replace((await api("POST", "/api/lab/trades/redo/dismiss", { id: t.id })).trade); } catch (err) { hint(err.message); } const sc = $("labDetail").scrollTop; paintDetail(); $("labDetail").scrollTop = sc; return; }
@@ -1159,7 +1202,7 @@ const LabView = (function () {
     if (b.id === "labFinish") return send(FINISH);
     if (b.id === "labWrap") { // D108: the trader's word ends the talk
       const c = lastClaude(t); if (!c) return;
-      if (await change({ dialog: (t.dialog || []).map((m) => (m === c ? { ...m, wrapped: true } : m)) })) hint("The talk is wrapped up. Fill the review from it when you are ready.");
+      if (await change({ dialog: (t.dialog || []).map((m) => (m === c ? { ...m, wrapped: true } : m)) })) { closeTalk(); afterTalk(byId(t.id)); } // D115: the fill starts at once
       return;
     }
     if (b.dataset.go) return goTo(b.dataset.go);

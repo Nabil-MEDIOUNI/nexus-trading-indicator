@@ -239,6 +239,47 @@ class Course(unittest.TestCase):
         )
 
 
+class LevelsTaken(unittest.TestCase):
+    """D114: every high and low knows whether price traded through it before the entry, by the Nexus rule."""
+
+    def test_highs_and_lows_by_their_names(self):
+        said = {
+            n: E.level_side(n)
+            for n in [
+                "Asia low",
+                "previous day's high (PDH)",
+                "swing LH",
+                "swing HL",
+                "equal highs",
+                "Liq (1H)",
+                "your fib 1",
+                "S/R (4H) top",
+                "London high so far",
+            ]
+        }
+        self.assertEqual(
+            said,
+            {
+                "Asia low": "low",
+                "previous day's high (PDH)": "high",
+                "swing LH": "high",
+                "swing HL": "low",
+                "equal highs": "high",
+                "Liq (1H)": None,
+                "your fib 1": None,
+                "S/R (4H) top": None,
+                "London high so far": "high",
+            },
+        )
+
+    def test_a_session_level_alone_ends_on_the_chart_a_previous_days_level_stays(self):
+        self.assertTrue(E.session_only({"names": ["Asia high"]}))
+        self.assertTrue(E.session_only({"names": ["yesterday's New York lunch low"]}))
+        self.assertFalse(
+            E.session_only({"names": ["Asia high", "previous day's high (PDH)"]})
+        )
+
+
 class Surroundings(unittest.TestCase):
     def test_a_candle_still_forming_at_the_entry_is_not_read_it_holds_minutes_after_it(
         self,
@@ -270,6 +311,36 @@ class Surroundings(unittest.TestCase):
         self.assertEqual(
             s["theTradeAfterItsEntry"]["exit"]["what"], "stop"
         )  # the trade's own course does read on
+
+    def test_the_levels_claude_is_told_are_the_nearest_on_both_sides_not_the_highest(
+        self,
+    ):
+        # D114, the SOL sell of 5 Oct: the list kept the 14 highest levels in reach, so a sell lost every level between its
+        # entry and its target (the New York lows, the Asia low): Claude never saw them
+        at = utc(2026, 10, 4, 7, 35)
+        m1 = flat(at - 30 * 3600000, at + 3 * 3600000, 121.0)
+        chart = {
+            "levels": [
+                {"label": f"L{k}", "price": round(121.05 + k * 0.01, 2)}
+                for k in range(20)
+            ]
+            + [{"label": "LOW1", "price": 120.8}]
+        }
+        trade = {
+            "entryTime": at,
+            "side": -1,
+            "entry": 121.0,
+            "stop": 121.3,
+            "target": 120.5,
+            "source": "mine",
+        }
+        s = E.surroundings(trade, chart, m1, {})
+        prices = [x["price"] for x in s["levels"]]
+        self.assertIn(120.8, prices)  # the level on the way to the target
+        self.assertLessEqual(len(prices), 14)
+        self.assertEqual(
+            prices, sorted(prices, reverse=True)
+        )  # still highest first, as the chart reads top down
 
     def test_a_level_with_a_session_name_is_never_crowded_out_by_the_traders_own_lines(
         self,

@@ -93,7 +93,12 @@ def _levels(chart, m1, at, market):
     boxes = E.sessions([r for r in m1 if r[0] < at], at, raw=True)
     out = []
     for lv in E.level_names(
-        chart, boxes, today=E.berlin(at)[:-6], market=market, at=at
+        chart,
+        boxes,
+        today=E.berlin(at)[:-6],
+        market=market,
+        at=at,
+        rows=[r for r in m1 if r[0] < at],
     ):
         keep = [
             n for n in lv["names"] if " so far" not in n and E._weight(n) is not None
@@ -119,6 +124,12 @@ def _sweep(trade, m1, lines, step):
         p = lv["price"]
         if not risk or abs(p - e) > 3 * risk:
             continue
+        if (
+            E.session_only(lv)
+            and lv.get("takenAt") is not None
+            and lv["takenAt"] < at - 3 * HOUR
+        ):
+            continue  # D114: a session level taken before the window is gone from the chart, no level to sweep
         # every move beyond the level: from the first minute that reached it, coming from the trade's side, to the first
         # candle of the trade's timeframe that closed back; the last whole move before the entry counts
         reach, back, cur, moves = None, None, None, []
@@ -493,10 +504,12 @@ def checklist(trade, chart, m1, by_tf=None, market=None, others=None):
     # 10 the target: at least 1.5R, and the level it sits at
     if risk:
         r = abs(g - e) / risk
-        lv = _at_level(lines, g, risk)
+        # D114: only levels price had not traded through by the entry: a taken one is liquidity gone, in no target's way
+        ahead = E.live(lines)
+        lv = _at_level(ahead, g, risk)
         # the target's path (D90): up to two named levels between the entry and the target, nearest first
         path = sorted(
-            (x for x in lines if x is not lv and min(e, g) < x["price"] < max(e, g)),
+            (x for x in ahead if x is not lv and min(e, g) < x["price"] < max(e, g)),
             key=lambda x: abs(x["price"] - e),
         )[:2]
         path_said = ", ".join(f"{_named(x['names'])} ({x['price']:g})" for x in path)

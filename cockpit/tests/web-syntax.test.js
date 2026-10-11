@@ -15,3 +15,17 @@ for (const dir of ["web", "engine"]) {
     });
   }
 }
+
+// No control character in any source file (2026-10-11: a patch twice wrote a backspace where a regex held a word boundary, and
+// the match silently failed: the Asia low was never marked taken). Tabs, line feeds and carriage returns only.
+test("no source file holds a control character", () => {
+  const bad = [];
+  const ctl = new RegExp("[\\u0000-\\u0008\\u000b\\u000c\\u000e-\\u001f]");
+  for (const dir of ["web", "engine", "server", "tools", "e2e", "tests"]) {
+    const root = path.join(__dirname, "..", dir);
+    for (const f of fs.readdirSync(root).filter((x) => /\.(js|py|css|html)$/.test(x))) {
+      if (ctl.test(fs.readFileSync(path.join(root, f), "utf8"))) bad.push(`${dir}/${f}`);
+    }
+  }
+  assert.deepStrictEqual(bad, []);
+});

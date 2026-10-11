@@ -101,7 +101,13 @@ test.describe("the Lab", () => {
     // the talk finished: the verdict shows (D100); the grade, the quick answers and the name
     await page.locator("#labFinish").click();
     await expect(page.locator(".lab-done")).toBeVisible({ timeout: 15000 });
-    await page.keyboard.press("Escape");
+    // D115: the talk finished, Claude fills the review by itself: the grade, its why, the name and the quick answers
+    await expect(page.locator(".lab-fillbar.done")).toBeVisible({ timeout: 30000 });
+    let filledIn = await saved();
+    expect([filledIn.grade, filledIn.name, filledIn.tags.includes("Real liquidity taken")]).toEqual(["A", "London Asia low sweep", true]);
+    // the trader checks and sets it as they see it: here from a clean verdict
+    await page.evaluate((id) => fetch("/api/lab/trades/update", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ id, changes: { tags: [], grade: null, gradeWhy: "", name: "" } }) }), filledIn.id);
+    await openLab(page, "/" + encodeURIComponent(filledIn.id));
     await expect(page.locator('[data-part="verdict"]')).toBeVisible();
     await expect(page.locator(".lab-chips .sugg", { hasText: "clean sweep" })).toBeVisible(); // Claude's quick answers from the talk, to pick
     await page.locator('[data-grade="A+"]').click();
@@ -257,7 +263,7 @@ test.describe("the Lab", () => {
     const mid = () => page.evaluate(() => { const c = ChartView.chart, d = ChartView.tools.list.find((x) => x.id === "trade-position"), r = document.getElementById("cvChart").getBoundingClientRect(); return { x: r.left + (c.xOf(d.points[0].t) + c.xOf(d.points[3].t)) / 2, y: r.top + c.series.priceToCoordinate((d.points[0].p + d.points[2].p) / 2) }; });
     const onChart = () => page.evaluate(() => ChartView.tools.list.some((d) => d.id === "trade-position"));
     const kept = async () => (await trades(page)).find((t) => t.id === mine.id);
-    await talk(page); await page.locator("#labAsk").fill("that is all"); await page.locator("#labSend").click(); await page.locator("#labWrap").click({ timeout: 15000 }); await expect(page.locator(".lab-done")).toBeVisible({ timeout: 15000 }); await page.keyboard.press("Escape"); // D100: the fields show once the talk is done
+    await talk(page); await page.locator("#labAsk").fill("that is all"); await page.locator("#labSend").click(); await page.locator("#labWrap").click({ timeout: 15000 }); await expect(page.locator(".lab-fillbar.done")).toBeVisible({ timeout: 30000 }); // D115: filled by itself, then the trader works on // D100: the fields show once the talk is done
     await page.locator("#labName").fill("My setup"); // a review in progress
     await expect.poll(async () => (await kept()).name).toBe("My setup");
     let m = await mid();
@@ -294,8 +300,8 @@ test.describe("the Lab", () => {
     expect(await onChart()).toBe(true);
     await page.locator("#labUnlock").click();
     await expect.poll(async () => (await kept()).locked).toBe(false);
-    // submitted: the position stays too
-    await page.locator('[data-grade="A"]').click();
+    // submitted: the position stays too (the grade is Claude's from the fill, D115)
+    await expect(page.locator('[data-grade="A"]')).toHaveAttribute("aria-pressed", "true");
     await page.locator("#labSubmit").click();
     await expect.poll(async () => (await kept()).submitted).toBe(true);
     m = await mid(); await page.mouse.click(m.x, m.y); await page.keyboard.press("Delete");
@@ -775,6 +781,39 @@ test.describe("the Lab", () => {
     await expect(page.locator("#labEntry .lab-entry-check").first()).toBeHidden();
   });
 
+  test("after the talk Claude fills the review by itself while the page waits, and the trader checks it (D115)", async ({ page, app }) => {
+    // the trader, 2026-10-11: "when claude is filling, shouldn't everything be disabled to wait for claude? ... it has to fill
+    // directly the best don't have to wait for me to add, so it's supposed to happen after the talk and i would just review"
+    seed(app, 1);
+    await openLab(page, "/" + encodeURIComponent(idOf(1)));
+    await talk(page);
+    await page.locator("#labAsk").fill("that is all, slow story"); await page.locator("#labSend").click();
+    await page.locator("#labWrap").click({ timeout: 15000 });
+    // the page waits: the bar says the step, the review is held, the talk takes no message
+    await expect(page.locator("#labTalk")).toBeHidden();
+    await expect(page.locator(".lab-fillbar")).toContainText("What happened, step 1 of 3");
+    await expect(page.locator("#labParts")).toHaveAttribute("inert", ""); // what happened, the checklist, the verdict, the script, the history
+    await expect(page.locator("#labPath")).toHaveAttribute("inert", "");
+    await talk(page);
+    await expect(page.locator("#labSend")).toBeDisabled();
+    await page.keyboard.press("Escape");
+    // stopped: nothing is held, Fill is there again; filled now without a slow story, every part is in, nothing to pick
+    await page.locator(".lab-fillbar .lab-stop").click();
+    await expect(page.locator("#labParts")).not.toHaveAttribute("inert", "");
+    await page.evaluate((id) => fetch("/api/lab/trades/update", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ id, changes: { dialog: [{ from: "trader", text: "that is all" }, { from: "claude", text: "Done.", done: "I have what the script needs.", wrapped: true }] } }) }), idOf(1));
+    await openLab(page, "/" + encodeURIComponent(idOf(1)));
+    await page.locator('[data-part="talk"] #labFill').click();
+    await expect(page.locator(".lab-fillbar.done")).toContainText("Claude filled the review from your talk", { timeout: 30000 });
+    const t = (await trades(page)).find((x) => x.id === idOf(1));
+    expect([t.grade, t.gradeWhy, t.name, t.tags.length > 0, (t.story || []).length > 0]).toEqual(["A", "A clean turn after a small sweep", "London Asia low sweep", true, true]);
+    await expect(page.locator('.lab-verdict [data-grade="A"]')).toHaveAttribute("aria-pressed", "true");
+    await expect(page.locator(".lab-step")).not.toHaveCount(0); // the script's lines are in, not waiting to be taken
+    await expect(page.locator(".lab-draft li")).toHaveCount(0);
+    await expect(page.locator(".lab-draft-ask")).toBeVisible(); // Claude's question stays to answer
+    await page.locator("#labFilledOk").click();
+    await expect(page.locator(".lab-fillbar")).toHaveCount(0);
+  });
+
   test("the waits and the questions breathe too: Claude filling the review with its Stop, and the confirm dialog", async ({ page, app }) => {
     // the trader, 2026-10-11, on the talk card while Claude filled the review: "look on how text is broken ... no spacing being
     // applied at the bottom, no breathing space" (the wait line ran out of its card, the Stop sat on 28px of empty room)
@@ -783,20 +822,19 @@ test.describe("the Lab", () => {
     await openLab(page, "/" + encodeURIComponent(idOf(1)));
     await talk(page);
     await page.locator("#labAsk").fill("that is all, slow story"); await page.locator("#labSend").click(); // the story takes its time: the wait shows
-    await page.locator("#labWrap").click({ timeout: 15000 });
-    await page.keyboard.press("Escape");
+    await page.locator("#labWrap").click({ timeout: 15000 }); // D115: the fill starts by itself
+    await expect(page.locator(".lab-fillbar .lab-stop")).toBeVisible({ timeout: 5000 });
     for (const [w, h] of [[1280, 800], [1440, 900], [1100, 760]]) {
       await page.setViewportSize({ width: w, height: h });
-      await expect(page.locator('[data-part="talk"] #labFill')).toBeVisible();
-      await audit('[data-part="talk"]', `the talk's card, done, at ${w}`);
-    }
-    await page.locator('[data-part="talk"] #labFill').click();
-    await expect(page.locator('[data-part="talk"] .lab-wait-row .lab-stop')).toBeVisible({ timeout: 5000 });
-    for (const [w, h] of [[1280, 800], [1440, 900], [1100, 760]]) {
-      await page.setViewportSize({ width: w, height: h });
+      await audit(".lab-fillbar", `the fill's bar at ${w}`);
       await audit('[data-part="talk"]', `the talk's card while Claude fills the review, at ${w}`);
     }
-    await page.locator('[data-part="talk"] .lab-stop').click();
+    await page.locator(".lab-fillbar .lab-stop").click();
+    await expect(page.locator('[data-part="talk"] #labFill')).toBeVisible(); // stopped: the trader can fill it again
+    for (const [w, h] of [[1280, 800], [1440, 900], [1100, 760]]) {
+      await page.setViewportSize({ width: w, height: h });
+      await audit('[data-part="talk"]', `the talk's card, done, at ${w}`);
+    }
     // the confirm dialog
     await page.locator("#labDelete").click();
     await expect(page.locator("#labConfirm")).toBeVisible();
@@ -829,17 +867,12 @@ test.describe("the Lab", () => {
         await page.locator("#labAsk").fill("London took the Asia low and closed back above it, flag it"); await page.locator("#labSend").click();
         await expect(page.locator(".lab-msg.claude:not(.thinking)")).toHaveCount(1, { timeout: 15000 });
         await page.locator("#labAsk").fill("that is all"); await page.locator("#labSend").click();
-        await page.locator("#labWrap").click({ timeout: 15000 }); 
-        await expect(page.locator(".lab-done")).toBeVisible({ timeout: 15000 });
-        await page.locator("#labFill").click();
+        await page.locator("#labWrap").click({ timeout: 15000 }); // D115: the fill starts by itself
         await expect(page.locator("#labToScript")).toBeVisible({ timeout: 30000 });
         await page.keyboard.press("Escape");
-        await page.locator("#labName").fill("London Asia low sweep"); await page.locator("#labName").blur();
+        await expect(page.locator(".lab-fillbar.done")).toBeVisible({ timeout: 30000 }); // D115: named, graded and scripted by Claude
         await expect.poll(async () => (await trades(page)).find((x) => x.id === idOf(1)).name).toBe("London Asia low sweep");
-        await page.locator("#labDraft").click();
-        await expect(page.locator(".lab-draft li").first()).toBeVisible({ timeout: 20000 });
-        await page.locator("#labDraftAll").click();
-        await page.locator('[data-grade="A"]').click();
+        await expect(page.locator(".lab-step").first()).toBeVisible();
         await page.locator("#labSubmit").click();
         await expect(page.locator(".lab-ver")).toHaveCount(1);
         await openLab(page, "/" + encodeURIComponent(idOf(1)));
@@ -1017,17 +1050,14 @@ test.describe("the Lab", () => {
     // D108: Claude proposes to wrap up, nothing more shows until the trader does
     await expect(page.locator(".lab-ready")).toContainText("Claude has what the script needs", { timeout: 15000 });
     await expect(page.locator('[data-part="verdict"]')).toBeHidden();
-    await page.locator("#labWrap").click();
-    await expect(page.locator(".lab-done")).toBeVisible({ timeout: 15000 });
     // the flag stands in Claude's message, where the trader reads it (D102)
     await expect(page.locator(".lab-msg.claude .lab-flags li").last()).toContainText("The checklist read the 5m swing");
-    // nothing is asked of Claude by itself (D102: "the system should not do anything yet without me knowing about it"): no
-    // story, no verdict, until the trader fills the review from the talk
+    // nothing is asked of Claude by itself before the trader wraps the talk up (D102: "the system should not do anything yet
+    // without me knowing about it"): no story, no verdict
     await page.waitForTimeout(1500);
     let saved = (await trades(page)).find((t) => t.id === idOf(1));
     expect([(saved.story || []).length, !!saved.proposal]).toEqual([0, false]);
-    await page.locator("#labFill").click();
-    await page.keyboard.press("Escape");
+    await page.locator("#labWrap").click(); // D115: the wrap up is the word, Claude fills the review from it at once
     await expect(page.locator("#labStory .lab-told .what")).toHaveText(["The Asia low was taken and price turned up", "The rules bought after the 15m turned"], { timeout: 20000 });
     // the talk is done: the rest of the review shows, and what the talk found the system missed stands under the checklist
     for (const sel of ["#labStory", "#labEntry", '[data-part="verdict"]', "#labScript"]) await expect(page.locator(sel)).toBeVisible();
@@ -1047,17 +1077,14 @@ test.describe("the Lab", () => {
     // the order of the page: the talk, what happened, then the verdict (quick answers, grade, name)
     const order = await page.evaluate(() => { const at = (sel) => document.querySelector(sel).getBoundingClientRect().top + document.querySelector("#labDetail").scrollTop; return ['[data-part="talk"]', "#labStory", ".lab-quick-group", ".lab-verdict", "#labName"].map(at); });
     expect([...order].sort((a, b) => a - b)).toEqual(order);
-    // this setup won: the quick answers ask what made it work; what to do better is there, folded away
+    // this setup won: the quick answers ask what made it work and what you would still do better; Claude picked its own (D115)
+    await expect(page.locator(".lab-fillbar.done")).toBeVisible({ timeout: 30000 });
     await expect(page.locator(".lab-quick-h")).toHaveText(["What made it work", "Anything you would still do better"]);
-    await expect(page.getByRole("button", { name: "Chasing, no retracement", exact: true })).toBeHidden();
-    await page.locator("summary.lab-quick-h").click();
-    await expect(page.getByRole("button", { name: "Chasing, no retracement", exact: true })).toBeVisible();
-    // the name Claude proposed with the verdict: one click names the setup, and Claude drafts its script
-    await page.locator('[data-use-name="London Asia low sweep"]').click();
+    await expect(page.getByRole("button", { name: "Chasing, no retracement", exact: true })).toHaveAttribute("aria-pressed", "true");
+    // the name Claude proposed is the setup's name now, and its script's lines are in
     await expect.poll(async () => (await trades(page)).find((t) => t.id === idOf(1)).name).toBe("London Asia low sweep");
-    await expect(page.locator(".lab-draft")).toHaveCount(0); // D102: a name picked asks Claude nothing by itself
-    await page.locator("#labDraft").click();
-    await expect(page.locator(".lab-draft")).toContainText("The level is taken in the killzone", { timeout: 20000 });
+    await expect(page.locator(".lab-step", { hasText: "The level is taken in the killzone" })).toBeVisible();
+    await expect(page.locator(".lab-draft li")).toHaveCount(0);
     // a line seen otherwise: Discuss opens the talk with that line quoted
     await page.locator("#labStory .lab-told-row").first().hover();
     await page.locator("#labStory .lab-discuss").first().click();
@@ -1192,8 +1219,7 @@ test.describe("the Lab", () => {
     await page.locator("#labWrap").click();
     await expect(page.locator(".lab-done")).toContainText("I have what the script needs.");
     await expect(page.locator(".lab-open")).toHaveCount(0);
-    // D102: the trader fills the review from the talk; then the script is one click away
-    await page.locator("#labFill").click();
+    // D115: wrapped up, Claude fills the review by itself; then the script is one click away
     await page.locator("#labToScript").click({ timeout: 20000 });
     await expect.poll(() => page.evaluate(() => { const s = document.querySelector("#labScript").getBoundingClientRect(), d = document.querySelector("#labDetail").getBoundingClientRect(); return s.top >= d.top - 2 && s.top < d.bottom; })).toBe(true); // the script is in view
   });

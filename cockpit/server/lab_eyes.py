@@ -265,10 +265,13 @@ def map_gaps(market, at, entry, chart_gaps=(), drawn=False):
     return out
 
 
-def level_names(chart, boxes, today=None, market=None, at=None):
+def level_names(chart, boxes, today=None, market=None, at=None, rows=None):
     """Every price level the trader can see at the entry, each with every name it carries, the sessions' names first (they are
     the trader's words): [{price, names}], highest first. A session older than the newest of its name is "the Asia before".
-    With the market map, the previous 4H, day and week come from it, from the close of their period (D82)."""
+    With the market map, the previous 4H, day and week come from it, from the close of their period (D82).
+    rows (D114): the 1m candles before the entry; a high or a low price traded through after it existed and before the entry
+    gets takenAt, the minute of the first candle beyond it (the Nexus rule, "Until Mitigated": a high is taken by a high above
+    it, a low by a low under it). The chart ends such a session level there: a taken level is in no target's way."""
     import lab_claude  # the chart's own levels and the trader's drawings (named there)
 
     periods, labels = (
@@ -318,7 +321,75 @@ def level_names(chart, boxes, today=None, market=None, at=None):
         if when is not None:
             hit.setdefault("sinceOf", {}).setdefault(n, when)
             hit["since"] = min(hit["sinceOf"].values())
+    if rows and at is not None:
+        for x in out:
+            kind = next((k for n in x["names"] if (k := level_side(n))), None)
+            if kind is None or x.get("since") is None:
+                continue
+            p = x["price"]
+            hit = next(
+                (
+                    r
+                    for r in rows
+                    if x["since"] <= r[0] < at
+                    and (r[2] > p if kind == "high" else r[3] < p)
+                    and not _same(r[2] if kind == "high" else r[3], p)
+                ),
+                None,
+            )
+            if hit is not None:
+                x["takenAt"] = hit[0]
     return sorted(out, key=lambda x: -x["price"])
+
+
+def level_side(name):
+    """Whether a level's name makes it a high or a low (D114): "Asia high", "previous day's high (PDH)", "equal highs", "swing
+    LH" are highs; the mirror words lows. None for a zone, a line or a drawing."""
+    n = (name or "").lower()
+    if re.search(r"\bhighs?\b|\b(hh|lh)\b", n):
+        return "high"
+    if re.search(r"\blows?\b|\b(ll|hl)\b", n):
+        return "low"
+    return None
+
+
+def session_only(level):
+    """A level whose every name is a session's high or low: the chart ends its line where price trades through it (D114)."""
+    return all(
+        any(
+            n.split(" so far")[0].endswith(f"{s} {k}")
+            for s, _, _ in SESSIONS
+            for k in ("high", "low")
+        )
+        for n in level.get("names") or []
+    )
+
+
+def away_from_top(x):
+    return -x["price"]
+
+
+def nearest_both_sides(levels, entry, reach, n=14):
+    """The levels Claude is told (D114): within reach of the entry, the nearest above and the nearest below, half each (the rest
+    from the other side when one side has fewer), highest first. The 14 highest alone left a sell without a level toward its
+    target."""
+
+    def away(x):
+        return abs(x["price"] - entry)
+
+    def above(x):
+        return x["price"] >= entry
+
+    near = [x for x in levels or [] if away(x) <= reach]
+    up = sorted((x for x in near if above(x)), key=away)
+    down = sorted((x for x in near if not above(x)), key=away)
+    k_up = min(len(up), max(n // 2, n - len(down)))
+    return sorted(up[:k_up] + down[: n - k_up], key=away_from_top)
+
+
+def live(levels):
+    """The levels price had not traded through by the entry (D114): the ones the chart still draws as levels."""
+    return [x for x in levels or [] if not x.get("takenAt")]
 
 
 TF_MS = {
@@ -562,7 +633,9 @@ def surroundings(trade, chart, m1, by_tf, market=None):
     at = trade["entryTime"]
     before = [r for r in m1 or [] if r[0] < at]
     boxes = sessions(before, at, raw=True)
-    names = level_names(chart, boxes, today=berlin(at)[:-6], market=market, at=at)
+    names = level_names(
+        chart, boxes, today=berlin(at)[:-6], market=market, at=at, rows=before
+    )
     boxes = [{k: v for k, v in b.items() if not k.startswith("_")} for b in boxes]
     table = {
         str(x.get("tf", "")).lower(): x
@@ -613,14 +686,28 @@ def surroundings(trade, chart, m1, by_tf, market=None):
         "entry": berlin(at),
         "killzone": ((chart or {}).get("nexusTable") or {}).get("killzone"),
         "sessions": boxes,
+        # D114: a level price traded through before the entry says so, and from when: it was liquidity taken, not a level ahead
         "levels": [
-            {"price": x["price"], "names": x["names"]}
-            for x in names
-            if abs(x["price"] - trade["entry"])
-            <= 12 * abs(trade["entry"] - trade["stop"])
-        ][:14],
+            {
+                "price": x["price"],
+                "names": x["names"],
+                **(
+                    {
+                        "takenBeforeTheEntryAt": berlin(
+                            x["takenAt"],
+                            day=berlin(x["takenAt"])[:-6] != berlin(at)[:-6],
+                        )
+                    }
+                    if x.get("takenAt")
+                    else {}
+                ),
+            }
+            for x in nearest_both_sides(
+                names, trade["entry"], 12 * abs(trade["entry"] - trade["stop"])
+            )
+        ],
         "timeframes": frames,
-        "theTradeAfterItsEntry": course(trade, m1, names),
+        "theTradeAfterItsEntry": course(trade, m1, live(names)),
         # the EMA channel and the RSI of each timeframe at the entry, from the market map the chart is drawn from
         "emaAndRsiAtTheEntry": _state(market, at) or "(no market map)",
     }
@@ -877,7 +964,9 @@ def moments(trade, chart, m1, by_tf=None, market=None):
     before = [r for r in m1 if r[0] < at]
     boxes = sessions(before, at, raw=True)
     lines = []  # the levels of the line: a session still running has none yet
-    for lv in level_names(chart, boxes, today=berlin(at)[:-6], market=market, at=at):
+    for lv in level_names(
+        chart, boxes, today=berlin(at)[:-6], market=market, at=at, rows=before
+    ):
         keep = [n for n in lv["names"] if " so far" not in n]
         if keep:
             known = [t for n, t in (lv.get("sinceOf") or {}).items() if n in keep]
@@ -1207,7 +1296,7 @@ def moments(trade, chart, m1, by_tf=None, market=None):
             )
     ms = {}
     if risk:
-        course(trade, m1, lines, ms)
+        course(trade, m1, live(lines), ms)
     opened, exit_ = ms.get("opened"), ms.get("exit")
     if risk and opened is None:
         add(at + MIN, "entry", "trade", "Entry never filled")

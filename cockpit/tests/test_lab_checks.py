@@ -197,6 +197,36 @@ class Checklist(unittest.TestCase):
         )
         self.assertEqual(c["day"]["fact"], "The first trade of the day")
 
+    def test_a_level_taken_before_the_entry_is_in_nobodys_way(self):
+        # D114, the SOL review of 5 Oct: "the new york both levels were already taken, how come claude/system are not seeing
+        # this?" The checklist named yesterday's New York lunch low as in the target's way though New York PM had traded
+        # through it hours before. The chart ends a session level when price trades through it (Nexus, "Until Mitigated").
+        rows = with_bar(
+            self.rows, utc(2026, 10, 5, 5, 0), 121.0, 121.0, 120.95, 121.0
+        )  # 07:00: the Asia low taken
+        c = self.checks(rows=rows)
+        self.assertEqual(c["target"]["fact"], "1.75R")
+        import lab_eyes as E
+
+        at = self.at
+        before = [r for r in rows if r[0] < at]
+        lv = [
+            x
+            for x in E.level_names(
+                {},
+                E.sessions(before, at, raw=True),
+                today=E.berlin(at)[:-6],
+                at=at,
+                rows=before,
+            )
+            if "Asia low" in x["names"]
+        ]
+        self.assertEqual(lv[0].get("takenAt"), utc(2026, 10, 5, 5, 0))
+        # without the take the Asia low is still in the way
+        self.assertEqual(
+            self.checks()["target"]["fact"], "1.75R, in the way: the Asia low (121)"
+        )
+
     def test_the_sweep_is_timed_from_the_first_reach_of_the_move_not_a_later_cross(
         self,
     ):
