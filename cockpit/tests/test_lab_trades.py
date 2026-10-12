@@ -1700,6 +1700,85 @@ class Memory(unittest.TestCase):
             self.C.others_text(self.trade, []), "(no other reviewed trade yet)"
         )
 
+    def test_claude_draws_with_the_traders_fib_tool_and_knows_every_tool_and_indicator(
+        self,
+    ):
+        # D116 (the trader, 2026-10-12, on Claude's offer "Draw the leg: the leg for the fib": "claude should use the Fib tool
+        # we have ... make sure claude/system are aware of all the tools and indicators we have")
+        at = 1791099300000
+        got = self.C.parse_reply(
+            "Read it from the fib.\nDO: fib | the fib of the leg | 09:09 | 121.85 | 09:20 | 121.35\nDO: fib | no prices | 09:09 | x | 09:20 |\n",
+            at,
+        )
+        self.assertEqual(
+            got["actions"],
+            [
+                {
+                    "do": "fib",
+                    "label": "the fib of the leg",
+                    "time": at - 26 * 60000,
+                    "price": 121.85,
+                    "until": at - 15 * 60000,
+                    "price2": 121.35,
+                }
+            ],
+        )
+        v = self.C.VOICE
+        self.assertIn("DO: fib |", v)
+        self.assertNotIn("the leg you read the 0.5 from", v)
+        for tool in (
+            "horizontal ray",
+            "zone",
+            "leg",
+            "fib",
+            "long and short position",
+            "measure",
+        ):
+            self.assertIn(tool, self.C.COCKPIT)
+        for module in (
+            "swing",
+            "internal",
+            "CHoCH",
+            "BOS",
+            "EMA channel",
+            "Asia",
+            "London",
+            "New York AM",
+            "New York lunch",
+            "New York PM",
+            "previous day",
+            "equal highs",
+            "Market Direction Table",
+            "FVG",
+            "Liquidity Swings",
+            "S/R channels",
+            "RSI",
+            "divergence",
+            "Volume",
+        ):
+            self.assertIn(module, self.C.COCKPIT)
+        self.assertIn(
+            self.C.COCKPIT,
+            self.C.prompt(
+                dict(self.trade, dialog=[{"from": "trader", "text": "x"}]), None, True
+            ),
+        )
+        # a fib Claude drew is Claude's, never the trader's
+        mine = self.C.drawing_levels(
+            [{"tool": "fib", "points": [{"price": 2.0}, {"price": 1.0}]}]
+        )
+        its = self.C.drawing_levels(
+            [
+                {
+                    "tool": "fib",
+                    "by": "claude",
+                    "points": [{"price": 2.0}, {"price": 1.0}],
+                }
+            ]
+        )
+        self.assertIn((1.5, "your fib 0.5"), mine)
+        self.assertIn((1.5, "Claude's fib 0.5"), its)
+
     def test_claudes_lists_and_drawings_are_told_apart_from_its_words(self):
         at = 1791099300000
         got = self.C.parse_reply(

@@ -904,6 +904,7 @@ const LabView = (function () {
       else if (a.do === "try") onChart.push(chartAct(at, "Try this position", a.label));
       else if (a.do === "box") onChart.push(chartAct(at, "Draw the zone", a.label));
       else if (a.do === "leg") onChart.push(chartAct(at, "Draw the leg", a.label));
+      else if (a.do === "fib") onChart.push(chartAct(at, "Draw the fib", a.label)); // D116: the trader's own Fib tool
       else acts.push(keepRow(a, at));
     });
     const grp = (title, items, cls) => (items.length ? `<div class="lab-offer-grp"><p class="lab-offer-h">${title}</p><ul class="lab-acts ${cls}">${items.join("")}</ul></div>` : "");
@@ -937,7 +938,7 @@ const LabView = (function () {
   async function doAct(t, a, b) {
     if (a.do === "show") { if (ChartView.mark(a)) hint(Number.isFinite(a.price) ? `${a.label} is marked on the chart.` : "The replay is at that moment."); }
     else if (a.do === "goto") { if (ChartView.gotoMoment(a.time)) hint(`The replay is at ${hhmm.format(new Date(a.time))}.`); }
-    else if (a.do === "box" || a.do === "leg") { if (ChartView.mark(a)) hint(`${a.label} is on the chart. Move it where it belongs: Claude sees where it stands.`); else hint("That could not be drawn here."); }
+    else if (a.do === "box" || a.do === "leg" || a.do === "fib") { if (ChartView.mark(a)) hint(`${a.label} is on the chart. Move it where it belongs: Claude sees where it stands.`); else hint("That could not be drawn here."); }
     else if (a.do === "try") { if (ChartView.tryPosition(a)) hint("That position is beside yours, under Your lessons, with how it did."); else hint("That stop is on the wrong side of the entry."); }
     else if (a.do === "why") { t.gradeWhy = a.text; if (await change({ gradeWhy: a.text })) hint("That is the why of your grade now. It shows in Your verdict."); }
     else if (a.do === "name") { t.name = a.text; if (await change({ name: a.text })) hint(`The setup is named "${a.text}". Its script is kept under that name.`); }

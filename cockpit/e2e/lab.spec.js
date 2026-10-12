@@ -1233,12 +1233,19 @@ test.describe("the Lab", () => {
     await expect(page.locator(".lab-msg.claude:not(.thinking)")).toHaveCount(1, { timeout: 15000 });
     await page.getByRole("button", { name: "Draw the zone, the 0.5 zone" }).click();
     await page.getByRole("button", { name: "Draw the leg, the leg" }).click();
+    // D116 (2026-10-12: "claude should use the Fib tool we have"): a fib is drawn with the trader's own Fib tool and levels
+    await page.getByRole("button", { name: "Draw the fib, the fib of the leg" }).click();
     const mine = () => page.evaluate(() => ChartView.tools.list.filter((d) => d.by === "claude").map((d) => ({ tool: d.tool, text: d.style.text, prices: d.points.map((q) => q.p) })).sort((x, y) => (x.tool < y.tool ? 1 : -1)));
-    await expect.poll(mine).toEqual([{ tool: "rect", text: "the 0.5 zone", prices: [0.097, 0.0966] }, { tool: "path", text: "the leg", prices: [0.0975, 0.096] }]);
-    await expect.poll(async () => (await trades(page))[0].drawings.filter((d) => d.by === "claude").length).toBe(2); // kept with the trade
+    await expect.poll(mine).toEqual([{ tool: "rect", text: "the 0.5 zone", prices: [0.097, 0.0966] }, { tool: "path", text: "the leg", prices: [0.0975, 0.096] }, { tool: "fib", text: "the fib of the leg", prices: [0.0975, 0.096] }]);
+    expect(await page.evaluate(() => ChartView.tools.list.find((d) => d.by === "claude" && d.tool === "fib").style.levels.map((l) => l.coeff))).toEqual([0, 0.5, 1, -0.236, -0.618]); // the trader's levels
+    // a leg of minutes inside one candle of the open timeframe keeps its own minutes (the JTO review of 7 Oct: the leg of
+    // 08:18 to 08:28 was stored at one time, drawn upright, on every timeframe)
+    const kept = await page.evaluate(() => { const ms = ChartView.chart.tfMs(), t = ChartView.lab.t.entryTime - 2 * ms + 60000; ChartView.mark({ do: "fib", label: "inside one candle", time: t, until: t + 3 * 60000, price: 0.0975, price2: 0.096 }); const d = ChartView.tools.list.find((x) => x.by === "claude" && x.style.text === "inside one candle"); return [d.points[1].t - d.points[0].t, 3 * 60000]; });
+    expect(kept[0]).toBe(kept[1]);
+    await expect.poll(async () => (await trades(page))[0].drawings.filter((d) => d.by === "claude").length).toBe(4); // kept with the trade
     // the same thing offered again is one drawing, not two
     await page.getByRole("button", { name: "Draw the zone, the 0.5 zone" }).click();
-    expect((await mine()).length).toBe(2);
+    expect((await mine()).length).toBe(4);
     // the trader corrects the zone by dragging it; the next message tells Claude where its zone stands now
     const at = await page.evaluate(() => { const c = ChartView.chart, d = ChartView.tools.list.find((x) => x.by === "claude" && x.tool === "rect"), r = document.getElementById("cvChart").getBoundingClientRect(); return { x: r.left + (c.xOf(d.points[0].t) + c.xOf(d.points[1].t)) / 2, y: r.top + (c.series.priceToCoordinate(d.points[0].p) + c.series.priceToCoordinate(d.points[1].p)) / 2 }; });
     await page.mouse.move(at.x, at.y); await page.mouse.down(); await page.mouse.move(at.x, at.y - 40, { steps: 6 }); await page.mouse.up();

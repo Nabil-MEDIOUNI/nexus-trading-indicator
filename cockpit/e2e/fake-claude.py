@@ -110,6 +110,7 @@ else:
 if "draw it" in prompt:
     print("DO: box | the 0.5 zone | 0.0970 | 0.0966 | 05:00 | 05:30")
     print("DO: leg | the leg | 05:00 | 0.0975 | 05:30 | 0.0960")
+    print("DO: fib | the fib of the leg | 05:00 | 0.0975 | 05:30 | 0.0960")
 print(
     "my zone seen"
     if '"by":"claude"' in prompt and '"rect"' in prompt

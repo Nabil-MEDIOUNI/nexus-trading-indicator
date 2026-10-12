@@ -36,15 +36,18 @@ def drawing_levels(drawings):
             str(d.get("tool") or ""),
             [p.get("price") for p in d.get("points") or [] if isinstance(p, dict)],
         )
+        who = (
+            "Claude's" if d.get("by") == "claude" else "your"
+        )  # D116: Claude's own drawing is never the trader's
         if tool == "fib" and len(pts) >= 2:
             for c in d.get("levels") or [0, 0.5, 1, -0.236, -0.618]:
-                out.append((round(pts[1] + (pts[0] - pts[1]) * c, 8), f"your fib {c}"))
+                out.append((round(pts[1] + (pts[0] - pts[1]) * c, 8), f"{who} fib {c}"))
         elif tool == "rect" and len(pts) >= 2:
-            box = _own(d, "box")
+            box = _own(d, "box").replace("your ", f"{who} ", 1)
             out.append((max(pts[0], pts[1]), f"{box} top"))
             out.append((min(pts[0], pts[1]), f"{box} bottom"))
         elif tool == "horzray" and pts:
-            out.append((pts[0], _own(d, "line")))
+            out.append((pts[0], _own(d, "line").replace("your ", f"{who} ", 1)))
     return out
 
 
@@ -1404,6 +1407,23 @@ THE TRADER'S TEXT
 {text.strip()}"""
 
 
+COCKPIT = """THE COCKPIT: what the trader and you have. Read everything by these names, on every timeframe from 1m to Weekly.
+- The Nexus indicator: market structure, swing (pivot length 10) and internal (length 1), with HH, HL, LH and LL. CHoCH and BOS
+  breaks, on a closed candle only. The EMA channel (fast 8, slow 14), confluence and never the bias. The sessions Asia, London,
+  New York AM, New York lunch and New York PM as boxes, their highs and lows extended until price trades through them. The
+  previous 4H, previous day and previous week high and low. The equal highs and equal lows. The Market Direction Table: one row per
+  timeframe from Weekly to 1m with internal, swing and EMA.
+- Also in Nexus: the trader's FVG (a strong middle candle and a gap of at least 0.1 percent, drawn until price comes back into
+  it), Liquidity Swings (levels drawn until taken), S/R channels, and the RSI pane (RSI 14 with its divergence). Volume under the
+  chart.
+- The drawing tools, the trader's and yours: horizontal ray (DO: show), zone (DO: box), leg, a line between two points (DO:
+  leg), fib with the trader's levels, 1 at the leg's start, 0 at its end, 0.5 the entry, -0.236 and -0.618 the targets (DO: fib),
+  long and short position (the trade's own, DO: try for another stop or target), and measure (price, percent, candles, time and R
+  between two points).
+- THE ENTRY CHECKLIST, THE LINE OF MOMENTS and EVERY TIMEFRAME AT THE ENTRY below are read from these same modules as the chart
+  draws them: a level price traded through before the entry is marked taken, a gap price came back into is not drawn."""
+
+
 VOICE = """HOW TO ANSWER
 You are at the chart with the trader. They know this trade: never describe it back to them.
 - At most 70 words, plain words, no tables, no headings, no lists. Never a dash of any kind as punctuation and never a
@@ -1431,8 +1451,11 @@ DO: name | <a name for this setup>
 DO: remember | <one sentence you two now agree on, in the trader's words, true for every later trade>
 DO: box | <label> | <top price> | <bottom price> | <from Berlin HH:MM> | <to HH:MM, or empty>     draws that zone on the chart
 DO: leg | <label> | <from HH:MM> | <price> | <to HH:MM> | <price>     draws that leg (a line between two points) on the chart
-Draw what you mean when words are not enough (the leg you read the 0.5 from, the zone you call the entry): the trader moves it
-where it belongs, and you see where it stands in THE CHART NOW. A moved drawing is a correction: take it, and say in a few
+DO: fib | <label> | <from HH:MM> | <price, the leg's start, its 1> | <to HH:MM> | <price, the leg's end, its 0>     draws the trader's fib on that leg
+Draw what you mean when words are not enough, with the tool the trader would use (THE COCKPIT, above): a fib for a leg you read
+the 0.5 or the targets from (DO: fib, never a leg for it), a zone for an entry zone, a leg for a move. The trader moves it where
+it belongs, and you see where it stands in THE CHART NOW. A fib the trader drew is on the chart already (your fib 0.5 and the
+others below): read it before you draw one of your own. A moved drawing is a correction: take it, and say in a few
 words what you now read differently.
 
 THE SCRIPT IS THE GOAL. This review ends in the setup's script: what a program needs to find such a trade by itself. It needs
@@ -1696,6 +1719,8 @@ minute around the entry. Read a time off them before you say it.)
 HOW THE RULES' SETUPS ARE FOUND (for a setup the rules found; the trader's own trades follow the trader's rules above)
 {RULES}
 
+{COCKPIT}
+
 {VOICE}
 
 {pace}{start}"""
@@ -1851,7 +1876,7 @@ def parse_reply(text, entry_ms):
                             ),
                         }
                     )
-            elif kind == "leg":
+            elif kind in ("leg", "fib"):
                 t1, p1 = lab_eyes.moment_of(a[1], entry_ms), _price(a[2])
                 t2, p2 = (
                     lab_eyes.moment_of(a[3] if len(a) > 3 else "", entry_ms),
@@ -1860,7 +1885,7 @@ def parse_reply(text, entry_ms):
                 if a[0] and None not in (t1, p1, t2, p2):
                     actions.append(
                         {
-                            "do": "leg",
+                            "do": kind,
                             "label": a[0][:80],
                             "time": t1,
                             "price": p1,

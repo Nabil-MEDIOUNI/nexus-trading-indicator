@@ -207,14 +207,17 @@ const ChartView = (function () {
     if (!lab || !chartObj) return false;
     // a zone or a leg (D72: "claude can draw with me so i can correct it"): a rectangle or a line between two points in
     // Claude's colour, kept with the trade; the trader moves it like any drawing, and Claude is told where it stands
-    if (a.do === "box" || a.do === "leg") {
-      const ms0 = chartObj.tfMs(), at = (t) => { const b = chartObj.barAt(t); return b ? b.time : t; }, label = String(a.label || "").slice(0, 60);
+    if (a.do === "box" || a.do === "leg" || a.do === "fib") {
+      const ms0 = chartObj.tfMs(), at = (t) => Math.floor(t / 60000) * 60000, label = String(a.label || "").slice(0, 60); // the minute Claude named, never the open candle's time: on a higher timeframe a leg of minutes would be stored upright for good
       if (!Number.isFinite(a.time)) return false;
       const t2 = Number.isFinite(a.until) && a.until > a.time ? a.until : a.time + 12 * ms0;
       let d;
       if (a.do === "box") {
         if (!Number.isFinite(a.top) || !Number.isFinite(a.bottom)) return false;
         d = { tool: "rect", points: [{ t: at(a.time), p: a.top }, { t: at(t2), p: a.bottom }], style: Object.assign({}, DrawTools.DEFAULTS.rect, { fill: "rgba(126, 87, 194, 0.12)", border: CLAUDE_COLOR, color: CLAUDE_COLOR, textColor: CLAUDE_COLOR, dash: 2, text: label }) };
+      } else if (a.do === "fib") { // D116: the trader's Fib tool with the trader's levels, its leg in Claude's colour
+        if (!Number.isFinite(a.price) || !Number.isFinite(a.price2) || !Number.isFinite(a.until)) return false;
+        d = { tool: "fib", points: [{ t: at(a.time), p: a.price }, { t: at(a.until), p: a.price2 }], style: Object.assign({}, DrawTools.DEFAULTS.fib, { trend: { color: CLAUDE_COLOR, width: 2, dash: 2 }, text: label }) };
       } else {
         if (!Number.isFinite(a.price) || !Number.isFinite(a.price2)) return false;
         d = { tool: "path", points: [{ t: at(a.time), p: a.price }, { t: at(t2), p: a.price2 }], style: Object.assign({}, DrawTools.DEFAULTS.path, { color: CLAUDE_COLOR, textColor: CLAUDE_COLOR, dash: 2, text: label }) };
