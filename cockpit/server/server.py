@@ -1083,6 +1083,127 @@ def ask_about_trade(body):
     return lab_call(lab_store.update, trade["id"], {"dialog": dialog + [answer]})
 
 
+def redo_setup(body):
+    """Claude redoes a whole setup (D119): {name, ids, brief, retire}. The trades take the name; Claude writes the one script
+    of the name from every trade of it, for both directions, and it replaces the lines of the name and of the names it retires;
+    then each trade's whole review is redone with the setup in the trader's words and used (the review before it is a version
+    of the trade's history), and the trade is filled (D118). Nothing is half done silently: the first refusal stops it."""
+    b = body if isinstance(body, dict) else {}
+    name, ids, brief = (
+        (b.get("name") or "").strip(),
+        b.get("ids"),
+        (b.get("brief") or "").strip(),
+    )
+    retire = [
+        x.strip() for x in b.get("retire") or [] if isinstance(x, str) and x.strip()
+    ]
+    if (
+        not name
+        or len(name) > 120
+        or not isinstance(ids, list)
+        or not ids
+        or len(ids) > 12
+        or not brief
+        or len(brief) > 4000
+    ):
+        raise HttpError(
+            400,
+            "bad_request",
+            "Send the setup's name, its trades and what makes it in the trader's words.",
+        )
+    trades = [lab_call(lab_store.get, i) for i in ids]
+    # the script first, from the trades as they were reviewed
+    parts = []
+    for t in trades:
+        line = trade_surroundings(t, lab_eyes.moments)
+        checks = trade_surroundings(
+            t, lambda *a: lab_checks.checklist(*a, others=lab_store.load(LAB_DIR))
+        )
+        talk = "\n".join(
+            f"{'trader' if m['from'] == 'trader' else 'Claude'}: {m['text'][:1500]}"
+            for m in t.get("dialog") or []
+        )
+        last = next(
+            (
+                m
+                for m in reversed(t.get("dialog") or [])
+                if m.get("from") == "claude" and m.get("settled")
+            ),
+            {},
+        )
+        parts.append(
+            {
+                "title": f"{t['coin']} {'sell' if t['side'] == -1 else 'buy'}, {lab_eyes.berlin(int(t['entryTime']))}",
+                "talk": talk,
+                "settled": last.get("settled") or [],
+                "story": "\n".join(
+                    f"{x.get('clock')}  {x.get('text')}" for x in t.get("story") or []
+                ),
+                "checks": lab_checks.checklist_text(checks) if checks else "",
+                "outcome": lab_claude.outcome_text(t, line),
+            }
+        )
+    low = {x.lower() for x in [name, *retire]}
+    ground = lab_store.ground(LAB_DIR)
+    old = [g for g in ground if (g.get("setup") or "").strip().lower() in low]
+    agreed = [g for g in ground if not (g.get("setup") or "").strip()]
+    sc = lab_claude.parse_script(
+        ask_claude(lab_claude.setup_script_prompt(name, brief, parts, old, agreed)),
+        int(trades[0]["entryTime"]),
+    )
+    lines = [
+        (x["text"], "step", x.get("must") is not False, x.get("on") or "")
+        for x in sc["steps"]
+    ]
+    lines += [(x, "valid", True, "") for x in sc["valid"]] + [
+        (x, "invalid", True, "") for x in sc["invalid"]
+    ]
+    if len([x for x in lines if x[1] == "step"]) < 3:
+        raise HttpError(
+            502,
+            "claude_unavailable",
+            "Claude wrote no script for the setup. Nothing was changed.",
+        )
+    # the trades take the name, the script replaces the old lines
+    for t in trades:
+        lab_call(lab_store.update, t["id"], {"name": name})
+    for g in lab_store.ground(LAB_DIR):
+        if (g.get("setup") or "").strip().lower() in low:
+            lab_call(lab_store.ground_remove, g["id"])
+    for text, kind, must, on in lines:
+        lab_call(lab_store.ground_add, text, name, trades[0]["id"], kind, must, on)
+    # each trade's whole review, redone with the setup, used, filled
+    done = []
+    for t in trades:
+        got = redo_review({"id": t["id"]}, setup={"name": name, "brief": brief})[
+            "trade"
+        ]
+        if not got.get("redo"):
+            raise HttpError(
+                502,
+                "claude_unavailable",
+                f"Claude's review of {t['coin']} did not come. The script is in, the rest stays as it was.",
+            )
+        got = lab_call(lab_store.use_redo, t["id"], ["story", "verdict"])
+        lab_call(
+            lab_store.drop_redo, t["id"]
+        )  # its script part is the setup's script now: nothing left over (D118)
+        got = lab_call(
+            lab_store.update,
+            t["id"],
+            {"name": name, "filledAt": int(time.time() * 1000)},
+        )
+        done.append(
+            {
+                "id": got["id"],
+                "grade": got.get("grade"),
+                "story": len(got.get("story") or []),
+                "tags": len(got.get("tags") or []),
+            }
+        )
+    return {"name": name, "script": len(lines), "trades": done}
+
+
 def ground_api(method, body, query):
     """What the trader and Claude agreed: the list, one more sentence (a rule when it names a setup), one removed."""
     if method == "GET":
@@ -1137,16 +1258,16 @@ def tell_story(body):
     return {"trade": lab_call(lab_store.set_story, trade["id"], story)}
 
 
-def redo_review(body):
+def redo_review(body, setup=None):
     """Claude's whole new review of a trade (D88), from everything there is about it; kept as a proposal beside the trader's.
     What happened is checked against the outcome (D81); what the system missed goes to the list the detection fixes are
-    worked from."""
+    worked from. setup (D119): {name, brief}, the trade's setup in the trader's words, when a whole setup is redone."""
     trade = lab_call(lab_store.get, (body or {}).get("id"))
     candles_ = trade_surroundings(trade, lab_eyes.candles_text) or "(no candles)"
     picture = claude_picture(trade)
     pic = picture_of(trade["id"])
     text = lab_claude.redo_prompt(
-        trade, candles_, story_=trade_story(trade), picture=pic, **picture
+        trade, candles_, story_=trade_story(trade), picture=pic, setup=setup, **picture
     )
     at = int(trade["entryTime"])
     look = EYES_DIR if pic else None
@@ -1754,6 +1875,8 @@ class AppHandler(BaseHTTPRequestHandler):
             self._json(200, tell_story(self.read_json_body()))
         elif parsed.path == "/api/lab/trades/verdict":
             self._json(200, propose_verdict(self.read_json_body()))
+        elif parsed.path == "/api/lab/setups/redo":
+            self._json(200, redo_setup(self.read_json_body()))
         elif parsed.path == "/api/lab/trades/redo":
             self._json(200, redo_review(self.read_json_body()))
         elif parsed.path == "/api/lab/trades/redo/use":

@@ -1231,6 +1231,7 @@ def redo_prompt(
     checks=None,
     picture=None,
     state=None,
+    setup=None,
 ):
     """The prompt for Claude's whole new review of a trade (D88): one answer with what happened, the verdict, the setup's script
     lines and what the system's own reading missed, from everything there is about the trade."""
@@ -1258,13 +1259,85 @@ SYSTEM: <Berlin HH:MM> | <what the system's own reading (the entry checklist, th
 wrong at that minute, against the candles and the conversation, in one sentence>      none to five lines; only what is really
 wrong or missing and that this trader trades on, never a matter of opinion
 Labels, steps and lines say what the chart shows, never a guess, never a price in a label or a step. No em dashes.
-
+{setup_text(setup)}
 {outcome_text(trade, line)}
 
 THE CANDLES (Berlin time, open time of each candle, then open high low close volume)
 {candles}
 
 {picture_text(trade, around, line, ground, others, story_, checks=checks, state=state)}"""
+
+
+def setup_text(setup):
+    """The trade's setup in the trader's words, for Claude's redo of a whole setup (D119): its name, given, and what makes it."""
+    if not setup:
+        return ""
+    return f"""
+THIS TRADE'S SETUP, IN THE TRADER'S WORDS (it holds over anything else below that says otherwise):
+The setup is {setup["name"]}. Your first NAME line is exactly that name. {setup["brief"]}
+The setup trades both ways: write RIGHT, BETTER and the GRADE line for this trade as it was, and every STEP, VALID and INVALID
+line so that it holds for a sell and a buy alike (the Asia high or low, the previous day's high or low, demand or supply).
+"""
+
+
+def setup_script_prompt(name, brief, trades, script=None, agreed=None):
+    """The one script of a setup (D119), written by Claude from every trade of it: the steps for both directions, merged, each
+    rule once. trades: [{title, talk, settled, story, checks, outcome}] in the trader's words and the system's facts."""
+
+    def block(x):
+        settled = (
+            "\n".join(f"  {s['kind']} | {s['text']}" for s in x.get("settled") or [])
+            or "  (none)"
+        )
+        return f"""--- {x["title"]}
+THE TALK (the trader's words are the truth about what they saw and why):
+{x["talk"] or "(no talk)"}
+WHAT THE TALK SETTLED:
+{settled}
+WHAT HAPPENED:
+{x["story"] or "(not written)"}
+THE ENTRY CHECKLIST:
+{x["checks"] or "(not read)"}
+{x["outcome"] or ""}"""
+
+    now = (
+        "\n".join(
+            f"  {g['kind']} | {'must' if g.get('must', True) else 'nice'} | {g['text']}"
+            for g in script or []
+        )
+        or "  (none)"
+    )
+    common = "\n".join(f"  {g['text']}" for g in agreed or []) or "  (none)"
+    return f"""You and a day trader define the trader's setups in the Nexus Cockpit. WRITE THE ONE SCRIPT of the setup {name}: the
+steps that make it, in the order they happen, exact enough that a program could later find the same thing on a chart, from
+every trade of it below. This is a rewrite: the script as it stands (below) holds the same rule two and three times in other
+words and some lines contradict each other. Merge them: each rule once, in its clearest wording, the trader's own words first;
+where two lines disagree, the trader's latest words hold.
+
+THE SETUP, IN THE TRADER'S WORDS (it holds over anything else below):
+{brief}
+
+BOTH DIRECTIONS: the setup trades both ways. Every line holds for a sell and a buy alike: write "the Asia high or low", "the
+previous day's high or low", "demand or supply", "the other way", "toward the sweep", never one side alone. Never a price, never a
+date, never a time of a trade (the steps leave the time empty).
+
+Answer with these lines only, nothing before or after:
+STEP: must | <the step, one plain sentence> | | <what it rests on, one of: {CONCEPTS}>
+STEP: nice | <a step that makes the setup better but that it can do without> | | <what it rests on>
+VALID: <a case where the setup still counts>
+INVALID: <what makes it not this setup, or cancels the order>
+Five to ten steps, each at most 24 words; up to six VALID and six INVALID lines, each at most 22 words, one condition a line.
+Mark as must only what the trader treats as needed. Never the trader's state before the entry (which trade of the day, the R
+before it, the risk, FOMO, revenge): the script finds setups on the chart, it never judges the trader. No em dashes.
+
+THE SCRIPT AS IT STANDS (to merge, not to repeat):
+{now}
+
+AGREED FOR EVERY TRADE (true here too, no need to repeat it unless it is a step of this setup):
+{common}
+
+THE TRADES OF {name}:
+{chr(10).join(block(x) for x in trades)}"""
 
 
 def parse_system(text, entry_ms):
