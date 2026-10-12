@@ -102,11 +102,11 @@ test.describe("the Lab", () => {
     await page.locator("#labFinish").click();
     await expect(page.locator(".lab-done")).toBeVisible({ timeout: 15000 });
     // D115: the talk finished, Claude fills the review by itself: the grade, its why, the name and the quick answers
-    await expect(page.locator(".lab-fillbar.done")).toBeVisible({ timeout: 30000 });
+    await expect(page.locator("#labHint")).toContainText("Claude filled the review", { timeout: 30000 });
     let filledIn = await saved();
     expect([filledIn.grade, filledIn.name, filledIn.tags.includes("Real liquidity taken")]).toEqual(["A", "London Asia low sweep", true]);
     // the trader checks and sets it as they see it: here from a clean verdict
-    await page.evaluate((id) => fetch("/api/lab/trades/update", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ id, changes: { tags: [], grade: null, gradeWhy: "", name: "" } }) }), filledIn.id);
+    await page.evaluate((id) => fetch("/api/lab/trades/update", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ id, changes: { tags: [], grade: null, gradeWhy: "", name: "", filledAt: null } }) }), filledIn.id); // as if never filled: the trader picks
     await openLab(page, "/" + encodeURIComponent(filledIn.id));
     await expect(page.locator('[data-part="verdict"]')).toBeVisible();
     await expect(page.locator(".lab-chips .sugg", { hasText: "clean sweep" })).toBeVisible(); // Claude's quick answers from the talk, to pick
@@ -263,7 +263,7 @@ test.describe("the Lab", () => {
     const mid = () => page.evaluate(() => { const c = ChartView.chart, d = ChartView.tools.list.find((x) => x.id === "trade-position"), r = document.getElementById("cvChart").getBoundingClientRect(); return { x: r.left + (c.xOf(d.points[0].t) + c.xOf(d.points[3].t)) / 2, y: r.top + c.series.priceToCoordinate((d.points[0].p + d.points[2].p) / 2) }; });
     const onChart = () => page.evaluate(() => ChartView.tools.list.some((d) => d.id === "trade-position"));
     const kept = async () => (await trades(page)).find((t) => t.id === mine.id);
-    await talk(page); await page.locator("#labAsk").fill("that is all"); await page.locator("#labSend").click(); await page.locator("#labWrap").click({ timeout: 15000 }); await expect(page.locator(".lab-fillbar.done")).toBeVisible({ timeout: 30000 }); // D115: filled by itself, then the trader works on // D100: the fields show once the talk is done
+    await talk(page); await page.locator("#labAsk").fill("that is all"); await page.locator("#labSend").click(); await page.locator("#labWrap").click({ timeout: 15000 }); await expect(page.locator("#labHint")).toContainText("Claude filled the review", { timeout: 30000 }); // D115: filled by itself, then the trader works on // D100: the fields show once the talk is done
     await page.locator("#labName").fill("My setup"); // a review in progress
     await expect.poll(async () => (await kept()).name).toBe("My setup");
     let m = await mid();
@@ -800,18 +800,29 @@ test.describe("the Lab", () => {
     // stopped: nothing is held, Fill is there again; filled now without a slow story, every part is in, nothing to pick
     await page.locator(".lab-fillbar .lab-stop").click();
     await expect(page.locator("#labParts")).not.toHaveAttribute("inert", "");
-    await page.evaluate((id) => fetch("/api/lab/trades/update", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ id, changes: { dialog: [{ from: "trader", text: "that is all" }, { from: "claude", text: "Done.", done: "I have what the script needs.", wrapped: true }] } }) }), idOf(1));
+    await page.evaluate((id) => fetch("/api/lab/trades/update", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ id, changes: { dialog: [{ from: "trader", text: "that is all" }, { from: "claude", text: "Done.", done: "I have what the script needs.", wrapped: true, settled: [{ kind: "must", text: "The level is taken in London" }, { kind: "invalid", text: "Price trades beyond the sweep before the fill" }] }] } }) }), idOf(1));
     await openLab(page, "/" + encodeURIComponent(idOf(1)));
     await page.locator('[data-part="talk"] #labFill').click();
-    await expect(page.locator(".lab-fillbar.done")).toContainText("Claude filled the review from your talk", { timeout: 30000 });
+    await expect(page.locator("#labHint")).toContainText("Claude filled the review", { timeout: 30000 });
     const t = (await trades(page)).find((x) => x.id === idOf(1));
     expect([t.grade, t.gradeWhy, t.name, t.tags.length > 0, (t.story || []).length > 0]).toEqual(["A", "A clean turn after a small sweep", "London Asia low sweep", true, true]);
     await expect(page.locator('.lab-verdict [data-grade="A"]')).toHaveAttribute("aria-pressed", "true");
     await expect(page.locator(".lab-step")).not.toHaveCount(0); // the script's lines are in, not waiting to be taken
     await expect(page.locator(".lab-draft li")).toHaveCount(0);
-    await expect(page.locator(".lab-draft-ask")).toBeVisible(); // Claude's question stays to answer
-    await page.locator("#labFilledOk").click();
+    // D118 (2026-10-12: "i just want the review to be clean, not to have extra verdicts laying around"): only what is in it
+    await expect(page.locator(".lab-draft-ask")).toHaveCount(0);
+    await expect(page.locator('.lab-verdict-sec .lab-quick-group button[aria-pressed="false"]')).toHaveCount(0);
+    await expect(page.locator(".lab-own .sugg")).toHaveCount(0);
+    await expect(page.locator(".lab-grade-say")).toHaveCount(0);
+    await expect(page.locator("#labPropose")).toHaveCount(0);
     await expect(page.locator(".lab-fillbar")).toHaveCount(0);
+    // what the talk settled is in the script too (2026-10-12: "why even tho claude filled the review i still get From your talk
+    // with Claude ... Take the lines that are right into the script")
+    await expect(page.locator(".lab-step", { hasText: "The level is taken in London" })).toBeVisible();
+    await expect(page.locator(".lab-settled")).toHaveCount(0);
+    // the trader adds an answer of their own to what is there, one of their usual words offered as they type
+    await page.locator("#labTagNew").fill("Clean CHoCH"); await page.locator("#labTagNew").press("Enter");
+    await expect.poll(async () => (await trades(page)).find((x) => x.id === idOf(1)).tags.includes("Clean CHoCH")).toBe(true);
   });
 
   test("the waits and the questions breathe too: Claude filling the review with its Stop, and the confirm dialog", async ({ page, app }) => {
@@ -870,7 +881,7 @@ test.describe("the Lab", () => {
         await page.locator("#labWrap").click({ timeout: 15000 }); // D115: the fill starts by itself
         await expect(page.locator("#labToScript")).toBeVisible({ timeout: 30000 });
         await page.keyboard.press("Escape");
-        await expect(page.locator(".lab-fillbar.done")).toBeVisible({ timeout: 30000 }); // D115: named, graded and scripted by Claude
+        await expect(page.locator("#labHint")).toContainText("Claude filled the review", { timeout: 30000 }); // D115: named, graded and scripted by Claude
         await expect.poll(async () => (await trades(page)).find((x) => x.id === idOf(1)).name).toBe("London Asia low sweep");
         await expect(page.locator(".lab-step").first()).toBeVisible();
         await page.locator("#labSubmit").click();
@@ -1078,7 +1089,7 @@ test.describe("the Lab", () => {
     const order = await page.evaluate(() => { const at = (sel) => document.querySelector(sel).getBoundingClientRect().top + document.querySelector("#labDetail").scrollTop; return ['[data-part="talk"]', "#labStory", ".lab-quick-group", ".lab-verdict", "#labName"].map(at); });
     expect([...order].sort((a, b) => a - b)).toEqual(order);
     // this setup won: the quick answers ask what made it work and what you would still do better; Claude picked its own (D115)
-    await expect(page.locator(".lab-fillbar.done")).toBeVisible({ timeout: 30000 });
+    await expect.poll(async () => !!(await trades(page)).find((x) => x.id === idOf(1)).filledAt, { timeout: 30000 }).toBe(true); // filled
     await expect(page.locator(".lab-quick-h")).toHaveText(["What made it work", "Anything you would still do better"]);
     await expect(page.getByRole("button", { name: "Chasing, no retracement", exact: true })).toHaveAttribute("aria-pressed", "true");
     // the name Claude proposed is the setup's name now, and its script's lines are in

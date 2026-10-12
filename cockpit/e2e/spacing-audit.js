@@ -71,6 +71,12 @@ module.exports = function spacingAudit(root, min = 6, minFont = 11, skip = null)
     if (parseFloat(s.fontSize) < minFont) small.add(`${s.fontSize} ${name(p)}`);
     if ((s.textOverflow === "ellipsis" && p.scrollWidth > p.clientWidth + 1) || (s.overflowX === "hidden" && p.scrollWidth > p.clientWidth + 1)) cut.add(name(p));
   }
+  // an empty field's placeholder against its box (2026-10-12: "Add your own" stood as "Add your ow")
+  for (const el of R.querySelectorAll("input[placeholder], textarea[placeholder]")) {
+    if (!vis(el) || el.value || el.tagName === "TEXTAREA") continue;
+    const s = getComputedStyle(el), c2 = document.createElement("canvas").getContext("2d"); c2.font = `${s.fontWeight} ${s.fontSize} ${s.fontFamily}`;
+    if (c2.measureText(el.placeholder).width > el.clientWidth - parseFloat(s.paddingLeft) - parseFloat(s.paddingRight) + 1) cut.add(name(el) + ` placeholder "${el.placeholder}"`);
+  }
   // a select's chosen text against its box
   const ctx = document.createElement("canvas").getContext("2d");
   for (const el of R.querySelectorAll("select")) {

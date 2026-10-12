@@ -297,7 +297,7 @@ const LabView = (function () {
   // the re-do with claude")
   const redoWroteScript = (t) => (t.versions || []).some((v) => v.why === "before Claude's new review was used") && scriptOf(t).steps.length > 0;
   function settledHtml(t) {
-    const lines = openSettled(t), named = !!(t.name || "").trim(); if (!lines.length || t.settledHidden || redoWroteScript(t)) return "";
+    const lines = openSettled(t), named = !!(t.name || "").trim(); if (!lines.length || t.settledHidden || redoWroteScript(t) || filledIn(t)) return "";
     return `<div class="lab-settled"><h5>From your talk with Claude <button type="button" class="lab-link" id="labSettledHide" aria-label="Hide what the talk settled">Hide</button></h5><p class="k">${named ? "What you two settled. Take the lines that are right into the script." : "What you two settled. Name the setup to take these into its script."}</p>
       <ul>${lines.map((x, k) => `<li><span class="kind">${kindSay(x)}</span><span class="txt">${esc(x.text)}</span>${named ? `<button type="button" class="lab-act" data-settled-add="${k}">Add</button>` : ""}</li>`).join("")}</ul>
       ${named && lines.length > 1 ? '<div class="lab-btns"><button type="button" class="btn sm" id="labSettledAll">Add all</button></div>' : ""}</div>`;
@@ -419,10 +419,10 @@ const LabView = (function () {
       ${add("labStepNew", "step", "A new step", sc.steps.length ? "Add the next step" : "The first step, in your words")}
       <h5 class="lab-part">Still counts when</h5>
       ${sc.valid.length ? `<ul class="lab-rules lab-valid">${sc.valid.map(line).join("")}</ul>` : ""}
-      ${add("labValidNew", "valid", "A case where the setup still counts", "For example: against the 4H when the 1H has turned")}
+      ${add("labValidNew", "valid", "A case where the setup still counts", "Add a case, say: against the 4H")}
       <h5 class="lab-part">Does not count when</h5>
       ${sc.invalid.length ? `<ul class="lab-rules lab-invalid">${sc.invalid.map(line).join("")}</ul>` : ""}
-      ${add("labInvalidNew", "invalid", "What makes it not this setup", "For example: the sweep closes beyond the level")}
+      ${add("labInvalidNew", "invalid", "What makes it not this setup", "Add a case, say: a close beyond")}
       <div class="lab-btns lab-script-acts"><button type="button" class="btn" id="labDraft"${dr === "asking" ? " disabled" : ""}>${sc.steps.length ? "Let Claude add to it" : "Let Claude draft it"}</button>${sc.steps.length ? `<button type="button" class="btn ghost" id="labCheck"${thinking ? " disabled" : ""}>Check this trade</button>` : ""}</div>
       ${settledHtml(t)}${draft}`);
   }
@@ -587,7 +587,9 @@ const LabView = (function () {
   // have all the rest almost prefilled"): Claude writes what happened, then proposes the verdict with the setup's name, and
   // drafts the script once the setup has a name. Each reads the talk and the one before it.
   const filling = {}; // trade id -> Claude is filling the review at the trader's word (D102)
-  const filled = {}; // trade id -> Claude filled the review in this visit: the note to check it shows
+  // D118: a review Claude filled shows only what is in it: the answers picked, the grade, the name, the why, the script; no
+  // proposal left to pick from, no suggestions, no question. The trader deletes, edits and adds on what is there.
+  const filledIn = (t) => !!(t && t.filledAt) && !filling[t.id];
   const FILL_STEPS = [["story", "What happened"], ["verdict", "The verdict"], ["script", "The script"]];
   async function afterTalk(t) {
     if (!t || filling[t.id]) return;
@@ -608,18 +610,23 @@ const LabView = (function () {
       // the script, written and taken (D115): every line of Claude's draft goes into the script; its question stays to answer
       step("script"); now = byId(t.id);
       if (now && (now.name || "").trim()) {
-        await askDraft(now); if (!filling[t.id]) return;
+        // what the talk settled goes in first (2026-10-12: the lines stood as "Take the lines that are right into the script"
+        // after the fill); the draft then adds only what is new, it never repeats a line of the script in other words
+        for (const x of openSettled(now)) await addLine(now, x);
+        if (!filling[t.id]) return;
+        await askDraft(byId(t.id)); if (!filling[t.id]) return;
         const d = drafts[t.id];
         if (d && d !== "asking") {
           for (const x of draftLines(d)) if (!ground.some((g) => same(g.setup, now.name) && same(g.text, x.text))) await addLine(now, x);
-          if (d.ask) drafts[t.id] = { steps: [], valid: [], invalid: [], ask: d.ask }; else delete drafts[t.id];
+          delete drafts[t.id]; // D118: nothing left over, Claude's question with it
         }
       }
+      await save({ filledAt: Date.now() });
       done = true;
     } finally {
       delete filling[t.id];
-      if (done) { filled[t.id] = true; hint("Claude filled the review from your talk. Check each part. Where something is wrong, say it in the talk."); }
-      if (cur === t.id) paintDetail();
+      if (cur === t.id) paintDetail(); // first: the bar's repaint rewrites the line the note stands in
+      if (done) hint("Claude filled the review from your talk. Check it, and change what is not right.");
     }
   }
   // while Claude fills the review the page waits (D115): which step it is on, Stop, and every part held until it is done
@@ -630,7 +637,6 @@ const LabView = (function () {
       const steps = FILL_STEPS.map(([k, label], i) => `<li class="${i < at ? "done" : i === at ? "now" : ""}">${label}</li>`).join("");
       return `<div class="lab-fillbar" role="status" aria-live="polite"><div class="lab-fillbar-top"><p><b>Claude is filling the review from your talk.</b> ${esc(FILL_STEPS[at][1])}, step ${at + 1} of 3.</p><button type="button" class="btn ghost sm lab-stop" data-stop="fill" aria-label="Stop Claude">Stop</button></div><ol class="lab-fill-steps">${steps}</ol></div>`;
     }
-    if (filled[t.id]) return '<div class="lab-fillbar done" role="status"><div class="lab-fillbar-top"><p><b>Claude filled the review from your talk.</b> Check each part below. Where something is wrong, say it in the talk.</p><button type="button" class="btn ghost sm" id="labFilledOk">Got it</button></div></div>';
     return "";
   }
   const nowAt = {}; // trade id -> the moment last clicked
@@ -646,13 +652,20 @@ const LabView = (function () {
     try { replace((await claude("verdict", "/api/lab/trades/verdict", { id: t.id })).trade); } catch (err) { hint(err.message); }
     delete proposing[t.id]; repaint();
   }
+  const quickPicked = (t) => { const pr = t.proposal || {}; return [...(pr.right || []), ...(pr.better || [])].filter((q) => (t.tags || []).includes(q)); };
   function quickHtml(t, chip) {
     const r = rOf(t), pr = t.proposal, picked = (list) => list.some((q) => (t.tags || []).includes(q));
     const group = (title, list, fold) => { if (!list.length) return ""; const body = `<div class="lab-chips">${list.map(chip).join("")}</div>`; return fold && !picked(list) ? `<details class="lab-quick-group"><summary class="lab-quick-h">${title}</summary>${body}</details>` : `<div class="lab-quick-group"><h5 class="lab-quick-h">${title}</h5>${body}</div>`; };
     const ask = proposing[t.id] ? waitLine("Claude is weighing this trade against the whole review and your other trades. About a minute.", "verdict")
       : `<div class="lab-propose"><button type="button" class="${pr ? "lab-link" : "btn"}" id="labPropose">${pr ? "Ask Claude again" : "Let Claude propose the verdict"}</button>${pr ? "" : '<span class="k">Short answers to pick from and a grade, from the whole review and your other trades.</span>'}</div>`;
     if (!pr) return ask;
-    const right = pr.right || [], better = pr.better || [];
+    const clean = filledIn(t), only = (list) => (clean ? list.filter((q) => (t.tags || []).includes(q)) : list);
+    const right = only(pr.right || []), better = only(pr.better || []);
+    if (clean) {
+      return r != null && r > 0 ? group("What made it work", right) + group("Anything you would still do better", better)
+        : r != null && r < 0 ? group("What went wrong", better) + group("What was still right", right)
+        : group("What is right", right) + group("What is wrong", better);
+    }
     const stale = proposalOld(t) ? '<p class="k lab-stale">Claude proposed these before the talk or the position changed. Ask Claude again for a fresh proposal.</p>' : "";
     const groups = r != null && r > 0 ? group("What made it work", right) + group("Anything you would still do better", better, true)
       : r != null && r < 0 ? group("What went wrong", better) + group("What was still right", right)
@@ -661,7 +674,7 @@ const LabView = (function () {
   }
   // the grade Claude would give, with its reason: said until the trader has a grade and a why of their own
   function gradeSay(t) {
-    const pr = t.proposal; if (!pr || !pr.grade || (t.grade === pr.grade && (t.gradeWhy || "").trim())) return "";
+    const pr = t.proposal; if (!pr || !pr.grade || filledIn(t) || (t.grade === pr.grade && (t.gradeWhy || "").trim())) return "";
     return `<p class="lab-grade-say"><span>Claude would grade it ${esc(pr.grade)}${pr.why ? `: ${esc(pr.why)}` : ""}</span><button type="button" class="lab-act" id="labGradeUse">Use it</button></p>`;
   }
   // The trade's page reads as its story, top to bottom (2026-10-05: "we answer why A/A+ and give a name before even doing the
@@ -695,8 +708,8 @@ const LabView = (function () {
         <textarea id="labAsk" placeholder="${d.length ? "Answer Claude or ask it. It sees the chart as you see it now." : "Tell the story in your words: what did you see before the entry? Or let Claude start."}">${esc(compose[t.id] || "")}</textarea>
         <div class="lab-compose"><div class="lab-phrase" data-for="labAsk">${phraseBox("labAsk")}</div>${d.length || thinking ? "" : '<button type="button" class="btn ghost" id="labStart">Let Claude start</button>'}${talkMore(t)}<button type="button" class="btn" id="labSend" ${thinking || filling[t.id] ? "disabled" : ""}${filling[t.id] ? ' title="Claude is filling the review from this talk"' : ""}>${d.length ? "Send" : "Send to Claude"}</button></div>`;
     const verdictHtml = `${quickHtml(t, chip)}
-        <div class="lab-chips lab-own">${voc.own.map(chip).join("")}${voc.suggested.map((q) => `<button type="button" class="sugg" data-tag="${esc(q)}" aria-pressed="false" title="Suggested by Claude">${esc(q)}</button>`).join("")}
-          <span class="lab-addtag"><label class="sr" for="labTagNew">Your own quick answer</label><input id="labTagNew" placeholder="Add your own" maxlength="80" autocomplete="off"></span></div>
+        <div class="lab-chips lab-own">${filledIn(t) ? (t.tags || []).filter((q) => !quickPicked(t).includes(q)).map(chip).join("") : voc.own.map(chip).join("") + voc.suggested.map((q) => `<button type="button" class="sugg" data-tag="${esc(q)}" aria-pressed="false" title="Suggested by Claude">${esc(q)}</button>`).join("")}
+          <span class="lab-addtag"><label class="sr" for="labTagNew">Your own quick answer</label><input id="labTagNew" placeholder="Add your own" maxlength="80" autocomplete="off"${filledIn(t) ? ' list="labTagList"' : ""}>${filledIn(t) ? `<datalist id="labTagList">${[...new Set([...voc.own, ...voc.suggested, ...((t.proposal || {}).right || []), ...((t.proposal || {}).better || [])])].filter((q) => !(t.tags || []).includes(q)).map((q) => `<option value="${esc(q)}"></option>`).join("")}</datalist>` : ""}</span></div>
         <div class="lab-grade-row"><span class="lab-grade-k" id="labGradeK">Grade</span><div class="lab-verdict" role="group" aria-labelledby="labGradeK">${GRADES.map((g) => `<button type="button" data-grade="${g}" aria-pressed="${t.grade === g}">${g}</button>`).join("")}</div></div>
         ${gradeSay(t)}
         ${formHtml(t)}`;
@@ -1155,7 +1168,6 @@ const LabView = (function () {
     if (b.dataset.fold) return setFold(b.dataset.fold, !folds[b.dataset.fold]);
     if (b.id === "labStoryAsk") { if ((t.story || []).length && (!(await confirmDelete("Write what happened again?", "Claude writes it again from the talk and everything the system saw. The lines there now are replaced.", "Write it again", "Cancel")))) return; return askStory(t); }
     if (b.id === "labFill") return afterTalk(t);
-    if (b.id === "labFilledOk") { delete filled[t.id]; return paintDetail(); }
     if (b.id === "labPropose") { if (t.proposal && (!(await confirmDelete("Ask Claude again?", "Claude proposes the verdict again. Its proposal there now is replaced. Your own answers stay.", "Ask again", "Cancel")))) return; return askVerdict(t); }
     if (b.id === "labRedo") { if (!(await confirmDelete("Redo the review with Claude?", "Claude writes a whole new review from the talk, the chart, every indicator and your other trades. About two minutes. Yours stays as it is until you take parts of it.", "Redo with Claude", "Cancel"))) return; return askRedo(t); }
     if (b.id === "labRedoDismiss") { if (!(await confirmDelete("Dismiss Claude's new review?", "It is gone for good. Your review stays as it is.", "Dismiss"))) return; try { replace((await api("POST", "/api/lab/trades/redo/dismiss", { id: t.id })).trade); } catch (err) { hint(err.message); } const sc = $("labDetail").scrollTop; paintDetail(); $("labDetail").scrollTop = sc; return; }

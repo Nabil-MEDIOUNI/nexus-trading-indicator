@@ -1424,7 +1424,7 @@ html.lab-on .foot { display: none; }
 .lab-chips button:hover, .lab-chipbtn:hover { border-color: var(--field); }
 .lab-chips button[aria-pressed="true"] { border-color: var(--accent); background: var(--accent-soft); color: var(--accent); }
 .lab-chips button.sugg { border-style: dashed; }
-.lab-addtag input { width: 110px; font: inherit; font-size: var(--text-xs); padding: 4px 10px; border: 1px dashed var(--line); border-radius: 14px; background: transparent; color: var(--ink); }
+.lab-addtag input { width: 140px; font: inherit; font-size: var(--text-xs); padding: 4px 10px; border: 1px dashed var(--line); border-radius: 14px; background: transparent; color: var(--ink); }
 .lab-lessons { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; }
 .lab-lessons li { display: flex; justify-content: space-between; gap: 8px; align-items: baseline; font-size: var(--text-xs); font-variant-numeric: tabular-nums; }
 .lab-conv { display: grid; gap: 8px; margin-bottom: 10px; }

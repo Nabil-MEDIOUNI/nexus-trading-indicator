@@ -381,6 +381,7 @@ EDITABLE = (
     "positionOff",
     "ready",
     "settledHidden",
+    "filledAt",  # D118: when Claude filled the review from the talk; the page then shows only what is in it
 )
 
 
@@ -429,6 +430,8 @@ def _apply(trade, changes):
             t[k] = bool(v)
         elif k == "ready":
             t[k] = bool(v)  # D87: Go
+        elif k == "filledAt":
+            t[k] = int(v) if _num(v) else None
         elif k == "drawings":
             if not isinstance(v, list) or len(v) > 100 or len(json.dumps(v)) > 80000:
                 raise StoreError("drawings must be a list of at most 100")
@@ -830,6 +833,7 @@ def restart(lab_dir, trade_id, kind="review"):
             storyPos=None,
             proposal=None,
             redo=None,
+            filledAt=None,
         )
         if kind == "review":
             t.update(tags=[], grade=None, gradeWhy="", name="")
