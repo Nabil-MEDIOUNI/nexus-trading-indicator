@@ -1459,10 +1459,10 @@ others below): read it before you draw one of your own. A moved drawing is a cor
 words what you now read differently.
 
 THE SCRIPT IS THE GOAL. This review ends in the setup's script: what a program needs to find such a trade by itself. It needs
-nine things: the level and how it is taken; the trigger; the entry; the stop; the target; the time window; what cancels the
-order before it fills; which higher timeframe states still count; and the trader before the entry (which trade of the day it
-was, the day's R before it, how long since the last loss, the risk planned, whether anything was chased or forced). THE ENTRY
-CHECKLIST's line The day holds the facts of the ninth: ask only what it does not say, once, near the end, in the trader's words.
+eight things: the level and how it is taken; the trigger; the entry; the stop; the target; the time window; what cancels the
+order before it fills; and which higher timeframe states still count. The system finds setups on the chart, it never judges the
+trader (D117): never ask about the trader before the entry (which trade of the day, the R before it, the risk planned, a loss
+before it, FOMO, revenge, anything chased or forced), and never make it a step of the script.
 - Judge the stop and the target after the fact, once, as what to try and never as blame: the stop by the room the worst point
   used of the 1R and by where the idea died (the sweep, the level, the leg); the target by what price did after the exit (the
   next hour's R your way is in the facts). A stop or a target that sits in noise or leaves R on the table is a DO: try.
@@ -1492,12 +1492,12 @@ SYSTEM: <Berlin HH:MM> | <what the system read wrong or missed at that minute, o
   correct it in the script; then DONE, and no OPEN line.
 - THE TALK CONVERGES (D112; the trader, 2026-10-11: "talking with claude would ultimately lead to saying it has everything it
   needs, no i don't have an endless talks, but conversation has to be meaningful and complete so it has all facts"). Every
-  answer moves the nine forward: take what the trader said into your list, then ask about the open point that matters most for
-  the script, one question per answer. OPEN holds only the nine things, never a new topic: a detail of a point already settled
+  answer moves the eight forward: take what the trader said into your list, then ask about the open point that matters most for
+  the script, one question per answer. OPEN holds only the eight things, never a new topic: a detail of a point already settled
   is a SETTLED line, never an open point, and the OPEN list never grows unless the trader changed an answer. Read every point
   you can from the chart, the checklist and the facts first and ask only what they cannot say. Aim to be done within about six
   answers of the trader; THE PACE OF THIS TALK (at the end) says where the talk stands.
-- When none of the nine is open, stop asking. Say in one sentence that you have what the script needs and what to do next
+- When none of the eight is open, stop asking. Say in one sentence that you have what the script needs and what to do next
   (take the settled lines into the script, grade the trade). No question then, and no REPLY line.
 - Your DONE only proposes the end: the trader wraps the talk up. When the trader writes on after your DONE, the talk goes on:
   answer what was said, take any change into the list, and give DONE again only when nothing is open.
@@ -1508,7 +1508,7 @@ SETTLED: must | <a step the setup must have>
 SETTLED: nice | <a step that makes it better but that it can do without>
 SETTLED: valid | <a case where the setup still counts, for example another bias on a higher timeframe>
 SETTLED: invalid | <what makes it not this setup, or cancels the order>
-OPEN: <one of the nine that is still open, in three to six words>      one line each; none when nothing is open
+OPEN: <one of the eight that is still open, in three to six words>      one line each; none when nothing is open
 DONE: <one sentence: what the script now holds>      only when nothing is open
 When you are done, offer what this trade teaches for every later trade (a mistake too) as DO: remember, at most two.
 If this setup has a script (below), check this trade against each of its steps, one line each, nothing else on the line,

@@ -154,7 +154,6 @@ class Checklist(unittest.TestCase):
                 "ema",
                 "stop",
                 "target",
-                "day",
             ],
         )
         self.assertTrue(
@@ -195,7 +194,7 @@ class Checklist(unittest.TestCase):
             c["range"]["fact"],
             "In the 4H premium: the entry above the 0.5 (120.9) of the range 120.2 to 121.6",
         )
-        self.assertEqual(c["day"]["fact"], "The first trade of the day")
+        self.assertNotIn("day", c)  # D117: the checklist never judges the trader's day
 
     def test_a_level_taken_before_the_entry_is_in_nobodys_way(self):
         # D114, the SOL review of 5 Oct: "the new york both levels were already taken, how come claude/system are not seeing
@@ -330,77 +329,23 @@ class Checklist(unittest.TestCase):
         )
         self.assertNotIn("the yesterday", c["target"]["fact"])
 
-    def test_the_day_before_the_trade_and_the_weekend(self):
-        # D90: which trade of the day, the R before it, the 1R cap; a weekend says so
+    def test_the_weekend_is_said_and_the_traders_day_is_no_check(self):
+        # D117: which trade of the day, the R before it: the trader's, never a check of the setup
         at = self.at
-        mine = dict(source="mine", deletedAt=None, coin="SOL")
         others = [
             dict(
-                mine,
+                source="mine",
+                deletedAt=None,
+                coin="SOL",
                 id="w",
-                entryTime=at - 3 * H,
-                result={"exit": "target", "R": 1.5, "at": at - 2 * H},
-            ),
-            dict(
-                mine,
-                id="l",
-                entryTime=at - 100 * MIN,
-                result={"exit": "stop", "R": -1.0, "at": at - 40 * MIN},
-            ),
-            dict(
-                mine,
-                id="y",
-                entryTime=at - 30 * H,
-                result={"exit": "stop", "R": -1.0, "at": at - 29 * H},
-            ),  # yesterday
-            dict(
-                mine,
-                id="d",
-                entryTime=at - 50 * MIN,
-                deletedAt=1,
-                result={"exit": "stop", "R": -1.0, "at": at - 30 * MIN},
-            ),  # in the bin
-            dict(mine, id="o", entryTime=at - 20 * MIN, result=None),  # open: no R yet
+                entryTime=at - 30 * MIN,
+                result={"R": -1.0, "at": at - 5 * MIN},
+            )
         ]
         c = by_key(
             C.checklist(self.trade, {}, self.rows, {}, self.market, others=others)
         )
-        self.assertTrue(c["day"]["ok"])
-        self.assertEqual(
-            c["day"]["fact"],
-            "The 4th trade of the day: +0.5R before it, the last closed 40 minutes before (-1R)",
-        )
-        others.append(
-            dict(
-                mine,
-                id="l2",
-                entryTime=at - 30 * MIN,
-                result={"exit": "stop", "R": -1.0, "at": at - 10 * MIN},
-            )
-        )
-        c = by_key(
-            C.checklist(self.trade, {}, self.rows, {}, self.market, others=others)
-        )
-        self.assertTrue(c["day"]["ok"])
-        self.assertEqual(
-            c["day"]["fact"],
-            "The 5th trade of the day: -0.5R before it, the last closed 10 minutes before (-1R)",
-        )
-        others.append(
-            dict(
-                mine,
-                id="l3",
-                entryTime=at - 25 * MIN,
-                result={"exit": "stop", "R": -1.0, "at": at - 5 * MIN},
-            )
-        )
-        c = by_key(
-            C.checklist(self.trade, {}, self.rows, {}, self.market, others=others)
-        )
-        self.assertEqual(
-            c["day"]["fact"],
-            "The 6th trade of the day: -1.5R before it, the last closed 5 minutes before (-1R): the day's 1R is gone",
-        )
+        self.assertNotIn("day", c)
         # Sunday: the weekend says so, it does not fail the timing
         sunday = dict(self.trade, entryTime=at - 24 * H)
         c = by_key(C.checklist(sunday, {}, self.rows, {}, None))

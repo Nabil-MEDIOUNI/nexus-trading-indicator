@@ -2356,7 +2356,7 @@ prompt = sys.stdin.read()
 print("candles seen" if "THE CANDLES (Berlin time" in prompt else "no candles section")
 print("notes seen" if "KNOWN SYSTEM NOTES" in prompt and "reads only wicks" in prompt else "no known notes")
 print("record seen" if "THE SETUP'S RECORD" in prompt else "no record")
-print("nine seen" if "nine things" in prompt and "YOUR EYES ARE THE SYSTEM'S TEST" in prompt and "Family / Variant" in prompt else "no nine")
+print("nine seen" if "eight things" in prompt and "YOUR EYES ARE THE SYSTEM'S TEST" in prompt and "Family / Variant" in prompt else "no nine")
 if "flag it" in prompt:
     print("SYSTEM: 05:00 | The checklist read the 5m swing where this setup trades the 5m internal")
     print("SYSTEM: no time | dropped")
@@ -2797,6 +2797,10 @@ class TalkConverges(unittest.TestCase):
         )
         self.assertIn("THE TALK CONVERGES", L.VOICE)
         self.assertIn("never a new topic", L.VOICE)
+        # D117: the system finds setups, it never judges the trader: no question about the trader's day, no such step
+        self.assertIn("eight things", L.VOICE)
+        self.assertNotIn("nine things", L.VOICE)
+        self.assertIn("never ask about the trader before the entry", L.VOICE)
 
 
 class DrawnGapsOnly(unittest.TestCase):

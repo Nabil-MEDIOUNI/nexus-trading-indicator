@@ -57,7 +57,6 @@ TITLES = (
     ("ema", "EMA", "The 1H EMA channel not against the trade (confluence only)"),
     ("stop", "Stop", "Beyond the sweep's extreme"),
     ("target", "Target", "At least 1.5R"),
-    ("day", "The day", "Inside the day's 1R"),
 )
 
 
@@ -527,23 +526,7 @@ def checklist(trade, chart, m1, by_tf=None, market=None, others=None):
     else:
         put("target", None, "Not read: no stop")
 
-    # 12 the day: which trade, the R before it, the day's 1R (D90)
-    n, before_r, last = _day(trade, others)
-    if n == 1:
-        put("day", True, "The first trade of the day")
-    else:
-        gone = before_r <= -1
-        put(
-            "day",
-            not gone,
-            f"The {_ord(n)} trade of the day: {before_r:+g}R before it"
-            + (
-                f", the last closed {(at - last['at']) // MIN} minutes before ({last['R']:+g}R)"
-                if last
-                else ""
-            )
-            + (": the day's 1R is gone" if gone else ""),
-        )
+    # D117: no check of the trader's day: the checklist reads the setup on the chart, never the trader
 
     return [dict(out[k], key=k, title=t, rule=rule) for k, t, rule in TITLES]
 
