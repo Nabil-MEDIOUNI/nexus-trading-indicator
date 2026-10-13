@@ -279,6 +279,179 @@ class Checklist(unittest.TestCase):
         self.assertEqual(c["stop"]["fact"], "0.05 beyond the sweep's high (121.35)")
         self.assertIn("the second time (the first at 09:05)", c["sweep"]["fact"])
 
+    # ---- D127, the flags of Claude's on the trader's trades (2026-10-13 review of every open flag)
+
+    def demand(self, rows, t, lo=120.78, hi=120.9, up=121.0):
+        """A 5m demand zone: a red 5m candle (hi to lo) and the strong green one after it closing above it (at up)."""
+        d = (hi - lo) / 5
+        for k in range(5):  # falling from hi to lo, wick to wick inside the zone
+            rows = with_bar(
+                rows,
+                t + k * MIN,
+                hi - k * d,
+                hi - k * d,
+                hi - (k + 1) * d,
+                hi - (k + 1) * d,
+            )
+        rows = with_bar(rows, t + 5 * MIN, lo, up, lo, up)
+        for k in range(1, 5):
+            rows = with_bar(rows, t + (5 + k) * MIN, up, up, up, up)
+        return rows
+
+    def test_the_leg_runs_to_its_extreme_before_the_fill_inside_the_entry_candle(self):
+        # JTO 10 Oct: "the fib runs to the 08:31 low", the order filled at 08:33, both in the 5m candle of 08:30
+        at = self.at
+        rows = with_bar(
+            self.rows, at, 121.1, 121.15, 120.9, 121.1
+        )  # 09:35: the leg goes on to 120.9, under the entry
+        c = self.checks(rows=rows)
+        # both ends said when they differ (SOL 4 Oct: "the low of the candle that closes the change of character"; JTO: to
+        # where the leg ended): the change of character candle's 121.0 and the 120.9 before the fill, (121.35 + 120.9) / 2
+        self.assertIn(
+            "past the 0.5 of the leg to the change of character candle (121.175), past the 0.5 to the low before the fill (121.125)",
+            c["zone"]["fact"],
+        )
+        # a deeper low after the fill is not the leg
+        rows2 = with_bar(rows, at + 2 * MIN, 121.0, 121.0, 120.5, 121.0)
+        self.assertIn("(121.125)", self.checks(rows=rows2)["zone"]["fact"])
+        # JTO: the entry short of the change of character candle's 0.5 but past the leg's to the fill counts
+        low = with_bar(
+            self.rows, at, 121.1, 121.12, 120.9, 121.1
+        )  # the fill a minute later, at 121.15
+        c = self.checks(trade=dict(self.trade, entry=121.15), rows=low)
+        self.assertIn(
+            "not past the 0.5 of the leg to the change of character candle (121.175), past the 0.5 to the low before the fill (121.125)",
+            c["zone"]["fact"],
+        )
+        self.assertTrue(c["zone"]["ok"])
+        # an order that never fills: the leg ends at the entry candle, as before
+        never = [
+            r if r[0] < at else [r[0], 121.0, 121.0, 121.0, 121.0, 1] for r in self.rows
+        ]
+        self.assertIn("(121.175)", self.checks(rows=never)["zone"]["fact"])
+        # filled in the entry's own minute: the leg ends before it
+        self.assertIn("(121.175)", self.checks()["zone"]["fact"])
+
+    def test_the_stop_says_the_level_it_sits_by(self):
+        # JTO 10 Oct: "the PDH became a high confluence level for my stop loss"; the stop sat just past it
+        week = {
+            "events": [
+                {
+                    "id": "period|1w|x",
+                    "concept": "period",
+                    "kind": "period",
+                    "drawnAt": self.at - 200 * H,
+                    "knownAt": self.at - 100 * H,
+                    "high": 121.38,
+                    "low": 115.0,
+                }
+            ]
+        }
+        c = self.checks(market=dict(self.market, **{"1w": week}))
+        self.assertEqual(
+            c["stop"]["fact"],
+            "0.05 beyond the sweep's high (121.35), just past the previous week's high (121.38)",
+        )
+        # just short of it: said, a wick to the level takes the stop
+        week["events"][0]["high"] = 121.415
+        c = self.checks(market=dict(self.market, **{"1w": week}))
+        self.assertTrue(
+            c["stop"]["fact"].endswith(
+                "just short of the previous week's high (121.415): a wick to it takes the stop"
+            ),
+            c["stop"]["fact"],
+        )
+        # a level between the entry and the sweep's extreme is no level of the stop
+        week["events"][0]["high"] = 121.3
+        self.assertEqual(
+            self.checks(market=dict(self.market, **{"1w": week}))["stop"]["fact"],
+            "0.05 beyond the sweep's high (121.35)",
+        )
+
+    def test_the_target_says_the_demand_zone_and_the_fvg_it_aims_at(self):
+        # SOL 5 Oct: "I set the take profit a few pips before the next level that pays 1.5R, the small demand zone of the red
+        # candle"; JTO 10 Oct: "a mix of the 15m FVG, the 15m S/R and the demand zone of the 5m red candle at 05:55"
+        at = self.at
+        rows = self.demand(
+            self.rows, utc(2026, 10, 5, 6, 0)
+        )  # 08:00 Berlin: the red candle, 08:05 the strong green one
+        c = self.checks(rows=rows)
+        self.assertIn(
+            "by the 5m demand zone of 08:00 (120.78 to 120.9)", c["target"]["fact"]
+        )
+        # the line of moments says it at the target as well ("the line calls the target the swing HL and never names the demand
+        # zone")
+        import lab_eyes as E
+
+        below = [
+            m["text"]
+            for m in E.moments(self.trade, {}, rows, {}, self.market)
+            if m["text"].startswith("Below the entry")
+        ]
+        self.assertIn(
+            "(your target, by the 5m demand zone of 08:00 (120.78 to 120.9))", below[0]
+        )
+        # closed through before the entry: no zone any more
+        gone = with_bar(rows, utc(2026, 10, 5, 6, 34), 120.8, 120.8, 120.7, 120.7)
+        self.assertNotIn("demand zone", self.checks(rows=gone)["target"]["fact"])
+        # a zone further than a quarter R past the target is not the target's (the stop 0.2 from the entry: 0.05)
+        far = self.demand(
+            self.rows, utc(2026, 10, 5, 6, 0), lo=120.6, hi=120.79, up=121.0
+        )
+        self.assertNotIn("demand zone", self.checks(rows=far)["target"]["fact"])
+        # a supply zone is no target of a sell
+        self.assertNotIn("supply", c["target"]["fact"])
+        # a zone that formed after the entry is not read
+        late = self.demand(self.rows, at + 10 * MIN)
+        self.assertNotIn("demand zone", self.checks(rows=late)["target"]["fact"])
+        # the FVG the chart drew there, a forming one said as forming (SOL 5 Oct: "a forming bullish 1H FVG below the entry,
+        # where the target sat")
+        chart = {
+            "fvgs": [
+                {
+                    "name": "FVG (1H)",
+                    "bottom": 120.7,
+                    "top": 120.95,
+                    "forming": True,
+                    "dir": 1,
+                }
+            ]
+        }
+        self.assertIn(
+            "the forming bullish 1H FVG (120.7 to 120.95)",
+            self.checks(chart=chart)["target"]["fact"],
+        )
+        # what the target sits inside comes before what lies just past it (SOL 5 Oct: the 1H FVG it sat in was left out for a
+        # 15m demand zone below it): the 5m demand zone holds the target, the gap too, a 15m zone a little further does not
+        chart["fvgs"][0]["dir"] = None  # an older snapshot keeps no direction
+        both = self.demand(
+            rows, utc(2026, 10, 5, 6, 15), lo=120.79, hi=120.84, up=121.0
+        )
+        fact = self.checks(rows=both, chart=chart)["target"]["fact"]
+        self.assertIn(
+            "by the 5m demand zone of 08:00 (120.78 to 120.9) and the forming 1H FVG (120.7 to 120.95) and",
+            fact,
+        )
+
+    def test_the_structure_says_the_internal_when_it_differs_from_the_swing(self):
+        # SOL 4 Oct: "this setup reads the 5m internal, which had turned down with the 1m"
+        rows = [
+            dict(r, swing=1) if r["tf"] == "5m" else r
+            for r in self.market["state"]["rows"]
+        ]
+        c = self.checks(
+            market=dict(self.market, state=dict(self.market["state"], rows=rows))
+        )
+        self.assertEqual(
+            c["structure"]["fact"], "5m swing up: against the sell (5m internal down)"
+        )
+        self.assertFalse(
+            c["structure"]["ok"]
+        )  # the rule stays: the trading timeframe's swing (docs/trading-rules.md step 2)
+        self.assertEqual(
+            self.checks()["structure"]["fact"], "5m swing down"
+        )  # the same: nothing more said
+
     def test_numbers_are_said_as_the_page_shows_them(self):
         # the trader's first trade: 1.498R is the 1.5R the page shows, a trigger at the entry's own minute, a stop 0.0061 away
         trade = dict(

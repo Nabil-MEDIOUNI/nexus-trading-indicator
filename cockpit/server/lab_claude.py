@@ -517,7 +517,17 @@ def fresh_chart(chart, state):
                     {"name": f"S/R ({nm})", "top": c["top"], "bottom": c["bottom"]}
                 )
     # fvgsFrom: the gaps are the entry read's, by the chart's rule (D111): the readers take them, never the map's raw ones
-    return dict(chart, fvgs=fvgs, liquidityLevels=liq, srChannels=sr, fvgsFrom="state")
+    # formingFvgs (D127): the gaps the chart drew still forming at the entry, the snapshot's own: no FVG yet (the entry state
+    # has none), but the chart showed them, so the target's zones say them as forming
+    forming = [g for g in chart.get("fvgs") or [] if g.get("forming")]
+    return dict(
+        chart,
+        fvgs=fvgs,
+        liquidityLevels=liq,
+        srChannels=sr,
+        fvgsFrom="state",
+        formingFvgs=forming,
+    )
 
 
 def with_moves(talk, trade):

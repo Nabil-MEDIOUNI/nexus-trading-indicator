@@ -2844,6 +2844,39 @@ class DrawnGapsOnly(unittest.TestCase):
         got = lab_eyes.map_gaps(self.MARKET, 10, 121.6, [])
         self.assertEqual([(z["bottom"], z["top"]) for z in got], [(118.92, 124.61)])
 
+    def test_a_gap_forming_at_the_entry_is_kept_apart_for_the_target_never_as_an_fvg(
+        self,
+    ):
+        # D127, SOL 5 Oct: "the chart drew a forming bullish 1H FVG below the entry, where the target sat, but the chart at the
+        # entry and the 1H reading list none there": the fresh chart dropped it with the snapshot's gaps
+        import lab_claude
+        import lab_eyes
+
+        forming = {"name": "FVG (1H)", "top": 121.35, "bottom": 120.52, "forming": True}
+        chart = lab_claude.fresh_chart(
+            {
+                "levels": [],
+                "fvgs": [forming, dict(forming, top=99.0, bottom=98.0, forming=False)],
+            },
+            {"1h": {"fvg": {"inside": None, "above": None, "below": None}}},
+        )
+        self.assertEqual(
+            chart["fvgs"], []
+        )  # no FVG of the entry read: the zone check never counts it
+        self.assertEqual(
+            chart["formingFvgs"], [forming]
+        )  # kept apart, the snapshot's own
+        trade = {
+            "entryTime": 10,
+            "entry": 121.61,
+            "stop": 122.26,
+            "target": 120.64,
+            "side": -1,
+            "tf": "5m",
+        }
+        said = [z["said"] for z in lab_eyes.zones_at(trade, chart, [], None)]
+        self.assertEqual(said, ["the forming 1H FVG (120.52 to 121.35)"])
+
 
 class FreshForEveryReader(unittest.TestCase):
     """D103: the checklist, the line of moments, the facts and the entry read take the chart at the entry with the trade's own

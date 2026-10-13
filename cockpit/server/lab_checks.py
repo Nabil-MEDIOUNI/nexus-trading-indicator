@@ -12,6 +12,7 @@ TRADE_IN = ("London", "New York AM", "New York PM")
 WAY = {1: "up", -1: "down", 0: "mixed"}
 ORDINAL = {2: "second", 3: "third", 4: "fourth"}
 MAX_BACK = 3  # D89: a sweep closes back within 3 candles of the trade's timeframe of the one that reached the level
+DAY = 24 * 60 * MIN
 MAX_TRIGGER = 6  # D89: a trigger closed within 6 candles of the trade's timeframe before the order
 FROM_TABLE = {
     "Daily": "1d",
@@ -182,7 +183,12 @@ def _sweep(trade, m1, lines, step):
 
 def _at_level(lines, p, risk):
     """The named level within a tenth of an R of a price, the nearest."""
-    near = [lv for lv in lines if risk and abs(lv["price"] - p) <= 0.1 * risk]
+    # a tenth of an R to the tick: 121.4 - 121.38 is 0.0200000000000102 in floating point (D127)
+    near = [
+        lv
+        for lv in lines
+        if risk and abs(lv["price"] - p) <= 0.1 * risk + 1e-9 * abs(p)
+    ]
     return min(near, key=lambda lv: abs(lv["price"] - p), default=None)
 
 
@@ -279,13 +285,17 @@ def checklist(trade, chart, m1, by_tf=None, market=None, others=None):
 
     # 2 structure: the trade's timeframe swing
     v = (state.get(tf) or {}).get("swing")
+    iv = (state.get(tf) or {}).get("internal")
     if v is None:
         put("structure", None, f"Not read: no {say} swing at the entry")
     else:
         put(
             "structure",
             v == side,
-            f"{say} swing {WAY[v]}" + ("" if v == side else f": against the {word}"),
+            f"{say} swing {WAY[v]}"
+            + ("" if v == side else f": against the {word}")
+            # D127: the internal said when it differs (the trader's 5m CHoCH setup reads the 5m internal)
+            + (f" ({say} internal {WAY[iv]})" if iv is not None and iv != v else ""),
         )
 
     # 1b the range: a sell from the 4H premium, a buy from its discount (D90)
@@ -400,6 +410,9 @@ def checklist(trade, chart, m1, by_tf=None, market=None, others=None):
             )
             if t is not None and x.get("direction") == way and after < t + step <= at:
                 got.append((t + step, kind))
+    trig = (
+        max(got)[0] if got else None
+    )  # the close of the trigger's candle, for the leg (D127)
     if got:
         t, kind = max(got)
         late = at - t > MAX_TRIGGER * step  # D89: chasing
@@ -425,11 +438,44 @@ def checklist(trade, chart, m1, by_tf=None, market=None, others=None):
 
     # 7 the entry zone: the 0.5 of the leg, an FVG of the trade's direction, the order block
     if sw:
-        legs = [r for r in m1 if sw["extAt"] <= r[0] < at]
-        far = min(r[3] for r in legs) if side == -1 else max(r[2] for r in legs)
-        eq = round((sw["ext"] + far) / 2, 6)
-        past = e >= eq if side == -1 else e <= eq
-        parts = [f"{'past' if past else 'not past'} the 0.5 of the leg ({eq:g})"]
+        # D127: the leg runs to its extreme before the order filled: the trader draws the fib to where the leg ended, inside
+        # the entry candle too (JTO 10 Oct: "the fib runs to the 08:31 low", filled 08:33, the candle of 08:30)
+        fill = next(
+            (
+                r[0]
+                for r in m1
+                if at <= r[0] < at + DAY
+                and (
+                    (r[2] >= e or E._same(r[2], e))
+                    if side == -1
+                    else (r[3] <= e or E._same(r[3], e))
+                )
+            ),
+            at,
+        )
+        legs = [r for r in m1 if sw["extAt"] <= r[0] < max(fill, at)] or [
+            r for r in m1 if sw["extAt"] <= r[0] <= sw["extAt"]
+        ]
+
+        def half(rows_):
+            far_ = min(r[3] for r in rows_) if side == -1 else max(r[2] for r in rows_)
+            q = round((sw["ext"] + far_) / 2, 6)
+            return q, (e >= q if side == -1 else e <= q)
+
+        eq, past = half(legs)
+        # the leg to the change of character candle: where the trader's fib ends when the order is set at its close (SOL 4
+        # Oct: "the low of the candle that closes the change of character"); said too when it differs, either one counts
+        candle = [r for r in m1 if sw["extAt"] <= r[0] < trig] if trig else []
+        if candle and half(candle)[0] != eq:
+            eq1, past1 = half(candle)
+            ends = "low" if side == -1 else "high"
+            parts = [
+                f"{'past' if past1 else 'not past'} the 0.5 of the leg to the change of character candle ({eq1:g}),"
+                f" {'past' if past else 'not past'} the 0.5 to the {ends} before the fill ({eq:g})"
+            ]
+            past = past or past1
+        else:
+            parts = [f"{'past' if past else 'not past'} the 0.5 of the leg ({eq:g})"]
         allowed = {E.SNAP_TF[k] for k in TFS[TFS.index(tf) :]} if tf in TFS else set()
         gaps = [
             z
@@ -485,10 +531,23 @@ def checklist(trade, chart, m1, by_tf=None, market=None, others=None):
         d = round(abs(s - sw["ext"]), 4)
         hl = "high" if side == -1 else "low"
         beyond = (s - sw["ext"]) * -side > 0
+        # D127: the level the stop sits by (the PD level stop: "the PDH became a high confluence level for my stop loss")
+        by = _at_level(
+            [x for x in E.live(lines) if (x["price"] - sw["ext"]) * -side > 0], s, risk
+        )
+        by_said = (
+            ""
+            if not by
+            else f", at {_named(by['names'])} ({by['price']:g})"
+            if E._same(by["price"], s)
+            else f", just past {_named(by['names'])} ({by['price']:g})"
+            if (s - by["price"]) * -side > 0
+            else f", just short of {_named(by['names'])} ({by['price']:g}): a wick to it takes the stop"
+        )
         put(
             "stop",
             beyond,
-            f"{d:g} beyond the sweep's {hl} ({sw['ext']:g})"
+            f"{d:g} beyond the sweep's {hl} ({sw['ext']:g}){by_said}"
             if beyond
             else (f"{d:g} inside" if d else "At")
             + f" the sweep's {hl} ({sw['ext']:g}): a wick back to it takes the stop",
@@ -517,11 +576,15 @@ def checklist(trade, chart, m1, by_tf=None, market=None, others=None):
         ok = (
             round(r, 2) >= 1.5
         )  # judged as the page shows it (1.498R is the 1.5R on the page)
+        zones = E.zones_at(
+            trade, chart, m1, market
+        )  # D127: the demand or supply zone and the FVG it aims at
         put(
             "target",
             ok,
             f"{round(r, 2):g}R"
             + (f", at {_named(lv['names'])}" if lv else "")
+            + (f", by {' and '.join(z['said'] for z in zones)}" if zones else "")
             + (f", in the way: {path_said}" if path else "")
             + ("" if ok else ": under the 1.5R minimum"),
         )
