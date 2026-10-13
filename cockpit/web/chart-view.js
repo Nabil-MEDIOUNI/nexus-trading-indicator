@@ -67,7 +67,7 @@ const ChartView = (function () {
   //   on the trader's own trade, another long or short is not kept: its position is the trade (2026-10-05)
   //   the trader's own trade's position is the trade: moved, the trade follows; removed, the trade goes to the bin after a yes
   //   New trade (no position yet): the first long or short drawn becomes the trade
-  const lessonsOf = (l) => l.filter((d) => isPos(d) && d.id !== POS);
+  const lessonsOf = (l) => l.filter((d) => isPos(d) && d.id !== POS && !d.free); // free: a position drawn beside a locked trade's (D122)
   const keepPositions = () => chartObj.keepInView(lab ? lab.drawings.filter(isPos).flatMap((d) => d.points.slice(0, 3).map((q) => q.p)) : []); // every position stays on the price scale
   function settle(l) {
     lab.drawings = l; keepPositions(); clearTable();
@@ -121,6 +121,11 @@ const ChartView = (function () {
       return;
     }
     const seen = new Set(JSON.parse(lab.notesSeen || "[]").map((d) => d.id)), added = lessonsOf(l).filter((d) => !seen.has(d.id));
+    if (!lab.t.rules && added.length && lab.t.fixed) { // a locked trade: a new long or short is a drawing beside it, to compare (D122:
+      // "i can't draw new positions when there's a locked position"); never the trade, never a lesson
+      for (const d of added) d.free = true;
+      settle(l); return;
+    }
     if (!lab.t.rules && added.length) { // the trader's own trade: its position is the trade, no lessons (the list is changed in place)
       const keep = l.filter((d) => !added.includes(d));
       lab.drawings = keep; tools.setList(keep);
@@ -197,7 +202,16 @@ const ChartView = (function () {
     if (!chartObj) return null;
     const iso = (t) => new Date(t).toISOString().slice(0, 16) + "Z";
     const drawings = (lab ? lab.drawings : tools.list).map((d) => ({ tool: d.id === POS ? `the trade's position (${d.tool})` : isPos(d) ? `the trader's own position, a lesson (${d.tool})` : d.tool, points: d.points.map((q) => ({ time: iso(q.t), price: +(+q.p).toPrecision(6) })), text: d.text || (d.style && d.style.text) || undefined, template: d.template || undefined, levels: d.tool === "fib" && d.style && d.style.levels ? d.style.levels.map((L) => L.coeff) : undefined, by: d.by || undefined, pane: d.pane === "rsi" ? "the RSI pane (its values are RSI, not prices)" : undefined })); // by: "claude" for what Claude offered to draw
-    return Object.assign({}, chartObj.snapshot(), { nexusTable: lastTable, drawings });
+    return Object.assign({}, chartObj.snapshot(), { nexusTable: lastTable && lastTable.key === tableKey(view.coin, chartObj.moment()) ? lastTable.table : null, drawings });
+  }
+  // D125: the same, once the Nexus table of the chart's own moment is read: the chart at the entry and what Claude sees carry the
+  // table of that minute (Go took the table painted for the moment before, which the table's own paint had not caught up with)
+  async function contextAt() {
+    if (!chartObj) return null;
+    const coin = view.coin, moment = chartObj.moment(), now = context();
+    if (now.nexusTable) return now;
+    const table = await tableAt(coin, moment);
+    return coin === view.coin && moment === chartObj.moment() ? Object.assign(now, { nexusTable: table }) : context();
   }
   function backToEntry() { if (!lab || !chartObj) return; chartObj.replay.pause(); chartObj.replay.startAt(lab.t.entryTime); }
   // ---- what Claude offers to do on the chart, when the trader clicks it (lab-view.js, D63)
@@ -315,8 +329,15 @@ const ChartView = (function () {
   const arrow = (v) => (v === 1 ? '<span class="up">▲</span>' : v === -1 ? '<span class="down">▼</span>' : v === 0 ? '<span class="flat">◆</span>' : '<span class="none">-</span>');
   const NAME = { "1w": "Weekly", "1d": "Daily", "4h": "4H", "1h": "1H", "15m": "15m", "5m": "5m", "1m": "1m" };
   // the rows appear as each timeframe's candles arrive (a slow one never holds the others back); "Int" like TradingView's "Internal"
-  let tableSeq = 0, lastTable = null;
+  let tableSeq = 0, lastTable = null; // lastTable: { key: the coin and moment it was read at, table }
   const dir = (v) => (v === 1 ? "up" : v === -1 ? "down" : v === 0 ? "flat" : null);
+  const tableKey = (coin, moment) => `${coin}|${moment == null ? "live" : moment}`;
+  const kzAt = (moment) => NexusOverlay.SETTINGS.sessions.filter((x) => NexusOverlay.inSession(moment != null ? moment : Date.now(), x)).map((x) => x.name).join(" / ") || "-";
+  const tableOf = (rows, kzName) => ({ rows: rows.map((x) => ({ tf: NAME[x.tf], internal: dir(x.internal), swing: dir(x.swing), ema: dir(x.ema) })), killzone: kzName });
+  async function tableAt(coin, moment) {
+    if (lastTable && lastTable.key === tableKey(coin, moment)) return lastTable.table;
+    return tableOf(await Promise.all(TABLE_TFS.map((tf) => liveRow(coin, tf, moment))), kzAt(moment));
+  }
   async function paintTable() {
     clearTimeout(tableTimer);
     const el = $("cvTable"), seq = ++tableSeq;
@@ -324,14 +345,14 @@ const ChartView = (function () {
     if (chartObj.state.ready !== `${view.coin}|${view.tf}`) return; // loading: the moment is not known yet (painted when ready)
     const coin = view.coin, moment = chartObj.moment(), rows = TABLE_TFS.map((tf) => ({ tf, internal: null, swing: null, ema: null }));
     // KZ like the indicator: every session running at the moment, by name, joined with " / " (nexus.pine mdt_session_join), "-" when none
-    const kzName = NexusOverlay.SETTINGS.sessions.filter((x) => NexusOverlay.inSession(moment != null ? moment : Date.now(), x)).map((x) => x.name).join(" / ") || "-";
+    const kzName = kzAt(moment);
     const draw = () => {
       if (seq !== tableSeq || coin !== view.coin) return;
       el.innerHTML = `<table><thead><tr><th scope="col">TF</th><th scope="col">Internal</th><th scope="col">Swing</th><th scope="col">EMA</th></tr></thead><tbody>${rows.map((r) => `<tr><td class="tf">${NAME[r.tf]}</td><td>${arrow(r.internal)}</td><td>${arrow(r.swing)}</td><td>${arrow(r.ema)}</td></tr>`).join("")}<tr><td class="tf">KZ</td><td class="nx-kz" colspan="3">${kzName}</td></tr></tbody></table>`;
     };
     if (!el.querySelector("table")) draw(); // the first time: the empty table at once
     await Promise.all(TABLE_TFS.map((tf, k) => liveRow(coin, tf, moment).then((r) => { rows[k] = r; })));
-    if (seq === tableSeq) lastTable = { rows: rows.map((x) => ({ tf: NAME[x.tf], internal: dir(x.internal), swing: dir(x.swing), ema: dir(x.ema) })), killzone: kzName };
+    if (seq === tableSeq) lastTable = { key: tableKey(coin, moment), table: tableOf(rows, kzName) };
     draw();
     if (seq === tableSeq) tableTimer = setTimeout(paintTable, 30000);
   }
@@ -602,5 +623,5 @@ const ChartView = (function () {
   })();
   Indicators.onChange(() => { Legend.paint(); });
 
-  return { show() { if (!chartObj) load(); }, openTrade, closeTrade, context, backToEntry, picture, mark, gotoMoment, tryPosition, dropLesson, labTradeId(id) { if (lab) lab.t.id = id; }, labTrade(t) { if (lab && lab.t.id === t.id) lab.t = Object.assign(lab.t, { fixed: t.fixed, submitted: t.submitted, off: t.off }); }, mount, unmount, get lab() { return lab; }, get chart() { return chartObj; }, get tools() { return tools; }, get view() { return view; } };
+  return { show() { if (!chartObj) load(); }, openTrade, closeTrade, context, contextAt, backToEntry, picture, mark, gotoMoment, tryPosition, dropLesson, labTradeId(id) { if (lab) lab.t.id = id; }, labTrade(t) { if (lab && lab.t.id === t.id) lab.t = Object.assign(lab.t, { fixed: t.fixed, submitted: t.submitted, off: t.off }); }, mount, unmount, get lab() { return lab; }, get chart() { return chartObj; }, get tools() { return tools; }, get view() { return view; } };
 })();

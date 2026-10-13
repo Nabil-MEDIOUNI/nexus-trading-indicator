@@ -687,7 +687,105 @@ test.describe("the drawing tools", () => {
     await expect.poll(() => page.evaluate(() => document.getElementById("cvChart").style.cursor)).toBe("pointer");
     expect(await page.evaluate(() => ChartView.tools.hovered && ChartView.tools.hovered.tool)).toBe("rect");
     await page.mouse.move(a.x, a.y);
-    await expect.poll(() => page.evaluate(() => document.getElementById("cvChart").style.cursor)).toBe("pointer");
+    await expect.poll(() => page.evaluate(() => document.getElementById("cvChart").style.cursor)).toBe("nwse-resize"); // a corner: its diagonal (D122)
+  });
+
+  test("each part of a drawing shows its own cursor: the pointer on its body, the way it moves on its dots, the axes' own", async ({ page }) => {
+    // the trader, 2026-10-13: "why now i only see pointer cursor on the drawing tool? has to show the correct cursors on the dots
+    // and scale that drags" (D121 had made every dot the pointer)
+    await openChart(page);
+    const box = await page.locator("#cvChart").boundingBox();
+    const cur = async (x, y) => { await page.mouse.move(x, y); await page.waitForTimeout(80); return page.evaluate(([x, y]) => getComputedStyle(document.elementFromPoint(x, y)).cursor, [x, y]); };
+    const deselect = () => page.mouse.click(box.x + 60, box.y + box.height - 80);
+    // a rectangle: the pointer on its body, a diagonal on its corners (the top left and bottom right one way, the others the other)
+    const b0 = await bar(page, -40), b1 = await bar(page, -20), a = await at(page, b0.time, b0.high), z = await at(page, b1.time, b1.low);
+    await page.locator('#dtBar [data-tool="rect"]').click(); await page.mouse.click(a.x, a.y); await page.mouse.click(z.x, z.y);
+    await page.waitForFunction(() => ChartView.tools.list.length === 1);
+    await deselect();
+    expect(await cur((a.x + z.x) / 2, (a.y + z.y) / 2)).toBe("pointer");
+    expect(await cur(a.x, a.y)).toBe("nwse-resize"); // the top left corner
+    expect(await cur(z.x, z.y)).toBe("nwse-resize"); // the bottom right corner
+    // a fib: its two ends move freely
+    await page.keyboard.press("Control+z"); await page.waitForFunction(() => ChartView.tools.list.length === 0);
+    await page.locator('#dtBar [data-tool="fib"]').click(); await page.mouse.click(a.x, z.y); await page.mouse.click(z.x, a.y);
+    await page.waitForFunction(() => ChartView.tools.list.length === 1);
+    await deselect();
+    expect(await cur(a.x, z.y)).toBe("move");
+    expect(await cur(z.x, a.y)).toBe("move");
+    // a long: its left dot moves both ways, the stop and target up and down, the right dot the width
+    await page.keyboard.press("Control+z"); await page.waitForFunction(() => ChartView.tools.list.length === 0);
+    const b2 = await bar(page, -30), e = await at(page, b2.time, b2.close);
+    await page.locator('#dtBar [data-tool="long"]').click(); await page.mouse.click(e.x, e.y);
+    await page.waitForFunction(() => ChartView.tools.list.length === 1);
+    const dots = await page.evaluate(() => { const c = ChartView.chart, d = ChartView.tools.list[0], r = document.getElementById("cvChart").getBoundingClientRect(); return d.points.map((q, i) => ({ x: r.left + c.xOf(i === 3 ? d.points[3].t : d.points[0].t), y: r.top + c.series.priceToCoordinate(i === 3 ? d.points[0].p : q.p) })); });
+    expect([await cur(dots[0].x, dots[0].y), await cur(dots[1].x, dots[1].y), await cur(dots[2].x, dots[2].y), await cur(dots[3].x, dots[3].y)]).toEqual(["move", "ns-resize", "ns-resize", "ew-resize"]);
+    expect(await cur((dots[0].x + dots[3].x) / 2, (dots[0].y + dots[2].y) / 2)).toBe("pointer"); // its body
+    // the axes keep theirs, also where a drawing lies under them
+    const w = await page.evaluate(() => ChartView.chart.chart.timeScale().width());
+    expect(await cur(box.x + w + 20, (dots[0].y + dots[2].y) / 2)).toBe("ns-resize");
+    expect(await cur(box.x + 200, box.y + box.height - 12)).toMatch(/ew-resize|default/);
+  });
+
+  test("every drawing tool under stress: drawn, moved whole, a dot moved alone, undone exactly, locked still, a draft cancelled", async ({ page }) => {
+    // the trader, 2026-10-13: "make sure there's no bugs in the chart tools"
+    await openChart(page);
+    const box = await page.locator("#cvChart").boundingBox();
+    const pts = () => page.evaluate(() => JSON.stringify(ChartView.tools.list[0].points));
+    const px = () => page.evaluate(() => { const c = ChartView.chart, d = ChartView.tools.list[0], r = document.getElementById("cvChart").getBoundingClientRect(); return d.points.map((q) => ({ x: r.left + c.xOf(q.t), y: r.top + c.series.priceToCoordinate(q.p) })); });
+    const b0 = await bar(page, -45), b1 = await bar(page, -35), b2 = await bar(page, -25);
+    const A = await at(page, b0.time, b0.high), B = await at(page, b1.time, b1.low), C = await at(page, b2.time, b2.high);
+    const draw = {
+      rect: async () => { await page.mouse.click(A.x, A.y); await page.mouse.click(B.x, B.y); },
+      fib: async () => { await page.mouse.click(A.x, B.y); await page.mouse.click(B.x, A.y); },
+      horzray: async () => { await page.mouse.click(A.x, A.y); },
+      path: async () => { await page.mouse.click(A.x, A.y); await page.mouse.click(B.x, B.y); await page.mouse.click(C.x, C.y); await page.mouse.click(C.x + 40, C.y + 20, { button: "right" }); },
+      long: async () => { await page.mouse.click(B.x, B.y); },
+      short: async () => { await page.mouse.click(B.x, B.y); },
+    };
+    for (const [tool, make] of Object.entries(draw)) {
+      await page.locator(`#dtBar [data-tool="${tool}"]`).click();
+      await make();
+      await page.waitForFunction(() => ChartView.tools.list.length === 1, null, { timeout: 5000 });
+      const drawn = await pts();
+      // the whole drawing moved: every point by the same time and price
+      const q = await px(), body = tool === "long" || tool === "short" ? { x: q[0].x + 25, y: (q[0].y + q[2].y) / 2 } : tool === "horzray" ? { x: q[0].x + 60, y: q[0].y } : { x: (q[0].x + q[1].x) / 2, y: (q[0].y + q[1].y) / 2 };
+      if (tool === "fib") { body.x = q[0].x + 30; body.y = q[0].y; } // a fib is grabbed by its lines
+      await page.mouse.move(body.x, body.y); await page.mouse.down(); await page.mouse.move(body.x - 50, body.y - 30, { steps: 6 }); await page.mouse.up();
+      const moved = JSON.parse(await pts()), was = JSON.parse(drawn);
+      expect(moved, `${tool} moved`).not.toEqual(was);
+      const dt = moved.map((m, i) => m.t - was[i].t), dp = moved.map((m, i) => +(m.p - was[i].p).toPrecision(6));
+      expect(new Set(dt).size, `${tool}: every point the same time`).toBe(1);
+      expect(new Set(dp).size, `${tool}: every point the same price`).toBe(1);
+      // undo: exactly back
+      await page.keyboard.press("Control+z");
+      await expect.poll(pts, { message: `${tool} undone` }).toBe(drawn);
+      // a dot alone (not the position's, tested apart): only that point moves
+      if (tool === "rect" || tool === "fib" || tool === "path") {
+        const d0 = (await px())[0];
+        await page.mouse.click(d0.x + 2, d0.y + 2); // selected
+        await page.mouse.move(d0.x, d0.y); await page.mouse.down(); await page.mouse.move(d0.x - 40, d0.y + 30, { steps: 6 }); await page.mouse.up();
+        const after = JSON.parse(await pts());
+        expect(after[0], `${tool}: its first dot moved`).not.toEqual(was[0]);
+        expect(after.slice(1), `${tool}: the others stayed`).toEqual(was.slice(1));
+        await page.keyboard.press("Control+z");
+        await expect.poll(pts).toBe(drawn);
+      }
+      // locked: it does not move
+      await page.evaluate(() => { ChartView.tools.list[0].locked = true; });
+      const l = await px(), grab = tool === "long" || tool === "short" ? { x: l[0].x + 25, y: (l[0].y + l[2].y) / 2 } : body;
+      await page.mouse.move(grab.x, grab.y); await page.mouse.down(); await page.mouse.move(grab.x - 50, grab.y - 30, { steps: 6 }); await page.mouse.up();
+      expect(await pts(), `${tool} locked`).toBe(drawn);
+      await page.evaluate(() => { ChartView.tools.list[0].locked = false; ChartView.tools.setList([]); });
+      await page.waitForFunction(() => ChartView.tools.list.length === 0);
+    }
+    // a draft cancelled by Escape leaves nothing behind
+    await page.locator('#dtBar [data-tool="rect"]').click();
+    await page.mouse.click(A.x, A.y);
+    await page.keyboard.press("Escape");
+    await page.mouse.click(B.x, B.y);
+    expect(await page.evaluate(() => ChartView.tools.list.length)).toBe(0);
+    await page.mouse.click(box.x + 60, box.y + box.height - 80);
+    expect(await page.evaluate(() => ChartView.tools.list.length)).toBe(0);
   });
 
   test("a fib is grabbed by its lines only; the gaps between its levels stay free for the chart", async ({ page }) => {

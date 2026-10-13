@@ -828,6 +828,42 @@ entry with the chart's own ports, whatever the chart showed; above and below are
 """ + "\n".join(out)
 
 
+def flag_check_prompt(flag, trade, checks, line):
+    """Does a flag still hold (D123)? Claude flagged that the system read this trade wrong; the system was fixed since. Claude
+    reads the system's reading of the trade as the code reads it now and says whether the flag still holds."""
+    side = "buy" if trade.get("side") == 1 else "sell"
+    return f"""You flagged a fault in how the Nexus Cockpit reads a trade. The system was changed since. CHECK THE FLAG AGAINST THE
+SYSTEM'S READING OF THE SAME TRADE AS IT IS NOW (below), and say whether it still holds.
+
+THE FLAG (Berlin {flag.get("clock") or ""}): {flag.get("text")}
+WHAT WAS DONE: {flag.get("fix") or "(not said)"}
+THE TRADE: {trade.get("coin")} {side} on the {trade.get("tf")}, entry {trade.get("entry")}, stop {trade.get("stop")}, target {trade.get("target")}
+
+THE ENTRY CHECKLIST, AS THE SYSTEM READS IT NOW:
+{checks or "(not read)"}
+
+THE LINE OF MOMENTS, AS THE SYSTEM READS IT NOW:
+{line or "(none)"}
+
+Answer with one line only:
+GONE: <one sentence: what the reading says now that answers the flag>
+or
+HOLDS: <one sentence: what is still read wrong, by name and minute>
+Judge only the thing the flag names. No em dashes."""
+
+
+def parse_flag_check(text):
+    """Claude's answer to a flag check: ("confirmed" or "still there", its reason), or None when it said neither."""
+    for raw in (text or "").splitlines():
+        line = raw.strip().strip("*").strip()
+        low = line.lower()
+        if low.startswith("gone:"):
+            return "confirmed", line.split(":", 1)[1].strip()[:300]
+        if low.startswith("holds:"):
+            return "still there", line.split(":", 1)[1].strip()[:300]
+    return None
+
+
 def notes_text(notes):
     """The open system notes for the prompt (D100): what the system is already known to miss, so Claude flags each thing once."""
     return (

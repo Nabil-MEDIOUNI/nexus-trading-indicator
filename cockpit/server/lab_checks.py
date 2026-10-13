@@ -152,7 +152,9 @@ def _sweep(trade, m1, lines, step):
                 moves.append(reach[0])
         if reach is None:
             continue
-        after = [r for r in rows if r[0] >= reach[0]]
+        # D124: the extreme of every move beyond it, from the first: a shallower touch after the trigger is the retrace, it
+        # neither moves the sweep's extreme nor hides the trigger
+        after = [r for r in rows if r[0] >= moves[0]]
         ext = (
             max(after, key=lambda r: r[2])
             if side == -1

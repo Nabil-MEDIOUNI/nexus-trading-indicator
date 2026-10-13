@@ -10,6 +10,11 @@ if "wait long" in prompt:  # D107: a slow answer, for the Stop test
 
     time.sleep(30)
 if (
+    "CHECK THE FLAG" in prompt
+):  # a flag checked again after its fix (/api/lab/flags/check, D123)
+    print("GONE: the sweep check now reads the Asia low taken at 05:00.")
+    sys.exit(0)
+if (
     "REDO THIS REVIEW" in prompt
 ):  # Claude's whole new review (/api/lab/trades/redo, D88); first: it carries the whole talk
     print("STORY: 05:00 | London took the Asia low and closed back above it")

@@ -1611,6 +1611,105 @@ test.describe("the Lab", () => {
     await expect(page.locator("#rpBack")).toHaveAttribute("aria-label", "Back one candle (Shift+Left)");
   });
 
+  test("on a locked trade a new long or short is drawn beside the trade's position, kept with the trade, never the trade nor a lesson", async ({ page, app }) => {
+    // the trader, 2026-10-13: "there's a bug where i can't draw new positions when there's a locked position in the trade review"
+    const at = AT - 8 * 3600000, mine = { id: "mine|1|1", source: "mine", name: "", coin: "ALGO", tf: "15m", side: 1, entryTime: at, entry: 0.0968, stop: 0.0955, target: 0.099, grade: null, tags: [], dialog: [], submitted: false, submittedAt: null, entryChart: null, drawings: [], rules: null, locked: true, ready: true, createdAt: at, updatedAt: at, deletedAt: null };
+    fs.mkdirSync(path.join(app.dir, "lab"), { recursive: true });
+    fs.writeFileSync(path.join(app.dir, "lab", "trades.json"), JSON.stringify([mine]));
+    await openLab(page);
+    await page.locator('#dtBar [data-tool="short"]').click();
+    const p = await page.evaluate(() => { const c = ChartView.chart, b = c.bars[c.bars.length - 6], r = document.getElementById("cvChart").getBoundingClientRect(); return { x: r.left + c.xOf(b.time), y: r.top + c.series.priceToCoordinate(b.close) }; });
+    await page.mouse.click(p.x, p.y);
+    await expect.poll(() => page.evaluate(() => ChartView.tools.list.filter((d) => d.tool === "short").length)).toBe(1); // drawn and staying
+    await expect.poll(async () => ((await trades(page))[0].drawings || []).filter((d) => d.tool === "short").length).toBe(1); // kept with the trade
+    const t = (await trades(page))[0];
+    expect([t.side, t.entry, t.stop, t.target, t.entryTime]).toEqual([1, 0.0968, 0.0955, 0.099, at]); // the trade is untouched
+    await expect(page.locator("#labLessons")).toHaveCount(0); // no lessons on the trader's own trade
+    // it is a drawing like any: Delete asks, and it goes
+    await page.mouse.click(p.x + 8, p.y + 3);
+    await page.keyboard.press("Delete");
+    await expect(page.locator("#labConfirmTitle")).toHaveText("Delete this drawing?"); await page.locator("#labConfirmYes").click();
+    await expect.poll(() => page.evaluate(() => ChartView.tools.list.filter((d) => d.tool === "short").length)).toBe(0);
+    expect(await page.evaluate(() => ChartView.tools.list.some((d) => d.id === "trade-position"))).toBe(true); // the trade's own stays
+  });
+
+  test("the chart at the entry keeps the Nexus table of the entry's minute, not the table painted before it", async ({ page, app }) => {
+    // D125, Claude's flag on the BTC buy of 6 Oct: "the line of moments and the facts read the 4H and 1H internal as up, but every
+    // timeframe at the entry has them down". Go put the replay at the entry and took the chart two frames later, with the table
+    // painted for the moment the trader was on before (the table's own paint waits for its candles and for the replay's pace)
+    const at = AT - 8 * 3600000, mine = { id: "mine|1|1", source: "mine", name: "", coin: "ALGO", tf: "15m", side: 1, entryTime: at, entry: 0.0968, stop: 0.0955, target: 0.099, grade: null, tags: [], dialog: [], submitted: false, submittedAt: null, entryChart: null, drawings: [], rules: null, ready: false, createdAt: at, updatedAt: at, deletedAt: null };
+    fs.mkdirSync(path.join(app.dir, "lab"), { recursive: true });
+    fs.writeFileSync(path.join(app.dir, "lab", "trades.json"), JSON.stringify([mine]));
+    await openLab(page);
+    const tableAt = (m) => page.evaluate(async (m) => {
+      const name = { "1w": "Weekly", "1d": "Daily", "4h": "4H", "1h": "1H", "15m": "15m", "5m": "5m", "1m": "1m" }, dir = (v) => (v === 1 ? "up" : v === -1 ? "down" : v === 0 ? "flat" : null);
+      const rows = [];
+      for (const tf of ["1w", "1d", "4h", "1h", "15m", "5m", "1m"]) {
+        let x = {}; // as chart-view.js liveRow: a timeframe that does not load is an empty row
+        try { const { bars } = await CandleClient.at("ALGO", tf, m); if (bars.length >= 3) x = NexusConcepts.mapAt(NexusConcepts.events(bars, tf, ["swing", "internal"]), NexusConcepts.series(bars, tf), Infinity); } catch (e) { x = {}; }
+        rows.push({ tf: name[tf], internal: dir(x.internal), swing: dir(x.swingBias), ema: dir(x.ema) });
+      }
+      return rows;
+    }, m);
+    // the trader plays the replay on, 6 hours past the entry; the table there reads differently from the entry's
+    const later = at + 24 * 900000, atEntry = await tableAt(at), there = await tableAt(later);
+    expect(atEntry).not.toEqual(there); // the test can tell the two moments apart
+    await page.evaluate((m) => ChartView.gotoMoment(m), later);
+    await expect.poll(() => page.evaluate(() => { const c = ChartView.context(); return c && c.nexusTable && c.nexusTable.rows; }), { timeout: 20000 }).toEqual(there);
+    await page.locator("#labGo").click();
+    await expect.poll(async () => { const t = (await trades(page))[0]; return t.entryChart && t.entryChart.nexusTable && t.entryChart.nexusTable.rows; }, { timeout: 20000 }).toEqual(atEntry);
+    expect((await trades(page))[0].entryChart.moment).toBe(new Date(at).toISOString().slice(0, 16) + "Z");
+  });
+
+  test("System fixes: Claude's flags by check, each with its trade and status; Check again asks Claude; Not a bug needs a why; the talk shows each flag's state", async ({ page, app }) => {
+    // the trader, 2026-10-13, on the flag loop (D123): the fixes listed, proved by a test, the trade read again, Claude confirms, the talk marked
+    const at = AT - 8 * 3600000, sweep = "The sweep check misses the Asia low taken at 05:00", trig = "The trigger check misses the 15m CHoCH up at 05:30";
+    const mine = { id: "mine|1|1", source: "mine", name: "", coin: "ALGO", tf: "15m", side: 1, entryTime: at, entry: 0.0968, stop: 0.0955, target: 0.099, grade: null, tags: [], dialog: [{ id: "a", from: "trader", text: "the sweep" }, { id: "c1", from: "claude", text: "I see the sweep.", system: [{ clock: "05:00", text: sweep }, { clock: "05:30", text: trig }] }], submitted: false, submittedAt: null, entryChart: null, drawings: [], rules: null, createdAt: at, updatedAt: at, deletedAt: null };
+    fs.mkdirSync(path.join(app.dir, "lab"), { recursive: true });
+    fs.writeFileSync(path.join(app.dir, "lab", "trades.json"), JSON.stringify([mine]));
+    fs.writeFileSync(path.join(app.dir, "lab", "system-notes.json"), JSON.stringify([
+      { at: "2026-10-13T08:00:00", trade: mine.id, t: at, clock: "05:00", text: sweep, status: "fixed", fix: "D124: the sweep reads the touch, test_lab_checks" },
+      { at: "2026-10-13T08:00:00", trade: mine.id, t: at, clock: "05:30", text: trig, status: "open", msg: "c1" },
+    ]));
+    await openLab(page);
+    await expect(page.locator("#labFlagsLink")).toHaveText("System fixes (1 open)"); // the fixed one waits for its check
+    await talk(page);
+    await expect(page.locator('.lab-flags [data-flag-status="fixed"]')).toHaveText("fixed, to check"); // each flag's state in the talk
+    await expect(page.locator('.lab-flags [data-flag-status="open"]')).toHaveText("open");
+    await page.keyboard.press("Escape");
+    await page.locator("#labFlagsLink").click();
+    const dlg = page.locator("#labFlags");
+    expect(await dlg.evaluate((el) => el.scrollTop)).toBe(0); // it opens at its top
+    await expect(dlg.locator("h5")).toHaveText(["Sweep", "Trigger"]); // by the check each names
+    await expect(dlg).toContainText("Fix: D124: the sweep reads the touch");
+    // Check again: Claude reads the trade as the code reads it now and says the flag is gone
+    await dlg.locator("li", { hasText: "sweep check" }).getByRole("button", { name: "Check again" }).click();
+    await expect(dlg.locator("li", { hasText: "sweep check" }).locator("[data-flag-status]")).toHaveText("fixed, Claude agrees", { timeout: 20000 });
+    await expect(dlg).toContainText("Claude: the sweep check now reads the Asia low taken at 05:00.");
+    // Not a bug asks why first; Keep it open keeps it
+    const trigLi = dlg.locator("li", { hasText: "trigger check" });
+    await trigLi.getByRole("button", { name: "Not a bug" }).click();
+    await trigLi.getByRole("button", { name: "Keep it open" }).click();
+    await expect(trigLi.locator(".lab-flag-why")).toHaveCount(0);
+    await trigLi.getByRole("button", { name: "Not a bug" }).click();
+    await trigLi.locator(".lab-flag-why").getByRole("button", { name: "Not a bug" }).click(); // no why: nothing saved
+    await expect(page.locator("#labHint")).toContainText("Say why it is not a bug.");
+    await page.locator("#labFlagWhy").fill("The 15m CHoCH came after the entry");
+    await trigLi.locator(".lab-flag-why").getByRole("button", { name: "Not a bug" }).click();
+    await expect(dlg.locator("li", { hasText: "trigger check" }).locator("[data-flag-status]")).toHaveText("not a bug");
+    await expect(page.locator("#labFlagsLink")).toHaveText("System fixes");
+    const notes = JSON.parse(fs.readFileSync(path.join(app.dir, "lab", "system-notes.json"), "utf8"));
+    expect(notes.map((n) => n.status)).toEqual(["confirmed", "not a bug"]);
+    expect(notes[1].reason).toBe("The 15m CHoCH came after the entry");
+    const r = await page.evaluate(`(${spacingAudit.toString()})("#labFlags")`); // D113: the dialog's spacing as the eye sees it
+    expect([...r.near, ...r.small.map((x) => "small text " + x), ...r.cut.map((x) => "cut off " + x), ...r.room.map((x) => "room " + x)]).toEqual([]);
+    // the trade's link opens it
+    await dlg.locator("[data-flag-trade]").first().click();
+    await expect(dlg).toBeHidden();
+    await talk(page);
+    await expect(page.locator('.lab-flags [data-flag-status="confirmed"]')).toHaveText("fixed, Claude agrees");
+  });
+
   test("the trader's own trade has no lessons (its position is the trade), and the quick answers have what was right and what was wrong", async ({ page, app }) => {
     // 2026-10-05: "why the Quick answers are all related to losses? and if it's a manual trade why do i need lesson section?"
     const at = AT - 8 * 3600000, mine = { id: "mine|1|1", source: "mine", name: "", coin: "ALGO", tf: "15m", side: 1, entryTime: at, entry: 0.0968, stop: 0.0955, target: 0.099, grade: null, tags: [], dialog: [{ id: "a", from: "trader", text: "the sweep" }, { id: "b", from: "claude", text: "Done.", done: "I have what the script needs.", wrapped: true }], submitted: false, submittedAt: null, entryChart: null, drawings: [], rules: null, createdAt: at, updatedAt: at, deletedAt: null };

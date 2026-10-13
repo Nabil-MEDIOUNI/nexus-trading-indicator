@@ -329,6 +329,14 @@ const DrawTools = (function () {
     // the axes are the chart's, on top of every drawing (the trader, 2026-10-11: "the axe that enable me to adjust the height of
     // the chart, has to be top layer"): over the price scale or the time scale nothing is hit, so the axis drags as always
     const onAxis = (at) => { try { const ts = chart.timeScale(), h = chart.chartElement().getBoundingClientRect().height; return at.x >= ts.width() || at.y >= h - ts.height(); } catch (e) { return false; } };
+    function dotCursor(d, i) {
+      if (d.tool === "long" || d.tool === "short") return ["move", "ns-resize", "ns-resize", "ew-resize"][i];
+      if (d.tool === "rect" && d.points.length >= 2) { // the corner in hand against the one across from it
+        const me = inPane(paneOf(d), () => px(d.points[i])), other = inPane(paneOf(d), () => px(d.points[1 - i]));
+        return (me.x - other.x) * (me.y - other.y) >= 0 ? "nwse-resize" : "nesw-resize";
+      }
+      return "move";
+    }
     function hit(at) {
       if (onAxis(at)) return null;
       const where = paneAt(at);
@@ -493,8 +501,9 @@ const DrawTools = (function () {
       if (!drag) {
         const h = tool === "cursor" ? hit(at) : null, hd = h ? h.d : null;
         // over an anchor point: the point can be dragged; over the drawing: it can be moved (locked: just selected)
-        // a drawing under the pointer shows the pointer (the trader, 2026-10-13); a position's dots say which way they move
-        el.style.cursor = tool !== "cursor" ? "crosshair" : !h ? "" : h.d.locked ? "pointer" : (h.d.tool === "long" || h.d.tool === "short") && h.handle != null ? ["move", "ns-resize", "ns-resize", "ew-resize"][h.handle] : "pointer";
+        // a drawing under the pointer shows the pointer, its dots the way they move (the trader, 2026-10-13: "has to show the
+        // correct cursors on the dots"): a position's as their direction, a rectangle's corner its diagonal, any other the move
+        el.style.cursor = tool !== "cursor" ? "crosshair" : !h ? "" : h.d.locked || h.handle == null ? "pointer" : dotCursor(h.d, h.handle);
         if (hd !== hoverD) { hoverD = hd; redraw(); }
         return;
       }

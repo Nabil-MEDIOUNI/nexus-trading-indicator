@@ -213,7 +213,7 @@
           </div>
           <p class="lab-count" id="labCount" role="status"></p>
           <ul class="lab-items" id="labItems"></ul>
-          <button type="button" class="lab-binlink" id="labBinLink">Deleted trades</button>
+          <div class="lab-sidelinks"><button type="button" class="lab-binlink" id="labFlagsLink">System fixes</button><button type="button" class="lab-binlink" id="labBinLink">Deleted trades</button></div>
         </aside>
         <section class="lab-panel" aria-label="The trade">
           <div class="lab-detail" id="labDetail"></div>
@@ -232,6 +232,12 @@
         </section>
         <div class="lab-chart" id="labChart"></div>
       </div>
+      <dialog class="lab-dlg lab-ver-dlg" id="labFlags" aria-labelledby="labFlagsTitle">
+        <h3 id="labFlagsTitle">System fixes</h3>
+        <p class="k">What Claude found the system read wrong on your trades, by the check it names. A fix is done when Claude reads the trade again and the flag is gone.</p>
+        <div id="labFlagsBody"></div>
+        <div class="lab-dlg-btns"><button type="button" class="btn" id="labFlagsClose">Close</button></div>
+      </dialog>
       <dialog class="lab-dlg lab-ver-dlg" id="labVersion" aria-labelledby="labVersionTitle">
         <h3 id="labVersionTitle">Version</h3>
         <div id="labVersionBody"></div>

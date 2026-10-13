@@ -20,6 +20,7 @@ A trade:
   createdAt, updatedAt, deletedAt
 """
 
+import hashlib
 import json
 import os
 import random
@@ -858,11 +859,12 @@ def restart(lab_dir, trade_id, kind="review"):
     )
 
 
-def system_notes(lab_dir, status="open"):
-    """The system notes as kept (D88, D100): the open ones by default, newest last."""
+def system_notes(lab_dir, status=("open", "still there")):
+    """The system notes as kept (D88, D100): the open ones by default (with those a fix did not close, D123), newest last."""
     items = _read_json(os.path.join(lab_dir, "system-notes.json"), [])
     items = items if isinstance(items, list) else []
-    return [n for n in items if not status or n.get("status") == status]
+    want = (status,) if isinstance(status, str) else status
+    return [n for n in items if not status or n.get("status") in want]
 
 
 def withdraw_system_notes(lab_dir, trade_id, msg_ids, texts=(), reopen=False):
@@ -897,6 +899,80 @@ def withdraw_system_notes(lab_dir, trade_id, msg_ids, texts=(), reopen=False):
                 json.dump(items[-500:], f, indent=1)
             replace_file(tmp, path)
         return n
+
+
+# D123: what a flag is about: the check of the system it names first ("The stop check ... the sweep" is about the stop)
+FLAG_GROUPS = (
+    ("trigger", ("trigger",)),
+    ("sweep", ("sweep check", "the sweep", "took the asia", "swept")),
+    ("entry zone", ("entry zone", "zone check", "the 0.5", "order block")),
+    ("stop", ("stop check", "the stop")),
+    ("target", ("target",)),
+    (
+        "structure",
+        ("structure", "swing", "internal", "change of character", "break of"),
+    ),
+    ("fvg", ("fvg",)),
+    ("levels", ("level", "liquidity", "session", "previous day", "pdh", "pdl")),
+    ("snapshot", ("chart at the entry", "snapshot")),
+)
+FLAG_STATES = ("open", "fixed", "confirmed", "still there", "not a bug", "withdrawn")
+
+
+def flag_group(text):
+    low = (text or "").lower()
+    found = [
+        (low.find(w), k, name)
+        for k, (name, words) in enumerate(FLAG_GROUPS)
+        for w in words
+        if w in low
+    ]
+    return min(found)[2] if found else "other"
+
+
+def _note_id(x):
+    """A flag's id: its time, trade and minute, the same every time it is read (the file keeps no ids of its own)."""
+    key = f"{x.get('trade')}|{x.get('t')}|{x.get('text')}".encode("utf-8")
+    return f"f{x.get('at')}-{hashlib.sha1(key).hexdigest()[:8]}"
+
+
+def flags(lab_dir):
+    """Every flag with its id and group (D123), newest last."""
+    items = _read_json(os.path.join(lab_dir, "system-notes.json"), [])
+    items = items if isinstance(items, list) else []
+    return [dict(x, id=_note_id(x), group=flag_group(x.get("text"))) for x in items]
+
+
+def set_flags(lab_dir, ids, status, **fields):
+    """A step of a flag's life (D123): fixed with its fix, confirmed or still there with Claude's reason, not a bug with the
+    trader's. Returns the flags changed."""
+    if status not in FLAG_STATES:
+        raise StoreError("a flag is open, fixed, confirmed, still there, or not a bug")
+    ids = set(ids or [])
+    if not ids:
+        raise StoreError("say which flags")
+    path = os.path.join(lab_dir, "system-notes.json")
+    with _lock:
+        items = _read_json(path, [])
+        items = items if isinstance(items, list) else []
+        changed = []
+        for x in items:
+            if _note_id(x) in ids:
+                x["status"] = status
+                x[f"{status.replace(' ', '')}At"] = _now()
+                for k, v in fields.items():
+                    if v is not None:
+                        x[k] = _text(v, 400) if isinstance(v, str) else v
+                changed.append(x)
+        if not changed:
+            raise StoreError("no such flag")
+        tmp = path + ".tmp"
+        with open(tmp, "w", encoding="utf-8") as f:
+            json.dump(items[-500:], f, indent=1)
+        replace_file(tmp, path)
+        return [
+            dict(x, id=_note_id(x), group=flag_group(x.get("text"))) for x in changed
+        ]
 
 
 def fix_system_notes(lab_dir, contains, fix):

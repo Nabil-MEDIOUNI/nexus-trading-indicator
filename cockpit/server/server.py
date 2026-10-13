@@ -1204,6 +1204,80 @@ def redo_setup(body):
     return {"name": name, "script": len(lines), "trades": done}
 
 
+def flags_api(body=None):
+    """The flags of Claude's (D123): each with its trade's coin, side and moment, for the page's System fixes."""
+    trades = {t["id"]: t for t in lab_store.load(LAB_DIR)}
+    out = []
+    for x in lab_store.flags(LAB_DIR):
+        t = trades.get(x.get("trade")) or {}
+        out.append(
+            dict(
+                x,
+                coin=t.get("coin"),
+                side=t.get("side"),
+                entryTime=t.get("entryTime"),
+                tradeName=t.get("name"),
+                gone=not t or bool(t.get("deletedAt")),
+            )
+        )
+    return {"flags": out}
+
+
+def check_flag(body):
+    """Check a flag again (D123): the trade read with the code of now, and Claude says whether the flag still holds."""
+    fid = (body or {}).get("id") if isinstance(body, dict) else None
+    flag = next((x for x in lab_store.flags(LAB_DIR) if x["id"] == fid), None)
+    if not flag:
+        raise HttpError(404, "not_found", "No such flag.")
+    trade = lab_call(lab_store.get, flag["trade"])
+    checks = trade_surroundings(
+        trade, lambda *a: lab_checks.checklist(*a, others=lab_store.load(LAB_DIR))
+    )
+    line = trade_surroundings(trade, lab_eyes.moments)
+    got = lab_claude.parse_flag_check(
+        ask_claude(
+            lab_claude.flag_check_prompt(
+                flag,
+                trade,
+                lab_checks.checklist_text(checks) if checks else "",
+                lab_claude.moments_text(line),
+            )
+        )
+    )
+    if not got:
+        raise HttpError(
+            502,
+            "claude_unavailable",
+            "Claude did not say whether the flag holds. Nothing was changed.",
+        )
+    status, why = got
+    return {
+        "flags": lab_call(lambda d: lab_store.set_flags(d, [fid], status, checked=why))
+    }
+
+
+def set_flags_api(body, status):
+    b = body if isinstance(body, dict) else {}
+    ids = (
+        b.get("ids")
+        if isinstance(b.get("ids"), list)
+        else [b.get("id")]
+        if b.get("id")
+        else []
+    )
+    if status == "fixed" and not (b.get("fix") or "").strip():
+        raise HttpError(400, "bad_request", "Say the fix: the decision and its test.")
+    if status == "not a bug" and not (b.get("reason") or "").strip():
+        raise HttpError(400, "bad_request", "Say why it is not a bug.")
+    return {
+        "flags": lab_call(
+            lambda d: lab_store.set_flags(
+                d, ids, status, fix=b.get("fix"), reason=b.get("reason")
+            )
+        )
+    }
+
+
 def ground_api(method, body, query):
     """What the trader and Claude agreed: the list, one more sentence (a rule when it names a setup), one removed."""
     if method == "GET":
@@ -1776,6 +1850,8 @@ class AppHandler(BaseHTTPRequestHandler):
             self._json(200, {"trades": lab_trades()})
         elif parsed.path == "/api/lab/ground":
             self._json(200, ground_api("GET", None, {}))
+        elif parsed.path == "/api/lab/flags":
+            self._json(200, flags_api())
         elif parsed.path == "/api/tradingview/drawings":
             self._json(200, {"drawings": load_tv_drawings()})
         elif parsed.path == "/api/reports/trades":
@@ -1875,6 +1951,14 @@ class AppHandler(BaseHTTPRequestHandler):
             self._json(200, tell_story(self.read_json_body()))
         elif parsed.path == "/api/lab/trades/verdict":
             self._json(200, propose_verdict(self.read_json_body()))
+        elif parsed.path == "/api/lab/flags/check":
+            self._json(200, check_flag(self.read_json_body()))
+        elif parsed.path == "/api/lab/flags/fixed":
+            self._json(200, set_flags_api(self.read_json_body(), "fixed"))
+        elif parsed.path == "/api/lab/flags/not-a-bug":
+            self._json(200, set_flags_api(self.read_json_body(), "not a bug"))
+        elif parsed.path == "/api/lab/flags/open":
+            self._json(200, set_flags_api(self.read_json_body(), "open"))
         elif parsed.path == "/api/lab/setups/redo":
             self._json(200, redo_setup(self.read_json_body()))
         elif parsed.path == "/api/lab/trades/redo":

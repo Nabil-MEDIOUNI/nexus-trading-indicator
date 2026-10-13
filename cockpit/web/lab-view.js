@@ -142,7 +142,7 @@ const LabView = (function () {
         `<div class="lab-msg-acts"><button type="button" class="btn primary sm" data-msg-save="${esc(m.id)}">Save</button><button type="button" class="btn ghost sm" data-msg-cancel>Cancel</button></div></div>`;
     }
     const body = NexusText.richText(m.text, { question: m.from === "claude" }); // D105: paragraphs, lists, the closing question apart
-    const flags = m.from === "claude" && Array.isArray(m.system) && m.system.length ? `<div class="lab-flags"><span class="k">Flagged for the system's fixes</span><ul>${m.system.map((x) => `<li><span class="clock">${esc(String(x.clock || "").slice(-5))}</span> ${esc(x.text)}</li>`).join("")}</ul></div>` : "";
+    const flags = m.from === "claude" && Array.isArray(m.system) && m.system.length ? `<div class="lab-flags"><span class="k">Flagged for the system's fixes</span><ul>${m.system.map((x) => `<li><span class="clock">${esc(String(x.clock || "").slice(-5))}</span> ${esc(x.text)}${flagBadge(flagOf(cur, x.text))}</li>`).join("")}</ul></div>` : "";
     return `<div class="lab-msg ${m.from}"><span class="who">${who}${m.edited ? ' <span class="k">edited</span>' : ""}</span><div class="txt">${body}</div>${flags}${m.from === "claude" ? offersHtml(m, i) : ""}` +
       `<div class="lab-msg-acts">${icon("edit", "Edit", `data-msg-edit="${esc(m.id)}"`)}${icon("del", "Delete", `data-msg-del="${esc(m.id)}"`)}</div></div>`;
   }
@@ -746,7 +746,7 @@ const LabView = (function () {
     paintBar(); fitAll();
   }
   // the trader's own positions on this trade: lessons, kept with it (never a new trade)
-  const lessonsOfTrade = (t) => (t.drawings || []).filter((d) => d.tool === "long" || d.tool === "short");
+  const lessonsOfTrade = (t) => (t.drawings || []).filter((d) => (d.tool === "long" || d.tool === "short") && !d.free); // a free one is a drawing (D122)
   function lessonsHtml(t) {
     const ls = lessonsOfTrade(t), rd = reads[t.id] && reads[t.id] !== "reading" ? reads[t.id].lessons || [] : [];
     const head = `<h4>Your lessons${ls.length ? ` <span class="k">${ls.length}</span>` : ""}</h4>`;
@@ -814,7 +814,7 @@ const LabView = (function () {
     ready() {
       if (draft && !current()) { paintDetail(); return; }
       const t = current(); if (!t || t.entryChart || t.deletedAt || !isReady(t)) return; // a new trade: its snapshot is taken at Go (D87)
-      const snap = ChartView.context(); if (snap) change({ entryChart: snap }, true).then((x) => { if (x) readSoon(x, 0); });
+      ChartView.contextAt().then((snap) => { const now = current(); if (snap && now && now.id === t.id && !now.entryChart) change({ entryChart: snap }, true).then((x) => { if (x) readSoon(x, 0); }); });
     },
     async position(p, created) {
       if (created && draft && !current()) { // New trade: the first position drawn makes the trade
@@ -977,7 +977,7 @@ const LabView = (function () {
     if (msg) { t.dialog = (t.dialog || []).concat([{ id: "pending", from: "trader", text: msg, at: Date.now() }]); compose[t.id] = ""; }
     paintDetail(); const c0 = $("labConv"); if (c0) c0.lastElementChild.scrollIntoView({ block: "nearest" });
     try {
-      const d = await claude("talk", "/api/lab/trades/ask", { id: t.id, message: msg || undefined, chart: ChartView.context(), picture: ChartView.picture() || undefined }); // the chart goes along, as data and as a picture
+      const d = await claude("talk", "/api/lab/trades/ask", { id: t.id, message: msg || undefined, chart: await ChartView.contextAt(), picture: ChartView.picture() || undefined }); // the chart goes along, as data and as a picture
       replace(d.trade);
     } catch (e) {
       t.dialog = t.dialog.filter((m) => m.id !== "pending");
@@ -1195,7 +1195,7 @@ const LabView = (function () {
     if (b.id === "labGo") { // D87: the replay to the entry, the snapshot there, ready, then the read
       b.disabled = true; b.textContent = "Reading the trade";
       ChartView.gotoMoment(t.entryTime); await new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)));
-      const snap = ChartView.context(); // before the save draws the page again
+      const snap = await ChartView.contextAt(); // before the save draws the page again, with the table of the entry's minute (D125)
       // the position as it stands goes with Go, and a save still waiting is dropped (D104: a late save after Go moved the
       // position again on the server and undid Go)
       clearTimeout(later.pos);
@@ -1317,8 +1317,55 @@ const LabView = (function () {
   });
   window.addEventListener("resize", fitAll);
 
+  // ---- D123: the flags of Claude's as a loop: by check, fixed with proof, checked again by Claude, their status in the talk
+  let flagList = [];
+  const FLAG_SAY = { open: "open", fixed: "fixed, to check", confirmed: "fixed, Claude agrees", "still there": "still there", "not a bug": "not a bug", withdrawn: "withdrawn" };
+  const FLAG_PILL = { open: "warn", fixed: "run", confirmed: "win", "still there": "loss", "not a bug": "", withdrawn: "" };
+  const flagOf = (tradeId, text) => flagList.find((f) => f.trade === tradeId && f.text === text);
+  const flagBadge = (f) => f ? ` <span class="pill sm ${FLAG_PILL[f.status] || ""}" data-flag-status="${esc(f.status)}">${esc(FLAG_SAY[f.status] || f.status)}</span>` : "";
+  function loadFlags() {
+    return api("GET", "/api/lab/flags").then((d) => { flagList = d.flags || []; paintFlagsLink(); if (current()) { const sc = $("labDetail").scrollTop; paintDetail(); $("labDetail").scrollTop = sc; } }, () => { /* an older server: no flags yet */ });
+  }
+  function paintFlagsLink() {
+    const open = flagList.filter((f) => f.status === "open" || f.status === "still there").length; // a fixed one waits for its check, it is not open
+    $("labFlagsLink").textContent = `System fixes${open ? ` (${open} open)` : ""}`;
+  }
+  function paintFlags() {
+    const shown = flagList.filter((f) => f.status !== "withdrawn");
+    const groups = [...new Set(shown.map((f) => f.group))];
+    $("labFlagsBody").innerHTML = shown.length ? groups.map((g) => `<h5>${esc(g === "fvg" ? "FVG" : g[0].toUpperCase() + g.slice(1))}</h5><ul class="lab-flaglist">${shown.filter((f) => f.group === g).map((f) => {
+      const trade = f.gone ? `<span class="k">a deleted trade</span>` : `<button type="button" class="lab-link" data-flag-trade="${esc(f.trade)}">${esc(f.coin || "")} ${f.side === 1 ? "buy" : "sell"}, ${f.entryTime ? berlin.format(new Date(f.entryTime)) : ""}</button>`;
+      const said = f.checked ? `<p class="k">Claude: ${esc(f.checked)}</p>` : f.reason ? `<p class="k">Why not a bug: ${esc(f.reason)}</p>` : f.fix ? `<p class="k">Fix: ${esc(f.fix)}</p>` : "";
+      const acts = f.gone ? "" : f.status === "not a bug" || f.status === "confirmed" ? `<button type="button" class="btn ghost sm" data-flag-reopen="${esc(f.id)}">Open again</button>`
+        : `<button type="button" class="btn ghost sm" data-flag-check="${esc(f.id)}">Check again</button><button type="button" class="btn ghost sm" data-flag-nobug="${esc(f.id)}">Not a bug</button>`;
+      return `<li data-flag="${esc(f.id)}"><div class="lab-flag-head">${trade} <span class="clock">${esc(String(f.clock || "").slice(-5))}</span>${flagBadge(f)}</div><p>${esc(f.text)}</p>${said}<div class="lab-flag-acts">${acts}</div></li>`;
+    }).join("")}</ul>`).join("") : '<p class="k">No flags. Claude has not found the system reading a trade wrong.</p>';
+  }
+  async function flagAction(path, body, busy) {
+    if (busy) { busy.disabled = true; busy.textContent = path.endsWith("check") ? "Claude is reading the trade" : "Saving"; }
+    try { await api("POST", path, body); } catch (e) { hint(e.message); }
+    await loadFlags(); paintFlags();
+  }
+  $("labFlagsLink").addEventListener("click", async () => { await loadFlags(); paintFlags(); $("labFlags").showModal(); $("labFlagsClose").focus({ preventScroll: true }); $("labFlags").scrollTop = 0; });
+  $("labFlagsClose").addEventListener("click", () => $("labFlags").close());
+  $("labFlagsBody").addEventListener("click", async (e) => {
+    const b = e.target.closest("button"); if (!b) return;
+    if (b.dataset.flagTrade) { $("labFlags").close(); select(b.dataset.flagTrade); }
+    else if (b.dataset.flagCheck) flagAction("/api/lab/flags/check", { id: b.dataset.flagCheck }, b);
+    else if (b.dataset.flagReopen) flagAction("/api/lab/flags/open", { ids: [b.dataset.flagReopen] }, b);
+    else if (b.dataset.flagNobug) {
+      const li = b.closest("li"); if (li.querySelector(".lab-flag-why")) return;
+      li.querySelector(".lab-flag-acts").insertAdjacentHTML("afterend", `<div class="lab-flag-why"><label for="labFlagWhy">Why is it not a bug?</label><input id="labFlagWhy" type="text" maxlength="300"><button type="button" class="btn sm danger" data-flag-nobug-yes="${esc(b.dataset.flagNobug)}">Not a bug</button><button type="button" class="btn ghost sm" data-flag-nobug-no>Keep it open</button></div>`);
+      $("labFlagWhy").focus();
+    } else if (b.dataset.flagNobugYes) {
+      const why = $("labFlagWhy").value.trim(); if (!why) { $("labFlagWhy").focus(); hint("Say why it is not a bug."); return; }
+      flagAction("/api/lab/flags/not-a-bug", { ids: [b.dataset.flagNobugYes], reason: why }, b);
+    } else if (b.hasAttribute("data-flag-nobug-no")) b.closest(".lab-flag-why").remove();
+  });
+
   // ---- data, showing and hiding, the address
   async function loadTrades() {
+    loadFlags();
     api("GET", "/api/lab/ground").then((d) => { ground = d.ground || []; if (current()) { const sc = $("labDetail").scrollTop; paintDetail(); $("labDetail").scrollTop = sc; } }, () => { /* an older server: nothing agreed yet */ });
     try { trades = (await api("GET", "/api/lab/trades")).trades; }
     catch (e) { trades = []; $("labCount").textContent = "The trades could not be loaded: " + e.message; }

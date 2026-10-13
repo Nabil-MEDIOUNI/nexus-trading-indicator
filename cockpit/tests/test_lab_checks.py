@@ -262,6 +262,23 @@ class Checklist(unittest.TestCase):
             " candle of 09:10 closed back under it",
         )
 
+    def test_a_retest_after_the_trigger_keeps_the_sweeps_extreme_and_its_trigger(self):
+        # D124, Claude's flags (BTC 12 Oct: "the trigger check says there is no 5m change of character up after the sweep, but
+        # London took the Asia low at 08:05 and the 5m change of character up closed at 08:45"; SOL 4 Oct: "the stop check
+        # measures from the 09:50 high, but the leg that swept the Asia high peaked at the 09:09 London high"): price came back
+        # to the level after the change of character, a shallower touch; the sweep's extreme and its trigger stay
+        at = self.at
+        rows = with_bar(
+            self.rows, at - 10 * MIN, 121.0, 121.28, 121.0, 121.1
+        )  # 09:25: the retest touches 121.28, the 5m of 09:25 closes back under
+        c = self.checks(rows=rows)
+        self.assertEqual(
+            c["trigger"]["fact"],
+            "5m change of character down, closed at 09:20, 15 minutes before the entry",
+        )
+        self.assertEqual(c["stop"]["fact"], "0.05 beyond the sweep's high (121.35)")
+        self.assertIn("the second time (the first at 09:05)", c["sweep"]["fact"])
+
     def test_numbers_are_said_as_the_page_shows_them(self):
         # the trader's first trade: 1.498R is the 1.5R the page shows, a trigger at the entry's own minute, a stop 0.0061 away
         trade = dict(
