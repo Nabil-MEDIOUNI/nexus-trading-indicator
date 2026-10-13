@@ -810,8 +810,9 @@ const LabView = (function () {
   function chartTrade(t) { return { id: t.id, coin: t.coin, tf: t.tf, side: t.side, entryTime: t.entryTime, entry: t.entry, stop: t.stop, target: t.target, rules: t.source === "rules", fixed: !!t.locked, submitted: !!t.submitted, off: !!t.positionOff, drawings: t.drawings || [], end: endOf(t), exitTime: exitOf(t) }; } // the position reaches to where it hit its stop or target
   const handlers = {
     // the chart at the entry, stored once with the trade: what Claude reads (the replay is at the entry when the trade opens)
+    candles() { if (draft && !current()) paintDetail(); }, // the new trade's candles are in: the position can be drawn (D120)
     ready() {
-      if (draft && !current()) { paintDetail(); return; } // the new trade's candles are in: the position can be drawn (D120)
+      if (draft && !current()) { paintDetail(); return; }
       const t = current(); if (!t || t.entryChart || t.deletedAt || !isReady(t)) return; // a new trade: its snapshot is taken at Go (D87)
       const snap = ChartView.context(); if (snap) change({ entryChart: snap }, true).then((x) => { if (x) readSoon(x, 0); });
     },

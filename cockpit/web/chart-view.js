@@ -32,7 +32,7 @@ const ChartView = (function () {
   });
   function ensure() {
     if (chartObj) return chartObj;
-    chartObj = NexusChart.create($("cvChart"), { onStatus: status, onRender: () => Legend.paint(), onReplay: (s) => Replay.paint(s), onReady: () => { const lb = lab; paintTable().then(() => { if (lab && lab === lb) labReady(); }); } }); // a Lab trade is ready with its table: the chart at the entry is stored whole
+    chartObj = NexusChart.create($("cvChart"), { onStatus: status, onRender: () => Legend.paint(), onReplay: (s) => Replay.paint(s), onReady: () => { const lb = lab; if (lab && lab.on.candles) lab.on.candles(); paintTable().then(() => { if (lab && lab === lb) labReady(); }); } }); // candles: the moment the candles are in, before the table (D120: a new trade can be drawn then) // a Lab trade is ready with its table: the chart at the entry is stored whole
     // D110: a drawing is deleted only after a yes (a lesson of the Review asks its own question when it goes)
     const confirmRemove = (d) => {
       if (!window.NexusConfirm || (lab && lessonsOf([d]).length)) return true;
