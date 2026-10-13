@@ -116,7 +116,7 @@ def _sweep(trade, m1, lines, step):
     the 3 hours before the entry, coming from the trade's side, and that a candle of the trade's timeframe then closed back on
     the trade's side of, before the entry. The level, the minute it was reached, the candle that closed back, and the extreme
     of the move from the reach to the entry."""
-    at, e, side = trade["entryTime"], trade["entry"], trade["side"]
+    at, e, side = E.order_at(trade), trade["entry"], trade["side"]
     risk = abs(e - trade["stop"])
     rows = [r for r in m1 if at - 3 * HOUR <= r[0] < at]
     best = None
@@ -254,7 +254,10 @@ def _day(trade, others):
 
 def checklist(trade, chart, m1, by_tf=None, market=None, others=None):
     chart, m1 = chart or {}, m1 or []
-    at, tf = trade["entryTime"], str(trade.get("tf") or "5m").lower()
+    at, tf = (
+        E.order_at(trade),
+        str(trade.get("tf") or "5m").lower(),
+    )  # D130: read to the order
     step, say = E.TF_MS.get(tf, 5 * MIN), E.TF_SAY.get(tf, tf)
     e, s, g, side = trade["entry"], trade["stop"], trade["target"], trade["side"]
     risk = abs(e - s)
@@ -473,19 +476,7 @@ def checklist(trade, chart, m1, by_tf=None, market=None, others=None):
     if sw:
         # D127: the leg runs to its extreme before the order filled: the trader draws the fib to where the leg ended, inside
         # the entry candle too (JTO 10 Oct: "the fib runs to the 08:31 low", filled 08:33, the candle of 08:30)
-        fill = next(
-            (
-                r[0]
-                for r in m1
-                if at <= r[0] < at + DAY
-                and (
-                    (r[2] >= e or E._same(r[2], e))
-                    if side == -1
-                    else (r[3] <= e or E._same(r[3], e))
-                )
-            ),
-            at,
-        )
+        fill = E.fill_at(trade, m1, at) or at
         legs = [r for r in m1 if sw["extAt"] <= r[0] < max(fill, at)] or [
             r for r in m1 if sw["extAt"] <= r[0] <= sw["extAt"]
         ]

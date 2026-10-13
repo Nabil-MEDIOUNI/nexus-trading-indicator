@@ -807,8 +807,35 @@ const LabView = (function () {
   function changeSoon(key, changes, ms) { clearTimeout(later[key]); later[key] = setTimeout(() => change(changes, true), ms || 500); }
 
   // ---- the chart: the trade on it, and what happens there
-  function chartTrade(t) { return { id: t.id, coin: t.coin, tf: t.tf, side: t.side, entryTime: t.entryTime, entry: t.entry, stop: t.stop, target: t.target, rules: t.source === "rules", fixed: !!t.locked, submitted: !!t.submitted, off: !!t.positionOff, drawings: t.drawings || [], end: endOf(t), exitTime: exitOf(t) }; } // the position reaches to where it hit its stop or target
+  function chartTrade(t) { return { id: t.id, coin: t.coin, tf: t.tf, side: t.side, entryTime: t.entryTime, entry: t.entry, stop: t.stop, target: t.target, rules: t.source === "rules", fixed: !!t.locked, submitted: !!t.submitted, off: !!t.positionOff, drawings: t.drawings || [], end: endOf(t), exitTime: exitOf(t), orderAt: Number.isFinite(t.orderAt) ? t.orderAt : undefined }; } // the position reaches to where it hit its stop or target
+  // D130: when the order was set (the trader's, or the position's start), what the system reads the trade to
+  const orderOf = (t) => (Number.isFinite(t.orderAt) ? t.orderAt : t.entryTime);
+  async function setOrder(ms) {
+    const t = current(); if (!t || t.source !== "mine" || t.deletedAt) return;
+    const at = ms == null ? null : ms - (ms % 60000);
+    if (at != null && at === orderOf(t) && Number.isFinite(t.orderAt)) { hint("The order is set at that minute already."); return; }
+    let snap = null;
+    if (isReady(t)) { ChartView.gotoMoment(at == null ? t.entryTime : at); await new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r))); snap = await ChartView.contextAt(); } // the chart at the entry of that minute (D125)
+    const now = await change(Object.assign({ orderAt: at }, snap ? { entryChart: snap } : {}));
+    if (!now) return;
+    ChartView.labTrade(now);
+    delete reads[now.id]; delete cachedReads[now.id]; freshRead.delete(now.id);
+    if (isReady(now)) readSoon(now, 0);
+    hint(at == null ? "The order is at the position's start again. The system reads the trade to there." : `The order is set at ${hhmm.format(new Date(at))}. The system reads the trade to that minute.`);
+  }
+  function tradeMoments() {
+    const t = current(); if (!t) return [];
+    const rd = reads[t.id] && reads[t.id] !== "reading" ? reads[t.id] : cachedReads[t.id], checks = (rd && rd.checks) || [], c = (k) => checks.find((x) => x.key === k);
+    const out = [{ label: Number.isFinite(t.orderAt) ? "Order set, by you" : t.source === "mine" ? "Order set, at the start" : "The entry", time: orderOf(t), current: true }];
+    if (Number.isFinite(t.orderAt) && t.orderAt !== t.entryTime) out.push({ label: "The position's start", time: t.entryTime });
+    if (rd && Number.isFinite(rd.fill)) out.push({ label: "Filled", time: rd.fill });
+    const tr = c("trigger"); if (tr && tr.ok !== null && !/^No /.test(tr.fact) && Number.isFinite(tr.t)) out.push({ label: "Trigger closed", time: tr.t });
+    const sw = c("sweep"); if (sw && sw.ok !== null && !/^No /.test(sw.fact) && Number.isFinite(sw.t)) out.push({ label: "Sweep", time: sw.t });
+    return out.sort((a, b) => a.time - b.time);
+  }
   const handlers = {
+    moments: tradeMoments,
+    setOrder: (ms) => setOrder(ms),
     // the chart at the entry, stored once with the trade: what Claude reads (the replay is at the entry when the trade opens)
     candles() { if (draft && !current()) paintDetail(); }, // the new trade's candles are in: the position can be drawn (D120)
     ready() {
@@ -924,6 +951,7 @@ const LabView = (function () {
       else if (a.do === "box") onChart.push(chartAct(at, "Draw the zone", a.label));
       else if (a.do === "leg") onChart.push(chartAct(at, "Draw the leg", a.label));
       else if (a.do === "fib") onChart.push(chartAct(at, "Draw the fib", a.label)); // D116: the trader's own Fib tool
+      else if (a.do === "order" && t && t.source === "mine") onChart.push(chartAct(at, orderOf(t) === a.time && Number.isFinite(t.orderAt) ? `The order is at ${clock}` : `Set the order at ${clock}`, a.label)); // D130
       else acts.push(keepRow(a, at));
     });
     const grp = (title, items, cls) => (items.length ? `<div class="lab-offer-grp"><p class="lab-offer-h">${title}</p><ul class="lab-acts ${cls}">${items.join("")}</ul></div>` : "");
@@ -957,6 +985,7 @@ const LabView = (function () {
   async function doAct(t, a, b) {
     if (a.do === "show") { if (ChartView.mark(a)) hint(Number.isFinite(a.price) ? `${a.label} is marked on the chart.` : "The replay is at that moment."); }
     else if (a.do === "goto") { if (ChartView.gotoMoment(a.time)) hint(`The replay is at ${hhmm.format(new Date(a.time))}.`); }
+    else if (a.do === "order") await setOrder(a.time); // D130: Claude offered when the order was set, the trader's click sets it
     else if (a.do === "box" || a.do === "leg" || a.do === "fib") { if (ChartView.mark(a)) hint(`${a.label} is on the chart. Move it where it belongs: Claude sees where it stands.`); else hint("That could not be drawn here."); }
     else if (a.do === "try") { if (ChartView.tryPosition(a)) hint("That position is beside yours, under Your lessons, with how it did."); else hint("That stop is on the wrong side of the entry."); }
     else if (a.do === "why") { t.gradeWhy = a.text; if (await change({ gradeWhy: a.text })) hint("That is the why of your grade now. It shows in Your verdict."); }
@@ -1194,7 +1223,7 @@ const LabView = (function () {
     if (b.id === "labRestart" || b.id === "labClean") return startOver(t, "review");
     if (b.id === "labGo") { // D87: the replay to the entry, the snapshot there, ready, then the read
       b.disabled = true; b.textContent = "Reading the trade";
-      ChartView.gotoMoment(t.entryTime); await new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)));
+      ChartView.gotoMoment(orderOf(t)); await new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r))); // D130: at the order
       const snap = await ChartView.contextAt(); // before the save draws the page again, with the table of the entry's minute (D125)
       // the position as it stands goes with Go, and a save still waiting is dropped (D104: a late save after Go moved the
       // position again on the server and undid Go)

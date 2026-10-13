@@ -8,7 +8,7 @@ Write in plain English. Never use an em dash. Use Berlin time when giving clock 
 
 On 2026-09-28 every strategy and every setup detector was removed. Outside feedback said no result could be trusted yet (no honest timing, no leak test, no real concepts to enter on, rules tuned on the data they were judged on, no random baseline). The Cockpit is being rebuilt as a foundation: a chart that feels like TradingView and one market map of trading concepts, exact against TradingView, each stamped with the moment it became known, and each measured against random price levels. Strategies come back later, built on proven parts, with their rules written before any test.
 
-**Read `docs/cockpit.md` section 0 before any work.** It holds the design, the decision log (D1 to D129, with the reasons), the phases 0 to 7, the plan with its status (0.8) and the concept findings. The old strategy system is in the git tag `archive/strategies-2026-09-28` (submodule and parent); do not rebuild any of it unless the trader asks.
+**Read `docs/cockpit.md` section 0 before any work.** It holds the design, the decision log (D1 to D130, with the reasons), the phases 0 to 7, the plan with its status (0.8) and the concept findings. The old strategy system is in the git tag `archive/strategies-2026-09-28` (submodule and parent); do not rebuild any of it unless the trader asks.
 
 ## How the work is orchestrated (read this, then the plan)
 

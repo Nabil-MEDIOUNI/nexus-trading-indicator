@@ -382,6 +382,7 @@ EDITABLE = (
     "positionOff",
     "ready",
     "settledHidden",
+    "orderAt",  # D130: when the trader set the order (None: the position's start)
     "filledAt",  # D118: when Claude filled the review from the talk; the page then shows only what is in it
 )
 
@@ -433,6 +434,23 @@ def _apply(trade, changes):
             t[k] = bool(v)  # D87: Go
         elif k == "filledAt":
             t[k] = int(v) if _num(v) else None
+        elif k == "orderAt":
+            # D130: a minute within a day before or after the position's start; None takes it back to the start
+            if trade["source"] == "rules":
+                raise StoreError("a rules setup enters at its own moment")
+            if v is None:
+                t.pop(k, None)
+                continue
+            if not _num(v) or int(v) % 60000:
+                raise StoreError("the order's moment must be a minute")
+            if (
+                abs(int(v) - int(changes.get("entryTime", trade["entryTime"])))
+                > 24 * 3600000
+            ):
+                raise StoreError(
+                    "the order must be within a day of the position's start"
+                )
+            t[k] = int(v)
         elif k == "drawings":
             if not isinstance(v, list) or len(v) > 100 or len(json.dumps(v)) > 80000:
                 raise StoreError("drawings must be a list of at most 100")
@@ -458,6 +476,13 @@ def _apply(trade, changes):
         # (ready false, the snapshot dropped, Go again before a lock), and the move is logged so the talk knows what was said
         # of which position
         moved = any(t.get(k) != trade.get(k) for k in pos_keys)
+        # D130: an order moment more than a day from the position's new start no longer belongs to it
+        if (
+            "orderAt" not in changes
+            and _num(t.get("orderAt"))
+            and abs(t["orderAt"] - t["entryTime"]) > 24 * 3600000
+        ):
+            t.pop("orderAt", None)
         if (
             moved
             and trade.get("source") == "mine"

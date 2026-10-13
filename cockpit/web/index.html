@@ -172,6 +172,7 @@
           <span class="rp-time" id="rpTime"></span>
           <span class="rp-result" id="rpResult" role="status" hidden></span>
           <button type="button" class="btn ghost" id="rpEntry" aria-label="Back to the entry" hidden><span class="lg">Back to the entry</span><span class="sh" aria-hidden="true">Entry</span></button>
+          <button type="button" class="btn ghost rp-more" id="rpMoments" aria-label="The trade's moments" aria-haspopup="menu" aria-expanded="false" data-tip="The trade's moments" hidden><svg class="ic sm" viewBox="0 0 24 24" aria-hidden="true"><path d="m6 15 6-6 6 6"/></svg></button>
           <button type="button" class="btn ghost" id="rpExit" aria-label="Jump to real time"><span class="lg">Jump to real time</span><span class="sh" aria-hidden="true">Real time</span></button>
         </div>
         <dialog class="ind-dlg" id="indDlg" aria-labelledby="indDlgTitle">
@@ -621,6 +622,7 @@
   <div class="toast" id="toast" popover="manual" aria-hidden="true"></div>
 
   <div id="rowMenu" class="row-menu" popover="manual" role="menu" aria-label="Trade actions"></div>
+  <div id="rpMomentsMenu" class="row-menu rp-moments" popover="manual" role="menu" aria-label="The trade's moments"></div>
   <div id="tipLayer" class="tip-layer" role="tooltip" hidden></div>
   <div id="infoPop" class="info-pop" popover="manual" role="tooltip"><div class="info-pop-body" id="infoPopBody"></div><span class="info-pop-arrow" aria-hidden="true"></span></div>
 

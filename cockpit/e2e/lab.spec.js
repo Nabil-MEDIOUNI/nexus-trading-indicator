@@ -1661,6 +1661,93 @@ test.describe("the Lab", () => {
     expect((await trades(page))[0].entryChart.moment).toBe(new Date(at).toISOString().slice(0, 16) + "Z");
   });
 
+  test("Entry goes to where the position starts now, or to when the order was set; the trade's moments beside it; the order set there and by Claude's offer", async ({ page, app }) => {
+    // the trader, 2026-10-13: "back to entry is should be adjustable cause right now it goes back to where i opened the chart
+    // initialy but that's not accurate ... make the system/claude smart and aware and i can adjust it" (D130)
+    const at = AT - 8 * 3600000, mine = { id: "mine|1|1", source: "mine", name: "", coin: "ALGO", tf: "15m", side: 1, entryTime: at, entry: 0.0968, stop: 0.0958, target: 0.0983, grade: null, tags: [], dialog: [], submitted: false, submittedAt: null, entryChart: null, drawings: [], rules: null, ready: false, createdAt: at, updatedAt: at, deletedAt: null };
+    fs.mkdirSync(path.join(app.dir, "lab"), { recursive: true });
+    fs.writeFileSync(path.join(app.dir, "lab", "trades.json"), JSON.stringify([mine]));
+    await page.setViewportSize({ width: 1600, height: 900 });
+    await openLab(page);
+    const saved = async () => (await trades(page))[0], moment = () => page.evaluate(() => ChartView.chart.replay.state().moment);
+    // the left dot moved two candles on: Entry goes to the new start (it went back to the start the trade opened with)
+    const dot = await page.evaluate(() => { const c = ChartView.chart, d = ChartView.tools.list.find((x) => x.id === "trade-position"), r = document.getElementById("cvChart").getBoundingClientRect(); return { x: r.left + c.xOf(d.points[0].t), y: r.top + c.series.priceToCoordinate(d.points[0].p), w: c.xOf(d.points[0].t + 900000) - c.xOf(d.points[0].t) }; });
+    await page.mouse.move(dot.x, dot.y); await page.mouse.down(); await page.mouse.move(dot.x + 2 * dot.w, dot.y, { steps: 6 }); await page.mouse.up();
+    await expect.poll(async () => (await saved()).entryTime).toBe(at + 2 * 900000);
+    await page.evaluate(() => ChartView.chart.replay.step(5));
+    await page.locator("#rpEntry").click();
+    await expect.poll(moment).toBe(at + 2 * 900000);
+    // the moments beside it: the order at the position's start, nothing set yet
+    await page.locator("#rpMoments").click();
+    const menu = page.locator("#rpMomentsMenu");
+    await expect(menu).toBeVisible();
+    await expect(menu.locator(".menu-item").first()).toContainText("Order set, at the start");
+    await expect(menu.locator("[data-order-reset]")).toHaveCount(0);
+    await page.keyboard.press("Escape");
+    await expect(menu).toBeHidden();
+    // set the order a candle before the start, at the replay's moment: saved, and Entry goes there
+    await page.evaluate((m) => ChartView.chart.replay.startAt(m), at + 900000);
+    await page.locator("#rpMoments").click();
+    await menu.locator("[data-order-here]").click();
+    await expect.poll(async () => (await saved()).orderAt).toBe(at + 900000);
+    await expect(page.locator("#labHint")).toContainText("The order is set at");
+    await page.evaluate(() => ChartView.chart.replay.step(4));
+    await page.locator("#rpEntry").click();
+    await expect.poll(moment).toBe(at + 900000);
+    await page.locator("#rpMoments").click();
+    await expect(menu.locator(".menu-item").first()).toContainText("Order set, by you");
+    await expect(menu).toContainText("The position's start");
+    // each moment goes there
+    await menu.locator("[data-moment]", { hasText: "The position's start" }).click();
+    await expect.poll(moment).toBe(at + 2 * 900000);
+    // back to the position's start
+    await page.locator("#rpMoments").click();
+    await menu.locator("[data-order-reset]").click();
+    await expect.poll(async () => "orderAt" in (await saved())).toBe(false);
+    // Claude's offer of the order: one click sets it (the minute the trader's words point at)
+    const offer = { id: "c9", from: "claude", text: "Your fib runs to a later low.", actions: [{ do: "order", label: "after the later low", time: at + 900000 }] };
+    await page.evaluate((d) => fetch("/api/lab/trades/update", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ id: "mine|1|1", changes: { ready: true, dialog: [{ id: "a", from: "trader", text: "the fib" }, d] } }) }), offer);
+    await openLab(page);
+    await talk(page);
+    const act = page.locator(".lab-chart-act", { hasText: "Set the order at" });
+    await expect(act).toBeVisible();
+    await act.click();
+    await expect.poll(async () => (await saved()).orderAt).toBe(at + 900000);
+    await expect(page.locator(".lab-chart-act", { hasText: "The order is at" })).toBeVisible(); // said as done
+    await expect.poll(async () => { const t = await saved(); return t.entryChart && t.entryChart.moment; }).toBe(new Date(at + 900000).toISOString().slice(0, 16) + "Z"); // the chart at the entry taken at the order
+    // the menu, its place and its look: the shared menu, inside the window, over the replay bar
+    await page.keyboard.press("Escape");
+    await page.locator("#rpMoments").click();
+    const box = await menu.boundingBox(), bar = await page.locator("#cvReplayBar").boundingBox();
+    expect(box.y + box.height).toBeLessThanOrEqual(bar.y + 1);
+    expect(box.x).toBeGreaterThanOrEqual(0);
+    expect(box.x + box.width).toBeLessThanOrEqual(1600);
+    const look = (sel) => page.locator(sel).first().evaluate((el) => { const c = getComputedStyle(el); return [c.fontSize, c.borderRadius, c.paddingLeft]; });
+    expect(await look("#rpMomentsMenu .menu-item")).toEqual(await page.evaluate(() => { const b = document.createElement("button"); b.className = "menu-item"; document.getElementById("rowMenu").appendChild(b); const c = getComputedStyle(b), r = [c.fontSize, c.borderRadius, c.paddingLeft]; b.remove(); return r; }));
+    // every line whole: its words and its clock inside the menu (a long bold label once pushed the clock past its edge)
+    expect(await menu.evaluate((m) => [...m.querySelectorAll(".menu-item")].filter((b) => b.scrollWidth > b.clientWidth + 1 || b.getBoundingClientRect().right > m.getBoundingClientRect().right).map((b) => b.textContent))).toEqual([]);
+    const r = await page.evaluate(`(${spacingAudit.toString()})("#rpMomentsMenu")`);
+    expect([...r.near, ...r.small.map((x) => "small text " + x), ...r.cut.map((x) => "cut off " + x)]).toEqual([]);
+  });
+
+  test("a rules setup shows its moments but no order to set, and a refused order says why", async ({ page, app }) => {
+    seed(app, 1);
+    await openLab(page);
+    await page.locator("#rpMoments").click();
+    const menu = page.locator("#rpMomentsMenu");
+    await expect(menu.locator(".menu-item").first()).toContainText("The entry");
+    await expect(menu.locator("[data-order-here]")).toHaveCount(0);
+    await page.keyboard.press("Escape");
+    // the server refuses an order outside a day of the position, and the page keeps the trade as it was
+    const at = AT - 8 * 3600000, mine = { id: "mine|1|1", source: "mine", name: "", coin: "ALGO", tf: "15m", side: 1, entryTime: at, entry: 0.0968, stop: 0.0958, target: 0.0983, grade: null, tags: [], dialog: [], submitted: false, submittedAt: null, entryChart: null, drawings: [], rules: null, ready: false, createdAt: at, updatedAt: at, deletedAt: null };
+    fs.writeFileSync(path.join(app.dir, "lab", "trades.json"), JSON.stringify([mine]));
+    await openLab(page, "/" + encodeURIComponent("mine|1|1"));
+    await page.evaluate((m) => ChartView.chart.replay.startAt(m), at - 30 * 3600000).catch(() => {});
+    const res = await page.evaluate((m) => fetch("/api/lab/trades/update", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ id: "mine|1|1", changes: { orderAt: m } }) }).then((r) => r.status), at - 30 * 3600000);
+    expect(res).toBe(400);
+    expect("orderAt" in (await trades(page))[0]).toBe(false);
+  });
+
   test("System fixes: Claude's flags by check, each with its trade and status; Check again asks Claude; Not a bug needs a why; the talk shows each flag's state", async ({ page, app }) => {
     // the trader, 2026-10-13, on the flag loop (D123): the fixes listed, proved by a test, the trade read again, Claude confirms, the talk marked
     const at = AT - 8 * 3600000, sweep = "The sweep check misses the Asia low taken at 05:00", trig = "The trigger check misses the 15m CHoCH up at 05:30";

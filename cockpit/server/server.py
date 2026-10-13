@@ -698,6 +698,9 @@ def read_trade(body):
                 lambda *a: {
                     "moments": lab_eyes.moments(*a),
                     "checks": lab_checks.checklist(*a, others=lab_store.load(LAB_DIR)),
+                    "fill": lab_eyes.fill_at(
+                        a[0], a[2]
+                    ),  # D130: where the order filled
                 },
             )
             or {}
@@ -710,6 +713,8 @@ def read_trade(body):
         "lessons": out[1:],
         "moments": both.get("moments") or [],
         "checks": both.get("checks") or [],
+        "fill": both.get("fill"),
+        "orderAt": lab_eyes.order_at(trade),
     }
 
 
@@ -930,7 +935,8 @@ def entry_state(trade):
         return None
     # the version first: a state kept by an older engine is worked out again (v2: a break names its candle's open; v3: the FVGs
     # as the chart draws them, D111)
-    key = f"v3|{trade['coin']}|{int(trade['entryTime'])}|{float(trade['entry']):.10g}"
+    # D130: worked out to when the order was set
+    key = f"v3|{trade['coin']}|{lab_eyes.order_at(trade)}|{float(trade['entry']):.10g}"
     path = os.path.join(
         EYES_DIR,
         "state-" + re.sub(r"[^A-Za-z0-9]+", "_", str(trade["id"]))[:80] + ".json",
@@ -945,7 +951,7 @@ def entry_state(trade):
                 "--no-warnings",
                 ENTRY_STATE,
                 trade["coin"],
-                str(int(trade["entryTime"])),
+                str(lab_eyes.order_at(trade)),
                 str(trade["entry"]),
             ],
             capture_output=True,
@@ -1276,6 +1282,49 @@ def set_flags_api(body, status):
             )
         )
     }
+
+
+def check_order(trade_id, changes):
+    """An order moment must fill where the position fills (D130): the first touch of the entry price from the order is the first
+    from the position's start, so the result, the fill and the reading agree. Refused in the trader's words otherwise."""
+    if not isinstance(changes, dict) or changes.get("orderAt") is None:
+        return
+    trade = lab_call(lab_store.get, trade_id)
+    if trade.get("source") == "rules" or not isinstance(
+        changes["orderAt"], (int, float)
+    ):
+        return
+    t = dict(
+        trade,
+        **{k: v for k, v in changes.items() if k in ("entryTime", "entry", "side")},
+    )
+    order, start = int(changes["orderAt"]), int(t["entryTime"])
+    got = (
+        candles().get(
+            t["coin"],
+            "1m",
+            min(order, start) - 60000,
+            max(order, start) + 24 * 3600000,
+            with_forming=False,
+        )
+        if has_history()
+        else None
+    )
+    m1 = (got.get("candles", []) if isinstance(got, dict) else got) or []
+    if not m1:
+        return
+    a, b = lab_eyes.fill_at(t, m1, order), lab_eyes.fill_at(t, m1, start)
+    if a != b:
+        clock = lambda ms: lab_eyes.berlin(ms, day=False)  # noqa: E731
+        if a is not None and a < start:
+            msg = f"An order set at {clock(order)} fills at {clock(a)}, before the position starts. Move the position's start to it first."
+        else:
+            msg = (
+                f"The position filled at {clock(b)}. An order set after it cannot have filled there. Move the position's start first."
+                if b is not None
+                else "An order set then never fills."
+            )
+        raise HttpError(400, "bad_request", msg)
 
 
 def ground_api(method, body, query):
@@ -2011,6 +2060,7 @@ class AppHandler(BaseHTTPRequestHandler):
         elif parsed.path in ("/api/lab/trades/update", "/api/lab/trades/restore"):
             b = self.read_json_body() or {}
             if parsed.path.endswith("update"):
+                check_order(b.get("id"), b.get("changes"))
                 self._json(
                     200,
                     {

@@ -106,12 +106,14 @@ def story(trade, chart, rows):
     the entry (rows: [t, o, h, l, c, v]) and the levels the chart had at the entry. Facts in minutes before the entry, no
     judgement: the structure leading in, what happened at each level (a sweep, a close through, a retest), the trigger
     candle, the recent range, where the stop and the target sit against it, and the timeframes with or against the trade."""
+    import lab_eyes
+
     e, s, t, side, at = (
         trade["entry"],
         trade["stop"],
         trade["target"],
         trade["side"],
-        trade["entryTime"],
+        lab_eyes.order_at(trade),  # D130: to when the order was set
     )
     rows = [r for r in rows or [] if r[0] < at][-60:]
     if len(rows) < 3 or e == s:
@@ -586,6 +588,13 @@ def _head(trade):
         "coin": trade["coin"],
         "timeframe": trade["tf"],
         "entryTime": _iso(trade["entryTime"]),
+        # D130: when the trader set the order, when it is not the position's start
+        **(
+            {"orderSet": _iso(trade["orderAt"])}
+            if isinstance(trade.get("orderAt"), (int, float))
+            and trade["orderAt"] != trade["entryTime"]
+            else {}
+        ),
         "source": "the rules' setup"
         if trade["source"] == "rules"
         else "the trader's own trade",
@@ -718,7 +727,7 @@ def state_text(state, trade):
 
     if not state:
         return "EVERY TIMEFRAME AT THE ENTRY: (not worked out: no candle history here)"
-    at = trade["entryTime"]
+    at = lab_eyes.order_at(trade)  # D130: the state is worked out to the order
 
     def when(ms):
         return lab_eyes.berlin(
@@ -1571,11 +1580,17 @@ DO: remember | <one sentence you two now agree on, in the trader's words, true f
 DO: box | <label> | <top price> | <bottom price> | <from Berlin HH:MM> | <to HH:MM, or empty>     draws that zone on the chart
 DO: leg | <label> | <from HH:MM> | <price> | <to HH:MM> | <price>     draws that leg (a line between two points) on the chart
 DO: fib | <label> | <from HH:MM> | <price, the leg's start, its 1> | <to HH:MM> | <price, the leg's end, its 0>     draws the trader's fib on that leg
+DO: order | <Berlin HH:MM> | <why, in a few words>     offers to set when the trader placed the order: the system reads the trade to that minute
 Draw what you mean when words are not enough, with the tool the trader would use (THE COCKPIT, above): a fib for a leg you read
 the 0.5 or the targets from (DO: fib, never a leg for it), a zone for an entry zone, a leg for a move. The trader moves it where
 it belongs, and you see where it stands in THE CHART NOW. A fib the trader drew is on the chart already (your fib 0.5 and the
 others below): read it before you draw one of your own. A moved drawing is a correction: take it, and say in a few
 words what you now read differently.
+WHEN THE ORDER WAS SET (orderSet in the trade, else the entry time) is what the checklist, the line and the facts read to: what
+came after it the trader could not see. When the trader's words or the candles put the order at another minute (the fib drawn to
+a low that came later, the order set when a candle closed, a fill the trade could not have had then), say so in a few words and
+offer DO: order with that minute, once. The trader decides. The order fills where the position fills, so never offer a minute
+after the fill.
 
 THE SCRIPT IS THE GOAL. This review ends in the setup's script: what a program needs to find such a trade by itself. It needs
 eight things: the level and how it is taken; the trigger; the entry; the stop; the target; the time window; what cancels the
@@ -1958,6 +1973,14 @@ def parse_reply(text, entry_ms):
                 if a[0] and (price is not None or at is not None):
                     actions.append(
                         {"do": "show", "label": a[0][:80], "price": price, "time": at}
+                    )
+            elif (
+                kind == "order"
+            ):  # D130: when the order was set, the trader's click sets it
+                at = lab_eyes.moment_of(a[0], entry_ms)
+                if at is not None:
+                    actions.append(
+                        {"do": "order", "label": (a[1] or a[0])[:80], "time": at}
                     )
             elif kind == "goto":
                 at = lab_eyes.moment_of(a[0], entry_ms)

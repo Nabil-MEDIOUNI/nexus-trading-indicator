@@ -95,6 +95,34 @@ def berlin(ms, day=True):
     )
 
 
+def order_at(trade):
+    """When the order was set (D130): the moment of what the trader could know, the one the checklist, the line of moments, the
+    facts and the chart at the entry read to. The trader sets it on the chart, or Claude offers it; unset, the position's start."""
+    o = trade.get("orderAt")
+    if isinstance(o, (int, float)) and not isinstance(o, bool):
+        return int(o)
+    return int(trade["entryTime"])
+
+
+def fill_at(trade, m1, frm=None):
+    """The first minute price reached the entry from a moment on (D127, D130): where an order set then filled. None: never,
+    within a day."""
+    t0 = order_at(trade) if frm is None else frm
+    e, side = trade["entry"], trade["side"]
+    for r in m1 or []:
+        if r[0] < t0:
+            continue
+        if r[0] >= t0 + 24 * HOUR:
+            break
+        if (
+            (r[2] >= e or _same(r[2], e))
+            if side == -1
+            else (r[3] <= e or _same(r[3], e))
+        ):
+            return r[0]
+    return None
+
+
 def moment_of(clock, near):
     """The moment a Berlin clock time ("09:25") names, on the day that puts it closest to `near` (the trade's entry): Claude
     points at moments by the clock the trader reads."""
@@ -630,7 +658,7 @@ def _is_break(level):
 def surroundings(trade, chart, m1, by_tf, market=None):
     """Everything around the trade, as one picture for Claude. m1: 1m candles from about 30 hours before the entry to after the
     exit. by_tf: {"5m": rows, "15m": rows, "1h": rows} closed before the entry. Every clock time is Berlin time."""
-    at = trade["entryTime"]
+    at = order_at(trade)  # D130: what was known when the order was set
     before = [r for r in m1 or [] if r[0] < at]
     boxes = sessions(before, at, raw=True)
     names = level_names(
@@ -683,7 +711,8 @@ def surroundings(trade, chart, m1, by_tf, market=None):
             }
     return {
         "clock": f"Berlin time (UTC+{berlin_offset_hours(at)} on this day). The chart blocks further down are in UTC",
-        "entry": berlin(at),
+        "entry": berlin(trade["entryTime"]),
+        **({"orderSet": berlin(at)} if at != trade["entryTime"] else {}),
         "killzone": ((chart or {}).get("nexusTable") or {}).get("killzone"),
         "sessions": boxes,
         # D114: a level price traded through before the entry says so, and from when: it was liquidity taken, not a level ahead
@@ -883,7 +912,7 @@ def zones_at(trade, chart, m1, market=None, price=None, near=0.25):
     """The zones a price sits in or just before (D127): the demand and supply zones (the order blocks of the trade's timeframe
     and the 15m, valid at the entry) and the FVGs open at the entry, a forming one said as forming; within `near` R of the
     price on its far side from the entry. Each: {said, lo, hi}, the trade's timeframe first."""
-    at, e, side = trade["entryTime"], trade["entry"], trade["side"]
+    at, e, side = order_at(trade), trade["entry"], trade["side"]
     risk = abs(e - trade["stop"])
     p = trade["target"] if price is None else price
     if not risk:
@@ -1068,7 +1097,10 @@ def moments(trade, chart, m1, by_tf=None, market=None):
     prices. A session still running has no level yet; the trader's own lines, break lines and S/R edges are left out."""
     chart = chart or {}
     m1 = m1 or []
-    at = trade["entryTime"]
+    at = order_at(
+        trade
+    )  # D130: everything before the trade is read to when the order was set
+    pos = int(trade["entryTime"])  # the position: where the trade itself starts
     tf = str(trade.get("tf") or "5m").lower()
     step = TF_MS.get(tf, 5 * MIN)
     say = TF_SAY.get(tf, tf)
@@ -1392,11 +1424,13 @@ def moments(trade, chart, m1, by_tf=None, market=None):
                 )
     # ---- the entry, and what it sits in
     who = "The rules" if trade.get("source") == "rules" else "You"
-    add(at, "entry", "trade", f"{who} {'bought' if side == 1 else 'sold'}")
+    if at != pos:  # D130: the order set at another minute than the position's start
+        add(at, "entry", "trade", "You set the order")
+    add(pos, "entry", "trade", f"{who} {'bought' if side == 1 else 'sold'}")
     gaps = [
         z
         for z in map_gaps(
-            market, at, e, chart.get("fvgs"), chart.get("fvgsFrom") == "state"
+            market, pos, e, chart.get("fvgs"), chart.get("fvgsFrom") == "state"
         )
         if isinstance(z.get("top"), (int, float))
         and isinstance(z.get("bottom"), (int, float))
@@ -1404,14 +1438,14 @@ def moments(trade, chart, m1, by_tf=None, market=None):
     for z in gaps:
         if z["bottom"] <= e <= z["top"]:
             known = _gap_known(z)
-            still = z.get("forming") or (known is not None and known > at)
+            still = z.get("forming") or (known is not None and known > pos)
             add(
-                at,
+                pos,
                 "entry",
                 "fvg",
-                f"Entry inside a {_gap_said(z, at)} that is still forming"
+                f"Entry inside a {_gap_said(z, pos)} that is still forming"
                 if still
-                else f"Entry inside the {_gap_said(z, at)}",
+                else f"Entry inside the {_gap_said(z, pos)}",
             )
     for z in chart.get("srChannels") or []:
         if (
@@ -1420,7 +1454,7 @@ def moments(trade, chart, m1, by_tf=None, market=None):
             and z["bottom"] <= e <= z["top"]
         ):
             add(
-                at,
+                pos,
                 "entry",
                 "level",
                 f"Entry inside the {_zone(z.get('name'), 'zone')}",
@@ -1430,11 +1464,11 @@ def moments(trade, chart, m1, by_tf=None, market=None):
         course(trade, m1, live(lines), ms)
     opened, exit_ = ms.get("opened"), ms.get("exit")
     if risk and opened is None:
-        add(at + MIN, "entry", "trade", "Entry never filled")
-    ended = exit_[0] if exit_ else (m1[-1][0] if m1 else at)
+        add(pos + MIN, "entry", "trade", "Entry never filled")
+    ended = exit_[0] if exit_ else (m1[-1][0] if m1 else pos)
     if opened is not None:
         r_of = lambda p: (p - e) * side / risk  # noqa: E731
-        if opened >= at + MIN:
+        if opened >= pos + MIN:
             add(
                 opened + MIN,
                 "entry",
@@ -1496,14 +1530,14 @@ def moments(trade, chart, m1, by_tf=None, market=None):
                     came[0] + MIN,
                     "during",
                     "fvg",
-                    f"Price came into the {_gap_said(z, at)}",
+                    f"Price came into the {_gap_said(z, pos)}",
                     shown=came[0],
                 )
         # structure on the trade's timeframe while the trade ran
         got = [
             x
             for x in events(tf, "internal", BREAKS)
-            if at < x["knownAt"] <= ended + step
+            if pos < x["knownAt"] <= ended + step
             and x["drawnAt"] >= opened - opened % step
         ]
         for x in sorted(got, key=lambda x: x["knownAt"])[:3]:
@@ -1563,12 +1597,21 @@ def moments(trade, chart, m1, by_tf=None, market=None):
     # volume: a candle of the trade's timeframe with at least twice the volume of the 20 before it (the three largest)
     spikes = []
     for k, b in enumerate(bars):
-        if k >= 20 and at - 2 * HOUR <= b[0] <= ended + HOUR:
+        if k >= 20 and min(at, pos) - 2 * HOUR <= b[0] <= ended + HOUR:
             usual = sum(x[5] for x in bars[k - 20 : k]) / 20
             if usual > 0 and b[5] >= 2 * usual:
                 spikes.append((b[5] / usual, b))
     for ratio, b in sorted(spikes, key=lambda x: -x[0])[:3]:
-        part = "before" if b[0] + step <= at else "during" if b[0] <= ended else "after"
+        # D130: before the order is before; a candle closed while the order waited for the position is the entry's
+        part = (
+            "before"
+            if b[0] + step <= at
+            else "entry"
+            if b[0] + step <= pos
+            else "during"
+            if b[0] <= ended
+            else "after"
+        )
         if part != "before" and opened is None:
             continue
         add(
@@ -1600,7 +1643,7 @@ def moments(trade, chart, m1, by_tf=None, market=None):
         x,
     ):  # the entry and what it sits in first, as written; then by the minute, rows of one minute in one order
         first = (
-            x["part"] == "entry" and x["_at"] == at
+            x["part"] == "entry" and x["_at"] == pos
         )  # the order's own rows; the fill and the rest by their minute (D89)
         return (
             order[x["part"]],

@@ -154,7 +154,7 @@ const ChartView = (function () {
     const draw = (t.drawings || []).filter((d) => d.id !== POS);
     lab = { t, on: on || {}, drawings: Number.isFinite(t.entry) && !t.off ? [positionDrawing(t)].concat(draw) : draw, placed: false, end: Math.min(Date.now(), t.end || t.entryTime + 24 * 3600000) };
     const p0 = lab.drawings.find((d) => d.id === POS); lab.posSeen = p0 ? JSON.stringify(p0.points) : ""; lab.notesSeen = JSON.stringify(draw);
-    document.body.classList.add("lab-mode"); $("rpEntry").hidden = false; pickHome();
+    document.body.classList.add("lab-mode"); $("rpEntry").hidden = false; $("rpMoments").hidden = false; pickHome();
     view.coin = t.coin; view.tf = back ? back.tf : TFS.includes(t.tf) ? t.tf : view.tf; paintTfs(); paintSym();
     lab.resume = back; keepPositions();
     // from the Chart tab: the review's own picture (or a plain surface); from another trade: the chart as it is now stays up
@@ -171,7 +171,7 @@ const ChartView = (function () {
     if (!lab) return;
     labLeft = lab.placed && chartObj.replay.on && chartObj.state.ready === `${view.coin}|${view.tf}` ? { id: lab.t.id, tf: view.tf, moment: chartObj.moment(), view: chartObj.replayView(), pic: chartObj.shot() } : null;
     lab = null;
-    document.body.classList.remove("lab-mode"); $("rpEntry").hidden = true; pickHome();
+    document.body.classList.remove("lab-mode"); $("rpEntry").hidden = true; $("rpMoments").hidden = true; closeMoments(); pickHome();
     if (userView) Object.assign(view, userView);
     const back = chartLeft && chartLeft.key === `${view.coin}|${view.tf}` ? chartLeft : null;
     chartLeft = null;
@@ -213,7 +213,30 @@ const ChartView = (function () {
     const table = await tableAt(coin, moment);
     return coin === view.coin && moment === chartObj.moment() ? Object.assign(now, { nexusTable: table }) : context();
   }
-  function backToEntry() { if (!lab || !chartObj) return; chartObj.replay.pause(); chartObj.replay.startAt(lab.t.entryTime); }
+  // D130: the entry is when the order was set, or where the position starts now (it went back to the start the trade was
+  // opened with, though the trader had moved the position since)
+  function entryMoment() { if (!lab) return null; const p = tradePosition(); return Number.isFinite(lab.t.orderAt) ? lab.t.orderAt : p ? p.entryTime : lab.t.entryTime; }
+  function backToEntry() { if (!lab || !chartObj) return; chartObj.replay.pause(); chartObj.replay.startAt(entryMoment()); }
+  // the trade's moments beside Entry (D130): each one goes there; the order is set at the replay's moment, or back to the start
+  const hm = new Intl.DateTimeFormat("en-GB", { timeZone: "Europe/Berlin", hour: "2-digit", minute: "2-digit" });
+  function closeMoments() { const m = $("rpMomentsMenu"); try { m.hidePopover(); } catch (e) { m.removeAttribute("data-open"); } $("rpMoments").setAttribute("aria-expanded", "false"); }
+  function openMoments() {
+    if (!lab || !chartObj) return;
+    const m = $("rpMomentsMenu"), list = (lab.on.moments ? lab.on.moments() : []) || [], now = chartObj.replay.state().moment, at = Number.isFinite(now) ? now - (now % 60000) : null;
+    const item = (x, k) => `<button type="button" class="menu-item" role="menuitem" data-moment="${k}"${x.current ? ' aria-current="true"' : ""}><span>${x.label}</span><span class="clock">${hm.format(new Date(x.time))}</span></button>`;
+    const own = lab.on.setOrder && !lab.t.rules;
+    m.innerHTML = list.map(item).join("")
+      + (own ? `<div class="menu-sep" role="separator"></div><button type="button" class="menu-item" role="menuitem" data-order-here${at == null ? " disabled" : ""}><span>Set the order here</span><span class="clock">${at == null ? "" : hm.format(new Date(at))}</span></button>`
+        + (Number.isFinite(lab.t.orderAt) ? `<button type="button" class="menu-item" role="menuitem" data-order-reset><span>Order at the position's start</span></button>` : "")
+        + `<p class="menu-note">The checklist, the line and Claude read the trade to when the order was set.</p>` : "");
+    lab.momentList = list;
+    const r = $("rpMoments").getBoundingClientRect();
+    try { m.showPopover(); } catch (e) { m.setAttribute("data-open", ""); }
+    const w = m.offsetWidth, h = m.offsetHeight;
+    m.style.left = `${Math.max(8, Math.min(innerWidth - w - 8, r.right - w))}px`; m.style.top = `${Math.max(8, Math.min(r.top, $("cvReplayBar").getBoundingClientRect().top) - h - 6)}px`; // above the replay bar, never on it
+    $("rpMoments").setAttribute("aria-expanded", "true");
+    const first = m.querySelector(".menu-item:not(:disabled)"); if (first) first.focus();
+  }
   // ---- what Claude offers to do on the chart, when the trader clicks it (lab-view.js, D63)
   // the chart as the trader sees it now, as a picture: Claude looks at it (candles, the Nexus layers, the drawings, the position)
   function picture() { const c = chartObj && chartObj.shot(); try { const url = c ? c.toDataURL("image/png") : null; return url && url.length < 5 * 1024 * 1024 ? url : null; } catch (e) { return null; } }
@@ -305,7 +328,7 @@ const ChartView = (function () {
   function load(fresh, left) {
     ensure();
     const res = lab && lab.resume; if (lab) lab.resume = null;
-    const o = lab ? { keepView: !fresh, fresh: !!fresh, centre: true, until: lab.end, replayAt: res ? res.moment : lab.placed && !fresh ? undefined : lab.t.entryTime, view: res ? res.view : undefined } : { keepView: !fresh, fresh: !!fresh, view: left || undefined };
+    const o = lab ? { keepView: !fresh, fresh: !!fresh, centre: true, until: lab.end, replayAt: res ? res.moment : lab.placed && !fresh ? undefined : entryMoment(), view: res ? res.view : undefined } : { keepView: !fresh, fresh: !!fresh, view: left || undefined };
     if (res) lab.placed = true; // found again where it was left: its chart at the entry is stored already
     chartObj.load(view.coin, view.tf, o);
     if (toolsCoin !== view.coin) { toolsCoin = view.coin; tools.setCoin(view.coin); } // drawings belong to the coin, not the timeframe
@@ -558,6 +581,16 @@ const ChartView = (function () {
     $("rpExit").addEventListener("click", () => chartObj.replay.stop());
     // the Lab: the replay back to the trade's entry (the review, the position and the conversation stay)
     $("rpEntry").addEventListener("click", backToEntry);
+    $("rpMoments").addEventListener("click", () => ($("rpMoments").getAttribute("aria-expanded") === "true" ? closeMoments() : openMoments()));
+    $("rpMomentsMenu").addEventListener("click", (e) => {
+      const b = e.target.closest(".menu-item"); if (!b || b.disabled || !lab) return;
+      closeMoments();
+      if (b.dataset.moment != null) { const x = (lab.momentList || [])[Number(b.dataset.moment)]; if (x) { chartObj.replay.pause(); chartObj.replay.startAt(x.time); } }
+      else if (b.hasAttribute("data-order-here")) { const now = chartObj.replay.state().moment; if (Number.isFinite(now)) lab.on.setOrder(now - (now % 60000)); }
+      else if (b.hasAttribute("data-order-reset")) lab.on.setOrder(null);
+    });
+    $("rpMomentsMenu").addEventListener("keydown", (e) => { if (e.key === "Escape") { e.preventDefault(); closeMoments(); $("rpMoments").focus(); } });
+    document.addEventListener("pointerdown", (e) => { if ($("rpMoments").getAttribute("aria-expanded") === "true" && !e.target.closest("#rpMomentsMenu, #rpMoments")) closeMoments(); });
     document.addEventListener("keydown", (e) => { if (picking && e.key === "Escape") { e.preventDefault(); pick(false); } });
     document.addEventListener("keydown", (e) => {
       if (!chartObj || !chartObj.replay.on || !visible() || (e.target.closest && e.target.closest("input, select, textarea"))) return;
@@ -623,5 +656,5 @@ const ChartView = (function () {
   })();
   Indicators.onChange(() => { Legend.paint(); });
 
-  return { show() { if (!chartObj) load(); }, openTrade, closeTrade, context, contextAt, backToEntry, picture, mark, gotoMoment, tryPosition, dropLesson, labTradeId(id) { if (lab) lab.t.id = id; }, labTrade(t) { if (lab && lab.t.id === t.id) lab.t = Object.assign(lab.t, { fixed: t.fixed, submitted: t.submitted, off: t.off }); }, mount, unmount, get lab() { return lab; }, get chart() { return chartObj; }, get tools() { return tools; }, get view() { return view; } };
+  return { show() { if (!chartObj) load(); }, openTrade, closeTrade, context, contextAt, backToEntry, picture, mark, gotoMoment, tryPosition, dropLesson, labTradeId(id) { if (lab) lab.t.id = id; }, labTrade(t) { if (lab && lab.t.id === t.id) lab.t = Object.assign(lab.t, { fixed: t.fixed, submitted: t.submitted, off: t.off, orderAt: t.orderAt }); }, entryMoment, mount, unmount, get lab() { return lab; }, get chart() { return chartObj; }, get tools() { return tools; }, get view() { return view; } };
 })();

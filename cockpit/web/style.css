@@ -710,6 +710,12 @@ td.col-trust .evidence { margin-right: 6px; }
 .menu-item.danger, .menu-item.danger .ic { color: var(--neg); }
 .menu-item.danger:hover, .menu-item.danger:focus-visible { background: #fbeeed; }
 .menu-sep { height: 1px; margin: 4px 6px; background: var(--line); }
+/* D130: the trade's moments beside Entry, the shared menu (.row-menu, .menu-item) with each moment's clock on the right */
+.rp-moments { max-width: 300px; }
+.rp-moments .menu-item .clock { flex: none; margin-left: auto; padding-left: 16px; color: var(--ink2); font-variant-numeric: tabular-nums; }
+.rp-moments .menu-item[aria-current="true"] { font-weight: 600; }
+.rp-moments .menu-note { padding: 4px 10px 6px; font-size: var(--text-xs); color: var(--ink3); white-space: normal; }
+.rp-bar .rp-more { min-width: 0; padding: 0 6px; }
 @media (max-width: 700px) { .menu-item { min-height: 44px; } .menu-btn { width: 40px; height: 40px; } }
 
 /* Backtest summary: the numbers in tiles, then how each trust level did */
