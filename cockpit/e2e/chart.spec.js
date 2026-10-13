@@ -682,7 +682,9 @@ test.describe("the drawing tools", () => {
     const box = await page.locator("#cvChart").boundingBox();
     await page.mouse.click(box.x + 60, box.y + box.height - 60); // deselect
     await page.mouse.move((a.x + z.x) / 2, (a.y + z.y) / 2);
-    await expect.poll(() => page.evaluate(() => document.getElementById("cvChart").style.cursor)).toBe("move");
+    // a drawing under the pointer shows the pointer (the trader, 2026-10-13: "we need to have a pointer cursor when hovering over
+    // drawn tools in the chart"); held and dragged, it shows the grab
+    await expect.poll(() => page.evaluate(() => document.getElementById("cvChart").style.cursor)).toBe("pointer");
     expect(await page.evaluate(() => ChartView.tools.hovered && ChartView.tools.hovered.tool)).toBe("rect");
     await page.mouse.move(a.x, a.y);
     await expect.poll(() => page.evaluate(() => document.getElementById("cvChart").style.cursor)).toBe("pointer");
@@ -700,7 +702,7 @@ test.describe("the drawing tools", () => {
     await page.mouse.move(x, (ys[0] + ys[1]) / 2); // between the 0 and 0.5 levels
     await expect.poll(() => page.evaluate(() => document.getElementById("cvChart").style.cursor)).toBe("");
     await page.mouse.move(x, ys[1]); // on the 0.5 level
-    await expect.poll(() => page.evaluate(() => document.getElementById("cvChart").style.cursor)).toBe("move");
+    await expect.poll(() => page.evaluate(() => document.getElementById("cvChart").style.cursor)).toBe("pointer");
   });
 
   test("a position resizes from its right edge, not only its small handle", async ({ page }) => {

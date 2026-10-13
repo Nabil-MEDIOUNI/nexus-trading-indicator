@@ -598,24 +598,38 @@ test.describe("the Lab", () => {
     expect(await page.evaluate(() => ChartView.mark({ label: "a level", price: 0.0968 }))).toBe(true);
     expect(await page.evaluate(() => ChartView.tools.paintOrder())).toEqual(["horzray", "long"]);
     const dot = (i) => page.evaluate((i) => { const c = ChartView.chart, d = ChartView.tools.list.find((x) => x.id === "trade-position"), r = document.getElementById("cvChart").getBoundingClientRect(); return { x: r.left + c.xOf(d.points[i === 3 ? 3 : 0].t), y: r.top + c.series.priceToCoordinate(d.points[0].p) }; }, i);
-    // the left dot on the entry line moves the entry only: the stop and the target stay, so the two zones change their height
-    // (the first version slid the whole position: "it's just dragging the position now")
+    // the left dot on the entry line is the position's anchor, as in TradingView (2026-10-13: "why the position draw dot that
+    // exist on the entry line on the left doesn't allow the position drawing to adjust width/height as it does in tradingview"):
+    // it moves the entry up and down and the start left and right; the stop and the target keep their prices, the right edge
+    // stays, so the zones change their height and the position its width (2026-10-05: never the whole position)
+    const right0 = await page.evaluate(() => ChartView.tools.list.find((x) => x.id === "trade-position").points[3].t);
     const left = await dot(0);
     await page.mouse.move(left.x, left.y);
-    expect(await page.evaluate(() => document.getElementById("cvChart").style.cursor)).toBe("ns-resize");
+    expect(await page.evaluate(() => document.getElementById("cvChart").style.cursor)).toBe("move");
     await page.mouse.down(); await page.mouse.move(left.x + 60, left.y - 40, { steps: 6 }); await page.mouse.up();
     await expect.poll(async () => (await saved()).entry).toBeGreaterThan(0.0968);
     let t = await saved();
-    expect(t.entryTime).toBe(at); // not sideways
+    expect(t.entryTime).toBeGreaterThan(at); // the start moved right with the dot
     expect([t.stop, t.target]).toEqual([0.0958, 0.0983]); // where they were
     expect(t.target - t.entry).toBeLessThan(0.0015); // the target zone is lower now, the stop zone higher
+    let pos = await page.evaluate(() => ChartView.tools.list.find((x) => x.id === "trade-position").points);
+    expect(pos[3].t).toBe(right0); // the right edge stays: the position is narrower
+    expect(new Set(pos.slice(0, 3).map((q) => q.t)).size).toBe(1); // the stop and the target dots stand at the new start
+    // dragged left, the position grows wider from the left
+    const back = await dot(0);
+    await page.mouse.move(back.x, back.y); await page.mouse.down(); await page.mouse.move(back.x - 150, back.y, { steps: 8 }); await page.mouse.up();
+    await expect.poll(async () => (await saved()).entryTime).toBeLessThan(t.entryTime);
+    t = await saved();
+    pos = await page.evaluate(() => ChartView.tools.list.find((x) => x.id === "trade-position").points);
+    expect(pos[3].t).toBe(right0);
+    t = await saved();
     // and it never crosses the target: dragged far above, the entry stops short of it
     const again = await dot(0);
     await page.mouse.move(again.x, again.y); await page.mouse.down(); await page.mouse.move(again.x, again.y - 400, { steps: 8 }); await page.mouse.up();
     await expect.poll(async () => (await saved()).entry).toBeGreaterThan(t.entry);
     t = await saved();
     expect(t.entry).toBeLessThan(0.0983);
-    expect([t.stop, t.target, t.entryTime]).toEqual([0.0958, 0.0983, at]);
+    expect([t.stop, t.target]).toEqual([0.0958, 0.0983]);
     // the right dot on the entry line: the width, nothing else
     const width0 = await page.evaluate(() => { const d = ChartView.tools.list.find((x) => x.id === "trade-position"); return d.points[3].t - d.points[0].t; });
     const right = await dot(3);
@@ -627,6 +641,12 @@ test.describe("the Lab", () => {
     expect(after[0]).toBeCloseTo(t.entry, 9);
     expect(after[1]).toBeCloseTo(t.stop, 9);
     expect(after[2]).toBeCloseTo(t.target, 9);
+    // the start never passes the right edge: dragged far right it stops a candle short of it
+    const far = await dot(0);
+    await page.mouse.move(far.x, far.y); await page.mouse.down(); await page.mouse.move(far.x + 2000, far.y, { steps: 10 }); await page.mouse.up();
+    const pos2 = await page.evaluate(() => ChartView.tools.list.find((x) => x.id === "trade-position").points);
+    expect(pos2[0].t).toBeLessThan(pos2[3].t);
+    
   });
 
   test("the crosshair stays while a position is dragged, pinned to the point in hand", async ({ page, app }) => {
@@ -645,8 +665,9 @@ test.describe("the Lab", () => {
     // the whole position dragged: the crosshair follows the pointer
     const body = await where(0, true);
     await page.mouse.move(body.x, body.y + 4); await page.waitForTimeout(150);
-    expect(await page.evaluate(() => document.getElementById("cvChart").style.cursor)).toBe("move");
-    await page.mouse.down(); await page.mouse.move(body.x - 70, body.y + 40, { steps: 6 }); await page.waitForTimeout(200); // into the candles: the replay stands at the entry, the right is empty
+    expect(await page.evaluate(() => document.getElementById("cvChart").style.cursor)).toBe("pointer"); // a drawing under the pointer
+    await page.mouse.down(); await page.mouse.move(body.x - 70, body.y + 40, { steps: 6 }); await page.waitForTimeout(200);
+    expect(await page.evaluate(() => document.getElementById("cvChart").style.cursor)).toBe("grabbing"); // held and dragged // into the candles: the replay stands at the entry, the right is empty
     const moving = await lines(body.x - 70, body.y + 40);
     await page.mouse.up();
     // the dashed lines run half the way in open space (about 0.5); through the position's own box less of the grey shows

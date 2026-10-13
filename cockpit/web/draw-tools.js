@@ -477,7 +477,7 @@ const DrawTools = (function () {
       const h = hit(at);
       selected = h ? h.d : null; paintMenu();
       if (h && h.d.locked) { e.preventDefault(); redraw(); return; } // locked: selected, never moved
-      if (h) { e.preventDefault(); block(true); drag = { d: h.d, handle: h.handle, from: inPane(pane, () => pointAt(p.x, p.y, false)), orig: clone(h.d.points), before: snapshot() }; el.setPointerCapture(e.pointerId); }
+      if (h) { e.preventDefault(); block(true); drag = { d: h.d, handle: h.handle, from: inPane(pane, () => pointAt(p.x, p.y, false)), orig: clone(h.d.points), before: snapshot() }; el.setPointerCapture(e.pointerId); if (h.handle == null) el.style.cursor = "grabbing"; } // held: the grab
       redraw();
     }, true);
     el.addEventListener("pointermove", (e) => {
@@ -493,7 +493,8 @@ const DrawTools = (function () {
       if (!drag) {
         const h = tool === "cursor" ? hit(at) : null, hd = h ? h.d : null;
         // over an anchor point: the point can be dragged; over the drawing: it can be moved (locked: just selected)
-        el.style.cursor = tool !== "cursor" ? "crosshair" : !h ? "" : h.d.locked ? "default" : (h.d.tool === "long" || h.d.tool === "short") && h.handle != null ? ["ns-resize", "ns-resize", "ns-resize", "ew-resize"][h.handle] : h.handle != null ? "pointer" : "move";
+        // a drawing under the pointer shows the pointer (the trader, 2026-10-13); a position's dots say which way they move
+        el.style.cursor = tool !== "cursor" ? "crosshair" : !h ? "" : h.d.locked ? "pointer" : (h.d.tool === "long" || h.d.tool === "short") && h.handle != null ? ["move", "ns-resize", "ns-resize", "ew-resize"][h.handle] : "pointer";
         if (hd !== hoverD) { hoverD = hd; redraw(); }
         return;
       }
@@ -503,13 +504,14 @@ const DrawTools = (function () {
         const dt = pt.t - drag.from.t, dp = pt.p - drag.from.p;
         d.points = drag.orig.map((q) => ({ t: q.t + dt, p: q.p + dp }));
       } else if (d.tool === "long" || d.tool === "short") {
-        // The left dot on the entry line moves the entry, up and down only: the stop and the target stay where they are, so
-        // the two zones change their height (the trader, 2026-10-05; the first version slid the whole position). The entry
-        // stays between the two, never on or past one. The body moves the whole position; the right dot sets the width.
+        // The left dot on the entry line is the anchor, as in TradingView (the trader, 2026-10-13): it moves the entry up and
+        // down and the start left and right. The stop and the target keep their prices and stand at the new start, the right
+        // edge stays, so the zones change their height and the position its width (2026-10-05: never the whole position; the
+        // body moves that). The entry stays between the stop and the target, the start a candle short of the right edge.
         if (drag.handle === 0) {
           const s = drag.orig[1].p, g = drag.orig[2].p, gap = Math.abs(g - s) * 0.02, lo = Math.min(s, g) + gap, hi = Math.max(s, g) - gap;
-          const e = Math.min(hi, Math.max(lo, pt.p));
-          d.points = drag.orig.map((q, i) => (i === 0 || i === 3 ? { t: q.t, p: e } : { t: q.t, p: q.p }));
+          const e = Math.min(hi, Math.max(lo, pt.p)), end = drag.orig[3].t, t0 = Math.min(pt.t, end - nc.tfMs());
+          d.points = drag.orig.map((q, i) => (i === 3 ? { t: end, p: e } : { t: t0, p: i === 0 ? e : q.p }));
         }
         else if (drag.handle === 3) d.points[3] = { t: Math.max(pt.t, drag.orig[0].t + nc.tfMs()), p: d.points[0].p };
         else d.points[drag.handle] = { t: drag.orig[drag.handle].t, p: pt.p };
@@ -542,7 +544,7 @@ const DrawTools = (function () {
     el.addEventListener("pointerup", (e) => {
       if (!drag) return;
       const moved = JSON.stringify(drag.d.points) !== JSON.stringify(drag.orig);
-      const before = drag.before; drag = null; block(false);
+      const before = drag.before; drag = null; block(false); el.style.cursor = "pointer"; // let go over the drawing
       try { el.releasePointerCapture(e.pointerId); } catch (err) { /* already released */ }
       try { chart.clearCrosshairPosition(); } catch (err) { /* the chart is going away */ } // the next mouse move draws it again
       if (moved) commit(before);
