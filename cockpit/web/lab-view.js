@@ -1332,23 +1332,64 @@ const LabView = (function () {
     const open = flagList.filter((f) => f.status === "open" || f.status === "still there").length; // a fixed one waits for its check, it is not open
     $("labFlagsLink").textContent = `System fixes${open ? ` (${open} open)` : ""}`;
   }
-  function paintFlags() {
-    const shown = flagList.filter((f) => f.status !== "withdrawn");
-    const groups = [...new Set(shown.map((f) => f.group))];
-    $("labFlagsBody").innerHTML = shown.length ? groups.map((g) => `<h5>${esc(g === "fvg" ? "FVG" : g[0].toUpperCase() + g.slice(1))}</h5><ul class="lab-flaglist">${shown.filter((f) => f.group === g).map((f) => {
-      const trade = f.gone ? `<span class="k">a deleted trade</span>` : `<button type="button" class="lab-link" data-flag-trade="${esc(f.trade)}">${esc(f.coin || "")} ${f.side === 1 ? "buy" : "sell"}, ${f.entryTime ? berlin.format(new Date(f.entryTime)) : ""}</button>`;
-      const said = f.checked ? `<p class="k">Claude: ${esc(f.checked)}</p>` : f.reason ? `<p class="k">Why not a bug: ${esc(f.reason)}</p>` : f.fix ? `<p class="k">Fix: ${esc(f.fix)}</p>` : "";
-      const acts = f.gone ? "" : f.status === "not a bug" || f.status === "confirmed" ? `<button type="button" class="btn ghost sm" data-flag-reopen="${esc(f.id)}">Open again</button>`
-        : `<button type="button" class="btn ghost sm" data-flag-check="${esc(f.id)}">Check again</button><button type="button" class="btn ghost sm" data-flag-nobug="${esc(f.id)}">Not a bug</button>`;
-      return `<li data-flag="${esc(f.id)}"><div class="lab-flag-head">${trade} <span class="clock">${esc(String(f.clock || "").slice(-5))}</span>${flagBadge(f)}</div><p>${esc(f.text)}</p>${said}<div class="lab-flag-acts">${acts}</div></li>`;
-    }).join("")}</ul>`).join("") : '<p class="k">No flags. Claude has not found the system reading a trade wrong.</p>';
+  // D129: the dialog's own state: the filters and the page, kept while the page is open
+  const flagView = { state: "open", group: "", coin: "", q: "", page: 0 };
+  const FLAG_PAGE = 8;
+  const FLAG_ORDER = { open: 0, "still there": 1, fixed: 2, confirmed: 3, "not a bug": 4 };
+  const FLAG_IN = { open: ["open", "still there"], fixed: ["fixed"], done: ["confirmed", "not a bug"] };
+  const groupSay = (g) => (g === "fvg" ? "FVG" : g[0].toUpperCase() + g.slice(1));
+  function shownFlags() {
+    const q = flagView.q.trim().toLowerCase();
+    return flagList
+      .filter((f) => f.status !== "withdrawn")
+      .filter((f) => !flagView.state || FLAG_IN[flagView.state].includes(f.status))
+      .filter((f) => !flagView.group || f.group === flagView.group)
+      .filter((f) => !flagView.coin || f.coin === flagView.coin)
+      .filter((f) => !q || [f.text, f.fix, f.checked, f.reason, f.coin].some((x) => x && String(x).toLowerCase().includes(q)))
+      .sort((a, b) => (FLAG_ORDER[a.status] ?? 9) - (FLAG_ORDER[b.status] ?? 9) || String(b.at).localeCompare(String(a.at)));
   }
+  function flagItem(f) {
+    const trade = f.gone ? `<span class="k">a deleted trade</span>` : `<button type="button" class="lab-link" data-flag-trade="${esc(f.trade)}">${esc(f.coin || "")} ${f.side === 1 ? "buy" : "sell"}, ${f.entryTime ? berlin.format(new Date(f.entryTime)) : ""}</button>`;
+    const said = f.checked ? `<p class="k">Claude: ${esc(f.checked)}</p>` : f.reason ? `<p class="k">Why not a bug: ${esc(f.reason)}</p>` : f.fix ? `<p class="k">Fix: ${esc(f.fix)}</p>` : "";
+    const acts = f.gone ? "" : f.status === "not a bug" || f.status === "confirmed" ? `<button type="button" class="btn ghost sm" data-flag-reopen="${esc(f.id)}">Open again</button>`
+      : `<button type="button" class="btn ghost sm" data-flag-check="${esc(f.id)}">Check again</button><button type="button" class="btn ghost sm" data-flag-nobug="${esc(f.id)}">Not a bug</button>`;
+    return `<li data-flag="${esc(f.id)}"><div class="lab-flag-head"><span class="lab-flag-group">${esc(groupSay(f.group))}</span>${trade} <span class="clock">${esc(String(f.clock || "").slice(-5))}</span>${flagBadge(f)}</div><p>${esc(f.text)}</p>${said}<div class="lab-flag-acts">${acts}</div></li>`;
+  }
+  function paintFlags() {
+    const live = flagList.filter((f) => f.status !== "withdrawn");
+    const n = (k) => live.filter((f) => FLAG_IN[k].includes(f.status)).length;
+    $("labFlagsSum").textContent = `${n("open")} open, ${n("fixed")} to check, ${n("done")} done`;
+    for (const b of $("labFlagsState").querySelectorAll("button")) {
+      const k = b.dataset.fstate;
+      b.setAttribute("aria-pressed", String(k === flagView.state));
+      b.textContent = `${{ open: "Open", fixed: "To check", done: "Done", "": "All" }[k]} ${k ? n(k) : live.length}`;
+    }
+    const opts = (el, all, values, say) => { const now = el.value; el.innerHTML = `<option value="">${all}</option>` + values.map((v) => `<option value="${esc(v)}">${esc(say(v))}</option>`).join(""); el.value = values.includes(now) ? now : ""; };
+    opts($("labFlagsGroup"), "Every check", [...new Set(live.map((f) => f.group))].sort(), groupSay);
+    opts($("labFlagsCoin"), "Every coin", [...new Set(live.map((f) => f.coin).filter(Boolean))].sort(), (v) => v);
+    flagView.group = $("labFlagsGroup").value; flagView.coin = $("labFlagsCoin").value;
+    const list = shownFlags(), pages = Math.max(1, Math.ceil(list.length / FLAG_PAGE));
+    flagView.page = Math.min(flagView.page, pages - 1);
+    const from = flagView.page * FLAG_PAGE, page = list.slice(from, from + FLAG_PAGE);
+    $("labFlagsBody").innerHTML = page.length ? `<ul class="lab-flaglist">${page.map(flagItem).join("")}</ul>`
+      : `<p class="k lab-flags-none">${live.length ? "No flag matches these filters." : "No flags. Claude has not found the system reading a trade wrong."}</p>`;
+    $("labFlagsShown").textContent = list.length ? `${from + 1} to ${from + page.length} of ${list.length}` : "";
+    $("labFlagsPages").innerHTML = pages < 2 ? "" : `<button type="button" class="btn" data-fpage="${flagView.page - 1}" ${flagView.page ? "" : "disabled"} aria-label="Previous page">Previous</button>`
+      + Array.from({ length: pages }, (_, k) => `<button type="button" class="btn" data-fpage="${k}" ${k === flagView.page ? 'aria-current="page"' : ""} aria-label="Page ${k + 1}">${k + 1}</button>`).join("")
+      + `<button type="button" class="btn" data-fpage="${flagView.page + 1}" ${flagView.page < pages - 1 ? "" : "disabled"} aria-label="Next page">Next</button>`;
+  }
+  $("labFlagsState").addEventListener("click", (e) => { const b = e.target.closest("[data-fstate]"); if (!b) return; flagView.state = b.dataset.fstate; flagView.page = 0; paintFlags(); });
+  $("labFlagsGroup").addEventListener("change", () => { flagView.group = $("labFlagsGroup").value; flagView.page = 0; paintFlags(); });
+  $("labFlagsCoin").addEventListener("change", () => { flagView.coin = $("labFlagsCoin").value; flagView.page = 0; paintFlags(); });
+  $("labFlagsSearch").addEventListener("input", () => { flagView.q = $("labFlagsSearch").value; flagView.page = 0; paintFlags(); });
+  $("labFlagsPages").addEventListener("click", (e) => { const b = e.target.closest("[data-fpage]"); if (!b || b.disabled) return; flagView.page = Number(b.dataset.fpage); paintFlags(); $("labFlagsBody").scrollTop = 0; });
   async function flagAction(path, body, busy) {
     if (busy) { busy.disabled = true; busy.textContent = path.endsWith("check") ? "Claude is reading the trade" : "Saving"; }
     try { await api("POST", path, body); } catch (e) { hint(e.message); }
     await loadFlags(); paintFlags();
   }
-  $("labFlagsLink").addEventListener("click", async () => { await loadFlags(); paintFlags(); $("labFlags").showModal(); $("labFlagsClose").focus({ preventScroll: true }); $("labFlags").scrollTop = 0; });
+  $("labFlagsLink").addEventListener("click", async () => { await loadFlags(); paintFlags(); if (!flagList.some((f) => FLAG_IN.open.includes(f.status)) && flagView.state === "open") { flagView.state = ""; paintFlags(); } // nothing open: all of them
+    $("labFlags").showModal(); $("labFlagsClose").focus({ preventScroll: true }); $("labFlagsBody").scrollTop = 0; });
   $("labFlagsClose").addEventListener("click", () => $("labFlags").close());
   $("labFlagsBody").addEventListener("click", async (e) => {
     const b = e.target.closest("button"); if (!b) return;

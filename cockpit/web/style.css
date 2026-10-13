@@ -1533,14 +1533,14 @@ html.lab-on #main > .wrap { padding-left: 12px; padding-right: 12px; }
 html.lab-on #labTab { padding-bottom: 12px; }
 .lab { --ctl: 32px; --ctl-r: 6px; margin-top: 12px; }
 @media (min-width: 1201px) { .lab { grid-template-columns: 300px 400px minmax(0, 1fr); } }
-.lab-side .btn, .lab-panel .btn { height: var(--ctl); min-height: 0; padding: 0 12px; font-size: var(--text-sm); border-radius: var(--ctl-r); }
-#labSearch, .lab-form-row input, .lab-form-row input.lab-name, .lab-filters select, .lab-new input[type="datetime-local"] {
+.lab-side .btn, .lab-panel .btn, .lab-flags-dlg .btn { height: var(--ctl); min-height: 0; padding: 0 12px; font-size: var(--text-sm); border-radius: var(--ctl-r); }
+#labSearch, #labFlagsSearch, .lab-form-row input, .lab-form-row input.lab-name, .lab-filters select, .lab-new input[type="datetime-local"] {
   box-sizing: border-box; height: var(--ctl); min-height: 0; margin: 0; padding: 0 10px; font: inherit; font-size: var(--text-sm); font-weight: 400;
   border: 1px solid var(--field); border-radius: var(--ctl-r); background-color: var(--surface); color: var(--ink);
 }
 .lab-filters select { padding-right: 24px; }
-#labSearch:hover, .lab-form-row input:hover, .lab-filters select:hover { border-color: var(--ink2); }
-#labSearch:focus, .lab-form-row input:focus, .lab-filters select:focus-visible { outline: 2px solid var(--accent); outline-offset: -1px; border-color: var(--accent); }
+#labSearch:hover, #labFlagsSearch:hover, .lab-form-row input:hover, .lab-filters select:hover { border-color: var(--ink2); }
+#labSearch:focus, #labFlagsSearch:focus, .lab-form-row input:focus, .lab-filters select:focus-visible { outline: 2px solid var(--accent); outline-offset: -1px; border-color: var(--accent); }
 .lab-form-row input:disabled { background-color: var(--bg); color: var(--ink3); }
 .lab-find { gap: 8px; }
 .lab-switch { display: grid; grid-template-columns: 44px minmax(0, 1fr); align-items: center; gap: 8px; }
@@ -1931,7 +1931,23 @@ body.lab-resizing { cursor: col-resize; user-select: none; }
 .lab-ver > .k { grid-column: 1 / -1; font-size: var(--text-xs); color: var(--ink3); }
 .lab-ver-dlg { width: min(640px, calc(100vw - 32px)); max-height: min(80vh, 760px); overflow: auto; }
 .lab-ver-dlg h5 { margin: 14px 0 6px; font-size: var(--text-sm); }
-.lab-flaglist { margin: 0; padding: 0; list-style: none; }
+.lab-flags-dlg { --ctl: 32px; --ctl-r: 6px; width: min(760px, calc(100vw - 32px)); height: min(84vh, 820px); padding: 0; display: flex; flex-direction: column; overflow: hidden; }
+.lab-flags-dlg:not([open]) { display: none; }
+.lab-flags-head { padding: 16px 20px 12px; border-bottom: 1px solid var(--line); }
+.lab-flags-title { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
+.lab-flags-title h3 { margin: 0; }
+.lab-flags-head > p { margin: 6px 0 10px; }
+.lab-flags-filters { display: grid; grid-template-columns: minmax(0, 2fr) minmax(0, 1fr) minmax(0, 1fr) minmax(0, 1.2fr); gap: 8px; align-items: center; }
+.lab-flags-filters { margin-top: 0; } /* the Review's own controls (.lab-seg, .lab-filters select, the search box): D129 */
+.lab-flags-filters select, #labFlagsSearch { width: 100%; min-width: 0; }
+.lab-flags-body { flex: 1 1 auto; overflow: auto; padding: 0 20px; }
+.lab-flags-foot { display: flex; align-items: center; gap: 12px; padding: 10px 20px; border-top: 1px solid var(--line); }
+.lab-flags-pages { display: flex; gap: 6px; margin-left: auto; flex-wrap: wrap; }
+.lab-flags-pages .btn { min-width: var(--ctl); padding: 0 10px; }
+.lab-flags-pages button[aria-current="page"] { border-color: var(--accent); color: var(--accent); font-weight: 600; }
+.lab-flag-group { font-size: 11px; color: var(--ink3); text-transform: uppercase; letter-spacing: .04em; }
+@media (max-width: 640px) { .lab-flags-filters { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); } .lab-flags-filters .lab-seg { grid-column: 1 / -1; } }
+.lab-flaglist { margin: 0; padding: 4px 0 12px; list-style: none; display: flex; flex-direction: column; gap: 8px; }
 .lab-flaglist > li { padding: 8px 0; border-top: 1px solid var(--line); }
 .lab-flaglist p { margin: 4px 0; }
 .lab-flag-head { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }

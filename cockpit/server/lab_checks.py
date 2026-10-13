@@ -43,7 +43,7 @@ TITLES = (
     (
         "level",
         "Level behind it",
-        "The swept level is also a previous 4H, day or week level, equal highs or lows, or liquidity",
+        "The swept level is also a previous 4H, day or week level, equal highs or lows, or liquidity, or the sweep reached into an S/R zone",
     ),
     (
         "trigger",
@@ -368,14 +368,47 @@ def checklist(trade, chart, m1, by_tf=None, market=None, others=None):
             n for n in names if n.lower().startswith(("previous", "equal", "liq"))
         ]
         rest = names[1:]
-        put(
-            "level",
-            bool(behind),
+        # D128: the S/R zone the sweep's extreme reached into is a level behind it too (BTC 6 Oct: "price touched the S/R
+        # (1H) demand zone at 08:14. That is another confluence"), with the minute price entered it
+        hl = "high" if side == -1 else "low"
+        zones_in = []
+        for z in chart.get("srChannels") or []:
+            lo, hi = z.get("bottom"), z.get("top")
+            if not isinstance(lo, (int, float)) or not isinstance(hi, (int, float)):
+                continue
+            if lo <= sw["ext"] <= hi:
+                into = next(
+                    (
+                        r[0]
+                        for r in m1
+                        if sw["moves"][0] <= r[0] <= sw["extAt"]
+                        and ((r[2] >= lo) if side == -1 else (r[3] <= hi))
+                    ),
+                    sw["extAt"],
+                )
+                tf_ = (z.get("name") or "").replace("S/R", "").strip(" ()")
+                said_z = f"the {E.TF_SAY.get({v: k for k, v in E.SNAP_TF.items()}.get(tf_, tf_), tf_)} S/R zone ({lo:g} to {hi:g})"
+                zones_in.append(
+                    f"the sweep's {hl} ({sw['ext']:g}) reached into {said_z} at {_clock(into, at)}"
+                    if into == sw["extAt"]
+                    else f"the sweep reached into {said_z} at {_clock(into, at)}, its {hl} ({sw['ext']:g}) at {_clock(sw['extAt'], at)} inside it"
+                )
+        base = (
             f"{_cap(_named([names[0]]))} is also {' and '.join(_named([n]) for n in names[1:])}"
             if rest
             else f"The swept level is {_named([names[0]])}"
             if behind
-            else f"{_cap(_named([names[0]]))} has no other name",
+            else f"{_cap(_named([names[0]]))} has no other name"
+        )
+        put(
+            "level",
+            bool(behind) or bool(zones_in),
+            base
+            + (
+                (", but " if not (behind or rest) else ", and ") + zones_in[0]
+                if zones_in
+                else ""
+            ),
             sw["reach"],
         )
     else:

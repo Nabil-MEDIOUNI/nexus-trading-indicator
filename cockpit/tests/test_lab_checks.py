@@ -433,6 +433,39 @@ class Checklist(unittest.TestCase):
             fact,
         )
 
+    def test_the_level_behind_says_the_sr_zone_the_sweep_reached_into(self):
+        # D128, BTC 6 Oct: "price touched the S/R (1H) demand zone at 08:14. That is another confluence"; Claude: "the checklist
+        # names only the Asia low as the level behind the sweep"
+        chart = {"srChannels": [{"name": "S/R (1H)", "top": 121.4, "bottom": 121.3}]}
+        c = self.checks(chart=chart)
+        self.assertEqual(
+            c["level"]["fact"],
+            "The Asia high is also the previous day's high, and the sweep's high (121.35) reached into the 1H S/R zone (121.3 to 121.4) at 09:05",
+        )
+        # entered a minute before its extreme: both minutes said
+        rows = with_bar(self.rows, self.at - 31 * MIN, 121.1, 121.32, 121.1, 121.2)
+        self.assertTrue(
+            self.checks(rows=rows, chart=chart)["level"]["fact"].endswith(
+                "reached into the 1H S/R zone (121.3 to 121.4) at 09:04, its high (121.35) at 09:05 inside it"
+            )
+        )
+        # the zone alone is a level behind it
+        alone = {k: v for k, v in self.market.items() if k != "1d"}
+        c = self.checks(market=alone, chart=chart)
+        self.assertTrue(c["level"]["ok"])
+        self.assertEqual(
+            c["level"]["fact"],
+            "The Asia high has no other name, but the sweep's high (121.35) reached into the 1H S/R zone (121.3 to 121.4) at 09:05",
+        )
+        self.assertFalse(
+            self.checks(market=alone)["level"]["ok"]
+        )  # without it, as before
+        # a zone the sweep went through, its extreme beyond it, is not said
+        through = {
+            "srChannels": [{"name": "S/R (1H)", "top": 121.33, "bottom": 121.28}]
+        }
+        self.assertNotIn("S/R", self.checks(chart=through)["level"]["fact"])
+
     def test_the_structure_says_the_internal_when_it_differs_from_the_swing(self):
         # SOL 4 Oct: "this setup reads the 5m internal, which had turned down with the 1m"
         rows = [

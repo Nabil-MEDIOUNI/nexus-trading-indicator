@@ -232,11 +232,23 @@
         </section>
         <div class="lab-chart" id="labChart"></div>
       </div>
-      <dialog class="lab-dlg lab-ver-dlg" id="labFlags" aria-labelledby="labFlagsTitle">
-        <h3 id="labFlagsTitle">System fixes</h3>
-        <p class="k">What Claude found the system read wrong on your trades, by the check it names. A fix is done when Claude reads the trade again and the flag is gone.</p>
-        <div id="labFlagsBody"></div>
-        <div class="lab-dlg-btns"><button type="button" class="btn" id="labFlagsClose">Close</button></div>
+      <dialog class="lab-dlg lab-flags-dlg" id="labFlags" aria-labelledby="labFlagsTitle">
+        <header class="lab-flags-head">
+          <div class="lab-flags-title"><h3 id="labFlagsTitle">System fixes</h3><p class="k" id="labFlagsSum" role="status"></p></div>
+          <p class="k">What Claude found the system read wrong on your trades. A fix is done when Claude reads the trade again and the flag is gone.</p>
+          <div class="lab-filters lab-flags-filters">
+            <div class="lab-seg" role="group" aria-label="Status" id="labFlagsState"><button type="button" data-fstate="open">Open</button><button type="button" data-fstate="fixed">To check</button><button type="button" data-fstate="done">Done</button><button type="button" data-fstate="">All</button></div>
+            <label class="sr" for="labFlagsGroup">Check</label><select id="labFlagsGroup"></select>
+            <label class="sr" for="labFlagsCoin">Coin</label><select id="labFlagsCoin"></select>
+            <label class="sr" for="labFlagsSearch">Search the flags</label><input id="labFlagsSearch" type="search" placeholder="Search" autocomplete="off" spellcheck="false">
+          </div>
+        </header>
+        <div class="lab-flags-body" id="labFlagsBody"></div>
+        <footer class="lab-flags-foot">
+          <span class="k" id="labFlagsShown"></span>
+          <nav class="lab-flags-pages" id="labFlagsPages" aria-label="Pages of flags"></nav>
+          <button type="button" class="btn" id="labFlagsClose">Close</button>
+        </footer>
       </dialog>
       <dialog class="lab-dlg lab-ver-dlg" id="labVersion" aria-labelledby="labVersionTitle">
         <h3 id="labVersionTitle">Version</h3>

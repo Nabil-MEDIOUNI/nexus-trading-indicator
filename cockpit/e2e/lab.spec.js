@@ -1679,8 +1679,10 @@ test.describe("the Lab", () => {
     await page.keyboard.press("Escape");
     await page.locator("#labFlagsLink").click();
     const dlg = page.locator("#labFlags");
-    expect(await dlg.evaluate((el) => el.scrollTop)).toBe(0); // it opens at its top
-    await expect(dlg.locator("h5")).toHaveText(["Sweep", "Trigger"]); // by the check each names
+    expect(await page.locator("#labFlagsBody").evaluate((el) => el.scrollTop)).toBe(0); // it opens at its top
+    await expect(dlg.locator("li")).toHaveCount(1); // the open ones first (D129)
+    await dlg.getByRole("button", { name: /^All/ }).click();
+    await expect(dlg.locator("li .lab-flag-group")).toHaveText(["Trigger", "Sweep"]); // each says the check it names, the open one first
     await expect(dlg).toContainText("Fix: D124: the sweep reads the touch");
     // Check again: Claude reads the trade as the code reads it now and says the flag is gone
     await dlg.locator("li", { hasText: "sweep check" }).getByRole("button", { name: "Check again" }).click();
@@ -1708,6 +1710,69 @@ test.describe("the Lab", () => {
     await expect(dlg).toBeHidden();
     await talk(page);
     await expect(page.locator('.lab-flags [data-flag-status="confirmed"]')).toHaveText("fixed, Claude confirmed");
+  });
+
+  test("System fixes is a full dialog: its header counts and filters, the list in pages, the footer pages through, the header and footer stay", async ({ page, app }) => {
+    // the trader, 2026-10-13: "there should be a pagination and filtering and footer and header, make it an advanced dialog"
+    const at = AT - 8 * 3600000, mine = (id, coin) => ({ id, source: "mine", name: "", coin, tf: "15m", side: 1, entryTime: at, entry: 0.0968, stop: 0.0955, target: 0.099, grade: null, tags: [], dialog: [], submitted: false, submittedAt: null, entryChart: null, drawings: [], rules: null, createdAt: at, updatedAt: at, deletedAt: null });
+    fs.mkdirSync(path.join(app.dir, "lab"), { recursive: true });
+    fs.writeFileSync(path.join(app.dir, "lab", "trades.json"), JSON.stringify([mine("mine|1|1", "ALGO"), mine("mine|2|2", "SOL")]));
+    const words = ["The trigger check misses", "The stop check measures", "The target check names", "The entry zone check reads"];
+    const notes = Array.from({ length: 20 }, (_, k) => ({ at: `2026-10-13T08:${String(10 + k).padStart(2, "0")}:00`, trade: k % 2 ? "mine|2|2" : "mine|1|1", t: at, clock: "05:00", text: `${words[k % 4]} number ${k}`, status: k < 14 ? "open" : k < 17 ? "fixed" : "confirmed" }));
+    fs.writeFileSync(path.join(app.dir, "lab", "system-notes.json"), JSON.stringify(notes));
+    await openLab(page);
+    await page.locator("#labFlagsLink").click();
+    const dlg = page.locator("#labFlags"), items = dlg.locator("#labFlagsBody li");
+    await expect(page.locator("#labFlagsSum")).toHaveText("14 open, 3 to check, 3 done");
+    // the same look as the Review's own controls (the trader: "continue using same style ... buttons text inputs tabs and all
+    // elements"): the search, a dropdown, the switch and a button each match their twin in the list beside it
+    const look = (sel) => page.locator(sel).first().evaluate((el) => { const c = getComputedStyle(el); return [Math.round(el.getBoundingClientRect().height), c.fontSize, c.fontWeight, c.borderTopWidth, c.borderTopColor, c.borderRadius, c.backgroundImage === "none" ? "none" : "image", c.color]; });
+    for (const [mine, twin] of [["#labFlagsSearch", "#labSearch"], ["#labFlagsGroup", "#labKz"], ["#labFlagsState [aria-pressed=\"true\"]", ".lab-state-seg [aria-pressed=\"true\"]"], ["#labFlagsState [aria-pressed=\"false\"]", ".lab-state-seg [aria-pressed=\"false\"]"], ["#labFlagsClose", "#labNewBtn"]]) expect(await look(mine), mine).toEqual(await look(twin));
+    await expect(dlg.locator("#labFlagsState button")).toHaveText(["Open 14", "To check 3", "Done 3", "All 20"]);
+    await expect(dlg.locator('#labFlagsState [aria-pressed="true"]')).toHaveText("Open 14");
+    // the list in pages of 8, newest first; the footer says where it is
+    await expect(items).toHaveCount(8);
+    await expect(page.locator("#labFlagsShown")).toHaveText("1 to 8 of 14");
+    await expect(items.first()).toContainText("number 13");
+    await expect(dlg.getByRole("button", { name: "Previous page" })).toBeDisabled();
+    await dlg.getByRole("button", { name: "Next page" }).click();
+    await expect(page.locator("#labFlagsShown")).toHaveText("9 to 14 of 14");
+    await expect(items).toHaveCount(6);
+    await expect(dlg.getByRole("button", { name: "Next page" })).toBeDisabled();
+    await expect(dlg.getByRole("button", { name: "Page 2" })).toHaveAttribute("aria-current", "page");
+    await dlg.getByRole("button", { name: "Page 1" }).click();
+    await expect(items.first()).toContainText("number 13");
+    // the filters: a check, a coin, words; each takes the list back to its first page
+    await dlg.getByRole("button", { name: "Page 2" }).click();
+    await page.locator("#labFlagsGroup").selectOption("stop");
+    await expect(page.locator("#labFlagsShown")).toHaveText("1 to 4 of 4"); // 1, 5, 9, 13
+    await expect(dlg.locator("#labFlagsPages button")).toHaveCount(0); // one page: no pages to walk
+    await page.locator("#labFlagsCoin").selectOption("SOL");
+    await expect(items).toHaveCount(4); // every stop flag is on SOL (odd numbers)
+    await page.locator("#labFlagsCoin").selectOption("ALGO");
+    await expect(dlg.locator(".lab-flags-none")).toHaveText("No flag matches these filters.");
+    await page.locator("#labFlagsCoin").selectOption("");
+    await page.locator("#labFlagsGroup").selectOption("");
+    await page.locator("#labFlagsSearch").fill("number 1");
+    await expect(page.locator("#labFlagsShown")).toHaveText("1 to 5 of 5"); // 1, 10, 11, 12, 13 among the open
+    await page.locator("#labFlagsSearch").fill("");
+    await dlg.getByRole("button", { name: /^To check/ }).click();
+    await expect(items).toHaveCount(3);
+    await expect(items.locator("[data-flag-status]").first()).toHaveText("fixed, not checked yet");
+    await dlg.getByRole("button", { name: /^All/ }).click();
+    await expect(page.locator("#labFlagsShown")).toHaveText("1 to 8 of 20");
+    // the header and the footer stay where they are while the list scrolls; the dialog itself never scrolls
+    await page.setViewportSize({ width: 1280, height: 640 });
+    const box = () => page.evaluate(() => ["labFlagsTitle", "labFlagsClose"].map((id) => Math.round(document.getElementById(id).getBoundingClientRect().top)));
+    const before = await box();
+    await page.locator("#labFlagsBody").evaluate((el) => { el.scrollTop = el.scrollHeight; });
+    expect(await page.locator("#labFlagsBody").evaluate((el) => el.scrollTop)).toBeGreaterThan(0);
+    expect(await box()).toEqual(before);
+    expect(await dlg.evaluate((el) => el.scrollHeight <= el.clientHeight + 1)).toBe(true);
+    const r = await page.evaluate(`(${spacingAudit.toString()})("#labFlags")`);
+    expect([...r.near, ...r.small.map((x) => "small text " + x), ...r.cut.map((x) => "cut off " + x), ...r.room.map((x) => "room " + x)]).toEqual([]);
+    await page.locator("#labFlagsClose").click();
+    await expect(dlg).toBeHidden();
   });
 
   test("the trader's own trade has no lessons (its position is the trade), and the quick answers have what was right and what was wrong", async ({ page, app }) => {
