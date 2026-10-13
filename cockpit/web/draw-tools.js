@@ -503,7 +503,8 @@ const DrawTools = (function () {
         // over an anchor point: the point can be dragged; over the drawing: it can be moved (locked: just selected)
         // a drawing under the pointer shows the pointer, its dots the way they move (the trader, 2026-10-13: "has to show the
         // correct cursors on the dots"): a position's as their direction, a rectangle's corner its diagonal, any other the move
-        el.style.cursor = tool !== "cursor" ? "crosshair" : !h ? "" : h.d.locked || h.handle == null ? "pointer" : dotCursor(h.d, h.handle);
+        // locked too, as in TradingView (D126): the dots keep their cursors, a drag moves nothing
+        el.style.cursor = tool !== "cursor" ? "crosshair" : !h ? "" : h.handle == null ? "pointer" : dotCursor(h.d, h.handle);
         if (hd !== hoverD) { hoverD = hd; redraw(); }
         return;
       }

@@ -1674,7 +1674,7 @@ test.describe("the Lab", () => {
     await openLab(page);
     await expect(page.locator("#labFlagsLink")).toHaveText("System fixes (1 open)"); // the fixed one waits for its check
     await talk(page);
-    await expect(page.locator('.lab-flags [data-flag-status="fixed"]')).toHaveText("fixed, to check"); // each flag's state in the talk
+    await expect(page.locator('.lab-flags [data-flag-status="fixed"]')).toHaveText("fixed, not checked yet"); // each flag's state in the talk
     await expect(page.locator('.lab-flags [data-flag-status="open"]')).toHaveText("open");
     await page.keyboard.press("Escape");
     await page.locator("#labFlagsLink").click();
@@ -1684,7 +1684,7 @@ test.describe("the Lab", () => {
     await expect(dlg).toContainText("Fix: D124: the sweep reads the touch");
     // Check again: Claude reads the trade as the code reads it now and says the flag is gone
     await dlg.locator("li", { hasText: "sweep check" }).getByRole("button", { name: "Check again" }).click();
-    await expect(dlg.locator("li", { hasText: "sweep check" }).locator("[data-flag-status]")).toHaveText("fixed, Claude agrees", { timeout: 20000 });
+    await expect(dlg.locator("li", { hasText: "sweep check" }).locator("[data-flag-status]")).toHaveText("fixed, Claude confirmed", { timeout: 20000 });
     await expect(dlg).toContainText("Claude: the sweep check now reads the Asia low taken at 05:00.");
     // Not a bug asks why first; Keep it open keeps it
     const trigLi = dlg.locator("li", { hasText: "trigger check" });
@@ -1707,7 +1707,7 @@ test.describe("the Lab", () => {
     await dlg.locator("[data-flag-trade]").first().click();
     await expect(dlg).toBeHidden();
     await talk(page);
-    await expect(page.locator('.lab-flags [data-flag-status="confirmed"]')).toHaveText("fixed, Claude agrees");
+    await expect(page.locator('.lab-flags [data-flag-status="confirmed"]')).toHaveText("fixed, Claude confirmed");
   });
 
   test("the trader's own trade has no lessons (its position is the trade), and the quick answers have what was right and what was wrong", async ({ page, app }) => {

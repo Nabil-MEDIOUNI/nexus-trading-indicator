@@ -1319,10 +1319,12 @@ const LabView = (function () {
 
   // ---- D123: the flags of Claude's as a loop: by check, fixed with proof, checked again by Claude, their status in the talk
   let flagList = [];
-  const FLAG_SAY = { open: "open", fixed: "fixed, to check", confirmed: "fixed, Claude agrees", "still there": "still there", "not a bug": "not a bug", withdrawn: "withdrawn" };
+  const FLAG_SAY = { open: "open", fixed: "fixed, not checked yet", confirmed: "fixed, Claude confirmed", "still there": "still there", "not a bug": "not a bug", withdrawn: "withdrawn" };
   const FLAG_PILL = { open: "warn", fixed: "run", confirmed: "win", "still there": "loss", "not a bug": "", withdrawn: "" };
   const flagOf = (tradeId, text) => flagList.find((f) => f.trade === tradeId && f.text === text);
-  const flagBadge = (f) => f ? ` <span class="pill sm ${FLAG_PILL[f.status] || ""}" data-flag-status="${esc(f.status)}">${esc(FLAG_SAY[f.status] || f.status)}</span>` : "";
+  // what each state means, on hover (the trader, 2026-10-13: "what's fixed, Claude agrees vs fixed, to check?")
+  const FLAG_WHY = { open: "Nobody has fixed it yet.", fixed: "The code was changed and a test proves the change. Claude has not read this trade again yet: press Check again.", confirmed: "Claude read this trade again with the new code and the flag is gone.", "still there": "Claude read this trade again with the new code and the flag still holds. It is fed to Claude again as a known miss.", "not a bug": "You said the system read it right.", withdrawn: "The message that raised it was deleted." };
+  const flagBadge = (f) => f ? ` <span class="pill sm ${FLAG_PILL[f.status] || ""}" data-flag-status="${esc(f.status)}" data-tip="${esc(FLAG_WHY[f.status] || "")}">${esc(FLAG_SAY[f.status] || f.status)}</span>` : "";
   function loadFlags() {
     return api("GET", "/api/lab/flags").then((d) => { flagList = d.flags || []; paintFlagsLink(); if (current()) { const sc = $("labDetail").scrollTop; paintDetail(); $("labDetail").scrollTop = sc; } }, () => { /* an older server: no flags yet */ });
   }

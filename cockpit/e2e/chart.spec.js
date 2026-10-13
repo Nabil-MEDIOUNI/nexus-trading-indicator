@@ -720,6 +720,14 @@ test.describe("the drawing tools", () => {
     const dots = await page.evaluate(() => { const c = ChartView.chart, d = ChartView.tools.list[0], r = document.getElementById("cvChart").getBoundingClientRect(); return d.points.map((q, i) => ({ x: r.left + c.xOf(i === 3 ? d.points[3].t : d.points[0].t), y: r.top + c.series.priceToCoordinate(i === 3 ? d.points[0].p : q.p) })); });
     expect([await cur(dots[0].x, dots[0].y), await cur(dots[1].x, dots[1].y), await cur(dots[2].x, dots[2].y), await cur(dots[3].x, dots[3].y)]).toEqual(["move", "ns-resize", "ns-resize", "ew-resize"]);
     expect(await cur((dots[0].x + dots[3].x) / 2, (dots[0].y + dots[2].y) / 2)).toBe("pointer"); // its body
+    // locked, the dots keep their cursors as in TradingView (the trader, 2026-10-13: "the position is still only showing the cursor
+    // pointer"), and a drag still moves nothing
+    await page.evaluate(() => { ChartView.tools.list[0].locked = true; });
+    expect([await cur(dots[0].x, dots[0].y), await cur(dots[1].x, dots[1].y), await cur(dots[2].x, dots[2].y), await cur(dots[3].x, dots[3].y)]).toEqual(["move", "ns-resize", "ns-resize", "ew-resize"]);
+    const held = await page.evaluate(() => JSON.stringify(ChartView.tools.list[0].points));
+    await page.mouse.move(dots[1].x, dots[1].y); await page.mouse.down(); await page.mouse.move(dots[1].x, dots[1].y + 40, { steps: 4 }); await page.mouse.up();
+    expect(await page.evaluate(() => JSON.stringify(ChartView.tools.list[0].points))).toBe(held);
+    await page.evaluate(() => { ChartView.tools.list[0].locked = false; });
     // the axes keep theirs, also where a drawing lies under them
     const w = await page.evaluate(() => ChartView.chart.chart.timeScale().width());
     expect(await cur(box.x + w + 20, (dots[0].y + dots[2].y) / 2)).toBe("ns-resize");
