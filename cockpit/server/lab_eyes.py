@@ -1017,11 +1017,12 @@ def _gap_known(z):
 def _wick_minute(m1, t, step, what):
     """For a wick or a touch read on a candle longer than a minute: the minute of that candle's high or low, when it is not the
     candle's own open (the trader, 2026-10-06: a sweep timed 09:00 by its 15m candle had its high at 09:08)."""
+    # D131: by how it starts, "wicked below it ... and closed back above" is a low (it once read "above" and said the high)
     side = (
         "high"
-        if ("above" in what or "turned down" in what)
+        if what.startswith(("wicked above", "touched it to the tick and turned down"))
         else "low"
-        if ("below" in what or "turned up" in what)
+        if what.startswith(("wicked below", "touched it to the tick and turned up"))
         else None
     )
     if step <= MIN or side is None or "closed through" in what or "came back" in what:
@@ -1035,6 +1036,32 @@ def _wick_minute(m1, t, step, what):
         else min(rows, key=lambda r: r[3])
     )
     return "" if r[0] == t else f", the {side} at {berlin(r[0], day=False)}"
+
+
+def _taken_minute(m1, x, step):
+    """D131: the minute price took a session level, the first minute beyond its price from the session's end to the candle the
+    map names (the trader, 2026-10-13: "it says that touch happened at 08:10 ... if you check with 1min, is that accurate?" The
+    Asia low went under at 08:14, inside the 5m candle of 08:10). From the session's end, not the map's candle: Nexus ends a
+    session's line only on candles outside a session of its name, so yesterday's Asia high was "taken" at 06:20 on the map
+    though today's Asia went over it at 05:40 (SOL 23 Sep); the chart keeps the map's, the words say what price did. The
+    map's candle when the minutes are not there."""
+    p, t = x.get("price"), x["drawnAt"]
+    if not isinstance(p, (int, float)):
+        return t
+    name = SESSION_SAY.get(x.get("key"), x.get("key"))
+    span = next(((b - a) * MIN for n, a, b in SESSIONS if n == name), 0)
+    frm = x["sessionStart"] + span if x.get("sessionStart") else t
+    high = x.get("side") == "high"
+    return next(
+        (
+            r[0]
+            for r in m1 or []
+            if frm <= r[0] < t + step
+            and (r[2] > p if high else r[3] < p)
+            and not _same(r[2] if high else r[3], p)
+        ),
+        t,
+    )
 
 
 def _gap_said(z, at):
@@ -1353,24 +1380,26 @@ def moments(trade, chart, m1, by_tf=None, market=None):
                 )
         # the session levels price took (Nexus: traded beyond), near the trade
         # (a session of the last 30 hours: an older one's level is not on the trader's chart any more)
+        # D131: each at the minute price went beyond it (_taken_minute)
         took = sorted(
             (
-                x
+                dict(x, _took=_taken_minute(m1, x, step))
                 for x in events(tf, "session", ("taken",))
                 if by(x.get("price"))
                 and (x.get("sessionStart") or at) >= at - 30 * HOUR
             ),
-            key=lambda x: x["drawnAt"],
+            key=lambda x: x["_took"],
         )
         for x in [
-            x for x in took if x["knownAt"] <= at and x["drawnAt"] >= at - 12 * HOUR
+            x for x in took if x["_took"] + MIN <= at and x["_took"] >= at - 12 * HOUR
         ][-2:]:
+            t = x["_took"]
             add(
-                x["knownAt"],
+                min(t + MIN, x["knownAt"]),
                 "before",
                 "level",
                 f"Price took the {SESSION_SAY.get(x.get('key'), x.get('key'))} {x.get('side')}",
-                shown=x["drawnAt"],
+                shown=t,
             )
         # the EMA channel's last turn and the RSI's last extreme, on the trade's timeframe
         ser = [
@@ -1580,19 +1609,16 @@ def moments(trade, chart, m1, by_tf=None, market=None):
         said = set()
         for x in took:
             name = f"{SESSION_SAY.get(x.get('key'), x.get('key'))} {x.get('side')}"
-            if (
-                x["drawnAt"] < opened - opened % step
-                or x["drawnAt"] > ended + HOUR
-                or name in said
-            ):
+            t = x["_took"]
+            if t < opened - opened % step or t > ended + HOUR or name in said:
                 continue
             said.add(name)
             add(
-                x["knownAt"],
-                "during" if x["drawnAt"] <= ended else "after",
+                min(t + MIN, x["knownAt"]),
+                "during" if t <= ended else "after",
                 "level",
                 f"Price took the {name}",
-                shown=x["drawnAt"],
+                shown=t,
             )
     # volume: a candle of the trade's timeframe with at least twice the volume of the 20 before it (the three largest)
     spikes = []

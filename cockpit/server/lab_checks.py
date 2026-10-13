@@ -5,6 +5,7 @@ False: against it, None: not read) and the fact. Which checks a setup must pass 
 checklist(trade, chart, m1, by_tf=None, market=None) has the signature of lab_eyes.moments, so the server reads it the same way
 (server.trade_surroundings). market: {tf: {"events", "series"}, "state": {"rows": [{tf, swing, internal, ema}]}} (D82)."""
 
+import math
 import lab_eyes as E
 
 MIN, HOUR = E.MIN, E.HOUR
@@ -124,6 +125,11 @@ def _sweep(trade, m1, lines, step):
         p = lv["price"]
         if not risk or abs(p - e) > 3 * risk:
             continue
+        # D131: a sell sweeps a high, a buy a low (the stops sit above highs and under lows); a level with only the other
+        # side's names is one price already took, a retest of it is no sweep. A zone's edge or a line has no side.
+        kinds = {k for n in lv["names"] if (k := E.level_side(n))}
+        if kinds == {"low" if side == -1 else "high"}:
+            continue
         if (
             E.session_only(lv)
             and lv.get("takenAt") is not None
@@ -190,6 +196,22 @@ def _at_level(lines, p, risk):
         if risk and abs(lv["price"] - p) <= 0.1 * risk + 1e-9 * abs(p)
     ]
     return min(near, key=lambda lv: abs(lv["price"] - p), default=None)
+
+
+def _dist(d, price):
+    """A distance as the page says it (D131): the decimals of the price it is measured from (said with :g), and two significant
+    digits at least (0.0061 by a SOL price of 121.35, 0.00012 by ALGO's 0.12352, 193.5 by BTC's 82920.1)."""
+    d = abs(d)
+    if not d:
+        return "0"
+    s = f"{price:g}"
+    own = len(s.split(".")[1]) if "." in s and "e" not in s else 0
+    two = max(0, 1 - math.floor(math.log10(d)))
+    return (
+        f"{round(d, max(own, two)):g}"
+        if max(own, two) < 7
+        else f"{round(d, max(own, two)):.{max(own, two)}f}".rstrip("0")
+    )
 
 
 def _ord(n):
@@ -389,10 +411,21 @@ def checklist(trade, chart, m1, by_tf=None, market=None, others=None):
                     ),
                     sw["extAt"],
                 )
+                # D131: price may have been inside the zone before the sweep began (BTC 30 Sep: from 08:13, the sweep at
+                # 08:49): the stay is said from its first minute, every minute from it to the extreme inside the zone
+                stay = sw["extAt"]
+                for r in reversed(
+                    [r for r in m1 if at - 3 * HOUR <= r[0] < sw["extAt"]]
+                ):
+                    if r[3] > hi or r[2] < lo:
+                        break
+                    stay = r[0]
                 tf_ = (z.get("name") or "").replace("S/R", "").strip(" ()")
                 said_z = f"the {E.TF_SAY.get({v: k for k, v in E.SNAP_TF.items()}.get(tf_, tf_), tf_)} S/R zone ({lo:g} to {hi:g})"
                 zones_in.append(
-                    f"the sweep's {hl} ({sw['ext']:g}) reached into {said_z} at {_clock(into, at)}"
+                    f"price was inside {said_z} from {_clock(stay, at)}, the sweep's {hl} ({sw['ext']:g}) at {_clock(sw['extAt'], at)} inside it"
+                    if stay < sw["moves"][0]
+                    else f"the sweep's {hl} ({sw['ext']:g}) reached into {said_z} at {_clock(into, at)}"
                     if into == sw["extAt"]
                     else f"the sweep reached into {said_z} at {_clock(into, at)}, its {hl} ({sw['ext']:g}) at {_clock(sw['extAt'], at)} inside it"
                 )
@@ -552,7 +585,7 @@ def checklist(trade, chart, m1, by_tf=None, market=None, others=None):
 
     # 9 the stop: beyond the sweep's extreme
     if sw:
-        d = round(abs(s - sw["ext"]), 4)
+        d = _dist(s - sw["ext"], sw["ext"])
         hl = "high" if side == -1 else "low"
         beyond = (s - sw["ext"]) * -side > 0
         # D127: the level the stop sits by (the PD level stop: "the PDH became a high confluence level for my stop loss")
@@ -571,9 +604,9 @@ def checklist(trade, chart, m1, by_tf=None, market=None, others=None):
         put(
             "stop",
             beyond,
-            f"{d:g} beyond the sweep's {hl} ({sw['ext']:g}){by_said}"
+            f"{d} beyond the sweep's {hl} ({sw['ext']:g}){by_said}"
             if beyond
-            else (f"{d:g} inside" if d else "At")
+            else (f"{d} inside" if d != "0" else "At")
             + f" the sweep's {hl} ({sw['ext']:g}): a wick back to it takes the stop",
         )
     else:

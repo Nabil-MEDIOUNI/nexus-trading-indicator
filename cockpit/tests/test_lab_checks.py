@@ -460,6 +460,25 @@ class Checklist(unittest.TestCase):
         self.assertFalse(
             self.checks(market=alone)["level"]["ok"]
         )  # without it, as before
+        # D131, BTC 30 Sep: price was inside the zone from 08:13 and the sweep came at 08:49 and 09:00 inside it; "the sweep
+        # reached into the zone at 08:49" was the start of the sweep, not of the stay. The stay is said from its first minute.
+        wide = {"srChannels": [{"name": "S/R (1H)", "top": 121.4, "bottom": 121.2}]}
+        rows = self.rows
+        for k in range(6):  # 08:58 to 09:03 inside the zone, under the Asia high
+            rows = with_bar(
+                rows, self.at - 37 * MIN + k * MIN, 121.15, 121.21, 121.15, 121.2
+            )
+        self.assertTrue(
+            self.checks(rows=rows, chart=wide)["level"]["fact"].endswith(
+                "price was inside the 1H S/R zone (121.2 to 121.4) from 08:58, the sweep's high (121.35) at 09:05 inside it"
+            ),
+            self.checks(rows=rows, chart=wide)["level"]["fact"],
+        )
+        # a minute out of it breaks the stay: from 09:01
+        rows = with_bar(rows, self.at - 35 * MIN, 121.1, 121.15, 121.1, 121.1)
+        self.assertIn(
+            "from 09:01,", self.checks(rows=rows, chart=wide)["level"]["fact"]
+        )
         # a zone the sweep went through, its extreme beyond it, is not said
         through = {
             "srChannels": [{"name": "S/R (1H)", "top": 121.33, "bottom": 121.28}]
@@ -503,6 +522,13 @@ class Checklist(unittest.TestCase):
             "5m change of character down, closed at 09:35, at the entry",
         )
         self.assertEqual(c["stop"]["fact"], "0.0061 beyond the sweep's high (121.35)")
+        # D131, the stress of 2026-10-13: four decimals for every coin said 0.0001 for ALGO's 0.000119 and 193.458 for BTC.
+        # A distance has the decimals of its price, and two significant digits at least.
+        self.assertEqual(C._dist(0.00011945378, 0.12352), "0.00012")
+        self.assertEqual(C._dist(0.0004915179, 0.0924672), "0.0004915")
+        self.assertEqual(C._dist(193.458, 82920.1), "193.5")
+        self.assertEqual(C._dist(0.006083, 121.35), "0.0061")
+        self.assertEqual(C._dist(2.0, 121.35), "2")
 
     def test_a_sweep_closed_back_late_is_no_sweep_and_a_late_trigger_is_chasing(self):
         # D89 (the stress test, 2026-10-08): "took the New York lunch low at 05:46, and the 15m candle of 07:30 closed back above
@@ -685,6 +711,29 @@ class Checklist(unittest.TestCase):
             c["direction"]["fact"],
             "Daily down, 4H down, 1H up: 2 of 3 with the sell (the chart's table)",
         )
+
+    def test_a_sweep_takes_a_level_of_its_own_side_never_one_price_already_took(self):
+        # D131, the BTC buy of 30 Sep (the trader's flag): the Sweep check named the equal highs, 280 above the entry, as the
+        # buy's sweep. Price had taken them at 07:31 and came down onto them at 07:48: a retest of highs already taken, never
+        # the liquidity a buy sweeps (the stops of sellers sit above highs, of buyers under lows). Here the mirror: a sell,
+        # equal lows at 121.32 above it that price is already over, and a wick up through them that closes back under.
+        rows = flat(utc(2026, 10, 4, 15), self.at + 200 * MIN, 121.0)
+        rows = with_bar(rows, self.at - 30 * MIN, 121.2, 121.35, 121.2, 121.3)  # 09:05
+        rows = with_bar(rows, self.at + MIN, 121.2, 121.21, 121.19, 121.2)  # the fill
+        market = dict(self.market)
+        market.pop("1d")
+        eql = {"equalHighsLows": [{"label": "EQL", "price": 121.32}]}
+        c = self.checks(rows=rows, market=market, chart=eql)
+        self.assertFalse(c["sweep"]["ok"], c["sweep"]["fact"])
+        # its own side, equal highs at the same price, is the sweep
+        eqh = {"equalHighsLows": [{"label": "EQH", "price": 121.32}]}
+        c = self.checks(rows=rows, market=market, chart=eqh)
+        self.assertTrue(c["sweep"]["ok"], c["sweep"]["fact"])
+        self.assertIn("equal highs", c["sweep"]["fact"])
+        # a level with no side (an S/R zone's edge) is swept from either side
+        sr = {"srChannels": [{"name": "S/R (15min)", "top": 121.32, "bottom": 121.25}]}
+        c = self.checks(rows=rows, market=market, chart=sr)
+        self.assertTrue(c["sweep"]["ok"], c["sweep"]["fact"])
 
     def test_a_buy_reads_the_other_way(self):
         # the same morning mirrored: Asia low 120.73 taken at 09:05, the 5m changes character up

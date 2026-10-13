@@ -864,6 +864,105 @@ class Fifteen(Accuracy):
             ],
         )
 
+    def test_a_level_taken_is_said_at_the_minute_price_went_beyond_it(self):
+        # D131, the trader on the BTC buy of 30 Sep: "it says that touch happened at 08:10 ... if you check with 1min, is that
+        # accurate?" The Asia low was first traded under at 08:14, inside the 5m candle of 08:10: the line said 08:10.
+        at = self.at
+        rows = with_bar(
+            self.rows, at - 27 * MIN, 121.0, 121.30, 121.0, 121.1
+        )  # 09:08, over the Asia high
+        taken = {
+            "concept": "session",
+            "kind": "taken",
+            "drawnAt": at - 30 * MIN,  # the 5m candle of 09:05
+            "knownAt": at - 25 * MIN,
+            "key": "Asia",
+            "side": "high",
+            "price": 121.27,
+        }
+        got = [
+            (m["clock"], m["t"])
+            for m in self.line(
+                rows=[r[:5] + [100] for r in rows],
+                market={"5m": {"events": [taken], "series": []}},
+            )
+            if m["text"] == "Price took the Asia high"
+        ]
+        self.assertEqual(
+            got, [("09:08", at - 26 * MIN)]
+        )  # known at that minute's close
+        # the stress of 2026-10-13 (SOL 23 Sep): Nexus ends a session's line only outside a session of its name, so the map
+        # said yesterday's Asia high was taken at 06:20 though today's Asia had traded over it at 05:40. The line says when
+        # price went beyond it: the first minute from the session's end (06:00 here, the Asia of 4 Oct).
+        early = with_bar(rows, at - 65 * MIN, 121.0, 121.31, 121.0, 121.1)  # 08:30
+        got = [
+            m["clock"]
+            for m in self.line(
+                rows=[r[:5] + [100] for r in early],
+                market={
+                    "5m": {
+                        "events": [dict(taken, sessionStart=utc(2026, 10, 4, 0))],
+                        "series": [],
+                    }
+                },
+            )
+            if m["text"] == "Price took the Asia high"
+        ]
+        self.assertEqual(got, ["08:30"])
+        # after the trade the same (the target at 10:38)
+        rows = with_bar(self.rows, at + 93 * MIN, 121.0, 121.30, 121.0, 121.1)  # 11:08
+        taken = dict(taken, drawnAt=at + 90 * MIN, knownAt=at + 95 * MIN)
+        got = [
+            (m["clock"], m["part"])
+            for m in self.line(
+                rows=[r[:5] + [100] for r in rows],
+                market={"5m": {"events": [taken], "series": []}},
+            )
+            if m["text"] == "Price took the Asia high"
+        ]
+        self.assertEqual(got, [("11:08", "after")])
+
+    def test_a_wick_below_is_timed_by_its_low_though_it_closed_back_above(self):
+        # D131, the stress of 2026-10-13 (ATOM): "Price wicked below yesterday's Asia high and closed back above (a sweep),
+        # the high at 01:43": the words "closed back above" made it the candle's high
+        t = self.at - 30 * MIN
+        rows = [
+            [
+                t + k * MIN,
+                121.0,
+                121.2 if k == 2 else 121.05,
+                120.8 if k == 9 else 120.95,
+                121.0,
+            ]
+            for k in range(15)
+        ]
+        self.assertEqual(
+            E._wick_minute(
+                rows,
+                t,
+                15 * MIN,
+                "wicked below it by 0.2 and closed back above (a sweep)",
+            ),
+            ", the low at 09:14",
+        )
+        self.assertEqual(
+            E._wick_minute(
+                rows,
+                t,
+                15 * MIN,
+                "wicked above it by 0.2 and closed back below (a sweep)",
+            ),
+            ", the high at 09:07",
+        )
+        self.assertEqual(
+            E._wick_minute(rows, t, 15 * MIN, "touched it to the tick and turned up"),
+            ", the low at 09:14",
+        )
+        self.assertEqual(
+            E._wick_minute(rows, t, 15 * MIN, "touched it to the tick and turned down"),
+            ", the high at 09:07",
+        )
+
     def test_only_levels_by_the_trade_are_said_and_reached_means_on_the_way_to_the_target(
         self,
     ):
