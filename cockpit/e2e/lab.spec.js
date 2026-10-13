@@ -199,6 +199,98 @@ test.describe("the Lab", () => {
     expect(h1.fits).toBe(true);
   });
 
+  test("a new trade's coin is the chart's coin: candles that do not come never leave the last trade's chart under its name", async ({ page, app }) => {
+    // the trader, 2026-10-13: "when i'm trying to create a new trade, i set the coin and then open it, the coin isn't reflecting
+    // on the chart, i asked for ETH but i'm getting JTO" (the candles failed to load and the last chart stayed, named ETHUSD)
+    seed(app, 1);
+    await openLab(page, "/" + encodeURIComponent(idOf(1))); // an ALGO trade on the chart first
+    await expect.poll(() => page.evaluate(() => ChartView.chart.onChart.coin)).toBe("ALGO");
+    // ETH's candles do not come (here the test server has none: the same as the trader's server not answering)
+    await page.getByRole("button", { name: "New trade" }).click();
+    await page.locator('[data-pick-coin="ETH"]').click();
+    await page.locator('[data-pick-tf="5m"]').click();
+    await page.locator('[data-pick-at]').first().click();
+    await page.getByRole("button", { name: "Open the chart" }).click();
+    await expect(page.locator("#cvStatus")).toContainText("Did not load", { timeout: 10000 });
+    await expect(page.locator("#cvStatus")).toHaveAttribute("title", /^ETH 5m: /);
+    await expect(page.locator("#cvStatus")).toHaveClass(/err/);
+    expect(await page.evaluate(() => ({ bars: ChartView.chart.bars.length, coin: ChartView.chart.onChart.coin }))).toEqual({ bars: 0, coin: "ETH" }); // nothing of ALGO left
+    await expect(page.locator(".cv-legend")).not.toContainText("ALGO");
+    await expect(page.getByRole("button", { name: "Draw a long" })).toBeDisabled(); // no position on another coin's prices
+    await expect(page.getByRole("button", { name: "Draw a short" })).toBeDisabled();
+    // candles that fail once and then come: one click loads them, and the position can be drawn
+    await page.getByRole("button", { name: "Cancel" }).click();
+    await page.route(/\/api\/candles\?coin=ALGO&tf=5m/, (r) => r.abort());
+    await page.getByRole("button", { name: "New trade" }).click();
+    await page.locator('[data-pick-coin="ALGO"]').click();
+    await page.locator('[data-pick-tf="5m"]').click();
+    const local = await page.evaluate((t) => new Intl.DateTimeFormat("sv-SE", { timeZone: "Europe/Berlin", year: "numeric", month: "2-digit", day: "2-digit", hour: "2-digit", minute: "2-digit" }).format(new Date(t)).replace(" ", "T"), AT - 8 * 3600000);
+    await page.locator("#labNewAt").fill(local);
+    await page.getByRole("button", { name: "Open the chart" }).click();
+    await expect(page.locator("#cvStatus")).toContainText("Did not load", { timeout: 10000 });
+    await expect(page.locator("#cvStatus")).toHaveAttribute("title", /^ALGO 5m: /);
+    await expect(page.getByRole("button", { name: "Draw a long" })).toBeDisabled();
+    await page.unroute(/\/api\/candles\?coin=ALGO&tf=5m/);
+    await page.getByRole("button", { name: "Try again" }).click();
+    await expect.poll(() => page.evaluate(() => ({ bars: ChartView.chart.bars.length > 0, coin: ChartView.chart.onChart.coin, tf: ChartView.chart.onChart.tf })), { timeout: 15000 }).toEqual({ bars: true, coin: "ALGO", tf: "5m" });
+    await expect(page.locator(".cv-legend")).toContainText("ALGO / U.S. Dollar · 5 ·");
+    await expect(page.locator("#cvStatus")).not.toHaveClass(/err/);
+    await expect(page.locator("#cvStatus")).not.toHaveClass(/err/);
+    await expect(page.getByRole("button", { name: "Draw a long" })).toBeEnabled();
+  });
+
+  test("a new trade under stress: a coin changed before opening, a second trade before the first loads, a timeframe switch, no candles, the address alone", async ({ page, app }) => {
+    seed(app, 1);
+    const at = (t) => page.evaluate((t) => new Intl.DateTimeFormat("sv-SE", { timeZone: "Europe/Berlin", year: "numeric", month: "2-digit", day: "2-digit", hour: "2-digit", minute: "2-digit" }).format(new Date(t)).replace(" ", "T"), t);
+    const chartIs = () => page.evaluate(() => ({ coin: ChartView.chart.onChart.coin, tf: ChartView.chart.onChart.tf, bars: ChartView.chart.bars.length > 0 }));
+    const open = async (coin, tf, moment) => {
+      await page.getByRole("button", { name: "New trade" }).click();
+      await page.locator(`[data-pick-coin="${coin}"]`).click();
+      await page.locator(`[data-pick-tf="${tf}"]`).click();
+      await page.locator("#labNewAt").fill(await at(moment));
+      await page.getByRole("button", { name: "Open the chart" }).click();
+    };
+    await openLab(page, "/" + encodeURIComponent(idOf(1)));
+    // a coin changed in the picker before opening: the last pick is the chart's
+    await page.getByRole("button", { name: "New trade" }).click();
+    await page.locator('[data-pick-coin="ETH"]').click();
+    await page.locator('[data-pick-coin="ALGO"]').click();
+    await expect(page.locator('[data-pick-coin="ALGO"]')).toHaveAttribute("aria-pressed", "true");
+    await expect(page.locator('[data-pick-coin="ETH"]')).toHaveAttribute("aria-pressed", "false");
+    await page.locator('[data-pick-tf="5m"]').click();
+    await page.locator("#labNewAt").fill(await at(AT - 8 * 3600000));
+    await page.getByRole("button", { name: "Open the chart" }).click();
+    await expect.poll(chartIs, { timeout: 15000 }).toEqual({ coin: "ALGO", tf: "5m", bars: true });
+    await expect(page.locator("#labDetail .lab-sub")).toContainText("ALGO, 5m");
+    // a second new trade before the first one's candles are in: only the last one is on the chart
+    await page.getByRole("button", { name: "Cancel" }).click();
+    await open("ETH", "15m", AT - 8 * 3600000);
+    await page.getByRole("button", { name: "Cancel" }).click();
+    await open("ALGO", "15m", AT - 6 * 3600000);
+    await expect.poll(chartIs, { timeout: 15000 }).toEqual({ coin: "ALGO", tf: "15m", bars: true });
+    await expect(page.locator("#cvStatus")).not.toHaveClass(/err/);
+    await expect(page.locator("#labDetail .lab-sub")).toContainText("ALGO, 15m");
+    // a timeframe switched while placing it: the position is still drawn on the coin's candles, and the trade is the coin's
+    await page.locator('.chart-bar .tf[data-tf="5m"]:visible').click();
+    await expect.poll(chartIs, { timeout: 15000 }).toEqual({ coin: "ALGO", tf: "5m", bars: true });
+    await expect(page.getByRole("button", { name: "Draw a long" })).toBeEnabled();
+    await page.getByRole("button", { name: "Draw a long" }).click();
+    const p = await page.evaluate(() => { const c = ChartView.chart, b = c.bars[c.bars.length - 3], r = document.getElementById("cvChart").getBoundingClientRect(); return { x: r.left + c.xOf(b.time), y: r.top + c.series.priceToCoordinate(b.close) }; });
+    await page.mouse.click(p.x, p.y);
+    await expect(page).toHaveURL(/\/review\/mine/, { timeout: 10000 });
+    const mine = (await trades(page)).find((t) => t.source === "mine");
+    expect(mine.coin).toBe("ALGO");
+    const bar = await page.evaluate(() => ChartView.chart.bars.length);
+    expect(bar).toBeGreaterThan(0);
+    // a moment with no candles: said, and nothing to draw on
+    await open("ALGO", "5m", Date.UTC(2012, 0, 2, 9, 0));
+    await expect(page.locator("#cvStatus")).toContainText(/No 5m candles for ALGO|Did not load/, { timeout: 15000 });
+    await expect(page.getByRole("button", { name: "Draw a long" })).toBeDisabled();
+    // the address alone opens the picker, not a chart of nothing
+    await page.goto("/review/new?asof=" + ASOF);
+    await expect(page.locator('[data-pick-coin="ALGO"]')).toBeVisible({ timeout: 15000 });
+  });
+
   test("a new trade: pick the moment, draw a long, the panel fills; moving it updates it; deleting asks, Keep it keeps it, Delete bins it, Restore brings it back", async ({ page, app }) => {
     seed(app, 1);
     await openLab(page);

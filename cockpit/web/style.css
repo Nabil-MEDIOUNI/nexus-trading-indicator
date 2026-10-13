@@ -2381,3 +2381,6 @@ html[data-tab="chart"] .wl-head { height: 52px; } /* its line meets the strip's 
 .lab-fill-steps li.now { border-color: var(--accent); color: var(--accent); font-weight: 600; }
 .lab-fill-steps li.done { color: var(--pos); }
 .lab-held { opacity: 0.55; pointer-events: none; user-select: none; }
+
+/* D120: Try again in the chart's status line: a word in the line, clear of the buttons beside it */
+.cv-status .cv-retry { min-height: 0; height: auto; padding: 0; margin: 0 10px 0 4px; border: 0; background: none; color: var(--accent); font: inherit; line-height: inherit; text-decoration: underline; cursor: pointer; vertical-align: baseline; }

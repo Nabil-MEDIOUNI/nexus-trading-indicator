@@ -370,7 +370,13 @@
         if (quick) loadContext(); // the forming higher-timeframe candles (the live leg), a moment later
         // the full answer (Kraken asked for what the stored history has not reached yet) merges in quietly
         if (quick) fetchCandles(coin, tf, from, to, false).then(({ bars: full }) => { if (seq === state.seq && !rp.on && full.length) mergeBars(full); }, () => {});
-      } catch (err) { if (seq === state.seq) status({ loading: false, error: true, text: err.message }); }
+      } catch (err) {
+        if (seq !== state.seq) return;
+        // D120: the last coin's candles never stay under the new name (2026-10-13: ETHUSD on the button, JTO's candles drawn); the
+        // chart is empty, says which candles did not come, and offers to try again
+        freeze(); clearSeries(); setBars([], false); state.ctx = {}; state.onChart = { coin, tf }; render(); uncover(); if (opts.onRender) opts.onRender(); // the legend names what is there: nothing
+        status({ loading: false, error: true, text: "Did not load.", title: `${coin} ${tf}: ${err.message}`, retry: () => self.load(coin, tf, o) }); // short: the coin stands on the button beside it, the bar is full at 1024px
+      }
     };
     // a picture of the chart laid over it until the next frames are drawn on the new data
     // The chart changes hands (the Chart tab's chart and a review's are one chart, chart-view.js): from the moment the new

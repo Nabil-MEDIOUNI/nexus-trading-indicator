@@ -20,12 +20,14 @@ const ChartView = (function () {
 
   function status(s) {
     const el = $("cvStatus");
-    if (s.text !== undefined) { el.textContent = s.text; el.classList.toggle("err", !!s.error); }
+    if (s.text !== undefined) { el.textContent = s.text; el.classList.toggle("err", !!s.error); el.title = s.title || ""; }
+    if (s.error) $("cvUpstream").hidden = true; // D120: the chart says what did not load: the Kraken note would only repeat it
+    if (s.retry) { const b = document.createElement("button"); b.type = "button"; b.className = "lab-link cv-retry"; b.textContent = "Try again"; b.addEventListener("click", () => { b.remove(); s.retry(); }); el.append(" ", b); } // D120
   }
   // Kraken unreachable: the newest candles may be missing; said in the header until a full answer comes (candle-client.js)
   window.addEventListener("nexus:upstream", (e) => {
     const el = $("cvUpstream");
-    if (e.detail) { el.textContent = "Kraken could not be reached: the newest candles may be missing. Retrying."; el.title = e.detail.message; el.hidden = false; }
+    if (e.detail) { el.textContent = "Kraken could not be reached: the newest candles may be missing. Retrying."; el.title = e.detail.message; el.hidden = $("cvStatus").classList.contains("err"); }
     else el.hidden = true;
   });
   function ensure() {

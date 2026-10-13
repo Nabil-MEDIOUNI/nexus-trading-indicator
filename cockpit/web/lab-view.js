@@ -225,6 +225,8 @@ const LabView = (function () {
     out.push(["A day ago", now - 86400000]);
     return out;
   }
+  // D120: a new trade's position is drawn on its own coin's candles only, never on the chart that was there before
+  const draftOnChart = () => { const c = typeof ChartView !== "undefined" && ChartView.chart; /* a const of the page, never a window property */ return !!(draft && c && c.state && ChartView.lab && ChartView.lab.t && ChartView.lab.t.id === "new" && String(c.state.ready || "").startsWith(`${draft.coin}|`) && c.bars.length && c.onChart && c.onChart.coin === draft.coin); }; // the coin, on any timeframe the trader switched to
   function pickHtml() {
     const p = picking;
     return `<div class="lab-new">
@@ -692,7 +694,7 @@ const LabView = (function () {
       el.innerHTML = `<div class="lab-new"><h3 class="lab-h">Draw your position</h3>
         <p class="lab-sub">${esc(draft.coin)}, ${esc(draft.tf)}, from ${esc(berlin.format(new Date(draft.entryTime)))} Berlin</p>
         <p class="lab-note">Step the replay forward to where you would enter, then draw. The position becomes your trade, with its own review.</p>
-        <div class="lab-btns"><button type="button" class="btn" data-tool="long">Draw a long</button><button type="button" class="btn" data-tool="short">Draw a short</button><button type="button" class="btn ghost" id="labNewCancel">Cancel</button></div></div>`;
+        <div class="lab-btns"><button type="button" class="btn" data-tool="long"${draftOnChart() ? "" : " disabled"}>Draw a long</button><button type="button" class="btn" data-tool="short"${draftOnChart() ? "" : " disabled"}>Draw a short</button><button type="button" class="btn ghost" id="labNewCancel">Cancel</button></div>${draftOnChart() ? "" : '<p class="k">The chart is loading the candles of this coin. The position is drawn on them only.</p>'}</div>`;
       paintBar(); return;
     }
     if (!t) { el.innerHTML = '<p class="lab-empty">Pick a trade on the left, or start a new one.</p>'; paintBar(); return; }
@@ -789,7 +791,9 @@ const LabView = (function () {
   }
 
   // ---- saving: every change at once (the store logs each one)
-  function replace(t) { const i = trades.findIndex((x) => x.id === t.id); if (i >= 0) trades[i] = t; else trades.push(t); }
+  // the trade as the server answered it; an answer older than the one already here never replaces it (2026-10-13: a grade's
+  // answer that came back after the name's took the name off the page, the server had both)
+  function replace(t) { const i = trades.findIndex((x) => x.id === t.id); if (i >= 0) { const old = trades[i]; if (Number.isFinite(old.updatedAt) && Number.isFinite(t.updatedAt) && t.updatedAt < old.updatedAt) return; trades[i] = t; } else trades.push(t); }
   async function change(changes, quiet) {
     const t = current(); if (!t) return null;
     try {
@@ -807,6 +811,7 @@ const LabView = (function () {
   const handlers = {
     // the chart at the entry, stored once with the trade: what Claude reads (the replay is at the entry when the trade opens)
     ready() {
+      if (draft && !current()) { paintDetail(); return; } // the new trade's candles are in: the position can be drawn (D120)
       const t = current(); if (!t || t.entryChart || t.deletedAt || !isReady(t)) return; // a new trade: its snapshot is taken at Go (D87)
       const snap = ChartView.context(); if (snap) change({ entryChart: snap }, true).then((x) => { if (x) readSoon(x, 0); });
     },
