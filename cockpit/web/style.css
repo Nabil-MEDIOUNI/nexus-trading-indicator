@@ -1421,6 +1421,7 @@ html.lab-on .foot { display: none; }
 .lab .k { color: var(--ink3); font-size: var(--text-xs); }
 .lab-how { margin: 6px 0 0; line-height: 1.4; }
 .lab-sec { margin-top: 16px; padding-top: 12px; border-top: 1px solid var(--line); }
+.lab-nums + .lab-sec, .lab-nums + .lab-outcome + .lab-sec { border-top: 0; } /* the numbers end with their own line (a Found setup, D134): never two lines a few pixels apart */
 .lab-sec h4 { margin: 0 0 8px; font-size: var(--text-sm); font-weight: 600; }
 .lab-btns { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; padding-bottom: 16px; }
 .lab-chips { display: flex; flex-wrap: wrap; gap: 6px; }

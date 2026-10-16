@@ -1467,6 +1467,42 @@ def _finding(x):
         "target": x["target"],
         "facts": facts,
         "study": _text(x.get("study") or "", 400),
+        # the second look (tools/vet_findings.py): the system's checklist at the order, and Claude's view of it as the trader
+        "checks": [
+            {
+                "key": _text(c.get("key") or "", 20),
+                "title": _text(c.get("title") or "", 40),
+                "ok": c.get("ok") if c.get("ok") in (True, False, None) else None,
+                "fact": _text(c.get("fact") or "", 400),
+                "t": c.get("t") if _num(c.get("t")) else None,
+            }
+            for c in (x.get("checks") or [])[:14]
+            if isinstance(c, dict)
+        ],
+        "claude": (
+            {
+                "verdict": x["claude"].get("verdict")
+                if x["claude"].get("verdict") in ("TAKE", "SKIP")
+                else None,
+                "why": _text(x["claude"].get("why") or "", 400),
+                "against": _text(x["claude"].get("against") or "", 300),
+            }
+            if isinstance(x.get("claude"), dict)
+            else None
+        ),
+        # how it went (the trader, 2026-10-16: "the found trades should give the same indication if it's won or loss like the my
+        # trades list"): the exit, its R and its minute, as the Review's result of a trade
+        "result": (
+            {
+                "exit": x["result"]["exit"],
+                "R": float(x["result"]["R"]),
+                "at": x["result"].get("at") if _num(x["result"].get("at")) else None,
+            }
+            if isinstance(x.get("result"), dict)
+            and x["result"].get("exit") in ("target", "stop")
+            and _num(x["result"].get("R"))
+            else None
+        ),
         "status": "new",
     }
 

@@ -14,7 +14,10 @@ const FIX = JSON.parse(fs.readFileSync(path.join(__dirname, "fixtures", "killzon
 // the trader's positions (cockpit/data/lab/trades.json, 2026-10-16)
 const MINE = {
   "SOL 2026-10-04": { setup: "London Asia Sweep, 5m CHoCH 0.5", side: -1, entry: 121.111167, stop: 121.27608, target: 120.864131 },
-  "SOL 2026-10-05": { setup: "London Asia Sweep, 5m CHoCH 0.5 / PD level stop", side: -1, entry: 121.613058, stop: 122.262327, target: 120.641795 },
+  // the trader's rule of 2026-10-16 ("The London session is no longer valid if the Asia high or low is already touched right
+  // before the London session"): the Asia low of this day (120.28) was traded under from 06:00 to 07:35, before London; the
+  // trader's own A+ sell no longer counts, said to the trader
+  "SOL 2026-10-05": { setup: "London Asia Sweep, 5m CHoCH 0.5 / PD level stop", side: -1, entry: 121.613058, stop: 122.262327, target: 120.641795, notAnyMore: "the Asia low was touched before London" },
   "JTO 2026-10-10": { setup: "London Asia Sweep, 5m CHoCH 0.5 / PD level stop", side: -1, entry: 0.52981, stop: 0.537178, target: 0.518744 },
   "BTC 2026-09-30": { setup: "London Asia Sweep, 5m CHoCH / PD level stop, 1.5R entry, late CHoCH", side: 1, entry: 83111.597436, stop: 82726.642399, target: 83690.369608 },
   "BTC 2026-10-06": { setup: "London Asia Sweep, 5m CHoCH / PD level stop, 1.5R entry", side: 1, entry: 85261.471199, stop: 84955.733596, target: 85721.059636 },
@@ -22,10 +25,11 @@ const MINE = {
 
 for (const f of FIX) {
   const key = `${f.coin} ${f.day}`;
-  test(`the finder finds the trader's ${key} trade under its name and at its position`, () => {
+  test(`the finder finds the trader's ${key} trade under its name and at its position, or leaves it by the trader's rule`, () => {
     const m1 = f.m1;
     const c = { b5: bars(f.b5), b1h: bars(f.b1h), htf: { "4h": bars(f.h4), "1d": bars(f.d1), "1w": bars(f.w1) }, minutes: (a, z) => bars(m1.filter((r) => r[0] >= a && r[0] < z)) };
     const got = T.findIn(c, f.coin, f.from, f.to), mine = MINE[key];
+    if (mine.notAnyMore) { assert.ok(!got.some((x) => x.side === mine.side && x.kz === "London"), `${key}: ${mine.notAnyMore}`); return; }
     const one = got.find((x) => x.side === mine.side && x.setup === mine.setup);
     assert.ok(one, `${key}: found ${JSON.stringify(got.map((x) => x.setup))}`);
     // within 0.03 percent: "a few pips" (the trader placed JTO's target at 1.502R, the rule at 1.5R)
@@ -79,4 +83,22 @@ test("the sessions are on the New York clock and a level stands only while untak
     for (let i = i0; i < i1; i++) assert.ok(lv.side === "high" ? b5[i].high <= lv.price : b5[i].low >= lv.price, `${lv.kind} was taken at ${new Date(b5[i].time).toISOString()}`);
   }
   assert.ok(levels.some((lv) => lv.kind === "Asia high"));
+});
+
+test("London is no setup when Asia's high or low was touched before it, and only the first side London takes counts", () => {
+  // the trader, 2026-10-16: "if the low is swept and then it went right up, and then it touches the other level, then it creates a
+  // change of character. That's no longer valid" (JTO 10 Oct and BTC 30 Sep stay: nothing touched either level before London)
+  const f = FIX.find((x) => x.day === "2026-10-10"), b5 = bars(f.b5), boxes = K.sessionBoxes(b5), days = K.dayLevels(b5);
+  const ctx = K.context(b5, bars(f.b1h), { "4h": bars(f.h4), "1d": bars(f.d1), "1w": bars(f.w1) }, (a, z) => bars(f.m1.filter((r) => r[0] >= a && r[0] < z)));
+  const ldn = boxes.find((x) => x.key === "London" && x.start >= f.from), lv = K.kzLevels(ldn, boxes, days, b5).find((x) => x.kind === "Asia high");
+  const ev = K.touches(ldn, [lv], b5)[0];
+  assert.ok(K.london(ev, ctx, days), "the day as it was: the setup");
+  // the Asia low touched once before London: no London that day
+  const pre = b5.map((b) => ({ ...b })), k = K.at(pre, ldn.start) - 3;
+  pre[k].low = lv.box.low;
+  assert.strictEqual(K.london(ev, K.context(pre, bars(f.b1h), { "4h": bars(f.h4), "1d": bars(f.d1), "1w": bars(f.w1) }, ctx.minutes), K.dayLevels(pre)), null);
+  // the Asia low taken in London before the high: the high's change of character is no setup
+  const first = b5.map((b) => ({ ...b })), j = K.at(first, ldn.start) + 1;
+  first[j].low = lv.box.low;
+  if (j < ev.i) assert.strictEqual(K.london(ev, K.context(first, bars(f.b1h), { "4h": bars(f.h4), "1d": bars(f.d1), "1w": bars(f.w1) }, ctx.minutes), K.dayLevels(first)), null);
 });

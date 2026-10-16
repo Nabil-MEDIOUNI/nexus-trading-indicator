@@ -108,6 +108,40 @@ class Found(base.ServerCase):
             "new",
         )
 
+    def test_its_result_checklist_and_claudes_view_are_kept_as_the_finder_gave_them(
+        self,
+    ):
+        # the trader, 2026-10-16: "the found trades should give the same indication if it's won or loss like the my trades list"
+        one = dict(
+            ONE,
+            result={"exit": "target", "R": 1.5, "at": AT + 3600000},
+            checks=[
+                {
+                    "key": "sweep",
+                    "title": "Sweep",
+                    "ok": True,
+                    "fact": "Price took the Asia high",
+                    "t": AT,
+                }
+            ],
+            claude={
+                "verdict": "TAKE",
+                "why": "Clean as the trader's",
+                "against": "none",
+            },
+        )
+        self.post("/api/lab/findings/import", {"findings": [one]})
+        (f,) = self.listed()
+        self.assertEqual(f["result"], {"exit": "target", "R": 1.5, "at": AT + 3600000})
+        self.assertEqual(
+            (f["checks"][0]["key"], f["claude"]["verdict"]), ("sweep", "TAKE")
+        )
+        bad = dict(one, id="found|SOL|3|1", result={"exit": "maybe", "R": 2})
+        self.post("/api/lab/findings/import", {"findings": [bad]})
+        self.assertIsNone(
+            [x for x in self.listed() if x["id"] == bad["id"]][0]["result"]
+        )
+
     def test_a_bad_finding_is_refused(self):
         for bad in (
             dict(ONE, coin="XYZ"),

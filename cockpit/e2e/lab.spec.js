@@ -1751,7 +1751,7 @@ test.describe("the Lab", () => {
   test("Found: the system's setups in a list of their own, a position on the chart, taken it is your trade waiting for Go, set aside it keeps your reason", async ({ page, app }) => {
     // D134, the trader: "a new list of automated findings ... only draw the position and don't run or talk ... once I see the
     // trades and if I see one is valid I will click the go"
-    const at = AT - 8 * 3600000, mk = (k, side) => ({ id: `found|ALGO|${at + k * 900000}|${side}`, coin: "ALGO", tf: "15m", side, kz: "London", setup: k ? "London Asia Sweep, 5m CHoCH 0.5" : "London Asia Sweep, 5m CHoCH 0.5 / PD level stop", orderAt: at + k * 900000, touchAt: at + k * 900000 - 600000, entry: 0.0968, stop: side === 1 ? 0.0958 : 0.0978, target: side === 1 ? 0.0983 : 0.0953, facts: [{ t: at + k * 900000 - 600000, text: "Price touched the Asia high (0.0975)" }, { t: at + k * 900000, text: "5m change of character down closed, 2 candles from the touch" }], study: "Study of 4 years: the template alone lost 0.24R a trade." });
+    const at = AT - 8 * 3600000, mk = (k, side) => ({ id: `found|ALGO|${at + k * 900000}|${side}`, coin: "ALGO", tf: "15m", side, kz: "London", setup: k ? "London Asia Sweep, 5m CHoCH 0.5" : "London Asia Sweep, 5m CHoCH 0.5 / PD level stop", orderAt: at + k * 900000, touchAt: at + k * 900000 - 600000, entry: 0.0968, stop: side === 1 ? 0.0958 : 0.0978, target: side === 1 ? 0.0983 : 0.0953, facts: [{ t: at + k * 900000 - 600000, text: "Price touched the Asia high (0.0975)" }, { t: at + k * 900000, text: "5m change of character down closed, 2 candles from the touch" }], study: "Study of 4 years: the template alone lost 0.24R a trade.", result: k ? { exit: "stop", R: -1, at: at + k * 900000 + 3600000 } : { exit: "target", R: 1.5, at: at + 3600000 } });
     const own = { id: "mine|1|1", source: "mine", name: "", coin: "ALGO", tf: "15m", side: 1, entryTime: at, entry: 0.0968, stop: 0.0958, target: 0.0983, grade: null, tags: [], dialog: [], submitted: false, submittedAt: null, entryChart: null, drawings: [], rules: null, ready: false, createdAt: at, updatedAt: at, deletedAt: null };
     fs.mkdirSync(path.join(app.dir, "lab"), { recursive: true });
     fs.writeFileSync(path.join(app.dir, "lab", "trades.json"), JSON.stringify([own]));
@@ -1763,6 +1763,10 @@ test.describe("the Lab", () => {
     await expect(page.locator("#labStateRow")).toBeHidden();
     await expect(page.locator("#labItems button[data-found-id]")).toHaveCount(2);
     await expect(page.locator("#labCount")).toHaveText("2 of 2 found, 2 new");
+    // won or lost, as the trader's own list says it (the trader, 2026-10-16: "the found trades should give the same indication if
+    // it's won or loss like the my trades list")
+    await expect(page.locator("#labItems .res.win")).toHaveText(["+1.5R"]);
+    await expect(page.locator("#labItems .res.loss")).toHaveText(["-1.0R"]);
     // one look for every control (D129): the Found switch is the Review switch, the buttons are the page's buttons
     const look = (sel) => page.locator(sel).first().evaluate((el) => { const c = getComputedStyle(el); return [c.height, c.fontSize, c.borderRadius, c.fontWeight]; });
     expect(await look('#labFoundRow [data-found="new"]')).toEqual(await look('#labTab [data-source="found"]'));
@@ -1770,6 +1774,9 @@ test.describe("the Lab", () => {
     await page.locator("#labItems button[data-found-id]").first().click();
     await page.waitForFunction(() => ChartView.lab && String(ChartView.lab.t.id).startsWith("found|") && ChartView.chart.state.ready);
     await expect(page.locator("#labDetail")).toContainText("What the system saw");
+    await expect(page.locator("#labDetail .lab-outcome .lab-res")).toHaveText(/Stop hit, -1\.0R/);
+    // one line under the numbers, never a second one a few pixels below it ("there's an extra line above What the system saw")
+    expect(await page.locator("#labDetail .lab-outcome + .lab-sec").evaluate((el) => getComputedStyle(el).borderTopWidth)).toBe("0px");
     await expect(page.locator("#labDetail")).toContainText("Price touched the Asia high");
     await expect(page.locator("#labTalkOpen")).toHaveCount(0);
     await expect(page.locator("#labGo")).toHaveCount(0);

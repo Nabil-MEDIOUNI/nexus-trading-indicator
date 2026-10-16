@@ -199,6 +199,98 @@ def _sweep(trade, m1, lines, step):
         ]
         if held:
             best["held"] = min(held, key=lambda x: (x["key"][1], -x["reach"]))
+    brk = _break(trade, rows, lines, step, at)
+    if best is None or brk is None:
+        return best or brk
+    # D135: both a reversal and a continuation in the 3 hours: the stop says which the trade is, the one whose extreme it
+    # protects (between the entry and the stop), the nearer to the stop when it protects both; neither, the reversal
+    stop = trade["stop"]
+
+    def protects(x):
+        return (stop < x["ext"] < e) if side == 1 else (e < x["ext"] < stop)
+
+    both = [x for x in (best, brk) if protects(x)]
+    return min(both, key=lambda x: abs(stop - x["ext"])) if both else best
+
+
+def _break(trade, rows, lines, step, at):
+    """D135, the continuation (docs/trading-rules.md step 6, "closed beyond the old high or low: a continuation setup, trade in
+    the direction of the sweep"): in the 3 hours before the order, the best ranked named level a candle of the trade's
+    timeframe closed beyond in the trade's direction, from the other side, with no candle closing back before the order; its
+    extreme is the pullback's, the most against the trade after the break. None when no level was broken so."""
+    e, side = trade["entry"], trade["side"]
+    risk = abs(e - trade["stop"])
+    # the candles of the trade's timeframe in the window: [open time, high, low, close]
+    bars = []
+    for r in rows:
+        b = r[0] - r[0] % step
+        if bars and bars[-1][0] == b:
+            bars[-1][1], bars[-1][2], bars[-1][3] = (
+                max(bars[-1][1], r[2]),
+                min(bars[-1][2], r[3]),
+                r[4],
+            )
+        else:
+            bars.append([b, r[2], r[3], r[4]])
+    bars = [x for x in bars if x[0] + step <= at]  # closed by the order
+    best = None
+    for lv in lines:
+        p = lv["price"]
+        if not risk or abs(p - e) > 3 * risk:
+            continue
+        kinds = {k for n in lv["names"] if (k := E.level_side(n))}
+        if kinds == {"low" if side == 1 else "high"}:
+            continue  # a buy breaks a high (or a zone's edge), a sell a low
+        for k in range(1, len(bars)):
+            if lv.get("since") is not None and bars[k][0] < lv["since"]:
+                continue
+            was, now = bars[k - 1][3], bars[k][3]
+            if not ((was <= p < now) if side == 1 else (was >= p > now)):
+                continue
+            after = bars[k + 1 :]
+            if any((x[3] < p) if side == 1 else (x[3] > p) for x in after):
+                continue  # closed back: no continuation
+            mins = [r for r in rows if r[0] >= bars[k][0] + step and r[0] < at]
+            reach = next(
+                (
+                    r[0]
+                    for r in rows
+                    if bars[k][0] <= r[0] < bars[k][0] + step
+                    and ((r[2] > p) if side == 1 else (r[3] < p))
+                ),
+                bars[k][0],
+            )
+            ext = (
+                (
+                    min(mins, key=lambda r: r[3])
+                    if side == 1
+                    else max(mins, key=lambda r: r[2])
+                )
+                if mins
+                else None
+            )
+            if ext is None:
+                continue
+            rank = (
+                min(E._weight(n) for n in lv["names"])
+                if any(E._weight(n) is not None for n in lv["names"])
+                else 3
+            )
+            key = (rank, -reach)
+            if best is None or key < best["key"]:
+                best = {
+                    "key": key,
+                    "kind": "break",
+                    "level": lv,
+                    "reach": reach,
+                    "back": bars[k][0],
+                    "late": False,
+                    "candles": 0,
+                    "moves": [reach],
+                    "ext": ext[3] if side == 1 else ext[2],
+                    "extAt": ext[0],
+                }
+            break
     return best
 
 
@@ -395,10 +487,14 @@ def checklist(trade, chart, m1, by_tf=None, market=None, others=None):
             if len(sw["moves"]) > 1
             else ""
         )
+        brk = sw.get("kind") == "break"
         put(
             "sweep",
             not sw["late"],
-            f"Price {verb} at {_clock(sw['reach'], at)}{nth}, but the {say} closed back {back_word} it only with the candle of"
+            f"Price broke {named} at {_clock(sw['reach'], at)} and the {say} candle of {_clock(sw['back'], at)} closed beyond it: a"
+            f" continuation, the pullback's {'low' if side == 1 else 'high'} ({sw['ext']:g}) at {_clock(sw['extAt'], at)}"
+            if brk
+            else f"Price {verb} at {_clock(sw['reach'], at)}{nth}, but the {say} closed back {back_word} it only with the candle of"
             f" {_clock(sw['back'], at)}, {sw['candles']} candles later: price held beyond it first"
             if sw["late"]
             else (
@@ -454,7 +550,7 @@ def checklist(trade, chart, m1, by_tf=None, market=None, others=None):
         base = (
             f"{_cap(_named([names[0]]))} is also {' and '.join(_named([n]) for n in names[1:])}"
             if rest
-            else f"The swept level is {_named([names[0]])}"
+            else f"The {'broken' if sw.get('kind') == 'break' else 'swept'} level is {_named([names[0]])}"
             if behind
             else f"{_cap(_named([names[0]]))} has no other name"
         )
@@ -605,8 +701,9 @@ def checklist(trade, chart, m1, by_tf=None, market=None, others=None):
             + (f": against the {word}" if against else ""),
         )
 
-    # 9 the stop: beyond the sweep's extreme
+    # 9 the stop: beyond the sweep's extreme (D135: the pullback's in a continuation)
     if sw:
+        whose = "pullback's" if sw.get("kind") == "break" else "sweep's"
         d = _dist(s - sw["ext"], sw["ext"])
         hl = "high" if side == -1 else "low"
         beyond = (s - sw["ext"]) * -side > 0
@@ -626,10 +723,10 @@ def checklist(trade, chart, m1, by_tf=None, market=None, others=None):
         put(
             "stop",
             beyond,
-            f"{d} beyond the sweep's {hl} ({sw['ext']:g}){by_said}"
+            f"{d} beyond the {whose} {hl} ({sw['ext']:g}){by_said}"
             if beyond
             else (f"{d} inside" if d != "0" else "At")
-            + f" the sweep's {hl} ({sw['ext']:g}): a wick back to it takes the stop",
+            + f" the {whose} {hl} ({sw['ext']:g}): a wick back to it takes the stop",
         )
     else:
         put("stop", None, "Not read: no sweep")

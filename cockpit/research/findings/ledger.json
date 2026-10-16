@@ -1106,5 +1106,30 @@
       "C": []
     },
     "ranAt": "2026-10-16T12:33:46.759Z"
+  },
+  {
+    "study": "killzone-checklist-new-york",
+    "script": "cockpit/research/findings/2026-10-16-killzones/checklist.js",
+    "rulesHash": "f6c1932dc84aa4f8826d249a3469b06f84d10af2e6e256ef55d5e383f6fb8f02",
+    "registeredAt": "2026-10-16T13:26:43.147Z",
+    "source": "kraken",
+    "period": "2022-07-01..2026-07-01",
+    "results": {
+      "judged": [
+        "Q1 NYAM|reversal: too few",
+        "Q2 NYAM|reversal: hypothesis",
+        "Q3 NYAM|reversal: hypothesis",
+        "Q1 NYAM|continuation: too few",
+        "Q2 NYAM|continuation: hypothesis",
+        "Q3 NYAM|continuation: hypothesis",
+        "Q1 NYPM|reversal: too few",
+        "Q2 NYPM|reversal: hypothesis",
+        "Q3 NYPM|reversal: hypothesis",
+        "Q1 NYPM|continuation: not a candidate",
+        "Q2 NYPM|continuation: hypothesis",
+        "Q3 NYPM|continuation: hypothesis"
+      ]
+    },
+    "ranAt": "2026-10-16T13:28:18.633Z"
   }
 ]

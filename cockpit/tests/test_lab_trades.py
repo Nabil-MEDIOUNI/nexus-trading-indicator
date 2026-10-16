@@ -927,6 +927,36 @@ class Result(unittest.TestCase):
             lab_result.play(rows[:3], 1, m, 10.0, 9.5, 11.5)["exit"], "open"
         )
 
+    def test_a_minute_that_jumps_over_the_entry_opens_the_trade(self):
+        # D135, the second look at the Found list (2026-10-16): BNB 21 Apr, a sell at 632.848; the minute of 09:19 traded only at
+        # 632.96 (one price, the minute before closed under the entry): price crossed the entry between the two minutes, so the
+        # order filled, but the result opened only when a minute's range held the entry, hours later
+        import lab_result
+
+        m = 60000
+        rows = [
+            [0, 632.70, 632.80, 632.70, 632.80, 1],  # under the sell
+            [m, 632.96, 632.96, 632.96, 632.96, 1],  # over it, one price: crossed
+            [
+                2 * m,
+                632.0,
+                632.0,
+                631.0,
+                631.0,
+                1,
+            ],  # the target, the whole minute under the entry
+        ]
+        r = lab_result.play(rows, -1, 0, 632.848, 633.5, 631.87)
+        self.assertEqual((r["exit"], r["at"]), ("target", 2 * m))
+        # a minute that only starts beyond it, from the entry itself, has not crossed it (a buy at 36326, 36326.1 after)
+        same = [
+            [0, 36326, 36326, 36326, 36326, 1],
+            [m, 36326.1, 36327, 36326.1, 36327, 1],
+        ]
+        self.assertEqual(
+            lab_result.play(same, 1, m, 36326, 36300, 36400)["exit"], "not triggered"
+        )
+
     def test_a_rules_setup_is_in_at_its_entry_moment_a_drawn_position_waits_for_its_price(
         self,
     ):

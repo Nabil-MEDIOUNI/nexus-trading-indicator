@@ -30,16 +30,13 @@ function candlesOf(db, coin, from, to) {
   };
 }
 
-// the New York setups (D134): the trader's London template carried to New York, and the continuation where the killzone study
-// found New York PM keeps going after taking the New York AM high or low; each says what the study found (killzones.output.txt)
+// the New York setups (D134): the trader's killzone checklist (docs/trading-rules.md, "Step by step"; engine newYork): New York AM
+// on London's high or low, New York PM on New York AM's, with the Daily and 4H bias, reversal or continuation by the close
 const NY = [
-  { kz: "NYAM", level: "London", kind: "reversal", setup: "New York AM London Sweep, 5m CHoCH 0.5",
-    study: "Study of 4 years (2026-10-16): this template alone lost 0.27R a trade on 150 trades. New York AM takes the side against London's move first 62 percent of the time. Your review says what it lacks." },
-  { kz: "NYPM", level: "NYAM", kind: "reversal", setup: "New York PM AM Sweep, 5m CHoCH 0.5",
-    study: "Study of 4 years (2026-10-16): this template alone lost 0.11R a trade on 266 trades. Your review says what it lacks." },
-  { kz: "NYPM", level: "NYAM", kind: "continuation", setup: "New York PM AM Break, 5m BOS 0.5",
-    study: "Study of 4 years (2026-10-16): after New York PM takes the New York AM high or low, price kept going more often than chance (57 against 52 percent), yet this template alone lost 0.20R a trade on 796 trades. Your review says what it lacks." },
+  { kz: "NYAM", level: "London", name: { reversal: "New York AM London Sweep, reversal with the bias", continuation: "New York AM London Break, continuation with the bias" } },
+  { kz: "NYPM", level: "NYAM", name: { reversal: "New York PM AM Sweep, reversal with the bias", continuation: "New York PM AM Break, continuation with the bias" } },
 ];
+const NY_STUDY = "From your killzone checklist (trading rules, Step by step). The study of 4 years (2026-10-16) found no New York template that pays on its own: your review says what makes one worth taking.";
 const LONDON_STUDY = "Study of 4 years (2026-10-16): the 0.5 entry with the stop past the sweep alone lost 0.24R a trade on 438 trades. Your five London trades had more than the template: your review says what.";
 const fmt = (x) => +x.toPrecision(8);
 
@@ -59,16 +56,17 @@ function findIn(c, coin, from, to) {
     for (const rule of NY.filter((r) => r.kz === kz.key)) {
       const levels = K.kzLevels(kz, boxes, days, c.b5).filter((lv) => lv.key === rule.level && lv.today);
       for (const ev of K.touches(kz, levels, c.b5)) {
-        const p = K.template(ev, ctx, rule.kind);
+        const p = K.newYork(ev, ctx);
         if (!p) continue;
-        const lv = ev.level, said = `the ${K.NAME[lv.key]} ${lv.side} (${fmt(lv.price)})`, way = p.side === 1 ? "up" : "down";
+        const lv = ev.level, said = `the ${K.NAME[lv.key]} ${lv.side} (${fmt(lv.price)})`, way = p.side === 1 ? "up" : "down", rev = p.kind === "reversal";
         const facts = [
-          { t: ev.t, text: `Price ${rule.kind === "reversal" ? "took" : "broke"} ${said}` },
+          { t: ev.t, text: `Daily and 4H swing ${p.bias === 1 ? "up" : "down"}, the 5m swing with them` },
+          { t: ev.t, text: `Price took ${said}, the first side ${K.NAME[kz.key]} took, and the candle closed ${p.closedBeyond ? "beyond it: continuation" : "back inside: reversal"}${p.backed ? ", on the previous 4H level" : ""}` },
           { t: p.breakAt + 5 * MIN, text: `5m ${p.choch ? "change of character" : "break of structure"} ${way} closed` },
           { t: p.orderAt, text: `Entry just past the 0.5 (${fmt((p.ext + p.end) / 2)}) of the leg from ${fmt(p.ext)} to ${fmt(p.end)}` },
-          { t: p.orderAt, text: `Stop just past the ${rule.kind === "reversal" ? "sweep's" : "pullback's"} ${p.side === 1 ? "low" : "high"} (${fmt(p.ext)}), target 1.5R` },
+          { t: p.orderAt, text: `Stop just past the ${rev ? "sweep's" : "pullback's"} ${p.side === 1 ? "low" : "high"} (${fmt(p.ext)}), target 1.5R` },
         ];
-        out.push({ coin, tf: "5m", id: `found|${coin}|${p.orderAt}|${p.side}|${rule.kind}`, side: p.side, kz: kz.key, setup: rule.setup, orderAt: p.orderAt, touchAt: ev.t, entry: p.entry, stop: p.stop, target: p.target, facts, outcome: p.outcome, study: rule.study });
+        out.push({ coin, tf: "5m", id: `found|${coin}|${p.orderAt}|${p.side}|${p.kind}`, side: p.side, kz: kz.key, setup: rule.name[p.kind], orderAt: p.orderAt, touchAt: ev.t, entry: p.entry, stop: p.stop, target: p.target, facts, outcome: p.outcome, study: NY_STUDY });
       }
     }
   }
@@ -85,7 +83,8 @@ function pick(all, to, recent = 60) {
 }
 
 async function post(url, findings) {
-  const body = JSON.stringify({ findings: findings.map(({ outcome, ...f }) => f) }); // never an outcome to the page
+  // the result as the Review shows a trade's (the trader asked to see won or lost, 2026-10-16); the rest of the outcome stays here
+  const body = JSON.stringify({ findings: findings.map(({ outcome, ...f }) => Object.assign(f, outcome && outcome.exit ? { result: { exit: outcome.exit, R: outcome.R, at: outcome.exitAt } } : {})) });
   const r = await fetch(url.replace(/\/$/, "") + "/api/lab/findings/import", { method: "POST", headers: { "content-type": "application/json" }, body });
   if (!r.ok) throw new Error(`${r.status} ${await r.text()}`);
   return r.json();

@@ -127,7 +127,7 @@ const LabView = (function () {
     const list = filteredFound(), fresh = found.filter((f) => f.status === "new").length;
     $("labCount").textContent = `${list.length} of ${found.length} found, ${fresh} new`;
     $("labItems").innerHTML = list.map((f) => `<li><button type="button" data-found-id="${esc(f.id)}" aria-current="${f.id === curFound}">` +
-      `<span class="row1"><strong>${esc(f.coin)}</strong><span class="side ${f.side === 1 ? "buy" : "sell"}">${f.side === 1 ? "Buy" : "Sell"}</span><span class="tf">${esc(f.tf)}</span><span class="lab-src">${esc(KZ_NAMES[f.kz] || f.kz)}</span></span>` +
+      `<span class="row1"><strong>${esc(f.coin)}</strong><span class="side ${f.side === 1 ? "buy" : "sell"}">${f.side === 1 ? "Buy" : "Sell"}</span><span class="tf">${esc(f.tf)}</span><span class="lab-src">${esc(KZ_NAMES[f.kz] || f.kz)}</span>${f.result ? `<span class="res ${f.result.R > 0 ? "win" : "loss"}">${rText(f.result.R)}</span>` : ""}</span>` +
       `<span class="row2"><span class="nm">${esc(f.setup)}</span></span>` +
       `<span class="row3"><span>${esc(berlin.format(new Date(f.orderAt)))}</span>${FOUND_STATE[f.status] || ""}</span></button></li>`).join("") ||
       `<li class="lab-empty">${found.length ? "Nothing found matches these filters." : "Nothing found yet. The finder runs from cockpit/tools/find-setups.js."}</li>`;
@@ -163,7 +163,10 @@ const LabView = (function () {
         <p class="lab-sub">${esc(berlin.format(new Date(f.orderAt)))}, ${esc(KZ_NAMES[f.kz] || f.kz)}, found by the system</p></header>
       <p class="lab-story">${esc(f.setup)}</p>
       <div class="lab-nums">${numsHtml(pos)}</div>
+      ${f.result ? `<p class="lab-outcome"><span class="lab-res ${resultClass(f.result)}">${resultText(f.result)}</span>${f.result.at ? `<span class="k"> ${esc(berlin.format(new Date(f.result.at)))}</span>` : ""}</p>` : ""}
       <section class="lab-sec"><h4 class="lab-sec-h">What the system saw</h4><ol class="lab-redo-lines">${facts}</ol>${f.study ? `<p class="k">${esc(f.study)}</p>` : ""}</section>
+      ${f.claude && f.claude.why ? `<section class="lab-sec"><h4 class="lab-sec-h">Claude's view</h4><p class="lab-story">${f.claude.verdict === "TAKE" ? "Worth your look" : "Claude would skip it"}: ${esc(f.claude.why)}</p>${f.claude.against && f.claude.against !== "none" ? `<p class="k">Against it: ${esc(f.claude.against)}</p>` : ""}</section>` : ""}
+      ${(f.checks || []).length ? `<section class="lab-sec"><h4 class="lab-sec-h">The checklist at the order</h4><p class="k lab-story-note">${f.checks.filter((c) => c.ok === true).length} of ${f.checks.length} with the trading rules, read to the order and no further: click a line and the chart goes there.</p><ol class="lab-entry-list">${f.checks.map((c) => { const [cls, said, icon] = ENTRY_SAY[String(c.ok === true || c.ok === false ? c.ok : null)]; return `<li><button type="button" class="lab-entry-check ${cls}" data-found-at="${Number(c.t) || f.orderAt}"><span class="mk">${IC[icon]}</span><span class="sr">${said}: </span><span class="nm">${esc(c.title || c.key)}</span><span class="what">${esc(c.fact)}</span></button></li>`; }).join("")}</ol></section>` : ""}
       <section class="lab-sec">${acts}</section>`;
   }
   async function foundAction(path, body, done) {

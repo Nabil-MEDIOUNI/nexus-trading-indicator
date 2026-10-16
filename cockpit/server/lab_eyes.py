@@ -681,18 +681,23 @@ def course(trade, rows, names, ms=None):
     r_of = lambda p: round((p - e) * side / risk, 2)  # noqa: E731
     opened = worst = best = exit_ = None
     touched, after, marks = [], [], []
+    import lab_result  # D135: the same opening as the trade's result (a minute that jumps over the entry)
+
+    prev = None
     for r in rows or []:
         t, h, lo = r[0], r[2], r[3]
         if t + MIN <= at:
+            prev = r[4]
             continue
         if exit_ is not None:
             if t < exit_[0] + 60 * MIN:
                 after.append(r)
             continue
         if opened is None:
-            if market or lo <= e <= h:
+            if market or lab_result.crossed(prev, h, lo, e):
                 opened = max(t, at)
             else:
+                prev = r[4]
                 continue
         against, with_ = (lo, h) if side == 1 else (h, lo)
         if worst is None or (against - worst[1]) * side < 0:

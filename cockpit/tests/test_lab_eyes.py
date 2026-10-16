@@ -696,8 +696,8 @@ class Moments(unittest.TestCase):
         # (the order, what it sits in) come first, then every row by its minute
         at = self.at
         rows = with_bar(
-            self.rows, at + MIN, 121.2, 121.2, 121.2, 121.2
-        )  # 09:36: not at the entry yet
+            self.rows, at + MIN, 121.0, 121.0, 121.0, 121.0
+        )  # 09:36: not at the entry yet (D135: a minute jumping over a sell's price from under it fills it)
         rows = with_bar(
             rows, at + 2 * MIN, 121.11, 121.12, 121.08, 121.1
         )  # 09:37: the fill

@@ -764,6 +764,61 @@ class Checklist(unittest.TestCase):
         self.assertFalse(c["sweep"]["ok"])
         self.assertIn("6 candles later: price held beyond it first", c["sweep"]["fact"])
 
+    def test_a_continuation_is_read_as_one_a_level_broken_and_closed_beyond_then_the_pullback(
+        self,
+    ):
+        # D135 (the trader's checklist, docs/trading-rules.md step 6: "The candle closed beyond the old high or low: a continuation
+        # setup, trade in the direction of the sweep"): the checklist knew only the reversal (taken and closed back), so a New York
+        # continuation the Found list proposed was read as no sweep, its zone and its stop measured from a level it never used.
+        # A buy: the Asia high 121.27 broken by the 5m candle of 09:05 (closed 121.32), the pullback's low 121.29 at 09:20, the buy
+        # at 09:35 at 121.33, the stop under the pullback.
+        rows = flat(utc(2026, 10, 4, 15), self.at + 200 * MIN, 121.0)
+        rows = with_bar(
+            rows, utc(2026, 10, 5, 3, 40), 121.0, 121.27, 121.0, 121.1
+        )  # 05:40 the Asia high
+        rows = with_bar(
+            rows, self.at - 30 * MIN, 121.2, 121.33, 121.2, 121.32
+        )  # 09:05 breaks it
+        for k in range(1, 30):  # holding above it, the pullback's low at 09:20, then up
+            t = self.at - 30 * MIN + k * MIN
+            lo = 121.29 if t == self.at - 15 * MIN else 121.31
+            rows = with_bar(rows, t, 121.32, 121.36 if k > 20 else 121.33, lo, 121.32)
+        trade = dict(self.trade, side=1, entry=121.33, stop=121.27, target=121.42)
+        market = {k: v for k, v in self.market.items() if k != "1d"}
+        c = self.checks(trade, market, rows)
+        self.assertTrue(c["sweep"]["ok"], c["sweep"]["fact"])
+        self.assertEqual(
+            c["sweep"]["fact"],
+            "Price broke the Asia high at 09:05 and the 5m candle of 09:05 closed beyond it: a continuation, the pullback's low (121.29) at 09:20",
+        )
+        self.assertEqual(
+            c["stop"]["fact"][:39], "0.02 beyond the pullback's low (121.29)"
+        )
+        # a reversal in the same hours too: a swing low at 121.20, price from above under it at 08:35 and closed back above; the
+        # stop says which the trade is, the one whose extreme it protects (121.27 protects the pullback's low 121.29, 121.15
+        # the sweep's low 121.19)
+        rows2 = rows
+        for k in range(35):  # 08:30 to 09:04 just above the swing low
+            t = self.at - 65 * MIN + k * MIN
+            rows2 = with_bar(
+                rows2, t, 121.22, 121.23, 121.19 if k == 5 else 121.21, 121.22
+            )
+        chart = {
+            "timeframe": "5m",
+            "swingPoints": [
+                {"label": "HL", "price": 121.2, "time": "2026-10-05T05:00Z"}
+            ],
+        }
+        c = C.checklist(trade, chart, rows2, {}, market)
+        got = by_key(c)["sweep"]["fact"]
+        self.assertTrue(got.startswith("Price broke the Asia high at 09:05"), got)
+        got = by_key(
+            C.checklist(
+                dict(trade, stop=121.15, target=121.6), chart, rows2, {}, market
+            )
+        )["sweep"]["fact"]
+        self.assertTrue(got.startswith("Price took the swing HL"), got)
+
     def test_a_buy_reads_the_other_way(self):
         # the same morning mirrored: Asia low 120.73 taken at 09:05, the 5m changes character up
         at = self.at

@@ -177,19 +177,29 @@
     const { b5, internal } = ctx, side = ev.side, kz = ev.kz, lv = ev.level;
     if (kz.key !== "London" || lv.key !== "Asia" || !lv.today) return null;
     const iEnd = at(b5, kz.end), fillBy = kz.end - RULES.lastMinutes * MIN, fillFrom = kz.start + RULES.firstMinutes * MIN;
+    // the trader, 2026-10-16: "The London session is no longer valid if the Asia high or low is already touched right before the
+    // London session": a touch of either between Asia's end and London's start leaves no London setup that day
+    const asia = lv.box, touches = (i, high) => (high ? b5[i].high >= asia.high : b5[i].low <= asia.low);
+    for (let i = at(b5, asia.end); i < at(b5, kz.start); i++) if (touches(i, true) || touches(i, false)) return null;
+    // and only the first side London takes counts: "if the low is swept and then it went right up, and then it touches the other
+    // level, then it creates a change of character. That's no longer valid"
+    for (let i = at(b5, kz.start); i < ev.i; i++) if (touches(i, lv.side !== "high")) return null;
     // the change of character the other way (the trade's way), closed inside London after the touch
     let c = -1;
     for (let i = ev.i; i < iEnd; i++) if (internal[i] && internal[i].isChoch && internal[i].dir === side) { c = i; break; }
     if (c < 0) return null;
     const orderAt = b5[c].time + M5;
     if (orderAt > fillBy) return null;
-    const quick = c - ev.i < RULES.quick;
+    // candles counted by the clock, never by the list: a quiet coin has 5m candles missing (JUP 19 Oct: the list said 4 candles
+    // from the touch, the clock 10)
+    const gap = Math.round((b5[c].time - ev.t) / M5), quick = gap < RULES.quick;
     // the sweep's extreme, from the touch to the change of character
     let ext = side === -1 ? -Infinity : Infinity, extAt = ev.t;
     for (let i = ev.i; i <= c; i++) { const v = side === -1 ? b5[i].high : b5[i].low; if (side === -1 ? v > ext : v < ext) { ext = v; extAt = b5[i].time; } }
     const buf = (x) => x * RULES.buffer, facts = [];
+    facts.push({ t: kz.start, text: "Neither Asia level was touched between Asia and London, and this is the first side London took" });
     facts.push({ t: ev.t, text: `Price ${ext === lv.price ? "touched" : "took"} the Asia ${lv.side} (${lv.price})` });
-    facts.push({ t: orderAt, text: `5m change of character ${side === 1 ? "up" : "down"} closed, ${c - ev.i + 1} candles from the touch` });
+    facts.push({ t: orderAt, text: `5m change of character ${side === 1 ? "up" : "down"} closed, ${gap + 1} candles from the touch` });
     let pos = null, setup = null, from = c + 1;
     if (quick) {
       // the 0.5 entry: the fib from the sweep's extreme to where the leg ends; while the leg extends before the fill the fib
@@ -246,7 +256,7 @@
       }
       if (!pick) return null;
       const { target, stop, entry } = pick;
-      const late = c - ev.i > RULES.late; // "within eight 5m candles of the first touch": the eighth after it still counts
+      const late = gap > RULES.late; // "within eight 5m candles of the first touch": the eighth after it still counts
       if (late) {
         // the late variant's script: "Daily and 1H swing pointing up" and "The sweeping leg reaches into the 1H S/R demand zone and
         // closes back out of it" (mirrored for a sell)
@@ -267,6 +277,9 @@
     }
     const o = play({ side, entry: pos.entry, stop: pos.stop, target: pos.target }, b5, from, fillBy, ctx.minutes);
     if (o.filled && o.filledAt < fillFrom) return null; // inside the fake move of London's first 30 minutes
+    // the other Asia side touched before the fill: no setup either (the trader: "then it touches the other level ... That's no
+    // longer valid"; the second look found a SOL buy whose leg took the Asia high a minute before the order)
+    if (o.filled) for (let i = ev.i; i < b5.length && b5[i].time <= o.filledAt; i++) if (touches(i, lv.side !== "high")) return null;
     return { coin: null, side, kz: kz.key, setup, orderAt, touchAt: ev.t, extAt, entry: pos.entry, stop: pos.stop, target: pos.target, facts, outcome: o };
   }
 
@@ -280,7 +293,7 @@
     const { b5, internal } = ctx, kz = ev.kz, side = kind === "reversal" ? ev.side : -ev.side;
     const iEnd = at(b5, kz.end), fillBy = kz.end - RULES.lastMinutes * MIN, fillFrom = kz.start + RULES.firstMinutes * MIN;
     let c = -1;
-    for (let i = ev.i; i < Math.min(iEnd, ev.i + RULES.quick); i++) {
+    for (let i = ev.i; i < iEnd && b5[i].time < ev.t + RULES.quick * M5; i++) { // six candles by the clock
       const x = internal[i];
       if (x && x.event && x.dir === side && (kind === "continuation" || x.isChoch)) { c = i; break; }
     }
@@ -300,5 +313,37 @@
     return { side, kind, orderAt, entry, stop, target, outcome: o, risk: Math.abs(entry - stop) / entry, ext, end, breakAt: b5[c].time, choch: !!internal[c].isChoch };
   }
 
-  return { SESSIONS, NAME, RULES, sessionBoxes, dayLevels, kzLevels, touches, context, stateAt, london, template, play, at, nyMin, isHigh };
+  // ---- New York by the trader's killzone checklist (docs/trading-rules.md, "Step by step"; D134): the Daily and 4H swing agree,
+  // the 5m swing with them; the killzone sweeps the high or low of the killzone before it (New York AM: London's, New York PM:
+  // New York AM's), the first side it takes; the take candle's close says continuation (closed beyond: with the sweep) or
+  // reversal (closed back inside: against it); the trade only with the bias; a closed 5m CHoCH or BOS in its direction within
+  // six candles; the 0.5 entry, the stop just past the swept extreme (reversal) or the pullback's (continuation), 1.5R; level
+  // backed when the swept price is the previous 4H high or low. No fill in the killzone's first 30 or last 10 minutes.
+  const PREV_KZ = { NYAM: "London", NYPM: "NYAM" };
+  function newYork(ev, ctx) {
+    const kz = ev.kz, lv = ev.level, b5 = ctx.b5;
+    if (!PREV_KZ[kz.key] || lv.key !== PREV_KZ[kz.key] || !lv.today) return null;
+    // step 4: "the first 20 to 40 minutes of the killzone is usually a fake move. Do nothing during it": a take in them is the
+    // fake move, not the sweep (the second look, 2026-10-16: Claude skipped breaks two and ten minutes into New York PM)
+    if (ev.t < kz.start + RULES.firstMinutes * MIN) return null;
+    // the first side this killzone takes
+    const box = lv.box, other = lv.side === "high" ? "low" : "high";
+    for (let i = at(b5, kz.start); i < ev.i; i++) if (other === "high" ? b5[i].high >= box.high : b5[i].low <= box.low) return null;
+    const d1 = stateAt(ctx, "1d", ev.t), h4 = stateAt(ctx, "4h", ev.t);
+    if (!d1 || !h4 || !d1.swing || d1.swing !== h4.swing) return null; // step 1: they disagree, wait
+    const closedBeyond = lv.side === "high" ? b5[ev.i].close > lv.price : b5[ev.i].close < lv.price;
+    const kind = closedBeyond ? "continuation" : "reversal", dir = closedBeyond ? -ev.side : ev.side;
+    if (dir !== d1.swing) return null; // only with the bias
+    const p = template(ev, ctx, kind);
+    if (!p) return null;
+    const c = at(b5, p.breakAt);
+    // step 2, the 5m structure with it, for a continuation; a reversal as the trader's own five trades (each with the 5m swing
+    // against it, the swing turning after the sweep): the Daily and 4H bias is its gate
+    if (kind === "continuation" && (!ctx.swing5[c] || ctx.swing5[c].bias !== dir)) return null;
+    const f4 = ctx.frames["4h"], k4 = f4 ? at(f4.bars, ev.t - f4.ms + 1) - 1 : -1;
+    const p4 = k4 >= 0 ? f4.bars[k4] : null, backed = !!p4 && Math.abs((lv.side === "high" ? p4.high : p4.low) - lv.price) <= lv.price * RULES.buffer;
+    return Object.assign(p, { closedBeyond, backed, bias: d1.swing });
+  }
+
+  return { SESSIONS, NAME, RULES, sessionBoxes, dayLevels, kzLevels, touches, context, stateAt, london, template, newYork, play, at, nyMin, isHigh };
 });
