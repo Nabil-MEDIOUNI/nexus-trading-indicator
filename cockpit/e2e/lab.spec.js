@@ -1748,6 +1748,54 @@ test.describe("the Lab", () => {
     expect("orderAt" in (await trades(page))[0]).toBe(false);
   });
 
+  test("Found: the system's setups in a list of their own, a position on the chart, taken it is your trade waiting for Go, set aside it keeps your reason", async ({ page, app }) => {
+    // D134, the trader: "a new list of automated findings ... only draw the position and don't run or talk ... once I see the
+    // trades and if I see one is valid I will click the go"
+    const at = AT - 8 * 3600000, mk = (k, side) => ({ id: `found|ALGO|${at + k * 900000}|${side}`, coin: "ALGO", tf: "15m", side, kz: "London", setup: k ? "London Asia Sweep, 5m CHoCH 0.5" : "London Asia Sweep, 5m CHoCH 0.5 / PD level stop", orderAt: at + k * 900000, touchAt: at + k * 900000 - 600000, entry: 0.0968, stop: side === 1 ? 0.0958 : 0.0978, target: side === 1 ? 0.0983 : 0.0953, facts: [{ t: at + k * 900000 - 600000, text: "Price touched the Asia high (0.0975)" }, { t: at + k * 900000, text: "5m change of character down closed, 2 candles from the touch" }], study: "Study of 4 years: the template alone lost 0.24R a trade." });
+    const own = { id: "mine|1|1", source: "mine", name: "", coin: "ALGO", tf: "15m", side: 1, entryTime: at, entry: 0.0968, stop: 0.0958, target: 0.0983, grade: null, tags: [], dialog: [], submitted: false, submittedAt: null, entryChart: null, drawings: [], rules: null, ready: false, createdAt: at, updatedAt: at, deletedAt: null };
+    fs.mkdirSync(path.join(app.dir, "lab"), { recursive: true });
+    fs.writeFileSync(path.join(app.dir, "lab", "trades.json"), JSON.stringify([own]));
+    await openLab(page);
+    await page.evaluate((list) => fetch("/api/lab/findings/import", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ findings: list }) }), [mk(0, -1), mk(1, 1)]);
+    const before = (await trades(page)).length;
+    await page.locator('#labTab [data-source="found"]').click();
+    await expect(page.locator("#labFoundRow")).toBeVisible();
+    await expect(page.locator("#labStateRow")).toBeHidden();
+    await expect(page.locator("#labItems button[data-found-id]")).toHaveCount(2);
+    await expect(page.locator("#labCount")).toHaveText("2 of 2 found, 2 new");
+    // one look for every control (D129): the Found switch is the Review switch, the buttons are the page's buttons
+    const look = (sel) => page.locator(sel).first().evaluate((el) => { const c = getComputedStyle(el); return [c.height, c.fontSize, c.borderRadius, c.fontWeight]; });
+    expect(await look('#labFoundRow [data-found="new"]')).toEqual(await look('#labTab [data-source="found"]'));
+    // a finding opens on the chart: its position, fixed, at its order; nothing of a talk or a review
+    await page.locator("#labItems button[data-found-id]").first().click();
+    await page.waitForFunction(() => ChartView.lab && String(ChartView.lab.t.id).startsWith("found|") && ChartView.chart.state.ready);
+    await expect(page.locator("#labDetail")).toContainText("What the system saw");
+    await expect(page.locator("#labDetail")).toContainText("Price touched the Asia high");
+    await expect(page.locator("#labTalkOpen")).toHaveCount(0);
+    await expect(page.locator("#labGo")).toHaveCount(0);
+    expect(await page.evaluate(() => ChartView.tools.list.filter((d) => d.id === "trade-position").length)).toBe(1);
+    expect(await look("#labFoundTake")).toEqual(await page.evaluate(() => { const b = document.createElement("button"); b.className = "btn primary"; document.getElementById("labDetail").appendChild(b); const c = getComputedStyle(b), r = [c.height, c.fontSize, c.borderRadius, c.fontWeight]; b.remove(); return r; }));
+    // set aside: a reason is asked, and kept
+    await page.locator("#labFoundNot").click();
+    await page.locator("#labFoundSave").click();
+    await expect(page.locator("#labHint")).toContainText("Say why");
+    await page.locator("#labFoundWhy").fill("the sweep came in the first minutes");
+    await page.locator("#labFoundSave").click();
+    await expect(page.locator("#labDetail")).toContainText("Not your setup: the sweep came in the first minutes");
+    await expect(page.locator("#labItems button[data-found-id]")).toHaveCount(1); // the New list holds the other one
+    // taken: a trade of the trader's at the position, named as its setup, waiting for Go
+    await page.locator("#labItems button[data-found-id]").first().click();
+    await page.locator("#labFoundTake").click();
+    await expect(page.locator("#labDetail")).toContainText("Taken to your review");
+    const all = await trades(page);
+    expect(all.length).toBe(before + 1);
+    const mine = all.find((t) => t.name === "London Asia Sweep, 5m CHoCH 0.5 / PD level stop");
+    expect(mine && [mine.source, mine.ready, mine.entry, mine.side]).toEqual(["mine", false, 0.0968, -1]);
+    await page.locator("#labFoundOpen").click();
+    await expect(page.locator("#labGo")).toBeVisible(); // nothing is read before Go (D87)
+    await expect(page.locator("#labFoundRow")).toBeHidden();
+  });
+
   test("System fixes: Claude's flags by check, each with its trade and status; Check again asks Claude; Not a bug needs a why; the talk shows each flag's state", async ({ page, app }) => {
     // the trader, 2026-10-13, on the flag loop (D123): the fixes listed, proved by a test, the trade read again, Claude confirms, the talk marked
     const at = AT - 8 * 3600000, sweep = "The sweep check misses the Asia low taken at 05:00", trig = "The trigger check misses the 15m CHoCH up at 05:30";

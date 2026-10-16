@@ -41,7 +41,8 @@ for (const f of files) {
       }
       // Liquidity Swings: the levels the chart draws, live ones
       const levels = D.liquidityShown(closed);
-      for (const [side, x] of Object.entries(s.liquidity)) if (x) { assert.ok(levels.some((l) => same(l.y, x.price)), `${tf} ${when}: the read's level ${side} ${x.price} is not drawn`); checked++; }
+      // D133: the swept ones too (the pine's line runs on until a close, the read says the sweep)
+      for (const [side, x] of [["above", s.liquidity.above], ["below", s.liquidity.below], ...s.liquidity.swept.map((x) => ["swept", x])]) if (x) { assert.ok(levels.some((l) => same(l.y, x.price)), `${tf} ${when}: the read's level ${side} ${x.price} is not drawn`); checked++; }
       // S/R channels: the channels the chart draws
       const ch = D.srShown(closed);
       for (const [side, c] of Object.entries(s.sr)) if (c) { assert.ok(ch.some((x) => same(x.top, c.top) && same(x.bottom, c.bottom)), `${tf} ${when}: the read's S/R ${side} ${c.bottom} to ${c.top} is not drawn`); checked++; }

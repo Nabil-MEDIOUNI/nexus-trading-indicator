@@ -5,7 +5,8 @@
 //   liquiditySwings(candles, settings) -> { zones, levels, labels, areas }
 //     candles   oldest first, { time, open, high, low, close, volume }
 //     zones     [{ t1, t2, top, bottom, color }]        the boxes of the swings that price traded in (set_zone)
-//     levels    [{ t1, t2, y, color, dashed, live }]    the swing levels, dashed once price closed through (set_level); live while
+//     levels    [{ t1, t2, y, color, dashed, live, high }] the swing levels (high: of a swing high), dashed once price closed
+//                                                      through (set_level); live while
 //                                                      the line still runs past the last candle and is not dashed (D86)
 //     labels    [{ t, y, text, color, above }]          the volume traded in the zone (set_label)
 //     areas     [{ t1, t2, top, bottom, color }]        the latest swing's area of each side, until it is crossed (ph_bx, pl_bx)
@@ -80,7 +81,7 @@
         const value = S.high ? S.top : S.btm;
         if (isPivot) {
           if (S.level && S.prevCrossed !== true) S.level.x2 = n - L; // the previous level ends at the new pivot (na counts as not crossed)
-          S.level = { x1: n - L, x2: n, y: value, color: null, dashed: false };
+          S.level = { x1: n - L, x2: n, y: value, color: null, dashed: false, high: S.high };
           levels.push(S.level);
         }
         if (S.level) {

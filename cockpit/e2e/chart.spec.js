@@ -941,6 +941,49 @@ test.describe("the drawing tools", () => {
     expect(l.sr.some((t) => t === "S/R (15min)")).toBe(false); // no 15m ones drawn twice
   });
 
+  test("on a lower chart no higher timeframe's liquidity is drawn once price traded beyond it, and no gap price came back into", async ({ page, socket }) => {
+    // D133, the trader on the BTC buy of 30 Sep: "why liq (4h) is shown in smaller timeframes here when it was already swept, where
+    // candles touched it? ... such misleading info will lead to false trades". The 4H line ran on because no 4H candle closed
+    // under it (the pine's rule on its own chart); every candle under the 4H had traded through it two days before.
+    await openChart(page);
+    const bad = async () => page.evaluate(() => {
+      const c = ChartView.chart, st = c.state, b = st.bars, ctx = st.ctx || {}, last = b[b.length - 1], out = [];
+      const SPAN = { "15min": [15, "m15"], "1H": [60, "h1"], "4H": [240, "h4"], D: [1440, "d"], W: [10080, "w"] };
+      for (const x of st.liqHtf || []) {
+        const [mins, key] = SPAN[x.name.replace(/^Liq \((.+)\)$/, "$1")], span = mins * 60000;
+        const pivot = (ctx[key] || []).find((k) => k.time === x.since);
+        if (!pivot) { out.push(`${x.name} ${x.price}: no candle at its swing`); continue; }
+        const high = pivot.high === x.price, beyond = (k) => (high ? k.high > x.price : k.low < x.price);
+        const hit = [...(ctx[key] || []), ...b].find((k) => k.time >= x.since + span && beyond(k));
+        if (hit) out.push(`${x.name} ${x.price}: traded beyond at ${new Date(hit.time).toISOString()}`);
+      }
+      for (const g of st.fvgs || []) {
+        if (g.forming || !/\((15min|1H|4H|D|W)\)$/.test(g.name) || g.name === `FVG (${{ "5m": "5min", "15m": "15min" }[st.tf]})`) continue;
+        const bull = g.top < last.close, hit = b.find((k) => k.time >= g.knownAt && (bull ? k.low <= g.top : k.high >= g.bottom));
+        if (hit) out.push(`${g.name} ${g.bottom} to ${g.top}: came back into at ${new Date(hit.time).toISOString()}`);
+      }
+      return { out, liq: (st.liqHtf || []).length, gaps: (st.fvgs || []).length };
+    });
+    await page.locator('#cvTfs [data-tf="5m"]').click();
+    await page.waitForFunction(() => ChartView.chart.state.ready === "ALGO|5m");
+    let r = await bad();
+    expect(r.out).toEqual([]);
+    expect(r.liq).toBeGreaterThan(0); // something was drawn and checked
+    // the live 5m candle wicks under the nearest higher timeframe level below price and closes back above it: the liquidity is
+    // taken, the higher timeframe's own candle has not closed under it
+    const { lvl, last } = await page.evaluate(() => {
+      const st = ChartView.chart.state, last = st.bars[st.bars.length - 1];
+      const below = (st.liqHtf || []).filter((x) => x.price < last.close).sort((a, b) => b.price - a.price)[0];
+      return { lvl: below, last };
+    });
+    expect(lvl, "a higher timeframe level below price to sweep").toBeTruthy();
+    socket.ohlc("ALGO/USD", 5, { time: last.time, open: last.open, high: Math.max(last.high, last.close), low: lvl.price * 0.999, close: last.close });
+    await expect.poll(async () => (await page.evaluate(() => ChartView.chart.state.bars[ChartView.chart.state.bars.length - 1].low))).toBeLessThan(lvl.price);
+    // the layers are drawn again at most twice a second from the live candle
+    await expect.poll(async () => (await bad()).out, { timeout: 5000 }).toEqual([]);
+    expect(await page.evaluate((p) => (ChartView.chart.state.liqHtf || []).some((x) => x.price === p), lvl.price)).toBe(false);
+  });
+
   test("a fib retracement has the trader's levels", async ({ page }) => {
     await openChart(page);
     const b0 = await bar(page, -40), b1 = await bar(page, -15);

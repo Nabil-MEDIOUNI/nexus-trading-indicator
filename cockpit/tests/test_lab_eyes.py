@@ -280,6 +280,232 @@ class LevelsTaken(unittest.TestCase):
         )
 
 
+class AcrossTimeframes(unittest.TestCase):
+    """D133, the trader on the BTC buy of 30 Sep: "why liq (4h) is shown in smaller timeframes here when it was already swept,
+    where candles touched it? ... i need the indicators and the system and claude to be aware of everything going on in all
+    timeframes". The 4H liquidity 82832.3 was traded through on 28 Sep, two days before the entry; the system had no side and no
+    time for a liquidity level, so it was never taken (D114 asks the name for its side); equal highs had no time either; and a
+    level taken more than 30 hours before the entry (the 1m candles read) was never taken."""
+
+    def setUp(self):
+        self.at = at = utc(2026, 10, 5, 7, 35)  # Monday 09:35 Berlin
+        self.rows = flat(at - 30 * 60 * MIN, at, 121.0)
+
+    def taken(self, chart, rows=None, market=None):
+        rows = self.rows if rows is None else rows
+        return {
+            x["price"]: x.get("takenAt")
+            for x in E.level_names(chart, [], at=self.at, rows=rows, market=market)
+        }
+
+    def test_a_liquidity_level_is_taken_by_the_first_wick_beyond_it(self):
+        chart = {
+            "liquidityLevels": [
+                {
+                    "name": "Liq (4H)",
+                    "price": 120.9,
+                    "since": "2026-10-04T08:00Z",
+                    "side": "low",
+                }
+            ]
+        }
+        rows = with_bar(
+            self.rows, self.at - 180 * MIN, 121.0, 121.0, 120.85, 121.0
+        )  # 06:35: a wick under, closed back above
+        self.assertEqual(self.taken(chart, rows)[120.9], self.at - 180 * MIN)
+        self.assertIsNone(self.taken(chart)[120.9])  # untouched: live
+
+    def test_a_sweep_the_entry_read_found_before_the_minutes_read_is_kept(self):
+        chart = {
+            "liquidityLevels": [
+                {
+                    "name": "Liq (4H)",
+                    "price": 120.8,
+                    "since": "2026-10-01T08:00Z",
+                    "side": "low",
+                    "sweptAt": utc(2026, 10, 2, 9),
+                }
+            ]
+        }
+        self.assertEqual(self.taken(chart)[120.8], utc(2026, 10, 2, 9))
+
+    def test_equal_highs_count_from_when_the_map_knew_them(self):
+        chart = {
+            "timeframe": "5m",
+            "equalHighsLows": [{"label": "EQH", "price": 121.2}],
+        }
+        market = {
+            "5m": {
+                "events": [
+                    {
+                        "concept": "equal",
+                        "kind": "eqh",
+                        "level1": 121.19,
+                        "level2": 121.2,
+                        "drawnAt": self.at - 11 * 60 * MIN,
+                        "knownAt": self.at - 10 * 60 * MIN,
+                    }
+                ]
+            }
+        }
+        rows = with_bar(self.rows, self.at - 5 * 60 * MIN, 121.0, 121.25, 121.0, 121.0)
+        self.assertEqual(self.taken(chart, rows, market)[121.2], self.at - 5 * 60 * MIN)
+        # a high above them before they were known takes nothing
+        rows = with_bar(self.rows, self.at - 12 * 60 * MIN, 121.0, 121.25, 121.0, 121.0)
+        self.assertIsNone(self.taken(chart, rows, market)[121.2])
+
+    def test_a_level_taken_before_the_minutes_read_is_taken_by_the_hour(self):
+        # a 5m swing low of Thursday, traded under on Friday at 10:00 UTC: 1H candles of the days before the minutes say it
+        chart = {
+            "timeframe": "5m",
+            "swingPoints": [
+                {"label": "HL", "price": 120.7, "time": "2026-10-01T08:00Z"}
+            ],
+        }
+        older = [
+            [t, 121.0, 121.1, 120.95, 121.0, 1]
+            for t in range(utc(2026, 10, 1, 8), self.at - 30 * 60 * MIN, 60 * MIN)
+        ]
+        older = [
+            [t, o, h, 120.6 if t == utc(2026, 10, 2, 10) else lo, c, v]
+            for t, o, h, lo, c, v in older
+        ]
+        self.assertEqual(
+            self.taken(chart, market={"older1h": older})[120.7], utc(2026, 10, 2, 10)
+        )
+        self.assertIsNone(self.taken(chart)[120.7])  # without them it is not known
+
+    def test_a_take_older_than_the_minutes_read_is_put_on_its_minute_from_the_store(
+        self,
+    ):
+        # the stress of 2026-10-16: CRV's previous week's high taken at 15:11 was said at 15:00 (the 1H candle), LINK's weekly
+        # liquidity swept on Fri 5 Jun 18:11 at the week's open
+        t = utc(2026, 10, 2, 10)
+
+        def store(coin, tf, frm, to):
+            if tf == "1h":
+                return [
+                    [x, 121.0, 121.0, 120.6 if x == t else 120.95, 121.0, 1]
+                    for x in range(frm - frm % (60 * MIN), to, 60 * MIN)
+                ]
+            return [
+                [x, 121.0, 121.0, 120.6 if x == t + 11 * MIN else 120.95, 121.0, 1]
+                for x in range(frm, to, MIN)
+            ]
+
+        chart = {
+            "coin": "SOL",
+            "timeframe": "5m",
+            "swingPoints": [
+                {"label": "HL", "price": 120.7, "time": "2026-10-01T08:00Z"}
+            ],
+        }
+        older = [
+            [x, 121.0, 121.1, 120.6 if x == t else 120.95, 121.0, 1]
+            for x in range(utc(2026, 10, 1, 8), self.at - 30 * 60 * MIN, 60 * MIN)
+        ]
+        keep, E.CANDLES = E.CANDLES, store
+        try:
+            self.assertEqual(
+                self.taken(chart, market={"older1h": older})[120.7], t + 11 * MIN
+            )
+            liq = {
+                "coin": "SOL",
+                "liquidityLevels": [
+                    {
+                        "name": "Liq (W)",
+                        "price": 120.7,
+                        "side": "low",
+                        "sweptAt": t - 10 * 60 * MIN,
+                    }
+                ],
+            }
+            self.assertEqual(self.taken(liq)[120.7], t + 11 * MIN)
+        finally:
+            E.CANDLES = keep
+
+    def test_the_levels_around_the_entry_say_which_were_taken(self):
+        trade = {
+            "entryTime": self.at,
+            "tf": "5m",
+            "coin": "SOL",
+            "side": 1,
+            "entry": 121.0,
+            "stop": 120.8,
+            "target": 121.4,
+            "source": "mine",
+        }
+        chart = {
+            "liquidityLevels": [
+                {
+                    "name": "Liq (1H)",
+                    "price": 120.9,
+                    "since": "2026-10-05T05:00Z",
+                    "side": "low",
+                }
+            ]
+        }
+        rows = with_bar(
+            self.rows, self.at - 60 * MIN, 121.0, 121.0, 120.85, 121.0
+        )  # 08:35
+        rows = [r[:5] + [100] for r in rows] + [
+            [self.at + k * MIN, 121.0, 121.0, 121.0, 121.0, 100] for k in range(60)
+        ]
+        line = [
+            m["text"]
+            for m in E.moments(trade, chart, rows, {}, None)
+            if m["part"] == "context" and m["text"].startswith("Below")
+        ]
+        self.assertTrue(
+            line and "120.9 the 1H liquidity (taken at 08:35)" in line[0], line
+        )
+
+    def test_the_entry_read_gives_each_liquidity_level_its_time_side_and_sweep(self):
+        import lab_claude
+
+        state = {
+            "4h": {
+                "liquidity": {
+                    "above": None,
+                    "below": {
+                        "price": 120.9,
+                        "since": utc(2026, 10, 4, 8),
+                        "side": "low",
+                    },
+                    "swept": [
+                        {
+                            "price": 120.8,
+                            "since": utc(2026, 10, 1, 8),
+                            "side": "low",
+                            "sweptAt": utc(2026, 10, 2, 9),
+                        }
+                    ],
+                }
+            }
+        }
+        got = lab_claude.fresh_chart({"timeframe": "5m"}, state)["liquidityLevels"]
+        self.assertEqual(
+            got,
+            [
+                {
+                    "name": "Liq (4H)",
+                    "price": 120.9,
+                    "closedThrough": False,
+                    "since": "2026-10-04T08:00Z",
+                    "side": "low",
+                },
+                {
+                    "name": "Liq (4H)",
+                    "price": 120.8,
+                    "closedThrough": False,
+                    "since": "2026-10-01T08:00Z",
+                    "side": "low",
+                    "sweptAt": utc(2026, 10, 2, 9),
+                },
+            ],
+        )
+
+
 class Surroundings(unittest.TestCase):
     def test_a_candle_still_forming_at_the_entry_is_not_read_it_holds_minutes_after_it(
         self,
@@ -1235,7 +1461,8 @@ class TopDown(unittest.TestCase):
         self.assertEqual(
             above,
             [
-                "Above the entry: 121.266 the previous day's high (your stop), 121.27 the Asia high (also 15m liquidity and 15m S/R zone top)"
+                # D133: the Asia high of 05:40 (121.27) traded over the previous day's high: said as taken
+                "Above the entry: 121.266 the previous day's high (taken at 05:40) (your stop), 121.27 the Asia high (also 15m liquidity and 15m S/R zone top)"
             ],
         )
         self.assertEqual(
@@ -1271,7 +1498,7 @@ class TopDown(unittest.TestCase):
             above,
             [
                 "Above the entry: 121.15 the 15m liquidity, 121.18 the 15m liquidity, 121.21 the 15m liquidity, "
-                "121.266 the previous day's high (your stop)"
+                "121.266 the previous day's high (taken at 05:40) (your stop)"
             ],
         )
         # a trade of the New York afternoon, with nothing of today at 121.5: yesterday's lunch high is said without "the"

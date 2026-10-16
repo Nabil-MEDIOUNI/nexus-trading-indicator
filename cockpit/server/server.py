@@ -829,6 +829,17 @@ def market_around(trade, at, end):
         for k in tfs
     }
     out["state"] = MAP.state(trade["coin"], at)
+    # D133: the 1H candles of the 30 days before the entry, for a level taken before the minutes read (lab_eyes.level_names)
+    try:
+        if (
+            has_history()
+        ):  # a test server has none: the minutes read alone say what was taken
+            got = candles().get(
+                trade["coin"], "1h", at - 30 * 24 * 3600000, at, with_forming=False
+            )
+            out["older1h"] = got.get("candles", []) if isinstance(got, dict) else got
+    except Exception as e:  # noqa: BLE001 (no candles: the minutes read alone say what was taken)
+        log.warning("no older candles for %s: %s", trade.get("id"), e)
     return out
 
 
@@ -841,6 +852,12 @@ def trade_chart(trade):
     )
 
 
+def _store_candles(coin, tf, frm, to):
+    """The candle store's closed candles of a stretch, for lab_eyes (D133: a take put on its minute)."""
+    got = candles().get(coin, tf, frm, to, with_forming=False)
+    return got.get("candles", []) if isinstance(got, dict) else got
+
+
 def trade_surroundings(trade, see=None):
     """Everything around the trade for Claude (lab_eyes.surroundings): 1m candles from 30 hours before the entry to 2 days
     after it, and the 5m, 15m and 1h candles before it."""
@@ -849,6 +866,9 @@ def trade_surroundings(trade, see=None):
             None  # a test server, or no history yet: Claude works from the chart alone
         )
     at = int(trade["entryTime"])
+    lab_eyes.CANDLES = (
+        _store_candles  # D133: a take older than the minutes read, on its minute
+    )
     get = lambda tf, frm, to: (  # noqa: E731
         lambda got: got.get("candles", []) if isinstance(got, dict) else got
     )(candles().get(trade["coin"], tf, frm, to, with_forming=False))
@@ -933,10 +953,11 @@ def entry_state(trade):
     kept beside the trade's picture, read again when the entry moves. None without a history (a test server)."""
     if not has_history():
         return None
-    # the version first: a state kept by an older engine is worked out again (v2: a break names its candle's open; v3: the FVGs
+    # the version first: a state kept by an older engine is worked out again (v2: a break names its candle's open; v4 to v6: D133, the
+    # liquidity swept and the gaps come back into by the minutes; v3: the FVGs
     # as the chart draws them, D111)
     # D130: worked out to when the order was set
-    key = f"v3|{trade['coin']}|{lab_eyes.order_at(trade)}|{float(trade['entry']):.10g}"
+    key = f"v6|{trade['coin']}|{lab_eyes.order_at(trade)}|{float(trade['entry']):.10g}"
     path = os.path.join(
         EYES_DIR,
         "state-" + re.sub(r"[^A-Za-z0-9]+", "_", str(trade["id"]))[:80] + ".json",
@@ -963,6 +984,20 @@ def entry_state(trade):
         log.warning("no entry state for %s: %s", trade.get("id"), e)
         return None
     if state:
+        # D133: a sweep the entry read could time only by an older candle (the history it reads) is put on its minute from the
+        # store (LINK: a weekly level swept on Fri 5 Jun at 18:11 was said at the week's open)
+        lab_eyes.CANDLES = _store_candles
+        for tf, f in state.items():
+            span = {"15m": 15, "1h": 60, "4h": 240, "1d": 1440, "1w": 10080}.get(tf)
+            for x in ((f or {}).get("liquidity") or {}).get("swept") or []:
+                if span and isinstance(x.get("sweptAt"), (int, float)):
+                    x["sweptAt"] = lab_eyes._to_minute(
+                        trade["coin"],
+                        x["sweptAt"],
+                        span * 60000,
+                        x["price"],
+                        x.get("side") or "low",
+                    )
         os.makedirs(EYES_DIR, exist_ok=True)
         with open(path, "w", encoding="utf-8") as f:
             json.dump({"key": key, "state": state}, f)
@@ -1901,6 +1936,8 @@ class AppHandler(BaseHTTPRequestHandler):
             self._json(200, ground_api("GET", None, {}))
         elif parsed.path == "/api/lab/flags":
             self._json(200, flags_api())
+        elif parsed.path == "/api/lab/findings":  # D134: the Found list
+            self._json(200, {"findings": lab_call(lab_store.findings)})
         elif parsed.path == "/api/tradingview/drawings":
             self._json(200, {"drawings": load_tv_drawings()})
         elif parsed.path == "/api/reports/trades":
@@ -2000,6 +2037,30 @@ class AppHandler(BaseHTTPRequestHandler):
             self._json(200, tell_story(self.read_json_body()))
         elif parsed.path == "/api/lab/trades/verdict":
             self._json(200, propose_verdict(self.read_json_body()))
+        elif (
+            parsed.path == "/api/lab/findings/import"
+        ):  # D134: the finder's run (cockpit/tools/find-setups.js --post)
+            body = self.read_json_body() or {}
+            self._json(200, lab_call(lab_store.import_findings, body.get("findings")))
+        elif parsed.path == "/api/lab/findings/take":
+            body = self.read_json_body() or {}
+            finding, trade = lab_call(lab_store.take_finding, body.get("id"))
+            self._json(200, {"finding": finding, "trade": trade})
+        elif parsed.path == "/api/lab/findings/dismiss":
+            body = self.read_json_body() or {}
+            self._json(
+                200,
+                {
+                    "finding": lab_call(
+                        lab_store.dismiss_finding, body.get("id"), body.get("why")
+                    )
+                },
+            )
+        elif parsed.path == "/api/lab/findings/reopen":
+            body = self.read_json_body() or {}
+            self._json(
+                200, {"finding": lab_call(lab_store.reopen_finding, body.get("id"))}
+            )
         elif parsed.path == "/api/lab/flags/check":
             self._json(200, check_flag(self.read_json_body()))
         elif parsed.path == "/api/lab/flags/fixed":

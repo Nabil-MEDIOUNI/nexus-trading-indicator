@@ -61,6 +61,27 @@ class Store(unittest.TestCase):
             [[150 * MIN, 200 * MIN], [250 * MIN, 300 * MIN]],
         )
 
+    def test_higher_timeframes_short_of_their_minutes_are_built_again(self):
+        # D134, 2026-10-16: BTC's 5m candles of 14 Oct 13:55 to 18:10 UTC were missing while every minute was there (the keeper
+        # had filled two days from Kraken's trades); the chart showed the hole and called the range complete
+        t0 = utc(2026, 10, 14, 12)
+        self.h.insert_m1(
+            "BTC", [(t0 + k * MIN, 100, 101, 99, 100, 1, 1) for k in range(6 * 60)]
+        )
+        self.h.rebuild_agg("BTC", frm=t0)
+        with self.h.lock:  # the hole: the 5m and 15m candles of two hours gone
+            self.h.db.execute(
+                "DELETE FROM agg WHERE pair='BTC' AND tf IN ('5m', '15m') AND t>=? AND t<?",
+                (t0 + 2 * 60 * MIN, t0 + 4 * 60 * MIN),
+            )
+        self.assertEqual(len(self.h.rows("BTC", "5m", t0, t0 + 6 * 60 * MIN)), 48)
+        healed = self.h.heal_agg("BTC", t0 - 60 * MIN, t0 + 6 * 60 * MIN)
+        self.assertEqual(healed, ["5m", "15m"])
+        self.assertEqual(len(self.h.rows("BTC", "5m", t0, t0 + 6 * 60 * MIN)), 72)
+        self.assertEqual(
+            self.h.heal_agg("BTC", t0, t0 + 6 * 60 * MIN), []
+        )  # whole: nothing to do
+
     def test_a_stored_candle_is_never_changed(self):
         self.h.insert_m1("BTC", [(0, 1, 2, 0.5, 1.5, 10, 3)])
         self.h.insert_m1("BTC", [(0, 9, 9, 9, 9, 9, 9)])

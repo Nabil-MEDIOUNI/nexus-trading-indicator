@@ -349,25 +349,130 @@ def level_names(chart, boxes, today=None, market=None, at=None, rows=None):
         if when is not None:
             hit.setdefault("sinceOf", {}).setdefault(n, when)
             hit["since"] = min(hit["sinceOf"].values())
-    if rows and at is not None:
+    # D133: equal highs and lows count from when the map knew them (the chart's list has no time: never taken before)
+    tfk = str((chart or {}).get("timeframe") or "").lower()
+    eqs = [
+        x
+        for x in ((market or {}).get(tfk) or {}).get("events") or []
+        if x.get("concept") == "equal"
+        and x.get("knownAt") is not None
+        and (at is None or x["knownAt"] <= at)
+    ]
+    for x in out:
+        for n, kind, pick in (
+            ("equal highs (EQH)", "eqh", max),
+            ("equal lows (EQL)", "eql", min),
+        ):
+            if n in x["names"] and n not in (x.get("sinceOf") or {}):
+                when = [
+                    e["knownAt"]
+                    for e in eqs
+                    if e.get("kind") == kind
+                    and _same(pick(e["level1"], e["level2"]), x["price"])
+                ]
+                if when:
+                    x.setdefault("sinceOf", {})[n] = max(when)
+                    x["since"] = min(x["sinceOf"].values())
+    # D133: a liquidity level's side and its sweep, as the entry read gives them (Liquidity Swings: of a swing high or low)
+    liq = [
+        y
+        for y in (chart or {}).get("liquidityLevels") or []
+        if isinstance(y.get("price"), (int, float))
+    ]
+    if at is not None:
+        # D133: the 1H candles of the 30 days before the minutes read: a level taken before them is taken too (by the hour)
+        start = rows[0][0] if rows else at
+        older = [r for r in (market or {}).get("older1h") or [] if r[0] + HOUR <= start]
         for x in out:
-            kind = next((k for n in x["names"] if (k := level_side(n))), None)
-            if kind is None or x.get("since") is None:
-                continue
-            p = x["price"]
-            hit = next(
-                (
-                    r
-                    for r in rows
-                    if x["since"] <= r[0] < at
-                    and (r[2] > p if kind == "high" else r[3] < p)
-                    and not _same(r[2] if kind == "high" else r[3], p)
-                ),
-                None,
+            mine = [y for y in liq if _same(y["price"], x["price"])]
+            liq_side = next(
+                (y["side"] for y in mine if y.get("side") in ("high", "low")), None
             )
-            if hit is not None:
-                x["takenAt"] = hit[0]
+            swept = [
+                y["sweptAt"]
+                for y in mine
+                if isinstance(y.get("sweptAt"), (int, float)) and y["sweptAt"] < at
+            ]
+            p = x["price"]
+            # each name from its own time (D133: a price can carry an old level and a new one, today's Asia high made where
+            # Saturday's liquidity was taken on Sunday): the price is taken once every name with a side is, at the last take
+            takes, open_ = [], False
+            for n in x["names"]:
+                kind = level_side(n) or (
+                    liq_side if str(n).startswith("Liq (") else None
+                )
+                since = (x.get("sinceOf") or {}).get(n)
+                if kind is None or since is None or " so far" in n:
+                    continue  # a session still running has no level yet (D70)
+
+                def beyond(r, kind=kind):
+                    return (r[2] > p if kind == "high" else r[3] < p) and not _same(
+                        r[2] if kind == "high" else r[3], p
+                    )
+
+                hit = next((r[0] for r in older if r[0] >= since and beyond(r)), None)
+                if (
+                    hit is not None
+                ):  # the hour candle: its minute (CRV 21 Sep: 15:00 was the take of 15:11)
+                    hit = _to_minute((chart or {}).get("coin"), hit, HOUR, p, kind)
+                if hit is None:
+                    hit = next(
+                        (r[0] for r in rows or [] if since <= r[0] < at and beyond(r)),
+                        None,
+                    )
+                if str(n).startswith("Liq (") and swept and hit is None:
+                    # the entry read's sweep when the candles here have none, put on its minute (LINK: a weekly level swept
+                    # on Fri 5 Jun at 18:11 was said at the week's open)
+                    hit = _to_minute(
+                        (chart or {}).get("coin"), min(swept), 7 * 24 * HOUR, p, kind
+                    )
+                if hit is None:
+                    open_ = True
+                else:
+                    takes.append(hit)
+            if not open_ and not takes and swept:
+                takes = [  # a liquidity level with no time of its own: the entry read's sweep, on its minute
+                    _to_minute(
+                        (chart or {}).get("coin"),
+                        min(swept),
+                        7 * 24 * HOUR,
+                        p,
+                        liq_side or "low",
+                    )
+                ]
+            if takes and not open_:
+                x["takenAt"] = max(takes)
     return sorted(out, key=lambda x: -x["price"])
+
+
+# D133: the candle store, set by the server when it has a history (a test server has none): candles(coin, tf, frm, to) -> rows.
+# A take older than the minutes read (the 1H candles of 30 days, a sweep of the entry read) is put on its minute with it.
+CANDLES = None
+
+
+def _to_minute(coin, t, span, p, kind):
+    """The first minute beyond a price in [t, t + span): the hour candles, then the minutes of the first hour beyond. t when the
+    store has none."""
+    if CANDLES is None or not coin:
+        return t
+    try:
+        hours = CANDLES(coin, "1h", t - t % HOUR, t + span)
+
+        def beyond(r):
+            return (r[2] > p if kind == "high" else r[3] < p) and not _same(
+                r[2] if kind == "high" else r[3], p
+            )
+
+        h = next((r for r in hours if r[0] + HOUR > t and beyond(r)), None)
+        if h is None:
+            return t
+        m = next(
+            (r[0] for r in CANDLES(coin, "1m", max(h[0], t), h[0] + HOUR) if beyond(r)),
+            None,
+        )
+        return m if m is not None else max(h[0], t)
+    except Exception:  # noqa: BLE001 (the hour is still right)
+        return t
 
 
 def level_side(name):
@@ -379,6 +484,14 @@ def level_side(name):
     if re.search(r"\blows?\b|\b(ll|hl)\b", n):
         return "low"
     return None
+
+
+def ends_when_taken(level):
+    """D133: a level whose line the chart ends where price trades through it: a session's high or low (D114), and on a lower
+    chart a higher timeframe's liquidity (the sweep takes it)."""
+    return session_only(level) or all(
+        str(n).startswith("Liq (") for n in level.get("names") or [None]
+    )
 
 
 def session_only(level):
@@ -1248,8 +1361,14 @@ def moments(trade, chart, m1, by_tf=None, market=None):
         said = []
         for lv in near_:
             mark = f" ({own})" if lv is at_edge else ""
+            # D133: a level price traded through before the entry says so (the 4H liquidity of BTC 30 Sep was swept two days before)
+            gone = (
+                f" (taken at {berlin(lv['takenAt'], day=berlin(lv['takenAt'])[:-6] != day)})"
+                if lv.get("takenAt")
+                else ""
+            )
             said_ = _said(" / ".join(lv["names"]))
-            said.append(f"{lv['price']:g} {_the(said_)}{said_}{mark}")
+            said.append(f"{lv['price']:g} {_the(said_)}{said_}{gone}{mark}")
         if risk and at_edge is None:
             said.append(f"{edge:g} ({own})")
         return said

@@ -1085,5 +1085,26 @@
       ]
     },
     "ranAt": "2026-10-10T17:46:03.046Z"
+  },
+  {
+    "study": "killzones-on-each-other",
+    "script": "cockpit/research/findings/2026-10-16-killzones/killzones.js",
+    "rulesHash": "debfc7291152366ea0a997b24835c4c458b8ca0fe57ed978e95e547844a35719",
+    "registeredAt": "2026-10-16T12:32:56.015Z",
+    "source": "kraken",
+    "period": "2022-07-01..2026-07-01",
+    "results": {
+      "comparisons": 248,
+      "candidates": [],
+      "A2": [
+        "NYPM|New York AM: CONTINUES more than chance, robust"
+      ],
+      "A34": [
+        "A4 London>NYAM: TURNS AGAINST",
+        "A4 NYAM>NYPM: TURNS AGAINST"
+      ],
+      "C": []
+    },
+    "ranAt": "2026-10-16T12:33:46.759Z"
   }
 ]

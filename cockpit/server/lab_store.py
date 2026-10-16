@@ -1403,3 +1403,154 @@ if (
         print(
             "usage: python cockpit/server/lab_store.py import <review-sample.json> [lab dir]"
         )
+
+
+# ---- the Found list (D134): positions the system proposes from the trader's setups, never pressed Go, never talked about.
+# A separate file: nothing here is a trade of the trader's until the trader takes it to the review (a new trade of their own,
+# waiting for Go like any other, D87). No outcome is kept: the trader judges a setup before knowing how it went.
+FINDING_STATES = ("new", "taken", "not mine")
+KILLZONES = ("London", "NYAM", "NYPM")
+
+
+def _findings_path(lab_dir):
+    return os.path.join(lab_dir, "findings.json")
+
+
+def findings(lab_dir):
+    """Every finding, newest order first."""
+    items = _read_json(_findings_path(lab_dir), [])
+    items = items if isinstance(items, list) else []
+    return sorted(items, key=lambda x: -(x.get("orderAt") or 0))
+
+
+def _write_findings(lab_dir, items):
+    path = _findings_path(lab_dir)
+    os.makedirs(lab_dir, exist_ok=True)
+    tmp = path + ".tmp"
+    with open(tmp, "w", encoding="utf-8") as f:
+        json.dump(items, f, indent=1)
+    replace_file(tmp, path)
+
+
+def _finding(x):
+    """One finding from the finder, checked: the coin, the timeframe, the killzone, the position, the facts as words."""
+    if not isinstance(x, dict):
+        raise StoreError("a finding is an object")
+    if x.get("coin") not in COINS or x.get("tf") not in TFS:
+        raise StoreError("a finding needs a known coin and timeframe")
+    if x.get("kz") not in KILLZONES:
+        raise StoreError("a finding is in London, New York AM or New York PM")
+    pos = {
+        "side": x.get("side"),
+        "entryTime": x.get("orderAt"),
+        "entry": x.get("entry"),
+        "stop": x.get("stop"),
+        "target": x.get("target"),
+    }
+    _check_position(pos)
+    facts = []
+    for f in (x.get("facts") or [])[:12]:
+        if isinstance(f, dict) and _num(f.get("t")) and isinstance(f.get("text"), str):
+            facts.append({"t": f["t"], "text": _text(f["text"], 300)})
+    return {
+        "id": _text(x.get("id") or "", 120)
+        or f"found|{x['coin']}|{x['orderAt']}|{x['side']}",
+        "coin": x["coin"],
+        "tf": x["tf"],
+        "side": x["side"],
+        "kz": x["kz"],
+        "setup": _text(x.get("setup") or "", 120),
+        "orderAt": x["orderAt"],
+        "touchAt": x.get("touchAt") if _num(x.get("touchAt")) else None,
+        "entry": x["entry"],
+        "stop": x["stop"],
+        "target": x["target"],
+        "facts": facts,
+        "study": _text(x.get("study") or "", 400),
+        "status": "new",
+    }
+
+
+def import_findings(lab_dir, items):
+    """The finder's run: new findings join the list; a finding the trader took or set aside keeps its state. Returns the
+    counts."""
+    if not isinstance(items, list) or len(items) > 2000:
+        raise StoreError("findings come as a list of at most 2000")
+    fresh = [_finding(x) for x in items]
+    with _lock:
+        old = {x["id"]: x for x in findings(lab_dir)}
+        kept = [x for x in old.values() if x.get("status") != "new"]
+        seen = {x["id"] for x in kept}
+        out, added = list(kept), 0
+        for x in fresh:
+            if x["id"] in seen:
+                continue
+            seen.add(x["id"])
+            out.append(dict(x, foundAt=old.get(x["id"], {}).get("foundAt") or _now()))
+            added += 0 if x["id"] in old else 1
+        _write_findings(lab_dir, out)
+    return {"findings": len(out), "added": added, "kept": len(kept)}
+
+
+def _set_finding(lab_dir, fid, fn):
+    with _lock:
+        items = findings(lab_dir)
+        for i, x in enumerate(items):
+            if x.get("id") == fid:
+                items[i] = fn(dict(x))
+                _write_findings(lab_dir, items)
+                return items[i]
+    raise StoreError("unknown finding")
+
+
+def take_finding(lab_dir, fid):
+    """The trader takes a finding to the review: a new trade of their own at its position, named as its setup, waiting for Go
+    (D87). The finding remembers the trade."""
+    x = next((f for f in findings(lab_dir) if f.get("id") == fid), None)
+    if x is None:
+        raise StoreError("unknown finding")
+    if x.get("status") == "taken" and x.get("tradeId"):
+        return x, get(lab_dir, x["tradeId"])
+    trade = create(
+        lab_dir,
+        {
+            "coin": x["coin"],
+            "tf": x["tf"],
+            "side": x["side"],
+            "entryTime": x["orderAt"],
+            "entry": x["entry"],
+            "stop": x["stop"],
+            "target": x["target"],
+            "name": x.get("setup") or "",
+        },
+    )
+    done = _set_finding(
+        lab_dir,
+        fid,
+        lambda f: dict(f, status="taken", tradeId=trade["id"], takenAt=_now()),
+    )
+    return done, trade
+
+
+def dismiss_finding(lab_dir, fid, why):
+    """Not the trader's setup, with the reason in their words (what the finder must learn)."""
+    why = _text(why or "", 400).strip()
+    if not why:
+        raise StoreError("say why it is not your setup")
+    return _set_finding(
+        lab_dir,
+        fid,
+        lambda f: dict(f, status="not mine", why=why, dismissedAt=_now()),
+    )
+
+
+def reopen_finding(lab_dir, fid):
+    return _set_finding(
+        lab_dir,
+        fid,
+        lambda f: {
+            k: v
+            for k, v in dict(f, status="new").items()
+            if k not in ("why", "dismissedAt")
+        },
+    )

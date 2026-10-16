@@ -131,11 +131,11 @@ def _sweep(trade, m1, lines, step):
         if kinds == {"low" if side == -1 else "high"}:
             continue
         if (
-            E.session_only(lv)
+            E.ends_when_taken(lv)
             and lv.get("takenAt") is not None
             and lv["takenAt"] < at - 3 * HOUR
         ):
-            continue  # D114: a session level taken before the window is gone from the chart, no level to sweep
+            continue  # D114, D133: a session level or a liquidity level taken before the window is gone, no level to sweep
         # every move beyond the level: from the first minute that reached it, coming from the trade's side, to the first
         # candle of the trade's timeframe that closed back; the last whole move before the entry counts
         reach, back, cur, moves = None, None, None, []

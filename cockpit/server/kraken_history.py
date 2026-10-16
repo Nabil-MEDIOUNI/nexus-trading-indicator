@@ -413,6 +413,29 @@ class History:
                     self.db.execute("ROLLBACK")
                     raise
 
+    def heal_agg(self, coin, frm, to, tfs=("5m", "15m", "1h", "4h", "1d")):
+        """D134: the higher timeframes of [frm, to) built again where they are short of the minutes under them (2026-10-16: BTC's
+        5m candles of 14 Oct 13:55 to 18:10 UTC were missing while every minute was there, and the chart showed the hole as a
+        complete range; the cause was not found, every writer of the minutes rebuilds after it). Returns the timeframes built
+        again."""
+        healed = []
+        for tf in tfs:
+            ms = TF_MIN[tf] * MIN
+            a, b = bucket_start(tf, frm), bucket_start(tf, to)
+            with self.lock:
+                have = self.db.execute(
+                    "SELECT COUNT(DISTINCT t / ?) FROM m1 WHERE pair=? AND t>=? AND t<?",
+                    (ms, coin, a, b),
+                ).fetchone()[0]
+                built = self.db.execute(
+                    "SELECT COUNT(*) FROM agg WHERE pair=? AND tf=? AND t>=? AND t<?",
+                    (coin, tf, a, b),
+                ).fetchone()[0]
+            if have != built:
+                self.rebuild_agg(coin, frm=a, tfs=(tf,))
+                healed.append(tf)
+        return healed
+
     # ---- reading
     def rows(self, coin, tf, frm, to):
         """Candles with open time in [frm, to] as [t, o, h, l, c, v]. The newest higher-timeframe candle may still be open."""
@@ -827,6 +850,20 @@ class Keeper(threading.Thread):
         """Every 4th round one coin's last 72 hours are checked against Kraken's own hourly candles and repaired where they
         differ (History.audit), each coin in turn: about once an hour each. Not while a coin is being filled or Kraken limits."""
         self.rounds += 1
+        # D134: every round, each coin's higher timeframes of the last 3 days against the minutes under them, built again where
+        # they are short (a hole the chart would show as complete)
+        now = int(time.time() * 1000)
+        for c in self.coins:
+            try:
+                got = self.history.heal_agg(c, now - 3 * 24 * 3600000, now)
+                if got:
+                    self.log(
+                        f"{c}: the {', '.join(got)} candles were short of their minutes, built again"
+                    )
+            except Exception as e:  # noqa: BLE001 - the next round tries again
+                self.log(
+                    f"{c}: the check of the higher timeframes failed: {str(e)[:120]}"
+                )
         if self.behind or self.cool or self.rounds % 4 or not self.audit:
             return
         coin = self.coins[(self.rounds // 4) % len(self.coins)]

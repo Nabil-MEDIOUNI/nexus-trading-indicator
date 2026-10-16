@@ -13,7 +13,9 @@
   const dir = (s) => (s > 0 ? "up" : s < 0 ? "down" : "mixed");
 
   // one timeframe: bars [{time, open, high, low, close, volume}] in time order, ms its candle length, at the moment
-  function frame(barsAll, ms, at, price) {
+  // minutes (D133): the 1m candles up to the moment, read for what happened inside the candle still forming (a sweep, a return
+  // into a gap) that the closed candles cannot know yet
+  function frame(barsAll, ms, at, price, minutes) {
     const bars = barsAll.filter((b) => b.time + ms <= at); // closed by the moment: nothing after it is read
     if (bars.length < 30) return null;
     const n = bars.length, last = bars[n - 1], close = price == null ? last.close : price;
@@ -29,14 +31,18 @@
     const dv = divs[divs.length - 1];
     // the trader's FVG as this timeframe's chart draws it (D111, engine/drawn.js): complete by the moment, not closed through, not
     // come back into, tall enough, the nearest per direction; nothing the chart does not draw
-    const gaps = D.fvgShown(bars, ms, { now: at, price: close }).filter((z) => !z.forming && z.knownAt <= at);
+    const formingFrom = last.time + ms, early = (minutes || []).filter((m) => m.time < at);
+    // D133: the minutes of the candle still forming say a return into a gap its close has not shown yet
+    const gaps = D.fvgShown(bars, ms, { now: at, price: close, lower: ms > MIN ? early.filter((m) => m.time >= formingFrom) : null }).filter((z) => !z.forming && z.knownAt <= at);
     const near = (list, above) => list.filter((z) => (above ? z.lo > close : z.hi < close)).sort((a, b) => (above ? a.lo - b.lo : b.hi - a.hi))[0] || null;
     const inside = gaps.filter((z) => z.lo <= close && close <= z.hi).sort((a, b) => b.knownAt - a.knownAt)[0] || null;
     const gap = (z) => (z ? { dir: z.dir > 0 ? "bullish" : "bearish", lo: r6(z.lo), hi: r6(z.hi), from: z.t1, known: z.knownAt, touched: z.firstTouchAt !== null } : null);
     // Liquidity Swings: the levels still live (not traded through), the nearest above and below
-    const ls = D.liquidityShown(bars).filter((x) => x.live);
-    const lv = (above) => ls.filter((x) => (above ? x.y > close : x.y < close)).sort((a, b) => (above ? a.y - b.y : b.y - a.y))[0] || null;
-    const level = (x) => (x ? { price: r6(x.y), since: x.t1 } : null);
+    // D133: a level price traded beyond is swept (its liquidity taken), though the pine's line runs on until a close; said apart
+    const ls = D.liquidityShown(bars).filter((x) => x.live).map((x) => Object.assign({}, x, { sweptAt: D.sweptAt(x, bars, ms, early, at) }));
+    const lv = (above) => ls.filter((x) => x.sweptAt === null && (above ? x.y > close : x.y < close)).sort((a, b) => (above ? a.y - b.y : b.y - a.y))[0] || null;
+    const level = (x) => (x ? { price: r6(x.y), since: x.t1, side: x.high ? "high" : "low" } : null);
+    const swept = ls.filter((x) => x.sweptAt !== null).map((x) => Object.assign(level(x), { sweptAt: x.sweptAt }));
     // S/R channels (the last 290 candles, as the indicator): the one price stands in, the nearest above and below
     const ch = D.srShown(bars.slice(-600));
     const chIn = ch.find((c) => c.bottom <= close && close <= c.top) || null;
@@ -59,7 +65,7 @@
       ema: { state: dir(em.state), fast: r6(em.fast), slow: r6(em.slow) },
       rsi: { value: rsi[n - 1] == null ? null : Math.round(rsi[n - 1] * 10) / 10, divergence: dv ? { kind: dv.kind === "bull" ? "bullish" : "bearish", known: dv.knownAt } : null },
       fvg: { inside: gap(inside), above: gap(near(gaps, true)), below: gap(near(gaps, false)) },
-      liquidity: { above: level(lv(true)), below: level(lv(false)) },
+      liquidity: { above: level(lv(true)), below: level(lv(false)), swept },
       sr: { inside: zone(chIn), above: zone(chUp), below: zone(chDn) },
       volume: { lastVsAverage: v20 > 0 ? Math.round(((last.volume || 0) / v20) * 100) / 100 : null, legs: legs.length === 2 ? { last: legs[1].dir, ratio: legs[0].perCandle > 0 ? Math.round((legs[1].perCandle / legs[0].perCandle) * 100) / 100 : null } : null },
     };
@@ -68,7 +74,18 @@
   // byTf: { "1m": bars, "5m": bars, ... } (any subset); at: the moment (ms); price: the entry price (where "above" and "below" are read from)
   function stateAt(byTf, at, price) {
     const out = {};
-    for (const [tf, mins] of TFS) if (byTf[tf]) { const f = frame(byTf[tf], mins * MIN, at, price); if (f) out[tf] = f; }
+    // D133: the finest candles held for every stretch (the minutes of the last day, then 5m, 15m and 1H before them): a sweep or
+    // a return into a gap is timed by them, the hour at worst (a Daily liquidity swept at 17:54 was said at the Daily's open)
+    const fine = [];
+    let until = Infinity;
+    for (const tf of ["1m", "5m", "15m", "1h"]) {
+      const xs = byTf[tf] || [];
+      if (!xs.length) continue;
+      for (const b of xs) if (b.time < until) fine.push(b);
+      until = Math.min(until, xs[0].time);
+    }
+    fine.sort((a, z) => a.time - z.time);
+    for (const [tf, mins] of TFS) if (byTf[tf]) { const f = frame(byTf[tf], mins * MIN, at, price, fine); if (f) out[tf] = f; }
     return out;
   }
 

@@ -508,11 +508,25 @@ def fresh_chart(chart, state):
                         "forming": False,
                     }
                 )
-        for x in (f.get("liquidity") or {}).values():
+        # D133: each level with the time of its swing, its side and, when price traded beyond it, the sweep (the pine's line
+        # runs on until a close, the liquidity is taken at the first price beyond it)
+        got = f.get("liquidity") or {}
+        for x in [got.get("above"), got.get("below")] + list(got.get("swept") or []):
             if x:
-                liq.append(
-                    {"name": f"Liq ({nm})", "price": x["price"], "closedThrough": False}
-                )
+                one = {
+                    "name": f"Liq ({nm})",
+                    "price": x["price"],
+                    "closedThrough": False,
+                }
+                if x.get("since") is not None:
+                    one["since"] = datetime.fromtimestamp(
+                        x["since"] / 1000, timezone.utc
+                    ).strftime("%Y-%m-%dT%H:%MZ")
+                if x.get("side") in ("high", "low"):
+                    one["side"] = x["side"]
+                if x.get("sweptAt") is not None:
+                    one["sweptAt"] = x["sweptAt"]
+                liq.append(one)
         for c in (f.get("sr") or {}).values():
             if c:
                 sr.append(

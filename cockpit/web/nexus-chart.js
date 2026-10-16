@@ -666,8 +666,11 @@
           if (span <= ms || !ctx[key] || ctx[key].length < 40) continue;
           const c = HTF_TF[span / MIN], name = HTF_NAME[span / MIN], lq = NexusLiquidity.liquiditySwings(ctx[key], opts);
           // live levels only, as that timeframe's own chart draws them now, each to its own end (D86: a level ended at the next
-          // pivot or closed through is no level); then the nearest above and below price
-          for (const x of aroundPrice(lq.levels.filter((x) => x.live), (x) => x.y, (x) => x.y, last.close)) {
+          // pivot or closed through is no level), and not swept (D133: the trader, "why liq (4h) is shown in smaller timeframes
+          // ... when it was already swept, where candles touched it": the pine's line runs on until a 4H close, the liquidity is
+          // taken at the first price beyond it, on this chart's candles or the higher timeframe's wicks); the nearest above and below
+          const unswept = lq.levels.filter((x) => x.live && !(root.NexusDrawn && NexusDrawn.sweptAt(x, ctx[key], span, b) !== null));
+          for (const x of aroundPrice(unswept, (x) => x.y, (x) => x.y, last.close)) {
             state.liqHtf.push({ name: `Liq (${name})`, price: x.y, since: x.t1 });
             items.push({ type: "line", t1: x.t1, p1: x.y, t2: x.t2, p2: x.y, color: `rgba(${c},0.85)`, width: 1, dash: "dotted" });
             items.push({ type: "label", t: Math.min(x.t2, last.time + 20 * ms), p: x.y, text: `Liq (${name})`, color: `rgba(${c},1)`, side: "right", size: FONT.tiny });
@@ -686,7 +689,8 @@
         for (const [key, span] of [["m15", 15 * MIN], ["h1", 60 * MIN], ["h4", 240 * MIN], ["d", 1440 * MIN], ["w", 10080 * MIN]]) if (span > ms && fv[key] && ctx[key] && ctx[key].length) sets.push([ctx[key], span]);
         for (const [list, span] of sets) {
           const name = `FVG (${NAME[span / MIN] || ""})`, small = span <= 15 * MIN, wide = span >= 10080 * MIN;
-          for (const z of NexusDrawn.fvgShown(list, span, { now: nowRef, price: last.close, perSide: span === ms ? fv.maxPerSide : fv.htfPerSide, settings: fv })) {
+          // D133: a higher timeframe's gap this chart's candles came back into is not fresh, before its own candle closes
+          for (const z of NexusDrawn.fvgShown(list, span, { now: nowRef, price: last.close, perSide: span === ms ? fv.maxPerSide : fv.htfPerSide, settings: fv, lower: span === ms ? null : b })) {
             if (z.forming && fv.forming === false) continue;
             state.fvgs.push({ name, top: z.hi, bottom: z.lo, from: z.t1, knownAt: z.knownAt, forming: !!z.forming }); // knownAt: the close of its third candle, from when the gap is there
             // the chart's own gaps in the trader's template (black, grey fill); each higher timeframe in a colour of its own (D39)
