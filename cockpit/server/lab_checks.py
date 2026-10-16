@@ -120,7 +120,7 @@ def _sweep(trade, m1, lines, step):
     at, e, side = E.order_at(trade), trade["entry"], trade["side"]
     risk = abs(e - trade["stop"])
     rows = [r for r in m1 if at - 3 * HOUR <= r[0] < at]
-    best = None
+    best, found = None, []
     for lv in lines:
         p = lv["price"]
         if not risk or abs(p - e) > 3 * risk:
@@ -172,18 +172,33 @@ def _sweep(trade, m1, lines, step):
             back - (reach[0] - reach[0] % step) >= MAX_BACK * step
         )  # held beyond it first: acceptance, then a reclaim
         key = (late, rank, -reach[0])
+        got = {
+            "key": key,
+            "level": lv,
+            "reach": reach[0],
+            "back": back,
+            "late": late,
+            "candles": (back - (reach[0] - reach[0] % step)) // step,
+            "moves": moves,
+            "ext": ext[2] if side == -1 else ext[3],
+            "extAt": ext[0],
+        }
+        found.append(got)
         if best is None or key < best["key"]:
-            best = {
-                "key": key,
-                "level": lv,
-                "reach": reach[0],
-                "back": back,
-                "late": late,
-                "candles": (back - (reach[0] - reach[0] % step)) // step,
-                "moves": moves,
-                "ext": ext[2] if side == -1 else ext[3],
-                "extAt": ext[0],
-            }
+            best = got
+    if best is not None and not best["late"]:
+        # D132: a better ranked level price took and held beyond, the sweep coming inside that move (BTC 30 Sep: the Asia low
+        # taken at 08:14, held under to the 5m candle of 09:15, yesterday's New York PM low swept at 09:00 inside it; the
+        # trader: "the 08:10 touch counts, the change of character can come later"). Said with the sweep, the check as D89.
+        held = [
+            x
+            for x in found
+            if x["late"]
+            and x["key"][1] < best["key"][1]
+            and x["reach"] < best["reach"] < x["back"] + step
+        ]
+        if held:
+            best["held"] = min(held, key=lambda x: (x["key"][1], -x["reach"]))
     return best
 
 
@@ -386,7 +401,14 @@ def checklist(trade, chart, m1, by_tf=None, market=None, others=None):
             f"Price {verb} at {_clock(sw['reach'], at)}{nth}, but the {say} closed back {back_word} it only with the candle of"
             f" {_clock(sw['back'], at)}, {sw['candles']} candles later: price held beyond it first"
             if sw["late"]
-            else f"Price {verb} at {_clock(sw['reach'], at)}{nth}, and the {say} candle of {_clock(sw['back'], at)} closed back {back_word} it",
+            else (
+                f"Price took {_named(sw['held']['level']['names'])} at {_clock(sw['held']['reach'], at)} and held"
+                f" {'above' if side == -1 else 'under'} it until the {say} candle of {_clock(sw['held']['back'], at)} closed back"
+                f" {back_word} it. Inside that move price"
+                if sw.get("held")
+                else "Price"
+            )
+            + f" {verb} at {_clock(sw['reach'], at)}{nth}, and the {say} candle of {_clock(sw['back'], at)} closed back {back_word} it",
             sw["extAt"],
         )
         behind = [

@@ -735,6 +735,35 @@ class Checklist(unittest.TestCase):
         c = self.checks(rows=rows, market=market, chart=sr)
         self.assertTrue(c["sweep"]["ok"], c["sweep"]["fact"])
 
+    def test_a_level_taken_and_held_beyond_is_said_with_the_sweep_inside_its_move(self):
+        # D132, the BTC buy of 30 Sep (the trader's flag): London took the Asia low at 08:14 and held under it until the 5m
+        # candle of 09:15 closed back above; inside that move price took yesterday's New York PM low at 09:00 and closed back at
+        # once. The trader: "the 08:10 touch counts, the change of character can come later". The check named the New York PM
+        # low alone. The mirror here: the Asia high taken at 08:40 and held above it to the 5m candle of 09:10, the equal highs
+        # inside that move at 09:05.
+        rows = self.rows
+        for k in range(
+            30
+        ):  # 08:40 to 09:09 above the Asia high (121.27), under the equal highs (121.33)
+            rows = with_bar(
+                rows, self.at - 55 * MIN + k * MIN, 121.3, 121.31, 121.29, 121.3
+            )
+        rows = with_bar(
+            rows, self.at - 30 * MIN, 121.3, 121.35, 121.29, 121.3
+        )  # 09:05: over the equal highs
+        chart = {"equalHighsLows": [{"label": "EQH", "price": 121.33}]}
+        c = self.checks(rows=rows, chart=chart)
+        self.assertTrue(c["sweep"]["ok"], c["sweep"]["fact"])
+        self.assertEqual(
+            c["sweep"]["fact"],
+            "Price took the Asia high (also previous day's high) at 08:40 and held above it until the 5m candle of 09:10 closed"
+            " back under it. Inside that move price took the equal highs at 09:05, and the 5m candle of 09:05 closed back under it",
+        )
+        # without the equal highs the Asia high alone is late, as before (D89)
+        c = self.checks(rows=rows)
+        self.assertFalse(c["sweep"]["ok"])
+        self.assertIn("6 candles later: price held beyond it first", c["sweep"]["fact"])
+
     def test_a_buy_reads_the_other_way(self):
         # the same morning mirrored: Asia low 120.73 taken at 09:05, the 5m changes character up
         at = self.at
