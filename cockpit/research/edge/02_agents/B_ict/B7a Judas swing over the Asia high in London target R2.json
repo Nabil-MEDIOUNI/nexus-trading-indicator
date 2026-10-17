@@ -1,0 +1,117 @@
+{
+ "name": "B7a Judas swing over the Asia high in London target R2",
+ "hypothesis": "A take of the Asia high in London's first 30 minutes that closes back under it is the fake move and reverses.",
+ "rule": "London, first 30 minutes, the Asia high taken on this 5m candle and the close back under it: sell at the close, stop past the candle's high. Target R2.",
+ "result": {
+  "all": {
+   "n": 0,
+   "win": null,
+   "avgR": null,
+   "avgRnet": null,
+   "sumR": 0,
+   "longestLosing": 0,
+   "maxDrawdownR": 0
+  },
+  "byYear": {},
+  "byCoin": {},
+  "byGroup": {},
+  "byWeekday": {},
+  "byWindow": {}
+ },
+ "baseline": null,
+ "walkForward": [
+  {
+   "year": 2020,
+   "trainN": 0,
+   "test": {
+    "n": 0,
+    "win": null,
+    "avgR": null,
+    "avgRnet": null,
+    "sumR": 0,
+    "longestLosing": 0,
+    "maxDrawdownR": 0
+   }
+  },
+  {
+   "year": 2021,
+   "trainN": 0,
+   "test": {
+    "n": 0,
+    "win": null,
+    "avgR": null,
+    "avgRnet": null,
+    "sumR": 0,
+    "longestLosing": 0,
+    "maxDrawdownR": 0
+   }
+  },
+  {
+   "year": 2022,
+   "trainN": 0,
+   "test": {
+    "n": 0,
+    "win": null,
+    "avgR": null,
+    "avgRnet": null,
+    "sumR": 0,
+    "longestLosing": 0,
+    "maxDrawdownR": 0
+   }
+  },
+  {
+   "year": 2023,
+   "trainN": 0,
+   "test": {
+    "n": 0,
+    "win": null,
+    "avgR": null,
+    "avgRnet": null,
+    "sumR": 0,
+    "longestLosing": 0,
+    "maxDrawdownR": 0
+   }
+  },
+  {
+   "year": 2024,
+   "trainN": 0,
+   "test": {
+    "n": 0,
+    "win": null,
+    "avgR": null,
+    "avgRnet": null,
+    "sumR": 0,
+    "longestLosing": 0,
+    "maxDrawdownR": 0
+   }
+  },
+  {
+   "year": 2025,
+   "trainN": 0,
+   "test": {
+    "n": 0,
+    "win": null,
+    "avgR": null,
+    "avgRnet": null,
+    "sumR": 0,
+    "longestLosing": 0,
+    "maxDrawdownR": 0
+   }
+  },
+  {
+   "year": 2026,
+   "trainN": 0,
+   "test": {
+    "n": 0,
+    "win": null,
+    "avgR": null,
+    "avgRnet": null,
+    "sumR": 0,
+    "longestLosing": 0,
+    "maxDrawdownR": 0
+   }
+  }
+ ],
+ "signals": 311,
+ "tf": "5m"
+}

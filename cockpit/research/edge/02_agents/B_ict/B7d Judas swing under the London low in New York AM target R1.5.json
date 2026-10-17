@@ -1,0 +1,117 @@
+{
+ "name": "B7d Judas swing under the London low in New York AM target R1.5",
+ "hypothesis": "The mirror of B7c.",
+ "rule": "New York AM, first 30 minutes, the London low taken and the close back above it: buy, stop past the candle's low. Target R1.5.",
+ "result": {
+  "all": {
+   "n": 0,
+   "win": null,
+   "avgR": null,
+   "avgRnet": null,
+   "sumR": 0,
+   "longestLosing": 0,
+   "maxDrawdownR": 0
+  },
+  "byYear": {},
+  "byCoin": {},
+  "byGroup": {},
+  "byWeekday": {},
+  "byWindow": {}
+ },
+ "baseline": null,
+ "walkForward": [
+  {
+   "year": 2020,
+   "trainN": 0,
+   "test": {
+    "n": 0,
+    "win": null,
+    "avgR": null,
+    "avgRnet": null,
+    "sumR": 0,
+    "longestLosing": 0,
+    "maxDrawdownR": 0
+   }
+  },
+  {
+   "year": 2021,
+   "trainN": 0,
+   "test": {
+    "n": 0,
+    "win": null,
+    "avgR": null,
+    "avgRnet": null,
+    "sumR": 0,
+    "longestLosing": 0,
+    "maxDrawdownR": 0
+   }
+  },
+  {
+   "year": 2022,
+   "trainN": 0,
+   "test": {
+    "n": 0,
+    "win": null,
+    "avgR": null,
+    "avgRnet": null,
+    "sumR": 0,
+    "longestLosing": 0,
+    "maxDrawdownR": 0
+   }
+  },
+  {
+   "year": 2023,
+   "trainN": 0,
+   "test": {
+    "n": 0,
+    "win": null,
+    "avgR": null,
+    "avgRnet": null,
+    "sumR": 0,
+    "longestLosing": 0,
+    "maxDrawdownR": 0
+   }
+  },
+  {
+   "year": 2024,
+   "trainN": 0,
+   "test": {
+    "n": 0,
+    "win": null,
+    "avgR": null,
+    "avgRnet": null,
+    "sumR": 0,
+    "longestLosing": 0,
+    "maxDrawdownR": 0
+   }
+  },
+  {
+   "year": 2025,
+   "trainN": 0,
+   "test": {
+    "n": 0,
+    "win": null,
+    "avgR": null,
+    "avgRnet": null,
+    "sumR": 0,
+    "longestLosing": 0,
+    "maxDrawdownR": 0
+   }
+  },
+  {
+   "year": 2026,
+   "trainN": 0,
+   "test": {
+    "n": 0,
+    "win": null,
+    "avgR": null,
+    "avgRnet": null,
+    "sumR": 0,
+    "longestLosing": 0,
+    "maxDrawdownR": 0
+   }
+  }
+ ],
+ "signals": 413,
+ "tf": "5m"
+}

@@ -1,0 +1,117 @@
+{
+ "name": "B7b Judas swing under the Asia low in London target asiaHighDist",
+ "hypothesis": "The mirror of B7a.",
+ "rule": "London, first 30 minutes, the Asia low taken and the close back above it: buy at the close, stop past the candle's low. Target asiaHighDist.",
+ "result": {
+  "all": {
+   "n": 0,
+   "win": null,
+   "avgR": null,
+   "avgRnet": null,
+   "sumR": 0,
+   "longestLosing": 0,
+   "maxDrawdownR": 0
+  },
+  "byYear": {},
+  "byCoin": {},
+  "byGroup": {},
+  "byWeekday": {},
+  "byWindow": {}
+ },
+ "baseline": null,
+ "walkForward": [
+  {
+   "year": 2020,
+   "trainN": 0,
+   "test": {
+    "n": 0,
+    "win": null,
+    "avgR": null,
+    "avgRnet": null,
+    "sumR": 0,
+    "longestLosing": 0,
+    "maxDrawdownR": 0
+   }
+  },
+  {
+   "year": 2021,
+   "trainN": 0,
+   "test": {
+    "n": 0,
+    "win": null,
+    "avgR": null,
+    "avgRnet": null,
+    "sumR": 0,
+    "longestLosing": 0,
+    "maxDrawdownR": 0
+   }
+  },
+  {
+   "year": 2022,
+   "trainN": 0,
+   "test": {
+    "n": 0,
+    "win": null,
+    "avgR": null,
+    "avgRnet": null,
+    "sumR": 0,
+    "longestLosing": 0,
+    "maxDrawdownR": 0
+   }
+  },
+  {
+   "year": 2023,
+   "trainN": 0,
+   "test": {
+    "n": 0,
+    "win": null,
+    "avgR": null,
+    "avgRnet": null,
+    "sumR": 0,
+    "longestLosing": 0,
+    "maxDrawdownR": 0
+   }
+  },
+  {
+   "year": 2024,
+   "trainN": 0,
+   "test": {
+    "n": 0,
+    "win": null,
+    "avgR": null,
+    "avgRnet": null,
+    "sumR": 0,
+    "longestLosing": 0,
+    "maxDrawdownR": 0
+   }
+  },
+  {
+   "year": 2025,
+   "trainN": 0,
+   "test": {
+    "n": 0,
+    "win": null,
+    "avgR": null,
+    "avgRnet": null,
+    "sumR": 0,
+    "longestLosing": 0,
+    "maxDrawdownR": 0
+   }
+  },
+  {
+   "year": 2026,
+   "trainN": 0,
+   "test": {
+    "n": 0,
+    "win": null,
+    "avgR": null,
+    "avgRnet": null,
+    "sumR": 0,
+    "longestLosing": 0,
+    "maxDrawdownR": 0
+   }
+  }
+ ],
+ "signals": 360,
+ "tf": "5m"
+}
