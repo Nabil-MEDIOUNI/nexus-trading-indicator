@@ -11,14 +11,15 @@ const E1 = require("../../engine/session-edge.js");
 const H = require("../lib/harness.js");
 
 const DAY = 864e5;
-const FROM = Date.UTC(2019, 0, 1), TO = Date.UTC(2026, 9, 17);
-const OUT = process.argv[3] || path.join(process.env.LOCALAPPDATA || path.join(os.homedir(), ".nexus-cockpit"), "nexus-cockpit", "research", "session-edge2", "v1");
+const FROM = Date.UTC(2017, 0, 1), TO = Date.UTC(2026, 9, 17); // 2017 and 2018: the hold out of iteration 2, never read before it
+const OUT = process.argv[3] || path.join(process.env.LOCALAPPDATA || path.join(os.homedir(), ".nexus-cockpit"), "nexus-cockpit", "research", "session-edge2", "v2"); // v2: the features per confirmation (the audit of 2026-10-17), the weekly, the new features
 
 // the candles of [a, z) with the warm-up each timeframe needs, and the days after for the trades to end
 function candles(db, coin, a, z) {
   return {
     b5: T.load(db, coin, "5m", a - 20 * DAY, z + 3 * DAY), b15: T.load(db, coin, "15m", a - 40 * DAY, z + 3 * DAY), b1h: T.load(db, coin, "1h", a - 130 * DAY, z + 3 * DAY),
     b4h: T.load(db, coin, "4h", a - 420 * DAY, z + 3 * DAY), b1d: T.load(db, coin, "1d", a - 600 * DAY, z + 3 * DAY),
+    b1w: T.load(db, coin, "1w", a - 1500 * DAY, z + 3 * DAY),
   };
 }
 

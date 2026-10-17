@@ -3,7 +3,7 @@
 //   node cockpit/research/session-edge2/setups.js <iteration name>  -> v1/<iteration>/setups.md
 "use strict";
 const fs = require("fs"), path = require("path");
-const name = process.argv[2] || "i1", dir = path.join(__dirname, "v1", name);
+const name = process.argv[2] || "i2", dir = path.join(__dirname, process.env.SE2_V || "v2", name);
 const acc = JSON.parse(fs.readFileSync(path.join(dir, "accepted.json"), "utf8"));
 const pf = JSON.parse(fs.readFileSync(path.join(dir, "portfolio.json"), "utf8"));
 const found = JSON.parse(fs.readFileSync(path.join(dir, "found.json"), "utf8"));

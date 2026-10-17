@@ -104,3 +104,17 @@ test("London is no setup on the Asia side touched before it, and only the first 
   first[j].low = lv.box.low;
   if (j < ev.i) assert.strictEqual(K.london(ev, K.context(first, bars(f.b1h), { "4h": bars(f.h4), "1d": bars(f.d1), "1w": bars(f.w1) }, ctx.minutes), K.dayLevels(first)), null);
 });
+
+test("a session with a gap of hours inside it is one box with the whole session's high and low (a thin coin)", () => {
+  // the audit of 2026-10-17 (D139): CRV on 26 Apr 2024 traded in 58 five minute slots; London's box started again after a gap of
+  // more than two hours and the later part overwrote the session, so its high read 0.438 where the candles say 0.442
+  const f = FIX.find((x) => x.day === "2026-10-05"), b5 = bars(f.b5), boxes = K.sessionBoxes(b5);
+  const ldn = boxes.find((x) => x.key === "London" && x.start >= f.from), i0 = K.at(b5, ldn.start), i1 = K.at(b5, ldn.end);
+  // the same candles with the middle of London missing (two and a half hours of no trades), the first candle the session's high
+  const thin = b5.slice(0, i0 + 1).concat(b5.slice(i1 - 4));
+  thin[i0] = { ...thin[i0], high: ldn.high * 1.01 };
+  const again = K.sessionBoxes(thin).filter((x) => x.key === "London" && x.start === ldn.start);
+  assert.strictEqual(again.length, 1, "one London box");
+  assert.strictEqual(again[0].high, ldn.high * 1.01, "the session's high from before the gap");
+  assert.strictEqual(again[0].end, ldn.end);
+});

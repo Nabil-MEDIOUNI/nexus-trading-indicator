@@ -7,17 +7,17 @@ const fs = require("fs"), path = require("path");
 const Q = require("./search.js");
 const S = require("../session-edge/lib.js");
 
-const name = process.argv[2] || "i1", dir = path.join(__dirname, "v1", name);
+const name = process.argv[2] || "i2", dir = path.join(__dirname, process.env.SE2_V || "v2", name);
 const acc = JSON.parse(fs.readFileSync(path.join(dir, "accepted.json"), "utf8"));
 const rows = Q.load(() => true);
-const test = (x, f) => (f[0] === "!" ? !x.f[f.slice(1)] : !!x.f[f]);
+const E = require("../../engine/session-edge2.js");
 const nameOf = (c) => `${c.pair} ${c.before} ${c.first === 1 ? "high" : "low"} ${c.kind} [${c.filters.join(" + ")}] ${c.key}`;
 function tradesOf(c) {
   const out = [];
   for (const r of rows) {
     if (r.pair !== c.pair || r.first !== c.first || (c.before !== "any" && r.before !== c.before)) continue;
     const x = r.k && r.k[c.kind];
-    if (!x || !c.filters.every((f) => test(x, f))) continue;
+    if (!x || !c.filters.every((f) => E.feature(x, f, c.key))) continue;
     const v = x.res[c.key];
     if (!v || v[0] == null) continue;
     out.push({ setup: nameOf(c), coin: r.coin, w: r.w, R: v[0], filledAt: r.start + v[1] * 60000, exitAt: v[2] == null ? null : r.start + v[2] * 60000, hours: v[2] == null ? null : (v[2] - v[1]) / 60 });

@@ -8,9 +8,9 @@
 //   label(ctx, day, pair)       -> one row: session-edge's labels, the features and the trades of both kinds
 //   PAIRS, OUTSIDE, KEYS        -> the pairs (the killzones' and the outside windows'), the outside windows, the trade keys
 (function (root, factory) {
-  if (typeof module === "object" && module.exports) module.exports = factory(require("./session-edge.js"), require("./killzone-setups.js"), require("./fvg.js"), require("./order-blocks.js"), require("./sr-channels.js"));
-  else root.NexusSessionEdge2 = factory(root.NexusSessionEdge, root.NexusKillzones, root.NexusFvg, root.NexusOrderBlocks, root.NexusSR);
-})(typeof self !== "undefined" ? self : this, function (E, K, F, OB, SR) {
+  if (typeof module === "object" && module.exports) module.exports = factory(require("./session-edge.js"), require("./killzone-setups.js"), require("./fvg.js"), require("./order-blocks.js"), require("./sr-channels.js"), require("./liquidity-swings.js"));
+  else root.NexusSessionEdge2 = factory(root.NexusSessionEdge, root.NexusKillzones, root.NexusFvg, root.NexusOrderBlocks, root.NexusSR, root.NexusLiquidity);
+})(typeof self !== "undefined" ? self : this, function (E, K, F, OB, SR, LQ) {
   const MIN = 60000, M5 = 5 * MIN, HOUR = 60 * MIN, DAY = 24 * HOUR, BUF = E.BUF, CAP = 36 * HOUR;
   const at = K.at;
   // the windows outside the killzones, New York clock, each read against the two sessions before it
@@ -57,6 +57,7 @@
     ctx.zones = {}; ctx.zoneT = {};
     for (const tf of Object.keys(TF)) { const b = tf === "15m" ? bars.b15 : tf === "1h" ? bars.b1h : bars.b4h; ctx.zones[tf] = zonesOf(b, tf); ctx.zoneT[tf] = ctx.zones[tf].map((z) => z.knownAt); }
     ctx.v5 = relVol(bars.b5); ctx.v15 = relVol(bars.b15); ctx.atr1h = atrOf(bars.b1h); ctx.srCache = new Map();
+    if (bars.b1w && bars.b1w.length) ctx.f1w = E.frame(bars.b1w, 7 * DAY); // the Weekly swing, for the top down read
     return ctx;
   }
 
@@ -89,6 +90,15 @@
     if (k < 40) return [];
     const key = tf + "|" + k;
     if (!ctx.srCache.has(key)) { if (ctx.srCache.size > 5000) ctx.srCache.clear(); ctx.srCache.set(key, SR.srChannels(f.bars.slice(Math.max(0, k - 330), k + 1)).map((c) => ({ tf, kind: "sr", lo: c.bottom, hi: c.top }))); }
+    return ctx.srCache.get(key);
+  }
+
+  // the Liquidity Swings levels (the trader's LuxAlgo inputs) live on a timeframe at t, from the candles closed by t
+  function liqAt(ctx, tf, t) {
+    const f = tf === "15m" ? ctx.f15 : ctx.f1h, k = E.closedBy(f, t);
+    if (k < 60) return [];
+    const key = "lq|" + tf + "|" + k;
+    if (!ctx.srCache.has(key)) { if (ctx.srCache.size > 5000) ctx.srCache.clear(); ctx.srCache.set(key, LQ.liquiditySwings(f.bars.slice(Math.max(0, k - 400), k + 1)).levels.filter((l) => l.live).map((l) => ({ y: l.y, high: l.high }))); }
     return ctx.srCache.get(key);
   }
 
@@ -159,40 +169,66 @@
       if (s && s.event && s.dir === side && (kind === "rev" || beyondLv(b.close))) { confs.c15 = { T: b.time + f15.ms, close: b.close, end: side === 1 ? b.high : b.low, choch: !!s.isChoch }; break; }
     }
     if (!confs.c5 && !confs.c15) return null;
-    // the features, read at the first confirmation (known when its order is set)
-    const T0 = Math.min(...Object.values(confs).map((c) => c.T));
-    x.at = T0;
-    let ext = side === 1 ? Infinity : -Infinity, extI = sw.i;
-    for (let i = sw.i; i < at(b5, T0); i++) { const v = side === 1 ? b5[i].low : b5[i].high; if (side === 1 ? v < ext : v > ext) { ext = v; extI = i; } }
-    const zones = zonesAt(ctx, sw.t, side).filter((z) => z.lo <= ext && ext <= z.hi), sr = ["15m", "1h", "4h"].flatMap((tf) => srAt(ctx, tf, sw.t)).filter((z) => z.lo <= ext && ext <= z.hi);
-    const st = (fr) => E.stateOf(fr, T0), d1 = st(ctx.f1d), h4 = st(ctx.f4h), h1 = st(ctx.f1h), m15 = st(ctx.f15);
+    // the features, read at each confirmation (the trade's own: a 15m entry reads the 15m candle, the audit of 2026-10-17 found the
+    // first confirmation's change of character given to the other timeframe's trade), each known when that order is set
+    x.at = Math.min(...Object.values(confs).map((c) => c.T));
+    x.T = {}; x.f = {};
+    const touchI = sw.i, touchB = b5[sw.i];
     const k1h = E.closedBy(ctx.f1h, sw.t), atr = k1h >= 0 ? ctx.atr1h[k1h] : null;
     const pdMid = row.pdh != null ? (row.pdh + row.pdl) / 2 : null;
     const legVol = (a, z) => { let s = 0, n = 0; for (let i = a; i <= z && i < b5.length; i++) { s += b5[i].volume || 0; n++; } return n ? s / n : 0; };
-    // the confirmation read is the first one (the other may come later: not known at the order, the cut test caught it)
-    const touchI = sw.i, confI = at(b5, T0) - 1, first = confs.c5 && confs.c5.T === T0 ? { ...confs.c5, tf: "5m" } : { ...confs.c15, tf: "15m" };
-    const f = x.f;
-    f.zone = zones.length > 0 || sr.length > 0;
-    f.zoneHTF = zones.some((z) => z.tf !== "15m") || sr.some((z) => z.tf !== "15m");
-    f.zoneFvg = zones.some((z) => z.kind === "fvg");
-    f.zoneOb = zones.some((z) => z.kind === "ob");
-    f.zoneSr = sr.length > 0;
-    f.premium = pdMid != null && side * (pdMid - b5[confI].close) > 0; // a sell above the previous day's middle, a buy under it
-    f.trendWith = d1.swing === side && h4.swing === side;
-    f.trendAgainst = d1.swing === -side && h4.swing === -side;
-    f.h1With = h1.swing === side;
-    f.m15With = m15.internal === side;
-    f.volTake = (ctx.v5[touchI] || 0) >= 1.5;
-    f.volConf = first.tf === "5m" ? (ctx.v5[first.i] || 0) >= 1.5 : (ctx.v15[E.closedBy(ctx.f15, T0)] || 0) >= 1.5;
-    f.volLeg = extI < confI && legVol(extI + 1, confI) > legVol(touchI, extI); // the move off the extreme on more volume than the sweep into it
-    f.shallow = atr != null && Math.abs(ext - lv) < 0.25 * atr;
-    f.quick = T0 - sw.t <= 3 * M5; // confirmed within three 5m candles of the touch (the touch candle's close is the first)
-    f.disp = ctx.fvg.some((z) => z.dir === side && z.tImpulse > b5[extI].time && z.knownAt <= T0); // a 5m FVG in the move off the extreme
-    f.choch = !!first.choch;
-    f.weekend = row.weekend === true || [0, 6].includes(row.weekday);
-    // the levels the sweep took count once it closed back inside by the order (D137 phase 3: known at the order)
-    const back = row.backAt != null && row.backAt <= T0;
-    f.takesPD = back && !!row.takesPD; f.takesP4 = back && !!row.takesP4; f.takesEq = back && !!row.takesEq;
+    const dayNY = new Date(kz.start - K.nyMin(kz.start) * MIN + 4 * HOUR).getUTCDay(), weekend = dayNY === 0 || dayNY === 6;
+    // the higher timeframes' levels at the take: the previous day's, the previous 4H's and the previous week's high and low
+    const k4t = E.closedBy(ctx.f4h, sw.t), p4 = k4t >= 0 ? ctx.f4h.bars[k4t] : null;
+    const kwt = ctx.f1w ? E.closedBy(ctx.f1w, sw.t) : -1, pw = kwt >= 0 ? ctx.f1w.bars[kwt] : null;
+    const nearLv = (p) => p != null && Math.abs(p - lv) <= lv * 0.001;
+    const htfLevel = nearLv(row.pdh) || nearLv(row.pdl) || (!!p4 && (nearLv(p4.high) || nearLv(p4.low))) || (!!pw && (nearLv(pw.high) || nearLv(pw.low)));
+    const liqLevel = ["15m", "1h"].some((tfn) => liqAt(ctx, tfn, sw.t).some((l) => Math.abs(l.y - lv) <= lv * 0.001));
+    const tightRef = atr != null && row.H - row.L < atr;
+    const lateTake = sw.t >= kz.start + 30 * MIN;
+    const rejected = kind === "rev" ? (sw.side === 1 ? touchB.close < lv : touchB.close > lv) : (sw.side === 1 ? touchB.close > lv : touchB.close < lv);
+    for (const [cName, c] of Object.entries(confs)) {
+      const T0 = c.T;
+      x.T[cName] = T0;
+      let ext = side === 1 ? Infinity : -Infinity, extI = sw.i;
+      for (let i = sw.i; i < at(b5, T0); i++) { const v = side === 1 ? b5[i].low : b5[i].high; if (side === 1 ? v < ext : v > ext) { ext = v; extI = i; } }
+      const zones = zonesAt(ctx, sw.t, side).filter((z) => z.lo <= ext && ext <= z.hi), sr = ["15m", "1h", "4h"].flatMap((tf) => srAt(ctx, tf, sw.t)).filter((z) => z.lo <= ext && ext <= z.hi);
+      const st = (fr) => E.stateOf(fr, T0), d1 = st(ctx.f1d), h4 = st(ctx.f4h), h1 = st(ctx.f1h), m15 = st(ctx.f15), w1 = ctx.f1w ? st(ctx.f1w) : { swing: 0, internal: 0 };
+      const confI = at(b5, T0) - 1;
+      const f = (x.f[cName] = {});
+      f.zone = zones.length > 0 || sr.length > 0;
+      f.zoneHTF = zones.some((z) => z.tf !== "15m") || sr.some((z) => z.tf !== "15m");
+      f.zoneFvg = zones.some((z) => z.kind === "fvg");
+      f.zoneOb = zones.some((z) => z.kind === "ob");
+      f.zoneSr = sr.length > 0;
+      f.premium = pdMid != null && side * (pdMid - c.close) > 0; // a sell above the previous day's middle, a buy under it
+      f.trendWith = d1.swing === side && h4.swing === side;
+      f.trendAgainst = d1.swing === -side && h4.swing === -side;
+      f.topDown = w1.swing === side && d1.swing === side && h4.swing === side;
+      f.topDownAgainst = w1.swing === -side && d1.swing === -side && h4.swing === -side;
+      f.d1IntWith = d1.internal === side;
+      f.h4IntWith = h4.internal === side;
+      f.h1With = h1.swing === side;
+      f.m15With = m15.internal === side;
+      f.volTake = (ctx.v5[touchI] || 0) >= 1.5;
+      f.volConf = cName === "c5" ? (ctx.v5[c.i] || 0) >= 1.5 : (ctx.v15[E.closedBy(ctx.f15, T0)] || 0) >= 1.5;
+      f.volLeg = extI < confI && legVol(extI + 1, confI) > legVol(touchI, extI); // the move off the extreme on more volume than the sweep into it
+      f.shallow = atr != null && Math.abs(ext - lv) < 0.25 * atr;
+      f.quick = T0 - sw.t <= 3 * M5; // confirmed within three 5m candles of the touch (the touch candle's close is the first)
+      f.disp = ctx.fvg.some((z) => z.dir === side && z.tImpulse > b5[extI].time && z.knownAt <= T0); // a 5m FVG in the move off the extreme
+      f.choch = !!c.choch;
+      f.weekend = weekend;
+      // the levels the sweep took count once it closed back inside by the order (D137 phase 3: known at the order)
+      const back = row.backAt != null && row.backAt <= T0;
+      f.takesPD = back && !!row.takesPD; f.takesP4 = back && !!row.takesP4; f.takesEq = back && !!row.takesEq;
+      f.rejected = rejected; f.lateTake = lateTake; f.firstHalf = T0 <= kz.start + (kz.end - kz.start) / 2;
+      f.htfLevel = htfLevel; f.liqLevel = liqLevel; f.tightRef = tightRef;
+      f.refReversed = row.refDuring === "reversal"; f.refContinued = row.refDuring === "continuation"; f.refNothing = row.refDuring === "nothing";
+      // a clear path: no level the trade's way nearer than 1.5 times the risk to a stop past the sweep (the target has room)
+      const riskSweep = side * (c.close - (ext - side * ext * BUF));
+      c.lad = ladder(ctx, { ...row, kind }, T0, side, c.close);
+      f.clearPath = riskSweep > 0 && (c.lad.length === 0 || side * (c.lad[0] - c.close) >= 1.5 * riskSweep);
+    }
     // the trades
     for (const [cName, c] of Object.entries(confs)) {
       let e2 = side === 1 ? Infinity : -Infinity;
@@ -204,7 +240,7 @@
       if (sl) stops.swing = sl.price - side * sl.price * BUF;
       const mid = (e2 + c.end) / 2, entries = { mid: { entry: mid - side * mid * BUF, market: false } };
       if (c.T >= fillFrom && c.T <= fillBy) entries.close = { entry: c.close, market: true };
-      const lad = ladder(ctx, { ...row, kind }, c.T, side, c.close);
+      const lad = c.lad || ladder(ctx, { ...row, kind }, c.T, side, c.close);
       for (const [eName, en] of Object.entries(entries)) {
         if (!en.market && side * (c.close - en.entry) < 0) continue;
         for (const [sName, stop] of Object.entries(stops)) {
@@ -225,10 +261,16 @@
     return x;
   }
 
+  const REF_PAIR = { London: "London|Asia", NYAM: "NYAM|London", NYPM: "NYPM|NYAM" };
   function label(ctx, d, pair) {
     const row = E.label(ctx, d, pair, null, { trades: false });
     if (!row) return null;
     delete row.trades;
+    // what the reference session did against its own reference (London on Asia when New York AM reads London): closed before this
+    // window opens
+    const rp = REF_PAIR[pair.ref] && E.PAIRS.find((q) => q.key === REF_PAIR[pair.ref]);
+    const rr = rp ? E.label(ctx, d, rp, null, { trades: false }) : null;
+    row.refDuring = rr ? rr.during : null;
     if (!row.sw) return row;
     const kz = d[pair.kz];
     row.k = {};
@@ -246,5 +288,7 @@
     return x && x.res[key] ? { row, f: x.f, side: x.side, res: x.res[key] } : null;
   }
 
-  return { PAIRS, OUTSIDE, KEYS, CONF, ENTRY, STOP, TARGET, prepare, days, label, simulate, ladder, zonesAt, srAt, position };
+  // a feature of a trade, by its key (the confirmation the trade entered on)
+  const feature = (x, name, key) => { const f = (x.f && x.f[String(key).split("|")[0]]) || {}; return name[0] === "!" ? !f[name.slice(1)] : !!f[name]; };
+  return { PAIRS, OUTSIDE, KEYS, CONF, ENTRY, STOP, TARGET, prepare, days, label, simulate, ladder, zonesAt, srAt, position, feature };
 });

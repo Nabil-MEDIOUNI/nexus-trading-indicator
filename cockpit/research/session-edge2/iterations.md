@@ -36,3 +36,27 @@ The same as the killzones: the session levels reverse 5 to 10 points more often 
 largest: after New York PM, at New York AM's low, 52.8 percent reversal against 43.1 random; between New York AM and PM, at
 London's low, 51.2 against 44.3. Right after a killzone, its own high or low is often taken from both sides (18 to 23 percent
 both).
+
+## The audit before iteration 2 (2026-10-17)
+
+The trader: "before doing the iterations, go through the trades that you found ... check what the system found, see if it's
+accurately describing what it found". Every one of the 3,797 Found trades was read again from the raw candles with the structure,
+zones and S/R channels recomputed from candles cut at the moment each fact claims to know it (`scratchpad/audit_edge2.js`,
+read only), and a sample of them opened in the Review with the chart at the order.
+
+- **Right on every trade:** the fills, stops, targets and 36 hour closes on the 1m candles (3,797 of 3,797), the first side the
+  window took (3,796), the state before the window (3,794), the stops past the sweep, the zone or the 15m swing, the 5m FVG off
+  the sweep, the Daily and 4H alignment, weekdays and weekends.
+- **Bug 1, the confirmation's features:** 538 trades said change of character where the candles showed a break of structure or
+  the other way round, and in 363 the CHoCH condition was not met on the trade's own timeframe. The engine read every feature at
+  the first confirmation (5m or 15m) and gave it to the trade on the other timeframe too. The sweep's extreme, the zone at it,
+  the shallow take and the volume were read there too, so 15 shallow and 21 S/R conditions were off as well. Fixed: every feature
+  is read at the trade's own confirmation (`tests/session-edge2.test.js`: 10 of 1,048 fixture trades carried the other
+  confirmation's change of character before the fix, 0 after).
+- **Bug 2, a session split by a gap:** CRV's London high on 26 Apr 2024 read 0.438 where the candles say 0.442. A thin coin with
+  more than two hours without a trade inside a session started a second session box, and the later part overwrote the session.
+  4 of 3,797 ranges, 3 before states and 1 touch were off. Fixed in `engine/killzone-setups.js` (a box ends at its window's end,
+  never at a gap), with a test. This touches the London finder of D134 as well: the same fix.
+- **Not a bug:** the 1m and 5m candles agree with each other (the 5m is built from the 1m).
+
+Because of the two bugs, iteration 1's eight setups are re-read in iteration 2 with the corrected engine before anything else.

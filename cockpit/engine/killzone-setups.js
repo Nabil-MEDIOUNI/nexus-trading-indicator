@@ -50,7 +50,9 @@
       let cur = null;
       for (let i = 0; i < b5.length; i++) {
         const b = b5[i], on = inS(b.time, s);
-        if (on && (!cur || b.time - b5[cur.i1].time > 2 * HOUR)) { if (cur) out.push(cur); cur = { key: s.key, start: b.time - (nyMin(b.time) - s.from) * MIN, high: b.high, highAt: b.time, low: b.low, lowAt: b.time, i0: i, i1: i }; }
+        // a new box when the candle is past the current box's window (D139: a gap of hours inside a session, a thin coin, is no
+        // new session; a gap test split CRV's London on 26 Apr 2024 and the later part overwrote the session's high)
+        if (on && (!cur || b.time >= cur.start + (s.to - s.from) * MIN)) { if (cur) out.push(cur); cur = { key: s.key, start: b.time - (nyMin(b.time) - s.from) * MIN, high: b.high, highAt: b.time, low: b.low, lowAt: b.time, i0: i, i1: i }; }
         if (on) { if (b.high > cur.high) { cur.high = b.high; cur.highAt = b.time; } if (b.low < cur.low) { cur.low = b.low; cur.lowAt = b.time; } cur.i1 = i; }
         else if (cur && b.time >= cur.start + (s.to - s.from) * MIN) { out.push(cur); cur = null; }
       }

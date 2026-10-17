@@ -7,6 +7,7 @@ const assert = require("node:assert");
 const fs = require("fs");
 const path = require("path");
 const E = require("../engine/session-edge2.js");
+const E1 = require("../engine/session-edge.js");
 const H = require("../research/lib/harness.js");
 
 const MIN = 60000;
@@ -15,7 +16,7 @@ const FIX = JSON.parse(fs.readFileSync(path.join(__dirname, "fixtures", "killzon
 const setOf = (f, cut = Infinity) => {
   const keep = (b, ms) => b.filter((x) => x.time + ms <= cut);
   const b5 = keep(bars(f.b5), 5 * MIN);
-  return { b5, b15: keep(H.aggregate(bars(f.b5), 15), 15 * MIN), b1h: keep(bars(f.b1h), 60 * MIN), b4h: keep(bars(f.h4), 240 * MIN), b1d: keep(bars(f.d1), 1440 * MIN) };
+  return { b5, b15: keep(H.aggregate(bars(f.b5), 15), 15 * MIN), b1h: keep(bars(f.b1h), 60 * MIN), b4h: keep(bars(f.h4), 240 * MIN), b1d: keep(bars(f.d1), 1440 * MIN), b1w: keep(bars(f.w1), 10080 * MIN) };
 };
 const minutesOf = (f) => (a, z) => bars(f.m1.filter((r) => r[0] >= a && r[0] < z));
 
@@ -36,9 +37,12 @@ for (const f of FIX.slice(0, 3)) {
           const ctx2 = Object.assign(cut, {});
           const r2 = E.label(ctx2, Object.assign({}, dc, { [p.kz]: kz, [p.ref]: d[p.ref] }), p);
           const x2 = r2 && r2.k && r2.k[kind];
-          if (!x2 || x2.at !== x.at) continue; // the cut run must see the same order time to compare (a confirmation of the other timeframe can come first)
-          seen++;
-          assert.deepStrictEqual(x2.f, x.f, `${p.key} ${kind} ${new Date(x.at).toISOString()}`);
+          if (!x2) continue;
+          for (const cn of Object.keys(x2.f)) {
+            if (x2.T[cn] !== x.T[cn]) continue; // the cut run must see the same order time to compare
+            seen++;
+            assert.deepStrictEqual(x2.f[cn], x.f[cn], `${p.key} ${kind} ${cn} ${new Date(x.T[cn]).toISOString()}`);
+          }
         }
       }
     }
@@ -83,4 +87,29 @@ test("the trades keep their rules: past the extreme, at least 1.5R to a level, f
     }
   }
   assert.ok(n > 50, `checked ${n}`);
+});
+
+test("a trade's features are read at its own confirmation: the 15m entry's CHoCH is the 15m candle's, not the 5m's", () => {
+  // the audit of 2026-10-17: 538 of 3,797 Found trades said change of character where the candles showed a break of structure or
+  // the other way round. The engine read every feature at the first confirmation (5m or 15m) and gave it to the trade on the other
+  // timeframe too.
+  let n = 0, wrong = 0;
+  for (const f of FIX) {
+    const ctx = E.prepare(setOf(f), minutesOf(f));
+    for (const d of E.days(ctx)) for (const p of E.PAIRS) {
+      const kz = d[p.kz];
+      if (!kz || kz.start < f.from || kz.end > f.to) continue;
+      const row = E.label(ctx, d, p);
+      if (!row || !row.k) continue;
+      for (const [kind, x] of Object.entries(row.k)) for (const key of Object.keys(x.res)) {
+        const got = E.position(ctx, d, p, kind, key), T = got.res[6], c15 = key.startsWith("c15"), fr = c15 ? ctx.f15 : ctx.f5;
+        const k = E1.closedBy(fr, T), st = fr.internal[k];
+        assert.ok(st && st.event && st.dir === got.side && fr.bars[k].time + fr.ms === T, `${key}: a structure break the trade's way closed at the order`);
+        n++;
+        if (E.feature(x, "choch", key) !== !!st.isChoch) wrong++;
+      }
+    }
+  }
+  assert.ok(n > 50, `checked ${n}`);
+  assert.strictEqual(wrong, 0, `${wrong} of ${n} trades carry another confirmation's change of character`);
 });
