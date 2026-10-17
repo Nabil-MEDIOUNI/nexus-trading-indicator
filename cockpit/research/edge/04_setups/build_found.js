@@ -57,8 +57,7 @@ console.log("setups", files.length, "trades", found.length);
       return `| ${m.coin} ${m.side === 1 ? "buy" : "sell"} ${new Date(m.entryTime).toISOString().slice(0, 16).replace("T", " ")} | ${m.name || "(unnamed)"} | ${hit.length ? hit.map((f) => f.setup).join("; ").replace(/;/g, " and") : "none"} | ${hit.length ? "" : near.length ? `another setup fired within 6 hours (${near[0].setup})` : "no accepted setup fires on London reversals at the Asia level; the London finder of D134 does"} |`;
     });
     const md = ["# The trader's trades against the accepted setups", "", `${mine.length} trades in the Review's list, ${rows.filter((r) => !/\| none \|/.test(r)).length} caught by an accepted setup (the same coin and side, the order within 3 hours of the entry).`, "", "| Trade | Its name | Caught by | Why not |", "|---|---|---|---|", ...rows, ""];
-    fs.writeFileSync(path.join(__dirname, "my_trades_match.md"), md.join("
-"));
+    fs.writeFileSync(path.join(__dirname, "my_trades_match.md"), md.join("\n"));
     console.log("my trades", mine.length, "caught", rows.filter((r) => !/\| none \|/.test(r)).length);
   } catch (e) { console.log("the trader's trades not read:", e.message); }
 })();

@@ -1,0 +1,463 @@
+{
+ "name": "F9 the 5m trigger in the 4H leg's discount or premium target R2",
+ "hypothesis": "A buy in the lower half of the live 4H leg and a sell in the upper half pays more than the trigger anywhere in the leg.",
+ "rule": "F2 with the 4H leg position under 0.5 for a buy and over 0.5 for a sell (read from the 4H table at the last 4H candle closed is not in the 5m row; the 5m row's own leg position stands in for it here, and the 4H read is track F's next question). Target R2.",
+ "result": {
+  "all": {
+   "n": 319,
+   "win": 0.3761755485893417,
+   "avgR": 0.1187465768046749,
+   "avgRnet": -0.12219922717975684,
+   "sumR": 37.880158000691296,
+   "longestLosing": 9,
+   "maxDrawdownR": 14
+  },
+  "byYear": {
+   "2017": {
+    "n": 32,
+    "win": 0.34375,
+    "avgR": 0.03125,
+    "avgRnet": -0.09814371994777082,
+    "sumR": 1,
+    "longestLosing": 5,
+    "maxDrawdownR": 6
+   },
+   "2018": {
+    "n": 30,
+    "win": 0.4,
+    "avgR": 0.2,
+    "avgRnet": -0.0007430824673661037,
+    "sumR": 6,
+    "longestLosing": 6,
+    "maxDrawdownR": 6
+   },
+   "2019": {
+    "n": 24,
+    "win": 0.16666666666666666,
+    "avgR": -0.5,
+    "avgRnet": -0.7521320598189701,
+    "sumR": -12,
+    "longestLosing": 9,
+    "maxDrawdownR": 13
+   },
+   "2020": {
+    "n": 23,
+    "win": 0.4782608695652174,
+    "avgR": 0.43478260869565216,
+    "avgRnet": 0.19006229231249705,
+    "sumR": 10,
+    "longestLosing": 3,
+    "maxDrawdownR": 3
+   },
+   "2021": {
+    "n": 20,
+    "win": 0.35,
+    "avgR": 0.05,
+    "avgRnet": -0.13326141818422022,
+    "sumR": 1,
+    "longestLosing": 7,
+    "maxDrawdownR": 7
+   },
+   "2022": {
+    "n": 37,
+    "win": 0.35135135135135137,
+    "avgR": 0.05405405405405406,
+    "avgRnet": -0.13476929173260563,
+    "sumR": 2,
+    "longestLosing": 5,
+    "maxDrawdownR": 7
+   },
+   "2023": {
+    "n": 46,
+    "win": 0.45652173913043476,
+    "avgR": 0.3017425652324194,
+    "avgRnet": -0.09428237118487547,
+    "sumR": 13.880158000691292,
+    "longestLosing": 6,
+    "maxDrawdownR": 6
+   },
+   "2024": {
+    "n": 35,
+    "win": 0.3142857142857143,
+    "avgR": -0.05714285714285714,
+    "avgRnet": -0.2569269814255213,
+    "sumR": -2,
+    "longestLosing": 6,
+    "maxDrawdownR": 6
+   },
+   "2025": {
+    "n": 44,
+    "win": 0.3409090909090909,
+    "avgR": 0.022727272727272728,
+    "avgRnet": -0.19689579911303612,
+    "sumR": 1,
+    "longestLosing": 7,
+    "maxDrawdownR": 7
+   },
+   "2026": {
+    "n": 28,
+    "win": 0.5357142857142857,
+    "avgR": 0.6071428571428571,
+    "avgRnet": 0.26805769634417864,
+    "sumR": 17,
+    "longestLosing": 3,
+    "maxDrawdownR": 3
+   }
+  },
+  "byCoin": {
+   "BTC": {
+    "n": 33,
+    "win": 0.3333333333333333,
+    "avgR": 0,
+    "avgRnet": -0.45997612747934474,
+    "sumR": 0,
+    "longestLosing": 5,
+    "maxDrawdownR": 10
+   },
+   "ETH": {
+    "n": 26,
+    "win": 0.4230769230769231,
+    "avgR": 0.2692307692307692,
+    "avgRnet": -0.0478572969143041,
+    "sumR": 7,
+    "longestLosing": 5,
+    "maxDrawdownR": 5
+   },
+   "SOL": {
+    "n": 8,
+    "win": 0.375,
+    "avgR": 0.125,
+    "avgRnet": -0.05248622479401782,
+    "sumR": 1,
+    "longestLosing": 4,
+    "maxDrawdownR": 4
+   },
+   "XRP": {
+    "n": 53,
+    "win": 0.33962264150943394,
+    "avgR": 0.018867924528301886,
+    "avgRnet": -0.18734376651505513,
+    "sumR": 1,
+    "longestLosing": 6,
+    "maxDrawdownR": 7
+   },
+   "DOGE": {
+    "n": 29,
+    "win": 0.20689655172413793,
+    "avgR": -0.43753838806387507,
+    "avgRnet": -0.6536588190222874,
+    "sumR": -12.688613253852377,
+    "longestLosing": 6,
+    "maxDrawdownR": 12.688613253852377
+   },
+   "LTC": {
+    "n": 30,
+    "win": 0.4,
+    "avgR": 0.2,
+    "avgRnet": 0.02735686248708137,
+    "sumR": 6,
+    "longestLosing": 5,
+    "maxDrawdownR": 5
+   },
+   "ADA": {
+    "n": 18,
+    "win": 0.3333333333333333,
+    "avgR": 0,
+    "avgRnet": -0.2488410213515047,
+    "sumR": 0,
+    "longestLosing": 6,
+    "maxDrawdownR": 8
+   },
+   "ALGO": {
+    "n": 19,
+    "win": 0.3684210526315789,
+    "avgR": 0.029935329186508926,
+    "avgRnet": -0.1239319062129837,
+    "sumR": 0.5687712545436696,
+    "longestLosing": 7,
+    "maxDrawdownR": 11.43122874545633
+   },
+   "BNB": {
+    "n": 8,
+    "win": 0.5,
+    "avgR": 0.5,
+    "avgRnet": 0.09773814058649105,
+    "sumR": 4,
+    "longestLosing": 2,
+    "maxDrawdownR": 2
+   },
+   "DOT": {
+    "n": 21,
+    "win": 0.5238095238095238,
+    "avgR": 0.5714285714285714,
+    "avgRnet": 0.2956018466626235,
+    "sumR": 12,
+    "longestLosing": 4,
+    "maxDrawdownR": 4
+   },
+   "JUP": {
+    "n": 14,
+    "win": 0.35714285714285715,
+    "avgR": 0.07142857142857142,
+    "avgRnet": -0.052375795937014136,
+    "sumR": 1,
+    "longestLosing": 4,
+    "maxDrawdownR": 4
+   },
+   "ATOM": {
+    "n": 23,
+    "win": 0.34782608695652173,
+    "avgR": 0.043478260869565216,
+    "avgRnet": -0.2191717519001433,
+    "sumR": 1,
+    "longestLosing": 6,
+    "maxDrawdownR": 6
+   },
+   "CRV": {
+    "n": 11,
+    "win": 0.5454545454545454,
+    "avgR": 0.6363636363636364,
+    "avgRnet": 0.5202065948157043,
+    "sumR": 7,
+    "longestLosing": 3,
+    "maxDrawdownR": 3
+   },
+   "LINK": {
+    "n": 19,
+    "win": 0.5263157894736842,
+    "avgR": 0.5789473684210527,
+    "avgRnet": 0.4008643240144649,
+    "sumR": 11,
+    "longestLosing": 3,
+    "maxDrawdownR": 3
+   },
+   "JTO": {
+    "n": 7,
+    "win": 0.2857142857142857,
+    "avgR": -0.14285714285714285,
+    "avgRnet": -0.25624640110392866,
+    "sumR": -1,
+    "longestLosing": 3,
+    "maxDrawdownR": 3
+   }
+  },
+  "byGroup": {
+   "A": {
+    "n": 216,
+    "win": 0.3425925925925926,
+    "avgR": 0.013334064818015242,
+    "avgRnet": -0.23954562884096312,
+    "sumR": 2.880158000691292,
+    "longestLosing": 14,
+    "maxDrawdownR": 17
+   },
+   "B": {
+    "n": 103,
+    "win": 0.44660194174757284,
+    "avgR": 0.33980582524271846,
+    "avgRnet": 0.12388643067286988,
+    "sumR": 35,
+    "longestLosing": 5,
+    "maxDrawdownR": 5
+   }
+  },
+  "byWeekday": {
+   "0": {
+    "n": 47,
+    "win": 0.3617021276595745,
+    "avgR": 0.049178441407396224,
+    "avgRnet": -0.25247269259399996,
+    "sumR": 2.3113867461476225,
+    "longestLosing": 9,
+    "maxDrawdownR": 9
+   },
+   "1": {
+    "n": 41,
+    "win": 0.3902439024390244,
+    "avgR": 0.13582368913521145,
+    "avgRnet": -0.10350924505587616,
+    "sumR": 5.56877125454367,
+    "longestLosing": 8,
+    "maxDrawdownR": 8
+   },
+   "2": {
+    "n": 39,
+    "win": 0.5897435897435898,
+    "avgR": 0.7692307692307693,
+    "avgRnet": 0.5555383930954169,
+    "sumR": 30,
+    "longestLosing": 3,
+    "maxDrawdownR": 4
+   },
+   "3": {
+    "n": 61,
+    "win": 0.32786885245901637,
+    "avgR": -0.01639344262295082,
+    "avgRnet": -0.2173024981741324,
+    "sumR": -1,
+    "longestLosing": 7,
+    "maxDrawdownR": 14
+   },
+   "4": {
+    "n": 51,
+    "win": 0.3333333333333333,
+    "avgR": 0,
+    "avgRnet": -0.22216699926450229,
+    "sumR": 0,
+    "longestLosing": 7,
+    "maxDrawdownR": 13
+   },
+   "5": {
+    "n": 35,
+    "win": 0.37142857142857144,
+    "avgR": 0.11428571428571428,
+    "avgRnet": -0.07403599808586599,
+    "sumR": 4,
+    "longestLosing": 5,
+    "maxDrawdownR": 11
+   },
+   "6": {
+    "n": 45,
+    "win": 0.3111111111111111,
+    "avgR": -0.06666666666666667,
+    "avgRnet": -0.38578279817194994,
+    "sumR": -3,
+    "longestLosing": 5,
+    "maxDrawdownR": 9
+   }
+  },
+  "byWindow": {
+   "London": {
+    "n": 133,
+    "win": 0.38345864661654133,
+    "avgR": 0.15037593984962405,
+    "avgRnet": -0.14420879327012345,
+    "sumR": 20,
+    "longestLosing": 6,
+    "maxDrawdownR": 10
+   },
+   "New York PM": {
+    "n": 121,
+    "win": 0.35537190082644626,
+    "avgR": 0.05216022104254234,
+    "avgRnet": -0.15131597092037993,
+    "sumR": 6.3113867461476225,
+    "longestLosing": 8,
+    "maxDrawdownR": 12
+   },
+   "New York AM": {
+    "n": 65,
+    "win": 0.4,
+    "avgR": 0.17798109622374877,
+    "avgRnet": -0.02296233052384649,
+    "sumR": 11.56877125454367,
+    "longestLosing": 8,
+    "maxDrawdownR": 8
+   }
+  }
+ },
+ "baseline": {
+  "n": 319,
+  "win": 0.3322884012539185,
+  "avgR": -0.013263263270791725,
+  "avgRnet": -0.2542090672552241,
+  "sumR": -4.23098098338256,
+  "longestLosing": 11,
+  "maxDrawdownR": 37.547827483937375
+ },
+ "walkForward": [
+  {
+   "year": 2020,
+   "trainN": 86,
+   "test": {
+    "n": 23,
+    "win": 0.4782608695652174,
+    "avgR": 0.43478260869565216,
+    "avgRnet": 0.19006229231249705,
+    "sumR": 10,
+    "longestLosing": 3,
+    "maxDrawdownR": 3
+   }
+  },
+  {
+   "year": 2021,
+   "trainN": 77,
+   "test": {
+    "n": 20,
+    "win": 0.35,
+    "avgR": 0.05,
+    "avgRnet": -0.13326141818422022,
+    "sumR": 1,
+    "longestLosing": 7,
+    "maxDrawdownR": 7
+   }
+  },
+  {
+   "year": 2022,
+   "trainN": 67,
+   "test": {
+    "n": 37,
+    "win": 0.35135135135135137,
+    "avgR": 0.05405405405405406,
+    "avgRnet": -0.13476929173260563,
+    "sumR": 2,
+    "longestLosing": 5,
+    "maxDrawdownR": 7
+   }
+  },
+  {
+   "year": 2023,
+   "trainN": 80,
+   "test": {
+    "n": 46,
+    "win": 0.45652173913043476,
+    "avgR": 0.3017425652324194,
+    "avgRnet": -0.09428237118487547,
+    "sumR": 13.880158000691292,
+    "longestLosing": 6,
+    "maxDrawdownR": 6
+   }
+  },
+  {
+   "year": 2024,
+   "trainN": 103,
+   "test": {
+    "n": 35,
+    "win": 0.3142857142857143,
+    "avgR": -0.05714285714285714,
+    "avgRnet": -0.2569269814255213,
+    "sumR": -2,
+    "longestLosing": 6,
+    "maxDrawdownR": 6
+   }
+  },
+  {
+   "year": 2025,
+   "trainN": 118,
+   "test": {
+    "n": 44,
+    "win": 0.3409090909090909,
+    "avgR": 0.022727272727272728,
+    "avgRnet": -0.19689579911303612,
+    "sumR": 1,
+    "longestLosing": 7,
+    "maxDrawdownR": 7
+   }
+  },
+  {
+   "year": 2026,
+   "trainN": 125,
+   "test": {
+    "n": 28,
+    "win": 0.5357142857142857,
+    "avgR": 0.6071428571428571,
+    "avgRnet": 0.26805769634417864,
+    "sumR": 17,
+    "longestLosing": 3,
+    "maxDrawdownR": 3
+   }
+  }
+ ],
+ "signals": 40201,
+ "tf": "5m"
+}

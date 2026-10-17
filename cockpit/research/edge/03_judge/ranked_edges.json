@@ -1,0 +1,2854 @@
+[
+ {
+  "track": "D_indicators",
+  "name": "D5 the 15m trigger with the 1H EMA aligned target R3",
+  "hypothesis": "A 15m change of character with the 1H EMA state in its direction pays.",
+  "rule": "A 15m CHoCH in a killzone with the 1H swing and the 1H EMA state both in its direction: enter at the close, stop past the 15m leg's start. Target R3.",
+  "n": 5663,
+  "win": 0.31855906763199715,
+  "avgR": 0.13131315804379923,
+  "avgRnet": 0.04379542761074858,
+  "longestLosing": 22,
+  "maxDrawdownR": 74.08437478993812,
+  "baseline": {
+   "win": 0.3100829948790394,
+   "avgR": 0.05649038240992308
+  },
+  "consistency": 1,
+  "score": 3.2957332375393964,
+  "rejected": [
+   "J2: random 31% and 0.06R against 32% and 0.13R"
+  ],
+  "accepted": false
+ },
+ {
+  "track": "B_ict",
+  "name": "B7c Judas swing over the London high in New York AM target R3",
+  "hypothesis": "As B7a for New York AM over London's high.",
+  "rule": "New York AM: the London high taken in the first 30 minutes with the close back under it, then the first 5m CHoCH down after minute 30: sell, stop past the highest high since the take. Target R3.",
+  "n": 162,
+  "win": 0.35802469135802467,
+  "avgR": 0.37057690336962334,
+  "avgRnet": 0.24716199950435436,
+  "longestLosing": 14,
+  "maxDrawdownR": 20.93617579814358,
+  "baseline": {
+   "win": 0.2654320987654321,
+   "avgR": -0.06411401122530892
+  },
+  "consistency": 0.6666666666666666,
+  "score": 3.145858666220791,
+  "rejected": [
+   "J3: the last year -0.03R on 32"
+  ],
+  "accepted": false
+ },
+ {
+  "track": "B_ict",
+  "name": "B7c Judas swing over the London high in New York AM target R2",
+  "hypothesis": "As B7a for New York AM over London's high.",
+  "rule": "New York AM: the London high taken in the first 30 minutes with the close back under it, then the first 5m CHoCH down after minute 30: sell, stop past the highest high since the take. Target R2.",
+  "n": 162,
+  "win": 0.4567901234567901,
+  "avgR": 0.3497806527251403,
+  "avgRnet": 0.22636574885987135,
+  "longestLosing": 7,
+  "maxDrawdownR": 11,
+  "baseline": {
+   "win": 0.37037037037037035,
+   "avgR": 0.07542749914504743
+  },
+  "consistency": 0.8333333333333334,
+  "score": 2.8811656088493485,
+  "rejected": [],
+  "accepted": true
+ },
+ {
+  "track": "B_ict",
+  "name": "B7c Judas swing over the London high in New York AM target R1.5",
+  "hypothesis": "As B7a for New York AM over London's high.",
+  "rule": "New York AM: the London high taken in the first 30 minutes with the close back under it, then the first 5m CHoCH down after minute 30: sell, stop past the highest high since the take. Target R1.5.",
+  "n": 162,
+  "win": 0.5185185185185185,
+  "avgR": 0.2917254106971545,
+  "avgRnet": 0.16831050683188536,
+  "longestLosing": 6,
+  "maxDrawdownR": 12.000000000000014,
+  "baseline": {
+   "win": 0.4444444444444444,
+   "avgR": 0.10057556357066919
+  },
+  "consistency": 1,
+  "score": 2.142243013063876,
+  "rejected": [],
+  "accepted": true
+ },
+ {
+  "track": "B_ict",
+  "name": "B8 CRT on 1d target R2",
+  "hypothesis": "A 1d candle that sweeps one side of the inside candle before it and closes back within it reverses toward the other side.",
+  "rule": "1d: candle A, candle B inside A, candle C beyond one side of B and closing back inside B: enter at C's close against the sweep, stop past C's extreme, the target the other side of B when it pays 1.5R, or 1.5R and 2R. Target R2.",
+  "n": 352,
+  "win": 0.4289772727272727,
+  "avgR": 0.130864843896228,
+  "avgRnet": 0.06903962560490948,
+  "longestLosing": 12,
+  "maxDrawdownR": 23.01429754884728,
+  "baseline": {
+   "win": 0.3380681818181818,
+   "avgR": -0.05935763027397671
+  },
+  "consistency": 0.5714285714285714,
+  "score": 1.2952981919583064,
+  "rejected": [
+   "J3: 4 of 7 test years positive",
+   "J3: the last year -0.05R on 38"
+  ],
+  "accepted": false
+ },
+ {
+  "track": "B_ict",
+  "name": "B7d Judas swing under the London low in New York AM target R1.5",
+  "hypothesis": "The mirror of B7c.",
+  "rule": "New York AM: the London low taken in the first 30 minutes with the close back above it, then the first 5m CHoCH up after minute 30: buy, stop past the lowest low since the take. Target R1.5.",
+  "n": 227,
+  "win": 0.4845814977973568,
+  "avgR": 0.20555578040217726,
+  "avgRnet": 0.08305010443092484,
+  "longestLosing": 11,
+  "maxDrawdownR": 12.500000000000021,
+  "baseline": {
+   "win": 0.41409691629955947,
+   "avgR": 0.023011653851033376
+  },
+  "consistency": 1,
+  "score": 1.2512759907547044,
+  "rejected": [],
+  "accepted": true
+ },
+ {
+  "track": "B_ict",
+  "name": "B8 CRT on 1d target R1.5",
+  "hypothesis": "A 1d candle that sweeps one side of the inside candle before it and closes back within it reverses toward the other side.",
+  "rule": "1d: candle A, candle B inside A, candle C beyond one side of B and closing back inside B: enter at C's close against the sweep, stop past C's extreme, the target the other side of B when it pays 1.5R, or 1.5R and 2R. Target R1.5.",
+  "n": 352,
+  "win": 0.4659090909090909,
+  "avgR": 0.12221653133214394,
+  "avgRnet": 0.060391313040825276,
+  "longestLosing": 12,
+  "maxDrawdownR": 19.342708117432757,
+  "baseline": {
+   "win": 0.39488636363636365,
+   "avgR": -0.025980179231291468
+  },
+  "consistency": 0.5714285714285714,
+  "score": 1.1330414657724683,
+  "rejected": [
+   "J3: 4 of 7 test years positive",
+   "J3: the last year -0.07R on 38"
+  ],
+  "accepted": false
+ },
+ {
+  "track": "B_ict",
+  "name": "B7c Judas swing over the London high in New York AM target londonLowDist",
+  "hypothesis": "As B7a for New York AM over London's high.",
+  "rule": "New York AM: the London high taken in the first 30 minutes with the close back under it, then the first 5m CHoCH down after minute 30: sell, stop past the highest high since the take. Target londonLowDist.",
+  "n": 70,
+  "win": 0.34285714285714286,
+  "avgR": 0.2623168127766651,
+  "avgRnet": 0.0973028893450325,
+  "longestLosing": 7,
+  "maxDrawdownR": 13.695078310247311,
+  "baseline": {
+   "win": 0.2571428571428571,
+   "avgR": -0.12642935925766047
+  },
+  "consistency": 0,
+  "score": 0.8140943798125712,
+  "rejected": [
+   "J3: 0 of 1 test years positive"
+  ],
+  "accepted": false
+ },
+ {
+  "track": "B_ict",
+  "name": "B7d Judas swing under the London low in New York AM target R2",
+  "hypothesis": "The mirror of B7c.",
+  "rule": "New York AM: the London low taken in the first 30 minutes with the close back above it, then the first 5m CHoCH up after minute 30: buy, stop past the lowest low since the take. Target R2.",
+  "n": 227,
+  "win": 0.4008810572687225,
+  "avgR": 0.17247947479216852,
+  "avgRnet": 0.04997379882091614,
+  "longestLosing": 12,
+  "maxDrawdownR": 14.892163167845709,
+  "baseline": {
+   "win": 0.34801762114537443,
+   "avgR": 0.014431026688212683
+  },
+  "consistency": 1,
+  "score": 0.7529311980989376,
+  "rejected": [],
+  "accepted": true
+ },
+ {
+  "track": "D_indicators",
+  "name": "D5 the 15m trigger with the 1H EMA aligned target R2",
+  "hypothesis": "A 15m change of character with the 1H EMA state in its direction pays.",
+  "rule": "A 15m CHoCH in a killzone with the 1H swing and the 1H EMA state both in its direction: enter at the close, stop past the 15m leg's start. Target R2.",
+  "n": 5771,
+  "win": 0.3782706636631433,
+  "avgR": 0.09597895969947844,
+  "avgRnet": 0.0010779111474158204,
+  "longestLosing": 21,
+  "maxDrawdownR": 67.54526673274603,
+  "baseline": {
+   "win": 0.3725524172587073,
+   "avgR": 0.05166691529114553
+  },
+  "consistency": 0.8571428571428571,
+  "score": 0.08188578192326865,
+  "rejected": [
+   "J2: random 37% and 0.05R against 38% and 0.10R"
+  ],
+  "accepted": false
+ },
+ {
+  "track": "B_ict",
+  "name": "B8 CRT on 1d target other side of the inside candle",
+  "hypothesis": "A 1d candle that sweeps one side of the inside candle before it and closes back within it reverses toward the other side.",
+  "rule": "1d: candle A, candle B inside A, candle C beyond one side of B and closing back inside B: enter at C's close against the sweep, stop past C's extreme, the target the other side of B when it pays 1.5R, or 1.5R and 2R. Target other side of the inside candle.",
+  "n": 186,
+  "win": 0.3387096774193548,
+  "avgR": 0.07628625788583035,
+  "avgRnet": 0.002497522018065952,
+  "longestLosing": 9,
+  "maxDrawdownR": 15.991528207039899,
+  "baseline": {
+   "win": 0.3709677419354839,
+   "avgR": 0.31045796451721785
+  },
+  "consistency": 0.5714285714285714,
+  "score": 0.03406165907460624,
+  "rejected": [
+   "J2: random 37% and 0.31R against 34% and 0.08R",
+   "J3: 4 of 7 test years positive"
+  ],
+  "accepted": false
+ },
+ {
+  "track": "E_time",
+  "name": "E5 the midday window after New York AM reversed target R2",
+  "hypothesis": "After New York AM reversed London's move, midday continues the reversal.",
+  "rule": "The window between New York AM and PM, New York AM reversed: the trigger in the direction of the reversal (a buy when the London low was taken by New York AM, a sell when the high). Target R2.",
+  "n": 678,
+  "win": 0.3805309734513274,
+  "avgR": 0.12275777301486787,
+  "avgRnet": -0.011219520125783191,
+  "longestLosing": 13,
+  "maxDrawdownR": 27.878842368023534,
+  "baseline": {
+   "win": 0.34513274336283184,
+   "avgR": 0.0002155599768869018
+  },
+  "consistency": 0.5714285714285714,
+  "score": -0.29213872457487566,
+  "rejected": [
+   "J3: 4 of 7 test years positive",
+   "J3: the last year -0.03R on 77",
+   "J4: -0.01R after fees"
+  ],
+  "accepted": false
+ },
+ {
+  "track": "B_ict",
+  "name": "B7d Judas swing under the London low in New York AM target londonHighDist",
+  "hypothesis": "The mirror of B7c.",
+  "rule": "New York AM: the London low taken in the first 30 minutes with the close back above it, then the first 5m CHoCH up after minute 30: buy, stop past the lowest low since the take. Target londonHighDist.",
+  "n": 81,
+  "win": 0.3333333333333333,
+  "avgR": 0.12550005978809772,
+  "avgRnet": -0.03420430749023629,
+  "longestLosing": 10,
+  "maxDrawdownR": 12.99455676629659,
+  "baseline": {
+   "win": 0.43209876543209874,
+   "avgR": 0.4866738685600347
+  },
+  "consistency": 0.8,
+  "score": -0.3078387674121266,
+  "rejected": [
+   "J2: random 43% and 0.49R against 33% and 0.13R",
+   "J4: -0.03R after fees"
+  ],
+  "accepted": false
+ },
+ {
+  "track": "B_ict",
+  "name": "B7d Judas swing under the London low in New York AM target R3",
+  "hypothesis": "The mirror of B7c.",
+  "rule": "New York AM: the London low taken in the first 30 minutes with the close back above it, then the first 5m CHoCH up after minute 30: buy, stop past the lowest low since the take. Target R3.",
+  "n": 226,
+  "win": 0.3008849557522124,
+  "avgR": 0.06969673708757958,
+  "avgRnet": -0.05313948414850243,
+  "longestLosing": 15,
+  "maxDrawdownR": 21.586902636140287,
+  "baseline": {
+   "win": 0.3008849557522124,
+   "avgR": 0.12599908782416827
+  },
+  "consistency": 0.5,
+  "score": -0.7988616145982862,
+  "rejected": [
+   "J2: random 30% and 0.13R against 30% and 0.07R",
+   "J3: 3 of 6 test years positive",
+   "J4: -0.05R after fees"
+  ],
+  "accepted": false
+ },
+ {
+  "track": "D_indicators",
+  "name": "D2b the trigger against the EMA 8 and 14 target R1.5",
+  "hypothesis": "The complement of D2: the trigger that fires while the EMAs still point the other way (an early turn).",
+  "rule": "B3's trigger with the 5m EMA state opposite to the direction. Target R1.5.",
+  "n": 31,
+  "win": 0.4838709677419355,
+  "avgR": 0.2096774193548384,
+  "avgRnet": -0.14662339285305076,
+  "longestLosing": 9,
+  "maxDrawdownR": 9,
+  "baseline": {
+   "win": 0.3225806451612903,
+   "avgR": -0.19354838709677846
+  },
+  "consistency": 0,
+  "score": -0.8163645014844421,
+  "rejected": [
+   "J4: -0.15R after fees"
+  ],
+  "accepted": false
+ },
+ {
+  "track": "E_time",
+  "name": "E5 the midday window after New York AM reversed target R1.5",
+  "hypothesis": "After New York AM reversed London's move, midday continues the reversal.",
+  "rule": "The window between New York AM and PM, New York AM reversed: the trigger in the direction of the reversal (a buy when the London low was taken by New York AM, a sell when the high). Target R1.5.",
+  "n": 679,
+  "win": 0.44329896907216493,
+  "avgR": 0.10200921457744415,
+  "avgRnet": -0.031915341043712145,
+  "longestLosing": 13,
+  "maxDrawdownR": 26.3846477349065,
+  "baseline": {
+   "win": 0.406480117820324,
+   "avgR": 0.011930269565487659
+  },
+  "consistency": 0.7142857142857143,
+  "score": -0.8316380985037026,
+  "rejected": [
+   "J2: random 41% and 0.01R against 44% and 0.10R",
+   "J3: the last year -0.03R on 77",
+   "J4: -0.03R after fees"
+  ],
+  "accepted": false
+ },
+ {
+  "track": "F_multitf",
+  "name": "F8 the 15m trigger with the 4H swing target R3",
+  "hypothesis": "The 15m change of character with the 4H swing is a cleaner trend entry than the 5m.",
+  "rule": "A 15m CHoCH in a killzone with the 4H swing bias in its direction: enter at the 15m close, stop past the 15m leg's start. Target R3.",
+  "n": 11435,
+  "win": 0.30861390467861827,
+  "avgR": 0.09531244108479585,
+  "avgRnet": -0.009939052101407853,
+  "longestLosing": 29,
+  "maxDrawdownR": 97.62063877570552,
+  "baseline": {
+   "win": 0.3081161448312052,
+   "avgR": 0.051128347351365844
+  },
+  "consistency": 0.8571428571428571,
+  "score": -1.0628281575931764,
+  "rejected": [
+   "J2: random 31% and 0.05R against 31% and 0.10R",
+   "J4: -0.01R after fees"
+  ],
+  "accepted": false
+ },
+ {
+  "track": "D_indicators",
+  "name": "D2b the trigger against the EMA 8 and 14 target R2",
+  "hypothesis": "The complement of D2: the trigger that fires while the EMAs still point the other way (an early turn).",
+  "rule": "B3's trigger with the 5m EMA state opposite to the direction. Target R2.",
+  "n": 31,
+  "win": 0.3870967741935484,
+  "avgR": 0.16129032258064516,
+  "avgRnet": -0.19501048962724418,
+  "longestLosing": 9,
+  "maxDrawdownR": 9,
+  "baseline": {
+   "win": 0.25806451612903225,
+   "avgR": -0.22580645161291105
+  },
+  "consistency": 0,
+  "score": -1.0857724545246037,
+  "rejected": [
+   "J4: -0.20R after fees"
+  ],
+  "accepted": false
+ },
+ {
+  "track": "B_ict",
+  "name": "B7a Judas swing over the Asia high in London target asiaLowDist",
+  "hypothesis": "A take of the Asia high in London's first 30 minutes that closes back under it is the fake move; the first 5m change of character down after minute 30 is the entry.",
+  "rule": "London: the Asia high taken on a 5m candle in the first 30 minutes with its close back under it, then the first 5m CHoCH down after minute 30: sell at its close, stop past the highest high since the take. Target asiaLowDist.",
+  "n": 298,
+  "win": 0.23154362416107382,
+  "avgR": 0.12742060871302655,
+  "avgRnet": -0.0643897239599381,
+  "longestLosing": 19,
+  "maxDrawdownR": 24.917980978526934,
+  "baseline": {
+   "win": 0.2516778523489933,
+   "avgR": 0.046525563100463754
+  },
+  "consistency": 0.7142857142857143,
+  "score": -1.1115389747497988,
+  "rejected": [
+   "J2: random 25% and 0.05R against 23% and 0.13R",
+   "J3: the last year -0.43R on 39",
+   "J4: -0.06R after fees"
+  ],
+  "accepted": false
+ },
+ {
+  "track": "F_multitf",
+  "name": "F9 the 5m trigger in the 4H leg's discount or premium target R2",
+  "hypothesis": "A buy in the lower half of the live 4H leg and a sell in the upper half pays more than the trigger anywhere in the leg.",
+  "rule": "F2 with the 4H leg position under 0.5 for a buy and over 0.5 for a sell (read from the 4H table at the last 4H candle closed is not in the 5m row; the 5m row's own leg position stands in for it here, and the 4H read is track F's next question). Target R2.",
+  "n": 319,
+  "win": 0.3761755485893417,
+  "avgR": 0.1187465768046749,
+  "avgRnet": -0.12219922717975684,
+  "longestLosing": 9,
+  "maxDrawdownR": 14,
+  "baseline": {
+   "win": 0.3322884012539185,
+   "avgR": -0.013263263270791725
+  },
+  "consistency": 0.8571428571428571,
+  "score": -2.182547985346992,
+  "rejected": [
+   "J4: -0.12R after fees"
+  ],
+  "accepted": false
+ },
+ {
+  "track": "D_indicators",
+  "name": "D5 the 15m trigger with the 1H EMA aligned target R1.5",
+  "hypothesis": "A 15m change of character with the 1H EMA state in its direction pays.",
+  "rule": "A 15m CHoCH in a killzone with the 1H swing and the 1H EMA state both in its direction: enter at the close, stop past the 15m leg's start. Target R1.5.",
+  "n": 5848,
+  "win": 0.43023255813953487,
+  "avgR": 0.06446782799756534,
+  "avgRnet": -0.030269481500416383,
+  "longestLosing": 17,
+  "maxDrawdownR": 57.4006088396694,
+  "baseline": {
+   "win": 0.41415868673050615,
+   "avgR": 0.016968067080911368
+  },
+  "consistency": 1,
+  "score": -2.314774363141704,
+  "rejected": [
+   "J2: random 41% and 0.02R against 43% and 0.06R",
+   "J4: -0.03R after fees"
+  ],
+  "accepted": false
+ },
+ {
+  "track": "F_multitf",
+  "name": "F9 the 5m trigger in the 4H leg's discount or premium target R1.5",
+  "hypothesis": "A buy in the lower half of the live 4H leg and a sell in the upper half pays more than the trigger anywhere in the leg.",
+  "rule": "F2 with the 4H leg position under 0.5 for a buy and over 0.5 for a sell (read from the 4H table at the last 4H candle closed is not in the 5m row; the 5m row's own leg position stands in for it here, and the 4H read is track F's next question). Target R1.5.",
+  "n": 319,
+  "win": 0.44200626959247646,
+  "avgR": 0.10501567398118998,
+  "avgRnet": -0.13593013000324183,
+  "longestLosing": 7,
+  "maxDrawdownR": 12.999999999999963,
+  "baseline": {
+   "win": 0.4106583072100313,
+   "avgR": 0.022740437554293332
+  },
+  "consistency": 0.7142857142857143,
+  "score": -2.4277897514860576,
+  "rejected": [
+   "J2: random 41% and 0.02R against 44% and 0.11R",
+   "J4: -0.14R after fees"
+  ],
+  "accepted": false
+ },
+ {
+  "track": "D_indicators",
+  "name": "D4 the trigger with the 15m RSI on the right side of 50 target R2",
+  "hypothesis": "The trigger with the 15m RSI above 50 for a buy and under 50 for a sell pays more.",
+  "rule": "B3's trigger with the 15m RSI on the direction's side of 50 (read from the 15m table at the last 15m candle closed). Target R2.",
+  "n": 10626,
+  "win": 0.3695652173913043,
+  "avgR": 0.07771824001907655,
+  "avgRnet": -0.025988149384438837,
+  "longestLosing": 35,
+  "maxDrawdownR": 87.67701160040133,
+  "baseline": {
+   "win": 0.3544137022397892,
+   "avgR": 0.007737944403367059
+  },
+  "consistency": 1,
+  "score": -2.678923181234385,
+  "rejected": [
+   "J2: random 35% and 0.01R against 37% and 0.08R",
+   "J4: -0.03R after fees"
+  ],
+  "accepted": false
+ },
+ {
+  "track": "B_ict",
+  "name": "B7b Judas swing under the Asia low in London target R2",
+  "hypothesis": "The mirror of B7a.",
+  "rule": "London: the Asia low taken in the first 30 minutes with the close back above it, then the first 5m CHoCH up after minute 30: buy, stop past the lowest low since the take. Target R2.",
+  "n": 371,
+  "win": 0.3423180592991914,
+  "avgR": 0.023823167974864858,
+  "avgRnet": -0.1516090466944879,
+  "longestLosing": 12,
+  "maxDrawdownR": 27,
+  "baseline": {
+   "win": 0.37735849056603776,
+   "avgR": 0.11304589294617907
+  },
+  "consistency": 0.42857142857142855,
+  "score": -2.92019647073546,
+  "rejected": [
+   "J2: random 38% and 0.11R against 34% and 0.02R",
+   "J3: 3 of 7 test years positive",
+   "J4: -0.15R after fees"
+  ],
+  "accepted": false
+ },
+ {
+  "track": "B_ict",
+  "name": "B7a Judas swing over the Asia high in London target R3",
+  "hypothesis": "A take of the Asia high in London's first 30 minutes that closes back under it is the fake move; the first 5m change of character down after minute 30 is the entry.",
+  "rule": "London: the Asia high taken on a 5m candle in the first 30 minutes with its close back under it, then the first 5m CHoCH down after minute 30: sell at its close, stop past the highest high since the take. Target R3.",
+  "n": 339,
+  "win": 0.25958702064896755,
+  "avgR": 0.0155767596419059,
+  "avgRnet": -0.1601356821846571,
+  "longestLosing": 22,
+  "maxDrawdownR": 27,
+  "baseline": {
+   "win": 0.2890855457227139,
+   "avgR": 0.11022532081890558
+  },
+  "consistency": 0.5714285714285714,
+  "score": -2.948410596281448,
+  "rejected": [
+   "J2: random 29% and 0.11R against 26% and 0.02R",
+   "J3: 4 of 7 test years positive",
+   "J4: -0.16R after fees"
+  ],
+  "accepted": false
+ },
+ {
+  "track": "B_ict",
+  "name": "B7b Judas swing under the Asia low in London target R1.5",
+  "hypothesis": "The mirror of B7a.",
+  "rule": "London: the Asia low taken in the first 30 minutes with the close back above it, then the first 5m CHoCH up after minute 30: buy, stop past the lowest low since the take. Target R1.5.",
+  "n": 382,
+  "win": 0.4109947643979058,
+  "avgR": 0.027486910994764278,
+  "avgRnet": -0.1522058264894173,
+  "longestLosing": 12,
+  "maxDrawdownR": 25.50000000000005,
+  "baseline": {
+   "win": 0.39528795811518325,
+   "avgR": -0.015271088420113526
+  },
+  "consistency": 0.42857142857142855,
+  "score": -2.97483552517089,
+  "rejected": [
+   "J2: random 40% and -0.02R against 41% and 0.03R",
+   "J3: 3 of 7 test years positive",
+   "J4: -0.15R after fees"
+  ],
+  "accepted": false
+ },
+ {
+  "track": "B_ict",
+  "name": "B7b Judas swing under the Asia low in London target asiaHighDist",
+  "hypothesis": "The mirror of B7a.",
+  "rule": "London: the Asia low taken in the first 30 minutes with the close back above it, then the first 5m CHoCH up after minute 30: buy, stop past the lowest low since the take. Target asiaHighDist.",
+  "n": 284,
+  "win": 0.2535211267605634,
+  "avgR": 0.007251485104634101,
+  "avgRnet": -0.1866800063645972,
+  "longestLosing": 18,
+  "maxDrawdownR": 38.39800477826455,
+  "baseline": {
+   "win": 0.22535211267605634,
+   "avgR": -0.10242020326181969
+  },
+  "consistency": 0.42857142857142855,
+  "score": -3.145987386571224,
+  "rejected": [
+   "J3: 3 of 7 test years positive",
+   "J4: -0.19R after fees"
+  ],
+  "accepted": false
+ },
+ {
+  "track": "B_ict",
+  "name": "B7b Judas swing under the Asia low in London target R3",
+  "hypothesis": "The mirror of B7a.",
+  "rule": "London: the Asia low taken in the first 30 minutes with the close back above it, then the first 5m CHoCH up after minute 30: buy, stop past the lowest low since the take. Target R3.",
+  "n": 367,
+  "win": 0.25340599455040874,
+  "avgR": -0.004554003286201207,
+  "avgRnet": -0.1800426083181294,
+  "longestLosing": 23,
+  "maxDrawdownR": 39.72881678233591,
+  "baseline": {
+   "win": 0.30517711171662126,
+   "avgR": 0.15846025783055614
+  },
+  "consistency": 0.7142857142857143,
+  "score": -3.4491201888696628,
+  "rejected": [
+   "J2: random 31% and 0.16R against 25% and -0.00R",
+   "J4: -0.18R after fees"
+  ],
+  "accepted": false
+ },
+ {
+  "track": "B_ict",
+  "name": "B1a PDH swept then 5m CHoCH down target pdlDist",
+  "hypothesis": "A sweep of the previous day's high that a 5m change of character rejects within six candles reverses more often than random.",
+  "rule": "The PDH taken on a 5m candle, a 5m CHoCH down within the next six candles: sell at its close, stop past the highest high of those candles. Target pdlDist.",
+  "n": 1165,
+  "win": 0.19484978540772532,
+  "avgR": 0.03773711384323618,
+  "avgRnet": -0.10805923222655416,
+  "longestLosing": 29,
+  "maxDrawdownR": 104.69728748980269,
+  "baseline": {
+   "win": 0.21716738197424892,
+   "avgR": 0.20219854507031135
+  },
+  "consistency": 0.5714285714285714,
+  "score": -3.688288123891909,
+  "rejected": [
+   "J2: random 22% and 0.20R against 19% and 0.04R",
+   "J3: 4 of 7 test years positive",
+   "J3: the last year -0.12R on 135",
+   "J4: -0.11R after fees"
+  ],
+  "accepted": false
+ },
+ {
+  "track": "B_ict",
+  "name": "B7a Judas swing over the Asia high in London target R2",
+  "hypothesis": "A take of the Asia high in London's first 30 minutes that closes back under it is the fake move; the first 5m change of character down after minute 30 is the entry.",
+  "rule": "London: the Asia high taken on a 5m candle in the first 30 minutes with its close back under it, then the first 5m CHoCH down after minute 30: sell at its close, stop past the highest high since the take. Target R2.",
+  "n": 343,
+  "win": 0.32653061224489793,
+  "avgR": -0.027240115395357808,
+  "avgRnet": -0.20339915481293466,
+  "longestLosing": 19,
+  "maxDrawdownR": 35,
+  "baseline": {
+   "win": 0.36151603498542273,
+   "avgR": 0.06719348395805645
+  },
+  "consistency": 0.5714285714285714,
+  "score": -3.7670050636102608,
+  "rejected": [
+   "J2: random 36% and 0.07R against 33% and -0.03R",
+   "J3: 4 of 7 test years positive",
+   "J4: -0.20R after fees"
+  ],
+  "accepted": false
+ },
+ {
+  "track": "B_ict",
+  "name": "B7a Judas swing over the Asia high in London target R1.5",
+  "hypothesis": "A take of the Asia high in London's first 30 minutes that closes back under it is the fake move; the first 5m change of character down after minute 30 is the entry.",
+  "rule": "London: the Asia high taken on a 5m candle in the first 30 minutes with its close back under it, then the first 5m CHoCH down after minute 30: sell at its close, stop past the highest high since the take. Target R1.5.",
+  "n": 348,
+  "win": 0.3764367816091954,
+  "avgR": -0.05890804597701004,
+  "avgRnet": -0.23600299803804195,
+  "longestLosing": 14,
+  "maxDrawdownR": 33.49999999999988,
+  "baseline": {
+   "win": 0.4281609195402299,
+   "avgR": 0.06830012060097522
+  },
+  "consistency": 0.14285714285714285,
+  "score": -4.402578840732387,
+  "rejected": [
+   "J2: random 43% and 0.07R against 38% and -0.06R",
+   "J3: 1 of 7 test years positive",
+   "J3: the last year -0.03R on 49",
+   "J4: -0.24R after fees"
+  ],
+  "accepted": false
+ },
+ {
+  "track": "B_ict",
+  "name": "B8 CRT on 4h target other side of the inside candle",
+  "hypothesis": "A 4h candle that sweeps one side of the inside candle before it and closes back within it reverses toward the other side.",
+  "rule": "4h: candle A, candle B inside A, candle C beyond one side of B and closing back inside B: enter at C's close against the sweep, stop past C's extreme, the target the other side of B when it pays 1.5R, or 1.5R and 2R. Target other side of the inside candle.",
+  "n": 2383,
+  "win": 0.29164918170373477,
+  "avgR": 0.11909063518974214,
+  "avgRnet": -0.09346964160500144,
+  "longestLosing": 22,
+  "maxDrawdownR": 54.575411617482246,
+  "baseline": {
+   "win": 0.29584557280738566,
+   "avgR": 0.0406531103849563
+  },
+  "consistency": 0.8571428571428571,
+  "score": -4.562812247716506,
+  "rejected": [
+   "J2: random 30% and 0.04R against 29% and 0.12R",
+   "J3: the last year -0.07R on 256",
+   "J4: -0.09R after fees"
+  ],
+  "accepted": false
+ },
+ {
+  "track": "C_smc",
+  "name": "C2 first return into a 1H order block with the Daily bias and a 5m CHoCH target R3",
+  "hypothesis": "The first mitigation of a 1H demand or supply zone in the Daily direction, confirmed by a 5m change of character, pays.",
+  "rule": "The nearest 1H order block on the bias side within its own height of the close, the candle before further away, a 5m CHoCH in the bias direction: enter at the close, stop past the zone's far edge. Target R3.",
+  "n": 10265,
+  "win": 0.28377983438869947,
+  "avgR": 0.0531433190048623,
+  "avgRnet": -0.048336148242686484,
+  "longestLosing": 28,
+  "maxDrawdownR": 126.03042529179623,
+  "baseline": {
+   "win": 0.29722357525572335,
+   "avgR": 0.057250532753844646
+  },
+  "consistency": 0.7142857142857143,
+  "score": -4.897241450503381,
+  "rejected": [
+   "J2: random 30% and 0.06R against 28% and 0.05R",
+   "J4: -0.05R after fees"
+  ],
+  "accepted": false
+ },
+ {
+  "track": "F_multitf",
+  "name": "F8 the 15m trigger with the 4H swing target R2",
+  "hypothesis": "The 15m change of character with the 4H swing is a cleaner trend entry than the 5m.",
+  "rule": "A 15m CHoCH in a killzone with the 4H swing bias in its direction: enter at the 15m close, stop past the 15m leg's start. Target R2.",
+  "n": 11764,
+  "win": 0.36543692621557294,
+  "avgR": 0.05941399137455589,
+  "avgRnet": -0.04885651760860771,
+  "longestLosing": 27,
+  "maxDrawdownR": 123.76256371936665,
+  "baseline": {
+   "win": 0.3597415844950697,
+   "avgR": 0.0186687064053189
+  },
+  "consistency": 0.7142857142857143,
+  "score": -5.299074386744543,
+  "rejected": [
+   "J2: random 36% and 0.02R against 37% and 0.06R",
+   "J4: -0.05R after fees"
+  ],
+  "accepted": false
+ },
+ {
+  "track": "B_ict",
+  "name": "B1a PDH swept then 5m CHoCH down target R3",
+  "hypothesis": "A sweep of the previous day's high that a 5m change of character rejects within six candles reverses more often than random.",
+  "rule": "The PDH taken on a 5m candle, a 5m CHoCH down within the next six candles: sell at its close, stop past the highest high of those candles. Target R3.",
+  "n": 1286,
+  "win": 0.2620528771384137,
+  "avgR": -0.007527557927465259,
+  "avgRnet": -0.14809569350671842,
+  "longestLosing": 21,
+  "maxDrawdownR": 79.7940534451557,
+  "baseline": {
+   "win": 0.28249027237354085,
+   "avgR": 0.07121806605920503
+  },
+  "consistency": 0.42857142857142855,
+  "score": -5.310836288543768,
+  "rejected": [
+   "J2: random 28% and 0.07R against 26% and -0.01R",
+   "J3: 3 of 7 test years positive",
+   "J3: the last year -0.05R on 152",
+   "J4: -0.15R after fees"
+  ],
+  "accepted": false
+ },
+ {
+  "track": "B_ict",
+  "name": "B1a PDH swept then 5m CHoCH down target R1.5",
+  "hypothesis": "A sweep of the previous day's high that a 5m change of character rejects within six candles reverses more often than random.",
+  "rule": "The PDH taken on a 5m candle, a 5m CHoCH down within the next six candles: sell at its close, stop past the highest high of those candles. Target R1.5.",
+  "n": 1286,
+  "win": 0.3965785381026439,
+  "avgR": -0.008693485490150225,
+  "avgRnet": -0.1492616210694034,
+  "longestLosing": 11,
+  "maxDrawdownR": 66.45828700292986,
+  "baseline": {
+   "win": 0.41867704280155643,
+   "avgR": 0.04089637957802316
+  },
+  "consistency": 0.42857142857142855,
+  "score": -5.352647432832308,
+  "rejected": [
+   "J2: random 42% and 0.04R against 40% and -0.01R",
+   "J3: 3 of 7 test years positive",
+   "J4: -0.15R after fees"
+  ],
+  "accepted": false
+ },
+ {
+  "track": "B_ict",
+  "name": "B2a P4H swept then 5m CHoCH down target p4lDist",
+  "hypothesis": "The previous 4H high swept and rejected reverses more often than random.",
+  "rule": "As B1a on the previous 4H high. Target p4lDist.",
+  "n": 15573,
+  "win": 0.2837603544596417,
+  "avgR": 0.15802524908297608,
+  "avgRnet": -0.044151735975258115,
+  "longestLosing": 32,
+  "maxDrawdownR": 117.27438923409409,
+  "baseline": {
+   "win": 0.2834756919915227,
+   "avgR": 0.12105296492351299
+  },
+  "consistency": 1,
+  "score": -5.5097757823609195,
+  "rejected": [
+   "J2: random 28% and 0.12R against 28% and 0.16R",
+   "J4: -0.04R after fees"
+  ],
+  "accepted": false
+ },
+ {
+  "track": "D_indicators",
+  "name": "D4 the trigger with the 15m RSI on the right side of 50 target R1.5",
+  "hypothesis": "The trigger with the 15m RSI above 50 for a buy and under 50 for a sell pays more.",
+  "rule": "B3's trigger with the 15m RSI on the direction's side of 50 (read from the 15m table at the last 15m candle closed). Target R1.5.",
+  "n": 10842,
+  "win": 0.42363032650802435,
+  "avgR": 0.05042983225427727,
+  "avgRnet": -0.055790490853460134,
+  "longestLosing": 21,
+  "maxDrawdownR": 73.24142260973795,
+  "baseline": {
+   "win": 0.41090204759269505,
+   "avgR": 0.005160648025391702
+  },
+  "consistency": 0.8571428571428571,
+  "score": -5.809180674153829,
+  "rejected": [
+   "J2: random 41% and 0.01R against 42% and 0.05R",
+   "J4: -0.06R after fees"
+  ],
+  "accepted": false
+ },
+ {
+  "track": "B_ict",
+  "name": "B1b PDL swept then 5m CHoCH up target R3",
+  "hypothesis": "The mirror of B1a at the previous day's low.",
+  "rule": "The PDL taken on a 5m candle, a 5m CHoCH up within six candles: buy at its close, stop past the lowest low of those candles. Target R3.",
+  "n": 1313,
+  "win": 0.261995430312262,
+  "avgR": -0.045904432360178535,
+  "avgRnet": -0.17071138732312502,
+  "longestLosing": 23,
+  "maxDrawdownR": 136.35136473130035,
+  "baseline": {
+   "win": 0.293983244478294,
+   "avgR": 0.07797657091543728
+  },
+  "consistency": 0.42857142857142855,
+  "score": -6.18578547972891,
+  "rejected": [
+   "J2: random 29% and 0.08R against 26% and -0.05R",
+   "J3: 3 of 7 test years positive",
+   "J3: the last year -0.43R on 139",
+   "J4: -0.17R after fees"
+  ],
+  "accepted": false
+ },
+ {
+  "track": "B_ict",
+  "name": "B1b PDL swept then 5m CHoCH up target R1.5",
+  "hypothesis": "The mirror of B1a at the previous day's low.",
+  "rule": "The PDL taken on a 5m candle, a 5m CHoCH up within six candles: buy at its close, stop past the lowest low of those candles. Target R1.5.",
+  "n": 1313,
+  "win": 0.3869002284843869,
+  "avgR": -0.04674753287089555,
+  "avgRnet": -0.17155448783384195,
+  "longestLosing": 16,
+  "maxDrawdownR": 101.22645665572713,
+  "baseline": {
+   "win": 0.42345773038842344,
+   "avgR": 0.045635448189145604
+  },
+  "consistency": 0.14285714285714285,
+  "score": -6.2163355149604405,
+  "rejected": [
+   "J2: random 42% and 0.05R against 39% and -0.05R",
+   "J3: 1 of 7 test years positive",
+   "J3: the last year -0.33R on 139",
+   "J4: -0.17R after fees"
+  ],
+  "accepted": false
+ },
+ {
+  "track": "C_smc",
+  "name": "C5 1H Liquidity Swings level taken then 5m CHoCH against target R3",
+  "hypothesis": "A 1H Liquidity Swings level taken and rejected reverses.",
+  "rule": "In the last six candles the high reached within 0.05 percent of the nearest 1H Liquidity Swings level above (or the low the one below), and a 5m CHoCH against it on this candle: enter at the close, stop past the extreme of those candles. Target R3.",
+  "n": 4322,
+  "win": 0.2776492364645997,
+  "avgR": 0.03831618283455368,
+  "avgRnet": -0.09866531483895723,
+  "longestLosing": 24,
+  "maxDrawdownR": 106.15588337934996,
+  "baseline": {
+   "win": 0.27348449791763074,
+   "avgR": 0.01637648235455521
+  },
+  "consistency": 0.5714285714285714,
+  "score": -6.48644720093468,
+  "rejected": [
+   "J2: random 27% and 0.02R against 28% and 0.04R",
+   "J3: 4 of 7 test years positive",
+   "J3: the last year -0.07R on 658",
+   "J4: -0.10R after fees"
+  ],
+  "accepted": false
+ },
+ {
+  "track": "B_ict",
+  "name": "B1b PDL swept then 5m CHoCH up target R2",
+  "hypothesis": "The mirror of B1a at the previous day's low.",
+  "rule": "The PDL taken on a 5m candle, a 5m CHoCH up within six candles: buy at its close, stop past the lowest low of those candles. Target R2.",
+  "n": 1313,
+  "win": 0.32216298552932215,
+  "avgR": -0.06261469217432347,
+  "avgRnet": -0.1874216471372699,
+  "longestLosing": 19,
+  "maxDrawdownR": 131.45620969463414,
+  "baseline": {
+   "win": 0.3594821020563595,
+   "avgR": 0.04200151102416447
+  },
+  "consistency": 0.2857142857142857,
+  "score": -6.791287456730491,
+  "rejected": [
+   "J2: random 36% and 0.04R against 32% and -0.06R",
+   "J3: 2 of 7 test years positive",
+   "J3: the last year -0.33R on 139",
+   "J4: -0.19R after fees"
+  ],
+  "accepted": false
+ },
+ {
+  "track": "B_ict",
+  "name": "B1a PDH swept then 5m CHoCH down target R2",
+  "hypothesis": "A sweep of the previous day's high that a 5m change of character rejects within six candles reverses more often than random.",
+  "rule": "The PDH taken on a 5m candle, a 5m CHoCH down within the next six candles: sell at its close, stop past the highest high of those candles. Target R2.",
+  "n": 1286,
+  "win": 0.3188180404354588,
+  "avgR": -0.055254440851396185,
+  "avgRnet": -0.1958225764306495,
+  "longestLosing": 18,
+  "maxDrawdownR": 119.3708491703725,
+  "baseline": {
+   "win": 0.3587548638132296,
+   "avgR": 0.05945022613919467
+  },
+  "consistency": 0.14285714285714285,
+  "score": -7.022362503585221,
+  "rejected": [
+   "J2: random 36% and 0.06R against 32% and -0.06R",
+   "J3: 1 of 7 test years positive",
+   "J4: -0.20R after fees"
+  ],
+  "accepted": false
+ },
+ {
+  "track": "C_smc",
+  "name": "C2 first return into a 1H order block with the Daily bias and a 5m CHoCH target R2",
+  "hypothesis": "The first mitigation of a 1H demand or supply zone in the Daily direction, confirmed by a 5m change of character, pays.",
+  "rule": "The nearest 1H order block on the bias side within its own height of the close, the candle before further away, a 5m CHoCH in the bias direction: enter at the close, stop past the zone's far edge. Target R2.",
+  "n": 10536,
+  "win": 0.35041761579347,
+  "avgR": 0.031798604237104434,
+  "avgRnet": -0.07010747793724274,
+  "longestLosing": 21,
+  "maxDrawdownR": 125.59625370032778,
+  "baseline": {
+   "win": 0.3582684640212645,
+   "avgR": 0.035490035516660225
+  },
+  "consistency": 0.7142857142857143,
+  "score": -7.196183430348911,
+  "rejected": [
+   "J2: random 36% and 0.04R against 35% and 0.03R",
+   "J4: -0.07R after fees"
+  ],
+  "accepted": false
+ },
+ {
+  "track": "B_ict",
+  "name": "B1b PDL swept then 5m CHoCH up target pdhDist",
+  "hypothesis": "The mirror of B1a at the previous day's low.",
+  "rule": "The PDL taken on a 5m candle, a 5m CHoCH up within six candles: buy at its close, stop past the lowest low of those candles. Target pdhDist.",
+  "n": 1163,
+  "win": 0.19604471195184867,
+  "avgR": -0.08681522131291691,
+  "avgRnet": -0.21261732821798243,
+  "longestLosing": 51,
+  "maxDrawdownR": 224.81027475023757,
+  "baseline": {
+   "win": 0.22184006878761822,
+   "avgR": 0.1037218991685623
+  },
+  "consistency": 0.2857142857142857,
+  "score": -7.250843203703791,
+  "rejected": [
+   "J2: random 22% and 0.10R against 20% and -0.09R",
+   "J3: 2 of 7 test years positive",
+   "J3: the last year -0.60R on 130",
+   "J4: -0.21R after fees"
+  ],
+  "accepted": false
+ },
+ {
+  "track": "B_ict",
+  "name": "B2a P4H swept then 5m CHoCH down target R3",
+  "hypothesis": "The previous 4H high swept and rejected reverses more often than random.",
+  "rule": "As B1a on the previous 4H high. Target R3.",
+  "n": 22076,
+  "win": 0.2875520927704294,
+  "avgR": 0.12280652456879684,
+  "avgRnet": -0.04887255016763831,
+  "longestLosing": 40,
+  "maxDrawdownR": 128.19674988136012,
+  "baseline": {
+   "win": 0.29408833522083805,
+   "avgR": 0.11972224203750648
+  },
+  "consistency": 1,
+  "score": -7.2614808066739815,
+  "rejected": [
+   "J2: random 29% and 0.12R against 29% and 0.12R",
+   "J4: -0.05R after fees"
+  ],
+  "accepted": false
+ },
+ {
+  "track": "B_ict",
+  "name": "B6 Silver Bullet 10 to 11 New York target R3",
+  "hypothesis": "The 10:00 to 11:00 New York hour gives cleaner continuation after a 5m change of character with the 15m internal.",
+  "rule": "Hour 10 on the New York clock, a 5m CHoCH in the direction of the 15m internal state: enter at the close, stop past the live swing leg's start. Target R3.",
+  "n": 5910,
+  "win": 0.304906937394247,
+  "avgR": 0.12948062963856885,
+  "avgRnet": -0.0947574874154112,
+  "longestLosing": 28,
+  "maxDrawdownR": 59.5981116913855,
+  "baseline": {
+   "win": 0.29830795262267346,
+   "avgR": 0.06679760596805871
+  },
+  "consistency": 1,
+  "score": -7.28462629101696,
+  "rejected": [
+   "J2: random 30% and 0.07R against 30% and 0.13R",
+   "J4: -0.09R after fees"
+  ],
+  "accepted": false
+ },
+ {
+  "track": "C_smc",
+  "name": "C5 1H Liquidity Swings level taken then 5m CHoCH against target R2",
+  "hypothesis": "A 1H Liquidity Swings level taken and rejected reverses.",
+  "rule": "In the last six candles the high reached within 0.05 percent of the nearest 1H Liquidity Swings level above (or the low the one below), and a 5m CHoCH against it on this candle: enter at the close, stop past the extreme of those candles. Target R2.",
+  "n": 4383,
+  "win": 0.3461099703399498,
+  "avgR": 0.01759697745855387,
+  "avgRnet": -0.11999358781561334,
+  "longestLosing": 24,
+  "maxDrawdownR": 78.3787768144102,
+  "baseline": {
+   "win": 0.3607118412046543,
+   "avgR": 0.04532378215202378
+  },
+  "consistency": 0.5714285714285714,
+  "score": -7.944083022930456,
+  "rejected": [
+   "J2: random 36% and 0.05R against 35% and 0.02R",
+   "J3: 4 of 7 test years positive",
+   "J3: the last year -0.06R on 674",
+   "J4: -0.12R after fees"
+  ],
+  "accepted": false
+ },
+ {
+  "track": "F_multitf",
+  "name": "F8 the 15m trigger with the 4H swing target R1.5",
+  "hypothesis": "The 15m change of character with the 4H swing is a cleaner trend entry than the 5m.",
+  "rule": "A 15m CHoCH in a killzone with the 4H swing bias in its direction: enter at the 15m close, stop past the 15m leg's start. Target R1.5.",
+  "n": 12029,
+  "win": 0.4196525064427633,
+  "avgR": 0.03779496817041052,
+  "avgRnet": -0.07282448859434128,
+  "longestLosing": 23,
+  "maxDrawdownR": 149.8535988139636,
+  "baseline": {
+   "win": 0.4095103499875301,
+   "avgR": 0.0016972664335633408
+  },
+  "consistency": 0.5714285714285714,
+  "score": -7.987156718530062,
+  "rejected": [
+   "J2: random 41% and 0.00R against 42% and 0.04R",
+   "J3: 4 of 7 test years positive",
+   "J4: -0.07R after fees"
+  ],
+  "accepted": false
+ },
+ {
+  "track": "B_ict",
+  "name": "B8 CRT on 4h target R2",
+  "hypothesis": "A 4h candle that sweeps one side of the inside candle before it and closes back within it reverses toward the other side.",
+  "rule": "4h: candle A, candle B inside A, candle C beyond one side of B and closing back inside B: enter at C's close against the sweep, stop past C's extreme, the target the other side of B when it pays 1.5R, or 1.5R and 2R. Target R2.",
+  "n": 7300,
+  "win": 0.35191780821917806,
+  "avgR": 0.035767685401340184,
+  "avgRnet": -0.09394432853707105,
+  "longestLosing": 24,
+  "maxDrawdownR": 83.83783159757155,
+  "baseline": {
+   "win": 0.3547945205479452,
+   "avgR": 0.026037283694459522
+  },
+  "consistency": 0.42857142857142855,
+  "score": -8.026606948720756,
+  "rejected": [
+   "J2: random 35% and 0.03R against 35% and 0.04R",
+   "J3: 3 of 7 test years positive",
+   "J3: the last year -0.04R on 765",
+   "J4: -0.09R after fees"
+  ],
+  "accepted": false
+ },
+ {
+  "track": "C_smc",
+  "name": "C5 1H Liquidity Swings level taken then 5m CHoCH against target R1.5",
+  "hypothesis": "A 1H Liquidity Swings level taken and rejected reverses.",
+  "rule": "In the last six candles the high reached within 0.05 percent of the nearest 1H Liquidity Swings level above (or the low the one below), and a 5m CHoCH against it on this candle: enter at the close, stop past the extreme of those candles. Target R1.5.",
+  "n": 4443,
+  "win": 0.4067071798334459,
+  "avgR": 0.009270647166046449,
+  "avgRnet": -0.12891421137053843,
+  "longestLosing": 14,
+  "maxDrawdownR": 72.87085528885397,
+  "baseline": {
+   "win": 0.40963313076749946,
+   "avgR": 0.014757172939560734
+  },
+  "consistency": 0.42857142857142855,
+  "score": -8.592884073922908,
+  "rejected": [
+   "J2: random 41% and 0.01R against 41% and 0.01R",
+   "J3: 3 of 7 test years positive",
+   "J3: the last year -0.07R on 683",
+   "J4: -0.13R after fees"
+  ],
+  "accepted": false
+ },
+ {
+  "track": "D_indicators",
+  "name": "D3 the trigger from an RSI extreme target R2",
+  "hypothesis": "A buy after the 5m RSI was under 30 in the last twelve candles, a sell after it was over 70, pays more.",
+  "rule": "B3's trigger with the 5m RSI having been under 30 (a buy) or over 70 (a sell) within the last twelve candles. Target R2.",
+  "n": 4182,
+  "win": 0.3383548541367767,
+  "avgR": 0.002819399144924454,
+  "avgRnet": -0.14026465013238407,
+  "longestLosing": 25,
+  "maxDrawdownR": 85.13661812175157,
+  "baseline": {
+   "win": 0.3586800573888092,
+   "avgR": 0.044171284949477585
+  },
+  "consistency": 0.7142857142857143,
+  "score": -9.070688376579298,
+  "rejected": [
+   "J2: random 36% and 0.04R against 34% and 0.00R",
+   "J4: -0.14R after fees"
+  ],
+  "accepted": false
+ },
+ {
+  "track": "D_indicators",
+  "name": "D3 the trigger from an RSI extreme target R1.5",
+  "hypothesis": "A buy after the 5m RSI was under 30 in the last twelve candles, a sell after it was over 70, pays more.",
+  "rule": "B3's trigger with the 5m RSI having been under 30 (a buy) or over 70 (a sell) within the last twelve candles. Target R1.5.",
+  "n": 4200,
+  "win": 0.4011904761904762,
+  "avgR": -0.0006103100779921999,
+  "avgRnet": -0.14381829248899375,
+  "longestLosing": 23,
+  "maxDrawdownR": 85.386685940629,
+  "baseline": {
+   "win": 0.41404761904761905,
+   "avgR": 0.020350207969661065
+  },
+  "consistency": 0.42857142857142855,
+  "score": -9.320490613089472,
+  "rejected": [
+   "J2: random 41% and 0.02R against 40% and -0.00R",
+   "J3: 3 of 7 test years positive",
+   "J4: -0.14R after fees"
+  ],
+  "accepted": false
+ },
+ {
+  "track": "B_ict",
+  "name": "B8 CRT on 4h target R1.5",
+  "hypothesis": "A 4h candle that sweeps one side of the inside candle before it and closes back within it reverses toward the other side.",
+  "rule": "4h: candle A, candle B inside A, candle C beyond one side of B and closing back inside B: enter at C's close against the sweep, stop past C's extreme, the target the other side of B when it pays 1.5R, or 1.5R and 2R. Target R1.5.",
+  "n": 7357,
+  "win": 0.4109011825472339,
+  "avgR": 0.020548189145037556,
+  "avgRnet": -0.10961171525586597,
+  "longestLosing": 24,
+  "maxDrawdownR": 92.70683048865104,
+  "baseline": {
+   "win": 0.41163675910821096,
+   "avgR": 0.01962298408116805
+  },
+  "consistency": 0.5714285714285714,
+  "score": -9.40172084188034,
+  "rejected": [
+   "J2: random 41% and 0.02R against 41% and 0.02R",
+   "J3: 4 of 7 test years positive",
+   "J3: the last year -0.04R on 775",
+   "J4: -0.11R after fees"
+  ],
+  "accepted": false
+ },
+ {
+  "track": "E_time",
+  "name": "E4 New York AM after a quiet London target R2",
+  "hypothesis": "When London took neither side of Asia, New York AM expands and the trigger pays more there.",
+  "rule": "New York AM, London did nothing: the trigger, any direction. Target R2.",
+  "n": 2463,
+  "win": 0.3869265123832724,
+  "avgR": 0.1512488274090331,
+  "avgRnet": -0.19962613066452567,
+  "longestLosing": 15,
+  "maxDrawdownR": 72,
+  "baseline": {
+   "win": 0.364190012180268,
+   "avgR": 0.06734427347470845
+  },
+  "consistency": 0.8571428571428571,
+  "score": -9.907169535472498,
+  "rejected": [
+   "J2: random 36% and 0.07R against 39% and 0.15R",
+   "J3: the last year -0.01R on 330",
+   "J4: -0.20R after fees"
+  ],
+  "accepted": false
+ },
+ {
+  "track": "C_smc",
+  "name": "C2 first return into a 1H order block with the Daily bias and a 5m CHoCH target R1.5",
+  "hypothesis": "The first mitigation of a 1H demand or supply zone in the Daily direction, confirmed by a 5m change of character, pays.",
+  "rule": "The nearest 1H order block on the bias side within its own height of the close, the candle before further away, a 5m CHoCH in the bias direction: enter at the close, stop past the zone's far edge. Target R1.5.",
+  "n": 10770,
+  "win": 0.40436397400185703,
+  "avgR": 0.006432422280126449,
+  "avgRnet": -0.09562463313362962,
+  "longestLosing": 20,
+  "maxDrawdownR": 142.02010139731632,
+  "baseline": {
+   "win": 0.41727019498607243,
+   "avgR": 0.028917717777919613
+  },
+  "consistency": 0.5714285714285714,
+  "score": -9.923791557419339,
+  "rejected": [
+   "J2: random 42% and 0.03R against 40% and 0.01R",
+   "J3: 4 of 7 test years positive",
+   "J4: -0.10R after fees"
+  ],
+  "accepted": false
+ },
+ {
+  "track": "B_ict",
+  "name": "B6 Silver Bullet 10 to 11 New York target R2",
+  "hypothesis": "The 10:00 to 11:00 New York hour gives cleaner continuation after a 5m change of character with the 15m internal.",
+  "rule": "Hour 10 on the New York clock, a 5m CHoCH in the direction of the 15m internal state: enter at the close, stop past the live swing leg's start. Target R2.",
+  "n": 5950,
+  "win": 0.37109243697478994,
+  "avgR": 0.08912996402097098,
+  "avgRnet": -0.13420212649642463,
+  "longestLosing": 21,
+  "maxDrawdownR": 52.14241759664162,
+  "baseline": {
+   "win": 0.36016806722689076,
+   "avgR": 0.04622434183625328
+  },
+  "consistency": 1,
+  "score": -10.351847854328522,
+  "rejected": [
+   "J2: random 36% and 0.05R against 37% and 0.09R",
+   "J4: -0.13R after fees"
+  ],
+  "accepted": false
+ },
+ {
+  "track": "E_time",
+  "name": "E4 New York AM after a quiet London target R1.5",
+  "hypothesis": "When London took neither side of Asia, New York AM expands and the trigger pays more there.",
+  "rule": "New York AM, London did nothing: the trigger, any direction. Target R1.5.",
+  "n": 2467,
+  "win": 0.45277665180381027,
+  "avgR": 0.12867234079900422,
+  "avgRnet": -0.22179096555712804,
+  "longestLosing": 12,
+  "maxDrawdownR": 81.9999999999988,
+  "baseline": {
+   "win": 0.419132549655452,
+   "avgR": 0.04148152539929462
+  },
+  "consistency": 0.7142857142857143,
+  "score": -11.016114121486611,
+  "rejected": [
+   "J2: random 42% and 0.04R against 45% and 0.13R",
+   "J3: the last year -0.00R on 331",
+   "J4: -0.22R after fees"
+  ],
+  "accepted": false
+ },
+ {
+  "track": "F_multitf",
+  "name": "F4 the full top down target R3",
+  "hypothesis": "Weekly, Daily, 4H and 1H swing all in the trade's direction is the cleanest trend trade.",
+  "rule": "F0 with the Weekly, Daily, 4H and 1H swing bias equal to the direction. Target R3.",
+  "n": 7055,
+  "win": 0.2969525159461375,
+  "avgR": 0.14019967732106248,
+  "avgRnet": -0.1407144454589509,
+  "longestLosing": 39,
+  "maxDrawdownR": 57.956630204237285,
+  "baseline": {
+   "win": 0.29114103472714387,
+   "avgR": 0.0479951581397731
+  },
+  "consistency": 1,
+  "score": -11.819175802888523,
+  "rejected": [
+   "J2: random 29% and 0.05R against 30% and 0.14R",
+   "J4: -0.14R after fees"
+  ],
+  "accepted": false
+ },
+ {
+  "track": "B_ict",
+  "name": "B6 Silver Bullet 10 to 11 New York target R1.5",
+  "hypothesis": "The 10:00 to 11:00 New York hour gives cleaner continuation after a 5m change of character with the 15m internal.",
+  "rule": "Hour 10 on the New York clock, a 5m CHoCH in the direction of the 15m internal state: enter at the close, stop past the live swing leg's start. Target R1.5.",
+  "n": 5979,
+  "win": 0.43017226961030275,
+  "avgR": 0.0698625243374313,
+  "avgRnet": -0.15306191630682453,
+  "longestLosing": 17,
+  "maxDrawdownR": 57.013219626438854,
+  "baseline": {
+   "win": 0.41595584545910685,
+   "avgR": 0.03130134639160804
+  },
+  "consistency": 1,
+  "score": -11.835358650518803,
+  "rejected": [
+   "J2: random 42% and 0.03R against 43% and 0.07R",
+   "J4: -0.15R after fees"
+  ],
+  "accepted": false
+ },
+ {
+  "track": "B_ict",
+  "name": "B2a P4H swept then 5m CHoCH down target R2",
+  "hypothesis": "The previous 4H high swept and rejected reverses more often than random.",
+  "rule": "As B1a on the previous 4H high. Target R2.",
+  "n": 22647,
+  "win": 0.3649489998675321,
+  "avgR": 0.08911043003390794,
+  "avgRnet": -0.08332246266752355,
+  "longestLosing": 28,
+  "maxDrawdownR": 93.12543167268677,
+  "baseline": {
+   "win": 0.3640658806905992,
+   "avgR": 0.07512874512314663
+  },
+  "consistency": 1,
+  "score": -12.539130938045963,
+  "rejected": [
+   "J2: random 36% and 0.08R against 36% and 0.09R",
+   "J4: -0.08R after fees"
+  ],
+  "accepted": false
+ },
+ {
+  "track": "E_time",
+  "name": "E3 after London when London continued target R2",
+  "hypothesis": "After London continued through Asia the afternoon continues the same way.",
+  "rule": "The window after London, London continued: the trigger in the direction London broke (a buy after the Asia high was taken, a sell after the low). Target R2.",
+  "n": 5757,
+  "win": 0.3376758728504429,
+  "avgR": 0.002629389220852743,
+  "avgRnet": -0.19183514792540465,
+  "longestLosing": 29,
+  "maxDrawdownR": 210.11005350055595,
+  "baseline": {
+   "win": 0.36182039256557236,
+   "avgR": 0.056411241457316595
+  },
+  "consistency": 0.42857142857142855,
+  "score": -14.555472096443241,
+  "rejected": [
+   "J2: random 36% and 0.06R against 34% and 0.00R",
+   "J3: 3 of 7 test years positive",
+   "J3: the last year -0.00R on 750",
+   "J4: -0.19R after fees"
+  ],
+  "accepted": false
+ },
+ {
+  "track": "E_time",
+  "name": "E2 after London when London reversed target R2",
+  "hypothesis": "After a London reversal the move continues in the afternoon window.",
+  "rule": "The window after London (05:00 to 09:30 New York), London reversed against Asia: the trigger in the direction of London's close (the sign of the London range's position: a buy when London's low was taken and it closed back up). Target R2.",
+  "n": 2708,
+  "win": 0.3353028064992615,
+  "avgR": 0.000044061438179070295,
+  "avgRnet": -0.2835578703904501,
+  "longestLosing": 29,
+  "maxDrawdownR": 106.96324139883637,
+  "baseline": {
+   "win": 0.3604135893648449,
+   "avgR": 0.059122565531102164
+  },
+  "consistency": 0.2857142857142857,
+  "score": -14.755911301911334,
+  "rejected": [
+   "J2: random 36% and 0.06R against 34% and 0.00R",
+   "J3: 2 of 7 test years positive",
+   "J3: the last year -0.12R on 364",
+   "J4: -0.28R after fees"
+  ],
+  "accepted": false
+ },
+ {
+  "track": "E_time",
+  "name": "E3 after London when London continued target R1.5",
+  "hypothesis": "After London continued through Asia the afternoon continues the same way.",
+  "rule": "The window after London, London continued: the trigger in the direction London broke (a buy after the Asia high was taken, a sell after the low). Target R1.5.",
+  "n": 5870,
+  "win": 0.39948892674616693,
+  "avgR": -0.004246901584679287,
+  "avgRnet": -0.19744714944943548,
+  "longestLosing": 23,
+  "maxDrawdownR": 186.84200778695288,
+  "baseline": {
+   "win": 0.41499148211243614,
+   "avgR": 0.024580375311175108
+  },
+  "consistency": 0.42857142857142855,
+  "score": -15.127596040577771,
+  "rejected": [
+   "J2: random 41% and 0.02R against 40% and -0.00R",
+   "J3: 3 of 7 test years positive",
+   "J3: the last year -0.03R on 766",
+   "J4: -0.20R after fees"
+  ],
+  "accepted": false
+ },
+ {
+  "track": "B_ict",
+  "name": "B2a P4H swept then 5m CHoCH down target R1.5",
+  "hypothesis": "The previous 4H high swept and rejected reverses more often than random.",
+  "rule": "As B1a on the previous 4H high. Target R1.5.",
+  "n": 22944,
+  "win": 0.42873953974895396,
+  "avgR": 0.07023059253875832,
+  "avgRnet": -0.10234065976730752,
+  "longestLosing": 27,
+  "maxDrawdownR": 81.21020557544716,
+  "baseline": {
+   "win": 0.42202754532775455,
+   "avgR": 0.04947734704747294
+  },
+  "consistency": 1,
+  "score": -15.501823201193119,
+  "rejected": [
+   "J2: random 42% and 0.05R against 43% and 0.07R",
+   "J4: -0.10R after fees"
+  ],
+  "accepted": false
+ },
+ {
+  "track": "F_multitf",
+  "name": "F4 the full top down target R2",
+  "hypothesis": "Weekly, Daily, 4H and 1H swing all in the trade's direction is the cleanest trend trade.",
+  "rule": "F0 with the Weekly, Daily, 4H and 1H swing bias equal to the direction. Target R2.",
+  "n": 7448,
+  "win": 0.3673469387755102,
+  "avgR": 0.091430314568083,
+  "avgRnet": -0.18149668676394023,
+  "longestLosing": 27,
+  "maxDrawdownR": 65.25824918499723,
+  "baseline": {
+   "win": 0.35190655209452204,
+   "avgR": 0.020830640443939043
+  },
+  "consistency": 1,
+  "score": -15.6634900433215,
+  "rejected": [
+   "J2: random 35% and 0.02R against 37% and 0.09R",
+   "J4: -0.18R after fees"
+  ],
+  "accepted": false
+ },
+ {
+  "track": "E_time",
+  "name": "E2 after London when London reversed target R1.5",
+  "hypothesis": "After a London reversal the move continues in the afternoon window.",
+  "rule": "The window after London (05:00 to 09:30 New York), London reversed against Asia: the trigger in the direction of London's close (the sign of the London range's position: a buy when London's low was taken and it closed back up). Target R1.5.",
+  "n": 2753,
+  "win": 0.39229930984380673,
+  "avgR": -0.02147172117569049,
+  "avgRnet": -0.30283582645928886,
+  "longestLosing": 24,
+  "maxDrawdownR": 127.49867363094421,
+  "baseline": {
+   "win": 0.40610243370868143,
+   "avgR": 0.007107198668218577
+  },
+  "consistency": 0.2857142857142857,
+  "score": -15.889504634455514,
+  "rejected": [
+   "J2: random 41% and 0.01R against 39% and -0.02R",
+   "J3: 2 of 7 test years positive",
+   "J3: the last year -0.10R on 372",
+   "J4: -0.30R after fees"
+  ],
+  "accepted": false
+ },
+ {
+  "track": "D_indicators",
+  "name": "D1 the trigger on high volume target R2",
+  "hypothesis": "A change of character on at least 1.5 times the usual volume pays more than one on quiet volume.",
+  "rule": "B3's trigger with the candle's relative volume at least 1.5. Target R2.",
+  "n": 11237,
+  "win": 0.35392008543205483,
+  "avgR": 0.049920102390949954,
+  "avgRnet": -0.15377527115117073,
+  "longestLosing": 26,
+  "maxDrawdownR": 110.51035841267594,
+  "baseline": {
+   "win": 0.36201833229509656,
+   "avgR": 0.04981491533374973
+  },
+  "consistency": 1,
+  "score": -16.30090408093833,
+  "rejected": [
+   "J2: random 36% and 0.05R against 35% and 0.05R",
+   "J4: -0.15R after fees"
+  ],
+  "accepted": false
+ },
+ {
+  "track": "B_ict",
+  "name": "B2b P4L swept then 5m CHoCH up target R3",
+  "hypothesis": "The mirror of B2a.",
+  "rule": "As B1b on the previous 4H low. Target R3.",
+  "n": 21132,
+  "win": 0.2685500662502366,
+  "avgR": 0.03725817617980611,
+  "avgRnet": -0.11906271376947691,
+  "longestLosing": 64,
+  "maxDrawdownR": 387.62452485370625,
+  "baseline": {
+   "win": 0.2730456180200644,
+   "avgR": 0.029010084019420092
+  },
+  "consistency": 0.5714285714285714,
+  "score": -17.307967782155714,
+  "rejected": [
+   "J2: random 27% and 0.03R against 27% and 0.04R",
+   "J3: 4 of 7 test years positive",
+   "J3: the last year -0.02R on 2642",
+   "J4: -0.12R after fees"
+  ],
+  "accepted": false
+ },
+ {
+  "track": "E_time",
+  "name": "E6 after New York PM target R2",
+  "hypothesis": "After New York PM the trigger pays less (the day is done) except on weekends, when the Asian evening carries the move.",
+  "rule": "The window after New York PM: the trigger, read weekdays against weekends. Target R2.",
+  "n": 22505,
+  "win": 0.3561430793157076,
+  "avgR": 0.059477585262800156,
+  "avgRnet": -0.11622518731280693,
+  "longestLosing": 30,
+  "maxDrawdownR": 187.35875158568115,
+  "baseline": {
+   "win": 0.35490178650786597,
+   "avgR": 0.036558722893642995
+  },
+  "consistency": 0.7142857142857143,
+  "score": -17.435715075772297,
+  "rejected": [
+   "J2: random 35% and 0.04R against 36% and 0.06R",
+   "J4: -0.12R after fees"
+  ],
+  "accepted": false
+ },
+ {
+  "track": "D_indicators",
+  "name": "D1 the trigger on high volume target R1.5",
+  "hypothesis": "A change of character on at least 1.5 times the usual volume pays more than one on quiet volume.",
+  "rule": "B3's trigger with the candle's relative volume at least 1.5. Target R1.5.",
+  "n": 11381,
+  "win": 0.41604428433353835,
+  "avgR": 0.03704337462973342,
+  "avgRnet": -0.1659657401135817,
+  "longestLosing": 25,
+  "maxDrawdownR": 120.21668077994147,
+  "baseline": {
+   "win": 0.4121265377855888,
+   "avgR": 0.02210846329479289
+  },
+  "consistency": 0.5714285714285714,
+  "score": -17.705518875525236,
+  "rejected": [
+   "J2: random 41% and 0.02R against 42% and 0.04R",
+   "J3: 4 of 7 test years positive",
+   "J4: -0.17R after fees"
+  ],
+  "accepted": false
+ },
+ {
+  "track": "B_ict",
+  "name": "B2b P4L swept then 5m CHoCH up target p4hDist",
+  "hypothesis": "The mirror of B2a.",
+  "rule": "As B1b on the previous 4H low. Target p4hDist.",
+  "n": 14026,
+  "win": 0.2739198631113646,
+  "avgR": 0.0352163751049531,
+  "avgRnet": -0.1515435091246654,
+  "longestLosing": 44,
+  "maxDrawdownR": 282.83815954007775,
+  "baseline": {
+   "win": 0.2855411378867817,
+   "avgR": 0.06370367178546424
+  },
+  "consistency": 0.42857142857142855,
+  "score": -17.947512182014222,
+  "rejected": [
+   "J2: random 29% and 0.06R against 27% and 0.04R",
+   "J3: 3 of 7 test years positive",
+   "J3: the last year -0.05R on 1827",
+   "J4: -0.15R after fees"
+  ],
+  "accepted": false
+ },
+ {
+  "track": "F_multitf",
+  "name": "F4 the full top down target R1.5",
+  "hypothesis": "Weekly, Daily, 4H and 1H swing all in the trade's direction is the cleanest trend trade.",
+  "rule": "F0 with the Weekly, Daily, 4H and 1H swing bias equal to the direction. Target R1.5.",
+  "n": 7693,
+  "win": 0.42519173274405303,
+  "avgR": 0.06072015247322896,
+  "avgRnet": -0.20762838536841588,
+  "longestLosing": 24,
+  "maxDrawdownR": 53.999999999999886,
+  "baseline": {
+   "win": 0.4166125048745613,
+   "avgR": 0.03068790191220663
+  },
+  "consistency": 1,
+  "score": -18.21103348350883,
+  "rejected": [
+   "J2: random 42% and 0.03R against 43% and 0.06R",
+   "J4: -0.21R after fees"
+  ],
+  "accepted": false
+ },
+ {
+  "track": "E_time",
+  "name": "E7 Asia target R2",
+  "hypothesis": "In Asia the trigger pays least (the accumulation range).",
+  "rule": "The Asia window: the trigger. Target R2.",
+  "n": 20691,
+  "win": 0.35517858005896286,
+  "avgR": 0.05611401208394636,
+  "avgRnet": -0.12764669071079646,
+  "longestLosing": 32,
+  "maxDrawdownR": 157.67546867334931,
+  "baseline": {
+   "win": 0.35314871200038667,
+   "avgR": 0.03385433665507831
+  },
+  "consistency": 0.8571428571428571,
+  "score": -18.361167834429875,
+  "rejected": [
+   "J2: random 35% and 0.03R against 36% and 0.06R",
+   "J4: -0.13R after fees"
+  ],
+  "accepted": false
+ },
+ {
+  "track": "E_time",
+  "name": "E6 after New York PM target R1.5",
+  "hypothesis": "After New York PM the trigger pays less (the day is done) except on weekends, when the Asian evening carries the move.",
+  "rule": "The window after New York PM: the trigger, read weekdays against weekends. Target R1.5.",
+  "n": 22942,
+  "win": 0.41971057449219773,
+  "avgR": 0.04708913732522008,
+  "avgRnet": -0.12894000425920898,
+  "longestLosing": 31,
+  "maxDrawdownR": 185.46651388241685,
+  "baseline": {
+   "win": 0.41057495314066517,
+   "avgR": 0.013830582269077027
+  },
+  "consistency": 0.7142857142857143,
+  "score": -19.53004832635818,
+  "rejected": [
+   "J2: random 41% and 0.01R against 42% and 0.05R",
+   "J4: -0.13R after fees"
+  ],
+  "accepted": false
+ },
+ {
+  "track": "B_ict",
+  "name": "B2b P4L swept then 5m CHoCH up target R2",
+  "hypothesis": "The mirror of B2a.",
+  "rule": "As B1b on the previous 4H low. Target R2.",
+  "n": 21703,
+  "win": 0.34230290743215225,
+  "avgR": 0.018048460708307745,
+  "avgRnet": -0.13906557863118535,
+  "longestLosing": 43,
+  "maxDrawdownR": 482.92329425112047,
+  "baseline": {
+   "win": 0.3492304856695235,
+   "avgR": 0.027415707627731305
+  },
+  "consistency": 0.5714285714285714,
+  "score": -20.48705495375196,
+  "rejected": [
+   "J2: random 35% and 0.03R against 34% and 0.02R",
+   "J3: 4 of 7 test years positive",
+   "J3: the last year -0.03R on 2714",
+   "J4: -0.14R after fees"
+  ],
+  "accepted": false
+ },
+ {
+  "track": "C_smc",
+  "name": "C4 5m CHoCH with the 1H swing, target the equal highs or lows target equal highs or lows",
+  "hypothesis": "Equal highs and lows draw price: the same trigger as B3 reaches them more often than a fixed target of the same distance.",
+  "rule": "A 5m CHoCH with the 1H swing bias in a killzone: enter at the close, stop past the leg's start, the target just before the nearest standing equal highs (a buy) or equal lows (a sell) of 15m when at least 1.5R away. Target equal highs or lows.",
+  "n": 24372,
+  "win": 0.18562284588872477,
+  "avgR": 0.1867681697664564,
+  "avgRnet": -0.13156741383255405,
+  "longestLosing": 51,
+  "maxDrawdownR": 242.10950754678584,
+  "baseline": {
+   "win": 0.18844386080105055,
+   "avgR": 0.12456839273980888
+  },
+  "consistency": 1,
+  "score": -20.539691803247656,
+  "rejected": [
+   "J2: random 19% and 0.12R against 19% and 0.19R",
+   "J4: -0.13R after fees"
+  ],
+  "accepted": false
+ },
+ {
+  "track": "F_multitf",
+  "name": "F3 with the 4H and Daily swing target R2",
+  "hypothesis": "The 4H and Daily swing both in the trade's direction help more than the 1H alone.",
+  "rule": "F0 with the 4H and Daily swing bias equal to the direction. Target R2.",
+  "n": 20718,
+  "win": 0.36224539048170673,
+  "avgR": 0.07383364661546093,
+  "avgRnet": -0.14378149583982788,
+  "longestLosing": 37,
+  "maxDrawdownR": 142.79157863091893,
+  "baseline": {
+   "win": 0.3603147021913312,
+   "avgR": 0.047846999177263976
+  },
+  "consistency": 1,
+  "score": -20.695547106436994,
+  "rejected": [
+   "J2: random 36% and 0.05R against 36% and 0.07R",
+   "J4: -0.14R after fees"
+  ],
+  "accepted": false
+ },
+ {
+  "track": "C_smc",
+  "name": "C3 5m CHoCH inside a 1H S/R channel with the 1H swing target R3",
+  "hypothesis": "A change of character printed inside a 1H S/R channel in the 1H swing direction leaves the channel.",
+  "rule": "The close inside a 1H S/R channel, a 5m CHoCH in the 1H swing direction: enter at the close, stop past the channel's far edge (the nearest edge against the trade), else the extreme of six candles. Target R3.",
+  "n": 34451,
+  "win": 0.27822124176366436,
+  "avgR": 0.10272173861393633,
+  "avgRnet": -0.11272061901074455,
+  "longestLosing": 36,
+  "maxDrawdownR": 112.78758389415862,
+  "baseline": {
+   "win": 0.2831349782293179,
+   "avgR": 0.09701337982875331
+  },
+  "consistency": 1,
+  "score": -20.922052201472713,
+  "rejected": [
+   "J2: random 28% and 0.10R against 28% and 0.10R",
+   "J4: -0.11R after fees"
+  ],
+  "accepted": false
+ },
+ {
+  "track": "E_time",
+  "name": "E7 Asia target R1.5",
+  "hypothesis": "In Asia the trigger pays least (the accumulation range).",
+  "rule": "The Asia window: the trigger. Target R1.5.",
+  "n": 21081,
+  "win": 0.41539775152981356,
+  "avgR": 0.03532699766464641,
+  "avgRnet": -0.1503950135109238,
+  "longestLosing": 25,
+  "maxDrawdownR": 201.46755173118424,
+  "baseline": {
+   "win": 0.4159195484085195,
+   "avgR": 0.029767860771306
+  },
+  "consistency": 0.7142857142857143,
+  "score": -21.836299442331683,
+  "rejected": [
+   "J2: random 42% and 0.03R against 42% and 0.04R",
+   "J3: the last year -0.01R on 2870",
+   "J4: -0.15R after fees"
+  ],
+  "accepted": false
+ },
+ {
+  "track": "B_ict",
+  "name": "B2b P4L swept then 5m CHoCH up target R1.5",
+  "hypothesis": "The mirror of B2a.",
+  "rule": "As B1b on the previous 4H low. Target R1.5.",
+  "n": 22027,
+  "win": 0.40141644345575883,
+  "avgR": 0.0012726441409075058,
+  "avgRnet": -0.15617578956844108,
+  "longestLosing": 28,
+  "maxDrawdownR": 501.8174079394203,
+  "baseline": {
+   "win": 0.4069551005584056,
+   "avgR": 0.009508227976688124
+  },
+  "consistency": 0.5714285714285714,
+  "score": -23.178823376669698,
+  "rejected": [
+   "J2: random 41% and 0.01R against 40% and 0.00R",
+   "J3: 4 of 7 test years positive",
+   "J3: the last year -0.08R on 2746",
+   "J4: -0.16R after fees"
+  ],
+  "accepted": false
+ },
+ {
+  "track": "F_multitf",
+  "name": "F3 with the 4H and Daily swing target R1.5",
+  "hypothesis": "The 4H and Daily swing both in the trade's direction help more than the 1H alone.",
+  "rule": "F0 with the 4H and Daily swing bias equal to the direction. Target R1.5.",
+  "n": 21416,
+  "win": 0.4232816585730295,
+  "avgR": 0.05458275806326981,
+  "avgRnet": -0.16123009799279137,
+  "longestLosing": 33,
+  "maxDrawdownR": 149.15742160888442,
+  "baseline": {
+   "win": 0.4112345909600299,
+   "avgR": 0.016215129252106563
+  },
+  "consistency": 1,
+  "score": -23.594745486772126,
+  "rejected": [
+   "J2: random 41% and 0.02R against 42% and 0.05R",
+   "J4: -0.16R after fees"
+  ],
+  "accepted": false
+ },
+ {
+  "track": "F_multitf",
+  "name": "F7 after a 4H change of character (fresh) target R3",
+  "hypothesis": "A trigger in the direction of a 4H change of character printed within the last six 4H candles rides the new 4H leg.",
+  "rule": "F0 with the 4H internal state equal to the direction and the 4H change of character at most six 4H candles old. Target R3.",
+  "n": 15407,
+  "win": 0.27675731810216136,
+  "avgR": 0.0644058971890147,
+  "avgRnet": -0.2030944019308083,
+  "longestLosing": 46,
+  "maxDrawdownR": 140.33294689305416,
+  "baseline": {
+   "win": 0.28714220808723306,
+   "avgR": 0.05288100783917596
+  },
+  "consistency": 0.8571428571428571,
+  "score": -25.209079856778057,
+  "rejected": [
+   "J2: random 29% and 0.05R against 28% and 0.06R",
+   "J4: -0.20R after fees"
+  ],
+  "accepted": false
+ },
+ {
+  "track": "B_ict",
+  "name": "B5 inside a 1H FVG with the Daily bias target R3",
+  "hypothesis": "A 1H fair value gap holds price in the Daily direction.",
+  "rule": "The close inside a standing 1H FVG, the Daily swing bias set, a 5m change of character in its direction on this candle: enter at the close, stop past the extreme of the last six candles. Target R3.",
+  "n": 69886,
+  "win": 0.27717997882265405,
+  "avgR": 0.09156671503129324,
+  "avgRnet": -0.10581827116002365,
+  "longestLosing": 60,
+  "maxDrawdownR": 194.88152037036616,
+  "baseline": {
+   "win": 0.28061991099154276,
+   "avgR": 0.07717193737019834
+  },
+  "consistency": 1,
+  "score": -27.97407621438915,
+  "rejected": [
+   "J2: random 28% and 0.08R against 28% and 0.09R",
+   "J4: -0.11R after fees"
+  ],
+  "accepted": false
+ },
+ {
+  "track": "F_multitf",
+  "name": "F7 after a 4H change of character (fresh) target R2",
+  "hypothesis": "A trigger in the direction of a 4H change of character printed within the last six 4H candles rides the new 4H leg.",
+  "rule": "F0 with the 4H internal state equal to the direction and the 4H change of character at most six 4H candles old. Target R2.",
+  "n": 15864,
+  "win": 0.3504160363086233,
+  "avgR": 0.041349555425656416,
+  "avgRnet": -0.2226336470890718,
+  "longestLosing": 37,
+  "maxDrawdownR": 132.05419946493515,
+  "baseline": {
+   "win": 0.3524331820474029,
+   "avgR": 0.03219469442853655
+  },
+  "consistency": 0.8571428571428571,
+  "score": -28.04123592689704,
+  "rejected": [
+   "J2: random 35% and 0.03R against 35% and 0.04R",
+   "J4: -0.22R after fees"
+  ],
+  "accepted": false
+ },
+ {
+  "track": "F_multitf",
+  "name": "F6 the 1H swing with and the 1H internal against (the pullback) target R3",
+  "hypothesis": "The 1H swing in the direction and the 1H internal against it is the pullback inside the trend: the best moment for the trigger.",
+  "rule": "F0 with the 1H swing equal to the direction and the 1H internal state opposite. Target R3.",
+  "n": 14756,
+  "win": 0.286527514231499,
+  "avgR": 0.10639269562810513,
+  "avgRnet": -0.2372326681166494,
+  "longestLosing": 41,
+  "maxDrawdownR": 81.12192009592988,
+  "baseline": {
+   "win": 0.2855787476280835,
+   "avgR": 0.059757219626749264
+  },
+  "consistency": 1,
+  "score": -28.817666866935273,
+  "rejected": [
+   "J2: random 29% and 0.06R against 29% and 0.11R",
+   "J4: -0.24R after fees"
+  ],
+  "accepted": false
+ },
+ {
+  "track": "C_smc",
+  "name": "C3 5m CHoCH inside a 1H S/R channel with the 1H swing target R2",
+  "hypothesis": "A change of character printed inside a 1H S/R channel in the 1H swing direction leaves the channel.",
+  "rule": "The close inside a 1H S/R channel, a 5m CHoCH in the 1H swing direction: enter at the close, stop past the channel's far edge (the nearest edge against the trade), else the extreme of six candles. Target R2.",
+  "n": 36932,
+  "win": 0.35543701938698147,
+  "avgR": 0.06443151907995404,
+  "avgRnet": -0.15461557912281496,
+  "longestLosing": 28,
+  "maxDrawdownR": 100.59705706065051,
+  "baseline": {
+   "win": 0.350806888335319,
+   "avgR": 0.04262467109781905
+  },
+  "consistency": 1,
+  "score": -29.71355841901099,
+  "rejected": [
+   "J2: random 35% and 0.04R against 36% and 0.06R",
+   "J4: -0.15R after fees"
+  ],
+  "accepted": false
+ },
+ {
+  "track": "F_multitf",
+  "name": "F7 after a 4H change of character (fresh) target R1.5",
+  "hypothesis": "A trigger in the direction of a 4H change of character printed within the last six 4H candles rides the new 4H leg.",
+  "rule": "F0 with the 4H internal state equal to the direction and the 4H change of character at most six 4H candles old. Target R1.5.",
+  "n": 16177,
+  "win": 0.4112010879643939,
+  "avgR": 0.025221323882101257,
+  "avgRnet": -0.23643530211170133,
+  "longestLosing": 27,
+  "maxDrawdownR": 127.45337303219628,
+  "baseline": {
+   "win": 0.4128083080917352,
+   "avgR": 0.02331775265995035
+  },
+  "consistency": 0.8571428571428571,
+  "score": -30.0719308620748,
+  "rejected": [
+   "J2: random 41% and 0.02R against 41% and 0.03R",
+   "J4: -0.24R after fees"
+  ],
+  "accepted": false
+ },
+ {
+  "track": "D_indicators",
+  "name": "D1b the trigger on quiet volume target R2",
+  "hypothesis": "The complement of D1.",
+  "rule": "B3's trigger with the candle's relative volume under 1. Target R2.",
+  "n": 22737,
+  "win": 0.36614329067159257,
+  "avgR": 0.0887269137278147,
+  "avgRnet": -0.20924064022965885,
+  "longestLosing": 39,
+  "maxDrawdownR": 70.46395702611585,
+  "baseline": {
+   "win": 0.35681928134758323,
+   "avgR": 0.0457811513873893
+  },
+  "consistency": 1,
+  "score": -31.550963127498427,
+  "rejected": [
+   "J2: random 36% and 0.05R against 37% and 0.09R",
+   "J4: -0.21R after fees"
+  ],
+  "accepted": false
+ },
+ {
+  "track": "F_multitf",
+  "name": "F6 the 1H swing with and the 1H internal against (the pullback) target R2",
+  "hypothesis": "The 1H swing in the direction and the 1H internal against it is the pullback inside the trend: the best moment for the trigger.",
+  "rule": "F0 with the 1H swing equal to the direction and the 1H internal state opposite. Target R2.",
+  "n": 15083,
+  "win": 0.3623284492474972,
+  "avgR": 0.07716324786292585,
+  "avgRnet": -0.26234299059156674,
+  "longestLosing": 30,
+  "maxDrawdownR": 82.10373637754401,
+  "baseline": {
+   "win": 0.35576476828217196,
+   "avgR": 0.0430934241198089
+  },
+  "consistency": 1,
+  "score": -32.219094490674976,
+  "rejected": [
+   "J2: random 36% and 0.04R against 36% and 0.08R",
+   "J4: -0.26R after fees"
+  ],
+  "accepted": false
+ },
+ {
+  "track": "B_ict",
+  "name": "B3 5m CHoCH with the 1H swing in a killzone target R3",
+  "hypothesis": "A 5m change of character in the direction of the 1H swing bias, inside a killzone, pays more than random.",
+  "rule": "A 5m CHoCH whose direction is the 1H swing bias, in London, New York AM or New York PM: enter at its close, stop past the live swing leg's start. Target R3.",
+  "n": 32671,
+  "win": 0.28933916929386916,
+  "avgR": 0.11445823316840235,
+  "avgRnet": -0.18188757789596854,
+  "longestLosing": 52,
+  "maxDrawdownR": 127.51125405802168,
+  "baseline": {
+   "win": 0.2894309938477549,
+   "avgR": 0.06300417270538035
+  },
+  "consistency": 1,
+  "score": -32.87639983069611,
+  "rejected": [
+   "J2: random 29% and 0.06R against 29% and 0.11R",
+   "J4: -0.18R after fees"
+  ],
+  "accepted": false
+ },
+ {
+  "track": "F_multitf",
+  "name": "F5 against the Daily and 4H (the counter trend turn) target R2",
+  "hypothesis": "A 5m CHoCH against the Daily and 4H is the early turn and pays worse, unless it comes right after a sweep (B1, B2).",
+  "rule": "F0 with the 4H and Daily swing bias opposite to the direction. Target R2.",
+  "n": 20668,
+  "win": 0.34749371008322044,
+  "avgR": 0.02887622842666627,
+  "avgRnet": -0.23148717205336658,
+  "longestLosing": 54,
+  "maxDrawdownR": 218.59610034288204,
+  "baseline": {
+   "win": 0.35381786509242236,
+   "avgR": 0.02919713478516531
+  },
+  "consistency": 0.5714285714285714,
+  "score": -33.27945119945003,
+  "rejected": [
+   "J2: random 35% and 0.03R against 35% and 0.03R",
+   "J3: 4 of 7 test years positive",
+   "J3: the last year -0.02R on 2595",
+   "J4: -0.23R after fees"
+  ],
+  "accepted": false
+ },
+ {
+  "track": "F_multitf",
+  "name": "F6 the 1H swing with and the 1H internal against (the pullback) target R1.5",
+  "hypothesis": "The 1H swing in the direction and the 1H internal against it is the pullback inside the trend: the best moment for the trigger.",
+  "rule": "F0 with the 1H swing equal to the direction and the 1H internal state opposite. Target R1.5.",
+  "n": 15323,
+  "win": 0.42628728055863735,
+  "avgR": 0.06318190938834267,
+  "avgRnet": -0.2734597991280769,
+  "longestLosing": 30,
+  "maxDrawdownR": 95.74427197244017,
+  "baseline": {
+   "win": 0.4147630857590393,
+   "avgR": 0.028733475786946034
+  },
+  "consistency": 1,
+  "score": -33.85052363892284,
+  "rejected": [
+   "J2: random 41% and 0.03R against 43% and 0.06R",
+   "J4: -0.27R after fees"
+  ],
+  "accepted": false
+ },
+ {
+  "track": "C_smc",
+  "name": "C3 5m CHoCH inside a 1H S/R channel with the 1H swing target R1.5",
+  "hypothesis": "A change of character printed inside a 1H S/R channel in the 1H swing direction leaves the channel.",
+  "rule": "The close inside a 1H S/R channel, a 5m CHoCH in the 1H swing direction: enter at the close, stop past the channel's far edge (the nearest edge against the trade), else the extreme of six candles. Target R1.5.",
+  "n": 38761,
+  "win": 0.41732669435773073,
+  "avgR": 0.04282496132915664,
+  "avgRnet": -0.17855888576261753,
+  "longestLosing": 26,
+  "maxDrawdownR": 89.00000000000023,
+  "baseline": {
+   "win": 0.41745568999767807,
+   "avgR": 0.04028374547447744
+  },
+  "consistency": 1,
+  "score": -35.15434039799421,
+  "rejected": [
+   "J2: random 42% and 0.04R against 42% and 0.04R",
+   "J4: -0.18R after fees"
+  ],
+  "accepted": false
+ },
+ {
+  "track": "D_indicators",
+  "name": "D1b the trigger on quiet volume target R1.5",
+  "hypothesis": "The complement of D1.",
+  "rule": "B3's trigger with the candle's relative volume under 1. Target R1.5.",
+  "n": 23224,
+  "win": 0.42654150878401653,
+  "avgR": 0.06395594222179637,
+  "avgRnet": -0.23099765318910223,
+  "longestLosing": 21,
+  "maxDrawdownR": 72.87036374581027,
+  "baseline": {
+   "win": 0.41306407165001724,
+   "avgR": 0.023938046812240148
+  },
+  "consistency": 1,
+  "score": -35.20270847603265,
+  "rejected": [
+   "J2: random 41% and 0.02R against 43% and 0.06R",
+   "J4: -0.23R after fees"
+  ],
+  "accepted": false
+ },
+ {
+  "track": "F_multitf",
+  "name": "F5 against the Daily and 4H (the counter trend turn) target R1.5",
+  "hypothesis": "A 5m CHoCH against the Daily and 4H is the early turn and pays worse, unless it comes right after a sweep (B1, B2).",
+  "rule": "F0 with the 4H and Daily swing bias opposite to the direction. Target R1.5.",
+  "n": 21397,
+  "win": 0.4082815347945974,
+  "avgR": 0.016823454156054973,
+  "avgRnet": -0.24537377306491778,
+  "longestLosing": 32,
+  "maxDrawdownR": 229.1802118470251,
+  "baseline": {
+   "win": 0.4121138477356639,
+   "avgR": 0.017356777663416728
+  },
+  "consistency": 0.5714285714285714,
+  "score": -35.89257234036188,
+  "rejected": [
+   "J2: random 41% and 0.02R against 41% and 0.02R",
+   "J3: 4 of 7 test years positive",
+   "J3: the last year -0.05R on 2682",
+   "J4: -0.25R after fees"
+  ],
+  "accepted": false
+ },
+ {
+  "track": "C_smc",
+  "name": "C6 5m CHoCH with the 1H swing from discount or premium of the previous day's range target R3",
+  "hypothesis": "Buying in discount and selling in premium of the previous day's range improves the trigger.",
+  "rule": "As B3, kept only when a buy's close is under the previous day's middle (dayPos under 0.5) or a sell's above it. Target R3.",
+  "n": 6124,
+  "win": 0.2677988242978446,
+  "avgR": 0.03041677110357398,
+  "avgRnet": -0.4724104553572584,
+  "longestLosing": 23,
+  "maxDrawdownR": 124.278524020887,
+  "baseline": {
+   "win": 0.28967994774657085,
+   "avgR": 0.09141024213848706
+  },
+  "consistency": 0.8571428571428571,
+  "score": -36.968947958227574,
+  "rejected": [
+   "J2: random 29% and 0.09R against 27% and 0.03R",
+   "J4: -0.47R after fees"
+  ],
+  "accepted": false
+ },
+ {
+  "track": "E_time",
+  "name": "E1 the trigger in every window target R2",
+  "hypothesis": "The 5m change of character with the 1H swing pays differently by window, hour and weekday; the killzones pay most.",
+  "rule": "A 5m CHoCH with the 1H swing bias, any window: enter at the close, stop past the leg's start. Read the by window and weekday lines. Target R2.",
+  "n": 80265,
+  "win": 0.35686787516352086,
+  "avgR": 0.05878283984169145,
+  "avgRnet": -0.13468905306310036,
+  "longestLosing": 51,
+  "maxDrawdownR": 196.75673549339217,
+  "baseline": {
+   "win": 0.35750862810082107,
+   "avgR": 0.04044271757939177
+  },
+  "consistency": 1,
+  "score": -38.158861140916635,
+  "rejected": [
+   "J2: random 36% and 0.04R against 36% and 0.06R",
+   "J4: -0.13R after fees"
+  ],
+  "accepted": false
+ },
+ {
+  "track": "C_smc",
+  "name": "C6 5m CHoCH with the 1H swing from discount or premium of the previous day's range target R2",
+  "hypothesis": "Buying in discount and selling in premium of the previous day's range improves the trigger.",
+  "rule": "As B3, kept only when a buy's close is under the previous day's middle (dayPos under 0.5) or a sell's above it. Target R2.",
+  "n": 6250,
+  "win": 0.34176,
+  "avgR": 0.012742679732496317,
+  "avgRnet": -0.48283689049876455,
+  "longestLosing": 18,
+  "maxDrawdownR": 93.24774108742193,
+  "baseline": {
+   "win": 0.3448,
+   "avgR": 0.011774445047295704
+  },
+  "consistency": 0.5714285714285714,
+  "score": -38.17160780823523,
+  "rejected": [
+   "J2: random 34% and 0.01R against 34% and 0.01R",
+   "J3: 4 of 7 test years positive",
+   "J4: -0.48R after fees"
+  ],
+  "accepted": false
+ },
+ {
+  "track": "C_smc",
+  "name": "C6 5m CHoCH with the 1H swing from discount or premium of the previous day's range target R1.5",
+  "hypothesis": "Buying in discount and selling in premium of the previous day's range improves the trigger.",
+  "rule": "As B3, kept only when a buy's close is under the previous day's middle (dayPos under 0.5) or a sell's above it. Target R1.5.",
+  "n": 6357,
+  "win": 0.4045933616485764,
+  "avgR": 0.008927482296320722,
+  "avgRnet": -0.4816225574696922,
+  "longestLosing": 16,
+  "maxDrawdownR": 81.86793405596816,
+  "baseline": {
+   "win": 0.40239106496775207,
+   "avgR": 0.00042955409178083766
+  },
+  "consistency": 0.42857142857142855,
+  "score": -38.40015038966909,
+  "rejected": [
+   "J2: random 40% and 0.00R against 40% and 0.01R",
+   "J3: 3 of 7 test years positive",
+   "J3: the last year -0.01R on 821",
+   "J4: -0.48R after fees"
+  ],
+  "accepted": false
+ },
+ {
+  "track": "F_multitf",
+  "name": "F1 with the 15m internal target R2",
+  "hypothesis": "The 15m internal in the trade's direction helps.",
+  "rule": "F0 with the 15m internal state equal to the direction. Target R2.",
+  "n": 30485,
+  "win": 0.3574872888305724,
+  "avgR": 0.05476657500221382,
+  "avgRnet": -0.22198178485549386,
+  "longestLosing": 28,
+  "maxDrawdownR": 146.96056817076396,
+  "baseline": {
+   "win": 0.36114027030573415,
+   "avgR": 0.04760097528526093
+  },
+  "consistency": 1,
+  "score": -38.757917925768716,
+  "rejected": [
+   "J2: random 36% and 0.05R against 36% and 0.05R",
+   "J4: -0.22R after fees"
+  ],
+  "accepted": false
+ },
+ {
+  "track": "B_ict",
+  "name": "B3 5m CHoCH with the 1H swing in a killzone target R2",
+  "hypothesis": "A 5m change of character in the direction of the 1H swing bias, inside a killzone, pays more than random.",
+  "rule": "A 5m CHoCH whose direction is the 1H swing bias, in London, New York AM or New York PM: enter at its close, stop past the live swing leg's start. Target R2.",
+  "n": 34378,
+  "win": 0.36261562627261623,
+  "avgR": 0.07755716676194421,
+  "avgRnet": -0.21503497152657566,
+  "longestLosing": 43,
+  "maxDrawdownR": 107.33501709200516,
+  "baseline": {
+   "win": 0.3560125661760428,
+   "avgR": 0.040421885364394144
+  },
+  "consistency": 1,
+  "score": -39.87029044332413,
+  "rejected": [
+   "J2: random 36% and 0.04R against 36% and 0.08R",
+   "J4: -0.22R after fees"
+  ],
+  "accepted": false
+ },
+ {
+  "track": "C_smc",
+  "name": "C4 5m CHoCH with the 1H swing, target the equal highs or lows target R2",
+  "hypothesis": "Equal highs and lows draw price: the same trigger as B3 reaches them more often than a fixed target of the same distance.",
+  "rule": "A 5m CHoCH with the 1H swing bias in a killzone: enter at the close, stop past the leg's start, the target just before the nearest standing equal highs (a buy) or equal lows (a sell) of 15m when at least 1.5R away. Target R2.",
+  "n": 34378,
+  "win": 0.36261562627261623,
+  "avgR": 0.07755716676194421,
+  "avgRnet": -0.21503497152657566,
+  "longestLosing": 43,
+  "maxDrawdownR": 107.33501709200516,
+  "baseline": {
+   "win": 0.3560125661760428,
+   "avgR": 0.040421885364394144
+  },
+  "consistency": 1,
+  "score": -39.87029044332413,
+  "rejected": [
+   "J2: random 36% and 0.04R against 36% and 0.08R",
+   "J4: -0.22R after fees"
+  ],
+  "accepted": false
+ },
+ {
+  "track": "F_multitf",
+  "name": "F2 with the 1H swing target R2",
+  "hypothesis": "The 1H swing bias in the trade's direction helps (B3).",
+  "rule": "F0 with the 1H swing bias equal to the direction. Target R2.",
+  "n": 34378,
+  "win": 0.36261562627261623,
+  "avgR": 0.07755716676194421,
+  "avgRnet": -0.21503497152657566,
+  "longestLosing": 43,
+  "maxDrawdownR": 107.33501709200516,
+  "baseline": {
+   "win": 0.3560125661760428,
+   "avgR": 0.040421885364394144
+  },
+  "consistency": 1,
+  "score": -39.87029044332413,
+  "rejected": [
+   "J2: random 36% and 0.04R against 36% and 0.08R",
+   "J4: -0.22R after fees"
+  ],
+  "accepted": false
+ },
+ {
+  "track": "B_ict",
+  "name": "B5 inside a 1H FVG with the Daily bias target R2",
+  "hypothesis": "A 1H fair value gap holds price in the Daily direction.",
+  "rule": "The close inside a standing 1H FVG, the Daily swing bias set, a 5m change of character in its direction on this candle: enter at the close, stop past the extreme of the last six candles. Target R2.",
+  "n": 78318,
+  "win": 0.35437575014683725,
+  "avgR": 0.059997724096134415,
+  "avgRnet": -0.14301123268017582,
+  "longestLosing": 36,
+  "maxDrawdownR": 237.55630541853213,
+  "baseline": {
+   "win": 0.35326940511000166,
+   "avgR": 0.04690758216171985
+  },
+  "consistency": 1,
+  "score": -40.02219874145827,
+  "rejected": [
+   "J2: random 35% and 0.05R against 35% and 0.06R",
+   "J4: -0.14R after fees"
+  ],
+  "accepted": false
+ },
+ {
+  "track": "D_indicators",
+  "name": "D2 the trigger with the EMA 8 and 14 aligned target R2",
+  "hypothesis": "The trigger pays more when the close is on the right side of both EMAs with the fast over the slow.",
+  "rule": "B3's trigger with the 5m EMA state equal to the direction. Target R2.",
+  "n": 21821,
+  "win": 0.36258649924384767,
+  "avgR": 0.07352746644308274,
+  "avgRnet": -0.27208389321783,
+  "longestLosing": 40,
+  "maxDrawdownR": 108.78159937024111,
+  "baseline": {
+   "win": 0.3534992437783583,
+   "avgR": 0.026946454800611218
+  },
+  "consistency": 1,
+  "score": -40.19204999030006,
+  "rejected": [
+   "J2: random 35% and 0.03R against 36% and 0.07R",
+   "J4: -0.27R after fees"
+  ],
+  "accepted": false
+ },
+ {
+  "track": "F_multitf",
+  "name": "F1 with the 15m internal target R1.5",
+  "hypothesis": "The 15m internal in the trade's direction helps.",
+  "rule": "F0 with the 15m internal state equal to the direction. Target R1.5.",
+  "n": 31578,
+  "win": 0.4173158528089176,
+  "avgR": 0.038561651257149936,
+  "avgRnet": -0.23445437960356078,
+  "longestLosing": 26,
+  "maxDrawdownR": 143.09229388605945,
+  "baseline": {
+   "win": 0.4133890683387168,
+   "avgR": 0.019954422548838696
+  },
+  "consistency": 1,
+  "score": -41.66301163392591,
+  "rejected": [
+   "J2: random 41% and 0.02R against 42% and 0.04R",
+   "J4: -0.23R after fees"
+  ],
+  "accepted": false
+ },
+ {
+  "track": "F_multitf",
+  "name": "F0 the 5m CHoCH alone in a killzone target R2",
+  "hypothesis": "The base: the trigger with no higher timeframe read.",
+  "rule": "A 5m CHoCH in a killzone, any direction: enter at the close, stop past the leg's start. Target R2.",
+  "n": 54358,
+  "win": 0.35830972441958864,
+  "avgR": 0.0594655122200072,
+  "avgRnet": -0.18057850722597577,
+  "longestLosing": 30,
+  "maxDrawdownR": 146.3718926543129,
+  "baseline": {
+   "win": 0.35737807458101073,
+   "avgR": 0.03813049659411174
+  },
+  "consistency": 1,
+  "score": -42.10152171251413,
+  "rejected": [
+   "J2: random 36% and 0.04R against 36% and 0.06R",
+   "J4: -0.18R after fees"
+  ],
+  "accepted": false
+ },
+ {
+  "track": "E_time",
+  "name": "E1 the trigger in every window target R1.5",
+  "hypothesis": "The 5m change of character with the 1H swing pays differently by window, hour and weekday; the killzones pay most.",
+  "rule": "A 5m CHoCH with the 1H swing bias, any window: enter at the close, stop past the leg's start. Read the by window and weekday lines. Target R1.5.",
+  "n": 88262,
+  "win": 0.41888921619723096,
+  "avgR": 0.044018932191084464,
+  "avgRnet": -0.1448475415132043,
+  "longestLosing": 47,
+  "maxDrawdownR": 183.71970062467744,
+  "baseline": {
+   "win": 0.41180136186990857,
+   "avgR": 0.017568803215484225
+  },
+  "consistency": 1,
+  "score": -43.03264199589545,
+  "rejected": [
+   "J2: random 41% and 0.02R against 42% and 0.04R",
+   "J4: -0.14R after fees"
+  ],
+  "accepted": false
+ },
+ {
+  "track": "D_indicators",
+  "name": "D2 the trigger with the EMA 8 and 14 aligned target R1.5",
+  "hypothesis": "The trigger pays more when the close is on the right side of both EMAs with the fast over the slow.",
+  "rule": "B3's trigger with the 5m EMA state equal to the direction. Target R1.5.",
+  "n": 22403,
+  "win": 0.42163995893407136,
+  "avgR": 0.05055442161265918,
+  "avgRnet": -0.2889167204598061,
+  "longestLosing": 25,
+  "maxDrawdownR": 95.90607542117044,
+  "baseline": {
+   "win": 0.4093201803329911,
+   "avgR": 0.009855315928464578
+  },
+  "consistency": 1,
+  "score": -43.243990762949686,
+  "rejected": [
+   "J2: random 41% and 0.01R against 42% and 0.05R",
+   "J4: -0.29R after fees"
+  ],
+  "accepted": false
+ },
+ {
+  "track": "B_ict",
+  "name": "B3 5m CHoCH with the 1H swing in a killzone target R1.5",
+  "hypothesis": "A 5m change of character in the direction of the 1H swing bias, inside a killzone, pays more than random.",
+  "rule": "A 5m CHoCH whose direction is the 1H swing bias, in London, New York AM or New York PM: enter at its close, stop past the live swing leg's start. Target R1.5.",
+  "n": 35517,
+  "win": 0.42385336599374945,
+  "avgR": 0.05700371282139691,
+  "avgRnet": -0.23089047375161947,
+  "longestLosing": 25,
+  "maxDrawdownR": 93.15539438930591,
+  "baseline": {
+   "win": 0.4183630374187009,
+   "avgR": 0.035355913245432975
+  },
+  "consistency": 1,
+  "score": -43.513513565822926,
+  "rejected": [
+   "J2: random 42% and 0.04R against 42% and 0.06R",
+   "J4: -0.23R after fees"
+  ],
+  "accepted": false
+ },
+ {
+  "track": "F_multitf",
+  "name": "F2 with the 1H swing target R1.5",
+  "hypothesis": "The 1H swing bias in the trade's direction helps (B3).",
+  "rule": "F0 with the 1H swing bias equal to the direction. Target R1.5.",
+  "n": 35517,
+  "win": 0.42385336599374945,
+  "avgR": 0.05700371282139691,
+  "avgRnet": -0.23089047375161947,
+  "longestLosing": 25,
+  "maxDrawdownR": 93.15539438930591,
+  "baseline": {
+   "win": 0.4183630374187009,
+   "avgR": 0.035355913245432975
+  },
+  "consistency": 1,
+  "score": -43.513513565822926,
+  "rejected": [
+   "J2: random 42% and 0.04R against 42% and 0.06R",
+   "J4: -0.23R after fees"
+  ],
+  "accepted": false
+ },
+ {
+  "track": "F_multitf",
+  "name": "F0 the 5m CHoCH alone in a killzone target R1.5",
+  "hypothesis": "The base: the trigger with no higher timeframe read.",
+  "rule": "A 5m CHoCH in a killzone, any direction: enter at the close, stop past the leg's start. Target R1.5.",
+  "n": 57824,
+  "win": 0.4180617044825678,
+  "avgR": 0.04085323674937799,
+  "avgRnet": -0.19576665578129124,
+  "longestLosing": 24,
+  "maxDrawdownR": 159.2659345254608,
+  "baseline": {
+   "win": 0.41255209864586756,
+   "avgR": 0.020232066798695908
+  },
+  "consistency": 1,
+  "score": -47.07526651243808,
+  "rejected": [
+   "J2: random 41% and 0.02R against 42% and 0.04R",
+   "J4: -0.20R after fees"
+  ],
+  "accepted": false
+ },
+ {
+  "track": "B_ict",
+  "name": "B5 inside a 1H FVG with the Daily bias target R1.5",
+  "hypothesis": "A 1H fair value gap holds price in the Daily direction.",
+  "rule": "The close inside a standing 1H FVG, the Daily swing bias set, a 5m change of character in its direction on this candle: enter at the close, stop past the extreme of the last six candles. Target R1.5.",
+  "n": 84164,
+  "win": 0.41580723349650683,
+  "avgR": 0.03874382314047341,
+  "avgRnet": -0.16759679441944242,
+  "longestLosing": 30,
+  "maxDrawdownR": 223.98357141371417,
+  "baseline": {
+   "win": 0.41322196214488555,
+   "avgR": 0.02898136863229415
+  },
+  "consistency": 1,
+  "score": -48.62156030398927,
+  "rejected": [
+   "J2: random 41% and 0.03R against 42% and 0.04R",
+   "J4: -0.17R after fees"
+  ],
+  "accepted": false
+ },
+ {
+  "track": "G_crosscoin",
+  "name": "G3 the other coin entered at BTC's 5m CHoCH target R2",
+  "hypothesis": "BTC's change of character in a killzone, with BTC's 1H swing, is a trigger for the other coins too.",
+  "rule": "BTC prints a 5m CHoCH in a killzone with its 1H swing in that direction: enter the other coin at the same candle's close in that direction, stop one 5m ATR of that coin. Target R2.",
+  "n": 68533,
+  "win": 0.39449608217938803,
+  "avgR": 0.1834882465381641,
+  "avgRnet": -0.2503258859411565,
+  "longestLosing": 106,
+  "maxDrawdownR": 194,
+  "baseline": {
+   "win": 0.3668159864590781,
+   "avgR": 0.09925788645591418
+  },
+  "consistency": 1,
+  "score": -65.53233361417927,
+  "rejected": [
+   "J2: random 37% and 0.10R against 39% and 0.18R",
+   "J4: -0.25R after fees"
+  ],
+  "accepted": false
+ },
+ {
+  "track": "G_crosscoin",
+  "name": "G3 the other coin entered at BTC's 5m CHoCH target R1.5",
+  "hypothesis": "BTC's change of character in a killzone, with BTC's 1H swing, is a trigger for the other coins too.",
+  "rule": "BTC prints a 5m CHoCH in a killzone with its 1H swing in that direction: enter the other coin at the same candle's close in that direction, stop one 5m ATR of that coin. Target R1.5.",
+  "n": 68904,
+  "win": 0.45707070707070707,
+  "avgR": 0.14267676767676768,
+  "avgRnet": -0.29138665933500263,
+  "longestLosing": 54,
+  "maxDrawdownR": 179,
+  "baseline": {
+   "win": 0.4202223383257866,
+   "avgR": 0.05026827167760335
+  },
+  "consistency": 1,
+  "score": -76.48774926527516,
+  "rejected": [
+   "J2: random 42% and 0.05R against 46% and 0.14R",
+   "J4: -0.29R after fees"
+  ],
+  "accepted": false
+ },
+ {
+  "track": "C_smc",
+  "name": "C1 inside a 5m order block with the 4H bias target R3",
+  "hypothesis": "A 5m demand or supply zone holds price in the 4H direction.",
+  "rule": "The close inside a standing 5m order block (zone kind 2 of this timeframe), the 4H swing bias set: enter with the bias at the close, stop past the extreme of the last six candles. Target R3.",
+  "n": 203166,
+  "win": 0.301856609865824,
+  "avgR": 0.19970514351869137,
+  "avgRnet": -1.6462925322815338,
+  "longestLosing": 50,
+  "maxDrawdownR": 124.66210793604114,
+  "baseline": {
+   "win": 0.31560217361343545,
+   "avgR": 0.23079455369595134
+  },
+  "consistency": 1,
+  "score": -742.0488959668583,
+  "rejected": [
+   "J2: random 32% and 0.23R against 30% and 0.20R",
+   "J4: -1.65R after fees"
+  ],
+  "accepted": false
+ },
+ {
+  "track": "C_smc",
+  "name": "C1 inside a 5m order block with the 4H bias target R2",
+  "hypothesis": "A 5m demand or supply zone holds price in the 4H direction.",
+  "rule": "The close inside a standing 5m order block (zone kind 2 of this timeframe), the 4H swing bias set: enter with the bias at the close, stop past the extreme of the last six candles. Target R2.",
+  "n": 239301,
+  "win": 0.3701238189560428,
+  "avgR": 0.10889491221288917,
+  "avgRnet": -1.7123868153158806,
+  "longestLosing": 37,
+  "maxDrawdownR": 217.01994358317825,
+  "baseline": {
+   "win": 0.37479941160738167,
+   "avgR": 0.11481400557530638
+  },
+  "consistency": 1,
+  "score": -837.6722566189936,
+  "rejected": [
+   "J2: random 37% and 0.11R against 37% and 0.11R",
+   "J4: -1.71R after fees"
+  ],
+  "accepted": false
+ },
+ {
+  "track": "B_ict",
+  "name": "B4 inside a 5m FVG with the 4H bias target R3",
+  "hypothesis": "Price returning into a 5m fair value gap in the direction of the 4H swing continues out of it more often than random.",
+  "rule": "The close inside a standing 5m FVG (the zone kind 1 of this timeframe) and the 4H swing bias set: enter with the bias at the close, stop past the gap's far edge. Target R3.",
+  "n": 364250,
+  "win": 0.2874866163349348,
+  "avgR": 0.13855552717958697,
+  "avgRnet": -1.4615703603026144,
+  "longestLosing": 64,
+  "maxDrawdownR": 455.33154433438176,
+  "baseline": {
+   "win": 0.31208750178451805,
+   "avgR": 0.21300435612190902
+  },
+  "consistency": 1,
+  "score": -882.1034231729465,
+  "rejected": [
+   "J2: random 31% and 0.21R against 29% and 0.14R",
+   "J4: -1.46R after fees"
+  ],
+  "accepted": false
+ },
+ {
+  "track": "C_smc",
+  "name": "C1 inside a 5m order block with the 4H bias target R1.5",
+  "hypothesis": "A 5m demand or supply zone holds price in the 4H direction.",
+  "rule": "The close inside a standing 5m order block (zone kind 2 of this timeframe), the 4H swing bias set: enter with the bias at the close, stop past the extreme of the last six candles. Target R1.5.",
+  "n": 269403,
+  "win": 0.4231652951154961,
+  "avgR": 0.0575994300410954,
+  "avgRnet": -1.7385391745790388,
+  "longestLosing": 36,
+  "maxDrawdownR": 271.99667938158564,
+  "baseline": {
+   "win": 0.4219546326851051,
+   "avgR": 0.05175826764727244
+  },
+  "consistency": 1,
+  "score": -902.3721743803206,
+  "rejected": [
+   "J2: random 42% and 0.05R against 42% and 0.06R",
+   "J4: -1.74R after fees"
+  ],
+  "accepted": false
+ },
+ {
+  "track": "B_ict",
+  "name": "B4 inside a 5m FVG with the 4H bias target R2",
+  "hypothesis": "Price returning into a 5m fair value gap in the direction of the 4H swing continues out of it more often than random.",
+  "rule": "The close inside a standing 5m FVG (the zone kind 1 of this timeframe) and the 4H swing bias set: enter with the bias at the close, stop past the gap's far edge. Target R2.",
+  "n": 470465,
+  "win": 0.3546129892765668,
+  "avgR": 0.0613793980169321,
+  "avgRnet": -1.439775386723296,
+  "longestLosing": 69,
+  "maxDrawdownR": 444.2214861065622,
+  "baseline": {
+   "win": 0.3725842792160864,
+   "avgR": 0.10695790869167693
+  },
+  "consistency": 1,
+  "score": -987.5484344588074,
+  "rejected": [
+   "J2: random 37% and 0.11R against 35% and 0.06R",
+   "J4: -1.44R after fees"
+  ],
+  "accepted": false
+ },
+ {
+  "track": "B_ict",
+  "name": "B4 inside a 5m FVG with the 4H bias target R1.5",
+  "hypothesis": "Price returning into a 5m fair value gap in the direction of the 4H swing continues out of it more often than random.",
+  "rule": "The close inside a standing 5m FVG (the zone kind 1 of this timeframe) and the 4H swing bias set: enter with the bias at the close, stop past the gap's far edge. Target R1.5.",
+  "n": 568018,
+  "win": 0.4103391089718988,
+  "avgR": 0.025180938049871336,
+  "avgRnet": -1.404555269629053,
+  "longestLosing": 71,
+  "maxDrawdownR": 1209.295770720395,
+  "baseline": {
+   "win": 0.42079318607144556,
+   "avgR": 0.048160787527600876
+  },
+  "consistency": 0.8571428571428571,
+  "score": -1058.5707331352853,
+  "rejected": [
+   "J2: random 42% and 0.05R against 41% and 0.03R",
+   "J4: -1.40R after fees"
+  ],
+  "accepted": false
+ }
+]

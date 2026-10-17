@@ -1,117 +1,445 @@
 {
  "name": "B7d Judas swing under the London low in New York AM target R1.5",
  "hypothesis": "The mirror of B7c.",
- "rule": "New York AM, first 30 minutes, the London low taken and the close back above it: buy, stop past the candle's low. Target R1.5.",
+ "rule": "New York AM: the London low taken in the first 30 minutes with the close back above it, then the first 5m CHoCH up after minute 30: buy, stop past the lowest low since the take. Target R1.5.",
  "result": {
   "all": {
-   "n": 0,
-   "win": null,
-   "avgR": null,
-   "avgRnet": null,
-   "sumR": 0,
-   "longestLosing": 0,
-   "maxDrawdownR": 0
+   "n": 227,
+   "win": 0.4845814977973568,
+   "avgR": 0.20555578040217726,
+   "avgRnet": 0.08305010443092484,
+   "sumR": 46.661162151294235,
+   "longestLosing": 11,
+   "maxDrawdownR": 12.500000000000021
   },
-  "byYear": {},
-  "byCoin": {},
-  "byGroup": {},
-  "byWeekday": {},
-  "byWindow": {}
+  "byYear": {
+   "2017": {
+    "n": 4,
+    "win": 0,
+    "avgR": -1,
+    "avgRnet": -1.0807745450671236,
+    "sumR": -4,
+    "longestLosing": 4,
+    "maxDrawdownR": 4
+   },
+   "2018": {
+    "n": 4,
+    "win": 0.75,
+    "avgR": 0.8750000000000011,
+    "avgRnet": 0.75804578256883,
+    "sumR": 3.5000000000000044,
+    "longestLosing": 1,
+    "maxDrawdownR": 1
+   },
+   "2019": {
+    "n": 5,
+    "win": 0.2,
+    "avgR": -0.5,
+    "avgRnet": -0.6783703389332466,
+    "sumR": -2.5,
+    "longestLosing": 2,
+    "maxDrawdownR": 2.5
+   },
+   "2020": {
+    "n": 9,
+    "win": 0.3333333333333333,
+    "avgR": -0.29434214139933346,
+    "avgRnet": -0.42486540280169116,
+    "sumR": -2.649079272594001,
+    "longestLosing": 4,
+    "maxDrawdownR": 4
+   },
+   "2021": {
+    "n": 17,
+    "win": 0.5882352941176471,
+    "avgR": 0.4705882352941193,
+    "avgRnet": 0.39254803725319176,
+    "sumR": 8.000000000000028,
+    "longestLosing": 3,
+    "maxDrawdownR": 3
+   },
+   "2022": {
+    "n": 30,
+    "win": 0.43333333333333335,
+    "avgR": 0.08333333333333189,
+    "avgRnet": -0.01442234263856997,
+    "sumR": 2.4999999999999565,
+    "longestLosing": 5,
+    "maxDrawdownR": 5
+   },
+   "2023": {
+    "n": 31,
+    "win": 0.5806451612903226,
+    "avgR": 0.45161290322580644,
+    "avgRnet": 0.2473049529170067,
+    "sumR": 14,
+    "longestLosing": 3,
+    "maxDrawdownR": 3.5
+   },
+   "2024": {
+    "n": 38,
+    "win": 0.4473684210526316,
+    "avgR": 0.11842105263158152,
+    "avgRnet": 0.008503687138164476,
+    "sumR": 4.500000000000098,
+    "longestLosing": 5,
+    "maxDrawdownR": 5.5
+   },
+   "2025": {
+    "n": 43,
+    "win": 0.4418604651162791,
+    "avgR": 0.08425899701435449,
+    "avgRnet": -0.02275764112176679,
+    "sumR": 3.623136871617243,
+    "longestLosing": 11,
+    "maxDrawdownR": 12.50000000000002
+   },
+   "2026": {
+    "n": 46,
+    "win": 0.5652173913043478,
+    "avgR": 0.4279805337450197,
+    "avgRnet": 0.3066797312631723,
+    "sumR": 19.687104552270906,
+    "longestLosing": 4,
+    "maxDrawdownR": 4.499999999999992
+   }
+  },
+  "byCoin": {
+   "BTC": {
+    "n": 23,
+    "win": 0.5217391304347826,
+    "avgR": 0.2543878577133036,
+    "avgRnet": 0.13462385283202744,
+    "sumR": 5.850920727405983,
+    "longestLosing": 3,
+    "maxDrawdownR": 3.000000000000001
+   },
+   "ETH": {
+    "n": 34,
+    "win": 0.5294117647058824,
+    "avgR": 0.3179482771731815,
+    "avgRnet": 0.1864653729236679,
+    "sumR": 10.810241423888172,
+    "longestLosing": 3,
+    "maxDrawdownR": 4.5
+   },
+   "SOL": {
+    "n": 17,
+    "win": 0.6470588235294118,
+    "avgR": 0.6176470588235308,
+    "avgRnet": 0.4975947750618116,
+    "sumR": 10.500000000000023,
+    "longestLosing": 2,
+    "maxDrawdownR": 2
+   },
+   "XRP": {
+    "n": 24,
+    "win": 0.4583333333333333,
+    "avgR": 0.14583333333333445,
+    "avgRnet": 0.014384652282808025,
+    "sumR": 3.5000000000000266,
+    "longestLosing": 5,
+    "maxDrawdownR": 5
+   },
+   "DOGE": {
+    "n": 14,
+    "win": 0.2857142857142857,
+    "avgR": -0.28571428571428725,
+    "avgRnet": -0.3976604715955308,
+    "sumR": -4.000000000000021,
+    "longestLosing": 3,
+    "maxDrawdownR": 4.000000000000021
+   },
+   "LTC": {
+    "n": 21,
+    "win": 0.5238095238095238,
+    "avgR": 0.30952380952381064,
+    "avgRnet": 0.18195731136371796,
+    "sumR": 6.500000000000023,
+    "longestLosing": 5,
+    "maxDrawdownR": 5
+   },
+   "ADA": {
+    "n": 22,
+    "win": 0.5,
+    "avgR": 0.2500000000000016,
+    "avgRnet": 0.15028711875745407,
+    "sumR": 5.5000000000000355,
+    "longestLosing": 4,
+    "maxDrawdownR": 4
+   },
+   "ALGO": {
+    "n": 9,
+    "win": 0.2222222222222222,
+    "avgR": -0.4444444444444444,
+    "avgRnet": -0.5443350830541032,
+    "sumR": -4,
+    "longestLosing": 3,
+    "maxDrawdownR": 4.5
+   },
+   "BNB": {
+    "n": 3,
+    "win": 0.6666666666666666,
+    "avgR": 0.6666666666666666,
+    "avgRnet": 0.41187865128218976,
+    "sumR": 2,
+    "longestLosing": 1,
+    "maxDrawdownR": 1
+   },
+   "DOT": {
+    "n": 10,
+    "win": 0.2,
+    "avgR": -0.5000000000000012,
+    "avgRnet": -0.7537344210138682,
+    "sumR": -5.000000000000012,
+    "longestLosing": 4,
+    "maxDrawdownR": 5.500000000000012
+   },
+   "JUP": {
+    "n": 4,
+    "win": 0.5,
+    "avgR": 0.2500000000000023,
+    "avgRnet": 0.13107374747410122,
+    "sumR": 1.000000000000009,
+    "longestLosing": 2,
+    "maxDrawdownR": 2
+   },
+   "ATOM": {
+    "n": 15,
+    "win": 0.3333333333333333,
+    "avgR": -0.1666666666666661,
+    "avgRnet": -0.27152266234546035,
+    "sumR": -2.4999999999999916,
+    "longestLosing": 4,
+    "maxDrawdownR": 4
+   },
+   "CRV": {
+    "n": 4,
+    "win": 1,
+    "avgR": 1.5000000000000004,
+    "avgRnet": 1.4488712122314353,
+    "sumR": 6.000000000000002,
+    "longestLosing": 0,
+    "maxDrawdownR": 0
+   },
+   "LINK": {
+    "n": 26,
+    "win": 0.5769230769230769,
+    "avgR": 0.44230769230769174,
+    "avgRnet": 0.348618908423639,
+    "sumR": 11.499999999999986,
+    "longestLosing": 3,
+    "maxDrawdownR": 3.5
+   },
+   "JTO": {
+    "n": 1,
+    "win": 0,
+    "avgR": -1,
+    "avgRnet": -1.058621487400032,
+    "sumR": -1,
+    "longestLosing": 1,
+    "maxDrawdownR": 1
+   }
+  },
+  "byGroup": {
+   "A": {
+    "n": 164,
+    "win": 0.4878048780487805,
+    "avgR": 0.21134854970301367,
+    "avgRnet": 0.09086385321254413,
+    "sumR": 34.66116215129424,
+    "longestLosing": 9,
+    "maxDrawdownR": 10.000000000000007
+   },
+   "B": {
+    "n": 63,
+    "win": 0.47619047619047616,
+    "avgR": 0.1904761904761903,
+    "avgRnet": 0.06270955204702713,
+    "sumR": 11.99999999999999,
+    "longestLosing": 3,
+    "maxDrawdownR": 4.500000000000012
+   }
+  },
+  "byWeekday": {
+   "0": {
+    "n": 22,
+    "win": 0.45454545454545453,
+    "avgR": 0.13636363636363535,
+    "avgRnet": -0.040527514723516816,
+    "sumR": 2.999999999999978,
+    "longestLosing": 4,
+    "maxDrawdownR": 4
+   },
+   "1": {
+    "n": 30,
+    "win": 0.5666666666666667,
+    "avgR": 0.41666666666666724,
+    "avgRnet": 0.3057681883053975,
+    "sumR": 12.500000000000018,
+    "longestLosing": 6,
+    "maxDrawdownR": 6
+   },
+   "2": {
+    "n": 44,
+    "win": 0.4318181818181818,
+    "avgR": 0.07954545454545482,
+    "avgRnet": -0.01361916539345457,
+    "sumR": 3.500000000000012,
+    "longestLosing": 10,
+    "maxDrawdownR": 10
+   },
+   "3": {
+    "n": 29,
+    "win": 0.5172413793103449,
+    "avgR": 0.25348002508296696,
+    "avgRnet": 0.1369319137797729,
+    "sumR": 7.3509207274060415,
+    "longestLosing": 4,
+    "maxDrawdownR": 4
+   },
+   "4": {
+    "n": 36,
+    "win": 0.4444444444444444,
+    "avgR": 0.11111111111110998,
+    "avgRnet": 0.005673044310530124,
+    "sumR": 3.999999999999959,
+    "longestLosing": 4,
+    "maxDrawdownR": 6.000000000000013
+   },
+   "5": {
+    "n": 42,
+    "win": 0.47619047619047616,
+    "avgR": 0.18595812914019544,
+    "avgRnet": 0.08127606118505114,
+    "sumR": 7.8102414238882085,
+    "longestLosing": 4,
+    "maxDrawdownR": 5.5
+   },
+   "6": {
+    "n": 24,
+    "win": 0.5416666666666666,
+    "avgR": 0.35416666666666724,
+    "avgRnet": 0.1492219580551143,
+    "sumR": 8.500000000000014,
+    "longestLosing": 4,
+    "maxDrawdownR": 4.4999999999999645
+   }
+  },
+  "byWindow": {
+   "New York AM": {
+    "n": 227,
+    "win": 0.4845814977973568,
+    "avgR": 0.20555578040217726,
+    "avgRnet": 0.08305010443092484,
+    "sumR": 46.661162151294235,
+    "longestLosing": 11,
+    "maxDrawdownR": 12.500000000000021
+   }
+  }
  },
- "baseline": null,
+ "baseline": {
+  "n": 227,
+  "win": 0.41409691629955947,
+  "avgR": 0.023011653851033376,
+  "avgRnet": -0.09949402212021885,
+  "sumR": 5.223645424184577,
+  "longestLosing": 8,
+  "maxDrawdownR": 11.648327109981487
+ },
  "walkForward": [
   {
    "year": 2020,
-   "trainN": 0,
+   "trainN": 13,
    "test": {
-    "n": 0,
-    "win": null,
-    "avgR": null,
-    "avgRnet": null,
-    "sumR": 0,
-    "longestLosing": 0,
-    "maxDrawdownR": 0
+    "n": 9,
+    "win": 0.3333333333333333,
+    "avgR": -0.29434214139933346,
+    "avgRnet": -0.42486540280169116,
+    "sumR": -2.649079272594001,
+    "longestLosing": 4,
+    "maxDrawdownR": 4
    }
   },
   {
    "year": 2021,
-   "trainN": 0,
+   "trainN": 18,
    "test": {
-    "n": 0,
-    "win": null,
-    "avgR": null,
-    "avgRnet": null,
-    "sumR": 0,
-    "longestLosing": 0,
-    "maxDrawdownR": 0
+    "n": 17,
+    "win": 0.5882352941176471,
+    "avgR": 0.4705882352941193,
+    "avgRnet": 0.39254803725319176,
+    "sumR": 8.000000000000028,
+    "longestLosing": 3,
+    "maxDrawdownR": 3
    }
   },
   {
    "year": 2022,
-   "trainN": 0,
+   "trainN": 31,
    "test": {
-    "n": 0,
-    "win": null,
-    "avgR": null,
-    "avgRnet": null,
-    "sumR": 0,
-    "longestLosing": 0,
-    "maxDrawdownR": 0
+    "n": 30,
+    "win": 0.43333333333333335,
+    "avgR": 0.08333333333333189,
+    "avgRnet": -0.01442234263856997,
+    "sumR": 2.4999999999999565,
+    "longestLosing": 5,
+    "maxDrawdownR": 5
    }
   },
   {
    "year": 2023,
-   "trainN": 0,
+   "trainN": 56,
    "test": {
-    "n": 0,
-    "win": null,
-    "avgR": null,
-    "avgRnet": null,
-    "sumR": 0,
-    "longestLosing": 0,
-    "maxDrawdownR": 0
+    "n": 31,
+    "win": 0.5806451612903226,
+    "avgR": 0.45161290322580644,
+    "avgRnet": 0.2473049529170067,
+    "sumR": 14,
+    "longestLosing": 3,
+    "maxDrawdownR": 3.5
    }
   },
   {
    "year": 2024,
-   "trainN": 0,
+   "trainN": 78,
    "test": {
-    "n": 0,
-    "win": null,
-    "avgR": null,
-    "avgRnet": null,
-    "sumR": 0,
-    "longestLosing": 0,
-    "maxDrawdownR": 0
+    "n": 38,
+    "win": 0.4473684210526316,
+    "avgR": 0.11842105263158152,
+    "avgRnet": 0.008503687138164476,
+    "sumR": 4.500000000000098,
+    "longestLosing": 5,
+    "maxDrawdownR": 5.5
    }
   },
   {
    "year": 2025,
-   "trainN": 0,
+   "trainN": 99,
    "test": {
-    "n": 0,
-    "win": null,
-    "avgR": null,
-    "avgRnet": null,
-    "sumR": 0,
-    "longestLosing": 0,
-    "maxDrawdownR": 0
+    "n": 43,
+    "win": 0.4418604651162791,
+    "avgR": 0.08425899701435449,
+    "avgRnet": -0.02275764112176679,
+    "sumR": 3.623136871617243,
+    "longestLosing": 11,
+    "maxDrawdownR": 12.50000000000002
    }
   },
   {
    "year": 2026,
-   "trainN": 0,
+   "trainN": 112,
    "test": {
-    "n": 0,
-    "win": null,
-    "avgR": null,
-    "avgRnet": null,
-    "sumR": 0,
-    "longestLosing": 0,
-    "maxDrawdownR": 0
+    "n": 46,
+    "win": 0.5652173913043478,
+    "avgR": 0.4279805337450197,
+    "avgRnet": 0.3066797312631723,
+    "sumR": 19.687104552270906,
+    "longestLosing": 4,
+    "maxDrawdownR": 4.499999999999992
    }
   }
  ],
- "signals": 413,
+ "signals": 255,
  "tf": "5m"
 }

@@ -676,227 +676,387 @@ By window: New York AM 5910 at 30% +0.13R.
 
 ## B7a Judas swing over the Asia high in London target R1.5
 
-**Hypothesis:** A take of the Asia high in London's first 30 minutes that closes back under it is the fake move and reverses.
+**Hypothesis:** A take of the Asia high in London's first 30 minutes that closes back under it is the fake move; the first 5m change of character down after minute 30 is the entry.
 
-**Rule:** London, first 30 minutes, the Asia high taken on this 5m candle and the close back under it: sell at the close, stop past the candle's high. Target R1.5.
+**Rule:** London: the Asia high taken on a 5m candle in the first 30 minutes with its close back under it, then the first 5m CHoCH down after minute 30: sell at its close, stop past the highest high since the take. Target R1.5.
 
-**Result:** no trades
+**Result:** 348 trades, 38% won, -0.06R (-0.24R after fees), longest losing run 14. **Random baseline:** 348 trades, 43% won, +0.07R (-0.11R after fees), longest losing run 8
 
 | Year | Trades | Won | R a trade |
 |---|---|---|---|
+| 2017 | 8 | 38% | -0.06 |
+| 2018 | 22 | 36% | -0.09 |
+| 2019 | 16 | 44% | +0.09 |
+| 2020 | 31 | 39% | -0.03 |
+| 2021 | 53 | 40% | -0.01 |
+| 2022 | 52 | 46% | +0.15 |
+| 2023 | 40 | 35% | -0.12 |
+| 2024 | 25 | 16% | -0.60 |
+| 2025 | 52 | 37% | -0.09 |
+| 2026 | 49 | 39% | -0.03 |
 
-By coin group: A no trades and B no trades.
-By window: .
+By coin group: A 252 trades, 37% won, -0.07R (-0.26R after fees), longest losing run 11 and B 96 trades, 39% won, -0.04R (-0.17R after fees), longest losing run 10.
+By window: London 348 at 38% -0.06R.
 
 ## B7a Judas swing over the Asia high in London target R2
 
-**Hypothesis:** A take of the Asia high in London's first 30 minutes that closes back under it is the fake move and reverses.
+**Hypothesis:** A take of the Asia high in London's first 30 minutes that closes back under it is the fake move; the first 5m change of character down after minute 30 is the entry.
 
-**Rule:** London, first 30 minutes, the Asia high taken on this 5m candle and the close back under it: sell at the close, stop past the candle's high. Target R2.
+**Rule:** London: the Asia high taken on a 5m candle in the first 30 minutes with its close back under it, then the first 5m CHoCH down after minute 30: sell at its close, stop past the highest high since the take. Target R2.
 
-**Result:** no trades
+**Result:** 343 trades, 33% won, -0.03R (-0.20R after fees), longest losing run 19. **Random baseline:** 343 trades, 36% won, +0.07R (-0.11R after fees), longest losing run 11
 
 | Year | Trades | Won | R a trade |
 |---|---|---|---|
+| 2017 | 8 | 38% | +0.13 |
+| 2018 | 21 | 29% | -0.10 |
+| 2019 | 16 | 38% | +0.13 |
+| 2020 | 31 | 35% | +0.06 |
+| 2021 | 51 | 29% | -0.12 |
+| 2022 | 52 | 37% | +0.10 |
+| 2023 | 40 | 33% | -0.03 |
+| 2024 | 25 | 12% | -0.64 |
+| 2025 | 51 | 35% | +0.03 |
+| 2026 | 48 | 38% | +0.09 |
 
-By coin group: A no trades and B no trades.
-By window: .
+By coin group: A 248 trades, 32% won, -0.04R (-0.23R after fees), longest losing run 20 and B 95 trades, 34% won, -0.01R (-0.14R after fees), longest losing run 9.
+By window: London 343 at 33% -0.03R.
 
 ## B7a Judas swing over the Asia high in London target R3
 
-**Hypothesis:** A take of the Asia high in London's first 30 minutes that closes back under it is the fake move and reverses.
+**Hypothesis:** A take of the Asia high in London's first 30 minutes that closes back under it is the fake move; the first 5m change of character down after minute 30 is the entry.
 
-**Rule:** London, first 30 minutes, the Asia high taken on this 5m candle and the close back under it: sell at the close, stop past the candle's high. Target R3.
+**Rule:** London: the Asia high taken on a 5m candle in the first 30 minutes with its close back under it, then the first 5m CHoCH down after minute 30: sell at its close, stop past the highest high since the take. Target R3.
 
-**Result:** no trades
+**Result:** 339 trades, 26% won, +0.02R (-0.16R after fees), longest losing run 22. **Random baseline:** 339 trades, 29% won, +0.11R (-0.07R after fees), longest losing run 13
 
 | Year | Trades | Won | R a trade |
 |---|---|---|---|
+| 2017 | 8 | 38% | +0.50 |
+| 2018 | 21 | 19% | -0.19 |
+| 2019 | 16 | 31% | +0.25 |
+| 2020 | 31 | 26% | +0.03 |
+| 2021 | 50 | 22% | -0.16 |
+| 2022 | 52 | 31% | +0.23 |
+| 2023 | 40 | 30% | +0.20 |
+| 2024 | 25 | 12% | -0.52 |
+| 2025 | 49 | 24% | -0.07 |
+| 2026 | 47 | 30% | +0.10 |
 
-By coin group: A no trades and B no trades.
-By window: .
+By coin group: A 245 trades, 26% won, +0.02R (-0.17R after fees), longest losing run 20 and B 94 trades, 26% won, -0.01R (-0.14R after fees), longest losing run 14.
+By window: London 339 at 26% +0.02R.
 
 ## B7a Judas swing over the Asia high in London target asiaLowDist
 
-**Hypothesis:** A take of the Asia high in London's first 30 minutes that closes back under it is the fake move and reverses.
+**Hypothesis:** A take of the Asia high in London's first 30 minutes that closes back under it is the fake move; the first 5m change of character down after minute 30 is the entry.
 
-**Rule:** London, first 30 minutes, the Asia high taken on this 5m candle and the close back under it: sell at the close, stop past the candle's high. Target asiaLowDist.
+**Rule:** London: the Asia high taken on a 5m candle in the first 30 minutes with its close back under it, then the first 5m CHoCH down after minute 30: sell at its close, stop past the highest high since the take. Target asiaLowDist.
 
-**Result:** no trades
+**Result:** 298 trades, 23% won, +0.13R (-0.06R after fees), longest losing run 19. **Random baseline:** 298 trades, 25% won, +0.05R (-0.15R after fees), longest losing run 13
 
 | Year | Trades | Won | R a trade |
 |---|---|---|---|
+| 2017 | 6 | 33% | +2.21 |
+| 2018 | 17 | 12% | -0.53 |
+| 2019 | 14 | 21% | +0.01 |
+| 2020 | 27 | 22% | -0.18 |
+| 2021 | 45 | 24% | +0.07 |
+| 2022 | 47 | 28% | +0.26 |
+| 2023 | 36 | 28% | +0.43 |
+| 2024 | 23 | 13% | +0.29 |
+| 2025 | 44 | 30% | +0.40 |
+| 2026 | 39 | 15% | -0.43 |
 
-By coin group: A no trades and B no trades.
-By window: .
+By coin group: A 217 trades, 22% won, -0.01R (-0.22R after fees), longest losing run 17 and B 81 trades, 26% won, +0.51R (+0.36R after fees), longest losing run 13.
+By window: London 298 at 23% +0.13R.
 
 ## B7b Judas swing under the Asia low in London target R1.5
 
 **Hypothesis:** The mirror of B7a.
 
-**Rule:** London, first 30 minutes, the Asia low taken and the close back above it: buy at the close, stop past the candle's low. Target R1.5.
+**Rule:** London: the Asia low taken in the first 30 minutes with the close back above it, then the first 5m CHoCH up after minute 30: buy, stop past the lowest low since the take. Target R1.5.
 
-**Result:** no trades
+**Result:** 382 trades, 41% won, +0.03R (-0.15R after fees), longest losing run 12. **Random baseline:** 382 trades, 40% won, -0.02R (-0.19R after fees), longest losing run 9
 
 | Year | Trades | Won | R a trade |
 |---|---|---|---|
+| 2017 | 11 | 36% | -0.09 |
+| 2018 | 25 | 36% | -0.10 |
+| 2019 | 24 | 38% | -0.06 |
+| 2020 | 31 | 52% | +0.29 |
+| 2021 | 35 | 46% | +0.14 |
+| 2022 | 37 | 38% | -0.05 |
+| 2023 | 63 | 37% | -0.09 |
+| 2024 | 36 | 39% | -0.03 |
+| 2025 | 53 | 34% | -0.15 |
+| 2026 | 67 | 51% | +0.27 |
 
-By coin group: A no trades and B no trades.
-By window: .
+By coin group: A 291 trades, 41% won, +0.02R (-0.15R after fees), longest losing run 12 and B 91 trades, 42% won, +0.04R (-0.14R after fees), longest losing run 6.
+By window: London 382 at 41% +0.03R.
 
 ## B7b Judas swing under the Asia low in London target R2
 
 **Hypothesis:** The mirror of B7a.
 
-**Rule:** London, first 30 minutes, the Asia low taken and the close back above it: buy at the close, stop past the candle's low. Target R2.
+**Rule:** London: the Asia low taken in the first 30 minutes with the close back above it, then the first 5m CHoCH up after minute 30: buy, stop past the lowest low since the take. Target R2.
 
-**Result:** no trades
+**Result:** 371 trades, 34% won, +0.02R (-0.15R after fees), longest losing run 12. **Random baseline:** 371 trades, 38% won, +0.11R (-0.06R after fees), longest losing run 8
 
 | Year | Trades | Won | R a trade |
 |---|---|---|---|
+| 2017 | 11 | 18% | -0.45 |
+| 2018 | 25 | 32% | -0.04 |
+| 2019 | 24 | 33% | -0.03 |
+| 2020 | 31 | 42% | +0.24 |
+| 2021 | 33 | 33% | +0.00 |
+| 2022 | 36 | 36% | +0.08 |
+| 2023 | 58 | 29% | -0.12 |
+| 2024 | 36 | 31% | -0.08 |
+| 2025 | 53 | 28% | -0.15 |
+| 2026 | 64 | 45% | +0.36 |
 
-By coin group: A no trades and B no trades.
-By window: .
+By coin group: A 284 trades, 33% won, -0.02R (-0.19R after fees), longest losing run 12 and B 87 trades, 39% won, +0.17R (-0.02R after fees), longest losing run 6.
+By window: London 371 at 34% +0.02R.
 
 ## B7b Judas swing under the Asia low in London target R3
 
 **Hypothesis:** The mirror of B7a.
 
-**Rule:** London, first 30 minutes, the Asia low taken and the close back above it: buy at the close, stop past the candle's low. Target R3.
+**Rule:** London: the Asia low taken in the first 30 minutes with the close back above it, then the first 5m CHoCH up after minute 30: buy, stop past the lowest low since the take. Target R3.
 
-**Result:** no trades
+**Result:** 367 trades, 25% won, -0.00R (-0.18R after fees), longest losing run 23. **Random baseline:** 367 trades, 31% won, +0.16R (-0.02R after fees), longest losing run 16
 
 | Year | Trades | Won | R a trade |
 |---|---|---|---|
+| 2017 | 11 | 9% | -0.64 |
+| 2018 | 24 | 21% | -0.21 |
+| 2019 | 23 | 22% | -0.20 |
+| 2020 | 31 | 29% | +0.11 |
+| 2021 | 32 | 28% | +0.13 |
+| 2022 | 36 | 28% | +0.07 |
+| 2023 | 58 | 17% | -0.31 |
+| 2024 | 35 | 26% | +0.03 |
+| 2025 | 53 | 19% | -0.25 |
+| 2026 | 64 | 39% | +0.55 |
 
-By coin group: A no trades and B no trades.
-By window: .
+By coin group: A 280 trades, 24% won, -0.05R (-0.22R after fees), longest losing run 23 and B 87 trades, 29% won, +0.15R (-0.04R after fees), longest losing run 6.
+By window: London 367 at 25% -0.00R.
 
 ## B7b Judas swing under the Asia low in London target asiaHighDist
 
 **Hypothesis:** The mirror of B7a.
 
-**Rule:** London, first 30 minutes, the Asia low taken and the close back above it: buy at the close, stop past the candle's low. Target asiaHighDist.
+**Rule:** London: the Asia low taken in the first 30 minutes with the close back above it, then the first 5m CHoCH up after minute 30: buy, stop past the lowest low since the take. Target asiaHighDist.
 
-**Result:** no trades
+**Result:** 284 trades, 25% won, +0.01R (-0.19R after fees), longest losing run 18. **Random baseline:** 284 trades, 23% won, -0.10R (-0.30R after fees), longest losing run 17
 
 | Year | Trades | Won | R a trade |
 |---|---|---|---|
+| 2017 | 8 | 38% | +0.04 |
+| 2018 | 16 | 25% | +0.05 |
+| 2019 | 16 | 13% | -0.57 |
+| 2020 | 20 | 20% | -0.28 |
+| 2021 | 29 | 28% | +0.28 |
+| 2022 | 26 | 31% | +0.03 |
+| 2023 | 47 | 15% | -0.29 |
+| 2024 | 28 | 25% | -0.07 |
+| 2025 | 40 | 20% | -0.22 |
+| 2026 | 54 | 39% | +0.58 |
 
-By coin group: A no trades and B no trades.
-By window: .
+By coin group: A 214 trades, 26% won, +0.01R (-0.18R after fees), longest losing run 18 and B 70 trades, 24% won, -0.00R (-0.20R after fees), longest losing run 9.
+By window: London 284 at 25% +0.01R.
 
 ## B7c Judas swing over the London high in New York AM target R1.5
 
 **Hypothesis:** As B7a for New York AM over London's high.
 
-**Rule:** New York AM, first 30 minutes, the London high taken and the close back under it: sell, stop past the candle's high. Target R1.5.
+**Rule:** New York AM: the London high taken in the first 30 minutes with the close back under it, then the first 5m CHoCH down after minute 30: sell, stop past the highest high since the take. Target R1.5.
 
-**Result:** no trades
+**Result:** 162 trades, 52% won, +0.29R (+0.17R after fees), longest losing run 6. **Random baseline:** 162 trades, 44% won, +0.10R (-0.02R after fees), longest losing run 6
 
 | Year | Trades | Won | R a trade |
 |---|---|---|---|
+| 2017 | 3 | 67% | +0.67 |
+| 2018 | 6 | 33% | -0.17 |
+| 2019 | 9 | 78% | +0.88 |
+| 2020 | 11 | 45% | +0.14 |
+| 2021 | 9 | 89% | +1.22 |
+| 2022 | 18 | 50% | +0.29 |
+| 2023 | 21 | 67% | +0.67 |
+| 2024 | 16 | 50% | +0.25 |
+| 2025 | 37 | 43% | +0.05 |
+| 2026 | 32 | 41% | +0.02 |
 
-By coin group: A no trades and B no trades.
-By window: .
+By coin group: A 116 trades, 47% won, +0.18R (+0.04R after fees), longest losing run 7 and B 46 trades, 63% won, +0.58R (+0.48R after fees), longest losing run 3.
+By window: New York AM 162 at 52% +0.29R.
 
 ## B7c Judas swing over the London high in New York AM target R2
 
 **Hypothesis:** As B7a for New York AM over London's high.
 
-**Rule:** New York AM, first 30 minutes, the London high taken and the close back under it: sell, stop past the candle's high. Target R2.
+**Rule:** New York AM: the London high taken in the first 30 minutes with the close back under it, then the first 5m CHoCH down after minute 30: sell, stop past the highest high since the take. Target R2.
 
-**Result:** no trades
+**Result:** 162 trades, 46% won, +0.35R (+0.23R after fees), longest losing run 7. **Random baseline:** 162 trades, 37% won, +0.08R (-0.05R after fees), longest losing run 9
 
 | Year | Trades | Won | R a trade |
 |---|---|---|---|
+| 2017 | 3 | 67% | +1.00 |
+| 2018 | 6 | 33% | +0.00 |
+| 2019 | 9 | 78% | +1.22 |
+| 2020 | 11 | 18% | -0.45 |
+| 2021 | 9 | 89% | +1.67 |
+| 2022 | 18 | 39% | +0.21 |
+| 2023 | 21 | 57% | +0.71 |
+| 2024 | 16 | 44% | +0.31 |
+| 2025 | 37 | 38% | +0.10 |
+| 2026 | 32 | 41% | +0.17 |
 
-By coin group: A no trades and B no trades.
-By window: .
+By coin group: A 116 trades, 41% won, +0.21R (+0.08R after fees), longest losing run 8 and B 46 trades, 57% won, +0.70R (+0.60R after fees), longest losing run 3.
+By window: New York AM 162 at 46% +0.35R.
 
 ## B7c Judas swing over the London high in New York AM target R3
 
 **Hypothesis:** As B7a for New York AM over London's high.
 
-**Rule:** New York AM, first 30 minutes, the London high taken and the close back under it: sell, stop past the candle's high. Target R3.
+**Rule:** New York AM: the London high taken in the first 30 minutes with the close back under it, then the first 5m CHoCH down after minute 30: sell, stop past the highest high since the take. Target R3.
 
-**Result:** no trades
+**Result:** 162 trades, 36% won, +0.37R (+0.25R after fees), longest losing run 14. **Random baseline:** 162 trades, 27% won, -0.06R (-0.19R after fees), longest losing run 12
 
 | Year | Trades | Won | R a trade |
 |---|---|---|---|
+| 2017 | 3 | 67% | +1.24 |
+| 2018 | 6 | 33% | +0.33 |
+| 2019 | 9 | 78% | +1.88 |
+| 2020 | 11 | 18% | -0.27 |
+| 2021 | 9 | 56% | +1.22 |
+| 2022 | 18 | 33% | +0.38 |
+| 2023 | 21 | 43% | +0.71 |
+| 2024 | 16 | 38% | +0.50 |
+| 2025 | 37 | 27% | +0.01 |
+| 2026 | 32 | 28% | -0.03 |
 
-By coin group: A no trades and B no trades.
-By window: .
+By coin group: A 116 trades, 34% won, +0.31R (+0.18R after fees), longest losing run 12 and B 46 trades, 39% won, +0.51R (+0.42R after fees), longest losing run 6.
+By window: New York AM 162 at 36% +0.37R.
 
 ## B7c Judas swing over the London high in New York AM target londonLowDist
 
 **Hypothesis:** As B7a for New York AM over London's high.
 
-**Rule:** New York AM, first 30 minutes, the London high taken and the close back under it: sell, stop past the candle's high. Target londonLowDist.
+**Rule:** New York AM: the London high taken in the first 30 minutes with the close back under it, then the first 5m CHoCH down after minute 30: sell, stop past the highest high since the take. Target londonLowDist.
 
-**Result:** no trades
+**Result:** 70 trades, 34% won, +0.26R (+0.10R after fees), longest losing run 7. **Random baseline:** 70 trades, 26% won, -0.13R (-0.29R after fees), longest losing run 13
 
 | Year | Trades | Won | R a trade |
 |---|---|---|---|
+| 2017 | 2 | 50% | +0.59 |
+| 2018 | 4 | 25% | -0.12 |
+| 2019 | 4 | 100% | +2.83 |
+| 2020 | 9 | 22% | +0.36 |
+| 2021 | 5 | 60% | +1.28 |
+| 2022 | 8 | 25% | +0.10 |
+| 2023 | 9 | 56% | +0.84 |
+| 2024 | 6 | 17% | -0.54 |
+| 2025 | 14 | 21% | -0.35 |
+| 2026 | 9 | 22% | -0.40 |
 
-By coin group: A no trades and B no trades.
-By window: .
+By coin group: A 53 trades, 30% won, +0.08R (-0.09R after fees), longest losing run 11 and B 17 trades, 47% won, +0.83R (+0.70R after fees), longest losing run 4.
+By window: New York AM 70 at 34% +0.26R.
 
 ## B7d Judas swing under the London low in New York AM target R1.5
 
 **Hypothesis:** The mirror of B7c.
 
-**Rule:** New York AM, first 30 minutes, the London low taken and the close back above it: buy, stop past the candle's low. Target R1.5.
+**Rule:** New York AM: the London low taken in the first 30 minutes with the close back above it, then the first 5m CHoCH up after minute 30: buy, stop past the lowest low since the take. Target R1.5.
 
-**Result:** no trades
+**Result:** 227 trades, 48% won, +0.21R (+0.08R after fees), longest losing run 11. **Random baseline:** 227 trades, 41% won, +0.02R (-0.10R after fees), longest losing run 8
 
 | Year | Trades | Won | R a trade |
 |---|---|---|---|
+| 2017 | 4 | 0% | -1.00 |
+| 2018 | 4 | 75% | +0.88 |
+| 2019 | 5 | 20% | -0.50 |
+| 2020 | 9 | 33% | -0.29 |
+| 2021 | 17 | 59% | +0.47 |
+| 2022 | 30 | 43% | +0.08 |
+| 2023 | 31 | 58% | +0.45 |
+| 2024 | 38 | 45% | +0.12 |
+| 2025 | 43 | 44% | +0.08 |
+| 2026 | 46 | 57% | +0.43 |
 
-By coin group: A no trades and B no trades.
-By window: .
+By coin group: A 164 trades, 49% won, +0.21R (+0.09R after fees), longest losing run 9 and B 63 trades, 48% won, +0.19R (+0.06R after fees), longest losing run 3.
+By window: New York AM 227 at 48% +0.21R.
 
 ## B7d Judas swing under the London low in New York AM target R2
 
 **Hypothesis:** The mirror of B7c.
 
-**Rule:** New York AM, first 30 minutes, the London low taken and the close back above it: buy, stop past the candle's low. Target R2.
+**Rule:** New York AM: the London low taken in the first 30 minutes with the close back above it, then the first 5m CHoCH up after minute 30: buy, stop past the lowest low since the take. Target R2.
 
-**Result:** no trades
+**Result:** 227 trades, 40% won, +0.17R (+0.05R after fees), longest losing run 12. **Random baseline:** 227 trades, 35% won, +0.01R (-0.11R after fees), longest losing run 9
 
 | Year | Trades | Won | R a trade |
 |---|---|---|---|
+| 2017 | 4 | 0% | -1.00 |
+| 2018 | 4 | 75% | +1.25 |
+| 2019 | 5 | 20% | -0.40 |
+| 2020 | 9 | 33% | -0.18 |
+| 2021 | 17 | 47% | +0.41 |
+| 2022 | 30 | 37% | +0.10 |
+| 2023 | 31 | 48% | +0.45 |
+| 2024 | 38 | 37% | +0.11 |
+| 2025 | 43 | 37% | +0.05 |
+| 2026 | 46 | 43% | +0.25 |
 
-By coin group: A no trades and B no trades.
-By window: .
+By coin group: A 164 trades, 38% won, +0.13R (+0.01R after fees), longest losing run 10 and B 63 trades, 44% won, +0.29R (+0.17R after fees), longest losing run 5.
+By window: New York AM 227 at 40% +0.17R.
 
 ## B7d Judas swing under the London low in New York AM target R3
 
 **Hypothesis:** The mirror of B7c.
 
-**Rule:** New York AM, first 30 minutes, the London low taken and the close back above it: buy, stop past the candle's low. Target R3.
+**Rule:** New York AM: the London low taken in the first 30 minutes with the close back above it, then the first 5m CHoCH up after minute 30: buy, stop past the lowest low since the take. Target R3.
 
-**Result:** no trades
+**Result:** 226 trades, 30% won, +0.07R (-0.05R after fees), longest losing run 15. **Random baseline:** 226 trades, 30% won, +0.13R (+0.00R after fees), longest losing run 16
 
 | Year | Trades | Won | R a trade |
 |---|---|---|---|
+| 2017 | 4 | 0% | -1.00 |
+| 2018 | 4 | 50% | +1.00 |
+| 2019 | 5 | 20% | -0.20 |
+| 2020 | 9 | 33% | +0.04 |
+| 2021 | 17 | 29% | +0.18 |
+| 2022 | 30 | 27% | -0.16 |
+| 2023 | 31 | 42% | +0.62 |
+| 2024 | 38 | 21% | -0.17 |
+| 2025 | 42 | 29% | -0.10 |
+| 2026 | 46 | 35% | +0.21 |
 
-By coin group: A no trades and B no trades.
-By window: .
+By coin group: A 164 trades, 30% won, +0.05R (-0.07R after fees), longest losing run 10 and B 62 trades, 31% won, +0.12R (-0.01R after fees), longest losing run 7.
+By window: New York AM 226 at 30% +0.07R.
 
 ## B7d Judas swing under the London low in New York AM target londonHighDist
 
 **Hypothesis:** The mirror of B7c.
 
-**Rule:** New York AM, first 30 minutes, the London low taken and the close back above it: buy, stop past the candle's low. Target londonHighDist.
+**Rule:** New York AM: the London low taken in the first 30 minutes with the close back above it, then the first 5m CHoCH up after minute 30: buy, stop past the lowest low since the take. Target londonHighDist.
 
-**Result:** no trades
+**Result:** 81 trades, 33% won, +0.13R (-0.03R after fees), longest losing run 10. **Random baseline:** 81 trades, 43% won, +0.49R (+0.33R after fees), longest losing run 6
 
 | Year | Trades | Won | R a trade |
 |---|---|---|---|
+| 2017 | 2 | 0% | -1.00 |
+| 2018 | 1 | 100% | +2.21 |
+| 2019 | 2 | 0% | -1.00 |
+| 2020 | 5 | 20% | -0.23 |
+| 2021 | 10 | 30% | +0.06 |
+| 2022 | 8 | 50% | +0.60 |
+| 2023 | 12 | 33% | +0.16 |
+| 2024 | 12 | 25% | -0.17 |
+| 2025 | 18 | 39% | +0.17 |
+| 2026 | 11 | 36% | +0.41 |
 
-By coin group: A no trades and B no trades.
-By window: .
+By coin group: A 53 trades, 36% won, +0.18R (+0.02R after fees), longest losing run 8 and B 28 trades, 29% won, +0.03R (-0.14R after fees), longest losing run 7.
+By window: New York AM 81 at 33% +0.13R.
 
 ## B8 CRT on 1d target R1.5
 
