@@ -50,6 +50,7 @@ import lab_claude
 import lab_eyes
 import lab_result
 import lab_store
+import live_detect
 import market_map
 import http_utils
 from http_utils import HttpError
@@ -854,6 +855,9 @@ def background_work(retry=60.0, started=None):
     # Keeps the market map current (once it exists: npm run map builds it the first time).
     if MAP.available():
         market_map.Refresher(COCKPIT_DIR, log=log.warning).start()
+    # Runs the validated setups on the live candles every five minutes and keeps the Found list's live rows (D143, 10.9).
+    if candles().local is not None and os.environ.get("NEXUS_LIVE_DETECT", "1") != "0":
+        live_detect.Detector(COCKPIT_DIR, LAB_DIR, log=log.warning).start()
     if started:
         started()
 
@@ -2019,7 +2023,11 @@ class AppHandler(BaseHTTPRequestHandler):
         elif parsed.path == "/api/lab/flags":
             self._json(200, flags_api())
         elif parsed.path == "/api/lab/findings":  # D134: the Found list
-            self._json(200, {"findings": lab_call(lab_store.findings)})
+            items = lab_call(lab_store.findings)
+            if (urllib.parse.parse_qs(parsed.query).get("live") or [""])[0] == "1":
+                # D143: the detector's findings only (the page polls them every 30 seconds)
+                items = [f for f in items if f.get("source") == "live"]
+            self._json(200, {"findings": items})
         elif parsed.path == "/api/tradingview/drawings":
             self._json(200, {"drawings": load_tv_drawings()})
         elif parsed.path == "/api/reports/trades":

@@ -1450,7 +1450,28 @@ def _finding(x):
         "stop": x.get("stop"),
         "target": x.get("target"),
     }
-    _check_position(pos)
+    live = x.get("live") if isinstance(x.get("live"), dict) else None
+    live = (
+        {
+            "state": live["state"],
+            "since": live.get("since") if _num(live.get("since")) else x.get("orderAt"),
+        }
+        if live and live.get("state") in ("forming", "entry", "active", "closed")
+        else None
+    )
+    if live and live["state"] == "forming":
+        # a forming setup has no position yet: the side and the time are enough
+        if x.get("side") not in (1, -1) or not _num(x.get("orderAt")):
+            raise StoreError("a forming setup needs its side and its time")
+        pos = {
+            "side": x["side"],
+            "entryTime": x["orderAt"],
+            "entry": None,
+            "stop": None,
+            "target": None,
+        }
+    else:
+        _check_position(pos)
     facts = []
     for f in (x.get("facts") or [])[:12]:
         if isinstance(f, dict) and _num(f.get("t")) and isinstance(f.get("text"), str):
@@ -1465,9 +1486,10 @@ def _finding(x):
         "setup": _text(x.get("setup") or "", 120),
         "orderAt": x["orderAt"],
         "touchAt": x.get("touchAt") if _num(x.get("touchAt")) else None,
-        "entry": x["entry"],
-        "stop": x["stop"],
-        "target": x["target"],
+        "entry": pos["entry"],
+        "stop": pos["stop"],
+        "target": pos["target"],
+        "live": live,
         "facts": facts,
         "study": _text(x.get("study") or "", 400),
         # the second look (tools/vet_findings.py): the system's checklist at the order, and Claude's view of it as the trader
@@ -1519,7 +1541,11 @@ def _finding(x):
     }
 
 
-FINDING_SOURCES = ("finder", "edge")
+FINDING_SOURCES = (
+    "finder",
+    "edge",
+    "live",
+)  # D143: "live" is the detector's, forming, entry, active or closed
 
 
 def import_findings(lab_dir, items, source="finder"):

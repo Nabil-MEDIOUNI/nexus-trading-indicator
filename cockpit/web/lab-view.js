@@ -107,6 +107,13 @@ const LabView = (function () {
   // D139: the windows outside the killzones too (after London, between New York AM and PM, after New York PM)
   const KZ_NAMES = { London: "London", NYAM: "New York AM", NYPM: "New York PM", Out1: "After London", Out2: "Between New York AM and PM", Out3: "After New York PM" };
   const foundById = (id) => (found || []).find((f) => f.id === id) || null;
+  document.addEventListener("nexus-live", (e) => {
+    if (!found) return;
+    const live = e.detail.list || [], ids = new Set(live.map((f) => f.id));
+    // the detector's list replaces the live rows: what it no longer holds has left (a closed one keeps its row in the server's list)
+    found = found.filter((f) => f.source !== "live").concat(live);
+    if (isFound()) { paintList(); if (curFound && ids.has(curFound)) paintDetail(); }
+  });
   async function loadFound() {
     try { found = (await api("GET", "/api/lab/findings")).findings || []; } catch (e) { found = []; hint("The found setups could not be loaded: " + e.message); }
     // the setups of the list, the most found first (D137: thousands of trades in a few setups)
@@ -128,9 +135,11 @@ const LabView = (function () {
     const q = $("labSearch").value.trim().toLowerCase(), kz = $("labKz").value, tf = $("labTf").value, st = filter.found, su = $("labSetup").value;
     const res = anyResult ? "" : $("labResult").value, yr = $("labYear").value, coin = $("labCoin").value, side = $("labSide").value, days = $("labDays").value;
     const list = (found || []).filter((f) => {
-      if (st && f.status !== st) return false;
+      // D143: Live is what the detector sees now (forming, an order standing, a trade running); the other states are the trader's
+      if (st === "live") { if (!(f.source === "live" && f.live && f.live.state !== "closed")) return false; }
+      else if (st && f.status !== st) return false;
       if (su && f.setup !== su) return false;
-      if (res && resultOf(f) !== res) return false;
+      if (res && st !== "live" && resultOf(f) !== res) return false; // a live row has no result yet: the Live view shows them all
       if (yr && yearOf(f.orderAt) !== yr) return false;
       if (coin && f.coin !== coin) return false;
       if (side && f.side !== +side) return false;
@@ -147,6 +156,8 @@ const LabView = (function () {
   const FOUND_PAGE = 200;
   let foundShown = FOUND_PAGE;
   const FOUND_STATE = { taken: '<span class="lab-state done">Taken</span>', "not mine": '<span class="lab-state">Not mine</span>' };
+  const LIVE_SAY = { forming: "Forming", entry: "Entry", active: "Running", closed: "Closed" };
+  const livePill = (f) => (f.live && f.live.state ? `<span class="lab-state${f.live.state === "entry" ? " done" : ""}" data-live="${esc(f.live.state)}">${LIVE_SAY[f.live.state]}</span>` : "");
   function paintFoundList() {
     if (!found) { $("labItems").innerHTML = '<li class="lab-empty">Loading what the system found…</li>'; return; }
     const list = filteredFound(), fresh = found.filter((f) => f.status === "new").length;
@@ -160,12 +171,12 @@ const LabView = (function () {
     $("labItems").innerHTML = list.slice(0, foundShown).map((f) => `<li><button type="button" data-found-id="${esc(f.id)}" aria-current="${f.id === curFound}">` +
       `<span class="row1"><strong>${esc(f.coin)}</strong><span class="side ${f.side === 1 ? "buy" : "sell"}">${f.side === 1 ? "Buy" : "Sell"}</span><span class="tf">${esc(f.tf)}</span><span class="lab-src">${esc(KZ_NAMES[f.kz] || f.kz)}</span>${f.result ? `<span class="res ${f.result.R > 0 ? "win" : "loss"}">${rText(f.result.R)}</span>` : ""}</span>` +
       `<span class="row2"><span class="nm">${esc(f.setup)}</span></span>` +
-      `<span class="row3"><span>${esc(berlin.format(new Date(f.orderAt)))}</span>${f.adjusted ? '<span class="lab-state" data-tip="A loser as found: shown with the stop that would have held, in hindsight">Adjusted stop</span>' : ""}${FOUND_STATE[f.status] || ""}</span></button></li>`).join("") +
+      `<span class="row3"><span>${esc(berlin.format(new Date(f.orderAt)))}</span>${f.adjusted ? '<span class="lab-state" data-tip="A loser as found: shown with the stop that would have held, in hindsight">Adjusted stop</span>' : ""}${livePill(f)}${FOUND_STATE[f.status] || ""}</span></button></li>`).join("") +
       (more > 0 ? `<li class="lab-more-row"><button type="button" class="btn sm" id="labFoundMore">Show ${Math.min(more, FOUND_PAGE)} more of ${more}</button></li>` : "") ||
       `<li class="lab-empty">${found.length ? "Nothing found matches these filters." : "Nothing found yet. The finder runs from cockpit/tools/find-setups.js."}</li>`;
   }
   // the finding on the chart: its position, fixed (nothing is moved, read or saved)
-  const foundChart = (f) => ({ id: f.id, coin: f.coin, tf: f.tf, side: f.side, entryTime: f.orderAt, entry: f.entry, stop: f.stop, target: f.target, rules: true, fixed: true, submitted: false, off: false, drawings: [], end: f.orderAt + 6 * 3600000, exitTime: null });
+  const foundChart = (f) => ({ id: f.id, coin: f.coin, tf: f.tf, side: f.side, entryTime: f.orderAt, entry: f.entry, stop: f.stop, target: f.target, rules: true, fixed: true, submitted: false, off: !(f.entry > 0), drawings: [], end: f.orderAt + 6 * 3600000, exitTime: null }); // a forming row has no position yet: the chart opens at its moment without one
   const foundHandlers = {
     moments: () => { const f = foundById(curFound); return f ? [{ label: "The order", time: f.orderAt, current: true }].concat((f.facts || []).filter((x) => x.t !== f.orderAt).map((x) => ({ label: x.text, time: x.t }))) : []; },
     note(s) { hint(s); },
@@ -190,11 +201,14 @@ const LabView = (function () {
         ? `<p class="k">Not your setup: ${esc(f.why || "")}</p><div class="lab-btns"><button type="button" class="btn ghost" id="labFoundReopen">Back to new</button></div>`
         : whyOpen
           ? `<p class="k">Why is it not your setup?</p><label class="sr" for="labFoundWhy">Why it is not your setup</label><textarea id="labFoundWhy" rows="3" maxlength="400" placeholder="In your words: what the system got wrong here"></textarea><div class="lab-btns"><button type="button" class="btn" id="labFoundSave">Save the reason</button><button type="button" class="btn ghost" id="labFoundCancel">Cancel</button></div>`
-          : `<div class="lab-btns"><button type="button" class="btn primary" id="labFoundTake">Take it to review</button><button type="button" class="btn" id="labFoundNot">Not my setup</button></div><p class="k">Taken, it becomes your trade at this position, waiting for Go. Nothing is read or talked about before.</p>`;
+          : f.live && f.live.state === "forming"
+            ? `<p class="k">Forming: when the confirmation closes the detector gives it its position, then it can be taken.</p>`
+            : `<div class="lab-btns"><button type="button" class="btn primary" id="labFoundTake">Take it to review</button><button type="button" class="btn" id="labFoundNot">Not my setup</button></div><p class="k">Taken, it becomes your trade at this position, waiting for Go. Nothing is read or talked about before.</p>`;
     return `<header class="lab-top"><div class="lab-id"><h3><span class="coin">${esc(f.coin)}</span><span class="side ${f.side === 1 ? "buy" : "sell"}">${f.side === 1 ? "Buy" : "Sell"}</span><span class="tf">${esc(f.tf)}</span></h3></div>
         <p class="lab-sub">${esc(berlin.format(new Date(f.orderAt)))}, ${esc(KZ_NAMES[f.kz] || f.kz)}, found by the system</p></header>
       <p class="lab-story">${esc(f.setup)}</p>
-      <div class="lab-nums">${numsHtml(pos)}</div>
+      ${f.live && f.live.state === "forming" ? `<p class="lab-outcome"><span class="lab-res">Forming since ${esc(hhmm.format(new Date(f.live.since || f.orderAt)))}</span><span class="k"> no position yet, the confirmation has not closed</span></p>` : `<div class="lab-nums">${numsHtml(pos)}</div>`}
+      ${f.live && f.live.state === "entry" ? `<p class="lab-outcome"><span class="lab-res">Entry: the order stands at ${esc(price(f.entry))}</span></p>` : f.live && f.live.state === "active" ? `<p class="lab-outcome"><span class="lab-res">Running since ${esc(hhmm.format(new Date(f.live.since || f.orderAt)))}</span></p>` : ""}
       ${f.result ? `<p class="lab-outcome"><span class="lab-res ${resultClass(f.result)}">${resultText(f.result)}</span>${f.result.at ? `<span class="k"> ${esc(berlin.format(new Date(f.result.at)))}</span>` : ""}</p>` : ""}
       <section class="lab-sec"><h4 class="lab-sec-h">What the system saw</h4><ol class="lab-redo-lines">${facts}</ol>${f.study ? `<p class="k">${esc(f.study)}</p>` : ""}</section>
       ${f.claude && f.claude.why ? `<section class="lab-sec"><h4 class="lab-sec-h">${f.adjusted ? "Claude's view of the order as found, before the stop was adjusted" : "Claude's view"}</h4><p class="lab-story">${f.claude.verdict === "TAKE" ? "Worth your look" : "Claude would skip it"}: ${esc(f.claude.why)}</p>${f.claude.against && f.claude.against !== "none" ? `<p class="k">Against it: ${esc(f.claude.against)}</p>` : ""}</section>` : ""}

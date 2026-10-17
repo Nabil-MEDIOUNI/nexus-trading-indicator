@@ -1875,6 +1875,40 @@ test.describe("the Lab", () => {
     for (const id of ["#labSetup", "#labResult", "#labYear", "#labCoin", "#labSide", "#labDays", "#labCountSum"]) await expect(page.locator(id)).toBeHidden();
   });
 
+  test("Live: the detector's setups in the Found switch, forming without a position, an entry with its toast on the page's poll", async ({ page, app }) => {
+    // D143, 10.9: Forming to get ready, Entry with the position; the page polls the live findings and says a new one out loud
+    const at = AT - 2 * 3600000;
+    const own = { id: "mine|1|1", source: "mine", name: "", coin: "ALGO", tf: "15m", side: 1, entryTime: at, entry: 0.0968, stop: 0.0958, target: 0.0983, grade: null, tags: [], dialog: [], submitted: false, submittedAt: null, entryChart: null, drawings: [], rules: null, ready: false, createdAt: at, updatedAt: at, deletedAt: null };
+    fs.mkdirSync(path.join(app.dir, "lab"), { recursive: true });
+    fs.writeFileSync(path.join(app.dir, "lab", "trades.json"), JSON.stringify([own]));
+    await openLab(page);
+    const post = (body) => page.evaluate((b) => fetch("/api/lab/findings/import", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(b) }).then((r) => r.status), body);
+    const forming = { id: "live|ALGO|london-forming|1|-1", coin: "ALGO", tf: "5m", side: -1, kz: "London", setup: "Mine: London Asia Sweep, 5m CHoCH 0.5 (forming)", orderAt: at, touchAt: at, entry: null, stop: null, target: null, facts: [{ t: at, text: "London touched the Asia high (0.0975): waiting for the 5m change of character down" }], live: { state: "forming", since: at } };
+    expect(await post({ findings: [forming], source: "live" })).toBe(200);
+    await page.evaluate(() => NexusAlerts.pollLive()); // what is there when the page opens is not news
+    await page.locator('#labTab [data-source="found"]').click();
+    // one look (D129): the Live button, first in its switch and not pressed yet, is the first button of the sources switch
+    const look = (sel) => page.locator(sel).first().evaluate((el) => { const c = getComputedStyle(el); return [c.height, c.fontSize, c.borderRadius, c.fontWeight]; });
+    expect(await look('#labFoundRow [data-found="live"]')).toEqual(await look('#labTab [data-source="all"]'));
+    await page.locator('#labTab [data-found="live"]').click();
+    await expect(page.locator("#labItems button[data-found-id]")).toHaveCount(1);
+    await expect(page.locator('#labItems [data-live="forming"]')).toHaveText("Forming");
+    await page.locator("#labItems button[data-found-id]").click();
+    await expect(page.locator("#labDetail")).toContainText("Forming since");
+    await expect(page.locator("#labDetail")).toContainText("no position yet");
+    await expect(page.locator("#labFoundTake")).toHaveCount(0); // nothing to take before the confirmation
+    // the detector's next run: the confirmation closed, the order stands; the page's poll says it out loud and the list follows
+    const entry = { ...forming, id: "live|ALGO|london|2|-1", setup: "Mine: London Asia Sweep, 5m CHoCH 0.5", orderAt: at + 600000, entry: 0.0968, stop: 0.0978, target: 0.0953, live: { state: "entry", since: at + 600000 } };
+    expect(await post({ findings: [entry], source: "live" })).toBe(200);
+    await page.evaluate(() => NexusAlerts.pollLive());
+    await expect(page.getByText(/Entry: ALGO sell, Mine: London Asia Sweep/).locator("visible=true").first()).toBeVisible();
+    await expect(page.locator('#labItems [data-live="entry"]')).toHaveText("Entry");
+    await expect(page.locator("#labItems button[data-found-id]")).toHaveCount(1); // the forming row left with the detector's new list
+    await page.locator("#labItems button[data-found-id]").click();
+    await expect(page.locator("#labDetail")).toContainText("Entry: the order stands at");
+    await expect(page.locator("#labFoundTake")).toBeVisible();
+  });
+
   test("System fixes: Claude's flags by check, each with its trade and status; Check again asks Claude; Not a bug needs a why; the talk shows each flag's state", async ({ page, app }) => {
     // the trader, 2026-10-13, on the flag loop (D123): the fixes listed, proved by a test, the trade read again, Claude confirms, the talk marked
     const at = AT - 8 * 3600000, sweep = "The sweep check misses the Asia low taken at 05:00", trig = "The trigger check misses the 15m CHoCH up at 05:30";

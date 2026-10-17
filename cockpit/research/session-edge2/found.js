@@ -25,20 +25,8 @@ const FEAT = {
   disp: "a 5m FVG off the sweep", choch: "on a CHoCH", weekend: "weekends", "!weekend": "weekdays", takesPD: "the sweep took the previous day's level", takesP4: "the sweep took the previous 4H level", takesEq: "the sweep took equal highs or lows",
 };
 const STOP = { sweep: "stop past the sweep", zone: "stop past the zone", swing: "stop past the 15m swing" };
-// the setup's name in a few words (at most 120 characters, the Review's name of a trade): the window, the level and what price did,
-// the state before, the conditions, the entry, the stop, the target
-const SHORT = { London: "London", NYAM: "NY AM", NYPM: "NY PM", Out1: "After London", Out2: "NY midday", Out3: "After NY PM" };
-const RS = { Asia: "Asia", London: "London", NYAM: "NY AM", NYPM: "NY PM" };
-const FS = { topDown: "with W D 4H", topDownAgainst: "against W D 4H", d1IntWith: "with D internal", h4IntWith: "with 4H internal", rejected: "closed back", "!rejected": "not closed back", lateTake: "late take", "!lateTake": "early take", firstHalf: "first half", htfLevel: "HTF level", liqLevel: "Liq level", tightRef: "tight range", clearPath: "clear path", "!clearPath": "level in the way", refReversed: "prior reversed", refContinued: "prior continued", refNothing: "prior quiet", zone: "in a zone", zoneHTF: "in a 1H or 4H zone", zoneFvg: "in an FVG", zoneOb: "in demand or supply", zoneSr: "in S/R", premium: "premium or discount", trendWith: "with Daily and 4H", trendAgainst: "against Daily and 4H", h1With: "with 1H", m15With: "with 15m", volTake: "high volume take", volConf: "high volume confirmation", volLeg: "more volume off", shallow: "shallow sweep", quick: "quick", disp: "5m FVG off the sweep", choch: "CHoCH", weekend: "weekends", "!weekend": "weekdays", takesPD: "took PD level", takesP4: "took 4H level", takesEq: "took equal levels" };
-const SS = { sweep: "stop past sweep", zone: "stop past zone", swing: "stop past 15m swing" };
-const nameOf = (c) => {
-  const [w, ref] = c.pair.split("|"), r = RS[ref], side = c.first === 1 ? "high" : "low";
-  const before = c.before === "any" ? "" : c.before === "neither" ? ", untouched before" : c.before === "both" ? ", both taken before" : `, ${c.before} taken before`;
-  const [conf, , stop, target] = c.key.split("|");
-  // a break has no sweep to turn from: its extreme is the pullback's, the most against the trade after the take
-  const ss = c.kind === "cont" ? SS[stop].replace("sweep", "pullback") : SS[stop];
-  return `${SHORT[w]}: ${r} ${side} ${c.kind === "rev" ? "reversal" : "break"}${before}, ${c.filters.map((f) => (c.kind === "cont" && f === "shallow" ? "shallow take" : FS[f] || f)).join(", ")}, ${conf === "c5" ? "5m" : "15m"} entry, ${ss}, ${target === "level" ? "next level" : target.slice(1) + "R"}`;
-};
+// the setup's name in a few words: one place for the Found builder and the live detector (names.js)
+const { nameOf } = require("./names.js");
 // the facts read as sentences: a window outside the killzones named in the middle of one, a day said as a day
 const polish = (t) => t
   .replace(/^(After London|Between New York AM and PM|After New York PM) opened/, (m, w) => `The window ${w[0].toLowerCase() + w.slice(1)} opened`)

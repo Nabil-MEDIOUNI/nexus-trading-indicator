@@ -7,6 +7,7 @@ this file lists what changed, newest first. Plain English, Berlin time.
 
 ### 2026-10-18
 
+- Live detection: the validated setups run on the live candles every five minutes; Found has a Live view with Forming, Entry and Running rows, and the page says a new forming or entry out loud with a toast and a sound. (D143, plan 10.9)
 - Price alerts on the chart and on every page (the bell in the top bar): set at the price under a right click or by a typed price, named, listed, edited, deleted, drawn as a price line, fired by the live price with a toast, a notification and a sound. Add to Review from a right click on a drawn position. (D143, plan 10.8)
 
 ### 2026-10-17

@@ -200,6 +200,62 @@ class Found(base.ServerCase):
         )
         self.assertEqual(status, 400)  # Asia is the reference, never a window to trade
 
+    def test_live_findings_forming_without_a_position_and_the_live_filter(self):
+        # D143, 10.9: the detector's findings under the source live; a forming one has a side and a time, no position yet
+        forming = dict(
+            ONE,
+            id="live|SOL|london-forming|1|-1",
+            entry=None,
+            stop=None,
+            target=None,
+            live={"state": "forming", "since": AT},
+        )
+        entry = dict(
+            ONE, id="live|SOL|london|2|-1", live={"state": "entry", "since": AT}
+        )
+        status, got = self.post(
+            "/api/lab/findings/import", {"findings": [forming, entry], "source": "live"}
+        )
+        self.assertEqual((status, got["findings"]), (200, 2))
+        states = {f["id"]: f["live"]["state"] for f in self.listed()}
+        self.assertEqual(states, {forming["id"]: "forming", entry["id"]: "entry"})
+        # a forming one without its side is refused, a live finding without a state is a plain finding
+        bad = dict(forming, id="live|SOL|x|3|1", side=None)
+        self.assertEqual(
+            self.post(
+                "/api/lab/findings/import", {"findings": [bad], "source": "live"}
+            )[0],
+            400,
+        )
+        # the live filter of the list: the live ones only, beside the finder's
+        self.post("/api/lab/findings/import", {"findings": [ONE]})
+        status, got = self.api.call("GET", "/api/lab/findings?live=1")
+        self.assertEqual(status, 200)
+        self.assertEqual(
+            sorted(f["id"] for f in got["findings"]),
+            sorted([forming["id"], entry["id"]]),
+        )
+        self.assertEqual(len(self.listed()), 3)
+        # the detector's thread imports what the tool printed (a fake run here)
+        import live_detect
+
+        d = live_detect.Detector(
+            server.COCKPIT_DIR,
+            server.LAB_DIR,
+            run=lambda: {"findings": [entry], "errors": []},
+        )
+        counts = d.once()
+        self.assertEqual(
+            (counts["live"], counts["findings"]), (1, 2)
+        )  # the forming one, untouched, was replaced by this run
+        self.assertEqual(
+            [
+                f["id"]
+                for f in self.api.call("GET", "/api/lab/findings?live=1")[1]["findings"]
+            ],
+            [entry["id"]],
+        )
+
     def test_a_bad_finding_is_refused(self):
         for bad in (
             dict(ONE, coin="XYZ"),

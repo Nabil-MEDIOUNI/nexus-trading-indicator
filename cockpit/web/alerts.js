@@ -113,8 +113,38 @@ const NexusAlerts = (function () {
     const btn = $("alertsBtn"); if (btn) btn.addEventListener("click", () => openDialog());
     document.addEventListener("keydown", (e) => { if (e.key === "Escape" && dlg.open) dlg.close(); });
   }
-  if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", () => { bind(); load(); }); else { bind(); load(); }
-  return { get list() { return list; }, get loaded() { return loaded; }, armed, add, update, remove, openDialog, load, fmtPrice, _onPrice: onPrice };
+  // ---- the setups the detector sees live (D143, 10.9): every 30 seconds the live findings; a new forming or entry state says so
+  // with a toast and the beep (an entry with a notification too)
+  const seenLive = new Set();
+  let liveFirst = true;
+  async function pollLive() {
+    try {
+      const j = await api("GET", "/api/lab/findings?live=1"), list = j.findings || [];
+      for (const f of list) {
+        const st = f.live && f.live.state; if (!st || st === "closed" || st === "active") continue;
+        const key = `${f.id}|${st}`; if (seenLive.has(key)) continue;
+        seenLive.add(key);
+        if (liveFirst) continue; // what was already there when the page opened is not news
+        const text = `${st === "forming" ? "Forming" : "Entry"}: ${f.coin} ${f.side === 1 ? "buy" : "sell"}, ${f.setup.replace(/ \(forming\)$/, "")}`;
+        if (typeof toast === "function") toast(text, false);
+        if (st === "entry" && window.Notification && Notification.permission === "granted") new Notification("Setup entry", { body: text });
+        beep();
+      }
+      liveFirst = false;
+      document.dispatchEvent(new CustomEvent("nexus-live", { detail: { list } }));
+      return list;
+    } catch (e) { return []; }
+  }
+  function beep() {
+    try {
+      const ctx = new (window.AudioContext || window.webkitAudioContext)(), osc = ctx.createOscillator(), g = ctx.createGain();
+      osc.frequency.value = 660; osc.connect(g); g.connect(ctx.destination); g.gain.setValueAtTime(0.12, ctx.currentTime);
+      osc.start(); osc.stop(ctx.currentTime + 0.2); osc.onended = () => ctx.close();
+    } catch (e) { /* audio blocked until the first click */ }
+  }
+  if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", () => { bind(); load(); pollLive(); }); else { bind(); load(); pollLive(); }
+  setInterval(pollLive, 30000);
+  return { get list() { return list; }, get loaded() { return loaded; }, armed, add, update, remove, openDialog, load, fmtPrice, pollLive, _onPrice: onPrice };
 })();
 
 // a window property too: a top level const is a global binding but not a property, and the pages test for window.NexusAlerts
