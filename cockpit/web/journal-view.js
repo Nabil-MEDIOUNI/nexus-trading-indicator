@@ -389,11 +389,17 @@ function schedulePaintStatus() {
   statusPaintQueued = true;
   requestAnimationFrame(() => { statusPaintQueued = false; if (detailRow) paintStatus(findRow(detailRow.key) || detailRow); });
 }
+// comma separated words to a list, each plain and short (D105)
+const words = (s) => String(s || "").split(",").map((x) => x.trim().slice(0, 40)).filter(Boolean).filter((x) => !/^none$/i.test(x)).slice(0, 12);
 function updateJournalUI(r) {
   const e = journalById[r.key];
   $("openTradeInfo").hidden = !e || e.status !== "open";
   $("closedTradeInfo").hidden = !e || e.status !== "closed";
   if (!e) return;
+  // D143: the setup, how it felt, what went wrong, and the review this trade carries
+  const meta = [e.setup && `Setup: ${e.setup}.`, (e.emotions || []).length && `Felt: ${e.emotions.join(", ")}.`, (e.mistakes || []).length && `Went wrong: ${e.mistakes.join(", ")}.`].filter(Boolean);
+  const m = $("tradeMeta"); m.hidden = !meta.length && !e.reviewId;
+  setHTML(m, `${esc(meta.join(" "))}${e.reviewId ? ` <a class="lab-link" href="/review/${encodeURIComponent(e.reviewId)}">Open its review</a>` : ""}`);
   const thumb = (img, p) => { img.hidden = !p; if (img.parentElement.parentElement.classList.contains("thumbs")) img.parentElement.hidden = !p; const src = p ? "/" + p + "?t=" + (e.editedAt || e.openedAt || 0) : ""; if (p && img.getAttribute("src") !== src) img.src = src; };
   if (e.status === "open") {
     setText($("openedAtText"), "You are in this trade" + (e.openedAt ? ", saved " + berlinFmt(e.openedAt * 1000, { day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" }) + " Berlin." : "."));
@@ -564,8 +570,10 @@ function updateAddRR() { return paintTradeSummary("ad", { dir: +$("adDir").value
 function showAddError(msg) { const b = $("addError"); b.textContent = msg; b.hidden = false; b.scrollIntoView({ block: "nearest" }); }
 function openAddDialog() {
   $("adCoin").innerHTML = WATCHLIST.map((c) => `<option>${c}</option>`).join("");
-  for (const id of ["adEntry", "adStop", "adTarget", "adNote", "adShot"]) $(id).value = "";
+  for (const id of ["adEntry", "adStop", "adTarget", "adNote", "adShot", "adSetup", "adEmotions", "adMistakes"]) $(id).value = "";
   setText($("adShotName"), "No screenshot yet");
+  // D143: the setups' names, Found's and the Review's, offered for the Setup field
+  fetch("/api/lab/setups", { cache: "no-store" }).then((r) => r.json()).then((j) => { $("adSetupList").innerHTML = (j.setups || []).map((x) => `<option value="${esc(x.name)}"></option>`).join(""); }).catch(() => {});
   $("adTime").value = berlinInputValue(Date.now() - 30 * 60000);
   $("adDir").value = "1";
   $("addError").hidden = true; updateAddRR();
@@ -586,6 +594,7 @@ async function saveAdded(ev) {
       const data = await journalRequest("POST", {
         id, coin, tf: "5m", time, sess: NexusMarket.sessionOf(time) || "", dir, entry, stop, target, rewardR: Math.abs(target - entry) / Math.abs(entry - stop),
         source: "manual", status: "open", entryNote: $("adNote").value.trim(), entryScreenshot: file ? await fileToBase64(file) : null,
+        setup: $("adSetup").value.trim().slice(0, 120), emotions: words($("adEmotions").value), mistakes: words($("adMistakes").value), // D143: the ledger's fields
       });
       journalById[id] = data.entry;
       $("addDialog").close();

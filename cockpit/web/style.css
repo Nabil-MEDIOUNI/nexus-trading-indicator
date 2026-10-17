@@ -2006,9 +2006,59 @@ body.lab-resizing { cursor: col-resize; user-select: none; }
 .set-action.danger { border-color: rgba(179, 38, 30, 0.35); }
 .set-action label { display: block; margin-bottom: 6px; font-size: var(--text-sm); font-weight: 600; }
 .set-row { display: flex; flex-wrap: wrap; gap: 8px; }
-.set-row input { min-width: 160px; height: 36px; padding: 0 10px; border: 1px solid var(--field); border-radius: 6px; font: inherit; }
+.set-row input { min-width: 160px; height: 36px; padding: 0 10px; border: 1px solid var(--field); font: inherit; } /* the radius is the global input's (D129: one look, caught by the Trading page's twin test) */
 .set-note { min-height: 1.5em; margin: 12px 0 0; color: var(--ink2); font-size: var(--text-sm); }
 @media (max-width: 720px) { .set-wrap { grid-template-columns: minmax(0, 1fr); gap: 16px; } .set-nav { position: static; flex-direction: row; flex-wrap: wrap; } }
+
+/* The Research, Playbook and Plan pages (D143, 10.10): the Settings layout, wider, the files' markdown in the shared .md look.
+   Every control is a shared one (.btn, .pill, .set-table, .kz, the global textarea). */
+.rs-wrap { max-width: 1240px; grid-template-columns: 260px minmax(0, 1fr); }
+.rs-nav { max-height: calc(100vh - 32px); overflow: auto; }
+.rs-shelf { margin: 14px 0 4px; padding: 0 12px; font-size: var(--text-xs); font-weight: 600; text-transform: uppercase; letter-spacing: .04em; color: var(--ink3); }
+.rs-shelf:first-child { margin-top: 0; }
+.rs-body { max-width: 96ch; }
+.rs-body.md, .rs-body .md { max-width: none; }
+.md h1 { font-size: var(--text-xl); margin: 0 0 10px; }
+.md h2 { font-size: var(--text-lg); margin: 24px 0 8px; }
+.md h3 { font-size: var(--text-base); margin: 18px 0 6px; }
+.md ul, .md ol { margin: 0 0 10px; padding-left: 22px; display: grid; gap: 3px; }
+.md table { width: 100%; border-collapse: collapse; margin: 6px 0 14px; font-size: var(--text-sm); }
+.md th, .md td { padding: 5px 8px; border-bottom: 1px solid var(--line); text-align: left; vertical-align: top; }
+.md th { color: var(--ink2); font-weight: 600; background: var(--hover); }
+.md pre { margin: 0 0 12px; padding: 10px 12px; background: var(--hover); border-radius: 6px; overflow: auto; font-size: 12px; line-height: 1.45; }
+.md a { color: var(--accent); }
+.rs-foot { margin-top: 24px; font-family: var(--mono); font-size: var(--text-xs); }
+.rs-csv { font-size: 12px; overflow: auto; }
+.rs-ask { margin: 0 0 20px; padding: 14px 16px; border: 1px solid var(--line); border-radius: 12px; background: var(--surface); display: grid; gap: 8px; }
+.rs-ask label { font-weight: 600; font-size: var(--text-sm); }
+.rs-ask textarea { width: 100%; }
+.rs-ask .lab-btns { padding-bottom: 0; }
+/* Settings, Trading (D143, 10.10d): the checks in a grid, each label on one line with its box */
+.set-form h3 { margin-top: 22px; }
+.set-form .form-grid { margin-bottom: 8px; }
+.set-check { display: flex; gap: 8px; align-items: flex-start; font-size: var(--text-sm); line-height: 1.5; cursor: pointer; }
+.set-check input { margin: 4px 0 0; flex: none; width: 16px; height: 16px; accent-color: var(--accent); }
+.set-checks { display: grid; grid-template-columns: repeat(auto-fill, minmax(96px, 1fr)); gap: 4px 12px; margin: 8px 0 4px; }
+.set-checks-wide { grid-template-columns: minmax(0, 1fr); }
+.set-form .lab-btns { padding-top: 16px; }
+.plan-body { max-width: 1240px; margin: 0 auto; }
+.plan-body h2 { margin: 0 0 8px; font-size: var(--text-xl); }
+.plan-kz { margin-top: 16px; }
+.plan-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 16px; margin: 16px 0 8px; align-items: start; } /* each card as tall as its words: no empty room under a short one */
+.plan-card { border: 1px solid var(--line); border-radius: 12px; background: var(--surface); padding: 14px 16px; }
+.plan-card.warn { border-color: #7a4b00; }
+.plan-card h3 { margin: 0 0 8px; font-size: var(--text-base); }
+.plan-card .big { margin: 0 0 4px; font-size: var(--text-xl); font-weight: 600; font-variant-numeric: tabular-nums; }
+.plan-card .k { margin: 0 0 6px; line-height: 1.5; }
+.plan-card .lab-btns { padding: 6px 0 0; }
+.plan-live li { line-height: 1.5; }
+.plan-h { margin: 24px 0 4px; font-size: var(--text-lg); }
+.plan-table th[scope="row"] { text-align: left; }
+.plan-table td.up { color: var(--pos); font-weight: 600; }
+.plan-table td.down { color: var(--neg); font-weight: 600; }
+.plan-table td.num { font-family: var(--mono); font-variant-numeric: tabular-nums; white-space: nowrap; }
+.plan-table .none { color: var(--ink3); }
+#planSteps { max-width: 90ch; }
 
 /* The Chart's watchlist (D91): the right panel, as on TradingView. Named grid areas: the chart's block comes and goes (the
    Review borrows it), so the order of the elements never decides where each stands. */

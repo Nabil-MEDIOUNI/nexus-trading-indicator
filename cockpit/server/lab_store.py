@@ -384,6 +384,7 @@ EDITABLE = (
     "settledHidden",
     "orderAt",  # D130: when the trader set the order (None: the position's start)
     "filledAt",  # D118: when Claude filled the review from the talk; the page then shows only what is in it
+    "journalId",  # D143: the journal trade this review belongs to (one trade, two records linked)
 )
 
 

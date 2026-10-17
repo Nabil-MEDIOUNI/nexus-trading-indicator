@@ -65,11 +65,16 @@ test.describe("adding a trade", () => {
     await dlg.locator("#adTarget").fill("0.5");
     await expect(dlg.locator("#adSumRR")).toHaveText(/R$/);
     await dlg.locator("#adNote").fill("my own read");
+    await dlg.locator("#adSetup").fill("London Asia Sweep, 5m CHoCH 0.5"); // D143: the ledger's fields
+    await dlg.locator("#adEmotions").fill("calm, rushed");
+    await dlg.locator("#adMistakes").fill("none");
     await dlg.getByRole("button", { name: "Add trade" }).click();
     await expect(dlg).not.toBeVisible();
     await expect(page.locator("#openTable tbody tr[data-k]")).toHaveCount(1);
     const [e] = await journalEntries(app);
-    expect(e).toMatchObject({ coin: "ALGO", dir: 1, entry: 0.0968, stop: 0.05, target: 0.5, source: "manual", status: "open", entryNote: "my own read" });
+    expect(e).toMatchObject({ coin: "ALGO", dir: 1, entry: 0.0968, stop: 0.05, target: 0.5, source: "manual", status: "open", entryNote: "my own read", setup: "London Asia Sweep, 5m CHoCH 0.5", emotions: ["calm", "rushed"], mistakes: [] });
+    await page.locator("#openTable tbody tr[data-k]").first().click();
+    await expect(page.locator("#tradeMeta")).toContainText("Setup: London Asia Sweep, 5m CHoCH 0.5. Felt: calm, rushed.");
   });
 
   test("a stop on the wrong side is refused with a clear message and nothing is saved", async ({ app, page }) => {

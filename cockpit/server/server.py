@@ -27,6 +27,7 @@ Environment:
 import argparse
 import atexit
 import base64
+import datetime
 import json
 import logging
 import math
@@ -41,6 +42,7 @@ import sys
 import threading
 import time
 import urllib.parse
+import zoneinfo
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
 import candle_store
@@ -169,6 +171,268 @@ def save_drawings(coin, drawings):
         json.dump(drawings, f)
     lab_store.replace_file(tmp, path)
     return len(drawings)
+
+
+# ---- the research folder for the Research and Playbook pages (D143, 10.10): the markdown and small csv files under
+# cockpit/research and docs, read only, by a path inside them; a question the trader asks is appended to one file
+RESEARCH_ROOTS = {
+    "research": os.path.join(COCKPIT_DIR, "research"),
+    "docs": os.path.normpath(os.path.join(COCKPIT_DIR, "..", "docs")),
+}
+QUESTIONS_FILE = os.environ.get("NEXUS_QUESTIONS_FILE") or os.path.join(
+    COCKPIT_DIR, "research", "edge", "questions.md"
+)  # a test server writes its questions elsewhere
+
+
+def _research_path(rel):
+    """The file of a path like research/edge/summary.md or docs/trading-rules.md, inside its root, markdown or csv only."""
+    if not isinstance(rel, str) or ".." in rel.replace("\\", "/").split("/"):
+        raise HttpError(400, "bad_request", "A path inside the research folder.")
+    parts = rel.replace("\\", "/").split("/", 1)
+    root = RESEARCH_ROOTS.get(parts[0]) if len(parts) == 2 else None
+    if not root or not re.search(r"\.(md|csv)$", parts[1]):
+        raise HttpError(
+            400, "bad_request", "A markdown or csv file under research or docs."
+        )
+    full = os.path.normpath(os.path.join(root, parts[1]))
+    if not full.startswith(os.path.normpath(root)) or not os.path.isfile(full):
+        raise HttpError(404, "not_found", "No such file.")
+    return full
+
+
+def research_list():
+    out = []
+    for name, root in RESEARCH_ROOTS.items():
+        if not os.path.isdir(root):
+            continue
+        for dirpath, dirs, files in os.walk(root):
+            dirs[:] = sorted(
+                d for d in dirs if not d.startswith(".") and d != "node_modules"
+            )
+            for f in sorted(files):
+                if not re.search(r"\.(md|csv)$", f):
+                    continue
+                full = os.path.join(dirpath, f)
+                size = os.path.getsize(full)
+                if size > 2_000_000:
+                    continue
+                rel = name + "/" + os.path.relpath(full, root).replace("\\", "/")
+                out.append(
+                    {
+                        "path": rel,
+                        "size": size,
+                        "mtime": int(os.path.getmtime(full) * 1000),
+                    }
+                )
+    return out
+
+
+def research_file(rel, section=None):
+    if rel == "research/edge/questions.md":
+        # the questions live where this server writes them (a test server: elsewhere)
+        full = QUESTIONS_FILE
+        if not os.path.isfile(full):
+            raise HttpError(404, "not_found", "No question asked yet.")
+    else:
+        full = _research_path(rel)
+    with open(full, "r", encoding="utf-8", errors="replace") as f:
+        text = f.read()
+    if section:
+        # one section of a long file: from its heading to the next heading of the same depth
+        m = re.search(r"(?m)^(#{1,4})\s+" + re.escape(section) + r"(?![\w.]).*$", text)
+        if m:
+            depth = len(m.group(1))
+            rest = text[m.end() :]
+            n = re.search(r"(?m)^#{1," + str(depth) + r"}\s", rest)
+            text = text[m.start() : m.end()] + (rest[: n.start()] if n else rest)
+    return {"path": rel, "text": text}
+
+
+def research_question(body):
+    text = lab_claude.plain_text(
+        lab_store._text((body or {}).get("text") or "", 2000)
+    ).strip()
+    if len(text) < 8:
+        raise HttpError(400, "bad_request", "A question in a sentence or two.")
+    os.makedirs(os.path.dirname(QUESTIONS_FILE), exist_ok=True)
+    new = not os.path.exists(QUESTIONS_FILE)
+    with open(QUESTIONS_FILE, "a", encoding="utf-8") as f:
+        if new:
+            f.write(
+                "# Research questions\n\nAsked from the Research page. The next research session takes the first open one, "
+                "writes its rules before the run and answers it in a file of its own, then marks it answered here.\n\n"
+            )
+        f.write(
+            f"- [ ] {time.strftime('%Y-%m-%d %H:%M', time.localtime())} Berlin: {text}\n"
+        )
+    return research_file("research/edge/questions.md")
+
+
+# ---- the trader's settings (D143, 10.10d): one file, read by the pages (sounds, the coins watched, the setups active) and
+# shown in Settings. The account numbers are kept for the record: the pages speak R (D52).
+SETTINGS_FILE = os.path.join(JOURNAL_DIR, "settings.json")
+SETTINGS_DEFAULTS = {
+    "sounds": True,
+    "account": {"size": 5000, "passPct": 10, "floorPct": 6, "dayStopR": 1},
+    "riskPct": 1,
+    "coins": [],  # empty: every coin
+    "setups": [],  # empty: every validated setup
+}
+_settings_lock = threading.Lock()
+
+
+def load_settings():
+    got = read_json_file(SETTINGS_FILE, {})
+    out = json.loads(json.dumps(SETTINGS_DEFAULTS))
+    if isinstance(got, dict):
+        for k, v in got.items():
+            if k == "account" and isinstance(v, dict):
+                out["account"].update(
+                    {a: b for a, b in v.items() if a in out["account"]}
+                )
+            elif k in out and k != "account":
+                out[k] = v
+    return out
+
+
+def set_settings(body):
+    """The fields given change, the others stay. Each is checked: a wrong one is refused with its reason."""
+    if not isinstance(body, dict):
+        raise HttpError(400, "bad_request", "Settings are an object.")
+    with _settings_lock:
+        cur = load_settings()
+        if "sounds" in body:
+            cur["sounds"] = bool(body["sounds"])
+        if "riskPct" in body:
+            r = body["riskPct"]
+            if not _is_number(r) or not 0.1 <= float(r) <= 5:
+                raise HttpError(400, "bad_request", "Risk per trade: 0.1 to 5 percent.")
+            cur["riskPct"] = float(r)
+        if "account" in body:
+            a = body["account"] if isinstance(body["account"], dict) else {}
+            lim = {
+                "size": (100, 10000000),
+                "passPct": (1, 100),
+                "floorPct": (1, 100),
+                "dayStopR": (0.1, 10),
+            }
+            for k, (lo, hi) in lim.items():
+                if k in a:
+                    if not _is_number(a[k]) or not lo <= float(a[k]) <= hi:
+                        raise HttpError(
+                            400, "bad_request", f"Account {k}: {lo} to {hi}."
+                        )
+                    cur["account"][k] = float(a[k])
+        if "coins" in body:
+            coins = body["coins"] if isinstance(body["coins"], list) else None
+            if coins is None or any(c not in candle_store.PAIRS for c in coins):
+                raise HttpError(
+                    400, "bad_request", "Coins: a list of the Cockpit's coins."
+                )
+            cur["coins"] = sorted(set(coins))
+        if "setups" in body:
+            s = body["setups"] if isinstance(body["setups"], list) else None
+            if s is None or len(s) > 50 or any(not isinstance(x, str) for x in s):
+                raise HttpError(400, "bad_request", "Setups: a list of names.")
+            cur["setups"] = sorted(
+                {lab_claude.plain_text(lab_store._text(x, 120)).strip() for x in s}
+                - {""}
+            )
+        os.makedirs(os.path.dirname(SETTINGS_FILE), exist_ok=True)
+        tmp = SETTINGS_FILE + ".tmp"
+        with open(tmp, "w", encoding="utf-8") as f:
+            json.dump(cur, f, indent=1)
+        lab_store.replace_file(tmp, SETTINGS_FILE)
+    return cur
+
+
+# ---- the setups' numbers (D143, 10.10d): every setup name in Found and in the Review, with its record. The Playbook, the
+# Review's Similar trades and Analytics (the backtest beside the live trades) read the same numbers.
+def _record(rs):
+    done = [r for r in rs if isinstance(r, (int, float))]
+    n = len(done)
+    return {
+        "n": n,
+        "won": sum(1 for r in done if r > 0),
+        "avgR": round(sum(done) / n, 2) if n else None,
+        "totalR": round(sum(done), 2) if n else 0,
+    }
+
+
+def _stem(name):
+    return re.sub(r",\s*target.*$", "", (name or "").strip().lower())
+
+
+def setup_records():
+    found, mine = {}, {}
+    for f in lab_store.findings(LAB_DIR):
+        name = (f.get("setup") or "").replace(" (forming)", "")
+        if not name:
+            continue
+        r = (f.get("result") or {}).get("R")
+        found.setdefault(name, []).append(r if isinstance(r, (int, float)) else None)
+    for t in lab_store.load(LAB_DIR):
+        if t.get("deletedAt") or t.get("source") != "mine" or not t.get("name"):
+            continue
+        r = (t.get("result") or {}).get("R")
+        mine.setdefault(t["name"], []).append(
+            r if isinstance(r, (int, float)) else None
+        )
+    names = sorted(set(found) | set(mine), key=lambda k: -len(found.get(k, [])))
+    return [
+        {
+            "name": k,
+            "found": dict(
+                _record(found.get(k, [])),
+                open=sum(1 for r in found.get(k, []) if r is None),
+            ),
+            "mine": _record(mine.get(k, [])),
+        }
+        for k in names
+    ]
+
+
+def similar_trades(trade_id):
+    """The trades that carry the same name as this one: the trader's own (each listed) and Found's record under the name,
+    exact or by its stem (the name before ", target")."""
+    trades = lab_store.load(LAB_DIR)
+    t = next((x for x in trades if x.get("id") == trade_id), None)
+    if t is None:
+        raise HttpError(404, "not_found", "No such trade.")
+    name = (t.get("name") or "").strip()
+    if not name:
+        return {"name": "", "mine": [], "found": None}
+    mine = [
+        {
+            "id": x["id"],
+            "coin": x.get("coin"),
+            "side": x.get("side"),
+            "entryTime": x.get("entryTime"),
+            "R": (x.get("result") or {}).get("R"),
+            "grade": x.get("grade"),
+            "submitted": bool(x.get("submitted")),
+        }
+        for x in trades
+        if x.get("source") == "mine"
+        and not x.get("deletedAt")
+        and x.get("id") != trade_id
+        and (x.get("name") or "").strip().lower() == name.lower()
+    ]
+    mine.sort(key=lambda x: -(x.get("entryTime") or 0))
+    recs = setup_records()
+    hit = next(
+        (r for r in recs if r["name"].lower() == name.lower() and r["found"]["n"]),
+        None,
+    ) or next(
+        (r for r in recs if _stem(r["name"]) == _stem(name) and r["found"]["n"]), None
+    )
+    return {
+        "name": name,
+        "mine": mine,
+        "found": dict(hit["found"], name=hit["name"])
+        if hit and hit["found"]["n"]
+        else None,
+    }
 
 
 # ---- price alerts (D143, Part 2 of the edge program): one file, every coin, set by the trader on the chart or in the list
@@ -493,6 +757,8 @@ def report_trades():
                     "R": r["R"],
                     "name": t.get("name") or "",
                     "grade": t.get("grade"),
+                    "sess": sess_of(t.get("entryTime")),
+                    "journalId": t.get("journalId"),
                 }
             )
     for e in load_journal():
@@ -507,11 +773,34 @@ def report_trades():
                     "entryTime": e.get("time"),
                     "exitAt": e.get("resolvedTime") or e.get("time"),
                     "R": e["rMultiple"],
-                    "name": e.get("pattern") or "",
+                    "name": e.get("setup") or e.get("pattern") or "",
                     "grade": e.get("grade"),
+                    "sess": e.get("sess") or sess_of(e.get("time")),
+                    "mistakes": e.get("mistakes") or [],
+                    "emotions": e.get("emotions") or [],
+                    "reviewId": e.get("reviewId"),
                 }
             )
     return {"trades": out}
+
+
+_NY = zoneinfo.ZoneInfo("America/New_York")
+_SESS = (  # the Nexus sessions on the New York clock (engine/market.js sessionOf), minutes of the day
+    ("Asia", 20 * 60, 24 * 60),
+    ("London", 2 * 60, 5 * 60),
+    ("NYAM", 9 * 60 + 30, 11 * 60),
+    ("NYLunch", 11 * 60, 13 * 60 + 30),
+    ("NYPM", 13 * 60 + 30, 16 * 60),
+)
+
+
+def sess_of(ms):
+    """The session of a moment (the Nexus sessions, New York clock), for the Analytics' killzone table. None between them."""
+    if not isinstance(ms, (int, float)):
+        return None
+    d = datetime.datetime.fromtimestamp(ms / 1000, tz=_NY)
+    m = d.hour * 60 + d.minute
+    return next((n for n, a, b in _SESS if a <= m < b), None)
 
 
 def save_journal(entries):
@@ -1976,6 +2265,27 @@ class AppHandler(BaseHTTPRequestHandler):
             self.serve_map(parsed)
         elif parsed.path == "/api/alerts":
             self._json(200, {"alerts": load_alerts()})
+        elif parsed.path == "/api/settings":
+            self._json(200, {"settings": load_settings()})
+        elif (
+            parsed.path == "/api/lab/setups"
+        ):  # D143: every setup's record, Found and the trader's
+            self._json(200, {"setups": lab_call(lambda _d: setup_records())})
+        elif parsed.path == "/api/lab/similar":
+            q = urllib.parse.parse_qs(parsed.query)
+            self._json(
+                200, lab_call(lambda _d: similar_trades((q.get("id") or [""])[0]))
+            )
+        elif parsed.path == "/api/research/list":
+            self._json(200, {"files": research_list()})
+        elif parsed.path == "/api/research/file":
+            q = urllib.parse.parse_qs(parsed.query)
+            self._json(
+                200,
+                research_file(
+                    (q.get("path") or [""])[0], (q.get("section") or [None])[0]
+                ),
+            )
         elif parsed.path == "/api/drawings":
             coin = (urllib.parse.parse_qs(parsed.query).get("coin") or [""])[0]
             self._json(200, {"coin": coin, "drawings": load_drawings(coin)})
@@ -2109,6 +2419,10 @@ class AppHandler(BaseHTTPRequestHandler):
                 self._json(500, {"error": f"could not save: {e}"})
         elif parsed.path == "/api/alerts":
             self._json(200, {"alert": set_alert(self.read_json_body())})
+        elif parsed.path == "/api/settings":
+            self._json(200, {"settings": set_settings(self.read_json_body())})
+        elif parsed.path == "/api/research/question":
+            self._json(200, research_question(self.read_json_body()))
         elif parsed.path == "/api/alerts/fired":
             self._json(200, {"alert": alert_fired(self.read_json_body())})
         elif parsed.path == "/api/alerts/delete":
@@ -2587,6 +2901,10 @@ class AppHandler(BaseHTTPRequestHandler):
             "origin",
             "taken",
             "context",
+            "setup",  # D143: the ledger's trade knows its setup, its review, how the trader felt and what went wrong
+            "emotions",
+            "mistakes",
+            "reviewId",
         ]:
             if field in data:
                 entry[field] = data[field]

@@ -1,7 +1,7 @@
 // The Lab (web/lab-view.js, docs/cockpit.md D45): every trade the trader reviews, with its own address, the chart borrowed from the
 // Chart tab and replayed from the entry, the review as a conversation with Claude, grades, quick answers, the trader's own trades
 // drawn on the chart, deleting only after a yes and the bin.
-const { test, expect, ASOF } = require("./fixtures");
+const { test, expect, ASOF, journalEntries } = require("./fixtures");
 const spacingAudit = require("./spacing-audit"); // D106: the Review's spacing, as the eye sees it
 const fs = require("fs");
 const path = require("path");
@@ -25,6 +25,34 @@ const finished = async (page, id) => { await page.goto("/review?asof=" + ASOF); 
 const openLab = async (page, rest = "") => { await page.goto(`/review${rest}?asof=${ASOF}`); await ready(page); };
 
 test.use({ serverEnv: { NEXUS_CLAUDE_CMD: path.join(__dirname, "fake-claude.py") } });
+
+// D143, 10.10d: one trade, two records linked: a review logs the ledger's trade, and Similar trades shows the setup's record
+test.describe("the review and the journal", () => {
+  test("Similar trades under the position, and Log in the Journal makes the journal trade linked to the review", async ({ page, app }) => {
+    const mk = (t, name) => page.evaluate(async ([t, name]) => {
+      const r = await fetch("/api/lab/trades", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ coin: "ALGO", tf: "5m", side: 1, entryTime: t, entry: 0.0968, stop: 0.0955, target: 0.099 }) }).then((x) => x.json());
+      await fetch("/api/lab/trades/update", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ id: r.trade.id, changes: { name } }) });
+      return r.trade.id;
+    }, [t, name]);
+    await page.goto(`/journal?asof=${ASOF}`); // any page: the trades are made through the API
+    const other = await mk(AT - 3 * 3600000, "London Asia Sweep, 5m CHoCH 0.5");
+    const id = await mk(AT, "London Asia Sweep, 5m CHoCH 0.5");
+    await openLab(page, "/" + encodeURIComponent(id));
+    const sim = page.locator(".lab-similar");
+    await expect(sim).toContainText("Your other trades of this setup: 1");
+    await expect(sim.locator(`a[href="/review/${encodeURIComponent(other)}"]`)).toHaveCount(1);
+    await expect(sim).toContainText("Not in Found under this name");
+    await page.locator("#labToJournal").click();
+    await expect(page.locator(".lab-journal-row a.btn", { hasText: "In the Journal" })).toBeVisible();
+    const entries = await journalEntries(app);
+    expect(entries).toHaveLength(1);
+    expect(entries[0]).toMatchObject({ coin: "ALGO", dir: 1, entry: 0.0968, stop: 0.0955, target: 0.099, reviewId: id, setup: "London Asia Sweep, 5m CHoCH 0.5", status: "open" });
+    expect((await trades(page)).find((t) => t.id === id).journalId).toBe(entries[0].id);
+    // the journal's drawer links back to the review
+    await page.goto(`/journal?asof=${ASOF}#trade=${encodeURIComponent(entries[0].id)}`);
+    await expect(page.locator("#tradeMeta a", { hasText: "Open its review" })).toHaveAttribute("href", "/review/" + encodeURIComponent(id));
+  });
+});
 
 test.describe("the Lab", () => {
   test("its own addresses: /review opens the newest trade at its entry, each trade has its address, Back and Forward walk them", async ({ page, app }) => {

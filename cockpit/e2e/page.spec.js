@@ -48,7 +48,7 @@ test.describe("the main tabs", () => {
       await expect(page.getByRole("tab", { name: tab, exact: true })).toHaveAttribute("aria-selected", "true");
       await expect(page.locator(panel)).toBeVisible();
     }
-    await expect(page.locator("#researchTab .soon-tag")).toHaveText("Coming soon");
+    await expect(page.locator("#researchTab .rs-nav")).toBeVisible(); // D143: the page holds the research, no longer a promise
     for (const [old, now] of [["/today", /\/plan/], ["/setups", /\/playbook$/], ["/reports", /\/analytics/]]) { await page.goto(old); await expect(page).toHaveURL(now); } // the names of D91 (D93)
     await page.goto("/#tab=chart");
     await expect(page).toHaveURL(/\/chart(\?[^#]*)?$/);
@@ -68,7 +68,9 @@ test.describe("the main tabs", () => {
   test("Settings: what is kept and where, export, clear the browser, delete only on the typed word; privacy, terms, credits", async ({ page }) => {
     // D91: the trader's data and the honest pages; the chart library's attribution (its logo is hidden on the chart)
     await page.goto("/settings?asof=1789806660000");
-    await expect(page.locator(".set-nav a")).toHaveText(["Your data", "Privacy", "Terms", "About and credits"]);
+    await expect(page.locator(".set-nav a")).toHaveText(["Trading", "Your data", "Privacy", "Terms", "About and credits"]); // D143: Trading first
+    await expect(page.locator('.set-nav a[aria-current="page"]')).toHaveText("Trading");
+    await page.locator('.set-nav a[data-part="data"]').click();
     await expect(page.locator('.set-nav a[aria-current="page"]')).toHaveText("Your data");
     await expect(page.locator(".set-table tbody tr")).toHaveCount(6);
     await expect(page.getByRole("link", { name: "Export everything" })).toHaveAttribute("href", "/api/data/export");
@@ -299,5 +301,103 @@ test.describe("the shell: the killzone now, nothing cut (D93)", () => {
     expect(q.x + q.width).toBeLessThanOrEqual(vw - 7);
     await page.mouse.move(5, 400);
     await expect(page.locator("#tipLayer")).toBeHidden();
+  });
+});
+
+// D143, 10.10: the Research, Playbook and Plan pages, read from the research folder, the rules and the live data
+test.describe("the research pages", () => {
+  // the question goes to a file of the test's own, never the repo's research/edge/questions.md
+  const QFILE = require("path").join(require("os").tmpdir(), `nexus-questions-${process.pid}-${Date.now()}.md`);
+  test.use({ serverEnv: { NEXUS_QUESTIONS_FILE: QFILE } });
+  test("Research shows the edge program's summary first, any file of the shelves on a click, one section of the design document, and takes a question", async ({ page, app }) => {
+    await page.goto("/research?asof=1789806660000");
+    const doc = page.locator("#rsDoc");
+    await expect(doc.locator("h1").first()).toContainText(/edge program/i);
+    await expect(page.locator(".rs-nav a[aria-current=page]")).toHaveText("Summary, Part 1");
+    await page.locator(".rs-nav a", { hasText: "Concept findings (0.5)" }).click();
+    await expect(page).toHaveURL(/f=docs%2Fcockpit.md%230.5/);
+    await expect(doc.locator("h3").first()).toContainText("0.5 Concept findings");
+    await expect(doc).not.toContainText("0.6 The concept research program");
+    await page.locator(".rs-nav a", { hasText: "Research questions" }).click();
+    await page.locator("#rsQ").fill("Does the London reversal at the Asia level hold on the 15m?");
+    await page.getByRole("button", { name: "Ask" }).click();
+    await expect(doc).toContainText("Does the London reversal at the Asia level hold on the 15m?");
+    expect(require("fs").readFileSync(QFILE, "utf8")).toContain("- [ ] ");
+    expect(require("fs").existsSync(require("path").join(__dirname, "..", "research", "edge", "questions.md"))).toBe(false); // the repo's file untouched
+    require("fs").unlinkSync(QFILE);
+    // the controls are the shared ones (D129): the Ask button is a .btn like the page's others
+    const [a, b] = await Promise.all([page.locator("#rsAsk .btn").evaluate((e) => { const s = getComputedStyle(e); return [s.height, s.fontSize, s.borderRadius]; }), page.locator("#settingsBtn").evaluate((e) => getComputedStyle(e).fontSize)]);
+    expect(a[1]).toBe(b);
+  });
+
+  test("Playbook lists the validated setups by where they held, opens one with its rules, and its link opens Found filtered by the setup", async ({ page }) => {
+    await page.goto("/playbook?asof=1789806660000");
+    const nav = page.locator("#setupsTab .rs-nav");
+    await expect(nav.locator(".rs-shelf").first()).toContainText("edge program");
+    await expect(nav.locator("a")).toHaveCount(await nav.locator("a").count()); // at least the four of the program and the nine of the second round
+    expect(await nav.locator("a").count()).toBeGreaterThanOrEqual(13);
+    await nav.locator("a", { hasText: "Judas swing over the London high, sell, target 1.5R" }).click();
+    await expect(page.locator("#setupsTab .rs-body h2").first()).toContainText("Judas swing over the London high");
+    await expect(page.locator("#setupsTab .rs-body .md")).toContainText(/rule/i);
+    await page.locator("#setupsTab .rs-body a.btn", { hasText: "Every trade of this setup in Found" }).click();
+    await expect(page).toHaveURL(/\/review\?setup=/);
+    await expect(page.locator('#labTab [data-source="found"]')).toHaveAttribute("aria-pressed", "true");
+    await expect(page.locator('#labFoundRow [data-found=""]')).toHaveAttribute("aria-pressed", "true"); // All
+    await expect(page.locator("#labResult")).toHaveValue("");
+    await page.getByRole("tab", { name: "Chart" }).click();
+    await expect(page).toHaveURL(/\/chart(\?asof=[^&#]*)?(#.*)?$/); // the Review's query stays with the Review
+  });
+
+  test("Plan shows the day's killzones in Berlin time, the day's R, the setups now, every coin's bias on the three timeframes and the Step by step rules", async ({ page, app }) => {
+    await seedTrade(app);
+    await page.goto("/plan?asof=1789806660000");
+    await expect(page.locator("#planBody h2")).toHaveText("Plan");
+    await expect(page.locator("#planBody .kz")).toHaveCount(3);
+    await expect(page.locator("#planBody .kz").first()).toContainText("Berlin");
+    await expect(page.locator('#planBody [aria-label="Your day"] .big')).toBeVisible();
+    await expect(page.locator('#planBody [aria-label="Setups now"]')).toBeVisible();
+    await expect(page.locator("#planMarket tbody tr")).toHaveCount(15);
+    await expect(page.locator('#planMarket tr[data-coin="ALGO"] td').first()).toHaveText(/Up|Down|Flat/, { timeout: 20000 });
+    await expect(page.locator("#planSteps")).toContainText("Follow the steps in order");
+    await expect(page.locator("#planSteps ol li")).toHaveCount(9);
+    expect(await hasHorizontalOverflow(page)).toBe(false);
+    await expectNoViolations(page, "plan");
+  });
+
+  test("Settings, Trading: sounds, the account, risk, the coins watched and the setups active save and come back, in the shared look (D129)", async ({ page }) => {
+    await page.goto("/settings/trading?asof=1789806660000");
+    await expect(page.locator("#setTrading")).toBeVisible();
+    await expect(page.locator("#stSounds")).toBeChecked();
+    await page.locator("#stSounds").uncheck();
+    await page.locator("#stRisk").fill("0.5");
+    await page.locator('#stCoins input[value="BTC"]').check();
+    await page.locator('#stCoins input[value="SOL"]').check();
+    await page.locator("#stSave").click();
+    await expect(page.locator("#stNote")).toHaveText("Saved.");
+    const mine = await page.locator("#stRisk").evaluate((e) => { const s = getComputedStyle(e); return [s.height, s.fontSize, s.borderRadius, s.borderTopColor]; });
+    await page.reload();
+    await expect(page.locator("#stSounds")).not.toBeChecked();
+    await expect(page.locator("#stRisk")).toHaveValue("0.5");
+    await expect(page.locator('#stCoins input:checked')).toHaveCount(2);
+    expect(await page.evaluate(() => NexusAlerts.settings.coins)).toEqual(["BTC", "SOL"]);
+    // the refusal reads in plain words and nothing changes
+    await page.locator("#stRisk").fill("9");
+    await page.locator("#stSave").click();
+    await expect(page.locator("#stNote")).toContainText("Not saved");
+    // the same input as the Your data page's (D129)
+    await page.locator('.set-nav a[data-part="data"]').click();
+    const twin = await page.locator("#setDeleteWord").evaluate((e) => { const s = getComputedStyle(e); return [s.height, s.fontSize, s.borderRadius, s.borderTopColor]; });
+    expect(mine).toEqual(twin);
+  });
+
+  test("Analytics: each setup beside its backtest, the killzones, coins, timeframes, weekdays and after a loss, on the Journal's trades", async ({ page, app }) => {
+    await seedTrade(app, { id: "TRADE|ALGO|a", time: 1789806660000 - 26 * 3600000, sess: "London", setup: "London Asia Sweep, 5m CHoCH 0.5", mistakes: ["chased"] });
+    await seedTrade(app, { id: "TRADE|ALGO|b", time: 1789806660000 - 5 * 3600000, sess: "NYAM" });
+    await page.goto("/analytics?asof=1789806660000");
+    await page.locator('.rp-src [data-src="journal"]').click();
+    for (const h of ["By setup, beside its backtest", "By killzone", "By coin", "By timeframe", "By weekday", "After a loss", "What each mistake cost"]) await expect(page.locator("#reportsBody h3", { hasText: h })).toBeVisible();
+    await expect(page.locator("#reportsBody .rp-card", { hasText: "By killzone" }).locator("tbody tr")).toHaveCount(2);
+    await expect(page.locator("#reportsBody .rp-card", { hasText: "What each mistake cost" }).locator("tbody tr th")).toContainText(["chased"]);
+    await expect(page.locator("#reportsBody .rp-card", { hasText: "By coin" }).locator("tbody tr th").first()).toContainText("ALGO");
   });
 });

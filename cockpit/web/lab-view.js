@@ -125,7 +125,25 @@ const LabView = (function () {
     const fill = (id, vals, any) => { const k = $(id).value; $(id).innerHTML = `<option value="">${any}</option>` + vals.map((v) => `<option value="${esc(v)}">${esc(v)}</option>`).join(""); if (vals.includes(k)) $(id).value = k; };
     fill("labYear", [...new Set(found.map((f) => yearOf(f.orderAt)))].sort().reverse(), "Any year");
     fill("labCoin", [...new Set(found.map((f) => f.coin))].sort(), "Any coin");
+    if (pendingSetup) { applySetup(); return; }
     if (isFound()) { paintList(); paintDetail(); }
+  }
+  // D143: the Playbook's "Every trade of this setup in Found" opens /review?setup=<name>: Found, every state, any result, the
+  // setup picked (its exact name, else the name before ", target", else the search box holds the words)
+  let pendingSetup = null, appliedSetup = null;
+  function applySetup() {
+    const s = pendingSetup; if (!s || !found) return;
+    const opts = [...$("labSetup").options].map((o) => o.value).filter(Boolean), low = s.toLowerCase(), stem = low.replace(/,\s*target.*$/, "");
+    const hit = opts.find((v) => v.toLowerCase() === low) || opts.find((v) => v.toLowerCase().startsWith(stem)) || opts.find((v) => v.toLowerCase().includes(stem));
+    if (hit) { $("labSetup").value = hit; $("labSearch").value = ""; } else $("labSearch").value = s;
+    pendingSetup = null; paintList(); paintDetail();
+  }
+  function fromQuery() {
+    const s = new URLSearchParams(location.search).get("setup");
+    if (!s || s === appliedSetup) return;
+    appliedSetup = s; pendingSetup = s; curFound = null;
+    filter.source = "found"; filter.found = ""; $("labResult").value = ""; // every state (the All button), any result
+    if (!found) loadFound(); else applySetup();
   }
   // the Berlin year and day of a time (the trader's clock)
   const yearFmt = new Intl.DateTimeFormat("en-GB", { timeZone: "Europe/Berlin", year: "numeric" }), dayFmt = new Intl.DateTimeFormat("en-GB", { timeZone: "Europe/Berlin", weekday: "short" });
@@ -806,6 +824,22 @@ const LabView = (function () {
   // The trade's page reads as its story, top to bottom (2026-10-05: "we answer why A/A+ and give a name before even doing the
   // review with claude makes no sense"): the trade and its result, what happened, the talk with Claude, and the verdict
   // last: quick answers, the grade, the name and the why.
+  // D143, 10.10d: the trades that carry this trade's name, the trader's own and Found's record (`/api/lab/similar`), under the
+  // position. Read once per trade and name, again when the name changes.
+  const similar = {}; // trade id -> { name, data }
+  async function paintSimilar(t) {
+    const box = $("labSimilar"); if (!box) return;
+    let s = similar[t.id];
+    if (!s || s.name !== t.name) {
+      try { s = similar[t.id] = { name: t.name, data: await api("GET", `/api/lab/similar?id=${encodeURIComponent(t.id)}`) }; } catch (e) { return; }
+      if (cur !== t.id || !$("labSimilar")) return;
+    }
+    const d = s.data, mine = d.mine || [], done = mine.filter((x) => Number.isFinite(x.R)), won = done.filter((x) => x.R > 0).length, f = d.found;
+    const avg = done.length ? done.reduce((a, x) => a + x.R, 0) / done.length : null;
+    const yours = mine.length ? `Your other trades of this setup: ${mine.length}${done.length ? `, ${won} of ${done.length} won, ${rText(avg)} a trade` : ""}.` : "No other trade of yours carries this name yet.";
+    const inFound = f ? ` In Found: ${f.n} trades, ${Math.round((f.won / f.n) * 100)} percent won, ${rText(f.avgR)} a trade${f.name !== d.name ? ` (${esc(f.name)})` : ""}.` : " Not in Found under this name.";
+    $("labSimilar").innerHTML = `<section class="lab-sec lab-similar" aria-label="Similar trades"><h4 class="lab-sec-h">Similar trades</h4><p class="k">${esc(yours)}${inFound}</p>${mine.length ? `<ul class="lab-sim">${mine.slice(0, 8).map((x) => `<li><a class="lab-link" href="/review/${encodeURIComponent(x.id)}">${esc(x.coin)} ${x.side === 1 ? "buy" : "sell"}, ${esc(berlin.format(new Date(x.entryTime)))}</a>${Number.isFinite(x.R) ? ` <span class="res ${x.R > 0 ? "win" : "loss"}">${rText(x.R)}</span>` : ""}${x.grade ? ` <span class="k">${esc(x.grade)}</span>` : ""}</li>`).join("")}</ul>` : ""}<p class="k"><a class="lab-link" href="/review?setup=${encodeURIComponent(d.name)}">Every trade of this setup in Found</a>, <a class="lab-link" href="/playbook">the Playbook</a></p></section>`;
+  }
   function paintDetail() {
     const el = $("labDetail"), t = current();
     const had = document.activeElement && el.contains(document.activeElement) ? document.activeElement.id : ""; // a repaint never takes the focus away (D100)
@@ -841,6 +875,7 @@ const LabView = (function () {
         ${gradeSay(t)}
         ${formHtml(t)}`;
     const waiting = !t.deletedAt && !isReady(t);
+    if (t.source === "mine" && t.name && !t.deletedAt) setTimeout(() => paintSimilar(t), 0); // after the markup below stands
     el.innerHTML = `
       <header class="lab-top">
         <div class="lab-id"><h3><span class="coin">${esc(t.coin)}</span><span class="side ${t.side === 1 ? "buy" : "sell"}">${t.side === 1 ? "Buy" : "Sell"}</span><span class="tf">${esc(t.tf)}</span></h3>
@@ -852,6 +887,8 @@ const LabView = (function () {
       ${t.deletedAt || waiting ? "" : `<nav class="lab-path${filling[t.id] ? " lab-held" : ""}" id="labPath" aria-label="The review, part by part"${filling[t.id] ? " inert" : ""}>${pathHtml(t)}</nav>`}
       ${story}
       ${t.positionOff ? `<div class="lab-nopos"><p>This trade has no position. Draw one on the chart: it becomes the trade's position. Your review stays as it is.</p><div class="lab-btns"><button type="button" class="btn" data-tool="long">Draw a long</button><button type="button" class="btn" data-tool="short">Draw a short</button></div></div>` : `<div class="lab-nums">${numsHtml(t)}</div>`}
+      ${t.source === "mine" && !t.deletedAt && !t.positionOff ? `<p class="lab-btns lab-journal-row">${t.journalId ? `<a class="btn sm" href="/journal#trade=${encodeURIComponent(t.journalId)}">In the Journal</a><span class="k">This review belongs to a journal trade.</span>` : '<button type="button" class="btn sm" id="labToJournal">Log in the Journal</button><span class="k">Makes the ledger\'s trade from this position, linked to this review.</span>'}</p>` : ""}
+      <div id="labSimilar"></div>
       ${t.deletedAt || waiting ? "" : fillBarHtml(t)}
       <div id="labRest"${wait ? ' class="lab-pending"' : ""}>
       ${waiting ? (t.positionOff ? "" : (t.positionLog || []).length ? goAgainHtml() : goHtml()) : t.positionOff ? "" : outcomeHtml(t)}
@@ -1341,6 +1378,18 @@ const LabView = (function () {
       return;
     }
     if (b.id === "labRestore") { try { const d = await api("POST", "/api/lab/trades/restore", { id: t.id }); replace(d.trade); paintList(); paintDetail(); hint("Restored."); } catch (err) { hint(err.message); } return; }
+    if (b.id === "labToJournal") { // D143: one trade, two records linked: the ledger's trade from this position, this review on it
+      b.disabled = true;
+      try {
+        const id = "trade-" + Date.now();
+        const body = { id, coin: t.coin, tf: t.tf, time: t.entryTime, sess: (typeof NexusMarket !== "undefined" && NexusMarket.sessionOf(t.entryTime)) || "", dir: t.side, entry: t.entry, stop: t.stop, target: t.target, rewardR: rewardOf(t), source: "manual", status: "open", setup: t.name || "", reviewId: t.id, entryNote: "" };
+        const r = await fetch("/api/journal", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
+        const j = await r.json(); if (!r.ok) throw new Error(j.error || r.statusText);
+        const d = await api("POST", "/api/lab/trades/update", { id: t.id, changes: { journalId: j.entry.id } });
+        replace(d.trade); paintDetail(); hint("Logged in the Journal.");
+      } catch (err) { b.disabled = false; hint("Not logged: " + err.message); }
+      return;
+    }
     if (b.id === "labDelete") return askDelete();
     if (b.dataset.grade) return change({ grade: t.grade === b.dataset.grade ? null : b.dataset.grade }); // the chosen grade clicked again clears it
     if (b.dataset.tag) { const q = b.dataset.tag, has = (t.tags || []).includes(q); return change({ tags: has ? t.tags.filter((x) => x !== q) : (t.tags || []).concat([q]) }); }
@@ -1592,6 +1641,7 @@ const LabView = (function () {
     else if (!cur && !draft && !picking) { const first = filtered(false)[0]; if (first) select(first.id, "replace"); else paintDetail(); }
   }
   function show() {
+    fromQuery();
     if (active) return;
     active = true;
     document.documentElement.classList.add("lab-on");

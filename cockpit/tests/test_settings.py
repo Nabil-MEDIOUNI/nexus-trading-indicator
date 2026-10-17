@@ -1,0 +1,204 @@
+"""The trader's settings (D143, 10.10d): sounds, the account numbers, risk per trade, the coins watched and the setups active,
+one file `data/settings.json`, every field checked. The setups' records (`/api/lab/setups`) and a trade's similar trades
+(`/api/lab/similar`), the same numbers for the Playbook, the Review and Analytics. The journal's new fields (setup, emotions,
+mistakes, reviewId) kept and given back by the reports. Run with: npm run test:server"""
+
+import os
+import unittest
+
+import test_server as base  # the shared server setup (never the real cockpit/data)
+
+server = base.server
+lab_store = server.lab_store
+
+
+class Settings(base.ServerCase):
+    def setUp(self):
+        super().setUp()
+        for name in ("settings.json",):
+            p = os.path.join(server.JOURNAL_DIR, name)
+            if os.path.exists(p):
+                os.remove(p)
+
+    def test_defaults_then_changes_then_refusals(self):
+        status, got = self.api.call("GET", "/api/settings")
+        self.assertEqual(status, 200)
+        s = got["settings"]
+        self.assertEqual(
+            (s["sounds"], s["riskPct"], s["coins"], s["setups"], s["account"]["size"]),
+            (True, 1, [], [], 5000),
+        )
+        status, got = self.api.call(
+            "POST",
+            "/api/settings",
+            {
+                "sounds": False,
+                "riskPct": 0.5,
+                "coins": ["SOL", "BTC"],
+                "setups": ["NY AM: Judas swing over the London high, sell"],
+                "account": {"size": 10000, "dayStopR": 2},
+            },
+        )
+        self.assertEqual(status, 200, got)
+        s = got["settings"]
+        self.assertEqual(
+            (s["sounds"], s["riskPct"], s["coins"]), (False, 0.5, ["BTC", "SOL"])
+        )
+        self.assertEqual(s["account"]["size"], 10000)
+        self.assertEqual(s["account"]["dayStopR"], 2)
+        self.assertEqual(s["account"]["passPct"], 10)  # untouched
+        # kept on disk, read back
+        self.assertEqual(
+            self.api.call("GET", "/api/settings")[1]["settings"]["coins"],
+            ["BTC", "SOL"],
+        )
+        # a field alone changes only itself
+        status, got = self.api.call("POST", "/api/settings", {"sounds": True})
+        self.assertEqual(
+            (status, got["settings"]["sounds"], got["settings"]["riskPct"]),
+            (200, True, 0.5),
+        )
+        for bad in (
+            {"riskPct": 9},
+            {"coins": ["NOPE"]},
+            {"coins": "BTC"},
+            {"account": {"size": 1}},
+            {"setups": [1, 2]},
+        ):
+            status, got = self.api.call("POST", "/api/settings", bad)
+            self.assertEqual(status, 400, bad)
+        self.assertEqual(
+            self.api.call("GET", "/api/settings")[1]["settings"]["riskPct"], 0.5
+        )
+
+
+class SetupRecords(base.ServerCase):
+    def _trade(self, name, R=None, coin="SOL", t=1758700000000):
+        status, got = self.api.call(
+            "POST",
+            "/api/lab/trades",
+            {
+                "coin": coin,
+                "tf": "5m",
+                "side": 1,
+                "entryTime": t,
+                "entry": 100,
+                "stop": 99,
+                "target": 101.5,
+            },
+        )
+        self.assertEqual(status, 200, got)
+        tid = got["trade"]["id"]
+        lab_store.update(server.LAB_DIR, tid, {"name": name})
+        if R is not None:
+            lab_store.set_result(
+                server.LAB_DIR,
+                tid,
+                True,
+                {"exit": "target" if R > 0 else "stop", "R": R, "at": t + 3600000},
+            )
+        return tid
+
+    def test_records_and_similar(self):
+        lab_store.import_findings(
+            server.LAB_DIR,
+            [
+                {
+                    "id": f"x|{k}",
+                    "coin": "SOL",
+                    "tf": "5m",
+                    "side": 1,
+                    "kz": "NYAM",
+                    "setup": "NY AM: Judas swing over the London high, sell, target 1.5R",
+                    "orderAt": 1758700000000 + k,
+                    "entry": 100,
+                    "stop": 99,
+                    "target": 101.5,
+                    "result": {"exit": "target", "R": 1.5}
+                    if k % 2
+                    else {"exit": "stop", "R": -1},
+                }
+                for k in range(4)
+            ],
+            "edge",
+        )
+        a = self._trade("NY AM: Judas swing over the London high, sell", 1.5)
+        b = self._trade(
+            "NY AM: Judas swing over the London high, sell", -1, t=1758800000000
+        )
+        self._trade("Something else", None, t=1758900000000)
+        status, got = self.api.call("GET", "/api/lab/setups")
+        self.assertEqual(status, 200)
+        by = {x["name"]: x for x in got["setups"]}
+        judas = by["NY AM: Judas swing over the London high, sell, target 1.5R"]
+        self.assertEqual(
+            (judas["found"]["n"], judas["found"]["won"], judas["found"]["avgR"]),
+            (4, 2, 0.25),
+        )
+        mine = by["NY AM: Judas swing over the London high, sell"]
+        self.assertEqual((mine["mine"]["n"], mine["mine"]["won"]), (2, 1))
+        # similar: the other trade of the same name, and Found's record by the stem
+        status, got = self.api.call("GET", f"/api/lab/similar?id={a}")
+        self.assertEqual(status, 200)
+        self.assertEqual([x["id"] for x in got["mine"]], [b])
+        self.assertEqual(got["mine"][0]["R"], -1)
+        self.assertEqual(got["found"]["n"], 4)
+        self.assertEqual(
+            got["found"]["name"],
+            "NY AM: Judas swing over the London high, sell, target 1.5R",
+        )
+        status, got = self.api.call("GET", "/api/lab/similar?id=nope")
+        self.assertEqual(status, 404)
+
+
+class JournalFields(base.ServerCase):
+    def test_setup_emotions_mistakes_review_kept_and_reported(self):
+        body = {
+            "id": "trade-x1",
+            "coin": "SOL",
+            "tf": "5m",
+            "time": 1758700000000,
+            "sess": "NYAM",
+            "dir": 1,
+            "entry": 100,
+            "stop": 99,
+            "target": 101.5,
+            "rewardR": 1.5,
+            "source": "manual",
+            "status": "open",
+            "setup": "London Asia Sweep, 5m CHoCH 0.5",
+            "emotions": ["calm"],
+            "mistakes": [],
+            "reviewId": "rev-1",
+        }
+        status, got = self.api.call("POST", "/api/journal", body)
+        self.assertEqual(status, 200, got)
+        e = got["entry"]
+        self.assertEqual(
+            (e["setup"], e["emotions"], e["reviewId"]),
+            ("London Asia Sweep, 5m CHoCH 0.5", ["calm"], "rev-1"),
+        )
+        status, got = self.api.call(
+            "POST",
+            "/api/journal",
+            {
+                "id": "trade-x1",
+                "status": "closed",
+                "outcome": "loss",
+                "rMultiple": -1,
+                "exitKind": "stop",
+                "exitPrice": 99,
+                "resolvedTime": 1758703600000,
+            },
+        )
+        self.assertEqual(status, 200, got)
+        status, got = self.api.call("GET", "/api/reports/trades")
+        row = next(t for t in got["trades"] if t["id"] == "trade-x1")
+        self.assertEqual(
+            (row["name"], row["sess"], row["reviewId"], row["R"]),
+            ("London Asia Sweep, 5m CHoCH 0.5", "NYAM", "rev-1", -1),
+        )
+
+
+if __name__ == "__main__":
+    unittest.main()

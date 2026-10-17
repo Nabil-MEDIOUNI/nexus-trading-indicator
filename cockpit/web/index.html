@@ -300,26 +300,12 @@
       </div>
     </section>
 
-    <section id="todayTab" class="soon-page" role="tabpanel" aria-labelledby="tabTodayBtn" hidden>
-      <div class="soon-card">
-        <p class="soon-tag">Coming soon</p>
-        <h2>Plan</h2>
-        <p class="soon-lead">Your plan before the session, the way professionals start their day: the story first, then the killzone.</p>
-        <h3>What it will hold</h3>
-        <ul class="soon-list"><li>The session plan: the bias of the higher timeframes, the levels price is working, what would cancel the idea</li><li>The R used today against your 1R cap, and the trades still open</li><li>The day's rule breaks, from the checklist of each trade</li><li>The scripts of the setups you trade, beside the chart</li><li>Warnings, never blocks: you decide</li></ul>
-        <p class="soon-now">Today: open the <a href="/chart">Chart</a> for the market and the <a href="/journal">Journal</a> for your trades.</p>
-      </div>
+    <section id="todayTab" class="soon-page plan-page" role="tabpanel" aria-labelledby="tabTodayBtn" hidden>
+      <div id="planBody" class="plan-body"><p class="k">Loading the plan…</p></div>
     </section>
 
     <section id="setupsTab" class="soon-page" role="tabpanel" aria-labelledby="tabSetupsBtn" hidden>
-      <div class="soon-card">
-        <p class="soon-tag">Coming soon</p>
-        <h2>Playbook</h2>
-        <p class="soon-lead">Your playbook: one page per setup, its rules and every trade that carries its name.</p>
-        <h3>What it will hold</h3>
-        <ul class="soon-list"><li>The setup's script, with each of its versions</li><li>The checks of the checklist it must pass</li><li>Every trade with its name, each with how it kept the script</li><li>Its numbers in R: trades, win rate, expectancy, with the count each rests on</li><li>Later, its backtest beside its live trades, the newest year locked</li></ul>
-        <p class="soon-now">Today: each setup's script is in the Script part of its trades in the <a href="/review">Review</a>.</p>
-      </div>
+      <div id="setupsBody"><p class="k">Loading the setups…</p></div>
     </section>
 
     <section id="reportsTab" class="reports-page" role="tabpanel" aria-labelledby="tabReportsBtn" hidden>
@@ -328,14 +314,7 @@
     </section>
 
     <section id="researchTab" class="soon-page" role="tabpanel" aria-labelledby="tabResearchBtn" hidden>
-      <div class="soon-card">
-        <p class="soon-tag">Coming soon</p>
-        <h2>Research</h2>
-        <p class="soon-lead">The evidence behind the system: what each concept is worth on four years of candles, and later your setups' backtests.</p>
-        <h3>What it will hold</h3>
-        <ul class="soon-list"><li>The concept studies, each against random levels, by year and by coin group</li><li>The market map's health: what is built, up to when, checked against Kraken</li><li>The backtests of your setups' scripts, the newest year locked until a script is final</li></ul>
-        <p class="soon-now">Today: the findings are written in the project's design document, section 0.5.</p>
-      </div>
+      <div id="researchBody"><p class="k">Loading the research…</p></div>
     </section>
 
     <section id="settingsTab" class="settings-page" role="tabpanel" aria-label="Settings" hidden>
@@ -442,6 +421,7 @@
           </div>
           <p class="muted" id="closedNotes" style="margin-top:8px;white-space:pre-line"></p>
         </div>
+        <p class="muted" id="tradeMeta" hidden></p>
         <div id="detailJournalBar" hidden></div>
       </div>
     </div>
@@ -552,6 +532,12 @@
         <section class="dlg-sec" aria-labelledby="adH3">
           <h3 id="adH3">Optional</h3>
           <div class="field"><span class="field-label" id="adShotLbl">Screenshot</span><div class="file-pick"><label class="btn" for="adShot"><svg class="ic sm" aria-hidden="true" focusable="false"><use href="#i-download"/></svg>Choose an image</label><input name="adShot" type="file" id="adShot" class="sr" accept="image/*" autocomplete="off" aria-labelledby="adShotLbl"><span class="file-name" id="adShotName">No screenshot yet</span></div></div>
+          <div class="form-grid three">
+            <div class="field"><label for="adSetup">Setup</label><input id="adSetup" name="adSetup" list="adSetupList" maxlength="120" autocomplete="off" placeholder="The setup's name"><datalist id="adSetupList"></datalist></div>
+            <div class="field"><label for="adEmotions">How you felt</label><input id="adEmotions" name="adEmotions" list="adEmotionList" maxlength="200" autocomplete="off" placeholder="calm, confident, anxious"><datalist id="adEmotionList"><option value="calm"></option><option value="confident"></option><option value="anxious"></option><option value="FOMO"></option><option value="revenge"></option><option value="bored"></option><option value="tired"></option><option value="rushed"></option></datalist></div>
+            <div class="field"><label for="adMistakes">What went wrong</label><input id="adMistakes" name="adMistakes" list="adMistakeList" maxlength="200" autocomplete="off" placeholder="none, or chased, early entry"><datalist id="adMistakeList"><option value="chased"></option><option value="early entry"></option><option value="moved the stop"></option><option value="no clear story"></option><option value="outside the killzone"></option><option value="too big"></option><option value="against the bias"></option><option value="no level"></option><option value="second trade on the coin"></option></datalist></div>
+          </div>
+          <p class="help">Several words go with commas. Analytics counts what each mistake cost.</p>
           <div class="field"><label for="adNote">Notes</label><textarea id="adNote" name="adNote" autocomplete="off" rows="3" placeholder="Why you took it, what you saw…"></textarea></div>
           <p class="help">Price closes the trade at the stop or the take profit. Nothing here is an order and no money is tracked.</p>
         </section>
@@ -618,20 +604,23 @@
   <dialog class="dlg dlg-wide help" id="helpDialog" aria-labelledby="helpTitle">
     <div class="dlg-head"><h2 id="helpTitle">How it works</h2><button class="icon-btn" type="button" data-close="helpDialog" aria-label="Close" data-tip="Close (Esc)" data-tip-align="left"><svg class="ic" aria-hidden="true" focusable="false"><use href="#i-x"/></svg></button></div>
     <div class="dlg-body" tabindex="0">
-      <p class="help-lead">The Cockpit keeps the journal of the trades you take and follows each one to its stop or take profit. Everything is in R. Strategies are not part of it yet: the foundations come first.</p>
-      <h3>1. The journal</h3>
+      <p class="help-lead">The Cockpit is one trader's desk for a prop evaluation: the plan before the session, the chart, the journal of the trades taken, the review of each, the playbook of validated setups, the numbers and the research behind them. Everything is in R. You decide every trade.</p>
+      <h3>1. A trading day, page by page</h3>
       <ul>
-        <li>Add a trade with <strong>Add trade</strong>: the coin, the side, the entry, the stop loss, the take profit and the time you entered. A screenshot and notes are optional.</li>
-        <li>The trade closes <strong>the second price touches</strong> the stop or the take profit. Nobody waits for the candle to close, and a candle that touches both counts the stop. There is no time limit and no day end.</li>
-        <li>Closed it yourself before that? Open the trade and give the price you closed at.</li>
-        <li><strong>Open</strong> shows the trades that run, <strong>History</strong> the closed ones, grouped by the Berlin day they were entered.</li>
+        <li><strong>Plan</strong>: the day's three killzones in Berlin time, the R used today against the 1R day stop, the setups forming or running now, every coin's bias on the Daily, 4H and 1H with the previous day's and 4H's levels, and the Step by step rules.</li>
+        <li><strong>Chart</strong>: Lightweight Charts with the Nexus indicator (swings, CHoCH and BOS, the EMA channel, sessions, previous levels, FVG, Liquidity Swings, S/R channels, RSI) from the market map, the drawing tools saved per coin, the watchlist with Kraken's prices. A right click sets a <strong>price alert</strong> at that price or adds a drawn position <strong>to the Review</strong>.</li>
+        <li><strong>Journal</strong>: the ledger of the trades you took. <strong>Add trade</strong> takes the coin, the side, the prices, the time, the setup, how you felt and what went wrong, a screenshot and notes. A trade closes <strong>the second price touches</strong> the stop or the take profit (a candle touching both counts the stop). Closed it yourself? Give the price. A journal trade can carry its review.</li>
+        <li><strong>Review</strong>: your trades replayed from the entry, the talk with Claude, what happened, your verdict and the setup's script. <strong>Found</strong> holds every trade the research found, by setup, year, coin and result, and <strong>Live</strong> what the detector sees now: Forming (the sweep happened), Entry (the confirmation closed), Running. Similar trades show the same setup's record.</li>
+        <li><strong>Playbook</strong>: one page per validated setup with its rules, its numbers on the years it was never chosen on, and a link to every one of its trades in Found.</li>
+        <li><strong>Analytics</strong>: the evaluation meter, the equity curve, the spread of results, each setup beside its backtest, the killzones, coins, timeframes, weekdays, after a loss, what each mistake cost.</li>
+        <li><strong>Research</strong>: the record of the research, file by file, and a place to ask the next question.</li>
       </ul>
-      <h3>2. The chart</h3>
-      <p>Open a trade to see its chart with the Nexus indicator: swings, CHoCH and BOS, the EMA channel, sessions, previous levels and the Market Direction Table. Draw it on TradingView from the panel.</p>
+      <h3>2. Alerts and sounds</h3>
+      <p>A price alert fires when the live price reaches its level, on every page, with a toast, a notification and a sound. The detector runs the validated setups on the live candles every five minutes and says a new forming or entry out loud. Settings holds the sounds switch, the coins watched and the setups active.</p>
       <h3>3. The killzones</h3>
-      <p>Berlin time: <strong>London 08:00 to 11:00</strong>, <strong>NY AM 15:30 to 17:00</strong>, <strong>NY PM 19:30 to 22:00</strong>. The cards count the trades you entered in each today.</p>
-      <h3>4. What comes next</h3>
-      <p>Forward Testing, Backtesting and Evidence stay empty until a strategy exists. First every concept is rebuilt exact against TradingView, with the moment it became known, and measured against random levels. The plan and the findings are in docs/cockpit.md, section 0.</p>
+      <p>Berlin time: <strong>London 08:00 to 11:00</strong>, <strong>NY AM 15:30 to 17:00</strong>, <strong>NY PM 19:30 to 22:00</strong> (one hour earlier on the days the clocks differ). The Journal's cards count the trades you entered in each today.</p>
+      <h3>4. The rules the tools serve</h3>
+      <p>Daily, 4H and 1H swing structure set direction, the killzone sets timing, a closed 5m or 15m flip is the trigger, entry only from a retracement zone, 1.5R at least, one stop and one target set before the entry, 1R a day at most. Every number here is history, not a forecast: the research found one edge that holds (the Judas swing in New York AM) and everything else at its random baseline. The plan and the findings are in docs/cockpit.md, section 0, and on the Research page.</p>
     </div>
     <div class="dlg-foot"><button class="btn primary" type="button" data-close="helpDialog">Close</button></div>
   </dialog>
@@ -693,6 +682,10 @@
   <script src="/reports-view.js"></script>
   <script src="/watchlist.js"></script>
   <script src="/settings-view.js"></script>
+  <script src="/markdown.js"></script>
+  <script src="/research-view.js"></script>
+  <script src="/playbook-view.js"></script>
+  <script src="/plan-view.js"></script>
   <script src="/main.js"></script>
   <!-- scripts:end -->
   <script src="/dev-reload.js"></script>

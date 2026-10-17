@@ -16,6 +16,9 @@ function showTab(name, push) {
   }
   if (name === "settings" && window.SettingsView) SettingsView.show();
   if (name === "reports" && window.ReportsView) ReportsView.show();
+  if (name === "research" && window.ResearchView) ResearchView.show(); // D143: the research folder, read
+  if (name === "setups" && window.PlaybookView) PlaybookView.show();
+  if (window.PlanView) { if (name === "today") PlanView.show(); else PlanView.hide(); }
   document.documentElement.dataset.tab = name;
   if (name !== "journal" && detailRow) closeDetail();
   if (name === "lab") LabView.show(); else LabView.hide(); // the Lab borrows the chart and gives it back (lab-view.js)
@@ -59,10 +62,11 @@ function writeHash(kind) {
   if (applying) return;
   const st = stateNow(), h = serialize(st);
   const push = kind ? kind === "push" : !lastState || lastState.tab !== st.tab || lastState.view !== st.view || (st.trade && st.trade !== lastState.trade) || (st.tab === "lab" && st.lab !== lastState.lab);
+  const sameTab = !lastState || lastState.tab === st.tab; // a page's own query (?f=, ?s=, ?setup=: D143) stays with its page
   lastState = st;
   // every page has its address (D91): the Review its own paths (/review/<trade>, D45), the Journal its state in the hash
   const settingsPath = st.tab === "settings" && location.pathname.startsWith("/settings") ? location.pathname : "/settings";
-  const url = (st.tab === "lab" ? st.lab : st.tab === "settings" ? settingsPath : PAGE_PATH[st.tab]) + location.search + (st.tab === "journal" ? h : "");
+  const url = (st.tab === "lab" ? st.lab : st.tab === "settings" ? settingsPath : PAGE_PATH[st.tab]) + (sameTab ? location.search : "") + (st.tab === "journal" ? h : "");
   if (location.pathname + location.search + location.hash === url) return;
   if (push) history.pushState({ nx: 1, trade: !!st.trade }, "", url); else history.replaceState(history.state, "", url);
 }

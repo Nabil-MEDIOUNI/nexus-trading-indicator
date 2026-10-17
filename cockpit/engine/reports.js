@@ -45,6 +45,32 @@
       .sort((a, b) => b.n - a.n || b.totalR - a.totalR);
   }
 
+  // the record by any key of the trade (D143: the coin, the killzone, the timeframe, the weekday), the most trades first
+  function byKey(trades, keyOf, none = "None") {
+    const groups = new Map();
+    for (const t of byExit(trades)) { const k = keyOf(t) || none; if (!groups.has(k)) groups.set(k, []); groups.get(k).push(t); }
+    return [...groups.entries()].map(([name, list]) => { const s = summary(list); return { name, n: s.n, winRate: s.winRate, avgR: s.expectancy, totalR: s.totalR, enough: s.enough }; })
+      .sort((a, b) => b.n - a.n || b.totalR - a.totalR);
+  }
+  const KZ_NAME = { Asia: "Asia", London: "London", NYAM: "New York AM", NYLunch: "New York Lunch", NYPM: "New York PM" };
+  const weekday = (ms) => (ms ? new Intl.DateTimeFormat("en-GB", { timeZone: "Europe/Berlin", weekday: "long" }).format(new Date(ms)) : null);
+  const byCoin = (trades) => byKey(trades, (t) => t.coin, "No coin");
+  const byKillzone = (trades) => byKey(trades, (t) => KZ_NAME[t.sess] || (t.sess ? String(t.sess) : null), "Outside the sessions");
+  const byTimeframe = (trades) => byKey(trades, (t) => t.tf, "No timeframe");
+  const byWeekday = (trades) => byKey(trades, (t) => weekday(t.entryTime || t.exitAt), "No day");
+  // what each kind of mistake cost: the trades tagged with it, their total and average R (the Journal's mistakes tags)
+  function byMistake(trades) {
+    const groups = new Map();
+    for (const t of byExit(trades)) for (const m of t.mistakes || []) { if (!groups.has(m)) groups.set(m, []); groups.get(m).push(t); }
+    return [...groups.entries()].map(([name, list]) => { const s = summary(list); return { name, n: s.n, winRate: s.winRate, avgR: s.expectancy, totalR: s.totalR, enough: s.enough }; })
+      .sort((a, b) => a.totalR - b.totalR || b.n - a.n);
+  }
+  // after a loss: how the next trade went (revenge and tilt show here)
+  function afterLoss(trades) {
+    const list = byExit(trades), next = [];
+    for (let k = 1; k < list.length; k++) if (list[k - 1].R < 0) next.push(list[k]);
+    return summary(next);
+  }
   const berlinDay = (ms) => new Intl.DateTimeFormat("en-CA", { timeZone: "Europe/Berlin", year: "numeric", month: "2-digit", day: "2-digit" }).format(new Date(ms));
 
   // the evaluation meter: progress to +10R, the distance to the static -6R floor, today's R against the 1R daily stop
@@ -57,5 +83,5 @@
     };
   }
 
-  return { SAMPLE_MIN, PASS, FLOOR, DAY_STOP, equity, maxDrawdown, histogram, summary, bySetup, evaluation };
+  return { SAMPLE_MIN, PASS, FLOOR, DAY_STOP, equity, maxDrawdown, histogram, summary, bySetup, byKey, byCoin, byKillzone, byTimeframe, byWeekday, byMistake, afterLoss, evaluation };
 });

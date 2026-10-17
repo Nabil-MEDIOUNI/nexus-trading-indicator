@@ -112,23 +112,49 @@
       + `<div class="rp-grid">`
       + `<section class="rp-card rp-wide"><div class="rp-card-h"><h3>The equity curve in R</h3><p class="k">${sampleNote(s.n)}. By trade, in the order they closed. Deepest drawdown ${Rs(NexusReports.maxDrawdown(eq), false)}.</p></div><div class="rp-chart" id="rpEquity"></div></section>`
       + `<section class="rp-card"><div class="rp-card-h"><h3>The spread of results</h3><p class="k">Losses at -1R mean the stop held. Below it is an execution break.</p></div><div class="rp-chart" id="rpHist"></div></section>`
-      + `<section class="rp-card"><div class="rp-card-h"><h3>By setup</h3><p class="k">Each setup's record. Under 30 trades a number says little.</p></div>${setupTable(trades)}</section>`
+      + `<section class="rp-card"><div class="rp-card-h"><h3>By setup, beside its backtest</h3><p class="k">Each setup's record, and under it what the same setup did in Found (the research's trades, replayed on the candles). Under 30 trades a number says little.</p></div>${setupTable(trades)}</section>`
+      + `<section class="rp-card"><div class="rp-card-h"><h3>By killzone</h3><p class="k">The session the trade was entered in, New York clock.</p></div>${keyTable(NexusReports.byKillzone(trades), "Killzone")}</section>`
+      + `<section class="rp-card"><div class="rp-card-h"><h3>By coin</h3></div>${keyTable(NexusReports.byCoin(trades), "Coin")}</section>`
+      + `<section class="rp-card"><div class="rp-card-h"><h3>By timeframe</h3></div>${keyTable(NexusReports.byTimeframe(trades), "Timeframe")}</section>`
+      + `<section class="rp-card"><div class="rp-card-h"><h3>By weekday</h3><p class="k">The Berlin day the trade was entered.</p></div>${keyTable(NexusReports.byWeekday(trades), "Day")}</section>`
+      + `<section class="rp-card"><div class="rp-card-h"><h3>After a loss</h3><p class="k">How the trade right after a losing one went. A record worse than the whole says the loss changed the way you traded.</p></div>${afterLossHtml(trades, s)}</section>`
+      + (source === "journal" ? `<section class="rp-card"><div class="rp-card-h"><h3>What each mistake cost</h3><p class="k">The Journal's mistakes tags, the trades that carry each, their R.</p></div>${keyTable(NexusReports.byMistake(trades), "Mistake", "No mistake tagged yet. Tag them in Add trade or when you edit a trade.")}</section>` : "")
       + `</div>`
       + tradesTable(eq) + nextHtml();
     drawEquity($("rpEquity"), eq); drawHistogram($("rpHist"), NexusReports.histogram(trades));
   }
+  // D143: the setups' records in Found (the backtest), read once, beside the live ones
+  let found = null;
+  async function loadFound() { try { found = ((await (await fetch("/api/lab/setups", { cache: "no-store" })).json()).setups || []); } catch (e) { found = []; } }
+  const stem = (s) => String(s || "").toLowerCase().replace(/,\s*target.*$/, "");
+  function foundOf(name) { if (!found) return null; const low = String(name || "").toLowerCase(); return found.find((x) => x.name.toLowerCase() === low && x.found.n) || found.find((x) => stem(x.name) === stem(name) && x.found.n) || null; }
   function setupTable(trades) {
-    const rows = NexusReports.bySetup(trades).map((x) => `<tr><th scope="row">${esc(x.name)}${x.enough ? "" : ' <span class="rp-few">few</span>'}</th><td class="num">${x.n}</td><td class="num">${pct(x.winRate)}</td><td class="num">${Rs(x.avgR)}</td><td class="num">${Rs(x.totalR)}</td></tr>`).join("");
+    const rows = NexusReports.bySetup(trades).map((x) => {
+      const f = foundOf(x.name);
+      return `<tr><th scope="row">${esc(x.name)}${x.enough ? "" : ' <span class="rp-few">few</span>'}</th><td class="num">${x.n}</td><td class="num">${pct(x.winRate)}</td><td class="num">${Rs(x.avgR)}</td><td class="num">${Rs(x.totalR)}</td></tr>`
+        + (f ? `<tr class="rp-back"><th scope="row"><span class="k">In Found: ${esc(f.name)}</span></th><td class="num">${f.found.n}</td><td class="num">${f.found.n ? pct(f.found.won / f.found.n) : ""}</td><td class="num">${Rs(f.found.avgR)}</td><td class="num">${Rs(f.found.totalR)}</td></tr>` : "");
+    }).join("");
     return `<table class="rp-table"><thead><tr><th scope="col">Setup</th><th scope="col" class="num">Trades</th><th scope="col" class="num">Won</th><th scope="col" class="num">Average</th><th scope="col" class="num">Total</th></tr></thead><tbody>${rows}</tbody></table>`;
+  }
+  function keyTable(list, label, empty) {
+    if (!list.length) return `<p class="k">${esc(empty || "Nothing yet.")}</p>`;
+    const rows = list.map((x) => `<tr><th scope="row">${esc(x.name)}${x.enough ? "" : ' <span class="rp-few">few</span>'}</th><td class="num">${x.n}</td><td class="num">${pct(x.winRate)}</td><td class="num">${Rs(x.avgR)}</td><td class="num">${Rs(x.totalR)}</td></tr>`).join("");
+    return `<table class="rp-table"><thead><tr><th scope="col">${esc(label)}</th><th scope="col" class="num">Trades</th><th scope="col" class="num">Won</th><th scope="col" class="num">Average</th><th scope="col" class="num">Total</th></tr></thead><tbody>${rows}</tbody></table>`;
+  }
+  function afterLossHtml(trades, whole) {
+    const a = NexusReports.afterLoss(trades);
+    if (!a.n) return '<p class="k">No trade after a loss yet.</p>';
+    return `<table class="rp-table"><thead><tr><th scope="col"></th><th scope="col" class="num">Trades</th><th scope="col" class="num">Won</th><th scope="col" class="num">Average</th></tr></thead><tbody><tr><th scope="row">After a loss</th><td class="num">${a.n}</td><td class="num">${pct(a.winRate)}</td><td class="num">${Rs(a.expectancy)}</td></tr><tr><th scope="row">All trades</th><td class="num">${whole.n}</td><td class="num">${pct(whole.winRate)}</td><td class="num">${Rs(whole.expectancy)}</td></tr></tbody></table>`;
   }
   function tradesTable(eq) {
     const rows = [...eq].reverse().map((x) => `<tr><td class="num">${x.n}</td><td>${esc(when(x.exitAt))}</td><td>${esc(x.name || "No name")}</td><td class="num ${x.R > 0 ? "up" : x.R < 0 ? "down" : ""}">${Rs(x.R)}</td><td class="num">${Rs(x.cum)}</td></tr>`).join("");
     return `<section class="rp-card rp-trades"><div class="rp-card-h"><h3>The trades</h3><p class="k">The numbers of every chart above, newest first.</p></div><table class="rp-table"><thead><tr><th scope="col" class="num">#</th><th scope="col">Closed</th><th scope="col">Setup</th><th scope="col" class="num">R</th><th scope="col" class="num">Total</th></tr></thead><tbody>${rows}</tbody></table></section>`;
   }
   function nextHtml() {
-    return `<section class="rp-next"><h3>Coming next</h3><ul><li>Rule adherence over time, from each trade's checklist</li><li>What each kind of mistake cost in R</li><li>After a loss: how the next trade went</li><li>The killzones and weekdays, and a calendar of days in R</li><li>How far each trade went for and against you before it closed</li></ul></section>`;
+    return `<section class="rp-next"><h3>Coming next</h3><ul><li>Rule adherence over time, from each trade's checklist</li><li>A calendar of days in R</li><li>How far each trade went for and against you before it closed</li></ul></section>`;
   }
   async function load() {
+    await loadFound();
     try { const r = await fetch("/api/reports/trades", { cache: "no-store" }); all = (await r.json()).trades || []; } catch (e) { all = []; }
     loaded = true; render();
   }

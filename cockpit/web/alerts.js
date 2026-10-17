@@ -54,11 +54,7 @@ const NexusAlerts = (function () {
     const text = `${a.coin} reached ${fmtPrice(a.price)}${a.name ? ": " + a.name : ""}`;
     if (typeof toast === "function") toast("Alert: " + text, false);
     if (window.Notification && Notification.permission === "granted") new Notification("Price alert", { body: text });
-    try {
-      const ctx = new (window.AudioContext || window.webkitAudioContext)(), osc = ctx.createOscillator(), g = ctx.createGain();
-      osc.frequency.value = 880; osc.connect(g); g.connect(ctx.destination); g.gain.setValueAtTime(0.12, ctx.currentTime);
-      osc.start(); osc.stop(ctx.currentTime + 0.25); osc.onended = () => ctx.close();
-    } catch (e) { /* audio blocked until the first click */ }
+    beep(880, 0.25);
     changed();
     try { await api("POST", "/api/alerts/fired", { id: a.id, at: a.firedAt, price }); } catch (e) { /* kept in the page until the next load */ }
   }
@@ -117,6 +113,18 @@ const NexusAlerts = (function () {
   // with a toast and the beep (an entry with a notification too)
   const seenLive = new Set();
   let liveFirst = true;
+  // ---- the trader's settings (D143, 10.10d): sounds, the coins watched and the setups active decide what is said out loud;
+  // the Plan filters its coins by them. Settings saves them and says "nexus-settings"; the defaults until they are read.
+  let settings = { sounds: true, coins: [], setups: [], riskPct: 1, account: { size: 5000, passPct: 10, floorPct: 6, dayStopR: 1 } };
+  async function loadSettings() { try { settings = (await api("GET", "/api/settings")).settings || settings; } catch (e) { /* the defaults */ } return settings; }
+  document.addEventListener("nexus-settings", (e) => { if (e.detail && e.detail.settings) settings = e.detail.settings; });
+  const stem = (s) => String(s || "").toLowerCase().replace(/ \(forming\)$/, "").replace(/,\s*target.*$/, "");
+  // watched: the coin is among the coins watched (none picked: every coin) and the setup among the setups active (none: every one)
+  function watched(f) {
+    if (settings.coins && settings.coins.length && !settings.coins.includes(f.coin)) return false;
+    if (settings.setups && settings.setups.length && !settings.setups.some((s) => stem(s) === stem(f.setup))) return false;
+    return true;
+  }
   async function pollLive() {
     try {
       const j = await api("GET", "/api/lab/findings?live=1"), list = j.findings || [];
@@ -124,7 +132,7 @@ const NexusAlerts = (function () {
         const st = f.live && f.live.state; if (!st || st === "closed" || st === "active") continue;
         const key = `${f.id}|${st}`; if (seenLive.has(key)) continue;
         seenLive.add(key);
-        if (liveFirst) continue; // what was already there when the page opened is not news
+        if (liveFirst || !watched(f)) continue; // what was already there when the page opened is not news, nor a coin or setup not watched
         const text = `${st === "forming" ? "Forming" : "Entry"}: ${f.coin} ${f.side === 1 ? "buy" : "sell"}, ${f.setup.replace(/ \(forming\)$/, "")}`;
         if (typeof toast === "function") toast(text, false);
         if (st === "entry" && window.Notification && Notification.permission === "granted") new Notification("Setup entry", { body: text });
@@ -135,16 +143,18 @@ const NexusAlerts = (function () {
       return list;
     } catch (e) { return []; }
   }
-  function beep() {
+  function beep(hz, secs) {
+    if (settings.sounds === false) return; // Settings: sounds off
     try {
       const ctx = new (window.AudioContext || window.webkitAudioContext)(), osc = ctx.createOscillator(), g = ctx.createGain();
-      osc.frequency.value = 660; osc.connect(g); g.connect(ctx.destination); g.gain.setValueAtTime(0.12, ctx.currentTime);
-      osc.start(); osc.stop(ctx.currentTime + 0.2); osc.onended = () => ctx.close();
+      osc.frequency.value = hz || 660; osc.connect(g); g.connect(ctx.destination); g.gain.setValueAtTime(0.12, ctx.currentTime);
+      osc.start(); osc.stop(ctx.currentTime + (secs || 0.2)); osc.onended = () => ctx.close();
     } catch (e) { /* audio blocked until the first click */ }
   }
-  if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", () => { bind(); load(); pollLive(); }); else { bind(); load(); pollLive(); }
+  const start = () => { bind(); load(); loadSettings().then(pollLive); };
+  if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", start); else start();
   setInterval(pollLive, 30000);
-  return { get list() { return list; }, get loaded() { return loaded; }, armed, add, update, remove, openDialog, load, fmtPrice, pollLive, _onPrice: onPrice };
+  return { get list() { return list; }, get loaded() { return loaded; }, get settings() { return settings; }, watched, armed, add, update, remove, openDialog, load, loadSettings, fmtPrice, pollLive, _onPrice: onPrice };
 })();
 
 // a window property too: a top level const is a global binding but not a property, and the pages test for window.NexusAlerts

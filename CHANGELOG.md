@@ -7,6 +7,10 @@ this file lists what changed, newest first. Plain English, Berlin time.
 
 ### 2026-10-18
 
+- Settings has a Trading page: sounds on or off, the account's size, target, floor and day stop, risk per trade, the coins watched and the setups active. The live setup alerts and the Plan follow them. (D143, plan 10.10d)
+- One trade, two records linked: a review's "Log in the Journal" makes the journal trade from its position and the two point at each other. Add trade takes the setup, how you felt and what went wrong. The Review shows Similar trades under the position: your other trades of the setup and what the setup did in Found. (D143, plan 10.10d)
+- Analytics: each setup beside its backtest, by killzone, by coin, by timeframe, by weekday, after a loss, what each mistake cost. How it works describes the Cockpit as it is now. (D143, plan 10.10d)
+- Research, Playbook and Plan are pages now, no longer Coming soon. Research shows the research folder's record (the edge program's summary, the judge, the definitions, each track, the second and first rounds, the concept findings, the trading rules, this changelog) and takes a new research question. Playbook has one page per validated setup with its rules and numbers and a link to every one of its trades in Found. Plan shows the day's killzones in Berlin time, the R used today against the 1R day stop, the open trades, the setups forming or running now, every coin's bias on the Daily, 4H and 1H with the previous day's and 4H's levels, and the Step by step rules. (D143, plan 10.10a to 10.10c)
 - Live detection: the validated setups run on the live candles every five minutes; Found has a Live view with Forming, Entry and Running rows, and the page says a new forming or entry out loud with a toast and a sound. (D143, plan 10.9)
 - Price alerts on the chart and on every page (the bell in the top bar): set at the price under a right click or by a typed price, named, listed, edited, deleted, drawn as a price line, fired by the live price with a toast, a notification and a sound. Add to Review from a right click on a drawn position. (D143, plan 10.8)
 
