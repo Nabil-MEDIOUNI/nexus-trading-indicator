@@ -1857,6 +1857,19 @@ test.describe("the Lab", () => {
     await page.selectOption("#labResult", "won");
     await expect(page.locator("#labCountSum")).toHaveText("With these filters: 451 trades ended, 451 won (100%), +1.50R a trade, +677R in all");
     for (const id of ["#labResult", "#labYear", "#labCoin", "#labSide", "#labDays"]) expect(await look(id)).toEqual(await look("#labKz"));
+    // D139: a window outside the killzones and a day trade closed after 36 hours, as the list and the page say them
+    expect(await post({ findings: [{ ...mk(1000, "D"), id: "found|ALGO|7|1|e2s1", kz: "Out2", result: { exit: "time", R: 0.42, at: at + 36 * 3600000 } }], source: "edge" })).toBe(200);
+    await openLab(page); // the page reads the findings when it opens
+    await page.locator('#labTab [data-source="found"]').click();
+    await page.locator(".lab-more summary").click();
+    await page.selectOption("#labResult", "");
+    await page.selectOption("#labKz", "none");
+    await expect(page.locator("#labCount")).toHaveText("1 of 2 found, 2 new");
+    await expect(page.locator("#labItems .lab-src")).toHaveText(["Between New York AM and PM"]);
+    await expect(page.locator("#labItems .res.win")).toHaveText(["+0.4R"]);
+    await page.locator("#labItems button[data-found-id]").first().click();
+    await expect(page.locator("#labDetail .lab-outcome .lab-res")).toHaveText("Closed after 36 hours, +0.4R");
+    await page.selectOption("#labKz", "");
     // My trades has none of them
     await page.locator('#labTab [data-source="all"]').click();
     for (const id of ["#labSetup", "#labResult", "#labYear", "#labCoin", "#labSide", "#labDays", "#labCountSum"]) await expect(page.locator(id)).toBeHidden();

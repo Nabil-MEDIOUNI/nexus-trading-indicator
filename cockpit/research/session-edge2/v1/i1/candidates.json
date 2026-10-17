@@ -1,0 +1,6583 @@
+[
+ {
+  "pair": "Out3|NYPM",
+  "before": "neither",
+  "first": 1,
+  "kind": "rev",
+  "filters": [
+   "trendWith",
+   "weekend"
+  ],
+  "key": "c15|close|sweep|level",
+  "n": 314,
+  "win": 0.5095541401273885,
+  "avgR": 0.4054585987261146,
+  "w": [
+   0.4551040000000002,
+   0.6152278481012659,
+   0.1983909090909091
+  ],
+  "groupA": 103.32200000000002,
+  "groupB": 23.992,
+  "score": 7.184744674532043,
+  "folded": 8
+ },
+ {
+  "pair": "Out3|NYAM",
+  "before": "both",
+  "first": -1,
+  "kind": "rev",
+  "filters": [
+   "zoneFvg",
+   "volTake"
+  ],
+  "key": "c5|close|sweep|level",
+  "n": 338,
+  "win": 0.5118343195266272,
+  "avgR": 0.3885591715976333,
+  "w": [
+   0.3585511811023622,
+   0.32360000000000005,
+   0.4814144144144144
+  ],
+  "groupA": 77.53599999999997,
+  "groupB": 53.797,
+  "score": 7.1435734533517605,
+  "folded": 3
+ },
+ {
+  "pair": "Out2|London",
+  "before": "both",
+  "first": 1,
+  "kind": "cont",
+  "filters": [
+   "volConf",
+   "!weekend"
+  ],
+  "key": "c5|close|sweep|R2",
+  "n": 188,
+  "win": 0.5106382978723404,
+  "avgR": 0.5183085106382979,
+  "w": [
+   0.819731343283582,
+   0.4086885245901639,
+   0.2931666666666667
+  ],
+  "groupA": 76.25300000000001,
+  "groupB": 21.189,
+  "score": 7.10668825076892,
+  "folded": 5
+ },
+ {
+  "pair": "Out1|Asia",
+  "before": "low",
+  "first": -1,
+  "kind": "cont",
+  "filters": [
+   "zoneSr",
+   "weekend"
+  ],
+  "key": "c15|close|swing|R2",
+  "n": 171,
+  "win": 0.5497076023391813,
+  "avgR": 0.5422397660818713,
+  "w": [
+   0.5406666666666666,
+   0.8836956521739129,
+   0.33106756756756756
+  ],
+  "groupA": 57.294000000000004,
+  "groupB": 35.428999999999995,
+  "score": 7.0907050305600325,
+  "folded": 37
+ },
+ {
+  "pair": "Out1|Asia",
+  "before": "low",
+  "first": -1,
+  "kind": "cont",
+  "filters": [
+   "volTake",
+   "weekend"
+  ],
+  "key": "c5|close|swing|R2",
+  "n": 167,
+  "win": 0.5449101796407185,
+  "avgR": 0.5322275449101795,
+  "w": [
+   0.3505,
+   0.508375,
+   0.6797260273972604
+  ],
+  "groupA": 77.25099999999999,
+  "groupB": 11.631,
+  "score": 6.877895655409914,
+  "folded": 8
+ },
+ {
+  "pair": "Out2|London",
+  "before": "both",
+  "first": 1,
+  "kind": "cont",
+  "filters": [
+   "trendAgainst"
+  ],
+  "key": "c5|close|sweep|R2",
+  "n": 188,
+  "win": 0.5,
+  "avgR": 0.492031914893617,
+  "w": [
+   0.9898367346938775,
+   0.265625,
+   0.36
+  ],
+  "groupA": 56.502,
+  "groupB": 36,
+  "score": 6.746401721769121,
+  "folded": 3
+ },
+ {
+  "pair": "Out1|Asia",
+  "before": "any",
+  "first": -1,
+  "kind": "cont",
+  "filters": [
+   "trendWith",
+   "weekend"
+  ],
+  "key": "c5|close|swing|R2",
+  "n": 192,
+  "win": 0.5208333333333334,
+  "avgR": 0.46170312500000005,
+  "w": [
+   0.38994117647058824,
+   0.4111162790697674,
+   0.5212448979591837
+  ],
+  "groupA": 68.434,
+  "groupB": 20.212999999999997,
+  "score": 6.397546164106594,
+  "folded": 10
+ },
+ {
+  "pair": "Out1|Asia",
+  "before": "low",
+  "first": -1,
+  "kind": "cont",
+  "filters": [
+   "h1With",
+   "weekend"
+  ],
+  "key": "c5|close|swing|R2",
+  "n": 170,
+  "win": 0.5235294117647059,
+  "avgR": 0.4808411764705881,
+  "w": [
+   0.3455,
+   0.3808421052631578,
+   0.5916931818181819
+  ],
+  "groupA": 56.428999999999995,
+  "groupB": 25.314,
+  "score": 6.269401908335059,
+  "folded": 9
+ },
+ {
+  "pair": "Out3|NYAM",
+  "before": "any",
+  "first": 1,
+  "kind": "rev",
+  "filters": [
+   "zoneFvg",
+   "takesEq"
+  ],
+  "key": "c5|close|swing|R1.5",
+  "n": 153,
+  "win": 0.6209150326797386,
+  "avgR": 0.49075163398692806,
+  "w": [
+   0.5224399999999999,
+   0.17604,
+   0.7577547169811321
+  ],
+  "groupA": 47.293000000000006,
+  "groupB": 27.791999999999998,
+  "score": 6.0702624686176865,
+  "folded": 11
+ },
+ {
+  "pair": "Out2|London",
+  "before": "any",
+  "first": -1,
+  "kind": "rev",
+  "filters": [
+   "takesP4",
+   "!weekend"
+  ],
+  "key": "c15|close|zone|R2",
+  "n": 167,
+  "win": 0.5449101796407185,
+  "avgR": 0.45195808383233543,
+  "w": [
+   0.4658775510204082,
+   0.604709677419355,
+   0.2706607142857143
+  ],
+  "groupA": 45.727000000000004,
+  "groupB": 29.750000000000004,
+  "score": 5.8405856121979065,
+  "folded": 15
+ },
+ {
+  "pair": "Out3|NYAM",
+  "before": "any",
+  "first": 1,
+  "kind": "rev",
+  "filters": [
+   "zoneOb",
+   "takesEq"
+  ],
+  "key": "c5|close|sweep|level",
+  "n": 162,
+  "win": 0.5061728395061729,
+  "avgR": 0.45664197530864187,
+  "w": [
+   0.5528787878787877,
+   0.3423749999999999,
+   0.5202923076923076
+  ],
+  "groupA": 35.77999999999999,
+  "groupB": 38.196,
+  "score": 5.812103471672891,
+  "folded": 1
+ },
+ {
+  "pair": "Out1|Asia",
+  "before": "low",
+  "first": -1,
+  "kind": "cont",
+  "filters": [
+   "zoneHTF",
+   "weekend"
+  ],
+  "key": "c5|close|zone|R2",
+  "n": 163,
+  "win": 0.5276073619631901,
+  "avgR": 0.4544171779141104,
+  "w": [
+   0.29438,
+   0.7614146341463415,
+   0.39073611111111106
+  ],
+  "groupA": 49.657999999999994,
+  "groupB": 24.412,
+  "score": 5.8016101530608,
+  "folded": 11
+ },
+ {
+  "pair": "Out1|Asia",
+  "before": "low",
+  "first": -1,
+  "kind": "cont",
+  "filters": [
+   "shallow",
+   "weekend"
+  ],
+  "key": "c5|close|swing|level",
+  "n": 222,
+  "win": 0.545045045045045,
+  "avgR": 0.3779549549549549,
+  "w": [
+   0.06356716417910448,
+   0.5835161290322579,
+   0.4674086021505377
+  ],
+  "groupA": 52.089,
+  "groupB": 31.817,
+  "score": 5.631401996878791,
+  "folded": 6
+ },
+ {
+  "pair": "Out2|London",
+  "before": "any",
+  "first": 1,
+  "kind": "cont",
+  "filters": [
+   "trendAgainst",
+   "m15With"
+  ],
+  "key": "c15|close|sweep|R1.5",
+  "n": 470,
+  "win": 0.5042553191489362,
+  "avgR": 0.2580659574468085,
+  "w": [
+   0.27578676470588237,
+   0.23227380952380952,
+   0.26965060240963856
+  ],
+  "groupA": 57.394,
+  "groupB": 63.897,
+  "score": 5.594736637651575,
+  "folded": 8
+ },
+ {
+  "pair": "London|Asia",
+  "before": "neither",
+  "first": -1,
+  "kind": "cont",
+  "filters": [
+   "choch"
+  ],
+  "key": "c15|close|swing|R2",
+  "n": 163,
+  "win": 0.5153374233128835,
+  "avgR": 0.4344110429447853,
+  "w": [
+   0.5558333333333334,
+   0.3983555555555555,
+   0.33677586206896554
+  ],
+  "groupA": 40.951,
+  "groupB": 29.858,
+  "score": 5.546188920319727,
+  "folded": 3
+ },
+ {
+  "pair": "Out2|NYAM",
+  "before": "neither",
+  "first": 1,
+  "kind": "rev",
+  "filters": [
+   "zoneOb",
+   "weekend"
+  ],
+  "key": "c5|close|zone|R1.5",
+  "n": 511,
+  "win": 0.5107632093933464,
+  "avgR": 0.24445401174168296,
+  "w": [
+   0.2679865771812081,
+   0.3219340101522843,
+   0.1306969696969697
+  ],
+  "groupA": 68.08600000000001,
+  "groupB": 56.830000000000005,
+  "score": 5.525958498823898,
+  "folded": 2
+ },
+ {
+  "pair": "Out3|NYAM",
+  "before": "both",
+  "first": -1,
+  "kind": "rev",
+  "filters": [
+   "trendWith",
+   "volTake"
+  ],
+  "key": "c5|close|sweep|level",
+  "n": 175,
+  "win": 0.5085714285714286,
+  "avgR": 0.41664,
+  "w": [
+   0.2940909090909091,
+   0.15314754098360653,
+   0.7232857142857144
+  ],
+  "groupA": 51.44500000000002,
+  "groupB": 21.467,
+  "score": 5.511629131209755,
+  "folded": 1
+ },
+ {
+  "pair": "Out2|London",
+  "before": "any",
+  "first": 1,
+  "kind": "cont",
+  "filters": [
+   "trendAgainst",
+   "shallow"
+  ],
+  "key": "c5|close|sweep|R1.5",
+  "n": 249,
+  "win": 0.5381526104417671,
+  "avgR": 0.343429718875502,
+  "w": [
+   0.3157894736842105,
+   0.14622471910112358,
+   0.5773809523809523
+  ],
+  "groupA": 33.013999999999996,
+  "groupB": 52.5,
+  "score": 5.41922955593502,
+  "folded": 1
+ },
+ {
+  "pair": "London|Asia",
+  "before": "any",
+  "first": -1,
+  "kind": "cont",
+  "filters": [
+   "zoneSr",
+   "shallow"
+  ],
+  "key": "c15|close|swing|R1.5",
+  "n": 460,
+  "win": 0.5043478260869565,
+  "avgR": 0.25117391304347825,
+  "w": [
+   0.38791061452513964,
+   0.16360683760683759,
+   0.16440243902439022
+  ],
+  "groupA": 66.059,
+  "groupB": 49.480999999999995,
+  "score": 5.3870802772042925,
+  "folded": 6
+ },
+ {
+  "pair": "NYPM|London",
+  "before": "high",
+  "first": 1,
+  "kind": "rev",
+  "filters": [
+   "zoneHTF",
+   "!weekend"
+  ],
+  "key": "c15|close|sweep|level",
+  "n": 165,
+  "win": 0.5212121212121212,
+  "avgR": 0.41712121212121206,
+  "w": [
+   0.31686363636363635,
+   0.6086206896551725,
+   0.3124
+  ],
+  "groupA": 47.055000000000014,
+  "groupB": 21.770000000000003,
+  "score": 5.358018983191681,
+  "folded": 8
+ },
+ {
+  "pair": "NYPM|NYAM",
+  "before": "any",
+  "first": 1,
+  "kind": "cont",
+  "filters": [
+   "volLeg",
+   "!weekend"
+  ],
+  "key": "c5|close|swing|R2",
+  "n": 233,
+  "win": 0.5107296137339056,
+  "avgR": 0.3493991416309014,
+  "w": [
+   0.45328571428571424,
+   0.41240579710144915,
+   0.16034246575342465
+  ],
+  "groupA": 62.18000000000002,
+  "groupB": 19.230000000000004,
+  "score": 5.333346427916688,
+  "folded": 5
+ },
+ {
+  "pair": "Out1|Asia",
+  "before": "high",
+  "first": 1,
+  "kind": "rev",
+  "filters": [
+   "zoneFvg",
+   "trendAgainst"
+  ],
+  "key": "c5|close|sweep|R1.5",
+  "n": 458,
+  "win": 0.5,
+  "avgR": 0.2478471615720524,
+  "w": [
+   0.48393518518518513,
+   0.227672619047619,
+   0.12637362637362637
+  ],
+  "groupA": 67.812,
+  "groupB": 45.702,
+  "score": 5.304160885445496,
+  "folded": 2
+ },
+ {
+  "pair": "NYPM|NYAM",
+  "before": "high",
+  "first": -1,
+  "kind": "cont",
+  "filters": [
+   "volTake"
+  ],
+  "key": "c5|close|sweep|R1.5",
+  "n": 201,
+  "win": 0.5472636815920398,
+  "avgR": 0.3708805970149254,
+  "w": [
+   0.2871585365853659,
+   0.3135593220338983,
+   0.5416666666666666
+  ],
+  "groupA": 50.547,
+  "groupB": 24,
+  "score": 5.258139962541093,
+  "folded": 3
+ },
+ {
+  "pair": "NYPM|NYAM",
+  "before": "any",
+  "first": 1,
+  "kind": "cont",
+  "filters": [
+   "volConf",
+   "!weekend"
+  ],
+  "key": "c5|close|swing|level",
+  "n": 325,
+  "win": 0.5076923076923077,
+  "avgR": 0.28464923076923104,
+  "w": [
+   0.32986713286713293,
+   0.3164356435643566,
+   0.1651851851851852
+  ],
+  "groupA": 72.90000000000003,
+  "groupB": 19.611000000000004,
+  "score": 5.131586985299222,
+  "folded": 1
+ },
+ {
+  "pair": "NYPM|London",
+  "before": "any",
+  "first": 1,
+  "kind": "cont",
+  "filters": [
+   "trendWith",
+   "!weekend"
+  ],
+  "key": "c5|close|sweep|R1.5",
+  "n": 341,
+  "win": 0.5131964809384164,
+  "avgR": 0.2775982404692082,
+  "w": [
+   0.25,
+   0.24496581196581196,
+   0.33771929824561403
+  ],
+  "groupA": 35.787,
+  "groupB": 58.873999999999995,
+  "score": 5.126180550961478,
+  "folded": 2
+ },
+ {
+  "pair": "Out2|NYAM",
+  "before": "neither",
+  "first": -1,
+  "kind": "cont",
+  "filters": [
+   "zoneFvg",
+   "h1With"
+  ],
+  "key": "c15|close|sweep|R1.5",
+  "n": 312,
+  "win": 0.5160256410256411,
+  "avgR": 0.2900641025641026,
+  "w": [
+   0.21019108280254778,
+   0.45569620253164556,
+   0.28289473684210525
+  ],
+  "groupA": 23,
+  "groupB": 67.5,
+  "score": 5.123553579504296,
+  "folded": 1
+ },
+ {
+  "pair": "NYPM|NYAM",
+  "before": "low",
+  "first": 1,
+  "kind": "cont",
+  "filters": [
+   "m15With",
+   "!weekend"
+  ],
+  "key": "c5|close|swing|R2",
+  "n": 204,
+  "win": 0.5098039215686274,
+  "avgR": 0.35616666666666674,
+  "w": [
+   0.4858222222222223,
+   0.25056818181818175,
+   0.25584285714285715
+  ],
+  "groupA": 42.361000000000004,
+  "groupB": 30.297000000000004,
+  "score": 5.087077517265358,
+  "folded": 10
+ },
+ {
+  "pair": "London|Asia",
+  "before": "low",
+  "first": -1,
+  "kind": "cont",
+  "filters": [
+   "zoneSr"
+  ],
+  "key": "c15|close|swing|R1.5",
+  "n": 373,
+  "win": 0.517426273458445,
+  "avgR": 0.26295978552278815,
+  "w": [
+   0.3060248447204969,
+   0.36678160919540226,
+   0.135232
+  ],
+  "groupA": 53.74700000000001,
+  "groupB": 44.336999999999996,
+  "score": 5.0785970113031365,
+  "folded": 6
+ },
+ {
+  "pair": "Out2|London",
+  "before": "any",
+  "first": 1,
+  "kind": "rev",
+  "filters": [
+   "zoneOb",
+   "weekend"
+  ],
+  "key": "c5|close|sweep|R1.5",
+  "n": 399,
+  "win": 0.5012531328320802,
+  "avgR": 0.25034837092731826,
+  "w": [
+   0.4282212389380531,
+   0.2012987012987013,
+   0.1553030303030303
+  ],
+  "groupA": 67.389,
+  "groupB": 32.5,
+  "score": 5.000704792682616
+ },
+ {
+  "pair": "NYPM|London",
+  "before": "high",
+  "first": 1,
+  "kind": "rev",
+  "filters": [
+   "zoneOb",
+   "choch"
+  ],
+  "key": "c15|close|sweep|level",
+  "n": 158,
+  "win": 0.5126582278481012,
+  "avgR": 0.3962088607594937,
+  "w": [
+   0.3585,
+   0.5446825396825397,
+   0.2723582089552239
+  ],
+  "groupA": 43.440000000000005,
+  "groupB": 19.160999999999998,
+  "score": 4.980268154668488,
+  "folded": 9
+ },
+ {
+  "pair": "NYAM|Asia",
+  "before": "high",
+  "first": 1,
+  "kind": "cont",
+  "filters": [
+   "weekend"
+  ],
+  "key": "c5|close|sweep|R1.5",
+  "n": 196,
+  "win": 0.5408163265306123,
+  "avgR": 0.3520408163265306,
+  "w": [
+   0.375,
+   0.33620689655172414,
+   0.34615384615384615
+  ],
+  "groupA": 47.5,
+  "groupB": 21.5,
+  "score": 4.928571428571429,
+  "folded": 1
+ },
+ {
+  "pair": "London|Asia",
+  "before": "neither",
+  "first": 1,
+  "kind": "rev",
+  "filters": [
+   "zoneHTF",
+   "h1With"
+  ],
+  "key": "c15|close|sweep|R1.5",
+  "n": 184,
+  "win": 0.5434782608695652,
+  "avgR": 0.3619945652173913,
+  "w": [
+   0.06557377049180328,
+   0.5517833333333333,
+   0.46825396825396826
+  ],
+  "groupA": 34,
+  "groupB": 32.607,
+  "score": 4.910333186804617,
+  "folded": 5
+ },
+ {
+  "pair": "NYPM|NYAM",
+  "before": "any",
+  "first": 1,
+  "kind": "cont",
+  "filters": [
+   "trendWith",
+   "!weekend"
+  ],
+  "key": "c5|close|swing|level",
+  "n": 221,
+  "win": 0.502262443438914,
+  "avgR": 0.32628959276018127,
+  "w": [
+   0.275032967032967,
+   0.22556338028169015,
+   0.5265593220338984
+  ],
+  "groupA": 46.698000000000015,
+  "groupB": 25.412000000000003,
+  "score": 4.850643517507414,
+  "folded": 1
+ },
+ {
+  "pair": "NYPM|London",
+  "before": "both",
+  "first": 1,
+  "kind": "cont",
+  "filters": [
+   "m15With",
+   "!weekend"
+  ],
+  "key": "c5|mid|swing|R2",
+  "n": 189,
+  "win": 0.5026455026455027,
+  "avgR": 0.35101058201058205,
+  "w": [
+   0.12794805194805192,
+   0.3934181818181818,
+   0.611421052631579
+  ],
+  "groupA": 39.82600000000001,
+  "groupB": 26.514999999999997,
+  "score": 4.825597685381991,
+  "folded": 4
+ },
+ {
+  "pair": "Out1|Asia",
+  "before": "low",
+  "first": -1,
+  "kind": "cont",
+  "filters": [
+   "quick",
+   "weekend"
+  ],
+  "key": "c15|close|swing|level",
+  "n": 218,
+  "win": 0.5,
+  "avgR": 0.3245275229357797,
+  "w": [
+   0.12028169014084503,
+   0.6368749999999999,
+   0.2583975903614457
+  ],
+  "groupA": 38.460000000000015,
+  "groupB": 32.287,
+  "score": 4.7915914543226235,
+  "folded": 1
+ },
+ {
+  "pair": "Out3|NYAM",
+  "before": "both",
+  "first": -1,
+  "kind": "rev",
+  "filters": [
+   "zoneOb",
+   "!weekend"
+  ],
+  "key": "c5|close|sweep|R1.5",
+  "n": 270,
+  "win": 0.5222222222222223,
+  "avgR": 0.2915296296296296,
+  "w": [
+   0.42654545454545456,
+   0.35294117647058826,
+   0.1469351851851852
+  ],
+  "groupA": 52.244,
+  "groupB": 26.469,
+  "score": 4.790320629878237
+ },
+ {
+  "pair": "NYAM|London",
+  "before": "any",
+  "first": 1,
+  "kind": "rev",
+  "filters": [
+   "volLeg",
+   "!weekend"
+  ],
+  "key": "c5|close|sweep|R1.5",
+  "n": 353,
+  "win": 0.5014164305949008,
+  "avgR": 0.25262039660056657,
+  "w": [
+   0.3235294117647059,
+   0.3574,
+   0.09126984126984126
+  ],
+  "groupA": 36.675,
+  "groupB": 52.5,
+  "score": 4.746306339339626,
+  "folded": 3
+ },
+ {
+  "pair": "Out3|NYAM",
+  "before": "any",
+  "first": -1,
+  "kind": "cont",
+  "filters": [
+   "shallow",
+   "weekend"
+  ],
+  "key": "c5|close|zone|R1.5",
+  "n": 185,
+  "win": 0.5405405405405406,
+  "avgR": 0.3487891891891892,
+  "w": [
+   0.5021509433962263,
+   0.24892682926829268,
+   0.35
+  ],
+  "groupA": 43.663,
+  "groupB": 20.863,
+  "score": 4.744045870522505,
+  "folded": 1
+ },
+ {
+  "pair": "Out1|London",
+  "before": "neither",
+  "first": -1,
+  "kind": "cont",
+  "filters": [
+   "trendWith",
+   "weekend"
+  ],
+  "key": "c15|close|swing|R1.5",
+  "n": 270,
+  "win": 0.5259259259259259,
+  "avgR": 0.2870629629629629,
+  "w": [
+   0.23034408602150538,
+   0.0998225806451613,
+   0.4338782608695652
+  ],
+  "groupA": 43.87100000000001,
+  "groupB": 33.635999999999996,
+  "score": 4.716925807172545,
+  "folded": 1
+ },
+ {
+  "pair": "London|Asia",
+  "before": "any",
+  "first": -1,
+  "kind": "cont",
+  "filters": [
+   "zoneSr",
+   "choch"
+  ],
+  "key": "c15|close|swing|level",
+  "n": 240,
+  "win": 0.5,
+  "avgR": 0.3025791666666668,
+  "w": [
+   0.4530975609756098,
+   0.3745671641791045,
+   0.11394505494505493
+  ],
+  "groupA": 27.21,
+  "groupB": 45.409,
+  "score": 4.687536293637275,
+  "folded": 4
+ },
+ {
+  "pair": "Out1|Asia",
+  "before": "low",
+  "first": -1,
+  "kind": "cont",
+  "filters": [
+   "volConf",
+   "weekend"
+  ],
+  "key": "c15|close|swing|level",
+  "n": 156,
+  "win": 0.5192307692307693,
+  "avgR": 0.3707820512820513,
+  "w": [
+   0.3692857142857144,
+   0.5327777777777778,
+   0.2543870967741935
+  ],
+  "groupA": 42.90900000000003,
+  "groupB": 14.933000000000002,
+  "score": 4.631066336196925,
+  "folded": 4
+ },
+ {
+  "pair": "Out2|NYAM",
+  "before": "neither",
+  "first": 1,
+  "kind": "rev",
+  "filters": [
+   "volTake",
+   "weekend"
+  ],
+  "key": "c5|close|zone|R1.5",
+  "n": 371,
+  "win": 0.5040431266846361,
+  "avgR": 0.23927493261455535,
+  "w": [
+   0.3856779661016949,
+   0.1817063492063492,
+   0.16036220472440946
+  ],
+  "groupA": 57.28900000000001,
+  "groupB": 31.482,
+  "score": 4.6087606840805595,
+  "folded": 2
+ },
+ {
+  "pair": "NYPM|NYAM",
+  "before": "any",
+  "first": 1,
+  "kind": "cont",
+  "filters": [
+   "h1With",
+   "!weekend"
+  ],
+  "key": "c15|close|swing|R1.5",
+  "n": 375,
+  "win": 0.5066666666666667,
+  "avgR": 0.23738399999999993,
+  "w": [
+   0.210648,
+   0.19447200000000003,
+   0.30703199999999997
+  ],
+  "groupA": 53.391,
+  "groupB": 35.628,
+  "score": 4.596921393280506,
+  "folded": 2
+ },
+ {
+  "pair": "Out2|London",
+  "before": "any",
+  "first": -1,
+  "kind": "cont",
+  "filters": [
+   "trendWith",
+   "h1With"
+  ],
+  "key": "c15|close|zone|R1.5",
+  "n": 176,
+  "win": 0.5454545454545454,
+  "avgR": 0.3464715909090909,
+  "w": [
+   0.0950967741935484,
+   0.46226415094339623,
+   0.5013606557377049
+  ],
+  "groupA": 21.388,
+  "groupB": 39.591,
+  "score": 4.596465070251862,
+  "folded": 5
+ },
+ {
+  "pair": "Out2|NYAM",
+  "before": "neither",
+  "first": -1,
+  "kind": "rev",
+  "filters": [
+   "takesP4",
+   "!weekend"
+  ],
+  "key": "c15|close|swing|level",
+  "n": 188,
+  "win": 0.5372340425531915,
+  "avgR": 0.3351170212765959,
+  "w": [
+   0.24639062499999997,
+   0.5420461538461541,
+   0.20338983050847462
+  ],
+  "groupA": 38.46200000000001,
+  "groupB": 24.539999999999992,
+  "score": 4.594893097175178,
+  "folded": 3
+ },
+ {
+  "pair": "Out1|Asia",
+  "before": "any",
+  "first": -1,
+  "kind": "cont",
+  "filters": [
+   "volLeg",
+   "shallow"
+  ],
+  "key": "c5|close|swing|level",
+  "n": 208,
+  "win": 0.5192307692307693,
+  "avgR": 0.31692788461538474,
+  "w": [
+   0.25395384615384614,
+   0.23619047619047626,
+   0.4316750000000001
+  ],
+  "groupA": 39.476,
+  "groupB": 26.444999999999997,
+  "score": 4.570798954420417,
+  "folded": 1
+ },
+ {
+  "pair": "Out2|NYAM",
+  "before": "neither",
+  "first": -1,
+  "kind": "rev",
+  "filters": [
+   "trendWith",
+   "!weekend"
+  ],
+  "key": "c15|close|swing|level",
+  "n": 228,
+  "win": 0.5,
+  "avgR": 0.29925877192982464,
+  "w": [
+   0.19216129032258064,
+   0.3910422535211268,
+   0.300557894736842
+  ],
+  "groupA": 54.802,
+  "groupB": 13.429000000000004,
+  "score": 4.518708362745252,
+  "folded": 3
+ },
+ {
+  "pair": "Out3|NYAM",
+  "before": "both",
+  "first": -1,
+  "kind": "rev",
+  "filters": [
+   "volTake",
+   "!weekend"
+  ],
+  "key": "c5|close|sweep|R1.5",
+  "n": 286,
+  "win": 0.513986013986014,
+  "avgR": 0.2667937062937063,
+  "w": [
+   0.2839578947368422,
+   0.39278651685393257,
+   0.14087254901960783
+  ],
+  "groupA": 36.333999999999996,
+  "groupB": 39.969,
+  "score": 4.511890975115497
+ },
+ {
+  "pair": "NYAM|London",
+  "before": "any",
+  "first": 1,
+  "kind": "rev",
+  "filters": [
+   "disp",
+   "!weekend"
+  ],
+  "key": "c5|close|sweep|R1.5",
+  "n": 279,
+  "win": 0.5125448028673835,
+  "avgR": 0.26932258064516124,
+  "w": [
+   0.2867647058823529,
+   0.2845959595959596,
+   0.24523214285714287
+  ],
+  "groupA": 47.525,
+  "groupB": 27.616,
+  "score": 4.498573999864631,
+  "folded": 13
+ },
+ {
+  "pair": "Out3|NYAM",
+  "before": "any",
+  "first": -1,
+  "kind": "rev",
+  "filters": [
+   "volTake",
+   "weekend"
+  ],
+  "key": "c15|close|swing|level",
+  "n": 239,
+  "win": 0.5062761506276151,
+  "avgR": 0.2895648535564853,
+  "w": [
+   0.14357142857142854,
+   0.41456,
+   0.3643030303030302
+  ],
+  "groupA": 49.870999999999995,
+  "groupB": 19.334999999999997,
+  "score": 4.476564001020216,
+  "folded": 2
+ },
+ {
+  "pair": "Out1|London",
+  "before": "neither",
+  "first": 1,
+  "kind": "rev",
+  "filters": [
+   "trendAgainst",
+   "disp"
+  ],
+  "key": "c5|close|swing|R1.5",
+  "n": 252,
+  "win": 0.5277777777777778,
+  "avgR": 0.2818611111111111,
+  "w": [
+   0.3070612244897959,
+   0.11476851851851852,
+   0.45882105263157896
+  ],
+  "groupA": 45.895,
+  "groupB": 25.134,
+  "score": 4.4744064255620675,
+  "folded": 4
+ },
+ {
+  "pair": "NYAM|London",
+  "before": "any",
+  "first": 1,
+  "kind": "cont",
+  "filters": [
+   "shallow",
+   "choch"
+  ],
+  "key": "c15|close|sweep|R1.5",
+  "n": 180,
+  "win": 0.5333333333333333,
+  "avgR": 0.3333333333333333,
+  "w": [
+   -0.010416666666666666,
+   0.5845070422535211,
+   0.3114754098360656
+  ],
+  "groupA": 29.5,
+  "groupB": 30.5,
+  "score": 4.47213595499958
+ },
+ {
+  "pair": "Out2|London",
+  "before": "any",
+  "first": -1,
+  "kind": "cont",
+  "filters": [
+   "zoneFvg",
+   "!weekend"
+  ],
+  "key": "c15|close|sweep|R1.5",
+  "n": 176,
+  "win": 0.5340909090909091,
+  "avgR": 0.33409090909090905,
+  "w": [
+   0.15334090909090908,
+   0.6666666666666666,
+   0.33265
+  ],
+  "groupA": 36.748000000000005,
+  "groupB": 22.052,
+  "score": 4.432216765293124,
+  "folded": 1
+ },
+ {
+  "pair": "Out2|London",
+  "before": "any",
+  "first": -1,
+  "kind": "rev",
+  "filters": [
+   "zoneFvg",
+   "takesP4"
+  ],
+  "key": "c15|close|swing|R2",
+  "n": 150,
+  "win": 0.5,
+  "avgR": 0.36085333333333336,
+  "w": [
+   0.14483333333333334,
+   0.3053207547169811,
+   0.7005813953488372
+  ],
+  "groupA": 24.660999999999998,
+  "groupB": 29.467,
+  "score": 4.419532693245595,
+  "folded": 1
+ },
+ {
+  "pair": "NYPM|London",
+  "before": "any",
+  "first": 1,
+  "kind": "cont",
+  "filters": [
+   "shallow",
+   "!weekend"
+  ],
+  "key": "c15|close|swing|level",
+  "n": 214,
+  "win": 0.5093457943925234,
+  "avgR": 0.3018598130841121,
+  "w": [
+   0.18012857142857144,
+   0.33476,
+   0.38959420289855073
+  ],
+  "groupA": 36.768999999999984,
+  "groupB": 27.829,
+  "score": 4.415828371393919,
+  "folded": 3
+ },
+ {
+  "pair": "London|Asia",
+  "before": "any",
+  "first": 1,
+  "kind": "rev",
+  "filters": [
+   "trendAgainst",
+   "shallow"
+  ],
+  "key": "c15|close|sweep|R1.5",
+  "n": 246,
+  "win": 0.5121951219512195,
+  "avgR": 0.2804878048780488,
+  "w": [
+   0.3333333333333333,
+   0.2631578947368421,
+   0.26373626373626374
+  ],
+  "groupA": 54.5,
+  "groupB": 14.5,
+  "score": 4.399279320137035
+ },
+ {
+  "pair": "Out2|London",
+  "before": "both",
+  "first": -1,
+  "kind": "cont",
+  "filters": [
+   "trendWith",
+   "h1With"
+  ],
+  "key": "c15|close|sweep|R1.5",
+  "n": 197,
+  "win": 0.5228426395939086,
+  "avgR": 0.3125380710659898,
+  "w": [
+   0.22534482758620691,
+   0.5671641791044776,
+   0.14583333333333334
+  ],
+  "groupA": 43.478,
+  "groupB": 18.092,
+  "score": 4.3866808677555955,
+  "folded": 3
+ },
+ {
+  "pair": "London|Asia",
+  "before": "low",
+  "first": -1,
+  "kind": "cont",
+  "filters": [
+   "volLeg"
+  ],
+  "key": "c5|close|swing|level",
+  "n": 187,
+  "win": 0.5026737967914439,
+  "avgR": 0.31980748663101605,
+  "w": [
+   0.33506557377049173,
+   0.45136206896551734,
+   0.19391176470588234
+  ],
+  "groupA": 41.51300000000001,
+  "groupB": 18.290999999999997,
+  "score": 4.3733016052498925,
+  "folded": 4
+ },
+ {
+  "pair": "Out2|London",
+  "before": "both",
+  "first": 1,
+  "kind": "cont",
+  "filters": [
+   "zoneSr",
+   "!weekend"
+  ],
+  "key": "c5|close|zone|level",
+  "n": 169,
+  "win": 0.5029585798816568,
+  "avgR": 0.3358106508875739,
+  "w": [
+   0.25952727272727266,
+   0.36921428571428566,
+   0.37589655172413794
+  ],
+  "groupA": 38.39900000000001,
+  "groupB": 18.353,
+  "score": 4.365538461538461,
+  "folded": 10
+ },
+ {
+  "pair": "London|Asia",
+  "before": "low",
+  "first": -1,
+  "kind": "cont",
+  "filters": [
+   "zoneSr",
+   "choch"
+  ],
+  "key": "c15|close|zone|R1.5",
+  "n": 175,
+  "win": 0.5428571428571428,
+  "avgR": 0.3282285714285715,
+  "w": [
+   0.31448837209302327,
+   0.131875,
+   0.44746428571428576
+  ],
+  "groupA": 23.259999999999998,
+  "groupB": 34.18,
+  "score": 4.342055865930003,
+  "folded": 6
+ },
+ {
+  "pair": "Out1|Asia",
+  "before": "low",
+  "first": -1,
+  "kind": "cont",
+  "filters": [
+   "zone",
+   "trendWith"
+  ],
+  "key": "c5|close|swing|level",
+  "n": 177,
+  "win": 0.5084745762711864,
+  "avgR": 0.3252485875706215,
+  "w": [
+   0.549375,
+   0.05236585365853659,
+   0.24792187499999996
+  ],
+  "groupA": 39.766000000000005,
+  "groupB": 17.803,
+  "score": 4.327151018609485,
+  "folded": 3
+ },
+ {
+  "pair": "Out2|London",
+  "before": "low",
+  "first": -1,
+  "kind": "rev",
+  "filters": [
+   "zoneOb",
+   "h1With"
+  ],
+  "key": "c5|close|zone|R2",
+  "n": 157,
+  "win": 0.5095541401273885,
+  "avgR": 0.3444777070063695,
+  "w": [
+   0.13367924528301886,
+   0.7243777777777778,
+   0.24408474576271189
+  ],
+  "groupA": 44.754000000000005,
+  "groupB": 9.329,
+  "score": 4.316293297266242,
+  "folded": 2
+ },
+ {
+  "pair": "Out2|London",
+  "before": "both",
+  "first": 1,
+  "kind": "rev",
+  "filters": [
+   "weekend"
+  ],
+  "key": "c5|close|swing|level",
+  "n": 195,
+  "win": 0.5025641025641026,
+  "avgR": 0.30778461538461527,
+  "w": [
+   0.5133333333333333,
+   0.4455789473684211,
+   0.048974358974358964
+  ],
+  "groupA": 54.60499999999998,
+  "groupB": 5.412999999999999,
+  "score": 4.297978251009867,
+  "folded": 5
+ },
+ {
+  "pair": "Out2|London",
+  "before": "any",
+  "first": 1,
+  "kind": "rev",
+  "filters": [
+   "trendAgainst",
+   "weekend"
+  ],
+  "key": "c5|close|swing|level",
+  "n": 172,
+  "win": 0.5058139534883721,
+  "avgR": 0.32744767441860445,
+  "w": [
+   0.4418913043478262,
+   0.1594057971014493,
+   0.43850877192982446
+  ],
+  "groupA": 32.77499999999999,
+  "groupB": 23.546,
+  "score": 4.294435989851311,
+  "folded": 3
+ },
+ {
+  "pair": "Out2|NYAM",
+  "before": "neither",
+  "first": 1,
+  "kind": "rev",
+  "filters": [
+   "disp",
+   "weekend"
+  ],
+  "key": "c5|close|zone|R1.5",
+  "n": 215,
+  "win": 0.5255813953488372,
+  "avgR": 0.2925674418604651,
+  "w": [
+   0.6428909090909091,
+   0.06946753246753247,
+   0.2673975903614458
+  ],
+  "groupA": 33.695999999999984,
+  "groupB": 29.206000000000003,
+  "score": 4.289880794137172,
+  "folded": 3
+ },
+ {
+  "pair": "Out1|Asia",
+  "before": "low",
+  "first": -1,
+  "kind": "cont",
+  "filters": [
+   "zoneSr",
+   "quick"
+  ],
+  "key": "c15|close|swing|R1.5",
+  "n": 301,
+  "win": 0.5083056478405316,
+  "avgR": 0.24658139534883722,
+  "w": [
+   0.27006956521739134,
+   0.27293670886075944,
+   0.2018785046728972
+  ],
+  "groupA": 31.905999999999995,
+  "groupB": 42.315000000000005,
+  "score": 4.278027319242603
+ },
+ {
+  "pair": "Out2|NYAM",
+  "before": "neither",
+  "first": 1,
+  "kind": "cont",
+  "filters": [
+   "zoneFvg",
+   "trendAgainst"
+  ],
+  "key": "c15|close|sweep|R1.5",
+  "n": 208,
+  "win": 0.5192307692307693,
+  "avgR": 0.29620192307692306,
+  "w": [
+   0.5068493150684932,
+   0.03569736842105263,
+   0.37113559322033896
+  ],
+  "groupA": 48.213,
+  "groupB": 13.397,
+  "score": 4.271884886179545,
+  "folded": 1
+ },
+ {
+  "pair": "NYPM|London",
+  "before": "any",
+  "first": 1,
+  "kind": "cont",
+  "filters": [
+   "premium",
+   "shallow"
+  ],
+  "key": "c5|close|sweep|R1.5",
+  "n": 163,
+  "win": 0.5337423312883436,
+  "avgR": 0.3343558282208589,
+  "w": [
+   0.30434782608695654,
+   0.3888888888888889,
+   0.3194444444444444
+  ],
+  "groupA": 39,
+  "groupB": 15.5,
+  "score": 4.268769452434367
+ },
+ {
+  "pair": "NYAM|London",
+  "before": "high",
+  "first": 1,
+  "kind": "rev",
+  "filters": [
+   "h1With",
+   "!weekend"
+  ],
+  "key": "c5|close|sweep|R1.5",
+  "n": 252,
+  "win": 0.5079365079365079,
+  "avgR": 0.2685515873015873,
+  "w": [
+   0.3141025641025641,
+   0.003070175438596504,
+   0.36752136752136755
+  ],
+  "groupA": 36.675,
+  "groupB": 31,
+  "score": 4.2631242851499085,
+  "folded": 2
+ },
+ {
+  "pair": "Out3|NYAM",
+  "before": "any",
+  "first": -1,
+  "kind": "cont",
+  "filters": [
+   "h1With",
+   "weekend"
+  ],
+  "key": "c15|close|zone|R1.5",
+  "n": 197,
+  "win": 0.5177664974619289,
+  "avgR": 0.30289847715736046,
+  "w": [
+   0.5732666666666667,
+   0.2623493975903614,
+   0.06481481481481481
+  ],
+  "groupA": 33.171,
+  "groupB": 26.5,
+  "score": 4.251382719828557,
+  "folded": 1
+ },
+ {
+  "pair": "Out3|NYAM",
+  "before": "any",
+  "first": -1,
+  "kind": "cont",
+  "filters": [
+   "zoneSr",
+   "weekend"
+  ],
+  "key": "c15|close|swing|R1.5",
+  "n": 256,
+  "win": 0.515625,
+  "avgR": 0.26509765625,
+  "w": [
+   0.4109578947368421,
+   0.181625,
+   0.17310204081632652
+  ],
+  "groupA": 49.934000000000005,
+  "groupB": 17.931,
+  "score": 4.2415625,
+  "folded": 1
+ },
+ {
+  "pair": "Out2|London",
+  "before": "both",
+  "first": 1,
+  "kind": "cont",
+  "filters": [
+   "quick",
+   "!weekend"
+  ],
+  "key": "c5|close|sweep|R1.5",
+  "n": 225,
+  "win": 0.5111111111111111,
+  "avgR": 0.28255555555555556,
+  "w": [
+   0.4308214285714286,
+   0.20253164556962025,
+   0.18364516129032257
+  ],
+  "groupA": 43.385999999999996,
+  "groupB": 20.189,
+  "score": 4.238333333333333
+ },
+ {
+  "pair": "NYAM|London",
+  "before": "high",
+  "first": 1,
+  "kind": "cont",
+  "filters": [
+   "h1With",
+   "shallow"
+  ],
+  "key": "c15|close|sweep|R1.5",
+  "n": 172,
+  "win": 0.5290697674418605,
+  "avgR": 0.3226744186046512,
+  "w": [
+   0.2765957446808511,
+   0.4393939393939394,
+   0.2288135593220339
+  ],
+  "groupA": 35,
+  "groupB": 20.5,
+  "score": 4.2318353267297795
+ },
+ {
+  "pair": "Out2|NYAM",
+  "before": "neither",
+  "first": 1,
+  "kind": "cont",
+  "filters": [
+   "takesP4",
+   "!weekend"
+  ],
+  "key": "c5|close|sweep|R1.5",
+  "n": 212,
+  "win": 0.5235849056603774,
+  "avgR": 0.2898396226415094,
+  "w": [
+   0.250344262295082,
+   0.336625,
+   0.27105633802816903
+  ],
+  "groupA": 38.446,
+  "groupB": 23,
+  "score": 4.220128606195573,
+  "folded": 7
+ },
+ {
+  "pair": "Out1|Asia",
+  "before": "low",
+  "first": -1,
+  "kind": "cont",
+  "filters": [
+   "zone",
+   "h1With"
+  ],
+  "key": "c15|close|swing|R1.5",
+  "n": 253,
+  "win": 0.5177865612648221,
+  "avgR": 0.26412252964426874,
+  "w": [
+   0.3256739130434783,
+   0.3612459016393442,
+   0.14825
+  ],
+  "groupA": 33.556,
+  "groupB": 33.266999999999996,
+  "score": 4.201126015536664,
+  "folded": 1
+ },
+ {
+  "pair": "NYAM|London",
+  "before": "high",
+  "first": 1,
+  "kind": "cont",
+  "filters": [
+   "shallow",
+   "!weekend"
+  ],
+  "key": "c15|close|sweep|R1.5",
+  "n": 216,
+  "win": 0.5138888888888888,
+  "avgR": 0.2847222222222222,
+  "w": [
+   0.3333333333333333,
+   0.3924050632911392,
+   0.16847826086956522
+  ],
+  "groupA": 32.5,
+  "groupB": 29,
+  "score": 4.184544977254596
+ },
+ {
+  "pair": "NYAM|Asia",
+  "before": "high",
+  "first": 1,
+  "kind": "cont",
+  "filters": [
+   "choch"
+  ],
+  "key": "c5|close|sweep|R1.5",
+  "n": 168,
+  "win": 0.5297619047619048,
+  "avgR": 0.32263690476190476,
+  "w": [
+   0.20456249999999998,
+   0.3714029850746269,
+   0.36792452830188677
+  ],
+  "groupA": 37.819,
+  "groupB": 16.384,
+  "score": 4.181852238997634
+ },
+ {
+  "pair": "London|Asia",
+  "before": "low",
+  "first": 1,
+  "kind": "cont",
+  "filters": [
+   "shallow"
+  ],
+  "key": "c5|close|sweep|R1.5",
+  "n": 160,
+  "win": 0.53125,
+  "avgR": 0.328125,
+  "w": [
+   0.25,
+   0.08333333333333333,
+   0.5909090909090909
+  ],
+  "groupA": 10.5,
+  "groupB": 42,
+  "score": 4.150489428970998,
+  "folded": 1
+ },
+ {
+  "pair": "Out3|NYAM",
+  "before": "both",
+  "first": -1,
+  "kind": "rev",
+  "filters": [
+   "zoneFvg",
+   "disp"
+  ],
+  "key": "c5|close|sweep|R1.5",
+  "n": 214,
+  "win": 0.514018691588785,
+  "avgR": 0.28154672897196265,
+  "w": [
+   0.22762686567164175,
+   0.36619718309859156,
+   0.25
+  ],
+  "groupA": 54.751000000000005,
+  "groupB": 5.5,
+  "score": 4.118673568916299,
+  "folded": 1
+ },
+ {
+  "pair": "London|Asia",
+  "before": "any",
+  "first": -1,
+  "kind": "cont",
+  "filters": [
+   "h1With",
+   "shallow"
+  ],
+  "key": "c15|close|zone|R1.5",
+  "n": 296,
+  "win": 0.5033783783783784,
+  "avgR": 0.2367972972972973,
+  "w": [
+   0.2745555555555555,
+   0.15708333333333332,
+   0.26456488549618323
+  ],
+  "groupA": 30.385999999999996,
+  "groupB": 39.705999999999996,
+  "score": 4.07401474741589,
+  "folded": 1
+ },
+ {
+  "pair": "NYPM|NYAM",
+  "before": "neither",
+  "first": 1,
+  "kind": "cont",
+  "filters": [],
+  "key": "c5|close|swing|level",
+  "n": 192,
+  "win": 0.5104166666666666,
+  "avgR": 0.2925208333333334,
+  "w": [
+   0.08153521126760563,
+   0.12978431372549015,
+   0.6250857142857142
+  ],
+  "groupA": 41.54100000000001,
+  "groupB": 14.623,
+  "score": 4.0532875648457685,
+  "folded": 3
+ },
+ {
+  "pair": "London|Asia",
+  "before": "high",
+  "first": 1,
+  "kind": "cont",
+  "filters": [
+   "zoneSr",
+   "volConf"
+  ],
+  "key": "c15|close|sweep|R1.5",
+  "n": 198,
+  "win": 0.5151515151515151,
+  "avgR": 0.2878787878787879,
+  "w": [
+   0.42857142857142855,
+   0.2903225806451613,
+   0.20689655172413793
+  ],
+  "groupA": 39,
+  "groupB": 18,
+  "score": 4.050813610756599,
+  "folded": 1
+ },
+ {
+  "pair": "NYPM|NYAM",
+  "before": "both",
+  "first": 1,
+  "kind": "cont",
+  "filters": [
+   "m15With",
+   "!weekend"
+  ],
+  "key": "c5|close|sweep|R1.5",
+  "n": 201,
+  "win": 0.5223880597014925,
+  "avgR": 0.2856119402985074,
+  "w": [
+   0.08501639344262295,
+   0.31053846153846154,
+   0.45161290322580644
+  ],
+  "groupA": 31.534,
+  "groupB": 25.874000000000002,
+  "score": 4.04924811152104,
+  "folded": 1
+ },
+ {
+  "pair": "Out3|NYAM",
+  "before": "any",
+  "first": -1,
+  "kind": "cont",
+  "filters": [
+   "quick",
+   "weekend"
+  ],
+  "key": "c5|close|zone|R1.5",
+  "n": 222,
+  "win": 0.5135135135135135,
+  "avgR": 0.27141441441441444,
+  "w": [
+   0.3936142857142857,
+   0.2609285714285714,
+   0.132037037037037
+  ],
+  "groupA": 37.106,
+  "groupB": 23.148,
+  "score": 4.043983695086583
+ },
+ {
+  "pair": "Out3|NYAM",
+  "before": "both",
+  "first": -1,
+  "kind": "cont",
+  "filters": [
+   "m15With",
+   "weekend"
+  ],
+  "key": "c5|close|zone|R1.5",
+  "n": 153,
+  "win": 0.5294117647058824,
+  "avgR": 0.3262483660130719,
+  "w": [
+   0.6072916666666667,
+   0.14138709677419356,
+   0.27906976744186046
+  ],
+  "groupA": 33.916,
+  "groupB": 16,
+  "score": 4.035469419771198,
+  "folded": 6
+ },
+ {
+  "pair": "Out3|NYAM",
+  "before": "low",
+  "first": -1,
+  "kind": "rev",
+  "filters": [
+   "zoneOb",
+   "trendAgainst"
+  ],
+  "key": "c5|close|sweep|R1.5",
+  "n": 256,
+  "win": 0.5,
+  "avgR": 0.2513046875,
+  "w": [
+   0.11937837837837838,
+   0.125,
+   0.44607843137254904
+  ],
+  "groupA": 47.334,
+  "groupB": 17,
+  "score": 4.020875,
+  "folded": 1
+ },
+ {
+  "pair": "Out1|Asia",
+  "before": "low",
+  "first": -1,
+  "kind": "cont",
+  "filters": [
+   "trendWith"
+  ],
+  "key": "c15|close|swing|R1.5",
+  "n": 246,
+  "win": 0.5040650406504065,
+  "avgR": 0.2563048780487805,
+  "w": [
+   0.48761458333333335,
+   -0.0077164179104477594,
+   0.20189156626506022
+  ],
+  "groupA": 36.510000000000005,
+  "groupB": 26.540999999999997,
+  "score": 4.019984933535654,
+  "folded": 1
+ },
+ {
+  "pair": "Out2|London",
+  "before": "any",
+  "first": -1,
+  "kind": "cont",
+  "filters": [
+   "zoneHTF",
+   "trendWith"
+  ],
+  "key": "c15|close|sweep|R1.5",
+  "n": 268,
+  "win": 0.5,
+  "avgR": 0.2445970149253731,
+  "w": [
+   0.06754639175257732,
+   0.3719512195121951,
+   0.3202247191011236
+  ],
+  "groupA": 41.5,
+  "groupB": 24.052,
+  "score": 4.004225708222259,
+  "folded": 1
+ },
+ {
+  "pair": "Out1|Asia",
+  "before": "any",
+  "first": -1,
+  "kind": "cont",
+  "filters": [
+   "shallow",
+   "choch"
+  ],
+  "key": "c5|close|zone|R1.5",
+  "n": 167,
+  "win": 0.5329341317365269,
+  "avgR": 0.30858682634730533,
+  "w": [
+   0.22526153846153843,
+   0.569974358974359,
+   0.23274603174603176
+  ],
+  "groupA": 28.25,
+  "groupB": 23.284000000000002,
+  "score": 3.98782064654142
+ },
+ {
+  "pair": "NYPM|London",
+  "before": "both",
+  "first": 1,
+  "kind": "cont",
+  "filters": [
+   "m15With",
+   "quick"
+  ],
+  "key": "c5|mid|swing|level",
+  "n": 186,
+  "win": 0.5,
+  "avgR": 0.2923333333333334,
+  "w": [
+   0.1632602739726027,
+   0.2955510204081632,
+   0.43709375
+  ],
+  "groupA": 38.105,
+  "groupB": 16.269,
+  "score": 3.9868951160855324,
+  "folded": 2
+ },
+ {
+  "pair": "London|Asia",
+  "before": "any",
+  "first": 1,
+  "kind": "cont",
+  "filters": [
+   "volTake",
+   "takesP4"
+  ],
+  "key": "c5|close|swing|level",
+  "n": 150,
+  "win": 0.5,
+  "avgR": 0.3250866666666666,
+  "w": [
+   0.37092857142857144,
+   0.31596,
+   0.29975862068965514
+  ],
+  "groupA": 33.617999999999995,
+  "groupB": 15.145000000000001,
+  "score": 3.9814822775778693
+ },
+ {
+  "pair": "NYPM|NYAM",
+  "before": "high",
+  "first": -1,
+  "kind": "cont",
+  "filters": [],
+  "key": "c5|close|swing|R1.5",
+  "n": 251,
+  "win": 0.5099601593625498,
+  "avgR": 0.25107171314741034,
+  "w": [
+   0.24520535714285713,
+   0.28555405405405404,
+   0.2219230769230769
+  ],
+  "groupA": 38.59199999999999,
+  "groupB": 24.427000000000003,
+  "score": 3.977724008882045,
+  "folded": 2
+ },
+ {
+  "pair": "Out2|NYAM",
+  "before": "neither",
+  "first": -1,
+  "kind": "cont",
+  "filters": [
+   "h1With",
+   "choch"
+  ],
+  "key": "c15|close|zone|R1.5",
+  "n": 252,
+  "win": 0.5119047619047619,
+  "avgR": 0.2500396825396826,
+  "w": [
+   0.17248039215686276,
+   0.44366197183098594,
+   0.17616455696202535
+  ],
+  "groupA": 37.445,
+  "groupB": 25.565,
+  "score": 3.969256907385236,
+  "folded": 1
+ },
+ {
+  "pair": "London|Asia",
+  "before": "neither",
+  "first": -1,
+  "kind": "cont",
+  "filters": [
+   "shallow",
+   "quick"
+  ],
+  "key": "c5|close|zone|R1.5",
+  "n": 173,
+  "win": 0.5375722543352601,
+  "avgR": 0.3011271676300578,
+  "w": [
+   0.15415254237288134,
+   0.4569245283018868,
+   0.30791803278688523
+  ],
+  "groupA": 38.45100000000001,
+  "groupB": 13.643999999999998,
+  "score": 3.960709506854531
+ },
+ {
+  "pair": "London|Asia",
+  "before": "high",
+  "first": 1,
+  "kind": "cont",
+  "filters": [
+   "trendAgainst"
+  ],
+  "key": "c5|close|zone|R1.5",
+  "n": 180,
+  "win": 0.5222222222222223,
+  "avgR": 0.29432777777777774,
+  "w": [
+   0.3594473684210526,
+   0.4590178571428572,
+   0.1583139534883721
+  ],
+  "groupA": 26.929000000000002,
+  "groupB": 26.05,
+  "score": 3.9488215126653783,
+  "folded": 2
+ },
+ {
+  "pair": "Out2|NYAM",
+  "before": "neither",
+  "first": -1,
+  "kind": "cont",
+  "filters": [
+   "zoneFvg",
+   "trendWith"
+  ],
+  "key": "c15|close|sweep|R1.5",
+  "n": 251,
+  "win": 0.50199203187251,
+  "avgR": 0.24921115537848607,
+  "w": [
+   0.168416,
+   0.33064516129032256,
+   0.328125
+  ],
+  "groupA": 16.5,
+  "groupB": 46.052,
+  "score": 3.9482472302573783,
+  "folded": 1
+ },
+ {
+  "pair": "Out1|Asia",
+  "before": "high",
+  "first": 1,
+  "kind": "rev",
+  "filters": [
+   "trendAgainst",
+   "takesP4"
+  ],
+  "key": "c5|close|sweep|R1.5",
+  "n": 217,
+  "win": 0.5069124423963134,
+  "avgR": 0.2672811059907834,
+  "w": [
+   0.3,
+   0.32142857142857145,
+   0.211340206185567
+  ],
+  "groupA": 47.5,
+  "groupB": 10.5,
+  "score": 3.9372965531523576
+ },
+ {
+  "pair": "Out2|NYAM",
+  "before": "neither",
+  "first": 1,
+  "kind": "rev",
+  "filters": [
+   "h1With",
+   "m15With"
+  ],
+  "key": "c15|close|swing|level",
+  "n": 155,
+  "win": 0.5032258064516129,
+  "avgR": 0.31573548387096784,
+  "w": [
+   0.2587205882352941,
+   0.6120652173913044,
+   0.07782926829268294
+  ],
+  "groupA": 20.433,
+  "groupB": 28.506,
+  "score": 3.9308750737159404,
+  "folded": 5
+ },
+ {
+  "pair": "London|Asia",
+  "before": "any",
+  "first": -1,
+  "kind": "cont",
+  "filters": [
+   "zone",
+   "trendWith"
+  ],
+  "key": "c15|close|swing|R1.5",
+  "n": 294,
+  "win": 0.5102040816326531,
+  "avgR": 0.22876190476190475,
+  "w": [
+   0.2636890756302521,
+   0.16736363636363638,
+   0.23459183673469386
+  ],
+  "groupA": 36.263000000000005,
+  "groupB": 30.993000000000006,
+  "score": 3.922449574776796,
+  "folded": 2
+ },
+ {
+  "pair": "NYPM|London",
+  "before": "any",
+  "first": 1,
+  "kind": "cont",
+  "filters": [
+   "h1With",
+   "disp"
+  ],
+  "key": "c5|close|sweep|R1.5",
+  "n": 152,
+  "win": 0.5263157894736842,
+  "avgR": 0.3177631578947368,
+  "w": [
+   0.40625,
+   0.1792452830188679,
+   0.3784313725490196
+  ],
+  "groupA": 31.299999999999997,
+  "groupB": 17,
+  "score": 3.9176473203079145,
+  "folded": 3
+ },
+ {
+  "pair": "Out2|NYAM",
+  "before": "neither",
+  "first": -1,
+  "kind": "rev",
+  "filters": [
+   "trendAgainst",
+   "shallow"
+  ],
+  "key": "c15|close|swing|level",
+  "n": 157,
+  "win": 0.5159235668789809,
+  "avgR": 0.3123184713375797,
+  "w": [
+   0.2345405405405404,
+   0.17058974358974358,
+   0.5687499999999998
+  ],
+  "groupA": 33.14299999999999,
+  "groupB": 15.891000000000002,
+  "score": 3.913339229298539,
+  "folded": 3
+ },
+ {
+  "pair": "Out3|NYAM",
+  "before": "both",
+  "first": -1,
+  "kind": "rev",
+  "filters": [
+   "zoneFvg",
+   "trendAgainst"
+  ],
+  "key": "c5|close|sweep|R1.5",
+  "n": 170,
+  "win": 0.5294117647058824,
+  "avgR": 0.29978823529411763,
+  "w": [
+   0.3347101449275362,
+   0.22641509433962265,
+   0.33060416666666664
+  ],
+  "groupA": 26.495,
+  "groupB": 24.469,
+  "score": 3.908760369161739
+ },
+ {
+  "pair": "Out3|NYAM",
+  "before": "both",
+  "first": 1,
+  "kind": "rev",
+  "filters": [
+   "choch",
+   "weekend"
+  ],
+  "key": "c15|close|sweep|R1.5",
+  "n": 241,
+  "win": 0.5020746887966805,
+  "avgR": 0.25158921161825726,
+  "w": [
+   0.2676056338028169,
+   0.28844,
+   0.21052631578947367
+  ],
+  "groupA": 42.133,
+  "groupB": 18.5,
+  "score": 3.9057148728561577,
+  "folded": 1
+ },
+ {
+  "pair": "NYPM|London",
+  "before": "any",
+  "first": 1,
+  "kind": "cont",
+  "filters": [
+   "premium",
+   "!weekend"
+  ],
+  "key": "c15|close|sweep|R1.5",
+  "n": 178,
+  "win": 0.5168539325842697,
+  "avgR": 0.29213483146067415,
+  "w": [
+   0.1956521739130435,
+   0.30952380952380953,
+   0.3805970149253731
+  ],
+  "groupA": 32.5,
+  "groupB": 19.5,
+  "score": 3.8975647827784794
+ },
+ {
+  "pair": "Out1|Asia",
+  "before": "high",
+  "first": 1,
+  "kind": "rev",
+  "filters": [
+   "disp",
+   "!weekend"
+  ],
+  "key": "c5|close|swing|R1.5",
+  "n": 270,
+  "win": 0.5074074074074074,
+  "avgR": 0.23700370370370366,
+  "w": [
+   0.23963636363636362,
+   0.287537037037037,
+   0.17834375000000002
+  ],
+  "groupA": 19.812,
+  "groupB": 44.178999999999995,
+  "score": 3.8943682419236754
+ },
+ {
+  "pair": "Out2|London",
+  "before": "both",
+  "first": 1,
+  "kind": "cont",
+  "filters": [
+   "m15With"
+  ],
+  "key": "c15|close|swing|R1.5",
+  "n": 288,
+  "win": 0.5208333333333334,
+  "avgR": 0.22824652777777787,
+  "w": [
+   0.19748076923076927,
+   0.2254893617021276,
+   0.26667777777777774
+  ],
+  "groupA": 51.06600000000001,
+  "groupB": 14.669,
+  "score": 3.8734720217748095,
+  "folded": 20
+ },
+ {
+  "pair": "NYAM|London",
+  "before": "any",
+  "first": 1,
+  "kind": "cont",
+  "filters": [
+   "h1With",
+   "choch"
+  ],
+  "key": "c15|close|sweep|R1.5",
+  "n": 227,
+  "win": 0.5022026431718062,
+  "avgR": 0.25691189427312777,
+  "w": [
+   0.051254545454545455,
+   0.4166666666666667,
+   0.21951219512195122
+  ],
+  "groupA": 31.319000000000003,
+  "groupB": 27,
+  "score": 3.8707679809198767,
+  "folded": 2
+ },
+ {
+  "pair": "Out1|Asia",
+  "before": "both",
+  "first": -1,
+  "kind": "cont",
+  "filters": [
+   "quick"
+  ],
+  "key": "c15|close|sweep|R1.5",
+  "n": 174,
+  "win": 0.5172413793103449,
+  "avgR": 0.29310344827586204,
+  "w": [
+   0.1792452830188679,
+   0.21323529411764705,
+   0.5094339622641509
+  ],
+  "groupA": 13,
+  "groupB": 38,
+  "score": 3.8663000222524073,
+  "folded": 1
+ },
+ {
+  "pair": "Out1|Asia",
+  "before": "low",
+  "first": -1,
+  "kind": "cont",
+  "filters": [
+   "zoneHTF",
+   "shallow"
+  ],
+  "key": "c15|close|swing|R1.5",
+  "n": 268,
+  "win": 0.5074626865671642,
+  "avgR": 0.2348544776119403,
+  "w": [
+   0.14136792452830185,
+   0.28218461538461537,
+   0.30529896907216497
+  ],
+  "groupA": 23.615,
+  "groupB": 39.32599999999999,
+  "score": 3.844733498615104
+ },
+ {
+  "pair": "Out2|London",
+  "before": "any",
+  "first": 1,
+  "kind": "cont",
+  "filters": [
+   "takesP4",
+   "!weekend"
+  ],
+  "key": "c15|close|sweep|R1.5",
+  "n": 176,
+  "win": 0.5227272727272727,
+  "avgR": 0.2894602272727273,
+  "w": [
+   0.31544680851063833,
+   0.3661290322580645,
+   0.20028358208955224
+  ],
+  "groupA": 19.006,
+  "groupB": 31.939,
+  "score": 3.840123862378542
+ },
+ {
+  "pair": "London|Asia",
+  "before": "neither",
+  "first": 1,
+  "kind": "cont",
+  "filters": [
+   "m15With",
+   "quick"
+  ],
+  "key": "c15|close|zone|R1.5",
+  "n": 221,
+  "win": 0.5067873303167421,
+  "avgR": 0.25806787330316744,
+  "w": [
+   0.14829577464788732,
+   0.3749886363636364,
+   0.2178225806451613
+  ],
+  "groupA": 33.042,
+  "groupB": 23.991,
+  "score": 3.8364547459991694,
+  "folded": 4
+ },
+ {
+  "pair": "NYPM|NYAM",
+  "before": "any",
+  "first": 1,
+  "kind": "cont",
+  "filters": [
+   "volConf",
+   "!weekend"
+  ],
+  "key": "c15|close|swing|R1.5",
+  "n": 268,
+  "win": 0.503731343283582,
+  "avgR": 0.23433582089552238,
+  "w": [
+   0.4358392857142858,
+   0.12339024390243908,
+   0.052297297297297284
+  ],
+  "groupA": 39.309000000000026,
+  "groupB": 23.492999999999995,
+  "score": 3.8362427222323405,
+  "folded": 1
+ },
+ {
+  "pair": "Out1|London",
+  "before": "neither",
+  "first": -1,
+  "kind": "cont",
+  "filters": [
+   "premium",
+   "h1With"
+  ],
+  "key": "c5|close|swing|R1.5",
+  "n": 264,
+  "win": 0.5037878787878788,
+  "avgR": 0.23604924242424244,
+  "w": [
+   0.02817391304347827,
+   0.44770454545454547,
+   0.1960280373831776
+  ],
+  "groupA": 50.161,
+  "groupB": 12.155999999999999,
+  "score": 3.8353462216795395,
+  "folded": 3
+ },
+ {
+  "pair": "Out2|NYAM",
+  "before": "neither",
+  "first": 1,
+  "kind": "rev",
+  "filters": [
+   "trendWith",
+   "weekend"
+  ],
+  "key": "c15|close|sweep|R1.5",
+  "n": 214,
+  "win": 0.5046728971962616,
+  "avgR": 0.2616822429906542,
+  "w": [
+   0.21951219512195122,
+   0.20192307692307693,
+   0.34375
+  ],
+  "groupA": 31,
+  "groupB": 25,
+  "score": 3.828081191338114,
+  "folded": 1
+ },
+ {
+  "pair": "NYPM|London",
+  "before": "any",
+  "first": 1,
+  "kind": "cont",
+  "filters": [
+   "zone",
+   "premium"
+  ],
+  "key": "c5|close|sweep|R1.5",
+  "n": 181,
+  "win": 0.5138121546961326,
+  "avgR": 0.2845303867403315,
+  "w": [
+   0.1956521739130435,
+   0.3888888888888889,
+   0.29310344827586204
+  ],
+  "groupA": 23,
+  "groupB": 28.5,
+  "score": 3.8279648531729062
+ },
+ {
+  "pair": "Out3|NYAM",
+  "before": "low",
+  "first": -1,
+  "kind": "rev",
+  "filters": [
+   "choch",
+   "weekend"
+  ],
+  "key": "c15|close|swing|R1.5",
+  "n": 204,
+  "win": 0.5196078431372549,
+  "avgR": 0.2677794117647059,
+  "w": [
+   0.13829577464788737,
+   0.2729264705882353,
+   0.4038307692307692
+  ],
+  "groupA": 27.519,
+  "groupB": 27.107999999999997,
+  "score": 3.8246550075099046,
+  "folded": 6
+ },
+ {
+  "pair": "NYAM|London",
+  "before": "any",
+  "first": 1,
+  "kind": "cont",
+  "filters": [
+   "volTake",
+   "!weekend"
+  ],
+  "key": "c5|close|zone|R1.5",
+  "n": 229,
+  "win": 0.5152838427947598,
+  "avgR": 0.25172052401746725,
+  "w": [
+   0.20542857142857146,
+   0.36948192771084337,
+   0.16574999999999998
+  ],
+  "groupA": 43.439,
+  "groupB": 14.205,
+  "score": 3.8092227404633197
+ },
+ {
+  "pair": "NYAM|London",
+  "before": "any",
+  "first": 1,
+  "kind": "cont",
+  "filters": [
+   "zoneHTF",
+   "!weekend"
+  ],
+  "key": "c5|close|zone|R1.5",
+  "n": 320,
+  "win": 0.5,
+  "avgR": 0.21248437499999992,
+  "w": [
+   0.29907692307692313,
+   0.3084722222222222,
+   0.06168595041322313
+  ],
+  "groupA": 34.757000000000005,
+  "groupB": 33.238,
+  "score": 3.801036053252454,
+  "folded": 1
+ },
+ {
+  "pair": "Out2|London",
+  "before": "both",
+  "first": 1,
+  "kind": "cont",
+  "filters": [
+   "!weekend"
+  ],
+  "key": "c5|close|swing|R2",
+  "n": 215,
+  "win": 0.5162790697674419,
+  "avgR": 0.2591627906976744,
+  "w": [
+   0.1891951219512196,
+   0.29902564102564105,
+   0.3069454545454545
+  ],
+  "groupA": 41.309999999999995,
+  "groupB": 14.410000000000002,
+  "score": 3.8000724595294777,
+  "folded": 9
+ },
+ {
+  "pair": "Out1|London",
+  "before": "neither",
+  "first": 1,
+  "kind": "rev",
+  "filters": [
+   "zoneFvg",
+   "quick"
+  ],
+  "key": "c15|close|sweep|R1.5",
+  "n": 214,
+  "win": 0.5046728971962616,
+  "avgR": 0.25955607476635517,
+  "w": [
+   0.5277777777777778,
+   0.0803623188405797,
+   0.1643835616438356
+  ],
+  "groupA": 53,
+  "groupB": 2.545,
+  "score": 3.7969780316584925,
+  "folded": 1
+ },
+ {
+  "pair": "NYPM|NYAM",
+  "before": "any",
+  "first": 1,
+  "kind": "cont",
+  "filters": [
+   "volConf",
+   "shallow"
+  ],
+  "key": "c15|close|swing|R1.5",
+  "n": 247,
+  "win": 0.5020242914979757,
+  "avgR": 0.241502024291498,
+  "w": [
+   0.347655172413793,
+   0.07687804878048776,
+   0.29616666666666663
+  ],
+  "groupA": 35.856,
+  "groupB": 23.794999999999998,
+  "score": 3.7955022396268125
+ },
+ {
+  "pair": "Out1|London",
+  "before": "neither",
+  "first": -1,
+  "kind": "cont",
+  "filters": [
+   "premium",
+   "h1With"
+  ],
+  "key": "c15|mid|swing|R1.5",
+  "n": 198,
+  "win": 0.5151515151515151,
+  "avgR": 0.2693383838383838,
+  "w": [
+   0.37254901960784315,
+   0.29801351351351346,
+   0.16816438356164384
+  ],
+  "groupA": 48.77799999999999,
+  "groupB": 4.550999999999999,
+  "score": 3.789927000842783,
+  "folded": 1
+ },
+ {
+  "pair": "NYAM|London",
+  "before": "any",
+  "first": 1,
+  "kind": "cont",
+  "filters": [
+   "zoneSr",
+   "h1With"
+  ],
+  "key": "c5|close|zone|R1.5",
+  "n": 282,
+  "win": 0.5,
+  "avgR": 0.22513475177304962,
+  "w": [
+   0.18439772727272724,
+   0.5308910891089108,
+   -0.0683763440860215
+  ],
+  "groupA": 45.573,
+  "groupB": 17.915,
+  "score": 3.7806553824128657,
+  "folded": 2
+ },
+ {
+  "pair": "NYPM|NYAM",
+  "before": "any",
+  "first": -1,
+  "kind": "cont",
+  "filters": [
+   "trendWith",
+   "!weekend"
+  ],
+  "key": "c15|close|swing|R1.5",
+  "n": 164,
+  "win": 0.5060975609756098,
+  "avgR": 0.2936219512195121,
+  "w": [
+   0.3251948051948052,
+   0.4910943396226415,
+   -0.08570588235294116
+  ],
+  "groupA": 21.791,
+  "groupB": 26.363,
+  "score": 3.7601956649919672
+ },
+ {
+  "pair": "NYPM|NYAM",
+  "before": "low",
+  "first": 1,
+  "kind": "cont",
+  "filters": [
+   "quick",
+   "!weekend"
+  ],
+  "key": "c5|close|sweep|R1.5",
+  "n": 174,
+  "win": 0.5172413793103449,
+  "avgR": 0.2850574712643678,
+  "w": [
+   0.45245901639344266,
+   0.2755102040816326,
+   0.1328125
+  ],
+  "groupA": 21.1,
+  "groupB": 28.5,
+  "score": 3.760166296151361
+ },
+ {
+  "pair": "Out2|London",
+  "before": "any",
+  "first": -1,
+  "kind": "cont",
+  "filters": [
+   "trendWith",
+   "!weekend"
+  ],
+  "key": "c15|close|zone|R1.5",
+  "n": 177,
+  "win": 0.5141242937853108,
+  "avgR": 0.28246327683615824,
+  "w": [
+   0.04950769230769231,
+   0.22448979591836735,
+   0.567904761904762
+  ],
+  "groupA": 19.016000000000002,
+  "groupB": 30.98,
+  "score": 3.7579294816029436
+ },
+ {
+  "pair": "Out2|London",
+  "before": "any",
+  "first": 1,
+  "kind": "cont",
+  "filters": [
+   "volTake",
+   "!weekend"
+  ],
+  "key": "c5|close|zone|R1.5",
+  "n": 251,
+  "win": 0.5139442231075697,
+  "avgR": 0.2369203187250996,
+  "w": [
+   0.24946987951807223,
+   0.2549411764705883,
+   0.20591566265060238
+  ],
+  "groupA": 18.331,
+  "groupB": 41.136,
+  "score": 3.753523756901706,
+  "folded": 1
+ },
+ {
+  "pair": "NYPM|NYAM",
+  "before": "any",
+  "first": 1,
+  "kind": "cont",
+  "filters": [
+   "zoneSr",
+   "volConf"
+  ],
+  "key": "c15|mid|swing|level",
+  "n": 168,
+  "win": 0.5,
+  "avgR": 0.28944642857142844,
+  "w": [
+   0.32608823529411757,
+   0.2171020408163265,
+   0.3100980392156863
+  ],
+  "groupA": 43.07199999999999,
+  "groupB": 5.555,
+  "score": 3.75165449930332,
+  "folded": 1
+ },
+ {
+  "pair": "Out2|London",
+  "before": "both",
+  "first": -1,
+  "kind": "cont",
+  "filters": [
+   "zoneHTF",
+   "!weekend"
+  ],
+  "key": "c15|close|sweep|R1.5",
+  "n": 231,
+  "win": 0.5021645021645021,
+  "avgR": 0.24668398268398267,
+  "w": [
+   0.16883116883116883,
+   0.5365068493150685,
+   0.05949382716049382
+  ],
+  "groupA": 46.237,
+  "groupB": 10.747,
+  "score": 3.7492719385587474
+ },
+ {
+  "pair": "Out2|London",
+  "before": "any",
+  "first": 1,
+  "kind": "cont",
+  "filters": [
+   "trendAgainst",
+   "h1With"
+  ],
+  "key": "c5|close|sweep|R1.5",
+  "n": 236,
+  "win": 0.5,
+  "avgR": 0.24371186440677967,
+  "w": [
+   0.3943943661971831,
+   0.028896551724137933,
+   0.34615384615384615
+  ],
+  "groupA": 28.516,
+  "groupB": 29,
+  "score": 3.7439727019865328
+ },
+ {
+  "pair": "Out2|London",
+  "before": "high",
+  "first": 1,
+  "kind": "rev",
+  "filters": [
+   "zoneOb",
+   "shallow"
+  ],
+  "key": "c5|close|sweep|R1.5",
+  "n": 184,
+  "win": 0.5108695652173914,
+  "avgR": 0.2760054347826087,
+  "w": [
+   0.2448809523809524,
+   0.39285714285714285,
+   0.18055555555555555
+  ],
+  "groupA": 37.285000000000004,
+  "groupB": 13.5,
+  "score": 3.7439198716632256
+ },
+ {
+  "pair": "London|Asia",
+  "before": "neither",
+  "first": -1,
+  "kind": "cont",
+  "filters": [
+   "trendAgainst",
+   "quick"
+  ],
+  "key": "c5|close|sweep|R1.5",
+  "n": 193,
+  "win": 0.5077720207253886,
+  "avgR": 0.2694300518134715,
+  "w": [
+   0.17647058823529413,
+   0.25,
+   0.34615384615384615
+  ],
+  "groupA": 28.5,
+  "groupB": 23.5,
+  "score": 3.7430419038932117
+ },
+ {
+  "pair": "NYPM|London",
+  "before": "both",
+  "first": 1,
+  "kind": "cont",
+  "filters": [
+   "!weekend"
+  ],
+  "key": "c5|close|swing|level",
+  "n": 198,
+  "win": 0.5050505050505051,
+  "avgR": 0.26438888888888895,
+  "w": [
+   0.2856458333333333,
+   0.31494339622641504,
+   0.1680612244897959
+  ],
+  "groupA": 44.19500000000001,
+  "groupB": 8.153999999999998,
+  "score": 3.720281433499951,
+  "folded": 2
+ },
+ {
+  "pair": "Out1|Asia",
+  "before": "high",
+  "first": 1,
+  "kind": "rev",
+  "filters": [
+   "trendAgainst",
+   "disp"
+  ],
+  "key": "c5|close|sweep|R1.5",
+  "n": 203,
+  "win": 0.5073891625615764,
+  "avgR": 0.2609211822660098,
+  "w": [
+   0.7218571428571429,
+   0.10936,
+   0.20967741935483872
+  ],
+  "groupA": 38.26499999999999,
+  "groupB": 14.701999999999998,
+  "score": 3.717554607680126
+ },
+ {
+  "pair": "NYPM|NYAM",
+  "before": "any",
+  "first": 1,
+  "kind": "cont",
+  "filters": [
+   "choch",
+   "!weekend"
+  ],
+  "key": "c5|close|swing|level",
+  "n": 254,
+  "win": 0.5039370078740157,
+  "avgR": 0.2331456692913386,
+  "w": [
+   0.1462020202020202,
+   0.23763636363636362,
+   0.3557164179104477
+  ],
+  "groupA": 36.49100000000001,
+  "groupB": 22.728,
+  "score": 3.7157305324476613,
+  "folded": 1
+ },
+ {
+  "pair": "NYAM|London",
+  "before": "any",
+  "first": 1,
+  "kind": "rev",
+  "filters": [
+   "volTake"
+  ],
+  "key": "c15|close|sweep|R1.5",
+  "n": 239,
+  "win": 0.5062761506276151,
+  "avgR": 0.2401213389121339,
+  "w": [
+   0.390972972972973,
+   0.1782676056338028,
+   0.16808510638297874
+  ],
+  "groupA": 40.921,
+  "groupB": 16.468,
+  "score": 3.712185814156998,
+  "folded": 5
+ },
+ {
+  "pair": "London|Asia",
+  "before": "any",
+  "first": -1,
+  "kind": "cont",
+  "filters": [
+   "choch",
+   "!weekend"
+  ],
+  "key": "c5|close|zone|R1.5",
+  "n": 251,
+  "win": 0.50199203187251,
+  "avgR": 0.23378486055776895,
+  "w": [
+   0.2190434782608696,
+   0.15384615384615385,
+   0.3035192307692308
+  ],
+  "groupA": 31.067999999999998,
+  "groupB": 27.612000000000002,
+  "score": 3.7038487573779095,
+  "folded": 1
+ },
+ {
+  "pair": "NYPM|NYAM",
+  "before": "any",
+  "first": -1,
+  "kind": "cont",
+  "filters": [
+   "zoneFvg",
+   "volTake"
+  ],
+  "key": "c5|close|sweep|R1.5",
+  "n": 172,
+  "win": 0.5116279069767442,
+  "avgR": 0.28225,
+  "w": [
+   0.38559770114942526,
+   0.35,
+   -0.07142857142857142
+  ],
+  "groupA": 17.047,
+  "groupB": 31.5,
+  "score": 3.701674046968479,
+  "folded": 1
+ },
+ {
+  "pair": "Out3|NYAM",
+  "before": "any",
+  "first": 1,
+  "kind": "rev",
+  "filters": [
+   "takesEq",
+   "!weekend"
+  ],
+  "key": "c5|close|swing|R1.5",
+  "n": 157,
+  "win": 0.535031847133758,
+  "avgR": 0.2952611464968153,
+  "w": [
+   0.3044583333333333,
+   0.2461,
+   0.34644897959183674
+  ],
+  "groupA": 34.564,
+  "groupB": 11.792,
+  "score": 3.6996115616381093
+ },
+ {
+  "pair": "Out2|London",
+  "before": "any",
+  "first": 1,
+  "kind": "cont",
+  "filters": [
+   "trendWith",
+   "!weekend"
+  ],
+  "key": "c5|close|swing|R2",
+  "n": 175,
+  "win": 0.5257142857142857,
+  "avgR": 0.2789371428571429,
+  "w": [
+   0.2662777777777777,
+   0.40211475409836067,
+   0.16509999999999997
+  ],
+  "groupA": 28.391000000000002,
+  "groupB": 20.423,
+  "score": 3.689991557094484,
+  "folded": 2
+ },
+ {
+  "pair": "NYPM|NYAM",
+  "before": "low",
+  "first": 1,
+  "kind": "cont",
+  "filters": [
+   "zone",
+   "quick"
+  ],
+  "key": "c5|close|sweep|R1.5",
+  "n": 164,
+  "win": 0.5182926829268293,
+  "avgR": 0.28719512195121955,
+  "w": [
+   0.45245901639344266,
+   0.08695652173913043,
+   0.2719298245614035
+  ],
+  "groupA": 14.600000000000001,
+  "groupB": 32.5,
+  "score": 3.6778920924766734
+ },
+ {
+  "pair": "Out2|London",
+  "before": "both",
+  "first": 1,
+  "kind": "cont",
+  "filters": [
+   "zoneSr"
+  ],
+  "key": "c15|close|zone|R1.5",
+  "n": 218,
+  "win": 0.5137614678899083,
+  "avgR": 0.2490275229357798,
+  "w": [
+   0.23379999999999998,
+   0.3058133333333333,
+   0.20711538461538462
+  ],
+  "groupA": 26.567,
+  "groupB": 27.720999999999997,
+  "score": 3.6768473132750032,
+  "folded": 4
+ },
+ {
+  "pair": "London|Asia",
+  "before": "any",
+  "first": -1,
+  "kind": "cont",
+  "filters": [
+   "zoneSr",
+   "volLeg"
+  ],
+  "key": "c5|close|swing|R1.5",
+  "n": 197,
+  "win": 0.5076142131979695,
+  "avgR": 0.2615329949238579,
+  "w": [
+   0.2723924050632912,
+   0.20043859649122808,
+   0.3045573770491804
+  ],
+  "groupA": 23.692000000000004,
+  "groupB": 27.830000000000002,
+  "score": 3.6707905094770807,
+  "folded": 1
+ },
+ {
+  "pair": "NYPM|NYAM",
+  "before": "both",
+  "first": 1,
+  "kind": "cont",
+  "filters": [
+   "m15With"
+  ],
+  "key": "c5|close|zone|R1.5",
+  "n": 155,
+  "win": 0.5225806451612903,
+  "avgR": 0.2947677419354839,
+  "w": [
+   0.07142857142857142,
+   0.4929318181818182,
+   0.40625
+  ],
+  "groupA": 27.189,
+  "groupB": 18.5,
+  "score": 3.6698287918226273,
+  "folded": 3
+ },
+ {
+  "pair": "London|Asia",
+  "before": "any",
+  "first": 1,
+  "kind": "rev",
+  "filters": [
+   "zoneHTF",
+   "trendAgainst"
+  ],
+  "key": "c15|close|swing|R1.5",
+  "n": 239,
+  "win": 0.502092050209205,
+  "avgR": 0.2372594142259414,
+  "w": [
+   0.2728730158730159,
+   0.30481904761904755,
+   0.10574647887323943
+  ],
+  "groupA": 38.776999999999994,
+  "groupB": 17.928,
+  "score": 3.667941532206042
+ },
+ {
+  "pair": "Out2|London",
+  "before": "low",
+  "first": -1,
+  "kind": "rev",
+  "filters": [
+   "trendWith",
+   "takesP4"
+  ],
+  "key": "c5|close|sweep|R1.5",
+  "n": 160,
+  "win": 0.51875,
+  "avgR": 0.2895875,
+  "w": [
+   0.041666666666666664,
+   0.5079365079365079,
+   0.2517142857142857
+  ],
+  "groupA": 29.834,
+  "groupB": 16.5,
+  "score": 3.6630243276560424
+ },
+ {
+  "pair": "Out2|London",
+  "before": "both",
+  "first": 1,
+  "kind": "cont",
+  "filters": [
+   "shallow",
+   "!weekend"
+  ],
+  "key": "c5|close|sweep|R1.5",
+  "n": 192,
+  "win": 0.5052083333333334,
+  "avgR": 0.2630208333333333,
+  "w": [
+   0.45454545454545453,
+   0.0958904109589041,
+   0.2890625
+  ],
+  "groupA": 32.5,
+  "groupB": 18,
+  "score": 3.6445235742595123
+ },
+ {
+  "pair": "Out2|NYAM",
+  "before": "neither",
+  "first": -1,
+  "kind": "rev",
+  "filters": [
+   "shallow",
+   "!weekend"
+  ],
+  "key": "c15|close|swing|R1.5",
+  "n": 341,
+  "win": 0.501466275659824,
+  "avgR": 0.19707624633431087,
+  "w": [
+   0.1342096774193548,
+   0.18086274509803918,
+   0.27924347826086954
+  ],
+  "groupA": 62.976,
+  "groupB": 4.226999999999999,
+  "score": 3.639246485524812,
+  "folded": 1
+ },
+ {
+  "pair": "NYPM|London",
+  "before": "both",
+  "first": 1,
+  "kind": "cont",
+  "filters": [
+   "zoneHTF",
+   "!weekend"
+  ],
+  "key": "c5|close|sweep|R1.5",
+  "n": 228,
+  "win": 0.5,
+  "avgR": 0.24026315789473682,
+  "w": [
+   0.3244883720930232,
+   0.21344615384615384,
+   0.16883116883116883
+  ],
+  "groupA": 24.406,
+  "groupB": 30.374000000000002,
+  "score": 3.627894126001155
+ },
+ {
+  "pair": "NYPM|NYAM",
+  "before": "high",
+  "first": 1,
+  "kind": "rev",
+  "filters": [
+   "trendAgainst",
+   "weekend"
+  ],
+  "key": "c5|close|sweep|R1.5",
+  "n": 168,
+  "win": 0.5119047619047619,
+  "avgR": 0.27976190476190477,
+  "w": [
+   0.45161290322580644,
+   0.11842105263157894,
+   0.39344262295081966
+  ],
+  "groupA": 24.5,
+  "groupB": 22.5,
+  "score": 3.62612872410916
+ },
+ {
+  "pair": "NYPM|NYAM",
+  "before": "low",
+  "first": 1,
+  "kind": "cont",
+  "filters": [],
+  "key": "c15|close|zone|level",
+  "n": 153,
+  "win": 0.5098039215686274,
+  "avgR": 0.29303921568627445,
+  "w": [
+   0.1802982456140351,
+   -0.12960465116279068,
+   0.757188679245283
+  ],
+  "groupA": 31.737999999999992,
+  "groupB": 13.096999999999998,
+  "score": 3.624694916167995,
+  "folded": 7
+ },
+ {
+  "pair": "Out2|London",
+  "before": "both",
+  "first": 1,
+  "kind": "cont",
+  "filters": [
+   "volTake"
+  ],
+  "key": "c5|close|swing|R2",
+  "n": 161,
+  "win": 0.5279503105590062,
+  "avgR": 0.2855776397515528,
+  "w": [
+   0.2637761194029852,
+   0.1719107142857143,
+   0.4915263157894736
+  ],
+  "groupA": 33.906000000000006,
+  "groupB": 12.072,
+  "score": 3.6235740258061373,
+  "folded": 1
+ },
+ {
+  "pair": "Out3|NYPM",
+  "before": "neither",
+  "first": 1,
+  "kind": "rev",
+  "filters": [
+   "takesEq",
+   "!weekend"
+  ],
+  "key": "c5|close|swing|R1.5",
+  "n": 221,
+  "win": 0.5158371040723982,
+  "avgR": 0.24363800904977376,
+  "w": [
+   0.15763636363636363,
+   0.2892692307692308,
+   0.2711298701298701
+  ],
+  "groupA": 31.845,
+  "groupB": 21.999,
+  "score": 3.621939391993745,
+  "folded": 3
+ },
+ {
+  "pair": "NYPM|NYAM",
+  "before": "any",
+  "first": 1,
+  "kind": "cont",
+  "filters": [
+   "trendWith",
+   "h1With"
+  ],
+  "key": "c5|close|swing|R1.5",
+  "n": 264,
+  "win": 0.5037878787878788,
+  "avgR": 0.22210606060606064,
+  "w": [
+   0.13414285714285712,
+   0.16522018348623854,
+   0.36749411764705886
+  ],
+  "groupA": 55.51,
+  "groupB": 3.1260000000000003,
+  "score": 3.6087963325320778
+ },
+ {
+  "pair": "Out3|NYAM",
+  "before": "both",
+  "first": -1,
+  "kind": "rev",
+  "filters": [
+   "volTake",
+   "disp"
+  ],
+  "key": "c5|close|sweep|R1.5",
+  "n": 194,
+  "win": 0.5051546391752577,
+  "avgR": 0.25902577319587633,
+  "w": [
+   0.20091071428571425,
+   0.2608695652173913,
+   0.30434782608695654
+  ],
+  "groupA": 33.751,
+  "groupB": 16.5,
+  "score": 3.6078115428699964
+ },
+ {
+  "pair": "NYAM|London",
+  "before": "any",
+  "first": 1,
+  "kind": "rev",
+  "filters": [
+   "h1With",
+   "!weekend"
+  ],
+  "key": "c15|close|sweep|R1.5",
+  "n": 203,
+  "win": 0.5073891625615764,
+  "avgR": 0.25226600985221675,
+  "w": [
+   0.10359420289855072,
+   0.5255777777777778,
+   0.2293370786516854
+  ],
+  "groupA": 39.288000000000004,
+  "groupB": 11.921999999999999,
+  "score": 3.594237382885557
+ },
+ {
+  "pair": "Out2|London",
+  "before": "any",
+  "first": -1,
+  "kind": "cont",
+  "filters": [
+   "trendWith",
+   "h1With"
+  ],
+  "key": "c5|close|zone|R1.5",
+  "n": 206,
+  "win": 0.5,
+  "avgR": 0.24970873786407766,
+  "w": [
+   0.07293333333333336,
+   0.3748,
+   0.33363157894736845
+  ],
+  "groupA": 19.031,
+  "groupB": 32.409,
+  "score": 3.583994625516081
+ },
+ {
+  "pair": "Out2|NYAM",
+  "before": "neither",
+  "first": -1,
+  "kind": "rev",
+  "filters": [
+   "trendWith",
+   "h1With"
+  ],
+  "key": "c15|close|zone|R1.5",
+  "n": 201,
+  "win": 0.5223880597014925,
+  "avgR": 0.25212935323383084,
+  "w": [
+   -0.02709756097560975,
+   0.39415384615384613,
+   0.2566463414634146
+  ],
+  "groupA": 41.67700000000001,
+  "groupB": 9.001,
+  "score": 3.574550512048204,
+  "folded": 3
+ },
+ {
+  "pair": "Out2|NYAM",
+  "before": "neither",
+  "first": 1,
+  "kind": "cont",
+  "filters": [
+   "volLeg",
+   "!weekend"
+  ],
+  "key": "c5|close|swing|level",
+  "n": 280,
+  "win": 0.5,
+  "avgR": 0.21342857142857138,
+  "w": [
+   0.2407411764705883,
+   0.2817304347826086,
+   0.08622500000000002
+  ],
+  "groupA": 20.265,
+  "groupB": 39.49499999999999,
+  "score": 3.5713430846911676,
+  "folded": 3
+ },
+ {
+  "pair": "NYAM|London",
+  "before": "low",
+  "first": -1,
+  "kind": "cont",
+  "filters": [
+   "h1With",
+   "m15With"
+  ],
+  "key": "c5|close|swing|R1.5",
+  "n": 213,
+  "win": 0.5117370892018779,
+  "avgR": 0.243981220657277,
+  "w": [
+   0.15170512820512824,
+   0.3890416666666667,
+   0.19244444444444442
+  ],
+  "groupA": 25.027,
+  "groupB": 26.941000000000003,
+  "score": 3.5607886872317165,
+  "folded": 2
+ },
+ {
+  "pair": "Out2|London",
+  "before": "both",
+  "first": 1,
+  "kind": "cont",
+  "filters": [
+   "zoneSr"
+  ],
+  "key": "c5|close|swing|R2",
+  "n": 160,
+  "win": 0.50625,
+  "avgR": 0.28134374999999995,
+  "w": [
+   0.2028947368421053,
+   0.18568627450980393,
+   0.461153846153846
+  ],
+  "groupA": 28.57799999999999,
+  "groupB": 16.437000000000005,
+  "score": 3.5587482218119892,
+  "folded": 6
+ },
+ {
+  "pair": "Out1|London",
+  "before": "neither",
+  "first": 1,
+  "kind": "rev",
+  "filters": [
+   "volConf",
+   "disp"
+  ],
+  "key": "c5|close|swing|R1.5",
+  "n": 165,
+  "win": 0.5272727272727272,
+  "avgR": 0.2767333333333334,
+  "w": [
+   0.361,
+   0.11017543859649122,
+   0.3680178571428572
+  ],
+  "groupA": 39.062000000000005,
+  "groupB": 6.599,
+  "score": 3.5547040289359306,
+  "folded": 3
+ },
+ {
+  "pair": "NYPM|London",
+  "before": "both",
+  "first": 1,
+  "kind": "cont",
+  "filters": [
+   "h1With",
+   "m15With"
+  ],
+  "key": "c5|close|swing|R1.5",
+  "n": 192,
+  "win": 0.5104166666666666,
+  "avgR": 0.2564687500000001,
+  "w": [
+   0.3245324675324675,
+   0.21475471698113208,
+   0.20759677419354838
+  ],
+  "groupA": 27.579999999999995,
+  "groupB": 21.662,
+  "score": 3.5537352444294448,
+  "folded": 1
+ },
+ {
+  "pair": "London|Asia",
+  "before": "high",
+  "first": 1,
+  "kind": "cont",
+  "filters": [
+   "zoneSr",
+   "volTake"
+  ],
+  "key": "c5|close|sweep|R1.5",
+  "n": 202,
+  "win": 0.5,
+  "avgR": 0.25,
+  "w": [
+   0.6666666666666666,
+   -0.03571428571428571,
+   0.2345679012345679
+  ],
+  "groupA": 29,
+  "groupB": 21.5,
+  "score": 3.553167600887974
+ },
+ {
+  "pair": "London|Asia",
+  "before": "neither",
+  "first": -1,
+  "kind": "cont",
+  "filters": [
+   "zone",
+   "weekend"
+  ],
+  "key": "c5|close|sweep|R1.5",
+  "n": 202,
+  "win": 0.5,
+  "avgR": 0.25,
+  "w": [
+   -0.08333333333333333,
+   0.4112903225806452,
+   0.375
+  ],
+  "groupA": 36,
+  "groupB": 14.5,
+  "score": 3.553167600887974,
+  "folded": 1
+ },
+ {
+  "pair": "NYAM|Asia",
+  "before": "both",
+  "first": 1,
+  "kind": "rev",
+  "filters": [
+   "premium",
+   "!weekend"
+  ],
+  "key": "c5|close|sweep|R1.5",
+  "n": 186,
+  "win": 0.5053763440860215,
+  "avgR": 0.25879032258064516,
+  "w": [
+   0.25,
+   0.26993902439024386,
+   0.25
+  ],
+  "groupA": 25,
+  "groupB": 23.134999999999998,
+  "score": 3.52942944077642,
+  "folded": 2
+ },
+ {
+  "pair": "Out2|NYAM",
+  "before": "neither",
+  "first": 1,
+  "kind": "rev",
+  "filters": [
+   "weekend",
+   "takesP4"
+  ],
+  "key": "c5|close|swing|R1.5",
+  "n": 214,
+  "win": 0.5,
+  "avgR": 0.24123831775700935,
+  "w": [
+   0.4122405063291139,
+   0.22023809523809523,
+   0.010941176470588232
+  ],
+  "groupA": 32.067,
+  "groupB": 19.558,
+  "score": 3.529012348264824,
+  "folded": 3
+ },
+ {
+  "pair": "NYAM|London",
+  "before": "high",
+  "first": 1,
+  "kind": "cont",
+  "filters": [
+   "zoneSr",
+   "shallow"
+  ],
+  "key": "c15|close|sweep|R1.5",
+  "n": 156,
+  "win": 0.5128205128205128,
+  "avgR": 0.28205128205128205,
+  "w": [
+   0.22340425531914893,
+   0.5234375,
+   0
+  ],
+  "groupA": 33,
+  "groupB": 11,
+  "score": 3.522819383711917
+ },
+ {
+  "pair": "Out3|NYAM",
+  "before": "any",
+  "first": 1,
+  "kind": "rev",
+  "filters": [
+   "zoneSr",
+   "weekend"
+  ],
+  "key": "c15|close|zone|R1.5",
+  "n": 226,
+  "win": 0.504424778761062,
+  "avgR": 0.23294247787610625,
+  "w": [
+   0.40261194029850744,
+   0.2673866666666667,
+   0.06685714285714285
+  ],
+  "groupA": 29.857,
+  "groupB": 22.788000000000004,
+  "score": 3.5018933090240796
+ },
+ {
+  "pair": "Out2|London",
+  "before": "low",
+  "first": -1,
+  "kind": "rev",
+  "filters": [
+   "h1With",
+   "takesP4"
+  ],
+  "key": "c5|close|sweep|R1.5",
+  "n": 172,
+  "win": 0.5116279069767442,
+  "avgR": 0.2669825581395349,
+  "w": [
+   -0.05,
+   0.5277777777777778,
+   0.20842
+  ],
+  "groupA": 25.921,
+  "groupB": 20,
+  "score": 3.50144342412177
+ },
+ {
+  "pair": "NYPM|NYAM",
+  "before": "any",
+  "first": 1,
+  "kind": "cont",
+  "filters": [
+   "volConf",
+   "!weekend"
+  ],
+  "key": "c5|close|zone|R1.5",
+  "n": 271,
+  "win": 0.5018450184501845,
+  "avgR": 0.21209225092250922,
+  "w": [
+   0.27543,
+   0.12224444444444445,
+   0.23372839506172843
+  ],
+  "groupA": 34.264,
+  "groupB": 23.213,
+  "score": 3.491479100076795
+ },
+ {
+  "pair": "NYPM|London",
+  "before": "both",
+  "first": 1,
+  "kind": "cont",
+  "filters": [
+   "m15With",
+   "quick"
+  ],
+  "key": "c15|close|swing|R1.5",
+  "n": 188,
+  "win": 0.5106382978723404,
+  "avgR": 0.2536702127659574,
+  "w": [
+   0.1034871794871795,
+   0.3882127659574469,
+   0.3392380952380952
+  ],
+  "groupA": 28.478,
+  "groupB": 19.212,
+  "score": 3.478150722267295,
+  "folded": 1
+ },
+ {
+  "pair": "Out2|London",
+  "before": "both",
+  "first": -1,
+  "kind": "rev",
+  "filters": [
+   "zoneHTF",
+   "zoneFvg"
+  ],
+  "key": "c15|close|swing|level",
+  "n": 172,
+  "win": 0.5116279069767442,
+  "avgR": 0.2642790697674418,
+  "w": [
+   0.1974107142857143,
+   0.3268524590163934,
+   0.2629636363636364
+  ],
+  "groupA": 21.405,
+  "groupB": 24.050999999999988,
+  "score": 3.465987506519438,
+  "folded": 6
+ },
+ {
+  "pair": "NYPM|NYAM",
+  "before": "both",
+  "first": 1,
+  "kind": "cont",
+  "filters": [
+   "m15With",
+   "shallow"
+  ],
+  "key": "c5|close|sweep|R1.5",
+  "n": 195,
+  "win": 0.5025641025641026,
+  "avgR": 0.24793846153846152,
+  "w": [
+   -0.05172413793103448,
+   0.2624705882352941,
+   0.4855072463768116
+  ],
+  "groupA": 22.348,
+  "groupB": 26,
+  "score": 3.46227219300585,
+  "folded": 1
+ },
+ {
+  "pair": "Out2|London",
+  "before": "any",
+  "first": 1,
+  "kind": "cont",
+  "filters": [
+   "volTake",
+   "!weekend"
+  ],
+  "key": "c15|close|zone|R1.5",
+  "n": 226,
+  "win": 0.5132743362831859,
+  "avgR": 0.22878761061946903,
+  "w": [
+   0.19912820512820514,
+   0.24546835443037973,
+   0.24321739130434783
+  ],
+  "groupA": 15.383,
+  "groupB": 36.323,
+  "score": 3.4394319581422548
+ },
+ {
+  "pair": "Out3|NYPM",
+  "before": "neither",
+  "first": 1,
+  "kind": "rev",
+  "filters": [
+   "takesP4",
+   "takesEq"
+  ],
+  "key": "c5|close|zone|level",
+  "n": 169,
+  "win": 0.5029585798816568,
+  "avgR": 0.2642544378698225,
+  "w": [
+   0.046808510638297864,
+   0.38967647058823557,
+   0.295574074074074
+  ],
+  "groupA": 21.660000000000007,
+  "groupB": 22.999000000000002,
+  "score": 3.4353076923076924,
+  "folded": 3
+ },
+ {
+  "pair": "NYAM|Asia",
+  "before": "low",
+  "first": -1,
+  "kind": "cont",
+  "filters": [
+   "h1With"
+  ],
+  "key": "c5|close|swing|R1.5",
+  "n": 204,
+  "win": 0.5,
+  "avgR": 0.2401519607843138,
+  "w": [
+   0.3293291139240506,
+   0.19730158730158728,
+   0.17006451612903226
+  ],
+  "groupA": 19.00100000000001,
+  "groupB": 29.989999999999995,
+  "score": 3.4300560798308126,
+  "folded": 1
+ },
+ {
+  "pair": "Out2|London",
+  "before": "high",
+  "first": -1,
+  "kind": "rev",
+  "filters": [
+   "zoneOb",
+   "!weekend"
+  ],
+  "key": "c5|close|sweep|R1.5",
+  "n": 177,
+  "win": 0.5084745762711864,
+  "avgR": 0.25706779661016954,
+  "w": [
+   0.01964150943396227,
+   0.5231746031746032,
+   0.1885245901639344
+  ],
+  "groupA": 23.756,
+  "groupB": 21.745,
+  "score": 3.420064592015672
+ },
+ {
+  "pair": "NYPM|NYAM",
+  "before": "both",
+  "first": 1,
+  "kind": "cont",
+  "filters": [
+   "h1With",
+   "m15With"
+  ],
+  "key": "c5|close|sweep|R1.5",
+  "n": 178,
+  "win": 0.5056179775280899,
+  "avgR": 0.25606179775280896,
+  "w": [
+   0.11607142857142858,
+   0.18675806451612903,
+   0.4583333333333333
+  ],
+  "groupA": 16.705,
+  "groupB": 28.874000000000002,
+  "score": 3.416290485274237
+ },
+ {
+  "pair": "NYAM|London",
+  "before": "any",
+  "first": 1,
+  "kind": "rev",
+  "filters": [
+   "premium",
+   "disp"
+  ],
+  "key": "c5|close|swing|R1.5",
+  "n": 158,
+  "win": 0.5126582278481012,
+  "avgR": 0.2713037974683545,
+  "w": [
+   0.5307692307692309,
+   0.3068222222222222,
+   0.11295945945945945
+  ],
+  "groupA": 18.016000000000002,
+  "groupB": 24.85,
+  "score": 3.410235854347685
+ },
+ {
+  "pair": "NYPM|NYAM",
+  "before": "any",
+  "first": -1,
+  "kind": "cont",
+  "filters": [
+   "zoneSr",
+   "trendWith"
+  ],
+  "key": "c15|close|swing|R1.5",
+  "n": 157,
+  "win": 0.5095541401273885,
+  "avgR": 0.2714713375796179,
+  "w": [
+   0.264013698630137,
+   0.28380357142857143,
+   0.26625
+  ],
+  "groupA": 26.261000000000003,
+  "groupB": 16.36,
+  "score": 3.401526110289453,
+  "folded": 1
+ },
+ {
+  "pair": "Out3|NYPM",
+  "before": "neither",
+  "first": 1,
+  "kind": "rev",
+  "filters": [
+   "zoneSr",
+   "weekend"
+  ],
+  "key": "c15|mid|zone|R1.5",
+  "n": 178,
+  "win": 0.5056179775280899,
+  "avgR": 0.2523707865168539,
+  "w": [
+   0.5122407407407408,
+   0.32324590163934425,
+   -0.039
+  ],
+  "groupA": 20.365000000000002,
+  "groupB": 24.557000000000002,
+  "score": 3.3670462533072087,
+  "folded": 1
+ },
+ {
+  "pair": "London|Asia",
+  "before": "low",
+  "first": 1,
+  "kind": "cont",
+  "filters": [
+   "m15With"
+  ],
+  "key": "c15|close|sweep|R1.5",
+  "n": 172,
+  "win": 0.5,
+  "avgR": 0.2543953488372093,
+  "w": [
+   0.08333333333333333,
+   0.06168115942028986,
+   0.5068493150684932
+  ],
+  "groupA": 26.756,
+  "groupB": 17,
+  "score": 3.336363721736725
+ },
+ {
+  "pair": "Out3|NYAM",
+  "before": "both",
+  "first": 1,
+  "kind": "rev",
+  "filters": [
+   "volLeg",
+   "takesP4"
+  ],
+  "key": "c5|close|sweep|R1.5",
+  "n": 173,
+  "win": 0.5028901734104047,
+  "avgR": 0.2529710982658959,
+  "w": [
+   0.2222222222222222,
+   0.23466666666666666,
+   0.28125
+  ],
+  "groupA": 20,
+  "groupB": 23.764,
+  "score": 3.327315305844739
+ },
+ {
+  "pair": "Out1|Asia",
+  "before": "low",
+  "first": -1,
+  "kind": "cont",
+  "filters": [
+   "zoneSr",
+   "volTake"
+  ],
+  "key": "c15|close|swing|R1.5",
+  "n": 214,
+  "win": 0.5,
+  "avgR": 0.22650467289719628,
+  "w": [
+   0.23822784810126582,
+   0.24516666666666664,
+   0.19922666666666664
+  ],
+  "groupA": 28.520999999999997,
+  "groupB": 19.951,
+  "score": 3.313477705473948
+ },
+ {
+  "pair": "NYAM|London",
+  "before": "any",
+  "first": 1,
+  "kind": "rev",
+  "filters": [
+   "disp"
+  ],
+  "key": "c15|close|sweep|R1.5",
+  "n": 161,
+  "win": 0.515527950310559,
+  "avgR": 0.2608695652173913,
+  "w": [
+   0.16781081081081084,
+   0.27188,
+   0.29995945945945945
+  ],
+  "groupA": 22.641999999999996,
+  "groupB": 19.358,
+  "score": 3.3100637062042226,
+  "folded": 1
+ },
+ {
+  "pair": "London|Asia",
+  "before": "any",
+  "first": -1,
+  "kind": "cont",
+  "filters": [
+   "trendAgainst",
+   "quick"
+  ],
+  "key": "c5|close|zone|R1.5",
+  "n": 176,
+  "win": 0.5,
+  "avgR": 0.24876704545454545,
+  "w": [
+   0.48629787234042554,
+   0.2804150943396227,
+   0.07980263157894736
+  ],
+  "groupA": 16.783,
+  "groupB": 27,
+  "score": 3.300267799912056
+ },
+ {
+  "pair": "NYPM|London",
+  "before": "both",
+  "first": 1,
+  "kind": "cont",
+  "filters": [
+   "!weekend"
+  ],
+  "key": "c15|close|swing|level",
+  "n": 180,
+  "win": 0.5,
+  "avgR": 0.24586666666666654,
+  "w": [
+   0.09499999999999997,
+   0.3925106382978725,
+   0.32212068965517243
+  ],
+  "groupA": 36.70599999999999,
+  "groupB": 7.549999999999995,
+  "score": 3.298647480407688,
+  "folded": 2
+ },
+ {
+  "pair": "NYAM|London",
+  "before": "high",
+  "first": 1,
+  "kind": "rev",
+  "filters": [
+   "trendWith",
+   "choch"
+  ],
+  "key": "c5|close|swing|R1.5",
+  "n": 173,
+  "win": 0.5086705202312138,
+  "avgR": 0.25066473988439314,
+  "w": [
+   0.2839696969696969,
+   0.2673090909090909,
+   0.19078846153846152
+  ],
+  "groupA": 24.840999999999998,
+  "groupB": 18.523999999999997,
+  "score": 3.296979897586079,
+  "folded": 2
+ },
+ {
+  "pair": "Out3|NYPM",
+  "before": "neither",
+  "first": -1,
+  "kind": "cont",
+  "filters": [
+   "trendAgainst",
+   "choch"
+  ],
+  "key": "c5|close|zone|R1.5",
+  "n": 156,
+  "win": 0.5192307692307693,
+  "avgR": 0.263724358974359,
+  "w": [
+   0.27895238095238095,
+   0.20588524590163937,
+   0.31822641509433963
+  ],
+  "groupA": 32.641000000000005,
+  "groupB": 8.5,
+  "score": 3.293916187847545,
+  "folded": 3
+ },
+ {
+  "pair": "London|Asia",
+  "before": "neither",
+  "first": -1,
+  "kind": "cont",
+  "filters": [
+   "zoneHTF",
+   "shallow"
+  ],
+  "key": "c5|close|swing|R1.5",
+  "n": 200,
+  "win": 0.515,
+  "avgR": 0.23272500000000007,
+  "w": [
+   0.19637209302325584,
+   0.20715217391304347,
+   0.296
+  ],
+  "groupA": 24.316,
+  "groupB": 22.229,
+  "score": 3.2912285130327867
+ },
+ {
+  "pair": "Out3|NYAM",
+  "before": "both",
+  "first": -1,
+  "kind": "rev",
+  "filters": [
+   "h1With",
+   "weekend"
+  ],
+  "key": "c5|close|sweep|R1.5",
+  "n": 167,
+  "win": 0.5029940119760479,
+  "avgR": 0.25449101796407186,
+  "w": [
+   0.031746031746031744,
+   -0.0660377358490566,
+   0.8627450980392157
+  ],
+  "groupA": 19,
+  "groupB": 23.5,
+  "score": 3.288748738270082
+ },
+ {
+  "pair": "Out2|London",
+  "before": "both",
+  "first": 1,
+  "kind": "cont",
+  "filters": [
+   "shallow",
+   "quick"
+  ],
+  "key": "c5|close|sweep|R1.5",
+  "n": 172,
+  "win": 0.5,
+  "avgR": 0.25,
+  "w": [
+   0.6145833333333334,
+   0.20967741935483872,
+   0.008064516129032258
+  ],
+  "groupA": 25,
+  "groupB": 18,
+  "score": 3.278719262151
+ },
+ {
+  "pair": "London|Asia",
+  "before": "low",
+  "first": -1,
+  "kind": "cont",
+  "filters": [
+   "zoneHTF",
+   "h1With"
+  ],
+  "key": "c5|close|zone|R1.5",
+  "n": 180,
+  "win": 0.5055555555555555,
+  "avgR": 0.24430000000000002,
+  "w": [
+   0.25692592592592595,
+   0.21328888888888886,
+   0.2531111111111111
+  ],
+  "groupA": 18.019,
+  "groupB": 25.955000000000002,
+  "score": 3.2776284414191923
+ },
+ {
+  "pair": "NYAM|Asia",
+  "before": "high",
+  "first": 1,
+  "kind": "cont",
+  "filters": [
+   "zone",
+   "h1With"
+  ],
+  "key": "c15|close|sweep|R1.5",
+  "n": 154,
+  "win": 0.5064935064935064,
+  "avgR": 0.26398701298701294,
+  "w": [
+   0.18585294117647058,
+   0.30952380952380953,
+   0.26026315789473686
+  ],
+  "groupA": 21.654,
+  "groupB": 19,
+  "score": 3.2759926779487807
+ },
+ {
+  "pair": "Out2|London",
+  "before": "any",
+  "first": 1,
+  "kind": "cont",
+  "filters": [
+   "disp",
+   "!weekend"
+  ],
+  "key": "c15|close|sweep|R1.5",
+  "n": 153,
+  "win": 0.5163398692810458,
+  "avgR": 0.26398039215686275,
+  "w": [
+   0.38634285714285715,
+   0.3942631578947368,
+   0.0720327868852459
+  ],
+  "groupA": 30.913999999999998,
+  "groupB": 9.475,
+  "score": 3.2652571198641507
+ },
+ {
+  "pair": "NYAM|Asia",
+  "before": "any",
+  "first": -1,
+  "kind": "cont",
+  "filters": [
+   "shallow",
+   "quick"
+  ],
+  "key": "c5|close|swing|level",
+  "n": 152,
+  "win": 0.506578947368421,
+  "avgR": 0.26471052631578934,
+  "w": [
+   0.28773076923076923,
+   0.31711864406779666,
+   0.16009756097560976
+  ],
+  "groupA": 32.75899999999999,
+  "groupB": 7.477,
+  "score": 3.2635705503086787,
+  "folded": 1
+ },
+ {
+  "pair": "London|Asia",
+  "before": "neither",
+  "first": 1,
+  "kind": "cont",
+  "filters": [
+   "quick",
+   "choch"
+  ],
+  "key": "c15|close|sweep|R1.5",
+  "n": 170,
+  "win": 0.5,
+  "avgR": 0.25,
+  "w": [
+   0.20192307692307693,
+   0.38461538461538464,
+   0.1320754716981132
+  ],
+  "groupA": 33.5,
+  "groupB": 9,
+  "score": 3.2596012026013246
+ },
+ {
+  "pair": "London|Asia",
+  "before": "low",
+  "first": -1,
+  "kind": "cont",
+  "filters": [
+   "shallow",
+   "weekend"
+  ],
+  "key": "c15|close|swing|R1.5",
+  "n": 176,
+  "win": 0.5,
+  "avgR": 0.24528409090909087,
+  "w": [
+   -0.04497916666666668,
+   0.08007017543859647,
+   0.5741549295774648
+  ],
+  "groupA": 26.604000000000003,
+  "groupB": 16.566,
+  "score": 3.2540611863555133
+ },
+ {
+  "pair": "NYAM|Asia",
+  "before": "any",
+  "first": 1,
+  "kind": "rev",
+  "filters": [
+   "shallow"
+  ],
+  "key": "c15|close|sweep|R1.5",
+  "n": 150,
+  "win": 0.5133333333333333,
+  "avgR": 0.2653466666666667,
+  "w": [
+   0.020400000000000005,
+   0.3188846153846154,
+   0.33247058823529413
+  ],
+  "groupA": 15.628,
+  "groupB": 24.174000000000003,
+  "score": 3.2498196914085353
+ },
+ {
+  "pair": "Out2|NYAM",
+  "before": "neither",
+  "first": -1,
+  "kind": "rev",
+  "filters": [
+   "trendAgainst",
+   "!weekend"
+  ],
+  "key": "c15|close|swing|R1.5",
+  "n": 243,
+  "win": 0.5102880658436214,
+  "avgR": 0.20753909465020567,
+  "w": [
+   0.23334374999999996,
+   0.009168674698795176,
+   0.42609375
+  ],
+  "groupA": 37.91999999999999,
+  "groupB": 12.511999999999997,
+  "score": 3.2352143084190215,
+  "folded": 1
+ },
+ {
+  "pair": "NYAM|London",
+  "before": "any",
+  "first": 1,
+  "kind": "cont",
+  "filters": [
+   "zoneHTF",
+   "shallow"
+  ],
+  "key": "c5|close|zone|R1.5",
+  "n": 196,
+  "win": 0.5,
+  "avgR": 0.23094387755102044,
+  "w": [
+   0.12579365079365076,
+   0.46926666666666667,
+   0.12580821917808221
+  ],
+  "groupA": 12.962999999999997,
+  "groupB": 32.302,
+  "score": 3.2332142857142863
+ },
+ {
+  "pair": "London|Asia",
+  "before": "neither",
+  "first": -1,
+  "kind": "cont",
+  "filters": [
+   "zoneHTF",
+   "quick"
+  ],
+  "key": "c15|close|swing|R1.5",
+  "n": 176,
+  "win": 0.5113636363636364,
+  "avgR": 0.2427045454545455,
+  "w": [
+   0.38649999999999995,
+   0.09117021276595745,
+   0.1624313725490196
+  ],
+  "groupA": 30.980999999999998,
+  "groupB": 11.735,
+  "score": 3.219839648745938
+ },
+ {
+  "pair": "London|Asia",
+  "before": "low",
+  "first": -1,
+  "kind": "cont",
+  "filters": [
+   "m15With",
+   "volTake"
+  ],
+  "key": "c5|close|zone|R1.5",
+  "n": 219,
+  "win": 0.5068493150684932,
+  "avgR": 0.21719634703196344,
+  "w": [
+   0.18817391304347827,
+   0.26913333333333334,
+   0.20482222222222227
+  ],
+  "groupA": 20.362,
+  "groupB": 27.204,
+  "score": 3.2142124140949946,
+  "folded": 4
+ },
+ {
+  "pair": "Out2|London",
+  "before": "low",
+  "first": -1,
+  "kind": "cont",
+  "filters": [
+   "h1With",
+   "!weekend"
+  ],
+  "key": "c15|close|zone|R1.5",
+  "n": 164,
+  "win": 0.5,
+  "avgR": 0.25029268292682927,
+  "w": [
+   0.3062692307692308,
+   0.06464912280701755,
+   0.3897636363636363
+  ],
+  "groupA": 26.457,
+  "groupB": 14.591000000000001,
+  "score": 3.205310289001751
+ },
+ {
+  "pair": "London|Asia",
+  "before": "low",
+  "first": -1,
+  "kind": "cont",
+  "filters": [
+   "weekend"
+  ],
+  "key": "c15|close|zone|R1.5",
+  "n": 156,
+  "win": 0.5192307692307693,
+  "avgR": 0.25619871794871796,
+  "w": [
+   -0.00664102564102565,
+   0.13716326530612244,
+   0.49272058823529413
+  ],
+  "groupA": 14.184,
+  "groupB": 25.783,
+  "score": 3.1999209615639588
+ },
+ {
+  "pair": "Out3|NYPM",
+  "before": "neither",
+  "first": -1,
+  "kind": "cont",
+  "filters": [
+   "h1With",
+   "volLeg"
+  ],
+  "key": "c15|close|swing|R1.5",
+  "n": 215,
+  "win": 0.5023255813953489,
+  "avgR": 0.21717209302325577,
+  "w": [
+   0.2709402985074627,
+   0.2100121951219512,
+   0.17148484848484852
+  ],
+  "groupA": 34.209,
+  "groupB": 12.482999999999999,
+  "score": 3.184367969855534,
+  "folded": 1
+ },
+ {
+  "pair": "Out1|Asia",
+  "before": "any",
+  "first": -1,
+  "kind": "cont",
+  "filters": [
+   "zoneSr",
+   "trendAgainst"
+  ],
+  "key": "c5|close|swing|R1.5",
+  "n": 245,
+  "win": 0.5020408163265306,
+  "avgR": 0.20332244897959187,
+  "w": [
+   0.3397301587301587,
+   0.1916206896551724,
+   0.12357894736842105
+  ],
+  "groupA": 46.830000000000005,
+  "groupB": 2.9839999999999995,
+  "score": 3.1824997208907013
+ },
+ {
+  "pair": "London|Asia",
+  "before": "low",
+  "first": -1,
+  "kind": "cont",
+  "filters": [
+   "trendAgainst"
+  ],
+  "key": "c15|close|zone|R1.5",
+  "n": 161,
+  "win": 0.5031055900621118,
+  "avgR": 0.25033540372670804,
+  "w": [
+   0.6984878048780488,
+   -0.18301960784313726,
+   0.30434782608695654
+  ],
+  "groupA": 19.474,
+  "groupB": 20.83,
+  "score": 3.1764001813060707,
+  "folded": 1
+ },
+ {
+  "pair": "NYPM|London",
+  "before": "high",
+  "first": 1,
+  "kind": "rev",
+  "filters": [
+   "zoneOb",
+   "zoneSr"
+  ],
+  "key": "c5|close|sweep|R1.5",
+  "n": 160,
+  "win": 0.5,
+  "avgR": 0.2510875,
+  "w": [
+   0.14031818181818181,
+   0.1320754716981132,
+   0.42857142857142855
+  ],
+  "groupA": 31,
+  "groupB": 9.174,
+  "score": 3.176033567990112
+ },
+ {
+  "pair": "Out3|NYAM",
+  "before": "both",
+  "first": -1,
+  "kind": "rev",
+  "filters": [
+   "trendWith",
+   "!weekend"
+  ],
+  "key": "c5|close|sweep|R1.5",
+  "n": 159,
+  "win": 0.5031446540880503,
+  "avgR": 0.25130817610062894,
+  "w": [
+   0.14285714285714285,
+   0.3261153846153846,
+   0.25
+  ],
+  "groupA": 16.458,
+  "groupB": 23.5,
+  "score": 3.1688755262125605
+ },
+ {
+  "pair": "London|Asia",
+  "before": "any",
+  "first": -1,
+  "kind": "cont",
+  "filters": [
+   "quick",
+   "choch"
+  ],
+  "key": "c15|close|zone|R1.5",
+  "n": 222,
+  "win": 0.5,
+  "avgR": 0.21228378378378376,
+  "w": [
+   0.3535263157894737,
+   0.001608108108108129,
+   0.29513186813186815
+  ],
+  "groupA": 15.373000000000001,
+  "groupB": 31.753999999999998,
+  "score": 3.1629571414071322
+ },
+ {
+  "pair": "Out3|NYAM",
+  "before": "both",
+  "first": -1,
+  "kind": "rev",
+  "filters": [
+   "trendAgainst",
+   "!weekend"
+  ],
+  "key": "c5|close|sweep|R1.5",
+  "n": 153,
+  "win": 0.5163398692810458,
+  "avgR": 0.255483660130719,
+  "w": [
+   0.3096296296296296,
+   0.27450980392156865,
+   0.17435416666666667
+  ],
+  "groupA": 25.119999999999997,
+  "groupB": 13.969,
+  "score": 3.1601583490150733
+ },
+ {
+  "pair": "NYAM|London",
+  "before": "any",
+  "first": -1,
+  "kind": "cont",
+  "filters": [
+   "takesP4"
+  ],
+  "key": "c5|close|swing|R1.5",
+  "n": 163,
+  "win": 0.5214723926380368,
+  "avgR": 0.24714110429447847,
+  "w": [
+   0.313719298245614,
+   0.21612280701754386,
+   0.20577551020408164
+  ],
+  "groupA": 29.918,
+  "groupB": 10.366,
+  "score": 3.1552863967314866,
+  "folded": 1
+ },
+ {
+  "pair": "NYPM|London",
+  "before": "any",
+  "first": 1,
+  "kind": "cont",
+  "filters": [
+   "h1With",
+   "!weekend"
+  ],
+  "key": "c15|mid|swing|R1.5",
+  "n": 192,
+  "win": 0.5,
+  "avgR": 0.22762500000000005,
+  "w": [
+   0.12598039215686277,
+   0.3641612903225807,
+   0.1860886075949367
+  ],
+  "groupA": 24.951999999999998,
+  "groupB": 18.752,
+  "score": 3.154064520582926
+ },
+ {
+  "pair": "NYAM|Asia",
+  "before": "low",
+  "first": -1,
+  "kind": "cont",
+  "filters": [
+   "zone",
+   "m15With"
+  ],
+  "key": "c5|close|swing|R1.5",
+  "n": 201,
+  "win": 0.5124378109452736,
+  "avgR": 0.22111940298507457,
+  "w": [
+   0.35121276595744694,
+   0.09696363636363635,
+   0.11726923076923078
+  ],
+  "groupA": 21.90600000000001,
+  "groupB": 22.538999999999994,
+  "score": 3.134908589683539,
+  "folded": 1
+ },
+ {
+  "pair": "Out1|Asia",
+  "before": "any",
+  "first": -1,
+  "kind": "cont",
+  "filters": [
+   "zoneSr",
+   "volLeg"
+  ],
+  "key": "c5|close|swing|R1.5",
+  "n": 237,
+  "win": 0.5063291139240507,
+  "avgR": 0.20315611814345994,
+  "w": [
+   0.11584000000000001,
+   0.37377272727272726,
+   0.15407291666666667
+  ],
+  "groupA": 38.099000000000004,
+  "groupB": 10.049,
+  "score": 3.1275486848922607
+ },
+ {
+  "pair": "Out3|NYAM",
+  "before": "any",
+  "first": -1,
+  "kind": "cont",
+  "filters": [
+   "zoneHTF",
+   "trendAgainst"
+  ],
+  "key": "c15|close|zone|R1.5",
+  "n": 152,
+  "win": 0.506578947368421,
+  "avgR": 0.2528355263157895,
+  "w": [
+   0.39486666666666664,
+   0.24575757575757573,
+   0.18508928571428568
+  ],
+  "groupA": 20.691999999999997,
+  "groupB": 17.739,
+  "score": 3.1171657177381675
+ },
+ {
+  "pair": "Out1|London",
+  "before": "neither",
+  "first": -1,
+  "kind": "cont",
+  "filters": [
+   "zoneOb",
+   "h1With"
+  ],
+  "key": "c15|close|zone|R1.5",
+  "n": 154,
+  "win": 0.5064935064935064,
+  "avgR": 0.25080519480519475,
+  "w": [
+   0.22844680851063826,
+   0.3653461538461539,
+   0.1616181818181818
+  ],
+  "groupA": 31.809999999999995,
+  "groupB": 6.814000000000001,
+  "score": 3.1124106162516285,
+  "folded": 1
+ },
+ {
+  "pair": "NYAM|London",
+  "before": "any",
+  "first": 1,
+  "kind": "cont",
+  "filters": [
+   "shallow",
+   "!weekend"
+  ],
+  "key": "c15|close|zone|R1.5",
+  "n": 168,
+  "win": 0.5059523809523809,
+  "avgR": 0.2400357142857143,
+  "w": [
+   0.14101960784313722,
+   0.4429491525423729,
+   0.1206896551724138
+  ],
+  "groupA": 20.700000000000003,
+  "groupB": 19.625999999999998,
+  "score": 3.1112184452856595
+ },
+ {
+  "pair": "Out2|London",
+  "before": "both",
+  "first": -1,
+  "kind": "cont",
+  "filters": [
+   "zone",
+   "h1With"
+  ],
+  "key": "c15|close|zone|R1.5",
+  "n": 179,
+  "win": 0.5083798882681564,
+  "avgR": 0.23231843575418995,
+  "w": [
+   0.2706,
+   0.3474,
+   0.09153125000000001
+  ],
+  "groupA": 8.915,
+  "groupB": 32.67,
+  "score": 3.1082088332089253,
+  "folded": 2
+ },
+ {
+  "pair": "Out3|NYAM",
+  "before": "low",
+  "first": -1,
+  "kind": "cont",
+  "filters": [
+   "weekend"
+  ],
+  "key": "c15|close|swing|R1.5",
+  "n": 171,
+  "win": 0.5087719298245614,
+  "avgR": 0.23745614035087723,
+  "w": [
+   0.27522580645161293,
+   0.23322535211267603,
+   0.18373684210526314
+  ],
+  "groupA": 31.041000000000004,
+  "groupB": 9.564,
+  "score": 3.105141957938054
+ },
+ {
+  "pair": "NYAM|London",
+  "before": "high",
+  "first": 1,
+  "kind": "cont",
+  "filters": [
+   "zone",
+   "choch"
+  ],
+  "key": "c15|close|sweep|R1.5",
+  "n": 164,
+  "win": 0.5,
+  "avgR": 0.24234146341463414,
+  "w": [
+   0.35714285714285715,
+   0.44366197183098594,
+   -0.07337931034482759
+  ],
+  "groupA": 13.244,
+  "groupB": 26.5,
+  "score": 3.1034849962503794
+ },
+ {
+  "pair": "Out3|NYAM",
+  "before": "any",
+  "first": 1,
+  "kind": "rev",
+  "filters": [
+   "volTake",
+   "takesEq"
+  ],
+  "key": "c5|close|sweep|R1.5",
+  "n": 151,
+  "win": 0.5033112582781457,
+  "avgR": 0.2523245033112583,
+  "w": [
+   0.17610869565217388,
+   0.25,
+   0.3181818181818182
+  ],
+  "groupA": 29.101,
+  "groupB": 9,
+  "score": 3.1006154067639944
+ },
+ {
+  "pair": "Out3|NYAM",
+  "before": "any",
+  "first": -1,
+  "kind": "cont",
+  "filters": [
+   "zoneHTF",
+   "takesP4"
+  ],
+  "key": "c5|close|zone|R1.5",
+  "n": 164,
+  "win": 0.5060975609756098,
+  "avgR": 0.24140853658536576,
+  "w": [
+   0.30757446808510636,
+   0.11362264150943396,
+   0.298640625
+  ],
+  "groupA": 27.091,
+  "groupB": 12.5,
+  "score": 3.0915377034659
+ },
+ {
+  "pair": "Out2|London",
+  "before": "any",
+  "first": -1,
+  "kind": "rev",
+  "filters": [
+   "h1With",
+   "!weekend"
+  ],
+  "key": "c15|close|swing|R1.5",
+  "n": 204,
+  "win": 0.5049019607843137,
+  "avgR": 0.21614705882352941,
+  "w": [
+   -0.1273877551020408,
+   0.47013513513513505,
+   0.19192592592592592
+  ],
+  "groupA": 33.446,
+  "groupB": 10.648,
+  "score": 3.0871975012565533,
+  "folded": 2
+ },
+ {
+  "pair": "NYPM|London",
+  "before": "any",
+  "first": 1,
+  "kind": "cont",
+  "filters": [
+   "zoneOb"
+  ],
+  "key": "c5|close|sweep|R1.5",
+  "n": 151,
+  "win": 0.5033112582781457,
+  "avgR": 0.25073509933774835,
+  "w": [
+   0.4687258064516129,
+   0,
+   0.25882352941176473
+  ],
+  "groupA": 25.860999999999997,
+  "groupB": 12,
+  "score": 3.0810844837534868,
+  "folded": 1
+ },
+ {
+  "pair": "Out3|NYAM",
+  "before": "any",
+  "first": 1,
+  "kind": "rev",
+  "filters": [
+   "shallow",
+   "weekend"
+  ],
+  "key": "c15|close|zone|R1.5",
+  "n": 179,
+  "win": 0.5027932960893855,
+  "avgR": 0.22895530726256985,
+  "w": [
+   0.1606304347826087,
+   0.22798507462686565,
+   0.2775606060606061
+  ],
+  "groupA": 28.35,
+  "groupB": 12.633000000000001,
+  "score": 3.063213240625259
+ },
+ {
+  "pair": "London|Asia",
+  "before": "low",
+  "first": 1,
+  "kind": "cont",
+  "filters": [
+   "zoneHTF",
+   "m15With"
+  ],
+  "key": "c5|close|sweep|R1.5",
+  "n": 150,
+  "win": 0.5,
+  "avgR": 0.25,
+  "w": [
+   0.18055555555555555,
+   0,
+   0.4492753623188406
+  ],
+  "groupA": 8.5,
+  "groupB": 29,
+  "score": 3.0618621784789726
+ },
+ {
+  "pair": "Out2|London",
+  "before": "both",
+  "first": 1,
+  "kind": "cont",
+  "filters": [
+   "quick"
+  ],
+  "key": "c5|close|swing|R1.5",
+  "n": 176,
+  "win": 0.5170454545454546,
+  "avgR": 0.2301363636363636,
+  "w": [
+   0.22408196721311474,
+   0.4340677966101694,
+   0.021875
+  ],
+  "groupA": 31.369999999999997,
+  "groupB": 9.134,
+  "score": 3.053103875194434
+ },
+ {
+  "pair": "London|Asia",
+  "before": "high",
+  "first": 1,
+  "kind": "cont",
+  "filters": [
+   "trendAgainst"
+  ],
+  "key": "c5|close|swing|R1.5",
+  "n": 175,
+  "win": 0.52,
+  "avgR": 0.2305257142857142,
+  "w": [
+   0.10886274509803923,
+   0.3314255319148936,
+   0.24951948051948053
+  ],
+  "groupA": 26.666,
+  "groupB": 13.675999999999998,
+  "score": 3.0495685540276476,
+  "folded": 2
+ },
+ {
+  "pair": "NYAM|London",
+  "before": "high",
+  "first": 1,
+  "kind": "rev",
+  "filters": [
+   "zoneSr",
+   "!weekend"
+  ],
+  "key": "c5|close|swing|R1.5",
+  "n": 190,
+  "win": 0.5,
+  "avgR": 0.2200052631578947,
+  "w": [
+   0.42238461538461536,
+   0.023037735849056596,
+   0.18229166666666666
+  ],
+  "groupA": 27.407,
+  "groupB": 14.394,
+  "score": 3.0325632730848593
+ },
+ {
+  "pair": "Out3|NYAM",
+  "before": "both",
+  "first": -1,
+  "kind": "cont",
+  "filters": [
+   "shallow"
+  ],
+  "key": "c5|close|zone|R1.5",
+  "n": 152,
+  "win": 0.5,
+  "avgR": 0.24573684210526317,
+  "w": [
+   0.48243181818181813,
+   0.06539655172413793,
+   0.24664000000000003
+  ],
+  "groupA": 26.352,
+  "groupB": 11,
+  "score": 3.029647261038121
+ },
+ {
+  "pair": "Out3|NYPM",
+  "before": "neither",
+  "first": 1,
+  "kind": "cont",
+  "filters": [
+   "zoneFvg",
+   "volConf"
+  ],
+  "key": "c5|close|swing|R1.5",
+  "n": 214,
+  "win": 0.5093457943925234,
+  "avgR": 0.20671962616822434,
+  "w": [
+   -0.13201030927835053,
+   0.42461016949152536,
+   0.5515689655172413
+  ],
+  "groupA": 31.272,
+  "groupB": 12.966000000000001,
+  "score": 3.0240474239717057,
+  "folded": 1
+ },
+ {
+  "pair": "Out3|NYPM",
+  "before": "neither",
+  "first": 1,
+  "kind": "rev",
+  "filters": [
+   "takesP4",
+   "takesEq"
+  ],
+  "key": "c15|close|sweep|R1.5",
+  "n": 158,
+  "win": 0.5,
+  "avgR": 0.2405253164556962,
+  "w": [
+   0.091,
+   0.4772727272727273,
+   0.059322033898305086
+  ],
+  "groupA": 23.503,
+  "groupB": 14.5,
+  "score": 3.023356347053027,
+  "folded": 1
+ },
+ {
+  "pair": "NYAM|London",
+  "before": "high",
+  "first": 1,
+  "kind": "cont",
+  "filters": [
+   "h1With",
+   "m15With"
+  ],
+  "key": "c15|close|zone|R1.5",
+  "n": 173,
+  "win": 0.5028901734104047,
+  "avgR": 0.22975722543352603,
+  "w": [
+   0.2075,
+   0.27740298507462685,
+   0.19313793103448276
+  ],
+  "groupA": 30.726,
+  "groupB": 9.022000000000002,
+  "score": 3.0219844798628257
+ },
+ {
+  "pair": "NYAM|London",
+  "before": "any",
+  "first": -1,
+  "kind": "cont",
+  "filters": [
+   "zone",
+   "volLeg"
+  ],
+  "key": "c5|close|swing|R1.5",
+  "n": 164,
+  "win": 0.524390243902439,
+  "avgR": 0.2358658536585366,
+  "w": [
+   0.15175384615384618,
+   0.2845344827586207,
+   0.3003658536585366
+  ],
+  "groupA": 31.747000000000007,
+  "groupB": 6.9350000000000005,
+  "score": 3.02055672868753,
+  "folded": 2
+ },
+ {
+  "pair": "Out3|NYAM",
+  "before": "any",
+  "first": 1,
+  "kind": "cont",
+  "filters": [
+   "shallow",
+   "weekend"
+  ],
+  "key": "c15|close|swing|R1.5",
+  "n": 271,
+  "win": 0.5055350553505535,
+  "avgR": 0.18344649446494468,
+  "w": [
+   -0.07067857142857144,
+   0.25331645569620254,
+   0.32999074074074075
+  ],
+  "groupA": 25.157000000000004,
+  "groupB": 24.557000000000002,
+  "score": 3.0199104334119355
+ },
+ {
+  "pair": "Out1|Asia",
+  "before": "any",
+  "first": -1,
+  "kind": "cont",
+  "filters": [
+   "choch",
+   "weekend"
+  ],
+  "key": "c5|close|swing|R1.5",
+  "n": 168,
+  "win": 0.5059523809523809,
+  "avgR": 0.23280357142857144,
+  "w": [
+   -0.06216176470588235,
+   0.24072500000000002,
+   0.5618166666666667
+  ],
+  "groupA": 30.973000000000003,
+  "groupB": 8.138,
+  "score": 3.017479160183689
+ },
+ {
+  "pair": "NYPM|London",
+  "before": "high",
+  "first": 1,
+  "kind": "rev",
+  "filters": [
+   "shallow"
+  ],
+  "key": "c15|close|sweep|R1.5",
+  "n": 153,
+  "win": 0.5032679738562091,
+  "avgR": 0.24316339869281045,
+  "w": [
+   0.125,
+   0.25,
+   0.2699178082191781
+  ],
+  "groupA": 29.27,
+  "groupB": 7.9339999999999975,
+  "score": 3.0077651312839104
+ },
+ {
+  "pair": "NYPM|London",
+  "before": "any",
+  "first": -1,
+  "kind": "rev",
+  "filters": [
+   "zoneFvg",
+   "volTake"
+  ],
+  "key": "c15|close|swing|level",
+  "n": 153,
+  "win": 0.5098039215686274,
+  "avgR": 0.24286928104575167,
+  "w": [
+   0.22144615384615385,
+   -0.07834210526315791,
+   0.5148400000000002
+  ],
+  "groupA": 32.562000000000005,
+  "groupB": 4.597000000000001,
+  "score": 3.0041270969083658,
+  "folded": 1
+ },
+ {
+  "pair": "NYAM|Asia",
+  "before": "any",
+  "first": -1,
+  "kind": "cont",
+  "filters": [
+   "h1With",
+   "quick"
+  ],
+  "key": "c5|close|swing|R1.5",
+  "n": 180,
+  "win": 0.5,
+  "avgR": 0.2237333333333333,
+  "w": [
+   0.1464385964912281,
+   0.2048028169014085,
+   0.3343076923076923
+  ],
+  "groupA": 28.229999999999997,
+  "groupB": 12.042,
+  "score": 3.0016976529957176
+ },
+ {
+  "pair": "NYPM|NYAM",
+  "before": "any",
+  "first": 1,
+  "kind": "cont",
+  "filters": [
+   "m15With",
+   "volLeg"
+  ],
+  "key": "c15|close|swing|R1.5",
+  "n": 248,
+  "win": 0.5,
+  "avgR": 0.19020161290322582,
+  "w": [
+   0.1572674418604651,
+   0.19590123456790126,
+   0.2194691358024691
+  ],
+  "groupA": 27.329,
+  "groupB": 19.840999999999998,
+  "score": 2.9952979952994934
+ },
+ {
+  "pair": "Out1|London",
+  "before": "neither",
+  "first": 1,
+  "kind": "rev",
+  "filters": [
+   "takesEq",
+   "!weekend"
+  ],
+  "key": "c5|mid|zone|R1.5",
+  "n": 154,
+  "win": 0.5,
+  "avgR": 0.24124025974025975,
+  "w": [
+   0.23590909090909093,
+   0.16878048780487803,
+   0.287695652173913
+  ],
+  "groupA": 30.887000000000004,
+  "groupB": 6.263999999999999,
+  "score": 2.9937128936506907,
+  "folded": 1
+ },
+ {
+  "pair": "NYAM|Asia",
+  "before": "any",
+  "first": 1,
+  "kind": "cont",
+  "filters": [
+   "choch"
+  ],
+  "key": "c15|close|zone|R1.5",
+  "n": 150,
+  "win": 0.5066666666666667,
+  "avgR": 0.24413333333333337,
+  "w": [
+   -0.007199999999999996,
+   0.4446833333333334,
+   0.2280666666666667
+  ],
+  "groupA": 16.628,
+  "groupB": 19.992,
+  "score": 2.990010479357333
+ },
+ {
+  "pair": "NYPM|London",
+  "before": "any",
+  "first": 1,
+  "kind": "cont",
+  "filters": [
+   "h1With",
+   "shallow"
+  ],
+  "key": "c15|close|swing|R1.5",
+  "n": 199,
+  "win": 0.5025125628140703,
+  "avgR": 0.21091457286432158,
+  "w": [
+   0.23969354838709678,
+   0.07901492537313429,
+   0.31167142857142854
+  ],
+  "groupA": 22.387999999999995,
+  "groupB": 19.584,
+  "score": 2.975316193660987
+ },
+ {
+  "pair": "Out3|NYPM",
+  "before": "neither",
+  "first": 1,
+  "kind": "rev",
+  "filters": [
+   "zoneOb",
+   "takesEq"
+  ],
+  "key": "c5|close|swing|R1.5",
+  "n": 175,
+  "win": 0.5028571428571429,
+  "avgR": 0.22444571428571428,
+  "w": [
+   0.11052173913043477,
+   0.203625,
+   0.3255692307692308
+  ],
+  "groupA": 17.499000000000002,
+  "groupB": 21.779,
+  "score": 2.969137714171285,
+  "folded": 1
+ },
+ {
+  "pair": "NYPM|NYAM",
+  "before": "any",
+  "first": 1,
+  "kind": "cont",
+  "filters": [
+   "zoneOb",
+   "zoneSr"
+  ],
+  "key": "c5|close|sweep|R1.5",
+  "n": 152,
+  "win": 0.5,
+  "avgR": 0.2405328947368421,
+  "w": [
+   0.347758064516129,
+   0.10576923076923077,
+   0.25
+  ],
+  "groupA": 23.561,
+  "groupB": 13,
+  "score": 2.9654886889809045
+ },
+ {
+  "pair": "Out2|NYAM",
+  "before": "neither",
+  "first": 1,
+  "kind": "cont",
+  "filters": [
+   "trendWith",
+   "volConf"
+  ],
+  "key": "c5|close|swing|R1.5",
+  "n": 182,
+  "win": 0.5164835164835165,
+  "avgR": 0.2186098901098901,
+  "w": [
+   0.1712264150943396,
+   0.4847058823529411,
+   -0.036852459016393446
+  ],
+  "groupA": 16.284999999999997,
+  "groupB": 23.502,
+  "score": 2.949208656199523,
+  "folded": 1
+ },
+ {
+  "pair": "NYPM|NYAM",
+  "before": "high",
+  "first": 1,
+  "kind": "rev",
+  "filters": [
+   "volTake",
+   "weekend"
+  ],
+  "key": "c5|close|swing|R1.5",
+  "n": 165,
+  "win": 0.503030303030303,
+  "avgR": 0.22908484848484853,
+  "w": [
+   0.3307719298245614,
+   0.24260377358490567,
+   0.11067272727272727
+  ],
+  "groupA": 31.043,
+  "groupB": 6.756,
+  "score": 2.9426481590361413
+ },
+ {
+  "pair": "London|Asia",
+  "before": "any",
+  "first": -1,
+  "kind": "cont",
+  "filters": [
+   "trendWith",
+   "volTake"
+  ],
+  "key": "c15|close|swing|R1.5",
+  "n": 193,
+  "win": 0.5077720207253886,
+  "avgR": 0.2104559585492228,
+  "w": [
+   0.1904117647058824,
+   0.2587115384615385,
+   0.1960714285714286
+  ],
+  "groupA": 30.089,
+  "groupB": 10.529,
+  "score": 2.9237476163910476
+ },
+ {
+  "pair": "Out1|Asia",
+  "before": "low",
+  "first": -1,
+  "kind": "cont",
+  "filters": [
+   "trendAgainst",
+   "shallow"
+  ],
+  "key": "c5|mid|swing|R1.5",
+  "n": 174,
+  "win": 0.5,
+  "avgR": 0.22090229885057475,
+  "w": [
+   0.16646938775510203,
+   0.22413207547169814,
+   0.2555694444444444
+  ],
+  "groupA": 13.983,
+  "groupB": 24.454,
+  "score": 2.9139014501042317
+ },
+ {
+  "pair": "NYPM|NYAM",
+  "before": "any",
+  "first": -1,
+  "kind": "cont",
+  "filters": [
+   "premium",
+   "!weekend"
+  ],
+  "key": "c5|close|swing|level",
+  "n": 181,
+  "win": 0.5027624309392266,
+  "avgR": 0.21604972375690606,
+  "w": [
+   0.22701408450704227,
+   0.2532608695652174,
+   0.17714062499999997
+  ],
+  "groupA": 17.808999999999997,
+  "groupB": 21.296,
+  "score": 2.9066517588995437,
+  "folded": 1
+ },
+ {
+  "pair": "Out3|NYPM",
+  "before": "neither",
+  "first": 1,
+  "kind": "cont",
+  "filters": [
+   "zoneOb",
+   "quick"
+  ],
+  "key": "c5|close|swing|R1.5",
+  "n": 251,
+  "win": 0.50199203187251,
+  "avgR": 0.18346215139442232,
+  "w": [
+   0.01556842105263158,
+   0.1808450704225352,
+   0.3732941176470588
+  ],
+  "groupA": 26.025000000000006,
+  "groupB": 20.024,
+  "score": 2.9065871068250737,
+  "folded": 1
+ },
+ {
+  "pair": "London|Asia",
+  "before": "any",
+  "first": 1,
+  "kind": "cont",
+  "filters": [
+   "volTake",
+   "weekend"
+  ],
+  "key": "c5|close|zone|R1.5",
+  "n": 166,
+  "win": 0.5,
+  "avgR": 0.22437349397590362,
+  "w": [
+   0.05935,
+   0.2039322033898305,
+   0.46070212765957447
+  ],
+  "groupA": 30.754,
+  "groupB": 6.492,
+  "score": 2.8908502480458074
+ },
+ {
+  "pair": "London|Asia",
+  "before": "high",
+  "first": 1,
+  "kind": "cont",
+  "filters": [
+   "zoneSr",
+   "!weekend"
+  ],
+  "key": "c5|close|swing|R1.5",
+  "n": 203,
+  "win": 0.5024630541871922,
+  "avgR": 0.20282266009852215,
+  "w": [
+   0.055448275862068956,
+   0.25071830985915494,
+   0.27237837837837836
+  ],
+  "groupA": 36.156000000000006,
+  "groupB": 5.017,
+  "score": 2.889778085638489
+ },
+ {
+  "pair": "Out3|NYAM",
+  "before": "any",
+  "first": 1,
+  "kind": "cont",
+  "filters": [
+   "shallow",
+   "choch"
+  ],
+  "key": "c5|close|swing|R1.5",
+  "n": 180,
+  "win": 0.5055555555555555,
+  "avgR": 0.21453333333333333,
+  "w": [
+   -0.21772916666666667,
+   0.20792727272727274,
+   0.4887142857142858
+  ],
+  "groupA": 6.6610000000000005,
+  "groupB": 31.955,
+  "score": 2.878266700637729
+ },
+ {
+  "pair": "Out2|London",
+  "before": "any",
+  "first": -1,
+  "kind": "rev",
+  "filters": [
+   "zoneSr",
+   "volConf"
+  ],
+  "key": "c5|close|zone|level",
+  "n": 154,
+  "win": 0.5,
+  "avgR": 0.2299805194805196,
+  "w": [
+   0.28287999999999996,
+   0.17225581395348838,
+   0.22731147540983604
+  ],
+  "groupA": 17.695999999999994,
+  "groupB": 17.720999999999997,
+  "score": 2.853983191688691,
+  "folded": 1
+ },
+ {
+  "pair": "Out1|Asia",
+  "before": "low",
+  "first": -1,
+  "kind": "cont",
+  "filters": [
+   "trendAgainst",
+   "quick"
+  ],
+  "key": "c5|close|swing|R1.5",
+  "n": 161,
+  "win": 0.5093167701863354,
+  "avgR": 0.22313043478260866,
+  "w": [
+   0.2973396226415094,
+   0.03575510204081632,
+   0.31208474576271195
+  ],
+  "groupA": 19.602,
+  "groupB": 16.322000000000003,
+  "score": 2.8312078233733446
+ },
+ {
+  "pair": "NYPM|London",
+  "before": "high",
+  "first": 1,
+  "kind": "rev",
+  "filters": [
+   "premium",
+   "shallow"
+  ],
+  "key": "c5|close|zone|R1.5",
+  "n": 159,
+  "win": 0.5031446540880503,
+  "avgR": 0.22433962264150945,
+  "w": [
+   0.22005714285714287,
+   0.20638333333333334,
+   0.243515625
+  ],
+  "groupA": 26.911,
+  "groupB": 8.759,
+  "score": 2.82881500625662
+ },
+ {
+  "pair": "NYAM|Asia",
+  "before": "any",
+  "first": -1,
+  "kind": "rev",
+  "filters": [
+   "zoneOb",
+   "h1With"
+  ],
+  "key": "c5|close|zone|R1.5",
+  "n": 191,
+  "win": 0.5130890052356021,
+  "avgR": 0.20391099476439792,
+  "w": [
+   0.39871666666666666,
+   0.2881230769230769,
+   -0.05612121212121213
+  ],
+  "groupA": 27.024000000000004,
+  "groupB": 11.923,
+  "score": 2.8181060152323947
+ },
+ {
+  "pair": "Out2|London",
+  "before": "both",
+  "first": 1,
+  "kind": "cont",
+  "filters": [],
+  "key": "c15|mid|swing|R1.5",
+  "n": 231,
+  "win": 0.5021645021645021,
+  "avgR": 0.18503463203463202,
+  "w": [
+   0.07105405405405402,
+   0.1851547619047619,
+   0.3004383561643835
+  ],
+  "groupA": 29.294,
+  "groupB": 13.449,
+  "score": 2.8122829297665404,
+  "folded": 1
+ },
+ {
+  "pair": "London|Asia",
+  "before": "high",
+  "first": 1,
+  "kind": "cont",
+  "filters": [
+   "zone",
+   "choch"
+  ],
+  "key": "c15|close|swing|R1.5",
+  "n": 192,
+  "win": 0.5052083333333334,
+  "avgR": 0.20239583333333336,
+  "w": [
+   -0.0003846153846153901,
+   0.18227941176470588,
+   0.44898305084745765
+  ],
+  "groupA": 32.104000000000006,
+  "groupB": 6.756000000000001,
+  "score": 2.8044789325886073
+ },
+ {
+  "pair": "NYPM|NYAM",
+  "before": "any",
+  "first": 1,
+  "kind": "cont",
+  "filters": [
+   "trendWith",
+   "volConf"
+  ],
+  "key": "c5|close|swing|R1.5",
+  "n": 158,
+  "win": 0.5,
+  "avgR": 0.22003164556962027,
+  "w": [
+   0.17368421052631577,
+   0.3701034482758621,
+   0.07904651162790696
+  ],
+  "groupA": 32.620000000000005,
+  "groupB": 2.1449999999999996,
+  "score": 2.7657548984369256
+ },
+ {
+  "pair": "Out1|Asia",
+  "before": "low",
+  "first": -1,
+  "kind": "cont",
+  "filters": [
+   "shallow",
+   "choch"
+  ],
+  "key": "c5|mid|swing|R1.5",
+  "n": 154,
+  "win": 0.5,
+  "avgR": 0.2225324675324675,
+  "w": [
+   0.33147761194029857,
+   0.10584615384615385,
+   0.16527083333333334
+  ],
+  "groupA": 25.026,
+  "groupB": 9.243999999999998,
+  "score": 2.761555297714978
+ },
+ {
+  "pair": "NYPM|London",
+  "before": "both",
+  "first": 1,
+  "kind": "cont",
+  "filters": [
+   "m15With",
+   "quick"
+  ],
+  "key": "c15|mid|swing|R1.5",
+  "n": 168,
+  "win": 0.5,
+  "avgR": 0.21238095238095234,
+  "w": [
+   0.07839344262295082,
+   0.3560444444444445,
+   0.2399354838709677
+  ],
+  "groupA": 26.491999999999994,
+  "groupB": 9.188,
+  "score": 2.752771763323719
+ },
+ {
+  "pair": "NYPM|NYAM",
+  "before": "any",
+  "first": 1,
+  "kind": "cont",
+  "filters": [
+   "choch",
+   "!weekend"
+  ],
+  "key": "c5|mid|swing|R1.5",
+  "n": 192,
+  "win": 0.5052083333333334,
+  "avgR": 0.19653124999999996,
+  "w": [
+   0.04123529411764705,
+   0.49621538461538456,
+   0.045355932203389834
+  ],
+  "groupA": 23.536,
+  "groupB": 14.198,
+  "score": 2.7232168822001666
+ },
+ {
+  "pair": "NYAM|London",
+  "before": "low",
+  "first": -1,
+  "kind": "cont",
+  "filters": [
+   "weekend"
+  ],
+  "key": "c15|close|swing|R1.5",
+  "n": 150,
+  "win": 0.5,
+  "avgR": 0.22161333333333333,
+  "w": [
+   0.1,
+   0.28779166666666667,
+   0.2774615384615385
+  ],
+  "groupA": 20.428,
+  "groupB": 12.814,
+  "score": 2.7141979343199467
+ },
+ {
+  "pair": "Out2|NYAM",
+  "before": "neither",
+  "first": 1,
+  "kind": "rev",
+  "filters": [
+   "m15With",
+   "!weekend"
+  ],
+  "key": "c15|close|swing|R1.5",
+  "n": 177,
+  "win": 0.5028248587570622,
+  "avgR": 0.20394350282485882,
+  "w": [
+   0.2613170731707317,
+   0.12300000000000001,
+   0.20367567567567565
+  ],
+  "groupA": 15.850999999999999,
+  "groupB": 20.247,
+  "score": 2.713291831884612,
+  "folded": 1
+ },
+ {
+  "pair": "NYPM|London",
+  "before": "any",
+  "first": 1,
+  "kind": "cont",
+  "filters": [
+   "m15With",
+   "choch"
+  ],
+  "key": "c5|close|swing|R1.5",
+  "n": 196,
+  "win": 0.5204081632653061,
+  "avgR": 0.19345408163265299,
+  "w": [
+   0.19611249999999997,
+   0.1070945945945946,
+   0.34054761904761904
+  ],
+  "groupA": 21.050000000000004,
+  "groupB": 16.867,
+  "score": 2.7083571428571416,
+  "folded": 1
+ },
+ {
+  "pair": "NYAM|London",
+  "before": "any",
+  "first": -1,
+  "kind": "cont",
+  "filters": [
+   "zoneOb"
+  ],
+  "key": "c5|close|swing|R1.5",
+  "n": 154,
+  "win": 0.512987012987013,
+  "avgR": 0.21795454545454548,
+  "w": [
+   0.3076730769230768,
+   0.18886,
+   0.1562115384615384
+  ],
+  "groupA": 11.065000000000001,
+  "groupB": 22.5,
+  "score": 2.7047447787511896,
+  "folded": 1
+ },
+ {
+  "pair": "Out3|NYAM",
+  "before": "any",
+  "first": -1,
+  "kind": "rev",
+  "filters": [
+   "zoneOb",
+   "volTake"
+  ],
+  "key": "c15|close|zone|R1.5",
+  "n": 288,
+  "win": 0.5034722222222222,
+  "avgR": 0.15789583333333332,
+  "w": [
+   0.053207207207207195,
+   0.26188043478260864,
+   0.18205882352941177
+  ],
+  "groupA": 25.210999999999995,
+  "groupB": 20.262999999999998,
+  "score": 2.6795811473064215
+ },
+ {
+  "pair": "NYPM|London",
+  "before": "any",
+  "first": 1,
+  "kind": "cont",
+  "filters": [
+   "choch"
+  ],
+  "key": "c5|mid|swing|R1.5",
+  "n": 153,
+  "win": 0.5032679738562091,
+  "avgR": 0.215640522875817,
+  "w": [
+   0.1451764705882353,
+   0.2384677419354839,
+   0.27009999999999995
+  ],
+  "groupA": 21.203000000000003,
+  "groupB": 11.79,
+  "score": 2.6673259589412446
+ },
+ {
+  "pair": "NYPM|NYAM",
+  "before": "any",
+  "first": -1,
+  "kind": "rev",
+  "filters": [
+   "h1With",
+   "!weekend"
+  ],
+  "key": "c15|close|zone|R1.5",
+  "n": 150,
+  "win": 0.5133333333333333,
+  "avgR": 0.2177466666666667,
+  "w": [
+   0.2699295774647888,
+   -0.04789743589743589,
+   0.38412500000000005
+  ],
+  "groupA": 31.543000000000006,
+  "groupB": 1.1189999999999998,
+  "score": 2.666841132626139
+ },
+ {
+  "pair": "Out3|NYPM",
+  "before": "neither",
+  "first": 1,
+  "kind": "rev",
+  "filters": [
+   "zone",
+   "takesEq"
+  ],
+  "key": "c15|close|zone|R1.5",
+  "n": 174,
+  "win": 0.5,
+  "avgR": 0.19960344827586213,
+  "w": [
+   0.022744186046511614,
+   0.3026714285714286,
+   0.206
+  ],
+  "groupA": 7.331999999999997,
+  "groupB": 27.399,
+  "score": 2.63295031515389,
+  "folded": 3
+ },
+ {
+  "pair": "Out2|London",
+  "before": "any",
+  "first": -1,
+  "kind": "rev",
+  "filters": [
+   "h1With",
+   "volLeg"
+  ],
+  "key": "c5|close|zone|R1.5",
+  "n": 183,
+  "win": 0.5027322404371585,
+  "avgR": 0.18898360655737712,
+  "w": [
+   -0.0568076923076923,
+   0.2478727272727273,
+   0.31453947368421054
+  ],
+  "groupA": 18.407999999999998,
+  "groupB": 16.176000000000002,
+  "score": 2.5565228434692955
+ },
+ {
+  "pair": "NYAM|London",
+  "before": "low",
+  "first": -1,
+  "kind": "rev",
+  "filters": [
+   "zoneOb",
+   "h1With"
+  ],
+  "key": "c5|close|zone|R1.5",
+  "n": 152,
+  "win": 0.5131578947368421,
+  "avgR": 0.20532236842105261,
+  "w": [
+   0.44029999999999997,
+   0.1584193548387097,
+   0.07550000000000003
+  ],
+  "groupA": 22.113999999999997,
+  "groupB": 9.094999999999999,
+  "score": 2.5313841660349836
+ },
+ {
+  "pair": "NYPM|NYAM",
+  "before": "low",
+  "first": 1,
+  "kind": "cont",
+  "filters": [
+   "h1With",
+   "m15With"
+  ],
+  "key": "c5|close|swing|R1.5",
+  "n": 160,
+  "win": 0.5,
+  "avgR": 0.19987500000000002,
+  "w": [
+   0.12024561403508773,
+   0.09693023255813954,
+   0.3493
+  ],
+  "groupA": 17.238000000000003,
+  "groupB": 14.742,
+  "score": 2.52824098930462
+ },
+ {
+  "pair": "Out2|NYAM",
+  "before": "neither",
+  "first": -1,
+  "kind": "cont",
+  "filters": [
+   "zoneFvg",
+   "choch"
+  ],
+  "key": "c5|mid|zone|R1.5",
+  "n": 162,
+  "win": 0.5,
+  "avgR": 0.19353086419753088,
+  "w": [
+   0.19398437500000001,
+   0.22301785714285716,
+   0.15352380952380948
+  ],
+  "groupA": 14.058000000000002,
+  "groupB": 17.294,
+  "score": 2.4632457559734044,
+  "folded": 1
+ },
+ {
+  "pair": "Out3|NYAM",
+  "before": "any",
+  "first": 1,
+  "kind": "cont",
+  "filters": [
+   "trendAgainst",
+   "volConf"
+  ],
+  "key": "c5|close|swing|R1.5",
+  "n": 157,
+  "win": 0.5159235668789809,
+  "avgR": 0.19607643312101908,
+  "w": [
+   -0.011205479452054766,
+   0.25713513513513514,
+   0.4699574468085106
+  ],
+  "groupA": 28.724999999999994,
+  "groupB": 2.059,
+  "score": 2.4568306651451275
+ },
+ {
+  "pair": "Out2|NYAM",
+  "before": "neither",
+  "first": -1,
+  "kind": "rev",
+  "filters": [
+   "volTake",
+   "shallow"
+  ],
+  "key": "c15|close|swing|R1.5",
+  "n": 182,
+  "win": 0.5,
+  "avgR": 0.18169780219780218,
+  "w": [
+   -0.015119402985074639,
+   0.27643636363636365,
+   0.3146333333333333
+  ],
+  "groupA": 23.21,
+  "groupB": 9.859,
+  "score": 2.4512373652665955,
+  "folded": 1
+ },
+ {
+  "pair": "NYPM|London",
+  "before": "high",
+  "first": 1,
+  "kind": "rev",
+  "filters": [
+   "zoneHTF"
+  ],
+  "key": "c15|close|zone|level",
+  "n": 159,
+  "win": 0.5094339622641509,
+  "avgR": 0.19410691823899368,
+  "w": [
+   0.11425714285714285,
+   0.1687118644067796,
+   0.2601538461538461
+  ],
+  "groupA": 29.374999999999996,
+  "groupB": 1.487999999999999,
+  "score": 2.4475951090019077,
+  "folded": 4
+ },
+ {
+  "pair": "Out1|Asia",
+  "before": "low",
+  "first": 1,
+  "kind": "cont",
+  "filters": [],
+  "key": "c15|mid|swing|R1.5",
+  "n": 154,
+  "win": 0.5,
+  "avgR": 0.19602597402597402,
+  "w": [
+   0.2033913043478261,
+   0.19044262295081968,
+   0.19606382978723405
+  ],
+  "groupA": 17.279,
+  "groupB": 12.908999999999999,
+  "score": 2.432618363799818
+ },
+ {
+  "pair": "London|Asia",
+  "before": "high",
+  "first": 1,
+  "kind": "cont",
+  "filters": [
+   "trendAgainst",
+   "m15With"
+  ],
+  "key": "c15|close|swing|R1.5",
+  "n": 186,
+  "win": 0.5,
+  "avgR": 0.17508064516129035,
+  "w": [
+   -0.015259999999999998,
+   0.3627931034482758,
+   0.1575128205128205
+  ],
+  "groupA": 23.331999999999997,
+  "groupB": 9.233,
+  "score": 2.387781650335185
+ },
+ {
+  "pair": "Out2|NYAM",
+  "before": "neither",
+  "first": -1,
+  "kind": "rev",
+  "filters": [
+   "zoneFvg",
+   "takesP4"
+  ],
+  "key": "c15|close|zone|R1.5",
+  "n": 178,
+  "win": 0.5,
+  "avgR": 0.17698314606741572,
+  "w": [
+   0.09487931034482762,
+   0.21768918918918923,
+   0.2150217391304348
+  ],
+  "groupA": 26.433999999999997,
+  "groupB": 5.069,
+  "score": 2.361249679843662,
+  "folded": 1
+ },
+ {
+  "pair": "NYAM|London",
+  "before": "low",
+  "first": -1,
+  "kind": "rev",
+  "filters": [
+   "h1With",
+   "!weekend"
+  ],
+  "key": "c5|close|swing|R1.5",
+  "n": 172,
+  "win": 0.5058139534883721,
+  "avgR": 0.17919767441860468,
+  "w": [
+   0.06953571428571427,
+   0.3754626865671641,
+   0.03616326530612249
+  ],
+  "groupA": 23.187999999999995,
+  "groupB": 7.634,
+  "score": 2.350155467395771
+ },
+ {
+  "pair": "London|Asia",
+  "before": "high",
+  "first": 1,
+  "kind": "cont",
+  "filters": [
+   "trendAgainst"
+  ],
+  "key": "c15|mid|swing|R1.5",
+  "n": 163,
+  "win": 0.5030674846625767,
+  "avgR": 0.17900000000000002,
+  "w": [
+   0.05180701754385965,
+   0.23113333333333336,
+   0.2593934426229508
+  ],
+  "groupA": 16.926,
+  "groupB": 12.251000000000001,
+  "score": 2.2853190149298634
+ },
+ {
+  "pair": "Out2|NYAM",
+  "before": "neither",
+  "first": 1,
+  "kind": "rev",
+  "filters": [
+   "h1With",
+   "disp"
+  ],
+  "key": "c15|close|swing|R1.5",
+  "n": 160,
+  "win": 0.5,
+  "avgR": 0.180375,
+  "w": [
+   0.07056521739130436,
+   0.2897843137254902,
+   0.2303
+  ],
+  "groupA": 19.872999999999998,
+  "groupB": 8.987,
+  "score": 2.2815833318114858,
+  "folded": 1
+ },
+ {
+  "pair": "Out2|NYAM",
+  "before": "neither",
+  "first": -1,
+  "kind": "rev",
+  "filters": [
+   "trendAgainst",
+   "volTake"
+  ],
+  "key": "c15|close|swing|R1.5",
+  "n": 163,
+  "win": 0.5030674846625767,
+  "avgR": 0.1753496932515337,
+  "w": [
+   0.28197222222222224,
+   -0.0021999999999999997,
+   0.18215217391304347
+  ],
+  "groupA": 23.170999999999996,
+  "groupB": 5.411,
+  "score": 2.2387150181555793,
+  "folded": 1
+ },
+ {
+  "pair": "Out2|London",
+  "before": "high",
+  "first": 1,
+  "kind": "cont",
+  "filters": [
+   "h1With",
+   "!weekend"
+  ],
+  "key": "c5|close|swing|R1.5",
+  "n": 186,
+  "win": 0.5053763440860215,
+  "avgR": 0.16036559139784945,
+  "w": [
+   0.3096734693877551,
+   0.15517808219178084,
+   0.05196874999999998
+  ],
+  "groupA": 15.436,
+  "groupB": 14.392,
+  "score": 2.1870950734284627
+ },
+ {
+  "pair": "Out3|NYPM",
+  "before": "neither",
+  "first": 1,
+  "kind": "cont",
+  "filters": [
+   "volTake",
+   "takesP4"
+  ],
+  "key": "c5|close|swing|R1.5",
+  "n": 174,
+  "win": 0.5,
+  "avgR": 0.15941954022988508,
+  "w": [
+   -0.04205,
+   0.17541860465116277,
+   0.31998591549295774
+  ],
+  "groupA": 17.291000000000004,
+  "groupB": 10.448,
+  "score": 2.1028881630835206,
+  "folded": 1
+ },
+ {
+  "pair": "Out3|NYAM",
+  "before": "low",
+  "first": 1,
+  "kind": "cont",
+  "filters": [
+   "!weekend"
+  ],
+  "key": "c5|close|swing|R1.5",
+  "n": 158,
+  "win": 0.5063291139240507,
+  "avgR": 0.14650632911392406,
+  "w": [
+   -0.18769565217391304,
+   0.461075,
+   0.36032653061224496
+  ],
+  "groupA": 0.09800000000000142,
+  "groupB": 23.049999999999997,
+  "score": 1.84155600140998
+ },
+ {
+  "pair": "Out3|NYAM",
+  "before": "low",
+  "first": -1,
+  "kind": "rev",
+  "filters": [
+   "zone",
+   "trendAgainst"
+  ],
+  "key": "c15|close|zone|R1.5",
+  "n": 156,
+  "win": 0.5064102564102564,
+  "avgR": 0.1336923076923077,
+  "w": [
+   -0.0730727272727273,
+   0.17585714285714285,
+   0.3126538461538461
+  ],
+  "groupA": 15.745999999999999,
+  "groupB": 5.11,
+  "score": 1.6698163878794487,
+  "folded": 2
+ },
+ {
+  "pair": "Out2|London",
+  "before": "any",
+  "first": 1,
+  "kind": "cont",
+  "filters": [
+   "trendWith",
+   "!weekend"
+  ],
+  "key": "c15|close|swing|R1.5",
+  "n": 157,
+  "win": 0.5031847133757962,
+  "avgR": 0.12321019108280254,
+  "w": [
+   0.09892307692307695,
+   0.2471304347826087,
+   0.047999999999999994
+  ],
+  "groupA": 14.027000000000001,
+  "groupB": 5.317,
+  "score": 1.5438192693141681
+ }
+]

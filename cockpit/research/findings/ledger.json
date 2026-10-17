@@ -1412,5 +1412,47 @@
       "found": 2512
     },
     "ranAt": "2026-10-17T13:17:51.266Z"
+  },
+  {
+    "study": "session-edge2-search",
+    "script": "cockpit/research/session-edge2/search.js",
+    "rulesHash": "25f411895f6b88c03cc7c5d0e101da37014a48910f680df980092a72d8ce979d",
+    "registeredAt": "2026-10-17T15:02:22.815Z",
+    "source": "kraken",
+    "period": "2022-10-17..2025-10-17",
+    "iteration": "i1",
+    "results": {
+      "iteration": "i1",
+      "rows": 158343,
+      "tested": "every scenario x 253 filter sets x 36 trade keys",
+      "passedS1": 825,
+      "distinct": 294,
+      "rulesHash": "25f411895f6b88c03cc7c5d0e101da37014a48910f680df980092a72d8ce979d"
+    },
+    "ranAt": "2026-10-17T15:03:12.561Z"
+  },
+  {
+    "study": "session-edge2-holdout",
+    "script": "cockpit/research/session-edge2/holdout.js",
+    "rulesHash": "c09afc3d51611cd65a62d5aca286e3ed7aa1dac529edc5c71c1ea8bd93cd8c90",
+    "registeredAt": "2026-10-17T15:03:30.167Z",
+    "iteration": "i1",
+    "holdouts": "2019-01-01..2022-10-17, 2025-10-17..2026-10-17",
+    "results": {
+      "iteration": "i1",
+      "candidates": 294,
+      "accepted": 8,
+      "list": [
+        "London|Asia low low cont [zoneSr] c15|close|swing|R1.5: train 52% 0.26R on 373, 2019-2022 51% 0.21R on 261, check 48% 0.10R on 134",
+        "NYAM|London any high rev [disp + !weekend] c5|close|sweep|R1.5: train 51% 0.27R on 279, 2019-2022 47% 0.17R on 240, check 47% 0.17R on 148",
+        "NYAM|London any high cont [shallow + choch] c15|close|sweep|R1.5: train 53% 0.33R on 180, 2019-2022 51% 0.28R on 131, check 56% 0.41R on 64",
+        "Out2|NYAM neither high rev [disp + weekend] c5|close|zone|R1.5: train 53% 0.29R on 215, 2019-2022 55% 0.33R on 143, check 51% 0.25R on 70",
+        "London|Asia any low cont [choch + !weekend] c5|close|zone|R1.5: train 50% 0.23R on 251, 2019-2022 52% 0.26R on 198, check 51% 0.25R on 79",
+        "NYAM|London high high rev [trendWith + choch] c5|close|swing|R1.5: train 51% 0.25R on 173, 2019-2022 49% 0.19R on 97, check 49% 0.18R on 69",
+        "NYAM|London high high cont [zone + choch] c15|close|sweep|R1.5: train 50% 0.24R on 164, 2019-2022 48% 0.21R on 97, check 54% 0.36R on 68",
+        "NYAM|London high high rev [zoneSr + !weekend] c5|close|swing|R1.5: train 50% 0.22R on 190, 2019-2022 48% 0.17R on 122, check 51% 0.23R on 65"
+      ]
+    },
+    "ranAt": "2026-10-17T15:03:45.950Z"
   }
 ]

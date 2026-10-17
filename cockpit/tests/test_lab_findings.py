@@ -178,6 +178,28 @@ class Found(base.ServerCase):
         )
         self.assertEqual((status, got["findings"]), (200, 2500))
 
+    def test_a_window_outside_the_killzones_and_a_close_after_36_hours_are_kept(self):
+        # D139: the trader, "How can we trade the outside?" and "the trades should not take more than ... one day and a half"
+        one = dict(
+            ONE,
+            id="found|SOL|9|1|e2s1",
+            kz="Out2",
+            result={"exit": "time", "R": 0.42, "at": AT + 36 * 3600000},
+        )
+        status, _ = self.post(
+            "/api/lab/findings/import", {"findings": [one], "source": "edge"}
+        )
+        self.assertEqual(status, 200)
+        (f,) = self.listed()
+        self.assertEqual(
+            (f["kz"], f["result"]["exit"], f["result"]["R"]), ("Out2", "time", 0.42)
+        )
+        status, _ = self.post(
+            "/api/lab/findings/import",
+            {"findings": [dict(one, id="found|SOL|10|1", kz="Asia")], "source": "edge"},
+        )
+        self.assertEqual(status, 400)  # Asia is the reference, never a window to trade
+
     def test_a_bad_finding_is_refused(self):
         for bad in (
             dict(ONE, coin="XYZ"),

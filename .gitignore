@@ -37,3 +37,4 @@ cockpit/research/data/
 # D137: the session edge program's big outputs, rebuilt by their study scripts from the labelling run
 cockpit/research/session-edge/*/v*/labeled_days.csv
 cockpit/research/session-edge/*/v*/found.json
+cockpit/research/session-edge2/v*/*/found*.json

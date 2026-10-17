@@ -1409,7 +1409,8 @@ if (
 # A separate file: nothing here is a trade of the trader's until the trader takes it to the review (a new trade of their own,
 # waiting for Go like any other, D87). No outcome is kept: the trader judges a setup before knowing how it went.
 FINDING_STATES = ("new", "taken", "not mine")
-KILLZONES = ("London", "NYAM", "NYPM")
+# the killzones and (D139) the windows outside them: after London, between New York AM and PM, after New York PM
+KILLZONES = ("London", "NYAM", "NYPM", "Out1", "Out2", "Out3")
 
 
 def _findings_path(lab_dir):
@@ -1439,7 +1440,9 @@ def _finding(x):
     if x.get("coin") not in COINS or x.get("tf") not in TFS:
         raise StoreError("a finding needs a known coin and timeframe")
     if x.get("kz") not in KILLZONES:
-        raise StoreError("a finding is in London, New York AM or New York PM")
+        raise StoreError(
+            "a finding is in London, New York AM, New York PM or a window between them"
+        )
     pos = {
         "side": x.get("side"),
         "entryTime": x.get("orderAt"),
@@ -1499,7 +1502,12 @@ def _finding(x):
                 "at": x["result"].get("at") if _num(x["result"].get("at")) else None,
             }
             if isinstance(x.get("result"), dict)
-            and x["result"].get("exit") in ("target", "stop")
+            and x["result"].get("exit")
+            in (
+                "target",
+                "stop",
+                "time",
+            )  # D139: a day trade closed 36 hours after its fill
             and _num(x["result"].get("R"))
             else None
         ),

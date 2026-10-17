@@ -173,7 +173,8 @@
     return null;
   }
 
-  function label(ctx, d, pair, shadow = null) {
+  // opts.trades false: the row without the D137 trades (the second round, D139, makes its own)
+  function label(ctx, d, pair, shadow = null, opts = {}) {
     const kz = d[pair.kz], ref = d[pair.ref], b5 = ctx.b5;
     if (!kz || !ref || ref.end > kz.start) return null;
     const i0 = at(b5, kz.start), i1 = at(b5, kz.end), g0 = at(b5, ref.end);
@@ -213,7 +214,8 @@
       row.c15int = firstEvent(ctx.f15, sw.t, kz.end, rev, false);
       row.c5swing = firstEvent(ctx.f5, sw.t, kz.end, rev, true);
       row.trades = {};
-      for (const kind of KINDS) { const x = trades(ctx, row, kind, sw, kz, lv); if (x) row.trades[kind] = x; }
+      if (opts.trades !== false) for (const kind of KINDS) { const x = trades(ctx, row, kind, sw, kz, lv); if (x) row.trades[kind] = x; }
+      row.sw = { i: sw.i, t: sw.t, side: sw.side, lv };
     }
     // after the close: the next hour, and the killzone's high or low within two hours
     const a60 = at(b5, kz.end + HOUR) - 1, kzDir = Math.sign(lastClose - open);
@@ -301,5 +303,5 @@
     return { highBy: hAt == null ? null : who(hAt), lowBy: lAt == null ? null : who(lAt) };
   }
 
-  return { PAIRS, ENTRIES, TARGETS, KINDS, prepare, days, label, shadowOf, dayExtremes, tradingDay, play };
+  return { PAIRS, ENTRIES, TARGETS, KINDS, prepare, days, label, shadowOf, dayExtremes, tradingDay, play, frame, stateOf, firstEvent, closedBy, firstReach, BUF };
 });

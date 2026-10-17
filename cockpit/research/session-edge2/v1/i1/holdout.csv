@@ -1,0 +1,295 @@
+pair,before,first,kind,filters,key,trainN,trainWin,trainR,earlyN,earlyWin,earlyR,checkN,checkWin,checkR,accepted
+Out3|NYPM,neither,high,rev,trendWith + weekend,c15|close|sweep|level,314,0.510,0.405,261,0.452,0.293,168,0.435,0.213,false
+Out3|NYAM,both,low,rev,zoneFvg + volTake,c5|close|sweep|level,338,0.512,0.389,336,0.423,0.159,96,0.354,-0.034,false
+Out2|London,both,high,cont,volConf + !weekend,c5|close|sweep|R2,188,0.511,0.518,150,0.307,-0.079,85,0.294,-0.140,false
+Out1|Asia,low,low,cont,zoneSr + weekend,c15|close|swing|R2,171,0.550,0.542,87,0.322,-0.157,66,0.318,-0.026,false
+Out1|Asia,low,low,cont,volTake + weekend,c5|close|swing|R2,167,0.545,0.532,133,0.338,-0.028,65,0.308,-0.102,false
+Out2|London,both,high,cont,trendAgainst,c5|close|sweep|R2,188,0.500,0.492,124,0.266,-0.202,92,0.239,-0.283,false
+Out1|Asia,any,low,cont,trendWith + weekend,c5|close|swing|R2,192,0.521,0.462,104,0.471,0.269,103,0.388,0.127,false
+Out1|Asia,low,low,cont,h1With + weekend,c5|close|swing|R2,170,0.524,0.481,96,0.292,-0.206,78,0.436,0.285,false
+Out3|NYAM,any,high,rev,zoneFvg + takesEq,c5|close|swing|R1.5,153,0.621,0.491,148,0.405,0.012,69,0.435,0.032,false
+Out2|London,any,low,rev,takesP4 + !weekend,c15|close|zone|R2,167,0.545,0.452,84,0.357,0.010,76,0.500,0.249,false
+Out3|NYAM,any,high,rev,zoneOb + takesEq,c5|close|sweep|level,162,0.506,0.457,158,0.392,0.078,61,0.443,0.262,false
+Out1|Asia,low,low,cont,zoneHTF + weekend,c5|close|zone|R2,163,0.528,0.454,86,0.349,0.023,63,0.381,0.082,false
+Out1|Asia,low,low,cont,shallow + weekend,c5|close|swing|level,222,0.545,0.378,101,0.376,-0.109,56,0.304,-0.190,false
+Out2|London,any,high,cont,trendAgainst + m15With,c15|close|sweep|R1.5,470,0.504,0.258,381,0.370,-0.078,236,0.356,-0.113,false
+London|Asia,neither,low,cont,choch,c15|close|swing|R2,163,0.515,0.434,139,0.331,-0.028,78,0.321,-0.056,false
+Out2|NYAM,neither,high,rev,zoneOb + weekend,c5|close|zone|R1.5,511,0.511,0.244,401,0.461,0.141,211,0.441,0.067,false
+Out3|NYAM,both,low,rev,trendWith + volTake,c5|close|sweep|level,175,0.509,0.417,167,0.353,-0.020,30,0.433,0.122,false
+Out2|London,any,high,cont,trendAgainst + shallow,c5|close|sweep|R1.5,249,0.538,0.343,221,0.371,-0.072,83,0.349,-0.127,false
+London|Asia,any,low,cont,zoneSr + shallow,c15|close|swing|R1.5,460,0.504,0.251,302,0.457,0.091,162,0.389,-0.065,false
+NYPM|London,high,high,rev,zoneHTF + !weekend,c15|close|sweep|level,165,0.521,0.417,141,0.305,-0.138,51,0.216,-0.417,false
+NYPM|NYAM,any,high,cont,volLeg + !weekend,c5|close|swing|R2,233,0.511,0.349,94,0.447,0.232,60,0.333,-0.161,false
+Out1|Asia,high,high,rev,zoneFvg + trendAgainst,c5|close|sweep|R1.5,458,0.500,0.248,382,0.406,0.013,108,0.426,0.065,false
+NYPM|NYAM,high,low,cont,volTake,c5|close|sweep|R1.5,201,0.547,0.371,220,0.355,-0.114,61,0.311,-0.221,false
+NYPM|NYAM,any,high,cont,volConf + !weekend,c5|close|swing|level,325,0.508,0.285,210,0.390,-0.013,94,0.447,0.112,false
+NYPM|London,any,high,cont,trendWith + !weekend,c5|close|sweep|R1.5,341,0.513,0.278,234,0.342,-0.145,83,0.373,-0.077,false
+Out2|NYAM,neither,low,cont,zoneFvg + h1With,c15|close|sweep|R1.5,312,0.516,0.290,255,0.384,-0.030,81,0.395,-0.037,false
+NYPM|NYAM,low,high,cont,m15With + !weekend,c5|close|swing|R2,204,0.510,0.356,92,0.283,-0.221,50,0.340,-0.028,false
+London|Asia,low,low,cont,zoneSr,c15|close|swing|R1.5,373,0.517,0.263,261,0.510,0.211,134,0.478,0.097,true
+Out2|London,any,high,rev,zoneOb + weekend,c5|close|sweep|R1.5,399,0.501,0.250,340,0.421,0.053,159,0.447,0.108,false
+NYPM|London,high,high,rev,zoneOb + choch,c15|close|sweep|level,158,0.513,0.396,110,0.364,0.004,54,0.426,0.206,false
+NYAM|Asia,high,high,cont,weekend,c5|close|sweep|R1.5,196,0.541,0.352,79,0.380,-0.051,65,0.446,0.115,false
+London|Asia,neither,high,rev,zoneHTF + h1With,c15|close|sweep|R1.5,184,0.543,0.362,169,0.444,0.109,68,0.456,0.140,false
+NYPM|NYAM,any,high,cont,trendWith + !weekend,c5|close|swing|level,221,0.502,0.326,125,0.448,0.165,60,0.317,-0.188,false
+NYPM|London,both,high,cont,m15With + !weekend,c5|mid|swing|R2,189,0.503,0.351,64,0.344,-0.070,83,0.241,-0.346,false
+Out1|Asia,low,low,cont,quick + weekend,c15|close|swing|level,218,0.500,0.325,114,0.325,-0.189,90,0.356,-0.014,false
+Out3|NYAM,both,low,rev,zoneOb + !weekend,c5|close|sweep|R1.5,270,0.522,0.292,275,0.389,-0.031,82,0.390,-0.024,false
+NYAM|London,any,high,rev,volLeg + !weekend,c5|close|sweep|R1.5,353,0.501,0.253,251,0.490,0.216,131,0.443,0.114,false
+Out3|NYAM,any,low,cont,shallow + weekend,c5|close|zone|R1.5,185,0.541,0.349,122,0.410,0.037,73,0.479,0.208,false
+Out1|London,neither,low,cont,trendWith + weekend,c15|close|swing|R1.5,270,0.526,0.287,193,0.430,0.030,138,0.478,0.175,false
+London|Asia,any,low,cont,zoneSr + choch,c15|close|swing|level,240,0.500,0.303,189,0.397,0.042,96,0.375,-0.055,false
+Out1|Asia,low,low,cont,volConf + weekend,c15|close|swing|level,156,0.519,0.371,101,0.366,-0.065,56,0.339,-0.093,false
+Out2|NYAM,neither,high,rev,volTake + weekend,c5|close|zone|R1.5,371,0.504,0.239,309,0.472,0.172,157,0.439,0.064,false
+NYPM|NYAM,any,high,cont,h1With + !weekend,c15|close|swing|R1.5,375,0.507,0.237,203,0.419,0.025,110,0.373,-0.110,false
+Out2|London,any,low,cont,trendWith + h1With,c15|close|zone|R1.5,176,0.545,0.346,81,0.519,0.292,73,0.397,-0.057,false
+Out2|NYAM,neither,low,rev,takesP4 + !weekend,c15|close|swing|level,188,0.537,0.335,119,0.286,-0.203,70,0.543,0.282,false
+Out1|Asia,any,low,cont,volLeg + shallow,c5|close|swing|level,208,0.519,0.317,72,0.500,0.249,73,0.397,0.014,false
+Out2|NYAM,neither,low,rev,trendWith + !weekend,c15|close|swing|level,228,0.500,0.299,166,0.380,-0.012,75,0.373,-0.031,false
+Out3|NYAM,both,low,rev,volTake + !weekend,c5|close|sweep|R1.5,286,0.514,0.267,318,0.393,-0.021,78,0.385,-0.038,false
+NYAM|London,any,high,rev,disp + !weekend,c5|close|sweep|R1.5,279,0.513,0.269,240,0.471,0.172,148,0.473,0.169,true
+Out3|NYAM,any,low,rev,volTake + weekend,c15|close|swing|level,239,0.506,0.290,181,0.436,0.097,83,0.386,-0.024,false
+Out1|London,neither,high,rev,trendAgainst + disp,c5|close|swing|R1.5,252,0.528,0.282,205,0.415,0.011,65,0.431,0.072,false
+NYAM|London,any,high,cont,shallow + choch,c15|close|sweep|R1.5,180,0.533,0.333,131,0.511,0.279,64,0.563,0.406,true
+Out2|London,any,low,cont,zoneFvg + !weekend,c15|close|sweep|R1.5,176,0.534,0.334,138,0.428,0.076,42,0.381,-0.048,false
+Out2|London,any,low,rev,zoneFvg + takesP4,c15|close|swing|R2,150,0.500,0.361,98,0.286,-0.141,66,0.379,-0.080,false
+NYPM|London,any,high,cont,shallow + !weekend,c15|close|swing|level,214,0.509,0.302,87,0.368,-0.003,62,0.371,-0.151,false
+London|Asia,any,high,rev,trendAgainst + shallow,c15|close|sweep|R1.5,246,0.512,0.280,183,0.393,-0.016,53,0.453,0.132,false
+Out2|London,both,low,cont,trendWith + h1With,c15|close|sweep|R1.5,197,0.523,0.313,85,0.459,0.147,69,0.406,0.014,false
+London|Asia,low,low,cont,volLeg,c5|close|swing|level,187,0.503,0.320,93,0.452,0.166,68,0.412,0.029,false
+Out2|London,both,high,cont,zoneSr + !weekend,c5|close|zone|level,169,0.503,0.336,92,0.337,-0.072,81,0.383,-0.136,false
+London|Asia,low,low,cont,zoneSr + choch,c15|close|zone|R1.5,175,0.543,0.328,122,0.418,0.026,53,0.528,0.276,false
+Out1|Asia,low,low,cont,zone + trendWith,c5|close|swing|level,177,0.508,0.325,124,0.323,-0.121,92,0.261,-0.329,false
+Out2|London,low,low,rev,zoneOb + h1With,c5|close|zone|R2,157,0.510,0.344,98,0.449,0.238,57,0.246,-0.336,false
+Out2|London,both,high,rev,weekend,c5|close|swing|level,195,0.503,0.308,127,0.425,0.122,88,0.500,0.259,false
+Out2|London,any,high,rev,trendAgainst + weekend,c5|close|swing|level,172,0.506,0.327,105,0.410,0.084,48,0.438,0.162,false
+Out2|NYAM,neither,high,rev,disp + weekend,c5|close|zone|R1.5,215,0.526,0.293,143,0.545,0.330,70,0.514,0.253,true
+Out1|Asia,low,low,cont,zoneSr + quick,c15|close|swing|R1.5,301,0.508,0.247,193,0.451,0.097,139,0.403,0.012,false
+Out2|NYAM,neither,high,cont,zoneFvg + trendAgainst,c15|close|sweep|R1.5,208,0.519,0.296,193,0.404,0.003,72,0.347,-0.147,false
+NYPM|London,any,high,cont,premium + shallow,c5|close|sweep|R1.5,163,0.534,0.334,151,0.477,0.192,50,0.360,-0.100,false
+NYAM|London,high,high,rev,h1With + !weekend,c5|close|sweep|R1.5,252,0.508,0.269,219,0.566,0.410,93,0.387,-0.022,false
+Out3|NYAM,any,low,cont,h1With + weekend,c15|close|zone|R1.5,197,0.518,0.303,129,0.395,-0.021,92,0.348,-0.135,false
+Out3|NYAM,any,low,cont,zoneSr + weekend,c15|close|swing|R1.5,256,0.516,0.265,164,0.433,0.081,109,0.459,0.134,false
+Out2|London,both,high,cont,quick + !weekend,c5|close|sweep|R1.5,225,0.511,0.283,169,0.361,-0.095,95,0.411,0.020,false
+NYAM|London,high,high,cont,h1With + shallow,c15|close|sweep|R1.5,172,0.529,0.323,157,0.465,0.162,61,0.377,-0.057,false
+Out2|NYAM,neither,high,cont,takesP4 + !weekend,c5|close|sweep|R1.5,212,0.524,0.290,185,0.432,0.081,104,0.365,-0.087,false
+Out1|Asia,low,low,cont,zone + h1With,c15|close|swing|R1.5,253,0.518,0.264,180,0.478,0.163,126,0.413,0.018,false
+NYAM|London,high,high,cont,shallow + !weekend,c15|close|sweep|R1.5,216,0.514,0.285,202,0.460,0.151,64,0.438,0.094,false
+NYAM|Asia,high,high,cont,choch,c5|close|sweep|R1.5,168,0.530,0.323,104,0.385,-0.038,69,0.464,0.125,false
+London|Asia,low,high,cont,shallow,c5|close|sweep|R1.5,160,0.531,0.328,120,0.458,0.146,67,0.478,0.194,false
+Out3|NYAM,both,low,rev,zoneFvg + disp,c5|close|sweep|R1.5,214,0.514,0.282,167,0.443,0.108,37,0.216,-0.459,false
+London|Asia,any,low,cont,h1With + shallow,c15|close|zone|R1.5,296,0.503,0.237,220,0.432,0.059,122,0.426,0.058,false
+NYPM|NYAM,neither,high,cont,,c5|close|swing|level,192,0.510,0.293,102,0.490,0.265,60,0.433,0.181,false
+London|Asia,high,high,cont,zoneSr + volConf,c15|close|sweep|R1.5,198,0.515,0.288,218,0.440,0.101,75,0.360,-0.100,false
+NYPM|NYAM,both,high,cont,m15With + !weekend,c5|close|sweep|R1.5,201,0.522,0.286,202,0.401,0.002,56,0.250,-0.375,false
+Out3|NYAM,any,low,cont,quick + weekend,c5|close|zone|R1.5,222,0.514,0.271,179,0.391,-0.024,117,0.479,0.195,false
+Out3|NYAM,both,low,cont,m15With + weekend,c5|close|zone|R1.5,153,0.529,0.326,92,0.435,0.062,74,0.392,-0.019,false
+Out3|NYAM,low,low,rev,zoneOb + trendAgainst,c5|close|sweep|R1.5,256,0.500,0.251,182,0.456,0.131,78,0.359,-0.103,false
+Out1|Asia,low,low,cont,trendWith,c15|close|swing|R1.5,246,0.504,0.256,182,0.440,0.083,184,0.408,0.010,false
+Out2|London,any,low,cont,zoneHTF + trendWith,c15|close|sweep|R1.5,268,0.500,0.245,148,0.520,0.301,95,0.463,0.158,false
+Out1|Asia,any,low,cont,shallow + choch,c5|close|zone|R1.5,167,0.533,0.309,114,0.412,0.024,54,0.444,0.080,false
+NYPM|London,both,high,cont,m15With + quick,c5|mid|swing|level,186,0.500,0.292,85,0.294,-0.254,77,0.325,-0.225,false
+London|Asia,any,high,cont,volTake + takesP4,c5|close|swing|level,150,0.500,0.325,102,0.451,0.236,75,0.387,0.005,false
+NYPM|NYAM,high,low,cont,,c5|close|swing|R1.5,251,0.510,0.251,207,0.401,-0.024,89,0.427,0.025,false
+Out2|NYAM,neither,low,cont,h1With + choch,c15|close|zone|R1.5,252,0.512,0.250,204,0.446,0.143,86,0.442,0.055,false
+London|Asia,neither,low,cont,shallow + quick,c5|close|zone|R1.5,173,0.538,0.301,151,0.457,0.138,54,0.333,-0.177,false
+London|Asia,high,high,cont,trendAgainst,c5|close|zone|R1.5,180,0.522,0.294,108,0.454,0.134,90,0.411,0.021,false
+Out2|NYAM,neither,low,cont,zoneFvg + trendWith,c15|close|sweep|R1.5,251,0.502,0.249,170,0.418,0.045,78,0.487,0.218,false
+Out1|Asia,high,high,rev,trendAgainst + takesP4,c5|close|sweep|R1.5,217,0.507,0.267,204,0.422,0.051,57,0.368,-0.079,false
+Out2|NYAM,neither,high,rev,h1With + m15With,c15|close|swing|level,155,0.503,0.316,112,0.402,0.057,43,0.302,-0.271,false
+London|Asia,any,low,cont,zone + trendWith,c15|close|swing|R1.5,294,0.510,0.229,214,0.435,0.071,127,0.417,-0.035,false
+NYPM|London,any,high,cont,h1With + disp,c5|close|sweep|R1.5,152,0.526,0.318,76,0.303,-0.243,47,0.277,-0.293,false
+Out2|NYAM,neither,low,rev,trendAgainst + shallow,c15|close|swing|level,157,0.516,0.312,112,0.339,-0.128,52,0.365,-0.093,false
+Out3|NYAM,both,low,rev,zoneFvg + trendAgainst,c5|close|sweep|R1.5,170,0.529,0.300,168,0.482,0.205,61,0.344,-0.139,false
+Out3|NYAM,both,high,rev,choch + weekend,c15|close|sweep|R1.5,241,0.502,0.252,210,0.438,0.103,79,0.595,0.480,false
+NYPM|London,any,high,cont,premium + !weekend,c15|close|sweep|R1.5,178,0.517,0.292,184,0.413,0.033,56,0.375,-0.063,false
+Out1|Asia,high,high,rev,disp + !weekend,c5|close|swing|R1.5,270,0.507,0.237,199,0.362,-0.097,82,0.451,0.092,false
+Out2|London,both,high,cont,m15With,c15|close|swing|R1.5,288,0.521,0.228,138,0.355,-0.132,138,0.370,-0.164,false
+NYAM|London,any,high,cont,h1With + choch,c15|close|sweep|R1.5,227,0.502,0.257,171,0.456,0.140,97,0.495,0.237,false
+Out1|Asia,both,low,cont,quick,c15|close|sweep|R1.5,174,0.517,0.293,165,0.424,0.064,91,0.297,-0.258,false
+Out1|Asia,low,low,cont,zoneHTF + shallow,c15|close|swing|R1.5,268,0.507,0.235,118,0.415,0.037,95,0.432,0.075,false
+Out2|London,any,high,cont,takesP4 + !weekend,c15|close|sweep|R1.5,176,0.523,0.289,172,0.401,-0.007,101,0.386,-0.054,false
+London|Asia,neither,high,cont,m15With + quick,c15|close|zone|R1.5,221,0.507,0.258,195,0.415,0.016,94,0.394,-0.046,false
+NYPM|NYAM,any,high,cont,volConf + !weekend,c15|close|swing|R1.5,268,0.504,0.234,188,0.404,-0.007,87,0.437,-0.022,false
+Out1|London,neither,low,cont,premium + h1With,c5|close|swing|R1.5,264,0.504,0.236,191,0.382,-0.055,107,0.411,0.034,false
+Out2|NYAM,neither,high,rev,trendWith + weekend,c15|close|sweep|R1.5,214,0.505,0.262,160,0.431,0.084,124,0.427,0.076,false
+NYPM|London,any,high,cont,zone + premium,c5|close|sweep|R1.5,181,0.514,0.285,160,0.450,0.125,58,0.414,0.039,false
+Out3|NYAM,low,low,rev,choch + weekend,c15|close|swing|R1.5,204,0.520,0.268,95,0.379,-0.073,58,0.500,0.222,false
+NYAM|London,any,high,cont,volTake + !weekend,c5|close|zone|R1.5,229,0.515,0.252,144,0.479,0.180,101,0.406,-0.007,false
+NYAM|London,any,high,cont,zoneHTF + !weekend,c5|close|zone|R1.5,320,0.500,0.212,185,0.449,0.105,123,0.439,0.076,false
+Out2|London,both,high,cont,!weekend,c5|close|swing|R2,215,0.516,0.259,87,0.356,0.055,114,0.421,-0.045,false
+Out1|London,neither,high,rev,zoneFvg + quick,c15|close|sweep|R1.5,214,0.505,0.260,146,0.438,0.084,76,0.421,0.053,false
+NYPM|NYAM,any,high,cont,volConf + shallow,c15|close|swing|R1.5,247,0.502,0.242,166,0.392,-0.023,65,0.431,0.026,false
+Out1|London,neither,low,cont,premium + h1With,c15|mid|swing|R1.5,198,0.515,0.269,167,0.359,-0.129,96,0.417,0.010,false
+NYAM|London,any,high,cont,zoneSr + h1With,c5|close|zone|R1.5,282,0.500,0.225,165,0.400,0.000,105,0.419,0.055,false
+NYPM|NYAM,any,low,cont,trendWith + !weekend,c15|close|swing|R1.5,164,0.506,0.294,112,0.420,0.018,52,0.365,-0.114,false
+NYPM|NYAM,low,high,cont,quick + !weekend,c5|close|sweep|R1.5,174,0.517,0.285,126,0.397,-0.008,44,0.341,-0.129,false
+Out2|London,any,low,cont,trendWith + !weekend,c15|close|zone|R1.5,177,0.514,0.282,101,0.465,0.143,67,0.403,-0.033,false
+Out2|London,any,high,cont,volTake + !weekend,c5|close|zone|R1.5,251,0.514,0.237,246,0.447,0.100,117,0.444,0.027,false
+NYPM|NYAM,any,high,cont,zoneSr + volConf,c15|mid|swing|level,168,0.500,0.289,127,0.370,-0.019,58,0.414,0.037,false
+Out2|London,both,low,cont,zoneHTF + !weekend,c15|close|sweep|R1.5,231,0.502,0.247,172,0.453,0.129,71,0.437,0.092,false
+Out2|London,any,high,cont,trendAgainst + h1With,c5|close|sweep|R1.5,236,0.500,0.244,218,0.404,0.009,128,0.305,-0.244,false
+Out2|London,high,high,rev,zoneOb + shallow,c5|close|sweep|R1.5,184,0.511,0.276,141,0.305,-0.238,54,0.426,0.065,false
+London|Asia,neither,low,cont,trendAgainst + quick,c5|close|sweep|R1.5,193,0.508,0.269,171,0.392,-0.020,27,0.370,-0.074,false
+NYPM|London,both,high,cont,!weekend,c5|close|swing|level,198,0.505,0.264,76,0.408,0.047,81,0.259,-0.328,false
+Out1|Asia,high,high,rev,trendAgainst + disp,c5|close|sweep|R1.5,203,0.507,0.261,178,0.421,0.053,38,0.421,0.053,false
+NYPM|NYAM,any,high,cont,choch + !weekend,c5|close|swing|level,254,0.504,0.233,130,0.415,0.048,85,0.471,0.199,false
+NYAM|London,any,high,rev,volTake,c15|close|sweep|R1.5,239,0.506,0.240,141,0.404,-0.038,83,0.458,0.137,false
+London|Asia,any,low,cont,choch + !weekend,c5|close|zone|R1.5,251,0.502,0.234,198,0.515,0.261,79,0.506,0.250,true
+NYPM|NYAM,any,low,cont,zoneFvg + volTake,c5|close|sweep|R1.5,172,0.512,0.282,186,0.349,-0.126,48,0.417,0.042,false
+Out3|NYAM,any,high,rev,takesEq + !weekend,c5|close|swing|R1.5,157,0.535,0.295,119,0.378,-0.067,60,0.500,0.137,false
+Out2|London,any,high,cont,trendWith + !weekend,c5|close|swing|R2,175,0.526,0.279,81,0.444,0.278,54,0.389,0.020,false
+NYPM|NYAM,low,high,cont,zone + quick,c5|close|sweep|R1.5,164,0.518,0.287,128,0.445,0.113,36,0.417,0.064,false
+Out2|London,both,high,cont,zoneSr,c15|close|zone|R1.5,218,0.514,0.249,141,0.355,-0.121,91,0.363,-0.131,false
+London|Asia,any,low,cont,zoneSr + volLeg,c5|close|swing|R1.5,197,0.508,0.262,119,0.437,0.067,76,0.434,0.061,false
+NYPM|NYAM,both,high,cont,m15With,c5|close|zone|R1.5,155,0.523,0.295,116,0.397,0.012,52,0.346,-0.135,false
+London|Asia,any,high,rev,zoneHTF + trendAgainst,c15|close|swing|R1.5,239,0.502,0.237,194,0.464,0.156,52,0.346,-0.130,false
+Out2|London,low,low,rev,trendWith + takesP4,c5|close|sweep|R1.5,160,0.519,0.290,92,0.348,-0.130,43,0.302,-0.244,false
+Out2|London,both,high,cont,shallow + !weekend,c5|close|sweep|R1.5,192,0.505,0.263,119,0.319,-0.192,62,0.387,-0.032,false
+Out2|NYAM,neither,low,rev,shallow + !weekend,c15|close|swing|R1.5,341,0.501,0.197,255,0.345,-0.163,120,0.400,-0.016,false
+NYPM|London,both,high,cont,zoneHTF + !weekend,c5|close|sweep|R1.5,228,0.500,0.240,117,0.402,0.004,69,0.290,-0.275,false
+NYPM|NYAM,high,high,rev,trendAgainst + weekend,c5|close|sweep|R1.5,168,0.512,0.280,112,0.375,-0.063,48,0.458,0.146,false
+NYPM|NYAM,low,high,cont,,c15|close|zone|level,153,0.510,0.293,87,0.299,-0.197,45,0.333,-0.150,false
+Out2|London,both,high,cont,volTake,c5|close|swing|R2,161,0.528,0.286,86,0.360,0.023,82,0.354,-0.099,false
+Out3|NYPM,neither,high,rev,takesEq + !weekend,c5|close|swing|R1.5,221,0.516,0.244,189,0.397,-0.036,88,0.466,0.064,false
+NYPM|NYAM,any,high,cont,trendWith + h1With,c5|close|swing|R1.5,264,0.504,0.222,119,0.420,0.018,60,0.283,-0.312,false
+Out3|NYAM,both,low,rev,volTake + disp,c5|close|sweep|R1.5,194,0.505,0.259,149,0.436,0.091,42,0.286,-0.286,false
+NYAM|London,any,high,rev,h1With + !weekend,c15|close|sweep|R1.5,203,0.507,0.252,121,0.446,0.085,54,0.333,-0.167,false
+Out2|London,any,low,cont,trendWith + h1With,c5|close|zone|R1.5,206,0.500,0.250,91,0.505,0.250,77,0.390,-0.033,false
+Out2|NYAM,neither,low,rev,trendWith + h1With,c15|close|zone|R1.5,201,0.522,0.252,149,0.403,-0.005,58,0.397,-0.050,false
+Out2|NYAM,neither,high,cont,volLeg + !weekend,c5|close|swing|level,280,0.500,0.213,199,0.447,0.159,137,0.423,0.058,false
+NYAM|London,low,low,cont,h1With + m15With,c5|close|swing|R1.5,213,0.512,0.244,87,0.425,0.033,96,0.333,-0.178,false
+Out2|London,both,high,cont,zoneSr,c5|close|swing|R2,160,0.506,0.281,85,0.318,-0.091,74,0.378,-0.141,false
+Out1|London,neither,high,rev,volConf + disp,c5|close|swing|R1.5,165,0.527,0.277,140,0.414,-0.005,66,0.470,0.194,false
+NYPM|London,both,high,cont,h1With + m15With,c5|close|swing|R1.5,192,0.510,0.256,57,0.456,0.084,80,0.350,-0.161,false
+London|Asia,high,high,cont,zoneSr + volTake,c5|close|sweep|R1.5,202,0.500,0.250,209,0.383,-0.049,77,0.390,-0.026,false
+London|Asia,neither,low,cont,zone + weekend,c5|close|sweep|R1.5,202,0.500,0.250,147,0.395,-0.014,53,0.340,-0.151,false
+NYAM|Asia,both,high,rev,premium + !weekend,c5|close|sweep|R1.5,186,0.505,0.259,156,0.359,-0.103,56,0.607,0.468,false
+Out2|NYAM,neither,high,rev,weekend + takesP4,c5|close|swing|R1.5,214,0.500,0.241,167,0.491,0.201,77,0.468,0.140,false
+NYAM|London,high,high,cont,zoneSr + shallow,c15|close|sweep|R1.5,156,0.513,0.282,103,0.466,0.165,44,0.477,0.193,false
+Out3|NYAM,any,high,rev,zoneSr + weekend,c15|close|zone|R1.5,226,0.504,0.233,139,0.460,0.127,102,0.422,-0.001,false
+Out2|London,low,low,rev,h1With + takesP4,c5|close|sweep|R1.5,172,0.512,0.267,105,0.362,-0.091,64,0.328,-0.180,false
+NYPM|NYAM,any,high,cont,volConf + !weekend,c5|close|zone|R1.5,271,0.502,0.212,210,0.438,0.054,81,0.432,0.055,false
+NYPM|London,both,high,cont,m15With + quick,c15|close|swing|R1.5,188,0.511,0.254,90,0.356,-0.127,68,0.309,-0.286,false
+Out2|London,both,low,rev,zoneHTF + zoneFvg,c15|close|swing|level,172,0.512,0.264,84,0.369,-0.025,54,0.407,0.008,false
+NYPM|NYAM,both,high,cont,m15With + shallow,c5|close|sweep|R1.5,195,0.503,0.248,162,0.438,0.096,44,0.318,-0.205,false
+Out2|London,any,high,cont,volTake + !weekend,c15|close|zone|R1.5,226,0.513,0.229,203,0.419,0.032,89,0.393,-0.029,false
+Out3|NYPM,neither,high,rev,takesP4 + takesEq,c5|close|zone|level,169,0.503,0.264,137,0.401,0.039,76,0.316,-0.151,false
+NYAM|Asia,low,low,cont,h1With,c5|close|swing|R1.5,204,0.500,0.240,79,0.494,0.192,104,0.413,-0.000,false
+Out2|London,high,low,rev,zoneOb + !weekend,c5|close|sweep|R1.5,177,0.508,0.257,96,0.333,-0.167,58,0.241,-0.382,false
+NYPM|NYAM,both,high,cont,h1With + m15With,c5|close|sweep|R1.5,178,0.506,0.256,156,0.410,0.026,45,0.356,-0.111,false
+NYAM|London,any,high,rev,premium + disp,c5|close|swing|R1.5,158,0.513,0.271,102,0.402,-0.008,76,0.474,0.140,false
+NYPM|NYAM,any,low,cont,zoneSr + trendWith,c15|close|swing|R1.5,157,0.510,0.271,82,0.378,-0.020,44,0.432,-0.022,false
+Out3|NYPM,neither,high,rev,zoneSr + weekend,c15|mid|zone|R1.5,178,0.506,0.252,142,0.401,-0.013,67,0.373,-0.096,false
+London|Asia,low,high,cont,m15With,c15|close|sweep|R1.5,172,0.500,0.254,154,0.416,0.039,72,0.500,0.249,false
+Out3|NYAM,both,high,rev,volLeg + takesP4,c5|close|sweep|R1.5,173,0.503,0.253,185,0.432,0.075,50,0.460,0.150,false
+Out1|Asia,low,low,cont,zoneSr + volTake,c15|close|swing|R1.5,214,0.500,0.227,184,0.418,0.025,105,0.390,-0.014,false
+NYAM|London,any,high,rev,disp,c15|close|sweep|R1.5,161,0.516,0.261,98,0.469,0.123,49,0.449,0.138,false
+London|Asia,any,low,cont,trendAgainst + quick,c5|close|zone|R1.5,176,0.500,0.249,166,0.434,0.076,55,0.418,0.074,false
+NYPM|London,both,high,cont,!weekend,c15|close|swing|level,180,0.500,0.246,64,0.406,0.096,67,0.299,-0.269,false
+NYAM|London,high,high,rev,trendWith + choch,c5|close|swing|R1.5,173,0.509,0.251,97,0.495,0.194,69,0.493,0.185,true
+Out3|NYPM,neither,low,cont,trendAgainst + choch,c5|close|zone|R1.5,156,0.519,0.264,104,0.327,-0.196,40,0.375,-0.060,false
+London|Asia,neither,low,cont,zoneHTF + shallow,c5|close|swing|R1.5,200,0.515,0.233,138,0.399,-0.007,61,0.393,-0.003,false
+Out3|NYAM,both,low,rev,h1With + weekend,c5|close|sweep|R1.5,167,0.503,0.254,141,0.461,0.152,75,0.333,-0.167,false
+Out2|London,both,high,cont,shallow + quick,c5|close|sweep|R1.5,172,0.500,0.250,133,0.331,-0.170,62,0.419,0.048,false
+London|Asia,low,low,cont,zoneHTF + h1With,c5|close|zone|R1.5,180,0.506,0.244,150,0.447,0.086,82,0.451,0.118,false
+NYAM|Asia,high,high,cont,zone + h1With,c15|close|sweep|R1.5,154,0.506,0.264,87,0.471,0.178,65,0.400,0,false
+Out2|London,any,high,cont,disp + !weekend,c15|close|sweep|R1.5,153,0.516,0.264,134,0.396,-0.011,52,0.365,-0.087,false
+NYAM|Asia,any,low,cont,shallow + quick,c5|close|swing|level,152,0.507,0.265,84,0.357,-0.083,61,0.361,-0.101,false
+London|Asia,neither,high,cont,quick + choch,c15|close|sweep|R1.5,170,0.500,0.250,174,0.443,0.106,60,0.500,0.250,false
+London|Asia,low,low,cont,shallow + weekend,c15|close|swing|R1.5,176,0.500,0.245,98,0.398,-0.097,61,0.426,-0.021,false
+NYAM|Asia,any,high,rev,shallow,c15|close|sweep|R1.5,150,0.513,0.265,117,0.427,0.058,44,0.523,0.272,false
+Out2|NYAM,neither,low,rev,trendAgainst + !weekend,c15|close|swing|R1.5,243,0.510,0.208,153,0.373,-0.091,87,0.356,-0.186,false
+NYAM|London,any,high,cont,zoneHTF + shallow,c5|close|zone|R1.5,196,0.500,0.231,104,0.394,0.000,64,0.313,-0.238,false
+London|Asia,neither,low,cont,zoneHTF + quick,c15|close|swing|R1.5,176,0.511,0.243,160,0.394,-0.020,67,0.388,-0.067,false
+London|Asia,low,low,cont,m15With + volTake,c5|close|zone|R1.5,219,0.507,0.217,196,0.434,0.055,92,0.489,0.223,false
+Out2|London,low,low,cont,h1With + !weekend,c15|close|zone|R1.5,164,0.500,0.250,93,0.462,0.171,78,0.346,-0.146,false
+London|Asia,low,low,cont,weekend,c15|close|zone|R1.5,156,0.519,0.256,119,0.378,-0.080,68,0.544,0.254,false
+Out3|NYPM,neither,low,cont,h1With + volLeg,c15|close|swing|R1.5,215,0.502,0.217,150,0.433,0.062,95,0.347,-0.165,false
+Out1|Asia,any,low,cont,zoneSr + trendAgainst,c5|close|swing|R1.5,245,0.502,0.203,142,0.408,-0.009,73,0.397,0.035,false
+London|Asia,low,low,cont,trendAgainst,c15|close|zone|R1.5,161,0.503,0.250,119,0.336,-0.158,57,0.526,0.245,false
+NYPM|London,high,high,rev,zoneOb + zoneSr,c5|close|sweep|R1.5,160,0.500,0.251,101,0.416,0.040,53,0.415,0.038,false
+Out3|NYAM,both,low,rev,trendWith + !weekend,c5|close|sweep|R1.5,159,0.503,0.251,157,0.395,-0.013,24,0.333,-0.196,false
+London|Asia,any,low,cont,quick + choch,c15|close|zone|R1.5,222,0.500,0.212,215,0.428,0.056,80,0.500,0.176,false
+Out3|NYAM,both,low,rev,trendAgainst + !weekend,c5|close|sweep|R1.5,153,0.516,0.255,160,0.463,0.156,59,0.407,0.029,false
+NYAM|London,any,low,cont,takesP4,c5|close|swing|R1.5,163,0.521,0.247,59,0.525,0.292,83,0.361,-0.115,false
+NYPM|London,any,high,cont,h1With + !weekend,c15|mid|swing|R1.5,192,0.500,0.228,70,0.429,0.025,73,0.370,-0.118,false
+NYAM|Asia,low,low,cont,zone + m15With,c5|close|swing|R1.5,201,0.512,0.221,91,0.484,0.202,78,0.410,-0.073,false
+Out1|Asia,any,low,cont,zoneSr + volLeg,c5|close|swing|R1.5,237,0.506,0.203,115,0.400,-0.081,103,0.427,0.026,false
+Out3|NYAM,any,low,cont,zoneHTF + trendAgainst,c15|close|zone|R1.5,152,0.507,0.253,119,0.504,0.268,46,0.413,0.056,false
+Out1|London,neither,low,cont,zoneOb + h1With,c15|close|zone|R1.5,154,0.506,0.251,104,0.471,0.115,84,0.440,0.060,false
+NYAM|London,any,high,cont,shallow + !weekend,c15|close|zone|R1.5,168,0.506,0.240,117,0.419,0.027,62,0.371,-0.069,false
+Out2|London,both,low,cont,zone + h1With,c15|close|zone|R1.5,179,0.508,0.232,103,0.456,0.119,50,0.260,-0.414,false
+Out3|NYAM,low,low,cont,weekend,c15|close|swing|R1.5,171,0.509,0.237,83,0.422,0.022,86,0.430,0.084,false
+NYAM|London,high,high,cont,zone + choch,c15|close|sweep|R1.5,164,0.500,0.242,97,0.485,0.211,68,0.544,0.360,true
+Out3|NYAM,any,high,rev,volTake + takesEq,c5|close|sweep|R1.5,151,0.503,0.252,177,0.446,0.099,66,0.394,-0.025,false
+Out3|NYAM,any,low,cont,zoneHTF + takesP4,c5|close|zone|R1.5,164,0.506,0.241,113,0.434,0.076,72,0.444,0.200,false
+Out2|London,any,low,rev,h1With + !weekend,c15|close|swing|R1.5,204,0.505,0.216,104,0.356,-0.083,54,0.389,-0.056,false
+NYPM|London,any,high,cont,zoneOb,c5|close|sweep|R1.5,151,0.503,0.251,86,0.407,0.017,40,0.300,-0.250,false
+Out3|NYAM,any,high,rev,shallow + weekend,c15|close|zone|R1.5,179,0.503,0.229,110,0.427,0.049,75,0.507,0.238,false
+London|Asia,low,high,cont,zoneHTF + m15With,c5|close|sweep|R1.5,150,0.500,0.250,98,0.429,0.082,60,0.367,-0.083,false
+Out2|London,both,high,cont,quick,c5|close|swing|R1.5,176,0.517,0.230,89,0.382,-0.054,86,0.407,-0.060,false
+London|Asia,high,high,cont,trendAgainst,c5|close|swing|R1.5,175,0.520,0.231,127,0.394,-0.044,118,0.322,-0.238,false
+NYAM|London,high,high,rev,zoneSr + !weekend,c5|close|swing|R1.5,190,0.500,0.220,122,0.475,0.171,65,0.508,0.234,true
+Out3|NYAM,both,low,cont,shallow,c5|close|zone|R1.5,152,0.500,0.246,119,0.403,0.002,65,0.385,-0.026,false
+Out3|NYPM,neither,high,cont,zoneFvg + volConf,c5|close|swing|R1.5,214,0.509,0.207,210,0.343,-0.149,69,0.275,-0.289,false
+Out3|NYPM,neither,high,rev,takesP4 + takesEq,c15|close|sweep|R1.5,158,0.500,0.241,159,0.377,-0.040,74,0.297,-0.238,false
+NYAM|London,high,high,cont,h1With + m15With,c15|close|zone|R1.5,173,0.503,0.230,108,0.407,-0.004,70,0.443,0.111,false
+NYAM|London,any,low,cont,zone + volLeg,c5|close|swing|R1.5,164,0.524,0.236,46,0.478,0.132,75,0.387,-0.166,false
+Out3|NYAM,any,high,cont,shallow + weekend,c15|close|swing|R1.5,271,0.506,0.183,173,0.405,-0.024,103,0.398,0.047,false
+Out1|Asia,any,low,cont,choch + weekend,c5|close|swing|R1.5,168,0.506,0.233,124,0.452,0.114,70,0.429,0.025,false
+NYPM|London,high,high,rev,shallow,c15|close|sweep|R1.5,153,0.503,0.243,114,0.377,-0.057,52,0.288,-0.288,false
+NYPM|London,any,low,rev,zoneFvg + volTake,c15|close|swing|level,153,0.510,0.243,119,0.479,0.253,57,0.421,0.016,false
+NYAM|Asia,any,low,cont,h1With + quick,c5|close|swing|R1.5,180,0.500,0.224,106,0.491,0.209,104,0.375,-0.119,false
+NYPM|NYAM,any,high,cont,m15With + volLeg,c15|close|swing|R1.5,248,0.500,0.190,129,0.496,0.212,68,0.353,-0.180,false
+Out1|London,neither,high,rev,takesEq + !weekend,c5|mid|zone|R1.5,154,0.500,0.241,130,0.346,-0.143,66,0.348,-0.140,false
+NYAM|Asia,any,high,cont,choch,c15|close|zone|R1.5,150,0.507,0.244,80,0.487,0.182,66,0.455,0.144,false
+NYPM|London,any,high,cont,h1With + shallow,c15|close|swing|R1.5,199,0.503,0.211,74,0.311,-0.206,67,0.328,-0.216,false
+Out3|NYPM,neither,high,rev,zoneOb + takesEq,c5|close|swing|R1.5,175,0.503,0.224,159,0.421,0.029,75,0.427,0.066,false
+NYPM|NYAM,any,high,cont,zoneOb + zoneSr,c5|close|sweep|R1.5,152,0.500,0.241,108,0.407,0.019,37,0.351,-0.099,false
+Out2|NYAM,neither,high,cont,trendWith + volConf,c5|close|swing|R1.5,182,0.516,0.219,155,0.419,0.046,59,0.424,0.005,false
+NYPM|NYAM,high,high,rev,volTake + weekend,c5|close|swing|R1.5,165,0.503,0.229,108,0.435,0.097,81,0.543,0.320,false
+London|Asia,any,low,cont,trendWith + volTake,c15|close|swing|R1.5,193,0.508,0.210,161,0.453,0.094,95,0.442,0.045,false
+Out1|Asia,low,low,cont,trendAgainst + shallow,c5|mid|swing|R1.5,174,0.500,0.221,75,0.427,0.045,44,0.455,0.131,false
+NYPM|NYAM,any,low,cont,premium + !weekend,c5|close|swing|level,181,0.503,0.216,163,0.454,0.100,79,0.519,0.281,false
+Out3|NYPM,neither,high,cont,zoneOb + quick,c5|close|swing|R1.5,251,0.502,0.183,267,0.442,0.063,82,0.378,-0.112,false
+London|Asia,any,high,cont,volTake + weekend,c5|close|zone|R1.5,166,0.500,0.224,151,0.404,-0.018,73,0.342,-0.149,false
+London|Asia,high,high,cont,zoneSr + !weekend,c5|close|swing|R1.5,203,0.502,0.203,118,0.475,0.128,108,0.370,-0.184,false
+Out3|NYAM,any,high,cont,shallow + choch,c5|close|swing|R1.5,180,0.506,0.215,146,0.356,-0.114,53,0.377,-0.061,false
+Out2|London,any,low,rev,zoneSr + volConf,c5|close|zone|level,154,0.500,0.230,81,0.346,-0.205,61,0.328,-0.202,false
+Out1|Asia,low,low,cont,trendAgainst + quick,c5|close|swing|R1.5,161,0.509,0.223,83,0.289,-0.278,41,0.390,-0.021,false
+NYPM|London,high,high,rev,premium + shallow,c5|close|zone|R1.5,159,0.503,0.224,77,0.364,-0.073,67,0.388,-0.008,false
+NYAM|Asia,any,low,rev,zoneOb + h1With,c5|close|zone|R1.5,191,0.513,0.204,84,0.381,-0.062,82,0.476,0.175,false
+Out2|London,both,high,cont,,c15|mid|swing|R1.5,231,0.502,0.185,139,0.432,0.040,123,0.407,-0.034,false
+London|Asia,high,high,cont,zone + choch,c15|close|swing|R1.5,192,0.505,0.202,104,0.375,-0.065,74,0.297,-0.263,false
+NYPM|NYAM,any,high,cont,trendWith + volConf,c5|close|swing|R1.5,158,0.500,0.220,91,0.462,0.145,48,0.354,-0.147,false
+Out1|Asia,low,low,cont,shallow + choch,c5|mid|swing|R1.5,154,0.500,0.223,91,0.396,-0.011,63,0.397,-0.005,false
+NYPM|London,both,high,cont,m15With + quick,c15|mid|swing|R1.5,168,0.500,0.212,71,0.282,-0.325,73,0.315,-0.256,false
+NYPM|NYAM,any,high,cont,choch + !weekend,c5|mid|swing|R1.5,192,0.505,0.197,119,0.395,-0.060,71,0.352,-0.114,false
+NYAM|London,low,low,cont,weekend,c15|close|swing|R1.5,150,0.500,0.222,87,0.425,0.048,57,0.228,-0.406,false
+Out2|NYAM,neither,high,rev,m15With + !weekend,c15|close|swing|R1.5,177,0.503,0.204,140,0.336,-0.172,45,0.444,-0.041,false
+NYPM|London,any,high,cont,m15With + choch,c5|close|swing|R1.5,196,0.520,0.193,74,0.392,-0.042,67,0.358,-0.101,false
+NYAM|London,any,low,cont,zoneOb,c5|close|swing|R1.5,154,0.513,0.218,70,0.486,0.172,81,0.370,-0.072,false
+Out3|NYAM,any,low,rev,zoneOb + volTake,c15|close|zone|R1.5,288,0.503,0.158,199,0.392,-0.102,95,0.389,-0.018,false
+NYPM|London,any,high,cont,choch,c5|mid|swing|R1.5,153,0.503,0.216,74,0.378,-0.122,60,0.300,-0.208,false
+NYPM|NYAM,any,low,rev,h1With + !weekend,c15|close|zone|R1.5,150,0.513,0.218,140,0.414,0.019,68,0.382,-0.070,false
+Out3|NYPM,neither,high,rev,zone + takesEq,c15|close|zone|R1.5,174,0.500,0.200,132,0.371,-0.113,87,0.425,0.062,false
+Out2|London,any,low,rev,h1With + volLeg,c5|close|zone|R1.5,183,0.503,0.189,71,0.479,0.149,61,0.361,-0.090,false
+NYAM|London,low,low,rev,zoneOb + h1With,c5|close|zone|R1.5,152,0.513,0.205,75,0.360,-0.125,48,0.458,0.151,false
+NYPM|NYAM,low,high,cont,h1With + m15With,c5|close|swing|R1.5,160,0.500,0.200,60,0.417,0.018,35,0.286,-0.284,false
+Out2|NYAM,neither,low,cont,zoneFvg + choch,c5|mid|zone|R1.5,162,0.500,0.194,143,0.329,-0.181,52,0.423,0.006,false
+Out3|NYAM,any,high,cont,trendAgainst + volConf,c5|close|swing|R1.5,157,0.516,0.196,132,0.348,-0.114,76,0.500,0.157,false
+Out2|NYAM,neither,low,rev,volTake + shallow,c15|close|swing|R1.5,182,0.500,0.182,152,0.329,-0.196,50,0.540,0.274,false
+NYPM|London,high,high,rev,zoneHTF,c15|close|zone|level,159,0.509,0.194,103,0.350,-0.066,63,0.381,-0.034,false
+Out1|Asia,low,high,cont,,c15|mid|swing|R1.5,154,0.500,0.196,111,0.396,0.014,76,0.368,-0.056,false
+London|Asia,high,high,cont,trendAgainst + m15With,c15|close|swing|R1.5,186,0.500,0.175,125,0.384,-0.039,113,0.363,-0.112,false
+Out2|NYAM,neither,low,rev,zoneFvg + takesP4,c15|close|zone|R1.5,178,0.500,0.177,100,0.370,-0.049,77,0.519,0.234,false
+NYAM|London,low,low,rev,h1With + !weekend,c5|close|swing|R1.5,172,0.506,0.179,110,0.364,-0.118,70,0.386,-0.066,false
+London|Asia,high,high,cont,trendAgainst,c15|mid|swing|R1.5,163,0.503,0.179,99,0.323,-0.172,81,0.358,-0.143,false
+Out2|NYAM,neither,high,rev,h1With + disp,c15|close|swing|R1.5,160,0.500,0.180,123,0.358,-0.090,43,0.488,0.120,false
+Out2|NYAM,neither,low,rev,trendAgainst + volTake,c15|close|swing|R1.5,163,0.503,0.175,107,0.421,0.027,51,0.392,-0.152,false
+Out2|London,high,high,cont,h1With + !weekend,c5|close|swing|R1.5,186,0.505,0.160,116,0.448,0.070,58,0.431,0.066,false
+Out3|NYPM,neither,high,cont,volTake + takesP4,c5|close|swing|R1.5,174,0.500,0.159,153,0.320,-0.217,73,0.452,0.058,false
+Out3|NYAM,low,high,cont,!weekend,c5|close|swing|R1.5,158,0.506,0.147,123,0.366,-0.073,41,0.366,-0.185,false
+Out3|NYAM,low,low,rev,zone + trendAgainst,c15|close|zone|R1.5,156,0.506,0.134,66,0.379,-0.107,70,0.500,0.227,false
+Out2|London,any,high,cont,trendWith + !weekend,c15|close|swing|R1.5,157,0.503,0.123,79,0.392,0.007,38,0.447,0.062,false

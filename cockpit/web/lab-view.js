@@ -104,7 +104,8 @@ const LabView = (function () {
   // pressed Go, never talked about; one taken to the review is a new trade of the trader's, waiting for Go like any other
   let found = null, curFound = null, whyOpen = false;
   const isFound = () => filter.source === "found";
-  const KZ_NAMES = { London: "London", NYAM: "New York AM", NYPM: "New York PM" };
+  // D139: the windows outside the killzones too (after London, between New York AM and PM, after New York PM)
+  const KZ_NAMES = { London: "London", NYAM: "New York AM", NYPM: "New York PM", Out1: "After London", Out2: "Between New York AM and PM", Out3: "After New York PM" };
   const foundById = (id) => (found || []).find((f) => f.id === id) || null;
   async function loadFound() {
     try { found = (await api("GET", "/api/lab/findings")).findings || []; } catch (e) { found = []; hint("The found setups could not be loaded: " + e.message); }
@@ -134,7 +135,7 @@ const LabView = (function () {
       if (coin && f.coin !== coin) return false;
       if (side && f.side !== +side) return false;
       if (days && (days === "weekend") !== weekendOf(f.orderAt)) return false;
-      if (kz && (kz === "none" || KZ_NAMES[f.kz] !== kz)) return false;
+      if (kz && (kz === "none" ? !/^Out/.test(f.kz) : KZ_NAMES[f.kz] !== kz)) return false;
       if (tf && f.tf !== tf) return false;
       if (q && ![f.coin, f.setup, KZ_NAMES[f.kz], ...(f.facts || []).map((x) => x.text)].join(" ").toLowerCase().includes(q)) return false;
       return true;
@@ -275,8 +276,8 @@ const LabView = (function () {
     const target = rd.targetAtLevel && rd.targetAtLevel.length ? `at ${rd.targetAtLevel.map(esc).join(", ")}` : rd.targetIn && rd.targetIn.length ? `in ${rd.targetIn.map(esc).join(", ")}` : "at no level";
     return `<dl class="lab-read"><dt>Entry</dt><dd>${entry}</dd><dt>Stop</dt><dd>${stop}</dd><dt>Target</dt><dd>${target}${way.length ? `<span class="k">, ${way.length} level${way.length === 1 ? "" : "s"} in the way, first ${lv(way[0])}</span>` : ""}</dd></dl>`;
   }
-  const resultText = (res) => (!res ? "" : res.exit === "target" ? `Target hit, ${rText(res.R)}` : res.exit === "stop" ? `Stop hit, ${rText(res.R)}` : res.exit === "open" ? "Still open" : "Never reached the entry");
-  const resultClass = (res) => (res && res.exit === "target" ? "win" : res && res.exit === "stop" ? "loss" : "");
+  const resultText = (res) => (!res ? "" : res.exit === "target" ? `Target hit, ${rText(res.R)}` : res.exit === "stop" ? `Stop hit, ${rText(res.R)}` : res.exit === "time" ? `Closed after 36 hours, ${rText(res.R)}` : res.exit === "open" ? "Still open" : "Never reached the entry");
+  const resultClass = (res) => (res && res.exit === "target" ? "win" : res && res.exit === "stop" ? "loss" : res && res.exit === "time" ? (res.R > 0 ? "win" : "loss") : "");
   const minsText = (m) => (m == null ? "" : m < 90 ? `after ${m} min` : `after ${(m / 60).toFixed(1)} h`);
   function outcomeHtml(t) {
     if (t.rules && ranOf(t)) { // run to its stop or its target; when the study closed it earlier, that is said once
