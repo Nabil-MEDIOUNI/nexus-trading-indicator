@@ -32,8 +32,10 @@ const at = (b, t) => { let lo = 0, hi = b.length; while (lo < hi) { const m = (l
 // a trade entered at the market at time `from` (a candle's close), stop and target prices, played on the 5m candles: the first of
 // stop or target (a candle reaching both read by its minutes, the stop when the minutes cannot say), closed at the 5m close 36
 // hours after the entry at the latest. Returns { R, exit, exitAt, hours } or null when no candles follow.
-function play(coin, side, from, entry, stop, target) {
-  const { b5, m1 } = candlesOf(coin), risk = Math.abs(entry - stop);
+function play(coin, side, from, entry, stop, target) { return playOn(candlesOf(coin), side, from, entry, stop, target); }
+// the same on given candles ({ b5, m1(from, to) }): the tests feed synthetic ones
+function playOn({ b5, m1 }, side, from, entry, stop, target) {
+  const risk = Math.abs(entry - stop);
   if (!(risk > 0) || side * (target - entry) <= 0) return null;
   const i0 = at(b5, from), cap = from + CAP;
   for (let i = i0; i < b5.length; i++) {
@@ -119,4 +121,4 @@ function write(dir, name, { hypothesis, rule, trades, extra }) {
   return res;
 }
 
-module.exports = { coins, groupOf, candlesOf, play, feeR, measure, report, fmt, baseline, walkForward, write, WINDOW, YEARS, MIN, M5, HOUR, DAY, read: B.read, OUT: B.OUT, Fe };
+module.exports = { coins, groupOf, candlesOf, play, playOn, feeR, measure, report, fmt, baseline, walkForward, write, WINDOW, YEARS, MIN, M5, HOUR, DAY, read: B.read, OUT: B.OUT, Fe };

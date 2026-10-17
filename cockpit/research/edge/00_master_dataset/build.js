@@ -4,7 +4,8 @@
 //   <out>/<coin>-<tf>.f32   the rows, Float32, row major, n times the columns
 //   <out>/<coin>-<tf>.json  { coin, tf, n, cols, from, to, builtAt }
 // and the data dictionary next to this script. Read a table with read(coin, tf) below (Node) or numpy.frombuffer (Python).
-//   node cockpit/research/edge/00_master_dataset/build.js BTC [outDir]
+//   node cockpit/research/edge/00_master_dataset/build.js BTC [5m,15m,...]   (EDGE_OUT overrides the output folder)
+// One timeframe per process keeps the peak memory near 2 GB (a whole coin in one process reached what the machine had).
 "use strict";
 const path = require("path"), fs = require("fs"), os = require("os");
 const { DatabaseSync } = require("node:sqlite");
@@ -12,18 +13,18 @@ const T = require("../../../tools/find-setups.js");
 const Fe = require("../../../engine/features.js");
 
 const DAY = 864e5, FROM = Date.UTC(2017, 0, 1), TO = Date.now() - (Date.now() % DAY);
-const OUT = (require.main === module && process.argv[3]) || path.join(process.env.LOCALAPPDATA || path.join(os.homedir(), ".nexus-cockpit"), "nexus-cockpit", "research", "edge", "v1");
+const OUT = process.env.EDGE_OUT || path.join(process.env.LOCALAPPDATA || path.join(os.homedir(), ".nexus-cockpit"), "nexus-cockpit", "research", "edge", "v1");
 // the warm up each timeframe reads before `from` (the swing and the zones settle, the previous week stands)
 const WARM = { "5m": 30 * DAY, "15m": 60 * DAY, "1h": 150 * DAY, "4h": 450 * DAY, "1d": 700 * DAY, "1w": 1600 * DAY };
 
-function build(coin, from = FROM, to = TO) {
+function build(coin, from = FROM, to = TO, tfs = Fe.TFS) {
   fs.mkdirSync(OUT, { recursive: true });
   const db = new DatabaseSync(T.HISTORY, { readOnly: true });
   const byTf = {};
   for (const tf of Fe.TFS) byTf[tf] = T.load(db, coin, tf, from - WARM[tf], to);
   db.close();
   const out = {};
-  for (const tf of Fe.TFS) {
+  for (const tf of tfs) {
     if (byTf[tf].length < 100) continue;
     const t0 = Date.now(), t = Fe.table(byTf, tf, { from, to });
     fs.writeFileSync(path.join(OUT, `${coin}-${tf}.f32`), Buffer.from(t.rows.buffer, t.rows.byteOffset, t.rows.byteLength));
@@ -53,6 +54,6 @@ function dictionary() {
 if (require.main === module) {
   const coin = process.argv[2];
   if (!coin) { dictionary(); console.log("data_dictionary.md written"); }
-  else { const t0 = Date.now(), r = build(coin); dictionary(); console.log(coin, JSON.stringify(r), Math.round((Date.now() - t0) / 1000) + " s ->", OUT); }
+  else { const tfs = process.argv[3] ? process.argv[3].split(",") : Fe.TFS, t0 = Date.now(), r = build(coin, FROM, TO, tfs); dictionary(); console.log(coin, JSON.stringify(r), Math.round((Date.now() - t0) / 1000) + " s ->", OUT); }
 }
 module.exports = { build, read, dictionary, OUT, FROM };
