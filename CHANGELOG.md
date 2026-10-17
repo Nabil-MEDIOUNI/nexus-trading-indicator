@@ -5,6 +5,10 @@ this file lists what changed, newest first. Plain English, Berlin time.
 
 ## Unreleased, branch `edge-program`
 
+### 2026-10-18
+
+- Price alerts on the chart and on every page (the bell in the top bar): set at the price under a right click or by a typed price, named, listed, edited, deleted, drawn as a price line, fired by the live price with a toast, a notification and a sound. Add to Review from a right click on a drawn position. (D143, plan 10.8)
+
 ### 2026-10-17
 
 - Part 1 checkpoint (D144): the seven tracks run on the 15 coins (122 results), the judge accepted the Judas swing in New York AM over London's high and under London's low (4 results), 778 trades posted to Found, `research/edge/summary.md`.

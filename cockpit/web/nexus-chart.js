@@ -221,6 +221,19 @@
     };
     // time -> x, like TradingView: a moment sits on the candle that contains it (a point drawn at 10:35 on 5m is on the 10:00 candle
     // of a 1H chart, not 58 % of the way to the next one). Before the first candle and after the last, whole steps of the timeframe.
+    // price alerts (D143): the armed alerts of the open coin as dashed price lines with their names, like TradingView's; set again
+    // only when the list changed
+    let alertLines = [], alertSig = "";
+    self.setAlerts = (list) => {
+      const l = list || [], sig = l.map((a) => `${a.id}|${a.price}|${a.name || ""}`).join(";");
+      if (sig === alertSig) return;
+      alertSig = sig;
+      for (const x of alertLines) series.removePriceLine(x);
+      alertLines = l.map((a) => series.createPriceLine({ price: a.price, color: "#2962ff", lineWidth: 1, lineStyle: LWC.LineStyle.Dashed, axisLabelVisible: true, title: a.name || "alert" }));
+      state.alerts = l.map((a) => ({ id: a.id, price: a.price, name: a.name || "" }));
+    };
+    // the price under a y of the chart's own box (the right click's "Add alert here")
+    self.priceOf = (y) => series.coordinateToPrice(y);
     self.xOf = (t) => {
       const b = state.bars; if (!b.length) return null;
       const ms = TF_MS[state.tf], o = base();

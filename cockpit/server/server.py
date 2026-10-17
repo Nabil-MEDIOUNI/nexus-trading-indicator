@@ -170,6 +170,86 @@ def save_drawings(coin, drawings):
     return len(drawings)
 
 
+# ---- price alerts (D143, Part 2 of the edge program): one file, every coin, set by the trader on the chart or in the list
+ALERTS_FILE = os.path.join(JOURNAL_DIR, "alerts.json")
+MAX_ALERTS = 200
+_alerts_lock = threading.Lock()
+
+
+def load_alerts():
+    items = read_json_file(ALERTS_FILE, [])
+    return items if isinstance(items, list) else []
+
+
+def _write_alerts(items):
+    os.makedirs(os.path.dirname(ALERTS_FILE), exist_ok=True)
+    tmp = ALERTS_FILE + ".tmp"
+    with open(tmp, "w", encoding="utf-8") as f:
+        json.dump(items, f)
+    lab_store.replace_file(tmp, ALERTS_FILE)
+
+
+def set_alert(body):
+    """A new alert, or an edit of one by its id: the coin, the price, a short plain name (D105)."""
+    if not isinstance(body, dict):
+        raise HttpError(400, "bad_request", "An alert is an object.")
+    coin, price = body.get("coin"), body.get("price")
+    if coin not in candle_store.PAIRS:
+        raise HttpError(400, "bad_request", "Unknown coin.")
+    if not _is_number(price) or not price > 0:
+        raise HttpError(400, "bad_request", "An alert needs a price above zero.")
+    name = lab_claude.plain_text(lab_store._text(body.get("name") or "", 60)).strip()
+    with _alerts_lock:
+        items = load_alerts()
+        aid = body.get("id") if isinstance(body.get("id"), str) else None
+        old = next((a for a in items if a.get("id") == aid), None) if aid else None
+        if old is None and len(items) >= MAX_ALERTS:
+            raise HttpError(400, "bad_request", f"At most {MAX_ALERTS} alerts.")
+        now = int(time.time() * 1000)
+        alert = {
+            "id": old["id"] if old else f"alert|{now}|{len(items)}",
+            "coin": coin,
+            "price": float(price),
+            "name": name,
+            "createdAt": old["createdAt"] if old else now,
+            "firedAt": None,
+            "firedPrice": None,
+        }
+        items = [a for a in items if a.get("id") != alert["id"]]
+        items.insert(0, alert)
+        _write_alerts(items)
+    return alert
+
+
+def alert_fired(body):
+    if not isinstance(body, dict):
+        raise HttpError(400, "bad_request", "An alert is an object.")
+    with _alerts_lock:
+        items = load_alerts()
+        a = next((x for x in items if x.get("id") == body.get("id")), None)
+        if a is None:
+            raise HttpError(404, "not_found", "Unknown alert.")
+        a["firedAt"] = (
+            body.get("at") if _is_number(body.get("at")) else int(time.time() * 1000)
+        )
+        a["firedPrice"] = (
+            float(body["price"]) if _is_number(body.get("price")) else None
+        )
+        _write_alerts(items)
+    return a
+
+
+def delete_alert(body):
+    with _alerts_lock:
+        items = load_alerts()
+        if not isinstance(body, dict) or not any(
+            a.get("id") == body.get("id") for a in items
+        ):
+            raise HttpError(404, "not_found", "Unknown alert.")
+        _write_alerts([a for a in items if a.get("id") != body["id"]])
+    return {"ok": True}
+
+
 def long_candles(coin, tf, frm, to, now=None):
     """Weekly and monthly candles (Kraken's API has no monthly ones). From the local Kraken history up to where it covers every
     minute; after that, from daily candles of the candle store (Kraken's own, its last 720 days), which add up exactly to weeks
@@ -1890,6 +1970,8 @@ class AppHandler(BaseHTTPRequestHandler):
             self.serve_candles(parsed)
         elif parsed.path == "/api/map":
             self.serve_map(parsed)
+        elif parsed.path == "/api/alerts":
+            self._json(200, {"alerts": load_alerts()})
         elif parsed.path == "/api/drawings":
             coin = (urllib.parse.parse_qs(parsed.query).get("coin") or [""])[0]
             self._json(200, {"coin": coin, "drawings": load_drawings(coin)})
@@ -2017,6 +2099,12 @@ class AppHandler(BaseHTTPRequestHandler):
             except Exception as e:  # noqa: BLE001 - keep the old message the page shows
                 log.exception("journal save failed")
                 self._json(500, {"error": f"could not save: {e}"})
+        elif parsed.path == "/api/alerts":
+            self._json(200, {"alert": set_alert(self.read_json_body())})
+        elif parsed.path == "/api/alerts/fired":
+            self._json(200, {"alert": alert_fired(self.read_json_body())})
+        elif parsed.path == "/api/alerts/delete":
+            self._json(200, delete_alert(self.read_json_body()))
         elif parsed.path == "/api/drawings":
             d = self.read_json_body() or {}
             self._json(

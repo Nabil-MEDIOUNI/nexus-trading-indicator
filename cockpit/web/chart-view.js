@@ -363,6 +363,7 @@ const ChartView = (function () {
   }
   async function paintTable() {
     clearTimeout(tableTimer);
+    paintAlerts();
     const el = $("cvTable"), seq = ++tableSeq;
     if (!chartObj || !chartObj.shown().table) { el.innerHTML = ""; return; }
     if (chartObj.state.ready !== `${view.coin}|${view.tf}`) return; // loading: the moment is not known yet (painted when ready)
@@ -448,10 +449,19 @@ const ChartView = (function () {
   // (it ends the tool); with the cursor the menu opens.
   const ctxEl = $("cvCtx");
   function closeCtx() { ctxEl.hidden = true; ctxEl.innerHTML = ""; }
-  function openCtx(x, y) {
+  let ctxPrice = null, ctxPos = null;
+  function openCtx(x, y, clientY) {
     const n = tools ? tools.list.length : 0, L = chartObj.layers, anyOn = Indicators.added().some((k) => L[k] !== false);
+    // the price under the pointer (D143: an alert set where the trader clicked) and the position under it (Add to Review)
+    const box = $("cvChart").getBoundingClientRect(), p = clientY != null && chartObj.priceOf ? chartObj.priceOf(clientY - box.top) : null;
+    ctxPrice = Number.isFinite(p) && p > 0 ? p : null;
+    const hov = tools && tools.hovered; ctxPos = hov && (hov.tool === "long" || hov.tool === "short") ? hov : null;
     const items = [
       ["reset", "Reset chart view", "Alt+R"],
+      null,
+      ["alert", ctxPrice != null ? `Add alert at ${fmtP(ctxPrice)}` : "Add alert", "", ctxPrice == null || !window.NexusAlerts],
+      ["alerts", "Price alerts", ""],
+      ["review", ctxPos ? `Add this ${ctxPos.tool} to Review` : "Add a position to Review", "", !ctxPos],
       null,
       ["clear", n ? `Remove ${n} drawing${n === 1 ? "" : "s"}` : "Remove drawings", "", !n],
       ["unhide", tools && tools.hiddenCount ? `Show ${tools.hiddenCount} hidden drawing${tools.hiddenCount === 1 ? "" : "s"}` : "Show hidden drawings", "", !(tools && tools.hiddenCount)],
@@ -468,12 +478,30 @@ const ChartView = (function () {
   $("cvWrap").addEventListener("contextmenu", (e) => {
     if (!chartObj || e.target.closest(".cv-ctx, .dt-bar, .dt-menu, .cv-legend")) return;
     e.preventDefault();
-    const r = $("cvWrap").getBoundingClientRect(); openCtx(e.clientX - r.left, e.clientY - r.top);
+    const r = $("cvWrap").getBoundingClientRect(); openCtx(e.clientX - r.left, e.clientY - r.top, e.clientY);
   });
+  const fmtP = (p) => (window.NexusAlerts ? NexusAlerts.fmtPrice(p) : String(p));
+  // a position drawn on the chart becomes a trade of the trader's in the Review, waiting for Go (D143): the coin, the timeframe,
+  // the side and the three prices from the drawing, its entry time the drawing's first point
+  async function addToReview(d) {
+    const p = { coin: view.coin, tf: view.tf, side: d.tool === "long" ? 1 : -1, entryTime: d.points[0].t, entry: d.points[0].p, stop: d.points[1].p, target: d.points[2].p };
+    try {
+      const r = await fetch("/api/lab/trades", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(p) });
+      const j = await r.json(); if (!r.ok) throw new Error(j.error || r.statusText);
+      toast(`Added to Review: ${view.coin} ${d.tool} at ${fmtP(p.entry)}`, false);
+      location.assign("/review/" + encodeURIComponent(j.trade.id));
+    } catch (e) { toast("Not added: " + e.message, true); }
+  }
+  // the chart's alert lines follow the list
+  function paintAlerts() { if (chartObj && chartObj.setAlerts && window.NexusAlerts) chartObj.setAlerts(NexusAlerts.armed(view.coin)); }
+  document.addEventListener("nexus-alerts", paintAlerts);
   ctxEl.addEventListener("click", (e) => {
     const b = e.target.closest("button[data-ctx]"); if (!b || b.disabled) return;
     const act = b.dataset.ctx; closeCtx();
     if (act === "reset") chartObj.reset();
+    else if (act === "alert" && window.NexusAlerts) NexusAlerts.openDialog({ coin: view.coin, price: ctxPrice });
+    else if (act === "alerts" && window.NexusAlerts) NexusAlerts.openDialog({ coin: view.coin });
+    else if (act === "review" && ctxPos) addToReview(ctxPos);
     else if (act === "clear" && tools) tools.clear();
     else if (act === "unhide" && tools) tools.showAll();
     else if (act === "indicators") { const on = !Indicators.added().some((k) => chartObj.layers[k] !== false); chartObj.setLayers(Object.fromEntries(Indicators.added().map((k) => [k, on]))); paintTable(); Legend.paint(); }
