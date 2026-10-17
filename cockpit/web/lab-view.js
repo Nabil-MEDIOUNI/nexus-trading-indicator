@@ -113,19 +113,34 @@ const LabView = (function () {
     const keep = $("labSetup").value;
     $("labSetup").innerHTML = '<option value="">Any setup</option>' + Object.entries(by).sort((a, z) => z[1] - a[1]).map(([k, n]) => `<option value="${esc(k)}">${esc(k)} (${n})</option>`).join("");
     if (keep && by[keep]) $("labSetup").value = keep;
+    // the years and the coins of the list (D137: the trader reviews by year and coin)
+    const fill = (id, vals, any) => { const k = $(id).value; $(id).innerHTML = `<option value="">${any}</option>` + vals.map((v) => `<option value="${esc(v)}">${esc(v)}</option>`).join(""); if (vals.includes(k)) $(id).value = k; };
+    fill("labYear", [...new Set(found.map((f) => yearOf(f.orderAt)))].sort().reverse(), "Any year");
+    fill("labCoin", [...new Set(found.map((f) => f.coin))].sort(), "Any coin");
     if (isFound()) { paintList(); paintDetail(); }
   }
-  function filteredFound() {
+  // the Berlin year and day of a time (the trader's clock)
+  const yearFmt = new Intl.DateTimeFormat("en-GB", { timeZone: "Europe/Berlin", year: "numeric" }), dayFmt = new Intl.DateTimeFormat("en-GB", { timeZone: "Europe/Berlin", weekday: "short" });
+  const yearOf = (t) => yearFmt.format(new Date(t)), weekendOf = (t) => /^(Sat|Sun)/.test(dayFmt.format(new Date(t)));
+  const resultOf = (f) => (!f.result ? "open" : f.result.R > 0 ? "won" : "lost");
+  function filteredFound(anyResult) {
     const q = $("labSearch").value.trim().toLowerCase(), kz = $("labKz").value, tf = $("labTf").value, st = filter.found, su = $("labSetup").value;
+    const res = anyResult ? "" : $("labResult").value, yr = $("labYear").value, coin = $("labCoin").value, side = $("labSide").value, days = $("labDays").value;
     const list = (found || []).filter((f) => {
       if (st && f.status !== st) return false;
       if (su && f.setup !== su) return false;
+      if (res && resultOf(f) !== res) return false;
+      if (yr && yearOf(f.orderAt) !== yr) return false;
+      if (coin && f.coin !== coin) return false;
+      if (side && f.side !== +side) return false;
+      if (days && (days === "weekend") !== weekendOf(f.orderAt)) return false;
       if (kz && (kz === "none" || KZ_NAMES[f.kz] !== kz)) return false;
       if (tf && f.tf !== tf) return false;
       if (q && ![f.coin, f.setup, KZ_NAMES[f.kz], ...(f.facts || []).map((x) => x.text)].join(" ").toLowerCase().includes(q)) return false;
       return true;
     });
-    return $("labSort").value === "old" ? list.sort((a, b) => a.orderAt - b.orderAt) : list.sort((a, b) => b.orderAt - a.orderAt);
+    const so = $("labSort").value, R = (f) => (f.result ? f.result.R : -Infinity);
+    return so === "old" ? list.sort((a, b) => a.orderAt - b.orderAt) : so === "r" ? list.sort((a, b) => R(b) - R(a) || b.orderAt - a.orderAt) : list.sort((a, b) => b.orderAt - a.orderAt);
   }
   // the list in pages (D137: 2,500 rows painted at once took two seconds a keystroke)
   const FOUND_PAGE = 200;
@@ -134,7 +149,12 @@ const LabView = (function () {
   function paintFoundList() {
     if (!found) { $("labItems").innerHTML = '<li class="lab-empty">Loading what the system found…</li>'; return; }
     const list = filteredFound(), fresh = found.filter((f) => f.status === "new").length;
+    // what these filters did with every result counted (the trader filters the losers out to review, the numbers keep them in)
+    const done = filteredFound(true).filter((f) => f.result), won = done.filter((f) => f.result.R > 0).length, sum = done.reduce((a, f) => a + f.result.R, 0);
+    const sign = (x, d) => `${x >= 0 ? "+" : ""}${x.toFixed(d)}R`;
     $("labCount").textContent = `${list.length} of ${found.length} found, ${fresh} new`;
+    $("labCountSum").textContent = done.length ? `With these filters: ${done.length} trades ended, ${won} won (${Math.round((100 * won) / done.length)}%), ${sign(sum / done.length, 2)} a trade, ${sign(sum, 0)} in all` : "";
+    $("labCountSum").hidden = !done.length;
     const more = list.length - foundShown;
     $("labItems").innerHTML = list.slice(0, foundShown).map((f) => `<li><button type="button" data-found-id="${esc(f.id)}" aria-current="${f.id === curFound}">` +
       `<span class="row1"><strong>${esc(f.coin)}</strong><span class="side ${f.side === 1 ? "buy" : "sell"}">${f.side === 1 ? "Buy" : "Sell"}</span><span class="tf">${esc(f.tf)}</span><span class="lab-src">${esc(KZ_NAMES[f.kz] || f.kz)}</span>${f.result ? `<span class="res ${f.result.R > 0 ? "win" : "loss"}">${rText(f.result.R)}</span>` : ""}</span>` +
@@ -193,8 +213,8 @@ const LabView = (function () {
     for (const b of document.querySelectorAll("#labTab [data-state]")) b.setAttribute("aria-pressed", String(b.dataset.state === filter.state));
     for (const b of document.querySelectorAll("#labTab [data-found]")) b.setAttribute("aria-pressed", String(b.dataset.found === filter.found));
     $("labFoundRow").hidden = !isFound(); $("labStateRow").hidden = isFound(); $("labNewBtn").hidden = isFound();
-    $("labGrade").hidden = isFound(); $("labSetup").hidden = !isFound(); for (const o of $("labSort").options) o.hidden = isFound() && (o.value === "grade" || o.value === "r");
-    const n = ["labGrade", "labKz", "labTf"].concat(isFound() ? ["labSetup"] : []).filter((id) => $(id).value && !$(id).hidden).length + ($("labSort").value !== "new" ? 1 : 0);
+    $("labGrade").hidden = isFound(); for (const el of document.querySelectorAll("#labTab [data-found-only]")) el.hidden = !isFound(); if (!isFound()) $("labCountSum").hidden = true; for (const o of $("labSort").options) o.hidden = isFound() && o.value === "grade";
+    const n = ["labGrade", "labKz", "labTf", "labSetup", "labResult", "labYear", "labCoin", "labSide", "labDays"].filter((id) => $(id).value && !$(id).hidden).length + ($("labSort").value !== "new" ? 1 : 0);
     $("labFiltersOn").textContent = n ? String(n) : "";
   }
   function paintList() {
@@ -1191,7 +1211,7 @@ const LabView = (function () {
     else if (id === "labFoundOpen" && f.tradeId) { filter.source = "all"; paintList(); select(f.tradeId); }
   });
   const refilter = () => { foundShown = FOUND_PAGE; paintList(); };
-  for (const id of ["labGrade", "labKz", "labTf", "labSort", "labSetup"]) $(id).addEventListener("change", refilter);
+  for (const id of ["labGrade", "labKz", "labTf", "labSort", "labSetup", "labResult", "labYear", "labCoin", "labSide", "labDays"]) $(id).addEventListener("change", refilter);
   $("labSearch").addEventListener("input", refilter);
   $("labNewBtn").addEventListener("click", openNew);
   $("labBinLink").addEventListener("click", () => { filter.source = filter.source === "bin" ? "all" : "bin"; paintList(); const first = filtered(false)[0]; if (first) select(first.id); });

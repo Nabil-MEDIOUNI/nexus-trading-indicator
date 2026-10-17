@@ -205,7 +205,17 @@
                 <label class="sr" for="labGrade">Grade</label>
                 <select id="labGrade"><option value="">Any grade</option><option>A+</option><option>A</option><option>Skip</option><option value="none">Not graded</option></select>
                 <label class="sr" for="labSetup">Setup</label>
-                <select id="labSetup" hidden><option value="">Any setup</option></select>
+                <select id="labSetup" hidden data-found-only><option value="">Any setup</option></select>
+                <label class="sr" for="labResult">Result</label>
+                <select id="labResult" hidden data-found-only><option value="won" selected>Won</option><option value="lost">Lost</option><option value="">Any result</option><option value="open">Not ended</option></select>
+                <label class="sr" for="labYear">Year</label>
+                <select id="labYear" hidden data-found-only><option value="">Any year</option></select>
+                <label class="sr" for="labCoin">Coin</label>
+                <select id="labCoin" hidden data-found-only><option value="">Any coin</option></select>
+                <label class="sr" for="labSide">Side</label>
+                <select id="labSide" hidden data-found-only><option value="">Buy and sell</option><option value="1">Buy</option><option value="-1">Sell</option></select>
+                <label class="sr" for="labDays">Days</label>
+                <select id="labDays" hidden data-found-only><option value="">Every day</option><option value="weekday">Weekdays</option><option value="weekend">Weekends</option></select>
                 <label class="sr" for="labKz">Killzone</label>
                 <select id="labKz"><option value="">Any killzone</option><option value="London">London</option><option value="New York AM">New York AM</option><option value="New York PM">New York PM</option><option value="none">Outside</option></select>
                 <label class="sr" for="labTf">Timeframe</label>
@@ -216,6 +226,7 @@
             </details>
           </div>
           <p class="lab-count" id="labCount" role="status"></p>
+          <p class="lab-count" id="labCountSum" hidden></p>
           <ul class="lab-items" id="labItems"></ul>
           <div class="lab-sidelinks"><button type="button" class="lab-binlink" id="labFlagsLink">System fixes</button><button type="button" class="lab-binlink" id="labBinLink">Deleted trades</button></div>
         </aside>

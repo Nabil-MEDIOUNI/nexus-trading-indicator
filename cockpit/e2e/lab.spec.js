@@ -1761,7 +1761,15 @@ test.describe("the Lab", () => {
     await page.locator('#labTab [data-source="found"]').click();
     await expect(page.locator("#labFoundRow")).toBeVisible();
     await expect(page.locator("#labStateRow")).toBeHidden();
-    await expect(page.locator("#labItems button[data-found-id]")).toHaveCount(2);
+    await expect(page.locator("#labItems button[data-found-id]")).toHaveCount(1);
+    // the losers filtered out by default (the trader, 2026-10-17: "how about you filter out the losing trades"), the numbers
+    // keep them: with every result counted
+    await expect(page.locator("#labCount")).toHaveText("1 of 2 found, 2 new");
+    await expect(page.locator("#labItems .res.loss")).toHaveCount(0);
+    await expect(page.locator("#labCountSum")).toHaveText("With these filters: 2 trades ended, 1 won (50%), +0.25R a trade, +1R in all");
+    await page.locator(".lab-more summary").click();
+    await page.selectOption("#labResult", "");
+    await page.locator(".lab-more summary").click();
     await expect(page.locator("#labCount")).toHaveText("2 of 2 found, 2 new");
     // won or lost, as the trader's own list says it (the trader, 2026-10-16: "the found trades should give the same indication if
     // it's won or loss like the my trades list")
@@ -1830,15 +1838,28 @@ test.describe("the Lab", () => {
     await page.selectOption("#labSetup", "Setup B");
     await expect(page.locator("#labCount")).toHaveText("150 of 451 found, 451 new");
     await expect(page.locator("#labFoundMore")).toHaveCount(0);
-    await expect(page.locator("#labFiltersOn")).toHaveText("1");
+    await expect(page.locator("#labFiltersOn")).toHaveText("2"); // the setup, and the result (Won by default)
     // one look for every control (D129): the setup filter is the killzone filter, Show more is the page's small button
     const look = (sel) => page.locator(sel).first().evaluate((el) => { const c = getComputedStyle(el); return [c.height, c.fontSize, c.borderRadius, c.fontFamily, c.borderTopColor]; });
     expect(await look("#labSetup")).toEqual(await look("#labKz"));
     await page.selectOption("#labSetup", "");
     expect(await look("#labFoundMore")).toEqual(await page.evaluate(() => { const b = document.createElement("button"); b.className = "btn sm"; document.getElementById("labItems").appendChild(b); const c = getComputedStyle(b), r = [c.height, c.fontSize, c.borderRadius, c.fontFamily, c.borderTopColor]; b.remove(); return r; }));
-    // My trades has no setup filter
+    // by year, coin, side and day (the trader, 2026-10-17: "filter by year, filter by stuff which is important ... to help me review")
+    const years = await page.evaluate(() => [...document.querySelectorAll("#labYear option")].map((o) => o.value));
+    expect(years[0]).toBe("");
+    expect(years.length).toBeGreaterThan(1);
+    await page.selectOption("#labCoin", "ALGO");
+    await page.selectOption("#labSide", "-1");
+    await expect(page.locator("#labCount")).toHaveText("0 of 451 found, 451 new");
+    await page.selectOption("#labSide", "1");
+    await page.selectOption("#labResult", "lost");
+    await expect(page.locator("#labCount")).toHaveText("0 of 451 found, 451 new");
+    await page.selectOption("#labResult", "won");
+    await expect(page.locator("#labCountSum")).toHaveText("With these filters: 451 trades ended, 451 won (100%), +1.50R a trade, +677R in all");
+    for (const id of ["#labResult", "#labYear", "#labCoin", "#labSide", "#labDays"]) expect(await look(id)).toEqual(await look("#labKz"));
+    // My trades has none of them
     await page.locator('#labTab [data-source="all"]').click();
-    await expect(page.locator("#labSetup")).toBeHidden();
+    for (const id of ["#labSetup", "#labResult", "#labYear", "#labCoin", "#labSide", "#labDays", "#labCountSum"]) await expect(page.locator(id)).toBeHidden();
   });
 
   test("System fixes: Claude's flags by check, each with its trade and status; Check again asks Claude; Not a bug needs a why; the talk shows each flag's state", async ({ page, app }) => {
