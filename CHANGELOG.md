@@ -8,6 +8,7 @@ this file lists what changed, newest first. Plain English, Berlin time.
 ### 2026-10-17
 
 - The edge program started (D142, section 0.12): the plan's phase 10, this file, `cockpit/research/edge/`.
+- Stage 0: the master dataset (`engine/features.js`, 127 features per candle on 5m to Weekly, `research/edge/00_master_dataset/build.js`, the data dictionary, the cut test); two bugs of the new code fixed before any data was read (`research/edge/bugs_fixed.md`). Stage 1: `01_definitions.md`. Stage 2: `my_trading_profile.md`.
 - Before the branch, on `foundation` (D137 to D141): the session edge program's two rounds, the audit of every Found trade and
   three bugs fixed (the features at the trade's own confirmation, a session box split by a gap, the previous session's
   behaviour missing from the rebuilt position), nine setups in Found at half won and +0.23R a trade.
