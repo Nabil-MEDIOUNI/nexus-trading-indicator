@@ -22,15 +22,18 @@ accepted.forEach((j, k) => {
   if (!hyp) { console.error("no hypothesis for", j.name); return; }
   const tg = hyp.targets.find((t) => (typeof t === "function" ? t.label || "level" : String(t)) === m[2]);
   const res = R.run(__dirname, { ...hyp, targets: [tg] }, { baseline: false, collect: true })[m[2]];
-  const setup = `${TRACKS[j.track]}: ${hyp.name}, target ${m[2]}`.slice(0, 118);
+  // the setup's name in plain words: the window and the idea, the target as the trader says it (2R, not R2)
+  const tgSaid = /^R[\d.]+$/.test(m[2]) ? m[2].slice(1) + "R" : m[2];
+  const PLAIN = { "B7c Judas swing over the London high in New York AM": "NY AM: Judas swing over the London high, sell", "B7d Judas swing under the London low in New York AM": "NY AM: Judas swing under the London low, buy", "B7a Judas swing over the Asia high in London": "London: Judas swing over the Asia high, sell", "B7b Judas swing under the Asia low in London": "London: Judas swing under the Asia low, buy" };
+  const setup = `${PLAIN[hyp.name] || `${TRACKS[j.track]}: ${hyp.name}`}, target ${tgSaid}`.slice(0, 118);
   for (const t of res.trades) {
     const orderAt = t.time + Fe.TF_MS[t.tf], tfName = t.tf;
     found.push({
       id: `found|${t.coin}|${orderAt}|${t.side}|edge${k + 1}`, coin: t.coin, tf: tfName, side: t.side, kz: KZ[t.window], setup, source: "edge",
       orderAt, touchAt: null, entry: t.entry, stop: t.stop, target: t.target,
       facts: [
-        { t: t.time, text: `In the window ${WIN[t.window].toLowerCase()}: ${hyp.hypothesis}` },
-        { t: orderAt, text: `${hyp.rule} Entered at the ${tfName} candle's close (${said(t.entry)}), stop ${said(t.stop)}, target ${said(t.target)} (${m[2]})` },
+        { t: t.time, text: `${WIN[t.window]}: ${hyp.hypothesis}` },
+        { t: orderAt, text: `${hyp.rule} Entered at the ${tfName} candle's close (${said(t.entry)}), stop ${said(t.stop)}, target ${said(t.target)} (${tgSaid})` },
         { t: orderAt, text: `The study: ${res.trades.length} trades over 2017 to 2026, ${Math.round(100 * j.win)} percent won, ${j.avgR >= 0 ? "+" : ""}${j.avgR.toFixed(2)}R a trade (${j.avgRnet >= 0 ? "+" : ""}${j.avgRnet.toFixed(2)}R after fees), random ${j.baseline ? Math.round(100 * j.baseline.win) + " percent" : "not read"}` },
       ],
       study: `Edge program (D142), rank ${k + 1} of the judge: track ${TRACKS[j.track]}. Walk forward consistency ${Math.round(100 * j.consistency)} percent of the test years positive.`,

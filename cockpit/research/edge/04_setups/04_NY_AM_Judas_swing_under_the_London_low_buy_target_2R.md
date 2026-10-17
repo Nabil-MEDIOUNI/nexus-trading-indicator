@@ -1,10 +1,10 @@
-# B: B7d Judas swing under the London low in New York AM, target R2
+# NY AM: Judas swing under the London low, buy, target 2R
 
 Rank 4 of the judge (D142, stage 4). Track B.
 
 ## Rules
 
-1. **Hypothesis:** The mirror of B7c.
+1. **Hypothesis:** A take of the London low in New York AM's first 30 minutes that closes back above it is the fake move; the first 5m change of character up after minute 30 is the entry.
 2. **Rule:** New York AM: the London low taken in the first 30 minutes with the close back above it, then the first 5m CHoCH up after minute 30: buy, stop past the lowest low since the take.
 3. **Timeframe:** 5m. **Entry:** the candle's close, not in a window's first 30 or last 10 minutes. **Target:** R2. One trade per coin at a time, closed after 36 hours at the latest, a stop beyond 3 percent is no trade.
 

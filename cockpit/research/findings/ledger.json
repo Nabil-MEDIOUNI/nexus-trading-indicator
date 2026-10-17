@@ -1530,5 +1530,23 @@
       ]
     },
     "ranAt": "2026-10-17T17:13:12.400Z"
+  },
+  {
+    "study": "edge-judge",
+    "script": "cockpit/research/edge/03_judge/judge.js",
+    "rulesHash": "23e45d55d4a1ed132033ec1f0857bc2a4070985c3349bf665b202a2d7f58df32",
+    "registeredAt": "2026-10-17T21:07:46.140Z",
+    "tracks": "A to G",
+    "results": {
+      "results": 122,
+      "accepted": 4,
+      "top": [
+        "B_ict B7c Judas swing over the London high in New York AM target R2: 162 at 46%, +0.35R (+0.23 after fees)",
+        "B_ict B7c Judas swing over the London high in New York AM target R1.5: 162 at 52%, +0.29R (+0.17 after fees)",
+        "B_ict B7d Judas swing under the London low in New York AM target R1.5: 227 at 48%, +0.21R (+0.08 after fees)",
+        "B_ict B7d Judas swing under the London low in New York AM target R2: 227 at 40%, +0.17R (+0.05 after fees)"
+      ]
+    },
+    "ranAt": "2026-10-17T21:07:46.351Z"
   }
 ]
