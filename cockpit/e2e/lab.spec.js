@@ -1807,6 +1807,40 @@ test.describe("the Lab", () => {
     await expect(page.locator("#labFoundRow")).toBeHidden();
   });
 
+  test("Found holds thousands: the list in pages of 200, a setup filter in the shared look, each source replacing only its own", async ({ page, app }) => {
+    // D137, the trader: "be sure not to bring me 30 trades again": the session edge program puts thousands in Found
+    const at = AT - 8 * 3600000, mk = (k, setup) => ({ id: `found|ALGO|${at - k * 60000}|1|se${setup}`, coin: "ALGO", tf: "5m", side: 1, kz: "NYAM", setup: `Setup ${setup}`, orderAt: at - k * 60000, touchAt: at - k * 60000 - 600000, entry: 0.0968, stop: 0.0958, target: 0.0983, facts: [{ t: at - k * 60000, text: "Price reached the low (0.096)" }], result: { exit: "target", R: 1.5, at: at - k * 60000 + 3600000 } });
+    const list = Array.from({ length: 450 }, (_, k) => mk(k, k % 3 ? "A" : "B"));
+    const own = { id: "mine|1|1", source: "mine", name: "", coin: "ALGO", tf: "15m", side: 1, entryTime: at, entry: 0.0968, stop: 0.0958, target: 0.0983, grade: null, tags: [], dialog: [], submitted: false, submittedAt: null, entryChart: null, drawings: [], rules: null, ready: false, createdAt: at, updatedAt: at, deletedAt: null };
+    fs.mkdirSync(path.join(app.dir, "lab"), { recursive: true });
+    fs.writeFileSync(path.join(app.dir, "lab", "trades.json"), JSON.stringify([own]));
+    await openLab(page);
+    const post = (body) => page.evaluate((b) => fetch("/api/lab/findings/import", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(b) }).then((r) => r.status), body);
+    expect(await post({ findings: [{ ...mk(999, "C"), id: "found|ALGO|1|1" }] })).toBe(200);
+    expect(await post({ findings: list, source: "edge" })).toBe(200);
+    await page.locator('#labTab [data-source="found"]').click();
+    await expect(page.locator("#labCount")).toHaveText("451 of 451 found, 451 new");
+    await expect(page.locator("#labItems button[data-found-id]")).toHaveCount(200);
+    await expect(page.locator("#labFoundMore")).toHaveText("Show 200 more of 251");
+    await page.locator("#labFoundMore").click();
+    await expect(page.locator("#labItems button[data-found-id]")).toHaveCount(400);
+    // the setup filter: every setup with its count, the most found first
+    await page.locator(".lab-more summary").click();
+    await expect(page.locator("#labSetup option")).toHaveText(["Any setup", "Setup A (300)", "Setup B (150)", "Setup C (1)"]);
+    await page.selectOption("#labSetup", "Setup B");
+    await expect(page.locator("#labCount")).toHaveText("150 of 451 found, 451 new");
+    await expect(page.locator("#labFoundMore")).toHaveCount(0);
+    await expect(page.locator("#labFiltersOn")).toHaveText("1");
+    // one look for every control (D129): the setup filter is the killzone filter, Show more is the page's small button
+    const look = (sel) => page.locator(sel).first().evaluate((el) => { const c = getComputedStyle(el); return [c.height, c.fontSize, c.borderRadius, c.fontFamily, c.borderTopColor]; });
+    expect(await look("#labSetup")).toEqual(await look("#labKz"));
+    await page.selectOption("#labSetup", "");
+    expect(await look("#labFoundMore")).toEqual(await page.evaluate(() => { const b = document.createElement("button"); b.className = "btn sm"; document.getElementById("labItems").appendChild(b); const c = getComputedStyle(b), r = [c.height, c.fontSize, c.borderRadius, c.fontFamily, c.borderTopColor]; b.remove(); return r; }));
+    // My trades has no setup filter
+    await page.locator('#labTab [data-source="all"]').click();
+    await expect(page.locator("#labSetup")).toBeHidden();
+  });
+
   test("System fixes: Claude's flags by check, each with its trade and status; Check again asks Claude; Not a bug needs a why; the talk shows each flag's state", async ({ page, app }) => {
     // the trader, 2026-10-13, on the flag loop (D123): the fixes listed, proved by a test, the trade read again, Claude confirms, the talk marked
     const at = AT - 8 * 3600000, sweep = "The sweep check misses the Asia low taken at 05:00", trig = "The trigger check misses the 15m CHoCH up at 05:30";

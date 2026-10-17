@@ -108,12 +108,18 @@ const LabView = (function () {
   const foundById = (id) => (found || []).find((f) => f.id === id) || null;
   async function loadFound() {
     try { found = (await api("GET", "/api/lab/findings")).findings || []; } catch (e) { found = []; hint("The found setups could not be loaded: " + e.message); }
+    // the setups of the list, the most found first (D137: thousands of trades in a few setups)
+    const by = {}; for (const f of found) by[f.setup] = (by[f.setup] || 0) + 1;
+    const keep = $("labSetup").value;
+    $("labSetup").innerHTML = '<option value="">Any setup</option>' + Object.entries(by).sort((a, z) => z[1] - a[1]).map(([k, n]) => `<option value="${esc(k)}">${esc(k)} (${n})</option>`).join("");
+    if (keep && by[keep]) $("labSetup").value = keep;
     if (isFound()) { paintList(); paintDetail(); }
   }
   function filteredFound() {
-    const q = $("labSearch").value.trim().toLowerCase(), kz = $("labKz").value, tf = $("labTf").value, st = filter.found;
+    const q = $("labSearch").value.trim().toLowerCase(), kz = $("labKz").value, tf = $("labTf").value, st = filter.found, su = $("labSetup").value;
     const list = (found || []).filter((f) => {
       if (st && f.status !== st) return false;
+      if (su && f.setup !== su) return false;
       if (kz && (kz === "none" || KZ_NAMES[f.kz] !== kz)) return false;
       if (tf && f.tf !== tf) return false;
       if (q && ![f.coin, f.setup, KZ_NAMES[f.kz], ...(f.facts || []).map((x) => x.text)].join(" ").toLowerCase().includes(q)) return false;
@@ -121,15 +127,20 @@ const LabView = (function () {
     });
     return $("labSort").value === "old" ? list.sort((a, b) => a.orderAt - b.orderAt) : list.sort((a, b) => b.orderAt - a.orderAt);
   }
+  // the list in pages (D137: 2,500 rows painted at once took two seconds a keystroke)
+  const FOUND_PAGE = 200;
+  let foundShown = FOUND_PAGE;
   const FOUND_STATE = { taken: '<span class="lab-state done">Taken</span>', "not mine": '<span class="lab-state">Not mine</span>' };
   function paintFoundList() {
     if (!found) { $("labItems").innerHTML = '<li class="lab-empty">Loading what the system found…</li>'; return; }
     const list = filteredFound(), fresh = found.filter((f) => f.status === "new").length;
     $("labCount").textContent = `${list.length} of ${found.length} found, ${fresh} new`;
-    $("labItems").innerHTML = list.map((f) => `<li><button type="button" data-found-id="${esc(f.id)}" aria-current="${f.id === curFound}">` +
+    const more = list.length - foundShown;
+    $("labItems").innerHTML = list.slice(0, foundShown).map((f) => `<li><button type="button" data-found-id="${esc(f.id)}" aria-current="${f.id === curFound}">` +
       `<span class="row1"><strong>${esc(f.coin)}</strong><span class="side ${f.side === 1 ? "buy" : "sell"}">${f.side === 1 ? "Buy" : "Sell"}</span><span class="tf">${esc(f.tf)}</span><span class="lab-src">${esc(KZ_NAMES[f.kz] || f.kz)}</span>${f.result ? `<span class="res ${f.result.R > 0 ? "win" : "loss"}">${rText(f.result.R)}</span>` : ""}</span>` +
       `<span class="row2"><span class="nm">${esc(f.setup)}</span></span>` +
-      `<span class="row3"><span>${esc(berlin.format(new Date(f.orderAt)))}</span>${f.adjusted ? '<span class="lab-state" data-tip="A loser as found: shown with the stop that would have held, in hindsight">Adjusted stop</span>' : ""}${FOUND_STATE[f.status] || ""}</span></button></li>`).join("") ||
+      `<span class="row3"><span>${esc(berlin.format(new Date(f.orderAt)))}</span>${f.adjusted ? '<span class="lab-state" data-tip="A loser as found: shown with the stop that would have held, in hindsight">Adjusted stop</span>' : ""}${FOUND_STATE[f.status] || ""}</span></button></li>`).join("") +
+      (more > 0 ? `<li class="lab-more-row"><button type="button" class="btn sm" id="labFoundMore">Show ${Math.min(more, FOUND_PAGE)} more of ${more}</button></li>` : "") ||
       `<li class="lab-empty">${found.length ? "Nothing found matches these filters." : "Nothing found yet. The finder runs from cockpit/tools/find-setups.js."}</li>`;
   }
   // the finding on the chart: its position, fixed (nothing is moved, read or saved)
@@ -182,8 +193,8 @@ const LabView = (function () {
     for (const b of document.querySelectorAll("#labTab [data-state]")) b.setAttribute("aria-pressed", String(b.dataset.state === filter.state));
     for (const b of document.querySelectorAll("#labTab [data-found]")) b.setAttribute("aria-pressed", String(b.dataset.found === filter.found));
     $("labFoundRow").hidden = !isFound(); $("labStateRow").hidden = isFound(); $("labNewBtn").hidden = isFound();
-    $("labGrade").hidden = isFound(); for (const o of $("labSort").options) o.hidden = isFound() && (o.value === "grade" || o.value === "r");
-    const n = ["labGrade", "labKz", "labTf"].filter((id) => $(id).value).length + ($("labSort").value !== "new" ? 1 : 0);
+    $("labGrade").hidden = isFound(); $("labSetup").hidden = !isFound(); for (const o of $("labSort").options) o.hidden = isFound() && (o.value === "grade" || o.value === "r");
+    const n = ["labGrade", "labKz", "labTf"].concat(isFound() ? ["labSetup"] : []).filter((id) => $(id).value && !$(id).hidden).length + ($("labSort").value !== "new" ? 1 : 0);
     $("labFiltersOn").textContent = n ? String(n) : "";
   }
   function paintList() {
@@ -1155,13 +1166,14 @@ const LabView = (function () {
   }
 
   // ---- events
-  $("labItems").addEventListener("click", (e) => { const f = e.target.closest("button[data-found-id]"); if (f) { selectFound(f.dataset.foundId); return; } const b = e.target.closest("button[data-trade]"); if (b) select(b.dataset.trade); });
+  $("labItems").addEventListener("click", (e) => { if (e.target.closest("#labFoundMore")) { foundShown += FOUND_PAGE; paintList(); return; } const f = e.target.closest("button[data-found-id]"); if (f) { selectFound(f.dataset.foundId); return; } const b = e.target.closest("button[data-trade]"); if (b) select(b.dataset.trade); });
   $("labTab").addEventListener("click", (e) => {
     const b = e.target.closest("button[data-source], button[data-state], button[data-found]"); if (!b) return;
     const was = isFound();
     if (b.dataset.source !== undefined) filter.source = b.dataset.source; else if (b.dataset.found !== undefined) filter.found = b.dataset.found; else filter.state = b.dataset.state;
     if (isFound() && !was) { if (!found) loadFound(); paintDetail(); const f = curFound && foundById(curFound); if (f && active) ChartView.openTrade(foundChart(f), foundHandlers); else if (active) ChartView.closeTrade(); }
     if (!isFound() && was) { paintDetail(); const t = current(); if (t && active) ChartView.openTrade(chartTrade(t), handlers); else if (active) ChartView.closeTrade(); }
+    foundShown = FOUND_PAGE;
     paintList();
   });
   // the Found list's buttons (D134)
@@ -1178,8 +1190,9 @@ const LabView = (function () {
     else if (id === "labFoundReopen") foundAction("/api/lab/findings/reopen", { id: f.id });
     else if (id === "labFoundOpen" && f.tradeId) { filter.source = "all"; paintList(); select(f.tradeId); }
   });
-  for (const id of ["labGrade", "labKz", "labTf", "labSort"]) $(id).addEventListener("change", paintList);
-  $("labSearch").addEventListener("input", paintList);
+  const refilter = () => { foundShown = FOUND_PAGE; paintList(); };
+  for (const id of ["labGrade", "labKz", "labTf", "labSort", "labSetup"]) $(id).addEventListener("change", refilter);
+  $("labSearch").addEventListener("input", refilter);
   $("labNewBtn").addEventListener("click", openNew);
   $("labBinLink").addEventListener("click", () => { filter.source = filter.source === "bin" ? "all" : "bin"; paintList(); const first = filtered(false)[0]; if (first) select(first.id); });
   // the review by keyboard (D57): never while typing, with a modifier, or with a dialog open

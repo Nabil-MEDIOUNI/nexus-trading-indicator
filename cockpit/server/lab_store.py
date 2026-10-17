@@ -1505,19 +1505,33 @@ def _finding(x):
         ),
         # D136: a loser shown with the stop that would have held, in hindsight (its facts say what it was)
         "adjusted": bool(x.get("adjusted")),
+        # D137: which run found it ("finder": the London and New York finder, "edge": the session edge program)
+        "source": x.get("source") if x.get("source") in FINDING_SOURCES else "finder",
         "status": "new",
     }
 
 
-def import_findings(lab_dir, items):
-    """The finder's run: new findings join the list; a finding the trader took or set aside keeps its state. Returns the
+FINDING_SOURCES = ("finder", "edge")
+
+
+def import_findings(lab_dir, items, source="finder"):
+    """A run of one source (D137: the finder, the session edge program): its findings replace the ones of the same source the
+    trader has not touched yet; a finding taken or set aside keeps its state, and the other source's findings stay. Returns the
     counts."""
-    if not isinstance(items, list) or len(items) > 2000:
-        raise StoreError("findings come as a list of at most 2000")
-    fresh = [_finding(x) for x in items]
+    if source not in FINDING_SOURCES:
+        raise StoreError("unknown source of findings")
+    if not isinstance(items, list) or len(items) > 10000:
+        raise StoreError("findings come as a list of at most 10000")
+    fresh = [
+        _finding(dict(x, source=source) if isinstance(x, dict) else x) for x in items
+    ]
     with _lock:
         old = {x["id"]: x for x in findings(lab_dir)}
-        kept = [x for x in old.values() if x.get("status") != "new"]
+        kept = [
+            x
+            for x in old.values()
+            if x.get("status") != "new" or (x.get("source") or "finder") != source
+        ]
         seen = {x["id"] for x in kept}
         out, added = list(kept), 0
         for x in fresh:

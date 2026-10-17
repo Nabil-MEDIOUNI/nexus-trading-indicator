@@ -1,0 +1,609 @@
+[
+ {
+  "name": "New York AM, London high reversal, London high taken before, 0.5 entry, target previous day",
+  "accepted": true,
+  "pair": "NYAM|London",
+  "kz": "NYAM",
+  "before": "high",
+  "first": 1,
+  "behaviour": "rev",
+  "trade": -1,
+  "n": 2225,
+  "share": 42.47191011235955,
+  "shadow": 35.94660194174757,
+  "edge": 6.525308170611979,
+  "windows": 2,
+  "scenario": "NYAM|London before high, high first",
+  "filters": [],
+  "entry": "E2",
+  "target": "pd",
+  "train": {
+   "scenario": "NYAM|London before high, high first",
+   "filters": "",
+   "entry": "E2",
+   "target": "pd",
+   "n": 407,
+   "win": 0.10073710073710074,
+   "avgR": 0.21264348894348895,
+   "sumR": 86.5459,
+   "maxLosing": 28,
+   "w0R": 0.6866047619047619,
+   "w1R": 0.04504571428571426,
+   "w2R": 0.05028395061728393,
+   "groupAR": 0.04687272727272725,
+   "groupBR": 0.48498116883116876,
+   "weekdayR": 0.41277444089456855,
+   "weekendR": -0.45375,
+   "lowConfidence": false,
+   "meetsP4": true
+  },
+  "key": "E2|pd",
+  "counts": {
+   "train": {
+    "n": 407,
+    "win": 0.10073710073710074,
+    "avgR": 0.21264348894348895,
+    "sumR": 86.5459,
+    "maxLosing": 28
+   },
+   "check": {
+    "n": 156,
+    "win": 0.10897435897435898,
+    "avgR": 0.16262499999999996,
+    "sumR": 25.369499999999995,
+    "maxLosing": 34
+   },
+   "all": {
+    "n": 563,
+    "win": 0.10301953818827708,
+    "avgR": 0.19878401420959152,
+    "sumR": 111.91540000000002,
+    "maxLosing": 34
+   },
+   "byYear": [
+    {
+     "n": 105,
+     "win": 0.13333333333333333,
+     "avgR": 0.6866047619047619,
+     "sumR": 72.0935,
+     "maxLosing": 24
+    },
+    {
+     "n": 140,
+     "win": 0.06428571428571428,
+     "avgR": 0.04504571428571426,
+     "sumR": 6.3063999999999965,
+     "maxLosing": 28
+    },
+    {
+     "n": 162,
+     "win": 0.1111111111111111,
+     "avgR": 0.05028395061728393,
+     "sumR": 8.145999999999997,
+     "maxLosing": 19
+    },
+    {
+     "n": 156,
+     "win": 0.10897435897435898,
+     "avgR": 0.16262499999999996,
+     "sumR": 25.369499999999995,
+     "maxLosing": 34
+    }
+   ],
+   "groupA": {
+    "n": 337,
+    "win": 0.09792284866468842,
+    "avgR": 0.12074124629080116,
+    "sumR": 40.68979999999999,
+    "maxLosing": 28
+   },
+   "groupB": {
+    "n": 226,
+    "win": 0.11061946902654868,
+    "avgR": 0.31515752212389375,
+    "sumR": 71.22559999999999,
+    "maxLosing": 24
+   },
+   "weekday": {
+    "n": 434,
+    "win": 0.11290322580645161,
+    "avgR": 0.3258930875576035,
+    "sumR": 141.43759999999992,
+    "maxLosing": 36
+   },
+   "weekend": {
+    "n": 129,
+    "win": 0.06976744186046512,
+    "avgR": -0.22885426356589147,
+    "sumR": -29.5222,
+    "maxLosing": 52
+   }
+  }
+ },
+ {
+  "name": "New York AM, London high reversal, London low taken before, CHoCH close entry, target 2R",
+  "accepted": true,
+  "pair": "NYAM|London",
+  "kz": "NYAM",
+  "before": "low",
+  "first": 1,
+  "behaviour": "rev",
+  "trade": -1,
+  "n": 681,
+  "share": 42.87812041116006,
+  "shadow": 35.94660194174757,
+  "edge": 6.931518469412488,
+  "windows": 3,
+  "scenario": "NYAM|London before low, high first",
+  "filters": [],
+  "entry": "E1",
+  "target": "R2",
+  "train": {
+   "scenario": "NYAM|London before low, high first",
+   "filters": "",
+   "entry": "E1",
+   "target": "R2",
+   "n": 221,
+   "win": 0.3891402714932127,
+   "avgR": 0.167420814479638,
+   "sumR": 37,
+   "maxLosing": 16,
+   "w0R": 0.45454545454545453,
+   "w1R": 0.14473684210526316,
+   "w2R": -0.05063291139240506,
+   "groupAR": 0.24060150375939848,
+   "groupBR": 0.056818181818181816,
+   "weekdayR": 0.2138728323699422,
+   "weekendR": 0,
+   "lowConfidence": false,
+   "meetsP4": true
+  },
+  "key": "E1|R2",
+  "counts": {
+   "train": {
+    "n": 221,
+    "win": 0.3891402714932127,
+    "avgR": 0.167420814479638,
+    "sumR": 37,
+    "maxLosing": 16
+   },
+   "check": {
+    "n": 98,
+    "win": 0.3877551020408163,
+    "avgR": 0.16326530612244897,
+    "sumR": 16,
+    "maxLosing": 11
+   },
+   "all": {
+    "n": 319,
+    "win": 0.3887147335423197,
+    "avgR": 0.16614420062695925,
+    "sumR": 53,
+    "maxLosing": 16
+   },
+   "byYear": [
+    {
+     "n": 66,
+     "win": 0.48484848484848486,
+     "avgR": 0.45454545454545453,
+     "sumR": 30,
+     "maxLosing": 6
+    },
+    {
+     "n": 76,
+     "win": 0.3815789473684211,
+     "avgR": 0.14473684210526316,
+     "sumR": 11,
+     "maxLosing": 11
+    },
+    {
+     "n": 79,
+     "win": 0.31645569620253167,
+     "avgR": -0.05063291139240506,
+     "sumR": -4,
+     "maxLosing": 16
+    },
+    {
+     "n": 98,
+     "win": 0.3877551020408163,
+     "avgR": 0.16326530612244897,
+     "sumR": 16,
+     "maxLosing": 11
+    }
+   ],
+   "groupA": {
+    "n": 182,
+    "win": 0.4065934065934066,
+    "avgR": 0.21978021978021978,
+    "sumR": 40,
+    "maxLosing": 15
+   },
+   "groupB": {
+    "n": 137,
+    "win": 0.36496350364963503,
+    "avgR": 0.0948905109489051,
+    "sumR": 13,
+    "maxLosing": 10
+   },
+   "weekday": {
+    "n": 255,
+    "win": 0.4,
+    "avgR": 0.2,
+    "sumR": 51,
+    "maxLosing": 18
+   },
+   "weekend": {
+    "n": 64,
+    "win": 0.34375,
+    "avgR": 0.03125,
+    "sumR": 2,
+    "maxLosing": 13
+   }
+  }
+ },
+ {
+  "name": "New York PM, AM high reversal, AM high taken before, Daily and 4H against, CHoCH close entry, target 3R",
+  "accepted": false,
+  "pair": "NYPM|NYAM",
+  "kz": "NYPM",
+  "before": "high",
+  "first": 1,
+  "behaviour": "rev",
+  "trade": -1,
+  "n": 2602,
+  "share": 43.23597232897771,
+  "shadow": 37.17948717948718,
+  "edge": 6.056485149490527,
+  "windows": 2,
+  "scenario": "NYPM|NYAM before high, high first",
+  "filters": [
+   "Daily and 4H swing against the trade"
+  ],
+  "entry": "E1",
+  "target": "R3",
+  "train": {
+   "scenario": "NYPM|NYAM before high, high first",
+   "filters": "Daily and 4H swing against the trade",
+   "entry": "E1",
+   "target": "R3",
+   "n": 563,
+   "win": 0.2824156305506217,
+   "avgR": 0.12966252220248667,
+   "sumR": 73,
+   "maxLosing": 23,
+   "w0R": 0.2631578947368421,
+   "w1R": -0.14545454545454545,
+   "w2R": 0.3333333333333333,
+   "groupAR": 0.1134020618556701,
+   "groupBR": 0.1657142857142857,
+   "weekdayR": 0.007712082262210797,
+   "weekendR": 0.40229885057471265,
+   "lowConfidence": false,
+   "meetsP4": true
+  },
+  "key": "E1|R3",
+  "counts": {
+   "train": {
+    "n": 563,
+    "win": 0.2824156305506217,
+    "avgR": 0.12966252220248667,
+    "sumR": 73,
+    "maxLosing": 23
+   },
+   "check": {
+    "n": 156,
+    "win": 0.24358974358974358,
+    "avgR": -0.02564102564102564,
+    "sumR": -4,
+    "maxLosing": 18
+   },
+   "all": {
+    "n": 719,
+    "win": 0.27399165507649514,
+    "avgR": 0.09596662030598054,
+    "sumR": 69,
+    "maxLosing": 23
+   },
+   "byYear": [
+    {
+     "n": 133,
+     "win": 0.3157894736842105,
+     "avgR": 0.2631578947368421,
+     "sumR": 35,
+     "maxLosing": 16
+    },
+    {
+     "n": 220,
+     "win": 0.21363636363636362,
+     "avgR": -0.14545454545454545,
+     "sumR": -32,
+     "maxLosing": 23
+    },
+    {
+     "n": 210,
+     "win": 0.3333333333333333,
+     "avgR": 0.3333333333333333,
+     "sumR": 70,
+     "maxLosing": 16
+    },
+    {
+     "n": 156,
+     "win": 0.24358974358974358,
+     "avgR": -0.02564102564102564,
+     "sumR": -4,
+     "maxLosing": 18
+    }
+   ],
+   "groupA": {
+    "n": 464,
+    "win": 0.27370689655172414,
+    "avgR": 0.09482758620689655,
+    "sumR": 44,
+    "maxLosing": 20
+   },
+   "groupB": {
+    "n": 255,
+    "win": 0.27450980392156865,
+    "avgR": 0.09803921568627451,
+    "sumR": 25,
+    "maxLosing": 15
+   },
+   "weekday": {
+    "n": 496,
+    "win": 0.2439516129032258,
+    "avgR": -0.024193548387096774,
+    "sumR": -12,
+    "maxLosing": 40
+   },
+   "weekend": {
+    "n": 223,
+    "win": 0.34080717488789236,
+    "avgR": 0.3632286995515695,
+    "sumR": 81,
+    "maxLosing": 16
+   }
+  }
+ },
+ {
+  "name": "New York PM, AM low reversal, AM high taken before, CHoCH close entry, target 1.5R",
+  "accepted": true,
+  "pair": "NYPM|NYAM",
+  "kz": "NYPM",
+  "before": "high",
+  "first": -1,
+  "behaviour": "rev",
+  "trade": 1,
+  "n": 793,
+  "share": 48.29760403530895,
+  "shadow": 38.10526315789474,
+  "edge": 10.19234087741421,
+  "windows": 3,
+  "scenario": "NYPM|NYAM before high, low first",
+  "filters": [],
+  "entry": "E1",
+  "target": "R1.5",
+  "train": {
+   "scenario": "NYPM|NYAM before high, low first",
+   "filters": "",
+   "entry": "E1",
+   "target": "R1.5",
+   "n": 479,
+   "win": 0.44467640918580376,
+   "avgR": 0.11169102296450939,
+   "sumR": 53.5,
+   "maxLosing": 14,
+   "w0R": 0.058394160583941604,
+   "w1R": 0.06666666666666667,
+   "w2R": 0.18489583333333334,
+   "groupAR": 0.1111111111111111,
+   "groupBR": 0.112565445026178,
+   "weekdayR": 0.23333333333333334,
+   "weekendR": -0.09217877094972067,
+   "lowConfidence": false,
+   "meetsP4": true
+  },
+  "key": "E1|R1.5",
+  "counts": {
+   "train": {
+    "n": 479,
+    "win": 0.44467640918580376,
+    "avgR": 0.11169102296450939,
+    "sumR": 53.5,
+    "maxLosing": 14
+   },
+   "check": {
+    "n": 139,
+    "win": 0.4460431654676259,
+    "avgR": 0.11510791366906475,
+    "sumR": 16,
+    "maxLosing": 10
+   },
+   "all": {
+    "n": 618,
+    "win": 0.4449838187702265,
+    "avgR": 0.11245954692556634,
+    "sumR": 69.5,
+    "maxLosing": 14
+   },
+   "byYear": [
+    {
+     "n": 137,
+     "win": 0.4233576642335766,
+     "avgR": 0.058394160583941604,
+     "sumR": 8,
+     "maxLosing": 10
+    },
+    {
+     "n": 150,
+     "win": 0.4266666666666667,
+     "avgR": 0.06666666666666667,
+     "sumR": 10,
+     "maxLosing": 10
+    },
+    {
+     "n": 192,
+     "win": 0.4739583333333333,
+     "avgR": 0.18489583333333334,
+     "sumR": 35.5,
+     "maxLosing": 14
+    },
+    {
+     "n": 139,
+     "win": 0.4460431654676259,
+     "avgR": 0.11510791366906475,
+     "sumR": 16,
+     "maxLosing": 10
+    }
+   ],
+   "groupA": {
+    "n": 367,
+    "win": 0.44141689373297005,
+    "avgR": 0.10354223433242507,
+    "sumR": 38,
+    "maxLosing": 9
+   },
+   "groupB": {
+    "n": 251,
+    "win": 0.450199203187251,
+    "avgR": 0.1254980079681275,
+    "sumR": 31.5,
+    "maxLosing": 11
+   },
+   "weekday": {
+    "n": 381,
+    "win": 0.4881889763779528,
+    "avgR": 0.2204724409448819,
+    "sumR": 84,
+    "maxLosing": 10
+   },
+   "weekend": {
+    "n": 237,
+    "win": 0.3755274261603376,
+    "avgR": -0.06118143459915612,
+    "sumR": -14.5,
+    "maxLosing": 15
+   }
+  }
+ },
+ {
+  "name": "New York PM, London high reversal, London high taken before, FVG entry, target previous 4H",
+  "accepted": false,
+  "pair": "NYPM|London",
+  "kz": "NYPM",
+  "before": "high",
+  "first": 1,
+  "behaviour": "rev",
+  "trade": -1,
+  "n": 1318,
+  "share": 47.040971168437025,
+  "shadow": 41.021324354657686,
+  "edge": 6.019646813779339,
+  "windows": 2,
+  "scenario": "NYPM|London before high, high first",
+  "filters": [],
+  "entry": "E3",
+  "target": "p4",
+  "train": {
+   "scenario": "NYPM|London before high, high first",
+   "filters": "",
+   "entry": "E3",
+   "target": "p4",
+   "n": 223,
+   "win": 0.25112107623318386,
+   "avgR": 0.36561434977578466,
+   "sumR": 81.53199999999998,
+   "maxLosing": 15,
+   "w0R": 0.08800000000000002,
+   "w1R": 0.19271860465116278,
+   "w2R": 0.6630239130434783,
+   "groupAR": 0.5034915492957746,
+   "groupBR": 0.12390370370370371,
+   "weekdayR": 0.4800382716049383,
+   "weekendR": 0.06173442622950818,
+   "lowConfidence": false,
+   "meetsP4": true
+  },
+  "key": "E3|p4",
+  "counts": {
+   "train": {
+    "n": 223,
+    "win": 0.25112107623318386,
+    "avgR": 0.36561434977578466,
+    "sumR": 81.53199999999998,
+    "maxLosing": 15
+   },
+   "check": {
+    "n": 70,
+    "win": 0.21428571428571427,
+    "avgR": -0.052481428571428575,
+    "sumR": -3.6737,
+    "maxLosing": 13
+   },
+   "all": {
+    "n": 293,
+    "win": 0.24232081911262798,
+    "avgR": 0.26572798634812284,
+    "sumR": 77.85829999999999,
+    "maxLosing": 15
+   },
+   "byYear": [
+    {
+     "n": 45,
+     "win": 0.2222222222222222,
+     "avgR": 0.08800000000000002,
+     "sumR": 3.960000000000001,
+     "maxLosing": 7
+    },
+    {
+     "n": 86,
+     "win": 0.20930232558139536,
+     "avgR": 0.19271860465116278,
+     "sumR": 16.5738,
+     "maxLosing": 9
+    },
+    {
+     "n": 92,
+     "win": 0.30434782608695654,
+     "avgR": 0.6630239130434783,
+     "sumR": 60.998200000000004,
+     "maxLosing": 15
+    },
+    {
+     "n": 70,
+     "win": 0.21428571428571427,
+     "avgR": -0.052481428571428575,
+     "sumR": -3.6737,
+     "maxLosing": 13
+    }
+   ],
+   "groupA": {
+    "n": 179,
+    "win": 0.24581005586592178,
+    "avgR": 0.33722234636871506,
+    "sumR": 60.36279999999999,
+    "maxLosing": 14
+   },
+   "groupB": {
+    "n": 114,
+    "win": 0.23684210526315788,
+    "avgR": 0.153469298245614,
+    "sumR": 17.495499999999996,
+    "maxLosing": 14
+   },
+   "weekday": {
+    "n": 210,
+    "win": 0.24285714285714285,
+    "avgR": 0.3392128571428571,
+    "sumR": 71.23469999999999,
+    "maxLosing": 17
+   },
+   "weekend": {
+    "n": 83,
+    "win": 0.24096385542168675,
+    "avgR": 0.07980240963855419,
+    "sumR": 6.623599999999998,
+    "maxLosing": 10
+   }
+  }
+ }
+]

@@ -2041,7 +2041,14 @@ class AppHandler(BaseHTTPRequestHandler):
             parsed.path == "/api/lab/findings/import"
         ):  # D134: the finder's run (cockpit/tools/find-setups.js --post)
             body = self.read_json_body() or {}
-            self._json(200, lab_call(lab_store.import_findings, body.get("findings")))
+            self._json(
+                200,
+                lab_call(
+                    lab_store.import_findings,
+                    body.get("findings"),
+                    body.get("source") or "finder",
+                ),
+            )
         elif parsed.path == "/api/lab/findings/take":
             body = self.read_json_body() or {}
             finding, trade = lab_call(lab_store.take_finding, body.get("id"))

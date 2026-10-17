@@ -1389,6 +1389,7 @@ html.lab-on .foot { display: none; }
 .lab-state.done { color: var(--pos); font-weight: 600; }
 .lab-src { color: var(--accent); }
 .lab-empty { padding: 20px 12px; color: var(--ink3); font-size: var(--text-sm); }
+.lab-more-row { padding: 12px; text-align: center; } /* D137: the Found list in pages, the next page on the shared button */
 .lab-panel { display: flex; flex-direction: column; min-width: 0; min-height: 0; border-right: 1px solid var(--line); }
 .lab-detail { position: relative; flex: 1; overflow-y: auto; overflow-x: hidden; padding: 14px 18px 18px; }
 .lab-bar { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; min-height: 84px; box-sizing: border-box; align-content: center; padding: 10px 18px; border-top: 1px solid var(--line); }

@@ -151,6 +151,33 @@ class Found(base.ServerCase):
             [x for x in self.listed() if x["id"] == bad["id"]][0]["result"]
         )
 
+    def test_each_source_replaces_only_its_own_untouched_findings(self):
+        # D137: the session edge program's thousands beside the finder's list, neither wiping the other
+        edge = [dict(ONE, id=f"found|SOL|{k}|1|se") for k in range(3)]
+        self.post("/api/lab/findings/import", {"findings": [ONE]})
+        status, got = self.post(
+            "/api/lab/findings/import", {"findings": edge, "source": "edge"}
+        )
+        self.assertEqual((status, got["findings"]), (200, 4))
+        self.assertEqual(
+            sorted(f["source"] for f in self.listed()),
+            ["edge", "edge", "edge", "finder"],
+        )
+        # the finder's next run leaves the edge findings standing, the edge's next run replaces its own
+        self.post("/api/lab/findings/import", {"findings": []})
+        self.assertEqual([f["source"] for f in self.listed()], ["edge"] * 3)
+        self.post("/api/lab/findings/import", {"findings": edge[:1], "source": "edge"})
+        self.assertEqual(len(self.listed()), 1)
+        status, _ = self.post(
+            "/api/lab/findings/import", {"findings": [], "source": "other"}
+        )
+        self.assertEqual(status, 400)
+        many = [dict(ONE, id=f"found|SOL|{k}|1|se") for k in range(2500)]
+        status, got = self.post(
+            "/api/lab/findings/import", {"findings": many, "source": "edge"}
+        )
+        self.assertEqual((status, got["findings"]), (200, 2500))
+
     def test_a_bad_finding_is_refused(self):
         for bad in (
             dict(ONE, coin="XYZ"),
