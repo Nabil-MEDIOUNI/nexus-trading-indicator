@@ -41,7 +41,7 @@ const LONDON_STUDY = "Study of 4 years (2026-10-16): the 0.5 entry with the stop
 const fmt = (x) => +x.toPrecision(8);
 
 // every finding of one coin in [from, to), from its candles (the test feeds a fixture, the tool the history)
-function findIn(c, coin, from, to) {
+function findIn(c, coin, from, to, opts = {}) {
   if (c.b5.length < 500) return []; // too little history for the swings and the sessions
   const ctx = K.context(c.b5, c.b1h, c.htf, c.minutes), boxes = K.sessionBoxes(c.b5), days = K.dayLevels(c.b5), out = [];
   for (const kz of boxes) {
@@ -49,7 +49,7 @@ function findIn(c, coin, from, to) {
     if (kz.key === "London") {
       const levels = K.kzLevels(kz, boxes, days, c.b5).filter((lv) => lv.key === "Asia" && lv.today);
       for (const ev of K.touches(kz, levels, c.b5)) {
-        const f = K.london(ev, ctx, days);
+        const f = K.london(ev, ctx, days, { stopRule: opts.stop });
         if (f) out.push(Object.assign(f, { coin, tf: "5m", id: `found|${coin}|${f.orderAt}|${f.side}`, study: f.setup === "London Asia Sweep, 5m CHoCH 0.5" ? LONDON_STUDY : "" }));
       }
     }
@@ -72,7 +72,7 @@ function findIn(c, coin, from, to) {
   }
   return out;
 }
-const findCoin = (db, coin, from, to) => findIn(candlesOf(db, coin, from, to), coin, from, to);
+const findCoin = (db, coin, from, to, opts) => findIn(candlesOf(db, coin, from, to), coin, from, to, opts);
 
 // the Found list's share of a run (D134), chosen without looking at any outcome: the findings whose order filled (a trade happened),
 // the last `recent` days of every setup, and the whole run of the trader's stricter London variants (rare: the previous day's
@@ -104,7 +104,7 @@ if (require.main === module) {
   const db = new DatabaseSync(HISTORY, { readOnly: true });
   const all = [];
   try {
-    for (const coin of coins) { const got = findCoin(db, coin, from, to); all.push(...got); process.stderr.write(`${coin} ${got.length}  `); }
+    for (const coin of coins) { const got = findCoin(db, coin, from, to, { stop: a.stop }); all.push(...got); process.stderr.write(`${coin} ${got.length}  `); }
   } finally { db.close(); }
   process.stderr.write("\n");
   const filled = all.filter((f) => f.outcome.filled && f.outcome.exit);

@@ -2405,7 +2405,7 @@ html[data-tab="chart"] .wl-head { height: 52px; } /* its line meets the strip's 
 .d-status .sb { margin-top: 6px; }
 
 /* D115: while Claude fills the review the page waits, the steps said in a bar above it; the parts held and dimmed */
-.lab-fillbar { margin: 0 0 14px; padding: 12px 14px; border: 1px solid var(--accent); border-radius: 10px; background: var(--accent-soft); }
+.lab-fillbar { margin: 14px 0 14px; padding: 12px 14px; border: 1px solid var(--accent); border-radius: 10px; background: var(--accent-soft); }
 .lab-fillbar.done { border-color: var(--pos); background: rgba(23, 107, 61, 0.08); }
 .lab-fillbar-top { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
 .lab-fillbar-top > p { margin: 0; flex: 1 1 220px; min-width: 0; font-size: var(--text-sm); line-height: 1.45; color: var(--ink); }

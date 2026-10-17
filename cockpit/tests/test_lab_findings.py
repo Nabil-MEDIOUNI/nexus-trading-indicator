@@ -136,6 +136,15 @@ class Found(base.ServerCase):
         self.assertEqual(
             (f["checks"][0]["key"], f["claude"]["verdict"]), ("sweep", "TAKE")
         )
+        self.assertFalse(f["adjusted"])
+        # D136: a loser shown with the stop that would have held is marked so, in hindsight
+        self.post(
+            "/api/lab/findings/import",
+            {"findings": [dict(one, id="found|SOL|2|1", adjusted=True)]},
+        )
+        self.assertTrue(
+            [x for x in self.listed() if x["id"] == "found|SOL|2|1"][0]["adjusted"]
+        )
         bad = dict(one, id="found|SOL|3|1", result={"exit": "maybe", "R": 2})
         self.post("/api/lab/findings/import", {"findings": [bad]})
         self.assertIsNone(

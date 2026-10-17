@@ -1,0 +1,4 @@
+S0 sweep    n   227  win 27%  R -0.328 | -0.145 -0.395 -0.375 -0.569 | A -0.366 B -0.270 | risk 0.37%   | T2 not above 0
+S1 atr      n   334  win 32%  R -0.199 | -0.026 -0.255 -0.325 -0.143 | A -0.222 B -0.160 | risk 0.85%  IMPROVES on S0, robust | T2 not above 0
+S2 h1swing  n   332  win 41%  R 0.017 | 0.276 -0.063 -0.167 0.061 | A 0.048 B -0.037 | risk 3.73%  IMPROVES on S0, robust | T2 not above 0
+S3 pd       n    11  win 45%  R 0.136 | 0.667 0.667 0.250 -1.000 | A 0.250 B -0.167 | risk 0.92%  no better than S0 | T2 above 0

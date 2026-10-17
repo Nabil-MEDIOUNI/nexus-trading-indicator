@@ -1131,5 +1131,22 @@
       ]
     },
     "ranAt": "2026-10-16T13:28:18.633Z"
+  },
+  {
+    "study": "london-stop",
+    "script": "cockpit/research/findings/2026-10-16-killzones/stops.js",
+    "rulesHash": "2679f6aa2ee313ae406c1a51e24a72a58b5f2ec57e3584dc64912ff3289253fa",
+    "registeredAt": "2026-10-16T17:04:37.736Z",
+    "source": "kraken",
+    "period": "2022-07-01..2025-10-16",
+    "results": {
+      "judged": [
+        "S0: the base, not above 0, R -0.328 on 227",
+        "S1: IMPROVES on S0, robust, not above 0, R -0.199 on 334",
+        "S2: IMPROVES on S0, robust, not above 0, R 0.017 on 332",
+        "S3: no better than S0, above 0, R 0.136 on 11"
+      ]
+    },
+    "ranAt": "2026-10-16T17:05:04.842Z"
   }
 ]

@@ -252,8 +252,79 @@ def main():
     sys.stderr.write("\n")
     takes = sum(1 for x in out if (x["claude"] or {}).get("verdict") == "TAKE")
     print(json.dumps({"judged": len(out), "take": takes, "skip": len(out) - takes}))
+    if (
+        "--winners" in args
+    ):  # --winners atr=alt1.json,sweep=alt2.json: only what won, the losers adjusted where a stop holds
+        global ONLY_WON
+        ONLY_WON = True
+        spec = args[args.index("--winners") + 1]
+        alts = {
+            k: json.load(open(v, encoding="utf-8"))
+            for k, v in (x.split("=", 1) for x in spec.split(","))
+        }
+        out = winners_and_adjusted(out, alts)
+        json.dump(out, open(dst, "w", encoding="utf-8"), indent=1)
+        print(
+            json.dumps(
+                {
+                    "won as found": sum(1 for x in out if not x.get("adjusted")),
+                    "adjusted": sum(1 for x in out if x.get("adjusted")),
+                }
+            )
+        )
     if "--post" in args:
         print(json.dumps(post(args[args.index("--post") + 1], out)))
+
+
+STOP_SAID = {
+    "sweep": "just past the sweep",
+    "atr": "half the 1H ATR past the sweep",
+    "h1swing": "past the last 1H swing point beyond the sweep",
+    "pd": "past the untaken previous day's level",
+}
+
+
+# set by --winners: the list holds what won (as found or adjusted) over the checklist's floor, Claude's view shown, not used to
+# cut (the trader, 2026-10-17: "the ones that bring more trades": Claude would take 10 of 171, the floor keeps 98)
+ONLY_WON = False
+
+
+def winners_and_adjusted(judged, alts):
+    """D136 (the trader, 2026-10-16: "only profitable trades. And the losing ones, that they can be adjusted"): the findings
+    over the checklist's floor that won as found; each one that lost, taken from a run with another stop rule (the same sweep at the same
+    minute) when that one reached its target, marked adjusted with what it was. In hindsight: what would have worked, never a rule.
+    alts: {rule: [findings]}."""
+    key = lambda f: (f["coin"], f["kz"], f.get("touchAt"), f["side"])  # noqa: E731
+    by = {r: {key(f): f for f in fs} for r, fs in alts.items()}
+    out = []
+    for x in judged:
+        if x.get("floor"):
+            continue
+        o = x.get("outcome") or {}
+        if o.get("exit") == "target":
+            out.append(x)
+            continue
+        for rule, fs in by.items():
+            y = fs.get(key(x))
+            yo = (y or {}).get("outcome") or {}
+            if y and yo.get("exit") == "target" and abs(y["stop"] - x["stop"]) > 1e-12:
+                note = {
+                    "t": x["orderAt"],
+                    "text": f"Adjusted afterwards: as found the stop at {x['stop']:.8g} was taken (-1R). With the stop {STOP_SAID.get(rule, rule)} ({y['stop']:.8g}) the same setup reached its target. Hindsight, not a rule",
+                }
+                out.append(
+                    dict(
+                        x,
+                        entry=y["entry"],
+                        stop=y["stop"],
+                        target=y["target"],
+                        outcome=yo,
+                        facts=(x.get("facts") or [])[:11] + [note],
+                        adjusted=True,
+                    )
+                )
+                break
+    return out
 
 
 def post(url, judged):
@@ -263,7 +334,11 @@ def post(url, judged):
 
     chosen = []
     for x in judged:
-        if (x.get("claude") or {}).get("verdict") != "TAKE" or x.get("floor"):
+        if x.get("floor") or (
+            not ONLY_WON and (x.get("claude") or {}).get("verdict") != "TAKE"
+        ):
+            continue
+        if ONLY_WON and (x.get("outcome") or {}).get("exit") != "target":
             continue
         o = x.get("outcome") or {}
         f = {k: v for k, v in x.items() if k not in ("outcome", "floor")}

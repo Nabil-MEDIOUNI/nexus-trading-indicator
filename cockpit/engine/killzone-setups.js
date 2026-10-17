@@ -145,6 +145,12 @@
     const k = at(f.bars, t - f.ms + 1) - 1;
     return k >= 0 ? { swing: f.swing[k].bias, internal: f.internal[k].state, k } : null;
   }
+  // the 1H ATR(14) known at t (the stop study)
+  function atrAt(ctx, t) {
+    if (!ctx.atr1h) { const b = ctx.h1, out = new Array(b.length).fill(null); let a = null; for (let i = 1; i < b.length; i++) { const tr = Math.max(b[i].high - b[i].low, Math.abs(b[i].high - b[i - 1].close), Math.abs(b[i].low - b[i - 1].close)); a = a === null ? tr : (a * 13 + tr) / 14; if (i >= 14) out[i] = a; } ctx.atr1h = out; }
+    const k = at(ctx.h1, t - HOUR + 1) - 1;
+    return k >= 0 ? ctx.atr1h[k] : null;
+  }
   // the 1H swing known at t: the last 1H candle closed by t
   function h1At(ctx, t) { const k = at(ctx.h1, t - HOUR + 1) - 1; return k >= 0 ? { bias: ctx.h1swing[k].bias, labels: ctx.h1swing.labels.filter((x) => x.confirmedAt <= k) } : null; }
 
@@ -173,14 +179,19 @@
   }
 
   // the trader's London setup on a touch of today's Asia high or low
-  function london(ev, ctx, days) {
+  // opts.stopRule (the stop study, D136; the trader's rule is the default): "sweep" just past the sweep (or the PD level when
+  // it stands), "atr" past the sweep by half the 1H ATR, "h1swing" past the last 1H swing point beyond the sweep, "pd" only
+  // where the previous day's level stop stands
+  function london(ev, ctx, days, opts = {}) {
     const { b5, internal } = ctx, side = ev.side, kz = ev.kz, lv = ev.level;
     if (kz.key !== "London" || lv.key !== "Asia" || !lv.today) return null;
     const iEnd = at(b5, kz.end), fillBy = kz.end - RULES.lastMinutes * MIN, fillFrom = kz.start + RULES.firstMinutes * MIN;
     // the trader, 2026-10-16: "The London session is no longer valid if the Asia high or low is already touched right before the
     // London session": a touch of either between Asia's end and London's start leaves no London setup that day
     const asia = lv.box, touches = (i, high) => (high ? b5[i].high >= asia.high : b5[i].low <= asia.low);
-    for (let i = at(b5, asia.end); i < at(b5, kz.start); i++) if (touches(i, true) || touches(i, false)) return null;
+    // D136 (the trader, 2026-10-16: "make sure the ones that bring more trades"): per side, the side touched before London is
+    // gone, the other side still trades (3,286 of the 3,420 mornings the whole day rule took had one side touched only)
+    for (let i = at(b5, asia.end); i < at(b5, kz.start); i++) if (touches(i, lv.side === "high")) return null;
     // and only the first side London takes counts: "if the low is swept and then it went right up, and then it touches the other
     // level, then it creates a change of character. That's no longer valid"
     for (let i = at(b5, kz.start); i < ev.i; i++) if (touches(i, lv.side !== "high")) return null;
@@ -216,14 +227,23 @@
       const mk = (end) => {
         const mid = (ext + end) / 2, entry = mid - side * buf(mid);
         const pd = usePd ? pdStop(ev, ctx, days, ext, orderAt, entry, true) : null;
-        const stop = pd ? pd.price + -side * buf(pd.price) : ext - side * buf(ext);
-        return { entry, stop, target: entry + side * RULES.rr * Math.abs(entry - stop), pd, mid, end };
+        const rule = opts.stopRule || "sweep";
+        let stop = pd ? pd.price + -side * buf(pd.price) : ext - side * buf(ext);
+        if (rule === "pd" && !pd) return null;
+        if (rule === "atr" && !pd) stop = ext - side * (buf(ext) + 0.5 * (atrAt(ctx, orderAt) || 0));
+        if (rule === "h1swing" && !pd) {
+          const h = h1At(ctx, orderAt), lab = h && [...h.labels].reverse().find((x) => (side === 1 ? !isHigh(x) && x.price < ext : isHigh(x) && x.price > ext));
+          if (!lab) return null;
+          stop = lab.price - side * buf(lab.price);
+        }
+        return { entry, stop, target: entry + side * RULES.rr * Math.abs(entry - stop), pd, mid, end, rule: pd ? "pd" : rule };
       };
       // the order stands from the change of character's close; with the PD level stop a candle that extends the leg before the
       // fill moves the fib to it (the script: "even when that prints after the change of character candle"); with the stop past
       // the sweep the fib stays on the change of character candle (SOL 4 Oct). The fill is read candle by candle, each at the
       // entry it saw, so no later candle moves an earlier fill.
       let p = mk(end), j = c + 1;
+      if (!p) return null;
       for (; j < b5.length && b5[j].time < fillBy; j++) {
         const b = b5[j];
         if (side === -1 ? b.high >= p.entry : b.low <= p.entry) break;
@@ -232,7 +252,7 @@
         if (side === -1 ? b.low <= p.target : b.high >= p.target) return null;
         if (!p.pd) continue;
         const v = side === -1 ? b.low : b.high;
-        if (side === -1 ? v < end : v > end) { end = v; p = mk(end); }
+        if (side === -1 ? v < end : v > end) { end = v; p = mk(end) || p; }
       }
       from = j;
       pos = p; setup = p.pd ? "London Asia Sweep, 5m CHoCH 0.5 / PD level stop" : "London Asia Sweep, 5m CHoCH 0.5";

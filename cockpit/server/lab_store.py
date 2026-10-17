@@ -1503,6 +1503,8 @@ def _finding(x):
             and _num(x["result"].get("R"))
             else None
         ),
+        # D136: a loser shown with the stop that would have held, in hindsight (its facts say what it was)
+        "adjusted": bool(x.get("adjusted")),
         "status": "new",
     }
 
