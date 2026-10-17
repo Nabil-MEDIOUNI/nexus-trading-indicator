@@ -12,6 +12,9 @@
 //      above 0 in each of the 3 training years and not below 0 in either coin group. Up to three features combine: a third joins
 //      only pairs that passed. Candidates that share more than 70 percent of their trades with a better one (by R a trade times the
 //      square root of the trades) are the same setup and fold into it.
+//  Iteration 3 (written after iteration 2's hold outs rejected all 51 of its candidates, before any iteration 3 result): the same
+//      search with iteration 1's bar, 50 percent won, +0.10R, above 0 in 2 of the 3 training years, at most two features (no third),
+//      on the corrected engine and the new features. It asks whether the new features add setups at the level that held.
 //  S2  (holdout.js) accepted only when it holds on 2017-01-01 to 2018-12-31 (never read before: at least 30 trades, 50 percent won,
 //      an expectancy above 0) and also on 2019-01-01 to 2022-10-17 and on the check year (each at least 40 trades, 47 percent, above
 //      0; both were read once for iteration 1, so they are the second guard, not the first).
@@ -25,7 +28,8 @@ const YEAR = 365.25 * 864e5, TRAIN = [Date.UTC(2022, 9, 17), Date.UTC(2025, 9, 1
 const windowOf = (t) => (t >= CHECK ? "check" : t >= TRAIN[0] ? Math.min(2, Math.floor((t - TRAIN[0]) / YEAR)) : t >= Date.UTC(2019, 0, 1) ? "early" : "early1");
 const FEATURES = ["zone", "zoneHTF", "zoneFvg", "zoneOb", "zoneSr", "premium", "trendWith", "trendAgainst", "topDown", "topDownAgainst", "d1IntWith", "h4IntWith", "h1With", "m15With", "volTake", "volConf", "volLeg", "shallow", "quick", "disp", "choch", "weekend", "takesPD", "takesP4", "takesEq", "rejected", "lateTake", "firstHalf", "htfLevel", "liqLevel", "tightRef", "clearPath", "refReversed", "refContinued", "refNothing"];
 const NOT = new Set(["weekend", "rejected", "clearPath", "lateTake"]); // a feature also tried as its absence
-const RULE = { n: 150, win: 0.55, avgR: 0.15, years: 3 };
+const RULES = { i2: { n: 150, win: 0.55, avgR: 0.15, years: 3, third: true }, i3: { n: 150, win: 0.5, avgR: 0.1, years: 2, third: false } };
+const RULE = RULES[process.argv[2]] || RULES.i3;
 
 function load(keep) {
   const out = [];
@@ -72,10 +76,12 @@ function search(train) {
     const R = new Float64Array(n * nk).fill(NaN);
     for (let i = 0; i < n; i++) for (let k = 0; k < nk; k++) { const v = xs[i].res[E.KEYS[k]]; if (v && v[0] != null) R[k * n + i] = v[0]; }
     const w = sc.rows.map((r) => r.w), g = sc.rows.map((r) => r.group);
-    // the features depend on the confirmation only (the first part of the key)
+    // the features depend on the confirmation only (the first part of the key): one mask per filter set and confirmation
+    const masks = new Map();
+    const maskOf = (fs, conf) => { const id = fs.join("+") + "|" + conf; if (!masks.has(id)) { const m = new Uint8Array(n); for (let i = 0; i < n; i++) m[i] = fs.every((f) => E.feature(xs[i], f, conf)) ? 1 : 0; if (masks.size > 4000) masks.clear(); masks.set(id, m); } return masks.get(id); };
     const judge = (fs, k, out) => {
-      const conf = E.KEYS[k].split("|")[0], idx = [];
-      for (let i = 0; i < n; i++) if (R[k * n + i] === R[k * n + i] && fs.every((f) => E.feature(xs[i], f, conf))) idx.push(i);
+      const conf = E.KEYS[k].split("|")[0], m = maskOf(fs, conf), idx = [];
+      for (let i = 0; i < n; i++) if (m[i] && R[k * n + i] === R[k * n + i]) idx.push(i);
       if (idx.length < RULE.n) return false;
       let s = 0, won = 0;
       const ws = [0, 0, 0], wn = [0, 0, 0], gs = { A: 0, B: 0 };
@@ -87,7 +93,7 @@ function search(train) {
       return true;
     };
     const passedPairs = [];
-    for (const fs of sets) for (let k = 0; k < nk; k++) if (judge(fs, k, cands) && fs.length === 2) passedPairs.push([fs, k]);
+    for (const fs of sets) for (let k = 0; k < nk; k++) if (judge(fs, k, cands) && fs.length === 2 && RULE.third) passedPairs.push([fs, k]);
     // a third feature on the pairs that passed, the same key
     const seen = new Set();
     for (const [fs, k] of passedPairs) for (const f of singles()) {

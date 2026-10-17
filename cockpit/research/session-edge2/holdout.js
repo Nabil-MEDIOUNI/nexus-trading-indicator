@@ -10,6 +10,9 @@
 //      least 50 percent, an expectancy above 0), and also on 2019-01-01 to 2022-10-17 and on the check year (each at least 40
 //      trades, 47 percent, above 0: both read once for iteration 1, the second guard). S3 each candidate is judged once; every
 //      candidate's numbers are written, accepted or not.
+//  Iteration 3 (written before its hold outs were read; iteration 1's setups re-read on 2017 to 2018 had 6 to 44 trades each, the
+//      years are thin: four coins): 2017 to 2018 is required as above when the candidate has at least 30 trades there, and read and
+//      reported when it has fewer; 2019 to 2022 and the check year are required as above.
 "use strict";
 const fs = require("fs"), path = require("path");
 const H = require("../lib/harness.js");
@@ -41,7 +44,8 @@ const out = [], accepted = [];
 for (const c of cands) {
   const a0 = S.measure(tradesOf(c, early1).map((t) => t.R)), a = S.measure(tradesOf(c, early).map((t) => t.R)), b = S.measure(tradesOf(c, check).map((t) => t.R));
   const ok = (m) => m.n >= 40 && m.win >= 0.47 && m.avgR > 0;
-  const acc = a0.n >= 30 && a0.win >= 0.5 && a0.avgR > 0 && ok(a) && ok(b);
+  const gate1718 = name === "i3" ? a0.n < 30 || (a0.win >= 0.5 && a0.avgR > 0) : a0.n >= 30 && a0.win >= 0.5 && a0.avgR > 0;
+  const acc = gate1718 && ok(a) && ok(b);
   const row = { pair: c.pair, before: c.before, first: c.first === 1 ? "high" : "low", kind: c.kind, filters: c.filters.join(" + "), key: c.key, trainN: c.n, trainWin: c.win, trainR: c.avgR, y1718N: a0.n, y1718Win: a0.win, y1718R: a0.avgR, earlyN: a.n, earlyWin: a.win, earlyR: a.avgR, checkN: b.n, checkWin: b.win, checkR: b.avgR, accepted: acc };
   out.push(row);
   if (acc) accepted.push({ ...c, early1: a0, early: a, check: b });

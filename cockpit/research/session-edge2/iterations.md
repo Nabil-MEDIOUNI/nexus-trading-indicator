@@ -60,3 +60,47 @@ read only), and a sample of them opened in the Review with the chart at the orde
 - **Not a bug:** the 1m and 5m candles agree with each other (the 5m is built from the 1m).
 
 Because of the two bugs, iteration 1's eight setups are re-read in iteration 2 with the corrected engine before anything else.
+
+## Iteration 1's setups re-read on the corrected engine (2026-10-17, `v2/i1-reread.json`)
+
+The 5m setups are unchanged. The 15m ones lose trades now that their change of character and extreme are read on the 15m (New
+York AM London high break, shallow take: 180 training trades to 133; in a zone: 164 to 123), with the same win rates. On 2017 to
+2018, never read before, the eight have 6 to 44 trades each (four coins traded then): five at 50 percent or more, three under.
+
+## Iteration 2 (2026-10-17): more than half won does not hold
+
+- **Asked:** at least 55 percent won and +0.15R on the training years, positive in each of the three years and in both coin
+  groups, up to three conditions, on the corrected engine with 35 features (the top down read with the Weekly, a clear path to
+  the target, the Liquidity Swings level at the take, the previous session's behaviour, the take candle closing back, the take
+  after the first 30 minutes, the first half of the window, a tight reference range, and iteration 1's).
+- **Found on the training years:** 286 rules passed, 51 distinct setups, 55 to 62 percent won, +0.38 to +0.58R a trade.
+- **The hold outs, read once:** none accepted. Their win rate averages 57 percent in training and 45 percent on 2017 to 2018, 41
+  percent on 2019 to 2022, 43 percent on the check year. Two of 51 hold on 2019 to 2022 and the check year at 48 to 58 percent;
+  neither clears 2017 to 2018 (18 trades, and 41 percent on 63).
+- **What it means:** with three conditions and a 55 percent bar, the search picks the combinations that were lucky in those three
+  years. The trader's 60 to 70 percent is not in this data at 1.5R, on these windows and features. The setups of iteration 1
+  (two conditions, 50 percent) held because they asked less. Iteration 3 goes back to that bar with the new features.
+
+## Iteration 3 (2026-10-17): iteration 1's bar, the corrected engine, the new features
+
+- **Asked:** at least 50 percent won and +0.10R on the training years, positive in 2 of the 3 years and not below 0 in either coin
+  group, at most two conditions, the 35 features. Hold outs: 2019 to 2022 and the check year as before (read for the third time
+  now, so they guard less than they did), and 2017 to 2018 required where a candidate has at least 30 trades there, read and
+  reported where it has fewer (four coins traded then).
+- **Found on the training years:** 2,649 rules passed, 852 distinct setups.
+- **The hold outs:** 9 accepted. Three are iteration 1's setups found again (New York AM London high reversal with a 5m FVG off
+  the sweep on weekdays, the same with the sweep in an S/R zone, the midday reversal on weekends). Six are new: New York AM London
+  high break after a late take on weekdays (15m, 53 percent, +0.33R, the strongest: 52 percent on 2017 to 2018, 57 on 2019 to
+  2022, 50 on the check year), London Asia low break in a zone with the 4H internal (15m), after London the London low break on
+  weekends with a clear path to the target, after London the Asia low break in a 1H or 4H zone with a 5m FVG, New York PM the
+  New York AM low break on a high volume take after a London reversal, New York AM London high break in a 1H or 4H zone after a
+  quiet London. The last two read 30 and 23 percent on 2017 to 2018 (20 and 22 trades, under the 30 the gate asks): accepted by
+  the rule, weak by the read.
+- **Together, 2017 to 2026, one trade per coin at a time:** 3,819 trades, 50.1 percent won, +0.23R a trade, +883R, every year
+  in profit (2017 +3R on 81 trades, 2018 +25R, 2019 +45R, 2020 +56R, 2021 +65R, 2022 +147R, 2023 +135R, 2024 +137R, 2025 +157R,
+  2026 so far +114R), the deepest fall 24R, the longest losing run 10.
+- **What the new features did:** a clear path to the target, the 1H or 4H zone, the 4H internal, the late take and the previous
+  session's behaviour each carry one of the new setups. The top down read with the Weekly, the Liquidity Swings level, the
+  take candle closing back, the tight range and the volume of the confirmation carry none.
+- **The level of the win rate is the finding:** on every hold out the setups that survive win about half their trades at 1.5R.
+  Each time the bar was raised (iteration 2) the survivors vanished.

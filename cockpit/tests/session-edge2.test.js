@@ -107,6 +107,8 @@ test("a trade's features are read at its own confirmation: the 15m entry's CHoCH
         assert.ok(st && st.event && st.dir === got.side && fr.bars[k].time + fr.ms === T, `${key}: a structure break the trade's way closed at the order`);
         n++;
         if (E.feature(x, "choch", key) !== !!st.isChoch) wrong++;
+        // the position rebuilt for Found carries the same features as the labelled row (the previous session's behaviour too)
+        assert.deepStrictEqual(got.f, x.f, `${p.key} ${kind} ${key}: the rebuilt position's features`);
       }
     }
   }

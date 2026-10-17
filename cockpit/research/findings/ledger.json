@@ -1454,5 +1454,81 @@
       ]
     },
     "ranAt": "2026-10-17T15:03:45.950Z"
+  },
+  {
+    "study": "session-edge2-search-i2",
+    "script": "cockpit/research/session-edge2/search.js",
+    "rulesHash": "cecb620b6b202c1534a6d25477da38e13c5107e6dc41509486eb6efde7fdef8c",
+    "registeredAt": "2026-10-17T17:02:24.381Z",
+    "source": "kraken",
+    "period": "2022-10-17..2025-10-17",
+    "iteration": "i2",
+    "results": {
+      "iteration": "i2",
+      "rows": 158343,
+      "tested": "every scenario x 777 filter sets (and a third feature on the pairs that passed) x 36 trade keys",
+      "passedS1": 286,
+      "distinct": 51,
+      "rulesHash": "cecb620b6b202c1534a6d25477da38e13c5107e6dc41509486eb6efde7fdef8c"
+    },
+    "ranAt": "2026-10-17T17:06:11.670Z"
+  },
+  {
+    "study": "session-edge2-holdout-i2",
+    "script": "cockpit/research/session-edge2/holdout.js",
+    "rulesHash": "2601ac43cbf05fad2738e54a78f9a0679c0448cbb3f54946b8c49d11cd2dd576",
+    "registeredAt": "2026-10-17T17:06:27.306Z",
+    "iteration": "i2",
+    "holdouts": "2017-01-01..2018-12-31, 2019-01-01..2022-10-17, 2025-10-17..2026-10-17",
+    "results": {
+      "iteration": "i2",
+      "candidates": 51,
+      "accepted": 0,
+      "list": []
+    },
+    "ranAt": "2026-10-17T17:06:38.745Z"
+  },
+  {
+    "study": "session-edge2-search-i3",
+    "script": "cockpit/research/session-edge2/search.js",
+    "rulesHash": "8073bcce44e4f0c4728f49feba04f785f1dec10a2213dfa7c759e8ba77cc796e",
+    "registeredAt": "2026-10-17T17:08:00.074Z",
+    "source": "kraken",
+    "period": "2022-10-17..2025-10-17",
+    "iteration": "i3",
+    "results": {
+      "iteration": "i3",
+      "rows": 158343,
+      "tested": "every scenario x 777 filter sets (and a third feature on the pairs that passed) x 36 trade keys",
+      "passedS1": 2649,
+      "distinct": 852,
+      "rulesHash": "8073bcce44e4f0c4728f49feba04f785f1dec10a2213dfa7c759e8ba77cc796e"
+    },
+    "ranAt": "2026-10-17T17:12:16.519Z"
+  },
+  {
+    "study": "session-edge2-holdout-i3",
+    "script": "cockpit/research/session-edge2/holdout.js",
+    "rulesHash": "e6ae088ad74baa908779cde19f31ef3ce73ab3810c87e749982e3b52b4809859",
+    "registeredAt": "2026-10-17T17:12:25.813Z",
+    "iteration": "i3",
+    "holdouts": "2017-01-01..2018-12-31, 2019-01-01..2022-10-17, 2025-10-17..2026-10-17",
+    "results": {
+      "iteration": "i3",
+      "candidates": 852,
+      "accepted": 9,
+      "list": [
+        "NYAM|London any high rev [disp + !weekend] c5|close|sweep|R1.5: train 51% 0.26R on 280, 2017-2018 60% 0.46R on 30, 2019-2022 47% 0.17R on 240, check 47% 0.17R on 148",
+        "Out2|NYAM neither high rev [disp + weekend] c5|close|zone|R1.5: train 53% 0.29R on 215, 2017-2018 47% 0.17R on 15, 2019-2022 55% 0.33R on 143, check 51% 0.25R on 70",
+        "NYAM|London high high cont [lateTake + !weekend] c15|close|sweep|R1.5: train 51% 0.28R on 216, 2017-2018 52% 0.30R on 27, 2019-2022 57% 0.41R on 205, check 50% 0.25R on 88",
+        "Out1|London neither low cont [weekend + clearPath] c5|close|sweep|R1.5: train 50% 0.26R on 189, 2017-2018 44% 0.10R on 25, 2019-2022 49% 0.21R on 167, check 54% 0.34R on 71",
+        "London|Asia low low cont [zone + h4IntWith] c15|close|swing|R1.5: train 50% 0.24R on 218, 2017-2018 57% 0.37R on 28, 2019-2022 47% 0.17R on 150, check 54% 0.24R on 84",
+        "NYPM|NYAM any low cont [volTake + refReversed] c5|close|swing|R1.5: train 51% 0.25R on 175, 2017-2018 30% -0.21R on 20, 2019-2022 48% 0.13R on 89, check 54% 0.24R on 59",
+        "NYAM|London any high cont [zoneHTF + refNothing] c5|close|zone|R1.5: train 51% 0.25R on 169, 2017-2018 23% -0.45R on 22, 2019-2022 48% 0.19R on 92, check 49% 0.21R on 83",
+        "NYAM|London high high rev [zoneSr + !weekend] c5|close|swing|R1.5: train 50% 0.22R on 190, 2017-2018 50% 0.22R on 28, 2019-2022 48% 0.17R on 122, check 51% 0.23R on 65",
+        "Out1|Asia any low cont [zoneHTF + disp] c5|close|swing|R1.5: train 51% 0.21R on 175, 2017-2018 47% 0.18R on 19, 2019-2022 48% 0.16R on 124, check 51% 0.26R on 72"
+      ]
+    },
+    "ranAt": "2026-10-17T17:13:12.400Z"
   }
 ]

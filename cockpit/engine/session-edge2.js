@@ -262,15 +262,20 @@
   }
 
   const REF_PAIR = { London: "London|Asia", NYAM: "NYAM|London", NYPM: "NYPM|NYAM" };
-  function label(ctx, d, pair) {
+  // the row of a window and its reference, with what the reference session did against its own reference (London on Asia when
+  // New York AM reads London), closed before this window opens; one reading for the study (label) and for Found (position)
+  function rowOf(ctx, d, pair) {
     const row = E.label(ctx, d, pair, null, { trades: false });
     if (!row) return null;
     delete row.trades;
-    // what the reference session did against its own reference (London on Asia when New York AM reads London): closed before this
-    // window opens
     const rp = REF_PAIR[pair.ref] && E.PAIRS.find((q) => q.key === REF_PAIR[pair.ref]);
     const rr = rp ? E.label(ctx, d, rp, null, { trades: false }) : null;
     row.refDuring = rr ? rr.during : null;
+    return row;
+  }
+  function label(ctx, d, pair) {
+    const row = rowOf(ctx, d, pair);
+    if (!row) return null;
     if (!row.sw) return row;
     const kz = d[pair.kz];
     row.k = {};
@@ -282,7 +287,7 @@
   // the position of a trade again, for the Found list (the rows keep only R and the minutes): [R, fill, exit minutes, entry, stop,
   // target, order time, exit kind, filled at, exit at], with the row and the features
   function position(ctx, d, pair, kind, key) {
-    const row = E.label(ctx, d, pair, null, { trades: false });
+    const row = rowOf(ctx, d, pair);
     if (!row || !row.sw) return null;
     const x = kindOf(ctx, row, kind, d[pair.kz], true);
     return x && x.res[key] ? { row, f: x.f, side: x.side, res: x.res[key] } : null;
