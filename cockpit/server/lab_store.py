@@ -1411,7 +1411,15 @@ if (
 # waiting for Go like any other, D87). No outcome is kept: the trader judges a setup before knowing how it went.
 FINDING_STATES = ("new", "taken", "not mine")
 # the killzones and (D139) the windows outside them: after London, between New York AM and PM, after New York PM
-KILLZONES = ("London", "NYAM", "NYPM", "Out1", "Out2", "Out3")
+KILLZONES = (
+    "London",
+    "NYAM",
+    "NYPM",
+    "Out1",
+    "Out2",
+    "Out3",
+    "Asia",
+)  # Asia: the autopsy program's setups trade every window (D145)
 
 
 def _findings_path(lab_dir):
@@ -1484,13 +1492,32 @@ def _finding(x):
         "tf": x["tf"],
         "side": x["side"],
         "kz": x["kz"],
-        "setup": _text(x.get("setup") or "", 120),
+        "setup": _text(
+            x.get("setup") or "", 200
+        ),  # D145: a setup's name carries its conditions
         "orderAt": x["orderAt"],
         "touchAt": x.get("touchAt") if _num(x.get("touchAt")) else None,
         "entry": pos["entry"],
         "stop": pos["stop"],
         "target": pos["target"],
         "live": live,
+        # D147: another trade of this coin is open when this one fires; the trader decides, the system hides nothing
+        "busy": (
+            {
+                "setup": _text(x["busy"].get("setup") or "", 200),
+                "since": x["busy"].get("since")
+                if _num(x["busy"].get("since"))
+                else None,
+                "higherWin": x["busy"].get("higherWin")
+                if x["busy"].get("higherWin") in (True, False)
+                else None,
+                "longerBacktest": x["busy"].get("longerBacktest")
+                if x["busy"].get("longerBacktest") in (True, False)
+                else None,
+            }
+            if isinstance(x.get("busy"), dict)
+            else None
+        ),
         "facts": facts,
         "study": _text(x.get("study") or "", 400),
         # the second look (tools/vet_findings.py): the system's checklist at the order, and Claude's view of it as the trader
@@ -1545,6 +1572,7 @@ def _finding(x):
 FINDING_SOURCES = (
     "finder",
     "edge",
+    "autopsy",  # the autopsy program's setups (D145)
     "live",
 )  # D143: "live" is the detector's, forming, entry, active or closed
 

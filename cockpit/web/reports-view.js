@@ -95,7 +95,7 @@
     const trades = all.filter((t) => t.source === source);
     const s = NexusReports.summary(trades), ev = NexusReports.evaluation(trades), eq = NexusReports.equity(trades);
     const seg = `<div class="seg rp-src" role="group" aria-label="Which trades">${[["review", "Reviewed trades"], ["journal", "Journal"]].map(([k, t]) => `<button type="button" data-src="${k}" aria-pressed="${k === source}">${t}</button>`).join("")}</div>`;
-    const head = `<div class="rp-head"><h2>Analytics</h2>${seg}<p class="rp-n${s.enough ? "" : " few"}" id="rpN">${loaded ? sampleNote(s.n) : "Reading your trades"}</p></div>`;
+    const head = `<div class="rp-head"><h2>Statistics</h2>${seg}<p class="rp-n${s.enough ? "" : " few"}" id="rpN">${loaded ? sampleNote(s.n) : "Reading your trades"}</p></div>`;
     if (!loaded) { body.innerHTML = head; return; }
     if (!s.n) {
       body.innerHTML = head + `<div class="rp-empty"><p>No ${source === "review" ? "reviewed" : "journal"} trade with a result yet.</p><p class="k">${source === "review" ? "A reviewed trade gets its result when you lock its position in the Review." : "A journal trade gets its result when it closes at its stop or target."}</p></div>` + nextHtml();

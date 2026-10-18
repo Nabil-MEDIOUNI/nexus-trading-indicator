@@ -105,7 +105,7 @@ const LabView = (function () {
   let found = null, curFound = null, whyOpen = false;
   const isFound = () => filter.source === "found";
   // D139: the windows outside the killzones too (after London, between New York AM and PM, after New York PM)
-  const KZ_NAMES = { London: "London", NYAM: "New York AM", NYPM: "New York PM", Out1: "After London", Out2: "Between New York AM and PM", Out3: "After New York PM" };
+  const KZ_NAMES = { London: "London", NYAM: "New York AM", NYPM: "New York PM", Out1: "After London", Out2: "Between New York AM and PM", Out3: "After New York PM", Asia: "Asia" };
   const foundById = (id) => (found || []).find((f) => f.id === id) || null;
   document.addEventListener("nexus-live", (e) => {
     if (!found) return;
@@ -189,7 +189,7 @@ const LabView = (function () {
     $("labItems").innerHTML = list.slice(0, foundShown).map((f) => `<li><button type="button" data-found-id="${esc(f.id)}" aria-current="${f.id === curFound}">` +
       `<span class="row1"><strong>${esc(f.coin)}</strong><span class="side ${f.side === 1 ? "buy" : "sell"}">${f.side === 1 ? "Buy" : "Sell"}</span><span class="tf">${esc(f.tf)}</span><span class="lab-src">${esc(KZ_NAMES[f.kz] || f.kz)}</span>${f.result ? `<span class="res ${f.result.R > 0 ? "win" : "loss"}">${rText(f.result.R)}</span>` : ""}</span>` +
       `<span class="row2"><span class="nm">${esc(f.setup)}</span></span>` +
-      `<span class="row3"><span>${esc(berlin.format(new Date(f.orderAt)))}</span>${f.adjusted ? '<span class="lab-state" data-tip="A loser as found: shown with the stop that would have held, in hindsight">Adjusted stop</span>' : ""}${livePill(f)}${FOUND_STATE[f.status] || ""}</span></button></li>`).join("") +
+      `<span class="row3"><span>${esc(berlin.format(new Date(f.orderAt)))}</span>${f.adjusted ? '<span class="lab-state" data-tip="A loser as found: shown with the stop that would have held, in hindsight">Adjusted stop</span>' : ""}${livePill(f)}${f.busy ? `<span class="lab-state" data-live="busy" data-tip="Another trade of this coin is open: ${esc(f.busy.setup)}. Your call.">Busy coin</span>` : ""}${FOUND_STATE[f.status] || ""}</span></button></li>`).join("") +
       (more > 0 ? `<li class="lab-more-row"><button type="button" class="btn sm" id="labFoundMore">Show ${Math.min(more, FOUND_PAGE)} more of ${more}</button></li>` : "") ||
       `<li class="lab-empty">${found.length ? "Nothing found matches these filters." : "Nothing found yet. The finder runs from cockpit/tools/find-setups.js."}</li>`;
   }
@@ -838,7 +838,7 @@ const LabView = (function () {
     const avg = done.length ? done.reduce((a, x) => a + x.R, 0) / done.length : null;
     const yours = mine.length ? `Your other trades of this setup: ${mine.length}${done.length ? `, ${won} of ${done.length} won, ${rText(avg)} a trade` : ""}.` : "No other trade of yours carries this name yet.";
     const inFound = f ? ` In Found: ${f.n} trades, ${Math.round((f.won / f.n) * 100)} percent won, ${rText(f.avgR)} a trade${f.name !== d.name ? ` (${esc(f.name)})` : ""}.` : " Not in Found under this name.";
-    $("labSimilar").innerHTML = `<section class="lab-sec lab-similar" aria-label="Similar trades"><h4 class="lab-sec-h">Similar trades</h4><p class="k">${esc(yours)}${inFound}</p>${mine.length ? `<ul class="lab-sim">${mine.slice(0, 8).map((x) => `<li><a class="lab-link" href="/review/${encodeURIComponent(x.id)}">${esc(x.coin)} ${x.side === 1 ? "buy" : "sell"}, ${esc(berlin.format(new Date(x.entryTime)))}</a>${Number.isFinite(x.R) ? ` <span class="res ${x.R > 0 ? "win" : "loss"}">${rText(x.R)}</span>` : ""}${x.grade ? ` <span class="k">${esc(x.grade)}</span>` : ""}</li>`).join("")}</ul>` : ""}<p class="k"><a class="lab-link" href="/review?setup=${encodeURIComponent(d.name)}">Every trade of this setup in Found</a>, <a class="lab-link" href="/playbook">the Playbook</a></p></section>`;
+    $("labSimilar").innerHTML = `<section class="lab-sec lab-similar" aria-label="Similar trades"><h4 class="lab-sec-h">Similar trades</h4><p class="k">${esc(yours)}${inFound}</p>${mine.length ? `<ul class="lab-sim">${mine.slice(0, 8).map((x) => `<li><a class="lab-link" href="/review/${encodeURIComponent(x.id)}">${esc(x.coin)} ${x.side === 1 ? "buy" : "sell"}, ${esc(berlin.format(new Date(x.entryTime)))}</a>${Number.isFinite(x.R) ? ` <span class="res ${x.R > 0 ? "win" : "loss"}">${rText(x.R)}</span>` : ""}${x.grade ? ` <span class="k">${esc(x.grade)}</span>` : ""}</li>`).join("")}</ul>` : ""}<p class="k"><a class="lab-link" href="/setups/found?setup=${encodeURIComponent(d.name)}">Every trade of this setup in Found</a>, <a class="lab-link" href="/setups">the Playbook</a></p></section>`;
   }
   function paintDetail() {
     const el = $("labDetail"), t = current();
@@ -1239,15 +1239,21 @@ const LabView = (function () {
 
   // ---- events
   $("labItems").addEventListener("click", (e) => { if (e.target.closest("#labFoundMore")) { foundShown += FOUND_PAGE; paintList(); return; } const f = e.target.closest("button[data-found-id]"); if (f) { selectFound(f.dataset.foundId); return; } const b = e.target.closest("button[data-trade]"); if (b) select(b.dataset.trade); });
-  $("labTab").addEventListener("click", (e) => {
-    const b = e.target.closest("button[data-source], button[data-state], button[data-found]"); if (!b) return;
+  // the list shown: your trades, Found or what is forming now (the buttons of the page, and the views of the top bar since D146)
+  function applyFilter(changes) {
     const was = isFound();
-    if (b.dataset.source !== undefined) filter.source = b.dataset.source; else if (b.dataset.found !== undefined) filter.found = b.dataset.found; else filter.state = b.dataset.state;
+    Object.assign(filter, changes);
     if (isFound() && !was) { if (!found) loadFound(); paintDetail(); const f = curFound && foundById(curFound); if (f && active) ChartView.openTrade(foundChart(f), foundHandlers); else if (active) ChartView.closeTrade(); }
     if (!isFound() && was) { paintDetail(); const t = current(); if (t && active) ChartView.openTrade(chartTrade(t), handlers); else if (active) ChartView.closeTrade(); }
     foundShown = FOUND_PAGE;
     paintList();
+  }
+  $("labTab").addEventListener("click", (e) => {
+    const b = e.target.closest("button[data-source], button[data-state], button[data-found]"); if (!b) return;
+    applyFilter(b.dataset.source !== undefined ? { source: b.dataset.source } : b.dataset.found !== undefined ? { found: b.dataset.found } : { state: b.dataset.state });
   });
+  const source = () => ({ source: filter.source, found: filter.found });
+  function setSource(changes) { if (changes.source !== filter.source || (changes.found && changes.found !== filter.found)) applyFilter(changes); }
   // the Found list's buttons (D134)
   $("labDetail").addEventListener("click", (e) => {
     if (!isFound()) return;
@@ -1658,7 +1664,7 @@ const LabView = (function () {
     document.documentElement.classList.remove("lab-on");
     ChartView.unmount(); ChartView.closeTrade(); // the chart is back in its place first: its cover is sized for it
   }
-  function path() { return cur ? "/review/" + encodeURIComponent(cur) : draft || picking ? "/review/new" : "/review"; }
+  function path() { return cur && !isFound() ? "/review/" + encodeURIComponent(cur) : draft || picking ? "/review/new" : "/review"; } // a review's own address while your trades are the list; Found and Live now keep their view's address (D146)
   function route(pathname) {
     if (trades === null) { pendingRoute = pathname; return; }
     const rest = decodeURIComponent(pathname.replace(/^\/review\/?/, ""));
@@ -1667,5 +1673,5 @@ const LabView = (function () {
     if (!rest && !cur && !draft && !picking) { const first = filtered(false)[0]; if (first) select(first.id, "replace"); }
   }
   paintFilters();
-  return { show, hide, path, route };
+  return { show, hide, path, route, source, setSource };
 })();

@@ -35,7 +35,7 @@
       <p class="big">${ev ? Rs(ev.todayR) || "0R" : "0R"}</p><p class="k">${ev ? (stop ? "The day stop is reached: the rules say no new trade today." : `${Math.round(ev.todayLeft * 100) / 100}R left before the 1R day stop.`) : "No trade with a result today."}</p>
       <p class="k">${open.length ? `${open.length} trade${open.length === 1 ? "" : "s"} open: ${open.map((e) => `${esc(e.coin || e.symbol || "")} ${/long|buy|^1$/i.test(String(e.dir == null ? e.side : e.dir)) ? "buy" : "sell"}`).join(", ")}. One trade per coin at a time.` : "No trade open."}</p>
       ${ev ? `<p class="k">The evaluation: ${Rs(ev.totalR)} of +${ev.pass}R, ${Rs(ev.aboveFloor).replace("+", "")} above the floor.</p>` : ""}
-      <p class="lab-btns"><a class="btn sm" href="/journal">Journal</a><a class="btn sm" href="/analytics">Analytics</a></p></article>`;
+      <p class="lab-btns"><a class="btn sm" href="/journal">Journal</a><a class="btn sm" href="/journal/stats">Statistics</a></p></article>`;
   }
   // the setups the detector sees now (alerts.js polls them, the Review's Live list shows them)
   async function liveCard() {
@@ -43,7 +43,7 @@
     try { list = ((await api("/api/lab/findings?live=1")).findings || []).filter((f) => f.live && f.live.state !== "closed" && (!window.NexusAlerts || NexusAlerts.watched(f))); } catch (e) { /* an older server */ }
     const word = { forming: "Forming", entry: "Entry", active: "Running" };
     const rows = list.sort((a, b) => (b.live.since || 0) - (a.live.since || 0)).slice(0, 12).map((f) => `<li><span class="pill sm ${f.live.state === "active" ? "run" : f.live.state === "entry" ? "win" : ""}">${word[f.live.state] || esc(f.live.state)}</span> <strong>${esc(f.coin)}</strong> ${f.side === 1 ? "buy" : "sell"}, ${esc(String(f.setup || "").replace(/ \(forming\)$/, ""))}, since ${clock(f.live.since)}</li>`).join("");
-    return `<article class="plan-card" aria-label="Setups now"><h3>Setups now</h3>${rows ? `<ul class="set-list plan-live">${rows}</ul>` : '<p class="k">None forming or running. The detector looks every five minutes, on the close of each 5m candle.</p>'}<p class="lab-btns"><a class="btn sm" href="/review">Found, Live</a><a class="btn sm" href="/playbook">Playbook</a></p></article>`;
+    return `<article class="plan-card" aria-label="Setups now"><h3>Setups now</h3>${rows ? `<ul class="set-list plan-live">${rows}</ul>` : '<p class="k">None forming or running. The detector looks every five minutes, on the close of each 5m candle.</p>'}<p class="lab-btns"><a class="btn sm" href="/setups/live">Found, Live</a><a class="btn sm" href="/setups">Playbook</a></p></article>`;
   }
   // one coin, one timeframe: the swing bias, the internal structure and the EMA as the Nexus table reads them (chart-view.js liveRow)
   async function row(coin, tf) {
@@ -62,7 +62,7 @@
     const trs = list.map((coin) => {
       const r = market[coin] || {}, d = r["1d"] || {}, h4 = r["4h"] || {}, h1 = r["1h"] || {};
       const agree = d.swing && h4.swing ? (d.swing === h4.swing ? `<span class="pill sm ${d.swing === 1 ? "win" : "loss"}">Both ${word(d.swing).toLowerCase()}</span>` : '<span class="pill sm warn">Disagree</span>') : r.done ? '<span class="none">no read</span>' : '<span class="k">reading…</span>';
-      return `<tr data-coin="${esc(coin)}"><th scope="row"><a class="lab-link" href="/chart#coin=${esc(coin)}">${esc(coin)}</a></th>${cell(d.swing)}${cell(h4.swing)}${cell(h1.swing)}${cell(h1.ema)}<td>${agree}</td><td class="num">${said(h1.price)}</td><td class="num">${d.high ? `${said(d.high)} / ${said(d.low)}` : ""}</td><td class="num">${h4.high ? `${said(h4.high)} / ${said(h4.low)}` : ""}</td></tr>`;
+      return `<tr data-coin="${esc(coin)}"><th scope="row"><a class="lab-link" href="/trade#coin=${esc(coin)}">${esc(coin)}</a></th>${cell(d.swing)}${cell(h4.swing)}${cell(h1.swing)}${cell(h1.ema)}<td>${agree}</td><td class="num">${said(h1.price)}</td><td class="num">${d.high ? `${said(d.high)} / ${said(d.low)}` : ""}</td><td class="num">${h4.high ? `${said(h4.high)} / ${said(h4.low)}` : ""}</td></tr>`;
     }).join("");
     return `<table class="set-table plan-table"><thead><tr><th scope="col">Coin</th><th scope="col">Daily swing</th><th scope="col">4H swing</th><th scope="col">1H swing</th><th scope="col">1H EMA</th><th scope="col">Step 1</th><th scope="col">Price</th><th scope="col">Previous day H / L</th><th scope="col">Previous 4H H / L</th></tr></thead><tbody>${trs}</tbody></table>`;
   }

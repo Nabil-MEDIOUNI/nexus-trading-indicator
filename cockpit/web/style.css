@@ -164,6 +164,10 @@ input:focus-visible, select:focus-visible, textarea:focus-visible { outline: 2px
 .tabs button[aria-selected="true"] { color: var(--ink); border-bottom-color: var(--accent); font-weight: 600; }
 .tabs .count { font-family: var(--mono); font-size: var(--text-xs); font-weight: 500; color: var(--ink2); background: var(--hover); border-radius: 10px; padding: 1px 7px; }
 .tabs .count:empty { display: none; }
+/* the views of a section (D146): a second row of the top bar, the Journal's tabs reused */
+.topbar-in nav.subnav { flex: 0 0 100%; order: 10; } /* its own line, after the right block (the wide screen rule gives every nav flex: 0 0 auto) */
+.subnav .tabs { border-top: 1px solid var(--line); min-height: 36px; box-sizing: border-box; } /* the same height with or without views: nothing moves on a change of tab (D56) */
+.topbar-in.topbar-in { flex-wrap: wrap; row-gap: 0; } /* the row of views is a second line on every width, flush under the first (the wide screen rule below says nowrap and a gap of 20) */
 .toolbar { display: flex; flex-direction: column; align-items: stretch; gap: 12px; padding: 16px 0 12px; }
 .toolbar:has(#viewTotals:empty):has(#viewTools:empty) { display: none; }
 /* Enter now and Open have no filters: the totals and the buttons share one row */
@@ -1361,7 +1365,7 @@ html.lab-on .foot { display: none; }
 .lab-more summary::-webkit-details-marker { display: none; }
 .lab-more summary::before { content: "+ "; color: var(--ink3); }
 .lab-more[open] summary::before { content: "- "; }
-.lab-on-count:not(:empty) { display: inline-grid; place-items: center; min-width: 16px; height: 16px; padding: 0 4px; border-radius: 8px; background: var(--accent); color: #fff; font-size: 10px; font-weight: 700; }
+.lab-on-count:not(:empty) { display: inline-grid; place-items: center; min-width: 16px; height: 16px; padding: 0 4px; border-radius: 8px; background: var(--accent); color: #fff; font-size: 11px; font-weight: 700; }
 .lab-filters { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 6px; margin-top: 8px; }
 .lab-filters select { width: 100%; min-width: 0; box-sizing: border-box; font: inherit; font-size: var(--text-xs); padding: 5px 6px; border: 1px solid var(--line); border-radius: 6px; background: var(--surface); color: var(--ink); text-overflow: ellipsis; }
 .lab-count { margin: 0; min-height: 1.5em; color: var(--ink3); font-size: var(--text-xs); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; } /* its room kept before the trades arrive: nothing shifts */

@@ -1,0 +1,8 @@
+# the searches' raw output and the setup builders' full trade lists are rebuilt from the bases (outside OneDrive) and the rules;
+# the repo keeps the rules, the ranked list, the accepted setups and their definitions
+03_judge/rules_*.json
+03_judge/test_*.json
+03_judge/dbg_*.json
+03_judge/*.log
+04_setups/setups-*.json
+04_setups/found.json

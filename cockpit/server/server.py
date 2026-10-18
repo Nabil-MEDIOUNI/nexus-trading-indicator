@@ -2362,18 +2362,26 @@ class AppHandler(BaseHTTPRequestHandler):
         elif parsed.path.startswith("/api/"):
             self._json(404, {"error": "not found", "code": "not_found"})
         elif parsed.path in (
-            "/plan",
-            "/chart",
+            # the five tabs and their views (D146)
+            "/trade",
+            "/trade/plan",
+            "/setups",
+            "/setups/found",
+            "/setups/live",
             "/journal",
-            "/playbook",
-            "/analytics",
+            "/journal/reviews",
+            "/journal/stats",
             "/research",
             "/settings",
+            # the addresses of before, which the app forwards (D91, D93)
+            "/plan",
+            "/chart",
+            "/playbook",
+            "/analytics",
             "/today",
-            "/setups",
             "/reports",
         ) or parsed.path.startswith("/settings/"):
-            # the dashboard's pages (D91, D93: the names of D91 too, which the app writes as the new ones): the app
+            # the dashboard's pages (D91, D93, D146: the names of before too, which the app writes as the new ones): the app
             self.serve_static("/index.html")
         elif parsed.path == "/review" or parsed.path.startswith("/review/"):
             # Review's own addresses (/review, /review/<trade id>, /review/new): the app, which routes by its path (D45, D59)

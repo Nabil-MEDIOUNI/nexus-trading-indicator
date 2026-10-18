@@ -18,8 +18,12 @@
     var h = new URLSearchParams(location.hash.slice(1)), d = document.documentElement, path = location.pathname;
     d.classList.add("booting"); setTimeout(function () { d.classList.remove("booting"); }, 2500);
     var tb = h.get("tab");
-    var pages = { "/plan": "today", "/today": "today", "/chart": "chart", "/journal": "journal", "/playbook": "setups", "/setups": "setups", "/analytics": "reports", "/reports": "reports", "/research": "research", "/settings": "settings" };
+    /* the five tabs (D146) and the addresses of before, which forward */
+    var pages = { "/trade": "chart", "/trade/plan": "today", "/setups": "setups", "/setups/found": "lab", "/setups/live": "lab", "/journal": "journal", "/journal/reviews": "lab", "/journal/stats": "reports", "/research": "research", "/settings": "settings",
+      "/plan": "today", "/today": "today", "/chart": "chart", "/playbook": "setups", "/analytics": "reports", "/reports": "reports" };
     d.dataset.tab = path === "/review" || path.indexOf("/review/") === 0 ? "lab" : pages[path] || (path.indexOf("/settings/") === 0 ? "settings" : path === "/" && tb && tb !== "lab" && /^(today|chart|journal|setups|reports|research|settings)$/.test(tb) ? tb : "journal");
+    var tops = { chart: "trade", today: "trade", setups: "setups", journal: "journal", reports: "journal", research: "research", settings: "settings" };
+    d.dataset.top = d.dataset.tab === "lab" ? (path.indexOf("/setups/") === 0 ? "setups" : "journal") : tops[d.dataset.tab] || "journal";
     if (d.dataset.tab === "lab") d.classList.add("lab-on"); // its full-width layout from the first frame
     d.dataset.view = h.get("view") === "history" ? "history" : "open";
   } catch (e) { /* the app still starts on the journal */ }
@@ -69,15 +73,13 @@
       </div>
       <nav aria-label="Sections">
         <div class="seg" role="tablist" aria-label="Sections" id="mainTabs">
-          <button id="tabTodayBtn" role="tab" aria-selected="false" aria-controls="todayTab" tabindex="-1" type="button">Plan</button>
-          <button id="tabChartBtn" role="tab" aria-selected="false" aria-controls="chartTab" tabindex="-1" type="button">Chart</button>
+          <button id="tabTradeBtn" role="tab" aria-selected="false" aria-controls="chartTab" tabindex="-1" type="button">Trade</button>
+          <button id="tabSetupsBtn" role="tab" aria-selected="false" aria-controls="setupsTab" tabindex="-1" type="button">Setups</button>
           <button id="tabJournalBtn" role="tab" aria-selected="true" aria-controls="journalTab" type="button">Journal</button>
-          <button id="tabLabBtn" role="tab" aria-selected="false" aria-controls="labTab" tabindex="-1" type="button">Review</button>
-          <button id="tabSetupsBtn" role="tab" aria-selected="false" aria-controls="setupsTab" tabindex="-1" type="button">Playbook</button>
-          <button id="tabReportsBtn" role="tab" aria-selected="false" aria-controls="reportsTab" tabindex="-1" type="button">Analytics</button>
           <button id="tabResearchBtn" role="tab" aria-selected="false" aria-controls="researchTab" tabindex="-1" type="button">Research</button>
         </div>
       </nav>
+      <nav class="subnav" id="subNav" aria-label="Views of this section"><div class="tabs" role="tablist" id="subTabs"></div></nav>
       <div class="top-right">
         <span class="kz-pill" id="kzPill" role="status"></span>
         <div class="activity" id="activity" role="status" aria-live="polite" hidden><svg class="ic sm spin" aria-hidden="true" focusable="false"><use href="#i-loader"/></svg><span class="txt"></span></div>
@@ -97,7 +99,7 @@
 
   <main id="main" tabindex="-1">
     <div class="wrap">
-    <section id="chartTab" role="tabpanel" aria-labelledby="tabChartBtn">
+    <section id="chartTab" role="tabpanel" aria-labelledby="tabTradeBtn">
       <h2 class="sr">Chart</h2>
       <aside class="cv-side" id="cvSide" aria-labelledby="wlTitle">
         <div class="wl-grip" id="wlGrip" role="separator" aria-orientation="vertical" aria-label="Watchlist width" aria-valuemin="220" aria-valuemax="480" aria-valuenow="300" tabindex="0" title="Drag to resize, double click to reset"></div>
@@ -188,7 +190,7 @@
       </div>
     </section>
 
-    <section id="labTab" role="tabpanel" aria-labelledby="tabLabBtn" hidden>
+    <section id="labTab" role="tabpanel" aria-label="Reviews" hidden>
       <h2 class="sr">Review</h2>
       <div class="lab">
         <aside class="lab-side" aria-label="Trades">
@@ -300,7 +302,7 @@
       </div>
     </section>
 
-    <section id="todayTab" class="soon-page plan-page" role="tabpanel" aria-labelledby="tabTodayBtn" hidden>
+    <section id="todayTab" class="soon-page plan-page" role="tabpanel" aria-label="Plan" hidden>
       <div id="planBody" class="plan-body"><p class="k">Loading the plan…</p></div>
     </section>
 
@@ -308,7 +310,7 @@
       <div id="setupsBody"><p class="k">Loading the setups…</p></div>
     </section>
 
-    <section id="reportsTab" class="reports-page" role="tabpanel" aria-labelledby="tabReportsBtn" hidden>
+    <section id="reportsTab" class="reports-page" role="tabpanel" aria-label="Statistics" hidden>
       <div id="reportsBody"></div>
       <div class="rp-tip" id="rpTip" role="status" aria-live="polite" hidden></div>
     </section>
@@ -604,16 +606,14 @@
   <dialog class="dlg dlg-wide help" id="helpDialog" aria-labelledby="helpTitle">
     <div class="dlg-head"><h2 id="helpTitle">How it works</h2><button class="icon-btn" type="button" data-close="helpDialog" aria-label="Close" data-tip="Close (Esc)" data-tip-align="left"><svg class="ic" aria-hidden="true" focusable="false"><use href="#i-x"/></svg></button></div>
     <div class="dlg-body" tabindex="0">
-      <p class="help-lead">The Cockpit is one trader's desk for a prop evaluation: the plan before the session, the chart, the journal of the trades taken, the review of each, the playbook of validated setups, the numbers and the research behind them. Everything is in R. You decide every trade.</p>
-      <h3>1. A trading day, page by page</h3>
+      <p class="help-lead">The Cockpit is one trader's desk for a prop evaluation. Five tabs: Trade, Setups, Journal, Research and Settings behind the gear. Each tab has its views in the row under the bar. Everything is in R. You decide every trade.</p>
+      <h3>1. The five tabs</h3>
       <ul>
-        <li><strong>Plan</strong>: the day's three killzones in Berlin time, the R used today against the 1R day stop, the setups forming or running now, every coin's bias on the Daily, 4H and 1H with the previous day's and 4H's levels, and the Step by step rules.</li>
-        <li><strong>Chart</strong>: Lightweight Charts with the Nexus indicator (swings, CHoCH and BOS, the EMA channel, sessions, previous levels, FVG, Liquidity Swings, S/R channels, RSI) from the market map, the drawing tools saved per coin, the watchlist with Kraken's prices. A right click sets a <strong>price alert</strong> at that price or adds a drawn position <strong>to the Review</strong>.</li>
-        <li><strong>Journal</strong>: the ledger of the trades you took. <strong>Add trade</strong> takes the coin, the side, the prices, the time, the setup, how you felt and what went wrong, a screenshot and notes. A trade closes <strong>the second price touches</strong> the stop or the take profit (a candle touching both counts the stop). Closed it yourself? Give the price. A journal trade can carry its review.</li>
-        <li><strong>Review</strong>: your trades replayed from the entry, the talk with Claude, what happened, your verdict and the setup's script. <strong>Found</strong> holds every trade the research found, by setup, year, coin and result, and <strong>Live</strong> what the detector sees now: Forming (the sweep happened), Entry (the confirmation closed), Running. Similar trades show the same setup's record.</li>
-        <li><strong>Playbook</strong>: one page per validated setup with its rules, its numbers on the years it was never chosen on, and a link to every one of its trades in Found.</li>
-        <li><strong>Analytics</strong>: the evaluation meter, the equity curve, the spread of results, each setup beside its backtest, the killzones, coins, timeframes, weekdays, after a loss, what each mistake cost.</li>
+        <li><strong>Trade</strong>: the <strong>Chart</strong> with the Nexus indicator (swings, CHoCH and BOS, the EMA channel, sessions, previous levels, FVG, Liquidity Swings, S/R channels, RSI) from the market map, the drawing tools saved per coin, the watchlist with Kraken's prices. A right click sets a <strong>price alert</strong> at that price or adds a drawn position to your reviews. The <strong>Plan</strong> view: the day's three killzones in Berlin time, the R used today against the 1R day stop, the setups forming or running now, every coin's bias on the Daily, 4H and 1H with the previous day's and 4H's levels, and the Step by step rules.</li>
+        <li><strong>Setups</strong>: one page per setup with its rules and its numbers on the last 4 years. <strong>Found</strong> holds every trade of every setup, by setup, year, coin and result. <strong>Live now</strong> is what the detector sees on the live candles: Forming (the level was taken), Entry (the confirmation closed), Running. A setup that fires while another trade of the coin is open says so. It is your call, the system hides nothing.</li>
+        <li><strong>Journal</strong>: the <strong>Trades</strong> you took. <strong>Add trade</strong> takes the coin, the side, the prices, the time, the setup, how you felt and what went wrong, a screenshot and notes. A trade closes <strong>the second price touches</strong> the stop or the take profit (a candle touching both counts the stop). Closed it yourself? Give the price. <strong>Reviews</strong>: your trades replayed from the entry, the talk with Claude, what happened, your verdict and the setup's script. <strong>Statistics</strong>: the evaluation meter, the equity curve, the spread of results, each setup beside its backtest, the killzones, coins, timeframes, weekdays, after a loss, what each mistake cost.</li>
         <li><strong>Research</strong>: the record of the research, file by file, and a place to ask the next question.</li>
+        <li><strong>Settings</strong> (the gear): the sounds, your account's numbers, the risk per trade, the coins watched, the setups active, your data, privacy and the terms.</li>
       </ul>
       <h3>2. Alerts and sounds</h3>
       <p>A price alert fires when the live price reaches its level, on every page, with a toast, a notification and a sound. The detector runs the validated setups on the live candles every five minutes and says a new forming or entry out loud. Settings holds the sounds switch, the coins watched and the setups active.</p>
@@ -643,9 +643,14 @@
     (function () {
       try {
         var d = document.documentElement, $ = function (id) { return document.getElementById(id); }, t = d.dataset.tab || "journal", v = d.dataset.view || "open";
-        [["today", "tabTodayBtn", "todayTab"], ["chart", "tabChartBtn", "chartTab"], ["journal", "tabJournalBtn", "journalTab"], ["lab", "tabLabBtn", "labTab"], ["setups", "tabSetupsBtn", "setupsTab"], ["reports", "tabReportsBtn", "reportsTab"], ["research", "tabResearchBtn", "researchTab"]].forEach(function (x) {
-          var on = x[0] === t; $(x[2]).hidden = !on; $(x[1]).setAttribute("aria-selected", String(on)); $(x[1]).tabIndex = on ? 0 : -1;
-        });
+        /* the panels by the tab, the five tabs by the section (D146) */
+        ["todayTab", "chartTab", "journalTab", "labTab", "setupsTab", "reportsTab", "researchTab"].forEach(function (id) { $(id).hidden = id !== { today: "todayTab", chart: "chartTab", journal: "journalTab", lab: "labTab", setups: "setupsTab", reports: "reportsTab", research: "researchTab" }[t]; });
+        var top = d.dataset.top || "journal";
+        [["trade", "tabTradeBtn"], ["setups", "tabSetupsBtn"], ["journal", "tabJournalBtn"], ["research", "tabResearchBtn"]].forEach(function (x) { var on = x[0] === top; $(x[1]).setAttribute("aria-selected", String(on)); $(x[1]).tabIndex = on ? 0 : -1; });
+        /* the row of views of the section, as main.js paints it (the same table, so the first frame does not move) */
+        var views = { trade: [["chart", "Chart"], ["today", "Plan"]], setups: [["setups", "Rules"], ["lab:found", "Found"], ["lab:live", "Live now"]], journal: [["journal", "Trades"], ["lab:all", "Reviews"], ["reports", "Statistics"]] }[top] || [];
+        var cur = t === "lab" ? (location.pathname === "/setups/live" ? "lab:live" : top === "setups" ? "lab:found" : "lab:all") : t;
+        $("subTabs").innerHTML = views.length < 2 ? "" : views.map(function (v) { var on = v[0] === cur; return '<button type="button" role="tab" data-view="' + v[0] + '" aria-selected="' + on + '" tabindex="' + (on ? 0 : -1) + '">' + v[1] + "</button>"; }).join("");
         $("settingsTab").hidden = t !== "settings"; if (t === "settings") { $("settingsBtn").setAttribute("aria-current", "page"); $("tabJournalBtn").tabIndex = 0; }
         [["tab-open", "open"], ["tab-history", "history"]].forEach(function (x) { var on = x[1] === v, b = $(x[0]); b.setAttribute("aria-selected", String(on)); b.tabIndex = on ? 0 : -1; });
         $("viewPanel").setAttribute("aria-labelledby", "tab-" + v);

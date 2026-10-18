@@ -196,9 +196,15 @@ class Found(base.ServerCase):
         )
         status, _ = self.post(
             "/api/lab/findings/import",
-            {"findings": [dict(one, id="found|SOL|10|1", kz="Asia")], "source": "edge"},
+            {
+                "findings": [dict(one, id="found|SOL|10|1", kz="Asia")],
+                "source": "autopsy",
+            },
         )
-        self.assertEqual(status, 400)  # Asia is the reference, never a window to trade
+        self.assertEqual(
+            status, 200
+        )  # D145: the autopsy program's setups trade every window, Asia too
+        self.assertEqual(sorted(f["kz"] for f in self.listed()), ["Asia", "Out2"])
 
     def test_live_findings_forming_without_a_position_and_the_live_filter(self):
         # D143, 10.9: the detector's findings under the source live; a forming one has a side and a time, no position yet
@@ -259,7 +265,7 @@ class Found(base.ServerCase):
     def test_a_bad_finding_is_refused(self):
         for bad in (
             dict(ONE, coin="XYZ"),
-            dict(ONE, kz="Asia"),
+            dict(ONE, kz="Night"),
             dict(ONE, stop=120.0),
             "x",
         ):

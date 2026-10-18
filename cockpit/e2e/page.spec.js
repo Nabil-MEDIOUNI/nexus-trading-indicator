@@ -4,13 +4,27 @@ const spacingAudit = require("./spacing-audit"); // D106, D113: the spacing as t
 
 test.describe("the main tabs", () => {
   test("the pages of a trading day in order, the Journal shown first; the empty strategy tabs are gone", async ({ page }) => {
-    // D91, D93: Plan, Chart, Journal, Review, Playbook, Analytics, Research (the bar has no Soon pills; each page says it)
+    // D146: Trade, Setups, Journal, Research (Settings behind the gear), each with its views in a row under the bar
     await page.goto("/");
     await expect(page.getByRole("tab", { name: "Journal" })).toHaveAttribute("aria-selected", "true");
     const names = await page.locator("#mainTabs [role=tab]").evaluateAll((els) => els.map((e) => e.childNodes[0].textContent.trim()));
-    expect(names).toEqual(["Plan", "Chart", "Journal", "Review", "Playbook", "Analytics", "Research"]);
-    for (const name of ["Plan", "Playbook", "Research"]) await expect(page.getByRole("tab", { name, exact: true })).toHaveCount(1); // "Soon" is not in the name
+    expect(names).toEqual(["Trade", "Setups", "Journal", "Research"]);
+    const views = await page.locator("#subTabs [role=tab]").evaluateAll((els) => els.map((e) => e.textContent.trim()));
+    expect(views).toEqual(["Trades", "Reviews", "Statistics"]);
+    for (const name of ["Setups", "Research"]) await expect(page.getByRole("tab", { name, exact: true })).toHaveCount(1); // "Soon" is not in the name
     for (const name of ["Forward Testing", "Backtesting", "Evidence"]) await expect(page.getByRole("tab", { name })).toHaveCount(0);
+  });
+
+  test("the row of views under the bar is the Journal's tabs (one look for every control, D129)", async ({ page }) => {
+    // the twin test: a view tab against an Open or History tab of the Journal, the same height, font, border and colour
+    await page.goto("/journal");
+    const style = (sel) => page.locator(sel).first().evaluate((el) => { const s = getComputedStyle(el); return { h: el.getBoundingClientRect().height, font: s.font, border: s.borderBottomWidth + " " + s.borderBottomStyle, radius: s.borderRadius, pad: s.padding, color: s.color }; });
+    const twin = await style("#viewTabs [role=tab][aria-selected='true']"), mine = await style("#subTabs [role=tab][aria-selected='true']");
+    expect(mine).toEqual(twin);
+    await page.getByRole("tab", { name: "Trade", exact: true }).click();
+    expect(await page.locator("#subTabs [role=tab]").allTextContents()).toEqual(["Chart", "Plan"]);
+    await page.getByRole("tab", { name: "Research" }).click();
+    await expect(page.locator("#subTabs [role=tab]")).toHaveCount(0); // one view: the row stays, empty, so nothing moves (D56)
   });
 
   test("no dash used as punctuation and no semicolon in any text of any page, nor in a tooltip, a placeholder or a label", async ({ page, app }) => {
@@ -23,7 +37,7 @@ test.describe("the main tabs", () => {
       for (const el of document.querySelectorAll("[data-tip],[placeholder],[title],[aria-label]")) for (const a of ["data-tip", "placeholder", "title", "aria-label"]) { const v = el.getAttribute(a); if (v && re.test(v)) hits.add(`${a}: ${v.slice(0, 120)}`); }
       return [...hits];
     });
-    for (const p of ["/plan", "/chart", "/journal", "/review", "/playbook", "/analytics", "/research", "/settings"]) {
+    for (const p of ["/trade", "/trade/plan", "/journal", "/journal/reviews", "/journal/stats", "/setups", "/setups/found", "/setups/live", "/research", "/settings"]) {
       await page.goto(p + "?asof=1789806660000"); await page.waitForTimeout(1500);
       expect(await sweep(), p).toEqual([]);
     }
@@ -33,31 +47,40 @@ test.describe("the main tabs", () => {
     await openApp(page);
     await page.getByRole("tab", { name: "Journal" }).focus();
     await page.keyboard.press("ArrowRight");
-    await expect(page.getByRole("tab", { name: "Review" })).toBeFocused();
+    await expect(page.getByRole("tab", { name: "Research" })).toBeFocused();
+    await page.keyboard.press("Home");
+    await expect(page.getByRole("tab", { name: "Trade", exact: true })).toHaveAttribute("aria-selected", "true");
     await page.keyboard.press("End");
     await expect(page.getByRole("tab", { name: "Research" })).toHaveAttribute("aria-selected", "true");
-    await page.keyboard.press("Home");
-    await expect(page.getByRole("tab", { name: "Plan" })).toHaveAttribute("aria-selected", "true");
     await expect(page.locator("#mainTabs [role=tab][tabindex='0']")).toHaveCount(1);
+    // the row of views under the bar moves the same way (D146)
+    await page.getByRole("tab", { name: "Trade", exact: true }).click();
+    await page.getByRole("tab", { name: "Chart" }).focus();
+    await page.keyboard.press("ArrowRight");
+    await expect(page.getByRole("tab", { name: "Plan" })).toHaveAttribute("aria-selected", "true");
+    await expect(page.locator("#subTabs [role=tab][tabindex='0']")).toHaveCount(1);
   });
 
   test("every page has its address, the old ones forward, and the gear opens Settings", async ({ page }) => {
     // D91: /today /chart /journal /review /setups /reports /research /settings; / and /#tab=chart still open their page
-    for (const [path, tab, panel] of [["/plan", "Plan", "#todayTab"], ["/chart", "Chart", "#chartTab"], ["/journal", "Journal", "#journalTab"], ["/playbook", "Playbook", "#setupsTab"], ["/analytics", "Analytics", "#reportsTab"], ["/research", "Research", "#researchTab"]]) {
+    for (const [path, tab, panel] of [["/trade", "Trade", "#chartTab"], ["/trade/plan", "Trade", "#todayTab"], ["/journal", "Journal", "#journalTab"], ["/journal/reviews", "Journal", "#labTab"], ["/journal/stats", "Journal", "#reportsTab"], ["/setups", "Setups", "#setupsTab"], ["/setups/found", "Setups", "#labTab"], ["/research", "Research", "#researchTab"]]) {
       await page.goto(path + "?asof=1789806660000");
       await expect(page.getByRole("tab", { name: tab, exact: true })).toHaveAttribute("aria-selected", "true");
       await expect(page.locator(panel)).toBeVisible();
     }
     await expect(page.locator("#researchTab .rs-nav")).toBeVisible(); // D143: the page holds the research, no longer a promise
-    for (const [old, now] of [["/today", /\/plan/], ["/setups", /\/playbook$/], ["/reports", /\/analytics/]]) { await page.goto(old); await expect(page).toHaveURL(now); } // the names of D91 (D93)
+    // the addresses of before forward (D91, D93, D146)
+    for (const [old, now] of [["/plan", /\/trade\/plan/], ["/today", /\/trade\/plan/], ["/chart", /\/trade(\?|$)/], ["/playbook", /\/setups$/], ["/analytics", /\/journal\/stats/], ["/reports", /\/journal\/stats/], ["/review", /\/journal\/reviews/]]) { await page.goto(old); await expect(page).toHaveURL(now); }
     await page.goto("/#tab=chart");
-    await expect(page).toHaveURL(/\/chart(\?[^#]*)?$/);
+    await expect(page).toHaveURL(/\/trade(\?[^#]*)?$/);
     await page.goto("/");
     await expect(page).toHaveURL(/\/journal/);
-    await page.getByRole("tab", { name: "Analytics", exact: true }).click();
-    await expect(page).toHaveURL(/\/analytics/);
-    await page.goBack();
+    await page.getByRole("tab", { name: "Statistics", exact: true }).click();
+    await expect(page).toHaveURL(/\/journal\/stats/);
     await expect(page.getByRole("tab", { name: "Journal" })).toHaveAttribute("aria-selected", "true");
+    await page.goBack();
+    await expect(page.getByRole("tab", { name: "Trades" })).toHaveAttribute("aria-selected", "true");
+    await expect(page.locator("#journalTab")).toBeVisible();
     await page.locator("#settingsBtn").click();
     await expect(page).toHaveURL(/\/settings/);
     await expect(page.locator("#settingsTab")).toBeVisible();
@@ -98,7 +121,7 @@ test.describe("the main tabs", () => {
     // D92: from the journal's closed trades here (the test server's reviewed trades have no result)
     for (const [k, r] of [[1, 2.52], [2, -1], [3, 1.5]]) await seedTrade(app, { id: `TRADE|ALGO|rp-${k}`, time: 1789806660000 - (10 - k) * 3600000, rMultiple: r, pattern: k === 2 ? "Sweep" : "Asia touch" }, "closed");
     await page.goto("/analytics?asof=1789806660000");
-    await expect(page.locator(".rp-head h2")).toHaveText("Analytics");
+    await expect(page.locator(".rp-head h2")).toHaveText("Statistics");
     await expect(page.locator(".rp-empty")).toContainText("No reviewed trade with a result yet");
     await page.locator('.rp-src [data-src="journal"]').click();
     await expect(page.locator("#rpN")).toHaveText("3 trades: too few to judge (30 at least)");
@@ -125,15 +148,15 @@ test.describe("the main tabs", () => {
   test("the address bar decides the first frame, before the app scripts arrive", async ({ page }) => {
     await page.route(/journal-view\.js|chart-view\.js|lab-view\.js|main\.js/, (route) => route.abort());
     await page.goto("/#tab=chart");
-    await expect(page.getByRole("tab", { name: "Chart" })).toHaveAttribute("aria-selected", "true");
+    await expect(page.getByRole("tab", { name: "Trade", exact: true })).toHaveAttribute("aria-selected", "true");
     await expect(page.locator("#chartTab")).toBeVisible();
     await expect(page.locator("#journalTab")).toBeHidden();
-    await page.goto("/review");
-    await expect(page.getByRole("tab", { name: "Review" })).toHaveAttribute("aria-selected", "true");
+    await page.goto("/setups/found");
+    await expect(page.getByRole("tab", { name: "Setups" })).toHaveAttribute("aria-selected", "true");
     await expect(page.locator("#labTab")).toBeVisible();
     await expect(page.locator("#journalTab")).toBeHidden();
-    await page.goto("/analytics"); // a new page's own address, before the app scripts
-    await expect(page.getByRole("tab", { name: "Analytics", exact: true })).toHaveAttribute("aria-selected", "true");
+    await page.goto("/journal/stats"); // a view's own address, before the app scripts
+    await expect(page.getByRole("tab", { name: "Journal", exact: true })).toHaveAttribute("aria-selected", "true");
     await expect(page.locator("#reportsTab")).toBeVisible();
   });
 
@@ -186,7 +209,7 @@ for (const width of [320, 768, 1440]) {
     expect(await hasHorizontalOverflow(page)).toBe(false);
     await page.getByRole("tab", { name: /history/i }).click();
     await expectNoViolations(page, `history, ${width}px`);
-    await page.getByRole("tab", { name: "Review" }).click();
+    await page.getByRole("tab", { name: "Reviews" }).click();
     await expect(page.locator("#labItems .lab-empty, #labItems button").first()).toBeVisible();
     await expectNoViolations(page, `playbook, ${width}px`);
     expect(await hasHorizontalOverflow(page)).toBe(false);
@@ -232,7 +255,7 @@ test.describe("the shell: the killzone now, nothing cut (D93)", () => {
     test(`every page at ${width}px: each tooltip lies whole inside the window, no visible text is clipped`, async ({ page }) => {
       // the trader, 2026-10-10: "make sure none of the text is cut, or tooltips are cut on hovering"
       await page.setViewportSize({ width, height: 800 });
-      for (const path of ["/plan", "/chart", "/journal", "/review", "/playbook", "/analytics", "/research", "/settings/data"]) {
+      for (const path of ["/trade/plan", "/trade", "/journal", "/journal/reviews", "/journal/stats", "/setups", "/setups/found", "/research", "/settings/data"]) {
         await page.goto(path + "?asof=1789806660000");
         await expect(page.locator("html")).not.toHaveClass(/booting/);
         await page.waitForTimeout(path === "/chart" ? 1500 : 400);
@@ -265,7 +288,7 @@ test.describe("the shell: the killzone now, nothing cut (D93)", () => {
       // spacing being applied at the bottom, no breathing space". The Review's audit (e2e/spacing-audit.js, D106) on every page.
       // Not measured: what the chart library draws, and the Nexus table (TradingView's own small table, the trader's look).
       await page.setViewportSize({ width, height: 800 });
-      for (const path of ["/plan", "/chart", "/journal", "/review", "/playbook", "/analytics", "/research", "/settings/data"]) {
+      for (const path of ["/trade/plan", "/trade", "/journal", "/journal/reviews", "/journal/stats", "/setups", "/setups/found", "/research", "/settings/data"]) {
         await page.goto(path + "?asof=1789806660000");
         await expect(page.locator("html")).not.toHaveClass(/booting/);
         await page.waitForTimeout(path === "/chart" ? 1500 : 500);
@@ -340,12 +363,12 @@ test.describe("the research pages", () => {
     await expect(page.locator("#setupsTab .rs-body h2").first()).toContainText("Judas swing over the London high");
     await expect(page.locator("#setupsTab .rs-body .md")).toContainText(/rule/i);
     await page.locator("#setupsTab .rs-body a.btn", { hasText: "Every trade of this setup in Found" }).click();
-    await expect(page).toHaveURL(/\/review\?setup=/);
+    await expect(page).toHaveURL(/\/setups\/found\?setup=/);
     await expect(page.locator('#labTab [data-source="found"]')).toHaveAttribute("aria-pressed", "true");
     await expect(page.locator('#labFoundRow [data-found=""]')).toHaveAttribute("aria-pressed", "true"); // All
     await expect(page.locator("#labResult")).toHaveValue("");
-    await page.getByRole("tab", { name: "Chart" }).click();
-    await expect(page).toHaveURL(/\/chart(\?asof=[^&#]*)?(#.*)?$/); // the Review's query stays with the Review
+    await page.getByRole("tab", { name: "Trade", exact: true }).click();
+    await expect(page).toHaveURL(/\/trade(\?asof=[^&#]*)?(#.*)?$/); // the Review's query stays with the Review
   });
 
   test("Plan shows the day's killzones in Berlin time, the day's R, the setups now, every coin's bias on the three timeframes and the Step by step rules", async ({ page, app }) => {

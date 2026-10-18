@@ -52,3 +52,29 @@ The decision log in `docs/cockpit.md` 0.3 holds the reasons; the ones before the
 - **A browser's own validation hid the server's answer.** The Trading form had no `novalidate`, so a risk of 9 percent never
   reached the server and the page said nothing. The server is the judge, the page shows its reason.
 
+## The autopsy program (D145 to D147, 2026-10-18)
+
+- **A result read as a condition.** Base L's feature "the confirmation is a change of character" was built from `c5int`, the
+  first 5m event against the take anywhere in the window. For a continuation trade that event can come after the entry, or
+  never, and "never" means the trade ran on. The first base L search passed 1,407 rules on it, the largest 5,592 trades at 62
+  percent in every year. Found by reading the biggest rule's conditions before trusting the count: a rule that stable on two
+  conditions is a leak until proven otherwise. The feature is now the confirmation's own flag, read at the confirmation; the
+  base is rebuilt and the search rerun. Rule from it: every feature of a candidate must be dated at or before its entry, and
+  the biggest rule of a search is read first, not last.
+- **Five events in one move counted five times.** Base C's first build skipped the events inside an open trade (one slot per
+  coin), which cut BTC's 64,867 events to 12,393 candidates before any setup existed and still let a rule count clustered
+  events as separate trades. D147: every event is a candidate and each rule is counted on its own trades one at a time per
+  coin. Base C went from 70 rules to 5 under that count; the shuffled search went from 18 to 0.
+- **A shell patch mangled a test file.** `sed` with `|` inside the pattern rewrote every line of `detect-live-autopsy.test.js`
+  into regex fragments. Rewritten with the Write tool. The rule stands: never patch a file with a shell command.
+- **A loop variable shadowed the clock.** The verification loop of `grow.py` wrote its fill times into `t0`, the name of the
+  run's start time, and the final `int(time.time() - t0)` failed on an array after a 42 minute search, leaving an empty
+  `rules_C.json`. The search was rerun with the times renamed.
+- **The Review's module is a script constant.** `main.js` looked for `window.LabView` to set the list a view shows; the
+  constant is not a window property, so the Found and Live now views opened on the trader's own trades. Found by the main
+  tabs browser test on `/setups/found`.
+- **The row of views moved the first frame.** The second row of the top bar was painted by `main.js` after the first paint,
+  a layout shift the "holds still" test caught; and on the wide screen rule (`flex-wrap: nowrap`) it squeezed into the first
+  row, so the top bar's right block moved between tabs (the D56 test). The first frame script paints the row from the same
+  table, and the row is a second line of constant height on every tab.
+

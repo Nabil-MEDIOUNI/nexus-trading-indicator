@@ -798,7 +798,8 @@ test.describe("the drawing tools", () => {
 
   test("a fib is grabbed by its lines only; the gaps between its levels stay free for the chart", async ({ page }) => {
     await openChart(page);
-    const b0 = await bar(page, -50), b1 = await bar(page, -20), a = await at(page, b0.time, b0.low), z = await at(page, b1.time, b1.high);
+    // a fib tall enough that the gap between its 0 and 0.5 levels is wider than a line's grab zone (the chart lost 36px to the row of views, D146)
+    const b0 = await bar(page, -90), b1 = await bar(page, -20), a = await at(page, b0.time, b0.low), z = await at(page, b1.time, b1.high);
     await page.locator('#dtBar [data-tool="fib"]').click(); await page.mouse.click(a.x, a.y); await page.mouse.click(z.x, z.y);
     await page.waitForFunction(() => ChartView.tools.list.length === 1);
     const box = await page.locator("#cvChart").boundingBox();

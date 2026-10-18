@@ -1,0 +1,125 @@
+# The autopsy program: the rules, written before the first run (D145, 2026-10-18)
+
+Nothing in this file is edited after a result is read. A change of rule is a new section with its date and its reason, and the
+run that follows it says which rules it used.
+
+## The criteria (the trader's, in their order)
+
+1. At least 60 percent of the trades won at the first target. Below 60 percent a setup is not accepted, whatever its R.
+2. A high number of trades, measured against the 65,700 killzone windows of the last 4 years (3 killzones, 15 coins, 365 days,
+   4 years). The search reports the full curve: how many trades there are at 60, 65 and 70 percent.
+3. The last 4 years only: 2022-10-17 00:00 UTC to 2026-10-17 00:00 UTC. Older candles are not read, not for building and not
+   for judging.
+4. Each of the 4 years on its own at 60 percent. Year 1 is 2022-10-17 to 2023-10-17, year 2 to 2024-10-16, year 3 to
+   2025-10-16, year 4 to 2026-10-16 (365.25 days each).
+5. Mixed conditions, both sides, every window, inside and outside the killzones, from the killzone behaviour, the structure on
+   every timeframe, the EMA, the RSI, volume, FVG, order blocks, S/R channels, Liquidity Swings and the levels.
+6. Beats random.
+7. Tradable by the trading rules: the stop on a real level, the first target 1.5R or more, closed within 36 hours, one trade
+   per coin at a time, no fill in a window's first 30 or last 10 minutes, a stop beyond 3 percent is no trade.
+8. A plain chain the trader can see on the chart, named like the trader's own setups.
+9. Replays the same in the app and is detected live by the same code.
+10. Cheap to rerun: one process, under a day.
+
+R is R. Nothing here speaks of costs.
+
+## The data
+
+- The master dataset (`research/edge/00_master_dataset/`, 127 features per candle on 5m, 15m, 1H, 4H, Daily and Weekly,
+  every value known at the candle's close). Read for the 4 years only.
+- The second round's label rows (`%LOCALAPPDATA%/nexus-cockpit/research/session-edge2/v2/rows-<coin>.jsonl`): every window of
+  every day with the reference session's high and low, the first side taken, what the window did, and for each kind
+  (reversal, continuation) the 35 features per confirmation and the trade's result per key. Read for the 4 years only.
+- The 1m candles of the Kraken history as the fill and exit reference, through `research/edge/lib/edge-lib.js` (`play`).
+- The Found list as it stands on 2026-10-18 (`cockpit/data/lab/findings.json`): the 13 setups' trades and the trader's own.
+
+## Stage 1, the autopsy of the losers
+
+Every Found trade of the 4 years is joined with the master dataset's row of its confirmation candle (its own timeframe), with
+the RSI, the relative volume and the ATR of the 15m, 1H and 4H at that moment, with the path to its target (every standing
+level in the trade's direction nearer than the target, in R: the previous day's, 4H's and week's highs and lows, the session
+highs and lows, the FVG and order block edges of 5m, 1H and 4H, the S/R channel edges of 15m, 1H and 4H, the Liquidity Swings
+levels of 15m and 1H, the equal highs and lows), with the nearest level against the trade behind the stop, and, for the second
+round's trades, with the 35 features of their confirmation. Winners against losers, per setup and for all together, per
+feature: a number is cut at its terciles on the setup's own trades, a code at each value. A bucket is a candidate condition
+when the setup with it passes the judge below. The trader's own London setup is read first.
+
+## Stage 2, the wide base
+
+- Base L, the level takes: every row of the second round's label files in the 4 years, both kinds and both sides, each
+  confirmation key (5m and 15m, entry at the close, the stop past the sweep, the zone or the 15m swing, the target 1.5R and 2R
+  and the next level when it pays 1.5R), joined with the master dataset's row at the confirmation. A row is one candidate
+  trade with its result.
+- Base C, the candles: every 5m candle of the 4 years with an internal event (a change of character or a break of structure,
+  either side) in any window, entered at its close on the event's side, the stop past the swing leg's start and, as a second
+  version, past the extreme of the last 6 candles, the targets 1.5R and 2R, played by the trading rules (`runner.run`
+  with `collect`). Both versions are candidates, named by their stop.
+- One node process at a time, at most 2.5 GB.
+
+## Stage 3, the rule grower and the judge
+
+The rule grower is a greedy beam search over conditions on one base: a condition is a numeric feature against a cut at one of
+its deciles (above or below) or a code equal to a value; a rule is a base (window or any, side or both, kind, key) and at most
+three conditions; the beam keeps the 60 best rules at each depth by the number of trades among those at 60 percent, and a rule
+is scored on the 4 years as one. A rule is judged by:
+
+- **A1** at least 120 trades in the 4 years (30 a year) and at least 60 percent won at its first target.
+- **A2** each of the 4 years on its own at 60 percent, with at least 15 trades in each year.
+- **A3** each coin group (A: BTC ETH SOL XRP DOGE LTC ADA ALGO; B: the rest) at 55 percent or more.
+- **A4** the random baseline of the same entries (the same coin, window and side, a random candle, the same stop and target
+  distances, `edge-lib.baseline`) at least 10 points of win rate under the rule.
+- **A5** at most three conditions on the base, each one a sentence the trader can check on the chart.
+
+Rules that share more than 70 percent of their trades with a better one (more trades at the same bar) fold into it. The curve
+is reported at 60, 65 and 70 percent: the rules that pass A1 to A5 at each bar and their trades together, one trade per coin
+at a time. **The measure of chance:** the same search runs once more on the same base with the outcomes shuffled inside each
+window, side and year; the number of rules that pass then is reported beside the real number. No rule is accepted or
+rejected by that number, it is the reader's measure of how much of the real list chance alone would give.
+
+### Made exact on 2026-10-18 before the first stage 3 run (no stage 3 result read yet)
+
+- The beam: at each depth every candidate (a beam rule plus one condition on a feature the rule does not use yet, cutting at
+  least 5 trades) is scored; the ones that pass A1 to A3 rank first, by their trades, then the rest by win rate among those
+  with at least 120 trades; the 60 best go on. Every passer at any depth is kept.
+- Features are read on the trade's side: "ahead" is above the price for a buy and below it for a sell, a state is "with the
+  trade" or "against the trade", the RSI is read as its distance from 50 toward the trade. The side itself is a condition, so
+  a rule can be one sided or both.
+- Base L: a trade whose target is the next level counts only when that level pays at least 1.5R (criterion 7); the rows with
+  a shorter level target are no trade.
+- The shuffle: the outcomes of a row move together to another row of the same window, side and year.
+- Base C's rows are the trades the trading rules would take: one trade per coin at a time per stop version and target, no
+  fill in a window's first 30 or last 10 minutes, a stop over 3 percent left out. The events inside an open trade are not
+  candidates.
+
+### Changed on 2026-10-18 after the first stage 3 run was counted (D147, the trader's decision)
+
+The first run of stage 3 was read only as counts (base C 70 rules and 7,350 trades at 60 percent, base L 1,687 rules and
+64,119 trades, 18 rules at 65 percent); no rule was read. The trader then decided that one trade per coin at a time is a rule
+per setup, not a gate across setups, and a label in detection. From this change on:
+
+- Base C holds every internal event that the window edges and the 3 percent cap allow; it no longer skips the events inside
+  an open trade. Each outcome carries its exit time.
+- A rule is judged on its own trades taken one at a time per coin: the rule's trades are read in time order per coin, and a
+  trade that starts before the rule's previous trade on that coin ended is not counted. The same candle is never counted twice
+  in one rule (base L can reach the same confirmation through two reference sessions). A1 to A3 are read on these counted
+  trades. The beam still ranks by the raw counts (every event), the passers are verified on the counted ones and only the
+  verified pass.
+- The setups' table shows both numbers, every detection and the one at a time version.
+
+### A leak found and closed on 2026-10-18, after the first full base L search was read
+
+The first base L search passed 1,407 rules (56,044 trades at 60 percent), the largest with 5,592 trades at 62 percent in
+each of the 4 years, on two conditions: "the confirmation is a change of character: no" and the confirmation within 95
+minutes. That feature was read from `c5int`, the first 5m event against the take anywhere in the window. For a continuation
+trade that event can come after the entry, or never, and "never" is the trade running on, a result read as a condition. The
+feature is now the trade's own confirmation's flag (`k.f[conf].choch`, read at the confirmation), base L is rebuilt, and the
+search and its shuffle run again. Nothing of the first base L search is kept; its counts stay in this note as the record.
+Base C has no such feature (its event is the entry). The detector read the confirmation's own flag from the start.
+
+## Stage 4, the setups and Found
+
+Each accepted rule is one setup, named like the trader's (the window, the level, what happened, the conditions, the entry, the
+target), one file with its rules and its numbers per year and per coin group, and its trades of the 4 years in Found under
+the source `autopsy`, each replayed on the 1m candles. The setups that do not reach 60 percent leave Found (their research
+record stays). The trader's own setups stay in Found and in the detector. The detector runs every accepted setup from one
+file of definitions (`04_setups/setups.json`) with the same code as the backtest.

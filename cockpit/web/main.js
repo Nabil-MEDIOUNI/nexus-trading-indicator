@@ -1,19 +1,39 @@
 // Startup, the main tabs, the address bar and the keyboard shortcuts. The work is in ui-kit.js, chart.js, price-feed.js and journal-view.js.
 
-// the pages of the dashboard (D91, docs/cockpit.md 0.11), in the order of a trading day; Settings sits behind the gear. Each has
-// its own address; the Journal stays the first page shown (D47) until Today is built.
-const MAIN_TABS = [["today", "tabTodayBtn", "todayTab"], ["chart", "tabChartBtn", "chartTab"], ["journal", "tabJournalBtn", "journalTab"], ["lab", "tabLabBtn", "labTab"], ["setups", "tabSetupsBtn", "setupsTab"], ["reports", "tabReportsBtn", "reportsTab"], ["research", "tabResearchBtn", "researchTab"], ["settings", "settingsBtn", "settingsTab"]];
-const TAB_BAR = MAIN_TABS.filter(([n]) => n !== "settings"); // the tabs of the top bar; the gear is a button
-const PAGE_PATH = { today: "/plan", chart: "/chart", journal: "/journal", setups: "/playbook", reports: "/analytics", research: "/research", settings: "/settings" };
-const PAGE_ALIAS = { "/today": "today", "/setups": "setups", "/reports": "reports" }; // the names of D91, forwarding (D93)
+// The panels of the page, each its own section (D91). Since D146 they sit under five tabs: Trade (the Chart, the Plan), Setups (the
+// setups, Found, Live now), Journal (your trades, their reviews, the statistics), Research and Settings (behind the gear). A view
+// is a panel, for the Review with the list it shows ("lab:found": the Found list, "lab:live": what is forming now, "lab:all": your
+// own trades). Each view has its own address; the old addresses forward.
+const MAIN_TABS = [["today", "tabTradeBtn", "todayTab"], ["chart", "tabTradeBtn", "chartTab"], ["journal", "tabJournalBtn", "journalTab"], ["lab", "tabJournalBtn", "labTab"], ["setups", "tabSetupsBtn", "setupsTab"], ["reports", "tabJournalBtn", "reportsTab"], ["research", "tabResearchBtn", "researchTab"], ["settings", "settingsBtn", "settingsTab"]];
+const TOPS = {
+  trade: { btn: "tabTradeBtn", views: [["chart", "Chart", "/trade"], ["today", "Plan", "/trade/plan"]] },
+  setups: { btn: "tabSetupsBtn", views: [["setups", "Rules", "/setups"], ["lab:found", "Found", "/setups/found"], ["lab:live", "Live now", "/setups/live"]] },
+  journal: { btn: "tabJournalBtn", views: [["journal", "Trades", "/journal"], ["lab:all", "Reviews", "/journal/reviews"], ["reports", "Statistics", "/journal/stats"]] },
+  research: { btn: "tabResearchBtn", views: [["research", "Research", "/research"]] },
+  settings: { btn: "settingsBtn", views: [["settings", "Settings", "/settings"]] },
+};
+const TOP_BAR = ["trade", "setups", "journal", "research"]; // the tabs of the top bar; the gear is a button
+const PATH_VIEW = {}; // "/trade/plan" -> "today", ...
+for (const t of Object.values(TOPS)) for (const [view, , p] of t.views) PATH_VIEW[p] = view;
+// the addresses of before D146, forwarded (D91, D93 and D146)
+const PAGE_ALIAS = { "/plan": "today", "/today": "today", "/chart": "chart", "/playbook": "setups", "/analytics": "reports", "/reports": "reports", "/review": "lab" };
 const tabNow = () => (MAIN_TABS.find(([, , panel]) => !$(panel).hidden) || MAIN_TABS[2])[0];
+// the view on screen: the panel, for the Review with its list
+function viewNow() {
+  const tab = tabNow();
+  if (tab !== "lab") return tab;
+  const src = typeof LabView !== "undefined" && LabView.source ? LabView.source() : {}; // LabView is a const of lab-view.js, not a window property
+  return src.source === "found" ? (src.found === "live" ? "lab:live" : "lab:found") : "lab:all";
+}
+const topOf = (view) => Object.keys(TOPS).find((k) => TOPS[k].views.some(([v]) => v === view)) || "journal";
+function showView(view, push) {
+  const [panel, list] = view.split(":");
+  if (panel === "lab" && typeof LabView !== "undefined" && LabView.setSource) LabView.setSource(list === "found" ? { source: "found", found: "new" } : list === "live" ? { source: "found", found: "live" } : { source: "all" });
+  showTab(panel, push);
+}
 function showTab(name, push) {
   if (!MAIN_TABS.some(([n]) => n === name)) name = "journal";
-  for (const [n, btn, panel] of MAIN_TABS) {
-    const on = n === name; $(panel).hidden = !on;
-    if (n === "settings") { if (on) $(btn).setAttribute("aria-current", "page"); else $(btn).removeAttribute("aria-current"); continue; }
-    $(btn).setAttribute("aria-selected", String(on)); $(btn).tabIndex = on ? 0 : -1;
-  }
+  for (const [n, , panel] of MAIN_TABS) $(panel).hidden = n !== name;
   if (name === "settings" && window.SettingsView) SettingsView.show();
   if (name === "reports" && window.ReportsView) ReportsView.show();
   if (name === "research" && window.ResearchView) ResearchView.show(); // D143: the research folder, read
@@ -24,14 +44,34 @@ function showTab(name, push) {
   if (name === "lab") LabView.show(); else LabView.hide(); // the Lab borrows the chart and gives it back (lab-view.js)
   if (name === "chart") ChartView.show();
   if (typeof WatchList !== "undefined") { if (name === "chart") WatchList.show(); else WatchList.hide(); } // its prices only while the Chart is on screen
+  paintTop();
   if (push !== false) writeHash();
 }
-for (const [n, btn] of MAIN_TABS) $(btn).addEventListener("click", () => showTab(n));
+// the top bar and the row of views under it follow the panel on screen
+function paintTop() {
+  const view = viewNow(), top = topOf(view);
+  document.documentElement.dataset.top = top;
+  for (const [k, t] of Object.entries(TOPS)) {
+    const b = $(t.btn), on = k === top;
+    if (k === "settings") { if (on) b.setAttribute("aria-current", "page"); else b.removeAttribute("aria-current"); continue; }
+    b.setAttribute("aria-selected", String(on)); b.tabIndex = on ? 0 : -1;
+  }
+  const row = $("subTabs"), views = TOPS[top].views, show = views.length > 1; // the row stays, empty, when a tab has one view: nothing moves (D56)
+  row.innerHTML = show ? views.map(([v, label]) => `<button type="button" role="tab" data-view="${v}" aria-selected="${v === view}" tabindex="${v === view ? 0 : -1}">${label}</button>`).join("") : "";
+}
+$("subTabs").addEventListener("click", (e) => { const b = e.target.closest("button[data-view]"); if (b) showView(b.dataset.view); });
+$("subTabs").addEventListener("keydown", (e) => {
+  const tabs = [...$("subTabs").querySelectorAll("button[role=tab]")], i = Math.max(0, tabs.findIndex((b) => b.getAttribute("aria-selected") === "true")), m = tabs.length;
+  const n = e.key === "ArrowRight" ? (i + 1) % m : e.key === "ArrowLeft" ? (i + m - 1) % m : e.key === "Home" ? 0 : e.key === "End" ? m - 1 : -1;
+  if (n < 0 || !m) return;
+  e.preventDefault(); showView(tabs[n].dataset.view); $("subTabs").querySelector(`[data-view="${tabs[n].dataset.view}"]`).focus();
+});
+for (const [, t] of Object.entries(TOPS)) $(t.btn).addEventListener("click", () => showView(t.views[0][0])); // a tab opens its first view
 $("mainTabs").addEventListener("keydown", (e) => {
-  const i = Math.max(0, TAB_BAR.findIndex(([n]) => n === tabNow())), m = TAB_BAR.length;
+  const i = Math.max(0, TOP_BAR.indexOf(topOf(viewNow()))), m = TOP_BAR.length;
   const n = e.key === "ArrowRight" ? (i + 1) % m : e.key === "ArrowLeft" ? (i + m - 1) % m : e.key === "Home" ? 0 : e.key === "End" ? m - 1 : -1;
   if (n < 0) return;
-  e.preventDefault(); showTab(TAB_BAR[n][0]); $(TAB_BAR[n][1]).focus();
+  e.preventDefault(); showView(TOPS[TOP_BAR[n]].views[0][0]); $(TOPS[TOP_BAR[n]].btn).focus();
 });
 // the Berlin clock of the top bar (the trader's clock: every time in the Cockpit is Berlin time)
 (function () {
@@ -46,7 +86,7 @@ $("mainTabs").addEventListener("keydown", (e) => {
 // Anything invalid falls back to its default. Only what differs from the default is written.
 let lastState = null, applying = false, hashTrade = null;
 function stateNow() {
-  return { tab: tabNow(), lab: LabView.path(), view: liveView, q: viewState.q, coin: viewState.coin, exit: viewState.exit, trade: detailRow ? detailRow.key : "", tf: chartTf };
+  return { tab: tabNow(), view_: viewNow(), lab: LabView.path(), view: liveView, q: viewState.q, coin: viewState.coin, exit: viewState.exit, trade: detailRow ? detailRow.key : "", tf: chartTf };
 }
 function serialize(st) {
   const p = new URLSearchParams(); // the page is in the path (D91); the hash holds the Journal's own state
@@ -58,15 +98,17 @@ function serialize(st) {
   const s = p.toString();
   return s ? "#" + s : "";
 }
+const pathOfView = (view) => { for (const t of Object.values(TOPS)) for (const [v, , p] of t.views) if (v === view) return p; return "/journal"; };
 function writeHash(kind) {
   if (applying) return;
   const st = stateNow(), h = serialize(st);
-  const push = kind ? kind === "push" : !lastState || lastState.tab !== st.tab || lastState.view !== st.view || (st.trade && st.trade !== lastState.trade) || (st.tab === "lab" && st.lab !== lastState.lab);
-  const sameTab = !lastState || lastState.tab === st.tab; // a page's own query (?f=, ?s=, ?setup=: D143) stays with its page
+  const push = kind ? kind === "push" : !lastState || lastState.view_ !== st.view_ || lastState.view !== st.view || (st.trade && st.trade !== lastState.trade) || (st.tab === "lab" && st.lab !== lastState.lab);
+  const sameTab = !lastState || lastState.view_ === st.view_; // a page's own query (?f=, ?s=, ?setup=: D143) stays with its page
   lastState = st;
-  // every page has its address (D91): the Review its own paths (/review/<trade>, D45), the Journal its state in the hash
+  // every view has its address (D91, D146): a review keeps its own (/review/<trade>, D45), the Journal its state in the hash
   const settingsPath = st.tab === "settings" && location.pathname.startsWith("/settings") ? location.pathname : "/settings";
-  const url = (st.tab === "lab" ? st.lab : st.tab === "settings" ? settingsPath : PAGE_PATH[st.tab]) + (sameTab ? location.search : "") + (st.tab === "journal" ? h : "");
+  const labPath = st.tab === "lab" && st.lab && st.lab !== "/review" ? st.lab : null;
+  const url = (labPath || (st.tab === "settings" ? settingsPath : pathOfView(st.view_))) + (sameTab ? location.search : "") + (st.tab === "journal" ? h : "");
   if (location.pathname + location.search + location.hash === url) return;
   if (push) history.pushState({ nx: 1, trade: !!st.trade }, "", url); else history.replaceState(history.state, "", url);
 }
@@ -79,12 +121,13 @@ function readHash() {
     let saved = null; try { saved = localStorage.getItem("nexusChartTf"); } catch (e) { /* storage blocked */ }
     chartTf = p.has("tf") ? pick("tf", CHART_TFS, "15m") : CHART_TFS.includes(saved) ? saved : "15m";
     paintTfTabs();
-    const inLab = location.pathname === "/review" || location.pathname.startsWith("/review/");
-    // the page from the path; the old addresses (/ and /#tab=chart) still open their page and are written anew (D91)
-    const byPath = Object.keys(PAGE_PATH).find((k) => location.pathname === PAGE_PATH[k] || (k === "settings" && location.pathname.startsWith("/settings/"))) || PAGE_ALIAS[location.pathname];
-    const legacy = location.pathname === "/" ? pick("tab", MAIN_TABS.map((t) => t[0]), "journal") : "journal";
-    showTab(inLab ? "lab" : byPath || legacy, false);
-    if (inLab) LabView.route(location.pathname);
+    const path = location.pathname, inReview = path.startsWith("/review/");
+    // the view from the path; the old addresses (/, /#tab=chart, /plan, /chart, /playbook, /analytics, /review) still open their page and are written anew
+    const byPath = PATH_VIEW[path] || (path.startsWith("/settings/") ? "settings" : null) || PAGE_ALIAS[path];
+    const legacy = path === "/" ? pick("tab", MAIN_TABS.map((t) => t[0]), "journal") : "journal";
+    const view = inReview ? "lab" : byPath || legacy;
+    if (view.startsWith("lab:")) showView(view, false); else showTab(view, false);
+    if (inReview) LabView.route(path);
     setView(pick("view", VIEWS, "open"), false);
     toolsView = ""; renderTools(); syncFilterControls();
     hashTrade = (p.get("trade") || "").slice(0, 300) || null;
@@ -92,7 +135,7 @@ function readHash() {
     restoreTradeFromHash();
   } finally { applying = false; }
   lastState = stateNow();
-  if (location.pathname === "/" || location.hash.includes("tab=") || PAGE_ALIAS[location.pathname]) writeHash("replace"); // an old address: written as the page's own
+  if (location.pathname === "/" || location.hash.includes("tab=") || PAGE_ALIAS[location.pathname]) writeHash("replace"); // an old address: written as the view's own
 }
 function restoreTradeFromHash() {
   if (!hashTrade) return;

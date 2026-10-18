@@ -5,6 +5,14 @@ this file lists what changed, newest first. Plain English, Berlin time.
 
 ## Unreleased, branch `edge-program`
 
+### 2026-10-18, the autopsy program (D145 to D147)
+
+- Five tabs instead of nine pages: Trade (the Chart, the Plan), Setups (the setups, Found, Live now), Journal (your trades, their reviews, the statistics), Research, and Settings behind the gear. Each tab's views sit in a row under the bar, the Journal's own tabs reused. The old addresses forward (`/plan`, `/chart`, `/playbook`, `/review`, `/analytics`). How it works tells the five tabs. (D146, plan 11.6)
+- The research found no condition that lifts the 13 old setups to 60 percent: the winners and the losers look the same at the entry on every read. The new search works on every 5m structure event and every level take of the last 4 years, mixes the conditions of the whole system, both sides, every window, and judges each rule on its own trades one at a time per coin, each year at 60 percent, both coin groups, against random, and against the same search on shuffled outcomes. (D145, D147, plan 11.1 to 11.3, `cockpit/research/autopsy/`)
+- The detector raises every setup on every coin, whether or not the coin has a trade open: a row on a busy coin says "Another trade of this coin is open" with the other setup's win rate and backtest beside its own. Your call, the system hides nothing. The setups the search accepts run live from one file of definitions, read by the same module as the research. (D147, plan 11.5)
+- Found takes setups in the Asia window too, and a setup's name can carry its conditions. (D145)
+- Fees are not mentioned anywhere any more, not in the research, the judge, the app or a report. (D145)
+
 ### 2026-10-18
 
 - Settings has a Trading page: sounds on or off, the account's size, target, floor and day stop, risk per trade, the coins watched and the setups active. The live setup alerts and the Plan follow them. (D143, plan 10.10d)

@@ -5,6 +5,8 @@ const { test, expect, ASOF, journalEntries } = require("./fixtures");
 const spacingAudit = require("./spacing-audit"); // D106: the Review's spacing, as the eye sees it
 const fs = require("fs");
 const path = require("path");
+// D146: the Review is the Reviews view of the Journal tab (your trades) and the Found and Live now views of the Setups tab
+async function goReviews(page) { await page.getByRole("tab", { name: "Journal", exact: true }).click(); await page.getByRole("tab", { name: "Reviews" }).click(); }
 
 const AT = ASOF - 4 * 3600000 - ((ASOF - 4 * 3600000) % 900000);
 const setup = (k, side = 1) => ({ id: `sweep|ALGO|15m|${AT - k * 900000}`, set: "sweep", setTitle: "Sweep then CHoCH", coin: "ALGO", kz: "London", trigTf: "15m", t: AT - k * 900000, side, entry: 0.0968, stop: side === 1 ? 0.0955 : 0.0981, target: side === 1 ? 0.099 : 0.0946, targetName: "PDH", plannedR: 1.7, outcome: { R: k % 2 ? 1.6 : -1.05, exit: k % 2 ? "target" : "stop", mins: 60 }, level: "Asia low", levelKind: "Asia" });
@@ -79,19 +81,20 @@ test.describe("the Lab", () => {
     await expect(page).toHaveURL(new RegExp(`/review/${encodeURIComponent(idOf(3)).replace(/[|]/g, "\\|")}\\?asof=${ASOF}`));
     await ready(page);
     expect(await page.evaluate(() => ChartView.lab.t.id)).toBe(idOf(3));
-    await page.goto(`/playbook`); // the Playbook page itself now (D93); /playbook/<trade> forwards, as above
-    await expect(page.getByRole("tab", { name: "Playbook" })).toHaveAttribute("aria-selected", "true");
+    await page.goto(`/playbook`); // the Setups page now (D93, D146); /playbook/<trade> forwards, as above
+    await expect(page.getByRole("tab", { name: "Setups" })).toHaveAttribute("aria-selected", "true");
+    await expect(page).toHaveURL(/\/setups$/);
   });
 
   test("the chart goes back to the Chart tab as the trader left it, and the Lab gets it again", async ({ page, app }) => {
     seed(app);
     await page.addInitScript(() => { try { localStorage.setItem("nexusChartView", JSON.stringify({ coin: "ALGO", tf: "5m" })); } catch (e) { /* storage blocked */ } });
     await openLab(page);
-    await page.getByRole("tab", { name: "Chart" }).click();
+    await page.getByRole("tab", { name: "Trade", exact: true }).click();
     await page.waitForFunction(() => document.getElementById("chartTab").contains(document.getElementById("cvRoot")) && !ChartView.lab && ChartView.chart.state.ready === "ALGO|5m");
     expect(await page.evaluate(() => ({ replay: ChartView.chart.replay.on, lab: document.body.classList.contains("lab-mode") }))).toEqual({ replay: false, lab: false });
-    await expect(page).toHaveURL(/\/chart(\?[^#]*)?(#.*)?$/); // the Chart's own address (D91)
-    await page.getByRole("tab", { name: "Review" }).click();
+    await expect(page).toHaveURL(/\/trade(\?[^#]*)?(#.*)?$/); // the Chart's own address (D91)
+    await goReviews(page);
     await ready(page);
     expect(await page.evaluate(() => document.getElementById("labChart").contains(document.getElementById("cvRoot")))).toBe(true);
   });
@@ -2191,7 +2194,7 @@ test.describe("the Lab", () => {
     // n: the name (and the page stays on Review: n was the Journal's Add trade); typing there grades nothing
     await page.keyboard.press("n");
     await expect(page.locator("#labName")).toBeFocused();
-    await expect(page.getByRole("tab", { name: "Review" })).toHaveAttribute("aria-selected", "true");
+    await expect(page.getByRole("tab", { name: "Reviews" })).toHaveAttribute("aria-selected", "true");
     await page.keyboard.type("3 taps of the 1H low");
     await expect.poll(async () => (await saved()).name).toBe("3 taps of the 1H low");
     expect((await saved()).grade).toBe("A+");
@@ -2293,10 +2296,10 @@ test.describe("the Lab", () => {
     const entryAt = () => page.evaluate(() => { const c = ChartView.chart, host = document.getElementById("cvChart"), table = document.querySelector(".nx-table").getBoundingClientRect(), x = c.xOf(ChartView.lab.t.entryTime); return { off: Math.round(Math.abs(x - (host.clientWidth - 60) / 2)), clear: host.getBoundingClientRect().left + x + 12 * 6 < table.left }; });
     expect((await entryAt()).off).toBeLessThan(30);
     await expect.poll(async () => (await entryAt()).clear).toBe(true); // and its 12 candles of position end before the table (which is painted a moment after the candles)
-    await page.getByRole("tab", { name: "Chart" }).click();
+    await page.getByRole("tab", { name: "Trade", exact: true }).click();
     await page.waitForFunction(() => !ChartView.lab && ChartView.chart.state.ready === "ALGO|5m");
     await page.waitForTimeout(250);
-    await page.getByRole("tab", { name: "Review" }).click();
+    await goReviews(page);
     expect(Math.abs((await settled()) - first)).toBeLessThan(0.2);
     await page.locator("#labItems button").nth(1).click(); // another trade: the same zoom again
     await page.waitForFunction((id) => ChartView.lab && ChartView.lab.t.id === id, idOf(2));
@@ -2344,9 +2347,9 @@ test.describe("the Lab", () => {
       if (document.documentElement.dataset.tab === want) { window.__seen++; if (!covered && !whole) window.__bad.push(Math.round(performance.now() - t0)); }
       if (performance.now() - t0 < 1500) requestAnimationFrame(tick); }; requestAnimationFrame(tick); }, want);
     const result = async () => { await page.waitForTimeout(1600); return page.evaluate(() => ({ bad: window.__bad, seen: window.__seen > 10 })); };
-    await watch("chart"); await page.getByRole("tab", { name: "Chart" }).click();
+    await watch("chart"); await page.getByRole("tab", { name: "Trade", exact: true }).click();
     expect(await result()).toEqual({ bad: [], seen: true });
-    await watch("lab"); await page.getByRole("tab", { name: "Review" }).click();
+    await watch("lab"); await goReviews(page);
     expect(await result()).toEqual({ bad: [], seen: true });
     // the trader looks at 5m, three candles on, then visits the Chart tab: back in Review, the same timeframe and moment
     await page.locator('#cvTfs [data-tf="5m"]').click();
@@ -2354,9 +2357,9 @@ test.describe("the Lab", () => {
     await page.evaluate(() => ChartView.chart.replay.step(3));
     const left = await page.evaluate(() => ({ tf: ChartView.chart.tf, moment: ChartView.chart.replay.state().moment }));
     expect(left.moment).toBe(AT - 900000 + 3 * 300000);
-    await page.getByRole("tab", { name: "Chart" }).click();
+    await page.getByRole("tab", { name: "Trade", exact: true }).click();
     await page.waitForFunction(() => !ChartView.lab && ChartView.chart.state.ready === "ALGO|5m");
-    await watch("lab"); await page.getByRole("tab", { name: "Review" }).click();
+    await watch("lab"); await goReviews(page);
     expect(await result()).toEqual({ bad: [], seen: true });
     expect(await page.evaluate(() => ({ tf: ChartView.chart.tf, moment: ChartView.chart.replay.state().moment }))).toEqual(left);
     // another trade opens at its own entry and timeframe, as always; and from one setup to the next the chart is never the
@@ -2389,7 +2392,7 @@ test.describe("the Lab", () => {
     const bar = () => page.evaluate(() => ["brand", "top-right"].map((c) => { const r = document.querySelector(".topbar ." + c).getBoundingClientRect(); return [Math.round(r.left), Math.round(r.top), Math.round(r.right)]; }).concat([Math.round(document.querySelector(".topbar").getBoundingClientRect().height)]));
     const review = await bar();
     const frame = await page.evaluate(() => { const r = document.querySelector(".lab").getBoundingClientRect(); return { left: Math.round(r.left), right: Math.round(r.right), bottom: Math.round(r.bottom) }; });
-    await page.getByRole("tab", { name: "Chart" }).click();
+    await page.getByRole("tab", { name: "Trade", exact: true }).click();
     await page.waitForFunction(() => !ChartView.lab && ChartView.chart.state.ready === "ALGO|5m");
     expect(await bar()).toEqual(review);
     const chart = await page.evaluate(() => { const r = document.querySelector(".cv-wrap").getBoundingClientRect(); return { left: Math.round(r.left), right: Math.round(r.right), bottom: Math.round(r.bottom) }; });
@@ -2415,7 +2418,7 @@ test.describe("the Lab", () => {
     await finished(page, idOf(1)); // D100: the talk first; this test starts after it
     await page.setViewportSize({ width: 1600, height: 900 });
     await openLab(page);
-    await expect(page.getByRole("tab", { name: "Review" })).toHaveAttribute("aria-selected", "true");
+    await expect(page.getByRole("tab", { name: "Reviews" })).toHaveAttribute("aria-selected", "true");
     await page.locator('[data-grade="A"]').click();
     await expect(page.locator("#labWhy")).toBeVisible();
     const box = (sel) => page.locator(sel).first().evaluate((el) => { const r = el.getBoundingClientRect(); return { x: Math.round(r.left), r: Math.round(r.right), h: Math.round(r.height), w: Math.round(r.width) }; });

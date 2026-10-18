@@ -76,18 +76,28 @@ const fmt = (m) => (m && m.n ? `${m.n} trades, ${Math.round(100 * m.win)}% won, 
 // ---- the random baseline: for each trade a random candle of the same coin and window code, entered the same way with the same
 // stop and target distances (percent of the entry), the same side; seeded
 function rng(seed) { let s = seed >>> 0; return () => ((s = (s * 1103515245 + 12345) % 2147483648) / 2147483648); }
+// the candles a baseline draws from, per coin and timeframe, read once (the autopsy program reads a baseline per rule, D145)
+const poolCache = new Map();
+function poolOf(coin, tf) {
+  const key = `${coin}|${tf}`;
+  if (poolCache.has(key)) return poolCache.get(key);
+  const tab = B.read(coin, tf), W = tab.CI.window, Cc = tab.CI.close, nC = tab.cols.length, pool = {}, times = new Float64Array(tab.n), closes = new Float32Array(tab.n);
+  for (let r = 0; r < tab.n; r++) { const w = tab.rows[r * nC + W]; (pool[w] ||= []).push(r); times[r] = tab.time(r); closes[r] = tab.rows[r * nC + Cc]; }
+  const p = { pool, times, closes };
+  poolCache.set(key, p);
+  return p;
+}
 function baseline(trades, tf = "5m", seed = 11) {
   const rnd = rng(seed), out = [], byCoin = {};
   for (const t of trades) (byCoin[t.coin] ||= []).push(t);
   for (const [coin, list] of Object.entries(byCoin)) {
-    const tab = B.read(coin, tf), W = tab.CI.window, Cc = tab.CI.close, nC = tab.cols.length, pool = {};
-    for (let r = 0; r < tab.n; r++) { const w = tab.rows[r * nC + W]; (pool[w] ||= []).push(r); }
+    const { pool, times, closes } = poolOf(coin, tf);
     for (const t of list) {
       const cand = pool[t.window] || pool[Object.keys(pool)[0]]; if (!cand || !cand.length) continue;
-      const r = cand[Math.floor(rnd() * cand.length)], time = tab.time(r), close = tab.rows[r * nC + Cc];
+      const r = cand[Math.floor(rnd() * cand.length)], time = times[r], close = closes[r];
       const stop = close * (1 - t.side * (Math.abs(t.entry - t.stop) / t.entry)), target = close * (1 + t.side * (Math.abs(t.target - t.entry) / t.entry));
       const o = play(coin, t.side, time + Fe.TF_MS[tf], close, stop, target);
-      if (o) out.push({ ...o, coin, side: t.side, time, window: t.window, weekday: t.weekday, entry: close, stop, target, feeR: feeR(close, stop) });
+      if (o) out.push({ ...o, coin, side: t.side, time, window: t.window, weekday: t.weekday, entry: close, stop, target, feeR: feeR(close, stop), tag: t.tag }); // tag: the caller's own key (a rule), kept
     }
   }
   return out;
