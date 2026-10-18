@@ -70,7 +70,7 @@ test.describe("the chart", () => {
 
   test("opens on the chart with the coin list, the timeframes and the remembered choice", async ({ page }) => {
     await openChart(page);
-    await expect(page.getByRole("tab", { name: "Chart" })).toHaveAttribute("aria-selected", "true");
+    await expect(page.locator("#railChart")).toHaveAttribute("aria-current", "page");
     await expect(page.locator("#cvCoin option")).toHaveCount(15);
     await expect(page.locator("#cvCoin")).toHaveValue("ALGO");
     await expect(page.locator('#cvTfs [data-tf="15m"]')).toHaveAttribute("aria-selected", "true");
@@ -1193,12 +1193,15 @@ test.describe("replay you can steer (the trader, 2026-10-04)", () => {
     expect([...xs]).toHaveLength(1);
   });
 
-  test("the replay goes on past the candles it first loaded", async ({ page, app }) => {
+  test("the replay goes on to the last candle closed by the present, and no further", async ({ page, app }) => {
     await openSetup(page, app);
     await ready(page, "ALGO|15m");
     await page.evaluate((t) => ChartView.chart.replay.start(t), END - 2 * 900000); // two candles before the end of what was loaded
-    for (let i = 0; i < 6; i++) { await page.locator("#rpStep").click(); await page.waitForTimeout(150); }
-    await page.waitForFunction((end) => ChartView.chart.state.bars[ChartView.chart.state.bars.length - 1].time >= end, END);
+    // D157: the replay never steps past the present (the fixture's clock): Step is pressed while it can be
+    for (let i = 0; i < 6 && (await page.locator("#rpStep").isEnabled()); i++) { await page.locator("#rpStep").click(); await page.waitForTimeout(150); }
+    // the page's clock is the fixture's END: the candle of END - 15m is the last one closed by then, and nothing later shows
+    await page.waitForFunction((end) => ChartView.chart.state.bars[ChartView.chart.state.bars.length - 1].time >= end - 900000, END);
+    expect(await page.evaluate(() => { const b = ChartView.chart.state.bars; return b[b.length - 1].time + 900000 <= Date.now() + 900000; })).toBe(true);
   });
 
   test("a chart of the past takes its higher timeframes from that past, not from today", async ({ page }) => {

@@ -53,7 +53,9 @@
       .sort((a, b) => b.n - a.n || b.totalR - a.totalR);
   }
   const KZ_NAME = { Asia: "Asia", London: "London", NYAM: "New York AM", NYLunch: "New York Lunch", NYPM: "New York PM" };
-  const weekday = (ms) => (ms ? new Intl.DateTimeFormat("en-GB", { timeZone: "Europe/Berlin", weekday: "long" }).format(new Date(ms)) : null);
+  // D157: each formatter made once (one made per trade cost 1.6 seconds on 9,000 trades, Statistics took 2.6 seconds to show)
+  const WEEKDAY = new Intl.DateTimeFormat("en-GB", { timeZone: "Europe/Berlin", weekday: "long" });
+  const weekday = (ms) => (ms ? WEEKDAY.format(new Date(ms)) : null);
   const byCoin = (trades) => byKey(trades, (t) => t.coin, "No coin");
   const byKillzone = (trades) => byKey(trades, (t) => KZ_NAME[t.sess] || (t.sess ? String(t.sess) : null), "Outside the sessions");
   const byTimeframe = (trades) => byKey(trades, (t) => t.tf, "No timeframe");
@@ -71,7 +73,8 @@
     for (let k = 1; k < list.length; k++) if (list[k - 1].R < 0) next.push(list[k]);
     return summary(next);
   }
-  const berlinDay = (ms) => new Intl.DateTimeFormat("en-CA", { timeZone: "Europe/Berlin", year: "numeric", month: "2-digit", day: "2-digit" }).format(new Date(ms));
+  const DAY = new Intl.DateTimeFormat("en-CA", { timeZone: "Europe/Berlin", year: "numeric", month: "2-digit", day: "2-digit" });
+  const berlinDay = (ms) => DAY.format(new Date(ms));
 
   // the evaluation meter: progress to +10R, the distance to the static -6R floor, today's R against the 1R daily stop
   function evaluation(trades, now) {
@@ -83,5 +86,31 @@
     };
   }
 
-  return { SAMPLE_MIN, PASS, FLOOR, DAY_STOP, equity, maxDrawdown, histogram, summary, bySetup, byKey, byCoin, byKillzone, byTimeframe, byWeekday, byMistake, afterLoss, evaluation };
+  // D152: Van Tharp's System Quality Number: the mean R over its standard deviation, times the square root of the count, the
+  // count capped at 100 so a long record does not outscore a better one. Null under 2 trades or with no spread. With the words
+  // of Tharp's bands.
+  function sqn(trades) {
+    const rs = (trades || []).map((t) => (typeof t === "number" ? t : t && t.R)).filter(Number.isFinite), n = rs.length;
+    if (n < 2) return null;
+    const mean = rs.reduce((a, b) => a + b, 0) / n, sd = Math.sqrt(rs.reduce((a, b) => a + (b - mean) ** 2, 0) / (n - 1));
+    if (!(sd > 0)) return null;
+    const v = (mean / sd) * Math.sqrt(Math.min(n, 100));
+    const band = v < 1.6 ? "poor" : v < 2 ? "below average" : v < 2.5 ? "average" : v < 3 ? "good" : v < 5 ? "excellent" : v < 7 ? "superb" : "holy grail";
+    return { value: r2(v), band, n };
+  }
+  // D154: the won R over the lost R (null with no loss), the longest run of losses in a row, the record of each Berlin year
+  function profitFactor(trades) {
+    let won = 0, lost = 0;
+    for (const t of trades || []) if (Number.isFinite(t.R)) { if (t.R > 0) won += t.R; else lost -= t.R; }
+    return lost > 0 ? r2(won / lost) : null;
+  }
+  function longestLosingRun(trades) {
+    let run = 0, best = 0;
+    for (const t of byExit(trades)) { if (t.R <= 0) { run++; best = Math.max(best, run); } else run = 0; }
+    return best;
+  }
+  const YEAR = new Intl.DateTimeFormat("en-GB", { timeZone: "Europe/Berlin", year: "numeric" });
+  const year = (ms) => (ms ? YEAR.format(new Date(ms)) : null);
+  const byYear = (trades) => byKey(trades, (t) => year(t.entryTime || t.exitAt), "No year").sort((a, b) => String(a.name).localeCompare(String(b.name)));
+  return { SAMPLE_MIN, PASS, FLOOR, DAY_STOP, sqn, profitFactor, longestLosingRun, byYear, equity, maxDrawdown, histogram, summary, bySetup, byKey, byCoin, byKillzone, byTimeframe, byWeekday, byMistake, afterLoss, evaluation };
 });

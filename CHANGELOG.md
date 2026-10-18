@@ -5,6 +5,65 @@ this file lists what changed, newest first. Plain English, Berlin time.
 
 ## Unreleased, branch `edge-program`
 
+### D157, the review loop and the calm desk (2026-10-18, not committed)
+
+- Alerts: one toast, one sound and one desktop notification a check, then 30 seconds of quiet; a mute on the bell.
+- Add to review on every system trade, the trade stays in its list; forward losses go to Reviews by themselves; a taken trade still gets its result.
+- Retire a setup family on its page: no new trades, no alerts, its record kept.
+- The replay plays past the last closed candle to the present and back; a stop inside a forming candle shows.
+- A forming trade shows its planned position and the level taken; a setup that ended without a trade leaves Live.
+- Live: soft green and red rows, hyphens in empty cells, stacking family and day rows that fold, a footer of live facts.
+- The rail's foot holds Help and Settings; the price chip says Live prices; tooltips keep to one line; no scrollbar gutter.
+- No Mine anywhere; Statistics System first and compact; the setup picture's steps and conditions in plain sentences.
+- Settings in cards that save by themselves.
+- Every closed system trade checked on the 1m candles; a system trade's review ends with Keep, Improve or Retire.
+- Live's cards show the windows between the killzones, each with its open and closed trades; the footer counts down to the next check.
+- Speed: the server answers on the IPv6 loopback (200 ms less a request on localhost), Statistics 2.6 s to 0.23 s.
+- The server tests clean their temp folders (3 GB of them deleted).
+
+### 2026-10-18 evening, dates and pages (D156), not committed yet
+
+- Every list of trades filters by date: today, yesterday, the last 7 days, this or last month, this or last year, any month or year with trades, or a range of days. One day is a range from that day to that day.
+- Lists show 100 trades a page, with Previous and Next.
+- A sticky row no longer lets the rows behind it show through, on any page.
+- The logo takes you home.
+- The top of every trade list is simpler: the search, the dates and one Filters button that opens over the list.
+- Each day row says how many trades won and lost and the day's R.
+- Only a newly forming trade alerts you. Entries, wins and losses close quietly.
+- Info icons explain the ranking, the progress bar and the statistics, and their tips stay while you read them.
+
+### 2026-10-18 evening, the desk's fourth pass (D155), not committed yet
+
+- Live shows only trades from setups with a record. A forming trade now carries its setup's name, so you see its rank, its backtest and its forward test.
+- A trade goes from Forming to In trade. Waiting for entry only shows while a trade actually waits.
+- A trade still open opens on the chart at the present. A closed one opens at its entry.
+- How this setup works is drawn for the trade's own side, in two plain sentences and fewer colours.
+- Notifications can be filtered, marked read, removed and cleared, and each one opens its trade.
+- The plus at the price scale keeps the crosshair still and only asks for a name.
+- The Chart's Live trades lists every coin. A click opens the chart on that coin with the position drawn.
+- Statistics reads the forward test, the backtest or the system as a whole, with profit factor, the longest losing run and a record by year.
+- Pages show a skeleton until their data is in. On Live the header and each setup's row stay in view while you scroll.
+
+### 2026-10-18 evening, the desk's third pass (D154), not committed yet
+
+- Live is the home page. The killzone cards sit on top, then every trade the system found that is still open, whatever day it began. The trades are grouped by setup, the setups with the best record come first, and each row shows the live price, the open R, how far it is from stop to target and its step: Forming, Order placed or In trade.
+- Forward, Backtest and Reviews all use the review page you know: the list beside the chart, fast switching, each trade at its own address. Forward holds the closed trades of the live system, Backtest the trades of the research program.
+- A trade of the system goes straight to Review with Claude. Its page draws how the setup works, as a small line chart with the sessions, the level, the entry, the stop and the target, and lists its conditions.
+- Statistics reads the forward test, and sets each setup's live record beside its backtest.
+- The Chart has no Take button and no date picker. Replay and Alert carry their icons. Alerts is a list with a plus, and a plus at the price scale sets an alert where the crosshair is.
+- Settings is one short page. Every coin shows checked when all are watched.
+- The top bar stays put while you scroll. How it works shows the loop in five steps.
+
+### 2026-10-18 afternoon, the desk (D148 to D152), not committed yet
+
+- One rail of three areas on the left: Journal (home, your forward test), Chart (where you trade), Backtest (the system's record), with Settings behind the gear. The tabs and the row of views are gone. Every place has its address and the old ones forward. (D148)
+- The Journal is the home page: Today with the killzones, the R used today, the next killzone and your notes of the day, then Now with every setup the detector sees forming, at its entry or running, each with Chart, Take and Skip. Take makes the trade, links it to its review and opens its page. Then Open and Closed on the same page, and Statistics. (D148)
+- Every taken trade has one page at its own address: the chart replayed from the entry, what happened, the talk with Claude, your verdict and the script. A found trade has the same page under Backtest. Nothing is drawn on TradingView from the Journal any more. (D148)
+- The Chart is built like TradingView: the top bar with the symbol, the timeframes, Indicators, Replay, Alert, a screenshot, fullscreen and Take; the drawing tools on the left; a right rail that opens the watchlist, the alerts, Now, the plan of the day or your notes; a bottom bar with the ranges, Go to date and the clock. (D149)
+- The bell is one list of every signal: price alerts, setups forming, entries and closed trades, each with a link to its place, the new ones counted. (D150)
+- The Backtest draws the edge: the road of the program on its home with the 26 families, and on each family's page the chain of the trade as a picture and its four years against random. (D151)
+- Statistics shows the System Quality Number with its band in words. (D152)
+
 ### 2026-10-18, the autopsy program (D145 to D147)
 
 - Five tabs instead of nine pages: Trade (the Chart, the Plan), Setups (the setups, Found, Live now), Journal (your trades, their reviews, the statistics), Research, and Settings behind the gear. Each tab's views sit in a row under the bar, the Journal's own tabs reused. The old addresses forward (`/plan`, `/chart`, `/playbook`, `/review`, `/analytics`). How it works tells the five tabs. (D146, plan 11.6)

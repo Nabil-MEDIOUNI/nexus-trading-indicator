@@ -1,0 +1,179 @@
+"""The record of each setup family (D153, server/edge_stats.py): one trade counted once per family, the backtest from the
+program's trades, the forward test from the detector's, hindsight stops left out, the rank by the evidence. Run with:
+npm run test:server"""
+
+import unittest
+
+import test_server as base  # the shared server setup (never the real cockpit/data)
+
+import edge_stats
+
+
+def f(src, setup, R, coin="BTC", at=1, entry=100.0, **kw):
+    d = {
+        "source": src,
+        "setup": setup,
+        "coin": coin,
+        "side": 1,
+        "orderAt": at,
+        "entry": entry,
+        "result": {"R": R},
+    }
+    d.update(kw)
+    return d
+
+
+class Families(unittest.TestCase):
+    def test_counts_once_per_family_and_splits_backtest_and_forward(self):
+        S = [
+            {"name": "A: x, 5m entry", "family": "A: x"},
+            {"name": "A: x, 15m entry", "family": "A: x"},
+        ]
+        rows = [
+            f("autopsy", "A: x, 5m entry", 1.5, at=1),
+            f(
+                "autopsy", "A: x, 15m entry", 1.5, at=1
+            ),  # the same trade, another variant: once
+            f("autopsy", "A: x, 5m entry", -1, at=2),
+            f("live", "A: x, 5m entry (forming)", 1.5, at=3),
+            f(
+                "live", "A: x, 5m entry", -1, at=4, adjusted=True
+            ),  # hindsight: never counted
+            f(None, "A: x, 5m entry", 1.5, at=5),  # the old Found list: left out
+            f("autopsy", "A: x, 5m entry", 1.5, at=6, result=None),  # not closed
+        ]
+        rows[-1]["result"] = None
+        (a,) = edge_stats.families(rows, S)
+        self.assertEqual(a["family"], "A: x")
+        self.assertEqual(
+            (a["backtest"]["n"], a["backtest"]["won"], a["backtest"]["R"]), (2, 1, 0.5)
+        )
+        self.assertEqual((a["forward"]["n"], a["forward"]["won"]), (1, 1))
+        self.assertEqual(a["rank"], 1)
+
+    def test_a_large_sample_outranks_a_small_lucky_one(self):
+        rows = [f("autopsy", "Small: y", 1.5, at=i) for i in range(3)]
+        rows += [
+            f("autopsy", "Big: z", 1.5 if i % 10 < 7 else -1, at=i) for i in range(300)
+        ]
+        ranked = edge_stats.families(rows, [])
+        self.assertEqual([r["family"] for r in ranked], ["Big: z", "Small: y"])
+        self.assertLess(edge_stats.lower_bound(3, 3), edge_stats.lower_bound(210, 300))
+
+
+class Route(base.ServerCase):
+    def test_the_route_answers_with_a_list(self):
+        status, got = self.api.call("GET", "/api/edge/families")
+        self.assertEqual(status, 200)
+        self.assertIsInstance(got["families"], list)
+
+
+if __name__ == "__main__":
+    unittest.main()
+
+
+class Pages(base.ServerCase):
+    def test_every_list_and_trade_address_serves_the_app(self):
+        # D154: a reload on any page of the desk opens the app, a live trade's page included
+        for p in (
+            "/",
+            "/live",
+            "/live/trade/live%7CBTC%7Ca%7C1%7C-1",
+            "/forward",
+            "/forward/trade/x",
+            "/backtest",
+            "/backtest/trade/x",
+            "/backtest/setups",
+            "/reviews",
+            "/trade/x",
+            "/chart",
+            "/stats",
+        ):
+            status, body = self.api.call("GET", p)
+            self.assertEqual(status, 200, p)
+            self.assertIn(b"<html", body[:400].lower(), p)
+
+
+class Reports(base.ServerCase):
+    def test_statistics_gets_the_backtest_once_per_family_and_never_a_hindsight_stop(
+        self,
+    ):
+        # D154: Statistics reads Forward, Backtest and the two as the System; one trade of a family counts once
+        def row(i, setup, **kw):
+            d = {
+                "id": f"found|ALGO|{i}|1",
+                "coin": "ALGO",
+                "tf": "5m",
+                "side": 1,
+                "kz": "London",
+                "setup": setup,
+                "orderAt": 1000,
+                "touchAt": 900,
+                "entry": 1.0,
+                "stop": 0.9,
+                "target": 1.15,
+                "facts": [],
+                "result": {"exit": "target", "R": 1.5, "at": 2000},
+            }
+            d.update(kw)
+            return d
+
+        rows = [
+            row(1, "London: Asia high or low break, 5m entry"),
+            row(2, "London: Asia high or low break, 15m entry"),  # the same trade
+            row(
+                3,
+                "London: Asia high or low break, 5m entry",
+                orderAt=5000,
+                adjusted=True,
+            ),
+            row(
+                4,
+                "NY AM: London high break, 5m entry",
+                orderAt=7000,
+                result={"exit": "stop", "R": -1, "at": 8000},
+            ),
+        ]
+        status, _ = self.api.call(
+            "POST", "/api/lab/findings/import", {"findings": rows, "source": "autopsy"}
+        )
+        self.assertEqual(status, 200)
+        status, got = self.api.call("GET", "/api/reports/trades")
+        bt = [t for t in got["trades"] if t["source"] == "backtest"]
+        self.assertEqual(
+            sorted((t["name"], t["R"]) for t in bt),
+            [("London: Asia high or low break", 1.5), ("NY AM: London high break", -1)],
+        )
+
+
+class Cache(base.ServerCase):
+    def test_the_findings_cache_follows_the_file(self):
+        # D155: the parsed findings are kept until the file changes; a caller's list is its own
+        import lab_store
+
+        lab_dir = base.server.LAB_DIR
+        row = {
+            "id": "found|ALGO|1|1",
+            "coin": "ALGO",
+            "tf": "5m",
+            "side": 1,
+            "kz": "London",
+            "setup": "A: x",
+            "orderAt": 1,
+            "touchAt": 1,
+            "entry": 1.0,
+            "stop": 0.9,
+            "target": 1.15,
+            "facts": [],
+        }
+        lab_store.import_findings(lab_dir, [row], "autopsy")
+        a = lab_store.findings(lab_dir)
+        a.append({"id": "mine"})  # the caller's own list
+        self.assertEqual(len(lab_store.findings(lab_dir)), 1)
+        lab_store.import_findings(
+            lab_dir, [row, dict(row, id="found|ALGO|2|1", orderAt=2)], "autopsy"
+        )
+        self.assertEqual(
+            [x["id"] for x in lab_store.findings(lab_dir)],
+            ["found|ALGO|2|1", "found|ALGO|1|1"],
+        )

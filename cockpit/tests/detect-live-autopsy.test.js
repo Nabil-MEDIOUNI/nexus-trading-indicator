@@ -72,3 +72,22 @@ test("a row that fires while another trade of the coin is open carries the busy 
   const times = new Set(c.map((x) => x.orderAt));
   assert.strictEqual(times.size, c.length, "one row per event");
 });
+
+test("between the take and its turn, the forming row is named after the known family that waits on it (D154)", () => {
+  const l = D.scan("SOL", cut(f.to), f.to).find((x) => L1.test(x.id));
+  assert.ok(l && l.touchAt, "the fixture's London takes the Asia high");
+  // the first closed 5m candle after the take, before the confirmation closed
+  const now = l.touchAt - (l.touchAt % (5 * MIN)) + 5 * MIN;
+  assert.ok(now < l.orderAt, "the fixture leaves a candle between the take and the turn");
+  const out = D.scan("SOL", cut(now), now), forming = out.filter((x) => /autopsy-forming/.test(x.id));
+  assert.strictEqual(forming.length, 1, JSON.stringify(out.map((x) => [x.id, x.setup])));
+  assert.strictEqual(forming[0].setup, "London: Asia high reversal (forming)");
+  assert.strictEqual(forming[0].side, -1, "a reversal of the high sells");
+  assert.strictEqual(forming[0].live.state, "forming");
+  assert.ok(/1 variant of this setup wait/.test(forming[0].facts[0].text), forming[0].facts[0].text);
+  // D157: where it stands: the position if the turn closed now, a sell: the stop past the highest price since the take, 1.5R
+  const pl = forming[0].plan;
+  assert.ok(pl && pl.entry > 0 && pl.stop > pl.entry && pl.target < pl.entry, JSON.stringify(pl));
+  assert.ok(Math.abs((pl.entry - pl.target) / (pl.stop - pl.entry) - 1.5) < 1e-9, "the target at 1.5R");
+  assert.ok(pl.level > 0 && pl.stop > pl.level, "the stop sits past the sweep, above the high taken");
+});

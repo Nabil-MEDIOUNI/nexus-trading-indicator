@@ -30,9 +30,22 @@ const ChartView = (function () {
     if (e.detail) { el.textContent = "Kraken could not be reached: the newest candles may be missing. Retrying."; el.title = e.detail.message; el.hidden = $("cvStatus").classList.contains("err"); }
     else el.hidden = true;
   });
+  // D154: a detected trade shown on the Chart (the Now panel's Show on chart): its coin, its timeframe and its position lines,
+  // until the trader picks another coin; a review keeps its own chart
+  let preview = null;
+  function showPosition(p) {
+    if (lab || !p) return false;
+    preview = p.entry > 0 ? p : null;
+    ensure();
+    view.coin = p.coin; if (TFS.includes(p.tf)) view.tf = p.tf;
+    $("cvCoin").value = p.coin; save(); paintTfs(); paintSym();
+    if (!preview) chartObj.setTrade(null);
+    load(true);
+    return true;
+  }
   function ensure() {
     if (chartObj) return chartObj;
-    chartObj = NexusChart.create($("cvChart"), { onStatus: status, onRender: () => Legend.paint(), onReplay: (s) => Replay.paint(s), onReady: () => { const lb = lab; if (lab && lab.on.candles) lab.on.candles(); paintTable().then(() => { if (lab && lab === lb) labReady(); }); } }); // candles: the moment the candles are in, before the table (D120: a new trade can be drawn then) // a Lab trade is ready with its table: the chart at the entry is stored whole
+    chartObj = NexusChart.create($("cvChart"), { onStatus: status, onRender: () => Legend.paint(), onReplay: (s) => Replay.paint(s), onReady: () => { const lb = lab; if (!lab && preview && preview.coin === view.coin) chartObj.setTrade({ time: preview.entryTime, dir: preview.side, entry: preview.entry, stop: preview.stop, target: preview.target, markOnly: true }); if (lab && lab.on.candles) lab.on.candles(); paintTable().then(() => { if (lab && lab === lb) labReady(); }); } }); // candles: the moment the candles are in, before the table (D120: a new trade can be drawn then) // a Lab trade is ready with its table: the chart at the entry is stored whole
     // D110: a drawing is deleted only after a yes (a lesson of the Review asks its own question when it goes)
     const confirmRemove = (d) => {
       if (!window.NexusConfirm || (lab && lessonsOf([d]).length)) return true;
@@ -328,7 +341,7 @@ const ChartView = (function () {
   function load(fresh, left) {
     ensure();
     const res = lab && lab.resume; if (lab) lab.resume = null;
-    const o = lab ? { keepView: !fresh, fresh: !!fresh, centre: true, until: lab.end, replayAt: res ? res.moment : lab.placed && !fresh ? undefined : entryMoment(), view: res ? res.view : undefined } : { keepView: !fresh, fresh: !!fresh, view: left || undefined };
+    const o = lab ? { keepView: !fresh, fresh: !!fresh, centre: true, until: lab.end, replayAt: res ? res.moment : lab.placed && !fresh ? undefined : Number.isFinite(lab.t.openAt) ? Math.min(lab.t.openAt, lab.end) : entryMoment(), /* D154: a trade may open where it stands (openAt) */ view: res ? res.view : undefined } : { keepView: !fresh, fresh: !!fresh, view: left || undefined };
     if (res) lab.placed = true; // found again where it was left: its chart at the entry is stored already
     chartObj.load(view.coin, view.tf, o);
     if (toolsCoin !== view.coin) { toolsCoin = view.coin; tools.setCoin(view.coin); } // drawings belong to the coin, not the timeframe
@@ -381,7 +394,7 @@ const ChartView = (function () {
     if (seq === tableSeq) tableTimer = setTimeout(paintTable, 30000);
   }
 
-  $("cvCoin").addEventListener("change", () => { view.coin = $("cvCoin").value; save(); load(true); paintSym(); }); // another coin: a chart just opened (as after Reset chart view)
+  $("cvCoin").addEventListener("change", () => { view.coin = $("cvCoin").value; if (preview && preview.coin !== view.coin) { preview = null; if (chartObj && !lab) chartObj.setTrade(null); } save(); load(true); paintSym(); }); // another coin: a chart just opened (as after Reset chart view)
 
   // The coin picker, like TradingView's symbol search: the symbol on a button, a list with the exchange, a filter as you type,
   // arrow keys and Enter. It sets the hidden select above, which stays the one source of the choice.
@@ -489,7 +502,7 @@ const ChartView = (function () {
       const r = await fetch("/api/lab/trades", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(p) });
       const j = await r.json(); if (!r.ok) throw new Error(j.error || r.statusText);
       toast(`Added to Review: ${view.coin} ${d.tool} at ${fmtP(p.entry)}`, false);
-      location.assign("/review/" + encodeURIComponent(j.trade.id));
+      location.assign("/trade/" + encodeURIComponent(j.trade.id));
     } catch (e) { toast("Not added: " + e.message, true); }
   }
   // the chart's alert lines follow the list
@@ -684,5 +697,5 @@ const ChartView = (function () {
   })();
   Indicators.onChange(() => { Legend.paint(); });
 
-  return { show() { if (!chartObj) load(); }, openTrade, closeTrade, context, contextAt, backToEntry, picture, mark, gotoMoment, tryPosition, dropLesson, labTradeId(id) { if (lab) lab.t.id = id; }, labTrade(t) { if (lab && lab.t.id === t.id) lab.t = Object.assign(lab.t, { fixed: t.fixed, submitted: t.submitted, off: t.off, orderAt: t.orderAt }); }, entryMoment, mount, unmount, get lab() { return lab; }, get chart() { return chartObj; }, get tools() { return tools; }, get view() { return view; } };
+  return { show() { if (!chartObj) load(); }, showPosition, get preview() { return preview; }, openTrade, closeTrade, context, contextAt, backToEntry, picture, mark, gotoMoment, tryPosition, dropLesson, labTradeId(id) { if (lab) lab.t.id = id; }, labTrade(t) { if (lab && lab.t.id === t.id) lab.t = Object.assign(lab.t, { fixed: t.fixed, submitted: t.submitted, off: t.off, orderAt: t.orderAt }); }, entryMoment, mount, unmount, get lab() { return lab; }, get chart() { return chartObj; }, get tools() { return tools; }, get view() { return view; } };
 })();

@@ -1,77 +1,73 @@
-// Startup, the main tabs, the address bar and the keyboard shortcuts. The work is in ui-kit.js, chart.js, price-feed.js and journal-view.js.
+// Startup, the areas of the desk, the address bar and the keyboard shortcuts. The work is in ui-kit.js, chart.js, price-feed.js and journal-view.js.
 
-// The panels of the page, each its own section (D91). Since D146 they sit under five tabs: Trade (the Chart, the Plan), Setups (the
-// setups, Found, Live now), Journal (your trades, their reviews, the statistics), Research and Settings (behind the gear). A view
-// is a panel, for the Review with the list it shows ("lab:found": the Found list, "lab:live": what is forming now, "lab:all": your
-// own trades). Each view has its own address; the old addresses forward.
-const MAIN_TABS = [["today", "tabTradeBtn", "todayTab"], ["chart", "tabTradeBtn", "chartTab"], ["journal", "tabJournalBtn", "journalTab"], ["lab", "tabJournalBtn", "labTab"], ["setups", "tabSetupsBtn", "setupsTab"], ["reports", "tabJournalBtn", "reportsTab"], ["research", "tabResearchBtn", "researchTab"], ["settings", "settingsBtn", "settingsTab"]];
-const TOPS = {
-  trade: { btn: "tabTradeBtn", views: [["chart", "Chart", "/trade"], ["today", "Plan", "/trade/plan"]] },
-  setups: { btn: "tabSetupsBtn", views: [["setups", "Rules", "/setups"], ["lab:found", "Found", "/setups/found"], ["lab:live", "Live now", "/setups/live"]] },
-  journal: { btn: "tabJournalBtn", views: [["journal", "Trades", "/journal"], ["lab:all", "Reviews", "/journal/reviews"], ["reports", "Statistics", "/journal/stats"]] },
-  research: { btn: "tabResearchBtn", views: [["research", "Research", "/research"]] },
-  settings: { btn: "settingsBtn", views: [["settings", "Settings", "/settings"]] },
+// The panels of the page, each its own section (D91). Since D153 they sit in five areas behind a left rail: Forward test (home, the
+// detector's trades), Backtest (the families, the found trades, the research), Reviews (the trader's own trades), Chart and
+// Statistics, with Settings behind the gear. A trade of any list opens the same review page (the Review's panel, "lab"):
+// /forward/trade/<id>, /backtest/trade/<id>, /trade/<id>. The Journal of hand logged trades keeps its address, out of the rail.
+const MAIN_TABS = [["day", "railToday", "dayTab"], ["today", "railChart", "todayTab"], ["chart", "railChart", "chartTab"], ["journal", "railForward", "journalTab"], ["lab", "railReviews", "labTab"], ["setups", "railBacktest", "setupsTab"], ["reports", "railStats", "reportsTab"], ["research", "railBacktest", "researchTab"], ["settings", "settingsBtn", "settingsTab"]];
+// the three lists of trades share the review page (the trader, 2026-10-18: "the chart next to the trades, I can switch between
+// trades fast"): Forward test the detector's trades, Backtest the found ones, Reviews the trader's own
+const AREAS = {
+  today: { btn: "railToday", views: [["day", "/"], ["lab:live", "/"]] }, // Live: the detector's open trades, each opens at /live/trade/<id>
+  forward: { btn: "railForward", views: [["lab:forward", "/forward"], ["journal", "/journal"]] },
+  backtest: { btn: "railBacktest", views: [["lab:found", "/backtest"], ["research", "/backtest/research"], ["setups", "/backtest/setups"]] },
+  reviews: { btn: "railReviews", views: [["lab:all", "/reviews"]] },
+  chart: { btn: "railChart", views: [["chart", "/chart"], ["today", "/chart"]] },
+  stats: { btn: "railStats", views: [["reports", "/stats"]] },
+  settings: { btn: "settingsBtn", views: [["settings", "/settings"]] },
 };
-const TOP_BAR = ["trade", "setups", "journal", "research"]; // the tabs of the top bar; the gear is a button
-const PATH_VIEW = {}; // "/trade/plan" -> "today", ...
-for (const t of Object.values(TOPS)) for (const [view, , p] of t.views) PATH_VIEW[p] = view;
-// the addresses of before D146, forwarded (D91, D93 and D146)
-const PAGE_ALIAS = { "/plan": "today", "/today": "today", "/chart": "chart", "/playbook": "setups", "/analytics": "reports", "/reports": "reports", "/review": "lab" };
+const PATH_VIEW = { "/": "day", "/live": "day", "/forward": "lab:forward", "/journal": "journal", "/backtest": "lab:found", "/backtest/found": "lab:found", "/backtest/research": "research", "/backtest/setups": "setups", "/reviews": "lab:all", "/review": "lab:all", "/chart": "chart", "/stats": "reports", "/settings": "settings" };
+// the addresses of before D153, forwarded (D91, D93, D146, D148)
+const PAGE_ALIAS = { "/plan": "day", "/today": "day", "/trade/plan": "day", "/setups/live": "day", "/journal/reviews": "lab:all", "/trade": "chart", "/playbook": "lab:found", "/setups": "lab:found", "/setups/found": "lab:found", "/research": "research", "/analytics": "reports", "/reports": "reports", "/journal/stats": "reports" };
 const tabNow = () => (MAIN_TABS.find(([, , panel]) => !$(panel).hidden) || MAIN_TABS[2])[0];
-// the view on screen: the panel, for the Review with its list
+// the view on screen: the panel, for the Review's panel with its list
 function viewNow() {
   const tab = tabNow();
   if (tab !== "lab") return tab;
   const src = typeof LabView !== "undefined" && LabView.source ? LabView.source() : {}; // LabView is a const of lab-view.js, not a window property
-  return src.source === "found" ? (src.found === "live" ? "lab:live" : "lab:found") : "lab:all";
+  return src.source === "found" ? (src.kind === "forward" ? "lab:forward" : src.kind === "live" ? "lab:live" : "lab:found") : "lab:all";
 }
-const topOf = (view) => Object.keys(TOPS).find((k) => TOPS[k].views.some(([v]) => v === view)) || "journal";
+const areaOf = (view) => {
+  if (view === "lab:forward") return "forward";
+  if (view === "lab:live") return "today";
+  if (view === "lab:found") return "backtest";
+  if (view === "lab:all") return "reviews";
+  return Object.keys(AREAS).find((k) => AREAS[k].views.some(([v]) => v === view)) || "forward";
+};
 function showView(view, push) {
   const [panel, list] = view.split(":");
-  if (panel === "lab" && typeof LabView !== "undefined" && LabView.setSource) LabView.setSource(list === "found" ? { source: "found", found: "new" } : list === "live" ? { source: "found", found: "live" } : { source: "all" });
+  if (panel === "lab" && typeof LabView !== "undefined" && LabView.setSource) LabView.setSource(list === "forward" ? { source: "found", found: "", kind: "forward" } : list === "live" ? { source: "found", found: "", kind: "live" } : list === "found" ? { source: "found", found: "", kind: "backtest" } : { source: "all" });
   showTab(panel, push);
 }
 function showTab(name, push) {
-  if (!MAIN_TABS.some(([n]) => n === name)) name = "journal";
+  if (!MAIN_TABS.some(([n]) => n === name)) name = "lab";
   for (const [n, , panel] of MAIN_TABS) $(panel).hidden = n !== name;
+  if (window.TodayView) { if (name === "day") TodayView.show(); else TodayView.hide(); } // D153: the trades of today
   if (name === "settings" && window.SettingsView) SettingsView.show();
   if (name === "reports" && window.ReportsView) ReportsView.show();
   if (name === "research" && window.ResearchView) ResearchView.show(); // D143: the research folder, read
   if (name === "setups" && window.PlaybookView) PlaybookView.show();
-  if (window.PlanView) { if (name === "today") PlanView.show(); else PlanView.hide(); }
+  if (window.PlanView) { if (name === "today" || (name === "chart" && window.ChartDesk && ChartDesk.panel === "plan")) PlanView.show(); else PlanView.hide(); } // D148: the plan lives in the Chart's Plan panel
   document.documentElement.dataset.tab = name;
   if (name !== "journal" && detailRow) closeDetail();
   if (name === "lab") LabView.show(); else LabView.hide(); // the Lab borrows the chart and gives it back (lab-view.js)
   if (name === "chart") ChartView.show();
   if (typeof WatchList !== "undefined") { if (name === "chart") WatchList.show(); else WatchList.hide(); } // its prices only while the Chart is on screen
-  paintTop();
+  paintRail();
   if (push !== false) writeHash();
 }
-// the top bar and the row of views under it follow the panel on screen
-function paintTop() {
-  const view = viewNow(), top = topOf(view);
-  document.documentElement.dataset.top = top;
-  for (const [k, t] of Object.entries(TOPS)) {
-    const b = $(t.btn), on = k === top;
-    if (k === "settings") { if (on) b.setAttribute("aria-current", "page"); else b.removeAttribute("aria-current"); continue; }
-    b.setAttribute("aria-selected", String(on)); b.tabIndex = on ? 0 : -1;
-  }
-  const row = $("subTabs"), views = TOPS[top].views, show = views.length > 1; // the row stays, empty, when a tab has one view: nothing moves (D56)
-  row.innerHTML = show ? views.map(([v, label]) => `<button type="button" role="tab" data-view="${v}" aria-selected="${v === view}" tabindex="${v === view ? 0 : -1}">${label}</button>`).join("") : "";
+// the rail follows the panel on screen
+function paintRail() {
+  const area = areaOf(viewNow());
+  document.documentElement.dataset.area = area;
+  for (const [k, a] of Object.entries(AREAS)) { const b = $(a.btn); if (!b) continue; if (k === area) b.setAttribute("aria-current", "page"); else b.removeAttribute("aria-current"); }
 }
-$("subTabs").addEventListener("click", (e) => { const b = e.target.closest("button[data-view]"); if (b) showView(b.dataset.view); });
-$("subTabs").addEventListener("keydown", (e) => {
-  const tabs = [...$("subTabs").querySelectorAll("button[role=tab]")], i = Math.max(0, tabs.findIndex((b) => b.getAttribute("aria-selected") === "true")), m = tabs.length;
-  const n = e.key === "ArrowRight" ? (i + 1) % m : e.key === "ArrowLeft" ? (i + m - 1) % m : e.key === "Home" ? 0 : e.key === "End" ? m - 1 : -1;
-  if (n < 0 || !m) return;
-  e.preventDefault(); showView(tabs[n].dataset.view); $("subTabs").querySelector(`[data-view="${tabs[n].dataset.view}"]`).focus();
-});
-for (const [, t] of Object.entries(TOPS)) $(t.btn).addEventListener("click", () => showView(t.views[0][0])); // a tab opens its first view
-$("mainTabs").addEventListener("keydown", (e) => {
-  const i = Math.max(0, TOP_BAR.indexOf(topOf(viewNow()))), m = TOP_BAR.length;
-  const n = e.key === "ArrowRight" ? (i + 1) % m : e.key === "ArrowLeft" ? (i + m - 1) % m : e.key === "Home" ? 0 : e.key === "End" ? m - 1 : -1;
+for (const [k, a] of Object.entries(AREAS)) { const b = $(a.btn); if (b) b.addEventListener("click", (e) => { e.preventDefault(); showView(a.views[0][0]); }); }
+$("rail").addEventListener("keydown", (e) => {
+  const keys = ["today", "forward", "backtest", "reviews", "chart", "stats"], i = Math.max(0, keys.indexOf(areaOf(viewNow()))), m = keys.length;
+  const n = e.key === "ArrowDown" ? (i + 1) % m : e.key === "ArrowUp" ? (i + m - 1) % m : e.key === "Home" ? 0 : e.key === "End" ? m - 1 : -1;
   if (n < 0) return;
-  e.preventDefault(); showView(TOPS[TOP_BAR[n]].views[0][0]); $(TOPS[TOP_BAR[n]].btn).focus();
+  e.preventDefault(); showView(AREAS[keys[n]].views[0][0]); $(AREAS[keys[n]].btn).focus();
 });
 // the Berlin clock of the top bar (the trader's clock: every time in the Cockpit is Berlin time)
 (function () {
@@ -98,14 +94,14 @@ function serialize(st) {
   const s = p.toString();
   return s ? "#" + s : "";
 }
-const pathOfView = (view) => { for (const t of Object.values(TOPS)) for (const [v, , p] of t.views) if (v === view) return p; return "/journal"; };
+const pathOfView = (view) => { for (const a of Object.values(AREAS)) for (const [v, p] of a.views) if (v === view) return p; return "/"; };
 function writeHash(kind) {
   if (applying) return;
   const st = stateNow(), h = serialize(st);
   const push = kind ? kind === "push" : !lastState || lastState.view_ !== st.view_ || lastState.view !== st.view || (st.trade && st.trade !== lastState.trade) || (st.tab === "lab" && st.lab !== lastState.lab);
   const sameTab = !lastState || lastState.view_ === st.view_; // a page's own query (?f=, ?s=, ?setup=: D143) stays with its page
   lastState = st;
-  // every view has its address (D91, D146): a review keeps its own (/review/<trade>, D45), the Journal its state in the hash
+  // every view has its address (D91, D148): a trade page keeps its own (/trade/<id>, /backtest/trade/<id>), the Journal its state in the hash
   const settingsPath = st.tab === "settings" && location.pathname.startsWith("/settings") ? location.pathname : "/settings";
   const labPath = st.tab === "lab" && st.lab && st.lab !== "/review" ? st.lab : null;
   const url = (labPath || (st.tab === "settings" ? settingsPath : pathOfView(st.view_))) + (sameTab ? location.search : "") + (st.tab === "journal" ? h : "");
@@ -121,21 +117,23 @@ function readHash() {
     let saved = null; try { saved = localStorage.getItem("nexusChartTf"); } catch (e) { /* storage blocked */ }
     chartTf = p.has("tf") ? pick("tf", CHART_TFS, "15m") : CHART_TFS.includes(saved) ? saved : "15m";
     paintTfTabs();
-    const path = location.pathname, inReview = path.startsWith("/review/");
-    // the view from the path; the old addresses (/, /#tab=chart, /plan, /chart, /playbook, /analytics, /review) still open their page and are written anew
-    const byPath = PATH_VIEW[path] || (path.startsWith("/settings/") ? "settings" : null) || PAGE_ALIAS[path];
-    const legacy = path === "/" ? pick("tab", MAIN_TABS.map((t) => t[0]), "journal") : "journal";
-    const view = inReview ? "lab" : byPath || legacy;
+    const path = location.pathname;
+    // a trade page: a taken trade (/trade/<id>, /review/<id> of before) or a found trade (/backtest/trade/<id>)
+    const tradePage = PAGE_ALIAS[path] ? null : /^\/(trade|review)\/.+/.test(path) ? "lab:all" : /^\/forward\/trade\/.+/.test(path) ? "lab:forward" : /^\/live\/trade\/.+/.test(path) ? "lab:live" : /^\/backtest\/trade\/.+/.test(path) ? "lab:found" : null;
+    // the view from the path; the old addresses (/#tab=chart, /plan, /playbook, /analytics, /review, ...) still open their page and are written anew
+    const byPath = (path === "/" && p.get("tab") ? null : PATH_VIEW[path]) || (path.startsWith("/settings/") ? "settings" : null) || PAGE_ALIAS[path];
+    const legacy = path === "/" && p.get("tab") ? pick("tab", MAIN_TABS.map((t) => t[0]), "day") : "day";
+    const view = tradePage || byPath || legacy;
     if (view.startsWith("lab:")) showView(view, false); else showTab(view, false);
-    if (inReview) LabView.route(path);
-    setView(pick("view", VIEWS, "open"), false);
+    if (tradePage) LabView.route(path); else if (view === "lab:all") LabView.route("/trade/"); // your trades open on the newest // /review of before: your newest trade
+    setView(path === "/journal/closed" ? "history" : pick("view", VIEWS, "open"), false);
     toolsView = ""; renderTools(); syncFilterControls();
     hashTrade = (p.get("trade") || "").slice(0, 300) || null;
     if (!hashTrade && detailRow) { const dlg = $("drawer"); if (dlg.open) dlg.close(); else afterDetailClosed(); }
     restoreTradeFromHash();
   } finally { applying = false; }
   lastState = stateNow();
-  if (location.pathname === "/" || location.hash.includes("tab=") || PAGE_ALIAS[location.pathname]) writeHash("replace"); // an old address: written as the view's own
+  if (location.hash.includes("tab=") || PAGE_ALIAS[location.pathname] || location.pathname.startsWith("/review/")) writeHash("replace"); // an old address: written as the view's own
 }
 function restoreTradeFromHash() {
   if (!hashTrade) return;
@@ -144,6 +142,25 @@ function restoreTradeFromHash() {
   if (r) { hashTrade = null; openDetail(r); }
 }
 window.addEventListener("popstate", () => readHash());
+
+// ---------------------------------------------------------------- links inside the desk stay inside it (D148)
+// a plain link to one of the desk's own addresses changes the page in place, so the chart and the lists keep their state
+document.addEventListener("click", (e) => {
+  if (e.defaultPrevented || e.button !== 0 || e.ctrlKey || e.metaKey || e.shiftKey || e.altKey) return;
+  const a = e.target.closest && e.target.closest("a[href]");
+  if (!a || a.target || a.hasAttribute("download") || a.origin !== location.origin) return;
+  const p = a.pathname;
+  if (p.startsWith("/api/") || p.startsWith("/screenshots/") || /\.[a-z0-9]+$/i.test(p)) return;
+  if (a.getAttribute("href").startsWith("#")) return; // an anchor on the page
+  e.preventDefault();
+  if (a.href === location.href) return;
+  const block = a.hash && /^#jr[A-Z]\w*$/.test(a.hash) ? a.hash.slice(1) : null; // a block of the Journal: the address stays clean, the page scrolls
+  history.pushState({ nx: 1 }, "", a.pathname + a.search + (block ? "" : a.hash));
+  readHash();
+  if (block) requestAnimationFrame(() => { const el = $(block); if (el) el.scrollIntoView({ block: "start", behavior: "smooth" }); });
+  if (a.hash && a.hash.includes("coin=") && typeof ChartView !== "undefined" && ChartView.openCoinFromHash) ChartView.openCoinFromHash();
+});
+
 
 // ---------------------------------------------------------------- dialogs opened from the top bar
 function openDialog(id) { const d = $(id); if (!d.open) d.showModal(); }
@@ -164,7 +181,7 @@ document.addEventListener("keydown", (e) => {
   if (dlg && dlg.id !== "drawer") return;
   if (t && t.closest && t.closest("#chartWrap") && ["+", "-", "=", "_", "0", "f", "F", "ArrowUp", "ArrowDown", "ArrowLeft", "ArrowRight", "Home", "End"].includes(e.key)) return; // the chart has its own keys
   const k = e.key;
-  if (document.documentElement.dataset.tab === "lab" && k !== "?") return; // Review has its own keys (lab-view.js): n is the name there, not Add trade
+  if (document.documentElement.dataset.tab === "lab" && k !== "?") return; // the trade page has its own keys (lab-view.js): n is the name there, not Add trade
   if (goPending && Date.now() < goPending) {
     goPending = 0;
     const v = { o: "open", h: "history" }[k.toLowerCase()];
@@ -176,7 +193,6 @@ document.addEventListener("keydown", (e) => {
   else if (k === "n" && !dlg) { e.preventDefault(); showTab("journal"); openAddDialog(); }
   else if (k === "/") { e.preventDefault(); if (dlg) closeDetail(); goView("history"); const f = $("fSearch"); if (f) f.focus(); }
   else if (k === "c" && row) { e.preventDefault(); copyText(tradeText(row), "the trade"); }
-  else if (k === "d" && row) { e.preventDefault(); drawOnTradingView(row); }
   else if (k === "e" && row) { e.preventDefault(); openEdit(row.key); }
   else if (k === "Delete" && row) { e.preventDefault(); openDelete(row.key); }
 });
@@ -187,7 +203,7 @@ document.addEventListener("keydown", (e) => {
   if (cached) applyJournal(cached);
   readHash();
   renderAll();
-  await Promise.all([loadJournal(), loadTvDrawings()]);
+  await loadJournal();
   renderAll(); restoreTradeFromHash();
   // shown once filled in with the server's journal (index.html): a first frame of the loading state, replaced a moment later,
   // moved the footer (2026-10-04, a layout shift only under load)

@@ -2,9 +2,11 @@
 Run with:  npm run test:server   (or python -m unittest discover -s cockpit/tests -p "test_*.py")
 The server runs on a free port with a temporary journal folder, so the real journal is never touched."""
 
+import atexit
 import base64
 import json
 import os
+import shutil
 import sys
 import tempfile
 import threading
@@ -15,6 +17,8 @@ import urllib.request
 from http.server import ThreadingHTTPServer
 
 TMP = tempfile.mkdtemp(prefix="nexus-journal-test-")
+# D157: the temp folders are removed when the run ends (3,800 of them had piled up in the temp folder, about 3 GB)
+atexit.register(shutil.rmtree, TMP, True)
 os.environ["NEXUS_JOURNAL_DIR"] = TMP
 os.environ["NEXUS_HISTORY"] = (
     "0"  # and never the real Kraken history: a test reads only what it made itself
@@ -366,6 +370,7 @@ class DevReloadTests(ServerCase):
     def tearDown(self):
         server.WATCH_DIRS = self.old_dirs
         os.environ.pop("NEXUS_DEV_RELOAD", None)
+        shutil.rmtree(self.watch, ignore_errors=True)
 
     def touch(self, name):
         path = os.path.join(self.watch, name)

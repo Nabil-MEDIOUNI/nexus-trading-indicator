@@ -56,19 +56,19 @@ function scan(coin, c, now) {
   const out = [];
   if (c.b5.length < 500) return out; // the finder's own floor: too little history for the swings and the sessions
   const since = now - 2 * DAY;
-  // ---- 1. the trader's London setup (the finder of D134 to D136)
+  // ---- 1. the London setup (the finder of D134 to D136; D157: one setup among the others, no "Mine" in its name)
   for (const f of T.findIn(c, coin, since, now + 1)) {
     if (f.orderAt > now) continue;
     const state = stateOf(f.outcome, now);
-    out.push(finding(coin, `london|${f.orderAt}|${f.side}`, { side: f.side, kz: f.kz, setup: `Mine: ${f.setup}`, orderAt: f.orderAt, touchAt: f.touchAt, entry: f.entry, stop: f.stop, target: f.target, facts: f.facts, study: f.study || "", live: { state, since: f.orderAt }, result: resultOf(f.outcome) }));
+    out.push(finding(coin, `london|${f.orderAt}|${f.side}`, { side: f.side, kz: f.kz, setup: f.setup, orderAt: f.orderAt, touchAt: f.touchAt, entry: f.entry, stop: f.stop, target: f.target, facts: f.facts, study: f.study || "", live: { state, since: f.orderAt }, result: resultOf(f.outcome) }));
   }
   // London open now: an Asia level touched and no change of character yet is a forming setup
   const boxes = K.sessionBoxes(c.b5), days = K.dayLevels(c.b5), ldn = boxes.find((x) => x.key === "London" && x.start <= now && x.end > now);
   if (ldn) {
     const levels = K.kzLevels(ldn, boxes, days, c.b5).filter((lv) => lv.key === "Asia" && lv.today);
     for (const ev of K.touches(ldn, levels, c.b5)) {
-      if (out.some((f) => f.touchAt === ev.t && /^Mine/.test(f.setup))) continue;
-      out.push(finding(coin, `london-forming|${ev.t}|${ev.side}`, { side: ev.side, kz: "London", setup: "Mine: London Asia Sweep, 5m CHoCH 0.5 (forming)", orderAt: ev.t, touchAt: ev.t, entry: null, stop: null, target: null, facts: [{ t: ev.t, text: `London touched the Asia ${ev.level.side} (${said(ev.level.price)}): waiting for the 5m change of character ${ev.side === 1 ? "up" : "down"}` }], live: { state: "forming", since: ev.t } }));
+      if (out.some((f) => f.touchAt === ev.t && /^London Asia Sweep/.test(f.setup))) continue;
+      out.push(finding(coin, `london-forming|${ev.t}|${ev.side}`, { side: ev.side, kz: "London", setup: "London Asia Sweep, 5m CHoCH 0.5 (forming)", orderAt: ev.t, touchAt: ev.t, entry: null, stop: null, target: null, facts: [{ t: ev.t, text: `London touched the Asia ${ev.level.side} (${said(ev.level.price)}): waiting for the 5m change of character ${ev.side === 1 ? "up" : "down"}` }], live: { state: "forming", since: ev.t } }));
     }
   }
   // ---- 2 and 3. the second round's nine (D139) and the Judas swings (D144) left the detector with D145: under 60 percent, they are
@@ -143,9 +143,33 @@ function scan(coin, c, now) {
           }
         }
       }
-      // forming: the level taken in an open window, no confirmation closed yet, setups of this window waiting
+      // forming: the level taken in an open window, no confirmation closed yet. D154: one row per known family that waits on this
+      // take (the trader: "trades forming from setups that we know of"), named after it, so Live ranks it by its record. A family
+      // of "the high" waits only on a take of the high, "the low" on the low, "high or low" on both; a reversal trades against the
+      // take, a break with it.
       if (!fired && kz.end > now && row.touchAt && !(row.k && Object.values(row.k).some((x) => x.T && Object.values(x.T).some((T) => T <= now)))) {
-        out.push(finding(coin, `autopsy-forming|${pairIdx}|${kz.start}`, { side: -row.first, kz: p.kz, setup: `${here.length} setup${here.length > 1 ? "s" : ""} of ${A.WINDOW[{ London: 2, NYAM: 4, NYPM: 6, Out1: 3, Out2: 5, Out3: 7 }[p.kz]]} (forming)`, orderAt: row.touchAt, touchAt: row.touchAt, entry: null, stop: null, target: null, facts: [{ t: row.touchAt, text: `Price reached the ${row.first === 1 ? "high" : "low"} (${said(row.first === 1 ? row.H : row.L)}) of ${p.key.split("|")[1] === "NYAM" ? "New York AM" : p.key.split("|")[1]}: waiting for the 5m or 15m turn, then the conditions are read` }], live: { state: "forming", since: row.touchAt } }));
+        const fams = new Map();
+        for (const s of here) {
+          const fam = s.family || String(s.name).split(", ")[0], m = / (high or low|high|low) (reversal|break)$/.exec(fam);
+          if (!m || (m[1] === "high" && row.first !== 1) || (m[1] === "low" && row.first !== -1)) continue;
+          if (!fams.has(fam)) fams.set(fam, { n: 0, rev: m[2] === "reversal" });
+          fams.get(fam).n++;
+        }
+        const where = p.key.split("|")[1] === "NYAM" ? "New York AM" : p.key.split("|")[1];
+        // D157, the trader: "at least I should know what to expect, the positions are important". The position if the turn
+        // closed now, the way the setups set it (engine/session-edge2.js): the entry at the last close, the stop past the furthest
+        // point price reached since the take (a hair beyond, BUF), the target at 1.5R. A reversal's stop sits past the sweep, a
+        // break's past its pullback. Planned, never an order: it moves with every candle until the turn closes.
+        const level = row.first === 1 ? row.H : row.L, last = c.b5[c.b5.length - 1], px0 = last ? last.close : NaN, BUF = 0.0001;
+        const planOf = (side) => {
+          let ext = side === 1 ? Infinity : -Infinity;
+          for (let i = c.b5.length - 1; i >= 0 && c.b5[i].time >= row.touchAt - M5; i--) { const v = side === 1 ? c.b5[i].low : c.b5[i].high; if (side === 1 ? v < ext : v > ext) ext = v; }
+          const stop = ext - side * ext * BUF, risk = side * (px0 - stop);
+          return Number.isFinite(risk) && risk > 0 ? { level, entry: px0, stop, target: px0 + side * 1.5 * risk } : { level };
+        };
+        for (const [fam, g] of fams) {
+          out.push(finding(coin, `autopsy-forming|${pairIdx}|${kz.start}|${fam}`, { side: g.rev ? -row.first : row.first, kz: p.kz, setup: `${fam} (forming)`, orderAt: row.touchAt, touchAt: row.touchAt, entry: null, stop: null, target: null, plan: planOf(g.rev ? -row.first : row.first), facts: [{ t: row.touchAt, text: `Price reached the ${row.first === 1 ? "high" : "low"} (${said(row.first === 1 ? row.H : row.L)}) of ${where}: ${g.n} variant${g.n > 1 ? "s" : ""} of this setup wait for the 5m or 15m turn, then the conditions are read` }], live: { state: "forming", since: row.touchAt } }));
+        }
       }
     }
   }

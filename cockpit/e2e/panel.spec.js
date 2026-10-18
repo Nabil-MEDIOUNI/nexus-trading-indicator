@@ -41,21 +41,5 @@ test("a shared link with the trade opens its panel", async ({ app, page }) => {
   await expect(page.locator("#dStatus")).toContainText("Take profit hit");
 });
 
-test("Draw on TradingView records the drawing, then Open and Remove appear, Remove takes it away", async ({ app, page }) => {
-  await openPanel(app, page);
-  await page.getByRole("button", { name: "Draw on TradingView" }).click();
-  await expect(page.locator("#tvState")).toContainText("Drawn on TradingView");
-  await expect(page.locator("#detailTvOpenBtn")).toBeVisible();
-  await expect(page.locator("#detailTvRemoveBtn")).toBeVisible();
-  await page.locator("#detailTvRemoveBtn").click();
-  await expect(page.locator("#detailTvRemoveBtn")).toBeHidden();
-});
+// D148: the Journal draws nothing on TradingView any more (the Cockpit's chart is the chart); the drawer's TradingView buttons and their tests are gone
 
-test.describe("TradingView not running", () => {
-  test.use({ tvMock: "notrunning" });
-  test("says what to do instead of failing silently", async ({ app, page }) => {
-    await openPanel(app, page);
-    await page.getByRole("button", { name: "Draw on TradingView" }).click();
-    await expect(page.locator("#tvState")).toContainText("remote-debugging-port");
-  });
-});

@@ -9,76 +9,89 @@
     ["terms", "Terms"],
     ["about", "About and credits"],
   ];
+  const NAV_IC = { trading: "i-zap", data: "i-download", privacy: "i-book", terms: "i-note", about: "i-info" }; // D157: the menu with icons
   const $ = (id) => document.getElementById(id);
   const esc = (s) => String(window.NexusText ? NexusText.plainText(s) : s == null ? "" : s).replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]); // D105
   const partNow = () => { const m = location.pathname.match(/^\/settings\/([a-z]+)/); return m && PARTS.some(([k]) => k === m[1]) ? m[1] : "trading"; };
   const ext = (href, text) => `<a href="${href}" target="_blank" rel="noopener noreferrer">${text}</a>`;
 
   // D143, 10.10d: the trader's settings, one file on the server (`/api/settings`), read by every page
-  let settings = null, setups = null;
+  let settings = null;
   const COINS = () => (typeof WATCHLIST !== "undefined" ? WATCHLIST : []);
   const BODY = {
+    // D157, the trader: "the settings look awful, do better on the layout and the content". Four cards, each with what it changes
+    // in one line: the sound, the account (with what its numbers mean in USD), the coins watched (chips), the setups retired.
+    // Every change saves by itself: a switch or a chip at once, a number when its field is left.
     trading: () => {
       const s = settings, acc = (s && s.account) || {};
-      const on = (list, v) => (s && list && list.includes(v) ? " checked" : "");
+      const watched = (c) => (s && (!s.coins || !s.coins.length || s.coins.includes(c)) ? " checked" : "");
+      const ic = (id) => `<svg class="ic" aria-hidden="true" focusable="false"><use href="#${id}"/></svg>`;
+      const num = (id, label, unit, v, min, max, step, tip) => `<div class="field set-num"><label for="${id}">${label}</label><div class="set-unit"><input id="${id}" type="number" inputmode="decimal" min="${min}" max="${max}" step="${step}" value="${esc(v)}" aria-describedby="${id}H"><span aria-hidden="true">${unit}</span></div><p class="set-help" id="${id}H">${tip}</p></div>`;
+      const retired = (s && s.retired) || [];
       return `
-      <h2>Trading</h2>
-      <p class="set-lead">What the pages say out loud and which coins and setups they watch. The account numbers are kept for the record: the Cockpit speaks R, 1R is ${acc.size ? (acc.size / 100).toFixed(0) + " USD on this account" : "1 percent of the account"}.</p>
-      ${s ? `<form id="setTrading" class="set-form" novalidate>
-        <h3>Sounds</h3>
-        <label class="set-check"><input type="checkbox" id="stSounds"${s.sounds ? " checked" : ""}> A sound when a price alert fires, a setup forms or enters, or a trade closes</label>
-        <h3>The account</h3>
-        <div class="form-grid three">
-          <div class="field"><label for="stSize">Account size (USD)</label><input id="stSize" type="number" min="100" step="100" value="${esc(acc.size)}"></div>
-          <div class="field"><label for="stPass">Target (percent)</label><input id="stPass" type="number" min="1" max="100" step="0.5" value="${esc(acc.passPct)}"></div>
-          <div class="field"><label for="stFloor">Floor (percent)</label><input id="stFloor" type="number" min="1" max="100" step="0.5" value="${esc(acc.floorPct)}"></div>
-          <div class="field"><label for="stDay">Day stop (R)</label><input id="stDay" type="number" min="0.1" max="10" step="0.1" value="${esc(acc.dayStopR)}"></div>
-          <div class="field"><label for="stRisk">Risk per trade (percent)</label><input id="stRisk" type="number" min="0.1" max="5" step="0.1" value="${esc(s.riskPct)}"></div>
+      <div class="set-headrow"><h2>Trading</h2><span class="set-saved" id="stNote" role="status" aria-live="polite">Changes save by themselves</span></div>
+      ${s ? `<form id="setTrading" class="set-form set-cards" novalidate>
+        <div class="set-col">
+        <section class="set-card" aria-labelledby="stAlertsH">
+          <div class="set-card-h">${ic("i-bell")}<div><h3 id="stAlertsH">Alerts</h3><p>A new setup forming says so in the bell and with a toast.</p></div></div>
+          <label class="set-toggle" for="stSounds"><span><b>Sound</b><span class="k">One sound a check, then 30 seconds of quiet. The bell mutes it too.</span></span><input type="checkbox" role="switch" class="set-switch" id="stSounds"${s.sounds ? " checked" : ""}></label>
+        </section>
+        <section class="set-card" aria-labelledby="stCoinsH">          <div class="set-card-h">${ic("i-chart")}<div><h3 id="stCoinsH">Coins watched</h3><p>Live, the alerts and the Chart's list show these coins. <span id="stCoinsN"></span></p></div><button type="button" class="btn sm" id="stAll">All</button></div>
+          <div class="set-chips" id="stCoins">${COINS().map((c) => `<label class="set-chip"><input type="checkbox" name="coin" value="${esc(c)}"${watched(c)}><span>${esc(c)}</span></label>`).join("")}</div>
+        </section>
         </div>
-        <p class="k">The evaluation: +${esc(acc.passPct)} percent is +${esc(acc.passPct)}R, the floor ${esc(acc.floorPct)} percent is ${esc(acc.floorPct)}R, the day stop ${esc(acc.dayStopR)}R (your rule). Analytics and the Plan read these.</p>
-        <h3>Coins watched</h3>
-        <p class="k">The Plan's market table and the live setup alerts follow these. None picked means every coin.</p>
-        <div class="set-checks" id="stCoins">${COINS().map((c) => `<label class="set-check"><input type="checkbox" name="coin" value="${esc(c)}"${on(s.coins, c)}> ${esc(c)}</label>`).join("")}</div>
-        <h3>Setups active</h3>
-        <p class="k">The setups whose forming and entry states are said out loud. None picked means every validated setup.</p>
-        <div class="set-checks set-checks-wide" id="stSetups">${setups === null ? '<p class="k">Reading the setups…</p>' : setups.length ? setups.map((x) => `<label class="set-check"><input type="checkbox" name="setup" value="${esc(x.name)}"${on(s.setups, x.name)}> ${esc(x.name)} <span class="k">(${x.found.n} in Found)</span></label>`).join("") : '<p class="k">No setup in Found yet.</p>'}</div>
-        <div class="lab-btns"><button type="submit" class="btn primary" id="stSave">Save</button><span class="k" id="stNote" role="status" aria-live="polite"></span></div>
-      </form>` : '<p class="k">Reading the settings…</p>'}`;
+        <div class="set-col">
+        <section class="set-card" aria-labelledby="stAccH">
+          <div class="set-card-h">${ic("i-stats")}<div><h3 id="stAccH">Prop account</h3><p>The evaluation's rules. Statistics and the plan read them.</p></div></div>
+          <div class="set-grid">
+            ${num("stSize", "Size", "USD", acc.size, 100, 10000000, 100, "The account's nominal capital")}
+            ${num("stRisk", "Risk a trade", "%", s.riskPct, 0.1, 5, 0.1, "1R, the loss when a stop is hit")}
+            ${num("stDay", "Day stop", "R", acc.dayStopR, 0.1, 10, 0.1, "No new trade once lost in a day")}
+            ${num("stPass", "Target", "%", acc.passPct, 1, 100, 0.5, "The gain that passes the evaluation")}
+            ${num("stFloor", "Floor", "%", acc.floorPct, 1, 100, 0.5, "The loss that ends it")}
+          </div>
+          <p class="set-sum" id="stSum"></p>
+        </section>
+        <section class="set-card" aria-labelledby="stRetH">
+          <div class="set-card-h">${ic("i-stop")}<div><h3 id="stRetH">Retired setups</h3><p>No new trades and no alerts. Their trades so far stay in Forward and Backtest.</p></div></div>
+          ${retired.length ? `<ul class="set-retired">${retired.map((r) => `<li><span>${esc(r)}</span><button type="button" class="btn sm" data-unretire="${esc(r)}">Detect again</button></li>`).join("")}</ul>` : `<p class="k set-none">None. A setup is retired on its page in <a class="lab-link" href="/backtest/setups">Backtest</a>.</p>`}
+        </section>
+        </div>
+        <button type="submit" id="stSave" hidden>Save</button>
+      </form>` : '<div aria-busy="true">' + '<span class="skel-bar" style="width:60%;height:14px;margin:12px 0"></span>'.repeat(5) + '</div>'}`;
     },
+    // D157: Your data in three cards (export, clear this browser, delete everything), each one line; where each thing is kept
+    // folds under them
     data: () => `
-      <h2>Your data</h2>
-      <p class="set-lead">Everything stays on this computer. The Cockpit has no account, no server on the internet and no tracking.</p>
-      <h3>What is kept, and where</h3>
+      <div class="set-headrow"><h2>Your data</h2></div>
+      <p class="set-lead">Everything stays on this computer: no account, no server on the internet, no tracking.</p>
+      <div class="set-cards set-cards-3">
+        <section class="set-card set-action-card">
+          <div class="set-card-h"><svg class="ic" aria-hidden="true" focusable="false"><use href="#i-download"/></svg><div><h3>Export everything</h3><p>One file with your trades, reviews, talks and scripts.</p></div></div>
+          <a class="btn" href="/api/data/export" download="nexus-cockpit-data.json">Export</a>
+        </section>
+        <section class="set-card set-action-card">
+          <div class="set-card-h"><svg class="ic" aria-hidden="true" focusable="false"><use href="#i-eraser"/></svg><div><h3>Clear this browser</h3><p>The chart view and panel sizes go back to their defaults. Your trades stay.</p></div></div>
+          <button type="button" class="btn" id="setClearBrowser">Clear this browser</button>
+        </section>
+        <section class="set-card set-action-card danger">
+          <div class="set-card-h"><svg class="ic" aria-hidden="true" focusable="false"><use href="#i-trash"/></svg><div><h3>Delete everything</h3><p>Your trades, reviews and backups, for good. The market data stays.</p></div></div>
+          <label class="set-confirm-l" for="setDeleteWord">Type DELETE to confirm</label>
+          <div class="set-confirm"><input id="setDeleteWord" autocomplete="off" spellcheck="false" placeholder="DELETE"><button type="button" class="btn danger" id="setDelete" disabled>Delete</button></div>
+        </section>
+      </div>
+      <p class="set-note" id="setNote" role="status" aria-live="polite"></p>
+      <details class="set-where"><summary>Where each thing is kept</summary>
       <table class="set-table">
         <thead><tr><th scope="col">What</th><th scope="col">Where</th></tr></thead>
         <tbody>
-          <tr><td>Your trades logged by hand, with their screenshots</td><td><code>cockpit/data/journal.json</code>, <code>cockpit/data/screenshots</code></td></tr>
-          <tr><td>Your reviews: the talks with Claude, what happened, the verdicts, their versions</td><td><code>cockpit/data/lab</code></td></tr>
-          <tr><td>The setups' scripts and what the system missed</td><td><code>cockpit/data/lab</code></td></tr>
-          <tr><td>Copies the Cockpit made of your journal and reviews</td><td><code>cockpit/data/backups</code></td></tr>
-          <tr><td>Market data: Kraken's candles and the market map (public, the same for anyone)</td><td><code>cockpit/data/candles.sqlite</code> and the folder <code>nexus-cockpit</code> in your local app data</td></tr>
-          <tr><td>This browser: your chart view, layers, indicator and drawing settings, panel widths, a cache of reads</td><td>This site's storage in this browser</td></tr>
+          <tr><td>Trades logged by hand and their screenshots</td><td><code>cockpit/data/journal.json</code>, <code>cockpit/data/screenshots</code></td></tr>
+          <tr><td>Reviews, talks, verdicts, scripts</td><td><code>cockpit/data/lab</code></td></tr>
+          <tr><td>The Cockpit's copies of them</td><td><code>cockpit/data/backups</code></td></tr>
+          <tr><td>Kraken's candles and the market map</td><td><code>cockpit/data/candles.sqlite</code>, <code>nexus-cockpit</code> in your local app data</td></tr>
+          <tr><td>Your chart view and panel sizes</td><td>This browser's storage</td></tr>
         </tbody>
-      </table>
-      <div class="set-actions">
-        <div class="set-action">
-          <h3>Export everything</h3>
-          <p>One file with your journal, your reviews with their talks and versions, the setups' scripts and what the system missed.</p>
-          <a class="btn" href="/api/data/export" download="nexus-cockpit-data.json">Export everything</a>
-        </div>
-        <div class="set-action">
-          <h3>Clear this browser</h3>
-          <p>The chart view, layers, indicator and drawing settings and panel widths go back to their defaults. Your trades and reviews stay.</p>
-          <button type="button" class="btn" id="setClearBrowser">Clear this browser</button>
-        </div>
-        <div class="set-action danger">
-          <h3>Delete everything</h3>
-          <p>Deletes your trades, screenshots, reviews, talks, scripts, notes and backups for good. It cannot be undone: export first if you may want them back. The market data stays: it is public.</p>
-          <label for="setDeleteWord">Type DELETE to confirm</label>
-          <div class="set-row"><input id="setDeleteWord" autocomplete="off" spellcheck="false" placeholder="DELETE"><button type="button" class="btn danger" id="setDelete" disabled>Delete everything</button></div>
-        </div>
-      </div>
-      <p class="set-note" id="setNote" role="status" aria-live="polite"></p>`,
+      </table></details>`,
     privacy: () => `
       <h2>Privacy</h2>
       <p class="set-lead">The Cockpit is a tool you run on your own computer. It collects nothing about you for anyone.</p>
@@ -116,38 +129,51 @@
 
   function render() {
     const part = partNow(), el = $("settingsBody"); if (!el) return;
-    el.innerHTML = `<div class="set-wrap"><nav class="set-nav" aria-label="Settings">${PARTS.map(([k, t]) => `<a href="/settings/${k}" data-part="${k}"${k === part ? ' aria-current="page"' : ""}>${esc(t)}</a>`).join("")}</nav><article class="set-body">${BODY[part]()}</article></div>`;
+    el.innerHTML = `<div class="set-wrap"><nav class="set-nav" aria-label="Settings">${PARTS.map(([k, t]) => `<a href="/settings/${k}" data-part="${k}"${k === part ? ' aria-current="page"' : ""}><svg class="ic sm" aria-hidden="true" focusable="false"><use href="#${NAV_IC[k]}"/></svg>${esc(t)}</a>`).join("")}</nav><article class="set-body">${BODY[part]()}</article></div>`;
     document.title = `${PARTS.find(([k]) => k === part)[1]} | Nexus Cockpit`;
     if (part === "about") fetch("/api/version", { cache: "no-store" }).then((r) => r.json()).then((v) => { const n = $("setVersion"); if (n) n.textContent = `Running since ${new Date(v.started).toLocaleString("en-GB", { timeZone: "Europe/Berlin" })} Berlin time.`; }).catch(() => {});
     if (part === "data") wire();
     if (part === "trading") wireTrading();
   }
   async function wireTrading() {
-    if (!settings || setups === null) {
-      const [s, u] = await Promise.all([
-        fetch("/api/settings", { cache: "no-store" }).then((r) => r.json()).then((j) => j.settings).catch(() => null),
-        fetch("/api/lab/setups", { cache: "no-store" }).then((r) => r.json()).then((j) => (j.setups || []).filter((x) => x.found.n > 0)).catch(() => []),
-      ]);
-      settings = s || settings || { sounds: true, coins: [], setups: [], riskPct: 1, account: { size: 5000, passPct: 10, floorPct: 6, dayStopR: 1 } }; setups = u;
+    if (!settings) {
+      const s = await fetch("/api/settings", { cache: "no-store" }).then((r) => r.json()).then((j) => j.settings).catch(() => null);
+      settings = s || { sounds: true, coins: [], setups: [], riskPct: 1, account: { size: 5000, passPct: 10, floorPct: 6, dayStopR: 1 } };
       if (partNow() === "trading") render(); return;
     }
     const form = $("setTrading"); if (!form) return;
-    form.addEventListener("submit", async (e) => {
-      e.preventDefault();
+    const usd = (x) => Math.round(x).toLocaleString("en-US");
+    const sum = () => { const z = +$("stSize").value, r = +$("stRisk").value, p = +$("stPass").value, f = +$("stFloor").value, d = +$("stDay").value; $("stSum").textContent = z > 0 ? `1R is ${usd((z * r) / 100)} USD. The day stops at ${usd((z * r * d) / 100)} USD lost, the evaluation passes at ${usd(z * (1 + p / 100))} USD and ends at ${usd(z * (1 - f / 100))} USD.` : ""; };
+    const count = () => { const n = form.querySelectorAll('input[name="coin"]:checked').length; $("stCoinsN").textContent = `${n} of ${COINS().length}.`; };
+    sum(); count();
+    let seq = 0;
+    async function save() {
+      const my = ++seq;
       const body = {
         sounds: $("stSounds").checked, riskPct: +$("stRisk").value,
         account: { size: +$("stSize").value, passPct: +$("stPass").value, floorPct: +$("stFloor").value, dayStopR: +$("stDay").value },
         coins: [...form.querySelectorAll('input[name="coin"]:checked')].map((i) => i.value),
-        setups: [...form.querySelectorAll('input[name="setup"]:checked')].map((i) => i.value),
+        setups: [], // every validated setup (D153: the list left the page)
       };
-      $("stSave").disabled = true;
+      if (!body.coins.length) { $("stNote").textContent = "Pick one coin at least."; return; }
+      if (body.coins.length === COINS().length) body.coins = []; // all of them: saved as every coin, new coins included
+      $("stNote").textContent = "Saving";
       try {
         const r = await fetch("/api/settings", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
-        const j = await r.json(); if (!r.ok) throw new Error(j.error || "Not saved");
+        const j = await r.json(); if (!r.ok) throw new Error(j.message || j.error || "Not saved");
+        if (my !== seq) return;
         settings = j.settings; $("stNote").textContent = "Saved.";
         document.dispatchEvent(new CustomEvent("nexus-settings", { detail: { settings } }));
-      } catch (err) { $("stNote").textContent = "Not saved: " + (window.NexusText ? NexusText.plainText(err.message) : err.message); }
-      $("stSave").disabled = false;
+      } catch (err) { if (my === seq) $("stNote").textContent = "Not saved: " + (window.NexusText ? NexusText.plainText(err.message) : err.message); }
+    }
+    form.addEventListener("submit", (e) => { e.preventDefault(); save(); });
+    form.addEventListener("change", (e) => { if (e.target.name === "coin") count(); save(); }); // a switch or a chip at once, a number when its field is left
+    form.addEventListener("input", (e) => { if (e.target.type === "number") sum(); });
+    form.addEventListener("click", async (e) => {
+      if (e.target.closest("#stAll")) { form.querySelectorAll('input[name="coin"]').forEach((i) => { i.checked = true; }); count(); save(); return; }
+      const u = e.target.closest("[data-unretire]"); if (!u) return;
+      const next = (settings.retired || []).filter((x) => x !== u.dataset.unretire);
+      try { const r = await fetch("/api/settings", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ retired: next }) }), j = await r.json(); if (!r.ok) throw new Error(j.message || "Not saved"); settings = j.settings; document.dispatchEvent(new CustomEvent("nexus-settings", { detail: { settings } })); render(); } catch (err) { $("stNote").textContent = "Not saved: " + err.message; }
     });
   }
   function say(t) { const n = $("setNote"); if (n) n.textContent = t; }

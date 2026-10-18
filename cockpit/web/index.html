@@ -18,12 +18,14 @@
     var h = new URLSearchParams(location.hash.slice(1)), d = document.documentElement, path = location.pathname;
     d.classList.add("booting"); setTimeout(function () { d.classList.remove("booting"); }, 2500);
     var tb = h.get("tab");
-    /* the five tabs (D146) and the addresses of before, which forward */
-    var pages = { "/trade": "chart", "/trade/plan": "today", "/setups": "setups", "/setups/found": "lab", "/setups/live": "lab", "/journal": "journal", "/journal/reviews": "lab", "/journal/stats": "reports", "/research": "research", "/settings": "settings",
-      "/plan": "today", "/today": "today", "/chart": "chart", "/playbook": "setups", "/analytics": "reports", "/reports": "reports" };
-    d.dataset.tab = path === "/review" || path.indexOf("/review/") === 0 ? "lab" : pages[path] || (path.indexOf("/settings/") === 0 ? "settings" : path === "/" && tb && tb !== "lab" && /^(today|chart|journal|setups|reports|research|settings)$/.test(tb) ? tb : "journal");
-    var tops = { chart: "trade", today: "trade", setups: "setups", journal: "journal", reports: "journal", research: "research", settings: "settings" };
-    d.dataset.top = d.dataset.tab === "lab" ? (path.indexOf("/setups/") === 0 ? "setups" : "journal") : tops[d.dataset.tab] || "journal";
+    /* the desk (D153): Live is home, Forward, Backtest, Reviews, Chart, Statistics, Settings; the addresses of before forward */
+    var pages = { "/": "day", "/live": "day", "/forward": "lab", "/journal": "journal", "/backtest": "lab", "/backtest/found": "lab", "/backtest/research": "research", "/backtest/setups": "setups", "/reviews": "lab", "/chart": "chart", "/stats": "reports", "/settings": "settings",
+      "/plan": "day", "/today": "day", "/trade": "chart", "/trade/plan": "day", "/setups": "lab", "/setups/found": "lab", "/setups/live": "day", "/journal/reviews": "lab", "/review": "lab", "/research": "research", "/playbook": "lab", "/analytics": "reports", "/reports": "reports", "/journal/stats": "reports" };
+    var tradePage = path !== "/trade/plan" && /^\/(trade|review|backtest\/trade|forward\/trade|live\/trade)\/./.test(path);
+    d.dataset.tab = tradePage ? "lab" : (path === "/" && tb && tb !== "lab" && /^(today|chart|journal|setups|reports|research|settings)$/.test(tb) ? tb : pages[path]) || (path.indexOf("/settings/") === 0 ? "settings" : "lab");
+    var areas = { day: "today", forward: "forward", journal: "forward", backtest: "backtest", setups: "backtest", research: "backtest", reviews: "reviews", chart: "chart", today: "chart", reports: "stats", settings: "settings" };
+    var fwd = path === "/forward" || path.indexOf("/forward/") === 0, bkt = /^\/(backtest|setups|playbook)/.test(path) && path !== "/backtest/research" && path !== "/backtest/setups";
+    d.dataset.area = d.dataset.tab === "lab" ? (path.indexOf("/live/") === 0 ? "today" : fwd ? "forward" : bkt ? "backtest" : "reviews") : areas[d.dataset.tab] || "forward";
     if (d.dataset.tab === "lab") d.classList.add("lab-on"); // its full-width layout from the first frame
     d.dataset.view = h.get("view") === "history" ? "history" : "open";
   } catch (e) { /* the app still starts on the journal */ }
@@ -47,11 +49,18 @@
     <symbol id="i-search" viewBox="0 0 24 24"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/></symbol>
     <symbol id="i-updown" viewBox="0 0 24 24"><path d="m7 15 5 5 5-5"/><path d="m7 9 5-5 5 5"/></symbol>
     <symbol id="i-up" viewBox="0 0 24 24"><path d="m18 15-6-6-6 6"/></symbol>
+    <symbol id="i-hourglass" viewBox="0 0 24 24"><path d="M5 22h14"/><path d="M5 2h14"/><path d="M17 22v-4.17a2 2 0 0 0-.59-1.42L12 12l-4.41 4.41A2 2 0 0 0 7 17.83V22"/><path d="M7 2v4.17a2 2 0 0 0 .59 1.42L12 12l4.41-4.41A2 2 0 0 0 17 6.17V2"/></symbol>
+    <symbol id="i-clock" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><path d="M12 6v6l4 2"/></symbol>
+    <symbol id="i-filter" viewBox="0 0 24 24"><path d="M3 5h18l-7 8.5V19l-4 2v-7.5z"/></symbol>
+    <symbol id="i-calendar" viewBox="0 0 24 24"><rect x="3" y="4.5" width="18" height="17" rx="2"/><path d="M16 2.5v4M8 2.5v4M3 10h18"/></symbol>
+    <symbol id="i-arr-up" viewBox="0 0 24 24"><path d="M12 19V5"/><path d="m5 12 7-7 7 7"/></symbol>
+    <symbol id="i-arr-down" viewBox="0 0 24 24"><path d="M12 5v14"/><path d="m19 12-7 7-7-7"/></symbol>
+    <symbol id="i-live" viewBox="0 0 24 24"><circle cx="12" cy="12" r="2"/><path d="M16.24 7.76a6 6 0 0 1 0 8.49"/><path d="M7.76 16.24a6 6 0 0 1 0-8.49"/><path d="M19.07 4.93a10 10 0 0 1 0 14.14"/><path d="M4.93 19.07a10 10 0 0 1 0-14.14"/></symbol>
     <symbol id="i-down" viewBox="0 0 24 24"><path d="m6 9 6 6 6-6"/></symbol>
     <symbol id="i-more" viewBox="0 0 24 24"><circle cx="12" cy="12" r="1"/><circle cx="19" cy="12" r="1"/><circle cx="5" cy="12" r="1"/></symbol>
     <symbol id="i-info" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><path d="M12 16v-4"/><path d="M12 8h.01"/></symbol>
     <symbol id="i-settings" viewBox="0 0 24 24"><path d="M12.22 2h-.44a2 2 0 0 0-2 2v.18a2 2 0 0 1-1 1.73l-.43.25a2 2 0 0 1-2 0l-.15-.08a2 2 0 0 0-2.73.73l-.22.38a2 2 0 0 0 .73 2.73l.15.1a2 2 0 0 1 1 1.72v.51a2 2 0 0 1-1 1.74l-.15.09a2 2 0 0 0-.73 2.73l.22.38a2 2 0 0 0 2.73.73l.15-.08a2 2 0 0 1 2 0l.43.25a2 2 0 0 1 1 1.73V20a2 2 0 0 0 2 2h.44a2 2 0 0 0 2-2v-.18a2 2 0 0 1 1-1.73l.43-.25a2 2 0 0 1 2 0l.15.08a2 2 0 0 0 2.73-.73l.22-.39a2 2 0 0 0-.73-2.73l-.15-.08a2 2 0 0 1-1-1.74v-.5a2 2 0 0 1 1-1.74l.15-.09a2 2 0 0 0 .73-2.73l-.22-.38a2 2 0 0 0-2.73-.73l-.15.08a2 2 0 0 1-2 0l-.43-.25a2 2 0 0 1-1-1.73V4a2 2 0 0 0-2-2z"/><circle cx="12" cy="12" r="3"/></symbol>
-    <symbol id="i-bell" viewBox="0 0 24 24"><path d="M18 8a6 6 0 0 0-12 0c0 7-3 9-3 9h18s-3-2-3-9"/><path d="M13.73 21a2 2 0 0 1-3.46 0"/></symbol>
+    <symbol id="i-bell" viewBox="0 0 24 24"><path d="M18 8a6 6 0 0 0-12 0c0 7-3 9-3 9h18s-3-2-3-9"/><path d="M13.73 21a2 2 0 0 1-3.46 0"/></symbol><symbol id="i-volume" viewBox="0 0 24 24"><path d="M11 5 6 9H2v6h4l5 4V5z"/><path d="M15.5 8.5a5 5 0 0 1 0 7"/><path d="M19 5a10 10 0 0 1 0 14"/></symbol><symbol id="i-mute" viewBox="0 0 24 24"><path d="M11 5 6 9H2v6h4l5 4V5z"/><path d="m23 9-6 6"/><path d="m17 9 6 6"/></symbol>
     <symbol id="i-help" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><path d="M9.09 9a3 3 0 0 1 5.83 1c0 2-3 3-3 3"/><path d="M12 17h.01"/></symbol>
     <symbol id="i-keyboard" viewBox="0 0 24 24"><path d="M10 8h.01"/><path d="M12 12h.01"/><path d="M14 8h.01"/><path d="M16 12h.01"/><path d="M18 8h.01"/><path d="M6 8h.01"/><path d="M7 16h10"/><path d="M8 12h.01"/><rect width="20" height="16" x="2" y="4" rx="2"/></symbol>
     <symbol id="i-chart" viewBox="0 0 24 24"><path d="M9 5v4"/><rect width="4" height="6" x="7" y="9" rx="1"/><path d="M9 15v2"/><path d="M17 3v2"/><rect width="4" height="8" x="15" y="5" rx="1"/><path d="M17 13v3"/><path d="M3 3v16a2 2 0 0 0 2 2h16"/></symbol>
@@ -64,39 +73,51 @@
     <symbol id="i-vertical" viewBox="0 0 24 24"><polyline points="8 18 12 22 16 18"/><polyline points="8 6 12 2 16 6"/><line x1="12" x2="12" y1="2" y2="22"/></symbol>
     <symbol id="i-max" viewBox="0 0 24 24"><path d="M8 3H5a2 2 0 0 0-2 2v3"/><path d="M21 8V5a2 2 0 0 0-2-2h-3"/><path d="M3 16v3a2 2 0 0 0 2 2h3"/><path d="M16 21h3a2 2 0 0 0 2-2v-3"/></symbol>
     <symbol id="i-reset" viewBox="0 0 24 24"><path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"/><path d="M3 3v5h5"/></symbol>
+    <symbol id="i-journal" viewBox="0 0 24 24"><path d="M4 4h12a3 3 0 0 1 3 3v13H7a3 3 0 0 0-3 3z"/><path d="M4 20V4"/><path d="M8 8h7M8 12h7"/></symbol>
+    <symbol id="i-camera" viewBox="0 0 24 24"><path d="M4 8h3l2-3h6l2 3h3v11H4z"/><circle cx="12" cy="13" r="3.5"/></symbol>
+    <symbol id="i-list" viewBox="0 0 24 24"><path d="M8 6h13M8 12h13M8 18h13"/><circle cx="4" cy="6" r="1"/><circle cx="4" cy="12" r="1"/><circle cx="4" cy="18" r="1"/></symbol>
+    <symbol id="i-pulse" viewBox="0 0 24 24"><path d="M3 12h4l3-8 4 16 3-8h4"/></symbol>
+    <symbol id="i-plan" viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18M8 3v4M16 3v4"/></symbol>
+    <symbol id="i-note" viewBox="0 0 24 24"><path d="M5 3h10l4 4v14H5z"/><path d="M15 3v4h4M8 12h8M8 16h6"/></symbol>
+    <symbol id="i-back" viewBox="0 0 24 24"><path d="M15 18l-6-6 6-6"/></symbol>
+    <symbol id="i-stats" viewBox="0 0 24 24"><path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/></symbol>
+    <symbol id="i-review" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M8 12.5l2.5 2.5L16 9.5"/></symbol>
+    <symbol id="i-replay" viewBox="0 0 24 24"><path d="M11 6L5 12l6 6M19 6l-6 6 6 6"/></symbol>
+    <symbol id="i-backtest" viewBox="0 0 24 24"><path d="M9 3h6"/><path d="M10 3v6l-5 9a2 2 0 0 0 1.7 3h10.6a2 2 0 0 0 1.7-3l-5-9V3"/><path d="M7 15h10"/></symbol>
   </svg>
   <header class="topbar">
     <div class="wrap topbar-in">
-      <div class="brand">
+      <a class="brand" href="/" aria-label="Nexus Cockpit, home" data-tip="Home">
         <svg viewBox="0 0 26 26" aria-hidden="true" focusable="false"><rect width="26" height="26" rx="7" fill="#0b5cad"/><path d="M8 7v12M13 9v9M18 6v11" stroke="#fff" stroke-width="2" stroke-linecap="round"/></svg>
         <h1 translate="no">Nexus <span class="brand-sub">Cockpit</span></h1>
-      </div>
-      <nav aria-label="Sections">
-        <div class="seg" role="tablist" aria-label="Sections" id="mainTabs">
-          <button id="tabTradeBtn" role="tab" aria-selected="false" aria-controls="chartTab" tabindex="-1" type="button">Trade</button>
-          <button id="tabSetupsBtn" role="tab" aria-selected="false" aria-controls="setupsTab" tabindex="-1" type="button">Setups</button>
-          <button id="tabJournalBtn" role="tab" aria-selected="true" aria-controls="journalTab" type="button">Journal</button>
-          <button id="tabResearchBtn" role="tab" aria-selected="false" aria-controls="researchTab" tabindex="-1" type="button">Research</button>
-        </div>
-      </nav>
-      <nav class="subnav" id="subNav" aria-label="Views of this section"><div class="tabs" role="tablist" id="subTabs"></div></nav>
+      </a>
       <div class="top-right">
         <span class="kz-pill" id="kzPill" role="status"></span>
         <div class="activity" id="activity" role="status" aria-live="polite" hidden><svg class="ic sm spin" aria-hidden="true" focusable="false"><use href="#i-loader"/></svg><span class="txt"></span></div>
         <time class="berlin-clock" id="berlinClock" title="Berlin time"></time>
-        <div class="live-status">
+        <div class="live-status" id="liveChip" role="status" hidden>
           <span class="dot" id="liveDot" aria-hidden="true"></span>
-          <span class="txt" id="liveStatus">Prices idle</span>
+          <span class="txt" id="liveStatus"></span>
         </div>
         <button id="alertsBtn" class="icon-btn alert-bell" type="button" aria-label="Price alerts" data-tip="Price alerts" aria-controls="alertsDlg"><svg class="ic" aria-hidden="true" focusable="false"><use href="#i-bell"/></svg><span class="badge" aria-hidden="true"></span></button>
         <button id="shortcutsBtn" class="icon-btn" type="button" aria-label="Keyboard shortcuts" data-tip="Shortcuts (?)" aria-keyshortcuts="?"><svg class="ic" aria-hidden="true" focusable="false"><use href="#i-keyboard"/></svg></button>
-        <button id="settingsBtn" class="icon-btn" type="button" aria-label="Settings" data-tip="Settings" aria-controls="settingsTab"><svg class="ic" aria-hidden="true" focusable="false"><use href="#i-settings"/></svg></button>
-        <button id="helpBtn" class="icon-btn" type="button" aria-label="How it works" data-tip="How it works" data-tip-align="left"><svg class="ic" aria-hidden="true" focusable="false"><use href="#i-help"/></svg></button>
       </div>
     </div>
   </header>
   <p class="stale-note" id="staleNote" role="status" hidden>The server is running older code than the files on this computer. It restarts itself in a few seconds. If this stays, stop the server and start it again.</p>
 
+  <nav class="rail" id="rail" aria-label="Areas">
+    <a class="rail-btn" id="railToday" href="/" aria-current="page"><svg class="ic" aria-hidden="true" focusable="false"><use href="#i-live"/></svg><span>Live</span></a>
+    <a class="rail-btn" id="railForward" href="/forward"><svg class="ic" aria-hidden="true" focusable="false"><use href="#i-pulse"/></svg><span>Forward</span></a>
+    <a class="rail-btn" id="railBacktest" href="/backtest"><svg class="ic" aria-hidden="true" focusable="false"><use href="#i-backtest"/></svg><span>Backtest</span></a>
+    <a class="rail-btn" id="railReviews" href="/reviews"><svg class="ic" aria-hidden="true" focusable="false"><use href="#i-review"/></svg><span>Reviews</span></a>
+    <a class="rail-btn" id="railChart" href="/chart"><svg class="ic" aria-hidden="true" focusable="false"><use href="#i-chart"/></svg><span>Chart</span></a>
+    <a class="rail-btn" id="railStats" href="/stats"><svg class="ic" aria-hidden="true" focusable="false"><use href="#i-stats"/></svg><span>Statistics</span></a>
+    <div class="rail-foot">
+      <button id="helpBtn" class="rail-btn" type="button" aria-label="How it works"><svg class="ic" aria-hidden="true" focusable="false"><use href="#i-help"/></svg><span>Help</span></button>
+      <button id="settingsBtn" class="rail-btn" type="button" aria-label="Settings" aria-controls="settingsTab"><svg class="ic" aria-hidden="true" focusable="false"><use href="#i-settings"/></svg><span>Settings</span></button>
+    </div>
+  </nav>
   <main id="main" tabindex="-1">
     <div class="wrap">
     <section id="chartTab" role="tabpanel" aria-labelledby="tabTradeBtn">
@@ -105,6 +126,9 @@
         <div class="wl-grip" id="wlGrip" role="separator" aria-orientation="vertical" aria-label="Watchlist width" aria-valuemin="220" aria-valuemax="480" aria-valuenow="300" tabindex="0" title="Drag to resize, double click to reset"></div>
         <div class="wl-head"><h3 id="wlTitle">Watchlist</h3><button type="button" class="icon-btn wl-fold" id="wlFold" aria-expanded="true" aria-controls="wlScroll" aria-label="Fold the watchlist (Alt+B)" aria-keyshortcuts="Alt+B"><svg class="ic sm" aria-hidden="true" focusable="false"><use href="#i-down"/></svg></button></div>
         <div class="wl-scroll" id="wlScroll"><table class="wl-table" id="wlTable" aria-label="The coins, their last price, 24h change and 24h volume"></table></div>
+        <div class="cv-panel" id="cvPanelNow" hidden><div class="cv-panel-head"><h3 id="cvNowTitle">Live trades</h3></div><div class="cv-now-bar"><label class="sr" for="cvNowStep">Step</label><select id="cvNowStep"><option value="">Any step</option><option value="intrade">In trade</option><option value="order">Waiting for entry</option><option value="forming">Forming</option></select></div><ul class="cv-now" id="cvNowList" aria-labelledby="cvNowTitle"></ul></div>
+        <div class="cv-panel" id="cvPanelPlan" hidden><h3>Plan of the day</h3><div id="cvPlanHost"></div></div>
+        <div class="cv-panel" id="cvPanelAlerts" hidden><div class="cv-panel-head"><h3 id="cvAlertsTitle">Alerts</h3><button type="button" class="icon-btn sm" id="cvAlertAdd" aria-label="Add an alert" data-tip="Add an alert" data-tip-align="left"><svg class="ic" aria-hidden="true" focusable="false"><use href="#i-plus"/></svg></button></div><ul class="cv-alerts" id="cvAlertList" aria-labelledby="cvAlertsTitle"></ul></div>
       </aside>
       <div class="cv-root" id="cvRoot">
       <div class="mk-strip" id="cvStrip">
@@ -142,9 +166,12 @@
           <div class="layers-panel" id="cvLayersPanel" hidden></div>
         </div>
         <button class="tf rp-btn" id="cvReplay" type="button" aria-pressed="false"><svg class="ind-fx" viewBox="0 0 20 20" aria-hidden="true" focusable="false"><path d="M9 5L3 10l6 5zM17 5l-6 5 6 5z" fill="currentColor"/></svg><span>Replay</span></button>
+        <button class="tf ind-btn" id="cvAlert" type="button" aria-label="Alert" data-tip="Add an alert at the last price"><svg class="ind-fx ic" aria-hidden="true" focusable="false"><use href="#i-bell"/></svg><span>Alert</span></button>
         <span class="sp"></span>
         <span class="cv-status" id="cvStatus" role="status" aria-live="polite"></span>
         <span class="cv-status err" id="cvUpstream" role="alert" hidden></span>
+        <span class="cv-layout" id="cvLayoutName" data-tip="The layout: the Nexus indicator, the trader's theme">Nexus</span>
+        <button class="icon-btn sm" id="cvShot" type="button" aria-label="Screenshot" data-tip="Save a picture of the chart" data-tip-align="left"><svg class="ic" aria-hidden="true" focusable="false"><use href="#i-camera"/></svg></button>
         <button class="icon-btn sm" id="cvFull" type="button" aria-label="Fullscreen" aria-pressed="false" data-tip="Fullscreen" data-tip-align="left"><svg class="ic" aria-hidden="true" focusable="false"><use href="#i-max"/></svg></button>
       </div>
       <div class="cv-wrap" id="cvWrap">
@@ -163,6 +190,7 @@
           <button type="button" data-act="redo" aria-label="Redo" data-tip="Redo (Ctrl+Y)" data-tip-align="right"><svg viewBox="0 0 28 28" aria-hidden="true" focusable="false"><path d="M18 9l4 4-4 4" fill="none" stroke="currentColor" stroke-width="1.4"/><path d="M22 13H11a5 5 0 000 10h3" fill="none" stroke="currentColor" stroke-width="1.4"/></svg></button>
         </div>
         <div class="cv-chart" id="cvChart"></div>
+        <button type="button" class="cv-plus" id="cvPlus" aria-label="Add an alert at this price" hidden><svg class="ic" aria-hidden="true" focusable="false"><use href="#i-plus"/></svg></button>
         <div class="cv-legend" id="cvLegend" role="group" aria-label="Chart legend"></div>
         <div class="cv-ctx" id="cvCtx" role="menu" aria-label="Chart actions" hidden></div>
         <div class="rp-pick" id="cvReplayPick" role="status" hidden><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="5.5" cy="14.5" r="2.5" fill="none" stroke="currentColor" stroke-width="1.4"/><circle cx="14.5" cy="14.5" r="2.5" fill="none" stroke="currentColor" stroke-width="1.4"/><path d="M7.3 12.7L15 3M12.7 12.7L5 3" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round"/></svg><span>Select the candle to start the replay from</span><button type="button" class="rp-cancel" id="cvReplayPickCancel" aria-label="Cancel the replay">Cancel</button></div>
@@ -187,7 +215,19 @@
         <div class="dt-menu" id="dtMenu" hidden></div>
         <div class="nx-table" id="cvTable" role="group" aria-label="Nexus market direction"></div>
       </div>
+      <div class="cv-foot" id="cvFoot" role="toolbar" aria-label="Range and time">
+        <div class="cv-ranges" role="group" aria-label="Range" id="cvRanges">
+          <button type="button" class="tf" data-range="1">1D</button><button type="button" class="tf" data-range="5">5D</button><button type="button" class="tf" data-range="30">1M</button><button type="button" class="tf" data-range="91">3M</button><button type="button" class="tf" data-range="182">6M</button><button type="button" class="tf" data-range="ytd">YTD</button><button type="button" class="tf" data-range="365">1Y</button><button type="button" class="tf" data-range="all">All</button>
+        </div>
+        <time class="cv-clock" id="cvClock" title="Berlin time"></time>
       </div>
+      </div>
+      <nav class="cv-rail" id="cvRail" aria-label="Panels">
+        <button type="button" data-panel="watchlist" aria-pressed="true" aria-label="Watchlist" data-tip="Watchlist" data-tip-align="left"><svg class="ic" aria-hidden="true" focusable="false"><use href="#i-list"/></svg></button>
+        <button type="button" data-panel="alerts" aria-pressed="false" aria-label="Alerts" data-tip="Alerts" data-tip-align="left"><svg class="ic" aria-hidden="true" focusable="false"><use href="#i-bell"/></svg></button>
+        <button type="button" data-panel="now" aria-pressed="false" aria-label="Live trades" data-tip="Live trades" data-tip-align="left"><svg class="ic" aria-hidden="true" focusable="false"><use href="#i-pulse"/></svg></button>
+        <button type="button" data-panel="plan" aria-pressed="false" aria-label="Plan of the day" data-tip="Plan of the day" data-tip-align="left"><svg class="ic" aria-hidden="true" focusable="false"><use href="#i-plan"/></svg></button>
+      </nav>
     </section>
 
     <section id="labTab" role="tabpanel" aria-label="Reviews" hidden>
@@ -197,14 +237,17 @@
           <div class="lab-head">
             <div class="lab-find">
               <label class="sr" for="labSearch">Search the trades</label>
-              <input id="labSearch" type="search" placeholder="Search" autocomplete="off" spellcheck="false">
-              <button type="button" class="btn lab-newbtn" id="labNewBtn"><svg class="ic sm" aria-hidden="true" focusable="false"><use href="#i-plus"/></svg>New trade</button>
+              <span class="lab-search"><svg class="ic sm" aria-hidden="true" focusable="false"><use href="#i-search"/></svg><input id="labSearch" type="search" placeholder="Search" autocomplete="off" spellcheck="false"></span>
+              <button type="button" class="btn lab-newbtn" id="labNewBtn" aria-label="New trade" data-tip="New trade"><svg class="ic sm" aria-hidden="true" focusable="false"><use href="#i-plus"/></svg><span>New</span></button>
             </div>
+
             <div class="lab-switch"><span id="labSrcK">Trades</span><div class="lab-seg lab-src-seg" role="group" aria-labelledby="labSrcK"><button type="button" data-source="all" data-tip="The trades you drew and reviewed">My trades</button><button type="button" data-source="found" data-tip="Positions the system found from your setups. Nothing is read or talked about until you take one to review">Found</button></div></div>
-            <div class="lab-switch" id="labFoundRow" hidden><span id="labFoundK">Found</span><div class="lab-seg lab-found-seg" role="group" aria-labelledby="labFoundK"><button type="button" data-found="live">Live</button><button type="button" data-found="new">New</button><button type="button" data-found="taken">Taken</button><button type="button" data-found="not mine">Not mine</button><button type="button" data-found="">All</button></div></div>
+            <div class="lab-switch" id="labFoundRow" hidden><span id="labFoundK">Found</span><div class="lab-seg lab-found-seg" role="group" aria-labelledby="labFoundK"><button type="button" data-found="live">Live</button><button type="button" data-found="new">New</button><button type="button" data-found="taken">Taken</button><button type="button" data-found="">All</button></div></div>
             <div class="lab-switch" id="labStateRow"><span id="labStateK">Review</span><div class="lab-seg lab-state-seg" role="group" aria-labelledby="labStateK"><button type="button" data-state="todo">To review</button><button type="button" data-state="done">Submitted</button><button type="button" data-state="">All</button></div></div>
+            <div class="lab-tools">
+              <span class="lab-when"><svg class="ic sm" aria-hidden="true" focusable="false"><use href="#i-calendar"/></svg><label class="sr" for="labWhen">Dates</label><select id="labWhen"><option value="">Any date</option></select></span>
             <details class="lab-more">
-              <summary>Filters and order <span class="lab-on-count" id="labFiltersOn"></span></summary>
+              <summary aria-label="Filters"><svg class="ic sm" aria-hidden="true" focusable="false"><use href="#i-filter"/></svg><span>Filters</span><span class="lab-on-count" id="labFiltersOn"></span><svg class="ic sm lab-chev" aria-hidden="true" focusable="false"><use href="#i-down"/></svg></summary>
               <div class="lab-filters">
                 <label class="sr" for="labGrade">Grade</label>
                 <select id="labGrade"><option value="">Any grade</option><option>A+</option><option>A</option><option>Skip</option><option value="none">Not graded</option></select>
@@ -213,24 +256,26 @@
                 <label class="sr" for="labResult">Result</label>
                 <select id="labResult" hidden data-found-only><option value="won" selected>Won</option><option value="lost">Lost</option><option value="">Any result</option><option value="open">Not ended</option></select>
                 <label class="sr" for="labYear">Year</label>
-                <select id="labYear" hidden data-found-only><option value="">Any year</option></select>
+                <select id="labYear" hidden><option value="">Any year</option></select>
                 <label class="sr" for="labCoin">Coin</label>
                 <select id="labCoin" hidden data-found-only><option value="">Any coin</option></select>
                 <label class="sr" for="labSide">Side</label>
-                <select id="labSide" hidden data-found-only><option value="">Buy and sell</option><option value="1">Buy</option><option value="-1">Sell</option></select>
+                <select id="labSide" hidden data-found-only><option value="">Both sides</option><option value="1">Buy</option><option value="-1">Sell</option></select>
                 <label class="sr" for="labDays">Days</label>
                 <select id="labDays" hidden data-found-only><option value="">Every day</option><option value="weekday">Weekdays</option><option value="weekend">Weekends</option></select>
                 <label class="sr" for="labKz">Killzone</label>
-                <select id="labKz"><option value="">Any killzone</option><option value="London">London</option><option value="New York AM">New York AM</option><option value="New York PM">New York PM</option><option value="none">Outside</option></select>
+                <select id="labKz"><option value="">Any window</option><option value="London">London</option><option value="New York AM">New York AM</option><option value="New York PM">New York PM</option><option value="none">Outside</option></select>
                 <label class="sr" for="labTf">Timeframe</label>
                 <select id="labTf"><option value="">Any TF</option><option>1m</option><option>5m</option><option>15m</option><option value="1h">1H</option><option value="4h">4H</option></select>
                 <label class="sr" for="labSort">Order</label>
-                <select id="labSort"><option value="new">Newest first</option><option value="old">Oldest first</option><option value="grade">Best grade first</option><option value="r">Best result first</option></select>
+                <select id="labSort" class="lab-sort"><option value="new">Newest first</option><option value="old">Oldest first</option><option value="grade">Best grade first</option><option value="r">Best result first</option></select>
+                <button type="button" class="btn sm plain lab-clear" id="labClear"><svg class="ic sm" aria-hidden="true" focusable="false"><use href="#i-x"/></svg>Clear the filters</button>
               </div>
             </details>
+            </div>
+            <div class="lab-range" id="labRange" hidden><svg class="ic sm" aria-hidden="true" focusable="false"><use href="#i-calendar"/></svg><label class="sr" for="labFrom">From</label><input type="date" id="labFrom" aria-label="From"><span aria-hidden="true">to</span><label class="sr" for="labTo">To</label><input type="date" id="labTo" aria-label="To"></div>
           </div>
-          <p class="lab-count" id="labCount" role="status"></p>
-          <p class="lab-count" id="labCountSum" hidden></p>
+          <div class="lab-figs"><p class="lab-count" id="labCount" role="status"></p><p class="lab-count lab-sum" id="labCountSum" hidden></p></div>
           <ul class="lab-items" id="labItems"></ul>
           <div class="lab-sidelinks"><button type="button" class="lab-binlink" id="labFlagsLink">System fixes</button><button type="button" class="lab-binlink" id="labBinLink">Deleted trades</button></div>
         </aside>
@@ -276,28 +321,33 @@
       </dialog>
     </section>
 
-    <section id="journalTab" role="tabpanel" aria-labelledby="tabJournalBtn" hidden>
-      <h2 class="sr">Journal</h2>
-      <h3 class="sr">Killzones today</h3>
-      <div class="kz-cards" id="kzBoard"><article class="kz skel" aria-hidden="true"><h3>&nbsp;</h3><p class="t">&nbsp;</p><p class="s">&nbsp;</p><p class="c">&nbsp;</p><div class="bar"><span style="width:0"></span></div></article><article class="kz skel" aria-hidden="true"><h3>&nbsp;</h3><p class="t">&nbsp;</p><p class="s">&nbsp;</p><p class="c">&nbsp;</p><div class="bar"><span style="width:0"></span></div></article><article class="kz skel" aria-hidden="true"><h3>&nbsp;</h3><p class="t">&nbsp;</p><p class="s">&nbsp;</p><p class="c">&nbsp;</p><div class="bar"><span style="width:0"></span></div></article></div>
-
+    <section id="dayTab" role="tabpanel" aria-label="Live" hidden>
+      <h2 class="sr">Live trades</h2>
+      <div class="kz-cards" id="dayKz" tabindex="0" role="region" aria-label="Killzones"><article class="kz skel" aria-hidden="true"><h3>&nbsp;</h3><p class="t">&nbsp;</p><p class="s">&nbsp;</p><p class="c">&nbsp;</p><div class="bar"><span style="width:0"></span></div></article><article class="kz skel" aria-hidden="true"><h3>&nbsp;</h3><p class="t">&nbsp;</p><p class="s">&nbsp;</p><p class="c">&nbsp;</p><div class="bar"><span style="width:0"></span></div></article><article class="kz skel" aria-hidden="true"><h3>&nbsp;</h3><p class="t">&nbsp;</p><p class="s">&nbsp;</p><p class="c">&nbsp;</p><div class="bar"><span style="width:0"></span></div></article></div>
       <div class="views">
-        <h3 class="sr">Trades</h3>
-        <div class="tabs-row">
-          <div class="tabs" role="tablist" aria-label="Trade lists" id="viewTabs">
-            <button role="tab" id="tab-open" aria-controls="viewPanel" aria-selected="true" data-view="open" type="button"><svg class="ic sm" aria-hidden="true" focusable="false"><use href="#i-play"/></svg>Open<span class="count" data-count="open"></span></button>
-            <button role="tab" id="tab-history" aria-controls="viewPanel" aria-selected="false" tabindex="-1" data-view="history" type="button"><svg class="ic sm" aria-hidden="true" focusable="false"><use href="#i-book"/></svg>History<span class="count" data-count="history"></span></button>
-          </div>
-        </div>
-        <div id="viewPanel" role="tabpanel" aria-labelledby="tab-open">
-          <div class="toolbar">
-            <div class="totals" id="viewTotals"></div>
-            <div class="tools" id="viewTools"></div>
-          </div>
-          <p class="view-hint" id="viewHint"></p>
-          <p class="group-note" id="groupNote" hidden></p>
-          <div class="tbl-wrap" data-for="open"><table id="openTable" class="trades"></table></div>
-          <div class="tbl-wrap" data-for="history" hidden><table id="historyTable" class="trades"></table></div>
+        <div class="toolbar day-bar"><div class="lab-seg day-seg" role="group" aria-label="Show the trades" id="dayFilter"></div><label class="sr" for="dayCoin">Coin</label><select id="dayCoin" class="day-coin"></select></div>
+        <div class="tbl-wrap" tabindex="0" role="region" aria-label="Live trades"><table id="dayTable" class="trades day-table"></table></div>
+      </div>
+      <footer class="day-foot" id="dayFoot" aria-label="Live status"></footer>
+    </section>
+
+    <section id="journalTab" role="tabpanel" aria-label="Journal of trades logged by hand" hidden>
+      <h2 class="sr">Journal</h2>
+      <div class="jr">
+        <div class="jr-body">
+          <section class="jr-block" id="jrOpen" aria-labelledby="jrOpenH">
+            <h3 id="jrOpenH">Open <span class="count" data-count="open"></span></h3>
+            <div class="toolbar"><div class="totals" id="viewTotals"></div><div class="tools" id="viewTools"></div></div>
+            <p class="view-hint" id="viewHint">Running until the stop or the take profit.</p>
+            <div class="tbl-wrap" data-for="open"><table id="openTable" class="trades"></table></div>
+          </section>
+          <section class="jr-block" id="jrClosed" aria-labelledby="jrClosedH">
+            <h3 id="jrClosedH">Closed <span class="count" data-count="history"></span></h3>
+            <div class="toolbar"><div class="totals" id="histTotals"></div><div class="tools" id="histTools"></div></div>
+            <p class="group-note" id="groupNote" hidden></p>
+            <div class="tbl-wrap" data-for="history"><table id="historyTable" class="trades"></table></div>
+            <div class="more" id="moreWrap" hidden><span id="moreNote"></span><button class="btn" id="showMoreBtn" type="button">Show more</button></div>
+          </section>
         </div>
       </div>
     </section>
@@ -429,9 +479,6 @@
     </div>
     <div class="drawer-foot" id="drawerFoot">
       <div class="d-actions" role="toolbar" aria-label="More actions">
-        <button class="btn" id="detailTvBtn" type="button" aria-label="Draw on TradingView" data-tip="Draw on TradingView (D)" aria-keyshortcuts="D"><svg class="ic sm" aria-hidden="true" focusable="false"><use href="#i-chart"/></svg><span class="lbl">Draw on TradingView</span></button>
-        <button class="btn" id="detailTvOpenBtn" type="button" aria-label="Open in TradingView" data-tip="Open in TradingView" hidden><svg class="ic sm" aria-hidden="true" focusable="false"><use href="#i-arrow-up"/></svg><span class="lbl">Open in TradingView</span></button>
-        <button class="btn" id="detailTvRemoveBtn" type="button" aria-label="Remove from TradingView" data-tip="Remove from TradingView" hidden><svg class="ic sm" aria-hidden="true" focusable="false"><use href="#i-eraser"/></svg><span class="lbl">Remove drawing</span></button>
         <span class="sep" aria-hidden="true" id="detailSep"></span>
         <span class="sp"></span>
         <button class="btn" id="detailEditBtn" type="button" aria-label="Edit journal entry" data-tip="Edit (E)" aria-keyshortcuts="E"><svg class="ic sm" aria-hidden="true" focusable="false"><use href="#i-pencil"/></svg><span class="lbl">Edit</span></button>
@@ -606,21 +653,25 @@
   <dialog class="dlg dlg-wide help" id="helpDialog" aria-labelledby="helpTitle">
     <div class="dlg-head"><h2 id="helpTitle">How it works</h2><button class="icon-btn" type="button" data-close="helpDialog" aria-label="Close" data-tip="Close (Esc)" data-tip-align="left"><svg class="ic" aria-hidden="true" focusable="false"><use href="#i-x"/></svg></button></div>
     <div class="dlg-body" tabindex="0">
-      <p class="help-lead">The Cockpit is one trader's desk for a prop evaluation. Five tabs: Trade, Setups, Journal, Research and Settings behind the gear. Each tab has its views in the row under the bar. Everything is in R. You decide every trade.</p>
-      <h3>1. The five tabs</h3>
-      <ul>
-        <li><strong>Trade</strong>: the <strong>Chart</strong> with the Nexus indicator (swings, CHoCH and BOS, the EMA channel, sessions, previous levels, FVG, Liquidity Swings, S/R channels, RSI) from the market map, the drawing tools saved per coin, the watchlist with Kraken's prices. A right click sets a <strong>price alert</strong> at that price or adds a drawn position to your reviews. The <strong>Plan</strong> view: the day's three killzones in Berlin time, the R used today against the 1R day stop, the setups forming or running now, every coin's bias on the Daily, 4H and 1H with the previous day's and 4H's levels, and the Step by step rules.</li>
-        <li><strong>Setups</strong>: one page per setup with its rules and its numbers on the last 4 years. <strong>Found</strong> holds every trade of every setup, by setup, year, coin and result. <strong>Live now</strong> is what the detector sees on the live candles: Forming (the level was taken), Entry (the confirmation closed), Running. A setup that fires while another trade of the coin is open says so. It is your call, the system hides nothing.</li>
-        <li><strong>Journal</strong>: the <strong>Trades</strong> you took. <strong>Add trade</strong> takes the coin, the side, the prices, the time, the setup, how you felt and what went wrong, a screenshot and notes. A trade closes <strong>the second price touches</strong> the stop or the take profit (a candle touching both counts the stop). Closed it yourself? Give the price. <strong>Reviews</strong>: your trades replayed from the entry, the talk with Claude, what happened, your verdict and the setup's script. <strong>Statistics</strong>: the evaluation meter, the equity curve, the spread of results, each setup beside its backtest, the killzones, coins, timeframes, weekdays, after a loss, what each mistake cost.</li>
-        <li><strong>Research</strong>: the record of the research, file by file, and a place to ask the next question.</li>
-        <li><strong>Settings</strong> (the gear): the sounds, your account's numbers, the risk per trade, the coins watched, the setups active, your data, privacy and the terms.</li>
+      <p class="help-lead">The system finds the trades. You review them. The edge gets better. Everything is in R.</p>
+      <ol class="help-steps" aria-label="The loop">
+        <li><span class="help-ic" aria-hidden="true"><svg class="ic" focusable="false"><use href="#i-backtest"/></svg></span><span class="help-t"><b>Backtest</b><span>Four years of candles show which setups beat random.</span></span></li>
+        <li><span class="help-ic" aria-hidden="true"><svg class="ic" focusable="false"><use href="#i-live"/></svg></span><span class="help-t"><b>Live</b><span>The system watches those setups on every closed 5m candle.</span></span></li>
+        <li><span class="help-ic" aria-hidden="true"><svg class="ic" focusable="false"><use href="#i-pulse"/></svg></span><span class="help-t"><b>Forward</b><span>A trade that reaches its stop or target lands here.</span></span></li>
+        <li><span class="help-ic" aria-hidden="true"><svg class="ic" focusable="false"><use href="#i-review"/></svg></span><span class="help-t"><b>Review</b><span>You and Claude go through it: why it won, why it lost.</span></span></li>
+        <li><span class="help-ic" aria-hidden="true"><svg class="ic" focusable="false"><use href="#i-stats"/></svg></span><span class="help-t"><b>Improve</b><span>What you learn changes the rules, and the tests run again.</span></span></li>
+      </ol>
+      <h3 class="help-h">Pages</h3>
+      <ul class="help-pages">
+        <li><span class="help-ic" aria-hidden="true"><svg class="ic" focusable="false"><use href="#i-live"/></svg></span><b>Live</b><span>Trades open now</span></li>
+        <li><span class="help-ic" aria-hidden="true"><svg class="ic" focusable="false"><use href="#i-pulse"/></svg></span><b>Forward</b><span>Closed trades of the live system</span></li>
+        <li><span class="help-ic" aria-hidden="true"><svg class="ic" focusable="false"><use href="#i-backtest"/></svg></span><b>Backtest</b><span>Trades of the past</span></li>
+        <li><span class="help-ic" aria-hidden="true"><svg class="ic" focusable="false"><use href="#i-review"/></svg></span><b>Reviews</b><span>Trades you reviewed</span></li>
+        <li><span class="help-ic" aria-hidden="true"><svg class="ic" focusable="false"><use href="#i-chart"/></svg></span><b>Chart</b><span>The chart and your alerts</span></li>
+        <li><span class="help-ic" aria-hidden="true"><svg class="ic" focusable="false"><use href="#i-stats"/></svg></span><b>Statistics</b><span>The record in R</span></li>
       </ul>
-      <h3>2. Alerts and sounds</h3>
-      <p>A price alert fires when the live price reaches its level, on every page, with a toast, a notification and a sound. The detector runs the validated setups on the live candles every five minutes and says a new forming or entry out loud. Settings holds the sounds switch, the coins watched and the setups active.</p>
-      <h3>3. The killzones</h3>
-      <p>Berlin time: <strong>London 08:00 to 11:00</strong>, <strong>NY AM 15:30 to 17:00</strong>, <strong>NY PM 19:30 to 22:00</strong> (one hour earlier on the days the clocks differ). The Journal's cards count the trades you entered in each today.</p>
-      <h3>4. The rules the tools serve</h3>
-      <p>Daily, 4H and 1H swing structure set direction, the killzone sets timing, a closed 5m or 15m flip is the trigger, entry only from a retracement zone, 1.5R at least, one stop and one target set before the entry, 1R a day at most. Every number here is history, not a forecast: the research found one edge that holds (the Judas swing in New York AM) and everything else at its random baseline. The plan and the findings are in docs/cockpit.md, section 0, and on the Research page.</p>
+      <h3 class="help-h">Killzones, Berlin time</h3>
+      <ul class="help-pages help-kz"><li><span class="help-ic" aria-hidden="true"><svg class="ic" focusable="false"><use href="#i-clock"/></svg></span><b>London</b><span class="mono">08:00 to 11:00</span></li><li><span class="help-ic" aria-hidden="true"><svg class="ic" focusable="false"><use href="#i-clock"/></svg></span><b>NY AM</b><span class="mono">15:30 to 17:00</span></li><li><span class="help-ic" aria-hidden="true"><svg class="ic" focusable="false"><use href="#i-clock"/></svg></span><b>NY PM</b><span class="mono">19:30 to 22:00</span></li></ul>
     </div>
     <div class="dlg-foot"><button class="btn primary" type="button" data-close="helpDialog">Close</button></div>
   </dialog>
@@ -643,18 +694,14 @@
     (function () {
       try {
         var d = document.documentElement, $ = function (id) { return document.getElementById(id); }, t = d.dataset.tab || "journal", v = d.dataset.view || "open";
-        /* the panels by the tab, the five tabs by the section (D146) */
-        ["todayTab", "chartTab", "journalTab", "labTab", "setupsTab", "reportsTab", "researchTab"].forEach(function (id) { $(id).hidden = id !== { today: "todayTab", chart: "chartTab", journal: "journalTab", lab: "labTab", setups: "setupsTab", reports: "reportsTab", research: "researchTab" }[t]; });
-        var top = d.dataset.top || "journal";
-        [["trade", "tabTradeBtn"], ["setups", "tabSetupsBtn"], ["journal", "tabJournalBtn"], ["research", "tabResearchBtn"]].forEach(function (x) { var on = x[0] === top; $(x[1]).setAttribute("aria-selected", String(on)); $(x[1]).tabIndex = on ? 0 : -1; });
-        /* the row of views of the section, as main.js paints it (the same table, so the first frame does not move) */
-        var views = { trade: [["chart", "Chart"], ["today", "Plan"]], setups: [["setups", "Rules"], ["lab:found", "Found"], ["lab:live", "Live now"]], journal: [["journal", "Trades"], ["lab:all", "Reviews"], ["reports", "Statistics"]] }[top] || [];
-        var cur = t === "lab" ? (location.pathname === "/setups/live" ? "lab:live" : top === "setups" ? "lab:found" : "lab:all") : t;
-        $("subTabs").innerHTML = views.length < 2 ? "" : views.map(function (v) { var on = v[0] === cur; return '<button type="button" role="tab" data-view="' + v[0] + '" aria-selected="' + on + '" tabindex="' + (on ? 0 : -1) + '">' + v[1] + "</button>"; }).join("");
-        $("settingsTab").hidden = t !== "settings"; if (t === "settings") { $("settingsBtn").setAttribute("aria-current", "page"); $("tabJournalBtn").tabIndex = 0; }
-        [["tab-open", "open"], ["tab-history", "history"]].forEach(function (x) { var on = x[1] === v, b = $(x[0]); b.setAttribute("aria-selected", String(on)); b.tabIndex = on ? 0 : -1; });
-        $("viewPanel").setAttribute("aria-labelledby", "tab-" + v);
-        document.querySelectorAll("#viewPanel .tbl-wrap").forEach(function (w) { w.hidden = w.getAttribute("data-for") !== v; });
+        /* the panels by the tab, the rail by the area (D153) */
+        var ids = { day: "dayTab", today: "todayTab", chart: "chartTab", journal: "journalTab", lab: "labTab", setups: "setupsTab", reports: "reportsTab", research: "researchTab" };
+        Object.keys(ids).forEach(function (k) { $(ids[k]).hidden = k !== t; });
+        var area = d.dataset.area || "forward";
+        [["today", "railToday"], ["forward", "railForward"], ["backtest", "railBacktest"], ["reviews", "railReviews"], ["chart", "railChart"], ["stats", "railStats"]].forEach(function (x) { if (x[0] === area) $(x[1]).setAttribute("aria-current", "page"); else $(x[1]).removeAttribute("aria-current"); });
+        $("settingsTab").hidden = t !== "settings"; if (t === "settings") $("settingsBtn").setAttribute("aria-current", "page");
+        /* the trade panel of the Backtest shows the Found filters from the first frame (D148) */
+        if (t === "lab" && (area === "backtest" || area === "forward" || area === "today")) { $("labStateRow").hidden = true; $("labNewBtn").hidden = true; } /* D153: the two lists of the system, no review state row */
       } catch (e) { /* the app fills everything in when it starts */ }
     })();
   </script>
@@ -679,8 +726,12 @@
   <script src="/indicators.js"></script>
   <script src="/nexus-chart.js"></script>
   <script src="/journal-view.js"></script>
+  <script src="/journal-home.js"></script>
+  <script src="/today-view.js"></script>
   <script src="/draw-tools.js"></script>
   <script src="/chart-view.js"></script>
+  <script src="/chart-desk.js"></script>
+  <script src="/edge-diagrams.js"></script>
 <script src="/lab-view.js"></script>
   <script src="/shell.js"></script>
   <script src="/engine/reports.js"></script>

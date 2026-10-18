@@ -53,27 +53,96 @@ const NexusAlerts = (function () {
     a.firedAt = Date.now(); a.firedPrice = price;
     const text = `${a.coin} reached ${fmtPrice(a.price)}${a.name ? ": " + a.name : ""}`;
     if (typeof toast === "function") toast("Alert: " + text, false);
+    pushInbox("alert", `${a.coin} reached ${fmtPrice(a.price)}`, `/chart#coin=${a.coin}`, a.name || "Price alert");
     if (window.Notification && Notification.permission === "granted") new Notification("Price alert", { body: text });
     beep(880, 0.25);
     changed();
     try { await api("POST", "/api/alerts/fired", { id: a.id, at: a.firedAt, price }); } catch (e) { /* kept in the page until the next load */ }
   }
 
-  // ---- the bell in the top bar and the list dialog
+  // ---- the notification centre (D150): every signal in one list behind the bell, newest first, with its link; the unseen counted.
+  // Kept in this browser (a convenience: the signals themselves live on the server, the detector's rows and the journal's trades).
+  const esc = (s) => String(s == null ? "" : s).replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]);
+  const INBOX_KEY = "nexusInbox";
+  let inbox = (() => { try { return (JSON.parse(localStorage.getItem(INBOX_KEY) || "[]") || []).map((x) => (x.read === undefined ? Object.assign(x, { read: !!x.seen }) : x)); } catch (e) { return []; } })(); // before D154 a seen one counts as read
+  const saveInbox = () => { try { localStorage.setItem(INBOX_KEY, JSON.stringify(inbox.slice(0, 200))); } catch (e) { /* storage blocked */ } };
+  // D154: a notification has a kind, a title (what happened), a detail line, a link to its place, its time, seen (the bell's count)
+  // and read (the row's dot). Opening the centre clears the bell's count; a row is read when it is opened, or with Mark all read.
+  function pushInbox(kind, text, href, detail) {
+    inbox.unshift({ id: Date.now().toString(36) + Math.random().toString(36).slice(2, 6), kind, text, detail: detail || "", href: href || "", at: Date.now(), seen: false, read: false });
+    inbox = inbox.slice(0, 200); saveInbox(); paintBell();
+    const dlg = $("inboxDlg"); if (dlg && dlg.open) paintInbox();
+  }
+  const KINDS = { forming: ["setup", "i-hourglass"], entry: ["setup", "i-clock"], active: ["setup", "i-pulse"], won: ["trade", "i-check"], lost: ["trade", "i-x"], closed: ["trade", "i-check"], alert: ["alert", "i-bell"] };
+  const FILTERS = [["", "All"], ["unread", "Unread"], ["setup", "Setups"], ["trade", "Closed"], ["alert", "Alerts"]];
+  let inboxFilter = "";
+  const hm = new Intl.DateTimeFormat("en-GB", { timeZone: "Europe/Berlin", hour: "2-digit", minute: "2-digit" });
+  const dayK = new Intl.DateTimeFormat("en-CA", { timeZone: "Europe/Berlin" }), dayL = new Intl.DateTimeFormat("en-GB", { timeZone: "Europe/Berlin", weekday: "long", day: "numeric", month: "long" });
+  const dayName = (t) => { const k = dayK.format(new Date(t)); return k === dayK.format(new Date()) ? "Today" : k === dayK.format(new Date(Date.now() - 864e5)) ? "Yesterday" : dayL.format(new Date(t)); };
+  const icon = (id) => `<svg class="ic sm" aria-hidden="true" focusable="false"><use href="#${id}"/></svg>`;
+  function inboxDialog() {
+    let d = $("inboxDlg"); if (d) return d;
+    d = document.createElement("dialog");
+    d.id = "inboxDlg"; d.className = "lab-dlg inbox-dlg"; d.setAttribute("aria-labelledby", "inboxTitle");
+    d.innerHTML = `<div class="inbox-head"><h2 id="inboxTitle">Notifications</h2><span class="inbox-n" id="inboxN" role="status"></span>
+      <button type="button" class="icon-btn sm" id="inboxMute"></button>
+      <button type="button" class="icon-btn sm" id="inboxRead" aria-label="Mark all read" data-tip="Mark all read">${icon("i-check")}</button>
+      <button type="button" class="icon-btn sm" id="inboxClear" aria-label="Clear all" data-tip="Clear all">${icon("i-trash")}</button>
+      <button type="button" class="icon-btn sm" id="inboxAlerts" aria-label="Price alerts" data-tip="Price alerts">${icon("i-bell")}</button>
+      <button type="button" class="icon-btn sm" id="inboxClose" aria-label="Close" data-tip="Close (Esc)" data-tip-align="left">${icon("i-x")}</button></div>
+      <div class="lab-seg inbox-seg" role="group" aria-label="Show" id="inboxSeg"></div><div class="inbox-body" id="inboxList"></div>`;
+    document.body.appendChild(d);
+    d.addEventListener("click", (e) => {
+      const btn = e.target.closest("button"), id = btn && btn.id;
+      if (e.target === d || id === "inboxClose") { d.close(); return; }
+      if (id === "inboxAlerts") { d.close(); openDialog(); return; }
+      if (id === "inboxMute") { setSounds(settings.sounds === false); return; }
+      if (id === "inboxRead") { inbox.forEach((x) => { x.read = true; x.seen = true; }); saveInbox(); paintInbox(); paintBell(); return; }
+      if (id === "inboxClear") { inbox = []; saveInbox(); paintInbox(); paintBell(); return; }
+      const f = e.target.closest("[data-inbox-filter]"); if (f) { inboxFilter = f.dataset.inboxFilter; paintInbox(); return; }
+      const x = e.target.closest("[data-inbox-drop]"); if (x) { inbox = inbox.filter((n) => n.id !== x.dataset.inboxDrop); saveInbox(); paintInbox(); paintBell(); return; }
+      const a = e.target.closest("[data-inbox-id]");
+      if (a) { const n = inbox.find((q) => q.id === a.dataset.inboxId); if (n) { n.read = true; saveInbox(); } if (a.matches("a[href]")) d.close(); else paintInbox(); } // the desk's link handler moves the page (main.js)
+    });
+    return d;
+  }
+  const kindOf = (x) => (KINDS[x.kind] || ["setup", "i-bell"]);
+  function paintInbox() {
+    const body = $("inboxList"); if (!body) return;
+    const unread = inbox.filter((x) => !x.read).length;
+    $("inboxN").textContent = unread ? `${unread} unread` : "";
+    $("inboxSeg").innerHTML = FILTERS.map(([k, w]) => { const n = k === "unread" ? unread : k ? inbox.filter((x) => kindOf(x)[0] === k).length : inbox.length; return `<button type="button" data-inbox-filter="${k}" aria-pressed="${inboxFilter === k}">${w}${n ? ` <span class="n">${n}</span>` : ""}</button>`; }).join("");
+    const list = inbox.filter((x) => (inboxFilter === "unread" ? !x.read : !inboxFilter || kindOf(x)[0] === inboxFilter));
+    let day = "", html = "";
+    for (const x of list) {
+      const d = dayName(x.at); if (d !== day) { if (day) html += "</ul>"; day = d; html += `<h3 class="inbox-day">${esc(d)}</h3><ul class="inbox-list">`; }
+      const inner = `<span class="inbox-ic">${icon(kindOf(x)[1])}</span><span class="inbox-t"><b>${esc(x.text)}</b>${x.detail ? `<span>${esc(x.detail)}</span>` : ""}</span><time>${esc(hm.format(new Date(x.at)))}</time>`;
+      html += `<li class="${x.read ? "" : "unread"}">${x.href ? `<a href="${esc(x.href)}" data-inbox-id="${esc(x.id)}">${inner}</a>` : `<button type="button" data-inbox-id="${esc(x.id)}">${inner}</button>`}<button type="button" class="icon-btn sm inbox-x" data-inbox-drop="${esc(x.id)}" aria-label="Remove">${icon("i-x")}</button></li>`;
+    }
+    if (day) html += "</ul>";
+    body.innerHTML = html || `<p class="inbox-empty">${inbox.length ? "Nothing here" : "No notifications"}</p>`;
+    paintMute(); $("inboxRead").disabled = !unread; $("inboxClear").disabled = !inbox.length;
+  }
+  function openInbox() {
+    const d = inboxDialog(); paintInbox();
+    if (!d.open) d.showModal();
+    inbox.forEach((x) => { x.seen = true; }); saveInbox(); paintBell();
+  }
+  // ---- the bell in the top bar
   function paintBell() {
     const b = $("alertsBtn"); if (!b) return;
-    const n = armed().length, fired = list.filter((a) => a.firedAt && !a.seen).length;
-    b.querySelector(".badge").textContent = n ? String(n) : "";
-    b.classList.toggle("has-fired", fired > 0);
-    b.setAttribute("aria-label", n ? `${n} price alert${n === 1 ? "" : "s"} armed` : "Price alerts");
-    b.dataset.tip = n ? `${n} alert${n === 1 ? "" : "s"} armed` : "Price alerts";
+    const n = armed().length, unseen = inbox.filter((x) => !x.seen).length;
+    b.querySelector(".badge").textContent = unseen ? String(unseen) : "";
+    b.classList.toggle("has-fired", unseen > 0);
+    b.setAttribute("aria-label", `Notifications${unseen ? `, ${unseen} new` : ""}${n ? `, ${n} price alert${n === 1 ? "" : "s"} armed` : ""}`);
+    b.dataset.tip = unseen ? `${unseen} new` : n ? `${n} alert${n === 1 ? "" : "s"} armed` : "Notifications";
   }
   function openDialog(pre) {
     const dlg = $("alertsDlg"); if (!dlg) return;
-    dlgCoin = pre && pre.coin ? pre.coin : dlgCoin || (window.ChartView && ChartView.view ? ChartView.view.coin : "BTC");
+    dlgCoin = pre && pre.coin ? pre.coin : dlgCoin || (typeof ChartView !== "undefined" && ChartView.view ? ChartView.view.coin : "BTC");
     paintDialog(pre);
     if (!dlg.open) dlg.showModal();
-    const f = $("alertPrice"); if (f) { f.focus(); f.select(); }
+    const f = $(pre && pre.focus === "name" ? "alertName" : "alertPrice"); if (f) { f.focus(); f.select(); } // D154: from the plus the price is known, the name is asked
   }
   function paintDialog(pre) {
     const dlg = $("alertsDlg"), coins = (window.NexusMarket && NexusMarket.WATCHLIST) || ["BTC", "ETH", "SOL", "XRP", "DOGE", "LTC", "ADA", "ALGO", "BNB", "DOT", "JUP", "ATOM", "CRV", "LINK", "JTO"];
@@ -106,7 +175,7 @@ const NexusAlerts = (function () {
       else if (close) dlg.close();
       else if (e.target === dlg) dlg.close();
     });
-    const btn = $("alertsBtn"); if (btn) btn.addEventListener("click", () => openDialog());
+    const btn = $("alertsBtn"); if (btn) btn.addEventListener("click", () => openInbox()); // D150: the bell is the notification centre, the price alerts one click in
     document.addEventListener("keydown", (e) => { if (e.key === "Escape" && dlg.open) dlg.close(); });
   }
   // ---- the setups the detector sees live (D143, 10.9): every 30 seconds the live findings; a new forming or entry state says so
@@ -117,34 +186,71 @@ const NexusAlerts = (function () {
   // the Plan filters its coins by them. Settings saves them and says "nexus-settings"; the defaults until they are read.
   let settings = { sounds: true, coins: [], setups: [], riskPct: 1, account: { size: 5000, passPct: 10, floorPct: 6, dayStopR: 1 } };
   async function loadSettings() { try { settings = (await api("GET", "/api/settings")).settings || settings; } catch (e) { /* the defaults */ } return settings; }
-  document.addEventListener("nexus-settings", (e) => { if (e.detail && e.detail.settings) settings = e.detail.settings; });
+  document.addEventListener("nexus-settings", (e) => { if (e.detail && e.detail.settings) { settings = e.detail.settings; paintMute(); } });
   const stem = (s) => String(s || "").toLowerCase().replace(/ \(forming\)$/, "").replace(/,\s*target.*$/, "");
   // watched: the coin is among the coins watched (none picked: every coin) and the setup among the setups active (none: every one)
   function watched(f) {
+    if ((settings.retired || []).includes(String(f.setup || "").replace(/ \(forming\)$/, "").split(", ")[0])) return false; // D157: a retired setup never alerts
     if (settings.coins && settings.coins.length && !settings.coins.includes(f.coin)) return false;
     if (settings.setups && settings.setups.length && !settings.setups.some((s) => stem(s) === stem(f.setup))) return false;
     return true;
   }
   async function pollLive() {
     try {
-      const j = await api("GET", "/api/lab/findings?live=1"), list = j.findings || [];
+      const j = await api("GET", "/api/lab/findings?live=1&brief=1"), list = j.findings || [];
+      const fresh = []; // D157: the trades that formed since the last check, said together
+      // D154: every step of a detected trade, once: forming, waiting for entry, in trade, then won or lost; each links to its trade
       for (const f of list) {
-        const st = f.live && f.live.state; if (!st || st === "closed" || st === "active") continue;
-        const key = `${f.id}|${st}`; if (seenLive.has(key)) continue;
+        const st = f.live && f.live.state, R = f.result && Number.isFinite(f.result.R) ? f.result.R : null; if (!st) continue;
+        const step = R != null ? (R > 0 ? "won" : "lost") : st;
+        const key = `${f.id}|${step}`; if (seenLive.has(key)) continue;
         seenLive.add(key);
-        if (liveFirst || !watched(f)) continue; // what was already there when the page opened is not news, nor a coin or setup not watched
-        const text = `${st === "forming" ? "Forming" : "Entry"}: ${f.coin} ${f.side === 1 ? "buy" : "sell"}, ${f.setup.replace(/ \(forming\)$/, "")}`;
-        if (typeof toast === "function") toast(text, false);
-        if (st === "entry" && window.Notification && Notification.permission === "granted") new Notification("Setup entry", { body: text });
-        beep();
+        // D156, the trader: "I only want the forming trades to alert": a new trade forming is news, its entry, fill, win or loss
+        // close quietly (Live and Forward show them)
+        if (liveFirst || !watched(f) || step !== "forming") continue; // what was already there when the page opened is not news either
+        const who = `${f.coin} ${f.side === 1 ? "long" : "short"}`, fam = f.setup.replace(/ \(forming\)$/, "").split(", ")[0];
+        const r = R == null ? "" : (R > 0 ? " +" : " ") + R.toFixed(2) + "R";
+        const title = { forming: `${who} forming`, entry: `${who} waiting for entry`, active: `${who} in trade`, won: `${who} won${r}`, lost: `${who} lost${r}` }[step];
+        const href = (step === "won" || step === "lost" ? "/forward/trade/" : "/live/trade/") + encodeURIComponent(f.id);
+        pushInbox(step, title, href, fam);
+        fresh.push({ title, fam, href });
       }
+      if (fresh.length) announce(fresh);
       liveFirst = false;
       document.dispatchEvent(new CustomEvent("nexus-live", { detail: { list } }));
       return list;
     } catch (e) { return []; }
   }
+  // D157, the trader: "dozens of setups occur, the beeping is annoying". Every trade still gets its own row in the centre, but a
+  // check says its news once: one toast ("12 setups forming"), one desktop notification that replaces the last one (its tag), and
+  // one sound, then 30 seconds of quiet (one check) before the next sound. The bell's mute is the Settings' Sounds switch.
+  const QUIET_MS = 30000;
+  let sounded = 0; // the sounds played, for the tests
+  let lastSound = -Infinity;
+  function announce(fresh) {
+    const one = fresh.length === 1, head = one ? fresh[0].title : `${fresh.length} setups forming`;
+    const body = one ? fresh[0].fam : fresh.slice(0, 4).map((x) => x.title.replace(/ forming$/, "")).join(", ") + (fresh.length > 4 ? ` and ${fresh.length - 4} more` : "");
+    if (typeof toast === "function") toast(`${head}: ${body}`, false);
+    if (window.Notification && Notification.permission === "granted") {
+      try { const n = new Notification(head, { body, tag: "nexus-setups", renotify: false, silent: true }); n.onclick = () => { window.focus(); if (one) location.assign(fresh[0].href); else openInbox(); }; } catch (e) { /* not allowed here */ }
+    }
+    const now = Date.now();
+    if (now - lastSound >= QUIET_MS && settings.sounds !== false) { lastSound = now; beep(); }
+  }
+  async function setSounds(on) {
+    settings = Object.assign({}, settings, { sounds: !!on }); paintMute();
+    try { const j = await api("POST", "/api/settings", { sounds: !!on }); if (j && j.settings) settings = j.settings; document.dispatchEvent(new CustomEvent("nexus-settings", { detail: { settings } })); } catch (e) { /* kept for this page */ }
+    paintMute();
+  }
+  function paintMute() {
+    const b = $("inboxMute"); if (!b) return;
+    const on = settings.sounds !== false;
+    b.setAttribute("aria-pressed", String(!on)); b.setAttribute("aria-label", on ? "Mute sounds" : "Turn sounds on"); b.dataset.tip = on ? "Mute sounds" : "Sounds are off";
+    b.innerHTML = icon(on ? "i-volume" : "i-mute");
+  }
   function beep(hz, secs) {
     if (settings.sounds === false) return; // Settings: sounds off
+    sounded++;
     try {
       const ctx = new (window.AudioContext || window.webkitAudioContext)(), osc = ctx.createOscillator(), g = ctx.createGain();
       osc.frequency.value = hz || 660; osc.connect(g); g.connect(ctx.destination); g.gain.setValueAtTime(0.12, ctx.currentTime);
@@ -154,7 +260,7 @@ const NexusAlerts = (function () {
   const start = () => { bind(); load(); loadSettings().then(pollLive); };
   if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", start); else start();
   setInterval(pollLive, 30000);
-  return { get list() { return list; }, get loaded() { return loaded; }, get settings() { return settings; }, watched, armed, add, update, remove, openDialog, load, loadSettings, fmtPrice, pollLive, _onPrice: onPrice };
+  return { get list() { return list; }, get loaded() { return loaded; }, get settings() { return settings; }, watched, armed, add, update, remove, openDialog, openInbox, pushInbox, get inbox() { return inbox; }, load, loadSettings, fmtPrice, pollLive, setSounds, get sounded() { return sounded; }, _onPrice: onPrice };
 })();
 
 // a window property too: a top level const is a global binding but not a property, and the pages test for window.NexusAlerts

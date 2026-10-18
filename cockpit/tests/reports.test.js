@@ -57,3 +57,39 @@ test("every summary says how many trades it rests on, and under 30 that it is to
   assert.strictEqual(R.SAMPLE_MIN, 30);
   assert.deepStrictEqual(R.summary([]), { n: 0, wins: 0, winRate: null, expectancy: null, totalR: 0, enough: false });
 });
+
+// D152: the System Quality Number, checked against a hand computed case
+test("the System Quality Number is the mean R over its spread times the square root of the count, capped at 100", () => {
+  // 1.5, -1, 1.5, -1: mean 0.25, sample sd sqrt(((1.25^2)*2 + (1.25^2)*2)/3) = 1.4434, sqrt(4) = 2: 0.25 / 1.4434 * 2 = 0.3464
+  const q = R.sqn([1.5, -1, 1.5, -1]);
+  assert.strictEqual(q.value, 0.35);
+  assert.strictEqual(q.n, 4);
+  assert.strictEqual(q.band, "poor");
+  assert.strictEqual(R.sqn([{ R: 1 }]), null); // one trade: no spread
+  assert.strictEqual(R.sqn([1, 1, 1]), null); // no spread
+  // the count is capped at 100: 400 trades of the same mix score as 100 of them
+  const mix = (n) => Array.from({ length: n }, (_, k) => (k % 5 < 3 ? 1.5 : -1));
+  assert.ok(Math.abs(R.sqn(mix(400)).value - R.sqn(mix(100)).value) < 0.05); // the same up to the sample spread's n minus one (uncapped: twice as high)
+  assert.ok(R.sqn(mix(100)).value > 3 && R.sqn(mix(100)).band === "excellent"); // 60 percent at 1.5R, a hundred trades
+});
+
+test("the profit factor, the longest run of losses and the record of each year (D154)", () => {
+  const T = (R, at) => ({ R, exitAt: at, entryTime: at });
+  const y25 = Date.UTC(2025, 5, 1), y26 = Date.UTC(2026, 5, 1);
+  const list = [T(1.5, y25), T(-1, y25 + 1), T(-1, y25 + 2), T(-1, y25 + 3), T(1.5, y26), T(-1, y26 + 1)];
+  assert.strictEqual(R.profitFactor(list), 0.75); // 3 won over 4 lost
+  assert.strictEqual(R.profitFactor([T(1.5, 1)]), null);
+  assert.strictEqual(R.longestLosingRun(list), 3);
+  assert.strictEqual(R.longestLosingRun([]), 0);
+  assert.deepStrictEqual(R.byYear(list).map((x) => [x.name, x.n, x.totalR]), [["2025", 4, -1.5], ["2026", 2, 0.5]]);
+});
+
+// D157: Statistics took 2.6 seconds on the 9,000 backtest trades (a date formatter made for every trade): the breakdowns of
+// 9,000 trades stay well under a quarter of a second
+test("the breakdowns of 9,000 trades take under 250 ms", () => {
+  const t0 = Date.UTC(2022, 0, 1);
+  const trades = Array.from({ length: 9000 }, (_, i) => ({ id: "t" + i, R: i % 3 ? 1.5 : -1, exitAt: t0 + i * 3600000, entryAt: t0 + i * 3600000 - 60000, coin: "BTC", kz: "London", tf: "5m", name: "S" + (i % 9) }));
+  const a = performance.now();
+  R.byYear(trades); R.byWeekday(trades); R.byKillzone(trades); R.byCoin(trades); R.byTimeframe(trades); R.afterLoss(trades);
+  assert.ok(performance.now() - a < 250, `${Math.round(performance.now() - a)} ms`);
+});

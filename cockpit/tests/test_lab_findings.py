@@ -206,6 +206,190 @@ class Found(base.ServerCase):
         )  # D145: the autopsy program's setups trade every window, Asia too
         self.assertEqual(sorted(f["kz"] for f in self.listed()), ["Asia", "Out2"])
 
+    def test_the_forward_record_keeps_a_detected_trade_and_drops_an_old_forming_one(
+        self,
+    ):
+        # D153: the detector sees two days; a trade it entered stays as the forward test, a forming one that left goes
+        closed = dict(
+            ONE,
+            id="live|SOL|autopsy|L1|1|-1",
+            live={"state": "closed", "since": AT},
+            result={"exit": "target", "R": 1.5, "at": AT + 3600000},
+        )
+        forming = dict(
+            ONE,
+            id="live|SOL|autopsy-forming|2|-1",
+            entry=None,
+            stop=None,
+            target=None,
+            live={"state": "forming", "since": AT},
+        )
+        self.post(
+            "/api/lab/findings/import",
+            {"findings": [closed, forming], "source": "live"},
+        )
+        newer = dict(
+            ONE, id="live|SOL|autopsy|L1|3|-1", live={"state": "entry", "since": AT}
+        )
+        self.post("/api/lab/findings/import", {"findings": [newer], "source": "live"})
+        ids = {f["id"] for f in self.listed()}
+        self.assertEqual(ids, {closed["id"], newer["id"]})
+        # the forward test's closed trade is in the statistics' trades as the source forward
+        status, got = self.api.call("GET", "/api/reports/trades")
+        fwd = [t for t in got["trades"] if t["source"] == "forward"]
+        self.assertEqual([(t["id"], t["R"]) for t in fwd], [(closed["id"], 1.5)])
+
+    def test_a_forward_loss_goes_to_review_by_itself_and_a_taken_trade_still_gets_its_result(
+        self,
+    ):
+        # D157, the trader: "the losing trades should go to review by default ... the winning ones, my choice"
+        lost = dict(
+            ONE,
+            id="live|SOL|autopsy|L1|1|-1",
+            live={"state": "closed", "since": AT},
+            result={"exit": "stop", "R": -1.0, "at": AT + 3600000},
+        )
+        won = dict(
+            ONE,
+            id="live|SOL|autopsy|L1|2|-1",
+            live={"state": "closed", "since": AT},
+            result={"exit": "target", "R": 1.5, "at": AT + 3600000},
+        )
+        running = dict(
+            ONE, id="live|SOL|autopsy|L1|3|-1", live={"state": "active", "since": AT}
+        )
+        backtest_loss = dict(
+            ONE,
+            id="found|SOL|1|-1",
+            result={"exit": "stop", "R": -1.0, "at": AT + 3600000},
+        )
+        self.post(
+            "/api/lab/findings/import",
+            {"findings": [backtest_loss], "source": "autopsy"},
+        )
+        status, got = self.post(
+            "/api/lab/findings/import",
+            {"findings": [lost, won, running], "source": "live"},
+        )
+        self.assertEqual((status, got["toReview"]), (200, 1))
+        by = {f["id"]: f for f in self.listed()}
+        self.assertEqual(
+            (by[lost["id"]]["status"], by[lost["id"]].get("autoTaken")),
+            ("taken", True),
+        )
+        self.assertEqual(by[won["id"]]["status"], "new")
+        self.assertEqual(
+            by[backtest_loss["id"]]["status"], "new"
+        )  # a backtest loss waits for the button
+        trades = self.api.call("GET", "/api/lab/trades")[1]["trades"]
+        self.assertEqual([t["id"] for t in trades], [by[lost["id"]]["tradeId"]])
+        # the trader adds the running one; the detector's next run brings its result and it keeps its review
+        self.post("/api/lab/findings/take", {"id": running["id"]})
+        ended = dict(
+            running,
+            live={"state": "closed", "since": AT},
+            result={"exit": "target", "R": 1.5, "at": AT + 7200000},
+        )
+        _, got = self.post(
+            "/api/lab/findings/import",
+            {"findings": [lost, won, ended], "source": "live"},
+        )
+        self.assertEqual(got["toReview"], 0)  # taken once, never twice
+        f = next(x for x in self.listed() if x["id"] == running["id"])
+        self.assertEqual((f["status"], f["result"]["R"]), ("taken", 1.5))
+        self.assertEqual(len(self.api.call("GET", "/api/lab/trades")[1]["trades"]), 2)
+
+    def test_a_retired_setup_raises_no_new_trade_and_its_open_one_runs_on(self):
+        # D157, the trader: "remove the losing setups from detection"
+        running = dict(
+            ONE, id="live|SOL|autopsy|L1|1|-1", live={"state": "active", "since": AT}
+        )
+        self.post("/api/lab/findings/import", {"findings": [running], "source": "live"})
+        status, got = self.post(
+            "/api/settings", {"retired": [ONE["setup"].split(", ")[0]]}
+        )
+        self.assertEqual(
+            (status, got["settings"]["retired"]), (200, ["London Asia Sweep"])
+        )
+        fresh = dict(
+            ONE,
+            id="live|SOL|autopsy|L1|2|-1",
+            orderAt=AT + 3600000,
+            live={"state": "entry", "since": AT + 3600000},
+        )
+        forming = dict(
+            ONE,
+            id="live|SOL|autopsy-forming|3|-1",
+            setup="London Asia Sweep (forming)",
+            entry=None,
+            stop=None,
+            target=None,
+            live={"state": "forming", "since": AT},
+        )
+        ended = dict(
+            running,
+            live={"state": "closed", "since": AT},
+            result={"exit": "target", "R": 1.5, "at": AT + 60000},
+        )
+        self.post(
+            "/api/lab/findings/import",
+            {"findings": [ended, fresh, forming], "source": "live"},
+        )
+        by = {f["id"]: f for f in self.listed()}
+        self.assertEqual(set(by), {running["id"]})
+        self.assertEqual(by[running["id"]]["result"]["R"], 1.5)
+        self.post("/api/settings", {"retired": []})
+
+    def test_a_forming_setup_whose_window_ended_stays_two_hours_as_expired_and_one_that_traded_gives_way(
+        self,
+    ):
+        # D157, the trader: "the forming trades, all of them gone after a refresh"
+        forming = dict(
+            ONE,
+            id="live|SOL|autopsy-forming|1|-1",
+            setup="London Asia Sweep (forming)",
+            entry=None,
+            stop=None,
+            target=None,
+            plan={"level": 121.27, "entry": 121.1, "stop": 121.3, "target": 120.8},
+            live={"state": "forming", "since": AT},
+        )
+        other = dict(
+            forming,
+            id="live|SOL|autopsy-forming|2|-1",
+            touchAt=AT + 60000,
+            setup="NY AM: London high reversal (forming)",
+        )
+        self.post(
+            "/api/lab/findings/import", {"findings": [forming, other], "source": "live"}
+        )
+        by = {f["id"]: f for f in self.listed()}
+        self.assertEqual(by[forming["id"]]["plan"]["stop"], 121.3)  # the plan is kept
+        # the next run: the first became a trade, the second's window ended
+        traded = dict(
+            ONE,
+            id="live|SOL|autopsy|L1|5|-1",
+            touchAt=forming["touchAt"],
+            setup="London Asia Sweep, 5m entry",
+            live={"state": "active", "since": AT},
+        )
+        self.post("/api/lab/findings/import", {"findings": [traded], "source": "live"})
+        by = {f["id"]: f for f in self.listed()}
+        self.assertNotIn(forming["id"], by)
+        self.assertEqual(by[other["id"]]["live"]["state"], "expired")
+        # still there a run later, gone once two hours passed
+        self.post("/api/lab/findings/import", {"findings": [traded], "source": "live"})
+        self.assertIn(other["id"], {f["id"] for f in self.listed()})
+        real = server.lab_store._now
+        try:
+            server.lab_store._now = lambda: real() + 2 * 3600 * 1000 + 1000
+            self.post(
+                "/api/lab/findings/import", {"findings": [traded], "source": "live"}
+            )
+        finally:
+            server.lab_store._now = real
+        self.assertNotIn(other["id"], {f["id"] for f in self.listed()})
+
     def test_live_findings_forming_without_a_position_and_the_live_filter(self):
         # D143, 10.9: the detector's findings under the source live; a forming one has a side and a time, no position yet
         forming = dict(
@@ -273,6 +457,36 @@ class Found(base.ServerCase):
                 self.post("/api/lab/findings/import", {"findings": [bad]})[0], 400, bad
             )
         self.assertEqual(self.post("/api/lab/findings/take", {"id": "nope"})[0], 400)
+
+    def test_a_review_of_a_system_trade_ends_with_keep_improve_or_retire(self):
+        # D157, the trader: "see how to improve it if it's losing ... and remove the losing from detection"
+        lost = dict(
+            ONE,
+            id="live|SOL|autopsy|L1|1|-1",
+            live={"state": "closed", "since": AT},
+            result={"exit": "stop", "R": -1.0, "at": AT + 3600000},
+        )
+        self.post("/api/lab/findings/import", {"findings": [lost], "source": "live"})
+        tid = self.listed()[0]["tradeId"]
+        status, got = self.post(
+            "/api/lab/trades/update",
+            {
+                "id": tid,
+                "changes": {
+                    "outcome": {"choice": "improve", "why": "only with the 4H swing"}
+                },
+            },
+        )
+        self.assertEqual(status, 200)
+        self.assertEqual(
+            (got["trade"]["outcome"]["choice"], got["trade"]["outcome"]["why"]),
+            ("improve", "only with the 4H swing"),
+        )
+        status, got = self.post(
+            "/api/lab/trades/update",
+            {"id": tid, "changes": {"outcome": {"choice": "maybe"}}},
+        )
+        self.assertEqual(status, 400)
 
 
 if __name__ == "__main__":

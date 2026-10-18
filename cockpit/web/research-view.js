@@ -26,14 +26,14 @@
   function navHtml(cur) {
     const known = new Set(SHELVES.flatMap(([, l]) => l.map(([p]) => p.split("#")[0])));
     const extra = (files || []).filter((f) => !known.has(f.path) && /\.md$/.test(f.path)).map((f) => [f.path, f.path.replace(/^research\//, "")]);
-    const shelf = (title, list) => `<h3 class="rs-shelf">${esc(title)}</h3>${list.map(([p, t]) => `<a href="/research?f=${encodeURIComponent(p)}" data-file="${esc(p)}"${p === cur ? ' aria-current="page"' : ""}>${esc(t)}</a>`).join("")}`;
+    const shelf = (title, list) => `<h3 class="rs-shelf">${esc(title)}</h3>${list.map(([p, t]) => `<a href="/backtest/research?f=${encodeURIComponent(p)}" data-file="${esc(p)}"${p === cur ? ' aria-current="page"' : ""}>${esc(t)}</a>`).join("")}`;
     return SHELVES.map(([t, l]) => shelf(t, l)).join("") + (extra.length ? shelf("Everything else", extra) : "");
   }
   async function render() {
     const el = $("researchBody"); if (!el) return;
     const cur = fileParam();
     if (!files) { try { files = (await api("/api/research/list")).files; } catch (e) { files = []; } }
-    el.innerHTML = `<div class="set-wrap rs-wrap"><nav class="set-nav rs-nav" aria-label="Research">${navHtml(cur)}</nav><article class="set-body rs-body md" id="rsDoc"><p class="k">Loading…</p></article></div>`;
+    el.innerHTML = `<div class="set-wrap rs-wrap"><nav class="set-nav rs-nav" aria-label="Research">${navHtml(cur)}</nav><article class="set-body rs-body md" id="rsDoc"><div aria-busy="true"><span class="skel-bar" style="width:40%;height:18px;margin:4px 0 16px"></span><span class="skel-bar" style="width:100%;margin:10px 0"></span><span class="skel-bar" style="width:92%;margin:10px 0"></span><span class="skel-bar" style="width:96%;margin:10px 0"></span><span class="skel-bar" style="width:70%;margin:10px 0"></span></div></article></div>`;
     document.title = "Research | Nexus Cockpit";
     const doc = $("rsDoc"), [path, section] = cur.split("#"), asking = path === "research/edge/questions.md";
     // the questions page always offers the form: the file is born with the first question

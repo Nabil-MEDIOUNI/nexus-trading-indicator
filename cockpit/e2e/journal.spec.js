@@ -17,24 +17,23 @@ test.describe("the lists", () => {
   test("an empty journal says so in both lists", async ({ page }) => {
     await openApp(page);
     await expect(page.locator("#openTable tbody")).toContainText("No open trades");
-    await page.getByRole("tab", { name: /history/i }).click();
+    await page.locator("#jrClosed").scrollIntoViewIfNeeded(); // D148: Closed is a block of the Journal, always there
     await expect(page.locator("#historyTable tbody")).toContainText("No closed trades yet");
   });
 
-  test("a running trade is in Open, a closed one in History, each counted on its tab", async ({ app, page }) => {
+  test("a running trade is in Open, a closed one in Closed, each counted on its heading", async ({ app, page }) => {
     await seedTrade(app, { id: "TRADE|ALGO|run" }, "open");
     await seedTrade(app, { id: "TRADE|ALGO|done" }, "closed");
     await openApp(page);
     await expect(page.locator("#openTable tbody tr[data-k]")).toHaveCount(1);
     await expect(page.locator('[data-count="open"]')).toHaveText("1");
     await expect(page.locator('[data-count="history"]')).toHaveText("1");
-    await page.getByRole("tab", { name: /history/i }).click();
-    await expect(page).toHaveURL(/view=history/);
+    await page.locator("#jrClosed").scrollIntoViewIfNeeded(); // D148: Closed is a block of the Journal, always there
     const row = page.locator("#historyTable tbody tr[data-k]");
     await expect(row).toHaveCount(1);
     await expect(row).toContainText("Take profit");
     await expect(row).toContainText("+2.52R");
-    await expect(page.locator("#viewTotals")).toContainText("+2.52R");
+    await expect(page.locator("#histTotals")).toContainText("+2.52R");
   });
 
   test("the History search and the coin and exit filters narrow the list", async ({ app, page }) => {
@@ -99,7 +98,7 @@ test.describe("a trade closes", () => {
     const [e] = await journalEntries(app);
     expect(e).toMatchObject({ outcome: "win", exitKind: "target", autoSettled: true });
     expect(e.resolvedTime).toBeGreaterThanOrEqual(t.time);
-    await page.getByRole("tab", { name: /history/i }).click();
+    await page.locator("#jrClosed").scrollIntoViewIfNeeded(); // D148: Closed is a block of the Journal, always there
     await expect(page.locator("#historyTable tbody tr[data-k]")).toContainText("Take profit");
   });
 

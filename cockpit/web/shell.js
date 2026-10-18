@@ -5,12 +5,13 @@
   // ---- one tooltip layer: a [data-tip] element's words, placed inside the window (below its element, above when there is no
   // room, to the right for the drawing toolbar), never cut by a panel that hides its overflow (the CSS tooltips were)
   const layer = $("tipLayer");
-  let cur = null, timer = 0;
+  let cur = null, timer = 0, leave = 0;
   function hide() { clearTimeout(timer); if (layer) layer.hidden = true; }
   function place(el) {
     const text = el && el.isConnected && el.getAttribute("data-tip");
     if (!layer || !text) { hide(); return; }
     layer.textContent = text; layer.hidden = false; layer.style.left = "0px"; layer.style.top = "0px";
+    layer.classList.toggle("held", el.classList.contains("info-i")); // an info tip can be hovered and read
     const r = el.getBoundingClientRect(), t = layer.getBoundingClientRect(), m = 8, vw = window.innerWidth, vh = window.innerHeight;
     let x, y;
     if (el.getAttribute("data-tip-align") === "right") {
@@ -25,12 +26,21 @@
     layer.style.top = `${Math.round(Math.max(m, Math.min(vh - m - t.height, y)))}px`;
   }
   document.addEventListener("pointerover", (e) => {
+    if (layer && layer.contains(e.target)) { clearTimeout(leave); return; } // D156: on the tip itself it stays
     const el = e.target.closest ? e.target.closest("[data-tip]") : null;
-    if (el === cur) return;
-    cur = el; hide();
-    if (el) timer = setTimeout(() => place(el), 300);
+    if (el === cur) { clearTimeout(leave); return; } // back on its element: it stays
+    if (!el) return; // off the element: the leave timer decides (a second for an info tip), so the pointer can reach the tip
+    clearTimeout(leave); cur = el; hide();
+    timer = setTimeout(() => place(el), 300);
   });
-  document.addEventListener("pointerout", (e) => { if (cur && !(e.relatedTarget && cur.contains(e.relatedTarget))) { cur = null; hide(); } });
+  // D156: a tooltip stays long enough to read: it waits 250 ms before it goes, and an info tip (.info-i) stays while the pointer
+  // is on the tip itself, so a longer text can be read in peace
+  document.addEventListener("pointerout", (e) => {
+    if (!cur || (e.relatedTarget && (cur.contains(e.relatedTarget) || (layer && layer.contains(e.relatedTarget))))) return;
+    const was = cur; clearTimeout(leave);
+    leave = setTimeout(() => { if (cur === was && !(layer && layer.matches(":hover"))) { cur = null; hide(); } }, was.classList.contains("info-i") ? 1000 : 250); // an info tip stays a second
+  });
+  if (layer) layer.addEventListener("pointerleave", () => { cur = null; hide(); });
   document.addEventListener("focusin", (e) => { const el = e.target.closest ? e.target.closest("[data-tip]") : null; if (el && el.matches(":focus-visible")) { cur = el; place(el); } });
   document.addEventListener("focusout", () => { cur = null; hide(); });
   document.addEventListener("pointerdown", hide, true);
@@ -50,3 +60,29 @@
   }
   tick(); setInterval(tick, 20000);
 })();
+
+// D154: the top bar's real height (it wraps to two lines on a phone) for every layout that sits under it: the rail, Live's card
+(function () {
+  const bar = document.querySelector(".topbar"); if (!bar) return;
+  const set = () => document.documentElement.style.setProperty("--topbar-h", Math.round(bar.getBoundingClientRect().height) + "px");
+  set();
+  if (window.ResizeObserver) new ResizeObserver(set).observe(bar); else window.addEventListener("resize", set);
+})();
+
+// D157, the trader: "something says prices idle, I don't know what that means, nor the dot". The chip says whether the prices
+// on screen are live from Kraken, in plain words; with no live price on screen it is not shown at all.
+(function () {
+  const SAY = { live: ["on", "Live prices", "Prices come live from Kraken"], polling: ["warn", "Prices every 5 s", "Kraken's live feed is down: prices are asked every 5 seconds"], reconnecting: ["warn", "Reconnecting", "The live feed from Kraken dropped: reconnecting"], connecting: ["busy", "Connecting", "Connecting to Kraken's live prices"] };
+  function paint(state) {
+    const chip = document.getElementById("liveChip"); if (!chip) return;
+    const s = SAY[state];
+    chip.hidden = !s; if (!s) return;
+    document.getElementById("liveDot").className = "dot " + s[0] + (s[0] === "busy" ? " pulse" : "");
+    document.getElementById("liveStatus").textContent = s[1];
+    chip.dataset.tip = s[2];
+  }
+  window.addEventListener("nexus:feeds", (e) => paint(e.detail && e.detail.state));
+  const first = () => paint(typeof KrakenFeed !== "undefined" ? KrakenFeed.state : "off");
+  if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", first); else first();
+})();
+

@@ -166,53 +166,52 @@ function popContent(kind) {
 const COLS = { open: columnsFor("open"), history: columnsFor("history") };
 const EMPTY = { open: "No open trades. Add a trade you took with Add trade.", history: "No closed trades yet." };
 const HINT = { open: "Running until the stop or the take profit.", history: "One group per day, newest first." };
-const listGroup = dayGroups(() => liveView, () => renderList());
+// D148: both tables are on the page at once, each with its own groups, columns and sort
+const listGroups = { open: dayGroups(() => "open", () => renderList()), history: dayGroups(() => "history", () => renderList()) };
 const mqNarrow = window.matchMedia("(max-width: 1099px)"), mqMid = window.matchMedia("(max-width: 1299px)");
-const visibleColumns = () => COLS[liveView].length - (mqNarrow.matches ? 1 : 0);
+const visibleColumns = (view) => COLS[view || liveView].length - (mqNarrow.matches ? 1 : 0);
 mqNarrow.addEventListener("change", () => renderList());
 mqMid.addEventListener("change", () => renderList());
-const tableOpts = (caption) => ({ caption, info: (kind) => popContent(kind), menu: (key) => menuItemsFor(key), colspan: visibleColumns, group: listGroup, onSort: (id) => sortBy(id), onRow: (k) => openKey(k), onAction: (a, k, el) => rowAction(a, k, el) });
+const tableOpts = (caption, view) => ({ caption, info: (kind) => popContent(kind), menu: (key) => menuItemsFor(key), colspan: () => visibleColumns(view), group: listGroups[view], onSort: (id) => sortBy(id, view), onRow: (k) => openKey(k), onAction: (a, k, el) => rowAction(a, k, el) });
 const tables = {
-  open: makeTable($("openTable"), COLS.open, tableOpts("Open trades")),
-  history: makeTable($("historyTable"), COLS.history, tableOpts("Closed trades")),
+  open: makeTable($("openTable"), COLS.open, tableOpts("Open trades", "open")),
+  history: makeTable($("historyTable"), COLS.history, tableOpts("Closed trades", "history")),
 };
 
-function sortBy(id) {
-  const s = sortByView[liveView];
-  sortByView[liveView] = s.id === id ? { id, dir: -s.dir } : { id, dir: id === "coin" ? 1 : -1 };
+function sortBy(id, view = liveView) {
+  const s = sortByView[view];
+  sortByView[view] = s.id === id ? { id, dir: -s.dir } : { id, dir: id === "coin" ? 1 : -1 };
   renderList(); writeHash("replace");
 }
 function openKey(key) { const r = findRow(key); if (r) openDetail(r); }
 function menuItemsFor(key) {
   const r = findRow(key); if (!r) return [];
-  const drawn = !!tvLocal.drawn[key];
-  const list = [{ id: "copytrade", label: "Copy trade", icon: "copy" }, { id: "tv", label: drawn ? "Redraw on TradingView" : "Draw on TradingView", icon: "chart" }];
-  if (drawn) list.push({ id: "tvopen", label: "Open in TradingView", icon: "arrow-up" });
+  // D148: the Cockpit's chart is the chart, nothing is drawn on TradingView from the Journal any more
+  const list = [{ id: "copytrade", label: "Copy trade", icon: "copy" }];
+  const e = journalById[key];
+  if (e && e.reviewId) list.push({ id: "review", label: "Open the trade page", icon: "chart" });
   list.push({ id: "edit", label: "Edit journal entry", icon: "pencil" }, { sep: true }, { id: "delete", label: "Delete journal entry", icon: "trash", danger: true });
   return list;
 }
 function rowAction(act, key, el) {
   const r = findRow(key);
-  if (act === "tvopen" && r) return openInTradingView(r, el);
+  if (act === "review") { const e = journalById[key]; if (e && e.reviewId) { history.pushState({ nx: 1 }, "", "/trade/" + encodeURIComponent(e.reviewId)); readHash(); } return; }
   if (act === "copytrade" && r) copyText(tradeText(r), "the trade").then((ok) => { if (ok && el) flashDone(el); });
-  else if (act === "tv" && r) drawOnTradingView(r, el);
   else if (act === "edit") openEdit(key);
   else if (act === "delete") openDelete(key);
 }
 
 // The list controls. History has its filters, both lists can add a trade and export.
 let toolsView = "";
+// D148: the Open block holds Add trade and Export, the Closed block its filters; both are on the page at once
 function renderTools() {
-  if (toolsView === liveView) return;
-  toolsView = liveView;
-  const t = $("viewTools");
-  const common = `<button class="btn" id="addTradeBtn" type="button">${icon("pencil", "sm")}Add trade</button><button class="btn" id="exportBtn" type="button">${icon("download", "sm")}Export</button>`;
-  if (liveView === "history") {
-    t.innerHTML = `<div class="searchbox">${icon("search")}<label class="sr" for="fSearch">Search the history</label><input type="search" id="fSearch" name="search" autocomplete="off" spellcheck="false" placeholder="Search trades"></div>` +
-      `<label class="check-inline"><span class="sr">Coin</span><select id="fCoin" name="coin" autocomplete="off"><option value="">All coins</option>${WATCHLIST.map((c) => `<option>${c}</option>`).join("")}</select></label>` +
-      `<label class="check-inline"><span class="sr">Exit</span><select id="fExit" name="exit" autocomplete="off"><option value="">Every exit</option><option value="target">Take profit</option><option value="stop">Stop loss</option></select></label>` + common;
-    syncFilterControls();
-  } else t.innerHTML = common;
+  if (toolsView === "both") return;
+  toolsView = "both";
+  $("viewTools").innerHTML = `<button class="btn" id="addTradeBtn" type="button">${icon("pencil", "sm")}Add trade</button><button class="btn" id="exportBtn" type="button">${icon("download", "sm")}Export</button>`;
+  $("histTools").innerHTML = `<div class="searchbox">${icon("search")}<label class="sr" for="fSearch">Search the closed trades</label><input type="search" id="fSearch" name="search" autocomplete="off" spellcheck="false" placeholder="Search trades"></div>` +
+    `<label class="check-inline"><span class="sr">Coin</span><select id="fCoin" name="coin" autocomplete="off"><option value="">All coins</option>${WATCHLIST.map((c) => `<option>${c}</option>`).join("")}</select></label>` +
+    `<label class="check-inline"><span class="sr">Exit</span><select id="fExit" name="exit" autocomplete="off"><option value="">Every exit</option><option value="target">Take profit</option><option value="stop">Stop loss</option></select></label>`;
+  syncFilterControls();
 }
 function syncFilterControls() {
   const f = { fSearch: viewState.q, fCoin: viewState.coin, fExit: viewState.exit };
@@ -249,49 +248,54 @@ function refreshTradeTags(rows) {
   tradeTags = new Map();
   for (const keys of byDay.values()) keys.forEach((key, i) => tradeTags.set(key, { n: i + 1, total: keys.length }));
 }
-function sortRowsFor(rows, sort) {
-  const c = sort && COLS[liveView].find((x) => x.id === sort.id);
+function sortRowsFor(rows, sort, view = liveView) {
+  const c = sort && COLS[view].find((x) => x.id === sort.id);
   if (!c || !c.sort) return rows;
   return rows.slice().sort((a, b) => { const x = c.sort(a), y = c.sort(b); return sort.dir * (typeof x === "string" ? x.localeCompare(y) : (x > y) - (x < y)); });
+}
+// one table of a view: its rows sorted, cut to the page, grouped by day when sorted by time
+function renderTable(view, rows, now) {
+  const sortNow = sortByView[view];
+  let shown = rows;
+  if (rows.length > viewState.shown) shown = sortRowsFor(rows, sortNow, view).slice(0, viewState.shown);
+  const byTime = sortNow.id === "time", days = new Set(rows.map((r) => dayKeyOf(confirmedAt(r))));
+  const grouped = byTime && (view === "history" || days.size > 1);
+  if (view === "history") {
+    const note = $("groupNote"), sortCol = !byTime && COLS[view].find((c) => c.id === sortNow.id);
+    const noteText = sortCol && days.size > 1 ? `Days are not shown while the list is sorted by ${sortCol.label.toLowerCase()}. Sort by time to group the trades by day.` : "";
+    if (note.hidden === !!noteText) note.hidden = !noteText;
+    setText(note, noteText);
+  }
+  tables[view].render(shown, { view, selectedKey: detailRow && detailRow.key, sort: sortNow, empty: EMPTY[view], now, grouped, groupStats: grouped ? dayStats(rows, listGroups[view]) : null });
+  return shown.length;
 }
 function renderList() {
   const now = Date.now(), all = allRows();
   refreshTradeTags(all);
-  const open = all.filter((r) => r.outcome === "open"), history = all.filter((r) => r.outcome !== "open");
-  const rows = liveView === "history" ? historyRows(history) : open;
-  renderedRows = new Map(rows.map((r) => [r.key, r]));
+  const open = all.filter((r) => r.outcome === "open"), history = historyRows(all.filter((r) => r.outcome !== "open"));
+  renderedRows = new Map(open.concat(history).map((r) => [r.key, r]));
   renderTools();
-  setHTML($("viewTotals"), totalsHtml(liveView, rows, now));
-  setText($("viewHint"), HINT[liveView]);
-  const sortNow = sortByView[liveView];
-  let shown = rows;
-  if (rows.length > viewState.shown) shown = sortRowsFor(rows, sortNow).slice(0, viewState.shown);
-  const byTime = sortNow.id === "time", days = new Set(rows.map((r) => dayKeyOf(confirmedAt(r))));
-  const grouped = byTime && (liveView === "history" || days.size > 1);
-  const note = $("groupNote"), sortCol = !byTime && COLS[liveView].find((c) => c.id === sortNow.id);
-  const noteText = sortCol && days.size > 1 ? `Days are not shown while the list is sorted by ${sortCol.label.toLowerCase()}. Sort by time to group the trades by day.` : "";
-  if (note.hidden === !!noteText) note.hidden = !noteText;
-  setText(note, noteText);
-  document.querySelectorAll("#viewPanel .tbl-wrap").forEach((w) => { const on = w.dataset.for === liveView; if (w.hidden === on) w.hidden = !on; });
-  tables[liveView].render(shown, { view: liveView, selectedKey: detailRow && detailRow.key, sort: sortNow, empty: EMPTY[liveView], now, grouped, groupStats: grouped ? dayStats(rows, listGroup) : null });
-  renderMore(rows.length, shown.length);
+  setHTML($("viewTotals"), totalsHtml("open", open, now));
+  setHTML($("histTotals"), totalsHtml("history", history, now));
+  renderTable("open", open, now);
+  const shownHistory = renderTable("history", history, now);
+  renderMore(history.length, shownHistory);
   syncWatch(open);
   const counts = { open: open.length, history: history.length };
   document.querySelectorAll("[data-count]").forEach((el) => setText(el, counts[el.dataset.count] ? String(counts[el.dataset.count]) : ""));
+  if (window.JournalHome) JournalHome.paintDay(all, now);
 }
+let moreWired = false;
 function renderMore(total, shown) {
-  let wrap = $("moreWrap");
-  if (!wrap) {
-    $("viewPanel").insertAdjacentHTML("beforeend", '<div class="more" id="moreWrap" hidden><span id="moreNote"></span><button class="btn" id="showMoreBtn" type="button">Show more</button></div>');
-    wrap = $("moreWrap");
-    $("showMoreBtn").addEventListener("click", () => { viewState.shown += PAGE; renderList(); });
-  }
+  const wrap = $("moreWrap");
+  if (!moreWired) { moreWired = true; $("showMoreBtn").addEventListener("click", () => { viewState.shown += PAGE; renderList(); }); }
   const more = total > shown;
   if (wrap.hidden === more) wrap.hidden = !more;
   if (more) { setText($("moreNote"), `Showing ${shown} of ${total} trades`); setText($("showMoreBtn"), `Show ${Math.min(PAGE, total - shown)} more`); }
 }
 // The killzone clock: three cards, with the trades of today that were entered in each.
 function renderStrip() {
+  if (!$("kzBoard")) return; // D153: the killzone cards left the Journal (the top bar says the killzone)
   const now = Date.now(), rows = allRows();
   const html = NexusKillzones.board(now).map((c) => {
     const inKz = (r) => r.sess === c.sess && confirmedAt(r) >= c.start && confirmedAt(r) < c.end + 60000;
@@ -327,10 +331,7 @@ function syncWatch(open) {
 const FEED_UI = { connecting: ["busy", "Connecting…"], live: ["on", "Live"], reconnecting: ["warn", "Reconnecting…"], polling: ["busy", "Polling every 5 seconds"], paused: ["", "Paused"], off: ["", ""] };
 function renderFeedState() {
   const [cls, txt] = FEED_UI[feed.state] || ["", ""];
-  const d = $("liveDot"), c = "dot " + cls + (cls === "busy" ? " pulse" : "");
-  if (d.className !== c) d.className = c;
-  setText($("liveStatus"), feed.state === "off" ? "Prices idle" : "Prices " + txt.toLowerCase());
-  $("liveStatus").title = feed.state === "off" ? "No open trade and no chart open, so no live price is needed." : "Live Kraken prices for the open trades and the chart.";
+  void cls; void txt; // D157: the top bar's price state is every feed's together (shell.js, nexus:feeds)
   const show = !!detailRow && !isClosedRow(detailRow) && feed.state !== "off";
   $("chartLive").hidden = !show;
   if (!show) return;
@@ -399,7 +400,7 @@ function updateJournalUI(r) {
   // D143: the setup, how it felt, what went wrong, and the review this trade carries
   const meta = [e.setup && `Setup: ${e.setup}.`, (e.emotions || []).length && `Felt: ${e.emotions.join(", ")}.`, (e.mistakes || []).length && `Went wrong: ${e.mistakes.join(", ")}.`].filter(Boolean);
   const m = $("tradeMeta"); m.hidden = !meta.length && !e.reviewId;
-  setHTML(m, `${esc(meta.join(" "))}${e.reviewId ? ` <a class="lab-link" href="/review/${encodeURIComponent(e.reviewId)}">Open its review</a>` : ""}`);
+  setHTML(m, `${esc(meta.join(" "))}${e.reviewId ? ` <a class="lab-link" href="/trade/${encodeURIComponent(e.reviewId)}">Open its review</a>` : ""}`);
   const thumb = (img, p) => { img.hidden = !p; if (img.parentElement.parentElement.classList.contains("thumbs")) img.parentElement.hidden = !p; const src = p ? "/" + p + "?t=" + (e.editedAt || e.openedAt || 0) : ""; if (p && img.getAttribute("src") !== src) img.src = src; };
   if (e.status === "open") {
     setText($("openedAtText"), "You are in this trade" + (e.openedAt ? ", saved " + berlinFmt(e.openedAt * 1000, { day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" }) + " Berlin." : "."));
@@ -504,6 +505,7 @@ function announceResolved(e) {
   announced.add(mark);
   const win = kind === "target", side = e.dir === 1 ? "long" : "short", price = win ? e.target : e.stop;
   toast(`${win ? "Take profit" : "Stop loss"} hit: ${e.coin} ${side} at ${fmtPrice(price)}`, !win);
+  if (window.NexusAlerts && NexusAlerts.pushInbox) NexusAlerts.pushInbox("closed", `${win ? "Take profit" : "Stop loss"}: ${e.coin} ${side} at ${fmtPrice(price)}`, e.reviewId ? "/trade/" + encodeURIComponent(e.reviewId) : "/#jrClosed"); // D150
   notify(`${win ? "TAKE PROFIT" : "STOP LOSS"}: ${e.coin} ${side}`, `Price touched ${fmtPrice(price)}. The trade is closed.`);
 }
 function notify(title, body) {
@@ -713,8 +715,9 @@ const tvLocal = { drawn: {}, busy: new Set() };
 async function loadTvDrawings() {
   try { tvLocal.drawn = (await (await fetch("/api/tradingview/drawings", { cache: "no-store" })).json()).drawings || {}; } catch (e) { tvLocal.drawn = {}; }
 }
-function setTvMessage(msg, isError) { const el = $("tvState"); el.hidden = !msg; setText(el, msg || ""); el.style.color = isError ? "var(--neg)" : ""; }
+function setTvMessage(msg, isError) { const el = $("tvState"); if (!el) return; el.hidden = !msg; setText(el, msg || ""); el.style.color = isError ? "var(--neg)" : ""; }
 function renderTv(r) {
+  if (!$("detailTvBtn")) return; // D148: the drawer has no TradingView buttons; the functions stay for the Chart's bridge
   const btn = $("detailTvBtn"), rm = $("detailTvRemoveBtn"), drawn = !!tvLocal.drawn[r.key], busy = tvLocal.busy.has(r.key);
   rm.hidden = !drawn; $("detailTvOpenBtn").hidden = !drawn;
   btn.disabled = busy; btn.classList.toggle("busy", busy); btn.setAttribute("aria-busy", String(busy));
@@ -764,26 +767,24 @@ async function openInTradingView(r, btn) {
   try { await Activity.run(`Opening ${r.coin} in TradingView`, () => tvRequest("/api/tradingview/open", { key: r.key, time: confirmedAt(r) }), btn || $("detailTvOpenBtn")); toast("Opened in TradingView"); }
   catch (err) { toast(err.message, true); setTvMessage(err.message + (err.fix ? " " + err.fix : ""), true); }
 }
-$("detailTvOpenBtn").addEventListener("click", () => detailRow && openInTradingView(detailRow));
-$("detailTvBtn").addEventListener("click", () => detailRow && drawOnTradingView(detailRow));
-$("detailTvRemoveBtn").addEventListener("click", () => detailRow && removeFromTradingView(detailRow));
+// D148: the drawer's TradingView buttons are gone; the functions above stay for the Chart's own bridge
 
 // ---------------------------------------------------------------- list and panel events
+// D148: Open and Closed are two blocks of one page; the view names the block the address and the keys point at
 function setView(v, push) {
   if (!VIEWS.includes(v)) v = "open";
   if (v !== liveView) viewState.shown = PAGE;
   liveView = v; document.documentElement.dataset.view = v;
-  document.querySelectorAll("#viewTabs button").forEach((x) => { const on = x.dataset.view === v; x.setAttribute("aria-selected", String(on)); x.tabIndex = on ? 0 : -1; if (on) $("viewPanel").setAttribute("aria-labelledby", x.id); });
   renderList();
-  if (push !== false) writeHash();
+  if (push !== false) { writeHash(); const block = $(v === "history" ? "jrClosed" : "jrOpen"); if (block && !$("journalTab").hidden) block.scrollIntoView({ block: "start", behavior: "smooth" }); }
 }
-$("viewTabs").addEventListener("click", (e) => { const b = e.target.closest("[data-view]"); if (b) setView(b.dataset.view); });
-$("viewTabs").addEventListener("keydown", (e) => {
+// D153: the Journal's menu of blocks is gone (the page holds Open and Closed only)
+(document.getElementById("viewTabs") || document.createElement("div")).addEventListener("keydown", (e) => { // D148: the Open and History tabs are gone, the keys stay for the two blocks
   const i = VIEWS.indexOf(liveView);
   const j = e.key === "ArrowRight" ? (i + 1) % VIEWS.length : e.key === "ArrowLeft" ? (i + VIEWS.length - 1) % VIEWS.length : e.key === "Home" ? 0 : e.key === "End" ? VIEWS.length - 1 : -1;
   if (j >= 0) { e.preventDefault(); setView(VIEWS[j]); document.querySelector(`#viewTabs [data-view="${VIEWS[j]}"]`).focus(); }
 });
-$("viewTools").addEventListener("input", (e) => {
+$("histTools").addEventListener("input", (e) => { // D148: the filters sit on the Closed block
   const map = { fSearch: "q", fCoin: "coin", fExit: "exit" }, k = map[e.target.id];
   if (!k) return;
   viewState.shown = PAGE; viewState[k] = e.target.value;

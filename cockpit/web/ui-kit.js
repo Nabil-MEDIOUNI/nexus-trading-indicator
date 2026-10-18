@@ -129,6 +129,30 @@ function toast(msg, isError) {
 }
 const icon = (id, cls) => `<svg class="ic${cls ? " " + cls : ""}" aria-hidden="true" focusable="false"><use href="#i-${id}"/></svg>`;
 
+// ---------------------------------------------------------------- separator rows that stack (D157)
+// The trader: "when I scroll, the next separation takes its place below the one before it ... when I click one, the scroll goes
+// back to that separation; when I click it again, it closes". Live's family rows and the lists' day rows stick under each other:
+// each gets its slot (--stack) and its CSS sits it that many rows lower. The stack takes at most about 40 percent of its box, the
+// rows past that share the last slot (one replaces the other there).
+function scrollBoxOf(el) {
+  for (let p = el && el.parentElement; p; p = p.parentElement) { const o = getComputedStyle(p).overflowY; if ((o === "auto" || o === "scroll") && p.scrollHeight > p.clientHeight) return p; }
+  return document.scrollingElement;
+}
+function stackRows(rows, rowPx) {
+  const list = [...rows]; if (!list.length) return;
+  const box = scrollBoxOf(list[0]), max = Math.max(1, Math.floor(((box && box.clientHeight) || 600) * 0.4 / rowPx));
+  list.forEach((r, i) => r.style.setProperty("--stack", String(Math.min(i, max - 1))));
+}
+// el: the element that sticks (a td or an li). Stuck above its own place: scroll back to it and say so; in its place: false.
+function stickyJump(el) {
+  const now = el.getBoundingClientRect().top, was = el.style.position;
+  el.style.position = "static"; const nat = el.getBoundingClientRect().top; el.style.position = was;
+  if (now - nat < 2) return false;
+  const box = scrollBoxOf(el), calm = matchMedia("(prefers-reduced-motion: reduce)").matches;
+  box.scrollBy({ top: nat - now, behavior: calm ? "auto" : "smooth" });
+  return true;
+}
+
 // ---------------------------------------------------------------- work that runs in the background
 // Activity.run(label, fn, button): while fn runs, the button is disabled and marked busy, and the activity line in the top bar says what
 // is happening (with a spinner), so a click on "Draw on TradingView" or "Save" never leaves you waiting without a sign. Several jobs can run.

@@ -35,8 +35,8 @@ test("price alerts: set at the price under the right click, drawn as a line, fir
   await expect(page.locator("#alertList .alert-row .pill")).toHaveText("Armed");
   await expect(page.locator("#alertList .alert-row .nm")).toHaveText("the Asia high");
   await page.locator("#alertClose").click();
-  // the bell counts it, the chart draws it
-  await expect(page.locator("#alertsBtn .badge")).toHaveText("1");
+  // the chart draws it; the bell counts what is new (D150), nothing yet
+  await expect(page.locator("#alertsBtn .badge")).toHaveText("");
   await expect.poll(() => page.evaluate(() => (ChartView.chart.state.alerts || []).map((a) => a.price))).toEqual([P]);
   // the live price crosses it from below: a toast, the alert fired and kept, the badge empty, the line gone
   await expect.poll(() => socket.subscriptions.filter((s) => s.channel === "ticker" && s.symbol[0] === "ALGO/USD").length).toBeGreaterThan(0);
@@ -44,6 +44,12 @@ test("price alerts: set at the price under the right click, drawn as a line, fir
   await page.waitForTimeout(200);
   socket.emit({ channel: "ticker", type: "update", data: [{ symbol: "ALGO/USD", last: P * 1.002, change_pct: 0, volume: 1, vwap: P }] });
   await expect(page.getByText(/Alert: ALGO reached/).locator("visible=true").first()).toBeVisible(); // the toast, not its hidden status region
+  // the notification centre (D150): the bell counts it, opening the list shows it with its link and marks it seen
+  await expect(page.locator("#alertsBtn .badge")).toHaveText("1");
+  await page.locator("#alertsBtn").click();
+  await expect(page.locator("#inboxList li").first()).toContainText("ALGO reached");
+  await expect(page.locator("#inboxList li a").first()).toHaveAttribute("href", "/chart#coin=ALGO");
+  await page.locator("#inboxClose").click();
   await expect(page.locator("#alertsBtn .badge")).toHaveText("");
   await expect.poll(() => page.evaluate(() => (ChartView.chart.state.alerts || []).length)).toBe(0);
   const stored = await page.evaluate(() => fetch("/api/alerts").then((r) => r.json()));
@@ -53,6 +59,7 @@ test("price alerts: set at the price under the right click, drawn as a line, fir
   await page.goto("/journal");
   await page.waitForFunction(() => window.NexusAlerts && NexusAlerts.loaded);
   await page.locator("#alertsBtn").click();
+  await page.locator("#inboxAlerts").click(); // D150: the price alerts are one click inside the bell's list
   await expect(page.locator("#alertList .alert-row.fired")).toHaveCount(1);
   await page.locator("#alertList [data-alert-edit]").click();
   await expect(page.locator("#alertSave")).toHaveText("Save");
@@ -78,7 +85,7 @@ test("Add to Review: a long position drawn on the chart becomes a trade of the t
   const item = page.locator('#cvCtx button[data-ctx="review"]');
   await expect(item).toHaveText("Add this long to Review");
   await item.click();
-  await page.waitForURL(/\/review\//);
+  await page.waitForURL(/\/trade\//);
   const trades = await page.evaluate(() => fetch("/api/lab/trades").then((r) => r.json()).then((j) => j.trades));
   const t = trades[trades.length - 1];
   expect([t.coin, t.tf, t.side, t.entry, t.stop, t.target, t.entryTime, t.ready]).toEqual(["ALGO", "15m", 1, d.points[0].p, d.points[1].p, d.points[2].p, d.points[0].t, false]);

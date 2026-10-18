@@ -20,7 +20,7 @@ const TOUCH = Date.parse("2026-10-04T07:25:00.000Z"), ORDER = Date.parse("2026-1
 
 test("forming once the Asia high is touched in London, before the change of character", () => {
   const now = TOUCH + 5 * MIN, out = D.scan("SOL", cut(now), now);
-  const forming = out.filter((x) => x.live.state === "forming" && /^Mine/.test(x.setup));
+  const forming = out.filter((x) => x.live.state === "forming" && /^London Asia Sweep/.test(x.setup));
   assert.ok(forming.length >= 1, JSON.stringify(out.map((x) => [x.setup, x.live.state])));
   assert.strictEqual(forming[0].side, -1);
   assert.strictEqual(forming[0].entry, null);
@@ -29,12 +29,12 @@ test("forming once the Asia high is touched in London, before the change of char
 
 test("an entry once the change of character closed, nothing read past now, closed with its result at the end", () => {
   const now = ORDER + 5 * MIN, out = D.scan("SOL", cut(now), now);
-  const mine = out.find((x) => /^Mine: London Asia Sweep, 5m CHoCH 0.5$/.test(x.setup));
+  const mine = out.find((x) => /^London Asia Sweep, 5m CHoCH 0.5$/.test(x.setup));
   assert.ok(mine, JSON.stringify(out.map((x) => [x.setup, x.live.state])));
   assert.ok(["entry", "active"].includes(mine.live.state));
   assert.strictEqual(mine.result, undefined);
   assert.ok(Math.abs(mine.entry - 121.111167) / 121.111167 < 0.0003 && Math.abs(mine.stop - 121.27608) / 121.27608 < 0.0003);
-  const end = f.to, done = D.scan("SOL", cut(end), end).find((x) => /^Mine: London Asia Sweep, 5m CHoCH 0.5$/.test(x.setup));
+  const end = f.to, done = D.scan("SOL", cut(end), end).find((x) => /^London Asia Sweep, 5m CHoCH 0.5$/.test(x.setup));
   assert.ok(done && done.live.state === "closed" && done.result && done.result.exit === "target", JSON.stringify(done && done.live));
 });
 

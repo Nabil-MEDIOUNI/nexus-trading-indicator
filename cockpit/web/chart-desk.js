@@ -1,0 +1,176 @@
+// The Chart in TradingView's anatomy (D149): what the new controls of the top bar, the right rail and the bottom bar do.
+// The top bar: Alert (the alerts dialog at the chart's last price), the layout's name, Screenshot (a picture of the chart saved).
+// The right rail: one panel at a time beside the chart, Watchlist, Alerts (the list, a plus to add one), Now (the detector's rows,
+// this coin first), Plan (the day's plan). The plus at the price scale follows the crosshair, as on TradingView: a click sets an
+// alert at that price (D153). The bottom bar: the ranges and the Berlin clock. Everything else is chart-view.js.
+(function (root) {
+  const $ = (id) => document.getElementById(id);
+  const chart = () => (typeof ChartView !== "undefined" && ChartView.chart) || null; // ChartView is a script const, not a window property
+  const coinNow = () => { const t = $("cvSymText"); return t ? t.textContent.replace(/USD$/, "").trim() : "BTC"; };
+  const lastPrice = () => { const c = chart(); const b = c && c.state && c.state.bars; return b && b.length ? b[b.length - 1].close : null; };
+
+  // ---- the top bar
+  const alertBtn = $("cvAlert");
+  if (alertBtn) alertBtn.addEventListener("click", () => { if (root.NexusAlerts) NexusAlerts.openDialog({ coin: coinNow(), price: lastPrice() }); });
+  const shotBtn = $("cvShot");
+  if (shotBtn) shotBtn.addEventListener("click", () => {
+    const c = chart(), canvas = c && c.shot && c.shot(); if (!canvas) { if (typeof toast === "function") toast("No chart to picture yet."); return; }
+    const a = document.createElement("a");
+    a.href = canvas.toDataURL("image/png");
+    a.download = `nexus-${coinNow()}-${new Date().toISOString().slice(0, 16).replace(/[:T]/g, "-")}.png`;
+    document.body.appendChild(a); a.click(); a.remove();
+    if (typeof toast === "function") toast("The picture is in your downloads.");
+  });
+
+  // ---- the right rail and its panels
+  const side = $("cvSide"), tab = $("chartTab"), rail = $("cvRail");
+  const PANELS = { alerts: "cvPanelAlerts", now: "cvPanelNow", plan: "cvPanelPlan" };
+  let panel = "watchlist";
+  let nowRows = [], nowFams = new Map(), nowTimer = 0, nowLoaded = false; // before the first showPanel (a narrow window calls it at once)
+  function paintRail() { if (rail) rail.querySelectorAll("button[data-panel]").forEach((b) => b.setAttribute("aria-pressed", String(b.dataset.panel === panel))); }
+  function showPanel(name) {
+    if (!side || !tab) return;
+    if (name === panel) name = null; // the pressed panel again closes the side: the chart takes the width
+    panel = name;
+    tab.classList.toggle("no-side", !name);
+    const wl = name === "watchlist";
+    for (const el of [$("wlScroll"), document.querySelector("#cvSide .wl-head")]) if (el) el.hidden = !wl;
+    for (const [k, id] of Object.entries(PANELS)) { const el = $(id); if (el) el.hidden = k !== name; }
+    if (name === "now") loadNow(); else clearInterval(nowTimer);
+    if (name === "alerts") paintAlerts();
+    if (root.PlanView) { if (name === "plan") PlanView.show(); else PlanView.hide(); }
+    if (root.WatchList) { if (wl) WatchList.show(); else WatchList.hide(); }
+    paintRail();
+    window.dispatchEvent(new Event("resize")); // the chart takes the new width
+  }
+  if (rail) rail.addEventListener("click", (e) => { const b = e.target.closest("button[data-panel]"); if (b) showPanel(b.dataset.panel); });
+  // a narrow window opens the chart with the side closed, as TradingView does; the rail opens a panel
+  if (window.innerWidth < 1280) showPanel("watchlist");
+  // the Plan's cards live in the Chart's panel now (D148: the Plan page is gone)
+  const planBody = $("planBody"), planHost = $("cvPlanHost");
+  if (planBody && planHost) planHost.appendChild(planBody);
+  // the Now panel follows the coin
+  const sym = $("cvSymText");
+  if (sym) new MutationObserver(() => { if (panel === "now") paintNow(); }).observe(sym, { childList: true, characterData: true, subtree: true });
+
+  // ---- the Live trades panel (D154): the detector's open trades of the known setups, this coin or every coin, by step; the
+  // furthest step first, then the family's rank. Show on chart opens the trade's coin and timeframe with its position drawn,
+  // Review opens its page. The data is Live's (the findings and the families' record), read every 30 seconds while open.
+  const NSTEP = { expired: ["expired", "Window ended", 0, "i-x"], forming: ["forming", "Forming", 1, "i-hourglass"], entry: ["order", "Waiting for entry", 2, "i-clock"], active: ["intrade", "In trade", 3, "i-pulse"] };
+  const fam = (x) => String(x || "").replace(/ \(forming\)$/, "").split(", ")[0];
+  const pxs = (p) => (Number.isFinite(p) ? String(+(+p).toPrecision(6)) : "");
+  async function loadNow() {
+    clearInterval(nowTimer); nowTimer = setInterval(() => { if (!document.hidden && panel === "now") loadNow(); }, 30000);
+    try {
+      const [a, b] = await Promise.all([fetch("/api/lab/findings?live=1&brief=1", { cache: "no-store" }).then((r) => r.json()), nowFams.size ? null : fetch("/api/edge/families", { cache: "no-store" }).then((r) => r.json()).catch(() => null)]);
+      if (b && b.families) nowFams = new Map(b.families.map((x) => [x.family, x]));
+      const seen = new Set();
+      nowRows = (a.findings || []).filter((f) => f.source === "live" && !(f.result && Number.isFinite(f.result.R)) && f.live && f.live.state !== "closed" && f.live.state !== "expired" && (!nowFams.size || nowFams.has(fam(f.setup))))
+        .filter((f) => { const k = `${fam(f.setup)}|${f.coin}|${f.side}|${f.orderAt}|${f.entry}`; if (seen.has(k)) return false; seen.add(k); return true; });
+      nowLoaded = true;
+    } catch (e) { /* the last list stays */ }
+    paintNow();
+  }
+  function paintNow() {
+    const ul = $("cvNowList"); if (!ul) return;
+    const coin = coinNow(), step = ($("cvNowStep") || {}).value || "";
+    const opt = document.querySelector('#cvNowStep option[value="order"]'); if (opt) opt.hidden = step !== "order" && !nowRows.some((f) => f.live && f.live.state === "entry"); // only while a trade waits
+    const stepOf = (f) => NSTEP[f.live && f.live.state] || NSTEP.forming;
+    if (!nowLoaded) { ul.innerHTML = `<li class="cv-now-item" aria-hidden="true"><span class="skel-bar" style="width:40%"></span><span class="skel-bar" style="width:80%"></span><span class="skel-bar" style="width:60%"></span></li>`.repeat(3); return; }
+    // every coin (D154: the trader, "just have the list of all coins, clicking one opens the chart in that coin"); this coin's first
+    const list = nowRows.filter((f) => !step || stepOf(f)[0] === step)
+      .sort((a, b) => (b.coin === coin) - (a.coin === coin) || stepOf(b)[2] - stepOf(a)[2] || ((nowFams.get(fam(a.setup)) || {}).rank || 1e9) - ((nowFams.get(fam(b.setup)) || {}).rank || 1e9) || b.orderAt - a.orderAt);
+    const shown = typeof ChartView !== "undefined" && ChartView.preview ? ChartView.preview.id : null;
+    ul.innerHTML = list.map((f) => {
+      const [cls, word, , icon] = stepOf(f);
+      const pos = f.entry > 0 ? `<dl class="cv-now-pos"><div><dt>Entry</dt><dd>${pxs(f.entry)}</dd></div><div><dt>Stop</dt><dd>${pxs(f.stop)}</dd></div><div><dt>Target</dt><dd>${pxs(f.target)}</dd></div></dl>` : `<p class="cv-now-wait">No position yet. It waits for the turn.</p>`;
+      return `<li class="cv-now-item${f.id === shown ? " on" : ""}" data-id="${esc(f.id)}"><button type="button" class="cv-now-open" data-now-show="${esc(f.id)}" aria-label="Show ${esc(f.coin)} ${f.side === 1 ? "long" : "short"} on the chart"></button><div class="r1"><b>${esc(f.coin)}</b><span class="side ${f.side === 1 ? "buy" : "sell"}"><svg class="ic sm" aria-hidden="true" focusable="false"><use href="#i-arr-${f.side === 1 ? "up" : "down"}"/></svg>${f.side === 1 ? "Long" : "Short"}</span><span class="tf">${esc(f.tf)}</span><span class="day-st day-${cls}"><svg class="ic sm" aria-hidden="true" focusable="false"><use href="#${icon}"/></svg>${word}</span></div>
+        <p class="r2" title="${esc(f.setup)}">${esc(fam(f.setup))}</p>${pos}
+        <div class="acts"><a class="btn sm plain" href="/live/trade/${encodeURIComponent(f.id)}"><svg class="ic sm" aria-hidden="true" focusable="false"><use href="#i-review"/></svg>Review</a></div></li>`;
+    }).join("") || `<li class="cv-empty">${nowRows.length ? "No trade matches" : "No live trade"}</li>`;
+  }
+  const stepEl = $("cvNowStep");
+  if (stepEl) stepEl.addEventListener("change", paintNow);
+  const nowUl = $("cvNowList");
+  if (nowUl) nowUl.addEventListener("click", (e) => {
+    const b = e.target.closest("[data-now-show]"); if (!b) return;
+    const f = nowRows.find((x) => x.id === b.dataset.nowShow); if (!f || typeof ChartView === "undefined" || !ChartView.showPosition) return;
+    const pl = !(f.entry > 0) && f.plan && f.plan.entry > 0 ? f.plan : null, now = Date.now(); // D157: a forming trade shows its plan
+    ChartView.showPosition(pl ? { id: f.id, coin: f.coin, tf: f.tf, side: f.side, entryTime: now - (now % 300000), entry: pl.entry, stop: pl.stop, target: pl.target } : { id: f.id, coin: f.coin, tf: f.tf, side: f.side, entryTime: f.orderAt, entry: f.entry, stop: f.stop, target: f.target }); // a forming one opens its coin, without a position
+    paintNow();
+  });
+
+  // ---- the bottom bar
+  const ranges = $("cvRanges");
+  if (ranges) ranges.addEventListener("click", (e) => {
+    const b = e.target.closest("button[data-range]"); if (!b) return;
+    const c = chart(); if (!c || !c.showLast) return;
+    const r = b.dataset.range;
+    if (r === "all") c.showLast(null);
+    else if (r === "ytd") { const y = new Date(new Date().getFullYear(), 0, 1).getTime(); const last = lastPrice() == null ? Date.now() : c.state.bars[c.state.bars.length - 1].time; c.showLast(Math.max(864e5, last - y)); }
+    else c.showLast(+r * 864e5);
+    ranges.querySelectorAll("button").forEach((x) => x.setAttribute("aria-selected", String(x === b)));
+  });
+  const clock = $("cvClock");
+  if (clock) {
+    const fmt = new Intl.DateTimeFormat("en-GB", { timeZone: "Europe/Berlin", hour: "2-digit", minute: "2-digit", second: "2-digit" });
+    const tick = () => { const now = new Date(); clock.textContent = fmt.format(now) + " Berlin"; clock.dateTime = now.toISOString(); };
+    tick(); setInterval(tick, 1000);
+  }
+  // ---- the Alerts panel: every alert, this coin first, the armed before the fired; empty, it says so (the plus is in its head)
+  const esc = (x) => String(x == null ? "" : x).replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]);
+  function paintAlerts() {
+    const ul = $("cvAlertList"); if (!ul || !root.NexusAlerts) return;
+    const coin = coinNow(), fmt = NexusAlerts.fmtPrice;
+    const list = NexusAlerts.list.slice().sort((a, b) => (!!a.firedAt - !!b.firedAt) || ((b.coin === coin) - (a.coin === coin)) || a.coin.localeCompare(b.coin) || a.price - b.price);
+    ul.innerHTML = list.length ? list.map((a) => `<li class="cv-alert${a.firedAt ? " fired" : ""}" data-id="${esc(a.id)}"><button type="button" class="cv-alert-go" data-alert-open="${esc(a.id)}" aria-label="Edit the alert ${esc(a.coin)} at ${esc(fmt(a.price))}"><b>${esc(a.coin)}</b><span class="px">${esc(fmt(a.price))}</span><span class="nm">${esc(a.name || "")}</span><span class="st">${a.firedAt ? "Fired" : ""}</span></button><button type="button" class="icon-btn sm" data-alert-drop="${esc(a.id)}" aria-label="Delete the alert ${esc(a.coin)} at ${esc(fmt(a.price))}" data-tip="Delete" data-tip-align="left"><svg class="ic" aria-hidden="true" focusable="false"><use href="#i-trash"/></svg></button></li>`).join("")
+      : `<li class="cv-empty">No alerts</li>`;
+  }
+  document.addEventListener("nexus-alerts", () => { if (panel === "alerts") paintAlerts(); });
+  const addBtn = $("cvAlertAdd");
+  if (addBtn) addBtn.addEventListener("click", () => { if (root.NexusAlerts) NexusAlerts.openDialog({ coin: coinNow(), price: lastPrice() }); });
+  const alertUl = $("cvAlertList");
+  if (alertUl) alertUl.addEventListener("click", async (e) => {
+    const op = e.target.closest("[data-alert-open]"), dr = e.target.closest("[data-alert-drop]");
+    if (!root.NexusAlerts) return;
+    if (dr) { try { await NexusAlerts.remove(dr.dataset.alertDrop); } catch (err) { if (typeof toast === "function") toast("Not deleted: " + err.message, true); } }
+    else if (op) { const a = NexusAlerts.list.find((x) => x.id === op.dataset.alertOpen); if (a) NexusAlerts.openDialog({ id: a.id, coin: a.coin, price: a.price, name: a.name }); }
+  });
+
+  // ---- the plus at the price scale (TradingView's): it rides the crosshair's price on the main pane, a click sets the alert there
+  const plus = $("cvPlus"), cvChart = $("cvChart");
+  let plusPrice = null, plusTime = null, crossBound = null;
+  // the crosshair's time, so the plus can hold the crosshair where it was while the pointer sits on it (D154)
+  function bindCross() {
+    const c = chart(); if (!c || !c.chart || crossBound === c.chart) return;
+    crossBound = c.chart;
+    c.chart.subscribeCrosshairMove((p) => { if (p && p.time != null) plusTime = p.time; });
+  }
+  function placePlus(clientY) {
+    const c = chart(); if (!plus || !cvChart || !c || !c.priceOf || document.documentElement.classList.contains("lab-on")) { if (plus) plus.hidden = true; return; }
+    bindCross();
+    const box = cvChart.getBoundingClientRect(), y = clientY - box.top;
+    let paneH = box.height, scaleW = 0;
+    try { const ps = c.chart.panes ? c.chart.panes() : null; if (ps && ps[0]) paneH = ps[0].getHeight(); scaleW = c.chart.priceScale("right").width(); } catch (e) { /* the defaults */ }
+    const p = c.priceOf(y);
+    if (!(y >= 8 && y <= paneH - 8) || !Number.isFinite(p) || p <= 0 || !scaleW) { plus.hidden = true; return; }
+    plusPrice = p;
+    plus.style.left = `${cvChart.offsetLeft + box.width - scaleW - 22}px`;
+    plus.style.top = `${cvChart.offsetTop + y - 10}px`;
+    plus.hidden = false;
+  }
+  if (plus && cvChart) {
+    cvChart.addEventListener("mousemove", (e) => placePlus(e.clientY));
+    cvChart.addEventListener("mouseleave", (e) => { if (e.relatedTarget !== plus && !plus.contains(e.relatedTarget)) plus.hidden = true; });
+    plus.addEventListener("mouseleave", (e) => { if (!cvChart.contains(e.relatedTarget)) { plus.hidden = true; const c = chart(); try { if (c && c.chart) c.chart.clearCrosshairPosition(); } catch (err) { /* an older library */ } } });
+    // on the plus the crosshair stays where it was: the line and the price label still say which price the alert takes
+    // the library clears its crosshair a frame after the pointer leaves its pane: the hold is set again on the next frames
+    const hold = () => { const c = chart(); try { if (!plus.hidden && plus.matches(":hover") && c && c.chart && c.series && plusPrice != null && plusTime != null) c.chart.setCrosshairPosition(plusPrice, plusTime, c.series); } catch (err) { /* an older library */ } };
+    let holdTimer = 0;
+    plus.addEventListener("mouseenter", () => { hold(); requestAnimationFrame(hold); clearInterval(holdTimer); holdTimer = setInterval(hold, 50); });
+    plus.addEventListener("mouseleave", () => clearInterval(holdTimer));
+    // the price is the crosshair's: only the name is asked
+    plus.addEventListener("click", () => { if (root.NexusAlerts && plusPrice != null) NexusAlerts.openDialog({ coin: coinNow(), price: +plusPrice.toPrecision(6), focus: "name" }); });
+  }
+  root.ChartDesk = { showPanel, get panel() { return panel; } };
+})(window);

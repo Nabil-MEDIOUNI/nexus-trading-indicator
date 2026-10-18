@@ -1,6 +1,7 @@
-// Reports (D92, docs/cockpit.md 0.11 E): what the trader's own trades with a result say, in R. The evaluation meter, the equity
-// curve with the drawdown under it, the spread of results, each setup's record and the trades themselves (the table view of
-// every chart). Every part says how many trades it rests on; under 30 it says that is too few to judge. The numbers come from
+// Statistics (D92, D153): what the trades with a result say, in R: the forward test (the detector's closed trades) or the
+// trader's reviews, and each setup family's forward record beside its backtest (/api/edge/families), the most trusted first. The evaluation meter, the equity
+// curve with the drawdown under it, the spread of results and the record by year, killzone, coin, timeframe and weekday (D157: the
+// setups are the edge table, the trades are on Forward and Backtest). Every part says how many trades it rests on; under 30 it says that is too few to judge. The numbers come from
 // engine/reports.js; the charts are plain SVG, one blue for the curve and blue and red for wins and losses (validated pair).
 (function (root) {
   const $ = (id) => document.getElementById(id);
@@ -8,8 +9,8 @@
   const NS = "http://www.w3.org/2000/svg";
   const C = { line: "#0b5cad", win: "#2a78d6", loss: "#d03b3b", grid: "#e9ecf0", axis: "#5b6474", zero: "#c5cad3", surface: "#ffffff" };
   const KEY = "nexusReportsSource";
-  let all = [], source = "review", loaded = false;
-  try { source = localStorage.getItem(KEY) === "journal" ? "journal" : "review"; } catch (e) { /* storage blocked */ }
+  let all = [], source = "system", loaded = false, fams = [];
+  try { const k = localStorage.getItem(KEY); source = ["forward", "backtest", "system"].includes(k) ? k : "system"; } catch (e) { /* storage blocked */ }
   const Rs = (x, plus = true) => (x == null ? "" : `${plus && x > 0 ? "+" : ""}${Math.round(x * 100) / 100}R`);
   const pct = (x) => (x == null ? "" : `${Math.round(x * 100)}%`);
   const berlin = new Intl.DateTimeFormat("en-GB", { timeZone: "Europe/Berlin", weekday: "short", day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" });
@@ -90,51 +91,56 @@
     tip.style.left = `${x}px`; tip.style.top = `${e.clientY + 14}px`;
   }
 
+  // D154: three sources: the forward test (the live system's closed trades), the backtest (the program's trades) and the System
+  // (both together, by the time they closed). The trader's reviews are judged in the review, not here.
+  // D157, the trader: "System first, then forward test, then backtest ... I'm not sure what statistics is doing, I don't want
+  // confusion": the order, and one line that says which trades are counted
+  const SOURCES = [["system", "System"], ["forward", "Forward test"], ["backtest", "Backtest"]];
+  const SAYS = { system: "Every trade the system took: the backtest and the live forward test together.", forward: "The trades the system took live since the detector started.", backtest: "The trades the setups found on the last 4 years of candles." };
+  const pick = () => (source === "system" ? all.filter((t) => t.source === "forward" || t.source === "backtest") : all.filter((t) => t.source === source));
+  function skeleton(head) {
+    const bar = (w, h = 10) => `<span class="skel-bar" style="width:${w}%;height:${h}px"></span>`;
+    return head + `<div class="rp-tiles" aria-busy="true">${Array.from({ length: 7 }, () => `<div class="rp-tile">${bar(50)}<span style="display:block;height:10px"></span>${bar(70, 22)}<span style="display:block;height:8px"></span>${bar(60)}</div>`).join("")}</div>`
+      + `<section class="rp-card rp-edge"><div class="rp-card-h">${bar(30, 14)}</div>${Array.from({ length: 6 }, () => `<div style="padding:10px 0">${bar(100)}</div>`).join("")}</section>`;
+  }
   function render() {
     const body = $("reportsBody"); if (!body) return;
-    const trades = all.filter((t) => t.source === source);
-    const s = NexusReports.summary(trades), ev = NexusReports.evaluation(trades), eq = NexusReports.equity(trades);
-    const seg = `<div class="seg rp-src" role="group" aria-label="Which trades">${[["review", "Reviewed trades"], ["journal", "Journal"]].map(([k, t]) => `<button type="button" data-src="${k}" aria-pressed="${k === source}">${t}</button>`).join("")}</div>`;
-    const head = `<div class="rp-head"><h2>Statistics</h2>${seg}<p class="rp-n${s.enough ? "" : " few"}" id="rpN">${loaded ? sampleNote(s.n) : "Reading your trades"}</p></div>`;
-    if (!loaded) { body.innerHTML = head; return; }
+    const trades = pick();
+    const s = NexusReports.summary(trades), eq = NexusReports.equity(trades);
+    const seg = `<div class="seg rp-src" role="group" aria-label="Which trades">${SOURCES.map(([k, t]) => `<button type="button" data-src="${k}" aria-pressed="${k === source}">${t}</button>`).join("")}</div>`;
+    const head = `<div class="rp-head"><h2>Statistics</h2>${seg}<p class="rp-n${s.enough ? "" : " few"}" id="rpN">${loaded ? sampleNote(s.n) : ""}</p></div><p class="rp-says" id="rpSays">${SAYS[source]}</p>`;
+    if (!loaded) { body.innerHTML = skeleton(head); return; }
     if (!s.n) {
-      body.innerHTML = head + `<div class="rp-empty"><p>No ${source === "review" ? "reviewed" : "journal"} trade with a result yet.</p><p class="k">${source === "review" ? "A reviewed trade gets its result when you lock its position in the Review." : "A journal trade gets its result when it closes at its stop or target."}</p></div>` + nextHtml();
+      body.innerHTML = head + `<div class="rp-empty"><p>${source === "forward" ? "No forward trade has closed yet." : source === "backtest" ? "No backtest trade yet." : "No trade yet."}</p></div>` + edgeHtml();
       return;
     }
-    const bar = `<div class="rp-gauge" role="img" aria-label="${Math.round(ev.progress * 100)} percent of the way to +10R"><span style="width:${Math.round(ev.progress * 100)}%"></span></div>`;
+    const pf = NexusReports.profitFactor(trades), q = NexusReports.sqn(trades);
     body.innerHTML = head
       + `<div class="rp-tiles">`
-      + tile("Evaluation", `${Rs(ev.totalR)} <span class="rp-of">of +10R</span>`, ev.passed ? "The target is reached" : `${Rs(ev.toPass, false)} to go`, bar)
-      + tile("Above the floor", `${Rs(ev.aboveFloor, false)}`, ev.failed ? "Below the static -6R floor" : "The static floor is -6R from the start")
-      + tile("Today", `${Rs(ev.todayR)}`, ev.dayStopped ? "The day's 1R stop is reached: no new trade today" : `${Rs(ev.todayLeft, false)} left of the 1R daily stop`)
-      + tile("Record", `${pct(s.winRate)} <span class="rp-of">won</span>`, `${Rs(s.expectancy)} a trade on average, ${s.n} trade${s.n === 1 ? "" : "s"}`)
+      + tile("Total", `${Rs(s.totalR)}`, `${s.n} trade${s.n === 1 ? "" : "s"}`)
+      + tile("Won", `${pct(s.winRate)}`, `${s.wins} of ${s.n}`)
+      + tile("Average", `${Rs(s.expectancy)}`, "a trade")
+      + tile(`Profit factor<button type="button" class="info-i" data-tip="The R won divided by the R lost. Above 1 the setups make more than they lose, above 1.5 is strong." aria-label="The R won divided by the R lost. Above 1 the setups make more than they lose, above 1.5 is strong."><svg class="ic" aria-hidden="true" focusable="false"><use href="#i-info"/></svg></button>`, pf == null ? "No loss" : pf.toFixed(2), "won R over lost R")
+      + tile(`Deepest drawdown<button type="button" class="info-i" data-tip="The largest fall of the equity curve from a peak to a later low, in R. The evaluation's floor is 6R." aria-label="The largest fall of the equity curve from a peak to a later low, in R. The evaluation's floor is 6R."><svg class="ic" aria-hidden="true" focusable="false"><use href="#i-info"/></svg></button>`, `${Rs(NexusReports.maxDrawdown(eq), false)}`, "from a peak")
+      + tile(`Longest losing run<button type="button" class="info-i" data-tip="The most losses in a row. Plan for a run like it: with 1R a trade it is that many R down before the next win." aria-label="The most losses in a row. Plan for a run like it: with 1R a trade it is that many R down before the next win."><svg class="ic" aria-hidden="true" focusable="false"><use href="#i-info"/></svg></button>`, `${NexusReports.longestLosingRun(trades)}`, "losses in a row")
+      + tile(`System quality<button type="button" class="info-i" data-tip="Van Tharp's System Quality Number: the average R over its spread, times the square root of the number of trades (up to 100). Above 2.5 is good, above 3 excellent." aria-label="Van Tharp's System Quality Number: the average R over its spread, times the square root of the number of trades (up to 100). Above 2.5 is good, above 3 excellent."><svg class="ic" aria-hidden="true" focusable="false"><use href="#i-info"/></svg></button>`, q ? `${q.value.toFixed(2)} <span class="rp-of">${q.band}</span>` : "None yet", q ? "SQN. Above 2.5 good, above 3 excellent" : "Two trades at least")
       + `</div>`
-      + `<div class="rp-grid">`
-      + `<section class="rp-card rp-wide"><div class="rp-card-h"><h3>The equity curve in R</h3><p class="k">${sampleNote(s.n)}. By trade, in the order they closed. Deepest drawdown ${Rs(NexusReports.maxDrawdown(eq), false)}.</p></div><div class="rp-chart" id="rpEquity"></div></section>`
-      + `<section class="rp-card"><div class="rp-card-h"><h3>The spread of results</h3><p class="k">Losses at -1R mean the stop held. Below it is an execution break.</p></div><div class="rp-chart" id="rpHist"></div></section>`
-      + `<section class="rp-card"><div class="rp-card-h"><h3>By setup, beside its backtest</h3><p class="k">Each setup's record, and under it what the same setup did in Found (the research's trades, replayed on the candles). Under 30 trades a number says little.</p></div>${setupTable(trades)}</section>`
-      + `<section class="rp-card"><div class="rp-card-h"><h3>By killzone</h3><p class="k">The session the trade was entered in, New York clock.</p></div>${keyTable(NexusReports.byKillzone(trades), "Killzone")}</section>`
-      + `<section class="rp-card"><div class="rp-card-h"><h3>By coin</h3></div>${keyTable(NexusReports.byCoin(trades), "Coin")}</section>`
+      + edgeHtml()
+      // D157, the trader: "I don't like big tables with a big gap ... the cards are too big": the curve and the spread side by side,
+      // the short tables three to a row and never stretched to their neighbour's height. The setups are the edge table above
+      // (By setup said it again) and the trades are on Forward and Backtest (the list of 200 here said them again).
+      + `<div class="rp-grid rp-grid-2">`
+      + `<section class="rp-card"><div class="rp-card-h"><h3>The equity curve in R</h3><p class="k">${source === "system" ? "By the time each trade closed" : "In the order the trades closed"}</p></div><div class="rp-chart" id="rpEquity"></div></section>`
+      + `<section class="rp-card"><div class="rp-card-h"><h3>The spread of results</h3></div><div class="rp-chart" id="rpHist"></div></section>`
+      + `</div><div class="rp-grid rp-grid-3">`
+      + `<section class="rp-card"><div class="rp-card-h"><h3>By year</h3><p class="k">An edge holds in every year</p></div>${keyTable(NexusReports.byYear(trades), "Year")}</section>`
       + `<section class="rp-card"><div class="rp-card-h"><h3>By timeframe</h3></div>${keyTable(NexusReports.byTimeframe(trades), "Timeframe")}</section>`
-      + `<section class="rp-card"><div class="rp-card-h"><h3>By weekday</h3><p class="k">The Berlin day the trade was entered.</p></div>${keyTable(NexusReports.byWeekday(trades), "Day")}</section>`
-      + `<section class="rp-card"><div class="rp-card-h"><h3>After a loss</h3><p class="k">How the trade right after a losing one went. A record worse than the whole says the loss changed the way you traded.</p></div>${afterLossHtml(trades, s)}</section>`
-      + (source === "journal" ? `<section class="rp-card"><div class="rp-card-h"><h3>What each mistake cost</h3><p class="k">The Journal's mistakes tags, the trades that carry each, their R.</p></div>${keyTable(NexusReports.byMistake(trades), "Mistake", "No mistake tagged yet. Tag them in Add trade or when you edit a trade.")}</section>` : "")
-      + `</div>`
-      + tradesTable(eq) + nextHtml();
+      + `<section class="rp-card"><div class="rp-card-h"><h3>After a loss</h3><p class="k">Worse than all trades means a loss changes what follows</p></div>${afterLossHtml(trades, s)}</section>`
+      + `<section class="rp-card"><div class="rp-card-h"><h3>By killzone</h3></div>${keyTable(NexusReports.byKillzone(trades), "Killzone")}</section>`
+      + `<section class="rp-card"><div class="rp-card-h"><h3>By weekday</h3></div>${keyTable(NexusReports.byWeekday(trades), "Day")}</section>`
+      + `<section class="rp-card"><div class="rp-card-h"><h3>By coin</h3></div>${keyTable(NexusReports.byCoin(trades), "Coin")}</section>`
+      + `</div>`;
     drawEquity($("rpEquity"), eq); drawHistogram($("rpHist"), NexusReports.histogram(trades));
-  }
-  // D143: the setups' records in Found (the backtest), read once, beside the live ones
-  let found = null;
-  async function loadFound() { try { found = ((await (await fetch("/api/lab/setups", { cache: "no-store" })).json()).setups || []); } catch (e) { found = []; } }
-  const stem = (s) => String(s || "").toLowerCase().replace(/,\s*target.*$/, "");
-  function foundOf(name) { if (!found) return null; const low = String(name || "").toLowerCase(); return found.find((x) => x.name.toLowerCase() === low && x.found.n) || found.find((x) => stem(x.name) === stem(name) && x.found.n) || null; }
-  function setupTable(trades) {
-    const rows = NexusReports.bySetup(trades).map((x) => {
-      const f = foundOf(x.name);
-      return `<tr><th scope="row">${esc(x.name)}${x.enough ? "" : ' <span class="rp-few">few</span>'}</th><td class="num">${x.n}</td><td class="num">${pct(x.winRate)}</td><td class="num">${Rs(x.avgR)}</td><td class="num">${Rs(x.totalR)}</td></tr>`
-        + (f ? `<tr class="rp-back"><th scope="row"><span class="k">In Found: ${esc(f.name)}</span></th><td class="num">${f.found.n}</td><td class="num">${f.found.n ? pct(f.found.won / f.found.n) : ""}</td><td class="num">${Rs(f.found.avgR)}</td><td class="num">${Rs(f.found.totalR)}</td></tr>` : "");
-    }).join("");
-    return `<table class="rp-table"><thead><tr><th scope="col">Setup</th><th scope="col" class="num">Trades</th><th scope="col" class="num">Won</th><th scope="col" class="num">Average</th><th scope="col" class="num">Total</th></tr></thead><tbody>${rows}</tbody></table>`;
   }
   function keyTable(list, label, empty) {
     if (!list.length) return `<p class="k">${esc(empty || "Nothing yet.")}</p>`;
@@ -144,18 +150,19 @@
   function afterLossHtml(trades, whole) {
     const a = NexusReports.afterLoss(trades);
     if (!a.n) return '<p class="k">No trade after a loss yet.</p>';
-    return `<table class="rp-table"><thead><tr><th scope="col"></th><th scope="col" class="num">Trades</th><th scope="col" class="num">Won</th><th scope="col" class="num">Average</th></tr></thead><tbody><tr><th scope="row">After a loss</th><td class="num">${a.n}</td><td class="num">${pct(a.winRate)}</td><td class="num">${Rs(a.expectancy)}</td></tr><tr><th scope="row">All trades</th><td class="num">${whole.n}</td><td class="num">${pct(whole.winRate)}</td><td class="num">${Rs(whole.expectancy)}</td></tr></tbody></table>`;
+    return `<table class="rp-table"><thead><tr><th scope="col"><span class="sr">Which trades</span></th><th scope="col" class="num">Trades</th><th scope="col" class="num">Won</th><th scope="col" class="num">Average</th></tr></thead><tbody><tr><th scope="row">After a loss</th><td class="num">${a.n}</td><td class="num">${pct(a.winRate)}</td><td class="num">${Rs(a.expectancy)}</td></tr><tr><th scope="row">All trades</th><td class="num">${whole.n}</td><td class="num">${pct(whole.winRate)}</td><td class="num">${Rs(whole.expectancy)}</td></tr></tbody></table>`;
   }
-  function tradesTable(eq) {
-    const rows = [...eq].reverse().map((x) => `<tr><td class="num">${x.n}</td><td>${esc(when(x.exitAt))}</td><td>${esc(x.name || "No name")}</td><td class="num ${x.R > 0 ? "up" : x.R < 0 ? "down" : ""}">${Rs(x.R)}</td><td class="num">${Rs(x.cum)}</td></tr>`).join("");
-    return `<section class="rp-card rp-trades"><div class="rp-card-h"><h3>The trades</h3><p class="k">The numbers of every chart above, newest first.</p></div><table class="rp-table"><thead><tr><th scope="col" class="num">#</th><th scope="col">Closed</th><th scope="col">Setup</th><th scope="col" class="num">R</th><th scope="col" class="num">Total</th></tr></thead><tbody>${rows}</tbody></table></section>`;
-  }
-  function nextHtml() {
-    return `<section class="rp-next"><h3>Coming next</h3><ul><li>Rule adherence over time, from each trade's checklist</li><li>A calendar of days in R</li><li>How far each trade went for and against you before it closed</li></ul></section>`;
+  // D153: each family, its forward record beside its backtest, the most trusted first: does the edge hold live?
+  function edgeHtml() {
+    if (!fams.length) return "";
+    const cell = (p) => (p.n ? `<td class="num">${p.n}</td><td class="num">${pct(p.win)}</td><td class="num">${Rs(p.n ? p.R / p.n : null)}</td>` : `<td class="num k">0</td><td></td><td></td>`);
+    const gap = (f) => { if (!f.forward.n || !f.backtest.n) return "<td></td>"; const d = Math.round(100 * (f.forward.win - f.backtest.win)); return `<td class="num ${d >= 0 ? "up" : "down"}">${d > 0 ? "+" : ""}${d}</td>`; };
+    const rows = fams.map((f) => `<tr><td class="num k">${f.rank}</td><th scope="row">${esc(f.family)}</th>${cell(f.backtest)}${cell(f.forward)}${gap(f)}</tr>`).join("");
+    return `<section class="rp-card rp-edge"><div class="rp-card-h"><h3>The edge, backtest against forward</h3><p class="k">Ranked by the record. The last column is the forward win rate minus the backtest's, in points.</p></div><div class="tbl-wrap"><table class="rp-table"><thead><tr><th scope="col" class="num">Rank</th><th scope="col">Setup family</th><th scope="col" class="num">Backtest</th><th scope="col" class="num">Won</th><th scope="col" class="num">Avg</th><th scope="col" class="num">Forward</th><th scope="col" class="num">Won</th><th scope="col" class="num">Avg</th><th scope="col" class="num">Gap<button type="button" class="info-i" data-tip="The forward win rate minus the backtest win rate, in points. Near zero or above means the edge holds live." aria-label="The forward win rate minus the backtest win rate, in points. Near zero or above means the edge holds live."><svg class="ic" aria-hidden="true" focusable="false"><use href="#i-info"/></svg></button></th></tr></thead><tbody>${rows}</tbody></table></div></section>`;
   }
   async function load() {
-    await loadFound();
     try { const r = await fetch("/api/reports/trades", { cache: "no-store" }); all = (await r.json()).trades || []; } catch (e) { all = []; }
+    try { fams = (await (await fetch("/api/edge/families", { cache: "no-store" })).json()).families || []; } catch (e) { fams = []; }
     loaded = true; render();
   }
   document.addEventListener("click", (e) => {

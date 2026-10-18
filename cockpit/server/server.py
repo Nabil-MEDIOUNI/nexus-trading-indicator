@@ -51,6 +51,7 @@ import lab_checks
 import lab_claude
 import lab_eyes
 import lab_result
+import edge_stats
 import lab_store
 import live_detect
 import market_map
@@ -277,8 +278,48 @@ SETTINGS_DEFAULTS = {
     "riskPct": 1,
     "coins": [],  # empty: every coin
     "setups": [],  # empty: every validated setup
+    "retired": [],  # D157: the setup families the trader retired: no new trade, no alert, their record kept
 }
 _settings_lock = threading.Lock()
+
+# D148: the notes of the day on the Journal (one text per Berlin day, saved as the trader types)
+NOTES_FILE = os.path.join(JOURNAL_DIR, "notes.json")
+_notes_lock = threading.Lock()
+
+
+def load_notes():
+    got = read_json_file(NOTES_FILE, {})
+    return got if isinstance(got, dict) else {}
+
+
+def note_of(day):
+    if not isinstance(day, str) or not re.fullmatch(r"\d{4}-\d{2}-\d{2}", day):
+        raise HttpError(400, "bad_request", "A day is written YYYY-MM-DD.")
+    return {"day": day, "text": str(load_notes().get(day) or "")}
+
+
+def set_note(body):
+    if not isinstance(body, dict):
+        raise HttpError(400, "bad_request", "A note is an object.")
+    day, text = body.get("day"), body.get("text")
+    if not isinstance(day, str) or not re.fullmatch(r"\d{4}-\d{2}-\d{2}", day):
+        raise HttpError(400, "bad_request", "A day is written YYYY-MM-DD.")
+    if not isinstance(text, str) or len(text) > 2000:
+        raise HttpError(
+            400, "bad_request", "A note is text of at most 2000 characters."
+        )
+    with _notes_lock:
+        notes = load_notes()
+        if text.strip():
+            notes[day] = text
+        else:
+            notes.pop(day, None)
+        os.makedirs(os.path.dirname(NOTES_FILE), exist_ok=True)
+        tmp = NOTES_FILE + ".tmp"
+        with open(tmp, "w", encoding="utf-8") as f:
+            json.dump(notes, f, indent=1)
+        lab_store.replace_file(tmp, NOTES_FILE)
+    return {"day": day, "text": text}
 
 
 def load_settings():
@@ -338,12 +379,99 @@ def set_settings(body):
                 {lab_claude.plain_text(lab_store._text(x, 120)).strip() for x in s}
                 - {""}
             )
+        if "retired" in body:
+            s = body["retired"] if isinstance(body["retired"], list) else None
+            if s is None or len(s) > 200 or any(not isinstance(x, str) for x in s):
+                raise HttpError(400, "bad_request", "Retired: a list of setup names.")
+            cur["retired"] = sorted(
+                {lab_claude.plain_text(lab_store._text(x, 120)).strip() for x in s}
+                - {""}
+            )
         os.makedirs(os.path.dirname(SETTINGS_FILE), exist_ok=True)
         tmp = SETTINGS_FILE + ".tmp"
         with open(tmp, "w", encoding="utf-8") as f:
             json.dump(cur, f, indent=1)
         lab_store.replace_file(tmp, SETTINGS_FILE)
     return cur
+
+
+def check_finding(fid):
+    """D157, the trader: "review it, make sure it's accurate": a system trade read again on the 1m candles. From the order (a
+    market entry at the confirmation's close) the first minute that reaches the stop or the target ends it; a minute that
+    reaches both counts the stop (the journal's rule). The answer says what the candles say and whether the record agrees."""
+    f = next((x for x in lab_store.findings(LAB_DIR) if x.get("id") == fid), None)
+    if f is None:
+        raise HttpError(404, "not_found", "No such trade.")
+    side, entry, stop, target = (
+        f.get("side"),
+        f.get("entry"),
+        f.get("stop"),
+        f.get("target"),
+    )
+    if not (entry and stop and target) or side not in (1, -1):
+        return {"checked": False, "why": "no position"}
+    # the research's setups end a trade 36 hours after its order at the close then (engine/session-edge2.js CAP): so does this
+    start, now, cap = int(f["orderAt"]), int(time.time() * 1000), 36 * 3600 * 1000
+    end = min(now, start + cap)
+    got = candles().get(
+        f["coin"], "1m", start, end, with_forming=False, allow_fetch=True
+    )
+    rows = [c for c in (got.get("candles") or []) if c[0] >= start]
+    if not rows:
+        return {"checked": False, "why": "no 1m candles"}
+    exit_, at, r = None, None, None
+    risk = abs(entry - stop)
+    for t, _o, h, lo, _c, *_ in rows:
+        hit_stop = lo <= stop if side == 1 else h >= stop
+        hit_target = h >= target if side == 1 else lo <= target
+        if hit_stop or hit_target:
+            exit_, at = ("stop" if hit_stop else "target"), int(t)
+            r = -1.0 if hit_stop else round(abs(target - entry) / risk, 2)
+            break
+    if exit_ is None and now >= start + cap:
+        exit_, at = "time", start + cap
+        r = round(side * (rows[-1][4] - entry) / risk, 3)
+    rec = f.get("result") or {}
+    same_exit = exit_ == rec.get("exit") if rec.get("exit") else exit_ is None
+    # the record stamps an exit with the 5m candle it fell in, the check with its minute
+    same_time = (
+        exit_ is None
+        or not rec.get("at")
+        or exit_ == "time"
+        or int(rec["at"]) - 60000 <= at < int(rec["at"]) + 5 * 60000
+    )
+    return {
+        "checked": True,
+        "exit": exit_,
+        "at": at,
+        "R": r,
+        "minutes": len(rows),
+        "agrees": bool(same_exit and same_time),
+        "recorded": {"exit": rec.get("exit"), "at": rec.get("at"), "R": rec.get("R")},
+    }
+
+
+def setup_family(setup):
+    """The family of a setup's name: the words before the first comma, without "(forming)" (as the pages group them)."""
+    s = str(setup or "")
+    s = s[: -len(" (forming)")] if s.endswith(" (forming)") else s
+    return s.split(", ")[0]
+
+
+def drop_retired(items):
+    """D157: a retired family raises no new trade: the detector's rows of it stay out, unless the trade is already in the
+    list (an open one runs to its end and keeps its record)."""
+    retired = set(load_settings().get("retired") or [])
+    if not retired:
+        return items
+    have = {x.get("id") for x in lab_store.findings(LAB_DIR)}
+    return [
+        x
+        for x in items
+        if not isinstance(x, dict)
+        or setup_family(x.get("setup")) not in retired
+        or (x.get("id") in have and x.get("entry"))
+    ]
 
 
 # ---- the setups' numbers (D143, 10.10d): every setup name in Found and in the Review, with its record. The Playbook, the
@@ -733,6 +861,20 @@ def delete_data(body):
     return {"ok": True, "deleted": gone}
 
 
+_MEMO = {}
+
+
+def memo(name, build):
+    """D155: an answer computed from the findings, kept until the findings file changes (Live and the pages poll it)."""
+    key = lab_store.findings_key(LAB_DIR)
+    hit = _MEMO.get(name)
+    if key is not None and hit and hit[0] == key:
+        return hit[1]
+    value = build()
+    _MEMO[name] = (key, value)
+    return value
+
+
 def report_trades():
     """The trader's own trades with a result, for the Reports (D92): the reviewed trades whose position is locked (their result
     is in R without fees, D52) and the journal's closed trades (their R after fees, as the Journal shows it)."""
@@ -781,7 +923,55 @@ def report_trades():
                     "reviewId": e.get("reviewId"),
                 }
             )
+    # D153, D154: the forward test (the detector's trades, source live) and the backtest (the program's trades, source autopsy),
+    # each with its result; the variants of a family that saw the same entry are one trade (edge_stats.families counts them the
+    # same way), a stop moved in hindsight never counts
+    out.extend(memo("report_findings", _report_findings))
     return {"trades": out}
+
+
+def _report_findings():
+    out = []
+    seen = set()
+    for f in lab_store.findings(LAB_DIR):
+        part = {"live": "forward", "autopsy": "backtest"}.get(f.get("source"))
+        if not part:
+            continue
+        r = f.get("result") or {}
+        fam = (f.get("setup") or "").replace(" (forming)", "").split(", ")[0]
+        key = (
+            part,
+            fam,
+            f.get("coin"),
+            f.get("side"),
+            f.get("orderAt"),
+            f.get("entry"),
+        )
+        if key in seen:
+            continue
+        if (
+            not f.get("adjusted")
+            and f.get("entry")
+            and r.get("exit") in ("target", "stop", "time")
+            and isinstance(r.get("R"), (int, float))
+        ):
+            out.append(
+                {
+                    "id": f["id"],
+                    "source": part,
+                    "coin": f.get("coin"),
+                    "tf": f.get("tf"),
+                    "side": f.get("side"),
+                    "entryTime": f.get("orderAt"),
+                    "exitAt": r.get("at") or f.get("orderAt"),
+                    "R": r["R"],
+                    "name": fam,
+                    "grade": None,
+                    "sess": sess_of(f.get("orderAt")),
+                }
+            )
+            seen.add(key)
+    return out
 
 
 _NY = zoneinfo.ZoneInfo("America/New_York")
@@ -2268,6 +2458,56 @@ class AppHandler(BaseHTTPRequestHandler):
         elif parsed.path == "/api/settings":
             self._json(200, {"settings": load_settings()})
         elif (
+            parsed.path == "/api/backtest/setups"
+        ):  # D151: the setups the detector runs, for the Backtest's diagrams
+            self._json(
+                200,
+                {
+                    "setups": (
+                        read_json_file(
+                            os.path.join(
+                                COCKPIT_DIR,
+                                "research",
+                                "autopsy",
+                                "04_setups",
+                                "setups.json",
+                            ),
+                            {},
+                        )
+                        or {}
+                    ).get("setups")
+                    or []
+                },
+            )
+        elif (
+            parsed.path == "/api/edge/families"
+        ):  # D153: each family's backtest and forward record, ranked by trust
+            setups = (
+                read_json_file(
+                    os.path.join(
+                        COCKPIT_DIR, "research", "autopsy", "04_setups", "setups.json"
+                    ),
+                    {},
+                )
+                or {}
+            ).get("setups") or []
+            self._json(
+                200,
+                {
+                    "families": memo(
+                        "families",
+                        lambda: edge_stats.families(
+                            lab_call(lab_store.findings), setups
+                        ),
+                    )
+                },
+            )
+        elif parsed.path == "/api/notes":  # D148: the notes of the day on the Journal
+            self._json(
+                200,
+                note_of((urllib.parse.parse_qs(parsed.query).get("day") or [""])[0]),
+            )
+        elif (
             parsed.path == "/api/lab/setups"
         ):  # D143: every setup's record, Found and the trader's
             self._json(200, {"setups": lab_call(lambda _d: setup_records())})
@@ -2332,11 +2572,39 @@ class AppHandler(BaseHTTPRequestHandler):
             self._json(200, ground_api("GET", None, {}))
         elif parsed.path == "/api/lab/flags":
             self._json(200, flags_api())
+        elif (
+            parsed.path == "/api/lab/findings/check"
+        ):  # D157: a system trade read again on the 1m candles
+            fid = (urllib.parse.parse_qs(parsed.query).get("id") or [""])[0]
+            self._json(200, check_finding(fid))
         elif parsed.path == "/api/lab/findings":  # D134: the Found list
             items = lab_call(lab_store.findings)
             if (urllib.parse.parse_qs(parsed.query).get("live") or [""])[0] == "1":
                 # D143: the detector's findings only (the page polls them every 30 seconds)
                 items = [f for f in items if f.get("source") == "live"]
+            if (urllib.parse.parse_qs(parsed.query).get("brief") or [""])[0] == "1":
+                # D153: the tables need the position and the result, not the facts (a tenth of the bytes)
+                keep = (
+                    "id",
+                    "coin",
+                    "tf",
+                    "side",
+                    "kz",
+                    "setup",
+                    "orderAt",
+                    "touchAt",
+                    "entry",
+                    "stop",
+                    "target",
+                    "result",
+                    "source",
+                    "status",
+                    "live",
+                    "plan",  # D157: a forming trade's level and planned position
+                    "tradeId",
+                    "autoTaken",
+                )
+                items = [{k: f.get(k) for k in keep} for f in items]
             self._json(200, {"findings": items})
         elif parsed.path == "/api/tradingview/drawings":
             self._json(200, {"drawings": load_tv_drawings()})
@@ -2361,27 +2629,43 @@ class AppHandler(BaseHTTPRequestHandler):
             self.serve_screenshot(parsed.path)
         elif parsed.path.startswith("/api/"):
             self._json(404, {"error": "not found", "code": "not_found"})
-        elif parsed.path in (
-            # the five tabs and their views (D146)
-            "/trade",
-            "/trade/plan",
-            "/setups",
-            "/setups/found",
-            "/setups/live",
-            "/journal",
-            "/journal/reviews",
-            "/journal/stats",
-            "/research",
-            "/settings",
-            # the addresses of before, which the app forwards (D91, D93)
-            "/plan",
-            "/chart",
-            "/playbook",
-            "/analytics",
-            "/today",
-            "/reports",
-        ) or parsed.path.startswith("/settings/"):
-            # the dashboard's pages (D91, D93, D146: the names of before too, which the app writes as the new ones): the app
+        elif (
+            parsed.path
+            in (
+                # the desk (D148): the Journal is home, the Chart, the Backtest, Settings
+                "/journal",
+                "/journal/closed",
+                "/forward",
+                "/reviews",
+                "/stats",
+                "/journal/stats",
+                "/chart",
+                "/backtest",
+                "/backtest/found",
+                "/backtest/research",
+                "/settings",
+                # the addresses of before, which the app forwards (D91, D93, D146)
+                "/trade",
+                "/trade/plan",
+                "/setups",
+                "/setups/found",
+                "/setups/live",
+                "/journal/reviews",
+                "/research",
+                "/plan",
+                "/playbook",
+                "/analytics",
+                "/today",
+                "/reports",
+            )
+            or parsed.path.startswith("/settings/")
+            or parsed.path.startswith("/trade/")
+            or parsed.path.startswith("/backtest/")
+            or parsed.path.startswith("/forward/")
+            or parsed.path == "/live"
+            or parsed.path.startswith("/live/")  # D154: a live trade's page
+        ):
+            # the desk's pages (D91, D93, D146, D148: the names of before too, which the app writes as the new ones): the app
             self.serve_static("/index.html")
         elif parsed.path == "/review" or parsed.path.startswith("/review/"):
             # Review's own addresses (/review, /review/<trade id>, /review/new): the app, which routes by its path (D45, D59)
@@ -2429,6 +2713,8 @@ class AppHandler(BaseHTTPRequestHandler):
             self._json(200, {"alert": set_alert(self.read_json_body())})
         elif parsed.path == "/api/settings":
             self._json(200, {"settings": set_settings(self.read_json_body())})
+        elif parsed.path == "/api/notes":  # D148: the notes of the day
+            self._json(200, set_note(self.read_json_body()))
         elif parsed.path == "/api/research/question":
             self._json(200, research_question(self.read_json_body()))
         elif parsed.path == "/api/alerts/fired":
@@ -2459,11 +2745,14 @@ class AppHandler(BaseHTTPRequestHandler):
             parsed.path == "/api/lab/findings/import"
         ):  # D134: the finder's run (cockpit/tools/find-setups.js --post)
             body = self.read_json_body() or {}
+            items = body.get("findings")
+            if (body.get("source") or "finder") == "live" and isinstance(items, list):
+                items = drop_retired(items)
             self._json(
                 200,
                 lab_call(
                     lab_store.import_findings,
-                    body.get("findings"),
+                    items,
                     body.get("source") or "finder",
                 ),
             )
@@ -3183,6 +3472,24 @@ class NexusServer(ThreadingHTTPServer):
         super().server_bind()
 
 
+class NexusServer6(NexusServer):
+    """D157: the same server on the IPv6 loopback. Windows resolves "localhost" to ::1 first; with the server on 127.0.0.1 only,
+    every request from http://localhost:8000 waited about 200 ms for that try to fail before it fell back (measured: 3 ms on
+    127.0.0.1 against 205 ms on localhost for the same answer). Loopback only, never every address: the Cockpit stays private."""
+
+    address_family = socket.AF_INET6
+
+
+def serve_ipv6_loopback(port, handler):
+    """Answers on ::1 too, in a thread beside the main server; a machine without IPv6 simply goes on without it."""
+    try:
+        httpd6 = NexusServer6(("::1", port), handler)
+    except OSError:
+        return None
+    threading.Thread(target=httpd6.serve_forever, daemon=True).start()
+    return httpd6
+
+
 # ---- the server restarts itself when its own code changes (D85): a supervisor runs it as a child and watches cockpit/server
 SERVER_DIR = os.path.dirname(os.path.abspath(__file__))
 
@@ -3316,6 +3623,7 @@ def main(argv=None):
             file=sys.stderr,
         )
         return 1
+    serve_ipv6_loopback(args.port, AppHandler)
     mode = "production bundle" if static_root() == DIST_DIR else "source files"
     if prod_enabled() and static_root() != DIST_DIR:
         print(

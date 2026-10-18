@@ -385,7 +385,9 @@ EDITABLE = (
     "orderAt",  # D130: when the trader set the order (None: the position's start)
     "filledAt",  # D118: when Claude filled the review from the talk; the page then shows only what is in it
     "journalId",  # D143: the journal trade this review belongs to (one trade, two records linked)
+    "outcome",  # D157: how the review of a system trade ends: keep, improve (with what to change) or retire
 )
+OUTCOMES = ("keep", "improve", "retire")
 
 
 def _apply(trade, changes):
@@ -408,6 +410,18 @@ def _apply(trade, changes):
             raise StoreError("the position is locked. Unlock it to move it")
         if k == "gradeWhy":
             t[k] = _text(v, 600).strip()
+            continue
+        if k == "outcome":
+            if v is None:
+                t.pop(k, None)
+                continue
+            if not isinstance(v, dict) or v.get("choice") not in OUTCOMES:
+                raise StoreError("the outcome is keep, improve or retire")
+            t[k] = {
+                "choice": v["choice"],
+                "why": _text(v.get("why") or "", 600).strip(),
+                "at": _now(),
+            }
             continue
         if k == "name":
             t[k] = _text(v, 120).strip()
@@ -1426,20 +1440,68 @@ def _findings_path(lab_dir):
     return os.path.join(lab_dir, "findings.json")
 
 
+# D155: the findings file is 12 MB and read on every poll (Live, the alerts, the lists): parsed once, read again only when the
+# file changes (its time and size); callers get their own list, the rows are never changed in place (writers copy them)
+_findings_cache = {}
+
+
+def findings_key(lab_dir):
+    """The file's version: its path, time and size (None when it does not exist), for caches built on the findings."""
+    path = _findings_path(lab_dir)
+    try:
+        st = os.stat(path)
+    except OSError:
+        return None
+    return (path, st.st_mtime_ns, st.st_size)
+
+
 def findings(lab_dir):
     """Every finding, newest order first."""
+    key = findings_key(lab_dir)
+    hit = _findings_cache.get(_findings_path(lab_dir))
+    if key is not None and hit and hit[0] == key:
+        return list(hit[1])
     items = _read_json(_findings_path(lab_dir), [])
     items = items if isinstance(items, list) else []
-    return sorted(items, key=lambda x: -(x.get("orderAt") or 0))
+    items = sorted(items, key=lambda x: -(x.get("orderAt") or 0))
+    for x in items:  # D157: the London setup is one setup among the others, its old rows said "Mine: " before the name
+        if isinstance(x.get("setup"), str) and x["setup"].startswith("Mine: "):
+            x["setup"] = x["setup"][6:]
+    if key is not None:
+        _findings_cache[_findings_path(lab_dir)] = (key, items)
+    return list(items)
 
 
 def _write_findings(lab_dir, items):
     path = _findings_path(lab_dir)
+    _findings_cache.pop(path, None)
     os.makedirs(lab_dir, exist_ok=True)
     tmp = path + ".tmp"
     with open(tmp, "w", encoding="utf-8") as f:
         json.dump(items, f, indent=1)
     replace_file(tmp, path)
+
+
+def _plan(p, side):
+    if not isinstance(p, dict):
+        return None
+    out = {
+        k: float(p[k])
+        for k in ("level", "entry", "stop", "target")
+        if _num(p.get(k)) and p[k] > 0
+    }
+    e, st, tg = out.get("entry"), out.get("stop"), out.get("target")
+    if (
+        e is None
+        or st is None
+        or tg is None
+        or side not in (1, -1)
+        or not (side * (e - st) > 0 < side * (tg - e))
+    ):
+        out = {
+            k: v for k, v in out.items() if k == "level"
+        }  # a position the wrong way round is no plan: the level alone
+    return out or None
 
 
 def _finding(x):
@@ -1519,6 +1581,11 @@ def _finding(x):
             else None
         ),
         "facts": facts,
+        # D157, the trader: "forming trades don't draw a position, I'm not sure forming where exactly": the level taken, and for a
+        # reversal the position if the confirmation closed now (entry at the last close, stop past the sweep, target 1.5R)
+        "plan": _plan(x.get("plan"), x.get("side"))
+        if live and live["state"] == "forming"
+        else None,
         "study": _text(x.get("study") or "", 400),
         # the second look (tools/vet_findings.py): the system's checklist at the order, and Claude's view of it as the trader
         "checks": [
@@ -1590,11 +1657,67 @@ def import_findings(lab_dir, items, source="finder"):
     ]
     with _lock:
         old = {x["id"]: x for x in findings(lab_dir)}
+        fresh_ids = {x["id"] for x in fresh}
         kept = [
             x
             for x in old.values()
-            if x.get("status") != "new" or (x.get("source") or "finder") != source
+            if x.get("status") != "new"
+            or (x.get("source") or "finder") != source
+            # D153: the forward record: a detected trade with a position stays when it leaves the detector's two day window
+            or (
+                source == "live"
+                and x["id"] not in fresh_ids
+                and x.get("entry")
+                and (x.get("live") or {}).get("state") != "forming"
+            )
         ]
+        # D157: a trade taken to review still gets the detector's news (its fill, its result); the trader's state stays
+        fresh_by = {x["id"]: x for x in fresh}
+        kept = [
+            (
+                dict(
+                    fresh_by[x["id"]],
+                    **{k: x[k] for k in _TRADER_KEYS if k in x},
+                    foundAt=x.get("foundAt"),
+                )
+                if x["id"] in fresh_by and x.get("status") != "new"
+                else x
+            )
+            for x in kept
+        ]
+        # D157, the trader: "the forming trades all gone after a refresh ... when the killzones finish". By the setups' rules the
+        # turn must close inside the window, so a forming setup whose window ended can no longer trade: it stays two hours as
+        # "expired" (Live says the window ended without the turn), then leaves. One that became a trade gives way to the trade.
+        if source == "live":
+            now, traded = (
+                _now(),
+                {
+                    (x["coin"], x.get("touchAt"), _family(x.get("setup")))
+                    for x in fresh
+                    if x.get("entry")
+                },
+            )
+            for x in old.values():
+                st = (x.get("live") or {}).get("state")
+                if (
+                    x.get("source") != "live"
+                    or x["id"] in fresh_ids
+                    or x.get("status") != "new"
+                    or st not in ("forming", "expired")
+                ):
+                    continue
+                if (x["coin"], x.get("touchAt"), _family(x.get("setup"))) in traded:
+                    continue
+                since = (x.get("live") or {}).get("expiredAt") or now
+                if now - since < EXPIRED_KEEP_MS:
+                    kept.append(
+                        dict(
+                            x,
+                            live=dict(
+                                x.get("live") or {}, state="expired", expiredAt=since
+                            ),
+                        )
+                    )
         seen = {x["id"] for x in kept}
         out, added = list(kept), 0
         for x in fresh:
@@ -1604,7 +1727,23 @@ def import_findings(lab_dir, items, source="finder"):
             out.append(dict(x, foundAt=old.get(x["id"], {}).get("foundAt") or _now()))
             added += 0 if x["id"] in old else 1
         _write_findings(lab_dir, out)
-    return {"findings": len(out), "added": added, "kept": len(kept)}
+    # D157, the trader: "the losing trades should go to review by default": a forward trade that lost is taken to Reviews by
+    # itself (the winners when the trader adds them). The backtest's losses stay where they are (thousands).
+    auto = 0
+    if source == "live":
+        for x in out:
+            r = (x.get("result") or {}).get("R")
+            if (
+                x.get("source")
+                == "live"  # the forward test only: a backtest loss waits for the trader's button
+                and x.get("status") == "new"
+                and x.get("entry")
+                and isinstance(r, (int, float))
+                and r < 0
+            ):
+                take_finding(lab_dir, x["id"], auto=True)
+                auto += 1
+    return {"findings": len(out), "added": added, "kept": len(kept), "toReview": auto}
 
 
 def _set_finding(lab_dir, fid, fn):
@@ -1618,7 +1757,19 @@ def _set_finding(lab_dir, fid, fn):
     raise StoreError("unknown finding")
 
 
-def take_finding(lab_dir, fid):
+EXPIRED_KEEP_MS = 2 * 3600 * 1000
+
+
+def _family(setup):
+    s = str(setup or "")
+    s = s[: -len(" (forming)")] if s.endswith(" (forming)") else s
+    return s.split(", ")[0]
+
+
+_TRADER_KEYS = ("status", "tradeId", "takenAt", "autoTaken", "why", "dismissedAt")
+
+
+def take_finding(lab_dir, fid, auto=False):
     """The trader takes a finding to the review: a new trade of their own at its position, named as its setup, waiting for Go
     (D87). The finding remembers the trade."""
     x = next((f for f in findings(lab_dir) if f.get("id") == fid), None)
@@ -1642,7 +1793,13 @@ def take_finding(lab_dir, fid):
     done = _set_finding(
         lab_dir,
         fid,
-        lambda f: dict(f, status="taken", tradeId=trade["id"], takenAt=_now()),
+        lambda f: dict(
+            f,
+            status="taken",
+            tradeId=trade["id"],
+            takenAt=_now(),
+            **({"autoTaken": True} if auto else {}),
+        ),
     )
     return done, trade
 

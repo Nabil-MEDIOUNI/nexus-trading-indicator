@@ -2,6 +2,7 @@
 Run with: npm run test:server"""
 
 import os
+import shutil
 import tempfile
 import unittest
 
@@ -112,6 +113,9 @@ class CandleEndpoint(base.ServerCase):
     def tearDown(self):
         server._candles["store"].close()
         server._candles["store"] = self.old
+        shutil.rmtree(
+            self.db, ignore_errors=True
+        )  # D157: no folder left in the temp folder
 
     def test_a_range_is_answered_from_the_store_and_asked_from_kraken_once(self):
         q = f"/api/candles?coin=ALGO&tf=5m&from={self.t0}&to={self.t0 + 4 * MS5}&forming=0"
@@ -137,3 +141,33 @@ class CandleEndpoint(base.ServerCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class Ipv6Loopback(unittest.TestCase):
+    """D157: the page at http://localhost:8000 waited 200 ms a request while Windows tried ::1 first: the server answers there
+    too, and only on the loopback."""
+
+    def test_the_server_answers_on_the_ipv6_loopback(self):
+        import http.client
+        import socket
+
+        try:
+            probe = socket.socket(socket.AF_INET6)
+            probe.close()
+        except OSError:
+            self.skipTest("no IPv6 here")
+        httpd6 = server.serve_ipv6_loopback(0, server.AppHandler)
+        if httpd6 is None:
+            self.skipTest("the IPv6 loopback is not available")
+        try:
+            host, port = httpd6.server_address[:2]
+            self.assertEqual(host, "::1")
+            c = http.client.HTTPConnection("::1", port, timeout=5)
+            c.request("GET", "/api/settings")
+            r = c.getresponse()
+            r.read()
+            c.close()
+            self.assertEqual(r.status, 200)
+        finally:
+            httpd6.shutdown()
+            httpd6.server_close()
