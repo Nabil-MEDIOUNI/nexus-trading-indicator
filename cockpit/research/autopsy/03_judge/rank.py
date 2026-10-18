@@ -69,6 +69,79 @@ def measure(trades):
     }
 
 
+PAIRS = [
+    "London|Asia",
+    "NYAM|London",
+    "NYAM|Asia",
+    "NYPM|NYAM",
+    "NYPM|London",
+    "Out1|London",
+    "Out1|Asia",
+    "Out2|NYAM",
+    "Out2|London",
+    "Out3|NYPM",
+    "Out3|NYAM",
+]
+SHORT = {
+    "London": "London",
+    "NYAM": "NY AM",
+    "NYPM": "NY PM",
+    "Out1": "After London",
+    "Out2": "NY midday",
+    "Out3": "After NY PM",
+    "Asia": "Asia",
+}
+WIN_SHORT = {
+    1: "Asia",
+    2: "London",
+    3: "After London",
+    4: "NY AM",
+    5: "NY midday",
+    6: "NY PM",
+    7: "After NY PM",
+}
+
+
+def name_setup(s):
+    """The setup's name from its rule alone (the same for both sides of a rule that trades both), and its family: the words
+    before the conditions, shared by every variant of the same window, level, kind and event. The trades take the name."""
+    r = s["rule"]
+    sc = next((int(c["value"]) for c in r["conds"] if c["feature"] == "side"), None)
+    words = ", ".join(w for w in r["words"] if w not in ("buy", "sell"))
+    if s["base"] == "C":
+        w = r.get("window")
+        fam = f"{'Any window' if w is None else WIN_SHORT[w]}: 5m structure break"
+        side = {1: "buy", -1: "sell"}.get(sc, "buy or sell")
+        stop = (
+            "stop past the swing leg"
+            if r["stop"] == "A"
+            else "stop past the last 6 candles"
+        )
+        name = f"{fam}, {side}, {words}, {stop}, {r['target']:g}R"
+    else:
+        pair, kind = r.get("pair"), r["kind"]
+        if pair is None:
+            fam_w, ref = "Any window", "the session"
+        else:
+            w, ref0 = PAIRS[pair].split("|")
+            fam_w, ref = SHORT[w], SHORT[ref0]
+        first = None if sc is None else (-sc if kind == 1 else sc)
+        lvl = {1: "high", -1: "low"}.get(first, "high or low")
+        fam = f"{fam_w}: {ref} {lvl} {'reversal' if kind == 1 else 'break'}"
+        stop = {
+            "sweep": "stop past the sweep" if kind == 1 else "stop past the pullback",
+            "zone": "stop past the zone",
+            "swing": "stop past the 15m swing",
+        }[r["stopKind"]]
+        tg = "next level" if r["target"] == 0 else f"{r['target']:g}R"
+        name = (
+            f"{fam}, {words}, {'5m' if r['conf'] == 1 else '15m'} entry, {stop}, {tg}"
+        )
+    s["family"], s["name"] = fam, name
+    for t in s["trades"]:
+        t["setup"] = name
+
+
 def main():
     rules = {b: load(f"rules_{b}.json") for b in ("C", "L")}
     shuffled = {b: load(f"rules_{b}_shuffled.json") for b in ("C", "L")}
@@ -77,6 +150,8 @@ def main():
         p = os.path.join(SETUPS, f"setups-{b}.json")
         if os.path.exists(p):
             setups += json.load(open(p, encoding="utf-8"))["setups"]
+    for s in setups:
+        name_setup(s)
     # A4
     accepted, rejected = [], []
     for s in setups:
@@ -217,36 +292,72 @@ def main():
         "Written by `rank.py` on the last 4 years (2022-10-17 to 2026-10-17). Each setup held 60 percent in each of the 4 years on its own trades one at a time per coin, both coin groups above 55 percent, and beat its random baseline by 10 points or more. R is R. Every trade is in Found under the setup's name, and the detector runs every setup live.",
         "",
     ]
-    for i, s in enumerate(kept):
-        g = s["groups"]
-        raw = s.get("raw") or {}
-        S += [f"## {i + 1}. {s['name']}", ""]
-        S += ["**Rules**", ""]
-        if s["base"] == "C":
-            w = s["rule"].get("window")
+    # one section per family: the window, the level and the kind of trade; its variants are the condition sets the search kept
+    fams = {}
+    for s in kept:
+        fams.setdefault(s["family"], []).append(s)
+    fam_rows = []
+    for fam, vs in fams.items():
+        seen_f, tr = set(), []
+        for s in vs:
+            for t in s["trades"]:
+                k = f"{t['coin']}|{t['orderAt']}|{t['side']}"
+                if k not in seen_f:
+                    seen_f.add(k)
+                    tr.append(t)
+        fam_rows.append((fam, vs, tr, one_at_a_time(tr)))
+    fam_rows.sort(key=lambda x: -len(x[2]))
+    S += [
+        f"{len(kept)} variants in {len(fam_rows)} families. A family is one window, one level and one kind of trade; its variants are the condition sets the search kept, each judged on its own. The numbers of a family count each trade once.",
+        "",
+    ]
+    for i, (fam, vs, tr, o) in enumerate(fam_rows):
+        s0 = vs[0]
+        m_f, m_fo = measure(tr), measure(o)
+        S += [f"## {i + 1}. {fam}", ""]
+        if s0["base"] == "C":
             S += [
-                f"1. Window: {'any' if w is None else WIN_OF.get({1: 'Asia', 2: 'London', 3: 'Out1', 4: 'NYAM', 5: 'Out2', 6: 'NYPM', 7: 'Out3'}[w], w)}.",
-                "2. The event: a 5m internal change of character or break of structure closes. The trade is on the event's side.",
-                f"3. Conditions at that candle: {'; '.join(s['rule']['words']).replace(';', ',')}.",
-                f"4. Entry at the candle's close, not in the window's first 30 or last 10 minutes. Stop {'past the swing leg' if s['rule']['stop'] == 'A' else 'past the extreme of the last 6 candles'}. Target {s['rule']['target']}R. Closed after 36 hours at the latest.",
+                "**The chain.** A 5m internal change of character or break of structure closes in the window. The trade is on the event's side, entered at the candle's close, not in the window's first 30 or last 10 minutes, closed after 36 hours at the latest. Each variant adds its conditions, read at that candle, and names its stop and target.",
+                "",
             ]
         else:
             S += [
-                f"1. Window: {s['segment']}.",
-                "2. The level: the reference session's high or low is the first side the window takes.",
-                f"3. The trade: a {'reversal' if s['rule']['kind'] == 1 else 'continuation through the level'}, confirmed by the first closed {'5m' if s['rule']['conf'] == 1 else '15m'} change of character or break of structure the trade's way.",
-                f"4. Conditions at the confirmation: {', '.join(s['rule']['words'])}.",
-                f"5. Entry at the confirmation's close. Stop past the {s['rule']['stopKind']}. Target {'the next level, at least 1.5R' if s['rule']['target'] == 0 else str(s['rule']['target']) + 'R'}. Closed after 36 hours at the latest.",
+                f"**The chain.** The window takes the reference session's {'high or low' if 'high or low' in fam else fam.split(' ')[-2]} as its first side. The trade is a {'reversal at the level' if s0['rule']['kind'] == 1 else 'continuation through the level'}, confirmed by the first closed 5m or 15m change of character or break of structure the trade's way, entered at the confirmation's close, closed after 36 hours at the latest. Each variant adds its conditions, read at the confirmation, and names its entry timeframe, its stop and its target.",
+                "",
             ]
-        S += ["", "| | Trades | Won | R a trade |", "|---|---|---|---|"]
-        for j, (n, w) in enumerate(s["years"]):
-            S.append(f"| {YEARS[j]} | {n} | {pct(w)} | |")
         S += [
-            f"| All 4 years, one trade per coin at a time | {s['n']} | {pct(s['win'])} | {s['avgR']:+.2f} |",
-            f"| Every detection | {raw.get('n', '-')} | {pct(raw.get('win'))} | |",
-            f"| Random candles entered the same way | {s['baseline']['n']} | {pct(s['baseline']['win'])} | |",
+            "| Variant | Conditions | Entry | Stop | Target | Trades | Won | R a trade | The 4 years | Random |",
+            "|---|---|---|---|---|---|---|---|---|---|",
+        ]
+        for k, s in enumerate(sorted(vs, key=lambda s: (-s["win"], -s["n"]))):
+            r = s["rule"]
+            conds = ", ".join(w for w in r["words"] if w not in ("buy", "sell"))
+            side = {1: "buy", -1: "sell"}.get(
+                next(
+                    (int(c["value"]) for c in r["conds"] if c["feature"] == "side"),
+                    None,
+                ),
+                "",
+            )
+            if s["base"] == "C":
+                entry, stop, tg = (
+                    "5m",
+                    "swing leg" if r["stop"] == "A" else "last 6 candles",
+                    f"{r['target']:g}R",
+                )
+            else:
+                entry, stop, tg = (
+                    ("5m" if r["conf"] == 1 else "15m"),
+                    r["stopKind"],
+                    ("next level" if r["target"] == 0 else f"{r['target']:g}R"),
+                )
+            yrs = " ".join(pct(w) for _, w in s["years"])
+            S.append(
+                f"| {k + 1}{' ' + side if side else ''} | {conds} | {entry} | {stop} | {tg} | {s['n']} | {pct(s['win'])} | {s['avgR']:+.2f} | {yrs} | {pct(s['baseline']['win'])} |"
+            )
+        S += [
             "",
-            f"Coin groups: A (BTC ETH SOL XRP DOGE LTC ADA ALGO) {g[0][0]} trades at {pct(g[0][1])}, B (the rest) {g[1][0]} at {pct(g[1][1])}.",
+            f"All variants together, each trade once: {m_f['n']} trades, {pct(m_f['win'])} won, {m_f['avgR']:+.2f}R a trade. One trade per coin at a time inside the family: {m_fo['n']} trades, {pct(m_fo['win'])} won.",
             "",
         ]
     S += [

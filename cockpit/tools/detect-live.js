@@ -1,7 +1,8 @@
-// Live detection of the validated setups (D143, plan 10.9): every few minutes, from the Kraken history the keeper keeps current,
-// the setups the research holds run on today's and yesterday's candles of the 15 coins with the same engines as their studies:
-//   the trader's London setup (engine/killzone-setups.js, D134), the second round's nine (engine/session-edge2.js, D139) and the
-//   edge program's Judas swings in New York AM (research/edge/02_agents/B_ict, D144).
+// Live detection of the validated setups (D143, plan 10.9; D145): every few minutes, from the Kraken history the keeper keeps
+// current, the setups the research holds run on today's and yesterday's candles of the 15 coins with the same engines as their
+// studies: the trader's London setup (engine/killzone-setups.js, D134) and the autopsy program's setups
+// (research/autopsy/04_setups/setups.json, read through engine/autopsy-rules.js, the module the research used). The second
+// round's nine and the Judas swings left with D145 (under 60 percent); their record stays in the research.
 // Each one is a Found finding with a live state: "forming" (the sweep or take happened, the confirmation has not), "entry" (the
 // order stands at its price), "active" (filled, neither stop nor target yet) or "closed" (with its result). The server
 // (live_detect.py) runs this and imports what it prints under the source "live", so the page can raise Forming and Entry alerts
@@ -16,12 +17,8 @@ const E2 = require("../engine/session-edge2.js");
 const Fe = require("../engine/features.js");
 const L = require("../research/edge/lib/edge-lib.js");
 const R = require("../research/edge/lib/runner.js");
-const { nameOf } = require("../research/session-edge2/names.js");
 
 const MIN = 60000, M5 = 5 * MIN, HOUR = 60 * MIN, DAY = 24 * HOUR;
-const ROUND2 = JSON.parse(fs.readFileSync(path.join(__dirname, "..", "research", "session-edge2", "v2", "i3", "accepted.json"), "utf8"));
-const JUDAS = require("../research/edge/02_agents/B_ict/track.js").H.filter((h) => /^B7[cd]/.test(h.name));
-const JUDAS_NAME = { B7c: "NY AM: Judas swing over the London high, sell", B7d: "NY AM: Judas swing under the London low, buy" };
 const KZ_OF = { 1: "Asia", 2: "London", 3: "Out1", 4: "NYAM", 5: "Out2", 6: "NYPM", 7: "Out3" };
 const said = (p) => +(+p).toPrecision(8);
 // the autopsy program's setups (D145, D147): one file of definitions, read by the same module as the research (engine/autopsy-rules.js)
@@ -31,10 +28,9 @@ const AUTOPSY = fs.existsSync(SETUPS_FILE) ? JSON.parse(fs.readFileSync(SETUPS_F
 const WLEN = { 1: 240, 2: 180, 3: 270, 4: 90, 5: 150, 6: 150, 7: 240 };
 const BEFORE = { neither: 0, high: 1, low: 2, both: 3 }, DURING = { nothing: 0, reversal: 1, continuation: 2, both: 3 };
 const PAIR_IDX = ["London|Asia", "NYAM|London", "NYAM|Asia", "NYPM|NYAM", "NYPM|London", "Out1|London", "Out1|Asia", "Out2|NYAM", "Out2|London", "Out3|NYPM", "Out3|NYAM"];
-// what each setup did in its backtest, for the busy label (D147): the autopsy setups from their file, the second round's from its list
+// what each setup did in its backtest, for the busy label (D147): the autopsy setups from their file
 const STATS = {};
 for (const s of AUTOPSY) STATS[s.name] = { n: s.n, win: s.win };
-for (const s of ROUND2) STATS[nameOf(s)] = { n: s.n, win: s.win };
 const rowAtTab = (tab, t) => { const nC = tab.cols.length, tmin = (t - Fe.EPOCH) / MIN; let lo = 0, hi = tab.n; while (lo < hi) { const m = (lo + hi) >> 1; if (tab.rows[m * nC] <= tmin) lo = m + 1; else hi = m; } return lo - 1; };
 
 // the closed candles of a coin up to `now`, with the warm up each engine needs
@@ -75,55 +71,13 @@ function scan(coin, c, now) {
       out.push(finding(coin, `london-forming|${ev.t}|${ev.side}`, { side: ev.side, kz: "London", setup: "Mine: London Asia Sweep, 5m CHoCH 0.5 (forming)", orderAt: ev.t, touchAt: ev.t, entry: null, stop: null, target: null, facts: [{ t: ev.t, text: `London touched the Asia ${ev.level.side} (${said(ev.level.price)}): waiting for the 5m change of character ${ev.side === 1 ? "up" : "down"}` }], live: { state: "forming", since: ev.t } }));
     }
   }
-  // ---- 2. the second round's nine (D139)
+  // ---- 2 and 3. the second round's nine (D139) and the Judas swings (D144) left the detector with D145: under 60 percent, they are
+  // the research's record now, not setups. The engines' views of the recent days stay for the autopsy program's setups below.
   const ctx = E2.prepare({ b5: c.b5, b15: c.b15, b1h: c.b1h, b4h: c.htf["4h"], b1d: c.htf["1d"], b1w: c.htf["1w"] }, c.minutes);
   const recent = E2.days(ctx).slice(-3);
-  for (const d of recent) for (const s of ROUND2) {
-    const pair = E2.PAIRS.find((p) => p.key === s.pair), kz = d[pair.kz];
-    if (!kz || kz.start > now || kz.end < since) continue;
-    const row = E2.label(ctx, d, pair);
-    if (!row || row.first !== s.first || (s.before !== "any" && row.before !== s.before)) continue;
-    const x = row.k && row.k[s.kind], conf = s.key.split("|")[0], name = nameOf(s), key = `r2|${ROUND2.indexOf(s) + 1}|${kz.start}`;
-    if (!x || x.T[conf] == null || x.T[conf] > now) {
-      if (kz.end > now && row.touchAt) out.push(finding(coin, key, { side: s.kind === "rev" ? -s.first : s.first, kz: pair.kz, setup: `${name} (forming)`, orderAt: row.touchAt, touchAt: row.touchAt, entry: null, stop: null, target: null, facts: [{ t: row.touchAt, text: `Price reached the ${s.first === 1 ? "high" : "low"} (${said(s.first === 1 ? row.H : row.L)}) of the session before: waiting for the ${conf === "c5" ? "5m" : "15m"} ${s.kind === "rev" ? "change of character against it" : "break with it"}` }], live: { state: "forming", since: row.touchAt } }));
-      continue;
-    }
-    if (!s.filters.every((f) => E2.feature(x, f, s.key))) continue;
-    const got = E2.position(ctx, d, pair, s.kind, s.key);
-    if (!got) continue;
-    const [R_, , , entry, stop, target, T0, exit, filledAt, exitAt] = got.res, side = got.side;
-    out.push(finding(coin, key, { side, kz: pair.kz, setup: name, orderAt: T0, touchAt: row.touchAt, entry, stop, target, facts: [
-      { t: row.touchAt, text: `Price reached the ${s.first === 1 ? "high" : "low"} (${said(s.first === 1 ? row.H : row.L)}), the first side the window took` },
-      ...s.filters.map((f) => ({ t: T0, text: f })),
-      { t: T0, text: `${conf === "c5" ? "5m" : "15m"} ${E2.feature(x, "choch", s.key) ? "change of character" : "break of structure"} ${side === 1 ? "up" : "down"} closed: entry at its close (${said(entry)}), stop ${said(stop)}, target ${said(target)}` },
-    ], study: "The second round's setup (D139): held on 2017 to 2018, 2019 to 2022 and the check year.", live: { state: exit ? "closed" : filledAt ? "active" : "entry", since: T0 }, result: exit ? { exit, R: R_, at: exitAt } : undefined }));
-  }
-  // ---- 3. the Judas swings in New York AM (the edge program, D144)
   const tab = Fe.table({ "5m": c.b5, "15m": c.b15, "1h": c.b1h, "4h": c.htf["4h"], "1d": c.htf["1d"], "1w": c.htf["1w"] }, "5m", { from: since });
   const nC = tab.cols.length, CI = Object.fromEntries(tab.cols.map((n, i) => [n, i]));
   const tctx = { coin, n: tab.n, get: (r, col) => tab.rows[r * nC + CI[col]], time: (r) => Fe.EPOCH + tab.rows[r * nC + CI.tmin] * MIN };
-  for (const h of JUDAS) {
-    const code = h.name.slice(0, 3), side = code === "B7c" ? -1 : 1, col = side === -1 ? "londonHighTaken" : "londonLowTaken", distCol = side === -1 ? "londonHighDist" : "londonLowDist";
-    let fired = new Set();
-    for (let r = 1; r < tab.n; r++) {
-      if (tctx.get(r, "window") !== 4) continue;
-      const t = tctx.time(r), wStart = t - tctx.get(r, "minIntoWindow") * MIN;
-      if (h.when(tctx, r) === side && !fired.has(wStart)) {
-        fired.add(wStart);
-        const close = tctx.get(r, "close"), stop = h.stop(tctx, r, side), risk = side * (close - stop);
-        if (!(risk > 0) || risk / close > 0.03) continue;
-        for (const tg of [1.5, 2]) {
-          const target = close + side * tg * risk, o = L.playOn({ b5: c.b5, m1: c.minutes }, side, t + M5, close, stop, target);
-          const state = !o ? "active" : o.exit ? "closed" : "active";
-          out.push(finding(coin, `judas|${code}|${tg}|${t + M5}`, { side, kz: "NYAM", setup: `${JUDAS_NAME[code]}, target ${tg}R`, orderAt: t + M5, touchAt: null, entry: close, stop, target, facts: [{ t: t + M5, text: `${h.rule} Entered at the 5m close (${said(close)}), stop ${said(stop)}, target ${said(target)}` }], study: "The edge program's setup (D144): accepted by the judge on ten years of 15 coins.", live: { state, since: t + M5 }, result: o && o.exit ? { exit: o.exit, R: o.R, at: o.exitAt } : undefined }));
-        }
-      }
-      // forming: the take in the window's first 30 minutes, the close back inside, the window still open, no entry yet
-      if (tctx.get(r, "minIntoWindow") < 30 && R.tookNow(tctx, r, col) && (side === -1 ? tctx.get(r, distCol) > 0 : tctx.get(r, distCol) < 0) && !fired.has(wStart) && wStart + 90 * MIN > now) {
-        out.push(finding(coin, `judas-forming|${code}|${wStart}`, { side, kz: "NYAM", setup: `${JUDAS_NAME[code]} (forming)`, orderAt: t + M5, touchAt: t, entry: null, stop: null, target: null, facts: [{ t: t + M5, text: `New York AM took the London ${side === -1 ? "high" : "low"} in its first 30 minutes and closed back inside: waiting for the 5m change of character ${side === 1 ? "up" : "down"} after minute 30` }], live: { state: "forming", since: t + M5 } }));
-      }
-    }
-  }
   // ---- 4. the autopsy program's setups (D145): every event the rules match, on every coin, whether or not a trade is open (D147)
   if (AUTOPSY.length && tab.n > 1) {
     const byTf = { "5m": c.b5, "15m": c.b15, "1h": c.b1h, "4h": c.htf["4h"], "1d": c.htf["1d"], "1w": c.htf["1w"] };
@@ -204,7 +158,9 @@ function scan(coin, c, now) {
     const mine = STATS[f.setup], theirs = STATS[other.setup];
     f.busy = { setup: other.setup, since: other.orderAt, higherWin: mine && theirs ? mine.win > theirs.win : null, longerBacktest: mine && theirs ? mine.n > theirs.n : null };
     const cmp = mine && theirs ? ` This setup has the ${mine.win > theirs.win ? "higher" : "lower"} win rate (${Math.round(100 * mine.win)} against ${Math.round(100 * theirs.win)} percent) and the ${mine.n > theirs.n ? "longer" : "shorter"} backtest (${mine.n} against ${theirs.n} trades).` : "";
-    f.facts = (f.facts || []).concat([{ t: f.orderAt, text: `Another trade of this coin is open: ${other.setup}, since ${new Intl.DateTimeFormat("en-GB", { timeZone: "Europe/Berlin", hour: "2-digit", minute: "2-digit" }).format(new Date(other.orderAt))} Berlin.${cmp} Your call.` }]);
+    // the other setup by its family (the words before its conditions): a fact stays under the store's 300 characters
+    const family = String(other.setup).split(", ")[0];
+    f.facts = (f.facts || []).concat([{ t: f.orderAt, text: `Another trade of this coin is open: ${family}, since ${new Intl.DateTimeFormat("en-GB", { timeZone: "Europe/Berlin", hour: "2-digit", minute: "2-digit" }).format(new Date(other.orderAt))} Berlin.${cmp} Your call.`.slice(0, 300) }]);
   }
   return out;
 }

@@ -134,8 +134,10 @@ const LabView = (function () {
   function applySetup() {
     const s = pendingSetup; if (!s || !found) return;
     const opts = [...$("labSetup").options].map((o) => o.value).filter(Boolean), low = s.toLowerCase(), stem = low.replace(/,\s*target.*$/, "");
-    const hit = opts.find((v) => v.toLowerCase() === low) || opts.find((v) => v.toLowerCase().startsWith(stem)) || opts.find((v) => v.toLowerCase().includes(stem));
-    if (hit) { $("labSetup").value = hit; $("labSearch").value = ""; } else $("labSearch").value = s;
+    // D145: a family name is the start of each of its variants' names; several variants match, so the search box filters them all
+    const exact = opts.find((v) => v.toLowerCase() === low), byStem = opts.filter((v) => v.toLowerCase().startsWith(stem));
+    const hit = exact || (byStem.length === 1 ? byStem[0] : byStem.length ? null : opts.find((v) => v.toLowerCase().includes(stem)));
+    if (hit) { $("labSetup").value = hit; $("labSearch").value = ""; } else { $("labSetup").value = ""; $("labSearch").value = s; }
     pendingSetup = null; paintList(); paintDetail();
   }
   function fromQuery() {

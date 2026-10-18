@@ -356,9 +356,19 @@ test.describe("the research pages", () => {
   test("Playbook lists the validated setups by where they held, opens one with its rules, and its link opens Found filtered by the setup", async ({ page }) => {
     await page.goto("/playbook?asof=1789806660000");
     const nav = page.locator("#setupsTab .rs-nav");
-    await expect(nav.locator(".rs-shelf").first()).toContainText("edge program");
-    await expect(nav.locator("a")).toHaveCount(await nav.locator("a").count()); // at least the four of the program and the nine of the second round
-    expect(await nav.locator("a").count()).toBeGreaterThanOrEqual(13);
+    // D145: the autopsy program's families first (the setups in Found and in the detector), then the records of the edge program and the second round
+    await expect(nav.locator(".rs-shelf").first()).toContainText("60 percent in each of the last 4 years");
+    await expect(nav.locator(".rs-shelf").nth(1)).toContainText("edge program");
+    expect(await nav.locator("a").count()).toBeGreaterThanOrEqual(13); // at least the four of the program and the nine of the second round
+    // a family page: its variants in one table, and its Found link filters the whole family through the search box
+    const family = (await nav.locator("a").first().textContent()).trim();
+    await nav.locator("a").first().click();
+    await expect(page.locator("#setupsTab .rs-body h2").first()).toHaveText(family);
+    await expect(page.locator("#setupsTab .rs-body table").first()).toContainText("Variant");
+    await page.locator("#setupsTab .rs-body a.btn", { hasText: "Every trade of this setup in Found" }).click();
+    await expect(page).toHaveURL(/\/setups\/found\?setup=/);
+    await expect(page.locator("#labSearch")).toHaveValue(family);
+    await page.goto("/setups?asof=1789806660000");
     await nav.locator("a", { hasText: "Judas swing over the London high, sell, target 1.5R" }).click();
     await expect(page.locator("#setupsTab .rs-body h2").first()).toContainText("Judas swing over the London high");
     await expect(page.locator("#setupsTab .rs-body .md")).toContainText(/rule/i);

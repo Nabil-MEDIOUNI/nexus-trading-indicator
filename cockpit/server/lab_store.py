@@ -1493,7 +1493,7 @@ def _finding(x):
         "side": x["side"],
         "kz": x["kz"],
         "setup": _text(
-            x.get("setup") or "", 200
+            x.get("setup") or "", 300
         ),  # D145: a setup's name carries its conditions
         "orderAt": x["orderAt"],
         "touchAt": x.get("touchAt") if _num(x.get("touchAt")) else None,
@@ -1504,7 +1504,7 @@ def _finding(x):
         # D147: another trade of this coin is open when this one fires; the trader decides, the system hides nothing
         "busy": (
             {
-                "setup": _text(x["busy"].get("setup") or "", 200),
+                "setup": _text(x["busy"].get("setup") or "", 300),
                 "since": x["busy"].get("since")
                 if _num(x["busy"].get("since"))
                 else None,

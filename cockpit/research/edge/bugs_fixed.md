@@ -77,4 +77,11 @@ The decision log in `docs/cockpit.md` 0.3 holds the reasons; the ones before the
   a layout shift the "holds still" test caught; and on the wide screen rule (`flex-wrap: nowrap`) it squeezed into the first
   row, so the top bar's right block moved between tabs (the D56 test). The first frame script paints the row from the same
   table, and the row is a second line of constant height on every tab.
+- **The dev server down a third time.** The harness stopped the shell that ran `npm run dev` when the machine ran low on memory
+  (three searches and a browser fleet at once); the Python child kept serving, but the supervisor was gone, so the next save of
+  a server file made the child exit for a restart that never came. Found by the Found import failing to connect. Started again,
+  and the memory rule tightened: the browser suite never runs beside more than one search.
+- **A setup's name longer than the store allowed.** The variant names carry three conditions and reached 264 characters; the
+  store cut names at 200 and refused the import after the old setups had already been retired, so Found held the trader's 50
+  rows alone for ten minutes. The cap is 300 now, and the import retires the old source only once the new one is in.
 

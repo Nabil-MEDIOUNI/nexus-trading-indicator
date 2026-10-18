@@ -85,7 +85,8 @@ function runCoin(coin, out) {
           condFacts = W.conditionFacts(w.rule, feats);
         } else mismatches++;
         const [wk, ref] = p.key.split("|"), rn = REF[ref], lvSide = w.first === 1 ? "high" : "low", tg = w.rule.target === 1.5 ? "1.5R" : w.rule.target === 2 ? "2R" : "the next level";
-        const name = W.nameL(w.rule, w.pair, w.first, w.kind, w.conf, w.rule.stopKind, w.rule.target === 1.5 ? "1.5R" : w.rule.target === 2 ? "2R" : "next level");
+        // the name from the rule alone: the rule's pair (null for every window) and its side condition, never the row's (one name for a setup)
+        const name = W.nameL(w.rule, w.rule.segmentCode == null ? null : w.pair, 0, w.kind, w.conf, w.rule.stopKind, w.rule.target === 1.5 ? "1.5R" : w.rule.target === 2 ? "2R" : "next level");
         out.push({
           setupKey: `L${w.k + 1}`,
           finding: {

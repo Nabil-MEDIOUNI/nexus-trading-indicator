@@ -7,10 +7,13 @@
 const fs = require("fs"), path = require("path");
 const url = (process.argv.find((a) => /^https?:/.test(a)) || "http://localhost:8000").replace(/\/$/, "");
 const keepEdge = process.argv.includes("--keep-edge");
-const found = JSON.parse(fs.readFileSync(path.join(__dirname, "found.json"), "utf8"));
+const all = JSON.parse(fs.readFileSync(path.join(__dirname, "found.json"), "utf8"));
+// Found is one file the page reads whole: the newest trades go in, at most MAX (the full list stays in found.json and the research)
+const MAX = +(process.env.FOUND_MAX || 9000);
+const found = all.slice().sort((a, b) => b.orderAt - a.orderAt).slice(0, MAX);
 (async () => {
   const post = (body) => fetch(url + "/api/lab/findings/import", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(body) }).then(async (r) => ({ status: r.status, text: await r.text() }));
   const a = await post({ findings: found.map(({ source, ...f }) => f), source: "autopsy" });
-  console.log("autopsy", found.length, a.status, a.text.slice(0, 200));
-  if (!keepEdge) { const e = await post({ findings: [], source: "edge" }); console.log("edge retired", e.status, e.text.slice(0, 200)); }
+  console.log("autopsy", found.length, "of", all.length, a.status, a.text.slice(0, 200));
+  if (!keepEdge && a.status === 200) { const e = await post({ findings: [], source: "edge" }); console.log("edge retired", e.status, e.text.slice(0, 200)); } // the old source leaves only once the new one is in
 })();

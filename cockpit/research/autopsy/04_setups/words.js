@@ -38,11 +38,14 @@ function nameC(rule, window, stopWords, tg) {
   return `${w}: 5m structure break, ${sideWord(rule)}, ${condWords(rule).join(", ")}, ${stopWords}, ${tg}`;
 }
 // base L: "<Window>: <Reference> <high|low> <reversal|break>, <conditions>, <5m|15m> entry, stop past the sweep, 1.5R"
+// pairIdx null: a rule of every window; first 0: a rule of both sides (the same words as rank.py's name_setup)
 function nameL(rule, pairIdx, first, kind, conf, stopKind, tg) {
-  const [w, ref] = PAIRS[pairIdx].split("|");
-  const lvl = first === 1 ? "high" : "low", what = kind === 1 ? "reversal" : "break";
+  const sc = (rule.conds || []).find((c) => c.feature === "side");
+  const side = sc ? (kind === 1 ? -sc.value : sc.value) : first || 0;
+  const head = pairIdx == null ? "Any window: the session" : `${SHORT_KEY[PAIRS[pairIdx].split("|")[0]]}: ${SHORT_KEY[PAIRS[pairIdx].split("|")[1]]}`;
+  const lvl = side === 1 ? "high" : side === -1 ? "low" : "high or low", what = kind === 1 ? "reversal" : "break";
   const stop = { sweep: kind === 1 ? "stop past the sweep" : "stop past the pullback", zone: "stop past the zone", swing: "stop past the 15m swing" }[stopKind];
-  return `${SHORT_KEY[w]}: ${SHORT_KEY[ref]} ${lvl} ${what}, ${condWords(rule).join(", ")}, ${conf === 1 ? "5m" : "15m"} entry, ${stop}, ${tg}`;
+  return `${head} ${lvl} ${what}, ${condWords(rule).join(", ")}, ${conf === 1 ? "5m" : "15m"} entry, ${stop}, ${tg}`;
 }
 // the conditions as facts with what the row showed
 const conditionFacts = (rule, feats) => (rule.conds || []).map((c, i) => { const w = polish(rule.words[i]); const v = feats[c.feature]; return c.op === "==" || c.op === "absent" || c.op === "present" ? w.replace(/^./, (x) => x.toUpperCase()) : `${w.replace(/^./, (x) => x.toUpperCase())} (now ${fmt(v)})`; });
