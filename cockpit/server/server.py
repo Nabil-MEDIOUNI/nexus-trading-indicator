@@ -395,6 +395,52 @@ def set_settings(body):
     return cur
 
 
+# ---- D158: the open forward trades ended by the server itself, from the stored minutes
+DETECTOR = None  # the live detector of the server that keeps the data (None in the tests and on a second server)
+_settled = {"at": 0}
+_settle_lock = threading.Lock()
+
+
+def minutes_of(coin, frm, to):
+    """The stored 1m candles of a coin in [frm, to], at once (never waits on Kraken)."""
+    got = candles().get(coin, "1m", frm, to, with_forming=False, allow_fetch=False)
+    return got.get("candles") or []
+
+
+def settle_live():
+    """Ends every open forward trade the stored minutes have ended (lab_store.settle_live). One at a time."""
+    if not _settle_lock.acquire(blocking=False):
+        return []
+    try:
+        _settled["at"] = time.time()
+        return lab_store.settle_live(LAB_DIR, minutes_of)
+    finally:
+        _settle_lock.release()
+
+
+def history_fresh():
+    """True when every coin's minutes reach the last few minutes (the keeper caught up after a wake)."""
+    local = candles().local
+    if local is None:
+        return True
+    now = int(time.time() * 1000)
+    for coin in candle_store.PAIRS:
+        try:
+            end = local.covered_until(coin)
+        except Exception:  # noqa: BLE001 - a coin that cannot be read does not hold the others
+            continue
+        if end is None or now - end > 6 * 60000:
+            return False
+    return True
+
+
+def live_status():
+    """What the page needs to trust what it shows (D158)."""
+    if DETECTOR is None:
+        return {"lastRunAt": None, "catchingUp": False, "detector": False}
+    return dict(DETECTOR.status(), detector=True)
+
+
 def check_finding(fid):
     """D157, the trader: "review it, make sure it's accurate": a system trade read again on the 1m candles. From the order (a
     market entry at the confirmation's close) the first minute that reaches the stop or the target ends it; a minute that
@@ -419,18 +465,10 @@ def check_finding(fid):
     rows = [c for c in (got.get("candles") or []) if c[0] >= start]
     if not rows:
         return {"checked": False, "why": "no 1m candles"}
-    exit_, at, r = None, None, None
-    risk = abs(entry - stop)
-    for t, _o, h, lo, _c, *_ in rows:
-        hit_stop = lo <= stop if side == 1 else h >= stop
-        hit_target = h >= target if side == 1 else lo <= target
-        if hit_stop or hit_target:
-            exit_, at = ("stop" if hit_stop else "target"), int(t)
-            r = -1.0 if hit_stop else round(abs(target - entry) / risk, 2)
-            break
-    if exit_ is None and now >= start + cap:
-        exit_, at = "time", start + cap
-        r = round(side * (rows[-1][4] - entry) / risk, 3)
+    got = lab_store.outcome_from_minutes(f, rows, now) or {}
+    exit_, at, r = got.get("exit"), got.get("at"), got.get("R")
+    if exit_ == "target":
+        r = round(r, 2)
     rec = f.get("result") or {}
     same_exit = exit_ == rec.get("exit") if rec.get("exit") else exit_ is None
     # the record stamps an exit with the 5m candle it fell in, the check with its minute
@@ -1336,7 +1374,15 @@ def background_work(retry=60.0, started=None):
         market_map.Refresher(COCKPIT_DIR, log=log.warning).start()
     # Runs the validated setups on the live candles every five minutes and keeps the Found list's live rows (D143, 10.9).
     if candles().local is not None and os.environ.get("NEXUS_LIVE_DETECT", "1") != "0":
-        live_detect.Detector(COCKPIT_DIR, LAB_DIR, log=log.warning).start()
+        global DETECTOR
+        DETECTOR = live_detect.Detector(
+            COCKPIT_DIR,
+            LAB_DIR,
+            log=log.warning,
+            settle=settle_live,
+            fresh=history_fresh,
+        )
+        DETECTOR.start()
     if started:
         started()
 
@@ -2458,6 +2504,10 @@ class AppHandler(BaseHTTPRequestHandler):
         elif parsed.path == "/api/settings":
             self._json(200, {"settings": load_settings()})
         elif (
+            parsed.path == "/api/live/status"
+        ):  # D158: when the detector last ran, whether it is catching up
+            self._json(200, live_status())
+        elif (
             parsed.path == "/api/backtest/setups"
         ):  # D151: the setups the detector runs, for the Backtest's diagrams
             self._json(
@@ -2578,8 +2628,11 @@ class AppHandler(BaseHTTPRequestHandler):
             fid = (urllib.parse.parse_qs(parsed.query).get("id") or [""])[0]
             self._json(200, check_finding(fid))
         elif parsed.path == "/api/lab/findings":  # D134: the Found list
+            live = (urllib.parse.parse_qs(parsed.query).get("live") or [""])[0] == "1"
+            if live and DETECTOR is not None and time.time() - _settled["at"] > 20:
+                settle_live()  # D158: what the page reads is ended where the stored minutes ended it
             items = lab_call(lab_store.findings)
-            if (urllib.parse.parse_qs(parsed.query).get("live") or [""])[0] == "1":
+            if live:
                 # D143: the detector's findings only (the page polls them every 30 seconds)
                 items = [f for f in items if f.get("source") == "live"]
             if (urllib.parse.parse_qs(parsed.query).get("brief") or [""])[0] == "1":
@@ -2603,9 +2656,10 @@ class AppHandler(BaseHTTPRequestHandler):
                     "plan",  # D157: a forming trade's level and planned position
                     "tradeId",
                     "autoTaken",
+                    "keptOut",
                 )
                 items = [{k: f.get(k) for k in keep} for f in items]
-            self._json(200, {"findings": items})
+            self._json(200, {"findings": items, "status": live_status()})
         elif parsed.path == "/api/tradingview/drawings":
             self._json(200, {"drawings": load_tv_drawings()})
         elif parsed.path == "/api/reports/trades":
@@ -2760,6 +2814,13 @@ class AppHandler(BaseHTTPRequestHandler):
             body = self.read_json_body() or {}
             finding, trade = lab_call(lab_store.take_finding, body.get("id"))
             self._json(200, {"finding": finding, "trade": trade})
+        elif (
+            parsed.path == "/api/lab/findings/untake"
+        ):  # D158: out of review, the system's trade stays
+            body = self.read_json_body() or {}
+            self._json(
+                200, {"finding": lab_call(lab_store.untake_finding, body.get("id"))}
+            )
         elif parsed.path == "/api/lab/findings/dismiss":
             body = self.read_json_body() or {}
             self._json(

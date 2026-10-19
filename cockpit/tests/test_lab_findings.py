@@ -446,6 +446,136 @@ class Found(base.ServerCase):
             [entry["id"]],
         )
 
+    def test_the_server_ends_an_open_trade_from_the_minutes_and_a_stale_run_never_reopens_it(
+        self,
+    ):
+        # D158, the trader: "it shows trades that already closed as still in trade" after the laptop slept
+        import lab_store
+
+        sell = dict(
+            ONE,
+            id="live|SOL|autopsy|L1|9|-1",
+            live={"state": "active", "since": AT},
+        )
+        waiting = dict(
+            ONE,
+            id="live|SOL|autopsy|L1|10|-1",
+            orderAt=AT,
+            entry=121.2,
+            live={"state": "entry", "since": AT},
+        )
+        self.post(
+            "/api/lab/findings/import",
+            {"findings": [sell, waiting], "source": "live"},
+        )
+        m = 60000
+        # a sell from 121.1171: a minute that only fills the waiting order (121.2), then one at the stop (121.2821)
+        rows = [
+            [AT, 121.1, 121.15, 121.05, 121.1, 1],
+            [AT + m, 121.1, 121.21, 121.0, 121.2, 1],
+            [AT + 2 * m, 121.2, 121.29, 121.1, 121.25, 1],
+        ]
+        ended = lab_store.settle_live(
+            server.LAB_DIR, lambda coin, a, b: rows, now=AT + 3 * m
+        )
+        by = {f["id"]: f for f in self.listed()}
+        self.assertEqual(set(ended), {sell["id"], waiting["id"]})
+        self.assertEqual(
+            (by[sell["id"]]["live"]["state"], by[sell["id"]]["result"]),
+            ("closed", {"exit": "stop", "R": -1.0, "at": AT + 2 * m}),
+        )
+        self.assertEqual(
+            by[sell["id"]]["status"], "taken"
+        )  # a forward loss goes to review
+        # the detector's next run read stale candles and still says active: the trade stays ended
+        self.post(
+            "/api/lab/findings/import",
+            {"findings": [sell, waiting], "source": "live"},
+        )
+        by = {f["id"]: f for f in self.listed()}
+        self.assertEqual(by[sell["id"]]["result"]["exit"], "stop")
+        self.assertEqual(by[waiting["id"]]["result"]["exit"], "stop")
+
+    def test_the_detector_catches_up_at_once_after_a_wake_and_reads_back_to_its_last_run(
+        self,
+    ):
+        # D158, the trader: "I can't have the system miss the trades it could have detected while the machine was closed"
+        import live_detect
+
+        calls, t = [], [1_000_000.0]
+        d = live_detect.Detector(
+            server.COCKPIT_DIR,
+            server.LAB_DIR,
+            run=lambda since=None: (
+                calls.append(since) or {"findings": [], "errors": []}
+            ),
+            settle=lambda: calls.append("settle"),
+            tick=0.01,
+            clock=lambda: t[0],
+        )
+        self.assertTrue(d.status()["catchingUp"])  # nothing run yet: nothing to trust
+        d.once()
+        first = d.last_ok
+        self.assertFalse(d.status()["catchingUp"])
+        # eight hours asleep: the wall clock jumps, the next tick catches up from the last run
+        t[0] += 8 * 3600
+        d.woke_at = int(t[0] * 1000)
+        self.assertTrue(d.status()["catchingUp"])
+        self.assertTrue(d.catch_up())
+        self.assertEqual([c for c in calls if c != "settle"][-1], first)
+        self.assertFalse(d.status()["catchingUp"])
+        self.assertIn("settle", calls)
+
+    def test_a_forward_loss_with_a_long_setup_name_goes_to_review_and_the_import_goes_through(
+        self,
+    ):
+        # D158: from 2026-10-18 22:06 every detection failed ("a text is longer than 120 characters"): a review's name holds
+        # 120 characters, the setup's name with its conditions up to 300
+        name = "After NY PM: NY AM high or low reversal, " + ", ".join(
+            f"condition number {k} holds" for k in range(9)
+        )
+        self.assertGreater(len(name), 200)
+        lost = dict(
+            ONE,
+            id="live|SOL|autopsy|L1|11|-1",
+            setup=name,
+            live={"state": "closed", "since": AT},
+            result={"exit": "stop", "R": -1.0, "at": AT + 3600000},
+        )
+        status, got = self.post(
+            "/api/lab/findings/import", {"findings": [lost], "source": "live"}
+        )
+        self.assertEqual((status, got["toReview"]), (200, 1))
+        (t,) = self.api.call("GET", "/api/lab/trades")[1]["trades"]
+        self.assertTrue(t["name"].startswith("After NY PM: NY AM high or low reversal"))
+        self.assertLessEqual(len(t["name"]), 120)
+
+    def test_a_trade_taken_out_of_review_stays_in_forward_and_is_not_sent_back(self):
+        # D158, the trader: "remove it from review as well, and not delete the trade itself"
+        lost = dict(
+            ONE,
+            id="live|SOL|autopsy|L1|12|-1",
+            live={"state": "closed", "since": AT},
+            result={"exit": "stop", "R": -1.0, "at": AT + 3600000},
+        )
+        self.post("/api/lab/findings/import", {"findings": [lost], "source": "live"})
+        f = next(x for x in self.listed() if x["id"] == lost["id"])
+        self.assertEqual(f["status"], "taken")
+        status, got = self.post("/api/lab/findings/untake", {"id": lost["id"]})
+        self.assertEqual((status, got["finding"]["status"]), (200, "new"))
+        self.assertNotIn("tradeId", got["finding"])
+        trades = self.api.call("GET", "/api/lab/trades")[1]["trades"]
+        self.assertTrue(
+            all(t.get("deletedAt") for t in trades)
+        )  # the review copy in the bin
+        # the detector's next run: the loss stays out of review, the trade stays in Forward
+        _, got = self.post(
+            "/api/lab/findings/import", {"findings": [lost], "source": "live"}
+        )
+        self.assertEqual(got["toReview"], 0)
+        f = next(x for x in self.listed() if x["id"] == lost["id"])
+        self.assertEqual((f["status"], f["result"]["R"]), ("new", -1.0))
+
     def test_a_bad_finding_is_refused(self):
         for bad in (
             dict(ONE, coin="XYZ"),

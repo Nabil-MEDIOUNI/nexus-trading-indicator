@@ -52,10 +52,11 @@ function finding(coin, key, o) {
 const stateOf = (outcome, now) => (!outcome || !outcome.filled ? "entry" : outcome.exit ? "closed" : "active");
 const resultOf = (outcome) => (outcome && outcome.exit ? { exit: outcome.exit, R: outcome.R, at: outcome.exitAt } : undefined);
 
-function scan(coin, c, now) {
+function scan(coin, c, now, from) {
   const out = [];
   if (c.b5.length < 500) return out; // the finder's own floor: too little history for the swings and the sessions
-  const since = now - 2 * DAY;
+  // D158: two days back, or back to the last run when the computer slept longer (14 days at most: the candles reach 50)
+  const since = Math.max(now - 14 * DAY, Math.min(now - 2 * DAY, Number.isFinite(from) ? from : Infinity));
   // ---- 1. the London setup (the finder of D134 to D136; D157: one setup among the others, no "Mine" in its name)
   for (const f of T.findIn(c, coin, since, now + 1)) {
     if (f.orderAt > now) continue;
@@ -191,13 +192,13 @@ function scan(coin, c, now) {
 
 function run(opts = {}) {
   const now = opts.now || Date.now(), db = new DatabaseSync(T.HISTORY, { readOnly: true }), findings = [];
-  try { for (const coin of opts.coins || T.COINS) { try { findings.push(...scan(coin, candlesOf(db, coin, now), now)); } catch (e) { findings.push({ error: `${coin}: ${e.message}` }); } } } finally { db.close(); }
+  try { for (const coin of opts.coins || T.COINS) { try { findings.push(...scan(coin, candlesOf(db, coin, now), now, opts.since)); } catch (e) { findings.push({ error: `${coin}: ${e.message}` }); } } } finally { db.close(); }
   return { at: now, findings: findings.filter((f) => !f.error), errors: findings.filter((f) => f.error).map((f) => f.error) };
 }
 
 if (require.main === module) {
   const a = process.argv.slice(2), get = (k) => (a.includes(k) ? a[a.indexOf(k) + 1] : null);
-  const res = run({ coins: get("--coins") ? get("--coins").split(",") : undefined, now: get("--now") ? +get("--now") : undefined });
+  const res = run({ coins: get("--coins") ? get("--coins").split(",") : undefined, now: get("--now") ? +get("--now") : undefined, since: get("--since") ? +get("--since") : undefined });
   process.stdout.write(JSON.stringify(res));
 }
 module.exports = { scan, run, candlesOf };

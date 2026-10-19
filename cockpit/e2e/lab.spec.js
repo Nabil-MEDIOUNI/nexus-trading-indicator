@@ -1855,9 +1855,10 @@ test.describe("the Lab", () => {
     await page.selectOption("#labKz", "none");
     await page.keyboard.press("Escape"); // the panel closes, the list is free to click
     await expect(page.locator("#labCount")).toHaveText("1 trade");
-    await expect(page.locator("#labItems .lab-src")).toHaveText(["Between New York AM and PM"]);
+    await expect(page.locator("#labItems .lab-src")).toHaveCount(0); // D158: the window's name left the row (the trader: "I don't need the blue text")
     await expect(page.locator("#labItems .res.win")).toHaveText(["+0.4R"]);
     await page.locator("#labItems button[data-found-id]").first().click();
+    await expect(page.locator("#labDetail .lab-sub")).toContainText("Between New York AM and PM"); // it is on the trade's page
     await expect(page.locator("#labDetail .lab-outcome .lab-res")).toHaveText("Closed after 36 hours, +0.4R");
     // the trader's own reviews have none of these filters
     await goReviews(page);

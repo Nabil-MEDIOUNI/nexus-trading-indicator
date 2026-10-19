@@ -3,6 +3,7 @@
 // trade beside the chart, the browser's back goes where it was. Run: npx playwright test cockpit/e2e/desk.spec.js
 const { test, expect, ASOF, expectNoViolations } = require("./fixtures");
 const spacingAudit = require("./spacing-audit");
+const lineAudit = require("./line-audit"); // D158: every line single
 
 const AT = ASOF - 4 * 3600000 - ((ASOF - 4 * 3600000) % 900000);
 const FAM = "After London: London high or low reversal";
@@ -561,7 +562,12 @@ test.describe("the desk", () => {
     await home(page); await seed(page); await home(page);
     await expect(page.locator("#dayKz .kz h3")).toHaveText(["London", "After London", "NY AM", "NY midday", "NY PM", "After NY PM"]);
     await expect(page.locator("#dayKz .kz.gap")).toHaveCount(3);
-    await expect(page.locator('#dayKz .kz[aria-label^="After London"] .c')).toContainText("1 open"); // the seed's trade of the window after London
+    await expect(page.locator('#dayKz .kz[aria-label^="After London"] .c')).toContainText("1 in trade"); // the seed's trade of the window after London ("open means they entered")
+    await expect(page.locator('#dayKz .kz[aria-label="London"] .c')).toContainText("1 forming"); // the seed's forming one, apart
+    // the trades in play on top, the setups forming under them
+    await expect(page.locator("#dayTable tr.sec .sec-name")).toHaveText(["In trade", "Forming"]);
+    const order = await page.locator("#dayTable tbody tr").evaluateAll((rs) => rs.map((r) => (r.classList.contains("sec") ? r.dataset.sec : r.dataset.id ? r.querySelector(".day-st").textContent.trim() : null)).filter(Boolean));
+    expect(order.indexOf("forming")).toBeGreaterThan(order.lastIndexOf("In trade"));
     // the trader: "they're not aligned ... no need to say finished": every card's rows on one line, no Finished
     const rows = await page.locator("#dayKz .kz").evaluateAll((ks) => ks.map((k) => ["h3", ".t", ".c", ".bar"].map((q) => Math.round(k.querySelector(q).getBoundingClientRect().top))));
     for (const r of rows) expect(r).toEqual(rows[0]);
@@ -576,11 +582,89 @@ test.describe("the desk", () => {
     expect(await post({ findings: [...Object.values(SEED), closed], source: "live" })).toBe(200); // the detector's next run: it ended without a trade
     await home(page);
     await expect(page.locator('#dayKz .kz[aria-label="London"] .c')).toContainText("1 closed");
+    await expect(page.locator('#dayKz .kz[aria-label="London"] .c .info-i')).toHaveAttribute("data-tip", "1 won, 0 lost, +1.5R"); // how they did
+    // one colour scheme: every card's name in the same grey, only a running window's in the accent
+    const colors = await page.locator("#dayKz .kz:not(.active) h3").evaluateAll((hs) => [...new Set(hs.map((h) => getComputedStyle(h).color))]);
+    expect(colors.length).toBe(1);
     await expect(page.locator(`#dayTable tr[data-id="${ended.id}"]`)).toHaveCount(0);
     await expect(page.locator("#dayFoot")).not.toContainText("Updated"); // only the next check
     // the footer's clock ticks every second
     const first = await page.locator("#dayNext").textContent();
     await expect.poll(() => page.locator("#dayNext").textContent(), { timeout: 4000 }).not.toBe(first);
+  });
+
+  test("Live shows Catching up only while the server catches up after a start or a wake; leaving the page only asks again; a detector behind says so", async ({ page }) => {
+    // D158, the trader: "it shows trades that already closed as still in trade ... no stale information"
+    await home(page); await seed(page);
+    let st = { detector: true, catchingUp: true, lastRunAt: null };
+    await page.route(/\/api\/lab\/findings\?live=1/, async (route) => { const r = await route.fetch(); const j = await r.json(); await route.fulfill({ response: r, json: { ...j, status: st } }); });
+    await home(page);
+    await expect(page.locator("#dayTable .day-catch")).toHaveText("Catching up"); // no run yet: no time to say
+    await expect(page.locator(`#dayTable tr[data-id="${SEED.open.id}"]`)).toHaveCount(0);
+    await expect(page.locator("#dayFoot")).toContainText("Catching up");
+    // the server caught up: the rows come, within the 5 second re-ask
+    const pnow = await page.evaluate(() => Date.now()); // the page's clock (the fixture's moment)
+    st = { detector: true, catchingUp: false, lastRunAt: pnow };
+    await expect(page.locator(`#dayTable tr[data-id="${SEED.open.id}"]`)).toHaveCount(1, { timeout: 8000 });
+    // the trader: "every time I get out of the page it runs": leaving and coming back only asks again, no Catching up
+    await page.evaluate(() => document.dispatchEvent(new Event("visibilitychange")));
+    await page.waitForTimeout(500);
+    await expect(page.locator("#dayTable .day-catch")).toHaveCount(0);
+    await expect(page.locator(`#dayTable tr[data-id="${SEED.open.id}"]`)).toHaveCount(1);
+    // a detector that fell behind keeps the rows and says so in the footer, with its last check
+    st = { detector: true, catchingUp: false, behind: true, lastRunAt: pnow - 20 * 60000 };
+    await page.evaluate(() => TodayView.show());
+    await expect(page.locator("#dayFoot .day-behind")).toContainText("Last check");
+    await expect(page.locator(`#dayTable tr[data-id="${SEED.open.id}"]`)).toHaveCount(1);
+  });
+
+  test("a trade in review says so on its page and its row, Reviews says where it comes from, and it can leave review without leaving Forward", async ({ page }) => {
+    // D158, the trader: "the button should indicate it's in review ... remove it from review, not delete the trade ... in review
+    // we need to know where it comes from"
+    await home(page); await seed(page); await home(page);
+    await page.locator("#railForward").click();
+    const row = page.locator("#labItems button[data-found-id]").first();
+    await expect(row.locator(".lab-inrev-dot")).toHaveCount(0);
+    await page.locator("#labFoundTake").click();
+    await expect(page.locator("#labFoundOpen")).toHaveText("In review");
+    await expect(row.locator(".lab-inrev-dot")).toHaveCount(1);
+    await page.evaluate(() => NexusAlerts.pollLive()); // the 30 second refresh keeps it (it used to drop the review link)
+    await expect(page.locator("#labFoundOpen")).toHaveText("In review");
+    await page.locator("#labFoundOpen").click();
+    await expect.poll(() => path(page)).toMatch(/^\/trade\/mine\|/);
+    await expect(page.locator('#labItems button[data-trade][aria-current="true"] .lab-origin')).toHaveText("Forward");
+    await expect(page.locator("#labUntake")).toHaveText("Remove from review");
+    await page.locator("#labUntake").click();
+    await expect.poll(() => page.evaluate(() => fetch("/api/lab/trades").then((r) => r.json()).then((d) => d.trades.filter((t) => !t.deletedAt).length))).toBe(0);
+    await page.locator("#railForward").click();
+    await expect(page.locator("#labItems button[data-found-id]")).toHaveCount(1); // the trade itself stays in Forward
+    await expect(page.locator("#labFoundTake")).toHaveText("Add to review");
+  });
+
+  test("every line is single: no two borders on top of each other on any page, dialog or scrolled list, at three widths", async ({ page }) => {
+    // the trader, 2026-10-19: "make sure there's no double border ... everything has one line of border, top, left, right,
+    // bottom, everywhere" (the section rows and the family rows each drew a line on the same pixel)
+    await home(page); await seed(page);
+    const run = (sel) => page.evaluate(`(${lineAudit.toString()})(${JSON.stringify(sel)})`);
+    const bad = {};
+    for (const w of [1440, 1024, 390]) {
+      await page.setViewportSize({ width: w, height: 900 });
+      for (const [url, sel] of [["/", "#dayTab"], ["/forward", "#labTab"], ["/backtest", "#labTab"], ["/reviews", "#labTab"], ["/stats", "#reportsTab"], ["/settings", "#settingsTab"], ["/settings/data", "#settingsTab"], ["/chart", "#chartTab"], ["/backtest/setups", "#setupsTab"]]) {
+        await page.goto(`${url}?asof=${ASOF}`); await page.waitForTimeout(700);
+        const got = await run(sel); if (got.length) bad[`${url} at ${w}`] = got;
+        // scrolled: the sticky rows stacked on each other
+        await page.evaluate(() => { for (const el of document.querySelectorAll("#dayTab .tbl-wrap, #labItems")) el.scrollTop = 400; });
+        await page.waitForTimeout(150);
+        const sc = await run(sel); if (sc.length) bad[`${url} scrolled at ${w}`] = sc;
+      }
+      await page.goto(`/?asof=${ASOF}`);
+      for (const [open, sel] of [["#helpBtn", "#helpDialog"], ["#alertsBtn", "#inboxDlg"], ["#shortcutsBtn", "#shortcutsDialog"]]) {
+        await page.locator(open).click(); await page.waitForTimeout(300);
+        const got = await run(sel); if (got.length) bad[`${sel} at ${w}`] = got;
+        await page.keyboard.press("Escape");
+      }
+    }
+    expect(bad).toEqual({});
   });
 
 });

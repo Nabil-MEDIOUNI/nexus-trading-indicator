@@ -260,6 +260,7 @@ const NexusAlerts = (function () {
   const start = () => { bind(); load(); loadSettings().then(pollLive); };
   if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", start); else start();
   setInterval(pollLive, 30000);
+  document.addEventListener("visibilitychange", () => { if (!document.hidden) pollLive(); }); // D158: back to the tab, fresh at once
   return { get list() { return list; }, get loaded() { return loaded; }, get settings() { return settings; }, watched, armed, add, update, remove, openDialog, openInbox, pushInbox, get inbox() { return inbox; }, load, loadSettings, fmtPrice, pollLive, setSounds, get sounded() { return sounded; }, _onPrice: onPrice };
 })();
 

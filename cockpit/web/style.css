@@ -3082,3 +3082,49 @@ button.rail-btn:focus-visible { outline: 2px solid var(--accent); outline-offset
 /* D157: the account fields breathe: room under the label and above the help line (the 6px audit) */
 .set-num label { display: block; margin-bottom: 6px; }
 .set-num .set-help { margin-top: 6px; }
+
+/* D158: Live while the system catches up after the computer was away: one line, the rows as grey bars */
+#dayTable .day-catch td { padding: 12px 16px; color: var(--ink2); font-size: var(--text-sm); background: var(--bg); }
+#dayTable .day-catch td { display: table-cell; }
+#dayTable .day-catch .ic { width: 16px; height: 16px; margin-right: 8px; vertical-align: -3px; animation: spin 1s linear infinite; }
+@media (prefers-reduced-motion: reduce) { #dayTable .day-catch .ic { animation: none; } }
+/* D158: a list row's setup rank, as Live's family rows show it */
+.lab-items .row2 { display: flex; align-items: baseline; gap: 6px; min-width: 0; }
+.lab-rank { flex: none; font: 600 11px/1 var(--mono); color: var(--ink2); padding: 3px 5px; border-radius: 4px; box-shadow: 0 0 0 1px var(--line); font-variant-numeric: tabular-nums; }
+.lab-items .row2 .lab-rank + .nm { flex: 1; min-width: 0; }
+
+/* D158: in review, and where a review comes from */
+.lab-rev-pair { display: inline-flex; align-items: center; gap: 2px; margin-left: auto; }
+.lab-rev-pair .lab-rev-btn { margin-left: 0; }
+.lab-inrev-dot { display: inline-flex; color: var(--pos); }
+.lab-inrev-dot .ic { width: 13px; height: 13px; }
+.lab-origin { display: inline-flex; align-items: center; gap: 4px; color: var(--ink2); font-size: var(--text-xs); }
+.lab-origin .ic { width: 12px; height: 12px; }
+.day-behind { color: var(--neg); } .day-behind .ic { color: var(--neg); }
+/* the trader: "I don't get the font colours ... just have the active one have the colour, the rest not": every card the same
+   neutral words, the running window's name and time in the accent */
+#dayTab .kz h3, #dayTab .kz.gap h3 { color: var(--ink3); }
+#dayTab .kz .t, #dayTab .kz.gap .t { color: var(--ink); }
+#dayTab .kz .c { color: var(--ink2); }
+#dayTab .kz.gap { background: var(--surface); }
+#dayTab .kz.finished h3, #dayTab .kz.finished .t { opacity: 1; }
+#dayTab .kz.active h3, #dayTab .kz.active .t { color: var(--accent); }
+#dayTab .kz .c .info-i { margin-left: 4px; vertical-align: -2px; }
+/* the trader: "the forming at the bottom, the open trades on top": a quiet titled row opens each section of Live's table */
+#dayTable tr.sec td { padding: 14px 16px 6px; background: var(--surface); border-bottom: 1px solid var(--line); }
+#dayTable tr.sec .sec-name { display: inline-flex; align-items: center; gap: 6px; font-size: 11px; font-weight: 600; letter-spacing: .04em; text-transform: uppercase; color: var(--ink3); }
+#dayTable tr.sec .sec-name .ic { width: 13px; height: 13px; }
+#dayTable tr.sec .sec-n { margin-left: 8px; font: 600 11px/1 var(--mono); color: var(--ink3); }
+#dayTable tbody tr.sec:first-child td { padding-top: 10px; }
+/* the trader, 2026-10-19: "no double borders, everything one line, top, left, right, bottom, everywhere". One rule: a row draws
+   only its bottom line; the line above it is the row before's (or the header's). Guarded by e2e/line-audit.js on every page. */
+#dayTable tbody tr.sec, #dayTable tbody tr.grp, #dayTable tbody tr.sec td, #dayTable tbody tr.grp td { border-top: 0; }
+#dayTable tbody tr.grp td { border-bottom: 0; box-shadow: inset 0 -1px 0 var(--line); }
+#dayTable tbody tr.sec td { border-bottom: 1px solid var(--line); }
+.lab-items .lab-day-row { box-shadow: inset 0 -1px 0 var(--line); }
+.nx-table { border: 0; } /* the table's own merged cell borders draw its frame */
+/* the frame draws the outer lines: the first card has no left line of its own, no card a top line; the last trade of a list no
+   bottom line on the panel's own */
+#dayTab .kz-cards .kz { border-top: 0; }
+#dayTab .kz-cards .kz:first-child { border-left: 0; }
+.lab-items > li:last-child > button { border-bottom: 0; }

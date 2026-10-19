@@ -22,6 +22,7 @@ A trade:
 
 import hashlib
 import json
+import logging
 import os
 import random
 import threading
@@ -1679,6 +1680,13 @@ def import_findings(lab_dir, items, source="finder"):
                     fresh_by[x["id"]],
                     **{k: x[k] for k in _TRADER_KEYS if k in x},
                     foundAt=x.get("foundAt"),
+                    # D158: an ended trade stays ended whatever a run on stale candles says
+                    **(
+                        {"result": x["result"], "live": x.get("live")}
+                        if (x.get("result") or {}).get("exit")
+                        and not (fresh_by[x["id"]].get("result") or {}).get("exit")
+                        else {}
+                    ),
                 )
                 if x["id"] in fresh_by and x.get("status") != "new"
                 else x
@@ -1724,7 +1732,23 @@ def import_findings(lab_dir, items, source="finder"):
             if x["id"] in seen:
                 continue
             seen.add(x["id"])
-            out.append(dict(x, foundAt=old.get(x["id"], {}).get("foundAt") or _now()))
+            was = old.get(x["id"], {})
+            # D158: a trade the server already ended stays ended (the detector may have read candles the keeper had not caught
+            # up yet, after the computer slept)
+            if (was.get("result") or {}).get("exit") and not (
+                x.get("result") or {}
+            ).get("exit"):
+                x = dict(
+                    x,
+                    result=was["result"],
+                    live=was.get("live"),
+                    settledBy=was.get("settledBy"),
+                )
+            if was.get(
+                "keptOut"
+            ):  # D158: taken out of review by the trader, it stays out
+                x = dict(x, keptOut=True)
+            out.append(dict(x, foundAt=was.get("foundAt") or _now()))
             added += 0 if x["id"] in old else 1
         _write_findings(lab_dir, out)
     # D157, the trader: "the losing trades should go to review by default": a forward trade that lost is taken to Reviews by
@@ -1737,12 +1761,13 @@ def import_findings(lab_dir, items, source="finder"):
                 x.get("source")
                 == "live"  # the forward test only: a backtest loss waits for the trader's button
                 and x.get("status") == "new"
+                and not x.get("keptOut")
                 and x.get("entry")
                 and isinstance(r, (int, float))
                 and r < 0
             ):
-                take_finding(lab_dir, x["id"], auto=True)
-                auto += 1
+                if _take_quietly(lab_dir, x["id"]):
+                    auto += 1
     return {"findings": len(out), "added": added, "kept": len(kept), "toReview": auto}
 
 
@@ -1766,7 +1791,176 @@ def _family(setup):
     return s.split(", ")[0]
 
 
-_TRADER_KEYS = ("status", "tradeId", "takenAt", "autoTaken", "why", "dismissedAt")
+_TRADER_KEYS = (
+    "status",
+    "tradeId",
+    "takenAt",
+    "autoTaken",
+    "why",
+    "dismissedAt",
+    "keptOut",
+)
+
+
+CAP_MS = (
+    36 * 3600 * 1000
+)  # the research's setups end a trade 36 hours after its order (engine/session-edge2.js CAP)
+
+
+def outcome_from_minutes(f, rows, now):
+    """D157, D158: how a system trade went, read on the 1m candles [[t, o, h, l, c, v], ...] from its order. An order that waits
+    (live state "entry") fills at the first minute that reaches its entry; from the fill (a market entry fills at the order) the
+    first minute that reaches the stop or the target ends it, a minute that reaches both counts the stop; 36 hours after the
+    order it ends at that close. Returns {exit, at, R, filledAt}; exit None while a filled trade runs; None while it waits."""
+    side, entry, stop, target = (
+        f.get("side"),
+        f.get("entry"),
+        f.get("stop"),
+        f.get("target"),
+    )
+    if not (entry and stop and target) or side not in (1, -1):
+        return None
+    start = int(f["orderAt"])
+    risk = abs(entry - stop)
+    waits = (f.get("live") or {}).get("state") == "entry"
+    filled = None if waits else start
+    last = None
+    for t, _o, h, lo, c, *_ in rows:
+        if t < start:
+            continue
+        if t >= start + CAP_MS:
+            break
+        last = c
+        if filled is None:
+            if (lo <= entry) if side == 1 else (h >= entry):
+                filled = int(t)
+            else:
+                continue
+        hit_stop = lo <= stop if side == 1 else h >= stop
+        hit_target = h >= target if side == 1 else lo <= target
+        if hit_stop:
+            return {"exit": "stop", "at": int(t), "R": -1.0, "filledAt": filled}
+        if hit_target:
+            return {
+                "exit": "target",
+                "at": int(t),
+                "R": round(abs(target - entry) / risk, 3),
+                "filledAt": filled,
+            }
+    if filled is not None and last is not None and now >= start + CAP_MS:
+        return {
+            "exit": "time",
+            "at": start + CAP_MS,
+            "R": round(side * (last - entry) / risk, 3),
+            "filledAt": filled,
+        }
+    return {"exit": None, "filledAt": filled} if filled is not None else None
+
+
+def settle_live(lab_dir, minutes, now=None):
+    """D158, the trader: "it shows trades that already closed as still in trade": the server ends every open forward trade itself
+    from the stored 1m candles (minutes(coin, from, to) -> rows), whatever the detector last said and however old the trade
+    is (the detector reads only its window). A loss goes to review as at import. Returns the trades ended."""
+    now = int(time.time() * 1000) if now is None else now
+    opened = [
+        x
+        for x in findings(lab_dir)
+        if x.get("source") == "live"
+        and x.get("entry")
+        and not (x.get("result") or {}).get("exit")
+        and (x.get("live") or {}).get("state") in ("entry", "active")
+    ]
+    ended = {}
+    for x in opened:
+        try:
+            rows = minutes(
+                x["coin"], int(x["orderAt"]), min(now, int(x["orderAt"]) + CAP_MS)
+            )
+        except Exception:  # noqa: BLE001 - a coin whose candles cannot be read waits for the next round
+            continue
+        got = outcome_from_minutes(x, rows or [], now)
+        waits = (x.get("live") or {}).get("state") == "entry"
+        if got and (got["exit"] or waits):  # ended, or a waiting order that filled
+            ended[x["id"]] = got
+    if not ended:
+        return []
+    with _lock:
+        items = findings(lab_dir)
+        for i, x in enumerate(items):
+            g = ended.get(x["id"])
+            if not g or (x.get("result") or {}).get("exit"):
+                continue
+            if g["exit"]:
+                items[i] = dict(
+                    x,
+                    result={"exit": g["exit"], "R": g["R"], "at": g["at"]},
+                    live=dict(x.get("live") or {}, state="closed"),
+                    settledBy="server",
+                )
+            else:  # the order filled: in the trade since its fill
+                items[i] = dict(
+                    x,
+                    live=dict(x.get("live") or {}, state="active", since=g["filledAt"]),
+                )
+        _write_findings(lab_dir, items)
+    for fid, g in ended.items():
+        x = next((f for f in findings(lab_dir) if f["id"] == fid), None)
+        if (
+            g["exit"]
+            and x
+            and x.get("status") == "new"
+            and not x.get("keptOut")
+            and g["R"] < 0
+        ):
+            _take_quietly(lab_dir, fid)
+    return [fid for fid, g in ended.items() if g["exit"]]
+
+
+def _review_name(setup, n=120):
+    s = str(setup or "").strip()
+    if len(s) <= n:
+        return s
+    cut = s[:n].rsplit(", ", 1)[0]
+    return cut if len(cut) >= 20 else s[:n]
+
+
+def _take_quietly(lab_dir, fid):
+    """A forward loss to review (D157); one that cannot be taken never stops the import or the settling (D158)."""
+    try:
+        take_finding(lab_dir, fid, auto=True)
+        return True
+    except Exception as e:  # noqa: BLE001 - logged by the caller's next run, the trade stays in Forward
+        logging.getLogger("nexus").warning(
+            f"a forward loss could not go to review: {str(e)[:200]}"
+        )
+        return False
+
+
+def untake_finding(lab_dir, fid):
+    """D158, the trader: "I want to be able to remove it from review as well, and not delete the trade itself": the review copy
+    goes to the bin (Restore brings it back), the system's trade stays in Forward or Backtest, ready to be added again, and a
+    loss taken out is not sent back to review by itself."""
+    x = next((f for f in findings(lab_dir) if f.get("id") == fid), None)
+    if x is None:
+        raise StoreError("unknown finding")
+    if x.get("tradeId"):
+        try:
+            delete(lab_dir, x["tradeId"])
+        except StoreError:
+            pass  # the review was gone already
+    return _set_finding(
+        lab_dir,
+        fid,
+        lambda f: dict(
+            {
+                k: v
+                for k, v in f.items()
+                if k not in ("tradeId", "takenAt", "autoTaken")
+            },
+            status="new",
+            keptOut=True,
+        ),
+    )
 
 
 def take_finding(lab_dir, fid, auto=False):
@@ -1787,7 +1981,9 @@ def take_finding(lab_dir, fid, auto=False):
             "entry": x["entry"],
             "stop": x["stop"],
             "target": x["target"],
-            "name": x.get("setup") or "",
+            # D158: a review's name holds 120 characters, a setup's name up to 300 (its conditions): the family, then as much of
+            # the rest as fits (a long name made every import fail from 2026-10-18 22:06 on)
+            "name": _review_name(x.get("setup") or ""),
         },
     )
     done = _set_finding(

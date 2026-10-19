@@ -5,6 +5,14 @@ this file lists what changed, newest first. Plain English, Berlin time.
 
 ## Unreleased, branch `edge-program`
 
+### D158, nothing stale and nothing missed after the computer sleeps (2026-10-19)
+
+- The server ends every open forward trade itself from the 1m candles, whatever the detector last said; a run on stale candles never reopens one.
+- After a wake the detector waits for the candles, runs at once and reads back to its last run (14 days at most).
+- Live shows Catching up instead of old rows until the server has checked everything since the wake.
+- Fixed: every detection failed from 2026-10-18 22:06 (a review name too long for a forward loss).
+- Remove from review keeps the trade in Forward or Backtest; Reviews shows where each trade comes from; the lists show each setup's rank.
+
 ### D157, the review loop and the calm desk (2026-10-18, not committed)
 
 - Alerts: one toast, one sound and one desktop notification a check, then 30 seconds of quiet; a mute on the bell.

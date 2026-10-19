@@ -220,8 +220,11 @@ const LabView = (function () {
   const resultOf = (f) => (!f.result ? "open" : f.result.R > 0 ? "won" : "lost");
   // D154: the live list shows the setups the program knows, as Live does: a family with a record (/api/edge/families), read once
   let famRecord = null, famAsked = false;
+  // D158, the trader: "an indication of how a setup is ranked, easily in the view": each row carries its family's rank (as Live)
+  const rankOf = (f) => { if (!famAsked) knownFamily(f); const x = famRecord && famRecord.get(shortSetup(f.setup)); return x && x.rank ? x : null; };
+  const rankHtml = (f) => { const x = rankOf(f); return x ? `<span class="lab-rank" data-tip="Ranked ${x.rank} of ${famRecord.size} setups by its record">#${x.rank}</span>` : ""; };
   function knownFamily(f) {
-    if (!famAsked) { famAsked = true; fetch("/api/edge/families", { cache: "no-store" }).then((r) => r.json()).then((j) => { famRecord = new Set((j.families || []).map((x) => x.family)); if (isFound()) paintList(); }).catch(() => { famRecord = null; }); }
+    if (!famAsked) { famAsked = true; fetch("/api/edge/families", { cache: "no-store" }).then((r) => r.json()).then((j) => { famRecord = new Map((j.families || []).map((x) => [x.family, x])); if (isFound()) paintList(); }).catch(() => { famRecord = null; }); }
     return !famRecord || !famRecord.size || famRecord.has(shortSetup(f.setup));
   }
   function filteredFound(anyResult, anyDate) {
@@ -272,8 +275,8 @@ const LabView = (function () {
     paintWhen(filteredFound(true, true).map((f) => f.orderAt));
     const pg = pageOf(list, (f) => f.id);
     $("labItems").innerHTML = withDays(pg.rows, (f) => f.orderAt, (f) => (f.result && Number.isFinite(f.result.R) ? f.result.R : null), (f) => `<li><button type="button" data-found-id="${esc(f.id)}" aria-current="${f.id === curFound}">` +
-      `<span class="row1"><strong>${esc(f.coin)}</strong><span class="side ${f.side === 1 ? "buy" : "sell"}">${f.side === 1 ? "Buy" : "Sell"}</span><span class="tf">${esc(f.tf)}</span><span class="lab-src">${esc(KZ_NAMES[f.kz] || f.kz)}</span>${f.result ? `<span class="res ${f.result.R > 0 ? "win" : "loss"}">${rText(f.result.R)}</span>` : ""}</span>` +
-      `<span class="row2"><span class="nm"${filter.kind ? ` title="${esc(f.setup)}"` : ""}>${esc(filter.kind ? shortSetup(f.setup) : f.setup)}</span></span>` +
+      `<span class="row1"><strong>${esc(f.coin)}</strong><span class="side ${f.side === 1 ? "buy" : "sell"}">${f.side === 1 ? "Buy" : "Sell"}</span><span class="tf">${esc(f.tf)}</span>${filter.kind && f.status === "taken" ? `<span class="lab-inrev-dot" data-tip="In review" aria-label="In review">${ICN("review")}</span>` : ""}${f.result ? `<span class="res ${f.result.R > 0 ? "win" : "loss"}">${rText(f.result.R)}</span>` : ""}</span>` +
+      `<span class="row2">${rankHtml(f)}<span class="nm"${filter.kind ? ` title="${esc(f.setup)}"` : ""}>${esc(filter.kind ? shortSetup(f.setup) : f.setup)}</span></span>` +
       `<span class="row3"><span>${esc(berlin.format(new Date(f.orderAt)))}</span>${filter.kind ? "" : `${f.adjusted ? '<span class="lab-state" data-tip="A loser as found: shown with the stop that would have held, in hindsight">Adjusted stop</span>' : ""}${livePill(f)}${f.busy ? `<span class="lab-state" data-live="busy" data-tip="Another trade of this coin is open: ${esc(f.busy.setup)}. Your call.">Busy coin</span>` : ""}${FOUND_STATE[f.status] || ""}`}</span></button></li>`) +
       pg.pager ||
       `<li class="lab-empty">${found.length ? "Nothing found matches these filters." : "Nothing found yet. The finder runs from cockpit/tools/find-setups.js."}</li>`;
@@ -353,7 +356,7 @@ const LabView = (function () {
     const acts = f.live && f.live.state === "expired" ? "" : f.live && f.live.state === "forming"
       ? ""
       : f.status === "taken" && f.tradeId
-        ? `<button type="button" class="btn sm lab-rev-btn in" id="labFoundOpen" data-tip="${f.autoTaken ? "A loss goes to Reviews by itself. Open its review" : "Open its review"}">${ICN("check")}<span class="lab-inrev-k">In review</span></button>`
+        ? `<span class="lab-rev-pair"><button type="button" class="btn sm lab-rev-btn in" id="labFoundOpen" data-tip="${f.autoTaken ? "A loss goes to Reviews by itself. Open its review" : "Open its review"}">${ICN("check")}<span class="lab-inrev-k">In review</span></button><button type="button" class="icon-btn sm" id="labFoundUntake" aria-label="Remove from review" data-tip="Remove from review. The trade stays here">${ICN("x")}</button></span>`
         : `<button type="button" class="btn sm lab-rev-btn" id="labFoundTake" data-tip="A copy goes to Reviews, the trade stays here">${ICN("plus")}Add to review</button>`;
     return `<header class="lab-top lab-top-found"><div class="lab-id"><h3><span class="coin">${esc(f.coin)}</span><span class="side ${f.side === 1 ? "buy" : "sell"}">${f.side === 1 ? "Buy" : "Sell"}</span><span class="tf">${esc(f.tf)}</span></h3>${acts}</div>
         <p class="lab-sub">${esc(berlin.format(new Date(f.orderAt)))}, ${esc(KZ_NAMES[f.kz] || f.kz)}, ${filter.kind === "live" ? "live" : String(f.id).startsWith("live|") ? "forward test" : "backtest"}</p></header>
@@ -433,6 +436,7 @@ const LabView = (function () {
   }
   function paintListBody() {
     if (isFound()) { paintFoundList(); return; }
+    if (!found && !foundLoading) foundLoading = loadFound().then(() => { foundLoading = null; if (!isFound()) paintList(); }); // D158: the origins
     if (!trades) { $("labItems").innerHTML = Array.from({ length: 7 }, () => '<li class="lab-skel" aria-hidden="true"><span class="skel-bar" style="width:55%"></span><span class="skel-bar" style="width:85%"></span><span class="skel-bar" style="width:40%"></span></li>').join(""); return; }
     const live = trades.filter((t) => !t.deletedAt), list = filtered(false);
     paintWhen(live.map((t) => t.entryTime));
@@ -446,7 +450,7 @@ const LabView = (function () {
       return `<li><button type="button" data-trade="${esc(t.id)}" aria-current="${t.id === cur}">` +
         `<span class="row1"><strong>${esc(t.coin)}</strong><span class="side ${t.side === 1 ? "buy" : "sell"}">${t.side === 1 ? "Buy" : "Sell"}</span><span class="tf">${esc(t.tf)}</span>${r == null ? "" : `<span class="res ${r > 0 ? "win" : "loss"}">${rText(r)}</span>`}</span>` +
         `<span class="row2"><span class="nm${t.name ? "" : " none"}">${esc(titleOf(t))}</span>${grade}</span>` +
-        `<span class="row3"><span>${esc(berlin.format(new Date(t.entryTime)))}</span>${state}</span></button></li>`;
+        `<span class="row3"><span>${esc(berlin.format(new Date(t.entryTime)))}</span>${originHtml(t)}${state}</span></button></li>`;
     }) + pg.pager || `<li class="lab-empty">${filter.source === "bin" ? "No deleted trades." : filter.source === "mine" ? "No trades of your own yet. New trade starts one." : "No trade matches these filters."}</li>`;
   }
 
@@ -1027,6 +1031,9 @@ const LabView = (function () {
   // change, in the trader's words: a changed rule is a new setup, tested on years and coins it was not built from before it can
   // go live) or Retire (the family leaves the live detection, its record stays).
   let foundLoading = null;
+  // D158, the trader: "in review we need to know where the trade comes from, my own or from the forward or the backtest"
+  const originOf = (t) => { const f = systemOf(t); return f ? (f.source === "live" ? ["Forward", "pulse", "From the forward test"] : ["Backtest", "backtest", "From the backtest"]) : ["Yours", "pencil", "Your own trade"]; };
+  const originHtml = (t) => { const [w, i, tip] = originOf(t); return `<span class="lab-origin" data-tip="${tip}">${ICN(i)}${w}</span>`; };
   const systemOf = (t) => (found || []).find((f) => f.tradeId === t.id) || null;
   const famOf = (setup) => String(setup || "").replace(/ \(forming\)$/, "").split(", ")[0];
   function setupOutcomeHtml(t) {
@@ -1097,7 +1104,7 @@ const LabView = (function () {
         <div class="lab-id"><h3><span class="coin">${esc(t.coin)}</span><span class="side ${t.side === 1 ? "buy" : "sell"}">${t.side === 1 ? "Buy" : "Sell"}</span><span class="tf">${esc(t.tf)}</span></h3>
 </div>
         <div class="lab-top-acts"${filling[t.id] ? " inert" : ""}>${t.deletedAt || !isReady(t) ? "" : redoBtn(t)}${!t.deletedAt && t.source === "mine" && cleanable(t) ? '<button type="button" class="btn ghost sm lab-clean-btn" id="labClean" aria-label="Clean the review" data-tip="Clean the review: keep the trade and its position, clear the talk, what happened, the verdict and the lock" data-tip-align="left"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M3.5 8a4.5 4.5 0 1 0 1.4-3.25M3.5 2.5v2.75h2.75" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg></button>' : ""}</div>
-        <p class="lab-sub">${esc(berlin.format(new Date(t.entryTime)))}${kz ? `, ${esc(kz)}` : ""}${t.source === "mine" ? ", your trade" : ""}</p>
+        <p class="lab-sub">${esc(berlin.format(new Date(t.entryTime)))}${kz ? `, ${esc(kz)}` : ""}${t.source === "mine" ? `, ${systemOf(t) ? originOf(t)[2].toLowerCase() : "your trade"}` : ""}</p>
       </header>
       ${t.deletedAt || waiting ? "" : redoBarHtml(t)}
       ${t.deletedAt || waiting ? "" : `<nav class="lab-path${filling[t.id] ? " lab-held" : ""}" id="labPath" aria-label="The review, part by part"${filling[t.id] ? " inert" : ""}>${pathHtml(t)}</nav>`}
@@ -1109,7 +1116,7 @@ const LabView = (function () {
       ${t.deletedAt || waiting ? "" : fillBarHtml(t)}
       <div id="labRest"${wait ? ' class="lab-pending"' : ""}>
       ${waiting ? (t.positionOff ? "" : (t.positionLog || []).length ? goAgainHtml() : goHtml()) : t.positionOff ? "" : outcomeHtml(t)}
-      ${t.deletedAt ? `${formHtml(t)}<div class="lab-btns"><button type="button" class="btn primary" id="labRestore">Restore this trade</button><button type="button" class="btn ghost danger-text" id="labPurge">Delete forever</button></div>` : waiting ? `${(t.versions || []).length ? historyHtml(t) : ""}<p class="lab-foot"><button type="button" class="lab-link danger-text" id="labDelete">Delete this trade</button></p>` : `
+      ${t.deletedAt ? `${formHtml(t)}<div class="lab-btns"><button type="button" class="btn primary" id="labRestore">Restore this trade</button><button type="button" class="btn ghost danger-text" id="labPurge">Delete forever</button></div>` : waiting ? `${(t.versions || []).length ? historyHtml(t) : ""}<p class="lab-foot">${systemOf(t) ? '<button type="button" class="lab-link danger-text" id="labUntake">Remove from review</button>' : '<button type="button" class="lab-link danger-text" id="labDelete">Delete this trade</button>'}</p>` : `
       ${redoHtml(t)}
       <section class="lab-sec lab-conv-sec" data-part="talk">${sec("talk", "Talk it through", talkSummary(t))}</section>
       <div class="lab-parts${filling[t.id] ? " lab-held" : ""}" id="labParts"${filling[t.id] ? ' inert aria-busy="true"' : ""}>
@@ -1119,7 +1126,7 @@ const LabView = (function () {
       <section class="lab-sec lab-verdict-sec" data-part="verdict"${afterTalkShown(t) ? "" : " hidden"}>${sec("verdict", "Your verdict", verdictHtml)}</section>
       <section class="lab-sec lab-script-sec" id="labScript" data-part="script"${afterTalkShown(t) ? "" : " hidden"}>${scriptHtml(t)}</section>
       ${historyHtml(t)}
-      <p class="lab-foot"><button type="button" class="lab-link danger-text" id="labDelete">Delete this trade</button></p>
+      <p class="lab-foot">${systemOf(t) ? '<button type="button" class="lab-link danger-text" id="labUntake">Remove from review</button>' : '<button type="button" class="lab-link danger-text" id="labDelete">Delete this trade</button>'}</p>
       </div>`}</div>`;
     paintTalk(t, talkHtml);
     paintBar(); fitAll();
@@ -1516,6 +1523,7 @@ const LabView = (function () {
     else if (id === "labFoundSave") { const why = ($("labFoundWhy").value || "").trim(); if (!why) { hint("Say why it is not your setup: that is what the finder learns from."); return; } foundAction("/api/lab/findings/dismiss", { id: f.id, why }, () => hint("Kept with your reason. The finder learns from it.")); }
     else if (id === "labFoundReopen") foundAction("/api/lab/findings/reopen", { id: f.id });
     else if (id === "labFoundOpen" && f.tradeId) openReview(f.tradeId);
+    else if (id === "labFoundUntake") foundAction("/api/lab/findings/untake", { id: f.id }, () => { if (f.tradeId) trades = (trades || []).map((t) => (t.id === f.tradeId ? Object.assign({}, t, { deletedAt: Date.now() }) : t)); if (typeof toast === "function") toast("Removed from review. The trade stays here.", false); const b = $("labFoundTake"); if (b) b.focus(); }); // D158
   });
   const refilter = () => { page = 0; paintList(); };
   $("labClear").addEventListener("click", () => { for (const id of ["labGrade", "labKz", "labTf", "labSetup", "labResult", "labYear", "labCoin", "labSide", "labDays"]) $(id).value = ""; $("labSort").value = "new"; refilter(); });
@@ -1652,6 +1660,16 @@ const LabView = (function () {
       return;
     }
     if (b.id === "labDelete") return askDelete();
+    if (b.id === "labUntake") { // D158: out of Reviews, the system's trade stays in Forward or Backtest
+      const f = systemOf(t); if (!f) return;
+      api("POST", "/api/lab/findings/untake", { id: f.id }).then((d) => {
+        const i = (found || []).findIndex((x) => x.id === f.id); if (i >= 0) found[i] = d.finding;
+        trades = (trades || []).map((x) => (x.id === t.id ? Object.assign({}, x, { deletedAt: Date.now() }) : x));
+        const list = filtered(false); if (list.length) select(list[0].id); else { cur = null; paintList(); paintDetail(); }
+        hint("Removed from review. The trade stays in " + (f.source === "live" ? "Forward." : "Backtest."));
+      }).catch((e) => hint("Not removed: " + e.message));
+      return;
+    }
     if (b.dataset.grade) return change({ grade: t.grade === b.dataset.grade ? null : b.dataset.grade }); // the chosen grade clicked again clears it
     if (b.dataset.tag) { const q = b.dataset.tag, has = (t.tags || []).includes(q); return change({ tags: has ? t.tags.filter((x) => x !== q) : (t.tags || []).concat([q]) }); }
     if (b.id === "labSend") return send();
