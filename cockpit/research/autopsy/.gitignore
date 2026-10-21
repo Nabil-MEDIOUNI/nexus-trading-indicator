@@ -6,3 +6,4 @@
 03_judge/*.log
 04_setups/setups-*.json
 04_setups/found.json
+04_setups/found-system.json
