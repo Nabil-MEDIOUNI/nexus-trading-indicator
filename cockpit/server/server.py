@@ -43,6 +43,7 @@ import threading
 import time
 import urllib.parse
 import zoneinfo
+import datetime as dt
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
 import candle_store
@@ -54,6 +55,8 @@ import lab_result
 import edge_stats
 import lab_store
 import live_detect
+import lab_reviewer
+import backtest_refresh
 import market_map
 import http_utils
 from http_utils import HttpError
@@ -397,14 +400,26 @@ def set_settings(body):
 
 # ---- D158: the open forward trades ended by the server itself, from the stored minutes
 DETECTOR = None  # the live detector of the server that keeps the data (None in the tests and on a second server)
+REVIEWER = None  # D160: Claude's reviews of the forward losses, on the server that keeps the data
+REFRESHER = (
+    None  # D164: the nightly backtest refresh, on the server that keeps the data
+)
+PORT = 8000  # this server's port (main sets it): the refresh posts its list here
 _settled = {"at": 0}
 _settle_lock = threading.Lock()
 
 
 def minutes_of(coin, frm, to):
-    """The stored 1m candles of a coin in [frm, to], at once (never waits on Kraken)."""
-    got = candles().get(coin, "1m", frm, to, with_forming=False, allow_fetch=False)
-    return got.get("candles") or []
+    """The stored 1m candles of a coin in [frm, to], at once (never waits on Kraken). D160: read in pieces of 4000 minutes (the
+    store answers 5000 at most), so a trade that runs for days is read to its end."""
+    out, step = [], 4000 * 60000
+    a = int(frm)
+    while a <= to:
+        b = min(int(to), a + step - 60000)
+        got = candles().get(coin, "1m", a, b, with_forming=False, allow_fetch=False)
+        out.extend(got.get("candles") or [])
+        a = b + 60000
+    return out
 
 
 def settle_live():
@@ -413,9 +428,31 @@ def settle_live():
         return []
     try:
         _settled["at"] = time.time()
-        return lab_store.settle_live(LAB_DIR, minutes_of)
+        lab_store.place_exits(
+            LAB_DIR, minutes_of
+        )  # D160: every exit on its minute, no time exit
+        got = lab_store.settle_live(LAB_DIR, minutes_of)
+        if got and REVIEWER is not None:
+            REVIEWER.poke()  # D160: a loss may have gone to review
+        return got
     finally:
         _settle_lock.release()
+
+
+def history_progress():
+    """D169: the least of every coin's minutes (ms), how far the catch up's candles reach; None without the history."""
+    local = candles().local
+    if local is None:
+        return None
+    ends = []
+    for coin in candle_store.PAIRS:
+        try:
+            end = local.covered_until(coin)
+        except Exception:  # noqa: BLE001 - a coin that cannot be read does not hold the others
+            continue
+        if end is not None:
+            ends.append(end)
+    return min(ends) if ends else None
 
 
 def history_fresh():
@@ -434,11 +471,121 @@ def history_fresh():
     return True
 
 
+def _jsonl(path):
+    try:
+        with open(path, encoding="utf-8") as f:
+            return [json.loads(x) for x in f if x.strip()]
+    except (OSError, ValueError):
+        return []
+
+
+def day_log(day=None):
+    """D168, the trader: "there's no assurance on what's going on behind the scenes": one Berlin day of the system, each moment
+    at its minute: every check of the detector (said once with its count, each failure apart), every setup that started forming
+    and how it ended, every entry and every exit. Newest first."""
+    berlin = zoneinfo.ZoneInfo("Europe/Berlin")
+    d = dt.date.fromisoformat(day) if day else dt.datetime.now(berlin).date()
+    t0 = int(dt.datetime(d.year, d.month, d.day, tzinfo=berlin).timestamp() * 1000)
+    t1 = t0 + 86400000
+    inside = lambda t: isinstance(t, (int, float)) and t0 <= t < t1  # noqa: E731
+    runs = [
+        r
+        for r in _jsonl(os.path.join(LAB_DIR, "detector-runs.jsonl"))
+        if inside(r.get("at"))
+    ]
+    events = []
+    for r in runs:
+        if not r.get("ok"):
+            events.append(
+                {
+                    "t": r["at"],
+                    "kind": "error",
+                    "text": f"A check failed: {r.get('error') or 'no answer'}",
+                }
+            )
+        elif r.get("added"):
+            events.append(
+                {
+                    "t": r["at"],
+                    "kind": "check",
+                    "text": f"A check found {r['added']} new {'row' if r['added'] == 1 else 'rows'}",
+                }
+            )
+    for m in _jsonl(os.path.join(LAB_DIR, "live-moments.jsonl")):
+        if inside(m.get("t")):
+            events.append(m)
+    for f in visible_findings():
+        if f.get("source") != "live" or not f.get("entry"):
+            continue
+        base = {
+            "id": f["id"],
+            "coin": f.get("coin"),
+            "side": f.get("side"),
+            "family": setup_family(f.get("setup")),
+        }
+        if inside(f.get("orderAt")):
+            events.append(
+                dict(
+                    base,
+                    t=f["orderAt"],
+                    kind="entry",
+                    text=f"Entered at {f['entry']:g}, stop {f.get('stop'):g}, target {f.get('target'):g}",
+                )
+            )
+        r = f.get("result") or {}
+        if r.get("exit") and inside(r.get("at")):
+            R = r.get("R")
+            events.append(
+                dict(
+                    base,
+                    t=r["at"],
+                    kind="won" if (R or 0) > 0 else "lost",
+                    text=f"{'Won' if (R or 0) > 0 else 'Lost'} {R:+.1f}R at its {r['exit']}"
+                    if isinstance(R, (int, float))
+                    else f"Ended at its {r['exit']}",
+                )
+            )
+    events.sort(key=lambda e: -e["t"])
+    ok = [r for r in runs if r.get("ok")]
+    return {
+        "day": d.isoformat(),
+        "checks": {
+            "n": len(runs),
+            "ok": len(ok),
+            "failed": len(runs) - len(ok),
+            "first": runs[0]["at"] if runs else None,
+            "last": runs[-1]["at"] if runs else None,
+        },
+        "events": events,
+    }
+
+
 def live_status():
-    """What the page needs to trust what it shows (D158)."""
-    if DETECTOR is None:
-        return {"lastRunAt": None, "catchingUp": False, "detector": False}
-    return dict(DETECTOR.status(), detector=True)
+    """What the page needs to trust what it shows (D158): the detector's state, and (D166) last night's self-check and refresh,
+    so the top bar says when the system found a fault in itself."""
+    out = (
+        {"lastRunAt": None, "catchingUp": False, "detector": False}
+        if DETECTOR is None
+        else dict(DETECTOR.status(), detector=True)
+    )
+    v = backtest_refresh.self_check_last()
+    out["selfCheck"] = (
+        {
+            "ok": bool(v.get("ok")),
+            "at": v.get("endedAt"),
+            "problems": v.get("problems") or [],
+        }
+        if v
+        else None
+    )
+    if REFRESHER is not None:
+        st = REFRESHER.status()
+        out["refresh"] = {
+            "failed": bool(st.get("failed") or st.get("lastError")),
+            "at": st.get("lastEndedAt"),
+            "error": (st.get("lastError") or "")[-200:] or None,
+        }
+    return out
 
 
 def check_finding(fid):
@@ -456,13 +603,10 @@ def check_finding(fid):
     )
     if not (entry and stop and target) or side not in (1, -1):
         return {"checked": False, "why": "no position"}
-    # the research's setups end a trade 36 hours after its order at the close then (engine/session-edge2.js CAP): so does this
-    start, now, cap = int(f["orderAt"]), int(time.time() * 1000), 36 * 3600 * 1000
-    end = min(now, start + cap)
-    got = candles().get(
-        f["coin"], "1m", start, end, with_forming=False, allow_fetch=True
-    )
-    rows = [c for c in (got.get("candles") or []) if c[0] >= start]
+    # D161, D165: no time exit: every stored minute from the order to now, read in pieces (the check stopped at 36 hours and
+    # called a trade that reached its target at 45 hours "not ended")
+    start, now = int(f["orderAt"]), int(time.time() * 1000)
+    rows = [c for c in minutes_of(f["coin"], start, now) if c[0] >= start]
     if not rows:
         return {"checked": False, "why": "no 1m candles"}
     got = lab_store.outcome_from_minutes(f, rows, now) or {}
@@ -492,8 +636,266 @@ def check_finding(fid):
 def setup_family(setup):
     """The family of a setup's name: the words before the first comma, without "(forming)" (as the pages group them)."""
     s = str(setup or "")
-    s = s[: -len(" (forming)")] if s.endswith(" (forming)") else s
+    for tail in (" (forming)", " (near)"):  # D162
+        s = s[: -len(tail)] if s.endswith(tail) else s
     return s.split(", ")[0]
+
+
+SETUPS_FILE = (
+    os.environ.get("NEXUS_AUTOPSY_SETUPS")
+    or os.path.join(COCKPIT_DIR, "research", "autopsy", "04_setups", "setups.json")
+)  # the detector reads the same (tools/detect-live.js); the tests point it at an empty place
+_active = {"key": None, "keys": frozenset()}
+
+
+def active_setup_keys():
+    """D164: the keys of the setups the detector runs now (setups.json), read again when the file changes."""
+    try:
+        st = os.stat(SETUPS_FILE)
+        key = (st.st_mtime_ns, st.st_size)
+    except OSError:
+        return frozenset()
+    if _active["key"] != key:
+        data = read_json_file(SETUPS_FILE, {}) or {}
+        _active["keys"] = frozenset(
+            str(s.get("key") or "").lower() for s in data.get("setups") or []
+        )
+        _active["key"] = key
+    return _active["keys"]
+
+
+MAKE_VERSION = os.environ.get("NEXUS_MAKE_VERSION") or os.path.join(
+    COCKPIT_DIR, "research", "autopsy", "05_improve", "make_version.py"
+)  # the tests point both at stand-ins (tests/test_cycle.py)
+IMPORT_FOUND = os.environ.get("NEXUS_IMPORT_FOUND") or os.path.join(
+    COCKPIT_DIR, "research", "autopsy", "04_setups", "import_found.js"
+)
+_version_lock = threading.Lock()
+
+
+def improve_log(line):
+    """D168: one line of the Improve page's history (the jobs write theirs through backtest_refresh.Refresher.record)."""
+    try:
+        with open(
+            os.path.join(JOURNAL_DIR, "improve-history.jsonl"), "a", encoding="utf-8"
+        ) as f:
+            f.write(json.dumps(line) + chr(10))
+    except OSError:
+        pass
+
+
+def use_proposal(body):
+    """D169: Use it on a proposal of Improve from the losses: make_version.py apply-proposal reads the judge and the forward
+    rule again, writes the new version or the new setup, then the Backtest list takes its trades. Its line in the history."""
+    key, index = str((body or {}).get("key") or ""), (body or {}).get("index")
+    if not key or not isinstance(index, int):
+        raise HttpError(
+            400, "bad_request", "Send the setup's key and the proposal's number."
+        )
+    path = os.path.join(backtest_refresh.LOCAL, "losses-last.json")
+    if not os.path.exists(path):
+        raise HttpError(409, "no_losses", "Run Improve from the losses first.")
+    if not _version_lock.acquire(blocking=False):
+        raise HttpError(
+            409, "busy", "Another change is being made. Try again in a minute."
+        )
+    t0 = int(time.time() * 1000)
+    try:
+        r = subprocess.run(
+            [sys.executable, MAKE_VERSION, "apply-proposal", key, path, str(index)],
+            env={**os.environ, "NEXUS_URL": f"http://127.0.0.1:{PORT}"},
+            capture_output=True,
+            text=True,
+            timeout=3600,
+        )
+
+        def last_json(text):
+            for line in reversed((text or "").strip().splitlines()):
+                try:
+                    v = json.loads(line)
+                    return v if isinstance(v, dict) else {}
+                except ValueError:
+                    continue
+            return {}
+
+        got = last_json(r.stdout)
+        if r.returncode != 0 or "error" in got:
+            err = (
+                got.get("error")
+                or last_json(r.stderr).get("error")
+                or "It could not be used: " + (r.stderr or "no answer")[-200:]
+            )
+            improve_log(
+                {
+                    "job": "proposal-use",
+                    "startedAt": t0,
+                    "endedAt": int(time.time() * 1000),
+                    "ok": False,
+                    "key": key,
+                    "error": err[:300],
+                }
+            )
+            raise HttpError(400, "bad_request", err)
+        imp = subprocess.run(
+            ["node", IMPORT_FOUND, f"http://127.0.0.1:{PORT}", "--keep-edge"],
+            capture_output=True,
+            text=True,
+            timeout=600,
+        )
+        if imp.returncode != 0:
+            raise HttpError(
+                500,
+                "import_failed",
+                f"{got.get('key')} is made and runs, but the Backtest list could not take its trades: "
+                + (imp.stderr or imp.stdout or "no answer")[-200:],
+            )
+        improve_log(
+            {
+                "job": "proposal-use",
+                "startedAt": t0,
+                "endedAt": int(time.time() * 1000),
+                "ok": True,
+                "key": key,
+                "result": {
+                    k: got.get(k)
+                    for k in ("key", "from", "kind", "change", "n", "win", "trades")
+                },
+            }
+        )
+        return got
+    finally:
+        _version_lock.release()
+
+
+def setup_version(body, what):
+    """A change tested or used, and its line in the history, whatever happened (D168)."""
+    t0 = int(time.time() * 1000)
+    line = {
+        "job": "change-" + what,
+        "startedAt": t0,
+        "key": (body or {}).get("key"),
+        "change": (body or {}).get("change"),
+    }
+    try:
+        got = _setup_version(body, what)
+    except HttpError as e:
+        improve_log(
+            dict(
+                line,
+                endedAt=int(time.time() * 1000),
+                ok=False,
+                error=str(e.message)[:300],
+            )
+        )
+        raise
+    if what == "test":
+        res = {
+            "usable": any(c.get("usable") for c in got.get("changes") or []),
+            "changes": [
+                {k: c.get(k) for k in ("change", "n", "win", "usable", "better")}
+                | {
+                    "forward": {
+                        k: (len(v) if isinstance(v, list) else v)
+                        for k, v in (c.get("forward") or {}).items()
+                    }
+                }
+                for c in got.get("changes") or []
+            ],
+            "say": got.get("say"),
+        }
+    else:
+        res = {k: got.get(k) for k in ("key", "from", "n", "win", "trades")}
+    improve_log(dict(line, endedAt=int(time.time() * 1000), ok=True, result=res))
+    return got
+
+
+def _setup_version(body, what):
+    """D165, the trader: "reviewing a forward test that lost, I can adjust it in a way that creates a fresh backtesting, and if
+    it scores great, it becomes a fresh start for that setup": test one change of a setup on the four years, or apply a change
+    that passed (a new version, its own Backtest trades, the old version's forward trades archived). No Claude."""
+    key, change = (
+        str((body or {}).get("key") or ""),
+        str((body or {}).get("change") or ""),
+    )
+    if not key or not change:
+        raise HttpError(400, "bad_request", "Send the setup's key and the change.")
+    if not _version_lock.acquire(blocking=False):
+        raise HttpError(409, "busy", "Another test is running. Try again in a minute.")
+    try:
+        r = subprocess.run(
+            [sys.executable, MAKE_VERSION, what, key, change],
+            env={
+                **os.environ,
+                "NEXUS_URL": f"http://127.0.0.1:{PORT}",
+            },  # D168: its forward trades from this server
+            capture_output=True,
+            text=True,
+            timeout=3600,
+        )
+
+        # D166: the script says a refusal as JSON on its error stream (SystemExit): the reason is read from there too, so the
+        # page shows the words, never the raw JSON
+        def last_json(text):
+            for line in reversed((text or "").strip().splitlines()):
+                try:
+                    v = json.loads(line)
+                    return v if isinstance(v, dict) else {}
+                except ValueError:
+                    continue
+            return {}
+
+        got = last_json(r.stdout)
+        if r.returncode != 0 or "error" in got:
+            err = got.get("error") or last_json(r.stderr).get("error")
+            raise HttpError(
+                400,
+                "bad_request",
+                err or "The test could not run: " + (r.stderr or "no answer")[-200:],
+            )
+        if what == "apply":
+            imp = subprocess.run(
+                ["node", IMPORT_FOUND, f"http://127.0.0.1:{PORT}", "--keep-edge"],
+                capture_output=True,
+                text=True,
+                timeout=600,
+            )
+            # D166: a version whose trades did not reach the Backtest list is said, never left stale without a word
+            if imp.returncode != 0:
+                raise HttpError(
+                    500,
+                    "import_failed",
+                    f"Version {got.get('key')} is made and runs, but the Backtest list could not take its trades: "
+                    + (imp.stderr or imp.stdout or "no answer")[-200:],
+                )
+        return got
+    finally:
+        _version_lock.release()
+
+
+def finding_key(f):
+    """The setup key a detector row was raised by (live|COIN|autopsy|KEY|...), or None for a forming, near or older row."""
+    parts = str(f.get("id") or "").split("|")
+    return parts[3].lower() if len(parts) > 4 and parts[2] == "autopsy" else None
+
+
+def archived(f):
+    """D164, the trader: "once we correct a setup, the forward and backtesting have to be fresh": a forward trade of a setup
+    the detector no longer runs (it left, or a new version replaced it) is archived: out of Forward, Live and Statistics, kept
+    in the file, its review kept in Reviews."""
+    if f.get("source") != "live":
+        return False
+    if str(f.get("id") or "").split("|")[2:3] in (["london"], ["london-forming"]):
+        return (
+            os.environ.get("NEXUS_LONDON_SETUP") != "1"
+        )  # D165: the London setup left the detector
+    k = finding_key(f)
+    keys = active_setup_keys()
+    return bool(k) and bool(keys) and k not in keys
+
+
+def visible_findings():
+    """The findings the pages read: the archived forward trades left out."""
+    return [f for f in lab_call(lab_store.findings) if not archived(f)]
 
 
 def drop_retired(items):
@@ -532,7 +934,7 @@ def _stem(name):
 def setup_records():
     found, mine = {}, {}
     for f in lab_store.findings(LAB_DIR):
-        name = (f.get("setup") or "").replace(" (forming)", "")
+        name = (f.get("setup") or "").replace(" (forming)", "").replace(" (near)", "")
         if not name:
             continue
         r = (f.get("result") or {}).get("R")
@@ -969,14 +1371,22 @@ def report_trades():
 
 
 def _report_findings():
+    # D168, the trader: "statistics show so much more forward tests than the actual forward tests ... things are not connected":
+    # the trades Forward, Backtest and the families' records read (visible_findings: a forward trade of a setup the detector no
+    # longer runs is archived, D164), never every row ever recorded
     out = []
     seen = set()
-    for f in lab_store.findings(LAB_DIR):
+    for f in visible_findings():
         part = {"live": "forward", "autopsy": "backtest"}.get(f.get("source"))
         if not part:
             continue
         r = f.get("result") or {}
-        fam = (f.get("setup") or "").replace(" (forming)", "").split(", ")[0]
+        fam = (
+            (f.get("setup") or "")
+            .replace(" (forming)", "")
+            .replace(" (near)", "")
+            .split(", ")[0]
+        )
         key = (
             part,
             fam,
@@ -1092,7 +1502,7 @@ def stop_claude(body):
     return {"stopped": p is not None}
 
 
-def ask_claude(prompt, look_in=None):
+def ask_claude(prompt, look_in=None, effort=None):
     """One answer from the local Claude (Claude Code's print mode). Returns the text, or raises HttpError. look_in: a folder
     with the picture of the chart the prompt names; Claude may read files there (and nothing else). The trader can stop it
     (D107): then HttpError 409 "stopped"."""
@@ -1115,7 +1525,8 @@ def ask_claude(prompt, look_in=None):
                 "--model",
                 CLAUDE_MODEL,
                 "--effort",
-                CLAUDE_EFFORT,
+                effort
+                or CLAUDE_EFFORT,  # D162: the trader's side of the reviewer's talk at low effort (its words, not its judgement)
                 "--output-format",
                 "text",
             ]
@@ -1162,10 +1573,12 @@ def ask_claude(prompt, look_in=None):
             raise HttpError(409, "stopped", STOPPED)
     text = (out or "").strip()
     if p.returncode != 0 or not text:
+        # D162: the CLI says a usage limit or a login problem on its standard output, so that is said when the error stream is empty
+        why = (err or "").strip() or text
         raise HttpError(
             502,
             "claude_unavailable",
-            f"Claude did not answer: {(err or '').strip()[:160]}",
+            f"Claude did not answer (exit {p.returncode}): {why[:160]}",
         )
     # D105: no dash and no semicolon in anything the application shows, whichever prompt asked
     return lab_claude.plain_text(text)
@@ -1381,8 +1794,33 @@ def background_work(retry=60.0, started=None):
             log=log.warning,
             settle=settle_live,
             fresh=history_fresh,
+            progress=history_progress,
         )
         DETECTOR.start()
+    # D164: the backtest refreshed once a day at 04:40 Berlin (tools/refresh-backtest.py), when the history exists
+    if (
+        candles().local is not None
+        and os.environ.get("NEXUS_BACKTEST_REFRESH", "1") != "0"
+    ):
+        global REFRESHER
+        REFRESHER = backtest_refresh.Refresher(
+            COCKPIT_DIR, PORT, fresh=history_fresh, log=log.warning
+        )
+        # D168, the trader: "I don't want stuff to be automatic anymore": the refresh runs at the trader's button (the Improve
+        # page); its daily clock only with NEXUS_REFRESH_DAILY=1
+        REFRESHER.history_path = os.path.join(JOURNAL_DIR, "improve-history.jsonl")
+        if os.environ.get("NEXUS_REFRESH_DAILY") == "1":
+            REFRESHER.start()
+    # D160: every forward loss in review is reviewed by Claude by itself, a few at a time
+    # D165, the trader (2026-10-20): "automatic review with Claude, that should be removed": off; NEXUS_AUTO_REVIEW=1 brings it back
+    if os.environ.get("NEXUS_AUTO_REVIEW") == "1":
+        global REVIEWER
+        REVIEWER = lab_reviewer.Reviewer(
+            pending_reviews,
+            claude_review,
+            workers=int(os.environ.get("NEXUS_REVIEW_WORKERS", "2")),
+            log=log.warning,
+        ).start()
     if started:
         started()
 
@@ -2069,18 +2507,321 @@ def propose_verdict(body):
         }
     )
     pic = picture_of(trade["id"])
+    f = finding_of_trade(trade["id"])
+    system = None
+    if f:  # D160: a system trade's verdict asks its cause and its lesson
+        r = (f.get("result") or {}).get("R")
+        system = {
+            "setup": f.get("setup"),
+            "result": f"{'won' if r > 0 else 'lost'} {r:+.2f}R"
+            if isinstance(r, (int, float))
+            else None,
+        }
     text = lab_claude.verdict_prompt(
-        trade, labels, story_=trade_story(trade), picture=pic, **claude_picture(trade)
+        trade,
+        labels,
+        story_=trade_story(trade),
+        picture=pic,
+        system=system,
+        **claude_picture(trade),
     )
-    return {
-        "trade": lab_call(
-            lab_store.set_proposal,
-            trade["id"],
-            lab_claude.parse_verdict(
-                ask_claude(text, look_in=EYES_DIR if pic else None)
+    got = lab_call(
+        lab_store.set_proposal,
+        trade["id"],
+        lab_claude.parse_verdict(ask_claude(text, look_in=EYES_DIR if pic else None)),
+    )
+    lesson = (got.get("proposal") or {}).get("lesson")
+    if f and lesson:
+        got = check_trade_lesson(got, f) or got
+    return {"trade": got}
+
+
+def pending_reviews():
+    """D160: the forward losses in review Claude has not reviewed yet, the oldest first: not submitted, not deleted."""
+    trades = {t["id"]: t for t in lab_store.load(LAB_DIR) if not t.get("deletedAt")}
+    out, seen = [], set()
+    for f in sorted(lab_store.findings(LAB_DIR), key=lambda x: x.get("orderAt") or 0):
+        t = trades.get(f.get("tradeId"))
+        r = (f.get("result") or {}).get("R")
+        if (
+            f.get("source") != "live"
+            or not t
+            or not isinstance(r, (int, float))
+            or r >= 0
+        ):
+            continue
+        if t.get("submitted") or t.get("reviewedBy"):
+            continue
+        if archived(f):  # D164: a setup that left the detector gets no new reviews
+            continue
+        # D160, the second reader: variants of one family raise the same position (one coin, order, entry and stop); it is
+        # one trade and gets one review, copied to its twins (two reviews of it had said two causes)
+        k = position_key(f)
+        if k in seen:
+            continue
+        seen.add(k)
+        out.append((f.get("orderAt") or 0, t["id"]))
+    return [tid for _, tid in sorted(out)]
+
+
+def position_key(f):
+    return (
+        f.get("coin"),
+        f.get("orderAt"),
+        round(float(f.get("entry") or 0), 10),
+        round(float(f.get("stop") or 0), 10),
+    )
+
+
+TALK_TURNS = 5  # the trader's messages at most; the last is the page's Finish line
+FINISH_LINE = "Finish the talk now. No more questions: for anything still open, take your best assumption, list everything settled, and say you are done."
+
+
+def claude_talk(trade_id, finding):
+    """D162: the talk as the trader has it, both sides by Claude: the trader's side from the facts (lab_claude.trader_turn_prompt),
+    the app's Claude through ask_about_trade, until the app's Claude says it is done, then wrapped up like the page's Finish."""
+    line = trade_surroundings(lab_call(lab_store.get, trade_id), lab_eyes.moments) or []
+    for turn in range(TALK_TURNS):
+        trade = lab_call(lab_store.get, trade_id)
+        dialog = trade.get("dialog") or []
+        last = next((m for m in reversed(dialog) if m.get("from") == "claude"), None)
+        if last and last.get("done"):
+            break
+        said = ask_claude(
+            lab_claude.trader_turn_prompt(trade, finding, dialog, line), effort="low"
+        ).strip()
+        words = lab_claude.plain_text(said.strip().strip('"').strip())
+        finish = (
+            turn == TALK_TURNS - 1 or words.upper().startswith("FINISH") or not words
+        )
+        msg = FINISH_LINE if finish else words[:2000]
+        trade = ask_about_trade({"id": trade_id, "message": msg, "finish": finish})
+        if finish:
+            break
+    # wrapped up (the page's Wrap up: the fill starts from a wrapped talk)
+    trade = lab_call(lab_store.get, trade_id)
+    dialog = list(trade.get("dialog") or [])
+    for i in range(len(dialog) - 1, -1, -1):
+        if dialog[i].get("from") == "claude":
+            if not dialog[i].get("wrapped"):
+                dialog[i] = dict(
+                    dialog[i],
+                    wrapped=True,
+                    done=dialog[i].get("done") or "Finished by the reviewer.",
+                )
+                trade = lab_call(lab_store.update, trade_id, {"dialog": dialog})
+            break
+    return trade
+
+
+def claude_fill(trade_id):
+    """D162: the fill as the page fills after the talk (lab-view.js afterTalk): the story, the verdict with the lesson, the grade,
+    its why and the quick answers where none stand, the settled lines and the drafted script into the family's script, filledAt."""
+    tell_story({"id": trade_id})
+    got = propose_verdict({"id": trade_id})["trade"]
+    pr = got.get("proposal") or {}
+    if not pr.get("grade"):
+        raise HttpError(502, "no_verdict", "Claude gave no grade.")
+    ch = {}
+    if not got.get("grade"):
+        ch["grade"] = pr["grade"]
+    if not (got.get("gradeWhy") or "").strip() and pr.get("why"):
+        ch["gradeWhy"] = pr["why"]
+    if not got.get("tags"):
+        tags = []
+        for q in (pr.get("better") or []) + (pr.get("right") or []):
+            if q not in tags:
+                tags.append(q)
+        ch["tags"] = tags[:8]
+    if ch:
+        got = lab_call(lab_store.update, trade_id, ch)
+    name = (got.get("name") or "").strip()
+    if name:
+        ground = lab_store.ground(LAB_DIR)
+        same = lambda a, b: (a or "").strip().lower() == (b or "").strip().lower()  # noqa: E731
+        have = {
+            g.get("text", "").strip().lower()
+            for g in ground
+            if same(g.get("setup"), name)
+        }
+        had_script = bool(have)  # the family had a script before this review
+        settled = (
+            next(
+                (
+                    m.get("settled")
+                    for m in reversed(got.get("dialog") or [])
+                    if m.get("from") == "claude" and m.get("settled")
+                ),
+                None,
+            )
+            or []
+        )
+
+        def add_line(text, kind, must, on):
+            try:  # a full script never fails the review (D162: the store's cap)
+                lab_call(lab_store.ground_add, text, name, trade_id, kind, must, on)
+            except HttpError as e:
+                log.warning("a script line of %s was not kept: %s", name, e)
+
+        for x in settled:
+            text = (x.get("text") or "").strip()
+            if text and text.lower() not in have:
+                kind = (
+                    x.get("kind") if x.get("kind") in ("valid", "invalid") else "step"
+                )
+                add_line(
+                    text,
+                    kind,
+                    x.get("kind") != "nice",
+                    "",
+                )
+                have.add(text.lower())
+        # the drafted script only when the family has none yet (D162: every review drafted its own wording and the family's
+        # script grew by a dozen lines a review); the talk's settled lines above join it whenever they are new
+        draft = None
+        if not had_script:
+            try:
+                draft = draft_script({"id": trade_id})["draft"]
+            except HttpError:
+                draft = None
+        for x in (draft or {}).get("steps") or []:
+            if x["text"].strip().lower() not in have:
+                add_line(
+                    x["text"],
+                    "step",
+                    bool(x.get("must")),
+                    x.get("on") or "",
+                )
+                have.add(x["text"].strip().lower())
+        for kind in ("valid", "invalid"):
+            for text in (draft or {}).get(kind) or []:
+                if text.strip().lower() not in have:
+                    add_line(text, kind, True, "")
+                    have.add(text.strip().lower())
+    return lab_call(lab_store.update, trade_id, {"filledAt": int(time.time() * 1000)})
+
+
+def claude_review(trade_id):
+    """D162: one forward loss reviewed by Claude as the trader reviews: Go (ready, locked), the talk, the fill, the lesson checked
+    on the minutes, submitted and marked as Claude's; the same review copied to the variants that raised the same position."""
+    trade = lab_call(lab_store.get, trade_id)
+    f = finding_of_trade(trade_id)
+    if trade.get("ready") is False:
+        trade = lab_call(lab_store.update, trade_id, {"ready": True})
+    if not trade.get("locked"):
+        lock_trade({"id": trade_id, "locked": True})
+    if not any(m.get("from") == "trader" for m in trade.get("dialog") or []) or not any(
+        m.get("done") for m in trade.get("dialog") or [] if m.get("from") == "claude"
+    ):
+        claude_talk(trade_id, f)
+    got = claude_fill(trade_id)
+    pr = got.get("proposal") or {}
+    if f and pr.get("lesson"):
+        got = check_trade_lesson(got, f) or got
+    out = lab_call(
+        lab_store.update, trade_id, {"reviewedBy": "claude", "submitted": True}
+    )
+    # the same position raised by the family's other variants: the same review, said as such
+    if f:
+        k = position_key(f)
+        for g in lab_store.findings(LAB_DIR):
+            tid = g.get("tradeId")
+            if (
+                not tid
+                or tid == trade_id
+                or g.get("source") != "live"
+                or position_key(g) != k
+            ):
+                continue
+            twin = next((t for t in lab_store.load(LAB_DIR) if t["id"] == tid), None)
+            if not twin or twin.get("deletedAt") or twin.get("submitted"):
+                continue
+            if twin.get("ready") is False:
+                lab_call(lab_store.update, tid, {"ready": True})
+            if not twin.get("locked"):
+                lock_trade({"id": tid, "locked": True})
+            lab_call(lab_store.set_story, tid, out.get("story") or [])
+            lab_call(lab_store.set_proposal, tid, dict(pr, samePositionAs=trade_id))
+            lab_call(
+                lab_store.update,
+                tid,
+                {
+                    "dialog": out.get("dialog") or [],
+                    "grade": out.get("grade"),
+                    "gradeWhy": out.get("gradeWhy") or "",
+                    "tags": out.get("tags") or [],
+                    "filledAt": int(time.time() * 1000),
+                    "reviewedBy": "claude",
+                    "submitted": True,
+                },
+            )
+    return out
+
+
+def reset_claude_reviews():
+    """D162, the trader: "manually delete all the review trades and review again": every review copy Claude made or that went
+    to Reviews by itself is purged, its finding is new again (not kept out), so the next detector run takes the losses back to
+    Reviews and the reviewer reviews them the page's way. The trader's own reviews are not touched."""
+    trades = {t["id"]: t for t in lab_store.load(LAB_DIR)}
+    gone, reset = 0, 0
+    for f in lab_store.findings(LAB_DIR):
+        tid = f.get("tradeId")
+        t = trades.get(tid) if tid else None
+        if not t or not (t.get("reviewedBy") == "claude" or f.get("autoTaken")):
+            continue
+        if (
+            t.get("reviewedBy") != "claude"
+            and (t.get("dialog") or t.get("grade"))
+            and not f.get("autoTaken")
+        ):
+            continue  # the trader worked on it
+        if not t.get("deletedAt"):
+            lab_call(lab_store.delete, tid)
+        lab_call(lab_store.purge, tid)
+        gone += 1
+        lab_store._set_finding(  # noqa: SLF001 - the store's own setter
+            LAB_DIR,
+            f["id"],
+            lambda x: dict(
+                {
+                    k: v
+                    for k, v in x.items()
+                    if k not in ("tradeId", "takenAt", "autoTaken", "keptOut")
+                },
+                status="new",
             ),
         )
-    }
+        reset += 1
+    if REVIEWER is not None:
+        REVIEWER.failed.clear()
+    return {"purged": gone, "reset": reset}
+
+
+def reviewer_status():
+    """D160: what Claude's reviewer is doing: the trades waiting, the ones it reviews now, the ones that failed."""
+    waiting = pending_reviews()
+    if REVIEWER is None:
+        return {"on": False, "waiting": len(waiting)}
+    return dict(REVIEWER.status(), on=True, waiting=len(waiting))
+
+
+def finding_of_trade(trade_id):
+    """D160: the system trade a review was made from (a forward or a backtest trade), or None for the trader's own."""
+    for f in lab_store.findings(LAB_DIR):
+        if f.get("tradeId") == trade_id and f.get("source") in ("live", "autopsy"):
+            return f
+    return None
+
+
+def check_trade_lesson(trade, f):
+    """D160: the lesson's position read on the 1m candles from the system's order, the same rule as the system's own check."""
+    lesson = (trade.get("proposal") or {}).get("lesson")
+    if not lesson or not lab_store.lesson_position(lesson, f):
+        return None
+    frm = int(f.get("orderAt") or 0)
+    rows = minutes_of(f["coin"], frm, int(time.time() * 1000))
+    res = lab_store.check_lesson(lesson, f, rows, int(time.time() * 1000))
+    return lab_call(lab_store.set_lesson_result, trade["id"], res) if res else None
 
 
 def draft_script(body):
@@ -2503,10 +3244,38 @@ class AppHandler(BaseHTTPRequestHandler):
             self._json(200, {"alerts": load_alerts()})
         elif parsed.path == "/api/settings":
             self._json(200, {"settings": load_settings()})
+        elif parsed.path == "/api/live/log":  # D168: Today's log
+            q = urllib.parse.parse_qs(parsed.query)
+            try:
+                self._json(200, day_log((q.get("day") or [None])[0]))
+            except ValueError:
+                raise HttpError(400, "bad_request", "Send the day as YYYY-MM-DD.")
         elif (
             parsed.path == "/api/live/status"
         ):  # D158: when the detector last ran, whether it is catching up
             self._json(200, live_status())
+        elif (
+            parsed.path == "/api/lab/reviewer"
+        ):  # D160: Claude's reviews of the forward losses
+            self._json(200, reviewer_status())
+        elif (
+            parsed.path == "/api/backtest/refresh"
+        ):  # D164: the nightly refresh's last run
+            self._json(
+                200,
+                dict(REFRESHER.status(), on=True)
+                if REFRESHER is not None
+                else {"on": False, "running": False},
+            )
+        elif (
+            parsed.path == "/api/improve"
+        ):  # D168: the Improve page: the job running, the last results, the history
+            self._json(
+                200,
+                dict(REFRESHER.improve_status(), on=True)
+                if REFRESHER is not None
+                else {"on": False, "running": None, "history": []},
+            )
         elif (
             parsed.path == "/api/backtest/setups"
         ):  # D151: the setups the detector runs, for the Backtest's diagrams
@@ -2546,9 +3315,7 @@ class AppHandler(BaseHTTPRequestHandler):
                 {
                     "families": memo(
                         "families",
-                        lambda: edge_stats.families(
-                            lab_call(lab_store.findings), setups
-                        ),
+                        lambda: edge_stats.families(visible_findings(), setups),
                     )
                 },
             )
@@ -2631,7 +3398,16 @@ class AppHandler(BaseHTTPRequestHandler):
             live = (urllib.parse.parse_qs(parsed.query).get("live") or [""])[0] == "1"
             if live and DETECTOR is not None and time.time() - _settled["at"] > 20:
                 settle_live()  # D158: what the page reads is ended where the stored minutes ended it
-            items = lab_call(lab_store.findings)
+            q = urllib.parse.parse_qs(parsed.query)
+            if (
+                (q.get("archived") or [""])[0] == "1"
+            ):  # D164: the archived forward trades too, each marked (the Reviews page)
+                items = [
+                    dict(f, archived=True) if archived(f) else f
+                    for f in lab_call(lab_store.findings)
+                ]
+            else:
+                items = visible_findings()
             if live:
                 # D143: the detector's findings only (the page polls them every 30 seconds)
                 items = [f for f in items if f.get("source") == "live"]
@@ -2657,6 +3433,8 @@ class AppHandler(BaseHTTPRequestHandler):
                     "tradeId",
                     "autoTaken",
                     "keptOut",
+                    "formingSince",  # D160: when its forming row first showed
+                    "archived",  # D164
                 )
                 items = [{k: f.get(k) for k in keep} for f in items]
             self._json(200, {"findings": items, "status": live_status()})
@@ -2692,6 +3470,7 @@ class AppHandler(BaseHTTPRequestHandler):
                 "/forward",
                 "/reviews",
                 "/stats",
+                "/improve",
                 "/journal/stats",
                 "/chart",
                 "/backtest",
@@ -2718,6 +3497,9 @@ class AppHandler(BaseHTTPRequestHandler):
             or parsed.path.startswith("/forward/")
             or parsed.path == "/live"
             or parsed.path.startswith("/live/")  # D154: a live trade's page
+            or parsed.path.startswith(
+                "/chart/"
+            )  # D159: the Chart at a coin, a timeframe and a replay moment
         ):
             # the desk's pages (D91, D93, D146, D148: the names of before too, which the app writes as the new ones): the app
             self.serve_static("/index.html")
@@ -2814,6 +3596,61 @@ class AppHandler(BaseHTTPRequestHandler):
             body = self.read_json_body() or {}
             finding, trade = lab_call(lab_store.take_finding, body.get("id"))
             self._json(200, {"finding": finding, "trade": trade})
+        elif parsed.path in (
+            "/api/setups/test",
+            "/api/setups/apply",
+        ):  # D165: a change tested, a version applied
+            self._json(
+                200, setup_version(self.read_json_body(), parsed.path.rsplit("/", 1)[1])
+            )
+        elif (
+            parsed.path == "/api/lab/reviewer/reset"
+        ):  # D162: the reviews deleted and done again
+            self._json(200, reset_claude_reviews())
+        elif (
+            parsed.path == "/api/backtest/refresh"
+        ):  # D164: a refresh now, at the trader's word
+            body = self.read_json_body() or {}
+            if REFRESHER is None:
+                raise HttpError(
+                    409,
+                    "no_refresh",
+                    "This server does not keep the data: the refresh runs on the one that does.",
+                )
+            self._json(200, {"started": REFRESHER.start_now(dry=bool(body.get("dry")))})
+        elif (
+            parsed.path == "/api/improve/proposal"
+        ):  # D169: Use it on a proposal of Improve from the losses
+            self._json(200, use_proposal(self.read_json_body()))
+        elif (
+            parsed.path == "/api/improve/run"
+        ):  # D168: one of the trader's three buttons
+            job = str((self.read_json_body() or {}).get("job") or "")
+            if REFRESHER is None:
+                raise HttpError(
+                    409,
+                    "no_refresh",
+                    "This server does not keep the data: the jobs run on the one that does.",
+                )
+            if job not in backtest_refresh.JOBS:
+                raise HttpError(
+                    400, "bad_request", "Say which job: backtest, use or check."
+                )
+            if job == "use" and not (
+                (backtest_refresh.candidate_last() or {}).get("usable")
+            ):
+                raise HttpError(
+                    409,
+                    "not_usable",
+                    "There is no candidate to use: run the backtest first, or read why it is not usable.",
+                )
+            if not REFRESHER.start_job(job):
+                raise HttpError(
+                    409,
+                    "busy",
+                    f"{backtest_refresh.JOBS[REFRESHER.job]['name'] if REFRESHER.job else 'A job'} is running. Wait until it ends.",
+                )
+            self._json(200, {"started": job})
         elif (
             parsed.path == "/api/lab/findings/untake"
         ):  # D158: out of review, the system's trade stays
@@ -3659,6 +4496,7 @@ def main(argv=None):
         help="serve the minified bundle in dist/ (npm run build)",
     )
     args = parser.parse_args(argv)
+    globals()["PORT"] = args.port
     if not 1 <= args.port <= 65535:
         parser.error("port must be between 1 and 65535")
     if args.prod:

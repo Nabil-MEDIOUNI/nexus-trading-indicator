@@ -1,6 +1,8 @@
 // Live detection (D143, 10.9, tools/detect-live.js): on the trader's SOL 4 Oct fixture, the London setup is forming once the Asia
 // high is touched and the change of character has not closed, an entry once it has, and closed with its result at the end;
 // nothing read after `now`. Run: node --test cockpit/tests/detect-live.test.js
+// the London setup left the detector in D165; its code stays behind the switch, tested here
+process.env.NEXUS_LONDON_SETUP = "1";
 const test = require("node:test");
 const assert = require("node:assert");
 const fs = require("fs");

@@ -32,6 +32,9 @@ ONE = {
 class Found(base.ServerCase):
     def setUp(self):
         super().setUp()
+        os.environ["NEXUS_AUTO_TAKE"] = (
+            "1"  # D165: the optional auto take, off by default
+        )
         os.makedirs(server.LAB_DIR, exist_ok=True)
         for f in os.listdir(server.LAB_DIR):
             if f.endswith((".json", ".jsonl")):
@@ -42,6 +45,90 @@ class Found(base.ServerCase):
 
     def listed(self):
         return self.api.call("GET", "/api/lab/findings")[1]["findings"]
+
+    def test_a_forward_trade_of_a_setup_the_detector_no_longer_runs_is_archived(self):
+        # D164, the trader: "once we correct a setup ... the forward and backtesting have to be fresh ... get rid of them from
+        # the forward tests as well": out of the lists and the records, kept when asked, no new review
+        import json
+
+        with open(os.environ["NEXUS_AUTOPSY_SETUPS"], "w", encoding="utf-8") as f:
+            json.dump(
+                {"setups": [{"key": "L1", "name": "London Asia Sweep, 5m CHoCH 0.5"}]},
+                f,
+            )
+        try:
+            kept = dict(
+                ONE,
+                id="live|SOL|autopsy|L1|1|-1",
+                live={"state": "closed", "since": AT},
+                result={"exit": "stop", "R": -1.0, "at": AT + 3600000},
+            )
+            gone = dict(
+                ONE,
+                id="live|SOL|autopsy|L9|2|-1",
+                setup="Old setup, 5m entry",
+                live={"state": "closed", "since": AT},
+                result={"exit": "stop", "R": -1.0, "at": AT + 3600000},
+            )
+            self.post(
+                "/api/lab/findings/import", {"findings": [kept, gone], "source": "live"}
+            )
+            ids = [f["id"] for f in self.listed()]
+            self.assertIn(kept["id"], ids)
+            self.assertNotIn(gone["id"], ids)
+            everything = self.api.call("GET", "/api/lab/findings?archived=1")[1][
+                "findings"
+            ]
+            by = {f["id"]: f for f in everything}
+            self.assertTrue(by[gone["id"]].get("archived"))
+            self.assertFalse(by[kept["id"]].get("archived"))
+            fams = self.api.call("GET", "/api/edge/families")[1]["families"]
+            self.assertEqual(
+                [f["family"] for f in fams if f["forward"]["n"]], ["London Asia Sweep"]
+            )
+            self.assertEqual(
+                len(server.pending_reviews()), 1
+            )  # the archived loss gets no review
+        finally:
+            os.remove(os.environ["NEXUS_AUTOPSY_SETUPS"])
+
+    def test_by_default_no_loss_goes_to_review_by_itself(self):
+        # D165, the trader: "losing trades going directly to review, that should be removed, I will choose what I review"
+        os.environ.pop("NEXUS_AUTO_TAKE", None)
+        lost = dict(
+            ONE,
+            id="live|SOL|autopsy|L1|1|-1",
+            live={"state": "closed", "since": AT},
+            result={"exit": "stop", "R": -1.0, "at": AT + 3600000},
+        )
+        status, got = self.post(
+            "/api/lab/findings/import", {"findings": [lost], "source": "live"}
+        )
+        self.assertEqual((status, got["toReview"]), (200, 0))
+        self.assertEqual(self.api.call("GET", "/api/lab/trades")[1]["trades"], [])
+        self.assertEqual(self.listed()[0]["status"], "new")
+
+    def test_a_read_that_fails_is_never_cached(self):
+        # D162, 2026-10-19: a read that hit the file as it was replaced cached an empty list until the next write; every list
+        # on the page stood empty for minutes
+        import time
+
+        import lab_store as LS
+
+        self.post("/api/lab/findings/import", {"findings": [ONE]})
+        self.assertEqual(len(LS.findings(server.LAB_DIR)), 1)
+        path = LS._findings_path(server.LAB_DIR)  # noqa: SLF001
+        good = open(path, encoding="utf-8").read()
+        time.sleep(0.02)
+        with open(path, "w", encoding="utf-8") as f:
+            f.write(good[: len(good) // 2])  # half written, as a reader may see it
+        self.assertEqual(LS.findings(server.LAB_DIR), [])
+        time.sleep(0.02)
+        with open(path, "w", encoding="utf-8") as f:
+            f.write(good)
+        self.assertEqual(
+            len(LS.findings(server.LAB_DIR)), 1
+        )  # read again, not the cached empty list
 
     def test_a_finding_is_listed_apart_without_its_outcome_and_never_among_the_trades(
         self,
@@ -66,7 +153,7 @@ class Found(base.ServerCase):
         t = got["trade"]
         self.assertEqual(
             (t["source"], t["name"], t["coin"], t["entryTime"], t["entry"], t["ready"]),
-            ("mine", ONE["setup"], "SOL", AT, ONE["entry"], False),
+            ("mine", ONE["setup"].split(", ")[0], "SOL", AT, ONE["entry"], False),
         )
         self.assertEqual(got["finding"]["status"], "taken")
         self.assertEqual(got["finding"]["tradeId"], t["id"])
@@ -364,7 +451,9 @@ class Found(base.ServerCase):
             "/api/lab/findings/import", {"findings": [forming, other], "source": "live"}
         )
         by = {f["id"]: f for f in self.listed()}
-        self.assertEqual(by[forming["id"]]["plan"]["stop"], 121.3)  # the plan is kept
+        self.assertEqual(
+            by[forming["id"]]["plan"], {"level": 121.27}
+        )  # the level is kept, never a position (D167)
         # the next run: the first became a trade, the second's window ended
         traded = dict(
             ONE,
@@ -392,6 +481,9 @@ class Found(base.ServerCase):
 
     def test_live_findings_forming_without_a_position_and_the_live_filter(self):
         # D143, 10.9: the detector's findings under the source live; a forming one has a side and a time, no position yet
+        # (London's rows, archived since D165 unless the London setup is switched on)
+        os.environ["NEXUS_LONDON_SETUP"] = "1"
+        self.addCleanup(os.environ.pop, "NEXUS_LONDON_SETUP", None)
         forming = dict(
             ONE,
             id="live|SOL|london-forming|1|-1",
@@ -514,7 +606,9 @@ class Found(base.ServerCase):
             clock=lambda: t[0],
         )
         self.assertTrue(d.status()["catchingUp"])  # nothing run yet: nothing to trust
-        d.once()
+        self.assertTrue(
+            d.catch_up()
+        )  # the first run is the catch up (a plain run never clears a gap)
         first = d.last_ok
         self.assertFalse(d.status()["catchingUp"])
         # eight hours asleep: the wall clock jumps, the next tick catches up from the last run
@@ -575,6 +669,115 @@ class Found(base.ServerCase):
         self.assertEqual(got["toReview"], 0)
         f = next(x for x in self.listed() if x["id"] == lost["id"])
         self.assertEqual((f["status"], f["result"]["R"]), ("new", -1.0))
+
+    def test_a_setup_the_detector_says_ended_without_a_trade_is_imported_with_its_reason(
+        self,
+    ):
+        # D169: from 22:46 on 2026-10-20 every check failed ("entry must be a number"): the import knew no expired state
+        ended = dict(
+            ONE,
+            id="live|SOL|autopsy-forming|5|1|After London: London high or low break",
+            setup="After London: London high or low break (forming)",
+            entry=None,
+            stop=None,
+            target=None,
+            live={
+                "state": "expired",
+                "since": AT,
+                "expiredAt": AT + 900000,
+                "why": "The 15m turn up closed at 13:15 Berlin, but the conditions of its 2 variants did not hold: no trade",
+            },
+        )
+        status, got = self.post(
+            "/api/lab/findings/import", {"findings": [ended], "source": "live"}
+        )
+        self.assertEqual(status, 200, got)
+        f = next(x for x in self.listed() if x["id"] == ended["id"])
+        self.assertEqual(f["live"]["state"], "expired")
+        self.assertEqual(f["live"]["expiredAt"], AT + 900000)
+        self.assertTrue(f["live"]["why"].startswith("The 15m turn up closed"))
+
+    def test_a_day_or_a_week_closed_is_looked_back_over_until_every_coins_minutes_are_complete(
+        self,
+    ):
+        # D169, the trader: "imagine if I opened the laptop by the end of the day ... closed for a whole week ... how do I make
+        # the system recheck the full day trades": the keeper fills a week of minutes far slower than the two minutes the
+        # detector waited, and the later checks look back two days only; the gap stays open until the minutes are complete
+        import live_detect
+
+        for days in (1, 7):
+            calls, t = [], [3_000_000.0]
+            ready = {"at": None}
+            d = live_detect.Detector(
+                server.COCKPIT_DIR,
+                server.LAB_DIR,
+                run=lambda since=None: (
+                    calls.append(since) or {"findings": [], "errors": []}
+                ),
+                tick=0.01,
+                clock=lambda: t[0],
+                fresh=lambda: ready["at"] is not None and t[0] >= ready["at"],
+                progress=lambda: int((t[0] - 600) * 1000),
+            )
+            d.once()  # the last run before the laptop closed
+            before = d.last_ok
+            t[0] += days * 86400  # closed
+            d.woke_at = int(t[0] * 1000)
+            ready["at"] = (
+                t[0] + 3 * 600
+            )  # the keeper needs half an hour for the missed minutes
+            d._halt.set()  # no real waiting in the test: the first two minutes pass at once
+            self.assertFalse(
+                d.catch_up()
+            )  # minutes incomplete: a look back, the gap stays open
+            self.assertTrue(d.status()["catchingUp"])
+            self.assertEqual(d.status()["gapFrom"], before)
+            self.assertIsNotNone(d.status()["coveredUntil"])
+            t[0] += 600
+            self.assertFalse(
+                d.catch_up()
+            )  # still incomplete: the next look back reaches the gap's start again
+            t[0] += 1200  # the minutes are all in
+            self.assertTrue(d.catch_up())
+            self.assertFalse(d.status()["catchingUp"])
+            looks = [c for c in calls if c is not None]
+            self.assertEqual(
+                looks, [before, before, before], days
+            )  # every look back over the whole gap, never only two days
+            self.assertIsNone(d.status()["gapFrom"])
+
+    def test_a_restart_that_missed_nothing_is_not_catching_up_and_a_real_gap_is(self):
+        # the trader, 2026-10-19: "the catching up is stuck forever unless I refresh": every server restart counted as a gap
+        # (the last run was kept in memory only), so Live blocked one to three minutes even when no run was missed
+        import live_detect
+
+        t = [2_000_000.0]
+        mk = lambda: live_detect.Detector(  # noqa: E731
+            server.COCKPIT_DIR,
+            server.LAB_DIR,
+            run=lambda since=None: {"findings": [], "errors": []},
+            tick=0.01,
+            clock=lambda: t[0],
+        )
+        a = mk()
+        a.once()  # a run, kept on disk
+        t[0] += 120  # restarted two minutes later
+        b = mk()
+        self.assertFalse(b.status()["catchingUp"])
+        self.assertFalse(b.needs_catch_up())
+        t[0] += 8 * 3600  # off for eight hours
+        c = mk()
+        self.assertTrue(c.needs_catch_up())
+        # a failure is said, not hidden
+        bad = live_detect.Detector(
+            server.COCKPIT_DIR,
+            server.LAB_DIR,
+            run=lambda since=None: (_ for _ in ()).throw(RuntimeError("node broke")),
+            tick=0.01,
+            clock=lambda: t[0],
+        )
+        self.assertFalse(bad.catch_up())
+        self.assertIn("node broke", bad.status()["lastError"])
 
     def test_a_bad_finding_is_refused(self):
         for bad in (

@@ -11,7 +11,9 @@ import math
 
 def family_of(name, by_name):
     """The family of a setup's name: setups.json's own family, else the part before the first comma."""
-    name = str(name or "").replace(" (forming)", "")
+    name = (
+        str(name or "").replace(" (forming)", "").replace(" (near)", "")
+    )  # D162: a near row is its family too
     fam = by_name.get(name)
     return fam or name.split(", ")[0]
 

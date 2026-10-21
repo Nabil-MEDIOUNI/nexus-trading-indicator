@@ -177,7 +177,10 @@ const Activity = (function () {
       if (btn) { btn.disabled = wasDisabled; btn.classList.remove("busy"); btn.removeAttribute("aria-busy"); }
     }
   }
-  return { run, get count() { return jobs.size; } };
+  // D169: a job the server runs (a backtest, a catch up) under its own key, set from what the server says, so a refresh
+  // shows it again at once; a falsy label takes it away
+  function set(key, label) { if (label) jobs.set(key, label); else jobs.delete(key); paint(); }
+  return { run, set, get count() { return jobs.size; }, has: (key) => jobs.has(key) };
 })();
 
 async function copyText(text, label) {

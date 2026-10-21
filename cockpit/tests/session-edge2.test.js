@@ -62,7 +62,7 @@ test("the outside windows sit between the killzones, on the New York clock", () 
   assert.strictEqual(d.Out3.end - d.Out3.start, 4 * 3600000); // 16:00 to 20:00
 });
 
-test("the trades keep their rules: past the extreme, at least 1.5R to a level, filled in the window, ended within 36 hours", () => {
+test("the trades keep their rules: past the extreme, at least 1.5R to a level, filled in the window, never closed by time", () => {
   let n = 0;
   for (const f of FIX) {
     const ctx = E.prepare(setOf(f), minutesOf(f));
@@ -79,7 +79,7 @@ test("the trades keep their rules: past the extreme, at least 1.5R to a level, f
         assert.ok(risk > 0 && side * (target - entry) > 0, key);
         if (key.endsWith("|level")) assert.ok(side * (target - entry) >= 1.5 * risk - 1e-9, `${key} pays 1.5R`);
         assert.ok(filledAt >= kz.start + 30 * MIN && filledAt <= kz.end - 10 * MIN, `${key} filled in the window`);
-        if (exitAt != null) assert.ok(exitAt - filledAt <= 36 * 3600000, `${key} ended within 36 hours`);
+        assert.notStrictEqual(exit, "time", `${key} is never closed by time (D160)`);
         if (exit === "stop") assert.strictEqual(R, -1);
         assert.strictEqual(fillMin, Math.round((filledAt - kz.start) / MIN));
         if (exitMin != null) assert.strictEqual(exitMin, Math.round((exitAt - kz.start) / MIN));

@@ -33,8 +33,11 @@ async function startServer(env) {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), "nexus-e2e-"));
   const proc = spawn(process.env.PYTHON || "python", [path.join(COCKPIT, "server", "server.py"), String(port)], {
     // No candle warmer: a test server never reaches the real Kraken and never holds a database file open in its temp folder.
-    cwd: COCKPIT, env: { ...process.env, NEXUS_JOURNAL_DIR: dir, NEXUS_DEV_RELOAD: "0", NEXUS_WARM: "0", NEXUS_HISTORY: "0", ...env }, stdio: "ignore", windowsHide: true,
+    cwd: COCKPIT, env: { ...process.env, NEXUS_JOURNAL_DIR: dir, NEXUS_DEV_RELOAD: "0", NEXUS_WARM: "0", NEXUS_HISTORY: "0", NEXUS_AUTOPSY_SETUPS: path.join(dir, "setups.json"), ...env }, stdio: "ignore", windowsHide: true,
   });
+  // D167: written down, so the next run stops it if this run is stopped before its clean up (global-setup.js)
+  try { fs.mkdirSync(path.join(__dirname, ".tmp"), { recursive: true }); fs.appendFileSync(path.join(__dirname, ".tmp", "servers.txt"), `${proc.pid} ${port}
+`); } catch (e) { /* the list is a help, never a failure */ }
   const url = `http://127.0.0.1:${port}`;
   for (let i = 0; i < 150; i++) {
     try { if ((await fetch(url + "/api/journal")).ok) break; } catch (e) { /* not up yet */ }

@@ -13,7 +13,7 @@ const L = require("../../edge/lib/edge-lib.js");
 const R = require("../../edge/lib/runner.js");
 const Fe = require("../../../engine/features.js");
 
-const MIN = 60000, M5 = 5 * MIN, YEAR = 365.25 * 864e5, Y0 = Date.UTC(2022, 9, 17), Y4 = Y0 + 4 * YEAR;
+const MIN = 60000, M5 = 5 * MIN, YEAR = 365.25 * 864e5, Y4 = process.env.AUTOPSY_END ? Date.parse(process.env.AUTOPSY_END) : Date.UTC(2022, 9, 17) + 4 * YEAR, Y0 = Y4 - 4 * YEAR; // D164: AUTOPSY_END ends the four years on another day (the nightly refresh: today)
 const OUT = process.env.AUTOPSY_OUT || path.join(process.env.LOCALAPPDATA || path.join(os.homedir(), ".nexus-cockpit"), "nexus-cockpit", "research", "autopsy");
 const WLEN = { 1: 240, 2: 180, 3: 270, 4: 90, 5: 150, 6: 150, 7: 240 };
 const LEVELS = ["pdhDist", "pdlDist", "p4hDist", "p4lDist", "pwhDist", "pwlDist", "fvgAbove_own", "fvgBelow_own", "obAbove_own", "obBelow_own", "fvgAbove_1h", "fvgBelow_1h", "obAbove_1h", "obBelow_1h", "fvgAbove_4h", "fvgBelow_4h", "obAbove_4h", "obBelow_4h",

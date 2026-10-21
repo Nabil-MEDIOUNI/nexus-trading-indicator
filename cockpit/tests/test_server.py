@@ -20,6 +20,9 @@ TMP = tempfile.mkdtemp(prefix="nexus-journal-test-")
 # D157: the temp folders are removed when the run ends (3,800 of them had piled up in the temp folder, about 3 GB)
 atexit.register(shutil.rmtree, TMP, True)
 os.environ["NEXUS_JOURNAL_DIR"] = TMP
+os.environ.setdefault(
+    "NEXUS_AUTOPSY_SETUPS", os.path.join(TMP, "setups.json")
+)  # D164: a test writes its own, or none
 os.environ["NEXUS_HISTORY"] = (
     "0"  # and never the real Kraken history: a test reads only what it made itself
 )

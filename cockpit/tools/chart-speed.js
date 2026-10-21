@@ -16,6 +16,8 @@ async function main() {
   const coin = flag(argv, "--coin", "JTO"), port = Number(flag(argv, "--port", 8131)), rounds = Number(flag(argv, "--rounds", 5));
   const cockpit = path.resolve(__dirname, "..");
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), "nexus-speed-"));
+  // D162: the lists need trades: a copy of the lab's findings and trades (read only here, NEXUS_WARM=0)
+  try { fs.mkdirSync(path.join(dir, "lab")); for (const f of ["findings.json", "trades.json"]) fs.copyFileSync(path.join(cockpit, "data", "lab", f), path.join(dir, "lab", f)); } catch (e) { /* an empty lab: the lists stay empty */ }
   const proc = spawn(process.env.PYTHON || "python", [path.join(cockpit, "server", "server.py"), String(port)], {
     cwd: cockpit, env: { ...process.env, NEXUS_JOURNAL_DIR: dir, NEXUS_DEV_RELOAD: "0", NEXUS_WARM: "0" }, stdio: "ignore", windowsHide: true,
   });
@@ -48,8 +50,51 @@ async function main() {
       await page.selectOption("#cvCoin", c); await ready("15m", c);
       coins.push([c, Date.now() - t0]);
     }
+    // D162 (14.7), the trader: "changing coins, changing pages, changing timeframes, opening a trade, the replay, everything
+    // should be faster": the desk's pages, a trade opened from each list, and a replay step, measured on the same server
+    const pages = {}, pageOf = { Live: "/", Forward: "/forward", Backtest: "/backtest", Reviews: "/reviews", Chart: "/chart", Statistics: "/stats" };
+    const settled = (sel) => page.waitForFunction((q) => { const el = document.querySelector(q); return el && el.offsetParent !== null; }, sel, { timeout: 20000 });
+    const marks = { Live: "#dayTable", Forward: "#labItems", Backtest: "#labItems", Reviews: "#labItems", Chart: "#cvChart", Statistics: "#reportsTab" };
+    for (const [name, href] of Object.entries(pageOf)) {
+      pages[name] = [];
+      for (let i = 0; i < rounds; i++) {
+        await page.goto(url + (name === "Chart" ? "/" : "/chart")); await settled(name === "Chart" ? "#dayTable" : "#cvChart");
+        const t0 = Date.now();
+        await page.goto(url + href); await settled(marks[name]);
+        pages[name].push(Date.now() - t0);
+      }
+    }
+    const trades = {};
+    for (const name of ["Forward", "Backtest"]) {
+      trades[name] = [];
+      await page.goto(url + pageOf[name]); await settled("#labItems");
+      await page.waitForSelector("#labItems button[data-trade]", { timeout: 20000 }).catch(() => {}); // the list's first row (an empty lab: none)
+      const n = await page.locator("#labItems button[data-trade]").count();
+      for (let i = 0; i < Math.min(rounds, n); i++) {
+        const b = page.locator("#labItems button[data-trade]").nth(i);
+        const id = await b.getAttribute("data-trade");
+        const t0 = Date.now();
+        await b.click();
+        await page.waitForFunction((x) => typeof ChartView !== "undefined" && ChartView.lab && ChartView.lab.t.id === x && ChartView.chart && ChartView.chart.state.ready, id, { timeout: 30000 });
+        trades[name].push(Date.now() - t0);
+      }
+    }
+    const steps = [];
+    if (await page.locator("#rpStep").isVisible()) {
+      await page.locator("#rpEntry").click(); await page.waitForTimeout(500);
+      for (let i = 0; i < rounds * 4; i++) {
+        const m0 = await page.evaluate(() => ChartView.chart.replay.state().moment);
+        const t0 = Date.now();
+        await page.locator("#rpStep").click();
+        await page.waitForFunction((m) => ChartView.chart.replay.state().moment !== m, m0, { timeout: 10000 });
+        steps.push(Date.now() - t0);
+      }
+    }
     await browser.close();
     console.log(`open (median of ${rounds}): ${r0(median(opens))} ms  all: ${opens.map(r0).join(", ")}`);
+    for (const [name, ms] of Object.entries(pages)) console.log(`page ${name}: median ${r0(median(ms))} ms, worst ${r0(Math.max(...ms))} ms`);
+    for (const [name, ms] of Object.entries(trades)) if (ms.length) console.log(`trade opened from ${name}: median ${r0(median(ms))} ms, worst ${r0(Math.max(...ms))} ms`);
+    if (steps.length) console.log(`replay step: median ${r0(median(steps))} ms, worst ${r0(Math.max(...steps))} ms`);
     for (const tf of Object.keys(tfs)) console.log(`switch to ${tf}: median ${r0(median(tfs[tf]))} ms, worst ${r0(Math.max(...tfs[tf]))} ms`);
     console.log("coin switch: " + coins.map(([c, ms]) => `${c} ${r0(ms)} ms`).join(", "));
   } finally {

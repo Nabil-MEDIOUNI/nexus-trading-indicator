@@ -196,6 +196,8 @@ class History:
             self.db.execute(
                 "CREATE TABLE IF NOT EXISTS span (pair TEXT NOT NULL, source TEXT NOT NULL, t0 INTEGER NOT NULL, t1 INTEGER NOT NULL)"
             )
+            # 2026-10-19: one coin's rows are read by its index, not by a pass over every coin's (130,000 rows)
+            self.db.execute("CREATE INDEX IF NOT EXISTS span_pair ON span (pair, t0)")
             self.db.execute(
                 "CREATE TABLE IF NOT EXISTS meta (k TEXT PRIMARY KEY, v TEXT NOT NULL)"
             )
@@ -205,18 +207,32 @@ class History:
             self.db.close()
 
     # ---- coverage
-    def spans(self, coin):
-        with self.lock:
+    # 2026-10-19 (the trader: "changing timeframes, changing coins, opening a trade, everywhere so slow"): the keeper adds a row
+    # about every minute per coin, so a coin has thousands of rows; reading and merging them took 95 percent of a candle request
+    # (about 30 ms, twice a request). The merged ranges are kept per coin: this connection's own adds update them, and SQLite's
+    # data_version says when another connection (tools/kraken_history.py repair) changed the file, which empties them.
+    def _coverage(self, coin):
+        dv = self.db.execute("PRAGMA data_version").fetchone()[0]
+        cache = self.__dict__.setdefault("_spans", {})
+        if self.__dict__.get("_dv") != dv:
+            cache.clear()
+            self._dv = dv
+        if coin not in cache:
             rows = self.db.execute(
                 "SELECT t0, t1 FROM span WHERE pair=? ORDER BY t0", (coin,)
             ).fetchall()
-        out = []
-        for a, b in rows:
-            if out and a <= out[-1][1]:
-                out[-1][1] = max(out[-1][1], b)
-            else:
-                out.append([a, b])
-        return out
+            out = []
+            for a, b in rows:
+                if out and a <= out[-1][1]:
+                    out[-1][1] = max(out[-1][1], b)
+                else:
+                    out.append([a, b])
+            cache[coin] = out
+        return cache[coin]
+
+    def spans(self, coin):
+        with self.lock:
+            return [list(x) for x in self._coverage(coin)]
 
     def add_span(self, coin, source, t0, t1):
         if t1 > t0:
@@ -225,6 +241,17 @@ class History:
                     "INSERT INTO span VALUES (?,?,?,?)",
                     (coin, source, int(t0), int(t1)),
                 )
+                cache = self.__dict__.get("_spans")
+                if (
+                    cache is not None and coin in cache
+                ):  # the merged ranges take the new one in
+                    merged, a, b = [], int(t0), int(t1)
+                    for x, y in sorted(cache[coin] + [[a, b]]):
+                        if merged and x <= merged[-1][1]:
+                            merged[-1][1] = max(merged[-1][1], y)
+                        else:
+                            merged.append([x, y])
+                    cache[coin] = merged
 
     def covered_until(self, coin):
         """The end of the covered range that reaches furthest, or None."""

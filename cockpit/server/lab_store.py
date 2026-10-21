@@ -387,6 +387,7 @@ EDITABLE = (
     "filledAt",  # D118: when Claude filled the review from the talk; the page then shows only what is in it
     "journalId",  # D143: the journal trade this review belongs to (one trade, two records linked)
     "outcome",  # D157: how the review of a system trade ends: keep, improve (with what to change) or retire
+    "reviewedBy",  # D160: "claude" when Claude reviewed and submitted it by itself (the trader may work on it again)
 )
 OUTCOMES = ("keep", "improve", "retire")
 
@@ -438,6 +439,10 @@ def _apply(trade, changes):
             t[k] = _check_dialog(v)
         elif k == "submitted":
             t[k] = bool(v)
+        elif k == "reviewedBy":
+            if v not in (None, "claude"):
+                raise StoreError("reviewedBy is claude or nothing")
+            t[k] = v
         elif k == "positionOff":
             # the trader took the position off their own trade (D79): the trade and its review stay, with no position until
             # a new one is drawn. Never a rules setup's (it is what the rules did), never a locked one.
@@ -528,6 +533,14 @@ def _apply(trade, changes):
     }
     if trade.get("submitted") and "submitted" not in changes and review & set(changes):
         t["submitted"] = False
+    if (
+        trade.get("reviewedBy")
+        and "reviewedBy" not in changes
+        and review & set(changes)
+    ):
+        t["reviewedBy"] = (
+            None  # D160: the trader worked on Claude's review: it is theirs now
+        )
     if t.get("submitted") and not trade.get("submitted"):
         t["submittedAt"] = _now()
     if not t.get("submitted"):
@@ -1188,6 +1201,115 @@ def set_story(lab_dir, trade_id, story):
     )
 
 
+LESSON_CAUSES = (
+    "variance",
+    "detector",
+    "entry",
+    "stop",
+    "target",
+    "context",
+    "invalid",
+)
+
+
+def clean_lesson(x):
+    """D160: a system trade's lesson as it is kept: the cause, its evidence, the lesson's prices (None is the system's own), why,
+    how sure, and its result on the minutes when it was checked."""
+    if not isinstance(x, dict) or x.get("cause") not in LESSON_CAUSES:
+        return None
+
+    def num(v):
+        return (
+            float(v)
+            if isinstance(v, (int, float)) and not isinstance(v, bool) and v > 0
+            else None
+        )
+
+    out = {
+        "cause": x["cause"],
+        "evidence": _text(
+            x.get("evidence") if isinstance(x.get("evidence"), str) else "", 300
+        ),
+        "entry": num(x.get("entry")),
+        "stop": num(x.get("stop")),
+        "target": num(x.get("target")),
+        "why": _text(x.get("why") if isinstance(x.get("why"), str) else "", 300),
+        "confidence": x.get("confidence")
+        if x.get("confidence") in ("low", "medium", "high")
+        else "low",
+        "unsure": _text(
+            x.get("unsure") if isinstance(x.get("unsure"), str) else "", 300
+        ),
+    }
+    if isinstance(x.get("result"), dict):
+        out["result"] = x["result"]
+    return out
+
+
+def lesson_position(lesson, f):
+    """D160: the position a lesson proposes, the system's own prices where it keeps them; None when it moves nothing or it does
+    not stand (the stop on the wrong side, under 1R of room)."""
+    if (
+        not lesson
+        or not f
+        or not any(lesson.get(k) for k in ("entry", "stop", "target"))
+    ):
+        return None
+    side = f.get("side")
+    e, s, t = (lesson.get(k) or f.get(k) for k in ("entry", "stop", "target"))
+    if (
+        not (e and s and t)
+        or side not in (1, -1)
+        or (e - s) * side <= 0
+        or (t - e) * side <= 0
+    ):
+        return None
+    return {
+        "side": side,
+        "entry": e,
+        "stop": s,
+        "target": t,
+        "rr": round((t - e) * side / ((e - s) * side), 2),
+    }
+
+
+def check_lesson(lesson, f, rows, now):
+    """D160: how the lesson's position would have gone from the same order, on the same minutes as the system's own check: an
+    entry the lesson moves waits for its first touch. {exit, R, at, filledAt, rr} or None."""
+    pos = lesson_position(lesson, f)
+    if not pos:
+        return None
+    moved = (
+        lesson.get("entry") is not None
+        and abs(lesson["entry"] - (f.get("entry") or 0)) > 1e-12
+    )
+    g = dict(
+        f,
+        entry=pos["entry"],
+        stop=pos["stop"],
+        target=pos["target"],
+        live=dict(f.get("live") or {}, state="entry" if moved else "active"),
+    )
+    got = outcome_from_minutes(g, rows, now)
+    if got is None:
+        return {"exit": "not filled", "R": 0, "rr": pos["rr"], "holds": False}
+    # D160, the second reader: a lesson whose own position also loses does not explain the loss
+    return dict(got, rr=pos["rr"], holds=got.get("exit") == "target")
+
+
+def set_lesson_result(lab_dir, trade_id, result):
+    """D160: the lesson's check kept with it."""
+
+    def go(t):
+        p = dict(t.get("proposal") or {})
+        if not p.get("lesson"):
+            return t
+        p["lesson"] = dict(p["lesson"], result=result)
+        return dict(t, proposal=p, updatedAt=_now())
+
+    return _change(lab_dir, trade_id, go, "the lesson checked on the minutes")
+
+
 def set_proposal(lab_dir, trade_id, proposal):
     """Claude's proposal for the verdict (D76), kept with the trade for the trader to pick from: what was right, what to do
     better, the grade it would give and why. The trader's own answers (tags, grade, gradeWhy) are not touched."""
@@ -1204,8 +1326,13 @@ def set_proposal(lab_dir, trade_id, proposal):
         "names": [
             _text(x, 60) for x in (p.get("names") or [])[:3] if isinstance(x, str)
         ],  # the setup's name, proposed with the verdict (D84)
+        "lesson": clean_lesson(
+            p.get("lesson")
+        ),  # D160: a system trade's cause and the position it should have been
         "at": _now(),
     }
+    if isinstance(p.get("samePositionAs"), str):
+        clean["samePositionAs"] = p["samePositionAs"][:80]
     return _change(
         lab_dir,
         trade_id,
@@ -1289,8 +1416,19 @@ def ground_add(lab_dir, text, setup="", trade=None, kind="step", must=True, on="
                     "on": _text(on if isinstance(on, str) else "", 40).strip(),
                 }
             )
-            if len(items) > 200:
-                raise StoreError("200 sentences are kept at most: remove one first")
+            # D162: the cap is a setup's (60 lines, more is noise), not the whole file's (200 stopped Claude's reviews at the 24th
+            # family's first script); the file itself holds 2000 at most
+            mine = sum(
+                1
+                for x in items
+                if (x.get("setup") or "").strip().lower() == setup.lower()
+            )
+            if mine > 60:
+                raise StoreError(
+                    "60 sentences a setup are kept at most: remove one first"
+                )
+            if len(items) > 2000:
+                raise StoreError("2000 sentences are kept at most: remove one first")
             _ground_write(lab_dir, items)
         return [_whole(x) for x in items]
 
@@ -1462,9 +1600,19 @@ def findings(lab_dir):
     hit = _findings_cache.get(_findings_path(lab_dir))
     if key is not None and hit and hit[0] == key:
         return list(hit[1])
-    items = _read_json(_findings_path(lab_dir), [])
-    items = items if isinstance(items, list) else []
+    # D162: a read that fails (the file replaced under it, 2026-10-19: every list came back empty until the next write) is
+    # never cached: it is tried again, and an empty answer for a file that is not empty is not kept
+    items = None
+    for _ in range(3):
+        items = _read_json(_findings_path(lab_dir), None)
+        if isinstance(items, list):
+            break
+        time.sleep(0.05)
+    if not isinstance(items, list):
+        return []
     items = sorted(items, key=lambda x: -(x.get("orderAt") or 0))
+    if not items and key is not None and key[2] > 2:
+        return []  # the file holds rows the read did not give: the next call reads again
     for x in items:  # D157: the London setup is one setup among the others, its old rows said "Mine: " before the name
         if isinstance(x.get("setup"), str) and x["setup"].startswith("Mine: "):
             x["setup"] = x["setup"][6:]
@@ -1483,25 +1631,66 @@ def _write_findings(lab_dir, items):
     replace_file(tmp, path)
 
 
+def _log_moments(lab_dir, old, out):
+    """D168, the trader: "a couple of them was forming and then they disappeared all of a sudden ... there's no assurance on
+    what's going on behind the scenes": each setup that starts forming and each that ends without a trade is written down when
+    it happens (the store keeps an ended one two hours only), for Today's log. Entries and exits stay in the store for good."""
+    lines = []
+    for x in out:
+        if x.get("source") != "live":
+            continue
+        was, st = old.get(x["id"]) or {}, (x.get("live") or {}).get("state")
+        was_st = (was.get("live") or {}).get("state")
+        base = {
+            "id": x["id"],
+            "coin": x.get("coin"),
+            "side": x.get("side"),
+            "family": _family(x.get("setup")),
+        }
+        if st == "forming" and not was:
+            fact = ((x.get("facts") or [{}])[0] or {}).get("text") or ""
+            lines.append(
+                dict(
+                    base,
+                    kind="forming",
+                    t=x.get("touchAt") or x.get("orderAt"),
+                    text=fact.split(": ")[0],
+                )
+            )
+        elif st == "expired" and was_st != "expired":
+            why = (x.get("live") or {}).get(
+                "why"
+            ) or "The window ended before the turn closed: no trade"
+            lines.append(
+                dict(
+                    base,
+                    kind="ended",
+                    t=(x.get("live") or {}).get("expiredAt") or _now(),
+                    text=why,
+                )
+            )
+    if not lines:
+        return
+    path = os.path.join(lab_dir, "live-moments.jsonl")
+    try:
+        with open(path, "a", encoding="utf-8") as f:
+            for ln in lines:
+                f.write(json.dumps(ln) + chr(10))
+    except OSError:
+        pass
+
+
 def _plan(p, side):
-    if not isinstance(p, dict):
+    """A forming or near row's plan (D166): the level taken and the close each timeframe waits for, never a position (before
+    the turn closes the stop is not known, any drawn position is a guess that moves; the trader: "we cannot have any confusing
+    parts"). A position an older detector sent is dropped here."""
+    if not isinstance(p, dict) or side not in (1, -1):
         return None
     out = {
         k: float(p[k])
-        for k in ("level", "entry", "stop", "target")
+        for k in ("level", "need5", "need15")
         if _num(p.get(k)) and p[k] > 0
     }
-    e, st, tg = out.get("entry"), out.get("stop"), out.get("target")
-    if (
-        e is None
-        or st is None
-        or tg is None
-        or side not in (1, -1)
-        or not (side * (e - st) > 0 < side * (tg - e))
-    ):
-        out = {
-            k: v for k, v in out.items() if k == "level"
-        }  # a position the wrong way round is no plan: the level alone
     return out or None
 
 
@@ -1523,15 +1712,28 @@ def _finding(x):
         "target": x.get("target"),
     }
     live = x.get("live") if isinstance(x.get("live"), dict) else None
+    raw = live
     live = (
         {
             "state": live["state"],
             "since": live.get("since") if _num(live.get("since")) else x.get("orderAt"),
         }
-        if live and live.get("state") in ("forming", "entry", "active", "closed")
+        if live
+        and live.get("state")
+        in ("near", "forming", "expired", "entry", "active", "closed")
         else None
     )
-    if live and live["state"] == "forming":
+    if live and live["state"] == "expired":
+        # D166, D169: a setup that ended without a trade, said by the detector with its reason and its end
+        if _num(raw.get("expiredAt")):
+            live["expiredAt"] = raw["expiredAt"]
+        if isinstance(raw.get("why"), str) and raw["why"].strip():
+            live["why"] = _text(raw["why"][:300], 300)
+    if live and live["state"] in (
+        "near",
+        "forming",
+        "expired",
+    ):  # D162: near the level, before the take; D169: ended without a trade
         # a forming setup has no position yet: the side and the time are enough
         if x.get("side") not in (1, -1) or not _num(x.get("orderAt")):
             raise StoreError("a forming setup needs its side and its time")
@@ -1585,7 +1787,8 @@ def _finding(x):
         # D157, the trader: "forming trades don't draw a position, I'm not sure forming where exactly": the level taken, and for a
         # reversal the position if the confirmation closed now (entry at the last close, stop past the sweep, target 1.5R)
         "plan": _plan(x.get("plan"), x.get("side"))
-        if live and live["state"] == "forming"
+        if live
+        and live["state"] in ("forming", "near")  # D162: a near row carries its level
         else None,
         "study": _text(x.get("study") or "", 400),
         # the second look (tools/vet_findings.py): the system's checklist at the order, and Claude's view of it as the trader
@@ -1697,6 +1900,26 @@ def import_findings(lab_dir, items, source="finder"):
         # turn must close inside the window, so a forming setup whose window ended can no longer trade: it stays two hours as
         # "expired" (Live says the window ended without the turn), then leaves. One that became a trade gives way to the trade.
         if source == "live":
+            # D160, the trader: "I need forming trades to form way before ... to take my time to review": when its forming row
+            # first showed, kept on the trade, so the forward test says how long each trade could be seen coming
+            formed = {}
+            for x in old.values():
+                if "autopsy-forming" in str(x.get("id")) and x.get("foundAt"):
+                    k = (x["coin"], x.get("touchAt"), _family(x.get("setup")))
+                    formed[k] = min(formed.get(k, x["foundAt"]), x["foundAt"])
+            fresh = [
+                dict(
+                    x,
+                    formingSince=formed[
+                        (x["coin"], x.get("touchAt"), _family(x.get("setup")))
+                    ],
+                )
+                if x.get("entry")
+                and (x["coin"], x.get("touchAt"), _family(x.get("setup"))) in formed
+                and not (old.get(x["id"]) or {}).get("formingSince")
+                else x
+                for x in fresh
+            ]
             now, traded = (
                 _now(),
                 {
@@ -1711,7 +1934,11 @@ def import_findings(lab_dir, items, source="finder"):
                     x.get("source") != "live"
                     or x["id"] in fresh_ids
                     or x.get("status") != "new"
-                    or st not in ("forming", "expired")
+                    or st
+                    not in (
+                        "forming",
+                        "expired",
+                    )  # a near row leaves with the next run that no longer sees it
                 ):
                     continue
                 if (x["coin"], x.get("touchAt"), _family(x.get("setup"))) in traded:
@@ -1733,6 +1960,10 @@ def import_findings(lab_dir, items, source="finder"):
                 continue
             seen.add(x["id"])
             was = old.get(x["id"], {})
+            if (
+                source == "live" and (x.get("result") or {}).get("exit") == "time"
+            ):  # D160: the engine's 36 hours end nothing forward
+                x = dict(x, result=None, live=dict(x.get("live") or {}, state="active"))
             # D158: a trade the server already ended stays ended (the detector may have read candles the keeper had not caught
             # up yet, after the computer slept)
             if (was.get("result") or {}).get("exit") and not (
@@ -1748,13 +1979,21 @@ def import_findings(lab_dir, items, source="finder"):
                 "keptOut"
             ):  # D158: taken out of review by the trader, it stays out
                 x = dict(x, keptOut=True)
+            # D160: the exit the server put on its 1m minute stays there (the detector stamps the 5m candle's open)
+            wr, xr = was.get("result") or {}, x.get("result") or {}
+            if wr.get("minute") and wr.get("exit") == xr.get("exit"):
+                x = dict(x, result=wr)
+            if was.get("formingSince") and not x.get("formingSince"):
+                x = dict(x, formingSince=was["formingSince"])
             out.append(dict(x, foundAt=was.get("foundAt") or _now()))
             added += 0 if x["id"] in old else 1
         _write_findings(lab_dir, out)
-    # D157, the trader: "the losing trades should go to review by default": a forward trade that lost is taken to Reviews by
-    # itself (the winners when the trader adds them). The backtest's losses stay where they are (thousands).
+        if source == "live":
+            _log_moments(lab_dir, old, out)
+    # D165, the trader (2026-10-20): "losing trades going directly to review, that should be removed, I will choose what I
+    # review": nothing goes to Reviews by itself (D157 took every forward loss there); NEXUS_AUTO_TAKE=1 brings it back
     auto = 0
-    if source == "live":
+    if source == "live" and os.environ.get("NEXUS_AUTO_TAKE") == "1":
         for x in out:
             r = (x.get("result") or {}).get("R")
             if (
@@ -1787,7 +2026,8 @@ EXPIRED_KEEP_MS = 2 * 3600 * 1000
 
 def _family(setup):
     s = str(setup or "")
-    s = s[: -len(" (forming)")] if s.endswith(" (forming)") else s
+    for tail in (" (forming)", " (near)"):
+        s = s[: -len(tail)] if s.endswith(tail) else s
     return s.split(", ")[0]
 
 
@@ -1804,14 +2044,15 @@ _TRADER_KEYS = (
 
 CAP_MS = (
     36 * 3600 * 1000
-)  # the research's setups end a trade 36 hours after its order (engine/session-edge2.js CAP)
+)  # the research engine's 36 hours (engine/session-edge2.js CAP); D160: never a forward exit, only a reading window
 
 
 def outcome_from_minutes(f, rows, now):
     """D157, D158: how a system trade went, read on the 1m candles [[t, o, h, l, c, v], ...] from its order. An order that waits
     (live state "entry") fills at the first minute that reaches its entry; from the fill (a market entry fills at the order) the
-    first minute that reaches the stop or the target ends it, a minute that reaches both counts the stop; 36 hours after the
-    order it ends at that close. Returns {exit, at, R, filledAt}; exit None while a filled trade runs; None while it waits."""
+    first minute that reaches the stop or the target ends it (a wick is enough), a minute that reaches both counts the stop.
+    D160, the trader: "if the trade is open, still running, never close it. It will close itself": no time exit (the trading
+    rules since 2026-09-23). Returns {exit, at, R, filledAt}; exit None while a filled trade runs; None while it waits."""
     side, entry, stop, target = (
         f.get("side"),
         f.get("entry"),
@@ -1824,13 +2065,9 @@ def outcome_from_minutes(f, rows, now):
     risk = abs(entry - stop)
     waits = (f.get("live") or {}).get("state") == "entry"
     filled = None if waits else start
-    last = None
-    for t, _o, h, lo, c, *_ in rows:
+    for t, _o, h, lo, _c, *_ in rows:
         if t < start:
             continue
-        if t >= start + CAP_MS:
-            break
-        last = c
         if filled is None:
             if (lo <= entry) if side == 1 else (h >= entry):
                 filled = int(t)
@@ -1847,14 +2084,77 @@ def outcome_from_minutes(f, rows, now):
                 "R": round(abs(target - entry) / risk, 3),
                 "filledAt": filled,
             }
-    if filled is not None and last is not None and now >= start + CAP_MS:
-        return {
-            "exit": "time",
-            "at": start + CAP_MS,
-            "R": round(side * (last - entry) / risk, 3),
-            "filledAt": filled,
-        }
     return {"exit": None, "filledAt": filled} if filled is not None else None
+
+
+def place_exits(lab_dir, minutes, now=None, limit=50):
+    """D160: a forward trade the detector ended carries the open of the 5m candle its exit fell in (16:00 for a target touched
+    at 16:02): the exit is put on its 1m minute, once, when the minutes agree on the exit. A trade a time exit closed (the
+    engine's 36 hours) opens again and runs to its stop or target. Returns the ids changed."""
+    now = int(time.time() * 1000) if now is None else now
+    todo = [
+        x
+        for x in findings(lab_dir)
+        if x.get("source") == "live"
+        and x.get("entry")
+        and (x.get("result") or {}).get("exit")
+        and not (x.get("result") or {}).get("minute")
+    ][:limit]
+    got = {}
+    for x in todo:
+        r = x["result"]
+        try:
+            to = (
+                now
+                if r["exit"] == "time"
+                else min(now, int(r.get("at") or now) + 15 * 60000)
+            )
+            rows = minutes(x["coin"], int(x["orderAt"]), to)
+        except Exception:  # noqa: BLE001
+            continue
+        live = dict(
+            x.get("live") or {}, state="active"
+        )  # the setups enter at the confirmation close: filled at the order
+        g = outcome_from_minutes(dict(x, live=live), rows or [], now)
+        if r["exit"] == "time":
+            got[x["id"]] = (
+                {"reopen": True}
+                if not (g and g["exit"])
+                else {
+                    "result": {
+                        "exit": g["exit"],
+                        "R": g["R"],
+                        "at": g["at"],
+                        "minute": True,
+                    }
+                }
+            )
+        elif g and g["exit"] == r["exit"]:
+            got[x["id"]] = {"result": dict(r, at=g["at"], at5=r.get("at"), minute=True)}
+        else:
+            got[x["id"]] = {
+                "result": dict(r, minute=True, unchecked=True)
+            }  # the minutes say otherwise or are missing: kept, said
+    if not got:
+        return []
+    with _lock:
+        items = findings(lab_dir)
+        for i, x in enumerate(items):
+            g = got.get(x["id"])
+            if not g:
+                continue
+            if g.get("reopen"):
+                items[i] = dict(
+                    x, result=None, live=dict(x.get("live") or {}, state="active")
+                )
+            else:
+                items[i] = dict(
+                    x,
+                    result=g["result"],
+                    live=dict(x.get("live") or {}, state="closed"),
+                )
+        _write_findings(lab_dir, items)
+    return list(got)
 
 
 def settle_live(lab_dir, minutes, now=None):
@@ -1874,8 +2174,8 @@ def settle_live(lab_dir, minutes, now=None):
     for x in opened:
         try:
             rows = minutes(
-                x["coin"], int(x["orderAt"]), min(now, int(x["orderAt"]) + CAP_MS)
-            )
+                x["coin"], int(x["orderAt"]), now
+            )  # D160: no time exit, every minute to now
         except Exception:  # noqa: BLE001 - a coin whose candles cannot be read waits for the next round
             continue
         got = outcome_from_minutes(x, rows or [], now)
@@ -1911,6 +2211,8 @@ def settle_live(lab_dir, minutes, now=None):
             and x.get("status") == "new"
             and not x.get("keptOut")
             and g["R"] < 0
+            and os.environ.get("NEXUS_AUTO_TAKE")
+            == "1"  # D165: off, the trader chooses
         ):
             _take_quietly(lab_dir, fid)
     return [fid for fid, g in ended.items() if g["exit"]]
@@ -1983,7 +2285,10 @@ def take_finding(lab_dir, fid, auto=False):
             "target": x["target"],
             # D158: a review's name holds 120 characters, a setup's name up to 300 (its conditions): the family, then as much of
             # the rest as fits (a long name made every import fail from 2026-10-18 22:06 on)
-            "name": _review_name(x.get("setup") or ""),
+            "name": _family(x.get("setup") or "")
+            or _review_name(
+                x.get("setup") or ""
+            ),  # D162: the family, one name for every variant
         },
     )
     done = _set_finding(

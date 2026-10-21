@@ -11,9 +11,9 @@ const B = require("../../edge/00_master_dataset/build.js");
 const L = require("../../edge/lib/edge-lib.js");
 const Fe = require("../../../engine/features.js");
 
-const MIN = 60000, YEAR = 365.25 * 864e5, Y0 = Date.UTC(2022, 9, 17), Y4 = Y0 + 4 * YEAR;
+const MIN = 60000, YEAR = 365.25 * 864e5, Y4 = process.env.AUTOPSY_END ? Date.parse(process.env.AUTOPSY_END) : Date.UTC(2022, 9, 17) + 4 * YEAR, Y0 = Y4 - 4 * YEAR; // D164: AUTOPSY_END ends the four years on another day (the nightly refresh: today)
 const OUT = process.env.AUTOPSY_OUT || path.join(process.env.LOCALAPPDATA || path.join(os.homedir(), ".nexus-cockpit"), "nexus-cockpit", "research", "autopsy");
-const ROWS2 = path.join(process.env.LOCALAPPDATA || path.join(os.homedir(), ".nexus-cockpit"), "nexus-cockpit", "research", "session-edge2", "v2");
+const ROWS2 = process.env.ROWS2_DIR || path.join(process.env.LOCALAPPDATA || path.join(os.homedir(), ".nexus-cockpit"), "nexus-cockpit", "research", "session-edge2", "v2");
 const PAIRS = ["London|Asia", "NYAM|London", "NYAM|Asia", "NYPM|NYAM", "NYPM|London", "Out1|London", "Out1|Asia", "Out2|NYAM", "Out2|London", "Out3|NYPM", "Out3|NYAM"];
 const BEFORE = { neither: 0, high: 1, low: 2, both: 3 }, DURING = { nothing: 0, reversal: 1, continuation: 2, both: 3 };
 const F2 = ["zone", "zoneHTF", "zoneFvg", "zoneOb", "zoneSr", "premium", "trendWith", "trendAgainst", "topDown", "topDownAgainst", "d1IntWith", "h4IntWith", "h1With", "m15With", "volTake", "volConf", "volLeg", "shallow", "quick", "disp", "choch", "weekend", "takesPD", "takesP4", "takesEq", "rejected", "lateTake", "firstHalf", "htfLevel", "liqLevel", "tightRef", "clearPath", "refReversed", "refContinued", "refNothing"];
@@ -68,7 +68,8 @@ function runCoin(coin) {
         row[q++] = (T - Fe.EPOCH) / MIN; row[q++] = fc && fc.choch ? 1 : 0; row[q++] = x.touchAt ? (x.touchAt - x.start) / MIN : NaN; row[q++] = (T - x.start) / MIN; row[q++] = x.favR ?? NaN; row[q++] = x.advR ?? NaN; row[q++] = x.refHigh && x.refLow ? (100 * (x.refHigh - x.refLow)) / close : NaN;
         for (const h of ["15m", "1h", "4h"]) { const ht = htf[h], rr = ht ? rowAt(ht, T - Fe.TF_MS[h]) : -1; for (const c of ["rsi", "relVol", "atrPct"]) row[q++] = rr >= 0 ? ht.rows[rr * ht.cols.length + ht.CI[c]] : NaN; }
         // the path with the sweep stop (the sweep's extreme is in the row)
-        const risk = x.sweepExt == null ? NaN : side * (close - x.sweepExt), riskPct = (100 * risk) / close;
+        // D170: from the sweep's extreme up to the order (fc.ext), a reversal's only: x.sweepExt ran on past the order
+        const risk = kind === "rev" && fc && Number.isFinite(fc.ext) ? side * (close - fc.ext) : NaN, riskPct = (100 * risk) / close;
         let pathN = NaN, nearest = NaN, against = NaN;
         if (risk > 0) { pathN = 0; for (const c of LV) { const d = tab.rows[r * nC + c]; if (Number.isNaN(d)) continue; const inR = Math.abs(d) / riskPct; if (side * d > 0) { if (inR < 1.5) pathN++; if (!(nearest <= inR)) nearest = inR; } else if (side * d < 0 && !(against <= inR)) against = inR; } }
         row[q++] = risk > 0 ? riskPct : NaN; row[q++] = risk > 0 && atr ? risk / atr : NaN; row[q++] = pathN; row[q++] = nearest; row[q++] = against;

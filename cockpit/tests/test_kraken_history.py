@@ -136,6 +136,51 @@ class Store(unittest.TestCase):
         self.assertEqual(self.h.rows("SOL", "1w", t0, t0), [[t0, 10, 20, 9, 19.5, 10]])
 
 
+class Coverage(unittest.TestCase):
+    """2026-10-19, the trader: "changing timeframes, changing coins, opening a trade, everywhere so slow". 95 percent of a
+    candle request went to spans(): the keeper adds a coverage row about every minute per coin (130,000 rows, up to 15,000 a
+    coin, no index), and every request read and merged all of a coin's rows twice."""
+
+    def setUp(self):
+        self.dir = tempfile.mkdtemp(prefix="nexus-hist-")
+        self.path = os.path.join(self.dir, "h.sqlite")
+        self.h = K.History(self.path)
+
+    def tearDown(self):
+        self.h.close()
+        shutil.rmtree(self.dir, ignore_errors=True)
+
+    def test_ten_thousand_rows_answer_at_once_and_stay_true_after_an_add_and_another_process_delete(
+        self,
+    ):
+        import sqlite3
+        import time as tm
+
+        m = 60000
+        with self.h.lock:
+            self.h.db.executemany(
+                "INSERT INTO span VALUES (?,?,?,?)",
+                [("BTC", "ohlc", k * m, (k + 1) * m) for k in range(10000)],
+            )
+            self.h.db.commit()
+        self.assertEqual(self.h.spans("BTC"), [[0, 10000 * m]])
+        t = tm.perf_counter()
+        for _ in range(50):
+            self.h.spans("BTC")
+            self.h.gaps("BTC", 0, 10000 * m)
+        self.assertLess((tm.perf_counter() - t) / 50, 0.002)  # was about 30 ms a call
+        # the server's own keeper adds a span: seen at once
+        self.h.add_span("BTC", "ohlc", 10001 * m, 10002 * m)
+        self.assertEqual(self.h.spans("BTC"), [[0, 10000 * m], [10001 * m, 10002 * m]])
+        self.assertEqual(self.h.covered_until("BTC"), 10002 * m)
+        # another process (tools/kraken_history.py repair) deletes spans: seen on the next read
+        other = sqlite3.connect(self.path)
+        other.execute("DELETE FROM span WHERE pair='BTC' AND t0 >= ?", (5000 * m,))
+        other.commit()
+        other.close()
+        self.assertEqual(self.h.spans("BTC"), [[0, 5000 * m]])
+
+
 class FakeServer:
     """Serves one byte string split into parts, with HEAD and Range, like Kraken's file server."""
 

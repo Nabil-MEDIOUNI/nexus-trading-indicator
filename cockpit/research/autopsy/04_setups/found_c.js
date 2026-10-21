@@ -29,6 +29,9 @@ function baseOf(coin) {
   return (bases[coin] = { rows, nC, CI, byT, get: (r, c) => rows[r * nC + CI[c]] });
 }
 
+// D166: the base holds prices in 32 bits (77321.1015625 for 77321.1): the shortest decimal with the same 32 bit value is the
+// candle's own price, so the list shows the entry the candle closed at (tools/check_entries.py checks it)
+const f32 = (x) => { for (let p = 1; p <= 9; p++) { const y = +x.toPrecision(p); if (Math.fround(y) === x) return y; } return x; };
 const setups = [];
 R.list.forEach((rule, k) => {
   const stopWords = rule.stop === "A" ? "stop past the swing leg" : "stop past the last 6 candles", tg = rule.target === 1.5 ? "1.5R" : "2R";
@@ -38,7 +41,7 @@ R.list.forEach((rule, k) => {
   for (const [ci, tmin, side] of rule.rows) {
     const coin = R.coins[ci], b = baseOf(coin), r = b.byT.get(`${tmin}|${side}`);
     if (r == null) continue;
-    const close = b.get(r, "close"), stop = b.get(r, `stop${rule.stop}`), risk = side * (close - stop), target = close + side * rule.target * risk;
+    const close = f32(b.get(r, "close")), stop = f32(b.get(r, `stop${rule.stop}`)), risk = side * (close - stop), target = close + side * rule.target * risk;
     const Rv = b.get(r, `R_${rule.stop}${rule.target === 1.5 ? "15" : "2"}`), hours = b.get(r, `hours${rule.stop}${rule.target === 1.5 ? "15" : "2"}`);
     if (Number.isNaN(Rv)) continue;
     const time = Fe.EPOCH + tmin * MIN, orderAt = time + M5, w = b.get(r, "window");
@@ -73,5 +76,5 @@ R.list.forEach((rule, k) => {
 // A4: one baseline run for every setup's trades together (each coin's candles read once), measured per setup by its tag
 const base = L.baseline(setups.flatMap((s) => s._b), "5m", 11);
 for (const s of setups) { const m = L.measure(base.filter((t) => t.tag === s.key)); s.baseline = { n: m.n, win: m.win, avgR: m.avgR }; delete s._b; }
-fs.writeFileSync(path.join(__dirname, "setups-C.json"), JSON.stringify({ base: "C", setups }));
+fs.writeFileSync(process.env.FOUND_OUT || path.join(__dirname, "setups-C.json"), /* D165: a version of a setup writes elsewhere */ JSON.stringify({ base: "C", setups }));
 console.log(JSON.stringify({ setups: setups.length, trades: setups.reduce((s, x) => s + x.trades.length, 0), rulesNotHoldingOnTheirOwnRows: mismatches }));

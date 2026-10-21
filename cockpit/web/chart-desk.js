@@ -166,6 +166,11 @@
     // on the plus the crosshair stays where it was: the line and the price label still say which price the alert takes
     // the library clears its crosshair a frame after the pointer leaves its pane: the hold is set again on the next frames
     const hold = () => { const c = chart(); try { if (!plus.hidden && plus.matches(":hover") && c && c.chart && c.series && plusPrice != null && plusTime != null) c.chart.setCrosshairPosition(plusPrice, plusTime, c.series); } catch (err) { /* an older library */ } };
+    // the trader, 2026-10-19: "while hovering up and down on the plus the cursor flips from crosshair to pointer ... the crosshair
+    // should follow exactly where I am": the chart sends no move while the pointer is on the plus, so the plus followed nothing,
+    // the pointer slid off it, the chart put it back under the pointer, and so on. On the plus it follows the pointer too, and the
+    // crosshair is held at the pointer's own price.
+    plus.addEventListener("mousemove", (e) => { placePlus(e.clientY); hold(); });
     let holdTimer = 0;
     plus.addEventListener("mouseenter", () => { hold(); requestAnimationFrame(hold); clearInterval(holdTimer); holdTimer = setInterval(hold, 50); });
     plus.addEventListener("mouseleave", () => clearInterval(holdTimer));

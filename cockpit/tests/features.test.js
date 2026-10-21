@@ -66,3 +66,32 @@ test("a level is standing until price trades beyond it, and the zones keep their
   }
   assert.ok(seen > 0);
 });
+
+// D172: a zone stands until price closes through it or takes it, years later; a window of recent candles cannot know the old
+// ones (the live detector read 50 days and missed trades the backtest, built from 2017, holds). The zones standing at a day from
+// the whole history (zonesOf, standingAt) given as the seed make the window's rows equal the whole history's, every column.
+test("the seed: a short window with the zones standing from the whole history equals the whole history on every column", () => {
+  const f = FIX[1], all = setOf(f), DAY = 86400000;
+  const day = f.to - 2 * DAY - ((f.to - 2 * DAY) % DAY), startOf = day - 3 * DAY;
+  const full = Fe.table(all, "5m", { from: day, to: f.to });
+  const short = {}; for (const [tf, b] of Object.entries(all)) short[tf] = ["1d", "1w"].includes(tf) ? b : b.filter((x) => x.time >= startOf);
+  const seed = {}; for (const tf of ["5m", "15m", "1h", "4h"]) seed[tf] = Fe.standingAt(Fe.zonesOf(all[tf].filter((x) => x.time + Fe.TF_MS[tf] <= day), tf), day);
+  const diff = (t) => { let n = 0; for (let r = 0; r < full.n; r++) { const a = Fe.rowOf(full, r), b = Fe.rowOf(t, r); for (const c of ["fvgAbove_own", "fvgBelow_own", "obAbove_own", "obBelow_own", "obAbove_1h", "obBelow_1h", "obAbove_4h", "obBelow_4h", "fvgAbove_4h", "fvgBelow_4h", "eqhDist_own", "eqlDist_own", "eqhDist_15m", "eqlDist_1h"]) if (!same(b[c], a[c])) n++; } return n; };
+  const windowOnly = Fe.table(short, "5m", { from: day, to: f.to }), withSeed = Fe.table(short, "5m", { from: day, to: f.to, seed });
+  assert.strictEqual(withSeed.n, full.n);
+  assert.ok(diff(windowOnly) > 0, "the window alone misses old zones (else this test proves nothing)");
+  assert.strictEqual(diff(withSeed), 0, "with the seed every zone column equals the whole history");
+  // carried a day forward on the window's own candles (rollSeed), the seed is the one made from the whole history at that day
+  const next = day + DAY, rolled = {}, fresh = {};
+  for (const tf of ["5m", "15m", "1h", "4h"]) { rolled[tf] = Fe.rollSeed(seed[tf], short[tf], tf, next); fresh[tf] = Fe.standingAt(Fe.zonesOf(all[tf].filter((x) => x.time + Fe.TF_MS[tf] <= next), tf), next); }
+  const key = (z) => JSON.stringify([z.dir, z.high, z.lo, z.hi, z.level, z.knownAt]);
+  for (const tf of Object.keys(rolled)) for (const k of ["fvgs", "obs", "eqs"]) assert.deepStrictEqual(rolled[tf][k].map(key).sort(), fresh[tf][k].map(key).sort(), `${tf} ${k} rolled a day`);
+});
+
+test("the seed leaves out a zone that ended at the seed's day itself (closed through by the candle that closes at midnight)", () => {
+  // D172: LTC on 2026-09-27, a 1H FVG closed by the 23:00 candle stood in the seed forever and every row read it
+  const H1 = 3600000, day = Date.UTC(2026, 8, 27);
+  const z = { fvgs: [{ dir: -1, lo: 72.21, hi: 72.58, knownAt: day - 5 * H1, endAt: day }, { dir: -1, lo: 72.24, hi: 74.97, knownAt: day - 99 * H1, endAt: null }, { dir: 1, lo: 70, hi: 71, knownAt: day - 9 * H1, endAt: day + H1 }], obs: [], eqs: [] };
+  const s = Fe.standingAt(z, day);
+  assert.deepStrictEqual(s.fvgs.map((x) => x.lo), [72.24, 70]);
+});

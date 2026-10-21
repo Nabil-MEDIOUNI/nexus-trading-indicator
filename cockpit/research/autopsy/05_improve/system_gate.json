@@ -1,0 +1,923 @@
+{
+ "takes": 11981,
+ "oneReadingPerTake": 11981,
+ "oneTradePerCoin": 11035,
+ "system": {
+  "n": 11035,
+  "win": 0.5683,
+  "avgR": 0.421,
+  "years": [
+   [
+    2478,
+    0.5718
+   ],
+   [
+    2721,
+    0.5634
+   ],
+   [
+    2915,
+    0.5702
+   ],
+   [
+    2915,
+    0.5681
+   ]
+  ],
+  "groups": [
+   [
+    6052,
+    0.5681
+   ],
+   [
+    4983,
+    0.5685
+   ]
+  ],
+  "ok": false
+ },
+ "families": [
+  {
+   "n": 2355,
+   "win": 0.5193,
+   "avgR": 0.298,
+   "years": [
+    [
+     498,
+     0.5602
+    ],
+    [
+     541,
+     0.4972
+    ],
+    [
+     651,
+     0.5069
+    ],
+    [
+     664,
+     0.5196
+    ]
+   ],
+   "groups": [
+    [
+     1277,
+     0.5161
+    ],
+    [
+     1078,
+     0.5232
+    ]
+   ],
+   "ok": false,
+   "family": "After London: London high or low reversal",
+   "rank": 12,
+   "perYear": 588.8,
+   "drag": 190.0
+  },
+  {
+   "n": 1980,
+   "win": 0.5641,
+   "avgR": 0.41,
+   "years": [
+    [
+     452,
+     0.5465
+    ],
+    [
+     502,
+     0.5578
+    ],
+    [
+     519,
+     0.5819
+    ],
+    [
+     507,
+     0.568
+    ]
+   ],
+   "groups": [
+    [
+     1078,
+     0.5696
+    ],
+    [
+     902,
+     0.5576
+    ]
+   ],
+   "ok": false,
+   "family": "After NY PM: NY PM high or low reversal",
+   "rank": 8,
+   "perYear": 495.0,
+   "drag": 71.1
+  },
+  {
+   "n": 599,
+   "win": 0.5292,
+   "avgR": 0.323,
+   "years": [
+    [
+     104,
+     0.5096
+    ],
+    [
+     166,
+     0.506
+    ],
+    [
+     156,
+     0.5641
+    ],
+    [
+     172,
+     0.5349
+    ]
+   ],
+   "groups": [
+    [
+     337,
+     0.5223
+    ],
+    [
+     262,
+     0.5382
+    ]
+   ],
+   "ok": false,
+   "family": "After London: Asia high or low reversal",
+   "rank": 18,
+   "perYear": 149.8,
+   "drag": 42.4
+  },
+  {
+   "n": 475,
+   "win": 0.5368,
+   "avgR": 0.342,
+   "years": [
+    [
+     86,
+     0.5116
+    ],
+    [
+     131,
+     0.5344
+    ],
+    [
+     148,
+     0.5405
+    ],
+    [
+     110,
+     0.5545
+    ]
+   ],
+   "groups": [
+    [
+     273,
+     0.5421
+    ],
+    [
+     202,
+     0.5297
+    ]
+   ],
+   "ok": false,
+   "family": "After NY PM: NY AM high or low reversal",
+   "rank": 19,
+   "perYear": 118.8,
+   "drag": 30.0
+  },
+  {
+   "n": 737,
+   "win": 0.5794,
+   "avgR": 0.448,
+   "years": [
+    [
+     154,
+     0.6169
+    ],
+    [
+     162,
+     0.5494
+    ],
+    [
+     249,
+     0.5904
+    ],
+    [
+     172,
+     0.5581
+    ]
+   ],
+   "groups": [
+    [
+     367,
+     0.5886
+    ],
+    [
+     370,
+     0.5703
+    ]
+   ],
+   "ok": false,
+   "family": "NY midday: NY AM high or low break",
+   "rank": 20,
+   "perYear": 184.2,
+   "drag": 15.2
+  },
+  {
+   "n": 429,
+   "win": 0.5664,
+   "avgR": 0.416,
+   "years": [
+    [
+     112,
+     0.5625
+    ],
+    [
+     128,
+     0.6172
+    ],
+    [
+     99,
+     0.5253
+    ],
+    [
+     90,
+     0.5444
+    ]
+   ],
+   "groups": [
+    [
+     258,
+     0.5465
+    ],
+    [
+     171,
+     0.5965
+    ]
+   ],
+   "ok": false,
+   "family": "NY PM: NY AM high or low break",
+   "rank": 13,
+   "perYear": 107.2,
+   "drag": 14.4
+  },
+  {
+   "n": 550,
+   "win": 0.5745,
+   "avgR": 0.436,
+   "years": [
+    [
+     168,
+     0.5595
+    ],
+    [
+     102,
+     0.5686
+    ],
+    [
+     120,
+     0.6167
+    ],
+    [
+     158,
+     0.557
+    ]
+   ],
+   "groups": [
+    [
+     285,
+     0.5825
+    ],
+    [
+     265,
+     0.566
+    ]
+   ],
+   "ok": false,
+   "family": "NY PM: NY AM high or low reversal",
+   "rank": 14,
+   "perYear": 137.5,
+   "drag": 14.0
+  },
+  {
+   "n": 68,
+   "win": 0.5441,
+   "avgR": 0.36,
+   "years": [
+    [
+     7,
+     0.5714
+    ],
+    [
+     16,
+     0.5
+    ],
+    [
+     27,
+     0.5926
+    ],
+    [
+     18,
+     0.5
+    ]
+   ],
+   "groups": [
+    [
+     21,
+     0.619
+    ],
+    [
+     47,
+     0.5106
+    ]
+   ],
+   "ok": false,
+   "family": "NY midday: London high or low break",
+   "rank": 22,
+   "perYear": 17.0,
+   "drag": 3.8
+  },
+  {
+   "n": 687,
+   "win": 0.5953,
+   "avgR": 0.488,
+   "years": [
+    [
+     193,
+     0.6114
+    ],
+    [
+     191,
+     0.5969
+    ],
+    [
+     143,
+     0.5804
+    ],
+    [
+     160,
+     0.5875
+    ]
+   ],
+   "groups": [
+    [
+     399,
+     0.6165
+    ],
+    [
+     288,
+     0.566
+    ]
+   ],
+   "ok": false,
+   "family": "NY midday: NY AM high or low reversal",
+   "rank": 3,
+   "perYear": 171.8,
+   "drag": 3.2
+  },
+  {
+   "n": 61,
+   "win": 0.5574,
+   "avgR": 0.393,
+   "years": [
+    [
+     14,
+     0.4286
+    ],
+    [
+     20,
+     0.55
+    ],
+    [
+     12,
+     0.6667
+    ],
+    [
+     15,
+     0.6
+    ]
+   ],
+   "groups": [
+    [
+     35,
+     0.4857
+    ],
+    [
+     26,
+     0.6538
+    ]
+   ],
+   "ok": false,
+   "family": "London: Asia high reversal",
+   "rank": 17,
+   "perYear": 15.2,
+   "drag": 2.6
+  },
+  {
+   "n": 298,
+   "win": 0.5973,
+   "avgR": 0.493,
+   "years": [
+    [
+     59,
+     0.6441
+    ],
+    [
+     93,
+     0.5591
+    ],
+    [
+     70,
+     0.6143
+    ],
+    [
+     75,
+     0.6
+    ]
+   ],
+   "groups": [
+    [
+     148,
+     0.6149
+    ],
+    [
+     150,
+     0.58
+    ]
+   ],
+   "ok": false,
+   "family": "After NY PM: NY AM high or low break",
+   "rank": 15,
+   "perYear": 74.5,
+   "drag": 0.8
+  },
+  {
+   "n": 391,
+   "win": 0.5985,
+   "avgR": 0.496,
+   "years": [
+    [
+     81,
+     0.6049
+    ],
+    [
+     95,
+     0.6211
+    ],
+    [
+     96,
+     0.5833
+    ],
+    [
+     119,
+     0.5882
+    ]
+   ],
+   "groups": [
+    [
+     217,
+     0.6083
+    ],
+    [
+     174,
+     0.5862
+    ]
+   ],
+   "ok": false,
+   "family": "London: Asia high or low break",
+   "rank": 21,
+   "perYear": 97.8,
+   "drag": 0.6
+  },
+  {
+   "n": 337,
+   "win": 0.6024,
+   "avgR": 0.506,
+   "years": [
+    [
+     78,
+     0.5641
+    ],
+    [
+     89,
+     0.6404
+    ],
+    [
+     90,
+     0.6
+    ],
+    [
+     80,
+     0.6
+    ]
+   ],
+   "groups": [
+    [
+     176,
+     0.6193
+    ],
+    [
+     161,
+     0.5839
+    ]
+   ],
+   "ok": false,
+   "family": "After London: London high or low break",
+   "rank": 7,
+   "perYear": 84.2,
+   "drag": -0.8
+  },
+  {
+   "n": 84,
+   "win": 0.619,
+   "avgR": 0.548,
+   "years": [
+    [
+     28,
+     0.5357
+    ],
+    [
+     15,
+     0.6
+    ],
+    [
+     15,
+     0.7333
+    ],
+    [
+     26,
+     0.6538
+    ]
+   ],
+   "groups": [
+    [
+     59,
+     0.5763
+    ],
+    [
+     25,
+     0.72
+    ]
+   ],
+   "ok": false,
+   "family": "NY AM: Asia high or low break",
+   "rank": 10,
+   "perYear": 21.0,
+   "drag": -1.6
+  },
+  {
+   "n": 157,
+   "win": 0.6178,
+   "avgR": 0.545,
+   "years": [
+    [
+     45,
+     0.6222
+    ],
+    [
+     46,
+     0.6304
+    ],
+    [
+     31,
+     0.6129
+    ],
+    [
+     35,
+     0.6
+    ]
+   ],
+   "groups": [
+    [
+     98,
+     0.5918
+    ],
+    [
+     59,
+     0.661
+    ]
+   ],
+   "ok": true,
+   "family": "London: Asia high or low reversal",
+   "rank": 2,
+   "perYear": 39.2,
+   "drag": -2.8
+  },
+  {
+   "n": 673,
+   "win": 0.6048,
+   "avgR": 0.512,
+   "years": [
+    [
+     117,
+     0.5812
+    ],
+    [
+     171,
+     0.6199
+    ],
+    [
+     187,
+     0.5936
+    ],
+    [
+     197,
+     0.6142
+    ]
+   ],
+   "groups": [
+    [
+     339,
+     0.6136
+    ],
+    [
+     334,
+     0.5958
+    ]
+   ],
+   "ok": false,
+   "family": "NY AM: London high or low break",
+   "rank": 5,
+   "perYear": 168.2,
+   "drag": -3.2
+  },
+  {
+   "n": 106,
+   "win": 0.6321,
+   "avgR": 0.58,
+   "years": [
+    [
+     22,
+     0.6818
+    ],
+    [
+     30,
+     0.6333
+    ],
+    [
+     30,
+     0.7
+    ],
+    [
+     24,
+     0.5
+    ]
+   ],
+   "groups": [
+    [
+     65,
+     0.6
+    ],
+    [
+     41,
+     0.6829
+    ]
+   ],
+   "ok": false,
+   "family": "After NY PM: NY PM high or low break",
+   "rank": 11,
+   "perYear": 26.5,
+   "drag": -3.4
+  },
+  {
+   "n": 284,
+   "win": 0.6127,
+   "avgR": 0.532,
+   "years": [
+    [
+     74,
+     0.5676
+    ],
+    [
+     60,
+     0.6
+    ],
+    [
+     66,
+     0.6212
+    ],
+    [
+     84,
+     0.6548
+    ]
+   ],
+   "groups": [
+    [
+     170,
+     0.5882
+    ],
+    [
+     114,
+     0.6491
+    ]
+   ],
+   "ok": false,
+   "family": "After London: Asia high or low break",
+   "rank": 9,
+   "perYear": 71.0,
+   "drag": -3.6
+  },
+  {
+   "n": 118,
+   "win": 0.6441,
+   "avgR": 0.61,
+   "years": [
+    [
+     13,
+     0.6923
+    ],
+    [
+     23,
+     0.6087
+    ],
+    [
+     38,
+     0.6053
+    ],
+    [
+     44,
+     0.6818
+    ]
+   ],
+   "groups": [
+    [
+     56,
+     0.6429
+    ],
+    [
+     62,
+     0.6452
+    ]
+   ],
+   "ok": false,
+   "family": "NY PM: London high or low reversal",
+   "rank": 6,
+   "perYear": 29.5,
+   "drag": -5.2
+  },
+  {
+   "n": 233,
+   "win": 0.6223,
+   "avgR": 0.556,
+   "years": [
+    [
+     59,
+     0.6102
+    ],
+    [
+     58,
+     0.6897
+    ],
+    [
+     54,
+     0.5926
+    ],
+    [
+     62,
+     0.5968
+    ]
+   ],
+   "groups": [
+    [
+     156,
+     0.5897
+    ],
+    [
+     77,
+     0.6883
+    ]
+   ],
+   "ok": false,
+   "family": "NY AM: London high or low reversal",
+   "rank": 16,
+   "perYear": 58.2,
+   "drag": -5.2
+  },
+  {
+   "n": 214,
+   "win": 0.6262,
+   "avgR": 0.565,
+   "years": [
+    [
+     61,
+     0.623
+    ],
+    [
+     43,
+     0.6047
+    ],
+    [
+     65,
+     0.6308
+    ],
+    [
+     45,
+     0.6444
+    ]
+   ],
+   "groups": [
+    [
+     108,
+     0.5833
+    ],
+    [
+     106,
+     0.6698
+    ]
+   ],
+   "ok": true,
+   "family": "NY PM: London high or low break",
+   "rank": 1,
+   "perYear": 53.5,
+   "drag": -5.6
+  },
+  {
+   "n": 199,
+   "win": 0.6332,
+   "avgR": 0.583,
+   "years": [
+    [
+     53,
+     0.6038
+    ],
+    [
+     39,
+     0.6154
+    ],
+    [
+     49,
+     0.6122
+    ],
+    [
+     58,
+     0.6897
+    ]
+   ],
+   "groups": [
+    [
+     130,
+     0.6154
+    ],
+    [
+     69,
+     0.6667
+    ]
+   ],
+   "ok": true,
+   "family": "NY midday: London high or low reversal",
+   "rank": 4,
+   "perYear": 49.8,
+   "drag": -6.6
+  }
+ ],
+ "removedUntilItPasses": [
+  "After London: London high or low reversal",
+  "After NY PM: NY PM high or low reversal",
+  "After London: Asia high or low reversal",
+  "After NY PM: NY AM high or low reversal",
+  "NY midday: NY AM high or low break",
+  "NY PM: NY AM high or low break",
+  "NY PM: NY AM high or low reversal",
+  "NY midday: London high or low break",
+  "NY midday: NY AM high or low reversal",
+  "London: Asia high reversal"
+ ],
+ "systemAfter": {
+  "n": 3094,
+  "win": 0.6118,
+  "avgR": 0.53,
+  "years": [
+   [
+    690,
+    0.6
+   ],
+   [
+    762,
+    0.6181
+   ],
+   [
+    791,
+    0.6094
+   ],
+   [
+    849,
+    0.6184
+   ]
+  ],
+  "groups": [
+   [
+    1722,
+    0.6051
+   ],
+   [
+    1372,
+    0.6203
+   ]
+  ],
+  "ok": true
+ }
+}

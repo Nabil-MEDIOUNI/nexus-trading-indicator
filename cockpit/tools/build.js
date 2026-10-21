@@ -100,6 +100,7 @@ async function main() {
   fs.writeFileSync(path.join(DIST, cssName), css);
   fs.writeFileSync(path.join(DIST, "index.html"), page);
   fs.cpSync(path.join(WEB, "fonts"), path.join(DIST, "fonts"), { recursive: true });
+  fs.cpSync(path.join(WEB, "img"), path.join(DIST, "img"), { recursive: true }); // D171: the pictures of How it works
 
   const rows = [];
   for (const name of [jsName, cssName, "index.html"]) {

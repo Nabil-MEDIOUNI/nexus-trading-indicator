@@ -96,11 +96,25 @@
   // D157, the trader: "System first, then forward test, then backtest ... I'm not sure what statistics is doing, I don't want
   // confusion": the order, and one line that says which trades are counted
   const SOURCES = [["system", "System"], ["forward", "Forward test"], ["backtest", "Backtest"]];
-  const SAYS = { system: "Every trade the system took: the backtest and the live forward test together.", forward: "The trades the system took live since the detector started.", backtest: "The trades the setups found on the last 4 years of candles." };
-  const pick = () => (source === "system" ? all.filter((t) => t.source === "forward" || t.source === "backtest") : all.filter((t) => t.source === source));
+  const SAYS = { system: "Every trade the system took: the backtest until the forward test began, then the live forward test.", forward: "The trades the system took live since the detector started.", backtest: "The trades the setups found on the last 4 years of candles." };
+  // D169: the backtest's four years reach the forward test's days, the same trades of one engine: the System view takes the
+  // backtest before the forward test's first trade and the forward test from it, so no day is counted twice
+  const forwardFrom = () => all.reduce((m, t) => (t.source === "forward" && Number.isFinite(t.entryTime) && t.entryTime < m ? t.entryTime : m), Infinity);
+  const pick = () => {
+    if (source !== "system") return all.filter((t) => t.source === source);
+    const from = forwardFrom();
+    return all.filter((t) => t.source === "forward" || (t.source === "backtest" && !(t.entryTime >= from)));
+  };
   function skeleton(head) {
     const bar = (w, h = 10) => `<span class="skel-bar" style="width:${w}%;height:${h}px"></span>`;
-    return head + `<div class="rp-tiles" aria-busy="true">${Array.from({ length: 7 }, () => `<div class="rp-tile">${bar(50)}<span style="display:block;height:10px"></span>${bar(70, 22)}<span style="display:block;height:8px"></span>${bar(60)}</div>`).join("")}</div>`
+    // D166, the trader: "make sure all skeletons apply to what the page layout has": the tiles' own labels (known before the data,
+    // so a label of two lines wraps as it will), grey where the numbers come, each line as tall as its text
+    const inl = (w) => `<span class="skel-bar skel-in" style="width:${w}%"></span>`, labels = ["Total", "Won", "Average", "Profit factor", "Deepest drawdown", "Longest losing run", "System quality"];
+    // D168: the System view's tiles hold the backtest and the forward value side by side: its skeleton has the same two columns
+    const two = source === "system", side = (w) => `<span><i>${w}</i><span>${inl(60)}</span></span>`; // each bar on a line of its own, as tall as the text
+    const val = (i) => (two ? `<span class="rp-vs">${side("Backtest")}${side("Forward")}</span>` : inl(55));
+    const sub = (i) => (two ? null : i === 6 ? `${inl(90)}<br>${inl(60)}` : inl(60));
+    return head + `<div class="rp-tiles${two ? " rp-tiles-vs" : ""}" aria-busy="true">${labels.map((l, i) => tile(l + (i > 2 ? '<span class="info-i skel-i" aria-hidden="true"></span>' : ""), val(i), sub(i))).join("")}</div>`
       + `<section class="rp-card rp-edge"><div class="rp-card-h">${bar(30, 14)}</div>${Array.from({ length: 6 }, () => `<div style="padding:10px 0">${bar(100)}</div>`).join("")}</section>`;
   }
   function render() {
@@ -108,22 +122,34 @@
     const trades = pick();
     const s = NexusReports.summary(trades), eq = NexusReports.equity(trades);
     const seg = `<div class="seg rp-src" role="group" aria-label="Which trades">${SOURCES.map(([k, t]) => `<button type="button" data-src="${k}" aria-pressed="${k === source}">${t}</button>`).join("")}</div>`;
-    const head = `<div class="rp-head"><h2>Statistics</h2>${seg}<p class="rp-n${s.enough ? "" : " few"}" id="rpN">${loaded ? sampleNote(s.n) : ""}</p></div><p class="rp-says" id="rpSays">${SAYS[source]}</p>`;
+    // D165, the trader: "I'm not sure on how many years you are backtesting, it should be visible": the period the trades span
+    const ts = trades.map((t) => t.entryTime || t.entryAt || t.exitAt).filter(Number.isFinite), d0 = ts.length ? Math.min(...ts) : null, d1 = ts.length ? Math.max(...ts) : null;
+    const dayFmt = new Intl.DateTimeFormat("en-GB", { timeZone: "Europe/Berlin", day: "numeric", month: "short", year: "numeric" });
+    const yrs = d0 != null ? (d1 - d0) / (365.25 * 864e5) : 0;
+    const span = d0 != null ? ` <span class="rp-span" id="rpSpan">${yrs >= 1 ? `${yrs.toFixed(1)} years` : ((n) => `${n} day${n === 1 ? "" : "s"}`)(Math.max(1, Math.round((d1 - d0) / 864e5)))}: ${dayFmt.format(new Date(d0))} to ${dayFmt.format(new Date(d1))}</span>` : "";
+    const head = `<div class="rp-head"><h2>Statistics</h2>${seg}<p class="rp-n${s.enough ? "" : " few"}" id="rpN">${loaded ? sampleNote(s.n) : '<span class="skel-bar skel-in" style="width:80px"></span>'}</p></div><p class="rp-says" id="rpSays">${SAYS[source]}${loaded ? span : ' <span class="rp-span"><span class="skel-bar skel-in" style="width:250px"></span></span>'}</p>`;
     if (!loaded) { body.innerHTML = skeleton(head); return; }
     if (!s.n) {
       body.innerHTML = head + `<div class="rp-empty"><p>${source === "forward" ? "No forward trade has closed yet." : source === "backtest" ? "No backtest trade yet." : "No trade yet."}</p></div>` + edgeHtml();
       return;
     }
-    const pf = NexusReports.profitFactor(trades), q = NexusReports.sqn(trades);
+    // D168: the System view sets the backtest and the forward test side by side in every tile, so the two can be compared
+    const bt = trades.filter((t) => t.source === "backtest"), fw = trades.filter((t) => t.source === "forward"), two = source === "system";
+    const M = (ts) => { const x = NexusReports.summary(ts), e = NexusReports.equity(ts); return { x, pf: NexusReports.profitFactor(ts), q: NexusReports.sqn(ts), dd: NexusReports.maxDrawdown(e), run: NexusReports.longestLosingRun(ts) }; };
+    const mall = M(trades), mb = two ? M(bt) : null, mf = two ? M(fw) : null;
+    const vs = (f) => `<span class="rp-vs"><span><i>Backtest</i>${bt.length ? f(mb) : "-"}</span><span><i>Forward</i>${fw.length ? f(mf) : "-"}</span></span>`;
+    const V = (f, sub) => (two ? [vs(f), null] : [f(mall), sub ? sub(mall) : null]);
+    const T = (label, [v, sub]) => tile(label, v, sub);
+    const tilesHtml = T("Total", V((m) => Rs(m.x.totalR), (m) => `${m.x.n} trade${m.x.n === 1 ? "" : "s"}`))
+      + T("Won", V((m) => `${pct(m.x.winRate)}`, (m) => `${m.x.wins} of ${m.x.n}`))
+      + T("Average", V((m) => Rs(m.x.expectancy), () => "a trade"))
+      + T(`Profit factor<button type="button" class="info-i" data-tip="The R won divided by the R lost. Above 1 the setups make more than they lose, above 1.5 is strong." aria-label="The R won divided by the R lost. Above 1 the setups make more than they lose, above 1.5 is strong."><svg class="ic" aria-hidden="true" focusable="false"><use href="#i-info"/></svg></button>`, V((m) => (m.pf == null ? "No loss" : m.pf.toFixed(2)), () => "won R over lost R"))
+      + T(`Deepest drawdown<button type="button" class="info-i" data-tip="The largest fall of the equity curve from a peak to a later low, in R. The evaluation's floor is 6R." aria-label="The largest fall of the equity curve from a peak to a later low, in R. The evaluation's floor is 6R."><svg class="ic" aria-hidden="true" focusable="false"><use href="#i-info"/></svg></button>`, V((m) => Rs(m.dd, false), () => "from a peak"))
+      + T(`Longest losing run<button type="button" class="info-i" data-tip="The most losses in a row. Plan for a run like it: with 1R a trade it is that many R down before the next win." aria-label="The most losses in a row. Plan for a run like it: with 1R a trade it is that many R down before the next win."><svg class="ic" aria-hidden="true" focusable="false"><use href="#i-info"/></svg></button>`, V((m) => `${m.run}`, () => "losses in a row"))
+      + T(`System quality<button type="button" class="info-i" data-tip="Van Tharp's System Quality Number: the average R over its spread, times the square root of the number of trades (up to 100). Above 2.5 is good, above 3 excellent." aria-label="Van Tharp's System Quality Number: the average R over its spread, times the square root of the number of trades (up to 100). Above 2.5 is good, above 3 excellent."><svg class="ic" aria-hidden="true" focusable="false"><use href="#i-info"/></svg></button>`, V((m) => (m.q ? `${m.q.value.toFixed(2)}${two ? "" : ` <span class="rp-of">${m.q.band}</span>`}` : two ? "-" : "None yet"), (m) => (m.q ? "SQN. Above 2.5 good, above 3 excellent" : "Two trades at least")));
     body.innerHTML = head
-      + `<div class="rp-tiles">`
-      + tile("Total", `${Rs(s.totalR)}`, `${s.n} trade${s.n === 1 ? "" : "s"}`)
-      + tile("Won", `${pct(s.winRate)}`, `${s.wins} of ${s.n}`)
-      + tile("Average", `${Rs(s.expectancy)}`, "a trade")
-      + tile(`Profit factor<button type="button" class="info-i" data-tip="The R won divided by the R lost. Above 1 the setups make more than they lose, above 1.5 is strong." aria-label="The R won divided by the R lost. Above 1 the setups make more than they lose, above 1.5 is strong."><svg class="ic" aria-hidden="true" focusable="false"><use href="#i-info"/></svg></button>`, pf == null ? "No loss" : pf.toFixed(2), "won R over lost R")
-      + tile(`Deepest drawdown<button type="button" class="info-i" data-tip="The largest fall of the equity curve from a peak to a later low, in R. The evaluation's floor is 6R." aria-label="The largest fall of the equity curve from a peak to a later low, in R. The evaluation's floor is 6R."><svg class="ic" aria-hidden="true" focusable="false"><use href="#i-info"/></svg></button>`, `${Rs(NexusReports.maxDrawdown(eq), false)}`, "from a peak")
-      + tile(`Longest losing run<button type="button" class="info-i" data-tip="The most losses in a row. Plan for a run like it: with 1R a trade it is that many R down before the next win." aria-label="The most losses in a row. Plan for a run like it: with 1R a trade it is that many R down before the next win."><svg class="ic" aria-hidden="true" focusable="false"><use href="#i-info"/></svg></button>`, `${NexusReports.longestLosingRun(trades)}`, "losses in a row")
-      + tile(`System quality<button type="button" class="info-i" data-tip="Van Tharp's System Quality Number: the average R over its spread, times the square root of the number of trades (up to 100). Above 2.5 is good, above 3 excellent." aria-label="Van Tharp's System Quality Number: the average R over its spread, times the square root of the number of trades (up to 100). Above 2.5 is good, above 3 excellent."><svg class="ic" aria-hidden="true" focusable="false"><use href="#i-info"/></svg></button>`, q ? `${q.value.toFixed(2)} <span class="rp-of">${q.band}</span>` : "None yet", q ? "SQN. Above 2.5 good, above 3 excellent" : "Two trades at least")
+      + `<div class="rp-tiles${two ? " rp-tiles-vs" : ""}">`
+      + tilesHtml
       + `</div>`
       + edgeHtml()
       // D157, the trader: "I don't like big tables with a big gap ... the cards are too big": the curve and the spread side by side,
@@ -153,12 +179,19 @@
     return `<table class="rp-table"><thead><tr><th scope="col"><span class="sr">Which trades</span></th><th scope="col" class="num">Trades</th><th scope="col" class="num">Won</th><th scope="col" class="num">Average</th></tr></thead><tbody><tr><th scope="row">After a loss</th><td class="num">${a.n}</td><td class="num">${pct(a.winRate)}</td><td class="num">${Rs(a.expectancy)}</td></tr><tr><th scope="row">All trades</th><td class="num">${whole.n}</td><td class="num">${pct(whole.winRate)}</td><td class="num">${Rs(whole.expectancy)}</td></tr></tbody></table>`;
   }
   // D153: each family, its forward record beside its backtest, the most trusted first: does the edge hold live?
+  // D168: grouped under Backtest and Forward, the order is the rank (the trusted first), a hyphen where there is no trade, the
+  // first ten and a button for all (the trader: "the content feels like it's pushed from the side ... taking so much space")
+  let edgeAll = false;
   function edgeHtml() {
     if (!fams.length) return "";
-    const cell = (p) => (p.n ? `<td class="num">${p.n}</td><td class="num">${pct(p.win)}</td><td class="num">${Rs(p.n ? p.R / p.n : null)}</td>` : `<td class="num k">0</td><td></td><td></td>`);
-    const gap = (f) => { if (!f.forward.n || !f.backtest.n) return "<td></td>"; const d = Math.round(100 * (f.forward.win - f.backtest.win)); return `<td class="num ${d >= 0 ? "up" : "down"}">${d > 0 ? "+" : ""}${d}</td>`; };
-    const rows = fams.map((f) => `<tr><td class="num k">${f.rank}</td><th scope="row">${esc(f.family)}</th>${cell(f.backtest)}${cell(f.forward)}${gap(f)}</tr>`).join("");
-    return `<section class="rp-card rp-edge"><div class="rp-card-h"><h3>The edge, backtest against forward</h3><p class="k">Ranked by the record. The last column is the forward win rate minus the backtest's, in points.</p></div><div class="tbl-wrap"><table class="rp-table"><thead><tr><th scope="col" class="num">Rank</th><th scope="col">Setup family</th><th scope="col" class="num">Backtest</th><th scope="col" class="num">Won</th><th scope="col" class="num">Avg</th><th scope="col" class="num">Forward</th><th scope="col" class="num">Won</th><th scope="col" class="num">Avg</th><th scope="col" class="num">Gap<button type="button" class="info-i" data-tip="The forward win rate minus the backtest win rate, in points. Near zero or above means the edge holds live." aria-label="The forward win rate minus the backtest win rate, in points. Near zero or above means the edge holds live."><svg class="ic" aria-hidden="true" focusable="false"><use href="#i-info"/></svg></button></th></tr></thead><tbody>${rows}</tbody></table></div></section>`;
+    const nil = (c) => `<td class="num k${c}">-</td>`;
+    const cell = (p) => (p.n ? `<td class="num grp">${p.n}</td><td class="num">${pct(p.win)}</td><td class="num">${Rs(p.R / p.n)}</td>` : nil(" grp") + nil("") + nil(""));
+    const gap = (f) => { if (!f.forward.n || !f.backtest.n) return nil(" grp"); const d = Math.round(100 * (f.forward.win - f.backtest.win)); return `<td class="num grp ${d >= 0 ? "up" : "down"}">${d > 0 ? "+" : ""}${d}</td>`; };
+    const shown = edgeAll ? fams : fams.slice(0, 10);
+    const rows = shown.map((f) => `<tr><th scope="row">${esc(f.family)}</th>${cell(f.backtest)}${cell(f.forward)}${gap(f)}</tr>`).join("");
+    const sub = `<th scope="col" class="num grp">Trades</th><th scope="col" class="num">Won</th><th scope="col" class="num">Average</th>`;
+    const more = fams.length > 10 ? `<div class="rp-more"><button type="button" class="btn plain sm" data-edge-all>${edgeAll ? "Show the first 10" : `Show all ${fams.length} families`}</button></div>` : "";
+    return `<section class="rp-card rp-edge"><div class="rp-card-h"><h3>Each family, backtest and forward</h3><p class="k">The most trusted first. Difference: the forward win rate minus the backtest's, in points.</p></div><div class="tbl-wrap"><table class="rp-table rp-edge-t"><thead><tr class="rp-groups"><th scope="col" rowspan="2">Setup family</th><th scope="colgroup" colspan="3" class="grp">Backtest</th><th scope="colgroup" colspan="3" class="grp">Forward</th><th scope="col" rowspan="2" class="num grp">Difference<button type="button" class="info-i" data-tip="The forward win rate minus the backtest win rate, in points. Near zero or above means the edge holds live." aria-label="The forward win rate minus the backtest win rate, in points. Near zero or above means the edge holds live."><svg class="ic" aria-hidden="true" focusable="false"><use href="#i-info"/></svg></button></th></tr><tr>${sub}${sub}</tr></thead><tbody>${rows}</tbody></table></div>${more}</section>`;
   }
   async function load() {
     try { const r = await fetch("/api/reports/trades", { cache: "no-store" }); all = (await r.json()).trades || []; } catch (e) { all = []; }
@@ -166,6 +199,7 @@
     loaded = true; render();
   }
   document.addEventListener("click", (e) => {
+    if (e.target.closest && e.target.closest("[data-edge-all]")) { edgeAll = !edgeAll; render(); return; }
     const b = e.target.closest && e.target.closest(".rp-src [data-src]"); if (!b) return;
     source = b.dataset.src; try { localStorage.setItem(KEY, source); } catch (err) { /* storage blocked */ } render();
   });

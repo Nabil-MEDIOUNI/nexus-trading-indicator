@@ -49,6 +49,22 @@ if (
     import time
 
     time.sleep(30)
+if (
+    "You write the trader's side" in prompt
+):  # D162: the trader's turn of the reviewer's talk
+    talk = prompt.split("THE TALK SO FAR:", 1)[1]
+    n = talk.count("TRADER:")
+    if "(Claude says it is done)" in talk or n >= 2:
+        print("FINISH")
+    elif n == 0:
+        print(
+            "I saw London take the Asia low and the 5m turn up, so the system bought the retest. What do you see?"
+        )
+    else:
+        print(
+            "The target sat under the 15m zone, the facts say nothing more about it. My doubt is the stop, it was tight."
+        )
+    sys.exit(0)
 if "WRITE WHAT HAPPENED" in prompt:  # the story of a trade (/api/lab/trades/story)
     print("STORY: 05:00 | The Asia low was taken and price turned up")
     print("STORY: 05:30 | The rules bought after the 15m turned")
@@ -61,6 +77,10 @@ if "PROPOSE THE VERDICT" in prompt:  # the verdict (/api/lab/trades/verdict)
     print("BETTER: Chasing, no retracement")
     print("GRADE: A | A clean turn after a small sweep")
     print("NAME: London Asia low sweep")
+    if "RAISED BY THE SYSTEM" in prompt:  # D160: a system trade's lesson
+        print("CAUSE: stop | the stop sat inside the wick of the London high at 09:40")
+        print("LESSON: same | 101.5 | same | past the wick")
+        print("CONFIDENCE: medium | a second wick above")
     sys.exit(0)
 if (
     "WRITE THE SCRIPT" in prompt

@@ -8,6 +8,13 @@
 //   table(byTf, tf, opts)                -> { cols, rows: Float32Array(n * cols.length), n } the table of timeframe tf
 //        byTf  { "5m": bars, "15m": bars, "1h": bars, "4h": bars, "1d": bars, "1w": bars } oldest first, the same coin
 //        opts  { from, to } the candle times to keep (the warm up before `from` is read, not written)
+//              { seed: { "<tf>": { day, fvgs, obs, eqs } } } D172: the zones standing at `day` from the whole history
+//              (zonesOf on every candle before it, then standingAt): a zone stands until it is closed through or taken,
+//              years later, so a short window cannot know the old ones. The window's own zones from `day` on are kept.
+//   zonesOf(bars, tf)                    -> { fvgs, obs, eqs } the zones of a series, each { knownAt, endAt, ... }
+//   standingAt(zones, day)               -> the zones known before `day` and not ended before it (endAt null from then on)
+//   rollSeed(seed, bars, tf, day)        -> the seed carried to a later `day` over the candles between (ended ones out,
+//                                           the new ones from these candles in)
 //   Every value is known at the candle's close: a higher timeframe is read from its last candle closed by then, a zone or a
 //   level from the moment it was known and until it ended. NaN where a value does not exist yet.
 (function (root, factory) {
@@ -77,10 +84,43 @@
     // the last change of character's index, per candle
     const chochAt = new Array(bars.length).fill(-1);
     for (let i = 0, last = -1; i < bars.length; i++) { if (internal[i].isChoch) last = i; chochAt[i] = last; }
+    const { fvgs, obs, eqs } = zonesOf(bars, tf);
+    return { bars, tf, ms, swing, internal, ema, rsi, atr: atrSeries(bars), relVol: relVolSeries(bars), legFrom, legTo, chochAt, fvgs, obs, eqs };
+  }
+  // the zones of a series: FVGs and order blocks until a close goes through them, equal highs and lows until a wick takes them
+  function zonesOf(bars, tf) {
+    const ms = TF_MS[tf];
     const fvgs = F.fvgs(bars, ms).map((z) => ({ dir: z.dir, lo: z.lo, hi: z.hi, knownAt: z.knownAt, endAt: z.closedThroughAt }));
     const obs = OB.annotate(OB.findOrderBlocks(bars, ms), bars, ms).map((z) => ({ dir: z.dir, lo: z.lo, hi: z.hi, knownAt: z.formedTime, endAt: z.closedThroughTime }));
     const eqs = C.events(bars, tf, ["equal"]).map((e) => { const high = e.kind === "eqh", lv = e.level2; let taken = null; for (let k = firstAtOrAfter(bars, e.knownAt); k < bars.length; k++) if (high ? bars[k].high > lv : bars[k].low < lv) { taken = bars[k].time; break; } return { high, level: lv, knownAt: e.knownAt, endAt: taken }; });
-    return { bars, tf, ms, swing, internal, ema, rsi, atr: atrSeries(bars), relVol: relVolSeries(bars), legFrom, legTo, chochAt, fvgs, obs, eqs };
+    return { fvgs, obs, eqs };
+  }
+  // D172: the zones standing at `day` (known before it, not ended before it), their end left open: the candles from `day` on end them
+  function standingAt(z, day) {
+    // a zone that ended at the day itself (an FVG closed through by the candle that closes at midnight) does not stand at it: the
+    // table's sweep drops a zone at its end (endAt <= t), and the candles from the day on cannot end it again (LTC 2026-09-27)
+    const keep = (list) => list.filter((x) => x.knownAt < day && (x.endAt == null || x.endAt > day)).map((x) => ({ ...x, endAt: null }));
+    return { day, fvgs: keep(z.fvgs), obs: keep(z.obs), eqs: keep(z.eqs) };
+  }
+  // the end of a seeded zone on the candles from its day on, by the same rules as zonesOf: an FVG or an order block when a candle
+  // closes through it (at that candle's close), an equal high or low when a wick takes it (at that candle's open time)
+  function endSeeded(seed, bars, ms) {
+    const j = firstAtOrAfter(bars, seed.day);
+    const closeEnd = (z) => { for (let k = j; k < bars.length; k++) { const b = bars[k]; if (z.dir === 1 ? b.close < z.lo : b.close > z.hi) return b.time + ms; } return null; };
+    const wickEnd = (e) => { for (let k = j; k < bars.length; k++) if (e.high ? bars[k].high > e.level : bars[k].low < e.level) return bars[k].time; return null; };
+    return { fvgs: seed.fvgs.map((z) => ({ ...z, endAt: closeEnd(z) })), obs: seed.obs.map((z) => ({ ...z, endAt: closeEnd(z) })), eqs: seed.eqs.map((e) => ({ ...e, endAt: wickEnd(e) })) };
+  }
+  // the zones of a window with the seed in place of the ones the window knew before the seed's day
+  function seeded(own, seed, bars, ms) {
+    const old = endSeeded(seed, bars, ms), fresh = (list) => list.filter((x) => x.knownAt >= seed.day);
+    return { fvgs: old.fvgs.concat(fresh(own.fvgs)), obs: old.obs.concat(fresh(own.obs)), eqs: old.eqs.concat(fresh(own.eqs)) };
+  }
+  // the seed carried from its day to a later one over the window's candles: what stood and was not ended, and what the window
+  // knew between the two days and did not end before the later one
+  function rollSeed(seed, bars, tf, day) {
+    if (!seed || day <= seed.day) return seed;
+    const ms = TF_MS[tf], z = seeded(zonesOf(bars, tf), seed, bars, ms);
+    return standingAt(z, day);
   }
   const firstAtOrAfter = (bars, t) => { let lo = 0, hi = bars.length; while (lo < hi) { const m = (lo + hi) >> 1; if (bars[m].time < t) lo = m + 1; else hi = m; } return lo; };
 
@@ -136,6 +176,8 @@
   // ---- the table of one timeframe
   function table(byTf, tf, opts = {}) {
     const S = {}; for (const t of TFS) if (byTf[t] && byTf[t].length) S[t] = series(byTf[t], t);
+    // D172: the zones standing before the window, from the whole history
+    if (opts.seed) for (const t of Object.keys(opts.seed)) if (S[t] && opts.seed[t]) Object.assign(S[t], seeded(S[t], opts.seed[t], S[t].bars, S[t].ms));
     const s = S[tf], bars = s.bars, ms = s.ms, nC = COLUMNS.length;
     const from = opts.from == null ? -Infinity : opts.from, to = opts.to == null ? Infinity : opts.to;
     const keep = []; for (let i = 0; i < bars.length; i++) if (bars[i].time >= from && bars[i].time < to) keep.push(i);
@@ -228,5 +270,5 @@
   // one row as an object (tests, probes)
   const rowOf = (t, r) => { const o = Object.fromEntries(t.cols.map((c, k) => [c, t.rows[r * t.cols.length + k]])); o.time = EPOCH + o.tmin * MIN; return o; };
 
-  return { COLUMNS, TFS, TF_MS, WINDOWS, EPOCH, series, table, rowOf };
+  return { COLUMNS, TFS, TF_MS, WINDOWS, EPOCH, series, table, rowOf, zonesOf, standingAt, rollSeed };
 });

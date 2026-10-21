@@ -30,6 +30,7 @@ class Detector(threading.Thread):
         fresh=None,
         tick=15.0,
         clock=None,
+        progress=None,
     ):
         super().__init__(daemon=True, name="live-detector")
         self.script = os.path.join(cockpit_dir, "tools", "detect-live.js")
@@ -49,11 +50,26 @@ class Detector(threading.Thread):
         )  # True when every coin's minutes are up to date (the keeper caught up)
         self.tick = tick
         self.clock = clock or time.time
-        self.last_ok = None  # the wall clock (ms) of the last run that imported
-        self.woke_at = None  # the wall clock (ms) of the last wake still being caught up, else None
+        # D169: how far every coin's minutes reach (ms, the least of them), for the page's "candles to Tue 14:00"
+        self.progress = progress or (lambda: None)
+        # D169: the start of the gap being caught up (the last run before it): every look back reaches it until the minutes
+        # are complete, so a week closed loses no trade
+        self.gap_from = None
+        self.catch_tries = 0
+        # the wall clock (ms) of the last run that imported, kept on disk: a restart that missed no run is not a gap (the trader,
+        # 2026-10-19: "the catching up is stuck forever": every restart had counted as one)
+        self._mark = os.path.join(lab_dir, "detector.json")
+        self.last_ok = self._read_mark()
+        self.last_error = None  # the last failure in words, for the page (None once a run went through)
         self.retry_at = (
             0  # a catch up that failed tries again after a minute, not every tick
         )
+        # the wall clock (ms) of the gap still being caught up (a start after a gap, a wake), else None
+        self.woke_at = int(self.clock() * 1000) if self.needs_catch_up() else None
+        # what a catch up is doing (the trader: "it takes so long, I don't know why"): "candles" while the keeper brings the
+        # minutes up to date (seconds: the page waits), "detecting" while the run back reads them (the page shows its rows, which
+        # the server already ended from the fresh minutes)
+        self.phase = "candles" if self.woke_at else None
 
     def stop(self):
         self._halt.set()
@@ -66,11 +82,36 @@ class Detector(threading.Thread):
             args,
             capture_output=True,
             text=True,
-            timeout=240,
+            # D172: a run that makes a coin's zone seed from the whole history (a first start, a month closed) takes a few minutes
+            timeout=900,
         )
         if r.returncode != 0:
             raise RuntimeError((r.stderr or r.stdout or "")[-300:])
         return json.loads(r.stdout or "{}")
+
+    def _read_mark(self):
+        try:
+            with open(self._mark, encoding="utf-8") as f:
+                v = json.load(f).get("lastRunAt")
+            return int(v) if isinstance(v, (int, float)) else None
+        except (OSError, ValueError):
+            return None
+
+    def _write_mark(self):
+        try:
+            tmp = self._mark + ".tmp"
+            with open(tmp, "w", encoding="utf-8") as f:
+                json.dump({"lastRunAt": self.last_ok}, f)
+            lab_store.replace_file(tmp, self._mark)
+        except OSError:
+            pass  # the next run writes it again
+
+    def needs_catch_up(self):
+        """A gap: no run kept yet, or the last one older than a cycle and two minutes (runs were missed)."""
+        return (
+            self.last_ok is None
+            or self.clock() * 1000 - self.last_ok > (self.cycle + 120) * 1000
+        )
 
     def status(self):
         """What the page needs to trust what it shows: when the last detection ran, and whether one is catching up."""
@@ -81,7 +122,15 @@ class Detector(threading.Thread):
         return {
             "lastRunAt": self.last_ok,
             # only a start or a wake is catching up; a detector that fell behind (runs failing) says so apart
-            "catchingUp": bool(self.woke_at) or self.last_ok is None,
+            "catchingUp": bool(self.woke_at),
+            "phase": (self.phase or "candles") if self.woke_at else None,
+            "gapFrom": self.gap_from
+            if self.woke_at
+            else None,  # D169: the look back reaches this moment
+            "coveredUntil": self.progress()
+            if self.woke_at
+            else None,  # the least of every coin's minutes
+            "lastError": self.last_error,
             "behind": bool(behind and not self.woke_at),
             "wokeAt": self.woke_at,
         }
@@ -99,9 +148,32 @@ class Detector(threading.Thread):
             self.log(f"live detection skipped a coin: {e}")
         counts = lab_store.import_findings(self.lab_dir, findings, "live")
         self.last = dict(counts, at=int(time.time() * 1000), live=len(findings))
+        self.record(
+            ok=True,
+            rows=len(findings),
+            added=counts.get("added", 0),
+            skipped=len(got.get("errors") or []),
+        )
         self.last_ok = int(self.clock() * 1000)
+        self.last_error = None
+        self._write_mark()
         self._settle()
         return self.last
+
+    def record(self, **line):
+        """D168: every check in the day's log (Live's footer, Today's log): when, how many rows, how many new, any error. Kept in
+        the lab folder, so a restart keeps the day; the file keeps its last 3000 lines."""
+        path = os.path.join(self.lab_dir, "detector-runs.jsonl")
+        try:
+            with open(path, "a", encoding="utf-8") as f:
+                f.write(json.dumps(dict(line, at=int(time.time() * 1000))) + chr(10))
+            if os.path.getsize(path) > 600_000:
+                with open(path, encoding="utf-8") as f:
+                    keep = f.readlines()[-3000:]
+                with open(path, "w", encoding="utf-8") as f:
+                    f.writelines(keep)
+        except OSError:
+            pass
 
     def _settle(self):
         try:
@@ -110,18 +182,38 @@ class Detector(threading.Thread):
             self.log(f"settling the open trades failed: {str(e)[-300:]}")
 
     def catch_up(self):
-        """After a wake: the keeper's minutes first (two minutes at most), then a run back to the last one."""
-        until = self.clock() + 120
-        while not self._halt.is_set() and self.clock() < until and not self.fresh():
-            self._halt.wait(5)
-        since = self.last_ok
+        """After a wake or a start after a gap (D158, D169): the keeper's minutes first (two minutes at most, the first time),
+        then a run back over the whole gap. While some coin's minutes do not yet reach the present (a day or a week closed:
+        the keeper fills them from Kraken's trades, which takes longer), the gap stays open and the next check looks back over
+        it again; it closes only after a run back on complete minutes. True when it closed."""
+        if self.gap_from is None:
+            self.gap_from = self.last_ok
+        if not self.catch_tries:
+            until = self.clock() + 120
+            self.phase = "candles"
+            while not self._halt.is_set() and self.clock() < until and not self.fresh():
+                self._halt.wait(2)
+        self.catch_tries += 1
+        complete = self.fresh()
+        self.phase = "detecting"
+        self._settle()  # the open trades ended from the fresh minutes, before the run back
         try:
-            self.once(since=since)
+            self.once(since=self.gap_from)
         except Exception as e:  # noqa: BLE001 (the next tick tries again)
             self.log(f"live detection after the wake failed: {str(e)[-300:]}")
+            self.last_error = str(e)[-300:]
+            self.record(ok=False, error=self.last_error)
             self.retry_at = self.clock() + 60
             return False
+        if not complete:
+            # the minutes of the gap are still coming: looked back over again at the next check, until they are all here
+            self.phase = "candles"
+            self.retry_at = self.clock() + self.cycle
+            return False
         self.woke_at = None
+        self.phase = None
+        self.gap_from = None
+        self.catch_tries = 0
         return True
 
     def due(self, now):
@@ -135,9 +227,7 @@ class Detector(threading.Thread):
 
     def run(self):
         before = self.clock()
-        self.woke_at = int(
-            before * 1000
-        )  # a server that just started catches up at once too, not at the next 5m mark
+        # a server that starts after a gap catches up at once (woke_at set in __init__); one restarted a moment ago runs on
         nxt = self.due(before)
         settled = before
         while not self._halt.is_set():
@@ -160,6 +250,8 @@ class Detector(threading.Thread):
                     self.once()
                 except Exception as e:  # noqa: BLE001 (the next cycle tries again)
                     self.log(f"live detection failed: {str(e)[-300:]}")
+                    self.last_error = str(e)[-300:]
+                    self.record(ok=False, error=self.last_error)
             if now - settled >= 60:
                 settled = now
                 self._settle()

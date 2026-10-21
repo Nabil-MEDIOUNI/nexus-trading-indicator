@@ -45,6 +45,33 @@ function candlesOf(db, coin, now) {
   };
 }
 
+// D172, the trader: "it's been 2 days now, I didn't see any trade enter". The detector set beside the backtest of the same setups
+// (tools/live-vs-backtest.js) missed trades the backtest holds: an order block or an equal high stands until price closes through
+// it or takes it, years later, and the candles loaded above (50 days of 5m, 140 of 1h) cannot know the old ones; the research's
+// tables are built from 2017 (on DOGE on 2026-10-14, 971 cells of one day's rows differed, the 1H equal lows on every row). The
+// zones standing at a day's start come from the whole history once (zonesOf, standingAt: about 10 seconds a coin) and are carried
+// from day to day on the window's own candles (rollSeed), one file a coin; with them every column equals the research's.
+const ZONES_DIR = process.env.NEXUS_ZONES_DIR || path.join(process.env.LOCALAPPDATA || path.join(require("os").homedir(), ".nexus-cockpit"), "nexus-cockpit", "live-zones");
+const ZONE_TFS = ["5m", "15m", "1h", "4h"], ZONES_V = 1, ROLL_WARM = 20 * DAY; // a day's new zones need this much window before it
+function zoneSeed(db, coin, c, day) {
+  // one file a coin with the seeds of its last days: a run, a catch up after a week closed too, starts from the latest seed at or
+  // before its day and carries it forward on the window's candles; the whole history is read only when none is near enough
+  const file = path.join(ZONES_DIR, `${coin}.json`), byTf = { "5m": c.b5, "15m": c.b15, "1h": c.b1h, "4h": c.htf["4h"] };
+  let cache = null;
+  try { cache = JSON.parse(fs.readFileSync(file, "utf8")); } catch (e) { cache = null; }
+  const seeds = cache && cache.v === ZONES_V && cache.seeds ? cache.seeds : {};
+  if (seeds[day]) return seeds[day];
+  const from = Object.keys(seeds).map(Number).filter((d) => d < day && ZONE_TFS.every((tf) => byTf[tf].length && byTf[tf][0].time <= d - ROLL_WARM)).sort((a, b) => b - a)[0];
+  const seed = {};
+  if (from != null) for (const tf of ZONE_TFS) seed[tf] = Fe.rollSeed(seeds[from][tf], byTf[tf], tf, day);
+  else for (const tf of ZONE_TFS) seed[tf] = Fe.standingAt(Fe.zonesOf(T.load(db, coin, tf, 0, day).filter((b) => b.time + Fe.TF_MS[tf] <= day), tf), day);
+  seeds[day] = seed;
+  const keep = Object.keys(seeds).map(Number).sort((a, b) => b - a).slice(0, 20), kept = {};
+  for (const d of keep) kept[d] = seeds[d];
+  try { fs.mkdirSync(ZONES_DIR, { recursive: true }); const tmp = `${file}.${process.pid}.tmp`; fs.writeFileSync(tmp, JSON.stringify({ v: ZONES_V, coin, seeds: kept })); fs.renameSync(tmp, file); } catch (e) { /* a seed not saved is made again next run */ }
+  return seed;
+}
+
 // a finding of the live list
 function finding(coin, key, o) {
   return Object.assign({ id: `live|${coin}|${key}`, coin, tf: "5m", source: "live" }, o);
@@ -52,20 +79,22 @@ function finding(coin, key, o) {
 const stateOf = (outcome, now) => (!outcome || !outcome.filled ? "entry" : outcome.exit ? "closed" : "active");
 const resultOf = (outcome) => (outcome && outcome.exit ? { exit: outcome.exit, R: outcome.R, at: outcome.exitAt } : undefined);
 
-function scan(coin, c, now, from) {
+function scan(coin, c, now, from, db) {
   const out = [];
   if (c.b5.length < 500) return out; // the finder's own floor: too little history for the swings and the sessions
   // D158: two days back, or back to the last run when the computer slept longer (14 days at most: the candles reach 50)
   const since = Math.max(now - 14 * DAY, Math.min(now - 2 * DAY, Number.isFinite(from) ? from : Infinity));
-  // ---- 1. the London setup (the finder of D134 to D136; D157: one setup among the others, no "Mine" in its name)
-  for (const f of T.findIn(c, coin, since, now + 1)) {
+  // ---- 1. the London setup (the finder of D134 to D136). D165, the trader: "London Asia Sweep ... if they are no longer
+  // valuable, I don't need them": 32 percent over the four years (14.4), it is detected no more; NEXUS_LONDON_SETUP=1 brings it back
+  const LONDON_ON = process.env.NEXUS_LONDON_SETUP === "1";
+  if (LONDON_ON) for (const f of T.findIn(c, coin, since, now + 1)) {
     if (f.orderAt > now) continue;
     const state = stateOf(f.outcome, now);
     out.push(finding(coin, `london|${f.orderAt}|${f.side}`, { side: f.side, kz: f.kz, setup: f.setup, orderAt: f.orderAt, touchAt: f.touchAt, entry: f.entry, stop: f.stop, target: f.target, facts: f.facts, study: f.study || "", live: { state, since: f.orderAt }, result: resultOf(f.outcome) }));
   }
   // London open now: an Asia level touched and no change of character yet is a forming setup
   const boxes = K.sessionBoxes(c.b5), days = K.dayLevels(c.b5), ldn = boxes.find((x) => x.key === "London" && x.start <= now && x.end > now);
-  if (ldn) {
+  if (ldn && LONDON_ON) {
     const levels = K.kzLevels(ldn, boxes, days, c.b5).filter((lv) => lv.key === "Asia" && lv.today);
     for (const ev of K.touches(ldn, levels, c.b5)) {
       if (out.some((f) => f.touchAt === ev.t && /^London Asia Sweep/.test(f.setup))) continue;
@@ -76,7 +105,9 @@ function scan(coin, c, now, from) {
   // the research's record now, not setups. The engines' views of the recent days stay for the autopsy program's setups below.
   const ctx = E2.prepare({ b5: c.b5, b15: c.b15, b1h: c.b1h, b4h: c.htf["4h"], b1d: c.htf["1d"], b1w: c.htf["1w"] }, c.minutes);
   const recent = E2.days(ctx).slice(-3);
-  const tab = Fe.table({ "5m": c.b5, "15m": c.b15, "1h": c.b1h, "4h": c.htf["4h"], "1d": c.htf["1d"], "1w": c.htf["1w"] }, "5m", { from: since });
+  // D172: the zones standing at the UTC day the rows start in, from the whole history (a caller without the database, a test, reads the window alone)
+  const seedDay = since - (since % DAY), seed = db ? zoneSeed(db, coin, c, seedDay) : null;
+  const tab = Fe.table({ "5m": c.b5, "15m": c.b15, "1h": c.b1h, "4h": c.htf["4h"], "1d": c.htf["1d"], "1w": c.htf["1w"] }, "5m", { from: since, seed: seed || undefined });
   const nC = tab.cols.length, CI = Object.fromEntries(tab.cols.map((n, i) => [n, i]));
   const tctx = { coin, n: tab.n, get: (r, col) => tab.rows[r * nC + CI[col]], time: (r) => Fe.EPOCH + tab.rows[r * nC + CI.tmin] * MIN };
   // ---- 4. the autopsy program's setups (D145): every event the rules match, on every coin, whether or not a trade is open (D147)
@@ -88,12 +119,15 @@ function scan(coin, c, now, from) {
     const studyOf = (s) => `The autopsy program (D145): ${s.n} trades over the 4 years one at a time per coin, ${Math.round(100 * s.win)} percent won, each year at 60 percent or more.`;
     // 4a. base C: a 5m structure event on the event's side
     const cSetups = AUTOPSY.filter((s) => s.base === "C");
+    const b5At = new Map(c.b5.map((b) => [b.time, b]));
     if (cSetups.length) for (let r = 1; r < tab.n; r++) {
       const ev = tctx.get(r, "inEvent");
       if (!ev) continue;
       const w = tctx.get(r, "window"), into = tctx.get(r, "minIntoWindow"), wlen = WLEN[w] || 240;
       if (into < 30 || into > wlen - 10) continue;
-      const side = ev, t = tctx.time(r), close = tctx.get(r, "close"), atr = tctx.get(r, "atr"), get = (col) => tctx.get(r, col), htf = htfAt(t + M5);
+      // D165: the entry is the 5m candle's own close (the feature table holds it in 32 bits: 59.91999816894531 for 59.92)
+      const t = tctx.time(r), bar5 = b5At.get(t), close = bar5 ? bar5.close : tctx.get(r, "close");
+      const side = ev, atr = tctx.get(r, "atr"), get = (col) => tctx.get(r, col), htf = htfAt(t + M5);
       for (const v of ["A", "B"]) {
         const stop = v === "A" ? R.STOPS.swingLeg(tctx, r, side) : R.STOPS.extreme(6)(tctx, r, side), risk = stop == null ? NaN : side * (close - stop), riskPct = (100 * risk) / close;
         if (!(risk > 0) || riskPct > 3) continue;
@@ -118,7 +152,8 @@ function scan(coin, c, now, from) {
       if (!row || !row.first) continue;
       const here = lSetups.filter((s) => s.rule.pair == null || s.rule.pair === pairIdx);
       if (!here.length) continue;
-      let fired = 0;
+      const fired = new Set(); // D166: the families that traded this take (each family's forming gives way to its own trade only)
+      const featsAt = {}; // D172: the features read at each kind's turn on each timeframe, for the words of a forming row that ends
       for (const kind of ["rev", "cont"]) {
         const x = row.k && row.k[kind], kindCode = kind === "rev" ? 1 : 2, side = kind === "rev" ? -row.first : row.first;
         if (!x || !x.T) continue;
@@ -127,15 +162,18 @@ function scan(coin, c, now, from) {
           if (!T || T > now || T < since + M5) continue;
           const r = rowAtTab(tab, T - M5);
           if (r < 0) continue;
-          const get = (col) => tctx.get(r, col), close = get("close"), atr = get("atr"), risk = row.sweepExt == null ? NaN : side * (close - row.sweepExt), riskPct = (100 * risk) / close;
           const f2 = (x.f && x.f[conf]) || {};
+          // D170: the risk with the sweep stop from the sweep's extreme up to the order (x.f[conf].ext), a reversal's only (a
+          // break's stop is past its pullback: the measure stays empty, as it always was)
+          const get = (col) => tctx.get(r, col), close = get("close"), atr = get("atr"), risk = kind === "rev" && Number.isFinite(f2.ext) ? side * (close - f2.ext) : NaN, riskPct = (100 * risk) / close;
           const feats = A.features({ get, side, htf: htfAt(T), risk: { riskPctSweep: risk > 0 ? riskPct : NaN, stopAtrSweep: risk > 0 && atr ? risk / atr : NaN }, lvl: { pair: pairIdx, first: row.first, kind: kindCode, before: BEFORE[row.before] ?? NaN, refDuring: row.refDuring == null ? NaN : DURING[row.refDuring], confChoch: f2.choch ? 1 : 0, touchMin: row.touchAt ? (row.touchAt - row.start) / MIN : NaN, confMin: (T - row.start) / MIN, refRangePct: row.refHigh && row.refLow ? (100 * (row.refHigh - row.refLow)) / close : NaN, f2 } });
+          featsAt[`${kind}|${conf}`] = feats;
           for (const s of here) {
             if (s.rule.conf !== confCode || s.rule.kind !== kindCode || !A.holds(s.rule, feats)) continue;
             const key = `${conf}|close|${s.rule.stopKind}|${s.rule.target === 1.5 ? "R1.5" : s.rule.target === 2 ? "R2" : "level"}`, got = E2.position(ctx, d, p, kind, key);
             if (!got || got.side !== side) continue;
             const [R_, , , entry, stop, target, T0, exit, filledAt, exitAt] = got.res;
-            fired++;
+            fired.add(s.family || String(s.name).split(", ")[0]);
             out.push(finding(coin, `autopsy|${s.key}|${T0}|${side}`, { side, kz: p.kz, tf: conf === "c5" ? "5m" : "15m", setup: s.name, orderAt: T0, touchAt: row.touchAt, entry, stop, target, facts: [
               { t: row.touchAt || row.start, text: `Price reached the ${row.first === 1 ? "high" : "low"} (${said(row.first === 1 ? row.H : row.L)}), the first side the window took` },
               ...s.rule.conds.map((cd, i) => ({ t: T0, text: s.rule.words[i].replace(/^./, (q) => q.toUpperCase()) })),
@@ -148,28 +186,82 @@ function scan(coin, c, now, from) {
       // take (the trader: "trades forming from setups that we know of"), named after it, so Live ranks it by its record. A family
       // of "the high" waits only on a take of the high, "the low" on the low, "high or low" on both; a reversal trades against the
       // take, a break with it.
-      if (!fired && kz.end > now && row.touchAt && !(row.k && Object.values(row.k).some((x) => x.T && Object.values(x.T).some((T) => T <= now)))) {
+      // D162 (14.6), the trader: "I need forming trades to form way before ... it's meant for anticipating the trades": before
+      // the take, while the window is open and price stands within NEAR of the reference session's high or low, every family
+      // that waits on that side shows as near the level (no position, no plan beyond the level, never an alert): the trader
+      // has the time to read the chart before the take and the turn. The nearer of the two levels is the one said.
+      if (!fired.size && kz.end > now && !row.touchAt && row.H > 0 && row.L > 0 && c.b5.length) {
+        const NEAR = 0.0025, px = c.b5[c.b5.length - 1].close, dH = Math.abs(row.H - px) / px, dL = Math.abs(px - row.L) / px;
+        const nearSide = dH <= NEAR || dL <= NEAR ? (dH <= dL ? 1 : -1) : 0;
+        if (nearSide) {
+          const level = nearSide === 1 ? row.H : row.L, dist = nearSide === 1 ? dH : dL;
+          for (const s of here) {
+            const fam = s.family || String(s.name).split(", ")[0], m = / (high or low|high|low) (reversal|break)$/.exec(fam);
+            if (!m || (m[1] === "high" && nearSide !== 1) || (m[1] === "low" && nearSide !== -1)) continue;
+            const rev = m[2] === "reversal", side = rev ? -nearSide : nearSide;
+            out.push(finding(coin, `autopsy-near|${pairIdx}|${kz.start}|${fam}`, { side, kz: p.kz, setup: `${fam} (near)`, orderAt: kz.start, touchAt: null, entry: null, stop: null, target: null, plan: { level }, facts: [
+              { t: now - (now % M5), text: `Price is ${(100 * dist).toFixed(2)} percent from the ${nearSide === 1 ? "high" : "low"} (${said(level)}), not taken yet` },
+              { t: now - (now % M5), text: `${fam}: ${rev ? "a reversal, it would trade against the take" : "a break, it would trade with the take"} once the ${nearSide === 1 ? "high" : "low"} is taken and the turn closes` },
+            ], live: { state: "near", since: now - (now % M5) }, endsAt: kz.end }));
+          }
+        }
+      }
+      // D166, the trader: "they just appear and then disappear": a family waits on its own kind's turn, so a reversal's turn
+      // closing ends the reversal families only (it ended every family of the take, the breaks still waiting vanished with them)
+      // a variant waits on its own kind's turn on its own timeframe (rule.conf 1 the 5m, 2 the 15m): when that turn closed
+      const turnOf = (s, kind) => { const T = row.k && row.k[kind] && row.k[kind].T, t = T && T[s.rule.conf === 2 ? "c15" : "c5"]; return t && t <= now ? t : null; };
+      if (kz.end > now && row.touchAt) {
         const fams = new Map();
         for (const s of here) {
           const fam = s.family || String(s.name).split(", ")[0], m = / (high or low|high|low) (reversal|break)$/.exec(fam);
           if (!m || (m[1] === "high" && row.first !== 1) || (m[1] === "low" && row.first !== -1)) continue;
-          if (!fams.has(fam)) fams.set(fam, { n: 0, rev: m[2] === "reversal" });
-          fams.get(fam).n++;
+          const kind = m[2] === "reversal" ? "rev" : "cont";
+          if (fired.has(fam)) continue; // its trade is on the list
+          if (!fams.has(fam)) fams.set(fam, { n: 0, waiting: 0, rev: m[2] === "reversal", turn: null, kind, wait: new Set(), vars: [] });
+          const g = fams.get(fam), t = turnOf(s, kind);
+          g.n++;
+          g.vars.push({ s, conf: s.rule.conf === 2 ? "c15" : "c5", t });
+          if (!t) { g.waiting++; g.wait.add(s.rule.conf === 2 ? "c15" : "c5"); }
+          else if (!g.turn || t > g.turn.t) g.turn = { t, tf: s.rule.conf === 2 ? "15m" : "5m" };
         }
         const where = p.key.split("|")[1] === "NYAM" ? "New York AM" : p.key.split("|")[1];
-        // D157, the trader: "at least I should know what to expect, the positions are important". The position if the turn
-        // closed now, the way the setups set it (engine/session-edge2.js): the entry at the last close, the stop past the furthest
-        // point price reached since the take (a hair beyond, BUF), the target at 1.5R. A reversal's stop sits past the sweep, a
-        // break's past its pullback. Planned, never an order: it moves with every candle until the turn closes.
-        const level = row.first === 1 ? row.H : row.L, last = c.b5[c.b5.length - 1], px0 = last ? last.close : NaN, BUF = 0.0001;
-        const planOf = (side) => {
-          let ext = side === 1 ? Infinity : -Infinity;
-          for (let i = c.b5.length - 1; i >= 0 && c.b5[i].time >= row.touchAt - M5; i--) { const v = side === 1 ? c.b5[i].low : c.b5[i].high; if (side === 1 ? v < ext : v > ext) ext = v; }
-          const stop = ext - side * ext * BUF, risk = side * (px0 - stop);
-          return Number.isFinite(risk) && risk > 0 ? { level, entry: px0, stop, target: px0 + side * 1.5 * risk } : { level };
+        const level = row.first === 1 ? row.H : row.L;
+        // D165, the trader: "the forming has to be clear what it is actually looking for": the confirmation is the first 5m or
+        // 15m candle that closes past the last internal swing point the trade's way (session-edge2 kindOf: an internal CHoCH or
+        // BOS); a break also needs that close past the level taken. The price each timeframe's close must pass:
+        const need = (frame, side, rev) => {
+          const p = frame && frame.internal && frame.internal.pending, v = p ? (side === 1 ? p.up : p.down) : null;
+          if (v == null) return null;
+          return rev ? v : side === 1 ? Math.max(v, level) : Math.min(v, level);
         };
+        // D166, the trader: "we cannot have any confusing parts in the system". A forming row draws no position: the stop is the
+        // furthest point price reaches until the turn closes, so before that any drawn position is a guess that moves (the replay of
+        // 2026-10-20: 86 forming rows in 4 hours, 2 became trades; one was drawn squashed under its own level). The row carries the
+        // level taken and the close each timeframe waits for; the position is the trade's, drawn once the turn has closed.
+        // D172, the trader: "I see two conditions ... if the candle closes beyond this 5 minutes, and it did ... Why is there two
+        // conditions?": a family showed the 5m and the 15m close whatever its variants wait on (London: Asia high or low reversal
+        // has one variant, on the 15m). Only the closes its waiting variants wait for are given.
+        // D172, the trader: "the trades that are forming now. They say 5 minutes. What does that mean?": a row's timeframe was the
+        // default 5m whatever its variants wait on; a forming row now carries the turn it waits for (15m when every waiting variant
+        // confirms on the 15m), the chart opens on it
+        const planOf = (side, rev, g) => { const o = { level }; if (g.wait.has("c5")) o.need5 = need(ctx.f5, side, rev); if (g.wait.has("c15")) o.need15 = need(ctx.f15, side, rev); return o; };
+        // a variant's conditions in words, and the ones that did not hold at its turn with the value they had
+        const valueOf = (v) => (v == null || Number.isNaN(v) ? "none" : Number.isInteger(v) ? String(v) : String(+(+v).toPrecision(3)));
+        const failedOf = (g, v) => { const f = featsAt[`${g.kind}|${v.conf}`]; if (!f) return []; return v.s.rule.conds.map((c, i) => (A.holdsOne(c, f) ? null : `${v.s.rule.words[i]} (it was ${valueOf(f[c.feature])})`)).filter(Boolean); };
+        const berlin = (t) => new Intl.DateTimeFormat("en-GB", { timeZone: "Europe/Berlin", hour: "2-digit", minute: "2-digit" }).format(new Date(t));
         for (const [fam, g] of fams) {
-          out.push(finding(coin, `autopsy-forming|${pairIdx}|${kz.start}|${fam}`, { side: g.rev ? -row.first : row.first, kz: p.kz, setup: `${fam} (forming)`, orderAt: row.touchAt, touchAt: row.touchAt, entry: null, stop: null, target: null, plan: planOf(g.rev ? -row.first : row.first), facts: [{ t: row.touchAt, text: `Price reached the ${row.first === 1 ? "high" : "low"} (${said(row.first === 1 ? row.H : row.L)}) of ${where}: ${g.n} variant${g.n > 1 ? "s" : ""} of this setup wait for the 5m or 15m turn, then the conditions are read` }], live: { state: "forming", since: row.touchAt } }));
+          if (!g.waiting) {
+            // D166: its turn closed and no variant's conditions held: it ends here, said, never silently (Live leaves it out, D157;
+            // its page and the notification centre say why)
+            // D172: which condition did not hold, and what it was, so the trader sees why: "Not held: Asia session level more
+            // than 1.31 percent ahead (it was 0.42)"
+            const misses = g.vars.map((v) => failedOf(g, v)).filter((x) => x.length), first = misses[0] || [];
+            const said1 = first.length ? ` Not held: ${first.slice(0, 2).join(" and ")}${first.length > 2 ? `, and ${first.length - 2} more` : ""}${misses.length > 1 ? `. ${misses.length - 1} other variant${misses.length > 2 ? "s" : ""} also failed` : ""}.` : "";
+            const sd = g.rev ? -row.first : row.first, why = `The ${g.turn.tf} turn ${sd === 1 ? "up" : "down"} closed at ${berlin(g.turn.t)} Berlin, but the conditions of ${g.n === 1 ? "this setup" : `its ${g.n} variants`} did not hold: no trade.${said1}`.slice(0, 300);
+            out.push(finding(coin, `autopsy-forming|${pairIdx}|${kz.start}|${fam}`, { side: sd, kz: p.kz, tf: g.vars.some((v) => v.conf === "c5") ? "5m" : "15m", setup: `${fam} (forming)`, orderAt: row.touchAt, touchAt: row.touchAt, entry: null, stop: null, target: null, facts: [{ t: row.touchAt, text: `Price reached the ${row.first === 1 ? "high" : "low"} (${said(row.first === 1 ? row.H : row.L)}) of ${where}` }, { t: g.turn.t, text: why }], live: { state: "expired", since: row.touchAt, expiredAt: g.turn.t, why }, endsAt: kz.end }));
+            continue;
+          }
+          out.push(finding(coin, `autopsy-forming|${pairIdx}|${kz.start}|${fam}`, { side: g.rev ? -row.first : row.first, kz: p.kz, tf: g.wait.has("c5") ? "5m" : "15m", setup: `${fam} (forming)`, orderAt: row.touchAt, touchAt: row.touchAt, entry: null, stop: null, target: null, plan: planOf(g.rev ? -row.first : row.first, g.rev, g), facts: [{ t: row.touchAt, text: `Price reached the ${row.first === 1 ? "high" : "low"} (${said(row.first === 1 ? row.H : row.L)}) of ${where}: ${g.waiting} variant${g.waiting > 1 ? "s" : ""} of this setup wait${g.waiting > 1 ? "" : "s"} for the ${[...g.wait].map((c) => (c === "c5" ? "5m" : "15m")).join(" or ")} turn, then ${g.waiting > 1 ? "their" : "its"} conditions are read` }, ...g.vars.filter((v) => !v.t).map((v) => ({ t: row.touchAt, text: `${v.s.key}, on the ${v.conf === "c5" ? "5m" : "15m"}, needs at its turn: ${v.s.rule.words.join(", ")}`.slice(0, 300) }))], live: { state: "forming", since: row.touchAt }, endsAt: kz.end }));
         }
       }
     }
@@ -192,12 +284,18 @@ function scan(coin, c, now, from) {
 
 function run(opts = {}) {
   const now = opts.now || Date.now(), db = new DatabaseSync(T.HISTORY, { readOnly: true }), findings = [];
-  try { for (const coin of opts.coins || T.COINS) { try { findings.push(...scan(coin, candlesOf(db, coin, now), now, opts.since)); } catch (e) { findings.push({ error: `${coin}: ${e.message}` }); } } } finally { db.close(); }
+  try { for (const coin of opts.coins || T.COINS) { try { findings.push(...scan(coin, candlesOf(db, coin, now), now, opts.since, db)); } catch (e) { findings.push({ error: `${coin}: ${e.message}` }); } } } finally { db.close(); }
   return { at: now, findings: findings.filter((f) => !f.error), errors: findings.filter((f) => f.error).map((f) => f.error) };
 }
 
 if (require.main === module) {
   const a = process.argv.slice(2), get = (k) => (a.includes(k) ? a[a.indexOf(k) + 1] : null);
+  // D172: --zones makes every coin's seed for today's run ahead of it (the first time from the whole history, about 10 s a coin)
+  if (a.includes("--zones")) {
+    const now = get("--now") ? +get("--now") : Date.now(), db = new DatabaseSync(T.HISTORY, { readOnly: true });
+    for (const coin of get("--coins") ? get("--coins").split(",") : T.COINS) { const t0 = Date.now(), since = now - 2 * DAY; zoneSeed(db, coin, candlesOf(db, coin, now), since - (since % DAY)); process.stderr.write(`${coin} ${Date.now() - t0} ms\n`); }
+    db.close(); process.exit(0);
+  }
   const res = run({ coins: get("--coins") ? get("--coins").split(",") : undefined, now: get("--now") ? +get("--now") : undefined, since: get("--since") ? +get("--since") : undefined });
   process.stdout.write(JSON.stringify(res));
 }

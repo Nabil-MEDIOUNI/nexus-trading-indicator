@@ -10,7 +10,9 @@ const T = require("../../../tools/find-setups.js");
 const B = require("../00_master_dataset/build.js");
 const Fe = require("../../../engine/features.js");
 
-const MIN = 60000, M5 = 5 * MIN, HOUR = 60 * MIN, DAY = 24 * HOUR, CAP = 36 * HOUR;
+// D160: no time exit (the trading rules since 2026-09-23; the trader, 2026-10-19: "if the trade is open, still running, never close
+// it"). NEXUS_CAP_HOURS=36 gives the program's first record back (it closed a trade 36 hours after its entry).
+const MIN = 60000, M5 = 5 * MIN, HOUR = 60 * MIN, DAY = 24 * HOUR, CAP = Number(process.env.NEXUS_CAP_HOURS) > 0 ? Number(process.env.NEXUS_CAP_HOURS) * HOUR : Infinity;
 const FEE = 0.0005, SLIP = 0.0002; // the Journal's fee, 0.05 percent round trip (D52), and slippage of 0.02 percent a side
 const GROUP_A = new Set(["BTC", "ETH", "SOL", "XRP", "DOGE", "LTC", "ADA", "ALGO"]);
 const WINDOW = { 1: "Asia", 2: "London", 3: "after London", 4: "New York AM", 5: "NY midday", 6: "New York PM", 7: "after New York PM" };
@@ -30,8 +32,7 @@ function candlesOf(coin) {
 const at = (b, t) => { let lo = 0, hi = b.length; while (lo < hi) { const m = (lo + hi) >> 1; if (b[m].time < t) lo = m + 1; else hi = m; } return lo; };
 
 // a trade entered at the market at time `from` (a candle's close), stop and target prices, played on the 5m candles: the first of
-// stop or target (a candle reaching both read by its minutes, the stop when the minutes cannot say), closed at the 5m close 36
-// hours after the entry at the latest. Returns { R, exit, exitAt, hours } or null when no candles follow.
+// stop or target (a candle reaching both read by its minutes, the stop when the minutes cannot say), never closed by time (D160). Returns { R, exit, exitAt, hours } or null when no candles follow.
 function play(coin, side, from, entry, stop, target) { return playOn(candlesOf(coin), side, from, entry, stop, target); }
 // the same on given candles ({ b5, m1(from, to) }): the tests feed synthetic ones
 function playOn({ b5, m1 }, side, from, entry, stop, target) {

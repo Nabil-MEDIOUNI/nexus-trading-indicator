@@ -529,6 +529,8 @@
     }
     self.replay = {
       get on() { return rp.on; },
+      // D160: the moments the replay holds candles for ([first close, last close]): a moment outside needs the chart loaded there
+      range() { const all = rp.on ? rp.all : state.bars, ms = TF_MS[state.tf]; return all && all.length > 1 ? { from: all[1].time + ms, to: all[all.length - 1].time + ms } : null; },
       state: () => ({ on: rp.on, playing: !!rp.timer, time: rp.on && state.bars.length ? state.bars[state.bars.length - 1].time : null, moment: rp.on ? rp.moment : null, atEnd: rp.on && rp.moment >= Date.now() - (Date.now() % MIN) }),
       // start(t): the candle that opened at or before t is the last one shown (the moment is its close)
       start(t) {

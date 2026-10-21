@@ -1475,9 +1475,10 @@ def verdict_prompt(
     checks=None,
     picture=None,
     state=None,
+    system=None,
 ):
     """The prompt for the verdict Claude proposes (D76): the short answers the trader picks from, and the grade it would give,
-    from the whole review of this trade and the trader's other trades."""
+    from the whole review of this trade and the trader's other trades. A system trade (D160) also gets its lesson asked."""
     return f"""{_eyes(picture)}You and a day trader review trades in the Nexus Cockpit to define the trader's setups. PROPOSE THE VERDICT on this
 trade, for the trader to pick from. You know the whole review and the trader's other trades (below): judge this trade by the
 trader's own standards as they show there, not by yours, and judge the process before the result (a loss with the rules kept
@@ -1493,9 +1494,144 @@ Each label says one fact of THIS trade that the chart or the conversation shows;
 already in use (below) says the same thing, use it word for word, so one label means one thing on every trade. A broken step
 of the setup's script is a BETTER line. No em dashes.
 
-LABELS ALREADY IN USE: {", ".join(labels) or "(none yet)"}
+{lesson_ask(system)}LABELS ALREADY IN USE: {", ".join(labels) or "(none yet)"}
 
 {picture_text(trade, around, line, ground, others, story_, checks=checks, state=state)}"""
+
+
+# D160: why a system trade lost, in one of these words, so the setup's review can count them
+CAUSES = {
+    "variance": "the setup was read right and its rules kept: the market did not follow",
+    "detector": "the detector misread the chart: what it saw is not what the chart shows",
+    "entry": "the entry was wrong: too early, too late or at the wrong price",
+    "stop": "the stop was wrong: too tight, or not past the level that mattered",
+    "target": "the target was wrong: past a level that stopped the move",
+    "context": "the timeframes above or the session were against the trade",
+    "invalid": "this is not a valid setup at all: it should not have been raised",
+}
+
+
+def lesson_ask(system):
+    """The lines a system trade's verdict adds (D160): the cause, its evidence, the lesson position and how sure."""
+    if not system:
+        return ""
+    causes = "\n".join(f"  {k}: {v}" for k, v in CAUSES.items())
+    return f"""THIS TRADE WAS RAISED BY THE SYSTEM, NOT BY THE TRADER: setup {system.get("setup") or "(unnamed)"}, {system.get("result") or "result not known"}.
+Judge the system, not the trader, by the system's own rules: its setups trade every window of the day on purpose, the
+killzones and the windows between them (After London, New York midday, After New York PM), weekends included, so a trade's
+window or day is never what makes it invalid; invalid means the setup's own steps did not happen on the chart. Read every
+swing as the last leg and the one before it on that timeframe (higher high and higher low is up, lower high and lower low is
+down, a live leg past the last extreme overrides), and name a timeframe against the trade only when its two legs say so.
+One standard for every trade (the second reader, 2026-10-20): the grade is Skip only when a step of THIS setup's own rule did
+not happen on the chart; the higher timeframes against the trade, the trader's own script, a zone or a level the setup never
+asked for are the cause context (or target, entry, stop), with the grade A, because the system kept its rule. The detector's
+level rule is by design: a reference level taken before the window opened becomes the gap's extreme, so a level that is not
+the session's own high or low is not an error. Every clock time is Berlin time.
+Add these lines too:
+CAUSE: <one word from the list> | <the evidence: one fact of the chart or the line of moments, with its minute in Berlin time>
+LESSON: <entry price> | <stop price> | <target price> | <one line: why this position is the better one>      none when the
+cause is variance or invalid; a price that stays the system's is written as same
+CONFIDENCE: <low or medium or high> | <one line: what would change your mind>
+THE CAUSES:
+{causes}
+The lesson is a position the setup's rule could have given at the same moment, from what was known then: never one read from
+what came after. A stop that sits where the move later turned is hindsight, not a lesson. Each price of the LESSON line
+sits at a level the chart showed before the order and the why names that level and the minute it was made (the leg's 0.5
+from its high and low, a session high or low, a previous period's high or low, a zone's edge); a price within a few ticks
+of a high or low made after the order, with no such level there, is hindsight and is not written. The system plays your
+LESSON position on the same minutes: name a cause only when changing that part would have changed the result.
+
+"""
+
+
+def trader_turn_prompt(trade, finding, dialog, line):
+    """D162: the trader's next message in the talk, written by Claude from the facts of a system trade (the trader, 2026-10-19:
+    "review as if I'm the one reviewing it ... start, talk it through, wait for the Claude that exists in the application"). The
+    first turn tells what the trader saw before the entry; later turns answer what the app's Claude asked, from the facts; when
+    the app's Claude says it is done, or nothing is open, the answer is the single word FINISH."""
+    facts = (
+        "\n".join(
+            f"  {_iso(x.get('t'))[11:16] if isinstance(x.get('t'), (int, float)) else ''}  {x.get('text')}"
+            for x in (finding or {}).get("facts") or []
+        )
+        or "  (none)"
+    )
+    talk = (
+        "\n".join(
+            f"{'CLAUDE' if m.get('from') == 'claude' else 'TRADER'}: {m.get('text')}"
+            + (f"\n  (open: {'; '.join(m['open'])})" if m.get("open") else "")
+            + ("\n  (Claude says it is done)" if m.get("done") else "")
+            for m in dialog or []
+        )
+        or "(the talk has not started)"
+    )
+    r = (finding or {}).get("result") or {}
+    return f"""You write the trader's side of a trade review in the Nexus Cockpit. The trader is a day trader who speaks plainly, in
+short sentences, in the first person, and names levels, sessions and timeframes by their names. The trade was raised by the
+trader's own system (the setup below), it ran by the system's rules and it {"lost" if r.get("R", 0) <= 0 else "won"}. The trader
+reviews it with the Cockpit's Claude to learn why: they are honest about the loss, never defensive, never inventing a feeling or
+a fact that is not below.
+
+THE TRADE: {trade.get("coin")} {"buy" if trade.get("side") == 1 else "sell"} on the {trade.get("tf")}, entry {trade.get("entry")}, stop {trade.get("stop")}, target {trade.get("target")}, the order at {_iso(trade.get("orderAt") or trade.get("entryTime"))[11:16]} Berlin.
+THE SETUP: {(finding or {}).get("setup") or trade.get("name") or "(unnamed)"}
+THE FACTS THE SYSTEM RECORDED AT THE ORDER (the only facts you may use):
+{facts}
+THE LINE OF MOMENTS (what the chart showed, in Berlin time):
+{moments_text(line)[:3000]}
+
+THE TALK SO FAR:
+{talk}
+
+Write the trader's next message only, nothing else: two to four sentences. The first message tells what the trader saw before
+the entry and why the system took it, then asks Claude what it sees. A later message answers every open point of Claude's last
+message from the facts above (when the facts do not say, say so in one clause and move on), and adds one honest doubt about the
+trade when there is one. Never repeat a point already made in the talk: when Claude's open points are ones the trader already
+answered, write exactly FINISH. When Claude says it is done, or its last message has nothing open and the trader has answered
+twice or more, write exactly FINISH. No em dashes, no semicolons, no lists."""
+
+
+def parse_lesson(text):
+    """A system trade's lesson told apart (D160): {cause, evidence, entry, stop, target, why, confidence, unsure}. None without
+    a known cause. A price written as same stays None (the system's own)."""
+    out = {}
+    for raw in (text or "").splitlines():
+        line = raw.strip().strip("*").strip()
+        low = line.lower()
+        body = line.split(":", 1)[1].strip(" *") if ":" in line else ""
+        parts = [x.strip() for x in body.split("|")]
+        if low.startswith("cause:") and "cause" not in out:
+            word = parts[0].lower().strip(" .")
+            if word in CAUSES:
+                out["cause"], out["evidence"] = (
+                    word,
+                    plain_text(parts[1] if len(parts) > 1 else "")[:300],
+                )
+        elif low.startswith("lesson:") and "why" not in out and len(parts) >= 3:
+            for k, v in zip(("entry", "stop", "target"), parts[:3]):
+                out[k] = (
+                    None if v.lower().strip(" .") in ("same", "none", "") else _price(v)
+                )
+            out["why"] = plain_text(parts[3] if len(parts) > 3 else "")[:300]
+        elif low.startswith("confidence:") and "confidence" not in out:
+            word = parts[0].lower().strip(" .")
+            if word in ("low", "medium", "high"):
+                out["confidence"], out["unsure"] = (
+                    word,
+                    plain_text(parts[1] if len(parts) > 1 else "")[:300],
+                )
+    if "cause" not in out:
+        return None
+    if out["cause"] in (
+        "variance",
+        "invalid",
+    ):  # nothing to move: the rule held, or the setup should not exist
+        out.update(entry=None, stop=None, target=None)
+    out.setdefault("why", "")
+    out.setdefault("confidence", "low")
+    out.setdefault("unsure", "")
+    for k in ("entry", "stop", "target"):
+        out.setdefault(k, None)
+    return out
 
 
 def parse_verdict(text):
@@ -1521,6 +1657,7 @@ def parse_verdict(text):
         "grade": grade,
         "why": why,
         "names": names[:3],
+        "lesson": parse_lesson(text),
     }
 
 

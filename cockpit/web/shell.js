@@ -69,20 +69,70 @@
   if (window.ResizeObserver) new ResizeObserver(set).observe(bar); else window.addEventListener("resize", set);
 })();
 
-// D157, the trader: "something says prices idle, I don't know what that means, nor the dot". The chip says whether the prices
-// on screen are live from Kraken, in plain words; with no live price on screen it is not shown at all.
+// D166, the trader: "a feature ... in the top bar at the right ... an indication that the live detection is actually working: if
+// there's a warning or an error, I would know thanks to the badge colour and the text". The chip is always there and says the
+// whole system's state: the detector first (its last check, a catch up, an error), then the prices (D157: in plain words).
+// Green: all is working. Blue: catching up or connecting. Red: something is wrong, the words say what.
 (function () {
-  const SAY = { live: ["on", "Live prices", "Prices come live from Kraken"], polling: ["warn", "Prices every 5 s", "Kraken's live feed is down: prices are asked every 5 seconds"], reconnecting: ["warn", "Reconnecting", "The live feed from Kraken dropped: reconnecting"], connecting: ["busy", "Connecting", "Connecting to Kraken's live prices"] };
-  function paint(state) {
+  const FEED = { polling: ["warn", "Prices every 5 s", "Kraken's live feed is down: prices are asked every 5 seconds"], reconnecting: ["warn", "Prices reconnecting", "The live feed from Kraken dropped: reconnecting"], connecting: ["busy", "Connecting", "Connecting to Kraken's live prices"] };
+  const LATE = 15 * 60000, DUE = 7 * 60000;
+  let det = null, feed = "off", unreachable = false;
+  const hhmm = new Intl.DateTimeFormat("en-GB", { timeZone: "Europe/Berlin", hour: "2-digit", minute: "2-digit" });
+  function state() {
+    const now = Date.now(), last = det && det.lastRunAt, said = last ? `The last check was at ${hhmm.format(new Date(last))} Berlin.` : "No check yet.";
+    if (unreachable) return ["warn", "Server not reachable", "The Cockpit's server does not answer: nothing is detected or settled until it is back."];
+    if (det && det.detector === false) return ["warn", "Detection off", "The server runs without the detector: no setup is found."];
+    if (det && det.lastError) return ["warn", "Detection error", `The last check failed: ${det.lastError}. ${said}`];
+    if (det && det.catchingUp) return ["busy", "Catching up", `The system is getting the candles it missed, then checks them. ${said}`];
+    if (det && (det.behind || (last && now - last > LATE))) return ["warn", "Detection late", `The detector should check every five minutes. ${said}`];
+
+    if (FEED[feed]) return FEED[feed];
+    if (!det) return ["busy", "Connecting", "Asking the server for the detector's state."];
+    return ["on", "Live", `The detector checks the closed 5m candles every five minutes${last && now - last <= DUE ? "" : ", the next one is due"}. ${said}${feed === "live" ? " Prices come live from Kraken." : ""}`];
+  }
+  function paint() {
     const chip = document.getElementById("liveChip"); if (!chip) return;
-    const s = SAY[state];
-    chip.hidden = !s; if (!s) return;
+    const s = state();
+    chip.hidden = false;
     document.getElementById("liveDot").className = "dot " + s[0] + (s[0] === "busy" ? " pulse" : "");
     document.getElementById("liveStatus").textContent = s[1];
     chip.dataset.tip = s[2];
+    chip.dataset.state = s[0];
   }
-  window.addEventListener("nexus:feeds", (e) => paint(e.detail && e.detail.state));
-  const first = () => paint(typeof KrakenFeed !== "undefined" ? KrakenFeed.state : "off");
+  async function ask() {
+    try { const r = await fetch("/api/live/status", { cache: "no-store" }); if (!r.ok) throw new Error(r.status); det = await r.json(); unreachable = false; }
+    catch (e) { unreachable = true; }
+    paint();
+  }
+  // D169, the trader: "a loader spinner in the top bar so I can know that it's still happening. And refreshing the page
+  // should not affect it ... the server and the front end is just seeing where it is": the activity line says the server's
+  // jobs, asked every 10 seconds while one runs, every 30 seconds else
+  const STEP = { tables: "rebuilding the market tables", rebuild: "rebuilding the four years", judge: "judging the setups", candidates: "picking the candidates", build: "building their trades", gate: "keeping the system", compare: "comparing", apply: "switching the detector", import: "loading the Backtest list", losses: "reading the losses", search: "searching the fixes", judgeFixes: "judging the fixes" };
+  const JOB = { backtest: "Backtest", use: "Using the backtest", check: "Checking the system", losses: "Improving from the losses" };
+  let jobTimer = 0;
+  async function askJobs() {
+    clearTimeout(jobTimer);
+    let running = null;
+    try {
+      const j = await (await fetch("/api/improve", { cache: "no-store" })).json();
+      running = j && j.running;
+      const mins = running && j.startedAt ? Math.max(0, Math.round((Date.now() - j.startedAt) / 60000)) : 0;
+      if (typeof Activity !== "undefined") Activity.set("server-job", running ? `${JOB[running] || running}: ${STEP[j.step] || j.step || "running"}, ${mins} min` : null);
+    } catch (e) { /* the server does not answer: the chip says so */ }
+    if (typeof Activity !== "undefined") {
+      const cu = det && det.catchingUp, to = det && det.coveredUntil;
+      Activity.set("catch-up", cu ? `Catching up the missed time${to ? `: candles to ${hhmm.format(new Date(to))}` : ""}` : null);
+    }
+    jobTimer = setTimeout(askJobs, running || (det && det.catchingUp) ? 10000 : 30000);
+  }
+  document.addEventListener("click", (e) => {
+    const a = e.target.closest && e.target.closest("#activity");
+    if (a && typeof Activity !== "undefined" && Activity.has("server-job") && location.pathname !== "/improve") location.assign("/improve");
+  });
+  window.addEventListener("nexus:feeds", (e) => { feed = (e.detail && e.detail.state) || "off"; paint(); });
+  const first = () => { feed = typeof KrakenFeed !== "undefined" ? KrakenFeed.state : "off"; paint(); ask().then(askJobs); };
   if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", first); else first();
+  setInterval(() => { if (!document.hidden) ask(); }, 30000);
+  document.addEventListener("visibilitychange", () => { if (!document.hidden) ask(); });
 })();
 

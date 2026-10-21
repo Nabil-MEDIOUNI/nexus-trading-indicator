@@ -21,7 +21,9 @@ import time
 import numpy as np
 
 HERE = os.path.dirname(os.path.abspath(__file__))
-DATA = os.path.join(
+DATA = os.environ.get(
+    "AUTOPSY_DATA"
+) or os.path.join(  # D160: a rebuilt base beside the first
     os.environ.get("LOCALAPPDATA", os.path.expanduser("~")),
     "nexus-cockpit",
     "research",
@@ -351,7 +353,9 @@ def grow(F, names, kinds, won, year, grp, R, big, log):
 
 def counted(ids, coinv, t0, t1, won, year, grp):
     """D147: a rule's trades one at a time per coin, the same candle never twice. Returns (kept ids, the 14 counts)."""
-    ids = np.asarray(sorted(ids))
+    ids = np.asarray(
+        sorted(ids), dtype=int
+    )  # D170: a rule that takes no row counts no trade (an empty float array cannot index)
     order = np.lexsort((t0[ids], coinv[ids]))
     ids = ids[order]
     keep = []

@@ -17,7 +17,13 @@ function seed(app, n = 3, labels) {
   if (labels) fs.writeFileSync(path.join(app.dir, "lab", "labels.json"), JSON.stringify(labels));
 }
 const idOf = (k) => `rules|sweep|ALGO|15m|${AT - k * 900000}`;
-const ready = (page) => page.waitForFunction(() => typeof ChartView !== "undefined" && ChartView.lab && ChartView.chart && ChartView.chart.replay.on && ChartView.chart.state.ready);
+const chartReady = () => typeof ChartView !== "undefined" && ChartView.lab && ChartView.chart && ChartView.chart.replay.on && ChartView.chart.state.ready;
+// D165, the trader: "I cannot have an empty chart": a list opens with nothing picked, so a test picks its first trade, as the trader does
+const ready = async (page) => {
+  await page.waitForFunction(() => !!document.querySelector("#labItems button[data-trade]") || (typeof ChartView !== "undefined" && ChartView.chart && ChartView.chart.state.ready));
+  if (await page.locator(".lab.lab-nochart").count()) await page.locator("#labItems button[data-trade]").first().click();
+  await page.waitForFunction(chartReady);
+};
 const trades = (page) => page.evaluate(() => fetch("/api/lab/trades").then((r) => r.json()).then((d) => d.trades));
 // the verdict's quick answers are Claude's proposal (D76): ask for it, unless it is there
 const propose = async (page) => { if (!(await page.locator(".lab-quick-group").count())) await page.locator("#labPropose").click(); await expect(page.locator(".lab-quick-group").first()).toBeVisible({ timeout: 15000 }); };
@@ -28,6 +34,30 @@ const finished = async (page, id) => { await page.goto("/review?asof=" + ASOF); 
 const openLab = async (page, rest = "") => { await page.goto(`/review${rest}?asof=${ASOF}`); await ready(page); };
 
 test.use({ serverEnv: { NEXUS_CLAUDE_CMD: path.join(__dirname, "fake-claude.py") } });
+
+// D168, the trader: "if they are going to use Claude, so be it. But it has to be clear that it's going to be using Claude": every
+// button of a review that asks Claude names Claude on its face, through the steps of a review
+test("every button that asks Claude says Claude on its face", async ({ page, app }) => {
+  const CLAUDE = ["#labSend", "#labStart", "#labPropose", "#labStoryAsk", "#labRedo", "#labFill", "#labFinish", "#labCheck", "#labRetry", "[data-phrase]"];
+  seed(app, 1);
+  await finished(page, idOf(1)); // a review whose talk is done: the story, the verdict and the redo ask Claude
+  await openLab(page);
+  const seen = new Set();
+  const look = async () => {
+    for (const sel of CLAUDE) {
+      for (const b of await page.locator(sel).all()) {
+        if (!(await b.isVisible())) continue;
+        const words = ((await b.innerText()) + " " + ((await b.getAttribute("aria-label")) || "")).trim();
+        expect(words, sel).toMatch(/Claude/);
+        seen.add(sel);
+      }
+    }
+  };
+  await look();
+  await talk(page);
+  await look();
+  expect(seen.size, [...seen].join(" ")).toBeGreaterThanOrEqual(3);
+});
 
 // D143, 10.10d: one trade, two records linked: a review logs the ledger's trade, and Similar trades shows the setup's record
 test.describe("the review and the journal", () => {
@@ -1808,9 +1838,12 @@ test.describe("the Lab", () => {
     await expect(page.locator("#railReviews")).toHaveAttribute("aria-current", "page");
     const all = await trades(page);
     expect(all.length).toBe(before + 1);
-    const mine = all.find((t) => t.name && t.name.startsWith("London: Asia high reversal, sell"));
-    expect(mine && [mine.source, mine.ready, mine.entry, mine.side]).toEqual(["mine", false, 0.0968, -1]);
-    await expect(page.locator("#labGo")).toBeVisible(); // nothing is read before Go (D87)
+    const mine = all.find((t) => t.name && t.name.startsWith("London: Asia high reversal"));
+    expect(mine && [mine.source, mine.entry, mine.side]).toEqual(["mine", 0.0968, -1]);
+    // the trader, 2026-10-19: "the trades that come from the system come by themselves: I should not press Go, the position is
+    // locked": its review is read and locked by itself, no Go
+    await expect.poll(async () => { const t = (await trades(page)).find((x) => x.id === mine.id); return [t.ready, t.locked]; }, { timeout: 20000 }).toEqual([true, true]);
+    await expect(page.locator("#labGo")).toHaveCount(0);
   });
 
   test("Backtest holds thousands: the list in pages of 100, the setup filter and the others in the shared look, its numbers short", async ({ page, app }) => {

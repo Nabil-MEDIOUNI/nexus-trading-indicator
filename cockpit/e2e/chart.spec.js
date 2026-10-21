@@ -1036,7 +1036,7 @@ test.describe("a setup in the Lab (it replaced the review page's frame, D45)", (
     await page.goto(`/review/${encodeURIComponent("rules|" + s.id)}?asof=${o.asof || END}`);
   };
   const lastBar = (page) => page.evaluate(() => { const b = ChartView.chart.state.bars; return b[b.length - 1].time; });
-  test("blind at the setup's candle, forward through the trade, never a live candle, stop and target in view, no way out of the replay", async ({ page, socket, app }) => {
+  test("blind at the setup's candle, forward through the trade, never a live candle, stop and target in view, never out of the replay", async ({ page, socket, app }) => {
     await openSetup(page, app);
     await page.waitForFunction(() => typeof ChartView !== "undefined" && ChartView.chart && ChartView.chart.replay.on);
     expect(await lastBar(page)).toBe(AT - 900000); // the setup's own candle (it closed at AT)
@@ -1044,8 +1044,9 @@ test.describe("a setup in the Lab (it replaced the review page's frame, D45)", (
     expect(await lastBar(page)).toBe(AT); // the replay moves into the trade
     const live = Date.now() - (Date.now() % 900000);
     socket.ohlc("ALGO/USD", 15, { time: live, open: 1, high: 1, low: 1, close: 1 }); // a live candle must never land here
-    // a review is always a replay: no way out (no Jump to real time, no Replay toggle, Escape does nothing)
-    await expect(page.locator("#rpExit")).toBeHidden();
+    // a review is always a replay: no Replay toggle, Escape does nothing; D160, the trader: "the replay doesn't have a jump to
+    // real time option": Real time is there and stays in the replay, at the present
+    await expect(page.locator("#rpExit")).toBeVisible();
     await expect(page.locator("#cvReplay")).toBeHidden();
     await page.keyboard.press("Escape");
     await page.waitForTimeout(800);

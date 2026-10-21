@@ -11,7 +11,8 @@ const E1 = require("../../engine/session-edge.js");
 const H = require("../lib/harness.js");
 
 const DAY = 864e5;
-const FROM = Date.UTC(2017, 0, 1), TO = Date.UTC(2026, 9, 17); // 2017 and 2018: the hold out of iteration 2, never read before it
+// D164: LABEL_TO (an ISO day) ends the run on another day than the first run's 2026-10-17: the nightly refresh ends it today
+const FROM = Date.UTC(2017, 0, 1), TO = process.env.LABEL_TO ? Date.parse(process.env.LABEL_TO) : Date.UTC(2026, 9, 17); // 2017 and 2018: the hold out of iteration 2, never read before it
 const OUT = process.argv[3] || path.join(process.env.LOCALAPPDATA || path.join(os.homedir(), ".nexus-cockpit"), "nexus-cockpit", "research", "session-edge2", "v2"); // v2: the features per confirmation (the audit of 2026-10-17), the weekly, the new features
 
 // the candles of [a, z) with the warm-up each timeframe needs, and the days after for the trades to end

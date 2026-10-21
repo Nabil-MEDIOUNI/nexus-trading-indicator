@@ -178,6 +178,9 @@ function internalStructureSeries(bars, cbLength) {
     out[i] = { state: os, event: bullEvent || bearEvent, isChoch: (bullEvent && prevOs === -1) || (bearEvent && prevOs === 1), dir: bullEvent ? 1 : bearEvent ? -1 : 0, level: bullEvent ? upperVal : bearEvent ? lowerVal : null, pivotIdx: bullEvent ? upperIdx : bearEvent ? lowerIdx : null };
     prevClose = close;
   }
+  // D165: the price the next break needs, as of the last candle: a close above `up` breaks up, below `down` breaks down (null:
+  // that side's last swing point was already broken, a new one must form first). The forming rows say it in plain words.
+  out.pending = { up: upperCrossed ? null : upperVal, down: lowerCrossed ? null : lowerVal };
   return out;
 }
 

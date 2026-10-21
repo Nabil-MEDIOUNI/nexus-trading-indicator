@@ -5,6 +5,102 @@ this file lists what changed, newest first. Plain English, Berlin time.
 
 ## Unreleased, branch `edge-program`
 
+### D172, the live detector sees what the backtest sees (2026-10-21)
+
+- Fixed: the live detector knew only order blocks, FVGs and equal highs and lows from its recent candles. One that stood for longer was unknown to it, so it missed trades the backtest holds (2 of 81 in 14 days). It now carries every zone standing from the whole history, and it takes exactly the trades of the backtest.
+- Forward can show the trades of setups that left the detector (they are kept, marked Setup left). Before, they vanished from the page with no way to see them.
+- A forming setup shows only the candle close its variants wait for (no 5m price when they confirm on the 15m), each variant with its conditions, and says that the close lets the conditions be read. When it ends without a trade, it names the condition that did not hold and what it was.
+
+### D170 and D171, an honest backtest and the system that meets your rules (2026-10-21)
+
+- Fixed a look into the future: the stop of a sweep reversal was measured up to the first close back inside the level, which could be after the entry. Live, a trade could leave the list after its entry; in the research, two conditions knew later prices. Both now read the sweep's extreme up to the order.
+- On the honest data the 91 setups won 54.6 percent, under your 60 in every year. The detector now runs the 51 that meet your criteria: 61.7 percent, every year 61 to 62, about 3.5 trades a day, each beating random entries by 15 points or more. The forward trades of the setups that left are archived, never deleted.
+- Fixed: the L setups' backtest trades stopped on 17 October, so 7 forward trades were missing from the Backtest list. They are all there now, each with the same result as its forward trade.
+- The Improve page fits one screen: the three steps side by side, each result in its own tab.
+- How it works, What to do: a picture of who does what and eight short steps, each with a real picture of the page and the button to press ringed.
+
+### D169, your rules, every trade caught, improving from the losses (2026-10-20 night)
+
+- The backtest judges by your criteria: 60 percent in every year. The 62 percent was a margin added on top, never one of your rules.
+- After the laptop was closed for a day or a week, the system looks back over the whole time again and again until every coin's candles are complete, so no trade of those days is missed. The top bar says Catching up and how far the candles are.
+- A job that runs in the server (the backtest, the check, improving from the losses) shows in the top bar with a spinner and its step, on every page, through a refresh. A click opens the Improve page.
+- Statistics' System view counts each day once: the backtest until the forward test began, then the forward test.
+- Improve from the losses: for each setup with forward losses, what stood apart at each loss's entry, and the proposals (a condition more, other exits, the same take traded the other way as a new setup), each judged on the four years by your criteria and by the forward rule. Use it only where both hold.
+- Fixed: from 22:46 every check of the detector failed on a setup that ended without a trade; the research's market tables had not moved since 17 October, so the backtest read stale facts for the days since (Run the backtest now builds them again, about 80 minutes).
+
+### D168, you improve the system by buttons (2026-10-20 night)
+
+- Nothing improves by itself any more: no nightly backtest, no nightly check. What still runs by itself is the market: the detector's check every five minutes and a trade ending at its stop or target.
+- A new Improve page: Run the backtest (about 50 minutes, no Claude) sets its result beside the setups that run now, and Use it is offered only when it meets the bar and no forward winner would be lost. Check the system (about 50 minutes, no Claude) replays the detector, checks every entry and exit against the candles, and checks that the Backtest list holds every forward trade of its days with the same result. Every run is kept in a history.
+- Testing a change to a setup now replays its forward trades too: Use it only when every forward winner stays a winner and every forward loser is gone or turned into a winner.
+- How it works has a second tab, What to do: the path of buttons in order, what you see and how long to wait.
+- Live's footer opens Today's log: every check, every setup that started forming and how it ended, every entry and exit, at its minute.
+- Every button that asks Claude says Claude on its face.
+- Fixed: the backtest judged the system on an incomplete trade list (the 91 setups are 61.1 percent on all their trades, not 62.1); Statistics counted forward trades of setups that no longer run (78 instead of 19); the System view now sets the backtest beside the forward test; the list rows and the day rows no longer cut names.
+
+### D167, nothing confusing, nothing unproven (2026-10-20 evening)
+
+- A forming setup draws no position any more: before its turn closes the stop is not known. It shows the level it took and, as dashed lines, the close that would be its entry.
+- A family's chip says its record, for example "66% of 363", instead of a rank number.
+- Every night after the backtest refresh the system checks itself: it replays its detector over the last day and checks every forward entry and exit against the candles. If anything is off, the chip at the top right turns red and says what.
+- The nightly refresh can no longer leave the detector with no setups: a gate that kept nothing, or a system under the bar, is not applied.
+- A setup change that fails its test says why in words, and a new version whose trades could not reach the Backtest list says so.
+- New tests cover the system gate, its apply, versions, the detector's status, the trade check and the review history.
+- A browser test run that was stopped no longer leaves its test servers running: the next run stops them first.
+
+### D165 and D166, you choose what is reviewed, forming means what it shows (2026-10-20)
+
+- Claude no longer reviews by itself and no loss goes to Reviews by itself: Add to review is your button. Reviews was emptied at your word.
+- The London Asia Sweep is no longer detected (32 percent over four years). The system gate was run again with every trade read right: 91 setups in 23 families, 7,032 backtest trades, 62 percent in every year.
+- A forming setup says what it waits for, in prices: which 5m or 15m candle must close above or below what. Its page shows the four steps and its chart moves the planned position with each check.
+- A forming setup now waits for its own turn. Before, when one turn of a take closed, every setup of that take vanished, even the ones still waiting. One that ends without a trade says why on its page, and in the bell when it had alerted.
+- Every backtest entry is the candle's own close (608 showed a rounding of the research data).
+- From a trade's page a setup's change can be tested on the four years and, if it passes and does better, become a new version with its own forward test.
+- Statistics says the period it covers. No list opens a trade by itself, and no chart shows until you pick one. How it works is one cycle diagram.
+- The open system fixes: 11 kept, one for each real kind of miss, the rest withdrawn with their reason.
+- The chip at the top right always says whether the system works: Live in green, Catching up in blue, and in red Detection error, Detection late or Server not reachable. Its tip says when the last check was.
+- Every page's loading view has the page's own layout, so nothing jumps when the data comes.
+- A forming setup's progress has three steps: near the level, level taken, in trade.
+- A forming setup's planned position starts at the price its entry candle must close past, so it is never drawn squashed from wherever price stands.
+
+### D164, thousands of trades at the bar, the fresh loop (2026-10-20)
+
+- The system gate keeps the most setups the whole system carries: 86 setups in 24 families, 6,246 backtest trades, the system at 62.1 percent in every year (one trade per take, one per coin). The bar is 62, two points over the criterion, because the choice is made on the data it is judged on.
+- A forward trade of a setup the detector no longer runs is archived: out of Forward, Live, the records and Statistics, kept in the file, its review kept in Reviews.
+- The backtest refreshes itself once a day at 04:40 Berlin: the research data rebuilt for the four years ending today, every setup of the first search judged again, the gate, the detector and the Backtest list switched. The rules never change in the refresh, only the window rolls. A refresh can also be started from `POST /api/backtest/refresh`.
+
+### D162 and D163, the review as the trader does it, one setup per family (2026-10-19 night)
+
+- Claude's reviewer now reviews a forward loss the way the trader does, through the page's own flow: the position locked, Go, the talk with the app's Claude turn by turn (the trader's side written from the trade's facts), wrap up, the story, the verdict with its lesson, the grade and why, the script lines, submit. One review per position, copied to the variants that raised the same trade. The old one-shot reviews were deleted and are being done again.
+- A review of a system trade is named after its setup's family. One lesson drawing per trade. The verdict offers twelve labels, the rest through the field. One chip per list row.
+- Fixed: a findings read that hit the file as it was replaced was cached as empty, so every list could stand empty for minutes.
+- One setup per family in the detector: the 199 setups together, one trade per take, won 56.8 percent; one setup per family (24 setups) wins 64.7 percent with every year above 62, about 637 trades a year. The other variants are kept, not detected.
+- The trader's own London setups as rules, over four years, both sides: 32 percent. Not detected.
+- Before the take: a setup whose level price stands within a quarter percent of shows as Near the level, in the Forming section, without an alert.
+- Speed: Statistics opens in 0.27 s (was 4.5 s), a replay step in 91 ms, pages in 240 to 490 ms.
+- The skill `review-forward-losses` for later sessions.
+- Claude's reviews of the 30 forward losses are in, each with the talk, the story, the verdict and a lesson checked on the candles; a second reading of 22 of them against the candles found the facts right in 19 and the grade's standard uneven, so the verdict prompt now states one standard: Skip only when a step of the setup itself did not happen.
+
+### D161, no time exit, every exit on its minute, the replay everywhere (2026-10-19)
+
+- No time exit anywhere: a trade ends only when a minute's wick reaches its stop or its target. The research engines and the forward settling follow the trading rule; the 36 hours had ended 7 percent of the backtest's trades, most of them counted won. The base is being rebuilt under the rule and every setup judged again.
+- Every forward exit sits on its 1m minute (the detector stamped the 5m candle's open). All 108 closed forward trades agree with the 1m candles on won or lost.
+- A forward trade's page says how long it was seen forming before its order, or that its setup gives no forming warning.
+- Live: one row per take, with no marker on it; the trade's page names the other setups on the same take.
+- The replay: Real time in every trade's chart (the present, then following it), an old trade's chart loads to the present, the moments in order and wrapped, a plan never scored as a win or a loss, one size on the replay bar. Fixed: a setup that ended without a trade crashed its page.
+
+### D160, the self improving loop (2026-10-19)
+
+- Claude reviews every forward loss by itself and submits it, marked as Claude's: the cause in one word, the evidence, the position it should have been (checked on the same minutes, drawn on the chart) and how sure. A second reader checks the reviews against the candles.
+- The setup's review tool: a setup's own record given back from the base data, then only the changes its lessons point to, each judged as the program judged it.
+
+### D159, fast again, the Chart's address, a calmer catching up (2026-10-19)
+
+- Speed: the candle history's coverage is kept in memory (it was read and merged from 130,000 rows on every request): coin switch 0.12 to 0.25 s, a trade opened 0.4 to 0.9 s.
+- Catching up waits only for the candles (seconds), then shows the rows while missed trades are looked for, and says since when.
+- The Chart's address carries the coin, the timeframe and the replay moment; the right-click menu copies a replay link.
+- The alert plus is dark, follows the pointer, and holds the crosshair where the pointer is. Live's section rows are not clickable.
+
 ### D158, nothing stale and nothing missed after the computer sleeps (2026-10-19)
 
 - The server ends every open forward trade itself from the 1m candles, whatever the detector last said; a run on stale candles never reopens one.

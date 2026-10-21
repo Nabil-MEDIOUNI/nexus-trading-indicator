@@ -73,7 +73,7 @@ const NexusAlerts = (function () {
     inbox = inbox.slice(0, 200); saveInbox(); paintBell();
     const dlg = $("inboxDlg"); if (dlg && dlg.open) paintInbox();
   }
-  const KINDS = { forming: ["setup", "i-hourglass"], entry: ["setup", "i-clock"], active: ["setup", "i-pulse"], won: ["trade", "i-check"], lost: ["trade", "i-x"], closed: ["trade", "i-check"], alert: ["alert", "i-bell"] };
+  const KINDS = { forming: ["setup", "i-hourglass"], expired: ["setup", "i-hourglass"], entry: ["setup", "i-clock"], active: ["setup", "i-pulse"], won: ["trade", "i-check"], lost: ["trade", "i-x"], closed: ["trade", "i-check"], alert: ["alert", "i-bell"] };
   const FILTERS = [["", "All"], ["unread", "Unread"], ["setup", "Setups"], ["trade", "Closed"], ["alert", "Alerts"]];
   let inboxFilter = "";
   const hm = new Intl.DateTimeFormat("en-GB", { timeZone: "Europe/Berlin", hour: "2-digit", minute: "2-digit" });
@@ -181,13 +181,14 @@ const NexusAlerts = (function () {
   // ---- the setups the detector sees live (D143, 10.9): every 30 seconds the live findings; a new forming or entry state says so
   // with a toast and the beep (an entry with a notification too)
   const seenLive = new Set();
+  let famRank = null; // D160: the families' ranks, to say each take once by its best reading
   let liveFirst = true;
   // ---- the trader's settings (D143, 10.10d): sounds, the coins watched and the setups active decide what is said out loud;
   // the Plan filters its coins by them. Settings saves them and says "nexus-settings"; the defaults until they are read.
   let settings = { sounds: true, coins: [], setups: [], riskPct: 1, account: { size: 5000, passPct: 10, floorPct: 6, dayStopR: 1 } };
   async function loadSettings() { try { settings = (await api("GET", "/api/settings")).settings || settings; } catch (e) { /* the defaults */ } return settings; }
   document.addEventListener("nexus-settings", (e) => { if (e.detail && e.detail.settings) { settings = e.detail.settings; paintMute(); } });
-  const stem = (s) => String(s || "").toLowerCase().replace(/ \(forming\)$/, "").replace(/,\s*target.*$/, "");
+  const stem = (s) => String(s || "").toLowerCase().replace(/ \((forming|near)\)$/, "").replace(/,\s*target.*$/, "");
   // watched: the coin is among the coins watched (none picked: every coin) and the setup among the setups active (none: every one)
   function watched(f) {
     if ((settings.retired || []).includes(String(f.setup || "").replace(/ \(forming\)$/, "").split(", ")[0])) return false; // D157: a retired setup never alerts
@@ -199,6 +200,10 @@ const NexusAlerts = (function () {
     try {
       const j = await api("GET", "/api/lab/findings?live=1&brief=1"), list = j.findings || [];
       const fresh = []; // D157: the trades that formed since the last check, said together
+      // D160: one alert per take (one coin, one level at one moment): its best ranked reading; the others are said in the centre's row
+      if (!famRank) { try { famRank = new Map(((await api("GET", "/api/edge/families")).families || []).map((x) => [x.family, x.rank])); } catch (e) { famRank = new Map(); } }
+      const best = new Map();
+      for (const f of list) { if (!(f.live && f.live.state === "forming") || !watched(f)) continue; const k = `${f.coin}|${f.touchAt || f.orderAt}`, r = famRank.get(String(f.setup || "").replace(/ \(forming\)$/, "").split(", ")[0]) || 1e9, g = best.get(k); if (!g || r < g.r) best.set(k, { id: f.id, r }); }
       // D154: every step of a detected trade, once: forming, waiting for entry, in trade, then won or lost; each links to its trade
       for (const f of list) {
         const st = f.live && f.live.state, R = f.result && Number.isFinite(f.result.R) ? f.result.R : null; if (!st) continue;
@@ -207,7 +212,11 @@ const NexusAlerts = (function () {
         seenLive.add(key);
         // D156, the trader: "I only want the forming trades to alert": a new trade forming is news, its entry, fill, win or loss
         // close quietly (Live and Forward show them)
+        // D166, the trader: "they just appear and then disappear": a setup that alerted as forming and ended without a trade says
+        // so in the centre, quietly (no toast, no sound), with the reason, so nothing that alerted vanishes unsaid
+        if (step === "expired" && !liveFirst && seenLive.has(`${f.id}|forming`)) { pushInbox("expired", `${f.coin} ${f.side === 1 ? "long" : "short"} no trade`, "/live/trade/" + encodeURIComponent(f.id), (f.live && f.live.why) || "The window ended before the turn closed"); continue; }
         if (liveFirst || !watched(f) || step !== "forming") continue; // what was already there when the page opened is not news either
+        const k = `${f.coin}|${f.touchAt || f.orderAt}`; if (best.has(k) && best.get(k).id !== f.id) continue; // D160: one alert a take
         const who = `${f.coin} ${f.side === 1 ? "long" : "short"}`, fam = f.setup.replace(/ \(forming\)$/, "").split(", ")[0];
         const r = R == null ? "" : (R > 0 ? " +" : " ") + R.toFixed(2) + "R";
         const title = { forming: `${who} forming`, entry: `${who} waiting for entry`, active: `${who} in trade`, won: `${who} won${r}`, lost: `${who} lost${r}` }[step];

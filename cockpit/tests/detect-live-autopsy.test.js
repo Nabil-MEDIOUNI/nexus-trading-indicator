@@ -84,10 +84,14 @@ test("between the take and its turn, the forming row is named after the known fa
   assert.strictEqual(forming[0].setup, "London: Asia high reversal (forming)");
   assert.strictEqual(forming[0].side, -1, "a reversal of the high sells");
   assert.strictEqual(forming[0].live.state, "forming");
-  assert.ok(/1 variant of this setup wait/.test(forming[0].facts[0].text), forming[0].facts[0].text);
-  // D157: where it stands: the position if the turn closed now, a sell: the stop past the highest price since the take, 1.5R
+  assert.strictEqual(forming[0].tf, "5m", "its variant confirms on the 5m");
+  assert.ok(/1 variant of this setup waits for the 5m turn/.test(forming[0].facts[0].text), forming[0].facts[0].text);
+  // D172: each waiting variant with the conditions it reads at its turn
+  assert.ok(forming[0].facts.some((x) => x.text === "L1, on the 5m, needs at its turn: sell"), JSON.stringify(forming[0].facts));
+  // D167: what is known before the turn: the level taken and the close each timeframe waits for, never a position (the stop is
+  // the furthest point price reaches until the turn closes); a reversal of the high sells, so it waits for a close below.
+  // D172: only the closes its variants wait for: L1 confirms on the 5m, so no 15m price (the trader saw both and waited on the wrong one)
   const pl = forming[0].plan;
-  assert.ok(pl && pl.entry > 0 && pl.stop > pl.entry && pl.target < pl.entry, JSON.stringify(pl));
-  assert.ok(Math.abs((pl.entry - pl.target) / (pl.stop - pl.entry) - 1.5) < 1e-9, "the target at 1.5R");
-  assert.ok(pl.level > 0 && pl.stop > pl.level, "the stop sits past the sweep, above the high taken");
+  assert.deepStrictEqual(Object.keys(pl).sort(), ["level", "need5"], JSON.stringify(pl));
+  assert.ok(pl.level > 0 && pl.need5 < pl.level, "a sell waits for a close below the high it took");
 });

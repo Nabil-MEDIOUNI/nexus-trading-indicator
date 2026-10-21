@@ -28,13 +28,14 @@ test("a candle reaching both is read by its minutes, and counts the stop when th
   assert.strictEqual(L.playOn({ b5, m1: noMinutes }, 1, M5, 100, 99, 101.5).exit, "stop"); // the Journal's rule
 });
 
-test("a trade that reaches neither closes at the 5m close 36 hours after the entry", () => {
-  const b5 = flat(0, 500, 100);
-  for (let i = 300; i < 500; i++) b5[i] = { ...b5[i], close: 100.5 };
+test("no time exit: a trade that reaches neither stays open, however long (D160, the trading rules)", () => {
+  const b5 = flat(0, 1000, 100);
+  for (let i = 300; i < 1000; i++) b5[i] = { ...b5[i], close: 100.5 };
+  assert.strictEqual(L.playOn({ b5, m1: noMinutes }, 1, M5, 100, 99, 103), null); // 83 hours, still running
+  b5.push({ time: 1000 * M5, open: 100.5, high: 103.2, low: 100.4, close: 101 }); // a wick reaches the target
   const o = L.playOn({ b5, m1: noMinutes }, 1, M5, 100, 99, 103);
-  assert.strictEqual(o.exit, "time");
-  assert.ok(o.hours <= 36 && o.hours > 35.9, `${o.hours} hours`);
-  assert.ok(Math.abs(o.R - 0.5) < 1e-9); // +0.5 of the 1.0 risk
+  assert.strictEqual(o.exit, "target");
+  assert.ok(o.hours > 80, `${o.hours} hours`);
 });
 
 test("the fee and slippage in R grow as the stop tightens", () => {

@@ -1,0 +1,951 @@
+"""The cycle's parts that had no test (D166, the trader, 2026-10-20: "we cannot have parts that are not stress tested and not
+have test ... reliable no matter what the setups change"): the system gate (one trade per take, one per coin, the bar in every
+year, a setup with no trade never joins), its apply (never an empty detector), the routes the cycle runs on (the detector's
+status the top bar reads, the 1m check of a closed trade, the nightly refresh, a setup's change tested and applied as a
+version) and a forming row's plan (no position). Run with: npm run test:server"""
+
+import json
+import os
+import subprocess
+import sys
+import tempfile
+import time
+import unittest
+
+import test_server as base  # the shared server setup (never the real cockpit/data)
+
+server = base.server
+lab_store = server.lab_store
+HERE = os.path.dirname(os.path.abspath(__file__))
+IMPROVE = os.path.join(HERE, "..", "research", "autopsy", "05_improve")
+sys.path.insert(0, IMPROVE)
+import system_gate as G  # noqa: E402
+
+YEAR = G.YEAR
+END = 1792000000000
+M = 60000
+
+
+def trades(key, n, win, coin="BTC", start=0):
+    """n trades of a setup over the four years before END, the first win share winning (1.5R) and the rest losing (-1R)."""
+    out = []
+    for i in range(n):
+        at = END - int((i + 0.5) * (4 * YEAR - 10 * M) / n) - start
+        out.append(
+            {
+                "coin": coin,
+                "orderAt": at,
+                "take": (coin, at),
+                "R": 1.5 if (i % 20) < win * 20 else -1.0,
+                "key": key,
+                "family": key,
+                "side": 1,
+                "exitAt": at + M,
+            }
+        )
+    return out
+
+
+class Gate(unittest.TestCase):
+    def test_a_backtest_trades_tag_is_its_setups_key(self):
+        self.assertEqual(
+            G.trade_key("found|BTC|1|1|a3"), "c3"
+        )  # base C's a1..a5 are the setups C1..C5 (D165)
+        self.assertEqual(G.trade_key("found|BTC|1|1|L80"), "l80")
+        self.assertEqual(G.trade_key("found|BTC|1|1|l80v1"), "l80v1")
+
+    def test_the_bar_holds_in_every_year_or_the_system_fails(self):
+        good = trades("a", 400, 0.70)
+        self.assertTrue(G.judge(good, END, 0.62)["ok"])
+        # the same trades, but the last year loses: 70 percent overall is not enough
+        bad = [
+            dict(x, R=-1.0) if x["orderAt"] > END - YEAR and i % 2 else x
+            for i, x in enumerate(good)
+        ]
+        j = G.judge(bad, END, 0.62)
+        self.assertFalse(j["ok"])
+        self.assertLess(j["years"][-1][1], 0.62)
+        self.assertFalse(
+            G.judge(trades("a", 100, 0.9), END, 0.62)["ok"]
+        )  # under 120 trades proves nothing
+
+    def test_one_trade_per_take_the_better_ranked_reading_and_one_per_coin_at_a_time(
+        self,
+    ):
+        a = {
+            "coin": "BTC",
+            "orderAt": 10,
+            "take": ("BTC", 10),
+            "R": 1.5,
+            "key": "a",
+            "exitAt": 100,
+        }
+        b = dict(a, key="b", R=-1.0)  # the same take, read by b
+        later = dict(
+            a, orderAt=50, take=("BTC", 50), key="b"
+        )  # BTC's trade still runs: skipped
+        free = dict(a, coin="ETH", orderAt=50, take=("ETH", 50), key="b")
+        setups = {"a": {"n": 10, "win": 0.7}, "b": {"n": 10, "win": 0.6}}
+        rank = lambda x: {"a": 1, "b": 2}[x["key"]]  # noqa: E731
+        got = G.system_of([b, a, later, free], {"a", "b"}, setups, rank)
+        self.assertEqual(
+            [(x["coin"], x["key"], x["orderAt"]) for x in got],
+            [("BTC", "a", 10), ("ETH", "b", 50)],
+        )
+
+    def test_the_gate_adds_while_the_system_holds_drops_the_weakest_and_never_adds_a_setup_without_trades(
+        self,
+    ):
+        rows = (
+            trades("a", 400, 0.70, "BTC")
+            + trades("d", 400, 0.65, "ETH", start=7 * M)
+            + trades("b", 400, 0.40, "SOL", start=3 * M)
+        )
+        setups = {
+            "a": {"n": 400, "win": 0.70},
+            "d": {"n": 400, "win": 0.65},
+            "b": {"n": 400, "win": 0.40},
+            "c": {"n": 300, "win": 0.75},
+        }
+        rank = lambda x: {"a": 1, "c": 2, "d": 3, "b": 4}[x["key"]]  # noqa: E731
+        keep, added, dropped, start, final = G.grow(
+            rows, setups, rank, END, {"a"}, ["c", "d", "b"], 0.62
+        )
+        self.assertEqual(
+            (sorted(keep), added, dropped), (["a", "d"], ["d"], [])
+        )  # c has no trade, b pulls it under
+        self.assertTrue(final["ok"])
+        self.assertGreaterEqual(min(w for _, w in final["years"]), 0.62)
+        keep, added, dropped, start, final = G.grow(
+            rows, setups, rank, END, {"a", "b"}, ["d"], 0.62
+        )
+        self.assertEqual(
+            (dropped, sorted(keep)), (["b"], ["a", "d"])
+        )  # a start under the bar loses its weakest first
+
+
+class Apply(unittest.TestCase):
+    def run_apply(self, gate):
+        d = tempfile.mkdtemp(prefix="nexus-apply-")
+        json.dump(
+            {
+                "setups": [
+                    {"key": "L1", "name": "Fam one, x", "win": 0.7, "n": 200},
+                    {"key": "C2", "name": "Fam two, y", "win": 0.65, "n": 150},
+                    {"key": "L9", "name": "Fam nine, z", "win": 0.6, "n": 120},
+                ]
+            },
+            open(os.path.join(d, "pool.json"), "w"),
+        )
+        json.dump(
+            [
+                {"id": "found|BTC|1|1|L1", "result": {"R": 1.5}},
+                {"id": "found|ETH|2|1|a2", "result": {"R": -1}},
+                {"id": "found|SOL|3|1|L9", "result": {"R": 1.5}},
+            ],
+            open(os.path.join(d, "pool-found.json"), "w"),
+        )
+        json.dump(
+            {"setups": [{"key": "OLD"}]}, open(os.path.join(d, "setups.json"), "w")
+        )
+        json.dump(gate, open(os.path.join(d, "gate.json"), "w"))
+        r = subprocess.run(
+            [
+                sys.executable,
+                os.path.join(IMPROVE, "apply_gate.py"),
+                os.path.join(d, "gate.json"),
+                "--setups",
+                os.path.join(d, "pool.json"),
+                "--found",
+                os.path.join(d, "pool-found.json"),
+            ],
+            env={**os.environ, "NEXUS_SETUPS_DIR": d},
+            capture_output=True,
+            text=True,
+            timeout=60,
+        )
+        return d, r
+
+    def test_apply_writes_the_kept_setups_and_their_trades_and_keeps_the_files_before(
+        self,
+    ):
+        d, r = self.run_apply(
+            {"keep": ["L1", "C2"], "system": {"win": 0.66, "ok": True, "years": []}}
+        )
+        self.assertEqual(r.returncode, 0, r.stderr)
+        self.assertEqual(
+            [
+                s["key"]
+                for s in json.load(open(os.path.join(d, "setups.json")))["setups"]
+            ],
+            ["L1", "C2"],
+        )
+        self.assertEqual(
+            sorted(t["id"] for t in json.load(open(os.path.join(d, "found.json")))),
+            ["found|BTC|1|1|L1", "found|ETH|2|1|a2"],
+        )
+        self.assertEqual(
+            json.load(open(os.path.join(d, "setups-before.json")))["setups"],
+            [{"key": "OLD"}],
+        )
+
+    def test_a_gate_that_kept_nothing_or_failed_never_replaces_the_running_setups(self):
+        for gate in (
+            {"keep": [], "system": {"win": 0, "ok": True, "years": []}},
+            {"keep": ["L1"], "system": {"win": 0.5, "ok": False, "years": []}},
+        ):
+            d, r = self.run_apply(gate)
+            self.assertNotEqual(r.returncode, 0)
+            self.assertIn("the running setups stay", r.stderr)
+            self.assertEqual(
+                json.load(open(os.path.join(d, "setups.json")))["setups"],
+                [{"key": "OLD"}],
+            )
+
+
+FAKE_VERSION = r"""
+import json, sys, time
+what, key = sys.argv[1], sys.argv[2]
+if key == "BAD":
+    raise SystemExit(json.dumps({"error": "this change does not pass the criteria and beat the setup as it stands"}))
+if key == "SLOW":
+    time.sleep(2)
+print("reading the base")
+print(json.dumps({"key": key + "v1", "from": key} if what == "apply" else {"asItStands": {"win": 0.61}, "changes": [{"change": sys.argv[3], "better": True}]}))
+"""
+
+
+class Routes(base.ServerCase):
+    def setUp(self):
+        super().setUp()
+        self.saved = (
+            server.DETECTOR,
+            server.REFRESHER,
+            server.MAKE_VERSION,
+            server.IMPORT_FOUND,
+            server.minutes_of,
+        )
+        d = tempfile.mkdtemp(prefix="nexus-cycle-")
+        server.MAKE_VERSION = os.path.join(d, "make_version.py")
+        open(server.MAKE_VERSION, "w").write(FAKE_VERSION)
+        self.imp = os.path.join(d, "import.js")
+        open(self.imp, "w").write(
+            "process.exit(process.env.FAKE_IMPORT_FAIL === '1' ? 1 : 0)"
+        )
+        server.IMPORT_FOUND = self.imp
+        self.dir = server.LAB_DIR
+        os.makedirs(self.dir, exist_ok=True)
+        for f in os.listdir(self.dir):
+            if f.endswith((".json", ".jsonl")):
+                os.remove(os.path.join(self.dir, f))
+
+    def tearDown(self):
+        (
+            server.DETECTOR,
+            server.REFRESHER,
+            server.MAKE_VERSION,
+            server.IMPORT_FOUND,
+            server.minutes_of,
+        ) = self.saved
+        os.environ.pop("FAKE_IMPORT_FAIL", None)
+
+    def test_the_detectors_status_is_what_the_top_bar_reads(self):
+        server.DETECTOR = None
+        code, got = self.api.call("GET", "/api/live/status")
+        self.assertEqual((code, got["detector"]), (200, False))
+
+        class Det:
+            def status(self):
+                return {
+                    "lastRunAt": 123,
+                    "catchingUp": False,
+                    "lastError": "the candles could not be read",
+                    "behind": False,
+                }
+
+        server.DETECTOR = Det()
+        code, got = self.api.call("GET", "/api/live/status")
+        self.assertEqual(
+            (got["detector"], got["lastRunAt"], got["lastError"]),
+            (True, 123, "the candles could not be read"),
+        )
+
+    def test_a_closed_trade_is_checked_on_its_minutes(self):
+        AT = 1791099300000
+        f = {
+            "id": "live|SOL|autopsy|L1|1|-1",
+            "coin": "SOL",
+            "tf": "5m",
+            "side": -1,
+            "kz": "London",
+            "setup": "After London: London high or low reversal, 5m entry",
+            "orderAt": AT,
+            "entry": 100.0,
+            "stop": 101.0,
+            "target": 98.5,
+            "facts": [],
+            "live": {"state": "closed", "since": AT},
+            "result": {"exit": "target", "R": 1.5, "at": AT + 2 * M},
+        }
+        lab_store.import_findings(self.dir, [f], source="live")
+        server.minutes_of = lambda coin, a, b: [
+            [AT, 100, 100.4, 99.6, 100, 1],
+            [AT + M, 100, 100.2, 99.9, 100, 1],
+            [AT + 2 * M, 100, 100.1, 98.4, 98.6, 1],
+        ]
+        code, got = self.api.call("GET", "/api/lab/findings/check?id=" + f["id"])
+        self.assertEqual(
+            (code, got["exit"], got["at"], got["agrees"]),
+            (200, "target", AT + 2 * M, True),
+        )
+        server.minutes_of = lambda coin, a, b: [
+            [AT, 100, 101.2, 99.6, 100, 1]
+        ]  # the stop came first: the record disagrees
+        code, got = self.api.call("GET", "/api/lab/findings/check?id=" + f["id"])
+        self.assertEqual((got["exit"], got["agrees"]), ("stop", False))
+        code, _ = self.api.call("GET", "/api/lab/findings/check?id=nope")
+        self.assertEqual(code, 404)
+
+    def test_the_nightly_refresh_says_its_state_and_runs_only_on_the_server_that_keeps_the_data(
+        self,
+    ):
+        server.REFRESHER = None
+        self.assertEqual(
+            self.api.call("GET", "/api/backtest/refresh")[1],
+            {"on": False, "running": False},
+        )
+        self.assertEqual(self.api.call("POST", "/api/backtest/refresh", {})[0], 409)
+        asked = []
+
+        class Ref:
+            def status(self):
+                return {"running": False, "last": {"ok": True}}
+
+            def start_now(self, dry=False):
+                asked.append(dry)
+                return True
+
+        server.REFRESHER = Ref()
+        self.assertEqual(self.api.call("GET", "/api/backtest/refresh")[1]["on"], True)
+        self.assertEqual(
+            self.api.call("POST", "/api/backtest/refresh", {"dry": True}),
+            (200, {"started": True}),
+        )
+        self.assertEqual(asked, [True])
+
+    def test_a_setups_change_is_tested_and_applied_and_a_refusal_is_said_in_words(self):
+        code, got = self.api.call(
+            "POST", "/api/setups/test", {"key": "L80", "change": "stop past the zone"}
+        )
+        self.assertEqual((code, got["changes"][0]["better"]), (200, True))
+        code, got = self.api.call(
+            "POST", "/api/setups/apply", {"key": "BAD", "change": "x"}
+        )
+        self.assertEqual(code, 400)
+        self.assertEqual(
+            got["message"] if "message" in got else got.get("error"),
+            "this change does not pass the criteria and beat the setup as it stands",
+        )
+        self.assertEqual(
+            self.api.call("POST", "/api/setups/test", {"key": "L80"})[0], 400
+        )
+        code, got = self.api.call(
+            "POST", "/api/setups/apply", {"key": "L80", "change": "stop past the zone"}
+        )
+        self.assertEqual((code, got["key"]), (200, "L80v1"))
+
+    def test_a_version_whose_trades_could_not_reach_the_backtest_list_says_so(self):
+        os.environ["FAKE_IMPORT_FAIL"] = "1"
+        code, got = self.api.call(
+            "POST", "/api/setups/apply", {"key": "L80", "change": "stop past the zone"}
+        )
+        self.assertEqual(code, 500)
+        self.assertIn(
+            "Version L80v1 is made and runs, but the Backtest list could not take its trades",
+            json.dumps(got),
+        )
+
+    def test_one_test_at_a_time(self):
+        import threading
+
+        res = {}
+        t = threading.Thread(
+            target=lambda: res.setdefault(
+                "first",
+                self.api.call(
+                    "POST", "/api/setups/test", {"key": "SLOW", "change": "x"}
+                ),
+            )
+        )
+        t.start()
+        time.sleep(0.5)
+        code, got = self.api.call(
+            "POST", "/api/setups/test", {"key": "L80", "change": "x"}
+        )
+        t.join()
+        self.assertEqual(code, 409)
+        self.assertEqual(res["first"][0], 200)
+
+
+class ReviewHistory(base.ServerCase):
+    """The review page's history card: a version deleted for good, Claude's new review dismissed (D88, D109)."""
+
+    def setUp(self):
+        super().setUp()
+        self.dir = server.LAB_DIR
+
+    def test_a_version_is_deleted_and_a_redo_dismissed_the_review_as_it_stands_untouched(
+        self,
+    ):
+        code, got = self.api.call(
+            "POST",
+            "/api/lab/trades",
+            {
+                "coin": "ALGO",
+                "tf": "5m",
+                "side": 1,
+                "entryTime": 1789806600000,
+                "entry": 0.0968,
+                "stop": 0.0955,
+                "target": 0.099,
+            },
+        )
+        self.assertEqual(code, 200, got)
+        tid = got["trade"]["id"]
+        lab_store._change(
+            self.dir,
+            tid,
+            lambda t: dict(
+                t,
+                versions=[{"n": 1, "story": "one"}, {"n": 2, "story": "two"}],
+                redo={"story": "new"},
+                gradeWhy="mine",
+            ),
+            "seeded",
+        )
+        code, got = self.api.call(
+            "POST", "/api/lab/trades/version/delete", {"id": tid, "n": 1}
+        )
+        self.assertEqual(
+            (
+                code,
+                [v["n"] for v in got["trade"]["versions"]],
+                got["trade"]["gradeWhy"],
+            ),
+            (200, [2], "mine"),
+        )
+        self.assertEqual(
+            self.api.call(
+                "POST", "/api/lab/trades/version/delete", {"id": tid, "n": 9}
+            )[0],
+            400,
+        )
+        self.assertEqual(
+            self.api.call("POST", "/api/lab/trades/version/delete", {"id": tid})[0], 400
+        )
+        code, got = self.api.call("POST", "/api/lab/trades/redo/dismiss", {"id": tid})
+        self.assertEqual(
+            (code, got["trade"]["redo"], got["trade"]["gradeWhy"]), (200, None, "mine")
+        )
+        self.assertNotEqual(
+            self.api.call("POST", "/api/lab/trades/redo/dismiss", {"id": "nope"})[0],
+            200,
+        )
+
+
+class Plan(unittest.TestCase):
+    def test_a_forming_rows_plan_is_its_level_and_the_closes_it_waits_for_never_a_position(
+        self,
+    ):
+        self.assertEqual(
+            lab_store._plan(
+                {
+                    "level": 0.0975,
+                    "entry": 0.097,
+                    "stop": 0.0978,
+                    "target": 0.0958,
+                    "need5": 0.0962,
+                },
+                -1,
+            ),
+            {"level": 0.0975, "need5": 0.0962},
+        )
+        self.assertIsNone(lab_store._plan({"entry": 1}, 1))
+        self.assertIsNone(lab_store._plan({"level": 1}, 0))
+
+
+if __name__ == "__main__":
+    unittest.main()
+
+
+def load_self_check():
+    import importlib.util
+
+    spec = importlib.util.spec_from_file_location(
+        "self_check", os.path.join(HERE, "..", "tools", "self-check.py")
+    )
+    m = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(m)
+    return m
+
+
+class BacktestAgainstForward(unittest.TestCase):
+    """D168: the backtest and the forward test are one engine: the Backtest list holds every forward trade of its days."""
+
+    def test_same_trades_pass_a_differing_exit_or_a_missing_trade_is_named(self):
+        sc = load_self_check()
+        found = [
+            {
+                "id": "found|BTC|100|1|l1",
+                "coin": "BTC",
+                "side": 1,
+                "orderAt": 100,
+                "result": {"exit": "target", "R": 1.5, "at": 400},
+            },
+            {
+                "id": "found|ETH|200|-1|a2",
+                "coin": "ETH",
+                "side": -1,
+                "orderAt": 200,
+                "result": {"exit": "stop", "R": -1, "at": 300},
+            },
+            {
+                "id": "found|SOL|900|1|l1",
+                "coin": "SOL",
+                "side": 1,
+                "orderAt": 900,
+                "result": {"exit": "stop", "R": -1, "at": 950},
+            },
+        ]
+        fw = [
+            {
+                "id": "a",
+                "key": "l1",
+                "coin": "BTC",
+                "side": 1,
+                "orderAt": 100,
+                "exit": "target",
+            },
+            {
+                "id": "b",
+                "key": "c2",
+                "coin": "ETH",
+                "side": -1,
+                "orderAt": 200,
+                "exit": "target",
+            },  # the C tag a2 is the setup C2
+            {
+                "id": "c",
+                "key": "l1",
+                "coin": "BTC",
+                "side": 1,
+                "orderAt": 250,
+                "exit": "stop",
+            },  # BTC's l1 trade ran: the research skips it
+            {
+                "id": "d",
+                "key": "l1",
+                "coin": "SOL",
+                "side": 1,
+                "orderAt": 500,
+                "exit": "stop",
+            },  # nothing ran: missing
+            {
+                "id": "e",
+                "key": "l1",
+                "coin": "SOL",
+                "side": 1,
+                "orderAt": 1000,
+                "exit": "stop",
+            },  # after the backtest's last day
+        ]
+        got = sc.backtest_vs_forward(found, fw)
+        self.assertEqual(
+            (got["same"], got["busy"], got["after"], got["missing"]), (1, 1, 1, ["d"])
+        )
+        self.assertEqual(got["differ"], ["b: forward target, backtest stop"])
+
+
+class Jobs(unittest.TestCase):
+    """D168: the Improve page's three buttons run one at a time, each leaves its line in the history."""
+
+    def setUp(self):
+        import backtest_refresh as BR
+
+        self.BR = BR
+        self.was = BR.LOCAL
+        self.dir = tempfile.mkdtemp(prefix="nexus-jobs-")
+        BR.LOCAL = self.dir
+        d = tempfile.mkdtemp(prefix="nexus-jobscripts-")
+        for name, body in (
+            (
+                "refresh.py",
+                "import json, os, sys, time\ntime.sleep(0.3)\nuse = '--use' in sys.argv\njson.dump({'end': '2026-10-20', 'now': {'win': 0.61}, 'new': {'win': 0.62}, 'usable': not use, 'why': [], 'used': use, 'added': [{'key': 'L1'}], 'dropped': []}, open(os.path.join(%r, 'candidate.json'), 'w'))\n"
+                % self.dir,
+            ),
+            (
+                "check.py",
+                "import json, os\njson.dump({'ok': True, 'problems': []}, open(os.path.join(%r, 'self-check-last.json'), 'w'))\n"
+                % self.dir,
+            ),
+        ):
+            with open(os.path.join(d, name), "w", encoding="utf-8") as f:
+                f.write(body)
+        self.r = BR.Refresher(d, 8999, fresh=lambda: True, log=lambda *a: None)
+        self.r.script, self.r.check_script = (
+            os.path.join(d, "refresh.py"),
+            os.path.join(d, "check.py"),
+        )
+        self.r.history_path = os.path.join(self.dir, "improve-history.jsonl")
+
+    def tearDown(self):
+        self.BR.LOCAL = self.was
+
+    def wait(self):
+        for _ in range(100):
+            if not self.r.running:
+                return
+            time.sleep(0.05)
+
+    def test_one_job_at_a_time_and_each_in_the_history_newest_first(self):
+        self.assertTrue(self.r.start_job("backtest"))
+        self.assertFalse(self.r.start_job("check"))  # one at a time
+        self.assertEqual(self.r.improve_status()["running"], "backtest")
+        self.wait()
+        self.assertTrue(self.r.start_job("check"))
+        self.wait()
+        h = self.r.improve_status()["history"]
+        self.assertEqual([x["job"] for x in h], ["check", "backtest"])
+        self.assertEqual(
+            (h[1]["ok"], h[1]["result"]["added"], h[1]["result"]["usable"]),
+            (True, 1, True),
+        )
+        self.assertEqual(h[0]["result"]["ok"], True)
+        with self.assertRaises(ValueError):
+            self.r.start_job("nope")
+
+
+class ImproveRoutes(base.ServerCase):
+    def test_the_improve_page_reads_its_state_and_use_is_refused_without_a_usable_candidate(
+        self,
+    ):
+        import backtest_refresh as BR
+
+        was, BR.LOCAL = BR.LOCAL, tempfile.mkdtemp(prefix="nexus-improve-")
+        saved = server.REFRESHER
+        try:
+            server.REFRESHER = None
+            self.assertEqual(self.api.call("GET", "/api/improve")[1]["on"], False)
+            self.assertEqual(
+                self.api.call("POST", "/api/improve/run", {"job": "backtest"})[0], 409
+            )
+            server.REFRESHER = BR.Refresher(
+                HERE, 8999, fresh=lambda: True, log=lambda *a: None
+            )
+            server.REFRESHER.history_path = os.path.join(BR.LOCAL, "h.jsonl")
+            code, got = self.api.call("GET", "/api/improve")
+            self.assertEqual(
+                (code, got["on"], got["running"], got["candidate"]),
+                (200, True, None, None),
+            )
+            self.assertEqual(
+                self.api.call("POST", "/api/improve/run", {"job": "x"})[0], 400
+            )
+            code, got = self.api.call("POST", "/api/improve/run", {"job": "use"})
+            self.assertEqual(code, 409)
+            self.assertIn("run the backtest first", json.dumps(got))
+        finally:
+            server.REFRESHER, BR.LOCAL = saved, was
+
+
+class ForwardRule(unittest.TestCase):
+    """D168: a change is used only when every forward winner stays and every forward loser is gone or won."""
+
+    def test_winners_stay_losers_go_or_win_and_trades_the_backtest_never_held_are_counted_not_judged(
+        self,
+    ):
+        import make_version as MV
+
+        def t(coin, at, r):
+            return {"coin": coin, "orderAt": at, "side": 1, "result": {"R": r}}
+
+        as_is = [t("BTC", 1, 1.5), t("ETH", 2, -1), t("SOL", 3, -1), t("XRP", 4, 1.5)]
+        fw = [
+            dict(id=c, coin=c, orderAt=a, side=1, R=r)
+            for c, a, r in (
+                ("BTC", 1, 1.5),
+                ("ETH", 2, -1),
+                ("SOL", 3, -1),
+                ("XRP", 4, 1.5),
+                ("ADA", 9, 1.5),
+            )
+        ]
+        good = [
+            t("BTC", 1, 1.5),
+            t("SOL", 3, 1.5),
+            t("XRP", 4, 1.5),
+        ]  # ETH's loss gone, SOL's loss now wins
+        got = MV.forward_rule(as_is, good, fw)
+        self.assertEqual(
+            (
+                got["ok"],
+                got["judged"],
+                got["outside"],
+                got["winnersKept"],
+                got["losersGone"],
+                got["losersWon"],
+            ),
+            (True, 4, 1, 2, 1, 1),
+        )
+        bad = [
+            t("BTC", 1, -1),
+            t("ETH", 2, -1),
+            t("XRP", 4, 1.5),
+        ]  # BTC's win lost, ETH still loses
+        got = MV.forward_rule(as_is, bad, fw)
+        self.assertEqual(
+            (got["ok"], got["winnersLost"], got["losersStill"]),
+            (False, ["BTC"], ["ETH"]),
+        )
+        self.assertTrue(
+            MV.forward_rule(as_is, as_is, fw)["winnersKept"] == 2
+        )  # as it stands every winner stays
+        newer = MV.forward_rule(
+            as_is, good, fw, end=2
+        )  # SOL and XRP closed after the research data's last day
+        self.assertEqual((newer["ok"], newer["newer"], newer["judged"]), (False, 3, 2))
+
+
+class NoBash(unittest.TestCase):
+    def test_what_the_server_runs_never_calls_bash(self):
+        # D168: in the server, `bash` is Windows' WSL, not Git Bash: the first Run the backtest failed on it
+        for rel in (
+            "tools/refresh-backtest.py",
+            "tools/self-check.py",
+            "research/autopsy/05_improve/make_version.py",
+            "research/autopsy/05_improve/build_found.py",
+            "server/backtest_refresh.py",
+        ):
+            with open(os.path.join(HERE, "..", rel), encoding="utf-8") as f:
+                self.assertNotIn('"bash"', f.read(), rel)
+
+
+class ImproveFromTheLosses(unittest.TestCase):
+    """D169: the autopsy says what stood apart at a loss's entry; the forward rule on the research rows keeps every winner and
+    lets a loss go or win. On built in rows: improve's base, outcome and facts stand in for the four years."""
+
+    def setUp(self):
+        import numpy as np
+        import losses as LO
+
+        self.np, self.LO, self.I = np, LO, LO.improve
+        n = 40
+        rsi = np.array(
+            [5 + (i % 4) for i in range(n)], dtype=float
+        )  # the winners' RSI 5 to 8
+        R = np.array([1.5] * n)
+        rsi[1], R[1] = 20.0, -1.0  # the loss: RSI 20, far from the winners'
+        rsi[3], R[3] = 6.0, -1.0  # a loss inside the winners' range
+        conf = np.array([1000 + 5 * i for i in range(n)], dtype=float)
+        X = np.stack([conf, np.ones(n)], axis=1)
+        self.B = {
+            "X": X,
+            "ci": {"confAt": 0, "side": 1},
+            "coin": np.zeros(n, dtype=int),
+            "feats": {},
+        }
+        self.saved = (self.I.base_of, self.I.outcome_of, self.I.feats)
+        self.I.base_of = lambda b: self.B
+        self.I.outcome_of = lambda b, r: (R, np.ones(n, dtype=bool), conf, conf + 60)
+        self.I.feats = lambda B, b, ver: (
+            ["5m RSI against the trade"],
+            [None],
+            rsi.reshape(-1, 1),
+        )
+        at = lambda i: LO.EPOCH + int(conf[i]) * LO.M  # noqa: E731
+        self.trades = [
+            {"id": "w", "coin": "BTC", "side": 1, "orderAt": at(0), "R": 1.5},
+            {"id": "l", "coin": "BTC", "side": 1, "orderAt": at(1), "R": -1.0},
+            {"id": "l2", "coin": "BTC", "side": 1, "orderAt": at(3), "R": -1.0},
+            {
+                "id": "new",
+                "coin": "BTC",
+                "side": 1,
+                "orderAt": at(39) + 86400000,
+                "R": -1.0,
+            },
+        ]
+
+    def tearDown(self):
+        self.I.base_of, self.I.outcome_of, self.I.feats = self.saved
+
+    def test_a_forward_trade_is_found_by_its_coin_side_and_minute(self):
+        rows = self.LO.locate("L", {"conds": []}, self.trades, ["BTC"])
+        self.assertEqual(rows, [0, 1, 3, None])  # the last one is newer than the data
+
+    def test_the_autopsy_says_the_fact_where_a_loss_stands_apart_from_the_winners(self):
+        rows = self.LO.locate("L", {"conds": []}, self.trades, ["BTC"])
+        got = {
+            a["id"]: a for a in self.LO.autopsy("L", {"conds": []}, rows, self.trades)
+        }
+        self.assertEqual(
+            [f["feature"] for f in got["l"]["facts"]], ["5m RSI against the trade"]
+        )
+        self.assertIn("20", got["l"]["facts"][0]["say"])
+        self.assertEqual(
+            got["l2"]["facts"], []
+        )  # inside the winners' range: nothing stands apart
+
+    def test_the_forward_rule_on_the_rows_keeps_the_winner_and_lets_the_loss_go(self):
+        rows = self.LO.locate("L", {"conds": []}, self.trades, ["BTC"])
+        keep = {
+            "conds": [
+                {"feature": "5m RSI against the trade", "op": "<=", "value": 10.0}
+            ]
+        }
+        got = self.LO.forward_rule_rows("L", keep, rows, self.trades)
+        self.assertEqual(
+            (got["winnersKept"], got["losersGone"], got["losersStill"], got["outside"]),
+            (1, 1, ["l2"], 1),
+        )
+        self.assertFalse(got["ok"])  # l2 still loses under it
+        drop_winner = {
+            "conds": [{"feature": "5m RSI against the trade", "op": ">", "value": 10.0}]
+        }
+        self.assertEqual(
+            self.LO.forward_rule_rows("L", drop_winner, rows, self.trades)[
+                "winnersLost"
+            ],
+            ["w"],
+        )
+
+    def test_a_rule_that_takes_no_row_is_no_trade_not_a_crash(self):
+        none = {
+            "conds": [{"feature": "5m RSI against the trade", "op": ">", "value": 99.0}]
+        }
+        got = self.LO.judge("L", none)
+        self.assertEqual((got["n"], got["ok"]), (0, False))
+
+
+FAKE_PROPOSAL = r"""
+import json, sys
+what, key = sys.argv[1], sys.argv[2]
+if what == "apply-proposal":
+    if key == "BAD":
+        raise SystemExit(json.dumps({"error": "not used: 1 forward winners would be lost and 0 forward losses would still lose"}))
+    print(json.dumps({"key": key + "v1", "from": key, "kind": "condition", "change": "with: x", "n": 130, "win": 0.66, "trades": 130}))
+"""
+
+
+class UseAProposal(base.ServerCase):
+    def setUp(self):
+        super().setUp()
+        import backtest_refresh as BR
+
+        self.BR = BR
+        self.saved = (server.MAKE_VERSION, server.IMPORT_FOUND, BR.LOCAL)
+        d = tempfile.mkdtemp(prefix="nexus-prop-")
+        server.MAKE_VERSION = os.path.join(d, "mv.py")
+        with open(server.MAKE_VERSION, "w", encoding="utf-8") as f:
+            f.write(FAKE_PROPOSAL)
+        server.IMPORT_FOUND = os.path.join(d, "imp.js")
+        with open(server.IMPORT_FOUND, "w", encoding="utf-8") as f:
+            f.write("process.exit(0)")
+        BR.LOCAL = d
+        self.hist = os.path.join(server.JOURNAL_DIR, "improve-history.jsonl")
+        if os.path.exists(self.hist):
+            os.remove(self.hist)
+
+    def tearDown(self):
+        server.MAKE_VERSION, server.IMPORT_FOUND, self.BR.LOCAL = self.saved
+
+    def test_use_it_needs_a_run_says_a_refusal_in_words_and_writes_the_history(self):
+        self.assertEqual(
+            self.api.call("POST", "/api/improve/proposal", {"key": "L1", "index": 0})[
+                0
+            ],
+            409,
+        )  # no run yet
+        with open(
+            os.path.join(self.BR.LOCAL, "losses-last.json"), "w", encoding="utf-8"
+        ) as f:
+            json.dump({"setups": []}, f)
+        self.assertEqual(
+            self.api.call("POST", "/api/improve/proposal", {"key": "L1"})[0], 400
+        )
+        code, got = self.api.call(
+            "POST", "/api/improve/proposal", {"key": "BAD", "index": 0}
+        )
+        self.assertEqual(code, 400)
+        self.assertIn("1 forward winners would be lost", json.dumps(got))
+        code, got = self.api.call(
+            "POST", "/api/improve/proposal", {"key": "L1", "index": 0}
+        )
+        self.assertEqual((code, got["key"]), (200, "L1v1"))
+        with open(self.hist, encoding="utf-8") as f:
+            lines = [json.loads(x) for x in f]
+        self.assertEqual(
+            [(x["job"], x["ok"]) for x in lines],
+            [("proposal-use", False), ("proposal-use", True)],
+        )
+
+
+class TraderChoice(unittest.TestCase):
+    """D171, the trader on 2026-10-21: the honest system over the forward rule. Use it with --trader-choice switches although
+    forward winners leave with their setups (their trades are archived, never deleted), and never a candidate under the bar."""
+
+    def setUp(self):
+        import importlib.util
+
+        spec = importlib.util.spec_from_file_location(
+            "refresh_backtest", os.path.join(HERE, "..", "tools", "refresh-backtest.py")
+        )
+        self.R = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(self.R)
+        self.dir = tempfile.mkdtemp()
+        self.R.OUT = self.dir
+        self.R.leaving = lambda post, keys: {
+            "winners": [{"coin": "BTC", "setup": "Fam: b", "orderAt": END}],
+            "losers": [],
+        }
+        self.steps = []
+
+    def cand(self, ok):
+        c = {"new": {"ok": ok}, "dropped": [{"key": "L2"}], "used": False}
+        json.dump(c, open(os.path.join(self.dir, "candidate.json"), "w"))
+
+    def use(self, choice):
+        class A:
+            post = "http://x"
+            trader_choice = choice
+
+        log = {}
+        self.R.use(A, lambda name, fn: self.steps.append(name), log)
+        return log
+
+    def read(self):
+        return json.load(open(os.path.join(self.dir, "candidate.json")))
+
+    def test_the_forward_rule_refuses_unless_it_is_the_traders_choice(self):
+        self.cand(True)
+        with self.assertRaises(SystemExit) as e:
+            self.use(False)
+        self.assertIn("forward winners", str(e.exception))
+        self.assertEqual(self.steps, [])
+        self.assertFalse(self.read()["used"])
+        self.cand(True)
+        log = self.use(True)
+        self.assertEqual(self.steps, ["apply", "import"])
+        c = self.read()
+        self.assertTrue(c["used"] and c["traderChoice"])
+        self.assertTrue(log["traderChoice"])
+        self.assertEqual(
+            len(c["forward"]["winners"]), 1
+        )  # the winners that left are said, never hidden
+
+    def test_a_candidate_under_the_bar_is_never_used_whatever_the_choice(self):
+        self.cand(False)
+        with self.assertRaises(SystemExit):
+            self.use(True)
+        self.assertEqual(self.steps, [])
+        self.assertFalse(self.read()["used"])

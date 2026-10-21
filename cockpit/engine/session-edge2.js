@@ -11,7 +11,8 @@
   if (typeof module === "object" && module.exports) module.exports = factory(require("./session-edge.js"), require("./killzone-setups.js"), require("./fvg.js"), require("./order-blocks.js"), require("./sr-channels.js"), require("./liquidity-swings.js"));
   else root.NexusSessionEdge2 = factory(root.NexusSessionEdge, root.NexusKillzones, root.NexusFvg, root.NexusOrderBlocks, root.NexusSR, root.NexusLiquidity);
 })(typeof self !== "undefined" ? self : this, function (E, K, F, OB, SR, LQ) {
-  const MIN = 60000, M5 = 5 * MIN, HOUR = 60 * MIN, DAY = 24 * HOUR, BUF = E.BUF, CAP = 36 * HOUR;
+  // D160: no time exit (the trading rules): a trade runs to its stop or its target. NEXUS_CAP_HOURS=36 gives the first record back.
+  const MIN = 60000, M5 = 5 * MIN, HOUR = 60 * MIN, DAY = 24 * HOUR, BUF = E.BUF, CAP = (typeof process !== "undefined" && Number(process.env && process.env.NEXUS_CAP_HOURS) > 0 ? Number(process.env.NEXUS_CAP_HOURS) : Infinity) * HOUR;
   const at = K.at;
   // the windows outside the killzones, New York clock, each read against the two sessions before it
   const OUTSIDE = [
@@ -29,6 +30,7 @@
   for (const c of CONF) for (const e of ENTRY) for (const s of STOP) for (const t of TARGET) KEYS.push(`${c}|${e}|${s}|${t}`);
   const TF = { "15m": 15 * MIN, "1h": HOUR, "4h": 4 * HOUR };
   const LOOK = { "15m": 30 * DAY, "1h": 120 * DAY, "4h": 400 * DAY }; // how far back a zone is read
+  const SWING_LOOK = 40 * DAY; // D172: how far back the 15m swing a stop is placed past is looked for
 
   function zonesOf(bars, tf) {
     const ms = TF[tf], out = [];
@@ -103,8 +105,7 @@
   }
 
   // a position from its order to its end: the fill (a market entry at `from`), then the stop or the target first, a candle reaching
-  // both the stop; 36 hours after the fill it closes at the 5m close; a limit is cancelled when the target comes first or the
-  // window ends
+  // both the stop (never closed by time, D160); a limit is cancelled when the target comes first or the window ends
   function simulate(ctx, pos, from, fillBy, market) {
     const b5 = ctx.b5, { side, entry, stop, target } = pos, risk = Math.abs(entry - stop);
     const reach = (b, p, up) => (up ? b.high >= p : b.low <= p);
@@ -196,6 +197,9 @@
       const st = (fr) => E.stateOf(fr, T0), d1 = st(ctx.f1d), h4 = st(ctx.f4h), h1 = st(ctx.f1h), m15 = st(ctx.f15), w1 = ctx.f1w ? st(ctx.f1w) : { swing: 0, internal: 0 };
       const confI = at(b5, T0) - 1;
       const f = (x.f[cName] = {});
+      // D170: the sweep's extreme up to the order (the trade's stop is placed past it): the risk with the sweep stop is read
+      // from it, never from row.sweepExt, which runs on to the first close back inside and can take in candles after the order
+      f.ext = ext;
       f.zone = zones.length > 0 || sr.length > 0;
       f.zoneHTF = zones.some((z) => z.tf !== "15m") || sr.some((z) => z.tf !== "15m");
       f.zoneFvg = zones.some((z) => z.kind === "fvg");
@@ -236,7 +240,10 @@
       const stops = { sweep: e2 - side * e2 * BUF };
       const zz = zonesAt(ctx, sw.t, side).concat(["15m", "1h", "4h"].flatMap((tf) => srAt(ctx, tf, sw.t))).filter((z) => z.lo <= e2 && e2 <= z.hi);
       if (zz.length) { const far = side === 1 ? Math.min(...zz.map((z) => z.lo)) : Math.max(...zz.map((z) => z.hi)); stops.zone = far - side * far * BUF; }
-      const k15 = E.closedBy(f15, c.T), sl = [...f15.swing.labels].reverse().find((l) => l.confirmedAt <= k15 && (side === 1 ? /^(HL|LL|Low)$/.test(l.text) && l.price < e2 : /^(HH|LH|High)$/.test(l.text) && l.price > e2));
+      // D172: the 15m swing is looked for in the last SWING_LOOK only. Unbounded, the answer hung on how many candles were loaded:
+      // the live detector (70 days) missed DOGE's L180 of 2026-09-21, whose swing high was 113 days old, and the research's half
+      // year segments reached between 40 and 223 days back. Every caller loads at least 40 days of 15m, so all read the same.
+      const k15 = E.closedBy(f15, c.T), sl = [...f15.swing.labels].reverse().find((l) => l.confirmedAt <= k15 && f15.bars[l.idx] && f15.bars[l.idx].time >= c.T - SWING_LOOK && (side === 1 ? /^(HL|LL|Low)$/.test(l.text) && l.price < e2 : /^(HH|LH|High)$/.test(l.text) && l.price > e2));
       if (sl) stops.swing = sl.price - side * sl.price * BUF;
       const mid = (e2 + c.end) / 2, entries = { mid: { entry: mid - side * mid * BUF, market: false } };
       if (c.T >= fillFrom && c.T <= fillBy) entries.close = { entry: c.close, market: true };

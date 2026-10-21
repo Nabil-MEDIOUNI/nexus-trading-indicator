@@ -3,10 +3,10 @@ const { test, expect, openApp, seedTrade, expectNoViolations, hasHorizontalOverf
 const spacingAudit = require("./spacing-audit"); // D106, D113: the spacing as the eye sees it
 
 test.describe("the desk (D154)", () => {
-  test("a rail of six areas, Live is home; the tabs of before are gone", async ({ page }) => {
+  test("a rail of seven areas, Live is home; the tabs of before are gone", async ({ page }) => {
     await page.goto("/");
     const rail = await page.locator("#rail a").evaluateAll((els) => els.map((e) => e.textContent.trim()));
-    expect(rail).toEqual(["Live", "Forward", "Backtest", "Reviews", "Chart", "Statistics"]);
+    expect(rail).toEqual(["Live", "Forward", "Backtest", "Reviews", "Chart", "Statistics", "Improve"]); // D168: Improve
     await expect(page.locator("#railToday")).toHaveAttribute("aria-current", "page");
     await expect(page.locator("#dayTab")).toBeVisible();
     await expect(page.locator("#mainTabs, #subTabs, #viewTabs")).toHaveCount(0);
@@ -17,7 +17,7 @@ test.describe("the desk (D154)", () => {
     await page.goto("/");
     const look = (sel) => page.locator(sel).evaluate((el) => { const s = getComputedStyle(el); return { h: Math.round(el.getBoundingClientRect().height), font: s.fontSize + " " + s.fontWeight, radius: s.borderRadius }; });
     const one = await look("#railChart");
-    for (const id of ["#railForward", "#railBacktest", "#railReviews", "#railStats"]) expect(await look(id)).toEqual(one);
+    for (const id of ["#railForward", "#railBacktest", "#railReviews", "#railStats", "#railImprove"]) expect(await look(id)).toEqual(one);
   });
 
   test("no dash used as punctuation and no semicolon in any text of any page, nor in a tooltip, a placeholder or a label", async ({ page, app }) => {
@@ -30,7 +30,7 @@ test.describe("the desk (D154)", () => {
       for (const el of document.querySelectorAll("[data-tip],[placeholder],[title],[aria-label]")) for (const a of ["data-tip", "placeholder", "title", "aria-label"]) { const v = el.getAttribute(a); if (v && re.test(v)) hits.add(`${a}: ${v.slice(0, 120)}`); }
       return [...hits];
     });
-    for (const p of ["/", "/forward", "/backtest", "/reviews", "/stats", "/chart", "/backtest/research", "/settings"]) {
+    for (const p of ["/", "/forward", "/backtest", "/reviews", "/stats", "/improve", "/chart", "/backtest/research", "/settings"]) {
       await page.goto(p + "?asof=1789806660000"); await page.waitForTimeout(1500);
       expect(await sweep(), p).toEqual([]);
     }
@@ -43,14 +43,14 @@ test.describe("the desk (D154)", () => {
     await expect(page.locator("#railForward")).toBeFocused();
     await expect(page.locator("#railForward")).toHaveAttribute("aria-current", "page");
     await page.keyboard.press("End");
-    await expect(page.locator("#railStats")).toHaveAttribute("aria-current", "page");
-    await expect(page.locator("#railStats")).toBeFocused();
+    await expect(page.locator("#railImprove")).toHaveAttribute("aria-current", "page");
+    await expect(page.locator("#railImprove")).toBeFocused();
     await page.keyboard.press("Home");
     await expect(page.locator("#railToday")).toHaveAttribute("aria-current", "page");
   });
 
   test("every place has its address, the old ones forward, and the gear opens Settings", async ({ page }) => {
-    for (const [path, area, panel] of [["/", "railToday", "#dayTab"], ["/forward", "railForward", "#labTab"], ["/backtest", "railBacktest", "#labTab"], ["/reviews", "railReviews", "#labTab"], ["/stats", "railStats", "#reportsTab"], ["/chart", "railChart", "#chartTab"], ["/backtest/research", "railBacktest", "#researchTab"], ["/backtest/setups", "railBacktest", "#setupsTab"]]) {
+    for (const [path, area, panel] of [["/", "railToday", "#dayTab"], ["/forward", "railForward", "#labTab"], ["/backtest", "railBacktest", "#labTab"], ["/reviews", "railReviews", "#labTab"], ["/stats", "railStats", "#reportsTab"], ["/improve", "railImprove", "#improveTab"], ["/chart", "railChart", "#chartTab"], ["/backtest/research", "railBacktest", "#researchTab"], ["/backtest/setups", "railBacktest", "#setupsTab"]]) {
       await page.goto(path + "?asof=1789806660000");
       await expect(page.locator("#" + area), path).toHaveAttribute("aria-current", "page");
       await expect(page.locator(panel), path).toBeVisible();
@@ -109,7 +109,9 @@ test.describe("the desk (D154)", () => {
     await expect(page.locator(".rp-head h2")).toHaveText("Statistics");
     await expect(page.locator(".rp-src button")).toHaveText(["System", "Forward test", "Backtest"]); // D157: the system first
     await expect(page.locator('.rp-src [data-src="system"]')).toHaveAttribute("aria-pressed", "true");
-    await expect(page.locator("#rpSays")).toHaveText("Every trade the system took: the backtest and the live forward test together.");
+    await expect(page.locator("#rpSays")).toContainText("Every trade the system took: the backtest until the forward test began, then the live forward test.");
+    // D165, the trader: "I'm not sure on how many years are you backtesting ... it should be visible in the statistics"
+    await expect(page.locator("#rpSpan")).toHaveText(/^(\d+\.\d years|1 day|\d+ days): \d+ \w+ \d{4} to \d+ \w+ \d{4}$/);
     await page.locator('.rp-src [data-src="forward"]').click();
     await expect(page.locator(".rp-empty")).toContainText("No forward trade has closed yet");
     await page.locator('.rp-src [data-src="backtest"]').click();
@@ -182,6 +184,7 @@ test.describe("keyboard shortcuts", () => {
 
 for (const width of [320, 768, 1440]) {
   test(`axe finds no violations and nothing scrolls sideways at ${width}px`, async ({ app, page }) => {
+    test.setTimeout(120000); // axe on six pages: near the 60 second default on a busy machine
     await seedTrade(app, { id: "TRADE|ALGO|open" }, "open");
     await seedTrade(app, { id: "TRADE|ALGO|closed" }, "closed");
     await page.setViewportSize({ width, height: 900 });

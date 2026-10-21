@@ -13,12 +13,18 @@ const Fe = require("../../../engine/features.js");
 const A = require("../../../engine/autopsy-rules.js");
 const W = require("./words.js");
 
-const MIN = 60000, DAY = 864e5, YEAR = 365.25 * DAY, Y0 = Date.UTC(2022, 9, 17), Y4 = Y0 + 4 * YEAR;
+const MIN = 60000, DAY = 864e5, YEAR = 365.25 * DAY;
 const DATA = process.env.AUTOPSY_OUT || path.join(process.env.LOCALAPPDATA || path.join(os.homedir(), ".nexus-cockpit"), "nexus-cockpit", "research", "autopsy");
+// D171: the four years end where the base ends (AUTOPSY_END, else the base files' own end), as base_l.js builds them. They
+// were fixed at 2026-10-17: after Run the backtest rolled the base to the 21st, no L trade of the days since was built, and
+// Check the system found 7 forward trades missing from the Backtest list.
+const baseEnd = () => { try { return Math.max(...fs.readdirSync(DATA).filter((f) => /^baseL-.*\.json$/.test(f)).map((f) => JSON.parse(fs.readFileSync(path.join(DATA, f), "utf8")).to || 0)); } catch (e) { return 0; } };
+const Y4 = process.env.AUTOPSY_END ? Date.parse(process.env.AUTOPSY_END) : baseEnd() > 0 ? baseEnd() : Date.UTC(2022, 9, 17) + 4 * YEAR, Y0 = Y4 - 4 * YEAR;
 const WCODE = { London: 2, NYAM: 4, NYPM: 6, Out1: 3, Out2: 5, Out3: 7 };
 const WIN = { London: "London", NYAM: "New York AM", NYPM: "New York PM", Out1: "After London", Out2: "New York midday", Out3: "After New York PM" };
 const REF = { Asia: "Asia", London: "London", NYAM: "New York AM", NYPM: "New York PM" };
 const said = (p) => +(+p).toPrecision(8);
+if (process.env.FOUND_SPAN === "1") { console.log(JSON.stringify({ from: Y0, to: Y4 })); process.exit(0); } // the test of D171 reads the four years
 const args = process.argv.slice(2), rulesFile = args[0] && args[0].endsWith(".json") ? args[0] : path.join(__dirname, "..", "03_judge", "rules_L.json");
 const onlyCoins = args.filter((a) => !a.endsWith(".json"));
 const R = JSON.parse(fs.readFileSync(rulesFile, "utf8"));
@@ -122,5 +128,5 @@ const setups = R.list.map((rule, k) => {
   return { key, base: "L", name: first ? first.finding.setup : W.nameL(rule, rule.rows[0] ? rule.rows[0][4] : 0, rule.rows[0] ? rule.rows[0][5] : 1, rule.kind, rule.conf, rule.stopKind, rule.target === 1.5 ? "1.5R" : rule.target === 2 ? "2R" : "next level"), rule: { conf: rule.conf, kind: rule.kind, stopKind: rule.stopKind, target: rule.target, pair: rule.segmentCode, conds: rule.conds, words: rule.words.map(W.polish) }, segment: rule.segment,
     n: rule.n, win: rule.win, avgR: rule.avgR, years: rule.years, groups: rule.groups, raw: rule.raw || null, baseline: { n: m.n, win: m.win, avgR: m.avgR }, trades: mine.map((x) => x.finding) };
 });
-fs.writeFileSync(path.join(__dirname, "setups-L.json"), JSON.stringify({ base: "L", setups }));
+fs.writeFileSync(process.env.FOUND_OUT || path.join(__dirname, "setups-L.json"), /* D165: a version of a setup writes elsewhere */ JSON.stringify({ base: "L", setups }));
 console.log(JSON.stringify({ setups: setups.length, trades: out.length, rulesNotHoldingOnTheirOwnRows: mismatches }));
