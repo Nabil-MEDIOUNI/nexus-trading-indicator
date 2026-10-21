@@ -935,7 +935,9 @@ class TraderChoice(unittest.TestCase):
         self.assertFalse(self.read()["used"])
         self.cand(True)
         log = self.use(True)
-        self.assertEqual(self.steps, ["apply", "import"])
+        self.assertEqual(
+            self.steps, ["apply", "records", "import"]
+        )  # D174: the records between
         c = self.read()
         self.assertTrue(c["used"] and c["traderChoice"])
         self.assertTrue(log["traderChoice"])

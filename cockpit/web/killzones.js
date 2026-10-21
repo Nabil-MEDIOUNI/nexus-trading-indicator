@@ -1,9 +1,12 @@
-// The three killzones of the day in Berlin time (London, NY AM, NY PM), as the Nexus sessions define them in New York time.
+// The killzones of the day in Berlin time (Asia, London, NY AM, NY PM), as the Nexus sessions define them in New York time.
 // Plain data for the killzone cards. Loaded after engine/market.js.
 (function (root) {
   const E = root.NexusMarket;
   const pad = (n) => String(n).padStart(2, "0");
+  // D174: Asia is traded (the third search: Asia against yesterday's New York and yesterday's range). It runs 20:00 to 24:00
+  // New York, the evening before the Berlin day it falls in (02:00 to 06:00 Berlin), so its edges count from the day before
   const WINDOWS = [
+    { sess: "Asia", name: "Asia", from: [-4, 0], to: [0, 0] },
     { sess: "London", name: "London", from: [2, 0], to: [5, 0] },
     { sess: "NYAM", name: "NY AM", from: [9, 30], to: [11, 0] },
     { sess: "NYPM", name: "NY PM", from: [13, 30], to: [16, 0] },

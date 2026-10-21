@@ -152,7 +152,7 @@ test.describe("the desk (D154)", () => {
 
   test("the killzone cards show the three killzones in Berlin time, with the windows between them", async ({ page }) => {
     await page.goto("/?asof=1789806660000");
-    await expect(page.locator("#dayKz .kz:not(.gap)")).toHaveCount(3);
+    await expect(page.locator("#dayKz .kz:not(.gap)")).toHaveCount(4); // D174: Asia, London, NY AM, NY PM
     await expect(page.locator("#dayKz .kz.gap")).toHaveCount(3); // D157
     await expect(page.locator("#dayKz")).toContainText("08:00 to 11:00");
     await expect(page.locator("#dayKz")).toContainText("15:30 to 17:00");
@@ -378,7 +378,7 @@ test.describe("the research pages", () => {
     await expect(page.locator('#cvRail [data-panel="plan"]')).toHaveAttribute("aria-pressed", "true");
     await expect(page.locator("#cvPlanHost #planBody")).toBeVisible();
     await expect(page.locator("#planBody h2")).toHaveText("Plan");
-    await expect(page.locator("#planBody .kz")).toHaveCount(3);
+    await expect(page.locator("#planBody .kz")).toHaveCount(4); // D174: Asia traded
     await expect(page.locator("#planBody .kz").first()).toContainText("Berlin");
     await expect(page.locator('#planBody [aria-label="Your day"] .big')).toBeVisible();
     await expect(page.locator('#planBody [aria-label="Setups now"]')).toBeVisible();

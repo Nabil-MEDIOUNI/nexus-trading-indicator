@@ -229,7 +229,7 @@ def main():
         "bar": a.bar,
         "mode": "use" if a.use else "candidate",
         "steps": [],
-        "plan": ["apply", "import"]
+        "plan": ["apply", "records", "import"]
         if a.use
         else [s for s in STEPS if not (s in ("tables", "rebuild") and a.skip_rebuild)],
     }
@@ -286,8 +286,15 @@ def main():
     print(json.dumps({k: v for k, v in log.items() if k != "steps"}))
 
 
+MARGIN = 0.005  # D174: the gate's margin over the criteria's bar
+
+
 def candidate(a, step, log):
-    data_env = {"AUTOPSY_DATA": os.path.join(LOCAL, "autopsy-v3")}
+    # D174: the third search's base (a superset of autopsy-v3, the new pairs added) when AUTOPSY_DATA_DIR names it
+    data_env = {
+        "AUTOPSY_DATA": os.environ.get("AUTOPSY_DATA_DIR")
+        or os.path.join(LOCAL, "autopsy-v3")
+    }
     pool_s = os.path.join(CAND, "pool-setups.json")
     vs = {"setups": [], "trades": []}
     try:
@@ -373,27 +380,21 @@ def candidate(a, step, log):
             .splitlines()[-1]
         ),
     )
-    gate_out = os.path.join(IMP, "system_gate_max.json")
 
     def gate():
+        # D174: the gate with the ranks Live picks by (05_improve/regate.py: fixed from every candidate's four years and the
+        # forward test), half a point over the bar so a shift of the ranks never puts a year under it; it reads the files
+        # written above (setups-candidates.json, found-built.json) and writes gate.json and family-backtest-next.json
         run(
             [
                 sys.executable,
-                os.path.join(IMP, "system_gate.py"),
-                "--max",
-                "--bar",
-                a.bar,
-                "--found",
-                found,
-                "--setups",
-                cand,
-                "--current",
-                os.path.join(SET, "setups.json"),
+                os.path.join(IMP, "regate.py"),
                 a.post,
+                "--bar",
+                str(round(float(a.bar) + MARGIN, 4)),
             ],
             env=data_env,
         )
-        shutil.copyfile(gate_out, os.path.join(CAND, "gate.json"))
         g = json.load(open(os.path.join(CAND, "gate.json"), encoding="utf-8"))
         return {
             "setups": len(g["keep"]),
@@ -514,11 +515,27 @@ def use(a, step, log):
         return json.loads(out.strip().splitlines()[-1])
 
     step("apply", apply)
+
+    def records():
+        # D174: the families' four year records beside setups.json (the rank the gate picked by), then the system's trades,
+        # one per take and one per coin at a time, as the Backtest list
+        shutil.copyfile(
+            os.path.join(SET, "family-backtest-next.json"),
+            os.path.join(SET, "family-backtest.json"),
+        )
+        out, _ = run([sys.executable, os.path.join(IMP, "system_trades.py"), a.post])
+        return json.loads(out.strip().splitlines()[-1])
+
+    step("records", records)
     step(
         "import",
         lambda: {
             "log": run(
-                ["node", os.path.join(SET, "import_found.js"), a.post, "--keep-edge"]
+                ["node", os.path.join(SET, "import_found.js"), a.post, "--keep-edge"],
+                env={
+                    "FOUND_FILE": os.path.join(SET, "found-system.json"),
+                    "FOUND_MAX": "50000",
+                },
             )[0][-200:]
         },
     )

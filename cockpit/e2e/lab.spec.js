@@ -1954,8 +1954,8 @@ test.describe("the Lab", () => {
     await page.goto(`/live/trade/${encodeURIComponent(forming.id)}?asof=${ASOF}`);
     await expect(page.locator("#railToday")).toHaveAttribute("aria-current", "page");
     await expect(page.locator(`#labItems button[data-found-id="${forming.id}"]`)).toHaveAttribute("aria-current", "true");
-    await expect(page.locator("#labDetail")).toContainText("Forming since");
-    await expect(page.locator("#labDetail")).toContainText("no position yet");
+    await expect(page.locator("#labDetail .lab-ticket-h")).toHaveText("Waiting for a 15m swing point to close past"); // D173: the ticket
+    await expect(page.locator("#labDetail .lab-ticket")).toContainText("No position yet.");
     await expect(page.locator("#labFoundTake")).toHaveCount(0); // nothing to review before the confirmation
     await page.evaluate(() => NexusAlerts.pollLive());
     // the detector's next run: the confirmation closed, the order stands; the poll says it once and the notification links to it
@@ -1972,7 +1972,7 @@ test.describe("the Lab", () => {
     await page.evaluate(() => NexusAlerts.pollLive()); // once
     expect(await page.evaluate(() => NexusAlerts.inbox.filter((x) => x.text === "ALGO long forming").map((x) => x.href))).toEqual(["/live/trade/" + encodeURIComponent(other.id)]);
     await page.goto(`/live/trade/${encodeURIComponent(entry.id)}?asof=${ASOF}`);
-    await expect(page.locator("#labDetail")).toContainText("Entry: the order stands at");
+    await expect(page.locator("#labDetail .lab-ticket-h")).toHaveText("Limit sell at 0.09680");
     await expect(page.locator("#labFoundTake")).toBeVisible();
   });
 

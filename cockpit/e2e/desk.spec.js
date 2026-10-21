@@ -1035,7 +1035,7 @@ test.describe("the desk", () => {
   test("Live's cards hold the windows between the killzones too, in the day's order", async ({ page }) => {
     // D157, the trader: "what about the timing in between? we have trades that are open then"
     await home(page); await seed(page); await home(page);
-    await expect(page.locator("#dayKz .kz h3")).toHaveText(["London", "After London", "NY AM", "NY midday", "NY PM", "After NY PM"]);
+    await expect(page.locator("#dayKz .kz h3")).toHaveText(["Asia", "London", "After London", "NY AM", "NY midday", "NY PM", "After NY PM"]); // D174: Asia traded
     await expect(page.locator("#dayKz .kz.gap")).toHaveCount(3);
     await expect(page.locator('#dayKz .kz[aria-label="London"] .c')).toContainText("1 in trade"); // the seed's trade, in London's window today ("open means they entered")
     await expect(page.locator('#dayKz .kz[aria-label="London"] .c')).toContainText("1 forming"); // the seed's forming one, apart
@@ -1068,7 +1068,7 @@ test.describe("the desk", () => {
     await expect(page.locator("#dayFoot")).not.toContainText("Updated"); // only the next check
     // the footer's clock ticks every second
     const first = await page.locator("#dayNext").textContent();
-    await expect.poll(() => page.locator("#dayNext").textContent(), { timeout: 4000 }).not.toBe(first);
+    await expect.poll(() => page.locator("#dayNext").textContent(), { timeout: 8000 }).not.toBe(first); // a busy computer (a search running) can hold a tick
   });
 
   test("Live shows Catching up only while the server catches up after a start or a wake; leaving the page only asks again; a detector behind says so", async ({ page }) => {

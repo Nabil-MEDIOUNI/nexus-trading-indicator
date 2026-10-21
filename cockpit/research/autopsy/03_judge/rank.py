@@ -92,6 +92,22 @@ PAIRS = [
     "Out2|London|early",
     "Out3|NYPM|early",
     "Out3|NYAM|early",
+    "Asia|pNYPM",
+    "Asia|pNYAM",
+    "Asia|pDay",
+    "London|pNYPM",
+    "London|pNYAM",
+    "London|pDay",
+    "NYAM|pDay",
+    "NYPM|pDay",
+    "Asia|pNYPM|early",
+    "Asia|pNYAM|early",
+    "Asia|pDay|early",
+    "London|pNYPM|early",
+    "London|pNYAM|early",
+    "London|pDay|early",
+    "NYAM|pDay|early",
+    "NYPM|pDay|early",
 ]  # D173 (19.7b): the early takes appended
 SHORT = {
     "London": "London",
@@ -101,6 +117,10 @@ SHORT = {
     "Out2": "NY midday",
     "Out3": "After NY PM",
     "Asia": "Asia",
+    "pLondon": "yesterday's London",
+    "pNYAM": "yesterday's NY AM",
+    "pNYPM": "yesterday's NY PM",
+    "pDay": "yesterday",
 }
 WIN_SHORT = {
     1: "Asia",

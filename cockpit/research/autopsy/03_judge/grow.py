@@ -63,6 +63,22 @@ PAIRS = [
     "Out2|London|early",
     "Out3|NYPM|early",
     "Out3|NYAM|early",
+    "Asia|pNYPM",
+    "Asia|pNYAM",
+    "Asia|pDay",
+    "London|pNYPM",
+    "London|pNYAM",
+    "London|pDay",
+    "NYAM|pDay",
+    "NYPM|pDay",
+    "Asia|pNYPM|early",
+    "Asia|pNYAM|early",
+    "Asia|pDay|early",
+    "London|pNYPM|early",
+    "London|pNYAM|early",
+    "London|pDay|early",
+    "NYAM|pDay|early",
+    "NYPM|pDay|early",
 ]  # D173 (19.7b): the early takes appended
 SHORT = {
     "London": "London",
@@ -72,6 +88,10 @@ SHORT = {
     "Out2": "New York midday",
     "Out3": "after New York PM",
     "Asia": "Asia",
+    "pLondon": "yesterday's London",
+    "pNYAM": "yesterday's New York AM",
+    "pNYPM": "yesterday's New York PM",
+    "pDay": "yesterday",
 }
 TFW = {
     "own": "5m",
@@ -534,6 +554,8 @@ def main():
         default=None,
         help="limit to one segment for a test, e.g. 4 (a window code or a pair index)",
     )
+    # D174: the third search reads only the pairs it adds (from this index on), the earlier ones were searched before
+    ap.add_argument("--from-seg", type=int, default=None)
     a = ap.parse_args()
     t0 = time.time()
     X, ci, coins = load(a.base)
@@ -591,6 +613,8 @@ def main():
                 .replace("|", " against ")
             ),
         )
+    if a.from_seg is not None:
+        segs = [s for s in segs if s is not None and s >= a.from_seg]
     if a.only is not None:
         segs = (
             [None] if a.only == "all" else [int(a.only)]

@@ -27,7 +27,7 @@ const SETUPS_FILE = process.env.NEXUS_AUTOPSY_SETUPS || path.join(__dirname, "..
 const AUTOPSY = fs.existsSync(SETUPS_FILE) ? JSON.parse(fs.readFileSync(SETUPS_FILE, "utf8")).setups || [] : [];
 const WLEN = { 1: 240, 2: 180, 3: 270, 4: 90, 5: 150, 6: 150, 7: 240 };
 const BEFORE = { neither: 0, high: 1, low: 2, both: 3 }, DURING = { nothing: 0, reversal: 1, continuation: 2, both: 3 };
-const PAIR_IDX = ["London|Asia", "NYAM|London", "NYAM|Asia", "NYPM|NYAM", "NYPM|London", "Out1|London", "Out1|Asia", "Out2|NYAM", "Out2|London", "Out3|NYPM", "Out3|NYAM", "London|Asia|early", "NYAM|London|early", "NYAM|Asia|early", "NYPM|NYAM|early", "NYPM|London|early", "Out1|London|early", "Out1|Asia|early", "Out2|NYAM|early", "Out2|London|early", "Out3|NYPM|early", "Out3|NYAM|early"]; // D173 (19.7b): the early takes appended
+const PAIR_IDX = ["London|Asia", "NYAM|London", "NYAM|Asia", "NYPM|NYAM", "NYPM|London", "Out1|London", "Out1|Asia", "Out2|NYAM", "Out2|London", "Out3|NYPM", "Out3|NYAM", "London|Asia|early", "NYAM|London|early", "NYAM|Asia|early", "NYPM|NYAM|early", "NYPM|London|early", "Out1|London|early", "Out1|Asia|early", "Out2|NYAM|early", "Out2|London|early", "Out3|NYPM|early", "Out3|NYAM|early", "Asia|pNYPM", "Asia|pNYAM", "Asia|pDay", "London|pNYPM", "London|pNYAM", "London|pDay", "NYAM|pDay", "NYPM|pDay", "Asia|pNYPM|early", "Asia|pNYAM|early", "Asia|pDay|early", "London|pNYPM|early", "London|pNYAM|early", "London|pDay|early", "NYAM|pDay|early", "NYPM|pDay|early"]; // D173 (19.7b): the early takes appended
 // what each setup did in its backtest, for the busy label (D147): the autopsy setups from their file
 const STATS = {};
 for (const s of AUTOPSY) STATS[s.name] = { n: s.n, win: s.win };
@@ -229,7 +229,7 @@ function scan(coin, c, now, from, db) {
           if (!t) { g.waiting++; g.wait.add(s.rule.conf === 2 ? "c15" : "c5"); }
           else if (!g.turn || t > g.turn.t) g.turn = { t, tf: s.rule.conf === 2 ? "15m" : "5m" };
         }
-        const where = p.key.split("|")[1] === "NYAM" ? "New York AM" : p.key.split("|")[1];
+        const where = { NYAM: "New York AM", NYPM: "New York PM", pLondon: "yesterday's London", pNYAM: "yesterday's New York AM", pNYPM: "yesterday's New York PM", pDay: "yesterday" }[p.key.split("|")[1]] || p.key.split("|")[1];
         const level = row.first === 1 ? row.H : row.L;
         // D165, the trader: "the forming has to be clear what it is actually looking for": the confirmation is the first 5m or
         // 15m candle that closes past the last internal swing point the trade's way (session-edge2 kindOf: an internal CHoCH or

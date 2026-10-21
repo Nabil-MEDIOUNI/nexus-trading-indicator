@@ -3343,10 +3343,10 @@ class AppHandler(BaseHTTPRequestHandler):
 
     # ---- reading
 
-    def read_json_body(self):
+    def read_json_body(self, limit=http_utils.MAX_BODY):
         """The JSON object of the request, or None when it is not valid JSON. Too large is a 413."""
         try:
-            return http_utils.read_json(self.headers, self.rfile)
+            return http_utils.read_json(self.headers, self.rfile, limit)
         except HttpError as err:
             if err.status == 413:
                 self.close_connection = (
@@ -3468,8 +3468,24 @@ class AppHandler(BaseHTTPRequestHandler):
                 )
                 or {}
             ).get("setups") or []
+            # D174: the families' four year records, written with the system (the rank the gate picked by)
+            fb = (
+                read_json_file(
+                    os.path.join(
+                        COCKPIT_DIR,
+                        "research",
+                        "autopsy",
+                        "04_setups",
+                        "family-backtest.json",
+                    ),
+                    {},
+                )
+                or {}
+            )
+            fb = fb.get("families") or None
             fams = memo(
-                "families", lambda: edge_stats.families(visible_findings(), setups)
+                "families",
+                lambda: edge_stats.families(visible_findings(), setups, fb),
             )
             self._json(
                 200,
@@ -3479,7 +3495,7 @@ class AppHandler(BaseHTTPRequestHandler):
                     "setups": memo(
                         "setups-ranked",
                         lambda: edge_stats.setups_ranked(
-                            visible_findings(), setups, fams
+                            visible_findings(), setups, fams, own=bool(fb)
                         ),
                     ),
                 },
@@ -3759,7 +3775,8 @@ class AppHandler(BaseHTTPRequestHandler):
         elif (
             parsed.path == "/api/lab/findings/import"
         ):  # D134: the finder's run (cockpit/tools/find-setups.js --post)
-            body = self.read_json_body() or {}
+            # D174: the system's four years of trades (about 16 MB), sent from this computer by the research's import
+            body = self.read_json_body(64 * 1024 * 1024) or {}
             items = body.get("findings")
             if (body.get("source") or "finder") == "live" and isinstance(items, list):
                 items = live_keep(items)

@@ -29,7 +29,17 @@
   // change of character within the London ... Just because Asia session was swept outside of London, that doesn't mean it should
   // not be valid afterwards": the early take, each pair again with the reference's own high or low taken in the gap from the
   // reference's end to the window's open and the turn closing inside the window. Appended, so the pair indices in use stay.
-  const PAIRS = IN_WINDOW.concat(IN_WINDOW.map((p) => ({ ...p, key: `${p.key}|early`, early: true })));
+  const PAIRS0 = IN_WINDOW.concat(IN_WINDOW.map((p) => ({ ...p, key: `${p.key}|early`, early: true })));
+  // D174 (the third search, 00_rules.md), the trader: "how sweeps could happen before or after or within the session kill zones,
+  // compared to each other": yesterday's London, New York AM and PM and yesterday's whole range as references, Asia traded too.
+  // Appended after the second search's pairs, each with its early take, so every pair index in use keeps its meaning.
+  const NEXT = [
+    { key: "Asia|pNYPM", kz: "Asia", ref: "pNYPM" }, { key: "Asia|pNYAM", kz: "Asia", ref: "pNYAM" }, { key: "Asia|pDay", kz: "Asia", ref: "pDay" },
+    { key: "London|pNYPM", kz: "London", ref: "pNYPM" }, { key: "London|pNYAM", kz: "London", ref: "pNYAM" }, { key: "London|pDay", kz: "London", ref: "pDay" },
+    { key: "NYAM|pDay", kz: "NYAM", ref: "pDay" }, { key: "NYPM|pDay", kz: "NYPM", ref: "pDay" },
+  ];
+  const BASE_PAIRS = IN_WINDOW.concat(NEXT);
+  const PAIRS = PAIRS0.concat(NEXT, NEXT.map((p) => ({ ...p, key: `${p.key}|early`, early: true })));
   const CONF = ["c5", "c15"], ENTRY = ["close", "mid"], STOP = ["sweep", "zone", "swing"], TARGET = ["level", "R1.5", "R2"];
   const KEYS = [];
   for (const c of CONF) for (const e of ENTRY) for (const s of STOP) for (const t of TARGET) KEYS.push(`${c}|${e}|${s}|${t}`);
@@ -70,6 +80,18 @@
 
   function days(ctx) {
     const list = E.days(ctx);
+    // D174: yesterday's sessions and yesterday's whole range (its Asia open to its New York PM close) on each trading day
+    for (let k = 1; k < list.length; k++) {
+      const d = list[k], p = list[k - 1];
+      if (d.day - p.day !== 1) continue;
+      for (const s of ["London", "NYAM", "NYPM"]) if (p[s]) d["p" + s] = { ...p[s], key: "p" + s };
+      if (p.Asia && p.NYPM) {
+        const b5 = ctx.b5, i0 = at(b5, p.Asia.start), i1 = at(b5, p.NYPM.end);
+        let hi = -Infinity, lo = Infinity;
+        for (let i = i0; i < i1; i++) { if (b5[i].high > hi) hi = b5[i].high; if (b5[i].low < lo) lo = b5[i].low; }
+        if (i1 > i0) d.pDay = { key: "pDay", start: p.Asia.start, end: p.NYPM.end, high: hi, low: lo };
+      }
+    }
     for (const d of list) {
       for (const w of OUTSIDE) {
         const a = d[w.after];
@@ -302,7 +324,7 @@
   function earlyRow(ctx, d, pair) {
     const kz = d[pair.kz], ref = d[pair.ref], b5 = ctx.b5;
     if (!kz || !ref || ref.end > kz.start) return null;
-    const base = rowOf(ctx, d, IN_WINDOW.find((q) => q.key === pair.key.replace(/\|early$/, "")));
+    const base = rowOf(ctx, d, BASE_PAIRS.find((q) => q.key === pair.key.replace(/\|early$/, "")));
     if (!base) return null;
     const g0 = at(b5, ref.end), i0 = at(b5, kz.start);
     let t = null;

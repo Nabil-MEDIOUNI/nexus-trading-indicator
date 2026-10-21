@@ -134,6 +134,35 @@ test("an early take is the reference's own level taken in the gap before the win
     }
   }
   assert.ok(n > 10 && turns > 10, `${n} early takes, ${turns} turns in the fixtures`);
-  assert.strictEqual(E.PAIRS.filter((q) => !q.early).length, 11, "the pairs in use keep their place");
-  assert.deepStrictEqual(E.PAIRS.slice(11).map((q) => q.key), E.PAIRS.slice(0, 11).map((q) => `${q.key}|early`));
+  assert.strictEqual(E.PAIRS.slice(0, 22).filter((q) => !q.early).length, 11, "the pairs in use keep their place");
+  assert.deepStrictEqual(E.PAIRS.slice(11, 22).map((q) => q.key), E.PAIRS.slice(0, 11).map((q) => `${q.key}|early`));
+});
+
+// D174 (the third search, 00_rules.md), the trader: "how sweeps could happen before or after or within the session kill zones,
+// compared to each other": yesterday's sessions and yesterday's range are references, Asia a traded window; each reference is
+// yesterday's own session, ended before the window opens; the pairs in use keep their place
+test("yesterday's sessions and range are references read from yesterday, ended before the window opens", () => {
+  let n = 0, rows = 0;
+  for (const f of FIX) {
+    const ctx = E.prepare(setOf(f), minutesOf(f)), ds = E.days(ctx);
+    for (let k = 1; k < ds.length; k++) {
+      const d = ds[k], p = ds[k - 1];
+      if (d.day - p.day !== 1) { assert.strictEqual(d.pDay, undefined, "no yesterday across a gap"); continue; }
+      for (const s of ["London", "NYAM", "NYPM"]) if (p[s]) { n++; assert.strictEqual(d["p" + s].high, p[s].high); assert.strictEqual(d["p" + s].low, p[s].low); assert.strictEqual(d["p" + s].end, p[s].end); }
+      if (d.pDay) {
+        const b = ctx.b5.filter((x) => x.time >= p.Asia.start && x.time < p.NYPM.end);
+        assert.strictEqual(d.pDay.high, Math.max(...b.map((x) => x.high))); assert.strictEqual(d.pDay.low, Math.min(...b.map((x) => x.low)));
+      }
+      for (const q of E.PAIRS.slice(22)) {
+        const r = E.label(ctx, d, q);
+        if (!r) continue;
+        rows++;
+        assert.ok(d[q.ref].end <= d[q.kz].start, `${q.key}: the reference ended before the window opened`);
+        if (r.touchAt) assert.ok(q.early ? r.touchAt >= d[q.ref].end && r.touchAt < d[q.kz].start : r.touchAt >= d[q.kz].start, `${q.key}: the take sits where it belongs`);
+      }
+    }
+  }
+  assert.ok(n > 0 && rows > 0, `${n} references, ${rows} rows of the new pairs in the fixtures`);
+  assert.deepStrictEqual(E.PAIRS.slice(0, 22).map((q) => q.key), [...E.PAIRS.slice(0, 11).map((q) => q.key), ...E.PAIRS.slice(0, 11).map((q) => `${q.key}|early`)], "the pairs in use keep their place");
+  assert.deepStrictEqual(E.PAIRS.slice(22).map((q) => q.key), ["Asia|pNYPM", "Asia|pNYAM", "Asia|pDay", "London|pNYPM", "London|pNYAM", "London|pDay", "NYAM|pDay", "NYPM|pDay"].flatMap((k, i, a) => (i === 0 ? [...a, ...a.map((x) => `${x}|early`)] : [])));
 });

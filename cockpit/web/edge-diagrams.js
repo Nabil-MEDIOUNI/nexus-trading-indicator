@@ -132,6 +132,21 @@
     if ((m = /^the (\S+) turned more than ([\d.]+) candles ago$/.exec(t))) return `The ${m[1]} last changed character more than ${m[2]} candles ago`;
     if ((m = /^the (take|confirmation) (at most|more than) ([\d.]+) minutes after the window opened$/.exec(t))) return `The ${m[1] === "take" ? "level was taken" : "turn closed"} ${m[2]} ${m[3]} minutes after the window opened`;
     if ((m = /^(at most|more than) ([\d.]+) minutes into the window$/.exec(t))) return `${up(m[1])} ${m[2]} minutes into the window`;
+    // D174: the minutes from the window's open as the research names them, before the open when negative (an early take)
+    if ((m = /^minutes from the window's start to the (take|confirmation) (at most|more than) (-?[\d.e+]+)$/.exec(t))) {
+      const what = m[1] === "take" ? "The level was taken" : "The turn closed", v = Math.round(+m[3]), atMost = m[2] === "at most";
+      const span = (x) => (x >= 120 ? `${+(x / 60).toFixed(1)} hours` : `${x} minutes`);
+      if (v < 0) return `${what} ${atMost ? "at least" : "no earlier than"} ${span(-v)} before the window opened`;
+      if (v === 0 && atMost) return `${what} before the window opened, or at its open`;
+      return `${what} ${m[2]} ${v} minutes after the window opened`;
+    }
+    if ((m = /^hour New York (at most|more than) ([\d.]+)$/.exec(t))) {
+      const mins = Math.round(+m[2] * 60), clock = `${Math.floor(mins / 60) % 24}:${String(mins % 60).padStart(2, "0")}`;
+      return m[1] === "at most" ? `New York's clock reads ${clock} or earlier` : `New York's clock reads later than ${clock}`;
+    }
+    if ((m = /^levels in the path before 1\.5R (at most|more than) ([\d.]+)$/.exec(t))) return `${up(m[1])} ${m[2]} levels stand between the entry and the 1.5R target`;
+    if ((m = /^the event is a change of character: (yes|no)$/.exec(t))) return `The turn ${m[1] === "yes" ? "is" : "is not"} a change of character`;
+    if ((m = /^what the reference session did (.+)$/.exec(t))) return `The earlier session did ${m[1] === "nothing" ? "nothing clear" : m[1]}`;
     if ((m = /^the (.+) (ahead|behind) (at most|more than) ([\d.]+) percent tall$/.exec(t))) return `The ${m[1]} ${SIDE(m[2])} is ${m[3]} ${m[4]} percent of the price tall`;
     if ((m = /^(.+?) (more than|within) ([\d.]+) percent (ahead|behind)$/.exec(t))) return `The ${m[1]} ${SIDE(m[4])} is ${m[2] === "within" ? `within ${m[3]} percent of the price` : `more than ${m[3]} percent of the price away`}`;
     if ((m = /^(.+?) distance (ahead|behind) present$/.exec(t))) return `There is ${/^(S\/R|FVG|[aeiouAEIOU])/.test(m[1]) ? "an" : "a"} ${m[1]} ${SIDE(m[2])}`;

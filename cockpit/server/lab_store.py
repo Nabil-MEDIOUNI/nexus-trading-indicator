@@ -1886,8 +1886,9 @@ def import_findings(lab_dir, items, source="finder"):
     counts."""
     if source not in FINDING_SOURCES:
         raise StoreError("unknown source of findings")
-    if not isinstance(items, list) or len(items) > 10000:
-        raise StoreError("findings come as a list of at most 10000")
+    # D174: the system's four years of trades, one per take (13,070 on 2026-10-22), go in as one list
+    if not isinstance(items, list) or len(items) > 50000:
+        raise StoreError("findings come as a list of at most 50000")
     fresh = [
         _finding(dict(x, source=source) if isinstance(x, dict) else x) for x in items
     ]

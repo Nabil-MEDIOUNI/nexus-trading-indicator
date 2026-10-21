@@ -10,7 +10,7 @@
   const num = (x) => (Number.isFinite(x) ? x.toLocaleString("en-US") : "-");
   const when = new Intl.DateTimeFormat("en-GB", { timeZone: "Europe/Berlin", weekday: "short", day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" });
   const day = new Intl.DateTimeFormat("en-GB", { timeZone: "Europe/Berlin", day: "numeric", month: "short", year: "numeric" });
-  const STEP_SAY = { losses: "Reading the losses and judging the proposals", tables: "Rebuilding the market tables since 2017", rebuild: "Rebuilding the four years from the candles", judge: "Judging every setup again", candidates: "Picking the setups that meet the criteria", build: "Building their trades", gate: "Keeping the setups the whole system carries", compare: "Setting it beside the setups that run now", apply: "Switching the detector and the Backtest list", import: "Loading the Backtest list" };
+  const STEP_SAY = { losses: "Reading the losses and judging the proposals", tables: "Rebuilding the market tables since 2017", rebuild: "Rebuilding the four years from the candles", judge: "Judging every setup again", candidates: "Picking the setups that meet the criteria", build: "Building their trades", gate: "Keeping the setups the whole system carries", compare: "Setting it beside the setups that run now", apply: "Switching the detector and the Backtest list", records: "Writing each family's four years and the system's trades", import: "Loading the Backtest list" };
   const BAR = 0.6, DAYS = 4 * 365.25;
   let st = null, timer = 0, shown = false, error = "", tab = "", allHist = false;
 

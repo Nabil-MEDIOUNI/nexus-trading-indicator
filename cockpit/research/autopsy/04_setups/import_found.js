@@ -7,7 +7,8 @@
 const fs = require("fs"), path = require("path");
 const url = (process.argv.find((a) => /^https?:/.test(a)) || "http://localhost:8000").replace(/\/$/, "");
 const keepEdge = process.argv.includes("--keep-edge");
-const all = JSON.parse(fs.readFileSync(path.join(__dirname, "found.json"), "utf8"));
+// D174: FOUND_FILE names another list (found-system.json: the trades the system takes, one per take, one per coin at a time)
+const all = JSON.parse(fs.readFileSync(process.env.FOUND_FILE || path.join(__dirname, "found.json"), "utf8"));
 // Found is one file the page reads whole: the newest trades go in, at most MAX (the full list stays in found.json and the research)
 const MAX = +(process.env.FOUND_MAX || 9000);
 const found = all.slice().sort((a, b) => b.orderAt - a.orderAt).slice(0, MAX);

@@ -148,3 +148,27 @@ backtest number).
 
 The aim, the trader's: at least 5,000 trades at 60 percent in every year as a system, and far more if the data holds them.
 The gate keeps the most trades at the bar. The forward rule (D168) judges the switch; the trader decides it.
+
+## The third search (D174, written on 2026-10-21 at 22:00 Berlin, before it runs and before any second search result past its search step is read)
+
+The trader, 2026-10-21 night: "I expect at least 20,000 to 30,000 to 40,000 trades ... a win rate of 60% at least ... all the
+conditions of the kill zones and beyond the kill zones, what's happening in between, how sweeps could happen before or after or
+within the session kill zones, compared to each other ... I think you're missing a lot of other conditions". What the first and
+second searches cannot see: a window reads only the sessions of its own trading day, so Asia is never a traded window, and no
+window reads yesterday's sessions or yesterday's whole range. The third search adds these takes as candidates, and nothing else:
+
+- New references: yesterday's London, New York AM and New York PM (their own high and low), and yesterday's whole trading day
+  (its high and low from its Asia open to its New York PM close).
+- New pairs (traded window: reference): Asia: yesterday's New York PM, Asia: yesterday's New York AM, Asia: yesterday,
+  London: yesterday's New York PM, London: yesterday's New York AM, London: yesterday, New York AM: yesterday, New York PM:
+  yesterday. Each also as an early take (the reference's level taken in the gap before the window), as in the second search.
+  Appended after the second search's pairs, so every pair index in use keeps its meaning.
+- Everything else as the second search: the same facts, both confirmations, both kinds, both entries, the three stops, the three
+  targets, at most three conditions, the beam, folding, one trade at a time per coin per rule, the judge A1 to A4, the shuffled
+  control on the new segments, the random baseline, then the gate over the setups that run, the second search's pool and this
+  pool together (one trade per take, one per coin at a time, 60 percent in every year as a whole, both coin groups at 55).
+
+The pick, written now: the system with the most trades that meets every criterion is the result. It replaces the setups that run
+when it holds more trades than they do at 60 percent or more in every year, and every one of its setups beats its random baseline
+by 10 points. The trader asked for that switch to be made without a further question (2026-10-21 night: "if the new research
+makes a greater results, then the current system has to be adjusted to it"), on a new branch, the old one kept.

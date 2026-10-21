@@ -61,6 +61,74 @@ class Families(unittest.TestCase):
         self.assertLess(edge_stats.lower_bound(3, 3), edge_stats.lower_bound(210, 300))
 
 
+class FourYearRecords(unittest.TestCase):
+    """D174: the rank the gate picked by is the rank Live picks by: the families' four year records written with the system
+    stand for the Backtest list's rows (the page holds a part of them), the forward test still counts."""
+
+    def test_the_written_record_replaces_the_backtest_rows_and_the_forward_test_still_counts(
+        self,
+    ):
+        rows = [f("autopsy", "A, x", 1.5, at=i) for i in range(3)] + [
+            f("live", "A, x", -1, at=99)
+        ]
+        written = [{"family": "A", "n": 400, "won": 260, "R": 250.0}]
+        fam = edge_stats.families(rows, [], written)[0]
+        self.assertEqual(
+            fam["backtest"]["n"], 400, "the written four years, not the 3 rows held"
+        )
+        self.assertEqual(fam["forward"]["n"], 1)
+        self.assertEqual(
+            edge_stats.families(rows, [])[0]["backtest"]["n"], 3, "without it, the rows"
+        )
+
+    def test_a_family_with_more_evidence_ranks_first_whatever_the_rows_held(self):
+        rows = [f("autopsy", "B, x", 1.5, at=i) for i in range(50)]
+        written = [
+            {"family": "A", "n": 900, "won": 600, "R": 500.0},
+            {"family": "B", "n": 50, "won": 33, "R": 40.0},
+        ]
+        ranked = edge_stats.families(rows, [], written)
+        self.assertEqual([x["family"] for x in ranked], ["A", "B"])
+
+    def test_the_record_shown_is_the_systems_and_the_rank_reads_the_gates(self):
+        written = [
+            {
+                "family": "A",
+                "n": 100,
+                "won": 55,
+                "R": 40.0,
+                "rank": {"n": 900, "won": 620},
+            },
+            {
+                "family": "B",
+                "n": 300,
+                "won": 200,
+                "R": 150.0,
+                "rank": {"n": 300, "won": 190},
+            },
+        ]
+        ranked = edge_stats.families([], [], written)
+        self.assertEqual(
+            [x["family"] for x in ranked],
+            ["A", "B"],
+            "A's pool record is the stronger one",
+        )
+        self.assertEqual(
+            ranked[0]["backtest"]["n"], 100, "the system's own trades are what is shown"
+        )
+        self.assertNotIn("rankBy", ranked[0])
+
+    def test_a_setup_ranks_by_its_own_four_years(self):
+        setups = [
+            {"key": "N1", "name": "A, x", "n": 500, "win": 0.64, "avgR": 0.6},
+            {"key": "N2", "name": "A, y", "n": 150, "win": 0.64, "avgR": 0.6},
+        ]
+        got = {x["key"]: x for x in edge_stats.setups_ranked([], setups, own=True)}
+        self.assertEqual(got["N1"]["backtest"]["n"], 500)
+        self.assertEqual(got["N1"]["backtest"]["won"], 320)
+        self.assertLess(got["N1"]["rank"], got["N2"]["rank"], "more evidence first")
+
+
 class Route(base.ServerCase):
     def test_the_route_answers_with_a_list(self):
         status, got = self.api.call("GET", "/api/edge/families")

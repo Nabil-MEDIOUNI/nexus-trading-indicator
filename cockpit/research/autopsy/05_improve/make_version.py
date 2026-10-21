@@ -24,7 +24,8 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 SET = os.environ.get("NEXUS_SETUPS_DIR") or os.path.join(
     HERE, "..", "04_setups"
 )  # a copy for the check
-DATA = os.path.join(
+# D174: the base named by AUTOPSY_DATA when set (the third search's superset), else autopsy-v3
+DATA = os.environ.get("AUTOPSY_DATA") or os.path.join(
     os.environ.get("LOCALAPPDATA", os.path.expanduser("~")),
     "nexus-cockpit",
     "research",

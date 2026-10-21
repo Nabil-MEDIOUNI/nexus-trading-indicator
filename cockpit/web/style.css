@@ -3083,7 +3083,7 @@ button.rail-btn:focus-visible { outline: 2px solid var(--accent); outline-offset
 .lab-check .bad { color: var(--neg); }
 /* D157: the windows between the killzones on Live's card row, in the day's order: slimmer and quieter than a killzone, the
    same facts (the time, the status, the trades open in it) */
-#dayTab .kz-cards { grid-template-columns: 2fr 1.4fr 2fr 1.4fr 2fr 1.4fr; }
+#dayTab .kz-cards { grid-template-columns: 2fr 2fr 1.4fr 2fr 1.4fr 2fr 1.4fr; } /* D174: Asia first, a killzone like the others */
 #dayTab .kz.gap { background: var(--bg); }
 #dayTab .kz.gap h3 { color: var(--ink3); }
 #dayTab .kz.gap .t { color: var(--ink2); }
