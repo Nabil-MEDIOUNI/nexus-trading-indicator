@@ -52,7 +52,10 @@ JOBS = {
     # D168: the trader's three buttons on the Improve page: what each runs, in words, and about how long
     "backtest": {"name": "Run the backtest", "minutes": 105},
     "use": {"name": "Use it", "minutes": 2},
-    "check": {"name": "Check the system", "minutes": 50},
+    "check": {
+        "name": "Check the system",
+        "minutes": 2,
+    },  # D173: the days beside their replay (--deep: the 24 hours, an hour)
     "losses": {"name": "Improve from the losses", "minutes": 5},
 }
 

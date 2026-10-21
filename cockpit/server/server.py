@@ -55,6 +55,7 @@ import lab_result
 import edge_stats
 import lab_store
 import live_detect
+import notify
 import lab_reviewer
 import backtest_refresh
 import market_map
@@ -277,7 +278,15 @@ def research_question(body):
 SETTINGS_FILE = os.path.join(JOURNAL_DIR, "settings.json")
 SETTINGS_DEFAULTS = {
     "sounds": True,
-    "account": {"size": 5000, "passPct": 10, "floorPct": 6, "dayStopR": 1},
+    # D173 (19.5): the risk gate's caps beside the day stop: trades open on one side at once, trades a prop day
+    "account": {
+        "size": 5000,
+        "passPct": 10,
+        "floorPct": 6,
+        "dayStopR": 1,
+        "sameSideMax": 3,
+        "perDayMax": 5,
+    },
     "riskPct": 1,
     "coins": [],  # empty: every coin
     "setups": [],  # empty: every validated setup
@@ -359,6 +368,8 @@ def set_settings(body):
                 "passPct": (1, 100),
                 "floorPct": (1, 100),
                 "dayStopR": (0.1, 10),
+                "sameSideMax": (1, 15),
+                "perDayMax": (1, 50),
             }
             for k, (lo, hi) in lim.items():
                 if k in a:
@@ -890,12 +901,155 @@ def archived(f):
         )  # D165: the London setup left the detector
     k = finding_key(f)
     keys = active_setup_keys()
-    return bool(k) and bool(keys) and k not in keys
+    if bool(k) and bool(keys) and k not in keys:
+        return True
+    # D173: a trade ordered before its setup ran live was never a live trade (a setup used during the day filled in the day's
+    # earlier trades: ATOM L201 on 2026-10-21): history, out of the forward test
+    return (
+        bool(k)
+        and bool(f.get("entry"))
+        and (f.get("orderAt") or 0) < _since_cached().get(k, 0)
+    )
 
 
 def visible_findings():
     """The findings the pages read: the archived forward trades left out."""
     return [f for f in lab_call(lab_store.findings) if not archived(f)]
+
+
+# D173, the trader: "it was forming since 11 a.m. Then boom, it was added to a trade ... it entered long time ago": a setup that
+# joined the detector during the day (ATOM L201, used at 15:01 on 2026-10-21) brought that day's trades from before it ran, its
+# 11:40 order shown at 15:06 as a forward trade already near its stop. The forward test holds what the system took live: each
+# setup's first moment live is kept (data/lab/setup-since.json, stamped the first time the server sees its key) and a trade
+# ordered before it never enters.
+def _since_path():
+    return os.path.join(
+        LAB_DIR, "setup-since.json"
+    )  # LAB_DIR is set further down (and by the tests)
+
+
+def setup_since(now=None):
+    """Each running setup's first moment live, in ms: the keys of setups.json, a new one stamped now. The first time the file is
+    made, the setups running then count from the start (0)."""
+    keys = active_setup_keys()
+    path = _since_path()
+    have = read_json_file(path, None)
+    first = not isinstance(have, dict)
+    have = {} if first else dict(have)
+    t = int(time.time() * 1000) if now is None else int(now)
+    new = [k for k in keys if k not in have]
+    for k in new:
+        have[k] = 0 if first else t
+    if new:
+        tmp = path + ".tmp"
+        with open(tmp, "w", encoding="utf-8") as fh:
+            json.dump(have, fh, indent=1, sort_keys=True)
+        os.replace(tmp, path)
+    return have
+
+
+_since = {"key": None, "map": {}}
+
+
+def _since_cached():
+    """setup-since.json read again only when the file changes (archived() asks for every finding)."""
+    try:
+        st = os.stat(_since_path())
+        key = (st.st_mtime_ns, st.st_size)
+    except OSError:
+        return {}
+    if _since["key"] != key:
+        _since["map"] = read_json_file(_since_path(), {}) or {}
+        _since["key"] = key
+    return _since["map"]
+
+
+def drop_before_live(items):
+    """D173: a detector trade of a setup ordered before that setup ran live stays out (forming and ended rows carry no setup key
+    and pass), unless it is already in the list."""
+    since = setup_since()
+    have = None
+    out = []
+    for x in items:
+        k = finding_key(x) if isinstance(x, dict) else None
+        if k and x.get("entry") and (x.get("orderAt") or 0) < since.get(k, 0):
+            if have is None:
+                have = {f.get("id") for f in lab_store.findings(LAB_DIR)}
+            if x.get("id") not in have:
+                continue
+        out.append(x)
+    return out
+
+
+def live_keep(items):
+    """D173: what the server lets in of the detector's rows: a retired family's new rows out (D157, it was only applied to the
+    HTTP import, never to the detector's own run), a setup's trades from before it ran live out."""
+    return drop_before_live(drop_retired(items))
+
+
+PROP_DAY_START_MS = (
+    30 * 60000
+)  # the prop account's day starts at 00:30 UTC (kraken_prop_account)
+
+
+def risk_gate(items, account):
+    """D173 (19.5), the trader: a gate between a trade and "take it", as a label (the forward test keeps every trade). Each live
+    trade, in the order it came, as if every trade the system showed was taken, one per take: BLOCK when the prop day's losses
+    already reach the day stop, when as many trades are already open on its side as the cap, or when the day already holds the
+    cap of trades. Returns {id: {"ok": bool, "why": [..]}}."""
+    day_stop = float(account.get("dayStopR") or 1)
+    side_max = int(account.get("sameSideMax") or 3)
+    day_max = int(account.get("perDayMax") or 5)
+    rows = sorted(
+        (
+            f
+            for f in items
+            if f.get("source") == "live"
+            and f.get("entry")
+            and isinstance(f.get("orderAt"), (int, float))
+        ),
+        key=lambda f: (f["orderAt"], str(f.get("id"))),
+    )
+    takes, taken, out = set(), [], {}
+    for f in rows:
+        t = f["orderAt"]
+        take = (f.get("coin"), f.get("touchAt") or t)
+        if take in takes:  # one take counts once: its other readings share its verdict
+            out[f["id"]] = {
+                "ok": True,
+                "why": ["Another reading of a take already counted"],
+            }
+            continue
+        takes.add(take)
+        day = (t - PROP_DAY_START_MS) // 86400000
+        today = [
+            g for g in taken if (g["orderAt"] - PROP_DAY_START_MS) // 86400000 == day
+        ]
+        lost = -sum(
+            (g.get("result") or {}).get("R") or 0
+            for g in today
+            if ((g.get("result") or {}).get("R") or 0) < 0
+            and ((g.get("result") or {}).get("at") or 0) <= t
+        )
+        open_side = sum(
+            1
+            for g in taken
+            if g.get("side") == f.get("side")
+            and g["orderAt"] <= t
+            and not (((g.get("result") or {}).get("at") or float("inf")) <= t)
+        )
+        why = []
+        if lost >= day_stop:
+            why.append(f"The day's {day_stop:g}R is lost already")
+        if open_side >= side_max:
+            why.append(
+                f"{open_side} trades already open on the {'long' if f.get('side') == 1 else 'short'} side"
+            )
+        if len(today) >= day_max:
+            why.append(f"{len(today)} trades already today")
+        out[f["id"]] = {"ok": not why, "why": why}
+        taken.append(f)
+    return out
 
 
 def drop_retired(items):
@@ -1795,6 +1949,10 @@ def background_work(retry=60.0, started=None):
             settle=settle_live,
             fresh=history_fresh,
             progress=history_progress,
+            keep=live_keep,
+            after=notify.Notifier(
+                LAB_DIR
+            ).after_run,  # D173: the news with no page open
         )
         DETECTOR.start()
     # D164: the backtest refreshed once a day at 04:40 Berlin (tools/refresh-backtest.py), when the history exists
@@ -3310,13 +3468,20 @@ class AppHandler(BaseHTTPRequestHandler):
                 )
                 or {}
             ).get("setups") or []
+            fams = memo(
+                "families", lambda: edge_stats.families(visible_findings(), setups)
+            )
             self._json(
                 200,
                 {
-                    "families": memo(
-                        "families",
-                        lambda: edge_stats.families(visible_findings(), setups),
-                    )
+                    "families": fams,
+                    # D173 (19.4): every running setup numbered by the same trust, with its family's number
+                    "setups": memo(
+                        "setups-ranked",
+                        lambda: edge_stats.setups_ranked(
+                            visible_findings(), setups, fams
+                        ),
+                    ),
                 },
             )
         elif parsed.path == "/api/notes":  # D148: the notes of the day on the Journal
@@ -3396,6 +3561,8 @@ class AppHandler(BaseHTTPRequestHandler):
             self._json(200, check_finding(fid))
         elif parsed.path == "/api/lab/findings":  # D134: the Found list
             live = (urllib.parse.parse_qs(parsed.query).get("live") or [""])[0] == "1"
+            if live and "brief=1" in (parsed.query or ""):
+                notify.page_seen()  # D173: a page is open, it rings itself (alerts.js), the server stays quiet
             if live and DETECTOR is not None and time.time() - _settled["at"] > 20:
                 settle_live()  # D158: what the page reads is ended where the stored minutes ended it
             q = urllib.parse.parse_qs(parsed.query)
@@ -3411,6 +3578,16 @@ class AppHandler(BaseHTTPRequestHandler):
             if live:
                 # D143: the detector's findings only (the page polls them every 30 seconds)
                 items = [f for f in items if f.get("source") == "live"]
+            # D173 (19.5): every live trade with the risk gate's verdict, as a label
+            gates = risk_gate(
+                [f for f in items if not f.get("archived")],
+                load_settings().get("account") or {},
+            )  # an archived trade was never live: it takes no place in a day
+            if gates:
+                items = [
+                    dict(f, gate=gates[f["id"]]) if f.get("id") in gates else f
+                    for f in items
+                ]
             if (urllib.parse.parse_qs(parsed.query).get("brief") or [""])[0] == "1":
                 # D153: the tables need the position and the result, not the facts (a tenth of the bytes)
                 keep = (
@@ -3435,6 +3612,8 @@ class AppHandler(BaseHTTPRequestHandler):
                     "keptOut",
                     "formingSince",  # D160: when its forming row first showed
                     "archived",  # D164
+                    "gate",  # D173
+                    "shownLate",  # D173
                 )
                 items = [{k: f.get(k) for k in keep} for f in items]
             self._json(200, {"findings": items, "status": live_status()})
@@ -3583,7 +3762,7 @@ class AppHandler(BaseHTTPRequestHandler):
             body = self.read_json_body() or {}
             items = body.get("findings")
             if (body.get("source") or "finder") == "live" and isinstance(items, list):
-                items = drop_retired(items)
+                items = live_keep(items)
             self._json(
                 200,
                 lab_call(

@@ -52,7 +52,18 @@ PAIRS = [
     "Out2|London",
     "Out3|NYPM",
     "Out3|NYAM",
-]
+    "London|Asia|early",
+    "NYAM|London|early",
+    "NYAM|Asia|early",
+    "NYPM|NYAM|early",
+    "NYPM|London|early",
+    "Out1|London|early",
+    "Out1|Asia|early",
+    "Out2|NYAM|early",
+    "Out2|London|early",
+    "Out3|NYPM|early",
+    "Out3|NYAM|early",
+]  # D173 (19.7b): the early takes appended
 SHORT = {
     "London": "London",
     "NYAM": "New York AM",
@@ -554,27 +565,36 @@ def main():
         )
     else:
         outcomes = []
-        for conf in (1, 2):
-            for kind in (1, 2):
-                for st in ("sweep", "zone", "swing"):
-                    for tg in ("R15", "R2", "level"):
-                        outcomes.append(
-                            (
-                                f"R_{st}_{tg}",
-                                (conf, kind, st),
-                                1.5 if tg == "R15" else 2.0 if tg == "R2" else 0,
-                                (conf, kind),
+        # D173 (19.7a): the market entry at the turn's close and the limit entry at the turn's middle
+        entries = ["close"] + (["mid"] if "R_mid_sweep_R15" in ci else [])
+        for en in entries:
+            for conf in (1, 2):
+                for kind in (1, 2):
+                    for st in ("sweep", "zone", "swing"):
+                        for tg in ("R15", "R2", "level"):
+                            outcomes.append(
+                                (
+                                    f"R_{'' if en == 'close' else 'mid_'}{st}_{tg}",
+                                    (conf, kind, st, en),
+                                    1.5 if tg == "R15" else 2.0 if tg == "R2" else 0,
+                                    (conf, kind),
+                                )
                             )
-                        )
         segcol, segs, segname = (
             ci["pair"],
             [None] + list(range(len(PAIRS))),
             lambda s: (
-                "every window" if s is None else PAIRS[s].replace("|", " against ")
+                "every window"
+                if s is None
+                else PAIRS[s]
+                .replace("|early", ", taken before")
+                .replace("|", " against ")
             ),
         )
     if a.only is not None:
-        segs = [int(a.only)]
+        segs = (
+            [None] if a.only == "all" else [int(a.only)]
+        )  # D173: "all" is every window together
     # the shuffle: the outcomes of a row move together, inside the row's window, side and year
     if a.shuffle:
         key = X[:, ci["window"]].astype(int) * 100 + (side.astype(int) + 1) * 10 + year
@@ -590,7 +610,7 @@ def main():
         R = X[:, ci[oname]]
         valid = ~np.isnan(R)
         if a.base == "L":
-            conf, kind, st = ver
+            conf, kind, st, _en = ver
             valid &= (X[:, ci["conf"]] == conf) & (X[:, ci["kind"]] == kind)
             if tgt == 0:
                 valid &= ~(
@@ -638,7 +658,7 @@ def main():
                 if a.base == "C":
                     r["stop"] = ver
                 else:
-                    r["conf"], r["kind"], r["stopKind"] = ver
+                    r["conf"], r["kind"], r["stopKind"], r["entry"] = ver
             all_rules.extend(rules)
             log(
                 f"    -> {len(rules)} rules pass, {len(all_rules)} so far, {int(time.time() - t0)} s"
@@ -658,7 +678,8 @@ def main():
         else:
             t0 = X[:, ci["confAt"]]
             tg = {1.5: "R15", 2.0: "R2", 0: "level"}[r["target"]]
-            t1 = t0 - X[:, ci["confMin"]] + X[:, ci[f"min_{r['stopKind']}_{tg}"]]
+            pre = "mid_" if r.get("entry") == "mid" else ""
+            t1 = t0 - X[:, ci["confMin"]] + X[:, ci[f"min_{pre}{r['stopKind']}_{tg}"]]
         return t0, t1
 
     kept = []

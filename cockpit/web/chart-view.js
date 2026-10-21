@@ -87,7 +87,7 @@ const ChartView = (function () {
   const isPos = (d) => d.tool === "long" || d.tool === "short";
   function positionDrawing(t) {
     const ms = CandleClient.TF_MS[t.tf] || CandleClient.TF_MS[view.tf];
-    const style = Object.assign({}, DrawTools.DEFAULTS[t.side === 1 ? "long" : "short"], t.rules ? { line: "#787b86", profit: "rgba(34, 171, 148, 0.10)", stop: "rgba(247, 82, 95, 0.10)", textColor: "#ffffff" } : {});
+    const style = Object.assign({}, DrawTools.DEFAULTS[t.side === 1 ? "long" : "short"], t.rules && !t.plan ? { line: "#787b86", profit: "rgba(34, 171, 148, 0.10)", stop: "rgba(247, 82, 95, 0.10)", textColor: "#ffffff" } : {});
     // market: a rules setup is in at its entry moment (the trigger's close), a drawn position waits for its price (draw-tools.js)
     return { id: POS, market: !!t.rules, tool: t.side === 1 ? "long" : "short", points: [{ t: t.entryTime, p: t.entry }, { t: t.entryTime, p: t.stop }, { t: t.entryTime, p: t.target }, { t: Number.isFinite(t.exitTime) ? Math.max(t.exitTime, t.entryTime + ms) : t.entryTime + 12 * ms, p: t.entry }], style, template: null, locked: !!t.fixed }; // a locked trade of the trader's own: fixed on the chart
   }

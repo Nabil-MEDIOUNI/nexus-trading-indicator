@@ -81,7 +81,18 @@ PAIRS = [
     "Out2|London",
     "Out3|NYPM",
     "Out3|NYAM",
-]
+    "London|Asia|early",
+    "NYAM|London|early",
+    "NYAM|Asia|early",
+    "NYPM|NYAM|early",
+    "NYPM|London|early",
+    "Out1|London|early",
+    "Out1|Asia|early",
+    "Out2|NYAM|early",
+    "Out2|London|early",
+    "Out3|NYPM|early",
+    "Out3|NYAM|early",
+]  # D173 (19.7b): the early takes appended
 SHORT = {
     "London": "London",
     "NYAM": "NY AM",
@@ -123,8 +134,13 @@ def name_setup(s):
         if pair is None:
             fam_w, ref = "Any window", "the session"
         else:
-            w, ref0 = PAIRS[pair].split("|")
-            fam_w, ref = SHORT[w], SHORT[ref0]
+            w, ref0, *early = PAIRS[pair].split(
+                "|"
+            )  # D173: an early take's pair has a third part
+            fam_w, ref = (
+                SHORT[w],
+                SHORT[ref0] + (f" (before {SHORT[w]})" if early else ""),
+            )
         first = None if sc is None else (-sc if kind == 1 else sc)
         lvl = {1: "high", -1: "low"}.get(first, "high or low")
         fam = f"{fam_w}: {ref} {lvl} {'reversal' if kind == 1 else 'break'}"

@@ -33,7 +33,7 @@ module.exports = function spacingAudit(root, min = 6, minFont = 11, skip = null)
   };
   const joined = (el) => el.closest(".lab-seg, [role=tablist], .lab-verdict, .lab-path, .lab-replies, .lab-chips");
   // rows of one divided list (the trades: a line between rows, the padding inside each) meet edge to edge by design
-  const rows = (el) => el.closest(".lab-items");
+  const rows = (el) => el.closest(".lab-items, .day-log"); // D173: Today's log is a divided list too
   const els = [...R.querySelectorAll(SEL)].filter(vis);
   const name = (el) => `${el.tagName.toLowerCase()}${el.id ? "#" + el.id : ""}${typeof el.className === "string" && el.className.trim() ? "." + el.className.trim().split(/\s+/).slice(0, 2).join(".") : ""} "${(el.innerText || el.value || el.getAttribute("aria-label") || "").trim().replace(/\s+/g, " ").slice(0, 32)}"`;
   // only what is seen: an element half scrolled out of a scrolling parent counts by its visible part

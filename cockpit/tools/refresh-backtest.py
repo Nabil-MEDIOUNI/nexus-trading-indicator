@@ -216,6 +216,8 @@ def main():
     # D170 was gone): --trader-choice uses a candidate that meets the criteria although forward winners leave with their setups
     # (their trades are archived, never deleted). The criteria still hold: a candidate under the bar is never used.
     ap.add_argument("--trader-choice", action="store_true")
+    # D173 (19.7): the second search's setups joined to the pool (judged, built and gated with the others)
+    ap.add_argument("--extra-pool", default=None)
     ap.add_argument(
         "--dry", action="store_true"
     )  # D168: every run is a candidate now; kept for the old calls
@@ -296,7 +298,12 @@ def candidate(a, step, log):
     current = json.load(open(os.path.join(SET, "setups.json"), encoding="utf-8"))[
         "setups"
     ]
-    pool = {s["key"]: s for s in first["setups"] + vs.get("setups", [])}
+    extra = (
+        json.load(open(a.extra_pool, encoding="utf-8"))["setups"]
+        if a.extra_pool
+        else []
+    )
+    pool = {s["key"]: s for s in first["setups"] + vs.get("setups", []) + extra}
     for s in current:  # a running setup is always judged and built, so the comparison reads it on the same trades
         pool.setdefault(s["key"], s)
     json.dump({"setups": list(pool.values())}, open(pool_s, "w", encoding="utf-8"))

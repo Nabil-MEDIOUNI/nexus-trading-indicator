@@ -28,7 +28,7 @@ if (process.env.FOUND_SPAN === "1") { console.log(JSON.stringify({ from: Y0, to:
 const args = process.argv.slice(2), rulesFile = args[0] && args[0].endsWith(".json") ? args[0] : path.join(__dirname, "..", "03_judge", "rules_L.json");
 const onlyCoins = args.filter((a) => !a.endsWith(".json"));
 const R = JSON.parse(fs.readFileSync(rulesFile, "utf8"));
-const keyOf = (rule) => `${rule.conf === 1 ? "c5" : "c15"}|close|${rule.stopKind}|${rule.target === 1.5 ? "R1.5" : rule.target === 2 ? "R2" : "level"}`;
+const keyOf = (rule) => `${rule.conf === 1 ? "c5" : "c15"}|${rule.entry === "mid" ? "mid" : "close"}|${rule.stopKind}|${rule.target === 1.5 ? "R1.5" : rule.target === 2 ? "R2" : "level"}`; // D173: the limit entry too
 
 // the base rows of a coin, by the confirmation's close, pair, kind and conf (for the features the facts quote)
 function baseOf(coin) {
@@ -102,7 +102,7 @@ function runCoin(coin, out) {
               { t: row.start, text: `${WIN[wk]} opened with ${rn}'s high at ${said(row.H)} and low at ${said(row.L)}${row.before === "neither" ? ", neither taken before" : row.before === "both" ? ", both taken before" : `, the ${row.before} taken before`}` },
               { t: row.touchAt, text: `Price reached the ${lvSide} (${said(w.first === 1 ? row.H : row.L)}), the first side the window took` },
               ...condFacts.map((text) => ({ t: orderAt, text })),
-              { t: orderAt, text: `${w.conf === 1 ? "5m" : "15m"} ${E.feature({ f }, "choch", key) ? "change of character" : "break of structure"} ${side === 1 ? "up" : "down"} closed: entry at its close (${said(entry)}), stop ${said(stop)}, target ${tg} (${said(target)})` },
+              { t: orderAt, text: `${w.conf === 1 ? "5m" : "15m"} ${E.feature({ f }, "choch", key) ? "change of character" : "break of structure"} ${side === 1 ? "up" : "down"} closed: ${w.rule.entry === "mid" ? `a limit order at ${said(entry)} (the middle of the turn), filled at ${new Date(filledAt).toISOString().slice(11, 16)} UTC` : `entry at its close (${said(entry)})`}, stop ${said(stop)}, target ${tg} (${said(target)})` },
             ],
             study: `The autopsy program (D145): ${w.rule.n} trades over the 4 years one at a time per coin, ${Math.round(100 * w.rule.win)} percent won, each year at 60 percent or more.`,
             result: { exit, R: Rv, at: exitAt },

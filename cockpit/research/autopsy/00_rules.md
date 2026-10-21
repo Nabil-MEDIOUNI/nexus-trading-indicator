@@ -123,3 +123,28 @@ target), one file with its rules and its numbers per year and per coin group, an
 the source `autopsy`, each replayed on the 1m candles. The setups that do not reach 60 percent leave Found (their research
 record stays). The trader's own setups stay in Found and in the detector. The detector runs every accepted setup from one
 file of definitions (`04_setups/setups.json`) with the same code as the backtest.
+
+## The second search (D173, written on 2026-10-21 before it runs)
+
+The trader, 2026-10-21: "I think we could get more trades and have this consistent win rate, 60 percent ... there are trades
+that I saw ... probably there's more conditions that you didn't consider". The criteria above stay as they are, in their order;
+the judge (A1 to A4) and the gate (one trade per take, one per coin at a time, 60 percent in every year as a whole) too. What
+the second search adds is candidates, decided before any result of it is read:
+
+- The early take (`|early` pairs): the reference session's own high or low taken in the gap from its end to the window's open,
+  one side only, the turn closing inside the window. Judged apart from the takes inside the window (its own segments); a
+  rule over every window reads both.
+- The limit entry: each take's order at the middle of the turn (between the sweep's extreme and the turn candle's far end),
+  placed at the turn's close, filled when a wick reaches it before the window's last 10 minutes, cancelled when the target
+  comes first. Both entries are searched for every confirmation, kind, stop and target; a setup says which it uses.
+- Everything else as the first search: both confirmations (5m, 15m), both kinds, the three stops, the three targets, at most
+  three conditions from every fact of the base, the beam, folding near copies, one trade at a time per coin per rule.
+
+Honest counting: the number of rules tried is written with the result; the same search runs on the outcomes shuffled inside
+each window, side and year, and its passing count is said beside the real one; the random baseline (A4) of each accepted
+rule as before. The years and the coin groups are judged apart. Nothing in the first search's results chose any of this
+(the limit entry and the early take come from the trader's words and the forward test of 2026-10-19 to 2026-10-21, not from a
+backtest number).
+
+The aim, the trader's: at least 5,000 trades at 60 percent in every year as a system, and far more if the data holds them.
+The gate keeps the most trades at the bar. The forward rule (D168) judges the switch; the trader decides it.

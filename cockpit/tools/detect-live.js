@@ -27,7 +27,7 @@ const SETUPS_FILE = process.env.NEXUS_AUTOPSY_SETUPS || path.join(__dirname, "..
 const AUTOPSY = fs.existsSync(SETUPS_FILE) ? JSON.parse(fs.readFileSync(SETUPS_FILE, "utf8")).setups || [] : [];
 const WLEN = { 1: 240, 2: 180, 3: 270, 4: 90, 5: 150, 6: 150, 7: 240 };
 const BEFORE = { neither: 0, high: 1, low: 2, both: 3 }, DURING = { nothing: 0, reversal: 1, continuation: 2, both: 3 };
-const PAIR_IDX = ["London|Asia", "NYAM|London", "NYAM|Asia", "NYPM|NYAM", "NYPM|London", "Out1|London", "Out1|Asia", "Out2|NYAM", "Out2|London", "Out3|NYPM", "Out3|NYAM"];
+const PAIR_IDX = ["London|Asia", "NYAM|London", "NYAM|Asia", "NYPM|NYAM", "NYPM|London", "Out1|London", "Out1|Asia", "Out2|NYAM", "Out2|London", "Out3|NYPM", "Out3|NYAM", "London|Asia|early", "NYAM|London|early", "NYAM|Asia|early", "NYPM|NYAM|early", "NYPM|London|early", "Out1|London|early", "Out1|Asia|early", "Out2|NYAM|early", "Out2|London|early", "Out3|NYPM|early", "Out3|NYAM|early"]; // D173 (19.7b): the early takes appended
 // what each setup did in its backtest, for the busy label (D147): the autopsy setups from their file
 const STATS = {};
 for (const s of AUTOPSY) STATS[s.name] = { n: s.n, win: s.win };
@@ -170,15 +170,20 @@ function scan(coin, c, now, from, db) {
           featsAt[`${kind}|${conf}`] = feats;
           for (const s of here) {
             if (s.rule.conf !== confCode || s.rule.kind !== kindCode || !A.holds(s.rule, feats)) continue;
-            const key = `${conf}|close|${s.rule.stopKind}|${s.rule.target === 1.5 ? "R1.5" : s.rule.target === 2 ? "R2" : "level"}`, got = E2.position(ctx, d, p, kind, key);
+            const key = `${conf}|${s.rule.entry === "mid" ? "mid" : "close"}|${s.rule.stopKind}|${s.rule.target === 1.5 ? "R1.5" : s.rule.target === 2 ? "R2" : "level"}`, got = E2.position(ctx, d, p, kind, key);
             if (!got || got.side !== side) continue;
-            const [R_, , , entry, stop, target, T0, exit, filledAt, exitAt] = got.res;
+            const [R_, , , entry, stop, target, T0, exit, filledAt, exitAt, offWhy] = got.res;
             fired.add(s.family || String(s.name).split(", ")[0]);
+            // D173 (19.7a): a limit order stands at its price from the turn's close (the position fixed, drawn, placed on Kraken by
+            // the trader); it fills when a wick reaches it, or ends unfilled: the target came first or the window ended
+            const limit = s.rule.entry === "mid", unfilled = exit === "unfilled";
+            const offSay = unfilled ? `The limit order at ${said(entry)} was not filled: ${offWhy === "target" ? "price reached the target first" : "the window ended"}. No trade` : null;
             out.push(finding(coin, `autopsy|${s.key}|${T0}|${side}`, { side, kz: p.kz, tf: conf === "c5" ? "5m" : "15m", setup: s.name, orderAt: T0, touchAt: row.touchAt, entry, stop, target, facts: [
               { t: row.touchAt || row.start, text: `Price reached the ${row.first === 1 ? "high" : "low"} (${said(row.first === 1 ? row.H : row.L)}), the first side the window took` },
               ...s.rule.conds.map((cd, i) => ({ t: T0, text: s.rule.words[i].replace(/^./, (q) => q.toUpperCase()) })),
-              { t: T0, text: `${conf === "c5" ? "5m" : "15m"} ${f2.choch ? "change of character" : "break of structure"} ${side === 1 ? "up" : "down"} closed: entry at its close (${said(entry)}), stop ${said(stop)}, target ${said(target)}` },
-            ], study: studyOf(s), live: { state: exit ? "closed" : filledAt ? "active" : "entry", since: T0 }, result: exit ? { exit, R: R_, at: exitAt } : undefined }));
+              { t: T0, text: `${conf === "c5" ? "5m" : "15m"} ${f2.choch ? "change of character" : "break of structure"} ${side === 1 ? "up" : "down"} closed: ${limit ? `a limit order at ${said(entry)} (the middle of the turn)` : `entry at its close (${said(entry)})`}, stop ${said(stop)}, target ${said(target)}` },
+              ...(unfilled ? [{ t: T0, text: offSay }] : []),
+            ], study: studyOf(s), live: unfilled ? { state: "expired", since: T0, expiredAt: T0, why: offSay } : { state: exit ? "closed" : filledAt ? "active" : "entry", since: T0 }, result: exit && !unfilled ? { exit, R: R_, at: exitAt } : undefined }));
           }
         }
       }
@@ -244,7 +249,30 @@ function scan(coin, c, now, from, db) {
         // D172, the trader: "the trades that are forming now. They say 5 minutes. What does that mean?": a row's timeframe was the
         // default 5m whatever its variants wait on; a forming row now carries the turn it waits for (15m when every waiting variant
         // confirms on the 15m), the chart opens on it
-        const planOf = (side, rev, g) => { const o = { level }; if (g.wait.has("c5")) o.need5 = need(ctx.f5, side, rev); if (g.wait.has("c15")) o.need15 = need(ctx.f15, side, rev); return o; };
+        // D173, the trader: "none of them is showing the position drawn, i have no clue what am i waiting for exactly": the position
+        // the best waiting variant (by its backtest) would trade by its own rules if its turn closed at its trigger now: the entry
+        // at that close, the stop by its rule at the present, the target by its rule. A market entry is the turn's close itself, so
+        // it is said as expected; the store keeps it as first shown and ends the row if price goes past its stop before the turn.
+        const planOf = (side, rev, g) => {
+          const o = { level };
+          if (g.wait.has("c5")) o.need5 = need(ctx.f5, side, rev);
+          if (g.wait.has("c15")) o.need15 = need(ctx.f15, side, rev);
+          // every waiting variant, the best backtest first, until one gives a position; none: the first one says why
+          const waiting = g.vars.filter((v) => !v.t).sort((a, b) => ((STATS[b.s.name] || {}).win || 0) - ((STATS[a.s.name] || {}).win || 0));
+          let why = null, wide = null;
+          for (const v of waiting) {
+            const r = v.s.rule, trig = v.conf === "c5" ? o.need5 : o.need15, tg = r.target === 1.5 ? "R1.5" : r.target === 2 ? "R2" : "level";
+            if (!(trig > 0)) { why = why || `${v.s.key}: the 15m and 5m swing point its entry closes past has not formed yet`; continue; }
+            const x = r.entry !== "mid" ? E2.expected(ctx, d, p, g.kind, r.stopKind, tg, trig, now) : null;
+            if (x && x.entry > 0 && x.side === side && !x.wide) { Object.assign(o, { entry: x.entry, stop: x.stop, target: x.target, key: v.s.key, expected: true }); why = null; wide = null; break; }
+            if (x && x.wide && x.side === side && !wide) wide = { entry: x.entry, stop: x.stop, target: x.target, key: v.s.key, expected: true, wide: true };
+            why = why || (x && x.none ? `${v.s.key}: ${x.none}` : null);
+          }
+          // D173, the trader: "the chart has to draw a position": no variant within 3 percent, the first wide one is drawn and said
+          if (wide) Object.assign(o, wide);
+          if (why) o.noPos = why;
+          return o;
+        };
         // a variant's conditions in words, and the ones that did not hold at its turn with the value they had
         const valueOf = (v) => (v == null || Number.isNaN(v) ? "none" : Number.isInteger(v) ? String(v) : String(+(+v).toPrecision(3)));
         const failedOf = (g, v) => { const f = featsAt[`${g.kind}|${v.conf}`]; if (!f) return []; return v.s.rule.conds.map((c, i) => (A.holdsOne(c, f) ? null : `${v.s.rule.words[i]} (it was ${valueOf(f[c.feature])})`)).filter(Boolean); };

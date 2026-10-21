@@ -75,13 +75,15 @@ test.describe("the desk", () => {
     await expect(current(page)).toHaveText("Live");
     await expect.poll(() => page.evaluate(() => ChartView.view.coin)).toBe("ALGO");
     await expect(page.locator("#labItems button[data-found-id]")).toHaveCount(2); // the live list: the open trades beside the chart
+    await expect(page.locator("#labItems .lab-stage-row .d")).toHaveText(["In trade", "Forming"]); // D173: in two sections, In trade first
+    await expect(page.locator(".lab-sidelinks")).toBeHidden(); // no System fixes on Live
     // the keyboard opens a row too
     await page.goBack();
     await expect.poll(() => path(page)).toBe("/");
     await page.locator(`#dayTable tr[data-id="${SEED.forming.id}"]`).focus();
     await page.keyboard.press("Enter");
     await expect.poll(() => path(page)).toBe("/live/trade/" + SEED.forming.id);
-    await expect(page.locator("#labDetail .lab-wait-steps li")).toHaveText(["Near the level", "Level taken", "In trade"]); // the same three on its page
+    await expect(page.locator("#labDetail .lab-ticket-h")).toHaveText(/^(Buy on a (5m|15m) close above|Waiting for a)/); // D173: the ticket, one line
     await expect(page.locator("#labDetail")).toContainText(/no position yet/i);
   });
 
@@ -542,26 +544,16 @@ test.describe("the desk", () => {
     await expect(act).not.toContainText("Backtest");
   });
 
-  test("Forward offers the trades of setups that left, each marked, counted as the list shows them, kept through the live poll", async ({ page }) => {
-    // D172, the trader: "it's been 2 days now, I didn't see any trade enter ... they're gone": the trades of setups that left the
-    // detector were archived and nothing on the page could show them; the 30 second poll also dropped them from the page
+  test("Forward shows only the setups that run: the trades of setups that left stay out, no button offers them", async ({ page }) => {
+    // D173, the trader: "I don't want to keep stuff that is coming from the past ... It doesn't have to be here"
     await home(page); await seed(page);
     const left = { ...SEED.won, id: "live|ALGO|z|8|-1", setup: "NY PM: NY AM high or low break, 5m entry, stop past the swing, 1.5R", orderAt: AT - 2 * 86400000, source: "live", archived: true };
     await page.route(/\/api\/lab\/findings\?archived=1/, async (r) => { const res = await r.fetch(), j = await res.json(); j.findings.push(left); await r.fulfill({ json: j }); });
     await page.goto(`/forward?asof=${ASOF}`);
-    const btn = page.locator("#labLeftBtn");
-    await expect(btn).toHaveText("Show the 1 trade of setups that left");
-    const before = await page.locator("#labItems [data-found-id]").count();
+    await expect(page.locator("#labItems [data-found-id]").first()).toBeVisible();
+    await expect(page.locator("#labLeftBtn")).toHaveCount(0);
     await expect(page.locator('#labItems [data-live="left"]')).toHaveCount(0);
-    await btn.click();
-    await expect(btn).toHaveText("Hide the 1 trade of setups that left");
-    await expect(page.locator("#labItems [data-found-id]")).toHaveCount(before + 1);
-    await expect(page.locator('#labItems [data-live="left"]')).toHaveText(["Setup left"]);
-    // the detector's poll replaces the live rows: the archived one stays
-    await page.evaluate(() => document.dispatchEvent(new CustomEvent("nexus-live", { detail: { list: [] } })));
-    await expect(page.locator('#labItems [data-live="left"]')).toHaveCount(1);
-    await btn.click();
-    await expect(page.locator('#labItems [data-live="left"]')).toHaveCount(0);
+    await expect(page.locator(`#labItems [data-found-id="${left.id}"]`)).toHaveCount(0);
   });
 
   test("a forming trade's page says the close lets its conditions be read, lists each variant's conditions, and its chart line says so too", async ({ page }) => {
@@ -571,11 +563,28 @@ test.describe("the desk", () => {
     const f = { ...SEED.forming, id: "live|ALGO|f|7|1", plan: { level: 0.0962, need15: 0.0975 }, facts: [{ t: AT, text: "Price reached the high (0.0962) of Asia: 1 variant of this setup waits for the 15m turn, then its conditions are read" }, { t: AT, text: "L162, on the 15m, needs at its turn: 4H RSI with the trade by more than 3.31, the Weekly turned more than 6 candles ago" }] };
     expect(await page.evaluate((b) => fetch("/api/lab/findings/import", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(b) }).then((r) => r.status), { findings: [...Object.values(SEED), f], source: "live" })).toBe(200);
     await page.goto(`/live/trade/${encodeURIComponent(f.id)}?asof=${ASOF}`);
-    const wait = page.locator(".lab-wait");
-    await expect(wait).toContainText("A 15m candle closes above");
-    await expect(wait).not.toContainText(/(^|\s)5m candle/); // the family waits on the 15m only
-    await expect(wait).toContainText("At that close the conditions below are read: if they hold, that close is the entry, a long at its price. If not, there is no trade.");
-    await expect(wait.locator(".lab-wait-conds li")).toHaveText(["L162 after the 15m close: 4H RSI with the trade by more than 3.31, the Weekly turned more than 6 candles ago"]);
+    // D173: the ticket says the close, the conditions stand open under it (no fold), one entry line on the chart
+    const ticket = page.locator(".lab-ticket");
+    await expect(page.locator(".lab-ticket-h")).toHaveText("Buy on a 15m close above 0.09750");
+    await expect(ticket).not.toContainText(/(^|\s)5m candle/); // the family waits on the 15m only
+    await expect(page.locator("#labDetail details")).toHaveCount(0);
+    // D173, the trader: "what's L99, L260, L274? ... this is a human reading": no setup codes, no condition lists on a live trade
+    await expect(page.locator("#labDetail")).not.toContainText("L162");
+    await expect(page.locator("#labDetail")).not.toContainText("variant");
+  });
+
+  test("a forming trade that waits on the 5m and the 15m draws one entry line, the ticket's", async ({ page }) => {
+    // D173, the trader: "the chart is broken for the forming ... entry 5 minutes, entry 15 minutes, it's two lines"
+    await home(page);
+    const f = { ...SEED.forming, id: "live|ALGO|f|8|1", plan: { level: 0.0962, need5: 0.0968, need15: 0.0975 } };
+    expect(await page.evaluate((b) => fetch("/api/lab/findings/import", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(b) }).then((r) => r.status), { findings: [...Object.values(SEED), f], source: "live" })).toBe(200);
+    await page.goto(`/live/trade/${encodeURIComponent(f.id)}?asof=${ASOF}`);
+    await page.waitForFunction((id) => ChartView.lab && ChartView.lab.t.id === id && ChartView.chart.state.ready, f.id);
+    await expect(page.locator(".lab-ticket-h")).toHaveText("Buy on a 5m close above 0.09680");
+    const d = await page.evaluate(() => ChartView.tools.list.map((x) => x.id));
+    expect(d.filter((x) => x.startsWith("plan-need"))).toEqual(["plan-need5"]);
+    await expect(page.locator("html")).toHaveAttribute("data-area", "today");
+    await expect(page.locator(".lab-sidelinks")).toBeHidden(); // no System fixes on Live
   });
 
   test("Live's footer opens Today's log: every moment at its minute, the checks counted", async ({ page }) => {
@@ -875,7 +884,7 @@ test.describe("the desk", () => {
     await expect(page.locator("article.kz", { hasText: "London" }).first()).toContainText("1 near");
     expect(await page.evaluate(() => [...document.querySelectorAll(".toast, .nx-toast")].some((el) => /near|Asia high or low break/i.test(el.textContent)))).toBe(false); // a near row never alerts
     await row.click();
-    await expect(page.locator("#labDetail")).toContainText("Near the level");
+    await expect(page.locator("#labDetail .lab-ticket-h")).toHaveText("Near 0.09750. Nothing to do yet."); // D173: the ticket
     await expect(page.locator("#labDetail")).toContainText("not taken yet");
     await page.waitForFunction((id) => ChartView.lab && ChartView.lab.t.id === id && ChartView.chart.state.ready, near.id);
     const d = await page.evaluate(() => ChartView.tools.list.map((x) => [x.id, +x.points[0].p.toFixed(4)]));
@@ -969,8 +978,7 @@ test.describe("the desk", () => {
     await row.click();
     await page.waitForFunction((id) => ChartView.lab && ChartView.lab.t.id === id && ChartView.chart.state.ready, plan.id);
     await expect(page.locator("#labDetail")).not.toContainText("planned");
-    await expect(page.locator("#labDetail .lab-wait")).toContainText("A 5m candle closes below 0.0962");
-    await expect(page.locator("#labDetail .lab-wait-steps li.now")).toHaveText("Level taken");
+    await expect(page.locator("#labDetail .lab-ticket")).toContainText("Sell on a 5m close below 0.0962");
     const d = await page.evaluate(() => ChartView.tools.list.map((x) => [x.id, x.tool, +x.points[0].p.toFixed(4)]));
     expect(d).toEqual([["plan-level", "horzray", 0.0975], ["plan-need5", "horzray", 0.0962]]);
   });

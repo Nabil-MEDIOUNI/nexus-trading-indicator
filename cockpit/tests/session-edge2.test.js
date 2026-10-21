@@ -75,6 +75,8 @@ test("the trades keep their rules: past the extreme, at least 1.5R to a level, f
         const got = E.position(ctx, d, p, kind, key);
         assert.ok(got, key);
         const [R, fillMin, exitMin, entry, stop, target, , exit, filledAt, exitAt] = got.res, side = got.side, risk = side * (entry - stop);
+        // D173 (19.7a): a limit order that does not fill says so, a market entry always fills
+        if (filledAt == null) { assert.ok(key.split("|")[1] === "mid", `${key} only a limit order goes unfilled`); assert.ok(R == null && (exit === "unfilled" || exit == null), `${key} unfilled is no trade`); continue; }
         n++;
         assert.ok(risk > 0 && side * (target - entry) > 0, key);
         if (key.endsWith("|level")) assert.ok(side * (target - entry) >= 1.5 * risk - 1e-9, `${key} pays 1.5R`);
@@ -114,4 +116,24 @@ test("a trade's features are read at its own confirmation: the 15m entry's CHoCH
   }
   assert.ok(n > 50, `checked ${n}`);
   assert.strictEqual(wrong, 0, `${wrong} of ${n} trades carry another confirmation's change of character`);
+});
+
+// D173 (19.7b), the trader: "Just because Asia session was swept outside of London, that doesn't mean it should not be valid
+// afterwards": the early take, the reference's own high or low taken in the gap before the window, the turn inside it
+test("an early take is the reference's own level taken in the gap before the window, its turns close inside the window", () => {
+  let n = 0, turns = 0;
+  for (const f of FIX) {
+    const ctx = E.prepare(setOf(f), minutesOf(f));
+    for (const d of E.days(ctx)) for (const p of E.PAIRS.filter((q) => q.early)) {
+      const r = E.label(ctx, d, p), kz = d[p.kz], ref = d[p.ref];
+      if (!r || !r.touchAt) continue;
+      n++;
+      assert.ok(r.touchAt >= ref.end && r.touchAt < kz.start, `${p.key}: the take sits in the gap`);
+      assert.strictEqual(r.first === 1 ? r.H : r.L, r.first === 1 ? ref.high : ref.low, `${p.key}: the reference's own level`);
+      for (const x of Object.values(r.k || {})) for (const T of Object.values(x.T || {})) { turns++; assert.ok(T > kz.start && T <= kz.end, `${p.key}: the turn closes inside the window`); }
+    }
+  }
+  assert.ok(n > 10 && turns > 10, `${n} early takes, ${turns} turns in the fixtures`);
+  assert.strictEqual(E.PAIRS.filter((q) => !q.early).length, 11, "the pairs in use keep their place");
+  assert.deepStrictEqual(E.PAIRS.slice(11).map((q) => q.key), E.PAIRS.slice(0, 11).map((q) => `${q.key}|early`));
 });

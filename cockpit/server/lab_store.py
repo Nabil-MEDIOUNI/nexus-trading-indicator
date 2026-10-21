@@ -1631,7 +1631,7 @@ def _write_findings(lab_dir, items):
     replace_file(tmp, path)
 
 
-def _log_moments(lab_dir, old, out):
+def _log_moments(lab_dir, old, out, extra=()):
     """D168, the trader: "a couple of them was forming and then they disappeared all of a sudden ... there's no assurance on
     what's going on behind the scenes": each setup that starts forming and each that ends without a trade is written down when
     it happens (the store keeps an ended one two hours only), for Today's log. Entries and exits stay in the store for good."""
@@ -1669,6 +1669,13 @@ def _log_moments(lab_dir, old, out):
                     text=why,
                 )
             )
+    # D173: one line a take: the variants of one take shown late (or read otherwise) together say it once
+    said = set()
+    for e in extra:
+        k = (e.get("kind"), e.get("coin"), e.get("family"), e.get("text"), e.get("t"))
+        if k not in said:
+            said.add(k)
+            lines.append(e)
     if not lines:
         return
     path = os.path.join(lab_dir, "live-moments.jsonl")
@@ -1681,9 +1688,9 @@ def _log_moments(lab_dir, old, out):
 
 
 def _plan(p, side):
-    """A forming or near row's plan (D166): the level taken and the close each timeframe waits for, never a position (before
-    the turn closes the stop is not known, any drawn position is a guess that moves; the trader: "we cannot have any confusing
-    parts"). A position an older detector sent is dropped here."""
+    """A forming or near row's plan (D166): the level taken and the close each timeframe waits for. D173, the trader: "none of
+    them is showing the position drawn, i have no clue what am i waiting for exactly": with the expected position of its best
+    waiting variant (the entry at its trigger, the stop and the target by its rules), kept only when it is a real position."""
     if not isinstance(p, dict) or side not in (1, -1):
         return None
     out = {
@@ -1691,6 +1698,26 @@ def _plan(p, side):
         for k in ("level", "need5", "need15")
         if _num(p.get(k)) and p[k] > 0
     }
+    e, st, tg = p.get("entry"), p.get("stop"), p.get("target")
+    if (
+        p.get("expected")
+        and all(_num(v) and v > 0 for v in (e, st, tg))
+        and side * (e - st) > 0
+        and side * (tg - e) > 0
+    ):
+        out.update(
+            entry=float(e),
+            stop=float(st),
+            target=float(tg),
+            expected=True,
+            key=str(p.get("key") or "")[:12],
+        )
+        if p.get("wide"):
+            out["wide"] = (
+                True  # D173: its stop is past 3 percent, no trade by the rules, drawn so the trader sees why
+            )
+    elif isinstance(p.get("noPos"), str) and p["noPos"].strip():
+        out["noPos"] = p["noPos"].strip()[:200]  # why no variant gives a position yet
     return out or None
 
 
@@ -1848,6 +1875,11 @@ FINDING_SOURCES = (
 )  # D143: "live" is the detector's, forming, entry, active or closed
 
 
+SHOWN_LATE_MS = (
+    12 * 60000
+)  # D173: two detector runs and some: a trade shown later than this was not seen in time
+
+
 def import_findings(lab_dir, items, source="finder"):
     """A run of one source (D137: the finder, the session edge program): its findings replace the ones of the same source the
     trader has not touched yet; a finding taken or set aside keeps its state, and the other source's findings stay. Returns the
@@ -1954,12 +1986,91 @@ def import_findings(lab_dir, items, source="finder"):
                         )
                     )
         seen = {x["id"] for x in kept}
-        out, added = list(kept), 0
+        out, added, guards = list(kept), 0, []
         for x in fresh:
             if x["id"] in seen:
                 continue
             seen.add(x["id"])
             was = old.get(x["id"], {})
+            # D173, the trader: "It has to be certain that if it's forming, showing forming, that means it's certain ... If not, then
+            # it's no longer forming": a forming row keeps the expected position it was first shown with; when a later run puts the
+            # stop beyond it (price went past the expected stop before the turn closed), the row ends with that reason and stays ended
+            xp, wp = x.get("plan") or {}, was.get("plan") or {}
+            if source == "live" and (x.get("live") or {}).get("state") == "forming":
+                wlive = was.get("live") or {}
+                if wlive.get("state") == "expired" and str(
+                    wlive.get("why") or ""
+                ).startswith(
+                    (
+                        "Price went past the expected stop",
+                        "The shown position no longer holds",
+                    )
+                ):
+                    out.append(was)
+                    continue
+                # D173, the trader: "The positions are gone again": a later run that gives no position ends the row as well
+                if wp.get("entry") and not wp.get(
+                    "wide"
+                ):  # a wide one is no trade: the next run may give the real one
+                    side = x.get("side") or 0
+                    gone = not xp.get("entry")
+                    if gone or (
+                        xp.get("stop")
+                        and side * (xp["stop"] - wp["stop"]) < -1e-9 * abs(wp["stop"])
+                    ):
+                        why = (
+                            "The shown position no longer holds: its rule gives no stop and target now"
+                            if gone
+                            else f"Price went past the expected stop ({wp['stop']:g}) before the entry candle. The shown position no longer holds"
+                        )[:300]
+                        x = dict(
+                            x,
+                            plan=wp,
+                            live=dict(
+                                x.get("live") or {},
+                                state="expired",
+                                expiredAt=_now(),
+                                why=why,
+                            ),
+                        )
+                    else:
+                        x = dict(
+                            x,
+                            plan=dict(
+                                xp,
+                                **{
+                                    k: wp[k]
+                                    for k in ("entry", "stop", "target", "key")
+                                    if k in wp
+                                },
+                            ),
+                        )
+            # D173, the trader: "forming a trade, it should not be redrawing every time now and then": a trade once shown keeps
+            # its entry, stop and target; a run that reads them otherwise is written down as moved, never shown
+            if source == "live" and was.get("entry") and x.get("entry"):
+                moved = [
+                    k
+                    for k in ("entry", "stop", "target")
+                    if was.get(k) is not None
+                    and x.get(k) is not None
+                    and abs(float(was[k]) - float(x[k]))
+                    > 1e-9 * max(1.0, abs(float(was[k])))
+                ]
+                if moved:
+                    guards.append(
+                        {
+                            "id": x["id"],
+                            "coin": x.get("coin"),
+                            "side": x.get("side"),
+                            "family": _family(x.get("setup")),
+                            "kind": "moved",
+                            "t": _now(),
+                            "text": "A run read its "
+                            + " and ".join(moved)
+                            + " otherwise: the trade keeps the ones it was shown with",
+                        }
+                    )
+                    x = dict(x, **{k: was[k] for k in ("entry", "stop", "target")})
             if (
                 source == "live" and (x.get("result") or {}).get("exit") == "time"
             ):  # D160: the engine's 36 hours end nothing forward
@@ -1985,11 +2096,36 @@ def import_findings(lab_dir, items, source="finder"):
                 x = dict(x, result=wr)
             if was.get("formingSince") and not x.get("formingSince"):
                 x = dict(x, formingSince=was["formingSince"])
-            out.append(dict(x, foundAt=was.get("foundAt") or _now()))
+            found_at = was.get("foundAt") or _now()
+            # D173: a trade first shown more than one run after its order says so (after the computer slept the detector
+            # catches up, and that is honest only when it is said): the minutes late, on the trade and in the day's log
+            if (
+                source == "live"
+                and x.get("entry")
+                and not was
+                and isinstance(x.get("orderAt"), (int, float))
+                and found_at - x["orderAt"] > SHOWN_LATE_MS
+            ):
+                late = int((found_at - x["orderAt"]) // 60000)
+                x = dict(x, shownLate=late)
+                guards.append(
+                    {
+                        "id": x["id"],
+                        "coin": x.get("coin"),
+                        "side": x.get("side"),
+                        "family": _family(x.get("setup")),
+                        "kind": "late",
+                        "t": found_at,
+                        "text": f"Shown {late} minutes after its entry",
+                    }
+                )
+            elif was.get("shownLate") and not x.get("shownLate"):
+                x = dict(x, shownLate=was["shownLate"])
+            out.append(dict(x, foundAt=found_at))
             added += 0 if x["id"] in old else 1
         _write_findings(lab_dir, out)
         if source == "live":
-            _log_moments(lab_dir, old, out)
+            _log_moments(lab_dir, old, out, guards)
     # D165, the trader (2026-10-20): "losing trades going directly to review, that should be removed, I will choose what I
     # review": nothing goes to Reviews by itself (D157 took every forward loss there); NEXUS_AUTO_TAKE=1 brings it back
     auto = 0

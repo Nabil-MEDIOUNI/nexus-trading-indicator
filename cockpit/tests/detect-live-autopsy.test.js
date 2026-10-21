@@ -91,7 +91,13 @@ test("between the take and its turn, the forming row is named after the known fa
   // D167: what is known before the turn: the level taken and the close each timeframe waits for, never a position (the stop is
   // the furthest point price reaches until the turn closes); a reversal of the high sells, so it waits for a close below.
   // D172: only the closes its variants wait for: L1 confirms on the 5m, so no 15m price (the trader saw both and waited on the wrong one)
+  // D173, the trader: "none of them is showing the position drawn": the position its variant would trade if the turn closed at
+  // its trigger now, by the variant's own rules (L1: the stop past the sweep, 1.5R), said as expected
   const pl = forming[0].plan;
-  assert.deepStrictEqual(Object.keys(pl).sort(), ["level", "need5"], JSON.stringify(pl));
+  assert.deepStrictEqual(Object.keys(pl).sort(), ["entry", "expected", "key", "level", "need5", "stop", "target"], JSON.stringify(pl));
   assert.ok(pl.level > 0 && pl.need5 < pl.level, "a sell waits for a close below the high it took");
+  assert.strictEqual(pl.entry, pl.need5, "the entry is the close that triggers it");
+  assert.ok(pl.stop > pl.level && pl.target < pl.entry, "a sell: the stop past the sweep above, the target below");
+  assert.ok(Math.abs((pl.entry - pl.target) / (pl.stop - pl.entry) - 1.5) < 1e-9, "1.5R");
+  assert.strictEqual(pl.key, "L1");
 });

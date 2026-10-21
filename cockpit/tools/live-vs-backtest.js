@@ -7,6 +7,7 @@
 //   liveOnly  the detector took it and it closed, the backtest has none (the detector reads a rule otherwise)
 //   stillOpen the detector took it and it runs on past the backtest's data: the backtest keeps only trades that ended (no time exit)
 //   btOnly    the backtest has it, the detector did not take it (a missed trade)
+//   unfilled  a limit order the detector placed that never filled (D173): no trade, and none in the backtest either
 //     node cockpit/tools/live-vs-backtest.js [--days 5] [--to <ms>] [--coins BTC,SOL] [--out file.json]
 "use strict";
 const fs = require("fs"), path = require("path");
@@ -15,7 +16,7 @@ const T = require("./find-setups.js");
 
 const DAY = 864e5, MIN = 60000;
 const a = process.argv.slice(2), arg = (k, d) => (a.includes(k) ? a[a.indexOf(k) + 1] : d);
-const SET = path.join(__dirname, "..", "research", "autopsy", "04_setups");
+const SET = process.env.NEXUS_SETUPS_DIR || path.join(__dirname, "..", "research", "autopsy", "04_setups"); // a test folder of setups and their trades
 const bt = JSON.parse(fs.readFileSync(path.join(SET, "found.json"), "utf8"));
 const keys = new Set(JSON.parse(fs.readFileSync(path.join(SET, "setups.json"), "utf8")).setups.map((s) => String(s.key).toLowerCase()));
 // a backtest trade is found|COIN|ORDER|SIDE|TAG (base C's tags a1 to a5 are the setups C1 to C5), a live one live|COIN|autopsy|KEY|ORDER|SIDE
@@ -46,9 +47,10 @@ for (let now = from - (from % DAY) + DAY; ; now += DAY) {
   if (at >= btEnd) break;
 }
 const back = new Map(bt.filter((x) => x.orderAt >= from && x.orderAt <= btEnd && coins.includes(x.coin) && keys.has(keyOf(x.id))).map((x) => [sig(x), x]));
-const out = { from, to: btEnd, same: 0, differ: [], liveOnly: [], stillOpen: [], btOnly: [], seconds: 0 };
+const out = { from, to: btEnd, same: 0, differ: [], liveOnly: [], stillOpen: [], btOnly: [], unfilled: [], seconds: 0 };
 for (const [k, f] of live) {
   const b = back.get(k);
+  if (f.live && f.live.state === "expired") { if (b) out.btOnly.push(k); else out.unfilled.push(k); continue; } // an order that never filled
   if (!b) { (f.result && f.result.at && f.result.at <= dataEnd ? out.liveOnly : out.stillOpen).push(k); continue; }
   if (said(b.entry) !== said(f.entry) || said(b.stop) !== said(f.stop) || said(b.target) !== said(f.target)) out.differ.push({ k, live: [f.entry, f.stop, f.target], backtest: [b.entry, b.stop, b.target] });
   else out.same++;
@@ -56,5 +58,5 @@ for (const [k, f] of live) {
 for (const k of back.keys()) if (!live.has(k)) out.btOnly.push(k);
 out.seconds = Math.round((Date.now() - t0) / 1000);
 const clock = (t) => new Date(t).toISOString().slice(0, 16);
-console.log(JSON.stringify({ span: `${clock(from)} to ${clock(btEnd)} UTC`, live: live.size, backtest: back.size, same: out.same, differ: out.differ.length, liveOnly: out.liveOnly.length, stillOpen: out.stillOpen.length, btOnly: out.btOnly.length, seconds: out.seconds }));
+console.log(JSON.stringify({ span: `${clock(from)} to ${clock(btEnd)} UTC`, live: live.size, backtest: back.size, same: out.same, differ: out.differ.length, liveOnly: out.liveOnly.length, stillOpen: out.stillOpen.length, unfilled: out.unfilled.length, btOnly: out.btOnly.length, seconds: out.seconds }));
 if (arg("--out")) fs.writeFileSync(arg("--out"), JSON.stringify(out, null, 1));

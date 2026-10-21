@@ -4,7 +4,7 @@
 "use strict";
 const A = require("../../../engine/autopsy-rules.js");
 
-const PAIRS = ["London|Asia", "NYAM|London", "NYAM|Asia", "NYPM|NYAM", "NYPM|London", "Out1|London", "Out1|Asia", "Out2|NYAM", "Out2|London", "Out3|NYPM", "Out3|NYAM"];
+const PAIRS = ["London|Asia", "NYAM|London", "NYAM|Asia", "NYPM|NYAM", "NYPM|London", "Out1|London", "Out1|Asia", "Out2|NYAM", "Out2|London", "Out3|NYPM", "Out3|NYAM", "London|Asia|early", "NYAM|London|early", "NYAM|Asia|early", "NYPM|NYAM|early", "NYPM|London|early", "Out1|London|early", "Out1|Asia|early", "Out2|NYAM|early", "Out2|London|early", "Out3|NYPM|early", "Out3|NYAM|early"]; // D173 (19.7b): the early takes appended
 const SHORT_KEY = { London: "London", NYAM: "NY AM", NYPM: "NY PM", Out1: "After London", Out2: "NY midday", Out3: "After NY PM", Asia: "Asia" };
 const fmt = (v) => (v == null || Number.isNaN(v) ? "none" : Number.isInteger(v) ? String(v) : Math.abs(v) >= 100 ? v.toFixed(0) : Math.abs(v) >= 10 ? v.toFixed(1) : v.toFixed(2));
 const sideWord = (rule) => { const c = (rule.conds || []).find((x) => x.feature === "side"); return c ? (c.value === 1 ? "buy" : "sell") : "buy or sell"; };
@@ -42,10 +42,14 @@ function nameC(rule, window, stopWords, tg) {
 function nameL(rule, pairIdx, first, kind, conf, stopKind, tg) {
   const sc = (rule.conds || []).find((c) => c.feature === "side");
   const side = sc ? (kind === 1 ? -sc.value : sc.value) : first || 0;
-  const head = pairIdx == null ? "Any window: the session" : `${SHORT_KEY[PAIRS[pairIdx].split("|")[0]]}: ${SHORT_KEY[PAIRS[pairIdx].split("|")[1]]}`;
+  // D173 (19.7b): an early take says so in its family's name, before the level ("London: Asia, taken before London, high ..." would
+  // split the family at its comma)
+  const pk = pairIdx == null ? null : PAIRS[pairIdx].split("|"), early = pk && pk[2] === "early";
+  const head = pairIdx == null ? "Any window: the session" : `${SHORT_KEY[pk[0]]}: ${SHORT_KEY[pk[1]]}${early ? ` (before ${SHORT_KEY[pk[0]]})` : ""}`;
   const lvl = side === 1 ? "high" : side === -1 ? "low" : "high or low", what = kind === 1 ? "reversal" : "break";
   const stop = { sweep: kind === 1 ? "stop past the sweep" : "stop past the pullback", zone: "stop past the zone", swing: "stop past the 15m swing" }[stopKind];
-  return `${head} ${lvl} ${what}, ${condWords(rule).join(", ")}, ${conf === 1 ? "5m" : "15m"} entry, ${stop}, ${tg}`;
+  // D173 (19.7a): a limit entry at the middle of the turn says so (the order stands at that price from the turn's close)
+  return `${head} ${lvl} ${what}, ${condWords(rule).join(", ")}, ${conf === 1 ? "5m" : "15m"} ${rule.entry === "mid" ? "limit entry" : "entry"}, ${stop}, ${tg}`;
 }
 // the conditions as facts with what the row showed
 const conditionFacts = (rule, feats) => (rule.conds || []).map((c, i) => { const w = polish(rule.words[i]); const v = feats[c.feature]; return c.op === "==" || c.op === "absent" || c.op === "present" ? w.replace(/^./, (x) => x.toUpperCase()) : `${w.replace(/^./, (x) => x.toUpperCase())} (now ${fmt(v)})`; });

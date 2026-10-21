@@ -153,7 +153,8 @@
   // the trader: "even if it's minus 0.01R it should be red ... below zero red, above zero green" (no dead band around the entry)
   const toneOf = (f) => { const v = openOf(f); return v && f.live && f.live.state === "active" && v.r !== 0 ? (v.r > 0 ? "up" : "down") : ""; };
   // the position's prices: the trade's own, a forming one's plan in grey (the position if the turn closed now), else a hyphen
-  const posCell = (f, k) => (f[k] > 0 ? px(f[k]) : NIL);
+  // D173: a forming row shows its expected position in the same columns, marked as expected (the trade's own once it enters)
+  const posCell = (f, k) => { if (f[k] > 0) return px(f[k]); const pl = planOf(f); return pl && pl.expected && pl[k] > 0 ? `<span class="day-exp" data-tip="Expected: the position its best variant trades if the turn closes at its trigger, by its own rules">${px(pl[k])}</span>` : NIL; };
   function paintPrices(c) {
     if (!shown) return;
     for (const tr of document.querySelectorAll(`#dayTable tr[data-coin="${c}"]`)) {
@@ -223,11 +224,11 @@
       const order = [...groups.keys()].sort((a, b) => ((fams.get(a) || {}).rank || 1e9) - ((fams.get(b) || {}).rank || 1e9) || a.localeCompare(b));
       return order.map((k) => {
         const key = `${sec}|${k}`, fm = fams.get(k), g = groups.get(k).sort((a, b) => stepOf(b)[2] - stepOf(a)[2] || sinceOf(b) - sinceOf(a)), open = !closed.has(key);
-        const grp = `<tr class="grp" data-grp="${esc(key)}"><td colspan="${COLS}"><div class="grp-row"><button type="button" class="grp-toggle" data-group="${esc(key)}" aria-expanded="${open}">${ic("i-down")}${fm ? `<span class="day-rank" data-tip="The family's record, its backtest and its forward test. Its rank among the families: ${fm.rank}.">${Math.round(100 * fm.backtest.win)}% of ${fm.backtest.n}${fm.forward && fm.forward.n ? `, forward ${fm.forward.won} of ${fm.forward.n}` : ""}</span>` : ""}<span class="grp-name">${esc(k)}</span><span class="grp-n">${g.length}</span></button><span class="grp-meta">${rec(fm && fm.backtest, "Backtest", "i-backtest")}${rec(fm && fm.forward, "Forward", "i-pulse")}</span></div></td></tr>`;
+        const grp = `<tr class="grp" data-grp="${esc(key)}"><td colspan="${COLS}"><div class="grp-row"><button type="button" class="grp-toggle" data-group="${esc(key)}" aria-expanded="${open}">${ic("i-down")}${fm ? `<span class="day-rank" data-tip="The family's rank among the families, by its backtest and forward record: ${Math.round(100 * fm.backtest.win)} percent of ${fm.backtest.n} backtest trades${fm.forward && fm.forward.n ? `, forward ${fm.forward.won} of ${fm.forward.n}` : ""}.">#${fm.rank}</span>` : ""}<span class="grp-name">${esc(k)}</span><span class="grp-n">${g.length}</span></button><span class="grp-meta">${rec(fm && fm.backtest, "Backtest", "i-backtest")}${rec(fm && fm.forward, "Forward", "i-pulse")}</span></div></td></tr>`;
         return grp + (open ? g.map((f) => {
           const [cls, word, , icon] = stepOf(f), t = sinceOf(f), [p, r, gg] = liveCells(f);
           const tone = toneOf(f);
-          return `<tr data-id="${esc(f.id)}" data-coin="${esc(f.coin)}"${tone ? ` class="${tone}"` : ""} tabindex="0" aria-label="${esc(`${f.coin} ${f.side === 1 ? "long" : "short"}, ${word}, open the review`)}"><td><span class="day-mkt"><b>${esc(f.coin)}</b><span class="k">/USD</span><span class="tf">${esc(f.tf)}</span></span></td><td><span class="side ${f.side === 1 ? "buy" : "sell"}">${ic(f.side === 1 ? "i-arr-up" : "i-arr-down")}${f.side === 1 ? "Long" : "Short"}</span></td><td class="hide-narrow">${esc(KZ[f.kz] || f.kz)}</td><td class="mono hide-narrow">${esc(dayKey.format(new Date(t)) === today ? hhmm.format(new Date(t)) : dayHhmm.format(new Date(t)))}</td><td class="num">${posCell(f, "entry")}</td><td class="num hide-narrow">${posCell(f, "stop")}</td><td class="num hide-narrow">${posCell(f, "target")}</td><td class="num live">${p}</td><td class="num live">${r}</td><td class="live hide-narrow">${gg}</td><td><span class="day-st day-${cls}">${ic(icon)}${word}</span></td></tr>`;
+          return `<tr data-id="${esc(f.id)}" data-coin="${esc(f.coin)}"${tone ? ` class="${tone}"` : ""} tabindex="0" aria-label="${esc(`${f.coin} ${f.side === 1 ? "long" : "short"}, ${word}, open the review`)}"><td><span class="day-mkt"><b>${esc(f.coin)}</b><span class="k">/USD</span><span class="tf">${esc(f.tf)}</span></span></td><td><span class="side ${f.side === 1 ? "buy" : "sell"}">${ic(f.side === 1 ? "i-arr-up" : "i-arr-down")}${f.side === 1 ? "Long" : "Short"}</span></td><td class="hide-narrow">${esc(KZ[f.kz] || f.kz)}</td><td class="mono hide-narrow">${esc(dayKey.format(new Date(t)) === today ? hhmm.format(new Date(t)) : dayHhmm.format(new Date(t)))}</td><td class="num">${posCell(f, "entry")}</td><td class="num hide-narrow">${posCell(f, "stop")}</td><td class="num hide-narrow">${posCell(f, "target")}</td><td class="num live">${p}</td><td class="num live">${r}</td><td class="live hide-narrow">${gg}</td><td><span class="day-st day-${cls}">${ic(icon)}${word}</span>${f.gate && !f.gate.ok ? ` <span class="pill sm loss day-gate" data-tip="${esc(`Risk gate: ${f.gate.why.join(". ")}. As if you took every trade the system showed.`)}">Blocked</span>` : ""}</td></tr>`; // D173 (19.5)
         }).join("") : "");
       }).join("");
     };
@@ -269,7 +270,7 @@
   // D168, the trader: "a couple of them was forming and then they disappeared all of a sudden. There's no assurance on what's
   // going on behind the scenes": the day of the system, each moment at its minute (GET /api/live/log): the checks, every setup
   // that started forming and how it ended, every entry and exit. Nothing on Live changes; the log is a dialog from the footer.
-  const LOG_KIND = { forming: ["i-hourglass", "Forming"], ended: ["i-x", "No trade"], entry: ["i-pulse", "Entered"], won: ["i-check", "Won"], lost: ["i-x", "Lost"], check: ["i-zap", "Check"], error: ["i-x", "Check failed"] };
+  const LOG_KIND = { forming: ["i-hourglass", "Forming"], ended: ["i-x", "No trade"], entry: ["i-pulse", "Entered"], won: ["i-check", "Won"], lost: ["i-x", "Lost"], check: ["i-zap", "Check"], error: ["i-x", "Check failed"], moved: ["i-zap", "Kept as shown"], late: ["i-clock", "Shown late"] }; // D173
   async function openLog() {
     const dlg = $("dayLog"); if (!dlg) return;
     $("dayLogSum").textContent = "Loading.";

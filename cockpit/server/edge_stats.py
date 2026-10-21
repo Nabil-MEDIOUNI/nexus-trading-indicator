@@ -90,3 +90,61 @@ def families(findings, setups):
     for i, rec in enumerate(ranked):
         rec["rank"] = i + 1
     return ranked
+
+
+def setup_key(f):
+    """The setup a trade belongs to: a backtest trade's tag (found|COIN|ORDER|SIDE|TAG, base C's a1 to a5 are C1 to C5), a forward
+    trade's key (live|COIN|autopsy|KEY|ORDER|SIDE)."""
+    p = str(f.get("id") or "").split("|")
+    if p[0] == "live":
+        return p[3].lower() if len(p) > 4 and p[2] == "autopsy" else None
+    if p[0] == "found" and len(p) >= 5:
+        t = p[-1].lower()
+        return "c" + t[1:] if t.startswith("a") and t[1:].isdigit() else t
+    return None
+
+
+def setups_ranked(findings, setups, fams=None):
+    """D173 (19.4), the trader: "ranking from 1 to 100 ... we need to know the families, it has to be obvious": every running setup
+    with its own backtest and forward record, numbered by the same trust as the families (1 the most trusted), with its family
+    and the family's number."""
+    by_key = {str(s.get("key") or "").lower(): s for s in setups or [] if s.get("key")}
+    fam_rank = {x["family"]: x["rank"] for x in fams or []}
+    out = {
+        k: {
+            "key": s.get("key"),
+            "name": s.get("name"),
+            "family": s.get("family") or str(s.get("name") or "").split(", ")[0],
+            "backtest": {"n": 0, "won": 0, "R": 0.0},
+            "forward": {"n": 0, "won": 0, "R": 0.0},
+        }
+        for k, s in by_key.items()
+    }
+    for f in findings or []:
+        if not _closed(f):
+            continue
+        k = setup_key(f)
+        part = {"live": "forward", "autopsy": "backtest"}.get(f.get("source"))
+        if k not in out or not part:
+            continue
+        r = f["result"]["R"]
+        rec = out[k][part]
+        rec["n"] += 1
+        rec["won"] += 1 if r > 0 else 0
+        rec["R"] += r
+    for rec in out.values():
+        for part in ("backtest", "forward"):
+            p = rec[part]
+            p["R"] = round(p["R"], 2)
+            p["win"] = round(p["won"] / p["n"], 4) if p["n"] else None
+        b, fw = rec["backtest"], rec["forward"]
+        lb_b, lb_f = lower_bound(b["won"], b["n"]), lower_bound(fw["won"], fw["n"])
+        w = fw["n"] / (fw["n"] + 30) if fw["n"] else 0.0
+        rec["trust"] = round((1 - w) * lb_b + w * lb_f, 4)
+        rec["familyRank"] = fam_rank.get(rec["family"])
+    ranked = sorted(
+        out.values(), key=lambda x: (-x["trust"], -x["backtest"]["n"], str(x["key"]))
+    )
+    for i, rec in enumerate(ranked):
+        rec["rank"] = i + 1
+    return ranked

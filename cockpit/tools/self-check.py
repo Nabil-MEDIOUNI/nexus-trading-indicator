@@ -11,7 +11,11 @@ on its own data, with the setups that now run:
 The verdict goes to %LOCALAPPDATA%/nexus-cockpit/research/refresh/self-check-last.json; the top bar's chip turns red when it
 fails, with what failed (web/shell.js, /api/live/status).
 
-    python cockpit/tools/self-check.py [--url http://127.0.0.1:8000] [--hours 24]
+    python cockpit/tools/self-check.py [--url http://127.0.0.1:8000] [--deep] [--hours 24]
+
+D173, the trader: "I don't want you to run this thing that you take hours": by default the check reads yesterday and today as
+Live recorded them beside the same days replayed once (tools/day-check.js: missed, extra, moved, late), about a minute; the
+replay every 5 minutes over 24 hours (about an hour) runs with --deep only.
 """
 
 import argparse
@@ -84,16 +88,9 @@ def backtest_vs_forward(found, forward):
     return out
 
 
-def main():
-    ap = argparse.ArgumentParser()
-    ap.add_argument("--url", default="http://127.0.0.1:8000")
-    ap.add_argument("--hours", type=int, default=24)
-    a = ap.parse_args()
-    os.makedirs(OUT, exist_ok=True)
-    t0, problems = time.time(), []
-    verdict = {"startedAt": int(t0 * 1000), "hours": a.hours}
-
-    # the replay (memory capped: the computer runs the trader's server beside it)
+def deep_replay(a, verdict, problems):
+    """The detector replayed every 5 minutes over the last hours (tools/stress-forming.js): no row leaves and comes back, no
+    trade moves once shown, no forming row ends without its reason."""
     rep_file = os.path.join(OUT, "self-check-replay.json")
     r = subprocess.run(
         [
@@ -139,6 +136,72 @@ def main():
     except (OSError, ValueError, KeyError) as e:
         problems.append(f"the replay did not run: {(r.stderr or str(e))[-200:]}")
 
+
+def main():
+    ap = argparse.ArgumentParser()
+    ap.add_argument("--url", default="http://127.0.0.1:8000")
+    ap.add_argument("--hours", type=int, default=24)
+    ap.add_argument("--deep", action="store_true")
+    a = ap.parse_args()
+    os.makedirs(OUT, exist_ok=True)
+    t0, problems = time.time(), []
+    verdict = {
+        "startedAt": int(t0 * 1000),
+        "hours": a.hours if a.deep else None,
+        "deep": a.deep,
+    }
+
+    # D173: the days as Live recorded them beside the days replayed (yesterday and today)
+    DAY = 86400000
+    today = int(time.time() * 1000) // DAY * DAY
+    verdict["days"] = []
+    for day in (today - DAY, today):
+        name = time.strftime("%Y-%m-%d", time.gmtime(day / 1000))
+        out_file = os.path.join(OUT, f"day-check-{name}.json")
+        r = subprocess.run(
+            [
+                "node",
+                "--no-warnings",
+                "--max-old-space-size=1500",
+                os.path.join(HERE, "day-check.js"),
+                "--day",
+                name,
+                "--out",
+                out_file,
+            ],
+            capture_output=True,
+            text=True,
+            timeout=1800,
+        )
+        try:
+            d = json.load(open(out_file, encoding="utf-8"))
+            row = {
+                k: (len(d[k]) if isinstance(d[k], list) else d[k])
+                for k in ("day", "same", "missed", "extra", "moved", "late", "errors")
+            }
+            verdict["days"].append(row)
+            for k, say in (
+                ("missed", "trades the replay takes that Live never showed"),
+                ("extra", "trades Live showed that the replay does not take"),
+                (
+                    "moved",
+                    "trades shown at another entry, stop or target than the replay's",
+                ),
+                ("late", "trades shown later than two runs after their entry"),
+                ("errors", "coins the replay could not read"),
+            ):
+                if row[k]:
+                    problems.append(f"{name}: {row[k]} {say}")
+        except (OSError, ValueError, KeyError) as e:
+            problems.append(
+                f"the day check of {name} did not run: {(r.stderr or str(e))[-200:]}"
+            )
+
+    # the replay every 5 minutes, with --deep only (memory capped: the computer runs the trader's server beside it)
+    if a.deep:
+        deep_replay(a, verdict, problems)
+
+    # the entries and exits
     # the entries and exits
     r = subprocess.run(
         [

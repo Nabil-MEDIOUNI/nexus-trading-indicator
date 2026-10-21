@@ -20,11 +20,16 @@
     { key: "Out2", name: "between New York AM and PM", after: "NYAM", from: 11 * 60, to: 13 * 60 + 30 },
     { key: "Out3", name: "after New York PM", after: "NYPM", from: 16 * 60, to: 20 * 60 },
   ];
-  const PAIRS = E.PAIRS.concat([
+  const IN_WINDOW = E.PAIRS.concat([
     { key: "Out1|London", kz: "Out1", ref: "London" }, { key: "Out1|Asia", kz: "Out1", ref: "Asia" },
     { key: "Out2|NYAM", kz: "Out2", ref: "NYAM" }, { key: "Out2|London", kz: "Out2", ref: "London" },
     { key: "Out3|NYPM", kz: "Out3", ref: "NYPM" }, { key: "Out3|NYAM", kz: "Out3", ref: "NYAM" },
   ]);
+  // D173 (19.7b), the trader: "the Asia session was swept before the London session and the system was waiting for a 15 minute
+  // change of character within the London ... Just because Asia session was swept outside of London, that doesn't mean it should
+  // not be valid afterwards": the early take, each pair again with the reference's own high or low taken in the gap from the
+  // reference's end to the window's open and the turn closing inside the window. Appended, so the pair indices in use stay.
+  const PAIRS = IN_WINDOW.concat(IN_WINDOW.map((p) => ({ ...p, key: `${p.key}|early`, early: true })));
   const CONF = ["c5", "c15"], ENTRY = ["close", "mid"], STOP = ["sweep", "zone", "swing"], TARGET = ["level", "R1.5", "R2"];
   const KEYS = [];
   for (const c of CONF) for (const e of ENTRY) for (const s of STOP) for (const t of TARGET) KEYS.push(`${c}|${e}|${s}|${t}`);
@@ -112,18 +117,21 @@
     let i = at(b5, from), fillAt = null;
     if (market) fillAt = from;
     else {
+      // D173 (19.7a): a limit order that does not fill says so: the target came first or the window ended (no trade, the
+      // research reads no result), or the candles end while it waits (the live detector shows the order standing)
+      const off = (why) => ({ R: null, filledAt: null, exitAt: null, exit: "unfilled", why });
       for (; i < b5.length; i++) {
         const b = b5[i];
-        if (b.time >= fillBy) return null;
+        if (b.time >= fillBy) return off("window");
         const tHit = reach(b, target, side === 1), eHit = reach(b, entry, side === -1);
-        if (tHit && !eHit) return null;
+        if (tHit && !eHit) return off("target");
         if (tHit && eHit && ctx.minutes) {
           const m = ctx.minutes(b.time, b.time + M5), ti = m.findIndex((x) => reach(x, target, side === 1)), ei = m.findIndex((x) => reach(x, entry, side === -1));
-          if (ti >= 0 && (ei < 0 || ti < ei)) return null;
+          if (ti >= 0 && (ei < 0 || ti < ei)) return off("target");
         }
         if (eHit) { fillAt = b.time; break; }
       }
-      if (fillAt == null) return null;
+      if (fillAt == null) return { R: null, filledAt: null, exitAt: null, exit: null, pending: true };
     }
     const cap = fillAt + CAP;
     for (; i < b5.length; i++) {
@@ -156,17 +164,35 @@
 
   // the trades and features of one kind of a row ("rev" against the swept side, "cont" with it)
   // full: keep the position too (the Found list), not only R and the minutes
+  // the stops a position takes at T: past the sweep's extreme from the take up to T, past the zone that holds that extreme, past the
+  // 15m swing beyond it. One reading for the trades (at the turn's close) and a forming row's expected position (at the present).
+  function stopsAt(ctx, sw, side, T) {
+    const b5 = ctx.b5, f15 = ctx.f15;
+    let e2 = side === 1 ? Infinity : -Infinity;
+    for (let i = sw.i; i < at(b5, T); i++) { const v = side === 1 ? b5[i].low : b5[i].high; if (side === 1 ? v < e2 : v > e2) e2 = v; }
+    const stops = { sweep: e2 - side * e2 * BUF };
+    const zz = zonesAt(ctx, sw.t, side).concat(["15m", "1h", "4h"].flatMap((tf) => srAt(ctx, tf, sw.t))).filter((z) => z.lo <= e2 && e2 <= z.hi);
+    if (zz.length) { const far = side === 1 ? Math.min(...zz.map((z) => z.lo)) : Math.max(...zz.map((z) => z.hi)); stops.zone = far - side * far * BUF; }
+    // D172: the 15m swing is looked for in the last SWING_LOOK only. Unbounded, the answer hung on how many candles were loaded:
+    // the live detector (70 days) missed DOGE's L180 of 2026-09-21, whose swing high was 113 days old, and the research's half
+    // year segments reached between 40 and 223 days back. Every caller loads at least 40 days of 15m, so all read the same.
+    const k15 = E.closedBy(f15, T), sl = [...f15.swing.labels].reverse().find((l) => l.confirmedAt <= k15 && f15.bars[l.idx] && f15.bars[l.idx].time >= T - SWING_LOOK && (side === 1 ? /^(HL|LL|Low)$/.test(l.text) && l.price < e2 : /^(HH|LH|High)$/.test(l.text) && l.price > e2));
+    if (sl) stops.swing = sl.price - side * sl.price * BUF;
+    return { e2, stops };
+  }
+
   function kindOf(ctx, row, kind, kz, full = false) {
     const b5 = ctx.b5, sw = row.sw, side = kind === "rev" ? -sw.side : sw.side, lv = sw.lv;
     const fillFrom = kz.start + 30 * MIN, fillBy = kz.end - 10 * MIN, iEnd = at(b5, kz.end), x = { kind, side, f: {}, res: {} };
     const beyondLv = (close) => (sw.side === 1 ? close > lv : close < lv);
     // the confirmations: 5m and 15m, the first closed internal CHoCH or BOS the trade's way after the touch, inside the window
     const confs = {};
-    for (let i = sw.i; i < iEnd; i++) { const s = ctx.f5.internal[i]; if (s && s.event && s.dir === side && (kind === "rev" || beyondLv(b5[i].close))) { confs.c5 = { T: b5[i].time + M5, close: b5[i].close, end: side === 1 ? b5[i].high : b5[i].low, choch: !!s.isChoch, i }; break; } }
+    const i5 = row.early ? Math.max(sw.i, at(b5, kz.start)) : sw.i; // D173: an early take's turn closes inside the window
+    for (let i = i5; i < iEnd; i++) { const s = ctx.f5.internal[i]; if (s && s.event && s.dir === side && (kind === "rev" || beyondLv(b5[i].close))) { confs.c5 = { T: b5[i].time + M5, close: b5[i].close, end: side === 1 ? b5[i].high : b5[i].low, choch: !!s.isChoch, i }; break; } }
     const f15 = ctx.f15;
     for (let k = Math.max(0, E.closedBy(f15, sw.t)); k < f15.bars.length && f15.bars[k].time + f15.ms <= kz.end; k++) {
       const b = f15.bars[k], s = f15.internal[k];
-      if (b.time + f15.ms <= sw.t) continue;
+      if (b.time + f15.ms <= sw.t || (row.early && b.time < kz.start)) continue;
       if (s && s.event && s.dir === side && (kind === "rev" || beyondLv(b.close))) { confs.c15 = { T: b.time + f15.ms, close: b.close, end: side === 1 ? b.high : b.low, choch: !!s.isChoch }; break; }
     }
     if (!confs.c5 && !confs.c15) return null;
@@ -235,16 +261,7 @@
     }
     // the trades
     for (const [cName, c] of Object.entries(confs)) {
-      let e2 = side === 1 ? Infinity : -Infinity;
-      for (let i = sw.i; i < at(b5, c.T); i++) { const v = side === 1 ? b5[i].low : b5[i].high; if (side === 1 ? v < e2 : v > e2) e2 = v; }
-      const stops = { sweep: e2 - side * e2 * BUF };
-      const zz = zonesAt(ctx, sw.t, side).concat(["15m", "1h", "4h"].flatMap((tf) => srAt(ctx, tf, sw.t))).filter((z) => z.lo <= e2 && e2 <= z.hi);
-      if (zz.length) { const far = side === 1 ? Math.min(...zz.map((z) => z.lo)) : Math.max(...zz.map((z) => z.hi)); stops.zone = far - side * far * BUF; }
-      // D172: the 15m swing is looked for in the last SWING_LOOK only. Unbounded, the answer hung on how many candles were loaded:
-      // the live detector (70 days) missed DOGE's L180 of 2026-09-21, whose swing high was 113 days old, and the research's half
-      // year segments reached between 40 and 223 days back. Every caller loads at least 40 days of 15m, so all read the same.
-      const k15 = E.closedBy(f15, c.T), sl = [...f15.swing.labels].reverse().find((l) => l.confirmedAt <= k15 && f15.bars[l.idx] && f15.bars[l.idx].time >= c.T - SWING_LOOK && (side === 1 ? /^(HL|LL|Low)$/.test(l.text) && l.price < e2 : /^(HH|LH|High)$/.test(l.text) && l.price > e2));
-      if (sl) stops.swing = sl.price - side * sl.price * BUF;
+      const { e2, stops } = stopsAt(ctx, sw, side, c.T);
       const mid = (e2 + c.end) / 2, entries = { mid: { entry: mid - side * mid * BUF, market: false } };
       if (c.T >= fillFrom && c.T <= fillBy) entries.close = { entry: c.close, market: true };
       const lad = c.lad || ladder(ctx, { ...row, kind }, c.T, side, c.close);
@@ -260,7 +277,7 @@
             const from = Math.max(c.T, fillFrom);
             if (from > fillBy) continue;
             const o = simulate(ctx, { side, entry: en.entry, stop, target }, from, fillBy, en.market);
-            if (o) x.res[`${cName}|${eName}|${sName}|${tName}`] = [o.R == null ? null : +o.R.toFixed(3), Math.round((o.filledAt - kz.start) / MIN), o.exitAt == null ? null : Math.round((o.exitAt - kz.start) / MIN)].concat(full ? [en.entry, stop, target, c.T, o.exit, o.filledAt, o.exitAt] : []);
+            if (o) x.res[`${cName}|${eName}|${sName}|${tName}`] = [o.R == null ? null : +o.R.toFixed(3), o.filledAt == null ? null : Math.round((o.filledAt - kz.start) / MIN), o.exitAt == null ? null : Math.round((o.exitAt - kz.start) / MIN)].concat(full ? [en.entry, stop, target, c.T, o.exit, o.filledAt, o.exitAt, o.why || null] : []);
           }
         }
       }
@@ -280,8 +297,30 @@
     row.refDuring = rr ? rr.during : null;
     return row;
   }
+  // D173 (19.7b): the row of an early take: the window's own row read against its reference, with the take moved to the first 5m
+  // candle of the gap that reached the reference's own high or low (one side only: a gap that took both is no clear take)
+  function earlyRow(ctx, d, pair) {
+    const kz = d[pair.kz], ref = d[pair.ref], b5 = ctx.b5;
+    if (!kz || !ref || ref.end > kz.start) return null;
+    const base = rowOf(ctx, d, IN_WINDOW.find((q) => q.key === pair.key.replace(/\|early$/, "")));
+    if (!base) return null;
+    const g0 = at(b5, ref.end), i0 = at(b5, kz.start);
+    let t = null;
+    for (let i = g0; i < i0; i++) {
+      const hi = b5[i].high >= ref.high, lo = b5[i].low <= ref.low;
+      if (hi && lo) return null;
+      if (hi || lo) { t = { i, t: b5[i].time, side: hi ? 1 : -1 }; break; }
+    }
+    if (!t) return null;
+    for (let i = t.i; i < i0; i++) if (t.side === 1 ? b5[i].low <= ref.low : b5[i].high >= ref.high) return null; // the gap took the other side too
+    const lv = t.side === 1 ? ref.high : ref.low;
+    const row = { ...base, pair: pair.key, early: true, H: ref.high, L: ref.low, first: t.side, touchAt: t.t, backAt: null, takesPD: false, takesP4: false, takesEq: false };
+    delete row.sw; delete row.trades; delete row.k;
+    row.sw = { i: t.i, t: t.t, side: t.side, lv };
+    return row;
+  }
   function label(ctx, d, pair) {
-    const row = rowOf(ctx, d, pair);
+    const row = pair.early ? earlyRow(ctx, d, pair) : rowOf(ctx, d, pair);
     if (!row) return null;
     if (!row.sw) return row;
     const kz = d[pair.kz];
@@ -294,13 +333,32 @@
   // the position of a trade again, for the Found list (the rows keep only R and the minutes): [R, fill, exit minutes, entry, stop,
   // target, order time, exit kind, filled at, exit at], with the row and the features
   function position(ctx, d, pair, kind, key) {
-    const row = rowOf(ctx, d, pair);
+    const row = pair.early ? earlyRow(ctx, d, pair) : rowOf(ctx, d, pair);
     if (!row || !row.sw) return null;
     const x = kindOf(ctx, row, kind, d[pair.kz], true);
     return x && x.res[key] ? { row, f: x.f, side: x.side, res: x.res[key] } : null;
   }
 
+  // D173: the position a forming take would trade if its turn closed at `entry` now: the stop by the rule at the present (the
+  // trade reads the same at its turn), the target by the rule; null when the rule gives no position (no zone, no swing, a stop
+  // beyond 3 percent, no level 1.5R away)
+  function expected(ctx, d, pair, kind, stopKind, tName, entry, now) {
+    const row = pair.early ? earlyRow(ctx, d, pair) : rowOf(ctx, d, pair);
+    if (!row || !row.sw || !(entry > 0)) return null;
+    const side = kind === "rev" ? -row.sw.side : row.sw.side, { stops } = stopsAt(ctx, row.sw, side, now), stop = stops[stopKind];
+    const low = side === 1 ? "low" : "high", below = side === 1 ? "below" : "above";
+    if (stop == null) return { none: stopKind === "swing" ? `its stop goes past the 15m swing ${low} ${below} the sweep, and none has formed yet` : `its stop goes past a zone that holds the sweep's extreme, and no zone holds it` };
+    const risk = side * (entry - stop);
+    if (!(risk > 0)) return { none: "the entry would sit past its own stop" };
+    let target;
+    if (tName === "level") { const p = ladder(ctx, { ...row, kind }, now, side, entry).find((q) => side * (q - side * q * BUF - entry) >= 1.5 * risk); if (p == null) return { none: "no level 1.5R away for its target" }; target = p - side * p * BUF; }
+    else target = entry + side * +tName.slice(1) * risk;
+    // a stop past 3 percent is no trade by the rules; the position is still given, marked wide, so it can be drawn and said
+    if (risk / entry > 0.03) return { entry, stop, target, side, wide: true, none: "its stop would be more than 3 percent away, no day trade" };
+    return { entry, stop, target, side };
+  }
+
   // a feature of a trade, by its key (the confirmation the trade entered on)
   const feature = (x, name, key) => { const f = (x.f && x.f[String(key).split("|")[0]]) || {}; return name[0] === "!" ? !f[name.slice(1)] : !!f[name]; };
-  return { PAIRS, OUTSIDE, KEYS, CONF, ENTRY, STOP, TARGET, prepare, days, label, simulate, ladder, zonesAt, srAt, position, feature };
+  return { PAIRS, OUTSIDE, KEYS, CONF, ENTRY, STOP, TARGET, prepare, days, label, simulate, ladder, zonesAt, srAt, position, feature, stopsAt, expected };
 });

@@ -5,6 +5,18 @@ this file lists what changed, newest first. Plain English, Berlin time.
 
 ## Unreleased, branch `edge-program`
 
+### D173, the next version begins (2026-10-21 evening)
+
+- A setup that joins during the day only takes trades from that moment: no trade from earlier in the day shows up as if it had been live (ATOM L201 did). Retiring a family now also stops the live detector, not only the import.
+- A trade once shown keeps its entry, stop and target. A trade shown later than two runs after its entry says so on its page and in Today's log.
+- Check the system takes about 2 minutes: yesterday and today as Live showed them beside the same days replayed. The hour long replay runs only as a deep check.
+- Notifications without a page open: the server sends a Windows notification when setups start forming (forming only, as you chose). While a page is open the page rings.
+- Every family and every setup has a number: #5 on Live's groups and in the lists, "Family #13 of 19, setup L217 #17 of 51" on a trade's page.
+- The risk gate as a label: Blocked on Live with its reason (the day's 1R lost, three trades open on one side, five trades in a day; the caps in Settings). The forward test keeps every trade.
+- A forward loss's page shows what stood apart from its setup's winners and what each change tried would cost the winners.
+- The research knows two new things, not yet in any setup: the limit entry at the middle of the turn (a position fixed at the turn's close, waiting for a wick) and the early take (the level taken before the window, the turn inside it). The second search runs on them.
+- The list rows show the rank chip above the setup's name, the name on its own line.
+
 ### D172, the live detector sees what the backtest sees (2026-10-21)
 
 - Fixed: the live detector knew only order blocks, FVGs and equal highs and lows from its recent candles. One that stood for longer was unknown to it, so it missed trades the backtest holds (2 of 81 in 14 days). It now carries every zone standing from the whole history, and it takes exactly the trades of the backtest.

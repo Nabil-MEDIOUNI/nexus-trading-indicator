@@ -80,7 +80,8 @@ def outcome_of(b, r):
         )
     else:
         tg = {1.5: "R15", 2.0: "R2", 0: "level"}[r["target"]]
-        R = X[:, ci[f"R_{r['stopKind']}_{tg}"]]
+        pre = "mid_" if r.get("entry") == "mid" else ""  # D173 (19.7a): the limit entry
+        R = X[:, ci[f"R_{pre}{r['stopKind']}_{tg}"]]
         valid = (
             ~np.isnan(R)
             & (X[:, ci["conf"]] == r["conf"])
@@ -91,7 +92,7 @@ def outcome_of(b, r):
         if r.get("pair") is not None:
             valid &= X[:, ci["pair"]] == r["pair"]
         t0 = X[:, ci["confAt"]]
-        t1 = t0 - X[:, ci["confMin"]] + X[:, ci[f"min_{r['stopKind']}_{tg}"]]
+        t1 = t0 - X[:, ci["confMin"]] + X[:, ci[f"min_{pre}{r['stopKind']}_{tg}"]]
     return R, valid, t0, t1
 
 

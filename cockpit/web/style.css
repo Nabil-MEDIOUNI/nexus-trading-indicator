@@ -2657,7 +2657,7 @@ html[data-tab="chart"] .wl-head { height: 52px; } /* its line meets the strip's 
 /* D120: Try again in the chart's status line: a word in the line, clear of the buttons beside it */
 .cv-status .cv-retry { min-height: 0; height: auto; padding: 0; margin: 0 10px 0 4px; border: 0; background: none; color: var(--accent); font: inherit; line-height: inherit; text-decoration: underline; cursor: pointer; vertical-align: baseline; }
 /* D153: the system's two lists (the forward test, the backtest) carry no review links under them */
-html[data-area="forward"] .lab-sidelinks, html[data-area="backtest"] .lab-sidelinks { display: none; }
+html[data-area="forward"] .lab-sidelinks, html[data-area="backtest"] .lab-sidelinks, html[data-area="today"] .lab-sidelinks { display: none; } /* D173: the Reviews' own links show in Reviews only */
 /* D153: the top bar stays put while the page scrolls (the rail beside it is fixed), and its logo sits over the rail's icons:
    the rail is 64px wide, its icons centred at 32px, the 24px logo starts at 20px */
 .topbar { position: sticky; top: 0; z-index: 30; }
@@ -3203,7 +3203,9 @@ button.rail-btn:focus-visible { outline: 2px solid var(--accent); outline-offset
 .lab-lesson-res.loss { color: var(--neg); }
 /* D160: the other setups on a take, on the trade's page: one line each, its rank, its side and its name */
 .lab-same-take ul { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; }
-.lab-same-take li { display: flex; align-items: center; gap: 8px; min-width: 0; }
+.lab-same-take li { min-width: 0; } /* D173: never flex on an li that holds text: its parts are blocks */
+.lab-same-take .lab-take-head { display: flex; align-items: center; gap: 8px; margin-bottom: 2px; }
+.lab-same-take .lab-take-name { overflow-wrap: anywhere; }
 .lab-same-take .k { margin: 8px 0 0; }
 /* D160: Real time joined the replay bar: on a narrow bar the time and the result keep the room they need, not more, so every
    control fits (lab.spec.js, the bar at a 1280px window with the list open) */
@@ -3402,3 +3404,33 @@ button.rail-btn:focus-visible { outline: 2px solid var(--accent); outline-offset
 /* D172: the conditions a forming setup reads at its turn, under its next step */
 .lab-wait-conds { margin: 4px 0 0; padding-left: 18px; font-size: var(--text-sm); color: var(--ink2); line-height: 1.5; }
 .lab-wait-conds b { color: var(--ink); font-family: var(--mono); font-weight: 600; }
+
+/* D173: a trade shown later than its entry says so on its page */
+.lab-late { color: var(--neg); font-size: var(--text-sm); }
+.lab-gate-ok { color: var(--ink2); font-size: var(--text-sm); }
+
+/* D173, the trader: "the title is like wrapping in a weird way ... You can have column flex between the elements instead": a list
+   row's rank chip sits on its own line above the setup's name, the name runs the row's full width */
+.lab-items .row2:has(> .lab-rank) { flex-direction: column; align-items: flex-start; gap: 4px; }
+.lab-items .row2:has(> .lab-rank) > .nm { flex: none; width: 100%; }
+
+/* D173: the notes under a trade's subtitle (its place in the rank, the risk gate, shown late), as the subtitle looks */
+.lab-note { margin: 2px 0 0; color: var(--ink3); font-size: var(--text-sm); }
+.lab-top > .lab-note { flex-basis: 100%; order: 3; margin: 0; white-space: normal; }
+.lab-note.lab-late { color: var(--neg); }
+.lab-note.lab-gate-ok { color: var(--ink2); }
+
+/* D173: a forming row's expected position: in Live's columns marked, in the trade's next step said */
+.day-exp { color: var(--ink3); font-style: italic; }
+.lab-wait-exp { margin: 6px 0 0; font-size: var(--text-sm); color: var(--ink2); line-height: 1.5; }
+
+/* D173, the trader: "It has to be comprehensive": a live trade's ticket on top of its page, plain sentences, the position under */
+.lab-ticket { margin: 12px 0; padding: 12px 14px; border: 1px solid var(--line); border-radius: 10px; background: var(--surface); }
+.lab-ticket-forming, .lab-ticket-entry { border-color: var(--accent); }
+.lab-ticket-active { border-color: var(--pos); }
+.lab-ticket p { margin: 0 0 6px; line-height: 1.5; color: var(--ink2); }
+.lab-ticket p b { color: var(--ink); font-variant-numeric: tabular-nums; }
+.lab-ticket .lab-ticket-h { color: var(--ink); font-weight: 600; font-size: var(--text-base); margin-bottom: 8px; }
+.lab-ticket-nums { margin-top: 10px; }
+.lab-stage-row[data-stage="in"] .d { color: var(--accent); } /* D173: Live in two sections, In trade first */
+#labItems .lab-stage-row { padding: 8px 12px; } /* the day row pads its button, a section title pads itself */

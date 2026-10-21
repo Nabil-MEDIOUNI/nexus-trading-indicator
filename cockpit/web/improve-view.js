@@ -60,7 +60,7 @@
   const STEPS = [
     { job: "backtest", title: "Run the backtest", what: "Tests every setup on the last four years and keeps the ones that win 60% in every year.", time: "About 2 hours", at: () => st.candidate && st.candidate.at },
     { job: "losses", title: "Improve from the losses", what: "Looks for a change that removes the forward losses and keeps every forward winner.", time: "About 5 minutes", at: () => st.losses && st.losses.at },
-    { job: "check", title: "Check the system", what: "Replays the last 24 hours and checks every forward entry and exit on the candles.", time: "About 50 minutes", at: () => st.check && (st.check.endedAt || st.check.startedAt) },
+    { job: "check", title: "Check the system", what: "Sets yesterday and today as Live showed them beside the same days replayed, and checks every forward entry and exit on the candles.", time: "About 2 minutes", at: () => st.check && (st.check.endedAt || st.check.startedAt) },
   ];
   function card(s, i) {
     const busy = st.running, [cls, say] = state(s.job), at = s.at();
@@ -130,12 +130,15 @@
     if (!v) return `<p class="k">No check yet. Press Check the system above.</p>`;
     const r = v.replay || {}, e = v.entries || {}, b = v.backtest || {};
     const line = (ok, text) => `<li class="${ok ? "ok" : "no"}">${text}</li>`;
+    // D173: the days as Live showed them beside the days replayed; the 24 hour replay only in a deep check
+    const days = (v.days || []).map((d) => line(!d.missed && !d.extra && !d.moved && !d.late && !d.errors, `${esc(day.format(new Date(d.day + "T12:00:00Z")))}: ${d.same} trade${d.same === 1 ? "" : "s"} as the replay takes them, ${d.missed} missed, ${d.extra} extra, ${d.moved} moved, ${d.late} shown late`)).join("");
     return `<p class="k">Checked on ${esc(when.format(new Date(v.endedAt || v.startedAt)))}${r.span ? `: ${esc(r.span)}` : ""}.</p>
       <p class="${v.ok ? "im-ok" : "im-no"}"><b>${v.ok ? "Passed." : "Failed."}</b>${v.ok ? "" : ` ${esc((v.problems || []).join(". "))}.`}</p>
       <ul class="im-checks">
-        ${line(!r.gone, `No row left a check and came back (${r.gone || 0})`)}
-        ${line(!r.moved, `No trade changed its entry, stop or target once shown (${r.moved || 0})`)}
-        ${line(!r.silent, `Every forming setup that ended said why (${r.silent || 0} without)`)}
+        ${days}
+        ${v.replay ? line(!r.gone, `No row left a check and came back (${r.gone || 0})`) : ""}
+        ${v.replay ? line(!r.moved, `No trade changed its entry, stop or target once shown (${r.moved || 0})`) : ""}
+        ${v.replay ? line(!r.silent, `Every forming setup that ended said why (${r.silent || 0} without)`) : ""}
         ${line(!e.entryWrong, `Every forward entry is its candle's close (${e.trades || 0} trades, ${e.entryWrong || 0} wrong)`)}
         ${line(!e.exitWrong, `Every forward exit agrees with the 1m candles (${e.exitWrong || 0} wrong)`)}
         ${b.same != null ? line(!b.differ && !b.missing, `The Backtest list holds the forward trades of its days (${b.same} the same, ${b.differ || 0} ended otherwise, ${b.missing || 0} missing, ${b.after || 0} newer than the backtest)`) : ""}

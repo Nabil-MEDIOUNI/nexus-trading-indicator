@@ -47,6 +47,8 @@
             ${num("stSize", "Size", "USD", acc.size, 100, 10000000, 100, "The account's nominal capital")}
             ${num("stRisk", "Risk a trade", "%", s.riskPct, 0.1, 5, 0.1, "1R, the loss when a stop is hit")}
             ${num("stDay", "Day stop", "R", acc.dayStopR, 0.1, 10, 0.1, "No new trade once lost in a day")}
+            ${num("stSide", "Same side at once", "trades", acc.sameSideMax == null ? 3 : acc.sameSideMax, 1, 15, 1, "The risk gate blocks one more on that side")}
+            ${num("stPerDay", "Trades a day", "trades", acc.perDayMax == null ? 5 : acc.perDayMax, 1, 50, 1, "The risk gate blocks the next one that day")}
             ${num("stPass", "Target", "%", acc.passPct, 1, 100, 0.5, "The gain that passes the evaluation")}
             ${num("stFloor", "Floor", "%", acc.floorPct, 1, 100, 0.5, "The loss that ends it")}
           </div>
@@ -138,7 +140,7 @@
   async function wireTrading() {
     if (!settings) {
       const s = await fetch("/api/settings", { cache: "no-store" }).then((r) => r.json()).then((j) => j.settings).catch(() => null);
-      settings = s || { sounds: true, coins: [], setups: [], riskPct: 1, account: { size: 5000, passPct: 10, floorPct: 6, dayStopR: 1 } };
+      settings = s || { sounds: true, coins: [], setups: [], riskPct: 1, account: { size: 5000, passPct: 10, floorPct: 6, dayStopR: 1, sameSideMax: 3, perDayMax: 5 } };
       if (partNow() === "trading") render(); return;
     }
     const form = $("setTrading"); if (!form) return;
@@ -151,7 +153,7 @@
       const my = ++seq;
       const body = {
         sounds: $("stSounds").checked, riskPct: +$("stRisk").value,
-        account: { size: +$("stSize").value, passPct: +$("stPass").value, floorPct: +$("stFloor").value, dayStopR: +$("stDay").value },
+        account: { size: +$("stSize").value, passPct: +$("stPass").value, floorPct: +$("stFloor").value, dayStopR: +$("stDay").value, sameSideMax: +$("stSide").value, perDayMax: +$("stPerDay").value },
         coins: [...form.querySelectorAll('input[name="coin"]:checked')].map((i) => i.value),
         setups: [], // every validated setup (D153: the list left the page)
       };

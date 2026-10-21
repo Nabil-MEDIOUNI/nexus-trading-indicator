@@ -31,8 +31,14 @@ class Detector(threading.Thread):
         tick=15.0,
         clock=None,
         progress=None,
+        keep=None,
+        after=None,
     ):
         super().__init__(daemon=True, name="live-detector")
+        # D173: what the server lets in of a run's rows (a retired family's new rows out, a setup's trades from before it ran
+        # live out); the tests leave it None
+        self.keep = keep
+        self.after = after  # D173: told the run's rows after each import (server notify.Notifier)
         self.script = os.path.join(cockpit_dir, "tools", "detect-live.js")
         self.lab_dir = lab_dir
         self.cycle = cycle
@@ -146,7 +152,14 @@ class Detector(threading.Thread):
             raise RuntimeError("the detector printed no findings")
         for e in (got.get("errors") or [])[:3]:
             self.log(f"live detection skipped a coin: {e}")
+        if self.keep:
+            findings = self.keep(findings)
         counts = lab_store.import_findings(self.lab_dir, findings, "live")
+        if self.after:
+            try:
+                self.after(findings)
+            except Exception as e:  # a notification never stops detection
+                self.log(f"the notification failed: {e}")
         self.last = dict(counts, at=int(time.time() * 1000), live=len(findings))
         self.record(
             ok=True,
