@@ -3431,6 +3431,15 @@ button.rail-btn:focus-visible { outline: 2px solid var(--accent); outline-offset
 .lab-ticket p { margin: 0 0 6px; line-height: 1.5; color: var(--ink2); }
 .lab-ticket p b { color: var(--ink); font-variant-numeric: tabular-nums; }
 .lab-ticket .lab-ticket-h { color: var(--ink); font-weight: 600; font-size: var(--text-base); margin-bottom: 8px; }
-.lab-ticket-nums { margin-top: 10px; }
+.lab-ticket .lab-nums.lab-ticket-nums { margin: 10px 0; padding: 0; border-bottom: 0; } /* D176: inside the box, no line, a gap before the lines */
 .lab-stage-row[data-stage="in"] .d { color: var(--accent); } /* D173: Live in two sections, In trade first */
 #labItems .lab-stage-row { padding: 8px 12px; } /* the day row pads its button, a section title pads itself */
+/* D176, the trader: "the statistics layout. It's broken. Text is overlapping, cards are small, tables are so big. There's so much
+   space in between": the tiles' names on one line (every value on one baseline), the curve the full width, the spread and the
+   short tables in columns at their own heights (no card stretched to its row, no hole beside a short one) */
+.rp-k { white-space: nowrap; }
+.rp-grid-1 { grid-template-columns: minmax(0, 1fr); margin-bottom: 12px; }
+.rp-flow { columns: 3 300px; column-gap: 12px; }
+.rp-flow > .rp-card { display: block; break-inside: avoid; margin: 0 0 12px; }
+.rp-edge-t thead th { white-space: nowrap; }
+.im-vs.im-vs-one { grid-template-columns: minmax(0, 640px); } /* D176: once used, the one system that runs */

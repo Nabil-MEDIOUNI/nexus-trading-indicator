@@ -3708,6 +3708,7 @@ class AppHandler(BaseHTTPRequestHandler):
                     "formingSince",  # D160: when its forming row first showed
                     "archived",  # D164
                     "gate",  # D173
+                    "folded",  # D176: the system counts another trade for it (same take, busy coin)
                     "shownLate",  # D173
                 )
                 items = [{k: f.get(k) for k in keep} for f in items]

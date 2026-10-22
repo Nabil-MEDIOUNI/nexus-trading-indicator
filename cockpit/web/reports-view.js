@@ -29,7 +29,7 @@
   // the equity curve in R by trade number, and under it how far each point stands below its peak
   function drawEquity(box, eq) {
     box.textContent = "";
-    const W = Math.max(280, box.clientWidth), Hh = 200, Hd = 64, padL = 44, padR = 12, padT = 10, gap = 18;
+    const W = Math.max(280, box.clientWidth), Hh = 200, Hd = 64, padL = 50, padR = 12, padT = 10, gap = 34; // D176: the curve's lowest label clear of the drawdown's
     const svg = el("svg", { width: W, height: Hh + gap + Hd + 22, role: "img", "aria-label": `The equity curve in R over ${eq.length} trades, and the drawdown under it` }, box);
     const xs = (n) => padL + (eq.length <= 1 ? (W - padL - padR) / 2 : ((n - 1) / (eq.length - 1)) * (W - padL - padR));
     const lo = Math.min(0, ...eq.map((x) => x.cum)), hi = Math.max(0, ...eq.map((x) => x.cum)), st = niceStep(hi - lo || 1);
@@ -45,7 +45,12 @@
     if (eq.length > 1) el("polygon", { points: [`${xs(1)},${y0}`, ...eq.map((x) => `${xs(x.n)},${yd(x.dd)}`), `${xs(eq.length)},${y0}`].join(" "), fill: "rgba(208,59,59,0.18)", stroke: C.loss, "stroke-width": 1.5 }, svg);
     text(svg, padL, y0 - 5, "Drawdown from the peak", { "font-size": 11 });
     const step = eq.length > 20 ? Math.ceil(eq.length / 10) : 1;
-    for (const x of eq) if ((x.n - 1) % step === 0 || x.n === eq.length) text(svg, xs(x.n), Hh + gap + Hd + 16, String(x.n), { "text-anchor": "middle" });
+    // D176: the last label ends at the chart's edge (centred, half of it was cut), a regular one too near it is left out
+    for (const x of eq) {
+      const last = x.n === eq.length;
+      if (!last && ((x.n - 1) % step !== 0 || (eq.length > 1 && xs(eq.length) - xs(x.n) < 48))) continue;
+      text(svg, xs(x.n), Hh + gap + Hd + 16, String(x.n), { "text-anchor": last && eq.length > 1 ? "end" : "middle" });
+    }
     // the crosshair: the nearest trade, its numbers in the readout
     const hair = el("line", { y1: padT, y2: Hh + gap + Hd, stroke: C.axis, "stroke-width": 1, "stroke-dasharray": "3 3", visibility: "hidden" }, svg);
     const tip = $("rpTip");
@@ -61,7 +66,7 @@
   // the spread of results in R: bars from one baseline, red where the trade lost, blue where it won
   function drawHistogram(box, bins) {
     box.textContent = "";
-    const W = Math.max(260, box.clientWidth), H = 170, padL = 28, padB = 34, padT = 14, max = Math.max(1, ...bins.map((b) => b.n));
+    const max = Math.max(1, ...bins.map((b) => b.n)), W = Math.max(260, box.clientWidth), H = 170, padL = 14 + 7 * String(max).length, padB = 34, padT = 14; // D176: room for the biggest count
     const svg = el("svg", { width: W, height: H, role: "img", "aria-label": "The spread of results in R, in steps of 0.5R" }, box);
     const slot = (W - padL - 8) / bins.length, bw = Math.min(24, slot - 4), ys = (n) => H - padB - (n / max) * (H - padB - padT);
     el("line", { x1: padL, x2: W - 8, y1: H - padB, y2: H - padB, stroke: C.zero }, svg);
@@ -109,7 +114,7 @@
     const bar = (w, h = 10) => `<span class="skel-bar" style="width:${w}%;height:${h}px"></span>`;
     // D166, the trader: "make sure all skeletons apply to what the page layout has": the tiles' own labels (known before the data,
     // so a label of two lines wraps as it will), grey where the numbers come, each line as tall as its text
-    const inl = (w) => `<span class="skel-bar skel-in" style="width:${w}%"></span>`, labels = ["Total", "Won", "Average", "Profit factor", "Deepest drawdown", "Longest losing run", "System quality"];
+    const inl = (w) => `<span class="skel-bar skel-in" style="width:${w}%"></span>`, labels = ["Total", "Won", "Average", "Profit factor", "Drawdown", "Losing run", "Quality"];
     // D168: the System view's tiles hold the backtest and the forward value side by side: its skeleton has the same two columns
     const two = source === "system", side = (w) => `<span><i>${w}</i><span>${inl(60)}</span></span>`; // each bar on a line of its own, as tall as the text
     const val = (i) => (two ? `<span class="rp-vs">${side("Backtest")}${side("Forward")}</span>` : inl(55));
@@ -144,9 +149,9 @@
       + T("Won", V((m) => `${pct(m.x.winRate)}`, (m) => `${m.x.wins} of ${m.x.n}`))
       + T("Average", V((m) => Rs(m.x.expectancy), () => "a trade"))
       + T(`Profit factor<button type="button" class="info-i" data-tip="The R won divided by the R lost. Above 1 the setups make more than they lose, above 1.5 is strong." aria-label="The R won divided by the R lost. Above 1 the setups make more than they lose, above 1.5 is strong."><svg class="ic" aria-hidden="true" focusable="false"><use href="#i-info"/></svg></button>`, V((m) => (m.pf == null ? "No loss" : m.pf.toFixed(2)), () => "won R over lost R"))
-      + T(`Deepest drawdown<button type="button" class="info-i" data-tip="The largest fall of the equity curve from a peak to a later low, in R. The evaluation's floor is 6R." aria-label="The largest fall of the equity curve from a peak to a later low, in R. The evaluation's floor is 6R."><svg class="ic" aria-hidden="true" focusable="false"><use href="#i-info"/></svg></button>`, V((m) => Rs(m.dd, false), () => "from a peak"))
-      + T(`Longest losing run<button type="button" class="info-i" data-tip="The most losses in a row. Plan for a run like it: with 1R a trade it is that many R down before the next win." aria-label="The most losses in a row. Plan for a run like it: with 1R a trade it is that many R down before the next win."><svg class="ic" aria-hidden="true" focusable="false"><use href="#i-info"/></svg></button>`, V((m) => `${m.run}`, () => "losses in a row"))
-      + T(`System quality<button type="button" class="info-i" data-tip="Van Tharp's System Quality Number: the average R over its spread, times the square root of the number of trades (up to 100). Above 2.5 is good, above 3 excellent." aria-label="Van Tharp's System Quality Number: the average R over its spread, times the square root of the number of trades (up to 100). Above 2.5 is good, above 3 excellent."><svg class="ic" aria-hidden="true" focusable="false"><use href="#i-info"/></svg></button>`, V((m) => (m.q ? `${m.q.value.toFixed(2)}${two ? "" : ` <span class="rp-of">${m.q.band}</span>`}` : two ? "-" : "None yet"), (m) => (m.q ? "SQN. Above 2.5 good, above 3 excellent" : "Two trades at least")));
+      + T(`Drawdown<button type="button" class="info-i" data-tip="The largest fall of the equity curve from a peak to a later low, in R. The evaluation's floor is 6R." aria-label="The largest fall of the equity curve from a peak to a later low, in R. The evaluation's floor is 6R."><svg class="ic" aria-hidden="true" focusable="false"><use href="#i-info"/></svg></button>`, V((m) => Rs(m.dd, false), () => "from a peak"))
+      + T(`Losing run<button type="button" class="info-i" data-tip="The most losses in a row. Plan for a run like it: with 1R a trade it is that many R down before the next win." aria-label="The most losses in a row. Plan for a run like it: with 1R a trade it is that many R down before the next win."><svg class="ic" aria-hidden="true" focusable="false"><use href="#i-info"/></svg></button>`, V((m) => `${m.run}`, () => "losses in a row"))
+      + T(`Quality<button type="button" class="info-i" data-tip="Van Tharp's System Quality Number: the average R over its spread, times the square root of the number of trades (up to 100). Above 2.5 is good, above 3 excellent." aria-label="Van Tharp's System Quality Number: the average R over its spread, times the square root of the number of trades (up to 100). Above 2.5 is good, above 3 excellent."><svg class="ic" aria-hidden="true" focusable="false"><use href="#i-info"/></svg></button>`, V((m) => (m.q ? `${m.q.value.toFixed(2)}${two ? "" : ` <span class="rp-of">${m.q.band}</span>`}` : two ? "-" : "None yet"), (m) => (m.q ? "SQN. Above 2.5 good, above 3 excellent" : "Two trades at least")));
     body.innerHTML = head
       + `<div class="rp-tiles${two ? " rp-tiles-vs" : ""}">`
       + tilesHtml
@@ -155,10 +160,12 @@
       // D157, the trader: "I don't like big tables with a big gap ... the cards are too big": the curve and the spread side by side,
       // the short tables three to a row and never stretched to their neighbour's height. The setups are the edge table above
       // (By setup said it again) and the trades are on Forward and Backtest (the list of 200 here said them again).
-      + `<div class="rp-grid rp-grid-2">`
+      // D176, the trader: "Text is overlapping, cards are small, tables are so big. There's so much space in between": the curve
+      // the full width, the spread and the short tables in columns, each card its own height (no row stretches it)
+      + `<div class="rp-grid rp-grid-1">`
       + `<section class="rp-card"><div class="rp-card-h"><h3>The equity curve in R</h3><p class="k">${source === "system" ? "By the time each trade closed" : "In the order the trades closed"}</p></div><div class="rp-chart" id="rpEquity"></div></section>`
+      + `</div><div class="rp-flow">`
       + `<section class="rp-card"><div class="rp-card-h"><h3>The spread of results</h3></div><div class="rp-chart" id="rpHist"></div></section>`
-      + `</div><div class="rp-grid rp-grid-3">`
       + `<section class="rp-card"><div class="rp-card-h"><h3>By year</h3><p class="k">An edge holds in every year</p></div>${keyTable(NexusReports.byYear(trades), "Year")}</section>`
       + `<section class="rp-card"><div class="rp-card-h"><h3>By timeframe</h3></div>${keyTable(NexusReports.byTimeframe(trades), "Timeframe")}</section>`
       + `<section class="rp-card"><div class="rp-card-h"><h3>After a loss</h3><p class="k">Worse than all trades means a loss changes what follows</p></div>${afterLossHtml(trades, s)}</section>`

@@ -435,7 +435,7 @@ test.describe("the desk", () => {
     await page.route(/\/api\/(lab\/findings|edge\/families|lab\/trades)/, async (route) => { await held; await route.continue(); });
     await page.goto(`/stats?asof=${ASOF}`);
     await expect(page.locator(".rp-tiles[aria-busy] .rp-tile")).toHaveCount(7);
-    await expect(page.locator(".rp-tiles[aria-busy] .rp-k")).toHaveText(["Total", "Won", "Average", "Profit factor", "Deepest drawdown", "Longest losing run", "System quality"]);
+    await expect(page.locator(".rp-tiles[aria-busy] .rp-k")).toHaveText(["Total", "Won", "Average", "Profit factor", "Drawdown", "Losing run", "Quality"]);
     const box = () => page.evaluate(() => { const b = document.querySelector(".rp-tiles").getBoundingClientRect(), t = document.querySelector(".rp-tiles .rp-tile").getBoundingClientRect(); return [Math.round(b.top), Math.round(t.height)]; });
     const before = await box();
     release();
@@ -466,7 +466,7 @@ test.describe("the desk", () => {
     await expect(page.locator(".im-card").nth(1).locator(".pill")).toHaveText("Not run yet");
     await expect(page.locator(".im-card").nth(1)).not.toContainText("Running"); // only the job that runs says it runs
     await expect(page.locator(".im-tabs [role=tab]")).toHaveText(["Backtest result", "Losses", "Check", "History"]);
-    await expect(page.locator(".im-sys h4")).toHaveText(["Running now", "This run"]);
+    await expect(page.locator(".im-sys h4")).toHaveText(["Running now", "The new candidate"]); // D176: never "this run" beside "running"
     await expect(page.locator(".im-sys").nth(0)).toContainText("Under 60% in a year");
     await expect(page.locator(".im-sys").nth(1)).toContainText("Meets your rules");
     await expect(page.locator(".im-sys").nth(1)).toContainText("3.5"); // a day, on average
@@ -492,6 +492,13 @@ test.describe("the desk", () => {
     await page.locator('[data-im-tab="backtest"]').click();
     await page.locator('[data-im-run="use"]').click();
     await expect.poll(() => asked).toEqual(["backtest", "use"]);
+    // D176, the trader: "There's this run and the running run. Makes no sense": once used, one box, the system that runs
+    st = { ...st, candidate: { ...cand(true), used: true, usedAt: Date.now() } };
+    await page.evaluate(() => ImproveView.show());
+    await expect(page.locator(".im-sys")).toHaveCount(1);
+    await expect(page.locator(".im-sys h4")).toHaveText(/^Running now, used on /);
+    await expect(page.locator("#imPane")).toContainText("It replaced");
+    await expect(page.locator("#imPane")).not.toContainText("This run");
   });
 
   test("Improve from the losses: one line per setup, opened for why each loss stood apart and the best proposals with the forward rule, Use it only where both hold", async ({ page }) => {
@@ -544,6 +551,35 @@ test.describe("the desk", () => {
     await home(page);
     await expect(act).toContainText("Catching up the missed time: candles to");
     await expect(act).not.toContainText("Backtest");
+  });
+
+  test("a live trade's ticket: its numbers sit inside the box, no line under them, a clear gap before the lines", async ({ page }) => {
+    // D176, the trader: "fix the line and spacing above Backtest: 63% of 320 trades won"
+    await home(page); await seed(page);
+    await page.goto(`/live/trade/${encodeURIComponent(SEED.open.id)}?asof=${ASOF}`);
+    const nums = page.locator(".lab-ticket .lab-ticket-nums");
+    await expect(nums).toBeVisible();
+    const m = await page.evaluate(() => {
+      const t = document.querySelector(".lab-ticket").getBoundingClientRect(), n = document.querySelector(".lab-ticket-nums"), r = n.getBoundingClientRect(), next = n.nextElementSibling;
+      return { inside: r.left >= t.left && r.right <= t.right, line: parseFloat(getComputedStyle(n).borderBottomWidth), gap: next ? Math.round(next.getBoundingClientRect().top - r.bottom) : 99 };
+    });
+    expect(m.inside).toBe(true);
+    expect(m.line).toBe(0);
+    expect(m.gap).toBeGreaterThanOrEqual(8);
+  });
+
+  test("Live says which open trades the system counts: a trade on a coin that already has one is marked Not counted, and a Blocked one says it was checked when it entered", async ({ page }) => {
+    // D176, the trader: "that blocked badge is a bit confusing because there have been more trades been opened and they didn't
+    // have the blocked ... I don't understand what is blocked exactly now"
+    await home(page);
+    const first = live({ id: `live|ALGO|autopsy|L1|${OPEN_AT}|-1`, setup: `${FAM}, 5m entry, stop past the sweep, 1.5R`, kz: "London", orderAt: OPEN_AT, touchAt: OPEN_AT - 600000, entry: 0.0968, stop: 0.0978, target: 0.0953, live: { state: "active", since: OPEN_AT } });
+    const busy = live({ id: `live|ALGO|autopsy|L2|${OPEN_AT + 900000}|-1`, setup: `${FAM}, 15m entry, stop past the sweep, 1.5R`, kz: "London", orderAt: OPEN_AT + 900000, touchAt: OPEN_AT + 300000, entry: 0.0965, stop: 0.0978, target: 0.0945, live: { state: "active", since: OPEN_AT + 900000 } });
+    expect(await page.evaluate((b) => fetch("/api/lab/findings/import", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(b) }).then((r) => r.status), { findings: [first, busy], source: "live" })).toBe(200);
+    await home(page);
+    const row = page.locator(`#dayTable tr[data-id="${busy.id}"]`);
+    await expect(row.locator(".day-uncounted")).toHaveText("Not counted");
+    await expect(row.locator(".day-uncounted")).toHaveAttribute("data-tip", /ALGO already had a trade open .* one trade per coin at a time/);
+    await expect(page.locator(`#dayTable tr[data-id="${first.id}"] .day-uncounted`)).toHaveCount(0);
   });
 
   test("Forward counts one trade per take: a second setup's reading of the same take stays on its own page and says why", async ({ page }) => {
@@ -1009,7 +1045,7 @@ test.describe("the desk", () => {
     await expect(page.locator("#labDetail .lab-redo-lines li")).toHaveCount(1);
     await expect(page.locator("#labDetail .lab-redo-lines")).toContainText("The window took the London high");
     // the detector closes another trade: it joins Forward on the next poll, no reload
-    const more = live({ id: "live|ALGO|n|7|-1", setup: `${FAM}, 5m entry, stop past the sweep, 1.5R`, orderAt: AT - 3600000, entry: 0.097, stop: 0.098, target: 0.0955, result: { exit: "target", R: 1.5, at: AT - 1800000 }, live: { state: "closed", since: AT - 3600000 } });
+    const more = live({ id: "live|ALGO|n|7|-1", setup: `${FAM}, 5m entry, stop past the sweep, 1.5R`, orderAt: AT - 3600000, touchAt: AT - 3900000 /* a take of its own (D176) */, entry: 0.097, stop: 0.098, target: 0.0955, result: { exit: "target", R: 1.5, at: AT - 1800000 }, live: { state: "closed", since: AT - 3600000 } });
     expect(await page.evaluate((b) => fetch("/api/lab/findings/import", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(b) }).then((r) => r.status), { findings: [...Object.values(SEED), more], source: "live" })).toBe(200);
     await page.evaluate(() => NexusAlerts.pollLive());
     await expect(page.locator(`#labItems button[data-found-id="${more.id}"]`)).toHaveCount(1);

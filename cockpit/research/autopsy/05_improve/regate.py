@@ -39,13 +39,16 @@ def main():
         )["setups"]
     }
     found = json.load(open(os.path.join(CAND, "found-built.json"), encoding="utf-8"))
-    forward = [
+    # the forward test as the server counts it (D176: the folded readings out), and its winners including the archived ones
+    # (D176: a setup that left in an earlier switch keeps its claim; C2 and C4 left on 2026-10-22 with three winners unseen)
+    every = [
         f
         for f in json.load(
-            urllib.request.urlopen(url + "/api/lab/findings", timeout=300)
+            urllib.request.urlopen(url + "/api/lab/findings?archived=1", timeout=300)
         )["findings"]
-        if f.get("source") == "live"
+        if f.get("source") == "live" and not f.get("folded")
     ]
+    forward = [f for f in every if not f.get("archived")]
     fam = lambda s: str(s or "").split(", ")[0]  # noqa: E731
     rows = []
     for f in found:
@@ -94,10 +97,19 @@ def main():
     # with a forward winner stays while it meets the criteria on its own; the gate is grown around it and never drops it
     held = {
         str(f["id"]).split("|")[3].lower()
-        for f in forward
+        for f in every
         if str(f.get("id", "")).startswith("live|")
         and str(f["id"]).split("|")[2] == "autopsy"
-        and ((f.get("result") or {}).get("R") or 0) > 0
+        and (
+            ((f.get("result") or {}).get("R") or 0) > 0
+            # D176: a trade open now could still be a winner: its setup stays until it ends
+            or (
+                not f.get("archived")
+                and f.get("entry")
+                and (f.get("result") or {}).get("R") is None
+                and (f.get("live") or {}).get("state") in ("active", "entry")
+            )
+        )
     } & set(setups)
     guarded = {k: (dict(s, win=2.0) if k in held else s) for k, s in setups.items()}
     keep, added, dropped, start, final = G.grow(

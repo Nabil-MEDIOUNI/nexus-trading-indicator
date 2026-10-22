@@ -92,10 +92,15 @@
       : c.usable
         ? `<p class="im-act"><button type="button" class="btn primary" data-im-run="use"${st.running ? " disabled" : ""}>Use it</button><span class="k">About 2 minutes, no Claude. The forward trades of the setups that leave are archived, never deleted.</span></p>`
         : `<p class="im-no"><b>Not used.</b> ${esc((c.why || []).join(". "))}. The setups that run now stay.</p>`;
+    // D176, the trader: "the improved page is a bit confusing. There's this run and the running run": before Use it, the system
+    // that runs beside the new candidate; once used, the run is the system that runs, one box, and what it replaced in a line
+    const was = Number.isFinite(n.n) ? `It replaced ${num(n.setups)} setups, ${num(n.n)} trades at ${pct(n.win)} won.` : "";
+    const boxes = c.used
+      ? `<div class="im-vs im-vs-one">${sysBox(`Running now, used on ${c.usedAt ? when.format(new Date(c.usedAt)) : "its day"}`, w, w.setups)}</div><p class="k">${esc(was)} The detector and the Backtest list run the one above.</p>`
+      : `<div class="im-vs">${sysBox("Running now", n, n.setups)}${sysBox("The new candidate", w, w.setups)}</div>${verdict}`;
     return `<p class="k">Run on ${esc(when.format(new Date(c.at)))}, the four years ending ${esc(day.format(new Date(c.end + "T12:00:00Z")))}. Every trade wins 1.5R or loses 1R.</p>
-      <div class="im-vs">${sysBox("Running now", n, n.setups)}${sysBox("This run", w, w.setups)}</div>
-      ${verdict}
-      <details class="im-more"><summary>${(c.added || []).length} setups would join, ${(c.dropped || []).length} would leave</summary><div class="im-cols"><div><h4>Join</h4>${list(c.added || [])}</div><div><h4>Leave</h4>${list(c.dropped || [])}</div></div></details>
+      ${boxes}
+      <details class="im-more"><summary>${(c.added || []).length} setups ${c.used ? "joined" : "would join"}, ${(c.dropped || []).length} ${c.used ? "left" : "would leave"}</summary><div class="im-cols"><div><h4>Join</h4>${list(c.added || [])}</div><div><h4>Leave</h4>${list(c.dropped || [])}</div></div></details>
       ${fwd.winners.length || fwd.losers.length ? `<details class="im-more"><summary>Forward trades of the setups that would leave: ${fwd.winners.length} won, ${fwd.losers.length} lost</summary><ul class="im-list">${[...fwd.winners.map((t) => ["won", t]), ...fwd.losers.map((t) => ["lost", t])].map(([k, t]) => `<li>${esc(t.coin)}, ${k}, ${esc(when.format(new Date(t.orderAt)))}, ${esc(t.setup)}</li>`).join("")}</ul></details>` : ""}`;
   }
 

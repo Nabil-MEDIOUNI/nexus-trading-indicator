@@ -11,6 +11,7 @@
   const hhmm = new Intl.DateTimeFormat("en-GB", { timeZone: "Europe/Berlin", hour: "2-digit", minute: "2-digit" });
   const dayHhmm = new Intl.DateTimeFormat("en-GB", { timeZone: "Europe/Berlin", weekday: "short", hour: "2-digit", minute: "2-digit" });
   const dayKey = new Intl.DateTimeFormat("en-CA", { timeZone: "Europe/Berlin" });
+  const hm = (t) => (Number.isFinite(t) ? hhmm.format(new Date(t)) : "earlier"); // D176: a time for the badges
   const KZ = { London: "London", NYAM: "NY AM", NYPM: "NY PM", Out1: "After London", Out2: "NY midday", Out3: "After NY PM", Asia: "Asia" };
   const SESS = { London: "London", NYAM: "NY AM", NYPM: "NY PM" };
   // the steps: the class, the word, the order (the furthest first in a group), the icon
@@ -70,7 +71,8 @@
   function fold(list, rank) { const was = rankFn; rankFn = rank || null; try { return oneReading(dedupe(list)); } finally { rankFn = was; } }
   let rankFn = null;
   function oneReading(list) {
-    const rankOf_ = rankFn || rankOf;
+    // D176: the reading the server counts leads its take (server.forward_folds, the backtest's order); the others go under it
+    const rankOf_ = (f) => (f.folded && f.folded.why === "same take" ? 1e12 : (rankFn || rankOf)(f));
     const by = new Map();
     for (const f of list) {
       const k = `${f.coin}|${f.touchAt || f.orderAt}|${f.entry > 0 ? "in" : f.live && f.live.state === "near" ? `near|${f.side}` : "forming"}`, g = by.get(k); // a trade entered is never folded under a plan
@@ -228,7 +230,7 @@
         return grp + (open ? g.map((f) => {
           const [cls, word, , icon] = stepOf(f), t = sinceOf(f), [p, r, gg] = liveCells(f);
           const tone = toneOf(f);
-          return `<tr data-id="${esc(f.id)}" data-coin="${esc(f.coin)}"${tone ? ` class="${tone}"` : ""} tabindex="0" aria-label="${esc(`${f.coin} ${f.side === 1 ? "long" : "short"}, ${word}, open the review`)}"><td><span class="day-mkt"><b>${esc(f.coin)}</b><span class="k">/USD</span><span class="tf">${esc(f.tf)}</span></span></td><td><span class="side ${f.side === 1 ? "buy" : "sell"}">${ic(f.side === 1 ? "i-arr-up" : "i-arr-down")}${f.side === 1 ? "Long" : "Short"}</span></td><td class="hide-narrow">${esc(KZ[f.kz] || f.kz)}</td><td class="mono hide-narrow">${esc(dayKey.format(new Date(t)) === today ? hhmm.format(new Date(t)) : dayHhmm.format(new Date(t)))}</td><td class="num">${posCell(f, "entry")}</td><td class="num hide-narrow">${posCell(f, "stop")}</td><td class="num hide-narrow">${posCell(f, "target")}</td><td class="num live">${p}</td><td class="num live">${r}</td><td class="live hide-narrow">${gg}</td><td><span class="day-st day-${cls}">${ic(icon)}${word}</span>${f.gate && !f.gate.ok ? ` <span class="pill sm loss day-gate" data-tip="${esc(`Your risk rules say skip this trade: ${f.gate.why.join(", and ")}. The trade is still valid by its setup and the forward test counts it. The limits are in Settings.`)}">Blocked</span>` : ""}</td></tr>`; // D173 (19.5)
+          return `<tr data-id="${esc(f.id)}" data-coin="${esc(f.coin)}"${tone ? ` class="${tone}"` : ""} tabindex="0" aria-label="${esc(`${f.coin} ${f.side === 1 ? "long" : "short"}, ${word}, open the review`)}"><td><span class="day-mkt"><b>${esc(f.coin)}</b><span class="k">/USD</span><span class="tf">${esc(f.tf)}</span></span></td><td><span class="side ${f.side === 1 ? "buy" : "sell"}">${ic(f.side === 1 ? "i-arr-up" : "i-arr-down")}${f.side === 1 ? "Long" : "Short"}</span></td><td class="hide-narrow">${esc(KZ[f.kz] || f.kz)}</td><td class="mono hide-narrow">${esc(dayKey.format(new Date(t)) === today ? hhmm.format(new Date(t)) : dayHhmm.format(new Date(t)))}</td><td class="num">${posCell(f, "entry")}</td><td class="num hide-narrow">${posCell(f, "stop")}</td><td class="num hide-narrow">${posCell(f, "target")}</td><td class="num live">${p}</td><td class="num live">${r}</td><td class="live hide-narrow">${gg}</td><td><span class="day-st day-${cls}">${ic(icon)}${word}</span>${f.gate && !f.gate.ok ? ` <span class="pill sm loss day-gate" data-tip="${esc(`Checked when it entered at ${hm(f.orderAt)}: your risk rules say skip this trade, because ${f.gate.why.join(", and ")}. The trade is still valid by its setup and the forward test counts it. The limits are in Settings.`)}">Blocked</span>` : ""}${f.folded && f.folded.why === "busy coin" ? ` <span class="pill sm day-uncounted" data-tip="${esc(`${f.coin} already had a trade open (since ${hm(+String(f.folded.into).split("|")[4])}), and the system takes one trade per coin at a time. This one is not a separate trade: the forward test leaves it out.`)}">Not counted</span>` : ""}</td></tr>`; // D173 (19.5)
         }).join("") : "");
       }).join("");
     };

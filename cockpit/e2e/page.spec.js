@@ -100,6 +100,36 @@ test.describe("the desk (D154)", () => {
     await expectNoViolations(page);
   });
 
+  test("Statistics' layout: every tile's value on one line, no chart label outside its chart or over another, the short tables in columns at their own heights", async ({ page }) => {
+    // D176, the trader: "the statistics layout. It's broken. Text is overlapping, cards are small, tables are so big"
+    await page.setViewportSize({ width: 1440, height: 900 });
+    const at = 1789806660000;
+    await page.goto(`/stats?asof=${at}`);
+    // a year of backtest trades on three coins, a loss in every fifth: enough rows for every card and for a 4-digit count
+    const rows = Array.from({ length: 1200 }, (_, k) => { const coin = ["ALGO", "BTC", "SOL"][k % 3], t = at - (k + 1) * 6 * 3600000; return { id: `found|${coin}|${t}|1|s${k}`, coin, tf: k % 2 ? "15m" : "5m", side: 1, kz: ["London", "NYAM", "NYPM", "Asia"][k % 4], setup: "London: Asia high reversal, 5m entry", orderAt: t, touchAt: t, entry: 1, stop: 0.99, target: 1.015, facts: [], result: { exit: k % 5 ? "target" : "stop", R: k % 5 ? 1.5 : -1, at: t + 3600000 } }; });
+    expect(await page.evaluate((x) => fetch("/api/lab/findings/import", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(x) }).then((r) => r.status), { findings: rows, source: "autopsy" })).toBe(200);
+    await page.goto(`/stats?asof=${at}`);
+    await expect(page.locator(".rp-tile .rp-v").first()).toBeVisible();
+    await page.locator('.rp-src [data-src="backtest"]').click();
+    await expect(page.locator("#rpEquity svg")).toBeVisible();
+    const m = await page.evaluate(() => {
+      const tops = [...document.querySelectorAll(".rp-tile .rp-v")].map((v) => Math.round(v.getBoundingClientRect().top));
+      const out = [], over = [];
+      for (const s of document.querySelectorAll(".rp-chart svg")) {
+        const W = s.getBoundingClientRect(), ts = [...s.querySelectorAll("text")].map((t) => [t.textContent, t.getBoundingClientRect()]);
+        for (const [x, r] of ts) if (r.left < W.left - 0.5 || r.right > W.right + 0.5) out.push(x);
+        for (let i = 0; i < ts.length; i++) for (let j = i + 1; j < ts.length; j++) { const a = ts[i][1], b = ts[j][1]; if (a.left < b.right - 1 && b.left < a.right - 1 && a.top < b.bottom - 1 && b.top < a.bottom - 1) over.push(`${ts[i][0]} / ${ts[j][0]}`); }
+      }
+      const cards = [...document.querySelectorAll(".rp-flow > .rp-card")].map((c) => c.getBoundingClientRect()), holes = [];
+      for (const c of cards) { const below = cards.filter((d) => Math.abs(d.left - c.left) < 2 && d.top > c.top).sort((a, b) => a.top - b.top)[0]; if (below && below.top - c.bottom > 16) holes.push(Math.round(below.top - c.bottom)); }
+      return { one: new Set(tops).size, out, over, holes };
+    });
+    expect(m.one).toBe(1);
+    expect(m.out).toEqual([]);
+    expect(m.over).toEqual([]);
+    expect(m.holes).toEqual([]);
+  });
+
   test("Statistics: the backtest in R, seven tiles, the equity curve and the spread, each with its count; the System first, the forward test and the backtest", async ({ page }) => {
     await page.goto("/stats?asof=1789806660000");
     const at = 1789806660000, post = (b) => page.evaluate((x) => fetch("/api/lab/findings/import", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(x) }).then((r) => r.status), b);
@@ -116,7 +146,7 @@ test.describe("the desk (D154)", () => {
     await expect(page.locator(".rp-empty")).toContainText("No forward trade has closed yet");
     await page.locator('.rp-src [data-src="backtest"]').click();
     await expect(page.locator("#rpN")).toHaveText("3 trades: too few to judge (30 at least)");
-    await expect(page.locator(".rp-tile .rp-k")).toHaveText(["Total", "Won", "Average", "Profit factor", "Deepest drawdown", "Longest losing run", "System quality"]);
+    await expect(page.locator(".rp-tile .rp-k")).toHaveText(["Total", "Won", "Average", "Profit factor", "Drawdown", "Losing run", "Quality"]);
     await expect(page.locator(".rp-tile").first().locator(".rp-v")).toHaveText("+2R");
     await expect(page.locator("#rpEquity svg circle")).toHaveCount(3);
     await expect(page.locator(".rp-trades")).toHaveCount(0); // D157: the trades are on Forward and Backtest

@@ -5,6 +5,14 @@ this file lists what changed, newest first. Plain English, Berlin time.
 
 ## Unreleased, branch `system-v2` (made from `edge-program`, which stays as it was)
 
+### D176, the forward test counts what the system trades (2026-10-22 day)
+
+- One trade per take and one per coin at a time in the forward test, Statistics and the family records, as the backtest counts. A second setup's reading of the same take stays on its page, which says why it is not counted.
+- Blocked is your risk rules at the moment a trade entered: a skipped trade no longer counts as open, the reason names the trades that were open, and the tooltip says what to do.
+- Live marks every open trade: no badge when the system counts it, Blocked, or Not counted when the coin already had a trade.
+- C2 and C4 are back with their forward winners. The system keeps every setup that has a forward winner or a trade open: 347 setups, 14,721 trades, 60.6 percent, every year 60.4 or more.
+- The ticket's numbers sit cleanly in their box. Statistics has its tiles on one line, the curve full width and the tables in columns without holes. Improve shows one box once a run is used.
+
 ### D175, the system of 367 setups (2026-10-22, 04:00)
 
 - A fourth search: each window against the same session yesterday, and the windows between the killzones against yesterday. Its rules were written before it ran.
