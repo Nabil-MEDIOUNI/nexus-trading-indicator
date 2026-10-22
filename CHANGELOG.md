@@ -5,6 +5,14 @@ this file lists what changed, newest first. Plain English, Berlin time.
 
 ## Unreleased, branch `system-v2` (made from `edge-program`, which stays as it was)
 
+### D177, your trades and the system's (2026-10-22 afternoon)
+
+- Live has a strip under the killzones: your account on its path from the floor to the target, today's result, the risk in use and the room left.
+- Your trades: a small table in the same look, one instruction a row (Wait: enter at a close, Place a limit order, Enter now, In your trade). It follows your budget: 0.5 percent a trade, at most 2 percent a day with the open trades counted at their stops, the risk halved under the brake.
+- All detections stays below as before, Forming folded shut, each row marked Take, Wait or Skip with its reason.
+- Alerts speak only for your trades, once when one is to take and once when it enters. Everything else is silent.
+- A correction: under your limits the system wins 59 percent, not 63.6, and 1 percent a trade fails one evaluation in five on days when open trades lose together; 0.5 percent a trade with a 2 percent day passed every weekly start of the four years.
+
 ### D176, the forward test counts what the system trades (2026-10-22 day)
 
 - One trade per take and one per coin at a time in the forward test, Statistics and the family records, as the backtest counts. A second setup's reading of the same take stays on its page, which says why it is not counted.

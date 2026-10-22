@@ -1,7 +1,8 @@
 // D166, the trader (2026-10-20): "forming trades, alerts and entering ... they just appear and then disappear ... stress test the
 // full flow". The detector replayed every 5 minutes over a span, as the server runs it, on the stored closed candles: each row's
 // life (first seen, last seen, the states it went through) and the checks that make Live mean what it shows:
-//   gone      a row that left a run and came back later (flicker), or a trade that left the list at all
+//   gone      a row that left a run and came back later (flicker), or a trade that left the list at all (D176: an ended
+//             one, closed or expired with its reason, leaves by design: an unfilled limit order after its keep time)
 //   moved     a trade whose entry, stop or target changed after it was first shown (a repaint)
 //   ended     a forming or near row that left: why (it became a trade, its window ended, its turn closed and no setup held)
 //   squashed  a forming row's planned position no trader would take: a risk under 0.15 percent of price, or a break planned to
@@ -50,7 +51,7 @@ for (let now = from; now <= to; now += step) {
       life.set(f.id, L);
     }
   }
-  for (const [id, L] of life) if (L.last === now - step && !ids.has(id) && L.f.entry > 0 && !(L.f.live && L.f.live.state === "closed")) problems.gone.push({ id, setup: L.f.setup, left: clock(now), back: null, trade: true });
+  for (const [id, L] of life) if (L.last === now - step && !ids.has(id) && L.f.entry > 0 && !(L.f.live && (L.f.live.state === "closed" || L.f.live.state === "expired"))) problems.gone.push({ id, setup: L.f.setup, left: clock(now), back: null, trade: true });
   runs++;
 }
 db.close();

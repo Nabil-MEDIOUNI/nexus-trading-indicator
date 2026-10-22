@@ -417,6 +417,20 @@ const LabView = (function () {
   // needs, with its price (a 5m or 15m candle closing past the last swing point the trade's way, tools/detect-live.js need5)
   // D173, the trader: "this is a human reading ... The text in the sidebar has to be minimum ... The chart is the important
   // part": the live trade's ticket is one line (what to wait for) and its numbers. No setup codes, no condition lists.
+  // D177: the trader's book on the trade's page: in Take these, or why not, in one line
+  function bookNote(f) {
+    const b = f.book; if (!b || !String(f.id).startsWith("live|")) return "";
+    if (b.book === true) return `<p class="lab-note">In Take these: your book holds it at ${b.risk}% risk.</p>`;
+    if (b.book === "next") return `<p class="lab-note">In Take these: take it if it enters, at ${b.risk}% risk.</p>`;
+    const w = b.why || {}, t = (ms) => (Number.isFinite(ms) ? hhmm.format(new Date(ms)) : "earlier");
+    const say = w.code === "coin" ? `${esc(f.coin)} already has a trade in your book (since ${t(w.since)})`
+      : w.code === "budget" ? `your day budget of ${w.budget}% was in use (${w.lost}% lost today, ${w.open}% at risk in open trades)`
+      : w.code === "floor" ? `it would take the account to its floor of ${w.floor}%`
+      : w.code === "better" ? "a stronger setup's reading of this coin is the one in Take these"
+      : w.code === "room" ? "today's room is taken by stronger trades"
+      : "it does not fit your limits";
+    return `<p class="lab-note">Not in Take these: ${say}. The system still records it for the forward test.</p>`;
+  }
   function ticketHtml(f) {
     const st = f.live && f.live.state; if (!["near", "forming", "entry", "active"].includes(st)) return "";
     const up = f.side === 1, pl = f.plan || {}, w = up ? "above" : "below", buy = up ? "Buy" : "Sell", away = up ? "below" : "above";
@@ -521,7 +535,7 @@ const LabView = (function () {
         ? `<span class="lab-rev-pair"><button type="button" class="btn sm lab-rev-btn in" id="labFoundOpen" data-tip="${f.autoTaken ? "A loss goes to Reviews by itself. Open its review" : "Open its review"}">${ICN("check")}<span class="lab-inrev-k">In review</span></button><button type="button" class="icon-btn sm" id="labFoundUntake" aria-label="Remove from review" data-tip="Remove from review. The trade stays here">${ICN("x")}</button></span>`
         : `<button type="button" class="btn sm lab-rev-btn" id="labFoundTake" data-tip="A copy goes to Reviews, the trade stays here">${ICN("plus")}Add to review</button>`;
     return `<header class="lab-top lab-top-found"><div class="lab-id"><h3><span class="coin">${esc(f.coin)}</span><span class="side ${f.side === 1 ? "buy" : "sell"}">${f.side === 1 ? "Buy" : "Sell"}</span><span class="tf">${esc(f.tf)}</span></h3>${acts}</div>
-        <p class="lab-sub">${esc(berlin.format(new Date(f.orderAt)))}, ${esc(KZ_NAMES[f.kz] || f.kz)}, ${filter.kind === "live" ? "live" : String(f.id).startsWith("live|") ? "forward test" : "backtest"}</p>${f.live && ["near", "forming", "entry", "active"].includes(f.live.state) ? (rankOf(f) ? `<p class="lab-note lab-place">Family #${rankOf(f).rank} of ${famRecord.size}</p>` : "") : placeHtml(f)}${f.folded ? `<p class="lab-note">Not counted in the forward test: ${f.folded.why === "same take" ? "another setup read the same take, and the system takes it once" : "the coin had another trade open, and the system takes one at a time"}. <a class="lab-link" href="/forward/trade/${encodeURIComponent(f.folded.into)}">The trade it counts</a></p>` : ""}${f.gate && f.entry && !f.gate.ok ? `<p class="lab-note lab-late">Your risk rules say skip this trade: ${esc(f.gate.why.join(", and "))}. The trade is still valid by its setup and the forward test counts it. The limits are in Settings.</p>` : ""}${f.shownLate ? `<p class="lab-note lab-late">Shown ${f.shownLate} minutes after its entry: the detector did not see it in time (the computer slept or a run failed). Its entry was at ${esc(berlin.format(new Date(f.orderAt)))}.</p>` : ""}</header>
+        <p class="lab-sub">${esc(berlin.format(new Date(f.orderAt)))}, ${esc(KZ_NAMES[f.kz] || f.kz)}, ${filter.kind === "live" ? "live" : String(f.id).startsWith("live|") ? "forward test" : "backtest"}</p>${f.live && ["near", "forming", "entry", "active"].includes(f.live.state) ? (rankOf(f) ? `<p class="lab-note lab-place">Family #${rankOf(f).rank} of ${famRecord.size}</p>` : "") : placeHtml(f)}${f.folded ? `<p class="lab-note">Not in Take these and not counted in the forward test: ${f.folded.why === "same take" ? "another setup read the same take, and the system takes it once" : "the coin had another trade open, and the system takes one at a time"}. <a class="lab-link" href="/forward/trade/${encodeURIComponent(f.folded.into)}">The trade it counts</a></p>` : ""}${bookNote(f)}${f.shownLate ? `<p class="lab-note lab-late">Shown ${f.shownLate} minutes after its entry: the detector did not see it in time (the computer slept or a run failed). Its entry was at ${esc(berlin.format(new Date(f.orderAt)))}.</p>` : ""}</header>
       <p class="lab-story">${esc(filter.kind ? shortSetup(f.setup) : f.setup)}</p>
       ${f.live && f.live.state === "expired" ? `<p class="lab-outcome">${f.live.why ? `<span class="lab-res">No trade</span><span class="k"> ${esc(String(f.live.why).replace(/: no trade$/, ""))}</span>` : (() => { const w = window.NexusKillzones && NexusKillzones.day ? NexusKillzones.day(Date.now()).find((x) => x.sess === f.kz) : null, on = !!w && w.status === "active"; return on ? `<span class="lab-res">No trade</span><span class="k"> the turn closed, but not with the setup's conditions: by its rules there is no trade</span>` : `<span class="lab-res">Window ended${f.live.expiredAt ? ` at ${esc(hhmm.format(new Date(f.live.expiredAt)))}` : ""}</span><span class="k"> the turn did not close inside the window: by the setup's rules there is no trade</span>`; })()}</p>` : ""}
       ${ticketHtml(f)}

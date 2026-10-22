@@ -1914,24 +1914,28 @@ test.describe("the Lab", () => {
     await expect.poll(() => page.evaluate(() => ChartView.chart.replay.state().moment)).toBeLessThan(s.moment);
   });
 
-  test("a dozen trades forming in one check: a row each in the centre, one toast, one sound, then quiet; the bell mutes", async ({ page }) => {
-    // D157, the trader: "dozens of setups occur, the beeping is annoying ... just beep once, the notification will do the rest"
+  test("a dozen trades forming in one check: only the ones Take these holds speak, in one toast with one sound; the bell mutes", async ({ page }) => {
+    // D157, the trader: "dozens of setups occur, the beeping is annoying". D177: "to have 30 notifications in a minute, there
+    // has to be some kind of filtering": only a trade to take alerts (it forms and fits today's budget), the rest is on Live
     const at = AT - 2 * 3600000;
     await page.goto(`/review?asof=${ASOF}`); await expect(page.locator("h1")).toBeVisible();
     const post = (body) => page.evaluate((b) => fetch("/api/lab/findings/import", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(b) }).then((r) => r.status), body);
+    expect(await page.evaluate(() => fetch("/api/settings", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ riskPct: 0.5, account: { dayBudgetPct: 2 } }) }).then((r) => r.status))).toBe(200);
     const coins = ["BTC", "ETH", "SOL", "XRP", "DOGE", "LTC", "ADA", "ALGO", "BNB", "DOT", "LINK", "ATOM"];
-    const mk = (c, k) => ({ id: `live|${c}|f|${k}|1`, coin: c, tf: "5m", side: 1, kz: "London", setup: "London: Asia low break (forming)", orderAt: at + k, touchAt: at + k, entry: null, stop: null, target: null, facts: [], live: { state: "forming", since: at + k } });
+    const mk = (c, k) => ({ id: `live|${c}|autopsy-forming|${k}|1|London: Asia low break`, coin: c, tf: "5m", side: 1, kz: "London", setup: "London: Asia low break (forming)", orderAt: at + k, touchAt: at + k, entry: null, stop: null, target: null, facts: [], plan: { level: 1, need5: 1.01, entry: 1.01, stop: 0.99, target: 1.04, expected: true, key: "L1" }, live: { state: "forming", since: at + k } });
     await page.evaluate(() => NexusAlerts.pollLive()); // the first check is what was there already
     const before = await page.evaluate(() => NexusAlerts.sounded);
     expect(await post({ findings: coins.map((c, k) => mk(c, k)), source: "live" })).toBe(200);
     await page.evaluate(() => NexusAlerts.pollLive());
-    expect(await page.evaluate(() => NexusAlerts.inbox.filter((x) => / long forming$/.test(x.text)).length)).toBe(12);
+    const said = await page.evaluate(() => NexusAlerts.inbox.filter((x) => /: take it if it enters$/.test(x.text)).map((x) => x.text));
+    expect(said.length, "room for four at 0.5 percent in a 2 percent day").toBe(4);
+    expect(await page.evaluate(() => NexusAlerts.inbox.filter((x) => / long forming$/.test(x.text)).length)).toBe(0); // the others are silent
     expect(await page.evaluate(() => NexusAlerts.sounded)).toBe(before + 1);
-    await expect(page.locator("#toast")).toHaveText(/^12 setups forming: ATOM long, LINK long, DOT long, BNB long and 8 more$/); // the newest first
-    // the next check within 30 seconds: its trade gets its row and a toast, no sound
+    await expect(page.locator("#toast")).toHaveText(/^4 trades to take: /);
+    // the next check: a new forming trade with no room left says nothing
     expect(await post({ findings: [...coins.map((c, k) => mk(c, k)), mk("JUP", 20)], source: "live" })).toBe(200);
     await page.evaluate(() => NexusAlerts.pollLive());
-    await expect(page.locator("#toast")).toHaveText("JUP long forming: London: Asia low break");
+    expect(await page.evaluate(() => NexusAlerts.inbox.filter((x) => /JUP/.test(x.text)).length)).toBe(0);
     expect(await page.evaluate(() => NexusAlerts.sounded)).toBe(before + 1);
     // the bell's mute is the Settings' Sounds switch, saved
     await page.locator("#alertsBtn").click();
@@ -1943,7 +1947,7 @@ test.describe("the Lab", () => {
     await expect.poll(() => page.evaluate(() => fetch("/api/settings").then((r) => r.json()).then((j) => j.settings.sounds))).toBe(true);
   });
 
-  test("Live: a forming trade without a position waits for its turn, one waiting for entry has its position, only a new trade forming alerts, once, with a link to it", async ({ page, app }) => {
+  test("Live: a forming trade without a position waits for its turn, one waiting for entry has its position, only a trade to take alerts, once, with a link to it", async ({ page, app }) => {
     // D143, D154: the detector's steps; the page polls the live findings and says a new step out loud, in the notification centre too
     const at = AT - 2 * 3600000;
     await page.goto(`/review?asof=${ASOF}`); await expect(page.locator("h1")).toBeVisible(); // any page: the findings go in through the API
@@ -1965,12 +1969,12 @@ test.describe("the Lab", () => {
     await page.evaluate(() => NexusAlerts.pollLive());
     // D156, the trader: only a trade forming alerts; its entry, fill, win or loss close quietly
     expect(await page.evaluate(() => NexusAlerts.inbox.filter((x) => /waiting for entry|in trade|won|lost/.test(x.text)).length)).toBe(0);
-    const other = { ...forming, id: "live|ALGO|f2|3|1", side: 1, setup: "London: Asia low break (forming)", orderAt: at + 900000, touchAt: at + 900000, live: { state: "forming", since: at + 900000 } };
+    const other = { ...forming, id: "live|ALGO|f2|3|1", side: 1, setup: "London: Asia low break (forming)", orderAt: at + 900000, touchAt: at + 900000, plan: { level: 0.0962, need5: 0.0965, entry: 0.0965, stop: 0.0955, target: 0.098, expected: true, key: "L1" }, live: { state: "forming", since: at + 900000 } }; // D177: a trade to take: it forms with its position
     expect(await post({ findings: [forming, entry, other], source: "live" })).toBe(200);
     await page.evaluate(() => NexusAlerts.pollLive());
-    await expect(page.getByText(/ALGO long forming: London: Asia low break/).locator("visible=true").first()).toBeVisible();
+    await expect(page.getByText(/ALGO long: take it if it enters: London: Asia low break/).locator("visible=true").first()).toBeVisible();
     await page.evaluate(() => NexusAlerts.pollLive()); // once
-    expect(await page.evaluate(() => NexusAlerts.inbox.filter((x) => x.text === "ALGO long forming").map((x) => x.href))).toEqual(["/live/trade/" + encodeURIComponent(other.id)]);
+    expect(await page.evaluate(() => NexusAlerts.inbox.filter((x) => x.text === "ALGO long: take it if it enters").map((x) => x.href))).toEqual(["/live/trade/" + encodeURIComponent(other.id)]);
     await page.goto(`/live/trade/${encodeURIComponent(entry.id)}?asof=${ASOF}`);
     await expect(page.locator("#labDetail .lab-ticket-h")).toHaveText("Limit sell at 0.09680");
     await expect(page.locator("#labFoundTake")).toBeVisible();

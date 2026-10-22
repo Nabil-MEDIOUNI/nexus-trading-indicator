@@ -80,6 +80,53 @@ class Notifier:
             json.dump(sorted(ids)[-5000:], fh)
         os.replace(tmp, self.path)
 
+    def after_book(self, items):
+        """D177, the trader: "to have 30 notifications in a minute, there has to be some kind of filtering": after each
+        detector run, only the trades of Take these, each once a stage (it becomes one to take, it enters), in one
+        notification, unless a page is open (it rings itself). The first run marks what is there as told."""
+        if os.environ.get("NEXUS_NOTIFY") == "0":
+            return None
+        steps = []
+        for f in items or []:
+            b = (f.get("book") or {}).get("book")
+            st = (f.get("live") or {}).get("state")
+            closed = isinstance((f.get("result") or {}).get("R"), (int, float))
+            if b == "next" and st == "forming":
+                steps.append((f, "next"))
+            elif b is True and st in ("active", "entry") and not closed:
+                steps.append((f, "enter"))
+        with self._lock:
+            seen = self._read()
+            first = seen is None
+            seen = seen or set()
+            new = [(f, k) for f, k in steps if f"{f['id']}|{k}" not in seen]
+            seen.update(f"{f['id']}|{k}" for f, k in steps)
+            self._write(seen)
+            if first or not new:
+                return None
+            if page_open(int(self.clock() * 1000)):
+                return None
+
+            def who(f):
+                return f"{f.get('coin')} {'long' if f.get('side') == 1 else 'short'}"
+
+            if len(new) == 1:
+                f, k = new[0]
+                title = (
+                    f"{who(f)}: take it if it enters"
+                    if k == "next"
+                    else f"{who(f)}: entered, in your book"
+                )
+                body = _family(f.get("setup"))
+            else:
+                title = f"{len(new)} trades to take"
+                body = ", ".join(who(f) for f, _ in new[:4]) + (
+                    f" and {len(new) - 4} more" if len(new) > 4 else ""
+                )
+            self.send(title, body)
+            self.sent.append((title, body))
+            return title, body
+
     def after_run(self, rows):
         if os.environ.get("NEXUS_NOTIFY") == "0":
             return None

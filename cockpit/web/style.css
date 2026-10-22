@@ -2711,9 +2711,9 @@ html[data-area="forward"] .lab-sidelinks, html[data-area="backtest"] .lab-sideli
 #dayTab .day-bar .day-seg { height: 36px; box-sizing: border-box; border-radius: 8px; padding: 3px; }
 #dayTab .day-bar .day-seg button { border-radius: 6px; font-size: var(--text-sm); }
 #dayTab .day-bar .day-coin { height: 36px; margin-left: auto; }
-#dayTable tr.grp td { background: var(--surface); height: 44px; border-top: 1px solid var(--line); border-bottom: 1px solid var(--line); }
-#dayTable tr.grp .grp-row { background: transparent; }
-#dayTable tbody tr.grp:first-child td { border-top: 0; }
+:is(#dayTable, #dayBookTable) tr.grp td { background: var(--surface); height: 44px; border-top: 1px solid var(--line); border-bottom: 1px solid var(--line); }
+:is(#dayTable, #dayBookTable) tr.grp .grp-row { background: transparent; }
+:is(#dayTable, #dayBookTable) tbody tr.grp:first-child td { border-top: 0; }
 /* D154: the old help list rules (indent, 6px margins) stay off the new lists */
 #helpDialog .help-steps, #helpDialog .help-pages, #helpDialog .help-kz { padding-left: 0; margin: 0; color: var(--ink); }
 #helpDialog .help-steps li, #helpDialog .help-pages li, #helpDialog .help-kz li { margin: 0; }
@@ -2777,8 +2777,8 @@ html[data-area="forward"] .lab-sidelinks, html[data-area="backtest"] .lab-sideli
 #dayTab .kz-cards, #dayTab .day-bar { flex: none; }
 #dayTab .views { flex: 1; min-height: 0; display: flex; flex-direction: column; }
 #dayTab .tbl-wrap { flex: 1; min-height: 0; overflow: auto; }
-#dayTable thead th { position: sticky; top: 0; z-index: 3; background: var(--bg); }
-#dayTable tr.grp td { position: sticky; top: 40px; z-index: 2; }
+:is(#dayTable, #dayBookTable) thead th { position: sticky; top: 0; z-index: 3; background: var(--bg); }
+:is(#dayTable, #dayBookTable) tr.grp td { position: sticky; top: 40px; z-index: 2; }
 @media (max-width: 700px) {
   #dayTab:not([hidden]) { height: calc(100dvh - var(--topbar-h, 49px) - 24px - 64px); }
   /* the three killzones in one row that scrolls sideways, so the table keeps the room */
@@ -2787,8 +2787,8 @@ html[data-area="forward"] .lab-sidelinks, html[data-area="backtest"] .lab-sideli
   #dayTab .day-bar { padding: 10px 12px; gap: 8px; }
   #dayTab .day-bar .day-seg { flex: 1 1 100%; overflow-x: auto; }
   #dayTab .day-bar .day-coin { margin-left: 0; flex: 1 1 100%; }
-  #dayTable { table-layout: fixed !important; min-width: 600px !important; }
-  #dayTable td { white-space: nowrap !important; }
+  :is(#dayTable, #dayBookTable) { table-layout: fixed !important; min-width: 600px !important; }
+  :is(#dayTable, #dayBookTable) td { white-space: nowrap !important; }
 }
 /* D154: a Live trades card is one button over its whole area (the chart opens on its coin), the Review link sits above it */
 .cv-now-item { position: relative; cursor: pointer; }
@@ -2818,26 +2818,26 @@ html[data-area="forward"] .lab-sidelinks, html[data-area="backtest"] .lab-sideli
 @media (max-width: 720px) { .rs-wrap { grid-template-columns: minmax(0, 1fr); gap: 16px; } .rs-nav { position: static; flex-direction: row; flex-wrap: nowrap; overflow-x: auto; } .rs-nav .rs-shelf { display: none; } .rs-nav a { white-space: nowrap; flex: none; } }
 /* D154: Live on a phone: the table keeps its natural width and scrolls sideways in its box, the Market column stays in view */
 @media (max-width: 700px) {
-  #dayTable { table-layout: auto !important; width: max-content !important; min-width: 100% !important; }
-  #dayTable col { width: auto !important; }
-  #dayTable th, #dayTable td { white-space: nowrap !important; overflow: visible !important; padding-left: 10px; padding-right: 10px; }
-  #dayTable tbody tr:not(.grp) td:first-child, #dayTable thead th:first-child { position: sticky; left: 0; z-index: 2; background: var(--surface); box-shadow: 1px 0 0 var(--line); }
-  #dayTable thead th:first-child { z-index: 4; background: var(--bg); }
-  #dayTable tr.grp td { left: 0; }
-  #dayTable .grp-row { max-width: calc(100vw - 34px); }
+  :is(#dayTable, #dayBookTable) { table-layout: auto !important; width: max-content !important; min-width: 100% !important; }
+  :is(#dayTable, #dayBookTable) col { width: auto !important; }
+  :is(#dayTable, #dayBookTable) th, :is(#dayTable, #dayBookTable) td { white-space: nowrap !important; overflow: visible !important; padding-left: 10px; padding-right: 10px; }
+  :is(#dayTable, #dayBookTable) tbody tr:not(.grp) td:first-child, :is(#dayTable, #dayBookTable) thead th:first-child { position: sticky; left: 0; z-index: 2; background: var(--surface); box-shadow: 1px 0 0 var(--line); }
+  :is(#dayTable, #dayBookTable) thead th:first-child { z-index: 4; background: var(--bg); }
+  :is(#dayTable, #dayBookTable) tr.grp td { left: 0; }
+  :is(#dayTable, #dayBookTable) .grp-row { max-width: calc(100vw - 34px); }
 }
 /* D154: the stacking of Live's sticky parts: the header over everything, a family's row over the trades and their pinned column */
-#dayTable tr.grp td { z-index: 3; }
-#dayTable thead th { z-index: 5; }
-@media (max-width: 700px) { #dayTable thead th:first-child { z-index: 6; } }
-#dayTable tr.grp td { top: calc(var(--day-th, 40px) - 1px); }
+:is(#dayTable, #dayBookTable) tr.grp td { z-index: 3; }
+:is(#dayTable, #dayBookTable) thead th { z-index: 5; }
+@media (max-width: 700px) { :is(#dayTable, #dayBookTable) thead th:first-child { z-index: 6; } }
+:is(#dayTable, #dayBookTable) tr.grp td { top: calc(var(--day-th, 40px) - 1px); }
 /* D155: a family row is one click target, a thin tint apart from the trades, its rank before its name; the row covers the
    header's bottom line while stuck, so no pixel of a trade row shows through */
-#dayTable tr.grp { cursor: pointer; }
-#dayTable tr.grp td { background: #f9fafb; border-top: 0; border-bottom: 0; box-shadow: inset 0 1px 0 var(--line), inset 0 -1px 0 var(--line); top: calc(var(--day-th, 40px) - 1px); }
-#dayTable tr.grp:hover td { background: var(--hover); }
-#dayTable .day-rank { font: 600 var(--text-xs)/1 var(--mono); color: var(--ink2); padding: 3px 6px; border-radius: 4px; background: var(--surface); box-shadow: 0 0 0 1px var(--line); font-variant-numeric: tabular-nums; }
-#dayTable .grp-toggle { gap: 8px; }
+:is(#dayTable, #dayBookTable) tr.grp { cursor: pointer; }
+:is(#dayTable, #dayBookTable) tr.grp td { background: #f9fafb; border-top: 0; border-bottom: 0; box-shadow: inset 0 1px 0 var(--line), inset 0 -1px 0 var(--line); top: calc(var(--day-th, 40px) - 1px); }
+:is(#dayTable, #dayBookTable) tr.grp:hover td { background: var(--hover); }
+:is(#dayTable, #dayBookTable) .day-rank { font: 600 var(--text-xs)/1 var(--mono); color: var(--ink2); padding: 3px 6px; border-radius: 4px; background: var(--surface); box-shadow: 0 0 0 1px var(--line); font-variant-numeric: tabular-nums; }
+:is(#dayTable, #dayBookTable) .grp-toggle { gap: 8px; }
 /* D156: a sticky row sticks to the scroll box's inner edge, so the box keeps no top padding (6px of trades showed above the
    day row of the review list); the side menus of Settings and Research stick under the sticky top bar, not behind it */
 #labItems { padding-top: 0; }
@@ -2932,9 +2932,9 @@ a.brand:focus-visible { outline: 2px solid var(--accent); outline-offset: 4px; }
 
 /* D157: separator rows that stack under each other while scrolling (ui-kit.js stackRows sets --stack), a click on a stuck one
    scrolls back to it, a click in its place folds or opens its trades */
-#dayTable tr.grp td { top: calc(var(--day-th, 40px) - 1px + var(--stack, 0) * 44px); }
-#dayTable tr.grp .grp-toggle .ic { transition: transform .15s ease; }
-#dayTable tr.grp .grp-toggle[aria-expanded="false"] .ic { transform: rotate(-90deg); }
+:is(#dayTable, #dayBookTable) tr.grp td { top: calc(var(--day-th, 40px) - 1px + var(--stack, 0) * 44px); }
+:is(#dayTable, #dayBookTable) tr.grp .grp-toggle .ic { transition: transform .15s ease; }
+:is(#dayTable, #dayBookTable) tr.grp .grp-toggle[aria-expanded="false"] .ic { transform: rotate(-90deg); }
 .lab-day-row { padding: 0; height: 36px; box-sizing: border-box; top: calc(var(--stack, 0) * 36px); }
 .lab-items .lab-day-btn { all: unset; box-sizing: border-box; display: flex; align-items: center; gap: 10px; width: 100%; height: 100%; padding: 0 12px; cursor: pointer; font: inherit; color: inherit; }
 .lab-items .lab-day-btn:hover { background: var(--hover); }
@@ -2947,7 +2947,7 @@ a.brand:focus-visible { outline: 2px solid var(--accent); outline-offset: 4px; }
 .lab-items .lab-day-btn .pos { color: var(--pos); } .lab-day-btn .neg { color: var(--neg); }
 .lab-items .lab-day-btn .ic { flex: none; color: var(--ink2); transition: transform .15s ease; }
 .lab-items .lab-day-btn[aria-expanded="false"] .ic { transform: rotate(-90deg); }
-@media (prefers-reduced-motion: reduce) { .lab-day-btn .ic, #dayTable tr.grp .grp-toggle .ic { transition: none; } }
+@media (prefers-reduced-motion: reduce) { .lab-day-btn .ic, :is(#dayTable, #dayBookTable) tr.grp .grp-toggle .ic { transition: none; } }
 /* D157, the trader: "the add to review button looks awful, its place and its colour": a small neutral button at the right of the
    trade's name; once added a quiet "In review" that opens the review */
 .lab-top-found .lab-id { display: flex; align-items: center; gap: 12px; flex: 1 1 auto; width: 100%; }
@@ -2964,16 +2964,16 @@ a.brand:focus-visible { outline: 2px solid var(--accent); outline-offset: 4px; }
 .set-retire.off .k { color: var(--ink2); }
 .set-retire.off .k .ic { color: var(--ink2); }
 /* D157: Live's rows: a trade in play tinted softly by where it stands, a forming trade's plan in grey, a quiet hyphen for none */
-#dayTable tbody tr.up td { background: rgba(34, 171, 148, 0.04); } /* the trader: "softer colours, they are a bit annoying" */
-#dayTable tbody tr.down td { background: rgba(247, 82, 95, 0.04); }
-#dayTable tbody tr.up:hover td { background: rgba(34, 171, 148, 0.07); }
-#dayTable tbody tr.down:hover td { background: rgba(247, 82, 95, 0.07); }
-#dayTable .planned { color: var(--ink2); font-style: italic; }
-#dayTable .nil, .lab-nums .nil { color: var(--line-strong, #c3c7cf); }
+:is(#dayTable, #dayBookTable) tbody tr.up td { background: rgba(34, 171, 148, 0.04); } /* the trader: "softer colours, they are a bit annoying" */
+:is(#dayTable, #dayBookTable) tbody tr.down td { background: rgba(247, 82, 95, 0.04); }
+:is(#dayTable, #dayBookTable) tbody tr.up:hover td { background: rgba(34, 171, 148, 0.07); }
+:is(#dayTable, #dayBookTable) tbody tr.down:hover td { background: rgba(247, 82, 95, 0.07); }
+:is(#dayTable, #dayBookTable) .planned { color: var(--ink2); font-style: italic; }
+:is(#dayTable, #dayBookTable) .nil, .lab-nums .nil { color: var(--line-strong, #c3c7cf); }
 .lab-planned { opacity: .75; }
 /* D157: a forming setup whose window ended without its turn: quiet, it leaves Live two hours later */
-#dayTable tbody tr.gone td { color: var(--ink2); }
-#dayTable tbody tr.gone .day-mkt b, #dayTable tbody tr.gone .side { opacity: .7; }
+:is(#dayTable, #dayBookTable) tbody tr.gone td { color: var(--ink2); }
+:is(#dayTable, #dayBookTable) tbody tr.gone .day-mkt b, :is(#dayTable, #dayBookTable) tbody tr.gone .side { opacity: .7; }
 .day-st.day-expired { color: var(--ink2); }
 /* D157, the trader: "I don't like that the tooltips wrap, like the one of How it works": a tip takes its own width (a fixed
    box near the right edge used to shrink to the room left and wrap); a long one wraps only past 320px, at word breaks */
@@ -3104,10 +3104,10 @@ button.rail-btn:focus-visible { outline: 2px solid var(--accent); outline-offset
 .set-num .set-help { margin-top: 6px; }
 
 /* D158: Live while the system catches up after the computer was away: one line, the rows as grey bars */
-#dayTable .day-catch td { padding: 12px 16px; color: var(--ink2); font-size: var(--text-sm); background: var(--bg); }
-#dayTable .day-catch td { display: table-cell; }
-#dayTable .day-catch .ic { width: 16px; height: 16px; margin-right: 8px; vertical-align: -3px; animation: spin 1s linear infinite; }
-@media (prefers-reduced-motion: reduce) { #dayTable .day-catch .ic { animation: none; } }
+:is(#dayTable, #dayBookTable) .day-catch td { padding: 12px 16px; color: var(--ink2); font-size: var(--text-sm); background: var(--bg); }
+:is(#dayTable, #dayBookTable) .day-catch td { display: table-cell; }
+:is(#dayTable, #dayBookTable) .day-catch .ic { width: 16px; height: 16px; margin-right: 8px; vertical-align: -3px; animation: spin 1s linear infinite; }
+@media (prefers-reduced-motion: reduce) { :is(#dayTable, #dayBookTable) .day-catch .ic { animation: none; } }
 /* D158: a list row's setup rank, as Live's family rows show it */
 .lab-items .row2 { display: flex; align-items: baseline; gap: 6px; min-width: 0; }
 .lab-rank { flex: none; font: 600 11px/1 var(--mono); color: var(--ink2); padding: 3px 5px; border-radius: 4px; box-shadow: 0 0 0 1px var(--line); font-variant-numeric: tabular-nums; }
@@ -3131,16 +3131,16 @@ button.rail-btn:focus-visible { outline: 2px solid var(--accent); outline-offset
 #dayTab .kz.active h3, #dayTab .kz.active .t { color: var(--accent); }
 #dayTab .kz .c .info-i { margin-left: 4px; vertical-align: -2px; }
 /* the trader: "the forming at the bottom, the open trades on top": a quiet titled row opens each section of Live's table */
-#dayTable tr.sec td { padding: 14px 16px 6px; background: var(--surface); border-bottom: 1px solid var(--line); }
-#dayTable tr.sec .sec-name { display: inline-flex; align-items: center; gap: 6px; font-size: 11px; font-weight: 600; letter-spacing: .04em; text-transform: uppercase; color: var(--ink3); }
-#dayTable tr.sec .sec-name .ic { width: 13px; height: 13px; }
-#dayTable tr.sec .sec-n { margin-left: 8px; font: 600 11px/1 var(--mono); color: var(--ink3); }
-#dayTable tbody tr.sec:first-child td { padding-top: 10px; }
+:is(#dayTable, #dayBookTable) tr.sec td { padding: 14px 16px 6px; background: var(--surface); border-bottom: 1px solid var(--line); }
+:is(#dayTable, #dayBookTable) tr.sec .sec-name { display: inline-flex; align-items: center; gap: 6px; font-size: 11px; font-weight: 600; letter-spacing: .04em; text-transform: uppercase; color: var(--ink3); }
+:is(#dayTable, #dayBookTable) tr.sec .sec-name .ic { width: 13px; height: 13px; }
+:is(#dayTable, #dayBookTable) tr.sec .sec-n { margin-left: 8px; font: 600 11px/1 var(--mono); color: var(--ink3); }
+:is(#dayTable, #dayBookTable) tbody tr.sec:first-child td { padding-top: 10px; }
 /* the trader, 2026-10-19: "no double borders, everything one line, top, left, right, bottom, everywhere". One rule: a row draws
    only its bottom line; the line above it is the row before's (or the header's). Guarded by e2e/line-audit.js on every page. */
-#dayTable tbody tr.sec, #dayTable tbody tr.grp, #dayTable tbody tr.sec td, #dayTable tbody tr.grp td { border-top: 0; }
-#dayTable tbody tr.grp td { border-bottom: 0; box-shadow: inset 0 -1px 0 var(--line); }
-#dayTable tbody tr.sec td { border-bottom: 1px solid var(--line); }
+:is(#dayTable, #dayBookTable) tbody tr.sec, :is(#dayTable, #dayBookTable) tbody tr.grp, :is(#dayTable, #dayBookTable) tbody tr.sec td, :is(#dayTable, #dayBookTable) tbody tr.grp td { border-top: 0; }
+:is(#dayTable, #dayBookTable) tbody tr.grp td { border-bottom: 0; box-shadow: inset 0 -1px 0 var(--line); }
+:is(#dayTable, #dayBookTable) tbody tr.sec td { border-bottom: 1px solid var(--line); }
 .lab-items .lab-day-row { box-shadow: inset 0 -1px 0 var(--line); }
 .nx-table { border: 0; } /* the table's own merged cell borders draw its frame */
 /* the frame draws the outer lines: the first card has no left line of its own, no card a top line; the last trade of a list no
@@ -3150,12 +3150,12 @@ button.rail-btn:focus-visible { outline: 2px solid var(--accent); outline-offset
 .lab-items > li:last-child > button { border-bottom: 0; }
 .day-checking { color: var(--ink2); } .day-checking .ic, .day-behind .ic[href] { animation: spin 1s linear infinite; }
 /* the trader: "the In trade and Forming rows should not be clickable, they are just separations" */
-#dayTable tbody tr.sec { cursor: auto; }
+:is(#dayTable, #dayBookTable) tbody tr.sec { cursor: auto; }
 /* D166, the trader: "No trade open ... still hoverable, why?": the shared .trades rules hover every row; on Live only a trade's
    row (data-id) is a link, the empty line, the section rows and the skeletons are not */
-#dayTable tbody tr:not([data-id]) { cursor: auto; } /* plain text: the text cursor, never a link's hand */
-#dayTable tbody tr:not([data-id]):hover { background: transparent; }
-#dayTable tbody tr.sec:hover td { background: var(--surface); }
+:is(#dayTable, #dayBookTable) tbody tr:not([data-id]) { cursor: auto; } /* plain text: the text cursor, never a link's hand */
+:is(#dayTable, #dayBookTable) tbody tr:not([data-id]):hover { background: transparent; }
+:is(#dayTable, #dayBookTable) tbody tr.sec:hover td { background: var(--surface); }
 
 /* the trader, 2026-10-19: "the plus that adds the alert at the price scale should be black" (TradingView's dark button) */
 .cv-plus { background: #131722; color: #fff; border-color: #131722; cursor: pointer; }
@@ -3443,3 +3443,40 @@ button.rail-btn:focus-visible { outline: 2px solid var(--accent); outline-offset
 .rp-flow > .rp-card { display: block; break-inside: avoid; margin: 0 0 12px; }
 .rp-edge-t thead th { white-space: nowrap; }
 .im-vs.im-vs-one { grid-template-columns: minmax(0, 640px); } /* D176: once used, the one system that runs */
+:is(#dayTable, #dayBookTable) tr.sec .sec-note { margin-left: 12px; font-size: var(--text-sm); color: var(--ink2); } /* D177: the room left today beside Take these */
+/* D177, the layout the trader chose: the strip (two blocks in the killzone cards' type), then one scroll for Your trades, the
+   filters and the detections (the detections' header sticks at its top), Forming shut, one word a row */
+.day-acct { flex: none; display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); margin: 0; padding: 12px 0; border-bottom: 1px solid var(--line); background: var(--surface); } /* a row under the killzone cards, its own line below only */
+.day-acct .acct-b { min-width: 0; padding: 0 16px; }
+.day-acct .acct-b + .acct-b { border-left: 1px solid var(--line); }
+.day-acct h3 { margin: 0 0 6px; font-size: var(--text-xs); font-weight: 600; letter-spacing: 0.04em; text-transform: uppercase; color: var(--ink2); }
+.day-acct p { margin: 0; }
+.day-acct .acct-v { display: flex; align-items: baseline; gap: 8px; flex-wrap: wrap; }
+.day-acct .acct-v b { font-size: var(--text-base); font-weight: 600; font-variant-numeric: tabular-nums; }
+.day-acct .acct-v b.up { color: var(--pos); } .day-acct .acct-v b.down { color: var(--neg); }
+.day-acct .k, .day-acct .acct-d, .day-acct .acct-ends { color: var(--ink2); font-size: var(--text-sm); }
+.day-acct .acct-d { margin-top: 6px; }
+.day-acct .day-path-bar { position: relative; display: block; height: 6px; margin: 10px 0 6px; border-radius: 3px; background: var(--hover); }
+.day-acct .day-path-bar b { position: absolute; top: 0; bottom: 0; border-radius: 3px; }
+.day-acct .day-path-bar b.up { background: var(--pos); } .day-acct .day-path-bar b.down { background: var(--neg); }
+.day-acct .day-path-bar i { position: absolute; top: -3px; width: 2px; height: 12px; margin-left: -1px; background: var(--ink3); }
+.day-acct .day-path-bar i.m { width: 8px; height: 8px; top: -3px; margin-left: -6px; border-radius: 50%; background: var(--ink); border: 2px solid var(--surface); }
+.day-acct .acct-ends { display: flex; justify-content: space-between; font-size: var(--text-xs); }
+#dayTab .views { overflow: auto; }
+#dayTab .views > .tbl-wrap { flex: none; min-height: 0; overflow: visible; }
+#dayTab .day-book-wrap { margin-bottom: 8px; }
+@media (max-width: 640px) { .day-acct .acct-d { min-height: calc(2 * 1.45em); line-height: 1.45; } .day-acct { grid-template-columns: minmax(0, 1fr); } .day-acct .acct-b + .acct-b { border-left: 0; border-top: 1px solid var(--line); } }
+.day-do { font-weight: 600; }
+.day-do.wait { color: var(--accent); }
+.day-do.enter { color: var(--pos); }
+.day-do.in { color: var(--ink2); font-weight: 500; }
+.day-call.call-take { background: rgba(23, 107, 61, 0.1); color: var(--pos); }
+.day-call.call-wait { background: var(--accent-soft); color: var(--accent); }
+.day-call.call-skip { background: var(--hover); color: var(--ink2); }
+.day-all-h { margin: 0 12px 0 0; font-size: var(--text-xs); font-weight: 600; text-transform: uppercase; letter-spacing: 0.04em; color: var(--ink2); }
+:is(#dayTable, #dayBookTable) tr.sec .sec-toggle { all: unset; display: inline-flex; align-items: center; gap: 6px; cursor: pointer; }
+:is(#dayTable, #dayBookTable) tr.sec .sec-toggle > .ic { width: 13px; height: 13px; color: var(--ink3); transition: transform 0.15s; }
+:is(#dayTable, #dayBookTable) tr.sec .sec-toggle[aria-expanded="false"] > .ic { transform: rotate(-90deg); }
+:is(#dayTable, #dayBookTable) tr.sec .sec-toggle:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; border-radius: 4px; }
+@media (prefers-reduced-motion: reduce) { :is(#dayTable, #dayBookTable) tr.sec .sec-toggle > .ic { transition: none; } }
+#dayBookTable thead th, #dayBookTable tr.grp td, #dayBookTable tbody tr td:first-child { position: static; }

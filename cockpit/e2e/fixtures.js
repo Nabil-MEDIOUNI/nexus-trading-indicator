@@ -129,7 +129,8 @@ const test = base.extend({
   app: async ({ tvMock, serverEnv }, use) => { const s = await startServer({ NEXUS_TV_BRIDGE_MOCK: tvMock, ...serverEnv }); await use(s); await s.stop(); },
   baseURL: async ({ app }, use) => { await use(app.url); },
   // Every page gets the fake Kraken REST and WebSocket, so a test never reaches the real Kraken.
-  page: async ({ page }, use) => { await installKraken(page); page.socketCtl = await installSocket(page); await use(page); },
+  // D177: Live's Forming section is shut by default; the tests that work its rows open it (one test checks the default)
+  page: async ({ page }, use) => { await page.addInitScript(() => { try { if (!sessionStorage.getItem("nx-default-forming")) localStorage.setItem("nexus-day-forming", "open"); } catch (e) { /* storage blocked */ } }); await installKraken(page); page.socketCtl = await installSocket(page); await use(page); },
   socket: async ({ page }, use) => { await use(page.socketCtl); },
 });
 

@@ -190,3 +190,25 @@ yesterday. Added as candidates, and nothing else:
 
 The pick, written now: the result replaces the 251 when it holds more trades as traded, every year at 60 percent or more, both
 coin groups at 55 or more, every setup 10 points over random. Otherwise the 251 stay.
+
+## The picks (D177, written on 2026-10-22 at 10:30 Berlin, before any pick is tested)
+
+The trader, 2026-10-22: "when I open my laptop, there are trades the system should be confident with, should be really
+confident with ... Take that trade. And it should be highlighted while it was even forming". The system keeps detecting,
+forward testing and recording everything (nothing of it changes). A pick is a trade of the system that the trader is told to
+take. The picks are judged as the trader trades them, written now:
+
+- The universe: the system's trades as traded (05_improve/system_trades.py, one per take, one per coin at a time).
+- The trader's limits, applied in time order: the prop day from 00:30 UTC ends at its first loss (the 1R day stop, a loss
+  counts from its exit minute), at most 3 trades open on one side, at most 5 a day, one per coin at a time. A trade the limits
+  skip takes no place.
+- Five variants, no others: V0 every trade (the comparison); V1 the Daily, 4H and 1H swing all with the trade at its
+  confirmation (the base's sw_1d, sw_4h, sw_1h, the trader's direction rule); V2 the setup's own four years at 150 trades or
+  more with the lower bound of its win rate (Wilson, 90 percent, one sided) at 57 or more; V3 V1 and V2; V4 V1 and no other
+  setup's trade on the same take on the other side.
+- The choice on the first three years (21 Oct 2022 to 21 Oct 2025): of V1 to V4 with 3 picks a week or more on average, the one
+  with the best evaluation pass rate (+10 before -6, 1R a trade, started on every day), then the higher win rate.
+- The confirmation on the last year (21 Oct 2025 to 21 Oct 2026), never used in the choice: the chosen variant's win rate at
+  least 3 points over V0's in that year, and its pass rate not under V0's. If it fails, there is no pick lane, and the trader is
+  told so with the numbers.
+- Counted comparisons: 4 variants, one choice. The result is said with every variant's numbers, the losing ones included.

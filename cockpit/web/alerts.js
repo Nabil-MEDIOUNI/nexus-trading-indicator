@@ -204,24 +204,26 @@ const NexusAlerts = (function () {
       if (!famRank) { try { famRank = new Map(((await api("GET", "/api/edge/families")).families || []).map((x) => [x.family, x.rank])); } catch (e) { famRank = new Map(); } }
       const best = new Map();
       for (const f of list) { if (!(f.live && f.live.state === "forming") || !watched(f)) continue; const k = `${f.coin}|${f.touchAt || f.orderAt}`, r = famRank.get(String(f.setup || "").replace(/ \(forming\)$/, "").split(", ")[0]) || 1e9, g = best.get(k); if (!g || r < g.r) best.set(k, { id: f.id, r }); }
-      // D154: every step of a detected trade, once: forming, waiting for entry, in trade, then won or lost; each links to its trade
+      // D177, the trader: "the alert system is also overwhelming. Like, to have 30 notifications in a minute, there has to be
+      // some kind of filtering": only the trades of Take these speak, each once a stage: when it becomes one to take (forming,
+      // it fits today's budget) and when it enters. Every other detection is on Live and in the forward test, silent.
       for (const f of list) {
-        const st = f.live && f.live.state, R = f.result && Number.isFinite(f.result.R) ? f.result.R : null; if (!st) continue;
-        const step = R != null ? (R > 0 ? "won" : "lost") : st;
+        const st = f.live && f.live.state, b = f.book && f.book.book; if (!st) continue;
+        const who = `${f.coin} ${f.side === 1 ? "long" : "short"}`, fam = String(f.setup || "").replace(/ \((forming|near)\)$/, "").split(", ")[0];
+        // one that was announced and ended without entering says so, quietly, with its reason
+        if (st === "expired" && seenLive.has(`${f.id}|next`) && !seenLive.has(`${f.id}|ended`)) {
+          seenLive.add(`${f.id}|ended`);
+          if (!liveFirst) pushInbox("expired", `${who} no trade`, "/live/trade/" + encodeURIComponent(f.id), (f.live && f.live.why) || "The window ended before the turn closed");
+          continue;
+        }
+        const step = b === "next" && st === "forming" ? "next" : b === true && (st === "active" || st === "entry") && !(f.result && Number.isFinite(f.result.R)) ? "enter" : null;
+        if (!step) continue;
         const key = `${f.id}|${step}`; if (seenLive.has(key)) continue;
         seenLive.add(key);
-        // D156, the trader: "I only want the forming trades to alert": a new trade forming is news, its entry, fill, win or loss
-        // close quietly (Live and Forward show them)
-        // D166, the trader: "they just appear and then disappear": a setup that alerted as forming and ended without a trade says
-        // so in the centre, quietly (no toast, no sound), with the reason, so nothing that alerted vanishes unsaid
-        if (step === "expired" && !liveFirst && seenLive.has(`${f.id}|forming`)) { pushInbox("expired", `${f.coin} ${f.side === 1 ? "long" : "short"} no trade`, "/live/trade/" + encodeURIComponent(f.id), (f.live && f.live.why) || "The window ended before the turn closed"); continue; }
-        if (liveFirst || !watched(f) || step !== "forming") continue; // what was already there when the page opened is not news either
-        const k = `${f.coin}|${f.touchAt || f.orderAt}`; if (best.has(k) && best.get(k).id !== f.id) continue; // D160: one alert a take
-        const who = `${f.coin} ${f.side === 1 ? "long" : "short"}`, fam = f.setup.replace(/ \(forming\)$/, "").split(", ")[0];
-        const r = R == null ? "" : (R > 0 ? " +" : " ") + R.toFixed(2) + "R";
-        const title = { forming: `${who} forming`, entry: `${who} waiting for entry`, active: `${who} in trade`, won: `${who} won${r}`, lost: `${who} lost${r}` }[step];
-        const href = (step === "won" || step === "lost" ? "/forward/trade/" : "/live/trade/") + encodeURIComponent(f.id);
-        pushInbox(step, title, href, fam);
+        if (liveFirst || !watched(f)) continue; // what was already there when the page opened is not news
+        const title = step === "next" ? `${who}: take it if it enters` : st === "entry" ? `${who}: your limit order stands` : `${who}: entered, in your book`;
+        const href = "/live/trade/" + encodeURIComponent(f.id);
+        pushInbox(step === "next" ? "forming" : "active", title, href, fam);
         fresh.push({ title, fam, href });
       }
       if (fresh.length) announce(fresh);
@@ -237,7 +239,7 @@ const NexusAlerts = (function () {
   let sounded = 0; // the sounds played, for the tests
   let lastSound = -Infinity;
   function announce(fresh) {
-    const one = fresh.length === 1, head = one ? fresh[0].title : `${fresh.length} setups forming`;
+    const one = fresh.length === 1, head = one ? fresh[0].title : `${fresh.length} trades to take`; // D177: only Take these speak
     const body = one ? fresh[0].fam : fresh.slice(0, 4).map((x) => x.title.replace(/ forming$/, "")).join(", ") + (fresh.length > 4 ? ` and ${fresh.length - 4} more` : "");
     if (typeof toast === "function") toast(`${head}: ${body}`, false);
     if (window.Notification && Notification.permission === "granted") {

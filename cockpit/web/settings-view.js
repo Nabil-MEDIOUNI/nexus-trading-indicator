@@ -46,9 +46,9 @@
           <div class="set-grid">
             ${num("stSize", "Size", "USD", acc.size, 100, 10000000, 100, "The account's nominal capital")}
             ${num("stRisk", "Risk a trade", "%", s.riskPct, 0.1, 5, 0.1, "1R, the loss when a stop is hit")}
-            ${num("stDay", "Day stop", "R", acc.dayStopR, 0.1, 10, 0.1, "No new trade once lost in a day")}
-            ${num("stSide", "Same side at once", "trades", acc.sameSideMax == null ? 3 : acc.sameSideMax, 1, 15, 1, "The risk gate blocks one more on that side")}
-            ${num("stPerDay", "Trades a day", "trades", acc.perDayMax == null ? 5 : acc.perDayMax, 1, 50, 1, "The risk gate blocks the next one that day")}
+            ${num("stBudget", "Day budget", "%", acc.dayBudgetPct == null ? 2 : acc.dayBudgetPct, 0.1, 3, 0.1, "The most a day may lose, open trades counted at their stops")}
+            ${num("stBrake", "Brake from", "% down", acc.brakePct == null ? 3 : acc.brakePct, 0.5, 50, 0.5, "From here down a trade risks half")}
+            <div class="field set-num"><label for="stStart">Evaluation started</label><div class="set-unit"><input id="stStart" type="date" value="${esc(acc.startAt ? new Date(acc.startAt).toISOString().slice(0, 10) : "")}" aria-describedby="stStartH"></div><p class="set-help" id="stStartH">Your account on Live counts from this day</p></div>
             ${num("stPass", "Target", "%", acc.passPct, 1, 100, 0.5, "The gain that passes the evaluation")}
             ${num("stFloor", "Floor", "%", acc.floorPct, 1, 100, 0.5, "The loss that ends it")}
           </div>
@@ -140,12 +140,12 @@
   async function wireTrading() {
     if (!settings) {
       const s = await fetch("/api/settings", { cache: "no-store" }).then((r) => r.json()).then((j) => j.settings).catch(() => null);
-      settings = s || { sounds: true, coins: [], setups: [], riskPct: 1, account: { size: 5000, passPct: 10, floorPct: 6, dayStopR: 1, sameSideMax: 3, perDayMax: 5 } };
+      settings = s || { sounds: true, coins: [], setups: [], riskPct: 0.5, account: { size: 5000, passPct: 10, floorPct: 6, dayBudgetPct: 2, brakePct: 3 } };
       if (partNow() === "trading") render(); return;
     }
     const form = $("setTrading"); if (!form) return;
     const usd = (x) => Math.round(x).toLocaleString("en-US");
-    const sum = () => { const z = +$("stSize").value, r = +$("stRisk").value, p = +$("stPass").value, f = +$("stFloor").value, d = +$("stDay").value; $("stSum").textContent = z > 0 ? `1R is ${usd((z * r) / 100)} USD. The day stops at ${usd((z * r * d) / 100)} USD lost, the evaluation passes at ${usd(z * (1 + p / 100))} USD and ends at ${usd(z * (1 - f / 100))} USD.` : ""; };
+    const sum = () => { const z = +$("stSize").value, r = +$("stRisk").value, p = +$("stPass").value, f = +$("stFloor").value, d = +$("stBudget").value; $("stSum").textContent = z > 0 ? `1R is ${usd((z * r) / 100)} USD. A day may lose at most ${usd((z * d) / 100)} USD, the evaluation passes at ${usd(z * (1 + p / 100))} USD and ends at ${usd(z * (1 - f / 100))} USD.` : ""; };
     const count = () => { const n = form.querySelectorAll('input[name="coin"]:checked').length; $("stCoinsN").textContent = `${n} of ${COINS().length}.`; };
     sum(); count();
     let seq = 0;
@@ -153,7 +153,7 @@
       const my = ++seq;
       const body = {
         sounds: $("stSounds").checked, riskPct: +$("stRisk").value,
-        account: { size: +$("stSize").value, passPct: +$("stPass").value, floorPct: +$("stFloor").value, dayStopR: +$("stDay").value, sameSideMax: +$("stSide").value, perDayMax: +$("stPerDay").value },
+        account: { size: +$("stSize").value, passPct: +$("stPass").value, floorPct: +$("stFloor").value, dayBudgetPct: +$("stBudget").value, brakePct: +$("stBrake").value, ...($("stStart").value ? { startAt: $("stStart").value } : {}) }, // D177: the book's budget, brake and start
         coins: [...form.querySelectorAll('input[name="coin"]:checked')].map((i) => i.value),
         setups: [], // every validated setup (D153: the list left the page)
       };

@@ -568,18 +568,40 @@ test.describe("the desk", () => {
     expect(m.gap).toBeGreaterThanOrEqual(8);
   });
 
-  test("Live says which open trades the system counts: a trade on a coin that already has one is marked Not counted, and a Blocked one says it was checked when it entered", async ({ page }) => {
-    // D176, the trader: "that blocked badge is a bit confusing because there have been more trades been opened and they didn't
-    // have the blocked ... I don't understand what is blocked exactly now"
-    await home(page);
+  test("Live: the account strip, Your trades in the table's look with what to do, the detector's table under it with one word a row and Forming shut by default", async ({ page }) => {
+    // D177, the trader: "I want it to be a table looking. And I also like the indicator where it shows how much profit I made
+    // today ... the forming trades should be collapsed, like closed by default ... I need to know what to enter, what to wait
+    // for, when to not enter"
+    await page.addInitScript(() => { sessionStorage.setItem("nx-default-forming", "1"); localStorage.removeItem("nexus-day-forming"); });
+    await home(page); await seed(page);
+    const set = (b) => page.evaluate((x) => fetch("/api/settings", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(x) }).then((r) => r.status), b);
+    expect(await set({ riskPct: 0.5, account: { dayBudgetPct: 2, startAt: new Date(OPEN_AT - 86400000).toISOString().slice(0, 10) } })).toBe(200);
     const first = live({ id: `live|ALGO|autopsy|L1|${OPEN_AT}|-1`, setup: `${FAM}, 5m entry, stop past the sweep, 1.5R`, kz: "London", orderAt: OPEN_AT, touchAt: OPEN_AT - 600000, entry: 0.0968, stop: 0.0978, target: 0.0953, live: { state: "active", since: OPEN_AT } });
     const busy = live({ id: `live|ALGO|autopsy|L2|${OPEN_AT + 900000}|-1`, setup: `${FAM}, 15m entry, stop past the sweep, 1.5R`, kz: "London", orderAt: OPEN_AT + 900000, touchAt: OPEN_AT + 300000, entry: 0.0965, stop: 0.0978, target: 0.0945, live: { state: "active", since: OPEN_AT + 900000 } });
-    expect(await page.evaluate((b) => fetch("/api/lab/findings/import", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(b) }).then((r) => r.status), { findings: [first, busy], source: "live" })).toBe(200);
+    expect(await page.evaluate((b) => fetch("/api/lab/findings/import", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(b) }).then((r) => r.status), { findings: [...Object.values(SEED), first, busy], source: "live" })).toBe(200);
     await home(page);
-    const row = page.locator(`#dayTable tr[data-id="${busy.id}"]`);
-    await expect(row.locator(".day-uncounted")).toHaveText("Not counted");
-    await expect(row.locator(".day-uncounted")).toHaveAttribute("data-tip", /ALGO already had a trade open .* one trade per coin at a time/);
-    await expect(page.locator(`#dayTable tr[data-id="${first.id}"] .day-uncounted`)).toHaveCount(0);
+    // the strip: the account and today
+    await expect(page.locator("#dayAcct")).toContainText("Your account");
+    await expect(page.locator("#dayAcct")).toContainText("of 2% at risk");
+    // Your trades: the book's trade with what to do, in the table's own columns
+    await expect(page.locator("#dayBookTable tbody tr[data-id]")).toHaveCount(1);
+    await expect(page.locator(`#dayBookTable tr[data-id="${first.id}"] .day-do`)).toHaveText("In your trade");
+    await expect(page.locator("#dayBookTable thead th").last()).toHaveText("Do this");
+    // the detector's table: one word a row, the second ALGO trade a Skip with its why, Forming shut
+    await expect(page.locator(`#dayTable tr[data-id="${first.id}"] .day-call`)).toHaveText("Take");
+    await expect(page.locator(`#dayTable tr[data-id="${busy.id}"] .day-call`)).toHaveText("Skip");
+    await expect(page.locator(`#dayTable tr[data-id="${busy.id}"] .day-call`)).toHaveAttribute("data-tip", /ALGO already has a trade/);
+    // the word sits in its own cell (a class named skip once borrowed the skip link's place, off the screen)
+    expect(await page.locator(`#dayTable tr[data-id="${busy.id}"] .day-call`).evaluate((e) => { const r = e.getBoundingClientRect(), c = e.closest("td").getBoundingClientRect(); return r.left >= c.left && r.right <= c.right + 1 && r.top >= c.top && r.bottom <= c.bottom; })).toBe(true);
+    const tog = page.locator('#dayTable [data-sec-toggle="forming"]');
+    await expect(tog).toHaveAttribute("aria-expanded", "false");
+    await expect(page.locator(`#dayTable tr[data-id="${SEED.forming.id}"]`)).toHaveCount(0);
+    await tog.click();
+    await expect(page.locator('#dayTable [data-sec-toggle="forming"]')).toHaveAttribute("aria-expanded", "true");
+    await expect(page.locator(`#dayTable tr[data-id="${SEED.forming.id}"]`)).toHaveCount(1);
+    // a row of Your trades opens its trade
+    await page.locator(`#dayBookTable tr[data-id="${first.id}"]`).click();
+    await expect.poll(() => path(page)).toBe("/live/trade/" + first.id);
   });
 
   test("Forward counts one trade per take: a second setup's reading of the same take stays on its own page and says why", async ({ page }) => {
@@ -592,7 +614,7 @@ test.describe("the desk", () => {
     await expect(page.locator(`#labItems [data-found-id="${a.id}"]`)).toHaveCount(1); // the first in the pick order
     await expect(page.locator(`#labItems [data-found-id="${b.id}"]`)).toHaveCount(0);
     await page.goto(`/forward/trade/${encodeURIComponent(b.id)}?asof=${ASOF}`);
-    await expect(page.locator("#labDetail .lab-note").filter({ hasText: "Not counted in the forward test" })).toContainText("another setup read the same take");
+    await expect(page.locator("#labDetail .lab-note").filter({ hasText: "Not counted in the forward test" })).toContainText("another setup read the same take"); // D177: the one note says Take these and the forward test
   });
 
   test("Forward shows only the setups that run: the trades of setups that left stay out, no button offers them", async ({ page }) => {

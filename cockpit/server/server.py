@@ -53,6 +53,7 @@ import lab_claude
 import lab_eyes
 import lab_result
 import edge_stats
+import trader_book
 import lab_store
 import live_detect
 import notify
@@ -286,8 +287,13 @@ SETTINGS_DEFAULTS = {
         "dayStopR": 1,
         "sameSideMax": 3,
         "perDayMax": 5,
+        # D177, the trader's book: the most a day may lose with the open trades at their stops, the brake (a trade risks
+        # half from this far down), the evaluation's first day (its first minute, set by the trader or the book's first day)
+        "dayBudgetPct": 2,
+        "brakePct": 3,
+        "startAt": None,
     },
-    "riskPct": 1,
+    "riskPct": 0.5,
     "coins": [],  # empty: every coin
     "setups": [],  # empty: every validated setup
     "retired": [],  # D157: the setup families the trader retired: no new trade, no alert, their record kept
@@ -370,6 +376,11 @@ def set_settings(body):
                 "dayStopR": (0.1, 10),
                 "sameSideMax": (1, 15),
                 "perDayMax": (1, 50),
+                "dayBudgetPct": (
+                    0.1,
+                    3,
+                ),  # D177: never more than the prop's own day loss
+                "brakePct": (0.5, 50),
             }
             for k, (lo, hi) in lim.items():
                 if k in a:
@@ -378,6 +389,20 @@ def set_settings(body):
                             400, "bad_request", f"Account {k}: {lo} to {hi}."
                         )
                     cur["account"][k] = float(a[k])
+            if (
+                "startAt" in a
+            ):  # D177: the evaluation's first day, YYYY-MM-DD (its prop day from 00:30 UTC) or a minute
+                v = a["startAt"]
+                if isinstance(v, str) and re.fullmatch(r"\d{4}-\d{2}-\d{2}", v):
+                    v = int(
+                        dt.datetime.fromisoformat(v + "T00:30:00+00:00").timestamp()
+                        * 1000
+                    )
+                if not _is_number(v) or not 1.5e12 <= float(v) <= 4e12:
+                    raise HttpError(
+                        400, "bad_request", "Account startAt: a day written YYYY-MM-DD."
+                    )
+                cur["account"]["startAt"] = int(v)
         if "coins" in body:
             coins = body["coins"] if isinstance(body["coins"], list) else None
             if coins is None or any(c not in candle_store.PAIRS for c in coins):
@@ -910,6 +935,58 @@ def archived(f):
         and bool(f.get("entry"))
         and (f.get("orderAt") or 0) < _since_cached().get(k, 0)
     )
+
+
+def book_config():
+    """D177: the book's settings from the trader's: risk a trade, the day's budget, the brake, the target and the floor."""
+    st = load_settings()
+    a = st.get("account") or {}
+    risk = float(st.get("riskPct") or trader_book.DEFAULTS["riskPct"])
+    return {
+        "riskPct": risk,
+        "dayBudgetPct": float(
+            a.get("dayBudgetPct") or trader_book.DEFAULTS["dayBudgetPct"]
+        ),
+        "brakeAtPct": -float(a.get("brakePct") or 3),
+        "brakeRiskPct": risk / 2,
+        "floorPct": -float(a.get("floorPct") or 6),
+        "targetPct": float(a.get("passPct") or 10),
+    }
+
+
+def book_start(now_ms):
+    """The evaluation's first minute: the trader's day, else the book's first day (written then, so the path never resets)."""
+    a = load_settings().get("account") or {}
+    if isinstance(a.get("startAt"), (int, float)):
+        return int(a["startAt"])
+    day = (
+        now_ms - trader_book.PROP_DAY
+    ) // trader_book.DAY * trader_book.DAY + trader_book.PROP_DAY
+    try:
+        set_settings({"account": {"startAt": int(day)}})
+    except HttpError:
+        pass
+    return int(day)
+
+
+def book_items():
+    """D177: the live trades as the page reads them: the folded readings marked, each with the book's verdict."""
+    items = [f for f in visible_findings() if f.get("source") == "live"]
+    folds = forward_folds(items)
+    items = [
+        dict(f, folded=folds[f["id"]]) if f.get("id") in folds else f for f in items
+    ]
+    now_ms = int(time.time() * 1000)
+    bk = trader_book.book(
+        items, book_config(), now=now_ms, start=book_start(now_ms), rank=_pick_order()
+    )
+    return [
+        dict(f, book=bk["marks"][f["id"]]) if f.get("id") in bk["marks"] else f
+        for f in items
+    ]
+
+
+NOTIFIER = None  # D177: set where the detector starts (notify.Notifier on LAB_DIR)
 
 
 def visible_findings():
@@ -2020,7 +2097,8 @@ def background_work(retry=60.0, started=None):
         market_map.Refresher(COCKPIT_DIR, log=log.warning).start()
     # Runs the validated setups on the live candles every five minutes and keeps the Found list's live rows (D143, 10.9).
     if candles().local is not None and os.environ.get("NEXUS_LIVE_DETECT", "1") != "0":
-        global DETECTOR
+        global DETECTOR, NOTIFIER
+        NOTIFIER = notify.Notifier(LAB_DIR)
         DETECTOR = live_detect.Detector(
             COCKPIT_DIR,
             LAB_DIR,
@@ -2029,9 +2107,9 @@ def background_work(retry=60.0, started=None):
             fresh=history_fresh,
             progress=history_progress,
             keep=live_keep,
-            after=notify.Notifier(
-                LAB_DIR
-            ).after_run,  # D173: the news with no page open
+            after=lambda rows: NOTIFIER.after_book(
+                book_items()
+            ),  # D177: only Take these, with no page open
         )
         DETECTOR.start()
     # D164: the backtest refreshed once a day at 04:40 Berlin (tools/refresh-backtest.py), when the history exists
@@ -3683,6 +3761,26 @@ class AppHandler(BaseHTTPRequestHandler):
                     dict(f, gate=gates[f["id"]]) if f.get("id") in gates else f
                     for f in items
                 ]
+            # D177: the trader's book, every live trade's verdict and the account's state (Live's Your trades and its path)
+            now_ms = int(time.time() * 1000)
+            bk = trader_book.book(
+                [
+                    f
+                    for f in items
+                    if f.get("source") == "live" and not f.get("archived")
+                ],
+                book_config(),
+                now=now_ms,
+                start=book_start(now_ms),
+                rank=_pick_order(),  # D176's order: the family's four year record, then the setup's trades
+            )
+            if bk["marks"]:
+                items = [
+                    dict(f, book=bk["marks"][f["id"]])
+                    if f.get("id") in bk["marks"]
+                    else f
+                    for f in items
+                ]
             if (urllib.parse.parse_qs(parsed.query).get("brief") or [""])[0] == "1":
                 # D153: the tables need the position and the result, not the facts (a tenth of the bytes)
                 keep = (
@@ -3709,10 +3807,13 @@ class AppHandler(BaseHTTPRequestHandler):
                     "archived",  # D164
                     "gate",  # D173
                     "folded",  # D176: the system counts another trade for it (same take, busy coin)
+                    "book",  # D177: in the trader's book, next, or not and why
                     "shownLate",  # D173
                 )
                 items = [{k: f.get(k) for k in keep} for f in items]
-            self._json(200, {"findings": items, "status": live_status()})
+            self._json(
+                200, {"findings": items, "status": live_status(), "book": bk["state"]}
+            )
         elif parsed.path == "/api/tradingview/drawings":
             self._json(200, {"drawings": load_tv_drawings()})
         elif parsed.path == "/api/reports/trades":
