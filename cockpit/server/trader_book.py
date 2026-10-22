@@ -17,7 +17,9 @@ DEFAULTS = {
     "brakeRiskPct": 0.25,
     "floorPct": -6.0,  # the prop's static floor
     "targetPct": 10.0,  # the evaluation's target
+    "maxOpen": 1,  # D177, the trader: one trade at a time, the next after it closes
 }
+AFTER_SHOWN = 3  # the trades shown as what comes next
 PROP_DAY = 30 * 60000  # the prop day starts at 00:30 UTC
 DAY = 86400000
 EPS = 1e-9
@@ -89,10 +91,19 @@ class _Book:
             "risk": self.cfg["brakeRiskPct"] if brake else self.cfg["riskPct"],
         }
 
-    def fits(self, f, t):
+    def fits(self, f, t, after=False):
+        """Whether f fits at t; `after`: as if the open trades had closed (what comes next once they end)."""
         s = self.state(t)
-        if f.get("coin") in s["coins"]:
+        if not after and f.get("coin") in s["coins"]:
             return s, {"code": "coin", "since": s["coins"][f.get("coin")]}
+        if not after and len(self.open) >= int(self.cfg["maxOpen"]):
+            return s, {
+                "code": "open",
+                "max": int(self.cfg["maxOpen"]),
+                "since": min(x["orderAt"] for x, _ in self.open),
+            }
+        if after:
+            s = dict(s, open=0.0)
         if s["lost"] + s["open"] + s["risk"] > self.cfg["dayBudgetPct"] + EPS:
             return s, {
                 "code": "budget",
@@ -142,7 +153,11 @@ def book(items, account=None, now=None, start=None, rank=None):
     # D177, the trader: "the system highlights the trades that I should really take now": of the forming trades that would
     # fit now, the best one per coin (the pick order: `rank`, smaller first), then the best across coins, as many as the day's
     # room holds; the others wait, each with why
-    fitting, rank = [], rank or (lambda f: (str(f.get("setup")), str(f.get("id"))))
+    fitting, waiting, rank = (
+        [],
+        [],
+        rank or (lambda f: (str(f.get("setup")), str(f.get("id")))),
+    )
     for f in items:
         p = f.get("plan") or {}
         live = f.get("live") or {}
@@ -154,16 +169,41 @@ def book(items, account=None, now=None, start=None, rank=None):
         ):
             continue
         s, why = b.fits(f, now)
+        if why and why["code"] in ("open", "coin"):
+            s2, why2 = b.fits(f, now, after=True)
+            if not why2:
+                waiting.append(f)
+                continue
         if why:
             marks[f["id"]] = {"book": False, "why": why}
         else:
             fitting.append(f)
     s = b.state(now)
     room = (
-        int((max(0.0, cfg["dayBudgetPct"] - s["lost"] - s["open"]) + EPS) // s["risk"])
+        min(
+            int(
+                (max(0.0, cfg["dayBudgetPct"] - s["lost"] - s["open"]) + EPS)
+                // s["risk"]
+            ),
+            max(0, int(cfg["maxOpen"]) - len(b.open)),
+        )
         if s["risk"] > 0
         else 0
     )
+    # what comes next: the best few that fit once the open trades close, one per coin
+    later = {}
+    for f in sorted(waiting, key=rank):
+        later.setdefault(f.get("coin"), f)
+    shown = {f["id"] for f in sorted(later.values(), key=rank)[:AFTER_SHOWN]}
+    for f in waiting:
+        marks[f["id"]] = (
+            {"book": "after", "risk": s["risk"]}
+            if f["id"] in shown
+            else {
+                "book": False,
+                "why": {"code": "open", "max": int(cfg["maxOpen"]), "later": True},
+            }
+        )
     best = {}
     for f in sorted(fitting, key=rank):
         best.setdefault(f.get("coin"), f)
@@ -194,9 +234,18 @@ def book(items, account=None, now=None, start=None, rank=None):
             "openRiskPct": round(s["open"], 4),
             "budgetPct": cfg["dayBudgetPct"],
             "leftPct": round(left, 4),
-            "canTake": int((left + EPS) // s["risk"]) if s["risk"] > 0 else 0,
+            "canTake": min(
+                int((left + EPS) // s["risk"]),
+                max(0, int(cfg["maxOpen"]) - len(b.open)),
+            )
+            if s["risk"] > 0
+            else 0,
+            "stopped": s["lost"] + s["risk"]
+            > cfg["dayBudgetPct"] + EPS,  # the day's budget is used by losses
         },
+        "maxOpen": int(cfg["maxOpen"]),
         "open": len(b.open),
+        "openIds": [f["id"] for f, _ in b.open],
         "taken": b.count,
     }
     return {"marks": marks, "state": state}

@@ -55,12 +55,12 @@ test.describe("the desk", () => {
     await page.locator('#dayFilter [data-step=""]').click();
     await expect(rows).toHaveCount(2);
     await expect(page.locator(`#dayTable tr[data-id="${SEED.open.id}"] .day-st`)).toHaveText("In trade");
-    await expect(page.locator(`#dayTable tr[data-id="${SEED.forming.id}"] .day-st`)).toHaveText("Forming");
+    await expect(page.locator(`#dayTable tr[data-id="${SEED.forming.id}"] .day-st`)).toHaveText("Setting up");
     // D166, the trader: "why 4 and not 3?": near the level, level taken, in trade (the turn's close is the entry)
     await expect(page.locator(`#dayTable tr[data-id="${SEED.forming.id}"] .day-steps i`)).toHaveCount(3);
     await expect(page.locator(`#dayTable tr[data-id="${SEED.forming.id}"] .day-steps-k`)).toHaveText("2 of 3");
     await expect(page.locator(`#dayTable tr[data-id="${SEED.open.id}"]`)).toContainText("Short");
-    await expect(page.locator('#dayFilter [data-step="forming"]')).toHaveText("Forming 1");
+    await expect(page.locator('#dayFilter [data-step="forming"]')).toHaveText("Setting up 1");
     await expect(page.locator('#dayFilter [data-step="intrade"]')).toHaveText("In trade 1");
     await expect(page.locator('#dayFilter [data-step=""]')).toHaveText("All 2");
     // a family folds and opens from its row
@@ -75,7 +75,7 @@ test.describe("the desk", () => {
     await expect(current(page)).toHaveText("Live");
     await expect.poll(() => page.evaluate(() => ChartView.view.coin)).toBe("ALGO");
     await expect(page.locator("#labItems button[data-found-id]")).toHaveCount(2); // the live list: the open trades beside the chart
-    await expect(page.locator("#labItems .lab-stage-row .d")).toHaveText(["In trade", "Forming"]); // D173: in two sections, In trade first
+    await expect(page.locator("#labItems .lab-stage-row .d")).toHaveText(["In trade", "Setting up"]); // D173: in two sections, In trade first
     await expect(page.locator(".lab-sidelinks")).toBeHidden(); // no System fixes on Live
     // the keyboard opens a row too
     await page.goBack();
@@ -412,7 +412,7 @@ test.describe("the desk", () => {
     await page.goto(`/?asof=${ASOF}`);
     const box = () => page.evaluate(() => Object.fromEntries(["#dayKz .kz", "#dayKz .kz .bar", "#dayFilter", "#dayCoin", "#dayTable thead", "#dayFoot"].map((q) => { const b = document.querySelector(q).getBoundingClientRect(); return [q, [Math.round(b.top), Math.round(b.height)]]; })));
     await expect(page.locator("#dayTable .skel-row")).toHaveCount(6); // the skeleton at once, before any answer
-    await expect(page.locator("#dayFilter button")).toHaveText(["All", "Forming", "In trade"]);
+    await expect(page.locator("#dayFilter button")).toHaveText(["All", "Setting up", "In trade"]);
     await expect(page.locator("#dayCoin")).toHaveValue("");
     await expect(page.locator("#dayFoot .day-foot-i .skel-bar")).toHaveCount(6);
     const before = await box();
@@ -568,7 +568,7 @@ test.describe("the desk", () => {
     expect(m.gap).toBeGreaterThanOrEqual(8);
   });
 
-  test("Live: the account strip, Your trades in the table's look with what to do, the detector's table under it with one word a row and Forming shut by default", async ({ page }) => {
+  test("Live: the account in tiles, your trade and what comes next as rows, the detector's table under it without your trade, one word a row, every section folds and Setting up shut by default", async ({ page }) => {
     // D177, the trader: "I want it to be a table looking. And I also like the indicator where it shows how much profit I made
     // today ... the forming trades should be collapsed, like closed by default ... I need to know what to enter, what to wait
     // for, when to not enter"
@@ -580,15 +580,21 @@ test.describe("the desk", () => {
     const busy = live({ id: `live|ALGO|autopsy|L2|${OPEN_AT + 900000}|-1`, setup: `${FAM}, 15m entry, stop past the sweep, 1.5R`, kz: "London", orderAt: OPEN_AT + 900000, touchAt: OPEN_AT + 300000, entry: 0.0965, stop: 0.0978, target: 0.0945, live: { state: "active", since: OPEN_AT + 900000 } });
     expect(await page.evaluate((b) => fetch("/api/lab/findings/import", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(b) }).then((r) => r.status), { findings: [...Object.values(SEED), first, busy], source: "live" })).toBe(200);
     await home(page);
-    // the strip: the account and today
-    await expect(page.locator("#dayAcct")).toContainText("Your account");
-    await expect(page.locator("#dayAcct")).toContainText("of 2% at risk");
-    // Your trades: the book's trade with what to do, in the table's own columns
-    await expect(page.locator("#dayBookTable tbody tr[data-id]")).toHaveCount(1);
-    await expect(page.locator(`#dayBookTable tr[data-id="${first.id}"] .day-do`)).toHaveText("In your trade");
-    await expect(page.locator("#dayBookTable thead th").last()).toHaveText("Do this");
-    // the detector's table: one word a row, the second ALGO trade a Skip with its why, Forming shut
-    await expect(page.locator(`#dayTable tr[data-id="${first.id}"] .day-call`)).toHaveText("Take");
+    // the panel (the trader: "use the same rows style instead of text ... in a minified way", the account "better than just
+    // text"): the account in tiles, the book's one trade as a row of the table's look, with what to do in its header
+    const acct = page.locator("#dayAcct");
+    await expect(acct.locator(".acct-s .l")).toHaveText(["Account", "To the target", "Above the floor", "Lost today", "Risk a trade"]);
+    await expect(acct.locator(".acct-s").nth(4)).toContainText("one trade at a time");
+    const mine = page.locator(`#dayMine tr[data-id="${first.id}"]`);
+    await expect(mine).toContainText("0.0978");
+    await expect(page.locator("#dayMine tr.sec").first()).toContainText("No new trade until it closes.");
+    await expect(page.locator("#dayMine thead th")).toHaveText(["Market", "Side", "Since", "Entry", "Stop", "Target", "Price", "Open R", "Progress"]);
+    // the trader: "a clear separation between the top section and the bottom section": a band of the page's grey between them
+    expect(await page.evaluate(() => { const a = document.getElementById("dayAcct"), sp = a.nextElementSibling, bar = sp && sp.nextElementSibling, cs = sp && getComputedStyle(sp), tab = getComputedStyle(document.getElementById("dayTab"));
+      return !!sp && sp.classList.contains("day-split") && bar.classList.contains("day-bar") && sp.getBoundingClientRect().height >= 20 && cs.backgroundColor !== tab.backgroundColor && cs.borderTopWidth === "1px" && cs.borderBottomWidth === "1px"; })).toBe(true);
+    // the trader: "I'm already in it and I see it in the top section": the trade you are in is not in the detector's table again
+    await expect(page.locator(`#dayTable tr[data-id="${first.id}"]`)).toHaveCount(0);
+    // the detector's table: one word a row, the second ALGO trade a Skip with its why, Setting up shut
     await expect(page.locator(`#dayTable tr[data-id="${busy.id}"] .day-call`)).toHaveText("Skip");
     await expect(page.locator(`#dayTable tr[data-id="${busy.id}"] .day-call`)).toHaveAttribute("data-tip", /ALGO already has a trade/);
     // the word sits in its own cell (a class named skip once borrowed the skip link's place, off the screen)
@@ -599,9 +605,73 @@ test.describe("the desk", () => {
     await tog.click();
     await expect(page.locator('#dayTable [data-sec-toggle="forming"]')).toHaveAttribute("aria-expanded", "true");
     await expect(page.locator(`#dayTable tr[data-id="${SEED.forming.id}"]`)).toHaveCount(1);
-    // a row of Your trades opens its trade
-    await page.locator(`#dayBookTable tr[data-id="${first.id}"]`).click();
+    // the trader: "in trade today also can be collapsed": every section folds, open by default but Setting up
+    const sec = page.locator(`#dayTable tr[data-id="${busy.id}"]`).locator("xpath=preceding-sibling::tr[contains(@class,'sec')][1]");
+    const which = await sec.getAttribute("data-sec");
+    const fold = page.locator(`#dayTable [data-sec-toggle="${which}"]`);
+    await expect(fold).toHaveAttribute("aria-expanded", "true");
+    await fold.click();
+    expect(which).not.toBe("forming");
+    await expect(page.locator('#dayTable [data-sec-toggle="forming"]')).toHaveAttribute("aria-expanded", "true"); // folding one leaves the others
+    await expect(page.locator(`#dayTable tr[data-id="${busy.id}"]`)).toHaveCount(0);
+    await page.locator(`#dayTable [data-sec-toggle="${which}"]`).click();
+    await expect(page.locator(`#dayTable tr[data-id="${busy.id}"]`)).toHaveCount(1);
+    // the panel's row opens its trade
+    await mine.click();
     await expect.poll(() => path(page)).toBe("/live/trade/" + first.id);
+  });
+
+  test("every fold row folds wherever it is clicked, to its far end, and its count sits on its name's line: Live's sections and families, the list's days", async ({ page }) => {
+    // the trader (2026-10-22): "make sure those row collapsing are fully clickable, not only just on the text. Please make sure
+    // that this kind of bug doesn't reoccur ever again. Also make sure the text next to it, there's a number, make sure they're
+    // well aligned"
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await home(page); await seed(page); await home(page);
+    // clicks the row at 12 pixels from its right end and its left padding, each time the fold turns
+    const farClick = async (rowSel, btnOf) => {
+      const n = await page.locator(rowSel).count();
+      expect(n, rowSel).toBeGreaterThan(0);
+      for (let i = 0; i < n; i++) {
+        for (const at of ["right", "left"]) {
+          const row = page.locator(rowSel).nth(i), b = await row.boundingBox(), was = await btnOf(row).getAttribute("aria-expanded");
+          await page.mouse.click(at === "right" ? b.x + b.width - 12 : b.x + 3, b.y + b.height / 2);
+          await expect(btnOf(page.locator(rowSel).nth(i)), `${rowSel} ${i} at its ${at}`).toHaveAttribute("aria-expanded", was === "true" ? "false" : "true");
+        }
+      }
+    };
+    await farClick("#dayTable tr.sec:has([data-sec-toggle])", (r) => r.locator("[data-sec-toggle]"));
+    await farClick("#dayTable tr.grp", (r) => r.locator("[data-group]"));
+    // the count beside each section's name, on one line with it
+    for (const r of await page.locator("#dayTable tr.sec").all()) {
+      const [a, b] = await Promise.all([r.locator(".sec-name").boundingBox(), r.locator(".sec-n").boundingBox()]);
+      expect(Math.abs(a.y + a.height / 2 - (b.y + b.height / 2)), "the count's middle on the name's").toBeLessThanOrEqual(1);
+    }
+    // the list's day rows
+    await page.goto(`/forward?asof=${ASOF}`);
+    await farClick("#labItems .lab-day-btn", (r) => r);
+  });
+
+  test("the list opens scrolled to the trade in the address, through the repaints that load it, and each entered trade says how long it took to set up", async ({ page }) => {
+    // the trader (2026-10-22): "the sidebar should be automatically have scrolled to where this trade is selected", "the trades
+    // that got entered or already got closed, I need to know how long the forming took ... visible in the sidebar"
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await home(page);
+    const many = Array.from({ length: 40 }, (_, i) => { const o = AT - (i + 1) * 3 * 3600000; return live({ id: `live|ALGO|autopsy|F${i}|${o}|-1`, setup: `${FAM}, 5m entry, stop past the sweep, 1.5R`, orderAt: o, touchAt: o - 35 * 60000, entry: 0.0968, stop: 0.0978, target: 0.0953, result: { exit: "target", R: 1.5, at: o + 3600000 }, live: { state: "closed", since: o } }); });
+    expect(await page.evaluate((b) => fetch("/api/lab/findings/import", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(b) }).then((r) => r.status), { findings: many, source: "live" })).toBe(200);
+    const last = many[many.length - 1];
+    await page.goto(`/forward/trade/${encodeURIComponent(last.id)}?asof=${ASOF}`);
+    const item = page.locator(`#labItems button[data-found-id="${last.id}"]`);
+    await expect(item).toHaveAttribute("aria-current", "true");
+    const inView = () => page.evaluate((id) => { const b = document.querySelector(`#labItems button[data-found-id="${CSS.escape(id)}"]`), l = document.getElementById("labItems").getBoundingClientRect(), r = b.getBoundingClientRect(); return r.top >= l.top && r.bottom <= l.bottom; }, last.id);
+    await expect.poll(inView).toBe(true);
+    await page.waitForTimeout(1500); // the families and the forward records load in after: the item stays in view
+    expect(await inView()).toBe(true);
+    // 35 minutes from the level taken to the entry: in the list and on its page
+    await expect(item.locator(".lab-setup-t")).toHaveText("Set up 35m");
+    await expect(item.locator(".lab-setup-t")).toHaveAttribute("data-tip", /^Setting up took 35 minutes: the level was taken at \d\d:\d\d, the trade entered at \d\d:\d\d$/);
+    await expect(page.locator("#labDetail .lab-lead")).toContainText("Set up in 35 minutes");
+    // the row's last line never runs past the list
+    expect(await page.locator("#labItems .row3").evaluateAll((rs) => rs.filter((r) => r.scrollWidth > r.clientWidth + 1).length)).toBe(0);
   });
 
   test("Forward counts one trade per take: a second setup's reading of the same take stays on its own page and says why", async ({ page }) => {
@@ -672,7 +742,7 @@ test.describe("the desk", () => {
     await expect(page.locator("#dayLog")).toBeVisible();
     await expect(page.locator("#dayLogSum")).toContainText("140 checks today");
     await expect(page.locator("#dayLogSum")).toContainText("1 failed");
-    await expect(page.locator("#dayLogBody li .day-log-k")).toHaveText(["No trade", "Forming", "Check failed"]);
+    await expect(page.locator("#dayLogBody li .day-log-k")).toHaveText(["No trade", "Setting up", "Check failed"]);
     await expect(page.locator("#dayLogBody li").first()).toContainText("did not hold: no trade");
     await page.locator("#dayLogClose").click();
     await expect(page.locator("#dayLog")).toBeHidden();
@@ -952,7 +1022,7 @@ test.describe("the desk", () => {
     await expect(row).toContainText("Near the level");
     // under the Forming section, never among the trades in play
     const order = await page.locator("#dayTable tr.sec, #dayTable tr[data-id]").evaluateAll((rs) => rs.map((r) => r.dataset.id || r.textContent.trim().split(/\s/)[0]));
-    expect(order.indexOf(near.id)).toBeGreaterThan(order.findIndex((x) => /^Forming/i.test(x)));
+    expect(order.indexOf(near.id)).toBeGreaterThan(order.findIndex((x) => /^Setting up/i.test(x)));
     await expect(page.locator("#dayFoot")).toContainText("1 near a level");
     await expect(page.locator("article.kz", { hasText: "London" }).first()).toContainText("1 near");
     expect(await page.evaluate(() => [...document.querySelectorAll(".toast, .nx-toast")].some((el) => /near|Asia high or low break/i.test(el.textContent)))).toBe(false); // a near row never alerts
@@ -1111,12 +1181,14 @@ test.describe("the desk", () => {
     await expect(page.locator("#dayKz .kz h3")).toHaveText(["Asia", "London", "After London", "NY AM", "NY midday", "NY PM", "After NY PM"]); // D174: Asia traded
     await expect(page.locator("#dayKz .kz.gap")).toHaveCount(3);
     await expect(page.locator('#dayKz .kz[aria-label="London"] .c')).toContainText("1 in trade"); // the seed's trade, in London's window today ("open means they entered")
-    await expect(page.locator('#dayKz .kz[aria-label="London"] .c')).toContainText("1 forming"); // the seed's forming one, apart
+    await expect(page.locator('#dayKz .kz[aria-label="London"] .c')).toContainText("1 setting up"); // the seed's forming one, apart
     // the trades in play on top, the setups forming under them
-    await expect(page.locator("#dayTable tr.sec .sec-name")).toHaveText(["In trade today", "Forming"]); // the today cohort (2026-10-19 21:46): today's entries first, carried over apart
-    // a section row is a separator: no pointer, a click does nothing
-    expect(await page.locator("#dayTable tr.sec").first().evaluate((r) => getComputedStyle(r).cursor)).toBe("auto");
+    await expect(page.locator("#dayTable tr.sec .sec-name")).toHaveText(["In trade today", "Setting up"]); // the today cohort (2026-10-19 21:46): today's entries first, carried over apart
+    // a section row folds (the trader, 2026-10-22: "in trade today also can be collapsed"): a pointer, a click folds it and
+    // opens no trade, a second click opens it again
+    expect(await page.locator("#dayTable tr.sec").first().evaluate((r) => getComputedStyle(r).cursor)).toBe("pointer");
     const at = await path(page); await page.locator("#dayTable tr.sec").first().click(); expect(await path(page)).toBe(at);
+    await page.locator("#dayTable tr.sec").first().click();
     const order = await page.locator("#dayTable tbody tr").evaluateAll((rs) => rs.map((r) => (r.classList.contains("sec") ? r.dataset.sec : r.dataset.id ? r.querySelector(".day-st").textContent.trim() : null)).filter(Boolean));
     expect(order.indexOf("forming")).toBeGreaterThan(order.lastIndexOf("In trade"));
     // the trader: "they're not aligned ... no need to say finished": every card's rows on one line, no Finished

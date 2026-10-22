@@ -26,7 +26,7 @@ class Settings(base.ServerCase):
         s = got["settings"]
         self.assertEqual(
             (s["sounds"], s["riskPct"], s["coins"], s["setups"], s["account"]["size"]),
-            (True, 0.5, [], [], 5000)  # D177: 0.5 percent a trade,
+            (True, 1, [], [], 5000),  # D177: 1 percent a trade, the trader's rule,
         )
         status, got = self.api.call(
             "POST",

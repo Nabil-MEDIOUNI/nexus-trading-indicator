@@ -39,7 +39,11 @@ def forming(i, coin, setup="A, x"):
     }
 
 
-CFG = {"riskPct": 0.5, "dayBudgetPct": 2.0}
+CFG = {
+    "riskPct": 0.5,
+    "dayBudgetPct": 2.0,
+    "maxOpen": 10,
+}  # several open, the budget decides
 
 
 class Budget(unittest.TestCase):
@@ -128,6 +132,45 @@ class Next(unittest.TestCase):
         f = forming(1, "XRP")
         f["plan"]["wide"] = True
         self.assertNotIn(f["id"], TB.book([f], CFG, now=DAY0)["marks"])
+
+
+class OneAtATime(unittest.TestCase):
+    """The trader (2026-10-22): one trade open at a time, the next only after it closes."""
+
+    ONE = {"riskPct": 1.0, "dayBudgetPct": 1.0, "maxOpen": 1}
+
+    def test_a_second_trade_waits_until_the_first_closes(self):
+        rows = [t(1, "BTC", 0, 1.5, 30), t(2, "ETH", 10), t(3, "SOL", 40)]
+        b = TB.book(rows, dict(self.ONE, dayBudgetPct=3.0))
+        self.assertEqual(b["marks"][rows[1]["id"]]["why"]["code"], "open")
+        self.assertTrue(b["marks"][rows[2]["id"]]["book"])
+
+    def test_forming_trades_come_after_the_open_trade(self):
+        rows = [t(1, "BTC", 0)]
+        fs = [
+            forming(i, c, f"{k}, x")
+            for i, (c, k) in enumerate(
+                [("ETH", "A"), ("SOL", "B"), ("XRP", "C"), ("ADA", "D"), ("ETH", "E")]
+            )
+        ]
+        rank = lambda f: str(f.get("setup"))  # noqa: E731
+        b = TB.book(rows + fs, self.ONE, now=DAY0 + 5 * M, rank=rank)
+        marks = [b["marks"][f["id"]]["book"] for f in fs]
+        self.assertEqual(marks, ["after", "after", "after", False, False])
+        self.assertEqual((b["state"]["open"], b["state"]["today"]["canTake"]), (1, 0))
+
+    def test_with_no_trade_open_the_best_forming_trade_is_next(self):
+        fs = [forming(1, "ETH", "B, x"), forming(2, "SOL", "A, x")]
+        b = TB.book(fs, self.ONE, now=DAY0, rank=lambda f: str(f.get("setup")))
+        self.assertEqual([b["marks"][f["id"]]["book"] for f in fs], [False, "next"])
+        self.assertEqual(b["marks"][fs[0]["id"]]["why"]["code"], "room")
+
+    def test_after_a_loss_the_day_is_done(self):
+        rows = [t(1, "BTC", 0, -1, 10)]
+        f = forming(1, "ETH")
+        b = TB.book(rows + [f], self.ONE, now=DAY0 + 20 * M)
+        self.assertEqual(b["marks"][f["id"]]["why"]["code"], "budget")
+        self.assertTrue(b["state"]["today"]["stopped"])
 
 
 if __name__ == "__main__":

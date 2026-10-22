@@ -5,6 +5,15 @@ this file lists what changed, newest first. Plain English, Berlin time.
 
 ## Unreleased, branch `system-v2` (made from `edge-program`, which stays as it was)
 
+### D178, one trade at a time (2026-10-22 evening)
+
+- Your book holds one trade at a time, as you trade with the full account. The next trade is yours only once it closes. Settings has Trades open at once.
+- Live opens with your account in five tiles, then Your trade and Next as small rows in the table's look, with the price, the open R and the progress bar. The trade you are in is no longer repeated in the table below.
+- A grey band separates your book (the tiles, Your trade, Next) from all the detections below.
+- Every section of the table folds by clicking anywhere on its row. Setting up (the new name for Forming) starts folded.
+- The list beside a trade opens scrolled to that trade.
+- Every entered trade says how long it took to set up, from the level taken to the entry, in the list and on its page.
+
 ### D177, your trades and the system's (2026-10-22 afternoon)
 
 - Live has a strip under the killzones: your account on its path from the floor to the target, today's result, the risk in use and the room left.

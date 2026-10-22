@@ -56,7 +56,7 @@
   // ---- the Live trades panel (D154): the detector's open trades of the known setups, this coin or every coin, by step; the
   // furthest step first, then the family's rank. Show on chart opens the trade's coin and timeframe with its position drawn,
   // Review opens its page. The data is Live's (the findings and the families' record), read every 30 seconds while open.
-  const NSTEP = { expired: ["expired", "Window ended", 0, "i-x"], forming: ["forming", "Forming", 1, "i-hourglass"], entry: ["order", "Waiting for entry", 2, "i-clock"], active: ["intrade", "In trade", 3, "i-pulse"] };
+  const NSTEP = { expired: ["expired", "Window ended", 0, "i-x"], forming: ["forming", "Setting up", 1, "i-hourglass"], entry: ["order", "Waiting for entry", 2, "i-clock"], active: ["intrade", "In trade", 3, "i-pulse"] };
   const fam = (x) => String(x || "").replace(/ \(forming\)$/, "").split(", ")[0];
   const pxs = (p) => (Number.isFinite(p) ? String(+(+p).toPrecision(6)) : "");
   async function loadNow() {

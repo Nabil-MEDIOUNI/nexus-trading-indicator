@@ -302,7 +302,7 @@ const LabView = (function () {
   }
   // the list in pages (D137: 2,500 rows painted at once took two seconds a keystroke)
   const FOUND_STATE = { taken: '<span class="lab-state done">In review</span>' }; // D157: no mine or not mine
-  const LIVE_SAY = { forming: "Forming", entry: "Entry", active: "Running", closed: "Closed" };
+  const LIVE_SAY = { forming: "Setting up", entry: "Entry", active: "Running", closed: "Closed" };
   const livePill = (f) => (f.live && f.live.state ? `<span class="lab-state${f.live.state === "entry" ? " done" : ""}" data-live="${esc(f.live.state)}">${LIVE_SAY[f.live.state]}</span>` : "");
   // D166, the trader: "make sure all skeletons apply to what the page layout has": the count line and its record line in grey
   const SKEL_COUNT = '<span class="skel-bar skel-in" style="width:70px"></span>', SKEL_SUM = '<span class="skel-bar skel-in" style="width:180px"></span>';
@@ -334,7 +334,7 @@ const LabView = (function () {
     $("labItems").innerHTML = (filter.kind === "live" ? withStages : withDays)(pg.rows, (f) => f.orderAt, (f) => (f.result && Number.isFinite(f.result.R) ? f.result.R : null), (f) => `<li><button type="button" data-found-id="${esc(f.id)}" aria-current="${f.id === curFound}">` +
       `<span class="row1"><strong>${esc(f.coin)}</strong><span class="side ${f.side === 1 ? "buy" : "sell"}">${f.side === 1 ? "Buy" : "Sell"}</span><span class="tf">${esc(f.tf)}</span>${filter.kind && f.status === "taken" ? `<span class="lab-inrev-dot" data-tip="In review" aria-label="In review">${ICN("review")}</span>` : ""}${f.result ? `<span class="res ${f.result.R > 0 ? "win" : "loss"}">${rText(f.result.R)}</span>` : ""}</span>` +
       `<span class="row2">${rankHtml(f)}<span class="nm"${filter.kind ? ` title="${esc(f.setup)}"` : ""}>${esc(filter.kind ? shortSetup(f.setup) : f.setup)}</span></span>` +
-      `<span class="row3"><span>${esc(berlin.format(new Date(f.orderAt)))}</span>${filter.kind ? "" : `${f.adjusted ? '<span class="lab-state" data-tip="A loser as found: shown with the stop that would have held, in hindsight">Adjusted stop</span>' : ""}${livePill(f)}${f.busy ? `<span class="lab-state" data-live="busy" data-tip="Another trade of this coin is open: ${esc(f.busy.setup)}. Your call.">Busy coin</span>` : ""}${FOUND_STATE[f.status] || ""}`}${f.archived ? '<span class="lab-state" data-live="left" data-tip="Its setup left the detector when the backtest was used: kept as history, out of the records">Setup left</span>' : ""}</span></button></li>`) +
+      `<span class="row3"><span>${esc(berlin.format(new Date(f.orderAt)))}</span>${setupTag(f)}${filter.kind ? "" : `${f.adjusted ? '<span class="lab-state" data-tip="A loser as found: shown with the stop that would have held, in hindsight">Adjusted stop</span>' : ""}${livePill(f)}${f.busy ? `<span class="lab-state" data-live="busy" data-tip="Another trade of this coin is open: ${esc(f.busy.setup)}. Your call.">Busy coin</span>` : ""}${FOUND_STATE[f.status] || ""}`}${f.archived ? '<span class="lab-state" data-live="left" data-tip="Its setup left the detector when the backtest was used: kept as history, out of the records">Setup left</span>' : ""}</span></button></li>`) +
       pg.pager ||
       `<li class="lab-empty">${found.length ? "Nothing found matches these filters." : "Nothing found yet. The finder runs from cockpit/tools/find-setups.js."}</li>`;
     // D153: the forward test and the backtest open on their first trade, so the chart beside the list is always one of them
@@ -372,13 +372,27 @@ const LabView = (function () {
   }; // a forming row without a plan has no position yet: the chart opens at its moment without one
   // D160, the trader: "I need forming trades to form way before ... I should have time to review": how long a forward trade
   // could be seen forming before its order (from when its forming row first showed, kept since 2026-10-19), or that it gave none
+  // the trader (2026-10-22): "the trades that got entered or already got closed, I need to know how long the forming took": the
+  // time from the level taken (touchAt) to the entry (orderAt), the same for the backtest and the forward test, in the list and
+  // on the trade's page; a forward trade also says from when Live showed it
+  const setupMs = (f) => (f && f.entry > 0 && Number.isFinite(f.touchAt) && Number.isFinite(f.orderAt) && f.orderAt >= f.touchAt ? f.orderAt - f.touchAt : null);
+  const span = (ms, long) => {
+    const m = Math.round(ms / 60000), h = Math.floor(m / 60), d = Math.floor(h / 24);
+    if (long) return m < 1 ? "less than a minute" : m < 60 ? `${m} minute${m === 1 ? "" : "s"}` : d ? `${d} day${d === 1 ? "" : "s"} ${h % 24} hours` : `${h} hour${h === 1 ? "" : "s"} ${m % 60} minutes`;
+    return m < 60 ? `${m}m` : d ? `${d}d ${h % 24}h` : `${h}h ${String(m % 60).padStart(2, "0")}m`;
+  };
+  const clockOf = (t, ms) => (ms >= 20 * 3600000 ? berlin : new Intl.DateTimeFormat("en-GB", { timeZone: "Europe/Berlin", hour: "2-digit", minute: "2-digit" })).format(new Date(t));
+  function setupTag(f) {
+    const ms = setupMs(f); if (ms == null) return "";
+    const tip = `Setting up took ${span(ms, true)}: the level was taken at ${clockOf(f.touchAt, ms)}, the trade entered at ${clockOf(f.orderAt, ms)}`;
+    return `<span class="lab-setup-t" data-tip="${esc(tip)}" aria-label="${esc(tip)}">Set up ${span(ms)}</span>`;
+  }
   function leadHtml(f) {
-    if (!String(f.id).startsWith("live|") || !(f.entry > 0)) return "";
-    if (Number.isFinite(f.formingSince)) {
-      const m = Math.max(0, Math.round((f.orderAt - f.formingSince) / 60000));
-      return `<p class="lab-outcome lab-lead"><span class="k">Seen forming ${m < 1 ? "less than a minute" : m === 1 ? "1 minute" : `${m} minutes`} before its order, from ${esc(hhmm.format(new Date(f.formingSince)))}</span></p>`;
-    }
-    return f.touchAt ? "" : `<p class="lab-outcome lab-lead"><span class="k">No forming warning: this setup reads a 5m structure break, it shows at its order</span></p>`;
+    if (!(f.entry > 0)) return "";
+    const ms = setupMs(f);
+    if (ms == null) return String(f.id).startsWith("live|") && !f.touchAt ? `<p class="lab-outcome lab-lead"><span class="k">No setting up time: this setup reads a 5m structure break, it shows at its order</span></p>` : "";
+    const seen = String(f.id).startsWith("live|") && Number.isFinite(f.formingSince) && f.formingSince <= f.orderAt ? ` Live showed it from ${esc(hhmm.format(new Date(f.formingSince)))}.` : "";
+    return `<p class="lab-outcome lab-lead"><span class="k">Set up in ${span(ms, true)}: the level was taken at ${esc(clockOf(f.touchAt, ms))}, the trade entered at ${esc(clockOf(f.orderAt, ms))}.${seen}</span></p>`;
   }
   // D160: the other setups waiting on the same take (one coin, one level at one moment). Live shows the take once, by the setup
   // with the better record; here they are named. A reversal and a break of one level read opposite sides until the turn closes.
@@ -417,19 +431,21 @@ const LabView = (function () {
   // needs, with its price (a 5m or 15m candle closing past the last swing point the trade's way, tools/detect-live.js need5)
   // D173, the trader: "this is a human reading ... The text in the sidebar has to be minimum ... The chart is the important
   // part": the live trade's ticket is one line (what to wait for) and its numbers. No setup codes, no condition lists.
-  // D177: the trader's book on the trade's page: in Take these, or why not, in one line
+  // D177: the trader's book on the trade's page: your trade, next, or why not, in one line (the names of Live's panel)
   function bookNote(f) {
     const b = f.book; if (!b || !String(f.id).startsWith("live|")) return "";
-    if (b.book === true) return `<p class="lab-note">In Take these: your book holds it at ${b.risk}% risk.</p>`;
-    if (b.book === "next") return `<p class="lab-note">In Take these: take it if it enters, at ${b.risk}% risk.</p>`;
+    if (b.book === true) return `<p class="lab-note">Your trade: your book took it at ${b.risk}% risk.</p>`;
+    if (b.book === "next") return `<p class="lab-note">Next: take it if it enters, at ${b.risk}% risk.</p>`;
+    if (b.book === "after") return `<p class="lab-note">Next, after your open trade: take it if it enters once that trade has closed.</p>`;
     const w = b.why || {}, t = (ms) => (Number.isFinite(ms) ? hhmm.format(new Date(ms)) : "earlier");
-    const say = w.code === "coin" ? `${esc(f.coin)} already has a trade in your book (since ${t(w.since)})`
-      : w.code === "budget" ? `your day budget of ${w.budget}% was in use (${w.lost}% lost today, ${w.open}% at risk in open trades)`
+    const say = w.code === "coin" ? `${esc(f.coin)} already had a trade in your book (since ${t(w.since)})`
+      : w.code === "open" ? (w.later ? "stronger setups come first once your open trade closes" : `you had a trade open since ${t(w.since)}: one at a time`)
+      : w.code === "budget" ? `your day limit of ${w.budget}% was in use (${w.lost}% lost today, ${w.open}% at risk in open trades)`
       : w.code === "floor" ? `it would take the account to its floor of ${w.floor}%`
-      : w.code === "better" ? "a stronger setup's reading of this coin is the one in Take these"
-      : w.code === "room" ? "today's room is taken by stronger trades"
+      : w.code === "better" ? "a stronger setup's reading of this coin comes first"
+      : w.code === "room" ? "a stronger setup comes first"
       : "it does not fit your limits";
-    return `<p class="lab-note">Not in Take these: ${say}. The system still records it for the forward test.</p>`;
+    return `<p class="lab-note">Not for you: ${say}. The system still records it for the forward test.</p>`;
   }
   function ticketHtml(f) {
     const st = f.live && f.live.state; if (!["near", "forming", "entry", "active"].includes(st)) return "";
@@ -490,7 +506,7 @@ const LabView = (function () {
     curFound = id; whyOpen = false;
     paintList(); paintDetail();
     const det = $("labDetail"); if (det) det.scrollTop = 0;
-    const item = document.querySelector('#labItems button[aria-current="true"]'); if (item) item.scrollIntoView({ block: "nearest" });
+    followCur = true; showCur();
     if (active) ChartView.openTrade(foundChart(f), foundHandlers);
   }
   // D153: how the setup works, drawn for a beginner (edge-diagrams.js), with its conditions; the program's setups read once
@@ -606,7 +622,7 @@ const LabView = (function () {
   }
   // Live's sections: In trade (entered, or a limit order standing), then Forming, each with its count
   function withStages(rows, timeOf, resultOf, item) {
-    const stage = (x) => (x.live && (x.live.state === "active" || x.live.state === "entry") ? "In trade" : "Forming");
+    const stage = (x) => (x.live && (x.live.state === "active" || x.live.state === "entry") ? "In trade" : "Setting up");
     const n = new Map(); for (const x of rows) n.set(stage(x), (n.get(stage(x)) || 0) + 1);
     let last = "", out = "";
     for (const x of rows) {
@@ -618,10 +634,21 @@ const LabView = (function () {
   }
   const restackDays = () => { if (typeof stackRows === "function") stackRows(document.querySelectorAll("#labItems .lab-day-row"), 36); };
   addEventListener("resize", () => { if (active) restackDays(); });
+  // the trader (2026-10-22): "the sidebar should be automatically have scrolled to where this trade is selected": the list
+  // follows the open trade, through every repaint that adds rows above it (the data loading in), until the trader scrolls it
+  let followCur = false;
+  function showCur() {
+    const list = $("labItems"), item = list && list.querySelector('button[aria-current="true"]');
+    if (!item || !item.offsetParent) return;
+    const l = list.getBoundingClientRect(), r = item.getBoundingClientRect(), head = [...list.querySelectorAll(".lab-day-row")].filter((h) => getComputedStyle(h).position === "sticky" && h.getBoundingClientRect().top < r.top).reduce((m, h) => Math.max(m, h.getBoundingClientRect().bottom), l.top);
+    if (r.top < head || r.bottom > l.bottom) list.scrollTop += r.top - (l.top + (l.height - r.height) / 2);
+  }
+  for (const k of ["wheel", "touchstart", "keydown"]) $("labItems").addEventListener(k, () => { followCur = false; }, { passive: true });
   function paintList() {
     paintFilters();
     paintListBody();
     restackDays();
+    if (followCur) showCur();
   }
   function paintListBody() {
     if (isFound()) { paintFoundList(); return; }
@@ -1539,7 +1566,7 @@ const LabView = (function () {
     for (const k of Object.keys(phrasing)) delete phrasing[k];
     paintList(); paintDetail();
     const det = $("labDetail"); if (det) det.scrollTop = 0;
-    const item = document.querySelector(`#labItems button[aria-current="true"]`); if (item) item.scrollIntoView({ block: "nearest" });
+    followCur = true; showCur();
     if (active) ChartView.openTrade(chartTrade(t), handlers);
     if (how !== "none") writeHash(how === "replace" ? "replace" : "push");
     if (!freshRead.has(id) && isReady(t)) readSoon(t, 0);

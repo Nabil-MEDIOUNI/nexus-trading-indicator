@@ -289,11 +289,12 @@ SETTINGS_DEFAULTS = {
         "perDayMax": 5,
         # D177, the trader's book: the most a day may lose with the open trades at their stops, the brake (a trade risks
         # half from this far down), the evaluation's first day (its first minute, set by the trader or the book's first day)
-        "dayBudgetPct": 2,
+        "dayBudgetPct": 1,  # D177: the trader's own rule, 1R a day at 1 percent a trade
         "brakePct": 3,
+        "maxOpen": 1,  # D177: one trade at a time
         "startAt": None,
     },
-    "riskPct": 0.5,
+    "riskPct": 1,
     "coins": [],  # empty: every coin
     "setups": [],  # empty: every validated setup
     "retired": [],  # D157: the setup families the trader retired: no new trade, no alert, their record kept
@@ -381,6 +382,7 @@ def set_settings(body):
                     3,
                 ),  # D177: never more than the prop's own day loss
                 "brakePct": (0.5, 50),
+                "maxOpen": (1, 10),
             }
             for k, (lo, hi) in lim.items():
                 if k in a:
@@ -951,6 +953,7 @@ def book_config():
         "brakeRiskPct": risk / 2,
         "floorPct": -float(a.get("floorPct") or 6),
         "targetPct": float(a.get("passPct") or 10),
+        "maxOpen": int(a.get("maxOpen") or 1),
     }
 
 

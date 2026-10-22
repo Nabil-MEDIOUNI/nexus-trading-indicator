@@ -15,7 +15,7 @@
   const KZ = { London: "London", NYAM: "NY AM", NYPM: "NY PM", Out1: "After London", Out2: "NY midday", Out3: "After NY PM", Asia: "Asia" };
   const SESS = { London: "London", NYAM: "NY AM", NYPM: "NY PM" };
   // the steps: the class, the word, the order (the furthest first in a group), the icon
-  const STEP = { near: ["near", "Near the level", 0, "i-search"], forming: ["forming", "Forming", 1, "i-hourglass"], entry: ["order", "Waiting for entry", 2, "i-clock"], active: ["intrade", "In trade", 3, "i-pulse"] }; // D162: near, before the take
+  const STEP = { near: ["near", "Near the level", 0, "i-search"], forming: ["forming", "Setting up", 1, "i-hourglass"], entry: ["order", "Waiting for entry", 2, "i-clock"], active: ["intrade", "In trade", 3, "i-pulse"] }; // D162; the trader: "a better name than forming": near, before the take
   const TIP = { near: "Price stands within a quarter percent of the window's reference level. Nothing is taken yet: the setup would start with the take and the turn.", forming: "The level was taken. The turn has not closed yet, so there is no position.", order: "The setup confirmed. The entry order waits for price to reach it.", intrade: "Price filled the entry. The trade runs to its stop or its target." };
   let loaded = false;
   const px = (p) => (Number.isFinite(p) ? String(+(+p).toPrecision(6)) : "");
@@ -73,75 +73,91 @@
   function fold(list, rank) { const was = rankFn; rankFn = rank || null; try { return oneReading(dedupe(list)); } finally { rankFn = was; } }
   let rankFn = null;
   let book = null, all = [];
-  const FORM_KEY = "nexus-day-forming";
-  let formingOpen = false;
-  try { formingOpen = localStorage.getItem(FORM_KEY) === "open"; } catch (e) { /* storage blocked */ }
+  // D177, the trader: "the forming trades should be collapsed ... in trade today also can be collapsed": each section folds,
+  // Setting up shut by default, the others open, each viewer's choice remembered
+  const SEC_KEY = (sec) => `nexus-day-${sec === "forming" ? "forming" : `sec-${sec}`}`;
+  const secOpen = (sec) => { try { const v = localStorage.getItem(SEC_KEY(sec)); if (v) return v === "open"; } catch (e) { /* storage blocked */ } return sec !== "forming"; };
   document.addEventListener("click", (e) => {
-    const b = e.target.closest && e.target.closest("[data-sec-toggle]");
+    // the whole section row folds, not only its words (the trader: "fully clickable, not only just on the text")
+    const row = e.target.closest && e.target.closest("#dayTable tr.sec"), b = row && row.querySelector("[data-sec-toggle]");
     if (!b) return;
-    formingOpen = !formingOpen;
-    try { localStorage.setItem(FORM_KEY, formingOpen ? "open" : "shut"); } catch (err) { /* storage blocked */ }
+    const sec = b.dataset.secToggle, open = !secOpen(sec);
+    try { localStorage.setItem(SEC_KEY(sec), open ? "open" : "shut"); } catch (err) { /* storage blocked */ }
     paint();
-    const nb = document.querySelector("[data-sec-toggle]"); if (nb) nb.focus();
+    const nb = document.querySelector(`[data-sec-toggle="${sec}"]`); if (nb) nb.focus();
   });
   // D177: why a trade the system entered is not one to take, in a few words
   const skipWhy = (f) => {
     const w = (f.book && f.book.why) || {}, t = (ms) => (Number.isFinite(ms) ? hhmm.format(new Date(ms)) : "earlier");
     if (f.folded) return f.folded.why === "same take" ? "Another setup read the same take: the system takes it once" : `${f.coin} already has a trade open`;
     if (w.code === "coin") return `${f.coin} already has a trade in your book (since ${t(w.since)})`;
-    if (w.code === "budget") return `Your day budget of ${w.budget}% was in use when it entered (${w.lost}% lost, ${w.open}% at risk)`;
+    if (w.code === "open") return `You had a trade open since ${t(w.since)}: one at a time`;
+    if (w.code === "budget") return `Your day limit of ${w.budget}% was in use when it entered (${w.lost}% lost, ${w.open}% at risk)`;
     if (w.code === "floor") return `It would take the account to its floor of ${w.floor}%`;
     return "It does not fit your limits";
   };
   function callOf(f) {
     const b = f.book && f.book.book;
     if (b === true && isMine(f)) return ` <span class="pill sm day-call call-take" data-tip="${esc(`In your trades at ${f.book.risk}% risk`)}">Take</span>`;
-    if (b === "next") return ` <span class="pill sm day-call call-wait" data-tip="Take it if it enters: it fits your budget today">Wait</span>`;
+    if (b === "next") return ` <span class="pill sm day-call call-wait" data-tip="Take it if it enters: it fits your rules now">Wait</span>`;
+    if (b === "after") return ` <span class="pill sm day-call call-wait" data-tip="Yours if it enters after your open trade closes">Next</span>`;
     if (f.entry > 0 && !(f.result && Number.isFinite(f.result.R)) && (b === false || f.folded)) return ` <span class="pill sm day-call call-skip" data-tip="${esc(`Skip: ${skipWhy(f)}. The system still records it for the forward test.`)}">Skip</span>`;
     return "";
   }
   const pct2 = (x) => `${x > 0 ? "+" : ""}${+(+x).toFixed(2)}%`;
-  // D177: the account's path and today, one strip
+  const sideW = (f) => (f.side === 1 ? "long" : "short");
+  const fmtDay = new Intl.DateTimeFormat("en-GB", { timeZone: "Europe/Berlin", day: "numeric", month: "short" });
+  // D177: a trade the book takes: open in it, next (it fits now) or after (it fits once the open trade closes)
+  const isMine = (x) => !!(x && x.book && (x.book.book === "next" || x.book.book === "after" || (x.book.book === true && x.entry > 0 && !(x.result && Number.isFinite(x.result.R)))));
+  const openMine = () => all.filter((f) => f.book && f.book.book === true && f.entry > 0 && !(f.result && Number.isFinite(f.result.R))).sort((x, y) => x.orderAt - y.orderAt);
+  // the prop day starts at 00:30 UTC: the next start, in Berlin time
+  const nextDay = () => { const n = Date.now(), d = 86400000, o = 30 * 60000; return hhmm.format(new Date(n - ((n - o) % d) + d)); };
+  // D177, the trader: "the text is so summarized ... I trade with full account money", then "use the same rows style instead
+  // of text ... in a minified way", and the account "better than just text": the account in tiles, then one small table in the
+  // detector table's look with fewer columns: Your trade (what to do in its header) and Next (what is yours once it closes)
+  const MINE_COLS = 9;
   function paintAcct() {
     const el = $("dayAcct"); if (!el) return;
-    if (!loaded || !book) { // the loaded strip's own pieces, their numbers grey until known (the layout never moves)
-      const sk = (w) => `<span class="skel-bar" style="width:${w}px"></span>`;
-      el.innerHTML = `<div class="acct-b"><h3>Your account</h3><p class="acct-v"><b>&nbsp;</b>${sk(110)}</p><span class="day-path-bar"></span><p class="acct-ends"><span>&nbsp;</span></p></div><div class="acct-b"><h3>Today</h3><p class="acct-v"><b>&nbsp;</b>${sk(140)}</p><p class="acct-d">${sk(220)}</p></div>`;
+    const sk = (w) => `<span class="skel-bar" style="width:${w}px"></span>`;
+    const tile = (l, v, k, cls) => `<div class="acct-s"><span class="l">${l}</span><b class="${cls || ""}">${v}</b><span class="k">${k}</span></div>`;
+    const head = `<colgroup><col class="c-mkt"><col class="c-side"><col class="c-since"><col class="c-trig"><col class="c-px"><col class="c-px"><col class="c-px"><col class="c-r"><col class="c-prog"></colgroup><thead><tr><th scope="col">Market</th><th scope="col">Side</th><th scope="col">Since</th><th scope="col" class="num">Entry</th><th scope="col" class="num">Stop</th><th scope="col" class="num">Target</th><th scope="col" class="num">Price</th><th scope="col" class="num">Open R</th><th scope="col">Progress</th></tr></thead>`;
+    const sec = (name, icon, note) => `<tr class="sec"><td colspan="${MINE_COLS}"><span class="sec-name">${ic(icon)}${name}</span>${note ? `<span class="sec-note">${note}</span>` : ""}</td></tr>`;
+    const empty = (t) => `<tr><td colspan="${MINE_COLS}" class="mine-empty">${t}</td></tr>`;
+    if (!loaded || !book) { // the loaded panel's own pieces, grey until known (the layout never moves)
+      el.innerHTML = `<div class="acct-stats">${["Account", "To the target", "Above the floor", "Lost today", "Risk a trade"].map((l) => tile(l, "&nbsp;", `&nbsp;${sk(70)}`)).join("")}</div>
+        <div class="tbl-wrap"><table id="dayMine" class="trades day-table day-mine">${head}<tbody aria-busy="true">${sec("Your trade", "i-check", sk(260))}${empty(sk(200))}${sec("Next", "i-hourglass", sk(260))}${empty(sk(200))}</tbody></table></div>`;
       return;
     }
-    const B = book, T = B.today, eq = B.equityPct, span = B.targetPct - B.floorPct, at = Math.max(0, Math.min(100, ((eq - B.floorPct) / span) * 100)), zero = ((0 - B.floorPct) / span) * 100;
-    const since = B.start ? new Intl.DateTimeFormat("en-GB", { timeZone: "Europe/Berlin", day: "numeric", month: "short" }).format(new Date(B.start)) : "";
-    // D177, the trader: "elements are looking weird ... not well aligned": two blocks in the killzone cards' type, a label, one
-    // value size, the detail, the bar under the numbers with its ends named
-    el.innerHTML = `<div class="acct-b"><h3>Your account</h3><p class="acct-v"><b class="${eq > 0 ? "up" : eq < 0 ? "down" : ""}">${pct2(eq)}</b><span class="k">since ${esc(since)}</span>${B.brake ? `<span class="pill sm loss" data-tip="${esc(`The account is down to the brake: a trade risks ${B.riskPct}% until it is back over it`)}">Brake</span>` : ""}</p>
-      <span class="day-path-bar" role="img" aria-label="${esc(`${pct2(eq)}: the floor at ${B.floorPct}%, the target at +${B.targetPct}%`)}"><i class="z" style="left:${zero}%"></i><b style="left:${Math.min(zero, at)}%;width:${Math.abs(at - zero)}%" class="${eq >= 0 ? "up" : "down"}"></b><i class="m" style="left:${at}%"></i></span>
-      <p class="acct-ends"><span>Floor ${B.floorPct}%</span><span>Target +${B.targetPct}%</span></p></div>
-      <div class="acct-b"><h3>Today</h3><p class="acct-v"><b class="${T.resultPct > 0 ? "up" : T.resultPct < 0 ? "down" : ""}">${pct2(T.resultPct)}</b><span class="k">${T.openRiskPct}% of ${T.budgetPct}% at risk</span></p><p class="acct-d">${esc(roomSay())}</p></div>`;
+    const B = book, T = B.today, eq = B.equityPct, open = openMine(), tone = (x) => (x > 0 ? "up" : x < 0 ? "down" : "");
+    const since = B.start ? fmtDay.format(new Date(B.start)) : "";
+    const stats = tile("Account", pct2(eq), since ? `since ${esc(since)}` : "since the start", tone(eq))
+      + tile("To the target", `${+(B.targetPct - eq).toFixed(2)}%`, `target +${B.targetPct}%`)
+      + tile("Above the floor", `${+(eq - B.floorPct).toFixed(2)}%`, `floor ${B.floorPct}%`, eq - B.floorPct < 2 ? "down" : "")
+      + tile("Lost today", `${+T.lostPct.toFixed(2)}%`, T.stopped ? `limit reached, next day at ${nextDay()}` : `of your ${T.budgetPct}% day limit`, T.stopped ? "down" : "")
+      + tile("Risk a trade", `${B.riskPct}%`, B.brake ? "halved: the brake is on" : B.maxOpen === 1 ? "one trade at a time" : `${B.maxOpen} trades at a time`, B.brake ? "down" : "");
+    const mkt = (f) => `<span class="day-mkt"><b>${esc(f.coin)}</b><span class="k">/USD</span><span class="tf">${esc(f.tf || "")}</span></span>`;
+    const side = (f) => `<span class="side ${f.side === 1 ? "buy" : "sell"}">${ic(f.side === 1 ? "i-arr-up" : "i-arr-down")}${f.side === 1 ? "Long" : "Short"}</span>`;
+    const row = (f, cells) => `<tr data-id="${esc(f.id)}" data-coin="${esc(f.coin)}" tabindex="0" aria-label="${esc(`${f.coin} ${sideW(f)}, open the trade`)}">${cells}</tr>`;
+    const yours = open.map((f) => { const [p, r, g] = liveCells(f), tn = toneOf(f); return row(f, `<td>${mkt(f)}</td><td>${side(f)}</td><td class="mono">${hhmm.format(new Date(f.orderAt))}</td><td class="num">${px(f.entry)}</td><td class="num">${px(f.stop)}</td><td class="num">${px(f.target)}</td><td class="num live">${p}</td><td class="num live">${r}</td><td class="live">${g}</td>`).replace("<tr ", `<tr${tn ? ` class="${tn}"` : ""} `); }).join("");
+    const st = open[0] && open[0].live && open[0].live.state;
+    const yourNote = !open.length ? "" : st === "entry" ? `Place a limit order at ${esc(px(open[0].entry))}. It fills only if price comes back to it.`
+      : `${Date.now() - open[0].orderAt < 15 * 60000 ? "Not in yet? Enter now at market. " : ""}Leave it until the stop or the target is hit.${B.maxOpen === 1 ? " No new trade until it closes." : ""}`;
+    const nexts = all.filter((f) => f.book && (f.book.book === "next" || f.book.book === "after")).sort((x, y) => (x.book.book === "next" ? 0 : 1) - (y.book.book === "next" ? 0 : 1) || rankOf(x) - rankOf(y));
+    const trig = (f) => { const pl = f.plan || {}, w = f.side === 1 ? "above" : "below", t = pl.need5 > 0 ? `5m close ${w} ${px(pl.need5)}` : pl.need15 > 0 ? `15m close ${w} ${px(pl.need15)}` : "the turn's close"; return `<span class="mine-trig">${esc(t)}</span>`; };
+    const nextRows = T.stopped ? "" : nexts.map((f) => { const pl = f.plan || {}, p = prices.get(f.coin); return row(f, `<td>${mkt(f)}</td><td>${side(f)}</td><td>${esc(KZ[f.kz] || f.kz || "")}</td><td class="num">${trig(f)}</td><td class="num">${pl.stop > 0 ? px(pl.stop) : NIL}</td><td class="num">${pl.target > 0 ? px(pl.target) : NIL}</td><td class="num live">${Number.isFinite(p) ? px(p) : NIL}</td><td class="num">${NIL}</td><td>${stepsHtml(f)}</td>`); }).join("");
+    const nextNote = T.stopped ? "" : !nexts.length ? "" : open.length ? `When ${esc(open.map((f) => f.coin).join(" and "))} closes, the first of these to enter is yours` : "The first of these to enter is yours";
+    el.innerHTML = `<div class="acct-stats">${stats}</div>
+      <div class="tbl-wrap"><table id="dayMine" class="trades day-table day-mine">${head}<tbody>${sec("Your trade", "i-check", yourNote)}${yours || empty(T.stopped ? `No trade today: today's loss reached your limit. The next day starts at ${nextDay()}.` : "No trade open. Take the first trade under Next that enters.")}${sec("Next", "i-hourglass", nextNote)}${nextRows || empty(T.stopped ? "Nothing until the next day." : "Nothing that fits your rules is setting up yet. A setup shows here while it sets up.")}</tbody></table></div>`;
   }
-  // D177: Your trades, the same table: what to enter, what to wait for
-  function doThis(f) {
-    const up = f.side === 1, b = f.book.book, pl = f.plan || {}, tf = pl.need5 > 0 ? "5m" : "15m", trig = pl.need5 > 0 ? pl.need5 : pl.need15, st = f.live && f.live.state;
-    if (b === "next") return `<span class="day-do wait">Wait: enter at a ${tf} close ${up ? "above" : "below"} ${esc(px(trig))}</span>`;
-    if (st === "entry") return `<span class="day-do enter">Place a limit order at ${esc(px(f.entry))}</span>`;
-    if (Date.now() - f.orderAt < 15 * 60000) return `<span class="day-do enter">Enter now at ${esc(px(f.entry))}</span>`;
-    return `<span class="day-do in">In your trade</span>`;
+  // the panel's prices and the open trade's R, live from Kraken's price
+  function paintAcctR(c) {
+    for (const tr of document.querySelectorAll(`#dayMine tr[data-coin="${c}"]`)) {
+      const f = all.find((x) => x.id === tr.dataset.id); if (!f) continue;
+      const cells = tr.querySelectorAll("td.live");
+      if (cells.length === 3) { const [p, r, g] = liveCells(f); cells[0].innerHTML = p; cells[1].innerHTML = r; cells[2].innerHTML = g; tr.classList.toggle("up", toneOf(f) === "up"); tr.classList.toggle("down", toneOf(f) === "down"); }
+      else if (cells.length === 1) { const p = prices.get(f.coin); cells[0].innerHTML = Number.isFinite(p) ? px(p) : NIL; }
+    }
   }
-  function paintBookTable(cols, head, rowHtml) {
-    const t = $("dayBookTable"); if (!t) return;
-    const mine = all.filter(isMine).sort((a, b) => (b.book.book === "next") - (a.book.book === "next") || b.orderAt - a.orderAt);
-    const sec = `<tr class="sec" data-sec="yours"><td colspan="${COLS_ALL}"><span class="sec-name">${ic("i-check")}Your trades</span><span class="sec-n">${mine.length}</span></td></tr>`;
-    const body = mine.length ? mine.map((f) => rowHtml(f, doThis(f))).join("") : `<tr><td colspan="${COLS_ALL}" class="day-empty"><span>Nothing to take right now.</span></td></tr>`;
-    t.innerHTML = cols + head.replace(">Status</th>", ">Do this</th>") + `<tbody>${sec}${body}</tbody>`;
-  }
-  const COLS_ALL = 11;
-  // D177: a trade the book takes: open in it, or next (forming, it fits today's budget)
-  const isMine = (x) => !!(x && x.book && (x.book.book === "next" || (x.book.book === true && x.entry > 0 && !(x.result && Number.isFinite(x.result.R)))));
-  const roomSay = () => {
-    if (!book) return "";
-    const T = book.today;
-    if (T.lostPct > 0 && T.lostPct + book.riskPct > T.budgetPct + 1e-9) return `Today's ${T.budgetPct}% is used by losses: no new trade today`;
-    return T.canTake > 0 ? `Room for ${T.canTake} more today at ${book.riskPct}%` : `Today's ${T.budgetPct}% is in use: a new trade waits for one to close`;
-  };
   function oneReading(list) {
     // D176: the reading the server counts leads its take (server.forward_folds, the backtest's order); the others go under it
     const rankOf_ = (f) => (f.folded && f.folded.why === "same take" ? 1e12 : (rankFn || rankOf)(f));
@@ -233,8 +249,9 @@
   const posCell = (f, k) => { if (f[k] > 0) return px(f[k]); const pl = planOf(f); return pl && pl.expected && pl[k] > 0 ? `<span class="day-exp" data-tip="Expected: the position its best variant trades if the turn closes at its trigger, by its own rules">${px(pl[k])}</span>` : NIL; };
   function paintPrices(c) {
     if (!shown) return;
-    for (const tr of document.querySelectorAll(`#dayTable tr[data-coin="${c}"], #dayBookTable tr[data-coin="${c}"]`)) {
-      const f = rows.find((x) => x.id === tr.dataset.id) || all.find((x) => x.id === tr.dataset.id); if (!f) continue;
+    paintAcctR(c);
+    for (const tr of document.querySelectorAll(`#dayTable tr[data-coin="${c}"]`)) {
+      const f = rows.find((x) => x.id === tr.dataset.id); if (!f) continue;
       const [p, r, g] = liveCells(f), cells = tr.querySelectorAll("td.live");
       if (cells.length === 3) { cells[0].innerHTML = p; cells[1].innerHTML = r; cells[2].innerHTML = g; }
       tr.classList.toggle("up", toneOf(f) === "up"); tr.classList.toggle("down", toneOf(f) === "down");
@@ -244,7 +261,7 @@
     const n = (k) => rows.filter((f) => (!coin || f.coin === coin) && (!k || stepOf(f)[0] === k)).length;
     // D154: the program's setups enter at the confirmation's close (a market entry), so a trade goes from Forming to In trade; the
     // step between (an entry at a price that must come back first) shows only while a trade is in it
-    $("dayFilter").innerHTML = [["", "All"], ["forming", "Forming"], ["order", "Waiting for entry"], ["intrade", "In trade"]].filter(([k]) => k !== "order" || n(k) || step === k).map(([k, w]) => `<button type="button" data-step="${k}" aria-pressed="${step === k}"${TIP[k] ? ` data-tip="${TIP[k]}"` : ""}>${w} <span class="n">${n(k)}</span></button>`).join("");
+    $("dayFilter").innerHTML = [["", "All"], ["forming", "Setting up"], ["order", "Waiting for entry"], ["intrade", "In trade"]].filter(([k]) => k !== "order" || n(k) || step === k).map(([k, w]) => `<button type="button" data-step="${k}" aria-pressed="${step === k}"${TIP[k] ? ` data-tip="${TIP[k]}"` : ""}>${w} <span class="n">${n(k)}</span></button>`).join("");
     const coins = [...new Set(rows.map((f) => f.coin))].sort(), sel = $("dayCoin");
     if (coin && !coins.includes(coin)) coin = "";
     sel.innerHTML = `<option value="">All coins</option>` + coins.map((c) => `<option${c === coin ? " selected" : ""}>${esc(c)}</option>`).join("");
@@ -253,14 +270,12 @@
   // grey bars where the rows will be
   function skeleton(why) {
     // D166, the trader: "the skeletons ... are horribly broken": the loaded layout's own pieces, their numbers grey until known
-    $("dayFilter").innerHTML = [["All", true], ["Forming"], ["In trade"]].map(([w, on]) => `<button type="button" disabled aria-pressed="${!!on}">${w} <span class="n skel-n"></span></button>`).join("");
+    $("dayFilter").innerHTML = [["All", true], ["Setting up"], ["In trade"]].map(([w, on]) => `<button type="button" disabled aria-pressed="${!!on}">${w} <span class="n skel-n"></span></button>`).join("");
     const sel = $("dayCoin"); if (sel && !sel.options.length) sel.innerHTML = `<option value="">All coins</option>`;
     const since = offSince();
     const say = why ? `<tr class="day-catch"><td colspan="11" role="status">${ic("i-loader")}<span>${since ? `The system was off since ${esc(since)}: getting the candles of that time` : "Getting the latest candles"}</span></td></tr>` : "";
     const bar = (w) => `<span class="skel-bar" style="width:${w}%"></span>`, row = `<tr class="skel-row" aria-hidden="true">${[60, 50, 60, 40, 60, 60, 60, 60, 50, 60, 70].map((w, i) => `<td${i === 2 || i === 3 || i === 5 || i === 6 || i === 9 ? ' class="hide-narrow"' : ""}>${bar(w)}</td>`).join("")}</tr>`;
     $("dayTable").innerHTML = `<thead><tr><th scope="col">Market</th><th scope="col">Side</th><th scope="col" class="hide-narrow">Window</th><th scope="col" class="hide-narrow">Since</th><th scope="col" class="num">Entry</th><th scope="col" class="num hide-narrow">Stop</th><th scope="col" class="num hide-narrow">Target</th><th scope="col" class="num">Price</th><th scope="col" class="num">Open R</th><th scope="col" class="hide-narrow">Progress</th><th scope="col">Status</th></tr></thead><tbody aria-busy="true">${say}${row.repeat(6)}</tbody>`;
-    // D177: Your trades in its loaded shape: the header, its section, one row (the height of "Nothing to take right now")
-    const bt = $("dayBookTable"); if (bt) bt.innerHTML = $("dayTable").innerHTML.split("<tbody")[0].replace(">Status</th>", ">Do this</th>") + `<tbody aria-busy="true"><tr class="sec" data-sec="yours"><td colspan="11"><span class="sec-name">${ic("i-check")}Your trades</span><span class="sec-n skel-n"></span></td></tr><tr><td colspan="11" class="day-empty"><span>&nbsp;${bar(30)}</span></td></tr></tbody>`;
     paintAcct();
     if (why) paintFoot(true);
     else { const ft = $("dayFoot"), it = (w) => `<span class="day-foot-i"><span class="skel-bar" style="width:${w}px"></span></span>`; if (ft) ft.innerHTML = [250, 114, 114, 134, 96].map(it).join("") + `<span class="day-foot-gap"></span>` + it(133); } // the footer's items at their measured widths: they wrap as the loaded ones do
@@ -280,7 +295,7 @@
         const won = shut.filter((f) => f.result.R > 0).length, sumR = shut.reduce((a, f) => a + f.result.R, 0);
         const how = closed ? `${won} won, ${closed - won} lost, ${sumR > 0 ? "+" : ""}${+sumR.toFixed(2)}R` : "";
         const info = how ? `<button type="button" class="info-i" data-tip="${how}" aria-label="${how}"><svg class="ic" aria-hidden="true" focusable="false"><use href="#i-info"/></svg></button>` : "";
-        const parts = [inTrade ? `<b>${inTrade}</b> in trade` : "", waiting ? `<b>${waiting}</b> waiting` : "", formingN ? `<b>${formingN}</b> forming` : "", nearN ? `<b>${nearN}</b> near` : "", closed ? `<b>${closed}</b> closed${info}` : ""].filter(Boolean);
+        const parts = [inTrade ? `<b>${inTrade}</b> in trade` : "", waiting ? `<b>${waiting}</b> waiting` : "", formingN ? `<b>${formingN}</b> setting up` : "", nearN ? `<b>${nearN}</b> near` : "", closed ? `<b>${closed}</b> closed${info}` : ""].filter(Boolean).map((x) => `<span class="nw">${x}</span>`);
         const counts = wait ? '<span class="skel-bar" style="width:60px"></span>' : parts.length ? parts.join('<span class="sep"> · </span>') : "No trades";
         // D157, the trader: "they're not aligned ... no need to say finished ... I don't need the now": every card the same rows, the
         // name, the time, the trades open in it and the trades of today's window that closed; the bar says how far it is
@@ -290,18 +305,18 @@
     }
     if (wait) { skeleton(true); return; }
     paintBar();
-    const list = rows.filter((f) => (!coin || f.coin === coin) && (!step || stepOf(f)[0] === step));
+    const mineOpen = new Set(openMine().map((f) => f.id)); // D177, the trader: "I'm already in it and I see it in the top section"
+    const list = rows.filter((f) => !mineOpen.has(f.id) && (!coin || f.coin === coin) && (!step || stepOf(f)[0] === step));
     const COLS = 11;
     const cols = `<colgroup><col class="c-mkt"><col class="c-side"><col class="c-win hide-narrow"><col class="c-since hide-narrow"><col class="c-px"><col class="c-px hide-narrow"><col class="c-px hide-narrow"><col class="c-px"><col class="c-r"><col class="c-prog hide-narrow"><col class="c-st"></colgroup>`;
     const head = `<thead><tr><th scope="col">Market</th><th scope="col">Side</th><th scope="col" class="hide-narrow">Window</th><th scope="col" class="hide-narrow">Since</th><th scope="col" class="num">Entry</th><th scope="col" class="num hide-narrow">Stop</th><th scope="col" class="num hide-narrow">Target</th><th scope="col" class="num">Price</th><th scope="col" class="num">Open R</th><th scope="col" class="hide-narrow">Progress<button type="button" class="info-i" data-tip="Where price sits between the stop on the left and the target on the right. The thin line is the entry." aria-label="Where price sits between the stop on the left and the target on the right. The thin line is the entry."><svg class="ic" aria-hidden="true" focusable="false"><use href="#i-info"/></svg></button></th><th scope="col">Status</th></tr></thead>`;
     // D156: Backtest and Forward each with its own icon (the rail's), its trades and the share won
     const rec = (p, word, icon) => `<span class="day-rec" data-tip="${word}: ${p && p.n ? `${p.n} closed trades, ${pct(p.win)} won` : "no closed trade yet"}">${ic(icon)}<span class="k">${word}</span> ${p && p.n ? `${p.n} · ${pct(p.win)}` : "none yet"}</span>`;
     // the families of a part of the list, the most trusted first; sec keeps a family folded apart in each section
-    // D177: one row, for the detector's table and for Your trades (its last cell given: what to do)
-    const rowHtml = (f, last) => {
+    const rowHtml = (f) => {
           const [cls, word, , icon] = stepOf(f), t = sinceOf(f), [p, r, gg] = liveCells(f);
           const tone = toneOf(f);
-          return `<tr data-id="${esc(f.id)}" data-coin="${esc(f.coin)}"${tone ? ` class="${tone}"` : ""} tabindex="0" aria-label="${esc(`${f.coin} ${f.side === 1 ? "long" : "short"}, ${word}, open the review`)}"><td><span class="day-mkt"><b>${esc(f.coin)}</b><span class="k">/USD</span><span class="tf">${esc(f.tf)}</span></span></td><td><span class="side ${f.side === 1 ? "buy" : "sell"}">${ic(f.side === 1 ? "i-arr-up" : "i-arr-down")}${f.side === 1 ? "Long" : "Short"}</span></td><td class="hide-narrow">${esc(KZ[f.kz] || f.kz)}</td><td class="mono hide-narrow">${esc(dayKey.format(new Date(t)) === today ? hhmm.format(new Date(t)) : dayHhmm.format(new Date(t)))}</td><td class="num">${posCell(f, "entry")}</td><td class="num hide-narrow">${posCell(f, "stop")}</td><td class="num hide-narrow">${posCell(f, "target")}</td><td class="num live">${p}</td><td class="num live">${r}</td><td class="live hide-narrow">${gg}</td><td>${last != null ? last : `<span class="day-st day-${cls}">${ic(icon)}${word}</span>${callOf(f)}`}</td></tr>`; // D173 (19.5), D177
+          return `<tr data-id="${esc(f.id)}" data-coin="${esc(f.coin)}"${tone ? ` class="${tone}"` : ""} tabindex="0" aria-label="${esc(`${f.coin} ${f.side === 1 ? "long" : "short"}, ${word}, open the review`)}"><td><span class="day-mkt"><b>${esc(f.coin)}</b><span class="k">/USD</span><span class="tf">${esc(f.tf)}</span></span></td><td><span class="side ${f.side === 1 ? "buy" : "sell"}">${ic(f.side === 1 ? "i-arr-up" : "i-arr-down")}${f.side === 1 ? "Long" : "Short"}</span></td><td class="hide-narrow">${esc(KZ[f.kz] || f.kz)}</td><td class="mono hide-narrow">${esc(dayKey.format(new Date(t)) === today ? hhmm.format(new Date(t)) : dayHhmm.format(new Date(t)))}</td><td class="num">${posCell(f, "entry")}</td><td class="num hide-narrow">${posCell(f, "stop")}</td><td class="num hide-narrow">${posCell(f, "target")}</td><td class="num live">${p}</td><td class="num live">${r}</td><td class="live hide-narrow">${gg}</td><td><span class="day-st day-${cls}">${ic(icon)}${word}</span>${callOf(f)}</td></tr>`; // D173 (19.5), D177
     };
     const families = (part, sec) => {
       const groups = new Map();
@@ -318,13 +333,12 @@
     const playing = rest.filter((f) => !["forming", "near"].includes(stepOf(f)[0]) && isToday(f)), carried = rest.filter((f) => !["forming", "near"].includes(stepOf(f)[0]) && !isToday(f)), forming = rest.filter((f) => ["forming", "near"].includes(stepOf(f)[0]));
     const section = (name, icon, part, sec) => {
       if (!part.length) return "";
-      if (sec !== "forming") return `<tr class="sec" data-sec="${sec}"><td colspan="${COLS}"><span class="sec-name">${ic(icon)}${name}</span><span class="sec-n">${part.length}</span></td></tr>${families(part, sec)}`;
-      const open = formingOpen; // D177: shut by default, each viewer's choice remembered
-      return `<tr class="sec" data-sec="${sec}"><td colspan="${COLS}"><button type="button" class="sec-toggle" data-sec-toggle="forming" aria-expanded="${open}">${ic("i-down")}<span class="sec-name">${ic(icon)}${name}</span><span class="sec-n">${part.length}</span></button></td></tr>${open ? families(part, sec) : ""}`;
+      const open = secOpen(sec);
+      return `<tr class="sec" data-sec="${sec}"><td colspan="${COLS}"><button type="button" class="sec-toggle" data-sec-toggle="${sec}" aria-expanded="${open}">${ic("i-down")}<span class="sec-name">${ic(icon)}${name}</span><span class="sec-n">${part.length}</span></button></td></tr>${open ? families(part, sec) : ""}`;
     };
-    const body = section("In trade today", "i-pulse", playing, "play") + section("Carried over", "i-clock", carried, "carried") + section("Forming", "i-hourglass", forming, "forming") || `<tr><td colspan="${COLS}" class="day-empty"><span>${rows.length ? "No trade matches this filter." : "No trade open. The system checks the closed 5m candles every five minutes."}</span></td></tr>`;
+    const body = section("In trade today", "i-pulse", playing, "play") + section("Carried over", "i-clock", carried, "carried") + section("Setting up", "i-hourglass", forming, "forming") || `<tr><td colspan="${COLS}" class="day-empty"><span>${rows.length ? "No trade matches this filter." : "No trade open. The system checks the closed 5m candles every five minutes."}</span></td></tr>`;
     $("dayTable").innerHTML = cols + head + `<tbody>${body}</tbody>`;
-    paintAcct(); paintBookTable(cols, head, rowHtml); // D177
+    paintAcct(); // D177
     const th = $("dayTable").tHead; if (th) $("dayTable").style.setProperty("--day-th", th.getBoundingClientRect().height + "px"); // a family row sticks right under the header
     restack();
     paintFoot();
@@ -349,7 +363,7 @@
     const closedToday = done.filter(isToday), won = closedToday.filter((f) => f.result.R > 0).length, lost = closedToday.length - won;
     const dayR = closedToday.reduce((s, f) => s + f.result.R, 0), total = closedToday.length + n("intrade");
     const day = item("i-calendar", `<span>Today <b>${total}</b> trade${total === 1 ? "" : "s"}${closedToday.length ? ` <span class="k">·</span> <span class="${won ? "up" : ""}">${won} won</span> <span class="k">·</span> <span class="${lost ? "down" : ""}">${lost} lost</span> <span class="k">·</span> <span class="${dayR > 0 ? "up" : dayR < 0 ? "down" : ""}">${dayR > 0 ? "+" : ""}${dayR.toFixed(1)}R</span>` : ""}</span>`); // no tip (the trader)
-    el.innerHTML = behind + day + item("i-pulse", `${n("intrade")} in trade today`) + (n("order") ? item("i-clock", `${n("order")} waiting today`) : "") + item("i-hourglass", `${n("forming")} forming today`) + (n("near") ? item("i-search", `${n("near")} near a level today`, TIP.near) : "")
+    el.innerHTML = behind + day + item("i-pulse", `${n("intrade")} in trade today`) + (n("order") ? item("i-clock", `${n("order")} waiting today`) : "") + item("i-hourglass", `${n("forming")} setting up today`) + (n("near") ? item("i-search", `${n("near")} near a level today`, TIP.near) : "")
       + item("i-clock", `${carried} carried over open`) + (carriedWaiting ? item("i-clock", `${carriedWaiting} carried over waiting`) : "")
       + `<button type="button" class="day-foot-i day-log-btn" id="dayLogBtn">${ic("i-list")}<span>Today's log</span></button>`
       + `<span class="day-foot-gap"></span>`
@@ -358,7 +372,7 @@
   // D168, the trader: "a couple of them was forming and then they disappeared all of a sudden. There's no assurance on what's
   // going on behind the scenes": the day of the system, each moment at its minute (GET /api/live/log): the checks, every setup
   // that started forming and how it ended, every entry and exit. Nothing on Live changes; the log is a dialog from the footer.
-  const LOG_KIND = { forming: ["i-hourglass", "Forming"], ended: ["i-x", "No trade"], entry: ["i-pulse", "Entered"], won: ["i-check", "Won"], lost: ["i-x", "Lost"], check: ["i-zap", "Check"], error: ["i-x", "Check failed"], moved: ["i-zap", "Kept as shown"], late: ["i-clock", "Shown late"] }; // D173
+  const LOG_KIND = { forming: ["i-hourglass", "Setting up"], ended: ["i-x", "No trade"], entry: ["i-pulse", "Entered"], won: ["i-check", "Won"], lost: ["i-x", "Lost"], check: ["i-zap", "Check"], error: ["i-x", "Check failed"], moved: ["i-zap", "Kept as shown"], late: ["i-clock", "Shown late"] }; // D173
   async function openLog() {
     const dlg = $("dayLog"); if (!dlg) return;
     $("dayLogSum").textContent = "Loading.";
@@ -398,9 +412,9 @@
   // D157: the family rows stack under each other while the table scrolls (ui-kit.js stackRows)
   function restack() { if (typeof stackRows === "function") stackRows(document.querySelectorAll("#dayTable tr.grp"), 44); }
   addEventListener("resize", () => { if (shown) restack(); });
-  // D177: a row of Your trades opens its trade, by mouse or key, as a row of the detector's table
-  document.addEventListener("click", (e) => { const tr = e.target.closest && e.target.closest("#dayBookTable tr[data-id]"); if (tr) openRow(tr); });
-  document.addEventListener("keydown", (e) => { if ((e.key === "Enter" || e.key === " ") && e.target.matches && e.target.matches("#dayBookTable tr[data-id]")) { e.preventDefault(); openRow(e.target); } });
+  // D177: a row of the panel opens its trade, by mouse or key, as a row of the detector's table
+  document.addEventListener("click", (e) => { const tr = e.target.closest && e.target.closest("#dayMine tr[data-id]"); if (tr) openRow(tr); });
+  document.addEventListener("keydown", (e) => { if ((e.key === "Enter" || e.key === " ") && e.target.matches && e.target.matches("#dayMine tr[data-id]")) { e.preventDefault(); openRow(e.target); } });
   function openRow(tr) { if (!tr || !tr.dataset.id) return; history.pushState({ nx: 1 }, "", "/live/trade/" + encodeURIComponent(tr.dataset.id)); readHash(); }
   const table = $("dayTable");
   if (table) {

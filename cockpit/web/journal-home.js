@@ -8,7 +8,7 @@
   const berlin = new Intl.DateTimeFormat("en-GB", { timeZone: "Europe/Berlin", hour: "2-digit", minute: "2-digit" });
   const dayFmt = new Intl.DateTimeFormat("en-CA", { timeZone: "Europe/Berlin", year: "numeric", month: "2-digit", day: "2-digit" });
   const KZ = { London: "London", NYAM: "New York AM", NYPM: "New York PM", Out1: "After London", Out2: "New York midday", Out3: "After New York PM", Asia: "Asia" };
-  const STATE = { forming: "Forming", entry: "Entry", active: "Running" };
+  const STATE = { forming: "Setting up", entry: "Entry", active: "Running" };
   const dayOf = (t) => dayFmt.format(new Date(t));
   const r2 = (x) => (x >= 0 ? "+" : "") + x.toFixed(2) + "R";
   async function api(method, url, body) {

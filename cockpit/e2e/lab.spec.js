@@ -1914,13 +1914,13 @@ test.describe("the Lab", () => {
     await expect.poll(() => page.evaluate(() => ChartView.chart.replay.state().moment)).toBeLessThan(s.moment);
   });
 
-  test("a dozen trades forming in one check: only the ones Take these holds speak, in one toast with one sound; the bell mutes", async ({ page }) => {
+  test("a dozen trades forming in one check: only the ones your book takes speak, in one toast with one sound; the bell mutes", async ({ page }) => {
     // D157, the trader: "dozens of setups occur, the beeping is annoying". D177: "to have 30 notifications in a minute, there
     // has to be some kind of filtering": only a trade to take alerts (it forms and fits today's budget), the rest is on Live
     const at = AT - 2 * 3600000;
     await page.goto(`/review?asof=${ASOF}`); await expect(page.locator("h1")).toBeVisible();
     const post = (body) => page.evaluate((b) => fetch("/api/lab/findings/import", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(b) }).then((r) => r.status), body);
-    expect(await page.evaluate(() => fetch("/api/settings", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ riskPct: 0.5, account: { dayBudgetPct: 2 } }) }).then((r) => r.status))).toBe(200);
+    expect(await page.evaluate(() => fetch("/api/settings", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ riskPct: 0.5, account: { dayBudgetPct: 2, maxOpen: 10 } }) }).then((r) => r.status))).toBe(200);
     const coins = ["BTC", "ETH", "SOL", "XRP", "DOGE", "LTC", "ADA", "ALGO", "BNB", "DOT", "LINK", "ATOM"];
     const mk = (c, k) => ({ id: `live|${c}|autopsy-forming|${k}|1|London: Asia low break`, coin: c, tf: "5m", side: 1, kz: "London", setup: "London: Asia low break (forming)", orderAt: at + k, touchAt: at + k, entry: null, stop: null, target: null, facts: [], plan: { level: 1, need5: 1.01, entry: 1.01, stop: 0.99, target: 1.04, expected: true, key: "L1" }, live: { state: "forming", since: at + k } });
     await page.evaluate(() => NexusAlerts.pollLive()); // the first check is what was there already

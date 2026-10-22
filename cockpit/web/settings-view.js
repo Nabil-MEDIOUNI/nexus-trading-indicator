@@ -46,7 +46,8 @@
           <div class="set-grid">
             ${num("stSize", "Size", "USD", acc.size, 100, 10000000, 100, "The account's nominal capital")}
             ${num("stRisk", "Risk a trade", "%", s.riskPct, 0.1, 5, 0.1, "1R, the loss when a stop is hit")}
-            ${num("stBudget", "Day budget", "%", acc.dayBudgetPct == null ? 2 : acc.dayBudgetPct, 0.1, 3, 0.1, "The most a day may lose, open trades counted at their stops")}
+            ${num("stBudget", "Day budget", "%", acc.dayBudgetPct == null ? 1 : acc.dayBudgetPct, 0.1, 3, 0.1, "The most a day may lose, open trades counted at their stops")}
+            ${num("stOpen", "Trades open at once", "", acc.maxOpen == null ? 1 : acc.maxOpen, 1, 10, 1, "Your book takes the next trade only when one closes")}
             ${num("stBrake", "Brake from", "% down", acc.brakePct == null ? 3 : acc.brakePct, 0.5, 50, 0.5, "From here down a trade risks half")}
             <div class="field set-num"><label for="stStart">Evaluation started</label><div class="set-unit"><input id="stStart" type="date" value="${esc(acc.startAt ? new Date(acc.startAt).toISOString().slice(0, 10) : "")}" aria-describedby="stStartH"></div><p class="set-help" id="stStartH">Your account on Live counts from this day</p></div>
             ${num("stPass", "Target", "%", acc.passPct, 1, 100, 0.5, "The gain that passes the evaluation")}
@@ -140,7 +141,7 @@
   async function wireTrading() {
     if (!settings) {
       const s = await fetch("/api/settings", { cache: "no-store" }).then((r) => r.json()).then((j) => j.settings).catch(() => null);
-      settings = s || { sounds: true, coins: [], setups: [], riskPct: 0.5, account: { size: 5000, passPct: 10, floorPct: 6, dayBudgetPct: 2, brakePct: 3 } };
+      settings = s || { sounds: true, coins: [], setups: [], riskPct: 1, account: { size: 5000, passPct: 10, floorPct: 6, dayBudgetPct: 1, brakePct: 3, maxOpen: 1 } };
       if (partNow() === "trading") render(); return;
     }
     const form = $("setTrading"); if (!form) return;
@@ -153,7 +154,7 @@
       const my = ++seq;
       const body = {
         sounds: $("stSounds").checked, riskPct: +$("stRisk").value,
-        account: { size: +$("stSize").value, passPct: +$("stPass").value, floorPct: +$("stFloor").value, dayBudgetPct: +$("stBudget").value, brakePct: +$("stBrake").value, ...($("stStart").value ? { startAt: $("stStart").value } : {}) }, // D177: the book's budget, brake and start
+        account: { size: +$("stSize").value, passPct: +$("stPass").value, floorPct: +$("stFloor").value, dayBudgetPct: +$("stBudget").value, brakePct: +$("stBrake").value, maxOpen: +$("stOpen").value, ...($("stStart").value ? { startAt: $("stStart").value } : {}) }, // D177: the book's budget, brake and start
         coins: [...form.querySelectorAll('input[name="coin"]:checked')].map((i) => i.value),
         setups: [], // every validated setup (D153: the list left the page)
       };
