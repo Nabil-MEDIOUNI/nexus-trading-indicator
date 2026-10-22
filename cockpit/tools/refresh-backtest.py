@@ -167,6 +167,9 @@ def forward_trades(post):
         if (
             len(parts) > 4
             and parts[2] == "autopsy"
+            and not f.get(
+                "folded"
+            )  # D176: a second reading of a take is no trade of the system
             and r.get("exit")
             and isinstance(r.get("R"), (int, float))
         ):

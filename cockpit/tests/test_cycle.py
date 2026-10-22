@@ -1221,7 +1221,7 @@ class RiskGate(unittest.TestCase):
         )
         self.assertEqual(
             g[f"live|SOL|autopsy|L3|{self.DAY0 + 40 * M}|1"]["why"],
-            ["The day's 1R is lost already"],
+            ["today's loss already reached your limit of 1R"],
         )
 
     def test_the_same_side_cap_and_the_day_cap(self):
@@ -1229,15 +1229,35 @@ class RiskGate(unittest.TestCase):
             self.t(9, "XRP", start=5),
             self.t(8, "ADA", side=-1, start=6),
         ]
-        g = server.risk_gate(rows, {"dayStopR": 1, "sameSideMax": 3, "perDayMax": 4})
+        g = server.risk_gate(rows, {"dayStopR": 1, "sameSideMax": 3, "perDayMax": 3})
         self.assertEqual(
-            g[rows[3]["id"]]["why"], ["3 trades already open on the long side"]
+            g[rows[3]["id"]]["why"],
+            [
+                "3 longs were open when it entered (BTC, ETH and SOL) and your limit is 3 at once",
+                "3 trades were already taken today and your limit is 3 a day",
+            ],
         )
         self.assertEqual(
             g[rows[4]["id"]]["why"],
-            ["4 trades already today"],
-            "a short is not on the long side, but the day is full",
+            ["3 trades were already taken today and your limit is 3 a day"],
+            "a short is not on the long side, but the day is full (the blocked XRP takes no place)",
         )
+
+    def test_a_blocked_trade_is_skipped_and_never_counts_as_open(self):
+        # D176, the trader: "i really don't understand this blocked": ETH was blocked for 3 shorts open, then counted as open,
+        # so LINK in the same minute read 4
+        rows = [self.t(i, c, side=-1) for i, c in enumerate(["BTC", "SOL", "DOGE"])] + [
+            self.t(7, "ETH", side=-1, start=5),
+            self.t(8, "LINK", side=-1, start=5),
+        ]
+        g = server.risk_gate(rows, {"dayStopR": 9, "sameSideMax": 3, "perDayMax": 9})
+        for r in rows[3:]:
+            self.assertEqual(
+                g[r["id"]]["why"],
+                [
+                    "3 shorts were open when it entered (BTC, DOGE and SOL) and your limit is 3 at once"
+                ],
+            )
 
     def test_one_take_counts_once(self):
         a, b = self.t(1, "BTC", touch=self.DAY0), self.t(2, "BTC", touch=self.DAY0)
@@ -1340,3 +1360,53 @@ class ExpectedPosition(unittest.TestCase):
         bad = self.row(0.99)  # a sell with its stop under the entry is no position
         lab_store.import_findings(self.dir, [bad], "live")
         self.assertEqual(sorted(self.plan()[0]), ["level", "need5"])
+
+
+class ForwardFolds(unittest.TestCase):
+    """D176, the trader: "two forward tests with same coin and almost same time, make sure we don't have such bugs": the forward
+    test counts as the backtest does, one trade per take (the best ranked reading) and one per coin at a time; the other
+    readings stay, marked with the trade they gave way to."""
+
+    def t(self, key, coin, touch, order, R=None, exit_at=None):
+        return {
+            "id": f"live|{coin}|autopsy|{key}|{order}|1",
+            "source": "live",
+            "coin": coin,
+            "setup": "NY PM: NY AM high or low break, x",
+            "touchAt": touch,
+            "orderAt": order,
+            "entry": 100.0,
+            "result": {"R": R, "at": exit_at, "exit": "stop"}
+            if R is not None
+            else None,
+        }
+
+    def test_one_trade_per_take_the_other_readings_folded_into_it(self):
+        a = self.t("L99", "SOL", END, END + 10 * M, -1, END + 600 * M)
+        b = self.t("L57", "SOL", END, END + 15 * M, -1, END + 600 * M)
+        c = self.t("L274", "SOL", END, END + 10 * M, -1, END + 600 * M)
+        folds = server.forward_folds([a, b, c])
+        self.assertEqual(len(folds), 2, "three readings of one take are one trade")
+        kept = ({a["id"], b["id"], c["id"]} - set(folds)).pop()
+        self.assertTrue(
+            all(v == {"into": kept, "why": "same take"} for v in folds.values())
+        )
+
+    def test_a_take_while_the_coin_trades_is_skipped_and_the_next_one_after_it_counts(
+        self,
+    ):
+        first = self.t("L1", "LTC", END, END + 5 * M, 1.5, END + 60 * M)
+        during = self.t("L2", "LTC", END + 20 * M, END + 30 * M, -1, END + 90 * M)
+        after = self.t("L3", "LTC", END + 70 * M, END + 75 * M, -1, END + 120 * M)
+        other = self.t("L2", "BTC", END + 20 * M, END + 30 * M, -1, END + 90 * M)
+        folds = server.forward_folds([first, during, after, other])
+        self.assertEqual(
+            folds, {during["id"]: {"into": first["id"], "why": "busy coin"}}
+        )
+
+    def test_an_open_trade_holds_its_coin(self):
+        open_ = self.t("L1", "ETH", END, END + 5 * M)
+        later = self.t("L2", "ETH", END + 100 * M, END + 110 * M, 1.5, END + 200 * M)
+        self.assertEqual(
+            server.forward_folds([open_, later])[later["id"]]["why"], "busy coin"
+        )

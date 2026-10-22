@@ -917,6 +917,78 @@ def visible_findings():
     return [f for f in lab_call(lab_store.findings) if not archived(f)]
 
 
+def _pick_order():
+    """D176: the order a take's readings are picked in, the backtest's own (system_gate.system_of): the family's four year
+    record (its lower bound, family-backtest.json), then the setup with more backtest trades. Fixed by the research, never by
+    the forward results, so the forward test cannot pick its own winners."""
+    fb = (
+        read_json_file(
+            os.path.join(os.path.dirname(SETUPS_FILE), "family-backtest.json"), {}
+        )
+        or {}
+    ).get("families") or []
+    lb = {
+        b["family"]: edge_stats.lower_bound(
+            (b.get("rank") or b)["won"], (b.get("rank") or b)["n"]
+        )
+        for b in fb
+    }
+    n = {
+        str(s.get("key") or "").lower(): s.get("n") or 0
+        for s in (read_json_file(SETUPS_FILE, {}) or {}).get("setups") or []
+    }
+    return lambda f: (
+        -lb.get(setup_family(f.get("setup")), 0.0),
+        -n.get(finding_key(f) or "", 0),
+        f.get("orderAt") or 0,
+        str(f.get("id")),
+    )
+
+
+def forward_folds(items):
+    """D176, the trader: "two forward tests with same coin and almost same time": the forward test as the backtest counts it.
+    Per take (one coin, one level taken at one moment) one trade, the best ranked reading; per coin one trade at a time (a take
+    while the coin's trade runs is skipped). The others: {id: {"into": the trade kept, "why": "same take" or "busy coin"}}."""
+    trades = [
+        f
+        for f in items
+        if f.get("source") == "live" and f.get("entry") and not f.get("archived")
+    ]
+    order = _pick_order()
+    by_take = {}
+    for f in trades:
+        by_take.setdefault(
+            (f.get("coin"), f.get("touchAt") or f.get("orderAt")), []
+        ).append(f)
+    out, picked = {}, []
+    for xs in by_take.values():
+        xs.sort(key=order)
+        picked.append(xs[0])
+        for x in xs[1:]:
+            out[x["id"]] = {"into": xs[0]["id"], "why": "same take"}
+    picked.sort(key=lambda f: (f.get("orderAt") or 0, str(f.get("id"))))
+    busy = {}
+    for f in picked:
+        held = busy.get(f.get("coin"))
+        if held and (f.get("orderAt") or 0) < held[1]:
+            out[f["id"]] = {"into": held[0], "why": "busy coin"}
+            continue
+        r = f.get("result") or {}
+        busy[f.get("coin")] = (
+            f["id"],
+            r.get("at") if isinstance(r.get("at"), (int, float)) else float("inf"),
+        )
+    return out
+
+
+def forward_findings():
+    """The findings the records read (Statistics, the families, the setups' ranks): the visible ones without the folded
+    forward readings (D176)."""
+    items = visible_findings()
+    folds = forward_folds(items)
+    return [f for f in items if f.get("id") not in folds]
+
+
 # D173, the trader: "it was forming since 11 a.m. Then boom, it was added to a trade ... it entered long time ago": a setup that
 # joined the detector during the day (ATOM L201, used at 15:01 on 2026-10-21) brought that day's trades from before it ran, its
 # 11:40 order shown at 15:06 as a forward trade already near its stop. The forward test holds what the system took live: each
@@ -1000,6 +1072,8 @@ def risk_gate(items, account):
     day_stop = float(account.get("dayStopR") or 1)
     side_max = int(account.get("sameSideMax") or 3)
     day_max = int(account.get("perDayMax") or 5)
+    # D176: the trades the system takes (one per take, one per coin at a time); a folded reading carries no verdict of its own
+    folds = forward_folds(items)
     rows = sorted(
         (
             f
@@ -1007,20 +1081,13 @@ def risk_gate(items, account):
             if f.get("source") == "live"
             and f.get("entry")
             and isinstance(f.get("orderAt"), (int, float))
+            and f.get("id") not in folds
         ),
         key=lambda f: (f["orderAt"], str(f.get("id"))),
     )
-    takes, taken, out = set(), [], {}
+    taken, out = [], {}
     for f in rows:
         t = f["orderAt"]
-        take = (f.get("coin"), f.get("touchAt") or t)
-        if take in takes:  # one take counts once: its other readings share its verdict
-            out[f["id"]] = {
-                "ok": True,
-                "why": ["Another reading of a take already counted"],
-            }
-            continue
-        takes.add(take)
         day = (t - PROP_DAY_START_MS) // 86400000
         today = [
             g for g in taken if (g["orderAt"] - PROP_DAY_START_MS) // 86400000 == day
@@ -1031,24 +1098,36 @@ def risk_gate(items, account):
             if ((g.get("result") or {}).get("R") or 0) < 0
             and ((g.get("result") or {}).get("at") or 0) <= t
         )
-        open_side = sum(
-            1
+        opened = [
+            g
             for g in taken
             if g.get("side") == f.get("side")
             and g["orderAt"] <= t
             and not (((g.get("result") or {}).get("at") or float("inf")) <= t)
+        ]
+        open_side = len(opened)
+        # D176: the trades by name, as they stood when this one entered (one of them may have closed since)
+        names = [g.get("coin") for g in opened]
+        named = (
+            ", ".join(names[:-1]) + " and " + names[-1]
+            if len(names) > 1
+            else "".join(names)
         )
         why = []
+        side = "longs" if f.get("side") == 1 else "shorts"
         if lost >= day_stop:
-            why.append(f"The day's {day_stop:g}R is lost already")
+            why.append(f"today's loss already reached your limit of {day_stop:g}R")
         if open_side >= side_max:
             why.append(
-                f"{open_side} trades already open on the {'long' if f.get('side') == 1 else 'short'} side"
+                f"{open_side} {side} were open when it entered ({named}) and your limit is {side_max} at once"
             )
         if len(today) >= day_max:
-            why.append(f"{len(today)} trades already today")
+            why.append(
+                f"{len(today)} trades were already taken today and your limit is {day_max} a day"
+            )
         out[f["id"]] = {"ok": not why, "why": why}
-        taken.append(f)
+        if not why:  # D176: a blocked trade is one you skip: it is not open and takes no place in the day
+            taken.append(f)
     return out
 
 
@@ -1530,7 +1609,7 @@ def _report_findings():
     # longer runs is archived, D164), never every row ever recorded
     out = []
     seen = set()
-    for f in visible_findings():
+    for f in forward_findings():  # D176: one trade per take and per coin at a time
         part = {"live": "forward", "autopsy": "backtest"}.get(f.get("source"))
         if not part:
             continue
@@ -3477,7 +3556,7 @@ class AppHandler(BaseHTTPRequestHandler):
             fbt = os.path.getmtime(fb_path) if os.path.exists(fb_path) else 0
             fams = memo(
                 f"families:{fbt}",
-                lambda: edge_stats.families(visible_findings(), setups, fb),
+                lambda: edge_stats.families(forward_findings(), setups, fb),
             )
             self._json(
                 200,
@@ -3487,7 +3566,7 @@ class AppHandler(BaseHTTPRequestHandler):
                     "setups": memo(
                         f"setups-ranked:{fbt}",
                         lambda: edge_stats.setups_ranked(
-                            visible_findings(), setups, fams, own=bool(fb)
+                            forward_findings(), setups, fams, own=bool(fb)
                         ),
                     ),
                 },
@@ -3586,6 +3665,14 @@ class AppHandler(BaseHTTPRequestHandler):
             if live:
                 # D143: the detector's findings only (the page polls them every 30 seconds)
                 items = [f for f in items if f.get("source") == "live"]
+            folds = forward_folds(
+                items
+            )  # D176: one trade per take, one per coin at a time
+            if folds:
+                items = [
+                    dict(f, folded=folds[f["id"]]) if f.get("id") in folds else f
+                    for f in items
+                ]
             # D173 (19.5): every live trade with the risk gate's verdict, as a label
             gates = risk_gate(
                 [f for f in items if not f.get("archived")],

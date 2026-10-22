@@ -546,6 +546,19 @@ test.describe("the desk", () => {
     await expect(act).not.toContainText("Backtest");
   });
 
+  test("Forward counts one trade per take: a second setup's reading of the same take stays on its own page and says why", async ({ page }) => {
+    // D176, the trader: "two forward tests with same coin and almost same time, make sure we don't have such bugs"
+    await home(page);
+    const take = AT - 86400000, base = { coin: "SOL", tf: "5m", side: 1, kz: "NYPM", setup: `${FAM}, 5m entry, stop past the sweep, 1.5R`, touchAt: take, entry: 108.9, stop: 106.05, target: 113.2, result: { exit: "stop", R: -1, at: take + 3600000 }, live: { state: "closed", since: take } };
+    const a = { ...base, id: `live|SOL|autopsy|L99|${take + 600000}|1`, orderAt: take + 600000 }, b = { ...base, id: `live|SOL|autopsy|L57|${take + 900000}|1`, orderAt: take + 900000 };
+    expect(await page.evaluate((x) => fetch("/api/lab/findings/import", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(x) }).then((r) => r.status), { findings: [a, b], source: "live" })).toBe(200);
+    await page.goto(`/forward?asof=${ASOF}`);
+    await expect(page.locator(`#labItems [data-found-id="${a.id}"]`)).toHaveCount(1); // the first in the pick order
+    await expect(page.locator(`#labItems [data-found-id="${b.id}"]`)).toHaveCount(0);
+    await page.goto(`/forward/trade/${encodeURIComponent(b.id)}?asof=${ASOF}`);
+    await expect(page.locator("#labDetail .lab-note").filter({ hasText: "Not counted in the forward test" })).toContainText("another setup read the same take");
+  });
+
   test("Forward shows only the setups that run: the trades of setups that left stay out, no button offers them", async ({ page }) => {
     // D173, the trader: "I don't want to keep stuff that is coming from the past ... It doesn't have to be here"
     await home(page); await seed(page);
@@ -734,7 +747,7 @@ test.describe("the desk", () => {
 
   test("the sidebar's top: the search with its icon, the dates and the Filters on one row, a day row with its won, lost and R", async ({ page }) => {
     await home(page);
-    const at = AT - 3 * 86400000, mk = (k, R) => ({ id: `live|ALGO|w${k}|${k}|-1`, coin: "ALGO", tf: "5m", side: -1, kz: "Out1", setup: `${FAM}, 5m entry`, orderAt: at + k * 3600000, touchAt: at, entry: 0.097 + k / 1000, stop: 0.098 + k / 1000, target: 0.0955, facts: [], result: { exit: R > 0 ? "target" : "stop", R, at: at + k * 3600000 + 600000 }, live: { state: "closed", since: at } });
+    const at = AT - 3 * 86400000, mk = (k, R) => ({ id: `live|ALGO|w${k}|${k}|-1`, coin: "ALGO", tf: "5m", side: -1, kz: "Out1", setup: `${FAM}, 5m entry`, orderAt: at + k * 3600000, touchAt: at + k * 3600000 - 300000, entry: 0.097 + k / 1000, stop: 0.098 + k / 1000, target: 0.0955, facts: [], result: { exit: R > 0 ? "target" : "stop", R, at: at + k * 3600000 + 600000 }, live: { state: "closed", since: at } });
     expect(await page.evaluate((b) => fetch("/api/lab/findings/import", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(b) }).then((r) => r.status), { findings: [mk(1, 1.5), mk(2, 1.5), mk(3, -1)], source: "live" })).toBe(200);
     await page.goto(`/forward?asof=${ASOF}`);
     const day = page.locator(".lab-day-row").first();
