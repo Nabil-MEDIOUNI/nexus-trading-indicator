@@ -38,8 +38,15 @@
     { key: "London|pNYPM", kz: "London", ref: "pNYPM" }, { key: "London|pNYAM", kz: "London", ref: "pNYAM" }, { key: "London|pDay", kz: "London", ref: "pDay" },
     { key: "NYAM|pDay", kz: "NYAM", ref: "pDay" }, { key: "NYPM|pDay", kz: "NYPM", ref: "pDay" },
   ];
-  const BASE_PAIRS = IN_WINDOW.concat(NEXT);
-  const PAIRS = PAIRS0.concat(NEXT, NEXT.map((p) => ({ ...p, key: `${p.key}|early`, early: true })));
+  // D175 (the fourth search): each window against the same session yesterday, the windows between the killzones against yesterday
+  const NEXT2 = [
+    { key: "London|pLondon", kz: "London", ref: "pLondon" }, { key: "NYAM|pNYAM", kz: "NYAM", ref: "pNYAM" }, { key: "NYAM|pNYPM", kz: "NYAM", ref: "pNYPM" },
+    { key: "NYPM|pNYPM", kz: "NYPM", ref: "pNYPM" }, { key: "NYPM|pNYAM", kz: "NYPM", ref: "pNYAM" },
+    { key: "Out1|pDay", kz: "Out1", ref: "pDay" }, { key: "Out2|pDay", kz: "Out2", ref: "pDay" }, { key: "Out3|pDay", kz: "Out3", ref: "pDay" },
+  ];
+  const early = (list) => list.map((p) => ({ ...p, key: `${p.key}|early`, early: true }));
+  const BASE_PAIRS = IN_WINDOW.concat(NEXT, NEXT2);
+  const PAIRS = PAIRS0.concat(NEXT, early(NEXT), NEXT2, early(NEXT2));
   const CONF = ["c5", "c15"], ENTRY = ["close", "mid"], STOP = ["sweep", "zone", "swing"], TARGET = ["level", "R1.5", "R2"];
   const KEYS = [];
   for (const c of CONF) for (const e of ENTRY) for (const s of STOP) for (const t of TARGET) KEYS.push(`${c}|${e}|${s}|${t}`);

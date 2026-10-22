@@ -172,3 +172,21 @@ The pick, written now: the system with the most trades that meets every criterio
 when it holds more trades than they do at 60 percent or more in every year, and every one of its setups beats its random baseline
 by 10 points. The trader asked for that switch to be made without a further question (2026-10-21 night: "if the new research
 makes a greater results, then the current system has to be adjusted to it"), on a new branch, the old one kept.
+
+## The fourth search (D175, written on 2026-10-22 at 00:45 Berlin, before it runs; the third search's result is read and used)
+
+The third search and the gate gave 251 setups and 13,070 trades as traded at 60.7 percent (D174); the trader's aim is 20,000 or
+more. What no search has read yet: a window against the same session yesterday, and the windows between the killzones against
+yesterday. Added as candidates, and nothing else:
+
+- New pairs (traded window: reference): London: yesterday's London, New York AM: yesterday's New York AM, New York AM:
+  yesterday's New York PM, New York PM: yesterday's New York PM, New York PM: yesterday's New York AM, after London: yesterday,
+  New York midday: yesterday, after New York PM: yesterday. Each also as an early take. Appended after the third search's
+  pairs (indices 38 to 53), so every pair index in use keeps its meaning.
+- Everything else as the third search: the facts, both confirmations, both kinds, both entries, the stops, the targets, at
+  most three conditions, the beam, folding, the judge A1 to A4, the shuffled control, the random baseline; then the gate over
+  the setups that run and all three pools together, with the ranks fixed from the pool (regate.py) and half a point over the
+  bar (60.5), judged as traded.
+
+The pick, written now: the result replaces the 251 when it holds more trades as traded, every year at 60 percent or more, both
+coin groups at 55 or more, every setup 10 points over random. Otherwise the 251 stay.

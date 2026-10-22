@@ -29,7 +29,8 @@ for (let now = from; now <= to; now += step) {
   const ids = new Set();
   for (const coin of coins) {
     let got;
-    try { got = D.scan(coin, D.candlesOf(db, coin, now), now, undefined, db); } // D172: with the zones standing from the whole history, as live catch (e) { console.error(coin, clock(now), e.message); continue; }
+    // D172: with the zones standing from the whole history, as live
+    try { got = D.scan(coin, D.candlesOf(db, coin, now), now, undefined, db); } catch (e) { console.error(coin, clock(now), e.message); continue; }
     for (const f of got) {
       ids.add(f.id);
       const st = f.live && f.live.state, L = life.get(f.id) || { first: now, last: now, seen: [], states: [], f };

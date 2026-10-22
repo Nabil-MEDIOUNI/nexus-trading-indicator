@@ -164,5 +164,8 @@ test("yesterday's sessions and range are references read from yesterday, ended b
   }
   assert.ok(n > 0 && rows > 0, `${n} references, ${rows} rows of the new pairs in the fixtures`);
   assert.deepStrictEqual(E.PAIRS.slice(0, 22).map((q) => q.key), [...E.PAIRS.slice(0, 11).map((q) => q.key), ...E.PAIRS.slice(0, 11).map((q) => `${q.key}|early`)], "the pairs in use keep their place");
-  assert.deepStrictEqual(E.PAIRS.slice(22).map((q) => q.key), ["Asia|pNYPM", "Asia|pNYAM", "Asia|pDay", "London|pNYPM", "London|pNYAM", "London|pDay", "NYAM|pDay", "NYPM|pDay"].flatMap((k, i, a) => (i === 0 ? [...a, ...a.map((x) => `${x}|early`)] : [])));
+  const block = (ks) => [...ks, ...ks.map((x) => `${x}|early`)];
+  assert.deepStrictEqual(E.PAIRS.slice(22, 38).map((q) => q.key), block(["Asia|pNYPM", "Asia|pNYAM", "Asia|pDay", "London|pNYPM", "London|pNYAM", "London|pDay", "NYAM|pDay", "NYPM|pDay"]));
+  // D175: the fourth search's pairs after them, each window against the same session yesterday, the gaps against yesterday
+  assert.deepStrictEqual(E.PAIRS.slice(38).map((q) => q.key), block(["London|pLondon", "NYAM|pNYAM", "NYAM|pNYPM", "NYPM|pNYPM", "NYPM|pNYAM", "Out1|pDay", "Out2|pDay", "Out3|pDay"]));
 });

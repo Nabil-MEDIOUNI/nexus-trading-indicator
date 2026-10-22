@@ -3,7 +3,20 @@
 Kept at the trader's request from the edge program (D142) on. The decision log in `docs/cockpit.md` section 0.3 holds the reasons;
 this file lists what changed, newest first. Plain English, Berlin time.
 
-## Unreleased, branch `edge-program`
+## Unreleased, branch `system-v2` (made from `edge-program`, which stays as it was)
+
+### D174, the system of 251 setups (2026-10-21 night)
+
+- Live for a reader in a hurry: the list in two sections, In trade then Forming. A live trade's page is one line (what to wait for), its numbers, why in one sentence and the backtest record. No setup codes, no lists of conditions.
+- The chart draws a forming setup's position with the Long or Short tool, one candle after the present, and moves it on at every new candle, so no candle stands inside it before the entry. Every forming setup has a position: one whose stop is over 3 percent away is drawn and says it is no trade.
+- A shown position that a later run no longer gives ends the setup with its reason, instead of vanishing from the chart.
+- Two new searches on the honest base: the early take and the limit entry, then yesterday's sessions and yesterday's range as levels, with Asia traded too. Each search's rules were written before it ran, each with a shuffled control and the random baseline.
+- The system that runs now: 251 setups in 60 families, 13,070 backtest trades in four years as one trade per take and one per coin at a time (5,175 before), 60.7 percent won, every year 60.5 to 61.1, both coin groups over 60, every setup at least 10 points over random entries. The detector replayed over 7 days takes exactly the trades the backtest holds (172 of 172).
+- The gate now picks each take by the same rank Live uses, with half a point of margin over 60, so the system as traded is the system that was judged. Each family shows its own trades in the system.
+- The Backtest list holds the system's trades, all four years.
+- Asia is on Live's cards, in the top bar and in Help. The new conditions read as sentences on a trade's page.
+
+## Before that, branch `edge-program`
 
 ### D173, the next version begins (2026-10-21 evening)
 
