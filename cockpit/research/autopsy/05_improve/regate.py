@@ -90,10 +90,30 @@ def main():
     # a rank that hung on the setups kept moved with each gate and never settled (eight rounds, 272 to 297 setups)
     rk, fl = ranks_of(set(setups))
     rank = lambda x: rk.get(x["family"], 10**6)  # noqa: E731
+    # D175, the forward rule (D168: "the trades that were winners in the forward testing, they should remain winners"): a setup
+    # with a forward winner stays while it meets the criteria on its own; the gate is grown around it and never drops it
+    held = {
+        str(f["id"]).split("|")[3].lower()
+        for f in forward
+        if str(f.get("id", "")).startswith("live|")
+        and str(f["id"]).split("|")[2] == "autopsy"
+        and ((f.get("result") or {}).get("R") or 0) > 0
+    } & set(setups)
+    guarded = {k: (dict(s, win=2.0) if k in held else s) for k, s in setups.items()}
     keep, added, dropped, start, final = G.grow(
-        rows, setups, rank, end, set(best.values()), rest, bar
+        rows,
+        guarded,
+        rank,
+        end,
+        set(best.values()) | held,
+        [k for k in rest if k not in held],
+        bar,
     )
-    history = [{"setups": len(keep), "system": final}]
+    print(
+        f"held for their forward winners: {sorted(held)}, all kept: {held <= keep}",
+        flush=True,
+    )
+    history = [{"setups": len(keep), "system": final, "held": sorted(held)}]
     traded = G.judge(G.system_of(rows, keep, setups, rank), end, 0.60)
     print(
         f"bar {bar}: {len(keep)} setups, as traded {traded['n']} trades, {100 * traded['win']:.2f}%, years {[w for _, w in traded['years']]}, groups {[w for _, w in traded['groups']]}, ok {traded['ok']}",

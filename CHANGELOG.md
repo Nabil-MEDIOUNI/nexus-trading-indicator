@@ -5,6 +5,13 @@ this file lists what changed, newest first. Plain English, Berlin time.
 
 ## Unreleased, branch `system-v2` (made from `edge-program`, which stays as it was)
 
+### D175, the system of 367 setups (2026-10-22, 04:00)
+
+- A fourth search: each window against the same session yesterday, and the windows between the killzones against yesterday. Its rules were written before it ran.
+- The gate keeps every running setup that has a forward winner, as long as it still meets the criteria on its own. Your forward winners never leave with an improvement.
+- The system that runs now: 367 setups in 87 families, 15,118 backtest trades in four years as one trade per take and one per coin at a time, 60.6 percent won, every year 60.4 to 60.7, both coin groups over 60.4. The detector replayed over 7 days takes exactly the trades the backtest holds (233 of 233).
+- Your choice to make: under the 1R day stop the 251 setups of D174 pass the evaluation slightly more often (98.6 against 97.3 percent of start days). They are backed up and can come back in one step.
+
 ### D174, the system of 251 setups (2026-10-21 night)
 
 - Live for a reader in a hurry: the list in two sections, In trade then Forming. A live trade's page is one line (what to wait for), its numbers, why in one sentence and the backtest record. No setup codes, no lists of conditions.

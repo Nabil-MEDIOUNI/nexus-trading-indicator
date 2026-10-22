@@ -70,6 +70,7 @@
   const TFN = { "5m": 1, "15m": 1, "1H": 1, "4H": 1, Daily: 1, Weekly: 1 };
   const SIDE = (x) => (x === "ahead" ? "toward the target" : "on the stop's side");
   const YESNO = {
+    d1IntWith: ["The Daily internal structure points with the trade", "The Daily internal structure does not point with the trade"], // D175
     rejected: ["The candle that took the level closed back across it", "The candle that took the level did not close back across it"],
     clearPath: ["A clear path: no level nearer than 1.5 times the risk toward the target", "A level stands nearer than 1.5 times the risk toward the target"],
     shallow: ["The sweep was shallow: less than a quarter of the 1H ATR past the level", "The sweep went deep: a quarter of the 1H ATR or more past the level"],

@@ -3468,23 +3468,15 @@ class AppHandler(BaseHTTPRequestHandler):
                 )
                 or {}
             ).get("setups") or []
-            # D174: the families' four year records, written with the system (the rank the gate picked by)
-            fb = (
-                read_json_file(
-                    os.path.join(
-                        COCKPIT_DIR,
-                        "research",
-                        "autopsy",
-                        "04_setups",
-                        "family-backtest.json",
-                    ),
-                    {},
-                )
-                or {}
+            # D174: the families' four year records, written with the system (the rank the gate picked by); the file's time in
+            # the cache key, so a system just applied ranks by its own records at once
+            fb_path = os.path.join(
+                COCKPIT_DIR, "research", "autopsy", "04_setups", "family-backtest.json"
             )
-            fb = fb.get("families") or None
+            fb = (read_json_file(fb_path, {}) or {}).get("families") or None
+            fbt = os.path.getmtime(fb_path) if os.path.exists(fb_path) else 0
             fams = memo(
-                "families",
+                f"families:{fbt}",
                 lambda: edge_stats.families(visible_findings(), setups, fb),
             )
             self._json(
@@ -3493,7 +3485,7 @@ class AppHandler(BaseHTTPRequestHandler):
                     "families": fams,
                     # D173 (19.4): every running setup numbered by the same trust, with its family's number
                     "setups": memo(
-                        "setups-ranked",
+                        f"setups-ranked:{fbt}",
                         lambda: edge_stats.setups_ranked(
                             visible_findings(), setups, fams, own=bool(fb)
                         ),

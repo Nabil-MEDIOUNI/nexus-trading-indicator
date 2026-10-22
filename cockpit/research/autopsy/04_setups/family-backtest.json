@@ -3,9 +3,9 @@
  "families": [
   {
    "family": "NY midday: 5m structure break",
-   "n": 81,
-   "won": 57,
-   "R": 61.5,
+   "n": 79,
+   "won": 58,
+   "R": 66.0,
    "rank": {
     "n": 131,
     "won": 88
@@ -13,18 +13,28 @@
   },
   {
    "family": "After London: Asia high or low break",
-   "n": 306,
-   "won": 188,
-   "R": 164.0,
+   "n": 252,
+   "won": 156,
+   "R": 138.0,
    "rank": {
     "n": 768,
     "won": 483
    }
   },
   {
+   "family": "NY PM: yesterday's NY PM (before NY PM) high or low reversal",
+   "n": 234,
+   "won": 154,
+   "R": 151.0,
+   "rank": {
+    "n": 700,
+    "won": 441
+   }
+  },
+  {
    "family": "NY AM: London high or low reversal",
-   "n": 162,
-   "won": 99,
+   "n": 147,
+   "won": 93,
    "R": 85.5,
    "rank": {
     "n": 432,
@@ -32,10 +42,20 @@
    }
   },
   {
+   "family": "After NY PM: yesterday (before After NY PM) high or low break",
+   "n": 220,
+   "won": 134,
+   "R": 115.0,
+   "rank": {
+    "n": 790,
+    "won": 490
+   }
+  },
+  {
    "family": "NY AM: London (before NY AM) high or low reversal",
-   "n": 283,
-   "won": 178,
-   "R": 162.0,
+   "n": 246,
+   "won": 157,
+   "R": 146.5,
    "rank": {
     "n": 588,
     "won": 367
@@ -43,9 +63,9 @@
   },
   {
    "family": "After London: London high or low break",
-   "n": 128,
-   "won": 84,
-   "R": 82.0,
+   "n": 120,
+   "won": 80,
+   "R": 80.0,
    "rank": {
     "n": 516,
     "won": 323
@@ -53,9 +73,9 @@
   },
   {
    "family": "London: Asia high or low break",
-   "n": 431,
-   "won": 270,
-   "R": 244.0,
+   "n": 320,
+   "won": 203,
+   "R": 187.5,
    "rank": {
     "n": 1251,
     "won": 767
@@ -63,29 +83,49 @@
   },
   {
    "family": "NY PM: London (before NY PM) high or low reversal",
-   "n": 228,
-   "won": 145,
-   "R": 134.5,
+   "n": 194,
+   "won": 124,
+   "R": 116.0,
    "rank": {
     "n": 607,
     "won": 378
    }
   },
   {
+   "family": "NY midday: NY AM high or low break",
+   "n": 639,
+   "won": 394,
+   "R": 346.0,
+   "rank": {
+    "n": 1564,
+    "won": 950
+   }
+  },
+  {
    "family": "NY AM: yesterday (before NY AM) high or low break",
-   "n": 68,
-   "won": 42,
-   "R": 37.0,
+   "n": 60,
+   "won": 35,
+   "R": 27.5,
    "rank": {
     "n": 247,
     "won": 158
    }
   },
   {
+   "family": "NY AM: 5m structure break",
+   "n": 80,
+   "won": 45,
+   "R": 32.5,
+   "rank": {
+    "n": 398,
+    "won": 250
+   }
+  },
+  {
    "family": "After NY PM: NY PM high or low reversal",
-   "n": 488,
-   "won": 299,
-   "R": 259.5,
+   "n": 225,
+   "won": 145,
+   "R": 137.5,
    "rank": {
     "n": 938,
     "won": 575
@@ -93,9 +133,9 @@
   },
   {
    "family": "Asia: yesterday's NY AM high or low reversal",
-   "n": 468,
-   "won": 300,
-   "R": 282.0,
+   "n": 449,
+   "won": 285,
+   "R": 263.5,
    "rank": {
     "n": 1017,
     "won": 622
@@ -103,9 +143,9 @@
   },
   {
    "family": "NY midday: NY AM high or low reversal",
-   "n": 285,
-   "won": 186,
-   "R": 180.0,
+   "n": 269,
+   "won": 173,
+   "R": 163.5,
    "rank": {
     "n": 994,
     "won": 607
@@ -113,9 +153,9 @@
   },
   {
    "family": "London: yesterday's NY AM high or low break",
-   "n": 307,
-   "won": 180,
-   "R": 143.0,
+   "n": 222,
+   "won": 140,
+   "R": 128.0,
    "rank": {
     "n": 1227,
     "won": 746
@@ -123,9 +163,9 @@
   },
   {
    "family": "After London: London high or low reversal",
-   "n": 279,
-   "won": 181,
-   "R": 173.5,
+   "n": 312,
+   "won": 203,
+   "R": 195.5,
    "rank": {
     "n": 961,
     "won": 587
@@ -133,19 +173,29 @@
   },
   {
    "family": "After London: Asia (before After London) high or low break",
-   "n": 334,
-   "won": 194,
-   "R": 151.0,
+   "n": 424,
+   "won": 260,
+   "R": 235.45,
    "rank": {
     "n": 1600,
     "won": 966
    }
   },
   {
+   "family": "NY PM: yesterday's NY AM (before NY PM) high or low reversal",
+   "n": 92,
+   "won": 58,
+   "R": 53.0,
+   "rank": {
+    "n": 371,
+    "won": 232
+   }
+  },
+  {
    "family": "Asia: yesterday's NY PM (before Asia) high or low reversal",
-   "n": 347,
-   "won": 213,
-   "R": 185.5,
+   "n": 299,
+   "won": 185,
+   "R": 163.5,
    "rank": {
     "n": 545,
     "won": 335
@@ -153,9 +203,9 @@
   },
   {
    "family": "Asia: yesterday high break",
-   "n": 85,
-   "won": 59,
-   "R": 62.5,
+   "n": 75,
+   "won": 53,
+   "R": 57.5,
    "rank": {
     "n": 121,
     "won": 79
@@ -163,9 +213,9 @@
   },
   {
    "family": "London: yesterday's NY PM (before London) high or low break",
-   "n": 198,
-   "won": 127,
-   "R": 131.47,
+   "n": 170,
+   "won": 112,
+   "R": 120.73,
    "rank": {
     "n": 891,
     "won": 540
@@ -173,9 +223,9 @@
   },
   {
    "family": "Asia: yesterday's NY PM high or low reversal",
-   "n": 130,
-   "won": 83,
-   "R": 77.5,
+   "n": 102,
+   "won": 66,
+   "R": 63.0,
    "rank": {
     "n": 414,
     "won": 256
@@ -183,9 +233,9 @@
   },
   {
    "family": "Asia: yesterday high or low break",
-   "n": 148,
-   "won": 92,
-   "R": 82.0,
+   "n": 154,
+   "won": 95,
+   "R": 83.5,
    "rank": {
     "n": 708,
     "won": 431
@@ -193,9 +243,9 @@
   },
   {
    "family": "NY midday: London (before NY midday) high or low break",
-   "n": 60,
-   "won": 33,
-   "R": 22.5,
+   "n": 49,
+   "won": 28,
+   "R": 21.0,
    "rank": {
     "n": 123,
     "won": 80
@@ -203,9 +253,9 @@
   },
   {
    "family": "London: yesterday (before London) high or low reversal",
-   "n": 263,
-   "won": 172,
-   "R": 167.0,
+   "n": 212,
+   "won": 138,
+   "R": 133.0,
    "rank": {
     "n": 440,
     "won": 271
@@ -213,9 +263,9 @@
   },
   {
    "family": "NY midday: London high or low reversal",
-   "n": 55,
-   "won": 31,
-   "R": 22.5,
+   "n": 71,
+   "won": 44,
+   "R": 39.0,
    "rank": {
     "n": 370,
     "won": 229
@@ -223,9 +273,9 @@
   },
   {
    "family": "London: Asia high or low reversal",
-   "n": 86,
-   "won": 56,
-   "R": 54.0,
+   "n": 84,
+   "won": 54,
+   "R": 51.0,
    "rank": {
     "n": 128,
     "won": 83
@@ -233,39 +283,69 @@
   },
   {
    "family": "NY PM: NY AM high or low reversal",
-   "n": 97,
-   "won": 60,
-   "R": 53.0,
+   "n": 93,
+   "won": 59,
+   "R": 54.5,
    "rank": {
     "n": 133,
     "won": 86
    }
   },
   {
+   "family": "NY midday: yesterday (before NY midday) high or low reversal",
+   "n": 121,
+   "won": 77,
+   "R": 71.5,
+   "rank": {
+    "n": 262,
+    "won": 164
+   }
+  },
+  {
    "family": "London: yesterday's NY AM (before London) high or low break",
-   "n": 113,
-   "won": 69,
-   "R": 59.5,
+   "n": 110,
+   "won": 65,
+   "R": 52.5,
    "rank": {
     "n": 696,
     "won": 422
    }
   },
   {
+   "family": "After London: yesterday high or low reversal",
+   "n": 289,
+   "won": 184,
+   "R": 171.0,
+   "rank": {
+    "n": 400,
+    "won": 246
+   }
+  },
+  {
    "family": "After NY PM: NY AM (before After NY PM) high or low reversal",
-   "n": 104,
-   "won": 66,
-   "R": 61.0,
+   "n": 234,
+   "won": 147,
+   "R": 133.5,
    "rank": {
     "n": 394,
     "won": 242
    }
   },
   {
+   "family": "NY PM: yesterday's NY AM (before NY PM) high or low break",
+   "n": 41,
+   "won": 28,
+   "R": 29.0,
+   "rank": {
+    "n": 124,
+    "won": 80
+   }
+  },
+  {
    "family": "NY midday: London (before NY midday) high or low reversal",
-   "n": 276,
-   "won": 164,
-   "R": 139.21,
+   "n": 200,
+   "won": 122,
+   "R": 110.66,
    "rank": {
     "n": 503,
     "won": 306
@@ -273,9 +353,9 @@
   },
   {
    "family": "Asia: yesterday's NY PM high or low break",
-   "n": 115,
+   "n": 113,
    "won": 71,
-   "R": 62.5,
+   "R": 64.5,
    "rank": {
     "n": 373,
     "won": 229
@@ -283,9 +363,9 @@
   },
   {
    "family": "Asia: yesterday's NY AM (before Asia) high or low break",
-   "n": 159,
-   "won": 97,
-   "R": 83.5,
+   "n": 146,
+   "won": 94,
+   "R": 89.0,
    "rank": {
     "n": 247,
     "won": 154
@@ -293,19 +373,39 @@
   },
   {
    "family": "After NY PM: NY AM (before After NY PM) high or low break",
-   "n": 124,
-   "won": 72,
-   "R": 56.0,
+   "n": 185,
+   "won": 110,
+   "R": 90.0,
    "rank": {
     "n": 648,
     "won": 391
    }
   },
   {
+   "family": "NY AM: yesterday's NY PM high or low reversal",
+   "n": 79,
+   "won": 54,
+   "R": 56.0,
+   "rank": {
+    "n": 131,
+    "won": 84
+   }
+  },
+  {
+   "family": "NY AM: yesterday's NY AM high or low break",
+   "n": 166,
+   "won": 104,
+   "R": 94.0,
+   "rank": {
+    "n": 997,
+    "won": 594
+   }
+  },
+  {
    "family": "Asia: yesterday's NY AM high or low break",
-   "n": 83,
-   "won": 48,
-   "R": 37.0,
+   "n": 72,
+   "won": 44,
+   "R": 38.0,
    "rank": {
     "n": 258,
     "won": 160
@@ -313,9 +413,9 @@
   },
   {
    "family": "NY PM: London high or low reversal",
-   "n": 17,
-   "won": 9,
-   "R": 5.5,
+   "n": 13,
+   "won": 6,
+   "R": 2.0,
    "rank": {
     "n": 123,
     "won": 79
@@ -323,19 +423,29 @@
   },
   {
    "family": "London: yesterday's NY PM high or low break",
-   "n": 252,
-   "won": 147,
-   "R": 115.5,
+   "n": 450,
+   "won": 236,
+   "R": 140.0,
    "rank": {
     "n": 1744,
     "won": 1026
    }
   },
   {
+   "family": "NY midday: yesterday high or low reversal",
+   "n": 195,
+   "won": 118,
+   "R": 100.0,
+   "rank": {
+    "n": 482,
+    "won": 292
+   }
+  },
+  {
    "family": "NY PM: NY AM (before NY PM) high or low reversal",
-   "n": 49,
-   "won": 29,
-   "R": 23.5,
+   "n": 40,
+   "won": 26,
+   "R": 25.0,
    "rank": {
     "n": 128,
     "won": 82
@@ -343,9 +453,9 @@
   },
   {
    "family": "NY AM: yesterday high or low break",
-   "n": 182,
-   "won": 113,
-   "R": 100.5,
+   "n": 94,
+   "won": 59,
+   "R": 53.5,
    "rank": {
     "n": 387,
     "won": 236
@@ -353,19 +463,29 @@
   },
   {
    "family": "London: Asia (before London) high or low break",
-   "n": 430,
-   "won": 256,
-   "R": 219.0,
+   "n": 308,
+   "won": 175,
+   "R": 136.04,
    "rank": {
     "n": 1329,
     "won": 785
    }
   },
   {
+   "family": "NY AM: yesterday's NY AM (before NY AM) high or low break",
+   "n": 73,
+   "won": 51,
+   "R": 54.5,
+   "rank": {
+    "n": 267,
+    "won": 165
+   }
+  },
+  {
    "family": "Asia: yesterday (before Asia) high or low reversal",
-   "n": 99,
-   "won": 57,
-   "R": 43.5,
+   "n": 72,
+   "won": 39,
+   "R": 25.5,
    "rank": {
     "n": 271,
     "won": 167
@@ -373,29 +493,39 @@
   },
   {
    "family": "NY midday: London high or low break",
-   "n": 210,
-   "won": 124,
-   "R": 100.0,
+   "n": 243,
+   "won": 139,
+   "R": 104.5,
    "rank": {
     "n": 1093,
     "won": 646
    }
   },
   {
-   "family": "NY midday: NY AM high or low break",
-   "n": 650,
-   "won": 396,
-   "R": 340.0,
+   "family": "After NY PM: NY AM high or low reversal",
+   "n": 539,
+   "won": 307,
+   "R": 233.91,
    "rank": {
-    "n": 1564,
-    "won": 950
+    "n": 1549,
+    "won": 923
+   }
+  },
+  {
+   "family": "NY AM: yesterday's NY PM high or low break",
+   "n": 177,
+   "won": 115,
+   "R": 110.5,
+   "rank": {
+    "n": 847,
+    "won": 503
    }
   },
   {
    "family": "NY AM: London high or low break",
-   "n": 709,
-   "won": 435,
-   "R": 378.5,
+   "n": 542,
+   "won": 329,
+   "R": 280.5,
    "rank": {
     "n": 1447,
     "won": 862
@@ -403,9 +533,9 @@
   },
   {
    "family": "Asia: yesterday high or low reversal",
-   "n": 327,
-   "won": 192,
-   "R": 153.0,
+   "n": 261,
+   "won": 157,
+   "R": 131.5,
    "rank": {
     "n": 726,
     "won": 432
@@ -413,9 +543,9 @@
   },
   {
    "family": "NY PM: NY AM (before NY PM) high or low break",
-   "n": 257,
-   "won": 155,
-   "R": 130.5,
+   "n": 181,
+   "won": 107,
+   "R": 86.5,
    "rank": {
     "n": 749,
     "won": 445
@@ -423,39 +553,69 @@
   },
   {
    "family": "London: yesterday's NY AM high or low reversal",
-   "n": 75,
-   "won": 51,
-   "R": 52.5,
+   "n": 59,
+   "won": 41,
+   "R": 43.5,
    "rank": {
     "n": 124,
     "won": 79
    }
   },
   {
+   "family": "After London: yesterday high or low break",
+   "n": 34,
+   "won": 18,
+   "R": 11.0,
+   "rank": {
+    "n": 495,
+    "won": 297
+   }
+  },
+  {
+   "family": "After NY PM: NY AM high or low break",
+   "n": 229,
+   "won": 139,
+   "R": 118.5,
+   "rank": {
+    "n": 1199,
+    "won": 703
+   }
+  },
+  {
+   "family": "London: yesterday's London high or low break",
+   "n": 87,
+   "won": 51,
+   "R": 40.5,
+   "rank": {
+    "n": 1272,
+    "won": 744
+   }
+  },
+  {
    "family": "NY AM: Asia high or low break",
-   "n": 44,
-   "won": 26,
-   "R": 21.0,
+   "n": 63,
+   "won": 38,
+   "R": 32.0,
    "rank": {
     "n": 645,
     "won": 402
    }
   },
   {
-   "family": "NY AM: 5m structure break",
-   "n": 82,
-   "won": 49,
-   "R": 40.5,
+   "family": "NY AM: yesterday's NY PM (before NY AM) high or low break",
+   "n": 49,
+   "won": 33,
+   "R": 33.5,
    "rank": {
-    "n": 398,
-    "won": 250
+    "n": 128,
+    "won": 81
    }
   },
   {
    "family": "London: yesterday high or low break",
-   "n": 186,
-   "won": 102,
-   "R": 69.0,
+   "n": 148,
+   "won": 76,
+   "R": 42.0,
    "rank": {
     "n": 593,
     "won": 352
@@ -463,19 +623,29 @@
   },
   {
    "family": "NY PM: London high or low break",
-   "n": 85,
-   "won": 58,
-   "R": 60.0,
+   "n": 75,
+   "won": 51,
+   "R": 52.5,
    "rank": {
     "n": 127,
     "won": 80
    }
   },
   {
+   "family": "London: yesterday's London (before London) high or low break",
+   "n": 48,
+   "won": 30,
+   "R": 27.0,
+   "rank": {
+    "n": 122,
+    "won": 77
+   }
+  },
+  {
    "family": "NY PM: London (before NY PM) high or low break",
-   "n": 485,
-   "won": 286,
-   "R": 230.0,
+   "n": 332,
+   "won": 210,
+   "R": 193.0,
    "rank": {
     "n": 939,
     "won": 547
@@ -483,39 +653,69 @@
   },
   {
    "family": "NY AM: Asia (before NY AM) high or low break",
-   "n": 278,
-   "won": 169,
-   "R": 144.5,
+   "n": 245,
+   "won": 150,
+   "R": 130.0,
    "rank": {
     "n": 1123,
     "won": 650
    }
   },
   {
+   "family": "NY PM: yesterday's NY PM high or low reversal",
+   "n": 46,
+   "won": 30,
+   "R": 29.0,
+   "rank": {
+    "n": 126,
+    "won": 79
+   }
+  },
+  {
+   "family": "NY midday: yesterday (before NY midday) high or low break",
+   "n": 324,
+   "won": 170,
+   "R": 101.0,
+   "rank": {
+    "n": 1401,
+    "won": 807
+   }
+  },
+  {
    "family": "After London: Asia high reversal",
-   "n": 98,
-   "won": 62,
-   "R": 57.0,
+   "n": 95,
+   "won": 59,
+   "R": 52.5,
    "rank": {
     "n": 133,
     "won": 83
    }
   },
   {
-   "family": "After NY PM: NY AM high or low reversal",
-   "n": 555,
-   "won": 316,
-   "R": 235.0,
+   "family": "NY AM: yesterday's NY AM (before NY AM) high or low reversal",
+   "n": 82,
+   "won": 54,
+   "R": 53.0,
    "rank": {
-    "n": 1549,
-    "won": 923
+    "n": 394,
+    "won": 234
+   }
+  },
+  {
+   "family": "NY AM: yesterday's NY PM high reversal",
+   "n": 37,
+   "won": 20,
+   "R": 13.0,
+   "rank": {
+    "n": 126,
+    "won": 78
    }
   },
   {
    "family": "NY PM: yesterday high or low break",
-   "n": 71,
-   "won": 39,
-   "R": 26.5,
+   "n": 66,
+   "won": 34,
+   "R": 19.0,
    "rank": {
     "n": 133,
     "won": 82
@@ -523,39 +723,49 @@
   },
   {
    "family": "Asia: yesterday (before Asia) high or low break",
-   "n": 58,
-   "won": 38,
-   "R": 37.0,
+   "n": 42,
+   "won": 28,
+   "R": 28.0,
    "rank": {
     "n": 121,
     "won": 75
    }
   },
   {
-   "family": "After NY PM: NY AM high or low break",
-   "n": 266,
-   "won": 160,
-   "R": 134.0,
+   "family": "After NY PM: yesterday high or low break",
+   "n": 31,
+   "won": 18,
+   "R": 14.0,
    "rank": {
-    "n": 1199,
-    "won": 703
+    "n": 123,
+    "won": 76
    }
   },
   {
    "family": "London: yesterday's NY AM (before London) high or low reversal",
-   "n": 72,
-   "won": 49,
-   "R": 50.5,
+   "n": 50,
+   "won": 31,
+   "R": 27.5,
    "rank": {
     "n": 217,
     "won": 130
    }
   },
   {
+   "family": "London: yesterday's London (before London) high or low reversal",
+   "n": 253,
+   "won": 151,
+   "R": 124.5,
+   "rank": {
+    "n": 854,
+    "won": 488
+   }
+  },
+  {
    "family": "NY AM: London (before NY AM) high or low break",
-   "n": 402,
-   "won": 216,
-   "R": 138.0,
+   "n": 301,
+   "won": 175,
+   "R": 136.5,
    "rank": {
     "n": 874,
     "won": 499
@@ -563,29 +773,89 @@
   },
   {
    "family": "London: yesterday (before London) high or low break",
-   "n": 221,
-   "won": 131,
-   "R": 106.5,
+   "n": 209,
+   "won": 116,
+   "R": 81.0,
    "rank": {
     "n": 847,
     "won": 483
    }
   },
   {
+   "family": "After London: yesterday (before After London) high or low break",
+   "n": 97,
+   "won": 53,
+   "R": 35.5,
+   "rank": {
+    "n": 187,
+    "won": 112
+   }
+  },
+  {
+   "family": "After NY PM: yesterday high or low reversal",
+   "n": 128,
+   "won": 64,
+   "R": 32.0,
+   "rank": {
+    "n": 763,
+    "won": 431
+   }
+  },
+  {
+   "family": "NY PM: yesterday's NY AM high or low break",
+   "n": 13,
+   "won": 6,
+   "R": 2.0,
+   "rank": {
+    "n": 125,
+    "won": 76
+   }
+  },
+  {
+   "family": "After London: yesterday (before After London) high or low reversal",
+   "n": 181,
+   "won": 104,
+   "R": 79.0,
+   "rank": {
+    "n": 579,
+    "won": 329
+   }
+  },
+  {
+   "family": "After NY PM: yesterday (before After NY PM) high or low reversal",
+   "n": 254,
+   "won": 151,
+   "R": 123.5,
+   "rank": {
+    "n": 1176,
+    "won": 653
+   }
+  },
+  {
    "family": "NY PM: NY AM high or low break",
-   "n": 407,
-   "won": 222,
-   "R": 148.0,
+   "n": 371,
+   "won": 192,
+   "R": 109.0,
    "rank": {
     "n": 809,
     "won": 453
    }
   },
   {
+   "family": "NY midday: yesterday high or low break",
+   "n": 239,
+   "won": 138,
+   "R": 106.0,
+   "rank": {
+    "n": 374,
+    "won": 210
+   }
+  },
+  {
    "family": "NY AM: Asia high or low reversal",
-   "n": 67,
-   "won": 40,
-   "R": 33.0,
+   "n": 73,
+   "won": 35,
+   "R": 14.5,
    "rank": {
     "n": 247,
     "won": 140
@@ -593,9 +863,9 @@
   },
   {
    "family": "NY PM: yesterday (before NY PM) high or low reversal",
-   "n": 145,
-   "won": 85,
-   "R": 67.5,
+   "n": 73,
+   "won": 36,
+   "R": 17.0,
    "rank": {
     "n": 300,
     "won": 159
