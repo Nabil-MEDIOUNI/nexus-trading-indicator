@@ -3471,8 +3471,8 @@ class AppHandler(BaseHTTPRequestHandler):
             # D174: the families' four year records, written with the system (the rank the gate picked by); the file's time in
             # the cache key, so a system just applied ranks by its own records at once
             fb_path = os.path.join(
-                COCKPIT_DIR, "research", "autopsy", "04_setups", "family-backtest.json"
-            )
+                os.path.dirname(SETUPS_FILE), "family-backtest.json"
+            )  # beside the setups the detector runs (the tests point both at their own folder)
             fb = (read_json_file(fb_path, {}) or {}).get("families") or None
             fbt = os.path.getmtime(fb_path) if os.path.exists(fb_path) else 0
             fams = memo(

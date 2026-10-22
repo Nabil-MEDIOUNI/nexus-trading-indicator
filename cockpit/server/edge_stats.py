@@ -45,6 +45,7 @@ def families(findings, setups, backtest=None):
     page holds only the newest of them), so the rank the gate used is the rank Live picks by."""
     by_name = {s.get("name"): s.get("family") for s in setups or [] if s.get("name")}
     out, seen = {}, set()
+    written = {b["family"] for b in backtest or []}
     for b in backtest or []:
         out[b["family"]] = {
             "family": b["family"],
@@ -60,7 +61,8 @@ def families(findings, setups, backtest=None):
         fam = family_of(f.get("setup"), by_name)
         # the forward test is the detector's (live), the backtest the program's (autopsy, D145); the older Found rows are left out
         part = {"live": "forward", "autopsy": "backtest"}.get(f.get("source"))
-        if not part or (part == "backtest" and backtest):
+        # the written records stand for the rows of the families they list; another family reads its rows as before
+        if not part or (part == "backtest" and fam in written):
             continue
         key = (
             fam,

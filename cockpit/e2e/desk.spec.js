@@ -220,6 +220,8 @@ test.describe("the desk", () => {
     await expect(page.locator('.rp-src [data-src="system"]')).toHaveAttribute("aria-pressed", "true"); // D157: the system first
     await page.locator('.rp-src [data-src="forward"]').click();
     await expect(page.locator("#rpN")).toHaveText(/^1 trade/); // the twin is the same trade
+    // D174: the families of the running system are ranked from their four year records too: the seed's family is among them
+    if (await page.locator(".rp-edge [data-edge-all]").count()) await page.locator(".rp-edge [data-edge-all]").click();
     await expect(page.locator(".rp-edge")).toContainText(FAM);
     await expect(page.locator(".rp-tiles")).not.toContainText("The target is reached");
     await page.locator('.rp-src [data-src="backtest"]').click();
@@ -242,7 +244,7 @@ test.describe("the desk", () => {
     }
     await page.setViewportSize({ width: 1440, height: 900 });
     await expect(page.locator("#helpDialog .help-pages:not(.help-kz) li")).toHaveCount(7); // D168: Improve too
-    await expect(page.locator("#helpDialog .help-kz li")).toHaveCount(3);
+    await expect(page.locator("#helpDialog .help-kz li")).toHaveCount(4); // D174: Asia, London, NY AM, NY PM
     await page.keyboard.press("Escape");
     await expect(page.locator("#helpDialog")).toBeHidden();
   });

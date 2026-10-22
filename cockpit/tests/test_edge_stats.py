@@ -81,6 +81,13 @@ class FourYearRecords(unittest.TestCase):
             edge_stats.families(rows, [])[0]["backtest"]["n"], 3, "without it, the rows"
         )
 
+    def test_a_family_the_records_do_not_list_reads_its_rows(self):
+        rows = [f("autopsy", "C, x", 1.5, at=i) for i in range(4)]
+        written = [{"family": "A", "n": 400, "won": 260, "R": 250.0}]
+        got = {x["family"]: x for x in edge_stats.families(rows, [], written)}
+        self.assertEqual(got["C"]["backtest"]["n"], 4)
+        self.assertEqual(got["A"]["backtest"]["n"], 400)
+
     def test_a_family_with_more_evidence_ranks_first_whatever_the_rows_held(self):
         rows = [f("autopsy", "B, x", 1.5, at=i) for i in range(50)]
         written = [
