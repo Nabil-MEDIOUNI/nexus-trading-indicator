@@ -3131,11 +3131,10 @@ button.rail-btn:focus-visible { outline: 2px solid var(--accent); outline-offset
 #dayTab .kz.active h3, #dayTab .kz.active .t { color: var(--accent); }
 #dayTab .kz .c .info-i { margin-left: 4px; vertical-align: -2px; }
 /* the trader: "the forming at the bottom, the open trades on top": a quiet titled row opens each section of Live's table */
-:is(#dayTable, #dayMine) tr.sec td { padding: 14px 16px 6px; background: var(--surface); border-bottom: 1px solid var(--line); }
+:is(#dayTable, #dayMine) tr.sec td { padding: 0px 16px; background: var(--surface); border-bottom: 1px solid var(--line); }
 :is(#dayTable, #dayMine) tr.sec .sec-name { display: inline-flex; align-items: center; gap: 6px; font-size: 11px; font-weight: 600; letter-spacing: .04em; text-transform: uppercase; color: var(--ink3); }
 :is(#dayTable, #dayMine) tr.sec .sec-name .ic { width: 13px; height: 13px; }
 :is(#dayTable, #dayMine) tr.sec .sec-n { margin-left: 8px; font: 600 11px/1 var(--mono); color: var(--ink3); }
-:is(#dayTable, #dayMine) tbody tr.sec:first-child td { padding-top: 10px; }
 /* the trader, 2026-10-19: "no double borders, everything one line, top, left, right, bottom, everywhere". One rule: a row draws
    only its bottom line; the line above it is the row before's (or the header's). Guarded by e2e/line-audit.js on every page. */
 :is(#dayTable, #dayMine) tbody tr.sec, :is(#dayTable, #dayMine) tbody tr.grp, :is(#dayTable, #dayMine) tbody tr.sec td, :is(#dayTable, #dayMine) tbody tr.grp td { border-top: 0; }
