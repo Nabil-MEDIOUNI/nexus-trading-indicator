@@ -4,6 +4,7 @@ is a position the finder proposes; it stays out of the trader's trades until tak
 for Go; set aside, it keeps the trader's reason; no outcome is ever kept.
 Run with: npm run test:server"""
 
+import pathlib
 import os
 import unittest
 
@@ -118,7 +119,7 @@ class Found(base.ServerCase):
         self.post("/api/lab/findings/import", {"findings": [ONE]})
         self.assertEqual(len(LS.findings(server.LAB_DIR)), 1)
         path = LS._findings_path(server.LAB_DIR)  # noqa: SLF001
-        good = open(path, encoding="utf-8").read()
+        good = pathlib.Path(path).read_text(encoding="utf-8")
         time.sleep(0.02)
         with open(path, "w", encoding="utf-8") as f:
             f.write(good[: len(good) // 2])  # half written, as a reader may see it
@@ -745,6 +746,67 @@ class Found(base.ServerCase):
                 looks, [before, before, before], days
             )  # every look back over the whole gap, never only two days
             self.assertIsNone(d.status()["gapFrom"])
+
+    def test_a_run_waits_until_every_coins_last_minute_of_the_5m_close_is_stored(self):
+        # D182 (XRP short, 24 Oct 20:10 Berlin): the run on the clock read a 5m candle without its last minute and entered at the
+        # minute before's close; the run waits for the keeper, 90 seconds at most
+        import live_detect
+
+        t, asked = [999_900.0 + 62], []
+        stored = {"to": 999_900_000 - 60000}  # the keeper has reached 20:09 only
+
+        def ready(at):
+            asked.append(at)
+            t[0] += 5  # the keeper works on while the run waits
+            if t[0] > 999_900.0 + 80:
+                stored["to"] = 999_900_000  # 20:09 stored
+            return stored["to"] >= at
+
+        d = live_detect.Detector(
+            server.COCKPIT_DIR,
+            server.LAB_DIR,
+            run=lambda since=None: {"findings": [], "errors": []},
+            tick=0.01,
+            clock=lambda: t[0],
+            ready=ready,
+        )
+        self.assertTrue(d.wait_ready(t[0]))
+        self.assertEqual(set(asked), {999_900_000}, "the 5m close the run reads")
+        self.assertGreater(len(asked), 2, "it waited for the minute")
+        stuck = live_detect.Detector(
+            server.COCKPIT_DIR,
+            server.LAB_DIR,
+            run=lambda since=None: {"findings": [], "errors": []},
+            tick=0.01,
+            clock=lambda: t[0],
+            ready=lambda at: t.__setitem__(0, t[0] + 10) or False,
+        )
+        self.assertFalse(
+            stuck.wait_ready(t[0]),
+            "a keeper that never gets there holds the run 90 seconds, no more",
+        )
+
+    def test_server_history_ready_reads_every_coins_minutes(self):
+        # D182: every coin's stored minutes reach the 5m close the run reads, a coin never imported holds nothing back
+        class Local:
+            def __init__(self, ends):
+                self.ends = ends
+
+            def covered_until(self, coin):
+                return self.ends.get(coin)
+
+        class Store:
+            def __init__(self, ends):
+                self.local = Local(ends)
+
+        real = server.candles
+        try:
+            server.candles = lambda: Store({"BTC": 1000, "ETH": 1000})
+            self.assertTrue(server.history_ready(1000))
+            server.candles = lambda: Store({"BTC": 1000, "ETH": 940})
+            self.assertFalse(server.history_ready(1000), "ETH's last minute is not in")
+        finally:
+            server.candles = real
 
     def test_a_restart_that_missed_nothing_is_not_catching_up_and_a_real_gap_is(self):
         # the trader, 2026-10-19: "the catching up is stuck forever unless I refresh": every server restart counted as a gap

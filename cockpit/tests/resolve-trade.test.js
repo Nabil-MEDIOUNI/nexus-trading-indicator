@@ -9,17 +9,17 @@ const long = { dir: 1, entry: 100, stop: 99, target: 101.5, entryTime: T0 };
 const short = { dir: -1, entry: 100, stop: 101, target: 98.5, entryTime: T0 };
 const now = T0 + 3600000;
 
-test("outcome: a target touch after the entry is a win at the planned reward minus fees", () => {
+test("outcome: a target touch after the entry is a win at the planned reward", () => {
   const r = resolveTrade(long, [bar(0, 100, 100, 100, 100), bar(1, 100, 100.4, 99.8, 100.2), bar(2, 100.2, 101.6, 100, 101.5)], now);
   assert.strictEqual(r.outcome, "win");
   assert.strictEqual(r.resolvedTime, T0 + 2 * MS5);
-  assert.ok(r.rMultiple > 1.3 && r.rMultiple < 1.5);
+  assert.strictEqual(r.rMultiple, 1.5); // D179: no fee is modeled
 });
 
-test("outcome: a stop touch is a loss of about minus one R", () => {
+test("outcome: a stop touch is a loss of one R", () => {
   const r = resolveTrade(short, [bar(1, 100, 101.2, 99.9, 100.5)], now);
   assert.strictEqual(r.outcome, "loss");
-  assert.ok(r.rMultiple < -1 && r.rMultiple > -1.2);
+  assert.strictEqual(r.rMultiple, -1);
 });
 
 test("outcome: one candle touching both counts the stop first", () => {

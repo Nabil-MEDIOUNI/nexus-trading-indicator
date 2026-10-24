@@ -252,3 +252,46 @@ class Cache(base.ServerCase):
             [x["id"] for x in lab_store.findings(lab_dir)],
             ["found|ALGO|2|1", "found|ALGO|1|1"],
         )
+
+
+class Fading(unittest.TestCase):
+    """D179: the early warning: a setup's last 30 forward trades clearly under its backtest is flagged for the review, nothing
+    more. Fewer than 30 forward trades, or a bad week, never flags."""
+
+    def test_thirty_trades_clearly_under_the_backtest_are_flagged(self):
+        bad = [1.5] * 9 + [-1] * 21  # 30 percent won against 64
+        got = edge_stats.fading(bad, 0.64)
+        self.assertTrue(got["fading"])
+        self.assertLess(got["chance"], 0.05)
+
+    def test_a_small_dip_or_too_few_trades_is_not_a_reason(self):
+        self.assertIsNone(edge_stats.fading([-1] * 29, 0.64))
+        self.assertFalse(
+            edge_stats.fading([1.5] * 17 + [-1] * 13, 0.64)["fading"]
+        )  # 57 percent: a dip, not a fade
+
+    def test_only_the_last_thirty_count(self):
+        old_bad = [-1] * 40
+        recent = [1.5] * 19 + [-1] * 11
+        self.assertFalse(edge_stats.fading(old_bad + recent, 0.64)["fading"])
+
+    def test_the_families_carry_the_flag(self):
+        setups = [{"name": "F, a", "family": "F"}]
+        rows = [
+            {
+                "id": f"live|X|{i}",
+                "source": "live",
+                "setup": "F, a",
+                "coin": "ALGO",
+                "side": 1,
+                "orderAt": i,
+                "entry": 1.0 + i,
+                "result": {"R": -1 if i % 10 < 7 else 1.5, "at": i + 1},
+                "live": {"state": "closed"},
+            }
+            for i in range(30)
+        ]
+        fams = edge_stats.families(
+            rows, setups, backtest=[{"family": "F", "n": 900, "won": 576, "R": 400.0}]
+        )
+        self.assertTrue(fams[0]["fade"]["fading"])

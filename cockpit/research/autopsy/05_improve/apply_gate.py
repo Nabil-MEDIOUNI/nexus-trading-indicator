@@ -7,6 +7,7 @@ Reads the gate's `keep` list, writes 04_setups/setups.json (each setup with its 
 `node cockpit/research/autopsy/04_setups/import_found.js` puts the list in the running server.
 """
 
+import pathlib
 import json
 import os
 import shutil
@@ -27,7 +28,7 @@ def main():
         (a for a in sys.argv[1:] if a.endswith(".json") and "gate" in a),
         os.path.join(HERE, "system_gate_max_0.62.json"),
     )
-    gate = json.load(open(gate_path, encoding="utf-8"))
+    gate = json.loads(pathlib.Path(gate_path).read_text(encoding="utf-8"))
     keep = {k.lower() for k in gate["keep"]}
     setups = json.load(
         open(arg("--setups", os.path.join(SET, "setups-199.json")), encoding="utf-8")
@@ -62,15 +63,19 @@ def main():
             shutil.copyfile(
                 src, os.path.join(SET, name.replace(".json", "-before.json"))
             )
-    json.dump(trades, open(os.path.join(SET, "found.json"), "w", encoding="utf-8"))
-    json.dump(
-        {
-            "written": f"{gate.get('written') or '2026-10-20'}, D164: the setups the system gate keeps ({os.path.basename(gate_path)}): the whole system, one trade per take and one per coin, at {gate['system']['win']:.3f} over the four years, every year at the bar",
-            "gate": {"system": gate["system"], "start": gate.get("start")},
-            "setups": chosen,
-        },
-        open(os.path.join(SET, "setups.json"), "w", encoding="utf-8"),
-        indent=1,
+    pathlib.Path(os.path.join(SET, "found.json")).write_text(
+        json.dumps(trades), encoding="utf-8"
+    )
+    pathlib.Path(os.path.join(SET, "setups.json")).write_text(
+        json.dumps(
+            {
+                "written": f"{gate.get('written') or '2026-10-20'}, D164: the setups the system gate keeps ({os.path.basename(gate_path)}): the whole system, one trade per take and one per coin, at {gate['system']['win']:.3f} over the four years, every year at the bar",
+                "gate": {"system": gate["system"], "start": gate.get("start")},
+                "setups": chosen,
+            },
+            indent=1,
+        ),
+        encoding="utf-8",
     )
     won = sum(1 for x in trades if (x.get("result") or {}).get("R", 0) > 0)
     print(

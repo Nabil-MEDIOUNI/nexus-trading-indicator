@@ -50,6 +50,31 @@ for (const f of FIX) {
   });
 }
 
+// D179, the trader: "many trades open and close so fast, the system did not show them forming": a window counts when it traded
+// in six 5m candles, a rule for a whole window; read live, a window still running had no row for its first 30 minutes, so
+// nothing set up in it (the NY AM takes of 24 Oct showed at 16:01, the XRP trade of 11:15 at 11:30). A running window has its
+// row from its first closed candle; a finished one keeps the rule.
+for (const f of FIX) {
+  test(`a window still running has its row from its first closed candle, ${f.coin} ${f.day}`, () => {
+    const full = E.prepare(setOf(f), minutesOf(f));
+    let seen = 0;
+    for (const d of E.days(full)) {
+      for (const p of E.PAIRS) {
+        const kz = d[p.kz];
+        if (!kz || kz.start < f.from || kz.end > f.to || !E.label(full, d, p)) continue;
+        const cut = kz.start + 15 * MIN, ctx = E.prepare(setOf(f, cut), minutesOf(f, cut));
+        const dc = E.days(ctx).find((x) => x.day === d.day);
+        if (!dc || !dc[p.kz]) continue;
+        const row = E.label(ctx, dc, p);
+        assert.ok(row, `${p.key} ${new Date(kz.start).toISOString()}: three candles into the window, its row`);
+        assert.strictEqual(row.open, E.label(full, d, p).open);
+        seen++;
+      }
+    }
+    assert.ok(seen >= 3, `checked ${seen}`);
+  });
+}
+
 test("the labels follow the definitions: before, during, and the levels a side taken before uses", () => {
   const f = FIX[0], ctx = E.prepare(setOf(f), minutesOf(f));
   let n = 0;

@@ -50,10 +50,16 @@ bash indicator/validate.sh
 
 The `cockpit/` folder is a local web app, separate from the indicator. Everything is in R.
 
-- **Journal**: add a trade you took (coin, side, entry, stop loss, take profit, the time you entered, optionally a screenshot and notes). The Cockpit follows it on live Kraken prices and closes it the second price touches its stop or take profit. **Open** shows the trades that run, **History** the closed ones by day. Open a trade to see its chart with the Nexus indicator drawn on it, and draw it on TradingView.
-- **Forward Testing, Backtesting, Evidence**: empty until a strategy exists.
+It has two parts. **The scout** watches the validated setups on every coin every five minutes, forward tests every trade it finds and measures each setup against its four year backtest. **The bodyguard** reads what the scout found and tells you which trade is yours under your account's rules: one trade at a time, 1 percent a trade, a 1 percent day stop from midnight Berlin, never the floor. It only reads the scout, never changes it.
 
-**Why there are no strategies right now (2026-09-28).** The Cockpit is being rebuilt on its foundations first: every trading concept exact against TradingView, stamped with the moment it became known, and measured against random price levels, before any strategy is built on it. The design, the decisions and the first concept findings are in [docs/cockpit.md](docs/cockpit.md), section 0. The strategy system that ran until then is kept in the git tag `archive/strategies-2026-09-28`.
+- **Live** (home): the day's killzones, your account, today against the day limit, your trade and the next, and every trade the detector has open, by setup family and rank.
+- **Forward**: the detector's closed trades. **Backtest**: the system's four years of trades, the setups' pages and the research.
+- **Reviews**: the trades you chose to review, with Claude. **Statistics**: the forward test beside the backtest.
+- **Chart**: TradingView's layout with the Nexus indicator, the drawing tools, alerts, the live trades and the plan of the day.
+- **Improve**: run the backtest, review a setup that fades, check the system. **Accounts**: every account and its trades.
+- **Journal** (`/journal`): trades logged by hand.
+
+How it all works is in the app under Help. The design and every decision are in [docs/cockpit.md](docs/cockpit.md), section 0.
 
 It runs on your own computer, places no orders and needs no exchange keys.
 

@@ -6,6 +6,7 @@ first record. Nothing is searched or tuned: the same rules, the true exits.
     python cockpit/research/autopsy/05_improve/rejudge.py [--out cockpit/research/autopsy/05_improve/rejudge.json]
 """
 
+import pathlib
 import argparse
 import json
 import os
@@ -34,7 +35,7 @@ def main():
         help="the setups to judge (D164: the refresh judges the first search's 384)",
     )
     a = ap.parse_args()
-    setups = json.load(open(a.setups, encoding="utf-8"))["setups"]
+    setups = json.loads(pathlib.Path(a.setups).read_text(encoding="utf-8"))["setups"]
     rows = []
     for s in setups:
         rule = dict(s["rule"])
@@ -100,10 +101,9 @@ def main():
         ),
         "data": os.environ["AUTOPSY_DATA"],
     }
-    json.dump(
-        {"summary": summary, "families": fam, "setups": rows},
-        open(a.out, "w", encoding="utf-8"),
-        indent=1,
+    pathlib.Path(a.out).write_text(
+        json.dumps({"summary": summary, "families": fam, "setups": rows}, indent=1),
+        encoding="utf-8",
     )
     print(json.dumps(summary, indent=1))
 

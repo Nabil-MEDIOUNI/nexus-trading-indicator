@@ -4,6 +4,7 @@ year, a setup with no trade never joins), its apply (never an empty detector), t
 status the top bar reads, the 1m check of a closed trade, the nightly refresh, a setup's change tested and applied as a
 version) and a forming row's plan (no position). Run with: npm run test:server"""
 
+import pathlib
 import json
 import os
 import subprocess
@@ -16,6 +17,14 @@ import test_server as base  # the shared server setup (never the real cockpit/da
 
 server = base.server
 lab_store = server.lab_store
+
+
+def dump_file(obj, path):
+    """D180: a JSON file written and closed (no ResourceWarning, never read back before it is flushed)."""
+    with open(path, "w", encoding="utf-8") as f:
+        json.dump(obj, f)
+
+
 HERE = os.path.dirname(os.path.abspath(__file__))
 IMPROVE = os.path.join(HERE, "..", "research", "autopsy", "05_improve")
 sys.path.insert(0, IMPROVE)
@@ -127,7 +136,7 @@ class Gate(unittest.TestCase):
 class Apply(unittest.TestCase):
     def run_apply(self, gate):
         d = tempfile.mkdtemp(prefix="nexus-apply-")
-        json.dump(
+        dump_file(
             {
                 "setups": [
                     {"key": "L1", "name": "Fam one, x", "win": 0.7, "n": 200},
@@ -135,20 +144,18 @@ class Apply(unittest.TestCase):
                     {"key": "L9", "name": "Fam nine, z", "win": 0.6, "n": 120},
                 ]
             },
-            open(os.path.join(d, "pool.json"), "w"),
+            os.path.join(d, "pool.json"),
         )
-        json.dump(
+        dump_file(
             [
                 {"id": "found|BTC|1|1|L1", "result": {"R": 1.5}},
                 {"id": "found|ETH|2|1|a2", "result": {"R": -1}},
                 {"id": "found|SOL|3|1|L9", "result": {"R": 1.5}},
             ],
-            open(os.path.join(d, "pool-found.json"), "w"),
+            os.path.join(d, "pool-found.json"),
         )
-        json.dump(
-            {"setups": [{"key": "OLD"}]}, open(os.path.join(d, "setups.json"), "w")
-        )
-        json.dump(gate, open(os.path.join(d, "gate.json"), "w"))
+        dump_file({"setups": [{"key": "OLD"}]}, os.path.join(d, "setups.json"))
+        dump_file(gate, os.path.join(d, "gate.json"))
         r = subprocess.run(
             [
                 sys.executable,
@@ -176,16 +183,31 @@ class Apply(unittest.TestCase):
         self.assertEqual(
             [
                 s["key"]
-                for s in json.load(open(os.path.join(d, "setups.json")))["setups"]
+                for s in json.loads(
+                    pathlib.Path(os.path.join(d, "setups.json")).read_text(
+                        encoding="utf-8"
+                    )
+                )["setups"]
             ],
             ["L1", "C2"],
         )
         self.assertEqual(
-            sorted(t["id"] for t in json.load(open(os.path.join(d, "found.json")))),
+            sorted(
+                t["id"]
+                for t in json.loads(
+                    pathlib.Path(os.path.join(d, "found.json")).read_text(
+                        encoding="utf-8"
+                    )
+                )
+            ),
             ["found|BTC|1|1|L1", "found|ETH|2|1|a2"],
         )
         self.assertEqual(
-            json.load(open(os.path.join(d, "setups-before.json")))["setups"],
+            json.loads(
+                pathlib.Path(os.path.join(d, "setups-before.json")).read_text(
+                    encoding="utf-8"
+                )
+            )["setups"],
             [{"key": "OLD"}],
         )
 
@@ -198,7 +220,11 @@ class Apply(unittest.TestCase):
             self.assertNotEqual(r.returncode, 0)
             self.assertIn("the running setups stay", r.stderr)
             self.assertEqual(
-                json.load(open(os.path.join(d, "setups.json")))["setups"],
+                json.loads(
+                    pathlib.Path(os.path.join(d, "setups.json")).read_text(
+                        encoding="utf-8"
+                    )
+                )["setups"],
                 [{"key": "OLD"}],
             )
 
@@ -227,10 +253,11 @@ class Routes(base.ServerCase):
         )
         d = tempfile.mkdtemp(prefix="nexus-cycle-")
         server.MAKE_VERSION = os.path.join(d, "make_version.py")
-        open(server.MAKE_VERSION, "w").write(FAKE_VERSION)
+        pathlib.Path(server.MAKE_VERSION).write_text(FAKE_VERSION, encoding="utf-8")
         self.imp = os.path.join(d, "import.js")
-        open(self.imp, "w").write(
-            "process.exit(process.env.FAKE_IMPORT_FAIL === '1' ? 1 : 0)"
+        pathlib.Path(self.imp).write_text(
+            "process.exit(process.env.FAKE_IMPORT_FAIL === '1' ? 1 : 0)",
+            encoding="utf-8",
         )
         server.IMPORT_FOUND = self.imp
         self.dir = server.LAB_DIR
@@ -912,7 +939,7 @@ class TraderChoice(unittest.TestCase):
 
     def cand(self, ok):
         c = {"new": {"ok": ok}, "dropped": [{"key": "L2"}], "used": False}
-        json.dump(c, open(os.path.join(self.dir, "candidate.json"), "w"))
+        dump_file(c, os.path.join(self.dir, "candidate.json"))
 
     def use(self, choice):
         class A:
@@ -924,7 +951,11 @@ class TraderChoice(unittest.TestCase):
         return log
 
     def read(self):
-        return json.load(open(os.path.join(self.dir, "candidate.json")))
+        return json.loads(
+            pathlib.Path(os.path.join(self.dir, "candidate.json")).read_text(
+                encoding="utf-8"
+            )
+        )
 
     def test_the_forward_rule_refuses_unless_it_is_the_traders_choice(self):
         self.cand(True)
@@ -981,9 +1012,9 @@ class SetupSinceLive(base.ServerCase):
                 os.remove(os.path.join(self.dir, f))
 
     def write_setups(self, keys):
-        json.dump(
+        dump_file(
             {"setups": [{"key": k, "name": f"Fam {k}: x, 5m entry"} for k in keys]},
-            open(self.setups, "w"),
+            self.setups,
         )
         server._active.update(key=None, keys=frozenset())
 
@@ -1086,7 +1117,11 @@ class ShownTradeGuards(base.ServerCase):
     def moments(self):
         p = os.path.join(self.dir, "live-moments.jsonl")
         return (
-            [json.loads(line) for line in open(p, encoding="utf-8")]
+            [
+                json.loads(line)
+                for line in pathlib.Path(p).read_text(encoding="utf-8").splitlines()
+                if line.strip()
+            ]
             if os.path.exists(p)
             else []
         )
@@ -1190,8 +1225,8 @@ class RiskGate(unittest.TestCase):
     day already holds the cap of trades."""
 
     DAY0 = (
-        1792000000000 - (1792000000000 - 30 * M) % 86400000 + 60 * M
-    )  # an hour into a prop day (from 00:30 UTC)
+        __import__("trader_book").day_start(1792000000000) + 60 * M
+    )  # an hour into a day (D179: from midnight Berlin time)
 
     def t(self, i, coin, side=1, start=0, R=None, at=None, touch=None):
         o = self.DAY0 + start * M
@@ -1335,6 +1370,46 @@ class ExpectedPosition(unittest.TestCase):
         lab_store.import_findings(self.dir, [self.row(1.025)], "live")
         self.assertEqual(
             self.plan()[1]["state"], "expired", "it does not come back as forming"
+        )
+
+    def test_a_newer_swing_point_moves_the_trigger_and_the_position_with_it_said_on_the_row(
+        self,
+    ):
+        # D181, the trader (BNB, 24 Oct): the trigger line followed the newer swing low (719.09, as TradingView's candles have
+        # it) while the drawn position stayed at the first one (717.21): the position goes with its trigger
+        lab_store.import_findings(self.dir, [self.row(1.02)], "live")
+        lab_store.import_findings(
+            self.dir, [self.row(1.02, entry=0.995, target=0.96)], "live"
+        )
+        pl, live = self.plan()
+        self.assertEqual(live["state"], "forming")
+        self.assertEqual((pl["need5"], pl["entry"], pl["target"]), (0.995, 0.995, 0.96))
+        self.assertEqual((pl["movedFrom"], pl["triggerFrom"]), (1.0, 1.0))
+        lab_store.import_findings(
+            self.dir, [self.row(1.02, entry=0.995, target=0.959)], "live"
+        )
+        self.assertEqual(
+            self.plan()[0]["target"], 0.96, "the same trigger: nothing redrawn"
+        )
+        self.assertEqual(
+            self.plan()[0]["movedFrom"], 1.0, "said as long as the row lasts"
+        )
+
+    def test_the_trigger_keeps_the_candle_its_swing_point_was_made_on(self):
+        # D181, the trader (BNB, 24 Oct): "the drawing is just floating out there": the store dropped need5At, so the entry
+        # line started at the take (17:00) in the air instead of on the candle that made its swing point (19:10)
+        r = self.row(1.02)
+        r["plan"].update(need5At=END - 600000, need15=0.999, need15At=END - 900000)
+        lab_store.import_findings(self.dir, [r], "live")
+        pl = self.plan()[0]
+        self.assertEqual((pl["need5At"], pl["need15At"]), (END - 600000, END - 900000))
+        moved = self.row(1.02, entry=0.995, target=0.96)
+        moved["plan"].update(need5At=END - 300000)
+        lab_store.import_findings(self.dir, [moved], "live")
+        self.assertEqual(
+            self.plan()[0]["need5At"],
+            END - 300000,
+            "a newer swing point: its own candle",
         )
 
     def test_a_shown_position_that_a_later_run_drops_ends_the_row(self):

@@ -37,6 +37,8 @@
   <!-- Icons: Lucide (ISC License, https://lucide.dev). Drawn with a 1.5px stroke. -->
   <svg width="0" height="0" style="position:absolute" aria-hidden="true" focusable="false">
     <symbol id="i-plus" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></symbol>
+    <symbol id="i-pause" viewBox="0 0 24 24"><rect x="6" y="4" width="4" height="16" rx="1"/><rect x="14" y="4" width="4" height="16" rx="1"/></symbol>
+    <symbol id="i-wallet" viewBox="0 0 24 24"><path d="M19 7V5a1 1 0 0 0-1-1H5a2 2 0 0 0 0 4h14a1 1 0 0 1 1 1v4h-3a2 2 0 0 0 0 4h3a1 1 0 0 0 1-1v-2"/><path d="M3 6v12a2 2 0 0 0 2 2h14a1 1 0 0 0 1-1v-3"/></symbol>
     <symbol id="i-play" viewBox="0 0 24 24"><polygon points="6 3 20 12 6 21 6 3"/></symbol>
     <symbol id="i-stop" viewBox="0 0 24 24"><rect width="16" height="16" x="4" y="4" rx="2"/></symbol>
     <symbol id="i-loader" viewBox="0 0 24 24"><path d="M21 12a9 9 0 1 1-6.219-8.56"/></symbol>
@@ -66,7 +68,6 @@
     <symbol id="i-chart" viewBox="0 0 24 24"><path d="M9 5v4"/><rect width="4" height="6" x="7" y="9" rx="1"/><path d="M9 15v2"/><path d="M17 3v2"/><rect width="4" height="8" x="15" y="5" rx="1"/><path d="M17 13v3"/><path d="M3 3v16a2 2 0 0 0 2 2h16"/></symbol>
     <symbol id="i-eraser" viewBox="0 0 24 24"><path d="m7 21-4.3-4.3c-1-1-1-2.5 0-3.4l9.6-9.6c1-1 2.5-1 3.4 0l5.6 5.6c1 1 1 2.5 0 3.4L13 21"/><path d="M22 21H7"/><path d="m5 11 9 9"/></symbol>
     <symbol id="i-zap" viewBox="0 0 24 24"><path d="M4 14a1 1 0 0 1-.78-1.63l9.9-10.2a.5.5 0 0 1 .86.46l-1.92 6.02A1 1 0 0 0 13 10h7a1 1 0 0 1 .78 1.63l-9.9 10.2a.5.5 0 0 1-.86-.46l1.92-6.02A1 1 0 0 0 11 14z"/></symbol>
-    <symbol id="i-bookmark" viewBox="0 0 24 24"><path d="m19 21-7-4-7 4V5a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2v16z"/></symbol>
     <symbol id="i-book" viewBox="0 0 24 24"><path d="M12 7v14"/><path d="M3 18a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1h5a4 4 0 0 1 4 4 4 4 0 0 1 4-4h5a1 1 0 0 1 1 1v13a1 1 0 0 1-1 1h-6a3 3 0 0 0-3 3 3 3 0 0 0-3-3z"/></symbol>
     <symbol id="i-arrow-up" viewBox="0 0 24 24"><path d="M7 7h10v10"/><path d="M7 17 17 7"/></symbol>
     <symbol id="i-arrow-down" viewBox="0 0 24 24"><path d="M7 7l10 10"/><path d="M17 7v10H7"/></symbol>
@@ -93,6 +94,7 @@
         <h1 translate="no">Nexus <span class="brand-sub">Cockpit</span></h1>
       </a>
       <div class="top-right">
+        <a class="top-acct" id="topAcct" href="/accounts" hidden data-tip="Your account: where it stands and today's result. Open your accounts"><svg class="ic sm" aria-hidden="true" focusable="false"><use href="#i-wallet"/></svg><span class="l">Account</span><b id="topAcctEq"></b><span class="top-acct-day"><span class="l">Today</span><b id="topAcctDay"></b></span></a>
         <span class="kz-pill" id="kzPill" role="status"></span>
         <div class="activity" id="activity" role="status" aria-live="polite" hidden><svg class="ic sm spin" aria-hidden="true" focusable="false"><use href="#i-loader"/></svg><span class="txt"></span></div>
         <time class="berlin-clock" id="berlinClock" title="Berlin time"></time>
@@ -100,6 +102,7 @@
           <span class="dot" id="liveDot" aria-hidden="true"></span>
           <span class="txt" id="liveStatus"></span>
         </div>
+        <button id="pauseBtn" class="icon-btn" type="button" aria-pressed="false" aria-label="Pause the system" data-tip="Pause the system: nothing new is detected until you resume"><svg class="ic" aria-hidden="true" focusable="false"><use href="#i-pause"/></svg></button>
         <button id="alertsBtn" class="icon-btn alert-bell" type="button" aria-label="Price alerts" data-tip="Price alerts" aria-controls="alertsDlg"><svg class="ic" aria-hidden="true" focusable="false"><use href="#i-bell"/></svg><span class="badge" aria-hidden="true"></span></button>
         <button id="shortcutsBtn" class="icon-btn" type="button" aria-label="Keyboard shortcuts" data-tip="Shortcuts (?)" aria-keyshortcuts="?"><svg class="ic" aria-hidden="true" focusable="false"><use href="#i-keyboard"/></svg></button>
       </div>
@@ -108,15 +111,19 @@
   <p class="stale-note" id="staleNote" role="status" hidden>The server is running older code than the files on this computer. It restarts itself in a few seconds. If this stays, stop the server and start it again.</p>
 
   <nav class="rail" id="rail" aria-label="Areas">
+    <!-- D179: the areas in the order of the work: trade now (Live, Chart, your Accounts), the record (Forward, Reviews, Statistics), the system (Backtest, Improve) -->
     <a class="rail-btn" id="railToday" href="/" aria-current="page"><svg class="ic" aria-hidden="true" focusable="false"><use href="#i-live"/></svg><span>Live</span></a>
-    <a class="rail-btn" id="railForward" href="/forward"><svg class="ic" aria-hidden="true" focusable="false"><use href="#i-pulse"/></svg><span>Forward</span></a>
-    <a class="rail-btn" id="railBacktest" href="/backtest"><svg class="ic" aria-hidden="true" focusable="false"><use href="#i-backtest"/></svg><span>Backtest</span></a>
-    <a class="rail-btn" id="railReviews" href="/reviews"><svg class="ic" aria-hidden="true" focusable="false"><use href="#i-review"/></svg><span>Reviews</span></a>
     <a class="rail-btn" id="railChart" href="/chart"><svg class="ic" aria-hidden="true" focusable="false"><use href="#i-chart"/></svg><span>Chart</span></a>
-    <a class="rail-btn" id="railStats" href="/stats"><svg class="ic" aria-hidden="true" focusable="false"><use href="#i-stats"/></svg><span>Statistics</span></a>
+    <a class="rail-btn" id="railAccounts" href="/accounts"><svg class="ic" aria-hidden="true" focusable="false"><use href="#i-wallet"/></svg><span>Accounts</span></a>
+    <span class="rail-sep" aria-hidden="true"></span>
+    <a class="rail-btn" id="railForward" href="/forward"><svg class="ic" aria-hidden="true" focusable="false"><use href="#i-pulse"/></svg><span>Forward</span></a>
+    <a class="rail-btn" id="railReviews" href="/reviews"><svg class="ic" aria-hidden="true" focusable="false"><use href="#i-review"/></svg><span>Reviews</span></a>
+    <a class="rail-btn" id="railStats" href="/stats"><svg class="ic" aria-hidden="true" focusable="false"><use href="#i-stats"/></svg><span class="rail-long">Statistics</span><span class="rail-short">Stats</span></a>
+    <span class="rail-sep" aria-hidden="true"></span>
+    <a class="rail-btn" id="railBacktest" href="/backtest"><svg class="ic" aria-hidden="true" focusable="false"><use href="#i-backtest"/></svg><span>Backtest</span></a>
     <a class="rail-btn" id="railImprove" href="/improve"><svg class="ic" aria-hidden="true" focusable="false"><use href="#i-improve"/></svg><span>Improve</span></a>
     <div class="rail-foot">
-      <button id="helpBtn" class="rail-btn" type="button" aria-label="How it works"><svg class="ic" aria-hidden="true" focusable="false"><use href="#i-help"/></svg><span>Help</span></button>
+      <button id="helpBtn" class="rail-btn" type="button" aria-label="Help"><svg class="ic" aria-hidden="true" focusable="false"><use href="#i-help"/></svg><span>Help</span></button>
       <button id="settingsBtn" class="rail-btn" type="button" aria-label="Settings" aria-controls="settingsTab"><svg class="ic" aria-hidden="true" focusable="false"><use href="#i-settings"/></svg><span>Settings</span></button>
     </div>
   </nav>
@@ -202,7 +209,7 @@
           <button type="button" id="rpPlay" aria-label="Play" data-tip="Play"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M6 4l10 6-10 6z" fill="currentColor"/></svg></button>
           <button type="button" id="rpStep" aria-label="Forward one candle (Shift+Right)" data-tip="Forward (Shift+→)"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M4 4l9 6-9 6z" fill="currentColor"/><rect x="14" y="4" width="2.2" height="12" fill="currentColor"/></svg></button>
           <label class="sr" for="rpSpeed">Speed</label>
-          <select id="rpSpeed" data-tip="Candles per second"><option value="1">1 candle/s</option><option value="3" selected>3 candles/s</option><option value="10">10 candles/s</option></select>
+          <select id="rpSpeed" data-tip="Candles per second"><option value="1">1 candle/s</option><option value="3">3 candles/s</option><option value="10" selected>10 candles/s</option><option value="30">30 candles/s</option></select>
           <span class="rp-time" id="rpTime"></span>
           <span class="rp-result" id="rpResult" role="status" hidden></span>
           <button type="button" class="btn ghost" id="rpEntry" aria-label="Back to the entry" hidden><span class="lg">Back to the entry</span><span class="sh" aria-hidden="true">Entry</span></button>
@@ -282,6 +289,7 @@
           <div class="lab-sidelinks"><button type="button" class="lab-binlink" id="labFlagsLink">System fixes</button><button type="button" class="lab-binlink" id="labBinLink">Deleted trades</button></div>
         </aside>
         <section class="lab-panel" aria-label="The trade">
+          <button type="button" class="btn sm lab-back" id="labBack"><svg class="ic sm" aria-hidden="true" focusable="false"><use href="#i-back"/></svg>Back to the list</button>
           <div class="lab-detail" id="labDetail"></div>
           <div class="lab-bar" id="labBar"></div>
         </section>
@@ -325,12 +333,14 @@
 
     <section id="dayTab" role="tabpanel" aria-label="Live" hidden>
       <dialog class="lab-dlg day-log-dlg" id="dayLog" aria-labelledby="dayLogTitle">
-        <h3 id="dayLogTitle">Today's log</h3>
+        <div class="day-log-head"><h3 id="dayLogTitle">Today's log</h3><div class="day-log-nav"><button type="button" class="icon-btn sm" id="dayLogPrev" aria-label="The day before" data-tip="The day before"><svg class="ic sm" aria-hidden="true" focusable="false"><use href="#i-back"/></svg></button><span id="dayLogDay" class="mono"></span><button type="button" class="icon-btn sm" id="dayLogNext" aria-label="The day after" data-tip="The day after"><svg class="ic sm flip" aria-hidden="true" focusable="false"><use href="#i-back"/></svg></button></div></div>
         <p class="k" id="dayLogSum" role="status"></p>
+        <div class="toolbar day-log-bar" id="dayLogBar"><div class="lab-seg" role="group" aria-label="Show the events" id="dayLogKinds"></div><label class="sr" for="dayLogCoin">Coin</label><select id="dayLogCoin"><option value="">All coins</option></select><label class="sr" for="dayLogQ">Search the log</label><input id="dayLogQ" type="search" placeholder="Search" autocomplete="off" spellcheck="false"></div>
         <div id="dayLogBody"></div>
         <div class="lab-dlg-btns"><button type="button" class="btn" id="dayLogClose">Close</button></div>
       </dialog>
       <h2 class="sr">Live trades</h2>
+      <p class="load-fail" id="dayFail" role="alert" hidden></p>
       <div class="kz-cards" id="dayKz" tabindex="0" role="region" aria-label="Killzones"><article class="kz skel" aria-hidden="true"><h3>&nbsp;</h3><p class="t">&nbsp;</p><p class="s">&nbsp;</p><p class="c">&nbsp;</p><div class="bar"><span style="width:0"></span></div></article><article class="kz skel" aria-hidden="true"><h3>&nbsp;</h3><p class="t">&nbsp;</p><p class="s">&nbsp;</p><p class="c">&nbsp;</p><div class="bar"><span style="width:0"></span></div></article><article class="kz skel" aria-hidden="true"><h3>&nbsp;</h3><p class="t">&nbsp;</p><p class="s">&nbsp;</p><p class="c">&nbsp;</p><div class="bar"><span style="width:0"></span></div></article><article class="kz skel" aria-hidden="true"><h3>&nbsp;</h3><p class="t">&nbsp;</p><p class="s">&nbsp;</p><p class="c">&nbsp;</p><div class="bar"><span style="width:0"></span></div></article><article class="kz skel" aria-hidden="true"><h3>&nbsp;</h3><p class="t">&nbsp;</p><p class="s">&nbsp;</p><p class="c">&nbsp;</p><div class="bar"><span style="width:0"></span></div></article><article class="kz skel" aria-hidden="true"><h3>&nbsp;</h3><p class="t">&nbsp;</p><p class="s">&nbsp;</p><p class="c">&nbsp;</p><div class="bar"><span style="width:0"></span></div></article></div>
       <div class="views">
         <section class="day-acct" id="dayAcct" aria-label="Your trade, what comes next and your account"></section>
@@ -374,6 +384,10 @@
       <div id="improveBody"></div>
     </section>
 
+    <section id="accountsTab" class="reports-page accounts-page" role="tabpanel" aria-label="Accounts" hidden>
+      <div id="accountsBody"></div>
+    </section>
+
     <section id="reportsTab" class="reports-page" role="tabpanel" aria-label="Statistics" hidden>
       <div id="reportsBody"></div>
       <div class="rp-tip" id="rpTip" role="status" aria-live="polite" hidden></div>
@@ -381,6 +395,107 @@
 
     <section id="researchTab" class="soon-page" role="tabpanel" aria-labelledby="tabResearchBtn" hidden>
       <div id="researchBody"><p class="k">Loading the research…</p></div>
+    </section>
+
+    <!-- D182, the trader: "help is becoming a page instead of just a dialog, every family with its diagram and its own explanation":
+         the contents on the left (How it works, then every setup family by rank), one part at a time on the right (web/help-view.js) -->
+    <section id="helpTab" class="soon-page" role="tabpanel" aria-label="Help" hidden>
+      <div class="set-wrap rs-wrap help" id="helpPage">
+        <nav class="set-nav rs-nav" id="helpNav" aria-label="Help"></nav>
+        <article class="set-body rs-body" id="helpBody">
+      <div data-help-pane="cycle">
+      <h2 tabindex="-1">The cycle</h2>
+      <p class="help-lead">The system finds the trades. You review them. The edge gets better. Everything is in R.</p>
+      <!-- D165, the trader: "I expected the dialogue to have a diagram showing a cycle ... how the system works": the loop as a
+           ring of five steps, the arrows say what moves a trade on, the criteria in the middle -->
+      <figure class="help-cycle" aria-label="The loop: backtest, live, forward, review, improve, and back to the backtest">
+        <svg class="hc" viewBox="0 0 560 400" role="img" aria-hidden="true" focusable="false">
+          <defs><marker id="hcArrow" viewBox="0 0 10 10" refX="10" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M0 0 L10 5 L0 10 z"/></marker></defs>
+          <g class="hc-arrows"><path d="M362.1 78.5 L364.5 79.3 L366.9 80.1 L369.3 80.9 L371.6 81.8 L374.0 82.7 L376.3 83.6 L378.6 84.5 L380.9 85.4 L383.2 86.4 L385.5 87.4 L387.7 88.4 L389.9 89.4 L392.1 90.5 L394.3 91.5 L396.5 92.6 L398.6 93.7 L400.7 94.9 L402.8 96.0 L404.9 97.2 L406.9 98.4 L408.9 99.6 L410.9 100.8 L412.9 102.0 L414.9 103.3 L416.8 104.6 L418.7 105.9 L420.6 107.2 L422.4 108.5 L424.2 109.9 L426.0 111.3 L427.8 112.7 L429.5 114.1 L431.2 115.5 L432.9 116.9 L434.6 118.4 L436.2 119.8 L437.8 121.3 L439.4 122.8 L440.9 124.3 L442.4 125.9" marker-end="url(#hcArrow)"/><path d="M475.7 194.1 L475.8 196.3 L475.9 198.5 L476.0 200.7 L476.0 202.9 L475.9 205.2 L475.8 207.4 L475.7 209.6 L475.5 211.8 L475.2 214.0 L474.9 216.2 L474.6 218.4 L474.2 220.6 L473.7 222.8 L473.2 225.0 L472.6 227.1 L472.0 229.3 L471.3 231.5 L470.6 233.6 L469.9 235.8 L469.0 237.9 L468.2 240.0 L467.3 242.2 L466.3 244.3 L465.3 246.4 L464.2 248.4 L463.1 250.5 L461.9 252.6 L460.7 254.6 L459.5 256.7 L458.2 258.7 L456.8 260.7 L455.4 262.7 L454.0 264.6 L452.5 266.6 L450.9 268.5 L449.4 270.4 L447.7 272.4 L446.1 274.2 L444.4 276.1 L442.6 277.9" marker-end="url(#hcArrow)"/><path d="M312.8 336.1 L311.2 336.3 L309.6 336.4 L307.9 336.6 L306.3 336.8 L304.7 336.9 L303.0 337.1 L301.4 337.2 L299.8 337.3 L298.1 337.4 L296.5 337.5 L294.8 337.6 L293.2 337.7 L291.5 337.8 L289.9 337.8 L288.2 337.9 L286.6 337.9 L284.9 338.0 L283.3 338.0 L281.6 338.0 L280.0 338.0 L278.4 338.0 L276.7 338.0 L275.1 338.0 L273.4 337.9 L271.8 337.9 L270.1 337.8 L268.5 337.8 L266.8 337.7 L265.2 337.6 L263.5 337.5 L261.9 337.4 L260.2 337.3 L258.6 337.2 L257.0 337.1 L255.3 336.9 L253.7 336.8 L252.1 336.6 L250.4 336.4 L248.8 336.3 L247.2 336.1" marker-end="url(#hcArrow)"/><path d="M117.4 277.9 L115.6 276.1 L113.9 274.2 L112.3 272.4 L110.6 270.4 L109.1 268.5 L107.5 266.6 L106.0 264.6 L104.6 262.7 L103.2 260.7 L101.8 258.7 L100.5 256.7 L99.3 254.6 L98.1 252.6 L96.9 250.5 L95.8 248.4 L94.7 246.4 L93.7 244.3 L92.7 242.2 L91.8 240.0 L91.0 237.9 L90.1 235.8 L89.4 233.6 L88.7 231.5 L88.0 229.3 L87.4 227.1 L86.8 225.0 L86.3 222.8 L85.8 220.6 L85.4 218.4 L85.1 216.2 L84.8 214.0 L84.5 211.8 L84.3 209.6 L84.2 207.4 L84.1 205.2 L84.0 202.9 L84.0 200.7 L84.1 198.5 L84.2 196.3 L84.3 194.1" marker-end="url(#hcArrow)"/><path d="M117.6 125.9 L119.1 124.3 L120.6 122.8 L122.2 121.3 L123.8 119.8 L125.4 118.4 L127.1 116.9 L128.8 115.5 L130.5 114.1 L132.2 112.7 L134.0 111.3 L135.8 109.9 L137.6 108.5 L139.4 107.2 L141.3 105.9 L143.2 104.6 L145.1 103.3 L147.1 102.0 L149.1 100.8 L151.1 99.6 L153.1 98.4 L155.1 97.2 L157.2 96.0 L159.3 94.9 L161.4 93.7 L163.5 92.6 L165.7 91.5 L167.9 90.5 L170.1 89.4 L172.3 88.4 L174.5 87.4 L176.8 86.4 L179.1 85.4 L181.4 84.5 L183.7 83.6 L186.0 82.7 L188.4 81.8 L190.7 80.9 L193.1 80.1 L195.5 79.3 L197.9 78.5" marker-end="url(#hcArrow)"/></g>
+          <g class="hc-mid" transform="translate(280,198)"><text y="-14">Your criteria</text><text class="hc-s" y="6">60% won in every year</text><text class="hc-s" y="24">enough trades, no time exit</text></g>
+          <g class="hc-node" transform="translate(280,66)"><rect x="-75" y="-27" width="150" height="54" rx="12"/><text class="hc-t" y="-4"><tspan class="hc-n">1</tspan> Backtest</text><text class="hc-s" y="15">four years, when you press</text></g>
+          <g class="hc-node" transform="translate(466,160)"><rect x="-75" y="-27" width="150" height="54" rx="12"/><text class="hc-t" y="-4"><tspan class="hc-n">2</tspan> Live</text><text class="hc-s" y="15">the setups that pass</text></g>
+          <g class="hc-node" transform="translate(395,312)"><rect x="-75" y="-27" width="150" height="54" rx="12"/><text class="hc-t" y="-4"><tspan class="hc-n">3</tspan> Forward</text><text class="hc-s" y="15">won or lost, a wick counts</text></g>
+          <g class="hc-node" transform="translate(165,312)"><rect x="-75" y="-27" width="150" height="54" rx="12"/><text class="hc-t" y="-4"><tspan class="hc-n">4</tspan> Review</text><text class="hc-s" y="15">you choose, Claude helps</text></g>
+          <g class="hc-node" transform="translate(94,160)"><rect x="-75" y="-27" width="150" height="54" rx="12"/><text class="hc-t" y="-4"><tspan class="hc-n">5</tspan> Improve</text><text class="hc-s" y="15">a fading setup, tested</text></g>
+        </svg>
+        <ol class="hc-steps">
+          <li><b>Backtest.</b> Every setup is tested on the last four years, again each time you press Run the backtest. Only the ones that meet your criteria run live.</li>
+          <li><b>Live.</b> The detector watches those setups on every coin, every five minutes: near the level, setting up, then in trade. A setup that sets up shows the entry, stop and target it expects, in grey, until it enters.</li>
+          <li><b>Forward.</b> A live trade that reaches its stop or its target is the forward test. A wick is enough.</li>
+          <li><b>Review.</b> You review the trades you choose. Claude can help, but nothing depends on it.</li>
+          <li><b>Improve.</b> A setup whose forward record fades over 30 trades is read on the Improve page, its winners beside its losses, and a fix is proposed. A fix is used only when your criteria hold on the four years and every forward winner stays: the setup starts again as a new version. Otherwise it is retired.</li>
+        </ol>
+      </figure>
+      <h3 class="help-h">Pages</h3>
+      <ul class="help-pages">
+        <li><span class="help-ic" aria-hidden="true"><svg class="ic" focusable="false"><use href="#i-live"/></svg></span><b>Live</b><span>Trades open now</span></li>
+        <li><span class="help-ic" aria-hidden="true"><svg class="ic" focusable="false"><use href="#i-pulse"/></svg></span><b>Forward</b><span>Closed trades of the live system</span></li>
+        <li><span class="help-ic" aria-hidden="true"><svg class="ic" focusable="false"><use href="#i-backtest"/></svg></span><b>Backtest</b><span>Trades of the past</span></li>
+        <li><span class="help-ic" aria-hidden="true"><svg class="ic" focusable="false"><use href="#i-review"/></svg></span><b>Reviews</b><span>Trades you reviewed</span></li>
+        <li><span class="help-ic" aria-hidden="true"><svg class="ic" focusable="false"><use href="#i-chart"/></svg></span><b>Chart</b><span>The chart and your alerts</span></li>
+        <li><span class="help-ic" aria-hidden="true"><svg class="ic" focusable="false"><use href="#i-stats"/></svg></span><b>Statistics</b><span>The record in R</span></li>
+        <li><span class="help-ic" aria-hidden="true"><svg class="ic" focusable="false"><use href="#i-improve"/></svg></span><b>Improve</b><span>Run the backtest, check the system</span></li>
+        <li><span class="help-ic" aria-hidden="true"><svg class="ic" focusable="false"><use href="#i-wallet"/></svg></span><b>Accounts</b><span>Every account and its trades</span></li>
+      </ul>
+      <h3 class="help-h">Killzones, Berlin time</h3>
+      <ul class="help-pages help-kz"><li><span class="help-ic" aria-hidden="true"><svg class="ic" focusable="false"><use href="#i-clock"/></svg></span><b>Asia</b><span class="mono">02:00 to 06:00</span></li><li><span class="help-ic" aria-hidden="true"><svg class="ic" focusable="false"><use href="#i-clock"/></svg></span><b>London</b><span class="mono">08:00 to 11:00</span></li><li><span class="help-ic" aria-hidden="true"><svg class="ic" focusable="false"><use href="#i-clock"/></svg></span><b>NY AM</b><span class="mono">15:30 to 17:00</span></li><li><span class="help-ic" aria-hidden="true"><svg class="ic" focusable="false"><use href="#i-clock"/></svg></span><b>NY PM</b><span class="mono">19:30 to 22:00</span></li></ul>
+      </div>
+      <!-- D179: how the system works, the scout and the bodyguard, one picture -->
+      <div data-help-pane="parts" hidden>
+      <h2 tabindex="-1">Scout and bodyguard</h2>
+        <p class="help-lead">Two parts. The scout finds and measures. The bodyguard protects your account. Information goes one way only.</p>
+        <figure class="help-parts" aria-label="The scout feeds the bodyguard, the bodyguard tells you what to do, and never changes the scout">
+          <svg class="hc" viewBox="0 0 560 210" role="img" aria-hidden="true" focusable="false">
+            <defs><marker id="hpArrow" viewBox="0 0 10 10" refX="10" refY="5" markerWidth="6" markerHeight="6" orient="auto"><path d="M0 0 L10 5 L0 10 z"/></marker></defs>
+            <g class="hc-node" transform="translate(104,82)"><rect x="-94" y="-60" width="188" height="120" rx="12"/><text class="hc-t" y="-30">The scout</text><text class="hc-s" y="-6">every setup, every coin</text><text class="hc-s" y="14">forward tests all of them</text><text class="hc-s" y="34">measures each setup</text></g>
+            <g class="hc-node" transform="translate(322,82)"><rect x="-84" y="-60" width="168" height="120" rx="12"/><text class="hc-t" y="-30">The bodyguard</text><text class="hc-s" y="-6">one trade at a time</text><text class="hc-s" y="14">1% a trade, 1% a day</text><text class="hc-s" y="34">never the -6% floor</text></g>
+            <g class="hc-node" transform="translate(498,82)"><rect x="-52" y="-60" width="104" height="120" rx="12"/><text class="hc-t" y="-6">You</text><text class="hc-s" y="16">take, wait, stop</text></g>
+            <g class="hc-arrows"><path d="M205 82 H231" marker-end="url(#hpArrow)"/><path d="M413 82 H439" marker-end="url(#hpArrow)"/></g>
+            <text class="hc-s" x="218" y="168" text-anchor="middle">reads the scout's numbers,</text><text class="hc-s" x="218" y="186" text-anchor="middle">never changes them</text>
+          </svg>
+          <ol class="hc-steps">
+            <li><b>The scout.</b> It finds every setup as it sets up and enters, forward tests every one, and measures which setups truly hold their edge. It ignores the account.</li>
+            <li><b>The bodyguard.</b> When your hands are free (no trade open, under 1% lost today, the account safe), it shows the trade to take. Win, and it shows the next. Lose 1% in a day, and it says stop. It works to never reach the -6% floor. At +10% or at the floor a new account starts.</li>
+            <li><b>One way.</b> The bodyguard only reads what the scout found. Nothing it decides changes a detection, a forward trade or a record.</li>
+            <li><b>Proven first.</b> A way of choosing is used only when it beats taking the first trade that enters, on years it was not chosen on. Until one does, your book takes the first trade that enters.</li>
+          </ol>
+        </figure>
+      </div>
+      <div data-help-pane="do" hidden>
+      <h2 tabindex="-1">What to do</h2>
+        <!-- D171, the trader: "I expected diagrams or images, like real images. At least not a lot of text ... and not buttons
+             overlapping over text": who does what as one picture, then each step in a sentence beside a real part of the page
+             (tools/help-shots.js takes them from the Cockpit, the button to press ringed) -->
+        <p class="help-lead">Two things run by themselves. You press three buttons, about once a week.</p>
+        <figure class="help-flow" aria-label="Live finds the trades and Forward ends them by themselves. You review a trade if you want and improve the setups on the Improve page, and the better setups run live.">
+          <svg class="hc hf" viewBox="0 0 560 270" role="img" aria-hidden="true" focusable="false">
+            <defs><marker id="hfArrow" viewBox="0 0 10 10" refX="10" refY="5" markerWidth="6" markerHeight="6" orient="auto"><path d="M0 0 L10 5 L0 10 z"/></marker></defs>
+            <g class="hf-lane"><rect x="0" y="0" width="560" height="114" rx="10"/><text x="14" y="20">BY ITSELF</text></g>
+            <g class="hf-lane you"><rect x="0" y="160" width="560" height="110" rx="10"/><text x="14" y="180">YOU</text></g>
+            <g class="hc-arrows"><path d="M247 62 H313" marker-end="url(#hfArrow)"/><path d="M440 95 V189" marker-end="url(#hfArrow)"/><path d="M370 95 V128 H220 V183" marker-end="url(#hfArrow)"/><path d="M75 183 V95" marker-end="url(#hfArrow)"/></g>
+            <g class="hc-labels"><text x="295" y="122" text-anchor="middle">the losses</text><text x="448" y="141">a trade to learn from</text><text x="83" y="150">better setups run live</text></g>
+            <g class="hc-node" transform="translate(150,62)"><rect x="-90" y="-26" width="180" height="52" rx="10"/><text class="hc-t" y="-4">Live</text><text class="hc-s" y="14">finds trades every 5 minutes</text></g>
+            <g class="hc-node" transform="translate(410,62)"><rect x="-90" y="-26" width="180" height="52" rx="10"/><text class="hc-t" y="-4">Forward</text><text class="hc-s" y="14">a trade ends at stop or target</text></g>
+            <g class="hc-node" transform="translate(410,222)"><rect x="-90" y="-26" width="180" height="52" rx="10"/><text class="hc-t" y="-4">Reviews</text><text class="hc-s" y="14">if you want, Claude helps</text></g>
+            <g class="hc-node hf-main" transform="translate(150,222)"><rect x="-100" y="-32" width="200" height="64" rx="10"/><text class="hc-t" y="-9">Improve</text><text class="hc-s" y="9">1 Backtest, then Use it</text><text class="hc-s" y="23">2 Fix the losses  3 Check</text></g>
+          </svg>
+        </figure>
+        <ol class="help-path">
+          <li><div class="hs-t"><span class="hs-n">1</span><h4>Look at Live</h4><span class="pill sm">Every day</span></div><p>Nothing to press. The green dot at the top says the detector works.</p><img src="/img/help/live.png" alt="The Live page: the killzones on top, the setups forming in the table, the Live dot ringed in the top bar" loading="lazy" width="720" height="361"></li>
+          <li><div class="hs-t"><span class="hs-n">2</span><h4>Missed something?</h4><span class="pill sm">Any time</span></div><p>Today's log lists every setup that ended without a trade, with its reason.</p><img src="/img/help/log.png" alt="Live's footer with Today's log ringed" loading="lazy" width="718" height="53"></li>
+          <li><div class="hs-t"><span class="hs-n">3</span><h4>A trade closed</h4><span class="pill sm">By itself</span></div><p>It moves to Forward when price touches its stop or its target.</p><img class="hs-narrow" src="/img/help/forward.png" alt="The rail with Forward ringed and the list of closed trades" loading="lazy" width="369" height="420"></li>
+          <li><div class="hs-t"><span class="hs-n">4</span><h4>Learn from a trade</h4><span class="pill sm">If you want</span></div><p>Press Add to review. In Reviews Claude talks it through with you. <span class="help-claude">uses Claude</span></p><img class="hs-narrow" src="/img/help/review.png" alt="A forward trade with Add to review ringed" loading="lazy" width="323" height="174"></li>
+          <li><div class="hs-t"><span class="hs-n">5</span><h4>Run the backtest</h4><span class="pill sm">Once a week</span></div><p>On Improve. About 2 hours. You can close the page, it goes on.</p><img class="hs-narrow" src="/img/help/backtest.png" alt="The Improve page's three steps with Run the backtest ringed" loading="lazy" width="325" height="260"></li>
+          <li><div class="hs-t"><span class="hs-n">6</span><h4>Read the result</h4><span class="pill sm">After the run</span></div><p>Use it shows only when the new system meets your rules. Otherwise it says why.</p><img src="/img/help/use.png" alt="The backtest's result: the system running now beside this run, the verdict ringed" loading="lazy" width="732" height="354"></li>
+          <li><div class="hs-t"><span class="hs-n">7</span><h4>Improve from the losses</h4><span class="pill sm">After losses</span></div><p>About 5 minutes. Open a setup to see why it lost and what would fix it.</p><img src="/img/help/losses.png" alt="The losses, one line per setup with forward losses" loading="lazy" width="720" height="300"></li>
+          <li><div class="hs-t"><span class="hs-n">8</span><h4>Check the system</h4><span class="pill sm">After every Use it</span></div><p>About 2 minutes. Passed means every line is green.</p><img src="/img/help/check.png" alt="The check's result, every line green or red" loading="lazy" width="720" height="229"></li>
+        </ol>
+        <p class="k">Every run is in the History on Improve. A job that runs shows in the top bar on every page, and a refresh changes nothing.</p>
+      </div>
+      <div data-help-pane="setup" id="helpSetup" hidden></div>
+        </article>
+      </div>
     </section>
 
     <section id="settingsTab" class="settings-page" role="tabpanel" aria-label="Settings" hidden>
@@ -664,88 +779,6 @@
     <div class="dlg-foot"><button class="btn primary" type="button" data-close="shortcutsDialog">Close</button></div>
   </dialog>
 
-  <dialog class="dlg dlg-wide help" id="helpDialog" aria-labelledby="helpTitle">
-    <div class="dlg-head"><h2 id="helpTitle">How it works</h2><button class="icon-btn" type="button" data-close="helpDialog" aria-label="Close" data-tip="Close (Esc)" data-tip-align="left"><svg class="ic" aria-hidden="true" focusable="false"><use href="#i-x"/></svg></button></div>
-    <div class="dlg-body" tabindex="0">
-      <div class="lab-seg help-tabs" role="group" aria-label="How it works">
-        <button type="button" data-help-tab="cycle" aria-pressed="true">The cycle</button>
-        <button type="button" data-help-tab="do" aria-pressed="false">What to do</button>
-      </div>
-      <div data-help-pane="cycle">
-      <p class="help-lead">The system finds the trades. You review them. The edge gets better. Everything is in R.</p>
-      <!-- D165, the trader: "I expected the dialogue to have a diagram showing a cycle ... how the system works": the loop as a
-           ring of five steps, the arrows say what moves a trade on, the criteria in the middle -->
-      <figure class="help-cycle" aria-label="The loop: backtest, live, forward, review, improve, and back to the backtest">
-        <svg class="hc" viewBox="0 0 560 400" role="img" aria-hidden="true" focusable="false">
-          <defs><marker id="hcArrow" viewBox="0 0 10 10" refX="7" refY="5" markerWidth="6" markerHeight="6" orient="auto"><path d="M0 0 L10 5 L0 10 z"/></marker></defs>
-          <ellipse class="hc-track" cx="280" cy="200" rx="190" ry="135"/>
-          <g class="hc-arrows"><path d="M357.3 76.7 A 190 135 0 0 1 421.2 109.7" marker-end="url(#hcArrow)"/><path d="M469.0 214.1 A 190 135 0 0 1 444.5 267.5" marker-end="url(#hcArrow)"/><path d="M319.5 332.0 A 190 135 0 0 1 240.5 332.0" marker-end="url(#hcArrow)"/><path d="M115.5 267.5 A 190 135 0 0 1 91.0 214.1" marker-end="url(#hcArrow)"/><path d="M138.8 109.7 A 190 135 0 0 1 202.7 76.7" marker-end="url(#hcArrow)"/></g>
-          <g class="hc-mid" transform="translate(280,196)"><text y="-14">Your criteria</text><text class="hc-s" y="6">60% won in every year</text><text class="hc-s" y="24">enough trades, no time exit</text></g>
-          <g class="hc-node" transform="translate(280,65)"><rect x="-74" y="-27" width="148" height="54" rx="12"/><text class="hc-t" y="-4"><tspan class="hc-n">1</tspan> Backtest</text><text class="hc-s" y="15">four years, when you press</text></g>
-          <g class="hc-node" transform="translate(461,158)"><rect x="-74" y="-27" width="148" height="54" rx="12"/><text class="hc-t" y="-4"><tspan class="hc-n">2</tspan> Live</text><text class="hc-s" y="15">the setups that pass</text></g>
-          <g class="hc-node" transform="translate(392,309)"><rect x="-74" y="-27" width="148" height="54" rx="12"/><text class="hc-t" y="-4"><tspan class="hc-n">3</tspan> Forward</text><text class="hc-s" y="15">won or lost, a wick counts</text></g>
-          <g class="hc-node" transform="translate(168,309)"><rect x="-74" y="-27" width="148" height="54" rx="12"/><text class="hc-t" y="-4"><tspan class="hc-n">4</tspan> Review</text><text class="hc-s" y="15">you choose, Claude helps</text></g>
-          <g class="hc-node" transform="translate(99,158)"><rect x="-74" y="-27" width="148" height="54" rx="12"/><text class="hc-t" y="-4"><tspan class="hc-n">5</tspan> Improve</text><text class="hc-s" y="15">test a change</text></g>
-        </svg>
-        <ol class="hc-steps">
-          <li><b>Backtest.</b> Every setup is tested on the last four years, again each time you press Run the backtest. Only the ones that meet your criteria run live.</li>
-          <li><b>Live.</b> The detector watches those setups on every coin, every five minutes: near the level, forming, then in trade. A forming setup draws its position on the chart one candle ahead, with its entry, stop and target, ready to place.</li>
-          <li><b>Forward.</b> A live trade that reaches its stop or its target is the forward test. A wick is enough.</li>
-          <li><b>Review.</b> You review the trades you choose. Claude can help, but nothing depends on it.</li>
-          <li><b>Improve.</b> On the Improve page the system reads every forward loss and proposes a fix: a condition, other exits or a new setup. A fix is used only when your criteria hold on the four years and every forward winner stays: the setup starts again as a new version.</li>
-        </ol>
-      </figure>
-      <h3 class="help-h">Pages</h3>
-      <ul class="help-pages">
-        <li><span class="help-ic" aria-hidden="true"><svg class="ic" focusable="false"><use href="#i-live"/></svg></span><b>Live</b><span>Trades open now</span></li>
-        <li><span class="help-ic" aria-hidden="true"><svg class="ic" focusable="false"><use href="#i-pulse"/></svg></span><b>Forward</b><span>Closed trades of the live system</span></li>
-        <li><span class="help-ic" aria-hidden="true"><svg class="ic" focusable="false"><use href="#i-backtest"/></svg></span><b>Backtest</b><span>Trades of the past</span></li>
-        <li><span class="help-ic" aria-hidden="true"><svg class="ic" focusable="false"><use href="#i-review"/></svg></span><b>Reviews</b><span>Trades you reviewed</span></li>
-        <li><span class="help-ic" aria-hidden="true"><svg class="ic" focusable="false"><use href="#i-chart"/></svg></span><b>Chart</b><span>The chart and your alerts</span></li>
-        <li><span class="help-ic" aria-hidden="true"><svg class="ic" focusable="false"><use href="#i-stats"/></svg></span><b>Statistics</b><span>The record in R</span></li>
-        <li><span class="help-ic" aria-hidden="true"><svg class="ic" focusable="false"><use href="#i-improve"/></svg></span><b>Improve</b><span>Run the backtest, check the system</span></li>
-      </ul>
-      <h3 class="help-h">Killzones, Berlin time</h3>
-      <ul class="help-pages help-kz"><li><span class="help-ic" aria-hidden="true"><svg class="ic" focusable="false"><use href="#i-clock"/></svg></span><b>Asia</b><span class="mono">02:00 to 06:00</span></li><li><span class="help-ic" aria-hidden="true"><svg class="ic" focusable="false"><use href="#i-clock"/></svg></span><b>London</b><span class="mono">08:00 to 11:00</span></li><li><span class="help-ic" aria-hidden="true"><svg class="ic" focusable="false"><use href="#i-clock"/></svg></span><b>NY AM</b><span class="mono">15:30 to 17:00</span></li><li><span class="help-ic" aria-hidden="true"><svg class="ic" focusable="false"><use href="#i-clock"/></svg></span><b>NY PM</b><span class="mono">19:30 to 22:00</span></li></ul>
-      </div>
-      <div data-help-pane="do" hidden>
-        <!-- D171, the trader: "I expected diagrams or images, like real images. At least not a lot of text ... and not buttons
-             overlapping over text": who does what as one picture, then each step in a sentence beside a real part of the page
-             (tools/help-shots.js takes them from the Cockpit, the button to press ringed) -->
-        <p class="help-lead">Two things run by themselves. You press three buttons, about once a week.</p>
-        <figure class="help-flow" aria-label="Live finds the trades and Forward ends them by themselves. You review a trade if you want and improve the setups on the Improve page, and the better setups run live.">
-          <svg class="hc hf" viewBox="0 -8 560 258" role="img" aria-hidden="true" focusable="false">
-            <defs><marker id="hfArrow" viewBox="0 0 10 10" refX="7" refY="5" markerWidth="6" markerHeight="6" orient="auto"><path d="M0 0 L10 5 L0 10 z"/></marker></defs>
-            <g class="hf-lane"><rect x="0" y="30" width="560" height="84" rx="10"/><text x="14" y="50">BY ITSELF</text></g>
-            <g class="hf-lane you"><rect x="0" y="146" width="560" height="100" rx="10"/><text x="14" y="166">YOU</text></g>
-            <g class="hc-arrows">
-              <path d="M262 78 H318" marker-end="url(#hfArrow)"/>
-              <path d="M370 102 L240 188" marker-end="url(#hfArrow)"/>
-              <path d="M420 102 V170" marker-end="url(#hfArrow)"/>
-              <path d="M532 200 H548 V12 H170 V44" marker-end="url(#hfArrow)"/>
-            </g>
-            <g class="hc-labels"><text x="290" y="9" text-anchor="middle">better setups run live</text><text x="262" y="134" text-anchor="end">a trade to learn from</text><text x="428" y="140">the losses</text></g>
-            <g class="hc-node" transform="translate(170,78)"><rect x="-86" y="-26" width="172" height="52" rx="10"/><text class="hc-t" y="-4">Live</text><text class="hc-s" y="14">finds trades every 5 minutes</text></g>
-            <g class="hc-node" transform="translate(410,78)"><rect x="-86" y="-26" width="172" height="52" rx="10"/><text class="hc-t" y="-4">Forward</text><text class="hc-s" y="14">a trade ends at stop or target</text></g>
-            <g class="hc-node" transform="translate(170,206)"><rect x="-86" y="-26" width="172" height="52" rx="10"/><text class="hc-t" y="-4">Reviews</text><text class="hc-s" y="14">if you want, Claude helps</text></g>
-            <g class="hc-node hf-main" transform="translate(420,206)"><rect x="-112" y="-30" width="224" height="60" rx="10"/><text class="hc-t" y="-8">Improve</text><text class="hc-s" y="10">1 Backtest, then Use it</text><text class="hc-s" y="24">2 Fix the losses  3 Check</text></g>
-          </svg>
-        </figure>
-        <ol class="help-path">
-          <li><div class="hs-t"><span class="hs-n">1</span><h4>Look at Live</h4><span class="pill sm">Every day</span></div><p>Nothing to press. The green dot at the top says the detector works.</p><img src="/img/help/live.png" alt="The Live page: the killzones on top, the setups forming in the table, the Live dot ringed in the top bar" loading="lazy" width="732" height="361"></li>
-          <li><div class="hs-t"><span class="hs-n">2</span><h4>Missed something?</h4><span class="pill sm">Any time</span></div><p>Today's log lists every setup that ended without a trade, with its reason.</p><img src="/img/help/log.png" alt="Live's footer with Today's log ringed" loading="lazy" width="730" height="53"></li>
-          <li><div class="hs-t"><span class="hs-n">3</span><h4>A trade closed</h4><span class="pill sm">By itself</span></div><p>It moves to Forward when price touches its stop or its target.</p><img class="hs-narrow" src="/img/help/forward.png" alt="The rail with Forward ringed and the list of closed trades" loading="lazy" width="357" height="420"></li>
-          <li><div class="hs-t"><span class="hs-n">4</span><h4>Learn from a trade</h4><span class="pill sm">If you want</span></div><p>Press Add to review. In Reviews Claude talks it through with you. <span class="help-claude">uses Claude</span></p><img class="hs-narrow" src="/img/help/review.png" alt="A forward trade with Add to review ringed" loading="lazy" width="333" height="174"></li>
-          <li><div class="hs-t"><span class="hs-n">5</span><h4>Run the backtest</h4><span class="pill sm">Once a week</span></div><p>On Improve. About 2 hours. You can close the page, it goes on.</p><img class="hs-narrow" src="/img/help/backtest.png" alt="The Improve page's three steps with Run the backtest ringed" loading="lazy" width="329" height="239"></li>
-          <li><div class="hs-t"><span class="hs-n">6</span><h4>Read the result</h4><span class="pill sm">After the run</span></div><p>Use it shows only when the new system meets your rules. Otherwise it says why.</p><img src="/img/help/use.png" alt="The backtest's result: the system running now beside this run, the verdict ringed" loading="lazy" width="732" height="354"></li>
-          <li><div class="hs-t"><span class="hs-n">7</span><h4>Improve from the losses</h4><span class="pill sm">After losses</span></div><p>About 5 minutes. Open a setup to see why it lost and what would fix it.</p><img src="/img/help/losses.png" alt="The losses, one line per setup with forward losses" loading="lazy" width="732" height="300"></li>
-          <li><div class="hs-t"><span class="hs-n">8</span><h4>Check the system</h4><span class="pill sm">After every Use it</span></div><p>About 2 minutes. Passed means every line is green.</p><img src="/img/help/check.png" alt="The check's result, every line green or red" loading="lazy" width="732" height="276"></li>
-        </ol>
-        <p class="k">Every run is in the History on Improve. A job that runs shows in the top bar on every page, and a refresh changes nothing.</p>
-      </div>
-    </div>
-    <div class="dlg-foot"><button class="btn primary" type="button" data-close="helpDialog">Close</button></div>
-  </dialog>
 
   <div class="toast" id="toast" popover="manual" aria-hidden="true"></div>
 
@@ -797,7 +830,6 @@
   <script src="/indicators.js"></script>
   <script src="/nexus-chart.js"></script>
   <script src="/journal-view.js"></script>
-  <script src="/journal-home.js"></script>
   <script src="/today-view.js"></script>
   <script src="/draw-tools.js"></script>
   <script src="/chart-view.js"></script>
@@ -807,12 +839,15 @@
   <script src="/shell.js"></script>
   <script src="/engine/reports.js"></script>
   <script src="/reports-view.js"></script>
+  <script src="/account-chart.js"></script>
+  <script src="/accounts-view.js"></script>
   <script src="/improve-view.js"></script>
   <script src="/watchlist.js"></script>
   <script src="/settings-view.js"></script>
   <script src="/markdown.js"></script>
   <script src="/research-view.js"></script>
   <script src="/playbook-view.js"></script>
+  <script src="/help-view.js"></script>
   <script src="/plan-view.js"></script>
   <script src="/main.js"></script>
   <!-- scripts:end -->

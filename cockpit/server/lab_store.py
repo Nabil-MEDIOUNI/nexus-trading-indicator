@@ -40,6 +40,11 @@ class StoreError(ValueError):
     """A request the store refuses; the message is for the trader."""
 
 
+class StoreUnavailable(StoreError):
+    """D180: a file of the store that cannot be read or written now (another program holds it): the server's trouble, not a
+    wrong request, said without its path."""
+
+
 def _now():
     return int(time.time() * 1000)
 
@@ -57,14 +62,22 @@ def _read(lab_dir):
             return json.load(f)
     except FileNotFoundError:
         return None
-    except (OSError, ValueError) as e:
-        raise StoreError(f"trades.json cannot be read: {e}") from None
+    except (OSError, ValueError):
+        raise StoreUnavailable(
+            "Your reviews could not be read just now. Try again in a moment."
+        ) from None
 
 
 def replace_file(tmp, path, tries=20, wait=0.025):
     """os.replace that waits out a file another program holds for a moment. On Windows the rename is refused ("Access is
     denied") while a virus scanner, the indexer or OneDrive has the target open; a few milliseconds later it goes through
-    (seen on 2026-10-05: one save in about 1,300 failed). Held for longer than half a second, the error is raised."""
+    (seen on 2026-10-05: one save in about 1,300 failed). Held for longer than half a second, the error is raised.
+    D180: the new file is on the disk before it takes the old one's place (a power cut never leaves an empty file)."""
+    try:
+        with open(tmp, "rb+") as f:
+            os.fsync(f.fileno())
+    except OSError:
+        pass  # a file system without fsync: the rename still replaces the file whole
     for k in range(tries):
         try:
             os.replace(tmp, path)
@@ -248,6 +261,23 @@ def _read_json(path, default):
             return json.load(f)
     except (OSError, ValueError):
         return default
+
+
+def read_strict(path, default):
+    """D180: the read before a write. A missing file is the default; one that cannot be read now (OneDrive or a scanner holds
+    it, a write half done) is tried again and then refused, so the write that follows never saves the default over it."""
+    for k in range(10):
+        try:
+            with open(path, "r", encoding="utf-8") as f:
+                return json.load(f)
+        except FileNotFoundError:
+            return default
+        except (OSError, ValueError) as e:
+            if k == 9:
+                raise StoreUnavailable(
+                    f"{os.path.basename(path)} could not be read just now, so nothing was changed. Try again in a moment."
+                ) from e
+            time.sleep(0.05)
 
 
 def _num(v):
@@ -1398,7 +1428,7 @@ def ground_add(lab_dir, text, setup="", trade=None, kind="step", must=True, on="
     if kind != "step" and not setup:
         raise StoreError("name the setup first: this belongs to a setup's script")
     with _lock:
-        items = _read_json(_ground_path(lab_dir), [])
+        items = read_strict(_ground_path(lab_dir), [])
         if not any(
             x["text"].lower() == text.lower()
             and (x.get("setup") or "").lower() == setup.lower()
@@ -1438,7 +1468,7 @@ def ground_update(lab_dir, ground_id, changes):
     the lines of the same setup and kind)."""
     changes = changes if isinstance(changes, dict) else {}
     with _lock:
-        items = [_whole(x) for x in _read_json(_ground_path(lab_dir), [])]
+        items = [_whole(x) for x in read_strict(_ground_path(lab_dir), [])]
         i = next((k for k, x in enumerate(items) if x.get("id") == ground_id), None)
         if i is None:
             raise StoreError("that sentence is not there any more")
@@ -1473,7 +1503,7 @@ def ground_update(lab_dir, ground_id, changes):
 
 def ground_remove(lab_dir, ground_id):
     with _lock:
-        items = _read_json(_ground_path(lab_dir), [])
+        items = read_strict(_ground_path(lab_dir), [])
         left = [x for x in items if x.get("id") != ground_id]
         if len(left) == len(items):
             raise StoreError("that sentence is not there any more")
@@ -1603,13 +1633,26 @@ def findings(lab_dir):
     # D162: a read that fails (the file replaced under it, 2026-10-19: every list came back empty until the next write) is
     # never cached: it is tried again, and an empty answer for a file that is not empty is not kept
     items = None
-    for _ in range(3):
+    if not os.path.exists(_findings_path(lab_dir)):
+        return []  # D180: no file yet is no trade yet, at once (a missing file was retried as a failed read)
+    # D180: half a second at most, the time another thread needs to swap the file in
+    for _ in range(10):
         items = _read_json(_findings_path(lab_dir), None)
         if isinstance(items, list):
             break
         time.sleep(0.05)
+    path = _findings_path(lab_dir)
     if not isinstance(items, list):
+        # D180: a file that holds rows but cannot be read now (OneDrive or a scanner has it) answers empty to the readers, and
+        # no writer may save over it until a read succeeds again: an empty read once replaced the whole forward record with a
+        # run's two days
+        try:
+            if os.path.getsize(path) > 2:
+                _findings_bad.add(path)
+        except OSError:
+            pass
         return []
+    _findings_bad.discard(path)
     items = sorted(items, key=lambda x: -(x.get("orderAt") or 0))
     if not items and key is not None and key[2] > 2:
         return []  # the file holds rows the read did not give: the next call reads again
@@ -1621,8 +1664,15 @@ def findings(lab_dir):
     return list(items)
 
 
+_findings_bad = set()  # the findings files whose last read failed (D180)
+
+
 def _write_findings(lab_dir, items):
     path = _findings_path(lab_dir)
+    if path in _findings_bad:
+        raise StoreUnavailable(
+            "The trades could not be read just now, so nothing was saved. The next run tries again."
+        )
     _findings_cache.pop(path, None)
     os.makedirs(lab_dir, exist_ok=True)
     tmp = path + ".tmp"
@@ -1698,6 +1748,11 @@ def _plan(p, side):
         for k in ("level", "need5", "need15")
         if _num(p.get(k)) and p[k] > 0
     }
+    # D181, the trader (BNB, 24 Oct): "the drawing is just floating out there": the candle each trigger's swing point was made
+    # on, so its line starts there and not at the take
+    for k in ("need5At", "need15At"):
+        if _num(p.get(k)) and p[k] > 0 and k[:-2] in out:
+            out[k] = int(p[k])
     e, st, tg = p.get("entry"), p.get("stop"), p.get("target")
     if (
         p.get("expected")
@@ -2035,17 +2090,47 @@ def import_findings(lab_dir, items, source="finder"):
                             ),
                         )
                     else:
-                        x = dict(
-                            x,
-                            plan=dict(
-                                xp,
-                                **{
-                                    k: wp[k]
-                                    for k in ("entry", "stop", "target", "key")
-                                    if k in wp
-                                },
-                            ),
-                        )
+                        # D181, the trader (2026-10-24, BNB): "the forming trades and drawing are not accurate": the row kept the
+                        # position of the swing point it first waited for (717.21) while its trigger line followed the newer one
+                        # (719.09, as TradingView's candles have it). The position stays as shown while the trigger stays; when the
+                        # turn it waits for moves to a newer swing point, the position is the new trigger's, said on the row.
+                        trig = lambda p: p.get("need5") or p.get("need15")  # noqa: E731
+                        wt, xt = trig(wp), trig(xp)
+                        if (
+                            wt
+                            and xt
+                            and abs(float(xt) - float(wt)) > 1e-9 * abs(float(wt))
+                            and xp.get("entry")
+                        ):
+                            x = dict(
+                                x,
+                                plan=dict(
+                                    xp,
+                                    movedFrom=wp.get("entry"),
+                                    movedAt=_now(),
+                                    triggerFrom=wt,
+                                ),
+                            )
+                        else:
+                            x = dict(
+                                x,
+                                plan=dict(
+                                    xp,
+                                    **{
+                                        k: wp[k]
+                                        for k in (
+                                            "entry",
+                                            "stop",
+                                            "target",
+                                            "key",
+                                            "movedFrom",
+                                            "movedAt",
+                                            "triggerFrom",
+                                        )
+                                        if k in wp
+                                    },
+                                ),
+                            )
             # D173, the trader: "forming a trade, it should not be redrawing every time now and then": a trade once shown keeps
             # its entry, stop and target; a run that reads them otherwise is written down as moved, never shown
             if source == "live" and was.get("entry") and x.get("entry"):
@@ -2464,3 +2549,43 @@ def reopen_finding(lab_dir, fid):
             if k not in ("why", "dismissedAt")
         },
     )
+
+
+# D179, the trader: "a reset button in settings where it deletes all forward tests and reviews and the deleted trades ... and
+# delete accounts ... So it only keeps the system with its setups and families": the forward test (the live rows), every review
+# and the bin, the day's logs and what was notified go, each file copied whole into `backup_dir` first. The backtest rows,
+# the setups, the families, the common ground and the trader's hand journal stay.
+FRESH_FILES = (
+    "findings.json",
+    "trades.json",
+    "trades-log.jsonl",
+    "live-moments.jsonl",
+    "detector-runs.jsonl",
+    "notified.json",
+    "system-notes.json",
+)
+
+
+def start_fresh(lab_dir, backup_dir):
+    import shutil
+
+    with _lock:
+        os.makedirs(backup_dir, exist_ok=True)
+        for name in FRESH_FILES:
+            src = os.path.join(lab_dir, name)
+            if os.path.exists(src):
+                shutil.copy2(src, os.path.join(backup_dir, name))
+        old = findings(lab_dir)
+        kept = [x for x in old if x.get("source") != "live"]
+        _write_findings(lab_dir, kept)
+        path, log = _paths(lab_dir)
+        tmp = path + ".tmp"
+        with open(tmp, "w", encoding="utf-8") as f:
+            json.dump([], f)
+        replace_file(tmp, path)
+        for name in FRESH_FILES[2:]:
+            try:
+                os.remove(os.path.join(lab_dir, name))
+            except FileNotFoundError:
+                pass
+        return {"forward": len(old) - len(kept), "kept": len(kept)}

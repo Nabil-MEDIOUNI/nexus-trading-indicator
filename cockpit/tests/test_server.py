@@ -62,7 +62,8 @@ class Api:
                     else raw
                 )
         except urllib.error.HTTPError as err:
-            raw = err.read()
+            with err:  # D180: the error answer's connection closed, no ResourceWarning in the run
+                raw = err.read()
             try:
                 return err.code, json.loads(raw)
             except ValueError:
@@ -80,6 +81,7 @@ class ServerCase(unittest.TestCase):
     @classmethod
     def tearDownClass(cls):
         cls.httpd.shutdown()
+        cls.httpd.server_close()  # D180: its socket closed too (a ResourceWarning per test class before)
 
     def setUp(self):
         for name in os.listdir(TMP):
@@ -280,6 +282,7 @@ class PathSafetyTests(ServerCase):
         with self.assertRaises(urllib.error.HTTPError) as ctx:
             urllib.request.urlopen(req, timeout=10)
         self.assertEqual(ctx.exception.code, 400)
+        ctx.exception.close()  # its connection closed (no ResourceWarning)
 
 
 class TradingViewTests(ServerCase):

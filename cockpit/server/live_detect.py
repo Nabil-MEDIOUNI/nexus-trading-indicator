@@ -33,12 +33,21 @@ class Detector(threading.Thread):
         progress=None,
         keep=None,
         after=None,
+        paused=None,
+        ready=None,
     ):
         super().__init__(daemon=True, name="live-detector")
         # D173: what the server lets in of a run's rows (a retired family's new rows out, a setup's trades from before it ran
         # live out); the tests leave it None
         self.keep = keep
         self.after = after  # D173: told the run's rows after each import (server notify.Notifier)
+        # D179: the trader paused the system (Settings, the top bar): no run, no catch up; the open trades still settle, and the
+        # time paused is never looked back over (the mark moves on with the clock, so resuming starts from that minute)
+        self.paused = paused or (lambda: False)
+        # D182 (XRP short, 24 Oct 20:10 Berlin: entered at 1.2737, the 20:08 minute's close, while the 5m candle closed at
+        # 1.27573): a run on the clock read a coin whose last minute the keeper had not stored yet. A run waits until every coin's
+        # minutes reach the 5m close it reads (ready(ms)), 90 seconds at most; the detector never reads past a coin's minutes
+        self.ready = ready or (lambda at: True)
         self.script = os.path.join(cockpit_dir, "tools", "detect-live.js")
         self.lab_dir = lab_dir
         self.cycle = cycle
@@ -90,6 +99,9 @@ class Detector(threading.Thread):
             text=True,
             # D172: a run that makes a coin's zone seed from the whole history (a first start, a month closed) takes a few minutes
             timeout=900,
+            # D182, the trader: "it takes time to switch between pages and coins": a run takes the computer's cores for about 14
+            # seconds every five minutes; below normal priority the page and the server answer first
+            creationflags=getattr(subprocess, "BELOW_NORMAL_PRIORITY_CLASS", 0),
         )
         if r.returncode != 0:
             raise RuntimeError((r.stderr or r.stdout or "")[-300:])
@@ -229,6 +241,16 @@ class Detector(threading.Thread):
         self.catch_tries = 0
         return True
 
+    def wait_ready(self, now, most=90):
+        """D182: waits until every coin's minutes reach the 5m close before `now`, `most` seconds at most. True when they do."""
+        close = int(now - (now % self.cycle)) * 1000
+        until = self.clock() + most
+        while not self._halt.is_set() and self.clock() < until:
+            if self.ready(close):
+                return True
+            self._halt.wait(min(2.0, self.tick))
+        return bool(self.ready(close))
+
     def due(self, now):
         """The next run: 40 seconds after the next 5m boundary."""
         return (
@@ -247,6 +269,21 @@ class Detector(threading.Thread):
             if self._halt.wait(self.tick):
                 break
             now = self.clock()
+            if self.paused():
+                self.woke_at, self.phase, self.gap_from, self.catch_tries = (
+                    None,
+                    None,
+                    None,
+                    0,
+                )
+                self.last_ok = int(now * 1000)
+                if now - settled >= 60:
+                    settled = now
+                    self._write_mark()
+                    self._settle()
+                nxt = self.due(now)
+                before = now
+                continue
             # a wall clock that jumped well past the tick: the computer slept (or the process was stopped)
             if now - before > self.tick + 60:
                 self.woke_at = int(now * 1000)
@@ -259,6 +296,7 @@ class Detector(threading.Thread):
                 nxt = self.due(self.clock())
             elif now >= nxt:
                 nxt = self.due(now)
+                self.wait_ready(now)
                 try:
                     self.once()
                 except Exception as e:  # noqa: BLE001 (the next cycle tries again)

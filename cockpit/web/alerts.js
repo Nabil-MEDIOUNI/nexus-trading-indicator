@@ -23,7 +23,9 @@ const NexusAlerts = (function () {
   const fmtPrice = (p) => (p >= 1000 ? p.toLocaleString("en-US", { maximumFractionDigits: 2 }) : p >= 1 ? p.toFixed(4).replace(/0+$/, "").replace(/\.$/, "") : p.toPrecision(4));
 
   async function load() {
-    try { list = (await api("GET", "/api/alerts")).alerts || []; loaded = true; } catch (e) { list = []; }
+    // D180: alerts that could not be read keep the last list (they still fire) and are asked again in 30 seconds, never
+    // taken as none
+    try { list = (await api("GET", "/api/alerts")).alerts || []; loaded = true; } catch (e) { setTimeout(load, 30000); }
     changed();
   }
   async function add(a) { const j = await api("POST", "/api/alerts", a); list = [j.alert].concat(list.filter((x) => x.id !== j.alert.id)); changed(); return j.alert; }
@@ -49,13 +51,24 @@ const NexusAlerts = (function () {
       if (crossed) fire(a, price);
     }
   }
-  async function fire(a, price) {
-    a.firedAt = Date.now(); a.firedPrice = price;
+  // D182: an alert the server fired (it checks them with no page open, every 10 seconds) is said here once, as one fired here
+  async function syncFired() {
+    if (!list.some((a) => !a.firedAt)) return;
+    let fresh; try { fresh = (await api("GET", "/api/alerts")).alerts || []; } catch (e) { return; }
+    const was = new Map(list.map((a) => [a.id, a]));
+    for (const a of fresh) { const o = was.get(a.id); if (a.firedAt && o && !o.firedAt) say(a); }
+    list = fresh; changed();
+  }
+  function say(a) {
     const text = `${a.coin} reached ${fmtPrice(a.price)}${a.name ? ": " + a.name : ""}`;
     if (typeof toast === "function") toast("Alert: " + text, false);
     pushInbox("alert", `${a.coin} reached ${fmtPrice(a.price)}`, `/chart#coin=${a.coin}`, a.name || "Price alert");
     if (window.Notification && Notification.permission === "granted") new Notification("Price alert", { body: text });
     beep(880, 0.25);
+  }
+  async function fire(a, price) {
+    a.firedAt = Date.now(); a.firedPrice = price;
+    say(a);
     changed();
     try { await api("POST", "/api/alerts/fired", { id: a.id, at: a.firedAt, price }); } catch (e) { /* kept in the page until the next load */ }
   }
@@ -73,7 +86,8 @@ const NexusAlerts = (function () {
     inbox = inbox.slice(0, 200); saveInbox(); paintBell();
     const dlg = $("inboxDlg"); if (dlg && dlg.open) paintInbox();
   }
-  const KINDS = { forming: ["setup", "i-hourglass"], expired: ["setup", "i-hourglass"], entry: ["setup", "i-clock"], active: ["setup", "i-pulse"], won: ["trade", "i-check"], lost: ["trade", "i-x"], closed: ["trade", "i-check"], alert: ["alert", "i-bell"] };
+  // D180, the trader: "improve the alerts content and icons": each kind its own icon and colour (the row's icon carries the kind)
+  const KINDS = { forming: ["setup", "i-hourglass"], expired: ["setup", "i-x"], entry: ["setup", "i-clock"], active: ["setup", "i-pulse"], won: ["trade", "i-check"], lost: ["trade", "i-x"], closed: ["trade", "i-check"], stopped: ["trade", "i-pause"], alert: ["alert", "i-bell"] };
   const FILTERS = [["", "All"], ["unread", "Unread"], ["setup", "Setups"], ["trade", "Closed"], ["alert", "Alerts"]];
   let inboxFilter = "";
   const hm = new Intl.DateTimeFormat("en-GB", { timeZone: "Europe/Berlin", hour: "2-digit", minute: "2-digit" });
@@ -116,7 +130,7 @@ const NexusAlerts = (function () {
     let day = "", html = "";
     for (const x of list) {
       const d = dayName(x.at); if (d !== day) { if (day) html += "</ul>"; day = d; html += `<h3 class="inbox-day">${esc(d)}</h3><ul class="inbox-list">`; }
-      const inner = `<span class="inbox-ic">${icon(kindOf(x)[1])}</span><span class="inbox-t"><b>${esc(x.text)}</b>${x.detail ? `<span>${esc(x.detail)}</span>` : ""}</span><time>${esc(hm.format(new Date(x.at)))}</time>`;
+      const inner = `<span class="inbox-ic k-${esc(x.kind)}">${icon(kindOf(x)[1])}</span><span class="inbox-t"><b>${esc(x.text)}</b>${x.detail ? `<span>${esc(x.detail)}</span>` : ""}</span><time>${esc(hm.format(new Date(x.at)))}</time>`;
       html += `<li class="${x.read ? "" : "unread"}">${x.href ? `<a href="${esc(x.href)}" data-inbox-id="${esc(x.id)}">${inner}</a>` : `<button type="button" data-inbox-id="${esc(x.id)}">${inner}</button>`}<button type="button" class="icon-btn sm inbox-x" data-inbox-drop="${esc(x.id)}" aria-label="Remove">${icon("i-x")}</button></li>`;
     }
     if (day) html += "</ul>";
@@ -216,21 +230,50 @@ const NexusAlerts = (function () {
           if (!liveFirst) pushInbox("expired", `${who} no trade`, "/live/trade/" + encodeURIComponent(f.id), (f.live && f.live.why) || "The window ended before the turn closed");
           continue;
         }
-        const step = b === "next" && st === "forming" ? "next" : b === true && (st === "active" || st === "entry") && !(f.result && Number.isFinite(f.result.R)) ? "enter" : null;
+        // D179, the trader: "only for the real trades forming/enter/close I'm taking": setting up (Next), entered, closed
+        const done = !!(f.result && Number.isFinite(f.result.R));
+        const step = b === "next" && st === "forming" ? "next" : b === true && (st === "active" || st === "entry") && !done ? "enter" : b === true && done ? "closed" : null;
         if (!step) continue;
         const key = `${f.id}|${step}`; if (seenLive.has(key)) continue;
         seenLive.add(key);
         if (liveFirst || !watched(f)) continue; // what was already there when the page opened is not news
-        const title = step === "next" ? `${who}: take it if it enters` : st === "entry" ? `${who}: your limit order stands` : `${who}: entered, in your book`;
-        const href = "/live/trade/" + encodeURIComponent(f.id);
-        pushInbox(step === "next" ? "forming" : "active", title, href, fam);
-        fresh.push({ title, fam, href });
+        const r = done ? f.result.R : 0;
+        // D180, the trader: "improve the alerts content": what to do or what happened, with the prices and the minute
+        const px = (p) => (Number.isFinite(p) ? String(+(+p).toPrecision(6)) : "-"), pl = f.plan || {}, way = f.side === 1 ? "above" : "below";
+        const title = step === "next" ? `${who}: take it if it enters` : step === "closed" ? `${who}: ${r > 0 ? "won" : "lost"} ${r > 0 ? "+" : ""}${r.toFixed(2)}R` : st === "entry" ? `${who}: place your limit order at ${px(f.entry)}` : `${who}: entered at ${px(f.entry)}`;
+        const eq = j.book && Number.isFinite(j.book.equityPct) ? ` Account ${j.book.equityPct > 0 ? "+" : ""}${+j.book.equityPct.toFixed(2)}%.` : "";
+        const detail = step === "next" ? `${pl.need5 > 0 ? `When a 5m candle closes ${way} ${px(pl.need5)}. ` : pl.need15 > 0 ? `When a 15m candle closes ${way} ${px(pl.need15)}. ` : ""}${fam}`
+          : step === "closed" ? `${r > 0 ? "The target" : "The stop"} ${px(r > 0 ? f.target : f.stop)} was touched at ${hm.format(new Date(f.result.at))} Berlin.${eq}`
+          : `Stop ${px(f.stop)}, target ${px(f.target)}. Leave it until one is touched.`;
+        const href = (step === "closed" ? "/forward/trade/" : "/live/trade/") + encodeURIComponent(f.id);
+        const kind = step === "next" ? "forming" : step === "closed" ? (r > 0 ? "won" : "lost") : st === "entry" ? "entry" : "active";
+        pushInbox(kind, title, href, detail);
+        fresh.push({ title, fam: detail, href, step, kind, id: f.id });
+      }
+      // the day stopped by the trader's own limit, said once a day
+      const today = j.book && j.book.today;
+      if (today && today.stopped && today.dayStart) {
+        const key = `day|${today.dayStart}`;
+        if (!seenLive.has(key)) {
+          seenLive.add(key);
+          if (!liveFirst) { const title = "Day stopped: today's loss reached your limit"; pushInbox("stopped", title, "/", "Nothing new until tomorrow, 00:00 Berlin"); fresh.push({ title, fam: "Nothing new until tomorrow, 00:00 Berlin", href: "/", kind: "lost" }); }
+        }
       }
       if (fresh.length) announce(fresh);
       liveFirst = false;
+      syncFired();
+      // D182, the trader: "it shows a forming and then the forming disappears then I'm left with nothing ... get rid of the alert
+      // cause when I open it the chart is not reflecting it anymore": a setting up alert lasts while its row sets up, a no trade
+      // note while its row is on Live (two hours); then they leave the bell
+      const byId = new Map(list.map((f) => [f.id, f])), idOf = (x) => { const m = /^\/live\/trade\/(.+)$/.exec(x.href || ""); return m ? decodeURIComponent(m[1]) : null; };
+      const keep = inbox.filter((x) => { if (x.kind !== "forming" && x.kind !== "expired") return true; const id = idOf(x); if (!id) return true; const f = byId.get(id); return x.kind === "forming" ? !!(f && f.live && f.live.state === "forming") : !!f; });
+      if (keep.length !== inbox.length) { inbox = keep; saveInbox(); paintBell(); const dlg = $("inboxDlg"); if (dlg && dlg.open) paintInbox(); }
+      // D180: while a trade of your book is open (or one is next), every 10 seconds: its close is said within seconds
+      const yours = list.some((f) => f.book && (f.book.book === "next" || (f.book.book === true && f.entry > 0 && !(f.result && Number.isFinite(f.result.R)))));
+      schedule(yours ? 10000 : 30000);
       document.dispatchEvent(new CustomEvent("nexus-live", { detail: { list } }));
       return list;
-    } catch (e) { return []; }
+    } catch (e) { schedule(30000); return []; } // the server out of reach: asked again in 30 seconds
   }
   // D157, the trader: "dozens of setups occur, the beeping is annoying". Every trade still gets its own row in the centre, but a
   // check says its news once: one toast ("12 setups forming"), one desktop notification that replaces the last one (its tag), and
@@ -239,14 +282,27 @@ const NexusAlerts = (function () {
   let sounded = 0; // the sounds played, for the tests
   let lastSound = -Infinity;
   function announce(fresh) {
-    const one = fresh.length === 1, head = one ? fresh[0].title : `${fresh.length} trades to take`; // D177: only Take these speak
+    // D180: a close or an entry of your own trade is its own desktop notification (its tag is the trade), with its own sound
+    const own = fresh.filter((x) => x.step === "closed" || x.step === "enter");
+    if (own.length && window.Notification && Notification.permission === "granted") for (const x of own) {
+      try { const n = new Notification(x.title, { body: x.fam, tag: `nexus-${x.id}-${x.step}`, requireInteraction: x.step === "closed" }); n.onclick = () => { window.focus(); location.assign(x.href); }; } catch (e) { /* not allowed here */ }
+    }
+    const one = fresh.length === 1, head = one ? fresh[0].title : fresh.every((x) => x.step === "next") ? `${fresh.length} trades to take` : `${fresh.length} updates on your trades`; // D177, D179: only the trader's own trades speak
     const body = one ? fresh[0].fam : fresh.slice(0, 4).map((x) => x.title.replace(/ forming$/, "")).join(", ") + (fresh.length > 4 ? ` and ${fresh.length - 4} more` : "");
     if (typeof toast === "function") toast(`${head}: ${body}`, false);
-    if (window.Notification && Notification.permission === "granted") {
+    if (!own.length && window.Notification && Notification.permission === "granted") {
       try { const n = new Notification(head, { body, tag: "nexus-setups", renotify: false, silent: true }); n.onclick = () => { window.focus(); if (one) location.assign(fresh[0].href); else openInbox(); }; } catch (e) { /* not allowed here */ }
     }
-    const now = Date.now();
-    if (now - lastSound >= QUIET_MS && settings.sounds !== false) { lastSound = now; beep(); }
+    const now = Date.now(), loud = own.length > 0; // your own trade's close or entry always sounds
+    if ((loud || now - lastSound >= QUIET_MS) && settings.sounds !== false) { lastSound = now; chime(fresh.find((x) => x.step === "closed") || own[0] || fresh[0]); }
+  }
+  // D180: a sound for each kind: a rising two notes for a win, a low one for a loss or the day stopped, a bright one for an entry
+  function chime(x) {
+    const k = x && x.kind;
+    if (k === "won") { beep(784, 0.14); setTimeout(() => beep(1046, 0.22), 160); }
+    else if (k === "lost") beep(262, 0.45);
+    else if (x && x.step === "enter") { beep(660, 0.12); setTimeout(() => beep(660, 0.12), 170); }
+    else beep(520, 0.18);
   }
   async function setSounds(on) {
     settings = Object.assign({}, settings, { sounds: !!on }); paintMute();
@@ -270,7 +326,9 @@ const NexusAlerts = (function () {
   }
   const start = () => { bind(); load(); loadSettings().then(pollLive); };
   if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", start); else start();
-  setInterval(pollLive, 30000);
+  let pollTimer = 0;
+  function schedule(ms) { clearTimeout(pollTimer); pollTimer = setTimeout(pollLive, ms); }
+  schedule(30000);
   document.addEventListener("visibilitychange", () => { if (!document.hidden) pollLive(); }); // D158: back to the tab, fresh at once
   return { get list() { return list; }, get loaded() { return loaded; }, get settings() { return settings; }, watched, armed, add, update, remove, openDialog, openInbox, pushInbox, get inbox() { return inbox; }, load, loadSettings, fmtPrice, pollLive, setSounds, get sounded() { return sounded; }, _onPrice: onPrice };
 })();

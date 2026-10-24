@@ -59,8 +59,70 @@ def main():
             for b in (get("/api/candles?" + q).get("candles") or [])
         ]
         bar = next((b for b in c if b["time"] == f["orderAt"] - ms), None)
+        # D179: a limit entry stands at the middle of the turn, past the close the trade's way back (a short above it, a long
+        # under it), and fills when a wick reaches it after the order (the server's settle and the detector read it the same way)
+        limit = (
+            "limit entry" in str(f.get("setup") or "")
+            or "|london|"
+            in f["id"]  # the London setup's entry is a limit order too (D173)
+            or (f.get("live") or {}).get("state") == "entry"
+        )
         if bar is None:
             bad_entry.append((f["id"], "no candle ending at the order"))
+        elif limit:
+            side = f.get("side") or 0
+            if side * (bar["close"] - f["entry"]) < -1e-9 * abs(f["entry"]):
+                bad_entry.append(
+                    (
+                        f["id"],
+                        f"limit entry {f['entry']} on the wrong side of the close {bar['close']}",
+                    )
+                )
+            elif (f.get("live") or {}).get("state") in ("active", "closed"):
+                since = int((f.get("live") or {}).get("since") or f["orderAt"])
+                q2 = urllib.parse.urlencode(
+                    {
+                        "coin": f["coin"],
+                        "tf": "1m",
+                        "from": f["orderAt"],
+                        # the detector fills on 5m candles (since is that 5m candle); a closed one, up to its exit
+                        "to": int(
+                            (f.get("result") or {}).get("at") or since + 5 * M - M // 5
+                        ),
+                        "forming": 0,
+                    }
+                )
+                mins = [
+                    b
+                    if isinstance(b, dict)
+                    else {"time": b[0], "high": b[2], "low": b[3]}
+                    for b in (get("/api/candles?" + q2).get("candles") or [])
+                ]
+                reach = [
+                    b
+                    for b in mins
+                    if (
+                        b["high"] >= f["entry"]
+                        if side == -1
+                        else b["low"] <= f["entry"]
+                    )
+                ]
+                if not reach:
+                    bad_entry.append(
+                        (
+                            f["id"],
+                            f"limit entry {f['entry']} in the trade but no minute from the order reached it",
+                        )
+                    )
+                elif (f.get("live") or {}).get("state") == "active" and not (
+                    since <= reach[0]["time"] < since + 5 * M
+                ):  # a closed trade from before D179 keeps its order minute as since
+                    bad_entry.append(
+                        (
+                            f["id"],
+                            f"limit entry filled at {reach[0]['time']} but the trade says since {since}",
+                        )
+                    )
         elif abs(bar["close"] - f["entry"]) > 1e-9 * max(1, abs(f["entry"])):
             bad_entry.append(
                 (f["id"], f"entry {f['entry']} but the candle closed {bar['close']}")

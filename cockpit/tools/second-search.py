@@ -23,6 +23,7 @@ import os
 import subprocess
 import sys
 import time
+import pathlib
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 COCKPIT = os.path.dirname(HERE)
@@ -69,14 +70,14 @@ def main():
     os.makedirs(OUT, exist_ok=True)
     path = os.path.join(OUT, "status.json")
     try:
-        st = json.load(open(path, encoding="utf-8"))
+        st = json.loads(pathlib.Path(path).read_text(encoding="utf-8"))
     except (OSError, ValueError):
         st = {"startedAt": int(time.time() * 1000), "end": a.end, "steps": []}
     done = {s["step"] for s in st["steps"] if s.get("ok")}
 
     def save():
         tmp = path + ".tmp"
-        json.dump(st, open(tmp, "w", encoding="utf-8"), indent=1)
+        pathlib.Path(tmp).write_text(json.dumps(st, indent=1), encoding="utf-8")
         os.replace(tmp, path)
 
     def step(name, fn):
@@ -127,7 +128,7 @@ def main():
                 + (["--shuffle"] if shuffle else []),
                 env=data_env,
             )
-            d = json.load(open(out, encoding="utf-8"))
+            d = json.loads(pathlib.Path(out).read_text(encoding="utf-8"))
             return {
                 "rulesBeforeFold": d.get("rulesBeforeFold"),
                 "rulesAfterFold": d.get("rulesAfterFold"),
@@ -150,7 +151,7 @@ def main():
             ],
             env={**data_env, "FOUND_OUT": built},
         )
-        d = json.load(open(built, encoding="utf-8"))
+        d = json.loads(pathlib.Path(built).read_text(encoding="utf-8"))
         kept = [
             s
             for s in d["setups"]
@@ -161,8 +162,8 @@ def main():
     pool_file = os.path.join(OUT, "pool.json")
 
     def pool():
-        d = json.load(open(built, encoding="utf-8"))
-        rl = json.load(open(rules, encoding="utf-8"))["list"]
+        d = json.loads(pathlib.Path(built).read_text(encoding="utf-8"))
+        rl = json.loads(pathlib.Path(rules).read_text(encoding="utf-8"))["list"]
         out = []
         for i, s in enumerate(d["setups"]):
             if not (s.get("baseline") and s["win"] - s["baseline"]["win"] >= A4_GAP):
@@ -192,7 +193,9 @@ def main():
                     "search": "second",
                 }
             )
-        json.dump({"setups": out}, open(pool_file, "w", encoding="utf-8"))
+        pathlib.Path(pool_file).write_text(
+            json.dumps({"setups": out}), encoding="utf-8"
+        )
         return {
             "pool": len(out),
             "early": sum(1 for x in out if (x["rule"].get("pair") or 0) >= 11),

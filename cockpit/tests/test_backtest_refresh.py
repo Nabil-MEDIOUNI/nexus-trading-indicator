@@ -2,6 +2,7 @@
 once, its last run readable. The script itself (tools/refresh-backtest.py) is run by hand and by the thread; here the clock
 and the guard. Run with: npm run test:server"""
 
+import pathlib
 import datetime as dt
 import json
 import os
@@ -112,12 +113,11 @@ class SelfCheck(unittest.TestCase):
         self.assertIsNone(BR.self_check_last())
 
     def test_the_servers_refresh_clock_does_not_run_unless_asked(self):
-        src = open(
+        src = pathlib.Path(
             os.path.join(
                 os.path.dirname(os.path.abspath(__file__)), "..", "server", "server.py"
-            ),
-            encoding="utf-8",
-        ).read()
+            )
+        ).read_text(encoding="utf-8")
         i = src.index("REFRESHER = backtest_refresh.Refresher(")
         self.assertIn('os.environ.get("NEXUS_REFRESH_DAILY") == "1"', src[i : i + 600])
 

@@ -180,7 +180,8 @@ function internalStructureSeries(bars, cbLength) {
   }
   // D165: the price the next break needs, as of the last candle: a close above `up` breaks up, below `down` breaks down (null:
   // that side's last swing point was already broken, a new one must form first). The forming rows say it in plain words.
-  out.pending = { up: upperCrossed ? null : upperVal, down: lowerCrossed ? null : lowerVal };
+  // D181: and the candle each was made on (the trigger line of a setting up row starts there, on every timeframe)
+  out.pending = { up: upperCrossed ? null : upperVal, down: lowerCrossed ? null : lowerVal, upAt: upperCrossed || upperIdx < 0 ? null : bars[upperIdx].time, downAt: lowerCrossed || lowerIdx < 0 ? null : bars[lowerIdx].time };
   return out;
 }
 

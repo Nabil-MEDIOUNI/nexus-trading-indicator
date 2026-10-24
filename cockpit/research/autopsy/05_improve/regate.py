@@ -9,6 +9,7 @@ writes refresh/candidate/gate.json (for apply_gate.py) and 04_setups/family-back
 the system is applied).
 """
 
+import pathlib
 import json
 import os
 import sys
@@ -38,7 +39,9 @@ def main():
             open(os.path.join(CAND, "setups-candidates.json"), encoding="utf-8")
         )["setups"]
     }
-    found = json.load(open(os.path.join(CAND, "found-built.json"), encoding="utf-8"))
+    found = json.loads(
+        pathlib.Path(os.path.join(CAND, "found-built.json")).read_text(encoding="utf-8")
+    )
     # the forward test as the server counts it (D176: the folded readings out), and its winners including the archived ones
     # (D176: a setup that left in an earlier switch keeps its claim; C2 and C4 left on 2026-10-22 with three winners unseen)
     every = [
@@ -140,37 +143,39 @@ def main():
         r["n"] += 1
         r["won"] += 1 if x["R"] > 0 else 0
         r["R"] = round(r["R"] + x["R"], 2)
-    json.dump(
-        {
-            "keep": sorted(keep),
-            "added": added,
-            "dropped": dropped,
-            "system": traded,
-            "start": start,
-            "bar": bar,
-            "iterations": history,
-        },
-        open(os.path.join(CAND, "gate.json"), "w", encoding="utf-8"),
-        indent=1,
-    )
-    json.dump(
-        {
-            "written": "D174: the families' four year records of the setups kept, the backtest part of their rank",
-            "families": [
-                {
-                    "family": x["family"],
-                    **shown.get(x["family"], {"n": 0, "won": 0, "R": 0.0}),
-                    "rank": {k: x["backtest"][k] for k in ("n", "won")},
-                }
-                for x in fl
-            ],
-        },
-        open(
-            os.path.join(HERE, "..", "04_setups", "family-backtest-next.json"),
-            "w",
-            encoding="utf-8",
+    pathlib.Path(os.path.join(CAND, "gate.json")).write_text(
+        json.dumps(
+            {
+                "keep": sorted(keep),
+                "added": added,
+                "dropped": dropped,
+                "system": traded,
+                "start": start,
+                "bar": bar,
+                "iterations": history,
+            },
+            indent=1,
         ),
-        indent=1,
+        encoding="utf-8",
+    )
+    pathlib.Path(
+        os.path.join(HERE, "..", "04_setups", "family-backtest-next.json")
+    ).write_text(
+        json.dumps(
+            {
+                "written": "D174: the families' four year records of the setups kept, the backtest part of their rank",
+                "families": [
+                    {
+                        "family": x["family"],
+                        **shown.get(x["family"], {"n": 0, "won": 0, "R": 0.0}),
+                        "rank": {k: x["backtest"][k] for k in ("n", "won")},
+                    }
+                    for x in fl
+                ],
+            },
+            indent=1,
+        ),
+        encoding="utf-8",
     )
     print(json.dumps({"setups": len(keep), "traded": traded}))
 

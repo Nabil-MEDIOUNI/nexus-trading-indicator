@@ -249,8 +249,10 @@ class JournalGuards(base.ServerCase):
             method="POST",
             headers={"Content-Type": "application/json"},
         )
-        with self.assertRaises(Exception):
+        with self.assertRaises(Exception) as ctx:
             urllib.request.urlopen(req, timeout=5)
+        if hasattr(ctx.exception, "close"):
+            ctx.exception.close()  # its connection closed (no ResourceWarning)
         self.assertEqual(entries(self.api), [])
 
     def test_a_coin_that_is_not_on_the_watchlist_is_kept(self):

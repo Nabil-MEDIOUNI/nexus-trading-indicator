@@ -31,6 +31,7 @@
   function showPanel(name) {
     if (!side || !tab) return;
     if (name === panel) name = null; // the pressed panel again closes the side: the chart takes the width
+    if (panel === "now" && name !== "now" && typeof ChartView !== "undefined" && ChartView.clearPosition) ChartView.clearPosition(); // D179: out of Live trades, the chart is yours again
     panel = name;
     tab.classList.toggle("no-side", !name);
     const wl = name === "watchlist";
@@ -95,8 +96,9 @@
   if (nowUl) nowUl.addEventListener("click", (e) => {
     const b = e.target.closest("[data-now-show]"); if (!b) return;
     const f = nowRows.find((x) => x.id === b.dataset.nowShow); if (!f || typeof ChartView === "undefined" || !ChartView.showPosition) return;
+    if (ChartView.preview && ChartView.preview.id === f.id) { ChartView.clearPosition(); paintNow(); return; } // the picked trade again: off
     const pl = !(f.entry > 0) && f.plan && f.plan.entry > 0 ? f.plan : null, now = Date.now(); // D157: a forming trade shows its plan
-    ChartView.showPosition(pl ? { id: f.id, coin: f.coin, tf: f.tf, side: f.side, entryTime: now - (now % 300000), entry: pl.entry, stop: pl.stop, target: pl.target } : { id: f.id, coin: f.coin, tf: f.tf, side: f.side, entryTime: f.orderAt, entry: f.entry, stop: f.stop, target: f.target }); // a forming one opens its coin, without a position
+    ChartView.showPosition(pl ? { id: f.id, coin: f.coin, tf: f.tf, side: f.side, entryTime: now - (now % ((CandleClient.TF_MS || {})[f.tf] || 300000)) + ((CandleClient.TF_MS || {})[f.tf] || 300000), entry: pl.entry, stop: pl.stop, target: pl.target } : { id: f.id, coin: f.coin, tf: f.tf, side: f.side, entryTime: f.orderAt, entry: f.entry, stop: f.stop, target: f.target }); // a forming one opens its coin, without a position
     paintNow();
   });
 

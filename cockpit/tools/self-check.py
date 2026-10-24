@@ -25,6 +25,7 @@ import subprocess
 import sys
 import time
 import urllib.request
+import pathlib
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 COCKPIT = os.path.dirname(HERE)
@@ -108,7 +109,7 @@ def deep_replay(a, verdict, problems):
         timeout=4 * 3600,
     )
     try:
-        rep = json.load(open(rep_file, encoding="utf-8"))
+        rep = json.loads(pathlib.Path(rep_file).read_text(encoding="utf-8"))
         out = rep["out"]
         silent = sum(1 for e in rep["ended"] if e["why"] == "no trade followed")
         positioned = sum(
@@ -174,7 +175,7 @@ def main():
             timeout=1800,
         )
         try:
-            d = json.load(open(out_file, encoding="utf-8"))
+            d = json.loads(pathlib.Path(out_file).read_text(encoding="utf-8"))
             row = {
                 k: (len(d[k]) if isinstance(d[k], list) else d[k])
                 for k in ("day", "same", "missed", "extra", "moved", "late", "errors")
@@ -281,10 +282,8 @@ def main():
         endedAt=int(time.time() * 1000),
         seconds=round(time.time() - t0),
     )
-    json.dump(
-        verdict,
-        open(os.path.join(OUT, "self-check-last.json"), "w", encoding="utf-8"),
-        indent=1,
+    pathlib.Path(os.path.join(OUT, "self-check-last.json")).write_text(
+        json.dumps(verdict, indent=1), encoding="utf-8"
     )
     print(json.dumps(verdict))
 

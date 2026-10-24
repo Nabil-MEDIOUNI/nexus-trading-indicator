@@ -25,6 +25,7 @@ page, make_version.py apply-rule) makes a proposal a new version.
     python cockpit/research/autopsy/05_improve/losses.py [--url http://127.0.0.1:8000] [--out file.json] [--key L80]
 """
 
+import pathlib
 import argparse
 import json
 import os
@@ -38,6 +39,9 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
 import make_version  # noqa: E402  (sets AUTOPSY_DATA)
 import improve  # noqa: E402
+
+sys.path.insert(0, os.path.join(HERE, "..", "..", "..", "server"))
+import edge_stats  # noqa: E402  (D179: the early warning, the gate of a review)
 
 grow = improve.grow
 SWAP_JUDGED = 20  # the swaps per setup that go to the full judge
@@ -388,13 +392,32 @@ def main():
     ap.add_argument("--key")
     a = ap.parse_args()
     t0 = time.time()
-    setups = json.load(open(improve.SETUPS, encoding="utf-8"))["setups"]
+    setups = json.loads(pathlib.Path(improve.SETUPS).read_text(encoding="utf-8"))[
+        "setups"
+    ]
     fw = forward_by_setup(a.url)
     coins = {}
-    res = []
+    res, held = [], []
     for s in setups:
         trades = fw.get(s["key"]) or []
         if (a.key and s["key"] != a.key) or not any(t["R"] <= 0 for t in trades):
+            continue
+        # D179 (00_rules.md, Improving setups safely 1): a setup is reviewed only when its last 30 forward trades sit clearly
+        # under its backtest; one bad week is not a reason. The others are said, not touched.
+        fd = edge_stats.fading(
+            [t["R"] for t in sorted(trades, key=lambda t: t["orderAt"])], s.get("win")
+        )
+        if not (fd and fd["fading"]):
+            held.append(
+                {
+                    "key": s["key"],
+                    "name": s.get("name"),
+                    "forward": len(trades),
+                    "why": "fewer than 30 forward trades"
+                    if fd is None
+                    else f"its last 30 forward trades won {round(100 * fd['win'])} percent, not clearly under its backtest's {round(100 * fd['backtest'])}",
+                }
+            )
             continue
         b = s["base"]
         if b not in coins:
@@ -411,12 +434,13 @@ def main():
         "at": int(time.time() * 1000),
         "seconds": round(time.time() - t0),
         "setups": res,
+        "held": held,  # D179: setups with forward losses that the safe improvement rule leaves as they are
         "usable": sum(1 for r in res for p in r["proposals"] if p["usable"]),
         "tried": sum(r["tried"] for r in res),
     }
     txt = json.dumps(out, default=float)
     if a.out:
-        open(a.out, "w", encoding="utf-8").write(txt)
+        pathlib.Path(a.out).write_text(txt, encoding="utf-8")
     print(
         json.dumps(
             {k: out[k] for k in ("seconds", "usable", "tried")} | {"setups": len(res)}

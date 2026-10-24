@@ -2,6 +2,7 @@
 and docs, read by a path inside them, never outside; one section of a long file; a question appended to one file.
 Run with: npm run test:server"""
 
+import pathlib
 import os
 import unittest
 
@@ -44,7 +45,7 @@ class ResearchApi(base.ServerCase):
     def test_a_question_is_appended(self):
         qf = server.QUESTIONS_FILE
         had = os.path.exists(qf)
-        before = open(qf, encoding="utf-8").read() if had else None
+        before = pathlib.Path(qf).read_text(encoding="utf-8") if had else None
         try:
             status, got = self.api.call(
                 "POST",
@@ -60,7 +61,7 @@ class ResearchApi(base.ServerCase):
             )
         finally:
             if had:
-                open(qf, "w", encoding="utf-8").write(before)
+                pathlib.Path(qf).write_text(before, encoding="utf-8")
             elif os.path.exists(qf):
                 os.remove(qf)
 

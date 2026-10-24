@@ -8,6 +8,7 @@ Each trade is tagged with its setup's own key (the builders number the setups by
     python cockpit/research/autopsy/05_improve/build_found.py SETUPS_IN.json FOUND_OUT.json
 """
 
+import pathlib
 import json
 import os
 import subprocess
@@ -67,9 +68,9 @@ def build(setups):
             os.path.join(tmp, f"rules_{b}.json"),
             os.path.join(tmp, "out.json"),
         )
-        json.dump(
-            {"base": b, "coins": meta["coins"], "list": ents},
-            open(rules_file, "w", encoding="utf-8"),
+        pathlib.Path(rules_file).write_text(
+            json.dumps({"base": b, "coins": meta["coins"], "list": ents}),
+            encoding="utf-8",
         )
         r = subprocess.run(
             [
@@ -92,7 +93,7 @@ def build(setups):
                     }
                 )
             )
-        built = json.load(open(out_file, encoding="utf-8"))["setups"]
+        built = json.loads(pathlib.Path(out_file).read_text(encoding="utf-8"))["setups"]
         assert len(built) == len(ss), (b, len(built), len(ss))
         for s, e, bs in zip(ss, ents, built):
             tag = s["key"].lower()
@@ -107,9 +108,9 @@ def build(setups):
 
 def main():
     src, dst = sys.argv[1], sys.argv[2]
-    setups = json.load(open(src, encoding="utf-8"))["setups"]
+    setups = json.loads(pathlib.Path(src).read_text(encoding="utf-8"))["setups"]
     trades, records = build(setups)
-    json.dump(trades, open(dst, "w", encoding="utf-8"))
+    pathlib.Path(dst).write_text(json.dumps(trades), encoding="utf-8")
     print(
         json.dumps(
             {

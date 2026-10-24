@@ -10,6 +10,7 @@ trader decides what leaves.
     python cockpit/research/autopsy/05_improve/system_gate.py [http://127.0.0.1:8000] [--out system_gate.json]
 """
 
+import pathlib
 import collections
 import json
 import os
@@ -148,7 +149,8 @@ def main():
         )["families"]
     }
     setups = {
-        s["key"].lower(): s for s in json.load(open(SETUPS, encoding="utf-8"))["setups"]
+        s["key"].lower(): s
+        for s in json.loads(pathlib.Path(SETUPS).read_text(encoding="utf-8"))["setups"]
     }
     fam = lambda s: str(s or "").split(", ")[0]  # noqa: E731
     # --found FILE and --setups FILE: another list and another setups file (the 199 kept as found-199.json, setups-199.json)
@@ -163,7 +165,7 @@ def main():
                 open(sys.argv[sys.argv.index("--setups") + 1], encoding="utf-8")
             )["setups"]
         }
-    found = json.load(open(found_path, encoding="utf-8"))
+    found = json.loads(pathlib.Path(found_path).read_text(encoding="utf-8"))
     rows = []
     for f in found:
         r = f.get("result") or {}
@@ -235,16 +237,18 @@ def main():
         print(
             f"max: {len(keep)} setups ({len(added)} added), {final['n']} trades, {100 * final['win']:.1f}%, years {[round(w, 3) for _, w in final['years']]}"
         )
-        json.dump(
-            {
-                "keep": sorted(keep),
-                "added": added,
-                "dropped": dropped,
-                "system": final,
-                "start": base_j,
-            },
-            open(os.path.join(HERE, "system_gate_max.json"), "w", encoding="utf-8"),
-            indent=1,
+        pathlib.Path(os.path.join(HERE, "system_gate_max.json")).write_text(
+            json.dumps(
+                {
+                    "keep": sorted(keep),
+                    "added": added,
+                    "dropped": dropped,
+                    "system": final,
+                    "start": base_j,
+                },
+                indent=1,
+            ),
+            encoding="utf-8",
         )
         return
     # one reading per take: the best ranked family, then the setup with more trades
@@ -305,7 +309,7 @@ def main():
         "removedUntilItPasses": removed,
         "systemAfter": after,
     }
-    json.dump(out, open(out_path, "w", encoding="utf-8"), indent=1)
+    pathlib.Path(out_path).write_text(json.dumps(out, indent=1), encoding="utf-8")
     print(
         json.dumps(
             {

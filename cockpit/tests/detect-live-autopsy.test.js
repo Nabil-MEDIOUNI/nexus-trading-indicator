@@ -94,7 +94,9 @@ test("between the take and its turn, the forming row is named after the known fa
   // D173, the trader: "none of them is showing the position drawn": the position its variant would trade if the turn closed at
   // its trigger now, by the variant's own rules (L1: the stop past the sweep, 1.5R), said as expected
   const pl = forming[0].plan;
-  assert.deepStrictEqual(Object.keys(pl).sort(), ["entry", "expected", "key", "level", "need5", "stop", "target"], JSON.stringify(pl));
+  assert.deepStrictEqual(Object.keys(pl).sort(), ["entry", "expected", "key", "level", "need5", "need5At", "stop", "target"], JSON.stringify(pl));
+  // D181: the trigger's line starts on the candle that made its swing point, at or before the turn it waits for
+  assert.ok(pl.need5At > 0 && pl.need5At < now, "the candle of the swing point, a closed one");
   assert.ok(pl.level > 0 && pl.need5 < pl.level, "a sell waits for a close below the high it took");
   assert.strictEqual(pl.entry, pl.need5, "the entry is the close that triggers it");
   assert.ok(pl.stop > pl.level && pl.target < pl.entry, "a sell: the stop past the sweep above, the target below");

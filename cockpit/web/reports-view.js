@@ -195,16 +195,24 @@
     const cell = (p) => (p.n ? `<td class="num grp">${p.n}</td><td class="num">${pct(p.win)}</td><td class="num">${Rs(p.R / p.n)}</td>` : nil(" grp") + nil("") + nil(""));
     const gap = (f) => { if (!f.forward.n || !f.backtest.n) return nil(" grp"); const d = Math.round(100 * (f.forward.win - f.backtest.win)); return `<td class="num grp ${d >= 0 ? "up" : "down"}">${d > 0 ? "+" : ""}${d}</td>`; };
     const shown = edgeAll ? fams : fams.slice(0, 10);
-    const rows = shown.map((f) => `<tr><th scope="row">${esc(f.family)}</th>${cell(f.backtest)}${cell(f.forward)}${gap(f)}</tr>`).join("");
+    // D179: the early warning, for the review only: the last 30 forward trades clearly under the backtest (it stops nothing)
+    const fade = (f) => (f.fade && f.fade.fading ? ` <span class="pill sm neg" data-tip="${esc(`Its last ${f.fade.n} forward trades won ${Math.round(100 * f.fade.win)} percent, under its backtest's ${Math.round(100 * f.fade.backtest)}: a chance of ${(100 * f.fade.chance).toFixed(1)} percent by luck. Review it with winners and losers together. Detection goes on.`)}">Fading</span>` : "");
+    const rows = shown.map((f) => `<tr><th scope="row">${esc(f.family)}${fade(f)}</th>${cell(f.backtest)}${cell(f.forward)}${gap(f)}</tr>`).join("");
     const sub = `<th scope="col" class="num grp">Trades</th><th scope="col" class="num">Won</th><th scope="col" class="num">Average</th>`;
     const more = fams.length > 10 ? `<div class="rp-more"><button type="button" class="btn plain sm" data-edge-all>${edgeAll ? "Show the first 10" : `Show all ${fams.length} families`}</button></div>` : "";
     return `<section class="rp-card rp-edge"><div class="rp-card-h"><h3>Each family, backtest and forward</h3><p class="k">The most trusted first. Difference: the forward win rate minus the backtest's, in points.</p></div><div class="tbl-wrap"><table class="rp-table rp-edge-t"><thead><tr class="rp-groups"><th scope="col" rowspan="2">Setup family</th><th scope="colgroup" colspan="3" class="grp">Backtest</th><th scope="colgroup" colspan="3" class="grp">Forward</th><th scope="col" rowspan="2" class="num grp">Difference<button type="button" class="info-i" data-tip="The forward win rate minus the backtest win rate, in points. Near zero or above means the edge holds live." aria-label="The forward win rate minus the backtest win rate, in points. Near zero or above means the edge holds live."><svg class="ic" aria-hidden="true" focusable="false"><use href="#i-info"/></svg></button></th></tr><tr>${sub}${sub}</tr></thead><tbody>${rows}</tbody></table></div>${more}</section>`;
   }
+  // D179: a failed answer keeps what was shown and says so (it used to show an empty page of no trades)
+  let failed = "";
   async function load() {
-    try { const r = await fetch("/api/reports/trades", { cache: "no-store" }); all = (await r.json()).trades || []; } catch (e) { all = []; }
-    try { fams = (await (await fetch("/api/edge/families", { cache: "no-store" })).json()).families || []; } catch (e) { fams = []; }
+    failed = "";
+    try { const r = await fetch("/api/reports/trades", { cache: "no-store" }); if (!r.ok) throw new Error(`the server answered ${r.status}`); all = (await r.json()).trades || []; } catch (e) { failed = `The trades could not be loaded (${e.message}). What is shown is the last answer.`; }
+    try { const r = await fetch("/api/edge/families", { cache: "no-store" }); if (!r.ok) throw new Error(`the server answered ${r.status}`); fams = (await r.json()).families || []; } catch (e) { failed = failed || `The families could not be loaded (${e.message}).`; }
     loaded = true; render();
+    const body = $("reportsBody");
+    if (failed && body) body.insertAdjacentHTML("afterbegin", `<p class="load-fail" role="alert">${esc(failed)} <button type="button" class="btn sm" data-reports-retry>Try again</button></p>`);
   }
+  document.addEventListener("click", (e) => { if (e.target.closest && e.target.closest("[data-reports-retry]")) load(); });
   document.addEventListener("click", (e) => {
     if (e.target.closest && e.target.closest("[data-edge-all]")) { edgeAll = !edgeAll; render(); return; }
     const b = e.target.closest && e.target.closest(".rp-src [data-src]"); if (!b) return;

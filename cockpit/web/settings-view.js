@@ -33,8 +33,9 @@
       ${s ? `<form id="setTrading" class="set-form set-cards" novalidate>
         <div class="set-col">
         <section class="set-card" aria-labelledby="stAlertsH">
-          <div class="set-card-h">${ic("i-bell")}<div><h3 id="stAlertsH">Alerts</h3><p>A new setup forming says so in the bell and with a toast.</p></div></div>
-          <label class="set-toggle" for="stSounds"><span><b>Sound</b><span class="k">One sound a check, then 30 seconds of quiet. The bell mutes it too.</span></span><input type="checkbox" role="switch" class="set-switch" id="stSounds"${s.sounds ? " checked" : ""}></label>
+          <div class="set-card-h">${ic("i-bell")}<div><h3 id="stAlertsH">Alerts</h3><p>Your trades say so in the bell and with a toast. Every other detection stays silent.</p></div></div>
+          <label class="set-toggle" for="stSounds"><span><b>Sound</b><span class="k">Only your own trades speak: one to take, entered, closed, and the day stopped.</span></span><input type="checkbox" role="switch" class="set-switch" id="stSounds"${s.sounds ? " checked" : ""}></label>
+          <label class="set-toggle" for="stPaused"><span><b>Pause the system</b><span class="k">The detector looks for nothing new until you resume. Open trades still close by themselves.</span></span><input type="checkbox" role="switch" class="set-switch" id="stPaused"${s.paused ? " checked" : ""}></label>
         </section>
         <section class="set-card" aria-labelledby="stCoinsH">          <div class="set-card-h">${ic("i-chart")}<div><h3 id="stCoinsH">Coins watched</h3><p>Live, the alerts and the Chart's list show these coins. <span id="stCoinsN"></span></p></div><button type="button" class="btn sm" id="stAll">All</button></div>
           <div class="set-chips" id="stCoins">${COINS().map((c) => `<label class="set-chip"><input type="checkbox" name="coin" value="${esc(c)}"${watched(c)}><span>${esc(c)}</span></label>`).join("")}</div>
@@ -46,12 +47,12 @@
           <div class="set-grid">
             ${num("stSize", "Size", "USD", acc.size, 100, 10000000, 100, "The account's nominal capital")}
             ${num("stRisk", "Risk a trade", "%", s.riskPct, 0.1, 5, 0.1, "1R, the loss when a stop is hit")}
-            ${num("stBudget", "Day budget", "%", acc.dayBudgetPct == null ? 1 : acc.dayBudgetPct, 0.1, 3, 0.1, "The most a day may lose, open trades counted at their stops")}
+            ${num("stBudget", "Day stop", "%", acc.dayBudgetPct == null ? 1 : acc.dayBudgetPct, 0.1, 3, 0.1, "Nothing new once the day has lost this much. The day starts at 00:00 Berlin")}
             ${num("stOpen", "Trades open at once", "", acc.maxOpen == null ? 1 : acc.maxOpen, 1, 10, 1, "Your book takes the next trade only when one closes")}
             ${num("stBrake", "Brake from", "% down", acc.brakePct == null ? 3 : acc.brakePct, 0.5, 50, 0.5, "From here down a trade risks half")}
-            <div class="field set-num"><label for="stStart">Evaluation started</label><div class="set-unit"><input id="stStart" type="date" value="${esc(acc.startAt ? new Date(acc.startAt).toISOString().slice(0, 10) : "")}" aria-describedby="stStartH"></div><p class="set-help" id="stStartH">Your account on Live counts from this day</p></div>
             ${num("stPass", "Target", "%", acc.passPct, 1, 100, 0.5, "The gain that passes the evaluation")}
             ${num("stFloor", "Floor", "%", acc.floorPct, 1, 100, 0.5, "The loss that ends it")}
+            <div class="field set-num set-wide"><label for="stStart">Evaluation started</label><div class="set-unit"><input id="stStart" type="date" value="${esc(acc.startAt ? new Date(acc.startAt).toISOString().slice(0, 10) : "")}" aria-describedby="stStartH"></div><p class="set-help" id="stStartH">Your account on Live counts from this day</p></div>
           </div>
           <p class="set-sum" id="stSum"></p>
         </section>
@@ -68,7 +69,7 @@
     data: () => `
       <div class="set-headrow"><h2>Your data</h2></div>
       <p class="set-lead">Everything stays on this computer: no account, no server on the internet, no tracking.</p>
-      <div class="set-cards set-cards-3">
+      <div class="set-cards set-cards-2">
         <section class="set-card set-action-card">
           <div class="set-card-h"><svg class="ic" aria-hidden="true" focusable="false"><use href="#i-download"/></svg><div><h3>Export everything</h3><p>One file with your trades, reviews, talks and scripts.</p></div></div>
           <a class="btn" href="/api/data/export" download="nexus-cockpit-data.json">Export</a>
@@ -81,6 +82,11 @@
           <div class="set-card-h"><svg class="ic" aria-hidden="true" focusable="false"><use href="#i-trash"/></svg><div><h3>Delete everything</h3><p>Your trades, reviews and backups, for good. The market data stays.</p></div></div>
           <label class="set-confirm-l" for="setDeleteWord">Type DELETE to confirm</label>
           <div class="set-confirm"><input id="setDeleteWord" autocomplete="off" spellcheck="false" placeholder="DELETE"><button type="button" class="btn danger" id="setDelete" disabled>Delete</button></div>
+        </section>
+        <section class="set-card set-action-card danger" id="setFreshCard">
+          <div class="set-card-h"><svg class="ic" aria-hidden="true" focusable="false"><use href="#i-replay"/></svg><div><h3>Start fresh</h3><p>The forward test, every review, the bin and your accounts go for good. A new account starts now. The setups, families and backtest stay. A copy is kept in backups first.</p></div></div>
+          <label class="set-confirm-l" for="setFreshWord">Type START FRESH to confirm</label>
+          <div class="set-confirm"><input id="setFreshWord" autocomplete="off" spellcheck="false" placeholder="START FRESH"><button type="button" class="btn danger" id="setFresh" disabled>Start fresh</button></div>
         </section>
       </div>
       <p class="set-note" id="setNote" role="status" aria-live="polite"></p>
@@ -140,8 +146,17 @@
   }
   async function wireTrading() {
     if (!settings) {
-      const s = await fetch("/api/settings", { cache: "no-store" }).then((r) => r.json()).then((j) => j.settings).catch(() => null);
-      settings = s || { sounds: true, coins: [], setups: [], riskPct: 1, account: { size: 5000, passPct: 10, floorPct: 6, dayBudgetPct: 1, brakePct: 3, maxOpen: 1 } };
+      // D180: settings that could not be read are never shown as the defaults (the page saves by itself: the defaults would
+      // replace the real ones, Pause and the retired setups with them); it says so and offers to try again
+      let s = null, why = "";
+      try { const r = await fetch("/api/settings", { cache: "no-store" }); const j = await r.json().catch(() => ({})); if (!r.ok || !j.settings) throw new Error(j.error || "The server did not answer."); s = j.settings; } catch (e) { why = e.message; }
+      if (!s) {
+        const form = $("setTrading"); if (!form || partNow() !== "trading") return;
+        form.innerHTML = `<p class="load-fail" role="alert">Your settings could not be read: ${esc(why)} Nothing is shown, so nothing is saved over them.</p><p><button type="button" class="btn" id="stRetry">Try again</button></p>`;
+        $("stRetry").addEventListener("click", () => wireTrading());
+        return;
+      }
+      settings = s;
       if (partNow() === "trading") render(); return;
     }
     const form = $("setTrading"); if (!form) return;
@@ -153,7 +168,7 @@
     async function save() {
       const my = ++seq;
       const body = {
-        sounds: $("stSounds").checked, riskPct: +$("stRisk").value,
+        sounds: $("stSounds").checked, paused: $("stPaused").checked, riskPct: +$("stRisk").value,
         account: { size: +$("stSize").value, passPct: +$("stPass").value, floorPct: +$("stFloor").value, dayBudgetPct: +$("stBudget").value, brakePct: +$("stBrake").value, maxOpen: +$("stOpen").value, ...($("stStart").value ? { startAt: $("stStart").value } : {}) }, // D177: the book's budget, brake and start
         coins: [...form.querySelectorAll('input[name="coin"]:checked')].map((i) => i.value),
         setups: [], // every validated setup (D153: the list left the page)
@@ -190,8 +205,22 @@
         const r = await fetch("/api/data/delete", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ confirm: "DELETE" }) });
         const b = await r.json();
         if (!r.ok) throw new Error(b.error || "Not deleted");
-        word.value = ""; say(`Deleted: ${(b.deleted || []).join(", ") || "there was nothing to delete"}. Reload the page to start empty.`);
+        word.value = ""; say(`Deleted: ${(b.deleted || []).join(", ") || "there was nothing to delete"}.${b.kept && b.kept.length ? ` Not deleted, another program holds them: ${b.kept.join(", ")}. Close it and delete again.` : " Reload the page to start empty."}`); // D180
       } catch (e) { say("Not deleted: " + e.message); del.disabled = false; }
+    });
+    const fw = $("setFreshWord"), fb = $("setFresh");
+    fw.addEventListener("input", () => { fb.disabled = fw.value.trim().toUpperCase() !== "START FRESH"; });
+    fb.addEventListener("click", async () => {
+      if (fw.value.trim().toUpperCase() !== "START FRESH") return;
+      fb.disabled = true;
+      try {
+        const r = await fetch("/api/data/fresh", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ confirm: "START FRESH" }) });
+        const b = await r.json();
+        if (!r.ok) throw new Error(b.message || b.error || "Not done");
+        fw.value = ""; say(`Started fresh: ${b.forward} forward rows and ${b.reviews} reviews removed, a new account from now. The copy is in ${b.backup}.`);
+        settings = null;
+        document.dispatchEvent(new CustomEvent("nexus-fresh", { detail: b }));
+      } catch (e) { say("Not done: " + e.message); fb.disabled = false; }
     });
     $("setClearBrowser").addEventListener("click", () => {
       try { Object.keys(localStorage).filter((k) => k.startsWith("nexus")).forEach((k) => localStorage.removeItem(k)); say("This browser's settings are back to their defaults. Reload the page to see it."); }

@@ -54,6 +54,9 @@
     updateAllViews() {}
     set(items) { this.items = items; if (this.p) this.p.requestUpdate(); }
     x(t) { return this.owner.xOf(t); }
+    // an item marked exact (a trade's position and exit) sits at its true minute inside its candle, as every drawing tool does
+    // (xAt, D181): the trade's lines and the position drawn by draw-tools.js land on the same pixel on any timeframe
+    xFor(it, t) { return it.exact && this.owner.xAt ? this.owner.xAt(t) : this.owner.xOf(t); }
     y(p) { return this.owner.series.priceToCoordinate(p); }
     // Drawn in device pixels, like TradingView: a 1 px line is one device pixel wide and sits on the pixel grid, so it stays thin
     // and sharp on any display scale (in CSS pixels a 1 px line smeared over two device pixels on a 125 % screen).
@@ -69,7 +72,7 @@
           ctx.save();
           if (it.type === "box") {
             const toRight = it.extend || it.extendRight; // extend: both sides, like extend.both; extendRight: to the right edge
-            const x1 = it.extend ? 0 : this.x(it.t1), x2 = toRight ? null : this.x(it.t2), y1 = this.y(it.top), y2 = this.y(it.bottom);
+            const x1 = it.extend ? 0 : this.xFor(it, it.t1), x2 = toRight ? null : this.xFor(it, it.t2), y1 = this.y(it.top), y2 = this.y(it.bottom);
             if ([x1, y1, y2].some((v) => v == null) || (!toRight && x2 == null)) { ctx.restore(); continue; }
             const L = Math.round(X(x1)), R = toRight ? W : Math.round(X(x2)), T = Math.round(Y(Math.min(y1, y2))), B = Math.round(Y(Math.max(y1, y2)));
             if (R <= L) { ctx.restore(); continue; }
@@ -79,7 +82,7 @@
             if (it.middle) { const lw = lwOf(1), ym = crisp((T + B) / 2, lw); ctx.strokeStyle = it.middle; ctx.lineWidth = lw; ctx.setLineDash([4 * hr, 3 * hr]); ctx.beginPath(); ctx.moveTo(L, ym); ctx.lineTo(R, ym); ctx.stroke(); }
             if (it.text) boxTexts.push({ text: it.text, fs: (it.textSize || 10) * vr, bold: it.bold, color: it.textColor || "#000", x: R - 6 * hr, y: (T + B) / 2, alpha: it.alpha });
           } else if (it.type === "line") {
-            const x1 = this.x(it.t1), x2 = it.toRight ? null : this.x(it.t2), y1 = this.y(it.p1), y2 = this.y(it.p2);
+            const x1 = this.xFor(it, it.t1), x2 = it.toRight ? null : this.xFor(it, it.t2), y1 = this.y(it.p1), y2 = this.y(it.p2);
             if ([x1, y1, y2].some((v) => v == null) || (!it.toRight && x2 == null)) { ctx.restore(); continue; }
             const lw = lwOf(it.width);
             let ax = X(x1), bx = it.toRight ? W : X(x2), ay = Y(y1), by = Y(y2);
@@ -126,7 +129,7 @@
         this.labelLayout = []; // where each label went, in CSS pixels (tests read it)
         // labels: measured and placed in CSS pixels (each moved right of one it would cover), drawn in device pixels
         for (const it of merged) {
-          const x0 = this.x(it.t), y = this.y(it.p);
+          const x0 = this.xFor(it, it.t), y = this.y(it.p);
           if (x0 == null || y == null) continue;
           ctx.save();
           const size = it.size || 10;
@@ -210,6 +213,35 @@
     // 2026-10-03: the EMA of the map started 3 candles early and every drawing sat 3 candles left of its candle).
     const base = () => { const i = chart.timeScale().timeToIndex(Math.floor(state.bars[0].time / 1000), false); return i == null ? 0 : i; };
     // time (ms) -> x coordinate, through the slot (fractions between candles, beyond the last candle too)
+    // the open of the candle n slots after t (a month is a calendar month)
+    const openAfter = (t, n) => {
+      if (state.tf !== "1M") return t + n * TF_MS[state.tf];
+      const d = new Date(t); return Date.UTC(d.getUTCFullYear(), d.getUTCMonth() + n, 1);
+    };
+    // D182, the trader: "when the crosshair ... it should show date and time down ... even after last candle, timeline should be
+    // complete, check TradingView what it does", then "the timeline is not showing the remaining of the time": TradingView's time
+    // axis runs on past the last
+    // candle with its hours and days. The library draws its axis only over the times it holds, so a hidden series holds empty slots
+    // ahead of the last candle (whitespace, no price, no scale): every candle keeps its slot, the axis, its marks and the crosshair's date and time go on.
+    // Every view is set on the candles (placeView, fitCandles), never on the end of the slots.
+    const future = chart.addSeries(LWC.LineSeries, { lineVisible: false, pointMarkersVisible: false, priceLineVisible: false, lastValueVisible: false, crosshairMarkerVisible: false, priceScaleId: "nx-future" });
+    const FUTURE = 300;
+    let futureTo = 0;
+    function setFuture() {
+      const b = state.bars; futureTo = 0;
+      if (!b.length) { future.setData([]); return; }
+      let t = b[b.length - 1].time; const out = [];
+      for (let i = 0; i < FUTURE; i++) { t = openAfter(t, 1); out.push({ time: Math.floor(t / 1000) }); }
+      future.setData(out); futureTo = t;
+    }
+    function keepFuture() { const b = state.bars; if (b.length && (!futureTo || openAfter(b[b.length - 1].time, FUTURE / 2) > futureTo)) setFuture(); }
+    // a new candle moves the view on by one slot when the last candle was in view (the library did it while it had no slots ahead)
+    function followNew() {
+      const ts = chart.timeScale(), r = ts.getVisibleLogicalRange(), lastL = base() + state.bars.length - 1;
+      if (r && lastL - 1 >= r.from && lastL - 1 <= r.to + 0.5) ts.setVisibleLogicalRange({ from: r.from + 1, to: r.to + 1 });
+      keepFuture();
+    }
+    const fitCandles = () => { const b = state.bars; if (!b.length) return; const o = base(); chart.timeScale().setVisibleLogicalRange({ from: o, to: o + b.length - 1 + 10 }); };
     // a slot (fractions too) -> x. The library's logicalToCoordinate answers 0 for a fraction of a slot (found 2026-10-03: a point
     // drawn on 15m fell between two 1H candles and every drawing collapsed to the left edge), so fractions are interpolated
     // between the two whole slots around them.
@@ -244,6 +276,20 @@
       return slotX(o + lo);
     };
 
+    // D179, the trader: "lines/boxes/entry of position ... at the exact candle super pixel perfect accurate ... rely on 1min up to
+    // weekly": a drawing's or a trade's moment at its true place inside its candle. A candle's own open time stays on the
+    // candle's centre (as xOf, as TradingView); any other minute sits at its share of the candle, from its left edge (open) to its
+    // right edge (close): 08:55 on a 15m chart is two thirds through the 08:45 candle, not on its centre. The Nexus layers keep
+    // xOf (their points are candle times, checked against TradingView).
+    self.xAt = (t) => {
+      const b = state.bars; if (!b.length || !Number.isFinite(t)) return self.xOf(t);
+      const ms = TF_MS[state.tf], bar = self.barAt(t);
+      if (!bar || t === bar.time || t >= b[b.length - 1].time + ms || t < b[0].time) return self.xOf(t);
+      const c = self.xOf(bar.time), n = self.xOf(bar.time + ms), w = n != null && c != null && n > c ? n - c : null;
+      if (c == null || w == null) return c;
+      return c - w / 2 + ((t - bar.time) / ms) * w;
+    };
+
     // x coordinate -> time (ms), the inverse of xOf; and the candle that holds a moment (for the magnet)
     self.timeOf = (x) => {
       const b = state.bars, l0 = chart.timeScale().coordinateToLogical(x); if (!b.length || l0 == null) return null;
@@ -263,6 +309,7 @@
       state.bars = bars; state.idx = new Map(bars.map((b, i) => [b.time, i]));
       series.applyOptions({ priceFormat: { type: "price", precision: decimals(bars.length ? bars[bars.length - 1].close : 1), minMove: Math.pow(10, -decimals(bars.length ? bars[bars.length - 1].close : 1)) } });
       series.setData(bars.map(lw));
+      setFuture();
       setVolume();
       if (range && added > 0) chart.timeScale().setVisibleLogicalRange({ from: range.from + added, to: range.to + added });
     }
@@ -294,7 +341,7 @@
     }
     // the other series (EMA, volume, RSI) emptied before new candles go in: the candles alone then define the time axis, so the
     // slots are the candles' indexes at once and the view lands right in the same frame (no frame on the old slots)
-    function clearSeries() { emaFast.setData([]); emaSlow.setData([]); volume.setData([]); if (rsi) for (const x of rsi.all) x.setData([]); }
+    function clearSeries() { future.setData([]); futureTo = 0; emaFast.setData([]); emaSlow.setData([]); volume.setData([]); if (rsi) for (const x of rsi.all) x.setData([]); }
     // merge newer candles quietly (the full answer after a quick paint, or after the page comes back), the view stays put
     function mergeBars(more) {
       const have = new Set(state.bars.map((x) => x.time)), add = more.filter((x) => !have.has(x.time));
@@ -380,6 +427,7 @@
         status({ loading: false, text: bars.length ? "" : `No ${tf} candles for ${coin}.` });
         state.ready = `${coin}|${tf}`;
         if (opts.onReady) opts.onReady();
+        requestAnimationFrame(() => requestAnimationFrame(healView)); // D179: never an empty chart (the range lands a frame late)
         if (quick) loadContext(); // the forming higher-timeframe candles (the live leg), a moment later
         // the full answer (Kraken asked for what the stored history has not reached yet) merges in quietly
         if (quick) fetchCandles(coin, tf, from, to, false).then(({ bars: full }) => { if (seq === state.seq && !rp.on && full.length) mergeBars(full); }, () => {});
@@ -443,7 +491,7 @@
     // ---- replay, like TradingView's Bar Replay: the chart ends at a chosen candle and moves forward one candle at a time. Every
     // drawing is computed from the candles up to it, and the higher timeframes are cut there too (their candle that is still
     // open then is built from the chart's own candles), so the chart shows exactly what each concept knew at that moment.
-    const rp = { on: false, all: null, ctxAll: null, i: 0, timer: 0, speed: 1, noMore: false, ext: null, moment: null, partial: null, tok: 0 };
+    const rp = { on: false, all: null, ctxAll: null, i: 0, timer: 0, speed: 1, noMore: false, ext: null, moment: null, partial: null, tok: 0, live: false };
     // the next candles of the chart's timeframe and of its higher timeframes, when the replay nears the end of what it holds: a
     // replay goes on through the whole history (the trader, 2026-10-04: "don't limit me")
     function extendReplay() {
@@ -478,7 +526,7 @@
         if (!p) { rp.moment = next; if (opts.onReplay) opts.onReplay(self.replay.state()); return; } // no candle closed inside it yet: the clock moves on
         if (rp.partial) state.bars.pop();
         rp.partial = p; rp.moment = next;
-        state.bars.push(p); state.idx.set(p.time, state.bars.length - 1); series.update(lw(p)); if (shown().volume) volume.update(volOf(p));
+        state.bars.push(p); state.idx.set(p.time, state.bars.length - 1); series.update(lw(p)); if (shown().volume) volume.update(volOf(p)); followNew();
         state.ctx = cutCtx(); render();
         if (opts.onReplay) opts.onReplay(self.replay.state());
       } catch (e) { /* the next step asks again */ } finally { rp.tailing = false; }
@@ -510,8 +558,10 @@
       const ts = chart.timeScale(), lr = ts.getVisibleLogicalRange(), px = ts.width(), left = fresh && typeof fresh === "object" ? fresh : null;
       // rp.centre (a review's chart): the moment in the middle, clear of the Nexus table in the corner (the trader, 2026-10-05:
       // "the table hides the position"); else 20 candles of room on the right, like TradingView's replay
-      const width = left ? left.width : fresh && px > 0 ? px / THEME.barSpacing : lr ? lr.to - lr.from : 120, gap = left ? left.gap : rp.centre ? width / 2 : 20;
-      rp.on = true; rp.i = Math.max(1, i); rp.noMore = false; rp.partial = partial || null; rp.moment = moment; rp.tok++; feed.setChart(null, "1m");
+      // D179: a chart placed while its box has no width yet (a trade opened before its panel is laid out) got a view of 0 candles
+      // and stayed empty until Reset chart: never fewer than 20 candles, and healView() places it again once the box has a size
+      const width = Math.max(20, left ? left.width : fresh && px > 0 ? px / THEME.barSpacing : lr ? lr.to - lr.from : 120), gap = left ? left.gap : rp.centre ? width / 2 : 20;
+      rp.on = true; rp.i = Math.max(1, i); rp.noMore = false; rp.partial = partial || null; rp.moment = moment; rp.tok++; feed.setChart(rp.live && WS_TF[state.tf] ? state.coin : null, WS_TF[state.tf] || "1m");
       replayShow(true);
       chart.timeScale().setVisibleLogicalRange({ from: base() + rp.i - width + gap, to: base() + rp.i + gap });
     }
@@ -523,7 +573,7 @@
       const cut = rp.all.slice(0, rp.i + 1);
       if (rp.partial) cut.push(rp.partial);
       if (full) setBars(cut, false);
-      else { const c = cut[cut.length - 1]; state.bars.push(c); state.idx.set(c.time, state.bars.length - 1); series.update(lw(c)); if (shown().volume) volume.update(volOf(c)); }
+      else { const c = cut[cut.length - 1]; state.bars.push(c); state.idx.set(c.time, state.bars.length - 1); series.update(lw(c)); if (shown().volume) volume.update(volOf(c)); followNew(); }
       state.ctx = cutCtx(); render();
       if (opts.onReplay) opts.onReplay(self.replay.state());
     }
@@ -570,11 +620,16 @@
       },
       play(perSecond = 1) { if (!rp.on) return; self.replay.pause(); rp.speed = perSecond; rp.timer = setInterval(() => self.replay.step(1), Math.max(50, 1000 / perSecond)); if (opts.onReplay) opts.onReplay(self.replay.state()); },
       pause() { clearInterval(rp.timer); rp.timer = 0; if (opts.onReplay && rp.on) opts.onReplay(self.replay.state()); },
+      // D179, the trader: "when I open a live trade it should be in the live price by default": a replay that stands at the
+      // present takes Kraken's live candle into its forming one while live is on (a trade's Real time), nothing earlier
+      setLive(on) { on = !!on; if (rp.live === on) return; rp.live = on; feed.setChart(on && WS_TF[state.tf] ? state.coin : null, WS_TF[state.tf] || "1m"); },
+      get live() { return rp.live; },
       stop() {
         if (!rp.on) return; self.replay.pause();
+        rp.live = false;
         rp.on = false; rp.partial = null; rp.moment = null; setBars(rp.all, false); state.ctx = rp.ctxAll; rp.all = null; rp.ctxAll = null;
         if (state.live !== false) feed.setChart(WS_TF[state.tf] ? state.coin : null, WS_TF[state.tf] || "1m");
-        render(); chart.timeScale().scrollToRealTime();
+        render(); placeView(null);
         if (opts.onReplay) opts.onReplay(self.replay.state());
       },
     };
@@ -603,13 +658,28 @@
     }
 
     // ---- live candles
+    // D179: a replay at the present with live on: the live candle of its period replaces the forming one (its price moves with
+    // Kraken's), a new period moves the replay's clock on (the candle that closed is read from the minutes as every step is)
+    function liveReplay(coin, tf, c) {
+      if (!rp.live || coin !== state.coin || tf !== WS_TF[state.tf] || !state.bars.length) return;
+      const now = Date.now(); if (rp.moment < now - (now % MIN) - 2 * MIN) return; // not at the present: the replay's own clock
+      const last = state.bars[state.bars.length - 1];
+      if (c.time === last.time) {
+        state.bars[state.bars.length - 1] = c; if (rp.partial) rp.partial = c;
+        series.update(lw(c)); if (shown().volume) volume.update(volOf(c));
+        scheduleRender();
+        if (opts.onReplay) opts.onReplay(self.replay.state());
+      } else if (c.time > last.time) self.replay.step(1);
+    }
     const feed = KrakenFeed.create({
       onCandle(coin, tf, c) {
-        if (rp.on || coin !== state.coin || tf !== WS_TF[state.tf] || !state.bars.length) return; // replay: the future stays out
+        if (rp.on) { liveReplay(coin, tf, c); return; } // replay: the future stays out, the present only while live (D179)
+        if (coin !== state.coin || tf !== WS_TF[state.tf] || !state.bars.length) return;
         const last = state.bars[state.bars.length - 1];
         if (c.time < last.time) return;
         if (c.time === last.time) state.bars[state.bars.length - 1] = c; else { state.bars.push(c); state.idx.set(c.time, state.bars.length - 1); }
         series.update(lw(c));
+        if (c.time > last.time) followNew();
         if (shown().volume) volume.update(volOf(c));
         if (c.time > last.time) setTimeout(loadContext, 1500); // a candle closed: the higher timeframes moved on too
         scheduleRender();
@@ -797,19 +867,19 @@
       } else if (rsi) { for (const x of rsi.all) chart.removeSeries(x); rsi = null; }
       // a journal trade: entry, stop and take profit from its candle to the right edge
       if (state.trade) {
-        const tr = state.trade, t2 = tr.exitTime && tr.exitTime <= last.time + ms ? tr.exitTime + ms : rightEdge; // to the exit once it is on the chart
+        const tr = state.trade, t2 = tr.exitTime && tr.exitTime <= last.time + ms ? tr.exitTime : rightEdge; // to the exit minute once it is on the chart
         if (!tr.markOnly) { // markOnly: the review page draws the trade as an editable position (draw-tools.js); here only the exit mark
           for (const [p, col, name] of [[tr.entry, "#131722", "Entry"], [tr.stop, NX.bear, "Stop"], [tr.target, NX.bull, "Target"]]) {
-            items.push({ type: "line", t1: tr.time, p1: p, t2, p2: p, color: col, width: 2 });
-            items.push({ type: "label", t: tr.time, p, text: name, color: col, above: true, size: 10, align: "left" });
+            items.push({ type: "line", t1: tr.time, p1: p, t2, p2: p, color: col, width: 2, exact: true });
+            items.push({ type: "label", t: tr.time, p, text: name, color: col, above: true, size: 10, align: "left", exact: true });
           }
           const col = tr.dir === 1 ? NX.bull : NX.bear;
-          items.push({ type: "box", t1: tr.time, t2, top: Math.max(tr.entry, tr.target), bottom: Math.min(tr.entry, tr.target), fill: hexA(col, 0.08) });
-          items.push({ type: "box", t1: tr.time, t2, top: Math.max(tr.entry, tr.stop), bottom: Math.min(tr.entry, tr.stop), fill: hexA(NX.bear, 0.08) });
+          items.push({ type: "box", t1: tr.time, t2, top: Math.max(tr.entry, tr.target), bottom: Math.min(tr.entry, tr.target), fill: hexA(col, 0.08), exact: true });
+          items.push({ type: "box", t1: tr.time, t2, top: Math.max(tr.entry, tr.stop), bottom: Math.min(tr.entry, tr.stop), fill: hexA(NX.bear, 0.08), exact: true });
         }
         if (tr.exitTime && tr.exitTime <= last.time + ms) {
           const win = tr.exitKind === "target", p = Number.isFinite(tr.exitPrice) ? tr.exitPrice : win ? tr.target : tr.stop, c2 = win ? NX.bull : tr.exitKind === "stop" ? NX.bear : "#131722";
-          items.push({ type: "label", t: tr.exitTime, p, text: tr.exitText || (win ? "Target hit" : tr.exitKind === "stop" ? "Stop hit" : "Closed"), color: c2, above: tr.dir === 1 ? win : !win, size: 11 });
+          items.push({ type: "label", t: tr.exitTime, p, text: tr.exitText || (win ? "Target hit" : tr.exitKind === "stop" ? "Stop hit" : "Closed"), color: c2, above: tr.dir === 1 ? win : !win, size: 11, exact: true });
         }
       }
       state.baseItems = items;
@@ -839,9 +909,30 @@
       series.applyOptions({ autoscaleInfoProvider: withTrade });
       render();
     };
-    self.fit = () => chart.timeScale().fitContent();
+    self.fit = () => fitCandles();
     // (the RSI pane's own scale too: the trader, 2026-10-06, "reset chart view should also reset the rsi")
-    self.reset = () => { chart.timeScale().resetTimeScale(); chart.priceScale("right").applyOptions({ autoScale: true }); if (rsi) rsi.line.priceScale().applyOptions({ autoScale: true }); chart.timeScale().scrollToRealTime(); };
+    // D179, the trader: "charts appear empty and will have to press reset chart": the chart is one for the Chart tab and every
+    // trade, and a view found again (o.view) kept the price scale as it was, though it may have been dragged on another coin's
+    // prices: no candle in sight until Reset. After every load (and when the box gets its size) the chart checks that a candle
+    // is in view, by time and by price; if none is, it does what Reset does: the view on the candles, the price scale on auto.
+    function nothingShown() {
+      const b = state.bars, ts = chart.timeScale(); if (!b.length || ts.width() <= 0) return null;
+      const lr = ts.getVisibleLogicalRange(); if (!lr || lr.to - lr.from < 5) return "time";
+      const o = base(), i0 = Math.max(0, Math.floor(lr.from - o)), i1 = Math.min(b.length - 1, Math.ceil(lr.to - o));
+      if (i1 < i0) return "time";
+      const h = chart.panes()[0].getHeight();
+      for (let i = i0; i <= i1; i++) { const hi = series.priceToCoordinate(b[i].high), lo = series.priceToCoordinate(b[i].low); if (hi != null && lo != null && lo >= 0 && hi <= h) return null; }
+      return "price";
+    }
+    function healView() {
+      const n = nothingShown(); if (!n) return;
+      const ts = chart.timeScale(), w = ts.width() / THEME.barSpacing;
+      if (n === "time") { if (rp.on) ts.setVisibleLogicalRange({ from: base() + rp.i - w / 2, to: base() + rp.i + w / 2 }); else placeView(null); }
+      chart.priceScale("right").applyOptions({ autoScale: true });
+    }
+    if (window.ResizeObserver) new ResizeObserver(() => requestAnimationFrame(healView)).observe(el);
+    self.healView = healView;
+    self.reset = () => { chart.timeScale().resetTimeScale(); chart.priceScale("right").applyOptions({ autoScale: true }); if (rsi) rsi.line.priceScale().applyOptions({ autoScale: true }); placeView(null); };
     // the RSI pane for the drawing tools: its line (the pane's scale) and where the pane starts, in the chart's own pixels
     self.rsiSeries = () => (rsi ? rsi.line : null);
     self.rsiTop = () => { const ps = chart.panes(); if (!rsi || !ps[1]) return null; const h = ps[1].getHTMLElement ? ps[1].getHTMLElement() : null; return h ? Math.round(h.getBoundingClientRect().top - el.getBoundingClientRect().top) : ps[0].getHeight() + 1; };
@@ -855,7 +946,7 @@
     // the last `ms` of the loaded candles fill the view (the bottom bar's ranges, D149); null fits everything
     self.showLast = (ms) => {
       const b = state.bars; if (!b.length) return;
-      if (ms == null) { chart.timeScale().fitContent(); return; }
+      if (ms == null) { fitCandles(); return; }
       const t0 = b[b.length - 1].time - ms;
       let i = 0; while (i < b.length - 1 && b[i].time < t0) i++;
       const o = base();

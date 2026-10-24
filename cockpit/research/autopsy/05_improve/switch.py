@@ -12,6 +12,7 @@ review keeps its state). Run once; a second run finds the first copies and stops
     python cockpit/research/autopsy/05_improve/switch.py
 """
 
+import pathlib
 import json
 import os
 import shutil
@@ -31,11 +32,13 @@ def main():
     if os.path.exists(first_s) or os.path.exists(first_f):
         print("already switched: setups-first.json or found-first.json exists")
         return
-    v3 = json.load(open(os.path.join(HERE, "setups-v3.json"), encoding="utf-8"))
+    v3 = json.loads(
+        pathlib.Path(os.path.join(HERE, "setups-v3.json")).read_text(encoding="utf-8")
+    )
     keys = {s["key"].lower() for s in v3["setups"]}
     shutil.copyfile(os.path.join(SET, "setups.json"), first_s)
     shutil.copyfile(os.path.join(SET, "found.json"), first_f)
-    found = json.load(open(first_f, encoding="utf-8"))
+    found = json.loads(pathlib.Path(first_f).read_text(encoding="utf-8"))
     h = no_time_exit.kraken_history.History()
     out, played, left = [], 0, 0
     for f in found:
@@ -58,11 +61,12 @@ def main():
                 },
             )
         out.append(f)
-    json.dump(out, open(os.path.join(SET, "found.json"), "w", encoding="utf-8"))
-    json.dump(
-        {"written": v3["written"], "setups": v3["setups"]},
-        open(os.path.join(SET, "setups.json"), "w", encoding="utf-8"),
-        indent=1,
+    pathlib.Path(os.path.join(SET, "found.json")).write_text(
+        json.dumps(out), encoding="utf-8"
+    )
+    pathlib.Path(os.path.join(SET, "setups.json")).write_text(
+        json.dumps({"written": v3["written"], "setups": v3["setups"]}, indent=1),
+        encoding="utf-8",
     )
     won = sum(1 for f in out if (f.get("result") or {}).get("R", 0) > 0)
     print(

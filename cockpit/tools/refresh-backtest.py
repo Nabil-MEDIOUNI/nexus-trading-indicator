@@ -19,6 +19,7 @@ the build (5 minutes), the gate (1 minute), the comparison (seconds). Everything
 `candidate.json` (the comparison), and the candidate's files in `candidate/`.
 """
 
+import pathlib
 import argparse
 import datetime as dt
 import json
@@ -238,10 +239,8 @@ def main():
     }
 
     def write():
-        json.dump(
-            log,
-            open(os.path.join(OUT, "refresh-last.json"), "w", encoding="utf-8"),
-            indent=1,
+        pathlib.Path(os.path.join(OUT, "refresh-last.json")).write_text(
+            json.dumps(log, indent=1), encoding="utf-8"
         )
 
     def step(name, fn):
@@ -301,22 +300,28 @@ def candidate(a, step, log):
     pool_s = os.path.join(CAND, "pool-setups.json")
     vs = {"setups": [], "trades": []}
     try:
-        vs = json.load(open(os.path.join(SET, "versions.json"), encoding="utf-8"))
+        vs = json.loads(
+            pathlib.Path(os.path.join(SET, "versions.json")).read_text(encoding="utf-8")
+        )
     except (OSError, ValueError):
         pass
-    first = json.load(open(os.path.join(SET, "setups-first.json"), encoding="utf-8"))
-    current = json.load(open(os.path.join(SET, "setups.json"), encoding="utf-8"))[
-        "setups"
-    ]
+    first = json.loads(
+        pathlib.Path(os.path.join(SET, "setups-first.json")).read_text(encoding="utf-8")
+    )
+    current = json.loads(
+        pathlib.Path(os.path.join(SET, "setups.json")).read_text(encoding="utf-8")
+    )["setups"]
     extra = (
-        json.load(open(a.extra_pool, encoding="utf-8"))["setups"]
+        json.loads(pathlib.Path(a.extra_pool).read_text(encoding="utf-8"))["setups"]
         if a.extra_pool
         else []
     )
     pool = {s["key"]: s for s in first["setups"] + vs.get("setups", []) + extra}
     for s in current:  # a running setup is always judged and built, so the comparison reads it on the same trades
         pool.setdefault(s["key"], s)
-    json.dump({"setups": list(pool.values())}, open(pool_s, "w", encoding="utf-8"))
+    pathlib.Path(pool_s).write_text(
+        json.dumps({"setups": list(pool.values())}), encoding="utf-8"
+    )
 
     if not a.skip_rebuild:
         step("tables", tables)
@@ -335,7 +340,7 @@ def candidate(a, step, log):
             ],
             env=data_env,
         )
-        d = json.load(open(fresh, encoding="utf-8"))
+        d = json.loads(pathlib.Path(fresh).read_text(encoding="utf-8"))
         return {"setups": d["summary"]["setups"], "passing": d["summary"]["passing"]}
 
     step("judge", judge)
@@ -343,7 +348,7 @@ def candidate(a, step, log):
     union = os.path.join(CAND, "setups-built.json")
 
     def candidates():
-        d = json.load(open(fresh, encoding="utf-8"))
+        d = json.loads(pathlib.Path(fresh).read_text(encoding="utf-8"))
         keep, built = [], []
         for r in d["setups"]:
             s, n = dict(pool[r["key"]]), r.get("now") or {}
@@ -359,15 +364,17 @@ def candidate(a, step, log):
                 keep.append(s)
             if n.get("ok") or s["key"] in {c["key"] for c in current}:
                 built.append(s)
-        json.dump(
-            {
-                "written": f"{a.end}: the setups that meet the criteria on the four years ending {a.end}",
-                "setups": keep,
-            },
-            open(cand, "w", encoding="utf-8"),
-            indent=1,
+        pathlib.Path(cand).write_text(
+            json.dumps(
+                {
+                    "written": f"{a.end}: the setups that meet the criteria on the four years ending {a.end}",
+                    "setups": keep,
+                },
+                indent=1,
+            ),
+            encoding="utf-8",
         )
-        json.dump({"setups": built}, open(union, "w", encoding="utf-8"))
+        pathlib.Path(union).write_text(json.dumps({"setups": built}), encoding="utf-8")
         return {"candidates": len(keep), "built": len(built)}
 
     step("candidates", candidates)
@@ -398,7 +405,9 @@ def candidate(a, step, log):
             ],
             env=data_env,
         )
-        g = json.load(open(os.path.join(CAND, "gate.json"), encoding="utf-8"))
+        g = json.loads(
+            pathlib.Path(os.path.join(CAND, "gate.json")).read_text(encoding="utf-8")
+        )
         return {
             "setups": len(g["keep"]),
             "trades": g["system"]["n"],
@@ -408,15 +417,19 @@ def candidate(a, step, log):
     step("gate", gate)
 
     def compare():
-        g = json.load(open(os.path.join(CAND, "gate.json"), encoding="utf-8"))
+        g = json.loads(
+            pathlib.Path(os.path.join(CAND, "gate.json")).read_text(encoding="utf-8")
+        )
         built = {
             s["key"].lower(): s
-            for s in json.load(open(union, encoding="utf-8"))["setups"]
+            for s in json.loads(pathlib.Path(union).read_text(encoding="utf-8"))[
+                "setups"
+            ]
         }
         fams = {f["family"]: f for f in get(a.post + "/api/edge/families")["families"]}
         rank = lambda x: (fams.get(x["family"]) or {}).get("rank", 10**6)  # noqa: E731
         rows = []
-        for f in json.load(open(found, encoding="utf-8")):
+        for f in json.loads(pathlib.Path(found).read_text(encoding="utf-8")):
             r = f.get("result") or {}
             if r.get("R") is not None:
                 rows.append(
@@ -459,10 +472,8 @@ def candidate(a, step, log):
             "why": why,
             "used": False,
         }
-        json.dump(
-            res,
-            open(os.path.join(OUT, "candidate.json"), "w", encoding="utf-8"),
-            indent=1,
+        pathlib.Path(os.path.join(OUT, "candidate.json")).write_text(
+            json.dumps(res, indent=1), encoding="utf-8"
         )
         return {
             "usable": res["usable"],
@@ -477,7 +488,7 @@ def candidate(a, step, log):
 
 def use(a, step, log):
     path = os.path.join(OUT, "candidate.json")
-    c = json.load(open(path, encoding="utf-8"))
+    c = json.loads(pathlib.Path(path).read_text(encoding="utf-8"))
     if c.get("used"):
         raise SystemExit("this candidate is already used: run the backtest again")
     # the forward test went on since the run: the rule is read again now
@@ -499,7 +510,7 @@ def use(a, step, log):
                 else []
             ),
         )
-        json.dump(c, open(path, "w", encoding="utf-8"), indent=1)
+        pathlib.Path(path).write_text(json.dumps(c, indent=1), encoding="utf-8")
         log["refused"] = c["why"]
         raise SystemExit("not used: " + "; ".join(c["why"]))
 
@@ -549,7 +560,7 @@ def use(a, step, log):
         forward=lv,
     )
     log["traderChoice"] = c["traderChoice"]
-    json.dump(c, open(path, "w", encoding="utf-8"), indent=1)
+    pathlib.Path(path).write_text(json.dumps(c, indent=1), encoding="utf-8")
 
 
 if __name__ == "__main__":

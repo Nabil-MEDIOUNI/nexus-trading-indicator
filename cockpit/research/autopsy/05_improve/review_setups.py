@@ -9,6 +9,7 @@ its trades. The number of changes tried is counted (each is a comparison). Nothi
     python cockpit/research/autopsy/05_improve/review_setups.py [http://127.0.0.1:8000]
 """
 
+import pathlib
 import collections
 import json
 import os
@@ -60,7 +61,9 @@ def main():
             continue  # its own position lost too: the lesson does not explain the loss
         if c in MAP:
             causes[fam(f.get("setup"))][MAP[c]] += 1
-    setups = json.load(open(improve.SETUPS, encoding="utf-8"))["setups"]
+    setups = json.loads(pathlib.Path(improve.SETUPS).read_text(encoding="utf-8"))[
+        "setups"
+    ]
     out, tried = [], 0
     for family, cs in sorted(causes.items(), key=lambda kv: -sum(kv[1].values())):
         mine = [s for s in setups if fam(s["name"]) == family]
@@ -85,11 +88,9 @@ def main():
         "changes_tried": tried,
         "offers": len(offers),
     }
-    json.dump(
-        {"summary": summary, "reviews": out},
-        open(os.path.join(HERE, "review_setups.json"), "w", encoding="utf-8"),
-        indent=1,
-        default=float,
+    pathlib.Path(os.path.join(HERE, "review_setups.json")).write_text(
+        json.dumps({"summary": summary, "reviews": out}, indent=1, default=float),
+        encoding="utf-8",
     )
     print(json.dumps(summary, indent=1))
     for o in offers:

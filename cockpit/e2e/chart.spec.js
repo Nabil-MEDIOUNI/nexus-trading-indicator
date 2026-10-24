@@ -68,6 +68,24 @@ test.describe("the chart", () => {
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
   });
 
+  test("the crosshair says the date and time past the last candle too, as TradingView: the open of the candle that will stand there, in the time axis", async ({ page }) => {
+    // D182, the trader: "when the crosshair ... it should show date and time down ... even after last candle, timeline should be
+    // complete, check TradingView what it does"
+    await openChart(page);
+    await page.waitForFunction(() => ChartView.chart && String(ChartView.chart.state.ready).includes("|"));
+    // the last candle in the middle of the view: the time axis goes on past it with its own marks (empty slots ahead)
+    await page.evaluate(() => { const C = ChartView.chart, ts = C.chart.timeScale(), b = C.state.bars, o = ts.timeToIndex(Math.floor(b[0].time / 1000), false); ts.setVisibleLogicalRange({ from: o + b.length - 60, to: o + b.length + 60 }); });
+    await page.waitForTimeout(300); // the library applies a view on its next frame
+    const axis = await page.evaluate(() => { const C = ChartView.chart, ts = C.chart.timeScale(), b = C.state.bars; const right = ts.coordinateToTime(ts.width() - 4); return { right: right == null ? null : right * 1000, last: b[b.length - 1].time, slot: C.tfMs() }; });
+    expect(axis.right).not.toBeNull();
+    expect(axis.right).toBeGreaterThan(axis.last + 40 * axis.slot); // the axis holds times far past the last candle
+    // the crosshair past the last candle names the open of the candle that will stand there (the library's own label)
+    await page.evaluate(() => { window.__xt = null; ChartView.chart.chart.subscribeCrosshairMove((q) => { window.__xt = q && q.time != null ? q.time * 1000 : null; }); });
+    const g = await page.evaluate(() => { const C = ChartView.chart, b = C.state.bars, host = C.chart.chartElement().getBoundingClientRect(); return { x: host.left + C.xOf(b[b.length - 1].time + 3 * C.tfMs()), y: host.top + 150, open: b[b.length - 1].time + 3 * C.tfMs() }; });
+    await page.mouse.move(g.x, g.y);
+    await expect.poll(() => page.evaluate(() => window.__xt)).toBe(g.open);
+  });
+
   test("opens on the chart with the coin list, the timeframes and the remembered choice", async ({ page }) => {
     await openChart(page);
     await expect(page.locator("#railChart")).toHaveAttribute("aria-current", "page");
@@ -408,7 +426,7 @@ test.describe("the drawing tools", () => {
     await page.waitForFunction(() => ChartView.tools.list.length === 1);
     const d = await page.evaluate(() => ChartView.tools.list[0]);
     expect(d.tool).toBe("rect");
-    expect(d.style).toMatchObject({ fill: "rgba(247, 82, 95, 0.2)", extendRight: true, bold: true });
+    expect(d.style).toMatchObject({ fill: "rgba(247, 82, 95, 0.2)", extendRight: false, bold: true }); // D179, the trader: boxes are not extended by default
     await expect(page.locator('#dtBar [data-tool="cursor"]')).toHaveAttribute("aria-pressed", "true"); // back to the cursor after a drawing
     await expect.poll(async () => (await (await fetch(app.url + "/api/drawings?coin=ALGO")).json()).drawings.length).toBe(1);
     await page.reload();
@@ -571,7 +589,7 @@ test.describe("the drawing tools", () => {
     const D = await page.evaluate(() => DrawTools.DEFAULTS);
     expect(D.horzray).toMatchObject({ color: "rgba(247, 82, 95, 1)", width: 1, dash: 0, showPrice: true, fontSize: 10 });
     expect(D.path).toMatchObject({ color: "rgba(0, 0, 0, 1)", width: 2, dash: 0 });
-    expect(D.rect).toMatchObject({ border: "rgba(0, 0, 0, 0)", width: 1, dash: 2, fill: "rgba(247, 82, 95, 0.2)", extendRight: true, fontSize: 10, bold: true });
+    expect(D.rect).toMatchObject({ border: "rgba(0, 0, 0, 0)", width: 1, dash: 2, fill: "rgba(247, 82, 95, 0.2)", extendRight: false, fontSize: 10, bold: true }); // D179: not extended unless a template says so
     expect(D.fib.levels.map((l) => l.coeff)).toEqual([0, 0.5, 1, -0.236, -0.618]);
     expect(D.fib).toMatchObject({ width: 2, extendRight: true, showCoeffs: true, showPrices: false, fontSize: 10, trend: { color: "#808080", width: 2, dash: 2 } });
     expect(D.long).toMatchObject({ profit: "rgba(34, 171, 148, 0.22)", stop: "rgba(247, 82, 95, 0.22)", textColor: "#ffffff" });
@@ -913,7 +931,10 @@ test.describe("the drawing tools", () => {
     });
     expect(set).toBeTruthy();
     const opened = await page.waitForFunction(() => { const r = ChartView.tools.tradeOf(ChartView.tools.list[0]); return r.entered != null ? r.entered : null; }, null, { timeout: 10000 }).then((h) => h.jsonValue());
-    expect(opened).toBe(set.at); // drawn from the entry's own hour
+    // drawn from the entry's own hour, at the minute the wick touched it (D179: exact to the minute on every timeframe)
+    expect(opened).toBeGreaterThanOrEqual(set.at);
+    expect(opened).toBeLessThan(set.at + 3600000);
+    expect(opened % 60000).toBe(0);
   });
 
   test("levels from 15m up: on 5m the 15m, 1H and 4H S/R channels and liquidity in their colours, named; on 15m the chart's own; S/R on by default", async ({ page }) => {
@@ -1086,6 +1107,7 @@ test.describe("replay you can steer (the trader, 2026-10-04)", () => {
     await page.locator("#rpStep").click(); await page.locator("#rpStep").click(); // two candles into the trade: 30 minutes after AT
     const moment = AT + 30 * 60000;
     expect(await lastBar(page)).toBe(moment - 900000);
+    await page.selectOption("#rpSpeed", "1"); // D179: at the default 10 a second it reaches the present and follows it by itself
     await page.locator("#rpPlay").click();
     await page.locator('#cvTfs [data-tf="5m"]').click();
     await ready(page, "ALGO|5m");
@@ -1177,6 +1199,9 @@ test.describe("replay you can steer (the trader, 2026-10-04)", () => {
     await openSetup(page, app);
     await ready(page, "ALGO|15m");
     await page.selectOption("#rpSpeed", "10");
+    // D179: far from the present, so the replay never reaches it (and follows the live price by itself) inside the test
+    await page.evaluate(() => ChartView.chart.replay.startAt(ChartView.chart.replay.range().from + 5 * 900000));
+    await page.waitForFunction(() => !ChartView.chart.replay.state().atEnd);
     const box = await page.locator("#rpPlay").boundingBox(), x = box.x + box.width / 2, y = box.y + box.height / 2;
     const click = async () => { await page.mouse.move(x, y); await page.mouse.down(); await page.waitForTimeout(150); await page.mouse.up(); };
     for (let k = 0; k < 3; k++) {

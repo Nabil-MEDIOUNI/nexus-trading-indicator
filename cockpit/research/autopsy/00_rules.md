@@ -212,3 +212,172 @@ take. The picks are judged as the trader trades them, written now:
   least 3 points over V0's in that year, and its pass rate not under V0's. If it fails, there is no pick lane, and the trader is
   told so with the numbers.
 - Counted comparisons: 4 variants, one choice. The result is said with every variant's numbers, the losing ones included.
+
+## The scout and the bodyguard (D179, written on 2026-10-24 at 11:10 Berlin, before any run of this section)
+
+### The two parts
+
+1. The scout owns detection, the setting up and entered rows, the forward test, the backtest, the families and the reviews.
+   Its scoreboard is per setup: trades, win rate, R, hold time. It ignores the account completely.
+2. The bodyguard (the trader's book, `server/trader_book.py`) owns which trade to take now, when to wait, when to stop for the
+   day and how careful to be near the floor. Its scoreboard is per account: pass rate, days to pass, worst drawdown, the
+   closest distance to the floor, days stopped.
+3. Information flows one way. The bodyguard only reads files the scout produces (`04_setups/*.json`, the findings store) and
+   never writes to them. A server test proves that running the bodyguard leaves every scout file byte for byte unchanged.
+   No account rule filters, removes or reweights what the scout records. Every detection is forward tested.
+
+### The account guard
+
+1. The account in percent of its starting balance, the same on any size: pass at +10, the floor at -6 (static, it never
+   moves), the hard day limit 3 percent of the day's starting balance, the trader's own day stop 1 percent of the day's
+   starting balance (nothing new is suggested after it; the day's loss is the closed balance under the balance the day
+   started with), 1 percent risk a trade (of the starting balance, as every percent here: a win of 1.5R adds 1.5 points),
+   no time limit, no consistency rule. When the account passes or touches the floor, a new one starts at that minute.
+2. The day starts and resets at midnight Berlin time (the system counted the day from 00:30 UTC until now: fixed with this
+   section).
+3. Safety first: never touching the floor matters more than passing fast. Days to pass is a bonus, never a reason for risk.
+4. One trade at a time (D178). The trade holds the slot from its order minute to its exit minute.
+5. The brake, three versions fixed now. Room = balance minus the floor, in percent of the start.
+   - none: no brake.
+   - gentle: room under 3: only candidates in the top value band (value at or over the 67th percentile of the setups'
+     values, weighted by trades, measured on the training years).
+   - strict: room under 3: only the top tenth of values (the 90th percentile) and at most one new trade a Berlin day;
+     room under 4.5: the top value band.
+   The levels 3 and 4.5 are part of the study and do not change after it runs.
+
+### The best trade
+
+1. The moment. The four years of the base (21 Oct 2022 to 21 Oct 2026, years 1 to 4 of 365.25 days) are replayed one trade
+   at a time with the account guard. The trades are the system's trades as traded (`04_setups/found-system.json`, mapped to
+   their setup by the key in the id). Hands are free when no trade is open, the day is not stopped and the evaluation is not
+   over. At each 5 minute candle where a trade enters while hands are free, the candidates are:
+   - every system trade entering on that candle;
+   - every family setting up on that candle: a take of the family's level (its pair, its side, the take rows of
+     `session-edge2/v5`, every take including the ones that never turned) whose own turn has not closed yet. A family's setting
+     up ends at its trade's order minute if the system traded that take, else at the latest of its variants' turns (`k.rev.T`
+     or `k.cont.T` on the 5m or 15m its variants wait on), else at the window's end.
+2. The value of a candidate: chance it enters times the expected R at its target, divided by the hours it usually holds the
+   slot. The win rate is pulled toward the average: (wins + 30 times the average) over (trades + 30), the average being every
+   system trade's win rate in the training years. Expected R = pulled win rate times the mean R of its winners, minus the pulled
+   loss rate times the mean R lost (1 when it has none). Hours = the median hours from order to exit, at least 0.25. A trade
+   entering now has chance 1 and its setup's numbers. A family setting up has the family's chance (its takes that became a
+   system trade over all its takes) and the family's pooled numbers. Every number is measured only on the years before the
+   year being tested (year 2 from year 1, year 3 from years 1 and 2, year 4 from years 1 to 3). A setup or family with no
+   training trades gets the averages.
+3. The ways of choosing, fixed now, five variants, every one reported:
+   - A, first come: the trade entering first, ties by the order Live uses today (the family's four year lower bound, then
+     the setup's trades). This is what runs.
+   - B, the best value among the trades entering on that candle.
+   - C30 and C60, the waiting rule: take B's trade unless a family setting up (another take, any coin) has a value at least
+     1.25 times it. Then wait for that family: if its trade enters within 30 (or 60) minutes, take it at its order minute; if it
+     does not (it expired, or the wait ran out), the slot is free again from that minute and the trade that entered is gone.
+   - D, random: at each moment one candidate at random (entering or setting up, equal chances), waiting as C60 for a setting up
+     one. 200 seeds.
+4. The judge. An evaluation starts every 7 days in each test year (years 2, 3 and 4, each judged alone), runs until it passes
+   or touches the floor (it may run into the next year; an unfinished one is reported and left out of the rates). A variant
+   wins only if all of these hold, safety checked first:
+   - safety: its slowest pass, its worst drawdown (the deepest fall from a peak of the balance, closed trades) and its closest
+     distance to the floor (the balance minus an open trade's risk, the lowest it reached, over the floor) are no worse than A's,
+     pooled over the test years; its chance of touching the floor in the bad luck test is no higher than A's;
+   - in every test year its pass rate is not lower than A's;
+   - its median days to pass, pooled, is at least 10 percent lower than A's, or its win rate at least 2 points higher;
+   - its median days to pass, pooled, is lower than in at least 190 of the 200 random seeds.
+   The variants are judged with no brake. The brakes are then judged on the chosen variant (A when none wins) against no brake
+   with the same safety checks, a brake winning when it is safer on at least one safety number and worse on none, and its pass
+   rate in no test year lower.
+5. The bad luck test: the R results of a variant's trades in the test years, reshuffled 10,000 times, each order played from
+   the start at 1 percent a trade until +10 or -6. It reports the chance of touching the floor and the days to pass (the trades
+   counted at the variant's own trades a day) at the fastest 10 percent, the median and the slowest 10 percent.
+6. The data: every take is in the take rows (checked on 2026-10-24: BTC 93,978 takes, 3,392 of them with no turn). The four
+   base C setups have no level take: they are only ever candidates entering now. A family with no take in its training years
+   gets the average chance, and the count of such families is written in the result.
+7. Counted comparisons: 4 variants against A, then 2 brakes, then 2 protections. Anything else read in the results is a
+   hypothesis, never a rule.
+
+### Improving setups safely (the review step)
+
+1. A setup is reviewed only when its forward record drifts clearly below its backtest over at least 30 forward trades: the
+   forward win rate of its last 30 more than 10 points under its backtest, and a one sided binomial chance under 5 percent of
+   doing that badly at the backtest's rate. One bad week is not a reason.
+2. A review reads winners and losers together, never losers alone. A change that saves losers but loses more winners is
+   rejected.
+3. The current version of every setup is locked. A new version must beat it on the full backtest and on the forward trades
+   with the same judge as above. If it does not, the old one stays.
+4. The last 3 months are held back as a final exam that no change is ever tuned on.
+5. A setup that keeps losing after enough trades is retired, never twisted into a winner. The aim is the overall edge.
+
+### Extra protections to test (each with the judge above, dropped when it does not beat what we have)
+
+1. Ease off near the goal: 0.5 percent a trade from +8.
+2. Risk less after a losing day: 0.5 percent a trade on the day after a day stopped by the 1 percent rule.
+3. Same side cap: setups firing on the same move or direction across coins count as one risk, never two at once. With one
+   trade at a time it cannot bind: reported as such and kept in the book for more than one trade at a time.
+4. The bad luck test (section 5 above), reported for every variant.
+5. Early warning on fading setups: the scout flags a setup whose last 30 forward trades sit clearly below its backtest (the
+   test of "Improving setups safely" 1). The flag only informs the review. It never stops a detection.
+
+### The result (2026-10-24, read after the run, nothing above changed)
+
+**No way of choosing wins. Live keeps first come and Next stays as it is.** The run: `06_picks/best_trade.py`, its numbers in
+`06_picks/best_trade.json`, 9 minutes. Every one of the 14,393 system trades that came from a level take was found among the
+905,938 setting up moments; no family lacked takes in its training years.
+
+A flaw found and fixed before this run was read as a result: the book refused any trade whose stop could touch the floor, so an
+account within one risk of -6 froze for good (it never failed and never restarted, and the study counted it as unfinished,
+outside the pass rates). The written rule is that an account runs until it passes or touches the floor, so the book now lets a
+trade at worst touch the floor, never cross it (`trader_book._Book.fits`, `test_trader_book`). The first run's log is kept as
+`%LOCALAPPDATA%/nexus-cockpit/research/picks/best_trade-run1-frozen-floor.log`; its judge said the same.
+
+Weekly starts, each year judged alone (pass rate of the evaluations that finished, median and slowest days to pass, the
+deepest fall from a peak, the closest the balance minus the open risk came to the floor, the win rate of the trades one account
+took through the year, restarted at each pass or floor):
+
+| Way | Years | Passed (finished of starts) | Median days | Slowest | Worst drawdown | Closest to the floor | Won (trades) |
+|---|---|---|---|---|---|---|---|
+| A first come | year 2 | 98.1 (52 of 53) | 15.3 | 53.0 | 8.0 | 0.00 | 58.9 (475) |
+| | year 3 | 100.0 (51 of 53) | 15.6 | 46.6 | 6.0 | 0.50 | 54.4 (553) |
+| | year 4 | 98.0 (50 of 53) | 12.1 | 42.9 | 9.0 | 0.00 | 58.0 (505) |
+| | pooled | 98.7 | 13.7 | 53.0 | 9.0 | 0.00 | 57.0 |
+| B best entering | year 2 | 98.1 | 14.5 | 46.8 | 6.5 | 0.00 | 59.0 (480) |
+| | year 3 | 100.0 | 15.6 | 46.6 | 6.0 | 0.50 | 55.4 (576) |
+| | year 4 | 98.0 | 12.1 | 42.9 | 9.0 | 0.00 | 56.2 (274) |
+| | pooled | 98.7 | 13.4 | 46.8 | 9.0 | 0.00 | 56.8 |
+| C30 waiting | pooled | 98.7 | 13.7 | 46.8 | 9.0 | 0.00 | 56.9 |
+| C60 waiting | pooled | 98.7 | 13.7 | 46.8 | 9.0 | 0.00 | 56.9 |
+
+C30 and C60 are the same in every year (98.1, 100.0, 98.0; a wait almost always ends inside 30 minutes, by the setup's turn).
+The bad luck test (10,000 reshuffles, chance of touching the floor, days to pass at the fastest 10 percent, the median, the
+slowest 10 percent): A 3.0 percent, 7.1 / 14.3 / 28.6 days; B 3.0, 8.2 / 16.5 / 33.0; C30 and C60 3.1, 8.3 / 16.6 / 33.2. The
+random baseline (D, 200 seeds) took a median of 198 to 295 days to pass (it mostly waits for setups that never enter: a setting
+up family enters 1.6 times in 100); every variant beats all 200 seeds.
+
+The judge: B is 2 percent faster than A, not 10, and wins 0.2 points less (safety held, its slowest pass is faster); C30 and C60
+are no faster, win 0.1 points less, and touch the floor slightly more often in the bad luck test. **None wins.** Read beside it
+(a hypothesis, never a rule): the trades a one at a time account takes win 57.0 percent, under the system's 60.6 percent: the
+first trade to enter while the hands are free is not an average trade.
+
+The brakes on A: gentle (98.7 pooled, its year 3 pass rate 98.1 under A's 100.0, drawdown 8.5 in year 3): worse, it loses.
+Strict (bad luck floor 2.1 percent against 3.0, but its slowest pass 66.5 days against 53.0, and year 2's 98.1 with one more
+start finished): safer on one number, worse on another: it loses. **No brake.**
+
+The protections on A: ease off from +8 (median 15.4 days, bad luck floor 3.5): dropped. Risk less after a losing day: the
+safest of all (every evaluation passed in every year, worst drawdown 6.5 against 9.0, never closer than 0.75 to the floor,
+bad luck floor 2.6) but slower (median 21.0 days against 13.7, the slowest 85.5 against 53.0): by the written judge it does not
+beat what runs, **dropped**; it is the one to look at if the trader wants safety at the cost of time (the trader's choice, a new
+decision). Same side cap: it cannot bind with one trade at a time (D178), so it could not be tested: by the trader's own rule (a
+protection is used only when it beats what runs) it is **not built**, though the line written above said it would be kept for
+more than one trade at a time. Early warning on fading setups: built as a flag for the review (`edge_stats`), it stops nothing.
+
+**Correction (2026-10-24 afternoon).** A check of the stop size (below) found the same freeze one step further: an account at
+-5.5 could not take a 1 percent trade without crossing the floor, so it took none for the rest of the run. The book now risks
+what is left above the floor when that is less than a trade's risk (`trader_book._Book.fits`, test_trader_book), and the
+study ran again: every start but the last one finishes now (158 of 159, 149 before). First come passes **96.8 percent**
+(98.7 before), a median of 13.7 days; B, C30 and C60 pass the same 96.8 and are no faster (13.7) and win at most 0.2 points
+more: the verdict stands, none wins, no brake, no protection. The first two runs' logs are kept beside the third.
+
+**A check, not a rule: the trader's book with a stop size limit** (asked by the trader after seeing trades run for days;
+scratchpad `stop_check.py`, first come under the account rules, weekly starts, no random seeds or bad luck test yet). Every
+trade: passed 96.2, 98.1, 96.2 in years 2 to 4, a median of 15.3, 15.9, 12.3 days, the worst drawdown 9.5, 89 percent closed
+within a day. Only stops under 2 percent: 100, 96.2, 98.1, a median of 11.5, 9.1, 11.3 days, drawdown 7.0, 95 percent within
+a day. Under 1.5: 98.1, 100, 98.1, 12.0, 10.9, 9.7 days, drawdown 10.5. Under 1: 100, 96.2, 98.0, 9.3, 11.2, 9.5 days,
+drawdown 10.0, 99 percent within a day. A hypothesis for a written test, never a rule until it passes the judge.

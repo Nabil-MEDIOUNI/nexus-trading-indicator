@@ -26,6 +26,7 @@ import subprocess
 import sys
 import time
 from concurrent.futures import ThreadPoolExecutor
+import pathlib
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 COCKPIT = os.path.dirname(HERE)
@@ -73,20 +74,22 @@ def main():
     ap.add_argument("--end", default=None)
     a = ap.parse_args()
     if not a.end:  # the second search's end, so both read the same four years
-        a.end = json.load(open(os.path.join(SECOND, "status.json"), encoding="utf-8"))[
-            "end"
-        ]
+        a.end = json.loads(
+            pathlib.Path(os.path.join(SECOND, "status.json")).read_text(
+                encoding="utf-8"
+            )
+        )["end"]
     os.makedirs(OUT, exist_ok=True)
     path = os.path.join(OUT, "status.json")
     try:
-        st = json.load(open(path, encoding="utf-8"))
+        st = json.loads(pathlib.Path(path).read_text(encoding="utf-8"))
     except (OSError, ValueError):
         st = {"startedAt": int(time.time() * 1000), "end": a.end, "steps": []}
     done = {s["step"] for s in st["steps"] if s.get("ok")}
 
     def save():
         tmp = path + ".tmp"
-        json.dump(st, open(tmp, "w", encoding="utf-8"), indent=1)
+        pathlib.Path(tmp).write_text(json.dumps(st, indent=1), encoding="utf-8")
         os.replace(tmp, path)
 
     def step(name, fn):
@@ -168,7 +171,7 @@ def main():
                 + (["--shuffle"] if shuffle else []),
                 env=data_env,
             )
-            d = json.load(open(out, encoding="utf-8"))
+            d = json.loads(pathlib.Path(out).read_text(encoding="utf-8"))
             return {
                 "rulesBeforeFold": d.get("rulesBeforeFold"),
                 "rulesAfterFold": d.get("rulesAfterFold"),
@@ -191,7 +194,7 @@ def main():
             ],
             env={**data_env, "FOUND_OUT": built},
         )
-        d = json.load(open(built, encoding="utf-8"))
+        d = json.loads(pathlib.Path(built).read_text(encoding="utf-8"))
         kept = [
             s
             for s in d["setups"]
@@ -202,8 +205,8 @@ def main():
     pool_file = os.path.join(OUT, "pool.json")
 
     def pool():
-        d = json.load(open(built, encoding="utf-8"))
-        rl = json.load(open(rules, encoding="utf-8"))["list"]
+        d = json.loads(pathlib.Path(built).read_text(encoding="utf-8"))
+        rl = json.loads(pathlib.Path(rules).read_text(encoding="utf-8"))["list"]
         out = []
         for i, s in enumerate(d["setups"]):
             if not (s.get("baseline") and s["win"] - s["baseline"]["win"] >= A4_GAP):
@@ -233,7 +236,9 @@ def main():
                     "search": "fourth",
                 }
             )
-        json.dump({"setups": out}, open(pool_file, "w", encoding="utf-8"))
+        pathlib.Path(pool_file).write_text(
+            json.dumps({"setups": out}), encoding="utf-8"
+        )
         return {"pool": len(out)}
 
     both = os.path.join(OUT, "pool-both.json")
@@ -254,12 +259,12 @@ def main():
             if second_over() and not os.path.exists(second):
                 raise RuntimeError("the second search ended without its pool")
             time.sleep(60)
-        m = json.load(open(second, encoding="utf-8"))["setups"]
-        m += json.load(open(os.path.join(THIRD, "pool.json"), encoding="utf-8"))[
-            "setups"
-        ]
-        n = json.load(open(pool_file, encoding="utf-8"))["setups"]
-        json.dump({"setups": m + n}, open(both, "w", encoding="utf-8"))
+        m = json.loads(pathlib.Path(second).read_text(encoding="utf-8"))["setups"]
+        m += json.loads(
+            pathlib.Path(os.path.join(THIRD, "pool.json")).read_text(encoding="utf-8")
+        )["setups"]
+        n = json.loads(pathlib.Path(pool_file).read_text(encoding="utf-8"))["setups"]
+        pathlib.Path(both).write_text(json.dumps({"setups": m + n}), encoding="utf-8")
         run(
             [
                 sys.executable,

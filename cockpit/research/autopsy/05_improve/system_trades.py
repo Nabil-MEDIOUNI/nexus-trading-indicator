@@ -5,6 +5,7 @@ server gives now. Judged by the criteria (system_gate.judge) and written for the
     python cockpit/research/autopsy/05_improve/system_trades.py [http://127.0.0.1:8000] [--out found-system.json]
 """
 
+import pathlib
 import json
 import os
 import sys
@@ -34,9 +35,10 @@ def main():
         )["families"]
     }
     setups = {
-        s["key"].lower(): s for s in json.load(open(SETUPS, encoding="utf-8"))["setups"]
+        s["key"].lower(): s
+        for s in json.loads(pathlib.Path(SETUPS).read_text(encoding="utf-8"))["setups"]
     }
-    found = json.load(open(FOUND, encoding="utf-8"))
+    found = json.loads(pathlib.Path(FOUND).read_text(encoding="utf-8"))
     fam = lambda s: str(s or "").split(", ")[0]  # noqa: E731
     rows, by_id = [], {}
     for f in found:
@@ -60,7 +62,9 @@ def main():
     picked = G.system_of(rows, set(setups), setups, rank)
     end = max(x["orderAt"] for x in rows)
     verdict = G.judge(picked, end)
-    json.dump([by_id[x["id"]] for x in picked], open(out, "w", encoding="utf-8"))
+    pathlib.Path(out).write_text(
+        json.dumps([by_id[x["id"]] for x in picked]), encoding="utf-8"
+    )
     print(json.dumps({"trades": len(picked), "of": len(rows), **verdict}))
 
 

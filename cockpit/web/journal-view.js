@@ -283,7 +283,6 @@ function renderList() {
   syncWatch(open);
   const counts = { open: open.length, history: history.length };
   document.querySelectorAll("[data-count]").forEach((el) => setText(el, counts[el.dataset.count] ? String(counts[el.dataset.count]) : ""));
-  if (window.JournalHome) JournalHome.paintDay(all, now);
 }
 let moreWired = false;
 function renderMore(total, shown) {

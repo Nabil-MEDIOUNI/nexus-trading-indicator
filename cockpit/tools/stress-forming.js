@@ -69,6 +69,17 @@ for (const [id, L] of life) {
   const win = f.endsAt && end >= f.endsAt;
   ended.push({ id, coin: f.coin, family: fam(f.setup), state: st, from: clock(L.first), to: clock(end), minutes: (end - L.first) / MIN, why: trade ? `became a trade (${clock(trade.f.orderAt)})` : win ? "said: the window ended before the turn closed" : "no trade followed" });
 }
+// D182, the trader: "where a trade is opened and closed fast, we need to make sure that forming appeared with a margin of time so
+// I can review and take the trade": each trade's lead, from the first run that showed its setting up row (same coin, take and
+// family) to its entry; a trade on a take with none is a fault, a structure break setup has no setting up stage by design
+const leads = [];
+for (const [id, L] of life) {
+  const f = L.f; if (!(f.entry > 0) || /autopsy-(forming|near)/.test(id) || L.first < from + step) continue;
+  if (!f.touchAt) { leads.push({ id, coin: f.coin, at: clock(f.orderAt), lead: null, why: "a structure break: no setting up stage" }); continue; }
+  const pre = [...life.entries()].filter(([k, x]) => /autopsy-forming/.test(k) && x.f.coin === f.coin && x.f.touchAt === f.touchAt && fam(x.f.setup) === fam(f.setup)).map(([, x]) => x.first);
+  const first = pre.length ? Math.min(...pre) : null;
+  leads.push({ id, coin: f.coin, family: fam(f.setup), at: clock(f.orderAt), lead: first != null && first < L.first ? Math.round((f.orderAt - first) / MIN) : null });
+}
 const counts = (xs, k) => xs.reduce((o, x) => ((o[x[k]] = (o[x[k]] || 0) + 1), o), {});
 const out = {
   span: `${clock(from)} to ${clock(to)} Berlin, every ${step / MIN} minutes, ${coins.length} coins, ${runs} runs in ${Math.round((Date.now() - t0) / 1000)} s`,
@@ -77,7 +88,11 @@ const out = {
   gone: problems.gone.length, moved: problems.moved.length, squashed: problems.squashed.length,
   ended: counts(ended.map((e) => ({ k: `${e.state}: ${e.why.startsWith("became") ? "became a trade" : e.why.startsWith("said") ? "no trade, the reason said" : "no trade, left without a word"}` })), "k"),
 };
+const lead = leads.filter((x) => x.why == null), ok = lead.filter((x) => x.lead != null).map((x) => x.lead).sort((a, b) => a - b);
+out.leads = { trades: leads.length, structureBreaks: leads.length - lead.length, withSettingUp: ok.length, without: lead.length - ok.length, minMinutes: ok[0], medianMinutes: ok[Math.floor(ok.length / 2)] };
 console.log(JSON.stringify(out, null, 1));
+for (const x of lead.filter((x) => x.lead == null).slice(0, 20)) console.log("no setting up", JSON.stringify(x));
+for (const x of lead.filter((x) => x.lead != null && x.lead < 10).slice(0, 20)) console.log("short lead", JSON.stringify(x));
 for (const g of problems.gone.slice(0, 15)) console.log("gone ", JSON.stringify(g));
 for (const m of problems.moved.slice(0, 15)) console.log("moved", JSON.stringify(m));
 for (const q of problems.squashed.slice(0, 15)) console.log("squashed", JSON.stringify(q));

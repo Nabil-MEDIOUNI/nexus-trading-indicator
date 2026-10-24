@@ -28,6 +28,7 @@ import argparse
 import atexit
 import base64
 import datetime
+import gzip
 import json
 import logging
 import math
@@ -60,10 +61,17 @@ import notify
 import lab_reviewer
 import backtest_refresh
 import market_map
+import trade_watch
 import http_utils
 from http_utils import HttpError
 
 log = logging.getLogger("nexus")
+SECURITY_HEADERS = {
+    "X-Frame-Options": "DENY",
+    "Content-Security-Policy": "frame-ancestors 'none'",
+    "X-Content-Type-Options": "nosniff",
+    "Referrer-Policy": "no-referrer",
+}
 STARTED = time.time()
 KRAKEN = http_utils.KrakenProxy()
 JOURNAL_LOCK = threading.RLock()  # one journal write at a time
@@ -172,11 +180,15 @@ def save_drawings(coin, drawings):
     if len(json.dumps(drawings)) > 2_000_000:
         raise HttpError(400, "bad_request", "The drawings are too large.")
     os.makedirs(DRAWINGS_DIR, exist_ok=True)
-    tmp = path + ".tmp"
-    with open(tmp, "w", encoding="utf-8") as f:
-        json.dump(drawings, f)
-    lab_store.replace_file(tmp, path)
+    with _drawings_lock:  # D180: two saves of one coin at once (the debounce and the page's leave) never mix in one temp file
+        tmp = path + ".tmp"
+        with open(tmp, "w", encoding="utf-8") as f:
+            json.dump(drawings, f)
+        lab_store.replace_file(tmp, path)
     return len(drawings)
+
+
+_drawings_lock = threading.Lock()
 
 
 # ---- the research folder for the Research and Playbook pages (D143, 10.10): the markdown and small csv files under
@@ -201,7 +213,9 @@ def _research_path(rel):
             400, "bad_request", "A markdown or csv file under research or docs."
         )
     full = os.path.normpath(os.path.join(root, parts[1]))
-    if not full.startswith(os.path.normpath(root)) or not os.path.isfile(full):
+    if not full.startswith(os.path.normpath(root) + os.sep) or not os.path.isfile(
+        full
+    ):  # D180: inside the folder, never a sibling with the same start
         raise HttpError(404, "not_found", "No such file.")
     return full
 
@@ -298,6 +312,7 @@ SETTINGS_DEFAULTS = {
     "coins": [],  # empty: every coin
     "setups": [],  # empty: every validated setup
     "retired": [],  # D157: the setup families the trader retired: no new trade, no alert, their record kept
+    "paused": False,  # D179: the trader paused the system: the detector looks for nothing new until resumed
 }
 _settings_lock = threading.Lock()
 
@@ -306,8 +321,12 @@ NOTES_FILE = os.path.join(JOURNAL_DIR, "notes.json")
 _notes_lock = threading.Lock()
 
 
-def load_notes():
-    got = read_json_file(NOTES_FILE, {})
+def load_notes(strict=False):
+    got = (
+        lab_store.read_strict(NOTES_FILE, {})
+        if strict
+        else read_json_file(NOTES_FILE, {})
+    )
     return got if isinstance(got, dict) else {}
 
 
@@ -328,7 +347,7 @@ def set_note(body):
             400, "bad_request", "A note is text of at most 2000 characters."
         )
     with _notes_lock:
-        notes = load_notes()
+        notes = load_notes(strict=True)
         if text.strip():
             notes[day] = text
         else:
@@ -341,8 +360,12 @@ def set_note(body):
     return {"day": day, "text": text}
 
 
-def load_settings():
-    got = read_json_file(SETTINGS_FILE, {})
+def load_settings(strict=False):
+    got = (
+        lab_store.read_strict(SETTINGS_FILE, {})
+        if strict
+        else read_json_file(SETTINGS_FILE, {})
+    )
     out = json.loads(json.dumps(SETTINGS_DEFAULTS))
     if isinstance(got, dict):
         for k, v in got.items():
@@ -360,9 +383,13 @@ def set_settings(body):
     if not isinstance(body, dict):
         raise HttpError(400, "bad_request", "Settings are an object.")
     with _settings_lock:
-        cur = load_settings()
+        cur = load_settings(
+            strict=True
+        )  # D180: never the defaults saved over settings that could not be read
         if "sounds" in body:
             cur["sounds"] = bool(body["sounds"])
+        if "paused" in body:
+            cur["paused"] = bool(body["paused"])
         if "riskPct" in body:
             r = body["riskPct"]
             if not _is_number(r) or not 0.1 <= float(r) <= 5:
@@ -393,11 +420,13 @@ def set_settings(body):
                     cur["account"][k] = float(a[k])
             if (
                 "startAt" in a
-            ):  # D177: the evaluation's first day, YYYY-MM-DD (its prop day from 00:30 UTC) or a minute
+            ):  # D177: the evaluation's first day, YYYY-MM-DD (D179: from midnight Berlin time) or a minute
                 v = a["startAt"]
                 if isinstance(v, str) and re.fullmatch(r"\d{4}-\d{2}-\d{2}", v):
                     v = int(
-                        dt.datetime.fromisoformat(v + "T00:30:00+00:00").timestamp()
+                        dt.datetime.fromisoformat(v)
+                        .replace(tzinfo=trader_book.BERLIN)
+                        .timestamp()
                         * 1000
                     )
                 if not _is_number(v) or not 1.5e12 <= float(v) <= 4e12:
@@ -460,6 +489,21 @@ def minutes_of(coin, frm, to):
     return out
 
 
+# D179, the trader: "keep ... closes today (improved)": one of Live's columns, read only (server/trade_watch.py)
+HOLDS = trade_watch.Holds(
+    os.path.join(COCKPIT_DIR, "research", "autopsy", "04_setups", "found-system.json")
+)
+
+
+def watch_items(items):
+    """Every open live row with Closes today (the backtest's holds, server/trade_watch.py)."""
+    try:
+        odds = trade_watch.close_today(items, HOLDS)
+    except Exception:  # noqa: BLE001 - a column is a read, never a reason the list fails
+        odds = {}
+    return [dict(f, closes=odds[f["id"]]) if f.get("id") in odds else f for f in items]
+
+
 def settle_live():
     """Ends every open forward trade the stored minutes have ended (lab_store.settle_live). One at a time."""
     if not _settle_lock.acquire(blocking=False):
@@ -477,6 +521,137 @@ def settle_live():
         _settle_lock.release()
 
 
+# D180, the trader: "closing a trade should be accurate on time, alerted and updated in the application and charts and
+# everywhere, and a touch of wick is well enough": the stored minutes come once a minute and the page asks every 30 seconds, so a
+# close showed 1 to 3 minutes late. While the trader's book holds an open trade, its coin's newest minutes, the one still forming
+# included (a wick that touched is a touch), are read from Kraken every 10 seconds and the trade ends at once; the stored minutes
+# stay the record and the check (lab_store.place_exits puts every exit on its minute).
+FAST_SETTLE_S = 10
+
+
+def tail_minutes(coins, now=None):
+    """minutes(coin, frm, to) for lab_store.settle_live: the stored minutes, and for `coins` the last 10 minutes from Kraken with
+    the one still forming."""
+
+    def minutes(coin, frm, to):
+        rows = minutes_of(coin, frm, to)
+        if coin not in coins:
+            return rows
+        try:
+            tail = (
+                candles()
+                .get(coin, "1m", max(int(frm), int(to) - 10 * 60000), int(to), now=now)
+                .get("candles")
+                or []
+            )
+        except Exception:  # noqa: BLE001 - Kraken out of reach: the stored minutes decide, as before
+            return rows
+        by = {int(r[0]): r for r in rows}
+        by.update({int(r[0]): r for r in tail})
+        return [by[t] for t in sorted(by)]
+
+    return minutes
+
+
+def mine_open(items):
+    """The trader's book's open trades (in it, entered, not ended)."""
+    return [
+        f
+        for f in items
+        if (f.get("book") or {}).get("book") is True
+        and f.get("entry")
+        and not (f.get("result") or {}).get("exit")
+        and (f.get("live") or {}).get("state") in ("active", "entry")
+    ]
+
+
+def settle_mine():
+    """One fast settle of the trader's open trades; returns the ids ended (the alerts follow at once)."""
+    items, _ = book_now()
+    coins = {f["coin"] for f in mine_open(items)}
+    if not coins or not _settle_lock.acquire(blocking=False):
+        return []
+    try:
+        got = lab_store.settle_live(LAB_DIR, tail_minutes(coins))
+    finally:
+        _settle_lock.release()
+    if got:
+        if NOTIFIER is not None:
+            NOTIFIER.after_book(*book_now())
+        if REVIEWER is not None:
+            REVIEWER.poke()
+    return got
+
+
+def check_alerts(minutes=None, now=None, toast=None):
+    """D182, the trader: "the application should be able to function fully without the browser": the price alerts are checked
+    by the server too, every 10 seconds on each coin's newest minutes (the one forming included): the first minute after the
+    alert was set whose range reaches its price fires it (a wick touch, as a trade's close). With no page open, a Windows
+    notification says it; the page reads it fired and never fires it again. Returns the alerts fired."""
+    now = int(time.time() * 1000) if now is None else now
+    armed = [
+        a
+        for a in load_alerts()
+        if not a.get("firedAt") and _is_number(a.get("price")) and a.get("coin")
+    ]
+    if not armed:
+        return []
+    minutes = minutes or tail_minutes({a["coin"] for a in armed}, now=now)
+    hits = {}
+    for a in armed:
+        start = int(a.get("createdAt") or now)
+        start = (
+            start - (start % 60000) + 60000
+        )  # the minutes after the one it was set in
+        for r in minutes(a["coin"], start, now + 60000):
+            if int(r[0]) >= start and float(r[3]) <= float(a["price"]) <= float(r[2]):
+                hits[a["id"]] = int(r[0])
+                break
+    if not hits:
+        return []
+    fired = []
+    with _alerts_lock:
+        items = load_alerts(strict=True)
+        for a in items:
+            if a.get("id") in hits and not a.get("firedAt"):
+                a["firedAt"], a["firedPrice"], a["firedBy"] = (
+                    hits[a["id"]],
+                    float(a["price"]),
+                    "server",
+                )
+                fired.append(a)
+        if fired:
+            _write_alerts(items)
+    if fired and not notify.page_open(now):
+        for a in fired:
+            (toast or notify.windows_toast)(
+                f"{a['coin']} reached {a['price']:g}", a.get("name") or "Price alert"
+            )
+    return fired
+
+
+class FastSettle(threading.Thread):
+    def __init__(self, every=FAST_SETTLE_S, log=None):
+        super().__init__(daemon=True, name="fast-settle")
+        self.every, self.log, self._halt = every, log, threading.Event()
+
+    def stop(self):
+        self._halt.set()
+
+    def run(self):
+        while not self._halt.wait(self.every):
+            try:
+                settle_mine()
+            except Exception as e:  # noqa: BLE001 - the next round tries again; the detector's settle stays the backstop
+                if self.log:
+                    self.log("fast settle: %s", e)
+            try:
+                check_alerts()
+            except Exception as e:  # noqa: BLE001 - the next round tries again; an open page checks them too
+                if self.log:
+                    self.log("price alerts: %s", e)
+
+
 def history_progress():
     """D169: the least of every coin's minutes (ms), how far the catch up's candles reach; None without the history."""
     local = candles().local
@@ -491,6 +666,21 @@ def history_progress():
         if end is not None:
             ends.append(end)
     return min(ends) if ends else None
+
+
+def history_ready(at_ms):
+    """D182: True when every coin's stored minutes reach `at_ms` (the 5m close a run reads)."""
+    local = candles().local
+    if local is None:
+        return True
+    for coin in candle_store.PAIRS:
+        try:
+            end = local.covered_until(coin)
+        except Exception:  # noqa: BLE001 - a coin that cannot be read does not hold the others
+            continue
+        if end is not None and end < at_ms:
+            return False
+    return True
 
 
 def history_fresh():
@@ -552,6 +742,15 @@ def day_log(day=None):
     for m in _jsonl(os.path.join(LAB_DIR, "live-moments.jsonl")):
         if inside(m.get("t")):
             events.append(m)
+    # D179: which rows were the trader's own (the book took them), so the log can show them apart
+    try:
+        mine = {
+            k
+            for k, v in book_now()[1]["marks"].items()
+            if (v or {}).get("book") is True
+        }
+    except Exception:  # noqa: BLE001 (the log never fails on the book)
+        mine = set()
     for f in visible_findings():
         if f.get("source") != "live" or not f.get("entry"):
             continue
@@ -559,7 +758,10 @@ def day_log(day=None):
             "id": f["id"],
             "coin": f.get("coin"),
             "side": f.get("side"),
+            "tf": f.get("tf"),
+            "kz": f.get("kz"),
             "family": setup_family(f.get("setup")),
+            "mine": f["id"] in mine,
         }
         if inside(f.get("orderAt")):
             events.append(
@@ -598,6 +800,39 @@ def day_log(day=None):
     }
 
 
+_brief = {"at": 0.0, "v": None}
+
+
+def account_brief():
+    """D179: the account in a few numbers for the top bar (the book's state), computed at most every 15 seconds."""
+    if time.time() - _brief["at"] < 15 and _brief["v"] is not None:
+        return _brief["v"]
+    items, bk = book_now()
+    st = bk["state"]
+    # the trader, 2026-10-24: today is the trades that STARTED today, wherever they close (their result at the risk each took)
+    d0 = st["today"].get("dayStart") or 0
+    today_pct = sum(
+        (f.get("result") or {}).get("R") * ((f.get("book") or {}).get("risk") or 0)
+        for f in items
+        if (f.get("book") or {}).get("book") is True
+        and (f.get("orderAt") or 0) >= d0
+        and isinstance((f.get("result") or {}).get("R"), (int, float))
+    )
+    v = {
+        "n": st["account"],
+        "equityPct": st["equityPct"],
+        "targetPct": st["targetPct"],
+        "floorPct": st["floorPct"],
+        "todayPct": round(today_pct, 4),
+        "lostPct": st["today"]["lostPct"],
+        "budgetPct": st["today"]["budgetPct"],
+        "stopped": st["today"]["stopped"],
+        "open": st["open"],
+    }
+    _brief.update(at=time.time(), v=v)
+    return v
+
+
 def live_status():
     """What the page needs to trust what it shows (D158): the detector's state, and (D166) last night's self-check and refresh,
     so the top bar says when the system found a fault in itself."""
@@ -606,6 +841,12 @@ def live_status():
         if DETECTOR is None
         else dict(DETECTOR.status(), detector=True)
     )
+    out["paused"] = bool(load_settings().get("paused"))  # D179
+    try:
+        out["account"] = account_brief()
+    except Exception as e:  # noqa: BLE001 (the status always answers: the chip must never go blank)
+        log.warning("the account summary failed: %s", e)
+        out["account"] = None
     v = backtest_refresh.self_check_last()
     out["selfCheck"] = (
         {
@@ -739,30 +980,16 @@ def use_proposal(body):
         )
     t0 = int(time.time() * 1000)
     try:
-        r = subprocess.run(
+        r = run_script(
             [sys.executable, MAKE_VERSION, "apply-proposal", key, path, str(index)],
+            "Using the proposal",
+            3600,
             env={**os.environ, "NEXUS_URL": f"http://127.0.0.1:{PORT}"},
-            capture_output=True,
-            text=True,
-            timeout=3600,
         )
-
-        def last_json(text):
-            for line in reversed((text or "").strip().splitlines()):
-                try:
-                    v = json.loads(line)
-                    return v if isinstance(v, dict) else {}
-                except ValueError:
-                    continue
-            return {}
-
-        got = last_json(r.stdout)
+        got = _last_json(r.stdout)
         if r.returncode != 0 or "error" in got:
-            err = (
-                got.get("error")
-                or last_json(r.stderr).get("error")
-                or "It could not be used: " + (r.stderr or "no answer")[-200:]
-            )
+            fail = script_failed(r, "Using the proposal")
+            err = fail.message
             improve_log(
                 {
                     "job": "proposal-use",
@@ -773,19 +1000,20 @@ def use_proposal(body):
                     "error": err[:300],
                 }
             )
-            raise HttpError(400, "bad_request", err)
-        imp = subprocess.run(
+            raise fail
+        imp = run_script(
             ["node", IMPORT_FOUND, f"http://127.0.0.1:{PORT}", "--keep-edge"],
-            capture_output=True,
-            text=True,
-            timeout=600,
+            "Taking its trades into the Backtest list",
+            600,
         )
         if imp.returncode != 0:
+            log.warning(
+                "import-found failed: %s", (imp.stderr or imp.stdout or "")[-2000:]
+            )
             raise HttpError(
                 500,
                 "import_failed",
-                f"{got.get('key')} is made and runs, but the Backtest list could not take its trades: "
-                + (imp.stderr or imp.stdout or "no answer")[-200:],
+                f"{got.get('key')} is made and runs, but the Backtest list could not take its trades. The server log says why.",
             )
         improve_log(
             {
@@ -860,54 +1088,71 @@ def _setup_version(body, what):
     if not _version_lock.acquire(blocking=False):
         raise HttpError(409, "busy", "Another test is running. Try again in a minute.")
     try:
-        r = subprocess.run(
+        # D168: its forward trades from this server; D166: a refusal is said as JSON on its error stream (SystemExit), read from
+        # there too, so the page shows the words, never the raw JSON
+        r = run_script(
             [sys.executable, MAKE_VERSION, what, key, change],
-            env={
-                **os.environ,
-                "NEXUS_URL": f"http://127.0.0.1:{PORT}",
-            },  # D168: its forward trades from this server
-            capture_output=True,
-            text=True,
-            timeout=3600,
+            "The test",
+            3600,
+            env={**os.environ, "NEXUS_URL": f"http://127.0.0.1:{PORT}"},
         )
-
-        # D166: the script says a refusal as JSON on its error stream (SystemExit): the reason is read from there too, so the
-        # page shows the words, never the raw JSON
-        def last_json(text):
-            for line in reversed((text or "").strip().splitlines()):
-                try:
-                    v = json.loads(line)
-                    return v if isinstance(v, dict) else {}
-                except ValueError:
-                    continue
-            return {}
-
-        got = last_json(r.stdout)
+        got = _last_json(r.stdout)
         if r.returncode != 0 or "error" in got:
-            err = got.get("error") or last_json(r.stderr).get("error")
-            raise HttpError(
-                400,
-                "bad_request",
-                err or "The test could not run: " + (r.stderr or "no answer")[-200:],
-            )
+            raise script_failed(r, "The test")
         if what == "apply":
-            imp = subprocess.run(
+            imp = run_script(
                 ["node", IMPORT_FOUND, f"http://127.0.0.1:{PORT}", "--keep-edge"],
-                capture_output=True,
-                text=True,
-                timeout=600,
+                "Taking its trades into the Backtest list",
+                600,
             )
             # D166: a version whose trades did not reach the Backtest list is said, never left stale without a word
             if imp.returncode != 0:
+                log.warning(
+                    "import-found failed: %s", (imp.stderr or imp.stdout or "")[-2000:]
+                )
                 raise HttpError(
                     500,
                     "import_failed",
-                    f"Version {got.get('key')} is made and runs, but the Backtest list could not take its trades: "
-                    + (imp.stderr or imp.stdout or "no answer")[-200:],
+                    f"Version {got.get('key')} is made and runs, but the Backtest list could not take its trades. The server log says why.",
                 )
         return got
     finally:
         _version_lock.release()
+
+
+def _last_json(text):
+    """The last JSON object a script printed on a stream (its answer or its refusal), {} when none."""
+    for line in reversed((text or "").strip().splitlines()):
+        try:
+            v = json.loads(line)
+            return v if isinstance(v, dict) else {}
+        except ValueError:
+            continue
+    return {}
+
+
+def run_script(args, what, timeout, env=None):
+    """D180: a script the server runs for a request. A timeout is a 504 in words; the run itself is returned."""
+    try:
+        return subprocess.run(
+            args, env=env, capture_output=True, text=True, timeout=timeout
+        )
+    except subprocess.TimeoutExpired:
+        log.warning("%s ran longer than %s seconds and was stopped", what, timeout)
+        raise HttpError(
+            504, "script_timeout", f"{what} took too long and was stopped."
+        ) from None
+
+
+def script_failed(r, what):
+    """D180: a script that refused says why in its own words (400); one that crashed is a 500 in plain words, its traceback
+    in the server's log, never on the page."""
+    got = _last_json(r.stdout)
+    err = got.get("error") or _last_json(r.stderr).get("error")
+    if err:
+        return HttpError(400, "bad_request", str(err))
+    log.warning("%s failed (exit %s): %s", what, r.returncode, (r.stderr or "")[-2000:])
+    return HttpError(500, "script_failed", f"{what} failed. The server log says why.")
 
 
 def finding_key(f):
@@ -962,9 +1207,7 @@ def book_start(now_ms):
     a = load_settings().get("account") or {}
     if isinstance(a.get("startAt"), (int, float)):
         return int(a["startAt"])
-    day = (
-        now_ms - trader_book.PROP_DAY
-    ) // trader_book.DAY * trader_book.DAY + trader_book.PROP_DAY
+    day = trader_book.day_start(now_ms)  # D179: the day starts at midnight Berlin time
     try:
         set_settings({"account": {"startAt": int(day)}})
     except HttpError:
@@ -972,21 +1215,98 @@ def book_start(now_ms):
     return int(day)
 
 
-def book_items():
-    """D177: the live trades as the page reads them: the folded readings marked, each with the book's verdict."""
+def book_of(items, now_ms=None):
+    """D177, D179: the trader's book over the live trades (`items` already folded): the marks, the state and every account.
+    It only reads the scout's rows (D179: the bodyguard never writes to them)."""
+    now_ms = now_ms or int(time.time() * 1000)
+    return trader_book.book(
+        [f for f in items if f.get("source") == "live" and not f.get("archived")],
+        book_config(),
+        now=now_ms,
+        start=book_start(now_ms),
+        rank=_pick_order(),  # D176's order: the family's four year record, then the setup's trades
+    )
+
+
+def book_now():
+    """The live trades as the page reads them, each with the book's verdict, and the book's state."""
     items = [f for f in visible_findings() if f.get("source") == "live"]
     folds = forward_folds(items)
     items = [
         dict(f, folded=folds[f["id"]]) if f.get("id") in folds else f for f in items
     ]
-    now_ms = int(time.time() * 1000)
-    bk = trader_book.book(
-        items, book_config(), now=now_ms, start=book_start(now_ms), rank=_pick_order()
-    )
+    bk = book_of(items)
     return [
         dict(f, book=bk["marks"][f["id"]]) if f.get("id") in bk["marks"] else f
         for f in items
-    ]
+    ], bk
+
+
+def book_items():
+    return book_now()[0]
+
+
+def accounts_api():
+    """D179, the Accounts page: every account the book played, from its first minute, each with its trades as they went."""
+    items, bk = book_now()
+    by_id = {f.get("id"): f for f in items}
+    out = []
+    for a in bk["accounts"]:
+        trades = []
+        for t in a["trades"]:
+            f = by_id.get(t["id"]) or {}
+            trades.append(
+                dict(
+                    t,
+                    tf=f.get("tf"),
+                    kz=f.get("kz"),
+                    family=setup_family(f.get("setup")),
+                    entry=f.get("entry"),
+                    stop=f.get("stop"),
+                    target=f.get("target"),
+                    touchAt=f.get("touchAt"),
+                    state=(f.get("live") or {}).get("state"),
+                )
+            )
+        out.append(dict(a, trades=trades))
+    return {"accounts": out[::-1], "state": bk["state"]}
+
+
+def start_fresh(body):
+    """D179, the trader: "a reset button in settings ... so it starts new forward trades and we start clean with the
+    account": every file it touches copied into data/backups/fresh-<when>/ first, then the forward test, the reviews, the
+    bin, the logs and the accounts go. The setups, the families, the backtest and the hand journal stay."""
+    if (
+        not isinstance(body, dict)
+        or str(body.get("confirm") or "").strip().upper() != "START FRESH"
+    ):
+        raise HttpError(400, "bad_request", "Type START FRESH to start fresh.")
+    stamp = time.strftime("%Y%m%d-%H%M%S")
+    backup = os.path.join(JOURNAL_DIR, "backups", f"fresh-{stamp}")
+    os.makedirs(backup, exist_ok=True)
+    if os.path.exists(SETTINGS_FILE):
+        shutil.copy2(SETTINGS_FILE, os.path.join(backup, "settings.json"))
+    try:
+        reviews = len(lab_store.load(LAB_DIR))
+    except Exception:  # noqa: BLE001 (a file that cannot be read is still backed up and cleared)
+        reviews = 0
+    got = lab_call(lab_store.start_fresh, backup)
+    now_ms = int(time.time() * 1000)
+    set_settings({"account": {"startAt": now_ms}})
+    _MEMO.clear()
+    log.warning(
+        "the trader started fresh: %s forward rows and %s reviews moved to %s",
+        got["forward"],
+        reviews,
+        backup,
+    )
+    return {
+        "ok": True,
+        "forward": got["forward"],
+        "reviews": reviews,
+        "backup": backup,
+        "startAt": now_ms,
+    }
 
 
 NOTIFIER = None  # D177: set where the detector starts (notify.Notifier on LAB_DIR)
@@ -1096,7 +1416,7 @@ def setup_since(now=None):
         tmp = path + ".tmp"
         with open(tmp, "w", encoding="utf-8") as fh:
             json.dump(have, fh, indent=1, sort_keys=True)
-        os.replace(tmp, path)
+        lab_store.replace_file(tmp, path)
     return have
 
 
@@ -1139,11 +1459,6 @@ def live_keep(items):
     return drop_before_live(drop_retired(items))
 
 
-PROP_DAY_START_MS = (
-    30 * 60000
-)  # the prop account's day starts at 00:30 UTC (kraken_prop_account)
-
-
 def risk_gate(items, account):
     """D173 (19.5), the trader: a gate between a trade and "take it", as a label (the forward test keeps every trade). Each live
     trade, in the order it came, as if every trade the system showed was taken, one per take: BLOCK when the prop day's losses
@@ -1168,10 +1483,8 @@ def risk_gate(items, account):
     taken, out = [], {}
     for f in rows:
         t = f["orderAt"]
-        day = (t - PROP_DAY_START_MS) // 86400000
-        today = [
-            g for g in taken if (g["orderAt"] - PROP_DAY_START_MS) // 86400000 == day
-        ]
+        day = trader_book._day(t)  # D179: the day starts at midnight Berlin time
+        today = [g for g in taken if trader_book._day(g["orderAt"]) == day]
         lost = -sum(
             (g.get("result") or {}).get("R") or 0
             for g in today
@@ -1322,8 +1635,12 @@ MAX_ALERTS = 200
 _alerts_lock = threading.Lock()
 
 
-def load_alerts():
-    items = read_json_file(ALERTS_FILE, [])
+def load_alerts(strict=False):
+    items = (
+        lab_store.read_strict(ALERTS_FILE, [])
+        if strict
+        else read_json_file(ALERTS_FILE, [])
+    )
     return items if isinstance(items, list) else []
 
 
@@ -1346,7 +1663,7 @@ def set_alert(body):
         raise HttpError(400, "bad_request", "An alert needs a price above zero.")
     name = lab_claude.plain_text(lab_store._text(body.get("name") or "", 60)).strip()
     with _alerts_lock:
-        items = load_alerts()
+        items = load_alerts(strict=True)
         aid = body.get("id") if isinstance(body.get("id"), str) else None
         old = next((a for a in items if a.get("id") == aid), None) if aid else None
         if old is None and len(items) >= MAX_ALERTS:
@@ -1371,7 +1688,7 @@ def alert_fired(body):
     if not isinstance(body, dict):
         raise HttpError(400, "bad_request", "An alert is an object.")
     with _alerts_lock:
-        items = load_alerts()
+        items = load_alerts(strict=True)
         a = next((x for x in items if x.get("id") == body.get("id")), None)
         if a is None:
             raise HttpError(404, "not_found", "Unknown alert.")
@@ -1387,7 +1704,7 @@ def alert_fired(body):
 
 def delete_alert(body):
     with _alerts_lock:
-        items = load_alerts()
+        items = load_alerts(strict=True)
         if not isinstance(body, dict) or not any(
             a.get("id") == body.get("id") for a in items
         ):
@@ -1592,26 +1909,36 @@ def delete_data(body):
     """Everything personal deleted for good: the journal, its screenshots, the reviews, the scripts, the notes, the backups."""
     if not isinstance(body, dict) or body.get("confirm") != "DELETE":
         raise HttpError(400, "bad_request", "Type DELETE to delete everything.")
-    gone = []
+    # D180: each file on its own, so one another program holds (OneDrive, a scanner) never stops the rest; what stayed is said
+    gone, kept = [], []
+
+    def remove(path, name):
+        try:
+            os.remove(path)
+            gone.append(name)
+        except FileNotFoundError:
+            pass
+        except OSError as e:
+            log.warning("%s could not be deleted: %s", name, e)
+            kept.append(name)
+
     with JOURNAL_LOCK:
         for path in (JOURNAL_FILE, JOURNAL_FILE + ".bak"):
-            if os.path.exists(path):
-                os.remove(path)
-                gone.append(os.path.basename(path))
+            remove(path, os.path.basename(path))
         for folder in (SCREENSHOT_DIR, os.path.join(JOURNAL_DIR, "backups")):
             if os.path.isdir(folder):
                 shutil.rmtree(folder, ignore_errors=True)
-                gone.append(os.path.basename(folder))
+                (kept if os.path.isdir(folder) else gone).append(
+                    os.path.basename(folder)
+                )
         for name in PERSONAL_LAB_FILES:
-            path = os.path.join(LAB_DIR, name)
-            if os.path.exists(path):
-                os.remove(path)
-                gone.append("lab/" + name)
+            remove(os.path.join(LAB_DIR, name), "lab/" + name)
     log.warning(
-        "the trader deleted everything personal: %s",
+        "the trader deleted everything personal: %s%s",
         ", ".join(gone) or "nothing was there",
+        f" (kept, held by another program: {', '.join(kept)})" if kept else "",
     )
-    return {"ok": True, "deleted": gone}
+    return {"ok": not kept, "deleted": gone, "kept": kept}
 
 
 _MEMO = {}
@@ -1901,6 +2228,10 @@ def lab_call(fn, *args):
     """A Lab store call; its refusals become 400 (404 for a trade that does not exist), in the trader's words."""
     try:
         return fn(LAB_DIR, *args)
+    except (
+        lab_store.StoreUnavailable
+    ) as e:  # D180: the server's trouble, not the request's
+        raise HttpError(503, "store_unavailable", str(e)) from None
     except lab_store.StoreError as e:
         raise HttpError(
             404 if str(e) == "unknown trade" else 400, "bad_request", str(e)
@@ -2098,6 +2429,7 @@ def background_work(retry=60.0, started=None):
     # Keeps the market map current (once it exists: npm run map builds it the first time).
     if MAP.available():
         market_map.Refresher(COCKPIT_DIR, log=log.warning).start()
+    HOLDS.ready()  # D179: the backtest's holds read in the background before Live asks
     # Runs the validated setups on the live candles every five minutes and keeps the Found list's live rows (D143, 10.9).
     if candles().local is not None and os.environ.get("NEXUS_LIVE_DETECT", "1") != "0":
         global DETECTOR, NOTIFIER
@@ -2111,10 +2443,15 @@ def background_work(retry=60.0, started=None):
             progress=history_progress,
             keep=live_keep,
             after=lambda rows: NOTIFIER.after_book(
-                book_items()
-            ),  # D177: only Take these, with no page open
+                *book_now()
+            ),  # D177: only the trader's own trades, with no page open
+            paused=lambda: bool(load_settings().get("paused")),  # D179
+            ready=history_ready,  # D182
         )
         DETECTOR.start()
+        FastSettle(
+            log=log.warning
+        ).start()  # D180: the trader's own trade ends the moment a wick touches
     # D164: the backtest refreshed once a day at 04:40 Berlin (tools/refresh-backtest.py), when the history exists
     if (
         candles().local is not None
@@ -3326,8 +3663,11 @@ class TvBridge:
         self.next_id = 1
 
     def _reader(self, proc):
-        for line in proc.stdout:
-            self.lines.put((proc, line))
+        try:
+            for line in proc.stdout:
+                self.lines.put((proc, line))
+        except (OSError, ValueError):
+            pass  # its pipe closed by stop(): the process is gone
         self.lines.put((proc, None))  # the process ended
 
     def _start(self):
@@ -3344,9 +3684,25 @@ class TvBridge:
 
     def stop(self):
         proc, self.proc = self.proc, None
-        if proc is not None:
+        self._drop(proc)
+
+    @staticmethod
+    def _drop(proc):
+        """D180: a bridge process ended for good: killed, waited for and its pipes closed (each restart left them open)."""
+        if proc is None:
+            return
+        try:
+            proc.kill()
+        except OSError:
+            pass
+        try:
+            proc.wait(timeout=2)
+        except (OSError, subprocess.TimeoutExpired):
+            pass
+        for pipe in (proc.stdin, proc.stdout):
             try:
-                proc.kill()
+                if pipe:
+                    pipe.close()
             except OSError:
                 pass
 
@@ -3354,7 +3710,7 @@ class TvBridge:
         with self.lock:
             for attempt in (0, 1):
                 if self.proc is None or self.proc.poll() is not None:
-                    self.proc = None
+                    self.stop()  # a process that ended: its pipes closed before the next
                     try:
                         self._start()
                     except FileNotFoundError:
@@ -3474,6 +3830,11 @@ class AppHandler(BaseHTTPRequestHandler):
         self.send_response(status)
         for k, v in headers.items():
             self.send_header(k, v)
+        # D180: no other site may show the Cockpit in a frame (a click there could press Start fresh), guess a type or
+        # learn its address from a link
+        for k, v in SECURITY_HEADERS.items():
+            if k not in headers:
+                self.send_header(k, v)
         if "Content-Length" not in headers and status != 304:
             self.send_header("Content-Length", str(len(body)))
         self.end_headers()
@@ -3481,11 +3842,17 @@ class AppHandler(BaseHTTPRequestHandler):
             self.wfile.write(body)
 
     def _json(self, status, payload):
-        self._send(
-            status,
-            {"Content-Type": "application/json", "Cache-Control": "no-store"},
+        body, head = (
             json.dumps(payload).encode(),
+            {"Content-Type": "application/json", "Cache-Control": "no-store"},
         )
+        # D179: a large answer goes compressed when the browser takes it (a list of thousands of trades, a tenth of the bytes)
+        if len(body) > 256 * 1024 and "gzip" in (
+            self.headers.get("Accept-Encoding") or ""
+        ):
+            body = gzip.compress(body, compresslevel=1, mtime=0)
+            head = dict(head, **{"Content-Encoding": "gzip", "Vary": "Accept-Encoding"})
+        self._send(status, head, body)
 
     def _error(self, err):
         # The request body may be unread (a refused host or an oversized body), so the next bytes on this
@@ -3528,6 +3895,20 @@ class AppHandler(BaseHTTPRequestHandler):
                 self.close_connection = True
         except (BrokenPipeError, ConnectionResetError, ConnectionAbortedError):
             self.close_connection = True  # the browser left, nothing to answer
+        except (
+            lab_store.StoreError
+        ) as e:  # D180: a store refusal outside lab_call, in the same words and shape
+            unavailable = isinstance(e, lab_store.StoreUnavailable)
+            try:
+                self._error(
+                    HttpError(
+                        503 if unavailable else 400,
+                        "store_unavailable" if unavailable else "bad_request",
+                        str(e),
+                    )
+                )
+            except OSError:
+                self.close_connection = True
         except Exception:  # noqa: BLE001 - the last line of defence, logged with the request
             log.exception("%s %s failed", self.command, self.path)
             try:
@@ -3562,6 +3943,8 @@ class AppHandler(BaseHTTPRequestHandler):
             self._json(200, {"alerts": load_alerts()})
         elif parsed.path == "/api/settings":
             self._json(200, {"settings": load_settings()})
+        elif parsed.path == "/api/accounts":  # D179: every account the book played
+            self._json(200, accounts_api())
         elif parsed.path == "/api/live/log":  # D168: Today's log
             q = urllib.parse.parse_qs(parsed.query)
             try:
@@ -3727,6 +4110,16 @@ class AppHandler(BaseHTTPRequestHandler):
         ):  # D157: a system trade read again on the 1m candles
             fid = (urllib.parse.parse_qs(parsed.query).get("id") or [""])[0]
             self._json(200, check_finding(fid))
+        elif (
+            parsed.path == "/api/lab/findings/one"
+        ):  # D179: one trade's whole record (a lean list's row, when it is opened)
+            fid = (urllib.parse.parse_qs(parsed.query).get("id") or [""])[0]
+            got = next(
+                (f for f in lab_call(lab_store.findings) if f.get("id") == fid), None
+            )
+            if got is None:
+                raise HttpError(404, "not_found", "No such trade.")
+            self._json(200, {"finding": got})
         elif parsed.path == "/api/lab/findings":  # D134: the Found list
             live = (urllib.parse.parse_qs(parsed.query).get("live") or [""])[0] == "1"
             if live and "brief=1" in (parsed.query or ""):
@@ -3765,18 +4158,7 @@ class AppHandler(BaseHTTPRequestHandler):
                     for f in items
                 ]
             # D177: the trader's book, every live trade's verdict and the account's state (Live's Your trades and its path)
-            now_ms = int(time.time() * 1000)
-            bk = trader_book.book(
-                [
-                    f
-                    for f in items
-                    if f.get("source") == "live" and not f.get("archived")
-                ],
-                book_config(),
-                now=now_ms,
-                start=book_start(now_ms),
-                rank=_pick_order(),  # D176's order: the family's four year record, then the setup's trades
-            )
+            bk = book_of(items)
             if bk["marks"]:
                 items = [
                     dict(f, book=bk["marks"][f["id"]])
@@ -3784,6 +4166,8 @@ class AppHandler(BaseHTTPRequestHandler):
                     else f
                     for f in items
                 ]
+            if live:
+                items = watch_items(items)  # D179: Closes today
             if (urllib.parse.parse_qs(parsed.query).get("brief") or [""])[0] == "1":
                 # D153: the tables need the position and the result, not the facts (a tenth of the bytes)
                 keep = (
@@ -3812,10 +4196,45 @@ class AppHandler(BaseHTTPRequestHandler):
                     "folded",  # D176: the system counts another trade for it (same take, busy coin)
                     "book",  # D177: in the trader's book, next, or not and why
                     "shownLate",  # D173
+                    "closes",  # D179: the odds of closing today
                 )
                 items = [{k: f.get(k) for k in keep} for f in items]
+            elif (q.get("lean") or [""])[0] == "1":
+                # D179, the trader: "production ready and fast in all aspects changing pages": the lists' load was 21 MB, nine
+                # tenths of it the backtest's facts and study text, read only on the trade that is opened: a backtest row comes
+                # without them (lean), its whole record from /api/lab/findings/one when it is opened
+                items = [
+                    f
+                    if f.get("source") == "live"
+                    else dict(
+                        {k: v for k, v in f.items() if k not in ("facts", "study")},
+                        lean=True,
+                    )
+                    for f in items
+                ]
+            cur = bk["accounts"][-1]
             self._json(
-                200, {"findings": items, "status": live_status(), "book": bk["state"]}
+                200,
+                {
+                    "findings": items,
+                    "status": live_status(),
+                    "book": dict(
+                        bk["state"],
+                        # D179: the account's path (its closed trades in order) and how many accounts came before it
+                        path=[
+                            [t.get("exitAt"), t.get("pnlPct")]
+                            for t in cur["trades"]
+                            if t.get("exitAt")
+                        ],
+                        accounts=len(bk["accounts"]),
+                        passed=sum(
+                            1 for a in bk["accounts"] if a["result"] == "passed"
+                        ),
+                        failed=sum(
+                            1 for a in bk["accounts"] if a["result"] == "failed"
+                        ),
+                    ),
+                },
             )
         elif parsed.path == "/api/tradingview/drawings":
             self._json(200, {"drawings": load_tv_drawings()})
@@ -3850,6 +4269,8 @@ class AppHandler(BaseHTTPRequestHandler):
                 "/reviews",
                 "/stats",
                 "/improve",
+                "/accounts",  # D179
+                "/help",  # D182
                 "/journal/stats",
                 "/chart",
                 "/backtest",
@@ -3871,6 +4292,7 @@ class AppHandler(BaseHTTPRequestHandler):
                 "/reports",
             )
             or parsed.path.startswith("/settings/")
+            or parsed.path.startswith("/help/")
             or parsed.path.startswith("/trade/")
             or parsed.path.startswith("/backtest/")
             or parsed.path.startswith("/forward/")
@@ -3921,9 +4343,15 @@ class AppHandler(BaseHTTPRequestHandler):
                 self.handle_journal_write()
             except HttpError:
                 raise
-            except Exception as e:  # noqa: BLE001 - keep the old message the page shows
+            except Exception:  # noqa: BLE001 - logged in full, the page gets plain words (D180)
                 log.exception("journal save failed")
-                self._json(500, {"error": f"could not save: {e}"})
+                self._json(
+                    500,
+                    {
+                        "error": "The trade could not be saved. The server log says why.",
+                        "code": "save_failed",
+                    },
+                )
         elif parsed.path == "/api/alerts":
             self._json(200, {"alert": set_alert(self.read_json_body())})
         elif parsed.path == "/api/settings":
@@ -3952,6 +4380,8 @@ class AppHandler(BaseHTTPRequestHandler):
             self._json(200, ground_api("UPDATE", self.read_json_body(), {}))
         elif parsed.path == "/api/data/delete":
             self._json(200, delete_data(self.read_json_body()))
+        elif parsed.path == "/api/data/fresh":  # D179: Start fresh
+            self._json(200, start_fresh(self.read_json_body()))
         elif parsed.path == "/api/lab/trades/story":
             self._json(200, tell_story(self.read_json_body()))
         elif parsed.path == "/api/lab/trades/verdict":
@@ -4225,14 +4655,14 @@ class AppHandler(BaseHTTPRequestHandler):
             or not os.path.isfile(full)
             or os.path.splitext(name)[1].lower() not in (".png", ".jpg", ".jpeg")
         ):
-            self._json(404, {"error": "no such screenshot"})
+            self._json(404, {"error": "no such screenshot", "code": "not_found"})
             return
         self._send_file(full, "no-cache")
 
     def serve_dev_reload(self):
         """Server-sent events: one 'reload' or 'css' event whenever an app file changes. Ends when the browser leaves."""
         if not dev_reload_enabled():
-            self._json(404, {"error": "hot reload is off"})
+            self._json(404, {"error": "hot reload is off", "code": "not_found"})
             return
         self.send_response(200)
         self.send_header("Content-Type", "text/event-stream")
@@ -4447,7 +4877,7 @@ class AppHandler(BaseHTTPRequestHandler):
         existing = next((e for e in entries if e.get("id") == entry_id), None)
         if data.get("autoSettled"):
             if existing is None:
-                self._json(404, {"error": "no such trade"})
+                self._json(404, {"error": "no such trade", "code": "not_found"})
                 return
             if existing.get("status") != "open" or existing.get("manualOverride"):
                 self._json(200, {"ok": True, "entry": existing})
@@ -4597,18 +5027,28 @@ class AppHandler(BaseHTTPRequestHandler):
         if not b64data:
             b64data = header
             header = ""
-        ext = "png" if "png" in header else "jpg"
-        safe_id = re.sub(r"[^A-Za-z0-9._-]", "_", str(entry_id))
-        filename = f"{safe_id}-{tag}.{ext}"
-        filepath = os.path.join(SCREENSHOT_DIR, filename)
         try:
             raw = base64.b64decode(b64data, validate=False)
         except ValueError:
             raise HttpError(
                 400, "bad_request", "The screenshot is not a valid image."
             ) from None
-        with open(filepath, "wb") as f:
+        # D180: the bytes say what the image is (a PNG or a JPEG, nothing else is kept), and the file is replaced whole
+        if raw.startswith(b"\x89PNG\r\n\x1a\n"):
+            ext = "png"
+        elif raw.startswith(b"\xff\xd8\xff"):
+            ext = "jpg"
+        else:
+            raise HttpError(
+                400, "bad_request", "The screenshot is not a PNG or a JPEG image."
+            )
+        safe_id = re.sub(r"[^A-Za-z0-9._-]", "_", str(entry_id))
+        filename = f"{safe_id}-{tag}.{ext}"
+        filepath = os.path.join(SCREENSHOT_DIR, filename)
+        tmp = filepath + ".tmp"
+        with open(tmp, "wb") as f:
             f.write(raw)
+        lab_store.replace_file(tmp, filepath)
         return f"screenshots/{filename}"
 
     def handle_journal_edit(self, data):
@@ -4617,7 +5057,7 @@ class AppHandler(BaseHTTPRequestHandler):
         entries = load_journal()
         entry = next((e for e in entries if e.get("id") == entry_id), None)
         if entry is None:
-            self._json(404, {"error": "no such trade"})
+            self._json(404, {"error": "no such trade", "code": "not_found"})
             return
         fields = data.get("fields") or {}
         # The edit form sends every field. Only a value that really changed counts: saving a note or a screenshot must not
@@ -4701,7 +5141,7 @@ class AppHandler(BaseHTTPRequestHandler):
             if e is not None and st is not None and tg is not None and e != st:
                 entry["rewardR"] = round(abs(tg - e) / abs(e - st), 2)
         except (ValueError, TypeError) as err:
-            self._json(400, {"error": str(err)})
+            self._json(400, {"error": str(err), "code": "bad_request"})
             return
         for tag, key in (("entry", "entryScreenshot"), ("exit", "exitScreenshot")):
             if data.get("remove" + tag.capitalize() + "Screenshot"):
@@ -4723,12 +5163,12 @@ class AppHandler(BaseHTTPRequestHandler):
         qs = urllib.parse.parse_qs(parsed.query)
         entry_id = qs.get("id", [None])[0]
         if not entry_id:
-            self._json(400, {"error": "missing id"})
+            self._json(400, {"error": "missing id", "code": "bad_request"})
             return
         entries = load_journal()
         gone = next((e for e in entries if e.get("id") == entry_id), None)
         if gone is None:
-            self._json(404, {"error": "no such trade"})
+            self._json(404, {"error": "no such trade", "code": "not_found"})
             return
         kept = [e for e in entries if e.get("id") != entry_id]
         save_journal(kept)

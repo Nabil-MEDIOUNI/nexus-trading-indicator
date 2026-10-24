@@ -12,7 +12,9 @@
   if (typeof module === "object" && module.exports) module.exports = factory();
   else root.NexusTradeState = factory();
 })(typeof self !== "undefined" ? self : this, function () {
-  const MS5 = 300000, FEE = 0.0005;
+  // D179, the trader's permanent rule: everything is in R, and no fee is ever modeled, said or suggested (the trader turns R
+  // into dollars). FEE stays 0 for the callers that still read it.
+  const MS5 = 300000, FEE = 0;
 
   // trade: { dir, entry, stop, target, entryAt } where entryAt is in ms. Older callers may pass entryTime (the OPEN of a 5m confirmation candle).
   const entryAtOf = (t) => (Number.isFinite(t.entryAt) ? t.entryAt : Number.isFinite(t.entryTime) ? t.entryTime + MS5 : NaN);
@@ -73,7 +75,7 @@
     return Object.assign(base, { state: "running" });
   }
 
-  // The open result of a trade at a price: what it would be if it were closed right now, fees included (same fee as resolveTrade).
+  // The open result of a trade at a price: what it would be if it were closed right now, in R.
   // trade: { dir, entry, stop, target, riskUsd }. Returns null when the numbers cannot give a result.
   //   r, usd     the result in R and in dollars (usd is null without riskUsd)
   //   pct        the price move in percent, positive when it goes the trade's way (no fee)

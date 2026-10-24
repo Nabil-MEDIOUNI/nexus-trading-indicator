@@ -13,6 +13,7 @@ start for that setup ... then we forward test it").
 Nothing else changes: the nightly refresh judges the versions with the rest (tools/refresh-backtest.py).
 """
 
+import pathlib
 import json
 import os
 import shutil
@@ -61,7 +62,7 @@ def rows_of(b, rule, ids):
 
 def load_versions():
     try:
-        return json.load(open(VERSIONS, encoding="utf-8"))
+        return json.loads(pathlib.Path(VERSIONS).read_text(encoding="utf-8"))
     except (OSError, ValueError):
         return {"setups": [], "trades": []}
 
@@ -149,9 +150,9 @@ def forward_check(key, rules):
     forward test."""
     import build_found
 
-    setups = json.load(open(os.path.join(SET, "setups.json"), encoding="utf-8"))[
-        "setups"
-    ]
+    setups = json.loads(
+        pathlib.Path(os.path.join(SET, "setups.json")).read_text(encoding="utf-8")
+    )["setups"]
     s = next(x for x in setups if x["key"] == key)
     batch = [s] + [dict(s, key=f"{key}~{i}", rule=r) for i, r in enumerate(rules)]
     trades, _ = build_found.build(batch)
@@ -167,7 +168,10 @@ def forward_check(key, rules):
     )
     end = (
         min(
-            json.load(open(os.path.join(DATA, m), encoding="utf-8")).get("to") or 0
+            json.loads(
+                pathlib.Path(os.path.join(DATA, m)).read_text(encoding="utf-8")
+            ).get("to")
+            or 0
             for m in meta
         )
         if meta
@@ -224,7 +228,9 @@ def apply(key, words):
                 }
             )
         )
-    setups = json.load(open(os.path.join(SET, "setups.json"), encoding="utf-8"))
+    setups = json.loads(
+        pathlib.Path(os.path.join(SET, "setups.json")).read_text(encoding="utf-8")
+    )
     old = next(s for s in setups["setups"] if s["key"] == key)
     b, rule = old["base"], dict(ch["rule"])
     judged = improve.judge(b, rule)
@@ -238,7 +244,9 @@ def apply(key, words):
     first_meta = sorted(
         p for p in os.listdir(DATA) if p.startswith(f"base{b}-") and p.endswith(".json")
     )[0]
-    meta = json.load(open(os.path.join(DATA, first_meta), encoding="utf-8"))
+    meta = json.loads(
+        pathlib.Path(os.path.join(DATA, first_meta)).read_text(encoding="utf-8")
+    )
     entry = dict(
         rule,
         words=words_list,
@@ -253,9 +261,9 @@ def apply(key, words):
     )
     if b == "C":
         entry.setdefault("window", rule.get("window"))
-    json.dump(
-        {"base": b, "coins": meta["coins"], "list": [entry]},
-        open(rules_file, "w", encoding="utf-8"),
+    pathlib.Path(rules_file).write_text(
+        json.dumps({"base": b, "coins": meta["coins"], "list": [entry]}),
+        encoding="utf-8",
     )
     out_file = os.path.join(tmp, "setups.json")
     script = os.path.join(
@@ -277,7 +285,7 @@ def apply(key, words):
                 }
             )
         )
-    built = json.load(open(out_file, encoding="utf-8"))["setups"][0]
+    built = json.loads(pathlib.Path(out_file).read_text(encoding="utf-8"))["setups"][0]
     tag = new_key.lower()
     trades = []
     for t in built.get("trades") or []:
@@ -302,17 +310,21 @@ def apply(key, words):
     vs["trades"] = [
         t for t in vs.get("trades") or [] if trade_key(t["id"]) != tag
     ] + trades
-    json.dump(vs, open(VERSIONS, "w", encoding="utf-8"))
+    pathlib.Path(VERSIONS).write_text(json.dumps(vs), encoding="utf-8")
     shutil.copyfile(
         os.path.join(SET, "setups.json"), os.path.join(SET, "setups-before.json")
     )
     setups["setups"] = [new if s["key"] == key else s for s in setups["setups"]]
-    json.dump(
-        setups, open(os.path.join(SET, "setups.json"), "w", encoding="utf-8"), indent=1
+    pathlib.Path(os.path.join(SET, "setups.json")).write_text(
+        json.dumps(setups, indent=1), encoding="utf-8"
     )
-    found = json.load(open(os.path.join(SET, "found.json"), encoding="utf-8"))
+    found = json.loads(
+        pathlib.Path(os.path.join(SET, "found.json")).read_text(encoding="utf-8")
+    )
     found = [t for t in found if trade_key(t["id"]) != key.lower()] + trades
-    json.dump(found, open(os.path.join(SET, "found.json"), "w", encoding="utf-8"))
+    pathlib.Path(os.path.join(SET, "found.json")).write_text(
+        json.dumps(found), encoding="utf-8"
+    )
     shutil.rmtree(tmp, ignore_errors=True)
     return {
         "key": new_key,
@@ -333,7 +345,9 @@ def apply_proposal(key, proposal):
     import build_found
 
     rule, kind = dict(proposal["rule"]), proposal["kind"]
-    setups = json.load(open(os.path.join(SET, "setups.json"), encoding="utf-8"))
+    setups = json.loads(
+        pathlib.Path(os.path.join(SET, "setups.json")).read_text(encoding="utf-8")
+    )
     old = next((s for s in setups["setups"] if s["key"] == key), None)
     if old is None:
         raise SystemExit(json.dumps({"error": "this setup no longer runs"}))
@@ -410,7 +424,7 @@ def apply_proposal(key, proposal):
     vs["trades"] = [
         t for t in vs.get("trades") or [] if trade_key(t["id"]) != tag
     ] + trades
-    json.dump(vs, open(VERSIONS, "w", encoding="utf-8"))
+    pathlib.Path(VERSIONS).write_text(json.dumps(vs), encoding="utf-8")
     shutil.copyfile(
         os.path.join(SET, "setups.json"), os.path.join(SET, "setups-before.json")
     )
@@ -418,14 +432,16 @@ def apply_proposal(key, proposal):
         setups["setups"].append(new)
     else:
         setups["setups"] = [new if x["key"] == key else x for x in setups["setups"]]
-    json.dump(
-        setups, open(os.path.join(SET, "setups.json"), "w", encoding="utf-8"), indent=1
+    pathlib.Path(os.path.join(SET, "setups.json")).write_text(
+        json.dumps(setups, indent=1), encoding="utf-8"
     )
-    found = json.load(open(os.path.join(SET, "found.json"), encoding="utf-8"))
+    found = json.loads(
+        pathlib.Path(os.path.join(SET, "found.json")).read_text(encoding="utf-8")
+    )
     if kind != "other way":
         found = [t for t in found if trade_key(t["id"]) != key.lower()]
-    json.dump(
-        found + trades, open(os.path.join(SET, "found.json"), "w", encoding="utf-8")
+    pathlib.Path(os.path.join(SET, "found.json")).write_text(
+        json.dumps(found + trades), encoding="utf-8"
     )
     return {
         "key": new_key,
@@ -451,7 +467,7 @@ def main():
     elif (
         what == "apply-proposal"
     ):  # D169: python make_version.py apply-proposal KEY LOSSES_FILE INDEX
-        got = json.load(open(sys.argv[3], encoding="utf-8"))
+        got = json.loads(pathlib.Path(sys.argv[3]).read_text(encoding="utf-8"))
         s = next((x for x in got["setups"] if x["key"] == key), None)
         if s is None or not (0 <= int(sys.argv[4]) < len(s["proposals"])):
             raise SystemExit(

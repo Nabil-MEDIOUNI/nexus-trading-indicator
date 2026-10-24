@@ -13,6 +13,7 @@ Nothing is tuned here: the rule is the trading rule, written before this ran.
     python cockpit/research/autopsy/05_improve/no_time_exit.py [--out cockpit/research/autopsy/05_improve/no_time_exit.json]
 """
 
+import pathlib
 import argparse
 import collections
 import json
@@ -104,9 +105,10 @@ def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--out", default=os.path.join(HERE, "no_time_exit.json"))
     a = ap.parse_args()
-    found = json.load(open(FOUND, encoding="utf-8"))
+    found = json.loads(pathlib.Path(FOUND).read_text(encoding="utf-8"))
     setups = {
-        s["key"].lower(): s for s in json.load(open(SETUPS, encoding="utf-8"))["setups"]
+        s["key"].lower(): s
+        for s in json.loads(pathlib.Path(SETUPS).read_text(encoding="utf-8"))["setups"]
     }
     h = kraken_history.History()
     played, lost_track = 0, 0
@@ -174,15 +176,17 @@ def main():
         "trades_of_passing_setups": sum(r_["after"]["n"] for r_ in keep),
         "capped_in_setups": allc,
     }
-    json.dump(
-        {
-            "summary": summary,
-            "setups": sorted(
-                rows, key=lambda r_: (not r_["after"]["ok"], -r_["after"]["win"])
-            ),
-        },
-        open(a.out, "w", encoding="utf-8"),
-        indent=1,
+    pathlib.Path(a.out).write_text(
+        json.dumps(
+            {
+                "summary": summary,
+                "setups": sorted(
+                    rows, key=lambda r_: (not r_["after"]["ok"], -r_["after"]["win"])
+                ),
+            },
+            indent=1,
+        ),
+        encoding="utf-8",
     )
     print(json.dumps(summary, indent=1))
 

@@ -48,7 +48,8 @@
       <path d="${path}" fill="none" stroke="${C.ink}" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round"/>
       ${mark(1, pts[10][0], y(sweepY) + (isLow ? 16 : -16), C.ink)}${mark(2, pts[12][0], y(entryY) + ((rev !== isLow) ? 18 : -18), C.ink)}${mark(3, 380, y(stopY) + (rev !== isLow ? -14 : 14), C.ink)}${mark(4, 460, y(targetY) + (rev !== isLow ? 14 : -14), C.ink)}
     </svg>`;
-    const legend = [[1, `${win} takes ${name}'s ${lvlWord}${o.side ? `, the trade is a ${o.side === 1 ? "long" : "short"}` : ""}`, C.ink], [2, `a ${o.entry || "5m"} turn ${rev ? "back" : "through"} closes: entry`, C.ink], [3, `stop past the ${stopWord}`, C.ink], [4, `target ${o.target || "1.5R"}`, C.ink]];
+    const mid = name.replace(/^The /, "the "); // inside a sentence: "breaks the last 5m swing's high"
+    const legend = [[1, `${win} ${rev ? "takes" : "breaks"} ${mid}'s ${lvlWord}${o.side ? `, the trade is a ${o.side === 1 ? "long" : "short"}` : ""}`, C.ink], [2, `a ${o.entry || "5m"} turn ${rev ? "back" : "through"} closes: entry`, C.ink], [3, `stop past the ${stopWord}`, C.ink], [4, `target ${o.target || "1.5R"}`, C.ink]];
     // D157, the trader: "the numbers and the green checkboxes, it's not comprehensive": each list says what it is, the numbers
     // are the steps on the picture, the ticks the conditions in plain words
     const conds = (o.conds || []).length ? `<h5 class="dg-h">Its conditions</h5><p class="dg-note">${esc(o.condsNote || "Each one must be true when the turn closes, or there is no trade.")}</p><ul class="dg-conds" aria-label="The conditions">${o.conds.map((c) => `<li>${esc(plainCond(c))}</li>`).join("")}</ul>` : "";
@@ -58,7 +59,7 @@
   // rule says reversal or break, the entry candle, the stop and the target, its words the conditions
   // the setup in two plain sentences for its trade's side (D154): what happens, then where the entry, stop and target sit
   function sentence(o) {
-    const rev = o.kind !== "cont", lvl = o.first === -1 ? "low" : o.first === 1 ? "high" : "high or low", ref = o.ref || "the last swing", win = o.window || "The window";
+    const rev = o.kind !== "cont", lvl = o.first === -1 ? "low" : o.first === 1 ? "high" : "high or low", ref = (o.ref || "the last swing").replace(/^The /, "the "), win = o.window || "The window";
     const side = o.side === 1 ? "long" : o.side === -1 ? "short" : "";
     const first = rev ? `${win} takes ${ref}'s ${lvl}, then price turns back.` : `${win} breaks ${ref}'s ${lvl}, pulls back and goes on.`;
     const second = `A ${o.entry || "5m"} candle closes ${rev ? "back inside" : "on through"}: that close is the ${side ? side + " " : ""}entry. The stop sits past the ${o.stop || (rev ? "sweep" : "pullback")}, the target at ${o.target || "1.5R"}.`;

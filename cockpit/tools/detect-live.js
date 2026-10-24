@@ -34,8 +34,12 @@ for (const s of AUTOPSY) STATS[s.name] = { n: s.n, win: s.win };
 const rowAtTab = (tab, t) => { const nC = tab.cols.length, tmin = (t - Fe.EPOCH) / MIN; let lo = 0, hi = tab.n; while (lo < hi) { const m = (lo + hi) >> 1; if (tab.rows[m * nC] <= tmin) lo = m + 1; else hi = m; } return lo - 1; };
 
 // the closed candles of a coin up to `now`, with the warm up each engine needs
+// D182: a candle is closed when its last minute is stored, not when the clock passed its end (XRP, 24 Oct 20:10 Berlin: the 5m
+// candle read before the keeper stored its last minute gave the 20:08 close as the entry); a coin's run stops at its minutes
 function candlesOf(db, coin, now) {
-  const closed = (tf, from, ms) => T.load(db, coin, tf, from, now).filter((b) => b.time + ms <= now);
+  let cov = null; try { cov = db.prepare("SELECT MAX(t1) AS t FROM span WHERE pair=?").get(coin); } catch (e) { cov = null; } // a store without spans: the clock
+  const end = cov && cov.t ? Math.min(now, cov.t) : now;
+  const closed = (tf, from, ms) => T.load(db, coin, tf, from, now).filter((b) => b.time + ms <= end);
   const b5 = closed("5m", now - 50 * DAY, M5);
   const m1q = db.prepare("SELECT t, o, h, l, c FROM m1 WHERE pair=? AND t>=? AND t<? ORDER BY t");
   return {
@@ -175,7 +179,8 @@ function scan(coin, c, now, from, db) {
             const [R_, , , entry, stop, target, T0, exit, filledAt, exitAt, offWhy] = got.res;
             fired.add(s.family || String(s.name).split(", ")[0]);
             // D173 (19.7a): a limit order stands at its price from the turn's close (the position fixed, drawn, placed on Kraken by
-            // the trader); it fills when a wick reaches it, or ends unfilled: the target came first or the window ended
+            // the trader); it fills when a wick reaches it, or ends unfilled: the target came first or the window ended. D179: in the
+            // trade since its fill (a limit filled an hour after its order ran an hour less), as the server's settle says it too
             const limit = s.rule.entry === "mid", unfilled = exit === "unfilled";
             const offSay = unfilled ? `The limit order at ${said(entry)} was not filled: ${offWhy === "target" ? "price reached the target first" : "the window ended"}. No trade` : null;
             out.push(finding(coin, `autopsy|${s.key}|${T0}|${side}`, { side, kz: p.kz, tf: conf === "c5" ? "5m" : "15m", setup: s.name, orderAt: T0, touchAt: row.touchAt, entry, stop, target, facts: [
@@ -183,7 +188,7 @@ function scan(coin, c, now, from, db) {
               ...s.rule.conds.map((cd, i) => ({ t: T0, text: s.rule.words[i].replace(/^./, (q) => q.toUpperCase()) })),
               { t: T0, text: `${conf === "c5" ? "5m" : "15m"} ${f2.choch ? "change of character" : "break of structure"} ${side === 1 ? "up" : "down"} closed: ${limit ? `a limit order at ${said(entry)} (the middle of the turn)` : `entry at its close (${said(entry)})`}, stop ${said(stop)}, target ${said(target)}` },
               ...(unfilled ? [{ t: T0, text: offSay }] : []),
-            ], study: studyOf(s), live: unfilled ? { state: "expired", since: T0, expiredAt: T0, why: offSay } : { state: exit ? "closed" : filledAt ? "active" : "entry", since: T0 }, result: exit && !unfilled ? { exit, R: R_, at: exitAt } : undefined }));
+            ], study: studyOf(s), live: unfilled ? { state: "expired", since: T0, expiredAt: T0, why: offSay } : { state: exit ? "closed" : filledAt ? "active" : "entry", since: filledAt || T0 }, result: exit && !unfilled ? { exit, R: R_, at: exitAt } : undefined }));
           }
         }
       }
@@ -253,10 +258,17 @@ function scan(coin, c, now, from, db) {
         // the best waiting variant (by its backtest) would trade by its own rules if its turn closed at its trigger now: the entry
         // at that close, the stop by its rule at the present, the target by its rule. A market entry is the turn's close itself, so
         // it is said as expected; the store keeps it as first shown and ends the row if price goes past its stop before the turn.
+        // D181: the candle the trigger's swing point was made on (the level's take when the level is the stricter price)
+        const needAt = (frame, side, rev) => {
+          const p = frame && frame.internal && frame.internal.pending, v = p ? (side === 1 ? p.up : p.down) : null;
+          if (v == null) return null;
+          const at = side === 1 ? p.upAt : p.downAt;
+          return rev || need(frame, side, rev) === v ? at : row.touchAt;
+        };
         const planOf = (side, rev, g) => {
           const o = { level };
-          if (g.wait.has("c5")) o.need5 = need(ctx.f5, side, rev);
-          if (g.wait.has("c15")) o.need15 = need(ctx.f15, side, rev);
+          if (g.wait.has("c5")) { o.need5 = need(ctx.f5, side, rev); o.need5At = needAt(ctx.f5, side, rev); }
+          if (g.wait.has("c15")) { o.need15 = need(ctx.f15, side, rev); o.need15At = needAt(ctx.f15, side, rev); }
           // every waiting variant, the best backtest first, until one gives a position; none: the first one says why
           const waiting = g.vars.filter((v) => !v.t).sort((a, b) => ((STATS[b.s.name] || {}).win || 0) - ((STATS[a.s.name] || {}).win || 0));
           let why = null, wide = null;

@@ -1972,7 +1972,7 @@ test.describe("the Lab", () => {
     const other = { ...forming, id: "live|ALGO|f2|3|1", side: 1, setup: "London: Asia low break (forming)", orderAt: at + 900000, touchAt: at + 900000, plan: { level: 0.0962, need5: 0.0965, entry: 0.0965, stop: 0.0955, target: 0.098, expected: true, key: "L1" }, live: { state: "forming", since: at + 900000 } }; // D177: a trade to take: it forms with its position
     expect(await post({ findings: [forming, entry, other], source: "live" })).toBe(200);
     await page.evaluate(() => NexusAlerts.pollLive());
-    await expect(page.getByText(/ALGO long: take it if it enters: London: Asia low break/).locator("visible=true").first()).toBeVisible();
+    await expect(page.getByText(/ALGO long: take it if it enters: (When a (5m|15m) candle closes (above|below) [0-9.]+. )?London: Asia low break/).locator("visible=true").first()).toBeVisible();
     await page.evaluate(() => NexusAlerts.pollLive()); // once
     expect(await page.evaluate(() => NexusAlerts.inbox.filter((x) => x.text === "ALGO long: take it if it enters").map((x) => x.href))).toEqual(["/live/trade/" + encodeURIComponent(other.id)]);
     await page.goto(`/live/trade/${encodeURIComponent(entry.id)}?asof=${ASOF}`);
@@ -2115,17 +2115,20 @@ test.describe("the Lab", () => {
     expect((await trades(page))[0].drawings).toEqual([]);
   });
 
-  test("the replay plays at 3 candles a second by default", async ({ page, app }) => {
+  test("the replay plays at 10 candles a second by default", async ({ page, app }) => {
+    // D179, the trader: "Replay should use 10 candles/s by default instead"
     seed(app, 1);
     await openLab(page);
-    await expect(page.locator("#rpSpeed")).toHaveValue("3");
+    await expect(page.locator("#rpSpeed")).toHaveValue("10");
     const m0 = await page.evaluate(() => ChartView.chart.replay.state().moment);
     await page.locator("#rpPlay").click();
-    await page.waitForTimeout(2000);
-    await page.locator("#rpPlay").click();
-    const steps = (await page.evaluate(() => ChartView.chart.replay.state().moment) - m0) / 900000;
-    expect(steps).toBeGreaterThanOrEqual(4); // about 6 in 2 seconds
-    expect(steps).toBeLessThanOrEqual(8);
+    await page.waitForTimeout(1000);
+    const s = await page.evaluate(() => ChartView.chart.replay.state());
+    if (s.playing) await page.locator("#rpPlay").click();
+    const steps = (s.moment - m0) / 900000;
+    // about 10 in a second, or the present reached sooner (the replay then follows the live price by itself)
+    expect(steps >= 6 || s.atEnd).toBe(true);
+    expect(steps).toBeLessThanOrEqual(14);
   });
 
   test("switching trades and timeframes never shows a blank chart, and fast switches keep the replay at the moment", async ({ page, app }) => {
@@ -2286,7 +2289,7 @@ test.describe("the Lab", () => {
     const id = idOf(1), saved = async (k = id) => (await trades(page)).find((t) => t.id === k);
     await page.locator('[data-grade="A"]').click();
     const size = (sel) => page.locator(sel).evaluate((el) => ({ tag: el.tagName, h: Math.round(el.getBoundingClientRect().height), whole: el.scrollHeight <= el.clientHeight + 1, lines: el.value.split("\n").length }));
-    expect(await size("#labName")).toEqual({ tag: "TEXTAREA", h: 32, whole: true, lines: 1 }); // one line while it is short
+    await expect.poll(() => size("#labName")).toEqual({ tag: "TEXTAREA", h: 32, whole: true, lines: 1 }); // one line while it is short (once the grade showed it)
     const long = "London previous 4H high rejection, then a 5m change of character through the 15m support, short into the Asia range";
     await page.locator("#labName").fill(long);
     const name = await size("#labName");
@@ -2299,8 +2302,7 @@ test.describe("the Lab", () => {
     const why = await size("#labWhy");
     expect([why.tag, why.h > 50, why.whole, why.lines]).toEqual(["TEXTAREA", true, true, 1]);
     await page.reload(); await ready(page);
-    expect((await size("#labName")).whole).toBe(true); // and after a reload
-    expect((await size("#labName")).h).toBe(name.h);
+    await expect.poll(async () => { const x = await size("#labName"); return [x.whole, x.h]; }).toEqual([true, name.h]); // and after a reload, once it grew
     // Claude's suggestions: there until one is used or they are dismissed
     await page.getByRole("button", { name: "Suggest names" }).click();
     await expect(page.locator("[data-use-name]")).toHaveCount(3);

@@ -179,8 +179,11 @@
     if (!kz || !ref || ref.end > kz.start) return null;
     const i0 = at(b5, kz.start), i1 = at(b5, kz.end), g0 = at(b5, ref.end);
     // a 5m candle Kraken does not have is five minutes without a trade (price did not move, TradingView leaves it out too): the
-    // killzone counts when it traded in at least six candles (JTO has 40 percent of its candles, CRV 59)
-    if (i1 - i0 < 6) return null;
+    // killzone counts when it traded in at least six candles (JTO has 40 percent of its candles, CRV 59). D179: a rule for a whole
+    // window; one still running (its end past the last candle, read live) has its row from its first closed candle, else nothing
+    // set up in its first 30 minutes (the trader, 2026-10-24: "the system did not show them forming")
+    const lastBar = b5[b5.length - 1], running = !!lastBar && i1 >= b5.length && lastBar.time + 5 * 60000 < kz.end;
+    if (i1 - i0 < (running ? 1 : 6)) return null;
     // A: the gap from the reference session's end to the open
     let gh = -Infinity, gl = Infinity;
     for (let i = g0; i < i0; i++) { if (b5[i].high > gh) gh = b5[i].high; if (b5[i].low < gl) gl = b5[i].low; }

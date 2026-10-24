@@ -81,9 +81,10 @@
   function state() {
     const now = Date.now(), last = det && det.lastRunAt, said = last ? `The last check was at ${hhmm.format(new Date(last))} Berlin.` : "No check yet.";
     if (unreachable) return ["warn", "Server not reachable", "The Cockpit's server does not answer: nothing is detected or settled until it is back."];
+    if (det && det.paused) return ["off", "Paused", "You paused the system: nothing new is detected until you resume. Open trades still close by themselves."];
     if (det && det.detector === false) return ["warn", "Detection off", "The server runs without the detector: no setup is found."];
     if (det && det.lastError) return ["warn", "Detection error", `The last check failed: ${det.lastError}. ${said}`];
-    if (det && det.catchingUp) return ["busy", "Catching up", `The system is getting the candles it missed, then checks them. ${said}`];
+    if (det && det.catchingUp) return ["busy", "Catching up", `The system is getting the candles it missed${det.coveredUntil ? ` (they reach ${hhmm.format(new Date(det.coveredUntil))} Berlin)` : ""}, then checks them for trades. Live keeps working meanwhile. ${said}`];
     if (det && (det.behind || (last && now - last > LATE))) return ["warn", "Detection late", `The detector should check every five minutes. ${said}`];
 
     if (FEED[feed]) return FEED[feed];
@@ -98,7 +99,44 @@
     document.getElementById("liveStatus").textContent = s[1];
     chip.dataset.tip = s[2];
     chip.dataset.state = s[0];
+    // D179: Pause beside it, and the account in the top bar (the book's state, /api/live/status)
+    const pb = document.getElementById("pauseBtn");
+    if (pb) {
+      const on = !!(det && det.paused);
+      pb.setAttribute("aria-pressed", String(on));
+      pb.setAttribute("aria-label", on ? "Resume the system" : "Pause the system");
+      pb.dataset.tip = on ? "Resume: the detector looks for new setups again from now" : "Pause the system: nothing new is detected until you resume";
+      pb.innerHTML = `<svg class="ic" aria-hidden="true" focusable="false"><use href="#${on ? "i-play" : "i-pause"}"/></svg>`;
+    }
+    const a = det && det.account, ta = document.getElementById("topAcct");
+    if (ta) {
+      ta.hidden = !a;
+      if (a) {
+        const pc = (x) => `${x > 0 ? "+" : ""}${(+x).toFixed(2)}%`, tone = (x) => (x > 0 ? "up" : x < 0 ? "down" : "");
+        const eq = document.getElementById("topAcctEq"), dy = document.getElementById("topAcctDay");
+        eq.textContent = pc(a.equityPct); eq.className = tone(a.equityPct);
+        dy.textContent = a.stopped ? "stopped" : pc(a.todayPct); dy.className = a.stopped ? "down" : tone(a.todayPct);
+        ta.dataset.tip = `Account ${a.n}: ${pc(a.equityPct)}, ${+(a.targetPct - a.equityPct).toFixed(2)}% to the target, ${+(a.equityPct - a.floorPct).toFixed(2)}% above the floor. Today ${pc(a.todayPct)}${a.stopped ? ", stopped by your day limit" : `, ${+(+a.lostPct).toFixed(2)}% lost of your ${a.budgetPct}% limit`}. Open your accounts`;
+      }
+    }
   }
+  document.addEventListener("click", async (e) => {
+    const pb = e.target.closest && e.target.closest("#pauseBtn"); if (!pb) return;
+    const on = !(det && det.paused);
+    pb.disabled = true;
+    try {
+      const r = await fetch("/api/settings", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ paused: on }) });
+      if (!r.ok) throw new Error(String(r.status));
+      const j = await r.json();
+      det = Object.assign({}, det, { paused: !!(j.settings && j.settings.paused) });
+      document.dispatchEvent(new CustomEvent("nexus-settings", { detail: { settings: j.settings } }));
+      if (typeof toast === "function") toast(on ? "Paused: nothing new is detected until you resume" : "Resumed: the detector looks again from now", false);
+    } catch (err) { if (typeof toast === "function") toast("Not changed: the server does not answer", true); }
+    pb.disabled = false;
+    paint();
+  });
+  document.addEventListener("nexus-settings", (e) => { const s = e.detail && e.detail.settings; if (s && det && det.paused !== !!s.paused) { det = Object.assign({}, det, { paused: !!s.paused }); paint(); } });
+  document.addEventListener("nexus-fresh", () => ask());
   async function ask() {
     try { const r = await fetch("/api/live/status", { cache: "no-store" }); if (!r.ok) throw new Error(r.status); det = await r.json(); unreachable = false; }
     catch (e) { unreachable = true; }
@@ -120,8 +158,7 @@
       if (typeof Activity !== "undefined") Activity.set("server-job", running ? `${JOB[running] || running}: ${STEP[j.step] || j.step || "running"}, ${mins} min` : null);
     } catch (e) { /* the server does not answer: the chip says so */ }
     if (typeof Activity !== "undefined") {
-      const cu = det && det.catchingUp, to = det && det.coveredUntil;
-      Activity.set("catch-up", cu ? `Catching up the missed time${to ? `: candles to ${hhmm.format(new Date(to))}` : ""}` : null);
+      Activity.set("catch-up", null); // D182: the status chip is the catch up's one indication
     }
     jobTimer = setTimeout(askJobs, running || (det && det.catchingUp) ? 10000 : 30000);
   }

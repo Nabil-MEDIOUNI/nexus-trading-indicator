@@ -5,6 +5,7 @@ updates itself by itself"). The trader's own sequence first, then a seeded rando
 must hold after each step. A fake Claude keeps every prompt it is given, so the test reads what Claude saw.
 Run with: npm run test:server"""
 
+import pathlib
 import json
 import os
 import random
@@ -144,7 +145,11 @@ class Follows(base.ServerCase):
 
     def notes(self):
         p = os.path.join(server.LAB_DIR, "system-notes.json")
-        return json.load(open(p, encoding="utf-8")) if os.path.exists(p) else []
+        return (
+            json.loads(pathlib.Path(p).read_text(encoding="utf-8"))
+            if os.path.exists(p)
+            else []
+        )
 
     # ---- the trader's own sequence, 2026-10-11
     def test_lock_talk_delete_both_unlock_move_lock_talk_again(self):

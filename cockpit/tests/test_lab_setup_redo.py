@@ -3,6 +3,7 @@
 and checks what was applied: the name, one script replacing the old lines, each trade redone and used, nothing left over.
 Run with: npm run test:server"""
 
+import pathlib
 import json
 import os
 import unittest
@@ -123,7 +124,7 @@ class SetupRedo(base.ServerCase):
 
     def prompts(self):
         return [
-            open(os.path.join(self.fake_dir, f), encoding="utf-8").read()
+            pathlib.Path(os.path.join(self.fake_dir, f)).read_text(encoding="utf-8")
             for f in sorted(os.listdir(self.fake_dir))
             if f.startswith("prompt-")
         ]

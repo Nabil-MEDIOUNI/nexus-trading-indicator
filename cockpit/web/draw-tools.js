@@ -16,7 +16,7 @@ const DrawTools = (function () {
   const DEFAULTS = {
     horzray: { color: "rgba(247, 82, 95, 1)", width: 1, dash: 0, text: "", textColor: "rgba(0, 0, 0, 1)", fontSize: 10, showPrice: true }, // showPrice on, like the trader's TradingView (read 2026-10-03)
     path: { color: "rgba(0, 0, 0, 1)", width: 2, dash: 0 },
-    rect: { border: "rgba(0, 0, 0, 0)", width: 1, dash: 2, fill: "rgba(247, 82, 95, 0.2)", extendRight: true, middle: { show: false, color: "rgba(0, 0, 0, 1)", dash: 2 }, text: "", textColor: "rgba(0, 0, 0, 1)", fontSize: 10, bold: true },
+    rect: { border: "rgba(0, 0, 0, 0)", width: 1, dash: 2, fill: "rgba(247, 82, 95, 0.2)", extendRight: false, middle: { show: false, color: "rgba(0, 0, 0, 1)", dash: 2 }, text: "", textColor: "rgba(0, 0, 0, 1)", fontSize: 10, bold: true },
     fib: {
       levels: [[0, "rgba(0, 0, 0, 1)"], [0.5, "#4caf50"], [1, "rgba(0, 0, 0, 1)"], [-0.236, "rgba(247, 82, 95, 1)"], [-0.618, "rgba(247, 82, 95, 1)"]].map(([coeff, color]) => ({ coeff, color })),
       width: 2, trend: { color: "#808080", width: 2, dash: 2 }, extendRight: true, showCoeffs: true, showPrices: false, fontSize: 10,
@@ -75,7 +75,11 @@ const DrawTools = (function () {
     // Saved on the server per coin, a moment after each change; a change still waiting is sent when the page closes (a refresh
     // never loses it). Nothing is saved for a coin whose drawings did not load: an empty list must never overwrite them.
     let saveTimer = 0, pending = null, loaded = false;
-    const send = (body, keepalive) => fetch("/api/drawings", { method: "POST", headers: { "Content-Type": "application/json" }, body, keepalive }).catch(() => {});
+    // D180: a save the server refuses, or one that cannot reach it, is said (the chart still shows the drawing, the server would
+    // not have it); a page that closes sends with keepalive, which browsers allow up to 64 KB, so a larger list goes as usual
+    const send = (body, keepalive) => fetch("/api/drawings", { method: "POST", headers: { "Content-Type": "application/json" }, body, keepalive: keepalive && body.length < 60000 })
+      .then(async (r) => { if (!r.ok) { const j = await r.json().catch(() => ({})); throw new Error(j.error || `the server answered ${r.status}`); } })
+      .catch((e) => { if (!keepalive && typeof toast === "function") toast(`Your drawing was not saved: ${e.message}`, true); });
     function save() {
       if (ui.memory) { if (ui.memory.onChange) ui.memory.onChange(list); return; }
       if (!loaded) return;
@@ -121,7 +125,8 @@ const DrawTools = (function () {
     const paneAt = (p) => { const top = nc.rsiTop ? nc.rsiTop() : null; return top != null && rsiSer() && p.y >= top ? "rsi" : "main"; };
     const into = (p, pane) => ({ x: p.x, y: p.y - topOf(pane) });
     // ---- coordinates: pixel <-> time / price, with the weak magnet
-    const px = (pt) => ({ x: nc.xOf(pt.t), y: ser().priceToCoordinate(pt.p) });
+    const xAt = (t) => (nc.xAt ? nc.xAt(t) : nc.xOf(t)); // D179: every drawing at its exact minute, on any timeframe
+    const px = (pt) => ({ x: xAt(pt.t), y: ser().priceToCoordinate(pt.p) });
     function pointAt(x, y, useMagnet) {
       let t = nc.timeOf(x), p = ser().coordinateToPrice(y);
       if (t == null || p == null) return null;
@@ -222,7 +227,13 @@ const DrawTools = (function () {
         for (const q of P.slice(1)) ctx.lineTo(q.x, q.y);
         if (d === draft && hover) ctx.lineTo(hover.x, hover.y);
         ctx.stroke(); ctx.setLineDash([]);
-        if (s.text && d !== draft) { const q = P[P.length - 1]; text(ctx, s.text, q.x + 6, q.y, s.textColor || s.color, s.fontSize || 12, "left", "middle"); } // a named leg says its name at its end
+        if (s.bracket && P.length === 2) {
+          // D179: a span of time (the set up): a tick at each end, so it is plainly bounded, the name centred above it
+          ctx.strokeStyle = s.color; ctx.lineWidth = 1; ctx.beginPath();
+          for (const q of P) { ctx.moveTo(q.x, q.y - 5); ctx.lineTo(q.x, q.y + 5); }
+          ctx.stroke();
+          if (s.text) text(ctx, s.text, (P[0].x + P[1].x) / 2, Math.min(P[0].y, P[1].y) - 9, s.textColor || s.color, s.fontSize || 11, "center", "middle");
+        } else if (s.text && d !== draft) { const q = P[P.length - 1]; text(ctx, s.text, q.x + 6, q.y, s.textColor || s.color, s.fontSize || 12, "left", "middle"); } // a named leg says its name at its end
       } else if (d.tool === "rect") {
         const a = P[0], b = P[1] || hover || a, x1 = Math.min(a.x, b.x), x2 = s.extendRight ? size.width : Math.max(a.x, b.x), y1 = Math.min(a.y, b.y), y2 = Math.max(a.y, b.y);
         ctx.fillStyle = s.fill; ctx.fillRect(x1, y1, x2 - x1, y2 - y1);
@@ -260,7 +271,7 @@ const DrawTools = (function () {
         const e = d.points[0], st = d.points[1], tg = d.points[2], up = d.tool === "long" ? 1 : -1;
         // the trade first (positionLook): the zones reach as far as the trade went when it outlasted the drawn width
         const L = positionLook(d);
-        const xa = P[0].x, xb = nc.xOf(L.end), ye = P[0].y, ys = ser().priceToCoordinate(st.p), yt = ser().priceToCoordinate(tg.p);
+        const xa = P[0].x, xb = xAt(L.end), ye = P[0].y, ys = ser().priceToCoordinate(st.p), yt = ser().priceToCoordinate(tg.p);
         // the zones, TradingView's colors (rgba 0.22)
         ctx.fillStyle = s.profit; ctx.fillRect(xa, Math.min(ye, yt), xb - xa, Math.abs(yt - ye));
         ctx.fillStyle = s.stop; ctx.fillRect(xa, Math.min(ye, ys), xb - xa, Math.abs(ys - ye));
@@ -268,7 +279,7 @@ const DrawTools = (function () {
         // stop or the target once touched, in the colour of the zone it is in, and a dashed line from the entry to that point,
         // like TradingView (the trader, 2026-10-05: it was filled candle by candle, in steps).
         if (L.fill) {
-          const x1 = nc.xOf(L.fill.t1), x2 = nc.xOf(L.fill.t2), y2 = ser().priceToCoordinate(L.fill.p2);
+          const x1 = xAt(L.fill.t1), x2 = xAt(L.fill.t2), y2 = ser().priceToCoordinate(L.fill.p2);
           if (x1 != null && x2 != null && y2 != null) {
             ctx.fillStyle = L.fill.win ? "rgba(34,171,148,0.30)" : "rgba(247,82,95,0.30)";
             ctx.fillRect(x1, Math.min(ye, y2), Math.max(1, x2 - x1), Math.abs(y2 - ye));
@@ -318,7 +329,7 @@ const DrawTools = (function () {
     }
     function handlesOf(d) {
       if (d.tool === "long" || d.tool === "short") {
-        const xa = nc.xOf(d.points[0].t), xb = d.points[3] ? nc.xOf(d.points[3].t) : xa + 120;
+        const xa = xAt(d.points[0].t), xb = d.points[3] ? xAt(d.points[3].t) : xa + 120;
         return [{ x: xa, y: ser().priceToCoordinate(d.points[0].p), i: 0 }, { x: xa, y: ser().priceToCoordinate(d.points[1].p), i: 1 }, { x: xa, y: ser().priceToCoordinate(d.points[2].p), i: 2 }, { x: xb, y: ser().priceToCoordinate(d.points[0].p), i: 3 }];
       }
       return d.points.map((pt, i) => Object.assign(px(pt), { i }));
@@ -383,15 +394,35 @@ const DrawTools = (function () {
     // chart's candles after the entry's candle stand in.
     const minutes = new Map(); // key -> bars, or "loading", or "none"
     let minutesVer = 0; // grows when minutes arrive: the worked-out trades below are stale then
+    // D179, the trader: "the green/red color background of the tool is not being drawn live on the live trades": the minutes were
+    // asked once and kept for good, so on a trade still running the block stopped where the first answer ended. A window that
+    // reaches the present is asked again every 20 seconds (the last answer stays until the new one is in).
+    const fetchedAt = new Map(), refreshing = new Set();
     function minutesFor(e, to) {
       const coin = nc.coin, key = `${coin}|${e.t}|${to}`, got = minutes.get(key);
-      if (got !== undefined) return got;
+      const ask = (tf) => CandleClient.get(coin, tf, e.t - CandleClient.TF_MS[tf], to, false).then((r) => r.bars, () => []);
+      const fetch = () => ask("1m").then((b) => (b.length ? b : ask("5m"))).then((b) => { refreshing.delete(key); fetchedAt.set(key, Date.now()); if (b.length || !Array.isArray(minutes.get(key))) minutes.set(key, b.length ? b : "none"); minutesVer++; if (coin === nc.coin) redraw(); });
+      if (got !== undefined) {
+        const at = fetchedAt.get(key) || 0;
+        if (got !== "loading" && to > at - 60000 && Date.now() - at > 20000 && !refreshing.has(key) && typeof CandleClient !== "undefined") { refreshing.add(key); fetch(); }
+        return got;
+      }
       if (typeof CandleClient === "undefined") return "none";
       minutes.set(key, "loading");
-      const ask = (tf) => CandleClient.get(coin, tf, e.t - CandleClient.TF_MS[tf], to, false).then((r) => r.bars, () => []);
-      ask("1m").then((b) => (b.length ? b : ask("5m"))).then((b) => { minutes.set(key, b.length ? b : "none"); minutesVer++; if (coin === nc.coin) redraw(); });
+      fetch();
       if (minutes.size > 200) minutes.delete(minutes.keys().next().value);
       return "loading";
+    }
+    // a trade still running at the chart's present: its last point is the chart's live price (the minutes end at the last closed
+    // one), and a price at the stop or the target ends it there, as the server settles it
+    function liveTail(best, d, e, st, tg, up, limit) {
+      const tail = nc.bars.length ? nc.bars[nc.bars.length - 1] : null, now = Date.now();
+      if (!best || best.exit || best.entered == null || !tail || limit < now - 2 * 60000) return best;
+      const lastT = best.path.length ? best.path[best.path.length - 1].t : best.entered;
+      if (tail.time + nc.tfMs() < lastT) return best; // the minutes run past the chart's last candle: they are the truth
+      const p = tail.close, hit = up * (p - st.p) <= 0 ? st.p : up * (p - tg.p) >= 0 ? tg.p : null;
+      const path = best.path.filter((x) => x.t <= tail.time).concat([{ slot: tail.time, t: Math.min(now, tail.time + nc.tfMs()), p: hit != null ? hit : p }]);
+      return { path, exit: hit != null ? path[path.length - 1] : null, entered: best.entered };
     }
     // The trade on a list of minutes, up to the limit (the chart's moment).
     function playMinutes(fine, d, e, st, tg, up, limit) {
@@ -402,12 +433,13 @@ const DrawTools = (function () {
         if (!entered) { if (d.market || (b.low <= e.p && e.p <= b.high)) entered = Math.max(b.time, e.t); else continue; } // d.market: a rules setup, in at its entry moment
         const hitStop = up === 1 ? b.low <= st.p : b.high >= st.p, hitTarget = up === 1 ? b.high >= tg.p : b.low <= tg.p;
         if (hitStop || hitTarget) { exit = { t: b.time, p: hitStop ? st.p : tg.p }; break; } // one minute touching both counts the stop
-        // one point per chart candle: the last close inside it
+        // one point per chart candle: the last close inside it, at that minute's own close (D179: exact to the minute on any
+        // timeframe, as the position's own edges)
         const slot = nc.barAt(b.time), at = slot ? slot.time : b.time;
-        if (last && last.slot === at) last.p = b.close; else { last = { slot: at, t: at, p: b.close }; path.push(last); }
+        if (last && last.slot === at) { last.p = b.close; last.t = b.time + bms; } else { last = { slot: at, t: b.time + bms, p: b.close }; path.push(last); }
       }
-      if (exit) { const slot = nc.barAt(exit.t); path.push({ t: slot ? slot.time : exit.t, p: exit.p }); exit = path[path.length - 1]; }
-      return { path, exit, entered: entered == null ? null : (nc.barAt(entered) || { time: entered }).time };
+      if (exit) { path.push({ t: exit.t, p: exit.p }); exit = path[path.length - 1]; }
+      return { path, exit, entered };
     }
     // A trade runs until its stop or its target is touched (the trader's rule: no time exit), so the drawn width never ends
     // it (2026-10-05: a narrow position said "Open +0.36R" under the badge "Stop hit -1R"). The minutes are asked for one day
@@ -424,7 +456,7 @@ const DrawTools = (function () {
         const to = e.t + days * DAY, fine = minutesFor(e, to);
         if (!Array.isArray(fine)) { waiting = fine === "loading"; break; } // loading or none: what the shorter reach gave, or the chart's own candles
         best = playMinutes(fine, d, e, st, tg, up, limit);
-        if (best.exit || limit <= to || to >= Date.now()) return keep(best);
+        if (best.exit || limit <= to || to >= Date.now()) return keep(liveTail(best, d, e, st, tg, up, limit));
       }
       if (best) return keep(best);
       // The chart's own candles stand in. While the minutes are on their way this is a first guess, kept inside the drawn

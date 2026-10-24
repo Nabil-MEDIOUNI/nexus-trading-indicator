@@ -3,6 +3,71 @@
 Kept at the trader's request from the edge program (D142) on. The decision log in `docs/cockpit.md` section 0.3 holds the reasons;
 this file lists what changed, newest first. Plain English, Berlin time.
 
+## Unreleased, branch `best-trade`
+
+### D182, accuracy of entries, setting up and the page's speed (2026-10-24 night)
+
+- A 5m candle counts as closed only when its last minute is stored. A run read XRP before its 20:09 minute was in and entered at the 20:08 close (1.2737 instead of 1.27573). The server now waits for every coin's minutes before a run, and the detector never reads past them.
+- Setting up shows from a window's first candle (D180). A structure break setup has no setting up stage by its rule. Replayed over the last 24 hours on today's engine (289 runs, 15 coins): every one of the 19 trades on a take showed its setting up row before it entered, 10 minutes at least, 40 in the middle; no shown position moved; each of the 892 setting up rows that ended said why.
+- The chart's set up band says when the level was taken and how long before the entry (it said "Set up 19h 30m", which read like a setup forming for 19 hours).
+- Lines start at the first 1m minute that reached their price, on every timeframe.
+- A setting up alert leaves the bell when its row no longer sets up, so no alert opens a page that shows nothing. A setting up row that ended stays 30 minutes on Live, in its own section with its reason.
+- Price alerts work with no page open: the server checks them every 10 seconds on the newest minutes and sends a Windows notification.
+- Catching up is said once, in the top bar's status chip. Live keeps its rows and refreshes them while it runs.
+- Opening a trade from Live, an alert or a link shows it at once from its own record. The detector's runs give way to the page.
+- Live, its window cards, its footer and Forward count the same trades: the ones the system takes, one per take and one per coin at a time, each on the day and in the window it entered. A reading the system does not take is named on its take's page, not counted on Live. Yesterday's last window up to 02:00 is today's first card. The footer says Forward test today; the top bar's Today is your account.
+- Help is a page: How it works in its three parts, then every setup family by rank, each with its picture, its steps in words, its variants and its years, at its own address. The page stands still, its contents and its part scroll on their own.
+- The chart's time axis runs on past the last candle, with its marks and the crosshair's date and time, as TradingView's does.
+- Every clickable thing shows the hand, the coin chips in Settings included. The name box of a review fits its words after a reload.
+
+### D181, a setting up row's position follows its trigger (2026-10-24 evening)
+
+- A setup setting up draws its expected position at the close it waits for. When a newer swing point moves that close (BNB: from 717.21 to 719.09, as TradingView's candles have it), the position moves with it and the row says from where and when. It stayed at the first swing point before, away from its own trigger line.
+- The server never saves over a file it could not read (the forward record, the settings, the notes, the alerts, the setups' scripts): it says the file is busy and tries again. Every file is on the disk before it replaces the old one.
+- Errors come in plain words with a code: a store that is busy is a 503, a script that crashed or ran too long says so, its traceback stays in the server's log. Screenshots are kept only as PNG or JPEG. Delete everything says which files another program held.
+- Settings never shows or saves defaults when your settings could not be read. The Improve page shows the server's own reason. A drawing that was not saved says so. Alerts that could not be read keep the last list.
+- The server and the test runs are clean: no warning, no traceback, no unclosed file or connection.
+- The line of the close a setting up trade waits for starts on the candle that made its swing point. It started at the take, in the air (BNB, 24 Oct: at 17:00 instead of 19:10), because the server dropped that candle's time. Takes effect after a restart of the server.
+- A trade's position, entry, stop, target and exit mark sit at their exact minute inside their candle on every timeframe, the same as the drawing tools. A forming trade's position is drawn at its own timeframe's next close, whatever timeframe you view.
+- Opening a trade that is folded under another reading of the same take selects that row in the list and scrolls to it.
+
+### D180, the walk of D179 (2026-10-24 afternoon)
+
+- Setting up shows from a window's first closed candle. It showed only from minute 30 of each window (a rule for a whole window read on a window still running), so a setup taken before the window, or one that turned early, seemed to appear from nowhere.
+- Your trade closes the moment a wick touches its stop or target: the server reads its coin's newest minutes every 10 seconds, the one still forming included, and Live, the chart and the alert follow within seconds. A close showed 1 to 3 minutes late before.
+- A limit order's trade counts from its fill, not its order.
+- Alerts say what to do or what happened: the entry, stop and target when it enters, the level, the minute and your account when it closes. Each kind has its icon and colour and its own sound, and your trade's entry or close is its own desktop notification.
+- Live keeps its columns and adds Closes today beside Open R: of the backtest's trades of the setup and its stop size that ran this long, the share that closed before midnight. A setup not entered yet shows it as if it entered now, in grey. Your trade and Next show each setup's rank and keep their header at the top.
+- The Chart's Live trades draw the picked trade's whole position, framed from its entry. Leaving the panel gives you your chart back as it was.
+- Plan of the day in three short parts: the day's windows, your day, the setups now.
+- How it works keeps one height on every tab, and its three diagrams are redrawn: every arrow ends at its box, no label on a line.
+- Forward and Backtest open in 0.4 seconds (2.2 before): the list loads without the backtest's facts, a trade's whole record comes when it opens, and large answers are compressed.
+- On a phone the bottom bar's words never run into each other.
+- No other site can show the Cockpit in a frame. `npm audit` is clean and runs in CI.
+- Removed what nothing used: the old Journal home script (it asked the server every 30 seconds for nothing), an engine file and 378 style rules.
+
+### D179, the scout and the bodyguard (2026-10-24)
+
+- The system is two parts. The scout finds every setup, forward tests every one and measures each setup. The bodyguard (your book) protects your account and only reads what the scout found. A test proves your book never changes a scout file.
+- The best trade study, its rules written before it ran: choosing the best trade by value, or waiting for a better one still setting up, does not beat taking the first trade that enters. Neither brake near the floor wins, and neither does easing off near the goal or risking less after a losing day. Live keeps first come. Every number is in `research/autopsy/00_rules.md`.
+- Your account works like the account you trade: the day starts at midnight Berlin time (it was 00:30 UTC), the day's loss is counted against the balance the day started with, and a trade may at worst touch the floor, never cross it. When the account passes +10% or touches the floor, a new one starts at that minute.
+- The Accounts page (in the rail): the account running now with its path from the floor to the target, and every account, each opening to the trades it took.
+- Live's head is a dashboard: your account with its path, today against your day limit, and the forward test. The footer carries the system's state: the day's forward trades, the last check, the prices, the log, when the day resets, the next check.
+- The top bar shows your account and today's result on every page but Live, and a Pause button beside Live: paused, the detector looks for nothing new until you resume.
+- Settings has Start fresh: the forward test, every review, the bin and your accounts go for good, a new account starts. The setups, families and backtest stay, and a copy is kept in backups first.
+- Alerts speak only for your own trades: one to take, entered, closed, and the day stopped. Every other detection is silent.
+- Today's log: any day with the arrows, filters for your trades, setting up, entered, closed, no trade and the checks, with their counts, a coin filter and a search. Your own trades are marked, and each setup links to its trade.
+- The rail in three groups: Live, Chart, Accounts; Forward, Reviews, Statistics; Backtest, Improve. On a phone every area stays in the bottom bar.
+- A live trade opens on the live price and follows it. The position's green or red block moves with the price. A replay played to the present follows the live price again by itself. The replay plays 10 candles a second by default.
+- A trade's page shows its timeline (level taken, entered, closed, with the time between), and its chart draws how long it set up.
+- The chart never stays empty: a price scale dragged on other prices comes back on the candles by itself, as Reset chart did.
+- Statistics marks a family whose last 30 forward trades sit clearly under its backtest (Fading). Improve from the losses only reviews such a setup; one bad week is not a reason.
+- Live's Since column says the date of a trade from an earlier day (22 Oct 08:30, today's the time alone) and, under it, how long the trade has run; its tooltip gives both in full.
+- Live's footer: every icon sits on the middle of its words on the screen itself (the icons sat up to a pixel low because the font draws its letters high in the line), checked on the drawn pixels at 125 percent.
+- Settings lines up: in every card the description and the controls start on one left line, and in the account's fields the inputs of a row sit level whatever their labels' length.
+- No fee is modeled anywhere any more: the Journal's results are in R, as everywhere else.
+- A request that fails says so where its data would be and keeps what was shown. The CI also builds the production bundle.
+
 ## Unreleased, branch `system-v2` (made from `edge-program`, which stays as it was)
 
 ### D178, one trade at a time (2026-10-22 evening)

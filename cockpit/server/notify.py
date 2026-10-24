@@ -11,6 +11,8 @@ import subprocess
 import threading
 import time
 
+import lab_store
+
 PAGE_QUIET_MS = 90000
 _page = {"t": 0}
 
@@ -53,6 +55,19 @@ def windows_toast(title, body):
         return False
 
 
+def _px(p):
+    return f"{float(p):.6g}" if isinstance(p, (int, float)) else "-"
+
+
+def _hm(t):
+    if not isinstance(t, (int, float)):
+        return ""
+    from datetime import datetime
+    from zoneinfo import ZoneInfo
+
+    return datetime.fromtimestamp(t / 1000, ZoneInfo("Europe/Berlin")).strftime("%H:%M")
+
+
 def _family(setup):
     return str(setup or "").replace(" (forming)", "").split(", ")[0]
 
@@ -78,14 +93,16 @@ class Notifier:
         tmp = self.path + ".tmp"
         with open(tmp, "w", encoding="utf-8") as fh:
             json.dump(sorted(ids)[-5000:], fh)
-        os.replace(tmp, self.path)
+        lab_store.replace_file(tmp, self.path)
 
-    def after_book(self, items):
+    def after_book(self, items, bk=None):
         """D177, the trader: "to have 30 notifications in a minute, there has to be some kind of filtering": after each
         detector run, only the trades of Take these, each once a stage (it becomes one to take, it enters), in one
         notification, unless a page is open (it rings itself). The first run marks what is there as told."""
         if os.environ.get("NEXUS_NOTIFY") == "0":
             return None
+        # D179, the trader: "alerts from now should be only for the real trades forming/enter/close I'm taking": setting up
+        # (Next), entered and closed, of the trader's own trades; the day stopped once. Every other detection is silent.
         steps = []
         for f in items or []:
             b = (f.get("book") or {}).get("book")
@@ -95,6 +112,11 @@ class Notifier:
                 steps.append((f, "next"))
             elif b is True and st in ("active", "entry") and not closed:
                 steps.append((f, "enter"))
+            elif b is True and closed:
+                steps.append((f, "closed"))
+        today = ((bk or {}).get("state") or {}).get("today") or {}
+        if today.get("stopped") and today.get("dayStart"):
+            steps.append(({"id": f"day|{today['dayStart']}"}, "stopped"))
         with self._lock:
             seen = self._read()
             first = seen is None
@@ -110,17 +132,49 @@ class Notifier:
             def who(f):
                 return f"{f.get('coin')} {'long' if f.get('side') == 1 else 'short'}"
 
+            def said(f, k):
+                if k == "next":
+                    return f"{who(f)}: take it if it enters"
+                if k == "enter":
+                    st = (f.get("live") or {}).get("state")
+                    return f"{who(f)}: {'place your limit order at' if st == 'entry' else 'entered at'} {_px(f.get('entry'))}"
+                if k == "closed":
+                    r = f["result"]["R"]
+                    return f"{who(f)}: {'won' if r > 0 else 'lost'} {r:+.2f}R"
+                return "Day stopped: today's loss reached your limit"
+
+            # D180, the trader: "improve the alerts content": each says what to do or what happened, with its prices and minute
+            acct = ((bk or {}).get("state") or {}).get("equityPct")
+
+            def detail(f, k):
+                if k == "stopped":
+                    return "Nothing new until tomorrow, 00:00 Berlin"
+                fam = _family(f.get("setup"))
+                if k == "enter":
+                    return f"Stop {_px(f.get('stop'))}, target {_px(f.get('target'))}. Leave it until one is touched. {fam}"
+                if k == "closed":
+                    res, r = f["result"], f["result"]["R"]
+                    lvl = f.get("target") if r > 0 else f.get("stop")
+                    at = _hm(res.get("at"))
+                    tail = (
+                        f" Account {acct:+.2f}%."
+                        if isinstance(acct, (int, float))
+                        else ""
+                    )
+                    return f"{'The target' if r > 0 else 'The stop'} {_px(lvl)} was touched{f' at {at} Berlin' if at else ''}.{tail}"
+                return fam
+
             if len(new) == 1:
                 f, k = new[0]
-                title = (
-                    f"{who(f)}: take it if it enters"
-                    if k == "next"
-                    else f"{who(f)}: entered, in your book"
-                )
-                body = _family(f.get("setup"))
+                title = said(f, k)
+                body = detail(f, k)
             else:
-                title = f"{len(new)} trades to take"
-                body = ", ".join(who(f) for f, _ in new[:4]) + (
+                title = (
+                    f"{len(new)} trades to take"
+                    if all(k == "next" for _, k in new)
+                    else f"{len(new)} updates on your trades"
+                )
+                body = ", ".join(said(f, k) for f, k in new[:4]) + (
                     f" and {len(new) - 4} more" if len(new) > 4 else ""
                 )
             self.send(title, body)

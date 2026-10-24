@@ -3,10 +3,12 @@ const { test, expect, openApp, seedTrade, expectNoViolations, hasHorizontalOverf
 const spacingAudit = require("./spacing-audit"); // D106, D113: the spacing as the eye sees it
 
 test.describe("the desk (D154)", () => {
-  test("a rail of seven areas, Live is home; the tabs of before are gone", async ({ page }) => {
+  test("a rail of eight areas in three groups, Live is home; the tabs of before are gone", async ({ page }) => {
     await page.goto("/");
-    const rail = await page.locator("#rail a").evaluateAll((els) => els.map((e) => e.textContent.trim()));
-    expect(rail).toEqual(["Live", "Forward", "Backtest", "Reviews", "Chart", "Statistics", "Improve"]); // D168: Improve
+    const rail = await page.locator("#rail a").evaluateAll((els) => els.map((e) => e.innerText.trim()));
+    // D179: trade now (Live, Chart, Accounts), the record (Forward, Reviews, Statistics), the system (Backtest, Improve)
+    expect(rail).toEqual(["Live", "Chart", "Accounts", "Forward", "Reviews", "Statistics", "Backtest", "Improve"]);
+    await expect(page.locator("#rail .rail-sep")).toHaveCount(2);
     await expect(page.locator("#railToday")).toHaveAttribute("aria-current", "page");
     await expect(page.locator("#dayTab")).toBeVisible();
     await expect(page.locator("#mainTabs, #subTabs, #viewTabs")).toHaveCount(0);
@@ -40,8 +42,8 @@ test.describe("the desk (D154)", () => {
     await page.goto("/?asof=1789806660000");
     await page.locator("#railToday").focus();
     await page.keyboard.press("ArrowDown");
-    await expect(page.locator("#railForward")).toBeFocused();
-    await expect(page.locator("#railForward")).toHaveAttribute("aria-current", "page");
+    await expect(page.locator("#railChart")).toBeFocused(); // D179: the rail's order
+    await expect(page.locator("#railChart")).toHaveAttribute("aria-current", "page");
     await page.keyboard.press("End");
     await expect(page.locator("#railImprove")).toHaveAttribute("aria-current", "page");
     await expect(page.locator("#railImprove")).toBeFocused();
@@ -90,13 +92,13 @@ test.describe("the desk (D154)", () => {
     await expect(page.locator("#setNote")).toContainText("Deleted");
     await page.getByRole("link", { name: "Privacy" }).click();
     await expect(page).toHaveURL(/\/settings\/privacy/);
-    await expect(page.locator(".set-body h2")).toHaveText("Privacy");
-    await expect(page.locator(".set-body")).toContainText("no cookies");
+    await expect(page.locator("#settingsTab .set-body h2")).toHaveText("Privacy");
+    await expect(page.locator("#settingsTab .set-body")).toContainText("no cookies");
     await page.getByRole("link", { name: "About and credits" }).click();
-    await expect(page.locator(".set-body")).toContainText("TradingView Lightweight Charts");
+    await expect(page.locator("#settingsTab .set-body")).toContainText("TradingView Lightweight Charts");
     await expect(page.getByRole("link", { name: "TradingView" })).toHaveAttribute("href", "https://www.tradingview.com");
     await page.goBack();
-    await expect(page.locator(".set-body h2")).toHaveText("Privacy");
+    await expect(page.locator("#settingsTab .set-body h2")).toHaveText("Privacy");
     await expectNoViolations(page);
   });
 
@@ -183,7 +185,7 @@ test.describe("the desk (D154)", () => {
   test("the killzone cards show the three killzones in Berlin time, with the windows between them", async ({ page }) => {
     await page.goto("/?asof=1789806660000");
     await expect(page.locator("#dayKz .kz:not(.gap)")).toHaveCount(4); // D174: Asia, London, NY AM, NY PM
-    await expect(page.locator("#dayKz .kz.gap")).toHaveCount(3); // D157
+    await expect(page.locator("#dayKz .kz.gap")).toHaveCount(4); // D157; D182: yesterday's After NY PM up to 02:00 first
     await expect(page.locator("#dayKz")).toContainText("08:00 to 11:00");
     await expect(page.locator("#dayKz")).toContainText("15:30 to 17:00");
     await expect(page.locator("#dayKz")).toContainText("19:30 to 22:00");
@@ -401,21 +403,21 @@ test.describe("the research pages", () => {
     await expect(page).toHaveURL(/\/chart(\?asof=[^&#]*)?(#.*)?$/); // the Found list's query stays with it
   });
 
-  test("the Chart's Plan panel shows the day's killzones in Berlin time, the day's R, the setups now, every coin's bias on the three timeframes and the Step by step rules", async ({ page, app }) => {
+  test("the Chart's Plan of the day: the day's windows one row each, your day from the book, the setups now, and nothing that spills out of the panel", async ({ page, app }) => {
     await seedTrade(app);
     await page.goto("/chart?asof=1789806660000"); // D148: the Plan page lives in the Chart's right rail
     await page.locator('#cvRail [data-panel="plan"]').click();
     await expect(page.locator('#cvRail [data-panel="plan"]')).toHaveAttribute("aria-pressed", "true");
     await expect(page.locator("#cvPlanHost #planBody")).toBeVisible();
-    await expect(page.locator("#planBody h2")).toHaveText("Plan");
-    await expect(page.locator("#planBody .kz")).toHaveCount(4); // D174: Asia traded
-    await expect(page.locator("#planBody .kz").first()).toContainText("Berlin");
-    await expect(page.locator('#planBody [aria-label="Your day"] .big')).toBeVisible();
-    await expect(page.locator('#planBody [aria-label="Setups now"]')).toBeVisible();
-    await expect(page.locator("#planMarket tbody tr")).toHaveCount(15);
-    await expect(page.locator('#planMarket tr[data-coin="ALGO"] td').first()).toHaveText(/Up|Down|Flat/, { timeout: 20000 });
-    await expect(page.locator("#planSteps")).toContainText("Follow the steps in order");
-    await expect(page.locator("#planSteps ol li")).toHaveCount(9);
+    // D179, the trader: "improve plan of the day layout, it's so broken and super complicated and overloaded with text"
+    await expect(page.locator("#planBody .plan-date")).toContainText("Berlin");
+    await expect(page.locator("#planBody .plan-win li")).toHaveCount(await page.evaluate(() => NexusKillzones.day(Date.now()).length));
+    await expect(page.locator("#planBody .plan-win li").first()).toContainText(/\d\d:\d\d to \d\d:\d\d/);
+    await expect(page.locator('#planBody [aria-label="Your day"] dt')).toHaveText(["Today", "Day limit used", "Account", "Your trade", "Next"]);
+    await expect(page.locator('#planBody [aria-label="Setups now"] dt')).toHaveText(["In trade", "Setting up"]);
+    // every line inside the panel: no text runs past its right edge
+    const spill = await page.evaluate(() => { const box = document.querySelector("#cvPanelPlan").getBoundingClientRect(); return [...document.querySelectorAll("#planBody *")].filter((e) => e.getClientRects().length && e.getBoundingClientRect().right > box.right + 0.5).map((e) => e.className || e.tagName); });
+    expect(spill).toEqual([]);
     expect(await hasHorizontalOverflow(page)).toBe(false);
     await expectNoViolations(page, "the chart with its plan panel");
   });

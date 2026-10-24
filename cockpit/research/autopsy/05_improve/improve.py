@@ -20,6 +20,7 @@ must give its own record back, or nothing is offered.
     python cockpit/research/autopsy/05_improve/improve.py L80 --causes stop,target [--out file.json]
 """
 
+import pathlib
 import argparse
 import json
 import os
@@ -234,7 +235,7 @@ def best_condition(b, rule, base_res):
 
 
 def review(key, causes):
-    setups = json.load(open(SETUPS, encoding="utf-8"))["setups"]
+    setups = json.loads(pathlib.Path(SETUPS).read_text(encoding="utf-8"))["setups"]
     s = next(x for x in setups if x["key"] == key)
     b, rule = s["base"], dict(s["rule"])
     if b == "C" and "window" not in rule and s.get("segmentCode") is not None:
@@ -320,7 +321,7 @@ def main():
     got = review(a.key, {c.strip() for c in a.causes.split(",") if c.strip()})
     text = json.dumps(got, indent=1, default=float)
     if a.out:
-        open(a.out, "w", encoding="utf-8").write(text)
+        pathlib.Path(a.out).write_text(text, encoding="utf-8")
     else:
         print(text)
 

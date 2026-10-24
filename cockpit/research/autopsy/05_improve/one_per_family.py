@@ -13,6 +13,7 @@ Then `node cockpit/research/autopsy/04_setups/import_found.js` puts the Backtest
     python cockpit/research/autopsy/05_improve/one_per_family.py
 """
 
+import pathlib
 import json
 import os
 import shutil
@@ -29,7 +30,9 @@ def main():
     if os.path.exists(keep_s) or os.path.exists(keep_f):
         print("already switched: setups-199.json or found-199.json exists")
         return
-    data = json.load(open(os.path.join(SET, "setups.json"), encoding="utf-8"))
+    data = json.loads(
+        pathlib.Path(os.path.join(SET, "setups.json")).read_text(encoding="utf-8")
+    )
     setups = data["setups"]
     fam = lambda s: s.get("family") or s["name"].split(", ")[0]  # noqa: E731
     best = {}
@@ -50,17 +53,21 @@ def main():
     keys = {s["key"].lower() for s in chosen}
     found = [
         x
-        for x in json.load(open(keep_f, encoding="utf-8"))
+        for x in json.loads(pathlib.Path(keep_f).read_text(encoding="utf-8"))
         if x["id"].split("|")[-1].lower() in keys
     ]
-    json.dump(found, open(os.path.join(SET, "found.json"), "w", encoding="utf-8"))
-    json.dump(
-        {
-            "written": "2026-10-19, D163: one setup per family, the one with the best record on the base rebuilt without a time exit (05_improve/one_per_family.py); the family's other variants under variants, kept and not detected",
-            "setups": chosen,
-        },
-        open(os.path.join(SET, "setups.json"), "w", encoding="utf-8"),
-        indent=1,
+    pathlib.Path(os.path.join(SET, "found.json")).write_text(
+        json.dumps(found), encoding="utf-8"
+    )
+    pathlib.Path(os.path.join(SET, "setups.json")).write_text(
+        json.dumps(
+            {
+                "written": "2026-10-19, D163: one setup per family, the one with the best record on the base rebuilt without a time exit (05_improve/one_per_family.py); the family's other variants under variants, kept and not detected",
+                "setups": chosen,
+            },
+            indent=1,
+        ),
+        encoding="utf-8",
     )
     won = sum(1 for x in found if (x.get("result") or {}).get("R", 0) > 0)
     print(

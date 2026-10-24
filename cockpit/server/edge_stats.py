@@ -39,12 +39,37 @@ def _closed(f):
     )
 
 
+FADE_N = 30  # D179: the last 30 forward trades
+
+
+def fading(results, backtest_win):
+    """D179 (00_rules.md, Improving setups safely 1, and the early warning): the last FADE_N forward results clearly below the
+    backtest: more than 10 points under its win rate and a one sided binomial chance under 5 percent of doing that badly at the
+    backtest's rate. Only a flag for the review: it stops nothing. None while there are fewer than FADE_N forward trades."""
+    last = list(results)[-FADE_N:]
+    if len(last) < FADE_N or not backtest_win:
+        return None
+    won = sum(1 for r in last if r > 0)
+    p = float(backtest_win)
+    tail = sum(
+        math.comb(FADE_N, k) * p**k * (1 - p) ** (FADE_N - k) for k in range(won + 1)
+    )
+    return {
+        "n": FADE_N,
+        "won": won,
+        "win": round(won / FADE_N, 4),
+        "backtest": round(p, 4),
+        "chance": round(tail, 4),
+        "fading": won / FADE_N < p - 0.10 and tail < 0.05,
+    }
+
+
 def families(findings, setups, backtest=None):
     """The families with their backtest and forward record, ranked most trusted first. D174: `backtest`, the families' four
     year records written when the system was applied (04_setups/family-backtest.json), stands for the Backtest list's rows (the
     page holds only the newest of them), so the rank the gate used is the rank Live picks by."""
     by_name = {s.get("name"): s.get("family") for s in setups or [] if s.get("name")}
-    out, seen = {}, set()
+    out, seen, fwd = {}, set(), {}
     written = {b["family"] for b in backtest or []}
     for b in backtest or []:
         out[b["family"]] = {
@@ -84,6 +109,8 @@ def families(findings, setups, backtest=None):
             },
         )
         r = f["result"]["R"]
+        if part == "forward":
+            fwd.setdefault(fam, []).append((f.get("result", {}).get("at") or 0, r))
         rec[part]["n"] += 1
         rec[part]["won"] += 1 if r > 0 else 0
         rec[part]["R"] += r
@@ -97,6 +124,10 @@ def families(findings, setups, backtest=None):
         lb_b, lb_f = lower_bound(b["won"], b["n"]), lower_bound(fw["won"], fw["n"])
         w = fw["n"] / (fw["n"] + 30) if fw["n"] else 0.0
         rec["trust"] = round((1 - w) * lb_b + w * lb_f, 4)
+        rec["fade"] = fading(
+            [r for _, r in sorted(fwd.get(rec["family"], []))],
+            rec["backtest"]["win"],
+        )
     ranked = sorted(
         out.values(),
         key=lambda x: (

@@ -2,6 +2,7 @@
 on the trade as the code reads it now, and kept fed to Claude while it still holds. A stand-in for Claude keeps every prompt.
 Run with: npm run test:server"""
 
+import pathlib
 import os
 import unittest
 
@@ -84,7 +85,7 @@ class Flags(base.ServerCase):
 
     def prompts(self):
         return [
-            open(os.path.join(self.fake_dir, f), encoding="utf-8").read()
+            pathlib.Path(os.path.join(self.fake_dir, f)).read_text(encoding="utf-8")
             for f in sorted(os.listdir(self.fake_dir))
             if f.startswith("prompt-")
         ]

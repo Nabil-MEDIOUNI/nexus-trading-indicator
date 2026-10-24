@@ -111,7 +111,10 @@ const LabView = (function () {
   const isFound = () => filter.source === "found";
   // D139: the windows outside the killzones too (after London, between New York AM and PM, after New York PM)
   const KZ_NAMES = { London: "London", NYAM: "New York AM", NYPM: "New York PM", Out1: "After London", Out2: "Between New York AM and PM", Out3: "After New York PM", Asia: "Asia" };
-  const foundById = (id) => (found || []).find((f) => f.id === id) || null;
+  // D182, the trader: "it takes time to switch between pages": a trade opened by its address (a Live row, an alert, a link) shows
+  // from its own record at once (/api/lab/findings/one) while the whole list (10 MB, half a second) loads behind it
+  const early = new Map();
+  const foundById = (id) => (found || []).find((f) => f.id === id) || early.get(id) || null;
   document.addEventListener("nexus-live", (e) => {
     if (!found) return;
     const live = e.detail.list || [], ids = new Set(live.map((f) => f.id));
@@ -148,10 +151,26 @@ const LabView = (function () {
       if (isFound() && curFound && full.has(curFound)) paintDetail();
     }).catch(() => {}).finally(() => { liveFill = null; });
   }
-  async function loadFound() {
+  // one load at a time: every caller shares it (the list was asked for twice when a trade opened from Live)
+  let foundLoad = null;
+  function loadFound() { return foundLoad || (foundLoad = loadFoundNow().finally(() => { foundLoad = null; })); }
+  async function openEarly(id) {
+    let g = null;
+    try { g = (await api("GET", "/api/lab/findings/one?id=" + encodeURIComponent(id))).finding; } catch (e) { return; }
+    if (!g || found || pendingFoundRoute !== id) return;
+    early.set(id, g); pageFor = id; curFound = id; whyOpen = false;
+    paintList(); paintDetail();
+    if (active) ChartView.openTrade(foundChart(g), foundHandlers);
+  }
+  async function loadFoundNow() {
     // D164: the archived forward trades too, for the reviews (the lists leave them out)
-    try { found = (await api("GET", "/api/lab/findings?archived=1")).findings || []; } catch (e) { found = []; hint("The found setups could not be loaded: " + e.message); }
-    if (pendingFoundRoute) { const id = pendingFoundRoute; pendingFoundRoute = null; if (foundById(id)) selectFound(id); } // a found trade's page opened by its address (D148)
+    try { found = (await api("GET", "/api/lab/findings?archived=1&lean=1")).findings || []; } catch (e) { found = []; hint("The found setups could not be loaded: " + e.message); }
+    for (const [id, g] of early) { const i = found.findIndex((f) => f.id === id); if (i >= 0) { const full = Object.assign({}, found[i], g); delete full.lean; found[i] = full; } }
+    early.clear();
+    if (pendingFoundRoute) { // a found trade's page opened by its address (D148); one already shown from its own record keeps its chart
+      const id = pendingFoundRoute; pendingFoundRoute = null;
+      if (foundById(id)) { if (curFound === id && typeof ChartView !== "undefined" && ChartView.lab && ChartView.lab.t.id === id) { pageFor = id; paintList(); followCur = true; showCur(); } else selectFound(id); }
+    }
     // the setups of the list, the most found first (D137: thousands of trades in a few setups)
     const by = {}; for (const f of found) by[f.setup] = (by[f.setup] || 0) + 1;
     const keep = $("labSetup").value;
@@ -330,8 +349,16 @@ const LabView = (function () {
     // D173, the trader: "there's no separation between the forming and the entered": Live's list in two sections, In trade first
     const inTrade = (f) => !!f.live && (f.live.state === "active" || f.live.state === "entry");
     if (filter.kind === "live") list.sort((a, b) => inTrade(b) - inTrade(a));
+    // the trader, 2026-10-24: "when did it start? that's how you know where to set it, it doesn't matter if it closed after a
+    // week": every list reads a trade by the day it entered
+    // the trader, 2026-10-24: "opening a forming trade doesn't select it in the sidebar anymore and scroll to it": a reading
+    // folded under its take's best reading (D160, one row a take) has no row of its own; the row it is folded under is the
+    // current one, selected and scrolled to
+    const curF = curFound ? foundById(curFound) : null, takeOf = (f) => `${f.coin}|${f.touchAt || f.orderAt}|${f.entry > 0 ? "in" : "forming"}`;
+    const curRow = !curF || list.some((f) => f.id === curFound) ? curFound : (list.find((f) => takeOf(f) === takeOf(curF)) || {}).id || curFound;
+    if (pageFor && pageFor === curFound && curRow !== curFound) pageFor = curRow;
     const pg = pageOf(list, (f) => f.id);
-    $("labItems").innerHTML = (filter.kind === "live" ? withStages : withDays)(pg.rows, (f) => f.orderAt, (f) => (f.result && Number.isFinite(f.result.R) ? f.result.R : null), (f) => `<li><button type="button" data-found-id="${esc(f.id)}" aria-current="${f.id === curFound}">` +
+    $("labItems").innerHTML = (filter.kind === "live" ? withStages : withDays)(pg.rows, (f) => f.orderAt, (f) => (f.result && Number.isFinite(f.result.R) ? f.result.R : null), (f) => `<li><button type="button" data-found-id="${esc(f.id)}" aria-current="${f.id === curRow}">` +
       `<span class="row1"><strong>${esc(f.coin)}</strong><span class="side ${f.side === 1 ? "buy" : "sell"}">${f.side === 1 ? "Buy" : "Sell"}</span><span class="tf">${esc(f.tf)}</span>${filter.kind && f.status === "taken" ? `<span class="lab-inrev-dot" data-tip="In review" aria-label="In review">${ICN("review")}</span>` : ""}${f.result ? `<span class="res ${f.result.R > 0 ? "win" : "loss"}">${rText(f.result.R)}</span>` : ""}</span>` +
       `<span class="row2">${rankHtml(f)}<span class="nm"${filter.kind ? ` title="${esc(f.setup)}"` : ""}>${esc(filter.kind ? shortSetup(f.setup) : f.setup)}</span></span>` +
       `<span class="row3"><span>${esc(berlin.format(new Date(f.orderAt)))}</span>${setupTag(f)}${filter.kind ? "" : `${f.adjusted ? '<span class="lab-state" data-tip="A loser as found: shown with the stop that would have held, in hindsight">Adjusted stop</span>' : ""}${livePill(f)}${f.busy ? `<span class="lab-state" data-live="busy" data-tip="Another trade of this coin is open: ${esc(f.busy.setup)}. Your call.">Busy coin</span>` : ""}${FOUND_STATE[f.status] || ""}`}${f.archived ? '<span class="lab-state" data-live="left" data-tip="Its setup left the detector when the backtest was used: kept as history, out of the records">Setup left</span>' : ""}</span></button></li>`) +
@@ -351,24 +378,72 @@ const LabView = (function () {
   // the finding on the chart: its position, fixed (nothing is moved, read or saved)
   // D155: a closed trade (Forward, Backtest) opens at its entry, as every review does; a trade still open (Live: waiting for
   // entry, in the trade) opens at the present, where price is now; a forming one at its take
-  const foundChart = (f) => {
+  // D181, the trader: "the drawing is just floating out there ... drawings has to be accurate on the correct candles no matter the
+  // timeframe, seeing from 1m up": a line starts at the moment its price was traded. The detector stamps a level taken, a swing
+  // point and a take with the open of the 5m (or 15m) candle that made it; on 1m that open minute often did not trade the price,
+  // so the line started beside the wick, in the air. Each start moves to the first 1m minute inside its candle that reached the
+  // price, read from the stored 1m candles, kept once read; until it is read the candle's open is used, then the chart redraws.
+  const exactMin = new Map(), exactAsk = new Map();
+  const exactKey = (coin, t, span, p) => `${coin}|${t}|${span}|${p}`;
+  const exactOf = (coin, t, span, p, miss) => {
+    if (!Number.isFinite(t) || !(p > 0)) return t;
+    const k = exactKey(coin, t, span, p); if (exactMin.has(k)) return exactMin.get(k);
+    if (miss) miss.push([coin, t, span, p]);
+    return t;
+  };
+  function exactRead(miss) {
+    return Promise.all(miss.map(([coin, t, span, p]) => {
+      const k = exactKey(coin, t, span, p); if (exactAsk.has(k)) return exactAsk.get(k);
+      const q = CandleClient.get(coin, "1m", t - 60000, t + span, false, true).then(({ bars }) => {
+        // the first minute that reached the price, the jump from the minute before counted (BNB, 24 Oct: 724.74 fell between the
+        // 15:02 low of 724.95 and the 15:03 high of 724.62, taken at 15:03)
+        const tol = Math.abs(p) * 1e-9; let prev = null, m = null;
+        for (const b of bars || []) {
+          if (b.time >= t && b.time < t + span) { const lo = Math.min(b.low, prev == null ? b.low : prev), hi = Math.max(b.high, prev == null ? b.high : prev); if (lo - tol <= p && p <= hi + tol) { m = b; break; } }
+          prev = b.close;
+        }
+        exactMin.set(k, m ? m.time : t);
+      }).catch(() => { exactAsk.delete(k); }); // not read now: the candle's open, asked again on the next drawing
+      exactAsk.set(k, q); return q;
+    }));
+  }
+  // the starts read, then the trade's drawings set again in place (the chart is never loaded again for them)
+  function exactReady(f) {
+    const miss = []; foundChart(f, miss); if (!miss.length) return Promise.resolve();
+    return exactRead(miss).then(() => {
+      if (typeof ChartView === "undefined" || !ChartView.lab || ChartView.lab.t.id !== f.id || !active) return;
+      const now = foundById(f.id) || f, again = []; const t = foundChart(now, again);
+      if (!again.length && ChartView.setLabDrawings) ChartView.setLabDrawings(f.id, t.drawings || []);
+    });
+  }
+  const foundChart = (f, miss) => {
+    if (!miss) { const m = []; const out = foundChart(f, m); if (m.length) setTimeout(() => exactReady(f), 0); return out; }
+    const M5 = 300000, ex = (t, span, p) => exactOf(f.coin, t, span, p, miss);
     const closedAt = f.result && Number.isFinite(f.result.at) ? f.result.at : null, open = !closedAt && f.live && (f.live.state === "active" || f.live.state === "entry");
     const now = Date.now(), end = closedAt ? closedAt + 2 * 3600000 : open ? now : f.orderAt + 6 * 3600000;
     // D157: a forming trade shows where it stands: at the present, the level it took as a line and, for a reversal, the position
     // if the turn closed now (its plan, grey: no order stands yet)
     const pl = f.live && (f.live.state === "forming" || f.live.state === "near") && f.plan ? f.plan : null; // D162: a near row draws its level too
     if (pl) {
-      const ms = CandleClient.TF_MS[f.tf] || 300000, at = now - (now % ms), level = Number.isFinite(pl.level) && typeof DrawTools !== "undefined" ? [{ id: "plan-level", tool: "horzray", points: [{ t: f.touchAt || f.orderAt, p: pl.level }], style: Object.assign({}, DrawTools.DEFAULTS.horzray, { color: "#787b86", width: 1, dash: 2, text: "Level taken", textColor: "#787b86" }), locked: true }] : [];
+      const ms = CandleClient.TF_MS[f.tf] || 300000, at = now - (now % ms), level = Number.isFinite(pl.level) && typeof DrawTools !== "undefined" ? [{ id: "plan-level", tool: "horzray", points: [{ t: ex(f.touchAt || f.orderAt, M5, pl.level), p: pl.level }], style: Object.assign({}, DrawTools.DEFAULTS.horzray, { color: "#787b86", width: 1, dash: 2, text: "Level taken", textColor: "#787b86" }), locked: true }] : [];
       // D166: the closes it waits for, as dashed lines in the accent: a 5m (or 15m) candle that closes past one is the entry
-      const w = f.side === 1 ? "above" : "below", need = typeof DrawTools === "undefined" ? [] : [pl.need5 > 0 ? ["need5", "5m"] : ["need15", "15m"]].filter(([k]) => pl[k] > 0).map(([k, tf]) => ({ id: "plan-" + k, tool: "horzray", points: [{ t: f.touchAt || f.orderAt, p: pl[k] }], style: Object.assign({}, DrawTools.DEFAULTS.horzray, { color: "#2962ff", width: 1, dash: 2, text: `Entry: a ${tf} close ${w}`, textColor: "#2962ff" }), locked: true }));
+      const w = f.side === 1 ? "above" : "below", need = typeof DrawTools === "undefined" ? [] : [pl.need5 > 0 ? ["need5", "5m"] : ["need15", "15m"]].filter(([k]) => pl[k] > 0).map(([k, tf]) => ({ id: "plan-" + k, tool: "horzray", points: [{ t: ex(pl[k + "At"] || f.touchAt || f.orderAt, k === "need15" && pl[k + "At"] ? 3 * M5 : M5, pl[k]), p: pl[k] }], style: Object.assign({}, DrawTools.DEFAULTS.horzray, { color: "#2962ff", width: 1, dash: 2, text: `Entry: a ${tf} close ${w}`, textColor: "#2962ff" }), locked: true }));
       // D173, the trader: "none of them is showing the position drawn": the expected position drawn as a position (Plan only, no order)
       const exp = pl.expected && pl.entry > 0 && pl.stop > 0 && pl.target > 0;
-      // D173, the trader: "the position has to be always 1 candle after the current one": it starts on the next candle of the
-      // timeframe shown, so no candle stands inside it before its entry; the clock below moves it on at every new candle
-      const vtf = typeof ChartView !== "undefined" && ChartView.lab && ChartView.lab.t.id === f.id && ChartView.view ? ChartView.view.tf : f.tf, vms = CandleClient.TF_MS[vtf] || ms;
-      return { id: f.id, coin: f.coin, tf: vtf, side: f.side, entryTime: exp ? now - (now % vms) + vms : at, entry: exp ? pl.entry : undefined, stop: exp ? pl.stop : undefined, target: exp ? pl.target : undefined, rules: true, fixed: true, submitted: false, off: !exp, drawings: level.concat(need), end: now, openAt: now, exitTime: null, plan: true };
+      // D173, the trader: "the position has to be always 1 candle after the current one". D181, the trader: "drawings has to be
+      // accurate on the correct candles no matter the timeframe": it starts at the next close of the trade's own timeframe (the
+      // moment it would enter), the same minute on every chart (on 1H inside the hour's candle, on 1m five candles ahead); it was
+      // one candle of the chart shown ahead, another minute on each timeframe
+      const vtf = typeof ChartView !== "undefined" && ChartView.lab && ChartView.lab.t.id === f.id && ChartView.view ? ChartView.view.tf : f.tf;
+      return { id: f.id, coin: f.coin, tf: vtf, side: f.side, entryTime: exp ? now - (now % ms) + ms : at, entry: exp ? pl.entry : undefined, stop: exp ? pl.stop : undefined, target: exp ? pl.target : undefined, rules: true, fixed: true, submitted: false, off: !exp, drawings: level.concat(need), end: now, openAt: now, exitTime: null, plan: true };
     }
-    return { id: f.id, coin: f.coin, tf: f.tf, side: f.side, entryTime: f.orderAt, entry: f.entry, stop: f.stop, target: f.target, rules: true, fixed: true, submitted: false, off: !(f.entry > 0), drawings: [], end, openAt: open ? now : undefined, exitTime: null };
+    // D179, the trader: "clearly know how long did the trade took to form and entered ... in the chart itself": a grey band from
+    // the level taken to the entry, between the level and the entry price, labelled with the time it took
+    const sms = setupMs(f), lvl = (((f.facts || [])[0] || {}).text || "").match(/\(([\d.]+)\)/), lp = lvl ? +lvl[1] : f.stop;
+    // the trader: "the style of the forming is really confusing": no box, a dashed line at the level taken, from its minute to
+    // the entry's minute, bounded at both ends (never extended), with the time it took
+    const band = sms != null && sms > 0 && typeof DrawTools !== "undefined" && lp > 0 ? [{ id: "setup-span", tool: "path", locked: true, points: [{ t: ex(f.touchAt, M5, lp), p: lp }, { t: f.orderAt, p: lp }], style: Object.assign({}, DrawTools.DEFAULTS.path, { color: "#787b86", width: 1, dash: 2, text: `Level taken ${clockOf(f.touchAt, sms)}, entry ${span(sms)} later`, textColor: "#5b6474", fontSize: 11, bracket: true }) }] : [];
+    return { id: f.id, coin: f.coin, tf: f.tf, side: f.side, entryTime: f.orderAt, entry: f.entry, stop: f.stop, target: f.target, rules: true, fixed: true, submitted: false, off: !(f.entry > 0), drawings: band, end, openAt: open ? now : undefined, exitTime: null };
   }; // a forming row without a plan has no position yet: the chart opens at its moment without one
   // D160, the trader: "I need forming trades to form way before ... I should have time to review": how long a forward trade
   // could be seen forming before its order (from when its forming row first showed, kept since 2026-10-19), or that it gave none
@@ -387,12 +462,30 @@ const LabView = (function () {
     const tip = `Setting up took ${span(ms, true)}: the level was taken at ${clockOf(f.touchAt, ms)}, the trade entered at ${clockOf(f.orderAt, ms)}`;
     return `<span class="lab-setup-t" data-tip="${esc(tip)}" aria-label="${esc(tip)}">Set up ${span(ms)}</span>`;
   }
+  // the trader: "Shown 92 minutes after its entry ... don't know how to deal with that": one calm line that says what happened
+  // and what to do with it, the details on hover. A trade still open: take it only near its entry price, as it was planned.
+  function lateHtml(f) {
+    const m = +f.shownLate, late = m >= 60 ? `${Math.floor(m / 60)}h ${String(m % 60).padStart(2, "0")}m` : `${m} min`, open = !(f.result && Number.isFinite(f.result.R));
+    const tip = `The system was off or a check failed at ${berlin.format(new Date(f.orderAt))}, so this trade showed ${late} after its entry. Its numbers are the planned ones, from that moment.`;
+    return `<p class="lab-note lab-late" data-tip="${esc(tip)}"><svg class="ic sm" aria-hidden="true" focusable="false"><use href="#i-clock"/></svg><span>Seen ${esc(late)} late${open ? `. Take it only if price is still near its entry, ${esc(String(+(+f.entry).toPrecision(6)))}` : ", the system was off at its entry"}.</span></p>`;
+  }
+  // narrower than 1100px: Back to the list shows the list again; picking a trade (or a new address) puts its page back
+  document.addEventListener("click", (e) => {
+    const lab = document.querySelector("#labTab .lab"); if (!lab) return;
+    if (e.target.closest && e.target.closest("#labBack")) { lab.classList.add("lab-list-open"); scrollTo(0, 0); return; }
+    if (e.target.closest && e.target.closest("#labItems li button")) lab.classList.remove("lab-list-open");
+  });
+  addEventListener("popstate", () => { const lab = document.querySelector("#labTab .lab"); if (lab) lab.classList.remove("lab-list-open"); });
   function leadHtml(f) {
     if (!(f.entry > 0)) return "";
     const ms = setupMs(f);
     if (ms == null) return String(f.id).startsWith("live|") && !f.touchAt ? `<p class="lab-outcome lab-lead"><span class="k">No setting up time: this setup reads a 5m structure break, it shows at its order</span></p>` : "";
     const seen = String(f.id).startsWith("live|") && Number.isFinite(f.formingSince) && f.formingSince <= f.orderAt ? ` Live showed it from ${esc(hhmm.format(new Date(f.formingSince)))}.` : "";
-    return `<p class="lab-outcome lab-lead"><span class="k">Set up in ${span(ms, true)}: the level was taken at ${esc(clockOf(f.touchAt, ms))}, the trade entered at ${esc(clockOf(f.orderAt, ms))}.${seen}</span></p>`;
+    // D179: the trade's timeline in three steps, the time between them said: the level taken, set up, entered, in trade, closed
+    const at = f.result && Number.isFinite(f.result.at) ? f.result.at : null, held = (at || Date.now()) - f.orderAt, all = Math.max(ms, held);
+    const step = (w, t, on) => `<li class="${on ? "on" : ""}"><span class="lab-tl-w">${w}</span><span class="lab-tl-t mono">${t}</span></li>`;
+    const gap = (w) => `<li class="lab-tl-gap" aria-hidden="true"><span>${w}</span></li>`;
+    return `<ol class="lab-timeline" aria-label="${esc(`Set up in ${span(ms, true)}, ${at ? `in the trade ${span(held, true)}` : `in the trade for ${span(held, true)} so far`}`)}">${step("Level taken", esc(clockOf(f.touchAt, all)), true)}${gap(`Set up ${span(ms)}`)}${step("Entered", esc(clockOf(f.orderAt, all)), true)}${gap(`${at ? "" : "so far "}${span(held)}`)}${step(at ? (f.result.R > 0 ? "Won" : "Lost") : "Running", at ? esc(clockOf(at, all)) : "now", !!at)}</ol>${seen ? `<p class="lab-outcome lab-lead"><span class="k">${seen.trim()}</span></p>` : ""}`;
   }
   // D160: the other setups waiting on the same take (one coin, one level at one moment). Live shows the take once, by the setup
   // with the better record; here they are named. A reversal and a break of one level read opposite sides until the turn closes.
@@ -469,7 +562,9 @@ const LabView = (function () {
       else line = pl.noPos ? `No position: ${esc(bare(pl.noPos))}.` : "No position yet.";
     } else if (st === "entry") { head = `Limit ${buy.toLowerCase()} at <b>${esc(price(f.entry))}</b>`; line = "Off if the target or the window comes first."; nums = pos(f.entry, f.stop, f.target); }
     else { head = `In the trade since ${esc(hhmm.format(new Date(f.live.since || f.orderAt)))}`; nums = pos(f.entry, f.stop, f.target); }
-    const small = [why && st !== "active" ? `Why: ${esc(why)}` : "", sure, line].filter(Boolean);
+    // D181: a trigger that followed a newer swing point says so, with the position that moved with it
+    const moved = st === "forming" && pl.triggerFrom > 0 && trig > 0 ? `The swing point it waits for moved from ${esc(price(pl.triggerFrom))} to ${esc(price(trig))}${pl.movedAt ? ` at ${esc(hhmm.format(new Date(pl.movedAt)))}` : ""}. The position moved with it.` : "";
+    const small = [why && st !== "active" ? `Why: ${esc(why)}` : "", sure, line, moved].filter(Boolean);
     return `<section class="lab-ticket lab-ticket-${st}" aria-label="What to do"><p class="lab-ticket-h">${head}</p>${nums}${small.map((x) => `<p class="k">${x}</p>`).join("")}</section>`;
   }
   // the setup's conditions at the entry candle's close, open under the ticket (the trader: a fold "made it worse")
@@ -500,10 +595,20 @@ const LabView = (function () {
     state: () => ({ locked: true, submitted: false }),
     drawings() {}, position() {}, positionOff() {}, ready() {}, candles() {},
   };
-  function selectFound(id) {
-    const f = foundById(id); if (!f) return;
-    pageFor = id;
+  // D179: a lean row (a backtest trade listed without its facts and study) is read whole once, when it is opened
+  async function wholeFound(id) {
+    const f = foundById(id); if (!f || !f.lean) return f;
+    try {
+      const g = (await api("GET", "/api/lab/findings/one?id=" + encodeURIComponent(id))).finding;
+      if (g) { const i = found.indexOf(f); const full = Object.assign({}, f, g); delete full.lean; if (i >= 0) found[i] = full; return full; }
+    } catch (e) { /* the row as listed */ }
+    return f;
+  }
+  async function selectFound(id) {
+    let f = foundById(id); if (!f) return;
+    pageFor = id; // the pick and its address at once; a lean row's whole record follows (its facts, its study)
     curFound = id; whyOpen = false;
+    if (f.lean) { paintList(); f = await wholeFound(id); if (!f || curFound !== id) return; }
     paintList(); paintDetail();
     const det = $("labDetail"); if (det) det.scrollTop = 0;
     followCur = true; showCur();
@@ -551,7 +656,7 @@ const LabView = (function () {
         ? `<span class="lab-rev-pair"><button type="button" class="btn sm lab-rev-btn in" id="labFoundOpen" data-tip="${f.autoTaken ? "A loss goes to Reviews by itself. Open its review" : "Open its review"}">${ICN("check")}<span class="lab-inrev-k">In review</span></button><button type="button" class="icon-btn sm" id="labFoundUntake" aria-label="Remove from review" data-tip="Remove from review. The trade stays here">${ICN("x")}</button></span>`
         : `<button type="button" class="btn sm lab-rev-btn" id="labFoundTake" data-tip="A copy goes to Reviews, the trade stays here">${ICN("plus")}Add to review</button>`;
     return `<header class="lab-top lab-top-found"><div class="lab-id"><h3><span class="coin">${esc(f.coin)}</span><span class="side ${f.side === 1 ? "buy" : "sell"}">${f.side === 1 ? "Buy" : "Sell"}</span><span class="tf">${esc(f.tf)}</span></h3>${acts}</div>
-        <p class="lab-sub">${esc(berlin.format(new Date(f.orderAt)))}, ${esc(KZ_NAMES[f.kz] || f.kz)}, ${filter.kind === "live" ? "live" : String(f.id).startsWith("live|") ? "forward test" : "backtest"}</p>${f.live && ["near", "forming", "entry", "active"].includes(f.live.state) ? (rankOf(f) ? `<p class="lab-note lab-place">Family #${rankOf(f).rank} of ${famRecord.size}</p>` : "") : placeHtml(f)}${f.folded ? `<p class="lab-note">Not in Take these and not counted in the forward test: ${f.folded.why === "same take" ? "another setup read the same take, and the system takes it once" : "the coin had another trade open, and the system takes one at a time"}. <a class="lab-link" href="/forward/trade/${encodeURIComponent(f.folded.into)}">The trade it counts</a></p>` : ""}${bookNote(f)}${f.shownLate ? `<p class="lab-note lab-late">Shown ${f.shownLate} minutes after its entry: the detector did not see it in time (the computer slept or a run failed). Its entry was at ${esc(berlin.format(new Date(f.orderAt)))}.</p>` : ""}</header>
+        <p class="lab-sub">${esc(berlin.format(new Date(f.orderAt)))}, ${esc(KZ_NAMES[f.kz] || f.kz)}, ${filter.kind === "live" ? "live" : String(f.id).startsWith("live|") ? "forward test" : "backtest"}</p>${f.live && ["near", "forming", "entry", "active"].includes(f.live.state) ? (rankOf(f) ? `<p class="lab-note lab-place">Family #${rankOf(f).rank} of ${famRecord.size}</p>` : "") : placeHtml(f)}${f.folded ? `<p class="lab-note">Not in Take these and not counted in the forward test: ${f.folded.why === "same take" ? "another setup read the same take, and the system takes it once" : "the coin had another trade open, and the system takes one at a time"}. <a class="lab-link" href="/forward/trade/${encodeURIComponent(f.folded.into)}">The trade it counts</a></p>` : ""}${bookNote(f)}${f.shownLate ? lateHtml(f) : ""}</header>
       <p class="lab-story">${esc(filter.kind ? shortSetup(f.setup) : f.setup)}</p>
       ${f.live && f.live.state === "expired" ? `<p class="lab-outcome">${f.live.why ? `<span class="lab-res">No trade</span><span class="k"> ${esc(String(f.live.why).replace(/: no trade$/, ""))}</span>` : (() => { const w = window.NexusKillzones && NexusKillzones.day ? NexusKillzones.day(Date.now()).find((x) => x.sess === f.kz) : null, on = !!w && w.status === "active"; return on ? `<span class="lab-res">No trade</span><span class="k"> the turn closed, but not with the setup's conditions: by its rules there is no trade</span>` : `<span class="lab-res">Window ended${f.live.expiredAt ? ` at ${esc(hhmm.format(new Date(f.live.expiredAt)))}` : ""}</span><span class="k"> the turn did not close inside the window: by the setup's rules there is no trade</span>`; })()}</p>` : ""}
       ${ticketHtml(f)}
@@ -1420,7 +1525,11 @@ const LabView = (function () {
     const max = Math.round(window.innerHeight * 0.6), h = el.scrollHeight + (el.offsetHeight - el.clientHeight);
     el.style.height = Math.min(h, max) + "px"; el.style.overflowY = h > max ? "auto" : "hidden";
   }
-  const fitAll = () => document.querySelectorAll("#labDetail textarea").forEach(fit);
+  // a box measured before the page settled (after a reload the panel's width and the font arrive later) was one line high with
+  // its words cut off until it was typed in: each box is measured again when its width changes
+  const refit = typeof ResizeObserver === "undefined" ? null : new ResizeObserver((es) => { for (const e of es) { const w = Math.round(e.contentRect.width); if (w && w !== e.target._fitW) { e.target._fitW = w; fit(e.target); } } });
+  const fitAll = () => document.querySelectorAll("#labDetail textarea").forEach((el) => { fit(el); if (refit && !el._fitWatched) { el._fitWatched = true; el._fitW = Math.round(el.clientWidth); refit.observe(el); } });
+  if (document.fonts && document.fonts.ready) document.fonts.ready.then(fitAll);
 
   // ---- the read: what the entry, the stop and the target sit at, and how each position did (server/lab_claude.py, lab_result.py)
   let readTimer = 0;
@@ -2264,7 +2373,7 @@ const LabView = (function () {
   function route(pathname) {
     if (trades === null) { pendingRoute = pathname; return; }
     const m = /^\/(?:review|trade|backtest\/trade|forward\/trade|live\/trade)\/?(.*)$/.exec(pathname), rest = decodeURIComponent(m ? m[1] : "");
-    if (pathname.startsWith("/backtest/trade/") || pathname.startsWith("/forward/trade/") || pathname.startsWith("/live/trade/")) { if (rest && foundById(rest)) { if (rest !== curFound) selectFound(rest); } else if (!found) { pendingFoundRoute = rest; loadFound(); } return; }
+    if (pathname.startsWith("/backtest/trade/") || pathname.startsWith("/forward/trade/") || pathname.startsWith("/live/trade/")) { if (rest && foundById(rest)) { if (rest !== curFound) selectFound(rest); } else if (!found) { pendingFoundRoute = rest; loadFound(); if (rest && /^\/(live|forward)\/trade\//.test(pathname)) openEarly(rest); } return; }
     if (rest === "new") { if (!draft && !picking) openNew(); return; }
     if (rest && byId(rest)) { if (rest !== cur) select(rest, location.pathname.startsWith("/trade/") ? "none" : "replace"); return; } // an old address (/review/<id>) is written as the trade page's own
     if (!rest && !cur && !draft && !picking) paintDetail(); // D165: nothing opens by itself

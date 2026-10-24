@@ -7,6 +7,7 @@ IN: the finder's findings (cockpit/tools/find-setups.js --out). OUT: the same fi
 The trader's other trades are read the same way, once, as the examples. Uses the history and the market map read-only (a
 probe of its own: NEXUS_WARM=0, the entry states cached in a folder of its own); the trader's server keeps the data (D58)."""
 
+import pathlib
 import concurrent.futures
 import json
 import os
@@ -177,7 +178,7 @@ def main():
     args = sys.argv[1:]
     src, dst = args[0], args[1]
     workers = int(args[args.index("--workers") + 1]) if "--workers" in args else 3
-    found = json.load(open(src, encoding="utf-8"))
+    found = json.loads(pathlib.Path(src).read_text(encoding="utf-8"))
     if "--only-filled" in args:
         found = [f for f in found if (f.get("outcome") or {}).get("filled")]
     mine = [
@@ -245,7 +246,7 @@ def main():
         with lock:
             out.append(dict(f, checks=checks, claude=ans))
             sys.stderr.write(f"\rjudged {len(out)}/{len(found)}")
-            json.dump(out, open(dst, "w", encoding="utf-8"), indent=1)
+            pathlib.Path(dst).write_text(json.dumps(out, indent=1), encoding="utf-8")
 
     with concurrent.futures.ThreadPoolExecutor(max_workers=workers) as ex:
         list(ex.map(judge, found))
@@ -259,11 +260,11 @@ def main():
         ONLY_WON = True
         spec = args[args.index("--winners") + 1]
         alts = {
-            k: json.load(open(v, encoding="utf-8"))
+            k: json.loads(pathlib.Path(v).read_text(encoding="utf-8"))
             for k, v in (x.split("=", 1) for x in spec.split(","))
         }
         out = winners_and_adjusted(out, alts)
-        json.dump(out, open(dst, "w", encoding="utf-8"), indent=1)
+        pathlib.Path(dst).write_text(json.dumps(out, indent=1), encoding="utf-8")
         print(
             json.dumps(
                 {

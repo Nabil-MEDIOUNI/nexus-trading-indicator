@@ -55,9 +55,13 @@ const ChartView = (function () {
   });
   // D154: a detected trade shown on the Chart (the Now panel's Show on chart): its coin, its timeframe and its position lines,
   // until the trader picks another coin; a review keeps its own chart
-  let preview = null;
+  // D179, the trader: "live trades in the chart page ... draw the position conditionally based on the selected trade and not
+  // affect the real chart when I go out of live trades view": the coin and timeframe before the first pick are kept, and
+  // clearPosition (leaving the panel, or the picked trade clicked again) takes the position off and puts them back
+  let preview = null, before = null;
   function showPosition(p) {
     if (lab || !p) return false;
+    if (!before) before = { coin: view.coin, tf: view.tf };
     preview = p.entry > 0 ? p : null;
     ensure();
     view.coin = p.coin; if (TFS.includes(p.tf)) view.tf = p.tf;
@@ -66,9 +70,24 @@ const ChartView = (function () {
     load(true);
     return true;
   }
+  // D181: a trade's own drawings set again in place (their starts read to the minute), the chart and the position untouched
+  function setLabDrawings(id, draw) {
+    if (!lab || lab.t.id !== id) return false;
+    const pos = lab.drawings.filter((d) => d.id === POS), keep = draw.filter((d) => d.id !== POS);
+    lab.t.drawings = keep; lab.drawings = pos.concat(keep); lab.notesSeen = JSON.stringify(keep);
+    if (tools && toolsCoin === view.coin) tools.setList(lab.drawings);
+    return true;
+  }
+  function clearPosition() {
+    const b = before;
+    before = null;
+    if (lab) return;
+    if (preview) { preview = null; if (chartObj) chartObj.setTrade(null); }
+    if (b && (b.coin !== view.coin || b.tf !== view.tf)) { view.coin = b.coin; view.tf = b.tf; $("cvCoin").value = b.coin; save(); paintTfs(); paintSym(); load(true); }
+  }
   function ensure() {
     if (chartObj) return chartObj;
-    chartObj = NexusChart.create($("cvChart"), { onStatus: status, onRender: () => Legend.paint(), onReplay: (s) => Replay.paint(s), onReady: () => { const lb = lab; if (!lab && preview && preview.coin === view.coin) chartObj.setTrade({ time: preview.entryTime, dir: preview.side, entry: preview.entry, stop: preview.stop, target: preview.target, markOnly: true }); if (lab && lab.on.candles) lab.on.candles(); if (!lab && pendingAt != null) { const t = pendingAt; pendingAt = null; chartObj.replay.startAt(t); } paintTable().then(() => { if (lab && lab === lb) labReady(); }); } }); // candles: the moment the candles are in, before the table (D120: a new trade can be drawn then) // a Lab trade is ready with its table: the chart at the entry is stored whole
+    chartObj = NexusChart.create($("cvChart"), { onStatus: status, onRender: () => Legend.paint(), onReplay: (s) => Replay.paint(s), onReady: () => { const lb = lab; if (!lab && preview && preview.coin === view.coin) { chartObj.setTrade({ time: preview.entryTime, dir: preview.side, entry: preview.entry, stop: preview.stop, target: preview.target }); if (!preview.framed) { preview.framed = true; const ms = (CandleClient.TF_MS || {})[view.tf] || 900000; chartObj.showLast(Math.max(Date.now() - preview.entryTime + 20 * ms, 80 * ms)); } } if (lab && lab.on.candles) lab.on.candles(); if (!lab && pendingAt != null) { const t = pendingAt; pendingAt = null; chartObj.replay.startAt(t); } paintTable().then(() => { if (lab && lab === lb) labReady(); }); } }); // candles: the moment the candles are in, before the table (D120: a new trade can be drawn then) // a Lab trade is ready with its table: the chart at the entry is stored whole
     // D110: a drawing is deleted only after a yes (a lesson of the Review asks its own question when it goes)
     const confirmRemove = (d) => {
       if (!window.NexusConfirm || (lab && lessonsOf([d]).length)) return true;
@@ -230,6 +249,8 @@ const ChartView = (function () {
     clearTable();
     if (!lab || lab.placed) return;
     lab.placed = true; // a timeframe switch later keeps the replay where the trader is (nexus-chart.js)
+    // D179: a trade still running (Live) opens at the present on the live price, following it
+    if (Number.isFinite(lab.t.openAt) && !Number.isFinite(lab.t.exitTime)) follow(true);
     if (lab.on.ready) lab.on.ready();
     reviewResult();
   }
@@ -260,6 +281,7 @@ const ChartView = (function () {
   function follow(on) {
     following = !!on; clearInterval(followTimer); followTimer = 0;
     $("rpExit").setAttribute("aria-pressed", String(following));
+    if (chartObj && chartObj.replay.setLive) chartObj.replay.setLive(following); // D179: the live price while following
     if (!following) return;
     followTimer = setInterval(() => {
       if (!following || !lab || !chartObj || !chartObj.replay.on) { follow(false); return; }
@@ -453,7 +475,7 @@ const ChartView = (function () {
     if (seq === tableSeq) tableTimer = setTimeout(paintTable, 30000);
   }
 
-  $("cvCoin").addEventListener("change", () => { view.coin = $("cvCoin").value; if (preview && preview.coin !== view.coin) { preview = null; if (chartObj && !lab) chartObj.setTrade(null); } save(); load(true); paintSym(); }); // another coin: a chart just opened (as after Reset chart view)
+  $("cvCoin").addEventListener("change", () => { view.coin = $("cvCoin").value; before = null; if (preview && preview.coin !== view.coin) { preview = null; if (chartObj && !lab) chartObj.setTrade(null); } save(); load(true); paintSym(); }); // another coin: a chart just opened (as after Reset chart view)
 
   // The coin picker, like TradingView's symbol search: the symbol on a button, a list with the exchange, a filter as you type,
   // arrow keys and Enter. It sets the hidden select above, which stays the one source of the choice.
@@ -708,9 +730,14 @@ const ChartView = (function () {
       else if (e.shiftKey && e.key === "ArrowLeft") { e.preventDefault(); chartObj.replay.back(1); }
       else if (e.key === "Escape" && !lab && !document.querySelector("dialog[open]")) chartObj.replay.stop();
     });
+    let wasAtEnd = false;
     function paint(s) {
       writeAddress();
       reviewResult();
+      // D179, the trader: "the replay reaches the latest possible candle it should enable the live price again by default"
+      if (lab && s.on && s.atEnd && !wasAtEnd && !following) { if (s.playing) chartObj.replay.pause(); follow(true); }
+      else if (!lab && s.on && s.atEnd && !wasAtEnd && s.playing) { wasAtEnd = false; chartObj.replay.stop(); return; } // the Chart: played to the present, the live chart again
+      wasAtEnd = !!(s.on && s.atEnd);
       $("cvReplayBar").hidden = !s.on; $("cvReplay").setAttribute("aria-pressed", String(s.on));
       // the icon only when playing changes (2026-10-04: rewritten on every step, a click held across a step was lost: Pause did nothing)
       if ($("rpPlay").dataset.playing !== String(s.playing)) {
@@ -767,5 +794,5 @@ const ChartView = (function () {
   })();
   Indicators.onChange(() => { Legend.paint(); });
 
-  return { show() { const a = fromAddress(); if (a && (a.coin !== view.coin || a.tf !== view.tf || a.at != null)) { view.coin = a.coin; view.tf = a.tf; pendingAt = a.at; if (chartObj) { $("cvCoin").value = view.coin; paintTfs(); paintSym(); load(true); } } if (!chartObj) load(); else writeAddress(); }, showPosition, get preview() { return preview; }, openTrade, closeTrade, context, contextAt, backToEntry, picture, mark, gotoMoment, tryPosition, dropLesson, labTradeId(id) { if (lab) lab.t.id = id; }, labTrade(t) { if (lab && lab.t.id === t.id) lab.t = Object.assign(lab.t, { fixed: t.fixed, submitted: t.submitted, off: t.off, orderAt: t.orderAt }); }, entryMoment, mount, unmount, get lab() { return lab; }, get chart() { return chartObj; }, get tools() { return tools; }, get view() { return view; } };
+  return { show() { const a = fromAddress(); if (a && (a.coin !== view.coin || a.tf !== view.tf || a.at != null)) { view.coin = a.coin; view.tf = a.tf; pendingAt = a.at; if (chartObj) { $("cvCoin").value = view.coin; paintTfs(); paintSym(); load(true); } } if (!chartObj) load(); else writeAddress(); }, showPosition, clearPosition, setLabDrawings, get preview() { return preview; }, openTrade, closeTrade, context, contextAt, backToEntry, picture, mark, gotoMoment, tryPosition, dropLesson, labTradeId(id) { if (lab) lab.t.id = id; }, labTrade(t) { if (lab && lab.t.id === t.id) lab.t = Object.assign(lab.t, { fixed: t.fixed, submitted: t.submitted, off: t.off, orderAt: t.orderAt }); }, entryMoment, mount, unmount, get lab() { return lab; }, get chart() { return chartObj; }, get tools() { return tools; }, get view() { return view; } };
 })();

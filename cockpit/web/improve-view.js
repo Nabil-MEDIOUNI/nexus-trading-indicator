@@ -14,8 +14,15 @@
   const BAR = 0.6, DAYS = 4 * 365.25;
   let st = null, timer = 0, shown = false, error = "", tab = "", allHist = false;
 
+  // D180: the server says an error as {error: "words", code}; the words are shown as they are, and a reading of the page never
+  // wipes the reason a button was refused (it stays until the next button)
+  const said = (j, fallback) => (j && typeof j.error === "string" ? j.error : (j && j.error && j.error.message) || (j && j.message) || fallback);
+  let loadErr = "";
   async function load() {
-    try { const r = await fetch("/api/improve", { cache: "no-store" }); st = await r.json(); error = ""; } catch (e) { error = "The server does not answer."; }
+    try {
+      const r = await fetch("/api/improve", { cache: "no-store" }), j = await r.json().catch(() => ({}));
+      if (r.ok) { st = j; loadErr = ""; } else loadErr = said(j, "The Improve page could not be read.");
+    } catch (e) { loadErr = "The server does not answer."; }
     paint();
     clearTimeout(timer);
     if (shown) timer = setTimeout(load, st && st.running ? 4000 : 30000);
@@ -25,7 +32,7 @@
     try {
       const r = await fetch("/api/improve/run", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ job }) });
       const j = await r.json();
-      if (!r.ok) error = (j.error && j.error.message) || j.message || "It could not start.";
+      error = r.ok ? "" : said(j, "It could not start.");
     } catch (e) { error = "The server does not answer."; }
     load();
   }
@@ -49,7 +56,7 @@
     if (job === "losses") {
       const v = st.losses;
       if (!v) return ["", "Not run yet"];
-      if (!(v.setups || []).length) return ["win", "No forward loss"];
+      if (!(v.setups || []).length) return (v.held || []).length ? ["", "None drifts"] : ["win", "No forward loss"];
       return v.usable ? ["win", `${v.usable} fix${v.usable === 1 ? "" : "es"} to use`] : ["", "No fix holds"];
     }
     const v = st.check;
@@ -59,7 +66,7 @@
   const ago = (t) => (t ? when.format(new Date(t)) : "");
   const STEPS = [
     { job: "backtest", title: "Run the backtest", what: "Tests every setup on the last four years and keeps the ones that win 60% in every year.", time: "About 2 hours", at: () => st.candidate && st.candidate.at },
-    { job: "losses", title: "Improve from the losses", what: "Looks for a change that removes the forward losses and keeps every forward winner.", time: "About 5 minutes", at: () => st.losses && st.losses.at },
+    { job: "losses", title: "Improve from the losses", what: "For a setup whose last 30 forward trades sit clearly under its backtest, looks for a change that removes losses and keeps the winners.", time: "About 5 minutes", at: () => st.losses && st.losses.at },
     { job: "check", title: "Check the system", what: "Sets yesterday and today as Live showed them beside the same days replayed, and checks every forward entry and exit on the candles.", time: "About 2 minutes", at: () => st.check && (st.check.endedAt || st.check.startedAt) },
   ];
   function card(s, i) {
@@ -109,8 +116,11 @@
   const KIND_SAY = { condition: "One condition more", swap: "A condition swapped", exits: "Other exits", "other way": "A new setup" };
   function lossesPane(v) {
     if (!v) return `<p class="k">Not run yet. Run the backtest first, so the forward days are in the data, then press Improve from the losses.</p>`;
-    const list = v.setups || [];
-    if (!list.length) return `<p class="k">Read on ${esc(when.format(new Date(v.at)))}: no setup that runs has a forward loss. Nothing to improve.</p>`;
+    const list = v.setups || [], held = v.held || [];
+    // D179, the safe improvement rule: only a setup whose last 30 forward trades sit clearly under its backtest is reviewed; one
+    // bad week is not a reason, and the others are said here, untouched
+    const heldHtml = held.length ? `<details class="im-more"><summary>${held.length} setup${held.length === 1 ? "" : "s"} with forward losses left as they are</summary><ul class="im-list">${held.map((h) => `<li><b>${esc(h.key)}</b> ${esc(h.name || "")}: ${esc(h.why)} (${h.forward} forward trade${h.forward === 1 ? "" : "s"})</li>`).join("")}</ul></details>` : "";
+    if (!list.length) return `<p class="k">Read on ${esc(when.format(new Date(v.at)))}: ${held.length ? "no setup drifts clearly under its backtest over its last 30 forward trades. Nothing to review: one bad week is not a reason." : "no setup that runs has a forward loss. Nothing to improve."}</p>${heldHtml}`;
     const fwd = (x) => { if (!x) return "adds trades, takes none away"; const w = x.winnersKept + x.winnersLost.length, l = x.losersGone + x.losersWon + x.losersStill.length; return `${w ? `${x.winnersKept} of ${w} winners stay` : "no winner"}, ${l ? `${x.losersGone + x.losersWon} of ${l} losses go or win` : "no loss"}`; };
     const one = (r) => {
       const a = r.asItStands || {}, props = (r.proposals || []).map((p, i) => ({ ...p, i }));
@@ -128,7 +138,7 @@
         </div></details>`;
     };
     return `<p class="k">Read on ${esc(when.format(new Date(v.at)))}: ${list.length} setup${list.length === 1 ? "" : "s"} with forward losses, ${v.usable} proposal${v.usable === 1 ? "" : "s"} you can use. Open a setup to see why.</p>
-      <div class="im-setups">${list.map(one).join("")}</div>
+      <div class="im-setups">${list.map(one).join("")}</div>${heldHtml}
       <p class="k">One change by hand: on a forward loss's page, under its verdict. <a class="lab-link" href="/forward">Open the forward test</a></p>`;
   }
   function checkPane(v) {
@@ -171,13 +181,13 @@
   const TABS = [["backtest", "Backtest result"], ["losses", "Losses"], ["check", "Check"], ["history", "History"]];
   function paint() {
     const body = $("improveBody"); if (!body || !shown) return;
-    if (!st) { body.innerHTML = `<div class="rp-head"><h2>Improve</h2></div><p class="k">${error || "Loading."}</p>`; return; }
+    if (!st) { body.innerHTML = `<div class="rp-head"><h2>Improve</h2></div><p class="k"${loadErr || error ? ' role="alert"' : ""}>${esc(loadErr || error || "Loading.")}</p>`; return; }
     if (!st.on) { body.innerHTML = `<div class="rp-head"><h2>Improve</h2></div><p class="k">This server does not keep the data, so it cannot run the backtest. Open the Cockpit on the server that does.</p>`; return; }
     if (!tab) tab = st.running && st.running !== "use" ? st.running : "backtest";
     const pane = tab === "losses" ? lossesPane(st.losses) : tab === "check" ? checkPane(st.check) : tab === "history" ? historyPane(st.history) : backtestPane(st.candidate);
     body.innerHTML = `<div class="rp-head"><h2>Improve</h2></div>
       <p class="rp-says">Three buttons, pressed in order. Nothing here runs by itself and none of them uses Claude. The detector and the trades' ends always run.</p>
-      ${error ? `<p class="im-no" role="alert">${esc(error)}</p>` : ""}
+      ${error || loadErr ? `<p class="im-no" role="alert">${esc(error || `${loadErr} What you see is from the last reading.`)}</p>` : ""}
       <div class="im-grid">${STEPS.map(card).join("")}</div>
       <div class="tabs-row im-tabs"><div class="tabs" role="tablist" aria-label="Results">${TABS.map(([k, t]) => `<button type="button" role="tab" id="imTab-${k}" aria-controls="imPane" aria-selected="${k === tab}" data-im-tab="${k}">${t}${k === "history" && st.history && st.history.length ? ` <span class="count">${st.history.length}</span>` : ""}</button>`).join("")}</div></div>
       <section class="rp-card im-pane" id="imPane" role="tabpanel" aria-labelledby="imTab-${tab}">${pane}</section>`;
@@ -193,7 +203,7 @@
       try {
         const r = await fetch("/api/improve/proposal", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ key, index: +i }) });
         const j = await r.json();
-        error = r.ok ? "" : (j.error && j.error.message) || j.message || "It could not be used.";
+        error = r.ok ? "" : said(j, "It could not be used.");
       } catch (err) { error = "The server does not answer."; }
       load(); return;
     }
