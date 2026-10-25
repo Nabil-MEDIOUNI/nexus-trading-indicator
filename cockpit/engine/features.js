@@ -18,9 +18,9 @@
 //   Every value is known at the candle's close: a higher timeframe is read from its last candle closed by then, a zone or a
 //   level from the moment it was known and until it ended. NaN where a value does not exist yet.
 (function (root, factory) {
-  if (typeof module === "object" && module.exports) module.exports = factory(require("./market.js"), require("./fvg.js"), require("./order-blocks.js"), require("./sr-channels.js"), require("./liquidity-swings.js"), require("./concepts.js"), require("./killzone-setups.js"), require("./session-edge.js"));
-  else root.NexusFeatures = factory(root.NexusMarket, root.NexusFvg, root.NexusOrderBlocks, root.NexusSR, root.NexusLiquidity, root.NexusConcepts, root.NexusKillzones, root.NexusSessionEdge);
-})(typeof self !== "undefined" ? self : this, function (M, F, OB, SR, LQ, C, K, E) {
+  if (typeof module === "object" && module.exports) module.exports = factory(require("./market.js"), require("./fvg.js"), require("./order-blocks.js"), require("./sr-channels.js"), require("./liquidity-swings.js"), require("./concepts.js"), require("./killzone-setups.js"), require("./session-edge.js"), require("./level-ledger.js"));
+  else root.NexusFeatures = factory(root.NexusMarket, root.NexusFvg, root.NexusOrderBlocks, root.NexusSR, root.NexusLiquidity, root.NexusConcepts, root.NexusKillzones, root.NexusSessionEdge, root.NexusLedger);
+})(typeof self !== "undefined" ? self : this, function (M, F, OB, SR, LQ, C, K, E, LG) {
   const MIN = 60000, HOUR = 60 * MIN, DAY = 24 * HOUR;
   const TF_MS = { "5m": 5 * MIN, "15m": 15 * MIN, "1h": HOUR, "4h": 4 * HOUR, "1d": DAY, "1w": 7 * DAY };
   const TFS = ["5m", "15m", "1h", "4h", "1d", "1w"];
@@ -87,12 +87,16 @@
     const { fvgs, obs, eqs } = zonesOf(bars, tf);
     return { bars, tf, ms, swing, internal, ema, rsi, atr: atrSeries(bars), relVol: relVolSeries(bars), legFrom, legTo, chochAt, fvgs, obs, eqs };
   }
-  // the zones of a series: FVGs and order blocks until a close goes through them, equal highs and lows until a wick takes them
+  // the zones of a series: FVGs and order blocks until their first touch (D183, B3, rule 4: a low reaching a demand zone's top, a
+  // high reaching a supply zone's bottom; here on the series' own candles, the table reads it on the 5m candles), equal highs and
+  // lows until a wick takes them
+  const zoneEnd = (L, z) => (z.dir === 1 ? L.touch(z.hi, false, z.knownAt) : L.touch(z.lo, true, z.knownAt));
   function zonesOf(bars, tf) {
-    const ms = TF_MS[tf];
-    const fvgs = F.fvgs(bars, ms).map((z) => ({ dir: z.dir, lo: z.lo, hi: z.hi, knownAt: z.knownAt, endAt: z.closedThroughAt }));
-    const obs = OB.annotate(OB.findOrderBlocks(bars, ms), bars, ms).map((z) => ({ dir: z.dir, lo: z.lo, hi: z.hi, knownAt: z.formedTime, endAt: z.closedThroughTime }));
-    const eqs = C.events(bars, tf, ["equal"]).map((e) => { const high = e.kind === "eqh", lv = e.level2; let taken = null; for (let k = firstAtOrAfter(bars, e.knownAt); k < bars.length; k++) if (high ? bars[k].high > lv : bars[k].low < lv) { taken = bars[k].time; break; } return { high, level: lv, knownAt: e.knownAt, endAt: taken }; });
+    const ms = TF_MS[tf], L = LG.ledger(bars);
+    const fvgs = F.fvgs(bars, ms).map((z) => ({ dir: z.dir, lo: z.lo, hi: z.hi, knownAt: z.knownAt })), obs = OB.annotate(OB.findOrderBlocks(bars, ms), bars, ms).map((z) => ({ dir: z.dir, lo: z.lo, hi: z.hi, knownAt: z.formedTime }));
+    for (const z of fvgs.concat(obs)) z.endAt = zoneEnd(L, z);
+    // D183 (B7): an equal high or low ends at its first touch (here on the series' own candles, the table reads it on the 5m)
+    const eqs = C.events(bars, tf, ["equal"]).map((e) => { const high = e.kind === "eqh", lv = e.level2; return { high, level: lv, knownAt: e.knownAt, endAt: L.touch(lv, high, e.knownAt) }; });
     return { fvgs, obs, eqs };
   }
   // D172: the zones standing at `day` (known before it, not ended before it), their end left open: the candles from `day` on end them
@@ -100,14 +104,16 @@
     // a zone that ended at the day itself (an FVG closed through by the candle that closes at midnight) does not stand at it: the
     // table's sweep drops a zone at its end (endAt <= t), and the candles from the day on cannot end it again (LTC 2026-09-27)
     const keep = (list) => list.filter((x) => x.knownAt < day && (x.endAt == null || x.endAt > day)).map((x) => ({ ...x, endAt: null }));
-    return { day, fvgs: keep(z.fvgs), obs: keep(z.obs), eqs: keep(z.eqs) };
+    // D183: a zone touched first in the day's first candle (its end the day itself) is untouched before the day: it stands
+    const keepZ = (list) => list.filter((x) => x.knownAt < day && (x.endAt == null || x.endAt >= day)).map((x) => ({ ...x, endAt: null }));
+    return { day, fvgs: keepZ(z.fvgs), obs: keepZ(z.obs), eqs: keepZ(z.eqs) };
   }
-  // the end of a seeded zone on the candles from its day on, by the same rules as zonesOf: an FVG or an order block when a candle
-  // closes through it (at that candle's close), an equal high or low when a wick takes it (at that candle's open time)
+  // the end of a seeded zone on the candles from its day on, by the same rules as zonesOf: an FVG or an order block at its first
+  // touch (D183, that candle's open time), an equal high or low when a wick takes it (at that candle's open time)
   function endSeeded(seed, bars, ms) {
     const j = firstAtOrAfter(bars, seed.day);
-    const closeEnd = (z) => { for (let k = j; k < bars.length; k++) { const b = bars[k]; if (z.dir === 1 ? b.close < z.lo : b.close > z.hi) return b.time + ms; } return null; };
-    const wickEnd = (e) => { for (let k = j; k < bars.length; k++) if (e.high ? bars[k].high > e.level : bars[k].low < e.level) return bars[k].time; return null; };
+    const closeEnd = (z) => { for (let k = j; k < bars.length; k++) { const b = bars[k]; if (z.dir === 1 ? b.low <= z.hi : b.high >= z.lo) return b.time; } return null; };
+    const wickEnd = (e) => { for (let k = j; k < bars.length; k++) if (e.high ? bars[k].high >= e.level : bars[k].low <= e.level) return bars[k].time; return null; }; // D183: a touch
     return { fvgs: seed.fvgs.map((z) => ({ ...z, endAt: closeEnd(z) })), obs: seed.obs.map((z) => ({ ...z, endAt: closeEnd(z) })), eqs: seed.eqs.map((e) => ({ ...e, endAt: wickEnd(e) })) };
   }
   // the zones of a window with the seed in place of the ones the window knew before the seed's day
@@ -125,13 +131,15 @@
   const firstAtOrAfter = (bars, t) => { let lo = 0, hi = bars.length; while (lo < hi) { const m = (lo + hi) >> 1; if (bars[m].time < t) lo = m + 1; else hi = m; } return lo; };
 
   // a sweep over the zones of one series: the standing ones at a time t (known by t, not ended by t), nearest above and below a
-  // price, moving forward in time only
-  function standing(list) {
+  // price, moving forward in time only. touchEnd (D183): an end that is a first touch, the zone standing at t while its touch is
+  // at t or later (the candle opening at t has not touched it yet)
+  function standing(list, touchEnd = false) {
     const byStart = list.slice().sort((a, z) => a.knownAt - z.knownAt);
+    const gone = touchEnd ? (z, t) => z.endAt != null && z.endAt < t : (z, t) => z.endAt != null && z.endAt <= t;
     let k = 0, active = [];
     return (t) => {
       while (k < byStart.length && byStart[k].knownAt <= t) active.push(byStart[k++]);
-      if (active.some((z) => z.endAt != null && z.endAt <= t)) active = active.filter((z) => z.endAt == null || z.endAt > t);
+      if (active.some((z) => gone(z, t))) active = active.filter((z) => !gone(z, t));
       return active;
     };
   }
@@ -153,7 +161,7 @@
     const memo = (m, k, f) => { if (!m.has(k)) { if (m.size > 8) m.clear(); m.set(k, f()); } return m.get(k); };
     return {
       sr: (k) => memo(cache.sr, k, () => (k < 40 ? [] : SR.srChannels(s.bars.slice(Math.max(0, k - 330), k + 1)))),
-      lq: (k) => memo(cache.lq, k, () => (k < 60 ? [] : LQ.liquiditySwings(s.bars.slice(Math.max(0, k - 400), k + 1)).levels.filter((l) => l.live).map((l) => ({ level: l.y })))),
+      lq: (k) => memo(cache.lq, k, () => (k < 60 ? [] : LQ.liquiditySwings(s.bars.slice(Math.max(0, k - 400), k + 1)).levels.filter((l) => l.live).map((l) => ({ level: l.y, high: l.high, born: l.t1 + (LQ.SETTINGS.length + 1) * s.ms })))),
     };
   }
   // the last candle of a series closed by t, moving forward only
@@ -163,7 +171,7 @@
   function killzoneDays(byTf, S) {
     const b5 = byTf["5m"], boxes = K.sessionBoxes(b5);
     const frame = (s) => ({ bars: s.bars, ms: s.ms, swing: s.swing, internal: s.internal, ema: s.ema });
-    const ctx = { b5, boxes, dayHL: K.dayLevels(b5), f5: frame(S["5m"]), f15: frame(S["15m"]), f1h: frame(S["1h"]), f4h: frame(S["4h"]), f1d: frame(S["1d"]), eq: [], minutes: null, fvg: [] };
+    const ctx = { b5, boxes, dayHL: K.dayLevels(b5), f5: frame(S["5m"]), f15: frame(S["15m"]), f1h: frame(S["1h"]), f4h: frame(S["4h"]), f1d: frame(S["1d"]), eq: [], minutes: null, fvg: [], touch: LG.multi({}, b5) };
     const out = new Map();
     for (const d of E.days(ctx)) {
       const o = { day: d.day, boxes: d };
@@ -178,12 +186,21 @@
     const S = {}; for (const t of TFS) if (byTf[t] && byTf[t].length) S[t] = series(byTf[t], t);
     // D172: the zones standing before the window, from the whole history
     if (opts.seed) for (const t of Object.keys(opts.seed)) if (S[t] && opts.seed[t]) Object.assign(S[t], seeded(S[t], opts.seed[t], S[t].bars, S[t].ms));
+    // D183 (B3): the level ledger. Every zone's first touch read on the 5m candles where they reach (level-ledger.js multi), the S/R
+    // channels and the Liquidity Swings levels used on their first touch too
+    const tb = (t) => S[t] && S[t].bars;
+    const touch = LG.multi({ "15m": tb("15m"), "1h": tb("1h"), "4h": tb("4h") }, tb("5m"));
+    for (const t of ["5m", "15m", "1h", "4h"]) if (S[t]) for (const z of S[t].fvgs.concat(S[t].obs)) z.endAt = z.dir === 1 ? touch(t, z.hi, false, z.knownAt) : touch(t, z.lo, true, z.knownAt);
+    for (const t of ["5m", "15m", "1h"]) if (S[t]) for (const e of S[t].eqs) e.endAt = touch(t, e.level, e.high, e.knownAt); // D183 (B7)
+    const srMemo = {}, srTouch = new Map();
+    const srList = (t, k) => { const m = srMemo[t] || (srMemo[t] = new Map()); if (!m.has(k)) m.set(k, k < 40 ? [] : SR.srChannels(S[t].bars.slice(Math.max(0, k - 330), k + 1)).map((c) => ({ lo: c.bottom, hi: c.top }))); return m.get(k); };
+    const srAlive = (t, k, c, at) => { const key = `${t}|${k}|${c.lo}|${c.hi}`; if (!srTouch.has(key)) srTouch.set(key, LG.channelTouch(c, k, S[t].bars, S[t].ms, (j) => srList(t, j), touch, t, tb("5m"))); const x = srTouch.get(key); return x == null || x >= at; };
     const s = S[tf], bars = s.bars, ms = s.ms, nC = COLUMNS.length;
     const from = opts.from == null ? -Infinity : opts.from, to = opts.to == null ? Infinity : opts.to;
     const keep = []; for (let i = 0; i < bars.length; i++) if (bars[i].time >= from && bars[i].time < to) keep.push(i);
     const rows = new Float32Array(keep.length * nC).fill(NaN);
-    const own = tf, ptr = {}, pines = {}, zoneFvg = {}, zoneOb = {}, eqOf = {};
-    for (const t of Object.keys(S)) { ptr[t] = closedPointer(S[t]); pines[t] = pinesAt(S[t]); zoneFvg[t] = standing(S[t].fvgs); zoneOb[t] = standing(S[t].obs); eqOf[t] = standing(S[t].eqs); }
+    const own = tf, ptr = {}, pines = {}, zoneFvg = {}, zoneOb = {}, eqOf = {}, inFvg = {}, inOb = {};
+    for (const t of Object.keys(S)) { ptr[t] = closedPointer(S[t]); pines[t] = pinesAt(S[t]); zoneFvg[t] = standing(S[t].fvgs, true); zoneOb[t] = standing(S[t].obs, true); inFvg[t] = standing(S[t].fvgs, true); inOb[t] = standing(S[t].obs, true); eqOf[t] = standing(S[t].eqs, true); }
     const kzd = S["5m"] ? killzoneDays(byTf, S) : null;
     const days = K.dayLevels(bars.length && S["5m"] ? S["5m"].bars : bars);
     const dayAt = closedPointer({ bars: days.map((d) => ({ time: d.day })), ms: DAY });
@@ -211,33 +228,40 @@
       }
       // the previous day, 4H and week levels, standing or taken
       const b5 = S["5m"] ? S["5m"].bars : bars, j5 = firstAtOrAfter(b5, T);
-      const taken = (p, sinceT, high) => { for (let q = firstAtOrAfter(b5, sinceT); q < j5; q++) if (high ? b5[q].high > p : b5[q].low < p) return 1; return 0; };
-      const dk = dayAt(T) - 1; // the previous UTC day: the last whole day before this candle's day
-      const todayStart = T - (T % DAY), pd = days[dayAt(todayStart) - 1];
-      if (pd && pd.day < todayStart) { set("pdhDist", pct(pd.high, close)); set("pdhTaken", taken(pd.high, pd.day + DAY, true)); set("pdlDist", pct(pd.low, close)); set("pdlTaken", taken(pd.low, pd.day + DAY, false)); set("dayPos", (close - pd.low) / (pd.high - pd.low || NaN)); }
-      if (S["4h"]) { const k4 = ptr["4h"](T); if (k4 >= 0) { const c4 = S["4h"].bars[k4], since = c4.time + 4 * HOUR; set("p4hDist", pct(c4.high, close)); set("p4hTaken", taken(c4.high, since, true)); set("p4lDist", pct(c4.low, close)); set("p4lTaken", taken(c4.low, since, false)); } }
-      if (S["1w"]) { const kw = ptr["1w"](T); if (kw >= 0) { const cw = S["1w"].bars[kw], since = cw.time + 7 * DAY; set("pwhDist", pct(cw.high, close)); set("pwhTaken", taken(cw.high, since, true)); set("pwlDist", pct(cw.low, close)); set("pwlTaken", taken(cw.low, since, false)); } }
+      // D183 (B5, rule 1): a wick that reaches the level takes it
+      const taken = (p, sinceT, high) => { const x = touch("5m", p, high, sinceT); return x != null && x < T ? 1 : 0; }; // the ledger's state at T
+      // a level's state and its distance: D183 (B2, rule 5): a dead level is not there, its distance absent (its Taken column says
+      // it is taken: a state a condition may read, never a level it may measure to)
+      const level = (dist, tk, p, since, high) => { const x = taken(p, since, high); set(tk, x); set(dist, x ? NaN : pct(p, close)); };
+      // the previous UTC day: dayAt(todayStart) is the last day closed by today's start, yesterday (D183, B6: it read days[... - 1],
+      // the day before yesterday)
+      const todayStart = T - (T % DAY), pd = days[dayAt(todayStart)];
+      if (pd && pd.day < todayStart) { level("pdhDist", "pdhTaken", pd.high, pd.day + DAY, true); level("pdlDist", "pdlTaken", pd.low, pd.day + DAY, false); set("dayPos", (close - pd.low) / (pd.high - pd.low || NaN)); }
+      if (S["4h"]) { const k4 = ptr["4h"](T); if (k4 >= 0) { const c4 = S["4h"].bars[k4], since = c4.time + 4 * HOUR; level("p4hDist", "p4hTaken", c4.high, since, true); level("p4lDist", "p4lTaken", c4.low, since, false); } }
+      if (S["1w"]) { const kw = ptr["1w"](T); if (kw >= 0) { const cw = S["1w"].bars[kw], since = cw.time + 7 * DAY; level("pwhDist", "pwhTaken", cw.high, since, true); level("pwlDist", "pwlTaken", cw.low, since, false); } }
       // the zones: own, 1H, 4H
       let inKind = 0, inTf = 0;
       for (const [t, code] of [[own, 1], ["1h", 2], ["4h", 3]]) {
         if (!S[t] || (t !== own && TF_MS[t] < ms)) continue;
         const tag = t === own ? "own" : t;
-        for (const [kind, sweep, kcode] of [["fvg", zoneFvg[t], 1], ["ob", zoneOb[t], 2]]) {
+        for (const [kind, sweep, sweepIn, kcode] of [["fvg", zoneFvg[t], inFvg[t], 1], ["ob", zoneOb[t], inOb[t], 2]]) {
           const act = sweep(T), nz = nearest(act, close);
           if (nz.above) { set(`${kind}Above_${tag}`, pct(nz.above.lo, close)); set(`${kind}AboveSize_${tag}`, pct(nz.above.hi, nz.above.lo)); }
           if (nz.below) { set(`${kind}Below_${tag}`, pct(nz.below.hi, close)); set(`${kind}BelowSize_${tag}`, pct(nz.below.hi, nz.below.lo)); }
-          if (!inKind && act.some((z) => z.lo <= close && close <= z.hi)) { inKind = kcode; inTf = code; }
+          // inside a zone: one untouched before this candle (its touch now is its first, D183)
+          if (!inKind && sweepIn(T - ms).some((z) => z.knownAt <= T && z.lo <= close && close <= z.hi)) { inKind = kcode; inTf = code; }
         }
       }
       // the S/R channels of 15m, 1H, 4H and the Liquidity Swings of 15m and 1H, as they stood
       for (const t of ["15m", "1h", "4h"]) {
         if (!S[t] || TF_MS[t] < ms) continue;
         const k = t === tf ? i : ptr[t](T); if (k < 0) continue;
-        const chans = pines[t].sr(k); let above = null, below = null, inside = 0;
-        for (const c of chans) { if (c.bottom <= close && close <= c.top) inside = 1; else if (c.bottom > close) above = above == null ? c.bottom : Math.min(above, c.bottom); else below = below == null ? c.top : Math.max(below, c.top); }
+        const chans = srList(t, k); let above = null, below = null, inside = 0;
+        // inside a channel is the chart's state; a channel above or below counts while untouched (D183, B3)
+        for (const c of chans) { if (c.lo <= close && close <= c.hi) inside = 1; else if (!srAlive(t, k, c, T)) continue; else if (c.lo > close) above = above == null ? c.lo : Math.min(above, c.lo); else below = below == null ? c.hi : Math.max(below, c.hi); }
         if (above != null) set(`srAbove_${t}`, pct(above, close)); if (below != null) set(`srBelow_${t}`, pct(below, close)); set(`srInside_${t}`, inside);
         if (inside && !inKind) { inKind = 3; inTf = t === "15m" ? 4 : t === "1h" ? 2 : 3; }
-        if (t !== "4h") { const nz = nearest(pines[t].lq(k), close); if (nz.above) set(`liqAbove_${t}`, pct(nz.above.lo, close)); if (nz.below) set(`liqBelow_${t}`, pct(nz.below.hi, close)); }
+        if (t !== "4h") { const nz = nearest(pines[t].lq(k).filter((l) => { const x = touch(t, l.level, l.high, l.born); return x == null || x >= T; }), close); if (nz.above) set(`liqAbove_${t}`, pct(nz.above.lo, close)); if (nz.below) set(`liqBelow_${t}`, pct(nz.below.hi, close)); }
       }
       set("inZoneKind", inKind); set("inZoneTf", inTf);
       for (const [t, tag] of [[own, "own"], ["15m", "15m"], ["1h", "1h"]]) {
@@ -257,7 +281,7 @@
         // today's session ranges once each session ended, taken or standing
         for (const [kz, tag] of [["Asia", "asia"], ["London", "london"], ["NYAM", "nyam"], ["NYPM", "nypm"]]) {
           const x = dayRec.boxes[kz]; if (!x || x.end > T) continue;
-          set(`${tag}HighDist`, pct(x.high, close)); set(`${tag}HighTaken`, taken(x.high, x.end, true)); set(`${tag}LowDist`, pct(x.low, close)); set(`${tag}LowTaken`, taken(x.low, x.end, false));
+          level(`${tag}HighDist`, `${tag}HighTaken`, x.high, x.end, true); level(`${tag}LowDist`, `${tag}LowTaken`, x.low, x.end, false);
         }
         const asia = dayRec.boxes.Asia;
         if (asia && asia.start <= b.time) { let hi = -Infinity, lo = Infinity; for (let q = firstAtOrAfter(b5, asia.start); q < j5; q++) { hi = Math.max(hi, b5[q].high); lo = Math.min(lo, b5[q].low); } if (hi > lo) set("todayPos", (close - lo) / (hi - lo)); }

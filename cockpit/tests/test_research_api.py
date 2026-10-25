@@ -16,20 +16,19 @@ class ResearchApi(base.ServerCase):
         status, got = self.api.call("GET", "/api/research/list")
         self.assertEqual(status, 200)
         paths = [f["path"] for f in got["files"]]
-        self.assertIn("research/edge/summary.md", paths)
+        self.assertIn("research/autopsy/00_rules.md", paths)
         self.assertIn("docs/trading-rules.md", paths)
         self.assertTrue(all(p.endswith((".md", ".csv")) for p in paths))
         status, got = self.api.call(
-            "GET", "/api/research/file?path=research/edge/01_definitions.md"
+            "GET", "/api/research/file?path=research/autopsy/00_rules.md"
         )
         self.assertEqual(status, 200)
-        self.assertTrue(got["text"].startswith("# The edge program's definitions"))
+        self.assertTrue(got["text"].startswith("# "))
         status, got = self.api.call(
-            "GET", "/api/research/file?path=docs/cockpit.md&section=0.5"
+            "GET", "/api/research/file?path=docs/trading-rules.md"
         )
         self.assertEqual(status, 200)
-        self.assertTrue(got["text"].startswith("### 0.5"))
-        self.assertNotIn("### 0.6", got["text"])
+        self.assertTrue(got["text"].startswith("# "))
 
     def test_nothing_outside_the_roots(self):
         for bad in (

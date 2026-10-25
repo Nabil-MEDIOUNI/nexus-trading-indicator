@@ -1,4 +1,0 @@
-Killzone lab, strategy N (the narrative zone trade), Kraken 15 coins, 2022-07-01 to 2026-07-01. Average R after fees.
-
-N-5m   n  1068  win 19%  avg -0.10R (before fees +0.07, fee +0.17)  total -109R  maxDD -160R  streak 25 | years -0.16 -0.03 -0.18 -0.04 | groups A -0.15 B -0.01 | random -0.11 other way +0.08 | London -0.30 NYAM +0.32 NYPM -0.00 | pass 26%  => no
-N-15m  n   423  win 18%  avg -0.29R (before fees -0.14, fee +0.15)  total -123R  maxDD -152R  streak 27 | years -0.68 -0.26 -0.38 +0.09 | groups A -0.34 B -0.20 | random -0.23 other way +0.10 | London -0.37 NYAM -0.43 NYPM -0.06 | pass 16%  => no

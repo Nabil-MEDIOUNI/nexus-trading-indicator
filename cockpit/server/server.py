@@ -936,6 +936,7 @@ def active_setup_keys():
         st = os.stat(SETUPS_FILE)
         key = (st.st_mtime_ns, st.st_size)
     except OSError:
+        _active["key"] = None  # no file: no setup is known to have left
         return frozenset()
     if _active["key"] != key:
         data = read_json_file(SETUPS_FILE, {}) or {}
@@ -1176,7 +1177,9 @@ def archived(f):
         )  # D165: the London setup left the detector
     k = finding_key(f)
     keys = active_setup_keys()
-    if bool(k) and bool(keys) and k not in keys:
+    # D183: a setups file that holds no setup (the archive of the setups built on broken levels) means every setup left; a
+    # missing file means nothing is known, and nothing is archived
+    if bool(k) and (bool(keys) or _active["key"] is not None) and k not in keys:
         return True
     # D173: a trade ordered before its setup ran live was never a live trade (a setup used during the day filled in the day's
     # earlier trades: ATOM L201 on 2026-10-21): history, out of the forward test

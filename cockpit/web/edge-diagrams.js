@@ -121,6 +121,9 @@
     if ((m = /^(\S+) EMA (against|with) the trade$/.exec(t))) return `The ${m[1]} EMA lines point ${m[2]} the trade`;
     if ((m = /^(\S+) EMA mixed or none$/.exec(t))) return `The ${m[1]} EMA lines show no clear direction`;
     if ((m = /^(\S+) (swing|internal) (with|against) the trade$/.exec(t)) && TFN[m[1]]) return `The ${m[1]} ${m[2]} structure points ${m[3]} the trade`;
+    // the direction conditions of the families of 2026-10-25: the bias of the higher timeframes with the trade
+    if ((m = /^the (\S+) (swing|internal) (with|against) the trade$/.exec(t))) return `The ${m[1]} ${m[2]} structure points ${m[3]} the trade`;
+    if ((m = /^the Daily and 4H (swing|internal) (with|against) the trade$/.exec(t))) return `The Daily and the 4H ${m[1]} structure both point ${m[2]} the trade`;
     if ((m = /^sweep stop in ATRs (at most|more than) ([\d.]+)$/.exec(t))) return `The stop past the sweep is ${m[1]} ${m[2]} average candle ranges (ATR) away${m[1] === "at most" ? ": a tight stop" : ""}`;
     if ((m = /^risk percent with the sweep stop (at most|more than) ([\d.]+)$/.exec(t))) return `The risk to the stop past the sweep is ${m[1]} ${m[2]} percent of the price`;
     if ((m = /^at most ([\d.]+) levels in the path to 1\.5R$/.exec(t))) return `At most ${m[1]} levels stand between the entry and the 1.5R target`;
@@ -206,7 +209,7 @@
       out += txt(cx, y0 + h + 22, labels[i], { anchor: "middle", size: 10 });
     }
     out += "</svg>";
-    return out + `<ul class="dg-legend dg-legend-row"><li><span class="dg-sw" style="background:${C.up}"></span>The variants: best at the top, the bar the middle one</li><li><span class="dg-sw" style="background:${C.down}"></span>Random${baseAvg != null ? `, ${pct(baseAvg)}` : ""}</li><li><span class="dg-sw dg-sw-dash" style="border-color:${C.accent}"></span>60 percent</li></ul>`;
+    return out + `<ul class="dg-legend dg-legend-row"><li><span class="dg-sw" style="background:${C.up}"></span>The setups: best at the top, the bar the middle one</li><li><span class="dg-sw" style="background:${C.down}"></span>Random${baseAvg != null ? `, ${pct(baseAvg)}` : ""}</li><li><span class="dg-sw dg-sw-dash" style="border-color:${C.accent}"></span>60 percent</li></ul>`;
   }
 
   // the road of the program, left to right

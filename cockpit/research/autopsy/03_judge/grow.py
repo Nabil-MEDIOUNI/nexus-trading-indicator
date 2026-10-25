@@ -52,17 +52,6 @@ PAIRS = [
     "Out2|London",
     "Out3|NYPM",
     "Out3|NYAM",
-    "London|Asia|early",
-    "NYAM|London|early",
-    "NYAM|Asia|early",
-    "NYPM|NYAM|early",
-    "NYPM|London|early",
-    "Out1|London|early",
-    "Out1|Asia|early",
-    "Out2|NYAM|early",
-    "Out2|London|early",
-    "Out3|NYPM|early",
-    "Out3|NYAM|early",
     "Asia|pNYPM",
     "Asia|pNYAM",
     "Asia|pDay",
@@ -71,14 +60,6 @@ PAIRS = [
     "London|pDay",
     "NYAM|pDay",
     "NYPM|pDay",
-    "Asia|pNYPM|early",
-    "Asia|pNYAM|early",
-    "Asia|pDay|early",
-    "London|pNYPM|early",
-    "London|pNYAM|early",
-    "London|pDay|early",
-    "NYAM|pDay|early",
-    "NYPM|pDay|early",
     "London|pLondon",
     "NYAM|pNYAM",
     "NYAM|pNYPM",
@@ -87,15 +68,15 @@ PAIRS = [
     "Out1|pDay",
     "Out2|pDay",
     "Out3|pDay",
-    "London|pLondon|early",
-    "NYAM|pNYAM|early",
-    "NYAM|pNYPM|early",
-    "NYPM|pNYPM|early",
-    "NYPM|pNYAM|early",
-    "Out1|pDay|early",
-    "Out2|pDay|early",
-    "Out3|pDay|early",
-]  # D173 (19.7b): the early takes appended
+    "Asia|p2Day",
+    "London|p2Day",
+    "NYAM|p2Day",
+    "NYPM|p2Day",
+    "London|p2NYPM",
+    "NYAM|p2NYPM",
+    "NYPM|p2NYPM",
+    "NYPM|p2NYAM",
+]  # the engine's pairs (session-edge2.js), no early take (D183)
 SHORT = {
     "London": "London",
     "NYAM": "New York AM",
@@ -108,6 +89,9 @@ SHORT = {
     "pNYAM": "yesterday's New York AM",
     "pNYPM": "yesterday's New York PM",
     "pDay": "yesterday",
+    "p2NYAM": "New York AM two days ago",
+    "p2NYPM": "New York PM two days ago",
+    "p2Day": "two days ago",
 }
 TFW = {
     "own": "5m",
@@ -337,6 +321,11 @@ def judge_counts(C, bar=BAR):
     return ok, win
 
 
+TRIED = [
+    0
+]  # D183 (no luck): every rule the beam scores, counted and reported with the result
+
+
 def grow(F, names, kinds, won, year, grp, R, big, log):
     """The beam search on one segment. Returns the rules that pass A1 to A3 at the bar: [{conds, n, win, avgR, years, groups, mask}]."""
     n = F.shape[0]
@@ -350,6 +339,7 @@ def grow(F, names, kinds, won, year, grp, R, big, log):
         cand = []
         for pmask, pconds in beam:
             C = counts_for(M, indicators(pmask, won, year, grp))
+            TRIED[0] += C.shape[0]
             ok, win = judge_counts(C)
             used = {c[0] for c in pconds}
             nn = C[:, 0]
@@ -572,6 +562,10 @@ def main():
     )
     # D174: the third search reads only the pairs it adds (from this index on), the earlier ones were searched before
     ap.add_argument("--from-seg", type=int, default=None)
+    # D183 (00_rules.md "The rebuild on clean levels"): the trader's trading rules built in. --entries mid: the limit at the
+    # turn's middle only (a retracement, never chasing); --direction: the side with the Daily, 4H and 1H swing at the confirmation
+    ap.add_argument("--entries", default="close,mid")
+    ap.add_argument("--direction", action="store_true")
     a = ap.parse_args()
     t0 = time.time()
     X, ci, coins = load(a.base)
@@ -604,7 +598,9 @@ def main():
     else:
         outcomes = []
         # D173 (19.7a): the market entry at the turn's close and the limit entry at the turn's middle
-        entries = ["close"] + (["mid"] if "R_mid_sweep_R15" in ci else [])
+        entries = [
+            e for e in a.entries.split(",") if e == "close" or "R_mid_sweep_R15" in ci
+        ]
         for en in entries:
             for conf in (1, 2):
                 for kind in (1, 2):
@@ -652,6 +648,8 @@ def main():
         if a.base == "L":
             conf, kind, st, _en = ver
             valid &= (X[:, ci["conf"]] == conf) & (X[:, ci["kind"]] == kind)
+            if a.direction:  # D183: the side with the Daily, the 4H and the 1H swing
+                valid &= (X[:, ci["f2_trendWith"]] == 1) & (X[:, ci["f2_h1With"]] == 1)
             if tgt == 0:
                 valid &= ~(
                     (R > 0) & (R < 1.5)
@@ -790,6 +788,7 @@ def main():
                 "base": a.base,
                 "shuffled": a.shuffle,
                 "rows": int(n),
+                "rulesTried": TRIED[0],
                 "rulesBeforeFold": len(all_rules),
                 "rulesAfterFold": len(folded),
                 "rules": len(kept),
@@ -807,6 +806,7 @@ def main():
     log(
         json.dumps(
             {
+                "rulesTried": TRIED[0],
                 "rulesBeforeFold": len(all_rules),
                 "rules": len(kept),
                 "curve": curve,

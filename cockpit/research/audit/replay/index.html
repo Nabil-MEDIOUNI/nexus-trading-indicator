@@ -1,0 +1,190 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Level replay</title>
+<!-- D183, the level audit: a read only page. It reads data files written by research/audit/replay_data.js, changes nothing and
+     is not linked from the app. Open it from disk: research/audit/replay/index.html?d=<name> -->
+<link rel="stylesheet" href="../../../web/style.css">
+<style>
+  body { margin: 0; }
+  .rp { display: flex; flex-direction: column; min-height: 100vh; }
+  .rp-top { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; padding: 12px 16px; border-bottom: 1px solid var(--line); background: var(--bg); }
+  .rp-top h1 { font-size: 16px; margin: 0; font-weight: 600; }
+  .rp-top select { max-width: 100%; min-width: 0; flex: 1 1 260px; }
+  .rp-main { display: flex; flex: 1; min-height: 0; }
+  .rp-chart { position: relative; flex: 1 1 auto; min-width: 0; height: calc(100vh - 58px); }
+  .rp-chart #chart { position: absolute; inset: 0; }
+  .rp-chart canvas.ov { position: absolute; inset: 0; pointer-events: none; z-index: 3; }
+  .rp-side { flex: 0 0 420px; max-width: 420px; height: calc(100vh - 58px); overflow: auto; border-left: 1px solid var(--line); padding: 12px 16px 32px; box-sizing: border-box; }
+  .rp-side h2 { font-size: 13px; text-transform: none; margin: 18px 0 6px; font-weight: 600; color: var(--ink); }
+  .rp-side p { margin: 4px 0; font-size: 13px; line-height: 1.45; }
+  .rp-side table { width: 100%; border-collapse: collapse; font-size: 12px; }
+  .rp-side td, .rp-side th { text-align: left; padding: 5px 4px; border-bottom: 1px solid var(--line); vertical-align: top; }
+  .rp-side th { font-weight: 500; color: var(--ink2); }
+  .ok { color: #1a7f4b; } .bad { color: #c0362c; } .mute { color: var(--ink3, #8a919c); }
+  .rp-legend { display: flex; flex-wrap: wrap; gap: 10px; font-size: 12px; color: var(--ink2); }
+  .rp-legend i { display: inline-block; width: 18px; height: 3px; vertical-align: middle; margin-right: 4px; }
+  .rp-verdict { padding: 10px 12px; border-radius: 8px; border: 1px solid var(--line); margin-top: 8px; }
+  .rp-verdict.invalid { border-color: #e7b3ad; background: #fbf0ef; }
+  .rp-verdict.valid { border-color: #b7dcc6; background: #eff8f2; }
+  @media (max-width: 900px) {
+    .rp-main { flex-direction: column; }
+    .rp-chart { height: 420px; flex: 0 0 420px; }
+    .rp-side { flex: 1 1 auto; max-width: none; height: auto; border-left: 0; border-top: 1px solid var(--line); }
+  }
+</style>
+</head>
+<body>
+<div class="rp">
+  <div class="rp-top">
+    <h1>Level replay</h1>
+    <select id="pick" aria-label="Trade"></select>
+    <span id="verdictPill" class="pill"></span>
+  </div>
+  <div class="rp-main">
+    <div class="rp-chart"><div id="chart"></div><canvas class="ov" id="ov"></canvas></div>
+    <div class="rp-side" id="side"></div>
+  </div>
+</div>
+<script src="../../../web/vendor/lightweight-charts.standalone.production.js"></script>
+<script src="data/index.js"></script>
+<script>
+(function () {
+  const q = new URLSearchParams(location.search), list = window.REPLAY_INDEX || [];
+  const pick = document.getElementById("pick");
+  pick.innerHTML = list.map((x) => `<option value="${x.name}">${x.coin} ${esc(x.setup.slice(0, 80))}${x.invalid ? " (flagged)" : ""}</option>`).join("");
+  const name = q.get("d") || (list[0] && list[0].name);
+  if (name) pick.value = name;
+  pick.addEventListener("change", () => { location.search = "?d=" + pick.value; });
+  if (!name) return;
+  const s = document.createElement("script");
+  s.src = `data/${name}.js`;
+  s.onload = () => draw(window.REPLAY_DATA);
+  document.body.appendChild(s);
+
+  function esc(t) { return String(t).replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]); }
+  const ny = (t) => new Date(t).toLocaleString("en-GB", { timeZone: "America/New_York", weekday: "short", day: "2-digit", month: "short", hour: "2-digit", minute: "2-digit" });
+  const berlin = (t) => new Date(t).toLocaleTimeString("en-GB", { timeZone: "Europe/Berlin", hour: "2-digit", minute: "2-digit" });
+  const when = (t) => (t == null ? "never" : `${ny(t)} New York (${berlin(t)} Berlin)`);
+  const hm = (t, tz) => new Date(t).toLocaleTimeString("en-GB", { timeZone: tz, hour: "2-digit", minute: "2-digit" });
+  const px = (v) => (v == null ? "" : String(+(+v).toPrecision(8)));
+
+  function draw(D) {
+    // ---- the side panel
+    const A = D.audit, side = document.getElementById("side"), pill = document.getElementById("verdictPill");
+    pill.textContent = A ? (A.invalid ? "Flagged by the audit" : "Clean") : "Not audited yet";
+    const rows = (arr) => arr.join("");
+    if (D.mode === "day") {
+      pill.textContent = "A check day";
+      side.innerHTML = `<p><b>${esc(D.coin)}, ${new Date(D.day).toISOString().slice(0, 10)}</b> ${esc(D.why || "")}</p>
+        <p class="mute">Every level of the day as the system builds it, with its birth and its first touch (a 1m wick at or beyond it). The independent calculator (research/audit/check) gave the same to the minute. The axis shows Berlin time.</p>
+        <div class="rp-legend"><span><i style="background:#1a7f4b"></i>alive at the chart's end</span><span><i style="background:#9aa1ab"></i>dead</span></div>
+        <table><tr><th>Level</th><th>Price</th><th>Born</th><th>First touch</th></tr>
+        ${rows(D.levels.map((l) => `<tr><td>${esc(l.name)}</td><td>${px(l.price)}</td><td>${when(l.born)}</td><td class="${l.alive ? "ok" : "mute"}">${when(l.touch)}</td></tr>`))}</table>`;
+    } else side.innerHTML = `
+      <p><b>${esc(D.coin)} ${D.side === 1 ? "buy" : "sell"}</b>, ${esc(D.setup)}</p>
+      <p class="mute">${esc(D.family || "")}</p>
+      <div class="rp-verdict ${A ? (A.invalid ? "invalid" : "valid") : ""}">
+        ${A ? (A.invalid ? rows(A.words.map((w) => `<p><b>${w.bug}</b> ${esc(w.text)}${w.features.length ? ` <span class="mute">(${esc(w.features.join(", "))})</span>` : ""}</p>`)) : "<p>Every level this trade read was alive and from the right day.</p>") : "<p>The audit has not reached this trade yet.</p>"}
+      </div>
+      <h2>The trade</h2>
+      <table>
+        <tr><th>Window</th><td>${esc(D.window.key)}, ${when(D.window.start)} to ${hm(D.window.end, "America/New_York")} New York (${hm(D.window.end, "Europe/Berlin")} Berlin)</td></tr>
+        <tr><th>Take</th><td>the ${D.take.side} at ${px(D.take.price)}, ${when(D.take.at)}</td></tr>
+        <tr><th>Order</th><td>${when(D.order.at)}: entry ${px(D.order.entry)}, stop ${px(D.order.stop)}, target ${px(D.order.target)}</td></tr>
+        <tr><th>Result</th><td>${D.result ? `${D.result.exit}, ${D.result.R}R, ${when(D.result.at)}` : ""}</td></tr>
+      </table>
+      <h2>The reference: ${esc(D.reference.name)}${D.reference.early ? " (early take)" : ""}</h2>
+      <table>
+        <tr><th></th><th>Price</th><th>Born</th><th>First touch</th></tr>
+        ${["high", "low"].map((k) => { const t = D.reference[k + "Touch"], dead = t != null && t < D.take.at; return `<tr><td>${k}</td><td>${px(D.reference[k])}</td><td>${when(D.reference.born)}</td><td class="${dead ? "bad" : ""}">${when(t)}${dead ? ", before the take" : ""}</td></tr>`; }).join("")}
+      </table>
+      ${D.take.price !== D.reference[D.take.side] ? `<p class="bad">The take was at ${px(D.take.price)}, not at the reference's ${D.take.side} ${px(D.reference[D.take.side])}.</p>` : ""}
+      <h2>The setup's conditions</h2>
+      <table>
+        <tr><th>Condition</th><th>The code read</th><th>The rules read</th></tr>
+        ${rows(D.conds.map((c) => `<tr><td>${esc(c.words)}</td><td class="${c.codeHolds ? "ok" : "bad"}">${c.code == null ? "none" : c.code} ${c.codeHolds ? "passed" : "failed"}</td><td class="${c.ruleHolds ? "ok" : "bad"}">${c.rule == null ? "none" : c.rule} ${c.ruleHolds ? "passed" : "failed"}</td></tr>`))}
+      </table>
+      <h2>Levels at the order</h2>
+      <div class="rp-legend"><span><i style="background:#1a7f4b"></i>alive at the order</span><span><i style="background:#c0362c"></i>dead before the take</span><span><i style="background:#9aa1ab"></i>dead before the order</span></div>
+      <table>
+        <tr><th>Level</th><th>Price</th><th>Born</th><th>First touch</th></tr>
+        ${rows(D.levels.map((l) => `<tr><td>${esc(l.name)}</td><td>${px(l.price)}</td><td>${when(l.born)}</td><td class="${l.alive ? "ok" : l.deadBeforeTake ? "bad" : "mute"}">${when(l.touch)}</td></tr>`))}
+      </table>
+      <h2>Zones near price at the order</h2>
+      <p class="mute">Within 1.2 percent of the entry, touched in the last day or alive. On the chart: green alive, red dead; the axis shows Berlin time.</p>
+      <table>
+        <tr><th>Zone</th><th>Edges</th><th>Born</th><th>First touch</th><th>The code</th></tr>
+        ${rows(D.zones.filter((z) => z.born <= D.order.at && Math.abs((z.lo + z.hi) / 2 - D.order.entry) / D.order.entry <= 0.012 && !(z.touch != null && z.touch < D.take.at - 24 * 3600000)).slice(0, 25).map((z) => `<tr><td>${esc(z.kind)} ${z.tf}</td><td>${px(z.lo)} to ${px(z.hi)}</td><td>${when(z.born)}</td><td class="${z.alive ? "ok" : "bad"}">${when(z.touch)}</td><td>${z.codeStanding ? "standing" : "ended"}</td></tr>`))}
+      </table>`;
+
+    // ---- the chart
+    const el = document.getElementById("chart"), LW = window.LightweightCharts;
+    const tzFmt = (sec) => `${hm(sec * 1000, "Europe/Berlin")}`;
+    const chart = LW.createChart(el, { autoSize: true, layout: { background: { color: "#ffffff" }, textColor: "#3b4250" }, grid: { vertLines: { color: "#f0f2f5" }, horzLines: { color: "#f0f2f5" } },
+      localization: { timeFormatter: (sec) => `${ny(sec * 1000)} New York, ${berlin(sec * 1000)} Berlin` }, timeScale: { timeVisible: true, tickMarkFormatter: (sec) => tzFmt(sec) }, rightPriceScale: { borderColor: "#e3e6eb" } });
+    const cs = chart.addSeries(LW.CandlestickSeries, { upColor: "#26a69a", downColor: "#ef5350", borderVisible: false, wickUpColor: "#26a69a", wickDownColor: "#ef5350" });
+    const candles = D.candles.map((c) => ({ time: c[0] / 1000, open: c[1], high: c[2], low: c[3], close: c[4] }));
+    cs.setData(candles);
+    const last = D.candles[D.candles.length - 1][0];
+    const snap = (t) => { let lo = 0, hi = D.candles.length - 1; while (lo < hi) { const m = (lo + hi + 1) >> 1; if (D.candles[m][0] <= t) lo = m; else hi = m - 1; } return D.candles[lo][0] / 1000; };
+    const markers = [];
+    for (const l of D.levels) {
+      const a = Math.max(l.born, D.candles[0][0]), b = Math.min(l.touch == null ? last : l.touch, last);
+      if (b <= a) continue;
+      const color = l.alive ? "#1a7f4b" : l.deadBeforeTake ? "#c0362c" : "#9aa1ab";
+      const ls = chart.addSeries(LW.LineSeries, { color, lineWidth: 1, lineStyle: l.alive ? 0 : 2, priceLineVisible: false, lastValueVisible: false, crosshairMarkerVisible: false });
+      ls.setData([{ time: snap(a), value: l.price }, { time: snap(b), value: l.price }].filter((p, i, arr) => i === 0 || p.time > arr[0].time));
+      if (l.touch != null && l.touch <= last && l.touch >= D.candles[0][0]) markers.push({ time: snap(l.touch), position: l.high ? "aboveBar" : "belowBar", color, shape: l.high ? "arrowDown" : "arrowUp", text: `takes ${l.name}` });
+    }
+    if (D.take) markers.push({ time: snap(D.take.at), position: D.take.side === "high" ? "aboveBar" : "belowBar", color: "#1f5fd1", shape: "circle", text: "the setup's take" });
+    if (D.order) markers.push({ time: snap(D.order.at - 1), position: D.side === 1 ? "belowBar" : "aboveBar", color: "#1f5fd1", shape: D.side === 1 ? "arrowUp" : "arrowDown", text: "order" });
+    markers.sort((x, y) => x.time - y.time);
+    LW.createSeriesMarkers(cs, markers);
+    if (D.order) for (const [p, c, t] of [[D.order.entry, "#1f5fd1", "entry"], [D.order.stop, "#c0362c", "stop"], [D.order.target, "#1a7f4b", "target"]]) cs.createPriceLine({ price: p, color: c, lineWidth: 1, lineStyle: 1, axisLabelVisible: true, title: t });
+    const narrow = el.clientWidth < 600;
+    if (D.mode === "day") chart.timeScale().setVisibleRange({ from: snap(D.day - 4 * 3600000), to: snap(Math.min(last, D.day + 28 * 3600000)) });
+    else chart.timeScale().setVisibleRange({ from: snap(D.take.at - (narrow ? 8 : 30) * 3600000), to: snap(Math.min(last, D.order.at + (narrow ? 2 : 5) * 3600000)) });
+
+    // ---- the overlay: windows shaded with their New York and Berlin times, zones as boxes from birth to first touch
+    const ov = document.getElementById("ov"), g = ov.getContext("2d");
+    const xOf = (t) => { const tc = chart.timeScale().timeToCoordinate(snap(t)); return tc; };
+    const colors = { Asia: "rgba(120,120,200,0.07)", London: "rgba(30,120,220,0.08)", NYAM: "rgba(230,140,30,0.09)", NYPM: "rgba(200,60,120,0.08)" };
+    function paint() {
+      const r = el.getBoundingClientRect(), dpr = window.devicePixelRatio || 1;
+      ov.width = r.width * dpr; ov.height = r.height * dpr; ov.style.width = r.width + "px"; ov.style.height = r.height + "px";
+      g.setTransform(dpr, 0, 0, dpr, 0, 0); g.clearRect(0, 0, r.width, r.height);
+      const paneH = r.height - 30, paneW = chart.timeScale().width();
+      g.save(); g.beginPath(); g.rect(0, 0, paneW, paneH); g.clip();
+      for (const w of D.windows) {
+        const x0 = xOf(w.start), x1 = xOf(Math.min(w.end, last));
+        if (x0 == null || x1 == null || x1 <= 0 || x0 >= r.width) continue;
+        g.fillStyle = w.outside ? "rgba(0,0,0,0.025)" : colors[w.key] || "rgba(0,0,0,0.04)";
+        g.fillRect(x0, 0, x1 - x0, paneH);
+        g.save(); g.beginPath(); g.rect(x0, 0, x1 - x0, paneH); g.clip();
+        g.fillStyle = w.outside ? "#8a919c" : "#3b4250"; g.font = (w.outside ? "" : "600 ") + "11px system-ui, sans-serif";
+        const y0 = w.outside ? paneH - 40 : 14;
+        g.fillText(w.name, x0 + 4, y0); g.font = "11px system-ui, sans-serif"; g.fillText(`${hm(w.start, "America/New_York")} to ${hm(w.end, "America/New_York")} NY`, x0 + 4, y0 + 13); g.fillText(`${hm(w.start, "Europe/Berlin")} to ${hm(w.end, "Europe/Berlin")} Berlin`, x0 + 4, y0 + 26);
+        g.restore();
+      }
+      for (const z of D.zones) {
+        if (z.born > last || Math.abs((z.lo + z.hi) / 2 - D.order.entry) / D.order.entry > 0.012 || (z.touch != null && z.touch < D.take.at - 24 * 3600000)) continue;
+        const x0 = xOf(Math.max(z.born, D.candles[0][0])), x1 = xOf(Math.min(z.touch == null ? last : z.touch, last));
+        const y0 = cs.priceToCoordinate(z.hi), y1 = cs.priceToCoordinate(z.lo);
+        if (x0 == null || x1 == null || y0 == null || y1 == null || x1 <= x0) continue;
+        g.fillStyle = z.alive ? "rgba(26,127,75,0.10)" : "rgba(192,54,44,0.08)";
+        g.strokeStyle = z.alive ? "rgba(26,127,75,0.5)" : "rgba(192,54,44,0.35)";
+        g.fillRect(x0, y0, x1 - x0, Math.max(1, y1 - y0)); g.strokeRect(x0, y0, x1 - x0, Math.max(1, y1 - y0));
+      }
+      g.restore();
+    }
+    chart.timeScale().subscribeVisibleLogicalRangeChange(() => requestAnimationFrame(paint));
+    new ResizeObserver(() => requestAnimationFrame(paint)).observe(el);
+    setTimeout(paint, 50);
+  }
+})();
+</script>
+</body>
+</html>

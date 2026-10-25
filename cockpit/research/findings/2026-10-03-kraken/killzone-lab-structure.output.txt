@@ -1,6 +1,0 @@
-Killzone lab, the stop study: D and M, 15m trigger, stops at structure without the 1% cap. Kraken 15 coins, 2022-07-01 to 2026-07-01. Average R after fees (taker 0.05% a side).
-
-D-15m-open       n  3181  win 34%  avg -0.08R (before fees +0.05, fee +0.13, median stop 0.94%)  total -259R  maxDD -279R  streak 30 | years -0.20 -0.06 +0.06 -0.15 | groups A -0.09 B -0.07 | random -0.12 other way -0.06 | London -0.11 NYAM -0.02 NYPM -0.01 | pass 28% in 8 days  => no
-D-15m-swing1h    n  1475  win 36%  avg -0.02R (before fees +0.03, fee +0.05, median stop 2.80%)  total -28R  maxDD -58R  streak 17 | years -0.09 +0.02 +0.02 -0.03 | groups A -0.03 B -0.00 | random -0.05 other way -0.01 | London -0.05 NYAM +0.09 NYPM -0.06 | pass 35% in 23 days  => no
-M-15m-open       n  3148  win 36%  avg -0.05R (before fees +0.09, fee +0.14, median stop 0.89%)  total -149R  maxDD -196R  streak 22 | years -0.19 -0.03 +0.11 -0.10 | groups A -0.08 B +0.00 | random -0.12 other way -0.17 | London -0.05 NYAM +0.02 NYPM -0.10 | pass 32% in 8 days  => no
-M-15m-swing1h    n  1783  win 35%  avg -0.07R (before fees +0.00, fee +0.07, median stop 2.08%)  total -117R  maxDD -156R  streak 19 | years -0.21 +0.02 -0.12 +0.05 | groups A -0.09 B -0.03 | random -0.08 other way +0.00 | London -0.14 NYAM +0.06 NYPM +0.01 | pass 27% in 16 days  => no

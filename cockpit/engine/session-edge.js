@@ -10,9 +10,9 @@
 //   shadowOf(ctx, kz, up, down)       -> the random baseline: the killzone against a range drawn from another day
 //   PAIRS, ENTRIES, TARGETS           -> the fixed lists of D137
 (function (root, factory) {
-  if (typeof module === "object" && module.exports) module.exports = factory(require("./market.js"), require("./killzone-setups.js"), require("./fvg.js"), require("./order-blocks.js"), require("./concepts.js"));
-  else root.NexusSessionEdge = factory(root.NexusMarket, root.NexusKillzones, root.NexusFvg, root.NexusOrderBlocks, root.NexusConcepts);
-})(typeof self !== "undefined" ? self : this, function (M, K, F, OB, C) {
+  if (typeof module === "object" && module.exports) module.exports = factory(require("./market.js"), require("./killzone-setups.js"), require("./fvg.js"), require("./order-blocks.js"), require("./concepts.js"), require("./level-ledger.js"));
+  else root.NexusSessionEdge = factory(root.NexusMarket, root.NexusKillzones, root.NexusFvg, root.NexusOrderBlocks, root.NexusConcepts, root.NexusLedger);
+})(typeof self !== "undefined" ? self : this, function (M, K, F, OB, C, LG) {
   const MIN = 60000, M5 = 5 * MIN, HOUR = 60 * MIN, DAY = 24 * HOUR;
   const BUF = 0.0001;           // "a few pips", 0.01 percent (killzone-setups RULES.buffer)
   const FIRST = 30 * MIN, LAST = 10 * MIN, MIN_LEVEL_R = 1.5;
@@ -36,15 +36,18 @@
   }
   // the last candle of a frame closed by t
   const closedBy = (f, t) => at(f.bars, t - f.ms + 1) - 1;
+  // D183 (B9): the previous UTC day as it stands at t (the day before t's own), read at the moment of each read: an order after
+  // midnight UTC in a window that opened before it reads the day that just ended
+  const pdAt = (ctx, t) => { if (!ctx.dayBy) ctx.dayBy = new Map(ctx.dayHL.map((q) => [q.day, q])); return ctx.dayBy.get(t - (t % DAY) - DAY) || null; };
 
-  // the equal highs and lows of a timeframe with the minute each was first traded beyond (Nexus rule, concepts.js)
-  function equals(bars, tf, ms) {
+  // the equal highs and lows of a timeframe (Nexus rule, concepts.js) with the moment each was first touched: the level ledger's
+  // touch on the 5m candles (D183, B7: before, the open of the touching candle of its own timeframe, up to an hour before the
+  // wick in a 1H candle, and only past the level, B5)
+  function equals(bars, tf, ms, touch) {
     const ev = C.events(bars, tf, ["equal"]);
     return ev.map((e) => {
       const high = e.kind === "eqh", lv = e.level2;
-      let taken = null;
-      for (let k = at(bars, e.knownAt); k < bars.length; k++) if (high ? bars[k].high > lv : bars[k].low < lv) { taken = bars[k].time; break; }
-      return { high, level: lv, knownAt: e.knownAt, takenAt: taken, tf, ms };
+      return { high, level: lv, knownAt: e.knownAt, takenAt: touch(tf, lv, high, e.knownAt), tf, ms };
     });
   }
 
@@ -56,7 +59,8 @@
       fvg: F.fvgs(b5, M5), ob: OB.findOrderBlocks(b5, M5), dayHL: K.dayLevels(b5),
       boxes: K.sessionBoxes(b5),
     };
-    ctx.eq = [].concat(equals(b5, "5m", M5), equals(b15, "15m", 15 * MIN), equals(b1h, "1h", HOUR));
+    ctx.touch = LG.multi({ "15m": b15, "1h": b1h, "4h": b4h }, b5, minutes); // D183: the level ledger (the minute on the 1m when given)
+    ctx.eq = [].concat(equals(b5, "5m", M5, ctx.touch), equals(b15, "15m", 15 * MIN, ctx.touch), equals(b1h, "1h", HOUR, ctx.touch));
     return ctx;
   }
 
@@ -125,8 +129,15 @@
     if (ob) entries.E4 = { entry: side === 1 ? ob.hi : ob.lo, from: Math.max(orderAt, ob.formedTime) };
     // the level targets, just before the level
     const lvT = {};
-    if (kind === "rev") lvT.opp = side === 1 ? row.H : row.L;
-    if (row.pdh != null) lvT.pd = side === 1 ? row.pdh : row.pdl;
+    // D183 (B10): the opposite side is a target only while untouched since the reference ended
+    if (kind === "rev") {
+      const p = side === 1 ? row.H : row.L;
+      let used = false;
+      for (let i = at(b5, row.refEnd); i < at(b5, orderAt) && !used; i++) used = side === 1 ? b5[i].high >= p : b5[i].low <= p;
+      if (!used) lvT.opp = p;
+    }
+    const pdO = pdAt(ctx, orderAt);
+    if (pdO) lvT.pd = side === 1 ? pdO.high : pdO.low;
     const k4 = closedBy(ctx.f4h, orderAt);
     if (k4 >= 0) lvT.p4 = side === 1 ? ctx.f4h.bars[k4].high : ctx.f4h.bars[k4].low;
     for (const [e, x] of Object.entries(entries)) {
@@ -177,31 +188,33 @@
   function label(ctx, d, pair, shadow = null, opts = {}) {
     const kz = d[pair.kz], ref = d[pair.ref], b5 = ctx.b5;
     if (!kz || !ref || ref.end > kz.start) return null;
-    const i0 = at(b5, kz.start), i1 = at(b5, kz.end), g0 = at(b5, ref.end);
+    const i0 = at(b5, kz.start), i1 = at(b5, kz.end);
     // a 5m candle Kraken does not have is five minutes without a trade (price did not move, TradingView leaves it out too): the
     // killzone counts when it traded in at least six candles (JTO has 40 percent of its candles, CRV 59). D179: a rule for a whole
     // window; one still running (its end past the last candle, read live) has its row from its first closed candle, else nothing
     // set up in its first 30 minutes (the trader, 2026-10-24: "the system did not show them forming")
     const lastBar = b5[b5.length - 1], running = !!lastBar && i1 >= b5.length && lastBar.time + 5 * 60000 < kz.end;
     if (i1 - i0 < (running ? 1 : 6)) return null;
-    // A: the gap from the reference session's end to the open
-    let gh = -Infinity, gl = Infinity;
-    for (let i = g0; i < i0; i++) { if (b5[i].high > gh) gh = b5[i].high; if (b5[i].low < gl) gl = b5[i].low; }
-    const hiTaken = gh >= ref.high, loTaken = gl <= ref.low;
+    // A: the gap from the reference session's end to the open: a side touched in it is taken (the ledger's state at the open)
+    const tk = (p, high) => { const x = ctx.touch("5m", p, high, ref.end); return x != null && x < kz.start; };
+    const hiTaken = tk(ref.high, true), loTaken = tk(ref.low, false);
     const before = hiTaken && loTaken ? "both" : hiTaken ? "high" : loTaken ? "low" : "neither";
-    const H = hiTaken ? gh : ref.high, L = loTaken ? gl : ref.low;
+    // D183 (B1, the trader's rules 1 and 5, research/autopsy/00_rules.md Levels): a side taken in the gap is dead for the window.
+    // The levels are the reference's own; the window can take only a side still alive at its open (a dead side is never reached:
+    // its price is out of reach in firstReach). Before D183 a taken side was replaced by the gap's extreme under the reference's name.
+    const H = ref.high, L = ref.low, hiReach = hiTaken ? Infinity : H, loReach = loTaken ? -Infinity : L;
     const open = b5[i0].open, lastClose = b5[i1 - 1].close;
     // the previous UTC day and the previous 4H candle at the open
     const pd = ctx.dayHL.find((q) => q.day === kz.start - (kz.start % DAY) - DAY);
     const row = {
-      day: d.day, pair: pair.key, kz: pair.kz, start: kz.start, before, refHigh: ref.high, refLow: ref.low, H, L, open, close: lastClose,
+      day: d.day, pair: pair.key, kz: pair.kz, start: kz.start, before, refHigh: ref.high, refLow: ref.low, refEnd: ref.end, H, L, open, close: lastClose,
       weekday: new Date(d.day * DAY).getUTCDay(), pdh: pd ? pd.high : null, pdl: pd ? pd.low : null,
     };
     // C at the open
     const c1d = stateOf(ctx.f1d, kz.start), c4h = stateOf(ctx.f4h, kz.start), c1h = stateOf(ctx.f1h, kz.start), c15 = stateOf(ctx.f15, kz.start), c5 = stateOf(ctx.f5, kz.start);
     Object.assign(row, { d1Swing: c1d.swing, h4Swing: c4h.swing, h1Int: c1h.internal, m15Int: c15.internal, ema15: c15.ema, ema5: c5.ema });
     // B: the first side the killzone reaches, then the other, and the close
-    const first = firstReach(ctx, i0, i1, H, L);
+    const first = firstReach(ctx, i0, i1, hiReach, loReach);
     if (!first || first.side == null) { row.during = first ? "both" : "nothing"; row.first = 0; }
     else {
       const other = first.side === 1 ? L : H;
@@ -247,19 +260,16 @@
     o.backAt = back >= 0 ? tEnd : null;
     o.sweepExt = ext;
     // the previous day's level on the swept side: untaken from its day's end to the touch, taken by the sweep
-    const p = high ? row.pdh : row.pdl;
+    const pdT = pdAt(ctx, sw.t), p = pdT ? (high ? pdT.high : pdT.low) : null;
     if (p != null) {
-      const from = at(b5, kz.start - (kz.start % DAY)), j = at(b5, sw.t);
-      let untaken = true;
-      for (let i = from; i < j; i++) if (high ? b5[i].high > p : b5[i].low < p) { untaken = false; break; }
-      o.takesPD = untaken && (high ? ext > p : ext < p);
+      const x = ctx.touch("5m", p, high, sw.t - (sw.t % DAY)), untaken = x == null || x >= sw.t; // D183: the ledger's state at the take
+      o.takesPD = untaken && (high ? ext >= p : ext <= p);
     }
     const k4 = closedBy(ctx.f4h, sw.t);
     if (k4 >= 0) {
-      const p4 = high ? ctx.f4h.bars[k4].high : ctx.f4h.bars[k4].low, from = at(b5, ctx.f4h.bars[k4].time + ctx.f4h.ms), j = at(b5, sw.t);
-      let untaken = true;
-      for (let i = from; i < j; i++) if (high ? b5[i].high > p4 : b5[i].low < p4) { untaken = false; break; }
-      o.takesP4 = untaken && (high ? ext > p4 : ext < p4);
+      const p4 = high ? ctx.f4h.bars[k4].high : ctx.f4h.bars[k4].low;
+      const x = ctx.touch("4h", p4, high, ctx.f4h.bars[k4].time + ctx.f4h.ms), untaken = x == null || x >= sw.t; // D183: the ledger
+      o.takesP4 = untaken && (high ? ext >= p4 : ext <= p4);
     }
     o.takesEq = ctx.eq.some((e) => e.high === high && e.knownAt <= sw.t && e.takenAt != null && e.takenAt >= sw.t && e.takenAt < tEnd);
     // the outcome to the day's end (the next Asia's start)
@@ -306,5 +316,5 @@
     return { highBy: hAt == null ? null : who(hAt), lowBy: lAt == null ? null : who(lAt) };
   }
 
-  return { PAIRS, ENTRIES, TARGETS, KINDS, prepare, days, label, shadowOf, dayExtremes, tradingDay, play, frame, stateOf, firstEvent, closedBy, firstReach, BUF };
+  return { PAIRS, ENTRIES, TARGETS, KINDS, prepare, days, label, shadowOf, dayExtremes, tradingDay, play, frame, stateOf, firstEvent, closedBy, firstReach, pdAt, BUF };
 });

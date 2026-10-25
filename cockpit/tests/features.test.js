@@ -88,10 +88,12 @@ test("the seed: a short window with the zones standing from the whole history eq
   for (const tf of Object.keys(rolled)) for (const k of ["fvgs", "obs", "eqs"]) assert.deepStrictEqual(rolled[tf][k].map(key).sort(), fresh[tf][k].map(key).sort(), `${tf} ${k} rolled a day`);
 });
 
-test("the seed leaves out a zone that ended at the seed's day itself (closed through by the candle that closes at midnight)", () => {
-  // D172: LTC on 2026-09-27, a 1H FVG closed by the 23:00 candle stood in the seed forever and every row read it
+test("the seed leaves out a zone touched before the seed's day and keeps one first touched in the day's first candle (D183)", () => {
+  // D172: LTC on 2026-09-27, a 1H FVG that ended before the day stood in the seed forever and every row read it. D183 (B3): a
+  // zone's end is its first touch (the open of the touching candle): touched in the 23:00 candle it is out, touched first in the
+  // day's first candle (its end the day itself) it stood until then and the day's candles end it again
   const H1 = 3600000, day = Date.UTC(2026, 8, 27);
-  const z = { fvgs: [{ dir: -1, lo: 72.21, hi: 72.58, knownAt: day - 5 * H1, endAt: day }, { dir: -1, lo: 72.24, hi: 74.97, knownAt: day - 99 * H1, endAt: null }, { dir: 1, lo: 70, hi: 71, knownAt: day - 9 * H1, endAt: day + H1 }], obs: [], eqs: [] };
+  const z = { fvgs: [{ dir: -1, lo: 72.21, hi: 72.58, knownAt: day - 5 * H1, endAt: day - H1 }, { dir: -1, lo: 72.24, hi: 74.97, knownAt: day - 99 * H1, endAt: null }, { dir: 1, lo: 70, hi: 71, knownAt: day - 9 * H1, endAt: day + H1 }, { dir: 1, lo: 69, hi: 69.5, knownAt: day - 3 * H1, endAt: day }], obs: [], eqs: [] };
   const s = Fe.standingAt(z, day);
-  assert.deepStrictEqual(s.fvgs.map((x) => x.lo), [72.24, 70]);
+  assert.deepStrictEqual(s.fvgs.map((x) => x.lo), [72.24, 70, 69]);
 });

@@ -1,22 +1,19 @@
-// The Research page (D143, 10.10, docs/cockpit.md 0.11 I): the research folder's record in readable form: the edge program's
-// summary, the judge's ranked edges, the definitions, the trader's profile, each track's results, the setups, the second round
-// and the first studies, the bugs fixed and the changelog, each rendered from its markdown (markdown.js) through the server's
-// read only file API. A question the trader asks goes to `research/edge/questions.md` for the next research session.
+// The Research page: the record that stands (the rules, the families, the trading rules, how the system works, the level audit,
+// the changelog), each rendered from its markdown (markdown.js) through the server's read only file API. A question the trader
+// asks goes to `research/edge/questions.md` for the next research session.
 // Address: /research, the file in ?f=.
 (function (root) {
   const $ = (id) => document.getElementById(id);
   const esc = (s) => String(s == null ? "" : s).replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]);
   // the shelves, in reading order; a file not named here is listed under Everything else
   const SHELVES = [
-    ["The autopsy program (D145 to D147)", [["research/autopsy/03_judge/ranked.md", "The judge's list: real against chance, the curve, the setups"], ["research/autopsy/04_setups/setups.md", "The setups and their rules"], ["research/autopsy/00_rules.md", "The rules, written before the runs"], ["research/autopsy/01_autopsy/results.md", "The autopsy of the losers"]]],
-    ["The edge program (D142 to D144)", [["research/edge/summary.md", "Summary, Part 1"], ["research/edge/03_judge/ranked_edges.md", "The judge: ranked edges"], ["research/edge/01_definitions.md", "Definitions"], ["research/edge/my_trading_profile.md", "My trading profile"], ["research/edge/00_master_dataset/data_dictionary.md", "The master dataset"], ["research/edge/02_agents/A_killzones/results.md", "Track A, killzone behaviour"], ["research/edge/02_agents/B_ict/results.md", "Track B, ICT"], ["research/edge/02_agents/C_smc/results.md", "Track C, SMC"], ["research/edge/02_agents/D_indicators/results.md", "Track D, indicators"], ["research/edge/02_agents/E_time/results.md", "Track E, time"], ["research/edge/02_agents/F_multitf/results.md", "Track F, multi timeframe"], ["research/edge/02_agents/G_crosscoin/results.md", "Track G, cross coin"], ["research/edge/04_setups/my_trades_match.md", "My trades against the setups"], ["research/edge/bugs_fixed.md", "Bugs fixed"], ["research/edge/questions.md", "Research questions"]]],
-    ["The session edge, second round (D139 to D141)", [["research/session-edge2/summary.md", "Summary"], ["research/session-edge2/iterations.md", "The iterations"], ["research/session-edge2/v2/i3/setups.md", "The nine setups"]]],
-    ["The session edge, first round (D137)", [["research/session-edge/summary.md", "Summary"], ["research/session-edge/01_session_behavior_study/definitions.md", "Definitions"], ["research/session-edge/01_session_behavior_study/summary.md", "Phase 1, what each killzone does"]]],
-    ["The first studies and the rules", [["docs/cockpit.md#0.5", "Concept findings (0.5)"], ["docs/cockpit.md#0.6", "The research program (0.6)"], ["docs/trading-rules.md", "The trading rules"]]],
+    ["The system", [["research/autopsy/00_rules.md", "The rules of the research, written before the runs"], ["research/autopsy/04_setups/setups.md", "The families and their setups"], ["docs/trading-rules.md", "The trading rules"], ["docs/system.md", "How the system works"]]],
+    ["The level audit (D183)", [["research/audit/04_morning_report.md", "The report"], ["research/audit/01_bug_report.md", "The bugs, with a real trade each"], ["research/audit/05_pick_review.md", "The review of the pick"]]],
+    ["The questions", [["research/edge/questions.md", "Research questions"]]],
     ["The changelog", [["CHANGELOG.md", "Changelog"]]],
   ];
   let files = null;
-  const fileParam = () => new URLSearchParams(location.search).get("f") || "research/edge/summary.md";
+  const fileParam = () => new URLSearchParams(location.search).get("f") || "research/autopsy/00_rules.md";
   async function api(url, body) {
     const r = await fetch(url, body ? { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(body) } : { cache: "no-store" });
     const j = await r.json().catch(() => ({}));

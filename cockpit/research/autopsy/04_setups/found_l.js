@@ -22,7 +22,7 @@ const baseEnd = () => { try { return Math.max(...fs.readdirSync(DATA).filter((f)
 const Y4 = process.env.AUTOPSY_END ? Date.parse(process.env.AUTOPSY_END) : baseEnd() > 0 ? baseEnd() : Date.UTC(2022, 9, 17) + 4 * YEAR, Y0 = Y4 - 4 * YEAR;
 const WCODE = { London: 2, NYAM: 4, NYPM: 6, Out1: 3, Out2: 5, Out3: 7 };
 const WIN = { London: "London", NYAM: "New York AM", NYPM: "New York PM", Out1: "After London", Out2: "New York midday", Out3: "After New York PM", Asia: "Asia" };
-const REF = { Asia: "Asia", London: "London", NYAM: "New York AM", NYPM: "New York PM", pLondon: "yesterday's London", pNYAM: "yesterday's New York AM", pNYPM: "yesterday's New York PM", pDay: "yesterday" };
+const REF = { Asia: "Asia", London: "London", NYAM: "New York AM", NYPM: "New York PM", pLondon: "yesterday's London", pNYAM: "yesterday's New York AM", pNYPM: "yesterday's New York PM", pDay: "yesterday", p2NYAM: "New York AM of two days ago", p2NYPM: "New York PM of two days ago", p2Day: "two days ago" };
 const said = (p) => +(+p).toPrecision(8);
 if (process.env.FOUND_SPAN === "1") { console.log(JSON.stringify({ from: Y0, to: Y4 })); process.exit(0); } // the test of D171 reads the four years
 const args = process.argv.slice(2), rulesFile = args[0] && args[0].endsWith(".json") ? args[0] : path.join(__dirname, "..", "03_judge", "rules_L.json");

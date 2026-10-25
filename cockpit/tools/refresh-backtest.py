@@ -276,16 +276,38 @@ def main():
         finally:
             write()
 
+    # 2026-10-25: the first search's setups left with the broken levels, so this rebuild has nothing to judge again. It says so
+    # in one sentence instead of failing in the middle. The families' trades are rebuilt with 04_setups/found_l.js.
+    def check_wired():
+        first = os.path.join(SET, "setups-first.json")
+        if not os.path.exists(first):
+            raise NotWired(
+                "The backtest rebuild is not wired to the families of 25 October 2026 yet: "
+                "the setups file it judges again (04_setups/setups-first.json) left with the old "
+                "setups. The families' trades are rebuilt with research/autopsy/04_setups/found_l.js."
+            )
+
     try:
+        step("wired", check_wired)
         if a.use:
             use(a, step, log)
         else:
             candidate(a, step, log)
+    except NotWired as e:
+        print(str(e), file=sys.stderr, flush=True)
+        log["step"] = None
+        log["endedAt"] = int(time.time() * 1000)
+        write()
+        sys.exit(1)
     finally:
         log["step"] = None
         log["endedAt"] = int(time.time() * 1000)
         write()
     print(json.dumps({k: v for k, v in log.items() if k != "steps"}))
+
+
+class NotWired(RuntimeError):
+    """The rebuild cannot run on this repo: its input is gone."""
 
 
 MARGIN = 0.005  # D174: the gate's margin over the criteria's bar

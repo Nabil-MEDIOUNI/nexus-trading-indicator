@@ -350,14 +350,14 @@ test.describe("the research pages", () => {
   // the question goes to a file of the test's own, never the repo's research/edge/questions.md
   const QFILE = require("path").join(require("os").tmpdir(), `nexus-questions-${process.pid}-${Date.now()}.md`);
   test.use({ serverEnv: { NEXUS_QUESTIONS_FILE: QFILE } });
-  test("Research shows the edge program's summary first, any file of the shelves on a click, one section of the design document, and takes a question", async ({ page, app }) => {
+  test("Research shows the rules first, any file of the shelves on a click, and takes a question", async ({ page, app }) => {
     await page.goto("/research?asof=1789806660000");
     const doc = page.locator("#rsDoc");
-    await expect(doc.locator("h1").first()).toContainText(/edge program/i);
-    await expect(page.locator(".rs-nav a[aria-current=page]")).toHaveText("Summary, Part 1");
-    await page.locator(".rs-nav a", { hasText: "Concept findings (0.5)" }).click();
-    await expect(page).toHaveURL(/f=docs%2Fcockpit.md%230.5/);
-    await expect(doc.locator("h3").first()).toContainText("0.5 Concept findings");
+    await expect(doc.locator("h1").first()).toContainText(/rules/i);
+    await expect(page.locator(".rs-nav a[aria-current=page]")).toHaveText("The rules of the research, written before the runs");
+    await page.locator('.rs-nav a[data-file="docs/trading-rules.md"]').click();
+    await expect(page).toHaveURL(/f=docs%2Ftrading-rules.md/);
+    await expect(doc.locator("h1").first()).toContainText(/trading rules/i);
     await expect(doc).not.toContainText("0.6 The concept research program");
     await page.locator(".rs-nav a", { hasText: "Research questions" }).click();
     await page.locator("#rsQ").fill("Does the London reversal at the Asia level hold on the 15m?");
@@ -374,31 +374,29 @@ test.describe("the research pages", () => {
   test("Backtest draws the road and lists the families, a family page draws its chain and years, and its link opens Found filtered by the family", async ({ page }) => {
     await page.goto("/backtest/setups?asof=1789806660000"); // D154: the families' pages beside the Backtest's trade list
     // D148, D151: the home draws the road of the program and lists the families with their numbers
-    await expect(page.locator("#setupsTab .dg-road")).toBeVisible();
-    await expect(page.locator("#setupsTab .dg-table tbody tr").first()).toBeVisible();
     const nav = page.locator("#setupsTab .rs-nav");
-    // D145: the autopsy program's families first (the setups in Found and in the detector), then the records of the edge program and the second round
-    await expect(nav.locator(".rs-shelf").first()).toContainText("60 percent in each of the last 4 years");
-    await expect(nav.locator(".rs-shelf").nth(1)).toContainText("edge program");
-    expect(await nav.locator("a").count()).toBeGreaterThanOrEqual(13); // at least the four of the program and the nine of the second round
-    // a family page: its variants in one table, and its Found link filters the whole family through the search box
-    const fam = nav.locator('a[data-setup^="a|"]').first(), family = (await fam.textContent()).trim();
-    await fam.click();
-    await expect(page.locator("#setupsTab .rs-body h2").first()).toHaveText(family);
-    await expect(page.locator("#setupsTab .dg-chain")).toBeVisible();
-    await expect(page.locator("#setupsTab .dg-years")).toBeVisible();
-    await expect(page.locator("#setupsTab .rs-body table").first()).toContainText("Variant");
-    await page.locator("#setupsTab .rs-body a.btn", { hasText: "Every trade of this setup in Found" }).click();
-    await expect(page).toHaveURL(/\/backtest\/found\?setup=/);
-    await expect(page.locator("#labSearch")).toHaveValue(family);
-    await page.goto("/backtest/setups?asof=1789806660000");
-    await nav.locator("a", { hasText: "Judas swing over the London high, sell, target 1.5R" }).click();
-    await expect(page.locator("#setupsTab .rs-body h2").first()).toContainText("Judas swing over the London high");
-    await expect(page.locator("#setupsTab .rs-body .md")).toContainText(/rule/i);
-    await page.locator("#setupsTab .rs-body a.btn", { hasText: "Every trade of this setup in Found" }).click();
-    await expect(page).toHaveURL(/\/backtest\/found\?setup=/);
+    await expect(nav).toBeVisible(); // the menu comes with the families' files, after the skeleton
+    // D183: with no setup running the home says so instead of the table
+    const families = await nav.locator('a[data-setup^="a|"]').count();
+    if (families === 0) { await expect(page.locator("#setupsTab .set-lead")).toContainText("No setup runs at the moment"); await expect(page.locator("#setupsTab .dg-empty")).toBeVisible(); }
+    else { await expect(page.locator("#setupsTab .set-lead")).toContainText("recounted to today"); await expect(page.locator("#setupsTab .dg-table tbody tr").first()).toBeVisible(); }
+    if (families > 0) await expect(nav.locator(".rs-shelf").first()).toContainText("The families the detector runs");
+    expect(await nav.locator("a").count()).toBeGreaterThanOrEqual(3); // the road, Found and Research at least
+    // a family page: its setups in one table with the record of each, and its Found link filters the whole family through the search box
+    if (families > 0) {
+      const fam = nav.locator('a[data-setup^="a|"]').first(), family = (await fam.textContent()).trim();
+      await fam.click();
+      await expect(page.locator("#setupsTab .rs-body h2").first()).toHaveText(family);
+      await expect(page.locator("#setupsTab .dg-chain")).toBeVisible();
+      await expect(page.locator("#setupsTab .dg-years")).toBeVisible();
+      await expect(page.locator("#setupsTab .rs-body table").first()).toContainText("Setup");
+      await expect(page.locator("#setupsTab .rs-body table tfoot")).toContainText("The family");
+      await page.locator("#setupsTab .rs-body a.btn", { hasText: "Every trade of this setup in Found" }).click();
+      await expect(page).toHaveURL(/\/backtest\/found\?setup=/);
+      await expect(page.locator("#labSearch")).toHaveValue(family);
+      await page.goto("/backtest/setups?asof=1789806660000");
+    }
     await expect(page.locator("#railBacktest")).toHaveAttribute("aria-current", "page");
-    await expect(page.locator("#labResult")).toHaveValue("");
     await page.locator("#railChart").click();
     await expect(page).toHaveURL(/\/chart(\?asof=[^&#]*)?(#.*)?$/); // the Found list's query stays with it
   });

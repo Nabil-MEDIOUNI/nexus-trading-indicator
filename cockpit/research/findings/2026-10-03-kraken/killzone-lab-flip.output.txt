@@ -1,6 +1,0 @@
-Killzone lab, strategies D (flip) and M (momentum), Kraken 15 coins, 2022-07-01 to 2026-07-01. Average R after fees.
-
-D-5m   n  3720  win 34%  avg -0.16R (before fees +0.12, fee +0.29)  total -613R  maxDD -618R  streak 19 | years -0.26 -0.24 +0.01 -0.19 | groups A -0.21 B -0.08 | random -0.21 other way -0.24 | London -0.17 NYAM -0.14 NYPM -0.15 | pass 22%  => no
-D-15m  n  1949  win 37%  avg -0.04R (before fees +0.14, fee +0.18)  total -82R  maxDD -139R  streak 18 | years -0.14 -0.04 +0.08 -0.05 | groups A -0.06 B -0.00 | random -0.12 other way -0.13 | London -0.09 NYAM +0.01 NYPM +0.12 | pass 31%  => no
-M-5m   n  3789  win 33%  avg -0.20R (before fees +0.12, fee +0.31)  total -748R  maxDD -834R  streak 20 | years -0.21 -0.27 -0.15 -0.17 | groups A -0.25 B -0.11 | random -0.22 other way -0.25 | London -0.20 NYAM -0.03 NYPM -0.25 | pass 22%  => no
-M-15m  n  2129  win 36%  avg -0.06R (before fees +0.13, fee +0.19)  total -129R  maxDD -197R  streak 20 | years -0.24 -0.10 +0.09 +0.02 | groups A -0.10 B +0.01 | random -0.16 other way -0.17 | London -0.07 NYAM +0.05 NYPM -0.11 | pass 30%  => no

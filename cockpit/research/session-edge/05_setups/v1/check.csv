@@ -1,6 +1,0 @@
-setup,accepted,checkN,checkWin,checkR,trainN,trainR,allN,allWin,allR,maxLosing
-"New York AM, London high reversal, London high taken before, 0.5 entry, target previous day",true,156,0.109,0.163,407,0.213,563,0.103,0.199,34
-"New York AM, London high reversal, London low taken before, CHoCH close entry, target 2R",true,98,0.388,0.163,221,0.167,319,0.389,0.166,16
-"New York PM, AM high reversal, AM high taken before, Daily and 4H against, CHoCH close entry, target 3R",false,156,0.244,-0.026,563,0.130,719,0.274,0.096,23
-"New York PM, AM low reversal, AM high taken before, CHoCH close entry, target 1.5R",true,139,0.446,0.115,479,0.112,618,0.445,0.112,14
-"New York PM, London high reversal, London high taken before, FVG entry, target previous 4H",false,70,0.214,-0.052,223,0.366,293,0.242,0.266,15

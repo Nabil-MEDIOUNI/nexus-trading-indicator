@@ -1,112 +1,51 @@
-# Nexus Trading Indicator
+# Nexus
 
-Nexus is an open-source TradingView Pine indicator for visual market-structure, EMA, session, and higher-timeframe level context. This repository also holds the **Nexus Cockpit**, a local companion app that keeps the journal of your trades, follows each one to its stop or take profit and shows it on a chart with the Nexus indicator (see [Nexus Cockpit](#nexus-cockpit)).
+A trading desk for the Kraken prop evaluation, built around the Nexus indicator. One rule above all: everything the desk
+shows, measures or suggests stands on levels and indicators the engine reads the way the trader reads the chart, and every
+claim about a setup is backtested on four years, judged against chance, and proven on months it never saw.
 
-The indicator is a charting aid, not an automated trading system. It does not decide the Daily bias, grade a setup, place orders, or manage an open position.
+Two parts:
 
-## Features
+- **The indicator** (`indicator/nexus.pine`): a TradingView overlay with market structure (internal and swing, CHoCH and BOS),
+  an EMA channel, the sessions on the New York clock, the previous day, 4H and week levels, equal highs and lows and a market
+  direction table over seven timeframes. It draws observations; the trader decides.
+- **The Cockpit** (`cockpit/`): a local web app on the same math. A TradingView like chart of 15 Kraken coins with every
+  Nexus layer, the trader's journal and reviews, the scout (a detector that runs the system's setups on every closed 5m candle)
+  and the bodyguard (the account rules: 1 percent a trade, one trade at a time, the day stops after 1R lost, pass at +10
+  percent, the floor at 6 percent). Everything is in R.
 
-- **Market structure** - Internal and swing structure with HH, HL, LH, and LL labels.
-- **Structure controls** - Wick or body pivot source, separate sensitivity for readings below 1H and readings at or above 1H, and an optional lower-timeframe overlay.
-- **CHoCH / BOS** - Confirmed structure-break labels with configurable sensitivity and display limits.
-- **EMA channel** - Fast and slow EMA lines with configurable lengths. Use them as execution confluence; the EMA state does not create the Daily bias.
-- **Sessions** - Configurable Asia, London, New York AM, New York lunch, and New York PM session ranges, labels, midpoints, and high/low extensions. Session box history has its own limit, separate from the session pivot line limit.
-- **Previous-period levels** - Previous Daily, 4H, and Weekly highs and lows.
-- **Equal highs / lows** - Configurable equal-level detection with an ATR-based sensitivity threshold.
-- **Market Direction Table** - Weekly, Daily, 4H, 1H, 15m, 5m, and 1m rows showing internal structure, swing structure, EMA state, and active session context.
+## Run it
 
-## What remains manual
-
-The indicator displays observations. The trader decides:
-
-- Daily bias and the current market phase.
-- Whether a level is an important POI or liquidity draw.
-- Whether a sweep is meaningful or a trap.
-- Whether an order block, FVG, equilibrium area, or flip zone is valid.
-- Whether lower-timeframe confirmation is clear enough to enter.
-- Structural invalidation, one SL, one TP, and minimum R:R.
-- Position size, daily loss limits, break-even decisions, and all trade management.
-
-The indicator source intentionally does not include automatic FVG, order-block, candlestick-pattern, confluence-score, A+/A/B-grade, entry/exit, SL/TP, or alert modules.
-
-## Quick start
-
-1. Open `indicator/nexus.pine` in the TradingView Pine Editor.
-2. Add the script to a chart.
-3. Review the structure and session settings for the instrument and timezone.
-4. Use the Market Direction Table and chart drawings as context for your own trading checklist.
-
-Before using session markers, confirm that the configured session timezone and windows match the killzones you trade.
-
-## Validating Pine edits
-
-From this project directory:
-
-```bash
-bash indicator/validate.sh
+```
+npm install
+npm run history      # the 1m candles of every coin since each market started, from Kraken (once, then kept current)
+npm run dev          # http://localhost:8000
 ```
 
-## Nexus Cockpit
+The system starts paused. The Start control in the top bar starts the detector; it then checks every closed 5m candle of every
+coin, shows what is setting up on Live, enters on the setups' rules and settles every trade on the 1m candles.
 
-The `cockpit/` folder is a local web app, separate from the indicator. Everything is in R.
+Tests: `npm run test:unit`, `npm run test:server`, `npm run test:e2e` (one file at a time: `npx playwright test
+cockpit/e2e/desk.spec.js`; on a computer where Playwright cannot download its browser, `PW_CHANNEL=chrome` runs them on the
+installed Chrome), `npm run lint`, `npm run build`.
 
-It has two parts. **The scout** watches the validated setups on every coin every five minutes, forward tests every trade it finds and measures each setup against its four year backtest. **The bodyguard** reads what the scout found and tells you which trade is yours under your account's rules: one trade at a time, 1 percent a trade, a 1 percent day stop from midnight Berlin, never the floor. It only reads the scout, never changes it.
+## The system
 
-- **Live** (home): the day's killzones, your account, today against the day limit, your trade and the next, and every trade the detector has open, by setup family and rank.
-- **Forward**: the detector's closed trades. **Backtest**: the system's four years of trades, the setups' pages and the research.
-- **Reviews**: the trades you chose to review, with Claude. **Statistics**: the forward test beside the backtest.
-- **Chart**: TradingView's layout with the Nexus indicator, the drawing tools, alerts, the live trades and the plan of the day.
-- **Improve**: run the backtest, review a setup that fades, check the system. **Accounts**: every account and its trades.
-- **Journal** (`/journal`): trades logged by hand.
+`docs/system.md` says how it works and what runs: the level rules, the families, their numbers and the bar they must pass.
+`docs/trading-rules.md` is the trading system the tools serve. `cockpit/research/autopsy/00_rules.md` holds the rules of the
+research, written before every run. The Research page in the app shows the same files.
 
-How it all works is in the app under Help. The design and every decision are in [docs/cockpit.md](docs/cockpit.md), section 0.
+## Layout
 
-It runs on your own computer, places no orders and needs no exchange keys.
-
-```bash
-npm install          # once
-npm run dev          # then open http://localhost:8000
-```
-
-Hot reload is on while you develop: save any file in `cockpit/web` or `cockpit/engine` and the open page updates by itself. Set `NEXUS_DEV_RELOAD=0` to turn it off. `npm start` builds and serves the minified production bundle.
-
-| Command | What it does |
+| Path | What |
 |---|---|
-| `npm run test:unit` | Unit tests: market structure, trade state, the journal, parity with the Nexus indicator on TradingView captures |
-| `npm run test:server` | Python server tests |
-| `npm run test:e2e` | Browser tests (Playwright) |
-| `npm run lint` | Ruff on the Python files |
-| `npm run validate:pine` | Checks the Pine indicator |
-| `node cockpit/tools/prop-math.js --target N --drawdown N` | The math of a prop evaluation: expectancy, break-even win rate, pass probability |
+| `indicator/` | The Pine indicator and its validator (`npm run validate:pine`) |
+| `cockpit/engine/` | The pure math: structure, EMA, RSI, FVG, order blocks, S/R channels, Liquidity Swings, sessions, the level ledger, the window rows and their features |
+| `cockpit/web/` | The page, no build step |
+| `cockpit/server/` | The server, the history keeper, the detector's runner, the journal, the book |
+| `cockpit/tools/` | The command line: the history, the detector, the checks (`self-check.py`, `day-check.js`, `live-vs-backtest.js`, `stress-forming.js`), the backtest refresh, the families |
+| `cockpit/research/` | The research: the rules, the builders of the data and the search, the families, the level audit |
+| `cockpit/tests/`, `cockpit/e2e/` | Unit, server and browser tests |
+| `cockpit/data/` | The trader's own data, not in git |
 
-Docs:
-
-- [docs/trading-rules.md](docs/trading-rules.md): the trading rules.
-- [docs/cockpit.md](docs/cockpit.md): the foundation design, the decisions and the concept findings (section 0).
-- [docs/diagrams/](docs/diagrams/): Mermaid sources (`.mmd`) and rendered PNGs.
-
-## Repo structure
-
-```text
-indicator/
-  nexus.pine             the indicator (Pine v6), the reference for every concept
-  validate.sh            the Pine check
-cockpit/
-  engine/                pure logic: market structure, the Nexus drawings, trade state, the journal
-  web/                   the page: index.html, style.css and plain scripts, no build step
-  server/                server.py (page, journal API, Kraken proxy, TradingView), candle store
-  tools/                 TradingView bridge and captures, candle checks, build, prop math
-  research/findings/     the concept studies: scripts and raw results
-  tests/                 unit and server tests, saved candles and TradingView captures
-  e2e/                   browser tests
-  data/                  your journal, screenshots and candles (not in git)
-docs/                    trading-rules.md, cockpit.md, diagrams/
-```
-
-## Disclaimer
-
-This software is for educational and research purposes. Trading involves substantial risk of loss. Past performance does not guarantee future results. The author is not responsible for financial losses.
-
-## License
-
-[MIT](LICENSE) - Copyright (c) 2026 Nabil Mediouni
+The history and the research data live outside the repo in `%LOCALAPPDATA%/nexus-cockpit/`.

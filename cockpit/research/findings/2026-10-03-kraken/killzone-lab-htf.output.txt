@@ -1,4 +1,0 @@
-Killzone lab, strategy H: the 4H or Daily swing bias change at its own scale. Kraken 15 coins, 2022-07-01 to 2026-07-01. Average R after fees (taker 0.05% a side).
-
-H-4h             n  2075  win 43%  avg +0.03R (before fees +0.08, fee +0.05, median stop 2.11%)  total +55R  maxDD -64R  streak 24 | years -0.07 +0.06 +0.11 -0.01 | groups A +0.00 B +0.06 | random -0.01 other way -0.12 | London +0.00 NYAM +0.20 NYPM -0.04 | pass 41% in 18 days  => no
-H-1d             n   376  win 45%  avg +0.12R (before fees +0.14, fee +0.02, median stop 5.85%)  total +45R  maxDD -18R  streak 11 | years +0.07 +0.04 +0.06 +0.28 | groups A +0.09 B +0.16 | random -0.11 other way -0.19 | London +0.12 NYAM   -   NYPM   -   | pass 73% in 113 days  => FINALIST

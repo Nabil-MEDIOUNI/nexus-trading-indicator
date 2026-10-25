@@ -1,6 +1,0 @@
-Killzone lab, strategy P: the ICT daily profile with limit orders at the 15m order block. Kraken 15 coins, 2022-07-01 to 2026-07-01. Average R after fees (taker 0.05% a side; limit orders maker 0.02%, a stop exit taker).
-
-P-London-3R      n  1521  win 22%  avg -0.41R (before fees -0.23, fee +0.18, median stop 0.34%)  total -623R  maxDD -639R  streak 43 | years -0.45 -0.34 -0.38 -0.47 | groups A -0.40 B -0.43 | random -0.42 other way -0.20 | London -0.41 NYAM   -   NYPM   -   | pass 10% in 8 days  => no
-P-London-2R      n  1549  win 28%  avg -0.43R (before fees -0.25, fee +0.18, median stop 0.34%)  total -665R  maxDD -670R  streak 27 | years -0.46 -0.38 -0.38 -0.49 | groups A -0.40 B -0.48 | random -0.42 other way -0.23 | London -0.43 NYAM   -   NYPM   -   | pass 5% in 12 days  => no
-P-NY-3R          n   587  win 23%  avg -0.39R (before fees -0.20, fee +0.19, median stop 0.34%)  total -230R  maxDD -236R  streak 25 | years -0.59 -0.49 -0.18 -0.34 | groups A -0.36 B -0.45 | random -0.34 other way +0.05 | London   -   NYAM   -   NYPM   -   | pass 12% in 31 days  => no
-P-NY-2R          n   592  win 31%  avg -0.35R (before fees -0.16, fee +0.19, median stop 0.34%)  total -208R  maxDD -212R  streak 12 | years -0.36 -0.47 -0.12 -0.41 | groups A -0.27 B -0.49 | random -0.30 other way -0.09 | London   -   NYAM   -   NYPM   -   | pass 6% in 49 days  => no

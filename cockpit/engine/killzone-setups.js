@@ -52,13 +52,20 @@
         const b = b5[i], on = inS(b.time, s);
         // a new box when the candle is past the current box's window (D139: a gap of hours inside a session, a thin coin, is no
         // new session; a gap test split CRV's London on 26 Apr 2024 and the later part overwrote the session's high)
-        if (on && (!cur || b.time >= cur.start + (s.to - s.from) * MIN)) { if (cur) out.push(cur); cur = { key: s.key, start: b.time - (nyMin(b.time) - s.from) * MIN, high: b.high, highAt: b.time, low: b.low, lowAt: b.time, i0: i, i1: i }; }
+        if (on && (!cur || b.time >= cur.start + (s.to - s.from) * MIN)) {
+          if (cur) out.push(cur);
+          // D183 (B8): the start on the New York wall clock; on the Sunday New York moves its clock forward 02:00 does not exist and
+          // London starts at the first minute that does (03:00 New York), as the chart's session does
+          let start = b.time - (nyMin(b.time) - s.from) * MIN;
+          if (nyMin(start) !== s.from) start += HOUR;
+          cur = { key: s.key, start, high: b.high, highAt: b.time, low: b.low, lowAt: b.time, i0: i, i1: i };
+        }
         if (on) { if (b.high > cur.high) { cur.high = b.high; cur.highAt = b.time; } if (b.low < cur.low) { cur.low = b.low; cur.lowAt = b.time; } cur.i1 = i; }
         else if (cur && b.time >= cur.start + (s.to - s.from) * MIN) { out.push(cur); cur = null; }
       }
       if (cur) out.push(cur);
     }
-    for (const x of out) { const s = SESSIONS.find((q) => q.key === x.key); x.end = x.start + (s.to - s.from) * MIN; }
+    for (const x of out) { const s = SESSIONS.find((q) => q.key === x.key); x.end = x.start + (s.to - nyMin(x.start)) * MIN; } // D183 (B8): the end on the wall clock
     return out.sort((a, z) => a.start - z.start);
   }
 
@@ -75,7 +82,8 @@
   // index of the first candle at or after t (binary search)
   function at(b5, t) { let lo = 0, hi = b5.length; while (lo < hi) { const m = (lo + hi) >> 1; if (b5[m].time < t) lo = m + 1; else hi = m; } return lo; }
   // first candle in [i0, i1) beyond a price (a high by a high above it, a low by a low under it)
-  function beyond(b5, i0, i1, price, high) { for (let i = i0; i < i1 && i < b5.length; i++) if (high ? b5[i].high > price : b5[i].low < price) return i; return -1; }
+  // D183 (B5, rule 1): the first candle that reaches the price (a touch takes a level)
+  function beyond(b5, i0, i1, price, high) { for (let i = i0; i < i1 && i < b5.length; i++) if (high ? b5[i].high >= price : b5[i].low <= price) return i; return -1; }
 
   // the levels at a killzone's start: the sessions before it (today's and yesterday's) and the previous UTC day, each untaken
   // since it was made; the kinds a killzone reads (the study reads them all, the London finder the Asia high and low)

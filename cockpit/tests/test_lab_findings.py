@@ -47,6 +47,38 @@ class Found(base.ServerCase):
     def listed(self):
         return self.api.call("GET", "/api/lab/findings")[1]["findings"]
 
+    def test_a_setups_file_with_no_setup_archives_every_forward_trade_a_missing_file_none(
+        self,
+    ):
+        # D183: the setups built on broken levels were archived and the detector runs an empty list until a family passes: every
+        # forward trade of the old setups leaves Forward, Live and Statistics; a missing file keeps them (nothing is known)
+        import json
+
+        old = dict(
+            ONE,
+            id="live|SOL|autopsy|L9|3|-1",
+            setup="Old setup, 5m entry",
+            live={"state": "closed", "since": AT},
+            result={"exit": "stop", "R": -1.0, "at": AT + 3600000},
+        )
+        self.post("/api/lab/findings/import", {"findings": [old], "source": "live"})
+        self.assertIn(old["id"], [f["id"] for f in self.listed()])  # no file: kept
+        with open(os.environ["NEXUS_AUTOPSY_SETUPS"], "w", encoding="utf-8") as f:
+            json.dump({"setups": []}, f)
+        try:
+            self.assertNotIn(
+                old["id"], [f["id"] for f in self.listed()]
+            )  # an empty list: every setup left
+            everything = self.api.call("GET", "/api/lab/findings?archived=1")[1][
+                "findings"
+            ]
+            self.assertTrue({f["id"]: f for f in everything}[old["id"]].get("archived"))
+        finally:
+            os.remove(os.environ["NEXUS_AUTOPSY_SETUPS"])
+        self.assertIn(
+            old["id"], [f["id"] for f in self.listed()]
+        )  # the file gone again: kept again
+
     def test_a_forward_trade_of_a_setup_the_detector_no_longer_runs_is_archived(self):
         # D164, the trader: "once we correct a setup ... the forward and backtesting have to be fresh ... get rid of them from
         # the forward tests as well": out of the lists and the records, kept when asked, no new review

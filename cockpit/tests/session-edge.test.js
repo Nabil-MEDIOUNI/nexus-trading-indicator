@@ -75,7 +75,7 @@ for (const f of FIX) {
   });
 }
 
-test("the labels follow the definitions: before, during, and the levels a side taken before uses", () => {
+test("the labels follow the definitions: before, during, and a side taken before is dead for the window (D183)", () => {
   const f = FIX[0], ctx = E.prepare(setOf(f), minutesOf(f));
   let n = 0;
   for (const d of E.days(ctx)) {
@@ -86,10 +86,12 @@ test("the labels follow the definitions: before, during, and the levels a side t
       const ref = d[p.ref], kz = d[p.kz], b5 = ctx.b5, gap = b5.filter((b) => b.time >= ref.end && b.time < kz.start);
       const gh = Math.max(...gap.map((b) => b.high)), gl = Math.min(...gap.map((b) => b.low));
       assert.strictEqual(row.before, gh >= ref.high && gl <= ref.low ? "both" : gh >= ref.high ? "high" : gl <= ref.low ? "low" : "neither");
-      // a side taken before: its level is the new extreme of the gap, the original kept
-      assert.strictEqual(row.H, gh >= ref.high ? gh : ref.high);
-      assert.strictEqual(row.L, gl <= ref.low ? gl : ref.low);
-      const k = b5.filter((b) => b.time >= kz.start && b.time < kz.end), hi = k.some((b) => b.high >= row.H), lo = k.some((b) => b.low <= row.L);
+      // D183 (B1): the levels are the reference's own; a side taken before is dead for the window and never taken in it
+      assert.strictEqual(row.H, ref.high);
+      assert.strictEqual(row.L, ref.low);
+      if (gh >= ref.high) assert.notStrictEqual(row.first, 1);
+      if (gl <= ref.low) assert.notStrictEqual(row.first, -1);
+      const k = b5.filter((b) => b.time >= kz.start && b.time < kz.end), hi = gh < ref.high && k.some((b) => b.high >= row.H), lo = gl > ref.low && k.some((b) => b.low <= row.L);
       if (!hi && !lo) assert.strictEqual(row.during, "nothing");
       if (hi && lo) assert.strictEqual(row.during, "both");
       if (row.during === "reversal") assert.ok(row.close <= row.H && row.close >= row.L);
