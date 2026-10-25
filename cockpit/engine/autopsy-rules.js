@@ -77,6 +77,10 @@
       const p = path(get, side, risk.riskPctSweep);
       f["the window pair"] = l.pair; f["the first side taken"] = l.first * side; f["before the window"] = l.before; f["what the reference session did"] = l.refDuring == null ? NaN : l.refDuring; f["the confirmation is a change of character"] = l.confChoch ? 1 : 0;
       f["minutes from the window's start to the take"] = l.touchMin; f["minutes from the window's start to the confirmation"] = l.confMin; f["the reference range percent"] = l.refRangePct;
+      // 2026-10-25, the scenario research (00_rules.md): the window's open in yesterday's range, what London and New York AM did
+      // today before this window, the 5m turn before the 15m turn, the sweep's depth in 1H ATRs (base_l.js reads the same)
+      const nn = (v) => (v == null ? NaN : v);
+      f["the window's open in yesterday's range"] = nn(l.openPosPD); f["what London did today"] = nn(l.seqLondon); f["what New York AM did today"] = nn(l.seqNYAM); f["the 5m turn before the 15m turn"] = nn(l.m5Before); f["the sweep's depth in 1H ATRs"] = nn(l.depthAtr);
       f["risk percent with the sweep stop"] = risk.riskPctSweep == null ? NaN : risk.riskPctSweep; f["sweep stop in ATRs"] = risk.stopAtrSweep == null ? NaN : risk.stopAtrSweep;
       f["levels in the path before 1.5R"] = p.pathN; f["nearest level ahead in R"] = p.nearest; f["nearest level behind in R"] = p.against;
       for (const nm of F2) f["second round: " + nm] = l.f2 && l.f2[nm] ? 1 : 0;

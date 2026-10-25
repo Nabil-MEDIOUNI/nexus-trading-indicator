@@ -5,7 +5,7 @@
 const A = require("../../../engine/autopsy-rules.js");
 
 const PAIRS = require("../../../engine/session-edge2.js").PAIRS.map((q) => q.key); // D173 (19.7b): the early takes appended
-const SHORT_KEY = { London: "London", NYAM: "NY AM", NYPM: "NY PM", Out1: "After London", Out2: "NY midday", Out3: "After NY PM", Asia: "Asia", pLondon: "yesterday's London", pNYAM: "yesterday's NY AM", pNYPM: "yesterday's NY PM", pDay: "yesterday", p2NYAM: "NY AM two days ago", p2NYPM: "NY PM two days ago", p2Day: "two days ago" };
+const SHORT_KEY = { London: "London", NYAM: "NY AM", NYPM: "NY PM", Out1: "After London", Out2: "NY midday", Out3: "After NY PM", Asia: "Asia", pLondon: "yesterday's London", pNYAM: "yesterday's NY AM", pNYPM: "yesterday's NY PM", pDay: "yesterday", p2NYAM: "NY AM two days ago", p2NYPM: "NY PM two days ago", p2Day: "two days ago", gap: "the overnight level" };
 const fmt = (v) => (v == null || Number.isNaN(v) ? "none" : Number.isInteger(v) ? String(v) : Math.abs(v) >= 100 ? v.toFixed(0) : Math.abs(v) >= 10 ? v.toFixed(1) : v.toFixed(2));
 const sideWord = (rule) => { const c = (rule.conds || []).find((x) => x.feature === "side"); return c ? (c.value === 1 ? "buy" : "sell") : "buy or sell"; };
 // the grower's words read as the trader speaks (the same table as rank.py's)

@@ -46,7 +46,14 @@
     { key: "Asia|p2Day", kz: "Asia", ref: "p2Day" }, { key: "London|p2Day", kz: "London", ref: "p2Day" }, { key: "NYAM|p2Day", kz: "NYAM", ref: "p2Day" }, { key: "NYPM|p2Day", kz: "NYPM", ref: "p2Day" },
     { key: "London|p2NYPM", kz: "London", ref: "p2NYPM" }, { key: "NYAM|p2NYPM", kz: "NYAM", ref: "p2NYPM" }, { key: "NYPM|p2NYPM", kz: "NYPM", ref: "p2NYPM" }, { key: "NYPM|p2NYAM", kz: "NYPM", ref: "p2NYAM" },
   ];
-  const PAIRS = IN_WINDOW.concat(NEXT, NEXT2, NEXT3);
+  // 2026-10-25, the scenario research (00_rules.md, scenario 1, "the overnight level"): the high and the low made since the
+  // previous session ended and before this window opened, as a reference of their own, taken inside the window
+  const GAP = [
+    { key: "Asia|gap", kz: "Asia", ref: "gapAsia" }, { key: "London|gap", kz: "London", ref: "gapLondon" },
+    { key: "NYAM|gap", kz: "NYAM", ref: "gapNYAM" }, { key: "NYPM|gap", kz: "NYPM", ref: "gapNYPM" },
+  ];
+  const GAP_AFTER = { Asia: "pNYPM", London: "Asia", NYAM: "London", NYPM: "NYAM" };
+  const PAIRS = IN_WINDOW.concat(NEXT, NEXT2, NEXT3, GAP);
   const CONF = ["c5", "c15"], ENTRY = ["close", "mid"], STOP = ["sweep", "zone", "swing"], TARGET = ["level", "R1.5", "R2"];
   const KEYS = [];
   for (const c of CONF) for (const e of ENTRY) for (const s of STOP) for (const t of TARGET) KEYS.push(`${c}|${e}|${s}|${t}`);
@@ -122,6 +129,15 @@
         if (!a) continue;
         const start = a.end, len = (w.to - w.from) * MIN;
         d[w.key] = { key: w.key, start, end: start + len };
+      }
+      // the overnight level: the range from the previous session's end to this window's open, from the 5m candles in it
+      for (const g of GAP) {
+        const kz = d[g.kz], prev = d[GAP_AFTER[g.kz]];
+        if (!kz || !prev || !(prev.end < kz.start)) continue;
+        const b5 = ctx.b5, i0 = at(b5, prev.end), i1 = at(b5, kz.start);
+        let hi = -Infinity, lo = Infinity;
+        for (let i = i0; i < i1; i++) { if (b5[i].high > hi) hi = b5[i].high; if (b5[i].low < lo) lo = b5[i].low; }
+        if (i1 - i0 >= 6) d[g.ref] = { key: g.ref, start: prev.end, end: kz.start, high: hi, low: lo };
       }
     }
     return list;

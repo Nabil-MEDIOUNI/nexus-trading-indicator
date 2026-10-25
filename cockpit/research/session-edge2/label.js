@@ -11,8 +11,10 @@ const E1 = require("../../engine/session-edge.js");
 const H = require("../lib/harness.js");
 
 const DAY = 864e5;
+// 2026-10-25: LABEL_PAIRS (keys, comma separated) labels only those pairs (the scenario research adds pairs without relabelling the rest)
+const PAIRS = process.env.LABEL_PAIRS ? E.PAIRS.filter((p) => process.env.LABEL_PAIRS.split(",").includes(p.key)) : E.PAIRS;
 // D164: LABEL_TO (an ISO day) ends the run on another day than the first run's 2026-10-17: the nightly refresh ends it today
-const FROM = Date.UTC(2017, 0, 1), TO = process.env.LABEL_TO ? Date.parse(process.env.LABEL_TO) : Date.UTC(2026, 9, 17); // 2017 and 2018: the hold out of iteration 2, never read before it
+const FROM = process.env.LABEL_FROM ? Date.parse(process.env.LABEL_FROM) : Date.UTC(2017, 0, 1), TO = process.env.LABEL_TO ? Date.parse(process.env.LABEL_TO) : Date.UTC(2026, 9, 17); // 2017 and 2018: the hold out of iteration 2, never read before it
 const OUT = process.argv[3] || path.join(process.env.LOCALAPPDATA || path.join(os.homedir(), ".nexus-cockpit"), "nexus-cockpit", "research", "session-edge2", "v2"); // v2: the features per confirmation (the audit of 2026-10-17), the weekly, the new features
 
 // the candles of [a, z) with the warm-up each timeframe needs, and the days after for the trades to end
@@ -37,7 +39,7 @@ function run(coin) {
     const z = Math.min(TO, a + 183 * DAY), bars = candles(db, coin, a, z);
     if (bars.b5.length < 2000) continue;
     const ctx = E.prepare(bars, minutes), rows = [];
-    for (const d of E.days(ctx)) for (const p of E.PAIRS) {
+    for (const d of E.days(ctx)) for (const p of PAIRS) {
       const kz = d[p.kz];
       if (!kz || kz.start < a || kz.start >= z) continue;
       const r = E.label(ctx, d, p);

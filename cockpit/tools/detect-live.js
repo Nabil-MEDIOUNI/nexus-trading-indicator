@@ -14,6 +14,7 @@ const { DatabaseSync } = require("node:sqlite");
 const T = require("./find-setups.js");
 const K = require("../engine/killzone-setups.js");
 const E2 = require("../engine/session-edge2.js");
+const E1 = require("../engine/session-edge.js"); // 2026-10-25: the day's sequence (scenario 3) reads the first round's label
 const Fe = require("../engine/features.js");
 const L = require("../research/edge/lib/edge-lib.js");
 const R = require("../research/edge/lib/runner.js");
@@ -149,6 +150,15 @@ function scan(coin, c, now, from, db) {
     }
     // 4b. base L: a level take with a turn, read by the second round's engine, the rule on the dataset's row at the confirmation
     const lSetups = AUTOPSY.filter((s) => s.base === "L");
+    // 2026-10-25 (scenario 3, the day's sequence): what London did against Asia and New York AM against London today, closed
+    // before the window opens, coded as base_l.js codes it (the first side taken, reversal or continuation)
+    const seqOf = (d, kzKey, refKey, start) => {
+      const q = d[kzKey];
+      if (!q || q.end > start) return NaN;
+      d._seq = d._seq || {};
+      if (!(kzKey in d._seq)) { const rr = E1.label(ctx, d, { key: `${kzKey}|${refKey}`, kz: kzKey, ref: refKey }, null, { trades: false }); d._seq[kzKey] = rr && rr.first ? (DURING[rr.during] ?? 0) + (rr.first === 1 ? 0 : 4) : NaN; }
+      return d._seq[kzKey];
+    };
     if (lSetups.length) for (const d of recent) for (const p of E2.PAIRS) {
       const kz = d[p.kz], pairIdx = PAIR_IDX.indexOf(p.key);
       if (!kz || kz.start > now || kz.end < since || pairIdx < 0) continue;
@@ -169,8 +179,12 @@ function scan(coin, c, now, from, db) {
           const f2 = (x.f && x.f[conf]) || {};
           // D170: the risk with the sweep stop from the sweep's extreme up to the order (x.f[conf].ext), a reversal's only (a
           // break's stop is past its pullback: the measure stays empty, as it always was)
-          const get = (col) => tctx.get(r, col), close = get("close"), atr = get("atr"), risk = kind === "rev" && Number.isFinite(f2.ext) ? side * (close - f2.ext) : NaN, riskPct = (100 * risk) / close;
-          const feats = A.features({ get, side, htf: htfAt(T), risk: { riskPctSweep: risk > 0 ? riskPct : NaN, stopAtrSweep: risk > 0 && atr ? risk / atr : NaN }, lvl: { pair: pairIdx, first: row.first, kind: kindCode, before: BEFORE[row.before] ?? NaN, refDuring: row.refDuring == null ? NaN : DURING[row.refDuring], confChoch: f2.choch ? 1 : 0, touchMin: row.touchAt ? (row.touchAt - row.start) / MIN : NaN, confMin: (T - row.start) / MIN, refRangePct: row.refHigh && row.refLow ? (100 * (row.refHigh - row.refLow)) / close : NaN, f2 } });
+          // 2026-10-25: both kinds (f2.ext is each kind's own extreme up to the order, the stop past the sweep goes past it), as base_l.js reads
+          const get = (col) => tctx.get(r, col), close = get("close"), atr = get("atr"), risk = Number.isFinite(f2.ext) ? side * (close - f2.ext) : NaN, riskPct = (100 * risk) / close;
+          // 2026-10-25, the scenario research: the scenario columns as base_l.js builds them
+          const hh = htfAt(T), lv = row.first === 1 ? row.H : row.L, atr1 = hh.atrPct_1h > 0 ? (hh.atrPct_1h / 100) * close : NaN;
+          const scen = { openPosPD: row.pdh > row.pdl ? (row.open - row.pdl) / (row.pdh - row.pdl) : NaN, seqLondon: seqOf(d, "London", "Asia", kz.start), seqNYAM: seqOf(d, "NYAM", "London", kz.start), m5Before: conf === "c15" ? (x.T.c5 && x.T.c5 < T ? 1 : 0) : NaN, depthAtr: Number.isFinite(f2.ext) && atr1 > 0 ? Math.abs(f2.ext - lv) / atr1 : NaN };
+          const feats = A.features({ get, side, htf: hh, risk: { riskPctSweep: risk > 0 ? riskPct : NaN, stopAtrSweep: risk > 0 && atr ? risk / atr : NaN }, lvl: { pair: pairIdx, first: row.first, kind: kindCode, before: BEFORE[row.before] ?? NaN, refDuring: row.refDuring == null ? NaN : DURING[row.refDuring], confChoch: f2.choch ? 1 : 0, touchMin: row.touchAt ? (row.touchAt - row.start) / MIN : NaN, confMin: (T - row.start) / MIN, refRangePct: row.refHigh && row.refLow ? (100 * (row.refHigh - row.refLow)) / close : NaN, ...scen, f2 } });
           featsAt[`${kind}|${conf}`] = feats;
           for (const s of here) {
             if (s.rule.conf !== confCode || s.rule.kind !== kindCode || !A.holds(s.rule, feats)) continue;

@@ -8,6 +8,7 @@
   // the shelves, in reading order; a file not named here is listed under Everything else
   const SHELVES = [
     ["The system", [["research/autopsy/00_rules.md", "The rules of the research, written before the runs"], ["research/autopsy/04_setups/setups.md", "The families and their setups"], ["docs/trading-rules.md", "The trading rules"], ["docs/system.md", "How the system works"]]],
+    ["The scenario research", [["research/autopsy/07_scenarios/scenarios.md", "The seven scenarios, alone and combined"], ["research/autopsy/07_scenarios/lessons.md", "The loss autopsy loop"], ["research/autopsy/07_scenarios/search.md", "The full search and its exam"], ["research/autopsy/07_scenarios/accounts.md", "The account simulation"]]],
     ["The level audit (D183)", [["research/audit/04_morning_report.md", "The report"], ["research/audit/01_bug_report.md", "The bugs, with a real trade each"], ["research/audit/05_pick_review.md", "The review of the pick"]]],
     ["The questions", [["research/edge/questions.md", "Research questions"]]],
     ["The changelog", [["CHANGELOG.md", "Changelog"]]],

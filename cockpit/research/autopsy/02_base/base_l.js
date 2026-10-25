@@ -11,10 +11,12 @@ const B = require("../../edge/00_master_dataset/build.js");
 const L = require("../../edge/lib/edge-lib.js");
 const Fe = require("../../../engine/features.js");
 
-const MIN = 60000, YEAR = 365.25 * 864e5, Y4 = process.env.AUTOPSY_END ? Date.parse(process.env.AUTOPSY_END) : Date.UTC(2022, 9, 17) + 4 * YEAR, Y0 = Y4 - 4 * YEAR; // D164: AUTOPSY_END ends the four years on another day (the nightly refresh: today)
+const MIN = 60000, YEAR = 365.25 * 864e5, BUF = 0.0001, Y4 = process.env.AUTOPSY_END ? Date.parse(process.env.AUTOPSY_END) : Date.UTC(2022, 9, 17) + 4 * YEAR, Y0 = Y4 - 4 * YEAR, FROM = process.env.AUTOPSY_START ? Date.parse(process.env.AUTOPSY_START) : Y0; // 2026-10-25: AUTOPSY_START cuts the exam base out of the same years // D164: AUTOPSY_END ends the four years on another day (the nightly refresh: today)
 const OUT = process.env.AUTOPSY_OUT || path.join(process.env.LOCALAPPDATA || path.join(os.homedir(), ".nexus-cockpit"), "nexus-cockpit", "research", "autopsy");
 const ROWS2 = process.env.ROWS2_DIR || path.join(process.env.LOCALAPPDATA || path.join(os.homedir(), ".nexus-cockpit"), "nexus-cockpit", "research", "session-edge2", "v2");
-const PAIRS = require("../../../engine/session-edge2.js").PAIRS.map((q) => q.key); // D173 (19.7b): the early takes appended
+const PAIRS = require("../../../engine/session-edge2.js").PAIRS.map((q) => q.key);
+// 2026-10-25: ROWS2_EXTRA, a second rows folder read after the first (the scenario research labels its new pairs alone)
+const ROWS2_EXTRA = process.env.ROWS2_EXTRA || null; // D173 (19.7b): the early takes appended
 const BEFORE = { neither: 0, high: 1, low: 2, both: 3 }, DURING = { nothing: 0, reversal: 1, continuation: 2, both: 3 };
 const F2 = ["zone", "zoneHTF", "zoneFvg", "zoneOb", "zoneSr", "premium", "trendWith", "trendAgainst", "topDown", "topDownAgainst", "d1IntWith", "h4IntWith", "h1With", "m15With", "volTake", "volConf", "volLeg", "shallow", "quick", "disp", "choch", "weekend", "takesPD", "takesP4", "takesEq", "rejected", "lateTake", "firstHalf", "htfLevel", "liqLevel", "tightRef", "clearPath", "refReversed", "refContinued", "refNothing", "trapTurn"];
 const KEYS = []; for (const s of ["sweep", "zone", "swing"]) for (const t of ["R1.5", "R2", "level"]) KEYS.push(`${s}|${t}`);
@@ -25,7 +27,10 @@ const EXTRA = ["coin", "year", "side", "pair", "first", "kind", "conf", "before"
   "rsi_15m", "relVol_15m", "atrPct_15m", "rsi_1h", "relVol_1h", "atrPct_1h", "rsi_4h", "relVol_4h", "atrPct_4h",
   "riskPctSweep", "stopAtrSweep", "pathNSweep", "pathNearestRSweep", "againstNearestRSweep"].concat(F2.map((f) => "f2_" + f), KEYS.map((k) => "R_" + k.replace("|", "_").replace(".", "")), KEYS.map((k) => "min_" + k.replace("|", "_").replace(".", "")),
   // D173 (19.7a): the limit entry at the middle of the turn (ordered at the turn's close, filled if price comes back to it)
-  KEYS.map((k) => "R_mid_" + k.replace("|", "_").replace(".", "")), KEYS.map((k) => "min_mid_" + k.replace("|", "_").replace(".", "")));
+  KEYS.map((k) => "R_mid_" + k.replace("|", "_").replace(".", "")), KEYS.map((k) => "min_mid_" + k.replace("|", "_").replace(".", "")),
+  // 2026-10-25, the scenario research (00_rules.md): the window's open in yesterday's range, what London and New York AM did today
+  // before this window, the 5m turn before the 15m turn of the same take, the sweep's depth in 1H ATRs, the 1R target with the sweep stop
+  ["openPosPD", "seqLondon", "seqNYAM", "m5Before", "depthAtr", "R_sweep_R1", "min_sweep_R1"]);
 const COINS = L.coins();
 
 function rowAt(tab, t) {
@@ -38,17 +43,30 @@ function rowAt(tab, t) {
 function runCoin(coin) {
   const file = path.join(ROWS2, `rows-${coin}.jsonl`);
   if (!fs.existsSync(file)) return null;
+  const extraFile = ROWS2_EXTRA ? path.join(ROWS2_EXTRA, `rows-${coin}.jsonl`) : null;
   const tab = B.read(coin, "5m"), nC = tab.cols.length, CI = tab.CI;
   const htf = {}; for (const h of ["15m", "1h", "4h"]) { try { htf[h] = B.read(coin, h); } catch (e) { htf[h] = null; } }
   const cols = tab.cols.concat(EXTRA), nOut = cols.length, out = [];
   const LV = LEVELS.map((c) => CI[c]);
   let rows = 0;
-  for (const line of fs.readFileSync(file, "utf8").split("\n")) {
+  const lines = fs.readFileSync(file, "utf8").split("\n").concat(extraFile && fs.existsSync(extraFile) ? fs.readFileSync(extraFile, "utf8").split("\n") : []);
+  // the day's sequence: what London (against Asia) and New York AM (against London) did today, by the day, read by a later window
+  const seq = new Map();
+  for (const line of lines) {
+    if (!line) continue;
+    const pr = line.indexOf('"pair":"'), pk = line.slice(pr + 8, line.indexOf('"', pr + 8));
+    if (pk !== "London|Asia" && pk !== "NYAM|London") continue;
+    const x = JSON.parse(line);
+    if (!x.first) continue;
+    const q = seq.get(x.day) || {}; q[pk === "London|Asia" ? "London" : "NYAM"] = { end: x.end, code: (DURING[x.during] ?? 0) + (x.first === 1 ? 0 : 4) }; seq.set(x.day, q);
+  }
+  for (const line of lines) {
     if (!line) continue;
     const s = line.indexOf('"start":'), st = +line.slice(s + 8, line.indexOf(",", s));
-    if (st < Y0 || st >= Y4) continue;
+    if (st < FROM || st >= Y4) continue;
     const x = JSON.parse(line);
     if (!x.k || !x.first) continue;
+    if (PAIRS.indexOf(x.pair) < 0) continue; // 2026-10-25: a pair the engine no longer has (the early takes of older rows files) is no candidate
     rows++;
     for (const kind of ["rev", "cont"]) {
       const k = x.k[kind];
@@ -71,7 +89,7 @@ function runCoin(coin) {
         for (const h of ["15m", "1h", "4h"]) { const ht = htf[h], rr = ht ? rowAt(ht, T - Fe.TF_MS[h]) : -1; for (const c of ["rsi", "relVol", "atrPct"]) row[q++] = rr >= 0 ? ht.rows[rr * ht.cols.length + ht.CI[c]] : NaN; }
         // the path with the sweep stop (the sweep's extreme is in the row)
         // D170: from the sweep's extreme up to the order (fc.ext), a reversal's only: x.sweepExt ran on past the order
-        const risk = kind === "rev" && fc && Number.isFinite(fc.ext) ? side * (close - fc.ext) : NaN, riskPct = (100 * risk) / close;
+        const risk = fc && Number.isFinite(fc.ext) ? side * (close - fc.ext) : NaN /* 2026-10-25: both kinds, fc.ext is each kind's own extreme up to the order */, riskPct = (100 * risk) / close;
         let pathN = NaN, nearest = NaN, against = NaN;
         if (risk > 0) { pathN = 0; for (const c of LV) { const d = tab.rows[r * nC + c]; if (Number.isNaN(d)) continue; const inR = Math.abs(d) / riskPct; if (side * d > 0) { if (inR < 1.5) pathN++; if (!(nearest <= inR)) nearest = inR; } else if (side * d < 0 && !(against <= inR)) against = inR; } }
         row[q++] = risk > 0 ? riskPct : NaN; row[q++] = risk > 0 && atr ? risk / atr : NaN; row[q++] = pathN; row[q++] = nearest; row[q++] = against;
@@ -81,6 +99,26 @@ function runCoin(coin) {
         for (const key of KEYS) { const v = k.res && k.res[`${conf}|close|${key}`]; row[q++] = v && v[2] != null ? v[2] : NaN; }
         for (const key of KEYS) { const v = k.res && k.res[`${conf}|mid|${key}`]; row[q++] = v && v[0] != null ? v[0] : NaN; }
         for (const key of KEYS) { const v = k.res && k.res[`${conf}|mid|${key}`]; row[q++] = v && v[2] != null ? v[2] : NaN; }
+        // the scenario columns (2026-10-25)
+        row[q++] = x.pdh > x.pdl ? (x.open - x.pdl) / (x.pdh - x.pdl) : NaN;
+        const sq = seq.get(x.day) || {};
+        row[q++] = sq.London && sq.London.end <= x.start ? sq.London.code : NaN;
+        row[q++] = sq.NYAM && sq.NYAM.end <= x.start ? sq.NYAM.code : NaN;
+        row[q++] = conf === "c15" ? (k.T.c5 && k.T.c5 < T ? 1 : 0) : NaN;
+        const lv = x.first === 1 ? x.H : x.L, a1 = htf["1h"], r1 = a1 ? rowAt(a1, T - Fe.TF_MS["1h"]) : -1, atr1 = r1 >= 0 ? (a1.rows[r1 * a1.cols.length + a1.CI.atrPct] / 100) * close : NaN;
+        row[q++] = fc && Number.isFinite(fc.ext) && atr1 > 0 ? Math.abs(fc.ext - lv) / atr1 : NaN;
+        // 1R with the sweep stop at the close entry, played on the 5m rows after the order (the stop first when a candle reaches both)
+        const r15 = k.res && k.res[`${conf}|close|sweep|R1.5`];
+        if (r15 && r15[0] != null && fc && Number.isFinite(fc.ext)) {
+          const stop = fc.ext - side * fc.ext * BUF, risk = side * (close - stop), target = close + side * risk;
+          let R = NaN, m = NaN;
+          if (risk > 0) for (let j = r + 1; j < tab.n && j < r + 6000; j++) {
+            const lo = tab.rows[j * nC + CI.low], hi = tab.rows[j * nC + CI.high];
+            if (side === 1 ? lo <= stop : hi >= stop) { R = -1; m = (Fe.EPOCH + tab.rows[j * nC + CI.tmin] * MIN - x.start) / MIN; break; }
+            if (side === 1 ? hi >= target : lo <= target) { R = 1; m = (Fe.EPOCH + tab.rows[j * nC + CI.tmin] * MIN - x.start) / MIN; break; }
+          }
+          row[q++] = R; row[q++] = m;
+        } else { row[q++] = NaN; row[q++] = NaN; }
         out.push(row);
       }
     }
@@ -89,7 +127,7 @@ function runCoin(coin) {
   out.forEach((x, i) => all.set(x, i * nOut));
   fs.mkdirSync(OUT, { recursive: true });
   fs.writeFileSync(path.join(OUT, `baseL-${coin}.f32`), Buffer.from(all.buffer, all.byteOffset, all.byteLength));
-  fs.writeFileSync(path.join(OUT, `baseL-${coin}.json`), JSON.stringify({ coin, n: out.length, cols, windows: rows, pairs: PAIRS, coins: COINS, from: Y0, to: Y4, builtAt: new Date().toISOString() }));
+  fs.writeFileSync(path.join(OUT, `baseL-${coin}.json`), JSON.stringify({ coin, n: out.length, cols, windows: rows, pairs: PAIRS, coins: COINS, from: FROM, to: Y4, builtAt: new Date().toISOString() }));
   return { windows: rows, candidates: out.length };
 }
 

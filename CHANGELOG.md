@@ -3,6 +3,26 @@
 What changed, newest first. Plain English, Berlin time. The reasons are in `docs/system.md` (Decisions) and
 `cockpit/research/autopsy/00_rules.md`.
 
+## 2026-10-25 evening, branch `level-audit`: the scenario research and the loss autopsy loop
+
+- The seven scenarios in the trader's words, written in `00_rules.md` before the run, each tested alone on clean levels at
+  1R, 1.5R and 2R, by window, by year, against random, the four years and the six exam months apart
+  (`03_judge/scenarios.py`, `07_scenarios/scenarios.md`): none is a setup alone (42 to 50 percent at 1.5R, random 40), so
+  nothing was combined. The stop is not the lever either (the sweep, zone and swing stops win 40 to 41 percent on the same
+  takes).
+- The loss autopsy loop (`03_judge/loss_autopsy.js`, `lessons.py`, `07_scenarios/lessons.md`): every losing take read on
+  the 5m candles, ten lessons with three fixed values each, the shuffled control beside every real number, the exam once a
+  round. No lesson holds; the "sweep of the stop" is one loser in six. The loop stopped after one round.
+- The account simulation (`06_picks/accounts.py`, `07_scenarios/accounts.md`): the families' trades through evaluation
+  accounts, 80 accounts in the four years with 76 passed, 5 on the exam months with 3 passed and 1 failed.
+- The full search on the rebuilt base with the scenario columns as conditions and its shuffled control, judged on the exam
+  (`03_judge/exam.py`, `07_scenarios/search.md`): 187 rules kept on the four years against 29 shuffled, 12 at 60 percent
+  on the exam, about what chance gives, all of them together 39.6 percent on the exam. Nothing goes live; the 12 are in
+  `04_setups/candidates.json`, not run.
+- The engine: four overnight-level pairs (`Asia|gap`, `London|gap`, `NYAM|gap`, `NYPM|gap`), the detector and the trade
+  builder read the five scenario columns and the sweep risk for both kinds (live against the backtest 48 of 48 on five days).
+- The robustness test rewritten in `00_rules.md` to be consistent with the judge's minimum of 120 trades.
+
 ## 2026-10-25, branch `level-audit`: the clean system
 
 - The engine knows when a level is used: a 1m wick that reaches a level kills it, on every timeframe, for good; a zone or an S/R

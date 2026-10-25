@@ -150,5 +150,5 @@ test("yesterday's sessions and range are references read from yesterday, ended b
   assert.deepStrictEqual(E.PAIRS.map((q) => q.key), ["London|Asia", "NYAM|London", "NYAM|Asia", "NYPM|NYAM", "NYPM|London", "Out1|London", "Out1|Asia", "Out2|NYAM", "Out2|London", "Out3|NYPM", "Out3|NYAM",
     "Asia|pNYPM", "Asia|pNYAM", "Asia|pDay", "London|pNYPM", "London|pNYAM", "London|pDay", "NYAM|pDay", "NYPM|pDay",
     "London|pLondon", "NYAM|pNYAM", "NYAM|pNYPM", "NYPM|pNYPM", "NYPM|pNYAM", "Out1|pDay", "Out2|pDay", "Out3|pDay",
-    "Asia|p2Day", "London|p2Day", "NYAM|p2Day", "NYPM|p2Day", "London|p2NYPM", "NYAM|p2NYPM", "NYPM|p2NYPM", "NYPM|p2NYAM"]);
+    "Asia|p2Day", "London|p2Day", "NYAM|p2Day", "NYPM|p2Day", "London|p2NYPM", "NYAM|p2NYPM", "NYPM|p2NYPM", "NYPM|p2NYAM", "Asia|gap", "London|gap", "NYAM|gap", "NYPM|gap"]);
 });

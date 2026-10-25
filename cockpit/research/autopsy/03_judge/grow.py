@@ -76,6 +76,10 @@ PAIRS = [
     "NYAM|p2NYPM",
     "NYPM|p2NYPM",
     "NYPM|p2NYAM",
+    "Asia|gap",
+    "London|gap",
+    "NYAM|gap",
+    "NYPM|gap",
 ]  # the engine's pairs (session-edge2.js), no early take (D183)
 SHORT = {
     "London": "London",
@@ -92,6 +96,7 @@ SHORT = {
     "p2NYAM": "New York AM two days ago",
     "p2NYPM": "New York PM two days ago",
     "p2Day": "two days ago",
+    "gap": "the overnight level",
 }
 TFW = {
     "own": "5m",
@@ -242,6 +247,12 @@ def build_features(X, ci, base, version=None):
         for c in ci:
             if c.startswith("f2_"):
                 add("second round: " + c[3:], col(c), "code")
+        # 2026-10-25, the scenario research (00_rules.md): the scenario columns as conditions of the full search
+        add("the window's open in yesterday's range", col("openPosPD"))
+        add("what London did today", col("seqLondon"), "code")
+        add("what New York AM did today", col("seqNYAM"), "code")
+        add("the 5m turn before the 15m turn", col("m5Before"), "code")
+        add("the sweep's depth in 1H ATRs", col("depthAtr"))
     names = [f[0] for f in feats]
     kinds = [f[1] for f in feats]
     F = np.stack([f[2] for f in feats], axis=1)
@@ -521,6 +532,18 @@ def words_of(cond, names, kinds):
                 if 0 <= iv <= 4
                 else nm
             )
+        if nm in ("what London did today", "what New York AM did today"):
+            who = "London" if "London" in nm else "New York AM"
+            ref = "Asia" if who == "London" else "London"
+            words = {
+                1: "reversed",
+                2: "continued",
+                3: "went both ways",
+                0: "did nothing",
+            }
+            return f"{who} took {ref}'s {'high' if iv < 4 else 'low'} and {words.get(iv % 4, nm)}"
+        if nm == "the 5m turn before the 15m turn":
+            return "the 5m turned before the 15m" if iv else "no 5m turn before the 15m"
         if nm.startswith("second round: "):
             return f"{nm[14:]} {'yes' if iv else 'no'}"
         if (
