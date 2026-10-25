@@ -299,8 +299,8 @@ def main():
         "",
         "| | Trades | Won | R a trade |",
         "|---|---|---|---|",
-        f"| Every detection | {m_all['n']} | {pct(m_all['win'])} | {m_all['avgR'] if m_all['avgR'] is None else f'{m_all['avgR']:+.2f}'} |",
-        f"| One trade per coin at a time | {m_o['n']} | {pct(m_o['win'])} | {m_o['avgR'] if m_o['avgR'] is None else f'{m_o['avgR']:+.2f}'} |",
+        f"| Every detection | {m_all['n']} | {pct(m_all['win'])} | {m_all['avgR'] if m_all['avgR'] is None else f'{m_all["avgR"]:+.2f}'} |",
+        f"| One trade per coin at a time | {m_o['n']} | {pct(m_o['win'])} | {m_o['avgR'] if m_o['avgR'] is None else f'{m_o["avgR"]:+.2f}'} |",
         "",
     ]
     if uniq:

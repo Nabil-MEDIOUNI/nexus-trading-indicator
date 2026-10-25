@@ -491,8 +491,11 @@ def minutes_of(coin, frm, to):
 
 # D179, the trader: "keep ... closes today (improved)": one of Live's columns, read only (server/trade_watch.py)
 HOLDS = trade_watch.Holds(
-    os.path.join(COCKPIT_DIR, "research", "autopsy", "04_setups", "found-system.json")
-)
+    os.environ.get("NEXUS_HOLDS")
+    or os.path.join(
+        COCKPIT_DIR, "research", "autopsy", "04_setups", "found-system.json"
+    )
+)  # the browser tests point it at a small file of their own (found-system.json is not in git)
 
 
 def watch_items(items):

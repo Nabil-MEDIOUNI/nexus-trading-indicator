@@ -31,9 +31,13 @@ function freePort() {
 async function startServer(env) {
   const port = await freePort();
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), "nexus-e2e-"));
+  // Live's Closes today reads the backtest's holds (server/trade_watch.py): 60 trades of 10 minutes to 10 hours, so the column
+  // has a value without found-system.json, which is not in git
+  const holds = Array.from({ length: 60 }, (_, i) => ({ setup: "Holds fixture, 5m entry", entry: 1, stop: 0.99, orderAt: ASOF, result: { at: ASOF + (i + 1) * 10 * 60000 } }));
+  fs.writeFileSync(path.join(dir, "holds.json"), JSON.stringify(holds));
   const proc = spawn(process.env.PYTHON || "python", [path.join(COCKPIT, "server", "server.py"), String(port)], {
     // No candle warmer: a test server never reaches the real Kraken and never holds a database file open in its temp folder.
-    cwd: COCKPIT, env: { ...process.env, NEXUS_JOURNAL_DIR: dir, NEXUS_DEV_RELOAD: "0", NEXUS_WARM: "0", NEXUS_HISTORY: "0", NEXUS_AUTOPSY_SETUPS: path.join(dir, "setups.json"), ...env }, stdio: "ignore", windowsHide: true,
+    cwd: COCKPIT, env: { ...process.env, NEXUS_JOURNAL_DIR: dir, NEXUS_DEV_RELOAD: "0", NEXUS_WARM: "0", NEXUS_HISTORY: "0", NEXUS_AUTOPSY_SETUPS: path.join(dir, "setups.json"), NEXUS_HOLDS: path.join(dir, "holds.json"), ...env }, stdio: "ignore", windowsHide: true,
   });
   // D167: written down, so the next run stops it if this run is stopped before its clean up (global-setup.js)
   try { fs.mkdirSync(path.join(__dirname, ".tmp"), { recursive: true }); fs.appendFileSync(path.join(__dirname, ".tmp", "servers.txt"), `${proc.pid} ${port}
