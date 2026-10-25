@@ -57,7 +57,7 @@
       ? `<h2>${esc(s.title)}</h2><p class="set-lead">${esc(s.group)}.</p>${s.key.startsWith("a|") ? retireHtml(s.title) : ""}${`<p class="lab-btns"><a class="btn" href="/backtest/found?setup=${encodeURIComponent(s.title)}">Every trade of this setup in Found</a></p>`}${pic}${vs.length ? setupTable() : `<div class="md">${NexusMarkdown.render(s.md)}</div>`}`
       : !nFam
         ? `<h2>Backtest</h2><p class="set-lead">No setup runs at the moment.</p><p class="dg-empty">The first family that passes the judge of the research is listed here and run by the detector.</p>`
-        : `<h2>Backtest</h2><p class="set-lead">The families the detector runs and every trade they found, recounted to today.</p><h3>The ${nFam} families</h3><p class="k">A family is one window, one reference level and one kind of trade. Its setups are the condition sets the search kept on the four years to 25 April 2026, each judged on its own. A family is offered to the account only once it holds 60 percent on the forward record.</p>${homeTable()}`;
+        : `<h2>Backtest</h2><p class="set-lead">The families the detector runs and every trade they found, recounted to today.</p><h3>The ${nFam} families</h3><p class="k">A family is one window, one reference level and one kind of trade. Its setups are the condition sets the search kept on the four years to 25 April 2026, each judged on its own. Live offers their trades in the book's order from the day the detector is started, and the forward record is their exam.</p>${homeTable()}`;
     el.innerHTML = `<div class="set-wrap rs-wrap"><nav class="set-nav rs-nav" aria-label="Setups">${nav}</nav><article class="set-body rs-body">${body}</article></div>`;
     document.title = `${s ? s.title : "Setups"} | Nexus Cockpit`;
   }

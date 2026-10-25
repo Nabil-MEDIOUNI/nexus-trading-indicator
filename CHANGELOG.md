@@ -35,8 +35,9 @@ What changed, newest first. Plain English, Berlin time. The reasons are in `docs
   them), their forward record archived by the server.
 - Eight families, 98 setups, built on the fixed engine, kept by the search at 60 percent on the four years to 25 April 2026,
   the level taken inside the window, now run the detector (`cockpit/research/autopsy/04_setups/`). Recounted over the last four years to today they
-  stand at 58.7 percent over 11,306 trades (the last 12 months at 52.7), and none has yet held 60 percent on months it had not seen, so they run in the
-  forward test only from today, and a family is offered to the account once it holds 60 percent there.
+  stand at 58.7 percent over 11,306 trades (the last 12 months at 52.7), and none has yet held 60 percent on months it had not seen, so the forward
+  record from today is their exam. Live offers their trades to the account in the book's order from the moment the trader
+  presses Start.
 - The system starts paused; Start in the top bar starts it. The app started fresh: Forward, Statistics, the account and the
   log from today; the Backtest page holds the eight families' trades only.
 - The repo cleaned: the old research records, outputs and search runners removed, the builders kept; `README.md`, `CLAUDE.md`,

@@ -76,7 +76,7 @@ search never read. The next hold out is the forward record.
    of character), which needs a base of its own: today it was read only as a condition on the turn.
 3. Families judged on R per trade across 1R, 1.5R and 2R targets, not on the win rate alone (the numbers are in the reports,
    the judge still reads the win rate).
-4. The 12 candidates of `04_setups/candidates.json`, if the trader wants them in the shadow forward test: one line each in
+4. The 12 candidates of `04_setups/candidates.json`, if the trader wants the detector to run them: one line each in
    `setups.json` by hand, knowing the exam cannot tell them from chance.
 5. The Improve page's Run the backtest is not wired to the eight families yet (it judged the first search's setups again,
    and those left with the broken levels). Pressed, it says so and does nothing. The families' trades are rebuilt with

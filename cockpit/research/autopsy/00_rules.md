@@ -88,8 +88,8 @@ most three conditions on the features.
   without), 3 rules used it as a condition, none held.
 - The eight families that run (`04_setups/setups.md`): kept by the search at 60 percent on the four years with 120 trades or
   more, the level taken inside the window. Recounted on the fixed engine over the last four years to today: 11,306 trades at
-  58.7 percent, 48 of the 98 setups at 60 or more, the last 12 months at 52.7. They run in the forward
-  test only, and a family is offered to the account once it holds 60 percent on the forward record.
+  58.7 percent, 48 of the 98 setups at 60 or more, the last 12 months at 52.7. They run from the moment
+  the trader presses Start, Live offers their trades in the book's order, and the forward record is their exam.
 
 ## The scenario research on clean levels (2026-10-25, written before the runs)
 
@@ -138,8 +138,9 @@ rebuilt base with the new columns, the shuffled control beside it, and is judged
 Berlin, an account closed at +10 percent or at the static floor of 6 percent under its start and the next one started, over
 the four years: how many accounts passed and how many failed.
 
-The eight families run in the shadow forward test from 2026-10-25 (the detector paused until the trader starts it, no trade
-offered to the account, no alert), so a fresh exam accumulates. Nothing goes live under 60 percent on the exam.
+The eight families run from the moment the trader presses Start (the detector is paused until then), Live offers their
+trades in the book's order, and the forward record from 2026-10-25 is their exam. Nothing new goes live under 60 percent on
+the exam.
 
 ### What the scenario research found (2026-10-25, `07_scenarios/scenarios.md`)
 
@@ -205,7 +206,7 @@ never reused. Every round runs `06_picks/accounts.py` on the trades after the ke
 apart). The next round starts from the losers that remain. Stop after five rounds, when a round keeps nothing, or when the
 exam fails twice in a row. Every round goes into `07_scenarios/lessons.md`, held or not, the shuffled count beside every
 real one. Nothing changes the detector by itself: a family with kept lessons that holds 60 percent on the exam is written as
-a candidate in `04_setups/` and runs in the shadow forward test, and the trader decides.
+a candidate in `04_setups/`, and the trader decides whether the detector runs it.
 
 ### What the loop found (2026-10-25, `07_scenarios/lessons.md`)
 
