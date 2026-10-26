@@ -1,0 +1,2964 @@
+{
+ "written": "2026-10-25T22:55:55",
+ "note": "Round 1 of the deep research: the 45 rules kept at the bar on the learning set that reached 60 percent on 10 trades or more on the hold out weeks (29 expected by chance at the pool's rate of 44 percent). They were picked by the hold out itself, so the hold out cannot judge them: only the forward record can. Nothing in the detector runs them.",
+ "rules": [
+  {
+   "base": "L",
+   "segment": "London against gap",
+   "kind": "reversal",
+   "trigger": "the 5m turn",
+   "exit": "stop past the sweep, target 1.5R",
+   "target": "R15",
+   "words": [
+    "Liquidity Swings 1H distance ahead at most 2.47",
+    "15m RSI on the trade's side more than -1.57",
+    "equal highs or lows 15m distance ahead more than 6.48",
+    "FVG 4H size ahead more than 0.285"
+   ],
+   "conds": [
+    {
+     "feature": "Liquidity Swings 1H distance ahead",
+     "op": "<=",
+     "value": 2.46922345161438
+    },
+    {
+     "feature": "15m RSI on the trade's side",
+     "op": ">",
+     "value": -1.5668510437011687
+    },
+    {
+     "feature": "equal highs or lows 15m distance ahead",
+     "op": ">",
+     "value": 6.479900026321411
+    },
+    {
+     "feature": "FVG 4H size ahead",
+     "op": ">",
+     "value": 0.28521785140037537
+    }
+   ],
+   "learn": {
+    "n": 149,
+    "win": 0.6241610646247864,
+    "avgR": 0.5604026913642883,
+    "years": [
+     [
+      39,
+      0.6153846383094788
+     ],
+     [
+      41,
+      0.6097561120986938
+     ],
+     [
+      37,
+      0.6486486196517944
+     ],
+     [
+      32,
+      0.625
+     ]
+    ]
+   },
+   "hold": {
+    "n": 39,
+    "win": 0.6153846383094788,
+    "avgR": 0.5384615659713745
+   },
+   "robust": {
+    "cappedN": 148,
+    "cappedWin": 0.6283783783783784,
+    "busiestShare": 0.026845637583892617,
+    "days": 123
+   }
+  },
+  {
+   "base": "L",
+   "segment": "London against gap",
+   "kind": "reversal",
+   "trigger": "the 5m turn",
+   "exit": "stop past the swing, target 1.5R",
+   "target": "R15",
+   "words": [
+    "1H RSI on the trade's side more than 2.79",
+    "Friday",
+    "FVG 4H distance behind at most 14.7",
+    "5m ATR percent more than 0.0728"
+   ],
+   "conds": [
+    {
+     "feature": "1H RSI on the trade's side",
+     "op": ">",
+     "value": 2.7925048828125014
+    },
+    {
+     "feature": "weekday",
+     "op": "==",
+     "value": 5.0
+    },
+    {
+     "feature": "FVG 4H distance behind",
+     "op": "<=",
+     "value": 14.727749824523926
+    },
+    {
+     "feature": "5m ATR percent",
+     "op": ">",
+     "value": 0.07277101129293442
+    }
+   ],
+   "learn": {
+    "n": 149,
+    "win": 0.6644295454025269,
+    "avgR": 0.6610738039016724,
+    "years": [
+     [
+      44,
+      0.6136363744735718
+     ],
+     [
+      28,
+      0.6071428656578064
+     ],
+     [
+      27,
+      0.7037037014961243
+     ],
+     [
+      50,
+      0.7200000286102295
+     ]
+    ]
+   },
+   "hold": {
+    "n": 40,
+    "win": 0.6499999761581421,
+    "avgR": 0.625
+   },
+   "robust": {
+    "cappedN": 129,
+    "cappedWin": 0.6356589147286822,
+    "busiestShare": 0.04697986577181208,
+    "days": 73
+   }
+  },
+  {
+   "base": "T-k0",
+   "segment": "previous day in Asia",
+   "kind": "reversal",
+   "trigger": "the 5m event",
+   "exit": "stop past the sweep, target 1.5R",
+   "target": "R15",
+   "words": [
+    "the sweep's depth in 1H ATRs more than 1.11",
+    "previous week level distance behind more than 1.17",
+    "minutes from the window's start to the confirmation more than 35"
+   ],
+   "conds": [
+    {
+     "feature": "the sweep's depth in 1H ATRs",
+     "op": ">",
+     "value": 1.110737442970276
+    },
+    {
+     "feature": "previous week level distance behind",
+     "op": ">",
+     "value": 1.1666954278945925
+    },
+    {
+     "feature": "minutes from the window's start to the confirmation",
+     "op": ">",
+     "value": 35.0
+    }
+   ],
+   "learn": {
+    "n": 170,
+    "win": 0.6705882549285889,
+    "avgR": 0.6764705777168274,
+    "years": [
+     [
+      50,
+      0.7799999713897705
+     ],
+     [
+      35,
+      0.6571428775787354
+     ],
+     [
+      40,
+      0.625
+     ],
+     [
+      45,
+      0.6000000238418579
+     ]
+    ]
+   },
+   "hold": {
+    "n": 77,
+    "win": 0.649350643157959,
+    "avgR": 0.6233766078948975
+   },
+   "robust": {
+    "cappedN": 156,
+    "cappedWin": 0.6474358974358975,
+    "busiestShare": 0.03529411764705882,
+    "days": 107
+   }
+  },
+  {
+   "base": "T-k0",
+   "segment": "previous day in Asia",
+   "kind": "reversal",
+   "trigger": "the 5m event",
+   "exit": "stop past the sweep, target 1.5R",
+   "target": "R15",
+   "words": [
+    "the sweep's depth in 1H ATRs more than 1.11",
+    "minutes from the window's start to the confirmation more than 95",
+    "FVG 1H size behind more than 0.202"
+   ],
+   "conds": [
+    {
+     "feature": "the sweep's depth in 1H ATRs",
+     "op": ">",
+     "value": 1.110737442970276
+    },
+    {
+     "feature": "minutes from the window's start to the confirmation",
+     "op": ">",
+     "value": 95.0
+    },
+    {
+     "feature": "FVG 1H size behind",
+     "op": ">",
+     "value": 0.2016190439462662
+    }
+   ],
+   "learn": {
+    "n": 160,
+    "win": 0.6875,
+    "avgR": 0.71875,
+    "years": [
+     [
+      53,
+      0.7547169923782349
+     ],
+     [
+      23,
+      0.6086956262588501
+     ],
+     [
+      37,
+      0.7297297120094299
+     ],
+     [
+      47,
+      0.6170212626457214
+     ]
+    ]
+   },
+   "hold": {
+    "n": 59,
+    "win": 0.694915235042572,
+    "avgR": 0.7372881174087524
+   },
+   "robust": {
+    "cappedN": 146,
+    "cappedWin": 0.678082191780822,
+    "busiestShare": 0.0375,
+    "days": 106
+   }
+  },
+  {
+   "base": "T-k1",
+   "segment": "previous 4H in after London",
+   "kind": "reversal",
+   "trigger": "the 5m event",
+   "exit": "stop past the sweep, target 1.5R",
+   "target": "R15",
+   "words": [
+    "levels in the path before 1.5R more than 3",
+    "order block 4H distance ahead at most 6.23",
+    "15m EMA against the trade"
+   ],
+   "conds": [
+    {
+     "feature": "levels in the path before 1.5R",
+     "op": ">",
+     "value": 3.0
+    },
+    {
+     "feature": "order block 4H distance ahead",
+     "op": "<=",
+     "value": 6.228426742553711
+    },
+    {
+     "feature": "15m EMA",
+     "op": "==",
+     "value": -1.0
+    }
+   ],
+   "learn": {
+    "n": 124,
+    "win": 0.6048387289047241,
+    "avgR": 0.5120967626571655,
+    "years": [
+     [
+      30,
+      0.6000000238418579
+     ],
+     [
+      38,
+      0.6052631735801697
+     ],
+     [
+      18,
+      0.6111111044883728
+     ],
+     [
+      38,
+      0.6052631735801697
+     ]
+    ]
+   },
+   "hold": {
+    "n": 29,
+    "win": 0.6206896305084229,
+    "avgR": 0.5517241358757019
+   },
+   "robust": {
+    "cappedN": 123,
+    "cappedWin": 0.6016260162601627,
+    "busiestShare": 0.03225806451612903,
+    "days": 105
+   }
+  },
+  {
+   "base": "T-k1",
+   "segment": "previous 4H in after London",
+   "kind": "reversal",
+   "trigger": "the 5m event",
+   "exit": "stop past the sweep, target 1.5R",
+   "target": "R15",
+   "words": [
+    "minutes from the window's start to the confirmation more than 225",
+    "nearest level behind in R at most 0.344",
+    "previous 4H level distance ahead more than 0.559"
+   ],
+   "conds": [
+    {
+     "feature": "minutes from the window's start to the confirmation",
+     "op": ">",
+     "value": 225.0
+    },
+    {
+     "feature": "nearest level behind in R",
+     "op": "<=",
+     "value": 0.3436016380786896
+    },
+    {
+     "feature": "previous 4H level distance ahead",
+     "op": ">",
+     "value": 0.5593474328517914
+    }
+   ],
+   "learn": {
+    "n": 121,
+    "win": 0.6280992031097412,
+    "avgR": 0.5702479481697083,
+    "years": [
+     [
+      24,
+      0.625
+     ],
+     [
+      27,
+      0.7037037014961243
+     ],
+     [
+      45,
+      0.6000000238418579
+     ],
+     [
+      25,
+      0.6000000238418579
+     ]
+    ]
+   },
+   "hold": {
+    "n": 37,
+    "win": 0.6486486196517944,
+    "avgR": 0.6216216087341309
+   },
+   "robust": {
+    "cappedN": 121,
+    "cappedWin": 0.628099173553719,
+    "busiestShare": 0.024793388429752067,
+    "days": 101
+   }
+  },
+  {
+   "base": "T-k1",
+   "segment": "previous 4H in New York midday",
+   "kind": "reversal",
+   "trigger": "the 5m close back",
+   "exit": "stop past the sweep, target 1.5R",
+   "target": "R15",
+   "words": [
+    "position in today's range toward the trade at most 0.0268",
+    "sweep stop in ATRs at most 0.978",
+    "trendAgainst no"
+   ],
+   "conds": [
+    {
+     "feature": "position in today's range toward the trade",
+     "op": "<=",
+     "value": 0.026768624782562256
+    },
+    {
+     "feature": "sweep stop in ATRs",
+     "op": "<=",
+     "value": 0.9775264263153076
+    },
+    {
+     "feature": "second round: trendAgainst",
+     "op": "==",
+     "value": 0.0
+    }
+   ],
+   "learn": {
+    "n": 121,
+    "win": 0.64462810754776,
+    "avgR": 0.6115702390670776,
+    "years": [
+     [
+      17,
+      0.6470588445663452
+     ],
+     [
+      18,
+      0.6666666865348816
+     ],
+     [
+      42,
+      0.6428571343421936
+     ],
+     [
+      44,
+      0.6363636255264282
+     ]
+    ]
+   },
+   "hold": {
+    "n": 50,
+    "win": 0.6800000071525574,
+    "avgR": 0.699999988079071
+   },
+   "robust": {
+    "cappedN": 119,
+    "cappedWin": 0.6470588235294118,
+    "busiestShare": 0.03305785123966942,
+    "days": 99
+   }
+  },
+  {
+   "base": "T-k1",
+   "segment": "previous 4H in London",
+   "kind": "reversal",
+   "trigger": "the 1m close back",
+   "exit": "stop past the 1m extreme, target 1.5R",
+   "target": "R15",
+   "words": [
+    "15m RSI on the trade's side at most -14.3",
+    "S/R channel 15m distance ahead at most 1.71",
+    "order block 5m size behind at most 0.21"
+   ],
+   "conds": [
+    {
+     "feature": "15m RSI on the trade's side",
+     "op": "<=",
+     "value": -14.33214111328125
+    },
+    {
+     "feature": "S/R channel 15m distance ahead",
+     "op": "<=",
+     "value": 1.7121186256408691
+    },
+    {
+     "feature": "order block 5m size behind",
+     "op": "<=",
+     "value": 0.21047517061233514
+    }
+   ],
+   "learn": {
+    "n": 177,
+    "win": 0.6384180784225464,
+    "avgR": 0.596045196056366,
+    "years": [
+     [
+      28,
+      0.6428571343421936
+     ],
+     [
+      58,
+      0.6551724076271057
+     ],
+     [
+      49,
+      0.6122449040412903
+     ],
+     [
+      42,
+      0.6428571343421936
+     ]
+    ]
+   },
+   "hold": {
+    "n": 72,
+    "win": 0.6111111044883728,
+    "avgR": 0.5277777910232544
+   },
+   "robust": {
+    "cappedN": 173,
+    "cappedWin": 0.6473988439306358,
+    "busiestShare": 0.02824858757062147,
+    "days": 137
+   }
+  },
+  {
+   "base": "T-k1",
+   "segment": "previous 4H in London",
+   "kind": "reversal",
+   "trigger": "the 1m close back",
+   "exit": "stop past the 1m extreme, target 1.5R",
+   "target": "R15",
+   "words": [
+    "15m RSI on the trade's side at most -14.3",
+    "Liquidity Swings 15m distance ahead at most 2.56",
+    "5m relative volume more than 0.14"
+   ],
+   "conds": [
+    {
+     "feature": "15m RSI on the trade's side",
+     "op": "<=",
+     "value": -14.33214111328125
+    },
+    {
+     "feature": "Liquidity Swings 15m distance ahead",
+     "op": "<=",
+     "value": 2.555091977119446
+    },
+    {
+     "feature": "5m relative volume",
+     "op": ">",
+     "value": 0.14012938290834423
+    }
+   ],
+   "learn": {
+    "n": 126,
+    "win": 0.6269841194152832,
+    "avgR": 0.567460298538208,
+    "years": [
+     [
+      25,
+      0.6000000238418579
+     ],
+     [
+      51,
+      0.6274510025978088
+     ],
+     [
+      23,
+      0.6086956262588501
+     ],
+     [
+      27,
+      0.6666666865348816
+     ]
+    ]
+   },
+   "hold": {
+    "n": 36,
+    "win": 0.6111111044883728,
+    "avgR": 0.5277777910232544
+   },
+   "robust": {
+    "cappedN": 124,
+    "cappedWin": 0.6290322580645161,
+    "busiestShare": 0.03968253968253968,
+    "days": 109
+   }
+  },
+  {
+   "base": "T-k1",
+   "segment": "previous 4H in Asia",
+   "kind": "reversal",
+   "trigger": "the 5m event",
+   "exit": "stop past the sweep, target 2R",
+   "target": "R2",
+   "words": [
+    "firstHalf no",
+    "hour New York at most 21.2",
+    "previous week level distance behind more than 5.97",
+    "FVG 4H size ahead more than 0.275"
+   ],
+   "conds": [
+    {
+     "feature": "second round: firstHalf",
+     "op": "==",
+     "value": 0.0
+    },
+    {
+     "feature": "hour New York",
+     "op": "<=",
+     "value": 21.25
+    },
+    {
+     "feature": "previous week level distance behind",
+     "op": ">",
+     "value": 5.969624614715577
+    },
+    {
+     "feature": "FVG 4H size ahead",
+     "op": ">",
+     "value": 0.2748977839946747
+    }
+   ],
+   "learn": {
+    "n": 161,
+    "win": 0.6645962595939636,
+    "avgR": 0.9937888383865356,
+    "years": [
+     [
+      44,
+      0.6363636255264282
+     ],
+     [
+      28,
+      0.6071428656578064
+     ],
+     [
+      42,
+      0.6190476417541504
+     ],
+     [
+      47,
+      0.7659574747085571
+     ]
+    ]
+   },
+   "hold": {
+    "n": 37,
+    "win": 0.6216216087341309,
+    "avgR": 0.8648648858070374
+   },
+   "robust": {
+    "cappedN": 152,
+    "cappedWin": 0.6513157894736842,
+    "busiestShare": 0.037267080745341616,
+    "days": 108
+   }
+  },
+  {
+   "base": "T-k1",
+   "segment": "previous 4H in Asia",
+   "kind": "reversal",
+   "trigger": "the 5m event",
+   "exit": "stop past the sweep, target 1.5R",
+   "target": "R15",
+   "words": [
+    "minutes from the window's start to the confirmation more than 115",
+    "minutes from the window's start to the take at most 84"
+   ],
+   "conds": [
+    {
+     "feature": "minutes from the window's start to the confirmation",
+     "op": ">",
+     "value": 115.0
+    },
+    {
+     "feature": "minutes from the window's start to the take",
+     "op": "<=",
+     "value": 84.0
+    }
+   ],
+   "learn": {
+    "n": 399,
+    "win": 0.6365914940834045,
+    "avgR": 0.591478705406189,
+    "years": [
+     [
+      92,
+      0.6847826242446899
+     ],
+     [
+      94,
+      0.6170212626457214
+     ],
+     [
+      110,
+      0.6272727251052856
+     ],
+     [
+      103,
+      0.6213592290878296
+     ]
+    ]
+   },
+   "hold": {
+    "n": 112,
+    "win": 0.6428571343421936,
+    "avgR": 0.6071428656578064
+   },
+   "robust": {
+    "cappedN": 365,
+    "cappedWin": 0.6191780821917808,
+    "busiestShare": 0.020050125313283207,
+    "days": 230
+   }
+  },
+  {
+   "base": "T-k3",
+   "segment": "equal highs and lows 5m in New York midday",
+   "kind": "break",
+   "trigger": "the 1m close back",
+   "exit": "stop past the 1m extreme, target 1.5R",
+   "target": "R15",
+   "words": [
+    "FVG 5m distance ahead at most 0.344",
+    "S/R channel 1H distance behind at most 8.86",
+    "the window's open in yesterday's range at most 0.997"
+   ],
+   "conds": [
+    {
+     "feature": "FVG 5m distance ahead",
+     "op": "<=",
+     "value": 0.34447713792324064
+    },
+    {
+     "feature": "S/R channel 1H distance behind",
+     "op": "<=",
+     "value": 8.863242149353027
+    },
+    {
+     "feature": "the window's open in yesterday's range",
+     "op": "<=",
+     "value": 0.9968064188957215
+    }
+   ],
+   "learn": {
+    "n": 134,
+    "win": 0.6492537260055542,
+    "avgR": 0.6231343150138855,
+    "years": [
+     [
+      25,
+      0.7200000286102295
+     ],
+     [
+      37,
+      0.6216216087341309
+     ],
+     [
+      42,
+      0.6666666865348816
+     ],
+     [
+      30,
+      0.6000000238418579
+     ]
+    ]
+   },
+   "hold": {
+    "n": 27,
+    "win": 0.6296296119689941,
+    "avgR": 0.5740740895271301
+   },
+   "robust": {
+    "cappedN": 134,
+    "cappedWin": 0.6492537313432836,
+    "busiestShare": 0.014925373134328358,
+    "days": 122
+   }
+  },
+  {
+   "base": "T-k3",
+   "segment": "equal highs and lows 5m in New York midday",
+   "kind": "break",
+   "trigger": "the 1m close back",
+   "exit": "stop past the 1m extreme, target 1.5R",
+   "target": "R15",
+   "words": [
+    "FVG 5m distance ahead at most 0.344",
+    "FVG 4H distance ahead more than 4.2",
+    "order block 5m size ahead at most 0.524"
+   ],
+   "conds": [
+    {
+     "feature": "FVG 5m distance ahead",
+     "op": "<=",
+     "value": 0.34447713792324064
+    },
+    {
+     "feature": "FVG 4H distance ahead",
+     "op": ">",
+     "value": 4.2045453071594245
+    },
+    {
+     "feature": "order block 5m size ahead",
+     "op": "<=",
+     "value": 0.5235656380653384
+    }
+   ],
+   "learn": {
+    "n": 133,
+    "win": 0.6541353464126587,
+    "avgR": 0.6353383660316467,
+    "years": [
+     [
+      31,
+      0.6129032373428345
+     ],
+     [
+      37,
+      0.6756756901741028
+     ],
+     [
+      40,
+      0.699999988079071
+     ],
+     [
+      25,
+      0.6000000238418579
+     ]
+    ]
+   },
+   "hold": {
+    "n": 23,
+    "win": 0.6086956262588501,
+    "avgR": 0.52173912525177
+   },
+   "robust": {
+    "cappedN": 133,
+    "cappedWin": 0.6541353383458647,
+    "busiestShare": 0.015037593984962405,
+    "days": 122
+   }
+  },
+  {
+   "base": "T-k8",
+   "segment": "S/R channel 15m in Asia",
+   "kind": "reversal",
+   "trigger": "the 15m close back",
+   "exit": "stop past the sweep, target 1.5R",
+   "target": "R15",
+   "words": [
+    "Liquidity Swings 15m distance behind at most 0.326",
+    "candles since the 15m change of character more than 6",
+    "lateTake yes"
+   ],
+   "conds": [
+    {
+     "feature": "Liquidity Swings 15m distance behind",
+     "op": "<=",
+     "value": 0.32572686672210693
+    },
+    {
+     "feature": "candles since the 15m change of character",
+     "op": ">",
+     "value": 6.0
+    },
+    {
+     "feature": "second round: lateTake",
+     "op": "==",
+     "value": 1.0
+    }
+   ],
+   "learn": {
+    "n": 127,
+    "win": 0.6456692814826965,
+    "avgR": 0.6141732335090637,
+    "years": [
+     [
+      20,
+      0.699999988079071
+     ],
+     [
+      28,
+      0.6071428656578064
+     ],
+     [
+      23,
+      0.6086956262588501
+     ],
+     [
+      56,
+      0.6607142686843872
+     ]
+    ]
+   },
+   "hold": {
+    "n": 63,
+    "win": 0.6666666865348816,
+    "avgR": 0.6666666865348816
+   },
+   "robust": {
+    "cappedN": 127,
+    "cappedWin": 0.6456692913385826,
+    "busiestShare": 0.023622047244094488,
+    "days": 113
+   }
+  },
+  {
+   "base": "T-k8",
+   "segment": "S/R channel 15m in London",
+   "kind": "reversal",
+   "trigger": "the 1m close back",
+   "exit": "stop past the 1m extreme, target 1.5R",
+   "target": "R15",
+   "words": [
+    "Liquidity Swings 1H distance behind more than 10.3",
+    "1H relative volume more than 0.236",
+    "FVG 1H distance behind more than 1.59"
+   ],
+   "conds": [
+    {
+     "feature": "Liquidity Swings 1H distance behind",
+     "op": ">",
+     "value": 10.316512107849128
+    },
+    {
+     "feature": "1H relative volume",
+     "op": ">",
+     "value": 0.23565227091312407
+    },
+    {
+     "feature": "FVG 1H distance behind",
+     "op": ">",
+     "value": 1.5932156562805175
+    }
+   ],
+   "learn": {
+    "n": 146,
+    "win": 0.6232876777648926,
+    "avgR": 0.5582191944122314,
+    "years": [
+     [
+      39,
+      0.6410256624221802
+     ],
+     [
+      24,
+      0.625
+     ],
+     [
+      44,
+      0.6136363744735718
+     ],
+     [
+      39,
+      0.6153846383094788
+     ]
+    ]
+   },
+   "hold": {
+    "n": 53,
+    "win": 0.6037735939025879,
+    "avgR": 0.5094339847564697
+   },
+   "robust": {
+    "cappedN": 144,
+    "cappedWin": 0.625,
+    "busiestShare": 0.0273972602739726,
+    "days": 106
+   }
+  },
+  {
+   "base": "T-k9",
+   "segment": "S/R channel 1H in after London",
+   "kind": "break",
+   "trigger": "the 1m close back",
+   "exit": "stop past the 1m extreme, target 1.5R",
+   "target": "R15",
+   "words": [
+    "FVG 1H size behind more than 1.08",
+    "equal highs or lows 5m distance behind at most 7.01",
+    "no previous 4H level distance ahead",
+    "FVG 1H distance ahead more than 0.923"
+   ],
+   "conds": [
+    {
+     "feature": "FVG 1H size behind",
+     "op": ">",
+     "value": 1.07986421585083
+    },
+    {
+     "feature": "equal highs or lows 5m distance behind",
+     "op": "<=",
+     "value": 7.013710117340088
+    },
+    {
+     "feature": "previous 4H level distance ahead",
+     "op": "absent",
+     "value": 0.0
+    },
+    {
+     "feature": "FVG 1H distance ahead",
+     "op": ">",
+     "value": 0.9230639338493347
+    }
+   ],
+   "learn": {
+    "n": 123,
+    "win": 0.6585366129875183,
+    "avgR": 0.6463414430618286,
+    "years": [
+     [
+      33,
+      0.6060606241226196
+     ],
+     [
+      25,
+      0.6399999856948853
+     ],
+     [
+      45,
+      0.7333333492279053
+     ],
+     [
+      20,
+      0.6000000238418579
+     ]
+    ]
+   },
+   "hold": {
+    "n": 38,
+    "win": 0.6315789222717285,
+    "avgR": 0.5789473652839661
+   },
+   "robust": {
+    "cappedN": 123,
+    "cappedWin": 0.6585365853658537,
+    "busiestShare": 0.024390243902439025,
+    "days": 102
+   }
+  },
+  {
+   "base": "T-k9",
+   "segment": "S/R channel 1H in Asia",
+   "kind": "reversal",
+   "trigger": "the 5m event",
+   "exit": "stop past the sweep, target 1.5R",
+   "target": "R15",
+   "words": [
+    "risk percent with the sweep stop more than 0.892",
+    "firstHalf no"
+   ],
+   "conds": [
+    {
+     "feature": "risk percent with the sweep stop",
+     "op": ">",
+     "value": 0.8921982288360596
+    },
+    {
+     "feature": "second round: firstHalf",
+     "op": "==",
+     "value": 0.0
+    }
+   ],
+   "learn": {
+    "n": 145,
+    "win": 0.6137930750846863,
+    "avgR": 0.5344827771186829,
+    "years": [
+     [
+      50,
+      0.6200000047683716
+     ],
+     [
+      23,
+      0.6086956262588501
+     ],
+     [
+      36,
+      0.6111111044883728
+     ],
+     [
+      36,
+      0.6111111044883728
+     ]
+    ]
+   },
+   "hold": {
+    "n": 38,
+    "win": 0.6578947305679321,
+    "avgR": 0.6447368264198303
+   },
+   "robust": {
+    "cappedN": 144,
+    "cappedWin": 0.6180555555555556,
+    "busiestShare": 0.027586206896551724,
+    "days": 119
+   }
+  },
+  {
+   "base": "T-k11",
+   "segment": "FVG 5m in Asia",
+   "kind": "reversal",
+   "trigger": "the 5m event",
+   "exit": "stop past the sweep, target 2R",
+   "target": "R2",
+   "words": [
+    "minutes from the window's start to the confirmation more than 165",
+    "minutes into the window at most 60",
+    "previous day level distance behind at most 4.16",
+    "FVG 5m size ahead at most 0.524"
+   ],
+   "conds": [
+    {
+     "feature": "minutes from the window's start to the confirmation",
+     "op": ">",
+     "value": 165.0
+    },
+    {
+     "feature": "minutes into the window",
+     "op": "<=",
+     "value": 60.0
+    },
+    {
+     "feature": "previous day level distance behind",
+     "op": "<=",
+     "value": 4.161357879638672
+    },
+    {
+     "feature": "FVG 5m size ahead",
+     "op": "<=",
+     "value": 0.5242573022842407
+    }
+   ],
+   "learn": {
+    "n": 216,
+    "win": 0.6388888955116272,
+    "avgR": 0.9166666865348816,
+    "years": [
+     [
+      36,
+      0.6666666865348816
+     ],
+     [
+      48,
+      0.6458333134651184
+     ],
+     [
+      75,
+      0.6266666650772095
+     ],
+     [
+      57,
+      0.6315789222717285
+     ]
+    ]
+   },
+   "hold": {
+    "n": 84,
+    "win": 0.6190476417541504,
+    "avgR": 0.8571428656578064
+   },
+   "robust": {
+    "cappedN": 207,
+    "cappedWin": 0.6231884057971014,
+    "busiestShare": 0.037037037037037035,
+    "days": 166
+   }
+  },
+  {
+   "base": "T-k11",
+   "segment": "FVG 5m in Asia",
+   "kind": "reversal",
+   "trigger": "the 5m event",
+   "exit": "stop past the sweep, target 2R",
+   "target": "R2",
+   "words": [
+    "firstHalf no",
+    "minutes into the window at most 60",
+    "no equal highs or lows 1H distance behind"
+   ],
+   "conds": [
+    {
+     "feature": "second round: firstHalf",
+     "op": "==",
+     "value": 0.0
+    },
+    {
+     "feature": "minutes into the window",
+     "op": "<=",
+     "value": 60.0
+    },
+    {
+     "feature": "equal highs or lows 1H distance behind",
+     "op": "absent",
+     "value": 0.0
+    }
+   ],
+   "learn": {
+    "n": 140,
+    "win": 0.6571428775787354,
+    "avgR": 0.9714285731315613,
+    "years": [
+     [
+      34,
+      0.6470588445663452
+     ],
+     [
+      25,
+      0.6399999856948853
+     ],
+     [
+      31,
+      0.7419354915618896
+     ],
+     [
+      50,
+      0.6200000047683716
+     ]
+    ]
+   },
+   "hold": {
+    "n": 47,
+    "win": 0.6170212626457214,
+    "avgR": 0.8510638475418091
+   },
+   "robust": {
+    "cappedN": 137,
+    "cappedWin": 0.6496350364963503,
+    "busiestShare": 0.02857142857142857,
+    "days": 113
+   }
+  },
+  {
+   "base": "T-k11",
+   "segment": "FVG 5m in New York AM",
+   "kind": "reversal",
+   "trigger": "the 1m close back",
+   "exit": "stop past the 1m extreme, target 1.5R",
+   "target": "R15",
+   "words": [
+    "hour New York more than 10.6",
+    "candles since the 15m change of character more than 10",
+    "S/R channel 1H distance behind present",
+    "trendAgainst no"
+   ],
+   "conds": [
+    {
+     "feature": "hour New York",
+     "op": ">",
+     "value": 10.583333015441895
+    },
+    {
+     "feature": "candles since the 15m change of character",
+     "op": ">",
+     "value": 10.0
+    },
+    {
+     "feature": "S/R channel 1H distance behind",
+     "op": "present",
+     "value": 0.0
+    },
+    {
+     "feature": "second round: trendAgainst",
+     "op": "==",
+     "value": 0.0
+    }
+   ],
+   "learn": {
+    "n": 126,
+    "win": 0.658730149269104,
+    "avgR": 0.64682537317276,
+    "years": [
+     [
+      27,
+      0.6296296119689941
+     ],
+     [
+      25,
+      0.6800000071525574
+     ],
+     [
+      33,
+      0.7272727489471436
+     ],
+     [
+      41,
+      0.6097561120986938
+     ]
+    ]
+   },
+   "hold": {
+    "n": 29,
+    "win": 0.6206896305084229,
+    "avgR": 0.5517241358757019
+   },
+   "robust": {
+    "cappedN": 124,
+    "cappedWin": 0.6532258064516129,
+    "busiestShare": 0.031746031746031744,
+    "days": 107
+   }
+  },
+  {
+   "base": "T-k11",
+   "segment": "FVG 5m in New York PM",
+   "kind": "reversal",
+   "trigger": "the 5m event",
+   "exit": "stop past the sweep, target 1.5R",
+   "target": "R15",
+   "words": [
+    "minutes from the window's start to the confirmation more than 105",
+    "hour New York at most 14.4",
+    "the confirmation is a change of character: no"
+   ],
+   "conds": [
+    {
+     "feature": "minutes from the window's start to the confirmation",
+     "op": ">",
+     "value": 105.0
+    },
+    {
+     "feature": "hour New York",
+     "op": "<=",
+     "value": 14.416666984558105
+    },
+    {
+     "feature": "the confirmation is a change of character",
+     "op": "==",
+     "value": 0.0
+    }
+   ],
+   "learn": {
+    "n": 484,
+    "win": 0.6570248007774353,
+    "avgR": 0.6425619721412659,
+    "years": [
+     [
+      83,
+      0.6144578456878662
+     ],
+     [
+      91,
+      0.6703296899795532
+     ],
+     [
+      140,
+      0.6214285492897034
+     ],
+     [
+      170,
+      0.699999988079071
+     ]
+    ]
+   },
+   "hold": {
+    "n": 155,
+    "win": 0.6451612710952759,
+    "avgR": 0.6129032373428345
+   },
+   "robust": {
+    "cappedN": 454,
+    "cappedWin": 0.6453744493392071,
+    "busiestShare": 0.01652892561983471,
+    "days": 295
+   }
+  },
+  {
+   "base": "T-k12",
+   "segment": "FVG 1H in Asia",
+   "kind": "reversal",
+   "trigger": "the 1m close back",
+   "exit": "stop past the 1m extreme, target 1.5R",
+   "target": "R15",
+   "words": [
+    "previous 4H level distance ahead more than 2.94",
+    "Liquidity Swings 1H distance behind present",
+    "15m relative volume more than 0.3"
+   ],
+   "conds": [
+    {
+     "feature": "previous 4H level distance ahead",
+     "op": ">",
+     "value": 2.9429144144058226
+    },
+    {
+     "feature": "Liquidity Swings 1H distance behind",
+     "op": "present",
+     "value": 0.0
+    },
+    {
+     "feature": "15m relative volume",
+     "op": ">",
+     "value": 0.29967466592788705
+    }
+   ],
+   "learn": {
+    "n": 132,
+    "win": 0.6136363744735718,
+    "avgR": 0.5340909361839294,
+    "years": [
+     [
+      45,
+      0.6000000238418579
+     ],
+     [
+      15,
+      0.6000000238418579
+     ],
+     [
+      36,
+      0.6388888955116272
+     ],
+     [
+      36,
+      0.6111111044883728
+     ]
+    ]
+   },
+   "hold": {
+    "n": 43,
+    "win": 0.6511628031730652,
+    "avgR": 0.6279069781303406
+   },
+   "robust": {
+    "cappedN": 129,
+    "cappedWin": 0.6124031007751938,
+    "busiestShare": 0.03787878787878788,
+    "days": 98
+   }
+  },
+  {
+   "base": "T-k12",
+   "segment": "FVG 1H in Asia",
+   "kind": "reversal",
+   "trigger": "the 1m close back",
+   "exit": "stop past the 1m extreme, target 1.5R",
+   "target": "R15",
+   "words": [
+    "FVG 4H distance ahead more than 22.7",
+    "S/R channel 4H distance ahead more than 10.4",
+    "order block 1H size behind at most 1.24",
+    "5m RSI on the trade's side at most 5.53"
+   ],
+   "conds": [
+    {
+     "feature": "FVG 4H distance ahead",
+     "op": ">",
+     "value": 22.670488739013674
+    },
+    {
+     "feature": "S/R channel 4H distance ahead",
+     "op": ">",
+     "value": 10.382730484008789
+    },
+    {
+     "feature": "order block 1H size behind",
+     "op": "<=",
+     "value": 1.2419797420501708
+    },
+    {
+     "feature": "5m RSI on the trade's side",
+     "op": "<=",
+     "value": 5.5301231384277365
+    }
+   ],
+   "learn": {
+    "n": 120,
+    "win": 0.6666666865348816,
+    "avgR": 0.6666666865348816,
+    "years": [
+     [
+      37,
+      0.6486486196517944
+     ],
+     [
+      32,
+      0.625
+     ],
+     [
+      36,
+      0.75
+     ],
+     [
+      15,
+      0.6000000238418579
+     ]
+    ]
+   },
+   "hold": {
+    "n": 38,
+    "win": 0.6052631735801697,
+    "avgR": 0.5131579041481018
+   },
+   "robust": {
+    "cappedN": 119,
+    "cappedWin": 0.6638655462184874,
+    "busiestShare": 0.03333333333333333,
+    "days": 104
+   }
+  },
+  {
+   "base": "T-k12",
+   "segment": "FVG 1H in New York PM",
+   "kind": "reversal",
+   "trigger": "the 15m close back",
+   "exit": "stop past the sweep, target 1.5R",
+   "target": "R15",
+   "words": [
+    "candles since the Weekly change of character at most 2",
+    "firstHalf no",
+    "equal highs or lows 5m distance behind more than 7.69",
+    "candles since the 15m change of character at most 23"
+   ],
+   "conds": [
+    {
+     "feature": "candles since the Weekly change of character",
+     "op": "<=",
+     "value": 2.0
+    },
+    {
+     "feature": "second round: firstHalf",
+     "op": "==",
+     "value": 0.0
+    },
+    {
+     "feature": "equal highs or lows 5m distance behind",
+     "op": ">",
+     "value": 7.69334192276001
+    },
+    {
+     "feature": "candles since the 15m change of character",
+     "op": "<=",
+     "value": 23.0
+    }
+   ],
+   "learn": {
+    "n": 139,
+    "win": 0.6618704795837402,
+    "avgR": 0.6546762585639954,
+    "years": [
+     [
+      40,
+      0.6000000238418579
+     ],
+     [
+      25,
+      0.7599999904632568
+     ],
+     [
+      37,
+      0.6756756901741028
+     ],
+     [
+      37,
+      0.6486486196517944
+     ]
+    ]
+   },
+   "hold": {
+    "n": 49,
+    "win": 0.6122449040412903,
+    "avgR": 0.5306122303009033
+   },
+   "robust": {
+    "cappedN": 136,
+    "cappedWin": 0.6544117647058824,
+    "busiestShare": 0.03597122302158273,
+    "days": 109
+   }
+  },
+  {
+   "base": "T-k12",
+   "segment": "FVG 1H in London",
+   "kind": "reversal",
+   "trigger": "the 15m close back",
+   "exit": "stop past the sweep, target 1.5R",
+   "target": "R15",
+   "words": [
+    "candles since the 4H change of character at most 1",
+    "order block 1H distance ahead more than 10.5",
+    "candles since the 15m change of character at most 24"
+   ],
+   "conds": [
+    {
+     "feature": "candles since the 4H change of character",
+     "op": "<=",
+     "value": 1.0
+    },
+    {
+     "feature": "order block 1H distance ahead",
+     "op": ">",
+     "value": 10.469693183898926
+    },
+    {
+     "feature": "candles since the 15m change of character",
+     "op": "<=",
+     "value": 24.0
+    }
+   ],
+   "learn": {
+    "n": 124,
+    "win": 0.6451612710952759,
+    "avgR": 0.6129032373428345,
+    "years": [
+     [
+      29,
+      0.6551724076271057
+     ],
+     [
+      28,
+      0.6071428656578064
+     ],
+     [
+      26,
+      0.6538461446762085
+     ],
+     [
+      41,
+      0.6585366129875183
+     ]
+    ]
+   },
+   "hold": {
+    "n": 53,
+    "win": 0.6037735939025879,
+    "avgR": 0.5094339847564697
+   },
+   "robust": {
+    "cappedN": 123,
+    "cappedWin": 0.6422764227642277,
+    "busiestShare": 0.03225806451612903,
+    "days": 100
+   }
+  },
+  {
+   "base": "T-k12",
+   "segment": "FVG 1H in Asia",
+   "kind": "reversal",
+   "trigger": "the 5m event",
+   "exit": "stop past the sweep, target 1.5R",
+   "target": "R15",
+   "words": [
+    "the sweep's depth in 1H ATRs more than 0.729",
+    "4H RSI on the trade's side more than -3.78",
+    "5m RSI on the trade's side at most 6.24"
+   ],
+   "conds": [
+    {
+     "feature": "the sweep's depth in 1H ATRs",
+     "op": ">",
+     "value": 0.729057800769806
+    },
+    {
+     "feature": "4H RSI on the trade's side",
+     "op": ">",
+     "value": -3.780116271972657
+    },
+    {
+     "feature": "5m RSI on the trade's side",
+     "op": "<=",
+     "value": 6.239166259765633
+    }
+   ],
+   "learn": {
+    "n": 208,
+    "win": 0.6442307829856873,
+    "avgR": 0.6105769276618958,
+    "years": [
+     [
+      62,
+      0.6774193644523621
+     ],
+     [
+      44,
+      0.6590909361839294
+     ],
+     [
+      50,
+      0.6000000238418579
+     ],
+     [
+      52,
+      0.6346153616905212
+     ]
+    ]
+   },
+   "hold": {
+    "n": 75,
+    "win": 0.6266666650772095,
+    "avgR": 0.5666666626930237
+   },
+   "robust": {
+    "cappedN": 201,
+    "cappedWin": 0.6567164179104478,
+    "busiestShare": 0.02403846153846154,
+    "days": 159
+   }
+  },
+  {
+   "base": "T-k12",
+   "segment": "FVG 1H in after New York PM",
+   "kind": "reversal",
+   "trigger": "the 5m event",
+   "exit": "stop past the sweep, target 1.5R",
+   "target": "R15",
+   "words": [
+    "the sweep's depth in 1H ATRs more than 0.681",
+    "order block 4H distance behind more than 17.1",
+    "the window's open in yesterday's range at most 1.48",
+    "15m ATR percent more than 0.249"
+   ],
+   "conds": [
+    {
+     "feature": "the sweep's depth in 1H ATRs",
+     "op": ">",
+     "value": 0.6810370087623596
+    },
+    {
+     "feature": "order block 4H distance behind",
+     "op": ">",
+     "value": 17.073772430419922
+    },
+    {
+     "feature": "the window's open in yesterday's range",
+     "op": "<=",
+     "value": 1.4786139488220216
+    },
+    {
+     "feature": "15m ATR percent",
+     "op": ">",
+     "value": 0.24858932495117186
+    }
+   ],
+   "learn": {
+    "n": 123,
+    "win": 0.6504064798355103,
+    "avgR": 0.6260162591934204,
+    "years": [
+     [
+      43,
+      0.604651153087616
+     ],
+     [
+      15,
+      0.6000000238418579
+     ],
+     [
+      33,
+      0.6969696879386902
+     ],
+     [
+      32,
+      0.6875
+     ]
+    ]
+   },
+   "hold": {
+    "n": 37,
+    "win": 0.6216216087341309,
+    "avgR": 0.5540540814399719
+   },
+   "robust": {
+    "cappedN": 118,
+    "cappedWin": 0.635593220338983,
+    "busiestShare": 0.04878048780487805,
+    "days": 92
+   }
+  },
+  {
+   "base": "T-k12",
+   "segment": "FVG 1H in after New York PM",
+   "kind": "break",
+   "trigger": "the 1m close back",
+   "exit": "stop past the 1m extreme, target 2R",
+   "target": "R2",
+   "words": [
+    "1H relative volume at most 0.345",
+    "order block 5m distance behind more than 6.61",
+    "minutes into the window at most 195",
+    "1H RSI on the trade's side at most 5.85"
+   ],
+   "conds": [
+    {
+     "feature": "1H relative volume",
+     "op": "<=",
+     "value": 0.34517720937728885
+    },
+    {
+     "feature": "order block 5m distance behind",
+     "op": ">",
+     "value": 6.608102512359623
+    },
+    {
+     "feature": "minutes into the window",
+     "op": "<=",
+     "value": 195.0
+    },
+    {
+     "feature": "1H RSI on the trade's side",
+     "op": "<=",
+     "value": 5.85184478759766
+    }
+   ],
+   "learn": {
+    "n": 123,
+    "win": 0.6504064798355103,
+    "avgR": 0.9512194991111755,
+    "years": [
+     [
+      40,
+      0.6000000238418579
+     ],
+     [
+      23,
+      0.6521739363670349
+     ],
+     [
+      31,
+      0.6774193644523621
+     ],
+     [
+      29,
+      0.6896551847457886
+     ]
+    ]
+   },
+   "hold": {
+    "n": 43,
+    "win": 0.6744186282157898,
+    "avgR": 1.0232558250427246
+   },
+   "robust": {
+    "cappedN": 123,
+    "cappedWin": 0.6504065040650406,
+    "busiestShare": 0.024390243902439025,
+    "days": 114
+   }
+  },
+  {
+   "base": "T-k13",
+   "segment": "FVG 4H in after New York PM",
+   "kind": "reversal",
+   "trigger": "the 1m close back",
+   "exit": "stop past the 1m extreme, target 1.5R",
+   "target": "R15",
+   "words": [
+    "S/R channel 15m distance behind more than 2.94",
+    "FVG 1H distance ahead more than 7.27",
+    "order block 4H size behind more than 1.1"
+   ],
+   "conds": [
+    {
+     "feature": "S/R channel 15m distance behind",
+     "op": ">",
+     "value": 2.94457311630249
+    },
+    {
+     "feature": "FVG 1H distance ahead",
+     "op": ">",
+     "value": 7.265931606292725
+    },
+    {
+     "feature": "order block 4H size behind",
+     "op": ">",
+     "value": 1.100397801399231
+    }
+   ],
+   "learn": {
+    "n": 131,
+    "win": 0.6335877776145935,
+    "avgR": 0.5839694738388062,
+    "years": [
+     [
+      34,
+      0.6176470518112183
+     ],
+     [
+      24,
+      0.6666666865348816
+     ],
+     [
+      41,
+      0.6341463327407837
+     ],
+     [
+      32,
+      0.625
+     ]
+    ]
+   },
+   "hold": {
+    "n": 26,
+    "win": 0.692307710647583,
+    "avgR": 0.7307692170143127
+   },
+   "robust": {
+    "cappedN": 130,
+    "cappedWin": 0.6307692307692307,
+    "busiestShare": 0.030534351145038167,
+    "days": 105
+   }
+  },
+  {
+   "base": "T-k13",
+   "segment": "FVG 4H in after New York PM",
+   "kind": "reversal",
+   "trigger": "the 15m close back",
+   "exit": "stop past the sweep, target 1.5R",
+   "target": "R15",
+   "words": [
+    "previous 4H level distance ahead more than 3.35",
+    "S/R channel 4H distance behind more than 6.33",
+    "equal highs or lows 1H distance behind present"
+   ],
+   "conds": [
+    {
+     "feature": "previous 4H level distance ahead",
+     "op": ">",
+     "value": 3.3459513187408443
+    },
+    {
+     "feature": "S/R channel 4H distance behind",
+     "op": ">",
+     "value": 6.325658512115479
+    },
+    {
+     "feature": "equal highs or lows 1H distance behind",
+     "op": "present",
+     "value": 0.0
+    }
+   ],
+   "learn": {
+    "n": 151,
+    "win": 0.6225165724754333,
+    "avgR": 0.556291401386261,
+    "years": [
+     [
+      42,
+      0.6190476417541504
+     ],
+     [
+      15,
+      0.6000000238418579
+     ],
+     [
+      65,
+      0.6000000238418579
+     ],
+     [
+      29,
+      0.6896551847457886
+     ]
+    ]
+   },
+   "hold": {
+    "n": 29,
+    "win": 0.6206896305084229,
+    "avgR": 0.5517241358757019
+   },
+   "robust": {
+    "cappedN": 147,
+    "cappedWin": 0.6326530612244898,
+    "busiestShare": 0.033112582781456956,
+    "days": 115
+   }
+  },
+  {
+   "base": "T-k14",
+   "segment": "order block 5m in after New York PM",
+   "kind": "break",
+   "trigger": "the 1m close back",
+   "exit": "stop past the 1m extreme, target 1.5R",
+   "target": "R15",
+   "words": [
+    "Sunday",
+    "Asia session level distance behind at most 4.21",
+    "FVG 1H size ahead more than 0.854",
+    "FVG 1H size behind at most 1.51"
+   ],
+   "conds": [
+    {
+     "feature": "weekday",
+     "op": "==",
+     "value": 0.0
+    },
+    {
+     "feature": "Asia session level distance behind",
+     "op": "<=",
+     "value": 4.211584091186523
+    },
+    {
+     "feature": "FVG 1H size ahead",
+     "op": ">",
+     "value": 0.8536136746406555
+    },
+    {
+     "feature": "FVG 1H size behind",
+     "op": "<=",
+     "value": 1.514703392982483
+    }
+   ],
+   "learn": {
+    "n": 227,
+    "win": 0.6387665271759033,
+    "avgR": 0.5969163179397583,
+    "years": [
+     [
+      43,
+      0.6976743936538696
+     ],
+     [
+      51,
+      0.6274510025978088
+     ],
+     [
+      72,
+      0.625
+     ],
+     [
+      61,
+      0.6229507923126221
+     ]
+    ]
+   },
+   "hold": {
+    "n": 71,
+    "win": 0.6197183132171631,
+    "avgR": 0.5492957830429077
+   },
+   "robust": {
+    "cappedN": 205,
+    "cappedWin": 0.6341463414634146,
+    "busiestShare": 0.03524229074889868,
+    "days": 121
+   }
+  },
+  {
+   "base": "T-k14",
+   "segment": "order block 5m in Asia",
+   "kind": "break",
+   "trigger": "the 1m close back",
+   "exit": "stop past the 1m extreme, target 1.5R",
+   "target": "R15",
+   "words": [
+    "S/R channel 15m distance behind at most 0.781",
+    "4H relative volume more than 1.41",
+    "no previous week level distance behind",
+    "position in today's range toward the trade at most 0.825"
+   ],
+   "conds": [
+    {
+     "feature": "S/R channel 15m distance behind",
+     "op": "<=",
+     "value": 0.7814219832420349
+    },
+    {
+     "feature": "4H relative volume",
+     "op": ">",
+     "value": 1.4052488803863528
+    },
+    {
+     "feature": "previous week level distance behind",
+     "op": "absent",
+     "value": 0.0
+    },
+    {
+     "feature": "position in today's range toward the trade",
+     "op": "<=",
+     "value": 0.8246868133544922
+    }
+   ],
+   "learn": {
+    "n": 120,
+    "win": 0.6333333253860474,
+    "avgR": 0.5833333134651184,
+    "years": [
+     [
+      20,
+      0.6000000238418579
+     ],
+     [
+      39,
+      0.6410256624221802
+     ],
+     [
+      36,
+      0.6388888955116272
+     ],
+     [
+      25,
+      0.6399999856948853
+     ]
+    ]
+   },
+   "hold": {
+    "n": 24,
+    "win": 0.625,
+    "avgR": 0.5625
+   },
+   "robust": {
+    "cappedN": 119,
+    "cappedWin": 0.6302521008403361,
+    "busiestShare": 0.03333333333333333,
+    "days": 85
+   }
+  },
+  {
+   "base": "T-k14",
+   "segment": "order block 5m in New York midday",
+   "kind": "reversal",
+   "trigger": "the 5m event",
+   "exit": "stop past the sweep, target 1.5R",
+   "target": "R15",
+   "words": [
+    "minutes from the window's start to the confirmation more than 80",
+    "minutes from the window's start to the take at most 29",
+    "FVG 1H distance ahead at most 12.4"
+   ],
+   "conds": [
+    {
+     "feature": "minutes from the window's start to the confirmation",
+     "op": ">",
+     "value": 80.0
+    },
+    {
+     "feature": "minutes from the window's start to the take",
+     "op": "<=",
+     "value": 29.0
+    },
+    {
+     "feature": "FVG 1H distance ahead",
+     "op": "<=",
+     "value": 12.444029235839846
+    }
+   ],
+   "learn": {
+    "n": 209,
+    "win": 0.660287082195282,
+    "avgR": 0.6507176756858826,
+    "years": [
+     [
+      55,
+      0.6000000238418579
+     ],
+     [
+      51,
+      0.7450980544090271
+     ],
+     [
+      54,
+      0.6296296119689941
+     ],
+     [
+      49,
+      0.6734693646430969
+     ]
+    ]
+   },
+   "hold": {
+    "n": 77,
+    "win": 0.6233766078948975,
+    "avgR": 0.5584415793418884
+   },
+   "robust": {
+    "cappedN": 205,
+    "cappedWin": 0.6634146341463415,
+    "busiestShare": 0.023923444976076555,
+    "days": 164
+   }
+  },
+  {
+   "base": "T-k14",
+   "segment": "order block 5m in New York midday",
+   "kind": "reversal",
+   "trigger": "the 5m event",
+   "exit": "stop past the sweep, target 1.5R",
+   "target": "R15",
+   "words": [
+    "firstHalf no",
+    "minutes from the window's start to the take at most 29",
+    "FVG 5m size ahead at most 0.329"
+   ],
+   "conds": [
+    {
+     "feature": "second round: firstHalf",
+     "op": "==",
+     "value": 0.0
+    },
+    {
+     "feature": "minutes from the window's start to the take",
+     "op": "<=",
+     "value": 29.0
+    },
+    {
+     "feature": "FVG 5m size ahead",
+     "op": "<=",
+     "value": 0.329380178451538
+    }
+   ],
+   "learn": {
+    "n": 203,
+    "win": 0.6699507236480713,
+    "avgR": 0.674876868724823,
+    "years": [
+     [
+      50,
+      0.6000000238418579
+     ],
+     [
+      56,
+      0.7678571343421936
+     ],
+     [
+      44,
+      0.6363636255264282
+     ],
+     [
+      53,
+      0.6603773832321167
+     ]
+    ]
+   },
+   "hold": {
+    "n": 71,
+    "win": 0.7042253613471985,
+    "avgR": 0.7605633735656738
+   },
+   "robust": {
+    "cappedN": 202,
+    "cappedWin": 0.6732673267326733,
+    "busiestShare": 0.019704433497536946,
+    "days": 162
+   }
+  },
+  {
+   "base": "T-k14",
+   "segment": "order block 5m in New York midday",
+   "kind": "reversal",
+   "trigger": "the 5m event",
+   "exit": "stop past the sweep, target 1.5R",
+   "target": "R15",
+   "words": [
+    "firstHalf no",
+    "minutes from the window's start to the take at most 29",
+    "candles since the 4H change of character at most 11"
+   ],
+   "conds": [
+    {
+     "feature": "second round: firstHalf",
+     "op": "==",
+     "value": 0.0
+    },
+    {
+     "feature": "minutes from the window's start to the take",
+     "op": "<=",
+     "value": 29.0
+    },
+    {
+     "feature": "candles since the 4H change of character",
+     "op": "<=",
+     "value": 11.0
+    }
+   ],
+   "learn": {
+    "n": 199,
+    "win": 0.6482412219047546,
+    "avgR": 0.6206030249595642,
+    "years": [
+     [
+      49,
+      0.6122449040412903
+     ],
+     [
+      52,
+      0.6730769276618958
+     ],
+     [
+      45,
+      0.6666666865348816
+     ],
+     [
+      53,
+      0.6415094137191772
+     ]
+    ]
+   },
+   "hold": {
+    "n": 82,
+    "win": 0.6341463327407837,
+    "avgR": 0.5853658318519592
+   },
+   "robust": {
+    "cappedN": 196,
+    "cappedWin": 0.6530612244897959,
+    "busiestShare": 0.02512562814070352,
+    "days": 156
+   }
+  },
+  {
+   "base": "T-k14",
+   "segment": "order block 5m in New York midday",
+   "kind": "reversal",
+   "trigger": "the 5m event",
+   "exit": "stop past the sweep, target 1.5R",
+   "target": "R15",
+   "words": [
+    "firstHalf no",
+    "minutes into the window at most 15",
+    "candles since the 4H change of character at most 27"
+   ],
+   "conds": [
+    {
+     "feature": "second round: firstHalf",
+     "op": "==",
+     "value": 0.0
+    },
+    {
+     "feature": "minutes into the window",
+     "op": "<=",
+     "value": 15.0
+    },
+    {
+     "feature": "candles since the 4H change of character",
+     "op": "<=",
+     "value": 27.0
+    }
+   ],
+   "learn": {
+    "n": 198,
+    "win": 0.6212121248245239,
+    "avgR": 0.5530303120613098,
+    "years": [
+     [
+      40,
+      0.6000000238418579
+     ],
+     [
+      54,
+      0.6296296119689941
+     ],
+     [
+      55,
+      0.6000000238418579
+     ],
+     [
+      49,
+      0.6530612111091614
+     ]
+    ]
+   },
+   "hold": {
+    "n": 76,
+    "win": 0.6184210777282715,
+    "avgR": 0.5460526347160339
+   },
+   "robust": {
+    "cappedN": 195,
+    "cappedWin": 0.6205128205128205,
+    "busiestShare": 0.025252525252525252,
+    "days": 155
+   }
+  },
+  {
+   "base": "T-k14",
+   "segment": "order block 5m in after New York PM",
+   "kind": "break",
+   "trigger": "the 1m close back",
+   "exit": "stop past the 1m extreme, target 2R",
+   "target": "R2",
+   "words": [
+    "Sunday",
+    "Asia session level distance behind at most 4.21",
+    "FVG 1H size ahead more than 0.854",
+    "no previous day level distance ahead"
+   ],
+   "conds": [
+    {
+     "feature": "weekday",
+     "op": "==",
+     "value": 0.0
+    },
+    {
+     "feature": "Asia session level distance behind",
+     "op": "<=",
+     "value": 4.211584091186523
+    },
+    {
+     "feature": "FVG 1H size ahead",
+     "op": ">",
+     "value": 0.8536136746406555
+    },
+    {
+     "feature": "previous day level distance ahead",
+     "op": "absent",
+     "value": 0.0
+    }
+   ],
+   "learn": {
+    "n": 150,
+    "win": 0.6200000047683716,
+    "avgR": 0.8600000143051147,
+    "years": [
+     [
+      26,
+      0.6153846383094788
+     ],
+     [
+      25,
+      0.6399999856948853
+     ],
+     [
+      52,
+      0.6153846383094788
+     ],
+     [
+      47,
+      0.6170212626457214
+     ]
+    ]
+   },
+   "hold": {
+    "n": 52,
+    "win": 0.6538461446762085,
+    "avgR": 0.9615384340286255
+   },
+   "robust": {
+    "cappedN": 143,
+    "cappedWin": 0.6083916083916084,
+    "busiestShare": 0.04,
+    "days": 89
+   }
+  },
+  {
+   "base": "T-k14",
+   "segment": "order block 5m in London",
+   "kind": "reversal",
+   "trigger": "the 5m event",
+   "exit": "stop past the sweep, target 1.5R",
+   "target": "R15",
+   "words": [
+    "minutes from the window's start to the confirmation more than 130",
+    "minutes from the window's start to the take at most 76",
+    "equal highs or lows 1H distance behind more than 12.3"
+   ],
+   "conds": [
+    {
+     "feature": "minutes from the window's start to the confirmation",
+     "op": ">",
+     "value": 130.0
+    },
+    {
+     "feature": "minutes from the window's start to the take",
+     "op": "<=",
+     "value": 76.0
+    },
+    {
+     "feature": "equal highs or lows 1H distance behind",
+     "op": ">",
+     "value": 12.283445262908932
+    }
+   ],
+   "learn": {
+    "n": 243,
+    "win": 0.6131687164306641,
+    "avgR": 0.5329217910766602,
+    "years": [
+     [
+      63,
+      0.6349206566810608
+     ],
+     [
+      55,
+      0.6000000238418579
+     ],
+     [
+      55,
+      0.6181818246841431
+     ],
+     [
+      70,
+      0.6000000238418579
+     ]
+    ]
+   },
+   "hold": {
+    "n": 79,
+    "win": 0.6329113841056824,
+    "avgR": 0.5822784900665283
+   },
+   "robust": {
+    "cappedN": 239,
+    "cappedWin": 0.606694560669456,
+    "busiestShare": 0.0205761316872428,
+    "days": 189
+   }
+  },
+  {
+   "base": "T-k14",
+   "segment": "order block 5m in London",
+   "kind": "reversal",
+   "trigger": "the 5m event",
+   "exit": "stop past the sweep, target 1.5R",
+   "target": "R15",
+   "words": [
+    "minutes from the window's start to the confirmation more than 130",
+    "minutes from the window's start to the take at most 76",
+    "5m relative volume more than 0.25"
+   ],
+   "conds": [
+    {
+     "feature": "minutes from the window's start to the confirmation",
+     "op": ">",
+     "value": 130.0
+    },
+    {
+     "feature": "minutes from the window's start to the take",
+     "op": "<=",
+     "value": 76.0
+    },
+    {
+     "feature": "5m relative volume",
+     "op": ">",
+     "value": 0.2500006258487702
+    }
+   ],
+   "learn": {
+    "n": 230,
+    "win": 0.6086956262588501,
+    "avgR": 0.52173912525177,
+    "years": [
+     [
+      60,
+      0.6000000238418579
+     ],
+     [
+      48,
+      0.6041666865348816
+     ],
+     [
+      52,
+      0.6153846383094788
+     ],
+     [
+      70,
+      0.6142857074737549
+     ]
+    ]
+   },
+   "hold": {
+    "n": 69,
+    "win": 0.6231883764266968,
+    "avgR": 0.5579710006713867
+   },
+   "robust": {
+    "cappedN": 227,
+    "cappedWin": 0.6035242290748899,
+    "busiestShare": 0.017391304347826087,
+    "days": 185
+   }
+  },
+  {
+   "base": "T-k17",
+   "segment": "Asia session in London",
+   "kind": "reversal",
+   "trigger": "the 15m close back",
+   "exit": "stop past the sweep, target 1.5R",
+   "target": "R15",
+   "words": [
+    "S/R channel 15m distance ahead more than 3.65",
+    "order block 1H distance behind at most 10",
+    "FVG 5m size behind more than 0.154",
+    "order block 4H distance ahead present"
+   ],
+   "conds": [
+    {
+     "feature": "S/R channel 15m distance ahead",
+     "op": ">",
+     "value": 3.6542959690093997
+    },
+    {
+     "feature": "order block 1H distance behind",
+     "op": "<=",
+     "value": 10.01697826385498
+    },
+    {
+     "feature": "FVG 5m size behind",
+     "op": ">",
+     "value": 0.15401200950145721
+    },
+    {
+     "feature": "order block 4H distance ahead",
+     "op": "present",
+     "value": 0.0
+    }
+   ],
+   "learn": {
+    "n": 135,
+    "win": 0.6222222447395325,
+    "avgR": 0.5555555820465088,
+    "years": [
+     [
+      55,
+      0.6363636255264282
+     ],
+     [
+      27,
+      0.6296296119689941
+     ],
+     [
+      23,
+      0.6086956262588501
+     ],
+     [
+      30,
+      0.6000000238418579
+     ]
+    ]
+   },
+   "hold": {
+    "n": 32,
+    "win": 0.625,
+    "avgR": 0.5625
+   },
+   "robust": {
+    "cappedN": 135,
+    "cappedWin": 0.6222222222222222,
+    "busiestShare": 0.022222222222222223,
+    "days": 118
+   }
+  },
+  {
+   "base": "T-k17",
+   "segment": "Asia session in London",
+   "kind": "reversal",
+   "trigger": "the 15m close back",
+   "exit": "stop past the sweep, target 1.5R",
+   "target": "R15",
+   "words": [
+    "S/R channel 15m distance ahead more than 3.65",
+    "order block 1H distance behind at most 13.7",
+    "nearest level ahead in R more than 0.451",
+    "FVG 5m size behind more than 0.126"
+   ],
+   "conds": [
+    {
+     "feature": "S/R channel 15m distance ahead",
+     "op": ">",
+     "value": 3.6542959690093997
+    },
+    {
+     "feature": "order block 1H distance behind",
+     "op": "<=",
+     "value": 13.719608688354487
+    },
+    {
+     "feature": "nearest level ahead in R",
+     "op": ">",
+     "value": 0.45132115483283997
+    },
+    {
+     "feature": "FVG 5m size behind",
+     "op": ">",
+     "value": 0.12632249295711517
+    }
+   ],
+   "learn": {
+    "n": 126,
+    "win": 0.6349206566810608,
+    "avgR": 0.5873016119003296,
+    "years": [
+     [
+      43,
+      0.6744186282157898
+     ],
+     [
+      28,
+      0.6428571343421936
+     ],
+     [
+      25,
+      0.6000000238418579
+     ],
+     [
+      30,
+      0.6000000238418579
+     ]
+    ]
+   },
+   "hold": {
+    "n": 41,
+    "win": 0.6097561120986938,
+    "avgR": 0.5243902206420898
+   },
+   "robust": {
+    "cappedN": 126,
+    "cappedWin": 0.6349206349206349,
+    "busiestShare": 0.023809523809523808,
+    "days": 108
+   }
+  },
+  {
+   "base": "T-k18",
+   "segment": "London session in after London",
+   "kind": "reversal",
+   "trigger": "the 5m event",
+   "exit": "stop past the sweep, target 1.5R",
+   "target": "R15",
+   "words": [
+    "sweep stop in ATRs more than 3.9",
+    "candles since the 1H change of character at most 1",
+    "FVG 1H size ahead at most 2.07"
+   ],
+   "conds": [
+    {
+     "feature": "sweep stop in ATRs",
+     "op": ">",
+     "value": 3.8959880352020266
+    },
+    {
+     "feature": "candles since the 1H change of character",
+     "op": "<=",
+     "value": 1.0
+    },
+    {
+     "feature": "FVG 1H size ahead",
+     "op": "<=",
+     "value": 2.0656960010528564
+    }
+   ],
+   "learn": {
+    "n": 171,
+    "win": 0.6374269127845764,
+    "avgR": 0.5935672521591187,
+    "years": [
+     [
+      40,
+      0.6499999761581421
+     ],
+     [
+      40,
+      0.6000000238418579
+     ],
+     [
+      47,
+      0.6808510422706604
+     ],
+     [
+      44,
+      0.6136363744735718
+     ]
+    ]
+   },
+   "hold": {
+    "n": 46,
+    "win": 0.6304348111152649,
+    "avgR": 0.5760869383811951
+   },
+   "robust": {
+    "cappedN": 168,
+    "cappedWin": 0.6369047619047619,
+    "busiestShare": 0.023391812865497075,
+    "days": 138
+   }
+  },
+  {
+   "base": "T-k18",
+   "segment": "London session in after London",
+   "kind": "reversal",
+   "trigger": "the 5m event",
+   "exit": "stop past the sweep, target 1.5R",
+   "target": "R15",
+   "words": [
+    "the sweep's depth in 1H ATRs more than 0.805",
+    "candles since the 5m change of character more than 13"
+   ],
+   "conds": [
+    {
+     "feature": "the sweep's depth in 1H ATRs",
+     "op": ">",
+     "value": 0.8053033292293547
+    },
+    {
+     "feature": "candles since the 5m change of character",
+     "op": ">",
+     "value": 13.0
+    }
+   ],
+   "learn": {
+    "n": 167,
+    "win": 0.628742516040802,
+    "avgR": 0.5718562602996826,
+    "years": [
+     [
+      44,
+      0.6363636255264282
+     ],
+     [
+      34,
+      0.6176470518112183
+     ],
+     [
+      38,
+      0.6578947305679321
+     ],
+     [
+      51,
+      0.6078431606292725
+     ]
+    ]
+   },
+   "hold": {
+    "n": 57,
+    "win": 0.6491228342056274,
+    "avgR": 0.6228070259094238
+   },
+   "robust": {
+    "cappedN": 165,
+    "cappedWin": 0.6242424242424243,
+    "busiestShare": 0.023952095808383235,
+    "days": 135
+   }
+  },
+  {
+   "base": "T-k19",
+   "segment": "New York AM session in New York midday",
+   "kind": "reversal",
+   "trigger": "the 5m close back",
+   "exit": "stop past the sweep, target 1.5R",
+   "target": "R15",
+   "words": [
+    "Liquidity Swings 1H distance ahead at most 2.64",
+    "sweep stop in ATRs at most 1.01",
+    "order block 4H distance ahead at most 47.6",
+    "nearest level behind in R more than 0.99"
+   ],
+   "conds": [
+    {
+     "feature": "Liquidity Swings 1H distance ahead",
+     "op": "<=",
+     "value": 2.644458293914795
+    },
+    {
+     "feature": "sweep stop in ATRs",
+     "op": "<=",
+     "value": 1.0093773007392883
+    },
+    {
+     "feature": "order block 4H distance ahead",
+     "op": "<=",
+     "value": 47.58652877807617
+    },
+    {
+     "feature": "nearest level behind in R",
+     "op": ">",
+     "value": 0.9896594882011414
+    }
+   ],
+   "learn": {
+    "n": 122,
+    "win": 0.6229507923126221,
+    "avgR": 0.5573770403862,
+    "years": [
+     [
+      25,
+      0.6000000238418579
+     ],
+     [
+      45,
+      0.6000000238418579
+     ],
+     [
+      20,
+      0.6499999761581421
+     ],
+     [
+      32,
+      0.65625
+     ]
+    ]
+   },
+   "hold": {
+    "n": 49,
+    "win": 0.6530612111091614,
+    "avgR": 0.6326530575752258
+   },
+   "robust": {
+    "cappedN": 122,
+    "cappedWin": 0.6229508196721312,
+    "busiestShare": 0.02459016393442623,
+    "days": 106
+   }
+  },
+  {
+   "base": "T-k19",
+   "segment": "New York AM session in New York midday",
+   "kind": "reversal",
+   "trigger": "the 5m event",
+   "exit": "stop past the sweep, target 1.5R",
+   "target": "R15",
+   "words": [
+    "firstHalf no",
+    "minutes from the window's start to the take at most 20",
+    "equal highs or lows 1H distance ahead at most 40.3"
+   ],
+   "conds": [
+    {
+     "feature": "second round: firstHalf",
+     "op": "==",
+     "value": 0.0
+    },
+    {
+     "feature": "minutes from the window's start to the take",
+     "op": "<=",
+     "value": 20.0
+    },
+    {
+     "feature": "equal highs or lows 1H distance ahead",
+     "op": "<=",
+     "value": 40.28678894042969
+    }
+   ],
+   "learn": {
+    "n": 148,
+    "win": 0.6486486196517944,
+    "avgR": 0.6216216087341309,
+    "years": [
+     [
+      20,
+      0.6000000238418579
+     ],
+     [
+      44,
+      0.6363636255264282
+     ],
+     [
+      40,
+      0.699999988079071
+     ],
+     [
+      44,
+      0.6363636255264282
+     ]
+    ]
+   },
+   "hold": {
+    "n": 72,
+    "win": 0.6388888955116272,
+    "avgR": 0.5972222089767456
+   },
+   "robust": {
+    "cappedN": 141,
+    "cappedWin": 0.6382978723404256,
+    "busiestShare": 0.033783783783783786,
+    "days": 102
+   }
+  }
+ ]
+}

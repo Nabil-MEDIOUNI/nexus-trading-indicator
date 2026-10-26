@@ -1,0 +1,1624 @@
+{
+ "written": "2026-10-25T20:55:12",
+ "trades": 7144,
+ "learning": 5246,
+ "holdoutTrades": 1898,
+ "before": {
+  "n": 4496,
+  "win": 0.580293595790863,
+  "avgR": 0.4507339857651246,
+  "years": [
+   [
+    991,
+    0.5812310576438904
+   ],
+   [
+    1114,
+    0.5852782726287842
+   ],
+   [
+    1078,
+    0.5881261825561523
+   ],
+   [
+    1313,
+    0.5689260959625244
+   ]
+  ],
+  "accounts": {
+   "passed": 62,
+   "failed": 1,
+   "trades": 1383,
+   "won": 812,
+   "byYear": {
+    "2022": {
+     "passed": 10,
+     "failed": 0
+    },
+    "2023": {
+     "passed": 15,
+     "failed": 0
+    },
+    "2024": {
+     "passed": 16,
+     "failed": 1
+    },
+    "2025": {
+     "passed": 15,
+     "failed": 0
+    },
+    "2026": {
+     "passed": 6,
+     "failed": 0
+    }
+   }
+  }
+ },
+ "beforeShuffled": {
+  "n": 709,
+  "win": 0.5669957399368286,
+  "avgR": 0.41748942172073344,
+  "years": [
+   [
+    132,
+    0.560606062412262
+   ],
+   [
+    171,
+    0.4912280738353729
+   ],
+   [
+    183,
+    0.5792349576950073
+   ],
+   [
+    223,
+    0.6188340783119202
+   ]
+  ],
+  "accounts": {
+   "passed": 6,
+   "failed": 0,
+   "trades": 111,
+   "won": 71,
+   "byYear": {
+    "2022": {
+     "passed": 1,
+     "failed": 0
+    },
+    "2023": {
+     "passed": 1,
+     "failed": 0
+    },
+    "2024": {
+     "passed": 1,
+     "failed": 0
+    },
+    "2025": {
+     "passed": 2,
+     "failed": 0
+    },
+    "2026": {
+     "passed": 1,
+     "failed": 0
+    }
+   }
+  }
+ },
+ "results": [
+  {
+   "change": "1",
+   "words": "Trade only when the 4H EMA is between its lines",
+   "value": "one form",
+   "n": 1334,
+   "win": 0.6191903948783875,
+   "avgR": 0.547976011994003,
+   "years": [
+    [
+     286,
+     0.6153846383094788
+    ],
+    [
+     327,
+     0.6116207838058472
+    ],
+    [
+     330,
+     0.6242424249649048
+    ],
+    [
+     391,
+     0.6240409016609192
+    ]
+   ],
+   "lift": 0.038896799087524414,
+   "shuffledLift": 0.019960761070251465,
+   "keepShare": 0.29670818505338076,
+   "accounts": {
+    "passed": 32,
+    "failed": 1,
+    "trades": 687,
+    "won": 406,
+    "byYear": {
+     "2022": {
+      "passed": 6,
+      "failed": 1
+     },
+     "2023": {
+      "passed": 7,
+      "failed": 0
+     },
+     "2024": {
+      "passed": 7,
+      "failed": 0
+     },
+     "2025": {
+      "passed": 9,
+      "failed": 0
+     },
+     "2026": {
+      "passed": 3,
+      "failed": 0
+     }
+    }
+   },
+   "passesPerYear": 10.666666666666666,
+   "failsPerYear": 0.3333333333333333,
+   "passLift": -10.0,
+   "shuffledPassLift": -0.3333333333333333,
+   "holds": false,
+   "how": null
+  },
+  {
+   "change": "2",
+   "words": "No entry when the turn closed within a few minutes of the take",
+   "value": "within 15 minutes",
+   "n": 4112,
+   "win": 0.5768482685089111,
+   "avgR": 0.44212062256809337,
+   "years": [
+    [
+     889,
+     0.5849269032478333
+    ],
+    [
+     1027,
+     0.5910418629646301
+    ],
+    [
+     990,
+     0.5707070827484131
+    ],
+    [
+     1206,
+     0.5638474225997925
+    ]
+   ],
+   "lift": -0.0034453272819519043,
+   "shuffledLift": 0.010848581790924072,
+   "keepShare": 0.9145907473309609,
+   "accounts": {
+    "passed": 56,
+    "failed": 1,
+    "trades": 1298,
+    "won": 750,
+    "byYear": {
+     "2022": {
+      "passed": 10,
+      "failed": 0
+     },
+     "2023": {
+      "passed": 15,
+      "failed": 0
+     },
+     "2024": {
+      "passed": 12,
+      "failed": 1
+     },
+     "2025": {
+      "passed": 13,
+      "failed": 0
+     },
+     "2026": {
+      "passed": 6,
+      "failed": 0
+     }
+    }
+   },
+   "passesPerYear": 18.666666666666668,
+   "failsPerYear": 0.3333333333333333,
+   "passLift": -2.0,
+   "shuffledPassLift": -1.0,
+   "holds": false,
+   "how": null
+  },
+  {
+   "change": "2",
+   "words": "No entry when the turn closed within a few minutes of the take",
+   "value": "within 30 minutes",
+   "n": 3557,
+   "win": 0.5822322368621826,
+   "avgR": 0.45558054540342985,
+   "years": [
+    [
+     779,
+     0.5917843580245972
+    ],
+    [
+     868,
+     0.5864055156707764
+    ],
+    [
+     865,
+     0.5907514691352844
+    ],
+    [
+     1045,
+     0.5645933151245117
+    ]
+   ],
+   "lift": 0.00193864107131958,
+   "shuffledLift": 0.02701425552368164,
+   "keepShare": 0.7911476868327402,
+   "accounts": {
+    "passed": 53,
+    "failed": 1,
+    "trades": 1222,
+    "won": 711,
+    "byYear": {
+     "2022": {
+      "passed": 9,
+      "failed": 0
+     },
+     "2023": {
+      "passed": 13,
+      "failed": 0
+     },
+     "2024": {
+      "passed": 12,
+      "failed": 0
+     },
+     "2025": {
+      "passed": 14,
+      "failed": 1
+     },
+     "2026": {
+      "passed": 5,
+      "failed": 0
+     }
+    }
+   },
+   "passesPerYear": 17.666666666666668,
+   "failsPerYear": 0.3333333333333333,
+   "passLift": -3.0,
+   "shuffledPassLift": -1.3333333333333333,
+   "holds": false,
+   "how": null
+  },
+  {
+   "change": "2",
+   "words": "No entry when the turn closed within a few minutes of the take",
+   "value": "within 45 minutes",
+   "n": 2876,
+   "win": 0.5844923257827759,
+   "avgR": 0.461230876216968,
+   "years": [
+    [
+     620,
+     0.5854838490486145
+    ],
+    [
+     710,
+     0.591549277305603
+    ],
+    [
+     722,
+     0.6011080145835876
+    ],
+    [
+     824,
+     0.5631067752838135
+    ]
+   ],
+   "lift": 0.004198729991912842,
+   "shuffledLift": 0.03383588790893555,
+   "keepShare": 0.6396797153024911,
+   "accounts": {
+    "passed": 48,
+    "failed": 4,
+    "trades": 1094,
+    "won": 628,
+    "byYear": {
+     "2022": {
+      "passed": 7,
+      "failed": 1
+     },
+     "2023": {
+      "passed": 12,
+      "failed": 0
+     },
+     "2024": {
+      "passed": 11,
+      "failed": 1
+     },
+     "2025": {
+      "passed": 13,
+      "failed": 2
+     },
+     "2026": {
+      "passed": 5,
+      "failed": 0
+     }
+    }
+   },
+   "passesPerYear": 16.0,
+   "failsPerYear": 1.3333333333333333,
+   "passLift": -4.666666666666667,
+   "shuffledPassLift": -0.6666666666666666,
+   "holds": false,
+   "how": null
+  },
+  {
+   "change": "3",
+   "words": "No entry when the take candle itself closed straight back inside the level",
+   "value": "one form",
+   "n": 2960,
+   "win": 0.5847973227500916,
+   "avgR": 0.46199324324324326,
+   "years": [
+    [
+     628,
+     0.587579607963562
+    ],
+    [
+     732,
+     0.5901639461517334
+    ],
+    [
+     732,
+     0.5901639461517334
+    ],
+    [
+     868,
+     0.5737327337265015
+    ]
+   ],
+   "lift": 0.004503726959228516,
+   "shuffledLift": 0.002174198627471924,
+   "keepShare": 0.6583629893238434,
+   "accounts": {
+    "passed": 49,
+    "failed": 2,
+    "trades": 1133,
+    "won": 656,
+    "byYear": {
+     "2022": {
+      "passed": 8,
+      "failed": 1
+     },
+     "2023": {
+      "passed": 14,
+      "failed": 0
+     },
+     "2024": {
+      "passed": 11,
+      "failed": 1
+     },
+     "2025": {
+      "passed": 11,
+      "failed": 0
+     },
+     "2026": {
+      "passed": 5,
+      "failed": 0
+     }
+    }
+   },
+   "passesPerYear": 16.333333333333332,
+   "failsPerYear": 0.6666666666666666,
+   "passLift": -4.333333333333333,
+   "shuffledPassLift": 0.0,
+   "holds": false,
+   "how": null
+  },
+  {
+   "change": "4",
+   "words": "Trade only when the 4H moves",
+   "value": "4H ATR at least 1.4 percent",
+   "n": 3538,
+   "win": 0.5791407823562622,
+   "avgR": 0.4478518937252685,
+   "years": [
+    [
+     833,
+     0.5846338272094727
+    ],
+    [
+     692,
+     0.5708092451095581
+    ],
+    [
+     919,
+     0.5963003039360046
+    ],
+    [
+     1094,
+     0.5658135414123535
+    ]
+   ],
+   "lift": -0.00115281343460083,
+   "shuffledLift": -0.004394114017486572,
+   "keepShare": 0.7869217081850534,
+   "accounts": {
+    "passed": 59,
+    "failed": 5,
+    "trades": 1268,
+    "won": 741,
+    "byYear": {
+     "2022": {
+      "passed": 10,
+      "failed": 1
+     },
+     "2023": {
+      "passed": 12,
+      "failed": 0
+     },
+     "2024": {
+      "passed": 16,
+      "failed": 3
+     },
+     "2025": {
+      "passed": 15,
+      "failed": 1
+     },
+     "2026": {
+      "passed": 6,
+      "failed": 0
+     }
+    }
+   },
+   "passesPerYear": 19.666666666666668,
+   "failsPerYear": 1.6666666666666667,
+   "passLift": -1.0,
+   "shuffledPassLift": -0.6666666666666666,
+   "holds": false,
+   "how": null
+  },
+  {
+   "change": "4",
+   "words": "Trade only when the 4H moves",
+   "value": "4H ATR at least 1.8 percent",
+   "n": 2618,
+   "win": 0.5775400996208191,
+   "avgR": 0.44385026737967914,
+   "years": [
+    [
+     656,
+     0.5807926654815674
+    ],
+    [
+     446,
+     0.5560538172721863
+    ],
+    [
+     695,
+     0.6057553887367249
+    ],
+    [
+     821,
+     0.5627284049987793
+    ]
+   ],
+   "lift": -0.0027534961700439453,
+   "shuffledLift": 0.003269016742706299,
+   "keepShare": 0.5822953736654805,
+   "accounts": {
+    "passed": 50,
+    "failed": 2,
+    "trades": 1079,
+    "won": 634,
+    "byYear": {
+     "2022": {
+      "passed": 10,
+      "failed": 0
+     },
+     "2023": {
+      "passed": 9,
+      "failed": 0
+     },
+     "2024": {
+      "passed": 11,
+      "failed": 1
+     },
+     "2025": {
+      "passed": 16,
+      "failed": 1
+     },
+     "2026": {
+      "passed": 4,
+      "failed": 0
+     }
+    }
+   },
+   "passesPerYear": 16.666666666666668,
+   "failsPerYear": 0.6666666666666666,
+   "passLift": -4.0,
+   "shuffledPassLift": -0.6666666666666666,
+   "holds": false,
+   "how": null
+  },
+  {
+   "change": "4",
+   "words": "Trade only when the 4H moves",
+   "value": "4H ATR at least 2.45 percent",
+   "n": 1334,
+   "win": 0.5937031507492065,
+   "avgR": 0.48425787106446777,
+   "years": [
+    [
+     362,
+     0.5552486181259155
+    ],
+    [
+     212,
+     0.5613207817077637
+    ],
+    [
+     386,
+     0.6476684212684631
+    ],
+    [
+     374,
+     0.5935828685760498
+    ]
+   ],
+   "lift": 0.013409554958343506,
+   "shuffledLift": 0.02472025156021118,
+   "keepShare": 0.29670818505338076,
+   "accounts": {
+    "passed": 34,
+    "failed": 1,
+    "trades": 728,
+    "won": 430,
+    "byYear": {
+     "2022": {
+      "passed": 6,
+      "failed": 1
+     },
+     "2023": {
+      "passed": 3,
+      "failed": 0
+     },
+     "2024": {
+      "passed": 9,
+      "failed": 0
+     },
+     "2025": {
+      "passed": 13,
+      "failed": 0
+     },
+     "2026": {
+      "passed": 3,
+      "failed": 0
+     }
+    }
+   },
+   "passesPerYear": 11.333333333333334,
+   "failsPerYear": 0.3333333333333333,
+   "passLift": -9.333333333333334,
+   "shuffledPassLift": -1.3333333333333333,
+   "holds": false,
+   "how": null
+  },
+  {
+   "change": "5",
+   "words": "Room ahead, no 4H FVG near in the trade's direction",
+   "value": "no 4H FVG within 3.6 percent",
+   "n": 3494,
+   "win": 0.5898683667182922,
+   "avgR": 0.4746708643388666,
+   "years": [
+    [
+     797,
+     0.5897114276885986
+    ],
+    [
+     855,
+     0.5964912176132202
+    ],
+    [
+     859,
+     0.5995343327522278
+    ],
+    [
+     983,
+     0.5757883787155151
+    ]
+   ],
+   "lift": 0.0095747709274292,
+   "shuffledLift": 0.006315648555755615,
+   "keepShare": 0.777135231316726,
+   "accounts": {
+    "passed": 58,
+    "failed": 1,
+    "trades": 1247,
+    "won": 743,
+    "byYear": {
+     "2022": {
+      "passed": 9,
+      "failed": 0
+     },
+     "2023": {
+      "passed": 14,
+      "failed": 0
+     },
+     "2024": {
+      "passed": 14,
+      "failed": 0
+     },
+     "2025": {
+      "passed": 15,
+      "failed": 1
+     },
+     "2026": {
+      "passed": 6,
+      "failed": 0
+     }
+    }
+   },
+   "passesPerYear": 19.333333333333332,
+   "failsPerYear": 0.3333333333333333,
+   "passLift": -1.3333333333333333,
+   "shuffledPassLift": -0.3333333333333333,
+   "holds": false,
+   "how": null
+  },
+  {
+   "change": "5",
+   "words": "Room ahead, no 4H FVG near in the trade's direction",
+   "value": "no 4H FVG within 8.8 percent",
+   "n": 2459,
+   "win": 0.5990239977836609,
+   "avgR": 0.4975599837332249,
+   "years": [
+    [
+     561,
+     0.6185383200645447
+    ],
+    [
+     603,
+     0.6036484241485596
+    ],
+    [
+     620,
+     0.5935483574867249
+    ],
+    [
+     675,
+     0.5837036967277527
+    ]
+   ],
+   "lift": 0.01873040199279785,
+   "shuffledLift": 0.012685537338256836,
+   "keepShare": 0.5469306049822064,
+   "accounts": {
+    "passed": 49,
+    "failed": 0,
+    "trades": 1093,
+    "won": 645,
+    "byYear": {
+     "2022": {
+      "passed": 8,
+      "failed": 0
+     },
+     "2023": {
+      "passed": 13,
+      "failed": 0
+     },
+     "2024": {
+      "passed": 10,
+      "failed": 0
+     },
+     "2025": {
+      "passed": 14,
+      "failed": 0
+     },
+     "2026": {
+      "passed": 4,
+      "failed": 0
+     }
+    }
+   },
+   "passesPerYear": 16.333333333333332,
+   "failsPerYear": 0.0,
+   "passLift": -4.333333333333333,
+   "shuffledPassLift": -0.6666666666666666,
+   "holds": false,
+   "how": null
+  },
+  {
+   "change": "5",
+   "words": "Room ahead, no 4H FVG near in the trade's direction",
+   "value": "no 4H FVG within 18.7 percent",
+   "n": 1417,
+   "win": 0.6062102913856506,
+   "avgR": 0.5155257586450247,
+   "years": [
+    [
+     318,
+     0.6163522005081177
+    ],
+    [
+     309,
+     0.6213592290878296
+    ],
+    [
+     341,
+     0.5923753380775452
+    ],
+    [
+     449,
+     0.5991091132164001
+    ]
+   ],
+   "lift": 0.025916695594787598,
+   "shuffledLift": 0.0070302486419677734,
+   "keepShare": 0.3151690391459075,
+   "accounts": {
+    "passed": 35,
+    "failed": 2,
+    "trades": 796,
+    "won": 461,
+    "byYear": {
+     "2022": {
+      "passed": 5,
+      "failed": 0
+     },
+     "2023": {
+      "passed": 9,
+      "failed": 1
+     },
+     "2024": {
+      "passed": 7,
+      "failed": 1
+     },
+     "2025": {
+      "passed": 10,
+      "failed": 0
+     },
+     "2026": {
+      "passed": 4,
+      "failed": 0
+     }
+    }
+   },
+   "passesPerYear": 11.666666666666666,
+   "failsPerYear": 0.6666666666666666,
+   "passLift": -9.0,
+   "shuffledPassLift": -1.3333333333333333,
+   "holds": false,
+   "how": null
+  },
+  {
+   "change": "6",
+   "words": "The sweep took equal highs or lows",
+   "value": "one form",
+   "n": 523,
+   "win": 0.5927342176437378,
+   "avgR": 0.4818355640535373,
+   "years": [
+    [
+     105,
+     0.6190476417541504
+    ],
+    [
+     126,
+     0.5873016119003296
+    ],
+    [
+     141,
+     0.609929084777832
+    ],
+    [
+     151,
+     0.5629138946533203
+    ]
+   ],
+   "lift": 0.012440621852874756,
+   "shuffledLift": 0.03938722610473633,
+   "keepShare": 0.1163256227758007,
+   "accounts": {
+    "passed": 19,
+    "failed": 0,
+    "trades": 405,
+    "won": 243,
+    "byYear": {
+     "2022": {
+      "passed": 3,
+      "failed": 0
+     },
+     "2023": {
+      "passed": 4,
+      "failed": 0
+     },
+     "2024": {
+      "passed": 5,
+      "failed": 0
+     },
+     "2025": {
+      "passed": 5,
+      "failed": 0
+     },
+     "2026": {
+      "passed": 2,
+      "failed": 0
+     }
+    }
+   },
+   "passesPerYear": 6.333333333333333,
+   "failsPerYear": 0.0,
+   "passLift": -14.333333333333334,
+   "shuffledPassLift": -1.3333333333333333,
+   "holds": false,
+   "how": null
+  },
+  {
+   "change": "7",
+   "words": "A fresh 1H turn",
+   "value": "the 1H changed character within 1 candles",
+   "n": 1021,
+   "win": 0.5837414264678955,
+   "avgR": 0.4593535749265426,
+   "years": [
+    [
+     237,
+     0.5822784900665283
+    ],
+    [
+     259,
+     0.6023166179656982
+    ],
+    [
+     238,
+     0.5840336084365845
+    ],
+    [
+     287,
+     0.5679442286491394
+    ]
+   ],
+   "lift": 0.0034478306770324707,
+   "shuffledLift": -0.011051654815673828,
+   "keepShare": 0.22709074733096085,
+   "accounts": {
+    "passed": 27,
+    "failed": 0,
+    "trades": 634,
+    "won": 365,
+    "byYear": {
+     "2022": {
+      "passed": 5,
+      "failed": 0
+     },
+     "2023": {
+      "passed": 4,
+      "failed": 0
+     },
+     "2024": {
+      "passed": 6,
+      "failed": 0
+     },
+     "2025": {
+      "passed": 8,
+      "failed": 0
+     },
+     "2026": {
+      "passed": 4,
+      "failed": 0
+     }
+    }
+   },
+   "passesPerYear": 9.0,
+   "failsPerYear": 0.0,
+   "passLift": -11.666666666666666,
+   "shuffledPassLift": -1.3333333333333333,
+   "holds": false,
+   "how": null
+  },
+  {
+   "change": "7",
+   "words": "A fresh 1H turn",
+   "value": "the 1H changed character within 6 candles",
+   "n": 2220,
+   "win": 0.588738739490509,
+   "avgR": 0.47184684684684686,
+   "years": [
+    [
+     512,
+     0.578125
+    ],
+    [
+     579,
+     0.5872193574905396
+    ],
+    [
+     518,
+     0.6138995885848999
+    ],
+    [
+     611,
+     0.5777413845062256
+    ]
+   ],
+   "lift": 0.008445143699645996,
+   "shuffledLift": 0.0012862086296081543,
+   "keepShare": 0.49377224199288255,
+   "accounts": {
+    "passed": 45,
+    "failed": 2,
+    "trades": 1002,
+    "won": 585,
+    "byYear": {
+     "2022": {
+      "passed": 6,
+      "failed": 1
+     },
+     "2023": {
+      "passed": 12,
+      "failed": 0
+     },
+     "2024": {
+      "passed": 11,
+      "failed": 1
+     },
+     "2025": {
+      "passed": 13,
+      "failed": 0
+     },
+     "2026": {
+      "passed": 3,
+      "failed": 0
+     }
+    }
+   },
+   "passesPerYear": 15.0,
+   "failsPerYear": 0.6666666666666666,
+   "passLift": -5.666666666666667,
+   "shuffledPassLift": -0.3333333333333333,
+   "holds": false,
+   "how": null
+  },
+  {
+   "change": "7",
+   "words": "A fresh 1H turn",
+   "value": "the 1H changed character within 13 candles",
+   "n": 3368,
+   "win": 0.5866983532905579,
+   "avgR": 0.4667458432304038,
+   "years": [
+    [
+     759,
+     0.5849802494049072
+    ],
+    [
+     849,
+     0.5948174595832825
+    ],
+    [
+     785,
+     0.6063694357872009
+    ],
+    [
+     975,
+     0.5651282072067261
+    ]
+   ],
+   "lift": 0.006404757499694824,
+   "shuffledLift": 0.0001944899559020996,
+   "keepShare": 0.7491103202846975,
+   "accounts": {
+    "passed": 58,
+    "failed": 0,
+    "trades": 1245,
+    "won": 740,
+    "byYear": {
+     "2022": {
+      "passed": 8,
+      "failed": 0
+     },
+     "2023": {
+      "passed": 14,
+      "failed": 0
+     },
+     "2024": {
+      "passed": 14,
+      "failed": 0
+     },
+     "2025": {
+      "passed": 17,
+      "failed": 0
+     },
+     "2026": {
+      "passed": 5,
+      "failed": 0
+     }
+    }
+   },
+   "passesPerYear": 19.333333333333332,
+   "failsPerYear": 0.0,
+   "passLift": -1.3333333333333333,
+   "shuffledPassLift": -0.3333333333333333,
+   "holds": false,
+   "how": null
+  },
+  {
+   "change": "8",
+   "words": "A level at the back",
+   "value": "the nearest level behind within 0.3R",
+   "n": 1192,
+   "win": 0.583053708076477,
+   "avgR": 0.4576342281879195,
+   "years": [
+    [
+     259,
+     0.6177605986595154
+    ],
+    [
+     275,
+     0.614545464515686
+    ],
+    [
+     272,
+     0.5772058963775635
+    ],
+    [
+     386,
+     0.5414507985115051
+    ]
+   ],
+   "lift": 0.0027601122856140137,
+   "shuffledLift": 0.00792783498764038,
+   "keepShare": 0.26512455516014233,
+   "accounts": {
+    "passed": 30,
+    "failed": 0,
+    "trades": 665,
+    "won": 392,
+    "byYear": {
+     "2022": {
+      "passed": 5,
+      "failed": 0
+     },
+     "2023": {
+      "passed": 7,
+      "failed": 0
+     },
+     "2024": {
+      "passed": 7,
+      "failed": 0
+     },
+     "2025": {
+      "passed": 9,
+      "failed": 0
+     },
+     "2026": {
+      "passed": 2,
+      "failed": 0
+     }
+    }
+   },
+   "passesPerYear": 10.0,
+   "failsPerYear": 0.0,
+   "passLift": -10.666666666666666,
+   "shuffledPassLift": -1.6666666666666667,
+   "holds": false,
+   "how": null
+  },
+  {
+   "change": "8",
+   "words": "A level at the back",
+   "value": "the nearest level behind within 1.0R",
+   "n": 2515,
+   "win": 0.5829026103019714,
+   "avgR": 0.4572564612326044,
+   "years": [
+    [
+     555,
+     0.5909910202026367
+    ],
+    [
+     599,
+     0.5976627469062805
+    ],
+    [
+     608,
+     0.5904605388641357
+    ],
+    [
+     753,
+     0.5590969324111938
+    ]
+   ],
+   "lift": 0.0026090145111083984,
+   "shuffledLift": 0.013528585433959961,
+   "keepShare": 0.5593861209964412,
+   "accounts": {
+    "passed": 50,
+    "failed": 1,
+    "trades": 1054,
+    "won": 629,
+    "byYear": {
+     "2022": {
+      "passed": 8,
+      "failed": 1
+     },
+     "2023": {
+      "passed": 14,
+      "failed": 0
+     },
+     "2024": {
+      "passed": 11,
+      "failed": 0
+     },
+     "2025": {
+      "passed": 13,
+      "failed": 0
+     },
+     "2026": {
+      "passed": 4,
+      "failed": 0
+     }
+    }
+   },
+   "passesPerYear": 16.666666666666668,
+   "failsPerYear": 0.3333333333333333,
+   "passLift": -4.0,
+   "shuffledPassLift": -0.3333333333333333,
+   "holds": false,
+   "how": null
+  },
+  {
+   "change": "8",
+   "words": "A level at the back",
+   "value": "the nearest level behind within 1.4R",
+   "n": 3473,
+   "win": 0.5810538530349731,
+   "avgR": 0.4526346098473942,
+   "years": [
+    [
+     786,
+     0.5852417349815369
+    ],
+    [
+     846,
+     0.5827423334121704
+    ],
+    [
+     810,
+     0.5876542925834656
+    ],
+    [
+     1031,
+     0.5712900161743164
+    ]
+   ],
+   "lift": 0.0007602572441101074,
+   "shuffledLift": 0.023913323879241943,
+   "keepShare": 0.7724644128113879,
+   "accounts": {
+    "passed": 56,
+    "failed": 2,
+    "trades": 1236,
+    "won": 727,
+    "byYear": {
+     "2022": {
+      "passed": 11,
+      "failed": 1
+     },
+     "2023": {
+      "passed": 13,
+      "failed": 0
+     },
+     "2024": {
+      "passed": 13,
+      "failed": 1
+     },
+     "2025": {
+      "passed": 15,
+      "failed": 0
+     },
+     "2026": {
+      "passed": 4,
+      "failed": 0
+     }
+    }
+   },
+   "passesPerYear": 18.666666666666668,
+   "failsPerYear": 0.6666666666666666,
+   "passLift": -2.0,
+   "shuffledPassLift": 0.0,
+   "holds": false,
+   "how": null
+  },
+  {
+   "change": "9",
+   "words": "Enter at the leg's start",
+   "value": "position in the swing leg at most 0.002",
+   "n": 1285,
+   "win": 0.5968871712684631,
+   "avgR": 0.49221789883268485,
+   "years": [
+    [
+     285,
+     0.5929824709892273
+    ],
+    [
+     344,
+     0.5843023061752319
+    ],
+    [
+     325,
+     0.6061538457870483
+    ],
+    [
+     331,
+     0.6042296290397644
+    ]
+   ],
+   "lift": 0.016593575477600098,
+   "shuffledLift": 0.04428952932357788,
+   "keepShare": 0.28580960854092524,
+   "accounts": {
+    "passed": 30,
+    "failed": 0,
+    "trades": 707,
+    "won": 410,
+    "byYear": {
+     "2022": {
+      "passed": 4,
+      "failed": 0
+     },
+     "2023": {
+      "passed": 8,
+      "failed": 0
+     },
+     "2024": {
+      "passed": 6,
+      "failed": 0
+     },
+     "2025": {
+      "passed": 9,
+      "failed": 0
+     },
+     "2026": {
+      "passed": 3,
+      "failed": 0
+     }
+    }
+   },
+   "passesPerYear": 10.0,
+   "failsPerYear": 0.0,
+   "passLift": -10.666666666666666,
+   "shuffledPassLift": -0.3333333333333333,
+   "holds": false,
+   "how": null
+  },
+  {
+   "change": "9",
+   "words": "Enter at the leg's start",
+   "value": "position in the swing leg at most 0.27",
+   "n": 2376,
+   "win": 0.5989057421684265,
+   "avgR": 0.49726430976430974,
+   "years": [
+    [
+     528,
+     0.5814393758773804
+    ],
+    [
+     597,
+     0.6063651442527771
+    ],
+    [
+     583,
+     0.6072041392326355
+    ],
+    [
+     668,
+     0.598802387714386
+    ]
+   ],
+   "lift": 0.018612146377563477,
+   "shuffledLift": 0.03974580764770508,
+   "keepShare": 0.5284697508896797,
+   "accounts": {
+    "passed": 37,
+    "failed": 0,
+    "trades": 998,
+    "won": 557,
+    "byYear": {
+     "2022": {
+      "passed": 5,
+      "failed": 0
+     },
+     "2023": {
+      "passed": 10,
+      "failed": 0
+     },
+     "2024": {
+      "passed": 8,
+      "failed": 0
+     },
+     "2025": {
+      "passed": 11,
+      "failed": 0
+     },
+     "2026": {
+      "passed": 3,
+      "failed": 0
+     }
+    }
+   },
+   "passesPerYear": 12.333333333333334,
+   "failsPerYear": 0.0,
+   "passLift": -8.333333333333334,
+   "shuffledPassLift": 0.3333333333333333,
+   "holds": false,
+   "how": null
+  },
+  {
+   "change": "9",
+   "words": "Enter at the leg's start",
+   "value": "position in the swing leg at most 0.92",
+   "n": 3445,
+   "win": 0.5846154093742371,
+   "avgR": 0.46153846153846156,
+   "years": [
+    [
+     754,
+     0.575596809387207
+    ],
+    [
+     856,
+     0.5992990732192993
+    ],
+    [
+     837,
+     0.5937873125076294
+    ],
+    [
+     998,
+     0.5711422562599182
+    ]
+   ],
+   "lift": 0.0043218135833740234,
+   "shuffledLift": -0.007280945777893066,
+   "keepShare": 0.7662366548042705,
+   "accounts": {
+    "passed": 51,
+    "failed": 2,
+    "trades": 1219,
+    "won": 695,
+    "byYear": {
+     "2022": {
+      "passed": 6,
+      "failed": 0
+     },
+     "2023": {
+      "passed": 12,
+      "failed": 0
+     },
+     "2024": {
+      "passed": 12,
+      "failed": 1
+     },
+     "2025": {
+      "passed": 15,
+      "failed": 1
+     },
+     "2026": {
+      "passed": 6,
+      "failed": 0
+     }
+    }
+   },
+   "passesPerYear": 17.0,
+   "failsPerYear": 0.6666666666666666,
+   "passLift": -3.6666666666666665,
+   "shuffledPassLift": -1.0,
+   "holds": false,
+   "how": null
+  },
+  {
+   "change": "10",
+   "words": "Take the next level instead of 1.5R",
+   "value": "the next level when at least 1.5R away, else 1.5R",
+   "n": 4496,
+   "win": 0.561165452003479,
+   "avgR": 0.546541815444668,
+   "years": [
+    [
+     991,
+     0.5681130290031433
+    ],
+    [
+     1114,
+     0.5619389414787292
+    ],
+    [
+     1078,
+     0.570500910282135
+    ],
+    [
+     1313,
+     0.5476009249687195
+    ]
+   ],
+   "lift": -0.019128143787384033,
+   "shuffledLift": -0.01692521572113037,
+   "keepShare": 1.0,
+   "accounts": {
+    "passed": 63,
+    "failed": 5,
+    "trades": 1353,
+    "won": 762,
+    "byYear": {
+     "2022": {
+      "passed": 12,
+      "failed": 0
+     },
+     "2023": {
+      "passed": 14,
+      "failed": 1
+     },
+     "2024": {
+      "passed": 15,
+      "failed": 3
+     },
+     "2025": {
+      "passed": 16,
+      "failed": 1
+     },
+     "2026": {
+      "passed": 6,
+      "failed": 0
+     }
+    }
+   },
+   "passesPerYear": 21.0,
+   "failsPerYear": 1.6666666666666667,
+   "passLift": 0.3333333333333333,
+   "shuffledPassLift": 0.0,
+   "holds": false,
+   "how": null
+  },
+  {
+   "change": "10",
+   "words": "Take the next level instead of 1.5R",
+   "value": "the next level when at least 2.0R away, else 1.5R",
+   "n": 4496,
+   "win": 0.5649465918540955,
+   "avgR": 0.5420647249209075,
+   "years": [
+    [
+     991,
+     0.5721493363380432
+    ],
+    [
+     1114,
+     0.5673249363899231
+    ],
+    [
+     1078,
+     0.5714285969734192
+    ],
+    [
+     1313,
+     0.5521705746650696
+    ]
+   ],
+   "lift": -0.015347003936767578,
+   "shuffledLift": -0.014104366302490234,
+   "keepShare": 1.0,
+   "accounts": {
+    "passed": 62,
+    "failed": 3,
+    "trades": 1355,
+    "won": 767,
+    "byYear": {
+     "2022": {
+      "passed": 12,
+      "failed": 0
+     },
+     "2023": {
+      "passed": 13,
+      "failed": 0
+     },
+     "2024": {
+      "passed": 16,
+      "failed": 3
+     },
+     "2025": {
+      "passed": 16,
+      "failed": 0
+     },
+     "2026": {
+      "passed": 5,
+      "failed": 0
+     }
+    }
+   },
+   "passesPerYear": 20.666666666666668,
+   "failsPerYear": 1.0,
+   "passLift": 0.0,
+   "shuffledPassLift": -0.3333333333333333,
+   "holds": false,
+   "how": null
+  },
+  {
+   "change": "10",
+   "words": "Take the next level instead of 1.5R",
+   "value": "the next level when at least 3.0R away, else 1.5R",
+   "n": 4496,
+   "win": 0.5707295536994934,
+   "avgR": 0.537539146363311,
+   "years": [
+    [
+     991,
+     0.5761856436729431
+    ],
+    [
+     1114,
+     0.5727109313011169
+    ],
+    [
+     1078,
+     0.5779221057891846
+    ],
+    [
+     1313,
+     0.5590251088142395
+    ]
+   ],
+   "lift": -0.009564042091369629,
+   "shuffledLift": -0.008462607860565186,
+   "keepShare": 1.0,
+   "accounts": {
+    "passed": 63,
+    "failed": 4,
+    "trades": 1364,
+    "won": 784,
+    "byYear": {
+     "2022": {
+      "passed": 11,
+      "failed": 1
+     },
+     "2023": {
+      "passed": 13,
+      "failed": 0
+     },
+     "2024": {
+      "passed": 16,
+      "failed": 2
+     },
+     "2025": {
+      "passed": 16,
+      "failed": 1
+     },
+     "2026": {
+      "passed": 7,
+      "failed": 0
+     }
+    }
+   },
+   "passesPerYear": 21.0,
+   "failsPerYear": 1.3333333333333333,
+   "passLift": 0.3333333333333333,
+   "shuffledPassLift": 0.0,
+   "holds": false,
+   "how": null
+  }
+ ],
+ "kept": [],
+ "combos": []
+}

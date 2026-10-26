@@ -70,17 +70,30 @@ search never read. The next hold out is the forward record.
 
 ## What is open
 
-1. The forward record on the fixed engine, from 2026-10-25: the only honest hold out left, and after today's runs the only
-   exam left at all (the six exam months were read by the scenario research, the loop and the search). Weeks, not hours.
-2. The retracement entry as the trigger itself (a limit order at the 0.5, the FVG or the order block after a clear 1H change
-   of character), which needs a base of its own: today it was read only as a condition on the turn.
-3. Families judged on R per trade across 1R, 1.5R and 2R targets, not on the win rate alone (the numbers are in the reports,
-   the judge still reads the win rate).
-4. The 12 candidates of `04_setups/candidates.json`, if the trader wants the detector to run them: one line each in
-   `setups.json` by hand, knowing the exam cannot tell them from chance.
-5. The Improve page's Run the backtest is not wired to the eight families yet (it judged the first search's setups again,
-   and those left with the broken levels). Pressed, it says so and does nothing. The families' trades are rebuilt with
-   `cockpit/research/autopsy/04_setups/found_l.js` and loaded with `04_setups/import_found.js`.
+1. The forward record on the fixed engine, from 2026-10-25: the only honest exam left for the eight families (the six exam
+   months and the hold out of the deep research are both read). Weeks, not hours.
+2. The hold out survivors of the deep research (`cockpit/research/autopsy/08_deep/held_round1.json`, `round2.json`: a
+   reversal at the 5m event on a 5m zone, the previous 4H or a 1H FVG in Asia, London and New York midday) as forward test
+   candidates, if the trader wants them judged: the detector needs a level take engine for the indicator levels first, and
+   they would run beside the families, never on the account, until 60 percent on 30 forward trades.
+3. Families judged on R per trade across 1R, 1.5R and 2R targets, not on the win rate alone (stage 2 of the deep research
+   read them: 1R +0.24R, 1.5R +0.42R, 2R +0.41R, the next level +0.48R a trade on the families' trades).
+4. The 12 candidates of `04_setups/candidates.json`, if the trader wants the detector to run them.
+5. The Improve page's Run the backtest is not wired to the eight families yet.
+
+## The deep research (2026-10-25 night, branch `deep-research`, done)
+
+One program in seven stages, the rules in `00_rules.md` "The deep research" written before the runs, the answers in
+`cockpit/research/autopsy/07_scenarios/deep.md`, the scripts and tables in `cockpit/research/autopsy/08_deep/`, the data in
+`%LOCALAPPDATA%/nexus-cockpit/research/deep/`, all of it on the Research page. The hold out was every fourth week of the four
+years, never read while learning, read once per round. What it found: the map holds 1.17 million level takes and 164,000
+session takes in four years, eight of ten turn within ten minutes and the median turn runs 1.1R, so every level wins 41 to 43
+percent raw at 1.5R. The search with four conditions kept 1,692 rules at 60 percent on the learning set, which made 44
+percent on the hold out (54 for the rules of 200 trades or more), and the system with them passed fewer accounts than the
+families alone. The ten changes from the families' winners and losers held nothing. The retracement entry wins 36 percent
+as a trigger. Two rounds added nothing on the hold out and the loop stopped. Nothing changed the detector: the eight families
+run paused as they were, the forward record is the last judge, and the hold out survivors are candidates only the forward
+record can judge.
 
 ## The scenario research (2026-10-25, running)
 
@@ -127,6 +140,17 @@ the scenario columns (`openPosPD`, `seqLondon`, `seqNYAM`, `m5Before`, `depthAtr
 `AUTOPSY_START`, the master tables of `edge/v2` through `EDGE_OUT`), rows of pairs the engine no longer has skipped.
 
 ## Decisions
+
+**2026-10-25 night, the deep research.** The trader asked for one program in seven stages (the map of every level in every
+window, the winners against the losers of the families, the search on the pairs without a setup, the retracement entry as a
+trigger, the changes one cause at a time, the rounds, the system). Alternatives weighed: (a) another search on the four years
+judged on the six exam months, rejected because those months were read by three searches on 2026-10-25 and are used up as a
+hold out; (b) the forward record alone, rejected as the only judge because it holds a few weeks of trades and the trader asked
+for the four years to be read; (c) a hold out cut from inside the four years by a rule written before any search, every
+fourth week, never read while learning, read once per round: chosen, with the plain statement that it shares its regimes
+with the learning set and that the forward record stays the last judge. The indicator levels (equal highs and lows, Liquidity
+Swings, S/R channel edges, FVG and order block edges, the previous 4H and week) get a base of their own, read from the master
+dataset, because the window rows know only the session, day and overnight references.
 
 Written here before they are built, with the alternatives and the reason. The ones of 2026-10-25: the level rules above; the
 four years moved back six months to make an exam; the early take removed; the old setups archived and the detector given the

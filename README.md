@@ -33,7 +33,9 @@ installed Chrome), `npm run lint`, `npm run build`.
 
 `docs/system.md` says how it works and what runs: the level rules, the families, their numbers and the bar they must pass.
 `docs/trading-rules.md` is the trading system the tools serve. `cockpit/research/autopsy/00_rules.md` holds the rules of the
-research, written before every run. The Research page in the app shows the same files.
+research, written before every run. `cockpit/research/autopsy/07_scenarios/deep.md` is the deep research of 2026-10-25, seven
+stages on a hold out cut before the search, and why the eight families stand as they do. The Research page in the app shows
+the same files.
 
 ## Layout
 

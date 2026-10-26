@@ -3,6 +3,32 @@
 What changed, newest first. Plain English, Berlin time. The reasons are in `docs/system.md` (Decisions) and
 `cockpit/research/autopsy/00_rules.md`.
 
+## 2026-10-25 night, branch `deep-research`: the deep research, seven stages, done
+
+- The rules written first in `00_rules.md` ("The deep research"): the hold out is every fourth week of the four years
+  2022-04-25 to 2026-04-25 (52 of 209 weeks), never read while learning, read once per round at the end. The answers in
+  `research/autopsy/07_scenarios/deep.md`, the scripts and tables in `research/autopsy/08_deep/`, the data in
+  `%LOCALAPPDATA%/nexus-cockpit/research/deep/`, a shelf of their own on the Research page.
+- Stage 1, the map (`map.md`): 164,076 session, day and overnight takes and 1,168,395 indicator level takes in the four
+  years. Eight of ten takes turn within ten minutes on every level in every window, the median turn runs 1.1R before the
+  stop, the raw reversal wins 41 to 43 percent at 1.5R everywhere, the best raw pairs 44 to 47.
+- Stage 2, the families' winners and losers (`winners_losers.md`): the year (51 percent in the last of the four), the 4H
+  EMA between its lines, the speed of the turn, the position in the swing leg, the 4H volatility, 4 to 6 points each. The
+  stop is wicked on the 1m candle in 7 percent of the losers, not 24.
+- Stage 3, the search with four conditions on every pair without a setup, every trigger and exit, the shuffled control
+  beside it (`search.md`): 437 session rules, 1,253 level rules at 60 percent on the learning set (the shuffle 199 and 0).
+  A leak in the level base (a column that read a later 15m event, the 1m trigger reading the later 5m turn) was found on the
+  first run, closed, and the 42 level searches were run again.
+- Stage 4, the retracement entry as a trigger (`retrace.js`): 36 percent at 1.5R on 11,500 fills, the clear signals no
+  better, 2 rules kept at 1.5R.
+- Stage 5 and 6, two rounds with the hold out read once each (`changes.md`, `round1.md`, `round2.md`): none of the ten
+  changes holds, the 1,384 robust rules make 44 percent on the hold out and the system with them passes 10 and fails 6
+  against the families' 20 and 0 (in sample), the 38 rules of 200 learning trades or more make 54 percent, 19 and 2. Two
+  rounds added nothing, the loop stopped. The hold out survivors are candidates only the forward record can judge.
+- Stage 7: nothing changed the detector, the eight families run paused as they were. Suites green: unit 403 of 405 (2
+  skipped), server 437, browser 262 of 263 (1 skipped) on Chrome, lint, build. `docs/system.md`, `00_rules.md`, `README.md`
+  say the state.
+
 ## 2026-10-25 evening, branch `level-audit`: the scenario research and the loss autopsy loop
 
 - The seven scenarios in the trader's words, written in `00_rules.md` before the run, each tested alone on clean levels at

@@ -223,11 +223,202 @@ a candidate in `04_setups/`, and the trader decides whether the detector runs it
 - The loop kept nothing and stopped after one round. The account simulation on the families: the four years 80 accounts
   with 76 passed, the exam months 5 accounts with 3 passed and 1 failed (260 trades at 44 percent): the exam is the number.
 
+
+## The deep research (2026-10-25 night, written before the runs)
+
+The trader's aim, in the trader's words: every family and setup at 60 percent or more at the first target of 1.5R, the whole
+system at 60 or more, as many trades as the data honestly holds (the reference is 65,700 in four years on 15 coins), as many
+evaluation accounts passed as possible under the account rules, and no luck: a result counts only when it holds on data the
+search never read. Passes per year is the score of every round. One question at a time, in seven stages, each stage's
+answer written into `07_scenarios/deep.md` before the next starts. Nothing changes the detector until stage 7, and the
+detector stays paused until the trader presses Start.
+
+### The guards, fixed before anything runs
+
+1. Clean levels: `engine/level-ledger.js` is the one reader of a level's state, as above.
+2. The four years 2022-04-25 to 2026-04-25. The six months to 2026-10-25 were read by the searches of 2026-10-25 and are
+   used up. They are not read here.
+3. **The hold out: every fourth week.** Weeks are counted from Monday 2022-04-25 00:00 UTC. Week k runs from 2022-04-25 plus
+   7k days for seven days. The hold out is every week with k modulo 4 equal to 3 (the 4th, the 8th, the 12th week and so
+   on): 52 of the 209 weeks. The other 157 weeks are the learning set. A take belongs to a week by the start of the window it
+   trades. A retracement order (stage 4) belongs to a week by the close of the 1H candle that placed it. The hold out is
+   never read while learning. It is read once per round at the end, and the result is written down before the next round
+   starts. A trade of the learning set may run into a hold out week to its stop or target: the outcome is read on the candles
+   as they fell, the hold out's own takes are never read. What this hold out can and cannot say: its weeks share their
+   regimes with the learning set, so a result that holds on it is weaker evidence than the six forward months were, and the
+   forward record stays the last judge.
+4. Every number is counted one trade per coin at a time (`grow.counted`).
+5. Every rule tried is counted. The same search runs on outcomes shuffled inside each window, side and year, and its count
+   is written beside the real one.
+6. A lesson's or a change's threshold is one of three values written here before the test.
+7. A setup, a lesson or a change that fails the hold out is written as failed and never reused.
+8. A lift the shuffled outcomes show too is the payoff, not an edge.
+9. The forward record on the fixed engine from 2026-10-25 is the last judge.
+10. The score of a round: passes and fails per year under the account rules (1 percent a trade, one trade at a time on the
+    account, the day stopped after 1R lost from midnight Berlin, pass at +10 percent, the static floor 6 percent under the
+    start, the next account started on the next trade), `06_picks/accounts.py`, on the learning set and on the hold out
+    apart.
+
+### The words of the map (stage 1), fixed before it is built
+
+- **A take.** The first 1m wick at or past a level alive at that minute, inside a window. The session, day and overnight
+  references (each session's high and low, yesterday's and two days ago's sessions and ranges, the overnight range) are read
+  from the rows of `engine/session-edge2.js` (the 39 pairs, `session-edge2/v6` and `v7-gap`). The indicator levels (the
+  previous day, 4H and week high and low, the equal highs and lows of 5m, 15m and 1H, the Liquidity Swings levels of 15m and
+  1H, the S/R channel edges of 15m, 1H and 4H, the FVG and order block edges of 5m, 1H and 4H) are read from the master
+  dataset (`edge/v2`): the nearest alive level of a kind at a 5m close, reached by the next 5m candle, the minute of the touch
+  from the 1m candles. When one candle sweeps several levels of one kind, the nearest counts as the take. Every level of the
+  master dataset is alive by the ledger's rules (a touched level has no distance there).
+- **A turn.** A 5m close back across the level inside the window, and a 15m close back. The system's own trigger, the first
+  5m or 15m internal change of character or break of structure the trade's way (`session-edge2.js kindOf`), is counted
+  beside it. A break: the first 5m or 15m close beyond the level after the take.
+- **The sweep stop.** Past the extreme from the take to the turn, by the buffer of 0.01 percent. R is that distance from the
+  turn's close.
+- **The excursion after the take.** How far price went back through the level, to the window's end and to 24 hours after the
+  take, in R of the sweep stop at the 5m turn where one exists, else in 1H ATRs.
+- **The excursion after the turn.** The best excursion from the turn's close before the stop is hit, in R, clipped at 20.
+  The median and the quartiles are written.
+- **The opposite side.** For the ranges only (a session, a day, the overnight range): reached by the window's end and by the
+  day's end. **The next level**: the nearest untouched level in the trade's direction at the turn, the engine's ladder for
+  the session pairs (`R_sweep_level`), the master dataset's nearest level ahead for the indicator levels, reached before the
+  stop when it paid at least 1.5R.
+- **The windows.** The seven windows on the New York clock. The two hours between Asia's end (24:00) and London (02:00) belong
+  to no window and trade nothing: takes there are counted apart and never traded.
+- **The 65,700 question.** The map writes the number of takes per level and window in the four years beside the trader's
+  reference of 65,700 killzone windows.
+
+### Stage 2, the winners and the losers of the families
+
+The 11,306 trades of the eight families (`04_setups/found.json`, the last four years to today) joined to their base rows
+(`autopsy-s1-full`) and to the 5m replay (`03_judge/loss_autopsy.js`), the stop hit read on the 1m candles too. For the
+winners and the losers apart: the structure of 15m, 1H, 4H and Daily at the order, the position in the swing leg and in the
+day's range, the levels within 1.5R ahead, the sweep's depth, the turn's length in minutes, the volume of the take and the
+turn, the stop hit (wicked or closed through, price back at the entry within 3, 6 and 12 candles), the best excursion of the
+losers, what 1R and the next level would have paid. The five biggest differences are the ones with the largest gap in win
+rate between the lowest and the highest quarter of a feature on 500 trades or more, written in plain words with their
+numbers. Then which of them the 98 setups' conditions already use and which they do not. No change is made in stage 2.
+
+### Stage 3, the search for the remaining trades
+
+A pair qualifies when it has 500 takes or more in the learning set and no setup of the eight families on it. The judge is
+`03_judge/grow.py` with up to four conditions (DEPTH 4), on the learning set only, the shuffled control beside it:
+
+- The triggers: the 5m turn, the 15m turn, the 5m turn confirmed by the 15m (the 15m turn with a 5m turn before it), and the
+  1m turn as a base of its own (the first 1m close back across the level, entry at that close, the stop past the 1m extreme).
+- The exits: the stop past the sweep, the zone and the 15m swing where the engine knows them (the session pairs), the 1m
+  extreme for the 1m base (the 1m swing). The targets 1R, 1.5R, 2R, the next level, and half at 1R with the rest at 2R
+  (read as half of the 1R outcome plus half of the 2R outcome, the stop never moved).
+- The bar as the judge's: 120 trades, 60 percent at the first target, each year of the learning set at 60 with 15 trades,
+  each coin group at 55, 10 points over random. An exit whose first target is under 1.5R (1R, the half at 1R) is judged by
+  R per trade and by passes per year, and its win rate is written for what it is.
+- Every pair's shape is written, held or not: the count, the win rate and the R per trade of the best rule at each exit,
+  against random and against the shuffled search.
+
+### Stage 4, the retracement entry as the trigger
+
+A base of its own (`research/autopsy/08_deep/retrace.js`), from the 1H candles, the fills on the 1m candles:
+
+- The signal: a 1H internal change of character (`market.js internalStructureSeries`, isChoch) toward the trade. The leg: from
+  its origin (the extreme against the trade between the broken pivot and the breaking candle) to the breaking candle's far
+  end. Clear when the leg left an FVG of 1H known at the breaking candle's close (`fvg.js`, the trader's definition) and no
+  1H wick came back into the origin area (the order block of the leg when one exists, else the origin candle's range) before
+  that close.
+- The orders, placed at the breaking candle's close: a limit at the leg's 0.5, at the FVG's near edge, at the order block's
+  near edge, at the 0.5 inside the FVG, at the 0.5 inside the order block, at the overlap of the FVG and the order block, and
+  at all three together. An order that has no zone is no order.
+- Filled on the 1m candles when a wick reaches the price. Cancelled when price reaches the 1.5R target first, when a 1m close
+  goes past the stop before the fill, when the 1H closes an internal event against the trade before the fill, or 48 hours
+  after the order. The stop past the leg's origin by the buffer. The targets 1R, 1.5R, 2R and the next level (the master
+  dataset's nearest level ahead at the fill, when it pays at least 1.5R). No fill in a window's first 30 or last 10 minutes
+  is not applied to a standing limit order: the fill's minutes into its window are a condition the judge may use.
+- Judged as stage 3: every window (the fill's window), every context (the 1H row at the signal and the 5m row at the fill),
+  up to four conditions, one trade per coin at a time, the shuffled control, the learning set, then the hold out once.
+
+### Stage 5, the changes, and stage 6, the rounds
+
+The changes are written as a new dated section here when stage 2 is done, at most ten, each with three fixed values, before
+any is tested. Each is tested alone on the learning set and on the shuffled outcomes. A change is kept when it lifts the win
+rate at the first target by at least 3 points on 120 trades or more without losing more than a third of the trades, or lifts
+passes per year on the learning set by at least one, and the shuffled outcomes show less than half of that lift. The kept
+ones are combined two and three at a time and judged the same way. The hold out is read once per round, on the system before
+and after: passes and fails per year, the win rate, the R per trade. A round is kept when it adds passes per year on the hold
+out. A round that adds nothing is written down. After two rounds in a row that add nothing on the hold out the loop stops,
+and the reason is written with the numbers and the next honest step.
+
+### Stage 7, the system
+
+Everything that held on the hold out becomes the detector's setups, built from the same code the detector runs
+(`04_setups/setups.json`, `found.json`, `setups.md`, `family-backtest.json`), the app started fresh, every suite green, the
+detector against the backtest one for one over 45 days, stressed every five minutes over a day, the open and switch times
+measured, paused for the trader's Start. If nothing held, the eight families stay as they are and the answer says by how
+much the aim was missed and what the data says.
+
+
+### Stage 5, round 1: the changes (2026-10-25, 21:05 Berlin, written before any is tested)
+
+From the five differences of stage 2 (`07_scenarios/deep.md`), in the trader's words, each with its three fixed values. The
+test: each change alone on the eight families' trades of the learning set (the four years without the hold out weeks), the
+win rate at 1.5R before and after, by year, the trades kept, the R per trade, passes and fails per year under the account
+rules, and the same change on outcomes shuffled inside each window, side and year. Kept when it lifts the win rate by at least
+3 points on 120 trades or more without losing more than a third of the trades, or lifts passes per year by at least one, and
+the shuffled outcomes show less than half of that lift. The kept ones are combined two and three at a time. The hold out is
+read once at the end of the round, on the system before and after.
+
+1. **Trade only when the 4H EMA is between its lines**, neither with nor against the trade (one form).
+2. **No entry when the turn closed within a few minutes of the take**: 15, 30 or 45 minutes.
+3. **No entry when the take candle itself closed straight back inside the level** (one form).
+4. **Trade only when the 4H moves**: the 4H ATR at least 1.4, 1.8 or 2.45 percent of the price.
+5. **Room ahead**: no 4H FVG within 3.6, 8.8 or 18.7 percent in the trade's direction.
+6. **The sweep took equal highs or lows** (one form).
+7. **A fresh 1H turn**: the 1H changed character within the last 1, 6 or 13 candles.
+8. **A level at the back**: the nearest level behind the entry within 0.3, 1.0 or 1.4R.
+9. **Enter at the leg's start**: the position in the swing leg at most 0.002, 0.27 or 0.92 (the condition the setups use
+   most, here as one rule for every family).
+10. **Take the next level instead of 1.5R** when it stands at least 1.5, 2 or 3R away, else 1.5R (the exit that paid the
+    most per trade in stage 2, judged by R per trade and passes per year, its win rate written for what it is).
+
+The new setups from stage 3 and the retracement entry from stage 4 join the round as changes 11 and 12 only if they hold
+their own bar on the learning set with the shuffled control beside them, each written here with its numbers before the hold
+out is read.
+
+
+### Stage 6, round 2 (2026-10-25, 23:30 Berlin, written before the test)
+
+What round 1 taught (its hold out read, `07_scenarios/deep.md`): the losers of the new system are the small rules. The 1,144
+rules of 120 to 150 learning trades make 43 percent on the hold out, the 29 of 200 to 300 trades 52, the 9 of 300 or more
+57. The judge's minimum of 120 trades lets four conditions fit the learning set. Round 2 changes the judge, not the trades:
+
+11. **A new rule needs more trades than 120 on the learning set**: at least 200, 300 or 400.
+
+The value is fixed before the hold out is read: the largest of the three that leaves at least ten rules at the bar and robust
+on the learning set (a system needs something to add). On the learning set each value is written with the rules it leaves
+and their numbers. The round's system is the eight families with those rules. The hold out is read once for it, the system
+before and after, and the round is kept only when it adds passes per year on the hold out. Because round 1's hold out read
+pointed to this rule, round 2's read is weaker evidence than a first read would be, and the forward record stays the judge.
+After two rounds in a row that add nothing on the hold out the loop stops.
+
+### What the deep research found (2026-10-25 night, `07_scenarios/deep.md`)
+
+- The map: 164,076 session, day and overnight takes and 1,168,395 indicator level takes in the four years. Eight of ten
+  takes turn within ten minutes on every level in every window, the median turn runs 1.1R before the stop, the raw reversal
+  wins 41 to 43 percent at 1.5R everywhere, the best raw pairs 44 to 47.
+- The families' winners and losers: the year (51 percent in the last of the four), the 4H EMA between its lines, the speed
+  of the turn, the position in the swing leg and the 4H volatility, 4 to 6 points each. The stop is wicked on the 1m candle
+  in 7 percent of the losers. None of the ten changes written from them holds on the learning set.
+- The search with four conditions kept 437 session rules, 1,253 level rules and 2 retracement rules at a first target of
+  1.5R or more on the learning set (the shuffle kept 199, 0 and 0). On the hold out the 1,384 robust ones make 44 percent
+  and the system with them passes 10 and fails 6 against the families' 20 and 0 (in sample). The 38 rules of 200 learning
+  trades or more make 54 percent, 19 passes and 2 fails. Two rounds added nothing, the loop stopped.
+- The retracement entry as a trigger wins 36 percent at 1.5R on 11,500 fills, the clear signals no better.
+- The hold out survivors (45 of round 1, 9 of round 2) are candidates only the forward record can judge
+  (`08_deep/held_round1.json`, `round2.json`). Nothing changed the detector.
+
 ## What is open
 
-- The robustness test against A1's minimum.
-- A fresh hold out: the forward record from 2026-10-25.
-- The scenarios to research next, each written here before its run: the overnight extreme as a level of its own, where the window
-  opens inside yesterday's range, the day's sequence of sessions, the bias alignment as a family, the retracement entry (the 0.5,
-  the FVG, the order block after a clear 1H change of character) as the trigger, the trigger's timeframe, the windows beyond the
-  killzones in their own right, the trap turn by session, the day of the week and the regime, the depth of the sweep.
+- The forward record on the fixed engine from 2026-10-25: the only exam left for the eight families, weeks not hours.
+- The hold out survivors of the deep research as forward test candidates, if the trader wants them judged: the detector
+  needs a level take engine for the indicator levels first (it knows the session pairs only), and they run beside the
+  families, never on the account, until 60 percent on 30 forward trades.
+- Any next search starts from what cut the fall from 16 points to 6: 200 trades a rule at least, the robustness test, one
+  trigger (the 5m event) and one exit (1.5R), on a hold out cut before it runs. The robustness test is in the judge's
+  words above and not yet in `grow.py` itself.
