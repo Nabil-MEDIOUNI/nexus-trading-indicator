@@ -1,0 +1,11 @@
+{
+  "item": "s0.9",
+  "date": "2026-10-26",
+  "number": "92 features: 69 indicator, 6 clock, 2 tool, 15 neither. 29 setups with a neither feature, 21 order block setups, 29 flagged in all. Section 5: 69 cases, 47 indicator, 4 clock, 13 tool, 5 neither",
+  "pass": true,
+  "evidence": [
+    "01_audit/features.md",
+    "01_audit/feature_check.py"
+  ],
+  "note": "Every feature of the 98 setups and every case of section 5 classified against the chart. 29 setups carry a feature the chart does not draw (ATR percent, the shallow sweep or an order block), the 21 order block setups stay learning only, 8 more read order blocks through the path features and are rebuilt in stage 1."
+}

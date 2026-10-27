@@ -1,0 +1,12 @@
+{
+ "item": "s1.5",
+ "date": "2026-10-26",
+ "number": "18 tests, 18 pass",
+ "pass": true,
+ "evidence": [
+  "01_audit/accounts_check.md",
+  "01_audit/accounts_extra.py",
+  "../../../tests/test_concepts_accounts.py"
+ ],
+ "note": "The account simulation of 06_picks/accounts.py held to 18 hand made sequences (pass at exactly +10, floor at exactly 6 under, the day stop in winter and summer time, one trade at a time, a trade past midnight, days per pass and fail, an open account, the record by year, the streak and the drop), all 18 pass and 4 clock cases fail a UTC mutated simulator."
+}

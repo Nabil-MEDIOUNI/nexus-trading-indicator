@@ -1,0 +1,12 @@
+{
+ "item": "s0.13",
+ "date": "2026-10-26",
+ "number": "rules.md signed by delegation, fingerprint 03b24adf0acc in the ledger, check.py with 21 tests green",
+ "pass": true,
+ "evidence": [
+  "check.py",
+  "rules.md",
+  "01_audit/check.md"
+ ],
+ "note": "The trader delegated the sign off on 2026-10-26 at about 23:00 Berlin, the decisions are a dated section of rules.md above the sign off line."
+}

@@ -1,0 +1,12 @@
+{
+ "item": "s0.8",
+ "date": "2026-10-26",
+ "number": "2 minute delay, learning years held (2022-10-25 to 2026-04-25): 61.4 percent at 1.5R on 7,708 of your trades, 55 passes and 1 fail, 15.7 passes per year. Used up months: 43.2 percent on 1,165, 3 passes and 2 fails, 6.0 per year. All of found.json: 58 passes, 2 fails, 14.5 per year",
+ "pass": true,
+ "evidence": [
+  "01_audit/score.py",
+  "01_audit/score.md",
+  "results/s0.8.json"
+ ],
+ "note": "The raw per trade file with every result at 0, 1, 2 and 5 minutes and every card is %LOCALAPPDATA%/nexus-cockpit/research/concepts/audit/score.json (21 MB, kept for the recompute), the two Asia families fall before 06:00 Berlin and hold 3 and 1 trades in your hours."
+}

@@ -1,0 +1,15 @@
+{
+ "item": "s2.6",
+ "date": "2026-10-27",
+ "number": "41.95% at 1.5R real fills on 175,283 plays (touch 42.49%, break even 40.00%)",
+ "pass": true,
+ "evidence": [
+  "02_common/random.js",
+  "02_common/random.md",
+  "02_common/random_check.py",
+  "../../../tests/concepts-random.test.js",
+  "%LOCALAPPDATA%/nexus-cockpit/research/concepts/audit/random.json",
+  "%LOCALAPPDATA%/nexus-cockpit/research/concepts/audit/random-check.json"
+ ],
+ "note": "Closed by the rules.md section of 2026-10-27 03:40: random entries beat break even (41.95 percent at 1.5R with real fills), so every cell is judged against the random rate of its window, side and target. 100,000 random 5m closes on 15 coins played both sides with the 15 minute stop beat break even at touch fills on every target, by 0.90 points at 1.2R (7.6 standard errors) to 5.31 at 3R (48.4), in all 10 windows, so the bar fails and cells must be read against the random rate per target, the independent recount agrees on 450 of 450 counts. Rebuilt on 2026-10-27 from 05:36 to 05:38 Berlin (00:36 to 00:38 New York, job random-final) with the stop never rounded (rules.md 2026-10-27 05:05): at 1.5R with real fills random entries won 41.954% on 175,263 plays before and 41.952% on 175,283 plays after (touch fills 42.494% before, 42.485% after), only CRV moved, and the recount differs on 1 of 450 counts (CRV long 1.2R touch, 1,654 against 1,653), a play whose best price misses the target by exactly the 0.02 tick tolerance, where float noise decides."
+}

@@ -1,0 +1,12 @@
+{
+ "item": "s0.14",
+ "date": "2026-10-26",
+ "number": "6 of 6 smoke pictures passed (BTC, ETH, SOL on 1H and 15m), last closed candle check held on all 6, 2.2 to 3.3 s per picture, 5 unit tests green",
+ "pass": true,
+ "evidence": [
+  "03_reader/shoot.js",
+  "03_reader/reader.md",
+  "../../../tests/concepts-reader.test.js"
+ ],
+ "note": "The pictures and jsons are in %LOCALAPPDATA%/nexus-cockpit/research/concepts/reader/smoke. Candles, structure labels, session boxes on 15m, FVG, S/R, EMA, RSI and the Nexus table seen in BTC 15m, ETH 15m and SOL 1H. Found in cockpit/web, not fixed: the ?at= address places the replay on the live chart's candles for a moment older than its 1500 candles (the check caught it on all 6), and loadOlder can put live candles in front of a new load's candles. shoot.js works around both through the Lab's load path and says so in each json."
+}

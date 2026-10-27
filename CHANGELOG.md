@@ -3,6 +3,41 @@
 What changed, newest first. Plain English, Berlin time. The reasons are in `docs/system.md` (Decisions) and
 `cockpit/research/autopsy/00_rules.md`.
 
+## 2026-10-26 night, branch `concepts-research`: the killzone research, stages 0 to 3
+
+- The trader's program `cockpit/research/autopsy/09_concepts/00_program.md` (version 35) run with a workflow from stage 0, stop
+  time 07:00 Berlin on 2026-10-27. The checklist `09_concepts/ledger.md` is ticked only by `09_concepts/check.py` from result
+  files (21 tests), the fixed values are `09_concepts/rules.md` for the trader's sign off, the long jobs run through the one
+  queue `09_concepts/run_detached.ps1`, the items that need the trader are on `09_concepts/review/index.html` (35 definitions
+  with 105 chart examples cut at the moment, the sign off, the workload: 12 evenings of 45 minutes).
+- Stage 0 found: the account rules give about 22 passes a year at 60 percent and 1.5R with three signals a day, not 50
+  (`01_audit/aim.md`). The eight families on your trades with the 2 minute delay: 61.4 percent on 7,708 trades and 15.7
+  passes a year on the learning span, 43.2 percent on the used up months (`01_audit/score.md`). The validation and exam years
+  were judged on once by three retired programs (1,197 candidates, 17 accepted, none running), and the families' condition
+  vocabulary descends from one of them (`01_audit/unread.md`), so the trader decides whether those years stay the exam.
+  29 of the 98 setups carry a feature the chart does not draw (`01_audit/features.md`). Wald's test for the new weeks decides
+  in 44 trades on average at 60 percent (`08_loop/wald.md`). The outage rule of rules.md was rewritten before the sign off
+  (an outage is a run with no BTC candle), the futures against spot comparison is being redone on each series' own levels.
+- Stage 1: unit 403 of 405 (2 skipped), server 437, browser 258 passed over the eight files one at a time on Chrome, lint
+  clean except the files the fix up agents still hold. The TradingView captures of the eleven uncovered coins taken into
+  `%LOCALAPPDATA%/nexus-cockpit/research/concepts/tv/`.
+- Stage 2: the common data specified once in `09_concepts/02_common/SPEC.md` (the events table, the touch outcomes on every
+  geometry, the chart reading of the 28 factors, the cut test, the random baseline, the planted edges) and built from it by
+  the stage 1 and 2 workflow. The state at the stop is in the ledger's Handoff.
+- Version 36 of the program at 23:00 Berlin, the trader's word: no manual work. The review page is retired, a chart reader
+  (a Claude agent reading screenshots of the Cockpit's own replay on a probe server, never 8000) replaces every reading by
+  the trader, the open questions were decided by delegation in `rules.md`, which is signed and fingerprinted.
+- The definitions checked against the engine and 105 Cockpit chart moments: 11 of 35 differed from what the chart draws and
+  were made to match it (`rules.md`, 2026-10-27 03:15), the common data rebuilt with a test for each.
+- Stage 2 built: 268,653 learning touches played on every geometry, the 28 factors read at each, the cut test 0 of 240
+  million values after two look ahead leaks were closed, the random baseline 41.95 percent at 1.5R (cells are judged
+  against it), the bad prints over 10 percent cut, the perpetual 1m candles of four years stored.
+- Stage 3: the second independent script agrees on 2,758 of 2,758 trades (after a stop rounding was removed), the events
+  on 2,160 of 2,160 levels with the independent calculator, the chart reader at kappa 1.00 on Time, 0.90 on Bias (too many
+  ties on the EMA), 0.80 on Approach, 0.65 on Location after two rounds.
+- The eight families on the validation years, read once: 41.7 percent at 1.5R on 2,727 trades, no setup held.
+
+
 ## 2026-10-25 night, branch `deep-research`: the deep research, seven stages, done
 
 - The rules written first in `00_rules.md` ("The deep research"): the hold out is every fourth week of the four years

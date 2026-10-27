@@ -1,0 +1,8 @@
+{
+  "item": "s1.2",
+  "date": "2026-10-26",
+  "number": "11 coins on 15m, 110 of 110 kinds of drawing agree with TradingView. Bar Replay reaches 2020 on the Daily only and exposes no drawings, the Daily candles of 2019 and 2020 agree on 434 of 436",
+  "pass": true,
+  "evidence": ["01_audit/tv_lean.md"],
+  "note": "The captures live in %LOCALAPPDATA%/nexus-cockpit/research/concepts/tv/, the parity output in concepts/jobs/tv-parity-lean.out, the trader's chart was restored to KRAKEN:BTCUSD 15m."
+}

@@ -1,0 +1,16 @@
+{
+ "item": "s3.3",
+ "date": "2026-10-27",
+ "round": 2,
+ "number": "0.96 (125 of 130 answers the same on 10 moments read twice by fresh reader agents). Round 1 0.93",
+ "pass": true,
+ "bar": {
+  "share": 0.9
+ },
+ "evidence": [
+  "03_reader/judge.py",
+  "03_reader/s32b.md",
+  "../../../tests/test_concepts_reader_judge.py"
+ ],
+ "note": "Bar 0.9 as set for this item. 6 of 10 repeats read every question the same. The 5 differences: q12 3 (m01 against m22 and m37 against m61, where the history gives 2.89 and 2.41 times and the high reading is right, and m48 against m15, too close against normal on bars 1 to 2 px tall), q04 1 (m01 too close against up on a tie of 0.04 percent), q07 1 (m42 both against too close, an edge on the tenth threshold). A too close against a state counts as read differently. Round 1 was 0.93 (121 of 130) on other moments."
+}

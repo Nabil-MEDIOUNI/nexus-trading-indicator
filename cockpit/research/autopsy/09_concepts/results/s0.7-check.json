@@ -1,0 +1,11 @@
+{
+ "item": "s0.7-check",
+ "date": "2026-10-26",
+ "number": "3.3 percent largest relative difference on the headline cell",
+ "pass": true,
+ "evidence": [
+  "01_audit/aim_check.py",
+  "01_audit/aim_check.md"
+ ],
+ "note": "Second independent simulator, 2,000 years per cell, seed 20261026: 21.6 passes a year against 22.3, 0.36 fails against 0.37, 15.8 days per pass against 15.6, 15 of 15 cells agree on all three measures, numbers in %LOCALAPPDATA%/nexus-cockpit/research/concepts/audit/aim_check.json."
+}

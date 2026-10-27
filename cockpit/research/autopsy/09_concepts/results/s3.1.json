@@ -1,0 +1,9 @@
+{
+ "item": "s3.1",
+ "date": "2026-10-27",
+ "number": "110 of 110 kinds of drawing agree on the eleven 15m captures of 2026-10-26, with the 13 fixtures of 2026-09 every coin covered",
+ "pass": true,
+ "bar": {"agreement": 1.0},
+ "evidence": ["01_audit/tv_lean.md", "01_audit/tv_candles.md"],
+ "note": "The drawings agree with TradingView on every kind compared (swing labels and lines, overlay lines, session lines and boxes, CHoCH and BOS, previous levels, equal highs and lows, the EMA on every candle). Only the plan's last 56 days of 15m can be captured, as version 36 section 0.2 records."
+}

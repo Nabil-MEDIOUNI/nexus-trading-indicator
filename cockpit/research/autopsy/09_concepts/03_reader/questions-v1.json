@@ -1,0 +1,174 @@
+{
+  "item": "s3.2",
+  "written": "2026-10-27",
+  "version": 1,
+  "about": "The chart reader's questionnaire (00_program.md 0.1 and 0.2, item s3.2). The reader gets the pictures of one moment (<id>-1d.png, -4h, -1h, -15m, -5m in reader/s32), the touched level and its price from reader/s32-levels.json, and this file without its machine fields. It answers every question with one of the fixed answers. The answers are compared with the machine's reading (02_common/reading.js, the row of the touch) through the machine field of each question.",
+  "governs": "rules.md and SPEC.md, the sections of 2026-10-27 03:15 Berlin (2026-10-26 21:15 New York), point 7: the reader reads the last closed candle of every timeframe, never the chart's direction table.",
+  "reader": {
+    "rules": [
+      "Read only closed candles. On every picture the last candle may still be forming: it opened before the moment and is not finished. Read the candle before it, the last closed one, and everything drawn up to its close.",
+      "Never read the direction table at the top right of the chart (internal, swing and EMA from Weekly to 1m). It is live and includes the forming candle. Read the drawings and the candles.",
+      "Ignore the top bar: its clock and its account show the present, not the moment.",
+      "The moment is the time on the replay bar under the chart, in Berlin time. The touch happens at that minute and is not yet on the chart.",
+      "The touched level and its price are given. Nothing else about the moment is given, and nothing else is to be guessed.",
+      "A thin coin can trade nothing for up to an hour, so the last closed candle may lie well before the moment, and a coin in its first days on Kraken shows only a few Daily candles. Read the chart as it stands.",
+      "Give exactly one of the fixed answers to every question, its key as written. When the picture does not show what a question needs, answer unreadable."
+    ],
+    "clock": {
+      "newYork": "The ten windows of a trading day on the New York clock: Asia 20:00 to 24:00 (it opens the next day), Gap 00:00 to 02:00, London 02:00 to 05:00, AfterLondon 05:00 to 09:30, NYAM 09:30 to 11:00, BeforeLunch 11:00 to 12:00, Lunch 12:00 to 13:00, BeforePM 13:00 to 13:30, NYPM 13:30 to 16:00, AfterPM 16:00 to 20:00.",
+      "berlin": "New York is 6 hours behind Berlin, and 5 hours behind in the weeks the two clocks change on different Sundays: from the second Sunday of March to the last Sunday of March, and from the last Sunday of October to the first Sunday of November.",
+      "days": "A Daily candle runs from 00:00 to 00:00 UTC, which is 01:00 Berlin in winter and 02:00 Berlin in summer."
+    },
+    "unreadable": "unreadable"
+  },
+  "steps": [
+    { "step": "Bias", "questions": ["q01", "q02", "q03", "q04", "q05"] },
+    { "step": "Location", "questions": ["q06", "q07", "q08"] },
+    { "step": "Time", "questions": ["q09", "q10"] },
+    { "step": "Approach", "questions": ["q11", "q12", "q13"] },
+    {
+      "step": "Trigger",
+      "questions": [],
+      "why": "The entry N1 to N8 (program 5.4) is decided at the signal, after the touch. reading.js reads the touch minute and holds no Trigger column, so a question here has no machine answer to meet. The fib and swing placement is read against the chart in item s3.6."
+    },
+    {
+      "step": "Risk",
+      "questions": [],
+      "why": "The stop P1 to P6 and the target G1 to G6 (program 5.4) are set at the signal, after the touch. reading.js holds no Risk column. The swing leg the stops and targets stand on is read against the chart in item s3.6."
+    }
+  ],
+  "compare": {
+    "pairs": "One pair per moment and question: the reader's answer and the machine answer from the key's machine reading (reader/s32-key.json, the reading.js row of the touch). A question with map takes the machine value of its column, as a string, through the map. A question with rules takes the first rule whose columns all hold the values given. A moment with no machine answer (a null column, or no rule matching) leaves that question out. An unreadable answer stays in as its own category and counts as a disagreement.",
+    "kappa": "Cohen's kappa per step over the pooled pairs of its questions, every answer written as <question id>:<answer> so the questions never share a category. The bar is 0.8 per step (items.json s3.2). The first reading of each of the 60 drawn moments counts for s3.2. The 10 repeats (repeat true in the key) count for s3.3, the reader against itself.",
+    "disagreement": "A disagreement goes to a second reader agent on the same pictures, blind to both answers (00_program.md 0.1)."
+  },
+  "questions": [
+    {
+      "id": "q01",
+      "step": "Bias",
+      "factor": "1, swing structure 4H",
+      "chart": ["4h"],
+      "words": "On the 4H chart, what does the swing structure say at the last closed 4H candle? Read the solid black swing labels (HH, HL, LH, LL, High, Low). Up: the latest high label and the latest low label both point up (HH or High, and HL), or the leg still running has gone past the last labelled high. Down: the latest high and low labels both point down (LH, and LL or Low), or the running leg has gone past the last labelled low. When the latest two labels point opposite ways and the running leg has broken neither, the structure keeps what the pair before them said. Mixed: nothing on the chart decides.",
+      "answers": { "up": "the swing structure points up", "down": "the swing structure points down", "mixed": "nothing on the chart decides" },
+      "machine": { "col": "sw_4h", "map": { "1": "up", "-1": "down", "0": "mixed" } }
+    },
+    {
+      "id": "q02",
+      "step": "Bias",
+      "factor": "1, swing structure 1H",
+      "chart": ["1h"],
+      "words": "On the 1H chart, what does the swing structure say at the last closed 1H candle? The same reading as q01, on the 1H labels.",
+      "answers": { "up": "the swing structure points up", "down": "the swing structure points down", "mixed": "nothing on the chart decides" },
+      "machine": { "col": "sw_1h", "map": { "1": "up", "-1": "down", "0": "mixed" } }
+    },
+    {
+      "id": "q03",
+      "step": "Bias",
+      "factor": "2, internal structure 15m",
+      "chart": ["15m"],
+      "words": "On the 15m chart, what does the internal structure say at the last closed 15m candle? Read the dashed internal structure: the latest internal break, a candle closing through the last internal swing point, with its CHoCH or BOS mark. Up: the latest break was upward. Down: the latest break was downward. Mixed: no internal break is on the chart.",
+      "answers": { "up": "the latest internal break went up", "down": "the latest internal break went down", "mixed": "no internal break is on the chart" },
+      "machine": { "col": "in_15m", "map": { "1": "up", "-1": "down", "0": "mixed" } }
+    },
+    {
+      "id": "q04",
+      "step": "Bias",
+      "factor": "3, EMA channel 1H",
+      "chart": ["1h"],
+      "words": "On the 1H chart, where does the last closed 1H candle stand against the EMA channel? The channel is the fast line (EMA 8) and the slow line (EMA 14) with the fill between them. Up: the fast line lies above the slow line and the candle closed above both. Down: the fast line lies below the slow line and the candle closed below both. Mixed: anything else, for example a close inside the channel.",
+      "answers": { "up": "fast over slow, close above both", "down": "fast under slow, close below both", "mixed": "anything else" },
+      "machine": { "col": "ema_1h", "map": { "1": "up", "-1": "down", "0": "mixed" } }
+    },
+    {
+      "id": "q05",
+      "step": "Bias",
+      "factor": "3, EMA channel 15m",
+      "chart": ["15m"],
+      "words": "On the 15m chart, where does the last closed 15m candle stand against the EMA channel? The same reading as q04, on the 15m chart.",
+      "answers": { "up": "fast over slow, close above both", "down": "fast under slow, close below both", "mixed": "anything else" },
+      "machine": { "col": "ema_15m", "map": { "1": "up", "-1": "down", "0": "mixed" } }
+    },
+    {
+      "id": "q06",
+      "step": "Location",
+      "factor": "6, price in yesterday's range",
+      "chart": ["1d", "5m"],
+      "words": "Where does the price stand in yesterday's range? Yesterday is the last closed Daily candle on the Daily chart. The price is the close of the last closed 5m candle on the 5m chart. Below: under yesterday's low. Lower half: from yesterday's low up to its middle. Upper half: from its middle up to its high. Above: over yesterday's high.",
+      "answers": { "below": "under yesterday's low", "lower half": "between yesterday's low and its middle", "upper half": "between yesterday's middle and its high", "above": "over yesterday's high" },
+      "machine": { "col": "dayPos", "map": { "0": "below", "1": "lower half", "2": "upper half", "3": "above" } }
+    },
+    {
+      "id": "q07",
+      "step": "Location",
+      "factor": "10, FVG 15m",
+      "chart": ["15m"],
+      "words": "On the 15m chart, take only the gaps labelled FVG (15min) that are still drawn at the last closed 15m candle. Where is the nearest one against the touched level? At the level: one holds the level price, or its near edge lies within 0.25 percent of it. Beyond: none at the level, and one lies beyond the level (above a high, below a low) within about 1 percent of the level price. Back: none at the level, and one lies back from the level (below a high, above a low) within about 1 percent. Both: one on each side within about 1 percent. None: no 15m gap at the level or within about 1 percent of it.",
+      "answers": { "at the level": "a 15m gap holds the level or lies within 0.25 percent", "beyond": "a 15m gap beyond the level, within about 1 percent", "back": "a 15m gap back from the level, within about 1 percent", "both": "a 15m gap on each side within about 1 percent", "none": "no 15m gap within about 1 percent" },
+      "machine": {
+        "cols": ["fvg15m_cont", "fvg15m_rev"],
+        "rules": [
+          { "when": { "fvg15m_cont": 1 }, "answer": "at the level" },
+          { "when": { "fvg15m_cont": 2, "fvg15m_rev": 2 }, "answer": "both" },
+          { "when": { "fvg15m_cont": 2 }, "answer": "beyond" },
+          { "when": { "fvg15m_rev": 2 }, "answer": "back" },
+          { "when": { "fvg15m_cont": 0, "fvg15m_rev": 0 }, "answer": "none" }
+        ]
+      },
+      "note": "reading.js states 1 at the level (within 0.25 percent), 2 between the level and 1.5R, 0 none, for the continuation side (beyond the level) and the reversal side (back from it). 1.5R uses the window's typical stop of the 20 days before (rules.md section 7), which a reader cannot see. The reader's 1 percent is its median: 1.5R is 0.94 percent of the level on the median of the 275,640 learning touches (quartiles 0.63 and 1.39, s32_draw.py). A gap near that edge can be read differently, and a step under 0.8 is reworded as 00_program.md 0.1 says."
+    },
+    {
+      "id": "q08",
+      "step": "Location",
+      "factor": "14, equal highs or lows",
+      "chart": ["5m", "15m", "1h"],
+      "words": "On the 5m, 15m and 1H charts, is an EQH or EQL mark (equal highs or equal lows, still standing at the last closed candle) within 0.25 percent of the touched level's price?",
+      "answers": { "at the level": "an EQH or EQL within 0.25 percent of the level", "none": "no EQH or EQL that close" },
+      "machine": { "col": "eq", "map": { "1": "at the level", "0": "none" } }
+    },
+    {
+      "id": "q09",
+      "step": "Time",
+      "factor": "17, the window",
+      "chart": ["5m"],
+      "words": "Which window holds the moment? Read the moment on the replay bar in Berlin time, turn it into New York time with the clock rule above, and take the window from the list.",
+      "answers": { "Asia": "20:00 to 24:00 New York", "Gap": "00:00 to 02:00", "London": "02:00 to 05:00", "AfterLondon": "05:00 to 09:30", "NYAM": "09:30 to 11:00", "BeforeLunch": "11:00 to 12:00", "Lunch": "12:00 to 13:00", "BeforePM": "13:00 to 13:30", "NYPM": "13:30 to 16:00", "AfterPM": "16:00 to 20:00" },
+      "machine": { "col": "w", "map": { "1": "Asia", "2": "Gap", "3": "London", "4": "AfterLondon", "5": "NYAM", "6": "BeforeLunch", "7": "Lunch", "8": "BeforePM", "9": "NYPM", "10": "AfterPM" } }
+    },
+    {
+      "id": "q10",
+      "step": "Time",
+      "factor": "17, the minute into the window",
+      "chart": ["5m"],
+      "words": "How far into its window is the moment? First 30 minutes: less than 30 minutes after the window opened. Last 10: in the window's last 10 minutes, and not in its first 30. Middle: anything between. A window of 30 minutes (BeforePM) is all first 30 minutes. On the Sunday of a clock change the Gap and London change length: in spring both hold two hours, in autumn the Gap holds three.",
+      "answers": { "first 30 minutes": "under 30 minutes after the open", "middle": "between the first 30 and the last 10 minutes", "last 10": "in the last 10 minutes" },
+      "machine": { "col": "minBand", "map": { "1": "first 30 minutes", "2": "middle", "3": "last 10" } }
+    },
+    {
+      "id": "q11",
+      "step": "Approach",
+      "factor": "26, the window's opening range so far",
+      "chart": ["5m"],
+      "words": "On the 5m chart, take the high and the low of the window's first six 5m candles (its first 30 minutes). Inside: the moment lies in those 30 minutes, or no 5m candle closed beyond that high or low since. Broken up: the first 5m close beyond that range, by the last closed 5m candle, was above its high. Broken down: that first close was below its low.",
+      "answers": { "inside": "no close beyond the first 30 minutes' range yet", "broken up": "the first close beyond it was above", "broken down": "the first close beyond it was below" },
+      "machine": { "col": "openRange", "map": { "0": "inside", "1": "broken up", "2": "broken down" } }
+    },
+    {
+      "id": "q12",
+      "step": "Approach",
+      "factor": "27, the candle's volume against its average",
+      "chart": ["5m"],
+      "words": "On the 5m chart's volume bars, is the last closed 5m candle's volume over 1.5 times the average of the 20 candles before it?",
+      "answers": { "high": "over 1.5 times the average of the 20 before", "normal": "1.5 times or less" },
+      "machine": { "col": "vol", "map": { "1": "high", "0": "normal" } }
+    },
+    {
+      "id": "q13",
+      "step": "Approach",
+      "factor": "28, RSI 15m",
+      "chart": ["15m"],
+      "words": "On the 15m chart's RSI pane, where is the RSI at the last closed 15m candle?",
+      "answers": { "above 70": "over 70", "between": "from 30 to 70", "below 30": "under 30" },
+      "machine": { "col": "rsi15", "map": { "1": "above 70", "0": "between", "-1": "below 30" } }
+    }
+  ]
+}

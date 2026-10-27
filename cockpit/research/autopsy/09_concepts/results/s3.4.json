@@ -1,0 +1,16 @@
+{
+ "item": "s3.4",
+ "date": "2026-10-27",
+ "number": "2,758 of 2,758 N1 P1 trades agree on fill, stop, exit and R at fill 0 and fill 2, and 3,040 of 3,040 plays on trade or none (1,000 rows over 15 coins, seed 20261027), lowest column share 1.0",
+ "pass": true,
+ "bar": {
+  "agreement": 1.0
+ },
+ "evidence": [
+  "02_common/touches_check.py",
+  "02_common/touches_check.md",
+  "02_common/touches.js",
+  "../../../tests/concepts-touches.test.js"
+ ],
+ "note": "Rerun at 05:24 Berlin (00:24 New York) on the tables rebuilt from 05:17 to 05:26 Berlin after rules.md 2026-10-27 05:05 (a stop one tick past its extreme, never rounded, a wrong side stop is no trade). touches.js no longer rounds the stops P1 to P6 to the tick grid and removes the float error of the sum (12 significant digits), two tests in tests/concepts-touches.test.js fail on the old file. The first run (05:00, 2,705 of 2,758, all 53 differences CRV after 2025-05-08) is kept in touches_check.md and in concepts/v36b-build/audit/touches_check.json. The build of 04:17 was moved to concepts/v36b-build/, the first rebuild without the float fix to concepts/stopfix-a-build/. The full record is %LOCALAPPDATA%/nexus-cockpit/research/concepts/audit/touches_check.json."
+}

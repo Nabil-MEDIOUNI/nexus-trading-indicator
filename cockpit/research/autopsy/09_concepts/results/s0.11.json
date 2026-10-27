@@ -1,0 +1,16 @@
+{
+ "item": "s0.11",
+ "date": "2026-10-26",
+ "number": "holds 6, with a note 15, differs 11, to build 3",
+ "pass": true,
+ "evidence": [
+  "01_audit/definitions.md",
+  "01_audit/definitions_pick.js",
+  "01_audit/definitions_redo.js",
+  "01_audit/definitions_final.js",
+  "01_audit/definitions_counts.js",
+  "01_audit/definitions_stops.js",
+  "03_reader/shoot.js"
+ ],
+ "note": "Every one of the 35 definitions of the retired review page has a verdict, checked against the engine and stage 2 code and against 3 Cockpit chart moments each (105 moments, 111 pictures shot in one batch on one probe server, job defs-shoot-final exit 0, pictures in %LOCALAPPDATA%/nexus-cockpit/research/concepts/audit/definitions/shots-final, all looked at). Differs: L3, N6, N8, P3, P4, P5, G5, G6, S1, S2, S4. To build in stage 2: K1 (02_common/killzone.js), H1 (02_common/chain.js), X1 (events.js or others.js with drawn.js). The nine proposed rules.md changes are the last section of definitions.md. No engine file changed, seed 20261026 (repairs 20261027)."
+}

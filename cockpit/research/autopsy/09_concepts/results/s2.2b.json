@@ -1,0 +1,27 @@
+{
+ "item": "s2.2b",
+ "date": "2026-10-27",
+ "number": "268,653 learning touches (275,640 before), N1 with P1 at 1.5R continuation 42.4 percent of 186,467 (42.4 of 191,768 before), reversal 41.2 of 188,629 (41.2 of 192,800 before)",
+ "pass": true,
+ "evidence": [
+  "02_common/events.js",
+  "02_common/touches.js",
+  "02_common/reading.js",
+  "02_common/cut.js",
+  "02_common/s22b_counts.js",
+  "02_common/events.md",
+  "02_common/touches.md",
+  "02_common/reading.md",
+  "../../../tests/concepts-events.test.js",
+  "../../../tests/concepts-touches.test.js",
+  "../../../tests/concepts-reading.test.js",
+  "../../../tests/concepts-clean.test.js",
+  "%LOCALAPPDATA%/nexus-cockpit/research/concepts/s22b-counts.json",
+  "%LOCALAPPDATA%/nexus-cockpit/research/concepts/events-counts.json",
+  "%LOCALAPPDATA%/nexus-cockpit/research/concepts/touches-counts.json",
+  "%LOCALAPPDATA%/nexus-cockpit/research/concepts/reading-counts.json",
+  "%LOCALAPPDATA%/nexus-cockpit/research/concepts/audit/s22b-cut-BTC.json",
+  "%LOCALAPPDATA%/nexus-cockpit/research/concepts/v35-build/"
+ ],
+ "note": "Rebuilt on the three sets from 03:38 to 03:52 Berlin (21:38 to 21:52 New York), jobs fix-events-1 and 2, fix-touches-1 to 3, fix-reading-1 and 2, all exit 0, after s2.5 and s2.6 were written. The v35 outputs were moved to concepts/v35-build (the random baseline files and the two validation_families files copied back, the cut files stay with v35). Rules 1, 2, 3, 4, 5, 8 and 9 are built, each with a test that fails on the v35 file (44 tests in the five concept test files pass, 12 fail on the v35 code). Rule 6 needed no change: G5 already reads the live untouched 15m and 1H Liquidity Swings of the master table, the 4H waits for features.js. The cut test on the rebuilt BTC learning table compared 42,291,119 values, 0 differ. Five defaults were taken where the rules leave it open, for the orchestrator to confirm. One, the 1m play itself also reads the cut minutes. Two, N6 takes the nearest drawn gap at the signal with no condition that it was born after the touch, so its limit sits past the P1 and P2 stops on most touches (cont N6 P1 70 trades on learning). Three, the 1H leg's end includes the touch minute's extreme. Four, P5 against the leg reads the running extreme up to the signal. Five, G5 keeps the equal highs and lows beside the Liquidity Swings. cut.js was changed in two lines to pass the 1H, 4H and Daily candles and the uncut 5m and 15m candles, so its runs on the new build are valid. The s2.5 numbers were made on v35."
+}

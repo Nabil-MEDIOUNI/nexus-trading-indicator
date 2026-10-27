@@ -1,0 +1,12 @@
+{
+ "item": "s0.3",
+ "date": "2026-10-26",
+ "number": "1197 candidates judged on 2019-01-01 to 2022-10-17 in 3 reads (294, 51, 852), 17 accepted, 166122 trades read; plus 122 edge results walked forward over 2020 to 2026; plus the Binance program on 2018-09-01 to 2019-12-31 and 2020-09-01 to 2022-08-01",
+ "pass": true,
+ "evidence": [
+  "01_audit/unread.md",
+  "01_audit/base_dates.py",
+  "01_audit/holdout_reads.py"
+ ],
+ "note": "Decided by delegation on 2026-10-26 23:00 Berlin (rules.md, the decisions taken by delegation): the validation and exam years stay, every result on them carries the line that three retired programs read them. Both sets were judged on by three retired programs (the session edge second round D139 to D141 on the current engine's rows, the edge program D142 to D144 on the master dataset, the pre reset Binance program on the old engine), no learning search of the eight families or their candidates read them and every base and master table consumer cuts at 2022-04-25 or 2022-10-17, but the families' 36 f2_ condition columns are the second round's feature vocabulary, so the trader must decide whether the sets stay with the reads written beside them or the exam moves to the new weeks."
+}

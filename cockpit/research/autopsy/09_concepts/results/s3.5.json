@@ -1,0 +1,15 @@
+{
+ "item": "s3.5",
+ "date": "2026-10-26",
+ "number": "2,160 of 2,160 levels match both ways on 90 coin days (720 per set), 1,205 first touch minutes compared, lower share 1.00",
+ "pass": true,
+ "bar": {
+  "match": 1.0
+ },
+ "evidence": [
+  "02_common/events_check.py",
+  "02_common/events_check.md",
+  "../../../tests/test_concepts_events_check.py"
+ ],
+ "note": "Compared kinds: Asia, London, NYAM, NYPM boxes, PDH and PDL, the six 4H candles, PWH and PWL. Left out: Lunch (events only) and pday (calculator only). The calculator's touch counts only inside the events' reading span, computed independently and equal to the events' expire on all 2,160 levels. 726 calculator touches fall after the span, which the events table holds no row for by design. Seed 20261026|<set>, days with at least 720 of 1,440 minutes. Full record in %LOCALAPPDATA%/nexus-cockpit/research/concepts/audit/events_check-<set>.json. The 10 coin days through the chart reader of section 0.2 are not run here."
+}

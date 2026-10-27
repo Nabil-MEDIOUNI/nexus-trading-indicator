@@ -1,0 +1,12 @@
+{
+ "item": "s2.8",
+ "date": "2026-10-26",
+ "number": "system 41.7 percent on 2727 trades, setups held 0, low trust 0, failed 1, not judged 97",
+ "pass": true,
+ "evidence": [
+  "02_common/validation_families.md",
+  "02_common/validation_families.py",
+  "02_common/validation_families_check.py"
+ ],
+ "note": "The 98 setups read once on 2020-07-01 to 2022-04-24: the system 41.7 percent at 1.5R on 2727 trades (41.2 percent on 2126 of your trades), 0 setups held, 0 pass the correction, and these conditions can never be reused by stage 6."
+}

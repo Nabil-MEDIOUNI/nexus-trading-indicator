@@ -1,0 +1,12 @@
+{
+ "item": "s0.8-check",
+ "date": "2026-10-26",
+ "number": "trades and winners agree 100 percent: 7,708 and 4,735 on the learning years, 1,165 and 503 on the used up months, 8,873 and 5,238 over all, with the same entry, exit and R on 11,306 of 11,306 trades",
+ "pass": true,
+ "evidence": [
+  "01_audit/score_check.py",
+  "01_audit/score_check.md",
+  "results/s0.8-check.json"
+ ],
+ "note": "Passes (55, 3, 58) and passes per year (15.7, 6.0, 14.5) agree too. The fails differ (2, 4, 5 against 1, 2, 2) because score.py stamped the account with the entry minute and the check with the signal orderAt, and the check ordered by the entry minute reproduces score.py exactly, so the trader should fix that stamp and the empty minute reading in rules.md. Files in %LOCALAPPDATA%/nexus-cockpit/research/concepts/audit/score_check.json, score_check_compare.json and score_check_tables.md."
+}

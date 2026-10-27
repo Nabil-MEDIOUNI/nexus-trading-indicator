@@ -1,0 +1,11 @@
+{
+ "item": "s0.7",
+ "date": "2026-10-26",
+ "number": "22.3 passes a year at 60 percent and 1.5R with 3 signals a day",
+ "pass": true,
+ "evidence": [
+  "01_audit/aim.py",
+  "01_audit/aim.md"
+ ],
+ "note": "2,000 synthetic years per cell through accounts.simulate unchanged, seed 20261026, every number in %LOCALAPPDATA%/nexus-cockpit/research/concepts/audit/aim.json."
+}

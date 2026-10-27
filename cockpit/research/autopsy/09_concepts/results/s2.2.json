@@ -1,0 +1,8 @@
+{
+ "item": "s2.2",
+ "date": "2026-10-27",
+ "number": "the 1m history, the master tables edge/v2, the engine modules, found.json and the level ledger reused, nothing already built rebuilt",
+ "pass": true,
+ "evidence": ["02_common/SPEC.md", "02_common/events.md", "02_common/touches.md", "02_common/reading.md"],
+ "note": "The common data reads the Kraken 1m history read only, the master tables of 2026-10-25 for the chart reading, and the engine's own modules for every level, touch, structure and gap. Only what did not exist was built: the events, the touch outcomes on every geometry, the reading of the 28 factors."
+}

@@ -1,0 +1,66 @@
+{
+ "item": "s3.2",
+ "date": "2026-10-27",
+ "round": 2,
+ "number": "lowest step kappa 0.65 (Location, on q07). Per step, the lowest question then the pooled: Bias 0.90 (q03) and 0.96 but too close over 15 percent on q04 (21.7) and q05 (16.7), Location 0.65 (q07) and 0.90, Time 1.00 and 1.00, Approach 0.80 (q12 0.8039) and 0.97. 60 new moments, 13 questions of version 2, 29 disagreements, 1 unreadable, 28 too close",
+ "pass": false,
+ "bar": {
+  "kappa_min": 0.6464
+ },
+ "steps": {
+  "Bias": {
+   "kappaLowest": 0.9,
+   "lowestQuestion": "q03",
+   "kappaPooled": 0.9601,
+   "tooCloseFails": {
+    "q04": 0.2167,
+    "q05": 0.1667
+   },
+   "pass": false
+  },
+  "Location": {
+   "kappaLowest": 0.6464,
+   "lowestQuestion": "q07",
+   "kappaPooled": 0.8953,
+   "tooCloseFails": {},
+   "pass": false
+  },
+  "Time": {
+   "kappaLowest": 1.0,
+   "lowestQuestion": "q09",
+   "kappaPooled": 1.0,
+   "tooCloseFails": {},
+   "pass": true
+  },
+  "Approach": {
+   "kappaLowest": 0.8039,
+   "lowestQuestion": "q12",
+   "kappaPooled": 0.9706,
+   "tooCloseFails": {},
+   "pass": true
+  },
+  "Trigger": {
+   "read": false,
+   "why": "no machine column at the touch, read in item s3.6 (open)"
+  },
+  "Risk": {
+   "read": false,
+   "why": "no machine column at the touch, read in item s3.6 (open)"
+  }
+ },
+ "round1": {
+  "kappa_min": 0.5328,
+  "Bias": 0.789,
+  "Location": 0.5328,
+  "Time": 1.0,
+  "Approach": 0.7312
+ },
+ "evidence": [
+  "03_reader/judge.py",
+  "03_reader/s32_history.py",
+  "03_reader/s32b.md",
+  "03_reader/questions.json",
+  "../../../tests/test_concepts_reader_judge.py"
+ ],
+ "note": "Round 2 under rules.md 2026-10-27 04:25 Berlin: the lowest question kappa governs a step, too close is left out of kappa and counted apart, over 15 percent fails the step. The machine is the key's reading.js rows, 70 of 70 equal to v36b-build/learning (judge.py --round b --check). Bias reaches 0.90 on kappa but fails on too close (q04 13 of 60, q05 10 of 60), real ties of a median 0.02 percent of the price. Location stays under 0.8: q07 0.65 (round 1 0.53), q08 0.71. Of q07's 10 disagreements 4 are the reader counting a gap made by the forming 15m candle, 4 the machine against the drawn gaps (m12, m16, m35, m49), 2 the picture (m05 axis short of the 1.5R price, m30 the forming candle inside the gap). Time 1.00. Approach 0.8039 on the line, the 4 q12 misses are the reader against volume the history confirms on 60 of 60. The 29 disagreeing (id, question) pairs are in reader/s32b-second.json for the second blind reader, not yet run. Data in %LOCALAPPDATA%/nexus-cockpit/research/concepts/reader (s32b-answers.json, s32b-judge.json, s32b-history.json, s32b-second.json)."
+}

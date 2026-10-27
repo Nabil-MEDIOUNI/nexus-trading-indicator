@@ -1,0 +1,8 @@
+{
+  "item": "s0.2",
+  "date": "2026-10-26",
+  "number": "commit 72924f8 on deep-research, branch concepts-research opened in the submodule and the parent, 09_concepts created with 00_program.md, ledger.md, rules.md, items.json, run_detached.ps1 and the eight stage folders",
+  "pass": true,
+  "evidence": ["00_program.md", "ledger.md", "rules.md", "items.json", "run_detached.ps1"],
+  "note": "Done by the orchestrator at 18:41 Berlin (13:41 New York) on 2026-10-26."
+}

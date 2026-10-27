@@ -1,0 +1,32 @@
+{
+ "item": "s2.5",
+ "date": "2026-10-27",
+ "number": "240,221,129 values compared on 140 touches of the final tables, 0 differ",
+ "pass": true,
+ "bar": {
+  "differences": 0
+ },
+ "evidence": [
+  "02_common/events.js",
+  "02_common/reading.js",
+  "02_common/cut.js",
+  "02_common/cut.md",
+  "02_common/events.md",
+  "02_common/reading.md",
+  "../../../tests/concepts-events.test.js",
+  "../../../tests/concepts-reading.test.js",
+  "../../../tests/concepts-touches.test.js",
+  "../../../tests/concepts-cut.test.js",
+  "%LOCALAPPDATA%/nexus-cockpit/research/concepts/learning/cut-BTC.json",
+  "%LOCALAPPDATA%/nexus-cockpit/research/concepts/learning/cut-ETH.json",
+  "%LOCALAPPDATA%/nexus-cockpit/research/concepts/learning/cut-SOL.json",
+  "%LOCALAPPDATA%/nexus-cockpit/research/concepts/learning/cut-DOGE.json",
+  "%LOCALAPPDATA%/nexus-cockpit/research/concepts/learning/cut-JTO.json",
+  "%LOCALAPPDATA%/nexus-cockpit/research/concepts/exam/cut-BTC.json",
+  "%LOCALAPPDATA%/nexus-cockpit/research/concepts/exam/cut-XRP.json",
+  "%LOCALAPPDATA%/nexus-cockpit/research/concepts/learning/cut-probe-ETH.json",
+  "%LOCALAPPDATA%/nexus-cockpit/research/concepts/exam/cut-probe-BTC.json",
+  "%LOCALAPPDATA%/nexus-cockpit/research/concepts/s25-diff.json"
+ ],
+ "note": "Two leaks closed. events.js: a window's openPrice is the last close at or before its open, known at the open (was the open of the first traded minute after it, learning JTO 2025-11-09 01:00 UTC now 0.78673, was 0.79114). reading.js: rTyp reads only the plays filled before the touch minute (exam XRP 2020-03-18 00:00 UTC now rTyp 0.9723 and sr15m_rev 0, the cut rebuild's values), and TT_COLS now holds rev_N1_P1_f0_fill (the first reading rebuild of 04:26 lacked it and gave every row a NaN rTyp, its three cut jobs were stopped). Each fix has a test that fails on the old code: concepts-events 11, concepts-reading 8, concepts-touches 13, all 32 pass. The v36a build was moved to concepts/v36a-build, the random baseline files and the two validation_families files copied back. Rebuilt in the queue from 04:12 to 04:35 Berlin (22:12 to 22:35 New York), jobs leak-events-1 and 2, leak-touches-1 to 3, leak-reading-1-b and 2-b, all exit 0, the rows unchanged (268,653, 102,691, 50,965). Against v36a only window open prices moved in the events (learning 337,547 events), the touch tables are byte for byte the same, rTyp moved on 3,453 learning rows (1,689 validation, 1,053 exam) and the zone states on 261 values (120, 91). The cut test ran from 04:35 to 04:44 Berlin (22:35 to 22:44 New York), one job per coin (leak-cut2-*), all exit 0, the control rebuild 0 differences, the probe counted on all 5 touches of learning ETH and exam BTC. The touches drawn differ from the v35 run because s2.2b changed the touch tables. The cut test ran again on the final tables (the stop never rounded, rules.md 2026-10-27 05:05, rebuilt by the jobs stopfix-b-touches-1 to 3 and stopfix-b-reading-1 and 2, ended 05:25 Berlin, 00:25 New York) from 05:31 to 05:38 Berlin (00:31 to 00:38 New York), the same seven jobs as leak-cut2 named final-cut-learning-BTC, ETH, SOL, DOGE, JTO and final-cut-exam-BTC and XRP, at most 4 at once, all exit 0: 240,221,129 values compared on 140 touches, 0 differ, the control rebuild 0 differences, no event missing or extra. The probe was not run again because cut.js is unchanged."
+}

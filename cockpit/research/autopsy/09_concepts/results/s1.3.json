@@ -1,0 +1,13 @@
+{
+  "item": "s1.3",
+  "date": "2026-10-26",
+  "number": "936 of 936 levels agree",
+  "pass": true,
+  "evidence": [
+    "01_audit/ledger_2020.py",
+    "01_audit/ledger_2020_mine.js",
+    "01_audit/ledger_2020.md",
+    "results/s1.3.json"
+  ],
+  "note": "36 coin days of 2020 on 12 days (seed 20261026), 24 thin coin days skipped, 0 differences, calibration BTC 2026-10-03 at 26 of 26."
+}

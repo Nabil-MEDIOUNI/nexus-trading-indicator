@@ -1,0 +1,304 @@
+{
+  "written": "2026-10-26, version 36",
+  "note": "The items of ledger.md. check.py ticks an item only from results/<item>.json: {item, date, number, pass, evidence: [files]}. A result whose evidence file is missing, whose pass is not true, or whose number does not meet the bar is not ticked.",
+  "items": {
+    "s0.1": {
+      "stage": 0,
+      "text": "The knowledge page"
+    },
+    "s0.2": {
+      "stage": 0,
+      "text": "The deep research committed, concepts-research opened"
+    },
+    "s0.3": {
+      "stage": 0,
+      "text": "The validation and exam years proven unread"
+    },
+    "s0.4": {
+      "stage": 0,
+      "text": "Candle quality per coin and year, 2019 to 2022"
+    },
+    "s0.5": {
+      "stage": 0,
+      "text": "The traded price: futures against spot"
+    },
+    "s0.6": {
+      "stage": 0,
+      "text": "The survivorship control"
+    },
+    "s0.7": {
+      "stage": 0,
+      "text": "The aim in numbers"
+    },
+    "s0.8": {
+      "stage": 0,
+      "text": "Today's score, the full result card"
+    },
+    "s0.9": {
+      "stage": 0,
+      "text": "The feature check"
+    },
+    "s0.10": {
+      "stage": 0,
+      "text": "The rule for new weeks, Wald's sequential test"
+    },
+    "s0.11": {
+      "stage": 0,
+      "text": "The definitions checked against the engine code and the Cockpit chart"
+    },
+    "s0.12": {
+      "stage": 0,
+      "text": "The trader's workload"
+    },
+    "s0.13": {
+      "stage": 0,
+      "text": "rules.md signed off by delegation, check.py written and tested"
+    },
+    "s1.1": {
+      "stage": 1,
+      "text": "Every suite green",
+      "bar": {
+        "failed": 0
+      }
+    },
+    "s1.2": {
+      "stage": 1,
+      "text": "The drawings against TradingView on the lean sample (closed on what the plan shows)"
+    },
+    "s1.3": {
+      "stage": 1,
+      "text": "The level ledger audit rerun on 2020 data"
+    },
+    "s1.4": {
+      "stage": 1,
+      "text": "Kraken against TradingView candles (closed on what the plan shows)"
+    },
+    "s1.5": {
+      "stage": 1,
+      "text": "The account simulation on hand made sequences"
+    },
+    "s1.6": {
+      "stage": 1,
+      "text": "The eight families rerun on learning, matching found.json one for one",
+      "bar": {
+        "mismatch": 0
+      }
+    },
+    "s2.1": {
+      "stage": 2,
+      "text": "The events table"
+    },
+    "s2.2": {
+      "stage": 2,
+      "text": "Reuse what exists"
+    },
+    "s2.3": {
+      "stage": 2,
+      "text": "The outcomes at the touches on every geometry"
+    },
+    "s2.4": {
+      "stage": 2,
+      "text": "The chart reading at every 5m close"
+    },
+    "s2.5": {
+      "stage": 2,
+      "text": "The cut test",
+      "bar": {
+        "differences": 0
+      }
+    },
+    "s2.6": {
+      "stage": 2,
+      "text": "The random entry test"
+    },
+    "s2.7": {
+      "stage": 2,
+      "text": "The accuracy test with planted edges"
+    },
+    "s2.8": {
+      "stage": 2,
+      "text": "The families on the validation years, read once"
+    },
+    "s3.1": {
+      "stage": 3,
+      "text": "Drawings against TradingView",
+      "bar": {
+        "agreement": 1.0
+      }
+    },
+    "s3.2": {
+      "stage": 3,
+      "text": "The chart reader against the machine's reading, kappa 0.8 per step",
+      "bar": {
+        "kappa_min": 0.8
+      }
+    },
+    "s3.3": {
+      "stage": 3,
+      "text": "The chart reader's consistency on 10 moments read twice"
+    },
+    "s3.4": {
+      "stage": 3,
+      "text": "The second independent script",
+      "bar": {
+        "agreement": 1.0
+      }
+    },
+    "s3.5": {
+      "stage": 3,
+      "text": "The events against the independent level calculator, 95 percent both ways",
+      "bar": {
+        "match": 0.95
+      }
+    },
+    "s3.6": {
+      "stage": 3,
+      "text": "The fib rule against the Cockpit chart's swings, 90 percent",
+      "bar": {
+        "match": 0.9
+      }
+    },
+    "s3.7": {
+      "stage": 3,
+      "text": "Cut, random entry and accuracy",
+      "bar": {
+        "found_60_150": 0.8
+      }
+    },
+    "s4.1": {
+      "stage": 4,
+      "text": "4a. The families' other side"
+    },
+    "s4.2": {
+      "stage": 4,
+      "text": "4a2. Why the families fell"
+    },
+    "s4.3": {
+      "stage": 4,
+      "text": "4b. The levers alone"
+    },
+    "s4.4": {
+      "stage": 4,
+      "text": "The early answer after 4b"
+    },
+    "s4.5": {
+      "stage": 4,
+      "text": "4c. The full map"
+    },
+    "s4.6": {
+      "stage": 4,
+      "text": "4d. The pages"
+    },
+    "s5.1": {
+      "stage": 5,
+      "text": "Every loss read"
+    },
+    "s5.2": {
+      "stage": 5,
+      "text": "The changes measured on all trades"
+    },
+    "s5.3": {
+      "stage": 5,
+      "text": "The lessons ledger"
+    },
+    "s5.4": {
+      "stage": 5,
+      "text": "Discovery"
+    },
+    "s5.5": {
+      "stage": 5,
+      "text": "Removed in version 36 (the trader's eye)",
+      "removed": true
+    },
+    "s6.1": {
+      "stage": 6,
+      "text": "The families from the strongest cells, written before any test"
+    },
+    "s6.2": {
+      "stage": 6,
+      "text": "Each alone, then together"
+    },
+    "s6.3": {
+      "stage": 6,
+      "text": "The ablation"
+    },
+    "s6.4": {
+      "stage": 6,
+      "text": "Every kept rule in plain words"
+    },
+    "s7.1": {
+      "stage": 7,
+      "text": "Four folds"
+    },
+    "s7.2": {
+      "stage": 7,
+      "text": "The simple method beside it"
+    },
+    "s7.3": {
+      "stage": 7,
+      "text": "The method holds or is fixed"
+    },
+    "s8.1": {
+      "stage": 8,
+      "text": "Round 1 of the validation"
+    },
+    "s8.2": {
+      "stage": 8,
+      "text": "The rounds stopped"
+    },
+    "s9.1": {
+      "stage": 9,
+      "text": "The system on both records"
+    },
+    "s9.2": {
+      "stage": 9,
+      "text": "Setups, not whole families"
+    },
+    "s9.3": {
+      "stage": 9,
+      "text": "Built for passes"
+    },
+    "s9.4": {
+      "stage": 9,
+      "text": "The final exam"
+    },
+    "s10.1": {
+      "stage": 10,
+      "text": "What held and what failed, for the trader",
+      "needs_trader": true
+    },
+    "s10.2": {
+      "stage": 10,
+      "text": "The setups rebuilt with the word",
+      "needs_trader": true
+    },
+    "s10.3": {
+      "stage": 10,
+      "text": "live-vs-backtest, the detector stressed, every suite green"
+    },
+    "s11.1": {
+      "stage": 11,
+      "text": "The report"
+    },
+    "s12.1": {
+      "stage": 12,
+      "text": "Each week judged"
+    },
+    "s12.2": {
+      "stage": 12,
+      "text": "A second fresh period"
+    },
+    "s12.3": {
+      "stage": 12,
+      "text": "Each cycle budgeted and reported"
+    },
+    "s12.4": {
+      "stage": 12,
+      "text": "Every try counted"
+    },
+    "s0.14": {
+      "stage": 0,
+      "text": "The chart reader built and tested (03_reader/shoot.js)"
+    }
+  }
+}

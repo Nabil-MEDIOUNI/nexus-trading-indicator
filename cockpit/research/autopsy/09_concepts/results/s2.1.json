@@ -1,0 +1,13 @@
+{
+ "item": "s2.1",
+ "date": "2026-10-26",
+ "number": "275,640 touches on the learning set, 15 of 15 coins, the pre-check subset 49,690 touches at 67.4 percent beyond on the 5m close against the quoted 49,605 at 70",
+ "pass": true,
+ "evidence": [
+  "02_common/events.js",
+  "02_common/events_counts.py",
+  "02_common/events.md",
+  "../../../tests/concepts-events.test.js"
+ ],
+ "note": "Every coin of the three sets is built (learning 15, validation 12 with candles and 3 empty, exam 9 with candles and 6 empty), the test passes 8 of 8, the jsonl line counts match the summaries and the files are sorted by knownAt."
+}

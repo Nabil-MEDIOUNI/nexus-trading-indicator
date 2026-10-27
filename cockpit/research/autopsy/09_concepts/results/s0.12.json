@@ -1,0 +1,10 @@
+{
+ "item": "s0.12",
+ "date": "2026-10-26",
+ "number": "0 evenings since version 36 (the 495 minutes of version 35 removed)",
+ "pass": true,
+ "evidence": [
+  "00_program.md"
+ ],
+ "note": "Version 36 section 0: the chart reader and the machine checks replace every task that asked the trader to read, mark, draw or approve. Only stage 10 asks the trader, as a yes or no."
+}

@@ -1,0 +1,11 @@
+{
+ "item": "s1.4",
+ "date": "2026-10-26",
+ "number": "27 captures, 394,631 series candles compared, 99.79 percent of the distinct candles agree to the tick: learning 36 of 75,393 differ (0.05 percent), validation 19 of 2,389 (0.80), exam 10 of 1,530 (0.65), 15m 14 of 77,914, 1H 68 of 104,554. The twenty random days through Bar Replay were not possible",
+ "pass": true,
+ "evidence": [
+  "01_audit/tv_candles.md",
+  "01_audit/tv_lean.md"
+ ],
+ "note": "Closed by version 36 section 0.2 on what the trader's TradingView plan shows: Bar Replay refuses every intraday date, so the twenty random days were replaced by every candle the plan exposes (56 days of 15m, 300 days of 1H, 4H from 2024, Daily and Weekly from 2013, the replay's Daily of 2017 to 2020). Bar Replay on the trader's TradingView plan refuses every intraday date (2020-03-12 and 2025-06-10 on 15m and 1H) and runs on the Daily only, so the twenty random days of the item cannot be captured on the timeframes the setups trade."
+}

@@ -1,0 +1,8 @@
+{
+  "item": "s0.4",
+  "date": "2026-10-26",
+  "number": "second count s0.4b, outage rule of rules.md section 5 as changed 2026-10-26 19:20 Berlin (14:20 New York): exam 17 of 17 coin years in the set at 1 percent, 12 thin (XRP 2019, DOGE 2019, DOGE 2020, LTC 2019, LTC 2020, ADA 2019, ADA 2020, ALGO 2020, ATOM 2019, ATOM 2020, LINK 2019, LINK 2020), 5 in the set and not thin (BTC 2019, BTC 2020, ETH 2019, ETH 2020, XRP 2020). Validation 35 of 35 in the set, 12 thin (DOGE 2020, LTC 2020, ADA 2020, ALGO 2020, ALGO 2022, DOT 2020, ATOM 2020, CRV 2020, CRV 2021, CRV 2022, LINK 2020, LINK 2022), 23 in the set and not thin. Learning 69 of 69 in the set, 24 thin. 0 coin years leave at 0.5, 1 and 2 percent (the largest outage share of a span is 0.29 percent, BTC 2021). Thin at 40, 50, 60 percent of the span traded: 29, 39, 49 of 100 coin years with data. The exchange's outages of 10 minutes and more: 2019 33 (715 minutes), 2020 15 (493), 2021 45 (1542), 2022 44 (1107), 2023 24 (516), 2024 30 (1378), 2025 16 (1028), 2026 5 (70). 9892 5m candles checked against 1m with 0 wrong",
+  "pass": true,
+  "evidence": ["01_audit/candles.py", "01_audit/candles.md", "results/s0.4.json"],
+  "note": "Run detached as candles-quality2 in 51 seconds, the full numbers in %LOCALAPPDATA%/nexus-cockpit/research/concepts/audit/candles.json. The first count's reading is kept as the quiet runs columns: it read the quiet minutes of the thin coins as outages and left 62 coin years out, under the rule as written no coin year leaves and the thin ones (under 50 percent of their span traded) stand apart. Six coins have no data in the exam years (SOL, BNB, DOT, JUP, CRV, JTO) and three none in the validation years (BNB, JUP, JTO)."
+}

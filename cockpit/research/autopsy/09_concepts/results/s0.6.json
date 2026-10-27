@@ -1,0 +1,8 @@
+{
+  "item": "s0.6",
+  "date": "2026-10-26",
+  "number": "3 coins (EOS, REP, QTUM), 365,569 candles for 2019-01-01 to 2020-06-30 in survivors.sqlite",
+  "pass": true,
+  "evidence": ["01_audit/survivors.py", "01_audit/survivors.md"],
+  "note": "EOS and REP are delisted from Kraken and QTUM faded to 11 percent of its 2019 traded value. The candles are stored in %LOCALAPPDATA%/nexus-cockpit/research/concepts/survivors/survivors.sqlite and recounted by a second script. The three coin years are thin (7 to 32 percent of minutes with a candle, 50 to 85 percent of minutes in runs of 10 or more missing minutes), like ADA, ATOM and LINK in 2019, so the trader must say in rules.md whether an outage is a run of quiet minutes or an exchange outage before the 1 percent rule is applied."
+}

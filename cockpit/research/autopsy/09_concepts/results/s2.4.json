@@ -1,0 +1,13 @@
+{
+ "item": "s2.4",
+ "date": "2026-10-26",
+ "number": "275,640 reading rows on the learning set (433,635 on the three sets, every one joined to its touch row with row5 equal), 28 of 28 factors with data in 71 columns, the Liquidity Swings zone volume NaN",
+ "pass": true,
+ "evidence": [
+  "02_common/reading.js",
+  "02_common/reading_counts.js",
+  "02_common/reading.md",
+  "../../../tests/concepts-reading.test.js"
+ ],
+ "note": "Every coin of the three sets is built in four queue jobs with exit code 0 (learning 15 with rows, validation 12, exam 9, 45 files whose sizes match their 74 columns), the test passes 5 of 5 and fails 4 of 5 with the reading moved onto the touch candle, and the two zone volume columns are NaN because the engine gives no zone volume as it stood."
+}

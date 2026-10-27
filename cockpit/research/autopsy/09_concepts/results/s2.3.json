@@ -1,0 +1,13 @@
+{
+ "item": "s2.3",
+ "date": "2026-10-26",
+ "number": "275,640 rows on the learning set, N1 with P1 at 1.5R continuation 42.4 percent of 191,768 trades and reversal 41.2 percent of 192,800 (the pre-check subset 43.3 and 41.2 against the quoted 43.3 and 41.3)",
+ "pass": true,
+ "evidence": [
+  "02_common/touches.js",
+  "02_common/touches_counts.js",
+  "02_common/touches.md",
+  "../../../tests/concepts-touches.test.js"
+ ],
+ "note": "Every coin of the three sets is built (learning 15 with rows, validation 12 with rows and 3 empty, exam 9 with rows and 6 empty, 45 files whose sizes match their columns), the test passes 8 of 8 with the range tree equal to a naive walk on 1,000 random plays, and a coin takes 8 to 49 seconds."
+}

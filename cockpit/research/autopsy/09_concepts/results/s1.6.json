@@ -1,0 +1,16 @@
+{
+ "item": "s1.6",
+ "date": "2026-10-26",
+ "number": "11306 of 11306 one for one",
+ "pass": true,
+ "bar": {
+  "mismatch": 0
+ },
+ "evidence": [
+  "01_audit/families_rerun.md",
+  "01_audit/families_rerun.py",
+  "01_audit/families_rerun_check.py",
+  "results/s1.6.json"
+ ],
+ "note": "11306 of 11306 trades of found.json matched the rerun on id, coin, side, orderAt, entry, stop, target and R, 0 only in found.json, 0 only in the rerun, 0 differing."
+}

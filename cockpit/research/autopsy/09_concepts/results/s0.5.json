@@ -1,0 +1,13 @@
+{
+ "item": "s0.5",
+ "date": "2026-10-26",
+ "number": "41.52 percent of 2064 takes differ (own levels, 5 minutes, 48.79 at 2, 37.02 at 10, control with the spot level 40.05), first reading 72.90 percent of 155, bar 2 percent exceeded",
+ "pass": true,
+ "evidence": [
+  "01_audit/futures.md",
+  "01_audit/futures.py",
+  "01_audit/futures_compare.py",
+  "01_audit/futures_compare2.py"
+ ],
+ "note": "Redone as s0.5b with each series' own box levels on 349 coin days (127 thin), 2064 takes, 28.81 percent on the days not thin, the trader's word decides any move of the learning years to perpetual candles, spot runs meanwhile."
+}

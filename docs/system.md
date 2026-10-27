@@ -70,6 +70,15 @@ search never read. The next hold out is the forward record.
 
 ## What is open
 
+0. **The killzone research** (branch `concepts-research`, from 2026-10-26 18:34 Berlin, 13:34 New York): the program
+   `cockpit/research/autopsy/09_concepts/00_program.md` (version 35), its checklist `09_concepts/ledger.md` (ticked only by
+   `check.py` from result files), its fixed values `09_concepts/rules.md` (for the trader's sign off), the items that need
+   the trader decided by the chart reader since version 36 (section 0 of the program, no manual work). State at 07:00 Berlin
+   on 2026-10-27: stage 0 done, stage 1 waits for the suites only, stage 2 waits for the planted edges (with the map), stage 3
+   has the drawings, the second script (2,758 of 2,758 trades), the events check (2,160 of 2,160 levels) and the repeats
+   done, the chart reader at 0.65 on Location after two rounds. Found: the eight families made 41.7 percent at 1.5R on the
+   validation years (2,727 trades), a random entry wins 41.95 percent, a touch about 42 both ways. The next session starts
+   from the ledger's Handoff: the chart reader round 3, the fib rule, then stage 4.
 1. The forward record on the fixed engine, from 2026-10-25: the only honest exam left for the eight families (the six exam
    months and the hold out of the deep research are both read). Weeks, not hours.
 2. The hold out survivors of the deep research (`cockpit/research/autopsy/08_deep/held_round1.json`, `round2.json`: a
@@ -140,6 +149,45 @@ the scenario columns (`openPosPD`, `seqLondon`, `seqNYAM`, `m5Before`, `depthAtr
 `AUTOPSY_START`, the master tables of `edge/v2` through `EDGE_OUT`), rows of pairs the engine no longer has skipped.
 
 ## Decisions
+
+**2026-10-26 23:00 Berlin, the killzone research version 36: no manual work for the trader.** The trader: "no html file,
+instead let Claude decide based on the Cockpit's actual chart and features, no manual work for me". The standalone review
+page (35 definitions with charts drawn by a research script, 60 blind readings, 30 marked charts, 30 fib placements, 50
+trades, about 12 evenings) is retired to `%LOCALAPPDATA%/nexus-cockpit/research/concepts/retired/`. Alternatives weighed:
+(a) the same tasks on the Cockpit's chart for the trader, rejected because the trader asked for no manual work and most of
+them are already settled by machine checks (the independent level calculator agreed 936 of 936 levels on 2020, the
+families rebuilt 11,306 of 11,306); (b) dropping every reading check, rejected because the chart reading must still be
+proven to match what the chart shows; (c) a chart reader, a Claude agent reading screenshots of the Cockpit's own replay
+(`/chart/<COIN>/<tf>?at=<minute>` on a probe server, never 8000), blind to the machine's reading, judged by kappa:
+chosen. The reader never decides a trade. The open questions were decided by delegation in `rules.md` (the years stay,
+spot for every set with the families rerun on perpetual candles at stage 9, bad prints over 10 percent cut, the entry
+minute for the account, 50 passes a year kept as the reference beside the real pace of about 22). Stage 10 still waits
+for the trader's yes.
+
+**2026-10-26 night, the killzone research (stage 0 to 2).** The trader's program `09_concepts/00_program.md` is run as written,
+with these choices made before building. (a) What is reused, never rebuilt: the master tables `research/edge/v2` (every 5m,
+15m, 1H, 4H, Daily and Weekly candle of 2017-01-01 to 2026-10-25 with 127 columns known at its close, so the chart reading of
+5.5 at every 5m close is read from them where a factor has a column), the window rows `session-edge2/v6` and `v7-gap` (every
+window of 2017 to 2026 against its reference session), the level takes base of the deep research (`08_deep/level_takes.js`,
+which takes a date range), the families' trades `04_setups/found.json`, the level ledger and the engine modules. Rejected: a
+second master table for the new factors (hours of compute, the same engine code), and reading the factors from the window rows
+alone (they know the session references only). (b) What is built once in `09_concepts/02_common/`: the events table from the
+1m candles with the engine's own modules (sessions and day levels from `killzone-setups.js`, touches from `level-ledger.js`,
+structure events from `market.js`, FVG from `fvg.js`), each event stamped with the minute it became known. The touch outcomes:
+every touch of the levels of 5.1 played on every geometry of 5.4, both sides, on the 1m candles, entries at the next 1m open
+and 1, 2 and 5 minutes later. The factors of 5.5 that have no column (the day's sequence, whipsaws today, levels taken on the
+way, the box's range against its 20 days, the opening range, the level's age, the touch candle's volume, the nearest untouched
+level each way, the last take today) computed from the events. (c) The three sets are built in the same pass by the same code
+and written to three folders, `learning`, `validation` and `exam`, under `%LOCALAPPDATA%/nexus-cockpit/research/concepts/`.
+Every analysis script of stages 4 to 7 reads the learning folder by a constant, and the ledger logs every reader of the other
+two. Rejected: building the learning years first and the others later (a second code path, and the program asks for equal
+treatment). (d) The fact found while proving the years unread (`01_audit/unread.md`): three retired programs judged candidates on
+2019-01-01 to 2022-10-17 (the session edge second round D139 to D141, the edge program D142 to D144, the Binance program
+before the reset): 1,197 candidates in three reads, 17 accepted, none of them running today. No learning search of the eight
+families or their candidates read those years, every base cuts at 2022-04-25 or 2022-10-17, but the families' 36 condition
+columns are the second round's feature vocabulary. The validation and the exam stay as the program sets them for now, with
+the reads written beside them, and the trader decides whether they hold or the exam moves to the new weeks of stage 12. (e) Nothing touches `04_setups/`, the Cockpit pages, the trader's
+server or the detector before stage 10 and the trader's word.
 
 **2026-10-25 night, the deep research.** The trader asked for one program in seven stages (the map of every level in every
 window, the winners against the losers of the families, the search on the pairs without a setup, the retracement entry as a
