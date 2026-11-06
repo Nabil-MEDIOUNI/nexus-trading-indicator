@@ -9,7 +9,6 @@ node_modules/
 dist/
 build/
 coverage/
-package-lock.json
 
 # Test output and scratch files
 test-results/
@@ -32,4 +31,6 @@ __pycache__/
 # Cockpit data: generated or private (the trader's own trades never go into git)
 .cache/
 cockpit/data/
-cockpit/research/data/
+
+# Reports the research builders write beside their code
+cockpit/research/autopsy/09_concepts/02_common/random.md

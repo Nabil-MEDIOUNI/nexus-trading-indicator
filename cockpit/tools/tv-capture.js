@@ -16,14 +16,15 @@ const load = (file) => import(pathToFileURL(path.join(MCP_DIR, "src", file)).hre
 
 // Runs inside the TradingView page. Primitive x values are positions in the study's index table, which point at bars of the
 // main series; a position past the last bar is a point in the future (a line extended to the right).
-const EXTRACT = `(() => {
+// study: a regular expression for the indicator's name (Nexus by default; --study "Liquidity Swings" for another one)
+const extractFor = (study) => `(() => {
   const m = window.TradingViewApi.activeChart()._chartWidget.model().model();
   const bars = m.mainSeries().bars(), n = bars.size(), first = bars.first().index;
-  const barAt = (i) => { const v = bars.valueAt(i); return v ? [v[0] * 1000, v[1], v[2], v[3], v[4]] : null; };
+  const barAt = (i) => { const v = bars.valueAt(i); return v ? [v[0] * 1000, v[1], v[2], v[3], v[4], v[5] || 0] : null; };
   const candles = []; for (let i = first; i < first + n; i++) { const b = barAt(i); if (b) candles.push(b); }
   const step = candles.length > 1 ? candles[1][0] - candles[0][0] : 0, lastIdx = first + n - 1, lastT = candles[candles.length - 1][0];
-  const src = m.dataSources().find((s) => s.metaInfo && s.metaInfo() && /Nexus/.test(s.metaInfo().description || ""));
-  if (!src) return JSON.stringify({ error: "The Nexus indicator is not on the chart." });
+  const src = m.dataSources().find((s) => s.metaInfo && s.metaInfo() && new RegExp(${JSON.stringify(study)}).test(s.metaInfo().description || ""));
+  if (!src) return JSON.stringify({ error: "The indicator " + ${JSON.stringify(study)} + " is not on the chart." });
   const idx = src._graphics._indexes;
   const timeOf = (x) => { const bi = idx[x]; if (bi === undefined || bi < -1e5) return null; return bi <= lastIdx ? (bars.valueAt(bi) || [null])[0] * 1000 : lastT + (bi - lastIdx) * step; };
   const pc = src._graphics._primitivesCollection;
@@ -35,6 +36,7 @@ const EXTRACT = `(() => {
   for (let i = first; i < first + n; i++) { const v = data.valueAt(i); ema.push(v ? [v[0] * 1000, v[1], v[3]] : null); }
   return JSON.stringify({ symbol: m.mainSeries().symbol(), resolution: m.mainSeries().interval(), candles, emaPlots: plots, ema, lines, labels, boxes });
 })()`;
+const EXTRACT = extractFor("Nexus");
 
 async function krakenCandles(pair, minutes) {
   const j = await (await fetch(`https://api.kraken.com/0/public/OHLC?pair=${pair}&interval=${minutes}`)).json();
@@ -47,13 +49,14 @@ async function main() {
   const argv = process.argv.slice(2);
   const symbol = flag(argv, "symbol", "KRAKEN:BTCUSD"), tf = flag(argv, "tf", "15");
   const out = flag(argv, "out", path.join(__dirname, "..", "tests", "fixtures", "tv"));
+  const study = flag(argv, "study", "Nexus");
   const conn = await load("connection.js"), chart = await load("core/chart.js");
   await chart.setSymbol({ symbol });
   await chart.setTimeframe({ timeframe: tf });
   await new Promise((r) => setTimeout(r, 5000)); // the indicator recalculates on the new data
   // Show more history, so more of what the indicator drew has candles under it (TradingView loads the range on demand).
   const bars = flag(argv, "bars", 1500, { type: "int", min: 100, max: 20000 });
-  const minutes = { D: 1440, "1D": 1440, W: 10080 }[tf] || +tf;
+  const minutes = { D: 1440, "1D": 1440, W: 10080, "1W": 10080, M: 43200, "1M": 43200 }[tf] || +tf;
   const want = Date.now() - bars * minutes * MIN_MS;
   for (let k = 0; k < 8; k++) {
     const first = await conn.evaluate("window.TradingViewApi.activeChart()._chartWidget.model().model().mainSeries().bars().first().value[0] * 1000");
@@ -63,7 +66,7 @@ async function main() {
   }
   await conn.evaluate("window.TradingViewApi.activeChart()._chartWidget.model().timeScale().scrollToRealtime()");
   await new Promise((r) => setTimeout(r, 3000));
-  const raw = await conn.evaluate(EXTRACT);
+  const raw = await conn.evaluate(extractFor(study));
   const cap = JSON.parse(typeof raw === "string" ? raw : raw.result || raw);
   if (cap.error) throw new Error(cap.error);
   const pair = symbol.split(":")[1];
@@ -71,7 +74,8 @@ async function main() {
   // before the first chart candle, then the chart goes back to where it was.
   cap.htf = {};
   const firstT = cap.candles[0][0];
-  for (const k of ["60", "240", "D", "W"]) {
+  const withHtf = flag(argv, "htf", "1") !== "0"; // --htf 0: an indicator that reads the chart's own candles only (faster)
+  for (const k of withHtf ? ["60", "240", "D", "W"] : []) {
     await chart.setTimeframe({ timeframe: k });
     await new Promise((r) => setTimeout(r, 3000));
     for (let n = 0; n < 8; n++) {
@@ -86,11 +90,12 @@ async function main() {
   await chart.setTimeframe({ timeframe: tf });
   cap.capturedAt = new Date().toISOString();
   fs.mkdirSync(out, { recursive: true });
-  const file = path.join(out, `${pair}-${tf}.json`);
+  const file = path.join(out, `${pair}-${tf}${study === "Nexus" ? "" : "-" + study.toLowerCase().replace(/[^a-z0-9]+/g, "-")}.json`);
+  cap.study = study;
   fs.writeFileSync(file, JSON.stringify(cap));
   console.log(`${file}: ${cap.candles.length} candles, ${cap.lines.length} lines, ${cap.labels.length} labels, ${cap.boxes.length} boxes`);
   process.exit(0); // the CDP connection keeps node alive
 }
 
 if (require.main === module) run(main, { name: "tv_capture" });
-module.exports = { EXTRACT };
+module.exports = { EXTRACT, extractFor };

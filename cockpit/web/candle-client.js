@@ -1,0 +1,62 @@
+// The one place the page asks the server for candles (/api/candles). Requests that are the same are asked once: one in flight is
+// shared, an answer is kept for a few seconds. The chart's higher timeframes and the Nexus table ask for the same standard window
+// (recent(): the last 1000 candles with the forming one), so a coin switch asks for each timeframe once, not two or three times.
+//
+//   CandleClient.get(coin, tf, from, to, forming, stored) -> Promise<{ bars, gone, holes, upstreamError }>   bars: { time, open, high, low, close, volume }; stored: no wait on Kraken
+//   CandleClient.recent(coin, tf)                 -> the last 1000 candles of tf, the forming one included
+//   CandleClient.at(coin, tf, moment)             -> the 1000 candles of tf closed by a past moment, plus the one forming then
+//   window event "nexus:upstream": detail { coin, tf, message } when Kraken could not be reached, null when a full answer came
+const CandleClient = (function () {
+  const MIN = 60000, TF_MS = { "1m": MIN, "5m": 5 * MIN, "15m": 15 * MIN, "1h": 60 * MIN, "4h": 240 * MIN, "1d": 1440 * MIN, "1w": 10080 * MIN, "1M": 43200 * MIN };
+  const KEEP_MS = 5000, RECENT = 1000;
+  const cache = new Map(); // key -> { at, promise }
+  const toBar = (r) => ({ time: r[0], open: r[1], high: r[2], low: r[3], close: r[4], volume: r[5] || 0 });
+  // stored: answer at once from what the server has stored (no wait on Kraken); the newest candles come with the socket
+  function get(coin, tf, from, to, forming, stored) {
+    const key = `${coin}|${tf}|${Math.floor(from)}|${Math.floor(to)}|${forming ? 1 : 0}|${stored ? 1 : 0}`, now = Date.now();
+    const hit = cache.get(key);
+    if (hit && now - hit.at < KEEP_MS) return hit.promise;
+    const promise = (async () => {
+      const res = await fetch(`/api/candles?coin=${coin}&tf=${tf}&from=${Math.floor(from)}&to=${Math.floor(to)}&forming=${forming ? 1 : 0}${stored ? "&fetch=0" : ""}`, { cache: "no-store" });
+      const d = await res.json().catch(() => ({}));
+      if (!res.ok) throw new Error(d.message || d.error || `The server answered ${res.status}`);
+      const bars = (d.candles || []).map(toBar);
+      if (d.forming) bars.push(toBar(d.forming));
+      // the server could not reach Kraken: the stored candles came back, the newest may be missing. The page says so (never a
+      // silent, stale chart: 2026-10-04, a company proxy's certificate). A full answer clears it.
+      if (!stored) window.dispatchEvent(new CustomEvent("nexus:upstream", { detail: d.upstreamError ? { coin, tf, message: d.upstreamError } : null }));
+      // holes: [a, b] open times the server has no candle for (2026-10-31: never read as a quiet market)
+      return { bars, gone: !!d.gone, holes: Array.isArray(d.holes) ? d.holes : [], upstreamError: d.upstreamError || null };
+    })();
+    cache.set(key, { at: now, promise });
+    promise.catch(() => cache.delete(key)); // a failure is asked again next time
+    if (cache.size > 200) for (const [k, v] of cache) if (now - v.at > KEEP_MS) cache.delete(k);
+    return promise;
+  }
+  // the window shared by the chart's higher timeframes and the table: bounds on candle edges, so the same within one candle
+  function recent(coin, tf) {
+    const ms = TF_MS[tf], open = Math.floor(Date.now() / ms) * ms;
+    return get(coin, tf, open - RECENT * ms, open + ms, true);
+  }
+  // a moment in the past (the replay, the review): what each timeframe looked like then. Its candles closed by the moment, and
+  // the one still forming then built from a lower timeframe up to the moment, like TradingView's replay. The chart and the
+  // Nexus table both use these, so the table at a moment is the same whatever the chart's timeframe (2026-10-04).
+  const BASE = { "5m": "1m", "15m": "1m", "1h": "1m", "4h": "5m", "1d": "15m", "1w": "1h", "1M": "1h" };
+  const DAY = 1440 * MIN;
+  const openAt = (tf, t) => (tf === "1w" ? Math.floor((t - 4 * DAY) / TF_MS[tf]) * TF_MS[tf] + 4 * DAY : Math.floor(t / TF_MS[tf]) * TF_MS[tf]); // weeks open on Monday
+  async function formingAt(coin, tf, open, moment) {
+    const b = BASE[tf]; if (!b || moment <= open) return null;
+    const bms = TF_MS[b], { bars } = await get(coin, b, open, moment, false); // then only the candles closed by the moment
+    const l = bars.filter((x) => x.time >= open && x.time + bms <= moment);
+    if (!l.length) return null;
+    return { time: open, open: l[0].open, high: Math.max(...l.map((x) => x.high)), low: Math.min(...l.map((x) => x.low)), close: l[l.length - 1].close, volume: l.reduce((a, x) => a + (x.volume || 0), 0) };
+  }
+  async function at(coin, tf, moment) {
+    const ms = TF_MS[tf], open = openAt(tf, moment);
+    const [{ bars }, forming] = await Promise.all([get(coin, tf, open - RECENT * ms, open, false), formingAt(coin, tf, open, moment).catch(() => null)]);
+    const closed = bars.filter((b) => b.time < open && b.time + ms <= moment);
+    if (forming) closed.push(forming);
+    return { bars: closed };
+  }
+  return { get, recent, at, formingAt, openAt, TF_MS };
+})();

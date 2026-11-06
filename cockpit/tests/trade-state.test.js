@@ -2,7 +2,7 @@
 const test = require("node:test");
 const assert = require("node:assert");
 const { tradeState, resolveTrade } = require("../engine/trade-state.js");
-const J = require("../engine/journal-rules.js");
+const J = require("../engine/journal.js");
 
 const MS5 = 300000, MS15 = 900000;
 const T0 = Date.UTC(2026, 8, 21, 8, 0); // 10:00 Berlin, a 15m and 5m boundary
@@ -37,7 +37,7 @@ test("stop and target come from candles that opened at or after the entry", () =
   assert.strictEqual(s.state, "stop");
   assert.strictEqual(s.resolvedAt, T0);
   assert.strictEqual(s.exitPrice, 99);
-  assert.ok(s.rMultiple < -1);
+  assert.strictEqual(s.rMultiple, -1); // D179: no fee is modeled
   const t = tradeState(trade, [...range(T0 - 3 * MS5, 3), bar(T0 + MS5, 100, 101.7, 99.9, 101)], T0 + 4 * MS5, null);
   assert.strictEqual(t.state, "target");
   assert.strictEqual(t.resolvedAt, T0 + MS5);

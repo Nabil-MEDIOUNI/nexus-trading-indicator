@@ -16,13 +16,21 @@ server = base.server
 class RawApi:
     """One HTTP/1.1 connection with full control of the request headers."""
 
+    made = []  # D180: every connection a test opened, closed when the tests end (no ResourceWarning in the run)
+
     def __init__(self, port):
         self.conn = http.client.HTTPConnection("127.0.0.1", port, timeout=10)
+        RawApi.made.append(self.conn)
 
     def get(self, path, headers=None, method="GET", body=None):
         self.conn.request(method, path, body=body, headers=headers or {})
         res = self.conn.getresponse()
         return res, res.read()
+
+
+def tearDownModule():
+    for conn in RawApi.made:
+        conn.close()
 
 
 class PerformanceTests(base.ServerCase):
@@ -37,6 +45,88 @@ class PerformanceTests(base.ServerCase):
         self.assertEqual(res.getheader("Content-Type"), "text/css; charset=utf-8")
         with open(os.path.join(server.WEB_DIR, "style.css"), "rb") as f:
             self.assertEqual(gzip.decompress(body), f.read())
+
+    def test_the_lists_backtest_rows_come_lean_and_whole_one_by_one_and_large_answers_compressed(
+        self,
+    ):
+        # D179: the lists' load was 21 MB, nine tenths the backtest's facts and study text: a backtest row comes without them,
+        # its whole record by /api/lab/findings/one, a large answer gzipped when the browser takes it
+        os.makedirs(server.LAB_DIR, exist_ok=True)
+        path = os.path.join(server.LAB_DIR, "findings.json")
+        facts = [{"t": 1, "text": "x" * 200}] * 8
+        rows = [
+            {
+                "id": f"found|BTC|{i}|1|a",
+                "source": "autopsy",
+                "coin": "BTC",
+                "side": 1,
+                "setup": "A: x, y",
+                "orderAt": 1000 + i,
+                "entry": 1.0,
+                "stop": 0.99,
+                "target": 1.015,
+                "facts": facts,
+                "study": "s" * 300,
+                "result": {"exit": "target", "R": 1.5, "at": 2000 + i},
+            }
+            for i in range(2000)
+        ] + [
+            {
+                "id": "live|BTC|a|1|1",
+                "source": "live",
+                "coin": "BTC",
+                "side": 1,
+                "setup": "A: x, y",
+                "orderAt": 5,
+                "entry": 1.0,
+                "stop": 0.99,
+                "target": 1.015,
+                "facts": facts,
+                "live": {"state": "active", "since": 5},
+            }
+        ]
+        with open(path, "w", encoding="utf-8") as f:
+            json.dump(rows, f)
+        try:
+            res, body = self.raw().get(
+                "/api/lab/findings?archived=1&lean=1", {"Accept-Encoding": "gzip"}
+            )
+            self.assertEqual(res.status, 200)
+            self.assertEqual(res.getheader("Content-Encoding"), "gzip")
+            got = {f["id"]: f for f in json.loads(gzip.decompress(body))["findings"]}
+            bt = got["found|BTC|7|1|a"]
+            self.assertTrue(bt["lean"])
+            self.assertNotIn("facts", bt)
+            self.assertNotIn("study", bt)
+            self.assertEqual(
+                len(got["live|BTC|a|1|1"]["facts"]), 8
+            )  # a live row keeps its facts
+            res, body = self.raw().get(
+                "/api/lab/findings/one?id=" + "found%7CBTC%7C7%7C1%7Ca"
+            )
+            one = json.loads(body)["finding"]
+            self.assertEqual(len(one["facts"]), 8)
+            self.assertEqual(one["study"], "s" * 300)
+            res, _ = self.raw().get("/api/lab/findings/one?id=nope")
+            self.assertEqual(res.status, 404)
+            res, body = self.raw().get(
+                "/api/lab/findings?archived=1&lean=1"
+            )  # no gzip asked: plain
+            self.assertIsNone(res.getheader("Content-Encoding"))
+            self.assertIn("findings", json.loads(body))
+        finally:
+            os.remove(path)
+
+    def test_no_other_site_may_frame_the_page_or_guess_a_type(self):
+        # D180: a click inside a hidden frame on another site could press Start fresh
+        for path in ("/", "/style.css", "/api/settings"):
+            res, _ = self.raw().get(path)
+            self.assertEqual(res.getheader("X-Frame-Options"), "DENY", path)
+            self.assertEqual(
+                res.getheader("Content-Security-Policy"), "frame-ancestors 'none'", path
+            )
+            self.assertEqual(res.getheader("X-Content-Type-Options"), "nosniff", path)
+            self.assertEqual(res.getheader("Referrer-Policy"), "no-referrer", path)
 
     def test_no_gzip_when_the_browser_does_not_ask_for_it(self):
         res, _ = self.raw().get("/style.css", {"Accept-Encoding": "identity"})

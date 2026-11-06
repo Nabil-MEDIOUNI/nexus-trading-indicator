@@ -2,9 +2,11 @@
 Run with:  npm run test:server   (or python -m unittest discover -s cockpit/tests -p "test_*.py")
 The server runs on a free port with a temporary journal folder, so the real journal is never touched."""
 
+import atexit
 import base64
 import json
 import os
+import shutil
 import sys
 import tempfile
 import threading
@@ -15,7 +17,15 @@ import urllib.request
 from http.server import ThreadingHTTPServer
 
 TMP = tempfile.mkdtemp(prefix="nexus-journal-test-")
+# D157: the temp folders are removed when the run ends (3,800 of them had piled up in the temp folder, about 3 GB)
+atexit.register(shutil.rmtree, TMP, True)
 os.environ["NEXUS_JOURNAL_DIR"] = TMP
+os.environ.setdefault(
+    "NEXUS_AUTOPSY_SETUPS", os.path.join(TMP, "setups.json")
+)  # D164: a test writes its own, or none
+os.environ["NEXUS_HISTORY"] = (
+    "0"  # and never the real Kraken history: a test reads only what it made itself
+)
 sys.path.insert(
     0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "server")
 )
@@ -52,7 +62,8 @@ class Api:
                     else raw
                 )
         except urllib.error.HTTPError as err:
-            raw = err.read()
+            with err:  # D180: the error answer's connection closed, no ResourceWarning in the run
+                raw = err.read()
             try:
                 return err.code, json.loads(raw)
             except ValueError:
@@ -70,6 +81,7 @@ class ServerCase(unittest.TestCase):
     @classmethod
     def tearDownClass(cls):
         cls.httpd.shutdown()
+        cls.httpd.server_close()  # D180: its socket closed too (a ResourceWarning per test class before)
 
     def setUp(self):
         for name in os.listdir(TMP):
@@ -106,7 +118,7 @@ class ServerCase(unittest.TestCase):
 class JournalTests(ServerCase):
     def test_empty_journal(self):
         status, body = self.api.call("GET", "/api/journal")
-        self.assertEqual((status, body), (200, {"entries": [], "dismissed": []}))
+        self.assertEqual((status, body), (200, {"entries": []}))
 
     def test_open_and_close_a_trade(self):
         status, body = self.open_trade()
@@ -270,6 +282,7 @@ class PathSafetyTests(ServerCase):
         with self.assertRaises(urllib.error.HTTPError) as ctx:
             urllib.request.urlopen(req, timeout=10)
         self.assertEqual(ctx.exception.code, 400)
+        ctx.exception.close()  # its connection closed (no ResourceWarning)
 
 
 class TradingViewTests(ServerCase):
@@ -363,6 +376,7 @@ class DevReloadTests(ServerCase):
     def tearDown(self):
         server.WATCH_DIRS = self.old_dirs
         os.environ.pop("NEXUS_DEV_RELOAD", None)
+        shutil.rmtree(self.watch, ignore_errors=True)
 
     def touch(self, name):
         path = os.path.join(self.watch, name)
@@ -418,111 +432,61 @@ class DevReloadTests(ServerCase):
         status, _ = self.api.call("GET", "/api/dev/reload")
         self.assertEqual(status, 404)
 
+    def test_the_supervisor_restarts_the_server_when_a_server_file_changes_and_not_otherwise(
+        self,
+    ):
+        # D85 (the trader, 2026-10-08: "i want my server to refresh itself when code changes"): the server runs as the child of
+        # a supervisor that watches cockpit/server/*.py; a change ends the child and starts it again, nothing else does
+        import sys
+
+        with open(os.path.join(self.watch, "a.py"), "w") as f:
+            f.write("x = 1")
+        sup = server.Supervisor(
+            [sys.executable, "-c", "import time; time.sleep(60)"],
+            [self.watch],
+            settle=0.01,
+        )
+        sup.start()
+        try:
+            first = sup.proc.pid
+            self.assertFalse(sup.check())  # nothing changed
+            self.touch(
+                "main.js"
+            )  # a page file: the page reloads itself, the server stays
+            self.assertFalse(sup.check())
+            self.assertEqual(sup.proc.pid, first)
+            self.touch("a.py")
+            self.assertTrue(sup.check())
+            self.assertNotEqual(sup.proc.pid, first)
+            self.assertIsNone(sup.proc.poll())  # the new child runs
+            self.assertFalse(sup.check())  # and nothing changed since
+        finally:
+            sup.stop()
+        self.assertIsNotNone(sup.proc.poll())  # stopped for good
+        self.assertEqual(
+            os.environ.get("NEXUS_CHILD"), None
+        )  # the child's own mark, never the supervisor's
+
+    def test_the_supervisor_runs_only_for_a_hand_started_dev_server(self):
+        # off in production, in the tests and when asked; and never inside the child it started
+        os.environ.pop("NEXUS_SUPERVISE", None)
+        os.environ.pop("NEXUS_CHILD", None)
+        self.assertTrue(server.supervise_enabled())
+        os.environ["NEXUS_CHILD"] = "1"
+        self.assertFalse(server.supervise_enabled())
+        os.environ.pop("NEXUS_CHILD", None)
+        os.environ["NEXUS_SUPERVISE"] = "0"
+        self.assertFalse(server.supervise_enabled())
+        os.environ.pop("NEXUS_SUPERVISE", None)
+        os.environ["NEXUS_DEV_RELOAD"] = "0"
+        self.assertFalse(server.supervise_enabled())
+        os.environ.pop("NEXUS_DEV_RELOAD", None)
+        os.environ["NEXUS_PROD"] = "1"
+        try:
+            self.assertFalse(server.supervise_enabled())
+        finally:
+            os.environ.pop("NEXUS_PROD", None)
+
 
 if __name__ == "__main__":
     unittest.main()
-
-
-class WatcherTests(ServerCase):
-    def write(self, name, data):
-        with open(os.path.join(TMP, name), "w", encoding="utf-8") as f:
-            json.dump(data, f)
-
-    def test_no_watcher_means_not_alive(self):
-        status, body = self.api.call("GET", "/api/watcher")
-        self.assertEqual(status, 200)
-        self.assertEqual(
-            body,
-            {
-                "alive": False,
-                "updatedAt": 0,
-                "keys": [],
-                "lastError": None,
-                "lastErrorAt": None,
-                "fatal": None,
-            },
-        )
-
-    def test_a_scan_failure_is_visible_without_the_watcher_looking_dead(self):
-        # One bad tick logs an error and tries again next tick (tools/watcher.js): the heartbeat stays alive, but the page
-        # needs the error to show a warning instead of a chip that looks perfectly healthy.
-        self.write(
-            "watcher.json",
-            {
-                "pid": 1,
-                "alive": True,
-                "updatedAt": int(time.time() * 1000),
-                "lastError": "Kraken timed out",
-                "lastErrorAt": 1700000000000,
-            },
-        )
-        body = self.api.call("GET", "/api/watcher")[1]
-        self.assertTrue(body["alive"])
-        self.assertEqual(body["lastError"], "Kraken timed out")
-        self.assertEqual(body["lastErrorAt"], 1700000000000)
-
-    def test_a_fatal_crash_is_named_once_the_heartbeat_reports_it_dead(self):
-        self.write(
-            "watcher.json",
-            {
-                "pid": 1,
-                "alive": False,
-                "updatedAt": int(time.time() * 1000),
-                "fatal": "TypeError: x is not a function",
-            },
-        )
-        body = self.api.call("GET", "/api/watcher")[1]
-        self.assertFalse(body["alive"])
-        self.assertEqual(body["fatal"], "TypeError: x is not a function")
-
-    def test_a_recent_heartbeat_is_alive_and_lists_the_alerted_setups(self):
-        self.write(
-            "watcher.json",
-            {"pid": 1, "alive": True, "updatedAt": int(time.time() * 1000)},
-        )
-        self.write("alerts.json", {"ALGO|a": 1, "BTC|b": 2})
-        body = self.api.call("GET", "/api/watcher")[1]
-        self.assertTrue(body["alive"])
-        self.assertEqual(sorted(body["keys"]), ["ALGO|a", "BTC|b"])
-
-    def test_a_stale_or_stopped_heartbeat_is_not_alive(self):
-        self.write(
-            "watcher.json",
-            {"alive": True, "updatedAt": int((time.time() - 300) * 1000)},
-        )
-        self.assertFalse(self.api.call("GET", "/api/watcher")[1]["alive"])
-        self.write(
-            "watcher.json", {"alive": False, "updatedAt": int(time.time() * 1000)}
-        )
-        self.assertFalse(self.api.call("GET", "/api/watcher")[1]["alive"])
-
-    def test_ack_adds_keys_without_losing_the_old_ones(self):
-        self.write("alerts.json", {"old": 1})
-        self.assertEqual(
-            self.api.call("POST", "/api/watcher/ack", {"keys": ["new", "old", 5]})[0],
-            200,
-        )
-        keys = self.api.call("GET", "/api/watcher")[1]["keys"]
-        self.assertEqual(sorted(keys), ["new", "old"])
-
-    def test_a_closed_auto_entry_is_never_reopened_by_a_repeat_save(self):
-        self.open_trade("auto-1", source="auto")
-        self.api.call(
-            "POST",
-            "/api/journal",
-            {"id": "auto-1", "status": "closed", "outcome": "win", "rMultiple": 1.4},
-        )
-        status, body = self.open_trade("auto-1", source="auto")
-        self.assertEqual(status, 200)
-        self.assertEqual(body["entry"]["status"], "closed")
-        entry = self.api.call("GET", "/api/journal")[1]["entries"][0]
-        self.assertEqual((entry["status"], entry["outcome"]), ("closed", "win"))
-
-    def test_a_manual_open_can_still_reopen_an_entry(self):
-        self.open_trade("m-1", source="manual")
-        self.api.call(
-            "POST", "/api/journal", {"id": "m-1", "status": "closed", "outcome": "loss"}
-        )
-        self.assertEqual(
-            self.open_trade("m-1", source="manual")[1]["entry"]["status"], "open"
-        )

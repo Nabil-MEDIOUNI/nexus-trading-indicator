@@ -13,6 +13,11 @@ import urllib.error
 import urllib.parse
 import urllib.request
 
+try:
+    from . import tls  # noqa: F401  (one HTTPS context: the company proxy's CA, see tls.py)
+except ImportError:
+    import tls  # noqa: F401
+
 # ---------------------------------------------------------------- errors
 
 

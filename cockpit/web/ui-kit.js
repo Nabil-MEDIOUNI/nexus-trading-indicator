@@ -1,8 +1,78 @@
-// Shared UI pieces: formatting, toast, clipboard, row model, the keyed table component and the shared trade columns.
-// Loaded after market.js, order-blocks.js, killzone-compare.js, detector.js and scan.js.
+// Shared UI pieces: formatting, toast, clipboard, the keyed table component, day groups and the journal columns.
+// Loaded after engine/market.js, engine/trade-state.js and engine/journal.js.
 
 const $ = (id) => document.getElementById(id);
-const esc = (s) => String(s == null ? "" : s).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+// ---- text the application shows (D105; the trader, 2026-10-11: "never have dashes or ; in any of the application text ever").
+// plainText: a dash used as punctuation becomes a comma, a semicolon a full stop with a capital after it. A minus sign in a
+// number (-0.236) and a hyphen inside a word stay; a list marker at a line's start stays (richText makes it a list).
+function plainText(s) {
+  return String(s == null ? "" : s).split("\n").map((line) => {
+    const m = line.match(/^(\s*)([-*•]\s+|\d+[.)]\s+)/), pre = m ? m[0] : "";
+    let x = m ? line.slice(pre.length) : line;
+    x = x.replace(/\s*[‒–—―]+\s*/g, ", ")
+      .replace(/(\S)\s+-{1,2}\s+(?=\S)/g, "$1, ")
+      .replace(/\s*;\s*(\S?)/g, (_, c) => ". " + (c ? c.toUpperCase() : ""))
+      .replace(/,\s*([,.!?:])/g, "$1")
+      .replace(/^\s*,\s*/, "")
+      .replace(/\s+$/, "");
+    return pre + x;
+  }).join("\n");
+}
+const escRaw = (s) => String(s == null ? "" : s).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+// richText: a message as HTML. Blank lines part paragraphs, a line break stays a break, lines that start with "- ", "* " or
+// "1. " are a list, **bold**, *italic* and `code` are kept, everything else is escaped. question: the closing question of an
+// answer stands as its own last paragraph (the one thing the trader answers).
+function richText(s, opts) {
+  const o = opts || {}, text = plainText(s).replace(/\r/g, "").trim();
+  if (!text) return "";
+  const inline = (t) => escRaw(t).replace(/\*\*(.+?)\*\*/g, "<b>$1</b>").replace(/(^|[\s(])\*(\S(?:[^*]*\S)?)\*(?=[\s.,!?:)]|$)/g, "$1<i>$2</i>").replace(/`([^`]+)`/g, "<code>$1</code>");
+  const blocks = [];
+  // in an answer (question mode) a line of its own is a point of its own: a paragraph, spaced like the others; a list stays a list
+  const parts = o.question ? text.split(/\n\s*\n/).flatMap((c) => c.split(/\n(?![ \t]*(?:[-*•]|\d+[.)])\s)/)) : text.split(/\n\s*\n/);
+  for (const chunk of parts) {
+    const lines = chunk.split("\n"), isUl = (l) => /^\s*[-*•]\s+/.test(l), isOl = (l) => /^\s*\d+[.)]\s+/.test(l);
+    let para = [];
+    const flush = () => { if (para.length) { blocks.push({ k: "p", html: para.map(inline).join("<br>") }); para = []; } };
+    for (let k = 0; k < lines.length; k++) {
+      if (isUl(lines[k]) || isOl(lines[k])) {
+        flush();
+        const ol = isOl(lines[k]), items = [];
+        while (k < lines.length && (ol ? isOl(lines[k]) : isUl(lines[k]))) { items.push(inline(lines[k].replace(/^\s*([-*•]|\d+[.)])\s+/, ""))); k++; }
+        k--; blocks.push({ k: ol ? "ol" : "ul", html: items.map((x) => `<li>${x}</li>`).join("") });
+      } else if (lines[k].trim()) para.push(lines[k].trim());
+    }
+    flush();
+  }
+  // an answer laid out (2026-10-11: "the text has to return to line when needed like 'Against it:'"): inside a paragraph of
+  // plain sentences, a sentence led by a short label ("Against it:", "The checklist backs it:") or a comparison ("Unlike Sun
+  // 4 Oct, ...") starts a line of its own, the label in bold; a clock time (09:20) is never a label
+  if (o.question) {
+    const out = [];
+    for (const b of blocks) {
+      if (b.k !== "p" || b.html.includes("<br>")) { out.push(b); continue; }
+      const sentences = b.html.split(/(?<=[.!?])\s+(?=[A-Z])/);
+      let cur = [];
+      const push = () => { if (cur.length) { out.push({ k: "p", html: cur.join(" ") }); cur = []; } };
+      for (const x of sentences) {
+        const label = x.match(/^((?:[A-Z][\w']*)(?:\s+[\w']+){0,4}):\s+(?=\S)/);
+        const leads = label || /^(Unlike|Compared with|Like on|Against that|On the other hand|The difference)\b/.test(x);
+        if (leads) { push(); cur.push(label ? `<b>${label[1]}:</b> ${x.slice(label[0].length)}` : x); }
+        else cur.push(x);
+      }
+      push();
+    }
+    blocks.length = 0; blocks.push(...out);
+    const last = blocks[blocks.length - 1];
+    if (last && last.k === "p" && !last.html.includes("<br>")) {
+      const m = last.html.match(/^(.*[.!:])\s+([^.!?]*\?)$/s); // the last sentence a question, with something before it
+      if (m) { last.html = m[1]; blocks.push({ k: "p", html: m[2], q: true }); }
+      else if (/\?$/.test(last.html) && blocks.length > 1) last.q = true;
+    }
+  }
+  return blocks.map((b) => (b.k === "p" ? `<p${b.q ? ' class="q"' : ""}>${b.html}</p>` : `<${b.k}>${b.html}</${b.k}>`)).join("");
+}
+if (typeof window !== "undefined") window.NexusText = { plainText, richText };
+const esc = (s) => escRaw(plainText(s)); // every text the page shows goes through plainText first (D105)
 const TF_MS_UI = { "1m": 60000, "5m": 300000, "15m": 900000, "1h": 3600000, "4h": 14400000, "1d": 86400000 };
 const SESS_NAME = { London: "London", NYAM: "NY AM", NYPM: "NY PM", Asia: "Asia" };
 
@@ -59,6 +129,30 @@ function toast(msg, isError) {
 }
 const icon = (id, cls) => `<svg class="ic${cls ? " " + cls : ""}" aria-hidden="true" focusable="false"><use href="#i-${id}"/></svg>`;
 
+// ---------------------------------------------------------------- separator rows that stack (D157)
+// The trader: "when I scroll, the next separation takes its place below the one before it ... when I click one, the scroll goes
+// back to that separation; when I click it again, it closes". Live's family rows and the lists' day rows stick under each other:
+// each gets its slot (--stack) and its CSS sits it that many rows lower. The stack takes at most about 40 percent of its box, the
+// rows past that share the last slot (one replaces the other there).
+function scrollBoxOf(el) {
+  for (let p = el && el.parentElement; p; p = p.parentElement) { const o = getComputedStyle(p).overflowY; if ((o === "auto" || o === "scroll") && p.scrollHeight > p.clientHeight) return p; }
+  return document.scrollingElement;
+}
+function stackRows(rows, rowPx) {
+  const list = [...rows]; if (!list.length) return;
+  const box = scrollBoxOf(list[0]), max = Math.max(1, Math.floor(((box && box.clientHeight) || 600) * 0.4 / rowPx));
+  list.forEach((r, i) => r.style.setProperty("--stack", String(Math.min(i, max - 1))));
+}
+// el: the element that sticks (a td or an li). Stuck above its own place: scroll back to it and say so; in its place: false.
+function stickyJump(el) {
+  const now = el.getBoundingClientRect().top, was = el.style.position;
+  el.style.position = "static"; const nat = el.getBoundingClientRect().top; el.style.position = was;
+  if (now - nat < 2) return false;
+  const box = scrollBoxOf(el), calm = matchMedia("(prefers-reduced-motion: reduce)").matches;
+  box.scrollBy({ top: nat - now, behavior: calm ? "auto" : "smooth" });
+  return true;
+}
+
 // ---------------------------------------------------------------- work that runs in the background
 // Activity.run(label, fn, button): while fn runs, the button is disabled and marked busy, and the activity line in the top bar says what
 // is happening (with a spinner), so a click on "Draw on TradingView" or "Save" never leaves you waiting without a sign. Several jobs can run.
@@ -83,7 +177,10 @@ const Activity = (function () {
       if (btn) { btn.disabled = wasDisabled; btn.classList.remove("busy"); btn.removeAttribute("aria-busy"); }
     }
   }
-  return { run, get count() { return jobs.size; } };
+  // D169: a job the server runs (a backtest, a catch up) under its own key, set from what the server says, so a refresh
+  // shows it again at once; a falsy label takes it away
+  function set(key, label) { if (label) jobs.set(key, label); else jobs.delete(key); paint(); }
+  return { run, set, get count() { return jobs.size; }, has: (key) => jobs.has(key) };
 })();
 
 async function copyText(text, label) {
@@ -102,62 +199,27 @@ async function copyText(text, label) {
 
 function tradeText(r) {
   const side = r.dir === 1 ? "LONG" : "SHORT";
-  const lines = [`${r.coin} ${side}${r.grade && r.grade !== "-" ? " (" + r.grade + ")" : ""}`, `Entry: ${fmtPrice(r.entry)}`, `Stop loss: ${fmtPrice(r.stop)}`, `Take profit: ${fmtPrice(r.target)}`];
+  const lines = [`${r.coin} ${side}`, `Entry: ${fmtPrice(r.entry)}`, `Stop loss: ${fmtPrice(r.stop)}`, `Take profit: ${fmtPrice(r.target)}`];
   if (Number.isFinite(r.rewardR)) lines.push(`Reward to risk: ${fmtNum(r.rewardR, 2)}R`);
-  lines.push(`Style: ${r.pattern || "-"}`, `Killzone: ${SESS_NAME[r.sess] || r.sess || "-"}, ${fmtBerlin(confirmedAt(r))} Berlin`);
+  lines.push(`Entered: ${fmtBerlin(confirmedAt(r))} Berlin${r.sess ? ", " + (SESS_NAME[r.sess] || r.sess) : ""}`);
   return lines.join("\n");
 }
 
 // ---------------------------------------------------------------- row model
-// A scanned setup is confirmed when its candle closes. A manual journal entry already holds the moment you entered.
+// A trade logged by hand holds the moment it was entered. Entries made before the 2026-09-28 reset may hold the open of their
+// confirmation candle instead (exactEntry false), entered at its close.
 const confirmedAt = (r) => (r.entryTime != null ? r.entryTime : r.time) + (r.exactEntry ? 0 : TF_MS_UI[r.tf] || 900000);
 // The candle the trade was confirmed on, as a timestamp that falls inside that candle on any chart timeframe.
 const markTime = (r) => (r.exactEntry ? (r.entryTime != null ? r.entryTime : r.time) : confirmedAt(r) - 1);
-
-// One phrase for where a trade stands. A trade ends only when price touches its stop or its take profit.
-function statusOf(r, journal, now) {
-  if (r.pending) return { cls: "", text: "Waiting for confirmation" };
-  if (r.skipped) return { cls: "faint", text: "Skipped: " + r.skipReason };
-  const kind = journal && journal.status === "closed" ? NexusJournalRules.exitKindOf(journal) : r.outcome === "win" ? "target" : r.outcome === "loss" ? "stop" : null;
-  if (kind === "target") return { cls: "win", text: "Take profit hit" };
-  if (kind === "stop") return { cls: "loss", text: "Stop loss hit" };
-  if (r.outcome && r.outcome !== "open") return { cls: "", text: "Closed" };
-  if (r.backtest) return { cls: "", text: "Still open at the end of the data" };
-  if (r.blockedBy) return { cls: "faint", text: "Skipped: another trade on this coin is still open" };
-  const took = journal && !NexusJournalRules.isAuto(journal);
-  if (took) return { cls: "taken", text: NexusJournalRules.isMissed(journal) ? "Running" : "You are in this trade" };
-  const left = NexusJournalRules.enterUntil(r, confirmedAt(r)) - now;
-  if (r.phase === "enter") return { cls: "", text: `Enter now, ${Math.ceil(left / 60000)} min left` };
-  return { cls: "faint", text: "Running", sub: r.enterState && r.enterState.reason === "price moved away" ? "Price moved away from the entry" : r.enterState && r.enterState.reason === "price moved against" ? "Price moved against the entry" : left > 0 ? "Not enterable any more" : "The killzone is over" };
-}
-
-const zoneVerb = (z) => (z.kind === "level" ? "Broke and held" : "Swept");
-function zoneText(z, dir) {
-  if (z.kind === "level") return `previous killzone ${dir === 1 ? "high" : "low"} at ${fmtPrice(dir === 1 ? z.lo : z.hi)}, broken to ${fmtPrice(dir === 1 ? z.hi : z.lo)}`;
-  if (z.kind === "sweep") return `previous killzone ${dir === -1 ? "high" : "low"} at ${fmtPrice(dir === -1 ? z.lo : z.hi)}, swept to ${fmtPrice(dir === -1 ? z.hi : z.lo)}`;
-  return `${z.kind === "OB" ? "order block" : "FVG"} on ${z.tf.toUpperCase()}, ${z.lo} to ${z.hi}`;
-}
+// A zone of an old entry (a swept or broken level): the price of the level itself. Only the chart reads it.
 const levelOf = (z, dir) => (z.kind === "level" ? (dir === 1 ? z.lo : z.hi) : (dir === -1 ? z.lo : z.hi));
-
-// Plain sentences that explain a trade.
-function describe(r) {
-  if (r.pending) return `${zoneVerb(r.zone)} the ${zoneText(r.zone, r.dir)}. Waiting for ${r.waitingFor}. The entry, stop and take profit appear when it confirms. The stop then goes just beyond the ${r.zone.kind === "level" ? "retest wick" : "sweep"} and the take profit is ${NexusDetector.effectiveOptions().fixedRR}R.`;
-  const z = r.zone;
-  const why = !z ? "" : z.kind !== "level" && z.kind !== "sweep"
-    ? `Entered from the ${zoneText(z, r.dir)} in the ${SESS_NAME[r.sess] || r.sess} killzone.`
-    : z.kind === "level"
-    ? `The ${SESS_NAME[r.sess]} killzone broke and held the ${zoneText(z, r.dir)}, came back to it, then a ${r.tf} CHoCH or BOS confirmed in the break direction. The stop is beyond the retest wick.`
-    : `The ${SESS_NAME[r.sess]} killzone swept the ${zoneText(z, r.dir)}, then a ${r.tf} CHoCH closed back the other way. The stop is beyond the whole sweep.`;
-  const facts = r.confluences && r.confluences.length ? `\nFacts at the entry: ${r.confluences.join(", ")}.` : "";
-  return why + (r.scenario ? `\nKillzone so far: ${r.scenario}.` : "") + facts;
-}
 
 // ---------------------------------------------------------------- day groups: Today, Yesterday, then Fri 18 Sep
 const DAY_WEEKDAYS = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"], DAY_MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
-const dayKeyOf = (ms) => (Number.isFinite(ms) ? NexusJournalRules.berlinDayOf(ms) : "unknown");
+const dayKeyOf = (ms) => (Number.isFinite(ms) ? NexusJournal.berlinDayOf(ms) : "unknown");
 function groupDayLabel(k) {
   if (k === "unknown") return "No date";
-  const today = NexusJournalRules.berlinDayOf(Date.now());
+  const today = NexusJournal.berlinDayOf(Date.now());
   const yesterday = new Date(Date.parse(today + "T12:00:00Z") - 86400000).toISOString().slice(0, 10);
   if (k === today) return "Today";
   if (k === yesterday) return "Yesterday";
@@ -200,15 +262,6 @@ function groupMetaHtml(s) {
   let h = `<span class="chip"><b>${s.n}</b> ${s.n === 1 ? "trade" : "trades"}</span>`;
   if (s.closed) h += `<span class="chip"><b class="${tone(s.r).trim()}">${fmtR(s.r)}</b> closed</span>`;
   return h;
-}
-
-// Where a trade came from. One short word, the title explains it. A trade you added by hand is always "Missed".
-function sourceInfo(r) {
-  if (r.backtest) return { kind: "bt", label: "Backtest", title: "Simulated on past candles" };
-  if (r.origin === "missed") return { kind: "missed", label: "Missed", title: "A trade you added by hand" };
-  if (r.source === "manual") return { kind: "taken", label: "Taken", title: "A setup the Cockpit found and you marked as taken" };
-  if (r.source === "auto") return { kind: "auto", label: "Auto", title: "Found by the Cockpit and journaled automatically." };
-  return { kind: "auto", label: "Auto", title: "Found by the Cockpit" };
 }
 
 // ---------------------------------------------------------------- info popover
@@ -376,7 +429,7 @@ function makeTable(table, cols, o) {
   const hr = document.createElement("tr");
   for (const c of cols) {
     const th = document.createElement("th");
-    th.scope = "col"; if (c.cls) th.className = c.cls.replace(/mono/, "").trim();
+    th.scope = "col"; if (c.cls) th.className = c.cls.replace(/\bmono\b/, "").trim();
     if (c.sort) { th.dataset.sort = c.id; th.setAttribute("aria-sort", "none"); th.innerHTML = `<button type="button" class="th-btn">${esc(c.label)}${icon("updown")}</button>`; }
     else if (c.label.length) th.textContent = c.label;
     else th.innerHTML = '<span class="sr">Actions</span>';
@@ -413,7 +466,7 @@ function makeTable(table, cols, o) {
     if (ctx.loading && !rows.length) { if (state !== "skeleton") { skeleton(); state = "skeleton"; } return; }
     if (!rows.length) {
       const txt = ctx.empty || "Nothing here";
-      if (state !== "empty" || emptyText !== txt) { tbody.textContent = ""; const tr = document.createElement("tr"); tr.className = "empty"; tr.innerHTML = `<td colspan="${o.colspan ? o.colspan() : cols.length}">${esc(txt)}</td>`; tbody.appendChild(tr); state = "empty"; emptyText = txt; }
+      if (state !== "empty" || emptyText !== txt) { tbody.textContent = ""; const tr = document.createElement("tr"); tr.className = "empty"; tr.innerHTML = `<td colspan="${o.colspan ? o.colspan() : cols.length}"><span class="msg">${esc(txt)}</span></td>`; /* the span: on a phone it sticks to the visible edge (D96) */ tbody.appendChild(tr); state = "empty"; emptyText = txt; }
       return;
     }
     if (state !== "rows") { tbody.textContent = ""; state = "rows"; }
@@ -527,33 +580,16 @@ function gaugeHtml(v) {
   return `<span class="pnl-gauge" style="--p:${px(v.progress)}px;--e:${px(v.entryProgress)}px" role="img" aria-label="${pct} percent of the way from the stop to the take profit" title="${pct}% of the way from the stop to the take profit"></span>`;
 }
 
-const gradeRank = (r) => (r.grade === "A+" ? 2 : r.grade === "A" ? 1 : 0);
-const gradeBadge = (r) => (r.grade === "A+" ? `<span class="grade grade-ap">A+</span>` : r.grade === "A" ? `<span class="grade grade-a">A</span>` : /\(provisional\)/.test(r.pattern || "") ? `<span class="grade grade-p" title="A provisional rule from the research: positive in the untouched periods read so far, not validated">P</span>` : "");
-const SHORT_STYLE = { "Killzone sweep + CHoCH": "Sweep", "Broken level retest": "Retest", "Killzone break and continue": "Break and go", "Killzone breakout": "Breakout", "Outside the Cockpit's styles": "New pattern", "Your own setup": "New pattern", "New pattern": "New pattern", "London 4H CHoCH (provisional)": "London 4H CHoCH", "NY AM Asia held (provisional)": "NY AM Asia held", "NY PM EMA pullback (provisional)": "NY PM EMA pullback" };
-// A short name that fits the row. Any other name keeps its first two words; the full name is in the cell's tooltip.
-const shortStyle = (p) => SHORT_STYLE[p] || (p ? p.split(/\s+/).slice(0, 2).join(" ") : "-");
 const heldMs = (r) => (Number.isFinite(r.resolvedTime) ? r.resolvedTime + 300000 - confirmedAt(r) : null);
 function fmtHeld(ms) {
   if (!Number.isFinite(ms) || ms < 0) return "-";
   const m = Math.round(ms / 60000);
   return m < 60 ? `${m} min` : m < 1440 ? `${Math.floor(m / 60)}h ${String(m % 60).padStart(2, "0")}m` : `${Math.floor(m / 1440)}d ${Math.floor((m % 1440) / 60)}h`;
 }
-const AFTER_SHORT = { "stop-too-tight": "Stop too tight", "stop-was-right": "Stop was right", "target-too-close": "Target too close", "target-was-right": "Target was right", "no-clear-follow-up": "Nothing clear", watching: "Checking", "no-data": "No candles" };
-// "Checking until 12:05": the trade is closed, the follow window after the exit ends then (Berlin time).
-function watchingText(r) {
-  const end = Number.isFinite(r.resolvedTime) ? r.resolvedTime + 300000 + NexusAfterExit.followMsOf(r.exitKind) : null;
-  return end ? `Checking until ${berlinHM(end)}` : "Checking";
-}
-function afterHtml(r) {
-  const a = r.afterExit;
-  if (!a) return r.outcome === "win" || r.outcome === "loss" ? (Number.isFinite(r.resolvedTime) ? `<span class="after watching" title="Nothing decisive yet. Price is followed ${r.exitKind === "target" ? "3 hours after a take profit" : "12 hours after a stop"}, then the verdict is set.">${esc(watchingText(r))}</span>` : '<span class="after" title="Closed without a recorded exit time, so there is nothing to follow">-</span>') : "";
-  const quiet = a.verdict === "watching" || a.verdict === "no-data";
-  return `<span class="after ${quiet ? "quiet" : "badge"}" title="${esc(a.text || "")}">${esc(NexusAfterExit.labelOf(a.verdict, r.exitKind))}</span>`;
-}
 
 // ---------------------------------------------------------------- the columns of each list
-// Enter now: what to take and why this one first. Open: how the running trades are doing. History: how each trade ended and what came after.
-// Every column is as wide as its content. The least useful ones step aside on narrow screens (see the media queries in style.css).
+// Open: how the running trades are doing. History: how each trade ended. Every column is as wide as its content; the least useful
+// ones step aside on narrow screens (see the media queries in style.css).
 const actCol = { id: "act", label: "", cls: "act col-act", cell: (r) => `<span class="act-group"><button type="button" class="menu-btn" data-action="menu" aria-haspopup="menu" aria-expanded="false" aria-label="Actions for ${esc(r.coin)} ${r.dir === 1 ? "long" : "short"}">${icon("more")}</button></span>` };
 const coinCol = { id: "coin", label: "Coin", cls: "col-coin", sort: (r) => r.coin, cell: (r) => {
   const tag = typeof tradeTags !== "undefined" && tradeTags.get(r.key), many = tag && tag.total > 1;
@@ -561,129 +597,28 @@ const coinCol = { id: "coin", label: "Coin", cls: "col-coin", sort: (r) => r.coi
   const long = r.dir === 1, arrow = `<span class="dir ${long ? "long" : "short"}" role="img" aria-label="${long ? "Long" : "Short"}" title="${long ? "Long" : "Short"}">${icon(long ? "arrow-up" : "arrow-down", "sm")}</span>`;
   return `${arrow}<button type="button" class="row-open" data-action="open" aria-label="${esc(tradeRowLabel(r))}${many ? `, trade ${tag.n} of ${tag.total} that day` : ""}">${esc(r.coin)}</button>${no}`;
 } };
-const setupCol = { id: "setup", label: "Setup", cls: "col-setup", sort: (r) => gradeRank(r) * 10 + (r.pattern || "").length, cell: (r) => `${gradeBadge(r)}<span class="setup-name" title="${esc(r.pattern || "")}">${esc(shortStyle(r.pattern))}</span>` };
 const enteredCol = { id: "time", label: "Entered", cls: "col-time mono muted", sort: (r) => confirmedAt(r), cell: (r) => `${esc(fmtBerlin(confirmedAt(r)).replace(", ", " "))}<span class="t-kz">${esc(SESS_NAME[r.sess] || r.sess || "")}</span>` };
 const priceCol = (id, label) => ({ id, label, cls: "num", cell: (r) => fmtPrice(r[id]) });
-const sourceCol = { id: "source", label: "Source", cls: "col-source muted hide-mid", sort: (r) => sourceInfo(r).label, cell: (r) => { const s = sourceInfo(r); return `<span class="src ${s.kind}" title="${esc(s.title)}">${esc(s.label)}</span>`; } };
+const rrCol = { id: "rr", label: "R:R", cls: "num", sort: (r) => r.rewardR || 0, cell: (r) => (Number.isFinite(r.rewardR) ? fmtNum(r.rewardR, 1) : "-") };
 const livePnl = (r) => (typeof pnlOf === "function" ? pnlOf(r) : null);
-
-// ---- Enter now cells (2026-09-27): a state tag for a forming setup or a waiting limit order, prices that say what they are, a time left
-// that is the killzone clock with a bar, and the distance of a waiting order from its limit.
-const KZ_LEN_MIN = { London: 180, NYAM: 90, NYPM: 150 };
-const stateTag = (r) => (r.forming ? '<span class="tag tag-forming" title="The trigger candle is still open. Only its close confirms the setup; if it closes without the break, this row goes away.">Forming</span>'
-  : r.waiting ? '<span class="tag tag-limit" title="A limit order: place it at the entry and it fills only if price comes back.">Limit</span>' : "");
-const enterSetupCol = { id: "setup", label: "Setup", cls: "col-setup", sort: (r) => gradeRank(r) * 10 + (r.pattern || "").length, cell: (r) =>
-  `${gradeBadge(r)}<span class="setup-stack"><span class="setup-name" title="${esc(r.pattern || "")}">${esc(shortStyle(r.pattern))}</span><span class="setup-sub">${stateTag(r)}${esc(SESS_NAME[r.sess] || r.sess || "")} <span class="mono">${esc(berlinHM(r.forming ? r.confirmsAt : confirmedAt(r)))}</span></span></span>` };
-const enterPriceCol = (id, label) => ({ id, label, cls: "num", cell: (r) => (r.forming ? `<span class="px-forming" title="If the candle closed now">${fmtPrice(r[id])}</span>` : r.waiting && id === "entry" ? `${fmtPrice(r[id])}<span class="px-note">limit</span>` : fmtPrice(r[id])) });
-function waitingDistance(r) {
-  const pr = typeof priceFor === "function" ? priceFor(r.coin) : null, d = pr ? NexusJournalRules.distanceR(r, pr.price) : null;
-  if (d === null) return '<span class="money none">-</span>';
-  return `<span class="money none" title="Price is ${Math.abs(d).toFixed(2)}R ${d > 0 ? "above" : "below"} the limit. The order fills when price trades through it.">${Math.abs(d).toFixed(1)}R ${d > 0 ? "above" : "below"}</span>`;
-}
-function leftCell(r, ctx) {
-  if (r.forming) return `<span class="left forming"><b class="mono" data-countdown="${r.confirmsAt}">${Math.max(0, Math.ceil((r.confirmsAt - ctx.now) / 1000))}</b><span class="left-note">to the close</span></span>`;
-  const end = NexusJournalRules.enterUntil(r, confirmedAt(r)), ms = end - ctx.now, mins = Math.max(0, Math.ceil(ms / 60000));
-  const len = (KZ_LEN_MIN[r.sess] || 60) * 60000, pct = Math.round(Math.max(0, Math.min(1, ms / len)) * 100);
-  return `<span class="left${mins <= 10 ? " low" : ""}" title="The killzone ends ${esc(berlinHM(end))} Berlin. The setup leaves this list then, or sooner if price moves away from the entry."><b>${mins} min</b><span class="left-bar"><i style="width:${pct}%"></i></span></span>`;
-}
 function columnsFor(view) {
-  if (view === "enter") return [
-    { id: "rank", label: "#", cls: "num col-rank", sort: (r) => (r.forming ? 0 : r.rank || 999), cell: (r) => (r.forming ? '<span class="rank forming-dot" title="Forming"></span>' : `<span class="rank">${r.rank || ""}</span>`) },
-    coinCol, enterSetupCol,
-    enterPriceCol("entry", "Entry"), enterPriceCol("stop", "Stop"), enterPriceCol("target", "Target"),
-    { id: "rr", label: "R:R", cls: "num", sort: (r) => netRR(r) || 0, cell: (r) => (Number.isFinite(netRR(r)) ? fmtNum(netRR(r), 1) : "-") },
-    { id: "now", label: "Now", cls: "num col-now", cell: (r) => { const v = r.forming ? null : livePnl(r); return v ? fmtPrice(v.price) : "-"; } },
-    // what you would have now if you had entered at the entry, like the Open list; a waiting order shows how far price is from its limit
-    { id: "pnl", label: "Result", cls: "num col-pnl", info: { kind: "pnl", label: "About the open result" }, cell: (r) => (r.forming ? '<span class="money none" title="Forming: the entry is the price at the close of the candle.">-</span>' : r.waiting ? waitingDistance(r) : pnlHtml(livePnl(r))) },
-    { id: "progress", label: "Progress", cls: "col-progress hide-narrow", cell: (r) => (r.forming || r.waiting ? '<span class="money none">-</span>' : gaugeHtml(livePnl(r))) },
-    { id: "trust", label: "Evidence", cls: "col-trust hide-mid", info: { kind: "rank", label: "About the evidence and the ranking" }, sort: (r) => r.expR || 0, cell: (r) => (r.forming ? '<span class="muted">-</span>' : evidenceHtml(r)) },
-    { id: "left", label: "Time left", cls: "col-left", sort: (r) => (r.forming ? r.confirmsAt : NexusJournalRules.enterUntil(r, confirmedAt(r))), cell: leftCell },
-    actCol,
-  ];
   if (view === "open") return [
-    // The rank and evidence a running trade had when it entered (2026-09-28: the trader asked how to tell which open trade is
-    // more likely to win). It cannot change the stop or the target - those are set and never moved - it only says what the
-    // track record thought of this trade, the same expected-R model Enter now ranks by.
-    { id: "rank", label: "#", cls: "num col-rank", sort: (r) => r.rank || 999, cell: (r) => `<span class="rank">${r.rank || ""}</span>` },
-    coinCol, setupCol, enteredCol, priceCol("entry", "Entry"), priceCol("stop", "Stop"), priceCol("target", "Target"),
+    coinCol, enteredCol, priceCol("entry", "Entry"), priceCol("stop", "Stop"), priceCol("target", "Target"), rrCol,
     { id: "now", label: "Now", cls: "num col-now", cell: (r) => { const v = livePnl(r); return v ? fmtPrice(v.price) : "-"; } },
     { id: "pnl", label: "Result", cls: "num col-pnl", info: { kind: "pnl", label: "About the open result" }, cell: (r) => pnlHtml(livePnl(r)) },
     { id: "progress", label: "Progress", cls: "col-progress hide-narrow", cell: (r) => gaugeHtml(livePnl(r)) },
-    { id: "trust", label: "Evidence", cls: "col-trust hide-mid", info: { kind: "rank", label: "About the evidence and the ranking" }, sort: (r) => r.expR || 0, cell: evidenceHtml },
-    sourceCol, actCol,
+    actCol,
   ];
   const exitCol = { id: "exit", label: "Exit", cls: "col-exit", sort: (r) => r.exitKind || "", cell: (r) => (r.exitKind === "target" ? '<span class="exit target">Take profit</span>' : r.exitKind === "stop" ? '<span class="exit stop">Stop loss</span>' : r.outcome && r.outcome !== "open" ? '<span class="exit hand" title="Closed by hand before the stop or the take profit">Closed by hand</span>' : '<span class="exit">Open</span>') };
-  const resultCol = { id: "result", label: "Result", cls: "num col-result", sort: (r) => (Number.isFinite(r.rMultiple) ? r.rMultiple : 0), cell: (r) => moneyHtml(r.dollarResult, r.rMultiple) };
+  const resultCol = { id: "result", label: "Result", cls: "num col-result", sort: (r) => (Number.isFinite(r.rMultiple) ? r.rMultiple : 0), cell: (r) => moneyHtml(null, r.rMultiple) };
   // A level is touched somewhere inside a 5 minute candle: the trade counts as closed by the end of that candle.
   const closedCol = { id: "closed", label: "Closed", cls: "col-time mono muted", sort: (r) => r.resolvedTime || 0, cell: (r) => (Number.isFinite(r.resolvedTime)
     ? `<span title="Price touched the level between ${esc(berlinHM(r.resolvedTime))} and ${esc(berlinHM(r.resolvedTime + 300000))} Berlin">${esc(fmtBerlin(r.resolvedTime + 300000).replace(", ", " "))}</span>` : "-") };
   const heldCol = { id: "held", label: "Held", cls: "num muted col-held hide-narrow", sort: (r) => heldMs(r) || 0, cell: (r) => fmtHeld(heldMs(r)) };
-  if (view === "backtest") {
-    // a trade still running when the data ends: where it stood at the last candle, not counted in the results
-    const running = (r) => r.outcome === "open";
-    const runTip = (r) => `Still running when the data ends${Number.isFinite(r.openAt) ? " (" + fmtBerlin(r.openAt) + " Berlin)" : ""}. Not counted in the results.`;
-    const btClosed = Object.assign({}, closedCol, { cell: (r) => (running(r) ? `<span class="muted" title="${esc(runTip(r))}">Running</span>` : closedCol.cell(r)) });
-    const btHeld = Object.assign({}, heldCol, { sort: (r) => (running(r) && Number.isFinite(r.openAt) ? r.openAt - confirmedAt(r) : heldMs(r) || 0), cell: (r) => (running(r) && Number.isFinite(r.openAt) ? fmtHeld(r.openAt - confirmedAt(r)) : heldCol.cell(r)) });
-    const btExit = Object.assign({}, exitCol, { cell: (r) => (running(r) ? `<span class="exit" title="${esc(runTip(r))}">Running</span>` : exitCol.cell(r)) });
-    const btResult = Object.assign({}, resultCol, { cell: (r) => (running(r) ? (Number.isFinite(r.openR) ? `<span class="money open ${r.openR > 0.005 ? "win" : r.openR < -0.005 ? "loss" : "flat"}" title="${esc(runTip(r))}">open ${esc(pnlR(r.openR))}</span>` : '<span class="money none">-</span>') : resultCol.cell(r)) });
-    return [{ id: "trust", label: "Evidence", cls: "col-trust", sort: (r) => r.expR || 0, cell: evidenceHtml }, coinCol, setupCol, enteredCol, priceCol("entry", "Entry"), priceCol("stop", "Stop"), priceCol("target", "Target"), btClosed, btHeld, btExit, btResult, actCol];
-  }
-  return [
-    // History rows are the settled facts only: no ranking label and no verdict about the stop or the target.
-    // What price did after the exit is in the trade panel, as facts.
-    coinCol, setupCol, enteredCol, closedCol, heldCol, exitCol, resultCol,
-    sourceCol, actCol,
-  ];
-}
-// Reward to risk after the round-trip fee (what a win really pays). Older rows without the fee show the plain ratio.
-const netRR = (r) => (Number.isFinite(r.rewardR) ? r.rewardR - (Number.isFinite(r.feeR) ? r.feeR : 0) : null);
-// Evidence, not a one-word prediction: how comparable trades (same setup, grade and killzone) did in the last year, in the year
-// before (holdout) and in the last 90 days (engine/ranking.js evidenceOf). The expected result and the sample stay visible.
-const EVIDENCE = { supported: "Supported", mixed: "Mixed", negative: "Negative", insufficient: "Insufficient", provisional: "Provisional" };
-const evR = (x) => (Number.isFinite(x) ? `${x >= 0 ? "+" : ""}${x.toFixed(2)}R` : "-");
-function evidenceFor(r) {
-  // a live candidate of the research carries its own evidence (web/candidate-rows.js), not a backtest bucket of the ranking model
-  if (typeof NexusCandidateRows !== "undefined") {
-    const sid = r.styleId || (r.snapshot && r.snapshot.styleId) || (r.detectionSnapshot && r.detectionSnapshot.styleId);
-    const ce = sid ? NexusCandidateRows.evidenceFor(sid, typeof journalById !== "undefined" ? journalById : null) : null;
-    if (ce) return ce;
-  }
-  if (r.evidence) return r.evidence;
-  const styleId = r.styleId || (r.snapshot && r.snapshot.styleId) || (r.detectionSnapshot && r.detectionSnapshot.styleId);
-  return typeof rankingModel !== "undefined" && styleId && r.sess ? NexusRanking.evidenceOf(rankingModel, { styleId, grade: r.grade, sess: r.sess }) : null;
-}
-function evidenceTip(r, ev) {
-  if (ev.note) return ev.note;
-  if (!ev.n) return `Evidence Insufficient. Comparable trades: 0. Required main sample: ${ev.required?.main || 30}. Required recent sample: ${ev.required?.recent || 10}.`;
-  const req = ev.required || { main: 30, hold: 10, recent: 10 };
-  return `Evidence ${EVIDENCE[ev.state].toLowerCase()}: ${ev.n} comparable trades (same setup, grade and killzone) in the main sample, ${evR(ev.mean)} a trade. ` +
-    `Main sample: ${evR(ev.main ?? ev.mean)} (${ev.mainN ?? ev.n}/${req.main}). Holdout, the year before: ${evR(ev.hold)} (${ev.holdN}/${req.hold}). Recent 90 days: ${evR(ev.recent)} (${ev.recentN}/${req.recent}). Required samples: main ${req.main}, holdout ${req.hold}, recent ${req.recent}.` +
-    (Number.isFinite(r.expR) ? ` Expected result for this setup: ${evR(r.expR)} a trade, an estimate, not a promise.` : "");
-}
-function evidenceHtml(r, ctx, chipOnly) {
-  const ev = evidenceFor(r);
-  if (!ev) return '<span class="evidence ev-none">-</span>';
-  const chip = `<span class="evidence ev-${ev.state}" data-evidence="${ev.state}" title="${esc(evidenceTip(r, ev))}">${EVIDENCE[ev.state]}</span>`;
-  if (chipOnly) return chip;
-  // an expected result without a single comparable trade reads as a contradiction: show the sample alone
-  const exp = ev.n && Number.isFinite(r.expR) ? evR(r.expR) : "";
-  return `${chip}<span class="trust-exp mono">${esc(exp)}${exp ? " · " : ""}n ${ev.n}</span>`;
-}
-// Where price is now against the entry, in R: still near the entry means the setup can still be taken as planned.
-function nowHtml(r) {
-  const v = livePnl(r), risk = Math.abs(r.entry - r.stop);
-  if (!v || !(risk > 0)) return '<span class="muted">-</span>';
-  const d = ((v.price - r.entry) * r.dir) / risk, txt = Math.abs(d) < 0.05 ? "at entry" : `${d > 0 ? "+" : ""}${d.toFixed(1)}R`;
-  return `<span title="Price ${esc(fmtPrice(v.price))}. ${d > 0 ? "Already moved toward the target" : d < 0 ? "Moved toward the stop" : "At the entry"}.">${txt}</span>`;
-}
-// The two conditions that helped the score most, in a few words. The full reason is in the tooltip and the trade panel.
-function whyHtml(r) {
-  // one condition, the strongest in the direction of the trust: what helps a Take, what hurts a Skip
-  const good = (r.rankGood || [])[0], bad = (r.rankBad || [])[0];
-  const txt = r.trust === "skip" ? bad || good : good || bad;
-  return `<span class="why${txt && txt === bad ? " why-bad" : ""}" title="${esc(r.rankWhy || "")}">${txt ? esc(txt) : "-"}</span>`;
+  return [coinCol, enteredCol, closedCol, heldCol, exitCol, resultCol, actCol];
 }
 const tradeRowLabel = (r) => `Open ${r.coin} ${r.dir === 1 ? "long" : "short"} details`;
+
 
 // Tab wraps inside an open dialog (the trade panel included) instead of leaving it. Escape and returning focus are native dialog behavior.
 const FOCUSABLE = 'a[href], button:not([disabled]), input:not([disabled]):not([type="hidden"]), select:not([disabled]), textarea:not([disabled]), summary, [tabindex]:not([tabindex="-1"])';

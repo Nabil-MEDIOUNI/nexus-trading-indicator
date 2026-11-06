@@ -1,0 +1,12 @@
+{
+ "about": "The sha256 of the Float32 rows lturn.js builds for the part LT (the 5m and 15m CHoCH) on the hand made candles of tests/concepts-lturn.test.js and on the seeded walk of tests/concepts-cut.test.js, read with lturn.js at commit ffabfd4 before the part LTX was added (task 3.12). The part LT must stay byte for byte the same.",
+ "commit": "ffabfd4",
+ "lturnFixture": {
+  "n": 236,
+  "sha256": "bb03d330e19e727de82858253ddbc028d6c31a27db952438f6ffde57abcc8879"
+ },
+ "walk": {
+  "n": 284,
+  "sha256": "b55352929db16db1452aa43b182d4b3daedde2bee5fc9ff47e76e81aeb60759f"
+ }
+}

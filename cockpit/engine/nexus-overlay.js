@@ -51,10 +51,23 @@
   // Points of the structure on the chart: each label is { t, y, text, isHigh } and each line joins a pivot to the next one.
   function structureOf(bars, len, withLive) {
     const s = E.swingStructureSeries(bars, len), labels = [];
-    for (const l of s.labels) labels.push({ idx: l.idx, y: l.price, text: l.text, isHigh: ["HH", "LH", "High"].includes(l.text) });
+    for (const l of s.labels) labels.push({ idx: l.idx, confirmedAt: l.confirmedAt, y: l.price, text: l.text, isHigh: ["HH", "LH", "High"].includes(l.text) });
     return { labels, live: withLive ? s.live : null };
   }
   const toLines = (pts) => pts.slice(1).map((p, k) => ({ t1: pts[k].t, y1: pts[k].y, t2: p.t, y2: p.y }));
+
+  // Does the chart ever show the 1H value of the hour closing at closeT? The indicator reads the 1H structure with
+  // request.security(lookahead off): a chart candle shows the newest hour that closed by the candle's own close. When no chart
+  // candle closes between that hour's close and the close of the next traded hour (a thin market: no trades for a while), the
+  // chart jumps straight to the next hour and an event confirmed in the skipped hour is never drawn (JTO 15m, 2026-08-09).
+  function hourSeen(candles, tfMin, closeT) {
+    const tf = tfMin * MIN;
+    let lo = 0, hi = candles.length;
+    while (lo < hi) { const m = (lo + hi) >> 1; if (candles[m].time + tf < closeT) lo = m + 1; else hi = m; }
+    if (lo >= candles.length) return false; // no chart candle has closed after it yet
+    const close = candles[lo].time + tf, ownHour = close - HOUR; // the hour this candle completes, if it is the hour's last one
+    return !(close % HOUR === 0 && ownHour >= closeT);
+  }
 
   // Below 1H: the 1H structure placed on the chart candle inside each hour that made the extreme (f_ms_projectTime).
   function projectTime(candles, hourStart, isHigh) {
@@ -81,9 +94,11 @@
     const hours = (chart.h1 || []).filter((h) => h.time <= candles[candles.length - 1].time);
     const closed = hours.filter((h) => h.time + HOUR <= candles[candles.length - 1].time + chart.tfMin * MIN);
     const s = structureOf(closed, st.swingLen, false), all = structureOf(hours, st.swingLen, true);
-    const pts = s.labels.map((l) => ({ t: projectTime(candles, closed[l.idx].time, l.isHigh), y: l.y, text: l.text, isHigh: l.isHigh }));
+    const all1 = s.labels.map((l) => ({ t: projectTime(candles, closed[l.idx].time, l.isHigh), y: l.y, text: l.text, isHigh: l.isHigh, seen: hourSeen(candles, chart.tfMin, closed[l.confirmedAt].time + HOUR) }));
     const lv = all.live, live = lv && { t1: projectTime(candles, hours[lv.fromIdx].time, lv.trend !== 1), y1: lv.fromPrice, t2: projectTime(candles, hours[lv.idx].time, lv.trend === 1), y2: lv.price, text: lv.text, isHigh: lv.trend === 1 };
-    return { labels: pts, lines: toLines(pts), live };
+    // a skipped event loses its label and the line to it; the next line still starts at its pivot (the indicator's "from" point)
+    const lines = toLines(all1).filter((ln, k) => all1[k + 1].seen);
+    return { labels: all1.filter((p) => p.seen).map(({ seen, ...p }) => p), lines, live };
   }
 
   // The chart timeframe's own structure below 1H: dashed lines, no labels.
@@ -155,17 +170,22 @@
   function levels(chart, st) {
     const c = chart.candles, out = [], last = c[c.length - 1], step = c.length > 1 ? c[c.length - 1].time - c[c.length - 2].time : chart.tfMin * MIN;
     const right = last.time + st.extRight * step;
-    const one = (htf, top, bottom) => {
-      if (!htf || htf.length < 2) return;
-      let k = htf.length - 1; while (k > 0 && htf[k].time > last.time) k--; // the higher timeframe candle the last chart candle is in
-      const prev = htf[k - 1], from = prev.time, to = htf[k].time;
+    // the period the last chart candle is in comes from the clock (UTC 4H blocks and days, weeks from Monday), never from the
+    // higher-timeframe candles: the forming one may be missing (it failed to load) and must not turn yesterday into today
+    const DAY = 1440 * MIN, periodStart = (t, span) => (span === 7 * DAY ? Math.floor((t - 4 * DAY) / span) * span + 4 * DAY : Math.floor(t / span) * span);
+    const one = (htf, span, top, bottom) => {
+      if (!htf || !htf.length) return;
+      const to = periodStart(last.time, span);
+      let k = htf.length - 1; while (k >= 0 && htf[k].time >= to) k--; // the newest higher-timeframe candle before this period
+      if (k < 0) return;
+      const prev = htf[k], from = prev.time;
       let hiT = null, loT = null, hi = -Infinity, lo = Infinity;
       for (const b of c) { if (b.time < from || b.time >= to) continue; if (b.high > hi) { hi = b.high; hiT = b.time; } if (b.low < lo) { lo = b.low; loT = b.time; } }
       out.push({ text: top, y: prev.high, t1: hiT !== null ? hiT : c[0].time, t2: right }, { text: bottom, y: prev.low, t1: loT !== null ? loT : c[0].time, t2: right });
     };
-    if (chart.tfMin <= 60) one(chart.h4, "P4HH", "P4HL");
-    if (chart.tfMin <= 240) one(chart.d, "PDH", "PDL");
-    if (chart.tfMin === 1440) one(chart.w, "PWH", "PWL");
+    if (chart.tfMin <= 60) one(chart.h4, 240 * MIN, "P4HH", "P4HL");
+    if (chart.tfMin <= 240) one(chart.d, 1440 * MIN, "PDH", "PDL");
+    if (chart.tfMin === 1440) one(chart.w, 10080 * MIN, "PWH", "PWL");
     return out;
   }
 
@@ -219,5 +239,5 @@
     return { swings: swings(chart, st), overlay: overlayLines(chart, st), breaks: breaks(chart, st), ema: ema(chart, st), sessions: sessions(chart, st), levels: levels(chart, st), equal: equal(chart, st), settings: st };
   }
 
-  return { overlay, directionTable, SETTINGS, projectTime, inSession };
+  return { overlay, directionTable, SETTINGS, projectTime, hourSeen, inSession };
 });

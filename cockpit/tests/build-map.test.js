@@ -1,0 +1,57 @@
+// The market map builder (tools/build-map.js): a map continued as new candles arrive holds exactly what a full rebuild holds,
+// and it never reads a candle whose minutes the history does not cover. Uses a temporary history built from a TradingView
+// capture's candles. Run: node --test cockpit/tests/build-map.test.js
+const test = require("node:test");
+const assert = require("node:assert");
+const fs = require("fs");
+const os = require("os");
+const path = require("path");
+const { DatabaseSync } = require("node:sqlite");
+const B = require("../tools/build-map.js");
+
+const cap = JSON.parse(fs.readFileSync(path.join(__dirname, "fixtures", "tv", "BTCUSD-15.json"), "utf8"));
+const MS = 15 * 60000;
+const bars = cap.candles.slice(0, -1).map((b) => (Array.isArray(b) ? b : [b.time, b.open, b.high, b.low, b.close]));
+
+const opened = [];
+function history(dir, upTo) {
+  const db = new DatabaseSync(path.join(dir, "h.sqlite"));
+  opened.push(db);
+  db.exec(`CREATE TABLE IF NOT EXISTS m1 (pair TEXT, t INTEGER, o REAL, h REAL, l REAL, c REAL, v REAL, n INTEGER, PRIMARY KEY (pair, t)) WITHOUT ROWID;
+    CREATE TABLE IF NOT EXISTS agg (pair TEXT, tf TEXT, t INTEGER, o REAL, h REAL, l REAL, c REAL, v REAL, n INTEGER, PRIMARY KEY (pair, tf, t)) WITHOUT ROWID;
+    CREATE TABLE IF NOT EXISTS span (pair TEXT, source TEXT, t0 INTEGER, t1 INTEGER); DELETE FROM agg; DELETE FROM span;`);
+  const ins = db.prepare("INSERT INTO agg VALUES ('BTC','15m',?,?,?,?,?,1,1)");
+  for (const b of bars) if (b[0] + MS <= upTo) ins.run(b[0], b[1], b[2], b[3], b[4]);
+  db.prepare("INSERT INTO span VALUES ('BTC','archive',?,?)").run(bars[0][0], upTo);
+  return db;
+}
+const dump = (map) => map.prepare("SELECT id, known_at, data FROM events WHERE coin='BTC' AND tf='15m' ORDER BY id").all().map((r) => ({ ...r }));
+
+test("a map continued as candles arrive equals a full rebuild", () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), "nexus-map-"));
+  try {
+    const cut = bars[Math.floor(bars.length * 0.7)][0], end = bars[bars.length - 1][0] + MS;
+    const quiet = () => {};
+    const a = B.openMap(path.join(dir, "a.sqlite"));
+    B.buildOne(history(dir, cut), a, "BTC", "15m", false, quiet); // built at 70 percent of the data
+    B.buildOne(history(dir, end), a, "BTC", "15m", false, quiet); // continued when the rest arrived
+    const b = B.openMap(path.join(dir, "b.sqlite"));
+    B.buildOne(history(dir, end), b, "BTC", "15m", true, quiet); // built at once
+    const x = dump(a), y = dump(b);
+    assert.ok(y.length > 1000, `events: ${y.length}`);
+    assert.deepStrictEqual(x, y);
+    const sa = a.prepare("SELECT t, state FROM series WHERE coin='BTC' AND tf='15m' ORDER BY t").all().map((r) => ({ ...r }));
+    const sb = b.prepare("SELECT t, state FROM series WHERE coin='BTC' AND tf='15m' ORDER BY t").all().map((r) => ({ ...r }));
+    assert.deepStrictEqual(sa, sb);
+    a.close(); b.close();
+  } finally { while (opened.length) opened.pop().close(); fs.rmSync(dir, { recursive: true, force: true }); }
+});
+
+test("a candle whose minutes are not all covered is never read", () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), "nexus-map-"));
+  try {
+    const upTo = bars[100][0] + MS / 2; // coverage ends in the middle of candle 100
+    const got = B.candles(history(dir, upTo), "BTC", "15m", 0);
+    assert.strictEqual(got[got.length - 1].time, bars[99][0]);
+  } finally { while (opened.length) opened.pop().close(); fs.rmSync(dir, { recursive: true, force: true }); }
+});

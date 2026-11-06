@@ -25,8 +25,8 @@ for (const f of files) {
     assert.deepStrictEqual(bad, []);
     // the comparison must have had something to compare
     const n = Object.fromEntries(report.map((r) => [r.name, r.tv]));
-    assert.ok(n["swing labels"] >= (+cap.resolution === 1 ? 10 : 20), `swing labels compared: ${n["swing labels"]}`); // a 1m capture covers under 6 days
-    assert.ok(n["previous levels"] >= 2 || cap.resolution === "D" || cap.resolution === "1D", "previous levels compared");
+    assert.ok(n["swing labels"] >= (+cap.resolution === 1 || /W/.test(cap.resolution) ? 10 : 20), `swing labels compared: ${n["swing labels"]}`); // a 1m capture covers under 6 days, a weekly one has fewer swings
+    assert.ok(n["previous levels"] >= 2 || ["D", "1D", "W", "1W"].includes(String(cap.resolution)), "previous levels compared"); // weekly charts draw none
     if (+cap.resolution <= 30) assert.ok(n["session boxes"] >= (+cap.resolution === 1 ? 20 : 50), "session boxes compared");
   });
 }
@@ -59,4 +59,16 @@ test("the Market Direction Table matches the one read from TradingView (KRAKEN:B
     const want = table.rows.find((r) => r.tf === row.tf);
     assert.deepStrictEqual([arrow(row.internal), arrow(row.swing), arrow(row.ema)], [want.internal, want.swing, want.ema], row.tf);
   }
+});
+
+test("previous-period levels do not depend on the forming higher-timeframe candle being there (it can fail to load)", () => {
+  const cap = JSON.parse(fs.readFileSync(path.join(DIR, "JTOUSD-15.json"), "utf8"));
+  const bars = (rows) => rows.map((r) => ({ time: r[0], open: r[1], high: r[2], low: r[3], close: r[4] }));
+  const chart = { tfMin: 15, candles: bars(cap.candles), h1: bars(cap.htf["60"]), h4: bars(cap.htf["240"]), d: bars(cap.htf.D), w: bars(cap.htf.W) };
+  const last = chart.candles[chart.candles.length - 1].time;
+  const full = O.overlay(chart).levels;
+  // the same chart with the forming 4H and Daily candles missing
+  const closedOnly = O.overlay(Object.assign({}, chart, { h4: chart.h4.filter((b) => b.time + 4 * 3600000 <= last), d: chart.d.filter((b) => b.time + 86400000 <= last) })).levels;
+  assert.deepStrictEqual(closedOnly, full);
+  assert.deepStrictEqual(full.map((l) => l.text), ["P4HH", "P4HL", "PDH", "PDL"]);
 });

@@ -1,0 +1,237 @@
+// Settings (D91, docs/cockpit.md 0.11 C): the trader's data (what is kept and where, export everything, delete everything on a
+// typed word, clear this browser), privacy, terms, about and credits. Each part at its own address: /settings/data (the
+// first), /settings/privacy, /settings/terms, /settings/about. Plain text: what is true of this app, nothing more.
+(function (root) {
+  const PARTS = [
+    ["trading", "Trading"],
+    ["data", "Your data"],
+    ["privacy", "Privacy"],
+    ["terms", "Terms"],
+    ["about", "About and credits"],
+  ];
+  const NAV_IC = { trading: "i-zap", data: "i-download", privacy: "i-book", terms: "i-note", about: "i-info" }; // D157: the menu with icons
+  const $ = (id) => document.getElementById(id);
+  const esc = (s) => String(window.NexusText ? NexusText.plainText(s) : s == null ? "" : s).replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]); // D105
+  const partNow = () => { const m = location.pathname.match(/^\/settings\/([a-z]+)/); return m && PARTS.some(([k]) => k === m[1]) ? m[1] : "trading"; };
+  const ext = (href, text) => `<a href="${href}" target="_blank" rel="noopener noreferrer">${text}</a>`;
+
+  // D143, 10.10d: the trader's settings, one file on the server (`/api/settings`), read by every page
+  let settings = null;
+  const COINS = () => (typeof WATCHLIST !== "undefined" ? WATCHLIST : []);
+  const BODY = {
+    // D157, the trader: "the settings look awful, do better on the layout and the content". Four cards, each with what it changes
+    // in one line: the sound, the account (with what its numbers mean in USD), the coins watched (chips), the setups retired.
+    // Every change saves by itself: a switch or a chip at once, a number when its field is left.
+    trading: () => {
+      const s = settings, acc = (s && s.account) || {};
+      const watched = (c) => (s && (!s.coins || !s.coins.length || s.coins.includes(c)) ? " checked" : "");
+      const ic = (id) => `<svg class="ic" aria-hidden="true" focusable="false"><use href="#${id}"/></svg>`;
+      const num = (id, label, unit, v, min, max, step, tip) => `<div class="field set-num"><label for="${id}">${label}</label><div class="set-unit"><input id="${id}" type="number" inputmode="decimal" min="${min}" max="${max}" step="${step}" value="${esc(v)}" aria-describedby="${id}H"><span aria-hidden="true">${unit}</span></div><p class="set-help" id="${id}H">${tip}</p></div>`;
+      const retired = (s && s.retired) || [];
+      return `
+      <div class="set-headrow"><h2>Trading</h2><span class="set-saved" id="stNote" role="status" aria-live="polite">Changes save by themselves</span></div>
+      ${s ? `<form id="setTrading" class="set-form set-cards" novalidate>
+        <div class="set-col">
+        <section class="set-card" aria-labelledby="stAlertsH">
+          <div class="set-card-h">${ic("i-bell")}<div><h3 id="stAlertsH">Alerts</h3><p>Your trades say so in the bell and with a toast. Every other detection stays silent.</p></div></div>
+          <label class="set-toggle" for="stSounds"><span><b>Sound</b><span class="k">Only your own trades speak: one to take, entered, closed, and the day stopped.</span></span><input type="checkbox" role="switch" class="set-switch" id="stSounds"${s.sounds ? " checked" : ""}></label>
+          <label class="set-toggle" for="stPaused"><span><b>Pause the system</b><span class="k">The detector looks for nothing new until you resume. Open trades still close by themselves.</span></span><input type="checkbox" role="switch" class="set-switch" id="stPaused"${s.paused ? " checked" : ""}></label>
+        </section>
+        <section class="set-card" aria-labelledby="stCoinsH">          <div class="set-card-h">${ic("i-chart")}<div><h3 id="stCoinsH">Coins watched</h3><p>Live, the alerts and the Chart's list show these coins. <span id="stCoinsN"></span></p></div><button type="button" class="btn sm" id="stAll">All</button></div>
+          <div class="set-chips" id="stCoins">${COINS().map((c) => `<label class="set-chip"><input type="checkbox" name="coin" value="${esc(c)}"${watched(c)}><span>${esc(c)}</span></label>`).join("")}</div>
+        </section>
+        </div>
+        <div class="set-col">
+        <section class="set-card" aria-labelledby="stAccH">
+          <div class="set-card-h">${ic("i-stats")}<div><h3 id="stAccH">Prop account</h3><p>The evaluation's rules. Statistics and the plan read them.</p></div></div>
+          <div class="set-grid">
+            ${num("stSize", "Size", "USD", acc.size, 100, 10000000, 100, "The account's nominal capital")}
+            ${num("stRisk", "Risk a trade", "%", s.riskPct, 0.1, 5, 0.1, "1R, the loss when a stop is hit")}
+            ${num("stBudget", "Day stop", "%", acc.dayBudgetPct == null ? 1 : acc.dayBudgetPct, 0.1, 3, 0.1, "Nothing new once the day has lost this much. The day starts at 00:00 Berlin")}
+            ${num("stOpen", "Trades open at once", "", acc.maxOpen == null ? 1 : acc.maxOpen, 1, 10, 1, "Your book takes the next trade only when one closes")}
+            ${num("stBrake", "Brake from", "% down", acc.brakePct == null ? 3 : acc.brakePct, 0.5, 50, 0.5, "From here down a trade risks half")}
+            ${num("stPass", "Target", "%", acc.passPct, 1, 100, 0.5, "The gain that passes the evaluation")}
+            ${num("stFloor", "Floor", "%", acc.floorPct, 1, 100, 0.5, "The loss that ends it")}
+            <div class="field set-num set-wide"><label for="stStart">Evaluation started</label><div class="set-unit"><input id="stStart" type="date" value="${esc(acc.startAt ? new Date(acc.startAt).toISOString().slice(0, 10) : "")}" aria-describedby="stStartH"></div><p class="set-help" id="stStartH">Your account on Live counts from this day</p></div>
+          </div>
+          <p class="set-sum" id="stSum"></p>
+        </section>
+        <section class="set-card" aria-labelledby="stRetH">
+          <div class="set-card-h">${ic("i-stop")}<div><h3 id="stRetH">Retired setups</h3><p>No new trades and no alerts. Their trades so far stay in Forward and Backtest.</p></div></div>
+          ${retired.length ? `<ul class="set-retired">${retired.map((r) => `<li><span>${esc(r)}</span><button type="button" class="btn sm" data-unretire="${esc(r)}">Detect again</button></li>`).join("")}</ul>` : `<p class="k set-none">None. A setup is retired on its page in <a class="lab-link" href="/backtest/setups">Backtest</a>.</p>`}
+        </section>
+        </div>
+        <button type="submit" id="stSave" hidden>Save</button>
+      </form>` : '<div aria-busy="true">' + '<span class="skel-bar" style="width:60%;height:14px;margin:12px 0"></span>'.repeat(5) + '</div>'}`;
+    },
+    // D157: Your data in three cards (export, clear this browser, delete everything), each one line; where each thing is kept
+    // folds under them
+    data: () => `
+      <div class="set-headrow"><h2>Your data</h2></div>
+      <p class="set-lead">Everything stays on this computer: no account, no server on the internet, no tracking.</p>
+      <div class="set-cards set-cards-2">
+        <section class="set-card set-action-card">
+          <div class="set-card-h"><svg class="ic" aria-hidden="true" focusable="false"><use href="#i-download"/></svg><div><h3>Export everything</h3><p>One file with your trades, reviews, talks and scripts.</p></div></div>
+          <a class="btn" href="/api/data/export" download="nexus-cockpit-data.json">Export</a>
+        </section>
+        <section class="set-card set-action-card">
+          <div class="set-card-h"><svg class="ic" aria-hidden="true" focusable="false"><use href="#i-eraser"/></svg><div><h3>Clear this browser</h3><p>The chart view and panel sizes go back to their defaults. Your trades stay.</p></div></div>
+          <button type="button" class="btn" id="setClearBrowser">Clear this browser</button>
+        </section>
+        <section class="set-card set-action-card danger">
+          <div class="set-card-h"><svg class="ic" aria-hidden="true" focusable="false"><use href="#i-trash"/></svg><div><h3>Delete everything</h3><p>Your trades, reviews and backups, for good. The market data stays.</p></div></div>
+          <label class="set-confirm-l" for="setDeleteWord">Type DELETE to confirm</label>
+          <div class="set-confirm"><input id="setDeleteWord" autocomplete="off" spellcheck="false" placeholder="DELETE"><button type="button" class="btn danger" id="setDelete" disabled>Delete</button></div>
+        </section>
+        <section class="set-card set-action-card danger" id="setFreshCard">
+          <div class="set-card-h"><svg class="ic" aria-hidden="true" focusable="false"><use href="#i-replay"/></svg><div><h3>Start fresh</h3><p>The forward test, every review, the bin and your accounts go for good. A new account starts now. The setups, families and backtest stay. A copy is kept in backups first.</p></div></div>
+          <label class="set-confirm-l" for="setFreshWord">Type START FRESH to confirm</label>
+          <div class="set-confirm"><input id="setFreshWord" autocomplete="off" spellcheck="false" placeholder="START FRESH"><button type="button" class="btn danger" id="setFresh" disabled>Start fresh</button></div>
+        </section>
+      </div>
+      <p class="set-note" id="setNote" role="status" aria-live="polite"></p>
+      <details class="set-where"><summary>Where each thing is kept</summary>
+      <table class="set-table">
+        <thead><tr><th scope="col">What</th><th scope="col">Where</th></tr></thead>
+        <tbody>
+          <tr><td>Trades logged by hand and their screenshots</td><td><code>cockpit/data/journal.json</code>, <code>cockpit/data/screenshots</code></td></tr>
+          <tr><td>Reviews, talks, verdicts, scripts</td><td><code>cockpit/data/lab</code></td></tr>
+          <tr><td>The Cockpit's copies of them</td><td><code>cockpit/data/backups</code></td></tr>
+          <tr><td>Kraken's candles, the market map and the research</td><td><code>cockpit/data/candles.sqlite</code>, the 1m history <code>nexus-cockpit/kraken-history.sqlite</code> and everything built from it in <code>nexus-research</code>, both in your local app data</td></tr>
+          <tr><td>Your chart view and panel sizes</td><td>This browser's storage</td></tr>
+        </tbody>
+      </table></details>`,
+    privacy: () => `
+      <h2>Privacy</h2>
+      <p class="set-lead">The Cockpit is a tool you run on your own computer. It collects nothing about you for anyone.</p>
+      <ul class="set-list">
+        <li>No account, no sign in, no analytics, no ads, no cookies. The browser keeps only your settings (see Your data).</li>
+        <li>Nothing is sold or shared. There is no server of the Cockpit on the internet.</li>
+      </ul>
+      <h3>The outside services it talks to, and what they get</h3>
+      <ul class="set-list">
+        <li><b>Kraken</b> (${ext("https://www.kraken.com", "kraken.com")}): the prices and candles of the coins you open, from its public API and price socket, and its public archive of past trades. Kraken gets which coin and timeframe were asked, as for anyone; no account, no key.</li>
+        <li><b>Claude</b> (Anthropic): only when you press a Claude button. The Cockpit runs the Claude Code program on this computer with that trade's review and a picture of the chart. It reaches Anthropic under your own Claude account's terms.</li>
+        <li><b>TradingView</b>: only through your own TradingView Desktop app, when you press Draw on TradingView or compare drawings.</li>
+      </ul>`,
+    terms: () => `
+      <h2>Terms</h2>
+      <ul class="set-list">
+        <li>A personal tool for its owner. It is not financial advice, and nothing in it is a recommendation to buy or sell.</li>
+        <li>No promise of results. Every number is history, not a forecast. The research so far found no concept that carries information on its own.</li>
+        <li>Trading crypto, with or without leverage, can lose more than you plan. A prop firm's own rules decide your account.</li>
+        <li>Provided as it is, without any warranty. You decide every trade.</li>
+      </ul>`,
+    about: () => `
+      <h2>About and credits</h2>
+      <p class="set-lead">The Nexus Cockpit: a chart, a journal and a review for one trader's prop evaluation. Made for and with Nabil Mediouni.</p>
+      <p class="k" id="setVersion"></p>
+      <h3>Credits</h3>
+      <ul class="set-list">
+        <li>Charts: TradingView Lightweight Charts, Copyright TradingView, Inc., Apache License 2.0. Charting by ${ext("https://www.tradingview.com", "TradingView")}.</li>
+        <li>Fonts: Geist and Geist Mono by Vercel and Basement Studio, SIL Open Font License 1.1.</li>
+        <li>Icons: ${ext("https://lucide.dev", "Lucide")}, ISC License.</li>
+        <li>Market data: Kraken. The trader's indicators: Nexus, and LuxAlgo's Liquidity Swings (CC BY-NC-SA 4.0) as the trader uses them.</li>
+        <li>AI: Claude by Anthropic, through Claude Code on this computer.</li>
+      </ul>`,
+  };
+
+  function render() {
+    const part = partNow(), el = $("settingsBody"); if (!el) return;
+    el.innerHTML = `<div class="set-wrap"><nav class="set-nav" aria-label="Settings">${PARTS.map(([k, t]) => `<a href="/settings/${k}" data-part="${k}"${k === part ? ' aria-current="page"' : ""}><svg class="ic sm" aria-hidden="true" focusable="false"><use href="#${NAV_IC[k]}"/></svg>${esc(t)}</a>`).join("")}</nav><article class="set-body">${BODY[part]()}</article></div>`;
+    document.title = `${PARTS.find(([k]) => k === part)[1]} | Nexus Cockpit`;
+    if (part === "about") fetch("/api/version", { cache: "no-store" }).then((r) => r.json()).then((v) => { const n = $("setVersion"); if (n) n.textContent = `Running since ${new Date(v.started).toLocaleString("en-GB", { timeZone: "Europe/Berlin" })} Berlin time.`; }).catch(() => {});
+    if (part === "data") wire();
+    if (part === "trading") wireTrading();
+  }
+  async function wireTrading() {
+    if (!settings) {
+      // D180: settings that could not be read are never shown as the defaults (the page saves by itself: the defaults would
+      // replace the real ones, Pause and the retired setups with them); it says so and offers to try again
+      let s = null, why = "";
+      try { const r = await fetch("/api/settings", { cache: "no-store" }); const j = await r.json().catch(() => ({})); if (!r.ok || !j.settings) throw new Error(j.error || "The server did not answer."); s = j.settings; } catch (e) { why = e.message; }
+      if (!s) {
+        const form = $("setTrading"); if (!form || partNow() !== "trading") return;
+        form.innerHTML = `<p class="load-fail" role="alert">Your settings could not be read: ${esc(why)} Nothing is shown, so nothing is saved over them.</p><p><button type="button" class="btn" id="stRetry">Try again</button></p>`;
+        $("stRetry").addEventListener("click", () => wireTrading());
+        return;
+      }
+      settings = s;
+      if (partNow() === "trading") render(); return;
+    }
+    const form = $("setTrading"); if (!form) return;
+    const usd = (x) => Math.round(x).toLocaleString("en-US");
+    const sum = () => { const z = +$("stSize").value, r = +$("stRisk").value, p = +$("stPass").value, f = +$("stFloor").value, d = +$("stBudget").value; $("stSum").textContent = z > 0 ? `1R is ${usd((z * r) / 100)} USD. A day may lose at most ${usd((z * d) / 100)} USD, the evaluation passes at ${usd(z * (1 + p / 100))} USD and ends at ${usd(z * (1 - f / 100))} USD.` : ""; };
+    const count = () => { const n = form.querySelectorAll('input[name="coin"]:checked').length; $("stCoinsN").textContent = `${n} of ${COINS().length}.`; };
+    sum(); count();
+    let seq = 0;
+    async function save() {
+      const my = ++seq;
+      const body = {
+        sounds: $("stSounds").checked, paused: $("stPaused").checked, riskPct: +$("stRisk").value,
+        account: { size: +$("stSize").value, passPct: +$("stPass").value, floorPct: +$("stFloor").value, dayBudgetPct: +$("stBudget").value, brakePct: +$("stBrake").value, maxOpen: +$("stOpen").value, ...($("stStart").value ? { startAt: $("stStart").value } : {}) }, // D177: the book's budget, brake and start
+        coins: [...form.querySelectorAll('input[name="coin"]:checked')].map((i) => i.value),
+        setups: [], // every validated setup (D153: the list left the page)
+      };
+      if (!body.coins.length) { $("stNote").textContent = "Pick one coin at least."; return; }
+      if (body.coins.length === COINS().length) body.coins = []; // all of them: saved as every coin, new coins included
+      $("stNote").textContent = "Saving";
+      try {
+        const r = await fetch("/api/settings", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
+        const j = await r.json(); if (!r.ok) throw new Error(j.message || j.error || "Not saved");
+        if (my !== seq) return;
+        settings = j.settings; $("stNote").textContent = "Saved.";
+        document.dispatchEvent(new CustomEvent("nexus-settings", { detail: { settings } }));
+      } catch (err) { if (my === seq) $("stNote").textContent = "Not saved: " + (window.NexusText ? NexusText.plainText(err.message) : err.message); }
+    }
+    form.addEventListener("submit", (e) => { e.preventDefault(); save(); });
+    form.addEventListener("change", (e) => { if (e.target.name === "coin") count(); save(); }); // a switch or a chip at once, a number when its field is left
+    form.addEventListener("input", (e) => { if (e.target.type === "number") sum(); });
+    form.addEventListener("click", async (e) => {
+      if (e.target.closest("#stAll")) { form.querySelectorAll('input[name="coin"]').forEach((i) => { i.checked = true; }); count(); save(); return; }
+      const u = e.target.closest("[data-unretire]"); if (!u) return;
+      const next = (settings.retired || []).filter((x) => x !== u.dataset.unretire);
+      try { const r = await fetch("/api/settings", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ retired: next }) }), j = await r.json(); if (!r.ok) throw new Error(j.message || "Not saved"); settings = j.settings; document.dispatchEvent(new CustomEvent("nexus-settings", { detail: { settings } })); render(); } catch (err) { $("stNote").textContent = "Not saved: " + err.message; }
+    });
+  }
+  function say(t) { const n = $("setNote"); if (n) n.textContent = t; }
+  function wire() {
+    const word = $("setDeleteWord"), del = $("setDelete");
+    word.addEventListener("input", () => { del.disabled = word.value !== "DELETE"; });
+    del.addEventListener("click", async () => {
+      if (word.value !== "DELETE") return;
+      del.disabled = true;
+      try {
+        const r = await fetch("/api/data/delete", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ confirm: "DELETE" }) });
+        const b = await r.json();
+        if (!r.ok) throw new Error(b.error || "Not deleted");
+        word.value = ""; say(`Deleted: ${(b.deleted || []).join(", ") || "there was nothing to delete"}.${b.kept && b.kept.length ? ` Not deleted, another program holds them: ${b.kept.join(", ")}. Close it and delete again.` : " Reload the page to start empty."}`); // D180
+      } catch (e) { say("Not deleted: " + e.message); del.disabled = false; }
+    });
+    const fw = $("setFreshWord"), fb = $("setFresh");
+    fw.addEventListener("input", () => { fb.disabled = fw.value.trim().toUpperCase() !== "START FRESH"; });
+    fb.addEventListener("click", async () => {
+      if (fw.value.trim().toUpperCase() !== "START FRESH") return;
+      fb.disabled = true;
+      try {
+        const r = await fetch("/api/data/fresh", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ confirm: "START FRESH" }) });
+        const b = await r.json();
+        if (!r.ok) throw new Error(b.message || b.error || "Not done");
+        fw.value = ""; say(`Started fresh: ${b.forward} forward rows and ${b.reviews} reviews removed, a new account from now. The copy is in ${b.backup}.`);
+        settings = null;
+        document.dispatchEvent(new CustomEvent("nexus-fresh", { detail: b }));
+      } catch (e) { say("Not done: " + e.message); fb.disabled = false; }
+    });
+    $("setClearBrowser").addEventListener("click", () => {
+      try { Object.keys(localStorage).filter((k) => k.startsWith("nexus")).forEach((k) => localStorage.removeItem(k)); say("This browser's settings are back to their defaults. Reload the page to see it."); }
+      catch (e) { say("This browser does not let the page clear its storage."); }
+    });
+  }
+  document.addEventListener("click", (e) => {
+    const a = e.target.closest && e.target.closest(".set-nav a[data-part]"); if (!a) return;
+    e.preventDefault();
+    if (location.pathname !== a.getAttribute("href")) history.pushState({ nx: 1 }, "", a.getAttribute("href") + location.search);
+    render(); const h = document.querySelector(".set-body h2"); if (h) { h.tabIndex = -1; h.focus(); }
+  });
+  root.SettingsView = { show: render };
+})(window);

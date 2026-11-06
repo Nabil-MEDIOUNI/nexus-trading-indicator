@@ -1,0 +1,834 @@
+// The drawing tools of the Chart tab: the trader's 7 TradingView favorites (cursor, horizontal ray, path, rectangle, fib
+// retracement, long and short position), with their saved TradingView defaults, their 13 templates (read through the MCP on
+// 2026-09-28, docs/cockpit.md 0.3 D2), the weak magnet, select, move, drag a point, delete, undo and redo.
+// Drawings belong to the coin, not the timeframe, and are saved on the server (/api/drawings).
+//
+//   const tools = DrawTools.attach(nexusChart, { toolbar, menu })
+//   tools.setCoin(coin)   load that coin's drawings
+//   tools.select(tool)    "cursor" | "horzray" | "path" | "rect" | "fib" | "long" | "short" | "measure"
+//   ui.risk() -> the price distance of 1R (the trade under review), or null: the ruler then reads in R too
+//   ui.memory { load(coin) -> list, onChange(list) }: drawings kept in memory, never loaded from or saved to the server (a Lab
+//   trade's position and notes, lab-view.js, which saves them with the trade); tools.setList(list) replaces them;
+//   tools.setMemory(memory or null, coin) switches between a trade's drawings and the coin's saved ones at runtime
+const DrawTools = (function () {
+  const BULL = "#22ab94", BEAR = "#f7525f";
+  // ---- the trader's saved defaults (TradingView linetool* settings)
+  const DEFAULTS = {
+    horzray: { color: "rgba(247, 82, 95, 1)", width: 1, dash: 0, text: "", textColor: "rgba(0, 0, 0, 1)", fontSize: 10, showPrice: true }, // showPrice on, like the trader's TradingView (read 2026-10-03)
+    path: { color: "rgba(0, 0, 0, 1)", width: 2, dash: 0 },
+    rect: { border: "rgba(0, 0, 0, 0)", width: 1, dash: 2, fill: "rgba(247, 82, 95, 0.2)", extendRight: false, middle: { show: false, color: "rgba(0, 0, 0, 1)", dash: 2 }, text: "", textColor: "rgba(0, 0, 0, 1)", fontSize: 10, bold: true },
+    fib: {
+      levels: [[0, "rgba(0, 0, 0, 1)"], [0.5, "#4caf50"], [1, "rgba(0, 0, 0, 1)"], [-0.236, "rgba(247, 82, 95, 1)"], [-0.618, "rgba(247, 82, 95, 1)"]].map(([coeff, color]) => ({ coeff, color })),
+      width: 2, trend: { color: "#808080", width: 2, dash: 2 }, extendRight: true, showCoeffs: true, showPrices: false, fontSize: 10,
+    },
+    long: { width: 2, line: "#22ab94", profit: "rgba(34, 171, 148, 0.22)", stop: "rgba(247, 82, 95, 0.22)", textColor: "#ffffff" },
+    short: { width: 2, line: "#22ab94", profit: "rgba(34, 171, 148, 0.22)", stop: "rgba(247, 82, 95, 0.22)", textColor: "#ffffff" },
+    // the ruler (D57): not one of the trader's TradingView favorites; like TradingView's Measure, blue up and red down
+    measure: { up: "rgba(41, 98, 255, 0.14)", down: "rgba(247, 82, 95, 0.14)", textColor: "#ffffff", fontSize: 12 },
+  };
+  // ---- the trader's templates (TradingView drawing templates)
+  const fvg = (text, fontSize, fill, border, middle) => ({ border: border || "rgba(0, 0, 0, 1)", width: 1, dash: 2, fill, extendRight: true, middle: { show: true, color: middle || "rgba(0, 0, 0, 1)", dash: 2 }, text, textColor: "rgba(0, 0, 0, 1)", fontSize, bold: true });
+  const TEMPLATES = {
+    horzray: { "Available Liquidity": { color: "rgba(0, 0, 0, 1)", width: 1, dash: 2, text: "$", textColor: "rgba(0, 0, 0, 1)", fontSize: 10, showPrice: true } },
+    path: { "4H": { color: "rgba(233, 30, 99, 1)", width: 1, dash: 0 }, D: { color: "rgba(0, 0, 0, 1)", width: 2, dash: 0 } },
+    rect: {
+      "Demand Zone": { border: "rgba(0, 0, 0, 0)", width: 1, dash: 2, fill: "rgba(34, 171, 148, 0.2)", extendRight: true, middle: { show: false }, text: "", textColor: "rgba(0, 0, 0, 1)", fontSize: 8, bold: true },
+      "Supply Zone": { border: "rgba(0, 0, 0, 0)", width: 1, dash: 2, fill: "rgba(247, 82, 95, 0.2)", extendRight: true, middle: { show: false }, text: "", textColor: "rgba(0, 0, 0, 1)", fontSize: 10, bold: true },
+      "FVG (1min)": fvg("FVG (1min)", 8, "rgba(219, 219, 219, 0.2)"), "FVG (5min)": fvg("FVG (5min)", 8, "rgba(219, 219, 219, 0.2)"),
+      "FVG (15min)": fvg("FVG (15min)", 8, "rgba(219, 219, 219, 0.2)"), "FVG (1H)": fvg("FVG (1H)", 10, "rgba(219, 219, 219, 0.2)"),
+      "FVG (4H)": fvg("FVG (4H)", 10, "rgba(219, 219, 219, 0.2)"), "FVG (D)": fvg("FVG (D)", 10, "rgba(219, 219, 219, 0.2)"),
+      "FVG (W)": fvg("FVG (W)", 10, "rgba(184, 184, 184, 0.2)"), "FVG (M)": Object.assign(fvg("FVG (M)", 10, "rgba(184, 184, 184, 0.2)", "rgba(255, 255, 255, 0)", "#9c27b0"), { dash: 0 }),
+    },
+    fib: {}, long: {}, short: {}, measure: {},
+  };
+  const POINTS = { horzray: 1, path: Infinity, rect: 2, fib: 2, long: 1, short: 1, measure: 2 };
+  // the settings of each tool, like TradingView's dialog: [path in the style, label, type]
+  const FIELDS = {
+    horzray: [["color", "Line color", "color"], ["width", "Line width", "width"], ["dash", "Line style", "dash"], ["showPrice", "Price label on the scale", "bool"], ["text", "Text", "text"], ["textColor", "Text color", "color"], ["fontSize", "Text size", "font"], ["bold", "Bold", "bool"]],
+    path: [["color", "Line color", "color"], ["width", "Line width", "width"], ["dash", "Line style", "dash"]],
+    rect: [["border", "Border", "colorOn"], ["width", "Border width", "width"], ["dash", "Border style", "dash"], ["fill", "Background", "color"], ["extendRight", "Extend right", "bool"], ["middle.show", "Middle line", "bool"], ["middle.color", "Middle line color", "color"], ["text", "Text", "text"], ["textColor", "Text color", "color"], ["fontSize", "Text size", "font"], ["bold", "Bold", "bool"]],
+    fib: [["width", "Levels width", "width"], ["extendRight", "Extend right", "bool"], ["showCoeffs", "Show levels", "bool"], ["showPrices", "Show prices", "bool"], ["fontSize", "Labels size", "font"], ["trend.color", "Trend line color", "color"], ["trend.width", "Trend line width", "width"], ["trend.dash", "Trend line style", "dash"]],
+    long: [["profit", "Target background", "color"], ["stop", "Stop background", "color"], ["textColor", "Text color", "color"], ["fontSize", "Text size", "font"]],
+    short: [["profit", "Target background", "color"], ["stop", "Stop background", "color"], ["textColor", "Text color", "color"], ["fontSize", "Text size", "font"]],
+    measure: [["up", "Background up", "color"], ["down", "Background down", "color"], ["textColor", "Text color", "color"], ["fontSize", "Text size", "font"]],
+  };
+  const TFS = ["1m", "5m", "15m", "1h", "4h", "1d", "1w", "1M"], TF_NAME = { "1m": "1 minute", "5m": "5 minutes", "15m": "15 minutes", "1h": "1 hour", "4h": "4 hours", "1d": "1 day", "1w": "1 week", "1M": "1 month" };
+  const NAMES = { cursor: "Cursor", horzray: "Horizontal ray", path: "Path", rect: "Rectangle", fib: "Fib retracement", long: "Long position", short: "Short position", measure: "Measure" };
+  const MAGNET_PX = 30, HIT_PX = 6; // the magnet pulls from 30 px (the trader found 10 px too close to use)
+  const clone = (o) => JSON.parse(JSON.stringify(o));
+  // the trader's own default per tool ("Save as default" in the template menu, like TradingView), kept on this computer; the
+  // TradingView defaults above stay underneath ("Reset default")
+  const MINE_KEY = "nexusToolDefaults";
+  const mine = () => { try { return JSON.parse(localStorage.getItem(MINE_KEY) || "{}"); } catch (e) { return {}; } };
+  const defaultOf = (t) => clone(mine()[t] || DEFAULTS[t]);
+  const saveMine = (t, style) => { const m = mine(); if (style) m[t] = clone(style); else delete m[t]; try { localStorage.setItem(MINE_KEY, JSON.stringify(m)); } catch (e) { /* storage blocked */ } };
+  const dashOf = (d) => (d === 1 ? [2, 3] : d === 2 ? [6, 4] : []);
+
+  function attach(nc, ui) {
+    const chart = nc.chart, el = chart.chartElement().parentElement;
+    let coin = null, list = [], tool = "cursor", draft = null, selected = null, drag = null, magnet = true, hover = null, snap = null, hoverD = null;
+    const undo = [], redo = [];
+    const snapshot = () => JSON.stringify(list);
+    const commit = (before) => { undo.push(before); if (undo.length > 100) undo.shift(); redo.length = 0; save(); redraw(); };
+
+    // ---- persistence
+    // Saved on the server per coin, a moment after each change; a change still waiting is sent when the page closes (a refresh
+    // never loses it). Nothing is saved for a coin whose drawings did not load: an empty list must never overwrite them.
+    let saveTimer = 0, pending = null, loaded = false;
+    // D180: a save the server refuses, or one that cannot reach it, is said (the chart still shows the drawing, the server would
+    // not have it); a page that closes sends with keepalive, which browsers allow up to 64 KB, so a larger list goes as usual
+    const send = (body, keepalive) => fetch("/api/drawings", { method: "POST", headers: { "Content-Type": "application/json" }, body, keepalive: keepalive && body.length < 60000 })
+      .then(async (r) => { if (!r.ok) { const j = await r.json().catch(() => ({})); throw new Error(j.error || `the server answered ${r.status}`); } })
+      .catch((e) => { if (!keepalive && typeof toast === "function") toast(`Your drawing was not saved: ${e.message}`, true); });
+    function save() {
+      if (ui.memory) { if (ui.memory.onChange) ui.memory.onChange(list); return; }
+      if (!loaded) return;
+      clearTimeout(saveTimer);
+      pending = JSON.stringify({ coin, drawings: list });
+      saveTimer = setTimeout(flush, 300);
+    }
+    function flush(keepalive) { clearTimeout(saveTimer); if (pending) { const body = pending; pending = null; send(body, !!keepalive); } }
+    window.addEventListener("pagehide", () => flush(true));
+    document.addEventListener("visibilitychange", () => { if (document.visibilityState === "hidden") flush(true); });
+    async function setCoin(c) {
+      flush(); // the previous coin's last change first
+      coin = c; selected = null; draft = null; undo.length = 0; redo.length = 0; loaded = false; list = [];
+      if (ui.memory) { list = (ui.memory.load && ui.memory.load(c)) || []; loaded = true; redraw(); paintMenu(); return; }
+      try {
+        const res = await fetch(`/api/drawings?coin=${c}`, { cache: "no-store" });
+        if (!res.ok) throw new Error(String(res.status));
+        const got = (await res.json()).drawings || [];
+        if (coin !== c) return;
+        list = got; loaded = true;
+      } catch (e) { if (coin === c) setTimeout(() => { if (coin === c && !loaded) setCoin(c); }, 3000); } // try again; never save over them
+      redraw(); paintMenu();
+    }
+
+    // Ctrl (or Cmd) held: the magnet is off while it is down. Read from every pointer event, and from the key itself so the
+    // snap mark goes and comes back without moving the pointer.
+    let ctrl = false;
+    const held = (e) => { const now = !!(e.ctrlKey || e.metaKey); if (now !== ctrl) { ctrl = now; if (ctrl && snap) snap = null; redrawSoon(); } };
+    const redrawSoon = () => { if (prim && prim.p) prim.p.requestUpdate(); };
+    for (const type of ["keydown", "keyup"]) window.addEventListener(type, held);
+    window.addEventListener("blur", () => { ctrl = false; });
+    for (const type of ["pointerdown", "pointermove"]) el.addEventListener(type, held, true);
+    // ---- the panes (the trader, 2026-10-06: "i should be able to draw within the rsi area like in tradingview"). A drawing
+    // lives in the candles' pane or in the RSI pane (d.pane === "rsi": its values are RSI values). `cur` is the pane in hand:
+    // every reading of a scale (ser()) and every pixel is of that pane, so the same code draws, hits and moves in both.
+    let cur = "main";
+    const rsiSer = () => (nc.rsiSeries ? nc.rsiSeries() : null);
+    const ser = () => (cur === "rsi" && rsiSer()) || nc.series;
+    const paneOf = (d) => (d && d.pane === "rsi" && rsiSer() ? "rsi" : "main");
+    const topOf = (pane) => (pane === "rsi" && nc.rsiTop ? nc.rsiTop() || 0 : 0);
+    const inPane = (pane, fn) => { const was = cur; cur = pane; try { return fn(); } finally { cur = was; } };
+    // the pane under a pointer, and the pointer in that pane's own pixels
+    const paneAt = (p) => { const top = nc.rsiTop ? nc.rsiTop() : null; return top != null && rsiSer() && p.y >= top ? "rsi" : "main"; };
+    const into = (p, pane) => ({ x: p.x, y: p.y - topOf(pane) });
+    // ---- coordinates: pixel <-> time / price, with the weak magnet
+    const xAt = (t) => (nc.xAt ? nc.xAt(t) : nc.xOf(t)); // D179: every drawing at its exact minute, on any timeframe
+    const px = (pt) => ({ x: xAt(pt.t), y: ser().priceToCoordinate(pt.p) });
+    function pointAt(x, y, useMagnet) {
+      let t = nc.timeOf(x), p = ser().coordinateToPrice(y);
+      if (t == null || p == null) return null;
+      if (useMagnet && magnet && !ctrl && cur === "main") { // (the RSI pane has no candle to snap to) // Ctrl held: the magnet lets go, like TradingView
+        const b = nc.barAt(t + nc.tfMs() / 2);
+        // only the candle that holds the pointer's time: after the last candle there is none (2026-10-04: barAt gave the last
+        // candle there, and a position's right edge, grabbed at its entry, snapped back onto it: the position shrank)
+        if (b && t < b.time + nc.tfMs()) {
+          // weak magnet: snap to the open, high, low or close only when the pointer is close to it
+          let best = null, bestD = MAGNET_PX;
+          for (const v of [b.open, b.high, b.low, b.close]) { const d = Math.abs(ser().priceToCoordinate(v) - y); if (d <= bestD) { best = v; bestD = d; } }
+          if (best !== null) return { t: b.time, p: best, snapped: true };
+        }
+      }
+      return { t, p };
+    }
+    const local = (e) => { const r = el.getBoundingClientRect(); return { x: e.clientX - r.left, y: e.clientY - r.top }; };
+
+    // ---- rendering (a series primitive)
+    const prim = {
+      _v: { renderer: () => ({ draw: (target) => target.useMediaCoordinateSpace(({ context: ctx, mediaSize }) => paintPane("main", ctx, mediaSize)) }), zOrder: () => "top" },
+      attached(p) { this.p = p; }, detached() { this.p = null; }, paneViews() { return [this._v]; }, updateAllViews() {},
+      // a horizontal ray with "show price" puts its price on the price scale in its own color, like TradingView
+      priceAxisViews() {
+        return list.filter((d) => d.tool === "horzray" && d.style.showPrice && paneOf(d) === "main").map((d) => ({
+          coordinate: () => ser().priceToCoordinate(d.points[0].p), text: () => fmt(d.points[0].p), textColor: () => "#ffffff",
+          backColor: () => toHex(d.style.color), visible: () => true, tickVisible: () => true,
+        }));
+      },
+    };
+    nc.series.attachPrimitive(prim);
+    // what one pane shows: its own drawings, the one being drawn there, the magnet's mark
+    function paintPane(pane, ctx, size) {
+      inPane(pane, () => {
+        for (const d of painted()) if (shownNow(d) && paneOf(d) === pane) drawOne(ctx, size, d, d === selected);
+        if (draft && paneOf(draft) === pane) drawOne(ctx, size, draft, true);
+        if (snap && pane === "main") drawSnap(ctx, size);
+      });
+    }
+    // the RSI pane's own layer, on its line (made when the pane is there, again when the pane was made anew)
+    const rsiPrim = {
+      _v: { renderer: () => ({ draw: (target) => target.useMediaCoordinateSpace(({ context: ctx, mediaSize }) => paintPane("rsi", ctx, mediaSize)) }), zOrder: () => "top" },
+      attached(p) { this.p = p; }, detached() { this.p = null; this.on = null; }, paneViews() { return [this._v]; }, updateAllViews() {},
+      priceAxisViews() {
+        return list.filter((d) => d.tool === "horzray" && d.style.showPrice && paneOf(d) === "rsi").map((d) => ({
+          coordinate: () => inPane("rsi", () => ser().priceToCoordinate(d.points[0].p)), text: () => d.points[0].p.toFixed(2), textColor: () => "#ffffff",
+          backColor: () => toHex(d.style.color), visible: () => true, tickVisible: () => true,
+        }));
+      },
+    };
+    const redraw = () => {
+      const rs = rsiSer();
+      if (rs && rsiPrim.on !== rs) { try { rs.attachPrimitive(rsiPrim); rsiPrim.on = rs; } catch (e) { /* the pane is going away */ } }
+      if (prim.p) prim.p.requestUpdate();
+      if (rsiPrim.p) rsiPrim.p.requestUpdate();
+    };
+    nc.chart.timeScale().subscribeVisibleLogicalRangeChange(redraw);
+
+    // A position (long or short) is painted after every other drawing, so nothing the trader or Claude draws ever covers it,
+    // and a click where two lie takes the position (2026-10-05). The primitive itself is above every indicator (zOrder top).
+    const isPosition = (d) => d.tool === "long" || d.tool === "short";
+    const painted = () => list.filter((d) => !isPosition(d)).concat(list.filter(isPosition));
+    function line(ctx, a, b, color, width, dash) { ctx.strokeStyle = color; ctx.lineWidth = width; ctx.setLineDash(dashOf(dash)); ctx.beginPath(); ctx.moveTo(a.x, a.y); ctx.lineTo(b.x, b.y); ctx.stroke(); ctx.setLineDash([]); }
+    function text(ctx, s, x, y, color, size, align, base, bold) { ctx.font = `${bold ? "600 " : ""}${size}px -apple-system, "Segoe UI", sans-serif`; ctx.fillStyle = color; ctx.textAlign = align || "left"; ctx.textBaseline = base || "middle"; ctx.fillText(s, x, y); }
+    const handle = (ctx, q) => { ctx.fillStyle = "#fff"; ctx.strokeStyle = "#2962FF"; ctx.lineWidth = 1.5; ctx.beginPath(); ctx.arc(q.x, q.y, 4, 0, Math.PI * 2); ctx.fill(); ctx.stroke(); };
+    const fmt = (p) => { const a = Math.abs(p), d = a >= 1000 ? 2 : a >= 10 ? 3 : a >= 1 ? 4 : a >= 0.1 ? 5 : 6; return p.toFixed(d); };
+
+    // a drawing shows unless it is hidden or switched off for the chart's timeframe (its Visibility settings)
+    const shownNow = (d) => !d.hidden && !(d.vis && d.vis[nc.tf] === false);
+    function drawSnap(ctx, size) {
+      const q = px(snap); if (q.x == null || q.y == null) return;
+      ctx.save(); line(ctx, { x: 0, y: q.y }, { x: size.width, y: q.y }, "rgba(41,98,255,0.6)", 1, 2);
+      ctx.fillStyle = "#2962FF"; ctx.beginPath(); ctx.arc(q.x, q.y, 3, 0, Math.PI * 2); ctx.fill(); ctx.restore();
+    }
+    // the ruler's reading: the move from its first point to its second in price and percent, in candles of the chart's timeframe
+    // and time, and in R of the trade under review (ui.risk, chart-view.js); pb: the price under the pointer while it is drawn
+    function measure(d, pb) {
+      const a = d.points[0], z = d.points[1], p2 = z ? z.p : pb; if (!a || p2 == null) return null;
+      const dp = p2 - a.p, pct = (dp / a.p) * 100, risk = ui.risk ? ui.risk() : null, sign = dp >= 0 ? "+" : "-";
+      const bars = z ? Math.round(Math.abs(z.t - a.t) / nc.tfMs()) : null, mins = z ? Math.round(Math.abs(z.t - a.t) / 60000) : null;
+      const span = mins == null ? "" : mins < 120 ? `${mins} min` : mins < 2880 ? `${+(mins / 60).toFixed(1)} h` : `${+(mins / 1440).toFixed(1)} d`;
+      const R = risk ? Math.abs(dp) / risk : null;
+      const lines = [`${sign}${fmt(Math.abs(dp))} (${sign}${Math.abs(pct).toFixed(2)}%)`];
+      if (bars != null) lines.push(`${bars} candle${bars === 1 ? "" : "s"}, ${span}`);
+      if (R != null) lines.push(`${R.toFixed(2)}R of the trade's risk`);
+      return { price: dp, pct, bars, mins, R, lines };
+    }
+    function drawOne(ctx, size, d, sel) {
+      const s = d.style, P = d.points.map(px);
+      if (P.some((q) => q.x == null || q.y == null)) return;
+      ctx.save();
+      if (d.tool === "horzray") {
+        line(ctx, P[0], { x: size.width, y: P[0].y }, s.color, s.width, s.dash);
+        // the text right aligned and centred on the line (horzLabelsAlign right, vertLabelsAlign middle); the price is on the price scale
+        if (s.text) { ctx.font = `${s.bold ? "600 " : ""}${s.fontSize}px -apple-system, "Segoe UI", sans-serif`; const w = ctx.measureText(s.text).width; ctx.fillStyle = "#fff"; ctx.fillRect(size.width - 12 - w, P[0].y - s.fontSize / 2 - 1, w + 6, s.fontSize + 2); text(ctx, s.text, size.width - 9, P[0].y, s.textColor, s.fontSize, "right", "middle", s.bold); }
+      } else if (d.tool === "path") {
+        ctx.strokeStyle = s.color; ctx.lineWidth = s.width; ctx.setLineDash(dashOf(s.dash)); ctx.beginPath(); ctx.moveTo(P[0].x, P[0].y);
+        for (const q of P.slice(1)) ctx.lineTo(q.x, q.y);
+        if (d === draft && hover) ctx.lineTo(hover.x, hover.y);
+        ctx.stroke(); ctx.setLineDash([]);
+        if (s.bracket && P.length === 2) {
+          // D179: a span of time (the set up): a tick at each end, so it is plainly bounded, the name centred above it
+          ctx.strokeStyle = s.color; ctx.lineWidth = 1; ctx.beginPath();
+          for (const q of P) { ctx.moveTo(q.x, q.y - 5); ctx.lineTo(q.x, q.y + 5); }
+          ctx.stroke();
+          if (s.text) text(ctx, s.text, (P[0].x + P[1].x) / 2, Math.min(P[0].y, P[1].y) - 9, s.textColor || s.color, s.fontSize || 11, "center", "middle");
+        } else if (s.text && d !== draft) { const q = P[P.length - 1]; text(ctx, s.text, q.x + 6, q.y, s.textColor || s.color, s.fontSize || 12, "left", "middle"); } // a named leg says its name at its end
+      } else if (d.tool === "rect") {
+        const a = P[0], b = P[1] || hover || a, x1 = Math.min(a.x, b.x), x2 = s.extendRight ? size.width : Math.max(a.x, b.x), y1 = Math.min(a.y, b.y), y2 = Math.max(a.y, b.y);
+        ctx.fillStyle = s.fill; ctx.fillRect(x1, y1, x2 - x1, y2 - y1);
+        if (s.border && !/,\s*0\)$/.test(s.border)) { ctx.strokeStyle = s.border; ctx.lineWidth = s.width; ctx.setLineDash(dashOf(s.dash)); ctx.strokeRect(x1, y1, x2 - x1, y2 - y1); ctx.setLineDash([]); }
+        if (s.middle && s.middle.show) line(ctx, { x: x1, y: (y1 + y2) / 2 }, { x: x2, y: (y1 + y2) / 2 }, s.middle.color, 1, s.middle.dash);
+        if (s.text) text(ctx, s.text, x2 - 6, (y1 + y2) / 2, s.textColor, s.fontSize, "right", "middle", s.bold);
+      } else if (d.tool === "fib") {
+        const a = P[0], b = P[1] || hover || a, pa = d.points[0].p, pb = d.points[1] ? d.points[1].p : ser().coordinateToPrice(b.y);
+        if (s.trend) line(ctx, a, b, s.trend.color, s.trend.width, s.trend.dash);
+        const x1 = Math.min(a.x, b.x), x2 = s.extendRight ? size.width : Math.max(a.x, b.x);
+        for (const L of s.levels) {
+          const price = pb + (pa - pb) * L.coeff, y = ser().priceToCoordinate(price); if (y == null) continue;
+          line(ctx, { x: x1, y }, { x: x2, y }, L.color, s.width, 0);
+          const label = (s.showCoeffs ? String(L.coeff) : "") + (s.showPrices ? ` (${fmt(price)})` : "");
+          // the level number on the left of the fib, next to its line (the trader, 2026-10-03)
+          if (label) text(ctx, label, x1 - 4, y, L.color, s.fontSize, "right", "middle");
+        }
+      } else if (d.tool === "measure") {
+        const a = P[0], b = P[1] || hover || a, up = b.y <= a.y, col = up ? "#2962FF" : "#f7525f";
+        const x1 = Math.min(a.x, b.x), x2 = Math.max(a.x, b.x), y1 = Math.min(a.y, b.y), y2 = Math.max(a.y, b.y), mx = (x1 + x2) / 2, my = (y1 + y2) / 2;
+        ctx.fillStyle = up ? s.up : s.down; ctx.fillRect(x1, y1, x2 - x1, y2 - y1);
+        line(ctx, { x: mx, y: a.y }, { x: mx, y: b.y }, col, 1, 0); line(ctx, { x: a.x, y: my }, { x: b.x, y: my }, col, 1, 0);
+        const head = (x, y, dx, dy) => { ctx.fillStyle = col; ctx.beginPath(); ctx.moveTo(x, y); ctx.lineTo(x - dx * 7 - dy * 4, y - dy * 7 - dx * 4); ctx.lineTo(x - dx * 7 + dy * 4, y - dy * 7 + dx * 4); ctx.closePath(); ctx.fill(); };
+        if (Math.abs(b.y - a.y) > 10) head(mx, b.y, 0, b.y > a.y ? 1 : -1);
+        if (Math.abs(b.x - a.x) > 10) head(b.x, my, b.x > a.x ? 1 : -1, 0);
+        const m = measure(d, ser().coordinateToPrice(b.y));
+        if (m) {
+          const fs = s.fontSize || 12; ctx.font = `${fs}px -apple-system, "Segoe UI", sans-serif`;
+          const w = Math.max(...m.lines.map((t) => ctx.measureText(t).width)) + 16, h = m.lines.length * (fs + 4) + 8;
+          const x = Math.max(4, Math.min(size.width - w - 4, mx - w / 2)), y = up ? Math.max(4, y1 - h - 6) : Math.min(size.height - h - 4, y2 + 6);
+          ctx.fillStyle = col; ctx.beginPath(); if (ctx.roundRect) ctx.roundRect(x, y, w, h, 3); else ctx.rect(x, y, w, h); ctx.fill();
+          m.lines.forEach((t, k) => text(ctx, t, x + w / 2, y + 4 + fs / 2 + 2 + k * (fs + 4), s.textColor, fs, "center"));
+        }
+      } else if (d.tool === "long" || d.tool === "short") {
+        const e = d.points[0], st = d.points[1], tg = d.points[2], up = d.tool === "long" ? 1 : -1;
+        // the trade first (positionLook): the zones reach as far as the trade went when it outlasted the drawn width
+        const L = positionLook(d);
+        const xa = P[0].x, xb = xAt(L.end), ye = P[0].y, ys = ser().priceToCoordinate(st.p), yt = ser().priceToCoordinate(tg.p);
+        // the zones, TradingView's colors (rgba 0.22)
+        ctx.fillStyle = s.profit; ctx.fillRect(xa, Math.min(ye, yt), xb - xa, Math.abs(yt - ye));
+        ctx.fillStyle = s.stop; ctx.fillRect(xa, Math.min(ye, ys), xb - xa, Math.abs(ys - ye));
+        // The trade as price moved after the entry (positionLook): ONE block from the entry to where the price stands, or to the
+        // stop or the target once touched, in the colour of the zone it is in, and a dashed line with an arrow from the entry to
+        // that point, like TradingView (the trader, 2026-10-05: it was filled candle by candle, in steps). The block's colour is
+        // TradingView's (its position tool, read through the MCP on 2026-10-31): the zone's colour with its transparency cubed.
+        // At least one candle wide (2026-10-31: a short filled and won inside one 15m candle drew a block of a few pixels and the
+        // trader saw no green): TradingView draws nothing then, the minutes say the trade was there.
+        if (L.fill) {
+          const x1 = xAt(L.fill.t1), x2 = xAt(L.fill.t2), y2 = ser().priceToCoordinate(L.fill.p2);
+          if (x1 != null && x2 != null && y2 != null) {
+            const w = Math.max(x2 - x1, chart.timeScale().options().barSpacing, 1), a = x2 - x1 >= w ? x1 : (x1 + x2) / 2 - w / 2;
+            ctx.fillStyle = L.fill.color;
+            ctx.fillRect(a, Math.min(ye, y2), w, Math.abs(y2 - ye));
+            line(ctx, { x: x1, y: ye }, { x: x2, y: y2 }, "#787B86", 1, 2);
+            if (Math.hypot(x2 - x1, y2 - ye) > 8) { // the arrow head at the end, as TradingView's
+              const k = Math.atan2(y2 - ye, x2 - x1);
+              ctx.strokeStyle = "#787B86"; ctx.lineWidth = 1; ctx.beginPath();
+              ctx.moveTo(x2 - 6 * Math.cos(k - 0.5), y2 - 6 * Math.sin(k - 0.5)); ctx.lineTo(x2, y2); ctx.lineTo(x2 - 6 * Math.cos(k + 0.5), y2 - 6 * Math.sin(k + 0.5)); ctx.stroke();
+            }
+          }
+        }
+        line(ctx, { x: xa, y: ye }, { x: xb, y: ye }, "#787B86", 1, 0);
+        // the stats, only when the tool is hovered or selected (TradingView's alwaysShowStats off); in R only
+        if (sel || d === hoverD) {
+          // rr: the risk to reward box, as TradingView's middle label (2026-10-31, the trader: "i just need the risk to reward ...
+          // it's for me to see how the position size ... should consider not to block my view"): the ratio only, a white border,
+          // beside the entry line in the target zone, only while the position is hovered or selected (so while it is dragged)
+          const colour = { target: "#22ab94", stop: "#f7525f", state: "rgba(120,123,134,0.85)", rr: "#22ab94" };
+          for (const lb of L.labels) {
+            ctx.font = `${s.fontSize || 12}px -apple-system, "Segoe UI", sans-serif`;
+            const w = ctx.measureText(lb.text).width + 16, h = 24, x = (xa + xb) / 2 - w / 2;
+            ctx.fillStyle = colour[lb.kind]; ctx.beginPath(); if (ctx.roundRect) ctx.roundRect(x, lb.y - h / 2, w, h, lb.kind === "rr" ? 4 : 3); else ctx.rect(x, lb.y - h / 2, w, h); ctx.fill();
+            if (lb.kind === "rr") { ctx.strokeStyle = "#ffffff"; ctx.lineWidth = 1; ctx.stroke(); }
+            text(ctx, lb.text, x + w / 2, lb.y, s.textColor, s.fontSize || 12, "center");
+          }
+        }
+      }
+      if (sel || d === hoverD) for (const q of handlesOf(d)) handle(ctx, q); // like TradingView: the anchor points show on hover too
+      ctx.restore();
+    }
+    // What a position shows besides its two zones, worked out once for the drawing and for the tests:
+    //   end     the right edge of the zones: the drawn width, or where the trade stands or ended when that is later (a trade
+    //           has no time exit, so the drawn width never ends it)
+    //   fill    { t1, t2, p1, p2, win }: the block of the trade so far, from the entry (candle and price) to where the price stands
+    //           or ended; null until a candle touches the entry line (a rules setup: until a candle after its entry moment)
+    //   labels  [{ kind, text, y }]: the target and the stop, each inside its zone at the far edge; the risk to reward ("Risk/
+    //           reward ratio: 1.50", kind "rr", 2026-10-31, as TradingView's middle label) always, beside the entry line in the
+    //           target zone; the state ("Open +0.42R", "Closed -1.00R") only once the trade is in, beside the entry line in the
+    //           zone the trade is in (past the ratio when that is the target zone). Nothing is ever written on the entry line, and
+    //           a position not yet entered shows no state: the missing block shows it (2026-10-05).
+    // TradingView's block over a zone: the zone's colour, its transparency cubed (0.22 gives 0.53)
+    const deeper = (c) => { const a = alphaOf(c); return /rgba\(/.test(c) ? c.replace(/,\s*[\d.]+\)$/, `, ${+(1 - Math.pow(1 - a, 3)).toFixed(3)})`) : c; };
+    function positionLook(d) {
+      const e = d.points[0], st = d.points[1], tg = d.points[2], up = d.tool === "long" ? 1 : -1;
+      const tEnd = d.points[3] ? d.points[3].t : e.t + 25 * nc.tfMs();
+      const ye = ser().priceToCoordinate(e.p), ys = ser().priceToCoordinate(st.p), yt = ser().priceToCoordinate(tg.p);
+      const { path, exit, entered } = tradePath(d, e, st, tg, up);
+      const risk = Math.abs(e.p - st.p), rr = Math.abs(tg.p - e.p) / risk, pct = (p) => ((Math.abs(p - e.p) / e.p) * 100).toFixed(2);
+      const labels = [
+        { kind: "target", text: `Target: ${fmt(Math.abs(tg.p - e.p))} (${pct(tg.p)}%) ${rr.toFixed(2)}R`, y: yt - up * 16 },
+        { kind: "stop", text: `Stop: ${fmt(Math.abs(st.p - e.p))} (${pct(st.p)}%) 1R`, y: ys + up * 16 },
+      ];
+      let fill = null;
+      labels.push({ kind: "rr", text: `Risk/reward ratio: ${rr.toFixed(2)}`, y: ye + Math.sign(yt - ye) * 16 });
+      if (entered != null && path.length) {
+        const last = path[path.length - 1], pl = (up * (last.p - e.p)) / risk, win = pl >= 0;
+        fill = { t1: entered, t2: last.t, p1: e.p, p2: last.p, win, color: deeper(win ? d.style.profit : d.style.stop) };
+        labels.push({ kind: "state", text: `${exit ? "Closed" : "Open"} ${win ? "+" : ""}${pl.toFixed(2)}R`, y: ye + Math.sign((win ? yt : ys) - ye) * (win ? 44 : 16) });
+      }
+      return { end: Math.max(tEnd, fill ? fill.t2 : 0), fill, labels };
+    }
+    function handlesOf(d) {
+      if (d.tool === "long" || d.tool === "short") {
+        const xa = xAt(d.points[0].t), xb = d.points[3] ? xAt(d.points[3].t) : xa + 120;
+        return [{ x: xa, y: ser().priceToCoordinate(d.points[0].p), i: 0 }, { x: xa, y: ser().priceToCoordinate(d.points[1].p), i: 1 }, { x: xa, y: ser().priceToCoordinate(d.points[2].p), i: 2 }, { x: xb, y: ser().priceToCoordinate(d.points[0].p), i: 3 }];
+      }
+      return d.points.map((pt, i) => Object.assign(px(pt), { i }));
+    }
+
+    // ---- hit testing
+    const distSeg = (p, a, b) => { const dx = b.x - a.x, dy = b.y - a.y, L = dx * dx + dy * dy, u = L ? Math.max(0, Math.min(1, ((p.x - a.x) * dx + (p.y - a.y) * dy) / L)) : 0; return Math.hypot(p.x - a.x - u * dx, p.y - a.y - u * dy); };
+    // the axes are the chart's, on top of every drawing (the trader, 2026-10-11: "the axe that enable me to adjust the height of
+    // the chart, has to be top layer"): over the price scale or the time scale nothing is hit, so the axis drags as always
+    const onAxis = (at) => { try { const ts = chart.timeScale(), h = chart.chartElement().getBoundingClientRect().height; return at.x >= ts.width() || at.y >= h - ts.height(); } catch (e) { return false; } };
+    function dotCursor(d, i) {
+      if (d.tool === "long" || d.tool === "short") return ["move", "ns-resize", "ns-resize", "ew-resize"][i];
+      if (d.tool === "rect" && d.points.length >= 2) { // the corner in hand against the one across from it
+        const me = inPane(paneOf(d), () => px(d.points[i])), other = inPane(paneOf(d), () => px(d.points[1 - i]));
+        return (me.x - other.x) * (me.y - other.y) >= 0 ? "nwse-resize" : "nesw-resize";
+      }
+      return "move";
+    }
+    function hit(at) {
+      if (onAxis(at)) return null;
+      const where = paneAt(at);
+      return inPane(where, () => hitIn(into(at, where), where));
+    }
+    function hitIn(p, where) {
+      const order = painted();
+      for (let k = order.length - 1; k >= 0; k--) { // the topmost first
+        const d = order[k]; if (!shownNow(d) || paneOf(d) !== where) continue;
+        const H = handlesOf(d);
+        for (const q of H) if (Math.hypot(q.x - p.x, q.y - p.y) <= HIT_PX + 2) return { d, handle: q.i };
+        const P = d.points.map(px), w = el.clientWidth;
+        if (d.tool === "horzray" && p.x >= P[0].x - HIT_PX && Math.abs(p.y - P[0].y) <= HIT_PX) return { d };
+        if (d.tool === "path") for (let i = 1; i < P.length; i++) if (distSeg(p, P[i - 1], P[i]) <= HIT_PX) return { d };
+        // a fib is grabbed by its lines only (the levels and the trend line): the space between them stays free for the chart
+        if (d.tool === "fib") {
+          const pa = d.points[0].p, pb = d.points[1].p, x1 = Math.min(P[0].x, P[1].x), x2 = d.style.extendRight ? w : Math.max(P[0].x, P[1].x);
+          if (p.x >= x1 - HIT_PX && p.x <= x2 + HIT_PX) for (const L of d.style.levels) { const y = ser().priceToCoordinate(pb + (pa - pb) * L.coeff); if (y != null && Math.abs(p.y - y) <= HIT_PX) return { d }; }
+          if (d.style.trend && distSeg(p, P[0], P[1]) <= HIT_PX) return { d };
+          continue;
+        }
+        if (d.tool === "rect") {
+          const x1 = Math.min(P[0].x, P[1].x), x2 = d.style.extendRight ? w : Math.max(P[0].x, P[1].x), y1 = Math.min(P[0].y, P[1].y), y2 = Math.max(P[0].y, P[1].y);
+          if (p.x >= x1 - HIT_PX && p.x <= x2 + HIT_PX && p.y >= y1 - HIT_PX && p.y <= y2 + HIT_PX) return { d };
+        }
+        if (d.tool === "measure") {
+          const x1 = Math.min(P[0].x, P[1].x), x2 = Math.max(P[0].x, P[1].x), y1 = Math.min(P[0].y, P[1].y), y2 = Math.max(P[0].y, P[1].y);
+          if (p.x >= x1 - HIT_PX && p.x <= x2 + HIT_PX && p.y >= y1 - HIT_PX && p.y <= y2 + HIT_PX) return { d };
+        }
+        if (d.tool === "long" || d.tool === "short") {
+          const xa = H[0].x, xb = H[3].x, ys = [H[0].y, H[1].y, H[2].y];
+          if (Math.abs(p.x - xb) <= HIT_PX && p.y >= Math.min(...ys) && p.y <= Math.max(...ys)) return { d, handle: 3 }; // the right edge resizes
+          if (p.x >= xa && p.x <= xb && p.y >= Math.min(...ys) && p.y <= Math.max(...ys)) return { d };
+        }
+      }
+      return null;
+    }
+
+    // ---- a position's trade, as price moved after its entry (2026-10-04, the trader: "the fill when price touches the entry line,
+    // even with a wick, precise no matter the timeframe"). Worked out on 1m candles (5m where 1m has none), fetched once per
+    // position: the trade opens on the first minute that trades through the entry price, wick included, at or after the entry's
+    // time, and ends on the first minute that touches the stop or the target (both in one minute: the stop). Then it is drawn on
+    // the chart's own candles. Never past the chart's moment (a replay shows nothing after it). Until the minutes arrive, the
+    // chart's candles after the entry's candle stand in.
+    const minutes = new Map(); // key -> { bars, holes, bms }, or "loading", or "none"
+    let minutesVer = 0; // grows when minutes arrive: the worked-out trades below are stale then
+    // D179, the trader: "the green/red color background of the tool is not being drawn live on the live trades": the minutes were
+    // asked once and kept for good, so on a trade still running the block stopped where the first answer ended. A window that
+    // reaches the present is asked again every 20 seconds (the last answer stays until the new one is in).
+    // 2026-10-31, the trader: "the position tool did not draw green background": the minutes were read while the history was
+    // still catching up, the missing ones were taken for a quiet market (no fill), and that first answer was kept for good. The
+    // answer now carries the minutes the server has no candle for (holes): the trade is never played past them, and an answer
+    // with holes is asked again every 20 seconds, as a window that reaches the present is. An answer of holes only is an answer
+    // too (never "none", which lets the chart's own candles stand in as a guess). A timer asks again when nothing repaints.
+    const fetchedAt = new Map(), refreshing = new Set();
+    function minutesFor(e, to) {
+      const coin = nc.coin, key = `${coin}|${e.t}|${to}`, got = minutes.get(key);
+      const ask = (tf) => CandleClient.get(coin, tf, e.t - CandleClient.TF_MS[tf], to, false).then((r) => ({ bars: r.bars, holes: r.holes || [], bms: CandleClient.TF_MS[tf] }), () => ({ bars: [], holes: [[e.t - (e.t % 60000), to]], bms: 60000 }));
+      const fetch = () => ask("1m").then((r) => (r.bars.length ? r : ask("5m").then((r5) => (r5.bars.length || !r.holes.length ? r5 : r)))).then((r) => { refreshing.delete(key); fetchedAt.set(key, Date.now()); const told = r.bars.length || r.holes.length; if (told || typeof minutes.get(key) !== "object") minutes.set(key, told ? r : "none"); minutesVer++; if (coin === nc.coin) redraw(); if (r.holes.length) setTimeout(() => { if (minutes.get(key) === r) { minutesVer++; if (coin === nc.coin) redraw(); } }, 20500); });
+      if (got !== undefined) {
+        const at = fetchedAt.get(key) || 0, unsure = got === "none" || (typeof got === "object" && got.holes.length > 0);
+        if (got !== "loading" && (to > at - 60000 || unsure) && Date.now() - at > 20000 && !refreshing.has(key) && typeof CandleClient !== "undefined") { refreshing.add(key); fetch(); }
+        return got;
+      }
+      if (typeof CandleClient === "undefined") return "none";
+      minutes.set(key, "loading");
+      fetch();
+      if (minutes.size > 200) minutes.delete(minutes.keys().next().value);
+      return "loading";
+    }
+    // a trade still running at the chart's present: its last point is the chart's live price (the minutes end at the last closed
+    // one), and a price at the stop or the target ends it there, as the server settles it
+    function liveTail(best, d, e, st, tg, up, limit) {
+      const tail = nc.bars.length ? nc.bars[nc.bars.length - 1] : null, now = Date.now();
+      if (!best || best.exit || best.entered == null || !tail || limit < now - 2 * 60000) return best;
+      const lastT = best.path.length ? best.path[best.path.length - 1].t : best.entered;
+      if (tail.time + nc.tfMs() < lastT) return best; // the minutes run past the chart's last candle: they are the truth
+      const p = tail.close, hit = up * (p - st.p) <= 0 ? st.p : up * (p - tg.p) >= 0 ? tg.p : null;
+      const path = best.path.filter((x) => x.t <= tail.time).concat([{ slot: tail.time, t: Math.min(now, tail.time + nc.tfMs()), p: hit != null ? hit : p }]);
+      return { path, exit: hit != null ? path[path.length - 1] : null, entered: best.entered };
+    }
+    // The trade on a list of minutes, up to the limit (the chart's moment), played by the one player the review's badge and the
+    // server use (engine/position-play.js, 2026-10-31: this drawing had its own copy, without the jump over the entry and
+    // without the holes): one point per chart candle, the last close inside it at that minute's own close (D179: exact to the
+    // minute on any timeframe, as the position's own edges). blind: the first missing minute the trade reached, nothing is
+    // drawn past it.
+    function playMinutes(fine, d, e, st, tg, up, limit) {
+      const w = NexusPositionPlay.walk(fine.bars, { side: up, entryTime: e.t, entry: e.p, stop: st.p, target: tg.p, market: !!d.market }, fine.holes, { limit, bms: fine.bms, slotOf: (t) => { const s = nc.barAt(t); return s ? s.time : t; } });
+      return { path: w.path, exit: w.exit ? w.path[w.path.length - 1] : null, entered: w.entered, blind: w.blind };
+    }
+    // A trade runs until its stop or its target is touched (the trader's rule: no time exit), so the drawn width never ends
+    // it (2026-10-05: a narrow position said "Open +0.36R" under the badge "Stop hit -1R"). The minutes are asked for one day
+    // after the entry, then 4, then 16, only as far as the trade is still open and the chart's moment is later; worked out
+    // once per position, moment and candles (it is asked for on every repaint).
+    const DAY = 86400000, played = new Map();
+    function tradePath(d, e, st, tg, up) {
+      const m = nc.moment ? nc.moment() : null, limit = m == null ? Infinity : m, tail = nc.bars.length ? nc.bars[nc.bars.length - 1] : null;
+      const key = [nc.coin, nc.tf, d.tool, d.market ? 1 : 0, e.t, e.p, st.p, tg.p, limit, minutesVer, nc.bars.length, tail && tail.time, tail && tail.close].join("|"), had = played.get(key);
+      if (had) return had;
+      const keep = (r) => { if (played.size > 60) played.delete(played.keys().next().value); played.set(key, r); return r; };
+      let best = null, waiting = false;
+      for (const days of [1, 4, 16]) {
+        const to = e.t + days * DAY, fine = minutesFor(e, to);
+        if (typeof fine !== "object") { waiting = fine === "loading"; break; } // loading or none: what the shorter reach gave, or the chart's own candles
+        best = playMinutes(fine, d, e, st, tg, up, limit);
+        if (best.blind != null) return keep(best); // the minutes from there are not in yet: drawn up to them, never guessed past them
+        if (best.exit || limit <= to || to >= Date.now()) return keep(liveTail(best, d, e, st, tg, up, limit));
+      }
+      if (best) return keep(best);
+      // The chart's own candles stand in. While the minutes are on their way this is a first guess, kept inside the drawn
+      // width as it always was (a later candle that touches the entry must not open a trade its own minutes would not).
+      const path = [], tEnd = d.points[3] ? d.points[3].t : e.t + 25 * nc.tfMs();
+      let exit = null, entered = null;
+      for (const b of nc.bars) {
+        if (b.time <= e.t || (waiting && b.time > tEnd)) continue;
+        if (!entered) { if (d.market || (b.low <= e.p && e.p <= b.high)) entered = b.time; else continue; }
+        const hitStop = up === 1 ? b.low <= st.p : b.high >= st.p, hitTarget = up === 1 ? b.high >= tg.p : b.low <= tg.p;
+        if (hitStop || hitTarget) { exit = { t: b.time, p: hitStop ? st.p : tg.p }; path.push(exit); break; } // one candle touching both counts the stop
+        path.push({ t: b.time, p: b.close });
+      }
+      return keep({ path, exit, entered });
+    }
+
+    // ---- creating, selecting, dragging
+    // the average true range of the 14 candles up to t on the chart's timeframe (2026-10-04, the trader: "a 1.5 R:R of 4H is way
+    // bigger than 1.5 R:R of a 5min"; it was 1 % of price on every timeframe)
+    function atrAt(t) {
+      const b = nc.bars; if (b.length < 16) return null;
+      let i = b.length - 1; while (i > 0 && b[i].time > t) i--;
+      if (i < 14) return null;
+      let sum = 0;
+      for (let k = i - 13; k <= i; k++) sum += Math.max(b[k].high - b[k].low, Math.abs(b[k].high - b[k - 1].close), Math.abs(b[k].low - b[k - 1].close));
+      return sum / 14;
+    }
+    function newDrawing(t, pt) {
+      const d = { id: `${t}-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 6)}`, tool: t, points: [pt], style: defaultOf(t), template: null };
+      if (t === "long" || t === "short") {
+        const r = atrAt(pt.t) || pt.p * 0.01, up = t === "long" ? 1 : -1; // one ATR(14) of this timeframe: a 4H position is a 4H size
+        d.points = [pt, { t: pt.t, p: pt.p - up * r }, { t: pt.t, p: pt.p + up * 1.5 * r }, { t: pt.t + 25 * nc.tfMs(), p: pt.p }]; // 1.5 R:R by default (the trader)
+      }
+      return d;
+    }
+    const block = (on) => chart.applyOptions({ handleScroll: !on, handleScale: !on });
+    el.addEventListener("pointerdown", (e) => {
+      if (e.button !== 0) return;
+      // a click on the chart takes the keys from a field of the page: Delete then removes the selected drawing instead of
+      // going into the name the trader typed last (found 2026-10-06: the canvas takes no focus, so the field kept it)
+      { const f = document.activeElement; if (f && f !== document.body && /^(INPUT|TEXTAREA|SELECT)$/.test(f.tagName) && !el.contains(f)) f.blur(); }
+      const at = local(e), pane = draft ? paneOf(draft) : paneAt(at), p = into(at, pane);
+      if (tool !== "cursor") {
+        if (!draft && onAxis(at)) return; // the axis is the chart's: a new drawing starts on the candles only
+        if (pane === "rsi" && (tool === "long" || tool === "short")) return; // a position is a thing of prices
+        const pt = inPane(pane, () => pointAt(p.x, p.y, true)); if (!pt) return;
+        e.preventDefault(); e.stopPropagation();
+        if (!draft) {
+          draft = newDrawing(tool, pt); if (pane === "rsi") draft.pane = "rsi";
+          if (POINTS[tool] === 1) { const before = snapshot(); list.push(draft); selected = draft; draft = null; commit(before); select("cursor"); paintMenu(); }
+          else block(true);
+        } else {
+          draft.points.push(pt);
+          if (draft.points.length >= POINTS[tool]) finishDraft();
+        }
+        redraw(); return;
+      }
+      const h = hit(at);
+      selected = h ? h.d : null; paintMenu();
+      if (h && h.d.locked) { e.preventDefault(); redraw(); return; } // locked: selected, never moved
+      if (h) { e.preventDefault(); block(true); drag = { d: h.d, handle: h.handle, from: inPane(pane, () => pointAt(p.x, p.y, false)), orig: clone(h.d.points), before: snapshot() }; el.setPointerCapture(e.pointerId); if (h.handle == null) el.style.cursor = "grabbing"; } // held: the grab
+      redraw();
+    }, true);
+    el.addEventListener("pointermove", (e) => {
+      const at = local(e), pane = drag ? paneOf(drag.d) : draft ? paneOf(draft) : paneAt(at), p = into(at, pane); // a drawing in hand stays in its pane
+      // the magnet shows before the first click too, like TradingView: with a tool picked (or a drawing in hand) the point jumps to
+      // the open, high, low or close it would snap to, marked with a dot and a dashed price line; the draft follows it
+      const sp = tool !== "cursor" || draft ? inPane(pane, () => pointAt(p.x, p.y, true)) : null;
+      const was = snap; snap = sp && sp.snapped ? sp : null;
+      hover = snap ? px(snap) : p;
+      if (snap) showCrosshairAt(pane, snap); // the magnet took the point: the crosshair sits on it, as in TradingView
+      if (snap || was) redraw();
+      if (draft) { redraw(); return; }
+      if (!drag) {
+        const h = tool === "cursor" ? hit(at) : null, hd = h ? h.d : null;
+        // over an anchor point: the point can be dragged; over the drawing: it can be moved (locked: just selected)
+        // a drawing under the pointer shows the pointer, its dots the way they move (the trader, 2026-10-13: "has to show the
+        // correct cursors on the dots"): a position's as their direction, a rectangle's corner its diagonal, any other the move
+        // locked too, as in TradingView (D126): the dots keep their cursors, a drag moves nothing
+        el.style.cursor = tool !== "cursor" ? "crosshair" : !h ? "" : h.handle == null ? "pointer" : dotCursor(h.d, h.handle);
+        if (hd !== hoverD) { hoverD = hd; redraw(); }
+        return;
+      }
+      const pt = inPane(pane, () => pointAt(p.x, p.y, drag.handle != null)); if (!pt || !drag.from) return;
+      const d = drag.d;
+      if (drag.handle == null) {
+        const dt = pt.t - drag.from.t, dp = pt.p - drag.from.p;
+        d.points = drag.orig.map((q) => ({ t: q.t + dt, p: q.p + dp }));
+      } else if (d.tool === "long" || d.tool === "short") {
+        // The left dot on the entry line is the anchor, as in TradingView (the trader, 2026-10-13): it moves the entry up and
+        // down and the start left and right. The stop and the target keep their prices and stand at the new start, the right
+        // edge stays, so the zones change their height and the position its width (2026-10-05: never the whole position; the
+        // body moves that). The entry stays between the stop and the target, the start a candle short of the right edge.
+        if (drag.handle === 0) {
+          const s = drag.orig[1].p, g = drag.orig[2].p, gap = Math.abs(g - s) * 0.02, lo = Math.min(s, g) + gap, hi = Math.max(s, g) - gap;
+          const e = Math.min(hi, Math.max(lo, pt.p)), end = drag.orig[3].t, t0 = Math.min(pt.t, end - nc.tfMs());
+          d.points = drag.orig.map((q, i) => (i === 3 ? { t: end, p: e } : { t: t0, p: i === 0 ? e : q.p }));
+        }
+        else if (drag.handle === 3) d.points[3] = { t: Math.max(pt.t, drag.orig[0].t + nc.tfMs()), p: d.points[0].p };
+        else d.points[drag.handle] = { t: drag.orig[drag.handle].t, p: pt.p };
+      } else d.points[drag.handle] = pt;
+      // the crosshair sits on what is in hand, as TradingView pins it: a dot in hand (a position's entry, stop, target or right
+      // dot, a line's anchor) takes both lines, so they stay on the dot's candle and price while the mouse wanders; the whole
+      // drawing in hand takes the pointer itself
+      const held = drag.handle == null ? null : d.points[Math.min(drag.handle, d.points.length - 1)];
+      showCrosshairAt(pane, held ? (d.tool === "long" || d.tool === "short" ? handleAt(d, drag.handle) : held) : pt);
+      redraw();
+    }, true);
+    // The crosshair stays while a drawing is dragged (the trader, 2026-10-10: "when i drag the position vertically or horizontally
+    // it has to still appear"): the layer captures the pointer for the drag, so the chart gets no mouse move and drops its
+    // crosshair; the layer tells the chart where it stands instead, at the candle under the pointer and the pointer's price.
+    // a position's dot as a point: the entry, stop and target dots sit at the left edge's time, the right dot at the entry's price
+    const handleAt = (d, i) => (i === 3 ? { t: d.points[3].t, p: d.points[0].p } : { t: d.points[0].t, p: d.points[i].p });
+    const showCrosshairAt = (pane, q) => {
+      try {
+        if (!q || q.p == null) return;
+        const s = inPane(pane, ser), bars = nc.bars || [], last = bars[bars.length - 1];
+        // the chart can only put the crosshair on a candle it shows: in the replay that is up to its moment, and past the last
+        // candle (the empty room on the right) it stays on the last one
+        const rp = nc.replay && nc.replay.state ? nc.replay.state() : null;
+        const t = rp && rp.moment != null && q.t > rp.moment ? rp.moment : q.t;
+        const b = nc.barAt(t + nc.tfMs() / 2) || nc.barAt(t) || (last && t > last.time ? last : null) || (bars.length && t < bars[0].time ? bars[0] : null);
+        if (b) chart.setCrosshairPosition(q.p, b.time / 1000, s);
+      } catch (e) { /* the chart is going away */ }
+    };
+    el.addEventListener("pointerleave", () => { if (snap) { snap = null; redraw(); } });
+    el.addEventListener("pointerup", (e) => {
+      if (!drag) return;
+      const moved = JSON.stringify(drag.d.points) !== JSON.stringify(drag.orig);
+      const before = drag.before; drag = null; block(false); el.style.cursor = "pointer"; // let go over the drawing
+      try { el.releasePointerCapture(e.pointerId); } catch (err) { /* already released */ }
+      try { chart.clearCrosshairPosition(); } catch (err) { /* the chart is going away */ } // the next mouse move draws it again
+      if (moved) commit(before);
+      placeMenu();
+    }, true);
+    // right click, like TradingView: ends the tool in use and goes back to the cursor (a path of two points or more is kept)
+    el.addEventListener("contextmenu", (e) => {
+      if (tool === "cursor" && !draft) return;
+      e.preventDefault(); e.stopPropagation();
+      if (draft && draft.tool === "path" && draft.points.length >= 2) finishDraft();
+      else { draft = null; block(false); select("cursor"); redraw(); }
+    }, true);
+    el.addEventListener("dblclick", (e) => { if (draft && draft.tool === "path") { e.preventDefault(); e.stopPropagation(); finishDraft(); } }, true);
+    function finishDraft() {
+      if (!draft) return;
+      const ok = draft.tool === "path" ? draft.points.length >= 2 : draft.points.length >= POINTS[draft.tool];
+      const before = snapshot();
+      if (ok) { list.push(draft); selected = draft; }
+      draft = null; block(false); if (ok) commit(before); select("cursor"); paintMenu(); redraw();
+    }
+    document.addEventListener("keydown", (e) => {
+      // the chart wherever it is shown (the Chart tab or the Lab: 2026-10-04 Delete did nothing in the Lab, the Chart tab was hidden)
+      if (el.offsetParent === null || (e.target && e.target.closest && e.target.closest("input, textarea, select"))) return;
+      if (e.key === "Escape" && draft) { if (draft.tool === "path" && draft.points.length >= 2) finishDraft(); else { draft = null; block(false); select("cursor"); redraw(); } e.preventDefault(); }
+      else if (e.key === "Enter" && draft && draft.tool === "path") { e.preventDefault(); finishDraft(); }
+      else if ((e.key === "Delete" || e.key === "Backspace") && selected && !selected.locked) { e.preventDefault(); askRemove(selected); }
+      else if ((e.key === "Delete" || e.key === "Backspace") && selected && selected.locked) { e.preventDefault(); if (ui.locked) ui.locked(selected); } // a locked drawing stays: the page says why
+      else if (e.altKey && !e.ctrlKey && (e.code === "KeyJ" || e.code === "KeyF" || (e.code === "KeyR" && e.shiftKey))) { e.preventDefault(); select(e.code === "KeyJ" ? "horzray" : e.code === "KeyF" ? "fib" : "rect"); } // TradingView: Alt+J ray, Alt+F fib, Alt+Shift+R rectangle
+      else if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "c" && selected) { clip = clone(selected); }
+      else if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "v" && clip) { e.preventDefault(); const before = snapshot(), d = Object.assign(clone(clip), { id: `${clip.tool}-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 6)}` }); list.push(d); selected = d; commit(before); paintMenu(); }
+      else if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "z" && !e.shiftKey) { e.preventDefault(); doUndo(); }
+      else if ((e.ctrlKey || e.metaKey) && (e.key.toLowerCase() === "y" || (e.key.toLowerCase() === "z" && e.shiftKey))) { e.preventDefault(); doRedo(); }
+    });
+    // The arrow keys move the selected drawing, as TradingView's (its chart's keydown handler, read through the MCP on
+    // 2026-10-31: _handleMoveDrawingsKeyDown, then moveSelectedTools*): left and right by one candle of the chart's timeframe,
+    // up and down by one price tick, the whole drawing at once (a position's entry, stop, target and right edge together), one
+    // undo step a press, a locked drawing never. TradingView reads no modifier there, so Ctrl moves the same. Shift moves ten
+    // (2026-10-31, the trader: "when pressing shift or ctrl and arrows"; one tick of BTC is 0.1). While a drawing is selected
+    // the arrows are its own, as in TradingView: they do not step the replay or scroll the chart then. In the capture phase,
+    // so the chart's own arrow keys (the replay's Shift+Right) never see the press.
+    document.addEventListener("keydown", (e) => {
+      if (!/^Arrow(Left|Right|Up|Down)$/.test(e.key) || !selected || draft || e.altKey || el.offsetParent === null) return;
+      if (e.target && e.target.closest && e.target.closest("input, textarea, select, [contenteditable=true]")) return;
+      e.preventDefault(); e.stopImmediatePropagation();
+      if (selected.locked || selected.hidden) return;
+      moveBy(selected, e.key, e.shiftKey ? 10 : 1);
+    }, true);
+    function moveBy(d, key, n) {
+      const tick = paneOf(d) === "rsi" ? 0.1 : (inPane("main", () => ser().options().priceFormat.minMove) || 0.01);
+      const dt = key === "ArrowRight" ? n * nc.tfMs() : key === "ArrowLeft" ? -n * nc.tfMs() : 0;
+      const dp = key === "ArrowUp" ? n * tick : key === "ArrowDown" ? -n * tick : 0;
+      const before = snapshot();
+      // the sum kept to ten decimals, never rounded to the tick: a position's entry of 78401.43 stays 78401.43 plus the steps
+      d.points.forEach((q) => { q.t += dt; q.p = +(q.p + dp).toFixed(10); });
+      commit(before); paintMenu();
+    }
+    let clip = null;
+    function showAll() { if (!list.some((d) => d.hidden)) return; const before = snapshot(); list.forEach((d) => { delete d.hidden; }); commit(before); }
+    function clear() { if (!list.length) return; const before = snapshot(); list = []; selected = null; commit(before); paintMenu(); } // undo brings them back
+    function remove(d) { const before = snapshot(); list = list.filter((x) => x !== d); if (selected === d) selected = null; commit(before); paintMenu(); }
+    // D110: the trader's Delete asks first (the page's confirm); a drawing that is gone meanwhile stays gone
+    function askRemove(d) { Promise.resolve(ui.confirmRemove ? ui.confirmRemove(d) : true).then((yes) => { if (yes && list.includes(d)) remove(d); }); }
+    function restore(json) { const id = selected && selected.id; list = JSON.parse(json); selected = list.find((x) => x.id === id) || null; save(); redraw(); paintMenu(); }
+    function doUndo() { if (!undo.length) return; redo.push(snapshot()); restore(undo.pop()); }
+    function doRedo() { if (!redo.length) return; undo.push(snapshot()); restore(redo.pop()); }
+
+    // ---- the toolbar and the menu of the selected drawing
+    function select(t) {
+      tool = t; if (t !== "cursor") { selected = null; paintMenu(); }
+      ui.toolbar.querySelectorAll("[data-tool]").forEach((b) => b.setAttribute("aria-pressed", String(b.dataset.tool === tool)));
+      el.style.cursor = t === "cursor" ? "" : "crosshair";
+      redraw();
+    }
+    ui.toolbar.addEventListener("click", (e) => {
+      const b = e.target.closest("button"); if (!b) return;
+      if (b.dataset.tool) { if (draft) { draft = null; block(false); } select(b.dataset.tool); }
+      else if (b.dataset.act === "magnet") { magnet = !magnet; b.setAttribute("aria-pressed", String(magnet)); }
+      else if (b.dataset.act === "undo") doUndo();
+      else if (b.dataset.act === "redo") doRedo();
+    });
+    // The floating toolbar of the selected drawing, like TradingView's: template, line color, fill, line width, line style,
+    // text and delete, each a compact control with its tooltip. It shows as soon as a drawing is made or selected.
+    const lineKey = (d) => (d.style.color !== undefined ? "color" : d.style.border !== undefined ? "border" : d.style.line !== undefined ? "line" : null);
+    const SWATCH = (id, label, color, tip) => `<label class="dt-sw" data-tip="${tip}"><span class="sr">${label}</span><input type="color" id="${id}" value="${toHex(color)}"><span class="dt-sw-c" style="background:${color}"></span></label>`;
+    function paintMenu() {
+      const m = ui.menu;
+      if (!selected) { m.hidden = true; m.innerHTML = ""; return; }
+      const d = selected, names = Object.keys(TEMPLATES[d.tool] || {}), lk = lineKey(d);
+      m.hidden = false;
+      m.innerHTML = `<span class="dt-name">${NAMES[d.tool]}</span>` +
+        `<span class="dt-div" aria-hidden="true"></span>` +
+        (names.length ? `<label class="sr" for="dtTpl">Template</label><select id="dtTpl" data-tip="Template"><option value="">${d.template ? esc(d.template) : "Template"}</option><option value="__default">Default</option>${names.map((n) => `<option>${esc(n)}</option>`).join("")}<option value="__save">Save as default</option><option value="__reset">Reset default</option></select>` : `<label class="sr" for="dtTpl">Template</label><select id="dtTpl" data-tip="Template"><option value="">Template</option><option value="__default">Default</option><option value="__save">Save as default</option><option value="__reset">Reset default</option></select>`) +
+        (lk ? SWATCH("dtColor", "Line color", d.style[lk], "Line color") : "") +
+        (d.style.fill !== undefined ? SWATCH("dtFill", "Fill color", d.style.fill, "Fill color") : "") +
+        (d.style.width !== undefined ? `<label class="sr" for="dtWidth">Line width</label><select id="dtWidth" data-tip="Line width">${[1, 2, 3, 4].map((w) => `<option value="${w}"${w === d.style.width ? " selected" : ""}>${w}px</option>`).join("")}</select>` : "") +
+        (d.style.dash !== undefined ? `<label class="sr" for="dtDash">Line style</label><select id="dtDash" data-tip="Line style">${[["0", "Solid"], ["2", "Dashed"], ["1", "Dotted"]].map(([v, n]) => `<option value="${v}"${+v === d.style.dash ? " selected" : ""}>${n}</option>`).join("")}</select>` : "") +
+        (d.style.text !== undefined ? `<label class="sr" for="dtText">Text</label><input type="text" id="dtText" value="${esc(d.style.text || "")}" placeholder="Text" size="8">` : "") +
+        `<span class="dt-div" aria-hidden="true"></span>` +
+        `<button type="button" class="dt-icon dt-plain" id="dtSet" aria-label="Settings" data-tip="Settings"><svg viewBox="0 0 18 18" aria-hidden="true"><circle cx="9" cy="9" r="2.4" fill="none" stroke="currentColor" stroke-width="1.2"/><path d="M9 1.8v2.1M9 14.1v2.1M1.8 9h2.1M14.1 9h2.1M3.9 3.9l1.5 1.5M12.6 12.6l1.5 1.5M3.9 14.1l1.5-1.5M12.6 5.4l1.5-1.5" stroke="currentColor" stroke-width="1.2"/></svg></button>` +
+        `<button type="button" class="dt-icon dt-plain" id="dtLock" aria-pressed="${!!d.locked}" aria-label="${d.locked ? "Unlock" : "Lock"}" data-tip="${d.locked ? "Unlock" : "Lock"}"><svg viewBox="0 0 18 18" aria-hidden="true"><rect x="4" y="8" width="10" height="7" rx="1" fill="none" stroke="currentColor" stroke-width="1.2"/><path d="${d.locked ? "M6 8V6a3 3 0 0 1 6 0v2" : "M6 8V6a3 3 0 0 1 5.8-1"}" fill="none" stroke="currentColor" stroke-width="1.2"/></svg></button>` +
+        `<button type="button" class="dt-icon dt-plain" id="dtHide" aria-label="Hide" data-tip="Hide"><svg viewBox="0 0 18 18" aria-hidden="true"><path d="M1.5 9S4.5 3.8 9 3.8 16.5 9 16.5 9 13.5 14.2 9 14.2 1.5 9 1.5 9z" fill="none" stroke="currentColor"/><path d="M3 15L15 3" stroke="currentColor"/></svg></button>` +
+        `<button type="button" class="dt-icon" id="dtDel" aria-label="Delete" data-tip="Delete"><svg viewBox="0 0 18 18" aria-hidden="true"><path d="M3.5 5h11M7 5V3.5h4V5M5 5l.8 9.5h6.4L13 5" fill="none" stroke="currentColor" stroke-width="1.2"/></svg></button>`;
+      placeMenu();
+    }
+    // The bar sits at the top centre of the chart (the stylesheet). When the drawing it belongs to lies under it there (a
+    // review's position opens in the middle of the chart), it moves to the side of the drawing, left when there is room, so
+    // every handle of the drawing can be grabbed. After a move of the drawing it finds its place again.
+    function placeMenu() {
+      const m = ui.menu;
+      m.style.left = ""; m.style.transform = ""; m.style.top = "";
+      if (!selected || m.hidden) return;
+      const sp = paneOf(selected), down = topOf(sp), lift = (q) => ({ x: q.x, y: q.y == null ? null : q.y + down, i: q.i });
+      const H = inPane(sp, () => handlesOf(selected)).map(lift).filter((q) => q.x != null && q.y != null);
+      if (!H.length) return;
+      const host = el.getBoundingClientRect(), box = m.getBoundingClientRect(), wrap = m.offsetParent ? m.offsetParent.getBoundingClientRect() : host;
+      const P = inPane(sp, () => selected.points.map(px)).map(lift).filter((q) => q.x != null && q.y != null).concat(H);
+      const x1 = host.left + Math.min(...P.map((q) => q.x)) - 12, x2 = host.left + Math.max(...P.map((q) => q.x)) + 12, y1 = host.top + Math.min(...P.map((q) => q.y)) - 12, y2 = host.top + Math.max(...P.map((q) => q.y)) + 12;
+      if (x2 < box.left || x1 > box.right || y2 < box.top || y1 > box.bottom) return; // not under it
+      const left = x1 - box.width >= host.left + 4 ? x1 - box.width : x2 + box.width <= host.right - 4 ? x2 : null;
+      if (left == null) { // too wide for either side (2026-10-11: the bar lay on a review position's target handle): below it, else above it
+        const top = y2 + box.height <= host.bottom - 4 ? y2 : y1 - box.height >= host.top + 4 ? y1 - box.height : null;
+        if (top != null) m.style.top = Math.round(top - wrap.top) + "px";
+        return;
+      }
+      m.style.transform = "none"; m.style.left = Math.round(left - wrap.left) + "px";
+    }
+    ui.menu.addEventListener("input", (e) => { // the swatch follows the color as it is picked
+      if (e.target.type === "color") { const c = e.target.parentElement.querySelector(".dt-sw-c"); if (c) c.style.background = e.target.value; }
+    });
+    ui.menu.addEventListener("change", (e) => {
+      const d = selected; if (!d) return;
+      const before = snapshot(), lk = lineKey(d);
+      if (e.target.id === "dtTpl" && e.target.value) {
+        if (e.target.value === "__save" || e.target.value === "__reset") { saveMine(d.tool, e.target.value === "__save" ? d.style : null); paintMenu(); return; }
+        d.style = clone(e.target.value === "__default" ? defaultOf(d.tool) : TEMPLATES[d.tool][e.target.value]);
+        d.template = e.target.value === "__default" ? null : e.target.value;
+      }
+      if (e.target.id === "dtColor" && lk) d.style[lk] = withAlpha(e.target.value, Math.max(alphaOf(d.style[lk]), lk === "border" && alphaOf(d.style[lk]) === 0 ? 1 : 0));
+      if (e.target.id === "dtFill") d.style.fill = withAlpha(e.target.value, alphaOf(d.style.fill));
+      if (e.target.id === "dtWidth") d.style.width = +e.target.value;
+      if (e.target.id === "dtDash") d.style.dash = +e.target.value;
+      if (e.target.id === "dtText") d.style.text = e.target.value;
+      commit(before); paintMenu();
+    });
+    ui.menu.addEventListener("click", (e) => {
+      if (!selected) return;
+      if (e.target.closest("#dtDel") && !selected.locked) askRemove(selected);
+      else if (e.target.closest("#dtSet")) openSettings(selected);
+      else if (e.target.closest("#dtLock")) { const before = snapshot(); selected.locked = !selected.locked; commit(before); paintMenu(); }
+      else if (e.target.closest("#dtHide")) { const before = snapshot(); selected.hidden = true; const d = selected; selected = null; commit(before); paintMenu(); d && redraw(); }
+    });
+    // a double click on a drawing opens its settings, like TradingView
+    el.addEventListener("dblclick", (e) => { if (draft || tool !== "cursor") return; const h = hit(local(e)); if (h) { e.preventDefault(); e.stopPropagation(); selected = h.d; paintMenu(); openSettings(h.d); } });
+
+    // ---- the settings dialog of a drawing: Style, Coordinates, Visibility; changes show at once, Cancel puts the drawing back
+    const dlg = document.createElement("dialog");
+    dlg.className = "ind-dlg dt-dlg"; dlg.id = "dtDlg"; dlg.setAttribute("aria-labelledby", "dtDlgTitle");
+    dlg.innerHTML = '<div class="ind-head"><h2 id="dtDlgTitle">Settings</h2><div class="dt-tabs" role="tablist"><button type="button" role="tab" data-tab="style" aria-selected="true">Style</button><button type="button" role="tab" data-tab="coords" aria-selected="false">Coordinates</button><button type="button" role="tab" data-tab="vis" aria-selected="false">Visibility</button></div></div><div class="ind-body" id="dtDlgBody"></div><div class="ind-foot"><button type="button" class="btn ghost" id="dtDlgDefaults">Defaults</button><span class="sp"></span><button type="button" class="btn ghost" id="dtDlgCancel">Cancel</button><button type="button" class="btn primary" id="dtDlgOk">Ok</button></div>';
+    document.body.appendChild(dlg);
+    let dd = null, ddBefore = null, ddTab = "style";
+    const getP = (o, path) => path.split(".").reduce((x, k) => (x == null ? undefined : x[k]), o);
+    const setP = (o, path, v) => { const ks = path.split("."), last = ks.pop(); let x = o; for (const k of ks) { if (x[k] == null) x[k] = {}; x = x[k]; } x[last] = v; };
+    const berlin = (t) => new Date(t).toLocaleString("en-GB", { timeZone: "Europe/Berlin", day: "2-digit", month: "short", year: "numeric", hour: "2-digit", minute: "2-digit" });
+    function ddField([path, label, type]) {
+      const v = getP(dd.style, path), id = `dtf-${path.replace(/\./g, "-")}`;
+      // a color that can be switched off (TradingView's checkbox before the border color): off means fully transparent
+      if (type === "colorOn") { const on = alphaOf(v) > 0; return `<div class="ind-f"><label class="ind-bool" for="${id}-on"><input type="checkbox" id="${id}-on" data-p="${path}" data-t="on"${on ? " checked" : ""}><span>${label}</span></label><input type="color" id="${id}" data-p="${path}" data-t="color" value="${toHex(v)}"${on ? "" : " disabled"} aria-label="${label} color"></div>`; }
+      if (type === "bool") return `<label class="ind-f ind-bool" for="${id}"><input type="checkbox" id="${id}" data-p="${path}" data-t="bool"${v ? " checked" : ""}><span>${label}</span></label>`;
+      const ctl = type === "color" ? `<input type="color" id="${id}" data-p="${path}" data-t="color" value="${toHex(v)}">`
+        : type === "width" ? `<select id="${id}" data-p="${path}" data-t="num">${[1, 2, 3, 4].map((w) => `<option value="${w}"${w === v ? " selected" : ""}>${w}px</option>`).join("")}</select>`
+        : type === "dash" ? `<select id="${id}" data-p="${path}" data-t="num">${[["0", "Solid"], ["2", "Dashed"], ["1", "Dotted"]].map(([x, n]) => `<option value="${x}"${+x === v ? " selected" : ""}>${n}</option>`).join("")}</select>`
+        : type === "font" ? `<select id="${id}" data-p="${path}" data-t="num">${[8, 10, 12, 14, 16, 20, 24].map((f) => `<option value="${f}"${f === v ? " selected" : ""}>${f}</option>`).join("")}</select>`
+        : `<input type="text" id="${id}" data-p="${path}" data-t="text" value="${esc(v || "")}">`;
+      return `<div class="ind-f"><label for="${id}">${label}</label>${ctl}</div>`;
+    }
+    function ddPaint() {
+      $("dtDlgTitle").textContent = NAMES[dd.tool];
+      dlg.querySelectorAll("[data-tab]").forEach((b) => b.setAttribute("aria-selected", String(b.dataset.tab === ddTab)));
+      let html = "";
+      if (ddTab === "style") {
+        html = `<fieldset class="ind-g"><legend>Style</legend>${(FIELDS[dd.tool] || []).map(ddField).join("")}</fieldset>`;
+        if (dd.tool === "fib") html += `<fieldset class="ind-g"><legend>Levels</legend>${dd.style.levels.map((L, k) => `<div class="ind-f"><label for="dtl-${k}">Level</label><span class="dt-lv"><input type="number" step="0.001" id="dtl-${k}" data-lv="${k}" value="${L.coeff}"><input type="color" data-lvc="${k}" value="${toHex(L.color)}" aria-label="Level ${L.coeff} color"></span></div>`).join("")}</fieldset>`;
+      } else if (ddTab === "coords") {
+        const names = dd.tool === "long" || dd.tool === "short" ? ["Entry", "Stop", "Target", "End"] : dd.points.map((x, k) => `Point ${k + 1}`);
+        html = `<fieldset class="ind-g"><legend>Coordinates (Berlin time)</legend>${dd.points.map((q, k) => (names[k] === "End" ? `<div class="ind-f"><span>End</span><span class="dt-time">${berlin(q.t)}</span></div>` : `<div class="ind-f"><label for="dtc-${k}">${names[k]} <span class="dt-time">${berlin(q.t)}</span></label><input type="number" step="any" id="dtc-${k}" data-pt="${k}" value="${+fmt(q.p)}"></div>`)).join("")}</fieldset>`;
+      } else {
+        html = `<fieldset class="ind-g"><legend>Show on</legend>${TFS.map((tf) => `<label class="ind-f ind-bool" for="dtv-${tf}"><input type="checkbox" id="dtv-${tf}" data-vis="${tf}"${!dd.vis || dd.vis[tf] !== false ? " checked" : ""}><span>${TF_NAME[tf]}</span></label>`).join("")}</fieldset>`;
+      }
+      $("dtDlgBody").innerHTML = html;
+    }
+    function openSettings(d) { dd = d; ddBefore = clone(d); ddTab = "style"; ddPaint(); if (!dlg.open) dlg.showModal(); }
+    // only the dialog's own tab buttons (the page's <body> carries a data-tab too: closest() must not climb to it)
+    dlg.addEventListener("click", (e) => { const t = e.target.closest(".dt-tabs [data-tab]"); if (t && dd) { ddTab = t.dataset.tab; ddPaint(); } });
+    $("dtDlgBody").addEventListener("change", (e) => {
+      const t = e.target; if (!dd) return;
+      if (t.dataset.p) {
+        const v = t.dataset.t === "on" ? withAlpha(toHex(getP(dd.style, t.dataset.p)), t.checked ? 1 : 0) : t.dataset.t === "bool" ? t.checked : t.dataset.t === "num" ? +t.value : t.dataset.t === "color" ? withAlpha(t.value, Math.max(alphaOf(getP(dd.style, t.dataset.p)), t.dataset.p === "border" && alphaOf(getP(dd.style, t.dataset.p)) === 0 ? 1 : 0)) : t.value;
+        setP(dd.style, t.dataset.p, v); dd.template = null;
+      }
+      if (t.dataset.lv != null) dd.style.levels[+t.dataset.lv].coeff = +t.value;
+      if (t.dataset.lvc != null) dd.style.levels[+t.dataset.lvc].color = t.value;
+      if (t.dataset.pt != null && Number.isFinite(+t.value)) dd.points[+t.dataset.pt].p = +t.value;
+      if (t.dataset.vis) { dd.vis = dd.vis || {}; dd.vis[t.dataset.vis] = t.checked; }
+      if (t.dataset.t === "on") ddPaint(); // enable or disable its color
+      redraw(); paintMenu();
+    });
+    const ddClose = (keep) => {
+      if (!dd) return;
+      if (keep) commit(JSON.stringify(list.map((x) => (x === dd ? ddBefore : x)))); // undo goes back to the drawing as it was before the dialog
+      else { Object.keys(dd).forEach((k) => delete dd[k]); Object.assign(dd, ddBefore); redraw(); }
+      dd = null; paintMenu(); if (dlg.open) dlg.close();
+    };
+    $("dtDlgOk").addEventListener("click", () => ddClose(true));
+    $("dtDlgCancel").addEventListener("click", () => ddClose(false));
+    dlg.addEventListener("cancel", (e) => { e.preventDefault(); ddClose(false); });
+    $("dtDlgDefaults").addEventListener("click", () => { if (!dd) return; dd.style = defaultOf(dd.tool); dd.template = null; ddPaint(); redraw(); paintMenu(); });
+    const toHex = (c) => { const m = /rgba?\((\d+),\s*(\d+),\s*(\d+)/.exec(c || ""); return m ? "#" + [m[1], m[2], m[3]].map((v) => (+v).toString(16).padStart(2, "0")).join("") : /^#[0-9a-f]{6}$/i.test(c || "") ? c : "#000000"; };
+    const alphaOf = (c) => { const m = /rgba\([^)]*,\s*([\d.]+)\)/.exec(c || ""); return m ? +m[1] : 1; };
+    const withAlpha = (hex, a) => `rgba(${parseInt(hex.slice(1, 3), 16)}, ${parseInt(hex.slice(3, 5), 16)}, ${parseInt(hex.slice(5, 7), 16)}, ${a})`;
+
+    select("cursor");
+    function setList(l) { list = l; selected = null; draft = null; redraw(); paintMenu(); }
+    function setMemory(m, c) { flush(); ui.memory = m || null; return setCoin(c); }
+    function tradeOf(d) { return tradePath(d, d.points[0], d.points[1], d.points[2], d.tool === "long" ? 1 : -1); }
+    return { lookOf: (d) => positionLook(d), paintOrder: () => painted().map((d) => d.tool), measureOf: (d) => measure(d), setCoin, setList, setMemory, tradeOf, select, clear, showAll, get hovered() { return hoverD; }, openSettings: (d) => openSettings(d), get hiddenCount() { return list.filter((d) => d.hidden).length; }, get snap() { return snap; }, get list() { return list; }, get tool() { return tool; }, get magnet() { return magnet; }, undo: doUndo, redo: doRedo };
+  }
+
+  return { attach, DEFAULTS, TEMPLATES, NAMES };
+})();

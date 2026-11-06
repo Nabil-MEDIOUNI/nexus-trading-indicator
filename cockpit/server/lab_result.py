@@ -1,0 +1,212 @@
+"""How a position did (docs/cockpit.md D49, D51): played through 1m candles from its entry. Pure, no files: server.py gives it
+the candles.
+
+The trade opens on the first minute that trades through the entry price (a wick counts), from the minute that holds the entry's
+moment on; it ends on the first minute that touches the stop or the target (both in one minute: the stop, like the rules).
+R only, no fees (D52): the trader's rule, so the panel and the replay show the same R.
+
+market: a rules setup. It is in at its entry moment, at the trigger candle's close, wherever the price goes next (the study
+enters like that); a position the trader draws waits for its price. Without it a setup whose price left at once "entered"
+hours or days later, when the price came back: another trade (D60)."""
+
+MIN = 60000
+
+
+def crossed(prev, h, lo, entry):
+    """D135: the minute reached the entry: its range holds it, or it jumped over it from the previous minute's close (BNB 21 Apr:
+    632.96 all minute after a close under a sell at 632.848). A minute that only starts beyond it from the entry itself has
+    not crossed it."""
+    if lo <= entry <= h:
+        return True
+    return prev is not None and ((prev < entry < lo) or (h < entry < prev))
+
+
+def blind_from(holes, entry_time):
+    """2026-10-31: the first minute from the entry on that has no known candle ([a, b] open times the candle store has no
+    candles for), or None when every minute is known."""
+    first = None
+    entry_minute = entry_time - entry_time % MIN
+    for a, b in holes or ():
+        if b + MIN <= entry_minute:
+            continue  # wholly before the entry's minute: it does not matter
+        a = max(int(a), entry_minute)
+        first = a if first is None else min(first, a)
+    return first
+
+
+def unknown(frm):
+    return {"exit": "unknown", "R": None, "at": None, "mins": None, "from": frm}
+
+
+EPS = 0.02  # in ticks: float noise, far under any real price step (the research builder's own, touches.js)
+
+
+def tick_of_rows(rows):
+    """Task 2.10: a coin's tick read from its 1m candles, the smallest positive step between any two of their prices (open,
+    high, low, close), touches.js tickOf's rule on the rows given. 0 when they show no step."""
+    vals = sorted({float(v) for r in rows for v in r[1:5]})
+    best = min((b - a for a, b in zip(vals, vals[1:])), default=0)
+    return float(f"{best:.6g}") if best > 0 else 0
+
+
+def no_trade(why):
+    return {"exit": "no trade", "why": why, "R": None, "at": None, "mins": None}
+
+
+def play_strict(
+    rows,
+    side,
+    entry_time,
+    entry,
+    stop,
+    target,
+    market,
+    holes,
+    tick,
+    target_r,
+    cancel_on_target=False,
+    expires_at=None,
+):
+    """The strict mode (FULL_RUN_PROMPT.md section 2, points 7 and 10, tests/fixtures/position-play-strict-cases.json), the rules
+    the research, the forward test and the accounts play by, the twin of engine/position-play.js playStrict. Only minutes from
+    the entry moment on are read. A market entry fills at the open of the first of them. A limit fills on the first that trades
+    through it (strictly beyond its price, the research builder's rule), at its price, or at the minute's open when that open
+    is already beyond it. A fill already beyond the stop or the target is "no trade" with its why. The stop counts on a
+    touch from the fill minute on and fills at the worse of the stop and the minute's open. The target counts on a trade
+    through by one tick, from the fill minute when the fill was at its open, else from the next one. A minute touching both
+    counts the stop. target_r sets the target from the fill instead of target. R is measured on the risk from the fill. The
+    order's own rules, each asked for: cancel_on_target (the best price from the order to the minute before the fill already a
+    tick through the target: cancelled), expires_at (minutes from it on no longer fill a limit)."""
+    if not tick or tick <= 0:
+        raise ValueError("the strict mode needs the coin's tick")
+    if target_r is None and target is None:
+        raise ValueError("the strict mode needs a target or a target_r")
+    none = {"exit": "not triggered", "R": None, "at": None, "mins": None}
+    blind = blind_from(holes, entry_time)
+    thr = tick * (1 - EPS)
+    fill = filled_at = frm = risk = best = None
+    for t, o, h, lo, c, *_ in rows:
+        if t < entry_time:
+            continue
+        if blind is not None and t >= blind:
+            return unknown(blind)
+        if fill is None:
+            if not market and expires_at is not None and t >= expires_at:
+                return none
+            if market:
+                fill, frm = o, t
+            elif (lo < entry) if side == 1 else (h > entry):
+                gap = o < entry if side == 1 else o > entry
+                fill, frm = (o, t) if gap else (entry, t + MIN)
+            else:
+                fav = h if side == 1 else lo
+                if best is None:
+                    best = fav
+                else:
+                    best = max(best, fav) if side == 1 else min(best, fav)
+                continue
+            filled_at = t
+            risk = side * (fill - stop)
+            if not risk > 0:
+                return no_trade("fill beyond the stop")
+            if target_r is not None:
+                target = fill + side * target_r * risk
+            if not side * (target - fill) > 0:
+                return no_trade("fill beyond the target")
+            if cancel_on_target and best is not None and side * (best - target) >= thr:
+                return {
+                    "exit": "cancelled",
+                    "why": "the target reached before the fill",
+                    "R": None,
+                    "at": None,
+                    "mins": None,
+                }
+        hit_stop = lo <= stop if side == 1 else h >= stop
+        hit_target = t >= frm and (
+            h - target >= thr if side == 1 else target - lo >= thr
+        )
+        if hit_stop or hit_target:
+            if hit_stop:
+                price = min(stop, o) if side == 1 else max(stop, o)
+            else:
+                price = target
+            return {
+                "exit": "stop" if hit_stop else "target",
+                "R": round(side * (price - fill) / risk, 3),
+                "at": t,
+                "mins": round((t - filled_at) / MIN),
+            }
+    if blind is not None:
+        return unknown(blind)
+    if fill is None:
+        return none
+    return {"exit": "open", "R": None, "at": None, "mins": None}
+
+
+def play(
+    rows,
+    side,
+    entry_time,
+    entry,
+    stop,
+    target,
+    market=False,
+    holes=(),
+    strict=False,
+    tick=None,
+    target_r=None,
+    cancel_on_target=False,
+    expires_at=None,
+):
+    """rows: [t, o, h, l, c, v] 1m candles in time order. holes: [a, b] open times with no known candle (the candle store's
+    holes). Returns {exit, R, at, mins} with exit "target", "stop", "open" (it opened and has not ended in the candles given),
+    "not triggered" (price never reached the entry, every minute known) or "unknown" (with "from": the first missing minute,
+    reached before the trade was decided: nothing can be said from there until those minutes are in). strict with the coin's
+    tick plays by play_strict, the research's rules, else by the touch rules below."""
+    if strict:
+        return play_strict(
+            rows,
+            side,
+            entry_time,
+            entry,
+            stop,
+            target,
+            market,
+            holes,
+            tick,
+            target_r,
+            cancel_on_target,
+            expires_at,
+        )
+    risk = abs(entry - stop)
+    if risk <= 0:
+        return {"exit": "not triggered", "R": None, "at": None, "mins": None}
+    blind = blind_from(holes, entry_time)
+    opened, prev = None, None
+    for t, _o, h, lo, c, *_ in rows:
+        if t + MIN <= entry_time:
+            prev = c
+            continue
+        if blind is not None and t >= blind:
+            return unknown(blind)
+        if opened is None:
+            if market or crossed(prev, h, lo, entry):
+                opened = max(t, entry_time)
+            else:
+                prev = c
+                continue
+        hit_stop = lo <= stop if side == 1 else h >= stop
+        hit_target = h >= target if side == 1 else lo <= target
+        if hit_stop or hit_target:
+            price = stop if hit_stop else target
+            return {
+                "exit": "stop" if hit_stop else "target",
+                "R": round((price - entry) * side / risk, 3),
+                "at": t,
+                "mins": round((t - opened) / MIN),
+            }
+    if blind is not None:
+        return unknown(blind)
+    if opened is None:
+        return {"exit": "not triggered", "R": None, "at": None, "mins": None}
+    return {"exit": "open", "R": None, "at": None, "mins": None}

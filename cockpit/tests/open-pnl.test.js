@@ -5,9 +5,9 @@ const { openPnl } = require("../engine/trade-state.js");
 const near = (a, b, eps = 1e-9) => assert.ok(Math.abs(a - b) < eps, `${a} is not ${b}`);
 const long = { dir: 1, entry: 100, stop: 99, target: 101.5, riskUsd: 50 };
 const short = { dir: -1, entry: 100, stop: 101, target: 98.5, riskUsd: 50 };
-const feeR = (2 * 0.0005 * 100) / 1; // round trip fee in R for a 1 point risk at 100
+const feeR = 0; // D179: no fee is ever modeled, the result is the price move in R
 
-test("open pnl: a long at its entry is only the fee, a loss of the round trip fee", () => {
+test("open pnl: a long at its entry is 0R", () => {
   const p = openPnl(long, 100);
   near(p.r, -feeR);
   near(p.usd, -feeR * 50);
@@ -17,7 +17,7 @@ test("open pnl: a long at its entry is only the fee, a loss of the round trip fe
   assert.strictEqual(p.beyond, null);
 });
 
-test("open pnl: a long in profit counts the move in R minus the fee", () => {
+test("open pnl: a long in profit counts the move in R", () => {
   const p = openPnl(long, 100.62);
   near(p.r, 0.62 - feeR);
   near(p.usd, (0.62 - feeR) * 50);
@@ -62,7 +62,7 @@ test("open pnl: at and beyond the target", () => {
   assert.strictEqual(s.beyond, "target");
 });
 
-test("open pnl: the fee is the same one the closed result uses", () => {
+test("open pnl: at the target it is the R the closed result uses", () => {
   const { resolveTrade } = require("../engine/trade-state.js");
   const MS5 = 300000, t0 = Date.UTC(2026, 8, 21, 8, 0);
   const res = resolveTrade({ dir: 1, entry: 100, stop: 99, target: 101.5, entryAt: t0 }, [{ time: t0, open: 100, high: 101.6, low: 100, close: 101 }], t0 + 2 * MS5);

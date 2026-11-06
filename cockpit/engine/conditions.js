@@ -1,92 +1,87 @@
-// The Nexus features of a setup at its trigger, as short names, so the detector, the backtest and the edge search speak the
-// same language. Every name reads against the trade: "h4-with" is the 4H swing pointing the way of the trade.
+// The features of the killzone lab as named conditions (docs/cockpit.md 0.9, D36, plan 8.4): every Nexus feature, and the
+// measurable ideas of the narrative-trading transcript, each a yes or no about a candidate at its moment. Pure: a condition reads
+// only the state (what was known by then, engine/strategy-run.js) and the candidate. The backtest records every condition on every
+// trade, so "strategy alone" and "strategy with the feature" are compared on the same trades, each comparison counted.
 //
-//   featuresOf(s, cuts)   s: a setup (dir, grade, sess, styleId, execTf, facts, confluences). Returns an array of names:
-//     d-, h4-, h1- with/against      the Daily, 4H and 1H swing structure
-//     h4int-, h1int-, int15-, int5-  the internal structure (the CHoCH / BOS state) of 4H, 1H, 15m, 5m
-//     ema15-, ema5-, ema4h-          the EMA channel (with, against; ema4h can also be flat)
-//     htf-0 .. htf-3                 how many of Daily, 4H and 1H swing are with the trade
-//     trend4h-, trend1h-             clean, mixed or choppy (efficiency ratio terciles)
-//     vol-                           calm, normal or wild (the coin's own ATR rank)
-//     impulse-strong, impulse-weak   the trigger candle's body against the average candle
-//     grade-A+, grade-A, kz-London, kz-NYAM, kz-NYPM, style-<id>, long, short, tf-5m, tf-15m
-//     kzreact- with/against/both/inside  how this killzone reacted to the previous one (for the trade, against it, both sides, inside)
-//     prevkz- with/against/mid       where the previous killzone closed, seen from the trade
-//     volume-high, volume-low        the trigger candle's volume against the 20 before it
-//     rsi-cross50                    the trigger candle closes RSI 14 across 50 in the trade direction (was on the other side before)
-//     rsidiv-regular-with/against    a real regular RSI divergence (reversal read), still fresh at the trigger, for or against the trade
-//     rsidiv-hidden-with/against     a real hidden RSI divergence (continuation read), still fresh at the trigger, for or against the trade
-//     rsidiv-tight, rsidiv-wide      how close together the two RSI pivots of that divergence are (closer: a faster, more reliable read)
-//     volume-back-stronger           in the killzone, more volume per 15m candle on the move back from the extreme than on the leg into it
-//     sweep-at-level                 the sweep reached a previous Daily or 4H level
-//     prev-closed-away               the previous killzone closed away from the swept side
-//   matches(names, rule)   rule: "a&b&c" (all must hold)
-//   passes(names, o)       o.onlyWhen: rules, at least one must hold (none = no filter); o.skipWhen: names, none may hold
+//   CONDITIONS[name] = { label, group, test(state, candidate) -> true | false | null (cannot say) }
+//   evaluate(state, candidate) -> { name: true | false | null }
 (function (root, factory) {
-  if (typeof module === "object" && module.exports) module.exports = factory();
-  else root.NexusConditions = factory();
-})(typeof self !== "undefined" ? self : this, function () {
-  const CUTS = { er4h: [0.13, 0.31], er1h: [0.12, 0.28], volRank: [0.33, 0.65] };
-  const rel = (v, dir) => (v === dir ? "with" : v === -dir ? "against" : v === 0 ? "flat" : null);
-  const tercile = (v, c, names) => (!Number.isFinite(v) ? null : v < c[0] ? names[0] : v < c[1] ? names[1] : names[2]);
+  if (typeof module === "object" && module.exports) module.exports = factory(require("./market.js"), require("./rsi-divergence.js"), require("./sr-channels.js"), require("./liquidity-swings.js"));
+  else root.NexusConditions = factory(root.NexusMarket, root.NexusRsiDivergence, root.NexusSR, root.NexusLiquidity);
+})(typeof self !== "undefined" ? self : this, function (E, DV, SR, LQ) {
+  const MIN = 60000, HOUR = 60 * MIN, DAY = 24 * HOUR;
+  const TF_MS = { "5m": 5 * MIN, "15m": 15 * MIN, "1h": HOUR, "4h": 4 * HOUR, "1d": DAY, "1w": 7 * DAY };
+  const last = (s, tf, n) => { const { list, n: m } = s.bars(tf); return list.slice(Math.max(0, m - n), m); };
+  const body = (c) => Math.abs(c.close - c.open);
+  const mean = (l) => (l.length ? l.reduce((a, x) => a + x, 0) / l.length : null);
 
-  function featuresOf(s, cuts) {
-    const k = Object.assign({}, CUTS, cuts || {}), f = s.facts || {}, dir = s.dir, out = [];
-    const add = (prefix, v) => { if (v) out.push(prefix + "-" + v); };
-    add("d", rel(f.dSw, dir)); add("h4", rel(f.h4Sw, dir)); add("h1", rel(f.h1Sw, dir));
-    add("h4int", rel(f.h4Int, dir)); add("h1int", rel(f.h1Int, dir)); add("int15", rel(f.int15, dir)); add("int5", rel(f.int5, dir));
-    add("ema15", rel(f.ema15, dir)); add("ema5", rel(f.ema5, dir)); add("ema4h", rel(f.ema4h, dir));
-    if ([f.dSw, f.h4Sw, f.h1Sw].every((v) => v !== undefined)) out.push("htf-" + [f.dSw, f.h4Sw, f.h1Sw].filter((v) => v === dir).length);
-    add("trend4h", tercile(f.er4h, k.er4h, ["choppy", "mixed", "clean"]));
-    add("trend1h", tercile(f.er1h, k.er1h, ["choppy", "mixed", "clean"]));
-    add("vol", tercile(f.volRank, k.volRank, ["calm", "normal", "wild"]));
-    if (Number.isFinite(f.impulse)) { if (f.impulse >= 1.5) out.push("impulse-strong"); else if (f.impulse < 0.7) out.push("impulse-weak"); }
-    if (s.grade === "A+" || s.grade === "A") out.push("grade-" + s.grade);
-    if (s.sess) out.push("kz-" + s.sess);
-    if (s.styleId) out.push("style-" + s.styleId);
-    out.push(dir === 1 ? "long" : "short");
-    if (s.execTf) out.push(s.execTf === "m5" ? "tf-5m" : "tf-15m");
-    if (s.preOpen) out.push("preopen-" + s.preOpen); // sweeps: where the level broke, inside the killzone or before it opened
-    // the killzones against each other: how this one reacted to the previous one, and where the previous one closed
-    const sc = s.scenario || "";
-    const fitsDir = (d) => (d === 1 ? sc === "broke high, holding" || sc === "swept low, back inside" : sc === "broke low, holding" || sc === "swept high, back inside");
-    if (sc) out.push(fitsDir(dir) ? "kzreact-with" : fitsDir(-dir) ? "kzreact-against" : sc === "both sides" ? "kzreact-both" : "kzreact-inside");
-    if (Number.isFinite(s.prevCloseLoc)) { const loc = dir === 1 ? s.prevCloseLoc : 1 - s.prevCloseLoc; out.push(loc > 2 / 3 ? "prevkz-with" : loc < 1 / 3 ? "prevkz-against" : "prevkz-mid"); }
-    // volume of the trigger candle against the 20 before it
-    const vb = dir === 1 ? f.volBackLong : f.volBackShort;
-    if (Number.isFinite(vb)) out.push(vb > 1 ? "volume-back-stronger" : "volume-back-weaker");
-    if (Number.isFinite(f.rsi) && Number.isFinite(f.rsiPrev) && (f.rsi - 50) * dir > 0 && (f.rsiPrev - 50) * dir <= 0) out.push("rsi-cross50");
-    if (f.rsiDiv) { out.push(`rsidiv-${f.rsiDiv.kind}-${f.rsiDiv.dir === dir ? "with" : "against"}`); out.push(`rsidiv-${f.rsiDiv.spacingKind}`); }
-    if (Number.isFinite(f.volRatio)) { if (f.volRatio >= 1.5) out.push("volume-high"); else if (f.volRatio < 0.7) out.push("volume-low"); }
-    const conf = s.confluences || [];
-    if (conf.includes("sweep reached a previous Daily or 4H level")) out.push("sweep-at-level");
-    if (conf.includes("previous killzone closed away from the swept side")) out.push("prev-closed-away");
+  // the last 1H impulse leg in the trade's direction and the pullback after it, from the 1H swing points
+  function legAndPullback(s, side) {
+    const sw = s.recent("1h", (e) => e.kind === "swing", s.t - 30 * DAY, 4);
+    const top = sw.find((e) => e.side === (side === 1 ? "high" : "low")), bottom = top && sw.find((e) => e.drawnAt < top.drawnAt && e.side === (side === 1 ? "low" : "high"));
+    if (!top || !bottom) return null;
+    const bars = last(s, "1h", 24 * 30), leg = bars.filter((c) => c.time >= bottom.drawnAt && c.time <= top.drawnAt), back = bars.filter((c) => c.time > top.drawnAt);
+    return leg.length && back.length ? { leg, back } : null;
+  }
+
+  const CONDITIONS = {
+    bias4h: { label: "4H swing bias with the trade", group: "structure", test: (s, c) => s.bias("4h") === c.side },
+    biasD: { label: "Daily swing bias with the trade", group: "structure", test: (s, c) => s.bias("1d") === c.side },
+    biasW: { label: "Weekly swing bias with the trade (top-down)", group: "structure", test: (s, c) => s.bias("1w") === c.side },
+    internal1h: { label: "1H internal structure with the trade", group: "structure", test: (s, c) => s.internal("1h") === c.side },
+    internal4h: { label: "4H internal structure with the trade", group: "structure", test: (s, c) => s.internal("4h") === c.side },
+    table: { label: "Nexus table aligned: 4H, 1H, 15m swing with the trade", group: "structure", test: (s, c) => ["4h", "1h", "15m"].every((tf) => s.bias(tf) === c.side) },
+    ema15: { label: "15m EMA channel with the trade", group: "ema", test: (s, c) => s.ema("15m") === c.side },
+    ema1h: { label: "1H EMA channel with the trade", group: "ema", test: (s, c) => s.ema("1h") === c.side },
+    emaNotAgainst1h: { label: "1H EMA channel not against the trade", group: "ema", test: (s, c) => s.ema("1h") !== -c.side },
+    firstHour: { label: "entry in the killzone's first hour", group: "time", test: (s) => { const k = s.killzone; let t = s.t - 1, n = 0; while (E.sessionOf(t - n * 5 * MIN) === k && n < 40) n++; return n <= 12; } },
+    asiaTaken: { label: "the last Asia session level on the trade's side was already taken (Asia high for a long)", group: "sessions", test: (s, c) => {
+      const asia = s.recent("5m", (e) => e.kind === "session" && e.key === "Asia", s.t - 2 * DAY, 1)[0];
+      if (!asia) return null;
+      return s.recent("5m", (e) => e.kind === "taken" && e.key === "Asia" && e.sessionStart === asia.drawnAt && e.side === (c.side === 1 ? "high" : "low"), asia.knownAt).length > 0;
+    } },
+    pdSide: { label: "entry on the trade's side of the previous day's middle (above it for a long)", group: "levels", test: (s, c) => { const d = s.candle("1d"); return d ? (c.entry - (d.high + d.low) / 2) * c.side > 0 : null; } },
+    liquidityAtSetup: { label: "equal lows (long) or highs (short) rest near the setup's extreme (transcript: liquidity at the zone)", group: "liquidity", test: (s, c) => {
+      const atr = s.atr("1h"); if (!atr) return null;
+      const kind = c.side === 1 ? "eql" : "eqh";
+      return ["15m", "1h"].some((tf) => s.recent(tf, (e) => e.kind === kind && Math.abs(e.level2 - c.stop) <= atr, s.t - 3 * DAY).length > 0);
+    } },
+    imbalanceFilled: { label: "every 1H FVG between the entry and the stop side was filled (transcript: imbalance as a magnet)", group: "fvg", test: (s, c) => {
+      const bars = last(s, "1h", 240);
+      const open = s.recent("1h", (e) => e.kind === "fvg" && (c.side === 1 ? e.hi < c.entry : e.lo > c.entry), s.t - 10 * DAY).filter((z) => !bars.some((b) => b.time >= z.knownAt && (c.side === 1 ? b.low <= z.lo : b.high >= z.hi)));
+      return open.length === 0;
+    } },
+    impulseStronger: { label: "the 1H impulse candles are at least 1.5 times the pullback's (transcript: who is in control)", group: "momentum", test: (s, c) => { const lp = legAndPullback(s, c.side); return lp ? mean(lp.leg.map(body)) >= 1.5 * mean(lp.back.map(body)) : null; } },
+    rsiDivergence: { label: "a 15m RSI regular divergence with the trade in the last 3 hours", group: "rsi", test: (s, c) => {
+      const bars = last(s, "15m", 200); if (bars.length < 60) return null;
+      const dv = DV.divergences(bars, E.rsiSeries(bars, 14), TF_MS["15m"]);
+      return dv.some((d) => d.kind === (c.side === 1 ? "bull" : "bear") && d.knownAt <= s.t && d.knownAt > s.t - 3 * HOUR);
+    } },
+    rsiRoom: { label: "15m RSI not stretched against the entry (below 70 for a long, above 30 for a short)", group: "rsi", test: (s, c) => {
+      const bars = last(s, "15m", 100), r = E.rsiSeries(bars, 14), v = r[r.length - 1];
+      return v === null || v === undefined ? null : c.side === 1 ? v < 70 : v > 30;
+    } },
+    volumeSpike: { label: "the trigger candle's volume at least 1.5 times the 20 before it", group: "volume", test: (s, c) => {
+      const b = last(s, c.trigTf, 21); if (b.length < 21 || b.some((x) => !Number.isFinite(x.volume))) return null;
+      return b[20].volume >= 1.5 * mean(b.slice(0, 20).map((x) => x.volume));
+    } },
+    srClear: { label: "no 1H S/R channel between the entry and the target", group: "sr", test: (s, c) => {
+      const bars = last(s, "1h", 400); if (bars.length < 300) return null;
+      const ch = SR.srChannels(bars);
+      return !ch.some((x) => (c.side === 1 ? x.bottom > c.entry && x.bottom < c.target : x.top < c.entry && x.top > c.target));
+    } },
+    liqSwingTaken: { label: "a 1H Liquidity Swings level on the stop side, near the stop, was taken (closed through)", group: "liquidity", test: (s, c) => {
+      const bars = last(s, "1h", 300), atr = s.atr("1h"); if (bars.length < 60 || !atr) return null;
+      const lq = LQ.liquiditySwings(bars), color = c.side === 1 ? LQ.SETTINGS.btm : LQ.SETTINGS.top;
+      return (lq.levels || []).some((l) => l.color === color && l.dashed && Math.abs(l.y - c.stop) <= atr);
+    } },
+    zones2plus: { label: "two or more D15 zones touched (strategy C)", group: "zones", test: (s, c) => (c.zonesTouched ? c.zonesTouched >= 2 : null) },
+  };
+
+  function evaluate(s, c) {
+    const out = {};
+    for (const [k, d] of Object.entries(CONDITIONS)) { try { out[k] = d.test(s, c); } catch (e) { out[k] = null; } }
     return out;
   }
-  const matches = (names, rule) => String(rule).split("&").every((x) => !x || names.includes(x));
-  function passes(names, o) {
-    const only = (o && o.onlyWhen) || [], skip = (o && o.skipWhen) || [];
-    if (skip.some((x) => matches(names, x))) return false; // a skip can be one name or several joined with &
-    return !only.length || only.some((r) => matches(names, r));
-  }
-  // Plain words for a name and a rule, for the Progress page and the reports.
-  const TF = { d: "Daily swing", h4: "4H swing", h1: "1H swing", h4int: "4H internal structure", h1int: "1H internal structure", int15: "15m internal structure", int5: "5m internal structure", ema15: "15m EMA", ema5: "5m EMA", ema4h: "4H EMA", trend4h: "4H trend", trend1h: "1H trend", vol: "volatility" };
-  const WORDS = { "htf-0": "Daily, 4H and 1H swing all against the trade", "htf-1": "one of Daily, 4H and 1H swing with the trade", "htf-2": "two of Daily, 4H and 1H swing with the trade", "htf-3": "Daily, 4H and 1H swing all with the trade",
-    "impulse-strong": "a strong trigger candle", "impulse-weak": "a weak trigger candle", "grade-A+": "grade A+", "grade-A": "grade A", "kz-London": "London", "kz-NYAM": "NY AM", "kz-NYPM": "NY PM", long: "longs", short: "shorts",
-    "tf-5m": "confirmed on 5m", "tf-15m": "confirmed on 15m", "sweep-at-level": "the sweep reached a previous Daily or 4H level", "prev-closed-away": "the previous killzone closed away from the swept side",
-    "kzreact-with": "the killzone reacted to the previous one in the trade's favour", "kzreact-against": "the killzone reacted against the trade", "kzreact-both": "the killzone took both sides of the previous one", "kzreact-inside": "the killzone stayed inside the previous one",
-    "prevkz-with": "the previous killzone closed on the trade's side", "prevkz-against": "the previous killzone closed against the trade", "prevkz-mid": "the previous killzone closed in the middle",
-    "preopen-none": "the level broke inside the killzone", "preopen-back": "the level broke before the killzone opened and price was back inside at the open", "preopen-beyond": "the level broke before the killzone opened and price was still beyond it at the open",
-    "rsi-cross50": "the trigger candle closes RSI across 50 in the trade direction", "volume-back-stronger": "more volume on the move back than on the sweep", "volume-back-weaker": "less volume on the move back than on the sweep", "volume-high": "high volume on the trigger candle", "volume-low": "low volume on the trigger candle", "d-with": "Daily bias with the trade", "d-against": "Daily bias against the trade",
-    "rsidiv-regular-with": "a fresh regular RSI divergence in the trade's favour", "rsidiv-regular-against": "a fresh regular RSI divergence against the trade", "rsidiv-hidden-with": "a fresh hidden RSI divergence (continuation) in the trade's favour", "rsidiv-hidden-against": "a fresh hidden RSI divergence (continuation) against the trade", "rsidiv-tight": "the RSI divergence pivots are close together", "rsidiv-wide": "the RSI divergence pivots are far apart",
-    "style-killzone-sweep": "killzone sweeps", "style-killzone-level-retest": "broken level retests", "style-continuation": "continuations", "style-poi-reversal": "4H POI reversals" };
-  function describe(name) {
-    if (WORDS[name]) return WORDS[name];
-    const m = /^([a-z0-9]+)-(with|against|flat|clean|mixed|choppy|calm|normal|wild)$/.exec(name);
-    if (!m || !TF[m[1]]) return name;
-    return m[2] === "with" || m[2] === "against" ? `${TF[m[1]]} ${m[2]} the trade` : `${TF[m[1]]} ${m[2]}`;
-  }
-  const describeRule = (rule) => String(rule).split("&").filter(Boolean).map(describe).join(", ");
-
-  return { CUTS, featuresOf, matches, passes, describe, describeRule };
+  return { CONDITIONS, evaluate };
 });

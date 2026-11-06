@@ -12,6 +12,7 @@ const channel = process.env.PW_CHANNEL || (bundled ? undefined : "chrome");
 
 module.exports = defineConfig({
   testDir: "cockpit/e2e",
+  globalSetup: require.resolve("./cockpit/e2e/global-setup.js"), // D167: the servers a stopped run left behind
   outputDir: "cockpit/e2e/.tmp/results",
   timeout: 60000,
   expect: { timeout: 10000 },

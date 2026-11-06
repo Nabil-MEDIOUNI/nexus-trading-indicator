@@ -1,0 +1,786 @@
+{
+ "note": "The strict mode both position players are held to (FULL_RUN_PROMPT.md section 2, points 7 and 10): the research, the forward test and the accounts play with it. A limit fills only on a minute that trades through it (strictly beyond its price, the research builder's rule, so a limit off the tick grid fills on one real trade through), at its price, or at the minute's open when that open is already beyond it. A market entry fills at the open of the first minute at or after the entry moment. The stop counts on a touch and fills at the worse of the stop and the minute's open. The target counts on a trade through by one tick, never on the fill minute of a limit that was not filled at its open. A minute that touches both counts the stop. Only minutes from the entry moment on are read. A trade may give targetR (the target set from the fill) instead of a target price. Times are minutes after the base minute, rows are [minute, open, high, low, close], holes are [from, to] minute ranges with no known candles. A fill already beyond the stop or the target is no trade (exit \"no trade\" with its why), never a result and never \"not triggered\", which means price never reached the entry. The order's cancel rules, each asked for on the trade: cancelOnTarget (the best price between the order and the fill minute, that minute not counted, already a tick through the target: \"cancelled\"), expiresAt (minutes from it on no longer fill the limit: \"not triggered\").",
+ "base": 1789999980000,
+ "tick": 0.1,
+ "cases": [
+  {
+   "name": "a long limit touched but never traded through does not fill",
+   "trade": {
+    "side": 1,
+    "entryTime": 0,
+    "entry": 100,
+    "stop": 98,
+    "target": 103
+   },
+   "rows": [
+    [
+     0,
+     100.5,
+     100.6,
+     100.0,
+     100.2
+    ],
+    [
+     1,
+     100.2,
+     100.8,
+     100.0,
+     100.5
+    ],
+    [
+     2,
+     100.5,
+     104.0,
+     100.1,
+     103.9
+    ]
+   ],
+   "holes": [],
+   "expect": {
+    "exit": "not triggered",
+    "R": null,
+    "at": null,
+    "mins": null
+   }
+  },
+  {
+   "name": "a long limit fills one tick through, and the target needs one tick through too",
+   "trade": {
+    "side": 1,
+    "entryTime": 0,
+    "entry": 100,
+    "stop": 98,
+    "target": 103
+   },
+   "rows": [
+    [
+     0,
+     100.5,
+     100.6,
+     99.9,
+     100.2
+    ],
+    [
+     1,
+     100.2,
+     103.0,
+     100.1,
+     102.8
+    ],
+    [
+     2,
+     102.8,
+     103.1,
+     102.5,
+     103.0
+    ]
+   ],
+   "holes": [],
+   "expect": {
+    "exit": "target",
+    "R": 1.5,
+    "at": 2,
+    "mins": 2
+   }
+  },
+  {
+   "name": "a short limit fills at the open of a minute that opens beyond it",
+   "trade": {
+    "side": -1,
+    "entryTime": 0,
+    "entry": 100,
+    "stop": 102,
+    "target": 97
+   },
+   "rows": [
+    [
+     0,
+     99.5,
+     99.8,
+     99.4,
+     99.6
+    ],
+    [
+     1,
+     100.5,
+     100.9,
+     100.3,
+     100.4
+    ],
+    [
+     2,
+     100.4,
+     100.6,
+     96.8,
+     96.9
+    ]
+   ],
+   "holes": [],
+   "expect": {
+    "exit": "target",
+    "R": 2.333,
+    "at": 2,
+    "mins": 1
+   }
+  },
+  {
+   "name": "a market entry fills at the next minute's open and its 1.5R target is set from the fill",
+   "trade": {
+    "side": 1,
+    "entryTime": 0,
+    "entry": 100,
+    "stop": 98.2,
+    "targetR": 1.5,
+    "market": true
+   },
+   "rows": [
+    [
+     0,
+     100.2,
+     100.4,
+     100.1,
+     100.3
+    ],
+    [
+     1,
+     100.3,
+     103.2,
+     100.0,
+     103.1
+    ],
+    [
+     2,
+     103.1,
+     103.4,
+     102.9,
+     103.3
+    ]
+   ],
+   "holes": [],
+   "expect": {
+    "exit": "target",
+    "R": 1.5,
+    "at": 2,
+    "mins": 2
+   }
+  },
+  {
+   "name": "a minute that touches the stop and trades through the target counts the stop",
+   "trade": {
+    "side": -1,
+    "entryTime": 0,
+    "entry": 100,
+    "stop": 102,
+    "target": 97
+   },
+   "rows": [
+    [
+     0,
+     99.5,
+     100.3,
+     99.4,
+     100.1
+    ],
+    [
+     1,
+     100.1,
+     102.0,
+     96.5,
+     99.0
+    ]
+   ],
+   "holes": [],
+   "expect": {
+    "exit": "stop",
+    "R": -1.0,
+    "at": 1,
+    "mins": 1
+   }
+  },
+  {
+   "name": "a stop the minute opens beyond fills at that open",
+   "trade": {
+    "side": 1,
+    "entryTime": 0,
+    "entry": 100,
+    "stop": 98,
+    "target": 103
+   },
+   "rows": [
+    [
+     0,
+     100.5,
+     100.6,
+     99.8,
+     100.0
+    ],
+    [
+     1,
+     97.0,
+     97.5,
+     96.8,
+     97.2
+    ]
+   ],
+   "holes": [],
+   "expect": {
+    "exit": "stop",
+    "R": -1.5,
+    "at": 1,
+    "mins": 1
+   }
+  },
+  {
+   "name": "the fill minute of a limit never counts for the target",
+   "trade": {
+    "side": 1,
+    "entryTime": 0,
+    "entry": 100,
+    "stop": 98,
+    "target": 103
+   },
+   "rows": [
+    [
+     0,
+     100.5,
+     103.5,
+     99.5,
+     101.0
+    ],
+    [
+     1,
+     101.0,
+     101.5,
+     97.9,
+     98.0
+    ]
+   ],
+   "holes": [],
+   "expect": {
+    "exit": "stop",
+    "R": -1.0,
+    "at": 1,
+    "mins": 1
+   }
+  },
+  {
+   "name": "a missing minute after the fill makes the trade unknown",
+   "trade": {
+    "side": 1,
+    "entryTime": 0,
+    "entry": 100,
+    "stop": 98,
+    "target": 103
+   },
+   "rows": [
+    [
+     0,
+     100.5,
+     100.6,
+     99.9,
+     100.2
+    ],
+    [
+     1,
+     100.2,
+     100.5,
+     100.0,
+     100.3
+    ],
+    [
+     31,
+     100.3,
+     103.5,
+     100.2,
+     103.4
+    ]
+   ],
+   "holes": [
+    [
+     2,
+     30
+    ]
+   ],
+   "expect": {
+    "exit": "unknown",
+    "R": null,
+    "at": null,
+    "mins": null,
+    "from": 2
+   }
+  },
+  {
+   "name": "a market fill already beyond the stop is no trade",
+   "trade": {
+    "side": -1,
+    "entryTime": 0,
+    "entry": 100,
+    "stop": 101,
+    "targetR": 1.5,
+    "market": true
+   },
+   "rows": [
+    [
+     0,
+     101.2,
+     101.5,
+     101.0,
+     101.3
+    ]
+   ],
+   "holes": [],
+   "expect": {
+    "exit": "no trade",
+    "why": "fill beyond the stop",
+    "R": null,
+    "at": null,
+    "mins": null
+   }
+  },
+  {
+   "name": "a limit only reads the minutes from its order on",
+   "trade": {
+    "side": 1,
+    "entryTime": 2,
+    "entry": 100,
+    "stop": 98,
+    "target": 103
+   },
+   "rows": [
+    [
+     0,
+     100.0,
+     100.1,
+     99.0,
+     99.5
+    ],
+    [
+     1,
+     99.5,
+     100.6,
+     99.4,
+     100.5
+    ],
+    [
+     2,
+     100.5,
+     100.6,
+     100.2,
+     100.4
+    ],
+    [
+     3,
+     100.4,
+     100.5,
+     99.9,
+     100.1
+    ],
+    [
+     4,
+     100.1,
+     103.2,
+     100.0,
+     103.1
+    ]
+   ],
+   "holes": [],
+   "expect": {
+    "exit": "target",
+    "R": 1.5,
+    "at": 4,
+    "mins": 1
+   }
+  },
+  {
+   "name": "a filled trade not ended in the minutes given is open",
+   "trade": {
+    "side": -1,
+    "entryTime": 0,
+    "entry": 100,
+    "stop": 102,
+    "target": 97
+   },
+   "rows": [
+    [
+     0,
+     99.5,
+     100.2,
+     99.4,
+     100.0
+    ],
+    [
+     1,
+     100.0,
+     100.5,
+     99.0,
+     99.2
+    ]
+   ],
+   "holes": [],
+   "expect": {
+    "exit": "open",
+    "R": null,
+    "at": null,
+    "mins": null
+   }
+  },
+  {
+   "name": "a market fill already beyond its price target is no trade, never a win",
+   "trade": {
+    "side": 1,
+    "entryTime": 0,
+    "entry": 100,
+    "stop": 98,
+    "target": 103,
+    "market": true
+   },
+   "rows": [
+    [
+     0,
+     103.5,
+     103.8,
+     103.2,
+     103.6
+    ]
+   ],
+   "holes": [],
+   "expect": {
+    "exit": "no trade",
+    "why": "fill beyond the target",
+    "R": null,
+    "at": null,
+    "mins": null
+   }
+  },
+  {
+   "name": "a limit off the tick grid fills on any trade through it",
+   "trade": {
+    "side": -1,
+    "entryTime": 0,
+    "entry": 100.316,
+    "stop": 101.5,
+    "target": 98.5
+   },
+   "rows": [
+    [
+     0,
+     100.2,
+     100.375,
+     100.1,
+     100.3
+    ],
+    [
+     1,
+     100.3,
+     100.35,
+     98.3,
+     98.4
+    ]
+   ],
+   "holes": [],
+   "expect": {
+    "exit": "target",
+    "R": 1.534,
+    "at": 1,
+    "mins": 1
+   }
+  },
+  {
+   "name": "an entry moment inside a minute reads from the next minute on",
+   "trade": {
+    "side": 1,
+    "entryTime": 0.5,
+    "entry": 100,
+    "stop": 98,
+    "target": 103
+   },
+   "rows": [
+    [
+     0,
+     100.5,
+     100.6,
+     99.5,
+     100.2
+    ],
+    [
+     1,
+     100.2,
+     100.5,
+     100.1,
+     100.3
+    ],
+    [
+     2,
+     100.3,
+     100.4,
+     99.8,
+     100.0
+    ],
+    [
+     3,
+     100.0,
+     103.3,
+     99.9,
+     103.2
+    ]
+   ],
+   "holes": [],
+   "expect": {
+    "exit": "target",
+    "R": 1.5,
+    "at": 3,
+    "mins": 1
+   }
+  },
+  {
+   "name": "a limit not filled before a missing minute is unknown, never not triggered",
+   "trade": {
+    "side": 1,
+    "entryTime": 0,
+    "entry": 100,
+    "stop": 98,
+    "target": 103
+   },
+   "rows": [
+    [
+     0,
+     100.5,
+     100.6,
+     100.2,
+     100.4
+    ],
+    [
+     21,
+     100.4,
+     100.5,
+     100.3,
+     100.4
+    ]
+   ],
+   "holes": [
+    [
+     1,
+     20
+    ]
+   ],
+   "expect": {
+    "exit": "unknown",
+    "R": null,
+    "at": null,
+    "mins": null,
+    "from": 1
+   }
+  },
+  {
+   "name": "a limit filled at a minute's open counts that minute for the target",
+   "trade": {
+    "side": -1,
+    "entryTime": 0,
+    "entry": 100,
+    "stop": 102,
+    "target": 97
+   },
+   "rows": [
+    [
+     0,
+     99.5,
+     99.8,
+     99.4,
+     99.6
+    ],
+    [
+     1,
+     100.5,
+     100.9,
+     96.8,
+     97.0
+    ]
+   ],
+   "holes": [],
+   "expect": {
+    "exit": "target",
+    "R": 2.333,
+    "at": 1,
+    "mins": 0
+   }
+  },
+  {
+   "name": "a limit's fill minute that also closes beyond the stop is a filled trade at its stop (no close beyond the stop can come before a fill)",
+   "trade": {
+    "side": 1,
+    "entryTime": 0,
+    "entry": 100,
+    "stop": 98,
+    "target": 103
+   },
+   "rows": [
+    [
+     0,
+     101,
+     101.2,
+     97.5,
+     97.9
+    ],
+    [
+     1,
+     97.9,
+     99.0,
+     97.6,
+     98.5
+    ],
+    [
+     2,
+     98.5,
+     103.5,
+     98.2,
+     103.4
+    ]
+   ],
+   "holes": [],
+   "expect": {
+    "exit": "stop",
+    "R": -1.0,
+    "at": 0,
+    "mins": 0
+   }
+  },
+  {
+   "name": "the target reached before the fill cancels the limit",
+   "trade": {
+    "side": 1,
+    "entryTime": 0,
+    "entry": 100,
+    "stop": 98,
+    "target": 103,
+    "cancelOnTarget": true
+   },
+   "rows": [
+    [
+     0,
+     101,
+     103.4,
+     100.5,
+     103.0
+    ],
+    [
+     1,
+     103.0,
+     103.1,
+     99.8,
+     100.2
+    ],
+    [
+     2,
+     100.2,
+     103.5,
+     100.1,
+     103.4
+    ]
+   ],
+   "holes": [],
+   "expect": {
+    "exit": "cancelled",
+    "why": "the target reached before the fill",
+    "R": null,
+    "at": null,
+    "mins": null
+   }
+  },
+  {
+   "name": "a limit not filled before it expires is not triggered",
+   "trade": {
+    "side": 1,
+    "entryTime": 0,
+    "entry": 100,
+    "stop": 98,
+    "target": 103,
+    "expiresAt": 2
+   },
+   "rows": [
+    [
+     0,
+     101,
+     101.2,
+     100.5,
+     101
+    ],
+    [
+     1,
+     101,
+     101.1,
+     100.4,
+     100.8
+    ],
+    [
+     2,
+     100.8,
+     100.9,
+     99.5,
+     100.0
+    ],
+    [
+     3,
+     100,
+     103.5,
+     99.9,
+     103.4
+    ]
+   ],
+   "holes": [],
+   "expect": {
+    "exit": "not triggered",
+    "R": null,
+    "at": null,
+    "mins": null
+   }
+  },
+  {
+   "name": "a limit filled before it expires plays on after it",
+   "trade": {
+    "side": 1,
+    "entryTime": 0,
+    "entry": 100,
+    "stop": 98,
+    "target": 103,
+    "expiresAt": 2
+   },
+   "rows": [
+    [
+     0,
+     101,
+     101.2,
+     100.5,
+     101
+    ],
+    [
+     1,
+     101,
+     101.1,
+     99.5,
+     100.8
+    ],
+    [
+     2,
+     100.8,
+     100.9,
+     100.2,
+     100.5
+    ],
+    [
+     3,
+     100.5,
+     103.5,
+     100.4,
+     103.4
+    ]
+   ],
+   "holes": [],
+   "expect": {
+    "exit": "target",
+    "R": 1.5,
+    "at": 3,
+    "mins": 2
+   }
+  }
+ ]
+}

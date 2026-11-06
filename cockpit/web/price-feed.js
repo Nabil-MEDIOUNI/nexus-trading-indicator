@@ -12,14 +12,21 @@ const KrakenFeed = (function () {
   const TF_OF = Object.fromEntries(Object.entries(INTERVAL).map(([k, v]) => [v, k]));
   const POLL_MS = 5000, POLL_AFTER_FAILS = 3;
 
-  // handlers: { onCandle(coin, tf, candle, type), onPrice(coin, price), onState(state), onResume(chart), poll(chart) }
+  // handlers: { onCandle(coin, tf, candle, type), onPrice(coin, price), onTicker(coin, ticker), onState(state), onResume(chart), poll(chart) }
+  // onTicker gets Kraken's whole ticker (last, change_pct, volume, vwap, high, low): the watchlist's columns (D91)
   // states: off, connecting, live, reconnecting, polling, paused
+  // D157: every feed of the page together says one state for the top bar ("nexus:feeds"): live when one is live, else the
+  // most telling of the others, off when no page needs a live price
+  const feeds = new Set(), RANK = ["live", "polling", "reconnecting", "connecting", "paused", "off"];
+  const overall = () => { let best = "off"; for (const f of feeds) if (RANK.indexOf(f.state) < RANK.indexOf(best)) best = f.state; return best; };
+  let said = "";
+  const announce = () => { const s = overall(); if (s === said) return; said = s; try { window.dispatchEvent(new CustomEvent("nexus:feeds", { detail: { state: s } })); } catch (e) { /* no window */ } };
   function create(h) {
     let ws = null, state = "off", chart = null, watch = new Set();
     const active = new Set();
     let fails = 0, retryTimer = 0, pollTimer = 0;
     const wantOpen = () => !!chart || watch.size > 0;
-    const setState = (s) => { if (s !== state) { state = s; if (h.onState) h.onState(s); } };
+    const setState = (s) => { if (s !== state) { state = s; if (h.onState) h.onState(s); announce(); } };
     const params = (ch, coin, iv) => (ch === "ohlc" ? { channel: "ohlc", symbol: [coin + "/USD"], interval: Number(iv) } : { channel: "ticker", symbol: [coin + "/USD"] });
     const wanted = () => {
       const k = new Set();
@@ -45,7 +52,7 @@ const KrakenFeed = (function () {
           if (h.onCandle) h.onCandle(coin, tf, { time, open: +d.open, high: +d.high, low: +d.low, close: +d.close, volume: +d.volume }, m.type);
         }
       } else if (m.channel === "ticker" && Array.isArray(m.data)) {
-        for (const d of m.data) { const price = +d.last; if (Number.isFinite(price) && h.onPrice) h.onPrice(String(d.symbol).split("/")[0], price); }
+        for (const d of m.data) { const price = +d.last, coin = String(d.symbol).split("/")[0]; if (Number.isFinite(price) && h.onPrice) h.onPrice(coin, price); if (Number.isFinite(price) && h.onTicker) h.onTicker(coin, d); }
       }
     }
 
@@ -85,7 +92,7 @@ const KrakenFeed = (function () {
       else if (wantOpen()) { fails = 0; setState("connecting"); connect(); if (h.onResume) h.onResume(chart); }
     });
 
-    return {
+    const self = {
       // Follow the candles of one coin and timeframe, or nothing (coin null). Only one chart subscription exists at a time.
       setChart(coin, tf) {
         const next = coin ? { coin, tf } : null;
@@ -106,6 +113,8 @@ const KrakenFeed = (function () {
       get state() { return state; },
       get subscriptions() { return [...active]; },
     };
+    feeds.add(self);
+    return self;
   }
-  return { create, INTERVAL };
+  return { create, INTERVAL, get state() { return overall(); } };
 })();
