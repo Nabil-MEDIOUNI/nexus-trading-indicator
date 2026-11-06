@@ -45,3 +45,28 @@ words quoted when they decide it), counts its tries, and commits with every suit
 Every idea that ends with a setup joins a family in `docs/ideas/families.md`: the session and window (before, inside, after),
 the condition, the event, the side (continuation, reversal), the entry, stop and target concepts. Ideas of the same session
 and side are read together once there are two: do they trade on the same days, do they add up on the account.
+
+## 4. The verdict gate
+
+A setup goes to the detector only through this gate, checked in this order. The first check that fails is the verdict, said
+with its numbers. A missing piece blocks, it never takes a default. (Taken from the fail closed gates of
+tradermonty/claude-trading-skills, 2026-11-06.)
+
+1. **The rules came first.** `rules.md` holds the event, the trade and the grid of step 2 below, dated before the run.
+   Missing: blocked.
+2. **Enough trades.** At least 30 on the learning years and enough days for the whole day p value. Fewer: not judged yet.
+3. **A plateau, not a peak.** The neighbours of the chosen trade, written in `rules.md` before the run: the window's edges 15
+   and 30 minutes either way, the stop at 50 to 150 percent of its distance, the targets from 1.5R to 3R. The setup holds only
+   when most of that region is above 0R too. One good cell in a grid of bad ones is a peak, and a peak is luck.
+4. **Every year.** Above 0R in most learning years, and no one or two years carry the total. The years since 2013 are there:
+   read them.
+5. **Better than random.** Ahead of the random entry after the same event, raced from its own price.
+6. **Not too good.** A win rate over 90 percent, or no losing year at all, stops the gate for a lookahead and data check
+   before anything else is read.
+7. **The sealed year**, read once at the end on the rules as written.
+
+## 5. What is proven
+
+Every idea keeps `docs/ideas/idea-<nn>/VALIDATION.md`: what was proven, on which years and coins, against which baseline, and
+what was not proven. It is short and it is honest. The forward test adds to it: every alert the detector raised is scored as
+a winner, a loser, or a miss (an alert not taken that would have reached its target), by setup.

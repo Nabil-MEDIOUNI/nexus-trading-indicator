@@ -58,6 +58,7 @@ import trader_book
 import lab_store
 import live_detect
 import notify
+import console_log
 import lab_reviewer
 import backtest_refresh
 import market_map
@@ -646,7 +647,7 @@ def check_alerts(minutes=None, now=None, toast=None):
             _write_alerts(items)
     if fired and not notify.page_open(now):
         for a in fired:
-            (toast or notify.windows_toast)(
+            (toast or notify.deliver)(
                 f"{a['coin']} reached {a['price']:g}", a.get("name") or "Price alert"
             )
     return fired
@@ -688,6 +689,49 @@ def history_progress():
         if end is not None:
             ends.append(end)
     return min(ends) if ends else None
+
+
+def heartbeat_line(now_ms=None):
+    """The hourly sign of life (2026-11-06): how far the history reaches and what the detector does, in one line."""
+    now_ms = now_ms or int(time.time() * 1000)
+    end = history_progress()
+    if end is None:
+        hist = "no history"
+    else:
+        late = (now_ms - end) / 60000
+        hist = (
+            f"history to {dt.datetime.fromtimestamp(end / 1000, console_log.BERLIN):%H:%M} on all {len(candle_store.PAIRS)} coins"
+            + (f" ({round(late)} min behind)" if late > 3 else "")
+        )
+    if DETECTOR is None:
+        det = "detector off"
+    elif load_settings().get("paused"):
+        det = "detector paused"
+    else:
+        n = setups_count()
+        det = (
+            f"detector running, {n} setup{'s' if n != 1 else ''}"
+            if n
+            else "detector running, no setup yet"
+        )
+    return f"{hist}, {det}"
+
+
+class Heartbeat(threading.Thread):
+    def __init__(self, every=3600.0):
+        super().__init__(daemon=True, name="heartbeat")
+        self.every, self.say, self._halt = (
+            every,
+            console_log.job("server"),
+            threading.Event(),
+        )
+
+    def run(self):
+        while not self._halt.wait(self.every):
+            try:
+                self.say(heartbeat_line(), level=logging.INFO)
+            except Exception as e:  # noqa: BLE001 - a sign of life never stops the server
+                self.say(f"the hourly status could not be read: {e}")
 
 
 def history_ready(at_ms):
@@ -2483,6 +2527,99 @@ def lock_trade(body):
 _work_lock = None  # the open lock file: this server does the computer's background work while it lives
 
 
+DETECT_SUMMARY_S = 900  # the terminal's line about the detector: after the first run, then once every 15 minutes
+_tally = {"runs": 0, "since": None, "states": {}, "first": True}
+
+
+def setups_count():
+    try:
+        with open(SETUPS_FILE, encoding="utf-8") as f:
+            return len(json.load(f).get("setups") or [])
+    except (OSError, ValueError):
+        return 0
+
+
+def after_detection(rows):
+    """After each detector run: the alerts (D177), then the log. Each run is a debug line in the file. The terminal hears from
+    the detector after its first run and then once every 15 minutes, with what the runs found (2026-11-06: a quiet terminal
+    looked dead, a line every five minutes would be noise)."""
+    if NOTIFIER is not None:
+        NOTIFIER.after_book(*book_now())
+    say, rows = console_log.job("detector"), rows or []
+    states = {}
+    for f in rows:
+        k = (f.get("live") or {}).get("state") or "other"
+        states[k] = states.get(k, 0) + 1
+    say(f"run done: {len(rows)} findings {states}", level=logging.DEBUG)
+    t, now = _tally, time.time()
+    t["since"] = t["since"] or now
+    t["runs"] += 1
+    for k, v in states.items():
+        t["states"][k] = max(t["states"].get(k, 0), v)
+    if not t["first"] and now - t["since"] < DETECT_SUMMARY_S:
+        return
+    n = setups_count()
+    if not n:
+        what = (
+            "no setup to run (cockpit/setups/setups.json is empty), nothing to detect"
+        )
+    else:
+        st = t["states"]
+        what = (
+            f"{n} setup{'s' if n != 1 else ''} on 15 coins: {st.get('forming', 0)} forming, {st.get('entry', 0)} waiting "
+            f"for their entry, {st.get('active', 0)} in trade"
+        )
+    runs = (
+        "first run"
+        if t["first"]
+        else f"{t['runs']} runs in {round((now - t['since']) / 60)} min"
+    )
+    say(f"{runs}: {what}", level=logging.INFO)
+    t.update(runs=0, since=now, states={}, first=False)
+
+
+TRAY_SCRIPT = os.path.join(COCKPIT_DIR, "tools", "tray.ps1")
+
+
+def tray_command(port=None, python=None):
+    """The command that starts the icon beside the Windows clock (tools/tray.ps1). A short lived PowerShell starts it with
+    Start-Process, so the icon is not in the server's process tree: it outlives a restart or a stop and turns red then."""
+    port = int(port or PORT)
+    python = python or sys.executable
+    inner = (
+        f'-NoProfile -STA -ExecutionPolicy Bypass -WindowStyle Hidden -File "{TRAY_SCRIPT}" '
+        f'-Port {port} -Python "{python}"'
+    )
+    launch = (
+        "Start-Process -FilePath powershell.exe -WindowStyle Hidden -ArgumentList '"
+        + inner.replace("'", "''")
+        + "'"
+    )
+    return ["powershell", "-NoProfile", "-NonInteractive", "-Command", launch]
+
+
+def start_tray():
+    """2026-11-06: the server's icon, by the server that does the work. A second icon sees the first one's mutex and ends.
+    Windows only, never for a test or probe server (NEXUS_WARM=0), NEXUS_TRAY=0 turns it off."""
+    if (
+        os.name != "nt"
+        or os.environ.get("NEXUS_TRAY") == "0"
+        or not os.path.isfile(TRAY_SCRIPT)
+    ):
+        return False
+    try:
+        subprocess.Popen(
+            tray_command(),
+            stdout=subprocess.DEVNULL,
+            stderr=subprocess.DEVNULL,
+            creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0),
+        )
+        return True
+    except OSError as e:
+        log.warning("the tray icon could not start: %s", e)
+        return False
+
+
 def background_work(retry=60.0, started=None):
     """The work one server does for the whole computer (D58): the candle warmer, the history keeper and the map builder. A
     second server on the same computer (another port, a test, an assistant's copy) must not do it too: two wrote the same
@@ -2496,25 +2633,27 @@ def background_work(retry=60.0, started=None):
         if _work_lock is not None:
             break
         if not said:
-            log.warning(
-                "Another Cockpit server on this computer keeps the candles and the market map current. This one reads "
-                "what it writes, and takes over if it stops."
+            log.info(
+                "another Cockpit server on this computer keeps the candles and the market map current: this one reads "
+                "what it writes, and takes over if it stops"
             )
             said = True
         time.sleep(retry)
     if said:
-        log.warning(
-            "The other server stopped: this one keeps the candles and the market map current now."
+        log.info(
+            "the other server stopped: this one keeps the candles and the market map current now"
         )
     # Keeps the 5m, 15m and 1H candles of every watchlist coin in the store, so no candle ever slips out of Kraken's window.
     candle_store.Warmer(candles()).start()
     # Keeps the Kraken history (every 1m candle since each market started) current, once its gap is filled.
     if candles().local is not None:
-        kraken_history.Keeper(candles().local, log=log.warning).start()
+        kraken_history.Keeper(candles().local, log=console_log.job("history")).start()
     # Keeps the market map current (once it exists: npm run map builds it the first time).
     if MAP.available():
-        market_map.Refresher(COCKPIT_DIR, log=log.warning).start()
+        market_map.Refresher(COCKPIT_DIR, log=console_log.job("map")).start()
     HOLDS.ready()  # D179: the backtest's holds read in the background before Live asks
+    Heartbeat().start()  # one line an hour in the terminal: the history and the detector
+    start_tray()  # the icon beside the Windows clock (tools/tray.ps1)
     # Runs the validated setups on the live candles every five minutes and keeps the Found list's live rows (D143, 10.9).
     if candles().local is not None and os.environ.get("NEXUS_LIVE_DETECT", "1") != "0":
         global DETECTOR, NOTIFIER
@@ -2522,20 +2661,18 @@ def background_work(retry=60.0, started=None):
         DETECTOR = live_detect.Detector(
             COCKPIT_DIR,
             LAB_DIR,
-            log=log.warning,
+            log=console_log.job("detector"),
             settle=settle_live,
             fresh=history_fresh,
             progress=history_progress,
             keep=live_keep,
-            after=lambda rows: NOTIFIER.after_book(
-                *book_now()
-            ),  # D177: only the trader's own trades, with no page open
+            after=after_detection,  # D177: the alerts (only the trader's own trades, with no page open) and the log's summary
             paused=lambda: bool(load_settings().get("paused")),  # D179
             ready=history_ready,  # D182
         )
         DETECTOR.start()
         FastSettle(
-            log=log.warning
+            log=console_log.job("settle")
         ).start()  # D180: the trader's own trade ends the moment a wick touches
     # D164: the backtest refreshed once a day at 04:40 Berlin (tools/refresh-backtest.py), when the history exists
     if (
@@ -2547,7 +2684,7 @@ def background_work(retry=60.0, started=None):
             COCKPIT_DIR,
             PORT,
             fresh=history_fresh,
-            log=log.warning,
+            log=console_log.job("refresh"),
             setups_file=SETUPS_FILE,
         )
         # D168, the trader: "I don't want stuff to be automatic anymore": the refresh runs at the trader's button (the Improve
@@ -2563,7 +2700,7 @@ def background_work(retry=60.0, started=None):
             pending_reviews,
             claude_review,
             workers=int(os.environ.get("NEXUS_REVIEW_WORKERS", "2")),
-            log=log.warning,
+            log=console_log.job("review"),
         ).start()
     if started:
         started()
@@ -2733,6 +2870,8 @@ def code_version():
         "started": int(STARTED * 1000),
         "changed": int(changed * 1000),
         "stale": changed > STARTED + 1,
+        "background": "--background"
+        in sys.argv,  # npm run background:status tells the two apart
     }
 
 
@@ -5356,7 +5495,17 @@ class Supervisor:
         if snap == self.snap:
             return False
         time.sleep(self.settle)  # a save often writes twice
-        self.snap = self._snapshot()
+        old, self.snap = self.snap, self._snapshot()
+        changed = sorted(
+            os.path.basename(f)
+            for f in set(old) | set(self.snap)
+            if old.get(f) != self.snap.get(f)
+        )
+        log.info(
+            "%s changed: starting the server again",
+            ", ".join(changed[:3])
+            + (f" and {len(changed) - 3} more" if len(changed) > 3 else ""),
+        )
         self.stop()
         self.start()
         return True
@@ -5368,12 +5517,129 @@ class Supervisor:
             while True:
                 code = self.proc.poll()
                 if code is not None and not self.check():
+                    if code not in (0, 1):
+                        log.error("the server ended with exit code %s", code)
                     return code
                 time.sleep(poll)
                 self.check()
         except KeyboardInterrupt:
             self.stop()
             return 0
+
+
+def short_path(p):
+    """A path as the trader reads it: under the repo from the repo, under the local app data from %LOCALAPPDATA%."""
+    p = os.path.normpath(p)
+    repo = os.path.normpath(os.path.join(COCKPIT_DIR, ".."))
+    local = os.environ.get("LOCALAPPDATA")
+    if p.lower().startswith(repo.lower() + os.sep):
+        return os.path.relpath(p, repo)
+    if local and p.lower().startswith(os.path.normpath(local).lower() + os.sep):
+        return "%LOCALAPPDATA%" + p[len(os.path.normpath(local)) :]
+    return p
+
+
+def port_holder(port):
+    """Who holds the port, in words: a Cockpit server answers /api/version (its pid and when it started)."""
+    import urllib.request
+
+    try:
+        with urllib.request.urlopen(
+            f"http://127.0.0.1:{port}/api/version", timeout=3
+        ) as r:
+            v = json.loads(r.read().decode("utf-8"))
+    except Exception:  # noqa: BLE001 - another program, or nothing that answers
+        return None
+    when = (
+        dt.datetime.fromtimestamp(v["started"] / 1000, console_log.BERLIN).strftime(
+            "%H:%M"
+        )
+        if isinstance(v.get("started"), (int, float))
+        else "earlier"
+    )
+    return (
+        f"a Cockpit server already runs there (started {when} Berlin, in the background or in another terminal). "
+        f"Open http://localhost:{port}, or stop it first: npm run background:off"
+    )
+
+
+def keep_awake(on=True):
+    """2026-11-06: the detector and the alerts need a computer that is awake. While the server runs, Windows does not go to
+    sleep by itself (the screen still turns off, closing the lid or the power button still sleep it). NEXUS_KEEP_AWAKE=0
+    turns it off. Returns whether it is on."""
+    if (
+        os.name != "nt"
+        or os.environ.get("NEXUS_KEEP_AWAKE") == "0"
+        or os.environ.get("NEXUS_WARM") == "0"
+    ):
+        return False
+    try:
+        import ctypes
+
+        flags = 0x80000000 | (
+            0x00000001 if on else 0
+        )  # ES_CONTINUOUS, ES_SYSTEM_REQUIRED
+        return bool(ctypes.windll.kernel32.SetThreadExecutionState(flags)) and on
+    except Exception:  # noqa: BLE001 - not on this Windows: the server runs as before
+        return False
+
+
+def start_rows(port, mode, warm, color, awake=False):
+    """The banner's rows: where to open it, what runs, where the data and the log are."""
+    restarts = (
+        "restarts itself when cockpit/server changes"
+        if os.environ.get("NEXUS_CHILD")
+        else "no restart on change"
+    )
+    n = setups_count()
+    paused = bool(load_settings().get("paused"))
+    if not warm:
+        detector = "off (NEXUS_WARM=0: no history keeper, no detector)"
+    elif os.environ.get("NEXUS_LIVE_DETECT", "1") == "0":
+        detector = "off (NEXUS_LIVE_DETECT=0)"
+    else:
+        detector = (
+            "paused, resume it on Live" if paused else "running every 5 minutes"
+        ) + (f", {n} setup{'s' if n != 1 else ''}" if n else ", no setup yet")
+    history = kraken_history.default_db()
+    try:
+        size = f", {os.path.getsize(history) / 1e9:.1f} GB"
+    except OSError:
+        size = ", not found"
+    alerts = (
+        "off (NEXUS_NOTIFY=0)"
+        if os.environ.get("NEXUS_NOTIFY") == "0"
+        else "Windows notifications when no page is open"
+    )
+    if os.environ.get("NEXUS_NTFY_TOPIC"):
+        alerts += ", and ntfy to the phone"
+    return [
+        ("Local", f"http://localhost:{port}"),
+        ("Mode", f"{mode}, {restarts}"),
+        ("Detector", detector),
+        ("Alerts", alerts),
+        ("Journal", short_path(JOURNAL_FILE)),
+        ("History", short_path(history) + size),
+        ("Log file", short_path(console_log.log_file()) + ", one a day, 14 days kept"),
+        (
+            "Sleep",
+            "Windows stays awake while the server runs, NEXUS_KEEP_AWAKE=0 lets it sleep"
+            if awake
+            else "Windows may sleep as usual (the detector catches up on waking)",
+        ),
+        (
+            "Tray",
+            "the N icon beside the Windows clock: its colour is the detector's state, right click for its menu"
+            if warm and os.name == "nt" and os.environ.get("NEXUS_TRAY") != "0"
+            else "no icon",
+        ),
+        (
+            "Colors",
+            ("on" if color else "off")
+            + ", NO_COLOR=1 turns them off, FORCE_COLOR=1 on",
+        ),
+        ("Stop", "Ctrl+C"),
+    ]
 
 
 def main(argv=None):
@@ -5390,43 +5656,47 @@ def main(argv=None):
         action="store_true",
         help="serve the minified bundle in dist/ (npm run build)",
     )
+    parser.add_argument(
+        "--background",
+        action="store_true",
+        help="run with no console (pythonw, npm run background:on): no restart on change, the log in its file only",
+    )
     args = parser.parse_args(argv)
+    if args.background:
+        os.environ["NEXUS_SUPERVISE"] = "0"
     globals()["PORT"] = args.port
+    os.environ["NEXUS_PORT"] = str(args.port)  # the alerts open this port's page
     if not 1 <= args.port <= 65535:
         parser.error("port must be between 1 and 65535")
     if args.prod:
         os.environ["NEXUS_PROD"] = "1"
     if supervise_enabled():
-        print(
-            "Watching cockpit/server: the server starts itself again when its code changes (NEXUS_SUPERVISE=0 turns this off)."
-        )
+        # the watcher only says when it starts the server again: the server's own lines and its file come from the child
+        console_log.setup(to_file=False)
         return Supervisor(
             [sys.executable, os.path.abspath(__file__)]
             + list(sys.argv[1:] if argv is None else argv),
             [SERVER_DIR],
         ).run()
-    logging.basicConfig(
-        level=logging.WARNING, format="%(asctime)s %(levelname)s %(name)s: %(message)s"
-    )
+    color = console_log.setup()
     os.makedirs(JOURNAL_DIR, exist_ok=True)
     try:
         httpd = NexusServer(("127.0.0.1", args.port), AppHandler)
     except OSError as err:
-        print(
-            f"Cannot start on port {args.port}: {err}. Is another copy of the server already running?",
-            file=sys.stderr,
+        log.error(
+            "cannot start on port %s: %s", args.port, port_holder(args.port) or err
         )
+        console_log.flush()
         return 1
+    awake = keep_awake()
     serve_ipv6_loopback(args.port, AppHandler)
     mode = "production bundle" if static_root() == DIST_DIR else "source files"
     if prod_enabled() and static_root() != DIST_DIR:
-        print(
-            "dist/ is missing, so the source files are served. Run npm run build first.",
-            file=sys.stderr,
+        log.warning(
+            "dist/ is missing, so the source files are served. Run npm run build first"
         )
-    print(f"Nexus Cockpit running at http://localhost:{args.port} ({mode})")
-    print(f"Trade journal: {JOURNAL_FILE}")
-    if os.environ.get("NEXUS_WARM", "1") != "0":
+    warm = os.environ.get("NEXUS_WARM", "1") != "0"
+    if warm:
         threading.Thread(
             target=background_work, daemon=True, name="background-work"
         ).start()
@@ -5434,7 +5704,15 @@ def main(argv=None):
     threading.Thread(
         target=lambda: lab_trades(), daemon=True, name="lab-results"
     ).start()
-    print("Press Ctrl+C to stop.")
+    rows = start_rows(args.port, mode, warm, color, awake)
+    log.debug(
+        "started: " + ", ".join(f"{k} {v}" for k, v in rows)
+    )  # the file's own record of the start
+    console_log.banner(
+        rows,
+        took=time.time() - STARTED,
+        color=color,
+    )
 
     def stop(*_):
         threading.Thread(
@@ -5448,7 +5726,10 @@ def main(argv=None):
         httpd.serve_forever()
     finally:
         httpd.server_close()
-    print("Stopped.")
+    log.info("stopped")
+    if awake:
+        keep_awake(False)
+    console_log.flush()
     return 0
 
 

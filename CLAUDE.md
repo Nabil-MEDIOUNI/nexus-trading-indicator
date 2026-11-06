@@ -12,6 +12,8 @@ time. It starts with no research results, no setups and no trades. Live starts p
 |---|---|
 | Install | `npm ci` (Node 22 or newer, Python 3.12 or newer) |
 | Run the server | `python cockpit/server/server.py 1111`, then open http://localhost:1111 |
+| Run it in the background | `npm run background:on`, `background:status`, `background:log`, `background:off` |
+| The tray icon | started by the server (`cockpit/tools/tray.ps1`), `NEXUS_TRAY=0` keeps it off |
 | Unit tests | `npm run test:unit` |
 | Server tests | `npm run test:server` |
 | Browser tests, one file at a time | `PW_CHANNEL=chrome npx playwright test cockpit/e2e/<file>.spec.js` |
@@ -80,7 +82,11 @@ time. It starts with no research results, no setups and no trades. Live starts p
 
 - **One server only, on 1111.** A probe server runs with `NEXUS_WARM=0` and a copy of the data (`NEXUS_JOURNAL_DIR`) on
   another port, and is stopped by its pid when done. Never leave a second server running.
-- The server serves `cockpit/web` live: a web change needs a reload, a server change needs a restart.
+- The server serves `cockpit/web` live: a web change needs a reload. Started by hand, it restarts itself when a file in
+  `cockpit/server` changes, so editing the server restarts the trader's running server.
+- The server's log is `server/console_log.py`: a background job gets `console_log.job("<name>")`, and its level is read from
+  its words ("failed" is an error). Routine ticks are `debug` (file only). A server with `NEXUS_JOURNAL_DIR` logs inside that
+  folder, never into the trader's log.
 - Every server test imports `test_server` first, so it never touches `cockpit/data`.
 - Browser tests share nothing, but run them one file at a time.
 - Anything that changes size while a page loads must wait hidden until it has its first real value (see `html.booting`

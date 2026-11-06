@@ -336,7 +336,12 @@ function scan(coin, c, now, from, db) {
   return out;
 }
 
+// nothing to detect: no setup in the file and the London setup off. The scan would still build every coin's feature table and
+// zones (about 3 minutes of the computer's cores every five minutes, 2026-11-06) for no reader, so it stops here
+const idle = () => !AUTOPSY.length && process.env.NEXUS_LONDON_SETUP !== "1";
+
 function run(opts = {}) {
+  if (idle()) return { at: opts.now || Date.now(), findings: [], errors: [], idle: "no setup to run" };
   const now = opts.now || Date.now(), db = new DatabaseSync(T.HISTORY, { readOnly: true }), findings = [];
   try { for (const coin of opts.coins || T.COINS) { try { findings.push(...scan(coin, candlesOf(db, coin, now), now, opts.since, db)); } catch (e) { findings.push({ error: `${coin}: ${e.message}` }); } } } finally { db.close(); }
   return { at: now, findings: findings.filter((f) => !f.error), errors: findings.filter((f) => f.error).map((f) => f.error) };
@@ -353,4 +358,4 @@ if (require.main === module) {
   const res = run({ coins: get("--coins") ? get("--coins").split(",") : undefined, now: get("--now") ? +get("--now") : undefined, since: get("--since") ? +get("--since") : undefined });
   process.stdout.write(JSON.stringify(res));
 }
-module.exports = { scan, run, candlesOf };
+module.exports = { scan, run, candlesOf, idle };

@@ -6,6 +6,7 @@ alert"), one per take, all of one detector run in one notification. While a page
 NEXUS_NOTIFY=0 turns it off."""
 
 import json
+import logging
 import os
 import subprocess
 import threading
@@ -26,22 +27,35 @@ def page_open(now_ms):
     return now_ms - _page["t"] < PAGE_QUIET_MS
 
 
-# a Windows toast from Windows PowerShell's own app id, the text passed in the environment (never quoted into the script)
+# a Windows toast from Windows PowerShell's own app id, the text passed in the environment (never quoted into the script). Since
+# 2026-11-06 it is a ToastGeneric toast that opens the Cockpit when clicked (protocol activation works with this app id), with an
+# Open button: the trader no longer has to find the page
 _PS = r"""
 [Windows.UI.Notifications.ToastNotificationManager, Windows.UI.Notifications, ContentType = WindowsRuntime] > $null
-$t = [Windows.UI.Notifications.ToastNotificationManager]::GetTemplateContent([Windows.UI.Notifications.ToastTemplateType]::ToastText02)
-$x = $t.GetElementsByTagName('text')
-$x.Item(0).AppendChild($t.CreateTextNode($env:NEXUS_TOAST_TITLE)) > $null
-$x.Item(1).AppendChild($t.CreateTextNode($env:NEXUS_TOAST_BODY)) > $null
-$n = [Windows.UI.Notifications.ToastNotification]::new($t)
+[Windows.Data.Xml.Dom.XmlDocument, Windows.Data.Xml.Dom.XmlDocument, ContentType = WindowsRuntime] > $null
+$e = [System.Security.SecurityElement]
+$u = $e::Escape($env:NEXUS_TOAST_URL)
+$xml = "<toast activationType='protocol' launch='$u'><visual><binding template='ToastGeneric'><text>" + $e::Escape($env:NEXUS_TOAST_TITLE) + "</text><text>" + $e::Escape($env:NEXUS_TOAST_BODY) + "</text></binding></visual><actions><action content='Open the Cockpit' activationType='protocol' arguments='$u'/></actions></toast>"
+$d = New-Object Windows.Data.Xml.Dom.XmlDocument
+$d.LoadXml($xml)
+$n = [Windows.UI.Notifications.ToastNotification]::new($d)
 [Windows.UI.Notifications.ToastNotificationManager]::CreateToastNotifier('{1AC14E77-02E7-4E5D-B744-2EB1AE5198B7}\WindowsPowerShell\v1.0\powershell.exe').Show($n)
 """
 
 
-def windows_toast(title, body):
+def cockpit_url(path="/"):
+    return f"http://localhost:{os.environ.get('NEXUS_PORT', '1111')}{path}"
+
+
+def windows_toast(title, body, url=None):
     if os.name != "nt":
         return False
-    env = dict(os.environ, NEXUS_TOAST_TITLE=title[:120], NEXUS_TOAST_BODY=body[:240])
+    env = dict(
+        os.environ,
+        NEXUS_TOAST_TITLE=title[:120],
+        NEXUS_TOAST_BODY=body[:240],
+        NEXUS_TOAST_URL=url or cockpit_url(),
+    )
     try:
         subprocess.Popen(
             ["powershell", "-NoProfile", "-NonInteractive", "-Command", _PS],
@@ -53,6 +67,46 @@ def windows_toast(title, body):
         return True
     except OSError:
         return False
+
+
+def phone_push(title, body, topic=None, server=None):
+    """2026-11-06: the alert on the phone too, through ntfy (a free push service, no account: the topic name is the secret),
+    when NEXUS_NTFY_TOPIC names one. Sent in the background, 10 seconds at most, a failure is logged and never stops the
+    desk. NEXUS_NTFY_SERVER moves it to another ntfy server."""
+    topic = topic or os.environ.get("NEXUS_NTFY_TOPIC")
+    if not topic:
+        return False
+    server = (
+        server or os.environ.get("NEXUS_NTFY_SERVER") or "https://ntfy.sh"
+    ).rstrip("/")
+    data = json.dumps(
+        {"topic": topic, "title": title[:120], "message": body[:1000], "priority": 4}
+    ).encode("utf-8")
+
+    def post():
+        import urllib.request
+
+        try:
+            req = urllib.request.Request(
+                server, data=data, headers={"Content-Type": "application/json"}
+            )
+            urllib.request.urlopen(req, timeout=10).close()
+        except Exception as e:  # noqa: BLE001 - a phone that does not hear it never stops the desk
+            log("the phone alert could not be sent: %s" % str(e)[:160])
+
+    threading.Thread(target=post, daemon=True, name="ntfy").start()
+    return True
+
+
+def log(msg, level=None):
+    logging.getLogger("nexus.alerts").log(level or logging.WARNING, msg)
+
+
+def deliver(title, body, url=None):
+    """One alert, everywhere it goes: a note line in the server's terminal, the Windows notification, the phone (if set)."""
+    log(f"{title}: {body}", level=25)
+    phone_push(title, body)
+    return windows_toast(title, body, url)
 
 
 def _px(p):
@@ -77,7 +131,7 @@ class Notifier:
 
     def __init__(self, lab_dir, send=None, clock=None):
         self.path = os.path.join(lab_dir, "notified.json")
-        self.send = send or windows_toast
+        self.send = send or deliver
         self.clock = clock or time.time
         self._lock = threading.Lock()
         self.sent = []  # what was told, for the tests and the log

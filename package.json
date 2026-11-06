@@ -4,6 +4,10 @@
   "private": true,
   "scripts": {
     "dev": "python cockpit/server/server.py 1111",
+    "background:on": "python cockpit/tools/background.py on",
+    "background:off": "python cockpit/tools/background.py off",
+    "background:status": "python cockpit/tools/background.py status",
+    "background:log": "python cockpit/tools/background.py log",
     "prepare": "husky",
     "test:unit": "node --no-warnings --test \"cockpit/tests/*.test.js\"",
     "test:server": "python -m unittest discover -s cockpit/tests -p \"test_*.py\"",
