@@ -30,7 +30,7 @@
   // the higher timeframes' levels in play: the nearest one below price (or holding it) and the nearest above, at most two (D111:
   // engine/drawn.js holds the one copy of what the chart draws, the entry read reads from it too)
   const aroundPrice = (list, lo, hi, p) => root.NexusDrawn.aroundPrice(list, lo, hi, p);
-  const DEFAULT_LAYERS = { nexus: true, volume: true, liquidity: true, srchannel: true, fvg: true, swings: true, breaks: true, ema: true, sessions: true, levels: true, equal: true, table: true, rsi: true, htf: true };
+  const DEFAULT_LAYERS = { nexus: true, volume: true, liquidity: true, srchannel: false, fvg: true, swings: true, breaks: true, ema: true, sessions: true, levels: true, equal: true, table: true, rsi: true, htf: true };
   const LAYER_KEY = "nexusLwcLayers";
 
   const berlin = new Intl.DateTimeFormat("en-GB", { timeZone: "Europe/Berlin", hourCycle: "h23", year: "numeric", month: "short", day: "2-digit", hour: "2-digit", minute: "2-digit", weekday: "short" });

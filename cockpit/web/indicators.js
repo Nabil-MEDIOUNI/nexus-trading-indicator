@@ -59,7 +59,7 @@ const Indicators = (function () {
         { id: "liq_showBtm", label: "Swing low", type: "bool", def: true, group: "Liquidity Swings" },
         { id: "liq_btm", label: "Swing low color", type: "color", def: "#22ab94", group: "Liquidity Swings" },
         { id: "liq_htf", label: "Higher timeframes on lower charts (15m, 1H, 4H)", type: "bool", def: true, group: "Liquidity Swings" },
-        show("srchannel", "S/R channels"), // on (the trader, 2026-10-04: "S/R channels has to be enabled", D46)
+        show("srchannel", "S/R channels", false), // off by default (the trader, 2026-11-06: "make a SNR channel disabled by default in charts"), the trader switches it on
         { id: "sr_prd", label: "Pivot period", type: "int", def: 10, min: 4, max: 30, group: "S/R channels" },
         { id: "sr_source", label: "Source", type: "select", def: "High/Low", options: ["High/Low", "Close/Open"], group: "S/R channels" },
         { id: "sr_channelW", label: "Maximum channel width %", type: "int", def: 5, min: 1, max: 8, group: "S/R channels" },
@@ -84,11 +84,11 @@ const Indicators = (function () {
     },
   };
   const START = ["nexus", "volume"];
-  let st = { added: START.slice(), values: {}, v: 3 };
+  let st = { added: START.slice(), values: {}, v: 4 };
   try {
     const s = JSON.parse(localStorage.getItem(KEY) || "null");
     if (s && Array.isArray(s.added)) {
-      st = { added: s.added.filter((k) => DEFS[k]), values: s.values || {}, v: 3 };
+      st = { added: s.added.filter((k) => DEFS[k]), values: s.values || {}, v: 4 };
       if (!s.v || s.v < 2) {
         // until 2026-10-03 FVG, Liquidity Swings, S/R channels and RSI were indicators of their own: their values move into Nexus
         const nx = (st.values.nexus = st.values.nexus || {});
@@ -100,7 +100,8 @@ const Indicators = (function () {
         for (const k of START) if (!st.added.includes(k)) st.added.push(k);
       }
       // 2026-10-04 (D46): S/R channels on, once, also where an earlier setting hid them; the trader can still switch them off
-      if (!s.v || s.v < 3) { const nx = (st.values.nexus = st.values.nexus || {}); nx.srchannel = true; }
+      // 2026-11-06: S/R channels off, once, also where the setting of 2026-10-04 (D46) switched them on; the trader can switch them on
+      if (!s.v || s.v < 4) { const nx = (st.values.nexus = st.values.nexus || {}); nx.srchannel = false; }
     }
   } catch (e) { /* storage blocked */ }
   const subs = [];

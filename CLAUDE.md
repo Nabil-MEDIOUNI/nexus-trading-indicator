@@ -60,7 +60,7 @@ guards it).
 | `cockpit/setups/` | `setups.json`, the setups the detector runs (empty at the start) |
 | `cockpit/research/ideas/lib/` | The shared code of every idea: the candles (`find.js`), the session levels and every reading at a moment (`levels.js`), what price did after it (`read.js`), the swing points (`swings.js`), the exploration player (`sim.js`), the strict player's candles (`candles.py`) |
 | `cockpit/research/ideas/idea-<nn>/` | One idea's own code. `idea-02/` (London touches an untouched Asia level) is the worked example: the event table and its checks, the case files, the funnel, the big picture top down, the strict player |
-| `cockpit/research/` (the rest) | The research code the app, the tools and the tests import (`lib/`, `edge/`, `audit/`, `autopsy/`, `liquidity-turn/`) |
+| `cockpit/research/` (the rest) | The research code the app, the tools and the tests import (`lib/`, `edge/`, `audit/`, `autopsy/`) |
 | `cockpit/tests/`, `cockpit/e2e/` | Unit tests (`*.test.js`), server tests (`test_*.py`), browser tests, fixtures and TradingView captures |
 | `cockpit/data/` | The trader's data, not in git: the journal, the store, screenshots, the candle cache. Empty at the start |
 | `docs/` | `trading-rules.md`, `catalogue.json` (the entries, stops and targets), `ideas/` (the template, the ideas, the families) |

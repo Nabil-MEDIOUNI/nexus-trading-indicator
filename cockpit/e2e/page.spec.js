@@ -260,6 +260,21 @@ test.describe("every page loads, reloads and holds still", () => {
 });
 
 test.describe("the shell: the killzone now, nothing cut (D93)", () => {
+  // the trader, 2026-11-06: "there is a gap alignment in the top bar right section between the elements". The clock, the
+  // status's dot and word and the three buttons keep one 8px gap and one centre line, whatever the status says
+  test("the top bar's right section: one gap and one centre line between its elements", async ({ page }) => {
+    await page.goto("/");
+    await expect(page.locator("#liveChip")).toBeVisible();
+    for (const say of [null, "Connecting", "Live"]) {
+      if (say) await page.evaluate((t) => { document.getElementById("liveStatus").textContent = t; }, say);
+      const items = await page.evaluate(() => ["berlinClock", "liveDot", "liveStatus", "pauseBtn", "alertsBtn", "shortcutsBtn"].map((id) => { const r = document.getElementById(id).getBoundingClientRect(); return { id, left: r.left, right: r.right, mid: r.top + r.height / 2 }; }));
+      for (let i = 1; i < items.length; i++) {
+        expect(Math.round(items[i].left - items[i - 1].right), `${say} ${items[i - 1].id} to ${items[i].id}`).toBe(8);
+        expect(Math.abs(items[i].mid - items[0].mid), `${say} ${items[i].id} centre`).toBeLessThanOrEqual(1);
+      }
+    }
+  });
+
   test("the top bar says the killzone now and its time left, or the next one", async ({ page }) => {
     await page.goto("/journal?asof=" + Date.UTC(2026, 9, 7, 7, 0)); // 09:00 Berlin: London runs until 11:00
     await expect(page.locator("#kzPill")).toHaveText("London ends in 2h 00m");

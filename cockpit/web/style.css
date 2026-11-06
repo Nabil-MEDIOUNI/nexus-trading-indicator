@@ -117,8 +117,11 @@ input:focus-visible, select:focus-visible, textarea:focus-visible { outline: 2px
 .seg button:hover { background: var(--hover); color: var(--ink); }
 .seg button[aria-selected="true"] { color: var(--accent); background: var(--accent-soft); }
 .top-right { margin-left: auto; display: flex; align-items: center; gap: 8px; min-width: 0; }
-.live-status { display: flex; align-items: center; gap: 8px; color: var(--ink2); font-size: var(--text-sm); min-width: 0; margin-right: 8px; }
-.live-status .txt { white-space: nowrap; min-width: 10ch; } /* never cut (D93): the search gives way first. 10ch holds "Connecting", so the first answer (Live, Paused) never moves the top bar */
+.live-status { display: flex; align-items: center; gap: 8px; color: var(--ink2); font-size: var(--text-sm); min-width: 0; }
+/* never cut (D93): the search gives way first. The clock and the status sit in one box with the bar's one 8px gap, no room
+   kept for a longer word: room kept inside the right section shows as a gap (the trader, 2026-11-06, twice) */
+.top-status { display: flex; align-items: center; gap: 8px; font-size: var(--text-sm); }
+.live-status .txt { white-space: nowrap; }
 .dot { width: 8px; height: 8px; border-radius: 50%; background: var(--field); flex: none; }
 .dot.on { background: var(--pos); }
 .dot.busy { background: var(--accent); }
@@ -313,7 +316,7 @@ html[data-tab="chart"] .cv-bar.chart-bar { min-height: 44px; padding-top: 6px; p
 .tools .check-inline select { margin-top: 0; color: var(--ink); }
 .searchbox { position: relative; display: inline-flex; align-items: center; }
 .searchbox .ic { position: absolute; left: 10px; color: var(--ink3); pointer-events: none; }
-.searchbox input { padding-left: 34px; width: 176px; }
+.searchbox input { padding-left: 34px; width: 200px; } /* 200: "Search trades" whole beside the browser's clear button (the breathing audit at 1280) */
 .check-inline { display: inline-flex; align-items: center; gap: 8px; min-height: 36px; font-size: var(--text-base); color: var(--ink); cursor: pointer; }
 
 input, select, textarea {
@@ -470,6 +473,7 @@ dialog.drawer[open] { display: flex; flex-direction: column; animation: slide-in
 .banner.win { color: var(--pos); }
 .banner.loss { color: var(--neg); }
 .form-row { display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px; margin-top: 12px; }
+.form-row.exit-row { grid-template-columns: minmax(160px, 1fr) 2fr; } /* the exit price and its note: "Closed at" whole in the price's mono font */
 .tv-state { font-size: var(--text-sm); color: var(--ink2); }
 
 /* Dialogs ---------------------------------------------------------------------------- */
@@ -920,7 +924,7 @@ tr.is-forming td { background: linear-gradient(90deg, rgba(201, 138, 0, .07), tr
   .topbar-in { flex-wrap: nowrap; gap: 20px; }
   .topbar-in nav { flex: none; }
   .top-right { flex: 1; justify-content: flex-end; }
-  .live-status { flex: 0 1 auto; margin-right: 4px; }
+  .live-status { flex: 0 1 auto; }
 }
 @media (max-width: 480px) { .live-status { flex: 1 1 auto; min-width: 0; } .live-status .txt { overflow: visible; text-overflow: clip; white-space: normal; } }
 .kz .c { grid-column: 1 / -1; margin-top: 6px; min-height: 1.35em; font-size: var(--text-xs); color: var(--ink3); }

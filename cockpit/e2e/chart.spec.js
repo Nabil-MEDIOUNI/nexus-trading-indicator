@@ -973,9 +973,15 @@ test.describe("the drawing tools", () => {
     expect(opened % 60000).toBe(0);
   });
 
-  test("levels from 15m up: on 5m the 15m, 1H and 4H S/R channels and liquidity in their colours, named; on 15m the chart's own; S/R on by default", async ({ page }) => {
-    // 2026-10-04: "S/R channels has to be enabled; I don't need levels below 15min; the higher levels visible like the FVGs" (D46)
+  test("levels from 15m up: on 5m the 15m, 1H and 4H S/R channels and liquidity in their colours, named; on 15m the chart's own; S/R off by default", async ({ page }) => {
+    // 2026-10-04: "I don't need levels below 15min; the higher levels visible like the FVGs" (D46). 2026-11-06: "make a SNR channel
+    // disabled by default in charts": off until the trader switches it on
     await openChart(page);
+    await page.locator('#cvTfs [data-tf="5m"]').click();
+    await page.waitForFunction(() => ChartView.chart.state.ready === "ALGO|5m");
+    expect(await page.evaluate(() => ChartView.chart.shown().srchannel)).toBe(false);
+    expect(await page.evaluate(() => ChartView.chart.state.baseItems.filter((i) => i.type === "box" && i.extend).length)).toBe(0);
+    await page.evaluate(() => Indicators.set("nexus", { srchannel: true }));
     const levels = () => page.evaluate(() => {
       const items = ChartView.chart.state.baseItems;
       return {
