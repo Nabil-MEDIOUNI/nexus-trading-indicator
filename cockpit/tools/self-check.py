@@ -8,7 +8,7 @@ on its own data, with the setups that now run:
   entries   every forward trade against the stored candles (tools/check_entries.py): the entry at its candle's close, the
             exit where the 1m candles put it (the London setup's limit orders, archived, are left out)
 
-The verdict goes to %LOCALAPPDATA%/nexus-research/research/refresh/self-check-last.json; the top bar's chip turns red when it
+The verdict goes to %LOCALAPPDATA%/nexus-trading-indicator/research/refresh/self-check-last.json; the top bar's chip turns red when it
 fails, with what failed (web/shell.js, /api/live/status).
 
     python cockpit/tools/self-check.py [--url http://127.0.0.1:1111] [--deep] [--hours 24]

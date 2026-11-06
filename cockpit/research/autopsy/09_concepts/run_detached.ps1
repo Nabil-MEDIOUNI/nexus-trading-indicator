@@ -3,7 +3,7 @@
 # The disk guard (rules.md 2026-11-05 20:21 part B point 4): a job never starts if the disk of the jobs folder would keep less
 # than $MinDiskGB free once the job's own estimate $NeedDiskGB is written. It is not started, the reason is printed and logged
 # in queue.log, and the script ends with code 5.
-# One folder of records under %LOCALAPPDATA%\nexus-research\research\concepts\jobs: <name>.cmd (the command as run), <name>.out,
+# One folder of records under %LOCALAPPDATA%\nexus-trading-indicator\research\concepts\jobs: <name>.cmd (the command as run), <name>.out,
 # <name>.err, <name>.pid, and <name>.done holding the exit code once the job ended. A job that is running has a .pid and no .done.
 #   powershell -NoProfile -File cockpit/research/autopsy/09_concepts/run_detached.ps1 -Name candles-2019 -Cmd "python -I cockpit/research/autopsy/09_concepts/01_audit/candles.py" [-Wd <folder>] [-Max 4] [-MinFreeGB 4] [-Env "A=1;B=2"]
 #   powershell -NoProfile -File .../run_detached.ps1 -List        the jobs and their state
@@ -19,7 +19,7 @@ param(
   [string]$Env = "",
   [switch]$List
 )
-$jobs = if ($JobsDir) { $JobsDir } else { Join-Path $env:LOCALAPPDATA "nexus-research\research\concepts\jobs" }
+$jobs = if ($JobsDir) { $JobsDir } else { Join-Path $env:LOCALAPPDATA "nexus-trading-indicator\research\concepts\jobs" }
 New-Item -ItemType Directory -Force $jobs | Out-Null
 if (-not $Wd) { $Wd = (Resolve-Path (Join-Path (Split-Path -Parent $PSCommandPath) "..\..\..\..")).Path }
 
@@ -68,7 +68,7 @@ $lines = @("@echo off", "cd /d `"$Wd`"")
 foreach ($kv in ($Env -split ";")) { $kv = $kv.Trim(); if ($kv) { $lines += "set $kv" } }
 $lines += "set OPENBLAS_NUM_THREADS=2"
 $lines += "set OMP_NUM_THREADS=2"
-$lines += "set CONCEPTS_OUT=" + (Join-Path $env:LOCALAPPDATA "nexus-research\research\concepts")
+$lines += "set CONCEPTS_OUT=" + (Join-Path $env:LOCALAPPDATA "nexus-trading-indicator\research\concepts")
 # a nested cmd: a chain with && is redirected whole (not its last command only), and a batch file such as npm.cmd returns
 # control to this script so the exit code is written (a bare npm line would end the script without the .done file)
 $lines += "cmd /c `"$Cmd`" 1> `"$out`" 2> `"$err`""

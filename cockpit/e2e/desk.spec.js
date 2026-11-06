@@ -812,13 +812,8 @@ test.describe("the desk", () => {
     await expect(page.locator(".help-path > li h4")).toHaveText(["Look at Live", "Missed something?", "A trade closed", "Learn from a trade", "Run the backtest", "Read the result", "Improve from the losses", "Check the system"]);
     expect(await page.locator('[data-help-pane="do"] .btn').count(), "no button drawn inside the text").toBe(0);
     for (const p of await page.locator(".help-path > li p").all()) expect((await p.innerText()).split(/\s+/).length, "one short sentence a step").toBeLessThanOrEqual(22);
-    const imgs = page.locator(".help-path img");
-    await expect(imgs).toHaveCount(8);
-    for (const img of await imgs.all()) {
-      await img.scrollIntoViewIfNeeded();
-      await expect.poll(() => img.evaluate((e) => e.complete && e.naturalWidth > 0), { message: await img.getAttribute("src") }).toBe(true);
-      expect((await img.getAttribute("alt")).length).toBeGreaterThan(10);
-    }
+    // 2026-11-06: the trader wants no pictures in the repo, the steps are words beside the one drawn picture
+    await expect(page.locator("#helpTab img")).toHaveCount(0);
     await expect(page.locator(".help-path")).toContainText("uses Claude");
     await page.locator('#helpNav [data-help-part="cycle"]').click();
     await expect(page.locator('[data-help-pane="cycle"]')).toBeVisible();

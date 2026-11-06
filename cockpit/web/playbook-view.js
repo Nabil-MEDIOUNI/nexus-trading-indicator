@@ -11,6 +11,8 @@
   async function load() {
     const out = [];
     // D145: the autopsy program's setups first, the ones in Found and in the detector (60 percent in each of the last 4 years)
+    // the families' notes are written with the first setup: with no setup there is no file to ask for (no 404 on an empty repo)
+    if (!(variants || []).length) return out;
     try {
       const t = (await api("/api/research/file?path=setups/setups.md")).text;
       for (const part of t.split(/^## /m).slice(1)) { const [head, ...rest] = part.split("\n"); if (/together/i.test(head)) continue; const title = head.replace(/^\d+\.\s*/, "").trim(); out.push({ key: "a|" + title, title, group: "The families the detector runs", md: rest.join("\n") }); }
@@ -22,8 +24,9 @@
   const curKey = () => new URLSearchParams(location.search).get("s");
   async function render() {
     const el = $("setupsBody"); if (!el) return;
-    if (!setups) { el.innerHTML = '<div aria-busy="true">' + '<span class="skel-bar" style="width:80%;height:14px;margin:14px 0"></span>'.repeat(6) + '</div>'; try { setups = await load(); } catch (e) { setups = []; } }
+    if (!setups) el.innerHTML = '<div aria-busy="true">' + '<span class="skel-bar" style="width:80%;height:14px;margin:14px 0"></span>'.repeat(6) + '</div>';
     if (!variants) { try { variants = (await api("/api/backtest/setups")).setups || []; } catch (e) { variants = []; } }
+    if (!setups) { try { setups = await load(); } catch (e) { setups = []; } }
     const key = curKey(), s = setups.find((x) => x.key === key) || null;
     try { retired = (await api("/api/settings")).settings.retired || []; } catch (e) { /* the last known */ }
     const groups = [...new Set(setups.map((x) => x.group))];
@@ -84,5 +87,5 @@
     const a = e.target.closest && e.target.closest(".rs-nav a[data-setup]"); if (!a) return;
     e.preventDefault(); history.pushState({ nx: 1 }, "", a.getAttribute("href")); render();
   });
-  root.PlaybookView = { show: render, reload: () => { setups = null; return render(); } };
+  root.PlaybookView = { show: render, reload: () => { setups = null; variants = null; return render(); } };
 })(window);

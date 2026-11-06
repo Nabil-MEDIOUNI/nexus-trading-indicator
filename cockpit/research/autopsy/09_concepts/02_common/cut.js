@@ -39,7 +39,7 @@
 // missing from the rebuild and must be counted. It writes cut-probe-<coin>.json and never the test's own file.
 // Run:
 //   node --max-old-space-size=8192 cockpit/research/autopsy/09_concepts/02_common/cut.js <set> <coin> [n] [--probe] [--fresh]
-// Writes %LOCALAPPDATA%/nexus-research/research/concepts/<set>/cut-<coin>.json: the touches drawn, the values compared and
+// Writes %LOCALAPPDATA%/nexus-trading-indicator/research/concepts/<set>/cut-<coin>.json: the touches drawn, the values compared and
 // the values differing per part, every difference with its column, the full value, the cut value and the control value.
 // Beside it cut-<coin>.checkpoint.json, written after each touch: a stopped run started again with the same arguments goes
 // on from it, --fresh sets it aside and starts over (openCheckpoint below).

@@ -1429,7 +1429,10 @@ const LabView = (function () {
     const had = document.activeElement && el.contains(document.activeElement) ? document.activeElement.id : ""; // a repaint never takes the focus away (D100)
     try { paintDetailNow(el, t); } finally { const f = had && $(had); if (f && document.activeElement !== f) f.focus({ preventScroll: true }); }
     // D165, the trader: "I cannot have an empty chart, just don't show it": no trade picked, no chart column
-    const box = el.closest(".lab"); if (box) box.classList.toggle("lab-nochart", !(t || (isFound() && curFound && foundById(curFound)) || draft || picking));
+    // while the list of a trade's address is still loading, its chart column stays: hiding it and bringing it back a moment
+    // later made the page jump on a trade page's first load (2026-11-06, the layout shift test)
+    const p = location.pathname, loading = (trades === null && /^\/(trade|review)\/./.test(p)) || (found === null && /^\/(backtest|forward|live)\/trade\/./.test(p));
+    const box = el.closest(".lab"); if (box) box.classList.toggle("lab-nochart", !(t || (isFound() && curFound && foundById(curFound)) || draft || picking || loading));
   }
   function paintDetailNow(el, t) {
     if (isFound()) { paintTalk(null); const f = foundById(curFound); if (f) setTimeout(() => paintCheck(f), 0); el.innerHTML = f ? foundHtml(f) : `<p class="lab-empty">${filter.kind ? "Pick a trade on the left." : "Pick a found setup on the left. Each is only a position: you judge it, nothing is read before."}</p>`; paintBar(); return; }

@@ -10,7 +10,7 @@ loses 1R. Three signals a day, each decided before the next.
   exact      the long run rate of a Markov chain over (the account's equity in tenths of R, the signal of the day), solved
              as a linear system, no simulation and no shared code with the first
 
-Run: python cockpit/tools/aim.py [--years 400] writes %LOCALAPPDATA%/nexus-research/data-check/aim.json and prints the table.
+Run: python cockpit/tools/aim.py [--years 400] writes %LOCALAPPDATA%/nexus-trading-indicator/data-check/aim.json and prints the table.
 """
 
 import argparse

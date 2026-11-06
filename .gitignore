@@ -18,6 +18,13 @@ cockpit/e2e/.tmp-*
 .playwright-mcp/
 *.tsbuildinfo
 
+# Screenshots and pictures never go into git (the trader, 2026-11-06)
+*.png
+*.jpg
+*.jpeg
+*.gif
+*.webp
+
 # Secrets
 .env
 .env.*

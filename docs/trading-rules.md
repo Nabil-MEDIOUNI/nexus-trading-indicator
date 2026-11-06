@@ -1,7 +1,7 @@
 # Trading rules
 
-The rules the trader follows. The indicator, the app and the research serve these rules and never replace them. How the
-system works, what it trades and the bar a setup must pass are in [system.md](system.md).
+The rules the trader follows. The indicator, the app and the research serve these rules and never replace them. How an
+idea becomes a setup, and the bar a setup must pass, is in [ideas/IDEA_TEMPLATE.md](ideas/IDEA_TEMPLATE.md).
 
 ## Goal
 
@@ -56,7 +56,7 @@ check as confluence, then the risk and target check, then one planned trade. No 
 The system's setups follow this sequence: a window takes a reference level (the session before it, yesterday's sessions,
 yesterday's range, two days ago), a closed 5m or 15m candle turns, the conditions of the setup hold, the entry is the turn's
 close or the middle of the turn, the stop sits past the sweep, the zone or the 15m swing, the target is 1.5R, 2R or the next
-untouched level when it pays 1.5R. The families that run are listed in [system.md](system.md).
+untouched level when it pays 1.5R. The families that run are listed in [ideas/families.md](ideas/families.md).
 
 The retracement concept on 1H and higher: after a clear CHoCH (the breaking leg left an FVG and no wick came back into the
 origin area), the zones are the leg's 0.5, the FVG and the order block (the last opposite candle before the move). One is good,

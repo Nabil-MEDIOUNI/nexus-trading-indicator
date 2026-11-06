@@ -18,7 +18,7 @@
 //              close before the touch (touches.js drawnFvgIndex), in the move's direction, known in the 30 minutes before it
 // Run:
 //   node cockpit/research/autopsy/09_concepts/02_common/reading.js <set> <coin>      set: learning, validation or exam
-// Writes %LOCALAPPDATA%/nexus-research/research/concepts/<set>/reading-<coin>.f32 (Float32, n rows times the columns) and
+// Writes %LOCALAPPDATA%/nexus-trading-indicator/research/concepts/<set>/reading-<coin>.f32 (Float32, n rows times the columns) and
 // reading-<coin>.json (the columns, the factors with their states, the counts of every state, the runtime, the fingerprint).
 // The history is opened read only. The test is tests/concepts-reading.test.js.
 "use strict";

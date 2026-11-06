@@ -30,7 +30,7 @@
 // (g6aT, g6bT, the fib extensions) are read by playOf, a price target under 1.2R or against the trade gives no trade.
 // Run:
 //   node cockpit/research/autopsy/09_concepts/02_common/touches.js <set> <coin>      set: learning, validation or exam
-// Writes %LOCALAPPDATA%/nexus-research/research/concepts/<set>/touches-<coin>.f32 (Float32, n rows times cols) and
+// Writes %LOCALAPPDATA%/nexus-trading-indicator/research/concepts/<set>/touches-<coin>.f32 (Float32, n rows times cols) and
 // touches-<coin>.json (the columns, the counts per target and reason, the raw rates of N1 with P1 at 1.5R per window, the
 // runtime, the fingerprint). The history is opened read only.
 //   node cockpit/research/autopsy/09_concepts/02_common/touches.js <set> <coin> --chart

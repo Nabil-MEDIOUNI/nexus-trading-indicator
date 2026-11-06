@@ -214,7 +214,8 @@ a.btn, a.btn:hover, a.rail-btn { text-decoration: none; }
 /* the Journal of hand logged trades (out of the rail since D153): its two blocks */
 .jr { display: block; }
 .jr-block { padding: 4px 0 28px; scroll-margin-top: calc(var(--topbar-h, 49px) + 12px); }
-.jr-block > h3 { margin: 0 0 12px; font-size: var(--text-lg, 17px); font-weight: 600; }
+/* the heading lines up with the toolbar and the table under it, 16px in from the card (2026-11-06: it sat on the edge) */
+.jr-block > h3 { margin: 0; padding: 16px 16px 0; font-size: var(--text-lg, 17px); font-weight: 600; }
 @media (max-width: 900px) { .jr { grid-template-columns: 1fr; }  }
 /* D148: the list the trade panel shows is decided by the area (the Journal's trades, the Backtest's Found), not by a switch */
 .lab-switch:has(#labSrcK) { display: none; }
@@ -1205,6 +1206,9 @@ html[data-tab="lab"] .cv-wrap > .cv-chart, html[data-tab="lab"] .cv-wrap > .dt-b
 
 /* the first frame (index.html, main.js): the main area waits for the app's first render, nothing animates on load */
 html.booting #main, html.booting .foot { visibility: hidden; }
+/* the status's word changed from nothing to Connecting to Paused while the page loaded, and each change moved the killzone
+   pill and the account (a layout shift, 2026-11-06): the right side is shown once, with the first real state */
+html.top-wait .top-right { visibility: hidden; }
 html.booting *, html.booting *::before, html.booting *::after { transition: none !important; animation: none !important; }
 
 /* the Playbook (lab-view.js, docs/cockpit.md D45, D47): the list, the trade and its review, the chart it borrows. It fills the
@@ -3026,9 +3030,7 @@ label:has(> input[type="checkbox"]:not(:disabled)), label:has(> input[type="radi
 .hs-t h4 { margin: 0; font-size: var(--text-base); }
 .hs-n { display: inline-flex; align-items: center; justify-content: center; flex: none; width: 24px; height: 24px; border-radius: 50%; background: var(--accent); color: #fff; font-size: var(--text-xs); font-weight: 700; }
 .help-path p { margin: 0 0 10px 34px; color: var(--ink2); line-height: 1.5; }
-.help-path img { display: block; width: calc(100% - 34px); height: auto; margin-left: 34px; border: 1px solid var(--line); border-radius: 8px; }
-.help-path img.hs-narrow { width: auto; max-width: min(300px, calc(100% - 34px)); }
-@media (max-width: 480px) { .help-path p { margin-left: 0; } .help-path img, .help-path img.hs-narrow { margin-left: 0; width: 100%; max-width: 100%; } }
+@media (max-width: 480px) { .help-path p { margin-left: 0; } }
 .help-claude { display: inline-block; padding: 0 6px; border-radius: 4px; background: var(--hover); color: var(--ink2); font-size: var(--text-xs); font-weight: 600; }
 
 /* D168: Today's log: a button like the footer's items, the dialog a list of moments at their minute */

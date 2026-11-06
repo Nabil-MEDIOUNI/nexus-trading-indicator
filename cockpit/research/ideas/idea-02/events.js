@@ -10,7 +10,7 @@
 // untouched before London), never read as a result.
 //
 // Run: node cockpit/research/ideas/idea-02/events.js <discovery|heldout|checkEth|checkAtom> [--coins A,B] [--from D --to D]
-//   Writes %LOCALAPPDATA%/nexus-ideas/idea-02/<set>/days-<coin>.jsonl, cores.json and summary.json. The held out set is
+//   Writes %LOCALAPPDATA%/nexus-trading-indicator/idea-02/<set>/days-<coin>.jsonl, cores.json and summary.json. The held out set is
 //   written sealed (a SEALED file beside it).
 "use strict";
 const fs = require("fs");

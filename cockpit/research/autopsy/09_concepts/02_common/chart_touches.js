@@ -13,7 +13,7 @@
 // inside the set's range counts (from <= tTouch < the horizon). One take can so make up to four events, each a row of its own.
 // Run:
 //   node cockpit/research/autopsy/09_concepts/02_common/chart_touches.js <set> <coin>
-// Writes %LOCALAPPDATA%/nexus-research/research/concepts/<set>/eventsc-<coin>.jsonl (one touch event a line, sorted by
+// Writes %LOCALAPPDATA%/nexus-trading-indicator/research/concepts/<set>/eventsc-<coin>.jsonl (one touch event a line, sorted by
 // knownAt) and eventsc-<coin>.json (the counts, the runtime, the data fingerprint). The Kraken history is read in read only
 // mode through events.js loadCandles. Then touches.js <set> <coin> --chart and ideas.js <set> <coin> --part=touchesc.
 "use strict";

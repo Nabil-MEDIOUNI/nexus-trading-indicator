@@ -16,7 +16,7 @@
 //   fvg     an FVG born or ended (engine/fvg.js, the trader's definition) on the same timeframes
 // Run:
 //   node cockpit/research/autopsy/09_concepts/02_common/events.js <set> <coin>      set: learning, validation or exam
-// Writes %LOCALAPPDATA%/nexus-research/research/concepts/<set>/events-<coin>.jsonl (one event a line, sorted by knownAt) and
+// Writes %LOCALAPPDATA%/nexus-trading-indicator/research/concepts/<set>/events-<coin>.jsonl (one event a line, sorted by knownAt) and
 // events-<coin>.json (the counts, the runtime, the data fingerprint). The Kraken history is read in read only mode through
 // tools/find-setups.js load. The test (tests/concepts-events.test.js) feeds hand made 1m candles through aggregate() and
 // build(), the same code, cut at an event's knownAt plus one minute.

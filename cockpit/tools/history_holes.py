@@ -12,7 +12,7 @@ run on a liquid coin is a sign the archive covers minutes it does not hold). And
 (for BTC the 115 of finding F1), and of the stretches of 3 to 14 minutes with BTC and ETH both silent that the coin is
 silent through too.
 
-The history is opened read only. Writes %LOCALAPPDATA%/nexus-research/data-check/history-holes.json and prints the table.
+The history is opened read only. Writes %LOCALAPPDATA%/nexus-trading-indicator/data-check/history-holes.json and prints the table.
 Run: python cockpit/tools/history_holes.py [--to 2026-10-26]
 """
 

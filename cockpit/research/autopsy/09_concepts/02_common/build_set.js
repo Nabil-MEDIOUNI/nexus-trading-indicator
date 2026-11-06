@@ -1,7 +1,7 @@
 // One numbered build of the common data (FULL_RUN_PROMPT.md section 10, task 2.2 of docs/tasks.json): for one set, every coin
 // that set holds, the steps in order, each in its own process (memory): the master tables of every timeframe
 // (edge/00_master_dataset/build.js), then events.js, touches.js, reading.js, random.js and lturn.js, then random.js summary. Every
-// output goes to %LOCALAPPDATA%/nexus-research/builds/<build>/research/ (NEXUS_BUILD, EDGE_OUT). A step whose output is
+// output goes to %LOCALAPPDATA%/nexus-trading-indicator/builds/<build>/research/ (NEXUS_BUILD, EDGE_OUT). A step whose output is
 // already there is skipped, so a stopped build goes on where it stopped. Writes builds/<build>/manifest.json (the code
 // commit, a clean tree, the history's fingerprint, the set, the coins, each step's time and exit) and build-log.jsonl.
 // Run (detached, cockpit/research/autopsy/09_concepts/run_detached.ps1):

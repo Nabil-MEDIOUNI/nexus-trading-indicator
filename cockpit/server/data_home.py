@@ -20,7 +20,7 @@ def _base():
 
 def data_home(*parts):
     """%LOCALAPPDATA%/nexus-trading-indicator, or a path under it. With NEXUS_BUILD set, a research output (a path that starts with
-    "research") goes to builds/<version>/research/..., so a rebuild never overwrites one (FULL_RUN_PROMPT.md section 10)."""
+    "research") goes to builds/<version>/research/..., so a rebuild never overwrites one."""
     build = os.environ.get("NEXUS_BUILD")
     if build and parts and parts[0] == "research":
         parts = ("builds", build) + parts

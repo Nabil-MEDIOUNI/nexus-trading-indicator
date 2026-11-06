@@ -6,8 +6,9 @@ test.describe("the desk (D154)", () => {
   test("a rail of eight areas in three groups, Live is home; the tabs of before are gone", async ({ page }) => {
     await page.goto("/");
     const rail = await page.locator("#rail a").evaluateAll((els) => els.map((e) => e.innerText.trim()));
-    // D179: trade now (Live, Chart, Accounts), the record (Forward, Reviews, Statistics), the system (Backtest, Improve)
-    expect(rail).toEqual(["Live", "Chart", "Accounts", "Forward", "Reviews", "Statistics", "Backtest", "Improve"]);
+    // the trader's order (2026-11-06): trade now (Live, Chart, Reviews), the system's trades (Backtest, Forward), the account
+    // and the numbers (Accounts, Statistics, Improve)
+    expect(rail).toEqual(["Live", "Chart", "Reviews", "Backtest", "Forward", "Accounts", "Statistics", "Improve"]);
     await expect(page.locator("#rail .rail-sep")).toHaveCount(2);
     await expect(page.locator("#railToday")).toHaveAttribute("aria-current", "page");
     await expect(page.locator("#dayTab")).toBeVisible();
@@ -368,11 +369,11 @@ test.describe("the research pages", () => {
   test("Research shows the rules first, any file of the shelves on a click, and takes a question", async ({ page, app }) => {
     await page.goto("/research?asof=1789806660000");
     const doc = page.locator("#rsDoc");
-    await expect(doc.locator("h1").first()).toContainText(/rules/i);
-    await expect(page.locator(".rs-nav a[aria-current=page]")).toHaveText("The rules of the research, written before the runs");
-    await page.locator('.rs-nav a[data-file="docs/trading-rules.md"]').click();
-    await expect(page).toHaveURL(/f=docs%2Ftrading-rules.md/);
     await expect(doc.locator("h1").first()).toContainText(/trading rules/i);
+    await expect(page.locator(".rs-nav a[aria-current=page]")).toHaveText("The trading rules");
+    await page.locator('.rs-nav a[data-file="docs/ideas/README.md"]').click();
+    await expect(page).toHaveURL(/f=docs%2Fideas%2FREADME.md/);
+    await expect(doc.locator("h1").first()).toContainText(/ideas/i);
     await expect(doc).not.toContainText("0.6 The concept research program");
     await page.locator(".rs-nav a", { hasText: "Research questions" }).click();
     await page.locator("#rsQ").fill("Does the London reversal at the Asia level hold on the 15m?");

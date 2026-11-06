@@ -20,7 +20,7 @@
 #       -Cmd "python -I cockpit/research/autopsy/09_concepts/02_common/perp_fetch.py"
 #   python -I cockpit/research/autopsy/09_concepts/02_common/perp_fetch.py --plan     the plan only, nothing fetched
 #
-# What it writes, under %LOCALAPPDATA%/nexus-research/research/concepts/perp:
+# What it writes, under %LOCALAPPDATA%/nexus-trading-indicator/research/concepts/perp:
 #   perp.sqlite      m1 (pair, t, o, h, l, c, v, n), day (pair, d, rows, candles, bad, source, at) one row per stored
 #                    coin day, meta (k, v)
 #   progress.json    after every coin day: coins done, days stored, days left, errors, the rate and the expected finish
@@ -74,7 +74,7 @@ FIRST_FULL = {
     "JTO": "2023-12-22",
 }
 URL = "https://futures.kraken.com/api/charts/v1/trade/{symbol}/1m?from={a}&to={b}"
-USER_AGENT = "nexus-research/1.0 (perpetual 1m history)"
+USER_AGENT = "nexus-trading-indicator/1.0 (perpetual 1m history)"
 MIN_MS = 60_000
 DAY_MS = 86_400_000
 ERROR_RETRIES = 3
@@ -84,7 +84,10 @@ BERLIN = ZoneInfo("Europe/Berlin")
 NEW_YORK = ZoneInfo("America/New_York")
 
 BASE = os.path.join(
-    os.environ.get("LOCALAPPDATA", ""), "nexus-research", "research", "concepts"
+    os.environ.get("LOCALAPPDATA", ""),
+    "nexus-trading-indicator",
+    "research",
+    "concepts",
 )
 OUT = os.path.join(BASE, "perp")
 DB = os.path.join(OUT, "perp.sqlite")

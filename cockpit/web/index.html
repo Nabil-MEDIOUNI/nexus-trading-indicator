@@ -17,6 +17,8 @@
   try {
     var h = new URLSearchParams(location.hash.slice(1)), d = document.documentElement, path = location.pathname;
     d.classList.add("booting"); setTimeout(function () { d.classList.remove("booting"); }, 2500);
+    /* the top bar's right side waits for the detector's first state (shell.js), so its words never push the pills aside */
+    d.classList.add("top-wait"); setTimeout(function () { d.classList.remove("top-wait"); }, 2500);
     var tb = h.get("tab");
     /* the desk (D153): Live is home, Forward, Backtest, Reviews, Chart, Statistics, Settings; the addresses of before forward */
     var pages = { "/": "day", "/live": "day", "/forward": "lab", "/journal": "journal", "/backtest": "lab", "/backtest/found": "lab", "/backtest/research": "research", "/backtest/setups": "setups", "/reviews": "lab", "/chart": "chart", "/stats": "reports", "/improve": "improve", "/settings": "settings",
@@ -466,9 +468,8 @@
       </div>
       <div data-help-pane="do" hidden>
       <h2 tabindex="-1">What to do</h2>
-        <!-- D171, the trader: "I expected diagrams or images, like real images. At least not a lot of text ... and not buttons
-             overlapping over text": who does what as one picture, then each step in a sentence beside a real part of the page
-             (tools/help-shots.js takes them from the Cockpit, the button to press ringed) -->
+        <!-- D171: who does what as one drawn picture, then each step in one sentence (the screenshots were removed on 2026-11-06,
+             the trader wants no pictures in the repo) -->
         <p class="help-lead">Two things run by themselves. You press three buttons, about once a week.</p>
         <figure class="help-flow" aria-label="Live finds the trades and Forward ends them by themselves. You review a trade if you want and improve the setups on the Improve page, and the better setups run live.">
           <svg class="hc hf" viewBox="0 0 560 270" role="img" aria-hidden="true" focusable="false">
@@ -484,14 +485,14 @@
           </svg>
         </figure>
         <ol class="help-path">
-          <li><div class="hs-t"><span class="hs-n">1</span><h4>Look at Live</h4><span class="pill sm">Every day</span></div><p>Nothing to press. The green dot at the top says the detector works.</p><img src="/img/help/live.png" alt="The Live page: the killzones on top, the setups forming in the table, the Live dot ringed in the top bar" loading="lazy" width="720" height="361"></li>
-          <li><div class="hs-t"><span class="hs-n">2</span><h4>Missed something?</h4><span class="pill sm">Any time</span></div><p>Today's log lists every setup that ended without a trade, with its reason.</p><img src="/img/help/log.png" alt="Live's footer with Today's log ringed" loading="lazy" width="718" height="53"></li>
-          <li><div class="hs-t"><span class="hs-n">3</span><h4>A trade closed</h4><span class="pill sm">By itself</span></div><p>It moves to Forward when price touches its stop or its target.</p><img class="hs-narrow" src="/img/help/forward.png" alt="The rail with Forward ringed and the list of closed trades" loading="lazy" width="369" height="420"></li>
-          <li><div class="hs-t"><span class="hs-n">4</span><h4>Learn from a trade</h4><span class="pill sm">If you want</span></div><p>Press Add to review. In Reviews Claude talks it through with you. <span class="help-claude">uses Claude</span></p><img class="hs-narrow" src="/img/help/review.png" alt="A forward trade with Add to review ringed" loading="lazy" width="323" height="174"></li>
-          <li><div class="hs-t"><span class="hs-n">5</span><h4>Run the backtest</h4><span class="pill sm">Once a week</span></div><p>On Improve. About 2 hours. You can close the page, it goes on.</p><img class="hs-narrow" src="/img/help/backtest.png" alt="The Improve page's three steps with Run the backtest ringed" loading="lazy" width="325" height="260"></li>
-          <li><div class="hs-t"><span class="hs-n">6</span><h4>Read the result</h4><span class="pill sm">After the run</span></div><p>Use it shows only when the new system meets your rules. Otherwise it says why.</p><img src="/img/help/use.png" alt="The backtest's result: the system running now beside this run, the verdict ringed" loading="lazy" width="732" height="354"></li>
-          <li><div class="hs-t"><span class="hs-n">7</span><h4>Improve from the losses</h4><span class="pill sm">After losses</span></div><p>About 5 minutes. Open a setup to see why it lost and what would fix it.</p><img src="/img/help/losses.png" alt="The losses, one line per setup with forward losses" loading="lazy" width="720" height="300"></li>
-          <li><div class="hs-t"><span class="hs-n">8</span><h4>Check the system</h4><span class="pill sm">After every Use it</span></div><p>About 2 minutes. Passed means every line is green.</p><img src="/img/help/check.png" alt="The check's result, every line green or red" loading="lazy" width="720" height="229"></li>
+          <li><div class="hs-t"><span class="hs-n">1</span><h4>Look at Live</h4><span class="pill sm">Every day</span></div><p>Nothing to press. The green dot at the top says the detector works.</p></li>
+          <li><div class="hs-t"><span class="hs-n">2</span><h4>Missed something?</h4><span class="pill sm">Any time</span></div><p>Today's log lists every setup that ended without a trade, with its reason.</p></li>
+          <li><div class="hs-t"><span class="hs-n">3</span><h4>A trade closed</h4><span class="pill sm">By itself</span></div><p>It moves to Forward when price touches its stop or its target.</p></li>
+          <li><div class="hs-t"><span class="hs-n">4</span><h4>Learn from a trade</h4><span class="pill sm">If you want</span></div><p>Press Add to review. In Reviews Claude talks it through with you. <span class="help-claude">uses Claude</span></p></li>
+          <li><div class="hs-t"><span class="hs-n">5</span><h4>Run the backtest</h4><span class="pill sm">Once a week</span></div><p>On Improve. About 2 hours. You can close the page, it goes on.</p></li>
+          <li><div class="hs-t"><span class="hs-n">6</span><h4>Read the result</h4><span class="pill sm">After the run</span></div><p>Use it shows only when the new system meets your rules. Otherwise it says why.</p></li>
+          <li><div class="hs-t"><span class="hs-n">7</span><h4>Improve from the losses</h4><span class="pill sm">After losses</span></div><p>About 5 minutes. Open a setup to see why it lost and what would fix it.</p></li>
+          <li><div class="hs-t"><span class="hs-n">8</span><h4>Check the system</h4><span class="pill sm">After every Use it</span></div><p>About 2 minutes. Passed means every line is green.</p></li>
         </ol>
         <p class="k">Every run is in the History on Improve. A job that runs shows in the top bar on every page, and a refresh changes nothing.</p>
       </div>

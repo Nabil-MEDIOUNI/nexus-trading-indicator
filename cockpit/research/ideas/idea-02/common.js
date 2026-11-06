@@ -1,5 +1,5 @@
 // What every script of idea 2 shares: the thresholds of docs/ideas/idea-02/rules.md with their fingerprint check, the sets,
-// the data folder (%LOCALAPPDATA%/nexus-ideas/idea-02). A script refuses to run when thresholds.json is not the file the
+// the data folder (%LOCALAPPDATA%/nexus-trading-indicator/idea-02). A script refuses to run when thresholds.json is not the file the
 // rules fingerprinted.
 "use strict";
 const fs = require("fs");

@@ -21,6 +21,20 @@ test.describe("the lists", () => {
     await expect(page.locator("#historyTable tbody")).toContainText("No closed trades yet");
   });
 
+  test("each list's heading lines up with its toolbar, off the card's edge (2026-11-06)", async ({ page }) => {
+    await openApp(page);
+    await expect(page.locator("#viewTotals")).toContainText("trades running");
+    for (const [h, totals] of [["#jrOpenH", "#viewTotals"], ["#jrClosedH", "#histTotals"]]) {
+      const [text, bar, card] = await page.evaluate(([a, b]) => {
+        const range = document.createRange();
+        range.selectNodeContents(document.querySelector(a).firstChild);
+        return [range.getBoundingClientRect().left, document.querySelector(b).getBoundingClientRect().left, document.querySelector(a).closest(".jr-block").getBoundingClientRect().left];
+      }, [h, totals]);
+      expect(Math.abs(text - bar), `${h} starts where its toolbar starts`).toBeLessThanOrEqual(1);
+      expect(text - card, `${h} is in from the card's edge`).toBeGreaterThanOrEqual(12);
+    }
+  });
+
   test("a running trade is in Open, a closed one in Closed, each counted on its heading", async ({ app, page }) => {
     await seedTrade(app, { id: "TRADE|ALGO|run" }, "open");
     await seedTrade(app, { id: "TRADE|ALGO|done" }, "closed");

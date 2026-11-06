@@ -4,7 +4,7 @@
 //   node cockpit/tools/build-map.js                 every coin, every timeframe, continuing from where each one stopped
 //   node cockpit/tools/build-map.js --coins BTC,ETH --tfs 1h,4h --full   rebuild from the start
 // Reads NEXUS_KRAKEN_DB (default %LOCALAPPDATA%\nexus-cockpit\kraken-history.sqlite), writes NEXUS_MAP_DB (default
-// %LOCALAPPDATA%\nexus-research\market-map.sqlite). Only closed candles are used: a candle whose minutes are not all covered by
+// %LOCALAPPDATA%\nexus-trading-indicator\market-map.sqlite). Only closed candles are used: a candle whose minutes are not all covered by
 // the history (kraken_history.py span) is never read.
 "use strict";
 const path = require("path");

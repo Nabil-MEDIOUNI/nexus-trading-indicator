@@ -133,17 +133,20 @@ class Ticking(CheckCase):
         self.assertIn("evidence file missing: missing.md", out)
 
     def test_evidence_in_the_local_data_folder_is_found(self):
-        # 2026-10-27: large outputs live in %LOCALAPPDATA%/nexus-research (program section 8), a result may cite them
+        # 2026-10-27: large outputs live in %LOCALAPPDATA%/nexus-trading-indicator, a result may cite them
         local = tempfile.mkdtemp(prefix="nexus-concepts-local-")
         self.addCleanup(shutil.rmtree, local, True)
-        os.makedirs(os.path.join(local, "nexus-research", "research"))
+        os.makedirs(os.path.join(local, "nexus-trading-indicator", "research"))
         with open(
-            os.path.join(local, "nexus-research", "research", "big.json"), "w"
+            os.path.join(local, "nexus-trading-indicator", "research", "big.json"), "w"
         ) as handle:
             handle.write("{}")
         self.result(
             "s0.1",
-            evidence=["evidence.md", "%LOCALAPPDATA%/nexus-research/research/big.json"],
+            evidence=[
+                "evidence.md",
+                "%LOCALAPPDATA%/nexus-trading-indicator/research/big.json",
+            ],
         )
         old = os.environ.get("LOCALAPPDATA")
         os.environ["LOCALAPPDATA"] = local
@@ -159,12 +162,13 @@ class Ticking(CheckCase):
 
     def test_missing_local_data_evidence_is_not_ticked(self):
         self.result(
-            "s0.1", evidence=["%LOCALAPPDATA%/nexus-research/research/not-there.json"]
+            "s0.1",
+            evidence=["%LOCALAPPDATA%/nexus-trading-indicator/research/not-there.json"],
         )
         code, out = run("--dir", self.root)
         self.assertEqual(self.line("s0.1"), "- [ ] s0.1 Plain item.")
         self.assertIn(
-            "evidence file missing: %LOCALAPPDATA%/nexus-research/research/not-there.json",
+            "evidence file missing: %LOCALAPPDATA%/nexus-trading-indicator/research/not-there.json",
             out,
         )
 

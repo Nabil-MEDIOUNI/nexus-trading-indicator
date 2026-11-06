@@ -1,7 +1,7 @@
 # Nexus Trading Indicator
 
 The trader's trading platform for Kraken: the TradingView indicator and the Nexus Cockpit, the local trading desk. Every page
-and tool: Live, the chart with the indicator ports, Accounts, Forward, Reviews, Statistics, Backtest, Improve, Help and
+and tool: Live, the chart with the indicator ports, Reviews, Backtest, Forward, Accounts, Statistics, Improve, Help and
 Settings, and the tools to study a trade idea from the trader's words to a backtested setup (`docs/ideas/`). It starts with
 no research data, no setups and no trades. The only data it reads is the raw Kraken 1m history.
 

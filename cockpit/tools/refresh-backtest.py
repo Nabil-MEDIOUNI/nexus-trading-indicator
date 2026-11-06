@@ -15,7 +15,7 @@ switch to it; the forward trades of a setup that leaves are archived (`server.ar
 
 Steps and their time: the labels (15 coins, 3 at a time, about 35 minutes), base L and C (2 minutes), the judge (5 minutes),
 the build (5 minutes), the gate (1 minute), the comparison (seconds). Everything goes to
-%LOCALAPPDATA%/nexus-research/research/refresh/: `refresh-last.json` (each step as it goes, read by the page),
+%LOCALAPPDATA%/nexus-trading-indicator/research/refresh/: `refresh-last.json` (each step as it goes, read by the page),
 `candidate.json` (the comparison), and the candidate's files in `candidate/`.
 """
 

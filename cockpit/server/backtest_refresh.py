@@ -1,6 +1,6 @@
 """D164: the nightly backtest refresh (tools/refresh-backtest.py) run by the server that keeps the data, once a day at 04:40
 Berlin when the history is fresh, or at the trader's word (POST /api/backtest/refresh). Its last run is read from
-%LOCALAPPDATA%/nexus-research/research/refresh/refresh-last.json. Nothing here decides a setup: the script's gate does, by the
+%LOCALAPPDATA%/nexus-trading-indicator/research/refresh/refresh-last.json. Nothing here decides a setup: the script's gate does, by the
 criteria written before."""
 
 import datetime as dt

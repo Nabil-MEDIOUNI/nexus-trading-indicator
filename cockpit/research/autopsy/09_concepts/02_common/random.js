@@ -11,7 +11,7 @@
 // Run (from the repo root):
 //   node cockpit/research/autopsy/09_concepts/02_common/random.js learning <coin>    one coin: its draws and tallies
 //   node cockpit/research/autopsy/09_concepts/02_common/random.js learning summary   after the 15 coins: the report
-// Writes %LOCALAPPDATA%/nexus-research/research/concepts/learning/random-<coin>.json (the coin's quota, drawn closes and
+// Writes %LOCALAPPDATA%/nexus-trading-indicator/research/concepts/learning/random-<coin>.json (the coin's quota, drawn closes and
 // tallies), then learning/random.json (per target the win rate with its standard error and the break even rate, per window,
 // per side, per coin, in all, at touch and at real fills, the verdict) and 09_concepts/02_common/random.md (the report).
 "use strict";

@@ -141,6 +141,7 @@
     try { const r = await fetch("/api/live/status", { cache: "no-store" }); if (!r.ok) throw new Error(r.status); det = await r.json(); unreachable = false; }
     catch (e) { unreachable = true; }
     paint();
+    requestAnimationFrame(() => document.documentElement.classList.remove("top-wait")); // shown with its first real state (index.html)
   }
   // D169, the trader: "a loader spinner in the top bar so I can know that it's still happening. And refreshing the page
   // should not affect it ... the server and the front end is just seeing where it is": the activity line says the server's

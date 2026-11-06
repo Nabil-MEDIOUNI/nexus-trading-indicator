@@ -1,73 +1,97 @@
 # Nexus Trading Indicator: the Nexus Cockpit
 
 Owner: Nabil Mediouni. Goal: pass the 5,000 USD Kraken prop evaluation, activate the funded account, receive the first payout.
-This repo is the platform: the indicator, the Nexus Cockpit (the chart, the detector, the journal, the reviews, the Backtest
-page) and the tools to study the trader's trade ideas one at a time. It holds no research results and no setups at the start.
 
-Write in plain English. Never use an em dash. Berlin time for clock times, New York time beside it wherever sessions are
-involved. **Everything is measured in R: fees are never mentioned, modeled or suggested.** In any text the application shows:
-no dash as punctuation and no semicolon (`plainText` and `lab_claude.plain_text` clean what is shown, `tests/plain-text.test.js`
-guards it).
+This repo is the trading platform: the TradingView indicator and the Nexus Cockpit, a local trading desk with the chart, the
+detector, the journal, the reviews and the Backtest page. It also holds the tools to study the trader's trade ideas one at a
+time. It starts with no research results, no setups and no trades. Live starts paused.
 
-## Read first
+## Commands
 
-1. `docs/trading-rules.md`: the trading system the tools serve.
-2. `docs/ideas/README.md`: the trader's ideas with their verdicts and the lessons every new idea keeps.
-3. `docs/ideas/IDEA_TEMPLATE.md`: how a new idea is studied, from the trader's words to a backtested setup.
+| What | Command |
+|---|---|
+| Install | `npm ci` (Node 22 or newer, Python 3.12 or newer) |
+| Run the server | `python cockpit/server/server.py 1111`, then open http://localhost:1111 |
+| Unit tests | `npm run test:unit` |
+| Server tests | `npm run test:server` |
+| Browser tests, one file at a time | `PW_CHANNEL=chrome npx playwright test cockpit/e2e/<file>.spec.js` |
+| Lint and format check | `npm run lint` (ruff) |
+| Bundle for `--prod` | `npm run build` |
+| Check the Pine script | `npm run validate:pine` |
 
-## The rules that must hold
+## Writing
 
-- **Levels.** A level is used the moment a 1m wick reaches it, on every timeframe, and is dead for good. A zone or an S/R channel
-  is used on its first touch. A setup's take happens inside the window it trades. A level touched before the window opened is
-  dead for that window. One reader of a level's state: `engine/level-ledger.js`. No other code decides whether a level was used.
-- **The trader's words decide an idea's event, exactly**, on every level they name. The trader's example trades are checks of
-  the event, never evidence. Every entry fills inside the window the idea names.
-- **Honest research.** Rules and thresholds written before the run they govern, every try counted, p values from whole days
-  resampled, a random entry after the event raced from its own price, every period read (the history reaches back to 2013
-  for BTC), a sealed period read once at the end. A result that does not hold is reported with its numbers.
-- **One code for the backtest, the forward test and Live.** `tools/live-vs-backtest.js` must give the same trades one for one.
-  The one player is `server/lab_result.py` `play_strict`.
-- **Nothing moves by itself.** The detector starts paused and the trader starts it. Nothing improves, retires or replaces a setup
-  without the trader's word. The repo starts with no setup at all: `cockpit/setups/setups.json` holds `{"setups": []}`.
-- **Done means tested.** A fix comes with a test that fails without it. Every suite runs before a step is called done: unit
-  (`npm run test:unit`), server (`npm run test:server`, every server test imports `test_server` first so it never touches
-  `cockpit/data`), browser one file at a time (`npx playwright test <file>`), lint (`npm run lint`).
-- **Verified against TradingView.** The chart's drawings and the indicator ports are checked against MCP captures. Inspect
-  TradingView through the MCP tools, never by screenshots, and never change the trader's chart without restoring it.
+- Plain English, short sentences. No em dash or en dash, no semicolon in text.
+- Berlin time for clock times. Put New York time beside it wherever sessions are involved.
+- **Everything is measured in R. Fees are never mentioned, modeled or suggested.**
+- Text the application shows goes through `plainText` (web) or `lab_claude.plain_text` (server).
+  `cockpit/tests/plain-text.test.js` guards it.
+
+## Rules that must hold
+
+- **Levels.** A level is used the moment a 1m wick reaches it, on every timeframe, and is dead for good. A zone or an S/R
+  channel is used on its first touch. A level touched before a window opened is dead for that window. Only
+  `cockpit/engine/level-ledger.js` decides whether a level was used.
+- **No lookahead.** A value known at a candle's close never changes when later candles arrive.
+  `cockpit/tests/engine-edge-cases.test.js` holds every series to it.
+- **One code for the backtest, the forward test and Live.** `cockpit/tools/live-vs-backtest.js` must give the same trades
+  one for one. The one player of a position is `cockpit/server/lab_result.py` `play_strict`.
+- **Nothing moves by itself.** The detector starts paused and the trader starts it. Nothing improves, retires or replaces a
+  setup without the trader's word. `cockpit/setups/setups.json` starts as `{"setups": []}`.
+- **The trader's words decide an idea's event, exactly.** Their example trades check the event, they are never evidence.
+  Every entry fills inside the window the idea names.
+- **Honest research.** Rules and thresholds are written before the run they govern. Every try is counted. P values come from
+  whole days resampled. A random entry after the same event is the baseline. A sealed period is read once, at the end. A
+  result that does not hold is reported with its numbers.
+- **The Backtest page takes an idea's trades in one import** (`/api/lab/findings/import`): an import replaces every untouched
+  finding of its source. Nothing goes to the Reviews page unless the trader asks.
 - **One look for every control.** Reuse the shared classes in `cockpit/web/style.css` (`.btn`, `.pill`, `.tabs`, `.lab-seg`,
-  `.lab-dlg`, the global `input` and `select`), never style a control from scratch.
-- **One server only, on 1111.** `python cockpit/server/server.py 1111` serves the Cockpit and keeps the Kraken history current.
-  A probe server runs with `NEXUS_WARM=0` and a data copy (`NEXUS_JOURNAL_DIR`) on another port, and is stopped by its pid
-  when done. Long jobs run detached. Never leave a second server running.
-- **The data stays where it belongs.** Every derived or research output goes to `%LOCALAPPDATA%/nexus-trading-indicator/`
-  (`server/data_home.py`, `tools/data-home.js`, `tests/test_data_home.py` guards it). The raw Kraken 1m history
-  `%LOCALAPPDATA%/nexus-cockpit/kraken-history.sqlite` is written only by the history keeper. The trader's own data (journal,
-  reviews, accounts, screenshots) lives in `cockpit/data/`, never in git.
-- **The Backtest page takes an idea's trades in one import** (`/api/lab/findings/import`, source "autopsy"): an import replaces
-  every untouched finding of its source. Nothing goes to the Reviews page unless the trader asks.
-- **Commit on the branch the trader names, push when asked.** Never check out or restore a file with uncommitted edits. Move
-  data you cannot rebuild instead of deleting it.
+  `.lab-dlg`, the global `input` and `select`). Never style a control from scratch.
+- **Indicators match TradingView.** The chart's drawings and the indicator ports are checked against MCP captures in
+  `cockpit/tests/fixtures`. Inspect TradingView through the MCP tools. Never change the trader's chart without restoring it.
+- **Done means tested.** A fix comes with a test that fails without it. Run unit, server, lint and every browser file before
+  calling a step done.
 
-## Layout
+## Where things are
 
 | Path | What |
 |---|---|
 | `indicator/nexus.pine` | The indicator, Pine v6, one file. Never delete or reorder an `input.*`: new inputs go at the end |
-| `cockpit/engine/` | `market.js` (structure, EMA, RSI, sessions, the New York offset), `level-ledger.js` (the one reader of a level's state), `killzone-setups.js` (the session boxes, the day levels), `session-edge.js` and `session-edge2.js`, `features.js`, `autopsy-rules.js`, `fvg.js`, `order-blocks.js`, `zones.js`, `sr-channels.js`, `liquidity-swings.js`, `drawn.js`, `concepts.js`, `silences.js`, `trade-state.js`, `journal.js`, `prop-math.js` |
-| `cockpit/server/` | `server.py` (the pages, the APIs, the detector's runner, the book), `data_home.py`, `kraken_history.py` (the 1m history and its keeper), `lab_result.py` (the strict player), `live_detect.py`, `lab_store.py`, `trader_book.py`, `edge_stats.py`, `trade_watch.py`, `backtest_refresh.py`, `lab_claude.py`, `lab_checks.py`, `lab_eyes.py`, `notify.py` |
-| `cockpit/web/` | `main.js` (the rail: Live, Chart, Accounts, Forward, Reviews, Statistics, Backtest, Improve, Help, Settings), `today-view.js`, `lab-view.js` (every trade's page), `nexus-chart.js` and `chart-view.js`, `playbook-view.js`, `research-view.js`, `help-view.js`, `alerts.js`, `shell.js` |
-| `cockpit/tools/` | `detect-live.js` (the detector), `find-setups.js`, `data-home.js`, `families.py`, `refresh-backtest.py`, `self-check.py`, `day-check.js`, `live-vs-backtest.js`, `kraken_history.py`, the TradingView bridge and parity tools |
-| `cockpit/setups/` | `setups.json`, the setups the detector runs (empty at the start) |
-| `cockpit/research/ideas/lib/` | The shared code of every idea: the candles (`find.js`), the session levels and every reading at a moment (`levels.js`), what price did after it (`read.js`), the swing points (`swings.js`), the exploration player (`sim.js`), the strict player's candles (`candles.py`) |
-| `cockpit/research/ideas/idea-<nn>/` | One idea's own code. `idea-02/` (London touches an untouched Asia level) is the worked example: the event table and its checks, the case files, the funnel, the big picture top down, the strict player |
-| `cockpit/research/` (the rest) | The research code the app, the tools and the tests import (`lib/`, `edge/`, `audit/`, `autopsy/`) |
-| `cockpit/tests/`, `cockpit/e2e/` | Unit tests (`*.test.js`), server tests (`test_*.py`), browser tests, fixtures and TradingView captures |
-| `cockpit/data/` | The trader's data, not in git: the journal, the store, screenshots, the candle cache. Empty at the start |
-| `docs/` | `trading-rules.md`, `catalogue.json` (the entries, stops and targets), `ideas/` (the template, the ideas, the families) |
+| `cockpit/engine/` | The market engine shared by the page, the backtest and Live: `market.js` (structure, EMA, RSI, the New York offset), `killzone-setups.js` (sessions, day levels), `level-ledger.js`, `fvg.js`, `order-blocks.js`, `sr-channels.js`, `liquidity-swings.js`, `concepts.js`, `features.js`, `position-play.js`, `journal.js`, `prop-math.js` |
+| `cockpit/server/` | `server.py` (pages, APIs, the detector's runner), `kraken_history.py` (the 1m history and its keeper), `lab_result.py` (the strict player), `live_detect.py`, `lab_store.py`, `trader_book.py`, `data_home.py` |
+| `cockpit/web/` | The page, plain JS with no framework. `index.html` holds the rail and `main.js` switches its pages: Live, Chart, Reviews, then Backtest, Forward, then Accounts, Statistics, Improve, then Help and Settings |
+| `cockpit/tools/` | The detector (`detect-live.js`), the candle loader, the history keeper, the TradingView bridge, the parity and stress tools |
+| `cockpit/research/ideas/` | `lib/` is the shared code of every idea. `idea-02/` is the worked example |
+| `cockpit/research/` (the rest) | Research code that the app, the tools and the tests import (`lib/`, `edge/`, `audit/`, `autopsy/`) |
+| `cockpit/tests/` | Unit tests (`*.test.js`), server tests (`test_*.py`), fixtures and TradingView captures |
+| `cockpit/e2e/` | Browser tests. Each test starts its own server on a free port with a temporary journal |
+| `docs/` | `trading-rules.md`, `catalogue.json` (entries, stops, targets), `ideas/` (the template, the ideas, the families) |
+
+## Data
+
+- The raw Kraken 1m history is `%LOCALAPPDATA%/nexus-cockpit/kraken-history.sqlite` (7 GB or more). Only the history
+  keeper inside the server writes it. Everything else opens it read only.
+- Everything the repo builds goes to `%LOCALAPPDATA%/nexus-trading-indicator/` through `server/data_home.py` and
+  `tools/data-home.js`. `tests/test_data_home.py` guards it.
+- The trader's own data (journal, reviews, accounts, screenshots, the chart's candle cache) lives in `cockpit/data/`, never in
+  git. No picture of any kind goes into git.
+
+## Gotchas
+
+- **One server only, on 1111.** A probe server runs with `NEXUS_WARM=0` and a copy of the data (`NEXUS_JOURNAL_DIR`) on
+  another port, and is stopped by its pid when done. Never leave a second server running.
+- The server serves `cockpit/web` live: a web change needs a reload, a server change needs a restart.
+- Every server test imports `test_server` first, so it never touches `cockpit/data`.
+- Browser tests share nothing, but run them one file at a time.
+- Anything that changes size while a page loads must wait hidden until it has its first real value (see `html.booting`
+  and `html.top-wait`). `page.spec.js` fails on a layout shift of 0.001 or more.
+- Commit headers are 100 characters at most (commitlint). Husky runs the hooks, never skip them.
+- Never check out or restore a file with uncommitted edits. Move data you cannot rebuild instead of deleting it.
+- Long jobs (history downloads, stress runs) run detached and write their log to a file.
 
 ## How an idea is run
 
-Copy `docs/ideas/IDEA_TEMPLATE.md` to `IDEA_<nn>_PROMPT.md` at the root, write the trader's words in its section 1, and run
-`/loop Read IDEA_<nn>_PROMPT.md and run it from where docs/ideas/idea-<nn>/progress.md says, until the idea is done.` The idea
-writes its rules, progress, findings and report in `docs/ideas/idea-<nn>/` and its data under
-`%LOCALAPPDATA%/nexus-trading-indicator/idea-<nn>/`.
+Copy `docs/ideas/IDEA_TEMPLATE.md` to `IDEA_<nn>_PROMPT.md` at the root and write the trader's words in its section 1. Then
+run `/loop Read IDEA_<nn>_PROMPT.md and run it from where docs/ideas/idea-<nn>/progress.md says, until the idea is done.`
+The idea writes its rules, progress, findings and report in `docs/ideas/idea-<nn>/`, and its data under
+`%LOCALAPPDATA%/nexus-trading-indicator/idea-<nn>/`. Read `docs/trading-rules.md` and `docs/ideas/README.md` first.
