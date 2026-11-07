@@ -84,6 +84,47 @@ a market entry at the close, or a limit at the line that waits for price to come
 
 Pass and fail as in try 1. Nothing else changed. The question of the order goes to the trader in `progress.md`.
 
+## 2026-11-07 18:00, step 1: the event table
+
+### The rule
+
+Idea 2's event, unchanged, on idea 3's sets: on a coin and London day whose Asia high and Asia low were both untouched
+by any 1m wick from the box's close to London's open, the first Asia level a 1m wick reaches inside London is the event,
+with its side and its minute. The day states, in idea 2's order: no Asia box, set aside (a level touched before London,
+which one, or both, a silence of the exchange before London, both levels in one minute), not reached, event. The code is
+idea 2's `events.js` `lines` with `lib/levels.js` and `lib/find.js`, called from `idea-03/events.js` with idea 3's sets and
+folder. Nothing in the reading changed, and the summary of every set names idea 2's thresholds fingerprint.
+
+Commands: `node cockpit/research/ideas/idea-03/events.js learning`, `node cockpit/research/ideas/idea-03/events.js sealed`
+(written with a SEALED file, not read before step 7), `node cockpit/research/ideas/idea-03/events.js check`.
+
+### What is counted (the learning set and the check set only)
+
+1. Days by state, by coin and by year. Events by side. The share of London days that are events.
+2. Days with 5 or more coins at the same side (the `wide.sameSideByNow` reading at the touch and the day's count).
+3. The data checks of the skill's protocol: 1m candles by coin and year with the share of missing minutes, the silences,
+   duplicate or out of order minutes, a high under its low, and the session clock on one London day of each of the four
+   daylight states (both on summer time, Europe on winter time first, both on winter time, America on summer time first).
+
+### What fails the step
+
+- The two example days: XRP 17 October 2026 must be an event at 08:14 Berlin on the high, BTC 26 October 2026 an event at
+  09:41 Berlin on the high (London 07:00 to 10:00 Berlin that week), and ATOM 7 November 2026 must be not reached. Unit tests on fixtures cut from the history, like idea 2's.
+- The cut test on 1,000 events of the learning set: any difference on a field known at the touch is a leak and fails.
+- The second reading of 1,000 days from the words alone, in Python on the raw candles: any disagreement not explained by
+  a silence fails.
+- A share of event days outside 15 to 45 percent of London days, or a coin twice its neighbours, is a surprise: the
+  honesty file applies before any explanation.
+
+### The grilling questions
+
+1. Counted: for each coin and London day, whether both Asia levels survived until London and which one London reached
+   first, which a trader checks on one chart in a minute.
+2. Fails: the checks above. No number of events passes or fails the step.
+3. Nothing: the event has no direction, so the count says how often the setting occurs, not whether it pays.
+4. Known beyond the moment: nothing, the line is built from candles closed before the touch, and the cut test proves it.
+5. Cheapest change of conclusion: the clock. One wrong offset moves every box by an hour. Checked on four days.
+
 ## The register of tries
 
 | Date | Step | The rule in one line | Trades | Won | R a trade | Years held | Shuffled | Decision |
