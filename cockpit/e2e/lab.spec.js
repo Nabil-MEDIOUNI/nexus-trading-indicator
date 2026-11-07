@@ -419,8 +419,9 @@ test.describe("the Lab", () => {
     await expect(page.locator("#labConfirmTitle")).toHaveText("Delete the position?"); await page.locator("#labConfirmYes").click();
     await expect.poll(onChart).toBe(false);
     await expect(page.locator("#labConfirm")).toBeHidden(); // nothing is asked: nothing is lost
-    await expect.poll(async () => { const t = await kept(); return [t.positionOff, t.deletedAt, t.name]; }).toEqual([true, null, "My setup"]);
+    await expect.poll(async () => { const t = await kept(); return [t.positionOff, t.deletedAt, t.name, t.side, t.grade, t.dialog.length]; }).toEqual([true, null, "My setup", null, null, 0]); // 2026-11-07: the review goes with the position, the name stays
     await expect(page.locator(".lab-nopos")).toContainText("no position");
+    await expect(page.locator(".lab-msg")).toHaveCount(0);
     await expect(page.locator("#labSubmit")).toBeDisabled();
     await expect(page.locator("#labLock")).toHaveCount(0);
     // it is still there after a reload, without a position on the chart
@@ -436,7 +437,7 @@ test.describe("the Lab", () => {
     await expect(page.locator(".lab-nopos")).toHaveCount(0);
     expect((await trades(page)).filter((t) => t.source === "mine").length).toBe(1); // still one trade, not two
     // a new position is read with Go before it is locked (D104)
-    await expect(page.locator(".lab-go.again")).toBeVisible();
+    await expect(page.locator(".lab-go")).toBeVisible();
     await page.locator("#labGo").click();
     // locked: the position stays, and the page says why
     await page.locator("#labLock").click();
@@ -446,7 +447,8 @@ test.describe("the Lab", () => {
     expect(await onChart()).toBe(true);
     await page.locator("#labUnlock").click();
     await expect.poll(async () => (await kept()).locked).toBe(false);
-    // submitted: the position stays too (the grade is Claude's from the fill, D115)
+    // submitted: the position stays too. The fill went with the old position, so the talk and the fill run again (D115)
+    await talk(page); await page.locator("#labAsk").fill("that is all"); await page.locator("#labSend").click(); await page.locator("#labWrap").click({ timeout: 15000 }); await expect(page.locator("#labHint")).toContainText("Claude filled the review", { timeout: 30000 });
     await expect(page.locator('[data-grade="A"]')).toHaveAttribute("aria-pressed", "true");
     await page.locator("#labSubmit").click();
     await expect.poll(async () => (await kept()).submitted).toBe(true);
@@ -2552,4 +2554,36 @@ test.describe("the Lab", () => {
       expect(m.wide).toBe(false);
     }
   });
+});
+
+test("the Review row: To review splits into To draw (not locked) and Ready (locked) on the Lock row, Submitted and All", async ({ page, app }) => {
+  // 2026-11-07, the trader: "to review shows new 2 tabs below it to filter the locked and not locked yet ... all shows all".
+  // A trade with no position at all, one drawn and loose, one locked, one submitted.
+  const at = AT - 8 * 3600000, base = { source: "mine", name: "", coin: "ALGO", tf: "15m", side: 1, entry: 0.0968, stop: 0.0955, target: 0.099, grade: null, tags: [], dialog: [], submitted: false, submittedAt: null, entryChart: null, drawings: [], rules: null, createdAt: at, updatedAt: at, deletedAt: null, ready: true };
+  const list = [
+    { ...base, id: "mine|bare", entryTime: at, side: null, entry: null, stop: null, target: null, positionOff: true },
+    { ...base, id: "mine|drawn", entryTime: at - 3600000 },
+    { ...base, id: "mine|locked", entryTime: at - 2 * 3600000, locked: true },
+    { ...base, id: "mine|sent", entryTime: at - 3 * 3600000, locked: true, submitted: true, submittedAt: at },
+  ];
+  fs.mkdirSync(path.join(app.dir, "lab"), { recursive: true });
+  fs.writeFileSync(path.join(app.dir, "lab", "trades.json"), JSON.stringify(list));
+  await openLab(page);
+  const shown = () => page.locator("#labItems [data-trade]").evaluateAll((b) => b.map((x) => x.dataset.trade).sort());
+  await expect(page.locator("#labLockRow")).toBeHidden(); // the Lock row belongs to To review
+  await page.locator('.lab-state-seg [data-state="todo"]').click();
+  await expect(page.locator("#labLockRow")).toBeVisible();
+  await expect(page.locator('.lab-lock-seg [data-lock="open"]')).toHaveAttribute("aria-pressed", "true"); // To draw first: that is where the work waits
+  await expect.poll(shown).toEqual(["mine|bare", "mine|drawn"]);
+  await expect(page.locator("#labCount")).toContainText("2 of 4 trades");
+  await page.locator('.lab-lock-seg [data-lock="locked"]').click();
+  await expect.poll(shown).toEqual(["mine|locked"]);
+  await page.locator('.lab-lock-seg [data-lock=""]').click();
+  await expect.poll(shown).toEqual(["mine|bare", "mine|drawn", "mine|locked"]);
+  await page.locator('.lab-state-seg [data-state="done"]').click();
+  await expect(page.locator("#labLockRow")).toBeHidden();
+  await expect.poll(shown).toEqual(["mine|sent"]);
+  await page.locator('.lab-state-seg [data-state=""]').click();
+  await expect.poll(shown).toEqual(["mine|bare", "mine|drawn", "mine|locked", "mine|sent"]);
+  await expect(page.locator("#labCount")).toContainText("4 trades");
 });

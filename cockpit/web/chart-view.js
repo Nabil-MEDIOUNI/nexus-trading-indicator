@@ -93,7 +93,7 @@ const ChartView = (function () {
       if (!window.NexusConfirm || (lab && lessonsOf([d]).length)) return true;
       const pos = d.id === "trade-position";
       if (pos && lab) { const is = Object.assign({ locked: !!lab.t.fixed, submitted: !!lab.t.submitted }, lab.on.state ? lab.on.state() : null); if (is.locked || is.submitted) return true; } // refused anyway: the page says why at once
-      return NexusConfirm(pos ? "Delete the position?" : "Delete this drawing?", pos ? "The trade's position leaves the chart. Draw it again or undo to bring it back." : "It leaves the chart. Undo brings it back.", pos ? "Delete position" : "Delete drawing");
+      return NexusConfirm(pos ? "Delete the position?" : "Delete this drawing?", pos ? "The trade's position leaves the chart, and its review with it: the talk, the grade, the lock. Draw a new one to start fresh." : "It leaves the chart. Undo brings it back.", pos ? "Delete position" : "Delete drawing");
     };
     tools = DrawTools.attach(chartObj, { toolbar: $("dtBar"), menu: $("dtMenu"), confirmRemove, locked: () => { if (lab && lab.on.note) lab.on.note("The position is locked: unlock it to move or remove it."); }, risk: () => { const p = lab ? tradePosition() : null; return p && p.entry !== p.stop ? Math.abs(p.entry - p.stop) : null; } });
     return chartObj;

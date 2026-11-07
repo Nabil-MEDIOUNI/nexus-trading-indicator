@@ -161,14 +161,25 @@ class Trades(base.ServerCase):
                 "POST", "/api/lab/trades/update", {"id": t["id"], "changes": kw}
             )
 
-        upd(grade="A", name="London sweep")
+        upd(grade="A", name="London sweep", tags=["late"])
         status, body = upd(positionOff=True)
         self.assertEqual(status, 200, body)
         got = body["trade"]
         self.assertTrue(got["positionOff"])
+        # 2026-11-07: the review goes with the position (kept as a version), the name and the trade stay
         self.assertEqual(
-            (got["grade"], got["name"], got["deletedAt"]), ("A", "London sweep", None)
-        )  # the review stays
+            (got["grade"], got["tags"], got["name"], got["deletedAt"]),
+            (None, [], "London sweep", None),
+        )
+        self.assertEqual(
+            (got["side"], got["entry"], got["stop"], got["target"]),
+            (None, None, None, None),
+        )
+        self.assertEqual(
+            [(v["n"], v["review"]["grade"]) for v in got["versions"]], [(1, "A")]
+        )
+        # nothing to wipe: a bare trade removed again keeps no new version
+        self.assertEqual(len(upd(positionOff=True)[1]["trade"]["versions"]), 1)
         # without a position it cannot be locked or submitted
         self.assertEqual(
             self.api.call(
@@ -194,6 +205,62 @@ class Trades(base.ServerCase):
             )[0],
             400,
         )
+
+    def test_a_trade_can_start_from_a_moment_with_no_position(self):
+        # 2026-11-07, the trader: "clear the buy/sell, I would handle the position myself": a trade of the trader's own is
+        # created from a coin and a moment alone, with no side and no prices, and an existing one can be cleared the same way.
+        bare = {
+            "coin": "SOL",
+            "tf": "5m",
+            "entryTime": 1000,
+            "positionOff": True,
+            "name": "London reaches the Asia low",
+        }
+        status, body = self.api.call("POST", "/api/lab/trades", bare)
+        self.assertEqual(status, 200, body)
+        t = body["trade"]
+        self.assertTrue(t["positionOff"])
+        self.assertEqual(
+            (t["side"], t["entry"], t["stop"], t["target"]), (None, None, None, None)
+        )
+        self.assertEqual(t["entryTime"], 1000)
+        # a moment is still required
+        self.assertEqual(
+            self.api.call(
+                "POST",
+                "/api/lab/trades",
+                {"coin": "SOL", "tf": "5m", "positionOff": True},
+            )[0],
+            400,
+        )
+
+        def upd(tid, **kw):
+            return self.api.call(
+                "POST", "/api/lab/trades/update", {"id": tid, "changes": kw}
+            )
+
+        # without a position it cannot be locked or submitted
+        self.assertEqual(
+            self.api.call(
+                "POST", "/api/lab/trades/lock", {"id": t["id"], "locked": True}
+            )[0],
+            400,
+        )
+        self.assertEqual(upd(t["id"], submitted=True)[0], 400)
+        # the trader draws the position: the trade has one, with its side
+        got = upd(t["id"], side=1, entry=50.0, stop=49.0, target=52.0)[1]["trade"]
+        self.assertFalse(got["positionOff"])
+        self.assertEqual(got["side"], 1)
+        # a trade that had a placeholder position is cleared to the same bare state
+        other = self.api.call("POST", "/api/lab/trades", MINE)[1]["trade"]
+        status, body = upd(
+            other["id"], positionOff=True, side=None, entry=None, stop=None, target=None
+        )
+        self.assertEqual(status, 200, body)
+        self.assertEqual(body["trade"]["side"], None)
+        self.assertTrue(body["trade"]["positionOff"])
+        # half a position is still refused
+        self.assertEqual(upd(other["id"], side=1)[0], 400)
 
     def test_a_rules_setup_keeps_its_position_and_bad_input_is_refused(self):
         rid = self.trades()[0]["id"]

@@ -297,6 +297,14 @@ def _text(v, n):
     return v
 
 
+def _bare(t):
+    """A trade of the trader's own that stands with no position at all (2026-11-07, the trader: "clear the buy/sell, I would
+    handle the position myself"): a coin and a moment, the position off, no side and no prices until the trader draws one."""
+    return bool(t.get("positionOff")) and all(
+        t.get(k) is None for k in ("side", "entry", "stop", "target")
+    )
+
+
 def _check_position(t):
     """A position the trader drew or moved: buy with the stop below and the target above, sell the other way."""
     for k in ("entryTime", "entry", "stop", "target"):
@@ -521,7 +529,9 @@ def _apply(trade, changes):
         else:
             t[k] = v
     pos_keys = ("entryTime", "entry", "stop", "target", "side")
-    if any(k in changes for k in pos_keys):
+    if any(k in changes for k in pos_keys) and _bare(t):
+        pass  # the position cleared: the trade stands on its moment alone until a new one is drawn
+    elif any(k in changes for k in pos_keys):
         _check_position(t)
         if "positionOff" not in changes:
             t["positionOff"] = False  # a position drawn: the trade has one again
@@ -614,7 +624,13 @@ def create(lab_dir, body):
         "updatedAt": t,
         "deletedAt": None,
     }
-    _check_position(trade)
+    if body.get("positionOff") is True:
+        # a trade from a moment with no position: entryTime is the moment, the trader draws the rest
+        if not _num(trade.get("entryTime")):
+            raise StoreError("entryTime must be a number")
+        trade.update(side=None, entry=None, stop=None, target=None, positionOff=True)
+    else:
+        _check_position(trade)
     extra = {
         k: body[k] for k in ("name", "entryChart", "drawings", "dialog") if k in body
     }
@@ -645,7 +661,22 @@ def update(lab_dir, trade_id, changes):
         raise StoreError("nothing to change")
     before = get(lab_dir, trade_id)
     old = before.get("name") if "name" in changes else None
-    trade = _change(lab_dir, trade_id, lambda t: _apply(t, changes), "updated")
+    if changes.get("positionOff") is True and before.get("source") == "mine":
+        # 2026-11-07, the trader: "make sure the trade review reflects when I delete the drawn position and delete
+        # everything with it so it is clean for a new review": the side and the prices go, and the review with them (kept
+        # as a version when there was one). The name stays, it was there before the position.
+        items = ground(lab_dir) if _reviewed(before) else None
+
+        def fn(t):
+            t = _apply(t, changes)
+            t.update(side=None, entry=None, stop=None, target=None)
+            return (
+                _wiped(t, "review", items, keep_name=True) if items is not None else t
+            )
+
+        trade = _change(lab_dir, trade_id, fn, "the position removed with its review")
+    else:
+        trade = _change(lab_dir, trade_id, lambda t: _apply(t, changes), "updated")
     if "dialog" in changes:
         # D104: the flags of a Claude message the trader deleted are withdrawn with it; an undo brings them back
         now_ids, was_ids = set(talk_ids(trade)), set(talk_ids(before))
@@ -908,40 +939,64 @@ def restart(lab_dir, trade_id, kind="review"):
         raise StoreError("start over the talk or the review")
     items = ground(lab_dir)
 
-    def fn(t):
-        t = _versioned(
-            t, "started the talk over" if kind == "talk" else "cleaned", items
-        )
-        t.update(
-            dialog=[],
-            story=[],
-            storyTalk=0,
-            storyIds=[],
-            storyPos=None,
-            proposal=None,
-            redo=None,
-            filledAt=None,
-        )
-        if kind == "review":
-            t.update(tags=[], grade=None, gradeWhy="", name="")
-        if (
-            kind == "review" and t["source"] == "mine"
-        ):  # a rules setup has no Go and no lock: its read stays
-            t.update(
-                locked=False,
-                result=None,
-                ready=False,
-                entryChart=None,
-                positionLog=[],
-            )
-        t.update(submitted=False, submittedAt=None, updatedAt=_now())
-        return t
-
     return _change(
         lab_dir,
         trade_id,
-        fn,
+        lambda t: _wiped(t, kind, items),
         "the talk started over" if kind == "talk" else "the review cleaned",
+    )
+
+
+def _wiped(t, kind, items, keep_name=False):
+    """The review wiped, kept as a version first. kind "talk": the talk and what was written from it. kind "review": the
+    trade as if just opened. keep_name: the trade's name stays (a position removed, 2026-11-07, the name was there before)."""
+    t = _versioned(t, "started the talk over" if kind == "talk" else "cleaned", items)
+    t.update(
+        dialog=[],
+        story=[],
+        storyTalk=0,
+        storyIds=[],
+        storyPos=None,
+        proposal=None,
+        redo=None,
+        filledAt=None,
+    )
+    if kind == "review":
+        t.update(tags=[], grade=None, gradeWhy="")
+        if not keep_name:
+            t["name"] = ""
+    if (
+        kind == "review" and t["source"] == "mine"
+    ):  # a rules setup has no Go and no lock: its read stays
+        t.update(
+            locked=False,
+            result=None,
+            ready=False,
+            entryChart=None,
+            positionLog=[],
+        )
+    t.update(submitted=False, submittedAt=None, updatedAt=_now())
+    return t
+
+
+def _reviewed(t):
+    """Whether anything of a review was written on the trade: the talk, the story, a verdict, a read, a lock."""
+    return any(
+        t.get(k)
+        for k in (
+            "dialog",
+            "story",
+            "grade",
+            "gradeWhy",
+            "tags",
+            "proposal",
+            "redo",
+            "ready",
+            "entryChart",
+            "result",
+            "locked",
+            "submitted",
+        )
     )
 
 

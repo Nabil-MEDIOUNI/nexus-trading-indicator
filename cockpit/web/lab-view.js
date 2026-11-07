@@ -62,7 +62,7 @@ const LabView = (function () {
   let ground = []; // what the trader and Claude agreed, kept for every trade; a rule names its setup (/api/lab/ground, D63)
   let naming = null; // the names Claude suggested for the open trade, or "asking"
   let whying = null; // the lines of why Claude suggested for the open trade's grade, or "asking" (D54)
-  const filter = { source: "all", state: "", found: "new", kind: "" }; // kind (D153): "forward" the detector's trades, "backtest" the found ones, "" both // "all": every trade of the list (the rules setups left the data, D68)
+  const filter = { source: "all", state: "", found: "new", kind: "", lock: "open" }; // lock (2026-11-07): under To review, "open" the trades whose position is not locked yet, "locked" the locked ones, "" both // kind (D153): "forward" the detector's trades, "backtest" the found ones, "" both // "all": every trade of the list (the rules setups left the data, D68)
   const phrasing = {}; // box id -> "asking" or { text }
   const compose = {}; // trade id -> the message being written
   const byId = (id) => (trades || []).find((t) => t.id === id) || null;
@@ -94,7 +94,7 @@ const LabView = (function () {
       if (src === "rules" && t.source !== "rules") return false;
       if (src === "mine" && t.source !== "mine") return false;
       if (g && (g === "none" ? t.grade : t.grade !== g)) return false;
-      if (st && (st === "done") !== !!t.submitted) return false;
+      if (st === "done" ? !t.submitted : st === "todo" ? t.submitted || (filter.lock === "open" ? !!t.locked : filter.lock === "locked" ? !t.locked : false) : false) return false; // To review: not submitted, split by the Lock row (To draw, Ready, Both)
       if (kz && (kz === "none" ? kzOf(t) : kzOf(t) !== kz)) return false;
       if (tf && t.tf !== tf) return false;
       if (rng && !(t.entryTime >= rng[0] && t.entryTime < rng[1])) return false;
@@ -699,8 +699,9 @@ const LabView = (function () {
     for (const b of document.querySelectorAll("#labTab [data-source]")) b.setAttribute("aria-pressed", String(b.dataset.source === filter.source));
     for (const b of document.querySelectorAll("#labTab [data-state]")) b.setAttribute("aria-pressed", String(b.dataset.state === filter.state));
     for (const b of document.querySelectorAll("#labTab [data-found]")) b.setAttribute("aria-pressed", String(b.dataset.found === filter.found));
+    for (const b of document.querySelectorAll("#labTab [data-lock]")) b.setAttribute("aria-pressed", String(b.dataset.lock === filter.lock));
     $("labFoundRow").hidden = !isFound() || !!filter.kind; // D153: Forward and Backtest need no New, Taken or Not mine
-    $("labStateRow").hidden = isFound(); $("labNewBtn").hidden = isFound();
+    $("labStateRow").hidden = isFound(); $("labNewBtn").hidden = isFound(); $("labLockRow").hidden = isFound() || filter.state !== "todo"; // the Lock row belongs to To review
     $("labGrade").hidden = isFound(); for (const el of document.querySelectorAll("#labTab [data-found-only]")) el.hidden = !isFound(); if (!isFound()) $("labCountSum").hidden = true; for (const o of $("labSort").options) o.hidden = isFound() && o.value === "grade";
     const n = ["labGrade", "labKz", "labTf", "labSetup", "labResult", "labYear", "labCoin", "labSide", "labDays"].filter((id) => $(id).value && !$(id).hidden).length + ($("labSort").value !== "new" ? 1 : 0);
     $("labFiltersOn").textContent = n ? String(n) : "";
@@ -769,7 +770,7 @@ const LabView = (function () {
       const grade = t.grade ? `<span class="lab-grade g-${t.grade === "A+" ? "ap" : t.grade === "A" ? "a" : "skip"}">${esc(t.grade)}</span>` : "";
       const state = t.submitted ? '<span class="lab-state done">Submitted</span>' : (t.dialog || []).length || t.grade || (t.drawings || []).length ? '<span class="lab-state">Draft</span>' : "";
       return `<li><button type="button" data-trade="${esc(t.id)}" aria-current="${t.id === cur}">` +
-        `<span class="row1"><strong>${esc(t.coin)}</strong><span class="side ${t.side === 1 ? "buy" : "sell"}">${t.side === 1 ? "Buy" : "Sell"}</span><span class="tf">${esc(t.tf)}</span>${r == null ? "" : `<span class="res ${r > 0 ? "win" : "loss"}">${rText(r)}</span>`}</span>` +
+        `<span class="row1"><strong>${esc(t.coin)}</strong>${t.side === 1 || t.side === -1 ? `<span class="side ${t.side === 1 ? "buy" : "sell"}">${t.side === 1 ? "Buy" : "Sell"}</span>` : ""}<span class="tf">${esc(t.tf)}</span>${r == null ? "" : `<span class="res ${r > 0 ? "win" : "loss"}">${rText(r)}</span>`}</span>` +
         `<span class="row2"><span class="nm${t.name ? "" : " none"}">${esc(titleOf(t))}</span>${grade}</span>` +
         `<span class="row3"><span>${esc(berlin.format(new Date(t.entryTime)))}</span>${originHtml(t)}${state}</span></button></li>`;
     }) + pg.pager || `<li class="lab-empty">${filter.source === "bin" ? "No deleted trades." : filter.source === "mine" ? "No trades of your own yet. New trade starts one." : "No trade matches these filters."}</li>`;
@@ -1469,7 +1470,7 @@ const LabView = (function () {
     if (systemOf(t) && t.proposal && lessonMoves(t.proposal.lesson)) setTimeout(() => { if (current() && current().id === t.id && drawLesson(t)) paintLessons(t); }, 400); // D160: the lesson on the chart
     el.innerHTML = `
       <header class="lab-top">
-        <div class="lab-id"><h3><span class="coin">${esc(t.coin)}</span><span class="side ${t.side === 1 ? "buy" : "sell"}">${t.side === 1 ? "Buy" : "Sell"}</span><span class="tf">${esc(t.tf)}</span></h3>
+        <div class="lab-id"><h3><span class="coin">${esc(t.coin)}</span>${t.side === 1 || t.side === -1 ? `<span class="side ${t.side === 1 ? "buy" : "sell"}">${t.side === 1 ? "Buy" : "Sell"}</span>` : ""}<span class="tf">${esc(t.tf)}</span></h3>
 </div>
         <div class="lab-top-acts"${filling[t.id] ? " inert" : ""}>${t.deletedAt || !isReady(t) ? "" : redoBtn(t)}${!t.deletedAt && t.source === "mine" && cleanable(t) ? '<button type="button" class="btn ghost sm lab-clean-btn" id="labClean" aria-label="Clean the review" data-tip="Clean the review: keep the trade and its position, clear the talk, what happened, the verdict and the lock" data-tip-align="left"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M3.5 8a4.5 4.5 0 1 0 1.4-3.25M3.5 2.5v2.75h2.75" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg></button>' : ""}</div>
         <p class="lab-sub">${esc(berlin.format(new Date(t.entryTime)))}${kz ? `, ${esc(kz)}` : ""}${t.source === "mine" ? `, ${systemOf(t) ? originOf(t)[2].toLowerCase() : "your trade"}` : ""}</p>
@@ -1477,7 +1478,7 @@ const LabView = (function () {
       ${t.deletedAt || waiting ? "" : redoBarHtml(t)}
       ${t.deletedAt || waiting ? "" : `<nav class="lab-path${filling[t.id] ? " lab-held" : ""}" id="labPath" aria-label="The review, part by part"${filling[t.id] ? " inert" : ""}>${pathHtml(t)}</nav>`}
       ${story}
-      ${t.positionOff ? `<div class="lab-nopos"><p>This trade has no position. Draw one on the chart: it becomes the trade's position. Your review stays as it is.</p><div class="lab-btns"><button type="button" class="btn" data-tool="long">Draw a long</button><button type="button" class="btn" data-tool="short">Draw a short</button></div></div>` : `<div class="lab-nums">${numsHtml(t)}</div>`}
+      ${t.positionOff ? `<div class="lab-nopos"><p>This trade has no position. Draw one on the chart: it becomes the trade's position and a fresh review starts.</p><div class="lab-btns"><button type="button" class="btn" data-tool="long">Draw a long</button><button type="button" class="btn" data-tool="short">Draw a short</button></div></div>` : `<div class="lab-nums">${numsHtml(t)}</div>`}
       ${""/* D153: the journal is the forward test now, a review links to no ledger */}
       <div id="labSimilar"></div>
       ${t.deletedAt || waiting ? "" : fillBarHtml(t)}
@@ -1658,12 +1659,12 @@ const LabView = (function () {
       // with the save (D104: ready false, the read gone, the move logged), the page shows it at once
       if (isReady(t) && t.source === "mine") { t.ready = false; t.positionLog = (t.positionLog || []).concat([{ at: Date.now() }]); const sc = $("labDetail").scrollTop; paintDetail(); $("labDetail").scrollTop = sc; }
     },
-    // the trader took the position off their own open trade: the trade and its review stay (D79)
+    // the trader took the position off their own open trade: the trade stays, the review goes with the position (2026-11-07)
     async positionOff() {
       const t = current(); if (!t || t.source !== "mine") return;
       clearTimeout(later.pos); t.positionOff = true;
       const now = await change({ positionOff: true });
-      if (now) { ChartView.labTrade(chartTrade(now)); hint("The position is removed. The trade and its review stay: draw a long or a short to give it a new one."); }
+      if (now) { ChartView.labTrade(chartTrade(now)); hint("The position is removed with its review. Draw a long or a short to start a fresh one."); }
     },
     removeLesson(p) { return confirmDelete("Delete this lesson?", `The position you drew: ${lessonText(p)}.`, "Delete lesson"); },
     note(s) { hint(s); },
@@ -1932,8 +1933,8 @@ const LabView = (function () {
     paintList();
   }
   $("labTab").addEventListener("click", (e) => {
-    const b = e.target.closest("button[data-source], button[data-state], button[data-found]"); if (!b) return;
-    applyFilter(b.dataset.source !== undefined ? { source: b.dataset.source } : b.dataset.found !== undefined ? { found: b.dataset.found } : { state: b.dataset.state });
+    const b = e.target.closest("button[data-source], button[data-state], button[data-found], button[data-lock]"); if (!b) return;
+    applyFilter(b.dataset.source !== undefined ? { source: b.dataset.source } : b.dataset.found !== undefined ? { found: b.dataset.found } : b.dataset.lock !== undefined ? { lock: b.dataset.lock } : { state: b.dataset.state });
   });
   const source = () => ({ source: filter.source, found: filter.found, kind: filter.kind });
   // D153: each list keeps its own filters (the forward test, the backtest, the reviews); a list opens with any result, all trades
