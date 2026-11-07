@@ -2,8 +2,11 @@
 
 | Idea | The event | State |
 |---|---|---|
-| 1 and the Asia level study | London reaches an Asia level | Void (only the reached level was checked untouched before London) |
-| 2 | Both Asia levels untouched from Asia's close to London's open, then London reaches one of them, every entry inside London | Studied 2026-11-06, no setup that trades now. London leans to continuation a few points over a random entry, the Nexus levels hold the pullbacks no better than chance, every setup tried either failed an unseen period or faded since 2025. The best lead, from the trader's reading: the 15m break with the 1H swing and the 5m RSI under 60 (setup C), positive 2022 to 2026, negative 2019 to 2022, waiting for a forward test. Its code: `cockpit/research/ideas/idea-02/` |
+| | | No idea yet. The bar an idea must pass is in [the-bar.md](../the-bar.md) |
+
+The first two studies (2026-11-06) ended with no setup and no lead that trades: London leans to continuation a few points
+over a random entry, the Nexus levels hold the pullbacks no better than chance, and every setup tried failed an unseen
+period or faded. Their code stays in `cockpit/research/ideas/idea-02/` as the worked example of the method only.
 
 ## The lessons every idea keeps (learned on the first two studies, the methods hold even where the event was wrong)
 

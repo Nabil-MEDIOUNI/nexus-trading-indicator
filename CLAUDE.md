@@ -67,7 +67,7 @@ time. It starts with no research results, no setups and no trades. Live starts p
 | `cockpit/research/` (the rest) | Research code that the app, the tools and the tests import (`lib/`, `edge/`, `audit/`, `autopsy/`) |
 | `cockpit/tests/` | Unit tests (`*.test.js`), server tests (`test_*.py`), fixtures and TradingView captures |
 | `cockpit/e2e/` | Browser tests. Each test starts its own server on a free port with a temporary journal |
-| `docs/` | `trading-rules.md`, `catalogue.json` (entries, stops, targets), `ideas/` (the template, the ideas, the families) |
+| `docs/` | `trading-rules.md`, `the-bar.md` (the numbers a setup must pass, backtest screens, forward decides), `catalogue.json` (entries, stops, targets), `ideas/` (the template, the ideas, the families) |
 
 ## Data
 

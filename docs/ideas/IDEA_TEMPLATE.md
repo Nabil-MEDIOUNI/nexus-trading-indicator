@@ -54,7 +54,7 @@ tradermonty/claude-trading-skills, 2026-11-06.)
 
 1. **The rules came first.** `rules.md` holds the event, the trade and the grid of step 2 below, dated before the run.
    Missing: blocked.
-2. **Enough trades.** At least 30 on the learning years and enough days for the whole day p value. Fewer: not judged yet.
+2. **Enough trades.** At least 100 on the learning years and enough days for the whole day p value. Fewer: not judged yet.
 3. **A plateau, not a peak.** The neighbours of the chosen trade, written in `rules.md` before the run: the window's edges 15
    and 30 minutes either way, the stop at 50 to 150 percent of its distance, the targets from 1.5R to 3R. The setup holds only
    when most of that region is above 0R too. One good cell in a grid of bad ones is a peak, and a peak is luck.
@@ -64,6 +64,9 @@ tradermonty/claude-trading-skills, 2026-11-06.)
 6. **Not too good.** A win rate over 90 percent, or no losing year at all, stops the gate for a lookahead and data check
    before anything else is read.
 7. **The sealed year**, read once at the end on the rules as written.
+8. **Shadow, then the forward record.** The gate above earns a place in the detector in shadow only. The setup goes live
+   when its forward trades pass the bar of `docs/the-bar.md`: the Wilson 95 percent lower bound of its win rate above 40
+   percent at 1.5R, total R above zero, no single coin or week carrying the total.
 
 ## 5. What is proven
 

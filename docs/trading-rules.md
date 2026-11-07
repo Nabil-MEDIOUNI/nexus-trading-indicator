@@ -105,6 +105,8 @@ location, the confirmation, the entry, the risk, the target, the EMA check and t
 weakness at a time, and never change the system because of one trade. A setup is reviewed only once it fades over 30 forward
 trades, winners and losers together, and the answer is to keep it or retire it, never to twist it.
 
+The bar a setup must pass before it goes to shadow, and from shadow to live, with its numbers, is in [the-bar.md](the-bar.md).
+
 ## Words
 
 - **Window, session, killzone:** a fixed time window each day. Nexus draws each one as a box on the chart.
