@@ -4,7 +4,10 @@ Copy this file to `IDEA_<nn>_PROMPT.md` at the root, fill in section 1 with the 
 
     /loop Read IDEA_<nn>_PROMPT.md and run it from where docs/ideas/idea-<nn>/progress.md says, until the idea is done.
 
-The method was learned on idea 2. Its code in `cockpit/research/ideas/idea-02/` is the base the next idea copies or imports. `CLAUDE.md` and the lessons of `docs/ideas/README.md` hold.
+Every run works under the skill `studying-trade-ideas` (`.agents/skills/studying-trade-ideas/`): load it first in every
+session. It holds the research protocol, the reading, the rule for conclusions, the honesty rules and the clean
+implementation rules, with their sources. The method was learned on idea 2. Its code in `cockpit/research/ideas/idea-02/`
+is the base the next idea copies or imports. `CLAUDE.md` and the lessons of `docs/ideas/README.md` hold.
 
 ## 1. The idea, in the trader's words
 

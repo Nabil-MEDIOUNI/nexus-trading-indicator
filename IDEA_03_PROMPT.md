@@ -1,0 +1,213 @@
+# Idea 3: London reaches an untouched Asia level, the reversal read the trader's way
+
+Run with:
+
+    /loop Read IDEA_03_PROMPT.md and run it from where docs/ideas/idea-03/progress.md says, until the idea is done.
+
+Load the skill `studying-trade-ideas` first, every session, and work under it: its research protocol, its reading order,
+its ladder for conclusions, its honesty rules (mistakes written in `progress.md`, a surprise is a bug until proven
+otherwise, `systematic-debugging` on every surprise) and its clean implementation rules apply to every step below. Then
+read, every session: `CLAUDE.md`, `docs/trading-rules.md`, `docs/the-bar.md`, `docs/ideas/README.md` (its eleven lessons
+hold), `docs/ideas/IDEA_TEMPLATE.md` (the gate of its section 4 is the verdict), then `docs/ideas/idea-03/progress.md` and
+the latest dated section of `docs/ideas/idea-03/rules.md`. The shared code is `cockpit/research/ideas/lib/`, the worked
+example `cockpit/research/ideas/idea-02/` (its `events.js` already builds this very event's table). The idea's own code goes
+to `cockpit/research/ideas/idea-03/`, its data to `%LOCALAPPDATA%/nexus-trading-indicator/idea-03/`, its documents to
+`docs/ideas/idea-03/`. Every step writes its rules into `rules.md` as a dated section before it runs, counts every try, and
+ends with every suite green (unit, server, lint, the browser files it touched) and a conventional commit in the submodule,
+never a push. The trader's words below decide. Where this prompt and a template line differ, the trader's words win and the
+difference is written in `rules.md`.
+
+## 1. The idea, in the trader's words (2026-11-07)
+
+**The window.** London, 08:00 to 11:00 Berlin most of the year, 02:00 to 05:00 New York. The sessions are anchored in New
+York time, as the trader's pine draws them, so for a few weeks in March and October the Berlin clock shifts an hour. The Asia
+box is 20:00 to 24:00 New York.
+
+**The condition.** Both Asia levels, the high and the low of the box, stay untouched by any 1m wick from the box's close
+until London opens.
+
+**The event.** London touches one of the two levels. The first touch is the event, its side is the side of the level, its
+moment the touch minute. One event a day on a coin: "we're trading once, one level touch, we either go reversal or we go
+continuation, the second touch is no longer valid."
+
+**The reversal, the trade the trader is confident in.** After the touch, a 5m change of character against the sweep closes
+inside London. The entry is at that close. "The 5 minute change of character happens before the 15 minute one, so I am aiming
+for 5 minutes more, but keep 15 minutes in mind, always check it in parallel, as a learning path." The stop sits beyond the
+sweep's extreme, the leg that touched the level. The target is a level that says why: the other Asia level, the London open,
+the previous day high or low, the previous 4H high or low, a fair value gap, a swing point, an S/R channel, a liquidity level.
+"I would never take a target under 1R. But yes, I would take 1R plus, up to 2R, 3R. What matters is we need to be certain where
+and why. Sometimes it's vague, that's why it pushes us to target a lower risk to reward. Usually the market moves faster to a
+target than to aim for a higher target and then never reach it." 1.5R is the default aim when no level decides.
+
+**The entry fills inside London.** A change of character that closes at 10:45 with no entry before 11:00 is no trade. The
+trader's other idea (the entry after London closes) is a different idea, not this one.
+
+**The continuation.** The same touch, the price keeps going. "So far I understand how reversal works, but I don't know how
+continuation would work. Continuation must have a story as well, I'm just not sure what. Maybe there's been a BOS after the
+Asia sweep, maybe the market is too bearish, maybe RSI or volume can help, maybe a certain Nexus mashup or a level. It's your
+job to find the way and make the London Asia sweep idea whole." So the loop looks for the continuation story the way it
+reads the reversal, from the candidates the trader named and from what the continuation days share, and brings it back
+written as a story the trader can say yes or no to. The idea is whole when, at the touch, the reading tells the two stories
+apart and names the trade on each side.
+
+**The levels.** "Previous day low or high, they are also levels, it could be a target, it could be a stop loss, it could be an
+entry from there. Sometimes the market is just perfect, brings you the perfect setup, and we need to use these levels."
+
+**The reading.** "Don't look at the point of where the change of character happened only, look at the range of candles, up to
+a full day to a week, see what happens before, have the full picture, all the timeframes, all the Nexus features, RSI and
+volume. The change of character after the Asia sweep is the final piece of the puzzle, it confirms we need to enter, when and
+there." A system that sees one pixel in an ocean is not how a trader works. Section 3 is that reading, written down.
+
+**Learning.** "What makes a trade lose? Because we didn't follow the rules, or the market just didn't go our way while we
+followed the rules. From the losers, become winners, that's how we iterate. If the 15 minute is valid we need to know."
+
+**The trader's example trades.** 27 positions drawn and locked on the Reviews page on 2026-11-07 (17 October to 7 November
+2026, exported to `%LOCALAPPDATA%/nexus-trading-indicator/idea-03/examples.json`, a table in `docs/ideas/idea-03/examples.md`).
+They were drawn knowing the outcome, so they check the event and the trade's anatomy and are never evidence. What they showed
+when read on 2026-11-07: entry at the 5m change of character line in 25 of 27, the stop 0.01R to 0.1R beyond the sweep
+extreme in 26 of 27, the 15m never the trigger, targets of 1.04R to 2.03R, 23 reached, 3 stopped, 1 unfilled. Two of the three
+losses entered in London's last 15 minutes or after it. Of the 39 events the trader left, 22 never printed a 5m change of
+character against the sweep inside London, clustered on two days when the whole market pushed the same side. The trader could
+not tell on many left days whether they were a trade or chop: "that's your role here."
+
+## 2. What idea 2 already found on this event, so nothing is pretended
+
+Idea 2 (2026-11-06, `docs/ideas/README.md`) studied the same event with the funnel method and ended with no setup: London
+leaned to continuation a few points over a random entry, the Nexus levels held the pullbacks no better than chance, and every
+setup tried failed an unseen period or faded. Its best context earned +0.26R a trade on the learning years and +0.01R on the
+year it never saw. That stands and is quoted in `rules.md` before the first run. What is different now: the trade is the
+trader's exact trade (section 1), not a funnel branch, and every event is read as a story (section 3), not as a row. If the
+exact trade does not beat idea 2's numbers, the report says so with its numbers and the idea ends.
+
+## 3. The reading: how every event is read
+
+The reading is a fixed order, top down, written before the first case file into `docs/ideas/idea-03/reading.md` with its
+sources, and applied the same way to every event by code (`cases.js`) and by hand on the samples of section 4 step 2. The
+order and the jobs of the timeframes come from the practice of discretionary traders (regime on the weekly, direction on the
+daily, zones on the 4H, mechanics on the 1H, timing on the 15m and 5m, the fill on the 1m), from the eye tracking of
+professional traders and the chunking literature (de Groot, Chase and Simon: an expert sees configurations, not pieces), and
+from the finding that language models reason badly over raw numbers and better over structured, named features (Agent
+Trading Arena, EMNLP 2025, and the earlier rounds in the memory of 2026-11-07). Every reading is done on candles closed before
+the moment, through the engine's own ports (`engine/entry-state.js`, `engine/drawn.js`, `research/ideas/lib/levels.js`),
+never on an image.
+
+1. **The week before the day.** Weekly and daily swing and internal structure, the daily EMA state, the previous week's high
+   and low and whether they were taken, the daily RSI and its last divergence, the daily range against its 20 day median.
+   What the market did the last five days: trend, range, or a reversal in progress.
+2. **The day before.** The previous day's direction, its high and low (alive or taken), where the day closed in its range,
+   the 4H swings and the last 4H break, the 4H FVGs still open, the 4H liquidity levels still live, the 4H S/R channels.
+3. **The night.** Asia's direction, its range against the 20 day median, where Asia closed in its range, the 1H structure
+   and the last 1H break, the 1H FVGs and liquidity, the 1H RSI, the volume of the Asia box against the box before.
+4. **London until the touch.** Where London opened against the Asia box, the path from the open to the touch (straight, a
+   retrace first, a fake move the other way), the minutes into London, how many other coins touched the same side by then
+   (`wide.sameSideByNow`), BTC's structure and its SMT.
+5. **The sweep.** How far beyond the level the push went before the change of character, in R and in Asia ranges, how long,
+   the 1m volume of the touch against the hour before, whether the first 5m close was inside or beyond the level, the 15m
+   structure and the 15m RSI at the touch, the 5m RSI and its divergence.
+6. **The change of character.** The 5m candle that made it, its close, the line it broke, the minutes since the touch, the
+   15m state beside it (turned, not turned, or turned first), the EMAs at the close, the FVG the entry sits in or near, the
+   volume of the turning leg against the sweep leg.
+7. **The map for the trade.** Every level the chart draws within 4R of the entry, each with its kind, its distance in R and
+   whether it is alive: the other Asia level, the London open, PDH, PDL, P4HH, P4HL, PWH, PWL, the 5m and 15m swing points,
+   the FVGs on the 5m, 15m, 1H and 4H, the S/R channels, the liquidity levels, EQH and EQL, the EMAs. The stop candidate
+   beyond the sweep extreme and the next level beyond it. The target candidates in order of distance.
+8. **What happened.** The path after the close, in R: the worst excursion against, the best for, the first level reached, the
+   time to each target candidate, whether the London open, the other Asia level, PDH or PDL were reached by London's close,
+   by 14:00 Berlin, by the day's end, whether price went back beyond the sweep extreme (the trap), and where the move ended.
+9. **The story in words.** Five to eight sentences, one ordered story from the week to the fill, written by code from the
+   fields with `lab_claude.story` as the base, and by hand on the samples. No judgement in the story, the judgement is a
+   separate line: the trade as the trader would have taken it (side, entry, stop, target and why), or no trade and why.
+
+## 4. The steps, in order
+
+**Step 0, set up (one session).** `docs/ideas/idea-03/` with `rules.md` (section 1 quoted, the idea 2 numbers quoted, the
+sets below), `progress.md`, `reading.md`, `examples.md`. The years: every coin from 2022-01-01, 15 coins (BNB from
+2025-04-22, JTO from 2023-12-20, JUP from 2024-01-31). The learning years are 2022-01-01 to 2025-11-06. The sealed year is
+2025-11-07 to 2026-11-07, written sealed, read once in step 7. The trader's 27 examples lie inside the sealed year: they
+are checks of the event and the anatomy, read in step 0 and step 3 only as checks, never as results. Read the 27 with the
+reading of section 3 and write in `examples.md` what the reading says and where the trader's drawn trade differs from the
+reading's trade. The method must give the trader's entry on at least 25 of 27 before step 1 starts, else the reading is wrong,
+not the trader.
+
+**Step 1, the event table.** `events.js` of idea 2 as it is, or imported, on every coin and year of the sets: set aside and
+why, not reached, event with its side and touch minute, everything known at the touch. The checks of lesson 3: the unit tests
+on the trader's two example days (XRP 17 October 2026 an event at 08:14, a day with a level touched before London set
+aside), the cut test on 1,000 events, the second reading of 1,000 days from the words in Python. The counts first, by year
+and coin, and the count of days with 5 or more coins at the same side.
+
+**Step 2, a case file for every event, the reading of section 3.** `cases.js` writes one line per event with every field of
+section 3 and the story. Then the reading by hand: a seeded sample, 60 reversal days that reached the London open, 60 that
+went back beyond the sweep extreme, 60 with no change of character inside London, each read on the Cockpit's replay chart
+(the trade posted to a probe server with `NEXUS_WARM=0` and a copy of the data, never the trader's server) with
+`engine/entry-state.js` at the moment, the story written by hand in `docs/ideas/idea-03/cases/<coin>-<day>.md`. The hand
+readings are compared with the code's story field by field: a field the hand reading needs that the code lacks is added to
+the code, and the sample is read again. Nothing is counted in this step.
+
+**Step 3, the anatomy of the reversal.** For every event with a 5m change of character against the sweep closed inside
+London (and, beside it, the 15m change of character, the learning path): the entry at the close, the stop beyond the sweep
+extreme, and from there how often price reaches 1R, 1.5R, 2R and 3R before the stop, and how often each level of the map is
+reached before the stop, against a random minute after the touch raced from its own price (lesson 8), by year and coin
+group, from whole days. The grid of `rules.md` before the run: the stop at 50 to 150 percent of its distance, the targets 1R
+to 3R and each level kind, the window's edges (the entry allowed until London's close, and the variant with the trading
+rules' 30 and 10 minutes), the latest change of character (any inside London, and 30, 60, 90 minutes after the touch).
+Every cell counted, the shuffled count beside.
+
+**Step 4, the trade on the strict player.** The reversal trade as the trader drew it, played by `server/lab_result.py`
+`play_strict` in both records, on the learning years only, against the random entry, by year and coin group, on the account
+(`engine/prop-math.js`). The target rule written first: the nearest level of the map that pays 1R or more, else 1.5R, and
+the variants of the grid. The register of `the-bar.md` section 5 for every variant. The bar at each target R is the Wilson 95
+percent lower bound above the break even of that R (50 percent at 1R, 40 percent at 1.5R, 33 percent at 2R), on the forward
+record later, and on the learning years now only as the screen.
+
+**Step 5, learning from the losers, the trader's way.** Every loser of the chosen trade is read with section 3 and sorted:
+a rule not followed (the entry outside London, the change of character later than the cutoff, the stop inside the sweep, a
+target with no level), or the rules followed and the market went the other way. For the second kind, what the case files
+share (the touch minutes, the same side count, the sweep depth, the 15m and 1H alignment, the previous day level taken, the
+first 5m close) against the winners, from whole days, with the shuffled count beside. A refinement is one written rule,
+tested once on the learning years, counted in the register, kept only when it holds in every year and keeps the trader's
+examples as trades. The same for the 15m path: it is reported beside the 5m, it replaces nothing unless the trader says so.
+
+**Step 6, the continuation story.** The continuation days are the events with no change of character against the sweep
+inside London, and those whose change of character failed (price back beyond the sweep extreme). First what their case
+files share against the reversal days, by year, from whole days, with the shuffled count beside: the trader's candidates
+first (a 5m or 15m BOS with the sweep after the touch, the daily and 4H bias against the level, the 15m and 1H alignment,
+the 15m and 5m RSI at the touch, the volume of the touch against the hour before, the previous day level taken by the
+touch, a Nexus combination, a level beyond the Asia level that the push ran to), then what the reading finds on its own.
+Each candidate is a written rule in `rules.md` before it is counted, every try in the register. Then the continuation trade
+built only from what the continuation days share: the entry (the first 5m close beyond the level, the BOS close, or the
+return to the level), the stop beyond the level the other way, the target at the level the push reached in 6 of 10 cases,
+1R or more, inside London, played on the strict player against the random entry on the learning years, the same grid and
+the same gate as the reversal. The result is one story in `docs/ideas/idea-03/continuation.md` in words the trader can say yes
+or no to, with its numbers, and one decision rule at the touch that tells the two stories apart, with how often it is right
+by year. The continuation trade is played on the sealed year in step 7 only if it passed the learning years, beside the
+reversal, each read once.
+
+**Step 7, the sealed year, read once.** The chosen reversal trade, and the continuation trade if it passed, unchanged, on
+2025-11-07 to 2026-11-07, both records, against the random entry. The trader's 27 examples are listed beside the sealed year's trades: each example found, not found,
+or found differently, as a check of the event, never as a result.
+
+**Step 8, the verdict and the trader's pages.** The gate of the template's section 4 in its order, the first failing check is
+the verdict with its numbers. `docs/ideas/idea-03/VALIDATION.md`, the verdict row in `docs/ideas/README.md`, the family in
+`docs/ideas/families.md`. The trades that hold go to the Backtest page in one import (`/api/lab/findings/import`, source
+`autopsy`). Nothing to the Reviews page. Nothing to the detector: the run ends with the backtest, its win rate and R, and
+the rules. What happens after that is the trader's decision, not the loop's.
+
+## 5. What the loop must never do
+
+- Never start before `rules.md` holds the dated section of the step.
+- Never read the sealed year before step 7, never twice.
+- Never change the event or the trade from the trader's words without quoting the trader. A question for the trader goes
+  into `progress.md` under "Questions for the trader" and the step continues on the variant the trader's examples support.
+- Never touch the trader's server on 1111 except for the one import of step 8. A probe server runs on another port with
+  `NEXUS_WARM=0` and `NEXUS_JOURNAL_DIR` on a copy, and is stopped by its pid.
+- Never put a picture in the repo. Screenshots go to the scratchpad.
+- Never push. Never mention fees. Everything in R.
+- Never report a result without its numbers, its tries and its shuffled count.
+
+## 6. When it is done
+
+The idea is done when step 8 is written, `progress.md` says "done" with the date, and the trader has the verdict, the
+reading, the losers' sorting, the continuation story, the mistakes made and the open questions in one report,
+`docs/ideas/idea-03/report.md`, written as the skill's `references/conclusions.md` says: every statement with its level
+(observation, pattern, hypothesis, tested claim, verdict), the calibration words only, every number in a table, plain
+words, short sentences, no dash, no semicolon.

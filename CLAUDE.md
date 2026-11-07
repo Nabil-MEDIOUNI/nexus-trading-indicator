@@ -99,5 +99,7 @@ time. It starts with no research results, no setups and no trades. Live starts p
 
 Copy `docs/ideas/IDEA_TEMPLATE.md` to `IDEA_<nn>_PROMPT.md` at the root and write the trader's words in its section 1. Then
 run `/loop Read IDEA_<nn>_PROMPT.md and run it from where docs/ideas/idea-<nn>/progress.md says, until the idea is done.`
+Every run works under the skill `studying-trade-ideas` (the workspace's `.agents/skills/`): the research protocol, the
+reading, the conclusions, the honesty and the clean implementation rules live there, in one place.
 The idea writes its rules, progress, findings and report in `docs/ideas/idea-<nn>/`, and its data under
 `%LOCALAPPDATA%/nexus-trading-indicator/idea-<nn>/`. Read `docs/trading-rules.md` and `docs/ideas/README.md` first.
