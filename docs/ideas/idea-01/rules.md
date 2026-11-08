@@ -1645,6 +1645,22 @@ trade per coin and day (the first to fill), 150 trades a year or more on the tes
 failed at 1 percent risk. Every cell looked at is a try and is counted. The trader's locked trades are counted every round
 (found: the same coin, day and side, filled within 30 minutes of the trader's entry, a winner).
 
+## 2026-11-08 14:59, phase 8 round 1b: the honest book, nested walk-forward
+
+Written after the screen of round 1 and before reading any book of it. The rule of 14:13 kept a category when it held 55
+percent in 4 of the 5 test years. That rule looks at the test years to choose, so a book of those categories is not a
+test of anything: its 57.4 percent and 45 accounts passed and 7 failed are chosen after the fact and are not reported as
+a result.
+
+The honest book, written now: for a book year Y (2024, 2025 and 2026), a category is taken when it was chosen for Y on the
+years before Y (the 14:13 bar) and it was also chosen for at least two earlier test years and reached 55 percent in each
+of them with 5 trades or more. Only its trades of year Y count. One trade per coin and day, the first to fill. The same
+for the luck: the shuffled screens are not kept per choice, so the book is read against the share of chosen trades that
+win in the year after, compared with the cell's own trades without facts.
+
+Reported: the book year by year, its accounts in real order at 1 and 0.5 percent, the locked trades found.
+
+
 ## The register of tries
 
 | Date | Step | The rule in one line | Trades | Won | R a trade | Years held | Shuffled | Decision |
@@ -1688,3 +1704,4 @@ failed at 1 percent risk. Every cell looked at is a try and is counted. The trad
 | 2026-11-08 13:27 | P7 F1 | the flip: the 5m reversal after a stopped continuation | 56 flips | 37.5 percent | -0.129R | | | no progress: the flip loses |
 | 2026-11-08 13:27 | P7 F2 | one trade at a time per coin and day | 1,017 on the test years | 46.2 percent | +0.277R | | | no progress: 29 passed and 2 failed, the R a trade lower |
 | 2026-11-08 13:27 | P7 F3 | every 5m reversal beside the book | 4,120 RVM | 38.8 percent | -0.067R | | | no progress: the plain 5m reversal loses, 49 passed and 17 failed |
+| 2026-11-08 15:05 | P8 r1 | the map's grid, every fact alone and in pairs, chosen by 55 percent on the years before, 20 shuffles | 2,488,171 tries | the honest book 53.6 percent | +0.006R | 2024 to 2026 | | no progress: the facts chosen by win rate do not carry, the book is break even. The guard: change the approach |
