@@ -1,6 +1,6 @@
 # Idea 1: the map of the full search
 
-Written by `node cockpit/research/ideas/idea-01/map.js` from `map.json`. The method is `search-plan.md`. 64 rows: 18 open, 11 running, 35 screened, 0 kept, 0 dropped.
+Written by `node cockpit/research/ideas/idea-01/map.js` from `map.json`. The method is `search-plan.md`. 65 rows: 18 open, 11 running, 35 screened, 1 kept, 0 dropped.
 
 ## Entries
 
@@ -119,6 +119,7 @@ Written by `node cockpit/research/ideas/idea-01/map.js` from `map.json`. The met
 | Row | What | State | Round | Result |
 |---|---|---|---|---|
 | B1 | the kept categories as one book, one trade per coin and day | open |  |  |
+| K1 | the fake move continuation (London first moved the other way) on the first 5m and 15m close beyond and break, with absorption at the touch: 1.2R 58.5 percent, +0.263R, 57 a year, 12 passed and 0 failed | kept | p8r13 | holds on the honest years and on 2022 to 2025 (round-p8-13.md) |
 
 ## The last check
 

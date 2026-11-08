@@ -1927,6 +1927,18 @@ before.
 rule: trades a year, win rate, R a trade, accounts in real order at 1 and 0.5 percent, the trader's locked winners found.
 
 
+## 2026-11-08 17:49, phase 8 round 13: the continuation stories that hold, grown
+
+Written before the run. Round 12: on the honest years the continuation categories hold best (C5, the fake move first, 51.6
+percent +0.531R, the absorption at the touch 50.6 percent +0.472R). Round 13 keeps their stories and their stop (1 15m ATR
+past the far side), the book's skips (4 or more coins at the same side, an Asia range over 1.25 times its usual, a risk over 1
+percent of the price) and the trader's floor, and grows them on grid m2: the first 15m close beyond, the first 5m and 15m
+break, the targets 1.2 and 1.5R beside 2R. The stories: F (London moved the other way first, discover's path "fake first"),
+A (absorption at the touch, context-CX2, for the first 5m close only). Fixed now: 4 entries times 3 targets for F, 3 targets
+for A: 15 tries. Read every year, the honest years (2019 to 2021, Nov 2025 to Nov 2026) apart, trades a year, win rate, R a
+trade, accounts at 1 percent, and with one trade per coin and day, the whole set as a book.
+
+
 ## The register of tries
 
 | Date | Step | The rule in one line | Trades | Won | R a trade | Years held | Shuffled | Decision |
@@ -1979,4 +1991,5 @@ rule: trades a year, win rate, R a trade, accounts in real order at 1 and 0.5 pe
 | 2026-11-08 17:16 | P8 r10 | 16 hand-built categories, stops measured on 2019 to 2023, read on 2024 to 2026 | 16 tries | 15m D2 A 59.5 percent, 15m D2 B 71.9 | +0.130R and +0.096R on 15 and 11 a year | 2024 to 2026 | | partial: a high win rate with a measured stop, but R near 0 except the 15m with the 4H location, too few trades |
 | 2026-11-08 17:24 | P8 r11 | the entry after the second sweep, near targets, 5m and 15m, D1 and D2 | 16 tries | 5m D1 at the Asia middle 33 percent | +0.103R then +0.085R | 2019 to 2023, 2024 to 2026 | | no progress: near break even, no high win rate |
 | 2026-11-08 17:48 | P8 r9 | every fact on every grid, the trader's floor, 10 shuffles | 8,364,332 tries | the 10 strongest 14.0 percent | -0.125R, shuffles -0.245 to +0.205R | 2022 to 2026 | | no progress: the screening of facts ends here |
-| 2026-11-08 17:50 | P8 r12 | the phase 6 book, G1 and RVMK skip the continuation day signs | 1 try | 46.4 percent on the honest years | +0.306R against +0.289R, fewer trades and accounts | honest years | | a wash: it helps RVMK and hurts G1. The continuation categories hold best on the honest years |
+| 2026-11-08 17:49 | P8 r12 | the phase 6 book, G1 and RVMK skip the continuation day signs | 1 try | 46.4 percent on the honest years | +0.306R against +0.289R, fewer trades and accounts | honest years | | a wash: it helps RVMK and hurts G1. The continuation categories hold best on the honest years |
+| 2026-11-08 17:55 | P8 r13 | the fake move and absorption continuation stories on 4 entries, 1.2, 1.5 and 2R | 15 tries | the book at 1.2R 58.5 percent | +0.263R, 12 passed, 0 failed | 2019 to 2026, honest years 57.1 percent | every F entry positive in both periods | progress: the first category family that holds |

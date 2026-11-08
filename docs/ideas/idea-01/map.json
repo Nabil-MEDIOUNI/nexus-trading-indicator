@@ -464,6 +464,14 @@
       "dim": "sequence",
       "name": "the sweep fills a 1H or 4H fair value gap and turns",
       "state": "open"
+    },
+    {
+      "id": "K1",
+      "dim": "book",
+      "name": "the fake move continuation (London first moved the other way) on the first 5m and 15m close beyond and break, with absorption at the touch: 1.2R 58.5 percent, +0.263R, 57 a year, 12 passed and 0 failed",
+      "state": "kept",
+      "round": "p8r13",
+      "result": "holds on the honest years and on 2022 to 2025 (round-p8-13.md)"
     }
   ]
 }
