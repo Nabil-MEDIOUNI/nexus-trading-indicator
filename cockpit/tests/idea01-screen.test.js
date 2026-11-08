@@ -59,3 +59,15 @@ test("the top book takes the strongest story of the year, its count weighed in",
   assert.strictEqual(book.trades, 1);
   assert.strictEqual(book.win, 100);
 });
+
+// round 4 (rules.md 2026-11-08 15:48): the luck check shuffles a trade's own facts only among trades of its entry and year
+test("a trade's own facts are shuffled within its entry and year, never across them", () => {
+  const plays = [];
+  for (let i = 0; i < 20; i++) plays.push({ eid: "5m close", y: 3, own: [`a${i}`] });
+  for (let i = 0; i < 20; i++) plays.push({ eid: "15m close", y: 3, own: [`b${i}`] });
+  const out = S.shuffledOwn(plays, 1);
+  assert.ok(out.slice(0, 20).every((o) => o[0].startsWith("a")));
+  assert.ok(out.slice(20).every((o) => o[0].startsWith("b")));
+  assert.deepStrictEqual(out.slice(0, 20).map((o) => o[0]).sort(), plays.slice(0, 20).map((p) => p.own[0]).sort());
+  assert.notDeepStrictEqual(out.slice(0, 20).map((o) => o[0]), plays.slice(0, 20).map((p) => p.own[0]));
+});

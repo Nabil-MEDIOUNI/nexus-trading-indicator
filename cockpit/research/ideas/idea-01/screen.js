@@ -16,7 +16,7 @@ const SETS = ["unseen", "learning", "sealed"], YEARS = ["2019", "2020", "2021", 
 const TEST = ["2022", "2023", "2024", "2025", "2026"];
 const BAR = { n: 40, win: 0.55, r: 0.1, liftN: 50, lift: 0.05, top: 15 };
 // how a cell is chosen: "win" (round 1, rules.md 14:13) or "r" (round 2, 15:01), set by --by
-const MODE = { by: "win", n: 60, r: 0.15, lift: 0.1 };
+const MODE = { by: "win", n: 60, r: 0.15, lift: 0.1, tradeFacts: false };
 const SLOP = [0, 0.5, 1];
 const lines = (f) => (fs.existsSync(f) ? fs.readFileSync(f, "utf8").split("\n").filter(Boolean).map((l) => JSON.parse(l)) : []);
 
@@ -94,12 +94,49 @@ function playsOf(round) {
   const early = { minutes: [], wait: [] };
   for (const r of rows) for (const [eid, pl] of Object.entries(r.plays)) if (pl.res && r.year < "2022") { early.wait.push(pl.wait); early.minutes.push(minutesOf(r, eid)); }
   const cutM = tercile(early.minutes), cutW = tercile(early.wait), plays = [];
+  const T = MODE.tradeFacts ? tradeFactsOf(rows) : null;
   for (const r of rows) for (const [eid, pl] of Object.entries(r.plays)) {
     if (!pl.res) continue;
+    const own = [`minutes from the touch=${bucket(minutesOf(r, eid), cutM)}`, `wait to the fill=${bucket(pl.wait, cutW)}`];
+    if (T) own.push(...T(r, eid));
     // riskAtr: the price over the ATR, so that a risk in percent of the price times it over 100 is the risk in ATR
-    plays.push({ k: `${r.coin}|${r.day}`, coin: r.coin, side: r.side, y: YEARS.indexOf(r.year), eid, fillAt: pl.fillAt, riskAtr: pl.atr > 0 ? pl.p / pl.atr / 100 : null, res: pl.res, own: [`minutes from the touch=${bucket(minutesOf(r, eid), cutM)}`, `wait to the fill=${bucket(pl.wait, cutW)}`] });
+    plays.push({ k: `${r.coin}|${r.day}`, coin: r.coin, side: r.side, y: YEARS.indexOf(r.year), eid, fillAt: pl.fillAt, riskAtr: pl.atr > 0 ? pl.p / pl.atr / 100 : null, res: pl.res, own });
   }
   return plays;
+}
+
+// round 4 (rules.md 15:48): the facts at the trade's own moment, the setup's context, the coins together
+const PATH_OF = { "5m close": "5m", "5m line": "5m", "15m close": "15m", "15m line": "15m", "the first 5m close beyond": "first close", "the first 5m break with the push": "break", "the first 15m close beyond": "15m first close", "the first 15m break with the push": "15m break" };
+const CONTEXT_OF = { "5m": "B0", "15m": "R15", "first close": "CX2", break: "CB2" };
+const TRIG_NUM = ["rsi", "vol", "legRatio"];
+function tradeFactsOf(rows) {
+  const trig = new Map(), ctx = new Map(), moments = new Map();
+  for (const s of SETS) {
+    const dir = C.dataRoot(s);
+    for (const x of lines(path.join(dir, "trigfacts.jsonl"))) trig.set(`${x.coin}|${x.day}|${x.path}`, x.f);
+    for (const [p, setup] of Object.entries(CONTEXT_OF)) for (const x of lines(path.join(dir, `context-${setup}.jsonl`))) ctx.set(`${x.coin}|${x.day}|${p}`, x);
+    for (const x of [...lines(path.join(dir, "paths.jsonl")), ...lines(path.join(dir, "cont-paths.jsonl"))]) { const k = `${x.day}|${x.path}`; if (!moments.has(k)) moments.set(k, []); moments.get(k).push({ coin: x.coin, side: x.side, at: x.closeAt }); }
+  }
+  // the terciles of the numbers at the trigger, on 2019 to 2021
+  const cuts = {};
+  for (const [k, f] of trig) if (k.split("|")[1] < "2022") for (const [tf, v] of Object.entries(f)) for (const n of TRIG_NUM) { const key = `${tf} ${n}`; (cuts[key] = cuts[key] || []).push(v[n]); }
+  for (const key of Object.keys(cuts)) cuts[key] = tercile(cuts[key]);
+  return (r, eid) => {
+    const p = PATH_OF[eid], out = [];
+    const f = trig.get(`${r.coin}|${r.day}|${p}`);
+    if (f) for (const [tf, v] of Object.entries(f)) for (const [n, x] of Object.entries(v)) {
+      if (TRIG_NUM.includes(n)) { const b = bucket(x, cuts[`${tf} ${n}`]); if (b) out.push(`at the trigger ${tf} ${n}=${b}`); } else if (x != null) out.push(`at the trigger ${tf} ${n}=${x}`);
+    }
+    const c = ctx.get(`${r.coin}|${r.day}|${p}`);
+    if (c) for (const [n, x] of Object.entries(c)) if (!["coin", "day", "setup"].includes(n) && x != null) out.push(`context ${n}=${x}`);
+    const mine = (moments.get(`${r.day}|${p}`) || []).find((m) => m.coin === r.coin);
+    if (mine) {
+      const earlier = (moments.get(`${r.day}|${p}`) || []).filter((m) => m.coin !== r.coin && m.side === mine.side && m.at < mine.at);
+      if (r.coin !== "BTC") { const btc = (moments.get(`${r.day}|${p}`) || []).find((m) => m.coin === "BTC"); out.push(`BTC turned earlier=${!btc ? "BTC has none" : btc.side === mine.side && btc.at < mine.at ? "yes" : "no"}`); }
+      out.push(`coins turned earlier=${earlier.length === 0 ? "0" : earlier.length <= 3 ? "1 to 3" : "4 or more"}`);
+    }
+    return out;
+  };
 }
 function minutesOf(r, eid) {
   if (/^15m/.test(eid)) return r.m15;
@@ -187,11 +224,22 @@ function shuffled(factsOf, seed) {
   return out;
 }
 
+// round 4 (rules.md 15:48): the trade's own facts shuffled across the trades of the same entry and year
+function shuffledOwn(plays, seed) {
+  let a = (seed * 7 + 13) >>> 0;
+  const rnd = () => { a = (a + 0x6d2b79f5) >>> 0; let t = a; t = Math.imul(t ^ (t >>> 15), t | 1); t ^= t + Math.imul(t ^ (t >>> 7), t | 61); return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
+  const groups = new Map(), out = plays.map((p) => p.own);
+  plays.forEach((p, i) => { const g = `${p.eid}|${p.y}`; if (!groups.has(g)) groups.set(g, []); groups.get(g).push(i); });
+  for (const idx of groups.values()) { const v = idx.map((i) => plays[i].own); for (let i = v.length - 1; i > 0; i--) { const j = Math.floor(rnd() * (i + 1)); [v[i], v[j]] = [v[j], v[i]]; } idx.forEach((i, n) => { out[i] = v[n]; }); }
+  return out;
+}
+
 // every cell of every round on one set of touch facts
-function run(rounds, factsOf, ids, keep) {
+function run(rounds, factsOf, ids, keep, seed) {
   const out = [];
   for (const plays of rounds) {
-    for (const p of plays) p.ids = [...(factsOf.get(p.k) || []), ...p.own].map((x) => ids.get(x)).filter((x) => x != null);
+    const own = seed == null || !MODE.tradeFacts ? plays.map((p) => p.own) : shuffledOwn(plays, seed);
+    plays.forEach((p, i) => { p.ids = [...(factsOf.get(p.k) || []), ...own[i]].map((x) => ids.get(x)).filter((x) => x != null); });
     const cells = new Map();
     for (const p of plays) { if (!cells.has(p.eid)) cells.set(p.eid, new Set()); for (const st of Object.keys(p.res)) cells.get(p.eid).add(st); }
     for (const [eid, sts] of cells) for (const st of sts) for (const slop of SLOP) for (const c of screenCell(tradesOf(plays, eid, st, slop), ids.size)) out.push(keep ? { cell: `${eid}|${st}|${slop}`, ...c } : { Y: c.Y, n: c.facts.length });
@@ -230,6 +278,7 @@ function main() {
   const args = process.argv.slice(2), opt = (k, d) => { const i = args.indexOf(k); return i >= 0 ? args[i + 1] : d; };
   const shuffles = Number(opt("--shuffles", 20)), name = opt("--out", "round-p8-1");
   MODE.by = opt("--by", "win");
+  MODE.tradeFacts = args.includes("--trade-facts");
   const t0 = Date.now(), factsOf = touchFacts();
   const rounds = ["m1", "m2"].map(playsOf);
   const ids = new Map();
@@ -241,7 +290,7 @@ function main() {
   console.log(`real: ${real.length} choices, ${tries} tries, ${Math.round((Date.now() - t0) / 1000)}s`);
   const luck = [], luckBooks = [];
   for (let s = 0; s < shuffles; s++) {
-    const sh = run(rounds, shuffled(factsOf, 20261108 + s), ids, true);
+    const sh = run(rounds, shuffled(factsOf, 20261108 + s), ids, true, s);
     luck.push(Object.fromEntries(TEST.map((Y) => [Y, sh.filter((c) => c.Y === Y && c.facts.length).length])));
     luckBooks.push({ all: bookOf(sh), top5: topBook(sh, 5).book, top10: topBook(sh, 10).book, top20: topBook(sh, 20).book });
     console.log(`shuffle ${s + 1}: ${JSON.stringify(luck[luck.length - 1])}, book ${JSON.stringify(luckBooks[luckBooks.length - 1])}, ${Math.round((Date.now() - t0) / 1000)}s`);
@@ -270,5 +319,5 @@ function main() {
   console.log(JSON.stringify(summary));
 }
 
-module.exports = { MODE, bookOf, topBook, factsOfTouch, NUMERIC, YEARS, touchFacts, playsOf, tradesOf, screenCell, shuffled, BAR };
+module.exports = { MODE, bookOf, topBook, shuffledOwn, factsOfTouch, NUMERIC, YEARS, touchFacts, playsOf, tradesOf, screenCell, shuffled, BAR };
 if (require.main === module) main();

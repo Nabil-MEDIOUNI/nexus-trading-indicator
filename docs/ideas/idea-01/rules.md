@@ -1692,6 +1692,33 @@ The same on each of 10 shuffles. Progress only when the book of 10 beats every s
 +0.10R or more over 2022 to 2026. Else this is the third round without progress, and the trader decides the next step.
 
 
+## 2026-11-08 15:48, phase 8 round 4: the facts at the trade, the coins together
+
+The trader said go on with the rounds (2026-11-08 15:47). Written before the run. Rounds 1 to 3 read the facts at the
+touch. Round 4 reads the facts at the trade's own moment, the map's rows X12, M3 and M4, on the same grid and years.
+
+**The facts at the trigger** (`trigfacts.js`): for every moment of every path (the 5m and 15m change of character, the
+first 5m and 15m close beyond, the first 5m and 15m break), the Cockpit's entry state at its close (`tools/entry-state.js`)
+on 1m, 5m, 15m and 1h: the swing, the internal structure, the last break, the EMAs (each with or against the trade), RSI on
+the trade's side, divergence, inside a gap, inside an S/R channel, liquidity taken, the last volume against its average, the
+last leg. Numbers cut at the terciles of 2019 to 2021.
+
+**The setup's context** (`context-*.jsonl` of phase 4): RSI on 1h and 4h, volume, absorption, the turn leg, the regime,
+the draw, displacement, the body, SMT, the EMAs, a gap, for the 5m and 15m reversal and the 5m continuation entries.
+
+**The coins together** (from the paths of the same day): BTC's same moment closed earlier the same morning on the same
+side (yes, no, BTC has none), and the number of other coins whose same moment closed earlier on the same side (0, 1 to 3,
+4 or more).
+
+**The luck check, corrected.** In rounds 1 to 3 the trade's own facts (the minutes from the touch, the wait) stayed with
+their trade in the shuffles, so the shuffles kept that information. From round 4 the trade's own facts are shuffled across
+the trades of the same entry and year, the touch facts across the days of the year as before. Rounds 1 to 3 stand: their
+choices with own facts were few and their books did not beat even this weaker check.
+
+The bar and the books are round 2's and round 3's: chosen by R year by year, the book of every choice and the book of the 10
+strongest stories, each against 10 shuffles. Progress: a book that beats every shuffled book of its kind in R a trade and is
+at +0.10R or more over 2022 to 2026.
+
 ## The register of tries
 
 | Date | Step | The rule in one line | Trades | Won | R a trade | Years held | Shuffled | Decision |
