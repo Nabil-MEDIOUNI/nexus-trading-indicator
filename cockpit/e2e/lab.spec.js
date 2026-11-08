@@ -713,7 +713,7 @@ test.describe("the Lab", () => {
     const at = AT - 8 * 3600000, mine = { id: "mine|1|1", source: "mine", name: "", coin: "ALGO", tf: "15m", side: 1, entryTime: at, entry: 0.0968, stop: 0.0958, target: 0.0983, grade: null, tags: [], dialog: [], submitted: false, submittedAt: null, entryChart: null, drawings: [], rules: null, createdAt: at, updatedAt: at, deletedAt: null };
     fs.mkdirSync(path.join(app.dir, "lab"), { recursive: true });
     fs.writeFileSync(path.join(app.dir, "lab", "trades.json"), JSON.stringify([mine]));
-    await page.setViewportSize({ width: 1664, height: 900 }); // 1600 right of the rail (D148)
+    await page.setViewportSize({ width: 1832, height: 900 }); // 1600 right of the rail (D148), the rail 232px wide since 2026-11-08
     await openLab(page);
     const where = (i, mid) => page.evaluate(([i, mid]) => { const c = ChartView.chart, d = ChartView.tools.list.find((x) => x.id === "trade-position"), r = document.getElementById("cvChart").getBoundingClientRect(); const x = mid ? r.left + (c.xOf(d.points[0].t) + c.xOf(d.points[3].t)) / 2 : r.left + c.xOf(d.points[0].t); return { x, y: r.top + c.series.priceToCoordinate(d.points[i].p) }; }, [i, mid]);
     // the crosshair on the chart's top canvas, by its own grey (#9C9C9C): the share of the column near x (the vertical line sits on a candle) and of the row at y painted in that grey
@@ -851,7 +851,7 @@ test.describe("the Lab", () => {
   test("at a wide window the replay bar says its words in full, the time plain, the short words hidden", async ({ page, app }) => {
     // 2026-10-10: the Analytics gauge was also called rp-bar; its blue fill and block spans leaked into the replay bar
     seed(app, 1);
-    await page.setViewportSize({ width: 1600, height: 900 });
+    await page.setViewportSize({ width: 1768, height: 900 }); // a wide window: 1536 right of the 232px rail (2026-11-08)
     await openLab(page);
     await expect(page.locator("#rpEntry")).toBeVisible();
     await expect(page.locator("#rpEntry .lg")).toBeVisible();
@@ -1600,7 +1600,7 @@ test.describe("the Lab", () => {
     // 2026-10-06: "sidebar shall be adjustable in width where i can drag but chart should have a min width of course so
     // it's visible in a nice way"
     seed(app, 1);
-    await page.setViewportSize({ width: 1664, height: 900 }); // 1600 of room right of the rail (D148)
+    await page.setViewportSize({ width: 1832, height: 900 }); // 1600 of room right of the rail (D148), the rail 232px wide since 2026-11-08
     await openLab(page);
     const w = (sel) => page.locator(sel).evaluate((el) => Math.round(el.getBoundingClientRect().width));
     const grip = async () => { const r = await page.locator("#labResize").boundingBox(); return { x: r.x + r.width / 2, y: r.y + r.height / 2 }; };
@@ -1639,9 +1639,9 @@ test.describe("the Lab", () => {
     expect(await w(".lab-panel")).toBe(400);
     // a smaller window: the page gives way to the chart, down to its own smallest width
     await drag(300);
-    await page.setViewportSize({ width: 1344, height: 800 });
+    await page.setViewportSize({ width: 1344, height: 800 }); // below 1680 the rail keeps its icons on this page: 1276 of room
     await expect.poll(() => w(".lab-panel")).toBe(340);
-    await page.setViewportSize({ width: 1664, height: 900 });
+    await page.setViewportSize({ width: 1832, height: 900 });
     await expect.poll(() => w("#labChart")).toBe(720); // the room is back: the page takes the width the trader chose, as far as the chart allows
     expect(await w(".lab-panel")).toBeGreaterThan(500);
   });
@@ -2508,7 +2508,8 @@ test.describe("the Lab", () => {
     // the top bar: the brand over the sidebar's content, the right end over the chart's right edge
     const brand = await box(".topbar .brand"), search = await box("#labSearch"), right = await box(".topbar .top-right"), lab = await box(".lab");
     const railR = await box("#rail");
-    expect(Math.abs(brand.x + 12 - (railR.x + railR.w / 2))).toBeLessThanOrEqual(1); // D154: the 24px logo sits centred over the rail
+    const railIcon = await box("#railToday svg"); // 2026-11-08: the rail shows its names beside the icons, the logo sits over the icons
+    expect(Math.abs(brand.x + 12 - (railIcon.x + railIcon.w / 2))).toBeLessThanOrEqual(1); // D154: the 24px logo over the rail's icons
     expect(search.x).toBeGreaterThan(railR.r); // the sidebar's content right of the rail
     expect(Math.abs(right.r - lab.r)).toBeLessThanOrEqual(12);
     // one height for every control of the sidebar and the panel

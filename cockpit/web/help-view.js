@@ -73,6 +73,7 @@
   // a family's part, laid out as the Statistics page is (its tiles, cards and table): the head, five numbers, the picture beside
   // the steps in words, its variants, its years
   function setupHtml(f) {
+    if (root.HelpIdeas && HelpIdeas.has(f.family)) return HelpIdeas.html(f.family); // an idea the trader brought says itself (help-ideas.js)
     const vs = vars.filter((v) => (v.family || String(v.name).split(", ")[0]) === f.family).sort((a, b) => (b.n || 0) - (a.n || 0));
     const o = root.NexusDiagrams ? NexusDiagrams.fromSetup(vs[0] || { family: f.family, rule: {} }) : null;
     const b = f.backtest || {}, fw = f.forward || {}, off = retired.includes(f.family), win = windowOf(f.family);

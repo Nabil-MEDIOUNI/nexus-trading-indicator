@@ -9,7 +9,7 @@ test.describe("the desk (D154)", () => {
     // the trader's order (2026-11-06): trade now (Live, Chart, Reviews), the system's trades (Backtest, Forward), the account
     // and the numbers (Accounts, Statistics, Improve)
     expect(rail).toEqual(["Live", "Chart", "Reviews", "Backtest", "Forward", "Accounts", "Statistics", "Improve"]);
-    await expect(page.locator("#rail .rail-sep")).toHaveCount(2);
+    await expect(page.locator("#rail .rail-group")).toHaveCount(3); // 2026-11-08: three groups, each under its heading (they were split by lines)
     await expect(page.locator("#railToday")).toHaveAttribute("aria-current", "page");
     await expect(page.locator("#dayTab")).toBeVisible();
     await expect(page.locator("#mainTabs, #subTabs, #viewTabs")).toHaveCount(0);

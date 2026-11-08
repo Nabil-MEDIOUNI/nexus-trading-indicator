@@ -6,6 +6,9 @@ const path = require("path");
 
 // The e2e Kraken only has ALGO candles, so the chart starts on ALGO.
 test.beforeEach(async ({ page }) => {
+  // 2026-11-08: the rail shows its names from 1280px wide. These tests click candles at places measured for the chart's room
+  // beside the icon rail, so the rail is folded to its icons, as the trader can fold it
+  await page.addInitScript(() => { try { localStorage.setItem("nexusRail", "mini"); } catch (e) { /* storage blocked */ } });
   await page.addInitScript(() => { try { if (!localStorage.getItem("nexusChartView")) localStorage.setItem("nexusChartView", JSON.stringify({ coin: "ALGO", tf: "15m" })); } catch (e) { /* storage blocked */ } });
 });
 

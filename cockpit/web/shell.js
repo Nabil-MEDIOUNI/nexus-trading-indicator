@@ -174,3 +174,51 @@
   document.addEventListener("visibilitychange", () => { if (!document.hidden) ask(); });
 })();
 
+
+// 2026-11-08: the rail shows its icons only (html.rail-icons, first set in index.html before the first paint): from 768 to 1279px
+// wide, when the trader folds it with the button at its foot, and on a page that needs the width (Chart, Reviews, Backtest, Forward,
+// Statistics) below 1680px, unless the trader asked for the names. The choice is remembered in this browser ("mini" or "full"). With the
+// icons only, each area's name shows as a tip beside its icon.
+// On a phone the rail is a bar at the bottom, and More opens a sheet with the other areas: a pick, a tap outside or Escape closes it.
+(function () {
+  const rail = document.getElementById("rail"), fold = document.getElementById("railFold"), more = document.getElementById("railMore"), d = document.documentElement;
+  if (!rail) return;
+  const phone = window.matchMedia("(max-width: 767px)");
+  const pref = () => { try { return localStorage.getItem("nexusRail") || ""; } catch (e) { return ""; } };
+  function wanted() {
+    const w = window.innerWidth, p = pref(), bigChart = d.classList.contains("lab-on") || d.dataset.tab === "chart" || d.dataset.tab === "reports";
+    return w >= 768 && (w < 1280 || p === "mini" || (p !== "full" && bigChart && w < 1680));
+  }
+  function paint() {
+    const icons = wanted();
+    if (d.classList.contains("rail-icons") !== icons) { d.classList.toggle("rail-icons", icons); window.dispatchEvent(new Event("resize")); } // the chart and the tables measure their room again
+    for (const b of rail.querySelectorAll(".rail-btn")) {
+      if (b === fold || b === more) continue;
+      const word = (b.querySelector(".rail-long") || b.querySelector("span") || {}).textContent;
+      if (icons && word) { b.setAttribute("data-tip", word); b.setAttribute("data-tip-align", "right"); } else { b.removeAttribute("data-tip"); b.removeAttribute("data-tip-align"); }
+    }
+    if (fold) {
+      const say = icons ? "Show the names" : "Show icons only";
+      fold.setAttribute("aria-pressed", String(icons)); fold.setAttribute("aria-label", say);
+      fold.querySelector("span").textContent = say;
+      if (icons) { fold.setAttribute("data-tip", say); fold.setAttribute("data-tip-align", "right"); } else { fold.removeAttribute("data-tip"); fold.removeAttribute("data-tip-align"); }
+    }
+  }
+  if (fold) fold.addEventListener("click", () => {
+    try { localStorage.setItem("nexusRail", d.classList.contains("rail-icons") ? "full" : "mini"); } catch (e) { /* storage blocked: the default stays */ }
+    if (window.NexusTip) NexusTip.hide();
+    paint();
+  });
+  let frame = 0;
+  window.addEventListener("resize", () => { cancelAnimationFrame(frame); frame = requestAnimationFrame(paint); });
+  // a page with a big chart opens or closes: data-tab, or the class lab-on (only its change counts, not the rail's own class)
+  new MutationObserver((list) => { if (list.some((x) => x.attributeName === "data-tab" || String(x.oldValue || "").split(" ").includes("lab-on") !== d.classList.contains("lab-on"))) paint(); })
+    .observe(d, { attributes: true, attributeFilter: ["class", "data-tab"], attributeOldValue: true });
+  function sheet(open) { rail.classList.toggle("more-open", open); if (more) more.setAttribute("aria-expanded", String(open)); }
+  if (more) more.addEventListener("click", () => sheet(!rail.classList.contains("more-open")));
+  rail.addEventListener("click", (e) => { const b = e.target.closest && e.target.closest(".rail-btn"); if (b && b !== more) sheet(false); });
+  document.addEventListener("click", (e) => { if (!rail.contains(e.target)) sheet(false); });
+  document.addEventListener("keydown", (e) => { if (e.key === "Escape" && rail.classList.contains("more-open")) { sheet(false); if (more) more.focus(); } });
+  if (phone.addEventListener) phone.addEventListener("change", () => sheet(false));
+  paint();
+})();

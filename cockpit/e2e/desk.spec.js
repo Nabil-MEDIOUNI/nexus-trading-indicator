@@ -152,7 +152,7 @@ test.describe("the desk", () => {
     await home(page);
     for (const [id, word, want] of [["railForward", "Forward", /^\/forward/], ["railBacktest", "Backtest", /^\/backtest/], ["railReviews", "Reviews", /^\/(reviews|trade)/], ["railChart", "Chart", /^\/chart$/], ["railStats", "Statistics", /^\/stats$/], ["railToday", "Live", /^\/$/]]) {
       await page.locator("#" + id).click();
-      await expect(current(page)).toHaveText(word, { useInnerText: true }); // D179: a phone's shorter word is in the link, hidden
+      await expect(current(page)).toHaveAccessibleName(word); // D179: a phone's shorter word is in the link, hidden. 2026-11-08: the icon rail shows no word, the link keeps its name
       await expect.poll(() => path(page)).toMatch(want);
     }
   });
@@ -818,7 +818,7 @@ test.describe("the desk", () => {
     await page.locator('#helpNav [data-help-part="cycle"]').click();
     await expect(page.locator('[data-help-pane="cycle"]')).toBeVisible();
     await expect(page.locator('[data-help-pane="cycle"] .hc-steps')).not.toContainText("every night"); // nothing runs by itself (D168)
-    await expect(page.locator(".help-cycle svg.hc")).not.toContainText("every night");
+    await expect(page.locator(".help-cycle svg.hc-ring")).not.toContainText("every night");
   });
 
   test("Statistics' System view counts each day once: the backtest before the forward test's first day, the forward test from it", async ({ page }) => {
@@ -1844,6 +1844,7 @@ test.describe("the desk", () => {
     await page.goto(`/forward/trade/${encodeURIComponent(SEED.won.id)}?asof=${ASOF}`); await run("a closed trade");
     await page.goto(`/?asof=${ASOF}`); await page.waitForTimeout(800); await page.locator("#dayLogBtn").click(); await run("the log"); await page.keyboard.press("Escape");
     await page.locator("#alertsBtn").click(); await run("the bell"); await page.keyboard.press("Escape");
+    if (width < 768) await page.locator("#railMore").click(); // 2026-11-08: on a phone Help is in the sheet More opens
     await page.locator("#helpBtn").click(); await run("help");
     expect(off).toEqual({});
   });
@@ -1923,7 +1924,7 @@ test.describe("the desk", () => {
       await page.locator(`#helpNav [data-help-part="${tab}"]`).click();
       await expect(page.locator(`[data-help-pane="${tab}"]`)).toBeVisible();
       heights.push(await page.locator("#helpPage").evaluate((d) => Math.round(d.getBoundingClientRect().height)));
-      const found = await page.locator(`[data-help-pane="${tab}"] svg.hc`).evaluate((svg) => {
+      const found = await page.locator(`[data-help-pane="${tab}"] svg.hc:visible`).evaluate((svg) => {
         const out = [], rects = [...svg.querySelectorAll(".hc-node rect")].map((r) => { const b = r.getBBox(), m = r.parentNode.transform.baseVal.consolidate(); const e = m ? m.matrix : { e: 0, f: 0 }; return { x0: b.x + e.e, y0: b.y + e.f, x1: b.x + b.width + e.e, y1: b.y + b.height + e.f }; });
         const gapTo = (p) => Math.min(...rects.map((r) => Math.hypot(Math.max(r.x0 - p.x, 0, p.x - r.x1), Math.max(r.y0 - p.y, 0, p.y - r.y1))));
         const inBox = (p) => rects.some((r) => p.x > r.x0 && p.x < r.x1 && p.y > r.y0 && p.y < r.y1);
@@ -1956,11 +1957,76 @@ test.describe("the desk", () => {
       const range = document.createRange(); range.selectNodeContents(s); const r = range.getBoundingClientRect();
       return { w: s.textContent.trim(), l: r.left, r: r.right };
     }));
-    expect(boxes.length).toBeGreaterThanOrEqual(9);
     boxes.sort((a, b) => a.l - b.l);
+    // 2026-11-08, the trader: a bottom bar with the four main areas and More, the other areas in the sheet More opens
+    expect(boxes.map((b) => b.w)).toEqual(["Live", "Chart", "Reviews", "Backtest", "More"]);
     const hits = boxes.slice(1).map((b, i) => (b.l < boxes[i].r + 2 ? `${boxes[i].w} runs into ${b.w}` : null)).filter(Boolean);
     expect(hits).toEqual([]);
     expect(boxes[boxes.length - 1].r).toBeLessThanOrEqual(width);
+    for (const id of ["#railToday", "#railChart", "#railReviews", "#railBacktest", "#railMore"]) expect((await page.locator(id).boundingBox()).height, `${id} is a thumb target`).toBeGreaterThanOrEqual(44);
+    await page.locator("#railMore").click();
+    await expect(page.locator("#railMore")).toHaveAttribute("aria-expanded", "true");
+    for (const id of ["#railForward", "#railAccounts", "#railStats", "#railImprove", "#helpBtn", "#settingsBtn"]) await expect(page.locator(id)).toBeVisible();
+    expect(await page.evaluate(() => document.scrollingElement.scrollWidth - innerWidth)).toBeLessThanOrEqual(0);
+    await page.locator("#railStats").click();
+    await expect.poll(() => path(page)).toBe("/stats");
+    await expect(page.locator("#railMore")).toHaveAttribute("aria-expanded", "false");
+    await expect(page.locator("#railStats")).toBeHidden();
+  });
+
+  test("the rail: names beside the icons in three groups when wide, icons with tips when narrow, folded on demand and remembered", async ({ page }) => {
+    // 2026-11-08, the trader: "the way the sidebar it looks aweful": an app sidebar, the word beside its icon
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await home(page);
+    await expect(page.locator("#rail .rail-h")).toHaveText(["Trade", "System", "Account"]);
+    const row = await page.locator("#railToday").evaluate((a) => { const i = a.querySelector("svg").getBoundingClientRect(), w = a.querySelector("span").getBoundingClientRect(); return { side: w.left > i.right, mid: Math.abs((i.top + i.bottom) / 2 - (w.top + w.bottom) / 2) }; });
+    expect(row.side).toBe(true); // the word beside its icon, not under it
+    expect(row.mid).toBeLessThanOrEqual(1.5);
+    const wide = await page.locator("#rail").evaluate((r) => r.getBoundingClientRect().width);
+    expect(wide).toBeGreaterThanOrEqual(200);
+    await expect(page.locator("#railToday")).not.toHaveAttribute("data-tip", /./);
+    // folded: the icons only, each name a tip, the page takes the room; a reload keeps it
+    await page.locator("#railFold").click();
+    await expect(page.locator("#railFold")).toHaveAttribute("aria-pressed", "true");
+    expect(await page.locator("#rail").evaluate((r) => r.getBoundingClientRect().width)).toBeLessThan(80);
+    await expect(page.locator("#railStats")).toHaveAttribute("data-tip", "Statistics");
+    expect(await page.locator("#main").evaluate((m) => m.getBoundingClientRect().left)).toBeLessThan(80);
+    await page.reload();
+    await expect(page.locator("#railFold")).toHaveAttribute("aria-pressed", "true");
+    expect(await page.locator("#rail").evaluate((r) => r.getBoundingClientRect().width)).toBeLessThan(80);
+    await page.locator("#railFold").click();
+    expect(await page.locator("#rail").evaluate((r) => r.getBoundingClientRect().width)).toBeGreaterThanOrEqual(200);
+    // a narrow window: the icons only by itself, the fold button gone, the logo still over the icons
+    await page.setViewportSize({ width: 1024, height: 800 });
+    await expect.poll(() => page.locator("#rail").evaluate((r) => r.getBoundingClientRect().width)).toBeLessThan(80);
+    await expect(page.locator("#railFold")).toBeHidden();
+    await expect(page.locator("#railChart")).toHaveAttribute("data-tip", "Chart");
+    const mid = (sel) => page.locator(sel).evaluate((el) => { const r = el.getBoundingClientRect(); return Math.round(r.left + r.width / 2); });
+    expect(Math.abs((await mid(".brand svg")) - (await mid("#railToday svg")))).toBeLessThanOrEqual(1);
+  });
+
+  test("Help: an idea's own page shows its event and each category with its picture; nothing wider than the part at any width", async ({ page }) => {
+    // 2026-11-08, the trader: "the idea 1 setup page is wrong": a template with the level's name missing. The family comes from
+    // the Backtest page's import; here the list of families is given so the page has an Idea 1 to open
+    await page.route("**/api/edge/families", (r) => r.fulfill({ json: { families: [{ family: "Idea 1", backtest: { n: 1567, won: 814, R: 158.56, win: 0.5195 }, forward: { n: 0, won: 0, R: 0, win: null }, rank: 1 }], setups: [] } }));
+    for (const [w, h] of [[1440, 900], [1024, 800], [390, 844]]) {
+      await page.setViewportSize({ width: w, height: h });
+      await page.goto("/help/setup/idea-1");
+      await expect(page.locator("#helpSetup h2")).toHaveText("Idea 1");
+      await expect(page.locator("#helpSetup .ix-code")).toHaveText(["K1", "K2", "K3"]);
+      await expect(page.locator("#helpSetup")).not.toContainText("'s high or low");
+      await expect(page.locator("#helpSetup .rp-tile")).toHaveCount(5);
+      const got = await page.evaluate(() => {
+        const b = document.getElementById("helpBody"), part = document.getElementById("helpSetup").getBoundingClientRect();
+        const wider = [...document.querySelectorAll("#helpSetup *")].filter((e) => e.getClientRects().length && !e.closest(".tbl-wrap") && !e.closest("svg") && e.getBoundingClientRect().right > part.right + 1).length;
+        const pics = [...document.querySelectorAll("#helpSetup .ix-fig")].map((f) => [...f.querySelectorAll("svg")].filter((s) => s.getClientRects().length).length);
+        const tiles = [...document.querySelectorAll("#helpSetup .rp-tile")].map((t) => [...t.children].every((c) => c.scrollWidth <= c.clientWidth + 1));
+        // the words of a picture read at 10px or more on the screen
+        const small = [...document.querySelectorAll("#helpSetup .ix-fig svg")].filter((s) => s.getClientRects().length).some((s) => s.getBoundingClientRect().width / s.viewBox.baseVal.width * 12 < 10);
+        return { page: document.scrollingElement.scrollWidth > innerWidth, body: b.scrollWidth > b.clientWidth + 1, wider, pics: [...new Set(pics)], tiles: tiles.every(Boolean), small };
+      });
+      expect(got, `${w}px`).toEqual({ page: false, body: false, wider: 0, pics: [1], tiles: true, small: false });
+    }
   });
 
   test.describe("at 125 percent scaling", () => {

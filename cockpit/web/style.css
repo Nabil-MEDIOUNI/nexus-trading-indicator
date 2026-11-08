@@ -161,13 +161,6 @@ input:focus-visible, select:focus-visible, textarea:focus-visible { outline: 2px
 .tabs .count, .jr-block > h3 .count { font-family: var(--mono); font-size: var(--text-xs); font-weight: 500; color: var(--ink2); background: var(--hover); border-radius: 10px; padding: 1px 7px; }
 .tabs .count:empty, .jr-block > h3 .count:empty { display: none; }
 /* the rail of the desk (D148): the three areas on the left, under the top bar, the content to its right; the gear stays in the bar */
-:root { --rail-w: 76px; } /* D179, the trader: "widen the side toolbar a little" */
-.rail { position: fixed; left: 0; top: var(--topbar-h, 49px); bottom: 0; width: var(--rail-w); display: flex; flex-direction: column; gap: 2px; padding: 8px 6px; box-sizing: border-box; background: var(--surface); border-right: 1px solid var(--line); z-index: 20; }
-.rail-btn { display: flex; flex-direction: column; align-items: center; gap: 3px; padding: 8px 2px 6px; border-radius: 8px; color: var(--ink2); text-decoration: none; font-size: 11px; font-weight: 500; line-height: 1; }
-.rail-btn .ic { width: 20px; height: 20px; }
-.rail-btn:hover { background: var(--hover); color: var(--ink); }
-.rail-btn[aria-current="page"] { color: var(--accent); background: var(--accent-soft); }
-.rail-btn:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
 #main, .foot { margin-left: var(--rail-w); }
 .foot.foot { width: auto; max-width: min(var(--max, 1400px), calc(100% - var(--rail-w))); box-sizing: border-box; } /* the room right of the rail, never wider */
 /* D153: the pages use the whole width right of the rail; a link that looks like a button is never underlined */
@@ -304,7 +297,7 @@ html[data-tab="chart"] .cv-bar.chart-bar { min-height: 44px; padding-top: 6px; p
   html[data-tab="chart"] #chartTab#chartTab.no-side > .cv-side { display: none; }
 }
 @media (max-width: 899px) { .cv-rail { flex-direction: row; border-left: 0; border-top: 1px solid var(--line); } }
-@media (max-width: 700px) { :root { --rail-w: 0px; } .rail { top: auto; bottom: 0; width: 100%; height: 56px; flex-direction: row; justify-content: space-around; border-right: 0; border-top: 1px solid var(--line); padding: 4px 8px; } #main { padding-bottom: 64px; } }
+@media (max-width: 700px) { #main { padding-bottom: 64px; } }
 .toolbar { display: flex; flex-direction: column; align-items: stretch; gap: 12px; padding: 16px 0 12px; }
 .toolbar:has(#viewTotals:empty):has(#viewTools:empty) { display: none; }
 /* Enter now and Open have no filters: the totals and the buttons share one row */
@@ -2344,7 +2337,7 @@ html[data-tab="chart"] .wl-head { height: 52px; } /* its line meets the strip's 
 /* D153: the system's two lists (the forward test, the backtest) carry no review links under them */
 html[data-area="forward"] .lab-sidelinks, html[data-area="backtest"] .lab-sidelinks, html[data-area="today"] .lab-sidelinks { display: none; } /* D173: the Reviews' own links show in Reviews only */
 /* D153: the top bar stays put while the page scrolls (the rail beside it is fixed), and its logo sits over the rail's icons:
-   the rail is 64px wide, its icons centred at 32px, the 24px logo starts at 20px */
+   the logo sits over the rail's icons (the rail block at the end of this file) */
 .topbar { position: sticky; top: 0; z-index: 30; }
 .topbar-in { padding-left: 20px; }
 /* D153: the edge table spans the page above the cards */
@@ -2668,15 +2661,6 @@ a.brand:focus-visible { outline: 2px solid var(--accent); outline-offset: 4px; }
 .day-foot-i .ic { color: var(--ink3, #9aa0a6); }
 .day-foot-gap { flex: 1; }
 @media (max-width: 640px) { .day-foot-gap { display: none; } }
-/* D157, the trader: "more space between the buttons of the sidebar ... stuff at the bottom of the sidebar": the areas breathe,
-   Help and Settings sit at the rail's foot (they left the top bar) */
-@media (min-width: 701px) { .rail { gap: 6px; padding: 10px 6px; } }
-.rail-foot { margin-top: auto; display: flex; flex-direction: column; gap: 6px; padding-top: 8px; border-top: 1px solid var(--line); }
-@media (max-width: 700px) { .rail-foot { display: contents; } .rail-btn span { font-size: 10px; } }
-button.rail-btn { all: unset; box-sizing: border-box; display: flex; flex-direction: column; align-items: center; gap: 3px; padding: 8px 2px 6px; border-radius: 8px; color: var(--ink2); font-size: 11px; font-weight: 500; cursor: pointer; }
-button.rail-btn:hover { background: var(--hover); color: var(--ink); }
-button.rail-btn:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
-#settingsBtn[aria-pressed="true"], body.on-settings #settingsBtn { color: var(--accent); background: var(--accent-soft); }
 /* D157: Statistics, compact: which trades in one line, the cards their own height, the short tables three to a row */
 .rp-says { margin: -4px 0 12px; color: var(--ink2); font-size: var(--text-sm); }
 .rp-grid { align-items: start; margin-top: 12px; }
@@ -2903,7 +2887,6 @@ label:has(> input[type="checkbox"]:not(:disabled)), label:has(> input[type="radi
 .day-foot-i .up { color: var(--pos); font-weight: 600; } .day-foot-i .down { color: var(--neg); font-weight: 600; }
 /* D162: How it works as a ring of six steps: three a row on a wide window, one under the other on a narrow one; the gate between
    two steps is said on the arrow */
-.help-cycle, .help-parts { margin: 0 0 18px; }
  /* two a row: the dialog is 560px wide, three made thin columns */
 /* the gate on the arrow is the card's last row (it was laid over the card and ran out of narrow cards) */
 @media (max-width: 560px) {  }
@@ -2938,21 +2921,6 @@ label:has(> input[type="checkbox"]:not(:disabled)), label:has(> input[type="radi
 .lab.lab-nochart { grid-template-columns: 280px minmax(0, 1fr); }
 .lab.lab-nochart > .lab-chart, .lab.lab-nochart > .lab-resize { display: none; }
 .lab.lab-nochart > .lab-panel { border-right: 0; border-bottom: 0; } /* the last column: the frame's own border is its line */
-/* D165: How it works as a cycle: five steps on a ring, the arrows say what moves a trade on, the criteria in the middle; under
-   it one plain sentence a step. Colours from the theme, so it reads in light and dark */
-.help-cycle .hc, .help-parts .hc { display: block; width: 100%; height: auto; max-width: 560px; margin: 0 auto; }
-.hc-arrows path { fill: none; stroke: var(--accent); stroke-width: 2; }
-.hc marker path { fill: var(--accent); }
-.hc-labels text { font: 600 11px var(--font); fill: var(--accent); }
-.hc-node rect { fill: var(--surface); stroke: var(--line); stroke-width: 1; }
-.hc-node text { text-anchor: middle; }
-.hc-t { font: 600 14px var(--font); fill: var(--ink); }
-.hc-n { fill: var(--ink3); }
-.hc-s { font: 400 11px var(--font); fill: var(--ink2); }
-.hc-mid text { text-anchor: middle; font: 600 13px var(--font); fill: var(--ink); }
-.hc-mid .hc-s { font-weight: 400; fill: var(--ink2); }
-.hc-steps { margin: 14px 0 0; padding-left: 20px; display: grid; gap: 6px; font-size: var(--text-sm); line-height: 1.45; color: var(--ink2); }
-.hc-steps b { color: var(--ink); }
 
 /* D168: Statistics. The System view's tiles: the backtest and the forward value side by side, each with its name */
 .rp-vs { display: flex; flex-wrap: wrap; gap: 4px 16px; } /* D179: a long backtest total (+7548.88R) ran into the forward one: the two wrap instead */
@@ -3100,7 +3068,8 @@ label:has(> input[type="checkbox"]:not(:disabled)), label:has(> input[type="radi
    short tables in columns at their own heights (no card stretched to its row, no hole beside a short one) */
 .rp-k { white-space: nowrap; }
 .rp-grid-1 { grid-template-columns: minmax(0, 1fr); margin-bottom: 12px; }
-.rp-flow { columns: 3 300px; column-gap: 12px; }
+.rp-flow { columns: 3 352px; column-gap: 12px; } /* 2026-11-08: 352, the wider rail left the short tables wider than their cards at 1280 */
+.rp-flow > .rp-card { overflow-x: auto; }
 .rp-flow > .rp-card { display: block; break-inside: avoid; margin: 0 0 12px; }
 .rp-edge-t thead th { white-space: nowrap; }
 .im-vs.im-vs-one { grid-template-columns: minmax(0, 640px); } /* D176: once used, the one system that runs */
@@ -3152,17 +3121,6 @@ label:has(> input[type="checkbox"]:not(:disabled)), label:has(> input[type="radi
 #pauseBtn[aria-pressed="true"] { color: var(--accent); background: var(--accent-soft); }
 @media (max-width: 900px) { .top-acct .l, .top-acct .ic { display: none; } }
 @media (max-width: 520px) { .top-acct-day { display: none; } #shortcutsBtn { display: none; } }
-/* D179: the rail in three groups (trade now, the record, the system), a thin line between them; on a phone the bottom bar keeps
-   every area, with a shorter word where one is long */
-.rail-sep { display: block; height: 1px; margin: 4px 8px; background: var(--line); flex: none; }
-.rail-short { display: none; }
-@media (max-width: 700px) {
-  .rail-sep { display: none; }
-  .rail-long { display: none; } .rail-short { display: inline; }
-  .rail { padding: 4px 2px; justify-content: space-between; }
-  .rail-btn, button.rail-btn { flex: 1 1 auto; min-width: 0; padding: 6px 1px 4px; } /* each as wide as its word: Accounts never runs into Forward (the trader, 2026-10-24) */
-  .rail-btn span { font-size: 9.5px; white-space: nowrap; letter-spacing: -0.01em; }
-}
 /* D179: the Accounts page (accounts-view.js), Statistics' cards, tiles and table */
 .accounts-page .rp-card + .rp-card { margin-top: 12px; }
 .ac-chart { width: 100%; min-height: 200px; overflow: hidden; }
@@ -3246,7 +3204,6 @@ html[data-tab="day"] .top-acct { display: none; } /* D179: Live shows the accoun
   .lab.lab-nochart > .lab-panel { display: none; }
   .lab.lab-nochart > .lab-side { max-height: none; border-bottom: 0; }
 }
-.help-parts .hc-s { font-size: 13px; } .help-parts .hc-t { font-size: 16px; } /* D179: the picture is drawn smaller than its box: its words read at 11px or more */
 @media (max-width: 560px) { .acct-dash .acct-line .k { flex-basis: 100%; min-height: calc(2 * 1.35em); } } /* D179: on a phone the account line is two lines, its skeleton too: nothing moves when the data comes */
 
 /* the trader, 2026-10-24: the Since column says the date and how long the trade has run, two short lines */
@@ -3350,8 +3307,6 @@ html[data-tab="day"] .top-acct { display: none; } /* D179: Live shows the accoun
 .lab-note.lab-late .ic { margin-top: 3px; }
 .lab-check span { align-items: flex-start; line-height: 18px; }
 .lab-check span .ic { margin-top: 2px; flex: none; }
-/* the logo centred over the rail, which is 12px wider (D179) */
-@media (min-width: 701px) { .topbar-in { padding-left: 26px; } }
 #dayMine .day-rank { margin-right: 6px; } /* the trader, 2026-10-24: "ranking for my trades and the next trades" */
 /* D179, the trader: "keep the trend and closes today", then "no need for trend, and keep the R next to progress": Closes today
    before Open R, one short neutral line */
@@ -3417,128 +3372,300 @@ html[data-tab="day"] .top-acct { display: none; } /* D179: Live shows the accoun
 .accounts-page .rp-table th { font-family: var(--font); }
 .accounts-page .ac-table tr.ac-in > td { padding: 8px 12px 12px; } /* the trader: no margin at the left, room above: the trades table even on both sides */
 
-/* D182: Help as a page (web/help-view.js), the trader: "the help page looks awful ... sidebar is small ... so much space to fill":
-   the whole width, a wide contents column with its own scroll, each part a card; a setup's part laid out as Statistics is (its
-   tiles, cards and table) */
-.help.rs-wrap { max-width: 1480px; grid-template-columns: 320px minmax(0, 1fr); gap: 28px; padding: 0 8px; }
-.help .rs-nav { max-height: calc(100vh - 88px); padding: 12px 8px; border: 1px solid var(--line); border-radius: 12px; background: var(--surface); }
-.help .rs-nav a { padding: 9px 12px; font-size: var(--text-sm); line-height: 1.35; }
-.help .rs-shelf { margin: 16px 0 6px; }
-.help .help-find { display: grid; gap: 6px; margin: 0 4px 8px; }
+/* 2026-11-08, the trader: "the way the sidebar it looks aweful". The rail as an app sidebar: icon and word side by side, a
+   small heading over each of the three groups, Help and Settings at the foot, the page on view tinted with a bar at its edge.
+   html.rail-icons (set before the first paint and kept by shell.js) shows the icons only, each name as a tip: from 768 to
+   1279px wide, when the trader folds it, and on the pages that need the width (Chart, Reviews, Backtest, Forward, Statistics)
+   below 1680px, unless the trader asked for the names. The icons sit 34px from the window's edge either way,
+   and the logo of the top bar sits over them. Under 768px it is the bar at the bottom (below). */
+:root { --rail-w: 232px; }
+html.rail-icons { --rail-w: 68px; }
+.rail { position: fixed; left: 0; top: var(--topbar-h, 49px); bottom: 0; z-index: 20; width: var(--rail-w); box-sizing: border-box; display: flex; flex-direction: column; padding: 14px 12px 12px; background: var(--surface); border-right: 1px solid var(--line); overflow-x: hidden; overflow-y: auto; scrollbar-width: none; }
+.rail-group { display: flex; flex-direction: column; gap: 2px; }
+.rail-group + .rail-group { margin-top: 18px; }
+.rail-h { margin: 0 0 6px; padding: 0 12px; font: 600 11px/16px var(--font); letter-spacing: .06em; text-transform: uppercase; color: var(--ink3); white-space: nowrap; }
+.rail .rail-btn { all: unset; position: relative; box-sizing: border-box; display: flex; align-items: center; gap: 12px; height: 38px; padding: 0 12px; border-radius: 8px; color: var(--ink2); font: 500 14px/1 var(--font); white-space: nowrap; text-decoration: none; cursor: pointer; }
+.rail .rail-btn .ic { flex: none; width: 20px; height: 20px; }
+.rail .rail-btn:hover { background: var(--hover); color: var(--ink); }
+.rail .rail-btn[aria-current="page"], .rail #settingsBtn[aria-pressed="true"], body.on-settings .rail #settingsBtn { background: var(--accent-soft); color: var(--accent); font-weight: 600; }
+.rail .rail-btn[aria-current="page"]::before { content: ""; position: absolute; left: -12px; top: 9px; bottom: 9px; width: 3px; border-radius: 0 3px 3px 0; background: var(--accent); }
+.rail .rail-btn:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
+.rail-short { display: none; }
+.rail-foot { margin-top: auto; padding-top: 12px; border-top: 1px solid var(--line); display: flex; flex-direction: column; gap: 2px; }
+.rail-group:has(+ .rail-foot) { margin-bottom: 18px; }
+.rail .rail-fold { color: var(--ink3); font-weight: 400; }
+.rail .rail-fold[aria-pressed="true"] { background: none; }
+.rail .rail-more { display: none; }
+@media (min-width: 768px) { .topbar-in.topbar-in { padding-left: 22px; } }
+@media (max-width: 1279px) { .rail .rail-fold { display: none; } }
+/* icons only: each link keeps its name for screen readers (aria-label), a heading becomes a short line */
+html.rail-icons .rail .rail-btn { justify-content: center; padding: 0; gap: 0; height: 40px; }
+html.rail-icons .rail .rail-btn > span { display: none; }
+html.rail-icons .rail-h { height: 1px; margin: 0 10px 10px; padding: 0; font-size: 0; line-height: 0; background: var(--line); }
+html.rail-icons .rail-group:first-child .rail-h { display: none; }
+
+/* 2026-11-08, the trader: "improve the how it work pages ... better layout and diagram ... better split of page and fill gaps".
+   Help as a documentation page: the contents on the left, plain on the page's background; the part on the right in one card at
+   a reading width, its picture drawn at the size it shows (words at 13 to 17px) on a soft panel, the steps under it numbered as
+   the picture is. The page itself never scrolls (D182): the contents and the part scroll each on their own, a margin under both. */
+#helpTab:not([hidden]) { height: calc(100vh - var(--topbar-h, 49px)); height: calc(100dvh - var(--topbar-h, 49px)); box-sizing: border-box; padding: 24px 0; display: flex; flex-direction: column; overflow: hidden; }
+#helpTab .help.rs-wrap { flex: 1 1 auto; min-height: 0; width: 100%; max-width: 1240px; margin: 0 auto; padding: 0; box-sizing: border-box; display: grid; grid-template-columns: 216px minmax(0, 1fr); gap: 32px; align-items: stretch; }
+#helpTab .help .rs-nav { position: static; top: auto; height: 100%; max-height: none; box-sizing: border-box; padding: 4px 8px 16px 0; border: 0; border-radius: 0; background: none; display: flex; flex-direction: column; gap: 1px; overflow-y: auto; overscroll-behavior: contain; scrollbar-gutter: stable; }
+#helpTab .help .rs-body { height: 100%; min-height: 0; max-width: none; box-sizing: border-box; padding: 0 6px 24px 0; overflow-y: auto; overscroll-behavior: contain; scrollbar-gutter: stable; }
+.help .rs-shelf { margin: 22px 0 6px; padding: 0 12px; font: 600 11px/16px var(--font); letter-spacing: .06em; text-transform: uppercase; color: var(--ink3); }
+.help .rs-shelf:first-child { margin-top: 0; }
+.help .rs-nav a { display: block; padding: 8px 12px; border-radius: 8px; color: var(--ink2); font-size: var(--text-sm); line-height: 1.35; text-decoration: none; }
+.help .rs-nav a:hover { background: var(--hover); color: var(--ink); }
+.help .rs-nav a[aria-current="page"] { background: var(--accent-soft); color: var(--accent); font-weight: 600; }
+.help .help-find { display: grid; gap: 8px; margin: 2px 0 10px; }
 .help .help-find input, .help .help-find select { width: 100%; min-width: 0; }
 .help .help-list { display: flex; flex-direction: column; gap: 1px; }
-.help .help-list a { display: grid; grid-template-columns: 36px minmax(0, 1fr); gap: 6px; align-items: baseline; }
+.help .help-list a { display: grid; grid-template-columns: 34px minmax(0, 1fr); gap: 6px; align-items: baseline; }
 .help .help-rank { color: var(--ink3); font-size: var(--text-xs); }
 .help .help-list a[aria-current="page"] .help-rank { color: var(--accent); }
 .help .help-n { margin-left: 6px; color: var(--ink3); font-weight: 500; }
 .help .help-none { padding: 4px 12px; }
-.help .rs-body { max-width: none; }
-#helpPage [data-help-pane]:not([data-help-pane="setup"]) { padding: 28px 32px; border: 1px solid var(--line); border-radius: 12px; background: var(--surface); }
-#helpPage [data-help-pane] > h2 { margin: 0 0 6px; font-size: 22px; }
-#helpPage .help-lead { max-width: 80ch; font-size: var(--text-base); }
-#helpPage p, #helpPage li { max-width: 90ch; }
-@media (min-width: 1200px) {
-  #helpPage .help-cycle, #helpPage .help-parts { display: grid; grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr); gap: 36px; align-items: center; }
-  #helpPage .help-cycle .hc, #helpPage .help-parts .hc { max-width: 640px; }
-  #helpPage .hc-steps { margin: 0; font-size: var(--text-base); gap: 10px; }
-  #helpPage .help-flow .hf { max-width: 760px; }
-  #helpPage .help-path { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; }
-  #helpPage .help-path li { padding: 16px; border: 1px solid var(--line); border-radius: 10px; }
-  #helpPage .help-path li:last-child { padding-bottom: 16px; border-bottom: 1px solid var(--line); }
-}
-.help-head { display: flex; align-items: flex-end; justify-content: space-between; gap: 16px; flex-wrap: wrap; margin: 0 0 16px; }
-.help-head h2 { margin: 0; font-size: 24px; line-height: 1.25; }
-.help-kicker { margin: 0 0 4px; color: var(--ink3); font-size: var(--text-xs); font-weight: 600; text-transform: uppercase; letter-spacing: .04em; display: flex; gap: 8px; align-items: center; }
+/* the part: one card at a reading width */
+#helpPage [data-help-pane]:not([data-help-pane="setup"]) { max-width: 820px; box-sizing: border-box; padding: 36px 40px 40px; border: 1px solid var(--line); border-radius: 12px; background: var(--surface); }
+#helpPage [data-help-pane="setup"] { max-width: 1040px; }
+#helpPage p, #helpPage li { max-width: none; }
+.help-intro { margin: 0 0 28px; }
+.help .help-kicker { margin: 0 0 6px; display: flex; gap: 8px; align-items: center; color: var(--accent); font: 600 12px/16px var(--font); letter-spacing: .06em; text-transform: uppercase; }
+#helpPage .help-intro h2, .help-head h2 { margin: 0; font-size: 28px; line-height: 1.2; letter-spacing: -0.01em; color: var(--ink); }
+#helpPage .help-lead { margin: 10px 0 0; max-width: 64ch; color: var(--ink2); font-size: 16px; line-height: 1.6; }
+#helpPage .help-h { margin: 0 0 12px; font: 600 12px/16px var(--font); letter-spacing: .06em; text-transform: uppercase; color: var(--ink3); }
+/* the pictures: drawn at their own size, centred on a soft panel */
+.help-cycle, .help-parts, .help-flow { margin: 0; }
+.help-pic, #helpPage .help-flow { padding: 24px; border: 1px solid var(--line); border-radius: 12px; background: var(--bg); }
+.help-pic .hc, #helpPage .help-flow .hf { display: block; width: 100%; max-width: 760px; height: auto; margin: 0 auto; }
+.help-pic .hc-col, .help-pic .hp-col { display: none; } /* the stacked twins show only in a narrow part (below) */
+#helpPage .help-flow .hf-lane rect { fill: var(--surface); stroke: var(--line); }
+.hc { font-family: var(--font); }
+.hc-arrows path { fill: none; stroke: var(--accent); stroke-width: 2; stroke-linecap: round; }
+.hc marker path { fill: var(--accent); }
+.hc-track { fill: none; stroke: var(--field); stroke-opacity: .35; stroke-width: 1.5; stroke-dasharray: 2 6; stroke-linecap: round; }
+.hc-labels text { font: 600 13px var(--font); fill: var(--ink2); }
+.hc-node rect { fill: var(--surface); stroke: var(--field); stroke-opacity: .45; stroke-width: 1.25; }
+.hc-node text { text-anchor: middle; }
+.hc-t { font: 600 15px var(--font); fill: var(--ink); }
+.hc-s { font: 400 13px var(--font); fill: var(--ink2); }
+.hc-mid text { text-anchor: middle; font: 600 15px var(--font); fill: var(--ink); }
+.hc-mid .hc-s { font-weight: 400; font-size: 14px; fill: var(--ink2); }
+.hc-ring .hc-node text, .hp .hc-node text { text-anchor: start; }
+.hf .hc-t { font-size: 14px; } .hf .hc-s, .hf .hc-labels text { font-size: 11px; } /* What to do is drawn 560 wide and shown up to 760: its words read at 14px and more */
+.hc-ring .hc-t { font-size: 16px; }
+.hc-ring .hc-node .hc-bn { text-anchor: middle; font: 700 13px var(--font); fill: #fff; }
+.hc-badge { fill: var(--accent); }
+.hp .hc-t { font-size: 17px; } .hp .hc-s { font-size: 14px; }
+.hp-rule { stroke: var(--line); stroke-width: 1; }
+.hp-dot { fill: var(--ink3); }
+.hp-guard rect { stroke: var(--accent); stroke-opacity: 1; stroke-width: 1.5; }
+.hp-back > path { fill: none; stroke: var(--ink3); stroke-width: 1.5; stroke-dasharray: 5 5; }
+.hp-no circle { fill: var(--surface); stroke: var(--neg); stroke-width: 1.5; }
+.hp-no path { fill: none; stroke: var(--neg); stroke-width: 2; stroke-linecap: round; }
+#hpBack path { fill: var(--ink3); }
+/* the steps under a picture, numbered as its boxes */
+#helpPage .hc-steps { list-style: none; counter-reset: hs; margin: 28px 0 0; padding: 0; display: grid; gap: 0; color: var(--ink2); font-size: 15px; line-height: 1.6; }
+#helpPage .hc-steps li { max-width: 72ch; counter-increment: hs; position: relative; margin: 0; padding: 16px 0 16px 46px; border-top: 1px solid var(--line); }
+#helpPage .hc-steps li:first-child { border-top: 0; padding-top: 4px; }
+#helpPage .hc-steps li::before { content: counter(hs); position: absolute; left: 0; top: 16px; width: 26px; height: 26px; border-radius: 50%; background: var(--accent); color: #fff; font: 700 13px/26px var(--font); text-align: center; }
+#helpPage .hc-steps li:first-child::before { top: 4px; }
+#helpPage .hc-steps b { color: var(--ink); font-weight: 600; }
+/* the pages and the killzones, two columns under the cycle */
+.help-cols { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 40px; margin-top: 36px; padding-top: 28px; border-top: 1px solid var(--line); }
+#helpPage .help-pages, #helpPage .help-kz { list-style: none; margin: 0; padding: 0; display: grid; gap: 2px; color: var(--ink); }
+#helpPage .help-pages li { display: grid; grid-template-columns: 32px 92px minmax(0, 1fr); align-items: center; gap: 0 12px; margin: 0; padding: 7px 0; font-size: var(--text-sm); }
+#helpPage .help-pages li b { font-weight: 600; }
+#helpPage .help-pages li > span:last-child { color: var(--ink2); }
+#helpPage .help-kz li { grid-template-columns: 32px 72px minmax(0, 1fr); }
+#helpPage .help-kz li .help-ic, #helpPage .help-kz li b { grid-row: span 2; }
+#helpPage .help-kz .mono { font-family: var(--mono); font-size: 13px; font-variant-numeric: tabular-nums; color: var(--ink); }
+#helpPage .help-kz li > .help-ny { grid-column: 3; font-size: 12px; color: var(--ink3); }
+/* What to do: the lanes, then the eight steps two to a row */
+#helpPage .help-flow { margin: 0 0 28px; }
+#helpPage .help-path { list-style: none; margin: 0 0 20px; padding: 0; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
+#helpPage .help-path li { margin: 0; padding: 16px 18px; border: 1px solid var(--line); border-radius: 10px; background: var(--surface); }
+#helpPage .help-path li:last-child { padding-bottom: 16px; border-bottom: 1px solid var(--line); }
+#helpPage .help-path p { margin: 6px 0 0 34px; line-height: 1.55; color: var(--ink2); font-size: var(--text-sm); }
+/* a setup's part (help-view.js): its head, its tiles, its cards */
+.help-head { display: flex; align-items: flex-end; justify-content: space-between; gap: 20px; flex-wrap: wrap; margin: 4px 0 20px; }
 .help-actions { display: flex; gap: 8px; flex-wrap: wrap; }
-.help-tiles { grid-template-columns: repeat(5, minmax(0, 1fr)) !important; }
-.help-grid { grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr); margin-bottom: 12px; align-items: start; }
-.help-stack { display: grid; gap: 12px; }
-.help-card .dg-fig { margin: 0; }
-.help-card .dg-years { max-width: 760px; }
-.help-vars th, .help-vars td { font-family: var(--font); }
-.help-vars th.num, .help-vars td.num { text-align: right; font-variant-numeric: tabular-nums; }
-.help-card + .help-card { margin-top: 0; }
-.help-stack { margin-bottom: 24px; }
-.help-fig svg { width: 100%; height: auto; display: block; }
-.help-legend .dg-h { margin-top: 14px; }
-.help-steps-dl { display: grid; gap: 0; margin: 0; }
-.help-steps-dl > div { display: grid; grid-template-columns: 150px minmax(0, 1fr); gap: 16px; padding: 12px 0; border-bottom: 1px solid var(--line); }
-.help-steps-dl > div:last-child { border-bottom: 0; }
-.help-steps-dl dt { font-weight: 600; color: var(--ink); }
-.help-steps-dl dd { margin: 0; color: var(--ink2); line-height: 1.5; }
-.help-vars td:first-child { min-width: 260px; }
-@media (max-width: 1100px) { .help-grid { grid-template-columns: minmax(0, 1fr); } .help-tiles { grid-template-columns: repeat(3, minmax(0, 1fr)) !important; } }
-@media (max-width: 720px) {
-  .help.rs-wrap { grid-template-columns: minmax(0, 1fr); padding: 0; }
-  .help .rs-nav { position: static; flex-direction: column; flex-wrap: nowrap; max-height: 45vh; overflow-y: auto; }
-  #helpPage [data-help-pane]:not([data-help-pane="setup"]) { padding: 18px 16px; }
+/* the five tiles of a setup: one row of five where the part is wide, three over two, then two by two and one, never squeezed:
+   each label on one line, each value on one line, the line under it two lines at most (the trader, 2026-11-08) */
+#helpBody { container: helpbody / inline-size; }
+.help-tiles { gap: 12px; margin-bottom: 16px; grid-template-columns: repeat(5, minmax(0, 1fr)) !important; }
+.help-tiles .rp-tile { min-width: 0; padding: 16px 18px; }
+.help-tiles .rp-k { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 12px; }
+.help-tiles .rp-v { margin: 8px 0 4px; white-space: nowrap; font-size: 24px; line-height: 1.2; }
+.help-tiles .rp-sub { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; line-clamp: 2; overflow: hidden; font-size: 13px; }
+@container helpbody (max-width: 819px) {
+  .help-tiles { grid-template-columns: repeat(6, minmax(0, 1fr)) !important; }
+  .help-tiles .rp-tile { grid-column: span 2; }
+  .help-tiles .rp-tile:nth-child(n+4) { grid-column: span 3; }
+}
+@container helpbody (max-width: 479px) {
   .help-tiles { grid-template-columns: repeat(2, minmax(0, 1fr)) !important; }
-  .help-steps-dl > div { grid-template-columns: minmax(0, 1fr); gap: 2px; }
+  .help-tiles .rp-tile, .help-tiles .rp-tile:nth-child(n+4) { grid-column: auto; }
+  .help-tiles .rp-tile:last-child:nth-child(odd) { grid-column: 1 / -1; }
+  .help-tiles .rp-v { font-size: 22px; }
 }
-
-/* D182, the trader: "the sidebar has to be fixed or sticky, scrolling is flaky ... it need bottom margin": Help fills the window
-   under the top bar and never scrolls as a page; the contents column and the part scroll each on their own (as the Review's
-   list and page do), both with a margin under them */
-#helpTab:not([hidden]) { height: calc(100vh - 49px); height: calc(100dvh - 49px); box-sizing: border-box; padding: 24px 0; display: flex; flex-direction: column; overflow: hidden; }
-#helpTab .help.rs-wrap { flex: 1 1 auto; min-height: 0; width: 100%; box-sizing: border-box; margin: 0 auto; align-items: stretch; }
-#helpTab .help .rs-nav { position: static; top: auto; max-height: none; height: 100%; box-sizing: border-box; overflow-y: auto; overscroll-behavior: contain; scrollbar-gutter: stable; }
-#helpTab .help .rs-body { height: 100%; min-height: 0; overflow-y: auto; overscroll-behavior: contain; scrollbar-gutter: stable; padding: 0 6px 24px 0; box-sizing: border-box; }
-@media (max-width: 720px) {
-  #helpTab:not([hidden]) { height: auto; overflow: visible; display: block; padding: 16px 0 32px; }
-  #helpTab .help .rs-nav, #helpTab .help .rs-body { height: auto; overflow: visible; }
-  #helpTab .help .rs-nav { max-height: 45vh; overflow-y: auto; }
+/* a narrow part (a phone): the two pictures of How it works stacked, box under box, the idea's pictures with larger words */
+.hc-col, .hp-col { display: none; }
+.hn-node rect { fill: var(--surface); stroke: var(--field); stroke-opacity: .45; stroke-width: 1.25; }
+.hn-node text { text-anchor: start; }
+.hn-node .hc-bn { text-anchor: middle; font: 700 13px var(--font); fill: #fff; }
+.hn-node .hc-t { font-size: 16px; }
+.hn-node .hc-s { font-size: 13px; }
+.hn-mid text { text-anchor: middle; font: 600 14px var(--font); fill: var(--ink); }
+.hn-mid .hc-s { font-weight: 400; fill: var(--ink2); }
+.hp-col .hp-guard rect { stroke: var(--accent); stroke-opacity: 1; stroke-width: 1.5; }
+#hpBackCol path { fill: var(--ink3); }
+@container helpbody (max-width: 600px) {
+  .help-pic .hc-ring, .help-pic .hp:not(.hp-col) { display: none; }
+  .help-pic .hc-col, .help-pic .hp-col { display: block; max-width: 360px; }
+  .ix-fig { padding: 6px; }
+  #helpPage .hc-steps li { padding-left: 40px; }
 }
-
-
-/* D182, the trader: "you can do better in the help page in the way to set layouts and fill gaps and make things look nicer, and
-   to make sure text is breathing from elements and inputs and titles and diagrams": room around every text, the cards of a row
-   at one height, the parts of How it works side by side where the width allows */
-.help .rs-nav { padding: 16px 12px; }
-.help .rs-shelf { margin: 20px 4px 8px; }
-.help .rs-shelf:first-child { margin-top: 4px; }
-.help .help-find { gap: 8px; margin: 0 4px 12px; }
-.help .help-list { gap: 2px; }
-.help .rs-nav a { padding: 10px 12px; border-radius: 8px; }
-#helpPage [data-help-pane]:not([data-help-pane="setup"]) { padding: 32px 36px 36px; }
-#helpPage [data-help-pane] > h2 { margin: 0 0 10px; }
-#helpPage .help-lead { margin: 0 0 24px; line-height: 1.55; }
-#helpPage .help-h { margin: 28px 0 12px; }
-#helpPage .help-pages li, #helpPage .help-kz li { padding: 8px 0; }
-@media (min-width: 1200px) {
-  #helpPage [data-help-pane="cycle"]:not([hidden]) { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); column-gap: 48px; align-items: start; }
-  #helpPage [data-help-pane="cycle"] > h2, #helpPage [data-help-pane="cycle"] > .help-lead, #helpPage [data-help-pane="cycle"] > figure { grid-column: 1 / -1; }
-  #helpPage [data-help-pane="cycle"] > h3:nth-of-type(1) { grid-column: 1; grid-row: 4; }
-  #helpPage [data-help-pane="cycle"] > ul:nth-of-type(1) { grid-column: 1; grid-row: 5; }
-  #helpPage [data-help-pane="cycle"] > h3:nth-of-type(2) { grid-column: 2; grid-row: 4; }
-  #helpPage [data-help-pane="cycle"] > ul:nth-of-type(2) { grid-column: 2; grid-row: 5; }
-  #helpPage .help-cycle, #helpPage .help-parts { gap: 48px; margin-bottom: 8px; }
-  #helpPage .hc-steps { gap: 14px; line-height: 1.55; }
-  #helpPage .help-path { gap: 20px; }
-  #helpPage .help-path li { padding: 20px 22px; }
-}
-.help-head { margin: 4px 0 20px; gap: 20px; }
-.help-head h2 { font-size: 26px; }
-.help-kicker { margin: 0 0 6px; }
-.help-tiles { gap: 16px; margin-bottom: 16px; }
-.help-tiles .rp-tile { padding: 18px 20px; }
-.help-tiles .rp-v { margin: 10px 0 6px; }
-.help-grid { gap: 16px; margin-bottom: 16px; align-items: stretch; }
-.help-stack { gap: 16px; }
+.help-grid { grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr); gap: 16px; margin: 0 0 16px; align-items: stretch; }
+.help-stack { display: grid; gap: 16px; margin-bottom: 24px; }
 .help-card { padding: 22px 24px; }
+.help-card + .help-card { margin-top: 0; }
 .help-card .rp-card-h { margin-bottom: 14px; }
 .help-card .rp-card-h h3 { margin: 0 0 6px; font-size: 16px; }
 .help-card .rp-card-h .k { margin: 0; line-height: 1.55; max-width: 72ch; }
+.help-card .dg-fig { margin: 0; }
+.help-card .dg-years { max-width: 760px; margin: 0; }
 .help-fig { margin-top: 4px; }
+.help-fig svg { width: 100%; height: auto; display: block; }
 .help-legend { margin-top: 18px; }
 .help-legend .dg-h { margin: 18px 0 6px; }
 .help-legend .dg-note { margin: 0 0 10px; }
 .help-legend .dg-legend li, .help-legend .dg-conds li { line-height: 1.5; }
-.help-steps-dl > div { padding: 14px 0; gap: 20px; }
+.help-steps-dl { display: grid; gap: 0; margin: 0; }
+.help-steps-dl > div { display: grid; grid-template-columns: 140px minmax(0, 1fr); gap: 20px; padding: 14px 0; border-bottom: 1px solid var(--line); }
 .help-steps-dl > div:first-child { padding-top: 4px; }
-.help-vars th, .help-vars td { padding: 10px 12px; }
-.help-card .dg-years { margin: 0; }
+.help-steps-dl > div:last-child { border-bottom: 0; }
+.help-steps-dl dt { font-weight: 600; color: var(--ink); }
+.help-steps-dl dd { margin: 0; color: var(--ink2); line-height: 1.55; }
+.help-vars th, .help-vars td { padding: 10px 12px; font-family: var(--font); }
+.help-vars th.num, .help-vars td.num { text-align: right; font-variant-numeric: tabular-nums; }
+.help-vars td:first-child { min-width: 260px; }
+@media (max-width: 1100px) {
+  #helpTab .help.rs-wrap { grid-template-columns: 208px minmax(0, 1fr); gap: 20px; }
+  #helpPage [data-help-pane]:not([data-help-pane="setup"]) { padding: 28px 28px 32px; }
+  .help-pic, #helpPage .help-flow { padding: 14px; }
+  .help-grid { grid-template-columns: minmax(0, 1fr); }
+  #helpPage .help-path { grid-template-columns: minmax(0, 1fr); }
+}
+@media (max-width: 900px) {
+  #helpTab:not([hidden]) { height: auto; overflow: visible; display: block; padding: 16px 0 32px; }
+  #helpTab .help.rs-wrap { grid-template-columns: minmax(0, 1fr); gap: 16px; }
+  #helpTab .help .rs-nav { height: auto; max-height: 45vh; padding: 8px; border: 1px solid var(--line); border-radius: 12px; background: var(--surface); overflow-y: auto; }
+  #helpTab .help .rs-body { height: auto; overflow: visible; padding: 0; }
+  .help-cols { grid-template-columns: minmax(0, 1fr); gap: 28px; }
+}
 @media (max-width: 720px) {
+  #helpPage [data-help-pane]:not([data-help-pane="setup"]) { padding: 20px 16px 24px; }
+  .help-pic, #helpPage .help-flow { padding: 8px; }
+  .help-steps-dl > div { grid-template-columns: minmax(0, 1fr); gap: 2px; }
   .help .rs-nav a { white-space: normal; overflow-wrap: anywhere; }
-  .help .rs-nav .rs-shelf { display: block; }
-  .help .help-list a { flex: none; }
+}
+/* 2026-11-08: an idea's own Help page (help-ideas.js): each category a card, its picture beside its rules, its numbers under them */
+#helpPage .ix-lead { margin: -6px 0 24px; max-width: 72ch; color: var(--ink2); font-size: 16px; line-height: 1.6; }
+.ix-code { display: inline-grid; place-items: center; min-width: 30px; height: 22px; margin-right: 10px; padding: 0 6px; border-radius: 6px; background: var(--accent); color: #fff; font: 700 12px/1 var(--font); vertical-align: 2px; box-sizing: border-box; }
+/* 2026-11-08, the trader: "the way layout looks is weird": the picture on its own full width band, its words under it in
+   two short columns (one where the part is narrow), never squeezed beside it */
+.ix-split { display: grid; grid-template-columns: minmax(0, 1fr); gap: 16px; }
+.ix-fig { margin: 0; padding: 16px; display: flex; justify-content: center; border: 1px solid var(--line); border-radius: 10px; background: var(--bg); }
+.ix-fig svg { max-width: 520px; }
+.ix { display: block; width: 100%; height: auto; font-family: var(--font); }
+.ix-fig .ix-narrow { display: none; }
+.ix-asia { fill: var(--ink3); fill-opacity: .07; }
+.ix-lon { fill: var(--accent); fill-opacity: .07; }
+.ix-band { font: 600 12px var(--font); fill: var(--ink2); }
+.ix-axis { font: 500 12px var(--font); font-variant-numeric: tabular-nums; fill: var(--ink3); }
+.ix-level { stroke: var(--ink2); stroke-width: 1.25; stroke-dasharray: 5 4; }
+.ix-lvl { font: 500 12px var(--font); fill: var(--ink2); }
+.ix-price { fill: none; stroke: var(--ink); stroke-width: 2; stroke-linejoin: round; stroke-linecap: round; }
+.ix-risk { fill: var(--neg); fill-opacity: .1; }
+.ix-reward { fill: var(--pos); fill-opacity: .1; }
+.ix-entry { stroke: var(--ink); stroke-width: 1.5; }
+.ix-stop { stroke: var(--neg); stroke-width: 1.5; }
+.ix-target { stroke: var(--pos); stroke-width: 1.5; }
+.ix-en, .ix-st, .ix-tg { font: 600 12px var(--font); }
+.ix-en { fill: var(--ink); } .ix-st { fill: var(--neg); } .ix-tg { fill: var(--pos); }
+.ix-dot { fill: var(--accent); stroke: var(--surface); stroke-width: 2; }
+.ix-ring { fill: none; stroke: var(--accent); stroke-width: 2; }
+.ix-note { font: 500 12px var(--font); fill: var(--accent); }
+.ix-split .help-steps-dl { grid-template-columns: repeat(2, minmax(0, 1fr)); column-gap: 32px; }
+.ix-split .help-steps-dl > div, .ix-split .help-steps-dl > div:first-child { display: block; padding: 12px 0; border-bottom: 0; border-top: 1px solid var(--line); }
+.ix-split .help-steps-dl dd { margin-top: 4px; max-width: 60ch; }
+.ix-split .help-steps-dl > div:first-child:nth-last-child(odd) { grid-column: 1 / -1; } /* an odd count: the first, the entry, takes the whole row */
+#helpPage .ix-split .ix-say { max-width: 72ch; }
+.ix-stats { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; margin: 20px 0 0; padding-top: 16px; border-top: 1px solid var(--line); }
+.ix-stats > div { min-width: 0; }
+.ix-stats dt { color: var(--ink3); font-size: 12px; font-weight: 600; letter-spacing: .04em; text-transform: uppercase; }
+.ix-stats dd { margin: 4px 0 0; color: var(--ink); font-size: 18px; font-weight: 600; font-variant-numeric: tabular-nums; }
+.ix-stats dd span { color: var(--ink3); font-size: 13px; font-weight: 400; }
+.ix-book th[scope="row"] { font-weight: 500; text-align: left; white-space: nowrap; }
+.ix-book td { white-space: nowrap; }
+.help-card .tbl-wrap { max-width: 100%; overflow-x: auto; }
+.ix-book .ix-all th, .ix-book .ix-all td { font-weight: 700; }
+#helpPage .ix-after { margin: 14px 0 0; color: var(--ink2); font-size: var(--text-sm); }
+#helpPage .ix-say { margin: 0; color: var(--ink2); font-size: 15px; line-height: 1.6; }
+#helpPage .ix-source { margin: 0; color: var(--ink3); font-size: var(--text-sm); }
+/* a narrow part (a phone): the idea's pictures drawn narrow, its numbers one per line */
+@container helpbody (max-width: 600px) {
+  .ix-fig .ix-wide { display: none; }
+  .ix-fig .ix-narrow { display: block; }
+  .ix-fig { padding: 6px; }
+  #helpPage .help-card { padding: 18px 16px; }
+  .ix-stats { grid-template-columns: minmax(0, 1fr); gap: 0; }
+  .ix-stats > div { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; padding: 8px 0; border-top: 1px solid var(--line); }
+  .ix-stats > div:first-child { border-top: 0; padding-top: 0; }
+  .ix-stats dd { margin: 0; font-size: 16px; text-align: right; }
+}
+/* the steps of a setup: the word beside its text where there is room, above it where the part is narrow */
+@container helpbody (max-width: 999px) { .help-grid { grid-template-columns: minmax(0, 1fr); } }
+@container helpbody (max-width: 680px) {
+  .ix-split .help-steps-dl { grid-template-columns: minmax(0, 1fr); }
+  .help-steps-dl > div { grid-template-columns: minmax(0, 1fr); gap: 4px; }
+}
+/* 2026-11-08, the trader: "looks weird and misaligned": the contents column has one left edge. Every row, the search and the
+   window list start at the same edge, and every text inside them 10px in. The search and the list are the shared controls,
+   only made the size of a side column. Narrow, the contents are one row of links above the part. */
+#helpTab .help .rs-nav { padding: 0 6px 16px 0; gap: 2px; }
+#helpTab .help .rs-shelf { margin: 20px 0 6px; padding: 0 10px; }
+#helpTab .help .rs-shelf:first-child { margin-top: 2px; }
+#helpTab .help .rs-nav a { padding: 7px 10px; font-size: var(--text-sm); line-height: 20px; }
+#helpTab .help .help-find { margin: 2px 0 8px; gap: 6px; }
+#helpTab .help .help-find input, #helpTab .help .help-find select { min-height: 0; height: 32px; padding-left: 10px; font-size: 13px; }
+#helpTab .help .help-list a { grid-template-columns: auto minmax(0, 1fr); gap: 8px; }
+#helpTab .help .help-rank { min-width: 2ch; }
+@media (max-width: 1100px) { #helpTab .help.rs-wrap { grid-template-columns: 196px minmax(0, 1fr); gap: 24px; } }
+@media (max-width: 900px) {
+  #helpTab .help.rs-wrap { grid-template-columns: minmax(0, 1fr); gap: 16px; }
+  #helpTab .help .rs-nav { flex-direction: row; flex-wrap: nowrap; align-items: center; gap: 4px; height: auto; max-height: none; padding: 6px; overflow-x: auto; overflow-y: hidden; scrollbar-width: none; border: 1px solid var(--line); border-radius: 12px; background: var(--surface); }
+  #helpTab .help .rs-shelf, #helpTab .help .help-find { display: none; }
+  #helpTab .help .help-list { display: contents; }
+  #helpTab .help .rs-nav a { flex: none; white-space: nowrap; }
+}
+/* a phone (under 768px, 2026-11-08, the trader: "people open tradingview on their phones"): a bar at the bottom with the four
+   main areas and More, each a 48px target over the safe area (the bar 56px tall, as before). More opens a sheet above the bar with the other six areas, three
+   to a row. A grid of 30 columns: a bar item spans 6, a sheet item 10. */
+@media (max-width: 767px) {
+  :root, html.rail-icons { --rail-w: 0px; }
+  #main { padding-bottom: calc(64px + env(safe-area-inset-bottom, 0px)); }
+  .rail { top: auto; bottom: 0; left: 0; right: 0; width: 100%; height: auto; display: grid; grid-template-columns: repeat(30, minmax(0, 1fr)); column-gap: 0; row-gap: 4px; padding: 4px 6px calc(4px + env(safe-area-inset-bottom, 0px)); border-right: 0; border-top: 1px solid var(--line); overflow: visible; }
+  .rail-group, .rail-foot { display: contents; }
+  .rail-h, .rail .rail-fold { display: none; }
+  .rail .rail-btn { display: none; }
+  .rail .rail-btn::before { display: none; }
+  .rail-long { display: inline; } .rail-short { display: none; }
+  #railToday, #railChart, #railReviews, #railBacktest, .rail #railMore { display: flex; grid-row: 3; grid-column: span 6; min-width: 0; height: 48px; flex-direction: column; justify-content: center; align-items: center; gap: 4px; padding: 0 2px; font-size: 11px; font-weight: 500; }
+  .rail.more-open { border-radius: 16px 16px 0 0; box-shadow: 0 -12px 32px rgba(20, 23, 31, .14); padding-top: 10px; }
+  .rail.more-open #railForward, .rail.more-open #railAccounts, .rail.more-open #railStats, .rail.more-open #railImprove, .rail.more-open #helpBtn, .rail.more-open #settingsBtn { display: flex; grid-column: span 10; min-width: 0; height: 48px; flex-direction: row; justify-content: flex-start; gap: 10px; padding: 0 12px; font-size: 14px; }
+  .rail.more-open #settingsBtn { margin-bottom: 6px; }
+  .rail .rail-btn[aria-current="page"], .rail #railMore[aria-expanded="true"] { background: var(--accent-soft); color: var(--accent); font-weight: 600; }
+  .rail:has(#railForward[aria-current="page"], #railAccounts[aria-current="page"], #railStats[aria-current="page"], #railImprove[aria-current="page"], #helpBtn[aria-current="page"]) #railMore, body.on-settings .rail #railMore { color: var(--accent); font-weight: 600; }
 }
