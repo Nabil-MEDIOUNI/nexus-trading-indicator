@@ -1,13 +1,14 @@
-"""The judge of idea 3's phase 2 (docs/ideas/idea-03/rules.md, 2026-11-08 08:42): the four reversal finalists played on
-the Cockpit's strict player (lib/candles.py, server/lab_result.py play_strict) on the search years, the year read in
-step 7 and the unseen years 2019 to 2021, each trade beside a random entry. The unseen years are read once: a READ file is
-written in their folder before any number and a second run refuses them.
+"""The judge of idea 3's phase 2 (docs/ideas/idea-03/rules.md, 2026-11-08 08:42 for the F finalists, 09:10 for the G
+finalists): each finalist played on the Cockpit's strict player (lib/candles.py, server/lab_result.py play_strict), each
+trade beside a random entry (five random minutes from the 15m close to London's close, a market with the same stop
+distance and target R). The unseen years were read once by the F finalists, the old years are read once by the G
+finalists: a READ file is written in the set's folder before any number and a second read refuses.
 
-Each finalist: the 15m change of character against the sweep closed inside London, a market at its close, the stop at 50
-percent of the distance from the entry to the sweep's extreme, the target 1.2R.
+Every finalist: the 15m change of character against the sweep closed inside London, a market at its close, the stop at a
+share of the distance from the entry to the sweep's extreme, a target in R.
 
-Run: python cockpit/research/ideas/idea-03/judge.py <learning|sealed|unseen>
-  Writes <data home>/idea-03/<set>/judge-trades.jsonl (one line per finalist trade)."""
+Run: python cockpit/research/ideas/idea-03/judge.py <learning|sealed|unseen|old> [F|G]
+  Writes <data home>/idea-03/<set>/judge-trades.jsonl (F) or judge-G-trades.jsonl (G), one line per trade."""
 
 import json
 import os
@@ -23,32 +24,28 @@ import strict  # noqa: E402
 
 SEED = 20261108
 DRAWS = 5
-STOP_SHARE = 0.5
-TARGET_R = 1.2
-SETS = {**strict.SETS, "unseen": ("2019-01-01", "2022-01-01")}
-FINALISTS = {
-    "F1": lambda m, n, mi: m <= 60 and n <= 1,
-    "F2": lambda m, n, mi: m <= 60 and n == 0,
-    "F3": lambda m, n, mi: m <= 60 and n <= 1 and mi <= 60,
-    "F4": lambda m, n, mi: m <= 45 and n <= 1,
+SETS = {
+    **strict.SETS,
+    "unseen": ("2019-01-01", "2022-01-01"),
+    "old": ("2013-10-01", "2019-01-01"),
 }
-COINS = [
-    "ADA",
-    "ALGO",
-    "ATOM",
-    "BNB",
-    "BTC",
-    "CRV",
-    "DOGE",
-    "DOT",
-    "ETH",
-    "JTO",
-    "JUP",
-    "LINK",
-    "LTC",
-    "SOL",
-    "XRP",
-]
+# each finalist: (the condition on the 15m minutes m, the other coins n, the touch minutes into London mi), stop share, R
+GROUPS = {
+    "F": {
+        "F1": (lambda m, n, mi: m <= 60 and n <= 1, 0.5, 1.2),
+        "F2": (lambda m, n, mi: m <= 60 and n == 0, 0.5, 1.2),
+        "F3": (lambda m, n, mi: m <= 60 and n <= 1 and mi <= 60, 0.5, 1.2),
+        "F4": (lambda m, n, mi: m <= 45 and n <= 1, 0.5, 1.2),
+    },
+    "G": {
+        "G1": (lambda m, n, mi: m <= 60, 0.5, 2.0),
+        "G2": (lambda m, n, mi: m <= 60, 0.6, 1.5),
+        "G3": (lambda m, n, mi: m <= 60 and n <= 2, 0.5, 1.2),
+        "G4": (lambda m, n, mi: m <= 60 and n <= 1, 0.5, 2.0),
+    },
+}
+READ_ONCE = {"unseen": "F", "old": "G"}
+COINS = "ADA ALGO ATOM BNB BTC CRV DOGE DOT ETH JTO JUP LINK LTC SOL XRP".split()
 
 
 def lines(p):
@@ -57,24 +54,27 @@ def lines(p):
 
 
 def main():
-    if len(sys.argv) < 2 or sys.argv[1] not in SETS:
-        print(
-            "usage: python cockpit/research/ideas/idea-03/judge.py <learning|sealed|unseen>"
-        )
+    args = sys.argv[1:]
+    if not args or args[0] not in SETS:
+        print("usage: python cockpit/research/ideas/idea-03/judge.py <set> [F|G]")
         sys.exit(2)
-    set_ = sys.argv[1]
+    set_, group = args[0], (args[1] if len(args) > 1 else "F")
+    finalists = GROUPS[group]
     root = strict.data_root(set_)
-    if set_ == "unseen":
+    if READ_ONCE.get(set_) == group:
         mark = os.path.join(root, "READ")
         if os.path.exists(mark):
-            raise SystemExit("the unseen years were read already, they are read once")
+            raise SystemExit(f"the set {set_} was read already, it is read once")
         with open(mark, "w", encoding="utf-8") as f:
-            f.write(f"read {datetime.now(timezone.utc).isoformat()} by judge.py\n")
+            f.write(
+                f"read {datetime.now(timezone.utc).isoformat()} by judge.py {group}\n"
+            )
     frm, to = (strict.ms(d) for d in SETS[set_])
     paths = [r for r in lines(os.path.join(root, "paths.jsonl")) if r["path"] == "15m"]
     db = candles.open_history()
     holes = candles.holes_of(db, frm - 2 * strict.DAY, to + 32 * strict.DAY)
-    out = open(os.path.join(root, "judge-trades.jsonl"), "w", encoding="utf-8")
+    name = "judge-trades.jsonl" if group == "F" else f"judge-{group}-trades.jsonl"
+    out = open(os.path.join(root, name), "w", encoding="utf-8")
     for coin in COINS:
         mine = [r for r in paths if r["coin"] == coin]
         cf = os.path.join(root, f"cases-{coin}.jsonl")
@@ -93,9 +93,6 @@ def main():
             mins_in = c["london"].get("minutes_in")
             if same is None or mins_in is None:
                 continue
-            names = [k for k, f in FINALISTS.items() if f(r["minutes"], same, mins_in)]
-            if not names:
-                continue
             side, end = r["side"], r["londonEnd"]
             t0, price = cd.open_at(r["closeAt"])
             if t0 is None or t0 >= end:
@@ -103,47 +100,56 @@ def main():
             d = side * (price - r["extreme"])
             if not d > 0:
                 continue
-            risk = STOP_SHARE * d
             tick = cd.tick(r["closeAt"])
-            got = cd.play(
-                side, r["closeAt"], price - side * risk, None, tick, target_r=TARGET_R
-            )
-            rnd = random.Random(f"{coin}|{r['day']}|judge|{SEED}")
-            base = []
             span = max(1, (end - r["closeAt"]) // strict.MIN)
-            for _ in range(DRAWS):
-                t = r["closeAt"] + rnd.randrange(span) * strict.MIN
-                t1, o = cd.open_at(t)
-                if t1 is None or t1 >= end:
+            for fname, (cond, share, target_r) in finalists.items():
+                if not cond(r["minutes"], same, mins_in):
                     continue
-                b = cd.play(side, t, o - side * risk, None, tick, target_r=TARGET_R)
-                if b.get("exit") in ("target", "stop"):
-                    base.append(b["R"])
-            out.write(
-                json.dumps(
-                    {
-                        "coin": coin,
-                        "day": r["day"],
-                        "year": r["day"][:4],
-                        "side": side,
-                        "closeAt": r["closeAt"],
-                        "minutes": r["minutes"],
-                        "same": same,
-                        "minutesIn": mins_in,
-                        "finalists": names,
-                        "entry": price,
-                        "stop": price - side * risk,
-                        "target": price + side * TARGET_R * risk,
-                        "exit": got.get("exit"),
-                        "R": got.get("R"),
-                        "at": got.get("at"),
-                        "base": sum(base) / len(base) if base else None,
-                    }
+                risk = share * d
+                got = cd.play(
+                    side,
+                    r["closeAt"],
+                    price - side * risk,
+                    None,
+                    tick,
+                    target_r=target_r,
                 )
-                + "\n"
-            )
-            n_out += 1
-        print(f"{set_} {coin}: {n_out} trades played", flush=True)
+                rnd = random.Random(f"{coin}|{r['day']}|judge|{fname}|{SEED}")
+                base = []
+                for _ in range(DRAWS):
+                    t = r["closeAt"] + rnd.randrange(span) * strict.MIN
+                    t1, o = cd.open_at(t)
+                    if t1 is None or t1 >= end:
+                        continue
+                    b = cd.play(side, t, o - side * risk, None, tick, target_r=target_r)
+                    if b.get("exit") in ("target", "stop"):
+                        base.append(b["R"])
+                out.write(
+                    json.dumps(
+                        {
+                            "coin": coin,
+                            "day": r["day"],
+                            "year": r["day"][:4],
+                            "side": side,
+                            "closeAt": r["closeAt"],
+                            "minutes": r["minutes"],
+                            "same": same,
+                            "minutesIn": mins_in,
+                            "finalists": [fname],
+                            "targetR": target_r,
+                            "entry": price,
+                            "stop": price - side * risk,
+                            "target": price + side * target_r * risk,
+                            "exit": got.get("exit"),
+                            "R": got.get("R"),
+                            "at": got.get("at"),
+                            "base": sum(base) / len(base) if base else None,
+                        }
+                    )
+                    + "\n"
+                )
+                n_out += 1
+        print(f"{set_} {group} {coin}: {n_out} trades played", flush=True)
     out.close()
     db.close()
 

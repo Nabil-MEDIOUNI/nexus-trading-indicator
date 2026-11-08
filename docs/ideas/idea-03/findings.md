@@ -213,3 +213,28 @@ variant of step 4, not this record. Corrected at 02:53.)
 **The examples, a check of the event:** 20 of 27 found as the code trades them. 2 were days the code saw no 5m change of
 character inside London, 5 were lines the strict player's limit never filled inside London while the trader's drawn
 entry did. The event and the trigger are read as the trader reads them in most cases. The examples count no result.
+
+## Phase 2, rounds 0 to 4 and the judges (2026-11-08 09:10)
+
+Rules in `rules.md` 08:30, 08:35, 08:40, 08:42, 09:02 and 09:10. Reports `round-1.md` to `round-4.md`, `judge.md`,
+`judge-g.md`. R on the strict player unless the line says the racer.
+
+- **Bug fixed (round 0).** The case map rounded prices to 4 decimals, moving the stop on 1,225 of 3,191 5m trades of the
+  search years. Fixed with a test, every case and path built again.
+- **Shown: the entry at the 15m close beats waiting for the line.** In every round the market at the 15m change of
+  character's close leads, and the limit back at the 15m or 5m line loses inside the same family (47.6 and 40.2 percent
+  at 1R against 59.1 for the close, round 2).
+- **Not shown: the round 3 finalists.** Chosen on 2022 to 2025 (54.7 to 60.3 percent at 1.2R), they failed the year
+  read in step 7 (41.9 to 48.2 percent) and the unseen years 2019 to 2021, read once (39.1 to 47.0 percent, 0 to 2
+  accounts failed and none passed). The coin filters fit the search years.
+- **Holds on 2019 to 2026, year by year: G1.** The 15m change of character against the sweep within 60 minutes of the
+  touch, a market at its close, the stop at half the distance to the sweep's extreme, 2R. On the strict player: 571
+  trades, about 73 a year, 41.5 percent won against a 33.3 break even, above it in all 8 years, +0.173R a trade against
+  +0.028R for the random entry, 15 accounts passed and 8 failed in real order. G4 (at most 1 other coin): 364 trades, 42.6
+  percent, 8 of 8 years, 9 passed and 4 failed. G2 (stop 60 percent, 1.5R): 46.8 percent, 7 of 8, 11 passed and 4 failed.
+  These years also chose G1 (round 4), so they are not a clean test.
+- **Unknown: the old years.** Kraken's 1m history before 2017 is too sparse to hold events (12,140 BTC candles in 2014).
+  The set `old` held 21 G1 trades in 2017 and 2018, 42.9 percent at 2R, too few to judge.
+- **The losers of G1 (racer, 338 of 582):** 195 stopped and then saw the 2R target trade (a wider stop does not fix them:
+  the extreme saves 47 and loses 70 winners), 193 never went 0.5R the trade's way (they lean to a stretched 15m RSI, 44
+  percent against 35 of the winners), 71 went 1R or more first and came back. Round 5 reads them.

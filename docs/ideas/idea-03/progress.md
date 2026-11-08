@@ -1,11 +1,11 @@
 # Idea 3: progress
 
 Prompt: `IDEA_03_PROMPT.md` at the root. State: phase 1 done (2026-11-08 02:55, `VALIDATION.md`). **Phase 2, the self improving search**
-(`IDEA_03_PROMPT.md` section 7). Rounds 0 to 3 and the judge done: the four reversal finalists held on the search years
-and failed the read year and the unseen years 2019 to 2021 (`judge.md`). Round 4 (`rules.md` 09:02): every year 2019 to
-2026 as its own judge, the final judge the set `old` (BTC, LTC, ETH, XRP, ADA to 2018). Next: `search.js unseen r1`,
-`search.js unseen r3`, `search.js sealed r1`, `search.js sealed r3`, then add `all r4` to `score.js` (years 7 of 8 above
-break even), run it, read the leaders' losers.
+(`IDEA_03_PROMPT.md` section 7), rounds 0 to 4 and the judges done (`findings.md` phase 2): G1 (the 15m within 60
+minutes, a market at its close, stop 50 percent, 2R) holds year by year 2019 to 2026 on the strict player, 41.5 percent
+against 33.3, 15 accounts passed and 8 failed. The old years are too thin to judge (21 trades). Next: round 5, G1's
+losers (`rules.md` section to write first): the stop to the entry after +1R or +0.8R, skipping a stretched 15m RSI or a
+high touch volume, then continuation.
 
 ## Done
 
