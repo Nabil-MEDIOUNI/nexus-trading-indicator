@@ -1910,6 +1910,23 @@ D2: 16 categories, 16 tries. Nothing is measured, so each is read on 2019 to 202
 facts came from readings over every year: the later years are the honest ones).
 
 
+
+## 2026-11-08 17:48, phase 8 round 12: the phase 6 book, its reversal categories skip the continuation days
+
+Written before the run. One fixed rule, one try. The phase 6 book (BOOKR: G1, C5, RVMK, the continuation after absorption)
+held on its honest years (2019 to 2021 and the last year: 502 trades, 45.8 percent, +0.289R). Round 6b's readings showed,
+every year, which reversal moments fall on continuation days: the move also took the previous day's level (72.7 percent
+continuation), a sweep of 1 ATR or more (56.6), no 5m close back inside within 3 candles (57.3).
+
+**The rule**: the book's reversal categories (G1 on the 15m, RVMK on the 5m) skip a day when, at their moment, the move took
+the previous day's level, or the sweep went 1 ATR or more past the level, or no 5m candle closed back inside within 3
+candles (`seqfacts.jsonl` of their own moment). The continuation categories stay as they are. One trade per coin and day as
+before.
+
+**Read**: every year, the honest years (2019 to 2021, Nov 2025 to Nov 2026) and the rest apart, against the book without the
+rule: trades a year, win rate, R a trade, accounts in real order at 1 and 0.5 percent, the trader's locked winners found.
+
+
 ## The register of tries
 
 | Date | Step | The rule in one line | Trades | Won | R a trade | Years held | Shuffled | Decision |
@@ -1961,3 +1978,5 @@ facts came from readings over every year: the later years are the honest ones).
 | 2026-11-08 17:01 | P8 r4b | round 4 without the lookahead, 10 shuffles | 3.7 million tries | the 10 strongest 33.2 percent | +0.075R, shuffles +0.022 to +0.127R | 2022 to 2026 | | no progress: inside the shuffles |
 | 2026-11-08 17:16 | P8 r10 | 16 hand-built categories, stops measured on 2019 to 2023, read on 2024 to 2026 | 16 tries | 15m D2 A 59.5 percent, 15m D2 B 71.9 | +0.130R and +0.096R on 15 and 11 a year | 2024 to 2026 | | partial: a high win rate with a measured stop, but R near 0 except the 15m with the 4H location, too few trades |
 | 2026-11-08 17:24 | P8 r11 | the entry after the second sweep, near targets, 5m and 15m, D1 and D2 | 16 tries | 5m D1 at the Asia middle 33 percent | +0.103R then +0.085R | 2019 to 2023, 2024 to 2026 | | no progress: near break even, no high win rate |
+| 2026-11-08 17:48 | P8 r9 | every fact on every grid, the trader's floor, 10 shuffles | 8,364,332 tries | the 10 strongest 14.0 percent | -0.125R, shuffles -0.245 to +0.205R | 2022 to 2026 | | no progress: the screening of facts ends here |
+| 2026-11-08 17:50 | P8 r12 | the phase 6 book, G1 and RVMK skip the continuation day signs | 1 try | 46.4 percent on the honest years | +0.306R against +0.289R, fewer trades and accounts | honest years | | a wash: it helps RVMK and hurts G1. The continuation categories hold best on the honest years |
