@@ -30,7 +30,13 @@ WORDS = {
     "RVMK": "Idea 1, 5m reversal after a retrace first, the daily with it: at the 5m change of character's close, the nearest level",
     "CX2 absorption": "Idea 1, continuation after absorption at the touch: the first 5m close beyond, stop 1 ATR past the far side, 2R",
     "RVM": "Idea 1, 5m reversal on every touch, not in the book: at the 5m change of character's close, stop a quarter ATR past the sweep, the nearest level",
+    # phase 8 round 13, confirmed on the strict player (rules.md 2026-11-08 18:08): the fake move family at 1.2R
+    "K1-5c": "Idea 1, fake move continuation: London moved the other way first, the first 5m close beyond, stop 1 ATR past the far side, 1.2R, skips",
+    "K1-15c": "Idea 1, fake move continuation: London moved the other way first, the first 15m close beyond, stop 1 ATR past the far side, 1.2R, skips",
+    "K1-5b": "Idea 1, fake move continuation: London moved the other way first, the first 5m break with the push, stop 1 ATR past the far side, 1.2R, skips",
+    "K1-15b": "Idea 1, fake move continuation: London moved the other way first, the first 15m break with the push, stop 1 ATR past the far side, 1.2R, skips",
 }
+K1 = ("K1-5c", "K1-15c", "K1-5b", "K1-15b")
 
 
 def clock(ms):
@@ -54,13 +60,22 @@ def findings():
                     for x in f
                     if x.strip() and json.loads(x).get("exit") in ("target", "stop")
                 ]
+        for cat in K1:
+            with open(
+                os.path.join(root, f"play3-{cat}-1.2.jsonl"), encoding="utf-8"
+            ) as f:
+                rows += [
+                    dict(json.loads(x), cat=cat)
+                    for x in f
+                    if x.strip() and json.loads(x).get("exit") in ("target", "stop")
+                ]
         for t in rows:
             words = WORDS[t["cat"]]
             out.append(
                 {
                     "id": f"idea-01|{t['cat'].replace(' ', '-')}|{set_}|{t['coin']}|{t['orderAt']}",
                     "coin": t["coin"],
-                    "tf": "15m" if t["cat"] == "G1" else "5m",
+                    "tf": "15m" if t["cat"] in ("G1", "K1-15c", "K1-15b") else "5m",
                     "side": t["side"],
                     "kz": "London",
                     "setup": f"{words} ({label})"[:300],
