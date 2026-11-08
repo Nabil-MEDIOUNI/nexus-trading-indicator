@@ -510,6 +510,79 @@ Commands: `node cockpit/research/ideas/idea-03/anatomy.js learning` (detached, o
 5. The sealed year: not read.
 6. Tries: 640 cells, one row of the register for the step with the count of cells beside its best.
 
+## 2026-11-08 01:50, step 4: the trade on the strict player
+
+Written before any number of the step, after step 3's result (`findings.md`, 01:43). The flag first: `the-bar.md`
+section 4 says "a setup whose events reach 1.5R before 1R less than half the time is read again before any trade is
+built", and step 3 measured 38.8 percent at 1.5R against a 40 percent break even. The prompt's step 4 still asks for the
+trader's trade on the strict player, so it is played, and the flag stands beside its result.
+
+### The trade, in the trader's words and drawings
+
+- **The events:** the learning set's events whose 5m change of character against the sweep closed inside London (the
+  case lines' trigger, 2022-01-01 to 2025-11-06). The 15m path is reported beside it.
+- **The entry:** a limit at the line the change of character broke (25 of the trader's 27 drawn entries sit there),
+  placed at the trigger's close, expiring at London's close. Beside it, the entry at the close (a market order), since
+  question 1 is open.
+- **The stop:** the sweep extreme (the case line's `map.stop`, the 15m path's own extreme). Variants at 0.75 and 1.25
+  times its distance from the order's price.
+- **The target rule, written first:** the nearest level of the case line's map that is alive, a target kind (no EMA, no
+  far edge of a zone), in front of the fill and at 1R or more from it, measured on the risk from the fill. When none
+  sits within the map's 4R, 1.5R. Variants: a fixed 1R, 1.5R, 2R and 3R.
+- **The latest change of character:** any inside London, and at most 30, 60 or 90 minutes after the touch.
+- **The window:** W0 (from the trigger's close to London's close) and W1 (no fill in London's first 30 minutes or its
+  last 10, the trading rules).
+- **The player:** `cockpit/research/ideas/lib/candles.py` `Candles.play`, which is `server/lab_result.py` `play_strict`
+  with the coin's tick and the exchange's holes. No time exit (the trading rules): a trade is read for a month at most.
+  A level target is a price, the fixed ones are `target_r`.
+
+The grid: 2 paths, 2 entries, 3 stops, 5 target rules, 4 latest moments, 2 windows, 480 variants. Every one is counted
+and is one row group of the register.
+
+### The baseline
+
+For every trade, ten random minutes between the touch's next minute and the variant's window end (seed 20261108), each a
+market order at that minute's open, in the trade's direction, with the stop at the trade's own risk in price from its
+own fill and the target at the trade's target R from its own fill, played by the same player.
+
+### What is written per variant
+
+Trades (target or stop), the open, unknown, not triggered and no trade counts apart, the win rate with its Wilson 95
+percent lower bound against the break even of the variant's target R (for the level rule, the break even of the median
+R of its targets, written beside), the R a trade with its 95 percent interval and t statistic from whole days resampled,
+the random entry's R a trade and the difference with its interval from whole days, the count by year and by coin group
+(majors, large, thin as in step 3), and for the variant the trader names (5m, line, stop 1, level rule, any, W0) the
+account: `engine/prop-math.js` `simulate` on its R multiples (bootstrap order, 2,000 runs), with the trader's rules from
+the memory of this project (+10 percent before -6 percent static, 1 percent risk, a 1 percent day stop).
+
+### The shuffled count
+
+200 shuffles: within each day each trade's R swaps with its random entry's mean R with probability one half, and the
+largest R a trade difference over the 480 variants is taken. The real largest is written beside the 95th percentile.
+
+### What fails, what stops everything
+
+The bar of the prompt: at each target R the Wilson 95 percent lower bound above its break even (50 percent at 1R, 40 at
+1.5R, 33.3 at 2R, 25 at 3R), here only as the screen. The step fails for a variant when its lower bound sits at or under
+its break even, or its R a trade's day interval reaches 0, or the random entry is not beaten from whole days. Expected
+from step 3: every variant fails. A variant passing would contradict step 3 and is checked for a leak before it is read:
+the trades listed, ten of them read by hand on the candles, the cut test on its entries. A win rate over 90 percent or no
+losing year stops everything for a leak check (protocol 9).
+
+Commands: `python cockpit/research/ideas/idea-03/strict.py learning` (detached, its log in the scratchpad), writing
+`%LOCALAPPDATA%/nexus-trading-indicator/idea-03/learning/strict.json`, then
+`node cockpit/research/ideas/idea-03/strict-report.js` for the day intervals, the shuffle, the account and
+`docs/ideas/idea-03/strict.md`.
+
+### The grilling questions
+
+1. Counted: the trader's reversal trade, entry at the line, stop at the extreme, target at the nearest level of 1R or
+   more, played by the one strict player on the learning years, against ten random entries after the same touch.
+2. Fails: the Wilson lower bound at or under the break even, or no edge over the random entry from whole days.
+3. Nothing there: the shuffled count over the 480 variants.
+4. Known at the moment: the line, the extreme, the map's levels at the trigger's close, all read before the order.
+5. Cheapest change: the entry at the close instead of the line, counted beside.
+
 ## The register of tries
 
 | Date | Step | The rule in one line | Trades | Won | R a trade | Years held | Shuffled | Decision |
