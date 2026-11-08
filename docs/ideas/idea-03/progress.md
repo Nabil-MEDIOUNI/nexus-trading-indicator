@@ -1,10 +1,16 @@
 # Idea 3: progress
 
 Prompt: `IDEA_03_PROMPT.md` at the root. State: phase 2 done (2026-11-08 09:52, `report-phase2.md`). **Phase 3, realistic trades and a scoreboard**
-(`IDEA_03_PROMPT.md` section 8). Step 1 baseline done (`scoreboard.md`): B0 (the trader's 5m) 33.7 percent, 17 of 23
-locked winners found, 38 accounts passed and 51 failed. G1 41.5 percent, 3 of 23. C1 43.8 percent, 0 of 23, 23 percent
-closed within 5 minutes. Next: the stop buffer reading (how far price pierces the sweep extreme before 1R, in 15m ATR, on
-2022 to 2025), then round 1 rules: the 5m reversal with the forming alert, the buffered stop, the story's target.
+(`IDEA_03_PROMPT.md` section 8). The scoreboard of every round is the table below and `scoreboard.md`.
+
+| Round | Concept | Best variant | Win rate | R a trade | Accounts at 1 percent | Locked found | Progress |
+|---|---|---|---|---|---|---|---|
+| baseline | | B0, the trader's 5m | 33.7 | -0.086 | 38 passed, 51 failed | 17 of 23 | |
+| baseline | | G1, 15m within 60 minutes | 41.5 | +0.173 | 14 passed, 5 failed | 3 of 23 | |
+| 1 (10:23) | 1, the 5m reversal | the line, 1 ATR past the extreme, the story target | 39.6 | -0.079 (racer) | 21 passed, 24 failed | | no: still below 0R and the random entry |
+
+Next: concept 1 round 2 (the last before the guard moves on): the 5m line with 1 ATR past the extreme, kept only on the
+days the 15m turns too within 60 minutes (G1's days), the story target. Rules section first.
 
 ## Done
 

@@ -94,7 +94,7 @@ function write(o) {
   for (const x of o.best) L.push(`| ${x.yearsWon} of 8 | ${x.entry} | ${x.rule.replace("|", ", ")}R | ${x.filter} | ${x.n} | ${Math.round(x.perYear)} | ${pc(x.winRate)} | ${pc(x.breakEven)} | ${r3(x.R)} | ${r3(x.randomR)} | ${x.accounts.passed}, ${x.accounts.failed} | ${x.by.map((b) => (b.n ? pc(b.win) : "")).join(" ")} |`);
   L.push("", "## The highest win rates (30 trades a year or more)", "", "| Win rate | Years won | Entry | Stop, target | Filter | Trades | R a trade | Random entry |", "|---|---|---|---|---|---|---|---|");
   for (const x of o.byWin) L.push(`| ${pc(x.winRate)} | ${x.yearsWon} of 8 | ${x.entry} | ${x.rule.replace("|", ", ")}R | ${x.filter} | ${x.n} | ${r3(x.R)} | ${r3(x.randomR)} |`);
-  const NUMBER = { r4: "4", r5: "5", c1: "6" }; // the round each name reads as (c1 is round 6, it wrote over round-1.md once)
+  const NUMBER = { r4: "4", r5: "5", c1: "6", p1: "p3-1" }; // the round each name reads as (c1 is round 6, it wrote over round-1.md once)
   fs.writeFileSync(path.join(__dirname, `../../../../docs/ideas/idea-03/round-${NUMBER[o.round] || o.round}.md`), L.join("\n") + "\n");
 }
 

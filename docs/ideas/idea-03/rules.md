@@ -1232,6 +1232,7 @@ order, the closed within 5 and 15 minutes. The best two are then played on play_
 scoreboard with the locked trades check. Progress is the accounts or the win rate moving against B0 and G1 without losing
 locked winners below B0's 17 and without more fast trades than G1.
 
+
 ## The register of tries
 
 | Date | Step | The rule in one line | Trades | Won | R a trade | Years held | Shuffled | Decision |
@@ -1254,3 +1255,4 @@ locked winners below B0's 17 and without more fast trades than G1.
 | 2026-11-08 09:08 | P2 r4 | rounds 1 and 3 plays, single filters and the family's edges, judged year by year 2019 to 2026 | 11,969 slices of 100 trades or more | 154 win in 7 of 8 years, G1 41.9 percent at 2R | +0.258R racer | 8 of 8 | random +0.107R | four finalists for the strict player |
 | 2026-11-08 09:16 | P2 r5 | G1 with the stop moved to the entry at +1R or +0.8R, 50 or 60 percent, 1.5R to 2.5R, and the skips of its losers | 126 slices of 100 trades or more | the stop move lowers R (G1 +0.258R, moved +0.173R), the RSI skip 43.6 percent at 2R | +0.309R racer | 7 of 8 | random +0.103R | the stop stays, the RSI skip goes to the strict player |
 | 2026-11-08 09:30 | P2 r6 | continuation on the racer, 3 entries, 4 stops, 5 targets, 18 filters | 980 slices of 100 trades or more | 42.5 percent at 2R every event | +0.275R racer | 8 of 8 | random +0.146R | withdrawn at 09:35: the racer took stops at -1R |
+| 2026-11-08 10:27 | P3 r1 | the trader's 5m line, the stop at the extreme or 0.25 to 1 ATR past it, cancel on a change against, the story target or 1.5R | 32 slices of 100 trades or more | best 39.6 percent with the story target | -0.079R racer | 0 of 8 | random -0.032R | no progress, round 2 on G1's days |

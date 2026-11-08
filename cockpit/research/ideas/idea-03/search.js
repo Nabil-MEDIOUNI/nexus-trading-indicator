@@ -75,12 +75,23 @@ const GRIDS = {
     stops: [0.5, 0.75, 1, 1.25].map((k) => ({ id: `${Math.round(k * 100)} percent of the far side`, f: "x", k })),
     targets: [1, 1.2, 1.5, 2, "near level"],
   },
+  // phase 3 round 1 (rules.md 2026-11-08 10:23): the trader's 5m line, the stop past the extreme by a share of the 15m
+  // ATR, the story's target, no trade with a risk under 1 ATR
+  p1: {
+    entries: [
+      { id: "5m line", trig: "5m", kind: "limit" },
+      { id: "5m line, cancel on a change against", trig: "5m", kind: "limit", cancel: "choch" },
+    ],
+    stops: [0, 0.25, 0.5, 1].map((b) => ({ id: b ? `${b} ATR past the extreme` : "the extreme", f: "atr", b, minRiskAtr: 1 })),
+    targets: ["story", 1.5],
+  },
 };
 
 // the stop price of a rule, from the entry price p, the sweep extreme x and the levels on the stop's side
-function stopOf(rule, side, p, x, levels) {
+function stopOf(rule, side, p, x, levels, atr15) {
   const d = side * (p - x);
   if (!(d > 0)) return null;
+  if (rule.f === "atr") { if (!(atr15 > 0)) return null; const s = x - side * rule.b * atr15; return side * (p - s) < rule.minRiskAtr * atr15 ? null : s; }
   if (rule.f === "x") return p - side * rule.k * d;
   const beyond = levels.filter((l) => side * (x - l.price) > 0 && (!rule.kinds || rule.kinds.test(l.kind))).sort((a, b) => side * (b.price - a.price));
   const L = beyond[0];
@@ -89,6 +100,7 @@ function stopOf(rule, side, p, x, levels) {
 }
 // the target price: a fixed R, or the nearest level in front between 1R and 2R, else 1.5R
 function targetOf(t, side, p, risk, levels) {
+  if (t === "story") { const a = levels.map((l) => ({ price: l.price, r: side * (l.price - p) / risk })).filter((l) => l.r >= 1 && l.r <= 3).sort((x, y) => x.r - y.r); return a.length ? a[0] : null; }
   if (t !== "near level") return { price: p + side * t * risk, r: t };
   const ahead = levels.map((l) => ({ price: l.price, r: side * (l.price - p) / risk })).filter((l) => l.r >= 1 && l.r <= 2).sort((a, b) => a.r - b.r);
   return ahead.length ? ahead[0] : { price: p + side * 1.5 * risk, r: 1.5 };
@@ -141,6 +153,14 @@ function resolveMoved(m1, sil, i0, t0, side, p, stop, target, beR) {
   return { r: s || last == null || last < end - HOUR ? "u" : "o", at: null };
 }
 
+// the 15m average range (ATR 14) of the candles closed by t (pierce.js reads it the same way)
+function atrAt(b15, t, n = 14) {
+  let lo = 0, hi = b15.length; const u = t - M15 + 1; while (lo < hi) { const m = (lo + hi) >> 1; if (b15[m].t < u) lo = m + 1; else hi = m; }
+  if (lo < n + 1) return null;
+  let s = 0; for (let i = lo - n; i < lo; i++) s += Math.max(b15[i].h - b15[i].l, Math.abs(b15[i].h - b15[i - 1].c), Math.abs(b15[i].l - b15[i - 1].c));
+  return s / n;
+}
+
 function chochsOf(bars, tfMs) {
   const it = M.internalStructureSeries(bars, ST.cbLength), out = [];
   for (let i = 0; i < bars.length; i++) if (it[i] && it[i].event && it[i].isChoch) out.push({ closeAt: bars[i].time + tfMs, dir: it[i].dir, line: it[i].level });
@@ -163,6 +183,7 @@ function main() {
       const m1 = db.prepare("SELECT t,o,h,l FROM m1 WHERE pair=? AND t>=? AND t<? ORDER BY t").all(coin, from - 2 * DAY, to + 2 * DAY).map((r) => ({ time: r.t, open: r.o, high: r.h, low: r.l }));
       const b5 = db.prepare("SELECT t,o,h,l,c,v FROM agg WHERE pair=? AND tf='5m' AND t>=? AND t<? ORDER BY t").all(coin, from - 10 * DAY, to + 2 * DAY).map((r) => ({ time: r.t, open: r.o, high: r.h, low: r.l, close: r.c, volume: r.v }));
       const ch5 = chochsOf(b5, M5);
+      const b15 = db.prepare("SELECT t,h,l,c FROM agg WHERE pair=? AND tf='15m' AND t>=? AND t<? ORDER BY t").all(coin, from - 10 * DAY, to + 2 * DAY);
       const out = [];
       for (const c of cases) {
         const side = c.side === "high" ? -1 : 1, T = c.touchAt, end = c.londonEnd;
@@ -193,11 +214,12 @@ function main() {
           const r = rng(hash(`${coin}|${c.day}|${E.trig}|${SEED}`)), draws = [];
           for (let q = 0; q < DRAWS; q++) { const t = armAt + Math.floor(r() * Math.max(1, (end - armAt) / MIN)) * MIN, i = at(m1, t); if (i < m1.length && m1[i].time < end) draws.push({ i, t: m1[i].time, price: m1[i].open, P: pathOf(m1, sil, i, m1[i].time, side) }); }
           for (const S of G.stops) {
-            const stop = stopOf(S, side, p, x, G.paths ? P.levels : levels);
+            const stop = stopOf(S, side, p, x, G.paths ? P.levels : levels, atrAt(b15, armAt));
             if (stop == null) continue;
             const risk = side * (p - stop);
             for (const tg of G.targets) {
               const T2 = targetOf(tg, side, p, risk, G.paths ? P.levels : levels);
+              if (!T2) continue;
               // a gapped fill beyond the stop is a loss at once, a fill past the target a win (the order was placed at p)
               const o = side * (f.price - stop) <= 0 ? { r: "l", at: f.t, best: 0, R: Math.round((side * (f.price - p) / (side * (p - stop))) * 1000) / 1000 } : S.be ? resolveMoved(m1, sil, f.i, f.t, side, p, stop, T2.price, S.be) : resolve(path0, side, p, stop, T2.price);
               const base = draws.map((d) => { const st = d.price - side * risk, tp = d.price + side * T2.r * risk; const q = resolve(d.P, side, d.price, st, tp); const q2 = S.be ? resolveMoved(m1, sil, d.i, d.t, side, d.price, st, tp, S.be) : q; return q2.r === "w" ? T2.r : q2.r === "l" || q2.r === "s" ? q2.R : null; }).filter((v) => v != null);
