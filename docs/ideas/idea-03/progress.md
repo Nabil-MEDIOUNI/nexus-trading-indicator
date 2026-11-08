@@ -1,8 +1,8 @@
 # Idea 3: progress
 
-Prompt: `IDEA_03_PROMPT.md` at the root. State: step 2 done (2026-11-08 01:55). Next: step 3, the anatomy of the
-reversal. Its rules section (the grid, the baseline, what fails it, the clock read) goes into `rules.md` before any run.
-Read the questions for the trader below first: several of them change step 3's grid.
+Prompt: `IDEA_03_PROMPT.md` at the root. State: step 3 done (2026-11-08 01:45). Next: step 4, the trade on the strict
+player (`server/lab_result.py` `play_strict`), learning years only, the target rule written first in `rules.md`.
+Step 3 found the reversal entry under a random minute after the same touch at every R: read `findings.md` first.
 
 ## Done
 
@@ -33,6 +33,12 @@ Read the questions for the trader below first: several of them change step 3's g
   the 1m ledger, gap inside and near by the entry), and corrected 70 older hand fields with dated notes in the files.
   The cut test (`cut-cases.js`, candles cut at the moment): 100 learning lines and 66 check lines rebuilt, 0
   differences. Unit tests 696 pass, 2 skipped, lint clean. Nothing was counted.
+- **2026-11-08 01:36 to 01:45, step 3, the anatomy.** `rules.md` sections 01:40 and 01:50, committed before the script
+  (`f61f8b8`). `idea-03/anatomy.js` (its one pass racer matched `lib/sim.js play` on 40,000 random fills, 0
+  differences). Result in `anatomy.md` and `findings.md`: none of 640 cells beats the random minute and its break even.
+  The main cell (5m, close, stop at the extreme) reaches 1.5R before the stop 38.8 percent of 3,040 trades against 43.6
+  for the random minute and 40 for the break even, below the random minute in every year and coin group. The shuffled
+  best is 11.8 points at the 95th percentile against a real best of 8.6. Register row 01:43.
 
 ## Questions for the trader
 
@@ -104,6 +110,11 @@ Read the questions for the trader below first: several of them change step 3's g
   of a new seeded sample on the replay chart, without the code's lines, is the way to get it.
 - 2026-11-08 01:30: a shell command waited on standard input (`cat > /tmp/dummy`) and blocked for two minutes. Stopped
   and rerun without it.
+
+- 2026-11-08 01:44: the first draft of the step 3 finding said the line entry was less bad in "34 of 40 cells" and that
+  the positive cells were "nearly all" line entries with wide stops, both written before counting. The count says 39
+  of 40 (283 of 320) and 77 of the 80 positive cells on the 15m path, split evenly by entry. Corrected before the
+  commit. Every number in a finding is now printed by a command before it is written.
 
 ## Running in the background
 

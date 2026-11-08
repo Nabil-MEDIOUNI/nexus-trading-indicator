@@ -490,6 +490,13 @@ the grid of step 4. The step's question fails when no cell has both its day inte
 Wilson lower bound above the break even, and that is written as the finding with its numbers. A cell with p over 90
 percent, or a cell with no losing year at a target of 2R or more, stops the reading for a leak check first (protocol 9).
 
+Two readings fixed at 01:50, before the script was written: under W1 a trigger that closes in London's first 30
+minutes keeps its order, which may fill from 30 minutes in (the market at the open of that minute, the limit from
+then), and a trigger closing in the last 10 minutes has no fill. The reach rate p and the baseline rate b divide by the
+trades with a fill, less the unknown ones (a silence of the exchange before the result): an open trade (neither price
+within 24 hours) is not a win and stays in the denominator. A fill at or beyond the sweep extreme (no room for a stop)
+is counted apart as "no room" and is not a trade.
+
 Commands: `node cockpit/research/ideas/idea-03/anatomy.js learning` (detached, one log in the scratchpad), writing
 `%LOCALAPPDATA%/nexus-trading-indicator/idea-03/learning/anatomy.json` and `docs/ideas/idea-03/anatomy.md`.
 
@@ -509,3 +516,4 @@ Commands: `node cockpit/research/ideas/idea-03/anatomy.js learning` (detached, o
 |---|---|---|---|---|---|---|---|---|
 | 2026-11-07 17:55 | 0 | the trader's entry on the first 5m CHoCH candle (or the next 2) within 0.15R of its close, stop beyond the extreme | 27 examples | | | | | failed on the price, 15 of 27 (25 of 27 on the candle, 25 of 27 on the stop): the entry is the line, try 2 |
 | 2026-11-07 17:53 | 0 | the trader's entry on the first 5m CHoCH candle (or the next 2) within 0.15R of the line it broke, stop beyond the extreme | 27 examples | | | | | passed, 25 of 27 on the entry (the 2 misses entered after London closed), 25 of 27 on the stop |
+| 2026-11-08 01:43 | 3 | the anatomy grid: 2 paths, 2 entries, 5 stops, 4 targets, 2 windows, 4 latest moments | 640 cells, 3,047 trades in the main cell | main cell 38.8 percent at 1.5R against 43.6 random | | below random in all 4 years | best +8.6 points against shuffled 95th percentile 11.8 | not shown, no cell beats the random minute and its break even |
