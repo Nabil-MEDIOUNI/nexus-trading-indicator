@@ -16,7 +16,7 @@ const at = (bars, t) => { let lo = 0, hi = bars.length; while (lo < hi) { const 
 
 function main() {
   const set = process.argv[2];
-  if (set !== "learning" && set !== "sealed" && set !== "unseen") { console.error("usage: node cockpit/research/ideas/idea-03/paths.js <learning|sealed>"); process.exit(2); } // sealed: step 7 only
+  if (set !== "learning" && set !== "sealed" && set !== "unseen" && set !== "old") { console.error("usage: node cockpit/research/ideas/idea-03/paths.js <learning|sealed>"); process.exit(2); } // sealed: step 7 only
   const dir = C.dataRoot(set), from = Date.parse(C.SETS[set].from + "T00:00:00Z"), to = Date.parse(C.SETS[set].to + "T00:00:00Z");
   const db = new DatabaseSync(require("../../../tools/data-home.js").historyDb(), { readOnly: true });
   const out = [];

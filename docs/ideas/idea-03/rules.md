@@ -1052,6 +1052,37 @@ have them), then `score.js all r4`: rounds 1 and 3's entries, stops and targets 
 family's edges, the years counted as above. The losers of the leaders are then read by how they lost (the stop, the
 target, the entry, the wrong day), as the trader asked on 2026-11-08: a loser share is a share of something wrong.
 
+## 2026-11-08 09:10, phase 2 round 4 read: four finalists for the strict player and the old years
+
+Written after `round-4.md` and before the strict confirm or the set `old` is built.
+
+**What round 4 said.** 11,969 slices of 100 trades or more over 2019 to 2026, 154 win above their break even in 7 of
+8 years with 30 trades a year and beat the random entry. The leaders are all the 15m close as a market with the 15m
+change of character within 60 minutes of the touch, and the coin filters matter less than in round 3: without any coin
+filter, the stop at half the sweep's distance and 2R wins 41.9 percent against a 33.3 break even in all 8 years, 582
+trades, 74 a year, +0.258R a trade against +0.107R for the random entry, 18 accounts passed and 3 failed in real order
+on the racer. The racer takes a stop at -1R. On the unseen years the strict player showed gapped stops cost more, so the
+strict player decides.
+
+**The finalists (fixed here).** The 15m change of character against the sweep closed inside London within 60 minutes of
+the touch, a market at its close:
+
+| | Stop, share of the distance to the sweep's extreme | Target | Coins at the same side |
+|---|---|---|---|
+| G1 | 50 percent | 2R | any |
+| G2 | 60 percent | 1.5R | any |
+| G3 | 50 percent | 1.2R | at most 2 others |
+| G4 | 50 percent | 2R | at most 1 other |
+
+**The strict confirm.** `judge.py` with these four on 2019 to 2026 (the sets `unseen`, `learning`, `sealed`), year by
+year, with the accounts in real order. A finalist goes to the old years only when on the strict player its win rate
+beats its break even in at least 7 of 8 years and its R a trade is above 0 and above the random entry over all years.
+
+**The old years (the final judge).** The set `old`: 2013-10-01 to 2018-12-31, the coins with 1m candles then (BTC and LTC
+from 2013, ETH from 2015, XRP from 2017, ADA from late 2018), built with the same code and read once by `judge.py`. A
+finalist holds when it beats its break even with R above 0 and above the random entry over the set, on 100 trades or
+more, and in most of its years.
+
 ## The register of tries
 
 | Date | Step | The rule in one line | Trades | Won | R a trade | Years held | Shuffled | Decision |
@@ -1071,3 +1102,4 @@ target, the entry, the wrong day), as the trader asked on 2026-11-08: a loser sh
 | 2026-11-08 08:44 | P2 r2 | rounds 1 plays under 12 conditions alone, in pairs and threes | 61,759 slices | the family: 59.1 percent at 1R, 215 trades | +0.181R | 4 of 4 | random entry -0.008R | the 15m within 60 minutes, at most 1 other coin, half stop, round 3 tunes it |
 | 2026-11-08 08:41 | P2 r3 | the 15m close, stops 30 to 100 percent, targets 1R to 1.5R, the family's edges and 36 conditions on top | 1,110 slices | 58 to 64 percent with no other coin | +0.27 to +0.35R | 4 of 4 | random +0.03 to +0.12R | four finalists fixed for the judge |
 | 2026-11-08 09:01 | P2 judge | the four finalists on play_strict, the read year and the unseen years 2019 to 2021, read once | 100, 70, 69, 56 unseen | 47.0, 45.7, 39.1, 41.1 percent at 1.2R | -0.127 to -0.349R | | random -0.05 to -0.16R | none held, round 4 changes the method |
+| 2026-11-08 09:08 | P2 r4 | rounds 1 and 3 plays, single filters and the family's edges, judged year by year 2019 to 2026 | 11,969 slices of 100 trades or more | 154 win in 7 of 8 years, G1 41.9 percent at 2R | +0.258R racer | 8 of 8 | random +0.107R | four finalists for the strict player |
