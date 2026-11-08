@@ -583,6 +583,22 @@ Commands: `python cockpit/research/ideas/idea-03/strict.py learning` (detached, 
 4. Known at the moment: the line, the extreme, the map's levels at the trigger's close, all read before the order.
 5. Cheapest change: the entry at the close instead of the line, counted beside.
 
+## 2026-11-08 01:57, steps 3 and 4: the random minute knew the trigger was coming
+
+Found in step 4's leak check, before any variant was read as a result. The random minute of the step 3 and step 4
+sections was drawn between the touch's next minute and the window's end. But a cell holds only the events whose change
+of character came, so a random minute drawn before the trigger's close already knows that the reversal will come: it is
+lesson 5 of `docs/ideas/README.md`, a baseline that knows the future. The sign of it: on the 15m path (entry at the close,
+stop 0.75, 2R) the random entry earns +0.316R a trade, against +0.101R for the trade. The trade's own numbers (its win
+rate against the break even, its R a trade) used no baseline and stand. Every "against the random minute" number of the
+two steps is biased against the trade and is withdrawn.
+
+The corrected baseline, from this section on: the ten random minutes are drawn between the trade's own moment (the
+trigger's close, or 30 minutes into London under W1 when the trigger closed earlier) and the window's end, so the random
+minute knows the touch and the trigger, as the trade does, and nothing else. Everything else of the two sections stands:
+the same 640 cells, the same 480 variants, the same seeds, the same shuffled count. The runs of 01:41 and 01:49 stay in
+the register as tries with the flawed baseline. The steps are run again as new tries.
+
 ## The register of tries
 
 | Date | Step | The rule in one line | Trades | Won | R a trade | Years held | Shuffled | Decision |
