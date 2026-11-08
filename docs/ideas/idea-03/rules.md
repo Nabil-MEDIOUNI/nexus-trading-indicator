@@ -1580,6 +1580,7 @@ at London's end): full trades only, each runs to its stop or target. The rest, o
 
 Each is kept only when it lifts the accounts or the win rate at the same trades a year or more.
 
+
 ## The register of tries
 
 | Date | Step | The rule in one line | Trades | Won | R a trade | Years held | Shuffled | Decision |
@@ -1618,3 +1619,5 @@ Each is kept only when it lifts the accounts or the win rate at the same trades 
 | 2026-11-08 12:47 | P6 s5 | G1 with the stop 0.25 ATR past the sweep extreme, 2R, 1.5R and the level | 547 to 558 | 36.0 to 43.5 percent | +0.061 to +0.067R | | | no progress: the wider stop pushes the target away, G1 keeps its stop |
 | 2026-11-08 12:55 | P6 s6 | the 15m reversal R15, categories K1 to K8 walk-forward | 2,092 | the book 40.5 percent on the test years, K1 (G1) 42.0, K2 50.7 on 69 | +0.153R, +0.201R, +0.468R | | | no progress: G1 stays, K2 is inside it |
 | 2026-11-08 12:56 | P6 s7 | the continuation at the 5m break (CB2, CB15), the continuation categories walk-forward | 5,651 and 5,673 | only K2 absorption kept, 46.8 and 50.4 percent | +0.363R, +0.223R | | | no new category: the same touches as the book's absorption. The guard closes the round, the report is report-phase6.md |
+| 2026-11-08 13:25 | P7 5 | the book on the coins above 0R on the years before, walk-forward | 853 on the test years | 46.5 percent | +0.290R | | | no progress: 24 passed and 2 failed against 30 and 4, the book keeps every coin |
+| 2026-11-08 13:25 | P7 6 | the risk per category, 1 percent on the categories above the book before, 0.5 on the others | 998 | 46.6 percent | +0.287R | | | no progress: 21 passed and 2 failed against 30 and 4, one risk for all |
