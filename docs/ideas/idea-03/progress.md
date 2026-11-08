@@ -1,8 +1,9 @@
 # Idea 3: progress
 
-Prompt: `IDEA_03_PROMPT.md` at the root. State: step 3 done (2026-11-08 01:45). Next: step 4, the trade on the strict
-player (`server/lab_result.py` `play_strict`), learning years only, the target rule written first in `rules.md`.
-Step 3 found the reversal entry under a random minute after the same touch at every R: read `findings.md` first.
+Prompt: `IDEA_03_PROMPT.md` at the root. State: step 4 done (2026-11-08 02:15). Next: step 5, learning from the losers:
+every loser of the trader's trade sorted (a rule not followed, or the rules followed and the market went the other way),
+then what the second kind shares against the winners, from whole days, each refinement a written rule tested once.
+Read `findings.md` steps 3 and 4 first.
 
 ## Done
 
@@ -39,6 +40,12 @@ Step 3 found the reversal entry under a random minute after the same touch at ev
   The main cell (5m, close, stop at the extreme) reaches 1.5R before the stop 38.8 percent of 3,040 trades against 43.6
   for the random minute and 40 for the break even, below the random minute in every year and coin group. The shuffled
   best is 11.8 points at the 95th percentile against a real best of 8.6. Register row 01:43.
+- **2026-11-08 01:46 to 02:15, step 4, the trade on the strict player.** `rules.md` 01:50 (committed `836077e`) and the
+  baseline correction 01:57 (`601790b`). `paths.js` (the path records), `strict.py` (play_strict through lib/candles.py),
+  `strict-report.js`, `cut-paths.js`. The trader's trade: 2,163 trades, 33.4 percent against a 39.5 break even, -0.115R a
+  trade, account pass 24 percent. 2 of 480 variants pass the screen, on 82 and 81 trades (the 15m trigger within 30
+  minutes), under the floor of 100 and under the shuffled 95th percentile. Steps 3 and 4 were run again on the corrected
+  baseline; the first runs are kept apart and not read. Register rows 01:54, 02:10, 02:12.
 
 ## Questions for the trader
 
@@ -78,6 +85,12 @@ Step 3 found the reversal entry under a random minute after the same touch at ev
     2025), and several no-trigger days would have triggered on a 5m close past the prior 5m high. Is your change of
     character the engine's internal break, or any close past the last 5m high?
 
+12. **The 15m change of character.** Your trigger is the first 5m change of character against the sweep. On the
+    learning years the 15m one, when it comes within 30 to 60 minutes of the touch, reaches 1R to 2R before a stop at half
+    the sweep's distance more often than a random minute after it (83 trades within 30 minutes: 68.7 percent at 1R against
+    51.2), and the 5m one does not. Is the 15m change of character a trigger you would trade, or only a confirmation? The
+    study keeps it beside the 5m and replaces nothing without your word.
+
 ## Mistakes
 
 - 2026-11-07 17:55: the step 0 rule read the entry price against the breaking candle's close. The count was 15 of 27
@@ -115,6 +128,13 @@ Step 3 found the reversal entry under a random minute after the same touch at ev
   the positive cells were "nearly all" line entries with wide stops, both written before counting. The count says 39
   of 40 (283 of 320) and 77 of the 80 positive cells on the 15m path, split evenly by entry. Corrected before the
   commit. Every number in a finding is now printed by a command before it is written.
+
+- 2026-11-08 01:57: the random minute of steps 3 and 4 was drawn from the touch on, in my own rules sections of 01:40
+  and 01:50. In cells that hold only the events whose change of character came, such a minute knows the reversal is
+  coming (lesson 5). Found in step 4's leak check, when the random entry of a 15m variant earned +0.316R. Written as a
+  new rules section (01:57), the random minute drawn from the trade's own moment, both steps run again, the first runs
+  kept apart and marked withdrawn in the register. The trade's own numbers did not change.
+- 2026-11-08 01:57: that section was first headed 02:05, a guessed time. The clock read 01:57. Fixed before the commit.
 
 ## Running in the background
 

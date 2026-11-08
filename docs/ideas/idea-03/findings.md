@@ -38,56 +38,84 @@ the thin coins apart, and a result that rests on them is said so.
 The cut test (`node cockpit/research/ideas/idea-03/cut.js learning`): 1,000 of 4,494 learning events rebuilt from candles
 cut at the touch minute, 0 differences on any field known at the touch, 1,218 seconds. The event table leaks nothing.
 
-## Step 3, the anatomy of the reversal (2026-11-08 01:43)
+## Step 3, the anatomy of the reversal (2026-11-08 01:43, read again 02:15)
 
-Command: `node cockpit/research/ideas/idea-03/anatomy.js learning` (94 seconds). Every cell is in `anatomy.md` and
-`anatomy.json`. The rules are in `rules.md` 2026-11-08 01:40 and 01:50. Learning years only.
+Command: `node cockpit/research/ideas/idea-03/anatomy.js learning` (93 seconds). Every cell is in `anatomy.md` and
+`anatomy.json`. The rules are in `rules.md` 2026-11-08 01:40 and 01:50, and the baseline of 01:57: the first run (01:41)
+drew the random minute from the touch on, so it knew a change of character was coming, and its comparisons were biased
+against the trade. That run is kept as `anatomy-baseline-before-trigger.json` and is not read. The numbers below are the
+run with the random minute drawn from the trade's own moment. Learning years only.
 
-**Not shown: the reversal entry beats a random minute after the same touch.** None of the 640 cells has both its day
-interval of the difference above 0 and its Wilson lower bound above its break even. In the trader's main reading (the
-5m path, entry at the close, stop at the sweep extreme, any moment, London to its close):
+**Not shown: the trader's 5m reversal reaches its targets before its stop above the break even.** In the trader's main
+reading (the 5m path, entry at the close, stop at the sweep extreme, any moment, London to its close):
 
-| Target | Trades | Days | Reach before the stop | Random minute | Break even |
+| Target | Trades | Days | Reach before the stop | Random minute after the trigger | Break even |
 |---|---|---|---|---|---|
-| 1R | 3,047 | 1,016 | 47.3 | 53.6 | 50.0 |
-| 1.5R | 3,040 | 1,016 | 38.8 | 43.6 | 40.0 |
-| 2R | 3,037 | 1,016 | 33.0 | 36.9 | 33.3 |
-| 3R | 3,021 | 1,013 | 23.9 | 26.6 | 25.0 |
+| 1R | 3,047 | 1,016 | 47.3 | 49.6 | 50.0 |
+| 1.5R | 3,040 | 1,016 | 38.8 | 40.8 | 40.0 |
+| 2R | 3,037 | 1,016 | 33.0 | 35.1 | 33.3 |
+| 3R | 3,021 | 1,013 | 23.9 | 25.5 | 25.0 |
 
-**Pattern: the trade is below the random minute in every year.** At 1.5R the difference is -7.5 points in 2022, -4.7 in
-2023, -4.6 in 2024 and -1.9 in 2025. It is below in every coin group (majors -5.1, large -4.5, thin -5.3), at every
-latest moment (30, 60, 90 minutes, any) and in both windows (W0 and the trading rules' W1). 80 of the 640 cells have a
-positive difference, 77 of them on the 15m path, split evenly between the two entries and spread over the five stops,
-and their largest is 8.6 points. 70 of the 77 are the 15m change of character within 30 minutes of the touch, a cell
-of 46 to 436 trades. That is a lead for step 5, not a finding: it is one corner of a 640 cell search.
-The shuffled count: the same search on outcomes swapped with their baselines within each day finds a largest difference
-of 6.5 points at the median and 11.8 at the 95th percentile. The real best sits under the shuffled 95th percentile:
-what the search finds when there is nothing to find.
+No cell of the 5m path, in either entry, window, stop or latest moment, has its day interval of the difference above 0.
+The 5m trade sits 1 to 2 points under the random minute that follows the same trigger: at 1.5R -4.5 points in 2022,
+-2.2 in 2023, -2.5 in 2024 and +1.4 in 2025, and under it in every coin group (majors -2.4, large -1.9, thin -2.2).
 
-**Observation: the random minute after the touch is above the break even.** In the reversal's direction a random minute
-from the touch reaches 1R before 1R against 53.6 percent of the time, and 1.5R 43.6 percent. A coin flip would give 50
-and 40. So the direction of the reversal holds a little after the touch, and the entry on the 5m change of character
-gives that back and more.
+**Leans, on the learning years only: the 15m change of character soon after the touch.** 34 of the 640 cells beat the
+random minute from whole days and clear their break even, all of them on the 15m path. The shuffled count: the largest
+difference is 17.5 points, against 7.0 at the median and 12.7 at the 95th percentile of 200 shuffles (0.5 percent at or
+above the real best), so the search found more than chance alone gives. The corner is narrow:
 
-**Hypotheses, none tested.**
-1. The change of character is an impulse candle in the trade's direction, and the price after an impulse pulls back:
-   the entry is placed at the top of a short move and the stop, a short distance behind it, is the first thing reached.
-   The entry at the line (a limit that waits for that pullback) is less bad than the entry at the close in 39 of the 40
-   pairs of cells of window W0 at any moment, and in 283 of all 320 pairs, which agrees, but it does not tell this story
-   apart from the next.
-2. The trigger selects the days where the sweep was weak and the move is about to resume (the traps of the case files:
-   19 stopped by a tick, 11 by a second sweep), and the random minute does not select.
-3. Chance, given 640 cells. The shuffled count says the positive cells are chance, and the negative pattern is in every
-   year, so chance does not explain the negative side.
-Which evidence tells 1 from 2: the trade's path in its first 15 minutes (how far it went against before its best), and
-the same for a random minute that follows a 5m candle of the same size in the same direction. That is step 5's reading
-of the losers, not a new search.
+| 15m path, entry at the close, W0, stop 0.5 | Trades | Reach | Random | Day interval | Years above random |
+|---|---|---|---|---|---|
+| trigger within 30 minutes, 1R | 83 | 68.7 | 51.2 | 7.4 to 26.8 | 4 of 4 |
+| trigger within 30 minutes, 1.5R | 83 | 56.6 | 44.5 | 3.6 to 21.4 | 4 of 4 |
+| trigger within 60 minutes, 1.5R | 331 | 47.7 | 42.8 | 0.7 to 9.2 | 3 of 4 |
+| any moment, 1.5R | 1,223 | 44.6 | 42.1 | 0.4 to 4.6 | 3 of 4 |
 
-**Levels of the map (observation).** No level kind is reached before the stop more often from the reversal entry than from
-the random minute: gap edges 51.1 against 51.9, the London open 50.0 against 52.5, swing points 40.6 against 43.8, the
-other Asia side 37.5 against 39.9.
+It is a lead, not a finding: the cells under 100 trades are the strongest, the stop is half the distance to the extreme,
+and the 15m path is not the trader's trigger. The prompt says the 15m path replaces nothing unless the trader says so.
 
-**What this means for step 4.** Step 4 still plays the trader's trade on the strict player, as the prompt says, with the
-target rule written first. The anatomy says what to expect: at every R the trade sits a few points under the random entry
-and under its break even. A step 4 result above the break even would contradict step 3 and would be checked for a leak
-before it is read.
+**Levels of the map (observation).** No level kind is reached before the stop more often from the 5m reversal entry than
+from the random minute after the trigger: gap edges 51.1 against 52.3, the London open 50.0 against 52.2, swing points
+40.6 against 43.1, the other Asia side 37.5 against 39.0.
+
+**Hypotheses for the 5m path, none tested.**
+1. The 5m change of character is an impulse candle and the price after it pulls back: the entry at the top of a short
+   move, the stop a short distance behind. The entry at the line (a limit that waits for the pullback) is less bad than
+   the entry at the close in 244 of 320 pairs, on the 5m path 139 of 160 (matched pairs of cells), which agrees but does not tell this story apart from the next.
+2. The 5m trigger fires on the days where the sweep was weak and the move resumes (the traps of the case files: 19
+   stopped by a tick, 11 by a second sweep). The 15m trigger, slower, filters some of them.
+3. Chance: not for the 5m side (under the random minute in three of four years and every group), possibly for the 15m
+   corner (one corner of a 640 cell search, 83 trades).
+Which evidence tells 1 from 2: the trade's path in its first 15 minutes against a random minute after a 5m candle of the
+same size, step 5's reading of the losers.
+
+## Step 4, the trade on the strict player (2026-11-08 01:49, read again 02:15)
+
+Commands: `python cockpit/research/ideas/idea-03/strict.py learning`, then `node cockpit/research/ideas/idea-03/strict-report.js`.
+Every variant is in `strict.md` and `strict-report.json`. The rules are in `rules.md` 01:50 and 01:57. The first run's
+random entry had the same flaw as step 3's and is kept apart (`strict-report-baseline-before-trigger.json`), not read.
+
+**Not shown: the trader's trade.** The 5m trigger, entry at the line, stop at the sweep extreme, target at the nearest map
+level of 1R or more (else 1.5R), any moment, London to its close, on the one strict player:
+
+| Trades | Days | Win rate | Wilson low | Break even | R a trade | Day interval | t | Random entry | Difference |
+|---|---|---|---|---|---|---|---|---|---|
+| 2,163 | 898 | 33.4 | 31.4 | 39.5 | -0.115 | -0.243 to 0.002 | -1.80 | -0.048 | -0.067 (-0.179 to 0.038) |
+
+By year -0.161R, -0.095R, -0.208R and +0.015R (2022 to 2025). By coin group majors -0.146R, large -0.022R, thin
+-0.367R. 872 orders at the line were never filled before London closed. On the account (`engine/prop-math.js`, +10
+percent before -6 percent static, 1 percent risk, 1 percent day stop, 2,000 runs on these R multiples): 24.4 percent pass,
+75.6 percent fail. The entry at the close instead (question 1) does no better: 3,031 trades, 38.9 percent against a 40.0
+break even, -0.084R a trade (-0.168 to -0.011).
+
+**The screen.** 2 of the 480 variants pass it, both the 15m trigger within 30 minutes, entry at the close, stop 0.75, 2R,
+on 82 and 81 trades (45.1 percent, +0.330R a trade, t 1.90). Both are under the 100 trade floor of the gate, under the t
+of 3, and the search's largest difference against the random entry (0.412R) sits under the shuffled 95th percentile
+(0.433R, 6.5 percent of the shuffles at or above it). The same 15m trade at any moment, 1,218 trades: 37.8 percent
+against 33.3, +0.101R a trade (0.001 to 0.213), t 1.88, and level with the random entry (+0.052R, difference -0.006 to
+0.103). Leans at most, and not the trader's trigger.
+
+**The leak check of the 15m path** (step 4's rule, for the 25 variants with no losing year at 2R or more): the cut test
+`node cockpit/research/ideas/idea-03/cut-paths.js learning` rebuilt all 1,459 15m records from candles cut at the
+trigger's close, 0 differences, and ten trades replayed by hand on the raw minutes agreed with the strict player 10 of 10.

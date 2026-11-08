@@ -106,14 +106,15 @@ function main() {
           const span = m1.slice(at(m1, T), at(m1, k15.closeAt));
           if (span.length) paths["15m"] = { closeAt: k15.closeAt, line: k15.line, extreme: side === -1 ? Math.max(...span.map((b) => b.high)) : Math.min(...span.map((b) => b.low)) };
         }
-        const r = rng(hash(`${coin}|${c.day}|${SEED}`));
-        const randomAt = {}; // per window, ten random minutes after the touch
-        for (const w of WINDOWS) {
-          const a = w === "W1" ? Math.max(T + MIN, lon.start + 30 * MIN) : T + MIN, e = w === "W1" ? lon.end - 10 * MIN : lon.end;
-          randomAt[w] = e > a ? Array.from({ length: DRAWS }, () => a + Math.floor(r() * ((e - a) / MIN)) * MIN) : [];
-        }
         for (const p of PATHS) {
           const P = paths[p]; if (!P) continue;
+          // per window, ten random minutes from the trade's own moment on: the random minute knows the touch and the
+          // trigger, as the trade does, and nothing after (rules.md 2026-11-08 01:57, the baseline that knew the trigger)
+          const r = rng(hash(`${coin}|${c.day}|${p}|${SEED}`)), randomAt = {};
+          for (const w of WINDOWS) {
+            const a = w === "W1" ? Math.max(P.closeAt, lon.start + 30 * MIN) : P.closeAt, e = w === "W1" ? lon.end - 10 * MIN : lon.end;
+            randomAt[w] = e > a ? Array.from({ length: DRAWS }, () => a + Math.floor(r() * ((e - a) / MIN)) * MIN) : [];
+          }
           const rec = { coin, day: c.day, year: c.day.slice(0, 4), group: groupOf(coin), path: p, minutes: Math.round((P.closeAt - T) / MIN), cells: {} };
           for (const e of ENTRIES) for (const w of WINDOWS) {
             const a = w === "W1" ? Math.max(P.closeAt, lon.start + 30 * MIN) : P.closeAt, end = w === "W1" ? lon.end - 10 * MIN : lon.end;
@@ -262,3 +263,4 @@ function writeReport(o) {
 }
 
 if (require.main === module) main();
+else module.exports = { chochs15, KIND, groupOf, race, fill };
