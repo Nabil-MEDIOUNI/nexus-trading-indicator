@@ -1602,6 +1602,49 @@ A rule is kept when the accounts (passed against failed at 1 percent) and the R 
 worse than the book's (30 and 4, +0.287R).
 
 
+## 2026-11-08 14:13, phase 8 round 1: the map, the grid and the screen
+
+Written before the run (`search-plan.md`, `map.md`). The rows of the map this round covers are marked there.
+
+**The years.** Every year 2019 to 2026 (the unseen, learning and sealed sets). The test years are 2022 to 2026, each chosen
+only on the years from 2019 to the year before it. The sealed year was read in phases 3 to 7, so it is a test year like
+the others, not a sealed one. The untouched check is the old years (October 2013 to 2018) on the coins with history,
+read once at the end on the final categories only.
+
+**The grid** (`search.js` rounds m1 and m2, the racer, every coin and day once):
+
+- Reversal (m1): a market at the 5m change of character's close, a limit at its line until London's close, the same on
+  the 15m. Stops: the sweep extreme, and past it by 0.1, 0.25, 0.5 or 1 15m ATR, half or three quarters of the sweep
+  measured from the entry, beyond the nearest level past the extreme (within 3 times the extreme's distance).
+- Continuation (m2): a market at the first 5m close beyond the Asia level, at the first 5m break with the push, the same
+  on the 15m (new moments of `continuation.js`). Stops: past the far side by 0.25, 0.5 or 1 ATR, 0.75, 1 or 1.25 of the
+  distance to the far side, beyond the nearest level behind the far side.
+- Targets: 1, 1.2, 1.5, 2 and 2.5R, the nearest level from 1R to 2R (else 1.5R), the first level from 0.5R to 3R (no
+  trade without one).
+- No minimum risk in the grid. The slop rule is part of a cell: none, a risk of 0.5 ATR or more, a risk of 1 ATR or more.
+
+**The facts** (`screen.js`): every field of `discover.jsonl` at the touch (the day before, Asia, London's path, the coins
+at the same side, BTC's daily, 4H and 1H, SMT, the touch volume, and on 5m, 15m, 1h, 4h and 1d the swing, the internal
+structure, the last break, the EMAs, RSI, divergence, inside a gap, the nearest gap, liquidity ahead and behind, inside an
+S/R channel, the volume, the legs), the order block facts (`obfacts.js`), the coin, and at the trade: the minutes from the
+touch, the sweep depth in ATR, the wait to the fill. Numbers are cut into three buckets at the terciles of 2019 to 2021
+(before every test year). RSI is read on the trade's side.
+
+**A cell** is an entry, a stop, a target and a slop rule, with no fact, one fact or two facts. Pairs are made only of facts
+that alone lift the cell's win rate by 5 points or more on 50 trades or more on the years before.
+
+**Chosen for test year Y** when on the years 2019 to Y-1 the cell has 40 trades or more, a win rate of 55 percent or more,
+an R a trade of +0.10 or more and above the random entry's R in the same cell. A category is a chosen cell. Its trades of
+year Y are its test trades.
+
+**The luck check.** The same screen 20 times with the facts shuffled across the days of each year (the trades stay, their
+facts are swapped). The number of cells chosen on shuffled facts is the luck level. A round is real only well over it.
+
+**The bar.** A category: 55 percent or more at its target in 4 of the 5 test years. The idea: the kept categories, one
+trade per coin and day (the first to fill), 150 trades a year or more on the test years, 8 accounts passed for every 1
+failed at 1 percent risk. Every cell looked at is a try and is counted. The trader's locked trades are counted every round
+(found: the same coin, day and side, filled within 30 minutes of the trader's entry, a winner).
+
 ## The register of tries
 
 | Date | Step | The rule in one line | Trades | Won | R a trade | Years held | Shuffled | Decision |

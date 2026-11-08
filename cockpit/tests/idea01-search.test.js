@@ -28,3 +28,14 @@ test("a short stopped by a gap up loses more than 1R", () => {
   const o = resolve(pathOf(m1, [], 0, 0, -1), -1, 100, 101, 98);
   assert.strictEqual(o.R, -1.5);
 });
+
+// phase 8 (rules.md 2026-11-08 14:13): the first level in front from 0.5R to 3R is the target, none when no level is there
+test("the first level target takes the nearest level from 0.5R, under 1R included", () => {
+  const { targetOf } = require("../research/ideas/idea-01/search.js");
+  const levels = [{ price: 99 }, { price: 100.4 }, { price: 100.7 }, { price: 102 }];
+  const t = targetOf("first level", 1, 100, 1, levels);
+  assert.strictEqual(t.price, 100.7);
+  assert.ok(Math.abs(t.r - 0.7) < 1e-9);
+  assert.strictEqual(targetOf("first level", 1, 100, 1, [{ price: 104 }]), null);
+  assert.strictEqual(targetOf("first level", -1, 100, 1, levels).price, 99);
+});

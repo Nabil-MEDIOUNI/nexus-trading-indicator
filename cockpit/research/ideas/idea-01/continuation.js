@@ -108,8 +108,12 @@ function main() {
         const fc = b5.slice(at(b5, T - M5 + 1)).find((b) => b.time + M5 > T && (b.time + M5 > end || push * (b.close - level) > 0));
         const firstClose = fc && fc.time + M5 <= end ? { closeAt: fc.time + M5, price: fc.close } : null;
         const bk = br5.find((b) => b.dir === push && b.closeAt > T && b.closeAt <= end);
+        // the same two moments on the 15m (phase 8, rules.md 2026-11-08 14:13)
+        const fc15 = b15.slice(at(b15, T - M15 + 1)).find((b) => b.time + M15 > T && (b.time + M15 > end || push * (b.close - level) > 0));
+        const firstClose15 = fc15 && fc15.time + M15 <= end ? { closeAt: fc15.time + M15, price: fc15.close } : null;
+        const bk15 = br15.find((b) => b.dir === push && b.closeAt > T && b.closeAt <= end);
         const lonOpen = (m1[at(m1, c.londonStart)] || {}).open;
-        for (const [name, mo] of [["first close", firstClose], ["break", bk ? { closeAt: bk.closeAt, price: bk.close } : null]]) {
+        for (const [name, mo] of [["first close", firstClose], ["break", bk ? { closeAt: bk.closeAt, price: bk.close } : null], ["15m first close", firstClose15], ["15m break", bk15 ? { closeAt: bk15.closeAt, price: bk15.close } : null]]) {
           if (!mo) continue;
           const span = m1.slice(at(m1, T), at(m1, mo.closeAt)); if (!span.length) continue;
           const anchor = push === 1 ? Math.min(level, ...span.map((b) => b.low)) : Math.max(level, ...span.map((b) => b.high));

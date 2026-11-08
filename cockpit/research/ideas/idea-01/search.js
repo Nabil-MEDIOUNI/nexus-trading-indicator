@@ -104,6 +104,37 @@ const GRIDS = {
     stops: [0.5, 1].map((b) => ({ id: `${b} ATR past the far side`, f: "atr", b, minRiskAtr: 1 })),
     targets: ["story", 1.5, 2],
   },
+  // phase 8 round 1 (rules.md 2026-11-08 14:13): the whole grid of the map, reversal (m1) and continuation (m2), no
+  // minimum risk (the slop rule is applied by screen.js from the ATR stored with each play)
+  m1: {
+    entries: [
+      { id: "5m close", trig: "5m", kind: "market" },
+      { id: "5m line", trig: "5m", kind: "limit" },
+      { id: "15m close", trig: "15m", kind: "market" },
+      { id: "15m line", trig: "15m", kind: "limit" },
+    ],
+    stops: [
+      ...[0, 0.1, 0.25, 0.5, 1].map((b) => ({ id: b ? `${b} ATR past the extreme` : "the extreme", f: "atr", b, minRiskAtr: 0 })),
+      ...[0.5, 0.75].map((k) => ({ id: `${Math.round(k * 100)} percent of the sweep`, f: "x", k })),
+      { id: "beyond the nearest level", f: "level", max: 3 },
+    ],
+    targets: [1, 1.2, 1.5, 2, 2.5, "near level", "first level"],
+  },
+  m2: {
+    paths: "cont-paths.jsonl",
+    entries: [
+      { id: "the first 5m close beyond", trig: "first close", kind: "market" },
+      { id: "the first 5m break with the push", trig: "break", kind: "market" },
+      { id: "the first 15m close beyond", trig: "15m first close", kind: "market" },
+      { id: "the first 15m break with the push", trig: "15m break", kind: "market" },
+    ],
+    stops: [
+      ...[0.25, 0.5, 1].map((b) => ({ id: `${b} ATR past the far side`, f: "atr", b, minRiskAtr: 0 })),
+      ...[0.75, 1, 1.25].map((k) => ({ id: `${Math.round(k * 100)} percent of the far side`, f: "x", k })),
+      { id: "beyond the nearest level", f: "level", max: 3 },
+    ],
+    targets: [1, 1.2, 1.5, 2, 2.5, "near level", "first level"],
+  },
 };
 
 // the stop price of a rule, from the entry price p, the sweep extreme x and the levels on the stop's side
@@ -117,8 +148,10 @@ function stopOf(rule, side, p, x, levels, atr15) {
   if (L && side * (p - L.price) <= rule.max * d) { const dl = side * (p - L.price); return L.price - side * 0.05 * dl; }
   return rule.fallback ? x : null;
 }
-// the target price: a fixed R, or the nearest level in front between 1R and 2R, else 1.5R
+// the target price: a fixed R, or the nearest level in front between 1R and 2R, else 1.5R, or the first level in front
+// from 0.5R to 3R (phase 8, no trade without one)
 function targetOf(t, side, p, risk, levels) {
+  if (t === "first level") { const a = levels.map((l) => ({ price: l.price, r: side * (l.price - p) / risk })).filter((l) => l.r >= 0.5 && l.r <= 3).sort((x, y) => x.r - y.r); return a.length ? a[0] : null; }
   if (t === "story") { const a = levels.map((l) => ({ price: l.price, r: side * (l.price - p) / risk })).filter((l) => l.r >= 1 && l.r <= 3).sort((x, y) => x.r - y.r); return a.length ? a[0] : null; }
   if (t !== "near level") return { price: p + side * t * risk, r: t };
   const ahead = levels.map((l) => ({ price: l.price, r: side * (l.price - p) / risk })).filter((l) => l.r >= 1 && l.r <= 2).sort((a, b) => a.r - b.r);
@@ -245,7 +278,7 @@ function main() {
               res[`${S.id}|${tg}`] = [o.r, Math.round(T2.r * 100) / 100, o.at ? Math.round((o.at - f.t) / MIN) : null, o.best == null ? null : o.best, base.length ? Math.round((base.reduce((s, v) => s + v, 0) / base.length) * 1000) / 1000 : null, o.after ? 1 : 0, Math.round(risk / p * 1e5) / 1e3, o.r === "w" ? Math.round(T2.r * 100) / 100 : o.R == null ? null : o.R];
             }
           }
-          row.plays[E.id] = { fillAt: f.t, wait: Math.round((f.t - armAt) / MIN), x, p, res };
+          row.plays[E.id] = { fillAt: f.t, wait: Math.round((f.t - armAt) / MIN), x, p, atr: atrAt(b15, armAt), res };
         }
         out.push(row);
       }
