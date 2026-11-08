@@ -895,6 +895,60 @@ more than 0.15R off), or **not found** (no event). A check of the event, never a
 4. Known at the moment: the same code and cut tests as the learning years.
 5. Cheapest change: none. Nothing is changed after the read.
 
+## 2026-11-08 08:30, phase 2 round 0 and round 1: whole prices, then the first wide search
+
+Written before any number of phase 2. The trader's words are in `IDEA_03_PROMPT.md` section 7.
+
+### Round 0: the rounding bug
+
+`cases.js` rounded the map's prices, the entry and the stop to 4 decimals. On every coin under 1 and on LINK the 5m stop
+sat off the real sweep extreme (1,225 of 3,191 5m path records of the search years, 364 of 894 in the read year) and the
+levels off their real price (ALGO 5 November 2026: the P4HL at 0.09881 written 0.0988). Fixed: prices are kept to 10
+significant digits (`px`), with `cockpit/tests/idea03-cases.test.js`, which fails on the old code. The cases and paths of
+the search years and of the read year are built again. The rounded files of phase 1 are kept apart in
+`%LOCALAPPDATA%/nexus-trading-indicator/idea-03/phase1-rounded/`. Phase 1's numbers stand as written, with this flaw named.
+
+### Round 1: the grid
+
+`node cockpit/research/ideas/idea-03/search.js learning r1`, then `node cockpit/research/ideas/idea-03/score.js learning
+r1`. Every event of the search years, the reversal side (short on a high touch, long on a low touch).
+
+**Entries (8):** the 5m line as a limit (as phase 1), the same cancelled when a 5m change of character against the trade
+closes before the fill (the DOGE case), the same cancelled after 30 minutes unfilled, the 5m close as a market, the 15m
+close as a market, the 15m line as a limit, the same cancelled on a 5m change against, and the 5m line armed only once
+the 15m change of character has closed too (both timeframes agree). Every order is armed inside London and fills inside
+London.
+
+**Stops (7):** at the sweep extreme, at half its distance, the extreme and 10 percent more, the extreme and 25 percent
+more, beyond the next level past the extreme (the map's live levels: day, 4H, week, Asia, swings, liquidity, zone edges)
+when it is within 3 times the extreme's distance (else no trade), the same falling back to the extreme, and beyond the
+next day, 4H, week or Asia level within 4 times. "Beyond a level" is 5 percent of its distance from the entry past it.
+
+**Targets (5):** 1R, 1.2R, 1.5R, 2R, and the nearest live level between 1R and 2R in front, else 1.5R.
+
+**Filters (31):** every event, and 30 conditions known at the trade's moment: the other coins at the same side (at most
+3, at most 1, none), the touch in London's first 2 hours or first hour, the daily, 4H, 1H and 15m swings with the trade
+and their combinations, the touch volume against the hour before (2 times or more, 4 times or more), the 5m and 15m RSI
+stretched on the push's side, an RSI divergence against the push, the path to the touch, the first 5m close after the
+touch back inside or beyond, Asia's range, the trigger within 30 or 60 minutes of the touch, BTC's 1H swing with the
+trade, a sweep under 0.3 Asia ranges, the 15m turned at the 5m trigger, a risk of 0.2 percent of the price or more, and
+the coin groups. The list is `score.js` `FILTERS.r1`.
+
+**Measured per slice (entry, stop, target, filter), 30 trades or more:** trades, trades a year, win rate and its Wilson
+low, break even, R a trade on the order's risk (a stop -1R, a target its R), a random entry beside it (three random
+minutes from the trade's own moment to London's close, a market with the same stop distance and target R), the years
+above 0R, and for the slices above 0R with 100 trades or more, the share of prop accounts passed (`engine/prop-math.js`,
++10 percent before -6 percent static, 1 percent risk, 1 percent day stop, 500 runs, bootstrap order).
+
+**The reading of the losers** of the base trade (your 5m line, the stop at the extreme, 1.5R, every event): the losers
+whose target traded after the stop within 24 hours, those that reached 1R first, those that never went 0.5R the trade's
+way, those filled 30 minutes or more after the trigger.
+
+**What the round decides:** nothing alone. It ranks. The next round is written from it: the fixes that lifted the share
+of accounts passed and the win rate beside the random entry, combined two and three at a time. The racer is the
+exploration player (`search.js`): a stop at its price, no slippage. The finalists are played again on `play_strict`.
+Every slice counts as a try in the register.
+
 ## The register of tries
 
 | Date | Step | The rule in one line | Trades | Won | R a trade | Years held | Shuffled | Decision |

@@ -17,7 +17,8 @@ const LL = require("../../../engine/level-ledger.js");
 const C = require("./common.js");
 
 const TH = C.TH, MIN = C.MIN, M5 = C.M5, HOUR = 60 * MIN, DAY = 24 * HOUR;
-const r2 = C.r2, r4 = (x) => (Number.isFinite(x) ? Math.round(x * 1e4) / 1e4 : null);
+// a price is kept to 10 significant digits: 4 decimals moved the stop and the levels of every coin under 1 (phase 2 round 0)
+const r2 = C.r2, px = (x) => (Number.isFinite(x) ? Number(x.toPrecision(10)) : null);
 const dir = (v) => (v > 0 ? "up" : v < 0 ? "down" : "mixed");
 
 // ---- the pieces of the reading
@@ -66,7 +67,7 @@ function volumeRel(m1, from, to, beforeFrom, beforeTo) {
 function levelMap(ev, stTrig, lonOpen, entry, R, long, led, moment) {
   const n0 = ev.at.near, near = { pdHigh: L(n0.pdHigh), pdLow: L(n0.pdLow), p4hHigh: L(n0.p4hHigh), p4hLow: L(n0.p4hLow), pwHigh: L(n0.pwHigh), pwLow: L(n0.pwLow) }, out = [];
   // spread: a used level whose price was reached makes every level on its price used too (the loop at the end)
-  const add = (kind, price, alive = true, target = alive, spread = !alive) => { if (Number.isFinite(price) && price > 0) { const d = (long ? price - entry : entry - price) / R; if (Math.abs(d) <= TH.mapRadiusR) out.push({ kind, price: r4(price), r: r2(d), alive, target: alive && target && !/EMA/.test(kind), spread }); } }; // an EMA is in the map, never a target (hand readings 2026-11-07)
+  const add = (kind, price, alive = true, target = alive, spread = !alive) => { if (Number.isFinite(price) && price > 0) { const d = (long ? price - entry : entry - price) / R; if (Math.abs(d) <= TH.mapRadiusR) out.push({ kind, price: px(price), r: r2(d), alive, target: alive && target && !/EMA/.test(kind), spread }); } }; // an EMA is in the map, never a target (hand readings 2026-11-07)
   // A zone (a gap, an S/R channel) is one level, priced at the edge the trade reaches first, and it is used on its first
   // touch (CLAUDE.md, level-ledger.js rule 4): a zone holding the entry is used, a zone whose near edge a 1m wick
   // reached between Asia's open and the trigger is used, and its far edge is never a target, the near edge fills first
@@ -181,11 +182,11 @@ function caseOf(db, coin, ev, chochs, m1, d1, ledger) {
     london: { london_open: lonOpen, london_open_pos: pos(lonOpen, asia.low, asia.high), path_to_touch: pathToTouch(m1, lon, T, high, asia.range), minutes_in: ev.minutesIntoLondon, same_side_by_now: ev.at.wide ? ev.at.wide.sameSideByNow : null, btc_swing_d: ev.at.ref ? ev.at.ref.swing.d : null, btc_swing_h4: ev.at.ref ? ev.at.ref.swing.h4 : null, btc_swing_h1: ev.at.ref ? ev.at.ref.swing.h1 : null, smt: ev.at.ref ? ev.at.ref.smt : null },
     sweep: { depth_r: r2(Math.abs(extreme - ev.level) / R), depth_asia: asia.range > 0 ? r2(Math.abs(extreme - ev.level) / asia.range) : null, sweep_minutes: Math.round((extremeAt - T) / MIN), touch_vol_rel: volumeRel(m1, T, T + TH.touchVolumeMinutes * MIN, T - TH.touchVolumeBeforeMinutes * MIN, T), m15_swing: m15 ? m15.swing.bias : null, m15_internal: m15 ? m15.internal.state : null, m15_rsi: m15 ? m15.rsi.value : null, m5_rsi: m5 ? m5.rsi.value : null, m5_div: m5 && m5.rsi.divergence ? m5.rsi.divergence.kind : null, m15_div: m15 && m15.rsi.divergence ? m15.rsi.divergence.kind : null },
     trigger: trig ? { noTrigger: false, choch_at: trig.closeAt, choch_close: trig.close, choch_line: trig.line, close_past_line_r: r2((long ? trig.close - trig.line : trig.line - trig.close) / R), choch_minutes_after_touch: Math.round((trig.closeAt - T) / MIN), m15_state_at_choch: m15State, ema5_fast: f5 ? r2((long ? f5.ema.fast - entry : entry - f5.ema.fast) / R) : null, ema5_slow: f5 ? r2((long ? f5.ema.slow - entry : entry - f5.ema.slow) / R) : null, ema15_fast: f15 ? r2((long ? f15.ema.fast - entry : entry - f15.ema.fast) / R) : null, ema15_slow: f15 ? r2((long ? f15.ema.slow - entry : entry - f15.ema.slow) / R) : null, fvg_at_entry: gapAt, turn_leg_vol_rel: perMin(sweepLeg) > 0 ? r2(perMin(turnLeg) / perMin(sweepLeg)) : null } : { noTrigger: true, m15_state_at_choch: "no trigger", fvg_at_entry: gapAt },
-    map: { entry: r4(entry), stop: r4(stop), r: r4(R), stop_candidate: { price: r4(stop), r: r2(Math.abs(entry - stop) / R), beyond: levels.filter((l) => l.r < -Math.abs(entry - stop) / R).slice(-1)[0] || null }, levels, targets: levels.filter((l) => l.r >= 1 && l.target) },
+    map: { entry: px(entry), stop: px(stop), r: px(R), stop_candidate: { price: px(stop), r: r2(Math.abs(entry - stop) / R), beyond: levels.filter((l) => l.r < -Math.abs(entry - stop) / R).slice(-1)[0] || null }, levels, targets: levels.filter((l) => l.r >= 1 && l.target) },
     happened: Object.assign({ first5mClose: ev.later.firstClose5m ? ev.later.firstClose5m.where : null }, whatHappened(m1, moment, entry, stop, long, R, marks, ev, lonOpen)), // the first 5m close after the touch is after the touch: part 8
   };
   c.story = story(c);
-  c.judgement = trig ? `${long ? "long" : "short"} at ${r4(entry)} (the line), stop ${r4(stop)} (the sweep extreme), target the nearest live level at 1R or more: ${c.map.targets[0] ? `${c.map.targets[0].kind} at ${c.map.targets[0].r}R` : "none within 4R, 1.5R"}` : "no trade inside London: no change of character against the sweep";
+  c.judgement = trig ? `${long ? "long" : "short"} at ${px(entry)} (the line), stop ${px(stop)} (the sweep extreme), target the nearest live level at 1R or more: ${c.map.targets[0] ? `${c.map.targets[0].kind} at ${c.map.targets[0].r}R` : "none within 4R, 1.5R"}` : "no trade inside London: no change of character against the sweep";
   return c;
 }
 
