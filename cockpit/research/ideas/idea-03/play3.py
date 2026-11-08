@@ -96,6 +96,21 @@ SETUPS = {
         "atr": 1.0,
         "target": 2.0,
     },
+    # phase 3 round 5 (rules.md 2026-11-08 11:11): the push's way at the first 5m break with the push
+    "CB15": {
+        "src": "cont-paths.jsonl",
+        "moment": "break",
+        "kind": "market",
+        "atr": 1.0,
+        "target": 1.5,
+    },
+    "CB2": {
+        "src": "cont-paths.jsonl",
+        "moment": "break",
+        "kind": "market",
+        "atr": 1.0,
+        "target": 2.0,
+    },
     "C1": {
         "src": "cont-paths.jsonl",
         "moment": "first close",

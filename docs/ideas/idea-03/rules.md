@@ -1294,6 +1294,33 @@ set beside the same years with no skip: the trades, the win rate, the R a trade,
 percent. Progress: more accounts passed or fewer failed on the test years, without cutting the trades under 30 a year.
 
 
+## 2026-11-08 11:11, phase 3 round 5: the first story to form decides
+
+Written after reading the 11 undrawn days (`ledger.md`) and before round 5 runs.
+
+**What the undrawn days said.** On 6 of the 10 days the trader's 5m reversal lost, the push through the level fired
+first and won 1.5R before the 5m change of character came. So reversal and continuation are not two setups. They are one
+question at each touch: which story forms first.
+
+**The two moments after the touch, inside London:**
+
+- **The push confirms** at the close of the first 5m break with the push (`cont-paths.jsonl` "break": the engine's
+  internal break in the push's way after the touch). The first 5m close beyond the level is read beside it.
+- **The reversal confirms** at the close of the first 5m change of character against the sweep (`paths.jsonl` "5m").
+
+**The decision.** Whichever closes first decides the side, the other is not traded that day. Played on play_strict by
+`play3.py` for every year, the trades merged per event by `decide.js` into a setup of its own:
+
+| Setup | The push first | The 5m reversal first |
+|---|---|---|
+| D1 | a market at the break's close, the stop 1 ATR (15m) past the far side, 1.5R | the trader's 5m trade (B0: a limit at the line, the stop at the extreme, the nearest level) |
+| D2 | the same, 2R | the same |
+| D3 | a market at the first 5m close beyond the level (the moment beside the break), 1 ATR, 1.5R | the same |
+
+**Read** on the scoreboard with both sets of locked trades (the trader's 23, Claude's 7), 2019 to 2026. Progress: a
+higher win rate than B0 (33.7 percent) and C5 at more trades, or more accounts passed with fewer failed, without losing
+locked trades against B0 (17 of 23) and without more fast trades.
+
 ## The register of tries
 
 | Date | Step | The rule in one line | Trades | Won | R a trade | Years held | Shuffled | Decision |
