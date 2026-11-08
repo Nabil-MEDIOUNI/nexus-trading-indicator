@@ -46,3 +46,16 @@ test("by R, a fact that lost in two of the years before is not chosen, however g
     assert.ok(S.screenCell(steady, 1).some((c) => c.Y === "2022" && c.facts.length === 1));
   } finally { S.MODE.by = "win"; }
 });
+
+// round 3 (rules.md 2026-11-08 15:26): the strongest stories of a year, a small count weighing less
+test("the top book takes the strongest story of the year, its count weighed in", () => {
+  const t = (k, w) => [k, 1, w, w ? 1 : -1, Date.parse("2024-03-01T09:00:00Z")];
+  const choices = [
+    { Y: "2024", cell: "5m close|x|1|0", facts: [1], pn: 20, pR: 20, trades: [t("A|2024-03-01", 0)] }, // +1R on 20 trades
+    { Y: "2024", cell: "5m close|x|1|0", facts: [2], pn: 400, pR: 120, trades: [t("B|2024-03-01", 1)] }, // +0.3R on 400 trades
+  ];
+  const { picked, book } = S.topBook(choices, 1);
+  assert.deepStrictEqual(picked.map((c) => c.facts), [[2]]);
+  assert.strictEqual(book.trades, 1);
+  assert.strictEqual(book.win, 100);
+});

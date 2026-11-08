@@ -1677,6 +1677,20 @@ the number of choices and the book of each.
 
 A round that does not beat its shuffles and break even changes the approach again.
 
+
+## 2026-11-08 15:26, phase 8 round 3: the few strongest stories
+
+Written before the run. Rounds 1 and 2 made no progress: the book of every choice is almost every trade, so it shows the
+idea's base rate and hides any category. The approach changes: a book of the few strongest stories only.
+
+The choices of round 2's bar (by R, year by year). A story is an entry with its facts. Its variant is the stop, target and
+slop rule with the best R a trade on the years before. For test year Y, every story chosen for Y is scored by its R a trade
+on the years before times n / (n + 200), n its trades then (a small count weighs less). The book of year Y: the 10 best
+stories, their trades of Y, one per coin and day, the first to fill. Shown beside it: the best 5 and the best 20.
+
+The same on each of 10 shuffles. Progress only when the book of 10 beats every shuffled book of 10 in R a trade and is at
++0.10R or more over 2022 to 2026. Else this is the third round without progress, and the trader decides the next step.
+
 ## The register of tries
 
 | Date | Step | The rule in one line | Trades | Won | R a trade | Years held | Shuffled | Decision |
@@ -1721,3 +1735,4 @@ A round that does not beat its shuffles and break even changes the approach agai
 | 2026-11-08 13:27 | P7 F2 | one trade at a time per coin and day | 1,017 on the test years | 46.2 percent | +0.277R | | | no progress: 29 passed and 2 failed, the R a trade lower |
 | 2026-11-08 13:27 | P7 F3 | every 5m reversal beside the book | 4,120 RVM | 38.8 percent | -0.067R | | | no progress: the plain 5m reversal loses, 49 passed and 17 failed |
 | 2026-11-08 15:00 | P8 r1 | the map's grid, every fact alone and in pairs, chosen by 55 percent on the years before, 20 shuffles | 2,488,171 tries | the honest book 53.6 percent | +0.006R | 2024 to 2026 | | no progress: the facts chosen by win rate do not carry, the book is break even. The guard: change the approach |
+| 2026-11-08 15:26 | P8 r2 | chosen by R year by year, the book of every choice, 10 shuffles | 2,682,750 tries | 47.9 percent | +0.013R | 2022 to 2026 | | no progress: the shuffles do as well. Second round without progress: the approach changes, a third without progress goes to the trader |

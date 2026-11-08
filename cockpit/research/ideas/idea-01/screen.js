@@ -142,13 +142,13 @@ function screenCell(trades, F) {
     const yi = YEARS.indexOf(Y), b = sumBefore(base, 0, yi);
     if (!b.n) continue;
     TRIES++;
-    if (pass(b)) chosen.push({ Y, facts: [] });
+    if (pass(b)) chosen.push({ Y, facts: [], pn: b.n, pR: b.R });
     const lifts = [];
     for (let f = 0; f < F; f++) {
       const s = sumBefore(cnt, f * NY * 4, yi);
       if (!s.n) continue;
       TRIES++;
-      if (pass(s)) chosen.push({ Y, facts: [f] });
+      if (pass(s)) chosen.push({ Y, facts: [f], pn: s.n, pR: s.R });
       if (s.n >= BAR.liftN && lift(s, b)) lifts.push([f, MODE.by === "r" ? s.R / s.n : s.w / s.n]);
     }
     const cand = new Set(lifts.sort((a, c) => c[1] - a[1]).slice(0, BAR.top).map((x) => x[0]));
@@ -165,7 +165,7 @@ function screenCell(trades, F) {
         }
       }
       TRIES += pc.size;
-      for (const [k, s] of pc) if (pass(s)) chosen.push({ Y, facts: [Math.floor(k / 100000), k % 100000] });
+      for (const [k, s] of pc) if (pass(s)) chosen.push({ Y, facts: [Math.floor(k / 100000), k % 100000], pn: s.n, pR: s.R });
     }
   }
   // the test year's trades of every choice
@@ -210,6 +210,22 @@ function bookOf(choices) {
   return { trades: n, aYear: Math.round(n / 4.85), win: n ? Math.round((1000 * tr.reduce((s, t) => s + t.w, 0)) / n) / 10 : null, R: n ? Math.round((1000 * tr.reduce((s, t) => s + t.R, 0)) / n) / 1000 : null, passed, failed };
 }
 
+// round 3 (rules.md 15:26): the K strongest stories of each year. A story is an entry with its facts, its variant the
+// stop, target and slop rule with the best R a trade before the year. Scored by that R times n / (n + 200)
+function topBook(choices, K) {
+  const picked = [];
+  for (const Y of TEST) {
+    const best = new Map();
+    for (const c of choices) {
+      if (c.Y !== Y || !c.pn) continue;
+      const story = `${c.cell.split("|")[0]}|${c.facts.slice().sort((a, b) => a - b).join("&")}`, r = c.pR / c.pn;
+      if (!best.has(story) || r > best.get(story).r) best.set(story, { c, r, score: r * (c.pn / (c.pn + 200)) });
+    }
+    picked.push(...[...best.values()].sort((a, b) => b.score - a.score).slice(0, K).map((x) => x.c));
+  }
+  return { book: bookOf(picked), picked };
+}
+
 function main() {
   const args = process.argv.slice(2), opt = (k, d) => { const i = args.indexOf(k); return i >= 0 ? args[i + 1] : d; };
   const shuffles = Number(opt("--shuffles", 20)), name = opt("--out", "round-p8-1");
@@ -227,10 +243,12 @@ function main() {
   for (let s = 0; s < shuffles; s++) {
     const sh = run(rounds, shuffled(factsOf, 20261108 + s), ids, true);
     luck.push(Object.fromEntries(TEST.map((Y) => [Y, sh.filter((c) => c.Y === Y && c.facts.length).length])));
-    luckBooks.push(bookOf(sh));
+    luckBooks.push({ all: bookOf(sh), top5: topBook(sh, 5).book, top10: topBook(sh, 10).book, top20: topBook(sh, 20).book });
     console.log(`shuffle ${s + 1}: ${JSON.stringify(luck[luck.length - 1])}, book ${JSON.stringify(luckBooks[luckBooks.length - 1])}, ${Math.round((Date.now() - t0) / 1000)}s`);
   }
-  const book = bookOf(real);
+  const top10 = topBook(real, 10);
+  const book = { all: bookOf(real), top5: topBook(real, 5).book, top10: top10.book, top20: topBook(real, 20).book };
+  const topStories = top10.picked.map((c) => ({ Y: c.Y, cell: c.cell, facts: c.facts.map((f) => names[f]), before: { n: c.pn, R: Math.round((1000 * c.pR) / c.pn) / 1000 }, test: { n: c.trades.length, w: c.trades.reduce((s, t) => s + t[2], 0), R: Math.round(1000 * c.trades.reduce((s, t) => s + t[3], 0)) / 1000 } }));
   console.log(`the book: ${JSON.stringify(book)}`);
   // every distinct choice (a cell with its facts) and how its test years went
   const byChoice = new Map();
@@ -247,10 +265,10 @@ function main() {
     return { ...c, chosenYears: Object.keys(c.years).length, held, n, win: n ? w / n : null, R: n ? R / n : null };
   });
   const perYear = Object.fromEntries(TEST.map((Y) => [Y, real.filter((c) => c.Y === Y && c.facts.length).length]));
-  const summary = { at: new Date().toISOString(), by: MODE.by, plays: rounds.map((p) => p.length), facts: ids.size, tries, perYear, luck, luckBooks, book, choices: choices.length, kept: choices.filter((c) => c.held >= 4).length };
+  const summary = { at: new Date().toISOString(), by: MODE.by, plays: rounds.map((p) => p.length), facts: ids.size, tries, perYear, luck, luckBooks, book, topStories, choices: choices.length, kept: choices.filter((c) => c.held >= 4).length };
   fs.writeFileSync(path.join(C.dataRoot(), `screen-${name}.json`), JSON.stringify({ summary, choices }));
   console.log(JSON.stringify(summary));
 }
 
-module.exports = { MODE, bookOf, factsOfTouch, NUMERIC, YEARS, touchFacts, playsOf, tradesOf, screenCell, shuffled, BAR };
+module.exports = { MODE, bookOf, topBook, factsOfTouch, NUMERIC, YEARS, touchFacts, playsOf, tradesOf, screenCell, shuffled, BAR };
 if (require.main === module) main();
