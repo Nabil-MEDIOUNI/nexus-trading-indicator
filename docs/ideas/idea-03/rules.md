@@ -949,6 +949,28 @@ of accounts passed and the win rate beside the random entry, combined two and th
 exploration player (`search.js`): a stop at its price, no slippage. The finalists are played again on `play_strict`.
 Every slice counts as a try in the register.
 
+## 2026-11-08 08:35, phase 2 round 2: the helpful conditions combined
+
+Written after reading round 1 (`round-1.md`) and before round 2 runs.
+
+**What round 1 said.** 8,640 slices. The top 10 by accounts passed are all the 15m entry (the close, or the line with a
+cancel). Their win rates at 1R and 1.2R run 53 to 57 percent with 30 to 140 trades a year. In many of them the random
+entry on the same days earns almost as much, so the days chosen carry the result more than the moment. The few that beat
+the random entry by 0.1R or more: the 15m trigger within 60 minutes of the touch, no other coin at the same side, with the
+stop at half the sweep's distance. The losers of your 5m trade (the line, the extreme, 1.5R): 1,483, of which 966 saw the
+target trade after the stop (the stop in the way), 1,081 never went 0.5R the trade's way, 156 reached 1R first, 208 filled
+30 minutes or more after the trigger.
+
+**Round 2.** The same plays (round 1's grid, no new play), read under 12 conditions alone, in pairs and in threes, never
+two of one kind together (two coin counts, two trigger times, two bias rules): the trigger within 60 or 30 minutes, no
+other coin, at most 1, at most 3, the first 5m close beyond the level, daily, 4H and 1H with the trade, not all against,
+the 15m swing with the trade, the touch in the first 2 hours, an RSI divergence against the push, the touch volume 2
+times or more. `node cockpit/research/ideas/idea-03/score.js learning r2`. Every slice counts as a try.
+
+**What round 2 decides:** the finalists for the judge are chosen after round 3 (the reading of the leaders' own losers).
+A slice is a candidate when it has 100 trades or more (about 26 a year), is above 0R in all four years, beats the random
+entry, and passes the most accounts.
+
 ## The register of tries
 
 | Date | Step | The rule in one line | Trades | Won | R a trade | Years held | Shuffled | Decision |
@@ -964,3 +986,4 @@ Every slice counts as a try in the register.
 | 2026-11-08 02:33 | 6 | the share of continuation days by bucket again, a floor of 30 events in the shuffled count | 4,494 events, 78 buckets | 49.0 percent continuation | | 1 bucket all 4 years and counts | largest 34.6 points against p95 23.5 | 1 counts: touch over 120 minutes into London, mostly the definition, the rule right 62.1 against 51.0 |
 | 2026-11-08 02:36 | 6 | the continuation trade on play_strict, 2 moments, 2 entries, 2 windows, 3 stops, 5 targets, and inside the late touch bucket | 7,727 moments, 3,630 in the first close market level variant | 43.3 percent against 40.0 | -0.001R | 2 of 4 | best +0.149R against p95 0.750R | not shown, 0 of 120 pass the screen, 0 of 120 inside the bucket |
 | 2026-11-08 02:49 | 7 | the sealed year, read once: the trader's trade and the 15m record beside it | 632 and 299 | 33.1 percent against 39.5, 45.8 against 40.0 | -0.062R, +0.109R | | | did not hold, either record |
+| 2026-11-08 08:34 | P2 r1 | 8 entries, 7 stops, 5 targets, 31 filters on the search years | 8,640 slices, 4,494 events | 53 to 57 percent at 1R to 1.2R in the top 10 | +0.14 to +0.24R | 3 or 4 of 4 | random entry beside each, many level with it | the 15m entry leads, round 2 combines |

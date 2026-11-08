@@ -56,6 +56,36 @@ const FILTERS = {
   ],
 };
 
+// round 2 (rules.md 2026-11-08 08:35): the conditions that helped in round 1, alone, in pairs and in threes, on round 1's plays
+const R2 = [
+  ["the trigger within 60 minutes", (x) => x.trigMin != null && x.trigMin <= 60],
+  ["the trigger within 30 minutes", (x) => x.trigMin != null && x.trigMin <= 30],
+  ["no other coin at the same side", (x) => x.c.london.same_side_by_now === 0],
+  ["at most 1 other coin", (x) => x.c.london.same_side_by_now != null && x.c.london.same_side_by_now <= 1],
+  ["at most 3 other coins", (x) => x.c.london.same_side_by_now != null && x.c.london.same_side_by_now <= 3],
+  ["the first 5m close beyond the level", (x) => x.c.happened.first5mClose === "beyond"],
+  ["daily, 4H and 1H with the trade", (x) => [x.c.week.d_swing, x.c.dayBefore.h4_swing, x.c.night.h1_swing].every((v) => withT(v, x.row.side) === true)],
+  ["not all against", (x) => ![x.c.week.d_swing, x.c.dayBefore.h4_swing, x.c.night.h1_swing].every((v) => withT(v, x.row.side) === false)],
+  ["the 15m swing with the trade", (x) => withT(x.c.sweep.m15_swing, x.row.side) === true],
+  ["the touch in the first 2 hours", (x) => x.c.london.minutes_in <= 120],
+  ["an RSI divergence against the push", (x) => { const ag = x.row.side === -1 ? "bearish" : "bullish"; return x.c.sweep.m5_div === ag || x.c.sweep.m15_div === ag; }],
+  ["the touch volume 2 times or more", (x) => x.c.sweep.touch_vol_rel != null && x.c.sweep.touch_vol_rel >= 2],
+];
+const sameKind = (a, b) => (/coin/.test(a[0]) && /coin/.test(b[0])) || (/trigger/.test(a[0]) && /trigger/.test(b[0])) || (/daily|all against/.test(a[0]) && /daily|all against/.test(b[0]));
+FILTERS.r2 = [["every event", () => true]];
+for (let i = 0; i < R2.length; i++) {
+  FILTERS.r2.push(R2[i]);
+  for (let j = i + 1; j < R2.length; j++) {
+    if (sameKind(R2[i], R2[j])) continue;
+    FILTERS.r2.push([R2[i][0] + " + " + R2[j][0], (x) => R2[i][1](x) && R2[j][1](x)]);
+    for (let k = j + 1; k < R2.length; k++) {
+      if (sameKind(R2[i], R2[k]) || sameKind(R2[j], R2[k])) continue;
+      FILTERS.r2.push([R2[i][0] + " + " + R2[j][0] + " + " + R2[k][0], (x) => R2[i][1](x) && R2[j][1](x) && R2[k][1](x)]);
+    }
+  }
+}
+const PLAYS = { r1: "r1", r2: "r1" }; // the round whose plays a round reads
+
 function main() {
   const args = process.argv.slice(2), opt = (k, d) => { const i = args.indexOf(k); return i >= 0 ? args.splice(i, 2)[1] : d; };
   const top = Number(opt("--top", 40)), [set, round] = args;
@@ -63,7 +93,7 @@ function main() {
   const dir = C.dataRoot(set), years = (Date.parse(C.SETS[set].to) - Date.parse(C.SETS[set].from)) / (365.25 * 86400000);
   const rows = [], cases = new Map();
   for (const coin of C.COINS) {
-    const f = path.join(dir, `search-${round}-${coin}.jsonl`); if (!fs.existsSync(f)) continue;
+    const f = path.join(dir, `search-${PLAYS[round] || round}-${coin}.jsonl`); if (!fs.existsSync(f)) continue;
     rows.push(...lines(f));
     for (const c of lines(path.join(dir, `cases-${coin}.jsonl`))) cases.set(`${coin}|${c.day}`, c);
   }
