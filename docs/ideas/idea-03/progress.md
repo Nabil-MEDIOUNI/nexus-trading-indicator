@@ -16,9 +16,10 @@ Prompt: `IDEA_03_PROMPT.md` at the root. State: phase 2 done (2026-11-08 09:52, 
 
 Concept 3 (the clash rule) is not needed: G1 and C1 never hold a trade at the same time (23 shared days). | 4, strict | 5 | C5 on play_strict, every year | 50.3 | +0.485 | 15 passed, 0 failed | 1.9 | 0 of 23 | confirmed, 8 of 8 years |
 
-**Waiting for the trader (2026-11-08 11:30):** rounds 5 and 6 made no progress on the reversal side (the first story
-decides, a combination of facts per story). The guard hands it to the trader: keep G1 and C5 as idea 3 and move to the
-next idea, or name what to try on the 5m reversal. The loop stops until the trader answers.
+**Phase 4 (2026-11-08 11:45, `IDEA_03_PROMPT.md` section 9):** everything before the trigger, tested in six rounds.
+The method is the skill`s `references/context-and-funnel.md`. Next: round 1, `context.js` (the facts never tested: the
+1H and 4H RSI regime, volume against the time of day, effort against result, the regime, the draw on liquidity, the
+trigger`s displacement, SMT, EMAs) for every trigger of the four paths, rules section first. Read `ledger.md` first.
 
 ## Done
 

@@ -344,3 +344,32 @@ There is a concept the trader values: forming trades, a setup that forms before 
 The scoreboard, the locked trades check and the slop rules, then G1, C1 and the trader's 5m trade through them. Every
 later round is measured against it. Before any result reaches the trader, about 20 trades of each setup are read on the
 Cockpit's chart by the loop itself.
+
+## 9. Phase 4: everything before the trigger, tested (the trader's words of 2026-11-08)
+
+> "before running any more rounds, the best out of the best traders, how do they use RSI and how do they use volume and
+> learn how do they read bias and how do they do top-down analysis? So whatever not tested yet, and probably you can
+> figure out more what did not got tested yet, and then have that long run so you can make sure that we really, really
+> tested everything."
+
+> "it's on a always gonna be the fact that I bring the last step of the trade. So you gotta figure out everything before
+> it, like what the bias looks like, what RSI volume, etc. All the nexus, all the levels, what they look like. So that
+> makes you either filter out the trade or just take the trade"
+
+> "don't lose any thoughts, because you're making a research, right? And it's important that you don't lose the things
+> that made you become better and that made progress."
+
+The method is the skill's `references/context-and-funnel.md` (written 2026-11-08 from the research). What phase 3 tested
+is in `ledger.md`. What was never tested, and what phase 4 tests, in this order:
+
+| Round | Facts never tested | How |
+|---|---|---|
+| 1 | The RSI regime of the 1H and 4H (Cardwell: a bull range holds about 40 to 80, a bear range about 20 to 60), RSI with volume together | `context.js` measures them for every trigger, then each path reads them walk-forward |
+| 2 | Volume read as effort against result: the touch minute's volume against the same minute of the last 20 days, the sweep leg's volume against the turning leg's, a high volume bar with a small range (absorption) | the same |
+| 3 | The regime: a sweep in a range tends to reverse, in a trend to continue. The draw on liquidity: the nearer untaken previous 1H, 4H, day and week level on each side | the same |
+| 4 | The trigger's displacement (how far its close passes the line in ATR, its body against its range), the gap it leaves, an entry on the retrace into that gap (a new entry category), SMT of BTC against ETH at the sweep, the EMAs lined up, a gap or S/R channel at the entry | the same |
+| 5 | The facts together as AND conditions (a small decision tree, depth 2 or 3), for each of the four paths (5m and 15m, reversal and continuation), chosen walk-forward | `model.py` with a tree beside the regression |
+| 6 | The paths as one decision per touch, each with its stop and target category, the best of rounds 1 to 5 | the scoreboard, both sets of locked trades |
+
+The rules of phase 3 stay: rules before runs, the scoreboard, both sets of locked trades, no slop, walk-forward, the
+guard, the ledger read before each round and written after it. Every thought that made progress goes into the ledger.
