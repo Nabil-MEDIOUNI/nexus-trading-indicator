@@ -1,0 +1,51 @@
+"""The books of every idea go to the Backtest page together (research/ideas/lib/post_books.py): the page shows one source and
+an import replaces it whole, so idea 2's book must never wipe idea 1's. Run with: npm run test:server"""
+
+import os
+import sys
+import tempfile
+import unittest
+
+import test_server  # noqa: F401  (every server test imports it first, so nothing touches cockpit/data)
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+sys.path.insert(
+    0, os.path.normpath(os.path.join(HERE, "..", "research", "ideas", "lib"))
+)
+import post_books  # noqa: E402
+
+
+def idea(root, name, ids):
+    os.makedirs(os.path.join(root, name))
+    with open(os.path.join(root, name, "book_post.py"), "w", encoding="utf-8") as f:
+        f.write(
+            "def findings():\n    return ["
+            + ", ".join(f"{{'id': '{i}', 'result': {{'exit': 'target'}}}}" for i in ids)
+            + "]\n"
+        )
+
+
+class PostBooksTest(unittest.TestCase):
+    def test_every_idea_together(self):
+        with tempfile.TemporaryDirectory() as root:
+            idea(root, "idea-01", ["idea-01|K1|sealed|ETH|1"])
+            idea(
+                root, "idea-02", ["idea-02|N1|sealed|BTC|2", "idea-02|N1|sealed|BTC|3"]
+            )
+            got = post_books.books(root)
+            self.assertEqual(sorted(got), ["idea-01", "idea-02"])
+            self.assertEqual(sum(len(v) for v in got.values()), 3)
+
+    def test_a_foreign_id_is_refused(self):
+        with tempfile.TemporaryDirectory() as root:
+            idea(root, "idea-02", ["idea-01|K1|sealed|ETH|1"])
+            with self.assertRaises(ValueError):
+                post_books.books(root)
+
+    def test_the_real_books_load(self):
+        got = post_books.books()
+        self.assertIn("idea-01", got)
+
+
+if __name__ == "__main__":
+    unittest.main()

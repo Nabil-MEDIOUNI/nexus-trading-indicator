@@ -63,7 +63,7 @@ time. It starts with no research results, no setups and no trades. Live starts p
 | `cockpit/server/` | `server.py` (pages, APIs, the detector's runner), `kraken_history.py` (the 1m history and its keeper), `lab_result.py` (the strict player), `live_detect.py`, `lab_store.py`, `trader_book.py`, `data_home.py` |
 | `cockpit/web/` | The page, plain JS with no framework. `index.html` holds the rail and `main.js` switches its pages: Live, Chart, Reviews, then Backtest, Forward, then Accounts, Statistics, Improve, then Help and Settings |
 | `cockpit/tools/` | The detector (`detect-live.js`), the candle loader, the history keeper, the TradingView bridge, the parity and stress tools |
-| `cockpit/research/ideas/` | `lib/` is the shared code of every idea. `idea-01/` is the idea being studied and the worked example, its `event/` the event table code |
+| `cockpit/research/ideas/` | `lib/` is the shared code of every idea. `idea-01/` is idea 1 and the worked example, its `event/` the event table code. `lib/post_books.py` posts every idea's current book (each idea's `book_post.py`) to the Backtest page in one import |
 | `cockpit/research/` (the rest) | Research code that the app, the tools and the tests import (`lib/`, `edge/`, `audit/`, `autopsy/`) |
 | `cockpit/tests/` | Unit tests (`*.test.js`), server tests (`test_*.py`), fixtures and TradingView captures |
 | `cockpit/e2e/` | Browser tests. Each test starts its own server on a free port with a temporary journal |

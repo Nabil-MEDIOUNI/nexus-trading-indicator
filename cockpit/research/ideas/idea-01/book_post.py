@@ -1,16 +1,14 @@
-"""The current book of idea 1 (docs/ideas/idea-01/rules.md, B5 since 2026-11-08 19:05) to the Cockpit's Backtest page, one
-import of source "autopsy" that replaces the earlier ones. Run at the end of every research round. Every trade is named by its category, its period written beside.
+"""Idea 1's current book (docs/ideas/idea-01/rules.md, B5 since 2026-11-08 19:05) for the Cockpit's Backtest page. `findings()`
+gives its trades, each named by its category with its period beside. The page gets every idea's book in one import through
+cockpit/research/ideas/lib/post_books.py (an import replaces its source, so one idea alone must never post).
 
-    python cockpit/research/ideas/idea-01/post3.py           counts only
-    python cockpit/research/ideas/idea-01/post3.py --post    one write to the server on 1111
+    python cockpit/research/ideas/idea-01/book_post.py           counts only
 """
 
-import argparse
 import datetime as dt
 import json
 import os
 import sys
-import urllib.request
 from zoneinfo import ZoneInfo
 
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -104,26 +102,12 @@ def findings():
 
 
 def main():
-    ap = argparse.ArgumentParser()
-    ap.add_argument("--post", action="store_true")
-    ap.add_argument("--port", type=int, default=1111)
-    a = ap.parse_args()
-    items = findings()
     by = {}
-    for x in items:
-        k = x["id"].split("|")[1]
-        by.setdefault(k, []).append(x)
+    for x in findings():
+        by.setdefault(x["id"].split("|")[1], []).append(x)
     for k, v in by.items():
         w = sum(1 for x in v if x["result"]["exit"] == "target")
         print(f"{k}: {len(v)} trades, {w} won, {sum(x['result']['R'] for x in v):.1f}R")
-    if a.post:
-        req = urllib.request.Request(
-            f"http://localhost:{a.port}/api/lab/findings/import",
-            json.dumps({"source": "autopsy", "findings": items}).encode("utf8"),
-            {"Content-Type": "application/json"},
-        )
-        with urllib.request.urlopen(req, timeout=300) as r:
-            print("imported:", json.loads(r.read().decode("utf8")))
 
 
 if __name__ == "__main__":

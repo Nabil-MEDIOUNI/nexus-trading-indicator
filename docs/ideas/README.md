@@ -2,7 +2,8 @@
 
 | Idea | The event | State |
 |---|---|---|
-| [1](idea-01/report-phase6.md) | London touches an untouched Asia level (2026-11-07) | The book of four categories: continuation after a fake move, continuation after absorption, the 15m reversal within 60 minutes, the 5m reversal after a pullback with the daily on its side. Test years 2022 to 2026: 206 trades a year, 46.6 percent, +0.287R, 30 accounts passed and 4 failed at 1 percent. Next: the full search of every possibility. The bar is in [the-bar.md](../the-bar.md) |
+| [1](idea-01/report-phase8.md) | London touches an untouched Asia level (2026-11-07) | Done for now (phase 8, 2026-11-08): the book B5 of three categories (the fake move continuation, the pullback reversal, the 15m reversal off straight days), 106 trades a year, 55.9 percent, +0.245R, 21 accounts passed and 1 failed, above 0R in every period. Straight days are noise. The road: `.agents/skills/studying-trade-ideas/references/rounds-playbook.md`. The bar is in [the-bar.md](../the-bar.md) |
+| 2 | Waiting for the trader's event | Starts from the template, its book posted beside idea 1's with `cockpit/research/ideas/lib/post_books.py` |
 
 Two earlier studies of London (2026-11-06) ended with no setup and no lead that trades: London leans to continuation a few points
 over a random entry, the Nexus levels hold the pullbacks no better than chance, and every setup tried failed an unseen
