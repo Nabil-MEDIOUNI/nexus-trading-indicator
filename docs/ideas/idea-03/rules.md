@@ -1563,6 +1563,23 @@ only if they beat G1 on the test years in R and accounts.
 
 
 
+## 2026-11-08 13:21, phase 7: what was never tested, on the book
+
+Written before phase 7 runs (`IDEA_03_PROMPT.md` section 12). The trader dropped items 1 (partial profits) and 4 (closing
+at London's end): full trades only, each runs to its stop or target. The rest, on the book BOOKR, the test years 2022 to
+2026, every choice made only on the years before each test year:
+
+- **5, each coin** (`book2.js`): a coin is kept for a test year when the book's trades on it had an R a trade above 0 on
+  20 trades or more on the years before.
+- **6, the risk per category** (`book2.js`): 1 percent on the categories whose R a trade on the years before is above the
+  book's, 0.5 percent on the others, against 1 percent on all, read by the accounts.
+- **3, the first level as the target**: the 5m reversal category with the target on the nearest live level ahead at
+  0.3R or more (it can be under 1R, shown beside the trader's 1R floor).
+- **2, the pullback into the gap**: the 5m reversal category with a limit at the near edge of the gap the turning move
+  leaves (the 5m FVG of the engine formed by the trigger candle or the two after it), until London's close.
+
+Each is kept only when it lifts the accounts or the win rate at the same trades a year or more.
+
 ## The register of tries
 
 | Date | Step | The rule in one line | Trades | Won | R a trade | Years held | Shuffled | Decision |
