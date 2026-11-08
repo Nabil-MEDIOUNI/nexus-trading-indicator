@@ -647,7 +647,7 @@ percent interval from whole days resampled (2,000 draws, seed 20261108).
 ### The shuffled count
 
 200 shuffles: within each day the trades' results swap places at random among the day's trades, and the largest
-absolute R a trade difference over the 18 buckets is taken. The real largest is written beside the 95th percentile.
+absolute R a trade difference over the 17 buckets is taken (17, not the 18 first written at 02:10: corrected at 02:13, before the script). The real largest is written beside the 95th percentile.
 
 ### A refinement
 
@@ -672,9 +672,43 @@ and the 1m candles), writing `docs/ideas/idea-03/losers.md` and `%LOCALAPPDATA%/
 1. Counted: how many of the trader's losers broke a rule, and for the rest, which of six features known at the trigger
    tell them from the winners.
 2. Fails: no feature clear of 0 from whole days and above the shuffled count.
-3. Nothing there: the shuffled count over 18 buckets.
+3. Nothing there: the shuffled count over 17 buckets.
 4. Known at the moment: every feature is read at or before the trigger's close.
 5. Cheapest change: the bucket edges. They are fixed here and not moved.
+
+## 2026-11-08 02:12, step 5: R from the fill when a limit gaps onto the stop
+
+Found while reading the first run of `losers.js`: the kind "a target with no level" lost 0.886R a trade, more than a
+whole stop. 43 of the 2,163 trades lost more than 1.5R, 232R together, the worst 80.5R. Two read on the raw 1m candles:
+
+- JTO 2024-05-14, a long. Line 3.98699, sweep extreme 3.9733. The limit filled at 10:02 Berlin (04:02 New York) at a
+  gapped open of 3.97349, two ticks above the stop. The stop minute opened at 3.9582. `play_strict` measures R on the
+  risk from the fill, 0.00019, so the trade lost 80.5R.
+- LINK 2023-08-06, a long. Line 7.17469, extreme 7.1746: a risk of 0.00009, 0.0013 percent of the price. The stop
+  minute opened below it and the trade lost 51.9R.
+
+A trader sizes the order on the line to stop distance before it fills. A fill that gaps almost onto the stop does not
+make that trade 80 times larger. So the strict player's R is kept, and a second measure is put beside it.
+
+Already printed before this section, while the cause was looked for, and counted as a try in the register: the same
+2,163 trades on the order's risk lose 0.082R a trade (0.115R on the fill's risk). By year 0.119, 0.109, 0.039 and 0.055R
+lost. The 2,093 trades whose order risk is at least 0.1 percent of the price won 33.6 percent and lost 0.110R a trade
+on the fill's risk, 0.056R on the order's.
+
+### The rule
+
+- **R on the order's risk** is the strict player's R times the fill's risk over the order's risk (line to stop). It
+  changes no fill, no exit and no trade. On the 15m path the entry is a market at the close, so both measures are one.
+- Every report of step 5 and later gives the trader's trade on both measures. Step 4's numbers stand as written.
+- The losers reading is run again with R on the order's risk, the same kinds, buckets, day intervals and shuffle as
+  the section of 02:10. It counts in the register.
+- No filter on a small risk is added. The trader's rules hold none, and a floor chosen after these numbers would be fit
+  to them.
+- The random entry is a market with the trade's risk in price, so its R is the same on both measures (0.048R lost a
+  trade in step 4). The trade is compared with it on both.
+
+What fails: the same as the section of 02:10. A bucket counts only when its day interval is clear of 0 and its
+difference is above the shuffled 95th percentile, on the measure it is read on.
 
 ## The register of tries
 
@@ -686,3 +720,4 @@ and the 1m candles), writing `docs/ideas/idea-03/losers.md` and `%LOCALAPPDATA%/
 | 2026-11-08 01:54 | 4 | (random entry from the touch, withdrawn at 01:57) the trader's trade on play_strict, 480 variants | 2,163 named | 33.4 percent | -0.115R | 1 of 4 | best +0.346R against p95 0.432R | not shown |
 | 2026-11-08 02:10 | 3 | the anatomy grid again, the random minute from the trigger's close | 640 cells, 3,040 in the main cell | 38.8 percent at 1.5R against 40.8 random | | 5m under random in 3 of 4 years | best +17.5 points against p95 12.7 | 5m not shown, 34 cells pass, all 15m path, a lead for the trader |
 | 2026-11-08 02:12 | 4 | the trader's trade on play_strict again, the random entry from the trigger's close, 480 variants | 2,163 named | 33.4 percent against 39.5 break even | -0.115R | 1 of 4 | best +0.412R against p95 0.433R | not shown, 2 variants pass the screen on 82 and 81 trades (15m, under the floor) |
+| 2026-11-08 02:12 | 5 | the trader's trade on the order's risk, printed while the cause of the 80R losers was looked for | 2,163 named, 2,093 with a risk of 0.1 percent or more | 33.4 percent, 33.6 | -0.082R on the order's risk, -0.056R on the 2,093 | 0 of 4 | | not shown, below the random entry -0.048R |
