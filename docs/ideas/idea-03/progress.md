@@ -16,8 +16,9 @@ Prompt: `IDEA_03_PROMPT.md` at the root. State: phase 2 done (2026-11-08 09:52, 
 
 Concept 3 (the clash rule) is not needed: G1 and C1 never hold a trade at the same time (23 shared days). | 4, strict | 5 | C5 on play_strict, every year | 50.3 | +0.485 | 15 passed, 0 failed | 1.9 | 0 of 23 | confirmed, 8 of 8 years |
 
-**Phase 4 done (2026-11-08 11:56):** six rounds, `ledger.md` and the register. The setups of idea 3: G1, C5, B0RD,
-together 140 trades a year, 44.7 percent, 32 accounts passed and 5 failed. Waiting for the trader.
+**Phase 6 (2026-11-08 12:15, `IDEA_03_PROMPT.md` section 11), work without asking:** many categories, one idea. Phases 4
+and 5 are in `ledger.md`, `discovery.md`, `discovery-trigger.md`. Next: step 1, the geometry of the reversal days (the
+deepest point after each trigger, the first level back), rules section first.
 
 ## Done
 

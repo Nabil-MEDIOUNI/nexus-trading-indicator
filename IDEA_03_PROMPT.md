@@ -404,3 +404,21 @@ each one writes down everything known at the touch and everything that happened 
 
 No rule is chosen, no filter is kept. The findings go into `discovery.md` and the ledger as observations, and the trader
 decides what to build from them.
+
+## 11. Phase 6: many categories, one idea (the trader's words of 2026-11-08)
+
+> "stop asking, the goal is to have a great win rate, good amount of trades, and good amount of passing accounts, and
+> that you have from one idea many aspects and categories to take that trade, so that may have low number of trades
+> individually but together they make the idea have good amount and have a good win rate combined together"
+
+The loop works without asking. In order, each step written in `rules.md` before it runs, read walk-forward, scored on
+the scoreboard with both sets of locked trades, written in the ledger:
+
+1. **The geometry of the reversal days** (discovery): the deepest point after each trigger against the sweep extreme
+   (where a stop survives the second sweep), and the first level price turns back to (the realistic target).
+2. **The categories of the reversal**: from the facts at the 5m and 15m triggers that sort the days (`discovery-trigger.md`),
+   each category a story (for example a quick, shallow sweep with the 5m already turned) with the stop and target its
+   geometry shows. The same for the continuation at its own trigger.
+3. **Each category on its own**, walk-forward, kept only when it holds on the test years.
+4. **The book**: every kept category together, one trade per coin and day, the win rate, the trades a year, the accounts.
+5. Then the losers of the book, by cause, and the next category from them, until the guard says the idea is done.
