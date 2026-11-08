@@ -187,3 +187,27 @@ Rules in `rules.md` 2026-11-08 02:22 and 02:31. The story is `continuation.md`, 
 - **Not shown:** a continuation trade. 0 of 120 variants pass the screen on 7,727 moments. The market at the first 5m
   close beyond the level, the level target, 3,630 trades, 43.3 percent against a 40.0 break even, -0.001R a trade (-0.150 to
   0.132), random entry -0.055R. Inside the late touch bucket also 0 of 120.
+
+## Step 7, the sealed year, read once (2026-11-08 02:49)
+
+Rules in `rules.md` 2026-11-08 02:42. Command `node cockpit/research/ideas/idea-03/sealed-report.js`, report
+`sealed.md`. 2025-11-07 to 2026-11-07, read once.
+
+**Did not hold: the trader's trade.**
+
+| Record | Trades | Win rate | Break even | R a trade | Day interval | Random entry | Difference | Holds |
+|---|---|---|---|---|---|---|---|---|
+| 5m, entry at the line (the trader's trade) | 632 | 33.1 | 39.5 | -0.062 | -0.207 to 0.092 | -0.082 | +0.019 (-0.089 to 0.129) | no |
+| 15m, entry at the close (beside) | 299 | 45.8 | 40.0 | +0.109 | -0.077 to 0.294 | +0.081 | +0.025 (-0.052 to 0.096) | no |
+
+The trader's trade won 33.1 percent of its trades, the same as on the learning years (33.4), under the 39.5 it needs.
+On the order's risk it lost 0.052R a trade. By quarter -0.392, +0.009, +0.035, -0.075 and +0.213R (the last quarter
+holds 53 trades). On the account 28.8 percent pass, 71.2 percent fail.
+
+The 15m record earned +0.109R a trade on the sealed year and +0.101R on the learning years (step 4, any moment). On both
+the random entry after the same moment earned almost as much (+0.081R here), so the 15m change of character adds no more
+than being in the market after it. It leans, it is not shown.
+
+**The examples, a check of the event:** 20 of 27 found as the code trades them. 2 were days the code saw no 5m change of
+character inside London, 5 were lines the strict player's limit never filled inside London while the trader's drawn
+entry did. The event and the trigger are read as the trader reads them in most cases. The examples count no result.

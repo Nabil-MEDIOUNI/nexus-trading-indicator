@@ -1,8 +1,9 @@
 # Idea 3: progress
 
-Prompt: `IDEA_03_PROMPT.md` at the root. State: step 6 done (2026-11-08 02:40). Next: step 7, the sealed year read once: the chosen
-reversal trade unchanged (no continuation trade passed step 6). First a dated rules section naming the one trade and what
-counts, committed before the sealed year is opened. Read `findings.md` steps 3 to 6 first.
+Prompt: `IDEA_03_PROMPT.md` at the root. State: step 7 done (2026-11-08 02:49), the sealed year read once, `sealed/READ` written. Next:
+step 8, the verdict: the template's gate in its order, VALIDATION.md, the verdict row in `docs/ideas/README.md`, the
+family in `docs/ideas/families.md`, the report `report.md`, and the one Backtest import (source `autopsy`) of the
+trades that hold, if any. Read `findings.md` steps 3 to 7 first.
 
 ## Done
 
@@ -56,6 +57,10 @@ counts, committed before the sealed year is opened. Read `findings.md` steps 3 t
   candidate of the trader counts. One bucket counts, a touch over 120 minutes into London, mostly from the definition.
   0 of 120 continuation variants pass the screen. The story is `continuation.md`, the numbers `continuation-numbers.md`.
   Register rows 02:30 (withdrawn), 02:33, 02:36.
+- **2026-11-08 02:42 to 02:49, step 7, the sealed year read once.** `rules.md` 02:42 (`66cf1ea`), the code committed
+  before the read (`468be88`), `sealed-report.js`, report `sealed.md`. The trader's trade did not hold: 632 trades,
+  33.1 percent against a 39.5 break even, -0.062R a trade (-0.207 to 0.092). The 15m record did not hold either. 20 of
+  the 27 examples found. Register row 02:49.
 
 ## Questions for the trader
 
