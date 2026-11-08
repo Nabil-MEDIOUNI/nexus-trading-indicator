@@ -599,6 +599,83 @@ minute knows the touch and the trigger, as the trade does, and nothing else. Eve
 the same 640 cells, the same 480 variants, the same seeds, the same shuffled count. The runs of 01:41 and 01:49 stay in
 the register as tries with the flawed baseline. The steps are run again as new tries.
 
+## 2026-11-08 02:10, step 5: learning from the losers, the trader's way
+
+Written before any number of the step. The prompt's step 5 is quoted in `IDEA_03_PROMPT.md`.
+
+### The trade read
+
+The trader's trade of step 4, unchanged: the 5m path, entry at the line, stop at the sweep extreme, the nearest map level
+of 1R or more (else 1.5R), any moment, London to its close (`strict-<coin>.jsonl`, key `line|W0|1.0|level`, the run of
+02:12). Its 2,163 trades with a target or a stop. The 15m path beside it, with the entry at the close, stop 1, the level
+rule, any moment, W0 (`close|W0|1.0|level`), reported beside, replacing nothing.
+
+### The sort of every loser
+
+A loser is a trade that hit its stop. Each is sorted into the first of these that holds:
+
+1. **A rule not followed: the fill in the window's first 30 minutes or its last 10** (the trading rules), the fill
+   minute read on the 1m candles as `lib/sim.js` `fillOf` reads a limit.
+2. **A rule not followed: a target with no level**, the level rule fell back to 1.5R (no live map level of 1R or more in
+   front of the line).
+3. **A rule not followed: the stop inside the sweep** cannot happen in this trade (the stop is the sweep's extreme by
+   construction) and the entry outside London cannot either (the order expires at London's close): both written as 0
+   with that reason.
+4. **The rules followed and the market went the other way:** every other loser.
+
+The winners are sorted the same way, so the two kinds can be compared on equal terms.
+
+### What the second kind shares against the winners
+
+For the trades whose rules were followed (kinds 4 among the losers and its twin among the winners), the prompt's six
+features, each cut into buckets fixed here before any count:
+
+| Feature | Field of the case line | Buckets |
+|---|---|---|
+| Touch minutes into London | `london.minutes_in` | 0 to 60, 61 to 120, over 120 |
+| Coins at the same side by the touch | `london.same_side_by_now` | 0, 1 to 3, 4 or more |
+| Sweep depth in Asia ranges | `sweep.depth_asia` | under 0.1, 0.1 to 0.3, 0.3 or more |
+| 15m swing at the touch, against the trade's direction | `sweep.m15_swing` | with the trade, against it |
+| 1H swing of the night, against the trade's direction | `night.h1_swing` | with the trade, against it |
+| The previous day's level on the swept side taken | `dayBefore.pd_high` or `pd_low` taken by the touch, or reached by the sweep's extreme before the trigger | taken, not taken |
+| The first 5m close after the touch | `happened.first5mClose`, a close known before the trigger | inside the box, beyond the level |
+
+"With the trade" means the swing points the trade's way (up for a long, down for a short). For each bucket: the trades,
+the days, the win rate, the R a trade, and the difference of the R a trade against the rest of the trades, with its 95
+percent interval from whole days resampled (2,000 draws, seed 20261108).
+
+### The shuffled count
+
+200 shuffles: within each day the trades' results swap places at random among the day's trades, and the largest
+absolute R a trade difference over the 18 buckets is taken. The real largest is written beside the 95th percentile.
+
+### A refinement
+
+One rule, written in a dated section of this file after the reading above and before it is played, as an added condition
+on the trader's trade. It is played once on the learning years by the same strict player (its trades are a subset of
+step 4's, so the subset is read from step 4's trades). It is kept only when its R a trade's day interval sits above 0 and
+above the random entry, in every learning year, and when it keeps the trader's examples of the learning years that are
+trades as trades. It counts in the register. A refinement that fails is written with its numbers and dropped. At most one
+refinement for the 5m path and one for the 15m path in this step.
+
+### What fails
+
+The step reads, it decides nothing alone: no bucket whose difference has a day interval clear of 0 and is above the
+shuffled 95th percentile means the losers share nothing the winners lack, and that is written with its numbers. The
+refinement fails as written above.
+
+Commands: `node cockpit/research/ideas/idea-03/losers.js` (reading `strict-<coin>.jsonl`, `paths.jsonl`, `cases-<coin>.jsonl`
+and the 1m candles), writing `docs/ideas/idea-03/losers.md` and `%LOCALAPPDATA%/nexus-trading-indicator/idea-03/learning/losers.json`.
+
+### The grilling questions
+
+1. Counted: how many of the trader's losers broke a rule, and for the rest, which of six features known at the trigger
+   tell them from the winners.
+2. Fails: no feature clear of 0 from whole days and above the shuffled count.
+3. Nothing there: the shuffled count over 18 buckets.
+4. Known at the moment: every feature is read at or before the trigger's close.
+5. Cheapest change: the bucket edges. They are fixed here and not moved.
+
 ## The register of tries
 
 | Date | Step | The rule in one line | Trades | Won | R a trade | Years held | Shuffled | Decision |
