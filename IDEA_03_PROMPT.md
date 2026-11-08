@@ -435,6 +435,7 @@ the accounts:
 2. Entering on the pullback into the gap the turning candle leaves, instead of at its close.
 3. The first level back as the target (the London open on half the reversal days), also under 1R, shown beside the
    trader's 1R floor for the trader to judge.
-4. Closing every trade at London's end against leaving it open.
+4. ~~Closing every trade at London's end~~: dropped. The trader: "i don't close trades mid way". A trade runs to its stop or
+   its target.
 5. Each coin on its own: which categories hold on which coins.
 6. The risk per category: 1 percent on the strongest, 0.5 percent on the weakest, against 1 percent on all.
