@@ -60,7 +60,7 @@ function main() {
           if (!D1(f) || !c || !d || !(d.units && d.units.asiaRange > 0)) continue;
           const side = p.side, atr = atrAt(b15, p.closeAt);
           const lvl = (kind) => (p.levels.find((l) => l.kind === kind) || {}).price;
-          const targets = { "1H internal 0": lvl("fib 1h 0"), "Asia middle": c.level + side * 0.5 * d.units.asiaRange };
+          const targets = { "1H internal 0": lvl("fib 1h 0"), "Asia middle": c.level + side * 0.5 * d.units.asiaRange, "London open": c.london && c.london.london_open };
           const base = { coin, day: p.day, year: p.day.slice(0, 4), side, tf: p.path, d2: D2(f, h), atr };
           // the market at the change of character's close
           const i0 = at(m1, p.closeAt);
@@ -85,6 +85,7 @@ function main() {
       }
     }
   } finally { db.close(); }
+  if (process.argv.includes("--second")) return second(trades);
   // the measure: the 80th percentile of the worst move before the target, in ATR, per timeframe, day reading and target
   const stopAtr = {};
   for (const tf of ["5m", "15m"]) for (const dd of ["D1", "D2"]) for (const n of ["1H internal 0", "Asia middle"]) {
@@ -108,6 +109,28 @@ function main() {
     cats.push({ name: `${tf} ${dd} ${cat}`, tf, dd, cat, n, trades: out });
   }
   report(cats, stopAtr);
+}
+
+// round 11 (rules.md 17:17): the entry after the second sweep with near targets, read on 2019 to 2023 and 2024 to 2026 apart
+function second(trades) {
+  const L = ["# Idea 1, round 11: the entry after the second sweep, near targets", "", "Written by `node cockpit/research/ideas/idea-01/handcat.js --second` (rules.md 2026-11-08 17:17). After the change of character, price goes past the first sweep's extreme, then a 5m candle closes back past it: a market at that close, the stop 0.1 ATR past the second extreme, the trader's floor. 16 categories, 16 tries.", "", "| Category | Years | Trades | A year | Win rate | Target in R | R a trade | Accounts at 1 percent | Closed within 5 min |", "|---|---|---|---|---|---|---|---|---|"];
+  for (const tf of ["5m", "15m"]) for (const dd of ["D1", "D2"]) for (const tg of ["1R", "1.5R", "Asia middle", "London open"]) for (const [lab, lo, hi, yrs] of [["2019 to 2023", "2019", "2023-12-31", 5], ["2024 to 2026", "2024", "2026-12-31", 2.85]]) {
+    const out = [];
+    for (const t of trades) {
+      if (t.kind !== "second sweep" || t.tf !== tf || (dd === "D2" && !t.d2) || t.day < lo || t.day > hi) continue;
+      const e = t.entry, side = t.side, stop = t.stopE, risk = side * (e - stop);
+      if (!(risk > 0) || (100 * risk) / e < FLOOR) continue;
+      const T = tg === "1R" ? e + side * risk : tg === "1.5R" ? e + side * 1.5 * risk : t.targets[tg];
+      if (T == null || !(side * (T - e) >= 0.3 * risk)) continue;
+      const o = SR.resolve(t.P, side, e, stop, T);
+      if (o.r !== "w" && o.r !== "l") continue;
+      out.push({ fillAt: t.fillAt, w: o.r === "w" ? 1 : 0, R: o.r === "w" ? (side * (T - e)) / risk : o.R, tR: (side * (T - e)) / risk, mins: o.at ? (o.at - t.fillAt) / MIN : null });
+    }
+    const n = out.length, w = out.reduce((a, x) => a + x.w, 0), R = out.reduce((a, x) => a + x.R, 0), a = accounts(out);
+    L.push(`| ${tf} ${dd} ${tg} | ${lab} | ${n} | ${Math.round(n / yrs)} | ${n ? ((100 * w) / n).toFixed(1) : ""} | ${n ? (out.reduce((s, x) => s + x.tR, 0) / n).toFixed(2) : ""} | ${n ? (R / n >= 0 ? "+" : "") + (R / n).toFixed(3) : ""} | ${a.p} passed, ${a.f} failed | ${n ? ((100 * out.filter((x) => x.mins != null && x.mins <= 5).length) / n).toFixed(0) : ""} percent |`);
+  }
+  fs.writeFileSync(path.join(__dirname, "../../../../docs/ideas/idea-01/round-p8-11.md"), L.join("\n") + "\n");
+  console.log(L.join("\n"));
 }
 
 function accounts(tr) {

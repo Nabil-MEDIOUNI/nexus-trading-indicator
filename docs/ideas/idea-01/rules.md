@@ -1899,6 +1899,17 @@ order at 1 percent (passed and failed), and the trader's locked trades found.
 years apart, and called what it is.
 
 
+## 2026-11-08 17:17, phase 8 round 11: the entry after the second sweep, near targets
+
+Written before the run. Round 10: winners first go 3.7 to 4.7 ATR against the 5m entry before the target, so the entry at
+the change of character is early. The entry after the second sweep fails waits for that move, but round 10 gave it only the
+1H internal leg's 0. Round 11 keeps round 10's entry E (after the change of character, price past the first sweep's extreme,
+then a 5m close back past it, a market at that close, the stop 0.1 ATR past the second extreme), its day readings D1 and D2
+and the trader's floor, and gives it near targets: 1R, 1.5R, the Asia range's middle, the London open. 5m and 15m, D1 and
+D2: 16 categories, 16 tries. Nothing is measured, so each is read on 2019 to 2023 and on 2024 to 2026 apart (the D1 and D2
+facts came from readings over every year: the later years are the honest ones).
+
+
 ## The register of tries
 
 | Date | Step | The rule in one line | Trades | Won | R a trade | Years held | Shuffled | Decision |
@@ -1948,4 +1959,5 @@ years apart, and called what it is.
 | 2026-11-08 16:25 | P8 r4 | facts at the trade, the setup context, the coins together, 10 shuffles | 3,661,350 tries | the 5 strongest 35.0 percent | +0.114R, shuffles up to +0.111R | 2022 to 2026 | | void: the fact "BTC turned earlier" looked at the rest of the day (BTC has none against BTC later). Rerun as round 4b |
 | 2026-11-08 16:44 | P8 r8 | the trader's eye as a hypothesis (T1, T2) on 2019 to 2026-10-16, the 5m entries of m1 and m4 | every stop and target, two slop rules | no cell holds | best +0.137R on 95 trades | | | no progress: the shared facts of the locked trades do not make them win |
 | 2026-11-08 17:01 | P8 r4b | round 4 without the lookahead, 10 shuffles | 3.7 million tries | the 10 strongest 33.2 percent | +0.075R, shuffles +0.022 to +0.127R | 2022 to 2026 | | no progress: inside the shuffles |
-| 2026-11-08 17:25 | P8 r10 | 16 hand-built categories, stops measured on 2019 to 2023, read on 2024 to 2026 | 16 tries | 15m D2 A 59.5 percent, 15m D2 B 71.9 | +0.130R and +0.096R on 15 and 11 a year | 2024 to 2026 | | partial: a high win rate with a measured stop, but R near 0 except the 15m with the 4H location, too few trades |
+| 2026-11-08 17:16 | P8 r10 | 16 hand-built categories, stops measured on 2019 to 2023, read on 2024 to 2026 | 16 tries | 15m D2 A 59.5 percent, 15m D2 B 71.9 | +0.130R and +0.096R on 15 and 11 a year | 2024 to 2026 | | partial: a high win rate with a measured stop, but R near 0 except the 15m with the 4H location, too few trades |
+| 2026-11-08 17:24 | P8 r11 | the entry after the second sweep, near targets, 5m and 15m, D1 and D2 | 16 tries | 5m D1 at the Asia middle 33 percent | +0.103R then +0.085R | 2019 to 2023, 2024 to 2026 | | no progress: near break even, no high win rate |
