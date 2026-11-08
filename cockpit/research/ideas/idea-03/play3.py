@@ -149,6 +149,31 @@ SETUPS = {
         "atr": 0.25,
         "target": 1.2,
     },
+    # phase 6 step 5 (rules.md 2026-11-08 12:44): G1 with the stop 0.25 ATR past the sweep extreme
+    "G1A2": {
+        "src": "paths.jsonl",
+        "moment": "15m",
+        "kind": "market",
+        "atr": 0.25,
+        "target": 2.0,
+        "cond": lambda c, r: r["minutes"] <= 60,
+    },
+    "G1A15": {
+        "src": "paths.jsonl",
+        "moment": "15m",
+        "kind": "market",
+        "atr": 0.25,
+        "target": 1.5,
+        "cond": lambda c, r: r["minutes"] <= 60,
+    },
+    "G1AL": {
+        "src": "paths.jsonl",
+        "moment": "15m",
+        "kind": "market",
+        "atr": 0.25,
+        "target": "level",
+        "cond": lambda c, r: r["minutes"] <= 60,
+    },
     "C1": {
         "src": "cont-paths.jsonl",
         "moment": "first close",

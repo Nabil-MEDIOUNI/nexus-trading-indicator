@@ -1525,6 +1525,21 @@ Read on 2019 to 2026 and on the test years 2022 to 2026 with the scoreboard's me
 year (phase 2 and 3), so their years are not all unseen: the report says so beside the numbers.
 
 
+## 2026-11-08 12:44, phase 6 step 5: the book's losers, G1 with the geometry's stop
+
+Written after the book (`book.js`) and before step 5 runs.
+
+**What the book's losers said** (`losers3.js BOOKR`): 683 losers of 1,276. 59.2 percent saw the target trade within 24
+hours after the stop (the stop in the way), 54.2 percent never went 0.5R the trade's way. No condition at the touch tells
+them from the winners by more than 5 points. The stop in the way weighs most on G1, whose stop sits at half the sweep's
+distance, inside the zone the geometry says price still visits (`geometry.md`: 0.25 ATR past the extreme survives 91.7
+percent of reversal days).
+
+**Step 5.** G1's event (the 15m change of character within 60 minutes of the touch, a market at its close) with the
+stop 0.25 ATR of the 15m past the sweep extreme, no trade with a risk under 1 ATR: G1A2 with 2R, G1A15 with 1.5R, G1AL
+with the nearest live level of 1R or more, else 1.5R. Each against G1 on the test years 2022 to 2026 and every year. The
+better one replaces G1 in the book only if it beats G1 in R and accounts on the test years.
+
 ## The register of tries
 
 | Date | Step | The rule in one line | Trades | Won | R a trade | Years held | Shuffled | Decision |
