@@ -1,4 +1,4 @@
-"""Idea 3's phase 2 setups to the Cockpit's Backtest page (IDEA_03_PROMPT.md section 7, "When phase 2 is done"): the
+"""Idea 3's phase 2 and 3 setups to the Cockpit's Backtest page (IDEA_03_PROMPT.md section 7, "When phase 2 is done"): the
 reversal G1 and the continuation C1, their play_strict trades from judge.py on 2019 to 2026 (the unseen years, the search
 years and the year read in step 7, labelled), one import of source "autopsy". It replaces the phase 1 import. Nothing to
 the Reviews page, nothing to the detector.
@@ -32,10 +32,12 @@ SETUPS = {
         "Idea 3 reversal G1: London touches an untouched Asia level, the 15m change of character against the sweep"
         " within 60 minutes, a market at its close, the stop at half the sweep, 2R",
     ),
-    "C1": (
-        "C",
-        "Idea 3 continuation C1: London touches an untouched Asia level after a fake move the other way, a market at"
-        " the first 5m close beyond the level, the stop at 125 percent of the far side, 2R",
+    # phase 3 (2026-11-08 10:41): C5 replaces C1, whose trades closed within minutes, read from play3.py
+    "C5": (
+        "play3",
+        "Idea 3 continuation C5: after a fake move, a market at the first 5m close beyond the Asia level, the"
+        " stop 1 ATR (15m) past the far side, 2R. Skipped with 4 or more coins at the side, a wide Asia or a risk"
+        " over 1 percent",
     ),
 }
 
@@ -60,7 +62,21 @@ def findings():
                 for c in lines(os.path.join(root, name)):
                     touch[(c["coin"], c["day"])] = (c["touchAt"], c["side"])
         for setup, (group, words) in SETUPS.items():
-            for t in lines(os.path.join(root, f"judge-{group}-trades.jsonl")):
+            src = (
+                f"play3-{setup}.jsonl"
+                if group == "play3"
+                else f"judge-{group}-trades.jsonl"
+            )
+            for t in lines(os.path.join(root, src)):
+                if group == "play3":
+                    if t["exit"] not in ("target", "stop"):
+                        continue
+                    t = {
+                        **t,
+                        "closeAt": t["orderAt"],
+                        "at": t["exitAt"],
+                        "finalists": [setup],
+                    }
                 if setup not in t["finalists"]:
                     continue
                 touch_at, lv = touch[(t["coin"], t["day"])]

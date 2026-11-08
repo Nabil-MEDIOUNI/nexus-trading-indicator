@@ -66,6 +66,21 @@ SETUPS = {
         "target": 1.5,
         "cond": fake_first,
     },
+    # phase 3 round 4 (rules.md 2026-11-08 10:41): C4a skipping 4 or more other coins at the same side, Asia's range over
+    # 1.25 times its median and a risk over 1 percent of the price, the skips chosen walk-forward
+    "C5": {
+        "src": "cont-paths.jsonl",
+        "moment": "first close",
+        "kind": "market",
+        "atr": 1.0,
+        "target": 2.0,
+        "maxRiskPct": 1.0,
+        "cond": lambda c, r: (
+            fake_first(c, r)
+            and (c["london"].get("same_side_by_now") or 0) < 4
+            and not ((c["night"].get("asia_range_rel") or 0) > 1.25)
+        ),
+    },
     "C1": {
         "src": "cont-paths.jsonl",
         "moment": "first close",
@@ -155,6 +170,8 @@ def play_set(name, spec, set_):
             else:
                 stop = price - side * spec["k"] * d
             risk = side * (price - stop)
+            if "maxRiskPct" in spec and 100 * risk / price > spec["maxRiskPct"]:
+                continue
             tp, tr = strict.target_of(r, side, price, risk, spec["target"])
             got = strict.play_one(cd, side, at, stop, tp, tr, entry_arg, expires)
             exit_ = got.get("exit")

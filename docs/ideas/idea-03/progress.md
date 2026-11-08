@@ -14,7 +14,11 @@ Prompt: `IDEA_03_PROMPT.md` at the root. State: phase 2 done (2026-11-08 09:52, 
 | 4 (10:41) | 5, the losers | C5: C4a skipping 4 or more coins, Asia range over 1.25, risk over 1 percent, chosen walk-forward | 50.0 (test years) | +0.477 | 11 passed, 0 failed (test years) | | 0 of 23 | **yes**: win rate 41.8 to 50.0 in every test year, 51 trades a year |
 | 4 (10:41) | 5, the losers | G1 with walk-forward skips | 42.9 | +0.197 | 3 passed, 1 failed | | | no: the skips change every year, 26 trades a year |
 
-Concept 3 (the clash rule) is not needed: G1 and C1 never hold a trade at the same time (23 shared days). Next: C5 on play_strict for every year through `play3.py` and the scoreboard (fast trades, locked trades), then a report to the trader: the continuation improved, the reversal side still misses the trader`s locked winners (G1 finds 3 of 23).
+Concept 3 (the clash rule) is not needed: G1 and C1 never hold a trade at the same time (23 shared days). | 4, strict | 5 | C5 on play_strict, every year | 50.3 | +0.485 | 15 passed, 0 failed | 1.9 | 0 of 23 | confirmed, 8 of 8 years |
+
+**Waiting for the trader (2026-11-08 10:46):** `report-phase3.md`. The continuation C5 holds, G1 and C5 together pass 30
+accounts and fail 6. The reversal side misses the trader`s locked winners: the question is in the report. The Backtest
+page holds G1 and C5. The loop stops here until the trader answers.
 
 ## Done
 
