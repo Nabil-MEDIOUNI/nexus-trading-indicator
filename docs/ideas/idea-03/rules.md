@@ -1402,6 +1402,23 @@ rate on the years before it, if that rate is at least 5 points above the path's 
 is the take condition. The test year's trades in any chosen bucket are kept. The test years together beside every trade.
 Progress as before: kept beats every trade in win rate and R in at least 4 of 5 test years, at 30 trades a year or more.
 
+## 2026-11-08 11:49, phase 4 round 5: the facts as AND conditions, walk-forward
+
+Written after rounds 1 to 4 (the skip and take readings of `wf2.js` on B0, R15, CB2, CX2) and before round 5 runs.
+
+**What rounds 1 to 4 said.** No single fact holds walk-forward on any path (the skips better in 0 of 5 test years, the
+takes better in 1 or 2 of 5 on a handful of trades). Over every year at once: absorption at the touch lifts the
+continuation (45.8 and 46.9 percent at 2R, 179 and 194 trades), and every reversal path is better when the daily trend
+runs with the push (R15 40.7 percent against 37.0, B0 the opposite bucket the worst at 30.6). R15, the 15m reversal on
+every trigger, is positive on the test years by itself: 38.3 percent at 2R, +0.090R, 32 accounts passed and 9 failed.
+
+**Round 5 (`wf2.js <setup> pairs`).** The candidates are every pair of buckets of two different facts (both must hold),
+the facts of `context.js` and of the cases (the daily, 4H, 1H and 15m swing with or against the trade, the coins at the
+side, the path to the touch). For each test year from 2022: on the years before it, the pairs with 100 trades or more
+whose win rate is at least 8 points above the path's, the best three by win rate. The test year keeps the trades in any
+of the three. The test years together beside every trade. Every pair counts as a try (written in the register as the
+number of pairs read). Progress as before: better in at least 4 of 5 test years at 30 trades a year or more.
+
 ## The register of tries
 
 | Date | Step | The rule in one line | Trades | Won | R a trade | Years held | Shuffled | Decision |
