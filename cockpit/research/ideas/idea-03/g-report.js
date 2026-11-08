@@ -10,7 +10,7 @@ const path = require("path");
 const C = require("./common.js");
 
 const GROUP = process.argv[2] || "G";
-const ALL_NAMES = { H: { H1: "stop 50 percent, 2R, the 15m RSI under 60 on the push's side", H2: "stop 50 percent, 2.5R" }, G: { G1: "stop 50 percent, 2R, any coins", G2: "stop 60 percent, 1.5R, any coins", G3: "stop 50 percent, 1.2R, at most 2 other coins", G4: "stop 50 percent, 2R, at most 1 other coin" } };
+const ALL_NAMES = { C: { C1: "continuation, a fake move first, the first 5m close, stop 125 percent of the far side, 2R", C2: "the same, 1.5R" }, H: { H1: "stop 50 percent, 2R, the 15m RSI under 60 on the push's side", H2: "stop 50 percent, 2.5R" }, G: { G1: "stop 50 percent, 2R, any coins", G2: "stop 60 percent, 1.5R, any coins", G3: "stop 50 percent, 1.2R, at most 2 other coins", G4: "stop 50 percent, 2R, at most 1 other coin" } };
 const NAMES = ALL_NAMES[GROUP];
 const mean = (a) => (a.length ? a.reduce((s, x) => s + x, 0) / a.length : null);
 const pc = (x) => (x == null ? "" : `${Math.round(x * 1000) / 10}`);

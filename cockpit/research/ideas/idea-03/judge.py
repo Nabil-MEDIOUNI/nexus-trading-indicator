@@ -58,6 +58,20 @@ GROUPS["H"] = {
     "H1": (lambda m, n, mi, c, side: m <= 60 and rsi_ok(c, side), 0.5, 2.0),
     "H2": (lambda m, n, mi, *_: m <= 60, 0.5, 2.5),
 }
+GROUPS["C"] = {
+    "C1": (
+        lambda m, n, mi, c, side: c["london"].get("path_to_touch") == "fake first",
+        1.25,
+        2.0,
+    ),
+    "C2": (
+        lambda m, n, mi, c, side: c["london"].get("path_to_touch") == "fake first",
+        1.25,
+        1.5,
+    ),
+}
+# a group read from another paths file and moment (continuation: the push's way, the first 5m close beyond the level)
+SOURCE = {"C": ("cont-paths.jsonl", "first close")}
 READ_ONCE = {"unseen": "F", "old": "G"}
 COINS = "ADA ALGO ATOM BNB BTC CRV DOGE DOT ETH JTO JUP LINK LTC SOL XRP".split()
 
@@ -84,7 +98,8 @@ def main():
                 f"read {datetime.now(timezone.utc).isoformat()} by judge.py {group}\n"
             )
     frm, to = (strict.ms(d) for d in SETS[set_])
-    paths = [r for r in lines(os.path.join(root, "paths.jsonl")) if r["path"] == "15m"]
+    src, moment = SOURCE.get(group, ("paths.jsonl", "15m"))
+    paths = [r for r in lines(os.path.join(root, src)) if r["path"] == moment]
     db = candles.open_history()
     holes = candles.holes_of(db, frm - 2 * strict.DAY, to + 32 * strict.DAY)
     name = "judge-trades.jsonl" if group == "F" else f"judge-{group}-trades.jsonl"

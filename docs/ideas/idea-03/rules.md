@@ -1146,6 +1146,29 @@ fails on the old racer.
 Each round's earlier report is kept as `round-<n>-racer-at-1R.md` and not read again. The finalists already judged on
 play_strict (G, H) stand as judged. A leader of the rerun goes to play_strict before it is reported as a result.
 
+## 2026-11-08 09:40, phase 2 round 6 read again: the continuation finalists
+
+Written after the rerun on the fixed racer (`round-6.md`) and before play_strict reads them.
+
+**What the rerun said.** Reversal: the leaders are unchanged and the racer now agrees with play_strict (G1 +0.184R on
+the racer, +0.173R strict). Continuation: 6 of 980 slices hold in 7 of 8 years with 30 trades a year and beat the random
+entry. The strongest family: a fake move first (London first moved the other way, then pushed through the Asia level), a
+market at the first 5m close beyond the level, the stop at 125 percent of the distance to the far side of the level, 2R:
+694 trades, 88 a year, 43.8 percent against a 33.3 break even, +0.171R, the random entry -0.048R. A fake move first was
+one of the four leans of phase 1's step 6.
+
+**The continuation finalists**, each: a fake move first, a market at the first 5m close beyond the Asia level inside
+London, the trade the push's way, the stop at 125 percent of the distance from the entry to the far side of the level:
+
+| | Target |
+|---|---|
+| C1 | 2R |
+| C2 | 1.5R |
+
+**The strict check.** `judge.py <set> C` on 2019 to 2026 (unseen, learning, sealed), year by year, with the random
+entry and the accounts in real order. A finalist holds when on play_strict it beats its break even in 7 of 8 years with
+its R above 0 and above the random entry. The old years were read once by the G finalists and are not read again.
+
 ## The register of tries
 
 | Date | Step | The rule in one line | Trades | Won | R a trade | Years held | Shuffled | Decision |
