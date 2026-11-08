@@ -66,10 +66,34 @@ function contFactsOf(set, setup) {
   return out;
 }
 
+// the 15m reversal's categories (rules.md 2026-11-08 12:50), facts at the 15m change of character's close
+function r15FactsOf(set) {
+  const dir = C.dataRoot(set), file = path.join(dir, "trigger15-facts.jsonl");
+  if (fs.existsSync(file)) return new Map(lines(file).map((x) => [`${x.coin}|${x.day}`, x]));
+  const disc = new Map(lines(path.join(dir, "discover.jsonl")).map((x) => [`${x.coin}|${x.day}`, x]));
+  const ctx = new Map(lines(path.join(dir, "context-R15.jsonl")).map((x) => [`${x.coin}|${x.day}`, x]));
+  const p5 = new Map(lines(path.join(dir, "paths.jsonl")).filter((p) => p.path === "5m").map((p) => [`${p.coin}|${p.day}`, p]));
+  const cases = new Map(); for (const coin of C.COINS) for (const c of lines(path.join(dir, `cases-${coin}.jsonl`))) cases.set(`${coin}|${c.day}`, c);
+  const out = [];
+  for (const p of lines(path.join(dir, "paths.jsonl")).filter((r) => r.path === "15m")) {
+    const k = `${p.coin}|${p.day}`, x = disc.get(k), c = cases.get(k), q5 = p5.get(k), cx = ctx.get(k) || {}; if (!x || !c) continue;
+    const st = ES.entryState(p.coin, p.closeAt, p.line, undefined), s = p.side;
+    out.push({
+      coin: p.coin, day: p.day,
+      K1: p.minutes <= 60, K2: p.minutes <= 30, K3: cx.regime === "trend against it",
+      K4: c.london.path_to_touch === "retrace first" && rel(c.week.d_swing, s) === "with",
+      K5: st["5m"] ? rel(st["5m"].ema.state, s) === "with" : false, K6: !!(q5 && q5.closeAt < p.closeAt),
+      K7: Math.abs(p.extreme - c.level) / x.units.atr15 < 0.5, K8: cx.rsi1h === "against",
+    });
+  }
+  fs.writeFileSync(file, out.map((x) => JSON.stringify(x)).join("\n") + "\n");
+  return new Map(out.map((x) => [`${x.coin}|${x.day}`, x]));
+}
+
 function main() {
   const setup = process.argv[2], all = [];
   const cont = /^(CX|CB)/.test(setup);
-  for (const s of SETS) { const F = cont ? contFactsOf(s, setup) : factsOf(s); for (const t of lines(path.join(C.dataRoot(s), `play3-${setup}.jsonl`))) { const f = F.get(`${t.coin}|${t.day}`); if (f && (t.exit === "target" || t.exit === "stop")) all.push({ ...t, f, set: s }); } }
+  for (const s of SETS) { const F = cont ? contFactsOf(s, setup) : /^R15/.test(setup) ? r15FactsOf(s) : factsOf(s); for (const t of lines(path.join(C.dataRoot(s), `play3-${setup}.jsonl`))) { const f = F.get(`${t.coin}|${t.day}`); if (f && (t.exit === "target" || t.exit === "stop")) all.push({ ...t, f, set: s }); } }
   const K = ["K1", "K2", "K3", "K4", "K5", "K6", "K7", "K8"], win = (a) => mean(a.map((t) => (t.exit === "target" ? 1 : 0)));
   console.log(`${setup}: ${all.length} trades 2019 to 2026, ${sum(all, 7.85)}`);
   for (const k of K) console.log(`  ${k} every year: ${sum(all.filter((t) => t.f[k]), 7.85)}`);

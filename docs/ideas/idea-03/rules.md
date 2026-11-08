@@ -1541,6 +1541,26 @@ with the nearest live level of 1R or more, else 1.5R. Each against G1 on the tes
 better one replaces G1 in the book only if it beats G1 in R and accounts on the test years.
 
 
+## 2026-11-08 12:50, phase 6 step 6: the categories of the 15m reversal
+
+Written before step 6 runs. The base: R15, every 15m change of character against the sweep inside London, a market at
+its close, the stop at half the sweep's distance, 2R (G1 is R15 within 60 minutes). The categories, fixed here, each a
+fact known at the 15m close:
+
+| Category | The fact |
+|---|---|
+| K1 | the 15m within 60 minutes of the touch (G1) |
+| K2 | the 15m within 30 minutes |
+| K3 | the daily closes trending the push's way (phase 4: the reversal's best regime) |
+| K4 | a retrace first and the daily swing with the trade |
+| K5 | the 5m EMAs with the trade at the 15m close |
+| K6 | a 5m change of character against the sweep closed before the 15m one |
+| K7 | the push under 0.5 ATR before the 15m trigger |
+| K8 | the 1H RSI regime against the trade (the push's regime) |
+
+The same walk-forward rule (`categories.js R15`). The book of step 4 takes the R15 categories that hold in place of G1
+only if they beat G1 on the test years in R and accounts.
+
 ## The register of tries
 
 | Date | Step | The rule in one line | Trades | Won | R a trade | Years held | Shuffled | Decision |
