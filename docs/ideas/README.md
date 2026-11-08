@@ -2,7 +2,7 @@
 
 | Idea | The event | State |
 |---|---|---|
-| | | No idea yet. The bar an idea must pass is in [the-bar.md](../the-bar.md) |
+| [3](idea-03/VALIDATION.md) | London touches an untouched Asia level, the first 5m change of character against the sweep, entry at its line (2026-11-08) | No setup. Fails the plateau: 0 of 24 neighbours above 0R, the trade -0.115R a trade on the learning years and -0.062R on the sealed year, read once. The bar is in [the-bar.md](../the-bar.md) |
 
 The first two studies (2026-11-06) ended with no setup and no lead that trades: London leans to continuation a few points
 over a random entry, the Nexus levels hold the pullbacks no better than chance, and every setup tried failed an unseen

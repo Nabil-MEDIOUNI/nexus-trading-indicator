@@ -204,9 +204,11 @@ The trader's trade won 33.1 percent of its trades, the same as on the learning y
 On the order's risk it lost 0.052R a trade. By quarter -0.392, +0.009, +0.035, -0.075 and +0.213R (the last quarter
 holds 53 trades). On the account 28.8 percent pass, 71.2 percent fail.
 
-The 15m record earned +0.109R a trade on the sealed year and +0.101R on the learning years (step 4, any moment). On both
-the random entry after the same moment earned almost as much (+0.081R here), so the 15m change of character adds no more
-than being in the market after it. It leans, it is not shown.
+The 15m record earned +0.109R a trade on the sealed year. The same record (entry at the close, stop 1, the level rule)
+earned +0.046R on the learning years (1,215 trades, -0.046 to 0.135), the random entry +0.030R. On both the random entry
+after the same moment earned almost as much (+0.081R here), so the 15m change of character adds no more than being in
+the market after it. It leans, it is not shown. (First written at 02:49 against +0.101R, which is the stop 0.75 and 2R
+variant of step 4, not this record. Corrected at 02:53.)
 
 **The examples, a check of the event:** 20 of 27 found as the code trades them. 2 were days the code saw no 5m change of
 character inside London, 5 were lines the strict player's limit never filled inside London while the trader's drawn

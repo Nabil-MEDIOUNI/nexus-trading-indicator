@@ -1,9 +1,7 @@
 # Idea 3: progress
 
-Prompt: `IDEA_03_PROMPT.md` at the root. State: step 7 done (2026-11-08 02:49), the sealed year read once, `sealed/READ` written. Next:
-step 8, the verdict: the template's gate in its order, VALIDATION.md, the verdict row in `docs/ideas/README.md`, the
-family in `docs/ideas/families.md`, the report `report.md`, and the one Backtest import (source `autopsy`) of the
-trades that hold, if any. Read `findings.md` steps 3 to 7 first.
+Prompt: `IDEA_03_PROMPT.md` at the root. State: **done** (2026-11-08 02:55). The verdict is `VALIDATION.md`: no setup, the trader's trade fails the plateau.
+The report for the trader is `report.md`. Nothing went to the Backtest page, the Reviews page or the detector.
 
 ## Done
 
@@ -61,6 +59,9 @@ trades that hold, if any. Read `findings.md` steps 3 to 7 first.
   before the read (`468be88`), `sealed-report.js`, report `sealed.md`. The trader's trade did not hold: 632 trades,
   33.1 percent against a 39.5 break even, -0.062R a trade (-0.207 to 0.092). The 15m record did not hold either. 20 of
   the 27 examples found. Register row 02:49.
+- **2026-11-08 02:51 to 02:55, step 8, the verdict.** `VALIDATION.md`: the gate fails at check 3 (0 of 24 neighbours above
+  0R), checks 4, 5 and 7 fail too. `report.md` for the trader. The verdict row in `docs/ideas/README.md`, the family row
+  in `docs/ideas/families.md`. No Backtest import: none of the trades held (question 16).
 
 ## Questions for the trader
 
@@ -121,7 +122,15 @@ trades that hold, if any. Read `findings.md` steps 3 to 7 first.
     ranges beyond. On a day you would call continuation, what do you see that the reading does not? `continuation.md`
     has the story for a yes or a no.
 
+16. **The Backtest page.** The prompt sends the trades that hold to the Backtest page in one import (source
+    `autopsy`). None held, so nothing was imported and your server on 1111 was not touched. Do you want the 2,163
+    learning trades of your trade there anyway, to look at them? Say so and it is one import.
+
 ## Mistakes
+
+- 2026-11-08 02:49: the step 7 finding compared the sealed 15m record (stop 1, the level rule) with +0.101R, the learning
+  number of another variant (stop 0.75, 2R). The same record earned +0.046R on the learning years. Corrected at 02:53 in
+  `findings.md`, before `VALIDATION.md` and `report.md` were committed.
 
 - 2026-11-08 02:31: my step 6 rules set no floor on a bucket's size, and one bucket of a single lone event made the
   shuffled count read nothing. Corrected in a dated section before the next count, the first run kept apart.
