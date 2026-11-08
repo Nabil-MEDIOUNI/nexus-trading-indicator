@@ -14,7 +14,7 @@ Everything is measured in R.
 - `cockpit/server/`: the local Python server, the pages, the APIs and the detector's runner.
 - `cockpit/web/`: the page.
 - `cockpit/tools/`: the detector, the candle loader, the history keeper, the TradingView bridge and parity tools.
-- `cockpit/research/`: the research code the app, the tools and the tests use, and `ideas/` (the shared library of every idea and idea 2, the worked example).
+- `cockpit/research/`: the research code the app, the tools and the tests use, and `ideas/` (the shared library of every idea and idea 1, the idea being studied and the worked example).
 - `cockpit/setups/setups.json`: the setups the detector runs. It starts as `{"setups": []}`.
 - `docs/`: the trading rules, the catalogue of entries, stops and targets, and `ideas/` (the template, the ideas, the families).
 
