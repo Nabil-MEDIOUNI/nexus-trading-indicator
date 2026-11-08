@@ -18,11 +18,13 @@ the rules before each run are in `rules.md`, the trades on the Backtest page com
 | Where does the trader put the stop? | 0.01 to 0.08R past the sweep extreme on 24 of 26 drawn trades, the same as B0 | `cards-locked.md` |
 | Where does the trader put the target? | On a level the story points to (Asia side, PDH, PDL, a 5m or 15m swing point, a gap) at 1.04 to 2.03R, else 1.5R | `cards-locked.md` |
 | What separates the trader's drawn days from the others in the same weeks? | The days: on the drawn days the same 5m trade won 16 of 20 (+26.7R), on the 11 days not drawn it won 1 (-9.0R). 9 of the 11 were longs. The trader drew each trade at its 5m change of character, the outcome not known (the trader, 2026-11-08) | `cards-locked.md`, 2026-11-08 |
+| Which story did the 11 undrawn days of 17 Oct to 7 Nov tell? | Continuation on 6 (LINK 17 Oct, BNB and JUP 21 Oct, ATOM 22 Oct, JUP and LTC 24 Oct): the push fired first and won 1.5R, before the 5m reversal trigger came and lost. Reversal on 1 (ALGO 26 Oct, +1.2R in 6 minutes). Choppy on 4 (ADA 17 Oct, LTC 17 Oct, DOGE 2 Nov, JTO 3 Nov): no drawing. The 7 are drawn and locked on the Reviews page, named "Claude, after the day", counted apart on the scoreboard | `cards.js b0`, `play3.py CX15`, 2026-11-08 |
 
 ## Open
 
 | Question | Next step |
 |---|---|
 | What tells the trader's drawn days (16 of 20 won) from the undrawn days of the same weeks (1 of 11)? | The trader's answer (2026-11-08): the undrawn days are for the system to figure out. The cards of the 11 against the 20, fact by fact, then the same facts on every year |
+| Does the first story to form decide (the push first means continuation, the 5m change of character first means reversal)? | Round 5: one decision at the touch, every year, the scoreboard and both sets of locked trades |
 | What makes the 60 percent losers of every path lose? | A card for every trade of every path, one cause each from a fixed list, counted per path |
 | The four paths (5m and 15m, reversal and continuation) as one decision at the touch | After the causes are counted |

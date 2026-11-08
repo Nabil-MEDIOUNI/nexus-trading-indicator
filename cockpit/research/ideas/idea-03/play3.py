@@ -81,6 +81,21 @@ SETUPS = {
             and not ((c["night"].get("asia_range_rel") or 0) > 1.25)
         ),
     },
+    # the story of the trader's undrawn days (2026-11-08): the push's way at the first 5m close, every event, 1.5R and 2R
+    "CX15": {
+        "src": "cont-paths.jsonl",
+        "moment": "first close",
+        "kind": "market",
+        "atr": 1.0,
+        "target": 1.5,
+    },
+    "CX2": {
+        "src": "cont-paths.jsonl",
+        "moment": "first close",
+        "kind": "market",
+        "atr": 1.0,
+        "target": 2.0,
+    },
     "C1": {
         "src": "cont-paths.jsonl",
         "moment": "first close",

@@ -3,7 +3,8 @@
 // the levels beyond it, what the target is (which level or swing point it sits on), the Nexus structure on every
 // timeframe, and what the price did after. The trader's trades teach the categories of stops and targets.
 //
-// Run: node cockpit/research/ideas/idea-03/cards.js
+// Run: node cockpit/research/ideas/idea-03/cards.js [b0 <from day> <to day>]
+//   b0: the cards of the 5m trigger's trades (play3-B0, the read year) in the window, each marked drawn or not drawn.
 //   Reads cockpit/data/lab/trades.json (read only), writes docs/ideas/idea-03/cards-locked.md and
 //   <data home>/idea-03/cards-locked.json.
 "use strict";
@@ -32,7 +33,12 @@ function levelsAt(state, c) {
 
 function main() {
   const store = JSON.parse(fs.readFileSync(path.join(__dirname, "../../../data/lab/trades.json"), "utf8"));
-  const all = (Array.isArray(store) ? store : Object.values(store.trades || store)).filter((t) => t.locked && !t.deletedAt).sort((a, b) => a.entryTime - b.entryTime);
+  const locked = (Array.isArray(store) ? store : Object.values(store.trades || store)).filter((t) => t.locked && !t.deletedAt).sort((a, b) => a.entryTime - b.entryTime);
+  const [mode, fromDay, toDay] = process.argv.slice(2);
+  const drawn = new Set(locked.map((t) => `${t.coin}|${C.berlinDay(t.entryTime)}`));
+  const all = mode !== "b0" ? locked : fs.readFileSync(path.join(C.dataRoot("sealed"), "play3-B0.jsonl"), "utf8").split("\n").filter(Boolean).map((l) => JSON.parse(l))
+    .filter((x) => x.day >= fromDay && x.day <= toDay && (x.exit === "target" || x.exit === "stop"))
+    .map((x) => ({ coin: x.coin, side: x.side, entryTime: x.fillAt, entry: x.entry, stop: x.stop, target: x.target, result: { exit: x.exit, R: x.R, at: x.exitAt, mins: Math.round((x.exitAt - x.fillAt) / MIN) }, drawn: drawn.has(`${x.coin}|${x.day}`) }));
   const cases = new Map(), paths = new Map();
   const dir = C.dataRoot("sealed");
   for (const coin of C.COINS) { const f = path.join(dir, `cases-${coin}.jsonl`); if (fs.existsSync(f)) for (const l of fs.readFileSync(f, "utf8").split("\n")) if (l.trim()) { const x = JSON.parse(l); cases.set(`${coin}|${x.day}`, x); } }
@@ -62,7 +68,7 @@ function main() {
       for (let i = at(m1, t.entryTime); i < m1.length && m1[i].t <= exitAt; i++) { const b = m1[i]; mae = Math.max(mae, side * (t.entry - (side === 1 ? b.l : b.h)) / R); mfe = Math.max(mfe, side * ((side === 1 ? b.h : b.l) - t.entry) / R); }
       const st = (tf) => (state[tf] ? `${state[tf].swing.bias}/${state[tf].internal.state}` : "");
       cards.push({
-        coin: t.coin, day, entryClock: C.berlinClock(t.entryTime), side: side === 1 ? "long" : "short", result: t.result ? t.result.exit : null, R: t.result ? t.result.R : null, mins: t.result ? t.result.mins : null,
+        drawn: t.drawn, coin: t.coin, day, entryClock: C.berlinClock(t.entryTime), side: side === 1 ? "long" : "short", result: t.result ? t.result.exit : null, R: t.result ? t.result.R : null, mins: t.result ? t.result.mins : null,
         touch: c ? `Asia ${c.side} at ${C.berlinClock(c.touchAt)}` : "no event", path: c ? c.london.path_to_touch : null, coinsSameSide: c ? c.london.same_side_by_now : null,
         trig5: p5 ? `${C.berlinClock(p5.closeAt)} (${p5.minutes} min)` : "none", trig15: p15 ? `${C.berlinClock(p15.closeAt)} (${p15.minutes} min)` : "none",
         lineOffR: p5 ? r2(Math.abs(t.entry - p5.line) / R) : null, riskAtr: a ? r2(R / a) : null, stopBeyondExtremeR: r2(beyond), stopBeyondExtremeAtr: a && extreme != null ? r2(side * (extreme - t.stop) / a) : null,
@@ -72,13 +78,14 @@ function main() {
       });
     }
   } finally { db.close(); }
-  fs.writeFileSync(C.dataRoot("cards-locked.json"), JSON.stringify(cards, null, 1));
+  const name = mode === "b0" ? `cards-b0-${fromDay}-${toDay}` : "cards-locked";
+  fs.writeFileSync(C.dataRoot(`${name}.json`), JSON.stringify(cards, null, 1));
   const L = ["# Idea 3: the trader's locked trades, one card each", "", "Written by `node cockpit/research/ideas/idea-03/cards.js` from the trades the trader drew and locked on the Reviews page (read only). R is the trader's own risk. The Nexus structure is swing bias / internal state at the entry. MAE and MFE are the worst and best excursion in R up to the exit.", ""];
   L.push("| Coin | Day | Entry | Side | Result | R | Min | Touch | 5m trigger | 15m trigger | Entry off the 5m line (R) | Risk in 15m ATR | Stop past the extreme (R) | Levels between extreme and stop | First level past the stop | Target R | Target on | Levels before the target | Nexus | MAE | MFE |", "|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|");
   for (const k of cards) L.push(`| ${k.coin} | ${k.day} | ${k.entryClock} | ${k.side} | ${k.result} | ${k.R ?? ""} | ${k.mins ?? ""} | ${k.touch} | ${k.trig5} | ${k.trig15} | ${k.lineOffR ?? ""} | ${k.riskAtr ?? ""} | ${k.stopBeyondExtremeR ?? ""} | ${k.levelsBetweenExtremeAndStop.join(", ")} | ${k.firstLevelPastStop} | ${k.targetR} | ${k.targetOn} | ${k.levelsBeforeTarget.join(", ")} | ${k.nexus} | ${k.mae} | ${k.mfe} |`);
-  fs.writeFileSync(path.join(__dirname, "../../../../docs/ideas/idea-03/cards-locked.md"), L.join("\n") + "\n");
+  if (mode !== "b0") fs.writeFileSync(path.join(__dirname, "../../../../docs/ideas/idea-03/cards-locked.md"), L.join("\n") + "\n");
   console.log(`${cards.length} cards`);
-  for (const k of cards) console.log(`${k.coin} ${k.day} ${k.side} ${k.result} ${k.R} | risk ${k.riskAtr} ATR, stop ${k.stopBeyondExtremeR}R past extreme | target ${k.targetR}R on: ${k.targetOn} | before target: ${k.levelsBeforeTarget.slice(0, 2).join("; ")} | ${k.nexus}`);
+  for (const k of cards) console.log(`${k.drawn === undefined ? "" : k.drawn ? "DRAWN " : "undrawn "}${k.coin} ${k.day} ${k.side} ${k.result} ${k.R} | risk ${k.riskAtr} ATR, stop ${k.stopBeyondExtremeR}R past extreme | target ${k.targetR}R on: ${k.targetOn} | before target: ${k.levelsBeforeTarget.slice(0, 2).join("; ")} | ${k.nexus}`);
 }
 
 if (require.main === module) main();

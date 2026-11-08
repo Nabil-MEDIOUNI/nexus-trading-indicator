@@ -31,7 +31,7 @@ function locked() {
   const f = path.join(__dirname, "../../../data/lab/trades.json");
   if (!fs.existsSync(f)) return [];
   const raw = JSON.parse(fs.readFileSync(f, "utf8")), all = Array.isArray(raw) ? raw : Object.values(raw.trades || raw);
-  return all.filter((t) => t.locked && !t.deletedAt && t.result && t.result.exit === "target");
+  return all.filter((t) => t.locked && !t.deletedAt && t.result && t.result.exit === "target").map((t) => ({ ...t, byClaude: /^Claude, after the day/.test(t.name || "") })); // the trader drew most, Claude drew the undrawn days of 17 Oct to 7 Nov (2026-11-08)
 }
 
 function board(name, trades, wins) {
@@ -45,7 +45,7 @@ function board(name, trades, wins) {
     name, n: done.length, perYear: done.length / SPAN, winRate: mean(done.map((t) => (t.exit === "target" ? 1 : 0))), R: mean(done.map((t) => t.R)),
     targetR: median(done.map((t) => t.targetR)), acc1: accounts(done, 1), acc05: accounts(done, 0.5), streak,
     fast5: done.filter((t) => t.exitAt - t.fillAt <= 5 * MIN).length / done.length, fast15: done.filter((t) => t.exitAt - t.fillAt <= 15 * MIN).length / done.length,
-    alertToFill: median(done.map((t) => (t.fillAt - t.alertAt) / MIN)), held: median(held), years, found: found.length, of: wins.length,
+    alertToFill: median(done.map((t) => (t.fillAt - t.alertAt) / MIN)), held: median(held), years, found: found.filter((w) => !w.byClaude).length, of: wins.filter((w) => !w.byClaude).length, foundC: found.filter((w) => w.byClaude).length, ofC: wins.filter((w) => w.byClaude).length,
   };
 }
 
@@ -63,9 +63,9 @@ function main() {
   const pc = (x) => (x == null ? "" : `${Math.round(x * 1000) / 10}`), r3 = (x) => (x == null ? "" : `${Math.round(x * 1000) / 1000}`);
   const L = ["# Idea 3, phase 3: the scoreboard", "", `Written by \`node cockpit/research/ideas/idea-03/scoreboard.js\` on the trades of \`play3.py\` (play_strict), 2019 to 7 November 2026. Accounts in real order: the day stops after a 1 percent loss, +10 percent passes, -6 percent fails. Locked: the trader's ${wins.length} locked winners on the Reviews page found by the setup (same coin, day and side, filled within 30 minutes of the trader's entry). The rules are in \`rules.md\` 2026-11-08 10:15.`, ""];
   L.push("| Setup | Trades | A year | Win rate | Median target | R a trade | Accounts at 1 percent | Accounts at 0.5 percent | Longest losing streak | Closed within 5 min | Within 15 min | Alert to fill (min) | In the trade (min) | Years above 0R | Locked trades found |", "|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|");
-  for (const b of rows) L.push(`| ${b.name} | ${b.n} | ${Math.round(b.perYear)} | ${pc(b.winRate)} | ${r3(b.targetR)}R | ${r3(b.R)} | ${b.acc1.passed} passed, ${b.acc1.failed} failed | ${b.acc05.passed} passed, ${b.acc05.failed} failed | ${b.streak} | ${pc(b.fast5)} | ${pc(b.fast15)} | ${Math.round(b.alertToFill)} | ${Math.round(b.held)} | ${b.years} of 8 | ${b.found} of ${b.of} |`);
+  for (const b of rows) L.push(`| ${b.name} | ${b.n} | ${Math.round(b.perYear)} | ${pc(b.winRate)} | ${r3(b.targetR)}R | ${r3(b.R)} | ${b.acc1.passed} passed, ${b.acc1.failed} failed | ${b.acc05.passed} passed, ${b.acc05.failed} failed | ${b.streak} | ${pc(b.fast5)} | ${pc(b.fast15)} | ${Math.round(b.alertToFill)} | ${Math.round(b.held)} | ${b.years} of 8 | ${b.found} of ${b.of}, Claude${String.fromCharCode(39)}s ${b.foundC} of ${b.ofC} |`);
   fs.writeFileSync(path.join(__dirname, "../../../../docs/ideas/idea-03/scoreboard.md"), L.join("\n") + "\n");
-  for (const b of rows) console.log(`${b.name}: ${b.n} trades (${Math.round(b.perYear)}/y), win ${pc(b.winRate)}, R ${r3(b.R)}, 1%: ${b.acc1.passed}/${b.acc1.failed}, 0.5%: ${b.acc05.passed}/${b.acc05.failed}, streak ${b.streak}, fast5 ${pc(b.fast5)} fast15 ${pc(b.fast15)}, alert-fill ${Math.round(b.alertToFill)}m, held ${Math.round(b.held)}m, years ${b.years}/8, locked ${b.found}/${b.of}`);
+  for (const b of rows) console.log(`${b.name}: ${b.n} trades (${Math.round(b.perYear)}/y), win ${pc(b.winRate)}, R ${r3(b.R)}, 1%: ${b.acc1.passed}/${b.acc1.failed}, 0.5%: ${b.acc05.passed}/${b.acc05.failed}, streak ${b.streak}, fast5 ${pc(b.fast5)} fast15 ${pc(b.fast15)}, alert-fill ${Math.round(b.alertToFill)}m, held ${Math.round(b.held)}m, years ${b.years}/8, locked ${b.found}/${b.of}, Claude${String.fromCharCode(39)}s ${b.foundC}/${b.ofC}`);
 }
 
 if (require.main === module) main();

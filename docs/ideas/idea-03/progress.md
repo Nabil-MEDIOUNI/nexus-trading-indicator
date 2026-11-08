@@ -16,10 +16,10 @@ Prompt: `IDEA_03_PROMPT.md` at the root. State: phase 2 done (2026-11-08 09:52, 
 
 Concept 3 (the clash rule) is not needed: G1 and C1 never hold a trade at the same time (23 shared days). | 4, strict | 5 | C5 on play_strict, every year | 50.3 | +0.485 | 15 passed, 0 failed | 1.9 | 0 of 23 | confirmed, 8 of 8 years |
 
-**Next (2026-11-08, the funnel plan, `ledger.md`):** step A, the cards of the 11 undrawn days against the 20 drawn days of
-17 October to 7 November (`cards.js` extended), fact by fact. Step B, a card for every trade of every path (B0, G1, C5,
-the 15m continuation) on 2019 to 2026, one cause per loser from a fixed list, counted per path. Step C, the four paths as
-one decision at the touch, the stop and target category from the story. Read `ledger.md` before each step.
+**Next (2026-11-08 11:10, `ledger.md`):** step A done: of the 11 undrawn days, 6 were continuation days where the push
+fired first and won, 1 a reversal, 4 choppy. The 7 are locked on the Reviews page as Claude`s fallback trades. Round 5:
+the first story to form decides at the touch (the push first: continuation C5 or the push trade, the 5m change of
+character first: the 5m reversal), on every year, scored with both sets of locked trades. Rules section first.
 
 ## Done
 
