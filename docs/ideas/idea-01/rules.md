@@ -1863,6 +1863,41 @@ of 0.5 and of 1 15m ATR or more. Round 2's bar by R year by year, the books of e
 strongest stories, 10 shuffles of the touch facts across days and of the trade facts across trades of the same entry and
 year. Progress: a book that beats every shuffled book of its kind and is at +0.10R or more over 2022 to 2026.
 
+## 2026-11-08 17:09, phase 8 round 10: a few categories built by hand from understanding
+
+The trader's theory (2026-11-08 17:08), in short: the day can be read but the trade is not built to collect it. Many
+losers are stopped by a second sweep and then reach the target, the rest fall on continuation days, the entry at the change
+of character comes late, and choosing among millions of combinations found luck. "Stop screening millions of fact
+combinations. Build a few categories by hand from understanding, then test them walk-forward with the tries counted."
+Written before the run, every number below fixed now.
+
+**The split.** Measure on 2019-01-01 to 2023-12-31 (the stops and targets are set there only). Test on 2024-01-01 to
+2026-11-08, read once per category. The trader's floor: a risk of 0.1 percent of the price or more.
+
+**The reversal day** (from rounds 6a and 6b's readings): D1, the sweep under 1 ATR past the level, a 5m close back inside
+within 3 candles, the previous day's level not taken, BTC not at its own same Asia level (BTC itself counts). D2, D1 and the
+sweep under 0.5 of a 4H internal leg that runs the trade's way.
+
+**The measure** (`handcat.js`): for every 5m and 15m reversal moment (a market at the change of character's close) on D1
+days of the measure years, the path from the entry to London's close and 6 hours more: whether each target is reached (the
+1H internal leg's 0, the Asia range's middle, the London open), the worst move against the entry before it is reached, in
+15m ATR. The stop of a category: past the entry by the 80th percentile of that worst move among the trades that reached
+its target. Its target: that level.
+
+**The second sweep** (the trader's point 2): first count, per setup of grid m1, the losers whose target traded after the
+stop. Then the entry after the second sweep fails: after the 5m change of character, price goes past the first sweep's
+extreme (the second sweep), then a 5m candle closes back past the first extreme on the trade's side: a market at that close,
+the stop past the second extreme by 0.1 ATR, the same targets.
+
+**The categories**, 5m and 15m each, D1 and D2 each: A (the measured stop, the 1H internal leg's 0), B (the measured stop,
+the Asia middle), C (the stop past the 1H internal point, the 1H internal leg's 0), E (the second sweep entry, the 1H
+internal leg's 0). 16 categories, 16 tries. Each read on the test years: trades a year, win rate, R a trade, accounts in real
+order at 1 percent (passed and failed), and the trader's locked trades found.
+
+**The phase 6 book, honestly** (the trader's point 5): its categories were found on 2022 to 2025, so its honest years are
+2019 to 2021 (read once in phase 2 for G1 and C1 only) and Nov 2025 to Nov 2026 (read in phases 3 to 7). Reported on those
+years apart, and called what it is.
+
 ## The register of tries
 
 | Date | Step | The rule in one line | Trades | Won | R a trade | Years held | Shuffled | Decision |
