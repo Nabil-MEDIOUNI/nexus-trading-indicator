@@ -1,11 +1,11 @@
 # Idea 3: progress
 
 Prompt: `IDEA_03_PROMPT.md` at the root. State: phase 1 done (2026-11-08 02:55, `VALIDATION.md`). **Phase 2, the self improving search**
-(`IDEA_03_PROMPT.md` section 7). Rounds 0 to 5 and the judges done. On the strict player 2019 to 2026: G1 41.5 percent
-at 2R, +0.173R, 15 accounts passed and 8 failed. H1 (G1 skipping a stretched 15m RSI) 43.2 percent, +0.222R, 11 and 4
-(`judge-g.md`, `judge-h.md`). Running: round 6, continuation (scratchpad `c1.cmd`, log `c1.log`). Next: when it says C1
-DONE, read `round-6.md` (written by `yearly.js c1`), the strict player for any continuation slice that counts, then the
-phase 2 report `report-phase2.md` and the Backtest import of the chosen setups.
+(`IDEA_03_PROMPT.md` section 7). Rounds 0 to 6 done on the fixed racer (the gapped stop bug fixed 09:35), the strict
+judges `judge-g.md`, `judge-h.md`, `judge-c.md`. On play_strict 2019 to 2026: G1 reversal 41.5 percent at 2R, C1
+continuation 43.8 percent at 2R, together 162 trades a year, 34 accounts passed and 11 failed (`both.js`). Next: the
+phase 2 report `report-phase2.md` (plain words, tables, the accounts as counts), the Backtest import of G1, H1 and C1
+trades replacing the phase 1 import (source `autopsy`), the verdict rows, then stop the loop.
 
 ## Done
 

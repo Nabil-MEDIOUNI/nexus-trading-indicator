@@ -87,14 +87,15 @@ function main() {
 const pc = (x) => (x == null ? "" : `${Math.round(x * 1000) / 10}`);
 const r3 = (x) => (x == null ? "" : `${Math.round(x * 1000) / 1000}`);
 function write(o) {
-  const L = [`# Idea 3, phase 2, round ${o.round.slice(1)}: every year a judge`, ""];
+  const L = [`# Idea 3, phase 2, round ${({ r4: "4", r5: "5", c1: "6, continuation" })[o.round] || o.round}: every year a judge`, ""];
   L.push(`Written by \`node cockpit/research/ideas/idea-03/yearly.js ${o.round}\` (${o.run.slice(0, 16)} UTC) on the plays of rounds ${o.plays.join(" and ")} on 2019 to 7 November 2026. ${o.events} events, ${o.tries} slices of 100 trades or more tried. A slice counts when it wins above its break even in ${NEED_YEARS} of the 8 years, keeps ${NEED_PER_YEAR} trades a year and beats the random entry: **${o.counting} count**. R on the order's risk, a stop -1R. Accounts in real order: 1 percent risk, +10 percent passes, -6 percent fails.`, "");
   L.push(`## ${o.counting ? "The slices that count" : "No slice counts. The closest (30 trades a year or more), by the years won"}`, "");
   L.push("| Years won | Entry | Stop, target | Filter | Trades | A year | Win rate | Break even | R a trade | Random entry | Accounts passed, failed | Win rate by year 2019 to 2026 |", "|---|---|---|---|---|---|---|---|---|---|---|---|");
   for (const x of o.best) L.push(`| ${x.yearsWon} of 8 | ${x.entry} | ${x.rule.replace("|", ", ")}R | ${x.filter} | ${x.n} | ${Math.round(x.perYear)} | ${pc(x.winRate)} | ${pc(x.breakEven)} | ${r3(x.R)} | ${r3(x.randomR)} | ${x.accounts.passed}, ${x.accounts.failed} | ${x.by.map((b) => (b.n ? pc(b.win) : "")).join(" ")} |`);
   L.push("", "## The highest win rates (30 trades a year or more)", "", "| Win rate | Years won | Entry | Stop, target | Filter | Trades | R a trade | Random entry |", "|---|---|---|---|---|---|---|---|");
   for (const x of o.byWin) L.push(`| ${pc(x.winRate)} | ${x.yearsWon} of 8 | ${x.entry} | ${x.rule.replace("|", ", ")}R | ${x.filter} | ${x.n} | ${r3(x.R)} | ${r3(x.randomR)} |`);
-  fs.writeFileSync(path.join(__dirname, `../../../../docs/ideas/idea-03/round-${o.round.slice(1)}.md`), L.join("\n") + "\n");
+  const NUMBER = { r4: "4", r5: "5", c1: "6" }; // the round each name reads as (c1 is round 6, it wrote over round-1.md once)
+  fs.writeFileSync(path.join(__dirname, `../../../../docs/ideas/idea-03/round-${NUMBER[o.round] || o.round}.md`), L.join("\n") + "\n");
 }
 
 if (require.main === module) main();
