@@ -1510,6 +1510,7 @@ the first close (`discovery.md`, phase 4's `context.js`), relative to the push:
 The same walk-forward rule as step 2 (`categories.js CX2`, `CX15`): kept on the years before each test year when 5 points
 above the setup with 50 trades or more. The book is written as `play3-<setup>K.jsonl` for the scoreboard.
 
+
 ## The register of tries
 
 | Date | Step | The rule in one line | Trades | Won | R a trade | Years held | Shuffled | Decision |
@@ -1542,3 +1543,4 @@ above the setup with 50 trades or more. The book is written as `play3-<setup>K.j
 | 2026-11-08 11:52 | P4 r5 | pairs of facts as AND conditions, walk-forward, the best three per test year | 15,685 pairs read on 4 paths | CX2 40.8 percent at 2R, B0 36.7 | CX2 +0.187R, B0 +0.000R | 4 of 5 test years on CX2, B0, CB2 | | CX2 and B0 progress, B0 still at 0R. Lead: B0 with a retrace first and the daily with the trade |
 | 2026-11-08 11:55 | P4 r6 | the paths as one decision, one trade per coin and day: G1, C5, and B0RD (the 5m reversal with a retrace first and the daily with the trade) | 1,096 trades, 140 a year | 44.7 percent | +0.265R | | | progress: 32 passed and 5 failed against 30 and 6, at 0.5 percent 15 and 0. B0RD finds 1 of 23 locked |
 | 2026-11-08 12:28 | P6 s2 | the 5m reversal, stop 0.25 ATR past the extreme, a limit (RVL) or a market (RVM), categories K1 to K8 walk-forward | RVL 3,437, RVM 5,012 | RVM K8 50.6 percent on the test years | +0.201R | 4 of 5 test years | | progress: RVM K8 holds every test year, 6 passed and 1 failed, 50 a year. RVM finds 18 of 23 locked |
+| 2026-11-08 12:35 | P6 s3 | the continuation at the first close (CX2, CX15), categories K1 to K8 walk-forward | 6,311 and 6,329 | CX2 book 42.3 percent at 2R, CX15 book 50.9 at 1.5R | +0.240R, +0.236R | 4 and 5 of 5 test years | | progress: K1 a fake move first and K2 absorption hold, CX2 book 17 passed and 2 failed |
