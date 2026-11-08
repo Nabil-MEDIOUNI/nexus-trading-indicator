@@ -20,7 +20,8 @@ const SR = require("./search.js");
 const SETS = ["unseen", "learning", "sealed"], MIN = 60000, M5 = 5 * MIN, M15 = 15 * MIN, DAY = 24 * 60 * MIN, AFTER = 6 * 60 * MIN;
 const MEASURE_TO = "2023-12-31", FLOOR = 0.1, Q = 0.8;
 const lines = (f) => (fs.existsSync(f) ? fs.readFileSync(f, "utf8").split("\n").filter(Boolean).map((l) => JSON.parse(l)) : []);
-const at = (bars, t) => { let lo = 0, hi = bars.length; while (lo < hi) { const m = (lo + hi) >> 1; if (bars[m].time < t) lo = m + 1; else hi = m; } return lo; };
+// the first index at or after t: the 1m rows carry .time, the 5m and 15m rows from the history .t
+const at = (bars, t) => { let lo = 0, hi = bars.length; while (lo < hi) { const m = (lo + hi) >> 1; if ((bars[m].time ?? bars[m].t) < t) lo = m + 1; else hi = m; } return lo; };
 const firstAt = (arr, v) => { let lo = 0, hi = arr.length; while (lo < hi) { const m = (lo + hi) >> 1; if (arr[m] < v) lo = m + 1; else hi = m; } return lo < arr.length ? lo : -1; };
 function atrAt(b15, t, n = 14) { const i = at(b15, t - M15 + 1); if (i < n + 1) return null; let s = 0; for (let k = i - n; k < i; k++) s += Math.max(b15[k].h - b15[k].l, Math.abs(b15[k].h - b15[k - 1].c), Math.abs(b15[k].l - b15[k - 1].c)); return s / n; }
 const D1 = (f) => !!f && f["sweep depth"] && f["sweep depth"] !== "1 ATR or more" && f["5m close back inside within 3 candles"] === "yes" && f["took the previous day level too"] !== "yes" && f["BTC took its same Asia level"] !== "yes";
@@ -131,4 +132,5 @@ function report(cats, stopAtr) {
   console.log(L.join("\n"));
 }
 
+module.exports = { at, atrAt, adverseBefore, D1, D2 };
 if (require.main === module) main();

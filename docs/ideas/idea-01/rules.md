@@ -1898,6 +1898,7 @@ order at 1 percent (passed and failed), and the trader's locked trades found.
 2019 to 2021 (read once in phase 2 for G1 and C1 only) and Nov 2025 to Nov 2026 (read in phases 3 to 7). Reported on those
 years apart, and called what it is.
 
+
 ## The register of tries
 
 | Date | Step | The rule in one line | Trades | Won | R a trade | Years held | Shuffled | Decision |
@@ -1947,3 +1948,4 @@ years apart, and called what it is.
 | 2026-11-08 16:25 | P8 r4 | facts at the trade, the setup context, the coins together, 10 shuffles | 3,661,350 tries | the 5 strongest 35.0 percent | +0.114R, shuffles up to +0.111R | 2022 to 2026 | | void: the fact "BTC turned earlier" looked at the rest of the day (BTC has none against BTC later). Rerun as round 4b |
 | 2026-11-08 16:44 | P8 r8 | the trader's eye as a hypothesis (T1, T2) on 2019 to 2026-10-16, the 5m entries of m1 and m4 | every stop and target, two slop rules | no cell holds | best +0.137R on 95 trades | | | no progress: the shared facts of the locked trades do not make them win |
 | 2026-11-08 17:01 | P8 r4b | round 4 without the lookahead, 10 shuffles | 3.7 million tries | the 10 strongest 33.2 percent | +0.075R, shuffles +0.022 to +0.127R | 2022 to 2026 | | no progress: inside the shuffles |
+| 2026-11-08 17:25 | P8 r10 | 16 hand-built categories, stops measured on 2019 to 2023, read on 2024 to 2026 | 16 tries | 15m D2 A 59.5 percent, 15m D2 B 71.9 | +0.130R and +0.096R on 15 and 11 a year | 2024 to 2026 | | partial: a high win rate with a measured stop, but R near 0 except the 15m with the 4H location, too few trades |
