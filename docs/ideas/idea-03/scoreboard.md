@@ -9,6 +9,11 @@ Written by `node cockpit/research/ideas/idea-03/scoreboard.js` on the trades of 
 | C4a | 700 | 89 | 42.7 | 2R | 0.259 | 23 passed, 2 failed | 10 passed, 1 failed | 13 | 2 | 11.4 | 4 | 80 | 7 of 8 | 0 of 23, Claude's 0 of 7 |
 | C4b | 506 | 64 | 49.6 | 1.5R | 0.216 | 13 passed, 2 failed | 6 passed, 0 failed | 9 | 6.9 | 23.9 | 4 | 46 | 8 of 8 | 0 of 23, Claude's 0 of 7 |
 | C5 | 320 | 41 | 50.3 | 2R | 0.485 | 15 passed, 0 failed | 7 passed, 0 failed | 7 | 1.9 | 11.6 | 4 | 73 | 8 of 8 | 0 of 23, Claude's 0 of 7 |
+| CB15 | 5675 | 723 | 40.9 | 1.5R | -0.006 | 64 passed, 27 failed | 27 passed, 10 failed | 20 | 2.4 | 9.3 | 22 | 103 | 5 of 8 | 0 of 23, Claude's 5 of 7 |
+| CB2 | 5653 | 720 | 34.6 | 2R | 0.008 | 82 passed, 37 failed | 33 passed, 11 failed | 21 | 1.6 | 7.1 | 22 | 128 | 6 of 8 | 0 of 23, Claude's 5 of 7 |
+| CX15 | 6331 | 806 | 43.4 | 1.5R | 0.049 | 91 passed, 34 failed | 37 passed, 10 failed | 18 | 3.6 | 14.2 | 4 | 67 | 6 of 8 | 0 of 23, Claude's 6 of 7 |
+| CX2 | 6313 | 804 | 36.4 | 2R | 0.054 | 104 passed, 37 failed | 48 passed, 18 failed | 26 | 2.2 | 10.7 | 4 | 86 | 6 of 8 | 0 of 23, Claude's 6 of 7 |
+| D1 | 6133 | 781 | 40.1 | 1.5R | 0.005 | 60 passed, 33 failed | 22 passed, 14 failed | 17 | 4.4 | 13.7 | 23 | 80 | 5 of 8 | 9 of 23, Claude's 6 of 7 |
+| D2 | 6115 | 779 | 35.6 | 2R | 0.019 | 73 passed, 36 failed | 29 passed, 16 failed | 18 | 3.7 | 11.9 | 23 | 94 | 6 of 8 | 9 of 23, Claude's 6 of 7 |
+| D3 | 6913 | 880 | 42.5 | 1.5R | 0.041 | 84 passed, 28 failed | 38 passed, 16 failed | 17 | 4.3 | 15.6 | 5 | 63 | 6 of 8 | 5 of 23, Claude's 6 of 7 |
 | G1 | 571 | 73 | 41.5 | 2R | 0.173 | 14 passed, 5 failed | 5 passed, 1 failed | 11 | 3.7 | 12.4 | 44 | 63 | 6 of 8 | 3 of 23, Claude's 1 of 7 |
-| CX15 | 982 | 125 | 43 | 1.5R | 0.041 | 9 passed, 5 failed | 5 passed, 3 failed | 13 | 2.4 | 11.2 | 4 | 78 | 1 of 8 | 0 of 23, Claude's 6 of 7 |
-| CX2 | 981 | 125 | 35.8 | 2R | 0.037 | 11 passed, 7 failed | 4 passed, 2 failed | 23 | 1.4 | 8.8 | 4 | 100 | 1 of 8 | 0 of 23, Claude's 6 of 7 |

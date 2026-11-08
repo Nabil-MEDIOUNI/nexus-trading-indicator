@@ -1321,6 +1321,37 @@ question at each touch: which story forms first.
 higher win rate than B0 (33.7 percent) and C5 at more trades, or more accounts passed with fewer failed, without losing
 locked trades against B0 (17 of 23) and without more fast trades.
 
+## 2026-11-08 11:26, phase 3 round 6: a combination of facts per story, chosen walk-forward
+
+Written after round 5 (`scoreboard.md` D1 to D3) and before round 6 runs.
+
+**What round 5 said.** The first story to form decides the side, but on every touch it is a coin flip: D1 40.1 percent
+at 1.5R, +0.005R, 781 trades a year. Split by story: the 5m reversal when it forms first 36.2 percent, +0.001R (B0 on
+every day -0.086R). The push when it forms first 41.5 percent, +0.007R. No single skip passes the walk-forward on the
+mixed trades. Two rounds without progress: the approach changes.
+
+**Round 6 (`model.py`).** For each story of D1 (the push first, the 5m reversal first), a logistic regression on the
+facts known at the order, weighs them together:
+
+| Facts (relative to the trade's side) |
+|---|
+| The daily, 4H, 1H swing and the 1H internal, the 15m swing and internal at the touch: with +1, against -1 |
+| BTC's daily, 4H and 1H swing: with +1, against -1 |
+| The other coins' 5m changes of character of the day before the order, the same side and the opposite side |
+| The coins at the same Asia side by the touch, the touch minutes into London, the minutes from the touch to the order |
+| The path to the touch (straight, a retrace first, a fake move first), Asia's range and where London opened in the box |
+| The touch volume against the hour before (log), the 5m and 15m RSI on the trade's side, a divergence against the push |
+| The risk in percent of the price, the target in R |
+
+**Walk-forward.** For each test year from 2022 to 2026: the model is fit only on the years before it (L2 weight 1, the
+facts scaled on those years), and the probability cut is the one that gives the highest mean R on those years while
+keeping at least 20 percent of their trades. The cut is applied to the test year. The test years together are the result,
+beside the same years with every trade taken: trades a year, win rate, R a trade, the accounts in real order. The facts
+with the largest weights of the last model are written in plain words.
+
+**Progress:** a story whose kept test trades beat its own every-trade test numbers in win rate and R, in at least 4 of 5
+test years, at 30 trades a year or more.
+
 ## The register of tries
 
 | Date | Step | The rule in one line | Trades | Won | R a trade | Years held | Shuffled | Decision |
@@ -1347,3 +1378,4 @@ locked trades against B0 (17 of 23) and without more fast trades.
 | 2026-11-08 10:31 | P3 r2 | G1's days: the 5m line armed at the 15m close or a market at it, 0.5 or 1 ATR past the extreme, the story, 1.5R, 2R | 24 slices | best +0.147R, 38.8 percent at 2R | | 6 of 8 | random +0.107R | no progress, concept 1 closed, concept 3 not needed |
 | 2026-11-08 10:40 | P3 r3 | continuation, the first close or back to the level, 0.5 or 1 ATR past the far side, the story, 1.5R, 2R | 24 slices, 2 on play_strict | C4a 42.7 percent at 2R | +0.259R strict | 7 of 8 | random +0.142R racer | progress: 23 accounts passed and 2 failed, 2.0 percent closed within 5 minutes |
 | 2026-11-08 10:44 | P3 r4 | the losers' skips of C4a and G1, chosen walk-forward on the years before each test year 2022 to 2026 | C4a 246 test trades, G1 126 | C4a 50.0 percent at 2R | C4a +0.477R | 5 of 5 test years better | | C4a progress (11 passed, 0 failed), G1 none |
+| 2026-11-08 11:20 | P3 r5 | the first story to form decides, D1 to D3, and walk-forward skips on them | 3 decisions, 6,133 to 6,913 trades | D3 42.5 percent at 1.5R | +0.005 to +0.041R | 5 to 6 of 8 | | no progress: a coin flip on every touch, the stories split are flat too |
