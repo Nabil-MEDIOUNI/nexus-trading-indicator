@@ -1169,6 +1169,40 @@ London, the trade the push's way, the stop at 125 percent of the distance from t
 entry and the accounts in real order. A finalist holds when on play_strict it beats its break even in 7 of 8 years with
 its R above 0 and above the random entry. The old years were read once by the G finalists and are not read again.
 
+## 2026-11-08 10:15, phase 3 step 1: the scoreboard, the locked trades check and the baseline
+
+Written before any number of phase 3. The trader's words are in `IDEA_03_PROMPT.md` section 8.
+
+**The trades.** Every setup is played on `play_strict` by `play3.py` (one runner for every setup of phase 3) on the sets
+unseen, learning and sealed (2019-01-01 to 2026-11-07), writing one row per trade: the alert (the touch, when the setup
+starts forming), the order, the fill, the exit, the entry, stop and target prices, the R on the fill's risk, the exit.
+
+**The scoreboard** (`scoreboard.js`), the same every round, on 2019 to 2026 and year by year:
+
+| Measure | How |
+|---|---|
+| Win rate | targets over targets and stops |
+| Trades a year | trades over 7.85 years |
+| R a trade | the mean R on play_strict |
+| Accounts at 1 percent and at 0.5 percent risk | in real order, the day stop at 1 percent, +10 percent passes, -6 percent fails, the next account starts with the next trade |
+| Longest losing streak | stops in a row in time order |
+| Fast trades | the share closed within 5 and within 15 minutes of the fill |
+| Time | the median minutes from the alert to the fill and from the fill to the exit |
+| Years won | the years whose R a trade is above 0 |
+| Locked trades found | of the trader's 23 locked winners (the Reviews page, `cockpit/data/lab/trades.json`, read only), the ones the setup trades on the same coin, Berlin day and side, filled within 30 minutes of the trader's entry, with the entry, stop and target offsets in the trader's R written beside |
+
+**The baseline.** Three setups through the scoreboard, unchanged: the trader's 5m trade of phase 1 (a limit at the 5m
+change of character's line, the stop at the sweep extreme, the nearest live level of 1R or more, else 1.5R), G1 and C1
+of phase 2. Every later round is set beside this table.
+
+**The stop buffer, measured before it is used.** On the search years 2022 to 2025 only, for every 5m trigger: how far
+the price went beyond the sweep extreme before reaching 1R the trade's way, in units of the 15m average range (ATR 14 on
+15m candles closed before the trigger). The buffer of round 1 is written from this reading in its own dated section.
+
+**Progress.** A round is progress only when it moves the accounts (more passed, or fewer failed at the same passes) or
+the win rate at the same trades a year, without losing a locked trade and without more fast trades. Two rounds without
+progress: the next concept.
+
 ## The register of tries
 
 | Date | Step | The rule in one line | Trades | Won | R a trade | Years held | Shuffled | Decision |
