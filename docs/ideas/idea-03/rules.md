@@ -1387,6 +1387,21 @@ losers or more. Test years 2022 to 2026, beside every trade of the same years. P
 beat every trade in win rate and R in at least 4 of 5 test years at 30 trades a year or more. Round 5 (the AND
 conditions) reads the facts together.
 
+## 2026-11-08 11:47, phase 4: a fact that helps by being taken, read walk-forward
+
+Written after the skip reading of rounds 1 to 4 (`wf2.js` on B0, CB2, CX2) and before the take reading runs.
+
+**What the skip reading said.** No bucket passes the skip rule on any path (the losers never hold a bucket 5 points more
+than the winners). Over all years some rare buckets win far more than the path: absorption at the touch (a touch candle
+of 2 times its time of day's volume or more with a range under 0.5 ATR) 45.8 percent at 2R on CB2 (179 trades) and 46.9
+on CX2 (194), against 34.6 and 36.4. A daily trend with the push 38.1 percent on CX2. The 5m EMAs with the trade 37.1
+percent on B0 against 33.7. These were read on every year at once, so they are leads, not results.
+
+**The take reading** (`wf2.js <setup> take`): for each test year from 2022, the bucket of each fact with the highest win
+rate on the years before it, if that rate is at least 5 points above the path's on those years with 100 trades or more,
+is the take condition. The test year's trades in any chosen bucket are kept. The test years together beside every trade.
+Progress as before: kept beats every trade in win rate and R in at least 4 of 5 test years, at 30 trades a year or more.
+
 ## The register of tries
 
 | Date | Step | The rule in one line | Trades | Won | R a trade | Years held | Shuffled | Decision |
