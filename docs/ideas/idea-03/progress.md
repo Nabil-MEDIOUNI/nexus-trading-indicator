@@ -1,11 +1,9 @@
 # Idea 3: progress
 
-Prompt: `IDEA_03_PROMPT.md` at the root. State: phase 1 done (2026-11-08 02:55, `VALIDATION.md`). **Phase 2, the self improving search**
-(`IDEA_03_PROMPT.md` section 7). Rounds 0 to 6 done on the fixed racer (the gapped stop bug fixed 09:35), the strict
-judges `judge-g.md`, `judge-h.md`, `judge-c.md`. On play_strict 2019 to 2026: G1 reversal 41.5 percent at 2R, C1
-continuation 43.8 percent at 2R, together 162 trades a year, 34 accounts passed and 11 failed (`both.js`). Next: the
-phase 2 report `report-phase2.md` (plain words, tables, the accounts as counts), the Backtest import of G1, H1 and C1
-trades replacing the phase 1 import (source `autopsy`), the verdict rows, then stop the loop.
+Prompt: `IDEA_03_PROMPT.md` at the root. State: **phase 2 done** (2026-11-08 09:52). The report for the trader is `report-phase2.md`: G1
+(reversal) and C1 (continuation) on play_strict 2019 to 2026, 34 accounts passed and 11 failed together. The
+Backtest page holds their 1,297 trades (source `autopsy`, `post2.py`). Nothing went to the detector or the Reviews page.
+What comes next is the trader's word.
 
 ## Done
 

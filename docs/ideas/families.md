@@ -8,5 +8,6 @@ together once there are two (`IDEA_TEMPLATE.md` section 3).
 | Window | Side | Idea | Condition and event | Setup | State |
 |---|---|---|---|---|---|
 | Before London | | | | | No idea yet |
-| Inside London (08:00 to 11:00 Berlin) | reversal against the touched side | 3 | both Asia levels untouched until London, London touches one, the first 5m change of character against the sweep | none | no setup (2026-11-08), [VALIDATION.md](idea-03/VALIDATION.md) |
+| Inside London (08:00 to 11:00 Berlin) | reversal against the touched side | 3 | both Asia levels untouched until London, London touches one, the 15m change of character against the sweep within 60 minutes | G1: a market at the 15m close, stop half the sweep, 2R | phase 2 (2026-11-08), [report-phase2.md](idea-03/report-phase2.md) |
+| Inside London (08:00 to 11:00 Berlin) | continuation through the touched side | 3 | the same event after a fake move the other way | C1: a market at the first 5m close beyond, stop 125 percent of the far side, 2R | phase 2 (2026-11-08), [report-phase2.md](idea-03/report-phase2.md) |
 | After London | | | | | No idea yet |
