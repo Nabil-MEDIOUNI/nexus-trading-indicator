@@ -1,10 +1,11 @@
 # Idea 3: progress
 
 Prompt: `IDEA_03_PROMPT.md` at the root. State: phase 1 done (2026-11-08 02:55, `VALIDATION.md`). **Phase 2, the self improving search**
-(`IDEA_03_PROMPT.md` section 7). Rounds 0 to 5 and the judges done (`findings.md` phase 2, `round-5.md`): G1 holds year
-by year 2019 to 2026 on the strict player. Round 5: the stop moved to the entry lowers R, the 15m RSI skip (H1) lifts it
-on the racer (43.6 percent at 2R, 46 a year). Next: round 6, continuation on the same engine (rules first), then H1 on
-the strict player, then the phase 2 report and the Backtest import of the chosen setups.
+(`IDEA_03_PROMPT.md` section 7). Rounds 0 to 5 and the judges done. On the strict player 2019 to 2026: G1 41.5 percent
+at 2R, +0.173R, 15 accounts passed and 8 failed. H1 (G1 skipping a stretched 15m RSI) 43.2 percent, +0.222R, 11 and 4
+(`judge-g.md`, `judge-h.md`). Running: round 6, continuation (scratchpad `c1.cmd`, log `c1.log`). Next: when it says C1
+DONE, read `round-6.md` (written by `yearly.js c1`), the strict player for any continuation slice that counts, then the
+phase 2 report `report-phase2.md` and the Backtest import of the chosen setups.
 
 ## Done
 
