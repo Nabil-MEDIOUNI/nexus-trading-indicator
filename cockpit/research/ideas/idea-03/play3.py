@@ -134,6 +134,21 @@ SETUPS = {
         "atr": 0.25,
         "target": "level",
     },
+    # phase 6 step 2b (rules.md 2026-11-08 12:30): RVM with a fixed 1R and 1.2R
+    "RVM10": {
+        "src": "paths.jsonl",
+        "moment": "5m",
+        "kind": "market",
+        "atr": 0.25,
+        "target": 1.0,
+    },
+    "RVM12": {
+        "src": "paths.jsonl",
+        "moment": "5m",
+        "kind": "market",
+        "atr": 0.25,
+        "target": 1.2,
+    },
     "C1": {
         "src": "cont-paths.jsonl",
         "moment": "first close",

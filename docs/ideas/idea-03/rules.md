@@ -1475,6 +1475,21 @@ No trade when the risk is under 1 ATR (the slop rule).
 coin and day. The book of the test years beside every trade of the setup, on the scoreboard measures. Each category's
 test-year trades are reported too, so the categories that hold can join the book of step 4.
 
+## 2026-11-08 12:30, phase 6 step 2b: the reversal's categories with nearer targets
+
+Written after step 2 (`categories.js RVL`, `RVM`) and before step 2b runs.
+
+**What step 2 said.** The market at the 5m change of character's close with the stop 0.25 ATR past the extreme (RVM)
+finds 18 of the trader's 23 locked winners, 40.6 percent, -0.024R, 638 trades a year. The limit at the line (RVL) does
+worse (35.3 percent, -0.147R). Walk-forward, only K8 (a retrace first, the daily with the trade) is kept, in all five test
+years: on RVM 50.6 percent, +0.201R, 6 accounts passed and 1 failed, no trade closed within 5 minutes. The categories that
+sort the days best at the trigger (K3 the 5m swing turned, K4 the 5m EMAs, K5 the 15m RSI 50 to 60) win only 36 to 40
+percent: the first level back on a reversal day sits a median 0.7R from the line, so a target of 1R or more past the
+nearest level asks for more than those days give.
+
+**Step 2b.** RVM with a fixed target of 1R (RVM10) and 1.2R (RVM12), the same entry and stop, then `categories.js` on
+each: the same K1 to K8, the same walk-forward rule. The trader's floor stays: no target under 1R.
+
 ## The register of tries
 
 | Date | Step | The rule in one line | Trades | Won | R a trade | Years held | Shuffled | Decision |
@@ -1506,3 +1521,4 @@ test-year trades are reported too, so the categories that hold can join the book
 | 2026-11-08 11:48 | P4 r1-4 | 13 new facts (RSI regimes, volume against its time of day, absorption, the turning leg, the regime, the draw, displacement, body, SMT, EMAs, a gap) as skips and takes, walk-forward, on B0, R15, CB2, CX2 | 8 readings | no single fact better in 4 of 5 test years | | | | no progress alone. Leads over every year: absorption lifts the continuation, reversals better with the daily trend in the push's way |
 | 2026-11-08 11:52 | P4 r5 | pairs of facts as AND conditions, walk-forward, the best three per test year | 15,685 pairs read on 4 paths | CX2 40.8 percent at 2R, B0 36.7 | CX2 +0.187R, B0 +0.000R | 4 of 5 test years on CX2, B0, CB2 | | CX2 and B0 progress, B0 still at 0R. Lead: B0 with a retrace first and the daily with the trade |
 | 2026-11-08 11:55 | P4 r6 | the paths as one decision, one trade per coin and day: G1, C5, and B0RD (the 5m reversal with a retrace first and the daily with the trade) | 1,096 trades, 140 a year | 44.7 percent | +0.265R | | | progress: 32 passed and 5 failed against 30 and 6, at 0.5 percent 15 and 0. B0RD finds 1 of 23 locked |
+| 2026-11-08 12:28 | P6 s2 | the 5m reversal, stop 0.25 ATR past the extreme, a limit (RVL) or a market (RVM), categories K1 to K8 walk-forward | RVL 3,437, RVM 5,012 | RVM K8 50.6 percent on the test years | +0.201R | 4 of 5 test years | | progress: RVM K8 holds every test year, 6 passed and 1 failed, 50 a year. RVM finds 18 of 23 locked |

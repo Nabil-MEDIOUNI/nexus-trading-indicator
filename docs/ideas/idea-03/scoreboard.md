@@ -19,3 +19,7 @@ Written by `node cockpit/research/ideas/idea-03/scoreboard.js` on the trades of 
 | D3 | 6913 | 880 | 42.5 | 1.5R | 0.041 | 84 passed, 28 failed | 38 passed, 16 failed | 17 | 4.3 | 15.6 | 5 | 63 | 6 of 8 | 5 of 23, Claude's 6 of 7 |
 | G1 | 571 | 73 | 41.5 | 2R | 0.173 | 14 passed, 5 failed | 5 passed, 1 failed | 11 | 3.7 | 12.4 | 44 | 63 | 6 of 8 | 3 of 23, Claude's 1 of 7 |
 | R15 | 2092 | 266 | 37 | 2R | 0.046 | 40 passed, 16 failed | 16 passed, 8 failed | 17 | 2.9 | 10.3 | 85 | 69 | 4 of 8 | 3 of 23, Claude's 1 of 7 |
+| RVL | 3437 | 438 | 35.3 | 1.456R | -0.147 | 33 passed, 40 failed | 7 passed, 11 failed | 21 | 3.6 | 12.5 | 57 | 83 | 0 of 8 | 14 of 23, Claude's 1 of 7 |
+| RVLK | 273 | 35 | 37.7 | 1.431R | -0.024 | 2 passed, 4 failed | 0 passed, 1 failed | 12 | 2.6 | 11.4 | 51 | 90 | 2 of 8 | 1 of 23, Claude's 0 of 7 |
+| RVM | 5012 | 638 | 40.6 | 1.446R | -0.024 | 62 passed, 34 failed | 20 passed, 10 failed | 19 | 0.8 | 5.4 | 48 | 116 | 4 of 8 | 18 of 23, Claude's 1 of 7 |
+| RVMK | 241 | 31 | 50.6 | 1.378R | 0.201 | 6 passed, 1 failed | 2 passed, 0 failed | 8 | 0 | 4.1 | 41 | 122 | 4 of 8 | 1 of 23, Claude's 0 of 7 |
