@@ -416,6 +416,93 @@ scratchpad) started at 22:14 with these two fixes. The fingerprint of `threshold
 moved). After the rebuild: `hand-vs-code.js` again, `cut-cases.js` on both sets, and the sample order checked
 unchanged.
 
+## 2026-11-08 01:40, step 3: the anatomy of the reversal
+
+Written before any number of the step. The prompt's step 3 is quoted in `IDEA_03_PROMPT.md`. Nothing in this section
+uses a result of the step. The fingerprint of `thresholds.json` stays `d7aa1d32...3b18`: this step adds no threshold to
+it, its grid is written here.
+
+### The events
+
+Every event of the learning set (2022-01-01 to 2025-11-06, `cases-<coin>.jsonl`, rebuilt 2026-11-07 22:44) whose 5m
+change of character against the sweep closed inside London: the 5m path. Beside it, the 15m path: the first 15m
+internal change of character against the sweep (the engine's `internalStructureSeries` on the 15m candles, the same
+call as the 5m in `cut-cases.js`) whose 15m candle closes after the touch and inside London. Its stop is the sweep
+extreme between the touch and that close, read on the 1m candles closed before it. The 15m path is reported beside the
+5m, it replaces nothing (the prompt, step 5).
+
+### The trade read
+
+- **Entry at the close.** A market order at the open of the first 1m candle at or after the trigger candle's close
+  (`lib/sim.js` `fillOf`, kind market). Beside it, **entry at the line**: a limit at the line the change of character
+  broke, from the close until the window's end (`fillOf` kind limit, a fill only on a trade through the price). The
+  trader has not said which they trade (question 1): both are counted.
+- **The stop** beyond the sweep extreme. Its distance from the fill is d. The grid reads the stop at 0.5, 0.75, 1,
+  1.25 and 1.5 times d from the fill, and R is the stop's distance in each cell.
+- **The targets** 1R, 1.5R, 2R and 3R from the fill.
+- **The race** is `lib/sim.js` `play` with the exchange silences of the event table (`silences.json`): the stop on a
+  touch from the fill minute, the target on a trade through from the next minute, both in one minute the stop, at most
+  24 hours (`afterHours`). A target is reached when the result is a win. Open and unknown results are counted apart and
+  are not wins.
+- **The window's edges.** W0: the fill allowed from the trigger's close until London's close. W1: the trading rules'
+  variant (`docs/trading-rules.md`, "no fill in a window's first 30 minutes or its last 10"): no fill in London's first
+  30 minutes or its last 10.
+- **The latest change of character.** Any inside London, or at most 30, 60 or 90 minutes after the touch.
+
+The grid: 2 paths, 2 entries, 5 stops, 4 targets, 2 windows, 4 latest moments, 640 cells. Every cell is counted and
+written, none is dropped.
+
+### The levels of the map
+
+For the 5m path with the entry at the close and the stop at 1 d: for each level kind of the case line's map that is
+alive and in front of the entry (the kinds grouped as London open, other Asia side, previous day, previous 4H, previous
+week, swing point, gap edge, S/R edge, liquidity), the share of the events that have one where price reaches it before
+the stop, with the same share for the random minute below raced to the same level. Reach is a trade through the
+level's price, as for a target.
+
+### The baseline (lessons 5 and 8)
+
+For every event and every cell, ten random minutes drawn uniformly between the touch's next minute and the cell's
+window end (seed 20261108), each a market entry at that minute's own open, in the trade's direction, with the stop at
+the cell's stop distance in price from its own fill and the targets in R of that distance, raced the same way. The
+random minute knows the touch, never the trigger. The baseline rate of a cell is the mean over the ten draws.
+
+### What is written per cell
+
+The trades, the days, the wins and the reach rate p, the baseline rate b, the difference p minus b with its 95
+percent interval from whole days resampled (2,000 draws, seed 20261108), the Wilson 95 percent lower bound of p against
+the break even of the target R (50 percent at 1R, 40 at 1.5R, 33.3 at 2R, 25 at 3R), the open and unknown counts. The
+same by learning year (2022, 2023, 2024, 2025) and by coin group, the groups fixed here by the thin books of step 1
+(question 3), not by any result: majors BTC and ETH, large SOL XRP BNB ADA DOGE LTC LINK DOT, thin ALGO ATOM CRV JTO JUP.
+
+### The shuffled count
+
+200 shuffles (seed 20261108): within each day, each event's trade outcomes and its baseline outcomes swap places with
+probability one half, and the largest difference p minus b over the 640 cells is taken. The real largest difference is
+written beside the 95th percentile of the shuffled largest differences. A real best cell under that percentile is what
+the search finds when there is nothing to find.
+
+### What is counted, what fails, what stops everything
+
+Counted: the 640 cells and the level table, on the learning years only. The sealed year is not read. Step 3 decides no
+trade: it says at which R, stop and moment the reversal beats the random minute after the same touch, and that feeds
+the grid of step 4. The step's question fails when no cell has both its day interval of p minus b above 0 and its
+Wilson lower bound above the break even, and that is written as the finding with its numbers. A cell with p over 90
+percent, or a cell with no losing year at a target of 2R or more, stops the reading for a leak check first (protocol 9).
+
+Commands: `node cockpit/research/ideas/idea-03/anatomy.js learning` (detached, one log in the scratchpad), writing
+`%LOCALAPPDATA%/nexus-trading-indicator/idea-03/learning/anatomy.json` and `docs/ideas/idea-03/anatomy.md`.
+
+### The grilling questions
+
+1. Counted: how often the reversal trade reaches each R and each level before its stop, against a random minute after
+   the same touch, in 640 cells and by year and coin group.
+2. Fails: no cell beats the baseline from whole days and clears its break even at once.
+3. The baseline: a random minute after the touch, its own price, the same stop distance and R.
+4. Whole days: every interval resamples days.
+5. The sealed year: not read.
+6. Tries: 640 cells, one row of the register for the step with the count of cells beside its best.
+
 ## The register of tries
 
 | Date | Step | The rule in one line | Trades | Won | R a trade | Years held | Shuffled | Decision |
