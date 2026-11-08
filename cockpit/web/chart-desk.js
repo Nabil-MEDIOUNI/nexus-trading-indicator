@@ -47,6 +47,24 @@
   if (rail) rail.addEventListener("click", (e) => { const b = e.target.closest("button[data-panel]"); if (b) showPanel(b.dataset.panel); });
   // a narrow window opens the chart with the side closed, as TradingView does; the rail opens a panel
   if (window.innerWidth < 1280) showPanel("watchlist");
+  // a phone (2026-11-08, round 2): the panel is a sheet over the chart. Its close button, a coin picked in the watchlist or a
+  // trade shown on the chart, and a tap outside the sheet close it, so the chart is in view again
+  const phone = window.matchMedia("(max-width: 767px)");
+  const closePanel = () => { if (panel) showPanel(panel); };
+  const closeBtn = $("cvSideClose");
+  if (closeBtn) closeBtn.addEventListener("click", closePanel);
+  if (side) side.addEventListener("click", (e) => { if (phone.matches && e.target.closest(".wl-coin, [data-now-show]")) setTimeout(closePanel, 0); });
+  document.addEventListener("pointerdown", (e) => {
+    if (!phone.matches || !panel || document.documentElement.dataset.tab !== "chart") return;
+    const t = e.target; if (!t.closest || t.closest("#cvSide, #cvRail, dialog, .tip-layer, #tipLayer")) return;
+    closePanel();
+  });
+  // the drawing tools behind one button on a phone: it opens and shuts the strip of tools over the chart's left edge
+  const drawBtn = $("cvDrawBtn"), wrap = $("cvWrap");
+  if (drawBtn && wrap) drawBtn.addEventListener("click", () => { const open = !wrap.classList.contains("dt-open"); wrap.classList.toggle("dt-open", open); drawBtn.setAttribute("aria-expanded", String(open)); });
+  // the legend on a phone shows the coin's line only: a tap on it shows the indicators' lines and the Nexus table, another hides them
+  const legend = $("cvLegend");
+  if (legend) legend.addEventListener("click", (e) => { if (e.target.closest(".lg-sym")) legend.classList.toggle("lg-open"); });
   // the Plan's cards live in the Chart's panel now (D148: the Plan page is gone)
   const planBody = $("planBody"), planHost = $("cvPlanHost");
   if (planBody && planHost) planHost.appendChild(planBody);
@@ -116,7 +134,7 @@
   const clock = $("cvClock");
   if (clock) {
     const fmt = new Intl.DateTimeFormat("en-GB", { timeZone: "Europe/Berlin", hour: "2-digit", minute: "2-digit", second: "2-digit" });
-    const tick = () => { const now = new Date(); clock.textContent = fmt.format(now) + " Berlin"; clock.dateTime = now.toISOString(); };
+    const tick = () => { const now = new Date(); clock.innerHTML = `${fmt.format(now)}<span class="cv-clock-z"> Berlin</span>`; clock.dateTime = now.toISOString(); };
     tick(); setInterval(tick, 1000);
   }
   // ---- the Alerts panel: every alert, this coin first, the armed before the fired; empty, it says so (the plus is in its head)

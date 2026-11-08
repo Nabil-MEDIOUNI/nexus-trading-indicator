@@ -155,6 +155,7 @@
       <h2 class="sr">Chart</h2>
       <aside class="cv-side" id="cvSide" aria-labelledby="wlTitle">
         <div class="wl-grip" id="wlGrip" role="separator" aria-orientation="vertical" aria-label="Watchlist width" aria-valuemin="220" aria-valuemax="480" aria-valuenow="300" tabindex="0" title="Drag to resize, double click to reset"></div>
+        <div class="cv-sheet-bar"><span class="cv-sheet-grip" aria-hidden="true"></span><button type="button" class="icon-btn sm" id="cvSideClose" aria-label="Close the panel"><svg class="ic" aria-hidden="true" focusable="false"><use href="#i-x"/></svg></button></div>
         <div class="wl-head"><h3 id="wlTitle">Watchlist</h3><button type="button" class="icon-btn wl-fold" id="wlFold" aria-expanded="true" aria-controls="wlScroll" aria-label="Fold the watchlist (Alt+B)" aria-keyshortcuts="Alt+B"><svg class="ic sm" aria-hidden="true" focusable="false"><use href="#i-down"/></svg></button></div>
         <div class="wl-scroll" id="wlScroll"><table class="wl-table" id="wlTable" aria-label="The coins, their last price, 24h change and 24h volume"></table></div>
         <div class="cv-panel" id="cvPanelNow" hidden><div class="cv-panel-head"><h3 id="cvNowTitle">Live trades</h3></div><div class="cv-now-bar"><label class="sr" for="cvNowStep">Step</label><select id="cvNowStep"><option value="">Any step</option><option value="intrade">In trade</option><option value="order">Waiting for entry</option><option value="forming">Setting up</option></select></div><ul class="cv-now" id="cvNowList" aria-labelledby="cvNowTitle"></ul></div>
@@ -163,7 +164,7 @@
       </aside>
       <div class="cv-root" id="cvRoot">
       <div class="mk-strip" id="cvStrip">
-        <dl class="mk-stats" id="mkStats" aria-label="The market over 24 hours">
+        <dl class="mk-stats" id="mkStats" tabindex="0" aria-label="The market over 24 hours">
           <div><dt>Last price</dt><dd id="mkLast"></dd></div>
           <div><dt>24h change</dt><dd id="mkChange"></dd></div>
           <div><dt>24h high</dt><dd id="mkHigh"></dd></div>
@@ -182,6 +183,7 @@
             <ul class="sym-list" id="cvSymList" role="listbox" aria-label="Coins"></ul>
           </div>
         </div>
+        <button class="tf ind-btn cv-draw" id="cvDrawBtn" type="button" aria-expanded="false" aria-controls="dtBar" aria-label="Drawing tools"><svg class="ind-fx ic" aria-hidden="true" focusable="false"><use href="#i-pencil"/></svg></button>
         <div role="tablist" aria-label="Chart timeframe" id="cvTfs" class="cv-tfs">
           <button class="tf" role="tab" data-tf="1m" aria-selected="false" tabindex="-1" type="button">1m</button>
           <button class="tf" role="tab" data-tf="5m" aria-selected="false" tabindex="-1" type="button">5m</button>

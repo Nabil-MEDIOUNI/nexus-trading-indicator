@@ -423,6 +423,9 @@ test.describe("the desk", () => {
     const after = await box();
     for (const q of Object.keys(before)) {
       // the footer stands on the page's foot: its optional items (carried over, waiting) may add a line above, never move its foot
+      // 2026-11-08, round 2: on a phone Live scrolls with the page and the footer is its last part, under the detections: it
+      // follows the table, whose rows the data decides (six grey rows, then the trades or one line), and nothing stands under it
+      if (q === "#dayFoot" && w < 768) continue;
       if (q === "#dayFoot") { expect(Math.abs(before[q][0] + before[q][1] - after[q][0] - after[q][1]), "the footer's foot").toBeLessThanOrEqual(2); continue; }
       expect(Math.abs(before[q][0] - after[q][0]), `${q} top`).toBeLessThanOrEqual(2);
       if (q !== "#dayFoot") expect(Math.abs(before[q][1] - after[q][1]), `${q} height`).toBeLessThanOrEqual(2);
@@ -2066,6 +2069,47 @@ test.describe("the desk", () => {
       const overlap = await page.evaluate(() => { const vs = document.querySelector(".rp-vs"), [a, b] = vs.children; a.lastChild.textContent = "+7548.88R"; b.lastChild.textContent = "+29.5R"; const box = (n) => { const r = document.createRange(); r.selectNodeContents(n); return r.getBoundingClientRect(); }; const ra = box(a.lastChild), rb = box(b.lastChild); return ra.right > rb.left + 0.5 && ra.top < rb.bottom - 0.5 && rb.top < ra.bottom - 0.5; });
       expect(overlap, `${width}px`).toBe(false);
     }
+  });
+
+  test("Live on a phone: one column that scrolls with the page, the account first, the killzones two to a row, nothing cut", async ({ page }) => {
+    // 2026-11-08, round 2: at 390px Live was a box of the window's height with its own scrollbars, the killzones scrolled
+    // sideways in a strip and "Risk a trade 1%, one at a time" was cut
+    await page.setViewportSize({ width: 390, height: 844 });
+    await home(page); await seed(page);
+    await page.goto(`/?asof=${ASOF}`);
+    await expect(page.locator("#dayAcct .acct-dash:not([aria-busy])")).toBeVisible();
+    await expect(page.locator("#dayKz .kz:not(.skel)").first()).toBeVisible();
+    const r = await page.evaluate(() => {
+      const top = (q) => document.querySelector(q).getBoundingClientRect().top;
+      const kz = [...document.querySelectorAll("#dayKz .kz")].map((k) => k.getBoundingClientRect());
+      // a box that scrolls up and down by itself inside the page
+      const inner = [...document.querySelectorAll("#dayTab, #dayTab *")].filter((el) => { const s = getComputedStyle(el); return /auto|scroll/.test(s.overflowY) && el.scrollHeight > el.clientHeight + 1; }).map((el) => el.id || el.className);
+      const cut = [...document.querySelectorAll("#dayAcct .dash-figs b, #dayKz .kz .t, #dayKz .kz h3")].filter((el) => el.scrollWidth > el.clientWidth + 1).map((el) => el.textContent);
+      return { acct: top("#dayAcct"), kz: top("#dayKz"), table: top("#dayTable"), pageScrolls: document.documentElement.scrollHeight > innerHeight, inner, cut, row: kz.length > 2 && Math.abs(kz[0].top - kz[1].top) < 1 && kz[2].top > kz[0].bottom - 1, kzSideways: document.querySelector("#dayKz").scrollWidth > document.querySelector("#dayKz").clientWidth };
+    });
+    expect(r.acct).toBeLessThan(r.kz); // the account and today first
+    expect(r.kz).toBeLessThan(r.table); // the killzones before all the detections
+    expect(r.pageScrolls).toBe(true);
+    expect(r.inner).toEqual([]);
+    expect(r.cut).toEqual([]);
+    expect(r.row).toBe(true); // two to a row
+    expect(r.kzSideways).toBe(false);
+    await expect(page.locator("#dayAcct .dash-figs")).toContainText("one at a time");
+  });
+
+  for (const [w, h] of [[768, 1024], [1024, 768]]) test(`Live on a tablet at ${w}px: the killzones four to a row, each time on one line`, async ({ page }) => {
+    await page.setViewportSize({ width: w, height: h });
+    await home(page); await seed(page);
+    await page.goto(`/?asof=${ASOF}`);
+    await expect(page.locator("#dayKz .kz:not(.skel)").first()).toBeVisible();
+    const r = await page.evaluate(() => {
+      const kz = [...document.querySelectorAll("#dayKz .kz")];
+      const tops = [...new Set(kz.map((k) => Math.round(k.getBoundingClientRect().top)))];
+      const lines = kz.map((k) => { const t = k.querySelector(".t"); return Math.round(t.getBoundingClientRect().height / parseFloat(getComputedStyle(t).lineHeight)); });
+      return { perRow: kz.filter((k) => Math.round(k.getBoundingClientRect().top) === tops[0]).length, lines: Math.max(...lines) };
+    });
+    expect(r.perRow).toBe(4);
+    expect(r.lines).toBe(1);
   });
 
 });

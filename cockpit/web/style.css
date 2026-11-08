@@ -289,15 +289,15 @@ html[data-tab="chart"] .cv-bar.chart-bar { min-height: 44px; padding-top: 6px; p
 .cv-plus[hidden] { display: none; }
 .cv-panel textarea { width: 100%; box-sizing: border-box; resize: vertical; }
 .cv-now { grid-template-columns: 1fr; }
-@media (min-width: 900px) {
+@media (min-width: 768px) {
   /* the id twice: the Kraken Pro rule further down (two columns) is written later, this one must win */
   html[data-tab="chart"] #chartTab#chartTab { grid-template-columns: minmax(0, 1fr) var(--wl-w, 300px) 46px; grid-template-areas: "chart side rail"; }
   html[data-tab="chart"] #chartTab#chartTab > .cv-rail { grid-area: rail; }
   html[data-tab="chart"] #chartTab#chartTab.no-side { grid-template-columns: minmax(0, 1fr) 46px; grid-template-areas: "chart rail"; }
   html[data-tab="chart"] #chartTab#chartTab.no-side > .cv-side { display: none; }
 }
-@media (max-width: 899px) { .cv-rail { flex-direction: row; border-left: 0; border-top: 1px solid var(--line); } }
-@media (max-width: 700px) { #main { padding-bottom: 64px; } }
+@media (max-width: 767px) { .cv-rail { flex-direction: row; border-left: 0; border-top: 1px solid var(--line); } }
+@media (max-width: 767px) { #main { padding-bottom: 64px; } }
 .toolbar { display: flex; flex-direction: column; align-items: stretch; gap: 12px; padding: 16px 0 12px; }
 .toolbar:has(#viewTotals:empty):has(#viewTools:empty) { display: none; }
 /* Enter now and Open have no filters: the totals and the buttons share one row */
@@ -530,8 +530,8 @@ body { display: flex; flex-direction: column; min-height: 100vh; min-height: 100
 .kz.skel { min-height: 84px; }
 
 /* Screens: narrower widths hide the least useful table columns first, phones get a full-screen panel. */
-@media (max-width: 700px) { table.trades { table-layout: auto; min-width: 0; } col { width: auto !important; } .trades th { width: auto !important; } .trades td { white-space: normal; overflow: visible; } .trades td.num { white-space: nowrap; } }
-@media (max-width: 700px) {
+@media (max-width: 767px) { table.trades { table-layout: auto; min-width: 0; } col { width: auto !important; } .trades th { width: auto !important; } .trades td { white-space: normal; overflow: visible; } .trades td.num { white-space: nowrap; } }
+@media (max-width: 767px) {
   :root { --gutter: 16px; }
   input, select, textarea { font-size: 16px; }
   .topbar-in { gap: 8px 12px; }
@@ -628,7 +628,7 @@ dialog.dlg.dlg-wide { max-width: 760px; }
 .warn-list li::before { content: "!"; position: absolute; left: 0; top: 2px; width: 16px; height: 16px; border-radius: 50%; border: 1.5px solid currentColor; font-size: 12px; line-height: 13px; text-align: center; font-weight: 700; }
 .form-error { padding: 10px 14px; border: 1px solid rgba(179, 38, 30, .35); border-radius: 8px; background: rgba(179, 38, 30, .06); }
 .delete-list.bullets { color: var(--ink); font-size: var(--text-base); }
-@media (max-width: 700px) {
+@media (max-width: 767px) {
   .form-grid.three { grid-template-columns: 1fr 1fr; }
   .summary { grid-template-columns: 1fr 1fr; }
   .summary .sum-item:nth-child(3) { border-left: 0; }
@@ -778,7 +778,7 @@ table.trades { width: 100%; table-layout: auto; border-collapse: collapse; }
 .rp-moments .menu-item[aria-current="true"] { font-weight: 600; }
 .rp-moments .menu-note { padding: 4px 10px 6px; font-size: var(--text-xs); color: var(--ink3); white-space: normal; }
 .rp-bar .rp-more { min-width: 0; padding: 0 6px; }
-@media (max-width: 700px) { .menu-item { min-height: 44px; } .menu-btn { width: 40px; height: 40px; } }
+@media (max-width: 767px) { .menu-item { min-height: 44px; } .menu-btn { width: 40px; height: 40px; } }
 
 /* Backtest summary: the numbers in tiles, then how each trust level did */
 
@@ -881,7 +881,7 @@ dialog.drawer[open] { animation: pop-in .16s ease-out; }
 .trades tbody tr.in-sub > td:first-child { padding-left: 16px; }
 /* The night report */
 .idea { padding: 16px; border-radius: 10px; background: var(--surface); }
-@media (max-width: 760px) {  }
+@media (max-width: 767px) {  }
    /* night report: lessons and patterns */
  .pat { border: 1px solid var(--line); border-left: 4px solid var(--line); border-radius: 8px; padding: 12px 14px; background: var(--surface); }
  .pat { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 8px 16px; align-items: start; }
@@ -955,7 +955,7 @@ tr.is-forming td { background: linear-gradient(90deg, rgba(201, 138, 0, .07), tr
 
 /* ---- header (2026-09-28): four main tabs since the Journal tab was added. On a narrow screen the row wraps instead of making the
    whole page scroll sideways. */
-@media (max-width: 700px) { #mainTabs { flex-wrap: wrap; } }
+@media (max-width: 767px) { #mainTabs { flex-wrap: wrap; } }
 @media (max-width: 480px) { #mainTabs button { padding: 0 8px; } }
 
 /* ---- the Chart tab (2026-09-28): Lightweight Charts with the trader's TradingView theme, the Nexus table over its top right */
@@ -971,7 +971,7 @@ tr.is-forming td { background: linear-gradient(90deg, rgba(201, 138, 0, .07), tr
 .nx-table th { color: #b2b5be; font-weight: 500; }
 .nx-table td.tf { text-align: left; }
 .nx-table .up { color: #22ab94; } .nx-table .down { color: #f7525f; } .nx-table .flat { color: #787b86; }
-@media (max-width: 700px) { .cv-wrap { height: 60vh; } .nx-table { right: 56px; font-size: 9px; } }
+@media (max-width: 767px) { .cv-wrap { height: 60vh; } .nx-table { right: 56px; font-size: 9px; } }
 
 /* ---- drawing tools: the trader's TradingView favorites in a full-height column on the chart's left, like TradingView's toolbar */
 .dt-bar { position: absolute; left: 0; top: 0; bottom: 0; width: 48px; box-sizing: border-box; z-index: 4; display: flex; flex-direction: column; align-items: center; gap: 4px; padding: 6px 0; background: #fff; border-right: 4px solid #f0f3fa; }
@@ -1435,7 +1435,7 @@ html.lab-on #labTab { padding-bottom: 12px; }
 .lab-form-row label { font-size: var(--text-sm); font-weight: 600; color: var(--ink2); white-space: nowrap; }
 .lab-form > .lab-names, .lab-form > .lab-whys, .lab-form > .lab-wait { margin: -2px 0 2px 72px; }
 .lab-bar { min-height: 76px; padding: 10px 18px; }
-@media (max-width: 760px) { .topbar-in { padding: 4px 16px; } }
+@media (max-width: 767px) { .topbar-in { padding: 4px 16px; } }
 /* no text is cut off (the trader, 2026-10-05): the date line has its own row under the coin and the grade, a long name, a read
    line and a lesson wrap */
 .lab-top { flex-wrap: wrap; align-items: center; row-gap: 4px; }
@@ -1492,7 +1492,7 @@ html.lab-on #labTab { padding-bottom: 12px; }
 .lab-ground li { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 10px; }
 .lab-ground li > span:first-child { flex: 1 1 200px; overflow-wrap: anywhere; color: var(--ink); }
 /* the Chart tab fills the window like Review (D56): no narrow column, no page scroll; a narrow window keeps the scrolling page */
-@media (min-width: 901px) {
+@media (min-width: 768px) {
   html[data-tab="chart"] body { display: flex; flex-direction: column; height: 100dvh; overflow: hidden; }
   html[data-tab="chart"] #main { flex: 1; min-height: 0; display: flex; flex-direction: column; }
   html[data-tab="chart"] #main > .wrap { flex: 1; min-height: 0; display: flex; flex-direction: column; width: 100%; box-sizing: border-box; max-width: none; padding-left: 12px; padding-right: 12px; }
@@ -1858,7 +1858,7 @@ body.lab-resizing { cursor: col-resize; user-select: none; }
 .set-action label { display: block; margin-bottom: 6px; font-size: var(--text-sm); font-weight: 600; }
  /* the radius is the global input's (D129: one look, caught by the Trading page's twin test) */
 .set-note { min-height: 1.5em; margin: 12px 0 0; color: var(--ink2); font-size: var(--text-sm); }
-@media (max-width: 720px) { .set-wrap { grid-template-columns: minmax(0, 1fr); gap: 16px; } .set-nav { position: static; flex-direction: row; flex-wrap: wrap; } }
+@media (max-width: 767px) { .set-wrap { grid-template-columns: minmax(0, 1fr); gap: 16px; } .set-nav { position: static; flex-direction: row; flex-wrap: wrap; } }
 
 /* The Research, Playbook and Plan pages (D143, 10.10): the Settings layout, wider, the files' markdown in the shared .md look.
    Every control is a shared one (.btn, .pill, .set-table, .kz, the global textarea). */
@@ -1915,7 +1915,7 @@ body.lab-resizing { cursor: col-resize; user-select: none; }
 /* The Chart's watchlist (D91): the right panel, as on TradingView. Named grid areas: the chart's block comes and goes (the
    Review borrows it), so the order of the elements never decides where each stands. */
 .cv-side { display: none; }
-@media (min-width: 900px) {
+@media (min-width: 768px) {
   html[data-tab="chart"] #chartTab { display: grid; grid-template-columns: minmax(0, 1fr) var(--wl-w, 300px); grid-template-areas: "chart side"; column-gap: 12px; }
   html[data-tab="chart"] #chartTab > #cvRoot { grid-area: chart; min-width: 0; }
   html[data-tab="chart"] #chartTab > .cv-side { grid-area: side; display: flex; flex-direction: column; min-height: 0; position: relative; border: 1px solid var(--line); border-radius: 10px; background: var(--surface); overflow: hidden; }
@@ -2076,10 +2076,10 @@ body.lab-resizing { cursor: col-resize; user-select: none; }
 .lab-path .st { grid-row: 2; grid-column: 2; font-size: 11.5px; font-weight: 600; color: var(--ink); text-align: left; white-space: nowrap; line-height: 1; font-variant-numeric: tabular-nums; }
 .lab-path button:not([data-done="true"]) .st { color: var(--ink2); font-weight: 500; }
 /* a phone's chart: the legend wraps onto the candles and the zones, so its lines sit on a light chip (contrast) */
-@media (max-width: 700px) { .cv-legend .lg-sym, .cv-legend .lg-row { background: rgba(255, 255, 255, 0.88); border-radius: 4px; padding-left: 4px; padding-right: 4px; width: max-content; max-width: 100%; } }
+@media (max-width: 767px) { .cv-legend .lg-sym, .cv-legend .lg-row { background: rgba(255, 255, 255, 0.88); border-radius: 4px; padding-left: 4px; padding-right: 4px; width: max-content; max-width: 100%; } }
 /* a phone's chart: the Nexus table covered a third of a 300px chart and left the legend no room; it steps aside under 700px */
-@media (max-width: 700px) { .cv-wrap > .nx-table { display: none; } .cv-wrap:has(> .nx-table:not([hidden]):not(:empty)) > .cv-legend { max-width: calc(100% - 56px - 80px); } }
-@media (max-width: 700px) { .cv-legend .lg-sym b { white-space: normal; } } /* the coin's title wraps on a phone */
+@media (max-width: 767px) { .cv-wrap > .nx-table { display: none; } .cv-wrap:has(> .nx-table:not([hidden]):not(:empty)) > .cv-legend { max-width: calc(100% - 56px - 80px); } }
+@media (max-width: 767px) { .cv-legend .lg-sym b { white-space: normal; } } /* the coin's title wraps on a phone */
 
 /* ---- The Review panel as one system (D94, the trader 2026-10-10: "make a better decision for a better ux/ui that works well
    for all devices ... more column alignment ... breathing in spacing and good choice of font sizes"). One left edge (20px), one
@@ -2129,7 +2129,7 @@ html[data-tab="chart"] #chartTab { margin-top: 12px; border: 1px solid var(--lin
 html[data-tab="chart"] #chartTab > .cv-side { border: 0; border-left: 1px solid var(--line); border-radius: 0; }
 html[data-tab="chart"] #chartTab .cv-wrap { margin-top: 0; border: 0; border-radius: 0; }
 html[data-tab="chart"] .wl-head { height: 52px; } /* its line meets the strip's */
-@media (max-width: 700px) { .mk-strip { gap: 6px 14px; padding: 6px 10px; } .mk-stats { gap: 4px 14px; } .mk-stats dd { font-size: 13px; } }
+@media (max-width: 767px) { .mk-strip { gap: 6px 14px; padding: 6px 10px; } .mk-stats { gap: 4px 14px; } .mk-stats dd { font-size: 13px; } }
 
 /* ---- The Journal in the same frame (D96): the three killzones as one strip parted by thin lines (the name in small capitals,
    the hours, the state at the right, the progress line under each), then the frame's own tab row (Open, History) with the count
@@ -2152,12 +2152,12 @@ html[data-tab="chart"] .wl-head { height: 52px; } /* its line meets the strip's 
 .trades th:last-child, .trades td:last-child { padding-right: 16px; }
 .trades tr:last-child td { border-bottom: 0; }
 #journalTab .tbl-wrap { min-height: 160px; }
-@media (max-width: 700px) { .kz-cards { gap: 0; } .kz { border-left: 0; border-top: 1px solid var(--line); } .kz:first-child { border-top: 0; } }
+@media (max-width: 767px) { .kz-cards { gap: 0; } .kz { border-left: 0; border-top: 1px solid var(--line); } .kz:first-child { border-top: 0; } }
 .kz .c { min-height: 0; margin-top: 0; } /* no air for a context line that is blank (it holds one space, so :empty misses it) */
 .kz .c:not(:empty) { margin-top: 6px; } /* blank, it has no line (journal-view writes nothing, not a no-break space) */
 .kz .bar { margin-top: 8px; }
 /* a phone: the table scrolls sideways inside the frame; its empty line stays in view, stuck to the visible edge, and wraps */
-@media (max-width: 700px) { .trades tr.empty td { text-align: left; } .trades tr.empty td .msg { display: inline-block; position: sticky; left: 16px; max-width: calc(100vw - 2 * var(--gutter) - 34px); white-space: normal; text-align: center; } }
+@media (max-width: 767px) { .trades tr.empty td { text-align: left; } .trades tr.empty td .msg { display: inline-block; position: sticky; left: 16px; max-width: calc(100vw - 2 * var(--gutter) - 34px); white-space: normal; text-align: center; } }
 
 /* the agreed lines in the talk (2026-10-11): one card, folded; open, the lines grouped by the trade they were kept on, each with
    its remove button on the right; it never takes more than a third of the window from the talk */
@@ -2447,17 +2447,6 @@ html[data-area="forward"] .lab-sidelinks, html[data-area="backtest"] .lab-sideli
 #dayTab .tbl-wrap { flex: 1; min-height: 0; overflow: auto; }
 :is(#dayTable, #dayMine) thead th { position: sticky; top: 0; z-index: 3; background: var(--bg); }
 :is(#dayTable, #dayMine) tr.grp td { position: sticky; top: 40px; z-index: 2; }
-@media (max-width: 700px) {
-  #dayTab:not([hidden]) { height: calc(100dvh - var(--topbar-h, 49px) - 24px - 64px); }
-  /* the three killzones in one row that scrolls sideways, so the table keeps the room */
-  #dayTab .kz-cards { display: flex; overflow-x: auto; scroll-snap-type: x mandatory; }
-  #dayTab .kz-cards .kz { flex: 0 0 72%; scroll-snap-align: start; border-left: 1px solid var(--line); }
-  #dayTab .day-bar { padding: 10px 12px; gap: 8px; }
-  #dayTab .day-bar .day-seg { flex: 1 1 100%; overflow-x: auto; }
-  #dayTab .day-bar .day-coin { margin-left: 0; flex: 1 1 100%; }
-  :is(#dayTable, #dayMine) { table-layout: fixed !important; min-width: 600px !important; }
-  :is(#dayTable, #dayMine) td { white-space: nowrap !important; }
-}
 /* D154: a Live trades card is one button over its whole area (the chart opens on its coin), the Review link sits above it */
 .cv-now-item { position: relative; cursor: pointer; }
 .cv-now-item:hover { border-color: var(--ink3); }
@@ -2475,7 +2464,7 @@ html[data-area="forward"] .lab-sidelinks, html[data-area="backtest"] .lab-sideli
 /* D154: a list row of the review page while the list loads */
 .lab-skel { display: grid; gap: 8px; padding: 14px 12px; border-bottom: 1px solid var(--line); }
 /* D154: on a phone a wide table or a row of links scrolls inside its own box, never the page */
-@media (max-width: 700px) {
+@media (max-width: 767px) {
   .rp-card, .rp-grid, .rs-body, .set-body { min-width: 0; max-width: 100%; }
   .rp-card > .rp-table, .rs-body table, .md table, .set-body table { display: block; max-width: 100%; overflow-x: auto; }
   .rp-card .tbl-wrap { max-width: 100%; overflow-x: auto; }
@@ -2483,9 +2472,9 @@ html[data-area="forward"] .lab-sidelinks, html[data-area="backtest"] .lab-sideli
   .set-wrap { min-width: 0; }
 }
 /* D154: the research and families pages stack on a phone too (their wider grid came after the phone rule) */
-@media (max-width: 720px) { .rs-wrap { grid-template-columns: minmax(0, 1fr); gap: 16px; } .rs-nav { position: static; flex-direction: row; flex-wrap: nowrap; overflow-x: auto; } .rs-nav .rs-shelf { display: none; } .rs-nav a { white-space: nowrap; flex: none; } }
+@media (max-width: 767px) { .rs-wrap { grid-template-columns: minmax(0, 1fr); gap: 16px; } .rs-nav { position: static; flex-direction: row; flex-wrap: nowrap; overflow-x: auto; } .rs-nav .rs-shelf { display: none; } .rs-nav a { white-space: nowrap; flex: none; } }
 /* D154: Live on a phone: the table keeps its natural width and scrolls sideways in its box, the Market column stays in view */
-@media (max-width: 700px) {
+@media (max-width: 767px) {
   :is(#dayTable, #dayMine) { table-layout: auto !important; width: max-content !important; min-width: 100% !important; }
   :is(#dayTable, #dayMine) col { width: auto !important; }
   :is(#dayTable, #dayMine) th, :is(#dayTable, #dayMine) td { white-space: nowrap !important; overflow: visible !important; padding-left: 10px; padding-right: 10px; }
@@ -2497,7 +2486,7 @@ html[data-area="forward"] .lab-sidelinks, html[data-area="backtest"] .lab-sideli
 /* D154: the stacking of Live's sticky parts: the header over everything, a family's row over the trades and their pinned column */
 :is(#dayTable, #dayMine) tr.grp td { z-index: 3; }
 :is(#dayTable, #dayMine) thead th { z-index: 5; }
-@media (max-width: 700px) { :is(#dayTable, #dayMine) thead th:first-child { z-index: 6; } }
+@media (max-width: 767px) { :is(#dayTable, #dayMine) thead th:first-child { z-index: 6; } }
 :is(#dayTable, #dayMine) tr.grp td { top: calc(var(--day-th, 40px) - 1px); }
 /* D155: a family row is one click target, a thin tint apart from the trades, its rank before its name; the row covers the
    header's bottom line while stuck, so no pixel of a trade row shows through */
@@ -2669,7 +2658,7 @@ a.brand:focus-visible { outline: 2px solid var(--accent); outline-offset: 4px; }
 .rp-table th, .rp-table td { padding: 5px 8px; }
 .rp-tile { padding: 10px 12px; }
 @media (max-width: 1100px) {  }
-@media (max-width: 760px) {  }
+@media (max-width: 767px) {  }
 /* D157: the setup picture's two lists, each with its title and one line on what it is */
 .dg-h { margin: 14px 0 2px; font-size: var(--text-sm); font-weight: 600; color: var(--ink); }
 .dg-note { margin: 0 0 6px; color: var(--ink2); font-size: var(--text-xs); }
@@ -2719,7 +2708,7 @@ label:has(> input[type="checkbox"]:not(:disabled)), label:has(> input[type="radi
 .set-retired li span { flex: 1; min-width: 0; }
 .set-none { margin: 0; }
 @media (max-width: 1000px) { .set-cards { grid-template-columns: minmax(0, 1fr); } }
-@media (max-width: 760px) { .set-wrap { grid-template-columns: minmax(0, 1fr); } .set-nav { position: static; flex-direction: row; flex-wrap: wrap; } }
+@media (max-width: 767px) { .set-wrap { grid-template-columns: minmax(0, 1fr); } .set-nav { position: static; flex-direction: row; flex-wrap: wrap; } }
 @media (prefers-reduced-motion: reduce) { .set-switch, .set-switch::after { transition: none; } }
 .set-col { display: flex; flex-direction: column; gap: 12px; min-width: 0; }
 .set-toggle input.set-switch { width: 38px; min-width: 38px; height: 22px; padding: 0; border: 0; box-shadow: none; }
@@ -3154,7 +3143,7 @@ label:has(> input[type="checkbox"]:not(:disabled)), label:has(> input[type="radi
 .meter.full > span { background: var(--neg); }
 /* narrower: the account on its own row, today and the forward test side by side, then one under the other (these override the
    five tiles' rules of D177 by being more specific) */
-@media (max-width: 1100px) {
+@media (max-width: 1279px) {
   .acct-stats.acct-dash { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
   .acct-dash .acct-s:nth-child(n) { grid-column: auto; border-left: 0; border-top: 0; }
   .acct-dash .acct-s.acct-main { grid-column: 1 / -1; border-bottom: 1px solid var(--line); }
@@ -3167,7 +3156,7 @@ label:has(> input[type="checkbox"]:not(:disabled)), label:has(> input[type="radi
 html[data-tab="day"] .top-acct { display: none; } /* D179: Live shows the account in its own head */
 .acct-dash .acct-line .k { white-space: normal; overflow: visible; text-overflow: clip; }
 /* D179: on a phone the top bar is one row: the brand's mark and name, the account, Live, Pause and the bell */
-@media (max-width: 760px) { .topbar-in { flex-wrap: nowrap; gap: 8px; } .top-right { width: auto; flex: 1 1 auto; min-width: 0; justify-content: flex-end; gap: 4px; } .live-status { flex: none; margin-right: 0; } }
+@media (max-width: 767px) { .topbar-in { flex-wrap: nowrap; gap: 8px; } .top-right { width: auto; flex: 1 1 auto; min-width: 0; justify-content: flex-end; gap: 4px; } .live-status { flex: none; margin-right: 0; } }
 
 /* D179: Today's log with its day, filters and counts; a row of the trader's own trade marked by a line at its left */
 .day-log-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
@@ -3291,12 +3280,12 @@ html[data-tab="day"] .top-acct { display: none; } /* D179: Live shows the accoun
   .lab.lab-list-open > .lab-panel, .lab.lab-list-open > .lab-chart, .lab.lab-list-open > .lab-resize { display: none; }
   .lab.lab-list-open > .lab-side { max-height: none; border-bottom: 0; }
 }
-@media (min-width: 701px) and (max-width: 1100px) {
+@media (min-width: 768px) and (max-width: 1100px) {
   .lab:not(.lab-nochart):not(.lab-list-open) { grid-template-columns: minmax(300px, 360px) minmax(0, 1fr); }
   .lab:not(.lab-nochart):not(.lab-list-open) > .lab-panel { border-right: 1px solid var(--line); border-bottom: 0; max-height: calc(100vh - var(--topbar-h, 49px) - 32px); overflow-y: auto; position: sticky; top: calc(var(--topbar-h, 49px) + 8px); align-self: start; }
   .lab:not(.lab-nochart):not(.lab-list-open) > .lab-chart { height: calc(100vh - var(--topbar-h, 49px) - 32px); position: sticky; top: calc(var(--topbar-h, 49px) + 8px); }
 }
-@media (max-width: 700px) {
+@media (max-width: 767px) {
   .lab:not(.lab-nochart):not(.lab-list-open) > .lab-chart { order: -1; height: 58vh; }
 }
 
@@ -3564,7 +3553,7 @@ html.rail-icons .rail-group:first-child .rail-h { display: none; }
   #helpTab .help .rs-body { height: auto; overflow: visible; padding: 0; }
   .help-cols { grid-template-columns: minmax(0, 1fr); gap: 28px; }
 }
-@media (max-width: 720px) {
+@media (max-width: 767px) {
   #helpPage [data-help-pane]:not([data-help-pane="setup"]) { padding: 20px 16px 24px; }
   .help-pic, #helpPage .help-flow { padding: 8px; }
   .help-steps-dl > div { grid-template-columns: minmax(0, 1fr); gap: 2px; }
@@ -3668,4 +3657,131 @@ html.rail-icons .rail-group:first-child .rail-h { display: none; }
   .rail.more-open #settingsBtn { margin-bottom: 6px; }
   .rail .rail-btn[aria-current="page"], .rail #railMore[aria-expanded="true"] { background: var(--accent-soft); color: var(--accent); font-weight: 600; }
   .rail:has(#railForward[aria-current="page"], #railAccounts[aria-current="page"], #railStats[aria-current="page"], #railImprove[aria-current="page"], #helpBtn[aria-current="page"]) #railMore, body.on-settings .rail #railMore { color: var(--accent); font-weight: 600; }
+}
+
+/* 2026-11-08, round 2: Live on a phone is one column that scrolls with the page, no box of its own scrolls up and down. The
+   account and today first, then Your trade and Next, then the killzones two to a row, then all the detections and the foot */
+@media (max-width: 767px) {
+  #dayTab:not([hidden]) { height: auto; min-height: 0; }
+  #dayTab .views { display: contents; }
+  #dayTab > .load-fail { order: 0; }
+  #dayTab .day-acct { order: 1; }
+  #dayTab .kz-cards { order: 2; }
+  #dayTab .day-split { order: 3; border-top: 0; }
+  #dayTab .day-bar { order: 4; }
+  #dayTab .views > .tbl-wrap { order: 5; }
+  #dayTab .day-foot { order: 6; }
+  #dayTab .kz-cards { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); grid-auto-flow: row; grid-auto-columns: auto; overflow: visible; border-bottom: 0; border-top: 1px solid var(--line); }
+  #dayTab .kz-cards .kz, #dayTab .kz-cards .kz:first-child { border: 0; border-bottom: 1px solid var(--line); padding: 12px 16px; }
+  #dayTab .kz-cards .kz:nth-child(odd) { border-right: 1px solid var(--line); }
+  #dayTab .kz-cards .kz:nth-child(odd):last-child { grid-column: 1 / -1; border-right: 0; }
+  #dayTab .views > .tbl-wrap, #dayTab .day-acct .tbl-wrap { overflow-x: auto; overflow-y: hidden; }
+  #dayTab .day-bar { padding: 12px 16px; gap: 8px; }
+  #dayTab .day-bar .day-all-h { flex: 1 1 100%; }
+  #dayTab .day-bar .day-seg { flex: 1 1 100%; overflow-x: auto; }
+  #dayTab .day-bar .day-coin { margin-left: 0; flex: 1 1 100%; }
+  /* the account's three figures: two to a row, the risk on its own row, so "1%, one at a time" is whole. The skeleton has the
+     same three, so nothing moves when the numbers come */
+  .acct-dash .dash-figs { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .acct-dash .dash-figs > div:nth-child(3) { grid-column: 1 / -1; }
+  /* an empty line of Your trade and Next holds two lines of text, its skeleton as tall */
+  #dayTab #dayMine td.mine-empty { height: 64px; box-sizing: border-box; }
+  /* an empty table's line stays on screen and wraps while the table itself is wider than the phone */
+  #dayTab :is(.day-empty, .mine-empty) { text-align: left; }
+  #dayTab :is(.day-empty, .mine-empty) > span { display: inline-block; position: sticky; left: 16px; max-width: calc(100vw - 2 * var(--gutter) - 34px); white-space: normal; }
+}
+/* round 2: Live on a tablet and a small laptop (768 to 1279px): the killzones four to a row, so each time stays on one line.
+   From 1280px the account, today and the forward test share one row, the account a little wider */
+@media (min-width: 768px) and (max-width: 1279px) {
+  #dayTab .kz-cards { grid-auto-flow: row; grid-auto-columns: auto; grid-template-columns: repeat(4, minmax(0, 1fr)); }
+  #dayTab .kz-cards .kz { border-left: 1px solid var(--line); border-bottom: 1px solid var(--line); padding: 12px 16px; }
+  #dayTab .kz-cards .kz:nth-child(4n + 1) { border-left: 0; }
+  #dayTab .kz-cards .kz:nth-last-child(-n + 4):nth-child(4n + 1), #dayTab .kz-cards .kz:nth-last-child(-n + 4):nth-child(4n + 1) ~ .kz { border-bottom: 0; }
+}
+@media (min-width: 1280px) {
+  .acct-stats.acct-dash { grid-template-columns: minmax(0, 3fr) minmax(0, 2fr) minmax(0, 2fr); }
+  .acct-dash .acct-s:nth-child(n) { grid-column: auto; border-top: 0; border-bottom: 0; }
+  .acct-dash .acct-s.acct-main { grid-column: auto; }
+  .acct-dash .acct-s + .acct-s { border-left: 1px solid var(--line); }
+}
+/* a large screen: the killzones in one row, each time on one line where the width allows */
+@media (min-width: 1280px) and (max-width: 1599px) {
+  #dayTab .kz-cards .kz { padding-left: 12px; padding-right: 12px; }
+  #dayTab .kz .t { font-size: 13px; }
+}
+
+/* round 2 (2026-11-08): the Chart on every device. The drawing button and the sheet's bar are for a phone only */
+.cv-draw, .cv-sheet-bar { display: none; }
+/* a phone: the chart from edge to edge and as tall as the screen above the bottom bar. One row with the coin, its 24h numbers
+   (they scroll inside the row) and the panels' buttons, one row of tools that scrolls inside itself, the chart, then the
+   ranges and the clock. The drawing tools open from one button, the watchlist and the panels open as a sheet above the bar.
+   The page never scrolls while a finger drags the chart */
+@media (max-width: 767px) {
+  html[data-tab="chart"], html[data-tab="chart"] body { overscroll-behavior: none; }
+  html[data-tab="chart"] body { display: flex; flex-direction: column; height: 100dvh; overflow: hidden; }
+  html[data-tab="chart"] #main { flex: 1; min-height: 0; display: flex; flex-direction: column; }
+  html[data-tab="chart"] #main > .wrap { flex: 1; min-height: 0; display: flex; flex-direction: column; width: 100%; max-width: none; box-sizing: border-box; padding: 0; }
+  html[data-tab="chart"] .foot { display: none; }
+  html[data-tab="chart"] #chartTab { position: relative; flex: 1; min-height: 0; display: flex; flex-direction: column; margin: 0; border: 0; border-radius: 0; }
+  html[data-tab="chart"] #chartTab #cvRoot { flex: 1; min-height: 0; display: flex; flex-direction: column; }
+  html[data-tab="chart"] #chartTab .cv-wrap { flex: 1; height: auto; min-height: 0; }
+  html[data-tab="chart"] #cvChart { touch-action: none; }
+  /* the coin's row, the panels' buttons at its right end */
+  html[data-tab="chart"] .mk-strip { flex-wrap: nowrap; min-height: 48px; padding: 4px 172px 4px 8px; gap: 12px; }
+  html[data-tab="chart"] .mk-strip .sym-pick { margin-right: 0; flex: none; }
+  html[data-tab="chart"] .mk-stats { flex: 1 1 auto; min-width: 0; flex-wrap: nowrap; gap: 4px 16px; overflow-x: auto; scrollbar-width: none; }
+  html[data-tab="chart"] .mk-stats::-webkit-scrollbar { display: none; }
+  html[data-tab="chart"] #chartTab > .cv-rail { position: absolute; top: 0; right: 0; height: 48px; box-sizing: border-box; flex-direction: row; align-items: center; gap: 2px; padding: 4px 8px 4px 4px; border: 0; background: var(--surface); }
+  html[data-tab="chart"] .cv-rail button { width: 40px; height: 40px; }
+  /* the tools' row */
+  html[data-tab="chart"] .cv-bar.chart-bar { flex-wrap: nowrap; gap: 4px; min-height: 48px; padding: 4px 8px; overflow-x: auto; overflow-y: hidden; scrollbar-width: none; }
+  html[data-tab="chart"] .cv-bar.chart-bar::-webkit-scrollbar { display: none; }
+  html[data-tab="chart"] .cv-bar.chart-bar > * { flex: none; }
+  html[data-tab="chart"] .cv-bar .cv-tfs { flex-wrap: nowrap; }
+  html[data-tab="chart"] .cv-bar .tf { min-height: 40px; }
+  html[data-tab="chart"] .cv-bar .sp { flex: 1 0 0; }
+  html[data-tab="chart"] .cv-bar .cv-status { white-space: nowrap; }
+  html[data-tab="chart"] .cv-draw { display: inline-flex; align-items: center; justify-content: center; min-width: 40px; padding: 0 8px; }
+  html[data-tab="chart"] .cv-draw[aria-expanded="true"] { color: var(--accent); background: var(--accent-soft); }
+  /* the indicators' list leaves the scrolling row: a sheet above the bottom bar */
+  html[data-tab="chart"] .layers-panel { position: fixed; left: 8px; right: 8px; top: auto; bottom: calc(72px + env(safe-area-inset-bottom, 0px)); width: auto; max-height: 70dvh; overflow-y: auto; z-index: 30; }
+  /* the drawing tools: shut, the chart has the whole width. Open, a strip over the chart's left edge */
+  html[data-tab="chart"] .cv-wrap > .cv-chart { left: 0; }
+  html[data-tab="chart"] .cv-wrap > .dt-bar { display: none; }
+  html[data-tab="chart"] .cv-wrap.dt-open > .dt-bar { display: flex; bottom: auto; max-height: 100%; width: 48px; overflow-y: auto; scrollbar-width: none; border-right: 1px solid var(--line); box-shadow: 4px 0 12px rgba(20, 23, 31, .08); }
+  html[data-tab="chart"] .cv-wrap.dt-open > .dt-bar button { width: 40px; height: 40px; flex: none; }
+  /* the legend: the coin's line, small, the indicators' lines and the Nexus table a tap away */
+  html[data-tab="chart"] .cv-wrap > .cv-legend { left: 8px; top: 4px; max-width: calc(100% - 96px); font-size: 12px; line-height: 1.5; }
+  html[data-tab="chart"] .cv-wrap.dt-open > .cv-legend { left: 56px; max-width: calc(100% - 144px); }
+  html[data-tab="chart"] .cv-legend .lg-sym { pointer-events: auto; cursor: pointer; }
+  html[data-tab="chart"] .cv-legend .lg-sym b { font-size: 13px; }
+  html[data-tab="chart"] .cv-legend .lg-sym b::after { content: ""; display: inline-block; width: 6px; height: 6px; margin: 0 2px 2px 8px; border-right: 1.5px solid currentColor; border-bottom: 1.5px solid currentColor; transform: rotate(45deg); vertical-align: middle; }
+  html[data-tab="chart"] .cv-legend.lg-open .lg-sym b::after { transform: rotate(-135deg); margin-bottom: -2px; }
+  html[data-tab="chart"] .cv-legend .lg-ohlc { font-size: 11px; }
+  html[data-tab="chart"] .cv-legend:not(.lg-open) .lg-row { display: none; }
+  html[data-tab="chart"] .cv-wrap:has(> .cv-legend.lg-open) > .nx-table:not(:empty) { display: block; top: auto; bottom: 36px; left: 8px; right: auto; }
+  html[data-tab="chart"] .cv-wrap.dt-open:has(> .cv-legend.lg-open) > .nx-table:not(:empty) { left: 56px; }
+  /* a row that scrolls fades at its end, so the hidden part says it is there */
+  html[data-tab="chart"] :is(.mk-stats, .cv-bar.chart-bar, .cv-ranges) { -webkit-mask-image: linear-gradient(to right, #000 calc(100% - 24px), transparent); mask-image: linear-gradient(to right, #000 calc(100% - 24px), transparent); }
+  /* the ranges and the clock: one row, the ranges scroll inside it, the clock says its time only (its title says Berlin) */
+  html[data-tab="chart"] .cv-foot { gap: 4px; padding: 4px 8px; min-height: 44px; }
+  html[data-tab="chart"] .cv-ranges { flex: 1 1 auto; min-width: 0; overflow-x: auto; scrollbar-width: none; }
+  html[data-tab="chart"] .cv-ranges::-webkit-scrollbar { display: none; }
+  html[data-tab="chart"] .cv-ranges .tf { flex: none; min-height: 36px; padding: 0 8px; }
+  html[data-tab="chart"] .cv-clock { flex: none; padding: 0 4px; }
+  html[data-tab="chart"] .cv-clock-z { display: none; }
+  /* the watchlist and the panels: a sheet above the bottom bar */
+  html[data-tab="chart"] #chartTab > .cv-side { position: fixed; left: 0; right: 0; bottom: calc(64px + env(safe-area-inset-bottom, 0px)); z-index: 19; height: min(60dvh, 520px); display: flex; flex-direction: column; min-height: 0; background: var(--surface); border-top: 1px solid var(--line); border-radius: 16px 16px 0 0; box-shadow: 0 -12px 32px rgba(20, 23, 31, .14); overflow: hidden; }
+  html[data-tab="chart"] #chartTab.no-side > .cv-side { display: none; }
+  html[data-tab="chart"] .cv-side .wl-grip, html[data-tab="chart"] .cv-side .wl-fold { display: none; }
+  html[data-tab="chart"] .cv-side .cv-sheet-bar { display: flex; flex: none; align-items: center; justify-content: flex-end; position: relative; height: 40px; padding: 0 8px; }
+  html[data-tab="chart"] .cv-sheet-grip { position: absolute; left: 50%; top: 8px; width: 36px; height: 4px; margin-left: -18px; border-radius: 2px; background: var(--line); }
+  html[data-tab="chart"] .cv-side .wl-head { height: 40px; }
+  html[data-tab="chart"] .wl-table tbody tr { height: 44px; }
+}
+/* a tablet and a small laptop up to 1279px: the watchlist and the panels open over the chart's right side, beside the rail of
+   panels, so the chart keeps its width. The rail's button folds them again */
+@media (min-width: 768px) and (max-width: 1279px) {
+  html[data-tab="chart"] #chartTab#chartTab, html[data-tab="chart"] #chartTab#chartTab.no-side { position: relative; grid-template-columns: minmax(0, 1fr) 46px; grid-template-areas: "chart rail"; }
+  html[data-tab="chart"] #chartTab#chartTab > .cv-side { position: absolute; top: 0; bottom: 0; right: 46px; grid-area: auto; width: min(var(--wl-w, 300px), 60%); z-index: 8; border-left: 1px solid var(--line); box-shadow: -8px 0 24px rgba(20, 23, 31, .10); }
 }

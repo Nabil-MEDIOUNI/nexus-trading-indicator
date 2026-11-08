@@ -1286,3 +1286,71 @@ test.describe("replay you can steer (the trader, 2026-10-04)", () => {
     for (const [k, t] of Object.entries(ctx)) if (t !== null) expect(t, k).toBeLessThanOrEqual(until);
   });
 });
+
+// 2026-11-08, the trader: "people open tradingview on their phones, i believe my application can do that". The Chart on a
+// phone: the chart from edge to edge above the bottom bar, the page never scrolls, the tools behind one button, the panels as a
+// sheet, the legend small with the indicators a tap away. Each part was missing or cut before round 2.
+test("on a phone the chart fills the screen above the bottom bar, the tools and the panels a tap away", async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await openChart(page);
+  const box = (sel) => page.locator(sel).evaluate((el) => { const r = el.getBoundingClientRect(); return { l: r.left, r: r.right, t: r.top, b: r.bottom, w: r.width, h: r.height }; });
+  expect(await page.evaluate(() => document.documentElement.scrollHeight - innerHeight)).toBeLessThanOrEqual(0);
+  expect(await hasHorizontalOverflow(page)).toBe(false);
+  const bar = await box("#rail"), foot = await box("#cvFoot"), wrap = await box("#cvWrap"), clock = await box("#cvClock");
+  expect(foot.b).toBeLessThanOrEqual(bar.t + 1); // the ranges and the clock sit above the bottom bar, not under it
+  expect(clock.r).toBeLessThanOrEqual(390); // the clock is whole
+  expect(wrap.w).toBeGreaterThanOrEqual(388); // edge to edge
+  expect(wrap.h).toBeGreaterThan(400); // as tall as the screen allows
+  expect(await page.locator("#cvChart").evaluate((el) => getComputedStyle(el).touchAction)).toBe("none"); // a drag moves the chart, never the page
+  // the drawing tools: shut, the chart has the width. One button opens them
+  await expect(page.locator("#dtBar")).toBeHidden();
+  expect((await box("#cvChart")).l).toBeLessThanOrEqual(wrap.l + 1);
+  await page.locator("#cvDrawBtn").click();
+  await expect(page.locator("#dtBar")).toBeVisible();
+  await expect(page.locator("#cvDrawBtn")).toHaveAttribute("aria-expanded", "true");
+  await page.locator('#dtBar [data-tool="horzray"]').click();
+  await expect(page.locator('#dtBar [data-tool="horzray"]')).toHaveAttribute("aria-pressed", "true");
+  await page.locator('#dtBar [data-tool="cursor"]').click();
+  await page.locator("#cvDrawBtn").click();
+  await expect(page.locator("#dtBar")).toBeHidden();
+  // the legend: the coin's line only, a tap shows the indicators' lines
+  await expect(page.locator("#cvLegend .lg-row").first()).toBeHidden();
+  await page.locator("#cvLegend .lg-sym").click();
+  await expect(page.locator("#cvLegend .lg-row").first()).toBeVisible();
+  await page.locator("#cvLegend .lg-sym").click();
+  await expect(page.locator("#cvLegend .lg-row").first()).toBeHidden();
+  // the watchlist is a sheet above the bottom bar, a coin picked closes it
+  await page.locator('#cvRail [data-panel="watchlist"]').click();
+  await expect(page.locator("#cvSide")).toBeVisible();
+  const sheet = await box("#cvSide");
+  expect(sheet.b).toBeLessThanOrEqual(bar.t + 1);
+  expect(sheet.w).toBeGreaterThanOrEqual(389);
+  await page.locator('#wlTable .wl-coin[data-coin="ETH"]').click();
+  await expect(page.locator("#cvSide")).toBeHidden();
+  await expect(page.locator("#cvSymText")).toHaveText("ETHUSD");
+  // every other panel opens and its close button shuts it
+  for (const p of ["alerts", "now", "plan"]) {
+    await page.locator(`#cvRail [data-panel="${p}"]`).click();
+    await expect(page.locator("#cvSide")).toBeVisible();
+    await page.locator("#cvSideClose").click();
+    await expect(page.locator("#cvSide")).toBeHidden();
+  }
+  // the indicators' list opens above the bottom bar, whole
+  await page.locator("#cvLayersBtn").click();
+  await expect(page.locator("#cvLayersPanel")).toBeVisible();
+  const ind = await box("#cvLayersPanel");
+  expect(ind.l).toBeGreaterThanOrEqual(0); expect(ind.r).toBeLessThanOrEqual(390); expect(ind.b).toBeLessThanOrEqual(bar.t);
+});
+
+test("on a tablet the watchlist opens over the chart and the chart keeps its width", async ({ page }) => {
+  await page.setViewportSize({ width: 1024, height: 768 });
+  await openChart(page);
+  const w = () => page.locator("#cvWrap").evaluate((el) => Math.round(el.getBoundingClientRect().width));
+  await expect(page.locator("#cvSide")).toBeHidden(); // a narrow window opens with the side closed
+  const before = await w();
+  await page.locator('#cvRail [data-panel="watchlist"]').click();
+  await expect(page.locator("#cvSide")).toBeVisible();
+  expect(await w()).toBe(before);
+  await page.locator('#cvRail [data-panel="watchlist"]').click();
+  await expect(page.locator("#cvSide")).toBeHidden();
+});
