@@ -1,10 +1,10 @@
 # Idea 3: progress
 
-Prompt: `IDEA_03_PROMPT.md` at the root. State: phase 2 done (2026-11-08 09:52, `report-phase2.md`). **Phase 3, realistic trades and a scoreboard,
-started 2026-11-08 10:12** (`IDEA_03_PROMPT.md` section 8). Next: step 1, the baseline: export the trader's locked
-Reviews trades (read only from the server on 1111), write `scoreboard.js` (win rate, trades a year, accounts at 1 and
-0.5 percent, the longest losing streak, the fast trades, the locked trades found), measure the wick pierce past levels
-for the stop buffer, the slop rules in a dated `rules.md` section, then G1, C1 and the trader's 5m trade through it.
+Prompt: `IDEA_03_PROMPT.md` at the root. State: phase 2 done (2026-11-08 09:52, `report-phase2.md`). **Phase 3, realistic trades and a scoreboard**
+(`IDEA_03_PROMPT.md` section 8). Step 1 baseline done (`scoreboard.md`): B0 (the trader's 5m) 33.7 percent, 17 of 23
+locked winners found, 38 accounts passed and 51 failed. G1 41.5 percent, 3 of 23. C1 43.8 percent, 0 of 23, 23 percent
+closed within 5 minutes. Next: the stop buffer reading (how far price pierces the sweep extreme before 1R, in 15m ATR, on
+2022 to 2025), then round 1 rules: the 5m reversal with the forming alert, the buffered stop, the story's target.
 
 ## Done
 

@@ -1,0 +1,9 @@
+# Idea 3, phase 3: the scoreboard
+
+Written by `node cockpit/research/ideas/idea-03/scoreboard.js` on the trades of `play3.py` (play_strict), 2019 to 7 November 2026. Accounts in real order: the day stops after a 1 percent loss, +10 percent passes, -6 percent fails. Locked: the trader's 23 locked winners on the Reviews page found by the setup (same coin, day and side, filled within 30 minutes of the trader's entry). The rules are in `rules.md` 2026-11-08 10:15.
+
+| Setup | Trades | A year | Win rate | Median target | R a trade | Accounts at 1 percent | Accounts at 0.5 percent | Longest losing streak | Closed within 5 min | Within 15 min | Alert to fill (min) | In the trade (min) | Years above 0R | Locked trades found |
+|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|
+| B0 | 3801 | 484 | 33.7 | 1.524R | -0.086 | 38 passed, 51 failed | 12 passed, 23 failed | 22 | 8.5 | 21.3 | 57 | 55 | 2 of 8 | 17 of 23 |
+| C1 | 703 | 90 | 43.8 | 2R | 0.175 | 20 passed, 6 failed | 7 passed, 2 failed | 11 | 23.3 | 43.7 | 4 | 22 | 7 of 8 | 0 of 23 |
+| G1 | 571 | 73 | 41.5 | 2R | 0.173 | 14 passed, 5 failed | 5 passed, 1 failed | 11 | 3.7 | 12.4 | 44 | 63 | 6 of 8 | 3 of 23 |
