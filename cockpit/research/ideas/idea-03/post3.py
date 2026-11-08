@@ -29,6 +29,7 @@ WORDS = {
     "C5": "Idea 3, continuation after a fake move: the first 5m close beyond, stop 1 ATR past the far side, 2R, skips",
     "RVMK": "Idea 3, 5m reversal after a retrace first, the daily with it: at the 5m change of character's close, the nearest level",
     "CX2 absorption": "Idea 3, continuation after absorption at the touch: the first 5m close beyond, stop 1 ATR past the far side, 2R",
+    "RVM": "Idea 3, 5m reversal on every touch, not in the book: at the 5m change of character's close, stop a quarter ATR past the sweep, the nearest level",
 }
 
 
@@ -41,38 +42,44 @@ def findings():
     out = []
     for set_, label in SETS.items():
         root = strict.data_root(set_)
+        rows = []
         with open(os.path.join(root, "play3-BOOKR.jsonl"), encoding="utf-8") as f:
-            for line in f:
-                if not line.strip():
-                    continue
-                t = json.loads(line)
-                words = WORDS[t["cat"]]
-                out.append(
-                    {
-                        "id": f"idea-03|{t['cat'].replace(' ', '-')}|{set_}|{t['coin']}|{t['orderAt']}",
-                        "coin": t["coin"],
-                        "tf": "15m" if t["cat"] == "G1" else "5m",
-                        "side": t["side"],
-                        "kz": "London",
-                        "setup": f"{words} ({label})"[:300],
-                        "orderAt": t["orderAt"],
-                        "touchAt": t["alertAt"],
-                        "entry": t["entry"],
-                        "stop": t["stop"],
-                        "target": t["target"],
-                        "facts": [
-                            {
-                                "t": t["alertAt"],
-                                "text": f"London reached an untouched Asia level at {clock(t['alertAt'])}",
-                            },
-                            {
-                                "t": t["orderAt"],
-                                "text": f"the order at {clock(t['orderAt'])}, entry {round(t['entry'], 10)}, stop {round(t['stop'], 10)}, target {round(t['target'], 10)}",
-                            },
-                        ],
-                        "result": {"exit": t["exit"], "R": t["R"], "at": t["exitAt"]},
-                    }
-                )
+            rows += [json.loads(x) for x in f if x.strip()]
+        if set_ == "sealed":  # 2026-11-08, the trader asked to see the 5m reversals the book leaves out (ETH, BTC 7 Nov)
+            with open(os.path.join(root, "play3-RVM.jsonl"), encoding="utf-8") as f:
+                rows += [
+                    dict(json.loads(x), cat="RVM")
+                    for x in f
+                    if x.strip() and json.loads(x).get("exit") in ("target", "stop")
+                ]
+        for t in rows:
+            words = WORDS[t["cat"]]
+            out.append(
+                {
+                    "id": f"idea-03|{t['cat'].replace(' ', '-')}|{set_}|{t['coin']}|{t['orderAt']}",
+                    "coin": t["coin"],
+                    "tf": "15m" if t["cat"] == "G1" else "5m",
+                    "side": t["side"],
+                    "kz": "London",
+                    "setup": f"{words} ({label})"[:300],
+                    "orderAt": t["orderAt"],
+                    "touchAt": t["alertAt"],
+                    "entry": t["entry"],
+                    "stop": t["stop"],
+                    "target": t["target"],
+                    "facts": [
+                        {
+                            "t": t["alertAt"],
+                            "text": f"London reached an untouched Asia level at {clock(t['alertAt'])}",
+                        },
+                        {
+                            "t": t["orderAt"],
+                            "text": f"the order at {clock(t['orderAt'])}, entry {round(t['entry'], 10)}, stop {round(t['stop'], 10)}, target {round(t['target'], 10)}",
+                        },
+                    ],
+                    "result": {"exit": t["exit"], "R": t["R"], "at": t["exitAt"]},
+                }
+            )
     return out
 
 
