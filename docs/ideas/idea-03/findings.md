@@ -119,3 +119,56 @@ against 33.3, +0.101R a trade (0.001 to 0.213), t 1.88, and level with the rando
 **The leak check of the 15m path** (step 4's rule, for the 25 variants with no losing year at 2R or more): the cut test
 `node cockpit/research/ideas/idea-03/cut-paths.js learning` rebuilt all 1,459 15m records from candles cut at the
 trigger's close, 0 differences, and ten trades replayed by hand on the raw minutes agreed with the strict player 10 of 10.
+
+## Step 5, learning from the losers (2026-11-08 02:12)
+
+Rules in `rules.md` 2026-11-08 02:10 and 02:12. Command `node cockpit/research/ideas/idea-03/losers.js`, report
+`losers.md`. Learning years only.
+
+**The sort of the trader's 1,441 losers** (5m path, the trade of step 4):
+
+| Kind | Losers | Winners | R a trade (fill's risk) | R a trade (order's risk) |
+|---|---|---|---|---|
+| A rule not followed: the fill in London's first 30 or last 10 minutes | 113 | 66 | +0.034 | +0.026 |
+| A rule not followed: a target with no level (1.5R fallback) | 49 | 27 | -0.886 | -0.792 |
+| The stop inside the sweep, the entry outside London | 0 | 0 | not possible in this trade | |
+| The rules followed and the market went the other way | 1,279 | 629 | -0.098 | -0.064 |
+
+So 1,279 of the 1,441 losers, 89 percent, followed every rule. Breaking a rule is not why the trade loses.
+
+**Shown: a few trades lose far more than 1R, and they come from tiny risks.** On the strict player's R (from the fill),
+43 of 2,163 trades lose more than 1.5R, 232.3R together, the worst 80.5R (JTO 2024-05-14, a limit filled at a gapped
+open two ticks above the stop). Measured on the order's risk, the line to stop distance a trader sizes on, 7 trades lose
+more than 1.5R, 64.6R together, the worst 51.9R (LINK 2023-08-06, a risk of 0.0013 percent of the price). By the risk's
+share of the price:
+
+| Risk, percent of price | Trades | R a trade (fill's risk) | R a trade (order's risk) |
+|---|---|---|---|
+| under 0.05 | 14 | -0.337 | -3.530 |
+| 0.05 to 0.1 | 56 | -0.259 | -0.217 |
+| 0.1 to 0.3 | 475 | -0.127 | -0.075 |
+| 0.3 or more | 1,618 | -0.104 | -0.050 |
+
+Every band loses on both measures. On the order's risk the trade loses 0.082R a trade (by year 0.119, 0.109, 0.039 and
+0.055R), still below the random entry's 0.048R loss. The win rate, 33.4 percent against a 39.5 break even, does not
+depend on the measure. The tail makes the loss look larger. It does not hide a winner.
+
+**Not shown: a feature known at the trigger that tells the followed losers from the winners.** Seven features, 17
+buckets, each against the rest with a day interval, and the largest difference against 200 shuffles of the results
+within each day:
+
+| Path, measure | Buckets clear of 0 | Largest difference | Shuffled median | Shuffled 95th percentile |
+|---|---|---|---|---|
+| 5m, fill's risk | 2 | 0.449R | 0.411R | 0.549R |
+| 5m, order's risk | 3 | 0.157R | 0.197R | 0.388R |
+| 15m, close entry | 0 | 0.299R | 0.343R | 0.590R |
+
+The buckets clear of 0 on the 5m path lean the same way on both measures: no other coin at the same Asia side by the
+touch (+0.139R against the rest on the order's risk, 0.017 to 0.262, 741 trades, still only +0.021R a trade), four or
+more coins already there (-0.148R), and the first 5m close after the touch beyond the level (+0.157R, 0.031 to 0.292)
+against inside the box (-0.157R). None is above the shuffled 95th percentile. On the order's risk the real largest is
+below the shuffled median: shuffling the results among a day's trades gives differences this large by chance.
+
+**No refinement.** The step's rules allow one for each path, read from these numbers. None is chosen: no bucket passed
+the shuffle on any measure, and a condition picked from a bucket that chance matches would be fit to the noise. The
+first 5m close beyond the level and the lonely coin are written as leads for the trader (question 13), not as rules.

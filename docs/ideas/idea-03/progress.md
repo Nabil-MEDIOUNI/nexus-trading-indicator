@@ -1,9 +1,8 @@
 # Idea 3: progress
 
-Prompt: `IDEA_03_PROMPT.md` at the root. State: step 4 done (2026-11-08 02:15). Next: step 5, learning from the losers:
-every loser of the trader's trade sorted (a rule not followed, or the rules followed and the market went the other way),
-then what the second kind shares against the winners, from whole days, each refinement a written rule tested once.
-Read `findings.md` steps 3 and 4 first.
+Prompt: `IDEA_03_PROMPT.md` at the root. State: step 5 done (2026-11-08 02:20). Next: step 6, the continuation story,
+the trader's second story read the same way as the reversal (its own rules section first, then the anatomy and the strict
+player), the sealed year still unread. Read `findings.md` steps 3 to 5 first.
 
 ## Done
 
@@ -46,6 +45,11 @@ Read `findings.md` steps 3 and 4 first.
   trade, account pass 24 percent. 2 of 480 variants pass the screen, on 82 and 81 trades (the 15m trigger within 30
   minutes), under the floor of 100 and under the shuffled 95th percentile. Steps 3 and 4 were run again on the corrected
   baseline; the first runs are kept apart and not read. Register rows 01:54, 02:10, 02:12.
+- **2026-11-08 02:10 to 02:20, step 5, learning from the losers.** `rules.md` 02:10 (`86f333a`) and 02:12, R on the
+  order's risk beside the fill's (`1870f9b`). `losers.js`. 1,279 of the 1,441 losers followed every rule. 43 trades lose
+  more than 1.5R on the fill's risk (a limit gapped onto the stop, or a risk of a few ticks), 7 on the order's. On the
+  order's risk the trade still loses 0.082R a trade, below the random entry. No feature passes the shuffle on any
+  measure, so no refinement was chosen. Register row 02:12.
 
 ## Questions for the trader
 
@@ -90,6 +94,11 @@ Read `findings.md` steps 3 and 4 first.
     the sweep's distance more often than a random minute after it (83 trades within 30 minutes: 68.7 percent at 1R against
     51.2), and the 5m one does not. Is the 15m change of character a trigger you would trade, or only a confirmation? The
     study keeps it beside the 5m and replaces nothing without your word.
+
+13. **Two leads from the losers, not rules.** On the learning years your trade did a little better when no other coin
+    had already touched the same Asia side by your touch, and when the first 5m close after the touch was beyond the
+    Asia level rather than back inside the box. Neither beats what chance gives in the shuffle. Do you read either one
+    when you take the trade? If you do, write it in your words and it becomes a new idea to test, never a fix to this one.
 
 ## Mistakes
 
