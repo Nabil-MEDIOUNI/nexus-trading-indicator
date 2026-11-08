@@ -844,6 +844,57 @@ the list (a touch after 120 minutes is a continuation day 76.2 percent of the ti
 leaves less time for a 5m change of character to close before London ends, so part of that share comes from how the
 kind of day is defined, not from the market. The report says so beside the bucket.
 
+## 2026-11-08 02:42, step 7: the sealed year, read once
+
+Written before the sealed year's cases, paths or trades exist. The prompt's step 7 is quoted in `IDEA_03_PROMPT.md`.
+
+### What is played
+
+- **The chosen reversal trade**, unchanged from step 4: the 5m path, entry at the line, stop at the sweep extreme, the
+  nearest live map level of 1R or more (else 1.5R), any moment, London to its close (key `line|W0|1.0|level`). Step 5
+  chose no refinement, so this is the trader's trade as written.
+- **The 15m record beside it**, as in step 5: the 15m path, entry at the close, stop 1, the level rule, W0
+  (`close|W0|1.0|level`). It replaces nothing. "Both records" of the prompt are these two paths.
+- **No continuation trade.** None passed step 6's gate.
+
+Each with its random entry (ten minutes from the trade's own moment, as `rules.md` 01:57), on the fill's risk, and the
+5m trade also on the order's risk (`rules.md` 02:12).
+
+### The pipeline, every script on the sealed set for the first time
+
+`node cockpit/research/ideas/idea-03/cases.js sealed`, `node cockpit/research/ideas/idea-03/paths.js sealed`,
+`python cockpit/research/ideas/idea-03/strict.py sealed`, the same code as the learning years. These print counts of
+cases and paths, never a result. Then `node cockpit/research/ideas/idea-03/sealed-report.js` reads the trades once: it
+refuses to run when `<data home>/idea-03/sealed/READ` exists and writes that file before it prints. Its numbers are
+final. A bug found after the read is written as a mistake and fixed for the report, with the read numbers kept beside.
+
+### What is reported
+
+For each record: trades, days, win rate, Wilson low, break even, R a trade with its day interval and t, the random entry
+and the difference with its day interval, by quarter and by coin group, and the 5m trade on the account
+(`engine/prop-math.js simulate`, the rules of step 4, 2,000 runs).
+
+### What holds
+
+The trade holds on the sealed year when all three are true: the Wilson low of its win rate above its break even, the day
+interval of its R a trade above 0, and the day interval of its difference against the random entry above 0. Anything less
+is "did not hold", said with its numbers. The 15m record is read the same way and decides nothing alone.
+
+### The trader's examples
+
+The 27 locked examples (2026-10-17 to 2026-11-07, inside the sealed year) are listed beside the sealed 5m trades, each
+**found** (a sealed trade on the same coin and Berlin day, the same side, its line within 0.15R of the trader's entry and
+its fill inside London), **found differently** (an event on that coin and day, but no 5m trade, another side, or a line
+more than 0.15R off), or **not found** (no event). A check of the event, never a result.
+
+### The grilling questions
+
+1. Counted: the trader's trade on a year nothing was tuned on.
+2. Fails: any of the three conditions above.
+3. Nothing there: the random entry and the day intervals.
+4. Known at the moment: the same code and cut tests as the learning years.
+5. Cheapest change: none. Nothing is changed after the read.
+
 ## The register of tries
 
 | Date | Step | The rule in one line | Trades | Won | R a trade | Years held | Shuffled | Decision |
