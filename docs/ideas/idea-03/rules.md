@@ -1203,6 +1203,35 @@ the price went beyond the sweep extreme before reaching 1R the trade's way, in u
 the win rate at the same trades a year, without losing a locked trade and without more fast trades. Two rounds without
 progress: the next concept.
 
+## 2026-11-08 10:23, phase 3 round 1: the trader's 5m reversal with a stop that has room
+
+Written after the baseline (`scoreboard.md`) and the stop buffer reading, before round 1 runs.
+
+**What the baseline and the reading said.** B0, the trader's 5m trade, finds 17 of the 23 locked winners but wins 33.7
+percent, -0.086R a trade, 38 accounts passed and 51 failed, the longest losing streak 22. G1 finds 3, C1 none (and 23
+percent of C1 closes within 5 minutes). On 2022 to 2025 (`pierce.js`): 2,239 of the 3,191 5m triggers filled at the
+line, 1,259 then reached 1R, and 35 percent of those first went past the sweep extreme. A buffer of 0.5 of the 15m
+average range (ATR 14) past the extreme keeps 76.7 percent of them, 1 ATR 84.4 percent, against 65.2 at the extreme.
+The line sits a median 1.44 ATR from the extreme.
+
+**Round 1 (concept 1 of section 8).** The trader's trigger: the first 5m change of character against the sweep, closed
+inside London. The alert is the touch (the setup forming). The order: a limit at the line the change of character broke,
+until London's close. Played on the racer of `search.js` (the gapped stop fix of 09:35), every variant counted:
+
+| Part | Variants |
+|---|---|
+| The stop | at the extreme, 0.25, 0.5 and 1 ATR past it |
+| The order | kept until London's close, or cancelled when a 5m change of character against it closes before the fill (the DOGE case) |
+| The target | the story: the nearest live level in front at 1R or more of the stop's risk, up to 3R, no trade when there is none. Beside it a fixed 1.5R |
+
+**The slop rule, for every variant:** no trade when the risk is under 1 ATR of the 15m (a stop inside a few candles'
+noise).
+
+**Read** (`yearly.js p1`) on 2019 to 2026, every year a judge, with the trades a year, the win rate, the accounts in real
+order, the closed within 5 and 15 minutes. The best two are then played on play_strict by `play3.py` and put on the
+scoreboard with the locked trades check. Progress is the accounts or the win rate moving against B0 and G1 without losing
+locked winners below B0's 17 and without more fast trades than G1.
+
 ## The register of tries
 
 | Date | Step | The rule in one line | Trades | Won | R a trade | Years held | Shuffled | Decision |
