@@ -9,7 +9,9 @@ const fs = require("fs");
 const path = require("path");
 const C = require("./common.js");
 
-const NAMES = { G1: "stop 50 percent, 2R, any coins", G2: "stop 60 percent, 1.5R, any coins", G3: "stop 50 percent, 1.2R, at most 2 other coins", G4: "stop 50 percent, 2R, at most 1 other coin" };
+const GROUP = process.argv[2] || "G";
+const ALL_NAMES = { H: { H1: "stop 50 percent, 2R, the 15m RSI under 60 on the push's side", H2: "stop 50 percent, 2.5R" }, G: { G1: "stop 50 percent, 2R, any coins", G2: "stop 60 percent, 1.5R, any coins", G3: "stop 50 percent, 1.2R, at most 2 other coins", G4: "stop 50 percent, 2R, at most 1 other coin" } };
+const NAMES = ALL_NAMES[GROUP];
 const mean = (a) => (a.length ? a.reduce((s, x) => s + x, 0) / a.length : null);
 const pc = (x) => (x == null ? "" : `${Math.round(x * 1000) / 10}`);
 const r3 = (x) => (x == null ? "" : `${Math.round(x * 1000) / 1000}`);
@@ -21,7 +23,7 @@ function accountsInOrder(seq) {
 }
 function read(sets) {
   const out = [];
-  for (const s of sets) { const f = path.join(C.dataRoot(s), "judge-G-trades.jsonl"); if (fs.existsSync(f)) for (const l of fs.readFileSync(f, "utf8").split("\n")) if (l.trim()) { const t = JSON.parse(l); if (t.exit === "target" || t.exit === "stop") out.push(t); } }
+  for (const s of sets) { const f = path.join(C.dataRoot(s), `judge-${GROUP}-trades.jsonl`); if (fs.existsSync(f)) for (const l of fs.readFileSync(f, "utf8").split("\n")) if (l.trim()) { const t = JSON.parse(l); if (t.exit === "target" || t.exit === "stop") out.push(t); } }
   return out.sort((a, b) => a.closeAt - b.closeAt);
 }
 function table(L, trades, years, label) {
@@ -40,12 +42,12 @@ function table(L, trades, years, label) {
 }
 
 function main() {
-  const L = ["# Idea 3, phase 2: the G finalists on the strict player", "", "Written by `node cockpit/research/ideas/idea-03/g-report.js` on `python cockpit/research/ideas/idea-03/judge.py <set> G`. Each: the 15m change of character within 60 minutes of the touch, a market at its close. The rules are in `rules.md` 2026-11-08 09:10.", ""];
+  const L = [`# Idea 3, phase 2: the ${GROUP} finalists on the strict player`, "", "Written by `node cockpit/research/ideas/idea-03/g-report.js` on `python cockpit/research/ideas/idea-03/judge.py <set> ${GROUP}`. Each: the 15m change of character within 60 minutes of the touch, a market at its close. The rules are in `rules.md` 2026-11-08 09:10.", ""];
   const all = table(L, read(["unseen", "learning", "sealed"]), ["2019", "2020", "2021", "2022", "2023", "2024", "2025", "2026"], "2019 to 7 November 2026, the strict confirm");
-  const oldPath = path.join(C.dataRoot("old"), "judge-G-trades.jsonl");
+  const oldPath = path.join(C.dataRoot("old"), `judge-${GROUP}-trades.jsonl`);
   let old = null;
   if (fs.existsSync(oldPath)) old = table(L, read(["old"]), ["2013", "2014", "2015", "2016", "2017", "2018"], "The old years, 2013 to 2018, read once");
-  fs.writeFileSync(path.join(__dirname, "../../../../docs/ideas/idea-03/judge-g.md"), L.join("\n") + "\n");
+  fs.writeFileSync(path.join(__dirname, `../../../../docs/ideas/idea-03/judge-${GROUP.toLowerCase()}.md`), L.join("\n") + "\n");
   console.log(JSON.stringify({ all, old }, (k, v) => (typeof v === "number" ? Math.round(v * 1000) / 1000 : v)));
 }
 

@@ -32,17 +32,31 @@ SETS = {
 # each finalist: (the condition on the 15m minutes m, the other coins n, the touch minutes into London mi), stop share, R
 GROUPS = {
     "F": {
-        "F1": (lambda m, n, mi: m <= 60 and n <= 1, 0.5, 1.2),
-        "F2": (lambda m, n, mi: m <= 60 and n == 0, 0.5, 1.2),
-        "F3": (lambda m, n, mi: m <= 60 and n <= 1 and mi <= 60, 0.5, 1.2),
-        "F4": (lambda m, n, mi: m <= 45 and n <= 1, 0.5, 1.2),
+        "F1": (lambda m, n, mi, *_: m <= 60 and n <= 1, 0.5, 1.2),
+        "F2": (lambda m, n, mi, *_: m <= 60 and n == 0, 0.5, 1.2),
+        "F3": (lambda m, n, mi, *_: m <= 60 and n <= 1 and mi <= 60, 0.5, 1.2),
+        "F4": (lambda m, n, mi, *_: m <= 45 and n <= 1, 0.5, 1.2),
     },
     "G": {
-        "G1": (lambda m, n, mi: m <= 60, 0.5, 2.0),
-        "G2": (lambda m, n, mi: m <= 60, 0.6, 1.5),
-        "G3": (lambda m, n, mi: m <= 60 and n <= 2, 0.5, 1.2),
-        "G4": (lambda m, n, mi: m <= 60 and n <= 1, 0.5, 2.0),
+        "G1": (lambda m, n, mi, *_: m <= 60, 0.5, 2.0),
+        "G2": (lambda m, n, mi, *_: m <= 60, 0.6, 1.5),
+        "G3": (lambda m, n, mi, *_: m <= 60 and n <= 2, 0.5, 1.2),
+        "G4": (lambda m, n, mi, *_: m <= 60 and n <= 1, 0.5, 2.0),
     },
+}
+
+
+def rsi_ok(c, side):
+    """The 15m RSI at the touch under 60 on the push's side (round 5)."""
+    v = c["sweep"].get("m15_rsi")
+    if v is None:
+        return False
+    return (v if side == -1 else 100 - v) < 60
+
+
+GROUPS["H"] = {
+    "H1": (lambda m, n, mi, c, side: m <= 60 and rsi_ok(c, side), 0.5, 2.0),
+    "H2": (lambda m, n, mi, *_: m <= 60, 0.5, 2.5),
 }
 READ_ONCE = {"unseen": "F", "old": "G"}
 COINS = "ADA ALGO ATOM BNB BTC CRV DOGE DOT ETH JTO JUP LINK LTC SOL XRP".split()
@@ -103,7 +117,7 @@ def main():
             tick = cd.tick(r["closeAt"])
             span = max(1, (end - r["closeAt"]) // strict.MIN)
             for fname, (cond, share, target_r) in finalists.items():
-                if not cond(r["minutes"], same, mins_in):
+                if not cond(r["minutes"], same, mins_in, c, side):
                     continue
                 risk = share * d
                 got = cd.play(

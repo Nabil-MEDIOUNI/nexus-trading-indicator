@@ -1,6 +1,6 @@
 # Idea 3, phase 2: the G finalists on the strict player
 
-Written by `node cockpit/research/ideas/idea-03/g-report.js` on `python cockpit/research/ideas/idea-03/judge.py <set> G`. Each: the 15m change of character within 60 minutes of the touch, a market at its close. The rules are in `rules.md` 2026-11-08 09:10.
+Written by `node cockpit/research/ideas/idea-03/g-report.js` on `python cockpit/research/ideas/idea-03/judge.py <set> ${GROUP}`. Each: the 15m change of character within 60 minutes of the touch, a market at its close. The rules are in `rules.md` 2026-11-08 09:10.
 
 ## 2019 to 7 November 2026, the strict confirm
 
