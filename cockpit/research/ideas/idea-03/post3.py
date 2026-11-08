@@ -45,7 +45,9 @@ def findings():
         rows = []
         with open(os.path.join(root, "play3-BOOKR.jsonl"), encoding="utf-8") as f:
             rows += [json.loads(x) for x in f if x.strip()]
-        if set_ == "sealed":  # 2026-11-08, the trader asked to see the 5m reversals the book leaves out (ETH, BTC 7 Nov)
+        if (
+            set_ == "sealed"
+        ):  # 2026-11-08, the trader asked to see the 5m reversals the book leaves out (ETH, BTC 7 Nov)
             with open(os.path.join(root, "play3-RVM.jsonl"), encoding="utf-8") as f:
                 rows += [
                     dict(json.loads(x), cat="RVM")
