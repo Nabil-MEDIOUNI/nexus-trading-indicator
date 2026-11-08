@@ -104,7 +104,30 @@ FILTERS.r5 = [
   ["the 15m within 30 minutes", (x) => x.trigMin != null && x.trigMin <= 30],
   ["the 15m within 30 minutes and the RSI under 60", (x) => x.trigMin != null && x.trigMin <= 30 && rsiOk(x)],
 ];
-const PLAYS = { r1: "r1", r2: "r1", r3: "r3", r5: "r5" }; // the round whose plays a round reads
+// round 6 (rules.md 2026-11-08 09:20): continuation, the trade's side is the push's
+const crowd = (x) => x.c.london.same_side_by_now != null && x.c.london.same_side_by_now >= 4;
+const openFar = (x) => { const p = x.c.london.london_open_pos; return p != null && (x.row.side === 1 ? p : 1 - p) < 0.33; };
+const within = (m) => (x) => x.trigMin != null && x.trigMin <= m;
+FILTERS.c1 = [
+  ["every event", () => true],
+  ["4 or more other coins at the same side", crowd],
+  ["at most 3 other coins at the same side", (x) => x.c.london.same_side_by_now != null && x.c.london.same_side_by_now <= 3],
+  ["a fake move first", (x) => x.c.london.path_to_touch === "fake first"],
+  ["London opened in the third of the box far from the level", openFar],
+  ["the touch volume 1 to 2 times the hour before", (x) => x.c.sweep.touch_vol_rel >= 1 && x.c.sweep.touch_vol_rel < 2],
+  ["the touch volume 4 times or more", (x) => x.c.sweep.touch_vol_rel >= 4],
+  ["daily, 4H and 1H with the push", (x) => [x.c.week.d_swing, x.c.dayBefore.h4_swing, x.c.night.h1_swing].every((v) => withT(v, x.row.side) === true)],
+  ["the 15m swing at the touch with the push", (x) => withT(x.c.sweep.m15_swing, x.row.side) === true],
+  ["the moment within 15 minutes of the touch", within(15)],
+  ["the moment within 30 minutes of the touch", within(30)],
+  ["the touch in London's first hour", (x) => x.c.london.minutes_in <= 60],
+  ["the touch after 120 minutes", (x) => x.c.london.minutes_in > 120],
+  ["the crowd and a fake move first", (x) => crowd(x) && x.c.london.path_to_touch === "fake first"],
+  ["the crowd and the moment within 30 minutes", (x) => crowd(x) && within(30)(x)],
+  ["the crowd and London opened far", (x) => crowd(x) && openFar(x)],
+  ["the crowd and daily, 4H and 1H with the push", (x) => crowd(x) && [x.c.week.d_swing, x.c.dayBefore.h4_swing, x.c.night.h1_swing].every((v) => withT(v, x.row.side) === true)],
+];
+const PLAYS = { r1: "r1", r2: "r1", r3: "r3", r5: "r5", c1: "c1" }; // the round whose plays a round reads
 
 function main() {
   const args = process.argv.slice(2), opt = (k, d) => { const i = args.indexOf(k); return i >= 0 ? args.splice(i, 2)[1] : d; };

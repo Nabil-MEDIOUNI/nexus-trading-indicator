@@ -61,7 +61,7 @@ function main() {
   const slices = [];
   for (const [, [e, k]] of keys) {
     const items = [];
-    for (const r of rows) { const pl = r.plays[e]; if (!pl || !pl.res || !pl.res[k]) continue; const play = pl.res[k]; if (play[0] !== "w" && play[0] !== "l" && play[0] !== "s") continue; items.push({ row: r, c: cases.get(`${r.coin}|${r.day}`), play, pl, trigMin: e.startsWith("15m") ? r.m15 : r.m5, at: pl.fillAt }); }
+    for (const r of rows) { const pl = r.plays[e]; if (!pl || !pl.res || !pl.res[k]) continue; const play = pl.res[k]; if (play[0] !== "w" && play[0] !== "l" && play[0] !== "s") continue; items.push({ row: r, c: cases.get(`${r.coin}|${r.day}`), play, pl, trigMin: r.moments && Object.keys(r.moments).length && !r.plays["5m line"] ? r.moments[e.includes("break") ? "break" : "first close"] : e.startsWith("15m") ? r.m15 : r.m5, at: pl.fillAt }); }
     for (const [fname, fn] of filters) {
       const s = items.filter((x) => x.c && fn(x));
       if (s.length < 100) continue;

@@ -64,6 +64,17 @@ const GRIDS = {
     stops: [0.5, 0.6].flatMap((k) => [null, 1, 0.8].map((be) => ({ id: `${Math.round(k * 100)} percent of the sweep${be ? `, to the entry at +${be}R` : ""}`, f: "x", k, be }))),
     targets: [1.5, 2, 2.5],
   },
+  // round 6 (rules.md 2026-11-08 09:20): continuation, the push's way, from cont-paths.jsonl (continuation.js)
+  c1: {
+    paths: "cont-paths.jsonl",
+    entries: [
+      { id: "the first 5m close beyond, a market", trig: "first close", kind: "market" },
+      { id: "the first 5m break with the push, a market", trig: "break", kind: "market" },
+      { id: "back to the Asia level after the first close", trig: "first close", kind: "limit" },
+    ],
+    stops: [0.5, 0.75, 1, 1.25].map((k) => ({ id: `${Math.round(k * 100)} percent of the far side`, f: "x", k })),
+    targets: [1, 1.2, 1.5, 2, "near level"],
+  },
 };
 
 // the stop price of a rule, from the entry price p, the sweep extreme x and the levels on the stop's side
@@ -140,7 +151,7 @@ function main() {
   if (!C.SETS[set] || !GRIDS[round]) { console.error("usage: node cockpit/research/ideas/idea-03/search.js <learning|sealed> <round> [--coins A,B]"); process.exit(2); }
   const G = GRIDS[round], dir = C.dataRoot(set), from = Date.parse(C.SETS[set].from + "T00:00:00Z"), to = Date.parse(C.SETS[set].to + "T00:00:00Z");
   const silAll = JSON.parse(fs.readFileSync(path.join(dir, "silences.json"), "utf8"));
-  const recs = lines(path.join(dir, "paths.jsonl"));
+  const recs = lines(path.join(dir, G.paths || "paths.jsonl"));
   const db = new DatabaseSync(require("../../../tools/data-home.js").historyDb(), { readOnly: true });
   try {
     for (const coin of coinsArg ? coinsArg.split(",") : C.COINS) {
@@ -153,11 +164,13 @@ function main() {
       const out = [];
       for (const c of cases) {
         const side = c.side === "high" ? -1 : 1, T = c.touchAt, end = c.londonEnd;
-        const P5 = recs.find((r) => r.coin === coin && r.day === c.day && r.path === "5m"), P15 = recs.find((r) => r.coin === coin && r.day === c.day && r.path === "15m");
-        const levels = (P5 || P15 || { levels: [] }).levels;
-        const row = { coin, day: c.day, year: c.day.slice(0, 4), group: A.groupOf(coin), side, touchAt: T, m5: P5 ? P5.minutes : null, m15: P15 ? P15.minutes : null, plays: {} };
+        const mineP = recs.filter((r) => r.coin === coin && r.day === c.day), P5 = mineP.find((r) => r.path === "5m"), P15 = mineP.find((r) => r.path === "15m");
+        const levels = (P5 || P15 || mineP[0] || { levels: [] }).levels;
+        const row = { coin, day: c.day, year: c.day.slice(0, 4), group: A.groupOf(coin), side, touchAt: T, m5: P5 ? P5.minutes : null, m15: P15 ? P15.minutes : null, moments: Object.fromEntries(mineP.map((r) => [r.path, r.minutes])), kind: mineP[0] && mineP[0].kind, plays: {} };
+        if (G.paths) row.side = -side; // continuation trades the push's way
         for (const E of G.entries) {
-          const P = E.trig === "15m" ? P15 : P5;
+          const P = E.trig === "15m" ? P15 : E.trig === "5m" || E.trig === "5m+15m" ? P5 : mineP.find((r) => r.path === E.trig);
+          const side = P ? P.side : row.side; // a continuation moment carries the push's side
           if (!P || (E.trig === "5m+15m" && !P15)) continue;
           const armAt = E.trig === "5m+15m" ? Math.max(P5.closeAt, P15.closeAt) : P.closeAt;
           if (armAt >= end) continue;
@@ -178,11 +191,11 @@ function main() {
           const r = rng(hash(`${coin}|${c.day}|${E.trig}|${SEED}`)), draws = [];
           for (let q = 0; q < DRAWS; q++) { const t = armAt + Math.floor(r() * Math.max(1, (end - armAt) / MIN)) * MIN, i = at(m1, t); if (i < m1.length && m1[i].time < end) draws.push({ i, t: m1[i].time, price: m1[i].open, P: pathOf(m1, sil, i, m1[i].time, side) }); }
           for (const S of G.stops) {
-            const stop = stopOf(S, side, p, x, levels);
+            const stop = stopOf(S, side, p, x, G.paths ? P.levels : levels);
             if (stop == null) continue;
             const risk = side * (p - stop);
             for (const tg of G.targets) {
-              const T2 = targetOf(tg, side, p, risk, levels);
+              const T2 = targetOf(tg, side, p, risk, G.paths ? P.levels : levels);
               // a gapped fill beyond the stop is a loss at once, a fill past the target a win (the order was placed at p)
               const o = side * (f.price - stop) <= 0 ? { r: "l", at: f.t, best: 0 } : S.be ? resolveMoved(m1, sil, f.i, f.t, side, p, stop, T2.price, S.be) : resolve(path0, side, p, stop, T2.price);
               const base = draws.map((d) => { const st = d.price - side * risk, tp = d.price + side * T2.r * risk; const q = resolve(d.P, side, d.price, st, tp); const q2 = S.be ? resolveMoved(m1, sil, d.i, d.t, side, d.price, st, tp, S.be) : q; return q2.r === "w" ? T2.r : q2.r === "l" ? -1 : q2.r === "s" ? 0 : null; }).filter((v) => v != null);

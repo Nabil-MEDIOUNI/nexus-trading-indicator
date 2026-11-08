@@ -1107,6 +1107,27 @@ trades a year, above the random entry. The win rate and the scratches are writte
 **Then** the best of round 5 is played on the strict player with the stop move (two legs: the trade to the move level,
 then from the move with the stop at the entry), before anything is called better than G1.
 
+## 2026-11-08 09:20, phase 2 round 6: continuation on the search engine
+
+Written before round 6 runs. Phase 1's step 6 found no continuation trade on 2022 to 2025 (0 of 120 variants, the first
+5m close beyond the level -0.001R a trade). Round 6 asks again with the engine of phase 2, every year 2019 to 2026 a judge.
+
+**The moments** (`continuation.js <set>` on unseen, learning and sealed, writing `cont-paths.jsonl` with the map built at
+each moment, now with whole prices): the first 5m close beyond the Asia level, and the first 5m break with the push. The
+trade goes the push's way.
+
+**Round 6 plays** (`search.js <set> c1`): a market at the first close, a market at the break close, and a limit back at
+the Asia level after the first close. The stop at 50, 75, 100 and 125 percent of the distance to the far side of the
+level (the lowest low since the touch on a high touch, the highest high on a low touch). The target 1R, 1.2R, 1.5R, 2R,
+or the nearest level between 1R and 2R in front, else 1.5R.
+
+**Round 6 read** (`yearly.js c1 --plays c1`, the filters `score.js` `FILTERS.c1`): every event, the crowd (4 or more other
+coins at the same side) and its opposite, a fake move first, London opened in the third of the box far from the level,
+the touch volume 1 to 2 times or 4 times or more, the daily, 4H and 1H with the push, the 15m swing with the push, the
+moment within 15 or 30 minutes, the touch in the first hour or after 120 minutes, and the crowd with each of the four
+leans of step 6. A slice counts when its R a trade is above 0 in 7 of 8 years, it keeps 30 trades a year and beats the
+random entry. Then the best go to the strict player as the reversal did.
+
 ## The register of tries
 
 | Date | Step | The rule in one line | Trades | Won | R a trade | Years held | Shuffled | Decision |

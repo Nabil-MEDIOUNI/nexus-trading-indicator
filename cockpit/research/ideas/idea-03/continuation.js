@@ -71,7 +71,7 @@ function breaks(bars, tfMs) {
 
 function main() {
   const set = process.argv[2];
-  if (set !== "learning") { console.error("usage: node cockpit/research/ideas/idea-03/continuation.js learning"); process.exit(2); }
+  if (!["learning", "unseen", "sealed"].includes(set)) { console.error("usage: node cockpit/research/ideas/idea-03/continuation.js <learning|unseen|sealed>"); process.exit(2); } // phase 2 round 6 reads every set
   const dir = C.dataRoot(set), from = Date.parse(C.SETS[set].from + "T00:00:00Z"), to = Date.parse(C.SETS[set].to + "T00:00:00Z");
   const db = new DatabaseSync(require("../../../tools/data-home.js").historyDb(), { readOnly: true });
   const rows = [], recs = [];
