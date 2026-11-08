@@ -39,6 +39,8 @@ WORDS = {
     "K2": "Idea 1, pullback reversal: London retraced first, the daily swing with the trade, at the 5m change of character's close, stop 0.25 ATR past the sweep, 1.2R",
     # phase 8 round 18 (rules.md 2026-11-08 19:05): the first 5m close beyond without the wide Asia skip, in the book B5
     "K1W-5c": "Idea 1, fake move continuation: London moved the other way first, the first 5m close beyond, stop 1 ATR past the far side, 1.2R, the coins skip only",
+    # phase 8 round 19b (rules.md 2026-11-08 19:35): the trader's straight day trades, apart from the book
+    "S1": "Idea 1, straight day reversal like the trader's (not in the book, break even 2019 to 2026): 5m change of character, daily against, stop 0.1 ATR past the sweep, 1.5R",
 }
 K1 = ("K1W-5c", "K1-15c", "K1-5b", "K1-15b")
 
@@ -75,6 +77,12 @@ def findings():
                 ]
         with open(os.path.join(root, "play3-K2.jsonl"), encoding="utf-8") as f:
             rows += [dict(json.loads(x), cat="K2") for x in f if x.strip()]
+        with open(os.path.join(root, "play3-S1.jsonl"), encoding="utf-8") as f:
+            rows += [
+                dict(json.loads(x), cat="S1")
+                for x in f
+                if x.strip() and json.loads(x).get("exit") in ("target", "stop")
+            ]
         for t in rows:
             words = WORDS[t["cat"]]
             out.append(

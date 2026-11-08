@@ -209,6 +209,24 @@ SETUPS["K1W-5c-1.2"] = dict(
 )
 
 
+# phase 8 round 19b (rules.md 2026-11-08 19:35): the trader's straight day trades, shown apart from the book (break even)
+def _against_daily(c, r):
+    d = c["week"].get("d_swing")
+    return (d == "up" and r["side"] == -1) or (d == "down" and r["side"] == 1)
+
+
+SETUPS["S1"] = {
+    "src": "paths.jsonl",
+    "moment": "5m",
+    "kind": "market",
+    "atr": 0.1,
+    "target": 1.5,
+    "cond": lambda c, r: (
+        c["london"].get("path_to_touch") == "straight" and _against_daily(c, r)
+    ),
+}
+
+
 def atr15(b15, at, n=14):
     """The 15m average range (ATR 14) of the candles closed by `at`, as search.js and pierce.js read it."""
     k = 0

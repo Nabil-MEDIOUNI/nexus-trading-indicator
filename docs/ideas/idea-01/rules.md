@@ -2009,6 +2009,34 @@ first 5m close beyond at 1.2R with only the coins skip and the risk cap, on the 
 K1W-5c in place of K1-5c, read as round 15.
 
 
+## 2026-11-08 19:31, phase 8 round 19: the trader's straight day trades, the same trigger with a stop and target that fit
+
+The trader (2026-11-08 19:30): "i am certain i like to take trades that look like them at that exact date and coin, it may
+be different R to fit, but not to say they are invalid as trades". Written before the run. 18 of the 27 locked trades are
+straight days, entered at the 5m change of character. The baseline to beat is the book B5 (106 a year, 55.9 percent,
++0.245R, 21 passed and 1 failed): a round is adopted only when the book with it is better on accounts and R a trade and has
+more trades a year.
+
+**The cells** (`straight19.js`, the racer's grids m1 and m4 on straight days): the 5m change of character at its close and at
+its line, every stop (past the extreme by 0 to 1 ATR, half or three quarters of the sweep, beyond the nearest level, the 1H
+and 4H internal point, the previous day's level) and every target (1 to 2.5R, the nearest and the first level, the 1H and 4H
+internal leg's 0 and extensions), the trader's floor, split by the daily's way (with, against, either). **A cell holds**
+when on each of 2019 to 2021, 2022 to Nov 2025 and the last year it has 50 trades or more and +0.05R or more. Every cell is
+a try. **The trader's check**: for each cell that holds, how many of the 18 straight day locked trades it takes (the same
+coin, date and side, filled within 30 minutes) and how many of those it wins.
+
+If a cell holds and takes the trader's trades, it is played on the strict player and joins the book only if the book beats
+B5.
+
+
+## 2026-11-08 19:35, phase 8 round 19b: the trader's straight day trades on the Backtest page, apart from the book
+
+Written before the run. Round 19 found no straight day cell above 0R in every period, but the trader takes these trades and
+they are valid trades. One category is played on the strict player and shown on the Backtest page apart, named as break even
+over the years, never in the book: S1, the 5m change of character on a straight day with the daily against the trade, a
+market at its close, the stop 0.1 ATR past the sweep, 1.5R (racer: 40 to 42 percent, -0.015, +0.024, -0.020R, it takes 8 of
+the 19 straight day locked trades and wins 7).
+
 ## The register of tries
 
 | Date | Step | The rule in one line | Trades | Won | R a trade | Years held | Shuffled | Decision |
@@ -2069,3 +2097,4 @@ K1W-5c in place of K1-5c, read as round 15.
 | 2026-11-08 18:53 | P8 r16 | the straight days, every fact value against the 5m reversal at 1R, 1.2R and the nearest level, 20 shuffles | 1,713 tries | 0 values hold | luck 0.1 | 3 periods | | no progress on straight days: they are noise for every trade type, the edge is on the other paths |
 | 2026-11-08 18:56 | P8 r17 | the book B4: K1 and K2 at 1.2R and K3 (G1 off straight days) | 1 try | 55.8 percent | +0.251R, 21 passed, 2 failed | every period above 0R | | progress: the best book so far |
 | 2026-11-08 19:09 | P8 r18 | the first 5m close beyond without the wide Asia skip, the book B5 | 1 try | 55.9 percent | +0.245R, 21 passed, 1 failed, 106 a year | every period above 0R | | progress: a little, the current best book |
+| 2026-11-08 19:35 | P8 r19 | the 5m change of character on straight days, every stop and target, by the daily | 546 tries | none holds | the best about 0R in every period | 3 periods | takes 7 or 8 of 19 locked straight day trades | no progress: break even, shown on the Backtest page apart, not in the book |
