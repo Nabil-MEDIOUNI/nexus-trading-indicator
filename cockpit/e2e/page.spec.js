@@ -116,7 +116,10 @@ test.describe("the desk (D154)", () => {
     await page.locator('.rp-src [data-src="backtest"]').click();
     await expect(page.locator("#rpEquity svg")).toBeVisible();
     const m = await page.evaluate(() => {
-      const tops = [...document.querySelectorAll(".rp-tile .rp-v")].map((v) => Math.round(v.getBoundingClientRect().top));
+      // 2026-11-08, device round 4: the seven tiles may take two full rows (Total takes two places): the values of each row of
+      // tiles on one line
+      const tops = [...document.querySelectorAll(".rp-tile")].map((t) => Math.round(t.getBoundingClientRect().top) + "|" + Math.round(t.querySelector(".rp-v").getBoundingClientRect().top - t.getBoundingClientRect().top));
+      const tileRows = new Set([...document.querySelectorAll(".rp-tile")].map((t) => Math.round(t.getBoundingClientRect().top))).size;
       const out = [], over = [];
       for (const s of document.querySelectorAll(".rp-chart svg")) {
         const W = s.getBoundingClientRect(), ts = [...s.querySelectorAll("text")].map((t) => [t.textContent, t.getBoundingClientRect()]);
@@ -125,9 +128,10 @@ test.describe("the desk (D154)", () => {
       }
       const cards = [...document.querySelectorAll(".rp-flow > .rp-card")].map((c) => c.getBoundingClientRect()), holes = [];
       for (const c of cards) { const below = cards.filter((d) => Math.abs(d.left - c.left) < 2 && d.top > c.top).sort((a, b) => a.top - b.top)[0]; if (below && below.top - c.bottom > 16) holes.push(Math.round(below.top - c.bottom)); }
-      return { one: new Set(tops).size, out, over, holes };
+      return { one: new Set(tops).size, tileRows, out, over, holes };
     });
-    expect(m.one).toBe(1);
+    expect(m.one).toBe(m.tileRows);
+    expect(m.tileRows).toBeLessThanOrEqual(2);
     expect(m.out).toEqual([]);
     expect(m.over).toEqual([]);
     expect(m.holes).toEqual([]);

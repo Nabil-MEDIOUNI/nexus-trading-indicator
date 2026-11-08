@@ -279,6 +279,19 @@ const LabView = (function () {
     if (!famAsked) { famAsked = true; fetch("/api/edge/families", { cache: "no-store" }).then((r) => r.json()).then((j) => { famRecord = new Map((j.families || []).map((x) => [x.family, x])); setupRank = new Map((j.setups || []).map((x) => [String(x.key).toLowerCase(), x])); if (isFound()) paintList(); else paintDetail(); }).catch(() => { famRecord = null; }); }
     return !famRecord || !famRecord.size || famRecord.has(shortSetup(f.setup));
   }
+  // 2026-11-08, device round 4: an empty Forward, Live or Backtest list says why it is empty and what fills it, centred in
+  // its frame on a phone and a tablet, in the trade's place from 1280 (the list keeps the title only)
+  let listEmpty = false, lastEmptyKey = "";
+  const filtersOn = () => !!($("labSearch").value.trim() || $("labWhen").value || ["labKz", "labTf", "labSetup", "labResult", "labYear", "labCoin", "labSide", "labDays"].some((id) => $(id).value));
+  const EMPTY = {
+    forward: ["pulse", "No forward trade yet", "Each trade the detector closes live shows here. The detector starts with the play button at the top."],
+    live: ["live", "No live trade now", "The trades the detector is forming or holding show here while it runs."],
+    backtest: ["backtest", "No backtest trade yet", "An idea's trades come here in one import from its book."],
+  };
+  function emptyState() {
+    const [icon, title, why] = filtersOn() ? ["filter", "No trade matches these filters", "Clear the filters or pick another date."] : EMPTY[filter.kind] || EMPTY.backtest;
+    return `<div class="lab-empty-state"><span class="lab-empty-ic">${ICN(icon)}</span><p class="t">${esc(title)}</p><p class="why">${esc(why)}</p>${filtersOn() ? '<button type="button" class="btn sm" data-lab-clear-all>Clear the filters</button>' : ""}</div>`;
+  }
   function filteredFound(anyResult, anyDate) {
     const q = $("labSearch").value.trim().toLowerCase(), kz = $("labKz").value, tf = $("labTf").value, st = filter.found, su = $("labSetup").value;
     const rng = anyDate ? null : whenRange(), res = anyResult ? "" : $("labResult").value, yr = $("labYear").value, coin = $("labCoin").value, side = $("labSide").value, days = $("labDays").value;
@@ -363,7 +376,8 @@ const LabView = (function () {
       `<span class="row2">${rankHtml(f)}<span class="nm"${filter.kind ? ` title="${esc(f.setup)}"` : ""}>${esc(filter.kind ? shortSetup(f.setup) : f.setup)}</span></span>` +
       `<span class="row3"><span>${esc(berlin.format(new Date(f.orderAt)))}</span>${setupTag(f)}${filter.kind ? "" : `${f.adjusted ? '<span class="lab-state" data-tip="A loser as found: shown with the stop that would have held, in hindsight">Adjusted stop</span>' : ""}${livePill(f)}${f.busy ? `<span class="lab-state" data-live="busy" data-tip="Another trade of this coin is open: ${esc(f.busy.setup)}. Your call.">Busy coin</span>` : ""}${FOUND_STATE[f.status] || ""}`}${f.archived ? '<span class="lab-state" data-live="left" data-tip="Its setup left the detector when the backtest was used: kept as history, out of the records">Setup left</span>' : ""}</span></button></li>`) +
       pg.pager ||
-      `<li class="lab-empty">${found.length ? "Nothing found matches these filters." : "Nothing found yet. The finder runs from cockpit/tools/find-setups.js."}</li>`;
+      (filter.kind ? `<li class="lab-empty">${emptyState()}</li>` : `<li class="lab-empty">${found.length ? "Nothing found matches these filters." : "Nothing found yet. The finder runs from cockpit/tools/find-setups.js."}</li>`);
+    listEmpty = !pg.rows.length;
     // D153: the forward test and the backtest open on their first trade, so the chart beside the list is always one of them
     // an address that waits for its trade (pendingRoute, pendingFoundRoute, or a trade page in the address bar) wins over the first trade
     const waiting = () => pendingRoute || pendingFoundRoute || /^\/(live|forward|backtest)\/trade\/./.test(location.pathname);
@@ -753,6 +767,10 @@ const LabView = (function () {
   function paintList() {
     paintFilters();
     paintListBody();
+    const box = $("labItems").closest(".lab"); if (box) box.classList.toggle("lab-is-empty", isFound() && !!filter.kind && listEmpty); // the frame as tall as its words
+    // the trade's place says why the list is empty: painted again when that changes and no trade is open
+    const emptyKey = isFound() && filter.kind && listEmpty ? `${filter.kind}|${filtersOn()}` : "";
+    if (emptyKey !== lastEmptyKey) { lastEmptyKey = emptyKey; if (isFound() && filter.kind && !curFound && active) paintDetail(); }
     restackDays();
     if (followCur) showCur();
   }
@@ -1436,7 +1454,7 @@ const LabView = (function () {
     const box = el.closest(".lab"); if (box) box.classList.toggle("lab-nochart", !(t || (isFound() && curFound && foundById(curFound)) || draft || picking || loading));
   }
   function paintDetailNow(el, t) {
-    if (isFound()) { paintTalk(null); const f = foundById(curFound); if (f) setTimeout(() => paintCheck(f), 0); el.innerHTML = f ? foundHtml(f) : `<p class="lab-empty">${filter.kind ? "Pick a trade on the left." : "Pick a found setup on the left. Each is only a position: you judge it, nothing is read before."}</p>`; paintBar(); return; }
+    if (isFound()) { paintTalk(null); const f = foundById(curFound); if (f) setTimeout(() => paintCheck(f), 0); el.innerHTML = f ? foundHtml(f) : filter.kind && listEmpty ? `<div class="lab-empty lab-empty-big">${emptyState()}</div>` : `<p class="lab-empty">${filter.kind ? "Pick a trade on the left." : "Pick a found setup on the left. Each is only a position: you judge it, nothing is read before."}</p>`; paintBar(); return; }
     if (picking || !t) paintTalk(null);
     if (picking) { el.innerHTML = pickHtml(); paintBar(); return; }
     if (draft && !t) {
@@ -1967,6 +1985,10 @@ const LabView = (function () {
     else if (id === "labFoundUntake") foundAction("/api/lab/findings/untake", { id: f.id }, () => { if (f.tradeId) trades = (trades || []).map((t) => (t.id === f.tradeId ? Object.assign({}, t, { deletedAt: Date.now() }) : t)); if (typeof toast === "function") toast("Removed from review. The trade stays here.", false); const b = $("labFoundTake"); if (b) b.focus(); }); // D158
   });
   const refilter = () => { page = 0; paintList(); };
+  document.addEventListener("click", (e) => { // the empty list's Clear the filters: the search, the date and every filter
+    if (!(e.target.closest && e.target.closest("[data-lab-clear-all]"))) return;
+    $("labSearch").value = ""; $("labWhen").value = ""; $("labRange").hidden = true; $("labClear").click();
+  });
   $("labClear").addEventListener("click", () => { for (const id of ["labGrade", "labKz", "labTf", "labSetup", "labResult", "labYear", "labCoin", "labSide", "labDays"]) $(id).value = ""; $("labSort").value = "new"; refilter(); });
   document.addEventListener("click", (e) => { const d = document.querySelector("#labTab .lab-more"); if (d && d.open && !d.contains(e.target)) d.open = false; });
   document.addEventListener("keydown", (e) => { const d = document.querySelector("#labTab .lab-more"); if (e.key === "Escape" && d && d.open) { d.open = false; d.querySelector("summary").focus(); } });
@@ -2362,9 +2384,9 @@ const LabView = (function () {
     else if (draft) startNew(draft);
   }
   function hide() {
+    document.documentElement.classList.remove("lab-on"); // the boot script sets it for a page it does not know, before the Lab ever showed
     if (!active) return;
     active = false;
-    document.documentElement.classList.remove("lab-on");
     ChartView.unmount(); ChartView.closeTrade(); // the chart is back in its place first: its cover is sized for it
   }
   // the trade page's address (D148): a taken trade at /trade/<id>, a found trade at /backtest/trade/<id>, the lists at their view's address

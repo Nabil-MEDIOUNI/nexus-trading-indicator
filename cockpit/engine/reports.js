@@ -59,7 +59,10 @@
   const byCoin = (trades) => byKey(trades, (t) => t.coin, "No coin");
   const byKillzone = (trades) => byKey(trades, (t) => KZ_NAME[t.sess] || (t.sess ? String(t.sess) : null), "Outside the sessions");
   const byTimeframe = (trades) => byKey(trades, (t) => t.tf, "No timeframe");
-  const byWeekday = (trades) => byKey(trades, (t) => weekday(t.entryTime || t.exitAt), "No day");
+  // the days in week order, Monday first (most trades first hid the week's shape), a trade with no day last
+  const DAYS = ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"];
+  const dayRank = (name) => (DAYS.includes(name) ? DAYS.indexOf(name) : DAYS.length);
+  const byWeekday = (trades) => byKey(trades, (t) => weekday(t.entryTime || t.exitAt), "No day").sort((a, b) => dayRank(a.name) - dayRank(b.name));
   // what each kind of mistake cost: the trades tagged with it, their total and average R (the Journal's mistakes tags)
   function byMistake(trades) {
     const groups = new Map();

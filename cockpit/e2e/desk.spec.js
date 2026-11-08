@@ -2155,4 +2155,153 @@ test.describe("the desk", () => {
     expect(r.lines).toBe(1);
   });
 
+  // 2026-11-08, device round 4: Forward, Accounts, Statistics and Improve on every device
+  // a grid's rows are full when each row runs from the grid's left edge to its right edge
+  const rowsOf = (page, q) => page.evaluate((sel) => {
+    const g = document.querySelector(sel), gr = g.getBoundingClientRect(), rows = new Map();
+    for (const c of g.children) { const r = c.getBoundingClientRect(), k = Math.round(r.top); if (!rows.has(k)) rows.set(k, []); rows.get(k).push(r); }
+    return [...rows.values()].map((rs) => ({ n: rs.length, left: Math.round(Math.min(...rs.map((r) => r.left)) - gr.left), right: Math.round(gr.right - Math.max(...rs.map((r) => r.right))) }));
+  }, q);
+  // what sticks out to the right of its own card or the window, and any box that scrolls sideways
+  const cutIn = (page, q) => page.evaluate((sel) => {
+    const vw = document.documentElement.clientWidth, out = [];
+    for (const el of document.querySelectorAll(`${sel} *`)) {
+      const r = el.getBoundingClientRect(); if (!r.width) continue;
+      const box = (el.closest(".rp-card, .rp-tile") || document.querySelector(sel)).getBoundingClientRect();
+      if (r.right > Math.min(vw, box.right) + 1) out.push(`${el.tagName}.${el.className}: ${el.textContent.trim().slice(0, 20)}`);
+    }
+    const sideways = [...document.querySelectorAll(`${sel} *`)].filter((el) => el.scrollWidth > el.clientWidth + 1 && /auto|scroll/.test(getComputedStyle(el).overflowX)).map((el) => el.className);
+    return { out: out.slice(0, 5), sideways, page: document.documentElement.scrollWidth > vw };
+  }, q);
+
+  for (const width of [390, 740]) test(`Statistics on a phone at ${width}px: the tiles in full rows, every table inside its card at its full width, the days Monday first`, async ({ page }) => {
+    // the round's findings: Quality alone in its row, the families' table cut on the right, By weekday cut at "Tota" and in
+    // the order of its counts, the tables as narrow as their words inside a card
+    await page.setViewportSize({ width, height: 900 });
+    await home(page); await seed(page);
+    await page.goto(`/stats?asof=${ASOF}`);
+    await page.locator('.rp-src [data-src="system"]').click();
+    await expect(page.locator(".rp-tiles-vs .rp-tile")).toHaveCount(7);
+    await expect(page.locator("#rpEquity svg")).toBeVisible();
+    const rows = await rowsOf(page, "#reportsBody > .rp-tiles");
+    for (const r of rows) { expect(r.left, JSON.stringify(rows)).toBeLessThanOrEqual(1); expect(r.right, JSON.stringify(rows)).toBeLessThanOrEqual(1); }
+    expect(rows.length).toBeLessThanOrEqual(width < 480 ? 4 : 3);
+    const cut = await cutIn(page, "#reportsBody");
+    expect(cut.out).toEqual([]);
+    expect(cut.sideways).toEqual([]);
+    expect(cut.page).toBe(false);
+    // every table as wide as its card's inside
+    const narrow = await page.evaluate(() => [...document.querySelectorAll("#reportsBody .rp-card .rp-table")].filter((t) => { const c = t.closest(".rp-card"), cs = getComputedStyle(c); return t.getBoundingClientRect().width < c.clientWidth - parseFloat(cs.paddingLeft) - parseFloat(cs.paddingRight) - 1; }).length);
+    expect(narrow).toBe(0);
+    // the families: every number reachable, the forward test's beside the backtest's
+    await expect(page.locator(".rp-edge-t tbody tr").first()).toBeVisible();
+    const days = await page.evaluate(() => { const card = [...document.querySelectorAll("#reportsBody .rp-card")].find((c) => c.querySelector("h3").textContent === "By weekday"); return [...card.querySelectorAll("tbody th")].map((th) => th.textContent.trim()); });
+    const WEEK = ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"];
+    expect(days.length).toBeGreaterThan(0);
+    expect(days).toEqual([...days].sort((a, b) => WEEK.indexOf(a) - WEEK.indexOf(b)));
+  });
+
+  test("Statistics on every width: the seven tiles fill their rows, each tile's two values side by side", async ({ page }) => {
+    await home(page); await seed(page);
+    for (const [w, h] of [[768, 1024], [1024, 768], [1280, 800], [1440, 900], [1920, 1080]]) {
+      await page.setViewportSize({ width: w, height: h });
+      await page.goto(`/stats?asof=${ASOF}`);
+      await page.locator('.rp-src [data-src="system"]').click();
+      await expect(page.locator(".rp-tiles-vs .rp-tile")).toHaveCount(7);
+      const rows = await rowsOf(page, "#reportsBody > .rp-tiles");
+      for (const r of rows) { expect(r.left, `${w}: ${JSON.stringify(rows)}`).toBeLessThanOrEqual(1); expect(r.right, `${w}: ${JSON.stringify(rows)}`).toBeLessThanOrEqual(1); }
+      // each tile's backtest and forward side by side, none stacked
+      const stacked = await page.evaluate(() => [...document.querySelectorAll("#reportsBody .rp-tile .rp-vs")].filter((vs) => { const [a, b] = vs.children; return Math.abs(a.getBoundingClientRect().top - b.getBoundingClientRect().top) > 1; }).length);
+      expect(stacked, `${w}px`).toBe(0);
+      const cut = await cutIn(page, "#reportsBody");
+      expect(cut.out, `${w}px`).toEqual([]);
+      expect(cut.page).toBe(false);
+    }
+  });
+
+  // three accounts, the running one with an open trade, made up in the browser (nothing is written)
+  const ACCOUNTS = (() => {
+    const H = 3600000, t0 = ASOF - 20 * 24 * H;
+    const tr = (k, coin, side, R, family) => ({ id: "x" + k, coin, tf: "5m", side, family, orderAt: t0 + k * 30 * H, exitAt: R == null ? null : t0 + k * 30 * H + 3 * H, R, pnlPct: R });
+    return {
+      state: { targetPct: 10, floorPct: -6, today: { dayStart: ASOF - 5 * H, stopped: false, lostPct: 0, budgetPct: 1 } },
+      accounts: [
+        { n: 3, start: ASOF - 6 * 24 * H, end: null, result: null, equityPct: 2.35, peakPct: 3.1, lowPct: -1.2, trades: [tr(14, "BTC", 1, 1.5, "London Asia sweep, wick fill"), tr(15, "ETH", -1, -1, "London Asia sweep"), tr(16, "SOL", 1, null, "London Asia sweep")] },
+        { n: 2, start: t0, end: ASOF - 6 * 24 * H, result: "passed", equityPct: 10.2, peakPct: 10.2, lowPct: -2.4, trades: [tr(1, "XRP", 1, 1.5, "Idea 1")] },
+        { n: 1, start: t0 - 30 * 24 * H, end: t0, result: "failed", equityPct: -6.1, peakPct: 1.5, lowPct: -6.1, trades: [] },
+      ],
+    };
+  })();
+  for (const [w, h] of [[390, 844], [768, 1024], [1024, 768], [1440, 900]]) test(`Accounts at ${w}px: a side gutter, the tiles in full rows, every account and every trade whole, every number on screen`, async ({ page }) => {
+    // the round's findings: on a phone the title touched the screen's edge (the page kept the review list's frame), Trades sat
+    // alone in its row, Every account and its trades were cut on the right
+    await page.setViewportSize({ width: w, height: h });
+    await page.route(/\/api\/accounts$/, (r) => r.fulfill({ json: ACCOUNTS }));
+    await page.goto(`/accounts?asof=${ASOF}`);
+    await expect(page.locator("#accountsBody tr.ac-trade").first()).toBeVisible();
+    expect(await page.evaluate(() => document.documentElement.classList.contains("lab-on"))).toBe(false);
+    const left = await page.locator("#accountsBody h2").evaluate((e) => e.getBoundingClientRect().left);
+    expect(left).toBeGreaterThanOrEqual(12);
+    const rows = await rowsOf(page, "#accountsBody > .rp-tiles");
+    for (const r of rows) { expect(r.left, JSON.stringify(rows)).toBeLessThanOrEqual(1); expect(r.right, JSON.stringify(rows)).toBeLessThanOrEqual(1); }
+    if (w < 768) expect(rows.map((r) => r.n)).toEqual([1, 2, 2]);
+    const cut = await cutIn(page, "#accountsBody");
+    expect(cut.out).toEqual([]);
+    expect(cut.sideways).toEqual([]);
+    expect(cut.page).toBe(false);
+    // every number of an account and of a trade is on screen (no column hidden), each with its name
+    const row = page.locator('#accountsBody tr.ac-row[data-acc="3"]');
+    for (const want of ["+2.35%", "+3.1%", "-1.2%", "Running"]) await expect(row).toContainText(want);
+    const hidden = await page.evaluate(() => [...document.querySelectorAll("#accountsBody tr.ac-row td, #accountsBody tr.ac-trade td")].filter((td) => !td.getBoundingClientRect().width).length);
+    expect(hidden).toBe(0);
+    if (w < 860) {
+      const label = await page.locator("#accountsBody tr.ac-trade td[data-l]").first().evaluate((e) => getComputedStyle(e, "::before").content);
+      expect(label).toBe('"Setup"');
+    }
+    // a trade still opens from anywhere on it
+    await page.locator("#accountsBody tr.ac-trade").first().click();
+    await expect.poll(() => page.evaluate(() => location.pathname)).toMatch(/^\/(live|forward)\/trade\//);
+  });
+
+  for (const [w, h] of [[390, 844], [768, 1024], [1024, 768], [1440, 900]]) test(`Forward with no trade at ${w}px: says why and what fills it, in a frame that fits the device`, async ({ page }) => {
+    // the round's finding: at 768px a frame of the window's height held one line, "Nothing found matches these filters"
+    await page.setViewportSize({ width: w, height: h });
+    await home(page);
+    await page.goto(`/forward?asof=${ASOF}`);
+    const state = w >= 1280 ? page.locator("#labDetail .lab-empty-state") : page.locator("#labItems .lab-empty-state");
+    await expect(state.locator(".t")).toHaveText("No forward trade yet");
+    await expect(state.locator(".why")).toContainText("detector");
+    await expect(page.locator("#labItems")).not.toContainText("Nothing found matches");
+    if (w >= 1280) {
+      await expect(page.locator("#labItems .lab-empty-state .t")).toBeVisible();
+      await expect(page.locator("#labItems .lab-empty-state .why")).toBeHidden();
+    }
+    if (w >= 768 && w < 1280) {
+      const frame = await page.locator("#labTab .lab").evaluate((e) => e.getBoundingClientRect().height);
+      expect(frame).toBeLessThan(h * 0.6);
+    }
+    expect(await page.evaluate(() => document.documentElement.scrollWidth > document.documentElement.clientWidth)).toBe(false);
+    // with a filter on, it says so and clears it
+    await page.locator("#labSearch").fill("nothing like this");
+    await expect(page.locator(".lab-empty-state .t").first()).toHaveText("No trade matches these filters");
+    await page.locator("[data-lab-clear-all]:visible").first().click();
+    await expect(page.locator("#labSearch")).toHaveValue("");
+    await expect(state.locator(".t")).toHaveText("No forward trade yet");
+  });
+
+  test("Improve on a phone: the steps one under the other, the result tabs share the row, each 44px tall", async ({ page }) => {
+    await page.setViewportSize({ width: 390, height: 844 });
+    await page.route(/\/api\/improve$/, (r) => r.fulfill({ json: IMPROVE_FULL }));
+    await page.goto(`/improve?asof=${ASOF}`);
+    await expect(page.locator("[data-im-tab]")).toHaveCount(4);
+    const tabs = await page.locator("[data-im-tab]").evaluateAll((els) => els.map((e) => e.getBoundingClientRect()).map((r) => ({ top: Math.round(r.top), h: r.height, right: r.right })));
+    for (const t of tabs) expect(t.h).toBeGreaterThanOrEqual(44);
+    expect(new Set(tabs.map((t) => t.top)).size).toBe(1);
+    const row = await page.locator(".im-tabs").evaluate((e) => e.getBoundingClientRect());
+    expect(Math.abs(tabs[3].right - row.right)).toBeLessThanOrEqual(1); // they share the row to its end
+    const cards = await page.locator(".im-grid > .im-card").evaluateAll((els) => els.map((e) => Math.round(e.getBoundingClientRect().left)));
+    expect(new Set(cards).size).toBe(1); // one under the other
+    expect(await page.evaluate(() => document.documentElement.scrollWidth > document.documentElement.clientWidth)).toBe(false);
+  });
+
 });

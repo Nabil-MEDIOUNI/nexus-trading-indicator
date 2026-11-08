@@ -98,3 +98,11 @@ test("the breakdowns of 9,000 trades take under 250 ms", () => {
   }
   assert.ok(best < 250, `${Math.round(best)} ms`);
 });
+
+test("by weekday reads Monday first, in week order, whatever day has the most trades", () => {
+  // t0 is a Monday 10:00 Berlin: three on Friday, one on Monday, two on Wednesday
+  const at = (d) => t0 + d * DAY;
+  const list = R.byWeekday([trade(1, 1, "", at(4)), trade(2, 1, "", at(4)), trade(3, -1, "", at(4)), trade(4, 1, "", at(0)), trade(5, 1, "", at(2)), trade(6, -1, "", at(2))]);
+  assert.deepStrictEqual(list.map((x) => x.name), ["Monday", "Wednesday", "Friday"]);
+  assert.deepStrictEqual(list.map((x) => x.n), [1, 2, 3]);
+});

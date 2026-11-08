@@ -99,7 +99,7 @@ module.exports = function spacingAudit(root, min = 6, minFont = 11, skip = null)
   // other blocks keeps at least `min` px between its edge and what it holds, and about as much below as above
   const room = [];
   for (const c of R.querySelectorAll("div, section, article, aside, li, dialog, form, details")) {
-    if (!vis(c) || joined(c) || c.matches("button, .lab-msg *, [role=tabpanel], main, body > *, aside")) continue; // a page or a tab panel is the frame, no card
+    if (!vis(c) || joined(c) || c.matches("button, .lab-msg *, [role=tabpanel], main, body > *, aside, .lab")) continue; // a page or a tab panel is the frame, no card (the review page's frame too: since 2026-11-08 an empty list's frame on a tablet is as tall as its words, its panels run to its edges)
     const s = getComputedStyle(c); if (!/^(block|flex|grid|list-item)$/.test(s.display)) continue;
     // a card: a fill of its own, a border all round or a shadow (a section with a dividing line is no card)
     const fill = s.backgroundColor && !/rgba\(0, 0, 0, 0\)|transparent/.test(s.backgroundColor), ring = ["Top", "Right", "Bottom", "Left"].every((k) => parseFloat(s[`border${k}Width`]) > 0 && s[`border${k}Style`] !== "none");

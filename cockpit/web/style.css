@@ -209,7 +209,6 @@ a.btn, a.btn:hover, a.rail-btn { text-decoration: none; }
 .jr-block { padding: 4px 0 28px; scroll-margin-top: calc(var(--topbar-h, 49px) + 12px); }
 /* the heading lines up with the toolbar and the table under it, 16px in from the card (2026-11-06: it sat on the edge) */
 .jr-block > h3 { margin: 0; padding: 16px 16px 0; font-size: var(--text-lg, 17px); font-weight: 600; }
-@media (max-width: 900px) { .jr { grid-template-columns: 1fr; }  }
 /* D148: the list the trade panel shows is decided by the area (the Journal's trades, the Backtest's Found), not by a switch */
 .lab-switch:has(#labSrcK) { display: none; }
 /* the notification centre (D150): the shared dialog, one list */
@@ -594,7 +593,7 @@ body { display: flex; flex-direction: column; min-height: 100vh; min-height: 100
 /* Only controls show a focus ring. Containers that receive focus from code (skip link, dialogs) show none. */
 main:focus, main:focus-visible, section:focus, .tbl-wrap:focus, .tbl-wrap:focus-visible, dialog:focus, dialog:focus-visible, .drawer-body:focus-visible, .trades tbody tr:focus, .trades tbody tr:focus-visible { outline: none; }
 .tbl-wrap { overflow-x: auto; }
-@media (min-width: 1100px) { .tbl-wrap { overflow-x: visible; } }
+@media (min-width: 1280px) { .tbl-wrap { overflow-x: visible; } }
 
 .more { display: flex; align-items: center; justify-content: center; gap: 16px; padding: 16px 0 4px; color: var(--ink2); font-size: var(--text-sm); }
 .more[hidden] { display: none; }
@@ -735,10 +734,8 @@ table.trades { width: 100%; table-layout: auto; border-collapse: collapse; }
 .activity .spin, .btn.busy .ic, .menu-btn.busy .ic { animation: spin .9s linear infinite; }
 .btn.busy, .menu-btn.busy { cursor: progress; opacity: .75; }
 
-/* Narrow screens: every list lets its least useful column go, first at 1299px, then at 1099px. */
-@media (max-width: 1299px) {  }
-@media (max-width: 1599px) {  } /* the Why column of Enter now: its text is in the tooltip and the trade window */
-@media (max-width: 1099px) { .t-kz, .hide-narrow { display: none; } .tbl-wrap { overflow-x: auto; } .activity { max-width: 200px; } }
+/* Below a large laptop (1280) every list lets its least useful column go */
+@media (max-width: 1279px) { .t-kz, .hide-narrow { display: none; } .tbl-wrap { overflow-x: auto; } .activity { max-width: 200px; } }
 @media (min-width: 1500px) { .wrap { max-width: 1360px; } }
 @media (min-width: 1760px) { .wrap { max-width: 1520px; } }
 
@@ -2000,7 +1997,6 @@ body.lab-resizing { cursor: col-resize; user-select: none; }
 .rp-tip { position: fixed; z-index: 50; padding: 8px 10px; border: 1px solid var(--line); border-radius: 8px; background: var(--surface); box-shadow: 0 6px 18px rgba(19, 23, 34, 0.14); font-size: var(--text-xs); pointer-events: none; font-variant-numeric: tabular-nums; }
 .rp-tip p { margin: 0; line-height: 1.5; color: var(--ink2); }
 .rp-tip b { color: var(--ink); }
-@media (max-width: 900px) { .rp-tiles { grid-template-columns: repeat(2, minmax(0, 1fr)); } .rp-grid { grid-template-columns: minmax(0, 1fr); } }
 
 /* The shell, second pass (D93): Kraken Pro's top bar in light: 48px, bold section names underlined when active, the
    killzone now. The tooltips live in one layer above the page (shell.js); the CSS tooltips are gone. */
@@ -2344,7 +2340,6 @@ html[data-area="forward"] .lab-sidelinks, html[data-area="backtest"] .lab-sideli
 .rp-edge { margin-top: 16px; }
 .rp-edge .rp-table th[scope="row"] { font-weight: 500; }
 /* D153: five tiles in one row on a wide screen, two on a narrow one */
-@media (min-width: 1100px) { .rp-tiles { grid-template-columns: repeat(5, minmax(0, 1fr)); } }
 /* D154: How it works, a vertical loop of five steps and two short lists, one icon each, everything on one left edge */
 .help-lead { margin: 0 0 16px; color: var(--ink2); }
 .help-ic { flex: none; display: inline-grid; place-items: center; width: 32px; height: 32px; border-radius: 8px; background: var(--hover); color: var(--ink2); }
@@ -2376,11 +2371,11 @@ html[data-area="forward"] .lab-sidelinks, html[data-area="backtest"] .lab-sideli
 .dg-dlg { width: min(860px, calc(100vw - 32px)); }
 .dg-dlg .dg-chain { width: 100%; height: auto; }
 /* D154: on a narrow screen a family's row wraps its record under its name and stays in view while the table scrolls sideways */
-@media (max-width: 1099px) {
+@media (max-width: 1279px) {
   .day-table .grp-row { flex-wrap: wrap; row-gap: 4px; padding: 8px 10px; position: sticky; left: 0; max-width: calc(100vw - 34px); box-sizing: border-box; }
   .day-table .grp-meta { margin-left: 0; gap: 2px 16px; }
 }
-@media (max-width: 1099px) { .day-table { min-width: 600px; } .day-table col.c-mkt { width: 26%; } .day-table col.c-side { width: 14%; } .day-table col.c-px { width: 15%; } .day-table col.c-r { width: 12%; } .day-table col.c-st { width: 18%; } }
+@media (max-width: 1279px) { .day-table { min-width: 600px; } .day-table col.c-mkt { width: 26%; } .day-table col.c-side { width: 14%; } .day-table col.c-px { width: 15%; } .day-table col.c-r { width: 12%; } .day-table col.c-st { width: 18%; } }
 /* D154: the Live bar's switch and menu are one height; the family rows are white, a line above, no grey band */
 #dayTab .day-bar .day-seg { height: 36px; box-sizing: border-box; border-radius: 8px; padding: 3px; }
 #dayTab .day-bar .day-seg button { border-radius: 6px; font-size: var(--text-sm); }
@@ -2657,7 +2652,6 @@ a.brand:focus-visible { outline: 2px solid var(--accent); outline-offset: 4px; }
 .rp-card-h { margin-bottom: 6px; }
 .rp-table th, .rp-table td { padding: 5px 8px; }
 .rp-tile { padding: 10px 12px; }
-@media (max-width: 1100px) {  }
 @media (max-width: 767px) {  }
 /* D157: the setup picture's two lists, each with its title and one line on what it is */
 .dg-h { margin: 14px 0 2px; font-size: var(--text-sm); font-weight: 600; color: var(--ink); }
@@ -2728,7 +2722,6 @@ label:has(> input[type="checkbox"]:not(:disabled)), label:has(> input[type="radi
 .set-where { margin-top: 16px; }
 .set-where summary { cursor: pointer; color: var(--ink2); font-size: var(--text-sm); font-weight: 600; padding: 6px 0; }
 .set-where .set-table { margin-top: 8px; }
-@media (max-width: 1100px) {  }
 .set-body .set-lead { margin: 0 0 16px; }
 /* D157: the trade read again on the 1m candles, under its result */
 .lab-check { margin: 4px 0 0; font-size: var(--text-xs); }
@@ -3082,7 +3075,6 @@ label:has(> input[type="checkbox"]:not(:disabled)), label:has(> input[type="radi
 #dayMine .mine-trig { font-family: var(--mono); color: var(--ink2); }
 #dayMine .mine-empty { padding: 12px 16px; color: var(--ink2); font-size: var(--text-sm); }
 :is(#dayTable, #dayMine) tr.sec .sec-note { margin-left: 12px; font-size: var(--text-sm); color: var(--ink); text-transform: none; letter-spacing: 0; }
-@media (max-width: 900px) { .acct-stats { grid-template-columns: repeat(2, minmax(0, 1fr)); } .acct-s + .acct-s { border-left: 0; } .acct-s:nth-child(even) { border-left: 1px solid var(--line); } .acct-s:nth-child(n + 3) { border-top: 1px solid var(--line); } .acct-s:last-child:nth-child(odd) { grid-column: 1 / -1; border-left: 0; } }
 .day-call.call-take { background: rgba(23, 107, 61, 0.1); color: var(--pos); }
 .day-call.call-wait { background: var(--accent-soft); color: var(--accent); }
 .day-call.call-skip { background: var(--hover); color: var(--ink2); }
@@ -3108,7 +3100,7 @@ label:has(> input[type="checkbox"]:not(:disabled)), label:has(> input[type="radi
 .top-acct-day { display: inline-flex; gap: 6px; padding-left: 8px; border-left: 1px solid var(--line); }
 .top-acct .ic { color: var(--ink3); }
 #pauseBtn[aria-pressed="true"] { color: var(--accent); background: var(--accent-soft); }
-@media (max-width: 900px) { .top-acct .l, .top-acct .ic { display: none; } }
+@media (max-width: 767px) { .top-acct .l, .top-acct .ic { display: none; } }
 @media (max-width: 520px) { .top-acct-day { display: none; } #shortcutsBtn { display: none; } }
 /* D179: the Accounts page (accounts-view.js), Statistics' cards, tiles and table */
 .accounts-page .rp-card + .rp-card { margin-top: 12px; }
@@ -3237,7 +3229,6 @@ html[data-tab="day"] .top-acct { display: none; } /* D179: Live shows the accoun
 .ac-trades col.c-mkt { width: 13%; } .ac-trades col.c-side { width: 10%; } .ac-trades col.c-fam { width: auto; } .ac-trades col.c-at { width: 13%; } .ac-trades col.c-held { width: 10%; } .ac-trades col.c-r { width: 9%; }
 .ac-mkt { display: inline-flex; align-items: baseline; gap: 6px; }
 .ac-trades .ac-fam { color: var(--ink2); }
-@media (max-width: 1099px) { .ac-trades { table-layout: auto; } .ac-trades col { width: auto !important; } .ac-table tr.ac-in > td { padding-left: 0; } } /* narrower: the hidden columns leave, the rest size to their cells */
 /* D179: Live's head, second pass: a headline number, aligned facts (labels left, values on one right edge) and one small
    picture a cell; the panel's own cells and colours, nothing new */
 .acct-dash .acct-line { align-items: baseline; }
@@ -3305,7 +3296,7 @@ html[data-tab="day"] .top-acct { display: none; } /* D179: Live shows the accoun
 #dayTable col.c-prog { width: 8%; } #dayTable col.c-st { width: 11%; }
 #dayMine col.c-mkt { width: 16%; } #dayMine col.c-side { width: 8%; } #dayMine col.c-since { width: 10%; } #dayMine col.c-trig { width: 16%; }
 #dayMine col.c-px { width: 8%; } #dayMine col.c-r { width: 8%; } #dayMine col.c-close { width: 10%; } #dayMine col.c-prog { width: 8%; }
-@media (max-width: 1099px) {
+@media (max-width: 1279px) {
   #dayTable col.c-mkt { width: 26%; } #dayTable col.c-side { width: 14%; } #dayTable col.c-px { width: 15%; } #dayTable col.c-r { width: 12%; } #dayTable col.c-st { width: 18%; }
   #dayMine col.c-mkt { width: 22%; } #dayMine col.c-side { width: 12%; } #dayMine col.c-since { width: 12%; } #dayMine col.c-trig { width: 14%; } #dayMine col.c-px { width: 10%; } #dayMine col.c-r { width: 8%; } #dayMine col.c-prog { width: 12%; }
 }
@@ -3355,7 +3346,6 @@ html[data-tab="day"] .top-acct { display: none; } /* D179: Live shows the accoun
 .accounts-page .ac-trades tr.ac-trade td:last-child::after { content: ""; position: absolute; right: 12px; top: 50%; width: 6px; height: 6px; margin-top: -4px; border-right: 1.5px solid var(--ink3); border-top: 1.5px solid var(--ink3); transform: rotate(45deg); }
 .accounts-page .ac-trades tr.ac-trade:hover td:last-child::after { border-color: var(--accent); }
 .accounts-page .ac-trades thead th:last-child { padding-right: 30px; }
-@media (max-width: 1099px) { .accounts-page .ac-table tr.ac-in > td { padding-left: 0; padding-right: 0; } .accounts-page .rp-card { padding: 14px 16px; } }
 .accounts-page :is(.ac-table, .ac-trades) td.num { font-family: var(--font); font-variant-numeric: tabular-nums; }
 .accounts-page .ac-trades .side { display: inline-flex; align-items: center; gap: 4px; line-height: 1; vertical-align: middle; }
 .accounts-page .ac-table tr.ac-in > td { padding-bottom: 12px; border-bottom: 0; }
@@ -3894,4 +3884,155 @@ html.rail-icons .rail-group:first-child .rail-h { display: none; }
 @media (min-width: 1024px) and (max-width: 1279px) {
   .lab-talk, .lab.no-list .lab-talk { right: auto; width: min(520px, calc(100% - 32px)); }
   .lab-talk-back, .lab.no-list .lab-talk-back { right: auto; width: min(552px, 100%); }
+}
+
+/* ---- Device round 4 (2026-11-08): Forward, Accounts, Statistics and Improve on every device. The tile rows, cards and
+   tables follow the width they get (a container), so the rail's names on or off change nothing. ---- */
+
+/* Forward, Live and Backtest with no trade: why the list is empty and what fills it, in the middle of the frame. From 1280 the
+   list and the trade's place sit side by side: the list keeps the title, the trade's place says the rest */
+.lab-items > .lab-empty:has(> .lab-empty-state), .lab-empty-big { padding: 0; }
+.lab-empty-state { display: grid; justify-items: center; gap: 8px; max-width: 380px; margin: 0 auto; padding: clamp(40px, 12vh, 120px) 24px 48px; text-align: center; }
+.lab-empty-ic { display: grid; place-items: center; width: 48px; height: 48px; margin-bottom: 4px; border-radius: 50%; background: var(--accent-soft); color: var(--accent); }
+.lab-empty-ic .ic { width: 22px; height: 22px; }
+.lab-empty-state .t { margin: 0; color: var(--ink); font-size: var(--text-base); font-weight: 600; }
+.lab-empty-state .why { margin: 0; color: var(--ink2); font-size: var(--text-sm); line-height: 1.5; }
+.lab-empty-state .btn { margin-top: 8px; }
+@media (min-width: 1280px) {
+  .lab-items .lab-empty-state { justify-items: start; padding: 16px 12px; text-align: left; }
+  .lab-items .lab-empty-state :is(.lab-empty-ic, .why, .btn) { display: none; }
+  .lab-items .lab-empty-state .t { color: var(--ink2); font-weight: 500; font-size: var(--text-sm); }
+}
+@media (max-width: 767px) { .lab-empty-state .btn { min-height: 44px; } }
+/* a tablet and a small laptop: an empty list's frame ends under its words instead of filling the screen */
+@media (min-width: 768px) and (max-width: 1279px) {
+  .lab.lab-is-empty { flex: none; }
+  .lab.lab-is-empty .lab-empty-state { padding: 48px 24px 56px; }
+}
+
+/* Statistics: the seven tiles in full rows. Total, the headline, takes two places: 8 in one row on a wide page, 4 and 4, then
+   Total alone and 3 and 3 on a tablet, then Total alone and 2, 2, 2 */
+#reportsBody { container: rpbody / inline-size; }
+#reportsBody > .rp-tiles { grid-template-columns: repeat(8, minmax(0, 1fr)) !important; }
+#reportsBody > .rp-tiles > .rp-tile { min-width: 0; }
+#reportsBody > .rp-tiles > .rp-tile:first-child { grid-column: span 2; }
+#reportsBody > .rp-tiles > .rp-tile:first-child .rp-vs > span { flex: 0 0 auto; min-width: 120px; } /* the two values close, never at both ends */
+@container rpbody (max-width: 1399px) { #reportsBody > .rp-tiles { grid-template-columns: repeat(4, minmax(0, 1fr)) !important; } }
+@container rpbody (max-width: 799px) {
+  #reportsBody > .rp-tiles { grid-template-columns: repeat(3, minmax(0, 1fr)) !important; }
+  #reportsBody > .rp-tiles > .rp-tile:first-child { grid-column: 1 / -1; }
+}
+@container rpbody (max-width: 479px) { #reportsBody > .rp-tiles { grid-template-columns: repeat(2, minmax(0, 1fr)) !important; } }
+/* the tables use the whole width of their card (the phone rule made them blocks as wide as their words) */
+#reportsBody .rp-card > .rp-table { display: table; width: 100%; max-width: none; overflow: visible; }
+/* each family on a phone and a tablet: its name and the difference, then the backtest and the forward under one heading
+   (a family's name runs long, the eight columns did not fit a 708px card) */
+@container rpbody (max-width: 799px) {
+  #reportsBody .rp-edge .tbl-wrap { overflow: visible; }
+  #reportsBody .rp-edge-t, #reportsBody .rp-edge-t > :is(thead, tbody) { display: block; }
+  #reportsBody .rp-edge-t tr.rp-groups { display: none; }
+  #reportsBody .rp-edge-t tr { display: grid; grid-template-columns: 5.5em repeat(3, minmax(0, 1fr)); align-items: baseline; column-gap: 8px; }
+  #reportsBody .rp-edge-t tr > * { padding: 0; border: 0; }
+  #reportsBody .rp-edge-t thead tr { padding: 0 0 6px; border-bottom: 1px solid var(--line); }
+  #reportsBody .rp-edge-t thead th:nth-child(1) { grid-column: 2; } #reportsBody .rp-edge-t thead th:nth-child(2) { grid-column: 3; } #reportsBody .rp-edge-t thead th:nth-child(3) { grid-column: 4; }
+  #reportsBody .rp-edge-t thead th:nth-child(n + 4) { display: none; }
+  #reportsBody .rp-edge-t tbody tr { row-gap: 4px; padding: 10px 0; border-bottom: 1px solid var(--line); }
+  #reportsBody .rp-edge-t tbody th[scope="row"] { grid-column: 1 / 4; grid-row: 1; font-weight: 600; }
+  #reportsBody .rp-edge-t tbody td { grid-row: 2; }
+  #reportsBody .rp-edge-t tbody td:nth-of-type(n + 4) { grid-row: 3; }
+  #reportsBody .rp-edge-t tbody td:nth-of-type(3n + 1) { grid-column: 2; } #reportsBody .rp-edge-t tbody td:nth-of-type(3n + 2) { grid-column: 3; } #reportsBody .rp-edge-t tbody td:nth-of-type(3n) { grid-column: 4; }
+  #reportsBody .rp-edge-t tbody td:last-child { grid-column: 4; grid-row: 1; }
+  #reportsBody .rp-edge-t tbody td:last-child::before { content: "Difference "; color: var(--ink3); font-family: var(--font); font-size: var(--text-xs); }
+  #reportsBody .rp-edge-t tbody tr::before { content: "Backtest"; grid-column: 1; grid-row: 2; }
+  #reportsBody .rp-edge-t tbody tr::after { content: "Forward"; grid-column: 1; grid-row: 3; }
+  #reportsBody .rp-edge-t tbody tr::before, #reportsBody .rp-edge-t tbody tr::after { color: var(--ink2); font-size: var(--text-xs); }
+}
+/* the short tables on a phone: each row's name on its own line, its numbers under the column names */
+@container rpbody (max-width: 479px) {
+  #reportsBody .rp-key, #reportsBody .rp-key > :is(thead, tbody) { display: block; }
+  #reportsBody .rp-key tr { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); column-gap: 8px; }
+  #reportsBody .rp-key.rp-key3 tr { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  #reportsBody .rp-key tr { border-bottom: 1px solid var(--line); }
+  #reportsBody .rp-key tr > * { padding: 6px 0; border-bottom: 0; }
+  #reportsBody .rp-key thead th:first-child { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+  #reportsBody .rp-key tbody th[scope="row"] { grid-column: 1 / -1; padding: 10px 0 0; }
+  #reportsBody .rp-key tbody td { padding-top: 2px; padding-bottom: 10px; }
+}
+@media (max-width: 767px) {
+  #reportsBody .rp-card { padding: 16px; }
+  #reportsBody .rp-head { gap: 8px 12px; }
+  #reportsBody .rp-src button { min-height: 44px; }
+}
+
+/* Accounts: the five tiles in full rows (one row wide, 3 and 2 on a tablet, the account alone then 2 and 2 on a phone) */
+#accountsBody { container: acbody / inline-size; }
+#accountsBody > .rp-tiles { grid-template-columns: repeat(5, minmax(0, 1fr)) !important; }
+#accountsBody > .rp-tiles > .rp-tile { min-width: 0; }
+@container acbody (max-width: 759px) {
+  #accountsBody > .rp-tiles { grid-template-columns: repeat(6, minmax(0, 1fr)) !important; }
+  #accountsBody > .rp-tiles > .rp-tile { grid-column: span 2; }
+  #accountsBody > .rp-tiles > .rp-tile:nth-child(n + 4) { grid-column: span 3; }
+}
+@container acbody (max-width: 539px) {
+  #accountsBody > .rp-tiles { grid-template-columns: repeat(2, minmax(0, 1fr)) !important; }
+  #accountsBody > .rp-tiles > .rp-tile, #accountsBody > .rp-tiles > .rp-tile:nth-child(n + 4) { grid-column: auto; }
+  #accountsBody > .rp-tiles > .rp-tile:first-child { grid-column: 1 / -1; }
+}
+/* Every account: every column from a small laptop on (nothing hidden), a card for each account and each trade below */
+#accountsBody :is(th, td).hide-narrow { display: table-cell; }
+#accountsBody col.hide-narrow { display: table-column; }
+@container acbody (max-width: 1099px) {
+  .accounts-page #accountsBody .rp-table :is(th, td) { padding-left: 8px; padding-right: 8px; }
+  .accounts-page #accountsBody .ac-table th:nth-child(5), .accounts-page #accountsBody .ac-table td:nth-child(5) { padding-left: 16px; }
+  .accounts-page #accountsBody .ac-trades :is(tr.ac-trade td, thead th):last-child { padding-right: 30px; } /* room for the chevron */
+  #accountsBody .ac-trades { table-layout: auto; }
+  #accountsBody .ac-trades col { width: auto !important; }
+}
+@container acbody (max-width: 859px) {
+  #accountsBody .tbl-wrap { overflow: visible; }
+  #accountsBody .ac-table, #accountsBody .ac-table > tbody, #accountsBody .ac-trades, #accountsBody .ac-trades > tbody { display: block; width: auto; }
+  #accountsBody :is(.ac-table, .ac-trades) > thead, #accountsBody .ac-trades > colgroup { display: none; }
+  #accountsBody :is(.ac-table, .ac-trades) td[data-l]::before { content: attr(data-l); display: block; margin-bottom: 2px; color: var(--ink3); font-size: var(--text-xs); font-weight: 500; }
+  /* an account: its name and its result, then its eight numbers in two rows of four (one row of eight on a wider card) */
+  .accounts-page #accountsBody .ac-table tr.ac-row { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px; padding: 14px 0; border-bottom: 1px solid var(--line); }
+  .accounts-page #accountsBody .ac-table tr.ac-row > td { height: auto; padding: 0; border: 0; text-align: left; }
+  .accounts-page #accountsBody .ac-table tr.ac-row > td:first-child { grid-column: 1 / 4; grid-row: 1; align-self: center; }
+  .accounts-page #accountsBody .ac-table tr.ac-row > td:nth-child(5) { grid-column: 4; grid-row: 1; justify-self: end; padding: 0; }
+  .accounts-page #accountsBody .ac-table tr.ac-row:hover td { background: none; }
+  .accounts-page #accountsBody .ac-table tr.ac-in { display: block; }
+  .accounts-page #accountsBody .ac-table tr.ac-in > td { display: block; padding: 0 0 16px; border-bottom: 1px solid var(--line); }
+  .accounts-page #accountsBody .ac-table > tbody > tr:last-child, .accounts-page #accountsBody .ac-table > tbody > tr:last-child > td { border-bottom: 0; }
+  /* a trade: the coin, the side and its result, then when it entered and closed, then its setup and how long it was held */
+  .accounts-page #accountsBody .ac-trades tr.ac-trade { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px 12px; padding: 12px 16px; border-bottom: 1px solid var(--line); background: var(--surface); }
+  .accounts-page #accountsBody .ac-trades tr.ac-trade:last-child { border-bottom: 0; }
+  .accounts-page #accountsBody .ac-trades tr.ac-trade:hover { background: var(--hover); }
+  .accounts-page #accountsBody .ac-trades tr.ac-trade > td { height: auto; padding: 0; border: 0; background: none; text-align: left; white-space: normal; overflow: visible; }
+  .accounts-page #accountsBody .ac-trades tr.ac-trade > td:last-child { padding-right: 0; }
+  .accounts-page #accountsBody .ac-trades tr.ac-trade > td:last-child::after { content: none; }
+  .accounts-page #accountsBody .ac-trades tr.ac-trade > td:nth-child(1) { grid-column: 1; grid-row: 1; }
+  .accounts-page #accountsBody .ac-trades tr.ac-trade > td:nth-child(2) { grid-column: 2; grid-row: 1; }
+  .accounts-page #accountsBody .ac-trades tr.ac-trade > td:nth-child(7) { grid-column: 3; grid-row: 1; text-align: right; font-weight: 600; }
+  .accounts-page #accountsBody .ac-trades tr.ac-trade > td:nth-child(8) { grid-column: 4; grid-row: 1; text-align: right; }
+  .accounts-page #accountsBody .ac-trades tr.ac-trade > td:nth-child(4) { grid-column: 1 / 3; grid-row: 2; }
+  .accounts-page #accountsBody .ac-trades tr.ac-trade > td:nth-child(5) { grid-column: 3 / 5; grid-row: 2; }
+  .accounts-page #accountsBody .ac-trades tr.ac-trade > td:nth-child(3) { grid-column: 1 / 4; grid-row: 3; }
+  .accounts-page #accountsBody .ac-trades tr.ac-trade > td:nth-child(6) { grid-column: 4; grid-row: 3; }
+  .accounts-page #accountsBody .ac-trades tr.ac-none, .accounts-page #accountsBody .ac-trades tr.ac-none > td { display: block; padding: 12px 16px; border: 0; }
+}
+@container acbody (min-width: 780px) and (max-width: 859px) {
+  .accounts-page #accountsBody .ac-table tr.ac-row { grid-template-columns: repeat(8, minmax(0, 1fr)); }
+  .accounts-page #accountsBody .ac-table tr.ac-row > td:first-child { grid-column: 1 / 7; }
+  .accounts-page #accountsBody .ac-table tr.ac-row > td:nth-child(5) { grid-column: 7 / 9; }
+}
+@media (max-width: 767px) {
+  .accounts-page .rp-card { padding: 16px; }
+  .accounts-page .rp-tile { padding: 14px 16px; }
+}
+
+/* Improve: the three steps side by side where they fit, one under the other below. On a phone the result tabs share the row */
+#improveBody { container: imbody / inline-size; }
+@container imbody (max-width: 839px) { #improveBody .im-grid { grid-template-columns: minmax(0, 1fr); } }
+@media (max-width: 767px) {
+  .im-tabs .tabs { width: 100%; gap: 0; overflow-x: auto; scrollbar-width: none; }
+  .im-tabs .tabs button { flex: 1 0 auto; justify-content: center; min-height: 44px; padding: 0 10px; white-space: nowrap; }
 }

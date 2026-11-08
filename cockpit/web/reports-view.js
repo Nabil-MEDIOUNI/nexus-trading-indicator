@@ -44,7 +44,8 @@
     text(svg, padL - 6, y0 + 4, "0R", { "text-anchor": "end" }); text(svg, padL - 6, y0 + Hd + 4, `${Math.round(dMin * 100) / 100}R`, { "text-anchor": "end" });
     if (eq.length > 1) el("polygon", { points: [`${xs(1)},${y0}`, ...eq.map((x) => `${xs(x.n)},${yd(x.dd)}`), `${xs(eq.length)},${y0}`].join(" "), fill: "rgba(208,59,59,0.18)", stroke: C.loss, "stroke-width": 1.5 }, svg);
     text(svg, padL, y0 - 5, "Drawdown from the peak", { "font-size": 11 });
-    const step = eq.length > 20 ? Math.ceil(eq.length / 10) : 1;
+    // ten labels at most, and one every 56px at least: on a phone ten ran into each other (2026-11-08)
+    const room = Math.max(2, Math.floor((W - padL - padR) / 56)), step = eq.length > Math.min(20, room) ? Math.ceil(eq.length / Math.min(10, room)) : 1;
     // D176: the last label ends at the chart's edge (centred, half of it was cut), a regular one too near it is left out
     for (const x of eq) {
       const last = x.n === eq.length;
@@ -178,12 +179,12 @@
   function keyTable(list, label, empty) {
     if (!list.length) return `<p class="k">${esc(empty || "Nothing yet.")}</p>`;
     const rows = list.map((x) => `<tr><th scope="row">${esc(x.name)}${x.enough ? "" : ' <span class="rp-few">few</span>'}</th><td class="num">${x.n}</td><td class="num">${pct(x.winRate)}</td><td class="num">${Rs(x.avgR)}</td><td class="num">${Rs(x.totalR)}</td></tr>`).join("");
-    return `<table class="rp-table"><thead><tr><th scope="col">${esc(label)}</th><th scope="col" class="num">Trades</th><th scope="col" class="num">Won</th><th scope="col" class="num">Average</th><th scope="col" class="num">Total</th></tr></thead><tbody>${rows}</tbody></table>`;
+    return `<table class="rp-table rp-key"><thead><tr><th scope="col">${esc(label)}</th><th scope="col" class="num">Trades</th><th scope="col" class="num">Won</th><th scope="col" class="num">Average</th><th scope="col" class="num">Total</th></tr></thead><tbody>${rows}</tbody></table>`;
   }
   function afterLossHtml(trades, whole) {
     const a = NexusReports.afterLoss(trades);
     if (!a.n) return '<p class="k">No trade after a loss yet.</p>';
-    return `<table class="rp-table"><thead><tr><th scope="col"><span class="sr">Which trades</span></th><th scope="col" class="num">Trades</th><th scope="col" class="num">Won</th><th scope="col" class="num">Average</th></tr></thead><tbody><tr><th scope="row">After a loss</th><td class="num">${a.n}</td><td class="num">${pct(a.winRate)}</td><td class="num">${Rs(a.expectancy)}</td></tr><tr><th scope="row">All trades</th><td class="num">${whole.n}</td><td class="num">${pct(whole.winRate)}</td><td class="num">${Rs(whole.expectancy)}</td></tr></tbody></table>`;
+    return `<table class="rp-table rp-key rp-key3"><thead><tr><th scope="col"><span class="sr">Which trades</span></th><th scope="col" class="num">Trades</th><th scope="col" class="num">Won</th><th scope="col" class="num">Average</th></tr></thead><tbody><tr><th scope="row">After a loss</th><td class="num">${a.n}</td><td class="num">${pct(a.winRate)}</td><td class="num">${Rs(a.expectancy)}</td></tr><tr><th scope="row">All trades</th><td class="num">${whole.n}</td><td class="num">${pct(whole.winRate)}</td><td class="num">${Rs(whole.expectancy)}</td></tr></tbody></table>`;
   }
   // D153: each family, its forward record beside its backtest, the most trusted first: does the edge hold live?
   // D168: grouped under Backtest and Forward, the order is the rank (the trusted first), a hyphen where there is no trade, the
