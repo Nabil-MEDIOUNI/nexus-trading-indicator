@@ -1561,6 +1561,7 @@ fact known at the 15m close:
 The same walk-forward rule (`categories.js R15`). The book of step 4 takes the R15 categories that hold in place of G1
 only if they beat G1 on the test years in R and accounts.
 
+
 ## The register of tries
 
 | Date | Step | The rule in one line | Trades | Won | R a trade | Years held | Shuffled | Decision |
@@ -1597,3 +1598,4 @@ only if they beat G1 on the test years in R and accounts.
 | 2026-11-08 12:38 | P6 s2b | the 5m reversal at the trigger's close with 1R and 1.2R, categories K1 to K8 walk-forward | 5,044 and 5,029 | K8 at 1R 58.7 percent on the test years, at 1.2R 52.7 | +0.168R, +0.154R | 4 of 5 test years | | progress for K8 only, the other categories stay at break even |
 | 2026-11-08 12:41 | P6 s4 | the book of every category that held, one trade per coin and day: BOOKR (for R) and BOOKW (for the win rate) | 998 and 956 on the test years | BOOKR 46.6 percent, BOOKW 49.5 | +0.287R, +0.213R | BOOKR 8 of 8 years | | progress: BOOKR 206 trades a year, 30 accounts passed and 4 failed at 1 percent, 14 and 0 at 0.5, on 2022 to 2026 |
 | 2026-11-08 12:47 | P6 s5 | G1 with the stop 0.25 ATR past the sweep extreme, 2R, 1.5R and the level | 547 to 558 | 36.0 to 43.5 percent | +0.061 to +0.067R | | | no progress: the wider stop pushes the target away, G1 keeps its stop |
+| 2026-11-08 12:55 | P6 s6 | the 15m reversal R15, categories K1 to K8 walk-forward | 2,092 | the book 40.5 percent on the test years, K1 (G1) 42.0, K2 50.7 on 69 | +0.153R, +0.201R, +0.468R | | | no progress: G1 stays, K2 is inside it |
