@@ -84,7 +84,13 @@ for (let i = 0; i < R2.length; i++) {
     }
   }
 }
-const PLAYS = { r1: "r1", r2: "r1" }; // the round whose plays a round reads
+// round 3 (rules.md 2026-11-08 08:45): the family of round 2 (the 15m within 60 minutes, at most 1 other coin), its edges
+// moved one step each way, and every other condition of rounds 1 and 2 added on top of it one at a time
+const fam = (tmax, coins) => (x) => x.trigMin != null && x.trigMin <= tmax && x.c.london.same_side_by_now != null && x.c.london.same_side_by_now <= coins;
+FILTERS.r3 = [["every event", () => true]];
+for (const t of [45, 60, 75]) for (const n of [0, 1, 2]) FILTERS.r3.push([`the 15m within ${t} minutes, at most ${n} other coins`, fam(t, n)]);
+for (const [name, fn] of FILTERS.r1.concat(R2)) if (!/coin|trigger|every event/.test(name)) FILTERS.r3.push([`the family + ${name}`, (x) => fam(60, 1)(x) && fn(x)]);
+const PLAYS = { r1: "r1", r2: "r1", r3: "r3" }; // the round whose plays a round reads
 
 function main() {
   const args = process.argv.slice(2), opt = (k, d) => { const i = args.indexOf(k); return i >= 0 ? args.splice(i, 2)[1] : d; };

@@ -971,6 +971,27 @@ times or more. `node cockpit/research/ideas/idea-03/score.js learning r2`. Every
 A slice is a candidate when it has 100 trades or more (about 26 a year), is above 0R in all four years, beats the random
 entry, and passes the most accounts.
 
+## 2026-11-08 08:45, phase 2 round 3: the leading family tuned
+
+Written after reading round 2 and before round 3 runs.
+
+**What round 2 said.** 61,759 slices. The leaders are one family: the 15m change of character against the sweep within
+60 minutes of the touch, on a coin with at most 1 other coin at the same Asia side by the touch, a market at the 15m
+close, the stop at half the sweep's distance. At 1R: 215 trades, 56 a year, 59.1 percent, +0.181R, the random entry
+-0.008R, every year 55 percent or more. The win rate rises step by step as the trigger comes sooner (90, 60, 45, 30
+minutes) and as fewer coins share the side (any, 3, 2, 1, 0): a slope, not one lucky cell. Inside the family the limit
+back at the 15m line, the 5m line armed at the 15m close and the 5m close all lose (47.6, 40.2 and 41.7 percent at 1R):
+the trades that come back to the line are the weak ones. Stops beyond the next level do no better than the extreme.
+
+**Round 3.** New plays (`search.js learning r3`): the 15m close as a market, the stop at 30, 40, 50, 60, 75 and 100
+percent of the sweep's distance from the entry, the target at 1R, 1.1R, 1.2R, 1.3R and 1.5R. Read (`score.js learning
+r3`) under: the family's edges one step each way (the trigger within 45, 60 or 75 minutes, at most 0, 1 or 2 other coins),
+and each other condition of rounds 1 and 2 added on top of the family (60 minutes, at most 1) one at a time.
+
+**What round 3 decides:** the finalists for the judge, at most four, written in a dated section before the unseen years
+are built: the family's base, and at most three refinements that lift the win rate or the accounts passed on the search
+years in at least 3 of 4 years without cutting the trades under 30 a year.
+
 ## The register of tries
 
 | Date | Step | The rule in one line | Trades | Won | R a trade | Years held | Shuffled | Decision |
@@ -987,3 +1008,4 @@ entry, and passes the most accounts.
 | 2026-11-08 02:36 | 6 | the continuation trade on play_strict, 2 moments, 2 entries, 2 windows, 3 stops, 5 targets, and inside the late touch bucket | 7,727 moments, 3,630 in the first close market level variant | 43.3 percent against 40.0 | -0.001R | 2 of 4 | best +0.149R against p95 0.750R | not shown, 0 of 120 pass the screen, 0 of 120 inside the bucket |
 | 2026-11-08 02:49 | 7 | the sealed year, read once: the trader's trade and the 15m record beside it | 632 and 299 | 33.1 percent against 39.5, 45.8 against 40.0 | -0.062R, +0.109R | | | did not hold, either record |
 | 2026-11-08 08:34 | P2 r1 | 8 entries, 7 stops, 5 targets, 31 filters on the search years | 8,640 slices, 4,494 events | 53 to 57 percent at 1R to 1.2R in the top 10 | +0.14 to +0.24R | 3 or 4 of 4 | random entry beside each, many level with it | the 15m entry leads, round 2 combines |
+| 2026-11-08 08:44 | P2 r2 | rounds 1 plays under 12 conditions alone, in pairs and threes | 61,759 slices | the family: 59.1 percent at 1R, 215 trades | +0.181R | 4 of 4 | random entry -0.008R | the 15m within 60 minutes, at most 1 other coin, half stop, round 3 tunes it |

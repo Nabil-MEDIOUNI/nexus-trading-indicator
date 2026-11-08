@@ -51,6 +51,13 @@ const GRIDS = {
     ],
     targets: [1, 1.2, 1.5, 2, "near level"],
   },
+  // round 3 (rules.md 2026-11-08 08:45): the 15m close as a market, the stop from 30 to 100 percent of the sweep's distance,
+  // the targets from 1R to 1.5R
+  r3: {
+    entries: [{ id: "15m close", trig: "15m", kind: "market" }],
+    stops: [0.3, 0.4, 0.5, 0.6, 0.75, 1].map((k) => ({ id: `${Math.round(k * 100)} percent of the sweep`, f: "x", k })),
+    targets: [1, 1.1, 1.2, 1.3, 1.5],
+  },
 };
 
 // the stop price of a rule, from the entry price p, the sweep extreme x and the levels on the stop's side
