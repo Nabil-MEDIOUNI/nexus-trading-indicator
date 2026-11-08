@@ -217,5 +217,7 @@ function main() {
   } finally { db.close(); }
 }
 
+module.exports = { levelMap }; // the continuation trade's map at its own moment (rules.md 2026-11-08 02:22, step 6)
+
 if (require.main === module) main();
-module.exports = { caseOf, weekStory, pathToTouch, story };
+module.exports = { caseOf, weekStory, pathToTouch, story, levelMap }; // levelMap: the continuation map at its moment (step 6)

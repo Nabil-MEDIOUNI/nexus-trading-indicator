@@ -1,8 +1,8 @@
 # Idea 3: progress
 
-Prompt: `IDEA_03_PROMPT.md` at the root. State: step 5 done (2026-11-08 02:20). Next: step 6, the continuation story,
-the trader's second story read the same way as the reversal (its own rules section first, then the anatomy and the strict
-player), the sealed year still unread. Read `findings.md` steps 3 to 5 first.
+Prompt: `IDEA_03_PROMPT.md` at the root. State: step 6 done (2026-11-08 02:40). Next: step 7, the sealed year read once: the chosen
+reversal trade unchanged (no continuation trade passed step 6). First a dated rules section naming the one trade and what
+counts, committed before the sealed year is opened. Read `findings.md` steps 3 to 6 first.
 
 ## Done
 
@@ -50,6 +50,12 @@ player), the sealed year still unread. Read `findings.md` steps 3 to 5 first.
   more than 1.5R on the fill's risk (a limit gapped onto the stop, or a risk of a few ticks), 7 on the order's. On the
   order's risk the trade still loses 0.082R a trade, below the random entry. No feature passes the shuffle on any
   measure, so no refinement was chosen. Register row 02:12.
+- **2026-11-08 02:22 to 02:40, step 6, the continuation story.** `rules.md` 02:22 (`9c9e22b`) and 02:31, a floor of 30
+  events on a bucket in the shuffled count (`10fedea`). `continuation.js`, `cont-report.js`, `strict.py` with
+  `--paths` and `--out`, `cases.js` exports `levelMap`. 49.0 percent of 4,494 events are continuation days. No
+  candidate of the trader counts. One bucket counts, a touch over 120 minutes into London, mostly from the definition.
+  0 of 120 continuation variants pass the screen. The story is `continuation.md`, the numbers `continuation-numbers.md`.
+  Register rows 02:30 (withdrawn), 02:33, 02:36.
 
 ## Questions for the trader
 
@@ -100,7 +106,24 @@ player), the sealed year still unread. Read `findings.md` steps 3 to 5 first.
     Asia level rather than back inside the box. Neither beats what chance gives in the shuffle. Do you read either one
     when you take the trade? If you do, write it in your words and it becomes a new idea to test, never a fix to this one.
 
+14. **The late touch.** A touch more than 120 minutes into London (the last hour) is a continuation day 76 percent of
+    the time, because little time is left for your 5m change of character. Do you take the Asia touch in London's last
+    hour at all? If not, the event could end at 10:00 Berlin, and that is your word to give.
+
+15. **Continuation, in your words.** On the learning years nothing you named tells a continuation day at the touch, and a
+    trade the push's way after the first 5m close beyond the level breaks even. Two leans held the same way in all four
+    years but under chance: a touch with 1 to 2 times the hour before's volume, and a day or week level 0.5 to 1.5 Asia
+    ranges beyond. On a day you would call continuation, what do you see that the reading does not? `continuation.md`
+    has the story for a yes or a no.
+
 ## Mistakes
+
+- 2026-11-08 02:31: my step 6 rules set no floor on a bucket's size, and one bucket of a single lone event made the
+  shuffled count read nothing. Corrected in a dated section before the next count, the first run kept apart.
+- 2026-11-08 02:22: the step 6 rules counted 60 continuation variants. 2 moments, 2 entries, 2 windows, 3 stops and 5
+  targets are 120. All 120 were played and counted.
+- 2026-11-08 02:33: the shuffled 95th percentile of the continuation trade (0.750R) is inflated by limit fills with a tiny
+  risk, the same cause as step 5. No variant passed the screen before the shuffle, so it changes no decision.
 
 - 2026-11-07 17:55: the step 0 rule read the entry price against the breaking candle's close. The count was 15 of 27
   and looked like a failed reading. The evidence (the per example distances) showed the trader draws the line, not the

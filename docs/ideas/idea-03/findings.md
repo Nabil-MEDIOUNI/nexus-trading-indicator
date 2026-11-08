@@ -172,3 +172,18 @@ below the shuffled median: shuffling the results among a day's trades gives diff
 **No refinement.** The step's rules allow one for each path, read from these numbers. None is chosen: no bucket passed
 the shuffle on any measure, and a condition picked from a bucket that chance matches would be fit to the noise. The
 first 5m close beyond the level and the lonely coin are written as leads for the trader (question 13), not as rules.
+
+## Step 6, the continuation story (2026-11-08 02:40)
+
+Rules in `rules.md` 2026-11-08 02:22 and 02:31. The story is `continuation.md`, the numbers `continuation-numbers.md`.
+
+- **Shown:** 2,200 of 4,494 events (49.0 percent) are continuation days, 46.7 to 50.9 percent by year.
+- **Not shown:** a candidate of the trader that tells continuation days at the touch. None of 10 counts. The largest
+  that held all four years, touch volume 1 to 2 times the hour before, is 8.5 points against a shuffled 95th percentile of
+  23.5.
+- **Shown, and mostly from the definition:** a touch over 120 minutes into London is a continuation day 76.2 percent of
+  the time (953 events, 34.6 points over the rest). The rule it gives is right 60.2 to 64.2 percent by year against 50.6
+  to 53.3 for the more common kind.
+- **Not shown:** a continuation trade. 0 of 120 variants pass the screen on 7,727 moments. The market at the first 5m
+  close beyond the level, the level target, 3,630 trades, 43.3 percent against a 40.0 break even, -0.001R a trade (-0.150 to
+  0.132), random entry -0.055R. Inside the late touch bucket also 0 of 120.

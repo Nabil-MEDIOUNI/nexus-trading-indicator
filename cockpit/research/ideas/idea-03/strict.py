@@ -7,8 +7,9 @@ from the trigger's close to the window's end) or at the close (a market), the st
 in the windows W0 and W1. Beside each trade, ten random minutes after the touch, each a market at its own open with the
 trade's risk in price and the trade's target R. The latest moment is a filter of the report, not a replay.
 
-Run: python cockpit/research/ideas/idea-03/strict.py learning [--coins A,B]
-  Writes <data home>/idea-03/learning/strict-<coin>.jsonl, one line per path record."""
+Run: python cockpit/research/ideas/idea-03/strict.py learning [--coins A,B] [--paths F --out P]
+  Writes <data home>/idea-03/learning/strict-<coin>.jsonl, one line per path record. Step 6 plays the continuation
+  moments with --paths cont-paths.jsonl --out cont (rules.md 2026-11-08 02:22), writing cont-<coin>.jsonl."""
 
 import json
 import os
@@ -78,20 +79,27 @@ def play_one(cd, side, at, stop, target_price, target_r, entry, expires):
 def main():
     args = sys.argv[1:]
     coins = None
+    opts = {"--paths": "paths.jsonl", "--out": "strict"}
+    for k in opts:
+        if k in args:
+            i = args.index(k)
+            opts[k] = args[i + 1]
+            del args[i : i + 2]
     if "--coins" in args:
         i = args.index("--coins")
         coins = args[i + 1].split(",")
         del args[i : i + 2]
     if not args or args[0] not in SETS:
         print(
-            "usage: python cockpit/research/ideas/idea-03/strict.py learning [--coins A,B]"
+            "usage: python cockpit/research/ideas/idea-03/strict.py learning"
+            " [--coins A,B] [--paths F --out P]"
         )
         sys.exit(2)
     frm, to = (ms(d) for d in SETS[args[0]])
     root = data_root(args[0])
     recs = [
         json.loads(x)
-        for x in open(os.path.join(root, "paths.jsonl"), encoding="utf-8")
+        for x in open(os.path.join(root, opts["--paths"]), encoding="utf-8")
         if x.strip()
     ]
     if coins:
@@ -103,7 +111,9 @@ def main():
     holes = candles.holes_of(db, frm - 2 * DAY, to + 32 * DAY)
     for coin, rows in by_coin.items():
         cd = candles.Candles(db, coin, frm - 2 * DAY, to + 32 * DAY, holes)
-        out = open(os.path.join(root, f"strict-{coin}.jsonl"), "w", encoding="utf-8")
+        out = open(
+            os.path.join(root, f"{opts['--out']}-{coin}.jsonl"), "w", encoding="utf-8"
+        )
         for rec in rows:
             side = rec["side"]
             rnd = random.Random(f"{coin}|{rec['day']}|{rec['path']}|{SEED}")
@@ -183,6 +193,8 @@ def main():
                     "touchAt",
                 )
             }
+            if "kind" in rec:  # the kind of day of a continuation moment (step 6)
+                keep["kind"] = rec["kind"]
             out.write(json.dumps({**keep, "res": res}) + "\n")
         out.close()
         print(f"{coin}: {len(rows)} paths played", flush=True)
