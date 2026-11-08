@@ -18,6 +18,15 @@ import urllib.request
 IDEAS = os.path.normpath(os.path.join(os.path.dirname(os.path.abspath(__file__)), ".."))
 
 
+def price(x):
+    """A price as the trader reads it: six significant digits, never a long tail like 76158.1464285714."""
+    x = float(x)
+    whole = len(str(int(abs(x)))) if abs(x) >= 1 else 0
+    if whole:
+        return f"{x:.{max(0, 6 - whole)}f}"
+    return f"{x:.6g}" if abs(x) >= 1e-4 else f"{x:.10f}".rstrip("0")
+
+
 def books(root=IDEAS):
     """{idea folder: its findings}, from every idea-*/book_post.py under root. Two ideas never share a trade id."""
     out, seen = {}, set()

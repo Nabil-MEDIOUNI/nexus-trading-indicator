@@ -2,6 +2,7 @@
 an import replaces it whole, so idea 2's book must never wipe idea 1's. Run with: npm run test:server"""
 
 import os
+import re
 import sys
 import tempfile
 import unittest
@@ -41,6 +42,19 @@ class PostBooksTest(unittest.TestCase):
             idea(root, "idea-02", ["idea-01|K1|sealed|ETH|1"])
             with self.assertRaises(ValueError):
                 post_books.books(root)
+
+    def test_prices_read_as_on_the_chart(self):
+        self.assertEqual(post_books.price(76158.1464285714), "76158.1")
+        self.assertEqual(post_books.price(2.123456789), "2.12346")
+        self.assertEqual(post_books.price(0.1234567891), "0.123457")
+        self.assertEqual(post_books.price(0.00001234), "0.00001234")
+
+    def test_the_real_books_write_short_prices(self):
+        for v in post_books.books().values():
+            for x in v[:50]:
+                for f in x.get("facts", []):
+                    for n in re.findall(r"\d+\.\d+", f["text"]):
+                        self.assertLessEqual(len(n.replace(".", "").lstrip("0")), 6, n)
 
     def test_the_real_books_load(self):
         got = post_books.books()

@@ -15,6 +15,9 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
 import strict  # noqa: E402
 
+sys.path.insert(0, os.path.join(HERE, "..", "lib"))
+from post_books import price  # noqa: E402
+
 BERLIN = ZoneInfo("Europe/Berlin")
 NEW_YORK = ZoneInfo("America/New_York")
 SETS = {
@@ -92,7 +95,7 @@ def findings():
                         },
                         {
                             "t": t["orderAt"],
-                            "text": f"the order at {clock(t['orderAt'])}, entry {round(t['entry'], 10)}, stop {round(t['stop'], 10)}, target {round(t['target'], 10)}",
+                            "text": f"the order at {clock(t['orderAt'])}, entry {price(t['entry'])}, stop {price(t['stop'])}, target {price(t['target'])}",
                         },
                     ],
                     "result": {"exit": t["exit"], "R": t["R"], "at": t["exitAt"]},
