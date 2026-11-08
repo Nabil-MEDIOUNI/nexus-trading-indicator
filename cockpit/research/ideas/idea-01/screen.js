@@ -122,7 +122,7 @@ function tradeFactsOf(rows) {
   for (const [k, f] of trig) if (k.split("|")[1] < "2022") for (const [tf, v] of Object.entries(f)) for (const n of TRIG_NUM) { const key = `${tf} ${n}`; (cuts[key] = cuts[key] || []).push(v[n]); }
   for (const key of Object.keys(cuts)) cuts[key] = tercile(cuts[key]);
   return (r, eid) => {
-    const p = PATH_OF[eid], out = [];
+    const p = PATH_OF[eid] || eid.replace(/ (fib [0-9.]+|gap|order block)$/, ""), out = [];
     const f = trig.get(`${r.coin}|${r.day}|${p}`);
     if (f) for (const [tf, v] of Object.entries(f)) for (const [n, x] of Object.entries(v)) {
       if (TRIG_NUM.includes(n)) { const b = bucket(x, cuts[`${tf} ${n}`]); if (b) out.push(`at the trigger ${tf} ${n}=${b}`); } else if (x != null) out.push(`at the trigger ${tf} ${n}=${x}`);
@@ -139,6 +139,7 @@ function tradeFactsOf(rows) {
   };
 }
 function minutesOf(r, eid) {
+  if (r.moments && r.moments[eid] != null) return r.moments[eid]; // round 5: the pullback moments carry their own name
   if (/^15m/.test(eid)) return r.m15;
   if (/^5m/.test(eid)) return r.m5;
   const m = r.moments || {};
@@ -280,7 +281,7 @@ function main() {
   MODE.by = opt("--by", "win");
   MODE.tradeFacts = args.includes("--trade-facts");
   const t0 = Date.now(), factsOf = touchFacts();
-  const rounds = ["m1", "m2"].map(playsOf);
+  const rounds = opt("--rounds", "m1,m2").split(",").map(playsOf);
   const ids = new Map();
   for (const f of factsOf.values()) for (const x of f) if (!ids.has(x)) ids.set(x, ids.size);
   for (const plays of rounds) for (const p of plays) for (const x of p.own) if (!ids.has(x)) ids.set(x, ids.size);
