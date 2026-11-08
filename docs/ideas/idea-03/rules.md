@@ -1524,6 +1524,7 @@ coin and day (the first to fill), on play_strict (`book.js`):
 Read on 2019 to 2026 and on the test years 2022 to 2026 with the scoreboard's measures. G1 and C5 were chosen on every
 year (phase 2 and 3), so their years are not all unseen: the report says so beside the numbers.
 
+
 ## The register of tries
 
 | Date | Step | The rule in one line | Trades | Won | R a trade | Years held | Shuffled | Decision |
@@ -1558,3 +1559,4 @@ year (phase 2 and 3), so their years are not all unseen: the report says so besi
 | 2026-11-08 12:28 | P6 s2 | the 5m reversal, stop 0.25 ATR past the extreme, a limit (RVL) or a market (RVM), categories K1 to K8 walk-forward | RVL 3,437, RVM 5,012 | RVM K8 50.6 percent on the test years | +0.201R | 4 of 5 test years | | progress: RVM K8 holds every test year, 6 passed and 1 failed, 50 a year. RVM finds 18 of 23 locked |
 | 2026-11-08 12:35 | P6 s3 | the continuation at the first close (CX2, CX15), categories K1 to K8 walk-forward | 6,311 and 6,329 | CX2 book 42.3 percent at 2R, CX15 book 50.9 at 1.5R | +0.240R, +0.236R | 4 and 5 of 5 test years | | progress: K1 a fake move first and K2 absorption hold, CX2 book 17 passed and 2 failed |
 | 2026-11-08 12:38 | P6 s2b | the 5m reversal at the trigger's close with 1R and 1.2R, categories K1 to K8 walk-forward | 5,044 and 5,029 | K8 at 1R 58.7 percent on the test years, at 1.2R 52.7 | +0.168R, +0.154R | 4 of 5 test years | | progress for K8 only, the other categories stay at break even |
+| 2026-11-08 12:41 | P6 s4 | the book of every category that held, one trade per coin and day: BOOKR (for R) and BOOKW (for the win rate) | 998 and 956 on the test years | BOOKR 46.6 percent, BOOKW 49.5 | +0.287R, +0.213R | BOOKR 8 of 8 years | | progress: BOOKR 206 trades a year, 30 accounts passed and 4 failed at 1 percent, 14 and 0 at 0.5, on 2022 to 2026 |
