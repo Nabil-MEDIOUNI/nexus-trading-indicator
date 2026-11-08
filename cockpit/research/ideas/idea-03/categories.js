@@ -5,6 +5,7 @@
 // The book is written as play3-<setup>K.jsonl so the scoreboard reads it with the locked trades.
 //
 // Run: node cockpit/research/ideas/idea-03/categories.js <setup>
+//   A continuation setup (CX..., CB...) reads the continuation categories of rules.md 2026-11-08 12:33 instead.
 "use strict";
 const fs = require("fs");
 const path = require("path");
@@ -49,9 +50,26 @@ function factsOf(set) {
   return new Map(out.map((x) => [`${x.coin}|${x.day}`, x]));
 }
 
+// the continuation categories (rules.md 2026-11-08 12:33), facts at the touch and at the first close, relative to the push
+function contFactsOf(set, setup) {
+  const dir = C.dataRoot(set), disc = new Map(lines(path.join(dir, "discover.jsonl")).map((x) => [`${x.coin}|${x.day}`, x]));
+  const ctx = new Map(lines(path.join(dir, `context-${setup.replace(/^CX.*/, "CX2").replace(/^CB.*/, "CB2")}.jsonl`)).map((x) => [`${x.coin}|${x.day}`, x]));
+  const out = new Map();
+  for (const [k, x] of disc) {
+    const c = ctx.get(k) || {}, n = x.nexus["15m"] || {};
+    out.set(k, {
+      K1: x.london.path === "fake first", K2: c.absorption === "yes", K3: c.regime === "trend with the trade",
+      K4: x.london.coins != null && x.london.coins < 4 && !(x.day1.asiaRangeRel > 1.25), K5: c.rsi1h === "with",
+      K6: n.swing === "with", K7: c.draw === "with", K8: x.day1.asiaRangeRel != null && x.day1.asiaRangeRel < 0.75,
+    });
+  }
+  return out;
+}
+
 function main() {
   const setup = process.argv[2], all = [];
-  for (const s of SETS) { const F = factsOf(s); for (const t of lines(path.join(C.dataRoot(s), `play3-${setup}.jsonl`))) { const f = F.get(`${t.coin}|${t.day}`); if (f && (t.exit === "target" || t.exit === "stop")) all.push({ ...t, f, set: s }); } }
+  const cont = /^(CX|CB)/.test(setup);
+  for (const s of SETS) { const F = cont ? contFactsOf(s, setup) : factsOf(s); for (const t of lines(path.join(C.dataRoot(s), `play3-${setup}.jsonl`))) { const f = F.get(`${t.coin}|${t.day}`); if (f && (t.exit === "target" || t.exit === "stop")) all.push({ ...t, f, set: s }); } }
   const K = ["K1", "K2", "K3", "K4", "K5", "K6", "K7", "K8"], win = (a) => mean(a.map((t) => (t.exit === "target" ? 1 : 0)));
   console.log(`${setup}: ${all.length} trades 2019 to 2026, ${sum(all, 7.85)}`);
   for (const k of K) console.log(`  ${k} every year: ${sum(all.filter((t) => t.f[k]), 7.85)}`);

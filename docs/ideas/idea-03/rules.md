@@ -1490,6 +1490,26 @@ nearest level asks for more than those days give.
 **Step 2b.** RVM with a fixed target of 1R (RVM10) and 1.2R (RVM12), the same entry and stop, then `categories.js` on
 each: the same K1 to K8, the same walk-forward rule. The trader's floor stays: no target under 1R.
 
+## 2026-11-08 12:33, phase 6 step 3: the categories of the continuation
+
+Written before step 3 runs. The continuation trades: CX2 and CX15 (a market at the first 5m close beyond the Asia level,
+the stop 1 ATR of the 15m past the far side, 2R or 1.5R, every event). The categories, fixed here, each a fact known by
+the first close (`discovery.md`, phase 4's `context.js`), relative to the push:
+
+| Category | The fact |
+|---|---|
+| K1 | a fake move first |
+| K2 | absorption at the touch (the touch candle 2 times its time of day's volume or more, a range under 0.5 ATR) |
+| K3 | the daily closes trending the push's way |
+| K4 | at most 3 other coins at the same side and Asia's range at most 1.25 times its median (C5's skips) |
+| K5 | the 1H RSI regime with the push |
+| K6 | the 15m swing with the push at the touch |
+| K7 | the draw on liquidity the push's way |
+| K8 | a small Asia (under 0.75 times its median) |
+
+The same walk-forward rule as step 2 (`categories.js CX2`, `CX15`): kept on the years before each test year when 5 points
+above the setup with 50 trades or more. The book is written as `play3-<setup>K.jsonl` for the scoreboard.
+
 ## The register of tries
 
 | Date | Step | The rule in one line | Trades | Won | R a trade | Years held | Shuffled | Decision |
