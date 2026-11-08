@@ -20,3 +20,12 @@ Written by `node cockpit/research/ideas/idea-03/judge-report.js` on the trades o
 | F3: F1 and the touch in London's first hour | 36 | 36 | 47.2 | -0.039 | -0.109 | 0 passed, 0 failed, the last at -1.4 percent | 10.2 percent | 2025 57.1 (7), 2026 44.8 (29) |
 | F4: the 15m within 45 minutes, at most 1 other coin | 31 | 31 | 41.9 | -0.189 | -0.007 | 0 passed, 1 failed, the last at 0.8 percent | 2.9 percent | 2025 50 (6), 2026 40 (25) |
 
+## the unseen years, 2019 to 2021
+
+| Finalist | Trades | A year | Win rate | R a trade | Random entry | Accounts in real order | Pass chance (2,000 shuffles) | By year (win rate) |
+|---|---|---|---|---|---|---|---|---|
+| F1: the 15m within 60 minutes, at most 1 other coin | 100 | 33 | 47 | -0.127 | -0.052 | 0 passed, 1 failed, the last at 0.8 percent | 16.8 percent | 2019 60 (15), 2020 41.5 (41), 2021 47.7 (44) |
+| F2: the 15m within 60 minutes, no other coin | 70 | 23 | 45.7 | -0.167 | -0.082 | 0 passed, 2 failed, the last at 2.9 percent | 11.9 percent | 2019 58.3 (12), 2020 42.3 (26), 2021 43.8 (32) |
+| F3: F1 and the touch in London's first hour | 69 | 23 | 39.1 | -0.349 | -0.12 | 0 passed, 2 failed, the last at -4.5 percent | 1.7 percent | 2019 55.6 (9), 2020 40 (30), 2021 33.3 (30) |
+| F4: the 15m within 45 minutes, at most 1 other coin | 56 | 19 | 41.1 | -0.211 | -0.158 | 0 passed, 1 failed, the last at -1.4 percent | 3.7 percent | 2019 37.5 (8), 2020 44 (25), 2021 39.1 (23) |
+

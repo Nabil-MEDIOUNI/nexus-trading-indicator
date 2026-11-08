@@ -1026,6 +1026,32 @@ trade above 0 and above the random entry, in at least 2 of the 3 years, on 30 tr
 with its numbers whether it holds or not. Phase 2 then turns to continuation and to the 5m questions the trader asked
 (the stop in the way of 966 losers of the 5m trade).
 
+## 2026-11-08 09:02, phase 2 round 4: every year as its own judge
+
+Written after the unseen years were read once (`judge.md`) and before round 4 runs.
+
+**What the judge said.** None of the four finalists held on 2019 to 2021: F1 47.0 percent at 1.2R on 100 trades,
+-0.127R a trade, 0 accounts passed and 1 failed in real order. F2 45.7 percent, F3 39.1, F4 41.1. On the year read in
+step 7 none held either (F1 48.2 percent on 56 trades). On the search years they won 54.7 to 60.3 percent. The 66,000
+slices of rounds 1 to 3 picked what fit 2022 to 2025. The slope by trigger time and coin count did not carry over.
+
+**What changes.** A rule chosen on four years and judged on three is too easy to fit. From round 4 the search reads
+every year from 2019 to 2026 (the old unseen years, the search years and the read year, 11 to 15 coins) and keeps only
+what holds **year by year**:
+
+- The years: 2019, 2020, 2021, 2022, 2023, 2024, 2025 and 2026 (to 7 November). A slice counts only when its win rate
+  is above its break even in at least 7 of the 8 years, it beats the random entry over all years, and it keeps 30 trades
+  a year or more over the 15 coins.
+- The final judge is a set no round has read: **BTC and LTC from 2013, ETH from 2015, XRP from 2017, ADA from late
+  2018, to 2018-12-31** (the set `old`), read once by the round's finalists, at most four, fixed in a dated section
+  before it is built.
+- Every slice is counted. With 8 years each slice must win 7 times, which chance alone rarely does on 30 trades a year.
+
+**Round 4 plays.** `search.js <set> r1` and `search.js <set> r3` on the sets `unseen` and `sealed` (the search years
+have them), then `score.js all r4`: rounds 1 and 3's entries, stops and targets under round 1's single filters and the
+family's edges, the years counted as above. The losers of the leaders are then read by how they lost (the stop, the
+target, the entry, the wrong day), as the trader asked on 2026-11-08: a loser share is a share of something wrong.
+
 ## The register of tries
 
 | Date | Step | The rule in one line | Trades | Won | R a trade | Years held | Shuffled | Decision |
@@ -1044,3 +1070,4 @@ with its numbers whether it holds or not. Phase 2 then turns to continuation and
 | 2026-11-08 08:34 | P2 r1 | 8 entries, 7 stops, 5 targets, 31 filters on the search years | 8,640 slices, 4,494 events | 53 to 57 percent at 1R to 1.2R in the top 10 | +0.14 to +0.24R | 3 or 4 of 4 | random entry beside each, many level with it | the 15m entry leads, round 2 combines |
 | 2026-11-08 08:44 | P2 r2 | rounds 1 plays under 12 conditions alone, in pairs and threes | 61,759 slices | the family: 59.1 percent at 1R, 215 trades | +0.181R | 4 of 4 | random entry -0.008R | the 15m within 60 minutes, at most 1 other coin, half stop, round 3 tunes it |
 | 2026-11-08 08:41 | P2 r3 | the 15m close, stops 30 to 100 percent, targets 1R to 1.5R, the family's edges and 36 conditions on top | 1,110 slices | 58 to 64 percent with no other coin | +0.27 to +0.35R | 4 of 4 | random +0.03 to +0.12R | four finalists fixed for the judge |
+| 2026-11-08 09:01 | P2 judge | the four finalists on play_strict, the read year and the unseen years 2019 to 2021, read once | 100, 70, 69, 56 unseen | 47.0, 45.7, 39.1, 41.1 percent at 1.2R | -0.127 to -0.349R | | random -0.05 to -0.16R | none held, round 4 changes the method |
