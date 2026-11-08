@@ -1,6 +1,6 @@
 # Idea 1: the map of the full search
 
-Written by `node cockpit/research/ideas/idea-01/map.js` from `map.json`. The method is `search-plan.md`. 67 rows: 18 open, 11 running, 35 screened, 3 kept, 0 dropped.
+Written by `node cockpit/research/ideas/idea-01/map.js` from `map.json`. The method is `search-plan.md`. 70 rows: 18 open, 11 running, 35 screened, 5 kept, 1 dropped.
 
 ## Entries
 
@@ -65,6 +65,7 @@ Written by `node cockpit/research/ideas/idea-01/map.js` from `map.json`. The met
 | X11 | at the trade: minutes from the touch, the sweep depth in ATR, the wait to the fill | screened | p8r1 | rounds 1 to 3: no edge over shuffled facts out of sample (round-p8-1.md, ledger) |
 | X12 | at the trigger's close: the 5m and 15m state (swing, EMAs, RSI), absorption, displacement, the regime, the draw | running | p8r4 |  |
 | H1 | where the sweep sits in the 15m, 1H, 4H and daily swing leg, the trader's fib (discount, the 0.618 to 0.79 zone), the leg's way | running | p8r6a |  |
+| S1 | straight days (London straight to the level): every trade type and every fact value | dropped | p8r16 | noise: every trade type near 0R, no fact value holds |
 
 ## Sequence rules (research of 2026-11-08)
 
@@ -122,6 +123,8 @@ Written by `node cockpit/research/ideas/idea-01/map.js` from `map.json`. The met
 | K1 | the fake move continuation (London first moved the other way) on the first 5m and 15m close beyond and break, with absorption at the touch: 1.2R 58.5 percent, +0.263R, 57 a year, 12 passed and 0 failed | kept | p8r13 | holds on the honest years and on 2022 to 2025 (round-p8-13.md) |
 | K2 | the pullback reversal (London retraced first, the daily swing with the trade, the 5m change of character at its close, 1.2R) | kept | p8r15 | every period above 0R, 41 a year, 52.5 percent, +0.147R |
 | B1 | the book of K1 and K2 at 1.2R, one trade per coin and day (B2 adds G1) | kept | p8r15 | B1 89 a year 56.0 percent +0.217R 17 passed 1 failed, B2 155 a year 49.8 percent +0.196R 26 and 1 |
+| K3 | the 15m reversal within 60 minutes (G1, 2R) on days London did not go straight to the level | kept | p8r17 | 9 a year, 53.6 percent, +0.591R |
+| B4 | the book of K1, K2 and K3, one trade per coin and day | kept | p8r17 | 98 a year, 55.8 percent, +0.251R, 21 passed and 2 failed, every period above 0R |
 
 ## The last check
 

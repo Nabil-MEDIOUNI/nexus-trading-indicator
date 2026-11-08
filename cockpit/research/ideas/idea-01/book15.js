@@ -41,16 +41,19 @@ function row(name, tr, yrs, locked) {
 function main() {
   const raw = JSON.parse(fs.readFileSync(path.join(__dirname, "../../../data/lab/trades.json"), "utf8")), all = Array.isArray(raw) ? raw : Object.values(raw.trades || raw);
   const locked = all.filter((t) => t.locked && !t.deletedAt && t.result && t.result.exit === "target" && t.entryTime && !(t.tags || []).includes("drawn by Claude"));
-  const parts = { K1_12: [], K1_15: [], K2_12: [], K2_15: [], G1: [] };
+  const parts = { K1_12: [], K1_15: [], K2_12: [], K2_15: [], G1: [], K3: [] };
   for (const s of SETS) {
     for (const tag of TAGS) { parts.K1_12.push(...lines(path.join(C.dataRoot(s), `play3-K1-${tag}-1.2.jsonl`)).filter(closed).map((t) => ({ ...t, cat: `K1-${tag}`, set: s }))); parts.K1_15.push(...lines(path.join(C.dataRoot(s), `play3-K1-${tag}-1.5.jsonl`)).filter(closed).map((t) => ({ ...t, cat: `K1-${tag}`, set: s }))); }
     parts.K2_12.push(...k2(s, "RVM12").map((t) => ({ ...t, cat: "K2", set: s })));
     // K2 at 1.5R: the 1.5R play of the same trades does not exist as a setup, the nearest level stands in on the R side
     parts.K2_15.push(...k2(s, "RVM").map((t) => ({ ...t, cat: "K2 level", set: s })));
     parts.G1.push(...lines(path.join(C.dataRoot(s), "play3-G1.jsonl")).filter(closed).map((t) => ({ ...t, cat: "G1", set: s })));
+    // round 17 (rules.md 18:53): K3, G1 on the days London did not go straight to the level
+    const paths = new Map(); for (const coin of C.COINS) for (const c of lines(path.join(C.dataRoot(s), `cases-${coin}.jsonl`))) paths.set(`${coin}|${c.day}`, c.london.path_to_touch);
+    parts.K3.push(...lines(path.join(C.dataRoot(s), "play3-G1.jsonl")).filter((t) => closed(t) && paths.get(`${t.coin}|${t.day}`) && paths.get(`${t.coin}|${t.day}`) !== "straight").map((t) => ({ ...t, cat: "K3", set: s })));
   }
   const bookOf = (rows) => { const one = new Map(); for (const t of rows.slice().sort((a, b) => a.fillAt - b.fillAt)) { const k = `${t.coin}|${t.day}`; if (!one.has(k)) one.set(k, t); } return [...one.values()]; };
-  const books = { B1: bookOf([...parts.K1_12, ...parts.K2_12]), B2: bookOf([...parts.K1_12, ...parts.K2_12, ...parts.G1]), B3: bookOf([...parts.K1_15, ...parts.K2_15]) };
+  const books = { B1: bookOf([...parts.K1_12, ...parts.K2_12]), B2: bookOf([...parts.K1_12, ...parts.K2_12, ...parts.G1]), B3: bookOf([...parts.K1_15, ...parts.K2_15]), B4: bookOf([...parts.K1_12, ...parts.K2_12, ...parts.K3]) };
   // the pullback reversal on its own, for the Backtest page (post3.py)
   for (const s of SETS) fs.writeFileSync(path.join(C.dataRoot(s), "play3-K2.jsonl"), parts.K2_12.filter((t) => t.set === s).map(({ set, ...t }) => JSON.stringify({ ...t, setup: "K2" })).join("\n") + "\n");
   for (const [name, b] of Object.entries(books)) for (const s of SETS) fs.writeFileSync(path.join(C.dataRoot(s), `play3-${name}.jsonl`), b.filter((t) => t.set === s).map(({ set, ...t }) => JSON.stringify({ ...t, setup: name })).join("\n") + "\n");
@@ -63,6 +66,8 @@ function main() {
   }
   L.push("## B1 by category, every year", "", head);
   for (const cat of ["K1-5c", "K1-15c", "K1-5b", "K1-15b", "K2"]) L.push(row(cat, books.B1.filter((t) => t.cat === cat), 7.85, locked));
+  L.push("", "## B4 by category, every year", "", head);
+  for (const cat of ["K1-5c", "K1-15c", "K1-5b", "K1-15b", "K2", "K3"]) L.push(row(cat, books.B4.filter((t) => t.cat === cat), 7.85, locked));
   fs.writeFileSync(path.join(__dirname, "../../../../docs/ideas/idea-01/round-p8-15.md"), L.join("\n") + "\n");
   console.log(L.join("\n"));
 }

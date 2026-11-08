@@ -9,6 +9,7 @@ Written by `node cockpit/research/ideas/idea-01/book15.js` (rules.md 2026-11-08 
 | B1 | 172 | 57 | 54.1 | +0.168 | 4 passed, 1 failed | 1 passed, 0 failed | 5 | 4 percent | 0 of 23 |
 | B2 | 315 | 105 | 46.7 | +0.095 | 4 passed, 1 failed | 2 passed, 1 failed | 8 | 4 percent | 0 of 23 |
 | B3 | 172 | 57 | 48.8 | +0.159 | 3 passed, 0 failed | 1 passed, 0 failed | 6 | 3 percent | 0 of 23 |
+| B4 | 190 | 63 | 52.6 | +0.167 | 4 passed, 1 failed | 1 passed, 0 failed | 7 | 4 percent | 0 of 23 |
 
 ## 2022 to Nov 2025
 
@@ -17,6 +18,7 @@ Written by `node cockpit/research/ideas/idea-01/book15.js` (rules.md 2026-11-08 
 | B1 | 403 | 105 | 56.3 | +0.223 | 10 passed, 0 failed | 4 passed, 0 failed | 8 | 6 percent | 0 of 23 |
 | B2 | 703 | 183 | 50.9 | +0.235 | 17 passed, 0 failed | 8 passed, 0 failed | 8 | 5 percent | 0 of 23 |
 | B3 | 403 | 105 | 52.1 | +0.246 | 12 passed, 1 failed | 5 passed, 0 failed | 8 | 3 percent | 0 of 23 |
+| B4 | 444 | 115 | 57.2 | +0.291 | 13 passed, 0 failed | 6 passed, 0 failed | 7 | 5 percent | 0 of 23 |
 
 ## the last year
 
@@ -25,6 +27,7 @@ Written by `node cockpit/research/ideas/idea-01/book15.js` (rules.md 2026-11-08 
 | B1 | 123 | 123 | 57.7 | +0.264 | 3 passed, 0 failed | 1 passed, 0 failed | 5 | 4 percent | 1 of 23 |
 | B2 | 201 | 201 | 50.7 | +0.214 | 4 passed, 0 failed | 2 passed, 0 failed | 9 | 4 percent | 4 of 23 |
 | B3 | 123 | 123 | 55.3 | +0.379 | 4 passed, 0 failed | 2 passed, 0 failed | 5 | 3 percent | 1 of 23 |
+| B4 | 133 | 133 | 55.6 | +0.236 | 3 passed, 0 failed | 1 passed, 0 failed | 5 | 4 percent | 1 of 23 |
 
 ## every year
 
@@ -33,6 +36,7 @@ Written by `node cockpit/research/ideas/idea-01/book15.js` (rules.md 2026-11-08 
 | B1 | 698 | 89 | 56.0 | +0.217 | 17 passed, 1 failed | 7 passed, 0 failed | 8 | 5 percent | 1 of 23 |
 | B2 | 1219 | 155 | 49.8 | +0.196 | 26 passed, 1 failed | 13 passed, 1 failed | 9 | 5 percent | 4 of 23 |
 | B3 | 698 | 89 | 51.9 | +0.248 | 19 passed, 1 failed | 9 passed, 0 failed | 8 | 3 percent | 1 of 23 |
+| B4 | 767 | 98 | 55.8 | +0.251 | 21 passed, 2 failed | 9 passed, 0 failed | 7 | 5 percent | 1 of 23 |
 
 ## B1 by category, every year
 
@@ -43,3 +47,14 @@ Written by `node cockpit/research/ideas/idea-01/book15.js` (rules.md 2026-11-08 
 | K1-5b | 40 | 5 | 40.0 | -0.169 | 0 passed, 1 failed | 0 passed, 0 failed | 4 | 15 percent | 0 of 23 |
 | K1-15b | 23 | 3 | 47.8 | +0.032 | 0 passed, 0 failed | 0 passed, 0 failed | 4 | 4 percent | 0 of 23 |
 | K2 | 318 | 41 | 52.5 | +0.147 | 6 passed, 1 failed | 2 passed, 0 failed | 8 | 0 percent | 1 of 23 |
+
+## B4 by category, every year
+
+| Book | Trades | A year | Win rate | R a trade | Accounts at 1 percent | At 0.5 percent | Longest losing run | Closed within 5 min | The trader's locked winners found |
+|---|---|---|---|---|---|---|---|---|---|
+| K1-5c | 302 | 38 | 63.6 | +0.380 | 11 passed, 0 failed | 5 passed, 0 failed | 5 | 8 percent | 0 of 23 |
+| K1-15c | 15 | 2 | 33.3 | -0.288 | 0 passed, 0 failed | 0 passed, 0 failed | 4 | 13 percent | 0 of 23 |
+| K1-5b | 40 | 5 | 40.0 | -0.169 | 0 passed, 1 failed | 0 passed, 0 failed | 4 | 15 percent | 0 of 23 |
+| K1-15b | 23 | 3 | 47.8 | +0.032 | 0 passed, 0 failed | 0 passed, 0 failed | 4 | 4 percent | 0 of 23 |
+| K2 | 318 | 41 | 52.5 | +0.147 | 6 passed, 1 failed | 2 passed, 0 failed | 8 | 0 percent | 1 of 23 |
+| K3 | 69 | 9 | 53.6 | +0.591 | 4 passed, 0 failed | 2 passed, 0 failed | 6 | 1 percent | 0 of 23 |

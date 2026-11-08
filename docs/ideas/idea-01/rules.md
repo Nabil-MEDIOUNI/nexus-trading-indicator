@@ -1975,6 +1975,32 @@ real order at 1 and 0.5 percent, the longest run of losers, the share closed wit
 found.
 
 
+## 2026-11-08 18:52, phase 8 round 16: the straight days, by data
+
+The trader (2026-11-08 18:51): "answer by data ... check all possibilities and which works well by proof, and take every
+timeframe, indicator, etc. seriously". Written before the run. 18 of the trader's 27 locked trades are straight days
+(London went straight to the Asia level), where the 5m reversal is about break even in every period.
+
+**The trades**: the strict player's 5m reversal at the change of character's close, the stop 0.25 ATR past the sweep, at 1R,
+1.2R and the nearest level (play3 RVM10, RVM12, RVM), on straight days only. **The facts** (`straight.js`): every fact the
+system holds at that moment, each value on its own: the touch (`discover.jsonl` through `screen.js`'s facts), the trigger on
+1m, 5m, 15m and 1h (`trigfacts.jsonl`), the setup's context (`context-B0.jsonl`), the fib on the 5m and 15m swing and the 1H
+and 4H internal leg (`htffib.jsonl`), the sweep's sequence (`seqfacts.jsonl`), the coins together.
+
+**A value holds** when on each of 2019 to 2021, 2022 to Nov 2025 and the last year it has 25 trades or more and an R a trade
+of +0.10 or more. Every value of every fact for each of the three targets is a try and is counted. **The luck level**: the
+same count with the facts shuffled across the straight day trades of the same year, 20 times. A value is kept only when the
+real count is well over the luck level. Pairs of kept values are read the same way after.
+
+
+## 2026-11-08 18:53, phase 8 round 17: the book without the straight days' 15m reversal
+
+Written before the run. Round 16: on straight days every trade type sits near 0R, the 15m reversal G1 included, while G1 on
+the days London first moved away or pulled back is above 0R in every period (fake first +0.47, +0.57, +0.49R, retrace first
++0.66, +0.37, +0.06R, small counts). One try: K3 is G1 on days that are not straight. B4 = K1 at 1.2R, K2 at 1.2R and K3, one
+trade per coin and day, read as round 15 (`book15.js`).
+
+
 ## The register of tries
 
 | Date | Step | The rule in one line | Trades | Won | R a trade | Years held | Shuffled | Decision |
@@ -2032,3 +2058,5 @@ found.
 | 2026-11-08 18:08 | P8 r14 | the continuation day signs (P, D, P or D) on round 13's entries | 36 tries | none holds | mostly below 0R | 3 periods | | no progress: the move is spent by that moment |
 | 2026-11-08 18:16 | P8 r13s | the fake move family on the strict player, 8 setups, no new choice | 0 new tries | the book at 1.2R 58.9 percent | +0.275R, 11 passed, 0 failed | 2019 to 2026, each period positive | every entry positive in every period | confirmed |
 | 2026-11-08 18:36 | P8 r15 | the books of the families that hold (B1, B2, B3), the strict player | 3 tries | B1 56.0 percent, B2 49.8 | B1 +0.217R 17 passed 1 failed, B2 +0.196R 26 and 1 | every period above 0R | | progress: a book of categories that hold |
+| 2026-11-08 18:53 | P8 r16 | the straight days, every fact value against the 5m reversal at 1R, 1.2R and the nearest level, 20 shuffles | 1,713 tries | 0 values hold | luck 0.1 | 3 periods | | no progress on straight days: they are noise for every trade type, the edge is on the other paths |
+| 2026-11-08 18:56 | P8 r17 | the book B4: K1 and K2 at 1.2R and K3 (G1 off straight days) | 1 try | 55.8 percent | +0.251R, 21 passed, 2 failed | every period above 0R | | progress: the best book so far |

@@ -488,6 +488,30 @@
       "state": "kept",
       "round": "p8r15",
       "result": "B1 89 a year 56.0 percent +0.217R 17 passed 1 failed, B2 155 a year 49.8 percent +0.196R 26 and 1"
+    },
+    {
+      "id": "K3",
+      "dim": "book",
+      "name": "the 15m reversal within 60 minutes (G1, 2R) on days London did not go straight to the level",
+      "state": "kept",
+      "round": "p8r17",
+      "result": "9 a year, 53.6 percent, +0.591R"
+    },
+    {
+      "id": "B4",
+      "dim": "book",
+      "name": "the book of K1, K2 and K3, one trade per coin and day",
+      "state": "kept",
+      "round": "p8r17",
+      "result": "98 a year, 55.8 percent, +0.251R, 21 passed and 2 failed, every period above 0R"
+    },
+    {
+      "id": "S1",
+      "dim": "fact",
+      "name": "straight days (London straight to the level): every trade type and every fact value",
+      "state": "dropped",
+      "round": "p8r16",
+      "result": "noise: every trade type near 0R, no fact value holds"
     }
   ]
 }
