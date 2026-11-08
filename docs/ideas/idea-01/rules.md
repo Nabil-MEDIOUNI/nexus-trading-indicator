@@ -2048,6 +2048,19 @@ target replaces 1.2R in a category only when it is above 1.2R's R a trade in eve
 points lower. Then the book with the changes on the strict player, adopted only when it beats B5 on accounts and R.
 
 
+## 2026-11-08 19:43, phase 8 round 21: confluence on each category, every indicator and fib in its place
+
+Written before the run. The trader: "try more nexus/indicators/fib drawings mashups". Each category of B5 (the strict
+trades, `play3-B5.jsonl`) against every fact the system holds at its own moment (`confluence.js`): the touch, the trigger's
+state on 1m, 5m, 15m and 1h (EMAs, RSI, the swing, the internal structure, the last break, a gap, an S/R channel, liquidity
+taken, volume, the last leg), the setup's context, the fib on the 5m and 15m swing and the 1H and 4H internal leg, the sweep's
+sequence, the coins together. **A value lifts a category** when in each of the three periods it has 15 trades or more, a win
+rate 5 points or more above the category's and an R a trade not lower. Every value is a try. The luck level: 20 shuffles of
+the facts across the category's trades of the same year. **The book** with each category kept only on its lifting values (a
+category with none stays whole) is adopted only when it beats B5 on accounts and R a trade with at most 10 percent fewer
+trades a year.
+
+
 ## The register of tries
 
 | Date | Step | The rule in one line | Trades | Won | R a trade | Years held | Shuffled | Decision |
@@ -2109,4 +2122,5 @@ points lower. Then the book with the changes on the strict player, adopted only 
 | 2026-11-08 18:56 | P8 r17 | the book B4: K1 and K2 at 1.2R and K3 (G1 off straight days) | 1 try | 55.8 percent | +0.251R, 21 passed, 2 failed | every period above 0R | | progress: the best book so far |
 | 2026-11-08 19:09 | P8 r18 | the first 5m close beyond without the wide Asia skip, the book B5 | 1 try | 55.9 percent | +0.245R, 21 passed, 1 failed, 106 a year | every period above 0R | | progress: a little, the current best book |
 | 2026-11-08 19:33 | P8 r19 | the 5m change of character on straight days, every stop and target, by the daily | 546 tries | none holds | the best about 0R in every period | 3 periods | takes 7 or 8 of 19 locked straight day trades | no progress: break even, shown on the Backtest page apart, not in the book |
-| 2026-11-08 19:46 | P8 r20 | levels as targets on K1 and K2, the book B6 | 19 tries | B6 55.0 percent | +0.259R, 22 passed, 3 failed | every period above 0R | | not adopted: more failed accounts than B5 |
+| 2026-11-08 19:43 | P8 r20 | levels as targets on K1 and K2, the book B6 | 19 tries | B6 55.0 percent | +0.259R, 22 passed, 3 failed | every period above 0R | | not adopted: more failed accounts than B5 |
+| 2026-11-08 19:52 | P8 r21 | confluence on each category of B5, every fact value, 20 shuffles each | about 3,100 tries | 2 lifting values | luck up to 3 and 4 | 3 periods | | no progress: B5 stays |

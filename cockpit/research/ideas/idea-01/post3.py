@@ -1,5 +1,5 @@
-"""The book of idea 1 (docs/ideas/idea-01/rules.md, 2026-11-08 12:40, BOOKR) to the Cockpit's Backtest page, one import of
-source "autopsy" that replaces the earlier ones. Every trade is named by its category, its period written beside.
+"""The current book of idea 1 (docs/ideas/idea-01/rules.md, B5 since 2026-11-08 19:05) to the Cockpit's Backtest page, one
+import of source "autopsy" that replaces the earlier ones. Run at the end of every research round. Every trade is named by its category, its period written beside.
 
     python cockpit/research/ideas/idea-01/post3.py           counts only
     python cockpit/research/ideas/idea-01/post3.py --post    one write to the server on 1111
@@ -40,9 +40,10 @@ WORDS = {
     # phase 8 round 18 (rules.md 2026-11-08 19:05): the first 5m close beyond without the wide Asia skip, in the book B5
     "K1W-5c": "Idea 1, fake move continuation: London moved the other way first, the first 5m close beyond, stop 1 ATR past the far side, 1.2R, the coins skip only",
     # phase 8 round 19b (rules.md 2026-11-08 19:35): the trader's straight day trades, apart from the book
+    # phase 8 round 17 (rules.md 2026-11-08 18:53): the 15m reversal on days that are not straight
+    "K3": "Idea 1, 15m reversal off straight days: London moved the other way or pulled back first, the 15m change of character within 60 min, stop half the sweep, 2R",
     "S1": "Idea 1, straight day reversal like the trader's (not in the book, break even 2019 to 2026): 5m change of character, daily against, stop 0.1 ATR past the sweep, 1.5R",
 }
-K1 = ("K1W-5c", "K1-15c", "K1-5b", "K1-15b")
 
 
 def clock(ms):
@@ -54,29 +55,10 @@ def findings():
     out = []
     for set_, label in SETS.items():
         root = strict.data_root(set_)
-        rows = []
-        with open(os.path.join(root, "play3-BOOKR.jsonl"), encoding="utf-8") as f:
-            rows += [json.loads(x) for x in f if x.strip()]
-        if (
-            set_ == "sealed"
-        ):  # 2026-11-08, the trader asked to see the 5m reversals the book leaves out (ETH, BTC 7 Nov)
-            with open(os.path.join(root, "play3-RVM.jsonl"), encoding="utf-8") as f:
-                rows += [
-                    dict(json.loads(x), cat="RVM")
-                    for x in f
-                    if x.strip() and json.loads(x).get("exit") in ("target", "stop")
-                ]
-        for cat in K1:
-            with open(
-                os.path.join(root, f"play3-{cat}-1.2.jsonl"), encoding="utf-8"
-            ) as f:
-                rows += [
-                    dict(json.loads(x), cat=cat)
-                    for x in f
-                    if x.strip() and json.loads(x).get("exit") in ("target", "stop")
-                ]
-        with open(os.path.join(root, "play3-K2.jsonl"), encoding="utf-8") as f:
-            rows += [dict(json.loads(x), cat="K2") for x in f if x.strip()]
+        # the current book (B5, rules.md 2026-11-08 19:05), the trades it takes under their category names, and the
+        # trader's straight day trades apart (S1, not in the book). The older books are left off: B5 replaces them
+        with open(os.path.join(root, "play3-B5.jsonl"), encoding="utf-8") as f:
+            rows = [json.loads(x) for x in f if x.strip()]
         with open(os.path.join(root, "play3-S1.jsonl"), encoding="utf-8") as f:
             rows += [
                 dict(json.loads(x), cat="S1")
@@ -89,7 +71,9 @@ def findings():
                 {
                     "id": f"idea-01|{t['cat'].replace(' ', '-')}|{set_}|{t['coin']}|{t['orderAt']}",
                     "coin": t["coin"],
-                    "tf": "15m" if t["cat"] in ("G1", "K1-15c", "K1-15b") else "5m",
+                    "tf": "15m"
+                    if t["cat"] in ("G1", "K3", "K1-15c", "K1-15b")
+                    else "5m",
                     "side": t["side"],
                     "kz": "London",
                     "setup": f"{words} ({label})"[:300],
