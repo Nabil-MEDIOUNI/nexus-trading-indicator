@@ -1691,6 +1691,7 @@ stories, their trades of Y, one per coin and day, the first to fill. Shown besid
 The same on each of 10 shuffles. Progress only when the book of 10 beats every shuffled book of 10 in R a trade and is at
 +0.10R or more over 2022 to 2026. Else this is the third round without progress, and the trader decides the next step.
 
+
 ## The register of tries
 
 | Date | Step | The rule in one line | Trades | Won | R a trade | Years held | Shuffled | Decision |
@@ -1736,3 +1737,4 @@ The same on each of 10 shuffles. Progress only when the book of 10 beats every s
 | 2026-11-08 13:27 | P7 F3 | every 5m reversal beside the book | 4,120 RVM | 38.8 percent | -0.067R | | | no progress: the plain 5m reversal loses, 49 passed and 17 failed |
 | 2026-11-08 15:00 | P8 r1 | the map's grid, every fact alone and in pairs, chosen by 55 percent on the years before, 20 shuffles | 2,488,171 tries | the honest book 53.6 percent | +0.006R | 2024 to 2026 | | no progress: the facts chosen by win rate do not carry, the book is break even. The guard: change the approach |
 | 2026-11-08 15:26 | P8 r2 | chosen by R year by year, the book of every choice, 10 shuffles | 2,682,750 tries | 47.9 percent | +0.013R | 2022 to 2026 | | no progress: the shuffles do as well. Second round without progress: the approach changes, a third without progress goes to the trader |
+| 2026-11-08 15:44 | P8 r3 | the 10 strongest stories of each year, the best 5 and 20 beside, 10 shuffles | 2,682,750 tries | 32.2 percent | +0.039R | 2022 to 2026 | | no progress: 4 of 10 shuffles do better. Third round without progress: the trader decides the next step |

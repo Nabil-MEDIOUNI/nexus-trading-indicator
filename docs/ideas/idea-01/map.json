@@ -7,7 +7,7 @@
       "name": "reversal, a market at the 5m change of character's close",
       "state": "screened",
       "round": "p8r1",
-      "result": "round 1: chosen by win rate, no edge out of sample (round-p8-1.md)"
+      "result": "rounds 1 to 3: no edge over shuffled facts out of sample (round-p8-1.md, ledger)"
     },
     {
       "id": "E2",
@@ -15,7 +15,7 @@
       "name": "reversal, a limit at the 5m change of character's line until London's close",
       "state": "screened",
       "round": "p8r1",
-      "result": "round 1: chosen by win rate, no edge out of sample (round-p8-1.md)"
+      "result": "rounds 1 to 3: no edge over shuffled facts out of sample (round-p8-1.md, ledger)"
     },
     {
       "id": "E3",
@@ -23,7 +23,7 @@
       "name": "reversal, a market at the 15m change of character's close",
       "state": "screened",
       "round": "p8r1",
-      "result": "round 1: chosen by win rate, no edge out of sample (round-p8-1.md)"
+      "result": "rounds 1 to 3: no edge over shuffled facts out of sample (round-p8-1.md, ledger)"
     },
     {
       "id": "E4",
@@ -31,7 +31,7 @@
       "name": "reversal, a limit at the 15m change of character's line",
       "state": "screened",
       "round": "p8r1",
-      "result": "round 1: chosen by win rate, no edge out of sample (round-p8-1.md)"
+      "result": "rounds 1 to 3: no edge over shuffled facts out of sample (round-p8-1.md, ledger)"
     },
     {
       "id": "E5",
@@ -39,7 +39,7 @@
       "name": "continuation, a market at the first 5m close beyond the Asia level",
       "state": "screened",
       "round": "p8r1",
-      "result": "round 1: chosen by win rate, no edge out of sample (round-p8-1.md)"
+      "result": "rounds 1 to 3: no edge over shuffled facts out of sample (round-p8-1.md, ledger)"
     },
     {
       "id": "E6",
@@ -47,7 +47,7 @@
       "name": "continuation, a market at the first 5m break with the push",
       "state": "screened",
       "round": "p8r1",
-      "result": "round 1: chosen by win rate, no edge out of sample (round-p8-1.md)"
+      "result": "rounds 1 to 3: no edge over shuffled facts out of sample (round-p8-1.md, ledger)"
     },
     {
       "id": "E7",
@@ -55,7 +55,7 @@
       "name": "continuation, a market at the first 15m close beyond the Asia level",
       "state": "screened",
       "round": "p8r1",
-      "result": "round 1: chosen by win rate, no edge out of sample (round-p8-1.md)"
+      "result": "rounds 1 to 3: no edge over shuffled facts out of sample (round-p8-1.md, ledger)"
     },
     {
       "id": "E8",
@@ -63,7 +63,7 @@
       "name": "continuation, a market at the first 15m break with the push",
       "state": "screened",
       "round": "p8r1",
-      "result": "round 1: chosen by win rate, no edge out of sample (round-p8-1.md)"
+      "result": "rounds 1 to 3: no edge over shuffled facts out of sample (round-p8-1.md, ledger)"
     },
     {
       "id": "E9",
@@ -95,7 +95,7 @@
       "name": "at the sweep extreme (reversal)",
       "state": "screened",
       "round": "p8r1",
-      "result": "round 1: chosen by win rate, no edge out of sample (round-p8-1.md)"
+      "result": "rounds 1 to 3: no edge over shuffled facts out of sample (round-p8-1.md, ledger)"
     },
     {
       "id": "S2",
@@ -103,7 +103,7 @@
       "name": "past the sweep extreme by 0.1, 0.25, 0.5 or 1 15m ATR (reversal)",
       "state": "screened",
       "round": "p8r1",
-      "result": "round 1: chosen by win rate, no edge out of sample (round-p8-1.md)"
+      "result": "rounds 1 to 3: no edge over shuffled facts out of sample (round-p8-1.md, ledger)"
     },
     {
       "id": "S3",
@@ -111,7 +111,7 @@
       "name": "half or three quarters of the sweep from the entry (reversal)",
       "state": "screened",
       "round": "p8r1",
-      "result": "round 1: chosen by win rate, no edge out of sample (round-p8-1.md)"
+      "result": "rounds 1 to 3: no edge over shuffled facts out of sample (round-p8-1.md, ledger)"
     },
     {
       "id": "S4",
@@ -119,7 +119,7 @@
       "name": "beyond the nearest level past the extreme or the far side (tested on the 5m line in phase 2 round 1, never per category)",
       "state": "screened",
       "round": "p8r1",
-      "result": "round 1: chosen by win rate, no edge out of sample (round-p8-1.md)"
+      "result": "rounds 1 to 3: no edge over shuffled facts out of sample (round-p8-1.md, ledger)"
     },
     {
       "id": "S5",
@@ -127,7 +127,7 @@
       "name": "past the far side by 0.25, 0.5 or 1 ATR (continuation)",
       "state": "screened",
       "round": "p8r1",
-      "result": "round 1: chosen by win rate, no edge out of sample (round-p8-1.md)"
+      "result": "rounds 1 to 3: no edge over shuffled facts out of sample (round-p8-1.md, ledger)"
     },
     {
       "id": "S6",
@@ -135,7 +135,7 @@
       "name": "0.75, 1 or 1.25 of the distance to the far side (continuation)",
       "state": "screened",
       "round": "p8r1",
-      "result": "round 1: chosen by win rate, no edge out of sample (round-p8-1.md)"
+      "result": "rounds 1 to 3: no edge over shuffled facts out of sample (round-p8-1.md, ledger)"
     },
     {
       "id": "S7",
@@ -149,7 +149,7 @@
       "name": "1, 1.2, 1.5, 2 and 2.5R",
       "state": "screened",
       "round": "p8r1",
-      "result": "round 1: chosen by win rate, no edge out of sample (round-p8-1.md)"
+      "result": "rounds 1 to 3: no edge over shuffled facts out of sample (round-p8-1.md, ledger)"
     },
     {
       "id": "T2",
@@ -157,7 +157,7 @@
       "name": "the nearest level from 1R to 2R, else 1.5R",
       "state": "screened",
       "round": "p8r1",
-      "result": "round 1: chosen by win rate, no edge out of sample (round-p8-1.md)"
+      "result": "rounds 1 to 3: no edge over shuffled facts out of sample (round-p8-1.md, ledger)"
     },
     {
       "id": "T3",
@@ -165,7 +165,7 @@
       "name": "the first level from 0.5R to 3R, under 1R included",
       "state": "screened",
       "round": "p8r1",
-      "result": "round 1: chosen by win rate, no edge out of sample (round-p8-1.md)"
+      "result": "rounds 1 to 3: no edge over shuffled facts out of sample (round-p8-1.md, ledger)"
     },
     {
       "id": "R1",
@@ -173,7 +173,7 @@
       "name": "no minimum risk, 0.5 ATR or more, 1 ATR or more",
       "state": "screened",
       "round": "p8r1",
-      "result": "round 1: chosen by win rate, no edge out of sample (round-p8-1.md)"
+      "result": "rounds 1 to 3: no edge over shuffled facts out of sample (round-p8-1.md, ledger)"
     },
     {
       "id": "X1",
@@ -181,7 +181,7 @@
       "name": "the day before and Asia: story, range, direction, close position, Asia's range and volume",
       "state": "screened",
       "round": "p8r1",
-      "result": "round 1: chosen by win rate, no edge out of sample (round-p8-1.md)"
+      "result": "rounds 1 to 3: no edge over shuffled facts out of sample (round-p8-1.md, ledger)"
     },
     {
       "id": "X2",
@@ -189,7 +189,7 @@
       "name": "London: its path to the touch, the minutes in, the coins at the same side, the touch volume, the open position",
       "state": "screened",
       "round": "p8r1",
-      "result": "round 1: chosen by win rate, no edge out of sample (round-p8-1.md)"
+      "result": "rounds 1 to 3: no edge over shuffled facts out of sample (round-p8-1.md, ledger)"
     },
     {
       "id": "X3",
@@ -197,7 +197,7 @@
       "name": "BTC's daily, 4H and 1H direction and SMT",
       "state": "screened",
       "round": "p8r1",
-      "result": "round 1: chosen by win rate, no edge out of sample (round-p8-1.md)"
+      "result": "rounds 1 to 3: no edge over shuffled facts out of sample (round-p8-1.md, ledger)"
     },
     {
       "id": "X4",
@@ -205,7 +205,7 @@
       "name": "per timeframe 5m to 1d: swing, internal structure, last break, EMAs",
       "state": "screened",
       "round": "p8r1",
-      "result": "round 1: chosen by win rate, no edge out of sample (round-p8-1.md)"
+      "result": "rounds 1 to 3: no edge over shuffled facts out of sample (round-p8-1.md, ledger)"
     },
     {
       "id": "X5",
@@ -213,7 +213,7 @@
       "name": "per timeframe: RSI on the trade's side, RSI divergence",
       "state": "screened",
       "round": "p8r1",
-      "result": "round 1: chosen by win rate, no edge out of sample (round-p8-1.md)"
+      "result": "rounds 1 to 3: no edge over shuffled facts out of sample (round-p8-1.md, ledger)"
     },
     {
       "id": "X6",
@@ -221,7 +221,7 @@
       "name": "per timeframe: volume against its usual level, the legs",
       "state": "screened",
       "round": "p8r1",
-      "result": "round 1: chosen by win rate, no edge out of sample (round-p8-1.md)"
+      "result": "rounds 1 to 3: no edge over shuffled facts out of sample (round-p8-1.md, ledger)"
     },
     {
       "id": "X7",
@@ -229,7 +229,7 @@
       "name": "per timeframe: inside a gap, the nearest gap",
       "state": "screened",
       "round": "p8r1",
-      "result": "round 1: chosen by win rate, no edge out of sample (round-p8-1.md)"
+      "result": "rounds 1 to 3: no edge over shuffled facts out of sample (round-p8-1.md, ledger)"
     },
     {
       "id": "X8",
@@ -237,7 +237,7 @@
       "name": "per timeframe: liquidity ahead and behind (liquidity swings)",
       "state": "screened",
       "round": "p8r1",
-      "result": "round 1: chosen by win rate, no edge out of sample (round-p8-1.md)"
+      "result": "rounds 1 to 3: no edge over shuffled facts out of sample (round-p8-1.md, ledger)"
     },
     {
       "id": "X9",
@@ -245,7 +245,7 @@
       "name": "per timeframe: inside an S/R channel",
       "state": "screened",
       "round": "p8r1",
-      "result": "round 1: chosen by win rate, no edge out of sample (round-p8-1.md)"
+      "result": "rounds 1 to 3: no edge over shuffled facts out of sample (round-p8-1.md, ledger)"
     },
     {
       "id": "X10",
@@ -253,7 +253,7 @@
       "name": "order blocks at the touch (obfacts.js)",
       "state": "screened",
       "round": "p8r1",
-      "result": "round 1: chosen by win rate, no edge out of sample (round-p8-1.md)"
+      "result": "rounds 1 to 3: no edge over shuffled facts out of sample (round-p8-1.md, ledger)"
     },
     {
       "id": "X11",
@@ -261,7 +261,7 @@
       "name": "at the trade: minutes from the touch, the sweep depth in ATR, the wait to the fill",
       "state": "screened",
       "round": "p8r1",
-      "result": "round 1: chosen by win rate, no edge out of sample (round-p8-1.md)"
+      "result": "rounds 1 to 3: no edge over shuffled facts out of sample (round-p8-1.md, ledger)"
     },
     {
       "id": "X12",
@@ -275,7 +275,7 @@
       "name": "all coins together",
       "state": "screened",
       "round": "p8r1",
-      "result": "round 1: chosen by win rate, no edge out of sample (round-p8-1.md)"
+      "result": "rounds 1 to 3: no edge over shuffled facts out of sample (round-p8-1.md, ledger)"
     },
     {
       "id": "M2",
@@ -283,7 +283,7 @@
       "name": "each coin on its own (the coin as a fact, alone and in pairs)",
       "state": "screened",
       "round": "p8r1",
-      "result": "round 1: chosen by win rate, no edge out of sample (round-p8-1.md)"
+      "result": "rounds 1 to 3: no edge over shuffled facts out of sample (round-p8-1.md, ledger)"
     },
     {
       "id": "M3",
@@ -303,7 +303,7 @@
       "name": "every fact alone in every cell",
       "state": "screened",
       "round": "p8r1",
-      "result": "round 1: chosen by win rate, no edge out of sample (round-p8-1.md)"
+      "result": "rounds 1 to 3: no edge over shuffled facts out of sample (round-p8-1.md, ledger)"
     },
     {
       "id": "C2",
@@ -311,7 +311,7 @@
       "name": "pairs of facts that lift a cell alone",
       "state": "screened",
       "round": "p8r1",
-      "result": "round 1: chosen by win rate, no edge out of sample (round-p8-1.md)"
+      "result": "rounds 1 to 3: no edge over shuffled facts out of sample (round-p8-1.md, ledger)"
     },
     {
       "id": "L1",
@@ -324,7 +324,7 @@
       "dim": "fallback",
       "name": "the trader's locked trades found, missed and why, every round",
       "state": "screened",
-      "result": "round 1: chosen by win rate, no edge out of sample (round-p8-1.md)"
+      "result": "rounds 1 to 3: no edge over shuffled facts out of sample (round-p8-1.md, ledger)"
     },
     {
       "id": "B1",
