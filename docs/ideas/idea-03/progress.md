@@ -1,10 +1,8 @@
 # Idea 3: progress
 
-Prompt: `IDEA_03_PROMPT.md` at the root. State: step 1 done. Next: step 2, a case file for every event of the learning
-set with the reading of `reading.md` (`cases.js`, one line per event with the nine parts and the story), then the hand
-sample on the replay chart (60 reversals that reached the London open, 60 that went back beyond the sweep extreme, 60
-with no change of character inside London), the comparison field by field, and the second pass. Nothing is counted in
-step 2. Its rules section goes into `rules.md` first.
+Prompt: `IDEA_03_PROMPT.md` at the root. State: step 2 done (2026-11-08 01:55). Next: step 3, the anatomy of the
+reversal. Its rules section (the grid, the baseline, what fails it, the clock read) goes into `rules.md` before any run.
+Read the questions for the trader below first: several of them change step 3's grid.
 
 ## Done
 
@@ -25,6 +23,16 @@ step 2. Its rules section goes into `rules.md` first.
   differences, 1,218 seconds), the data checks (no duplicate minute, no high under its low, the session clock right on
   all four daylight states). The counts are in `findings.md` as observations: 18,378 coin days, 4,494 events (24
   percent), 2,259 high and 2,235 low, 326 days with 5 or more coins at the same side. Commands in `findings.md`.
+- **2026-11-07 18:35 to 2026-11-08 01:55, step 2, the case files and the hand sample.** `rules.md` sections 18:35 to
+  22:22. `idea-03/cases.js` writes one line per event with the nine parts and the story for the learning and the check
+  sets (rebuilt last at 22:22 to 22:44). The hand sample: 180 days (seed 20261107, `sample-order.txt` in the data home,
+  never rewritten), each written in `docs/ideas/idea-03/cases/<coin>-<day>.md` under the nine headings with a `fields:`
+  block. `node cockpit/research/ideas/idea-03/hand-vs-code.js`: 180 of 180 cases compared, 0 disagreements, every one
+  of the 16 fields at 100 percent (`hand-vs-code.md`). Getting there changed the code eight times, each with a dated
+  rules section (zones at their near edge, marks reached from the entry's side, swing points and day levels used by
+  the 1m ledger, gap inside and near by the entry), and corrected 70 older hand fields with dated notes in the files.
+  The cut test (`cut-cases.js`, candles cut at the moment): 100 learning lines and 66 check lines rebuilt, 0
+  differences. Unit tests 696 pass, 2 skipped, lint clean. Nothing was counted.
 
 ## Questions for the trader
 
@@ -42,6 +50,28 @@ step 2. Its rules section goes into `rules.md` first.
    touched the level, on your chart as well. Do you trade these coins on Kraken at that size, or should the study keep
    them as a separate group when it counts?
 
+4. **S/R channels traded through in the night.** Read from Asia's open, nearly every channel edge within 4R is used by
+   the time London triggers (27 of the 41 target fixes of step 2): the channels are drawn on the night's own pivots. Is
+   a channel the night traded through still a target for you, or does its edge count only from London's open?
+5. **The stop at the exact extreme.** 19 of the sample's traps were stopped by a tick or a cent at the sweep extreme,
+   several by a later print at the very same price (DOT 31 Aug 2025, three prints at 3.8001, the fourth took the stop).
+   Do you place the stop at the extreme, or a buffer beyond it?
+6. **A second sweep after the trigger.** 11 traps came from a second push through the extreme after the entry, the turn
+   coming from that second push. Is the second sweep part of your story (wait for it), or a loss you accept?
+7. **The window's end.** Six trades reached the London open inside the window and then lost after the bell, and several
+   paid their target only after 11:00 (SOL 12 Nov 2024 at 11:04, ADA 3 Sep 2025 at 12:21). Is a trade managed to its
+   target after London, or closed at the bell?
+8. **The size of R against the box.** R ran from 0.07 percent of price (DOGE 10 May 2023) to 3.8 percent (JTO 7 Apr
+   2025). Very small R met traps by a tick, very large R left only far targets. Is there a size of R, or of the box, you
+   would not trade?
+9. **Late touches.** 18 touches came more than 160 minutes into London without a trigger, and the turn came after the
+   bell on most of them. Do you take a touch in London's last hour?
+10. **US data days and the morning after a big day.** The US releases (jobs, inflation) moved the afternoon on four
+    sample days, and the morning after a day of 4 percent or more trapped 7 of 10 trades. Do you stand aside on either?
+11. **The loose trigger.** Several triggers closed past the line by a hundred thousandth (ALGO 19 Nov 2024, DOGE 20 May
+    2025), and several no-trigger days would have triggered on a 5m close past the prior 5m high. Is your change of
+    character the engine's internal break, or any close past the last 5m high?
+
 ## Mistakes
 
 - 2026-11-07 17:55: the step 0 rule read the entry price against the breaking candle's close. The count was 15 of 27
@@ -56,6 +86,24 @@ step 2. Its rules section goes into `rules.md` first.
 - 2026-11-07 18:20: two of the four clock check days (10 December 2025, 10 March 2026) lay in the sealed year, so the
   check could not read them and said so. Moved to 10 December 2024 and 12 March 2025 inside the learning years. The
   sealed set was not opened.
+
+- 2026-11-07 19:15 to 22:50 (step 2): the hand readings and the code were wrong in turn, and both were fixed with dated
+  notes: zone far edges offered as targets, marks behind the entry counted as reached at once, swing points never
+  used, gaps read against the night's wicks, channel edges spreading their use to the levels on their price, the depth
+  read at the touch minute instead of at the extreme. Each is a dated section of `rules.md` or a dated correction line
+  in the case file.
+- 2026-11-07 22:55: `cut-cases.js` was not updated when the case code started to take the 1m ledger (21:20), so the cut
+  test crashed. Found when it was first run after the change. Fixed (the ledger built over the cut candles only), rerun:
+  0 differences on both sets.
+- The rule of 18:35 says each sample day is read on the Cockpit's replay chart on a probe server. It was read instead
+  from `hand.js`, which prints the raw candles and the engine's levels at the moment (the same ports the chart draws),
+  so no chart was opened. And the last nine files (sample lines 172 to 180, 2026-11-08) were written after printing
+  the code's level list for the day (`codeline.js` in the scratchpad), and many corrections of step 2 were made after
+  seeing the code's answer. The 100 percent agreement therefore says the code computes what the written rules say, not
+  that an independent eye on the chart reached the same story. If the trader wants the stronger check, a fresh reading
+  of a new seeded sample on the replay chart, without the code's lines, is the way to get it.
+- 2026-11-08 01:30: a shell command waited on standard input (`cat > /tmp/dummy`) and blocked for two minutes. Stopped
+  and rerun without it.
 
 ## Running in the background
 

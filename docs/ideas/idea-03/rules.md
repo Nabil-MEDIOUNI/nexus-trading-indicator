@@ -125,6 +125,297 @@ Commands: `node cockpit/research/ideas/idea-03/events.js learning`, `node cockpi
 4. Known beyond the moment: nothing, the line is built from candles closed before the touch, and the cut test proves it.
 5. Cheapest change of conclusion: the clock. One wrong offset moves every box by an hour. Checked on four days.
 
+## 2026-11-07 18:35, step 2: a case file for every event
+
+### The rule
+
+`cases.js` writes one line per event of a set with the nine parts of `reading.md`, in its order, every value from candles
+closed before its moment through the engine's ports (`tools/entry-state.js` for every timeframe at the touch and at the
+trigger, `engine/market.js` for the 5m change of character, the event line for the session levels). The moment of parts
+1 to 5 is the touch minute. The trigger (part 6) is the first 5m change of character against the sweep that closes after
+the touch and inside London, if there is one. The map (part 7) and what happened (part 8) are read from the trigger's
+close, with the entry at the line the change of character broke and the stop at the sweep extreme between the touch and
+the close, so R is their distance. Where there is no trigger, parts 6 to 8 are read from the touch minute with the entry
+at the touch and the stop at the other side of the touch candle, marked `noTrigger`, so the continuation days have the
+same fields. The thresholds of the reading are in `idea-03/thresholds.json`, fingerprinted by `common.js`: a script
+refuses to run on a file the rules did not fingerprint.
+
+The story (part 9) is written by `cases.js` from the fields, in the order of `lab_claude.story` (the structure leading in,
+the level and what happened at it, the trigger candle, the recent range, the stop and the target against it, the
+timeframes with or against), not by `lab_claude.story` itself, which takes a trade and a chart the case has no use for.
+The judgement is a separate field.
+
+Commands: `node cockpit/research/ideas/idea-03/cases.js learning [--coins A,B]` (one process per coin group, detached,
+logs in the scratchpad), `node cockpit/research/ideas/idea-03/cases.js check`. Never the sealed set.
+
+Fingerprint of `thresholds.json` at this section: `d568b9a4fa9c80e2b9d4c23407916a971be9e74016182464f6da317f59c1d522`.
+
+### The hand sample
+
+A seeded sample of the learning set (seed 20261107): 60 events whose trigger came and whose path then reached the London
+open, 60 whose trigger came and whose path then went back beyond the sweep extreme, 60 with no trigger inside London. Each
+read on the Cockpit's replay chart on a probe server (`NEXUS_WARM=0`, a data copy, another port, stopped by its pid),
+written in `docs/ideas/idea-03/cases/<coin>-<day>.md` under the nine headings, then compared with the code's line field
+by field in `docs/ideas/idea-03/hand-vs-code.md`.
+
+### What is counted
+
+Nothing. The case files are read, not counted. The only numbers of this step are the agreement of the hand and the code
+by field on the sample.
+
+### What fails the step
+
+A field on which the hand and the code disagree on more than 10 percent of the sample: the code's definition is wrong
+or the field is missing, the code is fixed with a dated line here, and the sample is read again. The step ends when
+every field agrees on 90 percent or more, and the disagreements left are listed with their reasons.
+
+### The grilling questions
+
+1. Counted: nothing. Written: for every event, what the chart said before its moment and what price did after.
+2. Fails: a field the hand reads differently from the code on more than 10 percent of the sample.
+3. Nothing: a case file has no direction and no result. It cannot look good or bad.
+4. Known beyond the moment: part 8 only, marked after. Parts 1 to 7 come from candles closed before the moment, and the
+   cut test of step 1 covers the event line they build on. A cut check of 100 case lines (parts 1 to 7 rebuilt from cut
+   candles) is run before the hand sample.
+5. Cheapest change of conclusion: the trigger's definition (the first 5m change of character against the sweep). It is
+   the trader's words, and step 0 showed it lands on their entry in 25 of 27.
+
+## 2026-11-07 18:37, step 2: two leaks caught by the cut check, before any case was read
+
+The cut check of 7 check set cases found `sweep.touch_vol_rel` different when rebuilt from cut candles: it read the 5
+minutes from the touch, and on a day without a trigger the moment is the minute after the touch, so 4 of those minutes
+were after it. The touch volume is now the touch minute alone against the hour before (`touchVolumeMinutes` 1). The
+second leak the check could not see: `sweep.first_5m_close` came from the event line's `later` part, which is after the
+touch by definition. It moves to part 8 (`happened.first5mClose`), and the cut check now strips `later` from the event
+line before rebuilding, so any case field built on it shows as a difference. The thresholds file changed, its
+fingerprint is now `23fa3b1bec491d777f6813b2d8a5f57428eacc268d6936700e4d1d670675bb59`. The learning case files written before this line are rebuilt.
+
+## 2026-11-07 18:48, step 2: the sample's groups by London's close, and a crash on a young coin
+
+The first sample draw judged "reached the London open" and "went back beyond the sweep extreme" on the 24 hour path,
+which made nearly every reversal a trap (605 of 941 on three coins): price touches the sweep extreme at some point in a
+day far more often than it matters. The groups are now judged by London's close: a reversal reached the London open
+when it did so before London closed and before the stop at the sweep extreme was hit, a trap when the stop was hit
+before London closed and before 1R was reached. No count depends on this: it only picks what the hand reads.
+
+The case run crashed on BNB: an event in a coin's first days has no previous week level, and the reading dereferenced
+it. Every day and week level is read through a guard that gives null. The 995 case lines written before the crash were
+written with the leaked reading of the 18:35 section and are rebuilt.
+
+## 2026-11-07 19:15, step 2: the stand in stop of a day without a trigger sat on the wrong side
+
+The hand reading of DOT 2022-01-09 (the third hand case) showed the stand in stop of a day without a trigger on the
+wrong side of the touch candle for a long: the code took the candle's high for a low touch. It takes the far side now
+(the high for a high touch, the low for a low touch). Only parts 7 and 8 of the days without a trigger change. The
+learning cases are rebuilt, the cut check and the sample draw repeated. The three hand cases written so far stand.
+
+## 2026-11-07 19:41, step 2: two definitions changed by the first nine hand readings
+
+`hand-vs-code.md` after nine cases: `path_to_touch` agreed on 5 of 9, `first_target` on 2 of 9, every other field on
+9 of 9. The path measured a retrace against the distance covered from London's open, so when London opened a few
+ticks from the level any wiggle was a retrace (ATOM 29 Jan, ETH 15 Feb, LINK 13 Jan, SOL 9 Mar). The retrace and the
+fake are now both measured against the Asia range (`retraceShareOfAsiaRange` 0.25, `fakeShareOfAsiaRange` 0.25). The
+map offered the 5m and 15m EMAs as targets (SOL, LTC, DOT 9 Jan): an EMA stays in the map and is never a target. One
+hand case was wrong, not the code: LINK 13 Jan missed the 5m swing low at 1.56R, corrected in the case file. The
+thresholds fingerprint is now `47a536c9305d43c702d12e3ecb34183d37ca5854e65bcf6e1b2c00dc9e308a3e`. The learning cases are rebuilt and the nine hand cases compared again.
+
+## 2026-11-07 19:51, step 2: the week story and the 15m swing after 33 hand cases
+
+`hand-vs-code.md` after 33 cases: `week_story` agreed on 28 of 33 and `m15_swing` on 28 of 33, both under the 90
+percent the 18:35 section demands. `path_to_touch` (14 of 33) and `first_target` (16 of 33) were compared against the
+cases built before the 19:41 fix and are compared again after the rebuild.
+
+The 15m swing: the code reads it at the touch (parts 1 to 5 of the reading), the hand printer showed the chart at the
+trigger, and the hand read the trigger's value in five cases where the swing flipped between the two moments (ATOM 17
+Jun, BTC 31 May, ETH 28 Jun, LTC 25 May, SOL 25 May). A diagnostic over the 33 cases: at the touch the code agrees on
+28, at the trigger on 22, so the hand itself mixed the moments. The definition stays at the touch. The printer now
+prints the 15m and 5m swing at the touch under the 1m candles, and the five cases are corrected with a dated note. A
+hand mistake caused by the tool, not a code change.
+
+The week story: the code called "reversal in progress" when the first three and the last two of the five days moved
+against each other, even when the first three nearly cancelled (CRV 11 Sep: three days summing to a tenth of the five
+day range), and called a trend on a net move of a sixth of the range (DOT 2 Apr, DOT 15 Dec). The eye calls both a
+range. Guard: a reversal needs each half to move at least `weekMoveShareOfRange` (0.2) of the five day range, a trend
+needs the net move to. Tried 0.15, 0.2, 0.25, 0.3, 0.35 against the 33 hand readings: 29, 30, 28, 28, 26 agree. 0.2 is
+chosen on the same cases it was tested on, so it is a fit until the next batches, read by hand first, confirm it. The
+three that still differ at 0.2: BTC 31 May (the hand split the week two and three, the code three and two), DOT 15
+Dec (net 24 percent of the range, a hair over the guard), LTC 4 Jul (the hand read seven days, the rule says five).
+The thresholds fingerprint is now `58046e92f817678d8397feb20b97b276b043af5e658403d2b2c21e5429018ca7`. The learning cases are rebuilt and the hand cases compared again.
+
+## 2026-11-07 20:21, step 2: the target by its price, the 5m S/R in the map, no map on a day without a trigger
+
+`hand-vs-code.md` after 60 hand cases (20 of each group): every field at 92 percent or more except `first_target`, 34
+of 60. Read case by case with a diagnostic of the code's map beside the hand's:
+
+- The code's map had no 5m S/R channel and no 5m liquidity (a guard left from an early draft). The hand names the 5m
+  S/R on most days, the trader's chart shows it. Both are in the map now.
+- The code offered P4HH as a live target on the price of the Asia high the sweep had just touched (LINK 25 Aug, ETH 28
+  Jun), and an S/R edge on a taken PDL (ADA 9 Oct). A level on the price of a used level is used too, within
+  `mapSamePriceR` (0.02R).
+- One price carries several names: the Asia high is the 15m S/R bottom (BTC 16 Feb), P4HH is the 5m swing high (ETH
+  17 Feb). The hand and the code are compared on the target's distance in R (`first_target_r`, within 0.1R), the names
+  stand beside it for reading. Every hand case got its `first_target_r` from its part 7.
+- A day without a trigger has no trade, so it has no map and no stop: `first_target` and `stopped_by_close` read
+  `no trigger` on both sides. The stand in stop of the 19:15 section stays inside the code for the path only. Eight
+  of the twenty days without a trigger had a stand in stop of one tick or less (DOT 15 Dec, LINK 3, 12 and 14 Feb,
+  ETH 26 Feb, ATOM 11 Aug, SOL 27 Aug with R exactly zero, CRV 6 May), unreadable by hand.
+- The hand printer read the levels of a day without a trigger one minute after the touch, the code at the touch (CRV
+  3 Dec read a gap the touch minute filled). The printer reads at the touch now and the two gap fields were read again.
+- The hand's own mistakes, corrected with a dated note in the case: XRP 11 Aug's 15m swing was read at the trigger
+  (the raw material had no touch line yet); ADA 11 Dec and CRV 14 Oct misread "reached the London open" (the price,
+  on either side of the entry); five paths were read before or against the 19:41 definition (ATOM 11 May, DOT 9 Jan
+  and 24 Jul, ETH 16 Sep and 26 Feb).
+- Left at 95 percent or more and listed with their reasons: `week_story` on BTC 31 May (the hand split the week two
+  and three), DOT 15 Dec (a net move of 24 percent of the range, a hair over the guard) and LTC 4 Jul (the hand read
+  seven days). ETH 17 Feb's P4HH is the high of the 4H candle that closed at 09:00, reached at 08:05 before it was
+  born, alive by the ledger: the hand called it used, the code is right.
+- The patch script that applied this stopped half way the first time (a target distance it could not find in one
+  case's prose) and was finished by a second script that skipped what was done: the hand files up to ATOM carry the
+  first run's notes, the rest the second's, both at the clock above.
+
+A P4HH that is the Asia high is the rule, not the exception: the previous 4H candle at a London touch is Asia itself.
+The thresholds fingerprint is now `31aa49ce01f694bed47f0a613f40f9d2102db80c81cdd0a452d9a3476e445463`. The learning and check cases are rebuilt and the sixty compared again.
+
+## 2026-11-07 20:50, step 2: a zone is one level at its near edge, and the hand against the written rules
+
+`hand-vs-code.md` after 87 hand cases: every field at 93 percent or more except `first_target_r`, 76 of 87. The
+diagnostic of the code's map beside the hand's shows one definition gap and a run of hand mistakes.
+
+The definition gap. The code put both edges of a gap or an S/R channel into the map as two levels, each alive on its
+own. So it offered the far edge of a channel whose near edge sat under 1R (ADA 9 Oct, LTC 4 Dec), and the bottom of a
+channel whose top the sweep had touched (LINK 25 Aug, BTC 2 Jan and 19 Apr). The rule of this project is older than
+the code: a zone is used on its first touch (CLAUDE.md, `level-ledger.js` rule 4). From this section a zone is one
+level, priced at the edge the trade reaches first, and it is used when it holds the entry, when the engine marks the
+gap touched, or when a 1m wick reached its near edge between Asia's open and the trigger (the ledger's `touch` over
+the day's minutes). Its far edge stays in the map for reading and is never a target. The thresholds file carries the
+note, the code `levelMap` the rule. Expected after the rebuild: the code agrees with the hand on BTC 2 Jan (the 5m
+gap's top at 1.52R), LTC 4 Dec (the 15m S/R bottom at 1.31R) and ADA 9 Oct's channel, and the hand is corrected where
+it missed a level the printer showed.
+
+The hand's mistakes, each corrected in its case with a dated note:
+
+- Seven targets missed a level the printer printed: the 5m swing point (BTC 31 May, BTC 19 Apr, ETH 6 Aug, LTC 9 May,
+  LINK 25 Aug), the 15m bearish gap (SOL 25 May), the Asia low (ADA 9 Oct, read as "none"). Two took the far edge of a
+  zone whose near edge sat under 1R (BTC 19 Apr, ETH 26 Jun). ETH 17 Feb's P4HH stands (20:21).
+- Six paths were read on 5m candles or against the order of the 19:41 rule: a 1m dip to the level before the rise
+  (ADA 12 Jan), a 1m pullback of 0.35 ranges inside five minutes (BTC 2 Jan), a 1m low under the 5m low (DOT 23 Jan),
+  a pullback measured from the open instead of the nearest approach (XRP 23 Oct), a fake first called a retrace
+  because the fake test comes first (ALGO 11 Nov), a rise of 0.24 ranges called a retrace (DOT 15 Mar).
+- Four week stories were read against the 19:51 rule: BTC 31 May (first three days 0.10 of the range, under the
+  guard, so a trend up), DOT 15 Dec (last two 0.10, so a trend down by the net 0.24), DOT 10 Jan (the same shape, a
+  trend down), LTC 4 Jul (two down days of five, so a range).
+- DOGE 10 May: the box closed above its open (an up box by a tick), and the 15m's break at 08:15 was in the sweep's
+  direction, so the 15m had not turned. ALGO 20 Jun: the entry 0.11582 sits inside the 5m gap 0.11571 to 0.11583, so
+  the gap is inside, not near.
+
+The code has no birth time for an S/R channel, so "reached since Asia opened" stands in for the ledger's "reached since
+it was drawn": a channel whose edge is a pivot Asia made counts as used, and the same price rule then uses a swing point
+on that price too (LTC 1 Jul, the 5m low 104.14 under the night's crash). The hand follows the same written rule. A
+faithful birth time needs the channel history and is noted, not built.
+
+Open point for the trader: the 1m path rule calls a 0.35 range wiggle inside five minutes a retrace (BTC 2 Jan). The
+rule is mechanical and stays until the counts of step 3 say whether the path matters at all.
+
+The thresholds fingerprint is now `d7aa1d32efbadc7cc6d11604187b6978aa719e2906bc3a4b71241f0115143b18`. The learning and check cases are rebuilt and the 87 compared again.
+
+## 2026-11-07 21:10, step 2: a mark behind the entry was "reached" at once, and a gap read the night's wicks
+
+Two mistakes found while reading batch 32 by hand, both fixed before the rebuild that was running was stopped and
+started again (the first run of 21:03 had the 20:50 zone rule but not these two):
+
+- `whatHappened` marked the London open, the other Asia side and the day level as reached when price was on the
+  entry's side of them: for a short it asked for a low under the mark, so a London open above the entry (between the
+  entry and the stop) was "reached" at the first candle after the trigger. CRV 12 Feb 2024 (the open 0.2R behind the
+  entry, never reached before London closed) and ALGO 26 Jan 2024 (the hand wrote "dipped to the London open at
+  09:06" from the code's minute, the candles never got there) showed it. A mark is reached when price gets to it from
+  the entry's side: above the entry by a high, below by a low. This changes `reached_open_by_close` on every case
+  whose London open sat behind the entry, and so the group that `sample.js` would draw. The sample drawn at 19:00
+  stands as the list of 180 days to read, the group named in a case file is corrected where the new flag differs,
+  with a dated note. The hand case of ALGO 26 Jan is corrected the same way.
+- The 20:50 zone rule read the day's 1m wicks since Asia's open for gaps as well as for S/R channels. A gap has the
+  engine's own first touch from its birth (`fvg.js`), and the night's wick before the gap was born is not a touch of
+  it (CRV 12 Feb, the 5m bullish gap the rebound made over the night's low). Gaps keep the engine's flag only, S/R
+  channels keep the day's wicks.
+
+The hand printer showed "London open undefined" when the first London minute had no candle (CRV): it reads the first
+candle from London's open to the touch now, as the code does.
+
+## 2026-11-07 21:20, step 2: a swing point is used by the ledger too
+
+Found while reading ETH 21 Nov 2023 by hand: the code offered the 15m higher low 2,015.89 as a target 1.11R above the
+entry, a pivot the night had fallen through at 03:45. The map added swing points alive always, so a broken pivot stayed a
+target. The rule of this project applies to every level: used the moment a 1m wick reaches it, from its birth. A swing
+point has its bar in the entry state (`at`), so from this section a swing point is used when a 1m wick reached its price
+after its bar closed and before the trigger, judged by the coin's ledger over every 1m candle (`level-ledger.js`), a
+touch after the moment counting as none. The S/R channels keep the stand in of 20:50 (the day's wicks since Asia's
+open) because they have no birth time, and from 21:30 an S/R edge no longer uses the levels on its price: the
+edge is a pivot price by construction, so the day's wicks always reach it at its own making, and it killed P4HH and
+the 5m high on ETH 17 Feb 2023 (the check of the swing points against the candles, `swing-check.js` in the
+scratchpad, showed it). Day levels, the Asia sides and swing points still spread. The rebuild of 21:12 was stopped and
+started again with these rules at 21:30.
+
+## 2026-11-07 22:15, step 2: the hand against the code on 138 cases, and two more code gaps
+
+The comparison of 20:56 (135 hand cases) had four fields under or near the bar: `first_target_r` 70 percent, `depth_asia`
+90 percent, `reached_open_by_close` 92 percent, `path_to_touch` and `fvg_at_entry` 99 percent. Every disagreement was
+read against the 1m candles (`settle-check.js` and `swing-check.js` in the scratchpad: for every level of a case's map
+between 1R and 4R, the first 1m wick that reached it since Asia opened and the first after the moment, and the London open
+against the entry's side). The outcome, by field:
+
+- **depth_asia, 14 cases.** The hand wrote the touch minute's penetration, `reading.md` defines the field as the sweep's
+  extreme before the moment in Asia ranges, and every hand file names that extreme in part 5 with the code's number. The
+  14 fields are corrected to the extreme with a dated note. The hand convention "touch minute only" is withdrawn.
+- **first_target_r, 41 cases.** 44 hand files are older than the rules of 20:50, 21:20 and 21:30 and named levels those
+  rules kill. 27 named an S/R channel edge a 1m wick had reached since Asia opened (the ledger's time is in each note,
+  most in the night's first hours, since the channels are drawn on the night's own pivots). 5 named the far edge of a
+  zone (ALGO 15 Aug 2022, BTC 19 Apr 2023, ETH 26 Jun 2022, LINK 20 May 2023, XRP 1 Aug 2022). 4 read a swing point
+  wrongly: ADA 13 Apr 2023 and ETH 28 Sep 2023 named a pivot a wick had reached after its bar closed, LTC 1 Jul 2023 and
+  XRP 2 May 2024 called a pivot used by a night that traded its price before the pivot was born (a level is used from
+  its birth, 21:20), and ADA 1 Oct 2023 and LTC 1 Jul 2023 spread a channel edge's death onto a pivot (21:30). ADA 9 Oct
+  2022 called the Asia low taken by the night that made it: an Asia side is used only by a wick after the box closed.
+  ATOM 11 May 2023 kept its R and takes the level's name (the Asia high, not the dead channel edge on its price). JTO 22
+  Oct 2024 took the 09:26 low as the 5m internal low, the engine's confirmed internal low is 2.19869, so its entry,
+  stop, R, target and London open change (the note holds the new map). Each file carries a dated note with the reason.
+- **reached_open_by_close, 11 cases.** Hand files written before 21:10 marked a London open behind the entry as reached
+  at once. By the sides rule price must come back to it: 9 become "no" (ADA 9 Oct 2022, ATOM 11 May 2023, CRV 11 Sep
+  2022, DOGE 31 Jan 2022, JTO 22 Oct 2024, LINK 20 May 2023, LTC 14 Jan 2023, SOL 31 Aug 2022, XRP 8 Apr 2023), 2
+  become "yes" (ADA 11 Dec 2022, price came back to the open 0.04R below the entry at 09:29, and JTO 18 Aug 2024, whose
+  part 8 listed 10:40 under "after London" by mistake).
+- **path_to_touch, 2 cases.** ATOM 28 Apr 2024 moved 0.31 ranges away from the level before the touch: fake first, the
+  move away is checked first (19:51). LINK 9 Jul 2024 fell to 12.969 at 08:06 and pulled back 0.32 ranges to 13.089 at
+  08:27: retrace first, the hand read the 08:27 high as the opening move.
+- **fvg_at_entry, 2 cases, both the code's.** ALGO 13 May 2024 has no trigger, so the entry state is read at the touch
+  with no entry price and the engine's "inside" is by the last close (0.17739, the top edge of the 5m bullish gap
+  0.17578 to 0.17739), not by the stand in entry 0.17783, which sits outside it. ATOM 28 Apr 2024 has its stand in
+  entry 8.40 on the top edge of the 1H bullish gap and the code said near. From this section a gap is "inside" when it
+  holds the entry, edges included, whatever the engine's own flag, else near within `fvgNearR`, else none.
+
+Two code gaps found by the candles, both fixed in `cases.js` before the rebuild of 22:14:
+
+1. **The other Asia side and the day levels were alive by the touch alone.** ADA 23 Aug 2024: the trigger candle's
+   spike (08:45 to 08:50) ran through the Asia high 0.379 before the trigger closed at 08:50, and the map still offered
+   it at 1.46R. The event table knows these levels untaken at the touch (`lib/levels.js`, by the ledger from their
+   birth), and now a 1m wick between the touch and the moment uses them too, by the coin's ledger, a touch after the
+   moment counting as none. The London open is a mark, not a level, and stays. The hand had it right (no target).
+2. **A gap's "inside" by the entry**, as above. Amended at 22:22, before the first rebuild had finished: "near" is read
+   from the gap's nearer edge too. The engine's "above" and "below" are by the last close, and the code measured the
+   edge that faces the last close, so on a day without a trigger a gap just under the level (JUP 17 Jan 2025, the 5m
+   bearish gap 0.805 to 0.8071 a tick under the Asia high 0.8074) was read from its far edge and called none. The
+   rebuild was stopped and started again at 22:22 (learning pid 29776, check pid 22524, logs `cases-learning-12.log`
+   and `cases-check-12.log`).
+
+What this leaves to the trader, not to a rule: the S/R channels. Read since Asia's open, nearly every channel edge within
+4R is dead by the time London triggers (27 of the 41 target disagreements), because the channels are drawn on the
+night's own pivots. Whether a channel the night traded through is still a target for the trader, or whether its edge
+counts only from the window's open, is the trader's call. Until then the 20:50 stand in holds and the counts of step 3
+carry the channel edges as "used" levels. The 4R radius of the map and the empty maps stay questions too.
+
+Three more hand files were written before this comparison (SOL 12 Nov 2024, LTC 12 Jul 2024, ALGO 8 Dec 2024), 138 in
+all. The rebuild (learning pid 28184, check pid 21112, logs `cases-learning-11.log` and `cases-check-11.log` in the
+scratchpad) started at 22:14 with these two fixes. The fingerprint of `thresholds.json` is unchanged (no threshold
+moved). After the rebuild: `hand-vs-code.js` again, `cut-cases.js` on both sets, and the sample order checked
+unchanged.
+
 ## The register of tries
 
 | Date | Step | The rule in one line | Trades | Won | R a trade | Years held | Shuffled | Decision |
