@@ -17,7 +17,9 @@ const TEST = ["2022", "2023", "2024", "2025", "2026"];
 const BAR = { n: 40, win: 0.55, r: 0.1, liftN: 50, lift: 0.05, top: 15 };
 // how a cell is chosen: "win" (round 1, rules.md 14:13) or "r" (round 2, 15:01), set by --by
 const MODE = { by: "win", n: 60, r: 0.15, lift: 0.1, tradeFacts: false };
-const SLOP = [0, 0.5, 1];
+// the slop rules of a cell: 0 none (rounds 1 to 4b), 0.5 and 1 a risk of that many 15m ATR or more, "0.1%" (round 9, rules.md
+// 17:05) the trader's own floor, a risk of 0.1 percent of the price or more, which --trader-floor puts in place of none
+let SLOP = [0, 0.5, 1];
 const lines = (f) => (fs.existsSync(f) ? fs.readFileSync(f, "utf8").split("\n").filter(Boolean).map((l) => JSON.parse(l)) : []);
 
 // ---- the facts of a touch, as "name=value" strings
@@ -171,7 +173,7 @@ function tradesOf(plays, eid, st, slop) {
     if (!v) continue;
     const [res, tR, , , base, , riskPct, R] = v;
     if (res !== "w" && res !== "l") continue;
-    if (slop && !(p.riskAtr != null && riskPct * p.riskAtr >= slop)) continue;
+    if (slop === "0.1%") { if (!(riskPct >= 0.1)) continue; } else if (slop && !(p.riskAtr != null && riskPct * p.riskAtr >= slop)) continue;
     out.push({ k: p.k, y: p.y, w: res === "w" ? 1 : 0, R, b: base == null ? 0 : base, tR, f: p.ids, fillAt: p.fillAt, coin: p.coin, side: p.side });
   }
   return out;
@@ -297,6 +299,7 @@ function main() {
   const shuffles = Number(opt("--shuffles", 20)), name = opt("--out", "round-p8-1");
   MODE.by = opt("--by", "win");
   MODE.tradeFacts = args.includes("--trade-facts");
+  if (args.includes("--trader-floor")) SLOP = ["0.1%", 0.5, 1];
   const t0 = Date.now(), factsOf = touchFacts();
   const rounds = opt("--rounds", "m1,m2").split(",").map(playsOf);
   const ids = new Map();

@@ -1853,6 +1853,16 @@ cell looked at is counted. Then the trader's own weeks are read: which locked tr
 
 
 
+## 2026-11-08 17:05, phase 8 round 9: every fact on every grid, the trader's own floor
+
+Written before the run (a first start at 17:01 was stopped after its real pass, before any shuffle or book was read). Every
+fact of rounds 4b, 6a, 6b and 7 (the trade, the setup context, the coins together, the 5m and 15m swing and the 1H and 4H
+internal fib, the sweep's sequence, the reclaim's facts) on grids m1, m2, m4 and m5. The slop rules of a cell: the trader's
+own floor (a risk of 0.1 percent of the price or more, the locked trades run from 0.11 percent) in place of no rule, a risk
+of 0.5 and of 1 15m ATR or more. Round 2's bar by R year by year, the books of every choice and of the 5, 10 and 20
+strongest stories, 10 shuffles of the touch facts across days and of the trade facts across trades of the same entry and
+year. Progress: a book that beats every shuffled book of its kind and is at +0.10R or more over 2022 to 2026.
+
 ## The register of tries
 
 | Date | Step | The rule in one line | Trades | Won | R a trade | Years held | Shuffled | Decision |

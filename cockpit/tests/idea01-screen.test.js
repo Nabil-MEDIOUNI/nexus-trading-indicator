@@ -83,3 +83,10 @@ test("the coins together never look at what comes later in the day", () => {
   const other = S.coinFlow([mine, { coin: "BTC", side: -1, at: 50 }, { coin: "SOL", side: 1, at: 60 }], "ETH");
   assert.deepStrictEqual(other, ["BTC moved earlier=the other way", "coins moved earlier the same way=1 to 3", "coins moved earlier the other way=1 to 3"]);
 });
+
+// round 9 (rules.md 2026-11-08 17:05): the trader's own floor, a risk of 0.1 percent of the price or more
+test("the trader's floor keeps a risk of 0.1 percent and drops a few ticks", () => {
+  const plays = [{ k: "A|2024-01-01", y: 5, eid: "e", riskAtr: 1, ids: [], res: { "s|1": ["w", 1, 10, 0, 0, 0, 0.05, 1] } }, { k: "B|2024-01-01", y: 5, eid: "e", riskAtr: 1, ids: [], res: { "s|1": ["l", 1, 10, 0, 0, 0, 0.12, -1] } }];
+  assert.deepStrictEqual(S.tradesOf(plays, "e", "s|1", "0.1%").map((t) => t.k), ["B|2024-01-01"]);
+  assert.strictEqual(S.tradesOf(plays, "e", "s|1", 0).length, 2);
+});
