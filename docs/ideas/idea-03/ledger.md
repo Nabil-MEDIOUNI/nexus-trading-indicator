@@ -36,6 +36,7 @@ the rules before each run are in `rules.md`, the trades on the Backtest page com
 | Does the geometry`s stop help G1? | No: 0.25 ATR past the extreme lowers G1 to +0.06R, the target moves away with the risk | P6 s5 |
 | Does the book do better on the coins that held before (phase 7 item 5)? | No: keeping each test year only the coins above 0R on the years before leaves 176 trades a year, 46.5 percent, +0.290R, 24 accounts passed and 2 failed against the whole book's 206, 46.6, +0.287R, 30 and 4. Every coin is above 0R over 2019 to 2026, SOL the weakest (+0.045R), ATOM and LINK the best (+0.47R, +0.43R) | `book2.js`, 2026-11-08 |
 | Does a risk per category help (phase 7 item 6)? | No: 1 percent on the categories above the book on the years before (C5, absorption), 0.5 percent on the others (G1, the 5m reversal) gives 21 passed and 2 failed against 30 and 4 at 1 percent on all | `book2.js` |
+| Why did the book not take the 5m reversal of ETH and BTC on 2026-11-07 (both won)? | The system read both (RVM: ETH +1.02R, BTC +1.25R). The book left them out: ETH was a fake move first and its continuation C5 filled first, BTC went straight to the level, and the 5m reversal category needs a retrace first with the daily. Every 5m reversal taken (F3): 4,120 trades, 38.8 percent, -0.067R. The reversal after a stopped continuation (F1, the flip): 56 trades, 37.5 percent, -0.129R. A second trade after the first closed (F2): 29 passed and 2 failed, +0.277R against 30, 4 and +0.287R | `book3.js`, 2026-11-08 |
 
 ## Open
 

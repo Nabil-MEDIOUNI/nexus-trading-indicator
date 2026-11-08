@@ -1581,6 +1581,27 @@ at London's end): full trades only, each runs to its stop or target. The rest, o
 Each is kept only when it lifts the accounts or the win rate at the same trades a year or more.
 
 
+## 2026-11-08 13:24, phase 7: the reversal after a failed continuation (the flip)
+
+The trader's ETH of 2026-11-07: the system read the 5m reversal (it won, +1.02R at the market, +1.39R at the line), but
+the book dropped it twice: the continuation C5 filled first at 10:00 and the book keeps one trade per coin and day, and
+the 5m reversal category needs a retrace first while that day was a fake move first. BTC the same day: the 5m reversal
+won too, dropped because London went straight to the level.
+
+Written before the run (`book3.js`), one fixed rule, no choice, read over 2019 to 2026 and on the test years:
+
+- **F1, the flip.** When a continuation of the book (C5 or absorption) is stopped, the 5m reversal of that coin and day
+  the other way is taken at the market at the close of its 5m change of character (RVM: stop 0.25 ATR past the sweep,
+  the nearest level of 1R or more), when that close comes after the stop. One more trade at most on that day.
+- **F2, one trade at a time.** The book as now, but a second trade of a coin and day is allowed once the first has
+  closed (any category of the book, the first to fill after the close).
+- **F3, every 5m reversal beside the book.** RVM on every day the book has no trade open on that coin, to show what
+  the narrow category leaves out.
+
+A rule is kept when the accounts (passed against failed at 1 percent) and the R a trade on the test years are not
+worse than the book's (30 and 4, +0.287R).
+
+
 ## The register of tries
 
 | Date | Step | The rule in one line | Trades | Won | R a trade | Years held | Shuffled | Decision |
@@ -1619,5 +1640,8 @@ Each is kept only when it lifts the accounts or the win rate at the same trades 
 | 2026-11-08 12:47 | P6 s5 | G1 with the stop 0.25 ATR past the sweep extreme, 2R, 1.5R and the level | 547 to 558 | 36.0 to 43.5 percent | +0.061 to +0.067R | | | no progress: the wider stop pushes the target away, G1 keeps its stop |
 | 2026-11-08 12:55 | P6 s6 | the 15m reversal R15, categories K1 to K8 walk-forward | 2,092 | the book 40.5 percent on the test years, K1 (G1) 42.0, K2 50.7 on 69 | +0.153R, +0.201R, +0.468R | | | no progress: G1 stays, K2 is inside it |
 | 2026-11-08 12:56 | P6 s7 | the continuation at the 5m break (CB2, CB15), the continuation categories walk-forward | 5,651 and 5,673 | only K2 absorption kept, 46.8 and 50.4 percent | +0.363R, +0.223R | | | no new category: the same touches as the book's absorption. The guard closes the round, the report is report-phase6.md |
-| 2026-11-08 13:25 | P7 5 | the book on the coins above 0R on the years before, walk-forward | 853 on the test years | 46.5 percent | +0.290R | | | no progress: 24 passed and 2 failed against 30 and 4, the book keeps every coin |
-| 2026-11-08 13:25 | P7 6 | the risk per category, 1 percent on the categories above the book before, 0.5 on the others | 998 | 46.6 percent | +0.287R | | | no progress: 21 passed and 2 failed against 30 and 4, one risk for all |
+| 2026-11-08 13:23 | P7 5 | the book on the coins above 0R on the years before, walk-forward | 853 on the test years | 46.5 percent | +0.290R | | | no progress: 24 passed and 2 failed against 30 and 4, the book keeps every coin |
+| 2026-11-08 13:23 | P7 6 | the risk per category, 1 percent on the categories above the book before, 0.5 on the others | 998 | 46.6 percent | +0.287R | | | no progress: 21 passed and 2 failed against 30 and 4, one risk for all |
+| 2026-11-08 13:27 | P7 F1 | the flip: the 5m reversal after a stopped continuation | 56 flips | 37.5 percent | -0.129R | | | no progress: the flip loses |
+| 2026-11-08 13:27 | P7 F2 | one trade at a time per coin and day | 1,017 on the test years | 46.2 percent | +0.277R | | | no progress: 29 passed and 2 failed, the R a trade lower |
+| 2026-11-08 13:27 | P7 F3 | every 5m reversal beside the book | 4,120 RVM | 38.8 percent | -0.067R | | | no progress: the plain 5m reversal loses, 49 passed and 17 failed |
