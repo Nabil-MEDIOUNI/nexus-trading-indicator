@@ -1835,6 +1835,23 @@ no, or BTC itself), stopping volume on the sweep candle (yes or no), the 4H inte
 before but one, 60 trades or more), each fact alone and in pairs, the book of every choice and of the 5 and 10 strongest,
 against 10 shuffles of the facts across days of the same year. Every cell tried is counted.
 
+## 2026-11-08 16:40, phase 8 round 8: the trader's eye as a hypothesis, tested on the years it never saw
+
+Written before the run. Read against round 6b's facts, the trader's 27 locked Reviews trades (Oct and Nov 2026) share:
+the move never took the previous day's level on that side, a 5m close back inside within 3 candles on 20 of 27, BTC not at
+its own same Asia level on most, 3 of the 4 losers a sweep of 1 ATR or more.
+
+**The hypothesis, fixed now** (category T1): the 5m reversal where the move did not take the previous day's level, a 5m
+candle closed back inside within 3 candles of the touch, and BTC had not taken its own same Asia level by the moment. T2: T1
+and a sweep under 1 ATR.
+
+**The test**: the hypothesis came from Oct and Nov 2026, so it is judged on 2019-01-01 to 2026-10-16, the trader's weeks
+(from 2026-10-17) left out. On grid m1's two 5m entries (the market at the close, the limit at the line) and grid m4's 5m
+entry, every stop and target, the slop rule (a risk of 1 ATR or more) and without it, year by year, against the same cells on
+every 5m reversal. A cell holds when it is above 0R in 7 of the 8 years and above the same cell on every reversal. Every
+cell looked at is counted. Then the trader's own weeks are read: which locked trades T1 and T2 find.
+
+
 ## The register of tries
 
 | Date | Step | The rule in one line | Trades | Won | R a trade | Years held | Shuffled | Decision |
@@ -1882,3 +1899,4 @@ against 10 shuffles of the facts across days of the same year. Every cell tried 
 | 2026-11-08 15:26 | P8 r2 | chosen by R year by year, the book of every choice, 10 shuffles | 2,682,750 tries | 47.9 percent | +0.013R | 2022 to 2026 | | no progress: the shuffles do as well. Second round without progress: the approach changes, a third without progress goes to the trader |
 | 2026-11-08 15:44 | P8 r3 | the 10 strongest stories of each year, the best 5 and 20 beside, 10 shuffles | 2,682,750 tries | 32.2 percent | +0.039R | 2022 to 2026 | | no progress: 4 of 10 shuffles do better. Third round without progress: the trader decides the next step |
 | 2026-11-08 16:25 | P8 r4 | facts at the trade, the setup context, the coins together, 10 shuffles | 3,661,350 tries | the 5 strongest 35.0 percent | +0.114R, shuffles up to +0.111R | 2022 to 2026 | | void: the fact "BTC turned earlier" looked at the rest of the day (BTC has none against BTC later). Rerun as round 4b |
+| 2026-11-08 16:44 | P8 r8 | the trader's eye as a hypothesis (T1, T2) on 2019 to 2026-10-16, the 5m entries of m1 and m4 | every stop and target, two slop rules | no cell holds | best +0.137R on 95 trades | | | no progress: the shared facts of the locked trades do not make them win |
