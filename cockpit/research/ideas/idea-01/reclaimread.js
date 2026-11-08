@@ -11,7 +11,9 @@ const path = require("path");
 const C = require("./common.js");
 
 const SETS = ["unseen", "learning", "sealed"], YEARS = ["2019", "2020", "2021", "2022", "2023", "2024", "2025", "2026"];
-const MIN_RISK = Number((process.argv.find((a) => a.startsWith("--min-risk=")) || "--min-risk=1").split("=")[1]);
+// --min-pct=0.1: the trader's own floor instead (the risk in percent of the price, the locked trades run from 0.11 percent)
+const MIN_PCT = Number((process.argv.find((a) => a.startsWith("--min-pct=")) || "--min-pct=0").split("=")[1]);
+const MIN_RISK = MIN_PCT ? 0 : Number((process.argv.find((a) => a.startsWith("--min-risk=")) || "--min-risk=1").split("=")[1]);
 const lines = (f) => (fs.existsSync(f) ? fs.readFileSync(f, "utf8").split("\n").filter(Boolean).map((l) => JSON.parse(l)) : []);
 
 function main() {
@@ -23,14 +25,14 @@ function main() {
       if (!pl || !pl.res) continue;
       // the slop rule of phase 6: no trade with a risk under the given 15m ATR (rules.md 16:34 reads 0.5 and 1)
       const riskAtr = (pct) => (pl.atr > 0 ? (pct / 100) * pl.p / pl.atr : 0);
-      for (const [cell, v] of Object.entries(pl.res)) if ((v[0] === "w" || v[0] === "l") && riskAtr(v[6]) >= MIN_RISK) trades.push({ k: `${r.coin}|${r.day}`, y: YEARS.indexOf(r.year), cell, w: v[0] === "w" ? 1 : 0, R: v[7], tR: v[1], mins: v[2] });
+      for (const [cell, v] of Object.entries(pl.res)) if ((v[0] === "w" || v[0] === "l") && riskAtr(v[6]) >= MIN_RISK && v[6] >= MIN_PCT) trades.push({ k: `${r.coin}|${r.day}`, y: YEARS.indexOf(r.year), cell, w: v[0] === "w" ? 1 : 0, R: v[7], tR: v[1], mins: v[2] });
     }
   }
   const cells = [...new Set(trades.map((t) => t.cell))];
   const groups = [["every reclaim", () => true]];
   const names = new Set(); for (const f of facts.values()) for (const k of Object.keys(f)) names.add(k);
   for (const n of names) { const vals = new Set(); for (const f of facts.values()) if (f[n] != null) vals.add(f[n]); for (const v of [...vals].sort()) groups.push([`${n} = ${v}`, (k) => (facts.get(k) || {})[n] === v]); }
-  const L = ["# Idea 1, round 7: the reclaim, how it behaves", "", `Written by \`node cockpit/research/ideas/idea-01/reclaimread.js\` (rules.md 2026-11-08 16:34), a risk of ${MIN_RISK} 15m ATR or more (the slop rule). ` +"A market at the first 5m close back inside the Asia range, the reversal's way. A reading on every year: the walk-forward screen chooses. Per group: the cells with 60 trades or more, the 4 best by R a trade, and the years above 0R.", ""];
+  const L = ["# Idea 1, round 7: the reclaim, how it behaves", "", `Written by \`node cockpit/research/ideas/idea-01/reclaimread.js\` (rules.md 2026-11-08 16:34), ${MIN_PCT ? `a risk of ${MIN_PCT} percent of the price or more (the trader's floor)` : `a risk of ${MIN_RISK} 15m ATR or more (the slop rule)`}. ` +"A market at the first 5m close back inside the Asia range, the reversal's way. A reading on every year: the walk-forward screen chooses. Per group: the cells with 60 trades or more, the 4 best by R a trade, and the years above 0R.", ""];
   for (const [g, keep] of groups) {
     const rows = [];
     for (const cell of cells) {
