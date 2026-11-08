@@ -350,8 +350,9 @@
       "id": "E13",
       "dim": "entry",
       "name": "the trader's fib: limits at 0.5, 0.618, 0.705 and 0.79 of the turning leg, targets -0.236 and -0.618",
-      "state": "running",
-      "round": "p8r5"
+      "state": "screened",
+      "round": "p8r5",
+      "result": "the fib on the 5m leg alone loses every year (plain-m3.md), the trader draws it on the 1H and 4H swing (H1 to H3)"
     },
     {
       "id": "Q1",
@@ -429,6 +430,39 @@
       "id": "Q13",
       "dim": "sequence",
       "name": "power of three: longs only after a low sweep below the New York midnight open, shorts above it",
+      "state": "open"
+    },
+    {
+      "id": "H1",
+      "dim": "fact",
+      "name": "where the sweep sits in the 15m, 1H, 4H and daily swing leg, the trader's fib (discount, the 0.618 to 0.79 zone), the leg's way",
+      "state": "running",
+      "round": "p8r6a"
+    },
+    {
+      "id": "H2",
+      "dim": "stop",
+      "name": "beyond the 1H or 4H swing point behind the sweep, beyond the untaken previous day's level (the trader's script)",
+      "state": "running",
+      "round": "p8r6a"
+    },
+    {
+      "id": "H3",
+      "dim": "target",
+      "name": "the 1H and 4H swing leg's 0, -0.236 and -0.618 (the trader's fib on the higher timeframe)",
+      "state": "running",
+      "round": "p8r6a"
+    },
+    {
+      "id": "H4",
+      "dim": "sequence",
+      "name": "the sweep reaches into a 1H S/R zone or 1H order block and closes back out of it (the trader's late variant)",
+      "state": "open"
+    },
+    {
+      "id": "H5",
+      "dim": "sequence",
+      "name": "the sweep fills a 1H or 4H fair value gap and turns",
       "state": "open"
     }
   ]

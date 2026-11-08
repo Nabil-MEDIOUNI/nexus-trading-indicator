@@ -133,6 +133,26 @@ const GRIDS = {
     ],
     targets: [1, 1.2, 1.5, 2, "near level", "first level", "fib -0.236", "fib -0.618"],
   },
+  // round 6a (rules.md 2026-11-08 16:12): the market entries with the higher timeframe swing's stops and fib targets
+  m4: {
+    paths: "htf-paths.jsonl",
+    keepSide: true,
+    entries: [
+      { id: "5m close", trig: "5m", kind: "market" },
+      { id: "15m close", trig: "15m", kind: "market" },
+      { id: "the first 5m close beyond", trig: "first close", kind: "market" },
+      { id: "the first 5m break with the push", trig: "break", kind: "market" },
+      { id: "the first 15m close beyond", trig: "15m first close", kind: "market" },
+      { id: "the first 15m break with the push", trig: "15m break", kind: "market" },
+    ],
+    stops: [
+      ...[0, 0.1, 0.25, 0.5].map((b) => ({ id: b ? `${b} ATR past the extreme` : "the extreme", f: "atr", b, minRiskAtr: 0 })),
+      { id: "beyond the 1H swing point", f: "kind", kind: "stop 1h swing" },
+      { id: "beyond the 4H swing point", f: "kind", kind: "stop 4h swing" },
+      { id: "beyond the previous day level", f: "kind", kind: "stop PD" },
+    ],
+    targets: [1, 1.2, 1.5, 2, "fib 1h 0", "fib 1h -0.236", "fib 1h -0.618", "fib 4h 0", "fib 4h -0.236", "fib 4h -0.618"],
+  },
   m2: {
     paths: "cont-paths.jsonl",
     entries: [
@@ -156,6 +176,8 @@ function stopOf(rule, side, p, x, levels, atr15) {
   if (!(d > 0)) return null;
   if (rule.f === "atr") { if (!(atr15 > 0)) return null; const s = x - side * rule.b * atr15; return side * (p - s) < rule.minRiskAtr * atr15 ? null : s; }
   if (rule.f === "x") return p - side * rule.k * d;
+  // round 6a: beyond a named level of the moment (the 1H or 4H swing point, the previous day's level behind the extreme)
+  if (rule.f === "kind") { const L = levels.find((l) => l.kind === rule.kind); if (!L || !(side * (p - L.price) > 0)) return null; return L.price - side * 0.05 * side * (p - L.price); }
   // round 5: beyond the far edge of the order block the entry sits on (a level "OB far" of the moment)
   if (rule.f === "ob") { const L = levels.find((l) => l.kind === "OB far"); if (!L || !(side * (p - L.price) > 0)) return null; return L.price - side * 0.05 * side * (p - L.price); }
   const beyond = levels.filter((l) => side * (x - l.price) > 0 && (!rule.kinds || rule.kinds.test(l.kind))).sort((a, b) => side * (b.price - a.price));

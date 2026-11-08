@@ -110,10 +110,12 @@ const PATH_OF = { "5m close": "5m", "5m line": "5m", "15m close": "15m", "15m li
 const CONTEXT_OF = { "5m": "B0", "15m": "R15", "first close": "CX2", break: "CB2" };
 const TRIG_NUM = ["rsi", "vol", "legRatio"];
 function tradeFactsOf(rows) {
-  const trig = new Map(), ctx = new Map(), moments = new Map();
+  const trig = new Map(), ctx = new Map(), moments = new Map(), htf = new Map();
   for (const s of SETS) {
     const dir = C.dataRoot(s);
     for (const x of lines(path.join(dir, "trigfacts.jsonl"))) trig.set(`${x.coin}|${x.day}|${x.path}`, x.f);
+    // round 6a (rules.md 16:12): where the extreme sits in the 15m, 1H, 4H and daily swing leg, the trader's fib
+    for (const x of lines(path.join(dir, "htffib.jsonl"))) htf.set(`${x.coin}|${x.day}|${x.path}`, x.f);
     for (const [p, setup] of Object.entries(CONTEXT_OF)) for (const x of lines(path.join(dir, `context-${setup}.jsonl`))) ctx.set(`${x.coin}|${x.day}|${p}`, x);
     for (const x of [...lines(path.join(dir, "paths.jsonl")), ...lines(path.join(dir, "cont-paths.jsonl"))]) { const k = `${x.day}|${x.path}`; if (!moments.has(k)) moments.set(k, []); moments.get(k).push({ coin: x.coin, side: x.side, at: x.closeAt }); }
   }
@@ -127,6 +129,8 @@ function tradeFactsOf(rows) {
     if (f) for (const [tf, v] of Object.entries(f)) for (const [n, x] of Object.entries(v)) {
       if (TRIG_NUM.includes(n)) { const b = bucket(x, cuts[`${tf} ${n}`]); if (b) out.push(`at the trigger ${tf} ${n}=${b}`); } else if (x != null) out.push(`at the trigger ${tf} ${n}=${x}`);
     }
+    const h = htf.get(`${r.coin}|${r.day}|${p}`);
+    if (h) for (const [tf, v] of Object.entries(h)) for (const [n, x] of Object.entries(v)) if (x != null) out.push(`swing fib ${tf} ${n}=${x}`);
     const c = ctx.get(`${r.coin}|${r.day}|${p}`);
     if (c) for (const [n, x] of Object.entries(c)) if (!["coin", "day", "setup"].includes(n) && x != null) out.push(`context ${n}=${x}`);
     const mine = (moments.get(`${r.day}|${p}`) || []).find((m) => m.coin === r.coin);

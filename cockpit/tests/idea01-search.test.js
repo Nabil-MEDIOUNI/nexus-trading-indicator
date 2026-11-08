@@ -50,3 +50,11 @@ test("the fib extension target and the order block stop", () => {
   assert.ok(Math.abs(stopOf({ f: "ob" }, 1, 100, 90, levels, 2) - (97 - 0.15)) < 1e-9);
   assert.strictEqual(stopOf({ f: "ob" }, -1, 100, 110, levels, 2), null); // a short cannot stop below its entry
 });
+
+// round 6a: a stop beyond a named level behind the entry (the 1H swing point)
+test("the stop beyond a named level", () => {
+  const { stopOf } = require("../research/ideas/idea-01/search.js");
+  const levels = [{ kind: "stop 1h swing", price: 90 }];
+  assert.ok(Math.abs(stopOf({ f: "kind", kind: "stop 1h swing" }, 1, 100, 95, levels, 2) - 89.5) < 1e-9);
+  assert.strictEqual(stopOf({ f: "kind", kind: "stop 4h swing" }, 1, 100, 95, levels, 2), null);
+});

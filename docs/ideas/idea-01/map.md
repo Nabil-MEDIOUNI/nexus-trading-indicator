@@ -1,6 +1,6 @@
 # Idea 1: the map of the full search
 
-Written by `node cockpit/research/ideas/idea-01/map.js` from `map.json`. The method is `search-plan.md`. 59 rows: 16 open, 9 running, 34 screened, 0 kept, 0 dropped.
+Written by `node cockpit/research/ideas/idea-01/map.js` from `map.json`. The method is `search-plan.md`. 64 rows: 18 open, 11 running, 35 screened, 0 kept, 0 dropped.
 
 ## Entries
 
@@ -18,7 +18,7 @@ Written by `node cockpit/research/ideas/idea-01/map.js` from `map.json`. The met
 | E10 | reversal, a limit at the order block the turning move leaves | running | p8r5 |  |
 | E11 | continuation, a limit back at the fib 0.5 to 0.79 of the push leg | running | p8r5 |  |
 | E12 | continuation, a limit in the gap or order block the push leaves | running | p8r5 |  |
-| E13 | the trader's fib: limits at 0.5, 0.618, 0.705 and 0.79 of the turning leg, targets -0.236 and -0.618 | running | p8r5 |  |
+| E13 | the trader's fib: limits at 0.5, 0.618, 0.705 and 0.79 of the turning leg, targets -0.236 and -0.618 | screened | p8r5 | the fib on the 5m leg alone loses every year (plain-m3.md), the trader draws it on the 1H and 4H swing (H1 to H3) |
 
 ## Stops
 
@@ -31,6 +31,7 @@ Written by `node cockpit/research/ideas/idea-01/map.js` from `map.json`. The met
 | S5 | past the far side by 0.25, 0.5 or 1 ATR (continuation) | screened | p8r1 | rounds 1 to 3: no edge over shuffled facts out of sample (round-p8-1.md, ledger) |
 | S6 | 0.75, 1 or 1.25 of the distance to the far side (continuation) | screened | p8r1 | rounds 1 to 3: no edge over shuffled facts out of sample (round-p8-1.md, ledger) |
 | S7 | beyond the order block of the turn or the push | running | p8r5 |  |
+| H2 | beyond the 1H or 4H swing point behind the sweep, beyond the untaken previous day's level (the trader's script) | running | p8r6a |  |
 
 ## Targets
 
@@ -39,6 +40,7 @@ Written by `node cockpit/research/ideas/idea-01/map.js` from `map.json`. The met
 | T1 | 1, 1.2, 1.5, 2 and 2.5R | screened | p8r1 | rounds 1 to 3: no edge over shuffled facts out of sample (round-p8-1.md, ledger) |
 | T2 | the nearest level from 1R to 2R, else 1.5R | screened | p8r1 | rounds 1 to 3: no edge over shuffled facts out of sample (round-p8-1.md, ledger) |
 | T3 | the first level from 0.5R to 3R, under 1R included | screened | p8r1 | rounds 1 to 3: no edge over shuffled facts out of sample (round-p8-1.md, ledger) |
+| H3 | the 1H and 4H swing leg's 0, -0.236 and -0.618 (the trader's fib on the higher timeframe) | running | p8r6a |  |
 
 ## The slop rule
 
@@ -62,6 +64,7 @@ Written by `node cockpit/research/ideas/idea-01/map.js` from `map.json`. The met
 | X10 | order blocks at the touch (obfacts.js) | screened | p8r1 | rounds 1 to 3: no edge over shuffled facts out of sample (round-p8-1.md, ledger) |
 | X11 | at the trade: minutes from the touch, the sweep depth in ATR, the wait to the fill | screened | p8r1 | rounds 1 to 3: no edge over shuffled facts out of sample (round-p8-1.md, ledger) |
 | X12 | at the trigger's close: the 5m and 15m state (swing, EMAs, RSI), absorption, displacement, the regime, the draw | running | p8r4 |  |
+| H1 | where the sweep sits in the 15m, 1H, 4H and daily swing leg, the trader's fib (discount, the 0.618 to 0.79 zone), the leg's way | running | p8r6a |  |
 
 ## Sequence rules (research of 2026-11-08)
 
@@ -80,6 +83,8 @@ Written by `node cockpit/research/ideas/idea-01/map.js` from `map.json`. The met
 | Q11 | a double sweep: the Asia level and the previous day's high or low taken by the same move | open |  |  |
 | Q12 | SMT pairwise: on the same 5m candle the coin takes its Asia level while BTC (or ETH) does not | open |  |  |
 | Q13 | power of three: longs only after a low sweep below the New York midnight open, shorts above it | open |  |  |
+| H4 | the sweep reaches into a 1H S/R zone or 1H order block and closes back out of it (the trader's late variant) | open |  |  |
+| H5 | the sweep fills a 1H or 4H fair value gap and turns | open |  |  |
 
 ## Coins
 

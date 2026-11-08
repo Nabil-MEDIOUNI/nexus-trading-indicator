@@ -1745,6 +1745,28 @@ trade, 10 shuffles of both): progress is a book that beats every shuffled book o
 2022 to 2026. The plain cells (no fact) of the pullback entries are read too, year by year, against the same cells of round
 1's market and line entries.
 
+## 2026-11-08 16:12, phase 8 round 6a: the higher timeframe swing, its fib, its stop and its target
+
+The trader (2026-11-08 16:10): "i wouldn't use fib on 5min, i use 5min and 15min internal for just entry usually, their
+swings are more important, and higher timeframes work well with fib". Written before the run. Each tool in its role: the 5m
+and 15m internal change of character times the entry, the 15m, 1H, 4H and daily swing gives the location, the stop and the
+target.
+
+**The swing leg** of a timeframe at the moment's close: its last two swing points (the Cockpit's entry state, swing
+structure, `htffib.js`). The fib is the trader's: for a long the leg's high is 0 and its low is 1, for a short the mirror.
+
+**The facts** (added to round 4's facts at the trade, `screen.js --trade-facts`), for 15m, 1h, 4h and 1d: where the moment's
+extreme sits in the leg (under 0.382, 0.382 to 0.5, 0.5 to 0.618, 0.618 to 0.79, 0.79 to 1, beyond 1), whether the leg runs
+with or against the trade, discount or premium (past 0.5 on the trade's side or not).
+
+**The grid m4** (`search.js`): the market entries at the 5m and 15m change of character's close and the four continuation
+moments. Stops: round 1's (the extreme, past it by 0.1, 0.25 or 0.5 ATR), beyond the 1H swing point behind the extreme,
+beyond the 4H swing point behind it, beyond the untaken previous day's high or low behind it (the trader's script). Targets:
+1, 1.2, 1.5 and 2R, and the 0, -0.236 and -0.618 of the 1H and of the 4H leg (from 0.3R).
+
+The screen, the bar and the books are round 4's. Progress: a book that beats every shuffled book of its kind and is at
++0.10R or more over 2022 to 2026.
+
 ## The register of tries
 
 | Date | Step | The rule in one line | Trades | Won | R a trade | Years held | Shuffled | Decision |
