@@ -6,7 +6,7 @@
 // the touch sits in part 8: both were leaks caught by cut-cases.js on 2026-11-07 (rules.md 18:37).
 //
 // Run: node cockpit/research/ideas/idea-03/cases.js <learning|check> [--coins A,B]
-//   Writes <data home>/idea-03/<set>/cases-<coin>.jsonl. Never the sealed set.
+//   Writes <data home>/idea-03/<set>/cases-<coin>.jsonl. The sealed set in step 7 only.
 "use strict";
 const fs = require("fs");
 const { DatabaseSync } = require("node:sqlite");
@@ -192,7 +192,7 @@ function caseOf(db, coin, ev, chochs, m1, d1, ledger) {
 function main() {
   const args = process.argv.slice(2), opt = (k) => { const i = args.indexOf(k); return i >= 0 ? args.splice(i, 2)[1] : null; };
   const coinsArg = opt("--coins"), set = args[0];
-  if (!C.SETS[set] || set === "sealed") { console.error("usage: node cockpit/research/ideas/idea-03/cases.js <learning|check> [--coins A,B]"); process.exit(2); }
+  if (!C.SETS[set]) { console.error("usage: node cockpit/research/ideas/idea-03/cases.js <learning|check|sealed> [--coins A,B]"); process.exit(2); } // sealed: step 7 only (rules.md 2026-11-08 02:42)
   const dir = C.dataRoot(set), from = Date.parse(C.SETS[set].from + "T00:00:00Z"), to = Date.parse(C.SETS[set].to + "T00:00:00Z");
   const coins = coinsArg ? coinsArg.split(",") : C.COINS;
   const db = new DatabaseSync(require("../../../tools/data-home.js").historyDb(), { readOnly: true });

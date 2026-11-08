@@ -28,7 +28,10 @@ ENTRIES = ["line", "close"]
 WINDOWS = ["W0", "W1"]
 STOPS = [0.75, 1.0, 1.25]
 TARGETS = ["level", 1.0, 1.5, 2.0, 3.0]
-SETS = {"learning": ("2022-01-01", "2025-11-07")}
+SETS = {
+    "learning": ("2022-01-01", "2025-11-07"),
+    "sealed": ("2025-11-07", "2026-11-08"),  # step 7 only (rules.md 2026-11-08 02:42)
+}
 
 
 def data_root(*parts):

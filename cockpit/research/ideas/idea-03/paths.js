@@ -4,7 +4,7 @@
 // map's levels that can be a target (alive, a target kind, no EMA). Python's strict.py plays them.
 //
 // Run: node cockpit/research/ideas/idea-03/paths.js learning
-//   Writes <data home>/idea-03/learning/paths.jsonl.
+//   Writes <data home>/idea-03/<set>/paths.jsonl.
 "use strict";
 const fs = require("fs");
 const { DatabaseSync } = require("node:sqlite");
@@ -16,7 +16,7 @@ const at = (bars, t) => { let lo = 0, hi = bars.length; while (lo < hi) { const 
 
 function main() {
   const set = process.argv[2];
-  if (set !== "learning") { console.error("usage: node cockpit/research/ideas/idea-03/paths.js learning"); process.exit(2); }
+  if (set !== "learning" && set !== "sealed") { console.error("usage: node cockpit/research/ideas/idea-03/paths.js <learning|sealed>"); process.exit(2); } // sealed: step 7 only
   const dir = C.dataRoot(set), from = Date.parse(C.SETS[set].from + "T00:00:00Z"), to = Date.parse(C.SETS[set].to + "T00:00:00Z");
   const db = new DatabaseSync(require("../../../tools/data-home.js").historyDb(), { readOnly: true });
   const out = [];
