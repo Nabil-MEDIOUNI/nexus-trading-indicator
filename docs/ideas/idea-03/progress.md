@@ -16,9 +16,10 @@ Prompt: `IDEA_03_PROMPT.md` at the root. State: phase 2 done (2026-11-08 09:52, 
 
 Concept 3 (the clash rule) is not needed: G1 and C1 never hold a trade at the same time (23 shared days). | 4, strict | 5 | C5 on play_strict, every year | 50.3 | +0.485 | 15 passed, 0 failed | 1.9 | 0 of 23 | confirmed, 8 of 8 years |
 
-**Waiting for the trader (2026-11-08 10:46):** `report-phase3.md`. The continuation C5 holds, G1 and C5 together pass 30
-accounts and fail 6. The reversal side misses the trader`s locked winners: the question is in the report. The Backtest
-page holds G1 and C5. The loop stops here until the trader answers.
+**Next (2026-11-08, the funnel plan, `ledger.md`):** step A, the cards of the 11 undrawn days against the 20 drawn days of
+17 October to 7 November (`cards.js` extended), fact by fact. Step B, a card for every trade of every path (B0, G1, C5,
+the 15m continuation) on 2019 to 2026, one cause per loser from a fixed list, counted per path. Step C, the four paths as
+one decision at the touch, the stop and target category from the story. Read `ledger.md` before each step.
 
 ## Done
 

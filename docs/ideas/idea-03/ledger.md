@@ -23,6 +23,6 @@ the rules before each run are in `rules.md`, the trades on the Backtest page com
 
 | Question | Next step |
 |---|---|
-| Would the trader have skipped the 11 not-drawn days at the moment, and why? | Ask the trader, the 11 days listed. Then the cards of those 11 against the 20 drawn, fact by fact |
+| What tells the trader's drawn days (16 of 20 won) from the undrawn days of the same weeks (1 of 11)? | The trader's answer (2026-11-08): the undrawn days are for the system to figure out. The cards of the 11 against the 20, fact by fact, then the same facts on every year |
 | What makes the 60 percent losers of every path lose? | A card for every trade of every path, one cause each from a fixed list, counted per path |
 | The four paths (5m and 15m, reversal and continuation) as one decision at the touch | After the causes are counted |
