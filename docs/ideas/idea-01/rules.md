@@ -1799,6 +1799,22 @@ A reading of the corrected fact was done before this run (`btcfirst.js`, every y
 first 5m close beyond when BTC had already moved the other way, 114 trades 2019 to 2026, 60.5 percent at 1.5R, +0.453R,
 above 0R in all 8 years. It is a reading picked on every year, so the walk-forward screen decides.
 
+## 2026-11-08 16:31, phase 8 round 6b: the tools read as a sequence
+
+Written before the run. The map's rows Q4, Q5, Q7, Q9 to Q13 and H5, the research of 2026-11-08 (`references/
+context-and-funnel.md` section 6), measured at every moment from candles closed by it (`seqfacts.js`, tests hold the New
+York midnight and the last candle): stopping volume at the sweep, absorption at the sweep, the trigger's volume against the
+sweep's, the turning leg's displacement, the sweep's depth, a close back inside within 3 candles, the 15m touch candle's
+close beyond, a double sweep with the previous day's level, BTC's own Asia level taken on the same side (SMT), the sweep
+beyond the New York midnight open (power of three), the 1H and 4H RSI range regime, the sweep inside a 1H or 4H gap of the
+trade's way. Q1 is read as the divergence already in the facts. Q2, Q3, Q6 and Q8 need an entry after a pullback and wait
+for the pullback entries' round.
+
+**First, understanding** (`seqread.js`): each fact against what the day did after and the plain trade, by year, as
+`fibread.js` does for the fib. **Then the screen** with every fact of rounds 4b, 6a and 6b together on grids m1, m2 and m4,
+the bar, the books and the 10 shuffles of round 4. Progress: a book that beats every shuffled book of its kind and is at
++0.10R or more over 2022 to 2026.
+
 ## The register of tries
 
 | Date | Step | The rule in one line | Trades | Won | R a trade | Years held | Shuffled | Decision |

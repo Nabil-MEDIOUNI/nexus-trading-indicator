@@ -122,12 +122,14 @@ function coinFlow(sameDay, coin) {
   return out;
 }
 function tradeFactsOf(rows) {
-  const trig = new Map(), ctx = new Map(), moments = new Map(), htf = new Map();
+  const trig = new Map(), ctx = new Map(), moments = new Map(), htf = new Map(), seq = new Map();
   for (const s of SETS) {
     const dir = C.dataRoot(s);
     for (const x of lines(path.join(dir, "trigfacts.jsonl"))) trig.set(`${x.coin}|${x.day}|${x.path}`, x.f);
     // round 6a (rules.md 16:15): where the extreme sits in the 5m and 15m swing leg and the 1H and 4H internal leg, the trader's fib
     for (const x of lines(path.join(dir, "htffib.jsonl"))) htf.set(`${x.coin}|${x.day}|${x.path}`, x.f);
+    // round 6b (rules.md 16:31): the tools read as a sequence
+    for (const x of lines(path.join(dir, "seqfacts.jsonl"))) seq.set(`${x.coin}|${x.day}|${x.path}`, x.f);
     for (const [p, setup] of Object.entries(CONTEXT_OF)) for (const x of lines(path.join(dir, `context-${setup}.jsonl`))) ctx.set(`${x.coin}|${x.day}|${p}`, x);
     for (const x of [...lines(path.join(dir, "paths.jsonl")), ...lines(path.join(dir, "cont-paths.jsonl"))]) { const k = `${x.day}|${x.path}`; if (!moments.has(k)) moments.set(k, []); moments.get(k).push({ coin: x.coin, side: x.side, at: x.closeAt }); }
   }
@@ -143,6 +145,8 @@ function tradeFactsOf(rows) {
     }
     const h = htf.get(`${r.coin}|${r.day}|${p}`);
     if (h) for (const [tf, v] of Object.entries(h)) for (const [n, x] of Object.entries(v)) if (x != null) out.push(`fib ${tf} ${n}=${x}`);
+    const q = seq.get(`${r.coin}|${r.day}|${p}`);
+    if (q) for (const [n, x] of Object.entries(q)) if (x != null) out.push(`${n}=${x}`);
     const c = ctx.get(`${r.coin}|${r.day}|${p}`);
     if (c) for (const [n, x] of Object.entries(c)) if (!["coin", "day", "setup"].includes(n) && x != null) out.push(`context ${n}=${x}`);
     out.push(...coinFlow(moments.get(`${r.day}|${p}`) || [], r.coin));
