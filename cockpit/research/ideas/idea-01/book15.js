@@ -44,6 +44,8 @@ function main() {
   const parts = { K1_12: [], K1_15: [], K2_12: [], K2_15: [], G1: [], K3: [] };
   for (const s of SETS) {
     for (const tag of TAGS) { parts.K1_12.push(...lines(path.join(C.dataRoot(s), `play3-K1-${tag}-1.2.jsonl`)).filter(closed).map((t) => ({ ...t, cat: `K1-${tag}`, set: s }))); parts.K1_15.push(...lines(path.join(C.dataRoot(s), `play3-K1-${tag}-1.5.jsonl`)).filter(closed).map((t) => ({ ...t, cat: `K1-${tag}`, set: s }))); }
+    // round 18 (rules.md 19:05): the first 5m close beyond without the wide Asia skip
+    parts.K1W = (parts.K1W || []).concat(lines(path.join(C.dataRoot(s), "play3-K1W-5c-1.2.jsonl")).filter(closed).map((t) => ({ ...t, cat: "K1W-5c", set: s })));
     parts.K2_12.push(...k2(s, "RVM12").map((t) => ({ ...t, cat: "K2", set: s })));
     // K2 at 1.5R: the 1.5R play of the same trades does not exist as a setup, the nearest level stands in on the R side
     parts.K2_15.push(...k2(s, "RVM").map((t) => ({ ...t, cat: "K2 level", set: s })));
@@ -53,7 +55,7 @@ function main() {
     parts.K3.push(...lines(path.join(C.dataRoot(s), "play3-G1.jsonl")).filter((t) => closed(t) && paths.get(`${t.coin}|${t.day}`) && paths.get(`${t.coin}|${t.day}`) !== "straight").map((t) => ({ ...t, cat: "K3", set: s })));
   }
   const bookOf = (rows) => { const one = new Map(); for (const t of rows.slice().sort((a, b) => a.fillAt - b.fillAt)) { const k = `${t.coin}|${t.day}`; if (!one.has(k)) one.set(k, t); } return [...one.values()]; };
-  const books = { B1: bookOf([...parts.K1_12, ...parts.K2_12]), B2: bookOf([...parts.K1_12, ...parts.K2_12, ...parts.G1]), B3: bookOf([...parts.K1_15, ...parts.K2_15]), B4: bookOf([...parts.K1_12, ...parts.K2_12, ...parts.K3]) };
+  const books = { B1: bookOf([...parts.K1_12, ...parts.K2_12]), B2: bookOf([...parts.K1_12, ...parts.K2_12, ...parts.G1]), B3: bookOf([...parts.K1_15, ...parts.K2_15]), B4: bookOf([...parts.K1_12, ...parts.K2_12, ...parts.K3]), B5: bookOf([...parts.K1_12.filter((t) => t.cat !== "K1-5c"), ...parts.K1W, ...parts.K2_12, ...parts.K3]) };
   // the pullback reversal on its own, for the Backtest page (post3.py)
   for (const s of SETS) fs.writeFileSync(path.join(C.dataRoot(s), "play3-K2.jsonl"), parts.K2_12.filter((t) => t.set === s).map(({ set, ...t }) => JSON.stringify({ ...t, setup: "K2" })).join("\n") + "\n");
   for (const [name, b] of Object.entries(books)) for (const s of SETS) fs.writeFileSync(path.join(C.dataRoot(s), `play3-${name}.jsonl`), b.filter((t) => t.set === s).map(({ set, ...t }) => JSON.stringify({ ...t, setup: name })).join("\n") + "\n");
@@ -68,6 +70,8 @@ function main() {
   for (const cat of ["K1-5c", "K1-15c", "K1-5b", "K1-15b", "K2"]) L.push(row(cat, books.B1.filter((t) => t.cat === cat), 7.85, locked));
   L.push("", "## B4 by category, every year", "", head);
   for (const cat of ["K1-5c", "K1-15c", "K1-5b", "K1-15b", "K2", "K3"]) L.push(row(cat, books.B4.filter((t) => t.cat === cat), 7.85, locked));
+  L.push("", "## B5 by category, every year", "", head);
+  for (const cat of ["K1W-5c", "K1-15c", "K1-5b", "K1-15b", "K2", "K3"]) L.push(row(cat, books.B5.filter((t) => t.cat === cat), 7.85, locked));
   fs.writeFileSync(path.join(__dirname, "../../../../docs/ideas/idea-01/round-p8-15.md"), L.join("\n") + "\n");
   console.log(L.join("\n"));
 }

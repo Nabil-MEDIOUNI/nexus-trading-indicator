@@ -2001,6 +2001,14 @@ the days London first moved away or pulled back is above 0R in every period (fak
 trade per coin and day, read as round 15 (`book15.js`).
 
 
+## 2026-11-08 19:05, phase 8 round 18: the fake move family without the wide Asia skip on the first 5m close
+
+Written before the run. The racer reading of 19:04: on the first 5m close beyond, the days the wide Asia skip removes win
+about 60 percent at +0.29 to +0.35R in every period, while the 4 or more coins skip removes losers. One try: K1W-5c, the
+first 5m close beyond at 1.2R with only the coins skip and the risk cap, on the strict player (`play3.py`). B5 = B4 with
+K1W-5c in place of K1-5c, read as round 15.
+
+
 ## The register of tries
 
 | Date | Step | The rule in one line | Trades | Won | R a trade | Years held | Shuffled | Decision |
@@ -2060,3 +2068,4 @@ trade per coin and day, read as round 15 (`book15.js`).
 | 2026-11-08 18:36 | P8 r15 | the books of the families that hold (B1, B2, B3), the strict player | 3 tries | B1 56.0 percent, B2 49.8 | B1 +0.217R 17 passed 1 failed, B2 +0.196R 26 and 1 | every period above 0R | | progress: a book of categories that hold |
 | 2026-11-08 18:53 | P8 r16 | the straight days, every fact value against the 5m reversal at 1R, 1.2R and the nearest level, 20 shuffles | 1,713 tries | 0 values hold | luck 0.1 | 3 periods | | no progress on straight days: they are noise for every trade type, the edge is on the other paths |
 | 2026-11-08 18:56 | P8 r17 | the book B4: K1 and K2 at 1.2R and K3 (G1 off straight days) | 1 try | 55.8 percent | +0.251R, 21 passed, 2 failed | every period above 0R | | progress: the best book so far |
+| 2026-11-08 19:09 | P8 r18 | the first 5m close beyond without the wide Asia skip, the book B5 | 1 try | 55.9 percent | +0.245R, 21 passed, 1 failed, 106 a year | every period above 0R | | progress: a little, the current best book |

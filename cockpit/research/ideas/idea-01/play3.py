@@ -199,6 +199,16 @@ for _moment, _tag in (
         )
 
 
+# phase 8 round 18 (rules.md 2026-11-08 19:05): the first 5m close beyond without the wide Asia skip
+SETUPS["K1W-5c-1.2"] = dict(
+    SETUPS["C5"],
+    target=1.2,
+    cond=lambda c, r: (
+        fake_first(c, r) and (c["london"].get("same_side_by_now") or 0) < 4
+    ),
+)
+
+
 def atr15(b15, at, n=14):
     """The 15m average range (ATR 14) of the candles closed by `at`, as search.js and pierce.js read it."""
     k = 0
