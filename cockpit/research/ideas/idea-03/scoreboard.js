@@ -31,7 +31,7 @@ function locked() {
   const f = path.join(__dirname, "../../../data/lab/trades.json");
   if (!fs.existsSync(f)) return [];
   const raw = JSON.parse(fs.readFileSync(f, "utf8")), all = Array.isArray(raw) ? raw : Object.values(raw.trades || raw);
-  return all.filter((t) => t.locked && !t.deletedAt && t.result && t.result.exit === "target").map((t) => ({ ...t, byClaude: /^Claude, after the day/.test(t.name || "") })); // the trader drew most, Claude drew the undrawn days of 17 Oct to 7 Nov (2026-11-08)
+  return all.filter((t) => t.locked && !t.deletedAt && t.result && t.result.exit === "target").map((t) => ({ ...t, byClaude: (t.tags || []).includes("drawn by Claude") })); // the trader drew most. On 2026-11-08 Claude drew the trader's undrawn trades that a path of the system won, tagged "drawn by Claude"
 }
 
 function board(name, trades, wins) {

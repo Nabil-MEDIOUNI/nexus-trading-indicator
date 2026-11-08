@@ -17,7 +17,7 @@ Prompt: `IDEA_03_PROMPT.md` at the root. State: phase 2 done (2026-11-08 09:52, 
 Concept 3 (the clash rule) is not needed: G1 and C1 never hold a trade at the same time (23 shared days). | 4, strict | 5 | C5 on play_strict, every year | 50.3 | +0.485 | 15 passed, 0 failed | 1.9 | 0 of 23 | confirmed, 8 of 8 years |
 
 **Phase 7 (2026-11-08 13:00, `IDEA_03_PROMPT.md` section 12), work without asking:** the six things never tested, on
-the book BOOKR (`report-phase6.md`). Item 1 dropped (the trader enters full trades only, no partial profits). Item 4 dropped (the trader never closes a trade mid way). Items 5 and 6 and the flip (F1 to F3, the trader`s ETH of 2026-11-07) read, no progress. Next: what separates the winning 5m reversals the book leaves out (ETH and BTC 2026-11-07, 18 of the 23 locked winners), then 3, then 2. Rules section first, the ledger read first.
+the book BOOKR (`report-phase6.md`). Item 1 dropped (the trader enters full trades only, no partial profits). Item 4 dropped (the trader never closes a trade mid way). Items 5 and 6 and the flip (F1 to F3, the trader`s ETH of 2026-11-07) read, no progress. The trader`s undrawn Reviews trades drawn on the trades themselves (29 locked, 10 with no winning path). Next: what separates the winning 5m reversals the book leaves out (ETH and BTC 2026-11-07, 18 of the 23 locked winners), then 3, then 2. Rules section first, the ledger read first.
 
 ## Done
 
