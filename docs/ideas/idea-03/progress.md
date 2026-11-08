@@ -16,10 +16,10 @@ Prompt: `IDEA_03_PROMPT.md` at the root. State: phase 2 done (2026-11-08 09:52, 
 
 Concept 3 (the clash rule) is not needed: G1 and C1 never hold a trade at the same time (23 shared days). | 4, strict | 5 | C5 on play_strict, every year | 50.3 | +0.485 | 15 passed, 0 failed | 1.9 | 0 of 23 | confirmed, 8 of 8 years |
 
-**Phase 6 (2026-11-08 12:20, `IDEA_03_PROMPT.md` section 11), work without asking:** step 1 done (`geometry.md`: a stop
-0.25 ATR past the extreme survives 91.7 percent of reversal days, the London open is the first level back on 49.1
-percent). Running: `play3.py` RVL and RVM (rules 12:19). Next: `node cockpit/research/ideas/idea-03/categories.js RVL`
-and `RVM`, then `scoreboard.js`, then the continuation`s categories, then the book.
+**Phase 6 (2026-11-08 12:48, `IDEA_03_PROMPT.md` section 11), work without asking:** the book BOOKR holds (206 trades a
+year, 46.6 percent, 30 accounts passed and 4 failed on 2022 to 2026), on the Backtest page. Next: G1`s categories (the
+facts at the 15m trigger, walk-forward, as `categories.js` reads the 5m), then the continuation at the break, then the
+book again. Read `ledger.md` first.
 
 ## Done
 

@@ -1540,6 +1540,7 @@ stop 0.25 ATR of the 15m past the sweep extreme, no trade with a risk under 1 AT
 with the nearest live level of 1R or more, else 1.5R. Each against G1 on the test years 2022 to 2026 and every year. The
 better one replaces G1 in the book only if it beats G1 in R and accounts on the test years.
 
+
 ## The register of tries
 
 | Date | Step | The rule in one line | Trades | Won | R a trade | Years held | Shuffled | Decision |
@@ -1575,3 +1576,4 @@ better one replaces G1 in the book only if it beats G1 in R and accounts on the 
 | 2026-11-08 12:35 | P6 s3 | the continuation at the first close (CX2, CX15), categories K1 to K8 walk-forward | 6,311 and 6,329 | CX2 book 42.3 percent at 2R, CX15 book 50.9 at 1.5R | +0.240R, +0.236R | 4 and 5 of 5 test years | | progress: K1 a fake move first and K2 absorption hold, CX2 book 17 passed and 2 failed |
 | 2026-11-08 12:38 | P6 s2b | the 5m reversal at the trigger's close with 1R and 1.2R, categories K1 to K8 walk-forward | 5,044 and 5,029 | K8 at 1R 58.7 percent on the test years, at 1.2R 52.7 | +0.168R, +0.154R | 4 of 5 test years | | progress for K8 only, the other categories stay at break even |
 | 2026-11-08 12:41 | P6 s4 | the book of every category that held, one trade per coin and day: BOOKR (for R) and BOOKW (for the win rate) | 998 and 956 on the test years | BOOKR 46.6 percent, BOOKW 49.5 | +0.287R, +0.213R | BOOKR 8 of 8 years | | progress: BOOKR 206 trades a year, 30 accounts passed and 4 failed at 1 percent, 14 and 0 at 0.5, on 2022 to 2026 |
+| 2026-11-08 12:47 | P6 s5 | G1 with the stop 0.25 ATR past the sweep extreme, 2R, 1.5R and the level | 547 to 558 | 36.0 to 43.5 percent | +0.061 to +0.067R | | | no progress: the wider stop pushes the target away, G1 keeps its stop |
