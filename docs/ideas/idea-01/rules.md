@@ -1961,6 +1961,20 @@ the first 5m and 15m break) at 1.2 and 1.5R: 8 setups K1-*, no new choice. Read 
 of the four entries one trade per coin and day, accounts in real order. The family stands only if the strict player agrees.
 
 
+## 2026-11-08 18:29, phase 8 round 15: the book of the families that hold
+
+Written before the run. Two families hold in every period on the strict player: K1, the fake move continuation (round 13,
+the four entries at 1.2R), and K2, the pullback reversal (London retraced first and the daily swing runs the trade's way, the
+5m change of character at its close, the stop 0.25 ATR past the sweep, read on 2019 to 2021 from the plain trades: 1R 55 to
+59 percent, 1.2R 52 to 54 percent, the nearest level 49 to 51 percent, every period above 0R). G1 (the 15m reversal within 60
+minutes, 2R) is above 0R in every period at about 41 percent.
+
+The books, fixed now, one trade per coin and day (the first to fill): B1 = K1 at 1.2R and K2 at 1.2R. B2 = B1 and G1. B3 =
+K1 and K2 at 1.5R (the R side). Three tries. Read per period and every year: trades a year, win rate, R a trade, accounts in
+real order at 1 and 0.5 percent, the longest run of losers, the share closed within 5 minutes, the trader's locked winners
+found.
+
+
 ## The register of tries
 
 | Date | Step | The rule in one line | Trades | Won | R a trade | Years held | Shuffled | Decision |
@@ -2017,3 +2031,4 @@ of the four entries one trade per coin and day, accounts in real order. The fami
 | 2026-11-08 17:51 | P8 r13 | the fake move and absorption continuation stories on 4 entries, 1.2, 1.5 and 2R | 15 tries | the book at 1.2R 58.5 percent | +0.263R, 12 passed, 0 failed | 2019 to 2026, honest years 57.1 percent | every F entry positive in both periods | progress: the first category family that holds |
 | 2026-11-08 18:08 | P8 r14 | the continuation day signs (P, D, P or D) on round 13's entries | 36 tries | none holds | mostly below 0R | 3 periods | | no progress: the move is spent by that moment |
 | 2026-11-08 18:16 | P8 r13s | the fake move family on the strict player, 8 setups, no new choice | 0 new tries | the book at 1.2R 58.9 percent | +0.275R, 11 passed, 0 failed | 2019 to 2026, each period positive | every entry positive in every period | confirmed |
+| 2026-11-08 18:36 | P8 r15 | the books of the families that hold (B1, B2, B3), the strict player | 3 tries | B1 56.0 percent, B2 49.8 | B1 +0.217R 17 passed 1 failed, B2 +0.196R 26 and 1 | every period above 0R | | progress: a book of categories that hold |

@@ -472,6 +472,22 @@
       "state": "kept",
       "round": "p8r13",
       "result": "holds on the honest years and on 2022 to 2025 (round-p8-13.md)"
+    },
+    {
+      "id": "K2",
+      "dim": "book",
+      "name": "the pullback reversal (London retraced first, the daily swing with the trade, the 5m change of character at its close, 1.2R)",
+      "state": "kept",
+      "round": "p8r15",
+      "result": "every period above 0R, 41 a year, 52.5 percent, +0.147R"
+    },
+    {
+      "id": "B1",
+      "dim": "book",
+      "name": "the book of K1 and K2 at 1.2R, one trade per coin and day (B2 adds G1)",
+      "state": "kept",
+      "round": "p8r15",
+      "result": "B1 89 a year 56.0 percent +0.217R 17 passed 1 failed, B2 155 a year 49.8 percent +0.196R 26 and 1"
     }
   ]
 }

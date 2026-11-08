@@ -1,6 +1,6 @@
 # Idea 1: the map of the full search
 
-Written by `node cockpit/research/ideas/idea-01/map.js` from `map.json`. The method is `search-plan.md`. 65 rows: 18 open, 11 running, 35 screened, 1 kept, 0 dropped.
+Written by `node cockpit/research/ideas/idea-01/map.js` from `map.json`. The method is `search-plan.md`. 67 rows: 18 open, 11 running, 35 screened, 3 kept, 0 dropped.
 
 ## Entries
 
@@ -120,6 +120,8 @@ Written by `node cockpit/research/ideas/idea-01/map.js` from `map.json`. The met
 |---|---|---|---|---|
 | B1 | the kept categories as one book, one trade per coin and day | open |  |  |
 | K1 | the fake move continuation (London first moved the other way) on the first 5m and 15m close beyond and break, with absorption at the touch: 1.2R 58.5 percent, +0.263R, 57 a year, 12 passed and 0 failed | kept | p8r13 | holds on the honest years and on 2022 to 2025 (round-p8-13.md) |
+| K2 | the pullback reversal (London retraced first, the daily swing with the trade, the 5m change of character at its close, 1.2R) | kept | p8r15 | every period above 0R, 41 a year, 52.5 percent, +0.147R |
+| B1 | the book of K1 and K2 at 1.2R, one trade per coin and day (B2 adds G1) | kept | p8r15 | B1 89 a year 56.0 percent +0.217R 17 passed 1 failed, B2 155 a year 49.8 percent +0.196R 26 and 1 |
 
 ## The last check
 
