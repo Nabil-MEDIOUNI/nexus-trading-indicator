@@ -16,9 +16,10 @@ Prompt: `IDEA_03_PROMPT.md` at the root. State: phase 2 done (2026-11-08 09:52, 
 
 Concept 3 (the clash rule) is not needed: G1 and C1 never hold a trade at the same time (23 shared days). | 4, strict | 5 | C5 on play_strict, every year | 50.3 | +0.485 | 15 passed, 0 failed | 1.9 | 0 of 23 | confirmed, 8 of 8 years |
 
-**Phase 6 (2026-11-08 12:15, `IDEA_03_PROMPT.md` section 11), work without asking:** many categories, one idea. Phases 4
-and 5 are in `ledger.md`, `discovery.md`, `discovery-trigger.md`. Next: step 1, the geometry of the reversal days (the
-deepest point after each trigger, the first level back), rules section first.
+**Phase 6 (2026-11-08 12:20, `IDEA_03_PROMPT.md` section 11), work without asking:** step 1 done (`geometry.md`: a stop
+0.25 ATR past the extreme survives 91.7 percent of reversal days, the London open is the first level back on 49.1
+percent). Running: `play3.py` RVL and RVM (rules 12:19). Next: `node cockpit/research/ideas/idea-03/categories.js RVL`
+and `RVM`, then `scoreboard.js`, then the continuation`s categories, then the book.
 
 ## Done
 
