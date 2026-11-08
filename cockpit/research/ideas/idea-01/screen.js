@@ -100,7 +100,7 @@ function playsOf(round) {
     const own = [`minutes from the touch=${bucket(minutesOf(r, eid), cutM)}`, `wait to the fill=${bucket(pl.wait, cutW)}`];
     if (T) own.push(...T(r, eid));
     // riskAtr: the price over the ATR, so that a risk in percent of the price times it over 100 is the risk in ATR
-    plays.push({ k: `${r.coin}|${r.day}`, coin: r.coin, side: r.side, y: YEARS.indexOf(r.year), eid, fillAt: pl.fillAt, riskAtr: pl.atr > 0 ? pl.p / pl.atr / 100 : null, res: pl.res, own });
+    plays.push({ k: `${r.coin}|${r.day}`, coin: r.coin, side: pl.side || r.side, y: YEARS.indexOf(r.year), eid, fillAt: pl.fillAt, riskAtr: pl.atr > 0 ? pl.p / pl.atr / 100 : null, res: pl.res, own });
   }
   return plays;
 }

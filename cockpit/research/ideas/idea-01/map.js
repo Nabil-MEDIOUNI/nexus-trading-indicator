@@ -6,7 +6,7 @@ const fs = require("fs");
 const path = require("path");
 
 const DOCS = path.join(__dirname, "../../../../docs/ideas/idea-01");
-const NAMES = { entry: "Entries", stop: "Stops", target: "Targets", slop: "The slop rule", fact: "Facts", coins: "Coins", combine: "Combinations", losers: "Losers", fallback: "The trader's locked trades", book: "The book", check: "The last check" };
+const NAMES = { entry: "Entries", stop: "Stops", target: "Targets", slop: "The slop rule", fact: "Facts", sequence: "Sequence rules (research of 2026-11-08)", coins: "Coins", combine: "Combinations", losers: "Losers", fallback: "The trader's locked trades", book: "The book", check: "The last check" };
 
 function render(map) {
   const rows = map.rows, count = (s) => rows.filter((r) => r.state === s).length;

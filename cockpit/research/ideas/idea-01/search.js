@@ -120,6 +120,19 @@ const GRIDS = {
     ],
     targets: [1, 1.2, 1.5, 2, 2.5, "near level", "first level"],
   },
+  // round 5 (rules.md): the pullback entries of every moment (pullmoments.js), the trader's fib, the gap, the order block
+  m3: {
+    paths: "pull-paths.jsonl",
+    keepSide: true,
+    cancelOnTarget: true,
+    entries: ["5m", "15m", "first close", "break", "15m first close", "15m break"].flatMap((m) => ["fib 0.5","fib 0.618","fib 0.705","fib 0.79","gap","order block"].map((k) => ({ id: `${m} ${k}`, trig: `${m} ${k}`, kind: "limit" }))),
+    stops: [
+      ...[0, 0.1, 0.25, 0.5].map((b) => ({ id: b ? `${b} ATR past the extreme` : "the extreme", f: "atr", b, minRiskAtr: 0 })),
+      { id: "beyond the nearest level", f: "level", max: 3 },
+      { id: "beyond the order block", f: "ob" },
+    ],
+    targets: [1, 1.2, 1.5, 2, "near level", "first level", "fib -0.236", "fib -0.618"],
+  },
   m2: {
     paths: "cont-paths.jsonl",
     entries: [
@@ -143,6 +156,8 @@ function stopOf(rule, side, p, x, levels, atr15) {
   if (!(d > 0)) return null;
   if (rule.f === "atr") { if (!(atr15 > 0)) return null; const s = x - side * rule.b * atr15; return side * (p - s) < rule.minRiskAtr * atr15 ? null : s; }
   if (rule.f === "x") return p - side * rule.k * d;
+  // round 5: beyond the far edge of the order block the entry sits on (a level "OB far" of the moment)
+  if (rule.f === "ob") { const L = levels.find((l) => l.kind === "OB far"); if (!L || !(side * (p - L.price) > 0)) return null; return L.price - side * 0.05 * side * (p - L.price); }
   const beyond = levels.filter((l) => side * (x - l.price) > 0 && (!rule.kinds || rule.kinds.test(l.kind))).sort((a, b) => side * (b.price - a.price));
   const L = beyond[0];
   if (L && side * (p - L.price) <= rule.max * d) { const dl = side * (p - L.price); return L.price - side * 0.05 * dl; }
@@ -151,6 +166,8 @@ function stopOf(rule, side, p, x, levels, atr15) {
 // the target price: a fixed R, or the nearest level in front between 1R and 2R, else 1.5R, or the first level in front
 // from 0.5R to 3R (phase 8, no trade without one)
 function targetOf(t, side, p, risk, levels) {
+  // round 5: the trader's fib extension of the moment's leg (a level "fib -0.236" or "fib -0.618"), from 0.3R
+  if (/^fib /.test(t)) { const L = levels.find((l) => l.kind === t); if (!L) return null; const r = side * (L.price - p) / risk; return r >= 0.3 ? { price: L.price, r } : null; }
   if (t === "first level") { const a = levels.map((l) => ({ price: l.price, r: side * (l.price - p) / risk })).filter((l) => l.r >= 0.5 && l.r <= 3).sort((x, y) => x.r - y.r); return a.length ? a[0] : null; }
   if (t === "story") { const a = levels.map((l) => ({ price: l.price, r: side * (l.price - p) / risk })).filter((l) => l.r >= 1 && l.r <= 3).sort((x, y) => x.r - y.r); return a.length ? a[0] : null; }
   if (t !== "near level") return { price: p + side * t * risk, r: t };
@@ -242,7 +259,7 @@ function main() {
         const mineP = recs.filter((r) => r.coin === coin && r.day === c.day), P5 = mineP.find((r) => r.path === "5m"), P15 = mineP.find((r) => r.path === "15m");
         const levels = (P5 || P15 || mineP[0] || { levels: [] }).levels;
         const row = { coin, day: c.day, year: c.day.slice(0, 4), group: A.groupOf(coin), side, touchAt: T, m5: P5 ? P5.minutes : null, m15: P15 ? P15.minutes : null, moments: Object.fromEntries(mineP.map((r) => [r.path, r.minutes])), kind: mineP[0] && mineP[0].kind, plays: {} };
-        if (G.paths) row.side = -side; // continuation trades the push's way
+        if (G.paths && !G.keepSide) row.side = -side; // continuation trades the push's way (round 5 keeps each moment's own side)
         for (const E of G.entries) {
           const P = E.trig === "15m" ? P15 : E.trig === "5m" || E.trig === "5m+15m" ? P5 : mineP.find((r) => r.path === E.trig);
           const side = P ? P.side : row.side; // a continuation moment carries the push's side
@@ -257,6 +274,10 @@ function main() {
           if (E.cancel === 30) cancelAt = Math.min(end, armAt + 30 * MIN);
           if (E.cancel === "choch") { const k = ch5.find((q) => q.closeAt > armAt && q.closeAt < end && q.dir === -side); if (k) cancelAt = k.closeAt; }
           const f = A.fill(m1, E.kind, side, P.line, armAt, cancelAt);
+          // round 5 (the trader's script): a limit whose target is reached before it fills is cancelled. The best price
+          // from the arming to the minute before the fill
+          let favBefore = null;
+          if (f && G.cancelOnTarget) for (let k = at(m1, armAt); k < f.i; k++) { const v = side === 1 ? m1[k].high : m1[k].low; if (favBefore === null || side * (v - favBefore) > 0) favBefore = v; }
           if (!f) { row.plays[E.id] = { none: true }; continue; }
           const p = E.kind === "limit" ? P.line : f.price; // the order's price: the risk a trader sizes on
           if (!(side * (p - x) > 0)) { row.plays[E.id] = { room: false }; continue; }
@@ -272,13 +293,14 @@ function main() {
             for (const tg of G.targets) {
               const T2 = targetOf(tg, side, p, risk, G.paths ? P.levels : levels);
               if (!T2) continue;
+              if (favBefore !== null && side * (favBefore - T2.price) >= 0) continue;
               // a gapped fill beyond the stop is a loss at once, a fill past the target a win (the order was placed at p)
               const o = side * (f.price - stop) <= 0 ? { r: "l", at: f.t, best: 0, R: Math.round((side * (f.price - p) / (side * (p - stop))) * 1000) / 1000 } : S.be ? resolveMoved(m1, sil, f.i, f.t, side, p, stop, T2.price, S.be) : resolve(path0, side, p, stop, T2.price);
               const base = draws.map((d) => { const st = d.price - side * risk, tp = d.price + side * T2.r * risk; const q = resolve(d.P, side, d.price, st, tp); const q2 = S.be ? resolveMoved(m1, sil, d.i, d.t, side, d.price, st, tp, S.be) : q; return q2.r === "w" ? T2.r : q2.r === "l" || q2.r === "s" ? q2.R : null; }).filter((v) => v != null);
               res[`${S.id}|${tg}`] = [o.r, Math.round(T2.r * 100) / 100, o.at ? Math.round((o.at - f.t) / MIN) : null, o.best == null ? null : o.best, base.length ? Math.round((base.reduce((s, v) => s + v, 0) / base.length) * 1000) / 1000 : null, o.after ? 1 : 0, Math.round(risk / p * 1e5) / 1e3, o.r === "w" ? Math.round(T2.r * 100) / 100 : o.R == null ? null : o.R];
             }
           }
-          row.plays[E.id] = { fillAt: f.t, wait: Math.round((f.t - armAt) / MIN), x, p, atr: atrAt(b15, armAt), res };
+          row.plays[E.id] = { fillAt: f.t, wait: Math.round((f.t - armAt) / MIN), x, p, side, atr: atrAt(b15, armAt), res };
         }
         out.push(row);
       }

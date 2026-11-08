@@ -1,6 +1,6 @@
 # Idea 1: the map of the full search
 
-Written by `node cockpit/research/ideas/idea-01/map.js` from `map.json`. The method is `search-plan.md`. 45 rows: 11 open, 0 running, 34 screened, 0 kept, 0 dropped.
+Written by `node cockpit/research/ideas/idea-01/map.js` from `map.json`. The method is `search-plan.md`. 59 rows: 16 open, 9 running, 34 screened, 0 kept, 0 dropped.
 
 ## Entries
 
@@ -14,10 +14,11 @@ Written by `node cockpit/research/ideas/idea-01/map.js` from `map.json`. The met
 | E6 | continuation, a market at the first 5m break with the push | screened | p8r1 | rounds 1 to 3: no edge over shuffled facts out of sample (round-p8-1.md, ledger) |
 | E7 | continuation, a market at the first 15m close beyond the Asia level | screened | p8r1 | rounds 1 to 3: no edge over shuffled facts out of sample (round-p8-1.md, ledger) |
 | E8 | continuation, a market at the first 15m break with the push | screened | p8r1 | rounds 1 to 3: no edge over shuffled facts out of sample (round-p8-1.md, ledger) |
-| E9 | reversal, a limit in the 5m gap the turning move leaves | open |  |  |
-| E10 | reversal, a limit at the order block the turning move leaves | open |  |  |
-| E11 | continuation, a limit back at the Asia level after the first close (weak in phase 2, read again per category) | open |  |  |
-| E12 | continuation, a limit in the gap or order block the push leaves | open |  |  |
+| E9 | reversal, a limit in the 5m gap the turning move leaves | running | p8r5 |  |
+| E10 | reversal, a limit at the order block the turning move leaves | running | p8r5 |  |
+| E11 | continuation, a limit back at the fib 0.5 to 0.79 of the push leg | running | p8r5 |  |
+| E12 | continuation, a limit in the gap or order block the push leaves | running | p8r5 |  |
+| E13 | the trader's fib: limits at 0.5, 0.618, 0.705 and 0.79 of the turning leg, targets -0.236 and -0.618 | running | p8r5 |  |
 
 ## Stops
 
@@ -29,7 +30,7 @@ Written by `node cockpit/research/ideas/idea-01/map.js` from `map.json`. The met
 | S4 | beyond the nearest level past the extreme or the far side (tested on the 5m line in phase 2 round 1, never per category) | screened | p8r1 | rounds 1 to 3: no edge over shuffled facts out of sample (round-p8-1.md, ledger) |
 | S5 | past the far side by 0.25, 0.5 or 1 ATR (continuation) | screened | p8r1 | rounds 1 to 3: no edge over shuffled facts out of sample (round-p8-1.md, ledger) |
 | S6 | 0.75, 1 or 1.25 of the distance to the far side (continuation) | screened | p8r1 | rounds 1 to 3: no edge over shuffled facts out of sample (round-p8-1.md, ledger) |
-| S7 | beyond the order block of the turn or the push | open |  |  |
+| S7 | beyond the order block of the turn or the push | running | p8r5 |  |
 
 ## Targets
 
@@ -60,7 +61,25 @@ Written by `node cockpit/research/ideas/idea-01/map.js` from `map.json`. The met
 | X9 | per timeframe: inside an S/R channel | screened | p8r1 | rounds 1 to 3: no edge over shuffled facts out of sample (round-p8-1.md, ledger) |
 | X10 | order blocks at the touch (obfacts.js) | screened | p8r1 | rounds 1 to 3: no edge over shuffled facts out of sample (round-p8-1.md, ledger) |
 | X11 | at the trade: minutes from the touch, the sweep depth in ATR, the wait to the fill | screened | p8r1 | rounds 1 to 3: no edge over shuffled facts out of sample (round-p8-1.md, ledger) |
-| X12 | at the trigger's close: the 5m and 15m state (swing, EMAs, RSI), absorption, displacement, the regime, the draw | open |  |  |
+| X12 | at the trigger's close: the 5m and 15m state (swing, EMAs, RSI), absorption, displacement, the regime, the draw | running | p8r4 |  |
+
+## Sequence rules (research of 2026-11-08)
+
+| Row | What | State | Round | Result |
+|---|---|---|---|---|
+| Q1 | RSI failure swing on 5m or 15m at the sweep (Wilder) | open |  |  |
+| Q2 | RSI hidden divergence on the pullback after the change of character (Cardwell reversal) | open |  |  |
+| Q3 | RSI reset: the 5m RSI back to 40 to 50 (long) after the change of character before the entry | open |  |  |
+| Q4 | the 1H and 4H RSI range regime (bull: above 40 and touched 80, bear: below 60 and touched 20) | open |  |  |
+| Q5 | stopping volume at the sweep: 2 times the median volume, 1.5 ATR range, a close back inside in its outer half | open |  |  |
+| Q6 | no supply (long) or no demand (short) on the pullback: a small bar on volume below the two before it | open |  |  |
+| Q7 | effort against result: the change of character candle's volume above the sweep candle's, or a big volume sweep with a small body | open |  |  |
+| Q8 | the retest on lower volume than the sweep leg, not past the sweep extreme (Wyckoff spring test) | open |  |  |
+| Q9 | displacement: the turning leg's largest body 1.5 ATR or more, 70 percent body, leaving a gap | open |  |  |
+| Q10 | the sweep's depth past the level in ATR, a close back inside within 1 to 3 candles, a body close beyond as continuation | open |  |  |
+| Q11 | a double sweep: the Asia level and the previous day's high or low taken by the same move | open |  |  |
+| Q12 | SMT pairwise: on the same 5m candle the coin takes its Asia level while BTC (or ETH) does not | open |  |  |
+| Q13 | power of three: longs only after a low sweep below the New York midnight open, shorts above it | open |  |  |
 
 ## Coins
 
@@ -68,8 +87,8 @@ Written by `node cockpit/research/ideas/idea-01/map.js` from `map.json`. The met
 |---|---|---|---|---|
 | M1 | all coins together | screened | p8r1 | rounds 1 to 3: no edge over shuffled facts out of sample (round-p8-1.md, ledger) |
 | M2 | each coin on its own (the coin as a fact, alone and in pairs) | screened | p8r1 | rounds 1 to 3: no edge over shuffled facts out of sample (round-p8-1.md, ledger) |
-| M3 | BTC leading: BTC's own touch and turn earlier the same morning | open |  |  |
-| M4 | many coins at once: the coins touching or turning the same way by the trade | open |  |  |
+| M3 | BTC leading: BTC's own touch and turn earlier the same morning | running | p8r4 |  |
+| M4 | many coins at once: the coins touching or turning the same way by the trade | running | p8r4 |  |
 
 ## Combinations
 

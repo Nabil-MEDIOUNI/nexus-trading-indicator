@@ -1719,6 +1719,32 @@ The bar and the books are round 2's and round 3's: chosen by R year by year, the
 strongest stories, each against 10 shuffles. Progress: a book that beats every shuffled book of its kind in R a trade and is
 at +0.10R or more over 2022 to 2026.
 
+## 2026-11-08 15:57, phase 8 round 5: the pullback entries, the trader's fib
+
+The trader (2026-11-08 15:55): "it might require you learn how to use RSI or learn how use volume or learn how to draw order
+block cause it's not an indicator, or require you learn how to use my fibb tool". Written before the run. The map's rows
+E9 to E12 and S7, never screened: the entry on the pullback after the moment, as the trader's own script for this event
+reads it (`engine/killzone-setups.js`, the London Asia sweep: a limit at the fib 0.5 of the leg after a quick change of
+character).
+
+**The leg** of every moment (the 5m and 15m change of character, the first 5m and 15m close beyond, the first 5m and 15m
+break): from the extreme behind it (the sweep for a reversal, the far side for a continuation) to the furthest price of the
+trade's way by the moment's close, on the moment's own timeframe (`pullmoments.js`).
+
+**The entries** (limits from the moment's close to London's close): the trader's fib 0.5, 0.618, 0.705 and 0.79 (1 at the
+leg's start, 0 at its end), the near edge of the latest fair value gap the leg left, the near edge of the order block of the
+leg (the trader's definition in `engine/order-blocks.js`, valid until a close through its far edge). A limit whose target
+trades before it fills is cancelled (the trader's script).
+
+**Stops**: the extreme, past it by 0.1, 0.25 or 0.5 15m ATR, beyond the nearest level, beyond the order block's far edge.
+**Targets**: 1, 1.2, 1.5 and 2R, the nearest level from 1R to 2R, the first level from 0.5R, the trader's fib extensions
+-0.236 and -0.618 of the leg (from 0.3R).
+
+The screen, the bar and the books are round 4's (`screen.js --by r --trade-facts`, the facts at the touch and at the
+trade, 10 shuffles of both): progress is a book that beats every shuffled book of its kind and is at +0.10R or more over
+2022 to 2026. The plain cells (no fact) of the pullback entries are read too, year by year, against the same cells of round
+1's market and line entries.
+
 ## The register of tries
 
 | Date | Step | The rule in one line | Trades | Won | R a trade | Years held | Shuffled | Decision |

@@ -69,25 +69,29 @@
       "id": "E9",
       "dim": "entry",
       "name": "reversal, a limit in the 5m gap the turning move leaves",
-      "state": "open"
+      "state": "running",
+      "round": "p8r5"
     },
     {
       "id": "E10",
       "dim": "entry",
       "name": "reversal, a limit at the order block the turning move leaves",
-      "state": "open"
+      "state": "running",
+      "round": "p8r5"
     },
     {
       "id": "E11",
       "dim": "entry",
-      "name": "continuation, a limit back at the Asia level after the first close (weak in phase 2, read again per category)",
-      "state": "open"
+      "name": "continuation, a limit back at the fib 0.5 to 0.79 of the push leg",
+      "state": "running",
+      "round": "p8r5"
     },
     {
       "id": "E12",
       "dim": "entry",
       "name": "continuation, a limit in the gap or order block the push leaves",
-      "state": "open"
+      "state": "running",
+      "round": "p8r5"
     },
     {
       "id": "S1",
@@ -141,7 +145,8 @@
       "id": "S7",
       "dim": "stop",
       "name": "beyond the order block of the turn or the push",
-      "state": "open"
+      "state": "running",
+      "round": "p8r5"
     },
     {
       "id": "T1",
@@ -267,7 +272,8 @@
       "id": "X12",
       "dim": "fact",
       "name": "at the trigger's close: the 5m and 15m state (swing, EMAs, RSI), absorption, displacement, the regime, the draw",
-      "state": "open"
+      "state": "running",
+      "round": "p8r4"
     },
     {
       "id": "M1",
@@ -289,13 +295,15 @@
       "id": "M3",
       "dim": "coins",
       "name": "BTC leading: BTC's own touch and turn earlier the same morning",
-      "state": "open"
+      "state": "running",
+      "round": "p8r4"
     },
     {
       "id": "M4",
       "dim": "coins",
       "name": "many coins at once: the coins touching or turning the same way by the trade",
-      "state": "open"
+      "state": "running",
+      "round": "p8r4"
     },
     {
       "id": "C1",
@@ -336,6 +344,91 @@
       "id": "O1",
       "dim": "check",
       "name": "the old years 2013 to 2018, once, on the final categories",
+      "state": "open"
+    },
+    {
+      "id": "E13",
+      "dim": "entry",
+      "name": "the trader's fib: limits at 0.5, 0.618, 0.705 and 0.79 of the turning leg, targets -0.236 and -0.618",
+      "state": "running",
+      "round": "p8r5"
+    },
+    {
+      "id": "Q1",
+      "dim": "sequence",
+      "name": "RSI failure swing on 5m or 15m at the sweep (Wilder)",
+      "state": "open"
+    },
+    {
+      "id": "Q2",
+      "dim": "sequence",
+      "name": "RSI hidden divergence on the pullback after the change of character (Cardwell reversal)",
+      "state": "open"
+    },
+    {
+      "id": "Q3",
+      "dim": "sequence",
+      "name": "RSI reset: the 5m RSI back to 40 to 50 (long) after the change of character before the entry",
+      "state": "open"
+    },
+    {
+      "id": "Q4",
+      "dim": "sequence",
+      "name": "the 1H and 4H RSI range regime (bull: above 40 and touched 80, bear: below 60 and touched 20)",
+      "state": "open"
+    },
+    {
+      "id": "Q5",
+      "dim": "sequence",
+      "name": "stopping volume at the sweep: 2 times the median volume, 1.5 ATR range, a close back inside in its outer half",
+      "state": "open"
+    },
+    {
+      "id": "Q6",
+      "dim": "sequence",
+      "name": "no supply (long) or no demand (short) on the pullback: a small bar on volume below the two before it",
+      "state": "open"
+    },
+    {
+      "id": "Q7",
+      "dim": "sequence",
+      "name": "effort against result: the change of character candle's volume above the sweep candle's, or a big volume sweep with a small body",
+      "state": "open"
+    },
+    {
+      "id": "Q8",
+      "dim": "sequence",
+      "name": "the retest on lower volume than the sweep leg, not past the sweep extreme (Wyckoff spring test)",
+      "state": "open"
+    },
+    {
+      "id": "Q9",
+      "dim": "sequence",
+      "name": "displacement: the turning leg's largest body 1.5 ATR or more, 70 percent body, leaving a gap",
+      "state": "open"
+    },
+    {
+      "id": "Q10",
+      "dim": "sequence",
+      "name": "the sweep's depth past the level in ATR, a close back inside within 1 to 3 candles, a body close beyond as continuation",
+      "state": "open"
+    },
+    {
+      "id": "Q11",
+      "dim": "sequence",
+      "name": "a double sweep: the Asia level and the previous day's high or low taken by the same move",
+      "state": "open"
+    },
+    {
+      "id": "Q12",
+      "dim": "sequence",
+      "name": "SMT pairwise: on the same 5m candle the coin takes its Asia level while BTC (or ETH) does not",
+      "state": "open"
+    },
+    {
+      "id": "Q13",
+      "dim": "sequence",
+      "name": "power of three: longs only after a low sweep below the New York midnight open, shorts above it",
       "state": "open"
     }
   ]

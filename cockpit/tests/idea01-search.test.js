@@ -39,3 +39,14 @@ test("the first level target takes the nearest level from 0.5R, under 1R include
   assert.strictEqual(targetOf("first level", 1, 100, 1, [{ price: 104 }]), null);
   assert.strictEqual(targetOf("first level", -1, 100, 1, levels).price, 99);
 });
+
+// round 5: the trader's fib extension as the target, the order block's far edge as the stop
+test("the fib extension target and the order block stop", () => {
+  const { targetOf, stopOf } = require("../research/ideas/idea-01/search.js");
+  const levels = [{ kind: "fib -0.236", price: 114.72 }, { kind: "OB far", price: 97 }];
+  const t = targetOf("fib -0.236", 1, 100, 5, levels);
+  assert.ok(Math.abs(t.r - 14.72 / 5) < 1e-9);
+  assert.strictEqual(targetOf("fib -0.618", 1, 100, 5, levels), null);
+  assert.ok(Math.abs(stopOf({ f: "ob" }, 1, 100, 90, levels, 2) - (97 - 0.15)) < 1e-9);
+  assert.strictEqual(stopOf({ f: "ob" }, -1, 100, 110, levels, 2), null); // a short cannot stop below its entry
+});
