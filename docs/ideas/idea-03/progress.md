@@ -1,9 +1,10 @@
 # Idea 3: progress
 
-Prompt: `IDEA_03_PROMPT.md` at the root. State: **phase 2 done** (2026-11-08 09:52). The report for the trader is `report-phase2.md`: G1
-(reversal) and C1 (continuation) on play_strict 2019 to 2026, 34 accounts passed and 11 failed together. The
-Backtest page holds their 1,297 trades (source `autopsy`, `post2.py`). Nothing went to the detector or the Reviews page.
-What comes next is the trader's word.
+Prompt: `IDEA_03_PROMPT.md` at the root. State: phase 2 done (2026-11-08 09:52, `report-phase2.md`). **Phase 3, realistic trades and a scoreboard,
+started 2026-11-08 10:12** (`IDEA_03_PROMPT.md` section 8). Next: step 1, the baseline: export the trader's locked
+Reviews trades (read only from the server on 1111), write `scoreboard.js` (win rate, trades a year, accounts at 1 and
+0.5 percent, the longest losing streak, the fast trades, the locked trades found), measure the wick pierce past levels
+for the stop buffer, the slop rules in a dated `rules.md` section, then G1, C1 and the trader's 5m trade through it.
 
 ## Done
 

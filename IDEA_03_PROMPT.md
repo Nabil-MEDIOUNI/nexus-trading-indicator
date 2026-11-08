@@ -288,3 +288,59 @@ again. The first: `cases.js` rounds the map's prices and the stop to 4 decimals,
 When the stop rule of the loop holds, the finalists are judged, the Backtest import of source `autopsy` is replaced by the
 chosen setups' trades (search, unseen and the read year, labelled), and `report-phase2.md` tells the trader, in plain
 words and tables, what was tried, what lifted the win rate, the trades a year and the accounts passed, and what did not.
+
+## 8. Phase 3: realistic trades, a scoreboard, no going in circles (the trader's words of 2026-11-08)
+
+The trader reviewed phase 2's trades. A C1 trade on ETH, 7 November 2026, entered at 10:00 and hit its target in the same
+minute with a stop 56 cents wide, while the trader's own 5m reversal formed at 10:10 and won 1.32R in 75 minutes:
+
+> "how come you didn't detect a reversal on that trade? the trade you detected was so quick, and i dislike such trades,
+> give no spare to think or execute, seems not valid at all the trade you found, mine that i drawn on the chart looks
+> more realistic"
+
+> "that trade should have been detected, i have trades in review that i locked that are winners, how about you make sure
+> they always pass? and we discovered that fast trades are a no go, so there's more filters to be done and more concepts
+> to backtest, we need more accounts to pass, or less to fail, and good amount of trades and good win rate and losers to
+> understand why and make them winners, and no slop trades that like form and enter fast and close fast"
+
+> "the R can be variable, it can't be static 1.5R it can sometimes be 1.35 or something like that, it really depends on
+> the story and where to set stop loss and take profit and from where to enter"
+
+> "we have to make sure we're pivoting but always moving forward and not looping around the same problems, we should
+> start seeing progress, and real results of improvements"
+
+There is a concept the trader values: forming trades, a setup that forms before its order so the trader can prepare.
+
+### What phase 3 builds first
+
+1. **The locked trades check.** Every winner the trader locked on the Reviews page is a test of the detection: the
+   system finds the same coin, day and side, its entry, stop and target close to the trader's. A change that loses one
+   is dropped. It checks the detection, it is never counted as evidence of profit.
+2. **The slop rules, known at the entry.** The setup forms (an alert) before the order. The stop sits beyond the
+   structure with a buffer measured on our own coins (how far wicks usually pierce such a level against the normal candle
+   range), never squeezed. A trade whose real stop leaves the target under 1R is skipped. Measured every round: the trades
+   closed within 5 and 15 minutes, the minutes from the alert to the fill and from the fill to the exit.
+3. **R from the story.** The entry, the stop and the target come from the chart (the target the level the story points
+   to: the London open, PDH or PDL, the other Asia side, a gap, a swing), so R varies, never under 1R. Fixed R stays only
+   beside it.
+4. **One scoreboard, the same every round:** win rate, trades a year, accounts passed and failed in real order at 1 and
+   at 0.5 percent risk, the longest losing streak, the fast trades, the locked trades found.
+5. **Walk-forward.** Rules chosen on the years up to one year are tested on the next year, rolling from 2022 to 2026.
+   Only the test years count as the result.
+6. **The guard against going in circles.** One concept a round with a fixed budget. Two rounds without a scoreboard
+   number moving: the next concept. Three concepts in a row that fail: the trader gets the numbers and decides. Progress is
+   a scoreboard number that moves, never work done. `progress.md` keeps the scoreboard of every round.
+
+### The concepts, in order
+
+1. The trader's 5m reversal at the line with the forming alert, a stop with room and the story's target.
+2. The 15m as a confirmation beside it.
+3. A conflict rule: a reversal forming cancels a continuation on that coin that day, and the other way.
+4. Continuation rebuilt with a structure stop.
+5. The losers of what survives, sorted by what went wrong, the largest group fixed first.
+
+### Phase 3 starts with the baseline
+
+The scoreboard, the locked trades check and the slop rules, then G1, C1 and the trader's 5m trade through them. Every
+later round is measured against it. Before any result reaches the trader, about 20 trades of each setup are read on the
+Cockpit's chart by the loop itself.
