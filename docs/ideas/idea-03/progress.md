@@ -30,7 +30,7 @@ page holds G1 and C5. The loop stops here until the trader answers.
   sweep (on its candle or within the next two) and within 0.15R of the line it broke, 25 of 27 stops beyond the sweep
   extreme by at most 0.6R. The two misses are the two entries after London's close on the New York clock (BTC 26
   October 10:05 Berlin, LINK 28 October 10:10 Berlin, London closed 10:00 that week): by the trader's own rule they are
-  not trades of this idea. Observation only: the examples were drawn knowing the outcome.
+  not trades of this idea. Observation only: the examples cover three weeks only.
 - **2026-11-07 18:00 to 18:30, step 1, the event table.** `rules.md` section 18:00. `idea-03/events.js` (idea 2's event
   code on idea 3's sets and folder), built for the learning set (2022-01-01 to 2025-11-06), the sealed set (written with
   its SEALED file, not read) and the check set. The checks, all passed: the three example days as unit tests on fixtures

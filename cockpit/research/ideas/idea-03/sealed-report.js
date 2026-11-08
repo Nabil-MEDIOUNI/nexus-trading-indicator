@@ -115,7 +115,7 @@ function write(o) {
     L.push("");
   }
   L.push("## The account", "", `The trader's trade's sealed R multiples, bootstrap order, 2,000 runs, +10 percent before -6 percent static, 1 percent risk, 1 percent day stop: pass ${pc(o.account.passRate)} percent, fail ${pc(o.account.failRate)} percent, undecided ${pc(o.account.undecidedRate)} percent.`, "");
-  L.push("## The trader's 27 examples beside the sealed trades", "", "A check of the event, never a result: the examples were drawn knowing the outcome.", "");
+  L.push("## The trader's 27 examples beside the sealed trades", "", "A check of the event, never a result: the examples cover three weeks only.", "");
   L.push("| Coin | Day | Side | Found | Why | Line off in R | Trader's R | Sealed R |", "|---|---|---|---|---|---|---|---|");
   for (const e of o.examples) L.push(`| ${e.coin} | ${e.day} | ${e.side} | ${e.verdict} | ${e.why || ""} | ${e.lineOffR ?? ""} | ${r3(e.traderR)} | ${r3(e.sealedR)} |`);
   const n = (v) => o.examples.filter((e) => e.verdict === v).length;

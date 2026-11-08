@@ -4,7 +4,7 @@
 // within the next two candles, the entry price within 0.15R of the line the change of character broke (try 2, rules.md
 // 2026-11-07 17:53: try 1 read the price against the candle's close and matched 15 of 27, the trader draws the line), the
 // stop beyond the sweep extreme by at most 0.6R.
-// The examples were drawn knowing the outcome: this checks the reading, it counts no result.
+// The examples were drawn at the 5m change of character, the outcome not known (the trader, 2026-11-08): this checks the reading, it counts no result.
 //
 // Run: node cockpit/research/ideas/idea-03/examples.js
 //   Reads <data home>/idea-03/examples.json and idea 2's late set (the check set), rewrites the step 0 section of
@@ -80,7 +80,7 @@ function main() {
     "| Coin | Day | Event | First 5m CHoCH closed | Entry | Candles after | Entry off the line in R | Entry off the close in R | The close past its line in R | Stop beyond in R | Inside London | Pass |",
     "|---|---|---|---|---|---|---|---|---|---|---|---|"];
   for (const r of rows) lines.push(`| ${r.coin} | ${r.day} | ${r.event} | ${r.choch || ""} | ${r.entry} | ${r.candlesAfter ?? ""} | ${r.lineOffR ?? ""} | ${r.closeOffR ?? ""} | ${r.closeBeyondLineR ?? ""} | ${r.stopBeyondR ?? ""} | ${r.inLondon === undefined ? "" : r.inLondon ? "yes" : "no"} | ${r.pass ? "yes" : "no"} |`);
-  lines.push("", "Observation, not a result: the examples were drawn knowing the outcome. The trader's entry price is the line the",
+  lines.push("", "Observation, not a result: the examples cover three weeks only. The trader's entry price is the line the",
     "change of character broke, not the breaking candle's close. Where the candle closed well past its line, a fill at the",
     "line needs price to come back to it, which is a limit order and may never fill (JTO 6 November never filled). This is",
     "the first question for the trader in progress.md.");

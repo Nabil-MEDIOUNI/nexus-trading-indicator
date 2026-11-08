@@ -17,7 +17,7 @@ the rules before each run are in `rules.md`, the trades on the Backtest page com
 | Do coin filters chosen on 2022 to 2025 hold on 2019 to 2021? | No (the round 3 finalists failed) | `judge.md` |
 | Where does the trader put the stop? | 0.01 to 0.08R past the sweep extreme on 24 of 26 drawn trades, the same as B0 | `cards-locked.md` |
 | Where does the trader put the target? | On a level the story points to (Asia side, PDH, PDL, a 5m or 15m swing point, a gap) at 1.04 to 2.03R, else 1.5R | `cards-locked.md` |
-| What separates the trader's drawn days from the others in the same weeks? | The days: on the drawn days the same 5m trade won 16 of 20 (+26.7R), on the 11 days not drawn it won 1 (-9.0R). 9 of the 11 were longs. The trades were drawn knowing the outcome | `cards-locked.md`, 2026-11-08 |
+| What separates the trader's drawn days from the others in the same weeks? | The days: on the drawn days the same 5m trade won 16 of 20 (+26.7R), on the 11 days not drawn it won 1 (-9.0R). 9 of the 11 were longs. The trader drew each trade at its 5m change of character, the outcome not known (the trader, 2026-11-08) | `cards-locked.md`, 2026-11-08 |
 
 ## Open
 

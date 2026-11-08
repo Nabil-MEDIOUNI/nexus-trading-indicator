@@ -48,7 +48,7 @@ The trader's trade's sealed R multiples, bootstrap order, 2,000 runs, +10 percen
 
 ## The trader's 27 examples beside the sealed trades
 
-A check of the event, never a result: the examples were drawn knowing the outcome.
+A check of the event, never a result: the examples cover three weeks only.
 
 | Coin | Day | Side | Found | Why | Line off in R | Trader's R | Sealed R |
 |---|---|---|---|---|---|---|---|

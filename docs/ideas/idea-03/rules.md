@@ -34,7 +34,7 @@ every year positive in both records, +0.01R on the year it never saw.
 | check | 2026-10-17 to 2026-11-07 | the trader's 27 examples, step 0 and step 3 as checks of the event, never results |
 
 Coins: ADA, ALGO, ATOM, BNB (from 2025-04-22), BTC, CRV, DOGE, DOT, ETH, JTO (from 2023-12-20), JUP (from 2024-01-31),
-LINK, LTC, SOL, XRP. The check set lies inside the sealed year. Its 27 trades were drawn knowing the outcome.
+LINK, LTC, SOL, XRP. The check set lies inside the sealed year. Its 27 trades were drawn at the 5m change of character, the outcome not known (the trader, 2026-11-08).
 
 ### Step 0, what is counted
 

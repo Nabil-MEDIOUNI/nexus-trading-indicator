@@ -2,7 +2,7 @@
 
 The 27 positions the trader drew and locked on the Reviews page on 2026-11-07, on the London events of 17 October to
 7 November 2026 (the full trades with their prices are in `%LOCALAPPDATA%/nexus-trading-indicator/idea-03/examples.json`).
-They were drawn knowing the outcome: they check the event and the trade's anatomy, they are never evidence. The
+They were drawn at the 5m change of character, the outcome not known (the trader, 2026-11-08): they check the event and the trade's anatomy, they are never evidence. The
 reading of section 3 of `IDEA_03_PROMPT.md` is applied to them in step 0, and what it says goes below the table.
 
 | Coin | Entry (Berlin) | Side | Planned R | Result |
@@ -75,7 +75,7 @@ beyond it by at most 0.6R.
 | ETH | 2026-11-07 | Asia high at 09:57 | 10:10 | 10:10 | 0 | 0 | 0.12 | 0.12 | 0.04 | yes | yes |
 | BTC | 2026-11-07 | Asia high at 08:54 | 10:20 | 10:20 | 0 | 0 | 0.07 | 0.07 | 0.02 | yes | yes |
 
-Observation, not a result: the examples were drawn knowing the outcome. The trader's entry price is the line the
+Observation, not a result: the examples cover three weeks only. The trader's entry price is the line the
 change of character broke, not the breaking candle's close. Where the candle closed well past its line, a fill at the
 line needs price to come back to it, which is a limit order and may never fill (JTO 6 November never filled). This is
 the first question for the trader in progress.md.

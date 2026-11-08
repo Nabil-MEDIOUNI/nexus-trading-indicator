@@ -63,7 +63,7 @@ followed the rules. From the losers, become winners, that's how we iterate. If t
 
 **The trader's example trades.** 27 positions drawn and locked on the Reviews page on 2026-11-07 (17 October to 7 November
 2026, exported to `%LOCALAPPDATA%/nexus-trading-indicator/idea-03/examples.json`, a table in `docs/ideas/idea-03/examples.md`).
-They were drawn knowing the outcome, so they check the event and the trade's anatomy and are never evidence. What they showed
+They were drawn at the 5m change of character, the outcome not known (the trader, 2026-11-08), so they check the event and the trade's anatomy and are never evidence. What they showed
 when read on 2026-11-07: entry at the 5m change of character line in 25 of 27, the stop 0.01R to 0.1R beyond the sweep
 extreme in 26 of 27, the 15m never the trigger, targets of 1.04R to 2.03R, 23 reached, 3 stopped, 1 unfilled. Two of the three
 losses entered in London's last 15 minutes or after it. Of the 39 events the trader left, 22 never printed a 5m change of

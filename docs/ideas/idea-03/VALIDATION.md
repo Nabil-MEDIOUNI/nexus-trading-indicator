@@ -36,7 +36,7 @@ region no cell is above 0R. The wider region is unknown, and it cannot turn 0 of
 ## Not proven
 
 - Whether the trader's own eye, which takes 25 of 27 drawn trades at the line the code finds, chooses better days than
-  the code. The 27 examples were drawn knowing the outcome, so they cannot say.
+  the code. The 27 examples cover three weeks, too few to say alone.
 - The window edges 15 minutes either way and the stops at 50 and 150 percent were not played.
 
 ## What goes where

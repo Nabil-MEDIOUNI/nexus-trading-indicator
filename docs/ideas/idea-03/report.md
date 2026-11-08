@@ -52,7 +52,7 @@ on the sealed year. `VALIDATION.md` has every check.
 ## What is unknown
 
 - The stops at 50 and 150 percent of the sweep's distance and the window edges 15 minutes either way: not played.
-- Whether your choice of days beats the code's: the examples were drawn knowing the outcome.
+- Whether your choice of days beats the code's: the examples cover three weeks only.
 
 ## Against idea 2
 
