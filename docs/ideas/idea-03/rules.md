@@ -1233,6 +1233,26 @@ scoreboard with the locked trades check. Progress is the accounts or the win rat
 locked winners below B0's 17 and without more fast trades than G1.
 
 
+## 2026-11-08 10:29, phase 3 round 2: the 5m entry on the days the 15m turns
+
+Written after round 1 (`round-p3-1.md`) and before round 2 runs. The last round of concept 1 before the guard.
+
+**What round 1 said.** A stop 1 ATR past the extreme lifts the trader's 5m trade from 33.7 to 39.6 percent with the
+story target, still -0.079R a trade, below the random entry, 21 accounts passed and 24 failed. The stop is not the main
+cause. The days are: G1, the 15m turning within 60 minutes, is the only reversal that held every year.
+
+**Round 2.** Only the events whose 15m change of character against the sweep closed within 60 minutes of the touch
+(known when that 15m closes, so no order is armed before it):
+
+| Part | Variants |
+|---|---|
+| The entry | the 5m line as a limit, armed at the 15m close (the trader's entry, confirmed by the 15m), or a market at the 15m close (G1's entry) |
+| The stop | 0.5 or 1 ATR past the sweep extreme, no trade with a risk under 1 ATR |
+| The target | the story (the nearest live level of 1R to 3R, else no trade), 1.5R, 2R |
+
+Read by `yearly.js p2` on 2019 to 2026. The best two go to play_strict and the scoreboard. Progress against G1 (41.5
+percent, 14 passed and 5 failed, 3 locked trades) and B0 (17 locked trades).
+
 ## The register of tries
 
 | Date | Step | The rule in one line | Trades | Won | R a trade | Years held | Shuffled | Decision |

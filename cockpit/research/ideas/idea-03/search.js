@@ -85,6 +85,15 @@ const GRIDS = {
     stops: [0, 0.25, 0.5, 1].map((b) => ({ id: b ? `${b} ATR past the extreme` : "the extreme", f: "atr", b, minRiskAtr: 1 })),
     targets: ["story", 1.5],
   },
+  // phase 3 round 2 (rules.md 2026-11-08 10:29): the days the 15m turns, the 5m line armed at the 15m close or a market at it
+  p2: {
+    entries: [
+      { id: "5m line armed at the 15m close", trig: "5m+15m", kind: "limit" },
+      { id: "15m close", trig: "15m", kind: "market" },
+    ],
+    stops: [0.5, 1].map((b) => ({ id: `${b} ATR past the extreme`, f: "atr", b, minRiskAtr: 1 })),
+    targets: ["story", 1.5, 2],
+  },
 };
 
 // the stop price of a rule, from the entry price p, the sweep extreme x and the levels on the stop's side
