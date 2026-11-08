@@ -1272,6 +1272,7 @@ the story (the nearest live level of 1R to 3R, else no trade), 1.5R, 2R. Read by
 event and a fake move first. Progress: C1's accounts or win rate held or better with far fewer trades closed within 5
 and 15 minutes (C1: 23.3 and 43.7 percent).
 
+
 ## The register of tries
 
 | Date | Step | The rule in one line | Trades | Won | R a trade | Years held | Shuffled | Decision |
@@ -1296,3 +1297,4 @@ and 15 minutes (C1: 23.3 and 43.7 percent).
 | 2026-11-08 09:30 | P2 r6 | continuation on the racer, 3 entries, 4 stops, 5 targets, 18 filters | 980 slices of 100 trades or more | 42.5 percent at 2R every event | +0.275R racer | 8 of 8 | random +0.146R | withdrawn at 09:35: the racer took stops at -1R |
 | 2026-11-08 10:27 | P3 r1 | the trader's 5m line, the stop at the extreme or 0.25 to 1 ATR past it, cancel on a change against, the story target or 1.5R | 32 slices of 100 trades or more | best 39.6 percent with the story target | -0.079R racer | 0 of 8 | random -0.032R | no progress, round 2 on G1's days |
 | 2026-11-08 10:31 | P3 r2 | G1's days: the 5m line armed at the 15m close or a market at it, 0.5 or 1 ATR past the extreme, the story, 1.5R, 2R | 24 slices | best +0.147R, 38.8 percent at 2R | | 6 of 8 | random +0.107R | no progress, concept 1 closed, concept 3 not needed |
+| 2026-11-08 10:40 | P3 r3 | continuation, the first close or back to the level, 0.5 or 1 ATR past the far side, the story, 1.5R, 2R | 24 slices, 2 on play_strict | C4a 42.7 percent at 2R | +0.259R strict | 7 of 8 | random +0.142R racer | progress: 23 accounts passed and 2 failed, 2.0 percent closed within 5 minutes |

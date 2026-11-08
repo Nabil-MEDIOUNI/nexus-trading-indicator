@@ -49,6 +49,23 @@ SETUPS = {
         "target": 2.0,
         "cond": lambda c, r: r["minutes"] <= 60,
     },
+    # phase 3 round 3 (rules.md 2026-11-08 10:33): C1's event, the stop 1 or 0.5 ATR of the 15m past the far side
+    "C4a": {
+        "src": "cont-paths.jsonl",
+        "moment": "first close",
+        "kind": "market",
+        "atr": 1.0,
+        "target": 2.0,
+        "cond": fake_first,
+    },
+    "C4b": {
+        "src": "cont-paths.jsonl",
+        "moment": "first close",
+        "kind": "market",
+        "atr": 0.5,
+        "target": 1.5,
+        "cond": fake_first,
+    },
     "C1": {
         "src": "cont-paths.jsonl",
         "moment": "first close",
@@ -58,6 +75,29 @@ SETUPS = {
         "cond": fake_first,
     },
 }
+
+
+def atr15(b15, at, n=14):
+    """The 15m average range (ATR 14) of the candles closed by `at`, as search.js and pierce.js read it."""
+    k = 0
+    lo, hi = 0, len(b15)
+    while lo < hi:
+        m = (lo + hi) // 2
+        if b15[m][0] < at - 15 * MIN + 1:
+            lo = m + 1
+        else:
+            hi = m
+    k = lo
+    if k < n + 1:
+        return None
+    s = 0.0
+    for i in range(k - n, k):
+        s += max(
+            b15[i][1] - b15[i][2],
+            abs(b15[i][1] - b15[i - 1][3]),
+            abs(b15[i][2] - b15[i - 1][3]),
+        )
+    return s / n
 
 
 def lines(p):
@@ -84,6 +124,10 @@ def play_set(name, spec, set_):
         cd = candles.Candles(
             db, coin, frm - 2 * strict.DAY, to + 32 * strict.DAY, holes
         )
+        b15 = db.execute(
+            "SELECT t, h, l, c FROM agg WHERE pair = ? AND tf = '15m' AND t >= ? AND t < ? ORDER BY t",
+            (coin, frm - 10 * strict.DAY, to + 2 * strict.DAY),
+        ).fetchall()
         for r in mine:
             c = cases.get(r["day"])
             if c is None or ("cond" in spec and not spec["cond"](c, r)):
@@ -99,7 +143,17 @@ def play_set(name, spec, set_):
             d = side * (price - r["extreme"])
             if not d > 0:
                 continue
-            stop = price - side * spec["k"] * d
+            if "atr" in spec:
+                a = atr15(b15, at)
+                if not a:
+                    continue
+                stop = r["extreme"] - side * spec["atr"] * a
+                if (
+                    side * (price - stop) < a
+                ):  # the slop rule: no trade with a risk under 1 ATR
+                    continue
+            else:
+                stop = price - side * spec["k"] * d
             risk = side * (price - stop)
             tp, tr = strict.target_of(r, side, price, risk, spec["target"])
             got = strict.play_one(cd, side, at, stop, tp, tr, entry_arg, expires)
