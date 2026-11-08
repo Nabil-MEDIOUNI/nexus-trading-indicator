@@ -19,6 +19,8 @@ the rules before each run are in `rules.md`, the trades on the Backtest page com
 | Where does the trader put the target? | On a level the story points to (Asia side, PDH, PDL, a 5m or 15m swing point, a gap) at 1.04 to 2.03R, else 1.5R | `cards-locked.md` |
 | What separates the trader's drawn days from the others in the same weeks? | The days: on the drawn days the same 5m trade won 16 of 20 (+26.7R), on the 11 days not drawn it won 1 (-9.0R). 9 of the 11 were longs. The trader drew each trade at its 5m change of character, the outcome not known (the trader, 2026-11-08) | `cards-locked.md`, 2026-11-08 |
 | Which story did the 11 undrawn days of 17 Oct to 7 Nov tell? | Continuation on 6 (LINK 17 Oct, BNB and JUP 21 Oct, ATOM 22 Oct, JUP and LTC 24 Oct): the push fired first and won 1.5R, before the 5m reversal trigger came and lost. Reversal on 1 (ALGO 26 Oct, +1.2R in 6 minutes). Choppy on 4 (ADA 17 Oct, LTC 17 Oct, DOGE 2 Nov, JTO 3 Nov): no drawing. The 7 are drawn and locked on the Reviews page, named "Claude, after the day", counted apart on the scoreboard | `cards.js b0`, `play3.py CX15`, 2026-11-08 |
+| Does the first story to form decide the side (round 5)? | It picks a side, but on every touch it is a coin flip: D1 40.1 percent at 1.5R, +0.005R, 781 trades a year. The 5m reversal when it forms first: 36.2 percent, +0.001R | `scoreboard.md` D1 to D3 |
+| Does a combination of 24 facts per story pick the winners (round 6)? | Barely: the push 42.8 against 42.1 percent, the reversal 40.9 against 36.1, better in 2 and 3 of 5 test years | `model.py`, 2026-11-08 |
 
 ## Open
 

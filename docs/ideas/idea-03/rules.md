@@ -1352,6 +1352,7 @@ with the largest weights of the last model are written in plain words.
 **Progress:** a story whose kept test trades beat its own every-trade test numbers in win rate and R, in at least 4 of 5
 test years, at 30 trades a year or more.
 
+
 ## The register of tries
 
 | Date | Step | The rule in one line | Trades | Won | R a trade | Years held | Shuffled | Decision |
@@ -1379,3 +1380,4 @@ test years, at 30 trades a year or more.
 | 2026-11-08 10:40 | P3 r3 | continuation, the first close or back to the level, 0.5 or 1 ATR past the far side, the story, 1.5R, 2R | 24 slices, 2 on play_strict | C4a 42.7 percent at 2R | +0.259R strict | 7 of 8 | random +0.142R racer | progress: 23 accounts passed and 2 failed, 2.0 percent closed within 5 minutes |
 | 2026-11-08 10:44 | P3 r4 | the losers' skips of C4a and G1, chosen walk-forward on the years before each test year 2022 to 2026 | C4a 246 test trades, G1 126 | C4a 50.0 percent at 2R | C4a +0.477R | 5 of 5 test years better | | C4a progress (11 passed, 0 failed), G1 none |
 | 2026-11-08 11:20 | P3 r5 | the first story to form decides, D1 to D3, and walk-forward skips on them | 3 decisions, 6,133 to 6,913 trades | D3 42.5 percent at 1.5R | +0.005 to +0.041R | 5 to 6 of 8 | | no progress: a coin flip on every touch, the stories split are flat too |
+| 2026-11-08 11:29 | P3 r6 | a logistic regression on 24 facts per story of D1, fit walk-forward | push 820 kept test trades, reversal 286 | 42.8 and 40.9 percent | +0.035R and +0.029R | 2 and 3 of 5 test years better | | no progress, the guard hands the reversal side to the trader |
