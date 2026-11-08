@@ -29,6 +29,8 @@ the rules before each run are in `rules.md`, the trades on the Backtest page com
 | Where do the 5m reversal`s losers come from? | 55 percent fall on continuation days (the trade wins 19.2 percent there), 25 percent on chop (28.8), 20 percent on reversal days (57.6) | `discovery.md` section 6 |
 | What tells a reversal day? | No single fact moves the reversal share far from 30 percent (the best 35.7). The 15m change of character forms on 56.5 percent of reversal days and 19.1 of continuation days. The first 5m change of character comes at a median 37 minutes on reversal days, 58 on continuation days. The sweep goes a median 1.2 ATR past the level on reversal days. The first level reached back: the previous 4H high or low or the London open (88 percent together) | `discovery.md` section 2 |
 | What tells a chop day? | A wide Asia: an Asia range 2 times its median or more is chop 45.7 percent of the time, under 0.75 times only 10.4 | `discovery.md` section 5 |
+| Why does the 5m reversal lose 42 percent even on reversal days (516 losers)? | Stopped deep then the target 39 percent (a second sweep, a median 1.27R past the stop), stopped by a little then the target 27 percent (0.22R past), went 1R or more but the target was further 18 percent (best 1.29R, target 1.75R), against in full 10, filled late 5 | `discovery-trigger.md` A |
+| Does the day show at the 5m trigger? | Yes, far more than at the touch: the 15m RSI 50 to 60 on the trade`s side 77.6 percent reversal days (116 trades), the 5m swing with the trade 68.7 (131), the 5m EMAs with it 62.8 (218), a push under 0.5 ATR 52.5 (628), the trigger within 30 minutes 48.9 (988). Against: the trigger 61 to 120 minutes after 18.1 (1,043), the 5m RSI under 40 on the trade`s side 11.0 (601). Even there the trade wins 33 to 39 percent: the stop at the extreme meets the second sweep | `discovery-trigger.md` B |
 
 ## Open
 
@@ -36,7 +38,6 @@ the rules before each run are in `rules.md`, the trades on the Backtest page com
 |---|---|
 | What tells the trader's drawn days (16 of 20 won) from the undrawn days of the same weeks (1 of 11)? | The trader's answer (2026-11-08): the undrawn days are for the system to figure out. The cards of the 11 against the 20, fact by fact, then the same facts on every year |
 | Does the first story to form decide (the push first means continuation, the 5m change of character first means reversal)? | Round 5: one decision at the touch, every year, the scoreboard and both sets of locked trades |
-| Why does the 5m reversal lose 42 percent of its trades even on reversal days? | Phase 5 next: those trades read one by one |
-| What tells a continuation day at the moment the 5m change of character forms (not at the touch)? | Phase 5 next: the profile at the trigger |
+| Where must the stop sit on the reversal days so the second sweep does not take it, and where does price first turn back (the target)? | Phase 5 next: the deepest point after the trigger and the first level back, by reversal day |
 | What makes the 60 percent losers of every path lose? | A card for every trade of every path, one cause each from a fixed list, counted per path |
 | The four paths (5m and 15m, reversal and continuation) as one decision at the touch | After the causes are counted |
