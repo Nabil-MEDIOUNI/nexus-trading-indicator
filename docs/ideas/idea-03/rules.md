@@ -1420,6 +1420,17 @@ of the three. The test years together beside every trade. Every pair counts as a
 number of pairs read). Progress as before: better in at least 4 of 5 test years at 30 trades a year or more.
 
 
+## 2026-11-08 12:08, phase 5 discovery step 2: the 5m reversal at its trigger, observations only
+
+Written before `why5m.js` runs. Phase 5 builds no setup (`IDEA_03_PROMPT.md` section 10). Part A reads every loser of the
+trader's 5m trade (B0) that fell on a reversal day of `discovery.md`, on the 1m candles, and gives it one cause: went 1R
+or more first (the target further than where price turned), stopped by a little (half R or less past the stop, then the
+target within 24 hours), stopped deep then the target, filled 20 minutes or more after the trigger, or the move against
+in full. Part B reads every B0 trade's facts at the minute its 5m change of character closed (the time since the touch,
+the 15m turned or not, the push before the trigger, the risk, the turning leg's volume, the close past the line, the 5m,
+15m, 1H and 4H structure, EMAs, RSI and last break) and splits each bucket by the kind of day and the win rate. No rule
+is chosen from it. `docs/ideas/idea-03/discovery-trigger.md`.
+
 ## The register of tries
 
 | Date | Step | The rule in one line | Trades | Won | R a trade | Years held | Shuffled | Decision |
