@@ -27,7 +27,7 @@ function bucket(k, v) {
   if (/Pos/.test(k)) return v < 0.33 ? "low third" : v < 0.67 ? "middle third" : "high third";
   if (/coins/.test(k)) return v === 0 ? "0" : v <= 3 ? "1 to 3" : "4 or more";
   if (/minutesIn/.test(k)) return v <= 60 ? "first hour" : v <= 120 ? "second hour" : "third hour";
-  if (/liq/.test(k)) return v < 0 ? "behind" : v < 1 ? "under 1 ATR" : v < 3 ? "1 to 3 ATR" : "3 ATR or more";
+  if (/liq|Atr/.test(k)) return v < 0 ? "behind" : v < 1 ? "under 1 ATR" : v < 3 ? "1 to 3 ATR" : "3 ATR or more";
   return v < 0.75 ? "under 0.75" : v < 1.25 ? "0.75 to 1.25" : v < 2 ? "1.25 to 2" : "2 or more";
 }
 function flat(x) {
@@ -35,6 +35,7 @@ function flat(x) {
   for (const [k, v] of Object.entries(x.day1)) o[`the day before and the night: ${k}`] = v;
   for (const [k, v] of Object.entries(x.london)) o[`London: ${k}`] = v;
   for (const [tf, f] of Object.entries(x.nexus)) if (f) for (const [k, v] of Object.entries(f)) if (k !== "gaps") o[`Nexus ${tf}: ${k}`] = v;
+  for (const [tf, f] of Object.entries(x.ob || {})) if (f) for (const [k, v] of Object.entries(f)) o[`Order block ${tf}: ${k}`] = v;
   return o;
 }
 
