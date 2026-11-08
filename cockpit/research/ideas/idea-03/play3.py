@@ -111,6 +111,14 @@ SETUPS = {
         "atr": 1.0,
         "target": 2.0,
     },
+    # phase 4 (rules.md 2026-11-08 11:44): the 15m reversal on every trigger, G1 without its 60 minute condition
+    "R15": {
+        "src": "paths.jsonl",
+        "moment": "15m",
+        "kind": "market",
+        "k": 0.5,
+        "target": 2.0,
+    },
     "C1": {
         "src": "cont-paths.jsonl",
         "moment": "first close",

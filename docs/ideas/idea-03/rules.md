@@ -1353,6 +1353,40 @@ with the largest weights of the last model are written in plain words.
 test years, at 30 trades a year or more.
 
 
+## 2026-11-08 11:44, phase 4 rounds 1 to 4: the facts never tested, read walk-forward on every path
+
+Written before `context.js` runs. The trader's words are in `IDEA_03_PROMPT.md` section 9, the method in the skill's
+`references/context-and-funnel.md`.
+
+**The paths read** (play3 trades on play_strict, 2019 to 2026, every event, no filter): the 5m reversal B0, the 15m
+reversal R15 (a market at the 15m close, the stop at half the sweep, 2R, every 15m trigger in London, G1 without its 60
+minute condition), the 5m continuation CB2 (a market at the first 5m break with the push, 1 ATR past the far side, 2R)
+and CX2 (the first 5m close beyond the level, the same). A 15m continuation has no trigger yet and is not read.
+
+**The facts** (`context.js`), measured on candles closed before the order, relative to the trade's side:
+
+| Fact | Measure | Buckets |
+|---|---|---|
+| 1H RSI regime | the 1H RSI 14 over the last 30 closed 1H candles: held 40 or more (a bull range), held 60 or less (a bear range), else neither | with the trade, against it, neither |
+| 4H RSI regime | the same on 4H | the same |
+| 5m RSI and volume together | the 5m RSI on the push's side 70 or more AND the touch volume 2 times its time of day or more | yes, no |
+| Touch volume against its time of day | the 5m candle of the touch, its volume over the mean of the same 5m slot of the 20 days before | under 1, 1 to 2, 2 to 4, 4 or more |
+| Absorption at the touch | that volume 2 times its time of day or more AND the touch candle's range under 0.5 ATR (15m) | yes, no |
+| The turning leg's volume against the sweep's | `turn_leg_vol_rel` of the case (reversal trades) | under 1, 1 or more |
+| The regime | the efficiency of the last 20 daily closes (the net move over the sum of the moves): under 0.25 a range, 0.25 or more a trend | range, trend with the trade, trend against it |
+| The draw on liquidity | the nearer of the last 1H and 4H swing high and low and the previous day's high and low, above or below the entry, in ATR | the draw with the trade, against it |
+| The trigger's displacement | the trigger candle's close past the line, in ATR (15m) | under 0.25, 0.25 or more |
+| The trigger candle's body | body over range | under 0.5, 0.5 or more |
+| SMT | the case's BTC against ETH reading | its values |
+| The EMAs | the 5m fast and slow EMA on the stop's side of the entry (with the trade) | both, else |
+| A gap at the entry | the case's gap holding or near the entry | yes, no |
+
+**Read** (`wf2.js`): for each path, every bucket is a candidate skip ("skip when the fact is in this bucket"), chosen for
+a test year when on the years before it the losers hold the bucket at least 5 points more than the winners, on 30
+losers or more. Test years 2022 to 2026, beside every trade of the same years. Progress: a path whose kept test trades
+beat every trade in win rate and R in at least 4 of 5 test years at 30 trades a year or more. Round 5 (the AND
+conditions) reads the facts together.
+
 ## The register of tries
 
 | Date | Step | The rule in one line | Trades | Won | R a trade | Years held | Shuffled | Decision |
