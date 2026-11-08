@@ -1273,6 +1273,26 @@ event and a fake move first. Progress: C1's accounts or win rate held or better 
 and 15 minutes (C1: 23.3 and 43.7 percent).
 
 
+## 2026-11-08 10:41, phase 3 round 4: the losers of G1 and C4a, skips chosen walk-forward
+
+Written after the loser reading (`losers3.js G1`, `losers3.js C4a`) and before round 4 runs.
+
+**What the losers said.** C4a: 401 losers of 700. 51.6 percent saw the target trade after the stop, 49.1 percent never
+went 0.5R the trade's way. The conditions most common among the losers against the winners: Asia's range over 1.25
+times its median (28.2 against 19.7 percent), 4 or more other coins at the same side (25.2 against 17.4), a risk over 1
+percent of the price (31.9 against 25.1). G1: 334 losers of 571, 59.3 percent with the target after the stop, 56.6
+percent wrong from the start. Most common among the losers: the touch volume 2 times the hour before or more (62.3
+against 55.3) and the 15m RSI 60 or more against the trade (39.8 against 35.4), and fewer with no other coin at the same
+side (39.8 against 44.7). Waiting for the price to come back to the level (the forming limit of round 3) earned +0.033R:
+the trades that come back are the weak ones again.
+
+**Round 4, walk-forward** (`walkforward.js`). The candidate skips, fixed here: the 14 conditions of `losers3.js`, each
+read as "skip the trade when the condition holds". For each test year from 2022 to 2026, a skip is chosen when, on the
+years before the test year only, the share of losers with the condition is at least 5 points above the share of
+winners, on 30 losers or more. The chosen skips are applied to the test year. The test years together are the result,
+set beside the same years with no skip: the trades, the win rate, the R a trade, the accounts in real order at 1 and 0.5
+percent. Progress: more accounts passed or fewer failed on the test years, without cutting the trades under 30 a year.
+
 ## The register of tries
 
 | Date | Step | The rule in one line | Trades | Won | R a trade | Years held | Shuffled | Decision |
