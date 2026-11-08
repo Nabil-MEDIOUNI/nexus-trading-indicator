@@ -1293,6 +1293,7 @@ winners, on 30 losers or more. The chosen skips are applied to the test year. Th
 set beside the same years with no skip: the trades, the win rate, the R a trade, the accounts in real order at 1 and 0.5
 percent. Progress: more accounts passed or fewer failed on the test years, without cutting the trades under 30 a year.
 
+
 ## The register of tries
 
 | Date | Step | The rule in one line | Trades | Won | R a trade | Years held | Shuffled | Decision |
@@ -1318,3 +1319,4 @@ percent. Progress: more accounts passed or fewer failed on the test years, witho
 | 2026-11-08 10:27 | P3 r1 | the trader's 5m line, the stop at the extreme or 0.25 to 1 ATR past it, cancel on a change against, the story target or 1.5R | 32 slices of 100 trades or more | best 39.6 percent with the story target | -0.079R racer | 0 of 8 | random -0.032R | no progress, round 2 on G1's days |
 | 2026-11-08 10:31 | P3 r2 | G1's days: the 5m line armed at the 15m close or a market at it, 0.5 or 1 ATR past the extreme, the story, 1.5R, 2R | 24 slices | best +0.147R, 38.8 percent at 2R | | 6 of 8 | random +0.107R | no progress, concept 1 closed, concept 3 not needed |
 | 2026-11-08 10:40 | P3 r3 | continuation, the first close or back to the level, 0.5 or 1 ATR past the far side, the story, 1.5R, 2R | 24 slices, 2 on play_strict | C4a 42.7 percent at 2R | +0.259R strict | 7 of 8 | random +0.142R racer | progress: 23 accounts passed and 2 failed, 2.0 percent closed within 5 minutes |
+| 2026-11-08 10:44 | P3 r4 | the losers' skips of C4a and G1, chosen walk-forward on the years before each test year 2022 to 2026 | C4a 246 test trades, G1 126 | C4a 50.0 percent at 2R | C4a +0.477R | 5 of 5 test years better | | C4a progress (11 passed, 0 failed), G1 none |

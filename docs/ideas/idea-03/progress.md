@@ -11,10 +11,10 @@ Prompt: `IDEA_03_PROMPT.md` at the root. State: phase 2 done (2026-11-08 09:52, 
 | 1 (10:23) | 1, the 5m reversal | the line, 1 ATR past the extreme, the story target | 39.6 | -0.079 (racer) | 21 passed, 24 failed | | | no |
 | 2 (10:29) | 1 and 2, the 5m on G1's days | the 15m close, 1 ATR, 2R, at most 1 other coin | 38.8 | +0.147 (racer) | 5 passed, 1 failed | | | no, concept 1 closed |
 | 3 (10:33) | 4, continuation with room | C4a: 1 ATR past the far side, 2R, a fake move first | 42.7 | +0.259 | 23 passed, 2 failed | 2.0 | 0 of 23 | **yes**: fewer failed, fast trades 23.3 to 2.0 percent |
+| 4 (10:41) | 5, the losers | C5: C4a skipping 4 or more coins, Asia range over 1.25, risk over 1 percent, chosen walk-forward | 50.0 (test years) | +0.477 | 11 passed, 0 failed (test years) | | 0 of 23 | **yes**: win rate 41.8 to 50.0 in every test year, 51 trades a year |
+| 4 (10:41) | 5, the losers | G1 with walk-forward skips | 42.9 | +0.197 | 3 passed, 1 failed | | | no: the skips change every year, 26 trades a year |
 
-Concept 3 (the clash rule) is not needed: G1 and C1 never hold a trade at the same time (23 shared days). Next: concept 5,
-the losers of G1 and C4a sorted by what went wrong, the largest group fixed first, and the forming time (C4a fills 4
-minutes after the touch).
+Concept 3 (the clash rule) is not needed: G1 and C1 never hold a trade at the same time (23 shared days). Next: C5 on play_strict for every year through `play3.py` and the scoreboard (fast trades, locked trades), then a report to the trader: the continuation improved, the reversal side still misses the trader`s locked winners (G1 finds 3 of 23).
 
 ## Done
 
