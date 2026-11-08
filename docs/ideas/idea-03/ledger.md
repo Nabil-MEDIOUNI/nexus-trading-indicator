@@ -1,0 +1,28 @@
+# Idea 3: the ledger, every question asked and its answer
+
+Read before every round. A closed question is not asked again without new data. The scoreboard is `scoreboard.md`,
+the rules before each run are in `rules.md`, the trades on the Backtest page come from `post2.py`.
+
+## Closed
+
+| Question | Answer with its numbers | Where |
+|---|---|---|
+| Does the trader's 5m trade (the line, the stop at the extreme) pay on every event? | No. 33.7 percent, -0.086R, 38 accounts passed and 51 failed, 2019 to 2026 | `scoreboard.md` B0 |
+| Is the stop the problem of the 5m trade? | Partly. A stop 1 ATR past the extreme lifts it to 39.6 percent, still -0.079R | `round-p3-1.md` |
+| Does a limit waiting for the price to come back pay (the 5m line, the 15m line, the Asia level)? | No, on every timeframe and side. The trades that come back are the weak ones | rounds 1, 2, p3-3 |
+| Does moving the stop to the entry at +1R help? | No, it costs more winners than it saves (G1 +0.258 to +0.173R on the racer) | `round-5.md` |
+| Does a 15m change of character within 60 minutes pay as a reversal (G1)? | Yes, 41.5 percent at 2R, +0.173R, 14 passed and 5 failed, but it finds 3 of the 23 locked winners | `scoreboard.md` |
+| Does continuation after a fake move pay (C5)? | Yes, 50.3 percent at 2R, +0.485R, 15 passed and 0 failed, the skips chosen walk-forward | `report-phase3.md` |
+| Do G1 and C1 clash on the same coin and day? | 23 days, never holding a trade at the same time | `rules.md` 10:33 |
+| Do coin filters chosen on 2022 to 2025 hold on 2019 to 2021? | No (the round 3 finalists failed) | `judge.md` |
+| Where does the trader put the stop? | 0.01 to 0.08R past the sweep extreme on 24 of 26 drawn trades, the same as B0 | `cards-locked.md` |
+| Where does the trader put the target? | On a level the story points to (Asia side, PDH, PDL, a 5m or 15m swing point, a gap) at 1.04 to 2.03R, else 1.5R | `cards-locked.md` |
+| What separates the trader's drawn days from the others in the same weeks? | The days: on the drawn days the same 5m trade won 16 of 20 (+26.7R), on the 11 days not drawn it won 1 (-9.0R). 9 of the 11 were longs. The trades were drawn knowing the outcome | `cards-locked.md`, 2026-11-08 |
+
+## Open
+
+| Question | Next step |
+|---|---|
+| Would the trader have skipped the 11 not-drawn days at the moment, and why? | Ask the trader, the 11 days listed. Then the cards of those 11 against the 20 drawn, fact by fact |
+| What makes the 60 percent losers of every path lose? | A card for every trade of every path, one cause each from a fixed list, counted per path |
+| The four paths (5m and 15m, reversal and continuation) as one decision at the touch | After the causes are counted |
