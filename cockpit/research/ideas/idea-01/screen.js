@@ -130,6 +130,8 @@ function tradeFactsOf(rows) {
     for (const x of lines(path.join(dir, "htffib.jsonl"))) htf.set(`${x.coin}|${x.day}|${x.path}`, x.f);
     // round 6b (rules.md 16:31): the tools read as a sequence
     for (const x of lines(path.join(dir, "seqfacts.jsonl"))) seq.set(`${x.coin}|${x.day}|${x.path}`, x.f);
+    // round 7 (rules.md 16:34): the reclaim's own facts, the same way
+    for (const x of lines(path.join(dir, "reclaimfacts.jsonl"))) seq.set(`${x.coin}|${x.day}|${x.path}`, x.f);
     for (const [p, setup] of Object.entries(CONTEXT_OF)) for (const x of lines(path.join(dir, `context-${setup}.jsonl`))) ctx.set(`${x.coin}|${x.day}|${p}`, x);
     for (const x of [...lines(path.join(dir, "paths.jsonl")), ...lines(path.join(dir, "cont-paths.jsonl"))]) { const k = `${x.day}|${x.path}`; if (!moments.has(k)) moments.set(k, []); moments.get(k).push({ coin: x.coin, side: x.side, at: x.closeAt }); }
   }

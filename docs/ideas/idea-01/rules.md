@@ -1815,6 +1815,26 @@ for the pullback entries' round.
 the bar, the books and the 10 shuffles of round 4. Progress: a book that beats every shuffled book of its kind and is at
 +0.10R or more over 2022 to 2026.
 
+## 2026-11-08 16:34, phase 8 round 7: the reclaim, a category built from the readings
+
+Written before the run, from rounds 6a and 6b's readings (understanding, not a choice): a sweep that stays shallow, closes
+back inside and does not take the previous day's level is a reversal day far more often, every year, but the trade at the
+5m change of character comes too late. The trade is built where the reading points.
+
+**The moment** (`reclaim.js`): the first 5m candle from the touch that closes back inside the Asia range, inside London.
+**The entry**: a market at its close. **The stop**: the sweep's extreme so far, and past it by 0.1 and 0.25 15m ATR.
+**The targets**: 1, 1.2, 1.5 and 2R, the Asia range's middle (half a range back, the reading's own measure of a reversal
+day), the London open, the other Asia side. Targets under 1R are kept and shown beside the trader's 1R floor.
+
+**The facts**, known at the moment's close, fixed now and only these: the sweep's depth (under 0.25 ATR, 0.25 to 0.5, 0.5 to
+1, 1 ATR or more), the previous day's level taken by the move (yes or no), BTC at its own same Asia level by then (yes or
+no, or BTC itself), stopping volume on the sweep candle (yes or no), the 4H internal leg's way and the sweep's place in it
+(round 6a's buckets), minutes from the touch (the first 5m candle, within 15 minutes, later).
+
+**The reading** first, every cell year by year. **The choice** walk-forward as round 2's bar (by R, above 0 in every year
+before but one, 60 trades or more), each fact alone and in pairs, the book of every choice and of the 5 and 10 strongest,
+against 10 shuffles of the facts across days of the same year. Every cell tried is counted.
+
 ## The register of tries
 
 | Date | Step | The rule in one line | Trades | Won | R a trade | Years held | Shuffled | Decision |

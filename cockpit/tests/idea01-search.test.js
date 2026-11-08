@@ -58,3 +58,12 @@ test("the stop beyond a named level", () => {
   assert.ok(Math.abs(stopOf({ f: "kind", kind: "stop 1h swing" }, 1, 100, 95, levels, 2) - 89.5) < 1e-9);
   assert.strictEqual(stopOf({ f: "kind", kind: "stop 4h swing" }, 1, 100, 95, levels, 2), null);
 });
+
+// round 7: a target on a named level of the moment, under 1R kept from 0.3R
+test("the named level target", () => {
+  const { targetOf } = require("../research/ideas/idea-01/search.js");
+  const levels = [{ kind: "Asia mid", price: 95 }];
+  assert.deepStrictEqual(targetOf("at Asia mid", -1, 100, 10, levels), { price: 95, r: 0.5 });
+  assert.strictEqual(targetOf("at Asia mid", -1, 100, 20, levels), null);
+  assert.strictEqual(targetOf("at London open", -1, 100, 10, levels), null);
+});

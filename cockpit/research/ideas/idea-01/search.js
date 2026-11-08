@@ -153,6 +153,14 @@ const GRIDS = {
     ],
     targets: [1, 1.2, 1.5, 2, "fib 1h 0", "fib 1h -0.236", "fib 1h -0.618", "fib 4h 0", "fib 4h -0.236", "fib 4h -0.618"],
   },
+  // round 7 (rules.md 2026-11-08 16:34): the reclaim, a market at the first 5m close back inside the Asia range
+  m5: {
+    paths: "reclaim-paths.jsonl",
+    keepSide: true,
+    entries: [{ id: "5m reclaim", trig: "5m reclaim", kind: "market" }],
+    stops: [0, 0.1, 0.25].map((b) => ({ id: b ? `${b} ATR past the extreme` : "the extreme", f: "atr", b, minRiskAtr: 0 })),
+    targets: [1, 1.2, 1.5, 2, "at Asia mid", "at London open", "at Asia other"],
+  },
   m2: {
     paths: "cont-paths.jsonl",
     entries: [
@@ -189,6 +197,8 @@ function stopOf(rule, side, p, x, levels, atr15) {
 // from 0.5R to 3R (phase 8, no trade without one)
 function targetOf(t, side, p, risk, levels) {
   // round 5: the trader's fib extension of the moment's leg (a level "fib -0.236" or "fib -0.618"), from 0.3R
+  // round 7: a named level of the moment ("at Asia mid", "at London open", "at Asia other"), from 0.3R
+  if (/^at /.test(t)) { const L = levels.find((l) => l.kind === t.slice(3)); if (!L) return null; const r = side * (L.price - p) / risk; return r >= 0.3 ? { price: L.price, r } : null; }
   if (/^fib /.test(t)) { const L = levels.find((l) => l.kind === t); if (!L) return null; const r = side * (L.price - p) / risk; return r >= 0.3 ? { price: L.price, r } : null; }
   if (t === "first level") { const a = levels.map((l) => ({ price: l.price, r: side * (l.price - p) / risk })).filter((l) => l.r >= 0.5 && l.r <= 3).sort((x, y) => x.r - y.r); return a.length ? a[0] : null; }
   if (t === "story") { const a = levels.map((l) => ({ price: l.price, r: side * (l.price - p) / risk })).filter((l) => l.r >= 1 && l.r <= 3).sort((x, y) => x.r - y.r); return a.length ? a[0] : null; }
