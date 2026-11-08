@@ -60,6 +60,12 @@ function readMoment(p, legs) {
       const behind = side === 1 ? lo : hi;
       if (side * (p.extreme - behind) > 0) levels.push({ kind: `stop ${t} internal`, price: behind });
     }
+    // round 23 (rules.md 2026-11-08 19:55): the 5m and 15m swing, its point behind the extreme as a stop, its far point as a target
+    if (tf === "5m swing" || tf === "15m swing") {
+      const hi = Math.max(leg.from, leg.to), lo = Math.min(leg.from, leg.to), behind = side === 1 ? lo : hi;
+      levels.push({ kind: `fib ${tf} 0`, price: side === 1 ? hi : lo });
+      if (side * (p.extreme - behind) > 0) levels.push({ kind: `stop ${tf}`, price: behind });
+    }
   }
   const pd = p.levels.find((l) => (side === 1 ? l.kind === "PDL" : l.kind === "PDH") && side * (p.extreme - l.price) > 0);
   if (pd) levels.push({ kind: "stop PD", price: pd.price });

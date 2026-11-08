@@ -150,8 +150,11 @@ const GRIDS = {
       { id: "beyond the 1H internal point", f: "kind", kind: "stop 1h internal" },
       { id: "beyond the 4H internal point", f: "kind", kind: "stop 4h internal" },
       { id: "beyond the previous day level", f: "kind", kind: "stop PD" },
+      // round 23 (rules.md 19:55): beyond the 5m and 15m swing point behind the sweep
+      { id: "beyond the 5m swing point", f: "kind", kind: "stop 5m swing" },
+      { id: "beyond the 15m swing point", f: "kind", kind: "stop 15m swing" },
     ],
-    targets: [1, 1.2, 1.5, 2, "fib 1h 0", "fib 1h -0.236", "fib 1h -0.618", "fib 4h 0", "fib 4h -0.236", "fib 4h -0.618"],
+    targets: [1, 1.2, 1.5, 2, "fib 1h 0", "fib 1h -0.236", "fib 1h -0.618", "fib 4h 0", "fib 4h -0.236", "fib 4h -0.618", "fib 5m swing 0", "fib 15m swing 0"],
   },
   // round 7 (rules.md 2026-11-08 16:34): the reclaim, a market at the first 5m close back inside the Asia range
   m5: {

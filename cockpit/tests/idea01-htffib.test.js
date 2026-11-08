@@ -38,3 +38,13 @@ test("a short sweep beyond the leg's high has no stop behind it and sits beyond 
   assert.strictEqual(r.facts["4h internal"].way, "against");
   assert.ok(!r.levels.some((l) => l.kind === "stop 4h internal"));
 });
+
+// round 23 (rules.md 2026-11-08 19:55): the 5m and 15m swing as the stop and the target
+test("the 15m swing gives a stop behind the sweep and its far point as a target", () => {
+  const r = H.readMoment({ side: 1, extreme: 105, levels: [] }, { "15m swing": { from: 100, to: 120, up: true } });
+  const k = Object.fromEntries(r.levels.map((l) => [l.kind, l.price]));
+  assert.strictEqual(k["stop 15m swing"], 100);
+  assert.strictEqual(k["fib 15m swing 0"], 120);
+  const past = H.readMoment({ side: 1, extreme: 99, levels: [] }, { "15m swing": { from: 100, to: 120, up: true } });
+  assert.ok(!past.levels.some((l) => l.kind === "stop 15m swing"));
+});

@@ -2076,6 +2076,21 @@ trades are above 0R in each of 2019 to 2021, 2022 to Nov 2025 and the last year 
 becomes K4, joins the book only if the book beats B5 on accounts and R a trade.
 
 
+## 2026-11-08 19:55, phase 8 round 23: the 5m reversal with the 5m and 15m swing as its stop and target
+
+Written before the run. The plain 5m reversal finds 19 of the trader's 23 locked winners by its own rule and sits just
+under 0R (48.5 percent, -0.04R at 1R). The trader (2026-11-08): "swings of 5min and 15min are more reasonable". Never tried:
+the stop beyond the 5m or 15m swing point behind the sweep, the swing's far point as the target.
+
+`htffib.js` adds, from the 5m and 15m swing legs at the moment's close, "stop 5m swing" and "stop 15m swing" (the leg's
+point behind the extreme, when the extreme has not passed it) and "fib 5m swing 0" and "fib 15m swing 0" (the leg's far
+point). Grid m4 adds these two stops and two targets. Read (`swing23.js`) on the 5m reversal at its close, every day and
+straight days apart, each new stop with 1R, 1.2R, 1.5R and the two swing targets, and the old stops with the two swing
+targets: about 40 cells, each a try. A cell holds when above 0R in each period with 50 trades or more, and is reported with
+the trader's locked winners it finds. A cell that holds becomes K4 on the strict player and joins the book only if the book
+beats B5 on accounts and R a trade.
+
+
 ## The register of tries
 
 | Date | Step | The rule in one line | Trades | Won | R a trade | Years held | Shuffled | Decision |
@@ -2139,4 +2154,5 @@ becomes K4, joins the book only if the book beats B5 on accounts and R a trade.
 | 2026-11-08 19:33 | P8 r19 | the 5m change of character on straight days, every stop and target, by the daily | 546 tries | none holds | the best about 0R in every period | 3 periods | takes 7 or 8 of 19 locked straight day trades | no progress: break even, shown on the Backtest page apart, not in the book |
 | 2026-11-08 19:43 | P8 r20 | levels as targets on K1 and K2, the book B6 | 19 tries | B6 55.0 percent | +0.259R, 22 passed, 3 failed | every period above 0R | | not adopted: more failed accounts than B5 |
 | 2026-11-08 19:50 | P8 r21 | confluence on each category of B5, every fact value, 20 shuffles each | about 3,100 tries | 2 lifting values | luck up to 3 and 4 | 3 periods | | no progress: B5 stays |
-| 2026-11-08 19:56 | P8 r22 | the stretch of the 5m reversal from trades closed before (R1, R2, D1) | 18 tries | D1 at 1.2R 48.6 percent | +0.055R, 59 a year, finds 0 locked winners | 3 periods barely above 0R | | no progress: not adopted |
+| 2026-11-08 19:54 | P8 r22 | the stretch of the 5m reversal from trades closed before (R1, R2, D1) | 18 tries | D1 at 1.2R 48.6 percent | +0.055R, 59 a year, finds 0 locked winners | 3 periods barely above 0R | | no progress: not adopted |
+| 2026-11-08 20:05 | P8 r23 | the 5m reversal, the stop beyond the 5m or 15m swing point, the swing's far point as the target | 36 tries | none holds | -0.00 to -0.23R | 3 periods | finds 16 to 17 of 23 with the old stops | no progress |
