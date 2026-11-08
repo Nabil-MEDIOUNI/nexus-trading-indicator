@@ -16,10 +16,9 @@ Prompt: `IDEA_03_PROMPT.md` at the root. State: phase 2 done (2026-11-08 09:52, 
 
 Concept 3 (the clash rule) is not needed: G1 and C1 never hold a trade at the same time (23 shared days). | 4, strict | 5 | C5 on play_strict, every year | 50.3 | +0.485 | 15 passed, 0 failed | 1.9 | 0 of 23 | confirmed, 8 of 8 years |
 
-**Next (2026-11-08 11:10, `ledger.md`):** step A done: of the 11 undrawn days, 6 were continuation days where the push
-fired first and won, 1 a reversal, 4 choppy. The 7 are locked on the Reviews page as Claude`s fallback trades. Round 5:
-the first story to form decides at the touch (the push first: continuation C5 or the push trade, the 5m change of
-character first: the 5m reversal), on every year, scored with both sets of locked trades. Rules section first.
+**Running (2026-11-08 11:15):** round 5, the first story decides (`rules.md` 11:11). `play3.py` CB15, CB2 (the push at the
+first 5m break) and CX15, CX2 on every set. Next: when they are done, `node cockpit/research/ideas/idea-03/decide.js`,
+then `scoreboard.js`, read D1 to D3 against B0, G1 and C5, both sets of locked trades. Then the loser causes per path.
 
 ## Done
 
