@@ -4,19 +4,19 @@ Written by `node cockpit/research/ideas/idea-03/judge-report.js` on the trades o
 
 ## the search years, 2022 to 6 Nov 2025
 
-| Finalist | Trades | A year | Win rate | R a trade | Random entry | Accounts passed | By year (win rate) |
-|---|---|---|---|---|---|---|---|
-| F1: the 15m within 60 minutes, at most 1 other coin | 212 | 55 | 54.7 | 0.163 | 0.003 | 81.2 | 2022 63.1 (65), 2023 50.8 (59), 2024 53.7 (41), 2025 48.9 (47) |
-| F2: the 15m within 60 minutes, no other coin | 146 | 38 | 60.3 | 0.282 | 0.083 | 93.6 | 2022 70.5 (44), 2023 52.4 (42), 2024 55.2 (29), 2025 61.3 (31) |
-| F3: F1 and the touch in London's first hour | 136 | 35 | 56.6 | 0.203 | 0.007 | 87.9 | 2022 65.1 (43), 2023 50 (42), 2024 52.4 (21), 2025 56.7 (30) |
-| F4: the 15m within 45 minutes, at most 1 other coin | 112 | 29 | 58.9 | 0.253 | 0.041 | 91.3 | 2022 66.7 (36), 2023 58.1 (31), 2024 55 (20), 2025 52 (25) |
+| Finalist | Trades | A year | Win rate | R a trade | Random entry | Accounts in real order | Pass chance (2,000 shuffles) | By year (win rate) |
+|---|---|---|---|---|---|---|---|---|
+| F1: the 15m within 60 minutes, at most 1 other coin | 212 | 55 | 54.7 | 0.163 | 0.003 | 4 passed, 2 failed, the last at 3.4 percent, 37 trades to a pass | 81.2 percent | 2022 63.1 (65), 2023 50.8 (59), 2024 53.7 (41), 2025 48.9 (47) |
+| F2: the 15m within 60 minutes, no other coin | 146 | 38 | 60.3 | 0.282 | 0.083 | 4 passed, 1 failed, the last at 4.7 percent, 25 trades to a pass | 93.6 percent | 2022 70.5 (44), 2023 52.4 (42), 2024 55.2 (29), 2025 61.3 (31) |
+| F3: F1 and the touch in London's first hour | 136 | 35 | 56.6 | 0.203 | 0.007 | 2 passed, 0 failed, the last at 7.8 percent, 43 trades to a pass | 87.9 percent | 2022 65.1 (43), 2023 50 (42), 2024 52.4 (21), 2025 56.7 (30) |
+| F4: the 15m within 45 minutes, at most 1 other coin | 112 | 29 | 58.9 | 0.253 | 0.041 | 2 passed, 0 failed, the last at 6.1 percent, 30 trades to a pass | 91.3 percent | 2022 66.7 (36), 2023 58.1 (31), 2024 55 (20), 2025 52 (25) |
 
 ## the year read in step 7, 7 Nov 2025 to 7 Nov 2026
 
-| Finalist | Trades | A year | Win rate | R a trade | Random entry | Accounts passed | By year (win rate) |
-|---|---|---|---|---|---|---|---|
-| F1: the 15m within 60 minutes, at most 1 other coin | 56 | 56 | 48.2 | -0.011 | -0.029 | 20.9 | 2025 50 (10), 2026 47.8 (46) |
-| F2: the 15m within 60 minutes, no other coin | 26 | 26 | 42.3 | -0.13 | -0.238 | 2.2 | 2025 50 (6), 2026 40 (20) |
-| F3: F1 and the touch in London's first hour | 36 | 36 | 47.2 | -0.039 | -0.109 | 10.2 | 2025 57.1 (7), 2026 44.8 (29) |
-| F4: the 15m within 45 minutes, at most 1 other coin | 31 | 31 | 41.9 | -0.189 | -0.007 | 2.9 | 2025 50 (6), 2026 40 (25) |
+| Finalist | Trades | A year | Win rate | R a trade | Random entry | Accounts in real order | Pass chance (2,000 shuffles) | By year (win rate) |
+|---|---|---|---|---|---|---|---|---|
+| F1: the 15m within 60 minutes, at most 1 other coin | 56 | 56 | 48.2 | -0.011 | -0.029 | 0 passed, 1 failed, the last at 4.3 percent | 20.9 percent | 2025 50 (10), 2026 47.8 (46) |
+| F2: the 15m within 60 minutes, no other coin | 26 | 26 | 42.3 | -0.13 | -0.238 | 0 passed, 1 failed, the last at 2.7 percent | 2.2 percent | 2025 50 (6), 2026 40 (20) |
+| F3: F1 and the touch in London's first hour | 36 | 36 | 47.2 | -0.039 | -0.109 | 0 passed, 0 failed, the last at -1.4 percent | 10.2 percent | 2025 57.1 (7), 2026 44.8 (29) |
+| F4: the 15m within 45 minutes, at most 1 other coin | 31 | 31 | 41.9 | -0.189 | -0.007 | 0 passed, 1 failed, the last at 0.8 percent | 2.9 percent | 2025 50 (6), 2026 40 (25) |
 
