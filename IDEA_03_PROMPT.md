@@ -373,3 +373,34 @@ is in `ledger.md`. What was never tested, and what phase 4 tests, in this order:
 
 The rules of phase 3 stay: rules before runs, the scoreboard, both sets of locked trades, no slop, walk-forward, the
 guard, the ledger read before each round and written after it. Every thought that made progress goes into the ledger.
+
+## 10. Phase 5: discovery, every touch read, no setup built (the trader's words of 2026-11-08)
+
+> "Instead of setting the position, just read the 1000s of trades. Find out every one of them what happens exactly. At
+> the point where Asia touch on the London, and at that point to see what's happening in the RSI and all the Nexus
+> features, etc."
+
+> "Why 15 minutes, not 5 minutes? ... Just want all the data to be discovered and analyzed. And don't build the setup
+> yet. We're still discovering."
+
+> "It's really funny how you say it's a 40% win rate. What's happening with the 60%? ... I still don't know if you really
+> dig into trying all the aspects of Nexus and indicators. And to discover what the stop loss and where is being set at
+> the take profit or where to enter."
+
+Phase 5 builds no setup. It reads every London touch of an untouched Asia level from 2019 to 2026 on every coin, and for
+each one writes down everything known at the touch and everything that happened after it:
+
+1. **What happened**, measured in 5m and 15m candle sizes and in Asia ranges: how far the push went before turning and
+   when, how far the reversal went and when, which came first, which levels were reached (the other Asia side, the London
+   open, the previous day's and 4H's high and low, swing points, gaps) and in what order, which 5m and 15m changes of
+   character and breaks formed and when, and the kind of day (a clean reversal, a clean continuation, chop).
+2. **Where a trade could have been**, in hindsight, for discovery only: where the best entry was (the extreme of the
+   return after each trigger), how far a stop needed to be to survive, which level the move reached. This answers where
+   the stop, the target and the entry sit on the days that worked.
+3. **Everything at the touch**: every Nexus feature on every timeframe (structure, the last break, EMAs, RSI and its
+   regime, gaps, order blocks, S/R channels, liquidity), volume, the levels around, the other coins, BTC, the time.
+4. **The profile**: for every fact, how often it appears in each kind of day, in tables the trader can read. And the
+   losers of every phase setup sorted by the kind of day they fell on.
+
+No rule is chosen, no filter is kept. The findings go into `discovery.md` and the ledger as observations, and the trader
+decides what to build from them.
