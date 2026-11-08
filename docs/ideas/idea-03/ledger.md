@@ -25,6 +25,10 @@ the rules before each run are in `rules.md`, the trades on the Backtest page com
 | Do pairs of facts (AND) help (round 5)? | CX2 to 40.8 percent at 2R, +0.187R, better in 4 of 5 test years. The 5m reversal from -0.081R to 0.000R, the pair chosen most: a retrace first with the higher timeframe on the trade`s side | `wf2.js pairs` |
 | Is there a 5m reversal that pays? | B0RD: the 5m trade when London retraced first and the daily swing points the trade`s way: 238 trades (30 a year), 44.1 percent, +0.167R, 4 accounts passed and 0 failed, above 0R in 6 of 8 years. It finds 1 of the trader`s 23 locked winners | `derive.js`, `scoreboard.md` |
 | G1, C5 and B0RD as one decision, one trade per coin and day | 140 trades a year, 44.7 percent, +0.265R, 32 accounts passed and 5 failed, at 0.5 percent 15 and 0 | round 6 |
+| What does every touch do (phase 5, 8,004 touches 2019 to 2026)? | Half an Asia range back first (a reversal day) 30.0 percent, half a range further first (continuation) 45.7, neither (chop) 24.3, steady every year | `discovery.md` |
+| Where do the 5m reversal`s losers come from? | 55 percent fall on continuation days (the trade wins 19.2 percent there), 25 percent on chop (28.8), 20 percent on reversal days (57.6) | `discovery.md` section 6 |
+| What tells a reversal day? | No single fact moves the reversal share far from 30 percent (the best 35.7). The 15m change of character forms on 56.5 percent of reversal days and 19.1 of continuation days. The first 5m change of character comes at a median 37 minutes on reversal days, 58 on continuation days. The sweep goes a median 1.2 ATR past the level on reversal days. The first level reached back: the previous 4H high or low or the London open (88 percent together) | `discovery.md` section 2 |
+| What tells a chop day? | A wide Asia: an Asia range 2 times its median or more is chop 45.7 percent of the time, under 0.75 times only 10.4 | `discovery.md` section 5 |
 
 ## Open
 
@@ -32,5 +36,7 @@ the rules before each run are in `rules.md`, the trades on the Backtest page com
 |---|---|
 | What tells the trader's drawn days (16 of 20 won) from the undrawn days of the same weeks (1 of 11)? | The trader's answer (2026-11-08): the undrawn days are for the system to figure out. The cards of the 11 against the 20, fact by fact, then the same facts on every year |
 | Does the first story to form decide (the push first means continuation, the 5m change of character first means reversal)? | Round 5: one decision at the touch, every year, the scoreboard and both sets of locked trades |
+| Why does the 5m reversal lose 42 percent of its trades even on reversal days? | Phase 5 next: those trades read one by one |
+| What tells a continuation day at the moment the 5m change of character forms (not at the touch)? | Phase 5 next: the profile at the trigger |
 | What makes the 60 percent losers of every path lose? | A card for every trade of every path, one cause each from a fixed list, counted per path |
 | The four paths (5m and 15m, reversal and continuation) as one decision at the touch | After the causes are counted |
