@@ -71,3 +71,15 @@ test("a trade's own facts are shuffled within its entry and year, never across t
   assert.deepStrictEqual(out.slice(0, 20).map((o) => o[0]).sort(), plays.slice(0, 20).map((p) => p.own[0]).sort());
   assert.notDeepStrictEqual(out.slice(0, 20).map((o) => o[0]), plays.slice(0, 20).map((p) => p.own[0]));
 });
+
+// the lookahead of round 4 (found 2026-11-08 16:30): the coins together read only the moments closed before the coin's own.
+// BTC's move later the same day, or no move at all, must read the same
+test("the coins together never look at what comes later in the day", () => {
+  const mine = { coin: "ETH", side: 1, at: 100 };
+  const later = S.coinFlow([mine, { coin: "BTC", side: 1, at: 200 }], "ETH");
+  const none = S.coinFlow([mine], "ETH");
+  assert.deepStrictEqual(later, none);
+  assert.ok(none.includes("BTC moved earlier=not yet"));
+  const other = S.coinFlow([mine, { coin: "BTC", side: -1, at: 50 }, { coin: "SOL", side: 1, at: 60 }], "ETH");
+  assert.deepStrictEqual(other, ["BTC moved earlier=the other way", "coins moved earlier the same way=1 to 3", "coins moved earlier the other way=1 to 3"]);
+});

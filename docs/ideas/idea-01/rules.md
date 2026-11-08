@@ -1785,6 +1785,20 @@ leg's own fib (did it reach the leg's 0.5, its 0, its -0.236). By year, with the
 **Then the grid m4 and the screen** as written at 16:12, with the 1H and 4H internal leg in place of the swing for the fib
 targets and the stop behind the extreme ("stop 1h internal", "stop 4h internal"), and the facts of all four legs.
 
+## 2026-11-08 16:27, phase 8 round 4b: round 4 again, its lookahead removed
+
+Round 4's fact "BTC turned earlier" split "no" from "BTC has none": telling them apart needs to know whether BTC moves later
+that day, which a trader at the moment cannot know. Its book (the 5 strongest stories +0.114R against shuffles up to
++0.111R) used that fact in 11 of its 50 stories and is void. Found by reading the fact year by year, before any setup.
+
+The fact now reads only the moments closed before the coin's own (`coinFlow` in `screen.js`, a test holds it): BTC moved
+earlier the same way, the other way, or not yet, and the number of coins that moved earlier the same way and the other way
+(0, 1 to 3, 4 or more). Everything else is round 4's (15:48), the bar, the books, 10 shuffles, the same progress rule.
+
+A reading of the corrected fact was done before this run (`btcfirst.js`, every year, not a choice): the continuation at the
+first 5m close beyond when BTC had already moved the other way, 114 trades 2019 to 2026, 60.5 percent at 1.5R, +0.453R,
+above 0R in all 8 years. It is a reading picked on every year, so the walk-forward screen decides.
+
 ## The register of tries
 
 | Date | Step | The rule in one line | Trades | Won | R a trade | Years held | Shuffled | Decision |
@@ -1831,3 +1845,4 @@ targets and the stop behind the extreme ("stop 1h internal", "stop 4h internal")
 | 2026-11-08 15:00 | P8 r1 | the map's grid, every fact alone and in pairs, chosen by 55 percent on the years before, 20 shuffles | 2,488,171 tries | the honest book 53.6 percent | +0.006R | 2024 to 2026 | | no progress: the facts chosen by win rate do not carry, the book is break even. The guard: change the approach |
 | 2026-11-08 15:26 | P8 r2 | chosen by R year by year, the book of every choice, 10 shuffles | 2,682,750 tries | 47.9 percent | +0.013R | 2022 to 2026 | | no progress: the shuffles do as well. Second round without progress: the approach changes, a third without progress goes to the trader |
 | 2026-11-08 15:44 | P8 r3 | the 10 strongest stories of each year, the best 5 and 20 beside, 10 shuffles | 2,682,750 tries | 32.2 percent | +0.039R | 2022 to 2026 | | no progress: 4 of 10 shuffles do better. Third round without progress: the trader decides the next step |
+| 2026-11-08 16:25 | P8 r4 | facts at the trade, the setup context, the coins together, 10 shuffles | 3,661,350 tries | the 5 strongest 35.0 percent | +0.114R, shuffles up to +0.111R | 2022 to 2026 | | void: the fact "BTC turned earlier" looked at the rest of the day (BTC has none against BTC later). Rerun as round 4b |

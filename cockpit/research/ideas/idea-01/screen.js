@@ -109,6 +109,18 @@ function playsOf(round) {
 const PATH_OF = { "5m close": "5m", "5m line": "5m", "15m close": "15m", "15m line": "15m", "the first 5m close beyond": "first close", "the first 5m break with the push": "break", "the first 15m close beyond": "15m first close", "the first 15m break with the push": "15m break" };
 const CONTEXT_OF = { "5m": "B0", "15m": "R15", "first close": "CX2", break: "CB2" };
 const TRIG_NUM = ["rsi", "vol", "legRatio"];
+// the coins together at a coin's own moment (round 4, corrected 2026-11-08 16:30): only moments closed before it. Round 4
+// first read "BTC has none" and "BTC later" apart, which needs the rest of the day: a lookahead, the round was void
+function coinFlow(sameDay, coin) {
+  const mine = sameDay.find((m) => m.coin === coin);
+  if (!mine) return [];
+  const before = sameDay.filter((m) => m.coin !== coin && m.at < mine.at), out = [];
+  if (coin !== "BTC") { const btc = before.find((m) => m.coin === "BTC"); out.push(`BTC moved earlier=${!btc ? "not yet" : btc.side === mine.side ? "the same way" : "the other way"}`); }
+  const same = before.filter((m) => m.side === mine.side).length, other = before.length - same;
+  out.push(`coins moved earlier the same way=${same === 0 ? "0" : same <= 3 ? "1 to 3" : "4 or more"}`);
+  out.push(`coins moved earlier the other way=${other === 0 ? "0" : other <= 3 ? "1 to 3" : "4 or more"}`);
+  return out;
+}
 function tradeFactsOf(rows) {
   const trig = new Map(), ctx = new Map(), moments = new Map(), htf = new Map();
   for (const s of SETS) {
@@ -133,12 +145,7 @@ function tradeFactsOf(rows) {
     if (h) for (const [tf, v] of Object.entries(h)) for (const [n, x] of Object.entries(v)) if (x != null) out.push(`fib ${tf} ${n}=${x}`);
     const c = ctx.get(`${r.coin}|${r.day}|${p}`);
     if (c) for (const [n, x] of Object.entries(c)) if (!["coin", "day", "setup"].includes(n) && x != null) out.push(`context ${n}=${x}`);
-    const mine = (moments.get(`${r.day}|${p}`) || []).find((m) => m.coin === r.coin);
-    if (mine) {
-      const earlier = (moments.get(`${r.day}|${p}`) || []).filter((m) => m.coin !== r.coin && m.side === mine.side && m.at < mine.at);
-      if (r.coin !== "BTC") { const btc = (moments.get(`${r.day}|${p}`) || []).find((m) => m.coin === "BTC"); out.push(`BTC turned earlier=${!btc ? "BTC has none" : btc.side === mine.side && btc.at < mine.at ? "yes" : "no"}`); }
-      out.push(`coins turned earlier=${earlier.length === 0 ? "0" : earlier.length <= 3 ? "1 to 3" : "4 or more"}`);
-    }
+    out.push(...coinFlow(moments.get(`${r.day}|${p}`) || [], r.coin));
     return out;
   };
 }
@@ -324,5 +331,5 @@ function main() {
   console.log(JSON.stringify(summary));
 }
 
-module.exports = { MODE, bookOf, topBook, shuffledOwn, factsOfTouch, NUMERIC, YEARS, touchFacts, playsOf, tradesOf, screenCell, shuffled, BAR };
+module.exports = { MODE, bookOf, topBook, shuffledOwn, coinFlow, factsOfTouch, NUMERIC, YEARS, touchFacts, playsOf, tradesOf, screenCell, shuffled, BAR };
 if (require.main === module) main();
