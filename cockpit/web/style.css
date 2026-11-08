@@ -825,13 +825,13 @@ dialog.drawer[open] { animation: pop-in .16s ease-out; }
 .d-side .prices .k { justify-content: flex-start; gap: 4px; min-height: 24px; }
 .d-side .prices .v { grid-column: 2; grid-row: 1 / span 2; margin: 0; text-align: right; font-size: var(--text-lg); }
 .d-side .prices .s { grid-column: 1; margin: 0; font-size: var(--text-xs); }
-@media (min-width: 1100px) {
+@media (min-width: 1280px) {
   .drawer-body { flex-direction: row; overflow: hidden; }
   .d-chart { flex: 1; min-height: 0; }
   .d-chart .chart-wrap { flex: 1; height: auto; min-height: 0; }
   .d-side { flex: none; width: clamp(340px, 26vw, 420px); overflow-y: auto; overscroll-behavior: contain; border-left: 1px solid var(--line); }
 }
-@media (max-width: 1099px) {
+@media (max-width: 1279px) {
   dialog.drawer { width: 100vw; height: 100dvh; max-height: 100dvh; border-radius: 0; border: 0; }
   .d-chart .chart-wrap { height: max(360px, 62dvh); }
   .d-chart .chart-bar { flex-wrap: wrap; }
@@ -911,7 +911,7 @@ tr.is-forming td { background: linear-gradient(90deg, rgba(201, 138, 0, .07), tr
 
 /* ---- header (2026-09-27): one row. 2026-09-28: one dot, not two - the watcher's health rides on the scan's own dot, quiet
    unless something is wrong, see trades-view.js paintWatchChip. */
-@media (min-width: 1101px) {
+@media (min-width: 768px) {
   .topbar-in { flex-wrap: nowrap; gap: 20px; }
   .topbar-in nav { flex: none; }
   .top-right { flex: 1; justify-content: flex-end; }
@@ -930,7 +930,7 @@ tr.is-forming td { background: linear-gradient(90deg, rgba(201, 138, 0, .07), tr
 .drawer-head .pill { min-height: 28px; padding: 0 12px; font-size: var(--text-sm); }
 .drawer-body { padding: 14px 40px 14px; }
 .drawer-foot { padding: 12px 40px calc(16px + env(safe-area-inset-bottom)); }
-@media (min-width: 1100px) {
+@media (min-width: 1280px) {
   .drawer-body { gap: 32px; }
   .d-chart { min-width: 0; }
   .d-chart .chart-bar { margin-top: 0; padding-bottom: 8px; gap: 4px; }
@@ -950,10 +950,6 @@ tr.is-forming td { background: linear-gradient(90deg, rgba(201, 138, 0, .07), tr
 
 /* Backtesting: the note under the setups takes its own line and keeps a readable width */
 
-/* ---- header (2026-09-28): four main tabs since the Journal tab was added. On a narrow screen the row wraps instead of making the
-   whole page scroll sideways. */
-@media (max-width: 767px) { #mainTabs { flex-wrap: wrap; } }
-@media (max-width: 480px) { #mainTabs button { padding: 0 8px; } }
 
 /* ---- the Chart tab (2026-09-28): Lightweight Charts with the trader's TradingView theme, the Nexus table over its top right */
 .cv-bar { margin-top: 16px; }
@@ -2001,15 +1997,9 @@ body.lab-resizing { cursor: col-resize; user-select: none; }
 /* The shell, second pass (D93): Kraken Pro's top bar in light: 48px, bold section names underlined when active, the
    killzone now. The tooltips live in one layer above the page (shell.js); the CSS tooltips are gone. */
 .topbar-in { min-height: 48px; }
-@media (min-width: 1101px) { .topbar-in { padding-top: 0; padding-bottom: 0; gap: 20px; } } /* one row; narrower, it wraps as before */
+@media (min-width: 768px) { .topbar-in { padding-top: 0; padding-bottom: 0; gap: 20px; } } /* one row at every width, the phone's own rule below */
 .brand h1 { font-size: 17px; }
 .brand svg { width: 24px; height: 24px; }
-#mainTabs { gap: 2px; }
-#mainTabs button { position: relative; min-height: 48px; padding: 0 10px; border-radius: 0; background: none; color: var(--ink2); font-weight: 600; font-size: 14px; white-space: nowrap; }
-#mainTabs button:hover { background: none; color: var(--ink); }
-#mainTabs button[aria-selected="true"] { color: var(--ink); background: none; }
-#mainTabs button[aria-selected="true"]::before { content: ""; position: absolute; left: 10px; right: 10px; bottom: 0; height: 2px; border-radius: 2px 2px 0 0; background: var(--accent); }
-#mainTabs button:focus-visible { outline: 2px solid var(--accent); outline-offset: -4px; border-radius: 6px; }
 /* price alerts (D143): the bell with the count of armed alerts, the list dialog on the shared dialog and controls */
 .alert-bell { position: relative; }
 .alert-bell .badge { position: absolute; top: 2px; right: 2px; min-width: 14px; height: 14px; padding: 0 3px; border-radius: 7px; background: var(--accent); color: #fff; font-size: 9px; line-height: 14px; font-weight: 600; text-align: center; }
@@ -2030,7 +2020,7 @@ body.lab-resizing { cursor: col-resize; user-select: none; }
 .kz-pill { padding: 3px 10px; border-radius: 999px; background: var(--hover); color: var(--ink2); font-size: var(--text-xs); font-weight: 600; white-space: nowrap; font-variant-numeric: tabular-nums; }
 .kz-pill.on { background: rgba(23, 107, 61, 0.1); color: var(--pos); }
 .kz-pill:empty { display: none; }
-@media (max-width: 1180px) { .kz-pill { display: none; } }
+@media (max-width: 1279px) { .kz-pill { display: none; } }
 .tip-layer { position: fixed; z-index: 2000; max-width: 280px; padding: 6px 8px; border-radius: 6px; background: var(--ink); color: #fff; font: 500 var(--text-xs)/1.35 var(--font); pointer-events: none; box-shadow: 0 4px 14px rgba(19, 23, 34, 0.18); overflow-wrap: anywhere; }
 /* the right group fills the bar from the search on and packs to the right: its edge stays put while the killzone and the clock
    fill in after the first frame (a layout shift otherwise), and nothing in it shrinks or is cut */
@@ -2050,9 +2040,6 @@ body.lab-resizing { cursor: col-resize; user-select: none; }
   .lab-resize { display: none; }
   .lab-talk-back, .lab.no-list .lab-talk-back { width: auto; right: 0; }
   .lab-talk, .lab.no-list .lab-talk { width: auto; right: 16px; }
-}
-@media (max-width: 1100px) {
-  #mainTabs button { min-height: 40px; }
 }
 /* thin, quiet scrollbars in the panels (Windows draws wide grey ones) */
 .lab-items, .lab-detail, .lab-talk-body > .lab-conv, .wl-scroll, .drawer-body, .dlg-body, .ind-body, .ind-nav, .sym-list { scrollbar-width: thin; scrollbar-color: #c3c7d1 transparent; }
@@ -2737,7 +2724,7 @@ label:has(> input[type="checkbox"]:not(:disabled)), label:has(> input[type="radi
 #dayTab .kz.gap .s { grid-column: 1 / -1; grid-row: auto; text-align: left; font-size: var(--text-xs); }
 #dayTab .kz.gap.active .s { color: var(--accent); }
 #dayTab .kz .tz { display: none; }
-@media (max-width: 1280px) { #dayTab .kz .s { grid-column: 1 / -1; grid-row: auto; text-align: left; font-size: var(--text-xs); } }
+@media (max-width: 1279px) { #dayTab .kz .s { grid-column: 1 / -1; grid-row: auto; text-align: left; font-size: var(--text-xs); } }
 /* D157: the cards of Live in one shape: the name, the time, now or when it starts, the trades open, the bar, all left aligned */
 #dayTab .kz { display: flex; flex-direction: column; align-items: flex-start; gap: 6px; }
 #dayTab .kz h3 { margin-bottom: 2px; } #dayTab .kz .c { margin-top: 0; } #dayTab .kz .bar { margin-top: 4px; }
@@ -2885,7 +2872,7 @@ label:has(> input[type="checkbox"]:not(:disabled)), label:has(> input[type="radi
 .day-steps i.on { background: var(--ink3); }
 .day-steps i.now { background: var(--accent); }
 .day-steps-k { margin-left: 6px; font-size: var(--text-xs); color: var(--ink3); font-variant-numeric: tabular-nums; }
-.rp-span { display: inline-block; margin-left: 8px; font-weight: 600; color: var(--ink); font-variant-numeric: tabular-nums; }
+.rp-span { display: inline-block; margin-left: 0; font-weight: 600; color: var(--ink); font-variant-numeric: tabular-nums; }
 
 /* D165: on a forming trade's page, the setup's four steps and the next one in words */
 .lab-wait { margin: 10px 0 0; padding: 10px 12px; border: 1px solid var(--line); border-radius: 8px; background: var(--surface); }
@@ -3530,14 +3517,14 @@ html.rail-icons .rail-group:first-child .rail-h { display: none; }
 .help-vars th, .help-vars td { padding: 10px 12px; font-family: var(--font); }
 .help-vars th.num, .help-vars td.num { text-align: right; font-variant-numeric: tabular-nums; }
 .help-vars td:first-child { min-width: 260px; }
-@media (max-width: 1100px) {
+@media (max-width: 1279px) {
   #helpTab .help.rs-wrap { grid-template-columns: 208px minmax(0, 1fr); gap: 20px; }
   #helpPage [data-help-pane]:not([data-help-pane="setup"]) { padding: 28px 28px 32px; }
   .help-pic, #helpPage .help-flow { padding: 14px; }
   .help-grid { grid-template-columns: minmax(0, 1fr); }
   #helpPage .help-path { grid-template-columns: minmax(0, 1fr); }
 }
-@media (max-width: 900px) {
+@media (max-width: 1023px) {
   #helpTab:not([hidden]) { height: auto; overflow: visible; display: block; padding: 16px 0 32px; }
   #helpTab .help.rs-wrap { grid-template-columns: minmax(0, 1fr); gap: 16px; }
   #helpTab .help .rs-nav { height: auto; max-height: 45vh; padding: 8px; border: 1px solid var(--line); border-radius: 12px; background: var(--surface); overflow-y: auto; }
@@ -3622,8 +3609,8 @@ html.rail-icons .rail-group:first-child .rail-h { display: none; }
 #helpTab .help .help-find input, #helpTab .help .help-find select { min-height: 0; height: 32px; padding-left: 10px; font-size: 13px; }
 #helpTab .help .help-list a { grid-template-columns: auto minmax(0, 1fr); gap: 8px; }
 #helpTab .help .help-rank { min-width: 2ch; }
-@media (max-width: 1100px) { #helpTab .help.rs-wrap { grid-template-columns: 196px minmax(0, 1fr); gap: 24px; } }
-@media (max-width: 900px) {
+@media (max-width: 1279px) { #helpTab .help.rs-wrap { grid-template-columns: 196px minmax(0, 1fr); gap: 24px; } }
+@media (max-width: 1023px) {
   #helpTab .help.rs-wrap { grid-template-columns: minmax(0, 1fr); gap: 16px; }
   #helpTab .help .rs-nav { flex-direction: row; flex-wrap: nowrap; align-items: center; gap: 4px; height: auto; max-height: none; padding: 6px; overflow-x: auto; overflow-y: hidden; scrollbar-width: none; border: 1px solid var(--line); border-radius: 12px; background: var(--surface); }
   #helpTab .help .rs-shelf, #helpTab .help .help-find { display: none; }
@@ -4035,4 +4022,144 @@ html.rail-icons .rail-group:first-child .rail-h { display: none; }
 @media (max-width: 767px) {
   .im-tabs .tabs { width: 100%; gap: 0; overflow-x: auto; scrollbar-width: none; }
   .im-tabs .tabs button { flex: 1 0 auto; justify-content: center; min-height: 44px; padding: 0 10px; white-space: nowrap; }
+}
+
+/* 2026-11-09, device round 5: Settings, the dialogs and sheets, the notifications, the Journal's lists. */
+
+/* A row that scrolls sideways fades at the edge where more is hidden (scrollFade in ui-kit.js sets the classes) */
+.x-fade { scrollbar-width: none; }
+.x-fade::-webkit-scrollbar { display: none; }
+.x-fade.fade-r { -webkit-mask-image: linear-gradient(to right, #000 calc(100% - 40px), transparent); mask-image: linear-gradient(to right, #000 calc(100% - 40px), transparent); }
+.x-fade.fade-l { -webkit-mask-image: linear-gradient(to left, #000 calc(100% - 40px), transparent); mask-image: linear-gradient(to left, #000 calc(100% - 40px), transparent); }
+.x-fade.fade-l.fade-r { -webkit-mask-image: linear-gradient(to right, transparent, #000 40px, #000 calc(100% - 40px), transparent); mask-image: linear-gradient(to right, transparent, #000 40px, #000 calc(100% - 40px), transparent); }
+
+/* Settings. From 1024px the menu is a column beside the part and stays in view. On a tablet it is one row over the part,
+   sticky under the top bar, so the part has the whole width. On a phone it is one row that scrolls sideways, each link 44px */
+@media (max-width: 1023px) {
+  .set-wrap { grid-template-columns: minmax(0, 1fr); gap: 16px; }
+  .set-nav { flex-direction: row; flex-wrap: nowrap; gap: 4px; max-width: 100%; overflow-x: auto; overflow-y: hidden; overscroll-behavior-x: contain; }
+  .set-nav a { flex: none; white-space: nowrap; }
+}
+@media (min-width: 768px) and (max-width: 1023px) {
+  .set-nav { position: sticky; top: calc(var(--topbar-h, 49px) + 8px); z-index: 6; box-shadow: 0 4px 12px rgba(20, 23, 31, .06); }
+  .set-cards { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+@media (max-width: 767px) {
+  .set-nav { position: static; padding: 4px; }
+  .set-nav a { min-height: 44px; box-sizing: border-box; padding: 0 14px; }
+}
+
+/* Every dialog. On a tablet and larger it stays centred and as wide as its content asks, never wider than the screen. On a
+   phone it is a sheet from the bottom edge (over the bottom bar), as wide as the screen, its buttons in a row that stays at
+   its foot above the on-screen keyboard (--kb, ui-kit.js), every control 44px. The long forms (Add trade, Edit) fill the
+   screen. The trade panel keeps its own full screen layout. */
+@media (max-width: 767px) {
+  dialog:is(.dlg, .lab-dlg, .ind-dlg)[open] {
+    position: fixed; inset: auto 0 var(--kb, 0px) 0; margin: 0; width: 100%; max-width: 100%;
+    max-height: calc(100dvh - var(--kb, 0px) - 24px); box-sizing: border-box;
+    border: 0; border-top: 1px solid var(--line); border-radius: 16px 16px 0 0; box-shadow: 0 -12px 32px rgba(20, 23, 31, .18);
+    padding-bottom: env(safe-area-inset-bottom, 0px); overflow: auto; overscroll-behavior: contain;
+    animation: sheet-up .18s ease-out;
+  }
+  dialog.dlg.dlg-wide[open] { inset: 0 0 var(--kb, 0px) 0; height: auto; max-height: none; border-top: 0; border-radius: 0; box-shadow: none; }
+  dialog.dlg[open] { overflow: hidden; padding-bottom: 0; }
+  /* the plain dialogs: their buttons stay at the foot while the words scroll */
+  dialog.lab-dlg[open] { padding: 20px 16px 0; }
+  dialog.lab-dlg .lab-dlg-btns { position: sticky; bottom: 0; z-index: 1; margin: 16px -16px 0; padding: 12px 16px calc(12px + env(safe-area-inset-bottom, 0px)); background: var(--surface); border-top: 1px solid var(--line); }
+  dialog.lab-dlg .lab-dlg-btns .btn { flex: 1 1 0; justify-content: center; }
+  dialog:is(.dlg, .lab-dlg, .ind-dlg) :is(.btn, select, input:not([type="checkbox"]):not([type="radio"]):not([type="range"]):not([type="color"]):not([type="file"]), .lab-seg button, .tabs button) { min-height: 44px; }
+  dialog:is(.dlg, .lab-dlg, .ind-dlg) .lab-seg { height: auto; }
+  dialog:is(.dlg, .lab-dlg, .ind-dlg) :is(.icon-btn, .icon-btn.sm) { flex: none; width: 44px; height: 44px; }
+  dialog.dlg .dlg-foot { padding-bottom: calc(16px + env(safe-area-inset-bottom, 0px)); }
+  .dlg-head .icon-btn { margin: -8px -8px 0 0; }
+}
+@keyframes sheet-up { from { transform: translateY(24px); opacity: .6; } to { transform: none; opacity: 1; } }
+
+/* The notifications. A phone: a sheet, the title and five buttons of 44px in its head (the unread count is in the Unread
+   filter, and still read out), the filters one row of 44px that scrolls sideways, each row's remove button always shown */
+.inbox-head h2:focus { outline: none; }
+.inbox-head h2:focus-visible { outline: none; } /* the title only holds the focus when the sheet opens, it is not a control */
+@media (max-width: 767px) {
+  .inbox-dlg[open] { display: flex; flex-direction: column; overflow: hidden; padding: 0; }
+  .inbox-head { flex: none; gap: 0; padding: 8px 4px 8px 16px; }
+  .inbox-head h2 { flex: 1; font-size: var(--text-lg); }
+  .inbox-n { position: absolute; width: 1px; height: 1px; margin: -1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+  .inbox-seg { flex: none; height: auto; margin: 8px 16px; overflow-x: auto; scrollbar-width: none; }
+  .inbox-seg button { flex: 1 0 auto; padding: 0 12px; font-size: var(--text-sm); }
+  .inbox-body { flex: 1 1 auto; min-height: 0; max-height: none; padding-bottom: calc(8px + env(safe-area-inset-bottom, 0px)); }
+  .inbox-list li > a, .inbox-list li > button[data-inbox-id] { min-height: 56px; padding-right: 56px; }
+  .inbox-x { opacity: 1; right: 4px; }
+  /* the price alerts: the coin, the price and the state on a row's first line, the name and its two buttons under them. The new alert's fields fill the row */
+  .alerts-dlg .alert-new label { flex: 1 1 40%; min-width: 0; }
+  .alerts-dlg .alert-new label:has(#alertName) { flex-basis: 100%; }
+  .alerts-dlg .alert-new :is(input[type="number"], input[type="text"], select) { width: 100%; }
+  .alerts-dlg #alertSave { flex: 1 1 100%; justify-content: center; }
+  .alerts-dlg .alert-list { max-height: none; }
+  .alerts-dlg .alert-row { display: grid; grid-template-columns: auto minmax(0, 1fr) auto auto; align-items: center; gap: 4px 8px; padding: 8px 0; }
+  .alerts-dlg .alert-row .coin { grid-area: 1 / 1; }
+  .alerts-dlg .alert-row .price { grid-area: 1 / 2; min-width: 0; }
+  .alerts-dlg .alert-row .pill { grid-area: 1 / 3 / 2 / 5; justify-self: end; }
+  .alerts-dlg .alert-row .nm { grid-area: 2 / 1 / 3 / 3; }
+  .alerts-dlg .alert-row [data-alert-edit] { grid-area: 2 / 3; }
+  .alerts-dlg .alert-row [data-alert-del] { grid-area: 2 / 4; }
+}
+
+/* The Journal on a phone: each trade a card, as the trades of Accounts are. The coin, its result and its menu, then its prices,
+   then when it entered. Each value has its name over it. The headings stay as one row of sort buttons */
+@media (max-width: 767px) {
+  #journalTab .tbl-wrap { overflow: visible; }
+  #journalTab table.trades, #journalTab table.trades > tbody { display: block; width: auto; min-width: 0; table-layout: auto; }
+  #journalTab table.trades > colgroup { display: none; }
+  #journalTab table.trades > thead { display: block; }
+  #journalTab table.trades > thead > tr { display: flex; align-items: center; gap: 4px; padding: 4px 12px; overflow-x: auto; scrollbar-width: none; border-bottom: 1px solid var(--line); }
+  #journalTab table.trades > thead th { display: none; }
+  #journalTab table.trades > thead th[data-sort] { display: block; flex: none; width: auto !important; height: auto; padding: 0; border: 0; background: none; position: static; }
+  #journalTab table.trades > thead .th-btn { min-height: 44px; padding: 0 8px; }
+  #journalTab table.trades > tbody > tr[data-k] { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px 12px; padding: 12px 16px; border-bottom: 1px solid var(--line); background: var(--surface); }
+  #journalTab table.trades > tbody > tr[data-k][hidden] { display: none; }
+  #journalTab table.trades > tbody > tr[data-k]:hover { background: var(--hover); }
+  #journalTab table.trades > tbody > tr[data-k] > td { display: block; height: auto; padding: 0; border: 0; background: none; text-align: left; white-space: normal; overflow: visible; box-shadow: none; }
+  #journalTab table.trades > tbody > tr[data-k] > td[data-label]:not([data-label=""]):not([data-c="coin"])::before { content: attr(data-label); display: block; margin-bottom: 2px; color: var(--ink3); font: 500 var(--text-xs)/1.3 var(--font); }
+  #journalTab table.trades > tbody > tr[data-k] > td.hide-narrow { display: none; }
+  #journalTab tr[data-k] > td[data-c="coin"] { grid-column: 1 / 3; grid-row: 1; align-self: center; font-size: var(--text-base); }
+  #journalTab table.trades > tbody > tr[data-k] { position: relative; padding-right: 52px; }
+  #journalTab tr[data-k] > td:is([data-c="pnl"], [data-c="result"]) { grid-column: 3 / 5; grid-row: 1; text-align: right; font-weight: 600; }
+  #journalTab tr[data-k] > td[data-c="act"] { position: absolute; top: 8px; right: 4px; width: auto; }
+  #journalTab tr[data-k] > td[data-c="act"] .menu-btn { width: 44px; height: 44px; }
+  #journalTab tr[data-k] > td[data-c="entry"] { grid-column: 1; grid-row: 2; }
+  #journalTab tr[data-k] > td[data-c="stop"] { grid-column: 2; grid-row: 2; }
+  #journalTab tr[data-k] > td[data-c="target"] { grid-column: 3; grid-row: 2; }
+  #journalTab tr[data-k] > td[data-c="rr"] { grid-column: 4; grid-row: 2; text-align: right; }
+  /* the open card: three prices need a third of the row each (a BTC price ran into the next), R:R joins the time's row */
+  #journalTab #openTable tbody > tr[data-k] { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  #journalTab #openTable tr[data-k] > td[data-c="coin"] { grid-column: 1 / 3; }
+  #journalTab #openTable tr[data-k] > td:is([data-c="pnl"], [data-c="result"]) { grid-column: 3; }
+  #journalTab #openTable tr[data-k] > td[data-c="rr"] { grid-column: 2; grid-row: 3; text-align: left; }
+  #journalTab #openTable tr[data-k] > td[data-c="time"] { grid-column: 1; grid-row: 3; }
+  #journalTab #openTable tr[data-k] > td[data-c="now"] { grid-column: 3; grid-row: 3; text-align: right; }
+  #journalTab #openTable tr[data-k] > td:not([data-c="act"]) { width: auto !important; min-width: 0 !important; max-width: none; overflow-wrap: anywhere; }
+  #journalTab #historyTable tr[data-k] > td[data-c="time"] { grid-column: 1 / 3; grid-row: 2; }
+  #journalTab #historyTable tr[data-k] > td[data-c="closed"] { grid-column: 3 / 5; grid-row: 2; text-align: right; }
+  #journalTab #historyTable tr[data-k] > td[data-c="exit"] { grid-column: 1 / 3; grid-row: 3; }
+  #journalTab #historyTable tr[data-k] > td[data-c="held"] { grid-column: 3 / 5; grid-row: 3; text-align: right; }
+  #journalTab table.trades > tbody > tr:is(.grp, .grp-sub, .empty, .skel) { display: block; }
+  #journalTab table.trades > tbody > tr:is(.grp, .grp-sub, .empty, .skel)[hidden] { display: none; }
+  #journalTab table.trades > tbody > tr:is(.grp, .grp-sub, .empty) > td { display: block; position: static; height: auto; }
+  #journalTab table.trades > tbody > tr.empty > td { padding: 24px 16px; text-align: left; }
+  #journalTab table.trades > tbody > tr.skel { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px 12px; padding: 12px 16px; }
+  #journalTab table.trades > tbody > tr.skel > td { display: block; padding: 0; border: 0; }
+  #journalTab table.trades .grp-row { max-width: none; }
+}
+/* The Journal on a tablet: the Open list leaves out Now (the result says what the trade makes now), its cells sit closer, so
+   the result and the menu are on screen without a sideways scroll */
+@media (min-width: 768px) and (max-width: 1023px) {
+  #openTable .col-now { display: none; }
+  #journalTab .trades :is(th, td) { padding-left: 6px; padding-right: 6px; }
+  #journalTab .trades :is(th, td):first-child { padding-left: 16px; }
+  #journalTab .trades :is(th, td).col-pnl { min-width: 0; }
+}
+/* The trade panel on a phone: the timeframes and Indicators are 44px targets too */
+@media (max-width: 767px) {
+  dialog.drawer .chart-bar :is(.tf, #layersBtn) { min-height: 44px; }
+  dialog.drawer .chart-bar .tf { min-width: 44px; justify-content: center; }
 }

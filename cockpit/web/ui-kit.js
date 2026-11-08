@@ -153,6 +153,27 @@ function stickyJump(el) {
   return true;
 }
 
+// A row that scrolls sideways (a menu of links on a phone): its edge fades where more is hidden (the style's .x-fade), and the
+// current link is brought into view. Called again after each paint, it only reads the row again.
+function scrollFade(row, current) {
+  if (!row) return;
+  const paint = () => {
+    const more = row.scrollWidth - row.clientWidth > 1;
+    row.classList.toggle("fade-l", more && row.scrollLeft > 1);
+    row.classList.toggle("fade-r", more && row.scrollLeft < row.scrollWidth - row.clientWidth - 1);
+  };
+  if (!row._fade) {
+    row._fade = true; row.classList.add("x-fade");
+    row.addEventListener("scroll", paint, { passive: true });
+    if (window.ResizeObserver) new ResizeObserver(paint).observe(row);
+  }
+  if (current && row.scrollWidth > row.clientWidth) {
+    const r = row.getBoundingClientRect(), c = current.getBoundingClientRect();
+    if (c.left < r.left || c.right > r.right) row.scrollLeft += c.left - r.left - (r.width - c.width) / 2; // only sideways: the page itself never moves
+  }
+  paint();
+}
+
 // ---------------------------------------------------------------- work that runs in the background
 // Activity.run(label, fn, button): while fn runs, the button is disabled and marked busy, and the activity line in the top bar says what
 // is happening (with a spinner), so a click on "Draw on TradingView" or "Save" never leaves you waiting without a sign. Several jobs can run.
@@ -623,13 +644,21 @@ const tradeRowLabel = (r) => `Open ${r.coin} ${r.dir === 1 ? "long" : "short"} d
 // Tab wraps inside an open dialog (the trade panel included) instead of leaving it. Escape and returning focus are native dialog behavior.
 const FOCUSABLE = 'a[href], button:not([disabled]), input:not([disabled]):not([type="hidden"]), select:not([disabled]), textarea:not([disabled]), summary, [tabindex]:not([tabindex="-1"])';
 const focusablesIn = (root) => [...root.querySelectorAll(FOCUSABLE)].filter((el) => el.tabIndex >= 0 && el.getClientRects().length > 0 && !el.closest("[hidden]"));
-document.querySelectorAll("dialog").forEach((dlg) => dlg.addEventListener("keydown", (e) => {
+// One listener for every dialog, the ones the scripts make later too (the notifications, the alerts, a drawing's settings).
+document.addEventListener("keydown", (e) => {
   if (e.key !== "Tab") return;
+  const dlg = e.target && e.target.closest && e.target.closest("dialog[open]"); if (!dlg) return;
   const list = focusablesIn(dlg); if (!list.length) return;
   const first = list[0], last = list[list.length - 1], on = document.activeElement;
-  if (e.shiftKey && (on === first || on === dlg)) { e.preventDefault(); last.focus(); }
+  if (e.shiftKey && (on === first || !list.includes(on))) { e.preventDefault(); last.focus(); }
   else if (!e.shiftKey && on === last) { e.preventDefault(); first.focus(); }
-}));
+});
+// A phone's on-screen keyboard: its height in --kb, so an open sheet and its buttons sit above it (zoomed in, it is 0)
+if (window.visualViewport) {
+  const vv = window.visualViewport;
+  const kb = () => document.documentElement.style.setProperty("--kb", (vv.scale > 1.01 ? 0 : Math.max(0, Math.round(window.innerHeight - vv.height - vv.offsetTop))) + "px");
+  vv.addEventListener("resize", kb); vv.addEventListener("scroll", kb);
+}
 
 // The button shows a check for a moment after it worked.
 function flashDone(btn) {

@@ -47,11 +47,13 @@
     const sel = $("helpWin"); if (sel && sel.options.length !== wins.length + 1) sel.innerHTML = `<option value="">Every window</option>${wins.map((w) => `<option value="${esc(w)}">${esc(w)}</option>`).join("")}`;
     if (sel) sel.value = find.win;
     for (const a of nav.querySelectorAll("[data-help-part]")) { if (!now.setup && a.dataset.helpPart === now.part) a.setAttribute("aria-current", "page"); else a.removeAttribute("aria-current"); }
+    scrollFade(nav); // below 1024px the contents are one row of links that scrolls sideways
     const list = $("helpList"); if (!list) return;
     if (!fams) { list.innerHTML = '<span class="skel-bar" style="width:80%;margin:8px 12px"></span>'.repeat(6); return; }
     const q = find.q.trim().toLowerCase(), rows = fams.filter((x) => (!find.win || windowOf(x.family) === find.win) && (!q || x.family.toLowerCase().includes(q)));
     $("helpSetupsH").innerHTML = `Setups by rank <span class="help-n">${rows.length}</span>`;
     list.innerHTML = rows.length ? rows.map((x) => `<a href="${hrefOf({ setup: x.family })}" role="listitem" data-help-setup="${esc(slug(x.family))}"${now.setup && slug(x.family) === now.setup ? ' aria-current="page"' : ""}><span class="help-rank mono">#${x.rank || "-"}</span><span class="help-fam">${esc(said(x.family))}</span></a>`).join("") : '<p class="k help-none">No setup matches.</p>';
+    scrollFade(nav);
   }
 
   // what each step of a family means, in words a beginner reads

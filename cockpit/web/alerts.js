@@ -98,7 +98,7 @@ const NexusAlerts = (function () {
     let d = $("inboxDlg"); if (d) return d;
     d = document.createElement("dialog");
     d.id = "inboxDlg"; d.className = "lab-dlg inbox-dlg"; d.setAttribute("aria-labelledby", "inboxTitle");
-    d.innerHTML = `<div class="inbox-head"><h2 id="inboxTitle">Notifications</h2><span class="inbox-n" id="inboxN" role="status"></span>
+    d.innerHTML = `<div class="inbox-head"><h2 id="inboxTitle" tabindex="-1">Notifications</h2><span class="inbox-n" id="inboxN" role="status"></span>
       <button type="button" class="icon-btn sm" id="inboxMute"></button>
       <button type="button" class="icon-btn sm" id="inboxRead" aria-label="Mark all read" data-tip="Mark all read">${icon("i-check")}</button>
       <button type="button" class="icon-btn sm" id="inboxClear" aria-label="Clear all" data-tip="Clear all">${icon("i-trash")}</button>
@@ -139,7 +139,8 @@ const NexusAlerts = (function () {
   }
   function openInbox() {
     const d = inboxDialog(); paintInbox();
-    if (!d.open) d.showModal();
+    // the title takes the focus, so no button shows a ring when the sheet opens. Tab goes on to the buttons, each with its ring
+    if (!d.open) { d.showModal(); $("inboxTitle").focus(); }
     inbox.forEach((x) => { x.seen = true; }); saveInbox(); paintBell();
   }
   // ---- the bell in the top bar

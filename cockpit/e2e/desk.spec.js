@@ -2305,3 +2305,178 @@ test.describe("the desk", () => {
   });
 
 });
+
+// 2026-11-09, device round 5: the dialogs and sheets, the top bar, Settings, the keyboard
+test.describe("round 5: dialogs, the top bar and Settings on every device", () => {
+  // what opens each dialog of the round, from Live or the Journal. Nothing is saved
+  const OPEN = [
+    ["#inboxDlg", "/", (page) => page.locator("#alertsBtn").click()],
+    ["#alertsDlg", "/", async (page) => { await page.locator("#alertsBtn").click(); await page.locator("#inboxAlerts").click(); }],
+    ["#labConfirm", "/", (page) => page.evaluate(() => { NexusConfirm("Delete this trade?", "It leaves the list.", "Delete"); })],
+    ["#shortcutsDialog", "/", (page) => page.evaluate(() => document.getElementById("shortcutsBtn").click())],
+    ["#addDialog", "/journal", (page) => page.locator("#addTradeBtn").click()],
+  ];
+  // the controls a finger presses that are smaller than 44px (hidden ones and the file field left out)
+  const small = (page, sel) => page.locator(sel).evaluate((d) => [...d.querySelectorAll("button, a[href], select, input:not([type=hidden]):not([type=file]):not([type=checkbox]):not([type=radio])")]
+    .filter((e) => e.getClientRects().length && getComputedStyle(e).visibility !== "hidden" && !e.closest(".sr"))
+    .map((e) => ({ e, r: e.getBoundingClientRect() })).filter(({ e, r }) => r.height < 43.5 || (e.matches(".icon-btn") && r.width < 43.5))
+    .map(({ e, r }) => `${e.id || e.textContent.trim().slice(0, 16)} ${Math.round(r.width)}x${Math.round(r.height)}`));
+
+  for (const [sel, url, open] of OPEN) test(`a phone: ${sel} is a sheet from the bottom edge, as wide as the screen, 44px controls, Escape closes it`, async ({ page }) => {
+    await page.setViewportSize({ width: 390, height: 844 });
+    await page.goto(`${url}?asof=${ASOF}`);
+    await expect(page.locator("h1")).toBeVisible();
+    await open(page);
+    const dlg = page.locator(sel);
+    await expect(dlg).toBeVisible();
+    await page.waitForTimeout(250); // the sheet's short slide in
+    const r = await dlg.evaluate((d) => d.getBoundingClientRect().toJSON());
+    expect(Math.round(r.left)).toBe(0);
+    expect(Math.round(r.width)).toBe(390);
+    expect(Math.round(r.bottom)).toBe(844);
+    expect(r.top).toBeGreaterThanOrEqual(0);
+    expect(await small(page, sel)).toEqual([]);
+    // the buttons that end it are on screen without scrolling the sheet
+    const ends = await dlg.evaluate((d) => [...d.querySelectorAll(".lab-dlg-btns .btn, .dlg-foot .btn")].filter((b) => b.getClientRects().length).map((b) => b.getBoundingClientRect().bottom));
+    for (const b of ends) expect(b).toBeLessThanOrEqual(844);
+    expect(await page.evaluate(() => document.documentElement.scrollWidth > document.documentElement.clientWidth)).toBe(false);
+    await page.keyboard.press("Escape");
+    await expect(dlg).toBeHidden();
+  });
+
+  test("a phone: the notifications open with the title focused, no button shows a ring until Tab", async ({ page }) => {
+    await page.setViewportSize({ width: 390, height: 844 });
+    await home(page);
+    await page.locator("#alertsBtn").click();
+    await expect(page.locator("#inboxTitle")).toBeFocused();
+    expect(await page.evaluate(() => document.querySelectorAll("#inboxDlg button:focus-visible").length)).toBe(0);
+    await page.keyboard.press("Tab");
+    expect(await page.evaluate(() => document.activeElement.id)).toBe("inboxMute");
+    expect(await page.evaluate(() => document.activeElement.matches(":focus-visible") && getComputedStyle(document.activeElement).outlineStyle !== "none")).toBe(true);
+    // Tab stays inside the sheet
+    for (let i = 0; i < 12; i++) {
+      await page.keyboard.press(i % 3 ? "Tab" : "Shift+Tab");
+      expect(await page.evaluate(() => !!document.activeElement.closest("#inboxDlg"))).toBe(true);
+    }
+  });
+
+  for (const [w, h] of [[768, 1024], [1024, 768], [1440, 900]]) test(`at ${w}px a dialog stays centred and as wide as its content asks`, async ({ page }) => {
+    await page.setViewportSize({ width: w, height: h });
+    for (const [sel, url, open, max] of [[...OPEN[0], 480], [...OPEN[3], 560], [...OPEN[2], 440]]) {
+      await page.goto(`${url}?asof=${ASOF}`);
+      await expect(page.locator("h1")).toBeVisible();
+      await open(page);
+      await expect(page.locator(sel)).toBeVisible();
+      const r = await page.locator(sel).evaluate((d) => d.getBoundingClientRect().toJSON());
+      expect(r.width, sel).toBeLessThanOrEqual(max);
+      expect(Math.abs(r.left - (w - r.right)), sel).toBeLessThanOrEqual(1);
+      expect(Math.abs(r.top - (h - r.bottom)), sel).toBeLessThanOrEqual(1);
+      await page.keyboard.press("Escape");
+      await expect(page.locator(sel)).toBeHidden();
+    }
+  });
+
+  test("the top bar is one row at every width from 360 to 1920, nothing in it cut", async ({ page }) => {
+    await page.setViewportSize({ width: 1920, height: 900 });
+    await home(page);
+    const widths = [360, 375, 390, 414, 480, 600, 767, 768, 800, 900, 1000, 1023, 1024, 1100, 1180, 1279, 1280, 1366, 1440, 1600, 1920];
+    for (const w of widths) {
+      await page.setViewportSize({ width: w, height: 900 });
+      const bar = await page.evaluate(() => {
+        const kids = [...document.querySelectorAll(".topbar-in .brand, .top-right > *")].filter((e) => e.getClientRects().length && getComputedStyle(e).display !== "none");
+        const mids = kids.map((e) => { const r = e.getBoundingClientRect(); return r.top + r.height / 2; });
+        const vw = document.documentElement.clientWidth;
+        return { h: document.querySelector(".topbar").getBoundingClientRect().height, spread: Math.max(...mids) - Math.min(...mids), out: kids.filter((e) => e.getBoundingClientRect().right > vw + 0.5).map((e) => e.className || e.id), page: document.documentElement.scrollWidth > vw };
+      });
+      expect(bar.h, `${w}px`).toBeLessThanOrEqual(56);
+      expect(bar.spread, `${w}px`).toBeLessThanOrEqual(4);
+      expect(bar.out, `${w}px`).toEqual([]);
+      expect(bar.page, `${w}px`).toBe(false);
+    }
+  });
+
+  test("Settings: on a phone the menu is one row that scrolls sideways and fades, on a tablet it sticks over the part, on a laptop it is a column", async ({ page }) => {
+    await page.setViewportSize({ width: 390, height: 844 });
+    await page.goto(`/settings?asof=${ASOF}`);
+    const nav = page.locator("#settingsBody .set-nav");
+    await expect(nav.locator("a")).toHaveCount(5);
+    let links = await nav.locator("a").evaluateAll((as) => as.map((a) => a.getBoundingClientRect().toJSON()));
+    expect(new Set(links.map((r) => Math.round(r.top))).size).toBe(1);
+    for (const r of links) expect(r.height).toBeGreaterThanOrEqual(44);
+    expect(await nav.evaluate((n) => n.scrollWidth > n.clientWidth)).toBe(true);
+    await expect(nav).toHaveClass(/fade-r/);
+    await expect(nav).not.toHaveClass(/fade-l/);
+    await nav.evaluate((n) => { n.scrollLeft = n.scrollWidth; });
+    await expect(nav).toHaveClass(/fade-l/);
+    await expect(nav).not.toHaveClass(/fade-r/);
+    expect(await page.evaluate(() => document.documentElement.scrollWidth > document.documentElement.clientWidth)).toBe(false);
+    // the last part, opened by its address, is brought into view in the row
+    await page.goto(`/settings/about?asof=${ASOF}`);
+    await expect(page.locator('#settingsBody .set-nav [aria-current="page"]')).toHaveText("About and credits");
+    await expect.poll(() => page.locator('#settingsBody .set-nav [aria-current="page"]').evaluate((a) => { const r = a.getBoundingClientRect(), n = a.parentElement.getBoundingClientRect(); return r.left >= n.left - 1 && r.right <= n.right + 1; })).toBe(true);
+
+    await page.setViewportSize({ width: 768, height: 1024 });
+    await page.goto(`/settings?asof=${ASOF}`);
+    await expect(nav.locator("a")).toHaveCount(5);
+    links = await nav.locator("a").evaluateAll((as) => as.map((a) => a.getBoundingClientRect().toJSON()));
+    expect(new Set(links.map((r) => Math.round(r.top))).size).toBe(1);
+    expect(await nav.evaluate((n) => n.scrollWidth > n.clientWidth)).toBe(false); // every part in view on a tablet
+    await page.evaluate(() => window.scrollTo(0, 600));
+    const top = await nav.evaluate((n) => n.getBoundingClientRect().top - document.querySelector(".topbar").getBoundingClientRect().bottom);
+    expect(top).toBeGreaterThanOrEqual(0);
+    expect(top).toBeLessThanOrEqual(16);
+
+    await page.setViewportSize({ width: 1280, height: 800 });
+    await page.goto(`/settings?asof=${ASOF}`);
+    await expect(nav.locator("a")).toHaveCount(5);
+    links = await nav.locator("a").evaluateAll((as) => as.map((a) => a.getBoundingClientRect().toJSON()));
+    expect(new Set(links.map((r) => Math.round(r.left))).size).toBe(1); // one under the other
+  });
+
+  test("the keyboard: Tab goes through the top bar, then the rail, each stop with a visible ring", async ({ page }) => {
+    await page.setViewportSize({ width: 1280, height: 800 });
+    await home(page);
+    await page.evaluate(() => { document.activeElement && document.activeElement.blur(); });
+    const seen = [];
+    for (let i = 0; i < 24; i++) {
+      await page.keyboard.press("Tab");
+      seen.push(await page.evaluate(() => {
+        const e = document.activeElement, cs = getComputedStyle(e);
+        const where = e.matches(".skip") ? "skip" : e.closest(".topbar") ? "top" : e.closest("#rail") ? "rail" : "page";
+        return { where, id: e.id || e.className, ring: e.matches(":focus-visible") && ((cs.outlineStyle !== "none" && parseFloat(cs.outlineWidth) > 0) || cs.boxShadow !== "none") };
+      }));
+    }
+    const order = seen.map((s) => s.where).filter((w, i, a) => w !== a[i - 1]);
+    expect(order.slice(0, 3), JSON.stringify(seen)).toEqual(["skip", "top", "rail"]);
+    for (const s of seen.filter((x) => x.where !== "page")) expect(s.ring, JSON.stringify(s)).toBe(true);
+  });
+
+  test("a phone: Tab reaches the bottom bar's areas, each with a visible ring", async ({ page }) => {
+    await page.setViewportSize({ width: 390, height: 844 });
+    await home(page);
+    const ids = [];
+    for (let i = 0; i < 120 && !ids.includes("railMore"); i++) {
+      await page.keyboard.press("Tab");
+      const s = await page.evaluate(() => { const e = document.activeElement, cs = getComputedStyle(e); return { id: e.id, rail: !!e.closest("#rail"), ring: (cs.outlineStyle !== "none" && parseFloat(cs.outlineWidth) > 0) || cs.boxShadow !== "none" }; });
+      if (s.rail) { ids.push(s.id); expect(s.ring, s.id).toBe(true); }
+    }
+    expect(ids).toEqual(expect.arrayContaining(["railToday", "railChart", "railReviews", "railBacktest", "railMore"]));
+  });
+
+  test("Statistics on a phone: the period line starts where the words above it start", async ({ page }) => {
+    // the round's finding: at 390px "7.8 years: 15 Jan 2019 to 7 Nov 2026" sat 8px right of the line above it
+    await page.setViewportSize({ width: 390, height: 844 });
+    await home(page); await seed(page);
+    await page.goto(`/stats?asof=${ASOF}`);
+    await page.locator('.rp-src [data-src="system"]').click();
+    await expect(page.locator("#rpSpan")).toBeVisible();
+    await page.locator("#rpSpan").evaluate((s) => { s.textContent = "7.8 years: 15 Jan 2019 to 7 Nov 2026"; }); // the trader's period, as long as it gets
+    const [says, span, wrapped] = await page.evaluate(() => {
+      const p = document.getElementById("rpSays"), s = document.getElementById("rpSpan"), r = document.createRange();
+      r.selectNodeContents(p.firstChild);
+      return [r.getClientRects()[0].left, s.getBoundingClientRect().left, s.getBoundingClientRect().top > r.getClientRects()[0].top + 4];
+    });
+    expect(wrapped).toBe(true);
+    expect(Math.abs(span - says)).toBeLessThanOrEqual(1);
+  });
+});

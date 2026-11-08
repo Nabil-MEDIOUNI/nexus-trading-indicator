@@ -168,10 +168,12 @@ const EMPTY = { open: "No open trades. Add a trade you took with Add trade.", hi
 const HINT = { open: "Running until the stop or the take profit.", history: "One group per day, newest first." };
 // D148: both tables are on the page at once, each with its own groups, columns and sort
 const listGroups = { open: dayGroups(() => "open", () => renderList()), history: dayGroups(() => "history", () => renderList()) };
-const mqNarrow = window.matchMedia("(max-width: 1099px)"), mqMid = window.matchMedia("(max-width: 1299px)");
-const visibleColumns = (view) => COLS[view || liveView].length - (mqNarrow.matches ? 1 : 0);
+// below 1280px the style hides one column of each table (.hide-narrow), below 1024px the Open list's Now too: a day's row and
+// the empty line span only the columns shown
+const mqNarrow = window.matchMedia("(max-width: 1279px)"), mqTablet = window.matchMedia("(max-width: 1023px)");
+const visibleColumns = (view) => COLS[view || liveView].length - (mqNarrow.matches ? 1 : 0) - ((view || liveView) === "open" && mqTablet.matches ? 1 : 0);
 mqNarrow.addEventListener("change", () => renderList());
-mqMid.addEventListener("change", () => renderList());
+mqTablet.addEventListener("change", () => renderList());
 const tableOpts = (caption, view) => ({ caption, info: (kind) => popContent(kind), menu: (key) => menuItemsFor(key), colspan: () => visibleColumns(view), group: listGroups[view], onSort: (id) => sortBy(id, view), onRow: (k) => openKey(k), onAction: (a, k, el) => rowAction(a, k, el) });
 const tables = {
   open: makeTable($("openTable"), COLS.open, tableOpts("Open trades", "open")),
