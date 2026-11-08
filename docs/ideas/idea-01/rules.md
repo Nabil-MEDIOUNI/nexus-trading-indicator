@@ -1852,6 +1852,7 @@ every 5m reversal. A cell holds when it is above 0R in 7 of the 8 years and abov
 cell looked at is counted. Then the trader's own weeks are read: which locked trades T1 and T2 find.
 
 
+
 ## The register of tries
 
 | Date | Step | The rule in one line | Trades | Won | R a trade | Years held | Shuffled | Decision |
@@ -1900,3 +1901,4 @@ cell looked at is counted. Then the trader's own weeks are read: which locked tr
 | 2026-11-08 15:44 | P8 r3 | the 10 strongest stories of each year, the best 5 and 20 beside, 10 shuffles | 2,682,750 tries | 32.2 percent | +0.039R | 2022 to 2026 | | no progress: 4 of 10 shuffles do better. Third round without progress: the trader decides the next step |
 | 2026-11-08 16:25 | P8 r4 | facts at the trade, the setup context, the coins together, 10 shuffles | 3,661,350 tries | the 5 strongest 35.0 percent | +0.114R, shuffles up to +0.111R | 2022 to 2026 | | void: the fact "BTC turned earlier" looked at the rest of the day (BTC has none against BTC later). Rerun as round 4b |
 | 2026-11-08 16:44 | P8 r8 | the trader's eye as a hypothesis (T1, T2) on 2019 to 2026-10-16, the 5m entries of m1 and m4 | every stop and target, two slop rules | no cell holds | best +0.137R on 95 trades | | | no progress: the shared facts of the locked trades do not make them win |
+| 2026-11-08 17:01 | P8 r4b | round 4 without the lookahead, 10 shuffles | 3.7 million tries | the 10 strongest 33.2 percent | +0.075R, shuffles +0.022 to +0.127R | 2022 to 2026 | | no progress: inside the shuffles |
