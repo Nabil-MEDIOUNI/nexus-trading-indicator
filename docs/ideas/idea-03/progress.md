@@ -1,9 +1,10 @@
 # Idea 3: progress
 
 Prompt: `IDEA_03_PROMPT.md` at the root. State: phase 1 done (2026-11-08 02:55, `VALIDATION.md`). **Phase 2, the self improving search, started
-2026-11-08 08:11** (`IDEA_03_PROMPT.md` section 7). Next: round 0, fix the 4 decimal rounding of `cases.js` with a test,
-rebuild the cases and paths of the search years, then build the one engine of the loop (`search.js`) and round 1 starts
-with the reading of every loser and winner.
+2026-11-08 08:11** (`IDEA_03_PROMPT.md` section 7). Round 0 fix committed (`04ed24b`), rules of rounds 0 and 1 in `rules.md` 08:30.
+Running: the rebuild of cases and paths, learning then sealed (scratchpad `round0.cmd`, log `round0.log`). Next: when its
+log says ROUND0 DONE, `node cockpit/research/ideas/idea-03/search.js learning r1`, then `score.js learning r1`, read
+`round-1.md`, write round 2 in `rules.md` from it.
 
 ## Done
 
