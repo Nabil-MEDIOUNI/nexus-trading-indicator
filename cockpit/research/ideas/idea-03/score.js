@@ -90,7 +90,21 @@ const fam = (tmax, coins) => (x) => x.trigMin != null && x.trigMin <= tmax && x.
 FILTERS.r3 = [["every event", () => true]];
 for (const t of [45, 60, 75]) for (const n of [0, 1, 2]) FILTERS.r3.push([`the 15m within ${t} minutes, at most ${n} other coins`, fam(t, n)]);
 for (const [name, fn] of FILTERS.r1.concat(R2)) if (!/coin|trigger|every event/.test(name)) FILTERS.r3.push([`the family + ${name}`, (x) => fam(60, 1)(x) && fn(x)]);
-const PLAYS = { r1: "r1", r2: "r1", r3: "r3" }; // the round whose plays a round reads
+// round 5 (rules.md 2026-11-08 09:13): G1's event and the skips its losers suggest
+const rsiOk = (x) => { const v = x.row.side === -1 ? x.c.sweep.m15_rsi : 100 - x.c.sweep.m15_rsi; return v != null && v < 60; };
+const volOk = (x) => x.c.sweep.touch_vol_rel != null && x.c.sweep.touch_vol_rel < 2;
+const t60 = (x) => x.trigMin != null && x.trigMin <= 60;
+FILTERS.r5 = [
+  ["the 15m within 60 minutes", t60],
+  ["... and the 15m RSI under 60 on the push's side", (x) => t60(x) && rsiOk(x)],
+  ["... and the touch volume under 2 times", (x) => t60(x) && volOk(x)],
+  ["... and both", (x) => t60(x) && rsiOk(x) && volOk(x)],
+  ["... and at most 1 other coin", (x) => t60(x) && x.c.london.same_side_by_now != null && x.c.london.same_side_by_now <= 1],
+  ["... and the RSI and at most 1 other coin", (x) => t60(x) && rsiOk(x) && x.c.london.same_side_by_now != null && x.c.london.same_side_by_now <= 1],
+  ["the 15m within 30 minutes", (x) => x.trigMin != null && x.trigMin <= 30],
+  ["the 15m within 30 minutes and the RSI under 60", (x) => x.trigMin != null && x.trigMin <= 30 && rsiOk(x)],
+];
+const PLAYS = { r1: "r1", r2: "r1", r3: "r3", r5: "r5" }; // the round whose plays a round reads
 
 function main() {
   const args = process.argv.slice(2), opt = (k, d) => { const i = args.indexOf(k); return i >= 0 ? args.splice(i, 2)[1] : d; };

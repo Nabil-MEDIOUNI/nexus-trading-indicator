@@ -58,6 +58,12 @@ const GRIDS = {
     stops: [0.3, 0.4, 0.5, 0.6, 0.75, 1].map((k) => ({ id: `${Math.round(k * 100)} percent of the sweep`, f: "x", k })),
     targets: [1, 1.1, 1.2, 1.3, 1.5],
   },
+  // round 5 (rules.md 2026-11-08 09:13): the stop moved to the entry once the trade has gone +1R or +0.8R
+  r5: {
+    entries: [{ id: "15m close", trig: "15m", kind: "market" }],
+    stops: [0.5, 0.6].flatMap((k) => [null, 1, 0.8].map((be) => ({ id: `${Math.round(k * 100)} percent of the sweep${be ? `, to the entry at +${be}R` : ""}`, f: "x", k, be }))),
+    targets: [1.5, 2, 2.5],
+  },
 };
 
 // the stop price of a rule, from the entry price p, the sweep extreme x and the levels on the stop's side
@@ -104,6 +110,22 @@ function resolve(P, side, p, stop, target) {
     return { r: "l", at: P.times[ks], best: Math.round(Math.max(0, favour / risk) * 100) / 100, after: kt >= 0 }; // after: the target traded later, within the 24 hours
   }
   return { r: P.unresolved === "open" ? "o" : "u", at: null };
+}
+
+// a trade whose stop moves to the entry once it has gone beR: read minute by minute from the fill. "w" the target, "l" the
+// first stop (-1R), "s" back to the entry after the move (0R), "o" or "u" unresolved
+function resolveMoved(m1, sil, i0, t0, side, p, stop, target, beR) {
+  const end = t0 + HOLD, s = silenceIn(sil, t0, end), lim = s ? s[0] : end, risk = side * (p - stop), moveAt = p + side * beR * risk;
+  let moved = false, best = 0, last = null;
+  for (let k = i0; k < m1.length && m1[k].time < lim; k++) {
+    const b = m1[k], lo = b.low, hi = b.high; last = b.time;
+    const stopNow = moved ? p : stop;
+    if (side === 1 ? lo <= stopNow : hi >= stopNow) return { r: moved ? "s" : "l", at: b.time, best: Math.round(best * 100) / 100 };
+    if (k > i0 && (side === 1 ? hi > target : lo < target)) return { r: "w", at: b.time };
+    best = Math.max(best, side * ((side === 1 ? hi : lo) - p) / risk);
+    if (!moved && (side === 1 ? hi >= moveAt : lo <= moveAt)) moved = true; // effective from the next minute
+  }
+  return { r: s || last == null || last < end - HOUR ? "u" : "o", at: null };
 }
 
 function chochsOf(bars, tfMs) {
@@ -162,8 +184,8 @@ function main() {
             for (const tg of G.targets) {
               const T2 = targetOf(tg, side, p, risk, levels);
               // a gapped fill beyond the stop is a loss at once, a fill past the target a win (the order was placed at p)
-              const o = side * (f.price - stop) <= 0 ? { r: "l", at: f.t, best: 0 } : resolve(path0, side, p, stop, T2.price);
-              const base = draws.map((d) => { const st = d.price - side * risk, tp = d.price + side * T2.r * risk; const q = resolve(d.P, side, d.price, st, tp); return q.r === "w" ? T2.r : q.r === "l" ? -1 : null; }).filter((v) => v != null);
+              const o = side * (f.price - stop) <= 0 ? { r: "l", at: f.t, best: 0 } : S.be ? resolveMoved(m1, sil, f.i, f.t, side, p, stop, T2.price, S.be) : resolve(path0, side, p, stop, T2.price);
+              const base = draws.map((d) => { const st = d.price - side * risk, tp = d.price + side * T2.r * risk; const q = resolve(d.P, side, d.price, st, tp); const q2 = S.be ? resolveMoved(m1, sil, d.i, d.t, side, d.price, st, tp, S.be) : q; return q2.r === "w" ? T2.r : q2.r === "l" ? -1 : q2.r === "s" ? 0 : null; }).filter((v) => v != null);
               res[`${S.id}|${tg}`] = [o.r, Math.round(T2.r * 100) / 100, o.at ? Math.round((o.at - f.t) / MIN) : null, o.best == null ? null : o.best, base.length ? Math.round((base.reduce((s, v) => s + v, 0) / base.length) * 1000) / 1000 : null, o.after ? 1 : 0, Math.round(risk / p * 1e5) / 1e3];
             }
           }

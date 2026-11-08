@@ -1083,6 +1083,30 @@ from 2013, ETH from 2015, XRP from 2017, ADA from late 2018), built with the sam
 finalist holds when it beats its break even with R above 0 and above the random entry over the set, on 100 trades or
 more, and in most of its years.
 
+## 2026-11-08 09:13, phase 2 round 5: G1's losers, the stop to the entry and the trades to skip
+
+Written after reading G1's 338 losers (racer, 2019 to 2026, `findings.md` phase 2) and before round 5 runs.
+
+**The questions the losers ask.** 71 went 1R or more the trade's way and came back to the stop: would the stop moved to
+the entry once the trade is up turn them into scratches without costing winners? 193 never went 0.5R the trade's way:
+they lean to a 15m RSI stretched on the push's side (44 percent of them, 35 of the winners) and a touch volume 2 times
+the hour before or more (60 against 55): would skipping those days cut more losers than winners? 195 were stopped before
+the target traded, and a wider stop costs more winners than it saves (round 1 and the reading): the stop stays at 50 or
+60 percent.
+
+**Round 5 plays** (`search.js <set> r5` on unseen, learning and sealed): the 15m close as a market, the stop at 50 or 60
+percent of the sweep's distance, the target 1.5R, 2R or 2.5R, and the stop managed three ways: left where it is, moved
+to the entry once the trade has gone +1R, moved to the entry once it has gone +0.8R. The move takes effect from the
+minute after the one that reached the level. A trade that comes back to the entry is a scratch, 0R.
+
+**Round 5 read** (`yearly.js r5`): the trigger within 60 minutes (G1's event), and on top of it one or two of: the 15m
+RSI at the touch under 60 on the push's side, the touch volume under 2 times the hour before, at most 1 other coin, the
+15m within 30 minutes. With scratches a year is judged by its R a trade above 0 (not by the win rate), 7 of 8 years, 30
+trades a year, above the random entry. The win rate and the scratches are written beside.
+
+**Then** the best of round 5 is played on the strict player with the stop move (two legs: the trade to the move level,
+then from the move with the stop at the entry), before anything is called better than G1.
+
 ## The register of tries
 
 | Date | Step | The rule in one line | Trades | Won | R a trade | Years held | Shuffled | Decision |

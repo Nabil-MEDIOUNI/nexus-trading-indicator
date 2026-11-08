@@ -61,27 +61,27 @@ function main() {
   const slices = [];
   for (const [, [e, k]] of keys) {
     const items = [];
-    for (const r of rows) { const pl = r.plays[e]; if (!pl || !pl.res || !pl.res[k]) continue; const play = pl.res[k]; if (play[0] !== "w" && play[0] !== "l") continue; items.push({ row: r, c: cases.get(`${r.coin}|${r.day}`), play, pl, trigMin: e.startsWith("15m") ? r.m15 : r.m5, at: pl.fillAt }); }
+    for (const r of rows) { const pl = r.plays[e]; if (!pl || !pl.res || !pl.res[k]) continue; const play = pl.res[k]; if (play[0] !== "w" && play[0] !== "l" && play[0] !== "s") continue; items.push({ row: r, c: cases.get(`${r.coin}|${r.day}`), play, pl, trigMin: e.startsWith("15m") ? r.m15 : r.m5, at: pl.fillAt }); }
     for (const [fname, fn] of filters) {
       const s = items.filter((x) => x.c && fn(x));
       if (s.length < 100) continue;
-      const Rof = (x) => (x.play[0] === "w" ? x.play[1] : -1), win = (x) => (x.play[0] === "w" ? 1 : 0);
-      const by = YEARS.map((y) => { const q = s.filter((x) => x.row.year === y); return { y, n: q.length, win: q.length ? mean(q.map(win)) : null, be: q.length ? 1 / (1 + mean(q.map((x) => x.play[1]))) : null }; });
-      const yearsWon = by.filter((b) => b.n && b.win > b.be).length, bs = s.filter((x) => x.play[4] != null);
-      slices.push({ entry: e, rule: k, filter: fname, n: s.length, perYear: s.length / SPAN, winRate: mean(s.map(win)), breakEven: 1 / (1 + mean(s.map((x) => x.play[1]))), R: mean(s.map(Rof)), randomR: mean(bs.map((x) => x.play[4])), diff: mean(bs.map((x) => Rof(x) - x.play[4])), yearsWon, by, _s: s });
+      const Rof = (x) => (x.play[0] === "w" ? x.play[1] : x.play[0] === "s" ? 0 : -1), win = (x) => (x.play[0] === "w" ? 1 : 0);
+      const by = YEARS.map((y) => { const q = s.filter((x) => x.row.year === y); return { y, n: q.length, win: q.length ? mean(q.map(win)) : null, be: q.length ? 1 / (1 + mean(q.map((x) => x.play[1]))) : null, R: q.length ? mean(q.map(Rof)) : null }; });
+      const yearsWon = by.filter((b) => b.n && (round === "r4" ? b.win > b.be : b.R > 0)).length, scratches = s.filter((x) => x.play[0] === "s").length, bs = s.filter((x) => x.play[4] != null);
+      slices.push({ entry: e, rule: k, filter: fname, n: s.length, perYear: s.length / SPAN, winRate: mean(s.map(win)), breakEven: 1 / (1 + mean(s.map((x) => x.play[1]))), R: mean(s.map(Rof)), randomR: mean(bs.map((x) => x.play[4])), diff: mean(bs.map((x) => Rof(x) - x.play[4])), yearsWon, scratches, by, _s: s });
     }
   }
   const counts = slices.filter((x) => x.yearsWon >= NEED_YEARS && x.perYear >= NEED_PER_YEAR && x.diff > 0);
   const rank = (a, b) => b.yearsWon - a.yearsWon || b.R - a.R;
   const best = (counts.length ? counts : slices.filter((x) => x.perYear >= NEED_PER_YEAR)).slice().sort(rank).slice(0, top);
-  for (const x of best) x.accounts = accountsInOrder(x._s.map((q) => ({ at: q.at, R: q.play[0] === "w" ? q.play[1] : -1 })).sort((a, b) => a.at - b.at));
+  for (const x of best) x.accounts = accountsInOrder(x._s.map((q) => ({ at: q.at, R: q.play[0] === "w" ? q.play[1] : q.play[0] === "s" ? 0 : -1 })).sort((a, b) => a.at - b.at));
   const byWin = slices.filter((x) => x.perYear >= NEED_PER_YEAR).sort((a, b) => b.winRate - a.winRate).slice(0, 15);
   const strip = (x) => { const { _s, ...o } = x; return o; };
   const out = { idea: 3, round, plays, run: new Date().toISOString(), events: rows.length, tries: slices.length, counting: counts.length, best: best.map(strip), byWin: byWin.map(strip) };
   fs.writeFileSync(C.dataRoot(`yearly-${round}.json`), JSON.stringify(out, null, 1));
   write(out);
   console.log(`${round}: ${rows.length} events 2019 to 2026, ${slices.length} slices of 100 trades or more, ${counts.length} win in ${NEED_YEARS} of 8 years with ${NEED_PER_YEAR} a year and beat the random entry`);
-  for (const x of best.slice(0, 12)) console.log(`${x.yearsWon}/8 | ${(100 * x.winRate).toFixed(1)} (be ${(100 * x.breakEven).toFixed(1)}) | ${x.n} (${x.perYear.toFixed(0)}/y) | R ${x.R.toFixed(3)} rand ${x.randomR.toFixed(3)} | acc ${x.accounts.passed}/${x.accounts.failed} | ${x.entry} | ${x.rule} | ${x.filter}`);
+  for (const x of best.slice(0, 12)) console.log(`${x.yearsWon}/8 | scratches ${x.scratches} | ${(100 * x.winRate).toFixed(1)} (be ${(100 * x.breakEven).toFixed(1)}) | ${x.n} (${x.perYear.toFixed(0)}/y) | R ${x.R.toFixed(3)} rand ${x.randomR.toFixed(3)} | acc ${x.accounts.passed}/${x.accounts.failed} | ${x.entry} | ${x.rule} | ${x.filter}`);
 }
 
 const pc = (x) => (x == null ? "" : `${Math.round(x * 1000) / 10}`);
