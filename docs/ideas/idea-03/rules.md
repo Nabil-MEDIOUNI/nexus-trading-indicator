@@ -1439,6 +1439,42 @@ London open, the untaken previous 4H, day and week highs and lows, the 15m, 1H a
 when, and the deepest point beyond the sweep extreme before that level, in 15m ATR, split by the kind of day. The stop
 and target categories of step 2 are written from it in their own section before they are played.
 
+## 2026-11-08 12:19, phase 6 step 2: the categories of the 5m reversal
+
+Written after the geometry (`geometry.md`) and before step 2 runs.
+
+**What the geometry said.** After a 5m change of character on a reversal day, the deepest point beyond the sweep
+extreme stays within 0.25 ATR of the 15m for 91.7 percent of the triggers (55.4 percent never go beyond). The first level
+price reaches back is the London open on 49.1 percent of reversal days (a median 1.14 ATR from the line), a 15m swing
+point on 12.7, the previous 4H high or low on 14.4.
+
+**The trades (`play3.py`, play_strict):**
+
+| Setup | Entry | Stop | Target |
+|---|---|---|---|
+| RVL | a limit at the 5m change of character's line until London's close (the trader's entry) | 0.25 ATR of the 15m past the sweep extreme | the nearest live level at 1R or more, else 1.5R |
+| RVM | a market at the 5m change of character's close | the same | the same |
+
+No trade when the risk is under 1 ATR (the slop rule).
+
+**The categories, fixed here** (`categories.js`), each a fact known at the trigger's close, from `discovery-trigger.md`:
+
+| Category | The fact |
+|---|---|
+| K1 a quick trigger | the 5m change of character within 30 minutes of the touch |
+| K2 a shallow sweep | the push beyond the level under 0.5 ATR before the trigger |
+| K3 the 5m turned | the 5m swing with the trade at the trigger |
+| K4 the 5m EMAs turned | the 5m EMAs with the trade |
+| K5 the 15m not stretched | the 15m RSI on the trade's side 50 to 60 |
+| K6 the 15m turned | a 15m change of character against the sweep before the trigger |
+| K7 the 1H broke the trade's way | the 1H last break a change of character with the trade |
+| K8 a retrace first, the daily with the trade | phase 4's B0RD |
+
+**Walk-forward.** For each test year from 2022: a category is kept when on the years before it its win rate is at least
+5 points above the setup's with 50 trades or more. The test year takes the trades in any kept category, one trade per
+coin and day. The book of the test years beside every trade of the setup, on the scoreboard measures. Each category's
+test-year trades are reported too, so the categories that hold can join the book of step 4.
+
 ## The register of tries
 
 | Date | Step | The rule in one line | Trades | Won | R a trade | Years held | Shuffled | Decision |

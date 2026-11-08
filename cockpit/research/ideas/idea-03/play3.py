@@ -119,6 +119,21 @@ SETUPS = {
         "k": 0.5,
         "target": 2.0,
     },
+    # phase 6 step 2 (rules.md 2026-11-08 12:19): the 5m reversal, the stop 0.25 ATR past the sweep extreme
+    "RVL": {
+        "src": "paths.jsonl",
+        "moment": "5m",
+        "kind": "limit",
+        "atr": 0.25,
+        "target": "level",
+    },
+    "RVM": {
+        "src": "paths.jsonl",
+        "moment": "5m",
+        "kind": "market",
+        "atr": 0.25,
+        "target": "level",
+    },
     "C1": {
         "src": "cont-paths.jsonl",
         "moment": "first close",
