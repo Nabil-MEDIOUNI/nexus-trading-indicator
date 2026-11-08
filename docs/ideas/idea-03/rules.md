@@ -1253,6 +1253,25 @@ cause. The days are: G1, the 15m turning within 60 minutes, is the only reversal
 Read by `yearly.js p2` on 2019 to 2026. The best two go to play_strict and the scoreboard. Progress against G1 (41.5
 percent, 14 passed and 5 failed, 3 locked trades) and B0 (17 locked trades).
 
+## 2026-11-08 10:33, phase 3 round 3: continuation with a stop that has room (concept 4)
+
+Written after round 2 and the clash count, before round 3 runs.
+
+**What round 2 said.** On the days the 15m turns within 60 minutes, the trader's 5m line armed at the 15m close still
+loses (37.8 percent, -0.110R with the story target), and a market at the 15m close with an ATR stop stays below G1 (best
++0.147R, 5 accounts passed and 1 failed, against G1's +0.173R and 14 and 5). Concept 1 made no progress in two rounds:
+the guard moves on. Concept 2 (the 15m beside the 5m) was read in the same round. **Concept 3, the clash rule:** G1 and
+C1 trade the same coin on the same day 23 times in 2019 to 2026, and the C1 trade was closed before G1 filled every
+time. There is nothing for the rule to change. It is not built.
+
+**Round 3, concept 4.** C1's event (a fake move first, the first 5m close beyond the Asia level) with a stop beyond the
+structure: the far side of the level (the lowest low since the touch on a long, the highest high on a short) plus 0.5 or
+1 ATR of the 15m, no trade with a risk under 1 ATR (the slop rule). The entries: a market at the first close (as C1), or
+a limit back at the Asia level, placed at the first close (a forming trade: the order waits for the return). The target:
+the story (the nearest live level of 1R to 3R, else no trade), 1.5R, 2R. Read by `yearly.js p3` with the filters every
+event and a fake move first. Progress: C1's accounts or win rate held or better with far fewer trades closed within 5
+and 15 minutes (C1: 23.3 and 43.7 percent).
+
 ## The register of tries
 
 | Date | Step | The rule in one line | Trades | Won | R a trade | Years held | Shuffled | Decision |
@@ -1276,3 +1295,4 @@ percent, 14 passed and 5 failed, 3 locked trades) and B0 (17 locked trades).
 | 2026-11-08 09:16 | P2 r5 | G1 with the stop moved to the entry at +1R or +0.8R, 50 or 60 percent, 1.5R to 2.5R, and the skips of its losers | 126 slices of 100 trades or more | the stop move lowers R (G1 +0.258R, moved +0.173R), the RSI skip 43.6 percent at 2R | +0.309R racer | 7 of 8 | random +0.103R | the stop stays, the RSI skip goes to the strict player |
 | 2026-11-08 09:30 | P2 r6 | continuation on the racer, 3 entries, 4 stops, 5 targets, 18 filters | 980 slices of 100 trades or more | 42.5 percent at 2R every event | +0.275R racer | 8 of 8 | random +0.146R | withdrawn at 09:35: the racer took stops at -1R |
 | 2026-11-08 10:27 | P3 r1 | the trader's 5m line, the stop at the extreme or 0.25 to 1 ATR past it, cancel on a change against, the story target or 1.5R | 32 slices of 100 trades or more | best 39.6 percent with the story target | -0.079R racer | 0 of 8 | random -0.032R | no progress, round 2 on G1's days |
+| 2026-11-08 10:31 | P3 r2 | G1's days: the 5m line armed at the 15m close or a market at it, 0.5 or 1 ATR past the extreme, the story, 1.5R, 2R | 24 slices | best +0.147R, 38.8 percent at 2R | | 6 of 8 | random +0.107R | no progress, concept 1 closed, concept 3 not needed |

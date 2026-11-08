@@ -94,6 +94,16 @@ const GRIDS = {
     stops: [0.5, 1].map((b) => ({ id: `${b} ATR past the extreme`, f: "atr", b, minRiskAtr: 1 })),
     targets: ["story", 1.5, 2],
   },
+  // phase 3 round 3 (rules.md 2026-11-08 10:33): continuation, the stop past the far side by an ATR share
+  p3: {
+    paths: "cont-paths.jsonl",
+    entries: [
+      { id: "the first 5m close beyond, a market", trig: "first close", kind: "market" },
+      { id: "back to the Asia level after the first close", trig: "first close", kind: "limit" },
+    ],
+    stops: [0.5, 1].map((b) => ({ id: `${b} ATR past the far side`, f: "atr", b, minRiskAtr: 1 })),
+    targets: ["story", 1.5, 2],
+  },
 };
 
 // the stop price of a rule, from the entry price p, the sweep extreme x and the levels on the stop's side

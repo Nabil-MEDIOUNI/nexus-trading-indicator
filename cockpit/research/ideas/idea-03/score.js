@@ -129,7 +129,8 @@ FILTERS.c1 = [
 ];
 FILTERS.p1 = [["every event", () => true], ["the touch in London's first 2 hours", (x) => x.c.london.minutes_in <= 120]];
 FILTERS.p2 = [["the 15m within 60 minutes", (x) => x.row.m15 != null && x.row.m15 <= 60], ["the 15m within 60 minutes, at most 1 other coin", (x) => x.row.m15 != null && x.row.m15 <= 60 && x.c.london.same_side_by_now != null && x.c.london.same_side_by_now <= 1]];
-const PLAYS = { r1: "r1", r2: "r1", r3: "r3", r5: "r5", c1: "c1", p1: "p1", p2: "p2" }; // the round whose plays a round reads
+const PLAYS = { r1: "r1", r2: "r1", r3: "r3", r5: "r5", c1: "c1", p1: "p1", p2: "p2", p3: "p3" };
+FILTERS.p3 = [["every event", () => true], ["a fake move first", (x) => x.c.london.path_to_touch === "fake first"]]; // the round whose plays a round reads
 
 function main() {
   const args = process.argv.slice(2), opt = (k, d) => { const i = args.indexOf(k); return i >= 0 ? args.splice(i, 2)[1] : d; };
