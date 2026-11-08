@@ -1767,6 +1767,24 @@ beyond the 4H swing point behind it, beyond the untaken previous day's high or l
 The screen, the bar and the books are round 4's. Progress: a book that beats every shuffled book of its kind and is at
 +0.10R or more over 2022 to 2026.
 
+## 2026-11-08 16:15, phase 8 round 6a corrected: the internal leg on 1H and 4H, the swing on 5m and 15m, understanding first
+
+The trader corrected 16:12 the same minute it ran (stopped before any result, nothing read): "swings of 5min and 15min are
+more reasonable but higher timeframes i would focus on internal for the fib with them", and "when you try don't aim for
+wining just understand how it works first ... learn how everything works together". This replaces 16:12.
+
+**The legs** (`htffib.js`): on 1H and 4H the internal leg, the last confirmed internal pivot high and pivot low of the
+Cockpit's internal structure (`engine/market.js`, the indicator's length) by the moment's close. On 5m and 15m the swing
+leg (the entry state's last two swing points). The trader's fib on each: 0 at the trade's far end, 1 at its near end.
+
+**First, understanding** (`fibread.js`, no setup, no choice): for every touch, where its sweep extreme sits in each leg
+(under 0.382, 0.382 to 0.5, 0.5 to 0.618, 0.618 to 0.79, 0.79 to 1, beyond 1) against what the day did after (`discover`'s
+reversal, continuation or chop, read only here as the outcome), and how far price went the reversal's way in the 1H internal
+leg's own fib (did it reach the leg's 0.5, its 0, its -0.236). By year, with the share of all touches as the baseline.
+
+**Then the grid m4 and the screen** as written at 16:12, with the 1H and 4H internal leg in place of the swing for the fib
+targets and the stop behind the extreme ("stop 1h internal", "stop 4h internal"), and the facts of all four legs.
+
 ## The register of tries
 
 | Date | Step | The rule in one line | Trades | Won | R a trade | Years held | Shuffled | Decision |

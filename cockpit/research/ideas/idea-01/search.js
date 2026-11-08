@@ -133,7 +133,7 @@ const GRIDS = {
     ],
     targets: [1, 1.2, 1.5, 2, "near level", "first level", "fib -0.236", "fib -0.618"],
   },
-  // round 6a (rules.md 2026-11-08 16:12): the market entries with the higher timeframe swing's stops and fib targets
+  // round 6a (rules.md 2026-11-08 16:15): the market entries with the 1H and 4H internal leg's stops and fib targets
   m4: {
     paths: "htf-paths.jsonl",
     keepSide: true,
@@ -147,8 +147,8 @@ const GRIDS = {
     ],
     stops: [
       ...[0, 0.1, 0.25, 0.5].map((b) => ({ id: b ? `${b} ATR past the extreme` : "the extreme", f: "atr", b, minRiskAtr: 0 })),
-      { id: "beyond the 1H swing point", f: "kind", kind: "stop 1h swing" },
-      { id: "beyond the 4H swing point", f: "kind", kind: "stop 4h swing" },
+      { id: "beyond the 1H internal point", f: "kind", kind: "stop 1h internal" },
+      { id: "beyond the 4H internal point", f: "kind", kind: "stop 4h internal" },
       { id: "beyond the previous day level", f: "kind", kind: "stop PD" },
     ],
     targets: [1, 1.2, 1.5, 2, "fib 1h 0", "fib 1h -0.236", "fib 1h -0.618", "fib 4h 0", "fib 4h -0.236", "fib 4h -0.618"],
