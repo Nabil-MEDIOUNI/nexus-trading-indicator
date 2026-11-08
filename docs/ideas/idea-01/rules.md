@@ -1661,6 +1661,22 @@ win in the year after, compared with the cell's own trades without facts.
 Reported: the book year by year, its accounts in real order at 1 and 0.5 percent, the locked trades found.
 
 
+## 2026-11-08 15:01, phase 8 round 2: chosen by R, year by year
+
+Written before the run. Round 1 chose by win rate and its choices fell to break even in the year after. Round 2 keeps the
+same grid, facts, pairs and years, and changes only how a cell is chosen and how its book is read.
+
+**Chosen for test year Y** when on the years 2019 to Y-1: 60 trades or more, an R a trade of +0.15 or more, above the
+random entry's R of the same cell, and an R a trade above 0 in every year before Y with 10 trades or more of the cell
+except at most one. No win rate bar.
+
+**The book of year Y** is every choice for Y, its trades of Y, one per coin and day, the first to fill. It is honest by
+construction: nothing in it looked at year Y. Read for 2022 to 2026: trades a year, win rate, R a trade, accounts in real
+order at 1 and 0.5 percent, the locked trades found. The luck check: 10 shuffles of the facts across the days of each year,
+the number of choices and the book of each.
+
+A round that does not beat its shuffles and break even changes the approach again.
+
 ## The register of tries
 
 | Date | Step | The rule in one line | Trades | Won | R a trade | Years held | Shuffled | Decision |
@@ -1704,4 +1720,4 @@ Reported: the book year by year, its accounts in real order at 1 and 0.5 percent
 | 2026-11-08 13:27 | P7 F1 | the flip: the 5m reversal after a stopped continuation | 56 flips | 37.5 percent | -0.129R | | | no progress: the flip loses |
 | 2026-11-08 13:27 | P7 F2 | one trade at a time per coin and day | 1,017 on the test years | 46.2 percent | +0.277R | | | no progress: 29 passed and 2 failed, the R a trade lower |
 | 2026-11-08 13:27 | P7 F3 | every 5m reversal beside the book | 4,120 RVM | 38.8 percent | -0.067R | | | no progress: the plain 5m reversal loses, 49 passed and 17 failed |
-| 2026-11-08 15:05 | P8 r1 | the map's grid, every fact alone and in pairs, chosen by 55 percent on the years before, 20 shuffles | 2,488,171 tries | the honest book 53.6 percent | +0.006R | 2024 to 2026 | | no progress: the facts chosen by win rate do not carry, the book is break even. The guard: change the approach |
+| 2026-11-08 15:00 | P8 r1 | the map's grid, every fact alone and in pairs, chosen by 55 percent on the years before, 20 shuffles | 2,488,171 tries | the honest book 53.6 percent | +0.006R | 2024 to 2026 | | no progress: the facts chosen by win rate do not carry, the book is break even. The guard: change the approach |

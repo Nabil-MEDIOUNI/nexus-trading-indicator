@@ -32,3 +32,17 @@ test("a fact that wins on the years before is chosen and keeps only the test yea
   assert.ok(c);
   assert.strictEqual(c.trades.length, 10);
 });
+
+// round 2 (rules.md 2026-11-08 15:01): chosen by R, above 0 in every year before but one
+test("by R, a fact that lost in two of the years before is not chosen, however good its total", () => {
+  S.MODE.by = "r";
+  try {
+    const yi = (y) => S.YEARS.indexOf(y), trades = [];
+    const year = (y, R) => { for (let i = 0; i < 30; i++) trades.push({ k: `X|${y}-02-${i}`, y: yi(y), w: R > 0 ? 1 : 0, R, b: 0, f: [0] }); };
+    year("2019", 2); year("2020", -0.2); year("2021", -0.2); year("2022", 0.5);
+    assert.ok(!S.screenCell(trades, 1).some((c) => c.Y === "2022" && c.facts.length === 1));
+    const steady = [];
+    for (const y of ["2019", "2020", "2021"]) for (let i = 0; i < 30; i++) steady.push({ k: `X|${y}-03-${i}`, y: yi(y), w: 1, R: 0.3, b: 0, f: [0] });
+    assert.ok(S.screenCell(steady, 1).some((c) => c.Y === "2022" && c.facts.length === 1));
+  } finally { S.MODE.by = "win"; }
+});
