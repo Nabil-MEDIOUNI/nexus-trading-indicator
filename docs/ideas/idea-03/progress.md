@@ -1,10 +1,12 @@
 # Idea 3: progress
 
 Prompt: `IDEA_03_PROMPT.md` at the root. State: phase 1 done (2026-11-08 02:55, `VALIDATION.md`). **Phase 2, the self improving search**
-(`IDEA_03_PROMPT.md` section 7), rounds 0 to 3 done (`round-1.md` to `round-3.md`), the four reversal finalists fixed in
-`rules.md` 08:42 (the 15m close within 60 minutes, coins alone, stop 50 percent, 1.2R). Running: the unseen years
-2019 to 2021 built (scratchpad `unseen.cmd`, log `unseen.log`). Next: when it says UNSEEN DONE, `python
-cockpit/research/ideas/idea-03/judge.py`, read it once, write the judge's findings, then continuation and the 5m stop.
+(`IDEA_03_PROMPT.md` section 7), rounds 0 to 3 done (`round-1.md` to `round-3.md`), four reversal finalists fixed in
+`rules.md` 08:42, judged on play_strict on the search years (all four hold, F2 60.3 percent at 1.2R) and on the year
+read in step 7 (none holds, F1 48.2 percent on 56 trades), `judge.md`. Running: the unseen years 2019 to 2021 built
+(scratchpad `unseen.cmd`, log `unseen.log`). Next: when it says UNSEEN DONE, `python
+cockpit/research/ideas/idea-03/judge.py unseen` (read once), `node cockpit/research/ideas/idea-03/judge-report.js`,
+write the judge's findings, then continuation and the 5m stop.
 
 ## Done
 
