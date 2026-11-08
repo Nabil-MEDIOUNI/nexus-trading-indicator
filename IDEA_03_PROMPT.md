@@ -422,3 +422,19 @@ the scoreboard with both sets of locked trades, written in the ledger:
 3. **Each category on its own**, walk-forward, kept only when it holds on the test years.
 4. **The book**: every kept category together, one trade per coin and day, the win rate, the trades a year, the accounts.
 5. Then the losers of the book, by cause, and the next category from them, until the guard says the idea is done.
+
+## 12. Phase 7: what was not tested yet (2026-11-08)
+
+> "i really don't get what you're asking from me now? and if we have tested every possibility"
+
+Nothing is asked of the trader. What was never tested, each on the book of phase 6 and its categories, each written in
+`rules.md` before it runs, read on the test years 2022 to 2026, kept only when it lifts the win rate, the trades a year or
+the accounts:
+
+1. Taking part of the profit early: half at 1R, the rest to the category's target, the stop of the rest unchanged.
+2. Entering on the pullback into the gap the turning candle leaves, instead of at its close.
+3. The first level back as the target (the London open on half the reversal days), also under 1R, shown beside the
+   trader's 1R floor for the trader to judge.
+4. Closing every trade at London's end against leaving it open.
+5. Each coin on its own: which categories hold on which coins.
+6. The risk per category: 1 percent on the strongest, 0.5 percent on the weakest, against 1 percent on all.
