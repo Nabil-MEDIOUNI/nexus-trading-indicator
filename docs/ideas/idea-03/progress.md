@@ -1,7 +1,9 @@
 # Idea 3: progress
 
-Prompt: `IDEA_03_PROMPT.md` at the root. State: **done** (2026-11-08 02:55). The verdict is `VALIDATION.md`: no setup, the trader's trade fails the plateau.
-The report for the trader is `report.md`. Nothing went to the Backtest page, the Reviews page or the detector.
+Prompt: `IDEA_03_PROMPT.md` at the root. State: phase 1 done (2026-11-08 02:55, `VALIDATION.md`). **Phase 2, the self improving search, started
+2026-11-08 08:11** (`IDEA_03_PROMPT.md` section 7). Next: round 0, fix the 4 decimal rounding of `cases.js` with a test,
+rebuild the cases and paths of the search years, then build the one engine of the loop (`search.js`) and round 1 starts
+with the reading of every loser and winner.
 
 ## Done
 

@@ -211,3 +211,80 @@ reading, the losers' sorting, the continuation story, the mistakes made and the 
 `docs/ideas/idea-03/report.md`, written as the skill's `references/conclusions.md` says: every statement with its level
 (observation, pattern, hypothesis, tested claim, verdict), the calibration words only, every number in a table, plain
 words, short sentences, no dash, no semicolon.
+
+## 7. Phase 2: the self improving search (the trader's words of 2026-11-08)
+
+The verdict of step 8 stands for the trade as first written. The trader read the Backtest page and asked for more:
+
+> "why didn't you set the stop loss beyond the P4hL instead?" (ALGO, 5 November 2026: stopped by a wick 5 ticks above
+> the P4HL, then price ran to the London open.)
+
+> "why this trade is looking for long while there's been a BOS after the CHoCH and then a bearish CHoCH introduced?"
+> (DOGE, 2 November 2026: the limit waited 50 minutes and filled on a bearish change of character.)
+
+> "clearly you need to make the 1.2/1.5R the defaults, anything more has to be backtested deeply so you can pick higher
+> Rs"
+
+> "it's losing maybe cause stop loss is set in wrong place, entered too early, unrealistic take profit level, bias is not
+> matching, volume is not matching, rsi maybe, coins don't match, it can a lot reasons all together. maybe backtesting
+> 15 coins is not great idea? many trades say take 1-2 pairs and be expert at them"
+
+> "what you should do now is focus on getting the win rate higher and have a good amount of trades and amount of accounts
+> passing ... find me the edge on this idea in reversal and continuation while trying all possibilities and try not to
+> finish until you're certain that you tried everything you can to choose a correct stop loss and correct take profit and
+> entered in the right time for each individual trade, and let the system shuffle hundreds of trades you haven't checked
+> or agree with, be good at reading and analyzing and fix any bug you see"
+
+The forward test is not available: the trader runs the application live only when every family is set up. Each idea is
+judged on its own.
+
+### The aim
+
+One reversal setup and, if the data allows, one continuation setup on this event, each with the highest **share of
+accounts passed** (`engine/prop-math.js`, +10 percent before -6 percent static, 1 percent risk, 1 percent day stop) at a
+reasonable number of trades a year, its **win rate** and its **trades a year** beside. Defaults: the target 1.2R or 1.5R.
+A higher R only when it beats them on the same trades.
+
+### The loop (the generate, test, reflect loop of AlphaEvolve and the AI co-scientist, with a judge that cannot be fooled)
+
+Each round:
+
+1. **Read the losers and the winners**, trade by trade from the 1m candles: how each loser lost (stopped by a few ticks
+   then went to the target, filled late after the structure turned, reached 1R and came back, never went the trade's way,
+   a second push through the extreme) and how far each winner ran. Count each kind, by coin.
+2. **Ask the questions** each kind raises, and write each answer as a rule in a dated `rules.md` section before it runs:
+   the stop (the extreme, a buffer, beyond the next level: P4HL, PDL, PDH, a swing, liquidity, a zone edge), the entry
+   (5m, 15m, both, the line, the close, a return, cancel on a change of character against, a time limit), the target
+   (1R, 1.2R, 1.5R, a level only when near), and the filters (the daily, 4H and 1H bias, the volume of the touch, the
+   sweep and the turn, RSI and its divergence, the other coins, BTC, the time, the Asia range). Single changes first, then
+   combinations of the ones that helped.
+3. **Play them all** on the search years with one engine, hundreds of variants in a batch, every one counted in the
+   register.
+4. **Reflect**: which losers became winners, which winners were lost, by coin, and what the next question is.
+5. **Stop** when two rounds in a row add nothing beyond the noise. Then the judge.
+
+### The judge
+
+- **Search years:** 2022-01-01 to 2025-11-06, every coin.
+- **The unseen years:** 2019-01-01 to 2021-12-31 for every coin with candles then (and 2013 to 2018 for BTC, LTC, ETH from
+  2015 and XRP from 2017), never read by this idea. Read only by the round's finalists, every read counted.
+- **The year read once in step 7** is reported beside, no longer unseen.
+- A result is believed when it holds on the unseen years, in most years, against a random entry with the same stop and
+  target, and not on one coin alone.
+
+### One coin at a time
+
+Every result is shown per coin. A specialist track reads BTC and ETH on all their years alone, beside the wide track of
+15 coins.
+
+### Bugs
+
+Every bug seen is fixed with a test that fails without it, logged in `progress.md`, and the numbers it touched are run
+again. The first: `cases.js` rounds the map's prices and the stop to 4 decimals, off the real sweep extreme on 1,225 of
+3,191 5m trades of the search years.
+
+### When phase 2 is done
+
+When the stop rule of the loop holds, the finalists are judged, the Backtest import of source `autopsy` is replaced by the
+chosen setups' trades (search, unseen and the read year, labelled), and `report-phase2.md` tells the trader, in plain
+words and tables, what was tried, what lifted the win rate, the trades a year and the accounts passed, and what did not.
