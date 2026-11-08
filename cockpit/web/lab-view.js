@@ -469,7 +469,7 @@ const LabView = (function () {
     const tip = `The system was off or a check failed at ${berlin.format(new Date(f.orderAt))}, so this trade showed ${late} after its entry. Its numbers are the planned ones, from that moment.`;
     return `<p class="lab-note lab-late" data-tip="${esc(tip)}"><svg class="ic sm" aria-hidden="true" focusable="false"><use href="#i-clock"/></svg><span>Seen ${esc(late)} late${open ? `. Take it only if price is still near its entry, ${esc(String(+(+f.entry).toPrecision(6)))}` : ", the system was off at its entry"}.</span></p>`;
   }
-  // narrower than 1100px: Back to the list shows the list again; picking a trade (or a new address) puts its page back
+  // narrower than 1280px: Back to the list shows the list again; picking a trade (or a new address) puts its page back
   document.addEventListener("click", (e) => {
     const lab = document.querySelector("#labTab .lab"); if (!lab) return;
     if (e.target.closest && e.target.closest("#labBack")) { lab.classList.add("lab-list-open"); scrollTo(0, 0); return; }

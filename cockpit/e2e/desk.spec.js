@@ -1816,22 +1816,65 @@ test.describe("the desk", () => {
     }
   });
 
-  test("narrower than 1100px a trade's page is a list, then a trade: beside its chart, its chart first on a phone, Back to the list", async ({ page }) => {
-    // the trader, 2026-10-24: "responsive layout is terrible and broken and sidebar is so terrible"
+  test("narrower than 1280px a trade's page is a list, then a trade: beside its chart, its chart first on a tablet and a phone, Back to the list", async ({ page }) => {
+    // the trader, 2026-10-24: "responsive layout is terrible and broken and sidebar is so terrible". Round 3 (2026-11-08): the
+    // list and the trade take turns below 1280px, a tablet (768 to 1023px) shows the chart on the full width above the page
     await home(page); await seed(page);
-    for (const [w, h] of [[1024, 768], [390, 844]]) {
+    for (const [w, h] of [[1200, 800], [1024, 768], [768, 1024], [390, 844]]) {
       await page.setViewportSize({ width: w, height: h });
       await page.goto(`/live/trade/${encodeURIComponent(SEED.open.id)}?asof=${ASOF}`);
       await page.waitForFunction((x) => ChartView.lab && ChartView.lab.t.id === x && ChartView.chart.state.ready, SEED.open.id);
-      const g = await page.evaluate(() => { const r = (s) => document.querySelector(s).getBoundingClientRect(), side = document.querySelector(".lab-side"); return { side: side.offsetParent !== null, panel: r(".lab-panel"), chart: r(".lab-chart"), back: r("#labBack") }; });
+      const g = await page.evaluate(() => { const r = (s) => document.querySelector(s).getBoundingClientRect(), side = document.querySelector(".lab-side"); return { side: side.offsetParent !== null, panel: r(".lab-panel"), chart: r(".lab-chart"), back: r("#labBack"), lab: r(".lab"), wide: document.documentElement.scrollWidth > innerWidth }; });
       expect(g.side, `${w}px`).toBe(false); // the list steps aside for the picked trade
+      expect(g.wide, `${w}px`).toBe(false);
       expect(g.back.height, `${w}px`).toBeGreaterThanOrEqual(28); // Back to the list, a whole button
-      if (w > 700) { expect(g.chart.left).toBeGreaterThanOrEqual(g.panel.right - 1); expect(g.chart.top).toBeLessThan(g.panel.top + 20); } // beside it
-      else expect(g.chart.bottom).toBeLessThanOrEqual(g.panel.top + 1); // a phone: the chart first
+      if (w >= 1024) { expect(g.chart.left).toBeGreaterThanOrEqual(g.panel.right - 1); expect(g.chart.top).toBeLessThan(g.panel.top + 20); expect(g.chart.width, `${w}px`).toBeGreaterThanOrEqual(500); } // beside it, never squeezed
+      else {
+        expect(g.chart.bottom, `${w}px`).toBeLessThanOrEqual(g.panel.top + 1); // the chart first
+        expect(g.back.bottom, `${w}px`).toBeLessThanOrEqual(g.chart.top + 1); // Back above it
+        expect(g.chart.width, `${w}px`).toBeGreaterThanOrEqual(g.lab.width - 2); // the full width
+      }
       expect(g.chart.height, `${w}px`).toBeGreaterThanOrEqual(400);
+      if (w < 768) {
+        // a phone: the drawing tools behind one button, the chart from edge to edge, the replay bar whole
+        await expect(page.locator("#cvDrawBtn")).toBeVisible();
+        await expect(page.locator("#dtBar")).toBeHidden();
+        await page.locator("#cvDrawBtn").click();
+        await expect(page.locator("#dtBar")).toBeVisible();
+        await page.locator("#cvDrawBtn").click();
+        await expect(page.locator("#dtBar")).toBeHidden();
+        expect(g.chart.width).toBe(w);
+        expect(await page.locator("#cvReplayBar").evaluate((b) => b.scrollWidth - b.clientWidth)).toBeLessThanOrEqual(1);
+      } else await expect(page.locator("#cvDrawBtn")).toBeHidden();
       await page.locator("#labBack").click();
       await expect(page.locator(".lab-side")).toBeVisible();
       await expect(page.locator(".lab-chart")).toBeHidden();
+    }
+  });
+
+  test("the list on every device: cards in columns on a tablet, rows a thumb can hit on a phone, the filters a sheet above the bottom bar", async ({ page }) => {
+    // round 3, 2026-11-08: "all pages looks good for all devices ... different layout ... full features"
+    await home(page); await seed(page);
+    for (const [w, h, cols] of [[1440, 900, 1], [1024, 768, 3], [768, 1024, 2], [390, 844, 1]]) {
+      await page.setViewportSize({ width: w, height: h });
+      await page.goto(`/backtest?asof=${ASOF}`);
+      await expect(page.locator("#labItems button[data-found-id]").first()).toBeVisible();
+      const g = await page.evaluate(() => ({ cols: getComputedStyle(document.getElementById("labItems")).gridTemplateColumns.split(" ").filter(Boolean).length, row: document.querySelector("#labItems button[data-found-id]").getBoundingClientRect().height, wide: document.documentElement.scrollWidth > innerWidth, day: document.querySelector(".lab-day-row").getBoundingClientRect().width, list: document.getElementById("labItems").getBoundingClientRect().width }));
+      expect(g.wide, `${w}px`).toBe(false);
+      if (w < 1280) expect(g.cols, `${w}px`).toBe(cols); // the cards in as many columns as fit
+      expect(Math.abs(g.day - g.list), `${w}px: a day row runs across the columns`).toBeLessThanOrEqual(1);
+      if (w < 768) {
+        expect(g.row).toBeGreaterThanOrEqual(44);
+        await page.locator(".lab-more > summary").click();
+        const s = await page.locator(".lab-more > .lab-filters").boundingBox();
+        expect(Math.round(s.x)).toBe(0);
+        expect(Math.round(s.width)).toBe(w);
+        expect(Math.abs(s.y + s.height - (h - 64))).toBeLessThanOrEqual(1); // on the bottom bar
+        expect(await page.locator("#labResult").evaluate((x) => x.getBoundingClientRect().height)).toBeGreaterThanOrEqual(44);
+        await page.mouse.click(w / 2, 200); // the dimmed page closes the sheet, the trade under it stays shut
+        await expect(page.locator(".lab-more")).not.toHaveAttribute("open", "");
+        await expect(page.locator(".lab.lab-nochart")).toHaveCount(1);
+      }
     }
   });
 

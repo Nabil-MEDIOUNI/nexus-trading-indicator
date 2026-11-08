@@ -1380,10 +1380,9 @@ html.lab-on .foot { display: none; }
 .lab-id { min-width: 0; }
 .lab-id .lab-sub, .lab-lock .k { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .lab-compose .lab-phrase { min-width: 0; overflow: hidden; }
-@media (max-width: 1200px) { .lab { grid-template-columns: 240px 360px minmax(0, 1fr); } }
-/* a narrow window (under 1100px since D93: three columns left the chart 340px at 1024): the list, the trade and the chart one
-   under the other, the page scrolls; the end of this file frees the columns from the dragged panel width */
-@media (max-width: 1100px) {
+/* a narrow window (under 1280px since round 3, 2026-11-08: three columns left the chart 340px at 1024): the list, the trade and
+   the chart one under the other, the page scrolls; the end of this file frees the columns from the dragged panel width */
+@media (max-width: 1279px) {
   html.lab-on body { height: auto; overflow: visible; }
   .lab { grid-template-columns: minmax(0, 1fr); grid-auto-rows: auto; }
   .lab-side { max-height: 45vh; border-right: 0; border-bottom: 1px solid var(--line); }
@@ -1403,7 +1402,6 @@ body.lab-mode #cvSymBtn .ic, body.lab-mode #cvReplay, body.lab-mode #cvLayersBtn
 html.lab-on #main > .wrap { padding-left: 12px; padding-right: 12px; }
 html.lab-on #labTab { padding-bottom: 12px; }
 .lab { --ctl: 32px; --ctl-r: 6px; margin-top: 12px; }
-@media (min-width: 1201px) { .lab { grid-template-columns: 300px 400px minmax(0, 1fr); } }
 .lab-side .btn, .lab-panel .btn, .lab-flags-dlg .btn { height: var(--ctl); min-height: 0; padding: 0 12px; font-size: var(--text-sm); border-radius: var(--ctl-r); }
 #labSearch, #labWhen, .lab-range input, #labFlagsSearch, .lab-form-row input, .lab-form-row input.lab-name, .lab-filters select, .lab-new input[type="datetime-local"] {
   box-sizing: border-box; height: var(--ctl); min-height: 0; margin: 0; padding: 0 10px; font: inherit; font-size: var(--text-sm); font-weight: 400;
@@ -2050,12 +2048,14 @@ body.lab-resizing { cursor: col-resize; user-select: none; }
 /* a narrow replay bar: the speed goes first, then the time; the buttons and the result stay */
 @container (max-width: 560px) { .rp-bar select, .rp-bar label[for="rpSpeed"] { display: none; } }
 @container (max-width: 440px) { .rp-bar .rp-time { display: none; } }
-/* the Review under 1100px: one column, the dragged panel width and the talk window's width give way (set after them) */
-@media (max-width: 1100px) {
+/* the Review under 1280px: one column, the dragged panel width and the talk window's width give way (set after them) */
+@media (max-width: 1279px) {
   .lab, .lab.no-list { grid-template-columns: minmax(0, 1fr); }
   .lab-resize { display: none; }
   .lab-talk-back, .lab.no-list .lab-talk-back { width: auto; right: 0; }
   .lab-talk, .lab.no-list .lab-talk { width: auto; right: 16px; }
+}
+@media (max-width: 1100px) {
   #mainTabs button { min-height: 40px; }
 }
 /* thin, quiet scrollbars in the panels (Windows draws wide grey ones) */
@@ -3186,9 +3186,9 @@ html[data-tab="day"] .top-acct { display: none; } /* D179: Live shows the accoun
 .load-fail { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; margin: 0 0 12px; padding: 8px 12px; border: 1px solid rgba(179, 38, 30, .3); border-radius: var(--radius); background: rgba(179, 38, 30, .05); color: var(--neg); font-size: var(--text-sm); }
 .load-fail[hidden] { display: none; }
 #dayTab > .load-fail { margin: 8px 0 0; }
-/* D179: narrower than 1100px a list with no trade picked is one column: the list takes the width and the height, the "pick a
+/* D179: narrower than 1280px a list with no trade picked is one column: the list takes the width and the height, the "pick a
    trade" note leaves (it was squeezed into a strip beside the list on a phone) */
-@media (max-width: 1100px) {
+@media (max-width: 1279px) {
   .lab.lab-nochart { grid-template-columns: minmax(0, 1fr); }
   .lab.lab-nochart > .lab-panel { display: none; }
   .lab.lab-nochart > .lab-side { max-height: none; border-bottom: 0; }
@@ -3268,11 +3268,12 @@ html[data-tab="day"] .top-acct { display: none; } /* D179: Live shows the accoun
    what they scroll. */
 #dayTab .views, .tbl-wrap, .lab-side, .lab-detail { position: relative; }
 
-/* the trader, 2026-10-24: "responsive layout is terrible and broken and sidebar is so terrible". Narrower than 1100px a list
-   page is a list, then a trade: the list takes the page until a trade is picked; a picked trade puts its page beside its chart
-   (701 to 1100px) or its chart first and its page under it (a phone), with Back to the list on top. */
+/* the trader, 2026-10-24: "responsive layout is terrible and broken and sidebar is so terrible". Narrower than 1280px (round 3,
+   was 1100px) a list page is a list, then a trade: the list takes the page until a trade is picked; a picked trade puts its
+   page beside its chart (1024 to 1279px) or its chart first and its page under it (a tablet and a phone), with Back to the
+   list on top. */
 .lab-back { display: none; }
-@media (max-width: 1100px) {
+@media (max-width: 1279px) {
   .lab:not(.lab-nochart) > .lab-panel > .lab-back { display: inline-flex; flex: none; align-self: flex-start; gap: 6px; margin: 12px 16px 0; }
   .lab:not(.lab-nochart):not(.lab-list-open) > .lab-side { display: none; }
   .lab:not(.lab-nochart):not(.lab-list-open) > .lab-resize { display: none; }
@@ -3280,12 +3281,12 @@ html[data-tab="day"] .top-acct { display: none; } /* D179: Live shows the accoun
   .lab.lab-list-open > .lab-panel, .lab.lab-list-open > .lab-chart, .lab.lab-list-open > .lab-resize { display: none; }
   .lab.lab-list-open > .lab-side { max-height: none; border-bottom: 0; }
 }
-@media (min-width: 768px) and (max-width: 1100px) {
-  .lab:not(.lab-nochart):not(.lab-list-open) { grid-template-columns: minmax(300px, 360px) minmax(0, 1fr); }
+@media (min-width: 1024px) and (max-width: 1279px) {
+  .lab:not(.lab-nochart):not(.lab-list-open) { grid-template-columns: minmax(320px, 380px) minmax(0, 1fr); }
   .lab:not(.lab-nochart):not(.lab-list-open) > .lab-panel { border-right: 1px solid var(--line); border-bottom: 0; max-height: calc(100vh - var(--topbar-h, 49px) - 32px); overflow-y: auto; position: sticky; top: calc(var(--topbar-h, 49px) + 8px); align-self: start; }
   .lab:not(.lab-nochart):not(.lab-list-open) > .lab-chart { height: calc(100vh - var(--topbar-h, 49px) - 32px); position: sticky; top: calc(var(--topbar-h, 49px) + 8px); }
 }
-@media (max-width: 767px) {
+@media (max-width: 1023px) {
   .lab:not(.lab-nochart):not(.lab-list-open) > .lab-chart { order: -1; height: 58vh; }
 }
 
@@ -3784,4 +3785,113 @@ html.rail-icons .rail-group:first-child .rail-h { display: none; }
 @media (min-width: 768px) and (max-width: 1279px) {
   html[data-tab="chart"] #chartTab#chartTab, html[data-tab="chart"] #chartTab#chartTab.no-side { position: relative; grid-template-columns: minmax(0, 1fr) 46px; grid-template-areas: "chart rail"; }
   html[data-tab="chart"] #chartTab#chartTab > .cv-side { position: absolute; top: 0; bottom: 0; right: 46px; grid-area: auto; width: min(var(--wl-w, 300px), 60%); z-index: 8; border-left: 1px solid var(--line); box-shadow: -8px 0 24px rgba(20, 23, 31, .10); }
+}
+
+/* round 3 (2026-11-08): Reviews, Backtest and Forward, the list and its trade page, on every device.
+   1280px and up: the list, the trade's page and its chart side by side, as before.
+   1024 to 1279px: the list is the page, its trades as cards in as many columns as fit. A picked trade puts its page beside
+   its chart, Back to the list on top.
+   768 to 1023px: the same cards. A picked trade shows Back, then its chart on the full width, then its page.
+   Under 768px: the list from edge to edge in rows with room for a thumb, the filters in a sheet above the bottom bar, the
+   pages of a long list at the foot of the screen. A picked trade shows Back, its chart from edge to edge with the drawing
+   tools behind one button, then its page. */
+@media (max-width: 1279px) {
+  /* the list as the page: the frame clips its corners but no longer scrolls, so the pager sticks to the window's foot */
+  :is(.lab.lab-nochart, .lab.lab-list-open) { overflow: clip; }
+  :is(.lab.lab-nochart, .lab.lab-list-open) .lab-items { display: grid; grid-template-columns: repeat(auto-fill, minmax(280px, 1fr)); gap: 8px; align-content: start; padding: 0 12px 12px; overflow: visible; }
+  :is(.lab.lab-nochart, .lab.lab-list-open) .lab-items > li:not(:has(> button[data-trade], > button[data-found-id])) { grid-column: 1 / -1; }
+  :is(.lab.lab-nochart, .lab.lab-list-open) .lab-items > li > button:is([data-trade], [data-found-id]) { height: 100%; align-content: start; padding: 12px; border: 1px solid var(--line); border-radius: 8px; background: var(--surface); }
+  :is(.lab.lab-nochart, .lab.lab-list-open) .lab-items > li > button:is([data-trade], [data-found-id]):hover { background: var(--hover); }
+  :is(.lab.lab-nochart, .lab.lab-list-open) .lab-day-row { position: static; margin: 0 -12px; }
+  :is(.lab.lab-nochart, .lab.lab-list-open) .lab-items > :is(.lab-skel, .lab-empty) { margin: 0 -12px; }
+  :is(.lab.lab-nochart, .lab.lab-list-open) .lab-pager { position: sticky; bottom: 0; z-index: 2; margin: 0 -12px -12px; padding: 8px 12px; }
+  /* the list's own button means nothing here: the list and the trade take turns. A bar with nothing else leaves */
+  .lab-bar #labListToggle { display: none; }
+  .lab-bar:not(:has(> :not(#labListToggle):not(.lab-hint:empty))) { display: none; }
+}
+/* a tablet and a small laptop: the search, the switches and the filters two to a row above the cards */
+@media (min-width: 768px) and (max-width: 1279px) {
+  :is(.lab.lab-nochart, .lab.lab-list-open) .lab-head { grid-template-columns: repeat(2, minmax(0, 1fr)); column-gap: 16px; align-items: center; padding: 12px; }
+  :is(.lab.lab-nochart, .lab.lab-list-open) .lab-head > .lab-tools { margin-top: 0; }
+  :is(.lab.lab-nochart, .lab.lab-list-open) .lab-head > .lab-range { grid-column: 1 / -1; }
+  :is(.lab.lab-nochart, .lab.lab-list-open) .lab-figs { padding: 8px 12px; border-bottom: 0; }
+}
+/* a tablet and a phone: Back to the list on its own row above the chart, the chart on the full width */
+@media (max-width: 1023px) {
+  .lab:not(.lab-nochart):not(.lab-list-open) { padding-top: 56px; }
+  .lab:not(.lab-nochart):not(.lab-list-open) > .lab-panel > .lab-back { position: absolute; top: 8px; left: 12px; margin: 0; }
+  .lab:not(.lab-nochart):not(.lab-list-open) > .lab-chart { height: min(62dvh, 640px); padding-top: 0; }
+  .lab:not(.lab-nochart):not(.lab-list-open) > .lab-panel { border-top: 1px solid var(--line); border-bottom: 0; }
+  .lab-chart .cv-bar { margin-top: 0; }
+}
+@media (min-width: 768px) and (max-width: 1023px) {
+  .lab-nums { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+}
+@media (max-width: 767px) {
+  /* the frame leaves: the list and the trade run from edge to edge, every control 44px tall */
+  html.lab-on #main > .wrap { padding-left: 0; padding-right: 0; }
+  html.lab-on #labTab { padding-bottom: 0; }
+  .lab { --ctl: 44px; margin-top: 0; border: 0; border-radius: 0; }
+  .lab-head { padding: 12px 16px; }
+  .lab-figs { padding: 8px 16px; }
+  :is(.lab.lab-nochart, .lab.lab-list-open) .lab-items { grid-template-columns: minmax(0, 1fr); gap: 0; padding: 0; }
+  :is(.lab.lab-nochart, .lab.lab-list-open) .lab-items > li > button:is([data-trade], [data-found-id]) { padding: 12px 16px; border: 0; border-bottom: 1px solid var(--line); border-radius: 0; background: none; }
+  :is(.lab.lab-nochart, .lab.lab-list-open) .lab-items > li > button[aria-current="true"] { background: var(--surface); }
+  :is(.lab.lab-nochart, .lab.lab-list-open) .lab-day-row, :is(.lab.lab-nochart, .lab.lab-list-open) .lab-items > :is(.lab-skel, .lab-empty) { margin: 0; }
+  .lab-day-row { padding: 0 16px; }
+  .lab-day-btn { min-height: 44px; }
+  :is(.lab.lab-nochart, .lab.lab-list-open) .lab-pager { bottom: calc(64px + env(safe-area-inset-bottom, 0px)); margin: 0; padding: 4px 16px; }
+  .lab-pager .btn { width: 44px; height: 44px; }
+  .lab-sidelinks .lab-binlink { min-height: 44px; padding: 12px 16px; }
+  /* the filters: a sheet above the bottom bar, the page dimmed behind it. A tap on the dim closes it (it belongs to the summary) */
+  .lab-tools .lab-more[open] > summary::before { content: ""; display: block; position: fixed; left: 0; right: 0; top: 0; bottom: calc(64px + env(safe-area-inset-bottom, 0px)); z-index: 18; background: rgba(20, 23, 31, .32); cursor: default; }
+  .lab-tools .lab-more > .lab-filters { position: fixed; left: 0; right: 0; top: auto; bottom: calc(64px + env(safe-area-inset-bottom, 0px)); z-index: 19; max-height: 70dvh; overflow-y: auto; gap: 12px; padding: 20px 16px 16px; border: 0; border-top: 1px solid var(--line); border-radius: 16px 16px 0 0; box-shadow: 0 -12px 32px rgba(20, 23, 31, .14); }
+  .lab-tools .lab-filters .lab-clear { min-height: 44px; }
+  /* the trade: Back, then the chart from edge to edge */
+  .lab:not(.lab-nochart):not(.lab-list-open) > .lab-panel > .lab-back { left: 16px; height: 40px; }
+  .lab:not(.lab-nochart):not(.lab-list-open) > .lab-chart { height: min(66dvh, 600px); padding: 0; }
+  .lab-chart .cv-wrap { margin-top: 0; border: 0; border-top: 1px solid var(--line); border-radius: 0; }
+  /* the chart's tools: one row that scrolls inside itself, the drawing tools behind one button */
+  html.lab-on .cv-bar.chart-bar { flex-wrap: nowrap; gap: 4px; min-height: 48px; margin: 0; padding: 4px 8px; overflow-x: auto; overflow-y: hidden; scrollbar-width: none; -webkit-mask-image: linear-gradient(to right, #000 calc(100% - 24px), transparent); mask-image: linear-gradient(to right, #000 calc(100% - 24px), transparent); }
+  html.lab-on .cv-bar.chart-bar::-webkit-scrollbar { display: none; }
+  html.lab-on .cv-bar.chart-bar > * { flex: none; }
+  html.lab-on .cv-bar .cv-tfs { flex-wrap: nowrap; }
+  html.lab-on .cv-bar .tf { min-height: 40px; }
+  html.lab-on .cv-bar .sp { flex: 1 0 0; }
+  html.lab-on .cv-draw { display: inline-flex; align-items: center; justify-content: center; min-width: 40px; padding: 0 8px; }
+  html.lab-on .cv-draw[aria-expanded="true"] { color: var(--accent); background: var(--accent-soft); }
+  html.lab-on .cv-wrap > .cv-chart { left: 0; }
+  html.lab-on .cv-wrap > .dt-bar { display: none; }
+  html.lab-on .cv-wrap.dt-open > .dt-bar { display: flex; max-height: 100%; width: 48px; overflow-y: auto; scrollbar-width: none; border-right: 1px solid var(--line); box-shadow: 4px 0 12px rgba(20, 23, 31, .08); }
+  html.lab-on .cv-wrap.dt-open > .dt-bar button { width: 40px; height: 40px; flex: none; }
+  html.lab-on .cv-wrap > .cv-legend { left: 8px; max-width: calc(100% - 96px); font-size: 12px; }
+  html.lab-on .cv-wrap.dt-open > .cv-legend { left: 56px; max-width: calc(100% - 144px); }
+  /* the replay bar: its buttons scroll inside it, none is cut */
+  html.lab-on .cv-wrap > .rp-bar { justify-content: flex-start; gap: 2px; padding: 0 4px; overflow-x: auto; scrollbar-width: none; }
+  html.lab-on .cv-wrap > .rp-bar .btn { padding: 0 8px; }
+  html.lab-on .cv-wrap > .rp-bar .rp-result { min-width: 0; max-width: 14ch; white-space: normal; font-size: 12px; line-height: 1.15; }
+  html.lab-on .cv-wrap > .rp-bar::-webkit-scrollbar { display: none; }
+  html.lab-on .cv-wrap > .rp-bar > * { flex: none; }
+  /* the trade's page: one left edge, 16px from the screen's */
+  .lab-detail { padding: 16px 16px 24px; }
+  .lab-path { margin-left: -16px; margin-right: -16px; }
+  .lab-nums { margin: 0 -16px; padding: 8px 16px 12px; }
+  .lab-detail .lab-sec { padding-left: 0; padding-right: 0; }
+  .lab-bar { min-height: 0; padding: 12px 16px; }
+  .lab-bar .btn { min-height: 44px; }
+}
+/* the talk with Claude on a tablet and a phone: the page under it is as long as the chart and the trade together, so the talk
+   floats over the window instead (beside the rail on a tablet, above the bottom bar on a phone), its messages scroll inside */
+@media (max-width: 1023px) {
+  .lab-talk-back, .lab.no-list .lab-talk-back { position: fixed; inset: 0; width: auto; z-index: 21; }
+  .lab-talk, .lab.no-list .lab-talk { position: fixed; z-index: 22; top: calc(var(--topbar-h, 49px) + 12px); bottom: 12px; left: calc(var(--rail-w, 68px) + 12px); right: 12px; width: auto; }
+}
+@media (max-width: 767px) {
+  .lab-talk-back, .lab.no-list .lab-talk-back { bottom: calc(64px + env(safe-area-inset-bottom, 0px)); }
+  .lab-talk, .lab.no-list .lab-talk { top: calc(var(--topbar-h, 49px) + 8px); bottom: calc(64px + env(safe-area-inset-bottom, 0px)); left: 0; right: 0; border: 0; border-radius: 16px 16px 0 0; }
+}
+/* a small laptop: the talk covers the trade's page and a little of the chart, the rest of the chart stays in view beside it */
+@media (min-width: 1024px) and (max-width: 1279px) {
+  .lab-talk, .lab.no-list .lab-talk { right: auto; width: min(520px, calc(100% - 32px)); }
+  .lab-talk-back, .lab.no-list .lab-talk-back { right: auto; width: min(552px, 100%); }
 }
