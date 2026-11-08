@@ -710,6 +710,123 @@ on the fill's risk, 0.056R on the order's.
 What fails: the same as the section of 02:10. A bucket counts only when its day interval is clear of 0 and its
 difference is above the shuffled 95th percentile, on the measure it is read on.
 
+## 2026-11-08 02:22, step 6: the continuation story
+
+Written before any number of the step. The prompt's step 6 is quoted in `IDEA_03_PROMPT.md`. Learning years only, the
+sealed year stays unread. The push is the way price went through the touched level: up for an Asia high, down for an
+Asia low. "The push's way" below means up on a high touch and down on a low touch.
+
+### The two kinds of day
+
+Every event of the learning years (`cases-<coin>.jsonl`) is one of two kinds, read on the 1m candles:
+
+- **A reversal day:** a 5m change of character against the sweep closed inside London (the case's trigger), and no 1m
+  wick went back beyond the sweep extreme between the trigger's close and London's close.
+- **A continuation day:** no such change of character inside London, or one that failed: a 1m wick beyond the sweep
+  extreme after the trigger's close and before London's close.
+
+The share of continuation days is written by year and by coin group.
+
+### Part 1: what the continuation days share
+
+Each feature below is cut into buckets fixed here. For each bucket: the events, the days, the share of continuation
+days, and its difference against the rest of the events with a 95 percent interval from whole days resampled (2,000
+draws, seed 20261108), and the share by year.
+
+**The trader's candidates**, all read at the touch unless the line says otherwise. "With the push" means the swing points
+the push's way. An RSI "on the push's side" is the RSI on a high touch and 100 less the RSI on a low touch.
+
+| Feature | Field | Buckets |
+|---|---|---|
+| A 5m or 15m break with the push in the first 30 minutes | the engine's internal breaks (`internalStructureSeries`, BOS or CHoCH) in the push's way closed after the touch, within 30 minutes and inside London. Read at the touch plus 30 minutes, only on the events with no 5m change of character against the sweep closed in those 30 minutes | a break, none |
+| Daily swing | `week.d_swing` | with the push, against it |
+| 4H swing | `dayBefore.h4_swing` | with the push, against it |
+| 15m and 1H swings | `sweep.m15_swing`, `night.h1_swing` | both with the push, both against, mixed |
+| 15m RSI at the touch, on the push's side | `sweep.m15_rsi` | under 50, 50 to 60, 60 to 70, 70 or more |
+| 5m RSI at the touch, on the push's side | `sweep.m5_rsi` | the same |
+| Touch volume against the hour before | `sweep.touch_vol_rel` | under 1, 1 to 2, 2 to 4, 4 or more |
+| The previous day's level on the push's side | `dayBefore.pd_high` on a high touch, `pd_low` on a low | taken by the touch, not taken |
+| A Nexus combination: the daily, 4H and 1H swings | the three fields above | all with the push, all against, mixed |
+| A level beyond the Asia level the push can run to | the nearest of the previous day's and the previous week's level on the push's side, not taken, beyond the Asia level, its distance in Asia ranges | under 0.5, 0.5 to 1.5, 1.5 or more, none |
+
+**What the reading finds on its own**, the other fields of parts 1 to 4 of the reading, read at the touch:
+
+| Feature | Field | Buckets |
+|---|---|---|
+| The week's story | `week.story` | trend with the push, trend against, range, reversal in progress |
+| Daily EMA | `week.d_ema` | with the push, against it, other |
+| Daily RSI on the push's side | `week.d_rsi` | under 50, 50 to 60, 60 to 70, 70 or more |
+| Daily range against its median | `week.d_range_rel` | under 0.75, 0.75 to 1.25, 1.25 or more |
+| The day before's direction | `dayBefore.pd_dir` | with the push, against it |
+| Where the day before closed, on the push's side | `dayBefore.pd_close_pos`, 1 less it on a low touch | under 0.33, 0.33 to 0.67, 0.67 or more |
+| Asia's direction | `night.asia_dir` | with the push, against it |
+| Asia's range against its median | `night.asia_range_rel` | under 0.75, 0.75 to 1.25, 1.25 or more |
+| Where Asia closed, on the push's side | `night.asia_close_pos`, 1 less it on a low touch | under 0.33, 0.33 to 0.67, 0.67 or more |
+| 1H RSI of the night on the push's side | `night.h1_rsi` | under 50, 50 to 60, 60 to 70, 70 or more |
+| Where London opened in the box, on the push's side | `london.london_open_pos`, 1 less it on a low touch | under 0.33, 0.33 to 0.67, 0.67 or more |
+| The path to the touch | `london.path_to_touch` | straight, retrace first, fake first |
+| Touch minutes into London | `london.minutes_in` | 0 to 60, 61 to 120, over 120 |
+| Coins at the same side by the touch | `london.same_side_by_now` | 0, 1 to 3, 4 or more |
+| BTC's SMT | `london.smt` | its values as written |
+| 5m or 15m RSI divergence at the touch | `sweep.m5_div`, `sweep.m15_div` | against the push on either, with the push on either and none against, none |
+
+The sweep's depth, its minutes and the first 5m close are left out: they are measured after the touch.
+
+**The shuffled count.** 200 shuffles: the kinds of day swap places at random among the events of the same day, and the
+largest absolute difference over every bucket of both tables is taken. The real largest is written beside the median and
+the 95th percentile.
+
+**A share counts** when its day interval is clear of 0, its difference has the same sign in all four learning years, and
+the difference is above the shuffled 95th percentile.
+
+### Part 2: the continuation trade
+
+On every event, two moments in the push's way, each closed inside London:
+
+- **The first close:** the first 5m candle after the touch that closes beyond the Asia level.
+- **The break:** the first 5m break with the push (as in part 1, any time in London).
+
+Each moment is a path record for `strict.py`, in the schema of `paths.jsonl`: the side is the push's way, `closeAt` the
+moment, `line` the Asia level, `extreme` the stop anchor. The anchor is the far side of the level: on a high touch the
+lower of the Asia high and the lowest 1m low from the touch to the moment, on a low touch the mirror. `strict.py` then
+plays its two entries: **close** is a market at the moment (the first close, or the break close), **line** is a limit back
+at the Asia level from the moment (the return to the level). The same grid as the reversal: windows W0 and W1, stops
+0.75, 1 and 1.25 times the anchor's distance, targets the level rule, 1R, 1.5R, 2R and 3R, ten random entries from the
+moment to the window's end with the trade's risk and target R. The level rule takes the levels of the map built at the
+moment by `cases.js` `levelMap` (alive at the moment, a target kind, no EMA), the nearest one 1R or more in the push's way,
+else 1.5R.
+
+The trade is read on every event, and inside each bucket of part 1 that counts, if any. The target question of the
+prompt ("the level the push reached in 6 of 10 cases") is answered by a count on the continuation days: how often the
+first close's path reached the level rule's target, 1R, 1.5R, 2R and 3R before its stop, by London's close.
+
+**The gate** is the reversal's (`rules.md` 2026-11-08 01:50, step 4): 100 trades or more, the Wilson low above the
+break even, the day interval of R a trade above 0 and above the random entry, all four years above 0, t of 3 or more,
+and the search's best difference against the random entry above the shuffled 95th percentile over the grid. 4 moments by
+entry (2 moments, 2 entries) times 2 windows times 3 stops times 5 targets: 60 variants, all counted.
+
+### The decision rule at the touch
+
+If a share of part 1 counts and is read at the touch, the rule is: that bucket says continuation, the rest says
+reversal. It is scored on the events with a kind, by year: how often it is right, against always naming the more common
+kind. If no share counts, no rule is made and that is written with the base rates.
+
+What fails: no share counting, or no variant passing the gate. Either is written with its numbers. The continuation trade
+goes to step 7 only if a variant passes the gate.
+
+Commands: `node cockpit/research/ideas/idea-03/continuation.js learning` (part 1, the kinds, the moments, writes
+`cont-paths.jsonl` and `continuation-shares.json`), `python cockpit/research/ideas/idea-03/strict.py learning --paths
+cont-paths.jsonl --out cont`, `node cockpit/research/ideas/idea-03/cont-report.js` (part 2 and the rule). The story goes in
+`docs/ideas/idea-03/continuation.md`.
+
+### The grilling questions
+
+1. Counted: what the days that do not reverse share at the touch, and whether a trade the push's way beats a random entry.
+2. Fails: no share clear of 0 in every year and above the shuffle, no variant through the gate.
+3. Nothing there: the shuffled count over every bucket, the random entry beside every trade.
+4. Known at the moment: parts 1 to 4 at the touch, the break at its close, the map at the trade's moment.
+5. Cheapest change: the bucket edges and the 30 minutes. They are fixed here and not moved.
+
 ## The register of tries
 
 | Date | Step | The rule in one line | Trades | Won | R a trade | Years held | Shuffled | Decision |
