@@ -51,7 +51,7 @@ const GRIDS = {
     ],
     targets: [1, 1.2, 1.5, 2, "near level"],
   },
-  // round 3 (rules.md 2026-11-08 08:45): the 15m close as a market, the stop from 30 to 100 percent of the sweep's distance,
+  // round 3 (rules.md 2026-11-08 08:40): the 15m close as a market, the stop from 30 to 100 percent of the sweep's distance,
   // the targets from 1R to 1.5R
   r3: {
     entries: [{ id: "15m close", trig: "15m", kind: "market" }],

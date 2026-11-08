@@ -971,7 +971,7 @@ times or more. `node cockpit/research/ideas/idea-03/score.js learning r2`. Every
 A slice is a candidate when it has 100 trades or more (about 26 a year), is above 0R in all four years, beats the random
 entry, and passes the most accounts.
 
-## 2026-11-08 08:45, phase 2 round 3: the leading family tuned
+## 2026-11-08 08:40, phase 2 round 3: the leading family tuned (first headed 08:45, a guessed time)
 
 Written after reading round 2 and before round 3 runs.
 
@@ -992,6 +992,40 @@ and each other condition of rounds 1 and 2 added on top of the family (60 minute
 are built: the family's base, and at most three refinements that lift the win rate or the accounts passed on the search
 years in at least 3 of 4 years without cutting the trades under 30 a year.
 
+## 2026-11-08 08:42, phase 2: the reversal finalists and the judge
+
+Written after reading round 3 and before the unseen years are built or read.
+
+**What round 3 said.** 1,110 slices. Inside the family the result is flat across the stop at 40 to 75 percent of the
+sweep's distance and the target at 1R to 1.3R: 58 to 64 percent won with no other coin at the same side, every year above
+0R. At the stop 50 percent and 1.2R, added to the family (the 15m within 60 minutes, at most 1 other coin, 54.9 percent,
+215 trades): no other coin lifts every year (60.1 percent, 148 trades), the 15m swing at the touch with the trade lifts
+every year (59.1 percent, 93 trades, under 30 a year), the touch in London's first hour lifts 3 of 4 (56.8 percent, 139
+trades). The touch volume 2 times or more (49.6) and the 15m RSI stretched on the push's side (42.7) make it worse.
+
+**The finalists (four, fixed here).** Each: the 15m change of character against the sweep closed inside London, a
+market at its close (the next minute's open), the stop at 50 percent of the distance from the entry to the sweep's
+extreme (the extreme from the touch to the 15m close), the target 1.2R, the stop and target read on the 1m candles.
+
+| | The event's condition beside the trade |
+|---|---|
+| F1, the family | the 15m within 60 minutes of the touch, at most 1 other coin at the same Asia side by the touch |
+| F2, alone | the 15m within 60 minutes, no other coin at the same side |
+| F3, the family early | F1 and the touch in London's first hour |
+| F4, the family faster | the 15m within 45 minutes, at most 1 other coin |
+
+**The judge.** `judge.py` plays the four on `play_strict` (lib/candles.py, the strict player of the Cockpit, with the
+coin's tick and the exchange's holes), the R on the fill's risk, beside a random entry (five random minutes from the 15m
+close to London's close, a market with the same stop distance and 1.2R), on three sets: the search years (the confirm of
+the racer), the year read in step 7 (no longer unseen, reported beside), and **the unseen years 2019-01-01 to
+2021-12-31**, built now with the same code (`events.js`, `cases.js`, `paths.js` on the new set `unseen`) and read once by
+`judge.py`. The account (`engine/prop-math.js`, the rules of step 4) on each set.
+
+**A finalist holds on the unseen years** when its win rate is above the 1.2R break even (45.5 percent) with its R a
+trade above 0 and above the random entry, in at least 2 of the 3 years, on 30 trades or more. Each finalist is reported
+with its numbers whether it holds or not. Phase 2 then turns to continuation and to the 5m questions the trader asked
+(the stop in the way of 966 losers of the 5m trade).
+
 ## The register of tries
 
 | Date | Step | The rule in one line | Trades | Won | R a trade | Years held | Shuffled | Decision |
@@ -1009,3 +1043,4 @@ years in at least 3 of 4 years without cutting the trades under 30 a year.
 | 2026-11-08 02:49 | 7 | the sealed year, read once: the trader's trade and the 15m record beside it | 632 and 299 | 33.1 percent against 39.5, 45.8 against 40.0 | -0.062R, +0.109R | | | did not hold, either record |
 | 2026-11-08 08:34 | P2 r1 | 8 entries, 7 stops, 5 targets, 31 filters on the search years | 8,640 slices, 4,494 events | 53 to 57 percent at 1R to 1.2R in the top 10 | +0.14 to +0.24R | 3 or 4 of 4 | random entry beside each, many level with it | the 15m entry leads, round 2 combines |
 | 2026-11-08 08:44 | P2 r2 | rounds 1 plays under 12 conditions alone, in pairs and threes | 61,759 slices | the family: 59.1 percent at 1R, 215 trades | +0.181R | 4 of 4 | random entry -0.008R | the 15m within 60 minutes, at most 1 other coin, half stop, round 3 tunes it |
+| 2026-11-08 08:41 | P2 r3 | the 15m close, stops 30 to 100 percent, targets 1R to 1.5R, the family's edges and 36 conditions on top | 1,110 slices | 58 to 64 percent with no other coin | +0.27 to +0.35R | 4 of 4 | random +0.03 to +0.12R | four finalists fixed for the judge |

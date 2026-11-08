@@ -1,10 +1,10 @@
 # Idea 3: progress
 
-Prompt: `IDEA_03_PROMPT.md` at the root. State: phase 1 done (2026-11-08 02:55, `VALIDATION.md`). **Phase 2, the self improving search, started
-2026-11-08 08:11** (`IDEA_03_PROMPT.md` section 7). Round 0 fix committed (`04ed24b`), rules of rounds 0 and 1 in `rules.md` 08:30.
-Running: the rebuild of cases and paths, learning then sealed (scratchpad `round0.cmd`, log `round0.log`). Next: when its
-log says ROUND0 DONE, `node cockpit/research/ideas/idea-03/search.js learning r1`, then `score.js learning r1`, read
-`round-1.md`, write round 2 in `rules.md` from it.
+Prompt: `IDEA_03_PROMPT.md` at the root. State: phase 1 done (2026-11-08 02:55, `VALIDATION.md`). **Phase 2, the self improving search**
+(`IDEA_03_PROMPT.md` section 7), rounds 0 to 3 done (`round-1.md` to `round-3.md`), the four reversal finalists fixed in
+`rules.md` 08:42 (the 15m close within 60 minutes, coins alone, stop 50 percent, 1.2R). Running: the unseen years
+2019 to 2021 built (scratchpad `unseen.cmd`, log `unseen.log`). Next: when it says UNSEEN DONE, `python
+cockpit/research/ideas/idea-03/judge.py`, read it once, write the judge's findings, then continuation and the 5m stop.
 
 ## Done
 
@@ -130,6 +130,9 @@ log says ROUND0 DONE, `node cockpit/research/ideas/idea-03/search.js learning r1
     learning trades of your trade there anyway, to look at them? Say so and it is one import.
 
 ## Mistakes
+
+- 2026-11-08 08:42: the round 3 rules were headed 08:45, a guessed time, committed in `23df5d1`. The clock read 08:42 when
+  the next section was written. Renamed 08:40 with the guess named in the heading.
 
 - 2026-11-08 02:49: the step 7 finding compared the sealed 15m record (stop 1, the level rule) with +0.101R, the learning
   number of another variant (stop 0.75, 2R). The same record earned +0.046R on the learning years. Corrected at 02:53 in

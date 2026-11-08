@@ -84,7 +84,7 @@ for (let i = 0; i < R2.length; i++) {
     }
   }
 }
-// round 3 (rules.md 2026-11-08 08:45): the family of round 2 (the 15m within 60 minutes, at most 1 other coin), its edges
+// round 3 (rules.md 2026-11-08 08:40): the family of round 2 (the 15m within 60 minutes, at most 1 other coin), its edges
 // moved one step each way, and every other condition of rounds 1 and 2 added on top of it one at a time
 const fam = (tmax, coins) => (x) => x.trigMin != null && x.trigMin <= tmax && x.c.london.same_side_by_now != null && x.c.london.same_side_by_now <= coins;
 FILTERS.r3 = [["every event", () => true]];
@@ -165,4 +165,5 @@ function write(o) {
   fs.writeFileSync(path.join(__dirname, `../../../../docs/ideas/idea-03/round-${o.round.slice(1)}.md`), L.join("\n") + "\n");
 }
 
+module.exports = { FILTERS };
 if (require.main === module) main();

@@ -27,6 +27,7 @@ const SETS = {
   learning: { from: "2022-01-01", to: "2025-11-07" },
   sealed: { from: "2025-11-07", to: "2026-11-08" },
   check: { from: "2026-10-17", to: "2026-11-08" },
+  unseen: { from: "2019-01-01", to: "2022-01-01" }, // phase 2 judge only (rules.md 2026-11-08 08:42)
 };
 const COINS = ["ADA", "ALGO", "ATOM", "BNB", "BTC", "CRV", "DOGE", "DOT", "ETH", "JTO", "JUP", "LINK", "LTC", "SOL", "XRP"];
 
