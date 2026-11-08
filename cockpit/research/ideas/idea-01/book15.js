@@ -55,7 +55,7 @@ function main() {
     parts.K3.push(...lines(path.join(C.dataRoot(s), "play3-G1.jsonl")).filter((t) => closed(t) && paths.get(`${t.coin}|${t.day}`) && paths.get(`${t.coin}|${t.day}`) !== "straight").map((t) => ({ ...t, cat: "K3", set: s })));
   }
   const bookOf = (rows) => { const one = new Map(); for (const t of rows.slice().sort((a, b) => a.fillAt - b.fillAt)) { const k = `${t.coin}|${t.day}`; if (!one.has(k)) one.set(k, t); } return [...one.values()]; };
-  const books = { B1: bookOf([...parts.K1_12, ...parts.K2_12]), B2: bookOf([...parts.K1_12, ...parts.K2_12, ...parts.G1]), B3: bookOf([...parts.K1_15, ...parts.K2_15]), B4: bookOf([...parts.K1_12, ...parts.K2_12, ...parts.K3]), B5: bookOf([...parts.K1_12.filter((t) => t.cat !== "K1-5c"), ...parts.K1W, ...parts.K2_12, ...parts.K3]) };
+  const books = { B1: bookOf([...parts.K1_12, ...parts.K2_12]), B2: bookOf([...parts.K1_12, ...parts.K2_12, ...parts.G1]), B3: bookOf([...parts.K1_15, ...parts.K2_15]), B4: bookOf([...parts.K1_12, ...parts.K2_12, ...parts.K3]), B5: bookOf([...parts.K1_12.filter((t) => t.cat !== "K1-5c"), ...parts.K1W, ...parts.K2_12, ...parts.K3]), B6: bookOf([...parts.K1_12.filter((t) => t.cat !== "K1-5c"), ...parts.K1W, ...parts.K2_15, ...parts.K3]) };
   // the pullback reversal on its own, for the Backtest page (post3.py)
   for (const s of SETS) fs.writeFileSync(path.join(C.dataRoot(s), "play3-K2.jsonl"), parts.K2_12.filter((t) => t.set === s).map(({ set, ...t }) => JSON.stringify({ ...t, setup: "K2" })).join("\n") + "\n");
   for (const [name, b] of Object.entries(books)) for (const s of SETS) fs.writeFileSync(path.join(C.dataRoot(s), `play3-${name}.jsonl`), b.filter((t) => t.set === s).map(({ set, ...t }) => JSON.stringify({ ...t, setup: name })).join("\n") + "\n");

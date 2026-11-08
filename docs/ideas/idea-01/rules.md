@@ -2037,6 +2037,17 @@ over the years, never in the book: S1, the 5m change of character on a straight 
 market at its close, the stop 0.1 ATR past the sweep, 1.5R (racer: 40 to 42 percent, -0.015, +0.024, -0.020R, it takes 8 of
 the 19 straight day locked trades and wins 7).
 
+## 2026-11-08 19:42, phase 8 round 20: levels as targets on the book's categories
+
+Written before the run. The trader: "adjust more levels, try more nexus/indicators/fib drawings mashups". The baseline is
+B5. Each category keeps its story, entry and stop, and its target is tried on the levels the system holds (racer grids m2,
+m1 and m4): K1 (the fake move continuation, the stop 1 ATR past the far side) at 1.2R, the nearest level from 1R to 2R, the
+first level from 0.5R; K2 (the pullback reversal, the stop 0.25 ATR past the sweep) at 1.2R, the nearest and first level, the
+1H and 4H internal leg's 0 and -0.236 (the trader's fib). 4 entries times 3 targets for K1, 7 targets for K2: 19 tries. A
+target replaces 1.2R in a category only when it is above 1.2R's R a trade in every period with its win rate no more than 5
+points lower. Then the book with the changes on the strict player, adopted only when it beats B5 on accounts and R.
+
+
 ## The register of tries
 
 | Date | Step | The rule in one line | Trades | Won | R a trade | Years held | Shuffled | Decision |
@@ -2097,4 +2108,5 @@ the 19 straight day locked trades and wins 7).
 | 2026-11-08 18:53 | P8 r16 | the straight days, every fact value against the 5m reversal at 1R, 1.2R and the nearest level, 20 shuffles | 1,713 tries | 0 values hold | luck 0.1 | 3 periods | | no progress on straight days: they are noise for every trade type, the edge is on the other paths |
 | 2026-11-08 18:56 | P8 r17 | the book B4: K1 and K2 at 1.2R and K3 (G1 off straight days) | 1 try | 55.8 percent | +0.251R, 21 passed, 2 failed | every period above 0R | | progress: the best book so far |
 | 2026-11-08 19:09 | P8 r18 | the first 5m close beyond without the wide Asia skip, the book B5 | 1 try | 55.9 percent | +0.245R, 21 passed, 1 failed, 106 a year | every period above 0R | | progress: a little, the current best book |
-| 2026-11-08 19:35 | P8 r19 | the 5m change of character on straight days, every stop and target, by the daily | 546 tries | none holds | the best about 0R in every period | 3 periods | takes 7 or 8 of 19 locked straight day trades | no progress: break even, shown on the Backtest page apart, not in the book |
+| 2026-11-08 19:33 | P8 r19 | the 5m change of character on straight days, every stop and target, by the daily | 546 tries | none holds | the best about 0R in every period | 3 periods | takes 7 or 8 of 19 locked straight day trades | no progress: break even, shown on the Backtest page apart, not in the book |
+| 2026-11-08 19:46 | P8 r20 | levels as targets on K1 and K2, the book B6 | 19 tries | B6 55.0 percent | +0.259R, 22 passed, 3 failed | every period above 0R | | not adopted: more failed accounts than B5 |
