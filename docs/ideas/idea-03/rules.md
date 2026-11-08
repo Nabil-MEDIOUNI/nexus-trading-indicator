@@ -827,6 +827,23 @@ cont-paths.jsonl --out cont`, `node cockpit/research/ideas/idea-03/cont-report.j
 4. Known at the moment: parts 1 to 4 at the touch, the break at its close, the map at the trade's moment.
 5. Cheapest change: the bucket edges and the 30 minutes. They are fixed here and not moved.
 
+## 2026-11-08 02:31, step 6: a bucket of one event decided the shuffled count
+
+The first run of `continuation.js` (02:30) printed a largest difference of 51.1 points, equal to the shuffled 95th
+percentile. The largest was the bucket "none" of the RSI divergence, with 1 event on a day with no other event. A
+shuffle within the day cannot move the kind of a lone event, so that bucket is the largest in the real count and in
+every shuffle, and the shuffled count read nothing. My rules of 02:22 set no floor on a bucket's size. That is the flaw.
+
+The correction, before the next count: a bucket with fewer than 30 events is still written in the table but left out of
+the shuffled count, in the real largest and in every shuffle, and it cannot count. 30 is the floor of step 4's shuffled
+count. Nothing else changes: the same kinds, buckets, intervals and rule for a share that counts. The run of 02:30 is
+kept as `continuation-shares-before-floor.json` and its numbers are not read again.
+
+Already seen in that run, and written here so it is not taken for a finding later: the touch minutes into London lead
+the list (a touch after 120 minutes is a continuation day 76.2 percent of the time). A touch in London's last hour
+leaves less time for a 5m change of character to close before London ends, so part of that share comes from how the
+kind of day is defined, not from the market. The report says so beside the bucket.
+
 ## The register of tries
 
 | Date | Step | The rule in one line | Trades | Won | R a trade | Years held | Shuffled | Decision |
@@ -838,3 +855,4 @@ cont-paths.jsonl --out cont`, `node cockpit/research/ideas/idea-03/cont-report.j
 | 2026-11-08 02:10 | 3 | the anatomy grid again, the random minute from the trigger's close | 640 cells, 3,040 in the main cell | 38.8 percent at 1.5R against 40.8 random | | 5m under random in 3 of 4 years | best +17.5 points against p95 12.7 | 5m not shown, 34 cells pass, all 15m path, a lead for the trader |
 | 2026-11-08 02:12 | 4 | the trader's trade on play_strict again, the random entry from the trigger's close, 480 variants | 2,163 named | 33.4 percent against 39.5 break even | -0.115R | 1 of 4 | best +0.412R against p95 0.433R | not shown, 2 variants pass the screen on 82 and 81 trades (15m, under the floor) |
 | 2026-11-08 02:12 | 5 | the trader's trade on the order's risk, printed while the cause of the 80R losers was looked for | 2,163 named, 2,093 with a risk of 0.1 percent or more | 33.4 percent, 33.6 | -0.082R on the order's risk, -0.056R on the 2,093 | 0 of 4 | | not shown, below the random entry -0.048R |
+| 2026-11-08 02:30 | 6 | (no floor on a bucket, withdrawn at 02:31) the share of continuation days by bucket, 26 features, 78 buckets | 4,494 events | 49.0 percent continuation | | | largest 51.1 points equal to p95 51.1 (a bucket of 1 event) | not read |
