@@ -65,7 +65,7 @@ function main() {
     for (const [fname, fn] of filters) {
       const s = items.filter((x) => x.c && fn(x));
       if (s.length < 100) continue;
-      const Rof = (x) => (x.play[0] === "w" ? x.play[1] : x.play[0] === "s" ? 0 : -1), win = (x) => (x.play[0] === "w" ? 1 : 0);
+      const Rof = (x) => (x.play[7] != null ? x.play[7] : x.play[0] === "w" ? x.play[1] : x.play[0] === "s" ? 0 : -1), win = (x) => (x.play[0] === "w" ? 1 : 0);
       const by = YEARS.map((y) => { const q = s.filter((x) => x.row.year === y); return { y, n: q.length, win: q.length ? mean(q.map(win)) : null, be: q.length ? 1 / (1 + mean(q.map((x) => x.play[1]))) : null, R: q.length ? mean(q.map(Rof)) : null }; });
       const yearsWon = by.filter((b) => b.n && (round === "r4" ? b.win > b.be : b.R > 0)).length, scratches = s.filter((x) => x.play[0] === "s").length, bs = s.filter((x) => x.play[4] != null);
       slices.push({ entry: e, rule: k, filter: fname, n: s.length, perYear: s.length / SPAN, winRate: mean(s.map(win)), breakEven: 1 / (1 + mean(s.map((x) => x.play[1]))), R: mean(s.map(Rof)), randomR: mean(bs.map((x) => x.play[4])), diff: mean(bs.map((x) => Rof(x) - x.play[4])), yearsWon, scratches, by, _s: s });
@@ -74,7 +74,7 @@ function main() {
   const counts = slices.filter((x) => x.yearsWon >= NEED_YEARS && x.perYear >= NEED_PER_YEAR && x.diff > 0);
   const rank = (a, b) => b.yearsWon - a.yearsWon || b.R - a.R;
   const best = (counts.length ? counts : slices.filter((x) => x.perYear >= NEED_PER_YEAR)).slice().sort(rank).slice(0, top);
-  for (const x of best) x.accounts = accountsInOrder(x._s.map((q) => ({ at: q.at, R: q.play[0] === "w" ? q.play[1] : q.play[0] === "s" ? 0 : -1 })).sort((a, b) => a.at - b.at));
+  for (const x of best) x.accounts = accountsInOrder(x._s.map((q) => ({ at: q.at, R: q.play[7] != null ? q.play[7] : q.play[0] === "w" ? q.play[1] : q.play[0] === "s" ? 0 : -1 })).sort((a, b) => a.at - b.at));
   const byWin = slices.filter((x) => x.perYear >= NEED_PER_YEAR).sort((a, b) => b.winRate - a.winRate).slice(0, 15);
   const strip = (x) => { const { _s, ...o } = x; return o; };
   const out = { idea: 3, round, plays, run: new Date().toISOString(), events: rows.length, tries: slices.length, counting: counts.length, best: best.map(strip), byWin: byWin.map(strip) };

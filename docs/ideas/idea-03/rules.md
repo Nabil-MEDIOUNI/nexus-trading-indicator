@@ -1128,6 +1128,24 @@ moment within 15 or 30 minutes, the touch in the first hour or after 120 minutes
 leans of step 6. A slice counts when its R a trade is above 0 in 7 of 8 years, it keeps 30 trades a year and beats the
 random entry. Then the best go to the strict player as the reversal did.
 
+## 2026-11-08 09:35, phase 2: the racer took every stop at -1R
+
+Found when round 6's continuation leader (+0.275R on the racer, every event) was set beside phase 1's strict numbers for
+the same trade: the win rates agree (40.4 percent at 2R on the racer, 40.9 on play_strict) but the R does not (+0.211R
+against -0.014R). `play_strict` fills a stop at the minute's open when that minute opens beyond it, and on small risks
+(a 5m close near the far side of the level, half the sweep's distance) the minutes often jump past the stop, so the
+losers average about -1.5R. The racer took every stop at exactly -1R. It favoured tight stops: G1's half stop and the
+continuation leaders. The strict judge of G1 caught part of it (racer +0.258R, strict +0.173R).
+
+**The fix.** `search.js` takes a stop as `play_strict` does: at the stop, or at the minute's open when it opens beyond.
+A scratch after the stop move the same. A gapped limit fill beyond the stop loses at its fill. The random entries the
+same. The real R is the play's 8th value and `score.js` and `yearly.js` read it. `cockpit/tests/idea03-search.test.js`
+fails on the old racer.
+
+**The rerun.** Every round's plays again on the three sets (r1, r3, r5, c1), then `yearly.js r4`, `r5` and `c1` again.
+Each round's earlier report is kept as `round-<n>-racer-at-1R.md` and not read again. The finalists already judged on
+play_strict (G, H) stand as judged. A leader of the rerun goes to play_strict before it is reported as a result.
+
 ## The register of tries
 
 | Date | Step | The rule in one line | Trades | Won | R a trade | Years held | Shuffled | Decision |
@@ -1149,3 +1167,4 @@ random entry. Then the best go to the strict player as the reversal did.
 | 2026-11-08 09:01 | P2 judge | the four finalists on play_strict, the read year and the unseen years 2019 to 2021, read once | 100, 70, 69, 56 unseen | 47.0, 45.7, 39.1, 41.1 percent at 1.2R | -0.127 to -0.349R | | random -0.05 to -0.16R | none held, round 4 changes the method |
 | 2026-11-08 09:08 | P2 r4 | rounds 1 and 3 plays, single filters and the family's edges, judged year by year 2019 to 2026 | 11,969 slices of 100 trades or more | 154 win in 7 of 8 years, G1 41.9 percent at 2R | +0.258R racer | 8 of 8 | random +0.107R | four finalists for the strict player |
 | 2026-11-08 09:16 | P2 r5 | G1 with the stop moved to the entry at +1R or +0.8R, 50 or 60 percent, 1.5R to 2.5R, and the skips of its losers | 126 slices of 100 trades or more | the stop move lowers R (G1 +0.258R, moved +0.173R), the RSI skip 43.6 percent at 2R | +0.309R racer | 7 of 8 | random +0.103R | the stop stays, the RSI skip goes to the strict player |
+| 2026-11-08 09:30 | P2 r6 | continuation on the racer, 3 entries, 4 stops, 5 targets, 18 filters | 980 slices of 100 trades or more | 42.5 percent at 2R every event | +0.275R racer | 8 of 8 | random +0.146R | withdrawn at 09:35: the racer took stops at -1R |

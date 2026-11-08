@@ -96,16 +96,16 @@ function targetOf(t, side, p, risk, levels) {
 
 // one fill's path: the running worst (from the fill minute) and best (from the next minute) prices, in price
 function pathOf(m1, sil, i0, t0, side) {
-  const end = t0 + HOLD, s = silenceIn(sil, t0, end), lim = s ? s[0] : end, worst = [], best = [], times = [];
+  const end = t0 + HOLD, s = silenceIn(sil, t0, end), lim = s ? s[0] : end, worst = [], best = [], times = [], opens = [];
   let w = -Infinity, b = -Infinity, k = i0;
   for (; k < m1.length && m1[k].time < lim; k++) {
     const bar = m1[k];
     w = Math.max(w, side === 1 ? -bar.low : bar.high); // the adverse price, signed so that larger is worse
     if (k > i0) b = Math.max(b, side === 1 ? bar.high : -bar.low);
-    worst.push(w); best.push(b); times.push(bar.time);
+    worst.push(w); best.push(b); times.push(bar.time); opens.push(bar.open);
   }
   const last = times.length ? times[times.length - 1] : null;
-  return { worst, best, times, unresolved: s || last == null || last < end - HOUR ? "unknown" : "open" };
+  return { worst, best, times, opens, unresolved: s || last == null || last < end - HOUR ? "unknown" : "open" };
 }
 const firstAt = (arr, v) => { let lo = 0, hi = arr.length; while (lo < hi) { const m = (lo + hi) >> 1; if (arr[m] < v) lo = m + 1; else hi = m; } return lo < arr.length ? lo : -1; };
 // the result of a stop and a target on a path: "w" | "l" | "o" | "u", the exit minute, and the best R before the exit
@@ -118,7 +118,9 @@ function resolve(P, side, p, stop, target) {
   if (ks >= 0) {
     // the best the trade got in R before its stop minute (best is signed: the high on a long, minus the low on a short)
     const b = ks > 0 ? P.best[ks - 1] : -Infinity, favour = Number.isFinite(b) ? (side === 1 ? b - p : p + b) : 0;
-    return { r: "l", at: P.times[ks], best: Math.round(Math.max(0, favour / risk) * 100) / 100, after: kt >= 0 }; // after: the target traded later, within the 24 hours
+    // a minute that opens beyond the stop fills it at the open, as play_strict does (rules.md 2026-11-08 09:35)
+    const fillAt = ks > 0 && (side === 1 ? P.opens[ks] < stop : P.opens[ks] > stop) ? P.opens[ks] : stop;
+    return { r: "l", at: P.times[ks], best: Math.round(Math.max(0, favour / risk) * 100) / 100, after: kt >= 0, R: Math.round((side * (fillAt - p) / risk) * 1000) / 1000 }; // after: the target traded later, within the 24 hours
   }
   return { r: P.unresolved === "open" ? "o" : "u", at: null };
 }
@@ -131,7 +133,7 @@ function resolveMoved(m1, sil, i0, t0, side, p, stop, target, beR) {
   for (let k = i0; k < m1.length && m1[k].time < lim; k++) {
     const b = m1[k], lo = b.low, hi = b.high; last = b.time;
     const stopNow = moved ? p : stop;
-    if (side === 1 ? lo <= stopNow : hi >= stopNow) return { r: moved ? "s" : "l", at: b.time, best: Math.round(best * 100) / 100 };
+    if (side === 1 ? lo <= stopNow : hi >= stopNow) { const px = k > i0 && (side === 1 ? b.open < stopNow : b.open > stopNow) ? b.open : stopNow; return { r: moved ? "s" : "l", at: b.time, best: Math.round(best * 100) / 100, R: Math.round((side * (px - p) / risk) * 1000) / 1000 }; }
     if (k > i0 && (side === 1 ? hi > target : lo < target)) return { r: "w", at: b.time };
     best = Math.max(best, side * ((side === 1 ? hi : lo) - p) / risk);
     if (!moved && (side === 1 ? hi >= moveAt : lo <= moveAt)) moved = true; // effective from the next minute
@@ -197,9 +199,9 @@ function main() {
             for (const tg of G.targets) {
               const T2 = targetOf(tg, side, p, risk, G.paths ? P.levels : levels);
               // a gapped fill beyond the stop is a loss at once, a fill past the target a win (the order was placed at p)
-              const o = side * (f.price - stop) <= 0 ? { r: "l", at: f.t, best: 0 } : S.be ? resolveMoved(m1, sil, f.i, f.t, side, p, stop, T2.price, S.be) : resolve(path0, side, p, stop, T2.price);
-              const base = draws.map((d) => { const st = d.price - side * risk, tp = d.price + side * T2.r * risk; const q = resolve(d.P, side, d.price, st, tp); const q2 = S.be ? resolveMoved(m1, sil, d.i, d.t, side, d.price, st, tp, S.be) : q; return q2.r === "w" ? T2.r : q2.r === "l" ? -1 : q2.r === "s" ? 0 : null; }).filter((v) => v != null);
-              res[`${S.id}|${tg}`] = [o.r, Math.round(T2.r * 100) / 100, o.at ? Math.round((o.at - f.t) / MIN) : null, o.best == null ? null : o.best, base.length ? Math.round((base.reduce((s, v) => s + v, 0) / base.length) * 1000) / 1000 : null, o.after ? 1 : 0, Math.round(risk / p * 1e5) / 1e3];
+              const o = side * (f.price - stop) <= 0 ? { r: "l", at: f.t, best: 0, R: Math.round((side * (f.price - p) / (side * (p - stop))) * 1000) / 1000 } : S.be ? resolveMoved(m1, sil, f.i, f.t, side, p, stop, T2.price, S.be) : resolve(path0, side, p, stop, T2.price);
+              const base = draws.map((d) => { const st = d.price - side * risk, tp = d.price + side * T2.r * risk; const q = resolve(d.P, side, d.price, st, tp); const q2 = S.be ? resolveMoved(m1, sil, d.i, d.t, side, d.price, st, tp, S.be) : q; return q2.r === "w" ? T2.r : q2.r === "l" || q2.r === "s" ? q2.R : null; }).filter((v) => v != null);
+              res[`${S.id}|${tg}`] = [o.r, Math.round(T2.r * 100) / 100, o.at ? Math.round((o.at - f.t) / MIN) : null, o.best == null ? null : o.best, base.length ? Math.round((base.reduce((s, v) => s + v, 0) / base.length) * 1000) / 1000 : null, o.after ? 1 : 0, Math.round(risk / p * 1e5) / 1e3, o.r === "w" ? Math.round(T2.r * 100) / 100 : o.R == null ? null : o.R];
             }
           }
           row.plays[E.id] = { fillAt: f.t, wait: Math.round((f.t - armAt) / MIN), x, p, res };

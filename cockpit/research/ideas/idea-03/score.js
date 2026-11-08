@@ -150,10 +150,10 @@ function main() {
     for (const [fname, fn] of FILTERS[round]) {
       const s = items.filter((x) => x.c && fn(x));
       if (s.length < 30) continue;
-      const Rs = s.map((x) => (x.play[0] === "w" ? x.play[1] : -1)), wins = s.filter((x) => x.play[0] === "w").length, tR = mean(s.map((x) => x.play[1]));
+      const Rs = s.map((x) => (x.play[7] != null ? x.play[7] : x.play[0] === "w" ? x.play[1] : -1)), wins = s.filter((x) => x.play[0] === "w").length, tR = mean(s.map((x) => x.play[1]));
       const bs = s.filter((x) => x.play[4] != null);
-      const byYear = Object.fromEntries(YEARS.map((y) => { const q = s.filter((x) => x.row.year === y); return [y, { n: q.length, R: mean(q.map((x) => (x.play[0] === "w" ? x.play[1] : -1))) }]; }));
-      slices.push({ entry: e, rule: k, filter: fname, n: s.length, perYear: s.length / years, winRate: wins / s.length, wilsonLow: wilsonLow(wins, s.length), breakEven: 1 / (1 + tR), R: mean(Rs), randomR: mean(bs.map((x) => x.play[4])), diff: mean(bs.map((x) => (x.play[0] === "w" ? x.play[1] : -1) - x.play[4])), yearsUp: YEARS.filter((y) => byYear[y].n && byYear[y].R > 0).length, byYear, _s: s });
+      const byYear = Object.fromEntries(YEARS.map((y) => { const q = s.filter((x) => x.row.year === y); return [y, { n: q.length, R: mean(q.map((x) => (x.play[7] != null ? x.play[7] : x.play[0] === "w" ? x.play[1] : -1))) }]; }));
+      slices.push({ entry: e, rule: k, filter: fname, n: s.length, perYear: s.length / years, winRate: wins / s.length, wilsonLow: wilsonLow(wins, s.length), breakEven: 1 / (1 + tR), R: mean(Rs), randomR: mean(bs.map((x) => x.play[4])), diff: mean(bs.map((x) => (x.play[7] != null ? x.play[7] : x.play[0] === "w" ? x.play[1] : -1) - x.play[4])), yearsUp: YEARS.filter((y) => byYear[y].n && byYear[y].R > 0).length, byYear, _s: s });
     }
   }
   // the account for the slices worth it: above break even, 100 trades or more
