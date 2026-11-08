@@ -1431,6 +1431,14 @@ the 15m turned or not, the push before the trigger, the risk, the turning leg's 
 15m, 1H and 4H structure, EMAs, RSI and last break) and splits each bucket by the kind of day and the win rate. No rule
 is chosen from it. `docs/ideas/idea-03/discovery-trigger.md`.
 
+## 2026-11-08 12:15, phase 6 step 1: the geometry after the 5m change of character, observations only
+
+Written before `geometry.js` runs (`IDEA_03_PROMPT.md` section 11). For every 5m change of character against the sweep
+inside London, 2019 to 2026: from its close, the first level price reaches the trade's way (the other Asia side, the
+London open, the untaken previous 4H, day and week highs and lows, the 15m, 1H and 4H swing points at the trigger) and
+when, and the deepest point beyond the sweep extreme before that level, in 15m ATR, split by the kind of day. The stop
+and target categories of step 2 are written from it in their own section before they are played.
+
 ## The register of tries
 
 | Date | Step | The rule in one line | Trades | Won | R a trade | Years held | Shuffled | Decision |
