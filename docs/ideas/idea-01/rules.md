@@ -2061,6 +2061,21 @@ category with none stays whole) is adopted only when it beats B5 on accounts and
 trades a year.
 
 
+## 2026-11-08 19:53, phase 8 round 22: the 5m reversal works in stretches, the stretch read from trades already closed
+
+The trader (2026-11-08 19:52): "you're supposed to have the trades like i have in review, by will not force, example
+yesterday there's been so much potential on reversal 5min trades, what makes you not have them? maybe we need a category
+meant for 5min reverse". The plain 5m reversal (RVM12) took all five of 6 and 7 Nov and won them, but breaks even over the
+years, and its months swing (Feb and Mar 2026 +0.20 and +0.22R, Apr -0.15R, May +0.23R, Jun -0.17R). Written before the run.
+
+**The stretch** (`stretch.js`), read only from 5m reversal trades of any coin that closed before the trade's fill: R1, the
+last 20 closed trades sum above 0R. R2, the last 50 closed trades sum above 0R. D1, a 5m reversal of the same London session
+(any coin) already reached its target before the fill. On the strict 5m reversal (RVM12 at 1.2R, RVM10 at 1R, RVM at the
+nearest level), every day and straight days apart. 3 rules, 3 setups, 2 day sets: 18 tries. **A rule holds** when the kept
+trades are above 0R in each of 2019 to 2021, 2022 to Nov 2025 and the last year with 30 trades or more. A rule that holds
+becomes K4, joins the book only if the book beats B5 on accounts and R a trade.
+
+
 ## The register of tries
 
 | Date | Step | The rule in one line | Trades | Won | R a trade | Years held | Shuffled | Decision |
@@ -2123,4 +2138,5 @@ trades a year.
 | 2026-11-08 19:09 | P8 r18 | the first 5m close beyond without the wide Asia skip, the book B5 | 1 try | 55.9 percent | +0.245R, 21 passed, 1 failed, 106 a year | every period above 0R | | progress: a little, the current best book |
 | 2026-11-08 19:33 | P8 r19 | the 5m change of character on straight days, every stop and target, by the daily | 546 tries | none holds | the best about 0R in every period | 3 periods | takes 7 or 8 of 19 locked straight day trades | no progress: break even, shown on the Backtest page apart, not in the book |
 | 2026-11-08 19:43 | P8 r20 | levels as targets on K1 and K2, the book B6 | 19 tries | B6 55.0 percent | +0.259R, 22 passed, 3 failed | every period above 0R | | not adopted: more failed accounts than B5 |
-| 2026-11-08 19:52 | P8 r21 | confluence on each category of B5, every fact value, 20 shuffles each | about 3,100 tries | 2 lifting values | luck up to 3 and 4 | 3 periods | | no progress: B5 stays |
+| 2026-11-08 19:50 | P8 r21 | confluence on each category of B5, every fact value, 20 shuffles each | about 3,100 tries | 2 lifting values | luck up to 3 and 4 | 3 periods | | no progress: B5 stays |
+| 2026-11-08 19:56 | P8 r22 | the stretch of the 5m reversal from trades closed before (R1, R2, D1) | 18 tries | D1 at 1.2R 48.6 percent | +0.055R, 59 a year, finds 0 locked winners | 3 periods barely above 0R | | no progress: not adopted |

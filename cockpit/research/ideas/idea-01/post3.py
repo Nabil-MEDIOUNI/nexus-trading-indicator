@@ -39,6 +39,7 @@ WORDS = {
     "K2": "Idea 1, pullback reversal: London retraced first, the daily swing with the trade, at the 5m change of character's close, stop 0.25 ATR past the sweep, 1.2R",
     # phase 8 round 18 (rules.md 2026-11-08 19:05): the first 5m close beyond without the wide Asia skip, in the book B5
     "K1W-5c": "Idea 1, fake move continuation: London moved the other way first, the first 5m close beyond, stop 1 ATR past the far side, 1.2R, the coins skip only",
+    "R5": "Idea 1, the 5m reversal, your style (not in the book, 48.5 percent, -0.04R over 2019 to 2026, shown for the last year): at the 5m change of character's close, stop 0.25 ATR past the sweep, 1R",
     # phase 8 round 19b (rules.md 2026-11-08 19:35): the trader's straight day trades, apart from the book
     # phase 8 round 17 (rules.md 2026-11-08 18:53): the 15m reversal on days that are not straight
     "K3": "Idea 1, 15m reversal off straight days: London moved the other way or pulled back first, the 15m change of character within 60 min, stop half the sweep, 2R",
@@ -59,12 +60,16 @@ def findings():
         # trader's straight day trades apart (S1, not in the book). The older books are left off: B5 replaces them
         with open(os.path.join(root, "play3-B5.jsonl"), encoding="utf-8") as f:
             rows = [json.loads(x) for x in f if x.strip()]
-        with open(os.path.join(root, "play3-S1.jsonl"), encoding="utf-8") as f:
-            rows += [
-                dict(json.loads(x), cat="S1")
-                for x in f
-                if x.strip() and json.loads(x).get("exit") in ("target", "stop")
-            ]
+        # round 22 (rules.md 19:53): the plain 5m reversal at 1R, the trader's style, apart from the book: it finds 19 of the 23
+        # locked winners by its own rule and sits just under 0R over 2019 to 2026
+        # (the last year only, where the trader's Reviews trades are, so the book's own numbers stay readable on the page)
+        if set_ == "sealed":
+            with open(os.path.join(root, "play3-RVM10.jsonl"), encoding="utf-8") as f:
+                rows += [
+                    dict(json.loads(x), cat="R5")
+                    for x in f
+                    if x.strip() and json.loads(x).get("exit") in ("target", "stop")
+                ]
         for t in rows:
             words = WORDS[t["cat"]]
             out.append(
