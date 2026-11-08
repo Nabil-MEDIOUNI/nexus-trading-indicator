@@ -5,6 +5,7 @@ Written by `node cockpit/research/ideas/idea-03/scoreboard.js` on the trades of 
 | Setup | Trades | A year | Win rate | Median target | R a trade | Accounts at 1 percent | Accounts at 0.5 percent | Longest losing streak | Closed within 5 min | Within 15 min | Alert to fill (min) | In the trade (min) | Years above 0R | Locked trades found |
 |---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|
 | B0 | 3801 | 484 | 33.7 | 1.524R | -0.086 | 38 passed, 51 failed | 12 passed, 23 failed | 22 | 8.5 | 21.3 | 57 | 55 | 2 of 8 | 17 of 23, Claude's 1 of 7 |
+| B0RD | 238 | 30 | 44.1 | 1.526R | 0.167 | 4 passed, 0 failed | 2 passed, 0 failed | 9 | 5.9 | 17.6 | 51 | 61 | 6 of 8 | 1 of 23, Claude's 0 of 7 |
 | C1 | 703 | 90 | 43.8 | 2R | 0.175 | 20 passed, 6 failed | 7 passed, 2 failed | 11 | 23.3 | 43.7 | 4 | 22 | 7 of 8 | 0 of 23, Claude's 0 of 7 |
 | C4a | 700 | 89 | 42.7 | 2R | 0.259 | 23 passed, 2 failed | 10 passed, 1 failed | 13 | 2 | 11.4 | 4 | 80 | 7 of 8 | 0 of 23, Claude's 0 of 7 |
 | C4b | 506 | 64 | 49.6 | 1.5R | 0.216 | 13 passed, 2 failed | 6 passed, 0 failed | 9 | 6.9 | 23.9 | 4 | 46 | 8 of 8 | 0 of 23, Claude's 0 of 7 |
@@ -17,3 +18,4 @@ Written by `node cockpit/research/ideas/idea-03/scoreboard.js` on the trades of 
 | D2 | 6115 | 779 | 35.6 | 2R | 0.019 | 73 passed, 36 failed | 29 passed, 16 failed | 18 | 3.7 | 11.9 | 23 | 94 | 6 of 8 | 9 of 23, Claude's 6 of 7 |
 | D3 | 6913 | 880 | 42.5 | 1.5R | 0.041 | 84 passed, 28 failed | 38 passed, 16 failed | 17 | 4.3 | 15.6 | 5 | 63 | 6 of 8 | 5 of 23, Claude's 6 of 7 |
 | G1 | 571 | 73 | 41.5 | 2R | 0.173 | 14 passed, 5 failed | 5 passed, 1 failed | 11 | 3.7 | 12.4 | 44 | 63 | 6 of 8 | 3 of 23, Claude's 1 of 7 |
+| R15 | 2092 | 266 | 37 | 2R | 0.046 | 40 passed, 16 failed | 16 passed, 8 failed | 17 | 2.9 | 10.3 | 85 | 69 | 4 of 8 | 3 of 23, Claude's 1 of 7 |

@@ -1419,6 +1419,7 @@ whose win rate is at least 8 points above the path's, the best three by win rate
 of the three. The test years together beside every trade. Every pair counts as a try (written in the register as the
 number of pairs read). Progress as before: better in at least 4 of 5 test years at 30 trades a year or more.
 
+
 ## The register of tries
 
 | Date | Step | The rule in one line | Trades | Won | R a trade | Years held | Shuffled | Decision |
@@ -1447,3 +1448,6 @@ number of pairs read). Progress as before: better in at least 4 of 5 test years 
 | 2026-11-08 10:44 | P3 r4 | the losers' skips of C4a and G1, chosen walk-forward on the years before each test year 2022 to 2026 | C4a 246 test trades, G1 126 | C4a 50.0 percent at 2R | C4a +0.477R | 5 of 5 test years better | | C4a progress (11 passed, 0 failed), G1 none |
 | 2026-11-08 11:20 | P3 r5 | the first story to form decides, D1 to D3, and walk-forward skips on them | 3 decisions, 6,133 to 6,913 trades | D3 42.5 percent at 1.5R | +0.005 to +0.041R | 5 to 6 of 8 | | no progress: a coin flip on every touch, the stories split are flat too |
 | 2026-11-08 11:29 | P3 r6 | a logistic regression on 24 facts per story of D1, fit walk-forward | push 820 kept test trades, reversal 286 | 42.8 and 40.9 percent | +0.035R and +0.029R | 2 and 3 of 5 test years better | | no progress, the guard hands the reversal side to the trader |
+| 2026-11-08 11:48 | P4 r1-4 | 13 new facts (RSI regimes, volume against its time of day, absorption, the turning leg, the regime, the draw, displacement, body, SMT, EMAs, a gap) as skips and takes, walk-forward, on B0, R15, CB2, CX2 | 8 readings | no single fact better in 4 of 5 test years | | | | no progress alone. Leads over every year: absorption lifts the continuation, reversals better with the daily trend in the push's way |
+| 2026-11-08 11:52 | P4 r5 | pairs of facts as AND conditions, walk-forward, the best three per test year | 15,685 pairs read on 4 paths | CX2 40.8 percent at 2R, B0 36.7 | CX2 +0.187R, B0 +0.000R | 4 of 5 test years on CX2, B0, CB2 | | CX2 and B0 progress, B0 still at 0R. Lead: B0 with a retrace first and the daily with the trade |
+| 2026-11-08 11:55 | P4 r6 | the paths as one decision, one trade per coin and day: G1, C5, and B0RD (the 5m reversal with a retrace first and the daily with the trade) | 1,096 trades, 140 a year | 44.7 percent | +0.265R | | | progress: 32 passed and 5 failed against 30 and 6, at 0.5 percent 15 and 0. B0RD finds 1 of 23 locked |
