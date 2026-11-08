@@ -1939,6 +1939,28 @@ for A: 15 tries. Read every year, the honest years (2019 to 2021, Nov 2025 to No
 trade, accounts at 1 percent, and with one trade per coin and day, the whole set as a book.
 
 
+## 2026-11-08 18:02, phase 8 round 14: the continuation day signs as continuation stories
+
+Written before the run. Round 6b read, every year, which reversal moments fall on continuation days: the move also took the
+previous day's level (72.7 percent continuation), a sweep of 1 ATR or more (56.6). Round 14 turns them into continuation
+stories beside round 13's, read at the continuation's own moment from candles closed by it (`cont14.js`): P, the push took
+the previous day's untaken level on that side by the moment. D, the push went 1 15m ATR or more past the Asia level by the
+moment. P or D, either. On round 13's 4 entries, its stop (1 ATR past the far side), its skips and the trader's floor, at
+1.2, 1.5 and 2R: 3 stories, 4 entries, 3 targets, 36 tries. The readings came from every year, so no year is honest for
+them: a story holds only when it is above 0R on 2019 to 2021, on 2022 to Nov 2025 and on the last year apart, for an entry
+and target. Then the book of every story that holds beside round 13's, one trade per coin and day.
+
+
+## 2026-11-08 18:08, phase 8 round 13 on the strict player: the fake move family confirmed or not
+
+Written before the run. Round 13's numbers come from the racer (`search.js`). The family is played again on the Cockpit's
+strict player (`play3.py`, play_strict), as C5 was: the story from the case file (London's path to the touch "fake first"),
+the skips (4 or more coins at the same side by the touch, an Asia range over 1.25 times its usual, a risk over 1 percent),
+the stop 1 15m ATR past the far side, a market at the moment's close. The four moments (the first 5m and 15m close beyond,
+the first 5m and 15m break) at 1.2 and 1.5R: 8 setups K1-*, no new choice. Read as round 13: the honest years apart, the book
+of the four entries one trade per coin and day, accounts in real order. The family stands only if the strict player agrees.
+
+
 ## The register of tries
 
 | Date | Step | The rule in one line | Trades | Won | R a trade | Years held | Shuffled | Decision |
@@ -1992,4 +2014,6 @@ trade, accounts at 1 percent, and with one trade per coin and day, the whole set
 | 2026-11-08 17:24 | P8 r11 | the entry after the second sweep, near targets, 5m and 15m, D1 and D2 | 16 tries | 5m D1 at the Asia middle 33 percent | +0.103R then +0.085R | 2019 to 2023, 2024 to 2026 | | no progress: near break even, no high win rate |
 | 2026-11-08 17:48 | P8 r9 | every fact on every grid, the trader's floor, 10 shuffles | 8,364,332 tries | the 10 strongest 14.0 percent | -0.125R, shuffles -0.245 to +0.205R | 2022 to 2026 | | no progress: the screening of facts ends here |
 | 2026-11-08 17:49 | P8 r12 | the phase 6 book, G1 and RVMK skip the continuation day signs | 1 try | 46.4 percent on the honest years | +0.306R against +0.289R, fewer trades and accounts | honest years | | a wash: it helps RVMK and hurts G1. The continuation categories hold best on the honest years |
-| 2026-11-08 17:55 | P8 r13 | the fake move and absorption continuation stories on 4 entries, 1.2, 1.5 and 2R | 15 tries | the book at 1.2R 58.5 percent | +0.263R, 12 passed, 0 failed | 2019 to 2026, honest years 57.1 percent | every F entry positive in both periods | progress: the first category family that holds |
+| 2026-11-08 17:51 | P8 r13 | the fake move and absorption continuation stories on 4 entries, 1.2, 1.5 and 2R | 15 tries | the book at 1.2R 58.5 percent | +0.263R, 12 passed, 0 failed | 2019 to 2026, honest years 57.1 percent | every F entry positive in both periods | progress: the first category family that holds |
+| 2026-11-08 18:08 | P8 r14 | the continuation day signs (P, D, P or D) on round 13's entries | 36 tries | none holds | mostly below 0R | 3 periods | | no progress: the move is spent by that moment |
+| 2026-11-08 18:16 | P8 r13s | the fake move family on the strict player, 8 setups, no new choice | 0 new tries | the book at 1.2R 58.9 percent | +0.275R, 11 passed, 0 failed | 2019 to 2026, each period positive | every entry positive in every period | confirmed |

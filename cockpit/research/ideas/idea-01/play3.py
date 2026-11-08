@@ -185,6 +185,13 @@ SETUPS = {
 }
 
 
+# phase 8 round 13 on the strict player (rules.md 2026-11-08 18:08): the fake move family, C5's story, skips and stop on the
+# four continuation moments at 1.2 and 1.5R
+for _moment, _tag in (("first close", "5c"), ("15m first close", "15c"), ("break", "5b"), ("15m break", "15b")):
+    for _target in (1.2, 1.5):
+        SETUPS[f"K1-{_tag}-{_target}"] = dict(SETUPS["C5"], moment=_moment, target=_target)
+
+
 def atr15(b15, at, n=14):
     """The 15m average range (ATR 14) of the candles closed by `at`, as search.js and pierce.js read it."""
     k = 0
