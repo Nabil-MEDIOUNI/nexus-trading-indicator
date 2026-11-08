@@ -431,7 +431,7 @@ Nothing is asked of the trader. What was never tested, each on the book of phase
 `rules.md` before it runs, read on the test years 2022 to 2026, kept only when it lifts the win rate, the trades a year or
 the accounts:
 
-1. Taking part of the profit early: half at 1R, the rest to the category's target, the stop of the rest unchanged.
+1. ~~Taking part of the profit early~~: dropped. The trader: "i don't do partial profits, i enter a full trade only".
 2. Entering on the pullback into the gap the turning candle leaves, instead of at its close.
 3. The first level back as the target (the London open on half the reversal days), also under 1R, shown beside the
    trader's 1R floor for the trader to judge.
