@@ -37,8 +37,10 @@ WORDS = {
     "K1-15b": "Idea 1, fake move continuation: London moved the other way first, the first 15m break with the push, stop 1 ATR past the far side, 1.2R, skips",
     # phase 8 round 15 (rules.md 2026-11-08 18:29): the pullback reversal, every period above 0R
     "K2": "Idea 1, pullback reversal: London retraced first, the daily swing with the trade, at the 5m change of character's close, stop 0.25 ATR past the sweep, 1.2R",
+    # phase 8 round 18 (rules.md 2026-11-08 19:05): the first 5m close beyond without the wide Asia skip, in the book B5
+    "K1W-5c": "Idea 1, fake move continuation: London moved the other way first, the first 5m close beyond, stop 1 ATR past the far side, 1.2R, the coins skip only",
 }
-K1 = ("K1-5c", "K1-15c", "K1-5b", "K1-15b")
+K1 = ("K1W-5c", "K1-15c", "K1-5b", "K1-15b")
 
 
 def clock(ms):
