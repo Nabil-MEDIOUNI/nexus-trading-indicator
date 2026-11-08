@@ -58,7 +58,7 @@ function main() {
       L.push("");
     }
   }
-  fs.writeFileSync(path.join(__dirname, "../../../../docs/ideas/idea-01/fibread.md"), L.join("\n") + "\n");
+  fs.writeFileSync(path.join(__dirname, `../../../../docs/ideas/idea-01/${SEQ ? "seqread" : "fibread"}.md`), L.join("\n") + "\n");
   console.log(L.join("\n").slice(0, 9000));
 }
 
