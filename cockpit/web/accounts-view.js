@@ -80,7 +80,7 @@
   document.addEventListener("keydown", (e) => { if ((e.key === "Enter" || e.key === " ") && e.target.matches && e.target.matches("#accountsBody tr.ac-row, #accountsBody tr.ac-trade")) { e.preventDefault(); e.target.click(); } });
   addEventListener("resize", () => { if (shown && data) paint(); });
   document.addEventListener("nexus-fresh", () => { data = null; open.clear(); if (shown) load(); });
-  function show() { shown = true; document.title = "Accounts | Nexus Cockpit"; paint(); load(); clearInterval(timer); timer = setInterval(() => { if (!document.hidden) load(); }, 30000); }
+  function show() { shown = true; paint(); load(); clearInterval(timer); timer = setInterval(() => { if (!document.hidden) load(); }, 30000); }
   function hide() { shown = false; clearInterval(timer); }
   root.AccountsView = { show, hide, load };
 })(window);

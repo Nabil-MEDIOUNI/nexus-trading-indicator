@@ -1354,3 +1354,39 @@ test("on a tablet the watchlist opens over the chart and the chart keeps its wid
   await page.locator('#cvRail [data-panel="watchlist"]').click();
   await expect(page.locator("#cvSide")).toBeHidden();
 });
+
+// Round 6 (2026-11-09): on a phone the indicator and drawing settings were 358px wide with the modules in a 200px column,
+// the settings cut off at the right edge. Now each is a sheet as wide as the screen, the modules one row that scrolls sideways.
+test("a phone: the indicator and drawing settings are sheets as wide as the screen, nothing cut, every control 44px", async ({ page }) => {
+  await openChart(page);
+  const b0 = await bar(page, -40), b1 = await bar(page, -20);
+  const a = await at(page, b0.time, b0.high), z = await at(page, b1.time, b1.low);
+  await page.keyboard.press("Alt+Shift+R");
+  await page.mouse.click(a.x + 3, a.y + 3); await page.mouse.click(z.x + 3, z.y - 3);
+  await page.waitForFunction(() => ChartView.tools.list.length === 1);
+  await page.setViewportSize({ width: 390, height: 844 });
+  const fit = (sel) => page.evaluate((s) => {
+    const d = document.querySelector(s), r = d.getBoundingClientRect(), vw = document.documentElement.clientWidth;
+    const cut = [...d.querySelectorAll(".ind-page *, .ind-body:not(.paged) *")].filter((e) => e.getClientRects().length && e.getBoundingClientRect().right > r.right + 1).map((e) => e.id || e.className);
+    const small = [...d.querySelectorAll("button, select, input:not([type=checkbox])")].filter((e) => e.getClientRects().length).filter((e) => e.getBoundingClientRect().height < 44).map((e) => e.id || e.textContent.trim());
+    return { left: Math.round(r.left), right: Math.round(vw - r.right), cut, small };
+  }, sel);
+  await page.evaluate(() => document.querySelector('#cvLegend .lg-row[data-lg="nexus"] [data-lg-act="gear"]').click());
+  await expect(page.locator("#indDlg")).toBeVisible();
+  expect(await fit("#indDlg")).toEqual({ left: 0, right: 0, cut: [], small: [] });
+  const nav = page.locator("#indDlgBody .ind-nav");
+  const tops = await nav.locator("button").evaluateAll((bs) => new Set(bs.map((b) => Math.round(b.getBoundingClientRect().top))).size);
+  expect(tops).toBe(1); // one row
+  expect(await nav.evaluate((n) => n.classList.contains("x-fade") && n.scrollWidth > n.clientWidth)).toBe(true); // it scrolls sideways and fades
+  await nav.locator('[data-page="Liquidity Swings"]').click();
+  await expect(nav.locator('[aria-current="true"]')).toHaveText(/Liquidity Swings/);
+  expect(await nav.evaluate((n) => { const c = n.querySelector('[aria-current="true"]').getBoundingClientRect(), r = n.getBoundingClientRect(); return c.left >= r.left - 1 && c.right <= r.right + 1; })).toBe(true); // the open module in view
+  await page.locator("#indDlgCancel").click();
+  await page.evaluate(() => ChartView.tools.openSettings(ChartView.tools.list[0]));
+  await expect(page.locator("#dtDlg")).toBeVisible();
+  for (const tab of ["style", "coords", "vis"]) {
+    await page.locator(`#dtDlg [data-tab="${tab}"]`).click();
+    expect(await fit("#dtDlg"), tab).toEqual({ left: 0, right: 0, cut: [], small: [] });
+  }
+  await page.locator("#dtDlgCancel").click();
+});

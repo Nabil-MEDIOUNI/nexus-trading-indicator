@@ -2480,3 +2480,33 @@ test.describe("round 5: dialogs, the top bar and Settings on every device", () =
     expect(Math.abs(span - says)).toBeLessThanOrEqual(1);
   });
 });
+
+test.describe("round 6: what round 5 left", () => {
+  test("the notifications on a tablet and a computer: the head's line runs from edge to edge of the dialog", async ({ page }) => {
+    for (const [w, h] of [[768, 1024], [1280, 800]]) {
+      await page.setViewportSize({ width: w, height: h });
+      await home(page);
+      await page.locator("#alertsBtn").click();
+      await expect(page.locator("#inboxDlg")).toBeVisible();
+      const [dlg, head] = await page.evaluate(() => [document.getElementById("inboxDlg"), document.querySelector("#inboxDlg .inbox-head")].map((e) => { const r = e.getBoundingClientRect(); return { l: Math.round(r.left), r: Math.round(r.right) }; }));
+      expect(Math.abs(head.l - dlg.l), `${w}px`).toBeLessThanOrEqual(1); // the dialog's 1px border
+      expect(Math.abs(dlg.r - head.r), `${w}px`).toBeLessThanOrEqual(1);
+      await page.keyboard.press("Escape");
+    }
+  });
+
+  test("Today's log on a phone: the filters are one row that scrolls sideways and fades, the one picked in view", async ({ page }) => {
+    await page.setViewportSize({ width: 390, height: 844 });
+    await home(page);
+    await page.locator("#dayLogBtn").click();
+    await expect(page.locator("#dayLog")).toBeVisible();
+    const seg = page.locator("#dayLogKinds");
+    await expect(seg.locator("button")).toHaveCount(7);
+    expect(await seg.locator("button").evaluateAll((bs) => new Set(bs.map((b) => Math.round(b.getBoundingClientRect().top))).size)).toBe(1);
+    expect(await seg.evaluate((s) => s.scrollWidth > s.clientWidth && s.classList.contains("x-fade") && s.classList.contains("fade-r"))).toBe(true);
+    await seg.locator('[data-log-kind="check"]').click();
+    await expect(seg.locator('[data-log-kind="check"]')).toHaveAttribute("aria-pressed", "true");
+    expect(await seg.evaluate((s) => { const b = s.querySelector('[aria-pressed="true"]').getBoundingClientRect(), r = s.getBoundingClientRect(); return b.left >= r.left - 1 && b.right <= r.right + 1; })).toBe(true);
+    expect(await page.evaluate(() => document.documentElement.scrollWidth > document.documentElement.clientWidth)).toBe(false);
+  });
+});

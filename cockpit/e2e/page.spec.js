@@ -373,11 +373,12 @@ test.describe("the research pages", () => {
   test("Research shows the rules first, any file of the shelves on a click, and takes a question", async ({ page, app }) => {
     await page.goto("/research?asof=1789806660000");
     const doc = page.locator("#rsDoc");
-    await expect(doc.locator("h1").first()).toContainText(/trading rules/i);
+    await expect(doc.locator("h2.md-top").first()).toContainText(/trading rules/i);
+    expect(await page.locator("h1").count()).toBe(1); // a file's "# title" is an h2 with the h1's look (round 6): one h1, the app's name
     await expect(page.locator(".rs-nav a[aria-current=page]")).toHaveText("The trading rules");
     await page.locator('.rs-nav a[data-file="docs/ideas/README.md"]').click();
     await expect(page).toHaveURL(/f=docs%2Fideas%2FREADME.md/);
-    await expect(doc.locator("h1").first()).toContainText(/ideas/i);
+    await expect(doc.locator("h2.md-top").first()).toContainText(/ideas/i);
     await expect(doc).not.toContainText("0.6 The concept research program");
     await page.locator(".rs-nav a", { hasText: "Research questions" }).click();
     await page.locator("#rsQ").fill("Does the London reversal at the Asia level hold on the 15m?");

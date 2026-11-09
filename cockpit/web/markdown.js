@@ -21,7 +21,8 @@ const NexusMarkdown = (function () {
       if (/^\s*$/.test(raw)) { i++; continue; }
       if (/^```/.test(raw)) { const buf = []; i++; while (i < lines.length && !/^```/.test(lines[i])) buf.push(esc(lines[i++])); i++; out.push(`<pre><code>${buf.join("\n")}</code></pre>`); continue; }
       const h = /^(#{1,6})\s+(.*)$/.exec(raw);
-      if (h) { const t = inline(esc(h[2])); out.push(`<h${h[1].length} id="${slug(t)}">${t}</h${h[1].length}>`); i++; continue; }
+      // a file's "# title" is an h2 with the h1's look: the page has one h1, the app's name in the top bar
+      if (h) { const t = inline(esc(h[2])), n = h[1].length; out.push(n === 1 ? `<h2 class="md-top" id="${slug(t)}">${t}</h2>` : `<h${n} id="${slug(t)}">${t}</h${n}>`); i++; continue; }
       if (/^\|/.test(raw)) {
         const rows = []; while (i < lines.length && /^\|/.test(lines[i])) rows.push(lines[i++]);
         const cells = (r) => r.replace(/^\||\|$/g, "").split("|").map((c) => inline(esc(c.trim())));

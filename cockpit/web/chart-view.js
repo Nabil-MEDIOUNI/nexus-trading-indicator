@@ -34,7 +34,7 @@ const ChartView = (function () {
   }
   let pendingAt = null;
   { const a = fromAddress(); if (a) { view.coin = a.coin; view.tf = a.tf; pendingAt = a.at; } }
-  const save = () => { if (lab) return; try { localStorage.setItem(KEY, JSON.stringify(view)); } catch (e) { /* storage blocked */ } writeAddress(); };
+  const save = () => { if (lab) return; try { localStorage.setItem(KEY, JSON.stringify(view)); } catch (e) { /* storage blocked */ } writeAddress(); if (typeof paintTitle === "function") paintTitle(); };
 
   $("cvCoin").innerHTML = WATCHLIST.map((c) => `<option value="${c}">${c}USD</option>`).join("");
   $("cvCoin").value = view.coin;
@@ -779,9 +779,12 @@ const ChartView = (function () {
       const nav = many ? `<nav class="ind-nav" aria-label="Modules">${groups.map((g) => { const sw = g.items.find((x) => x.show); return `<button type="button" data-page="${esc(g.name)}" aria-current="${g.name === page}">${esc(g.name)}${sw && v[sw.id] === false ? '<span class="ind-off">off</span>' : ""}</button>`; }).join("")}</nav>` : "";
       $("indDlgBody").classList.toggle("paged", many);
       $("indDlgBody").innerHTML = nav + `<div class="ind-page">${cur.map((g) => `<fieldset class="ind-g"><legend>${esc(g.name)}</legend>${g.items.map((inp) => field(inp, v[inp.id])).join("")}</fieldset>`).join("")}</div>`;
+      fadeNav();
     }
+    // a phone: the modules are one row over the page that scrolls sideways (style.css), the open one in view
+    function fadeNav() { const n = $("indDlgBody").querySelector(".ind-nav"); if (n && dlg.open) scrollFade(n, n.querySelector('[aria-current="true"]')); }
     $("indDlgBody").addEventListener("click", (e) => { const b = e.target.closest("[data-page]"); if (b) { page = b.dataset.page; paint(); } });
-    function open(k) { key = k; page = null; before = Indicators.values(k); paint(); if (!dlg.open) dlg.showModal(); }
+    function open(k) { key = k; page = null; before = Indicators.values(k); paint(); if (!dlg.open) dlg.showModal(); fadeNav(); }
     $("indDlgBody").addEventListener("change", (e) => {
       const t = e.target.closest("[data-in]"); if (!t) return;
       Indicators.set(key, { [t.dataset.in]: t.type === "checkbox" ? t.checked : t.value });

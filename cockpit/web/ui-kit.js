@@ -128,6 +128,12 @@ function toast(msg, isError) {
   toastTimer = setTimeout(() => { try { t.hidePopover(); } catch (e) { /* already hidden */ } }, isError ? 4500 : 2200);
 }
 const icon = (id, cls) => `<svg class="ic${cls ? " " + cls : ""}" aria-hidden="true" focusable="false"><use href="#i-${id}"/></svg>`;
+// The browser's title, the one helper of every page: the most precise part first, then the page, then the app.
+// setTitle("BTC buy", "Reviews") gives "BTC buy | Reviews | Nexus Cockpit". Empty parts are left out.
+function setTitle(...parts) {
+  const t = parts.filter(Boolean).map((p) => plainText(String(p))).concat("Nexus Cockpit").join(" | ");
+  if (document.title !== t) document.title = t;
+}
 
 // ---------------------------------------------------------------- separator rows that stack (D157)
 // The trader: "when I scroll, the next separation takes its place below the one before it ... when I click one, the scroll goes

@@ -1452,6 +1452,7 @@ const LabView = (function () {
     // later made the page jump on a trade page's first load (2026-11-06, the layout shift test)
     const p = location.pathname, loading = (trades === null && /^\/(trade|review)\/./.test(p)) || (found === null && /^\/(backtest|forward|live)\/trade\/./.test(p));
     const box = el.closest(".lab"); if (box) box.classList.toggle("lab-nochart", !(t || (isFound() && curFound && foundById(curFound)) || draft || picking || loading));
+    if (active && typeof paintTitle === "function") paintTitle(); // the open trade names the browser's title
   }
   function paintDetailNow(el, t) {
     if (isFound()) { paintTalk(null); const f = foundById(curFound); if (f) setTimeout(() => paintCheck(f), 0); el.innerHTML = f ? foundHtml(f) : filter.kind && listEmpty ? `<div class="lab-empty lab-empty-big">${emptyState()}</div>` : `<p class="lab-empty">${filter.kind ? "Pick a trade on the left." : "Pick a found setup on the left. Each is only a position: you judge it, nothing is read before."}</p>`; paintBar(); return; }
@@ -2404,6 +2405,14 @@ const LabView = (function () {
     if (rest && byId(rest)) { if (rest !== cur) select(rest, location.pathname.startsWith("/trade/") ? "none" : "replace"); return; } // an old address (/review/<id>) is written as the trade page's own
     if (!rest && !cur && !draft && !picking) paintDetail(); // D165: nothing opens by itself
   }
+  // the open trade in the browser's title: "BTC buy, 3 Nov" (main.js paintTitle puts the page after it)
+  const titleDay = new Intl.DateTimeFormat("en-GB", { timeZone: "Europe/Berlin", day: "numeric", month: "short" });
+  function titlePart() {
+    const one = (coin, side, at) => `${coin} ${side === 1 ? "buy" : "sell"}${Number.isFinite(at) ? ", " + titleDay.format(new Date(at)) : ""}`;
+    if (isFound()) { const f = curFound && foundById(curFound); return f ? one(f.coin, f.side, f.orderAt || f.touchAt) : ""; }
+    if (draft || picking) return "New trade";
+    const t = current(); return t ? one(t.coin, t.side, t.entryTime) : "";
+  }
   paintFilters();
-  return { show, hide, path, route, source, setSource };
+  return { show, hide, path, route, source, setSource, titlePart };
 })();

@@ -103,9 +103,9 @@
       if (!fams) { box.innerHTML = '<div aria-busy="true">' + '<span class="skel-bar" style="width:80%;height:14px;margin:14px 0"></span>'.repeat(6) + "</div>"; await load(); if (!shown || partNow().setup !== now.setup) return; paintNav(now); }
       const f = fams.find((x) => slug(x.family) === now.setup);
       box.innerHTML = f ? setupHtml(f) : '<h2 tabindex="-1">Setup not found</h2><p class="k">No setup the detector runs has this name. Pick one on the left.</p>';
-      document.title = `${f ? said(f.family) : "Help"} | Nexus Cockpit`;
+      setTitle(f ? said(f.family) : "Setup not found", "Help");
     } else {
-      document.title = `${(PARTS.find(([p]) => p === now.part) || PARTS[0])[1]} | Help | Nexus Cockpit`;
+      setTitle((PARTS.find(([p]) => p === now.part) || PARTS[0])[1], "Help");
       if (!fams) load().then(() => { if (shown) paintNav(partNow()); });
     }
     const body = $("helpBody"); if (body) body.scrollTop = 0; // a new part opens at its top; the contents column keeps its place

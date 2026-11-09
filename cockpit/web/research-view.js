@@ -28,7 +28,7 @@
     const cur = fileParam();
     if (!files) { try { files = (await api("/api/research/list")).files; } catch (e) { files = []; } }
     el.innerHTML = `<div class="set-wrap rs-wrap"><nav class="set-nav rs-nav" aria-label="Research">${navHtml(cur)}</nav><article class="set-body rs-body md" id="rsDoc"><div aria-busy="true"><span class="skel-bar" style="width:40%;height:18px;margin:4px 0 16px"></span><span class="skel-bar" style="width:100%;margin:10px 0"></span><span class="skel-bar" style="width:92%;margin:10px 0"></span><span class="skel-bar" style="width:96%;margin:10px 0"></span><span class="skel-bar" style="width:70%;margin:10px 0"></span></div></article></div>`;
-    document.title = "Research | Nexus Cockpit";
+    setTitle("Research", "Backtest");
     const doc = $("rsDoc"), [path, section] = cur.split("#"), asking = path === "research/edge/questions.md";
     // the questions page always offers the form: the file is born with the first question
     const ask = asking ? `<form class="rs-ask" id="rsAsk"><label for="rsQ">A new research question, built on the saved data</label><textarea id="rsQ" rows="3" maxlength="2000" placeholder="For example: does the London reversal at the Asia level hold on the 15m with the stop behind the previous day's level?"></textarea><div class="lab-btns"><button type="submit" class="btn primary">Ask</button></div><p class="k">The next research session takes the first open question, writes its rules before the run, answers it in a file of its own and marks it answered here.</p></form>` : "";

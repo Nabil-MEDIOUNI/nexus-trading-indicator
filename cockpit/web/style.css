@@ -1860,7 +1860,7 @@ body.lab-resizing { cursor: col-resize; user-select: none; }
 .rs-body { max-width: 96ch; }
 .rs-body.md, .rs-body .md { max-width: none; }
 .md { overflow-wrap: break-word; } /* a sha256 fingerprint in a rule must not push a phone page sideways */
-.md h1 { font-size: var(--text-xl); margin: 0 0 10px; }
+.md h1, .md h2.md-top { font-size: var(--text-xl); margin: 0 0 10px; }
 .md h2 { font-size: var(--text-lg); margin: 24px 0 8px; }
 .md h3 { font-size: var(--text-base); margin: 18px 0 6px; }
 .md ul, .md ol { margin: 0 0 10px; padding-left: 22px; display: grid; gap: 3px; }
@@ -4162,4 +4162,58 @@ html.rail-icons .rail-group:first-child .rail-h { display: none; }
 @media (max-width: 767px) {
   dialog.drawer .chart-bar :is(.tf, #layersBtn) { min-height: 44px; }
   dialog.drawer .chart-bar .tf { min-width: 44px; justify-content: center; }
+}
+
+/* Round 6 (2026-11-09). The installed app (manifest.json, sw.js) on an iPhone or iPad, with viewport-fit=cover: the top bar,
+   the rail and the phone's bottom bar keep clear of the notch, the rounded corners and the home bar. On a screen without them
+   every inset is 0 and nothing moves. */
+.topbar { padding: env(safe-area-inset-top, 0px) env(safe-area-inset-right, 0px) 0 env(safe-area-inset-left, 0px); }
+@media (min-width: 768px) {
+  :root { --rail-w: calc(232px + env(safe-area-inset-left, 0px)); }
+  html.rail-icons { --rail-w: calc(68px + env(safe-area-inset-left, 0px)); }
+  .rail { padding-left: calc(12px + env(safe-area-inset-left, 0px)); padding-bottom: calc(12px + env(safe-area-inset-bottom, 0px)); }
+  #main, .foot { margin-right: env(safe-area-inset-right, 0px); }
+}
+@media (max-width: 767px) {
+  .rail { padding-left: calc(6px + env(safe-area-inset-left, 0px)); padding-right: calc(6px + env(safe-area-inset-right, 0px)); }
+}
+/* The notifications on a tablet and a computer: the head's line and the list run from edge to edge, as on a phone's sheet */
+@media (min-width: 768px) { dialog.lab-dlg.inbox-dlg { padding: 0; } }
+/* Today's log on a phone: its filters are one row that scrolls sideways (scrollFade), never two rows */
+@media (max-width: 767px) {
+  .day-log-bar .lab-seg { flex: 1 1 100%; flex-wrap: nowrap; overflow-x: auto; }
+  .day-log-bar .lab-seg button { flex: none; }
+}
+/* The indicator settings on a phone: the sheet is as wide as the screen, the modules one row on top that scrolls sideways,
+   the module's settings below at the full width, each control 44px */
+@media (max-width: 767px) {
+  dialog.ind-dlg[open]:has(.ind-body.paged) { width: 100%; }
+  .ind-head, .ind-foot { padding-left: 16px; padding-right: 16px; }
+  .ind-body { padding-left: 16px; padding-right: 16px; }
+  .ind-body.paged { grid-template-columns: minmax(0, 1fr); grid-template-rows: auto minmax(0, 1fr); height: min(520px, calc(100dvh - 210px)); padding: 0; }
+  .ind-nav { display: flex; padding: 0 8px; border-right: 0; border-bottom: 1px solid #e0e3eb; overflow-x: auto; overflow-y: hidden; }
+  .ind-nav button { flex: none; width: auto; min-height: 44px; padding: 0 12px; }
+  .ind-nav .ind-off { float: none; margin-left: 6px; }
+  .ind-body.paged .ind-page { padding: 8px 16px 16px; }
+  .ind-f { gap: 12px; }
+  .ind-f > label { min-width: 0; }
+  .ind-f input[type="number"], .ind-f select, .dt-dlg .ind-f input[type="text"] { flex: none; width: 128px; }
+  .ind-f input[type="color"] { width: 44px; height: 44px; }
+  .ind-f > .ind-bool { min-height: 44px; }
+  .dt-tabs { overflow-x: auto; scrollbar-width: none; }
+  .dt-tabs button { flex: none; min-height: 44px; }
+}
+/* Reviews on a phone: System fixes keeps its own head, list and foot with the phone's 16px edge, its filters two to a row,
+   the search box at full width. The talk with Claude: every button a 44px target. */
+@media (max-width: 767px) {
+  dialog.lab-dlg.lab-flags-dlg[open] { padding: 0; display: flex; }
+  .lab-flags-head, .lab-flags-body { padding-left: 16px; padding-right: 16px; }
+  .lab-flags-foot { padding: 12px 16px calc(12px + env(safe-area-inset-bottom, 0px)); }
+  .lab-flags-filters { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
+  .lab-flags-filters :is(.lab-seg, #labFlagsSearch) { grid-column: 1 / -1; }
+  #labFlagsSearch { min-height: 44px; }
+  .lab-flags-body .lab-link { display: inline-flex; align-items: center; min-height: 44px; }
+  .lab-talk :is(#labTalkRestart, #labToScript, #labSend, .lab-act) { min-height: 44px; }
+  .lab-talk .lab-link { display: inline-flex; align-items: center; min-height: 44px; }
+  .lab-talk .lab-icon, .lab-talk-body .lab-msg-acts .lab-icon { width: 44px; height: 44px; }
 }

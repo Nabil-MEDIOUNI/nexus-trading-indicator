@@ -2588,3 +2588,41 @@ test("the Review row: To review splits into To draw (not locked) and Ready (lock
   await expect.poll(shown).toEqual(["mine|bare", "mine|drawn", "mine|locked", "mine|sent"]);
   await expect(page.locator("#labCount")).toContainText("4 trades");
 });
+
+// Round 6 (2026-11-09): the Reviews dialogs on a phone. System fixes had the dialog's padding around its own 20px edges (36px in
+// all) and a 32px search box, the talk's buttons were 24 to 36px tall.
+test("a phone: the talk with Claude, a version and System fixes fill the screen's width, every button 44px", async ({ page, app }) => {
+  seed(app, 2);
+  await page.setViewportSize({ width: 1280, height: 800 });
+  await openLab(page, "/" + encodeURIComponent(idOf(1)));
+  await talk(page);
+  await page.locator("#labAsk").fill("London took the Asia low and closed back above it, flag it"); await page.locator("#labSend").click();
+  await expect(page.locator(".lab-msg.claude:not(.thinking)")).toHaveCount(1, { timeout: 15000 });
+  await page.locator("#labAsk").fill("that is all"); await page.locator("#labSend").click();
+  await page.locator("#labWrap").click({ timeout: 15000 });
+  await expect(page.locator("#labToScript")).toBeVisible({ timeout: 30000 });
+  await page.keyboard.press("Escape");
+  await expect(page.locator("#labHint")).toContainText("Claude filled the review", { timeout: 30000 });
+  await page.locator("#labSubmit").click();
+  await expect(page.locator(".lab-ver")).toHaveCount(1);
+  await page.setViewportSize({ width: 390, height: 844 });
+  await openLab(page, "/" + encodeURIComponent(idOf(1)));
+  const fit = (sel) => page.evaluate((s) => {
+    const d = document.querySelector(s), r = d.getBoundingClientRect(), vw = document.documentElement.clientWidth;
+    const small = [...d.querySelectorAll("button, a[href], select, input:not([type=checkbox]), textarea")].filter((e) => e.getClientRects().length && !e.closest("[hidden], details:not([open]) > :not(summary)")).filter((e) => e.getBoundingClientRect().height < 44).map((e) => e.id || e.className || e.textContent.trim().slice(0, 20));
+    return { left: Math.round(r.left), right: Math.round(vw - r.right), sideways: d.scrollWidth > d.clientWidth, small };
+  }, sel);
+  await talk(page);
+  expect(await fit("#labTalk")).toEqual({ left: 0, right: 0, sideways: false, small: [] });
+  await page.keyboard.press("Escape");
+  await page.locator(".lab-ver").first().click();
+  await expect(page.locator("#labVersion")).toBeVisible();
+  expect(await fit("#labVersion")).toEqual({ left: 0, right: 0, sideways: false, small: [] });
+  await page.locator("#labVersionClose").click();
+  await page.evaluate(() => document.getElementById("labFlagsLink").click());
+  await expect(page.locator("#labFlags")).toBeVisible();
+  expect(await fit("#labFlags")).toEqual({ left: 0, right: 0, sideways: false, small: [] });
+  // the head's words start at the phone's 16px edge, as in every other sheet
+  expect(await page.locator("#labFlagsTitle").evaluate((h) => Math.round(h.getBoundingClientRect().left))).toBe(16);
+  await page.locator("#labFlagsClose").click();
+});

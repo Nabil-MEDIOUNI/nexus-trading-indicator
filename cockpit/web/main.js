@@ -67,6 +67,18 @@ function paintRail() {
   const area = areaOf(viewNow());
   document.documentElement.dataset.area = area;
   for (const [k, a] of Object.entries(AREAS)) { const b = $(a.btn); if (!b) continue; if (k === area) b.setAttribute("aria-current", "page"); else b.removeAttribute("aria-current"); }
+  paintTitle();
+}
+// the browser's title follows the page on screen (setTitle in ui-kit.js): "<part> | <page> | Nexus Cockpit"
+const AREA_TITLE = { today: "Live", forward: "Forward", backtest: "Backtest", reviews: "Reviews", chart: "Chart", stats: "Statistics", improve: "Improve", accounts: "Accounts", settings: "Settings", help: "Help" };
+const CHART_TF_NAME = { "1h": "1H", "4h": "4H", "1d": "D", "1w": "W", "1M": "M" };
+function paintTitle() {
+  const tab = tabNow();
+  if (tab === "settings" || tab === "help" || tab === "setups" || tab === "research") return; // these pages name their part themselves
+  if (tab === "journal") return setTitle("Journal");
+  if (tab === "chart" || tab === "today") { const v = typeof ChartView !== "undefined" && ChartView.view; return setTitle(v && v.coin ? `${v.coin}USD ${CHART_TF_NAME[v.tf] || v.tf}` : "", "Chart"); }
+  if (tab === "lab") return setTitle(typeof LabView !== "undefined" && LabView.titlePart ? LabView.titlePart() : "", AREA_TITLE[areaOf(viewNow())]);
+  setTitle(AREA_TITLE[areaOf(viewNow())]);
 }
 for (const [k, a] of Object.entries(AREAS)) { const b = $(a.btn); if (b) b.addEventListener("click", (e) => { e.preventDefault(); showView(a.views[0][0]); }); }
 $("rail").addEventListener("keydown", (e) => {
@@ -103,6 +115,7 @@ function serialize(st) {
 const pathOfView = (view) => { for (const a of Object.values(AREAS)) for (const [v, p] of a.views) if (v === view) return p; return "/"; };
 function writeHash(kind) {
   if (applying) return;
+  paintTitle();
   const st = stateNow(), h = serialize(st);
   const push = kind ? kind === "push" : !lastState || lastState.view_ !== st.view_ || lastState.view !== st.view || (st.trade && st.trade !== lastState.trade) || (st.tab === "lab" && st.lab !== lastState.lab);
   const sameTab = !lastState || lastState.view_ === st.view_; // a page's own query (?f=, ?s=, ?setup=: D143) stays with its page
@@ -141,6 +154,7 @@ function readHash() {
     restoreTradeFromHash();
   } finally { applying = false; }
   lastState = stateNow();
+  paintTitle();
   if (location.hash.includes("tab=") || PAGE_ALIAS[location.pathname] || location.pathname.startsWith("/review/")) writeHash("replace"); // an old address: written as the view's own
 }
 function restoreTradeFromHash() {

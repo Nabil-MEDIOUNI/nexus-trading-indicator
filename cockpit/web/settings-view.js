@@ -139,7 +139,7 @@
   function render() {
     const part = partNow(), el = $("settingsBody"); if (!el) return;
     el.innerHTML = `<div class="set-wrap"><nav class="set-nav" aria-label="Settings">${PARTS.map(([k, t]) => `<a href="/settings/${k}" data-part="${k}"${k === part ? ' aria-current="page"' : ""}><svg class="ic sm" aria-hidden="true" focusable="false"><use href="#${NAV_IC[k]}"/></svg>${esc(t)}</a>`).join("")}</nav><article class="set-body">${BODY[part]()}</article></div>`;
-    document.title = `${PARTS.find(([k]) => k === part)[1]} | Nexus Cockpit`;
+    setTitle(PARTS.find(([k]) => k === part)[1], "Settings");
     const nav = el.querySelector(".set-nav"); scrollFade(nav, nav.querySelector('[aria-current="page"]')); // a phone: one row that scrolls sideways
     if (part === "about") fetch("/api/version", { cache: "no-store" }).then((r) => r.json()).then((v) => { const n = $("setVersion"); if (n) n.textContent = `Running since ${new Date(v.started).toLocaleString("en-GB", { timeZone: "Europe/Berlin" })} Berlin time.`; }).catch(() => {});
     if (part === "data") wire();

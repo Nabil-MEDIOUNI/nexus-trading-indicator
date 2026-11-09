@@ -1,0 +1,26 @@
+{
+  "id": "/",
+  "name": "Nexus Cockpit",
+  "short_name": "Nexus",
+  "description": "Your trading desk: the live trades, the chart, your reviews and the backtest, every result in R.",
+  "lang": "en",
+  "dir": "ltr",
+  "start_url": "/",
+  "scope": "/",
+  "display": "standalone",
+  "display_override": ["standalone", "minimal-ui"],
+  "orientation": "any",
+  "theme_color": "#ffffff",
+  "background_color": "#f6f7f9",
+  "categories": ["finance", "productivity"],
+  "icons": [
+    { "src": "/icon.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any" },
+    { "src": "/icon-maskable.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "maskable" }
+  ],
+  "shortcuts": [
+    { "name": "Live", "short_name": "Live", "description": "The trades of now", "url": "/", "icons": [{ "src": "/icon.svg", "sizes": "any", "type": "image/svg+xml" }] },
+    { "name": "Chart", "short_name": "Chart", "description": "The chart with the Nexus indicator", "url": "/chart", "icons": [{ "src": "/icon.svg", "sizes": "any", "type": "image/svg+xml" }] },
+    { "name": "Reviews", "short_name": "Reviews", "description": "Your own trades and their reviews", "url": "/reviews", "icons": [{ "src": "/icon.svg", "sizes": "any", "type": "image/svg+xml" }] },
+    { "name": "Backtest", "short_name": "Backtest", "description": "The trades the backtest found", "url": "/backtest", "icons": [{ "src": "/icon.svg", "sizes": "any", "type": "image/svg+xml" }] }
+  ]
+}

@@ -477,6 +477,7 @@
       : `No check written that day. ${ev.length} event${ev.length === 1 ? "" : "s"}.`;
     const match = (e, kind) => (!kind || (kind === "mine" ? e.mine : groupOf(e) === kind)) && (!logCoin || e.coin === logCoin) && (!logQ || `${e.coin || ""} ${e.family || ""} ${e.text || ""}`.toLowerCase().includes(logQ));
     $("dayLogKinds").innerHTML = LOG_GROUPS.map(([k, w]) => { const n = ev.filter((e) => match(e, k)).length; return `<button type="button" data-log-kind="${k}" aria-pressed="${logKind === k}">${w} <span class="n">${n}</span></button>`; }).join("");
+    scrollFade($("dayLogKinds"), $("dayLogKinds").querySelector('[aria-pressed="true"]')); // a phone: one row that scrolls sideways
     const coins = [...new Set(ev.map((e) => e.coin).filter(Boolean))].sort(), sel = $("dayLogCoin");
     if (logCoin && !coins.includes(logCoin)) logCoin = "";
     sel.innerHTML = `<option value="">All coins</option>` + coins.map((x) => `<option${x === logCoin ? " selected" : ""}>${esc(x)}</option>`).join("");

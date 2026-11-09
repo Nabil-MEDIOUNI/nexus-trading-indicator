@@ -1,0 +1,48 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="color-scheme" content="light">
+<meta name="theme-color" content="#ffffff">
+<meta name="description" content="Nexus Cockpit cannot reach its server right now.">
+<link rel="icon" href="/icon.svg" type="image/svg+xml">
+<title>Offline | Nexus Cockpit</title>
+<link rel="stylesheet" href="/style.css">
+<!-- The service worker (sw.js) shows this page when a page of the Cockpit is opened and its server cannot be reached.
+     It keeps a copy of this page, the stylesheet, the font and the icon only. -->
+<style>
+  .off { min-height: 100dvh; box-sizing: border-box; display: grid; place-items: center; padding: calc(24px + env(safe-area-inset-top, 0px)) 16px calc(24px + env(safe-area-inset-bottom, 0px)); }
+  .off-card { max-width: 440px; display: flex; flex-direction: column; gap: 16px; padding: 32px 24px; background: var(--surface); border: 1px solid var(--line); border-radius: 16px; }
+  .off-card img { width: 48px; height: 48px; }
+  .off-card h1 { font-size: var(--text-xl); }
+  .off-card p { color: var(--ink2); line-height: 1.55; }
+  .off-card .k { font-size: var(--text-sm); color: var(--ink3); }
+</style>
+</head>
+<body>
+  <main class="off">
+    <div class="off-card">
+      <img src="/icon.svg" alt="" width="48" height="48">
+      <h1>Nexus Cockpit is offline</h1>
+      <p>This page cannot reach the Cockpit's server. Check that the server runs on your computer and that this device can reach it.</p>
+      <p class="k" id="offNote" role="status">It tries again by itself every few seconds.</p>
+      <p><button type="button" class="btn primary" id="offRetry">Try again</button></p>
+    </div>
+  </main>
+  <script>
+    (function () {
+      var note = document.getElementById("offNote"), busy = false;
+      function retry(byHand) {
+        if (busy) return; busy = true;
+        if (byHand) note.textContent = "Trying again.";
+        fetch("/api/version", { cache: "no-store" }).then(function (r) { if (r.ok) location.reload(); else throw new Error(); })
+          .catch(function () { busy = false; if (byHand) note.textContent = "Still offline. It tries again by itself every few seconds."; });
+      }
+      document.getElementById("offRetry").addEventListener("click", function () { retry(true); });
+      addEventListener("online", function () { retry(false); });
+      setInterval(function () { retry(false); }, 5000);
+    })();
+  </script>
+</body>
+</html>

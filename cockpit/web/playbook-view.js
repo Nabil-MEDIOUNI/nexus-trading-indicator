@@ -62,7 +62,7 @@
         ? `<h2>Backtest</h2><p class="set-lead">No setup runs at the moment.</p><p class="dg-empty">The first family that passes the judge of the research is listed here and run by the detector.</p>`
         : `<h2>Backtest</h2><p class="set-lead">The families the detector runs and every trade they found, recounted to today.</p><h3>The ${nFam} families</h3><p class="k">A family is one window, one reference level and one kind of trade. Its setups are the condition sets the search kept on the four years to 25 April 2026, each judged on its own. Live offers their trades in the book's order from the day the detector is started, and the forward record is their exam.</p>${homeTable()}`;
     el.innerHTML = `<div class="set-wrap rs-wrap"><nav class="set-nav rs-nav" aria-label="Setups">${nav}</nav><article class="set-body rs-body">${body}</article></div>`;
-    document.title = `${s ? s.title : "Setups"} | Nexus Cockpit`;
+    setTitle(s ? s.title : "Setups", "Backtest");
   }
   // D157, the trader: "remove the losing setups from detection": a family can be retired and brought back. Retired, the live
   // detector's new trades of it stay out and it never alerts; its trades so far keep their place in Forward and Backtest.

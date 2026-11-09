@@ -100,7 +100,15 @@ async function main() {
   fs.writeFileSync(path.join(DIST, cssName), css);
   fs.writeFileSync(path.join(DIST, "index.html"), page);
   fs.cpSync(path.join(WEB, "fonts"), path.join(DIST, "fonts"), { recursive: true });
-  fs.cpSync(path.join(WEB, "img"), path.join(DIST, "img"), { recursive: true }); // D171: the pictures of How it works
+  if (fs.existsSync(path.join(WEB, "img"))) fs.cpSync(path.join(WEB, "img"), path.join(DIST, "img"), { recursive: true }); // D171: the pictures of How it works, gone since Help has none
+  // the installed app (round 6): the manifest and the icons as they are, the offline page and the service worker with the
+  // bundled stylesheet's name, the worker's cache named after it so a new build drops the copies of before
+  for (const f of ["manifest.json", "icon.svg", "icon-maskable.svg"]) fs.copyFileSync(path.join(WEB, f), path.join(DIST, f));
+  const offline = read("offline.html").replace('href="/style.css"', `href="/${cssName}"`);
+  const sw = read("sw.js").replace('"/style.css"', `"/${cssName}"`).replace(/const VERSION = "[^"]+"/, `const VERSION = "nexus-offline-${hash(cssName + offline)}"`);
+  if (!offline.includes(cssName) || !sw.includes(cssName)) fail("could not rewrite offline.html or sw.js (the stylesheet's name changed shape).");
+  fs.writeFileSync(path.join(DIST, "offline.html"), offline);
+  fs.writeFileSync(path.join(DIST, "sw.js"), sw);
 
   const rows = [];
   for (const name of [jsName, cssName, "index.html"]) {
