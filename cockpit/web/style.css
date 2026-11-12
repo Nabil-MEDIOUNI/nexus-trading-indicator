@@ -2489,7 +2489,7 @@ html[data-area="forward"] .lab-sidelinks, html[data-area="backtest"] .lab-sideli
 .lab-range { display: flex; align-items: center; gap: 6px; flex: 1 1 100%; }
 .lab-range input { flex: 1 1 0; min-width: 0; height: var(--ctl, 32px); }
 .lab-range span { color: var(--ink3); font-size: var(--text-xs); }
-.lab-pager { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 10px 12px; border-top: 1px solid var(--line); position: sticky; bottom: 0; background: var(--surface); }
+.lab-pager { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 10px 12px; border-top: 1px solid var(--line); position: sticky; bottom: 0; z-index: 3; background: var(--surface); } /* above the rows that scroll under it (the day rows, a row's badges) */
 .lab-pager span { color: var(--ink2); font-size: var(--text-xs); font-variant-numeric: tabular-nums; }
 .lab-pager .btn { display: inline-flex; align-items: center; gap: 4px; }
 .lab-pager .btn:disabled { opacity: .4; }
@@ -3155,7 +3155,7 @@ html[data-tab="day"] .top-acct { display: none; } /* D179: Live shows the accoun
 .day-log li.skel-row { grid-template-columns: 48px 112px minmax(0, 1fr); }
 .day-log-none { margin: 16px 0; }
 /* D179: a trade's timeline on its page, top to bottom: the level taken, entered, closed; the time between them on a dashed line */
-.lab-timeline { list-style: none; margin: 4px 0 10px; padding: 0; font-size: var(--text-sm); color: var(--ink2); max-width: 340px; }
+.lab-timeline { list-style: none; margin: 10px 0; padding: 0; font-size: var(--text-sm); color: var(--ink2); max-width: 340px; }
 .lab-timeline li { display: flex; justify-content: space-between; gap: 12px; }
 .lab-timeline .lab-tl-w { font-weight: 600; color: var(--ink2); }
 .lab-timeline li.on .lab-tl-w { color: var(--ink); }
@@ -3781,7 +3781,7 @@ html.rail-icons .rail-group:first-child .rail-h { display: none; }
   :is(.lab.lab-nochart, .lab.lab-list-open) .lab-items > li > button:is([data-trade], [data-found-id]):hover { background: var(--hover); }
   :is(.lab.lab-nochart, .lab.lab-list-open) .lab-day-row { position: static; margin: 0 -12px; }
   :is(.lab.lab-nochart, .lab.lab-list-open) .lab-items > :is(.lab-skel, .lab-empty) { margin: 0 -12px; }
-  :is(.lab.lab-nochart, .lab.lab-list-open) .lab-pager { position: sticky; bottom: 0; z-index: 2; margin: 0 -12px -12px; padding: 8px 12px; }
+  :is(.lab.lab-nochart, .lab.lab-list-open) .lab-pager { position: sticky; bottom: 0; z-index: 3; margin: 0 -12px -12px; padding: 8px 12px; }
   /* the list's own button means nothing here: the list and the trade take turns. A bar with nothing else leaves */
   .lab-bar #labListToggle { display: none; }
   .lab-bar:not(:has(> :not(#labListToggle):not(.lab-hint:empty))) { display: none; }
