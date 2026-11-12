@@ -277,3 +277,13 @@ test.describe("the pages follow the switch", () => {
     expect(await trades()).toEqual(["3", "2", "1"]);
   });
 });
+
+test("Help has one part for the trading styles, each from its profile", async ({ page }) => {
+  await open(page, "/help/trading-styles");
+  await expect(page.locator('#helpNav a[data-help-part="styles"]')).toHaveText("Trading styles");
+  await expect(page.locator("#helpStyles h3")).toHaveText(["Sprint", "Session", "Swing"]);
+  await expect(page.locator("#helpStyles ul").nth(0)).toContainText("No forming time");
+  await expect(page.locator("#helpStyles ul").nth(1)).toContainText("15 minutes or more before its order");
+  await expect(page.locator("#helpStyles ul").nth(2)).toContainText("One still open after 4 weeks is read apart");
+  expect(await hasHorizontalOverflow(page)).toBe(false);
+});

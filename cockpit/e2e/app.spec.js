@@ -108,6 +108,7 @@ test.describe("the browser's title", () => {
       ["/improve", `Improve | ${APP}`],
       ["/help", `The cycle | Help | ${APP}`],
       ["/help/what-to-do", `What to do | Help | ${APP}`],
+      ["/help/trading-styles", `Trading styles | Help | ${APP}`],
       ["/settings", `Trading | Settings | ${APP}`],
       ["/settings/privacy", `Privacy | Settings | ${APP}`],
       ["/journal", `Journal | ${APP}`],
