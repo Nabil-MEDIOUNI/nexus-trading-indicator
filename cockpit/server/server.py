@@ -56,6 +56,7 @@ import lab_result
 import edge_stats
 import trader_book
 import lab_store
+import styles
 import live_detect
 import notify
 import console_log
@@ -4309,6 +4310,9 @@ class AppHandler(BaseHTTPRequestHandler):
                 )
                 return
             self._json(200, {"entries": entries})
+        elif parsed.path == "/api/styles":
+            # the trading styles and their profiles (cockpit/styles/styles.json), one file for the page and the server
+            self._json(200, styles.load())
         elif parsed.path == "/api/version":
             self._json(200, code_version())
         elif parsed.path == "/api/lab/trades":

@@ -1996,6 +1996,29 @@ test.describe("the Lab", () => {
     expect((await shown()).swings).toBe(true);
   });
 
+  test("Backtest filters by trading style: Sprint, Session, Swing, a trade with no style a Session one", async ({ page }) => {
+    // 2026-11-12, the trader: "each styling has its own rules ... each style has its backtests" (docs/styles/design.md)
+    const at = AT - 8 * 3600000, mk = (k, style) => ({ id: `idea-0${k}|K|learning|ALGO|${at - k * 60000}`, coin: "ALGO", tf: "15m", side: 1, kz: "London", setup: `Setup ${k}`, orderAt: at - k * 60000, touchAt: at - k * 60000 - 600000, entry: 0.0968, stop: 0.0958, target: 0.0978, facts: [], result: { exit: "target", R: 1, at: at - k * 60000 + 3600000 }, ...(style ? { style } : {}) });
+    await page.goto(`/review?asof=${ASOF}`); await expect(page.locator("h1")).toBeVisible();
+    const list = [mk(1), mk(2, "session"), mk(3, "sprint"), mk(4, "sprint"), mk(5, "sprint"), mk(6, "swing"), mk(7, "made up")];
+    expect(await page.evaluate((b) => fetch("/api/lab/findings/import", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(b) }).then((r) => r.status), { findings: list, source: "autopsy" })).toBe(200);
+    await page.goto(`/backtest?asof=${ASOF}`);
+    await expect(page.locator("#labCount")).toHaveText("7 trades");
+    await page.locator(".lab-more summary").click();
+    await expect(page.locator("#labStyle")).toBeVisible();
+    await expect.poll(() => page.locator("#labStyle option").allTextContents()).toEqual(["Every style", "Sprint (3)", "Session (3)", "Swing (1)"]);
+    await page.selectOption("#labStyle", "sprint");
+    await expect(page.locator("#labCount")).toHaveText("3 trades");
+    await page.selectOption("#labStyle", "session");
+    await expect(page.locator("#labCount")).toHaveText("3 trades"); // the one with no style and the one with an unknown style too
+    const look = (sel) => page.locator(sel).first().evaluate((el) => { const c = getComputedStyle(el); return [c.height, c.fontSize, c.borderRadius, c.fontFamily, c.borderTopColor]; });
+    expect(await look("#labStyle")).toEqual(await look("#labKz")); // the shared look of every filter
+    await page.locator("#labClear").click();
+    await expect(page.locator("#labCount")).toHaveText("7 trades");
+    await goReviews(page);
+    await expect(page.locator("#labStyle")).toBeHidden(); // the trader's own reviews have no style filter
+  });
+
   test("the replay goes past the last closed candle a minute at a time to the present, and back again", async ({ page }) => {
     // D157, the trader: "it didn't show the stop loss hit and the play is stopping, I cannot play it anymore ... go back in time"
     await page.addInitScript(() => { try { localStorage.setItem("nexusChartView", JSON.stringify({ coin: "ALGO", tf: "4h" })); } catch (e) { /* storage blocked */ } });

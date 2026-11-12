@@ -29,6 +29,7 @@ import threading
 import time
 
 import lab_result
+import styles
 
 GRADES = (None, "A+", "A", "Skip")
 COINS = {
@@ -1981,6 +1982,8 @@ def _finding(x):
         "adjusted": bool(x.get("adjusted")),
         # D137: which run found it ("finder": the London and New York finder, "edge": the session edge program)
         "source": x.get("source") if x.get("source") in FINDING_SOURCES else "finder",
+        # the trading style (docs/styles/design.md): Sprint, Session or Swing. A trade that names none is a Session trade
+        "style": styles.style_of(x),
         "status": "new",
     }
 

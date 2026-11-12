@@ -164,6 +164,11 @@ const LabView = (function () {
   }
   // the idea a trade belongs to, the first part of its id: "idea-01", "play-wickless" (null for the trader's own and the older
   // lists); its name on the page: "Idea 1", "Wickless playground"
+  // the trading style of a trade: its own, else Session (everything before the styles). STYLES is /api/styles, once read
+  let STYLES = null;
+  const styleOf = (f) => { const k = f && f.style; return k && (!STYLES || STYLES.styles[k]) ? k : STYLES ? STYLES.default : "session"; };
+  const styleName = (k) => (STYLES && STYLES.styles[k] ? STYLES.styles[k].name : k.replace(/^./, (c) => c.toUpperCase()));
+  fetch("/api/styles").then((r) => (r.ok ? r.json() : null)).then((d) => { if (d && d.styles) { STYLES = d; if (active) refilter(); } }).catch(() => { /* the names stay the keys */ });
   const ideaOf = (f) => { const k = String((f && f.id) || "").split("|")[0]; return /^(idea-\d+|play-[a-z0-9-]+)$/.test(k) ? k : null; };
   const ideaName = (k) => (k.startsWith("idea-") ? `Idea ${Number(k.slice(5))}` : `${k.slice(5).replace(/-/g, " ").replace(/^./, (c) => c.toUpperCase())} playground`);
   async function loadFoundNow() {
@@ -182,6 +187,13 @@ const LabView = (function () {
     const ideaKeys = {};
     for (const f of found) { const k = ideaOf(f); if (k) (ideaKeys[k] = ideaKeys[k] || new Set()).add(`${shortSetup(f.setup)}|${f.coin}|${f.side}|${f.orderAt}|${f.entry}`); }
     const ideas = Object.fromEntries(Object.entries(ideaKeys).map(([k, v]) => [k, v.size]));
+    // the trading styles of the list (docs/styles/design.md: Sprint, Session, Swing), counted as trades like the ideas. A
+    // trade without a style is a Session trade. The names come from the server's profiles (/api/styles), the key until then
+    const styleKeys = {};
+    for (const f of found) { const k = styleOf(f); (styleKeys[k] = styleKeys[k] || new Set()).add(`${shortSetup(f.setup)}|${f.coin}|${f.side}|${f.orderAt}|${f.entry}`); }
+    const keepStyle = $("labStyle").value, order = STYLES ? Object.keys(STYLES.styles) : Object.keys(styleKeys).sort();
+    $("labStyle").innerHTML = '<option value="">Every style</option>' + order.filter((k) => styleKeys[k]).map((k) => `<option value="${esc(k)}">${esc(styleName(k))} (${styleKeys[k].size})</option>`).join("");
+    if (keepStyle && styleKeys[keepStyle]) $("labStyle").value = keepStyle;
     const keepIdea = $("labIdea").value;
     $("labIdea").innerHTML = '<option value="">Every idea</option>' + Object.keys(ideas).sort().map((k) => `<option value="${esc(k)}">${esc(ideaName(k))} (${ideas[k]})</option>`).join("");
     if (keepIdea && ideas[keepIdea]) $("labIdea").value = keepIdea;
@@ -296,7 +308,7 @@ const LabView = (function () {
   // 2026-11-08, device round 4: an empty Forward, Live or Backtest list says why it is empty and what fills it, centred in
   // its frame on a phone and a tablet, in the trade's place from 1280 (the list keeps the title only)
   let listEmpty = false, lastEmptyKey = "";
-  const filtersOn = () => !!($("labSearch").value.trim() || $("labWhen").value || ["labKz", "labTf", "labIdea", "labSetup", "labResult", "labYear", "labCoin", "labSide", "labDays"].some((id) => $(id).value));
+  const filtersOn = () => !!($("labSearch").value.trim() || $("labWhen").value || ["labKz", "labTf", "labStyle", "labIdea", "labSetup", "labResult", "labYear", "labCoin", "labSide", "labDays"].some((id) => $(id).value));
   const EMPTY = {
     forward: ["pulse", "No forward trade yet", "Each trade the detector closes live shows here. The detector starts with the play button at the top."],
     live: ["live", "No live trade now", "The trades the detector is forming or holding show here while it runs."],
@@ -307,7 +319,7 @@ const LabView = (function () {
     return `<div class="lab-empty-state"><span class="lab-empty-ic">${ICN(icon)}</span><p class="t">${esc(title)}</p><p class="why">${esc(why)}</p>${filtersOn() ? '<button type="button" class="btn sm" data-lab-clear-all>Clear the filters</button>' : ""}</div>`;
   }
   function filteredFound(anyResult, anyDate) {
-    const q = $("labSearch").value.trim().toLowerCase(), kz = $("labKz").value, tf = $("labTf").value, st = filter.found, su = $("labSetup").value, idea = $("labIdea").value;
+    const q = $("labSearch").value.trim().toLowerCase(), kz = $("labKz").value, tf = $("labTf").value, st = filter.found, su = $("labSetup").value, idea = $("labIdea").value, sty = $("labStyle").value;
     const rng = anyDate ? null : whenRange(), res = anyResult ? "" : $("labResult").value, yr = $("labYear").value, coin = $("labCoin").value, side = $("labSide").value, days = $("labDays").value;
     // D165: the live list holds exactly the rows Live's table shows (the same fold: a family's variants once, one reading a take)
     const liveShown = filter.kind === "live" && typeof TodayView !== "undefined" && TodayView.fold
@@ -330,6 +342,7 @@ const LabView = (function () {
       else if (st && f.status !== st) return false;
       if (su && f.setup !== su) return false;
       if (idea && ideaOf(f) !== idea) return false;
+      if (sty && styleOf(f) !== sty) return false;
       if (res && st !== "live" && resultOf(f) !== res) return false; // a live row has no result yet: the Live view shows them all
       if (yr && yearOf(f.orderAt) !== yr) return false;
       if (rng && !(f.orderAt >= rng[0] && f.orderAt < rng[1])) return false;
@@ -732,7 +745,7 @@ const LabView = (function () {
     $("labFoundRow").hidden = !isFound() || !!filter.kind; // D153: Forward and Backtest need no New, Taken or Not mine
     $("labStateRow").hidden = isFound(); $("labNewBtn").hidden = isFound(); $("labLockRow").hidden = isFound() || filter.state !== "todo"; // the Lock row belongs to To review
     $("labGrade").hidden = isFound(); for (const el of document.querySelectorAll("#labTab [data-found-only]")) el.hidden = !isFound(); if (!isFound()) $("labCountSum").hidden = true; for (const o of $("labSort").options) o.hidden = isFound() && o.value === "grade";
-    const n = ["labGrade", "labKz", "labTf", "labIdea", "labSetup", "labResult", "labYear", "labCoin", "labSide", "labDays"].filter((id) => $(id).value && !$(id).hidden).length + ($("labSort").value !== "new" ? 1 : 0);
+    const n = ["labGrade", "labKz", "labTf", "labStyle", "labIdea", "labSetup", "labResult", "labYear", "labCoin", "labSide", "labDays"].filter((id) => $(id).value && !$(id).hidden).length + ($("labSort").value !== "new" ? 1 : 0);
     $("labFiltersOn").textContent = n ? String(n) : "";
   }
   // D157: every list reads by day, the newest first: a day row between the days with the day's won, lost and R (its trades
@@ -1972,7 +1985,7 @@ const LabView = (function () {
   });
   const source = () => ({ source: filter.source, found: filter.found, kind: filter.kind });
   // D153: each list keeps its own filters (the forward test, the backtest, the reviews); a list opens with any result, all trades
-  const FILTER_IDS = ["labGrade", "labKz", "labTf", "labSort", "labIdea", "labSetup", "labResult", "labYear", "labCoin", "labSide", "labDays", "labWhen", "labFrom", "labTo"];
+  const FILTER_IDS = ["labGrade", "labKz", "labTf", "labSort", "labStyle", "labIdea", "labSetup", "labResult", "labYear", "labCoin", "labSide", "labDays", "labWhen", "labFrom", "labTo"];
   const listFilters = {};
   function swapFilters(from, to) {
     listFilters[from || "reviews"] = Object.fromEntries(FILTER_IDS.map((id) => [id, $(id).value]));
@@ -2005,13 +2018,13 @@ const LabView = (function () {
     if (!(e.target.closest && e.target.closest("[data-lab-clear-all]"))) return;
     $("labSearch").value = ""; $("labWhen").value = ""; $("labRange").hidden = true; $("labClear").click();
   });
-  $("labClear").addEventListener("click", () => { for (const id of ["labGrade", "labKz", "labTf", "labIdea", "labSetup", "labResult", "labYear", "labCoin", "labSide", "labDays"]) $(id).value = ""; $("labSort").value = "new"; refilter(); });
+  $("labClear").addEventListener("click", () => { for (const id of ["labGrade", "labKz", "labTf", "labStyle", "labIdea", "labSetup", "labResult", "labYear", "labCoin", "labSide", "labDays"]) $(id).value = ""; $("labSort").value = "new"; refilter(); });
   document.addEventListener("click", (e) => { const d = document.querySelector("#labTab .lab-more"); if (d && d.open && !d.contains(e.target)) d.open = false; });
   document.addEventListener("keydown", (e) => { const d = document.querySelector("#labTab .lab-more"); if (e.key === "Escape" && d && d.open) { d.open = false; d.querySelector("summary").focus(); } });
   // the date menu and its range (D156)
   $("labWhen").addEventListener("change", () => { $("labRange").hidden = $("labWhen").value !== "range"; if ($("labWhen").value === "range" && !$("labFrom").value) { const d = bDay.format(new Date()); $("labFrom").value = d; $("labTo").value = d; } refilter(); });
   for (const id of ["labFrom", "labTo"]) $(id).addEventListener("change", refilter);
-  for (const id of ["labGrade", "labKz", "labTf", "labSort", "labIdea", "labSetup", "labResult", "labYear", "labCoin", "labSide", "labDays"]) $(id).addEventListener("change", refilter);
+  for (const id of ["labGrade", "labKz", "labTf", "labSort", "labStyle", "labIdea", "labSetup", "labResult", "labYear", "labCoin", "labSide", "labDays"]) $(id).addEventListener("change", refilter);
   $("labSearch").addEventListener("input", refilter);
   $("labNewBtn").addEventListener("click", openNew);
   $("labBinLink").addEventListener("click", () => { filter.source = filter.source === "bin" ? "all" : "bin"; paintList(); const first = filtered(false)[0]; if (first) select(first.id); });

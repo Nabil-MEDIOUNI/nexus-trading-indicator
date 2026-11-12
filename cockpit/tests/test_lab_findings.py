@@ -59,6 +59,22 @@ class Found(base.ServerCase):
         self.assertEqual(by["idea-01|K2|unseen|SOL|1"]["uses"], ["sessions", "breaks"])
         self.assertIsNone(by["idea-01|K2|unseen|SOL|2"]["uses"])
 
+    def test_a_trade_keeps_its_style_and_one_without_is_a_session_trade(self):
+        fast = dict(ONE, id="idea-02|S|unseen|SOL|1", style="sprint")
+        plain = dict(ONE, id="idea-01|K2|unseen|SOL|2")
+        odd = dict(ONE, id="idea-01|K2|unseen|SOL|3", style="made up")
+        self.post(
+            "/api/lab/findings/import",
+            {"findings": [fast, plain, odd], "source": "autopsy"},
+        )
+        by = {f["id"]: f["style"] for f in self.listed()}
+        self.assertEqual(by["idea-02|S|unseen|SOL|1"], "sprint")
+        self.assertEqual(by["idea-01|K2|unseen|SOL|2"], "session")
+        self.assertEqual(by["idea-01|K2|unseen|SOL|3"], "session")
+        code, got = self.api.call("GET", "/api/styles")
+        self.assertEqual(code, 200)
+        self.assertEqual(list(got["styles"]), ["sprint", "session", "swing"])
+
     def test_a_setups_file_with_no_setup_archives_every_forward_trade_a_missing_file_none(
         self,
     ):
