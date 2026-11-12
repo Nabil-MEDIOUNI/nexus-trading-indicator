@@ -75,6 +75,46 @@ class Found(base.ServerCase):
         self.assertEqual(code, 200)
         self.assertEqual(list(got["styles"]), ["sprint", "session", "swing"])
 
+    def test_statistics_and_accounts_get_each_trades_style(self):
+        # docs/styles/design.md, step 3: the pages filter by style, so every trade they read names its style
+        fast = dict(
+            ONE,
+            id="live|SOL|autopsy|L1|1|-1",
+            style="sprint",
+            live={"state": "closed", "since": AT},
+            result={"exit": "target", "R": 1.5, "at": AT + 3600000},
+        )
+        plain = dict(
+            ONE,
+            id="live|SOL|autopsy|L1|2|-1",
+            orderAt=AT + 86400000,
+            touchAt=AT + 86400000 - 600000,
+            live={"state": "closed", "since": AT + 86400000},
+            result={"exit": "stop", "R": -1.0, "at": AT + 90000000},
+        )
+        self.post(
+            "/api/lab/findings/import", {"findings": [fast, plain], "source": "live"}
+        )
+        server.set_settings({"account": {"startAt": AT - 86400000}})
+        server._MEMO.clear()
+        got = self.api.call("GET", "/api/reports/trades")[1]["trades"]
+        self.assertEqual(
+            {t["id"]: t["style"] for t in got if t["source"] == "forward"},
+            {fast["id"]: "sprint", plain["id"]: "session"},
+        )
+        taken = [
+            t
+            for a in self.api.call("GET", "/api/accounts")[1]["accounts"]
+            for t in a["trades"]
+        ]
+        self.assertTrue(taken)
+        want = {fast["id"]: "sprint", plain["id"]: "session"}
+        for t in taken:
+            self.assertEqual(t["style"], want[t["id"]])
+        fams = self.api.call("GET", "/api/edge/families")[1]["families"]
+        self.assertTrue(fams)
+        self.assertTrue(all(x["style"] in ("sprint", "session") for x in fams))
+
     def test_a_setups_file_with_no_setup_archives_every_forward_trade_a_missing_file_none(
         self,
     ):

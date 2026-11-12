@@ -17,7 +17,7 @@
 <title>Nexus Cockpit</title>
 <link rel="preload" href="/fonts/geist-latin.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="preload" href="/fonts/geist-mono-latin.woff2" as="font" type="font/woff2" crossorigin>
-<link rel="stylesheet" href="/style.css?v=11">
+<link rel="stylesheet" href="/style.css?v=12">
 <script>
 /* Runs before the first paint: the address bar decides which tab and list the first frame shows. */
 (function () {
@@ -107,6 +107,22 @@
         <svg viewBox="0 0 26 26" aria-hidden="true" focusable="false"><rect width="26" height="26" rx="7" fill="#0b5cad"/><path d="M8 7v12M13 9v9M18 6v11" stroke="#fff" stroke-width="2" stroke-linecap="round"/></svg>
         <h1 translate="no">Nexus <span class="brand-sub">Cockpit</span></h1>
       </a>
+      <!-- the trading style switch (docs/styles/design.md, web/style-switch.js): buttons from 1024px, a menu below it. The
+           script under it presses the saved choice before the first paint, so no button changes its width later -->
+      <div class="style-switch">
+        <div class="lab-seg" id="styleSeg" role="group" aria-label="Trading style"><button type="button" data-style="" aria-pressed="true">All</button><button type="button" data-style="sprint" aria-pressed="false">Sprint</button><button type="button" data-style="session" aria-pressed="false">Session</button><button type="button" data-style="swing" aria-pressed="false">Swing</button></div>
+        <select id="styleSelect" aria-label="Trading style"><option value="">All</option><option value="sprint">Sprint</option><option value="session">Session</option><option value="swing">Swing</option></select>
+      </div>
+      <script>
+      (function () {
+        var k = ""; try { k = localStorage.getItem("nexusStyle") || ""; } catch (e) { /* storage blocked: All */ }
+        var b = document.querySelectorAll("#styleSeg button"), i, known = false;
+        for (i = 0; i < b.length; i++) if (b[i].getAttribute("data-style") === k) known = true;
+        if (!known) k = "";
+        for (i = 0; i < b.length; i++) b[i].setAttribute("aria-pressed", String(b[i].getAttribute("data-style") === k));
+        document.getElementById("styleSelect").value = k;
+      })();
+      </script>
       <div class="top-right">
         <a class="top-acct" id="topAcct" href="/accounts" hidden data-tip="Your account: where it stands and today's result. Open your accounts"><svg class="ic sm" aria-hidden="true" focusable="false"><use href="#i-wallet"/></svg><span class="l">Account</span><b id="topAcctEq"></b><span class="top-acct-day"><span class="l">Today</span><b id="topAcctDay"></b></span></a>
         <span class="kz-pill" id="kzPill" role="status"></span>
@@ -294,7 +310,6 @@
                 <label class="sr" for="labGrade">Grade</label>
                 <select id="labGrade"><option value="">Any grade</option><option>A+</option><option>A</option><option>Skip</option><option value="none">Not graded</option></select>
                 <label class="sr" for="labIdea">Idea</label>
-                <select id="labStyle" hidden data-found-only aria-label="Trading style"><option value="">Every style</option></select>
                 <select id="labIdea" hidden data-found-only><option value="">Every idea</option></select>
                 <label class="sr" for="labSetup">Setup</label>
                 <select id="labSetup" hidden data-found-only><option value="">Any setup</option></select>
@@ -896,6 +911,8 @@
   <script src="/engine/rsi-divergence.js"></script>
   <script src="/engine/concepts.js"></script>
   <script src="/ui-kit.js"></script>
+  <script src="/engine/styles.js"></script>
+  <script src="/style-switch.js"></script>
   <script src="/killzones.js"></script>
   <script src="/price-feed.js"></script>
   <script src="/candle-client.js"></script>

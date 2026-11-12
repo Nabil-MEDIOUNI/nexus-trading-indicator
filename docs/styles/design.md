@@ -65,7 +65,7 @@ doc to the same numbers.
 |---|---|---|
 | The top bar | none | one switch: All, Sprint, Session, Swing. Kept per browser. The account strip always shows all styles |
 | Live | forming rows, entry rows | the same, filtered. Sprint: the order ready to place in one click, an alert at once. Swing: a digest at the candle's close |
-| Backtest | the idea filter | a style filter beside it, each idea named with its style, the style's bar shown at the top of its list |
+| Backtest | the idea filter | the top bar's switch is its style filter (one control, one state), each idea named with its style, the style's bar shown at the top of its list |
 | Forward | one list | filtered by style, each style judged by its own bar |
 | Statistics, Accounts | one view | by style and all together: R a trade, trades a year, accounts passed and failed, the day stop's use by style |
 | Chart | one set of indicators | the style's own timeframes first in the timeframe row, a trade's own indicators as today |
@@ -89,7 +89,7 @@ doc to the same numbers.
 
 1. This design, approved.
 2. The profile file, the readers, the tests. The style on every record, with idea 1 as Session.
-3. The switch and the filters on Backtest, Forward, Statistics, Accounts.
+3. The switch and the filters on Backtest, Forward, Statistics, Accounts. Done 2026-11-12 (`web/style-switch.js`, `e2e/styles.spec.js`). The style's bar at the top of the Backtest list is still to build.
 4. The risk budgets and the position rules, with tests on the account.
 5. The detector per style, Live per style, the alerts.
 6. Help, the speed checks (each page and switch timed), every suite, a fresh review.

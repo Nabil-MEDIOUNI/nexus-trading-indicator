@@ -51,6 +51,29 @@ class Families(unittest.TestCase):
         self.assertEqual((a["forward"]["n"], a["forward"]["won"]), (1, 1))
         self.assertEqual(a["rank"], 1)
 
+    def test_each_family_names_its_style_and_one_without_is_session(self):
+        # docs/styles/design.md: Statistics filters the families by style. A setup's own style first, else its trades'
+        S = [{"name": "Fast: a, 1m entry", "family": "Fast: a", "style": "sprint"}]
+        rows = [
+            f("autopsy", "Fast: a, 1m entry", 1.5, at=1),
+            f("autopsy", "Slow: b", 1.5, at=2, style="swing"),
+            f("autopsy", "Plain: c", 1.5, at=3),
+            f("autopsy", "Odd: d", 1.5, at=4, style="made up"),
+        ]
+        got = {x["family"]: x["style"] for x in edge_stats.families(rows, S)}
+        self.assertEqual(
+            got,
+            {
+                "Fast: a": "sprint",
+                "Slow: b": "swing",
+                "Plain: c": "session",
+                "Odd: d": "session",
+            },
+        )
+        written = [{"family": "Kept: e", "n": 40, "won": 24, "R": 20.0}]
+        (e,) = edge_stats.families([], [], written)
+        self.assertEqual(e["style"], "session")
+
     def test_a_large_sample_outranks_a_small_lucky_one(self):
         rows = [f("autopsy", "Small: y", 1.5, at=i) for i in range(3)]
         rows += [

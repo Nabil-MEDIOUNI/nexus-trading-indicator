@@ -1974,7 +1974,7 @@ test.describe("the Lab", () => {
     await expect(page.locator("#labCount")).toHaveText("5 trades");
     await page.locator(".lab-more summary").click();
     await expect(page.locator("#labIdea")).toBeVisible();
-    expect(await page.locator("#labIdea option").allTextContents()).toEqual(["Every idea", "Idea 1 (2)", "Wickless playground (3)"]);
+    expect(await page.locator("#labIdea option").allTextContents()).toEqual(["Every idea", "Idea 1, Session (2)", "Wickless playground, Session (3)"]); // each idea named with its style (docs/styles/design.md)
     await page.selectOption("#labIdea", "idea-01");
     await expect(page.locator("#labCount")).toHaveText("2 trades");
     await expect(page.locator("#labFiltersOn")).toHaveText("1");
@@ -2031,19 +2031,21 @@ test.describe("the Lab", () => {
     expect(await page.evaluate((b) => fetch("/api/lab/findings/import", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(b) }).then((r) => r.status), { findings: list, source: "autopsy" })).toBe(200);
     await page.goto(`/backtest?asof=${ASOF}`);
     await expect(page.locator("#labCount")).toHaveText("7 trades");
-    await page.locator(".lab-more summary").click();
-    await expect(page.locator("#labStyle")).toBeVisible();
-    await expect.poll(() => page.locator("#labStyle option").allTextContents()).toEqual(["Every style", "Sprint (3)", "Session (3)", "Swing (1)"]);
-    await page.selectOption("#labStyle", "sprint");
+    // step 3 of the design: the top bar's switch is the page's style filter (the menu #labStyle of step 2 is gone, one state)
+    await expect(page.locator("#labStyle")).toHaveCount(0);
+    await expect(page.locator("#styleSeg button")).toHaveText(["All", "Sprint", "Session", "Swing"]);
+    await page.locator('#styleSeg button[data-style="sprint"]').click();
     await expect(page.locator("#labCount")).toHaveText("3 trades");
-    await page.selectOption("#labStyle", "session");
+    await page.locator('#styleSeg button[data-style="session"]').click();
     await expect(page.locator("#labCount")).toHaveText("3 trades"); // the one with no style and the one with an unknown style too
-    const look = (sel) => page.locator(sel).first().evaluate((el) => { const c = getComputedStyle(el); return [c.height, c.fontSize, c.borderRadius, c.fontFamily, c.borderTopColor]; });
-    expect(await look("#labStyle")).toEqual(await look("#labKz")); // the shared look of every filter
-    await page.locator("#labClear").click();
+    const look = (sel) => page.locator(sel).first().evaluate((el) => { const c = getComputedStyle(el); return [c.fontSize, c.borderRadius, c.fontFamily, c.color]; });
+    expect(await look('#styleSeg button[aria-pressed="false"]')).toEqual(await look('#labTab .lab-seg button[aria-pressed="false"]')); // the shared look of every segment
+    await page.locator('#styleSeg button[data-style=""]').click();
     await expect(page.locator("#labCount")).toHaveText("7 trades");
+    await page.locator('#styleSeg button[data-style="swing"]').click();
+    await expect(page.locator("#labCount")).toHaveText("1 trade");
     await goReviews(page);
-    await expect(page.locator("#labStyle")).toBeHidden(); // the trader's own reviews have no style filter
+    await expect(page.locator("#labItems .lab-empty-state [data-lab-all-styles]")).toHaveCount(0); // the trader's own reviews are not filtered by style
   });
 
   test("the replay goes past the last closed candle a minute at a time to the present, and back again", async ({ page }) => {

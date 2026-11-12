@@ -4238,3 +4238,38 @@ html.rail-icons .rail-group:first-child .rail-h { display: none; }
   .lab-talk .lab-link { display: inline-flex; align-items: center; min-height: 44px; }
   .lab-talk .lab-icon, .lab-talk-body .lab-msg-acts .lab-icon { width: 44px; height: 44px; }
 }
+
+/* The trading style switch of the top bar (docs/styles/design.md, web/style-switch.js): All, Sprint, Session, Swing. The
+   shared segment (.lab-seg) where the bar has the room, the shared menu (the global select) below that: the bar stays one
+   row at every width. Both are in the page from the first frame with the saved choice pressed, so nothing moves on load */
+.style-switch { flex: none; display: flex; align-items: center; --ctl: 32px; --ctl-r: 6px; }
+.style-switch select { display: none; }
+@media (max-width: 1023px) { .style-switch .lab-seg { display: none; } .style-switch select { display: block; } }
+/* room for the switch in the one row: the brand's second word from 900px only, and on a small phone (under 432px) the mark
+   alone (the name stays for a screen reader). The phone's menu is the global select with less room around its word */
+@media (max-width: 899px) { .brand-sub { display: none; } }
+@media (max-width: 767px) { .style-switch select { padding: 0 22px 0 8px; background-position: right 6px center; } }
+@media (max-width: 431px) {
+  .topbar-in { padding-left: 12px; padding-right: 12px; }
+  .brand { position: relative; }
+  .brand h1 { position: absolute; left: 0; top: calc(50% - 0.5px); width: 1px; height: 1px; margin: 0; line-height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; } /* on the mark's middle line, where the name was */
+}
+/* Accounts by style: a small table, and below 640px a card for each style, its numbers under their names, four to a row
+   (the way Every account shows an account on a phone) */
+.ac-styles-wrap { overflow-x: auto; }
+@container acbody (max-width: 639px) {
+  #accountsBody .ac-styles, #accountsBody .ac-styles > tbody { display: block; width: auto; }
+  #accountsBody .ac-styles > thead { display: none; }
+  .accounts-page #accountsBody .ac-styles tr { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 10px 12px; padding: 12px 0; border-bottom: 1px solid var(--line); }
+  .accounts-page #accountsBody .ac-styles tr:last-child { border-bottom: 0; padding-bottom: 0; }
+  .accounts-page #accountsBody .ac-styles tr > :is(th, td) { height: auto; padding: 0; border: 0; text-align: left; white-space: normal; }
+  .accounts-page #accountsBody .ac-styles tr > th { grid-column: 1 / -1; }
+  #accountsBody .ac-styles td[data-l]::before { content: attr(data-l); display: block; margin-bottom: 2px; color: var(--ink3); font-family: var(--font); font-size: var(--text-xs); font-weight: 500; }
+}
+/* a longer word in the status (Catching up, Detection error) takes its room from the menu, never from the screen:
+   the right side keeps its size and its edge, the menu narrows and cuts its word with three dots */
+@media (max-width: 767px) {
+  .top-right { flex: 0 0 auto; }
+  .style-switch { flex: 0 1 auto; min-width: 44px; }
+  .style-switch select { width: 100%; min-width: 0; text-overflow: ellipsis; }
+}

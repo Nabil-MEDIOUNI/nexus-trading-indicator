@@ -1363,6 +1363,7 @@ def accounts_api():
                     tf=f.get("tf"),
                     kz=f.get("kz"),
                     family=setup_family(f.get("setup")),
+                    style=styles.style_of(f),  # a trade with no style is a Session one
                     entry=f.get("entry"),
                     stop=f.get("stop"),
                     target=f.get("target"),
@@ -2158,6 +2159,7 @@ def _report_findings():
                     "name": fam,
                     "grade": None,
                     "sess": sess_of(f.get("orderAt")),
+                    "style": styles.style_of(f),
                 }
             )
             seen.add(key)

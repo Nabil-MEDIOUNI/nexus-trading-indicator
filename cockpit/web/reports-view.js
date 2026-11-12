@@ -105,12 +105,19 @@
   const SAYS = { system: "Every trade the system took: the backtest until the forward test began, then the live forward test.", forward: "The trades the system took live since the detector started.", backtest: "The trades the setups found on the last 4 years of candles." };
   // D169: the backtest's four years reach the forward test's days, the same trades of one engine: the System view takes the
   // backtest before the forward test's first trade and the forward test from it, so no day is counted twice
-  const forwardFrom = () => all.reduce((m, t) => (t.source === "forward" && Number.isFinite(t.entryTime) && t.entryTime < m ? t.entryTime : m), Infinity);
+  // The trading style (docs/styles/design.md): the top bar's switch (web/style-switch.js) picks one style or all. With one
+  // chosen every number here is of that style only, with All a small table says each style beside the others. A trade with
+  // no style is a Session trade.
+  const styleNow = () => NexusStyle.get(), styleName = () => NexusStyle.name(styleNow());
+  const mine = () => NexusStyle.only(all), famsMine = () => NexusStyle.only(fams);
+  const forwardFrom = (list) => list.reduce((m, t) => (t.source === "forward" && Number.isFinite(t.entryTime) && t.entryTime < m ? t.entryTime : m), Infinity);
   const pick = () => {
-    if (source !== "system") return all.filter((t) => t.source === source);
-    const from = forwardFrom();
-    return all.filter((t) => t.source === "forward" || (t.source === "backtest" && !(t.entryTime >= from)));
+    const list = mine();
+    if (source !== "system") return list.filter((t) => t.source === source);
+    const from = forwardFrom(list);
+    return list.filter((t) => t.source === "forward" || (t.source === "backtest" && !(t.entryTime >= from)));
   };
+  const byStyle = (trades) => NexusStyle.split(trades).map((g) => { const x = NexusReports.summary(g.list); return { name: g.name, n: x.n, winRate: x.winRate, avgR: x.expectancy, totalR: x.totalR, enough: x.enough }; });
   function skeleton(head) {
     const bar = (w, h = 10) => `<span class="skel-bar" style="width:${w}%;height:${h}px"></span>`;
     // D166, the trader: "make sure all skeletons apply to what the page layout has": the tiles' own labels (known before the data,
@@ -133,10 +140,10 @@
     const dayFmt = new Intl.DateTimeFormat("en-GB", { timeZone: "Europe/Berlin", day: "numeric", month: "short", year: "numeric" });
     const yrs = d0 != null ? (d1 - d0) / (365.25 * 864e5) : 0;
     const span = d0 != null ? ` <span class="rp-span" id="rpSpan">${yrs >= 1 ? `${yrs.toFixed(1)} years` : ((n) => `${n} day${n === 1 ? "" : "s"}`)(Math.max(1, Math.round((d1 - d0) / 864e5)))}: ${dayFmt.format(new Date(d0))} to ${dayFmt.format(new Date(d1))}</span>` : "";
-    const head = `<div class="rp-head"><h2>Statistics</h2>${seg}<p class="rp-n${s.enough ? "" : " few"}" id="rpN">${loaded ? sampleNote(s.n) : '<span class="skel-bar skel-in" style="width:80px"></span>'}</p></div><p class="rp-says" id="rpSays">${SAYS[source]}${loaded ? span : ' <span class="rp-span"><span class="skel-bar skel-in" style="width:250px"></span></span>'}</p>`;
+    const head = `<div class="rp-head"><h2>Statistics</h2>${seg}<p class="rp-n${s.enough ? "" : " few"}" id="rpN">${loaded ? sampleNote(s.n) : '<span class="skel-bar skel-in" style="width:80px"></span>'}</p></div><p class="rp-says" id="rpSays">${SAYS[source]}${styleNow() ? ` <b id="rpStyle">${esc(`${styleName()} trades only.`)}</b>` : ""}${loaded ? span : ' <span class="rp-span"><span class="skel-bar skel-in" style="width:250px"></span></span>'}</p>`;
     if (!loaded) { body.innerHTML = skeleton(head); return; }
     if (!s.n) {
-      body.innerHTML = head + `<div class="rp-empty"><p>${source === "forward" ? "No forward trade has closed yet." : source === "backtest" ? "No backtest trade yet." : "No trade yet."}</p></div>` + edgeHtml();
+      body.innerHTML = head + `<div class="rp-empty"><p>${styleNow() ? esc(`No ${styleName()} trade here yet. The switch at the top shows ${styleName()} trades only.`) : source === "forward" ? "No forward trade has closed yet." : source === "backtest" ? "No backtest trade yet." : "No trade yet."}</p></div>` + edgeHtml();
       return;
     }
     // D168: the System view sets the backtest and the forward test side by side in every tile, so the two can be compared
@@ -166,6 +173,7 @@
       + `<div class="rp-grid rp-grid-1">`
       + `<section class="rp-card"><div class="rp-card-h"><h3>The equity curve in R</h3><p class="k">${source === "system" ? "By the time each trade closed" : "In the order the trades closed"}</p></div><div class="rp-chart" id="rpEquity"></div></section>`
       + `</div><div class="rp-flow">`
+      + (styleNow() ? "" : `<section class="rp-card" id="rpByStyle"><div class="rp-card-h"><h3>By style</h3><p class="k">Average is the R a trade. Pick a style at the top to see it alone</p></div>${keyTable(byStyle(trades), "Style")}</section>`)
       + `<section class="rp-card"><div class="rp-card-h"><h3>The spread of results</h3></div><div class="rp-chart" id="rpHist"></div></section>`
       + `<section class="rp-card"><div class="rp-card-h"><h3>By year</h3><p class="k">An edge holds in every year</p></div>${keyTable(NexusReports.byYear(trades), "Year")}</section>`
       + `<section class="rp-card"><div class="rp-card-h"><h3>By timeframe</h3></div>${keyTable(NexusReports.byTimeframe(trades), "Timeframe")}</section>`
@@ -191,6 +199,7 @@
   // first ten and a button for all (the trader: "the content feels like it's pushed from the side ... taking so much space")
   let edgeAll = false;
   function edgeHtml() {
+    const fams = famsMine(); // the families of the style the top bar shows
     if (!fams.length) return "";
     const nil = (c) => `<td class="num k${c}">-</td>`;
     const cell = (p) => (p.n ? `<td class="num grp">${p.n}</td><td class="num">${pct(p.win)}</td><td class="num">${Rs(p.R / p.n)}</td>` : nil(" grp") + nil("") + nil(""));
@@ -219,6 +228,7 @@
     const b = e.target.closest && e.target.closest(".rp-src [data-src]"); if (!b) return;
     source = b.dataset.src; try { localStorage.setItem(KEY, source); } catch (err) { /* storage blocked */ } render();
   });
+  window.addEventListener(NexusStyle.EVENT, () => { const t = $("reportsTab"); if (t && !t.hidden) render(); });
   let resizeT = 0;
   window.addEventListener("resize", () => { clearTimeout(resizeT); resizeT = setTimeout(() => { const t = $("reportsTab"); if (t && !t.hidden && loaded) render(); }, 150); });
   root.ReportsView = { show() { render(); load(); } };
