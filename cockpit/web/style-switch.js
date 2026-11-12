@@ -31,16 +31,18 @@
   // another tab of this browser changed the choice: this one follows
   root.addEventListener("storage", (e) => { if (e.key === KEY) set(e.newValue || ""); });
   paint();
+  let profiles = null;
 
   // the profiles (cockpit/styles/styles.json): each button says what its style is. The pages are told only when the answer
   // changes what a record's style is
   fetch("/api/styles").then((r) => (r.ok ? r.json() : null)).then((d) => {
     if (!d || !d.styles) return;
     const before = JSON.stringify([S.keys(), S.data.default]);
-    S = NexusStyles.from(d);
+    S = NexusStyles.from(d); profiles = d.styles;
     for (const b of buttons()) { const p = d.styles[b.dataset.style]; b.dataset.tip = say(p ? `${p.name}. ${p.what}` : "Every style together"); }
     if (S.choice(cur) !== cur) { set(""); return; }
     if (JSON.stringify([S.keys(), S.data.default]) !== before) root.dispatchEvent(new CustomEvent(EVENT, { detail: { style: cur } }));
+    root.dispatchEvent(new CustomEvent(EVENT + "-profiles")); // a page that shows a style's bar paints it now
   }).catch(() => { /* the buttons' own names stay */ });
 
   root.NexusStyle = {
@@ -50,6 +52,7 @@
     keys: () => S.keys(),
     name: (key) => S.name(key),
     label: () => (cur ? S.name(cur) : "All"),
+    profile: (key) => (profiles && profiles[key]) || null, // the style's profile once the server sent it, else null
     styleOf: (record) => S.styleOf(record),
     only: (records) => S.only(records, cur),
     split: (records) => S.split(records),

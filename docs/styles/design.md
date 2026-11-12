@@ -89,7 +89,7 @@ doc to the same numbers.
 
 1. This design, approved.
 2. The profile file, the readers, the tests. The style on every record, with idea 1 as Session.
-3. The switch and the filters on Backtest, Forward, Statistics, Accounts. Done 2026-11-12 (`web/style-switch.js`, `e2e/styles.spec.js`). The style's bar at the top of the Backtest list is still to build.
+3. The switch and the filters on Backtest, Forward, Statistics, Accounts. Done 2026-11-12 (`web/style-switch.js`, `e2e/styles.spec.js`). The style's bar stands at the top of the Backtest list, and Help has one part for the styles.
 4. The risk budgets and the position rules, with tests on the account.
 5. The detector per style, Live per style, the alerts.
 6. Help, the speed checks (each page and switch timed), every suite, a fresh review.

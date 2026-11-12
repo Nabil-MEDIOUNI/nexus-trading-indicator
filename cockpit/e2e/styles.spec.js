@@ -287,3 +287,21 @@ test("Help has one part for the trading styles, each from its profile", async ({
   await expect(page.locator("#helpStyles ul").nth(2)).toContainText("One still open after 4 weeks is read apart");
   expect(await hasHorizontalOverflow(page)).toBe(false);
 });
+
+test("Backtest says the bar of the chosen style at the top of its list, and nothing for All", async ({ page }) => {
+  await seed(page);
+  await open(page, "/backtest");
+  await expect(page.locator("#labCount")).not.toBeEmpty();
+  await expect(page.locator("#labStyleBar")).toBeHidden();
+  await seg(page, "session").click();
+  await expect(page.locator("#labStyleBar")).toHaveText("The Session bar: seen forming 15 minutes or more before the order, at most 15 percent of trades closed within 15 minutes, 100 trades a year or more.");
+  await seg(page, "sprint").click();
+  await expect(page.locator("#labStyleBar")).toContainText("The Sprint bar: no forming time");
+  await seg(page, "").click();
+  await expect(page.locator("#labStyleBar")).toBeHidden();
+  // a saved style shows its bar when the page opens
+  await seg(page, "swing").click();
+  await page.reload();
+  await expect(page.locator("#labStyleBar")).toContainText("The Swing bar");
+  expect(await hasHorizontalOverflow(page)).toBe(false);
+});

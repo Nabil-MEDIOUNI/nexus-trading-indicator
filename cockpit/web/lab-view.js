@@ -389,6 +389,7 @@ const LabView = (function () {
     // setups that left stay in the file (Statistics' place), Forward shows the setups that run
     const left = 0;
     $("labLeft").hidden = !left;
+    paintStyleBar();
     $("labLeft").innerHTML = left ? `<button type="button" class="lab-link" id="labLeftBtn" aria-pressed="${showLeft}">${showLeft ? `Hide the ${left} trade${left === 1 ? "" : "s"} of setups that left` : `Show the ${left} trade${left === 1 ? "" : "s"} of setups that left`}</button>` : "";
     paintWhen(filteredFound(true, true).map((f) => f.orderAt));
     // D173, the trader: "there's no separation between the forming and the entered": Live's list in two sections, In trade first
@@ -2018,7 +2019,17 @@ const LabView = (function () {
     else if (id === "labFoundUntake") foundAction("/api/lab/findings/untake", { id: f.id }, () => { if (f.tradeId) trades = (trades || []).map((t) => (t.id === f.tradeId ? Object.assign({}, t, { deletedAt: Date.now() }) : t)); if (typeof toast === "function") toast("Removed from review. The trade stays here.", false); const b = $("labFoundTake"); if (b) b.focus(); }); // D158
   });
   const refilter = () => { page = 0; paintList(); };
-  window.addEventListener(NexusStyle.EVENT, () => { paintIdeas(); if (active && isFound()) refilter(); });
+  // the bar of the chosen style at the top of its list (docs/the-bar.md section 6), from the style's profile
+  function paintStyleBar() {
+    const el = $("labStyleBar"); if (!el) return;
+    const k = styleNow(), p = k && NexusStyle.profile ? NexusStyle.profile(k) : null;
+    el.hidden = !p; if (!p) { el.textContent = ""; return; }
+    const mins = (m) => (m >= 1440 ? `${Math.round(m / 1440)} day` : m >= 120 ? `${Math.round(m / 60)} hours` : `${m} minutes`);
+    const s = `The ${p.name} bar: ${p.forming_min > 0 ? `seen forming ${mins(p.forming_min)} or more before the order` : "no forming time"}, at most ${Math.round(100 * p.fast_close.max_share)} percent of trades closed within ${mins(p.fast_close.within_min)}, ${p.trades_a_year} trades a year or more.`;
+    el.textContent = typeof plainText === "function" ? plainText(s) : s;
+  }
+  window.addEventListener(NexusStyle.EVENT + "-profiles", paintStyleBar);
+  window.addEventListener(NexusStyle.EVENT, () => { paintIdeas(); if (active && isFound()) refilter(); paintStyleBar(); });
   document.addEventListener("click", (e) => { if (e.target.closest && e.target.closest("[data-lab-all-styles]")) NexusStyle.set(""); });
   document.addEventListener("click", (e) => { // the empty list's Clear the filters: the search, the date and every filter
     if (!(e.target.closest && e.target.closest("[data-lab-clear-all]"))) return;
