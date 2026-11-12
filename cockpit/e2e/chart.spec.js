@@ -458,6 +458,62 @@ test.describe("the drawing tools", () => {
     expect((await (await fetch(app.url + "/api/drawings?coin=ALGO")).json()).drawings.length).toBe(1);
   });
 
+  test("an alert has a tag on the chart: dragged to move it, a bin to delete it, each after a yes", async ({ page }) => {
+    // 2026-11-12, the trader: "i could not drag the alerts being set on the charts like in tradingview ... change the alert's
+    // place or delete it from the chart, and should confirm with a modal"
+    await openChart(page);
+    await page.waitForFunction(() => ChartView.chart.state.ready === "ALGO|15m" && window.NexusAlerts && NexusAlerts.loaded);
+    const price = await page.evaluate(() => { const b = ChartView.chart.bars; return b[b.length - 20].close; });
+    await page.evaluate((p) => NexusAlerts.add({ coin: "ALGO", price: p, name: "" }), price);
+    const tag = page.locator("#cvAlertTags .cv-alert-tag");
+    await expect(tag).toHaveCount(1);
+    await expect(tag.locator(".cv-alert-words")).toContainText("ALGO crossing");
+    expect(await tag.locator(".cv-alert-grip").evaluate((el) => getComputedStyle(el).cursor)).toBe("ns-resize"); // not a grabber
+    // the tag sits on its line
+    const onLine = async () => { const b = await tag.boundingBox(), box = await page.locator("#cvChart").boundingBox(), y = await page.evaluate(() => ChartView.chart.yOfPrice(NexusAlerts.armed("ALGO")[0].price)); return Math.abs(b.y + b.height / 2 - (box.y + y)); };
+    expect(await onLine()).toBeLessThan(2);
+    const stored = () => page.evaluate(() => fetch("/api/alerts").then((r) => r.json()).then((j) => j.alerts.filter((a) => !a.firedAt).map((a) => a.price)));
+    const dragBy = async (dy) => { const b = await tag.locator(".cv-alert-grip").boundingBox(); await page.mouse.move(b.x + 10, b.y + b.height / 2); await page.mouse.down(); await page.mouse.move(b.x + 10, b.y + b.height / 2 + dy / 2, { steps: 4 }); await page.mouse.move(b.x + 10, b.y + b.height / 2 + dy, { steps: 4 }); await page.mouse.up(); };
+    // a drag asks first, a no puts it back
+    await dragBy(-60);
+    await expect(page.locator("#labConfirmTitle")).toHaveText("Move the alert?");
+    await page.locator("#labConfirmNo").click();
+    expect(await stored()).toEqual([price]);
+    expect(await onLine()).toBeLessThan(2);
+    // a yes moves it: the saved price is higher (the tag went up), the tag on the new line
+    await dragBy(-60);
+    await expect(page.locator("#labConfirmTitle")).toHaveText("Move the alert?");
+    await page.locator("#labConfirmYes").click();
+    await expect.poll(async () => (await stored())[0]).toBeGreaterThan(price);
+    await expect.poll(onLine).toBeLessThan(2);
+    // the bin asks, a no keeps it, a yes deletes it
+    await tag.locator(".cv-alert-bin").click();
+    await expect(page.locator("#labConfirmTitle")).toHaveText("Delete the alert?");
+    await page.locator("#labConfirmNo").click();
+    await expect(tag).toHaveCount(1);
+    await tag.locator(".cv-alert-bin").click();
+    await page.locator("#labConfirmYes").click();
+    await expect(tag).toHaveCount(0);
+    expect(await stored()).toEqual([]);
+  });
+
+  test("the chart's menu reads like TradingView's: an icon on every action, a small helper, groups apart, copy price", async ({ page }) => {
+    await openChart(page);
+    await page.waitForFunction(() => ChartView.chart.state.ready === "ALGO|15m");
+    const box = await page.locator("#cvChart").boundingBox();
+    await page.mouse.click(box.x + 500, box.y + 300, { button: "right" });
+    await expect(page.locator("#cvCtx")).toBeVisible();
+    const n = await page.locator("#cvCtx button").count();
+    expect(await page.locator("#cvCtx button svg.cx-ic").count()).toBe(n); // every action has its icon
+    expect(await page.locator("#cvCtx hr").count()).toBeGreaterThanOrEqual(3);
+    await expect(page.locator('#cvCtx [data-ctx="reset"] .cx-key')).toHaveText("Alt+R");
+    await expect(page.locator('#cvCtx [data-ctx="alert"] .cx-words')).toContainText("Add alert on ALGO at");
+    const [words, key] = await page.evaluate(() => { const b = document.querySelector('#cvCtx [data-ctx="reset"]'); return [parseFloat(getComputedStyle(b.querySelector(".cx-words")).fontSize), parseFloat(getComputedStyle(b.querySelector(".cx-key")).fontSize)]; });
+    expect(key).toBeLessThan(words); // the helper is the small text
+    await page.locator('#cvCtx [data-ctx="copy"]').click();
+    expect(await page.evaluate(() => window.__copiedPrice)).toMatch(/^\d+(\.\d+)?$/);
+  });
+
   test("a right click with the cursor opens the quick actions: reset view, remove drawings, hide indicators", async ({ page }) => {
     await openChart(page);
     await page.waitForFunction(() => ChartView.chart.state.ready === "ALGO|15m");
@@ -578,9 +634,10 @@ test.describe("the drawing tools", () => {
     expect(d.points[1].p).toBeLessThan(d.points[0].p); // the stop below the entry
     expect(d.points[2].p).toBeGreaterThan(d.points[0].p); // the target above it
     expect((d.points[2].p - d.points[0].p) / (d.points[0].p - d.points[1].p)).toBeCloseTo(1.5, 6); // 1.5 R:R by default
+    // 2026-11-12, the trader: on the Chart page a drawing is deleted without a question (only alerts ask), Undo brings it back
     await page.keyboard.press("Delete");
-    await expect(page.locator("#labConfirmTitle")).toHaveText("Delete this drawing?"); await page.locator("#labConfirmYes").click();
     await page.waitForFunction(() => ChartView.tools.list.length === 0);
+    await expect(page.locator("#labConfirm")).toBeHidden();
     await page.keyboard.press("Control+z");
     await page.waitForFunction(() => ChartView.tools.list.length === 1);
     await page.keyboard.press("Control+y");

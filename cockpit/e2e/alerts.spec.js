@@ -20,7 +20,7 @@ test("price alerts: set at the price under the right click, drawn as a line, fir
   const pos = await at(page, last.time, P);
   await page.mouse.click(pos.x - 120, pos.y, { button: "right" });
   const item = page.locator('#cvCtx button[data-ctx="alert"]');
-  await expect(item).toContainText("Add alert at");
+  await expect(item).toContainText("Add alert on ALGO at"); // the menu names the coin, like TradingView (2026-11-12)
   await item.click();
   await expect(page.locator("#alertsDlg")).toBeVisible();
   // the price under the pointer is prefilled, within half a percent of the price the click was placed at

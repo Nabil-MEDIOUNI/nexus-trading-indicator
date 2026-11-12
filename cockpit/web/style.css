@@ -1014,10 +1014,27 @@ tr.is-forming td { background: linear-gradient(90deg, rgba(201, 138, 0, .07), tr
 /* the right-click menu of the chart, like TradingView's */
 .cv-ctx { position: absolute; z-index: 40; min-width: 220px; padding: 6px 0; background: #fff; border: 1px solid #e0e3eb; border-radius: 6px; box-shadow: 0 4px 16px rgba(19,23,34,.16); font: 13px/1 -apple-system, BlinkMacSystemFont, "Trebuchet MS", Roboto, Ubuntu, sans-serif; color: #131722; }
 .cv-ctx[hidden] { display: none; }
-.cv-ctx button { display: block; width: 100%; text-align: left; padding: 8px 14px; border: 0; background: none; font: inherit; color: inherit; cursor: pointer; white-space: nowrap; }
+.cv-ctx button { display: flex; align-items: center; gap: 10px; width: 100%; text-align: left; padding: 7px 14px 7px 12px; border: 0; background: none; font: inherit; color: inherit; cursor: pointer; white-space: nowrap; }
+/* like TradingView's menu (2026-11-12): an icon, the words, a small helper at the right, groups apart by a line */
+.cv-ctx .cx-ic { width: 18px; height: 18px; flex: none; color: #50535e; }
+.cv-ctx .cx-words { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+.cv-ctx button:disabled .cx-ic { color: #c9cbd3; }
 .cv-ctx button:hover, .cv-ctx button:focus-visible { background: #f0f3fa; outline: none; }
 .cv-ctx button:disabled { color: #b2b5be; cursor: default; background: none; }
-.cv-ctx .cx-key { float: right; margin-left: 24px; color: #787b86; font-size: 12px; }
+.cv-ctx .cx-key { flex: none; margin-left: 24px; color: #9598a1; font-size: 11px; font-variant-numeric: tabular-nums; }
+/* the alert tags on the Chart page: a tag on each alert's line, dragged up or down to move it, a bin to delete it */
+.cv-alert-tags { position: absolute; inset: 0 auto 0 0; width: 0; z-index: 6; pointer-events: none; }
+.cv-alert-tags[hidden] { display: none; }
+.cv-alert-tag { position: absolute; left: 44px; top: 0; display: inline-flex; align-items: center; height: 24px; padding: 0 2px 0 6px; background: #fff; border: 1px solid #131722; border-radius: 6px; font: 12px/1 var(--font, system-ui, sans-serif); color: #131722; white-space: nowrap; pointer-events: auto; user-select: none; touch-action: none; will-change: transform; }
+.cv-alert-tag[hidden] { display: none; }
+.cv-alert-grip { display: inline-flex; align-items: center; gap: 6px; height: 100%; padding-right: 6px; cursor: ns-resize; }
+.cv-alert-grip .ic { width: 14px; height: 14px; color: #2962ff; }
+.cv-alert-sep { width: 1px; height: 14px; background: #e0e3eb; }
+.cv-alert-bin { display: inline-grid; place-items: center; width: 24px; height: 22px; padding: 0; border: 0; background: none; border-radius: 4px; color: #50535e; cursor: pointer; }
+.cv-alert-bin:hover, .cv-alert-bin:focus-visible { background: #f0f3fa; color: #c62828; outline: none; }
+.cv-alert-bin .ic { width: 14px; height: 14px; }
+.cv-alert-tag.dragging { border-color: #2962ff; box-shadow: 0 2px 8px rgba(41,98,255,.25); }
+.cv-alert-tag.dragging .cv-alert-grip { cursor: ns-resize; }
 .cv-ctx hr { border: 0; border-top: 1px solid #e0e3eb; margin: 6px 0; }
 
 /* the coin picker, like TradingView's symbol search */

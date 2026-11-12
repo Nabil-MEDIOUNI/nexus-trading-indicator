@@ -91,6 +91,8 @@ const ChartView = (function () {
     // D110: a drawing is deleted only after a yes (a lesson of the Review asks its own question when it goes)
     const confirmRemove = (d) => {
       if (!window.NexusConfirm || (lab && lessonsOf([d]).length)) return true;
+      // the trader, 2026-11-12: on the Chart page a drawing goes without a question (Undo brings it back). Only alerts ask
+      if (!lab) return true;
       const pos = d.id === "trade-position";
       if (pos && lab) { const is = Object.assign({ locked: !!lab.t.fixed, submitted: !!lab.t.submitted }, lab.on.state ? lab.on.state() : null); if (is.locked || is.submitted) return true; } // refused anyway: the page says why at once
       return NexusConfirm(pos ? "Delete the position?" : "Delete this drawing?", pos ? "The trade's position leaves the chart, and its review with it: the talk, the grade, the lock. Draw a new one to start fresh." : "It leaves the chart. Undo brings it back.", pos ? "Delete position" : "Delete drawing");
@@ -559,23 +561,28 @@ const ChartView = (function () {
     const t = chartObj.timeOf && ctxClientX != null ? chartObj.timeOf(ctxClientX - box.left) : null, b = t != null ? chartObj.barAt(t + chartObj.tfMs() / 2) : null;
     ctxAt = chartObj.replay.on ? chartObj.replay.state().moment : b ? b.time + chartObj.tfMs() : null;
     const hov = tools && tools.hovered; ctxPos = hov && (hov.tool === "long" || hov.tool === "short") ? hov : null;
+    // the trader, 2026-11-12: like TradingView's menu: an icon, the words, a small helper (the shortcut or a hint), groups
+    // apart by a line. [action, words, helper, off, icon]
+    const armedHere = window.NexusAlerts ? NexusAlerts.armed(view.coin).length : 0;
     const items = [
-      ["reset", "Reset chart view", "Alt+R"],
+      ["reset", "Reset chart view", "Alt+R", false, "reset"],
       null,
-      ["alert", ctxPrice != null ? `Add alert at ${fmtP(ctxPrice)}` : "Add alert", "", ctxPrice == null || !window.NexusAlerts],
-      ["alerts", "Price alerts", ""],
-      ["review", ctxPos ? `Add this ${ctxPos.tool} to Review` : "Add a position to Review", "", !ctxPos],
-      ["link", "Copy replay link", "", ctxAt == null],
+      ["copy", ctxPrice != null ? `Copy price ${fmtP(ctxPrice)}` : "Copy price", "", ctxPrice == null, "copy"],
+      ["link", "Copy replay link", ctxAt == null ? "" : "this candle", ctxAt == null, "replay"],
       null,
-      ["clear", n ? `Remove ${n} drawing${n === 1 ? "" : "s"}` : "Remove drawings", "", !n],
-      ["unhide", tools && tools.hiddenCount ? `Show ${tools.hiddenCount} hidden drawing${tools.hiddenCount === 1 ? "" : "s"}` : "Show hidden drawings", "", !(tools && tools.hiddenCount)],
-      ["indicators", anyOn ? "Hide all indicators" : "Show all indicators", ""],
+      ["alert", ctxPrice != null ? `Add alert on ${view.coin} at ${fmtP(ctxPrice)}` : "Add alert", "Alt+A", ctxPrice == null || !window.NexusAlerts, "bell"],
+      ["alerts", "Price alerts", armedHere ? `${armedHere} on ${view.coin}` : "", false, "list"],
+      ["review", ctxPos ? `Add this ${ctxPos.tool} to Review` : "Add a position to Review", "", !ctxPos, "review"],
       null,
-      ["full", full() ? "Exit fullscreen" : "Fullscreen", ""],
+      ["clear", n ? `Remove ${n} drawing${n === 1 ? "" : "s"}` : "Remove drawings", "", !n, "eraser"],
+      ["unhide", tools && tools.hiddenCount ? `Show ${tools.hiddenCount} hidden drawing${tools.hiddenCount === 1 ? "" : "s"}` : "Show hidden drawings", "", !(tools && tools.hiddenCount), "pencil"],
+      ["indicators", anyOn ? "Hide all indicators" : "Show all indicators", "", false, "chart"],
+      null,
+      ["full", full() ? "Exit fullscreen" : "Fullscreen", "", false, "max"],
     ];
     // a Backtest trade's indicators are fixed: no "hide all" there
     if (chartObj.fixedLayers()) { const k = items.findIndex((it) => it && it[0] === "indicators"); if (k >= 0) items.splice(k, 1); }
-    ctxEl.innerHTML = items.map((it) => (it ? `<button type="button" role="menuitem" data-ctx="${it[0]}"${it[3] ? " disabled" : ""}>${it[1]}${it[2] ? `<span class="cx-key">${it[2]}</span>` : ""}</button>` : "<hr>")).join("");
+    ctxEl.innerHTML = items.map((it) => (it ? `<button type="button" role="menuitem" data-ctx="${it[0]}"${it[3] ? " disabled" : ""}><svg class="ic cx-ic" aria-hidden="true" focusable="false"><use href="#i-${it[4]}"/></svg><span class="cx-words">${it[1]}</span>${it[2] ? `<span class="cx-key">${it[2]}</span>` : ""}</button>` : "<hr>")).join("");
     ctxEl.hidden = false;
     const wrap = $("cvWrap").getBoundingClientRect(), w = ctxEl.offsetWidth, h = ctxEl.offsetHeight;
     ctxEl.style.left = Math.min(x, wrap.width - w - 4) + "px"; ctxEl.style.top = Math.min(y, wrap.height - h - 4) + "px";
@@ -599,12 +606,73 @@ const ChartView = (function () {
     } catch (e) { toast("Not added: " + e.message, true); }
   }
   // the chart's alert lines follow the list
-  function paintAlerts() { if (chartObj && chartObj.setAlerts && window.NexusAlerts) chartObj.setAlerts(NexusAlerts.armed(view.coin)); }
+  function paintAlerts() { if (chartObj && chartObj.setAlerts && window.NexusAlerts) chartObj.setAlerts(NexusAlerts.armed(view.coin)); AlertTags.paint(); }
+  // The alert tags, like TradingView's (the trader, 2026-11-12): each armed alert of the open coin has a tag on its line with
+  // its words and a bin. Drag the tag up or down to move the alert, the bin deletes it. Both ask first (the page's confirm):
+  // a no puts the line back. On the Chart page only (a review's chart shows the lines, not the tags).
+  const AlertTags = (function () {
+    const host = $("cvAlertTags");
+    let drag = null, raf = 0;
+    const words = (a, price) => `${a.name ? a.name : a.coin + " crossing"} ${NexusAlerts.fmtPrice(price)}`;
+    function paint() {
+      if (!host) return;
+      const on = !!chartObj && !lab && !!window.NexusAlerts, list = on ? NexusAlerts.armed(view.coin) : [];
+      host.hidden = !list.length;
+      const want = list.map((a) => a.id).join(",");
+      if (host.dataset.ids !== want) {
+        host.dataset.ids = want;
+        host.innerHTML = list.map((a) => `<div class="cv-alert-tag" data-alert="${a.id}" role="group" aria-label="Alert ${words(a, a.price)}"><span class="cv-alert-grip" data-tip="Drag to move the alert"><svg class="ic sm" aria-hidden="true" focusable="false"><use href="#i-bell"/></svg><span class="cv-alert-words"></span></span><span class="cv-alert-sep" aria-hidden="true"></span><button type="button" class="cv-alert-bin" data-alert-del="${a.id}" aria-label="Delete the alert" data-tip="Delete the alert"><svg class="ic sm" aria-hidden="true" focusable="false"><use href="#i-trash"/></svg></button></div>`).join("");
+      }
+      for (const a of list) {
+        const el = host.querySelector(`[data-alert="${a.id}"]`); if (!el) continue;
+        const price = drag && drag.id === a.id ? drag.price : a.price, y = chartObj.yOfPrice(price);
+        el.hidden = y == null; if (y == null) continue;
+        el.style.transform = `translateY(${Math.round(y)}px) translateY(-50%)`;
+        const w = el.querySelector(".cv-alert-words"), text = words(a, price); if (w.textContent !== text) w.textContent = text;
+      }
+    }
+    // the tags follow the price scale (a scroll, a zoom, a new candle): one check a frame while the Chart page shows
+    const loop = () => { raf = requestAnimationFrame(loop); if (chartObj && visible()) paint(); };
+    raf = requestAnimationFrame(loop);
+    host.addEventListener("pointerdown", (e) => {
+      const tag = e.target.closest(".cv-alert-tag"); if (!tag || e.target.closest(".cv-alert-bin") || e.button !== 0) return;
+      const a = NexusAlerts.armed(view.coin).find((x) => x.id === tag.dataset.alert); if (!a) return;
+      e.preventDefault(); tag.setPointerCapture(e.pointerId); tag.classList.add("dragging");
+      drag = { id: a.id, from: a.price, price: a.price, startY: e.clientY, y0: chartObj.yOfPrice(a.price), moved: false, name: a.name };
+    });
+    host.addEventListener("pointermove", (e) => {
+      if (!drag) return;
+      const p = chartObj.priceOf(drag.y0 + (e.clientY - drag.startY));
+      if (!(p > 0)) return;
+      if (Math.abs(e.clientY - drag.startY) > 2) drag.moved = true;
+      drag.price = p; chartObj.moveAlertLine(drag.id, p); paint();
+    });
+    const drop = async (e) => {
+      if (!drag) return;
+      const d = drag, tag = host.querySelector(`[data-alert="${d.id}"]`); if (tag) tag.classList.remove("dragging");
+      const back = () => { drag = null; chartObj.moveAlertLine(d.id, d.from); paint(); };
+      if (e.type === "pointercancel" || !d.moved) return back();
+      const fmt = NexusAlerts.fmtPrice;
+      const yes = await NexusConfirm("Move the alert?", `${d.name ? d.name : view.coin + " crossing"}: from ${fmt(d.from)} to ${fmt(d.price)}.`, "Move alert", "Leave it");
+      if (!yes) return back();
+      try { await NexusAlerts.update(d.id, { price: d.price }); drag = null; toast(`Alert moved to ${fmt(d.price)}`, false); } catch (err) { back(); toast("Not moved: " + err.message, true); }
+    };
+    host.addEventListener("pointerup", drop); host.addEventListener("pointercancel", drop);
+    host.addEventListener("click", async (e) => {
+      const b = e.target.closest("[data-alert-del]"); if (!b) return;
+      const a = NexusAlerts.armed(view.coin).find((x) => x.id === b.dataset.alertDel); if (!a) return;
+      const yes = await NexusConfirm("Delete the alert?", `${words(a, a.price)}. It will not fire.`, "Delete alert", "Keep it");
+      if (!yes) return;
+      try { await NexusAlerts.remove(a.id); toast("Alert deleted", false); } catch (err) { toast("Not deleted: " + err.message, true); }
+    });
+    return { paint };
+  })();
   document.addEventListener("nexus-alerts", paintAlerts);
   ctxEl.addEventListener("click", (e) => {
     const b = e.target.closest("button[data-ctx]"); if (!b || b.disabled) return;
     const act = b.dataset.ctx; closeCtx();
     if (act === "reset") chartObj.reset();
+    else if (act === "copy" && ctxPrice != null) { const text = fmtP(ctxPrice).replace(/,/g, ""); (navigator.clipboard ? navigator.clipboard.writeText(text) : Promise.reject(new Error("no clipboard"))).then(() => toast(`Price copied: ${fmtP(ctxPrice)}`, false), () => { window.prompt("Copy the price", text); }); window.__copiedPrice = text; /* the tests read it */ }
     else if (act === "alert" && window.NexusAlerts) NexusAlerts.openDialog({ coin: view.coin, price: ctxPrice });
     else if (act === "alerts" && window.NexusAlerts) NexusAlerts.openDialog({ coin: view.coin });
     else if (act === "review" && ctxPos) addToReview(ctxPos);
@@ -626,6 +694,8 @@ const ChartView = (function () {
   });
   document.addEventListener("pointerdown", (e) => { if (!ctxEl.hidden && !e.target.closest(".cv-ctx")) closeCtx(); });
   document.addEventListener("keydown", (e) => { if (e.altKey && e.key.toLowerCase() === "r" && chartObj && visible()) { e.preventDefault(); chartObj.reset(); } });
+  // Alt+A: a new alert at the last price of the open coin (the menu's "Add alert" does it at the pointer)
+  document.addEventListener("keydown", (e) => { if (e.altKey && e.key.toLowerCase() === "a" && chartObj && visible() && !lab && window.NexusAlerts && chartObj.bars.length) { e.preventDefault(); NexusAlerts.openDialog({ coin: view.coin, price: chartObj.bars[chartObj.bars.length - 1].close }); } });
 
   // The legend at the top left, like TradingView's: "JTO / U.S. Dollar · 15 · Kraken", the open, high, low, close and change of
   // the candle under the crosshair (the newest one otherwise), then one row per indicator with an eye to hide or show it and,

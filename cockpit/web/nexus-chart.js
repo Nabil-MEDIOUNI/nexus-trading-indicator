@@ -267,13 +267,19 @@
     // of a 1H chart, not 58 % of the way to the next one). Before the first candle and after the last, whole steps of the timeframe.
     // price alerts (D143): the armed alerts of the open coin as dashed price lines with their names, like TradingView's; set again
     // only when the list changed
-    let alertLines = [], alertSig = "";
+    let alertLines = [], alertSig = "", alertById = new Map();
+    // an alert's line moved while its tag is dragged (the saved price changes only after the trader's yes)
+    self.moveAlertLine = (id, price) => { const x = alertById.get(id); if (x) x.applyOptions({ price }); };
+    // the y of a price in the chart's own box (the alert tags sit on their lines)
+    self.yOfPrice = (p) => series.priceToCoordinate(p);
     self.setAlerts = (list) => {
       const l = list || [], sig = l.map((a) => `${a.id}|${a.price}|${a.name || ""}`).join(";");
       if (sig === alertSig) return;
       alertSig = sig;
       for (const x of alertLines) series.removePriceLine(x);
-      alertLines = l.map((a) => series.createPriceLine({ price: a.price, color: "#2962ff", lineWidth: 1, lineStyle: LWC.LineStyle.Dashed, axisLabelVisible: true, title: a.name || "alert" }));
+      // the name sits on the chart's own alert tag (chart-view.js AlertTags: dragged, deleted), so the line carries no title
+      alertLines = l.map((a) => series.createPriceLine({ price: a.price, color: "#2962ff", lineWidth: 1, lineStyle: LWC.LineStyle.Dashed, axisLabelVisible: true, title: "" }));
+      alertById = new Map(l.map((a, i) => [a.id, alertLines[i]]));
       state.alerts = l.map((a) => ({ id: a.id, price: a.price, name: a.name || "" }));
     };
     // the price under a y of the chart's own box (the right click's "Add alert here")
