@@ -6,7 +6,7 @@ Each line names the idea and where its numbers are. Add to it when an idea close
 from here into a new idea as if it were that idea's result: every idea measures its own.
 
 Ideas so far: idea 1 (London taking an untaken Asia level, a Session idea, `idea-01/`) and the wickless playground (the
-wickless candle, a Session idea that did not hold and a Sprint idea under study, branch `wickless`, `play-wickless/`).
+wickless candle, closed 2026-11-13: it did not hold as a Session idea or as a Sprint idea, branch `wickless`, `play-wickless/`).
 
 ## Concepts that split noise from edge
 
@@ -31,6 +31,8 @@ wickless candle, a Session idea that did not hold and a Sprint idea under study,
 | The hours of the day | Wickless: picked on a slice, lunch looked weak. On the rule's full set of trades lunch is as good as the rest | `play-wickless/rules.md` rounds 45 and the fourth reviewer |
 | More coins for more trades | Wickless: ETH and SOL do not hold alone, and joined to BTC they take R and accounts away. A busy market gate does not rescue ETH | `play-wickless/rules.md` rounds 42 and 43 |
 | The popular form of an idea | Wickless: the tap of the open that the source shows loses on every timeframe. The trade through the open is the side with an edge | `play-wickless/rules.md` rounds 6 to 10 |
+
+| A small stop on a fast trade | Wickless: on candles the trade through a quiet wickless candle's open wins 46.5 percent at 1.5R over 19,600 trades (a coin flip wins 40). On Kraken's real fills it keeps +0.02 to +0.07R of +0.17R: the fills cost 0.2R a trade on the smallest third of stops, where the edge is | `play-wickless/rules.md` round 47 |
 
 ## What the method learned (the detail is in the skill)
 
