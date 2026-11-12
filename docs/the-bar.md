@@ -82,3 +82,22 @@ again before any trade is built.
 Every setup tried is counted, with its rules, its tries, its result and its date, in the idea's `rules.md`. The shuffled
 count (the same search run on outcomes shuffled within their days) stands beside every real count. A result that does not
 hold is reported with its numbers.
+
+## 6. The bar of each style
+
+The numbers above hold for every style. Each style adds its own, because a trade the trader prepares for over an hour and
+a trade placed in a minute fail in different ways. A setup names its style (`cockpit/styles/styles.json`), and a setup with
+no style is a Session setup. The method behind these lines is in the skill `studying-trade-ideas`
+(`references/trading-styles.md`).
+
+| | Sprint (a scalp, minutes) | Session (a day trade) | Swing (days) |
+|---|---|---|---|
+| Seen forming before the order | not needed: the order is placed for the trader | 80 percent of trades 15 minutes or more ahead | one closed daily candle or more, a 4H or 1H trigger |
+| Not too fast | most trades last 2 minutes or more, the share closed inside the entry minute stays a minority | at most 5 percent closed within 5 minutes, 15 percent within 15 | no close inside the first 4H candle |
+| A trade still open is read apart after | 2 hours | 36 hours | 4 weeks |
+| Trades a year | 150 or more | about 100 or more | 30 to 80 |
+| Fills | measured on the exchange's own trades around each trade, the fill one second after the trigger, still above 0R with 0.05R more slippage a trade | the strict player's fills | the strict player's fills |
+| Read apart | by hour, weekday against weekend, calm against wild markets, year by year, the R a day under the day stop | by killzone and year | by year, with wider margins for fewer trades |
+
+For every style: a trade runs to its stop or its target and is never closed by the clock, the trader enters full positions
+only, and the book is read on its own chain of trades (one position at a time applied after every filter).
