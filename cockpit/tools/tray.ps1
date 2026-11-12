@@ -23,6 +23,8 @@ if (-not $created) { exit 0 }
 
 $repo = Split-Path (Split-Path $PSScriptRoot)
 $base = "http://127.0.0.1:$Port"
+# the server is on this computer: never ask the system proxy for it (a proxy lookup can hang when the network changes)
+[System.Net.WebRequest]::DefaultWebProxy = New-Object System.Net.WebProxy
 $task = "Nexus Cockpit"
 
 # ---- the four icons, drawn once: a rounded square in the state's colour with an N
@@ -58,7 +60,7 @@ $icons = @{
 
 # ---- the server
 function Get-Json([string]$path) {
-    try { return Invoke-RestMethod -Uri "$base$path" -TimeoutSec 3 -UseBasicParsing } catch { return $null }
+    try { return Invoke-RestMethod -Uri "$base$path" -TimeoutSec 5 -UseBasicParsing } catch { return $null }
 }
 function Get-State {
     $s = Get-Json "/api/live/status"
@@ -112,8 +114,12 @@ $quit = $menu.Items.Add("Close this icon")
 $tray.ContextMenuStrip = $menu
 
 $script:state = @{ key = "down"; text = "" }
+# one missed check is not a stopped server (a busy computer, a network change): the icon turns red, and says "stopped",
+# only when two checks in a row get no answer (2026-11-12)
+$script:missed = 0
 function Update-Icon {
     $st = Get-State
+    if ($st.key -eq "down") { $script:missed++; if ($script:missed -lt 2 -and $script:seen) { return } } else { $script:missed = 0 }
     $was = $script:state.key
     $script:state = $st
     $tray.Icon = $icons[$st.key]

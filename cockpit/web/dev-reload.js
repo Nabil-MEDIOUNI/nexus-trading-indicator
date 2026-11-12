@@ -3,7 +3,10 @@
 // Only runs on localhost, and stays silent when the server has hot reload turned off.
 (function () {
   if (!/^(localhost|127\.0\.0\.1)$/.test(location.hostname) || typeof EventSource === "undefined") return;
-  let source = null, retry = 1000, stopped = false, wasOpen = false;
+  let source = null, retry = 1000, stopped = false, wasOpen = false, born = null;
+  // when the server started: the page reloads only for a server that is not the one it loaded from. A stream that drops and
+  // comes back on the same server (the network changed, the computer woke up) reloads nothing (2026-11-12).
+  const startedAt = () => fetch("/api/version", { cache: "no-store" }).then((r) => (r.ok ? r.json() : null)).then((v) => (v && v.started) || null).catch(() => null);
   function swapCss() {
     document.querySelectorAll('link[rel="stylesheet"]').forEach((l) => {
       const href = l.getAttribute("href");
@@ -19,9 +22,13 @@
     if (stopped) return;
     source = new EventSource("/api/dev/reload");
     window.__devReloadSource = source; // the tests cut the stream through it
-    // the stream is back after a drop: the server restarted itself (a change under cockpit/server, D85), so the page is
-    // loaded again to run against the new code
-    source.onopen = () => { retry = 1000; if (wasOpen) { stopped = true; source.close(); location.reload(); return; } wasOpen = true; };
+    // the stream is back after a drop: the page is loaded again only when the server restarted itself (a change under
+    // cockpit/server, D85), so it runs against the new code. The same server: the page stays as it is.
+    source.onopen = () => {
+      retry = 1000;
+      if (!wasOpen) { wasOpen = true; startedAt().then((t) => { born = t; }); return; }
+      startedAt().then((t) => { if (stopped) return; if (t && born && t === born) return; if (!t) return; stopped = true; source.close(); location.reload(); });
+    };
     source.addEventListener("css", swapCss);
     source.addEventListener("reload", () => location.reload());
     source.onerror = () => {
