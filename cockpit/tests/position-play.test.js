@@ -82,6 +82,52 @@ for (const c of strict.cases) {
   });
 }
 
+// The stop entry of the strict mode (trade.stopEntry, the twin of lab_result.play_strict's stop_entry): the order fills when a
+// minute touches its price from the other side, at its price, or at the minute's open when that open is already past it.
+// Held to fixtures/position-play-stop-entry-cases.json, the same cases tests/test_position_play.py holds the server's player
+// to. Its first cases are the server's own tests (tests/test_lab_exits.py AStopEntry), with the same candles.
+const stopEntry = JSON.parse(fs.readFileSync(path.join(__dirname, "fixtures", "position-play-stop-entry-cases.json"), "utf8"));
+function stopEntryCase(c) {
+  const base = stopEntry.base, tr = c.trade;
+  const bars = c.rows.map((r) => ({ time: base + r[0] * MIN, open: r[1], high: r[2], low: r[3], close: r[4] }));
+  const holes = c.holes.map(([a, b]) => [base + a * MIN, base + b * MIN]);
+  const trade = { side: tr.side, entryTime: base + Math.round(tr.entryTime * MIN), entry: tr.entry, stop: tr.stop, target: tr.target, targetR: tr.targetR, market: !!tr.market, cancelOnTarget: !!tr.cancelOnTarget, expiresAt: tr.expiresAt != null ? base + tr.expiresAt * MIN : null, stopEntry: !!tr.stopEntry };
+  const want = Object.assign({}, c.expect);
+  if (want.at != null) want.at = base + want.at * MIN;
+  if (want.from != null) want.from = base + want.from * MIN;
+  return { bars, holes, trade, want };
+}
+for (const c of stopEntry.cases) {
+  test(`stop entry: ${c.name}`, () => {
+    const { bars, holes, trade, want } = stopEntryCase(c);
+    assert.deepStrictEqual(P.play(bars, trade, holes, { strict: true, tick: stopEntry.tick }), want);
+  });
+}
+
+test("stop entry: a trade without stopEntry plays every strict case as before", () => {
+  // the option is off unless asked for: undefined, null and false are all the limit order of the strict cases
+  for (const c of strict.cases) {
+    const base = strict.base, tr = c.trade;
+    const bars = c.rows.map((r) => ({ time: base + r[0] * MIN, open: r[1], high: r[2], low: r[3], close: r[4] }));
+    const holes = c.holes.map(([a, b]) => [base + a * MIN, base + b * MIN]);
+    const trade = { side: tr.side, entryTime: base + Math.round(tr.entryTime * MIN), entry: tr.entry, stop: tr.stop, target: tr.target, targetR: tr.targetR, market: !!tr.market, cancelOnTarget: !!tr.cancelOnTarget, expiresAt: tr.expiresAt != null ? base + tr.expiresAt * MIN : null };
+    const want = P.play(bars, trade, holes, { strict: true, tick: strict.tick });
+    for (const off of [null, false]) assert.deepStrictEqual(P.play(bars, Object.assign({ stopEntry: off }, trade), holes, { strict: true, tick: strict.tick }), want, c.name);
+  }
+});
+
+test("stop entry: a result never changes when later minutes arrive", () => {
+  // no lookahead: a trade that ended plays the same on the minutes up to its exit alone, and with any minutes after them
+  for (const c of stopEntry.cases) {
+    const { bars, holes, trade, want } = stopEntryCase(c);
+    if (want.exit !== "stop" && want.exit !== "target") continue;
+    const upTo = bars.filter((b) => b.time <= want.at), last = bars[bars.length - 1].time;
+    const wild = [1, 2, 3].map((i) => ({ time: last + i * MIN, open: 1, high: 1e6, low: 0.001, close: 500 }));
+    assert.deepStrictEqual(P.play(upTo, trade, holes, { strict: true, tick: stopEntry.tick }), want, c.name);
+    assert.deepStrictEqual(P.play(bars.concat(wild), trade, holes, { strict: true, tick: stopEntry.tick }), want, c.name);
+  }
+});
+
 test("strict without a tick is refused", () => {
   assert.throws(() => P.play([], { side: 1, entryTime: 0, entry: 100, stop: 98, target: 103 }, [], { strict: true }), /tick/);
 });

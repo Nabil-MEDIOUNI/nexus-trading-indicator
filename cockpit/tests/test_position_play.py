@@ -11,6 +11,8 @@ import test_server as base  # noqa: F401  (the shared server setup: never the re
 
 import json
 import os
+import random
+import subprocess
 import unittest
 
 import lab_result
@@ -143,6 +145,150 @@ class StrictCases(unittest.TestCase):
     def test_strict_needs_a_target(self):
         with self.assertRaises(ValueError):
             lab_result.play([], 1, 0, 100, 98, None, strict=True, tick=0.1)
+
+
+def stop_entry_cases():
+    with open(
+        os.path.join(HERE, "fixtures", "position-play-stop-entry-cases.json"),
+        encoding="utf-8",
+    ) as f:
+        data = json.load(f)
+    base_ms, out = data["base"], []
+    for case in data["cases"]:
+        tr = dict(case["trade"])
+        tr["entryTime"] = base_ms + int(round(tr["entryTime"] * MIN))
+        if tr.get("expiresAt") is not None:
+            tr["expiresAt"] = base_ms + tr["expiresAt"] * MIN
+        out.append(
+            {
+                "name": case["name"],
+                "rows": [[base_ms + int(r[0]) * MIN, *r[1:5]] for r in case["rows"]],
+                "trade": tr,
+                "holes": [
+                    [base_ms + a * MIN, base_ms + b * MIN] for a, b in case["holes"]
+                ],
+                "tick": data["tick"],
+                "expect": expected(base_ms, case),
+            }
+        )
+    return out
+
+
+def random_stop_entry_cases(n, seed):
+    """Random orders on random minutes, every price on a 0.1 grid: stop entries mostly, some limits and market entries, with
+    a target price or a target in R, an expiry, the cancel rule, missing minutes and an entry moment inside a minute."""
+    rng = random.Random(seed)
+    out = []
+    for i in range(n):
+        rows, price = [], 100.0
+        for m in range(rng.randint(1, 40)):
+            o = round(price + rng.choice((0, 0, 0, 1, -1, 3, -3, 6, -6)) * 0.1, 1)
+            c = round(o + rng.randint(-6, 6) * 0.1, 1)
+            h = round(max(o, c) + rng.randint(0, 5) * 0.1, 1)
+            lo = round(min(o, c) - rng.randint(0, 5) * 0.1, 1)
+            rows.append([m * MIN, o, h, lo, c])
+            price = c
+        side = rng.choice((1, -1))
+        entry = round(100.0 + rng.randint(-15, 15) * 0.1, 1)
+        stop = round(entry - side * rng.randint(3, 20) * 0.1, 1)
+        tr = {
+            "side": side,
+            "entryTime": rng.choice((0, 0, 30000, MIN, 3 * MIN)),
+            "entry": entry,
+            "stop": stop,
+            "market": rng.random() < 0.1,
+            "stopEntry": rng.random() < 0.75,
+            "cancelOnTarget": rng.random() < 0.3,
+        }
+        if rng.random() < 0.5:
+            tr["targetR"] = rng.choice((1.0, 1.5, 2.0))
+        else:
+            tr["target"] = round(entry + side * rng.randint(2, 30) * 0.1, 1)
+        if rng.random() < 0.2:
+            tr["expiresAt"] = rng.randint(0, len(rows)) * MIN
+        holes = []
+        if rng.random() < 0.15 and len(rows) > 3:
+            a = rng.randrange(1, len(rows))
+            b = min(len(rows) - 1, a + rng.randint(0, 3))
+            holes = [[a * MIN, b * MIN]]
+            rows = [r for r in rows if not a * MIN <= r[0] <= b * MIN]
+        out.append(
+            {
+                "name": f"random {i}",
+                "rows": rows,
+                "trade": tr,
+                "holes": holes,
+                "tick": 0.1,
+            }
+        )
+    return out
+
+
+def py_strict(case):
+    tr = case["trade"]
+    return lab_result.play_strict(
+        [[*r, 1.0] for r in case["rows"]],
+        tr["side"],
+        tr["entryTime"],
+        tr["entry"],
+        tr["stop"],
+        tr.get("target"),
+        bool(tr.get("market")),
+        case["holes"],
+        case["tick"],
+        tr.get("targetR"),
+        cancel_on_target=bool(tr.get("cancelOnTarget")),
+        expires_at=tr.get("expiresAt"),
+        stop_entry=bool(tr.get("stopEntry")),
+    )
+
+
+JS_PLAYER = os.path.join(HERE, "..", "engine", "position-play.js")
+JS_STRICT = r"""
+const P = require(process.argv[1]);
+let raw = ""; process.stdin.on("data", (d) => (raw += d)).on("end", () => {
+  const out = JSON.parse(raw).map((c) => P.play(c.rows, c.trade, c.holes, { strict: true, tick: c.tick }));
+  process.stdout.write(JSON.stringify(out));
+});
+"""
+
+
+def js_strict(cases):
+    r = subprocess.run(
+        ["node", "-e", JS_STRICT, JS_PLAYER],
+        input=json.dumps(cases),
+        capture_output=True,
+        text=True,
+        check=True,
+    )
+    return json.loads(r.stdout)
+
+
+class StopEntryCases(unittest.TestCase):
+    """The stop entry of the strict mode (play_strict's stop_entry, the chart player's trade.stopEntry), held to
+    fixtures/position-play-stop-entry-cases.json like the chart's player in tests/position-play.test.js."""
+
+    def test_every_stop_entry_case(self):
+        for case in stop_entry_cases():
+            with self.subTest(case["name"]):
+                self.assertEqual(py_strict(case), case["expect"])
+
+    def test_both_players_give_the_same_result_one_for_one(self):
+        """The same cases through the server's player and the chart's player (run by node): the shared cases and 600 random
+        orders. Every result is the same, field for field."""
+        cases = stop_entry_cases() + random_stop_entry_cases(600, 20261112)
+        py = [py_strict(c) for c in cases]
+        js = js_strict(cases)
+        self.assertEqual(len(js), len(py))
+        for case, a, b in zip(cases, py, js):
+            with self.subTest(case["name"]):
+                self.assertEqual(a, b, json.dumps(case["trade"]))
+        # the random orders reach every kind of result, with a stop entry
+        seen = {r["exit"] for c, r in zip(cases, py) if c["trade"].get("stopEntry")}
+        self.assertEqual(
+            seen,
+            {"target", "stop", "open", "not triggered", "no trade", "unknown"},
+        )
 
 
 class StoreSilences(unittest.TestCase):
