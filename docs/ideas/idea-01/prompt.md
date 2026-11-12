@@ -2,7 +2,7 @@
 
 Run with:
 
-    /loop Read IDEA_01_PROMPT.md and run it from where docs/ideas/idea-01/progress.md says, until the idea is done.
+    /loop Read docs/ideas/idea-01/prompt.md and run it from where docs/ideas/idea-01/progress.md says, until the idea is done.
 
 Load the skill `studying-trade-ideas` first, every session, and work under it: its research protocol, its reading order,
 its ladder for conclusions, its honesty rules (mistakes written in `progress.md`, a surprise is a bug until proven

@@ -48,6 +48,16 @@ WORDS = {
 }
 
 
+# the chart's indicators each category's rules use (the Backtest chart shows only these, fixed): the sessions (the Asia box
+# and its high and low, the level London takes) and, for the categories entered at a change of character, CHoCH / BOS
+USES = {
+    k: ["sessions", "breaks"]
+    if k in ("K2", "K3", "R5", "S1", "G1", "RVM", "RVMK")
+    else ["sessions"]
+    for k in WORDS
+}
+
+
 def clock(ms):
     t = dt.datetime.fromtimestamp(ms / 1000, dt.timezone.utc)
     return f"{t.astimezone(BERLIN).strftime('%H:%M')} Berlin ({t.astimezone(NEW_YORK).strftime('%H:%M')} New York)"
@@ -99,6 +109,7 @@ def findings():
                         },
                     ],
                     "result": {"exit": t["exit"], "R": t["R"], "at": t["exitAt"]},
+                    "uses": USES[t["cat"]],
                 }
             )
     return out

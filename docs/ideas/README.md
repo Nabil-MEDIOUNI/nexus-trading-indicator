@@ -1,8 +1,13 @@
 # The trader's ideas, one at a time
 
+Each idea lives in its own folder here, everything of it in one place: `prompt.md` (the trader's words), `rules.md`,
+`map.md`, `ledger.md`, `progress.md`, the rounds and the report. A confirmed idea is `idea-<nn>`, an experiment `play-<name>`
+with the same files, worked on its own branch in its own folder beside the main folder (`<workspace>/play-<name>/`), and
+brought into the main folder only when the trader confirms it. Its code is `cockpit/research/ideas/<idea>/`, its data `%LOCALAPPDATA%/nexus-trading-indicator/<idea>/`.
+
 | Idea | The event | State |
 |---|---|---|
-| [1](idea-01/report-phase8.md) | London touches an untouched Asia level (2026-11-07) | Done for now (phase 8, 2026-11-08): the book B5 of three categories (the fake move continuation, the pullback reversal, the 15m reversal off straight days), 106 trades a year, 55.9 percent, +0.245R, 21 accounts passed and 1 failed, above 0R in every period. Straight days are noise. The road: `.agents/skills/studying-trade-ideas/references/rounds-playbook.md`. The bar is in [the-bar.md](../the-bar.md) |
+| [1](idea-01/report-phase8.md) | London touches an untouched Asia level (2026-11-07) | Done for now (phase 8, 2026-11-08): the book B5 of three categories (the fake move continuation, the pullback reversal, the 15m reversal off straight days), 106 trades a year, 55.9 percent, +0.245R, 21 accounts passed and 1 failed, above 0R in every period. Straight days are noise. The road: its `ledger.md` and `report-phase8.md`. The bar is in [the-bar.md](../the-bar.md) |
 | 2 | Waiting for the trader's event | Starts from the template, its book posted beside idea 1's with `cockpit/research/ideas/lib/post_books.py` |
 
 Two earlier studies of London (2026-11-06) ended with no setup and no lead that trades: London leans to continuation a few points

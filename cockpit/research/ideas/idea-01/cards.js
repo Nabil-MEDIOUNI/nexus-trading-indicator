@@ -1,4 +1,4 @@
-// The trade cards of idea 1's phase 3 (IDEA_01_PROMPT.md section 8, the trader's words of 2026-11-08): every trade the
+// The trade cards of idea 1's phase 3 (docs/ideas/idea-01/prompt.md section 8, the trader's words of 2026-11-08): every trade the
 // trader drew and locked on the Reviews page, read in depth at its entry. Where the stop sits against the sweep's leg and
 // the levels beyond it, what the target is (which level or swing point it sits on), the Nexus structure on every
 // timeframe, and what the price did after. The trader's trades teach the categories of stops and targets.

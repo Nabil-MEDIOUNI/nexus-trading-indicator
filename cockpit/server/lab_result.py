@@ -66,6 +66,7 @@ def play_strict(
     target_r,
     cancel_on_target=False,
     expires_at=None,
+    stop_entry=False,
 ):
     """The strict mode (FULL_RUN_PROMPT.md section 2, points 7 and 10, tests/fixtures/position-play-strict-cases.json), the rules
     the research, the forward test and the accounts play by, the twin of engine/position-play.js playStrict. Only minutes from
@@ -76,7 +77,10 @@ def play_strict(
     through by one tick, from the fill minute when the fill was at its open, else from the next one. A minute touching both
     counts the stop. target_r sets the target from the fill instead of target. R is measured on the risk from the fill. The
     order's own rules, each asked for: cancel_on_target (the best price from the order to the minute before the fill already a
-    tick through the target: cancelled), expires_at (minutes from it on no longer fill a limit)."""
+    tick through the target: cancelled), expires_at (minutes from it on no longer fill a limit). stop_entry: the order is a stop
+    entry, not a limit: it fills on the first minute that touches its price from the other side (a buy stop at or above it, a
+    sell stop at or below it), at the worse of its price and the minute's open, as the stop exit does (the wickless
+    playground, 2026-11-12: an entry when price trades back through a level). Off by default, nothing else changes."""
     if not tick or tick <= 0:
         raise ValueError("the strict mode needs the coin's tick")
     if target_r is None and target is None:
@@ -95,6 +99,11 @@ def play_strict(
                 return none
             if market:
                 fill, frm = o, t
+            elif stop_entry:
+                if not ((h >= entry) if side == 1 else (lo <= entry)):
+                    continue
+                gap = o > entry if side == 1 else o < entry
+                fill, frm = (o, t) if gap else (entry, t + MIN)
             elif (lo < entry) if side == 1 else (h > entry):
                 gap = o < entry if side == 1 else o > entry
                 fill, frm = (o, t) if gap else (entry, t + MIN)

@@ -1,4 +1,4 @@
-// The scorer of idea 1's phase 2 (IDEA_01_PROMPT.md section 7, rules.md round sections): the plays of search.js read
+// The scorer of idea 1's phase 2 (docs/ideas/idea-01/prompt.md section 7, rules.md round sections): the plays of search.js read
 // under every filter of the round, each slice with its trades, trades a year, win rate, R a trade, the random entry, the
 // years above 0, the coins, and the share of prop accounts passed (engine/prop-math.js, the rules of step 4). Then the
 // reading of the losers of the round's base trade, by how they lost. Every slice is a try and is counted.

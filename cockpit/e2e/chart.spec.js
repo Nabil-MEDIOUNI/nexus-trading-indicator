@@ -1390,3 +1390,27 @@ test("a phone: the indicator and drawing settings are sheets as wide as the scre
   }
   await page.locator("#dtDlgCancel").click();
 });
+
+// 2026-11-11, the wickless playground: the closed source "xGhozt Wickless Candles" rebuilt (engine/wickless.js, equal to
+// TradingView on 4485 captured candles). Off by default; switched on, the chart marks exactly the candles the rule picks
+test("wickless candles: off by default, switched on the chart marks every candle the rule picks and only those", async ({ page }) => {
+  await openChart(page);
+  await page.waitForFunction(() => ChartView.chart.state.ready === "ALGO|15m");
+  expect(await page.evaluate(() => ChartView.chart.shown().wickless)).toBe(false);
+  expect(await page.evaluate(() => ChartView.chart.state.baseItems.filter((i) => i.type === "mark").length)).toBe(0);
+  await page.evaluate(() => Indicators.set("nexus", { wickless: true }));
+  await page.waitForFunction(() => ChartView.chart.shown().wickless && ChartView.chart.state.baseItems.some((i) => i.type === "mark"));
+  const r = await page.evaluate(async () => {
+    const c = ChartView.chart, b = c.state.bars;
+    const want = NexusWickless.wicklessMarks(b).map((m, i) => (m.up ? `${b[i].time}|1` : m.down ? `${b[i].time}|-1` : null)).filter(Boolean);
+    const got = c.state.baseItems.filter((i) => i.type === "mark").map((i) => `${i.t}|${i.dir}`);
+    const byTime = new Map(b.map((x) => [x.time, x]));
+    const placed = c.state.baseItems.filter((i) => i.type === "mark").every((i) => i.p === (i.dir === 1 ? byTime.get(i.t).low : byTime.get(i.t).high));
+    await new Promise((res) => requestAnimationFrame(() => requestAnimationFrame(res)));
+    return { want, got, placed, drawn: (c.layer.markLayout || []).length };
+  });
+  expect(r.want.length).toBeGreaterThan(0);
+  expect(r.got).toEqual(r.want);
+  expect(r.placed).toBe(true); // under the low for up, over the high for down
+  expect(r.drawn).toBeGreaterThan(0); // the triangles reached the canvas
+});

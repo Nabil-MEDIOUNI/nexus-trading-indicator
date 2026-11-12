@@ -210,6 +210,9 @@ const ChartView = (function () {
     lab = { t, on: on || {}, drawings: Number.isFinite(t.entry) && !t.off ? [positionDrawing(t)].concat(draw) : draw, placed: false, end: Math.min(Date.now(), t.end || t.entryTime + 24 * 3600000) };
     const p0 = lab.drawings.find((d) => d.id === POS); lab.posSeen = p0 ? JSON.stringify(p0.points) : ""; lab.notesSeen = JSON.stringify(draw);
     document.body.classList.add("lab-mode"); $("rpEntry").hidden = false; $("rpMoments").hidden = false; pickHome();
+    // the trader, 2026-11-12: a Backtest trade shows only the indicators its rules used, fixed: no adding, removing or hiding
+    const fix = Array.isArray(t.uses) ? t.uses : null;
+    chartObj.fixLayers(fix); document.body.classList.toggle("lab-fixed-ind", !!fix); $("cvLayersPanel").hidden = true; $("cvLayersBtn").setAttribute("aria-expanded", "false");
     view.coin = t.coin; view.tf = back ? back.tf : TFS.includes(t.tf) ? t.tf : view.tf; paintTfs(); paintSym();
     lab.resume = back; keepPositions();
     // from the Chart tab: the review's own picture (or a plain surface); from another trade: the chart as it is now stays up
@@ -226,6 +229,7 @@ const ChartView = (function () {
     if (!lab) return;
     labLeft = lab.placed && chartObj.replay.on && chartObj.state.ready === `${view.coin}|${view.tf}` ? { id: lab.t.id, tf: view.tf, moment: chartObj.moment(), view: chartObj.replayView(), pic: chartObj.shot() } : null;
     lab = null;
+    chartObj.fixLayers(null); document.body.classList.remove("lab-fixed-ind");
     follow(false); document.body.classList.remove("lab-mode"); $("rpEntry").hidden = true; $("rpMoments").hidden = true; closeMoments(); pickHome();
     if (userView) Object.assign(view, userView);
     const back = chartLeft && chartLeft.key === `${view.coin}|${view.tf}` ? chartLeft : null;
@@ -569,6 +573,8 @@ const ChartView = (function () {
       null,
       ["full", full() ? "Exit fullscreen" : "Fullscreen", ""],
     ];
+    // a Backtest trade's indicators are fixed: no "hide all" there
+    if (chartObj.fixedLayers()) { const k = items.findIndex((it) => it && it[0] === "indicators"); if (k >= 0) items.splice(k, 1); }
     ctxEl.innerHTML = items.map((it) => (it ? `<button type="button" role="menuitem" data-ctx="${it[0]}"${it[3] ? " disabled" : ""}>${it[1]}${it[2] ? `<span class="cx-key">${it[2]}</span>` : ""}</button>` : "<hr>")).join("");
     ctxEl.hidden = false;
     const wrap = $("cvWrap").getBoundingClientRect(), w = ctxEl.offsetWidth, h = ctxEl.offsetHeight;
@@ -633,14 +639,18 @@ const ChartView = (function () {
     const fmt = (v, d) => (v == null ? "" : Number(v).toFixed(d));
     const vfmt = (v) => (v >= 1e9 ? (v / 1e9).toFixed(2) + " B" : v >= 1e6 ? (v / 1e6).toFixed(2) + " M" : v >= 1e3 ? (v / 1e3).toFixed(2) + " K" : (v || 0).toFixed(2));
     const CROSS = '<svg viewBox="0 0 18 18" aria-hidden="true"><path d="M4.5 4.5l9 9M13.5 4.5l-9 9" stroke="currentColor" stroke-width="1.3"/></svg>';
+    const PART_NAMES = { swings: "Market structure", breaks: "CHoCH / BOS", ema: "EMA channel", sessions: "Sessions", levels: "Previous-period levels", equal: "Equal highs / lows", table: "Market direction table", fvg: "Fair value gaps", liquidity: "Liquidity Swings", srchannel: "S/R channels", rsi: "RSI pane", wickless: "Wickless candles", volume: "Volume" };
     const NAMES = { nexus: () => "NEXUS", volume: () => `Vol · ${chartObj ? chartObj.onChart.coin : view.coin}` };
     function paint() {
       const c = chartObj; if (!c || !c.bars.length) { el.innerHTML = ""; return; }
       const b = c.bars, bar = (hover && c.barAt(hover)) || b[b.length - 1], i = b.indexOf(bar), prev = i > 0 ? b[i - 1] : null;
       const d = Math.max(0, String(bar.close).split(".")[1] ? String(bar.close).split(".")[1].length : 0, 2);
       const ch = prev ? bar.close - prev.close : 0, cls = bar.close >= bar.open ? "up" : "down";
-      const L = c.layers;
-      el.innerHTML = `<div class="lg-sym"><b>${c.onChart.coin} / U.S. Dollar · ${TFN[c.onChart.tf] || c.onChart.tf} · Kraken</b><span class="lg-ohlc ${cls}"><span>O${fmt(bar.open, d)}</span><span>H${fmt(bar.high, d)}</span><span>L${fmt(bar.low, d)}</span><span>C${fmt(bar.close, d)}</span><span>${ch >= 0 ? "+" : "−"}${fmt(Math.abs(ch), d)} (${ch >= 0 ? "+" : "−"}${prev ? fmt(Math.abs(ch / prev.close) * 100, 2) : "0.00"}%)</span></span></div>` +
+      const L = c.layers, fixed = c.fixedLayers();
+      const sym = `<div class="lg-sym"><b>${c.onChart.coin} / U.S. Dollar · ${TFN[c.onChart.tf] || c.onChart.tf} · Kraken</b><span class="lg-ohlc ${cls}"><span>O${fmt(bar.open, d)}</span><span>H${fmt(bar.high, d)}</span><span>L${fmt(bar.low, d)}</span><span>C${fmt(bar.close, d)}</span><span>${ch >= 0 ? "+" : "−"}${fmt(Math.abs(ch), d)} (${ch >= 0 ? "+" : "−"}${prev ? fmt(Math.abs(ch / prev.close) * 100, 2) : "0.00"}%)</span></span></div>`;
+      // a Backtest trade: the indicators its rules used, as one row with no buttons (they are fixed)
+      if (fixed) { el.innerHTML = sym + `<div class="lg-row lg-fixed"><span class="lg-name">${fixed.length ? "This trade's indicators: " + fixed.map((k) => PART_NAMES[k] || k).join(", ") : "This trade used no indicator"}</span></div>`; return; }
+      el.innerHTML = sym +
         Indicators.added().map((k) => {
           const on = L[k] !== false, name = NAMES[k](), val = k === "volume" && on ? vfmt(bar.volume) : "";
           return `<div class="lg-row${on ? "" : " off"}${k === stay ? " stay" : ""}" data-lg="${k}" title="Drag to reorder"><span class="lg-name">${name}</span>${val ? `<span class="lg-val ${cls}">${val}</span>` : ""}` +
@@ -650,14 +660,14 @@ const ChartView = (function () {
         }).join("");
     }
     el.addEventListener("click", (e) => {
-      const btn = e.target.closest("button[data-lg-act]"); if (!btn || !chartObj) return;
+      const btn = e.target.closest("button[data-lg-act]"); if (!btn || !chartObj || chartObj.fixedLayers()) return;
       const key = btn.closest(".lg-row").dataset.lg, act = btn.dataset.lgAct;
       if (act === "eye") { chartObj.setLayers({ [key]: chartObj.layers[key] === false }); if (key === "nexus") paintTable(); paint(); }
       else if (act === "gear") Settings.open(key);
       else if (act === "remove") Indicators.remove(key);
     });
     // a double click on a row opens its settings, like TradingView
-    el.addEventListener("dblclick", (e) => { const row = e.target.closest(".lg-row"); if (row && !e.target.closest("button")) Settings.open(row.dataset.lg); });
+    el.addEventListener("dblclick", (e) => { const row = e.target.closest(".lg-row"); if (row && row.dataset.lg && !e.target.closest("button")) Settings.open(row.dataset.lg); });
     // the buttons stay a moment after the pointer leaves the row (reaching the settings button is easy, nothing closes under it)
     let stay = null, stayTimer = 0;
     el.addEventListener("pointerover", (e) => { const row = e.target.closest(".lg-row"); if (!row) return; clearTimeout(stayTimer); if (stay !== row.dataset.lg) { stay = row.dataset.lg; el.querySelectorAll(".lg-row").forEach((r) => r.classList.toggle("stay", r === row)); } });

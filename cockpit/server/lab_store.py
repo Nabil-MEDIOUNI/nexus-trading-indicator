@@ -1923,6 +1923,12 @@ def _finding(x):
             else None
         ),
         "facts": facts,
+        # the indicators the trade's rules used (the chart's Nexus parts and Volume): a Backtest trade's chart shows only these,
+        # fixed (the trader, 2026-11-12: "only apply the indicators used in that specific trade"). None: not given, the chart
+        # shows the trader's own indicators
+        "uses": [k for k in x["uses"] if k in INDICATOR_KEYS][: len(INDICATOR_KEYS)]
+        if isinstance(x.get("uses"), list)
+        else None,
         # D157, the trader: "forming trades don't draw a position, I'm not sure forming where exactly": the level taken, and for a
         # reversal the position if the confirmation closed now (entry at the last close, stop past the sweep, target 1.5R)
         "plan": _plan(x.get("plan"), x.get("side"))
@@ -1978,6 +1984,23 @@ def _finding(x):
         "status": "new",
     }
 
+
+# the chart's indicators a trade may name in "uses" (web/nexus-chart.js NEXUS_PARTS, and Volume)
+INDICATOR_KEYS = (
+    "swings",
+    "breaks",
+    "ema",
+    "sessions",
+    "levels",
+    "equal",
+    "table",
+    "fvg",
+    "liquidity",
+    "srchannel",
+    "rsi",
+    "wickless",
+    "volume",
+)
 
 FINDING_SOURCES = (
     "finder",

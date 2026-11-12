@@ -1,0 +1,68 @@
+// This Pine Script code is subject to the terms of the Mozilla Public License 2.0 at https://mozilla.org/MPL/2.0/
+// Wickless copy: the candles of the closed source indicator "xGhozt Wickless Candles", rebuilt from its markers.
+// A bull candle (close above open) whose open is its low has no wick below: the up marker.
+// A bear candle (close below open) whose open is its high has no wick above: the down marker.
+// The match is exact, with no tolerance, and the wick on the closing side does not count.
+// Checked against the original on BTCUSD 5m, 15m and 1h: 902 of 902 bars (2026-11-11).
+//@version=6
+indicator("Wickless copy", overlay = true, max_bars_back = 5000)
+
+// ---- Inputs (the same three as the original, in its order)
+tablePos  = input.string("top_right", "Table Position", options = ["top_left", "top_center", "top_right", "middle_left", "middle_center", "middle_right", "bottom_left", "bottom_center", "bottom_right"], group = "Table Settings")
+showTable = input.bool(true, "Show Statistics Table", group = "Table Settings")
+darkMode  = input.bool(true, "Use Dark Mode Theme for Table", group = "Table Settings")
+
+// ---- The candles
+isBull   = close > open
+isBear   = close < open
+upMark   = isBull and open == low
+downMark = isBear and open == high
+
+plotshape(upMark, "Up Marker", shape.triangleup, location.belowbar, color.new(#4CAF50, 0), size = size.small)
+plotshape(downMark, "Down Marker", shape.triangledown, location.abovebar, color.new(#FF5252, 0), size = size.small)
+alertcondition(upMark, "Up", "One up candle with no shadow")
+alertcondition(downMark, "Down", "One down candle with no shadow")
+
+// ---- The counts behind the table: every candle on the chart, a candle with close equal to open counted as bear
+var int nUp   = 0
+var int nDown = 0
+var int nBull = 0
+var int nBear = 0
+var int nAll  = 0
+nAll += 1
+if isBull
+    nBull += 1
+else
+    nBear += 1
+if upMark
+    nUp += 1
+if downMark
+    nDown += 1
+
+posOf(s) =>
+    switch s
+        "top_left"      => position.top_left
+        "top_center"    => position.top_center
+        "middle_left"   => position.middle_left
+        "middle_center" => position.middle_center
+        "middle_right"  => position.middle_right
+        "bottom_left"   => position.bottom_left
+        "bottom_center" => position.bottom_center
+        "bottom_right"  => position.bottom_right
+        => position.top_right
+
+pct(a, b) => b > 0 ? str.tostring(100.0 * a / b, "0.00") + "%" : "0.00%"
+
+var table stats = na
+if showTable and barstate.islast
+    if na(stats)
+        stats := table.new(posOf(tablePos), 2, 8, frame_color = darkMode ? color.gray : color.silver, frame_width = 1, border_width = 1)
+    headBg = darkMode ? #1E222D : #E0E3EB
+    rowBg  = darkMode ? #131722 : #FFFFFF
+    txt    = darkMode ? color.white : color.black
+    rows = array.from("Metric", "Wickless Bull Candles", "Wickless Bear Candles", "% of Wickless Bull", "% of Wickless Bear", "Total Candles Scanned", "Number Of Bull Candles", "Number Of Bear Candles")
+    vals = array.from("Value", str.tostring(nUp), str.tostring(nDown), pct(nUp, nBull), pct(nDown, nBear), str.tostring(nAll), str.tostring(nBull), str.tostring(nBear))
+    for i = 0 to 7
+        bg = i == 0 ? headBg : rowBg
+        table.cell(stats, 0, i, array.get(rows, i), text_color = txt, bgcolor = bg)
+        table.cell(stats, 1, i, array.get(vals, i), text_color = txt, bgcolor = bg)

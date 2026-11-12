@@ -97,9 +97,14 @@ time. It starts with no research results, no setups and no trades. Live starts p
 
 ## How an idea is run
 
-Copy `docs/ideas/IDEA_TEMPLATE.md` to `IDEA_<nn>_PROMPT.md` at the root and write the trader's words in its section 1. Then
-run `/loop Read IDEA_<nn>_PROMPT.md and run it from where docs/ideas/idea-<nn>/progress.md says, until the idea is done.`
+Everything of an idea lives in its own folder, `docs/ideas/<idea>/`: the prompt with the trader's words, the rules, the map,
+the ledger, the progress, the rounds and the report. Nothing of it sits at the root or outside the repo. A confirmed idea is
+`idea-<nn>`, an experiment is `play-<name>` (its prompt says "Status: experiment"), with the same files, and keeps its folder
+when it ends, as its closed record. An experiment is worked on its own branch, in its own folder beside the main folder
+(`<workspace>/play-<name>/`, a git worktree), and comes into the main folder only when the trader confirms they want it.
+Copy `docs/ideas/IDEA_TEMPLATE.md` to `docs/ideas/<idea>/prompt.md` and write the trader's words in its section 1. Then run `/loop Read docs/ideas/<idea>/prompt.md and run it from where
+docs/ideas/<idea>/progress.md says, until the idea is done.`
 Every run works under the skill `studying-trade-ideas` (the workspace's `.agents/skills/`): the research protocol, the
 reading, the conclusions, the honesty and the clean implementation rules live there, in one place.
-The idea writes its rules, progress, findings and report in `docs/ideas/idea-<nn>/`, and its data under
-`%LOCALAPPDATA%/nexus-trading-indicator/idea-<nn>/`. Read `docs/trading-rules.md` and `docs/ideas/README.md` first.
+Its code is `cockpit/research/ideas/<idea>/` and its data
+`%LOCALAPPDATA%/nexus-trading-indicator/<idea>/`. Read `docs/trading-rules.md` and `docs/ideas/README.md` first.

@@ -67,6 +67,7 @@ const Indicators = (function () {
         { id: "sr_maxNum", label: "Maximum number of S/R", type: "int", def: 6, min: 1, max: 10, group: "S/R channels" },
         { id: "sr_loopback", label: "Loopback period", type: "int", def: 290, min: 100, max: 400, group: "S/R channels" },
         { id: "sr_htf", label: "Higher timeframes on lower charts (15m, 1H, 4H)", type: "bool", def: true, group: "S/R channels" },
+        show("wickless", "Wickless candles", false), // off by default: a playground on the wickless branch (2026-11-11)
         show("rsi", "RSI pane"),
         { id: "rsi_length", label: "RSI length", type: "int", def: 14, min: 1, max: 200, group: "RSI pane" },
         { id: "rsi_maLength", label: "RSI-based MA length", type: "int", def: 14, min: 1, max: 200, group: "RSI pane" },

@@ -23,7 +23,7 @@ function run(set, coinList, log = console.log) {
   const { from: fromDay, to: toDay } = C.SETS[set];
   const root = C.dataRoot(set), from = Date.parse(fromDay + "T00:00:00Z"), to = Date.parse(toDay + "T00:00:00Z");
   fs.mkdirSync(root, { recursive: true });
-  if (set === "sealed") fs.writeFileSync(C.path.join(root, "SEALED"), "The sealed year of idea 1. Read once in step 7 on the rules as written (IDEA_01_PROMPT.md).\n");
+  if (set === "sealed") fs.writeFileSync(C.path.join(root, "SEALED"), "The sealed year of idea 1. Read once in step 7 on the rules as written (docs/ideas/idea-01/prompt.md).\n");
   const db = new DatabaseSync(require("../../../tools/data-home.js").historyDb(), { readOnly: true });
   const t0 = Date.now(), others = {}, refs = {};
   const summary = { idea: 1, set, from: fromDay, to: toDay, eventCode: "idea-01/event/events.js", rule: C2.TH.rule, eventFingerprint: C2.FINGERPRINT, coins: {}, startedAt: new Date().toISOString() };

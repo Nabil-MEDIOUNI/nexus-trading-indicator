@@ -1,4 +1,4 @@
-// The order blocks at every touch of phase 5's discovery (IDEA_01_PROMPT.md section 10, the trader's word of 2026-11-08):
+// The order blocks at every touch of phase 5's discovery (docs/ideas/idea-01/prompt.md section 10, the trader's word of 2026-11-08):
 // the engine's order blocks (engine/order-blocks.js: the run of up to 4 opposite candles before a strong candle closing
 // past it, valid until a candle closes through its far edge, origin or continuation by its link to a change of
 // character) on 15m, 1H and 4H, read at the touch on candles closed before it. For each timeframe: the touch inside a

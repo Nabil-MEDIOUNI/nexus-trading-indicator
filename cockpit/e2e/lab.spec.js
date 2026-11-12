@@ -1936,6 +1936,66 @@ test.describe("the Lab", () => {
     for (const id of ["#labSetup", "#labResult", "#labYear", "#labCoin", "#labSide", "#labDays", "#labCountSum"]) await expect(page.locator(id)).toBeHidden();
   });
 
+  test("Backtest filters by idea: idea 1, a playground, every idea, named from the trade's id", async ({ page }) => {
+    // 2026-11-11, the trader: "we need a new filter with ideas btw in that page, so i can filter idea 1, idea 2, this idea"
+    const at = AT - 8 * 3600000, mk = (id, k) => ({ id: `${id}|ALGO|${at - k * 60000}`, coin: "ALGO", tf: "15m", side: 1, kz: "London", setup: `A setup of ${id}`, orderAt: at - k * 60000, touchAt: at - k * 60000 - 600000, entry: 0.0968, stop: 0.0958, target: 0.0978, facts: [], result: { exit: "target", R: 1, at: at - k * 60000 + 3600000 } });
+    await page.goto(`/review?asof=${ASOF}`); await expect(page.locator("h1")).toBeVisible();
+    const list = [mk("idea-01|K1|learning", 1), mk("idea-01|K2|learning", 2), mk("play-wickless|W|learning", 3), mk("play-wickless|W|learning", 4), mk("play-wickless|W|unseen", 5)];
+    // two categories of idea 1 that took the same entry are one trade, as the list and Statistics count it (2026-11-11, the
+    // trader: "why in the filter idea 1 shows 1629 and in sidebar shows only 1567 trades?")
+    list[0].setup = "Idea 1, K1"; list.push({ ...list[0], id: list[0].id.replace("|K1|", "|R5|"), setup: "Idea 1, R5" });
+    expect(await page.evaluate((b) => fetch("/api/lab/findings/import", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(b) }).then((r) => r.status), { findings: list, source: "autopsy" })).toBe(200);
+    await page.goto(`/backtest?asof=${ASOF}`);
+    await expect(page.locator("#labCount")).toHaveText("5 trades");
+    await page.locator(".lab-more summary").click();
+    await expect(page.locator("#labIdea")).toBeVisible();
+    expect(await page.locator("#labIdea option").allTextContents()).toEqual(["Every idea", "Idea 1 (2)", "Wickless playground (3)"]);
+    await page.selectOption("#labIdea", "idea-01");
+    await expect(page.locator("#labCount")).toHaveText("2 trades");
+    await expect(page.locator("#labFiltersOn")).toHaveText("1");
+    await page.selectOption("#labIdea", "play-wickless");
+    await expect(page.locator("#labCount")).toHaveText("3 trades");
+    const look = (sel) => page.locator(sel).first().evaluate((el) => { const c = getComputedStyle(el); return [c.height, c.fontSize, c.borderRadius, c.fontFamily, c.borderTopColor]; });
+    expect(await look("#labIdea")).toEqual(await look("#labKz")); // the shared look of every filter
+    await page.locator("#labClear").click();
+    await expect(page.locator("#labCount")).toHaveText("5 trades");
+    await goReviews(page);
+    await expect(page.locator("#labIdea")).toBeHidden(); // the trader's own reviews have no idea filter
+  });
+
+  test("a Backtest trade's chart shows only the indicators its rules used, fixed, and the trader's own come back after", async ({ page }) => {
+    // 2026-11-12, the trader: "the chart only shows what indicator it actually used ... hide the triggers so i won't be able to
+    // add or remove ... only apply the indicators used in that specific trade"
+    const at = AT - 8 * 3600000, mk = (id, k, extra) => ({ id: `${id}|ALGO|${at - k * 60000}`, coin: "ALGO", tf: "15m", side: 1, kz: "London", setup: `A setup of ${id}`, orderAt: at - k * 60000, touchAt: at - k * 60000 - 600000, entry: 0.0968, stop: 0.0958, target: 0.0978, facts: [], result: { exit: k === 1 ? "target" : "stop", R: k === 1 ? 1 : -1, at: at - k * 60000 + 3600000 }, ...extra });
+    await page.goto(`/review?asof=${ASOF}`); await expect(page.locator("h1")).toBeVisible();
+    const list = [mk("idea-01|K1|learning", 1, { uses: ["sessions", "breaks"] }), mk("found|plain", 2)];
+    expect(await page.evaluate((b) => fetch("/api/lab/findings/import", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(b) }).then((r) => r.status), { findings: list, source: "autopsy" })).toBe(200);
+    await page.goto(`/backtest?asof=${ASOF}`);
+    await page.locator("#labItems button[data-found-id]", { hasText: "+1.0R" }).click();
+    await page.waitForFunction(() => typeof ChartView !== "undefined" && ChartView.chart && ChartView.chart.state.ready === "ALGO|15m");
+    const shown = () => page.evaluate(() => { const s = ChartView.chart.shown(); return { sessions: s.sessions, breaks: s.breaks, swings: s.swings, fvg: s.fvg, table: s.table, rsi: s.rsi, volume: s.volume }; });
+    expect(await shown()).toEqual({ sessions: true, breaks: true, swings: false, fvg: false, table: false, rsi: false, volume: false });
+    await expect(page.locator("#cvLegend .lg-fixed")).toHaveText("This trade's indicators: Sessions, CHoCH / BOS");
+    await expect(page.locator("#cvLegend button[data-lg-act]")).toHaveCount(0); // no eye, settings or remove
+    await expect(page.locator("#cvLayersBtn")).toBeHidden();
+    await page.locator("#cvWrap").click({ button: "right", position: { x: 200, y: 200 } });
+    await expect(page.locator("#cvCtx")).toBeVisible();
+    await expect(page.locator('#cvCtx [data-ctx="indicators"]')).toHaveCount(0); // no "Hide all indicators"
+    await page.keyboard.press("Escape");
+    // a trade that names no indicators shows the trader's own, with their buttons
+    await page.locator("#labItems button[data-found-id]", { hasText: "-1.0R" }).click();
+    await expect(page.locator("#cvLegend .lg-fixed")).toHaveCount(0);
+    await expect(page.locator('#cvLegend .lg-row[data-lg="nexus"] button[data-lg-act]')).toHaveCount(3); // eye, settings, remove (they show on hover)
+    expect((await shown()).swings).toBe(true);
+    // leaving a fixed trade for the Chart tab gives the trader's own indicators back
+    await page.locator("#labItems button[data-found-id]", { hasText: "+1.0R" }).click();
+    await expect(page.locator("#cvLegend .lg-fixed")).toBeVisible();
+    await page.locator('nav a[href="/chart"]').first().click();
+    await expect.poll(() => page.evaluate(() => ChartView.chart.fixedLayers())).toBe(null);
+    expect(await page.evaluate(() => document.body.classList.contains("lab-fixed-ind"))).toBe(false);
+    expect((await shown()).swings).toBe(true);
+  });
+
   test("the replay goes past the last closed candle a minute at a time to the present, and back again", async ({ page }) => {
     // D157, the trader: "it didn't show the stop loss hit and the play is stopping, I cannot play it anymore ... go back in time"
     await page.addInitScript(() => { try { localStorage.setItem("nexusChartView", JSON.stringify({ coin: "ALGO", tf: "4h" })); } catch (e) { /* storage blocked */ } });

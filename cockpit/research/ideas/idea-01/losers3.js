@@ -1,4 +1,4 @@
-// Idea 1's phase 3 concept 5 (IDEA_01_PROMPT.md section 8): the losers of a setup on play_strict (play3.py trades, 2019
+// Idea 1's phase 3 concept 5 (docs/ideas/idea-01/prompt.md section 8): the losers of a setup on play_strict (play3.py trades, 2019
 // to 2026) sorted by how they lost, read on the 1m candles: stopped and then the target traded within 24 hours (the stop
 // in the way), went 1R or more first and came back, never went 0.5R the trade's way (wrong from the start), stopped within
 // 15 minutes. Beside each kind, the share of the losers and of the winners that had each condition known at the order.

@@ -1,4 +1,4 @@
-"""Idea 1's phase 2 and 3 setups to the Cockpit's Backtest page (IDEA_01_PROMPT.md section 7, "When phase 2 is done"): the
+"""Idea 1's phase 2 and 3 setups to the Cockpit's Backtest page (docs/ideas/idea-01/prompt.md section 7, "When phase 2 is done"): the
 reversal G1 and the continuation C1, their play_strict trades from judge.py on 2019 to 2026 (the unseen years, the search
 years and the year read in step 7, labelled), one import of source "autopsy". It replaces the phase 1 import. Nothing to
 the Reviews page, nothing to the detector.

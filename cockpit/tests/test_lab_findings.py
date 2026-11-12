@@ -47,6 +47,18 @@ class Found(base.ServerCase):
     def listed(self):
         return self.api.call("GET", "/api/lab/findings")[1]["findings"]
 
+    def test_a_trade_keeps_the_indicators_it_used_and_only_known_ones(self):
+        used = dict(
+            ONE, id="idea-01|K2|unseen|SOL|1", uses=["sessions", "breaks", "made up"]
+        )
+        plain = dict(ONE, id="idea-01|K2|unseen|SOL|2")
+        self.post(
+            "/api/lab/findings/import", {"findings": [used, plain], "source": "autopsy"}
+        )
+        by = {f["id"]: f for f in self.listed()}
+        self.assertEqual(by["idea-01|K2|unseen|SOL|1"]["uses"], ["sessions", "breaks"])
+        self.assertIsNone(by["idea-01|K2|unseen|SOL|2"]["uses"])
+
     def test_a_setups_file_with_no_setup_archives_every_forward_trade_a_missing_file_none(
         self,
     ):

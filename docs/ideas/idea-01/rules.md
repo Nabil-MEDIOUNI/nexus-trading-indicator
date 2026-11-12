@@ -5,7 +5,7 @@ is still counted in the register at the end of this file.
 
 ## 2026-11-07 17:50, step 0: set up
 
-### The trader's words (2026-11-07, quoted from IDEA_01_PROMPT.md section 1)
+### The trader's words (2026-11-07, quoted from docs/ideas/idea-01/prompt.md section 1)
 
 The window is London, 02:00 to 05:00 New York (08:00 to 11:00 Berlin most of the year). The Asia box is 20:00 to 24:00
 New York. The condition: "both Asia levels stay untouched from the box's close until London opens." The event: "London
@@ -418,7 +418,7 @@ unchanged.
 
 ## 2026-11-08 01:40, step 3: the anatomy of the reversal
 
-Written before any number of the step. The prompt's step 3 is quoted in `IDEA_01_PROMPT.md`. Nothing in this section
+Written before any number of the step. The prompt's step 3 is quoted in `docs/ideas/idea-01/prompt.md`. Nothing in this section
 uses a result of the step. The fingerprint of `thresholds.json` stays `d7aa1d32...3b18`: this step adds no threshold to
 it, its grid is written here.
 
@@ -601,7 +601,7 @@ the register as tries with the flawed baseline. The steps are run again as new t
 
 ## 2026-11-08 02:10, step 5: learning from the losers, the trader's way
 
-Written before any number of the step. The prompt's step 5 is quoted in `IDEA_01_PROMPT.md`.
+Written before any number of the step. The prompt's step 5 is quoted in `docs/ideas/idea-01/prompt.md`.
 
 ### The trade read
 
@@ -712,7 +712,7 @@ difference is above the shuffled 95th percentile, on the measure it is read on.
 
 ## 2026-11-08 02:22, step 6: the continuation story
 
-Written before any number of the step. The prompt's step 6 is quoted in `IDEA_01_PROMPT.md`. Learning years only, the
+Written before any number of the step. The prompt's step 6 is quoted in `docs/ideas/idea-01/prompt.md`. Learning years only, the
 sealed year stays unread. The push is the way price went through the touched level: up for an Asia high, down for an
 Asia low. "The push's way" below means up on a high touch and down on a low touch.
 
@@ -846,7 +846,7 @@ kind of day is defined, not from the market. The report says so beside the bucke
 
 ## 2026-11-08 02:42, step 7: the sealed year, read once
 
-Written before the sealed year's cases, paths or trades exist. The prompt's step 7 is quoted in `IDEA_01_PROMPT.md`.
+Written before the sealed year's cases, paths or trades exist. The prompt's step 7 is quoted in `docs/ideas/idea-01/prompt.md`.
 
 ### What is played
 
@@ -897,7 +897,7 @@ more than 0.15R off), or **not found** (no event). A check of the event, never a
 
 ## 2026-11-08 08:30, phase 2 round 0 and round 1: whole prices, then the first wide search
 
-Written before any number of phase 2. The trader's words are in `IDEA_01_PROMPT.md` section 7.
+Written before any number of phase 2. The trader's words are in `docs/ideas/idea-01/prompt.md` section 7.
 
 ### Round 0: the rounding bug
 
@@ -1171,7 +1171,7 @@ its R above 0 and above the random entry. The old years were read once by the G 
 
 ## 2026-11-08 10:15, phase 3 step 1: the scoreboard, the locked trades check and the baseline
 
-Written before any number of phase 3. The trader's words are in `IDEA_01_PROMPT.md` section 8.
+Written before any number of phase 3. The trader's words are in `docs/ideas/idea-01/prompt.md` section 8.
 
 **The trades.** Every setup is played on `play_strict` by `play3.py` (one runner for every setup of phase 3) on the sets
 unseen, learning and sealed (2019-01-01 to 2026-11-07), writing one row per trade: the alert (the touch, when the setup
@@ -1355,7 +1355,7 @@ test years, at 30 trades a year or more.
 
 ## 2026-11-08 11:44, phase 4 rounds 1 to 4: the facts never tested, read walk-forward on every path
 
-Written before `context.js` runs. The trader's words are in `IDEA_01_PROMPT.md` section 9, the method in the skill's
+Written before `context.js` runs. The trader's words are in `docs/ideas/idea-01/prompt.md` section 9, the method in the skill's
 `references/context-and-funnel.md`.
 
 **The paths read** (play3 trades on play_strict, 2019 to 2026, every event, no filter): the 5m reversal B0, the 15m
@@ -1422,7 +1422,7 @@ number of pairs read). Progress as before: better in at least 4 of 5 test years 
 
 ## 2026-11-08 12:08, phase 5 discovery step 2: the 5m reversal at its trigger, observations only
 
-Written before `why5m.js` runs. Phase 5 builds no setup (`IDEA_01_PROMPT.md` section 10). Part A reads every loser of the
+Written before `why5m.js` runs. Phase 5 builds no setup (`docs/ideas/idea-01/prompt.md` section 10). Part A reads every loser of the
 trader's 5m trade (B0) that fell on a reversal day of `discovery.md`, on the 1m candles, and gives it one cause: went 1R
 or more first (the target further than where price turned), stopped by a little (half R or less past the stop, then the
 target within 24 hours), stopped deep then the target, filled 20 minutes or more after the trigger, or the move against
@@ -1433,7 +1433,7 @@ is chosen from it. `docs/ideas/idea-01/discovery-trigger.md`.
 
 ## 2026-11-08 12:15, phase 6 step 1: the geometry after the 5m change of character, observations only
 
-Written before `geometry.js` runs (`IDEA_01_PROMPT.md` section 11). For every 5m change of character against the sweep
+Written before `geometry.js` runs (`docs/ideas/idea-01/prompt.md` section 11). For every 5m change of character against the sweep
 inside London, 2019 to 2026: from its close, the first level price reaches the trade's way (the other Asia side, the
 London open, the untaken previous 4H, day and week highs and lows, the 15m, 1H and 4H swing points at the trigger) and
 when, and the deepest point beyond the sweep extreme before that level, in 15m ATR, split by the kind of day. The stop
@@ -1565,7 +1565,7 @@ only if they beat G1 on the test years in R and accounts.
 
 ## 2026-11-08 13:21, phase 7: what was never tested, on the book
 
-Written before phase 7 runs (`IDEA_01_PROMPT.md` section 12). The trader dropped items 1 (partial profits) and 4 (closing
+Written before phase 7 runs (`docs/ideas/idea-01/prompt.md` section 12). The trader dropped items 1 (partial profits) and 4 (closing
 at London's end): full trades only, each runs to its stop or target. The rest, on the book BOOKR, the test years 2022 to
 2026, every choice made only on the years before each test year:
 

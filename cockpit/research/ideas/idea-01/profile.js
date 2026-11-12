@@ -1,4 +1,4 @@
-// The profile of phase 5's discovery (IDEA_01_PROMPT.md section 10): every touch of discover.jsonl sorted by what came
+// The profile of phase 5's discovery (docs/ideas/idea-01/prompt.md section 10): every touch of discover.jsonl sorted by what came
 // first after it (half an Asia range back, half an Asia range further, neither by London's close + 3 hours), then for
 // every fact at the touch, how the kinds of day share out in each of its buckets, how many years the bucket leans the
 // same way, and the geometry of the days that turned. The losers of the phase setups sorted by the kind of day.

@@ -28,9 +28,13 @@ def price(x):
 
 
 def books(root=IDEAS):
-    """{idea folder: its findings}, from every idea-*/book_post.py under root. Two ideas never share a trade id."""
+    """{idea folder: its findings}, from every idea-*/ and play-*/book_post.py under root. Two never share a trade id."""
     out, seen = {}, set()
-    for path in sorted(glob.glob(os.path.join(root, "idea-*", "book_post.py"))):
+    # the ideas, then the playgrounds (play-<name>, proven apart, each on its own branch)
+    paths = glob.glob(os.path.join(root, "idea-*", "book_post.py")) + glob.glob(
+        os.path.join(root, "play-*", "book_post.py")
+    )
+    for path in sorted(paths):
         idea, here = os.path.basename(os.path.dirname(path)), os.path.dirname(path)
         sys.path.insert(0, here)
         try:

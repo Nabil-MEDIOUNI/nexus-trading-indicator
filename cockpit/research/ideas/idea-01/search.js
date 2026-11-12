@@ -1,4 +1,4 @@
-// The one engine of idea 1's phase 2 (IDEA_01_PROMPT.md section 7, docs/ideas/idea-01/rules.md, round sections): every
+// The one engine of idea 1's phase 2 (docs/ideas/idea-01/prompt.md section 7, docs/ideas/idea-01/rules.md, round sections): every
 // event of a set played once in every entry, cancel, stop and target of the round's grid, with a random entry beside each
 // (a market at a random minute from the trade's own moment to London's close, the same stop distance and target R), and
 // the path in R before the exit for the reading of the losers. A play is [result, target R, minutes to the exit, the best R

@@ -11,6 +11,7 @@ import unittest
 import test_server as base  # the shared server setup (never the real cockpit/data)
 
 lab_store = base.server.lab_store
+lab_result = base.server.lab_result
 AT = 1791099300000
 M = 60000
 SHORT = {
@@ -167,3 +168,45 @@ class Exits(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class AStopEntry(unittest.TestCase):
+    """lab_result.play_strict(stop_entry=True): a sell stop fills when a minute touches its price from above, at the worse of
+    its price and the minute's open, and plays as any fill after (the wickless playground, 2026-11-12)."""
+
+    def test_a_sell_stop_fills_on_the_touch_at_its_price_or_the_open_below_it(self):
+        M = 60000
+        rows = [
+            (0, 101.0, 101.5, 100.5, 101.0),  # above the order: no fill
+            (M, 100.6, 100.8, 99.9, 100.0),  # touches 100.0 from above: filled at 100.0
+            (
+                2 * M,
+                100.0,
+                100.1,
+                98.9,
+                99.0,
+            ),  # the target 99.0 (1R) traded through by a tick
+        ]
+        got = lab_result.play_strict(
+            rows, -1, 0, 100.0, 101.0, None, False, (), 0.1, 1.0, stop_entry=True
+        )
+        self.assertEqual((got["exit"], got["R"], got["at"]), ("target", 1.0, 2 * M))
+        gap = [
+            (0, 99.5, 99.6, 97.8, 98.2)
+        ]  # opens below the order: filled at the open, worse for a short
+        got = lab_result.play_strict(
+            gap, -1, 0, 100.0, 101.0, None, False, (), 0.1, 1.0, stop_entry=True
+        )
+        self.assertEqual(
+            got["exit"], "target"
+        )  # filled at 99.5, risk 1.5, the target 98.0 reached by a tick in the same minute
+        self.assertEqual(got["R"], 1.0)
+
+    def test_without_it_the_same_order_is_a_limit_as_before(self):
+        rows = [(0, 101.0, 101.5, 100.5, 101.0)]
+        got = lab_result.play_strict(
+            rows, -1, 0, 100.0, 101.5, None, False, (), 0.1, 1.0
+        )
+        self.assertNotEqual(
+            got["exit"], "not triggered"
+        )  # a sell limit at 100.0 fills on a trade above it

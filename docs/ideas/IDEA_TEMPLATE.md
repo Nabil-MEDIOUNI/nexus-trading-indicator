@@ -1,8 +1,12 @@
 # Idea template: how every idea of the trader is studied
 
-Copy this file to `IDEA_<nn>_PROMPT.md` at the root, fill in section 1 with the trader's words, and run it with:
+Copy this file to `docs/ideas/<idea>/prompt.md` (`idea-<nn>` for a confirmed idea, `play-<name>` for an experiment, with
+"Status: experiment" under its title), fill in section 1 with the trader's words, and run it with:
 
-    /loop Read IDEA_<nn>_PROMPT.md and run it from where docs/ideas/idea-<nn>/progress.md says, until the idea is done.
+    /loop Read docs/ideas/<idea>/prompt.md and run it from where docs/ideas/<idea>/progress.md says, until the idea is done.
+
+Everything of the idea lives in that folder: this prompt, rules.md, map.md, ledger.md, progress.md, the rounds and the
+report. Nothing at the root, nothing outside the repo.
 
 Every run works under the skill `studying-trade-ideas` (`.agents/skills/studying-trade-ideas/`): load it first in every
 session. It holds the research protocol, the reading, the rule for conclusions, the honesty rules and the clean

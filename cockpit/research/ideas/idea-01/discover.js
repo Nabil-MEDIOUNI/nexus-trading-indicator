@@ -1,4 +1,4 @@
-// Phase 5 of idea 1, discovery (IDEA_01_PROMPT.md section 10): every London touch of an untouched Asia level, 2019 to
+// Phase 5 of idea 1, discovery (docs/ideas/idea-01/prompt.md section 10): every London touch of an untouched Asia level, 2019 to
 // 2026, every coin. For each: every Nexus fact at the touch on every timeframe (the engine's state at the touch minute),
 // oriented to the push (up on an Asia high, down on an Asia low), and everything that happened after it: which came first
 // (the other Asia side, one Asia range further, or neither), how far and when each way, which levels were reached and in

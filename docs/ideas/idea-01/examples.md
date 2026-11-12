@@ -3,7 +3,7 @@
 The 27 positions the trader drew and locked on the Reviews page on 2026-11-07, on the London events of 17 October to
 7 November 2026 (the full trades with their prices are in `%LOCALAPPDATA%/nexus-trading-indicator/idea-01/examples.json`).
 They were drawn at the 5m change of character, the outcome not known (the trader, 2026-11-08): they check the event and the trade's anatomy, they are never evidence. The
-reading of section 3 of `IDEA_01_PROMPT.md` is applied to them in step 0, and what it says goes below the table.
+reading of section 3 of `docs/ideas/idea-01/prompt.md` is applied to them in step 0, and what it says goes below the table.
 
 | Coin | Entry (Berlin) | Side | Planned R | Result |
 |---|---|---|---|---|
