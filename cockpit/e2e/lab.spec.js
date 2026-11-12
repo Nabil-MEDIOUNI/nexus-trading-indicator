@@ -1939,6 +1939,28 @@ test.describe("the Lab", () => {
     for (const id of ["#labSetup", "#labResult", "#labYear", "#labCoin", "#labSide", "#labDays", "#labCountSum"]) await expect(page.locator(id)).toBeHidden();
   });
 
+  test("the pager stays on top of the list: no day row scrolls over it", async ({ page }) => {
+    // 2026-11-12, the trader: "make sure Page 1 of 60 is top layered ... other content overflow over it": the sticky day rows
+    // (one a day) painted over the pager as they scrolled past it, the pager had no layer of its own
+    const at = AT - 8 * 3600000, mk = (k) => ({ id: `idea-01|K1|learning|ALGO|${at - k * 86400000}`, coin: "ALGO", tf: "15m", side: 1, kz: "London", setup: "Idea 1, K1", orderAt: at - k * 86400000, touchAt: at - k * 86400000 - 600000, entry: 0.0968, stop: 0.0958, target: 0.0978, facts: [], result: { exit: "target", R: 1, at: at - k * 86400000 + 3600000 } });
+    await page.goto(`/review?asof=${ASOF}`); await expect(page.locator("h1")).toBeVisible();
+    expect(await page.evaluate((b) => fetch("/api/lab/findings/import", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(b) }).then((r) => r.status), { findings: Array.from({ length: 150 }, (_, k) => mk(k)), source: "autopsy" })).toBe(200);
+    await page.goto(`/backtest?asof=${ASOF}`);
+    await expect(page.locator(".lab-pager span")).toHaveText("Page 1 of 2");
+    await expect(page.locator("#labItems .lab-day-row")).not.toHaveCount(0);
+    // every scroll step: whatever sits at the pager's words and buttons is the pager
+    const covered = await page.evaluate(async () => {
+      const list = document.querySelector("#labItems"), scroller = (() => { for (let el = list; el; el = el.parentElement) { const o = getComputedStyle(el).overflowY; if ((o === "auto" || o === "scroll") && el.scrollHeight > el.clientHeight) return el; } return document.scrollingElement; })();
+      let bad = 0;
+      for (let y = 0; y <= scroller.scrollHeight; y += 23) {
+        scroller.scrollTop = y; await new Promise((r) => requestAnimationFrame(r));
+        for (const el of document.querySelectorAll(".lab-pager span, .lab-pager .btn")) { const b = el.getBoundingClientRect(), hit = document.elementFromPoint(b.left + b.width / 2, b.top + b.height / 2); if (hit && !hit.closest(".lab-pager")) bad++; }
+      }
+      return bad;
+    });
+    expect(covered).toBe(0);
+  });
+
   test("Backtest filters by idea: idea 1, a playground, every idea, named from the trade's id", async ({ page }) => {
     // 2026-11-11, the trader: "we need a new filter with ideas btw in that page, so i can filter idea 1, idea 2, this idea"
     const at = AT - 8 * 3600000, mk = (id, k) => ({ id: `${id}|ALGO|${at - k * 60000}`, coin: "ALGO", tf: "15m", side: 1, kz: "London", setup: `A setup of ${id}`, orderAt: at - k * 60000, touchAt: at - k * 60000 - 600000, entry: 0.0968, stop: 0.0958, target: 0.0978, facts: [], result: { exit: "target", R: 1, at: at - k * 60000 + 3600000 } });
@@ -1977,8 +1999,10 @@ test.describe("the Lab", () => {
     await page.locator("#labItems button[data-found-id]", { hasText: "+1.0R" }).click();
     await page.waitForFunction(() => typeof ChartView !== "undefined" && ChartView.chart && ChartView.chart.state.ready === "ALGO|15m");
     const shown = () => page.evaluate(() => { const s = ChartView.chart.shown(); return { sessions: s.sessions, breaks: s.breaks, swings: s.swings, fvg: s.fvg, table: s.table, rsi: s.rsi, volume: s.volume }; });
-    expect(await shown()).toEqual({ sessions: true, breaks: true, swings: false, fvg: false, table: false, rsi: false, volume: false });
-    await expect(page.locator("#cvLegend .lg-fixed")).toHaveText("This trade's indicators: Sessions, CHoCH / BOS");
+    // the trader, 2026-11-12: "nexus table should be drawn when using market structure": CHoCH / BOS brings the table
+    expect(await shown()).toEqual({ sessions: true, breaks: true, swings: false, fvg: false, table: true, rsi: false, volume: false });
+    await expect(page.locator("#cvLegend .lg-fixed")).toHaveText("This trade's indicators: Sessions, CHoCH / BOS, Market direction table");
+    await expect(page.locator("#cvTable")).not.toBeEmpty();
     await expect(page.locator("#cvLegend button[data-lg-act]")).toHaveCount(0); // no eye, settings or remove
     await expect(page.locator("#cvLayersBtn")).toBeHidden();
     await page.locator("#cvWrap").click({ button: "right", position: { x: 200, y: 200 } });

@@ -724,7 +724,14 @@
     // trader's settings stay saved and come back when the trade is closed
     let fixed = null;
     const shown = () => {
-      if (fixed) { const out = { nexus: true, htf: true, volume: fixed.includes("volume") }; for (const k of NEXUS_PARTS) if (k !== "htf") out[k] = fixed.includes(k); return out; }
+      if (fixed) {
+        const out = { nexus: true, htf: true, volume: fixed.includes("volume") };
+        for (const k of NEXUS_PARTS) if (k !== "htf") out[k] = fixed.includes(k);
+        // the trader, 2026-11-12: "nexus table should be drawn when using market structure": a trade that reads market
+        // structure (swings or CHoCH / BOS) shows the Nexus table too, its market direction on every timeframe
+        if (out.swings || out.breaks) out.table = true;
+        return out;
+      }
       const has = (k) => !REG || REG.has(k), out = Object.assign({}, layers), nx = REG ? REG.values("nexus") : layers;
       out.volume = layers.volume !== false && has("volume");
       out.nexus = layers.nexus !== false && has("nexus");

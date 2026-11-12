@@ -721,7 +721,7 @@ const ChartView = (function () {
       const L = c.layers, fixed = c.fixedLayers();
       const sym = `<div class="lg-sym"><b>${c.onChart.coin} / U.S. Dollar · ${TFN[c.onChart.tf] || c.onChart.tf} · Kraken</b><span class="lg-ohlc ${cls}"><span>O${fmt(bar.open, d)}</span><span>H${fmt(bar.high, d)}</span><span>L${fmt(bar.low, d)}</span><span>C${fmt(bar.close, d)}</span><span>${ch >= 0 ? "+" : "−"}${fmt(Math.abs(ch), d)} (${ch >= 0 ? "+" : "−"}${prev ? fmt(Math.abs(ch / prev.close) * 100, 2) : "0.00"}%)</span></span></div>`;
       // a Backtest trade: the indicators its rules used, as one row with no buttons (they are fixed)
-      if (fixed) { el.innerHTML = sym + `<div class="lg-row lg-fixed"><span class="lg-name">${fixed.length ? "This trade's indicators: " + fixed.map((k) => PART_NAMES[k] || k).join(", ") : "This trade used no indicator"}</span></div>`; return; }
+      if (fixed) { const names = fixed.concat((fixed.includes("swings") || fixed.includes("breaks")) && !fixed.includes("table") ? ["table"] : []); el.innerHTML = sym + `<div class="lg-row lg-fixed"><span class="lg-name">${names.length ? "This trade's indicators: " + names.map((k) => PART_NAMES[k] || k).join(", ") : "This trade used no indicator"}</span></div>`; return; }
       el.innerHTML = sym +
         Indicators.added().map((k) => {
           const on = L[k] !== false, name = NAMES[k](), val = k === "volume" && on ? vfmt(bar.volume) : "";
