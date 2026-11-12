@@ -607,9 +607,10 @@ const ChartView = (function () {
   }
   // the chart's alert lines follow the list
   function paintAlerts() { if (chartObj && chartObj.setAlerts && window.NexusAlerts) chartObj.setAlerts(NexusAlerts.armed(view.coin)); AlertTags.paint(); }
-  // The alert tags, like TradingView's (the trader, 2026-11-12): each armed alert of the open coin has a tag on its line with
-  // its words and a bin. Drag the tag up or down to move the alert, the bin deletes it. Both ask first (the page's confirm):
-  // a no puts the line back. On the Chart page only (a review's chart shows the lines, not the tags).
+  // The alert rows, like TradingView's (the trader, 2026-11-12): each armed alert of the open coin has a row on its line, the
+  // line's whole width: a bell at the right says an alert is there, and a hover shows its box in the middle of the line (its
+  // words and a bin). Drag the line or the box up or down to move the alert, the bin deletes it. Both ask first (the page's
+  // confirm): a no puts the line back. On the Chart page only (a review's chart shows the lines alone).
   const AlertTags = (function () {
     const host = $("cvAlertTags");
     let drag = null, raf = 0;
@@ -621,13 +622,14 @@ const ChartView = (function () {
       const want = list.map((a) => a.id).join(",");
       if (host.dataset.ids !== want) {
         host.dataset.ids = want;
-        host.innerHTML = list.map((a) => `<div class="cv-alert-tag" data-alert="${a.id}" role="group" aria-label="Alert ${words(a, a.price)}"><span class="cv-alert-grip" data-tip="Drag to move the alert"><svg class="ic sm" aria-hidden="true" focusable="false"><use href="#i-bell"/></svg><span class="cv-alert-words"></span></span><span class="cv-alert-sep" aria-hidden="true"></span><button type="button" class="cv-alert-bin" data-alert-del="${a.id}" aria-label="Delete the alert" data-tip="Delete the alert"><svg class="ic sm" aria-hidden="true" focusable="false"><use href="#i-trash"/></svg></button></div>`).join("");
+        host.innerHTML = list.map((a) => `<div class="cv-alert-row" data-alert="${a.id}"><div class="cv-alert-tag" role="group" aria-label="Alert ${words(a, a.price)}"><span class="cv-alert-grip"><svg class="ic sm" aria-hidden="true" focusable="false"><use href="#i-bell"/></svg><span class="cv-alert-words"></span></span><span class="cv-alert-sep" aria-hidden="true"></span><button type="button" class="cv-alert-bin" data-alert-del="${a.id}" aria-label="Delete the alert" data-tip="Delete the alert"><svg class="ic sm" aria-hidden="true" focusable="false"><use href="#i-trash"/></svg></button></div><span class="cv-alert-mark" aria-hidden="true"><svg class="ic sm" focusable="false"><use href="#i-bell"/></svg></span></div>`).join("");
       }
       for (const a of list) {
         const el = host.querySelector(`[data-alert="${a.id}"]`); if (!el) continue;
         const price = drag && drag.id === a.id ? drag.price : a.price, y = chartObj.yOfPrice(price);
         el.hidden = y == null; if (y == null) continue;
         el.style.transform = `translateY(${Math.round(y)}px) translateY(-50%)`;
+        el.style.width = `calc(100% - ${chartObj.priceScaleWidth()}px)`;
         const w = el.querySelector(".cv-alert-words"), text = words(a, price); if (w.textContent !== text) w.textContent = text;
       }
     }
@@ -635,7 +637,7 @@ const ChartView = (function () {
     const loop = () => { raf = requestAnimationFrame(loop); if (chartObj && visible()) paint(); };
     raf = requestAnimationFrame(loop);
     host.addEventListener("pointerdown", (e) => {
-      const tag = e.target.closest(".cv-alert-tag"); if (!tag || e.target.closest(".cv-alert-bin") || e.button !== 0) return;
+      const tag = e.target.closest(".cv-alert-row"); if (!tag || e.target.closest(".cv-alert-bin") || e.button !== 0) return;
       const a = NexusAlerts.armed(view.coin).find((x) => x.id === tag.dataset.alert); if (!a) return;
       e.preventDefault(); tag.setPointerCapture(e.pointerId); tag.classList.add("dragging");
       drag = { id: a.id, from: a.price, price: a.price, startY: e.clientY, y0: chartObj.yOfPrice(a.price), moved: false, name: a.name };

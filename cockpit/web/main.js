@@ -234,7 +234,8 @@ document.addEventListener("keydown", (e) => {
   renderFeedState();
   if (window.Notification && Notification.permission === "default") document.addEventListener("click", () => Notification.requestPermission().catch(() => {}), { once: true });
   // The server's code on disk can be newer than the code running (a change of cockpit/server needs a restart): say so.
-  const checkVersion = () => fetch("/api/version", { cache: "no-store" }).then((r) => (r.ok ? r.json() : r.status === 404 ? { stale: true } : null)).then((v) => { const el = $("staleNote"); if (el && v) el.hidden = !v.stale; }).catch(() => { /* the server is not there: other parts of the page say so */ }); // 404: a server from before this notice, older code too
+  let staleSeen = 0;
+  const checkVersion = () => fetch("/api/version", { cache: "no-store" }).then((r) => (r.ok ? r.json() : r.status === 404 ? { stale: true } : null)).then((v) => { const el = $("staleNote"); if (!el || !v) return; if (!v.stale) { el.hidden = true; staleSeen = 0; return; } /* the server starts itself again within seconds of a change: the note shows only when it is still old 20 seconds later */ if (++staleSeen >= 2) el.hidden = false; else setTimeout(checkVersion, 20000); }).catch(() => { /* the server is not there: other parts of the page say so */ }); // 404: a server from before this notice, older code too
   checkVersion(); setInterval(checkVersion, 60000);
   // Every minute, with or without a chart open: open trades are closed the moment price touched a level.
   settleOpenTrades();

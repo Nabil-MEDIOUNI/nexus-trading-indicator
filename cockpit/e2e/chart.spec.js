@@ -367,6 +367,8 @@ test.describe("the drawing tools", () => {
   test("drawings in the RSI pane: a level and a trend line are drawn, kept and moved there, and Reset chart view resets the RSI too", async ({ page }) => {
     // 2026-10-06: "reset chart view should also reset the rsi. also i should be able to draw within the rsi area like in
     // tradingview". A click in the RSI pane was read on the candles' price scale: the drawing landed far off the screen.
+    // 2026-11-12: the RSI pane is off by default, the trader switches it on in the Nexus settings
+    await page.addInitScript(() => { try { localStorage.setItem("nexusIndicators", JSON.stringify({ added: ["nexus", "volume"], values: { nexus: { rsi: true } }, v: 5 })); } catch (e) { /* storage blocked */ } });
     await openChart(page);
     await page.waitForFunction(() => ChartView.chart.rsiTop() != null);
     const g = await page.evaluate(() => { const r = document.getElementById("cvChart").getBoundingClientRect(); return { left: r.left, top: r.top, w: r.width, rsiTop: ChartView.chart.rsiTop() }; });
@@ -465,15 +467,25 @@ test.describe("the drawing tools", () => {
     await page.waitForFunction(() => ChartView.chart.state.ready === "ALGO|15m" && window.NexusAlerts && NexusAlerts.loaded);
     const price = await page.evaluate(() => { const b = ChartView.chart.bars; return b[b.length - 20].close; });
     await page.evaluate((p) => NexusAlerts.add({ coin: "ALGO", price: p, name: "" }), price);
-    const tag = page.locator("#cvAlertTags .cv-alert-tag");
-    await expect(tag).toHaveCount(1);
+    // the alert's row lies on its line: a bell at the right, the box only on a hover, in the middle of the line
+    const row = page.locator("#cvAlertTags .cv-alert-row"), tag = row.locator(".cv-alert-tag");
+    await expect(row).toHaveCount(1);
+    await expect(row.locator(".cv-alert-mark")).toBeVisible();
+    await expect(tag).toBeHidden();
+    expect(await row.evaluate((el) => getComputedStyle(el).cursor)).toBe("ns-resize"); // not a grabber
+    const rb = await row.boundingBox();
+    await page.mouse.move(rb.x + 60, rb.y + rb.height / 2); // anywhere on the line
+    await expect(tag).toBeVisible();
     await expect(tag.locator(".cv-alert-words")).toContainText("ALGO crossing");
-    expect(await tag.locator(".cv-alert-grip").evaluate((el) => getComputedStyle(el).cursor)).toBe("ns-resize"); // not a grabber
+    const tb = await tag.boundingBox();
+    expect(Math.abs(tb.x + tb.width / 2 - (rb.x + rb.width / 2))).toBeLessThan(3); // in the middle of the line
+    expect(await page.evaluate(() => ChartView.chart.state.alerts.length)).toBe(1);
     // the tag sits on its line
-    const onLine = async () => { const b = await tag.boundingBox(), box = await page.locator("#cvChart").boundingBox(), y = await page.evaluate(() => ChartView.chart.yOfPrice(NexusAlerts.armed("ALGO")[0].price)); return Math.abs(b.y + b.height / 2 - (box.y + y)); };
+    const onLine = async () => { const b = await row.boundingBox(), box = await page.locator("#cvChart").boundingBox(), y = await page.evaluate(() => ChartView.chart.yOfPrice(NexusAlerts.armed("ALGO")[0].price)); return Math.abs(b.y + b.height / 2 - (box.y + y)); };
     expect(await onLine()).toBeLessThan(2);
     const stored = () => page.evaluate(() => fetch("/api/alerts").then((r) => r.json()).then((j) => j.alerts.filter((a) => !a.firedAt).map((a) => a.price)));
-    const dragBy = async (dy) => { const b = await tag.locator(".cv-alert-grip").boundingBox(); await page.mouse.move(b.x + 10, b.y + b.height / 2); await page.mouse.down(); await page.mouse.move(b.x + 10, b.y + b.height / 2 + dy / 2, { steps: 4 }); await page.mouse.move(b.x + 10, b.y + b.height / 2 + dy, { steps: 4 }); await page.mouse.up(); };
+    // dragged from the line itself, far from the box
+    const dragBy = async (dy) => { const b = await row.boundingBox(); await page.mouse.move(b.x + 40, b.y + b.height / 2); await page.mouse.down(); await page.mouse.move(b.x + 40, b.y + b.height / 2 + dy / 2, { steps: 4 }); await page.mouse.move(b.x + 40, b.y + b.height / 2 + dy, { steps: 4 }); await page.mouse.up(); };
     // a drag asks first, a no puts it back
     await dragBy(-60);
     await expect(page.locator("#labConfirmTitle")).toHaveText("Move the alert?");
@@ -487,13 +499,14 @@ test.describe("the drawing tools", () => {
     await expect.poll(async () => (await stored())[0]).toBeGreaterThan(price);
     await expect.poll(onLine).toBeLessThan(2);
     // the bin asks, a no keeps it, a yes deletes it
-    await tag.locator(".cv-alert-bin").click();
+    const bin = async () => { const b = await row.boundingBox(); await page.mouse.move(b.x + b.width / 2, b.y + b.height / 2); await tag.locator(".cv-alert-bin").click(); };
+    await bin();
     await expect(page.locator("#labConfirmTitle")).toHaveText("Delete the alert?");
     await page.locator("#labConfirmNo").click();
-    await expect(tag).toHaveCount(1);
-    await tag.locator(".cv-alert-bin").click();
+    await expect(row).toHaveCount(1);
+    await bin();
     await page.locator("#labConfirmYes").click();
-    await expect(tag).toHaveCount(0);
+    await expect(row).toHaveCount(0);
     expect(await stored()).toEqual([]);
   });
 

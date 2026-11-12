@@ -1531,13 +1531,16 @@ test.describe("the Lab", () => {
     await expect(page.locator("#staleNote")).toBeHidden();
     await page.route("**/api/version", (route) => route.fulfill({ json: { started: 1, changed: 2, stale: true } }));
     await page.reload(); await ready(page);
-    await expect(page.locator("#staleNote")).toBeVisible();
+    // 2026-11-12: the server starts itself again within seconds of a change, so the note waits: nothing at first, the
+    // note only when the code is still old 20 seconds later
+    await expect(page.locator("#staleNote")).toBeHidden();
+    await expect(page.locator("#staleNote")).toBeVisible({ timeout: 30000 });
     await expect(page.locator("#staleNote")).toContainText("It restarts itself in a few seconds");
     // a server from before this notice has no such address: that is older code too
     await page.unroute("**/api/version");
     await page.route("**/api/version", (route) => route.fulfill({ status: 404, json: { error: "not_found" } }));
     await page.reload(); await ready(page);
-    await expect(page.locator("#staleNote")).toBeVisible();
+    await expect(page.locator("#staleNote")).toBeVisible({ timeout: 30000 });
   });
 
   test("the talk is a window of its own: the chart stays, the messages scroll inside it, the box to write in stays in place, and the trader can finish it", async ({ page, app }) => {

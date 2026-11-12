@@ -30,7 +30,7 @@
   // the higher timeframes' levels in play: the nearest one below price (or holding it) and the nearest above, at most two (D111:
   // engine/drawn.js holds the one copy of what the chart draws, the entry read reads from it too)
   const aroundPrice = (list, lo, hi, p) => root.NexusDrawn.aroundPrice(list, lo, hi, p);
-  const DEFAULT_LAYERS = { nexus: true, volume: true, liquidity: true, srchannel: false, fvg: true, swings: true, breaks: true, ema: true, sessions: true, levels: true, equal: true, table: true, rsi: true, htf: true, wickless: false };
+  const DEFAULT_LAYERS = { nexus: true, volume: true, liquidity: true, srchannel: false, fvg: true, swings: true, breaks: true, ema: true, sessions: true, levels: true, equal: true, table: true, rsi: false, htf: true, wickless: false };
   const LAYER_KEY = "nexusLwcLayers";
 
   const berlin = new Intl.DateTimeFormat("en-GB", { timeZone: "Europe/Berlin", hourCycle: "h23", year: "numeric", month: "short", day: "2-digit", hour: "2-digit", minute: "2-digit", weekday: "short" });
@@ -272,13 +272,15 @@
     self.moveAlertLine = (id, price) => { const x = alertById.get(id); if (x) x.applyOptions({ price }); };
     // the y of a price in the chart's own box (the alert tags sit on their lines)
     self.yOfPrice = (p) => series.priceToCoordinate(p);
+    // the width of the price scale at the right (the alert rows end where it starts)
+    self.priceScaleWidth = () => chart.priceScale("right").width();
     self.setAlerts = (list) => {
       const l = list || [], sig = l.map((a) => `${a.id}|${a.price}|${a.name || ""}`).join(";");
       if (sig === alertSig) return;
       alertSig = sig;
       for (const x of alertLines) series.removePriceLine(x);
       // the name sits on the chart's own alert tag (chart-view.js AlertTags: dragged, deleted), so the line carries no title
-      alertLines = l.map((a) => series.createPriceLine({ price: a.price, color: "#2962ff", lineWidth: 1, lineStyle: LWC.LineStyle.Dashed, axisLabelVisible: true, title: "" }));
+      alertLines = l.map((a) => series.createPriceLine({ price: a.price, color: "#2962ff", lineWidth: 1, lineStyle: LWC.LineStyle.LargeDashed, axisLabelVisible: true, title: "" })); // 1px (2 was too thick, the trader), longer dashes so it reads a little stronger than a drawing
       alertById = new Map(l.map((a, i) => [a.id, alertLines[i]]));
       state.alerts = l.map((a) => ({ id: a.id, price: a.price, name: a.name || "" }));
     };

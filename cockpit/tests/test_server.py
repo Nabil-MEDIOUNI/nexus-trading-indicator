@@ -467,6 +467,40 @@ class DevReloadTests(ServerCase):
             os.environ.get("NEXUS_CHILD"), None
         )  # the child's own mark, never the supervisor's
 
+    def test_a_change_that_arrives_in_pieces_starts_the_server_again_once(self):
+        # the trader, 2026-11-12: the page must never sit on "the server is running older code". The background server
+        # starts itself again too, and waits until the files are quiet, so a commit of several files is one restart
+        import sys
+        import threading
+
+        with open(os.path.join(self.watch, "a.py"), "w") as f:
+            f.write("x = 1")
+        sup = server.Supervisor(
+            [sys.executable, "-c", "import time; time.sleep(60)"],
+            [self.watch],
+            settle=0.25,
+        )
+        sup.start()
+        try:
+            first = sup.proc.pid
+            self.touch("a.py")
+
+            def more():
+                for _ in range(3):
+                    time.sleep(0.1)
+                    self.touch("a.py")
+
+            t = threading.Thread(target=more)
+            t.start()
+            self.assertTrue(sup.check())  # it waited for the last piece
+            t.join()
+            second = sup.proc.pid
+            self.assertNotEqual(second, first)
+            self.assertFalse(sup.check())  # one restart for the whole change
+            self.assertEqual(sup.proc.pid, second)
+        finally:
+            sup.stop()
+
     def test_the_supervisor_runs_only_for_a_hand_started_dev_server(self):
         # off in production, in the tests and when asked; and never inside the child it started
         os.environ.pop("NEXUS_SUPERVISE", None)

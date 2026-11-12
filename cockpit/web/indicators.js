@@ -68,7 +68,7 @@ const Indicators = (function () {
         { id: "sr_loopback", label: "Loopback period", type: "int", def: 290, min: 100, max: 400, group: "S/R channels" },
         { id: "sr_htf", label: "Higher timeframes on lower charts (15m, 1H, 4H)", type: "bool", def: true, group: "S/R channels" },
         show("wickless", "Wickless candles", false), // off by default: a playground on the wickless branch (2026-11-11)
-        show("rsi", "RSI pane"),
+        show("rsi", "RSI pane", false), // off by default (the trader, 2026-11-12: "have rsi hidden by default on the chart page"), switched on in the Nexus settings
         { id: "rsi_length", label: "RSI length", type: "int", def: 14, min: 1, max: 200, group: "RSI pane" },
         { id: "rsi_maLength", label: "RSI-based MA length", type: "int", def: 14, min: 1, max: 200, group: "RSI pane" },
         { id: "rsi_showMa", label: "RSI-based MA", type: "bool", def: true, group: "RSI pane" },
@@ -85,11 +85,11 @@ const Indicators = (function () {
     },
   };
   const START = ["nexus", "volume"];
-  let st = { added: START.slice(), values: {}, v: 4 };
+  let st = { added: START.slice(), values: {}, v: 5 };
   try {
     const s = JSON.parse(localStorage.getItem(KEY) || "null");
     if (s && Array.isArray(s.added)) {
-      st = { added: s.added.filter((k) => DEFS[k]), values: s.values || {}, v: 4 };
+      st = { added: s.added.filter((k) => DEFS[k]), values: s.values || {}, v: 5 };
       if (!s.v || s.v < 2) {
         // until 2026-10-03 FVG, Liquidity Swings, S/R channels and RSI were indicators of their own: their values move into Nexus
         const nx = (st.values.nexus = st.values.nexus || {});
@@ -103,6 +103,8 @@ const Indicators = (function () {
       // 2026-10-04 (D46): S/R channels on, once, also where an earlier setting hid them; the trader can still switch them off
       // 2026-11-06: S/R channels off, once, also where the setting of 2026-10-04 (D46) switched them on; the trader can switch them on
       if (!s.v || s.v < 4) { const nx = (st.values.nexus = st.values.nexus || {}); nx.srchannel = false; }
+      // 2026-11-12: the RSI pane off, once, also where it was on before. The trader can switch it on again
+      if (!s.v || s.v < 5) { const nx = (st.values.nexus = st.values.nexus || {}); nx.rsi = false; }
     }
   } catch (e) { /* storage blocked */ }
   const subs = [];

@@ -5498,8 +5498,16 @@ class Supervisor:
         snap = self._snapshot()
         if snap == self.snap:
             return False
-        time.sleep(self.settle)  # a save often writes twice
-        old, self.snap = self.snap, self._snapshot()
+        # a save often writes twice, and a change of several files (a commit, a merge) arrives over seconds: wait until the
+        # files are quiet for `settle`, so the server starts again once, on the whole change
+        old, last = self.snap, snap
+        while True:
+            time.sleep(self.settle)
+            now = self._snapshot()
+            if now == last:
+                break
+            last = now
+        self.snap = last
         changed = sorted(
             os.path.basename(f)
             for f in set(old) | set(self.snap)
@@ -5663,11 +5671,10 @@ def main(argv=None):
     parser.add_argument(
         "--background",
         action="store_true",
-        help="run with no console (pythonw, npm run background:on): no restart on change, the log in its file only",
+        help="run with no console (pythonw, npm run background:on): the log in its file only. It starts itself again when "
+        "cockpit/server changes, once the files are quiet for 5 seconds",
     )
     args = parser.parse_args(argv)
-    if args.background:
-        os.environ["NEXUS_SUPERVISE"] = "0"
     globals()["PORT"] = args.port
     os.environ["NEXUS_PORT"] = str(args.port)  # the alerts open this port's page
     if not 1 <= args.port <= 65535:
@@ -5676,11 +5683,15 @@ def main(argv=None):
         os.environ["NEXUS_PROD"] = "1"
     if supervise_enabled():
         # the watcher only says when it starts the server again: the server's own lines and its file come from the child
-        console_log.setup(to_file=False)
+        # (in the background there is no console: the watcher's lines go to the file too)
+        console_log.setup(to_file=bool(args.background))
+        # the trader, 2026-11-12: the page must never sit on "the server is running older code": the background server
+        # starts itself again too, once the changed files are quiet for 5 seconds (one restart for a whole commit)
         return Supervisor(
             [sys.executable, os.path.abspath(__file__)]
             + list(sys.argv[1:] if argv is None else argv),
             [SERVER_DIR],
+            settle=5.0 if args.background else 0.3,
         ).run()
     color = console_log.setup()
     os.makedirs(JOURNAL_DIR, exist_ok=True)
