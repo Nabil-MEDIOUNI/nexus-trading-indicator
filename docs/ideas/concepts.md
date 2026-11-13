@@ -5,8 +5,8 @@ concept that split noise from edge before is an early row of the new map. One th
 Each line names the idea and where its numbers are. Add to it when an idea closes a row of its map. Never copy a number
 from here into a new idea as if it were that idea's result: every idea measures its own.
 
-Ideas so far: idea 1 (London taking an untaken Asia level, a Session idea, `idea-01/`) and the wickless playground (the
-wickless candle, closed 2026-11-13: it did not hold as a Session idea or as a Sprint idea, branch `wickless`, `play-wickless/`).
+Ideas so far: idea 1 (London taking an untaken Asia level, a Day idea, `idea-01/`) and the wickless playground (the
+wickless candle, closed 2026-11-13: it did not hold as a Day idea or as a Scalp idea, branch `wickless`, `play-wickless/`).
 
 ## Concepts that split noise from edge
 

@@ -164,7 +164,7 @@ const LabView = (function () {
   }
   // the idea a trade belongs to, the first part of its id: "idea-01", "play-wickless" (null for the trader's own and the older
   // lists); its name on the page: "Idea 1", "Wickless playground"
-  // the trading style of a trade: its own, else Session (everything before the styles). The choice is the top bar's switch
+  // the trading style of a trade: its own, else Day (everything before the styles). The choice is the top bar's switch
   // (web/style-switch.js): Backtest and Forward show the chosen style only. Live and the trader's own reviews show every style
   const styleOf = (f) => NexusStyle.styleOf(f);
   const styleName = (k) => NexusStyle.name(k);
@@ -178,7 +178,7 @@ const LabView = (function () {
     for (const f of found || []) {
       const k = ideaOf(f); if (!k) continue;
       (ideaStyles[k] = ideaStyles[k] || new Set()).add(styleOf(f));
-      if (!sty || styleOf(f) === sty) (ideaKeys[k] = ideaKeys[k] || new Set()).add(`${shortSetup(f.setup)}|${f.coin}|${f.side}|${f.orderAt}|${f.entry}`);
+      if (styleOf(f) === sty) (ideaKeys[k] = ideaKeys[k] || new Set()).add(`${shortSetup(f.setup)}|${f.coin}|${f.side}|${f.orderAt}|${f.entry}`);
     }
     const styles = (k) => NexusStyle.keys().filter((x) => ideaStyles[k].has(x)).map(styleName).join(" and ");
     const keepIdea = $("labIdea").value;
@@ -319,8 +319,8 @@ const LabView = (function () {
   function emptyState() {
     const sty = styleNow(); let styled = false;
     if (sty && !filtersOn()) { everyStyle = true; try { styled = filteredFound().length > 0; } finally { everyStyle = false; } }
-    const [icon, title, why] = filtersOn() ? ["filter", "No trade matches these filters", "Clear the filters or pick another date."] : styled ? ["filter", `No ${styleName(sty)} trade here`, `The switch at the top shows ${styleName(sty)} trades only.`] : EMPTY[filter.kind] || EMPTY.backtest;
-    return `<div class="lab-empty-state"><span class="lab-empty-ic">${ICN(icon)}</span><p class="t">${esc(title)}</p><p class="why">${esc(why)}</p>${filtersOn() ? '<button type="button" class="btn sm" data-lab-clear-all>Clear the filters</button>' : styled ? '<button type="button" class="btn sm" data-lab-all-styles>Show every style</button>' : ""}</div>`;
+    const [icon, title, why] = filtersOn() ? ["filter", "No trade matches these filters", "Clear the filters or pick another date."] : styled ? ["filter", `No ${styleName(sty)} trade here`, `The switch at the top shows ${styleName(sty)} trades only. Another style has trades.`] : EMPTY[filter.kind] || EMPTY.backtest;
+    return `<div class="lab-empty-state"><span class="lab-empty-ic">${ICN(icon)}</span><p class="t">${esc(title)}</p><p class="why">${esc(why)}</p>${filtersOn() ? '<button type="button" class="btn sm" data-lab-clear-all>Clear the filters</button>' : ""}</div>`;
   }
   function filteredFound(anyResult, anyDate) {
     const q = $("labSearch").value.trim().toLowerCase(), kz = $("labKz").value, tf = $("labTf").value, st = filter.found, su = $("labSetup").value, idea = $("labIdea").value, sty = styleNow();
@@ -2030,7 +2030,6 @@ const LabView = (function () {
   }
   window.addEventListener(NexusStyle.EVENT + "-profiles", paintStyleBar);
   window.addEventListener(NexusStyle.EVENT, () => { paintIdeas(); if (active && isFound()) refilter(); paintStyleBar(); });
-  document.addEventListener("click", (e) => { if (e.target.closest && e.target.closest("[data-lab-all-styles]")) NexusStyle.set(""); });
   document.addEventListener("click", (e) => { // the empty list's Clear the filters: the search, the date and every filter
     if (!(e.target.closest && e.target.closest("[data-lab-clear-all]"))) return;
     $("labSearch").value = ""; $("labWhen").value = ""; $("labRange").hidden = true; $("labClear").click();

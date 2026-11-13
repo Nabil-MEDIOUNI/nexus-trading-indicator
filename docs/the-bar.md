@@ -87,10 +87,10 @@ hold is reported with its numbers.
 
 The numbers above hold for every style. Each style adds its own, because a trade the trader prepares for over an hour and
 a trade placed in a minute fail in different ways. A setup names its style (`cockpit/styles/styles.json`), and a setup with
-no style is a Session setup. The method behind these lines is in the skill `studying-trade-ideas`
+no style is a Day setup. The method behind these lines is in the skill `studying-trade-ideas`
 (`references/trading-styles.md`).
 
-| | Sprint (a scalp, minutes) | Session (a day trade) | Swing (days) |
+| | Scalp (minutes) | Day (inside a day) | Position (days) |
 |---|---|---|---|
 | Seen forming before the order | not needed: the order is placed for the trader | 80 percent of trades 15 minutes or more ahead | one closed daily candle or more, a 4H or 1H trigger |
 | Not too fast | most trades last 2 minutes or more, the share closed inside the entry minute stays a minority | at most 5 percent closed within 5 minutes, 15 percent within 15 | no close inside the first 4H candle |

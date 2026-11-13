@@ -2894,6 +2894,7 @@ label:has(> input[type="checkbox"]:not(:disabled)), label:has(> input[type="radi
 .day-steps i.now { background: var(--accent); }
 .day-steps-k { margin-left: 6px; font-size: var(--text-xs); color: var(--ink3); font-variant-numeric: tabular-nums; }
 .rp-span { display: inline-block; margin-left: 0; font-weight: 600; color: var(--ink); font-variant-numeric: tabular-nums; }
+@media (max-width: 639px) { .rp-span { display: block; } } /* a phone: the period on its own line, wherever the words above it end */
 
 /* D165: on a forming trade's page, the setup's four steps and the next one in words */
 .lab-wait { margin: 10px 0 0; padding: 10px 12px; border: 1px solid var(--line); border-radius: 8px; background: var(--surface); }
@@ -4239,7 +4240,7 @@ html.rail-icons .rail-group:first-child .rail-h { display: none; }
   .lab-talk .lab-icon, .lab-talk-body .lab-msg-acts .lab-icon { width: 44px; height: 44px; }
 }
 
-/* The trading style switch of the top bar (docs/styles/design.md, web/style-switch.js): All, Sprint, Session, Swing. The
+/* The trading style switch of the top bar (docs/styles/design.md, web/style-switch.js): Scalp, Day, Position. The
    shared segment (.lab-seg) where the bar has the room, the shared menu (the global select) below that: the bar stays one
    row at every width. Both are in the page from the first frame with the saved choice pressed, so nothing moves on load */
 .style-switch { flex: none; display: flex; align-items: center; --ctl: 32px; --ctl-r: 6px; }

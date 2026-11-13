@@ -60,7 +60,7 @@ class Found(base.ServerCase):
         self.assertIsNone(by["idea-01|K2|unseen|SOL|2"]["uses"])
 
     def test_a_trade_keeps_its_style_and_one_without_is_a_session_trade(self):
-        fast = dict(ONE, id="idea-02|S|unseen|SOL|1", style="sprint")
+        fast = dict(ONE, id="idea-02|S|unseen|SOL|1", style="scalp")
         plain = dict(ONE, id="idea-01|K2|unseen|SOL|2")
         odd = dict(ONE, id="idea-01|K2|unseen|SOL|3", style="made up")
         self.post(
@@ -68,19 +68,19 @@ class Found(base.ServerCase):
             {"findings": [fast, plain, odd], "source": "autopsy"},
         )
         by = {f["id"]: f["style"] for f in self.listed()}
-        self.assertEqual(by["idea-02|S|unseen|SOL|1"], "sprint")
-        self.assertEqual(by["idea-01|K2|unseen|SOL|2"], "session")
-        self.assertEqual(by["idea-01|K2|unseen|SOL|3"], "session")
+        self.assertEqual(by["idea-02|S|unseen|SOL|1"], "scalp")
+        self.assertEqual(by["idea-01|K2|unseen|SOL|2"], "day")
+        self.assertEqual(by["idea-01|K2|unseen|SOL|3"], "day")
         code, got = self.api.call("GET", "/api/styles")
         self.assertEqual(code, 200)
-        self.assertEqual(list(got["styles"]), ["sprint", "session", "swing"])
+        self.assertEqual(list(got["styles"]), ["scalp", "day", "position"])
 
     def test_statistics_and_accounts_get_each_trades_style(self):
         # docs/styles/design.md, step 3: the pages filter by style, so every trade they read names its style
         fast = dict(
             ONE,
             id="live|SOL|autopsy|L1|1|-1",
-            style="sprint",
+            style="scalp",
             live={"state": "closed", "since": AT},
             result={"exit": "target", "R": 1.5, "at": AT + 3600000},
         )
@@ -100,7 +100,7 @@ class Found(base.ServerCase):
         got = self.api.call("GET", "/api/reports/trades")[1]["trades"]
         self.assertEqual(
             {t["id"]: t["style"] for t in got if t["source"] == "forward"},
-            {fast["id"]: "sprint", plain["id"]: "session"},
+            {fast["id"]: "scalp", plain["id"]: "day"},
         )
         taken = [
             t
@@ -108,12 +108,12 @@ class Found(base.ServerCase):
             for t in a["trades"]
         ]
         self.assertTrue(taken)
-        want = {fast["id"]: "sprint", plain["id"]: "session"}
+        want = {fast["id"]: "scalp", plain["id"]: "day"}
         for t in taken:
             self.assertEqual(t["style"], want[t["id"]])
         fams = self.api.call("GET", "/api/edge/families")[1]["families"]
         self.assertTrue(fams)
-        self.assertTrue(all(x["style"] in ("sprint", "session") for x in fams))
+        self.assertTrue(all(x["style"] in ("scalp", "day") for x in fams))
 
     def test_a_setups_file_with_no_setup_archives_every_forward_trade_a_missing_file_none(
         self,

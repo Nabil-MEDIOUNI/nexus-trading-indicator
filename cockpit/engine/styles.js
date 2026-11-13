@@ -1,6 +1,6 @@
-// The trading styles of the Cockpit (docs/styles/design.md): Sprint, Session and Swing, one profile each in
+// The trading styles of the Cockpit (docs/styles/design.md): Scalp, Day and Position, one profile each in
 // cockpit/styles/styles.json. The twin of server/styles.py: the page gets the file from the server (/styles.json), the tools
-// read it from disk. A record without a style is a Session one (everything before the styles).
+// read it from disk. A record without a style is a Day one (everything before the styles).
 (function (root, factory) {
   if (typeof module === "object" && module.exports) module.exports = factory();
   else root.NexusStyles = factory();
@@ -12,10 +12,11 @@
     const styleOf = (record) => { const s = record && record.style; return s && data.styles[s] ? s : data.default; };
     const profile = (key) => data.styles[data.styles[key] ? key : data.default];
     const name = (key) => (data.styles[key] && data.styles[key].name) || String(key || "").replace(/^./, (c) => c.toUpperCase());
-    // the top bar's switch: "" is All, a known style is itself, anything else (an old or a made up value) is All
-    const choice = (saved) => (saved && data.styles[saved] ? saved : "");
-    // the records of one style, or all of them for All
-    const only = (records, key) => { const k = choice(key), list = records || []; return k ? list.filter((r) => styleOf(r) === k) : list; };
+    // the top bar's switch always holds one style: a known style is itself, anything else (nothing saved, an old or a made
+    // up value) is the default one
+    const choice = (saved) => (saved && data.styles[saved] ? saved : data.default);
+    // the records of one style
+    const only = (records, key) => { const k = choice(key); return (records || []).filter((r) => styleOf(r) === k); };
     // the records by style, in the file's order, the styles with none left out
     const split = (records) => keys().map((key) => ({ key, name: name(key), list: (records || []).filter((r) => styleOf(r) === key) })).filter((g) => g.list.length);
     // The Accounts page by style. One account holds every style, so a style's line says its own trades (how many closed, how

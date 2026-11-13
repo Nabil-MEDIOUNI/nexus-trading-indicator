@@ -72,7 +72,7 @@ def families(findings, setups, backtest=None):
     page holds only the newest of them), so the rank the gate used is the rank Live picks by."""
     by_name = {s.get("name"): s.get("family") for s in setups or [] if s.get("name")}
     out, seen, fwd = {}, set(), {}
-    # the trading style of each family (docs/styles/design.md): its setup's, else its first trade's, else Session
+    # the trading style of each family (docs/styles/design.md): its setup's, else its first trade's, else Day
     known = styles.load()
     style_of_fam = {}
     for s in setups or []:

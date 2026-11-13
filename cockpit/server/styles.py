@@ -1,6 +1,6 @@
-"""The trading styles of the Cockpit (docs/styles/design.md): Sprint, Session and Swing, one profile each in
+"""The trading styles of the Cockpit (docs/styles/design.md): Scalp, Day and Position, one profile each in
 cockpit/styles/styles.json. The server, the page, the detector and the research read a style's numbers from that one file,
-through this reader or engine/styles.js. A record without a style is a Session one (everything before the styles)."""
+through this reader or engine/styles.js. A record without a style is a Day one (everything before the styles)."""
 
 import json
 import os

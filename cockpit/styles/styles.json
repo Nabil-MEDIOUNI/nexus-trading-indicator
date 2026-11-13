@@ -1,8 +1,8 @@
 {
-  "default": "session",
+  "default": "day",
   "styles": {
-    "sprint": {
-      "name": "Sprint",
+    "scalp": {
+      "name": "Scalp",
       "what": "Minutes. The order is placed for the trader the moment the setup is there.",
       "risk_pct": 0.25,
       "forming_min": 0,
@@ -15,8 +15,8 @@
       "alert": "now",
       "trades_a_year": 150
     },
-    "session": {
-      "name": "Session",
+    "day": {
+      "name": "Day",
       "what": "Inside a session or a day. The setup is seen forming before its order.",
       "risk_pct": 1,
       "forming_min": 15,
@@ -29,8 +29,8 @@
       "alert": "forming",
       "trades_a_year": 100
     },
-    "swing": {
-      "name": "Swing",
+    "position": {
+      "name": "Position",
       "what": "Days. The setup stands on a closed daily candle before its order.",
       "risk_pct": 1,
       "forming_min": 1440,
