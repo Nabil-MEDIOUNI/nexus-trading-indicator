@@ -80,8 +80,10 @@ time. It starts with no research results, no setups and no trades. Live starts p
 
 ## Gotchas
 
-- **One server only, on 1111.** A probe server runs with `NEXUS_WARM=0` and a copy of the data (`NEXUS_JOURNAL_DIR`) on
-  another port, and is stopped by its pid when done. Never leave a second server running.
+- **The trader's server is the one on 1111.** An idea worked in its own folder has one server of its own, on its own port
+  with its own data (`python cockpit/research/ideas/lib/idea_desk.py on|status|off <idea> <port>`, no history keeper and no
+  detector). Any other probe server runs with `NEXUS_WARM=0` and a copy of the data (`NEXUS_JOURNAL_DIR`) on another port
+  and is stopped by its pid when done.
 - The server serves `cockpit/web` live: a web change needs a reload. Started by hand, it restarts itself when a file in
   `cockpit/server` changes, so editing the server restarts the trader's running server.
 - The server's log is `server/console_log.py`: a background job gets `console_log.job("<name>")`, and its level is read from
@@ -101,7 +103,8 @@ Everything of an idea lives in its own folder, `docs/ideas/<idea>/`: the prompt 
 the ledger, the progress, the rounds and the report. Nothing of it sits at the root or outside the repo. A confirmed idea is
 `idea-<nn>`, an experiment is `play-<name>` (its prompt says "Status: experiment"), with the same files, and keeps its folder
 when it ends, as its closed record. An experiment is worked on its own branch, in its own folder beside the main folder
-(`<workspace>/play-<name>/`, a git worktree), and comes into the main folder only when the trader confirms they want it.
+(`<workspace>/play-<name>/`, a git worktree), with its own server and its own data, and comes into the main folder only when
+the trader confirms they want it. Every idea has a real name (its window and its event), never only a number.
 Copy `docs/ideas/IDEA_TEMPLATE.md` to `docs/ideas/<idea>/prompt.md` and write the trader's words in its section 1. Then run `/loop Read docs/ideas/<idea>/prompt.md and run it from where
 docs/ideas/<idea>/progress.md says, until the idea is done.`
 Every run works under the skill `studying-trade-ideas` (the workspace's `.agents/skills/`): the research protocol, the
