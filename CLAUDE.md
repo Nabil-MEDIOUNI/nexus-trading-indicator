@@ -96,6 +96,9 @@ time. It starts with no research results, no setups and no trades. Live starts p
 - Commit headers are 100 characters at most (commitlint). Husky runs the hooks, never skip them.
 - Never check out or restore a file with uncommitted edits. Move data you cannot rebuild instead of deleting it.
 - Long jobs (history downloads, stress runs) run detached and write their log to a file.
+- An idea's long runs go through `cockpit/research/ideas/lib/pool.js`: one job a coin, side by side, a new one only while
+  the free memory stays above the floor, below normal priority. `lib/state.js` answers the chart state from memory for a
+  run that asks it for every event. A faster path is used only after it gives the slow path's files byte for byte.
 
 ## How an idea is run
 
