@@ -110,8 +110,8 @@
       <!-- the trading style switch (docs/styles/design.md, web/style-switch.js): buttons from 1024px, a menu below it. The
            script under it presses the saved choice before the first paint, so no button changes its width later -->
       <div class="style-switch">
-        <div class="lab-seg" id="styleSeg" role="group" aria-label="Trading style"><button type="button" data-style="scalp" aria-pressed="false">Scalp</button><button type="button" data-style="day" aria-pressed="true">Day</button><button type="button" data-style="position" aria-pressed="false">Position</button></div>
-        <select id="styleSelect" aria-label="Trading style"><option value="scalp">Scalp</option><option value="day" selected>Day</option><option value="position">Position</option></select>
+        <div class="lab-seg" id="styleSeg" role="group" aria-label="Trading style"><button type="button" data-style="scalp" aria-pressed="false">Quick</button><button type="button" data-style="day" aria-pressed="true">Intraday</button><button type="button" data-style="position" aria-pressed="false">Multi-day</button></div>
+        <select id="styleSelect" aria-label="Trading style"><option value="scalp">Quick</option><option value="day" selected>Intraday</option><option value="position">Multi-day</option></select>
       </div>
       <script>
       (function () {
@@ -582,7 +582,7 @@
       <!-- the trading styles (docs/styles/design.md): one part of Help, each style from cockpit/styles/styles.json (help-view.js) -->
       <div data-help-pane="styles" hidden>
       <header class="help-intro"><p class="help-kicker">How it works</p><h2 tabindex="-1">Trading styles</h2>
-        <p class="help-lead">A setup is a Scalp, a Day or a Position setup. The switch in the top bar picks the style that Backtest, Forward and Statistics show. The account, the day stop and the target are the same for every style.</p></header>
+        <p class="help-lead">A setup is a Quick, an Intraday or a Multi-day setup. The switch in the top bar picks the style that Backtest, Forward and Statistics show. The account, the day stop and the target are the same for every style.</p></header>
         <div id="helpStyles" aria-live="polite"></div>
       </div>
       <div data-help-pane="setup" id="helpSetup" hidden></div>
@@ -913,7 +913,6 @@
   <script src="/engine/liquidity-swings.js"></script>
   <script src="/engine/sr-channels.js"></script>
   <script src="/engine/fvg.js"></script>
-  <script src="/engine/wickless.js"></script>
   <script src="/engine/drawn.js"></script>
   <script src="/engine/rsi-divergence.js"></script>
   <script src="/engine/concepts.js"></script>

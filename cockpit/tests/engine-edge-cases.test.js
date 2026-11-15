@@ -12,7 +12,6 @@ const FVG = require("../engine/fvg.js");
 const SR = require("../engine/sr-channels.js");
 const LQ = require("../engine/liquidity-swings.js");
 const LL = require("../engine/level-ledger.js");
-const WK = require("../engine/wickless.js");
 
 const MIN = 60000, HOUR = 60 * MIN;
 // a seeded random walk of n candles of `ms` from t0 (mulberry32)
@@ -34,7 +33,6 @@ const SERIES = {
   ema: (b) => M.emaChannelSeries(b, 14, 8).map((x) => [x.state, x.slow, x.fast]),
   internal: (b) => M.internalStructureSeries(b, 1).map((x) => (x ? [x.state, x.event ? x.dir : 0] : null)),
   swing: (b) => Array.from(M.swingStructureSeries(b, 10), (x) => (x ? [x.bias, x.trend] : null)),
-  wickless: (b) => WK.wicklessMarks(b).map((x) => (x.up ? 1 : x.down ? -1 : 0)),
 };
 
 test("every series takes empty and one candle input without throwing, and returns one value per candle", () => {

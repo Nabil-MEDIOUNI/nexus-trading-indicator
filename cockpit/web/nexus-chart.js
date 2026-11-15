@@ -30,7 +30,7 @@
   // the higher timeframes' levels in play: the nearest one below price (or holding it) and the nearest above, at most two (D111:
   // engine/drawn.js holds the one copy of what the chart draws, the entry read reads from it too)
   const aroundPrice = (list, lo, hi, p) => root.NexusDrawn.aroundPrice(list, lo, hi, p);
-  const DEFAULT_LAYERS = { nexus: true, volume: true, liquidity: true, srchannel: false, fvg: true, swings: true, breaks: true, ema: true, sessions: true, levels: true, equal: true, table: true, rsi: false, htf: true, wickless: false };
+  const DEFAULT_LAYERS = { nexus: true, volume: true, liquidity: true, srchannel: false, fvg: false, swings: true, breaks: true, ema: true, sessions: true, levels: true, equal: true, table: true, rsi: false, htf: true };
   const LAYER_KEY = "nexusLwcLayers";
 
   const berlin = new Intl.DateTimeFormat("en-GB", { timeZone: "Europe/Berlin", hourCycle: "h23", year: "numeric", month: "short", day: "2-digit", hour: "2-digit", minute: "2-digit", weekday: "short" });
@@ -67,7 +67,6 @@
         const crisp = (v, lw) => Math.round(v) + (lw % 2 ? 0.5 : 0);
         const dashOf = (d, lw) => (d === "dashed" ? [6 * hr, 4 * hr] : d === "dotted" ? [lw, 2 * lw] : []);
         const placed = [], labels = [], boxTexts = [];
-        this.markLayout = []; // where each wickless mark went, in CSS pixels (tests read it)
         for (const it of this.items) {
           if (it.type === "label") { labels.push(it); continue; } // labels last, kept apart
           ctx.save();
@@ -91,17 +90,6 @@
             ctx.strokeStyle = it.color; ctx.lineWidth = lw; ctx.globalAlpha = it.alpha == null ? 1 : it.alpha;
             ctx.setLineDash(dashOf(it.dash, lw));
             ctx.beginPath(); ctx.moveTo(ax, ay); ctx.lineTo(bx, by); ctx.stroke();
-          } else if (it.type === "mark") {
-            // a small triangle at a candle, like Pine's plotshape(size.small): under the low pointing up, over the high
-            // pointing down, a fixed gap from the candle
-            const x = this.xFor(it, it.t), y = this.y(it.p);
-            if (x == null || y == null) { ctx.restore(); continue; }
-            const s = 4.5 * hr, gap = 5 * vr, cx = X(x), cy = it.dir === 1 ? Y(y) + gap + s : Y(y) - gap - s;
-            ctx.fillStyle = it.color; ctx.beginPath();
-            if (it.dir === 1) { ctx.moveTo(cx, cy - s); ctx.lineTo(cx + s, cy + s); ctx.lineTo(cx - s, cy + s); }
-            else { ctx.moveTo(cx, cy + s); ctx.lineTo(cx + s, cy - s); ctx.lineTo(cx - s, cy - s); }
-            ctx.closePath(); ctx.fill();
-            (this.markLayout = this.markLayout || []).push({ t: it.t, dir: it.dir, x, y: cy / vr });
           } else if (it.type === "band") {
             // the EMA channel fill: a polygon between two lines given as [{ t, a, b }]
             const pts = it.points.map((q) => [this.x(q.t), this.y(q.a), this.y(q.b)]).filter((q) => q.every((v) => v != null));
@@ -730,7 +718,7 @@
       renderTimer = setTimeout(() => { renderTimer = 0; render(); }, wait);
     }
     // what shows: the Nexus row of the legend hides or shows every Nexus drawing at once, like the eye on TradingView
-    const NEXUS_PARTS = ["swings", "breaks", "equal", "levels", "sessions", "ema", "htf", "table", "fvg", "liquidity", "srchannel", "rsi", "wickless"]; // every module of Nexus
+    const NEXUS_PARTS = ["swings", "breaks", "equal", "levels", "sessions", "ema", "htf", "table", "fvg", "liquidity", "srchannel", "rsi"]; // every module of Nexus
     // what shows: an indicator on the chart (the registry) and not hidden (its eye); the Nexus parts from the Nexus settings
     // fixed: the indicators a Backtest trade used (fixLayers), shown alone and whatever the trader's own settings say; the
     // trader's settings stay saved and come back when the trade is closed
@@ -868,19 +856,6 @@
             items.unshift({ type: "box", extend: true, t1: b[0].time, t2: last.time, top: x.top, bottom: x.bottom, fill: `rgba(${c},0.05)`, border: `rgba(${c},0.6)`, dash: "dashed", text: name, textColor: `rgba(${c},1)`, textSize: 9 });
           }
         }
-      }
-      // Wickless candles (engine/wickless.js, the closed source "xGhozt Wickless Candles" rebuilt and equal to TradingView on
-      // 4485 captured candles): a green triangle under a bull candle that opened at its low, a red one over a bear candle that
-      // opened at its high. Like TradingView the forming candle is marked too, so its mark can change before the close
-      state.wickless = [];
-      if (on.wickless && root.NexusWickless) {
-        const marks = NexusWickless.wicklessMarks(b);
-        marks.forEach((m, i) => {
-          if (!m.up && !m.down) return;
-          const x = b[i];
-          state.wickless.push({ t: x.time, dir: m.up ? 1 : -1, level: x.open });
-          items.push({ type: "mark", t: x.time, p: m.up ? x.low : x.high, dir: m.up ? 1 : -1, color: m.up ? "#4CAF50" : "#FF5252" });
-        });
       }
       // RSI(14) in its own pane, TradingView's built-in RSI
       if (on.rsi) {

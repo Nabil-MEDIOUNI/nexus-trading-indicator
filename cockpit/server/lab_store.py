@@ -1981,7 +1981,7 @@ def _finding(x):
         "adjusted": bool(x.get("adjusted")),
         # D137: which run found it ("finder": the London and New York finder, "edge": the session edge program)
         "source": x.get("source") if x.get("source") in FINDING_SOURCES else "finder",
-        # the trading style (docs/styles/design.md): Scalp, Day or Position. A trade that names none is a Day trade
+        # the trading style (docs/styles/design.md): Quick, Intraday or Multi-day. A trade that names none is an Intraday trade
         "style": styles.style_of(x),
         "status": "new",
     }
@@ -2000,7 +2000,6 @@ INDICATOR_KEYS = (
     "liquidity",
     "srchannel",
     "rsi",
-    "wickless",
     "volume",
 )
 

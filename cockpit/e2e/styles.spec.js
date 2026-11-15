@@ -1,4 +1,4 @@
-// The trading styles on the desk (docs/styles/design.md, step 3): one switch in the top bar, Scalp, Day, Position,
+// The trading styles on the desk (docs/styles/design.md, step 3): one switch in the top bar, Quick, Day, Multi-day,
 // kept in this browser, one style always chosen (Day at first). Backtest, Forward and Statistics show the chosen style only.
 // Accounts and the account strip always say the whole account. A record with no style is a Day one.
 // Run: PW_CHANNEL=chrome npx playwright test cockpit/e2e/styles.spec.js
@@ -9,10 +9,10 @@ const post = (page, body) => page.evaluate((b) => fetch("/api/lab/findings/impor
 const seg = (page, key) => page.locator(`#styleSeg button[data-style="${key}"]`);
 const pressed = (page) => page.locator('#styleSeg button[aria-pressed="true"]');
 // the backtest trades of two ideas: idea 1 has three Day trades (one names no style, one a made up style), idea 2 three
-// Scalp trades, idea 3 one Position trade. Each wins 1R but the Scalp ones, which lose 1R
+// Quick trades, idea 3 one Multi-day trade. Each wins 1R but the Quick ones, which lose 1R
 const bt = (k, idea, style) => ({ id: `idea-0${idea}|K|learning|ALGO|${AT - k * 60000}`, coin: "ALGO", tf: "15m", side: 1, kz: "London", setup: `Setup ${k}`, orderAt: AT - k * 60000, touchAt: AT - k * 60000 - 600000, entry: 0.0968, stop: 0.0958, target: 0.0978, facts: [], result: { exit: style === "scalp" ? "stop" : "target", R: style === "scalp" ? -1 : 1, at: AT - k * 60000 + H }, ...(style ? { style } : {}) });
 const BACKTEST = [bt(1, 1), bt(2, 1, "day"), bt(3, 2, "scalp"), bt(4, 2, "scalp"), bt(5, 2, "scalp"), bt(6, 3, "position"), bt(7, 1, "made up")];
-// the forward trades: one Scalp, two with no style (Day), each on its own day
+// the forward trades: one Quick, two with no style (Day), each on its own day
 const fw = (k, R, style) => ({ id: `live|ALGO|f${k}|${k}|-1`, coin: "ALGO", tf: "5m", side: -1, kz: "London", setup: `Forward family ${k}, 5m entry`, orderAt: AT - k * 24 * H, touchAt: AT - k * 24 * H - 600000, entry: 0.097, stop: 0.098, target: 0.0955, facts: [], result: { exit: R > 0 ? "target" : "stop", R, at: AT - k * 24 * H + H }, live: { state: "closed", since: AT - k * 24 * H }, ...(style ? { style } : {}) });
 const FORWARD = [fw(1, 1.5, "scalp"), fw(2, -1), fw(3, 1.5)];
 async function open(page, path) { await page.goto(`${path}?asof=${ASOF}`); await expect(page.locator("html")).not.toHaveClass(/booting/); await expect(page.locator("html")).not.toHaveClass(/top-wait/); }
@@ -23,12 +23,12 @@ async function seed(page) {
 }
 
 test.describe("the trading style switch of the top bar", () => {
-  test("Scalp, Day, Position in the shared look: Day at first, the choice kept in this browser, one event a change", async ({ page }) => {
+  test("Quick, Intraday, Multi-day in the shared look: Intraday at first, the choice kept in this browser, one event a change", async ({ page }) => {
     const errors = []; page.on("pageerror", (e) => errors.push(e.message));
     await open(page, "/backtest");
-    await expect(page.locator("#styleSeg button")).toHaveText(["Scalp", "Day", "Position"]);
-    await expect(pressed(page)).toHaveText(["Day"]);
-    await expect(page.locator("#styleSelect option")).toHaveText(["Scalp", "Day", "Position"]);
+    await expect(page.locator("#styleSeg button")).toHaveText(["Quick", "Intraday", "Multi-day"]);
+    await expect(pressed(page)).toHaveText(["Intraday"]);
+    await expect(page.locator("#styleSelect option")).toHaveText(["Quick", "Intraday", "Multi-day"]);
     await expect(page.locator("#styleSeg")).toBeVisible();
     await expect(page.locator("#styleSelect")).toBeHidden(); // the menu is the narrow window's
     // the look of every segment of the desk (.lab-seg): the Backtest list's own filter row beside it
@@ -39,24 +39,24 @@ test.describe("the trading style switch of the top bar", () => {
     // one event on window a change, with the choice. The same choice again fires nothing
     await page.evaluate(() => { window.__styles = []; window.addEventListener("nexus:style", (e) => window.__styles.push(e.detail.style)); });
     await seg(page, "scalp").click();
-    await expect(pressed(page)).toHaveText(["Scalp"]);
+    await expect(pressed(page)).toHaveText(["Quick"]);
     await seg(page, "scalp").click();
     expect(await page.evaluate(() => window.__styles)).toEqual(["scalp"]);
     expect(await page.evaluate(() => [NexusStyle.get(), localStorage.getItem("nexusStyle")])).toEqual(["scalp", "scalp"]);
-    // kept: the next load opens with Scalp pressed, and so does another page of the desk
+    // kept: the next load opens with Quick pressed, and so does another page of the desk
     await page.reload();
-    await expect(pressed(page)).toHaveText(["Scalp"]);
+    await expect(pressed(page)).toHaveText(["Quick"]);
     await open(page, "/stats");
-    await expect(pressed(page)).toHaveText(["Scalp"]);
+    await expect(pressed(page)).toHaveText(["Quick"]);
     // a saved value that names no style (an old name, a made up one) is Day
     for (const old of ["made up", "session", ""]) {
       await page.evaluate((v) => localStorage.setItem("nexusStyle", v), old);
       await page.reload();
-      await expect(pressed(page)).toHaveText(["Day"]);
+      await expect(pressed(page)).toHaveText(["Intraday"]);
       expect(await page.evaluate(() => NexusStyle.get())).toBe("day");
     }
     // each button says what its style is (cockpit/styles/styles.json)
-    await expect(seg(page, "scalp")).toHaveAttribute("data-tip", /^Scalp\. Minutes/);
+    await expect(seg(page, "scalp")).toHaveAttribute("data-tip", /^Quick\. Minutes/);
     expect(errors).toEqual([]);
   });
 
@@ -64,12 +64,12 @@ test.describe("the trading style switch of the top bar", () => {
     const errors = []; page.on("pageerror", (e) => errors.push(e.message));
     await page.addInitScript(() => { Object.defineProperty(window, "localStorage", { get() { throw new Error("storage blocked"); } }); });
     await open(page, "/backtest");
-    await expect(pressed(page)).toHaveText(["Day"]);
+    await expect(pressed(page)).toHaveText(["Intraday"]);
     await seg(page, "position").click();
-    await expect(pressed(page)).toHaveText(["Position"]);
+    await expect(pressed(page)).toHaveText(["Multi-day"]);
     expect(await page.evaluate(() => NexusStyle.get())).toBe("position");
     await page.reload();
-    await expect(pressed(page)).toHaveText(["Day"]); // nothing could be kept
+    await expect(pressed(page)).toHaveText(["Intraday"]); // nothing could be kept
     expect(errors).toEqual([]);
   });
 
@@ -97,7 +97,7 @@ test.describe("the trading style switch of the top bar", () => {
         await page.goto(`${p}?asof=${ASOF}`);
         await expect(page.locator("html")).not.toHaveClass(/booting/);
         await page.waitForTimeout(1200);
-        if (w >= 1024) await expect(pressed(page)).toHaveText(["Position"]); else await expect(page.locator("#styleSelect")).toHaveValue("position");
+        if (w >= 1024) await expect(pressed(page)).toHaveText(["Multi-day"]); else await expect(page.locator("#styleSelect")).toHaveValue("position");
         expect(await page.evaluate(() => window.__shift), `${p} at ${w}px`).toBeLessThan(0.001);
       }
     }
@@ -149,12 +149,12 @@ test.describe("the pages follow the switch", () => {
     await expect(page.locator("#labCount")).toHaveText("3 trades"); // Day at first: the one with no style and the one with an unknown style too
     await expect(page.locator("#labStyle")).toHaveCount(0); // one state: the top bar's switch, no second filter on the page
     await page.locator(".lab-more summary").click();
-    await expect.poll(() => page.locator("#labIdea option").allTextContents()).toEqual(["Every idea", "Idea 1, Day (3)"]);
+    await expect.poll(() => page.locator("#labIdea option").allTextContents()).toEqual(["Every idea", "Idea 1, Intraday (3)"]);
     await page.keyboard.press("Escape");
     await seg(page, "scalp").click();
     await expect(page.locator("#labCount")).toHaveText("3 trades");
     await expect(page.locator("#labItems button[data-found-id]")).toHaveCount(3);
-    await expect.poll(() => page.locator("#labIdea option").allTextContents()).toEqual(["Every idea", "Idea 2, Scalp (3)"]);
+    await expect.poll(() => page.locator("#labIdea option").allTextContents()).toEqual(["Every idea", "Idea 2, Quick (3)"]);
     await seg(page, "day").click();
     await expect(page.locator("#labCount")).toHaveText("3 trades"); // the one with no style and the one with an unknown style too
     await seg(page, "position").click();
@@ -165,7 +165,7 @@ test.describe("the pages follow the switch", () => {
     await page.locator(".lab-more summary").click();
     await page.locator("#labClear").click();
     await expect(page.locator("#labCount")).toHaveText("1 trade");
-    await expect.poll(() => page.locator("#labIdea option").allTextContents()).toEqual(["Every idea", "Idea 3, Position (1)"]);
+    await expect.poll(() => page.locator("#labIdea option").allTextContents()).toEqual(["Every idea", "Idea 3, Multi-day (1)"]);
   });
 
   test("Forward: the list is the chosen style's, an empty one says which style it shows", async ({ page }) => {
@@ -180,12 +180,12 @@ test.describe("the pages follow the switch", () => {
     await seg(page, "position").click();
     await expect(page.locator("#labItems button[data-found-id]")).toHaveCount(0);
     const empty = page.locator("#labDetail .lab-empty-state"); // in the trade's place from 1280, the list keeps the title
-    await expect(empty.locator(".t")).toHaveText("No Position trade here");
-    await expect(empty.locator(".why")).toHaveText("The switch at the top shows Position trades only. Another style has trades.");
+    await expect(empty.locator(".t")).toHaveText("No Multi-day trade here");
+    await expect(empty.locator(".why")).toHaveText("The switch at the top shows Multi-day trades only. Another style has trades.");
     await expect(empty.locator("button")).toHaveCount(0);
     // the trader's own reviews are not the system's trades: the switch leaves them alone
     await page.locator("#railReviews").click();
-    await expect(page.getByText("No Position trade here")).toHaveCount(0);
+    await expect(page.getByText("No Multi-day trade here")).toHaveCount(0);
   });
 
   test("Statistics: the chosen style's numbers alone, said in words", async ({ page }) => {
@@ -193,30 +193,30 @@ test.describe("the pages follow the switch", () => {
     await open(page, "/stats");
     await page.locator('.rp-src [data-src="backtest"]').click();
     await expect(page.locator("#rpN")).toHaveText(/^3 trades/); // Day at first
-    await expect(page.locator("#rpStyle")).toHaveText("Day trades only.");
+    await expect(page.locator("#rpStyle")).toHaveText("Intraday trades only.");
     await expect(page.locator("#rpByStyle")).toHaveCount(0); // the styles side by side are on the Accounts page
     const tile = (label) => page.locator(".rp-tile", { has: page.locator(".rp-k", { hasText: label }) }).locator(".rp-v");
     await expect(tile("Total")).toHaveText("+3R");
     await seg(page, "scalp").click();
     await expect(page.locator("#rpN")).toHaveText(/^3 trades/);
-    await expect(page.locator("#rpStyle")).toHaveText("Scalp trades only.");
+    await expect(page.locator("#rpStyle")).toHaveText("Quick trades only.");
     await expect(tile("Total")).toHaveText("-3R");
     await expect(tile("Won")).toHaveText("0%");
     await seg(page, "day").click();
     await expect(page.locator("#rpN")).toHaveText(/^3 trades/);
     await expect(tile("Total")).toHaveText("+3R");
-    // the forward test the same way: one Scalp trade, two Day ones
+    // the forward test the same way: one Quick trade, two Day ones
     await page.locator('.rp-src [data-src="forward"]').click();
     await expect(page.locator("#rpN")).toHaveText(/^2 trades/);
     await expect(tile("Total")).toHaveText("+0.5R");
     await seg(page, "position").click();
-    await expect(page.locator(".rp-empty")).toHaveText("No Position trade here yet. The switch at the top shows Position trades only.");
+    await expect(page.locator(".rp-empty")).toHaveText("No Multi-day trade here yet. The switch at the top shows Multi-day trades only.");
     // the families are the style's too
     await seg(page, "scalp").click();
     await expect(page.locator(".rp-edge-t tbody th")).toHaveText(["Forward family 1", "Setup 3", "Setup 4", "Setup 5"], { ignoreCase: false, useInnerText: false });
   });
 
-  // three accounts made up in the browser (nothing is written): Scalp traded in the running one and the passed one
+  // three accounts made up in the browser (nothing is written): Quick traded in the running one and the passed one
   const ACCOUNTS = (() => {
     const t0 = ASOF - 20 * 24 * H;
     const tr = (k, coin, R, style) => ({ id: "x" + k, coin, tf: "5m", side: 1, family: "Made up family", orderAt: t0 + k * 30 * H, exitAt: R == null ? null : t0 + k * 30 * H + 3 * H, R, pnlPct: R, ...(style ? { style } : {}) });
@@ -238,7 +238,7 @@ test.describe("the pages follow the switch", () => {
     const cells = (sel) => page.locator(sel).evaluateAll((trs) => trs.map((tr) => [...tr.children].filter((c) => getComputedStyle(c).display !== "none").map((c) => c.textContent)));
     // each style's trades, its R a trade and the accounts it traded in that passed or touched the floor
     // Style, Trades, Won, R a trade, Total, Accounts, Passed, Floor touched: a table, on a phone a card for each style
-    const want = [["Scalp", "2", "50%", "+0.25R", "+0.50R", "2", "1", "0"], ["Day", "3", "33%", "-0.17R", "-0.50R", "3", "1", "1"], ["Position", "1", "100%", "+1.50R", "+1.50R", "1", "0", "0"]];
+    const want = [["Quick", "2", "50%", "+0.25R", "+0.50R", "2", "1", "0"], ["Intraday", "3", "33%", "-0.17R", "-0.50R", "3", "1", "1"], ["Multi-day", "1", "100%", "+1.50R", "+1.50R", "1", "0", "0"]];
     expect(await cells("#acByStyle tbody tr")).toEqual(want);
     // every number of the table whole on the screen, none cut by its card
     expect(await page.evaluate(() => { const card = document.getElementById("acByStyle").getBoundingClientRect(); return [...document.querySelectorAll("#acByStyle tbody :is(th, td)")].filter((c) => { const r = c.getBoundingClientRect(); return r.width < 1 || r.left < card.left || r.right > card.right + 0.5 || c.scrollWidth > c.clientWidth + 1; }).map((c) => c.textContent); })).toEqual([]);
@@ -247,7 +247,7 @@ test.describe("the pages follow the switch", () => {
     await expect(page.locator("#accountsBody tr.ac-trade")).toHaveCount(3); // the running account is open
     await expect(page.locator("#acStyle")).toHaveCount(0);
     // each trade says its style beside its setup (the newest first), where the setup has room
-    if (w >= 1024) await expect(page.locator("#accountsBody tr.ac-trade .ac-sty")).toHaveText(["Position", "Day", "Scalp"]);
+    if (w >= 1024) await expect(page.locator("#accountsBody tr.ac-trade .ac-sty")).toHaveText(["Multi-day", "Intraday", "Quick"]);
     const whole = await page.locator("#accountsBody").innerText();
     // the switch changes nothing here: an account holds every style
     for (const k of ["scalp", "position", "day"]) {
@@ -264,7 +264,7 @@ test.describe("the pages follow the switch", () => {
 test("Help has one part for the trading styles, each from its profile", async ({ page }) => {
   await open(page, "/help/trading-styles");
   await expect(page.locator('#helpNav a[data-help-part="styles"]')).toHaveText("Trading styles");
-  await expect(page.locator("#helpStyles h3")).toHaveText(["Scalp", "Day", "Position"]);
+  await expect(page.locator("#helpStyles h3")).toHaveText(["Quick", "Intraday", "Multi-day"]);
   await expect(page.locator("#helpStyles ul").nth(0)).toContainText("No forming time");
   await expect(page.locator("#helpStyles ul").nth(1)).toContainText("15 minutes or more before its order");
   await expect(page.locator("#helpStyles ul").nth(2)).toContainText("One still open after 4 weeks is read apart");
@@ -275,12 +275,12 @@ test("Backtest says the bar of the chosen style at the top of its list", async (
   await seed(page);
   await open(page, "/backtest");
   await expect(page.locator("#labCount")).not.toBeEmpty();
-  await expect(page.locator("#labStyleBar")).toHaveText("The Day bar: seen forming 15 minutes or more before the order, at most 15 percent of trades closed within 15 minutes, 100 trades a year or more.");
+  await expect(page.locator("#labStyleBar")).toHaveText("The Intraday bar: seen forming 15 minutes or more before the order, at most 15 percent of trades closed within 15 minutes, 100 trades a year or more.");
   await seg(page, "scalp").click();
-  await expect(page.locator("#labStyleBar")).toContainText("The Scalp bar: no forming time");
+  await expect(page.locator("#labStyleBar")).toContainText("The Quick bar: no forming time");
   // a saved style shows its bar when the page opens
   await seg(page, "position").click();
   await page.reload();
-  await expect(page.locator("#labStyleBar")).toContainText("The Position bar");
+  await expect(page.locator("#labStyleBar")).toContainText("The Multi-day bar");
   expect(await hasHorizontalOverflow(page)).toBe(false);
 });

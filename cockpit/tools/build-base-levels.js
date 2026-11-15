@@ -55,7 +55,7 @@ function zonesOf(bars, ms, ledger) {
 function main() {
   const arg = (k) => { const i = process.argv.indexOf(k); return i > 0 ? process.argv[i + 1].split(",") : null; };
   const coins = arg("--coins") || COINS;
-  const base = new DatabaseSync(path.join(DH.dataHome("market-base"), "base-v1.sqlite")), hist = new DatabaseSync(DH.historyDb(), { readOnly: true });
+  const base = new DatabaseSync(path.join(DH.dataHome("market-base"), "base-v2.sqlite")), hist = new DatabaseSync(DH.historyDb(), { readOnly: true });
   base.exec(`CREATE TABLE IF NOT EXISTS level (coin TEXT NOT NULL, kind TEXT NOT NULL, high INTEGER NOT NULL, price REAL NOT NULL,
       known_at INTEGER NOT NULL, used_at INTEGER, PRIMARY KEY (coin, kind, high, known_at)) WITHOUT ROWID;
     CREATE TABLE IF NOT EXISTS zone (coin TEXT NOT NULL, tf TEXT NOT NULL, kind TEXT NOT NULL, dir INTEGER NOT NULL, lo REAL NOT NULL,
@@ -73,7 +73,7 @@ function main() {
     base.prepare("DELETE FROM zone WHERE coin = ?").run(coin);
     let nz = 0;
     for (const [tf, ms] of Object.entries(ZONE_TF)) for (const z of zonesOf(get(coin, tf, ms), ms, led)) { insZ.run(coin, tf, z.kind, z.dir, z.lo, z.hi, z.known_at, z.touched_at, z.closed_at); nz++; }
-    base.prepare("INSERT OR REPLACE INTO built VALUES (?,?,?,?,?,?,?)").run(coin, "levels", "base-v1 levels", "level-ledger", levels.length + nz, b5.length ? b5[b5.length - 1].time : null, new Date().toISOString());
+    base.prepare("INSERT OR REPLACE INTO built VALUES (?,?,?,?,?,?,?)").run(coin, "levels", "base-v2 levels", "level-ledger", levels.length + nz, b5.length ? b5[b5.length - 1].time : null, new Date().toISOString());
     base.exec("COMMIT");
     console.log(`${coin}: ${levels.length} levels, ${nz} zones, ${Math.round((Date.now() - t0) / 1000)} s`);
   }

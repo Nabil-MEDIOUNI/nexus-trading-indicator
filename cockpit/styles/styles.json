@@ -2,7 +2,7 @@
   "default": "day",
   "styles": {
     "scalp": {
-      "name": "Scalp",
+      "name": "Quick",
       "what": "Minutes. The order is placed for the trader the moment the setup is there.",
       "risk_pct": 0.25,
       "forming_min": 0,
@@ -16,7 +16,7 @@
       "trades_a_year": 150
     },
     "day": {
-      "name": "Day",
+      "name": "Intraday",
       "what": "Inside a session or a day. The setup is seen forming before its order.",
       "risk_pct": 1,
       "forming_min": 15,
@@ -30,7 +30,7 @@
       "trades_a_year": 100
     },
     "position": {
-      "name": "Position",
+      "name": "Multi-day",
       "what": "Days. The setup stands on a closed daily candle before its order.",
       "risk_pct": 1,
       "forming_min": 1440,

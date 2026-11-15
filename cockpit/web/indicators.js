@@ -33,7 +33,7 @@ const Indicators = (function () {
         show("equal", "Equal highs / lows"),
         { id: "eqThreshold", label: "Threshold (ATR)", type: "float", def: 0.1, min: 0.01, max: 1, step: 0.01, group: "Equal highs / lows" },
         show("table", "Market direction table"),
-        show("fvg", "Fair value gaps"),
+        show("fvg", "Fair value gaps", false), // hidden by default (the trader, 2026-11-15), still read by the research
         { id: "fvg_strongMult", label: "Strong candle: body at least x the average", type: "float", def: 1.3, min: 1, max: 5, step: 0.1, group: "Fair value gaps" },
         { id: "fvg_lookback", label: "Average body over candles", type: "int", def: 20, min: 5, max: 200, group: "Fair value gaps" },
         { id: "fvg_minGapPct", label: "Minimum gap (% of price)", type: "float", def: 0.1, min: 0, max: 5, step: 0.01, group: "Fair value gaps" },
@@ -67,7 +67,6 @@ const Indicators = (function () {
         { id: "sr_maxNum", label: "Maximum number of S/R", type: "int", def: 6, min: 1, max: 10, group: "S/R channels" },
         { id: "sr_loopback", label: "Loopback period", type: "int", def: 290, min: 100, max: 400, group: "S/R channels" },
         { id: "sr_htf", label: "Higher timeframes on lower charts (15m, 1H, 4H)", type: "bool", def: true, group: "S/R channels" },
-        show("wickless", "Wickless candles", false), // off by default: a playground on the wickless branch (2026-11-11)
         show("rsi", "RSI pane", false), // off by default (the trader, 2026-11-12: "have rsi hidden by default on the chart page"), switched on in the Nexus settings
         { id: "rsi_length", label: "RSI length", type: "int", def: 14, min: 1, max: 200, group: "RSI pane" },
         { id: "rsi_maLength", label: "RSI-based MA length", type: "int", def: 14, min: 1, max: 200, group: "RSI pane" },
@@ -85,11 +84,11 @@ const Indicators = (function () {
     },
   };
   const START = ["nexus", "volume"];
-  let st = { added: START.slice(), values: {}, v: 5 };
+  let st = { added: START.slice(), values: {}, v: 6 };
   try {
     const s = JSON.parse(localStorage.getItem(KEY) || "null");
     if (s && Array.isArray(s.added)) {
-      st = { added: s.added.filter((k) => DEFS[k]), values: s.values || {}, v: 5 };
+      st = { added: s.added.filter((k) => DEFS[k]), values: s.values || {}, v: 6 };
       if (!s.v || s.v < 2) {
         // until 2026-10-03 FVG, Liquidity Swings, S/R channels and RSI were indicators of their own: their values move into Nexus
         const nx = (st.values.nexus = st.values.nexus || {});
@@ -105,6 +104,9 @@ const Indicators = (function () {
       if (!s.v || s.v < 4) { const nx = (st.values.nexus = st.values.nexus || {}); nx.srchannel = false; }
       // 2026-11-12: the RSI pane off, once, also where it was on before. The trader can switch it on again
       if (!s.v || s.v < 5) { const nx = (st.values.nexus = st.values.nexus || {}); nx.rsi = false; }
+      // 2026-11-15: fair value gaps hidden, once, also where they were shown before (the trader can show them again). The
+      // wickless candles are gone from the platform, their setting with them
+      if (!s.v || s.v < 6) { const nx = (st.values.nexus = st.values.nexus || {}); nx.fvg = false; delete nx.wickless; }
     }
   } catch (e) { /* storage blocked */ }
   const subs = [];

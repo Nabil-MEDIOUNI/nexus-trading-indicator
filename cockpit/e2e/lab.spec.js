@@ -1965,7 +1965,7 @@ test.describe("the Lab", () => {
     // 2026-11-11, the trader: "we need a new filter with ideas btw in that page, so i can filter idea 1, idea 2, this idea"
     const at = AT - 8 * 3600000, mk = (id, k) => ({ id: `${id}|ALGO|${at - k * 60000}`, coin: "ALGO", tf: "15m", side: 1, kz: "London", setup: `A setup of ${id}`, orderAt: at - k * 60000, touchAt: at - k * 60000 - 600000, entry: 0.0968, stop: 0.0958, target: 0.0978, facts: [], result: { exit: "target", R: 1, at: at - k * 60000 + 3600000 } });
     await page.goto(`/review?asof=${ASOF}`); await expect(page.locator("h1")).toBeVisible();
-    const list = [mk("idea-01|K1|learning", 1), mk("idea-01|K2|learning", 2), mk("play-wickless|W|learning", 3), mk("play-wickless|W|learning", 4), mk("play-wickless|W|unseen", 5)];
+    const list = [mk("idea-01|K1|learning", 1), mk("idea-01|K2|learning", 2), mk("play-london-asia-sweep|W|learning", 3), mk("play-london-asia-sweep|W|learning", 4), mk("play-london-asia-sweep|W|unseen", 5)];
     // two categories of idea 1 that took the same entry are one trade, as the list and Statistics count it (2026-11-11, the
     // trader: "why in the filter idea 1 shows 1629 and in sidebar shows only 1567 trades?")
     list[0].setup = "Idea 1, K1"; list.push({ ...list[0], id: list[0].id.replace("|K1|", "|R5|"), setup: "Idea 1, R5" });
@@ -1974,11 +1974,11 @@ test.describe("the Lab", () => {
     await expect(page.locator("#labCount")).toHaveText("5 trades");
     await page.locator(".lab-more summary").click();
     await expect(page.locator("#labIdea")).toBeVisible();
-    expect(await page.locator("#labIdea option").allTextContents()).toEqual(["Every idea", "Idea 1, Day (2)", "Wickless playground, Day (3)"]); // each idea named with its style (docs/styles/design.md)
+    expect(await page.locator("#labIdea option").allTextContents()).toEqual(["Every idea", "Idea 1, Intraday (2)", "London asia sweep playground, Intraday (3)"]); // each idea named with its style (docs/styles/design.md)
     await page.selectOption("#labIdea", "idea-01");
     await expect(page.locator("#labCount")).toHaveText("2 trades");
     await expect(page.locator("#labFiltersOn")).toHaveText("1");
-    await page.selectOption("#labIdea", "play-wickless");
+    await page.selectOption("#labIdea", "play-london-asia-sweep");
     await expect(page.locator("#labCount")).toHaveText("3 trades");
     const look = (sel) => page.locator(sel).first().evaluate((el) => { const c = getComputedStyle(el); return [c.height, c.fontSize, c.borderRadius, c.fontFamily, c.borderTopColor]; });
     expect(await look("#labIdea")).toEqual(await look("#labKz")); // the shared look of every filter
@@ -2023,7 +2023,7 @@ test.describe("the Lab", () => {
     expect((await shown()).swings).toBe(true);
   });
 
-  test("Backtest filters by trading style: Scalp, Day, Position, a trade with no style a Day one", async ({ page }) => {
+  test("Backtest filters by trading style: Quick, Intraday, Multi-day, a trade with no style an Intraday one", async ({ page }) => {
     // 2026-11-12, the trader: "each styling has its own rules ... each style has its backtests" (docs/styles/design.md)
     const at = AT - 8 * 3600000, mk = (k, style) => ({ id: `idea-0${k}|K|learning|ALGO|${at - k * 60000}`, coin: "ALGO", tf: "15m", side: 1, kz: "London", setup: `Setup ${k}`, orderAt: at - k * 60000, touchAt: at - k * 60000 - 600000, entry: 0.0968, stop: 0.0958, target: 0.0978, facts: [], result: { exit: "target", R: 1, at: at - k * 60000 + 3600000 }, ...(style ? { style } : {}) });
     await page.goto(`/review?asof=${ASOF}`); await expect(page.locator("h1")).toBeVisible();
@@ -2033,7 +2033,7 @@ test.describe("the Lab", () => {
     await expect(page.locator("#labCount")).toHaveText("3 trades"); // Day is the style until another is picked
     // step 3 of the design: the top bar's switch is the page's style filter (the menu #labStyle of step 2 is gone, one state)
     await expect(page.locator("#labStyle")).toHaveCount(0);
-    await expect(page.locator("#styleSeg button")).toHaveText(["Scalp", "Day", "Position"]);
+    await expect(page.locator("#styleSeg button")).toHaveText(["Quick", "Intraday", "Multi-day"]);
     await page.locator('#styleSeg button[data-style="scalp"]').click();
     await expect(page.locator("#labCount")).toHaveText("3 trades");
     await page.locator('#styleSeg button[data-style="day"]').click();
@@ -2043,7 +2043,7 @@ test.describe("the Lab", () => {
     await page.locator('#styleSeg button[data-style="position"]').click();
     await expect(page.locator("#labCount")).toHaveText("1 trade");
     await goReviews(page);
-    await expect(page.getByText("No Position trade here")).toHaveCount(0); // the trader's own reviews are not filtered by style
+    await expect(page.getByText("No Multi-day trade here")).toHaveCount(0); // the trader's own reviews are not filtered by style
   });
 
   test("the replay goes past the last closed candle a minute at a time to the present, and back again", async ({ page }) => {

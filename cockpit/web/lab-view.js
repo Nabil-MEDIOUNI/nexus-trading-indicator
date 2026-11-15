@@ -162,8 +162,8 @@ const LabView = (function () {
     paintList(); paintDetail();
     if (active) ChartView.openTrade(foundChart(g), foundHandlers);
   }
-  // the idea a trade belongs to, the first part of its id: "idea-01", "play-wickless" (null for the trader's own and the older
-  // lists); its name on the page: "Idea 1", "Wickless playground"
+  // the idea a trade belongs to, the first part of its id: "idea-01", "play-london-asia-sweep" (null for the trader's own and the older
+  // lists); its name on the page: "Idea 1", "London asia sweep playground"
   // the trading style of a trade: its own, else Day (everything before the styles). The choice is the top bar's switch
   // (web/style-switch.js): Backtest and Forward show the chosen style only. Live and the trader's own reviews show every style
   const styleOf = (f) => NexusStyle.styleOf(f);
@@ -195,7 +195,7 @@ const LabView = (function () {
       if (foundById(id)) { if (curFound === id && typeof ChartView !== "undefined" && ChartView.lab && ChartView.lab.t.id === id) { pageFor = id; paintList(); followCur = true; showCur(); } else selectFound(id); }
     }
     // the ideas of the list, by the first part of each trade's id (2026-11-11, the trader: "a new filter with ideas ... so i can
-    // filter idea 1, idea 2, this idea"): idea-01 is "Idea 1", play-wickless "Wickless playground"
+    // filter idea 1, idea 2, this idea"): idea-01 is "Idea 1", play-london-asia-sweep "London asia sweep playground"
     // counted as trades, the way the list and Statistics count them: two setups of one family that took the same entry are one
     // trade (the trader: "why in the filter idea 1 shows 1629 and in sidebar shows only 1567 trades?")
     paintIdeas();

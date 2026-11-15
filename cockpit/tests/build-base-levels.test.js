@@ -1,6 +1,6 @@
 // The levels and zones of the common market data (cockpit/tools/build-base-levels.js): a level is known when its period ends
 // and used at the first 5m candle whose wick reaches it, never before it is known (the level ledger's rule). On the
-// TradingView captures of BTCUSD 5m and 15m (fixtures/tv-wickless), no history.
+// TradingView captures of BTCUSD 5m and 15m (fixtures/tv-candles), no history.
 // Run: npm run test:unit
 "use strict";
 const test = require("node:test");
@@ -10,7 +10,7 @@ const BL = require("../tools/build-base-levels.js");
 const LL = require("../engine/level-ledger.js");
 
 const MIN = 60000;
-const load = (f) => require(path.join(__dirname, "fixtures", "tv-wickless", f)).bars.map(([time, open, high, low, close]) => ({ time, open, high, low, close }));
+const load = (f) => require(path.join(__dirname, "fixtures", "tv-candles", f)).bars.map(([time, open, high, low, close]) => ({ time, open, high, low, close }));
 const b5 = load("tv-btcusd-5.json"), b15 = load("tv-btcusd-15.json");
 const b4h = []; for (const b of b5) { const t = b.time - (b.time % (4 * 3600000)), x = b4h[b4h.length - 1]; if (x && x.time === t) { x.high = Math.max(x.high, b.high); x.low = Math.min(x.low, b.low); x.close = b.close; } else b4h.push({ ...b, time: t }); }
 

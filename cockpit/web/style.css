@@ -1953,7 +1953,8 @@ body.lab-resizing { cursor: col-resize; user-select: none; }
 .wl-table .num { text-align: right; }
 .wl-table tbody tr { position: relative; height: 28px; }
 .wl-table tbody tr:not(.wl-sec):hover { background: var(--hover); }
-.wl-table tbody tr[aria-current="true"] { background: #e3effd; }
+/* the selected row stays blue under the mouse too (2026-11-15: hover won, the row just clicked looked only hovered) */
+.wl-table tbody tr[aria-current="true"], .wl-table tbody tr[aria-current="true"]:not(.wl-sec):hover { background: #e3effd; }
 .wl-table tbody th, .wl-table tbody td { padding: 0 10px; white-space: nowrap; border-bottom: 1px solid #f0f2f5; }
 .wl-table tbody th[scope="row"] { text-align: left; }
 /* 73 markets in a narrow panel: the 24h volume shows only when the panel is wide enough, never a sideways scroll */
@@ -1963,13 +1964,17 @@ body.lab-resizing { cursor: col-resize; user-select: none; }
 .wl-coin { all: unset; cursor: pointer; font-weight: 600; color: var(--ink); }
 .wl-coin::after { content: ""; position: absolute; inset: 0; } /* the whole row answers the click */
 .wl-coin:focus-visible { outline: none; }
-.wl-table tbody tr:focus-within { box-shadow: inset 2px 0 0 var(--accent); }
+/* the selected market: its blue row and a bar on its left, always the market on the chart (2026-11-15: the bar was the
+   keyboard focus and stayed on the row last clicked); the keyboard's focus is a ring of its own */
+.wl-table tbody tr[aria-current="true"] > th { box-shadow: inset 3px 0 0 var(--accent); }
+.wl-table tbody tr:has(.wl-coin:focus-visible) { outline: 2px solid var(--accent); outline-offset: -2px; }
 .wl-coin .q { margin-left: 2px; color: var(--ink3); font-weight: 400; font-size: 11px; }
 .wl-table .up { color: var(--pos); }
 .wl-table .down { color: var(--neg); }
 @media (prefers-reduced-motion: no-preference) {
-  .wl-table tr.flash-up { animation: wl-up 400ms ease-out; }
-  .wl-table tr.flash-down { animation: wl-down 400ms ease-out; }
+  /* the flash is on the cells, over the row: the selected row keeps its blue under it */
+  .wl-table tr.flash-up > * { animation: wl-up 400ms ease-out; }
+  .wl-table tr.flash-down > * { animation: wl-down 400ms ease-out; }
 }
 @keyframes wl-up { from { background: rgba(23, 107, 61, 0.14); } to { background: transparent; } }
 @keyframes wl-down { from { background: rgba(179, 38, 30, 0.14); } to { background: transparent; } }
@@ -3241,6 +3246,9 @@ html[data-tab="day"] .top-acct { display: none; } /* D179: Live shows the accoun
 .ac-trades col.c-mkt { width: 13%; } .ac-trades col.c-side { width: 10%; } .ac-trades col.c-fam { width: auto; } .ac-trades col.c-at { width: 13%; } .ac-trades col.c-held { width: 10%; } .ac-trades col.c-r { width: 9%; }
 .ac-mkt { display: inline-flex; align-items: baseline; gap: 6px; }
 .ac-trades .ac-fam { color: var(--ink2); }
+/* the setup takes the room the other columns leave and ends in an ellipsis, never widening the table (2026-11-15: a longer
+   style name made the accounts scroll sideways at 1024px) */
+@media (min-width: 1024px) { .ac-trades td.ac-fam { max-width: 0; } } /* the table layout only: narrower, the trades are cards */
 /* D179: Live's head, second pass: a headline number, aligned facts (labels left, values on one right edge) and one small
    picture a cell; the panel's own cells and colours, nothing new */
 .acct-dash .acct-line { align-items: baseline; }

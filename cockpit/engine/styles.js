@@ -1,4 +1,4 @@
-// The trading styles of the Cockpit (docs/styles/design.md): Scalp, Day and Position, one profile each in
+// The trading styles of the Cockpit (docs/styles/design.md): Quick, Intraday and Multi-day (keys scalp, day, position), one profile each in
 // cockpit/styles/styles.json. The twin of server/styles.py: the page gets the file from the server (/styles.json), the tools
 // read it from disk. A record without a style is a Day one (everything before the styles).
 (function (root, factory) {

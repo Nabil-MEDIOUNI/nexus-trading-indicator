@@ -1,6 +1,6 @@
 // The common market data (cockpit/tools/build-base.js): every fact column equals the engine's own output and is known at the
 // candle's close (cutting later candles away never changes it), and the after_* columns read exactly the day and a half
-// after the close. On the TradingView capture of BTCUSD 15m (fixtures/tv-wickless), no history.
+// after the close. On the TradingView capture of BTCUSD 15m (fixtures/tv-candles), no history.
 // Run: npm run test:unit
 "use strict";
 const test = require("node:test");
@@ -8,23 +8,21 @@ const assert = require("node:assert/strict");
 const path = require("path");
 const B = require("../tools/build-base.js");
 const M = require("../engine/market.js");
-const WK = require("../engine/wickless.js");
 
 const M15 = 15 * 60000;
-const cap = require(path.join(__dirname, "fixtures", "tv-wickless", "tv-btcusd-15.json"));
+const cap = require(path.join(__dirname, "fixtures", "tv-candles", "tv-btcusd-15.json"));
 const bars = cap.bars.map(([time, open, high, low, close], i) => ({ time, open, high, low, close, volume: 1 + (i % 7), trades: 10 + (i % 5) }));
-const FACTS = ["t", "known_at", "o", "h", "l", "c", "v", "trades", "atr", "rvol", "swing_bias", "ema_state", "rsi", "wick", "session"];
+const FACTS = ["t", "known_at", "o", "h", "l", "c", "v", "trades", "atr", "rvol", "swing_bias", "ema_state", "rsi", "session"];
 const facts = (r) => Object.fromEntries(FACTS.map((k) => [k, r[k]]));
 
 test("the facts are the engine's own", () => {
-  const rows = B.rowsFor(bars, M15), wk = WK.wicklessMarks(bars), sw = Array.from(M.swingStructureSeries(bars, 10), (x) => (x ? x.bias : 0)), rsi = M.rsiSeries(bars, 14);
+  const rows = B.rowsFor(bars, M15), sw = Array.from(M.swingStructureSeries(bars, 10), (x) => (x ? x.bias : 0)), rsi = M.rsiSeries(bars, 14);
   rows.forEach((r, i) => {
-    assert.equal(r.wick, wk[i].up ? 1 : wk[i].down ? -1 : 0);
     assert.equal(r.swing_bias, sw[i] || 0);
     assert.equal(r.rsi, Number.isFinite(rsi[i]) ? rsi[i] : null);
     assert.equal(r.known_at, bars[i].time + M15);
   });
-  assert.ok(rows.some((r) => r.wick === 1) && rows.some((r) => r.wick === -1));
+  assert.ok(rows.every((r) => !("wick" in r))); // the wickless column is gone (2026-11-15)
 });
 
 test("no fact changes when the candles after a close are cut away", () => {

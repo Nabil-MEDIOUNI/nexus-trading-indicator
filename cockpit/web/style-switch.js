@@ -1,4 +1,4 @@
-// The trading style switch of the top bar (docs/styles/design.md): Scalp, Day, Position. One choice for the whole desk,
+// The trading style switch of the top bar (docs/styles/design.md): Quick, Intraday, Multi-day (keys scalp, day, position). One choice for the whole desk,
 // kept in this browser, and one style is always chosen (Day until the trader picks another). Backtest, Forward and
 // Statistics show the chosen style only. Accounts and the account strip always say the whole account. A change fires
 // "nexus:style" on window, once, with the choice in detail.style. The buttons and the phone's menu are in index.html, pressed before the first paint, so nothing

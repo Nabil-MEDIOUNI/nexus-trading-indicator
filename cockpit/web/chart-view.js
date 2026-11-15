@@ -711,7 +711,7 @@ const ChartView = (function () {
     const fmt = (v, d) => (v == null ? "" : Number(v).toFixed(d));
     const vfmt = (v) => (v >= 1e9 ? (v / 1e9).toFixed(2) + " B" : v >= 1e6 ? (v / 1e6).toFixed(2) + " M" : v >= 1e3 ? (v / 1e3).toFixed(2) + " K" : (v || 0).toFixed(2));
     const CROSS = '<svg viewBox="0 0 18 18" aria-hidden="true"><path d="M4.5 4.5l9 9M13.5 4.5l-9 9" stroke="currentColor" stroke-width="1.3"/></svg>';
-    const PART_NAMES = { swings: "Market structure", breaks: "CHoCH / BOS", ema: "EMA channel", sessions: "Sessions", levels: "Previous-period levels", equal: "Equal highs / lows", table: "Market direction table", fvg: "Fair value gaps", liquidity: "Liquidity Swings", srchannel: "S/R channels", rsi: "RSI pane", wickless: "Wickless candles", volume: "Volume" };
+    const PART_NAMES = { swings: "Market structure", breaks: "CHoCH / BOS", ema: "EMA channel", sessions: "Sessions", levels: "Previous-period levels", equal: "Equal highs / lows", table: "Market direction table", fvg: "Fair value gaps", liquidity: "Liquidity Swings", srchannel: "S/R channels", rsi: "RSI pane", volume: "Volume" };
     const NAMES = { nexus: () => "NEXUS", volume: () => `Vol · ${chartObj ? chartObj.onChart.coin : view.coin}` };
     function paint() {
       const c = chartObj; if (!c || !c.bars.length) { el.innerHTML = ""; return; }

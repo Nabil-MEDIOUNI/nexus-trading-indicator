@@ -5,7 +5,8 @@ folder only on the trader's word. The wickless branch rebases onto it after.
 
 ## The aim
 
-One platform, three styles: **Scalp** (minutes), **Day** (inside a session or a day) and **Position** (days). Each style
+One platform, three styles: **Quick** (minutes), **Intraday** (inside a session or a day) and **Multi-day** (days), named so since
+2026-11-15 (Scalp, Day and Position before; their keys scalp, day and position stay, so every stored trade keeps its style). Each style
 has its own rules and its own bar. All three share the big rules. An idea, a setup, a trade and a finding each belong to
 exactly one style. The top bar's switch always holds one style, and the Accounts page says the styles side by side.
 
@@ -32,13 +33,13 @@ number of a style written anywhere else.
 
 ```json
 {
-  "scalp":  { "name": "Scalp",  "forming_min": 0,    "fast_close": { "within_min": 2, "max_share": 0.5 },
+  "scalp":  { "name": "Quick",  "forming_min": 0,    "fast_close": { "within_min": 2, "max_share": 0.5 },
                "max_hold_h": 2,   "order": "stop",   "fill": "tape", "tf": { "bias": "1h", "setup": "5m", "trigger": "1m" },
                "detector_s": 5,   "alert": "now",    "trades_a_year": 150 },
   "day": { "name": "Day", "forming_min": 15,   "fast_close": { "within_min": 15, "max_share": 0.15 },
                "max_hold_h": 36,  "order": "market", "fill": "1m",   "tf": { "bias": "1d", "setup": "15m", "trigger": "5m" },
                "detector_s": 60,  "alert": "forming", "trades_a_year": 100 },
-  "position":   { "name": "Position",   "forming_min": 1440, "fast_close": { "within_min": 240, "max_share": 0.05 },
+  "position":   { "name": "Multi-day",   "forming_min": 1440, "fast_close": { "within_min": 240, "max_share": 0.05 },
                "max_hold_h": 672, "order": "limit",  "fill": "1m",   "tf": { "bias": "1w", "setup": "1d", "trigger": "4h" },
                "detector_s": 300, "alert": "digest", "trades_a_year": 40 }
 }

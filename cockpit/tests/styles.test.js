@@ -22,13 +22,13 @@ test("a record with no style, or an unknown one, is a Day record", () => {
   assert.equal(S.styleOf({}), "day");
   assert.equal(S.styleOf({ style: "made up" }), "day");
   assert.equal(S.styleOf({ style: "scalp" }), "scalp");
-  assert.equal(S.profile("made up").name, "Day");
+  assert.equal(S.profile("made up").name, "Intraday");
 });
 
 test("the Python reader gives the same answers", () => {
   const code = "import json,sys; sys.path.insert(0,sys.argv[1]); import styles; d=styles.load(); print(json.dumps([styles.keys(d), styles.style_of({},d), styles.style_of({'style':'scalp'},d), styles.profile('position',d)['open_after_h'], styles.profile('x',d)['name']]))";
   const out = JSON.parse(execFileSync("python", ["-c", code, path.join(__dirname, "..", "server")], { encoding: "utf8" }));
-  assert.deepEqual(out, [S.keys(), "day", "scalp", S.profile("position").open_after_h, "Day"]);
+  assert.deepEqual(out, [S.keys(), "day", "scalp", S.profile("position").open_after_h, "Intraday"]);
 });
 
 // ---- step 3 of the design: the top bar's switch and what the pages show for it
@@ -50,7 +50,7 @@ test("only: the records of the chosen style, a record with no style a Day one", 
 
 test("split: the records by style in the file's order, a style with none left out", () => {
   const got = S.split([{ id: 1, style: "position" }, { id: 2 }, { id: 3, style: "position" }]);
-  assert.deepEqual(got.map((g) => [g.key, g.name, g.list.map((r) => r.id)]), [["day", "Day", [2]], ["position", "Position", [1, 3]]]);
+  assert.deepEqual(got.map((g) => [g.key, g.name, g.list.map((r) => r.id)]), [["day", "Intraday", [2]], ["position", "Multi-day", [1, 3]]]);
   assert.deepEqual(S.split([]), []);
 });
 
@@ -63,8 +63,8 @@ test("the accounts by style: each style's own trades and R, and the accounts it 
   ];
   const by = Object.fromEntries(S.accounts(list).map((x) => [x.key, x]));
   assert.deepEqual(Object.keys(by), ["scalp", "day"]); // no Position trade: no Position line
-  assert.deepEqual(by.scalp, { key: "scalp", name: "Scalp", trades: 3, closed: 2, won: 1, totalR: 0.5, avgR: 0.25, accounts: 2, passed: 1, failed: 0 });
-  assert.deepEqual(by.day, { key: "day", name: "Day", trades: 5, closed: 5, won: 2, totalR: 0, avgR: 0, accounts: 3, passed: 1, failed: 1 });
+  assert.deepEqual(by.scalp, { key: "scalp", name: "Quick", trades: 3, closed: 2, won: 1, totalR: 0.5, avgR: 0.25, accounts: 2, passed: 1, failed: 0 });
+  assert.deepEqual(by.day, { key: "day", name: "Intraday", trades: 5, closed: 5, won: 2, totalR: 0, avgR: 0, accounts: 3, passed: 1, failed: 1 });
   assert.deepEqual(S.accounts([]), []);
 });
 

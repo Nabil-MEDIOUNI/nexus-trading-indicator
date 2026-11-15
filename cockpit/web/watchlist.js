@@ -3,17 +3,16 @@
 // coin on the chart, Up and Down move through the list, a header sorts it. The panel is 300px wide, 220 to 480 by dragging its
 // edge (or the arrow keys on it), a double click puts it back; Alt+B folds it. Width, fold and sort are kept in this browser.
 const WatchList = (function () {
-  const MAJORS = ["BTC", "ETH", "SOL", "XRP", "DOGE", "LTC", "ADA", "ALGO"];
+  const MAJORS = ["BTC", "ETH", "SOL", "XRP", "BNB", "DOGE", "ADA", "TRX", "LINK", "LTC", "BCH"]; // by size, BTC first
   const KEY = "nexusWatchlist", W = { min: 220, std: 300, max: 480 };
   const $ = (id) => document.getElementById(id);
   const coins = typeof WATCHLIST !== "undefined" ? WATCHLIST : MAJORS;
   const MK = typeof NexusMarkets !== "undefined" ? NexusMarkets : null;
   const isFut = (c) => !!(MK && MK.isFutures(c));
-  const groups = [
-    ["Majors", MAJORS.filter((c) => coins.includes(c))],
-    ["Coins", coins.filter((c) => !MAJORS.includes(c) && !isFut(c))],
-    ["Commodities and indices", coins.filter(isFut)],
-  ].filter(([, list]) => list.length);
+  // the groups of engine/markets.js (2026-11-15, the trader: "better separation titles, more meaningful"): Majors by size,
+  // the rest by name
+  const groupOf = (c) => (MK && MK.BY_COIN[c] && MK.BY_COIN[c].group) || (MAJORS.includes(c) ? "Majors" : "Altcoins");
+  const groups = (MK ? MK.GROUPS : ["Majors", "Altcoins"]).map((g) => [g, g === "Majors" ? MAJORS.filter((c) => coins.includes(c)) : coins.filter((c) => groupOf(c) === g)]).filter(([, list]) => list.length);
   const live = new Map(); // coin -> { last, change, volume }
   let st = { w: W.std, open: true, sort: null, dir: 1 }, feed = null, shown = false;
   try { st = Object.assign(st, JSON.parse(localStorage.getItem(KEY) || "{}")); } catch (e) { /* storage blocked: the defaults */ }

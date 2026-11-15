@@ -21,7 +21,7 @@ const at = (page, t, p) => page.evaluate(([t, p]) => { const c = ChartView.chart
 const bar = (page, i) => page.evaluate((i) => { const b = ChartView.chart.bars; return b[i < 0 ? b.length + i : i]; }, i);
 
 test.describe("the chart", () => {
-  test("the watchlist: every market in Majors, Coins and Commodities and indices with Kraken's ticker, a click and the keys open a coin, it sorts, resizes, folds and remembers", async ({ page, socket }) => {
+  test("the watchlist: every market in Majors, Altcoins, Meme coins, Metals, Energy and Indices with Kraken's ticker, a click and the keys open a coin, it sorts, resizes, folds and remembers", async ({ page, socket }) => {
     // D91: TradingView's right panel
     await openChart(page);
     await page.waitForFunction(() => ChartView.chart.state.ready === "ALGO|15m");
@@ -29,7 +29,7 @@ test.describe("the chart", () => {
     const N = await page.evaluate(() => NexusMarkets.COINS.length);
     expect(N).toBe(73);
     await expect(rows).toHaveCount(N);
-    await expect(page.locator("#wlTable .wl-sec")).toHaveText(["Majors", "Coins", "Commodities and indices"]);
+    await expect(page.locator("#wlTable .wl-sec")).toHaveText(["Majors", "Altcoins", "Meme coins", "Metals", "Energy", "Indices"]);
     await expect(page.locator('#wlTable tr[aria-current="true"]')).toHaveAttribute("data-coin", "ALGO");
     // the ticker fills the row: last, 24h change (its colour says the direction), 24h volume in dollars
     await expect.poll(() => socket.subscriptions.filter((s) => s.channel === "ticker").length).toBeGreaterThanOrEqual(66);
@@ -53,6 +53,14 @@ test.describe("the chart", () => {
     await btc.locator(".wl-coin").click();
     await expect(page.locator("#cvCoin")).toHaveValue("BTC"); // the coin switched (the test Kraken has candles of ALGO only)
     await expect(page.locator('#wlTable tr[aria-current="true"]')).toHaveAttribute("data-coin", "BTC");
+    // 2026-11-15: the row just clicked looks selected under the mouse too (blue, its bar on the left), never only hovered,
+    // and one row only carries the bar
+    const look = (c) => page.locator(`#wlTable tr[data-coin="${c}"]`).evaluate((r) => [getComputedStyle(r).backgroundColor, getComputedStyle(r.querySelector("th")).boxShadow]);
+    expect(await page.locator('#wlTable tr[data-coin="BTC"]').evaluate((r) => r.matches(":hover"))).toBe(true);
+    const [bg, bar] = await look("BTC");
+    expect(bg).toBe("rgb(227, 239, 253)");
+    expect(bar).toContain("inset");
+    expect((await look("ALGO"))[1]).toBe("none");
     await page.keyboard.press("ArrowDown");
     await expect(page.locator("#cvCoin")).toHaveValue("ETH");
     // a header sorts: by the 24h change, the biggest first
@@ -345,7 +353,12 @@ test.describe("drawings sit on their candles", () => {
     expect(layout.map((x) => x.text).sort()).toEqual(["FVG (1H)", "FVG (4H)"]);
     const [a, b] = layout.sort((x, y) => x.top - y.top);
     expect(b.top).toBeGreaterThanOrEqual(a.bottom); // one under the other, not on top of each other
-    // the real gaps: the 1H and 4H ones on a 15m chart are drawn in their own colours, the chart's own in the trader's black
+    // the real gaps: hidden by default (the trader, 2026-11-15), shown here as the trader would in the settings. The 1H and 4H
+    // ones on a 15m chart are drawn in their own colours, the chart's own in the trader's black
+    expect(await page.evaluate(() => ChartView.chart.shown().fvg)).toBe(false);
+    expect(await page.evaluate(() => ChartView.chart.state.baseItems.filter((i) => /^FVG/.test(i.text || "")).length)).toBe(0);
+    await page.evaluate(() => Indicators.set("nexus", { fvg: true }));
+    await page.waitForFunction(() => ChartView.chart.shown().fvg);
     await page.evaluate(() => ChartView.chart.render());
     const colours = await page.evaluate(() => Object.fromEntries(ChartView.chart.state.baseItems.filter((i) => i.type === "box" && /^FVG/.test(i.text || "")).map((i) => [i.text, i.border])));
     for (const [name, col] of Object.entries(colours)) expect(col, name).toBe({ "FVG (15min)": "rgba(0,0,0,1)", "FVG (1H)": "rgba(41,98,255,0.85)", "FVG (4H)": "rgba(156,39,176,0.85)", "FVG (D)": "rgba(230,81,0,0.85)", "FVG (W)": "rgba(0,121,107,0.85)" }[name]);
@@ -1473,26 +1486,3 @@ test("a phone: the indicator and drawing settings are sheets as wide as the scre
   await page.locator("#dtDlgCancel").click();
 });
 
-// 2026-11-11, the wickless playground: the closed source "xGhozt Wickless Candles" rebuilt (engine/wickless.js, equal to
-// TradingView on 4485 captured candles). Off by default; switched on, the chart marks exactly the candles the rule picks
-test("wickless candles: off by default, switched on the chart marks every candle the rule picks and only those", async ({ page }) => {
-  await openChart(page);
-  await page.waitForFunction(() => ChartView.chart.state.ready === "ALGO|15m");
-  expect(await page.evaluate(() => ChartView.chart.shown().wickless)).toBe(false);
-  expect(await page.evaluate(() => ChartView.chart.state.baseItems.filter((i) => i.type === "mark").length)).toBe(0);
-  await page.evaluate(() => Indicators.set("nexus", { wickless: true }));
-  await page.waitForFunction(() => ChartView.chart.shown().wickless && ChartView.chart.state.baseItems.some((i) => i.type === "mark"));
-  const r = await page.evaluate(async () => {
-    const c = ChartView.chart, b = c.state.bars;
-    const want = NexusWickless.wicklessMarks(b).map((m, i) => (m.up ? `${b[i].time}|1` : m.down ? `${b[i].time}|-1` : null)).filter(Boolean);
-    const got = c.state.baseItems.filter((i) => i.type === "mark").map((i) => `${i.t}|${i.dir}`);
-    const byTime = new Map(b.map((x) => [x.time, x]));
-    const placed = c.state.baseItems.filter((i) => i.type === "mark").every((i) => i.p === (i.dir === 1 ? byTime.get(i.t).low : byTime.get(i.t).high));
-    await new Promise((res) => requestAnimationFrame(() => requestAnimationFrame(res)));
-    return { want, got, placed, drawn: (c.layer.markLayout || []).length };
-  });
-  expect(r.want.length).toBeGreaterThan(0);
-  expect(r.got).toEqual(r.want);
-  expect(r.placed).toBe(true); // under the low for up, over the high for down
-  expect(r.drawn).toBeGreaterThan(0); // the triangles reached the canvas
-});

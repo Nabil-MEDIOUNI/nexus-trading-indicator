@@ -4,7 +4,7 @@
 // the engine's own code, read only on the Kraken history, written to a new file beside the old market map.
 //
 //   node cockpit/tools/build-base.js [--coins BTC,ETH] [--tfs 15m,1h]
-// Writes <data home>/market-base/base-v1.sqlite. One coin at a time, its log line when done.
+// Writes <data home>/market-base/base-v2.sqlite. One coin at a time, its log line when done.
 "use strict";
 const fs = require("fs");
 const path = require("path");
@@ -12,15 +12,14 @@ const crypto = require("crypto");
 const { DatabaseSync } = require("node:sqlite");
 const DH = require("./data-home.js");
 const M = require("../engine/market.js");
-const WK = require("../engine/wickless.js");
 
 const MIN = 60000, HOUR = 60 * MIN, DAY = 24 * HOUR;
 const TF_MS = { "5m": 5 * MIN, "15m": 15 * MIN, "1h": HOUR, "4h": 4 * HOUR, "1d": DAY };
 const COINS = require("../engine/markets.js").COINS; // every market of engine/markets.js
 const AFTER = 36 * HOUR; // the longest a trade is held (the trader, 2026-11-11: "a day and a half maximum")
-const VERSION = "base-v1";
+const VERSION = "base-v2"; // v2 (2026-11-15): the wickless column gone with the wickless candles
 // the version of the engine code that built the rows: a change to any of these files is a new build
-const ENGINE = ["market.js", "markets.js", "wickless.js"].map((f) => fs.readFileSync(path.join(__dirname, "..", "engine", f))).reduce((h, b) => h.update(b), crypto.createHash("sha1")).update(fs.readFileSync(__filename)).digest("hex").slice(0, 12);
+const ENGINE = ["market.js", "markets.js"].map((f) => fs.readFileSync(path.join(__dirname, "..", "engine", f))).reduce((h, b) => h.update(b), crypto.createHash("sha1")).update(fs.readFileSync(__filename)).digest("hex").slice(0, 12);
 
 function atr14(bars) { const out = new Float64Array(bars.length).fill(NaN); let a = NaN; for (let i = 1; i < bars.length; i++) { const b = bars[i], p = bars[i - 1].close, tr = Math.max(b.high - b.low, Math.abs(b.high - p), Math.abs(b.low - p)); a = i < 14 ? NaN : Number.isNaN(a) ? tr : (a * 13 + tr) / 14; out[i] = a; } return out; }
 function rvol20(bars) { const out = new Float64Array(bars.length).fill(NaN); let s = 0; for (let i = 0; i < bars.length; i++) { if (i >= 20) { out[i] = s / 20 > 0 ? bars[i].volume / (s / 20) : NaN; s -= bars[i - 20].volume; } s += bars[i].volume; } return out; }
@@ -28,7 +27,7 @@ function rvol20(bars) { const out = new Float64Array(bars.length).fill(NaN); let
 // the rows of one coin and timeframe, oldest first: the facts at each close, then what came after (the after_* columns)
 function rowsFor(bars, ms) {
   const atr = atr14(bars), rv = rvol20(bars), ema = M.emaChannelSeries(bars, 14, 8), rsi = M.rsiSeries(bars, 14);
-  const swing = Array.from(M.swingStructureSeries(bars, 10), (x) => (x ? x.bias : 0)), wk = WK.wicklessMarks(bars);
+  const swing = Array.from(M.swingStructureSeries(bars, 10), (x) => (x ? x.bias : 0));
   const n = bars.length, out = new Array(n);
   let k = 0; // the after window: the candles that close within AFTER of this close
   for (let i = 0; i < n; i++) {
@@ -41,7 +40,7 @@ function rowsFor(bars, ms) {
       t: b.time, known_at: known, o: b.open, h: b.high, l: b.low, c: b.close, v: b.volume, trades: b.trades,
       atr: Number.isFinite(a) ? a : null, rvol: Number.isFinite(rv[i]) ? rv[i] : null,
       swing_bias: swing[i] || 0, ema_state: ema[i] ? ema[i].state : 0, rsi: Number.isFinite(rsi[i]) ? rsi[i] : null,
-      wick: wk[i].up ? 1 : wk[i].down ? -1 : 0, session: M.sessionOf(known) || null,
+      session: M.sessionOf(known) || null,
       after_up_atr: k > i + 1 && a > 0 ? (hi - b.close) / a : null, after_down_atr: k > i + 1 && a > 0 ? (b.close - lo) / a : null,
       after_candles: k - i - 1,
     };
@@ -65,7 +64,7 @@ function open(file) {
   db.exec(`PRAGMA journal_mode = WAL;
     CREATE TABLE IF NOT EXISTS candle (coin TEXT NOT NULL, tf TEXT NOT NULL, t INTEGER NOT NULL, known_at INTEGER NOT NULL,
       o REAL, h REAL, l REAL, c REAL, v REAL, trades INTEGER, atr REAL, rvol REAL, swing_bias INTEGER, ema_state INTEGER,
-      rsi REAL, wick INTEGER, session TEXT, after_up_atr REAL, after_down_atr REAL, after_candles INTEGER,
+      rsi REAL, session TEXT, after_up_atr REAL, after_down_atr REAL, after_candles INTEGER,
       PRIMARY KEY (coin, tf, t)) WITHOUT ROWID;
     CREATE TABLE IF NOT EXISTS quality (coin TEXT NOT NULL, day INTEGER NOT NULL, m1 INTEGER, flat INTEGER, no_trade INTEGER,
       trades INTEGER, PRIMARY KEY (coin, day)) WITHOUT ROWID;
@@ -81,7 +80,7 @@ function main() {
   fs.mkdirSync(dir, { recursive: true });
   const base = open(path.join(dir, `${VERSION}.sqlite`)), hist = new DatabaseSync(DH.historyDb(), { readOnly: true });
   const bars = (rows) => rows.map((r) => ({ time: r.t, open: r.o, high: r.h, low: r.l, close: r.c, volume: r.v, trades: r.n }));
-  const ins = base.prepare("INSERT OR REPLACE INTO candle VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)");
+  const ins = base.prepare("INSERT OR REPLACE INTO candle VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)");
   const insQ = base.prepare("INSERT OR REPLACE INTO quality VALUES (?,?,?,?,?,?)");
   const done = base.prepare("INSERT OR REPLACE INTO built VALUES (?,?,?,?,?,?,?)");
   console.log(`build ${VERSION}, engine ${ENGINE}, ${coins.length} coins, ${tfs.join(" ")}`);
@@ -94,7 +93,7 @@ function main() {
       const rows = rowsFor(b, TF_MS[tf]);
       base.exec("BEGIN");
       base.prepare("DELETE FROM candle WHERE coin = ? AND tf = ?").run(coin, tf);
-      for (const r of rows) ins.run(coin, tf, r.t, r.known_at, r.o, r.h, r.l, r.c, r.v, r.trades, r.atr, r.rvol, r.swing_bias, r.ema_state, r.rsi, r.wick, r.session, r.after_up_atr, r.after_down_atr, r.after_candles);
+      for (const r of rows) ins.run(coin, tf, r.t, r.known_at, r.o, r.h, r.l, r.c, r.v, r.trades, r.atr, r.rvol, r.swing_bias, r.ema_state, r.rsi, r.session, r.after_up_atr, r.after_down_atr, r.after_candles);
       done.run(coin, tf, VERSION, ENGINE, rows.length, rows[rows.length - 1].t, new Date().toISOString());
       base.exec("COMMIT");
     }
