@@ -67,7 +67,7 @@ time. It starts with no research results, no setups and no trades. Live starts p
 | `cockpit/research/` (the rest) | Research code that the app, the tools and the tests import (`lib/`, `edge/`, `audit/`, `autopsy/`) |
 | `cockpit/tests/` | Unit tests (`*.test.js`), server tests (`test_*.py`), fixtures and TradingView captures |
 | `cockpit/e2e/` | Browser tests. Each test starts its own server on a free port with a temporary journal |
-| `docs/` | `trading-rules.md`, `the-bar.md` (the numbers a setup must pass, backtest screens, forward decides), `catalogue.json` (entries, stops, targets), `ideas/` (the template, the ideas, the families) |
+| `docs/` | `trading-rules.md`, `the-bar.md` (history: the bar is now the trader's criteria in the skill `studying-trade-ideas`), `catalogue.json` (entries, stops, targets), `ideas/` (the template, the ideas, the families) |
 
 ## Data
 
@@ -108,9 +108,10 @@ the ledger, the progress, the rounds and the report. Nothing of it sits at the r
 when it ends, as its closed record. An experiment is worked on its own branch, in its own folder beside the main folder
 (`<workspace>/play-<name>/`, a git worktree), with its own server and its own data, and comes into the main folder only when
 the trader confirms they want it. Every idea has a real name (its window and its event), never only a number.
-Copy `docs/ideas/IDEA_TEMPLATE.md` to `docs/ideas/<idea>/prompt.md` and write the trader's words in its section 1. Then run `/loop Read docs/ideas/<idea>/prompt.md and run it from where
-docs/ideas/<idea>/progress.md says, until the idea is done.`
-Every run works under the skill `studying-trade-ideas` (the workspace's `.agents/skills/`): the research protocol, the
-reading, the conclusions, the honesty and the clean implementation rules live there, in one place.
+The trader tells the idea in one prompt in a session opened in the workspace. The skill `studying-trade-ideas` (the
+workspace's `.agents/skills/`) creates the idea's folder and files from its own templates, counts every possible trade,
+reads what the market did, and gives the `/loop` line. The trader's criteria in that skill are the bar for every idea:
+`docs/the-bar.md`, `docs/ideas/IDEA_TEMPLATE.md` and any forward test are history only. The research protocol, the
+reading, the conclusions, the honesty and the clean implementation rules live in the skill, in one place.
 Its code is `cockpit/research/ideas/<idea>/` and its data
 `%LOCALAPPDATA%/nexus-trading-indicator/<idea>/`. Read `docs/trading-rules.md` and `docs/ideas/README.md` first.
