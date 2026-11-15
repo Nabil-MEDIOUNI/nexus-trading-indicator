@@ -24,26 +24,11 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, os.path.join(HERE, "..", "server"))
 import data_home  # noqa: E402
 import lab_result  # noqa: E402
+import markets  # noqa: E402
 
 MIN = 60000
 DB = data_home.history_db()  # NEXUS_KRAKEN_DB moves it
-COINS = [
-    "BTC",
-    "ETH",
-    "SOL",
-    "XRP",
-    "DOGE",
-    "LTC",
-    "ADA",
-    "ALGO",
-    "BNB",
-    "DOT",
-    "JUP",
-    "ATOM",
-    "CRV",
-    "LINK",
-    "JTO",
-]
+COINS = list(markets.COINS)  # every market of engine/markets.js
 NODE = r"""
 const P = require(process.argv[1]);
 let raw = ""; process.stdin.on("data", (d) => (raw += d)).on("end", () => {

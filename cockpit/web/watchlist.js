@@ -1,5 +1,5 @@
-// The Chart's watchlist (D91, docs/cockpit.md 0.11 B): TradingView's right panel. The 15 coins in Majors and Rest (the research's
-// coin groups), each row the coin, the last price, the 24h change and the 24h volume from Kraken's ticker; a click opens the
+// The Chart's watchlist (D91, docs/cockpit.md 0.11 B): TradingView's right panel. Every market of engine/markets.js in three
+// groups (Majors, Coins, Commodities and indices), each price at the market's own Kraken decimals, each row the coin, the last price, the 24h change and the 24h volume from Kraken's ticker; a click opens the
 // coin on the chart, Up and Down move through the list, a header sorts it. The panel is 300px wide, 220 to 480 by dragging its
 // edge (or the arrow keys on it), a double click puts it back; Alt+B folds it. Width, fold and sort are kept in this browser.
 const WatchList = (function () {
@@ -7,14 +7,27 @@ const WatchList = (function () {
   const KEY = "nexusWatchlist", W = { min: 220, std: 300, max: 480 };
   const $ = (id) => document.getElementById(id);
   const coins = typeof WATCHLIST !== "undefined" ? WATCHLIST : MAJORS;
-  const groups = [["Majors", coins.filter((c) => MAJORS.includes(c))], ["Rest", coins.filter((c) => !MAJORS.includes(c))]];
+  const MK = typeof NexusMarkets !== "undefined" ? NexusMarkets : null;
+  const isFut = (c) => !!(MK && MK.isFutures(c));
+  const groups = [
+    ["Majors", MAJORS.filter((c) => coins.includes(c))],
+    ["Coins", coins.filter((c) => !MAJORS.includes(c) && !isFut(c))],
+    ["Commodities and indices", coins.filter(isFut)],
+  ].filter(([, list]) => list.length);
   const live = new Map(); // coin -> { last, change, volume }
   let st = { w: W.std, open: true, sort: null, dir: 1 }, feed = null, shown = false;
   try { st = Object.assign(st, JSON.parse(localStorage.getItem(KEY) || "{}")); } catch (e) { /* storage blocked: the defaults */ }
   const keep = () => { try { localStorage.setItem(KEY, JSON.stringify(st)); } catch (e) { /* storage blocked */ } };
   const clamp = (w) => Math.round(Math.min(W.max, Math.max(W.min, w)));
 
-  const price = (p) => (p == null ? "" : p >= 1000 ? p.toLocaleString("en-US", { minimumFractionDigits: 1, maximumFractionDigits: 1 }) : p >= 1 ? p.toFixed(4) : p.toPrecision(4));
+  // the price at the decimals the prop platform shows for the market (BTC 65,456.5, DOGE 0.05910, BONK 0.000002390)
+  const decimalsOf = (c) => (MK && MK.BY_COIN[c] && Number.isInteger(MK.BY_COIN[c].decimals) ? MK.BY_COIN[c].decimals : null);
+  const price = (p, c) => {
+    if (p == null || !Number.isFinite(p)) return "";
+    const d = decimalsOf(c);
+    if (d == null) return p >= 1000 ? p.toLocaleString("en-US", { minimumFractionDigits: 1, maximumFractionDigits: 1 }) : p >= 1 ? p.toFixed(4) : p.toPrecision(4);
+    return p.toLocaleString("en-US", { minimumFractionDigits: d, maximumFractionDigits: d });
+  };
   const pct = (c) => (c == null ? "" : `${c > 0 ? "+" : ""}${c.toFixed(2)}%`);
   const vol = (v) => (v == null ? "" : "$" + new Intl.NumberFormat("en-US", { notation: "compact", maximumFractionDigits: 1 }).format(v));
   const current = () => ($("cvCoin") ? $("cvCoin").value : "");
@@ -27,30 +40,46 @@ const WatchList = (function () {
   }
   function row(c) {
     const d = live.get(c) || {}, cls = d.change > 0 ? "up" : d.change < 0 ? "down" : "";
-    return `<tr data-coin="${c}"${c === current() ? ' aria-current="true"' : ""}><th scope="row"><button type="button" class="wl-coin" data-coin="${c}">${c}<span class="q">USD</span></button></th><td class="num" data-k="last">${price(d.last)}</td><td class="num ${cls}" data-k="change">${pct(d.change)}</td><td class="num k" data-k="volume">${vol(d.volume)}</td></tr>`;
+    return `<tr data-coin="${c}"${c === current() ? ' aria-current="true"' : ""}><th scope="row"><button type="button" class="wl-coin" data-coin="${c}">${c}<span class="q">USD</span></button></th><td class="num" data-k="last">${price(d.last, c)}</td><td class="num ${cls}" data-k="change">${pct(d.change)}</td><td class="num k" data-k="volume">${vol(d.volume)}</td></tr>`;
   }
   function paint() {
     const el = $("wlTable"); if (!el) return;
     const head = SORTS.map(([k, t]) => `<th scope="col" class="${k === "coin" ? "" : "num"}"${st.sort === k ? ` aria-sort="${st.dir > 0 ? "ascending" : "descending"}"` : ""}><button type="button" data-sort="${k}">${t}</button></th>`).join("");
     el.innerHTML = `<thead><tr>${head}</tr></thead>` + groups.map(([g, list]) => `<tbody><tr class="wl-sec"><th scope="rowgroup" colspan="4">${g}</th></tr>${order(list).map(row).join("")}</tbody>`).join("");
   }
-  function update(coin, d) { // one row in place, with a short flash on a new price (no flash when motion is reduced)
+  // 2026-11-15, 73 markets: the tickers come in bursts (66 snapshots when the chart opens). Each one is kept at once and the
+  // rows are written once a frame: one paint when sorted, else the changed rows only, with one layout pass for all flashes
+  const dirty = new Map(); // coin -> previous last price
+  let queued = 0;
+  function update(coin, d) {
     const prev = live.get(coin), next = { last: +d.last, change: Number.isFinite(+d.change_pct) ? +d.change_pct : prev && prev.change, volume: Number.isFinite(+d.volume) && Number.isFinite(+d.vwap) ? +d.volume * +d.vwap : prev && prev.volume };
     next.high = Number.isFinite(+d.high) ? +d.high : prev && prev.high; next.low = Number.isFinite(+d.low) ? +d.low : prev && prev.low;
     live.set(coin, next);
-    if (coin === current()) strip(coin);
-    const tr = document.querySelector(`#wlTable tr[data-coin="${coin}"]`); if (!tr) return;
-    if (st.sort && st.sort !== "coin") { paint(); return; } // the order may change
-    tr.querySelector('[data-k="last"]').textContent = price(next.last);
-    const ch = tr.querySelector('[data-k="change"]'); ch.textContent = pct(next.change); ch.className = `num ${next.change > 0 ? "up" : next.change < 0 ? "down" : ""}`;
-    tr.querySelector('[data-k="volume"]').textContent = vol(next.volume);
-    if (prev && prev.last !== next.last) { tr.classList.remove("flash-up", "flash-down"); void tr.offsetWidth; tr.classList.add(next.last > prev.last ? "flash-up" : "flash-down"); }
+    if (!dirty.has(coin)) dirty.set(coin, prev ? prev.last : null);
+    if (!queued) queued = (typeof requestAnimationFrame === "function" && !document.hidden ? requestAnimationFrame : (f) => setTimeout(f, 16))(flush);
+  }
+  function flush() {
+    queued = 0;
+    const todo = [...dirty]; dirty.clear();
+    if (todo.some(([c]) => c === current())) strip(current());
+    if (st.sort && st.sort !== "coin") { paint(); return; } // the order may change: one paint for the whole burst
+    const flashes = [];
+    for (const [coin, was] of todo) {
+      const tr = document.querySelector(`#wlTable tr[data-coin="${coin}"]`); if (!tr) continue;
+      const next = live.get(coin);
+      tr.querySelector('[data-k="last"]').textContent = price(next.last, coin);
+      const ch = tr.querySelector('[data-k="change"]'); ch.textContent = pct(next.change); ch.className = `num ${next.change > 0 ? "up" : next.change < 0 ? "down" : ""}`;
+      tr.querySelector('[data-k="volume"]').textContent = vol(next.volume);
+      if (was != null && was !== next.last) { tr.classList.remove("flash-up", "flash-down"); flashes.push([tr, next.last > was ? "flash-up" : "flash-down"]); }
+    }
+    if (flashes.length) { void flashes[0][0].offsetWidth; for (const [tr, cls] of flashes) tr.classList.add(cls); } // one layout pass restarts every flash
   }
   function strip(coin) { // the market strip over the chart (D95): the coin on the chart, from the same ticker as the list
     const d = live.get(coin || current()), set = (id, v, cls) => { const e = $(id); if (!e) return; e.textContent = v; if (cls !== undefined) e.className = cls; };
-    set("mkLast", d && d.last != null ? price(d.last) : "");
+    const sc = coin || current();
+    set("mkLast", d && d.last != null ? price(d.last, sc) : "");
     set("mkChange", d && d.change != null ? pct(d.change) : "", d && d.change > 0 ? "up" : d && d.change < 0 ? "down" : "");
-    set("mkHigh", d && d.high != null ? price(d.high) : ""); set("mkLow", d && d.low != null ? price(d.low) : "");
+    set("mkHigh", d && d.high != null ? price(d.high, sc) : ""); set("mkLow", d && d.low != null ? price(d.low, sc) : "");
     set("mkVol", d && d.volume != null ? vol(d.volume) : "");
   }
   function layout() {

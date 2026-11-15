@@ -210,7 +210,7 @@ class Detector(unittest.TestCase):
             with self.assertLogs("nexus.detector", level="INFO") as got:
                 server.after_detection(rows)
         self.assertIn(
-            "3 setups on 15 coins: 2 forming, 0 waiting for their entry, 1 in trade",
+            "3 setups on 73 markets: 2 forming, 0 waiting for their entry, 1 in trade",
             got.records[0].getMessage(),
         )
 
@@ -225,7 +225,7 @@ class Heartbeat(unittest.TestCase):
         ):
             self.assertEqual(
                 server.heartbeat_line(end + 60000),
-                "history to 21:35 on all 15 coins, detector paused",
+                "history to 21:35 on all 73 markets, detector paused",
             )
             self.assertIn("(10 min behind)", server.heartbeat_line(end + 600000))
         with (

@@ -10,7 +10,7 @@ const { DatabaseSync } = require("node:sqlite");
 const K = require("../engine/killzone-setups.js");
 
 const MIN = 60000, DAY = 24 * 60 * MIN;
-const COINS = ["BTC", "ETH", "SOL", "XRP", "DOGE", "LTC", "ADA", "ALGO", "BNB", "DOT", "JUP", "ATOM", "CRV", "LINK", "JTO"];
+const COINS = require("../engine/markets.js").COINS; // every market of engine/markets.js
 const HISTORY = require("./data-home.js").HISTORY_DB;
 
 function load(db, coin, tf, from, to) {

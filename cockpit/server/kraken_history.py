@@ -1,11 +1,14 @@
 """Kraken candle history: every 1m candle of the watchlist coins back to each market's first trade, Kraken only.
 
 Sources, oldest first:
-  1. Kraken's published OHLCVT archive (one ZIP split into ~2 GB parts, from each market's start to the end of the last full
-     quarter). Only our coins' 1m files are read, straight from the remote parts with HTTP range requests, so the 10 GB
-     archive is never downloaded whole.
-  2. Kraken's public trades API for the gap from the archive's end to now, aggregated into 1m candles.
+  1. Kraken's published OHLCVT archives: the full one (one ZIP split into ~2 GB parts, from each market's start to 30 June
+     2026) and the quarterly ones after it (July to September 2026). Only our coins' 1m files are read, straight from the
+     remote files with HTTP range requests, so no archive is ever downloaded whole.
+  2. Kraken's public trades API for the gap from the last archive's end to now, aggregated into 1m candles.
   3. Kraken's OHLC API (the last 720 candles) keeps it current once the gap is closed.
+  A futures market (PF_..., gold, oil, the Nasdaq 100) is in no archive: its 1m candles come from Kraken's futures candles,
+  from the day Kraken listed it, and stay current from them. A futures minute with no trade comes with volume 0 and is not
+  stored, as a spot minute without a trade is not. Kraken gives no trade count for futures: a stored minute counts 1.
 
 Rules
   * Kraken writes a candle only for a minute that had a trade. A minute without trades inside a covered range is real (no
@@ -29,6 +32,7 @@ import urllib.error
 import urllib.request
 
 import data_home
+import markets
 
 try:
     from . import tls  # noqa: F401  (one HTTPS context: the company proxy's CA, see tls.py)
@@ -38,27 +42,25 @@ except ImportError:
 ARCHIVE_BASE = "https://assets.kraken.com/marketing/institutions"
 ARCHIVE_FULL = "Kraken_OHLCVT_Full_2026Q2.zip"
 ARCHIVE_PARTS = 5
+# the quarterly archives after the full one, oldest first: (file, first ms, end ms), one file each (no parts)
+QUARTERS = (
+    (
+        "Kraken_OHLCVT_2026Q3.zip",
+        calendar.timegm((2026, 7, 1, 0, 0, 0)) * 1000,
+        calendar.timegm((2026, 10, 1, 0, 0, 0)) * 1000,
+    ),
+)
+FUTURES_API = "https://futures.kraken.com/api/charts/v1/trade"
+FUTURES_PAGE = (
+    2000  # Kraken's futures candles answer at most this many candles a request
+)
+FUTURES_RES = {1: "1m", 5: "5m", 15: "15m", 60: "1h", 240: "4h", 1440: "1d"}
 ARCHIVE_END_MS = (
     calendar.timegm((2026, 7, 1, 0, 0, 0)) * 1000
 )  # the full archive holds everything before 1 July 2026 UTC
 API = "https://api.kraken.com/0/public"
-PAIRS = {
-    "BTC": "XBTUSD",
-    "ETH": "ETHUSD",
-    "SOL": "SOLUSD",
-    "XRP": "XRPUSD",
-    "DOGE": "XDGUSD",
-    "LTC": "LTCUSD",
-    "ADA": "ADAUSD",
-    "ALGO": "ALGOUSD",
-    "BNB": "BNBUSD",
-    "DOT": "DOTUSD",
-    "JUP": "JUPUSD",
-    "ATOM": "ATOMUSD",
-    "CRV": "CRVUSD",
-    "LINK": "LINKUSD",
-    "JTO": "JTOUSD",
-}
+PAIRS = dict(markets.PAIRS)  # coin -> Kraken's name, every market of engine/markets.js
+PAIRS_REV = {v: k for k, v in PAIRS.items()}  # Kraken's name -> coin
 MIN = 60000
 AGG_TFS = ("5m", "15m", "1h", "4h", "1d", "1w", "1M")
 TF_MIN = {"1m": 1, "5m": 5, "15m": 15, "1h": 60, "4h": 240, "1d": 1440}
@@ -79,7 +81,13 @@ class RemoteParts(io.RawIOBase):
     def __init__(
         self, base=ARCHIVE_BASE, name=ARCHIVE_FULL, parts=ARCHIVE_PARTS, opener=None
     ):
-        self.urls = [f"{base}/{name}.part{i:02d}" for i in range(parts)]
+        # parts=0: one file with no parts (a quarterly archive)
+        self.urls = (
+            [f"{base}/{name}.part{i:02d}" for i in range(parts)]
+            if parts
+            else [f"{base}/{name}"]
+        )
+        parts = len(self.urls)
         self.open_url = opener or urllib.request.urlopen
         self.sizes = [self._size(u) for u in self.urls]
         self.starts = [sum(self.sizes[:i]) for i in range(parts)]
@@ -287,8 +295,12 @@ class History:
                 self.db.execute("ROLLBACK")
                 raise
 
-    def import_archive_member(self, coin, zf, info, batch=200000):
-        """Read one coin's 1m CSV from the archive into m1 and record its span. Returns (rows, first ms, last ms)."""
+    def import_archive_member(
+        self, coin, zf, info, batch=200000, start_ms=None, end_ms=ARCHIVE_END_MS
+    ):
+        """Read one coin's 1m CSV from an archive into m1 and record its span. Returns (rows, first ms, last ms).
+        The full archive (start_ms None) covers from the coin's first trade. A quarterly archive covers from its own first
+        day when the coin was covered up to it, else (the coin is new in that quarter) from its first trade, to end_ms."""
         n, first, last, buf = 0, None, None, []
         with zf.open(info) as raw:
             for rec in csv.reader(io.TextIOWrapper(raw, encoding="utf-8")):
@@ -304,7 +316,7 @@ class History:
                     float(rec[5]),
                     int(float(rec[6])),
                 )
-                if t >= ARCHIVE_END_MS or min(row[1:5]) <= 0:
+                if t >= end_ms or min(row[1:5]) <= 0 or (start_ms and t < start_ms):
                     continue
                 buf.append(row)
                 first = t if first is None else min(first, t)
@@ -317,16 +329,37 @@ class History:
             self.insert_m1(coin, buf)
             n += len(buf)
         if first is not None:
-            self.add_span(coin, "archive", first, ARCHIVE_END_MS)
+            joined = start_ms and (self.covered_until(coin) or 0) >= start_ms
+            self.add_span(coin, "archive", start_ms if joined else first, end_ms)
         return n, first, last
 
     # ---- the gap from the archive to now, from the trades API
     def fill_trades(
-        self, coin, now_ms=None, fetch=None, pause=1.1, log=print, max_calls=None
+        self,
+        coin,
+        now_ms=None,
+        fetch=None,
+        pause=1.1,
+        log=print,
+        max_calls=None,
+        start_ms=None,
     ):
-        """Aggregate Kraken's public trades into 1m candles from the end of coverage up to the last closed minute."""
+        """Aggregate Kraken's public trades into 1m candles from the end of coverage up to the last closed minute. A futures
+        market fills from Kraken's futures candles instead (fill_futures). start_ms: where a coin that is in no archive starts
+        (its first trade)."""
+        if markets.is_futures_pair(PAIRS[coin]):
+            return self.fill_futures(
+                coin,
+                now_ms=now_ms,
+                fetch=fetch,
+                pause=pause,
+                log=log,
+                max_calls=max_calls,
+            )
         fetch = fetch or fetch_trades
         start = self.covered_until(coin)
+        if start is None:
+            start = start_ms
         if start is None:
             raise ValueError(f"{coin}: import the archive first")
         now_ms = now_ms or int(time.time() * 1000)
@@ -391,6 +424,59 @@ class History:
             time.sleep(pause)
         return calls
 
+    def fill_futures(
+        self, coin, now_ms=None, fetch=None, pause=1.1, log=print, max_calls=None
+    ):
+        """A futures market's 1m candles from Kraken's futures candles, from the end of coverage (or the day Kraken listed it)
+        up to the last closed minute, FUTURES_PAGE minutes a call. A minute with no trade (volume 0) is covered and not stored.
+        Returns the number of calls."""
+        fetch = fetch or fetch_futures
+        now_ms = now_ms or int(time.time() * 1000)
+        stop = (now_ms // MIN) * MIN  # the open minute is never written
+        start = self.covered_until(coin)
+        cursor, calls = (start if start is not None else 0), 0
+        while cursor < stop:
+            to = min(stop, cursor + FUTURES_PAGE * MIN) if cursor else stop
+            rows = fetch(PAIRS[coin], 1, cursor // 1000, to_s=to // 1000)
+            calls += 1
+            rows = [r for r in rows if cursor <= int(r[0]) * 1000 < stop]
+            if not rows:
+                # Kraken's futures candles hold every minute, a quiet or a closed one with volume 0 (checked 2026-11-15 on a
+                # Saturday): no candle at all is a failed read or a market not listed yet, never minutes to cover. The next
+                # fill asks again from here.
+                break
+            else:
+                first = int(rows[0][0]) * 1000
+                last = int(rows[-1][0]) * 1000
+                self.insert_m1(
+                    coin,
+                    [
+                        (
+                            int(r[0]) * 1000,
+                            float(r[1]),
+                            float(r[2]),
+                            float(r[3]),
+                            float(r[4]),
+                            float(r[6]),
+                            1,
+                        )
+                        for r in rows
+                        if float(r[6]) > 0
+                    ],
+                )
+                begin = cursor if start is not None else first
+                start = begin
+                self.add_span(coin, "futures", begin, last + MIN)
+                cursor = last + MIN
+            if calls % 20 == 0:
+                log(
+                    f"{coin}: {calls} calls, at {time.strftime('%Y-%m-%d %H:%M', time.gmtime(cursor / 1000))} UTC"
+                )
+            if max_calls and calls >= max_calls:
+                break
+            time.sleep(pause)
+        return calls
+
     # ---- the higher timeframes
     def rebuild_agg(self, coin, frm=None, tfs=AGG_TFS):
         """(Re)build the higher timeframes from 1m, from the bucket that contains frm (all when None)."""
@@ -438,24 +524,39 @@ class History:
                     raise
 
     def heal_agg(self, coin, frm, to, tfs=("5m", "15m", "1h", "4h", "1d")):
-        """D134: the higher timeframes of [frm, to) built again where they are short of the minutes under them (2026-10-16: BTC's
-        5m candles of 14 Oct 13:55 to 18:10 UTC were missing while every minute was there, and the chart showed the hole as a
-        complete range; the cause was not found, every writer of the minutes rebuilds after it). Returns the timeframes built
-        again."""
+        """D134: the higher timeframes of [frm, to) built again where they differ from the minutes under them: a candle missing
+        (2026-10-16: BTC's 5m candles of 14 Oct 13:55 to 18:10 UTC were missing while every minute was there) or a candle whose
+        volume is not the sum of its minutes' (2026-11-15: minutes stored after their candle was built, BTC's hour of 10 Nov
+        22:00 UTC and weeks of every coin). Returns the timeframes built again."""
         healed = []
         for tf in tfs:
-            ms = TF_MIN[tf] * MIN
             a, b = bucket_start(tf, frm), bucket_start(tf, to)
             with self.lock:
-                have = self.db.execute(
-                    "SELECT COUNT(DISTINCT t / ?) FROM m1 WHERE pair=? AND t>=? AND t<?",
-                    (ms, coin, a, b),
-                ).fetchone()[0]
-                built = self.db.execute(
-                    "SELECT COUNT(*) FROM agg WHERE pair=? AND tf=? AND t>=? AND t<?",
-                    (coin, tf, a, b),
-                ).fetchone()[0]
-            if have != built:
+                if tf in TF_MIN:  # fixed lengths: summed by SQLite, one row a candle
+                    ms = TF_MIN[tf] * MIN
+                    mins = self.db.execute(
+                        "SELECT (t / ?) * ?, SUM(v) FROM m1 WHERE pair=? AND t>=? AND t<? GROUP BY t / ?",
+                        (ms, ms, coin, a, b, ms),
+                    ).fetchall()
+                else:  # the week and the month: their minutes, put in their candle below
+                    mins = self.db.execute(
+                        "SELECT t, v FROM m1 WHERE pair=? AND t>=? AND t<?",
+                        (coin, a, b),
+                    ).fetchall()
+                built = dict(
+                    self.db.execute(
+                        "SELECT t, v FROM agg WHERE pair=? AND tf=? AND t>=? AND t<?",
+                        (coin, tf, a, b),
+                    ).fetchall()
+                )
+            want = {}
+            for t, v in mins:
+                k = bucket_start(tf, t)
+                want[k] = want.get(k, 0.0) + v
+            same = set(want) == set(built) and all(
+                abs(built[k] - v) <= 1e-9 * max(1.0, abs(v)) for k, v in want.items()
+            )
+            if not same:
                 self.rebuild_agg(coin, frm=a, tfs=(tf,))
                 healed.append(tf)
         return healed
@@ -479,11 +580,19 @@ class History:
         start = self.covered_until(coin)
         now_ms = now_ms or int(time.time() * 1000)
         stop = (now_ms // MIN) * MIN
+        if start is None and markets.is_futures_pair(PAIRS[coin]):
+            return None  # a futures market with no history yet: the fill reads it from its listing (fill_futures)
         if start is None or start >= stop:
             return 0
         rows = fetch(PAIRS[coin], 1, start // 1000 - 60)
         if not rows or int(rows[0][0]) * 1000 > start:
             return None  # the API window no longer reaches the end of coverage
+        if (
+            markets.is_futures_pair(PAIRS[coin])
+            and len(rows) >= FUTURES_PAGE
+            and int(rows[-1][0]) * 1000 < stop - MIN
+        ):
+            return None  # a futures page ends before now: the fill closes the gap first
         new = [
             (
                 int(r[0]) * 1000,
@@ -499,16 +608,25 @@ class History:
         ]
         if new:
             self.insert_m1(coin, new)
-        self.add_span(coin, "ohlc", start, stop)
+        reach = stop
+        if markets.is_futures_pair(PAIRS[coin]):
+            # its feed sends every minute up to the open one: covered to its last candle only, so a feed that lags or
+            # stops short never marks minutes covered that it did not send
+            reach = min(stop, int(rows[-1][0]) * 1000 + MIN)
+        if reach <= start:
+            return 0
+        self.add_span(coin, "ohlc", start, reach)
         fast = tuple(tf for tf in AGG_TFS if tf not in ("1w", "1M"))
         self.rebuild_agg(coin, frm=start, tfs=fast)
-        last_slow = self._slow_at.get(coin, 0)
-        if time.monotonic() - last_slow >= slow_tfs_every:
-            self.rebuild_agg(coin, frm=start, tfs=("1w", "1M"))
-            self._slow_at[coin] = time.monotonic()
+        # the week and the month are built every few minutes only, from the earliest minute added since they were last built
+        # (2026-11-15: built from the newest one, a week's last minutes added just before Monday never reached that week)
+        slow_at = self.__dict__.setdefault("_slow_at", {})
+        slow_from = self.__dict__.setdefault("_slow_from", {})
+        slow_from[coin] = min(slow_from.get(coin, start), start)
+        if time.monotonic() - slow_at.get(coin, -1e18) >= slow_tfs_every:
+            self.rebuild_agg(coin, frm=slow_from.pop(coin), tfs=("1w", "1M"))
+            slow_at[coin] = time.monotonic()
         return len(new)
-
-    _slow_at = {}
 
     # ---- checked against Kraken's own candles, and repaired (D58)
     def _meta(self, k, v=None):
@@ -633,6 +751,8 @@ class History:
         repaired from Kraken's trades (repair_hour), at most `max_repairs` a call; each hour is tried once and remembered,
         fixed or not (Kraken's candle can hold volume its trades never show). Returns what was tried."""
         log = log or (lambda m: None)
+        if markets.is_futures_pair(PAIRS[coin]):
+            return []  # its 1m candles are Kraken's own futures candles: there is no trades list to check them against
         now_ms = now_ms or int(time.time() * 1000)
         covered = self.covered_until(coin) or 0
         tf, span = {60: "1h", 240: "4h"}[interval], interval * MIN
@@ -757,6 +877,10 @@ def _limited(errors):
 def fetch_ohlc(pair, interval_min, since_s=0, timeout=20, sleep=time.sleep, tries=3):
     """Kraken's OHLC rows: [t s, o, h, l, c, vwap, volume, count]; the last row is the open candle. A rate limit is waited
     out (3 s, then 6 s) like the trades do; one that does not let up is a RateLimited."""
+    if markets.is_futures_pair(pair):
+        return fetch_futures(
+            pair, interval_min, since_s, timeout=timeout, sleep=sleep, tries=tries
+        )
     url = f"{API}/OHLC?pair={pair}&interval={interval_min}&since={int(since_s)}"
     for attempt in range(tries):
         with urllib.request.urlopen(
@@ -771,6 +895,56 @@ def fetch_ohlc(pair, interval_min, since_s=0, timeout=20, sleep=time.sleep, trie
         if attempt < tries - 1:
             sleep(3 * 2**attempt)
     raise RateLimited("Kraken: " + ", ".join(data["error"]))
+
+
+def fetch_futures(
+    symbol, interval_min, since_s=0, to_s=None, timeout=20, sleep=time.sleep, tries=3
+):
+    """Kraken's futures trade candles in the shape of the OHLC rows: [t s, o, h, l, c, vwap, volume, count], at most
+    FUTURES_PAGE from since_s (from the day Kraken listed the contract when since_s is before it). Kraken gives no vwap and no
+    trade count: vwap is the close, count is 1 when the minute traded and 0 when it did not. The last row may be the open
+    candle. A rate limit is waited out (3 s, then 6 s); one that does not let up is a RateLimited."""
+    url = f"{FUTURES_API}/{symbol}/{FUTURES_RES[interval_min]}?from={int(since_s)}"
+    if to_s:
+        url += f"&to={int(to_s)}"
+    last = None
+    for attempt in range(tries):
+        try:
+            with urllib.request.urlopen(
+                urllib.request.Request(url, headers=HEADERS), timeout=timeout
+            ) as r:
+                data = json.loads(r.read())
+            candles = data["candles"]
+            return [
+                [
+                    int(c["time"]) // 1000,
+                    c["open"],
+                    c["high"],
+                    c["low"],
+                    c["close"],
+                    c["close"],
+                    c["volume"],
+                    1 if float(c["volume"]) > 0 else 0,
+                ]
+                for c in candles
+            ]
+        except urllib.error.HTTPError as e:
+            last = e
+            if e.code != 429 and e.code < 500:
+                raise RuntimeError(f"Kraken futures: HTTP {e.code} for {symbol}")
+        except (
+            urllib.error.URLError,
+            OSError,
+            TimeoutError,
+            ValueError,
+            KeyError,
+        ) as e:
+            last = e
+        if attempt < tries - 1:
+            sleep(3 * 2**attempt)
+    if isinstance(last, urllib.error.HTTPError) and last.code == 429:
+        raise RateLimited("Kraken futures: too many requests")
+    raise RuntimeError(f"Kraken futures could not be read: {str(last)[:120]}")
 
 
 def take_lock(path):
@@ -813,8 +987,12 @@ class Keeper(threading.Thread):
         pause=1.1,
         ohlc=None,
         audit=None,
+        pause_between=1.1,
     ):
         super().__init__(daemon=True, name="kraken-history-keeper")
+        self.pause_between = (
+            pause_between  # seconds between two spot coins (Kraken's public limit)
+        )
         self.history = history
         self.coins = list(coins or PAIRS)
         self.cycle = cycle
@@ -824,6 +1002,9 @@ class Keeper(threading.Thread):
         self.ohlc = ohlc  # and for the OHLC rows
         # the check against Kraken's own candles (History.audit); with a fake trades fetch (a test) there is none to ask
         self.audit = audit or (history.audit if fill is None else None)
+        self.fills_per_round = (
+            1  # fill slices a round, so the coins that are current stay current
+        )
         self.pause = pause
         self.behind = set()
         self.cool = 0  # seconds to wait after Kraken's rate limit: 30, 60, ... 600; 0 when all is well
@@ -833,12 +1014,26 @@ class Keeper(threading.Thread):
     def stop(self):
         self._halt.set()
 
-    def step(self, coin):
-        """One coin: top it up, or fill one slice when it is further behind than the API reaches. Returns what it did."""
+    def step(self, coin, fill=True):
+        """One coin: top it up, or fill one slice when it is further behind than the API reaches. Returns what it did:
+        "topped-up", "filled", or "waiting" (behind, and this round's fill slice went to another coin)."""
+        if self.history.covered_until(coin) is None and not markets.is_futures_pair(
+            PAIRS[coin]
+        ):
+            said = self.__dict__.setdefault("_said_new", set())
+            if coin not in said:
+                said.add(coin)
+                self.log(
+                    f"{coin}: no history yet, bring it in with: python cockpit/tools/kraken_history.py import {coin}, then fill {coin}"
+                )
+            return "waiting"
         got = self.history.top_up(coin, fetch=self.ohlc)
         if got is not None:
             self.behind.discard(coin)
             return "topped-up"
+        if not fill:
+            self.behind.add(coin)
+            return "waiting"
         if coin not in self.behind:
             self.log(
                 f"{coin}: history ends more than 12 hours ago, filling it from Kraken's trades in the background"
@@ -879,10 +1074,13 @@ class Keeper(threading.Thread):
         now = int(time.time() * 1000)
         for c in self.coins:
             try:
-                got = self.history.heal_agg(c, now - 3 * 24 * 3600000, now)
+                tfs = ("5m", "15m", "1h", "4h", "1d") + (
+                    ("1w", "1M") if self.rounds % 10 == 0 else ()
+                )
+                got = self.history.heal_agg(c, now - 3 * 24 * 3600000, now, tfs=tfs)
                 if got:
                     self.log(
-                        f"{c}: the {', '.join(got)} candles were short of their minutes, built again"
+                        f"{c}: the {', '.join(got)} candles differed from their minutes, built again"
                     )
             except Exception as e:  # noqa: BLE001 - the next round tries again
                 self.log(
@@ -904,22 +1102,47 @@ class Keeper(threading.Thread):
             )
         self.cool = 0
 
+    def one_round(self):
+        """Every coin once: each topped up, and one fill slice a round for the coins further behind, taking turns. Returns
+        [(coin, what it did)]. 2026-11-15, 73 markets: a round that filled every lagging coin took about an hour while new
+        markets came in, and the current ones (BTC) were topped up once an hour."""
+        n = len(self.coins)
+        order = (
+            self.coins[self.rounds % n :] + self.coins[: self.rounds % n] if n else []
+        )
+        fills, out = 0, []
+        for coin in order:
+            if self._halt.is_set():
+                break
+            try:
+                did = self.step(coin, fill=fills < self.fills_per_round)
+                if did == "filled":
+                    fills += 1
+                self.worked()
+            except Exception as e:  # noqa: BLE001 - one coin never stops the others
+                did = None
+                if self.failed(coin, e):
+                    out.append((coin, did))
+                    self._halt.wait(self.cool)
+                    break  # the rest of the round would only be refused too
+            out.append((coin, did))
+            # a futures market asks Kraken's futures host, which has its own limit: no pause needed for the spot one
+            fut = markets.is_futures_pair(PAIRS.get(coin, ""))
+            self._halt.wait(0.2 if did == "filled" or fut else self.pause_between)
+        self.after_round()
+        return out
+
     def run(self):
         while not self._halt.is_set():
             started = time.monotonic()
-            for coin in self.coins:
-                if self._halt.is_set():
-                    return
-                try:
-                    did = self.step(coin)
-                    self.worked()
-                except Exception as e:  # noqa: BLE001 - one coin never stops the others
-                    did = None
-                    if self.failed(coin, e):
-                        self._halt.wait(self.cool)
-                        break  # the rest of the round would only be refused too
-                self._halt.wait(0.2 if did == "filled" else 1.1)
-            self.after_round()
+            try:
+                self.one_round()
+            except Exception as e:  # noqa: BLE001 - 2026-11-15: a round that failed killed the thread without a word
+                self.log(
+                    f"history keeper round failed: {str(e)[:160]}, trying again in a minute"
+                )
+                self._halt.wait(60)
+                continue
             # while any coin is still behind, go straight on: the fill is the work, the cycle pause is for topping up
             if not self.behind:
                 self._halt.wait(max(1.0, self.cycle - (time.monotonic() - started)))

@@ -1,10 +1,11 @@
 // Market blocks shared by the chart, the market map and the studies, checked against the Nexus Pine indicator on TradingView:
-//   - the 15 Kraken coins (KRAKEN_PAIRS, WATCHLIST)
+//   - the Cockpit's markets (KRAKEN_PAIRS, WATCHLIST), from the one list in engine/markets.js
 //   - killzone clock windows in New York time (sessionOf, tagSessions)
 //   - swing structure, internal structure (CHoCH and BOS), the EMA channel and the RSI
 // Candles come from the server (/api/candles, the Kraken history), never from here.
 
-const KRAKEN_PAIRS = { BTC: "XBTUSD", ETH: "ETHUSD", SOL: "SOLUSD", XRP: "XRPUSD", DOGE: "DOGEUSD", LTC: "LTCUSD", ADA: "ADAUSD", ALGO: "ALGOUSD", BNB: "BNBUSD", DOT: "DOTUSD", JUP: "JUPUSD", ATOM: "ATOMUSD", CRV: "CRVUSD", LINK: "LINKUSD", JTO: "JTOUSD" };
+const MARKETS_LIST = (typeof module !== "undefined" && module.exports ? require("./markets.js") : globalThis.NexusMarkets).MARKETS;
+const KRAKEN_PAIRS = Object.fromEntries(MARKETS_LIST.map((m) => [m.coin, m.kraken]));
 
 const WATCHLIST = Object.keys(KRAKEN_PAIRS); // the coins of the Cockpit
 

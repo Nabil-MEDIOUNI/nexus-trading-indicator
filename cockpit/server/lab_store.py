@@ -29,12 +29,11 @@ import threading
 import time
 
 import lab_result
+import markets
 import styles
 
 GRADES = (None, "A+", "A", "Skip")
-COINS = {
-    "BTC", "ETH", "SOL", "XRP", "DOGE", "LTC", "ADA", "ALGO", "LINK", "DOT", "ATOM", "CRV", "JTO", "JUP", "BNB",
-}  # fmt: skip
+COINS = set(markets.COINS)  # every market of engine/markets.js
 TFS = ("1m", "5m", "15m", "1h", "4h", "1d", "1w", "1M")
 _lock = threading.Lock()
 

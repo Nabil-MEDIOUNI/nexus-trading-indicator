@@ -34,25 +34,10 @@ except ImportError:
 
 from http_utils import HttpError
 import silences
+import markets
 
 KRAKEN_BASE = "https://api.kraken.com/0/public"
-PAIRS = {
-    "BTC": "XBTUSD",
-    "ETH": "ETHUSD",
-    "SOL": "SOLUSD",
-    "XRP": "XRPUSD",
-    "DOGE": "DOGEUSD",
-    "LTC": "LTCUSD",
-    "ADA": "ADAUSD",
-    "ALGO": "ALGOUSD",
-    "BNB": "BNBUSD",
-    "DOT": "DOTUSD",
-    "JUP": "JUPUSD",
-    "ATOM": "ATOMUSD",
-    "CRV": "CRVUSD",
-    "LINK": "LINKUSD",
-    "JTO": "JTOUSD",
-}
+PAIRS = dict(markets.PAIRS)  # coin -> Kraken's name, every market of engine/markets.js
 TF_MIN = {"1m": 1, "5m": 5, "15m": 15, "1h": 60, "4h": 240, "1d": 1440}
 TF_MS = {k: v * 60000 for k, v in TF_MIN.items()}
 PAGE = 720  # Kraken answers at most this many candles
@@ -75,7 +60,17 @@ class UpstreamError(Exception):
 
 
 def fetch_upstream(pair, interval_min, since_sec, timeout=10.0, retries=1):
-    """The rows of Kraken's OHLC endpoint: [time s, open, high, low, close, vwap, volume, count]."""
+    """The rows of Kraken's OHLC endpoint: [time s, open, high, low, close, vwap, volume, count]. A futures contract (PF_...)
+    reads Kraken's futures candles in the same shape (kraken_history.fetch_futures)."""
+    if markets.is_futures_pair(pair):
+        import kraken_history
+
+        try:
+            return kraken_history.fetch_futures(
+                pair, interval_min, since_sec, timeout=timeout, tries=retries + 1
+            )
+        except Exception as e:  # noqa: BLE001 - every failure of the feed is the upstream's
+            raise UpstreamError(f"Kraken futures could not be reached: {str(e)[:120]}")
     url = (
         f"{KRAKEN_BASE}/OHLC?pair={pair}&interval={interval_min}&since={int(since_sec)}"
     )
@@ -581,6 +576,15 @@ class CandleStore:
 
     # ---- warming
 
+    def local_current(self, coin, tf, now=None, slack_ms=3 * 60000):
+        """True when the local history holds the candles of tf up to the newest closed one (within a few minutes, the keeper's
+        round): the chart reads them from there, so warming them from Kraken would only repeat the keeper's work."""
+        if self.local is None or tf not in LOCAL_TFS:
+            return False
+        now = self.now_ms() if now is None else now
+        covered = self.local.covered_until(coin) or 0
+        return covered + slack_ms >= self.last_closed_open(tf, now) + TF_MS[tf]
+
     def warm_one(self, coin, tf, now=None):
         """Bring one series up to date, from the start of Kraken's window (first run) or from where it stopped."""
         now = self.now_ms() if now is None else now
@@ -589,7 +593,9 @@ class CandleStore:
 
 
 class Warmer(threading.Thread):
-    """Keeps 5m, 15m and 1h candles of every watchlist coin current, one request at a time, at least one second apart."""
+    """Keeps 5m, 15m and 1h candles of every watchlist coin current, one request at a time, at least one second apart. A series the
+    local history already holds to now is left alone (2026-11-15, 73 markets: warming every series asked Kraken about 95 times a
+    minute, over its public limit, for candles the chart reads from the local history anyway)."""
 
     def __init__(self, store, coins=None, tfs=WARM_TFS, cycle=60.0, on_cycle=None):
         super().__init__(daemon=True, name="candle-warmer")
@@ -611,6 +617,8 @@ class Warmer(threading.Thread):
                     if self._halt.is_set():
                         return
                     try:
+                        if self.store.local_current(coin, tf):
+                            continue
                         if self.store.warm_one(coin, tf):
                             self._halt.wait(1.0)
                     except Exception:  # noqa: BLE001 - one bad series never stops the others

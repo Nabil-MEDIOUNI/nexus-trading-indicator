@@ -17,26 +17,11 @@ import threading
 import time
 
 import data_home
+import markets
 from http_utils import HttpError
 
 TFS = ("1m", "5m", "15m", "1h", "4h", "1d", "1w")
-COINS = (
-    "BTC",
-    "ETH",
-    "SOL",
-    "XRP",
-    "DOGE",
-    "LTC",
-    "ADA",
-    "ALGO",
-    "BNB",
-    "DOT",
-    "JUP",
-    "ATOM",
-    "CRV",
-    "LINK",
-    "JTO",
-)
+COINS = markets.COINS  # every market of engine/markets.js
 CONCEPTS = ("swing", "internal", "equal", "session", "period")
 ASKED_ONLY = (
     "fvg",

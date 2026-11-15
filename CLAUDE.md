@@ -59,7 +59,7 @@ time. It starts with no research results, no setups and no trades. Live starts p
 | Path | What |
 |---|---|
 | `indicator/nexus.pine` | The indicator, Pine v6, one file. Never delete or reorder an `input.*`: new inputs go at the end |
-| `cockpit/engine/` | The market engine shared by the page, the backtest and Live: `market.js` (structure, EMA, RSI, the New York offset), `killzone-setups.js` (sessions, day levels), `level-ledger.js`, `fvg.js`, `order-blocks.js`, `sr-channels.js`, `liquidity-swings.js`, `concepts.js`, `features.js`, `position-play.js`, `journal.js`, `prop-math.js` |
+| `cockpit/engine/` | The market engine shared by the page, the backtest and Live: `markets.js` (the 73 markets of the trader's Kraken prop list, the one list every part reads: 66 coins and 7 futures), `market.js` (structure, EMA, RSI, the New York offset), `killzone-setups.js` (sessions, day levels), `level-ledger.js`, `fvg.js`, `order-blocks.js`, `sr-channels.js`, `liquidity-swings.js`, `concepts.js`, `features.js`, `position-play.js`, `journal.js`, `prop-math.js` |
 | `cockpit/server/` | `server.py` (pages, APIs, the detector's runner), `kraken_history.py` (the 1m history and its keeper), `lab_result.py` (the strict player), `live_detect.py`, `lab_store.py`, `trader_book.py`, `data_home.py` |
 | `cockpit/web/` | The page, plain JS with no framework. `index.html` holds the rail and `main.js` switches its pages: Live, Chart, Reviews, then Backtest, Forward, then Accounts, Statistics, Improve, then Help and Settings |
 | `cockpit/tools/` | The detector (`detect-live.js`), the candle loader, the history keeper, the TradingView bridge, the parity and stress tools |
@@ -71,8 +71,9 @@ time. It starts with no research results, no setups and no trades. Live starts p
 
 ## Data
 
-- The raw Kraken 1m history is `%LOCALAPPDATA%/nexus-cockpit/kraken-history.sqlite` (7 GB or more). Only the history
-  keeper inside the server writes it. Everything else opens it read only.
+- The raw Kraken 1m history is `%LOCALAPPDATA%/nexus-cockpit/kraken-history.sqlite` (7 GB or more), every market from its first
+  trade (a futures market from the day Kraken listed it). Only the history keeper inside the server writes it. Everything
+  else opens it read only. A new spot market comes in with `python cockpit/tools/kraken_history.py import <COIN>` then `fill`.
 - Everything the repo builds goes to `%LOCALAPPDATA%/nexus-trading-indicator/` through `server/data_home.py` and
   `tools/data-home.js`. `tests/test_data_home.py` guards it.
 - The trader's own data (journal, reviews, accounts, screenshots, the chart's candle cache) lives in `cockpit/data/`, never in

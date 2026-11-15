@@ -13,7 +13,7 @@ Use it applies the candidate only under the forward rule (D168): no forward winn
 while it has forward winners refuses the whole candidate, with the trades named. Then the detector and the Backtest list
 switch to it; the forward trades of a setup that leaves are archived (`server.archived`), its reviews stay.
 
-Steps and their time: the labels (15 coins, 3 at a time, about 35 minutes), base L and C (2 minutes), the judge (5 minutes),
+Steps and their time: the labels (every market, 3 at a time, about 35 minutes), base L and C (2 minutes), the judge (5 minutes),
 the build (5 minutes), the gate (1 minute), the comparison (seconds). Everything goes to
 %LOCALAPPDATA%/nexus-trading-indicator/research/refresh/: `refresh-last.json` (each step as it goes, read by the page),
 `candidate.json` (the comparison), and the candidate's files in `candidate/`.
@@ -63,7 +63,12 @@ def run(cmd, env=None, timeout=3 * 3600):
     return r.stdout, round(time.time() - t0)
 
 
-COINS = "ADA ALGO ATOM BNB BTC CRV DOGE DOT ETH JTO JUP LINK LTC SOL XRP".split()
+sys.path.insert(
+    0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "server")
+)
+import markets  # noqa: E402
+
+COINS = list(markets.COINS)  # every market of engine/markets.js
 
 
 def rebuild(end):

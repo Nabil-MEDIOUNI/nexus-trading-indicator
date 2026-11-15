@@ -1942,7 +1942,7 @@ body.lab-resizing { cursor: col-resize; user-select: none; }
 .cv-side.folded .wl-head { flex-direction: column; justify-content: flex-start; height: auto; padding: 8px 0; border-bottom: 0; }
 .cv-side.folded .wl-head h3 { writing-mode: vertical-rl; transform: rotate(180deg); margin-top: 8px; color: var(--ink2); }
 .cv-side.folded .wl-fold .ic { transform: rotate(90deg); }
-.wl-scroll { flex: 1; min-height: 0; overflow: auto; }
+.wl-scroll { flex: 1; min-height: 0; overflow-x: hidden; overflow-y: auto; container-type: inline-size; }
 .wl-table { width: 100%; border-collapse: collapse; font-size: 12.5px; font-variant-numeric: tabular-nums; }
 .wl-table thead th { position: sticky; top: 0; z-index: 1; height: 28px; padding: 0 10px; background: var(--surface); border-bottom: 1px solid var(--line); color: var(--ink3); font-weight: 500; text-align: left; white-space: nowrap; }
 .wl-table thead th button { all: unset; cursor: pointer; }
@@ -1955,6 +1955,9 @@ body.lab-resizing { cursor: col-resize; user-select: none; }
 .wl-table tbody tr:not(.wl-sec):hover { background: var(--hover); }
 .wl-table tbody tr[aria-current="true"] { background: #e3effd; }
 .wl-table tbody th, .wl-table tbody td { padding: 0 10px; white-space: nowrap; border-bottom: 1px solid #f0f2f5; }
+.wl-table tbody th[scope="row"] { text-align: left; }
+/* 73 markets in a narrow panel: the 24h volume shows only when the panel is wide enough, never a sideways scroll */
+@container (max-width: 379px) { .wl-table [data-sort="volume"], .wl-table td[data-k="volume"] { display: none; } .wl-table thead th:has([data-sort="volume"]) { display: none; } }
 .wl-table tbody td.k { color: var(--ink3); }
 .wl-sec th { height: 26px; padding-top: 6px; color: var(--ink3); font-size: 11px; font-weight: 600; text-transform: uppercase; letter-spacing: 0.04em; text-align: left; border-bottom: 0; }
 .wl-coin { all: unset; cursor: pointer; font-weight: 600; color: var(--ink); }

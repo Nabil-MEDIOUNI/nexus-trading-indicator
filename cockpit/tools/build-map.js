@@ -14,7 +14,7 @@ const C = require("../engine/concepts.js");
 const { flag, run } = require("./cli-flags.js");
 
 const VERSION = "concepts-2026-10-03-b"; // + fair value gaps // change it when a concept changes: the map is then rebuilt from the start
-const COINS = ["BTC", "ETH", "SOL", "XRP", "DOGE", "LTC", "ADA", "ALGO", "BNB", "DOT", "JUP", "ATOM", "CRV", "LINK", "JTO"];
+const COINS = require("../engine/markets.js").COINS; // every market of engine/markets.js
 const TFS = ["1m", "5m", "15m", "1h", "4h", "1d", "1w"];
 const ONE_M_DAYS = 400; // 1m is kept for the last 400 days only (the store size, docs/cockpit.md 0.4 risk 4)
 const HOME = require("./data-home.js");

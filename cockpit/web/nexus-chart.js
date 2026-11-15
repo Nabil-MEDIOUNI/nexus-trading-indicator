@@ -418,7 +418,7 @@
         // a replay's forming candle comes with them: the first drawing is already the one at the moment (2026-10-04: it came ~50 ms
         // later, so every switch drew the Nexus layers twice and they moved under the trader's eyes)
         const open = was ? CandleClient.openAt(tf, was.t) : 0;
-        const [{ bars }, ctx, forming] = await Promise.all([fetchCandles(coin, tf, from, to, live && !WS_TF[tf], quick), fetchContext(coin, tf, from, quick, live ? undefined : end), was ? CandleClient.formingAt(coin, tf, open, was.t).catch(() => null) : null]);
+        const [{ bars }, ctx, forming] = await Promise.all([fetchCandles(coin, tf, from, to, live && (!WS_TF[tf] || (typeof NexusMarkets !== "undefined" && NexusMarkets.isFutures(coin))), quick), fetchContext(coin, tf, from, quick, live ? undefined : end), was ? CandleClient.formingAt(coin, tf, open, was.t).catch(() => null) : null]);
         if (seq !== state.seq) return;
         state.ctx = ctx;
         // the library shows new data at once but applies a new visible range one frame later: a picture of the chart as it was
@@ -692,16 +692,28 @@
       } else if (c.time > last.time) self.replay.step(1);
     }
     const feed = KrakenFeed.create({
-      onCandle(coin, tf, c) {
-        if (rp.on) { liveReplay(coin, tf, c); return; } // replay: the future stays out, the present only while live (D179)
+      onCandle(coin, tf, c, type) {
+        if (rp.on) { if (type !== "tick") liveReplay(coin, tf, c); return; } // replay: the future stays out, the present only while live (D179)
         if (coin !== state.coin || tf !== WS_TF[state.tf] || !state.bars.length) return;
         const last = state.bars[state.bars.length - 1];
         if (c.time < last.time) return;
+        // a futures market's trade price (price-feed.js): folded into the open candle, which keeps its open and its volume
+        if (type === "tick" && c.time === last.time) c = Object.assign({}, last, { high: Math.max(last.high, c.close), low: Math.min(last.low, c.close), close: c.close });
         if (c.time === last.time) state.bars[state.bars.length - 1] = c; else { state.bars.push(c); state.idx.set(c.time, state.bars.length - 1); }
         series.update(lw(c));
         if (c.time > last.time) followNew();
         if (shown().volume) volume.update(volOf(c));
         if (c.time > last.time) setTimeout(loadContext, 1500); // a candle closed: the higher timeframes moved on too
+        // a futures market's candle was drawn from trade prices (no volume, only the prices seen): when it closes, the true
+        // candle from the server takes its place (the review of 2026-11-15)
+        if (type === "tick" && c.time > last.time) {
+          const closed = last.time, at = coin + "|" + tf;
+          setTimeout(() => fetchCandles(coin, tf, closed, closed, false, false).then(({ bars }) => {
+            const b = bars.find((x) => x.time === closed), i = state.idx.get(closed);
+            if (!b || i == null || state.coin + "|" + WS_TF[state.tf] !== at) return;
+            const next = state.bars.slice(); next[i] = b; setBars(next, true); scheduleRender();
+          }).catch(() => {}), 3000);
+        }
         scheduleRender();
       },
       onPrice() {}, onState(s) { status({ feed: s }); }, onResume() { self.refresh(); }, poll() {},

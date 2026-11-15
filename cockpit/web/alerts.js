@@ -160,7 +160,7 @@ const NexusAlerts = (function () {
     const f = $(pre && pre.focus === "name" ? "alertName" : "alertPrice"); if (f) { f.focus(); f.select(); } // D154: from the plus the price is known, the name is asked
   }
   function paintDialog(pre) {
-    const dlg = $("alertsDlg"), coins = (window.NexusMarket && NexusMarket.WATCHLIST) || ["BTC", "ETH", "SOL", "XRP", "DOGE", "LTC", "ADA", "ALGO", "BNB", "DOT", "JUP", "ATOM", "CRV", "LINK", "JTO"];
+    const dlg = $("alertsDlg"), coins = (window.NexusMarket && NexusMarket.WATCHLIST) || (window.NexusMarkets && NexusMarkets.COINS) || ["BTC"];
     const esc = (s) => String(s == null ? "" : s).replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]);
     const rows = list.map((a) => `<li class="alert-row${a.firedAt ? " fired" : ""}" data-id="${esc(a.id)}"><span class="coin">${esc(a.coin)}</span><span class="price">${esc(fmtPrice(a.price))}</span><span class="nm">${esc(a.name || "")}</span><span class="pill ${a.firedAt ? "done" : "on"}">${a.firedAt ? "Fired " + new Date(a.firedAt).toLocaleString("en-GB", { timeZone: "Europe/Berlin", day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" }) : "Armed"}</span><button type="button" class="btn sm plain" data-alert-edit="${esc(a.id)}">Edit</button><button type="button" class="btn sm plain danger" data-alert-del="${esc(a.id)}">Delete</button></li>`).join("");
     dlg.innerHTML = `<form method="dialog" class="alert-form" id="alertForm"><h3>Price alerts</h3>

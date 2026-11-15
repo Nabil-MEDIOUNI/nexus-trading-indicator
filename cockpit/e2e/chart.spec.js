@@ -21,22 +21,34 @@ const at = (page, t, p) => page.evaluate(([t, p]) => { const c = ChartView.chart
 const bar = (page, i) => page.evaluate((i) => { const b = ChartView.chart.bars; return b[i < 0 ? b.length + i : i]; }, i);
 
 test.describe("the chart", () => {
-  test("the watchlist: the 15 coins in Majors and Rest with Kraken's ticker, a click and the keys open a coin, it sorts, resizes, folds and remembers", async ({ page, socket }) => {
+  test("the watchlist: every market in Majors, Coins and Commodities and indices with Kraken's ticker, a click and the keys open a coin, it sorts, resizes, folds and remembers", async ({ page, socket }) => {
     // D91: TradingView's right panel
     await openChart(page);
     await page.waitForFunction(() => ChartView.chart.state.ready === "ALGO|15m");
     const rows = page.locator("#wlTable tbody tr:not(.wl-sec)");
-    await expect(rows).toHaveCount(15);
-    await expect(page.locator("#wlTable .wl-sec")).toHaveText(["Majors", "Rest"]);
+    const N = await page.evaluate(() => NexusMarkets.COINS.length);
+    expect(N).toBe(73);
+    await expect(rows).toHaveCount(N);
+    await expect(page.locator("#wlTable .wl-sec")).toHaveText(["Majors", "Coins", "Commodities and indices"]);
     await expect(page.locator('#wlTable tr[aria-current="true"]')).toHaveAttribute("data-coin", "ALGO");
     // the ticker fills the row: last, 24h change (its colour says the direction), 24h volume in dollars
-    await expect.poll(() => socket.subscriptions.filter((s) => s.channel === "ticker").length).toBeGreaterThanOrEqual(15);
+    await expect.poll(() => socket.subscriptions.filter((s) => s.channel === "ticker").length).toBeGreaterThanOrEqual(66);
+    // every spot coin has its ticker, and the watchlist asked for all of them in one message
+    expect(new Set(socket.subscriptions.filter((s) => s.channel === "ticker").map((s) => s.symbol[0])).size).toBe(66);
+    expect(socket.sent.filter((m) => m.method === "subscribe" && m.params.channel === "ticker" && m.params.symbol.length === 66)).toHaveLength(1);
+    await expect.poll(() => socket.futures.filter((m) => m.event === "subscribe").flatMap((m) => m.product_ids).sort()).toEqual(["PF_BRENTOILUSD", "PF_NATGASUSD", "PF_US100USD", "PF_WTIOILUSD", "PF_XAGUSD", "PF_XAUUSD", "PF_XCUUSD"]);
     socket.emit({ channel: "ticker", type: "update", data: [{ symbol: "BTC/USD", last: 82741.7, change_pct: -1.25, volume: 1234.5, vwap: 82000 }] });
     const btc = page.locator('#wlTable tr[data-coin="BTC"]');
     await expect(btc.locator('[data-k="last"]')).toHaveText("82,741.7");
     await expect(btc.locator('[data-k="change"]')).toHaveText("-1.25%");
     await expect(btc.locator('[data-k="change"]')).toHaveClass(/down/);
     await expect(btc.locator('[data-k="volume"]')).toHaveText("$101.2M");
+    // a futures market's price comes on Kraken's futures socket, at the decimals the prop platform shows (gold: 1)
+    socket.futuresEmit({ feed: "ticker", product_id: "PF_XAUUSD", last: 3837.14, change: -1.06, high: 3881.88, low: 3765.41, volumeQuote: 2424590.38 });
+    const gold = page.locator('#wlTable tr[data-coin="GOLD"]');
+    await expect(gold.locator('[data-k="last"]')).toHaveText("3,837.1");
+    await expect(gold.locator('[data-k="change"]')).toHaveText("-1.06%");
+    expect(await page.evaluate(() => { const s = document.getElementById("wlScroll"); return s.scrollWidth <= s.clientWidth; })).toBe(true); // no sideways scroll
     // a click opens the coin on the chart; Down opens the next
     await btc.locator(".wl-coin").click();
     await expect(page.locator("#cvCoin")).toHaveValue("BTC"); // the coin switched (the test Kraken has candles of ALGO only)
@@ -92,7 +104,7 @@ test.describe("the chart", () => {
   test("opens on the chart with the coin list, the timeframes and the remembered choice", async ({ page }) => {
     await openChart(page);
     await expect(page.locator("#railChart")).toHaveAttribute("aria-current", "page");
-    await expect(page.locator("#cvCoin option")).toHaveCount(15);
+    await expect(page.locator("#cvCoin option")).toHaveCount(73);
     await expect(page.locator("#cvCoin")).toHaveValue("ALGO");
     await expect(page.locator('#cvTfs [data-tf="15m"]')).toHaveAttribute("aria-selected", "true");
     await expect(page.locator("#cvTfs .tf")).toHaveCount(8);
@@ -105,9 +117,9 @@ test.describe("the chart", () => {
     await openChart(page);
     await expect(page.locator("#cvSymText")).toHaveText("ALGOUSD");
     await page.locator("#cvSymBtn").click();
-    await expect(page.locator("#cvSymList li[data-coin]")).toHaveCount(15);
+    await expect(page.locator("#cvSymList li[data-coin]")).toHaveCount(73);
     await page.keyboard.type("eth");
-    await expect(page.locator("#cvSymList li[data-coin]")).toHaveCount(1);
+    await expect(page.locator("#cvSymList li[data-coin]")).toHaveText([/^ETH/, /^ETHFI/]); // ETH first, then ETHFI (2026-11-15: 73 markets)
     await page.keyboard.press("Enter");
     await expect(page.locator("#cvSymPop")).toBeHidden();
     await expect(page.locator("#cvSymText")).toHaveText("ETHUSD");

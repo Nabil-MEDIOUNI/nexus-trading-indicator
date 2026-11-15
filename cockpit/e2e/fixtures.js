@@ -100,12 +100,24 @@ async function installSocket(page) {
     ws.onMessage((raw) => {
       let msg; try { msg = JSON.parse(String(raw)); } catch (e) { return; }
       ctl.sent.push(msg);
-      if (msg.method === "subscribe") {
-        ws._subs.push(msg.params);
-        ws.send(JSON.stringify({ method: "subscribe", success: true, result: { channel: msg.params.channel, symbol: msg.params.symbol[0], interval: msg.params.interval, snapshot: true }, req_id: msg.req_id }));
+      // Kraken takes several symbols in one message and answers each one (2026-11-15: the watchlist asks for 73 at once)
+      const each = (msg.params && msg.params.symbol) || [];
+      if (msg.method === "subscribe") for (const symbol of each) {
+        ws._subs.push(Object.assign({}, msg.params, { symbol: [symbol] }));
+        ws.send(JSON.stringify({ method: "subscribe", success: true, result: { channel: msg.params.channel, symbol, interval: msg.params.interval, snapshot: true }, req_id: msg.req_id }));
       }
-      if (msg.method === "unsubscribe") ws._subs = ws._subs.filter((s) => !(s.channel === msg.params.channel && s.symbol[0] === msg.params.symbol[0] && s.interval === msg.params.interval));
+      if (msg.method === "unsubscribe") ws._subs = ws._subs.filter((s) => !(s.channel === msg.params.channel && each.includes(s.symbol[0]) && s.interval === msg.params.interval));
     });
+  });
+  // Kraken's futures socket (gold, oil, the Nasdaq 100: web/price-feed.js): acknowledged, never the real network
+  ctl.futures = [];
+  await page.routeWebSocket(/futures\.kraken\.com/, (ws) => {
+    ws.onMessage((raw) => {
+      let msg; try { msg = JSON.parse(String(raw)); } catch (e) { return; }
+      ctl.futures.push(msg);
+      if (msg.event === "subscribe") ws.send(JSON.stringify({ event: "subscribed", feed: msg.feed, product_ids: msg.product_ids }));
+    });
+    ctl.futuresEmit = (payload) => { try { ws.send(JSON.stringify(payload)); } catch (e) { /* closed */ } };
   });
   ctl.emit = (payload) => [...open].forEach((ws) => { try { ws.send(JSON.stringify(payload)); } catch (e) { /* closed */ } });
   ctl.ohlc = (symbol, interval, c, type) => ctl.emit({ channel: "ohlc", type: type || "update", data: [{

@@ -16,11 +16,11 @@ const WK = require("../engine/wickless.js");
 
 const MIN = 60000, HOUR = 60 * MIN, DAY = 24 * HOUR;
 const TF_MS = { "5m": 5 * MIN, "15m": 15 * MIN, "1h": HOUR, "4h": 4 * HOUR, "1d": DAY };
-const COINS = ["ADA", "ALGO", "ATOM", "BNB", "BTC", "CRV", "DOGE", "DOT", "ETH", "JTO", "JUP", "LINK", "LTC", "SOL", "XRP"];
+const COINS = require("../engine/markets.js").COINS; // every market of engine/markets.js
 const AFTER = 36 * HOUR; // the longest a trade is held (the trader, 2026-11-11: "a day and a half maximum")
 const VERSION = "base-v1";
 // the version of the engine code that built the rows: a change to any of these files is a new build
-const ENGINE = ["market.js", "wickless.js"].map((f) => fs.readFileSync(path.join(__dirname, "..", "engine", f))).reduce((h, b) => h.update(b), crypto.createHash("sha1")).update(fs.readFileSync(__filename)).digest("hex").slice(0, 12);
+const ENGINE = ["market.js", "markets.js", "wickless.js"].map((f) => fs.readFileSync(path.join(__dirname, "..", "engine", f))).reduce((h, b) => h.update(b), crypto.createHash("sha1")).update(fs.readFileSync(__filename)).digest("hex").slice(0, 12);
 
 function atr14(bars) { const out = new Float64Array(bars.length).fill(NaN); let a = NaN; for (let i = 1; i < bars.length; i++) { const b = bars[i], p = bars[i - 1].close, tr = Math.max(b.high - b.low, Math.abs(b.high - p), Math.abs(b.low - p)); a = i < 14 ? NaN : Number.isNaN(a) ? tr : (a * 13 + tr) / 14; out[i] = a; } return out; }
 function rvol20(bars) { const out = new Float64Array(bars.length).fill(NaN); let s = 0; for (let i = 0; i < bars.length; i++) { if (i >= 20) { out[i] = s / 20 > 0 ? bars[i].volume / (s / 20) : NaN; s -= bars[i - 20].volume; } s += bars[i].volume; } return out; }

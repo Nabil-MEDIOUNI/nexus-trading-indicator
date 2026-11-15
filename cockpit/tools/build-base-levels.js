@@ -20,7 +20,7 @@ const FVG = require("../engine/fvg.js");
 const OB = require("../engine/order-blocks.js");
 
 const MIN = 60000, HOUR = 60 * MIN, DAY = 24 * HOUR, WEEK = 7 * DAY;
-const COINS = ["ADA", "ALGO", "ATOM", "BNB", "BTC", "CRV", "DOGE", "DOT", "ETH", "JTO", "JUP", "LINK", "LTC", "SOL", "XRP"];
+const COINS = require("../engine/markets.js").COINS; // every market of engine/markets.js
 const ZONE_TF = { "15m": 15 * MIN, "1h": HOUR };
 const MONDAY = Date.UTC(1970, 0, 5); // a Monday, the start of the weeks
 

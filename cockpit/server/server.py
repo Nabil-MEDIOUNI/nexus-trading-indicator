@@ -408,7 +408,7 @@ def set_settings(body):
                 "passPct": (1, 100),
                 "floorPct": (1, 100),
                 "dayStopR": (0.1, 10),
-                "sameSideMax": (1, 15),
+                "sameSideMax": (1, len(candle_store.PAIRS)),
                 "perDayMax": (1, 50),
                 "dayBudgetPct": (
                     0.1,
@@ -701,7 +701,7 @@ def heartbeat_line(now_ms=None):
     else:
         late = (now_ms - end) / 60000
         hist = (
-            f"history to {dt.datetime.fromtimestamp(end / 1000, console_log.BERLIN):%H:%M} on all {len(candle_store.PAIRS)} coins"
+            f"history to {dt.datetime.fromtimestamp(end / 1000, console_log.BERLIN):%H:%M} on all {len(candle_store.PAIRS)} markets"
             + (f" ({round(late)} min behind)" if late > 3 else "")
         )
     if DETECTOR is None:
@@ -1841,11 +1841,14 @@ def long_candles(coin, tf, frm, to, now=None):
     days = []
     if cut <= to and cut < now:
         try:
+            # 2026-11-15: a market with no history yet (just listed or just added) asked for every day of a 1000 week window,
+            # over the most one answer may hold, and got no candle at all: the newest days it may hold are asked
+            day_end = min(to + 31 * 86400000, now)
             got = candles().get(
                 coin,
                 "1d",
-                max(frm, cut),
-                min(to + 31 * 86400000, now),
+                max(frm, cut, day_end - (candle_store.MAX_ROWS - 10) * 86400000),
+                day_end,
                 with_forming=True,
             )
             days = [list(r) for r in got["candles"]] + (
@@ -2569,7 +2572,7 @@ def after_detection(rows):
     else:
         st = t["states"]
         what = (
-            f"{n} setup{'s' if n != 1 else ''} on 15 coins: {st.get('forming', 0)} forming, {st.get('entry', 0)} waiting "
+            f"{n} setup{'s' if n != 1 else ''} on {len(candle_store.PAIRS)} markets: {st.get('forming', 0)} forming, {st.get('entry', 0)} waiting "
             f"for their entry, {st.get('active', 0)} in trade"
         )
     runs = (

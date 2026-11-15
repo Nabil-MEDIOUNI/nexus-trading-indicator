@@ -13,7 +13,7 @@ const { DatabaseSync } = require("node:sqlite");
 const { sha256 } = require("../../engine/canonical.js");
 
 const MIN = 60000;
-const COINS = ["BTC", "ETH", "SOL", "XRP", "DOGE", "LTC", "ADA", "ALGO", "BNB", "DOT", "JUP", "ATOM", "CRV", "LINK", "JTO"];
+const COINS = require("../../engine/markets.js").COINS; // every market of engine/markets.js
 const GROUP_A = new Set(["BTC", "ETH", "SOL", "XRP", "DOGE", "LTC", "ADA", "ALGO"]);
 // The fixed study period: 4 years that the Kraken archive covers for every coin (D29 era studies), so a study does not depend on
 // the gap fill and runs the same every time. Windows: year 1 starts 2022-07-01.

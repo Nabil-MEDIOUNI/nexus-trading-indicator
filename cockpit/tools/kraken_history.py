@@ -1,8 +1,10 @@
 #!/usr/bin/env python3
 """Build and check the Kraken candle history (cockpit/server/kraken_history.py).
 
-  python cockpit/tools/kraken_history.py import [COINS]   1m candles from Kraken's archive, read remotely, to 30 June 2026
-  python cockpit/tools/kraken_history.py fill [COINS]     the gap from the archive's end to now, from Kraken's trades API
+  python cockpit/tools/kraken_history.py import [COINS]   1m candles from Kraken's archives, read remotely: the full one to
+                                                        30 June 2026, then the quarterly ones (to 30 September 2026)
+  python cockpit/tools/kraken_history.py fill [COINS]     the gap from the archives' end to now, from Kraken's trades API (a
+                                                        futures market: all of it, from Kraken's futures candles)
   python cockpit/tools/kraken_history.py purge-fill [COINS] remove what the fill wrote, to fill again from the archive's end
   python cockpit/tools/kraken_history.py agg [COINS]      rebuild 5m, 15m, 1h, 4h, 1d, 1w and 1M from 1m
   python cockpit/tools/kraken_history.py check-archive [COINS]  compare the built 5m to 1d with Kraken's own archive files
@@ -11,7 +13,7 @@
                                                                 the last 120 against its 4-hour candles, and repair what
                                                                 differs from Kraken's trades
   python cockpit/tools/kraken_history.py status [COINS]
-COINS: comma separated (default all 15). The database: NEXUS_KRAKEN_DB or %LOCALAPPDATA%\\nexus-cockpit\\kraken-history.sqlite.
+COINS: comma separated (default every market of engine/markets.js). The database: NEXUS_KRAKEN_DB or %LOCALAPPDATA%\\nexus-cockpit\\kraken-history.sqlite.
 Every step can be stopped and run again; it continues from where the data ends.
 """
 
@@ -45,22 +47,76 @@ def fmt(ms):
     return time.strftime("%Y-%m-%d %H:%M", time.gmtime(ms / 1000)) if ms else "-"
 
 
+def is_futures(coin):
+    return K.markets.is_futures_pair(K.PAIRS[coin])
+
+
+def first_trade_ms(coin):
+    """The minute of a spot coin's first trade on Kraken (its trades from the beginning), for a coin in no archive."""
+    trades, _ = K.fetch_trades(K.PAIRS[coin], 0)
+    return int(trades[0][2] * 1000) // MIN * MIN if trades else None
+
+
 def cmd_import(h, coins):
-    r = K.RemoteParts()
-    z = zipfile.ZipFile(r)
-    members = K.archive_members(z)
+    """Spot coins: the full archive for a coin with no history yet, then each quarterly archive the coin is not covered past.
+    A futures market is in no archive: `fill` reads all of it from Kraken's futures candles."""
+    spot = [c for c in coins if not is_futures(c)]
     for coin in coins:
-        if h.covered_until(coin):
+        if is_futures(coin):
+            print(
+                f"{coin}: a futures market ({K.PAIRS[coin]}), its history comes with fill",
+                flush=True,
+            )
+    new = [c for c in spot if not h.covered_until(c)]
+    for coin in spot:
+        if coin not in new:
             print(
                 f"{coin}: already imported, covered to {fmt(h.covered_until(coin))} UTC"
             )
+    if new:
+        r = K.RemoteParts()
+        z = zipfile.ZipFile(r)
+        members = K.archive_members(z)
+        for coin in new:
+            if coin not in members:
+                print(f"{coin}: not in the full archive (listed after it)", flush=True)
+                continue
+            t0 = time.time()
+            n, a, b = h.import_archive_member(coin, z, members[coin])
+            print(
+                f"{coin}: {n} candles, {fmt(a)} to {fmt(b)} UTC, {time.time() - t0:.0f} s, {r.fetched / 1e6:.0f} MB read so far",
+                flush=True,
+            )
+    for name, q0, q1 in K.QUARTERS:
+        todo = [c for c in spot if (h.covered_until(c) or 0) < q1]
+        if not todo:
             continue
-        t0 = time.time()
-        n, a, b = h.import_archive_member(coin, z, members[coin])
-        print(
-            f"{coin}: {n} candles, {fmt(a)} to {fmt(b)} UTC, {time.time() - t0:.0f} s, {r.fetched / 1e6:.0f} MB read so far",
-            flush=True,
-        )
+        r = K.RemoteParts(name=name, parts=0)
+        z = zipfile.ZipFile(r)
+        members = K.archive_members(z)
+        for coin in todo:
+            cov = h.covered_until(coin)
+            if coin not in members:
+                print(f"{coin}: not in {name}", flush=True)
+                continue
+            if cov and cov < q0:
+                print(
+                    f"{coin}: covered only to {fmt(cov)} UTC, before {name} starts: fill closes it, {name} is left out",
+                    flush=True,
+                )
+                continue
+            t0 = time.time()
+            n, a, b = h.import_archive_member(
+                coin, z, members[coin], start_ms=q0, end_ms=q1
+            )
+            h.rebuild_agg(coin, frm=q0 if cov else None)
+            print(
+                f"{coin}: {name}, {n} candles, {fmt(a)} to {fmt(b)} UTC, {time.time() - t0:.0f} s",
+                flush=True,
+            )
+    for coin in spot:
+        if not h.covered_until(coin):
+            print(f"{coin}: in no archive, fill starts at its first trade", flush=True)
 
 
 def cmd_fill(h, coins, slice_calls=200):
@@ -70,8 +126,16 @@ def cmd_fill(h, coins, slice_calls=200):
         t0, calls = time.time(), 0
         while True:
             before = h.covered_until(coin)
+            start = None
+            if before is None and not is_futures(coin):
+                start = first_trade_ms(
+                    coin
+                )  # a coin in no archive starts at its first trade
             n = h.fill_trades(
-                coin, log=lambda m: print(m, flush=True), max_calls=slice_calls
+                coin,
+                log=lambda m: print(m, flush=True),
+                max_calls=slice_calls,
+                start_ms=start,
             )
             calls += n
             h.rebuild_agg(coin, frm=before)  # the buckets the slice touched
@@ -141,6 +205,11 @@ def cmd_check_archive(h, coins):
     bad = 0
     for coin in coins:
         pair = K.PAIRS[coin]
+        if is_futures(coin) or f"{pair}_1.csv" not in names:
+            print(
+                f"{coin}: not in the full archive, nothing to check against", flush=True
+            )
+            continue
         for tf, m in ARCHIVE_TF.items():
             theirs = {}
             with z.open(names[f"{pair}_{m}.csv"]) as raw:
@@ -167,7 +236,9 @@ def cmd_check_live(h, coins):
     bad = 0
     for coin in coins:
         for tf, m in {"1m": 1, **ARCHIVE_TF}.items():
-            rows = K.fetch_ohlc(K.PAIRS[coin], m)[
+            # a futures market: its last 720 candles too (its feed answers from the date asked, not from the end)
+            since = int(time.time()) - 720 * m * 60 if is_futures(coin) else 0
+            rows = K.fetch_ohlc(K.PAIRS[coin], m, since)[
                 :-1
             ]  # the last row is the open candle
             theirs = {

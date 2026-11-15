@@ -1,5 +1,5 @@
 // Live detection of the validated setups (D143, plan 10.9; D145): every few minutes, from the Kraken history the keeper keeps
-// current, the setups the research holds run on today's and yesterday's candles of the 15 coins with the same engines as their
+// current, the setups the research holds run on today's and yesterday's candles of every market with the same engines as their
 // studies: the trader's London setup (engine/killzone-setups.js, D134) and the autopsy program's setups
 // (cockpit/setups/setups.json, read through engine/autopsy-rules.js, the module the research used). The second
 // round's nine and the Judas swings left with D145 (under 60 percent); their record stays in the research.
