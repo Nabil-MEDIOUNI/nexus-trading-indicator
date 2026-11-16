@@ -140,3 +140,28 @@ understood it". So, in this order, and no conclusion is written before step 3:
    close beyond, a lower timeframe CHoCH), then what came after. Patterns are written as hypotheses with their counts.
 3. **The numbers:** each hypothesis of the atlas, written as a rule before its run, tested on years 1 to 3 against the
    twin, then once on year 4.
+
+## 2026-11-16 12:31 Berlin (06:31 New York): 1H up to the weekly, the entry methods
+
+The trader: "should be working with 1h up to weekly, entry on lower timeframes confirmation as I said, mix of bias and EMAs
+and market structure and liquidity, there's many to help you learn, and FVG at the same spot as 0.5, we are learning entry
+methods here". Added before any try 4 number:
+
+**The timeframes of the leg:** 1H, 4H, daily and **weekly** (weeks from Monday 00:00 UTC, built from the daily candles),
+the weekly's time limit 90 days. **The lower timeframe of the confirmation**, one step down and two: 1H on 5m and 15m, 4H on
+15m and 1H... read as the 15m and the 1H, daily on the 1H and 4H... read as the 15m and the 1H, weekly on the 1H and the 4H.
+
+**The entry methods, each counted, the study is about learning which holds and when:**
+- E1: the limit at the 0.5.
+- E2: the lower timeframe internal CHoCH the leg's way after the 0.5 is reached, at the next minute's open.
+- E3: E2's CHoCH, then the come back into the gap it left (the limit at the near edge of its FVG, `engine/fvg.js` on that
+  lower timeframe, alive 4 hours).
+- E4: **the FVG at the 0.5**: a fair value gap of the leg's own timeframe, inside the leg, untouched, that holds the 0.5
+  (its low under it and its high over it). The limit at its near edge.
+- E5: E2 only when E4's FVG holds the 0.5.
+Each with the stop beyond the 1 and beyond the retracement's extreme, the targets -0.236 and -0.618, 1R to 10R, R in the
+order's risk. The retracement trade B (0 back to 0.5) stays as in try 3, its confirmation on the same lower timeframes.
+
+**Every entry is read with its context, all at the entry:** the weekly, daily and 4H swing bias, the EMA on the leg's
+timeframe and on the confirmation's, the liquidity the 1 took (swept a level or a pivot), swingToo, the killzone, the FVG
+at the 0.5. The atlas reads them on the chart first, the numbers come after.
