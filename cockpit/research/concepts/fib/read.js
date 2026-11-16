@@ -32,6 +32,7 @@ function tradesOf(x) {
   for (const tg of ["t236", "t618"]) {
     if (x.E1) out.push(["E1 limit at 0.5", "beyond 1", tg, x.E1[tg]]);
     if (x.e4 && x.e4.trade) out.push(["E4 limit at the FVG on the 0.5", "beyond 1", tg, x.e4.trade[tg]]);
+    if (x.E6 && x.E6.trade) out.push(["E6 the 0.382 before the 0.618", "beyond 1", tg, x.E6.trade[tg]]);
     for (const [lt, v] of Object.entries(x.lt || {})) {
       if (!v || typeof v !== "object") continue;
       for (const st of ["beyond1", "beyondExtreme"]) {
@@ -61,6 +62,34 @@ for (const tf of ["1h", "4h", "1d", "1w"]) {
     const w = boot(real.map((x) => ({ t: x.t, v: x.q.exit === "target" ? 1 : 0 }))), ch = real.length ? real.reduce((s2, x) => s2 + x.q.chance, 0) / real.length : null;
     out.push(`| ${tf} | ${m} | ${s} | ${t} | ${yn} | ${pc(w)} | ${ch == null ? "-" : (100 * ch).toFixed(1)} | ${rr(boot(real.map((x) => ({ t: x.t, v: Rof(x.q) }))))} | ${rr(boot(twin.map((x) => ({ t: x.t, v: Rof(x.q) }))))} |`);
   }
+}
+// the atlas's hypotheses (rules.md 13:13), each split against its complement, years 1 to 3 and year 4
+const bias = (c) => (!c ? null : c.d === "with" && c.h4 === "with" ? "both with" : c.d === "against" && c.h4 === "against" ? "both against" : "mixed");
+const SPLITS = [
+  ["H2 the fill's killzone", (l) => l.ctx && l.ctx.kz],
+  ["H3 the daily and 4H bias at the fill", (l) => bias(l.ctx)],
+  ["H3b both with, the fill outside a killzone", (l) => (l.ctx ? (bias(l.ctx) === "both with" && l.ctx.kz === "none" ? "yes" : "no") : null)],
+  ["H6 the sweep at the 1", (l) => (l.liq ? "swept" : "no sweep")],
+  ["H6 the FVG at the 0.5", (l) => (l.fvgAtHalf ? "FVG at 0.5" : "none")],
+  ["H6 the EMA at the fill", (l) => l.ctx && l.ctx.ema],
+];
+out.push("", "## The atlas's hypotheses on E1 (the limit at the 0.5, the stop beyond the 1, target -0.236)", "", "| Timeframe | Split | Value | Years | Win rate | Chance | R a trade |", "|---|---|---|---|---|---|---|");
+for (const tf of ["1h", "4h", "1d", "1w"]) for (const [sn, sf] of SPLITS) {
+  const q = (l) => l.E1.t236, legs = L.filter((l) => l.tf === tf && l.kind === "internal" && l.E1 && played(q(l)));
+  for (const v of [...new Set(legs.map(sf).filter((x) => x != null))].sort()) for (const [yn, yf] of YRS) {
+    const xs = legs.filter((l) => sf(l) === v && yf(l));
+    if (!xs.length) continue;
+    const ch = xs.reduce((a, l) => a + q(l).chance, 0) / xs.length;
+    out.push(`| ${tf} | ${sn} | ${v} | ${yn} | ${pc(boot(xs.map((l) => ({ t: l.at, v: q(l).exit === "target" ? 1 : 0 }))))} | ${(100 * ch).toFixed(1)} | ${rr(boot(xs.map((l) => ({ t: l.at, v: Rof(q(l)) }))))} |`);
+  }
+}
+out.push("", "## H4: the lower timeframe CHoCH before or after the 0.618 (E2, the stop beyond the 1, target -0.236)", "", "| Timeframe | Lower | 0.618 before the CHoCH | Years | Win rate | Chance | R a trade |", "|---|---|---|---|---|---|---|");
+for (const tf of ["1h", "4h", "1d", "1w"]) for (const lt of ["5m", "15m", "1h", "4h"]) for (const deep of [false, true]) for (const [yn, yf] of YRS) {
+  const q = (l) => l.lt[lt].E2.beyond1.t236;
+  const xs = L.filter((l) => l.tf === tf && l.kind === "internal" && yf(l) && l.lt && l.lt[lt] && typeof l.lt[lt] === "object" && l.lt[lt].deep618 === deep && played(q(l)));
+  if (!xs.length) continue;
+  const ch = xs.reduce((a, l) => a + q(l).chance, 0) / xs.length;
+  out.push(`| ${tf} | ${lt} | ${deep ? "yes" : "no"} | ${yn} | ${pc(boot(xs.map((l) => ({ t: l.at, v: q(l).exit === "target" ? 1 : 0 }))))} | ${(100 * ch).toFixed(1)} | ${rr(boot(xs.map((l) => ({ t: l.at, v: Rof(q(l)) }))))} |`);
 }
 fs.writeFileSync(DOC, out.join("\n") + "\n");
 console.log(`legs ${L.length}, written ${DOC}`);
