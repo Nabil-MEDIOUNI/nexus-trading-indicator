@@ -1,5 +1,6 @@
-// The read of the Fibonacci study (docs/concepts/fibonacci/rules.md): Q1 to Q4 by timeframe, kind and clean flag, years 1 to
-// 3 and year 4 apart, against chance and the twins, with 95 percent intervals from whole UTC days resampled (2,000 draws).
+// The numbers of the fib study (docs/concepts/fibonacci/rules.md, step 3 of 12:28): every entry method of try 4 by timeframe,
+// stop and target, years 1 to 3 and year 4 apart, against chance and the twins, with 95 percent intervals from whole UTC days
+// resampled (2,000 draws). R is counted in the order's risk (12:18): a target pays reward over risk, a stop costs 1R.
 // Run: node read.js   reads <data home>/concepts/fib/*.jsonl, writes docs/concepts/fibonacci/read.md
 "use strict";
 const fs = require("fs");
@@ -12,7 +13,6 @@ const L = [];
 for (const m of M.WATCHLIST) { const f = path.join(DIR, `${m}.jsonl`); if (fs.existsSync(f)) for (const l of fs.readFileSync(f, "utf8").split("\n")) if (l) L.push(JSON.parse(l)); }
 let seed = 7; const rnd = () => ((seed = (Math.imul(seed, 1103515245) + 12345) >>> 0) / 4294967296);
 const day = (t) => Math.floor(t / 86400000);
-// mean of f over items with a 95 percent interval from whole days resampled; items: [{ t, v }]
 function boot(items) {
   if (!items.length) return null;
   const byDay = new Map(); for (const x of items) { const d = day(x.t); if (!byDay.has(d)) byDay.set(d, []); byDay.get(d).push(x.v); }
@@ -23,42 +23,44 @@ function boot(items) {
 }
 const pc = (b) => (b ? `${(100 * b.mean).toFixed(1)} (${(100 * b.lo).toFixed(1)} to ${(100 * b.hi).toFixed(1)}), ${b.n}` : "-");
 const rr = (b) => (b ? `${b.mean >= 0 ? "+" : ""}${b.mean.toFixed(3)} (${b.lo.toFixed(3)} to ${b.hi.toFixed(3)}), ${b.n}` : "-");
-const decided = (q) => q && typeof q === "object";
-// rules.md 12:40, Q3 try 2: a trade paying more than 10R (a stop of a tick or two) is skipped
-const TOO_TIGHT = 10;
-const played = (q) => decided(q) && (q.exit === "target" || q.exit === "stop") && q.rr <= TOO_TIGHT;
-const twinItems = (xs, f) => xs.flatMap((l) => (l.twins || []).filter(Boolean).map((t) => f(t, l)).filter((x) => x));
+const played = (q) => q && typeof q === "object" && (q.exit === "target" || q.exit === "stop");
+const Rof = (q) => (q.exit === "target" ? q.rr : -1);
 
-const out = ["# The Fibonacci study: the read", "", `Read ${new Date().toISOString().slice(0, 10)} by \`cockpit/research/concepts/fib/read.js\` from ${L.length} legs on ${new Set(L.map((l) => l.coin)).size} markets. Each cell: the share or the R a trade, its 95 percent interval from whole days resampled, and the count. Y1 to 3 describe, Y4 checks, Y5 sealed.`, ""];
-const GROUPS = [];
-for (const tf of ["1h", "4h"]) for (const kind of ["internal", "swing"]) for (const [cn, cf] of [["all", () => true], ["displacement", (l) => l.disp], ["liquidity", (l) => l.liq], ["clean (both)", (l) => l.disp && l.liq]]) GROUPS.push({ name: `${tf} ${kind}, ${cn}`, f: (l) => l.tf === tf && l.kind === kind && cf(l) });
+// every played trade of a leg (or a twin) as [method, stop, target, trade]
+function tradesOf(x) {
+  const out = [];
+  for (const tg of ["t236", "t618"]) {
+    if (x.E1) out.push(["E1 limit at 0.5", "beyond 1", tg, x.E1[tg]]);
+    if (x.e4 && x.e4.trade) out.push(["E4 limit at the FVG on the 0.5", "beyond 1", tg, x.e4.trade[tg]]);
+    for (const [lt, v] of Object.entries(x.lt || {})) {
+      if (!v || typeof v !== "object") continue;
+      for (const st of ["beyond1", "beyondExtreme"]) {
+        const sn = st === "beyond1" ? "beyond 1" : "beyond the retracement";
+        if (v.E2) out.push([`E2 ${lt} CHoCH market`, sn, tg, v.E2[st][tg]]);
+        if (v.E3 && typeof v.E3 === "object") out.push([`E3 ${lt} come back to its FVG`, sn, tg, v.E3[st][tg]]);
+      }
+    }
+  }
+  for (const [lt, v] of Object.entries(x.B || {})) if (v && typeof v === "object") out.push([`B ${lt} retracement 0 to 0.5`, "beyond 0", "0.5", v.B1]);
+  return out.filter((t) => played(t[3]));
+}
+
 const YRS = [["Y1 to 3", (l) => l.year <= 3], ["Y4", (l) => l.year === 4]];
-
-out.push("## Q1, the come back to the 0.5 before the origin breaks", "", "| Group | Years | Filled, percent | Twin filled |", "|---|---|---|---|");
-for (const g of GROUPS) for (const [yn, yf] of YRS) {
-  const xs = L.filter((l) => g.f(l) && yf(l));
-  out.push(`| ${g.name} | ${yn} | ${pc(boot(xs.map((l) => ({ t: l.at, v: l.q1 === "filled" ? 1 : 0 }))))} | ${pc(boot(twinItems(xs, (t, l) => ({ t: l.at, v: t.q1 === "filled" ? 1 : 0 }))))} |`);
-}
-out.push("", "## Q2, from the 0.5: a new leg extreme before the origin breaks (chance 50)", "", "| Group | Years | Continued, percent | Twin continued |", "|---|---|---|---|");
-for (const g of GROUPS) for (const [yn, yf] of YRS) {
-  const xs = L.filter((l) => g.f(l) && yf(l));
-  const one = (q2, t) => (q2 === "continued" || q2 === "failed" ? { t, v: q2 === "continued" ? 1 : 0 } : null);
-  out.push(`| ${g.name} | ${yn} | ${pc(boot(xs.map((l) => one(l.q2, l.at)).filter(Boolean)))} | ${pc(boot(twinItems(xs, (t, l) => one(t.q2, l.at))))} |`);
-}
-out.push("", "## Q3, the 5m CHoCH entry after the fill, the target the leg's end, 1R to 10R (rules.md 12:40)", "", "| Group | Years | Entry | Win rate | Chance | R a trade | Twin R a trade |", "|---|---|---|---|---|---|---|");
-for (const g of GROUPS) for (const [yn, yf] of YRS) for (const en of ["market", "comeBack"]) {
-  const xs = L.filter((l) => g.f(l) && yf(l)), tr = xs.filter((l) => decided(l.q3) && played(l.q3[en]));
-  const w = boot(tr.map((l) => ({ t: l.at, v: l.q3[en].exit === "target" ? 1 : 0 }))), ch = tr.length ? tr.reduce((s, l) => s + l.q3[en].chance, 0) / tr.length : null;
-  const R = boot(tr.map((l) => ({ t: l.at, v: l.q3[en].exit === "target" ? l.q3[en].rr : -1 })));
-  const tR = boot(twinItems(xs, (t, l) => (decided(t.q3) && played(t.q3[en]) ? { t: l.at, v: t.q3[en].exit === "target" ? t.q3[en].rr : -1 } : null)));
-  out.push(`| ${g.name} | ${yn} | ${en === "market" ? "market" : "come back"} | ${pc(w)} | ${ch == null ? "-" : (100 * ch).toFixed(1)} | ${rr(R)} | ${rr(tR)} |`);
-}
-out.push("", "## Q4, the context at the fill (every leg of the timeframe and kind, Q2 and the come back R)", "", "| Group | Split | Value | Years | Q2 continued, percent | Q3 come back R a trade |", "|---|---|---|---|---|---|");
-for (const tf of ["1h", "4h"]) for (const kind of ["internal", "swing"]) for (const [sn, sf, vals] of [["daily bias", (l) => l.ctx && l.ctx.d, ["with", "against", "mixed"]], ["4H bias", (l) => l.ctx && l.ctx.h4, ["with", "against", "mixed"]], ["EMA on the CHoCH timeframe", (l) => l.ctx && l.ctx.ema, ["with", "against", "flat"]], ["killzone of the fill", (l) => l.ctx && l.ctx.kz, ["London", "NY AM", "NY PM", "none"]]]) for (const v of vals) for (const [yn, yf] of YRS) {
-  const xs = L.filter((l) => l.tf === tf && l.kind === kind && sf(l) === v && yf(l));
-  const q2 = boot(xs.filter((l) => l.q2 === "continued" || l.q2 === "failed").map((l) => ({ t: l.at, v: l.q2 === "continued" ? 1 : 0 })));
-  const tr = xs.filter((l) => decided(l.q3) && played(l.q3.comeBack));
-  out.push(`| ${tf} ${kind} | ${sn} | ${v} | ${yn} | ${pc(q2)} | ${rr(boot(tr.map((l) => ({ t: l.at, v: l.q3.comeBack.exit === "target" ? l.q3.comeBack.rr : -1 }))))} |`);
+const out = ["# The fib study: the numbers", "", `Read ${new Date().toISOString().slice(0, 10)} by \`cockpit/research/concepts/fib/read.js\` from ${L.length} legs on ${new Set(L.map((l) => l.coin)).size} markets, internal CHoCHs. Each cell: the value, its 95 percent interval from whole days resampled, the count. R in the order's risk. Y1 to 3 describe, Y4 checks, Y5 sealed.`, ""];
+out.push("## Every entry method", "", "| Timeframe | Method | Stop | Target | Years | Win rate | Chance | R a trade | Twin R a trade |", "|---|---|---|---|---|---|---|---|---|");
+for (const tf of ["1h", "4h", "1d", "1w"]) {
+  const legs = L.filter((l) => l.tf === tf && l.kind === "internal");
+  const groups = new Map();
+  for (const l of legs) {
+    for (const [m, s, t, q] of tradesOf(l)) { const k = `${m}|${s}|${t}`; if (!groups.has(k)) groups.set(k, { real: [], twin: [] }); groups.get(k).real.push({ t: l.at, y: l.year, q }); }
+    for (const tw of l.twins || []) if (tw) for (const [m, s, t, q] of tradesOf(tw)) { const k = `${m}|${s}|${t}`; if (!groups.has(k)) groups.set(k, { real: [], twin: [] }); groups.get(k).twin.push({ t: l.at, y: l.year, q }); }
+  }
+  for (const [k, g] of [...groups].sort((a, b) => (a[0] < b[0] ? -1 : 1))) for (const [yn] of YRS) {
+    const yf = yn === "Y4" ? (x) => x.y === 4 : (x) => x.y <= 3, real = g.real.filter(yf), twin = g.twin.filter(yf);
+    const [m, s, t] = k.split("|");
+    const w = boot(real.map((x) => ({ t: x.t, v: x.q.exit === "target" ? 1 : 0 }))), ch = real.length ? real.reduce((s2, x) => s2 + x.q.chance, 0) / real.length : null;
+    out.push(`| ${tf} | ${m} | ${s} | ${t} | ${yn} | ${pc(w)} | ${ch == null ? "-" : (100 * ch).toFixed(1)} | ${rr(boot(real.map((x) => ({ t: x.t, v: Rof(x.q) }))))} | ${rr(boot(twin.map((x) => ({ t: x.t, v: Rof(x.q) }))))} |`);
+  }
 }
 fs.writeFileSync(DOC, out.join("\n") + "\n");
 console.log(`legs ${L.length}, written ${DOC}`);

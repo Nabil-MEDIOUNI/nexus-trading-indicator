@@ -166,7 +166,7 @@ order's risk. The retracement trade B (0 back to 0.5) stays as in try 3, its con
 timeframe and on the confirmation's, the liquidity the 1 took (swept a level or a pivot), swingToo, the killzone, the FVG
 at the 0.5. The atlas reads them on the chart first, the numbers come after.
 
-## 2026-11-16 13:20 Berlin (07:20 New York): the atlas's hypotheses, written before their numbers
+## 2026-11-16 13:13 Berlin (07:13 New York): the atlas's hypotheses, written before their numbers
 
 The atlas (52 legs of years 1 to 3, 26 that reached -0.236 before the 1 and 26 that did not, read blind on the chart, notes
 in the data home `concepts/fib/atlas-notes.json`) named these. Each is tested on years 1 to 3 against its own complement and

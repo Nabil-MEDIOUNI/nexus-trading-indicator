@@ -144,13 +144,21 @@ function run(coin) {
     const TG = { t236: lvlOf(origin, end, -0.236), t618: lvlOf(origin, end, -0.618) };
     out.ctx = ctxAt(fillAt, dir, tf);
     out.E1 = twoTargets(dir, fillAt, fill, origin - dir * tick, TG, false, MIN);
+    // E6 (rules.md 13:13, H1): the 0.5 held, price back at the 0.382 before the 0.618, entry at the next minute's open
+    const l382 = lvlOf(origin, end, 0.382), l618 = lvlOf(origin, end, 0.618);
+    out.E6 = "none";
+    for (let j = k + 1; j < n1 - 1 && m1[j].time < lim; j++) {
+      const b = m1[j];
+      if (dir > 0 ? b.low <= l618 : b.high >= l618) { out.E6 = "0.618 first"; break; }
+      if (dir > 0 ? b.high >= l382 : b.low <= l382) { out.E6 = { at: m1[j + 1].time, ctx: ctxAt(m1[j + 1].time, dir, tf), trade: twoTargets(dir, m1[j + 1].time, m1[j + 1].open, origin - dir * tick, TG, true) }; break; }
+    }
     out.lt = {};
-    for (const lt of TFS[tf].lts) out.lt[lt] = confirm(dir, origin, fillAt, fillAt + TFS[tf].ltf, lt, TG, k);
+    for (const lt of TFS[tf].lts) out.lt[lt] = confirm(dir, origin, fillAt, fillAt + TFS[tf].ltf, lt, TG, k, l618);
     return out;
   }
 
   // E2 and E3 on one lower timeframe: its first closed internal CHoCH the leg's way after the fill, the 1 holding until then
-  function confirm(dir, origin, from, until, lt, TG, k0) {
+  function confirm(dir, origin, from, until, lt, TG, k0, l618) {
     const s = TF[lt]; if (!s) return "no candles";
     const lb = s.bars, lms = s.ms;
     let j = closedIdx(lb, lms, from) + 1, kk = k0, low = Infinity, high = -Infinity;
@@ -164,7 +172,8 @@ function run(coin) {
       let ext = dir > 0 ? Infinity : -Infinity, ei = e.pivotIdx;
       for (let q = e.pivotIdx; q <= j; q++) { const v = dir > 0 ? lb[q].low : lb[q].high; if (dir > 0 ? v <= ext : v >= ext) { ext = v; ei = q; } }
       const k1 = at(close); if (k1 >= n1) return "no candles";
-      const entry = m1[k1].open, res = { at: close, ctx: ctxAt(close, dir, lt) };
+      // H4 (rules.md 13:13): did price reach the 0.618 between the fill and the CHoCH's close
+      const entry = m1[k1].open, res = { at: close, ctx: ctxAt(close, dir, lt), deep618: dir > 0 ? low <= l618 : high >= l618 };
       res.E2 = { beyond1: twoTargets(dir, close, entry, origin - dir * tick, TG, true), beyondExtreme: twoTargets(dir, close, entry, ext - dir * tick, TG, true) };
       // E3: the come back into the gap the CHoCH's leg left, the one nearest to price, known at the close, alive 4 hours
       const g = s.gaps.filter((z) => z.dir === dir && z.t1 >= lb[ei].time && z.knownAt <= close).sort((a, b) => (dir > 0 ? b.hi - a.hi : a.lo - b.lo))[0];
@@ -268,7 +277,7 @@ function run(coin) {
       if (te === to) { out.push(null); continue; }
       const t0 = bars[r].time + ms, tl = readLeg(dir, to, te, bars[toi].time, t0, tf), B = {};
       for (const lt of TFS[tf].lts) B[lt] = tradeB(dir, to, te, t0, tf, lt);
-      out.push({ q1: tl.q1, q2: tl.q2 || null, fvgAtHalf: tl.fvgAtHalf || null, e4: tl.e4 || null, E1: tl.E1 || null, lt: tl.lt || null, B });
+      out.push({ q1: tl.q1, q2: tl.q2 || null, fvgAtHalf: tl.fvgAtHalf || null, e4: tl.e4 || null, E1: tl.E1 || null, E6: tl.E6 || null, lt: tl.lt || null, B });
     }
     return out;
   }
