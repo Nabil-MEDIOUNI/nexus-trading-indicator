@@ -48,3 +48,21 @@
   timeframe, the FVG at the 0.5, the context at every entry (weekly, daily, 4H bias, EMA, killzone). BTC: 4,276 legs in
   30 seconds. The fib's test passes (3 of 3).
 - **Running:** the full run of 73 markets. **Next:** the atlas (rules 12:28 step 2).
+
+## Round 4, 2026-11-16 13:40 Berlin: the atlas, the hypotheses, the numbers, the lesson
+
+- **The atlas:** 52 legs (15 a timeframe, the weekly only 7 in years 1 to 3), 27 markets, read blind at the 0.5 by a
+  fresh reader, then forward. Its blind verdicts did not pick winners (15 of 29 takes and 11 of 23 skips reached -0.236).
+  It named H1 to H6 (rules 13:13), written before their numbers.
+- **Measured** (`read.md`, 167,207 legs, years 1 to 3 and year 4): the 0.5 comes back in 95 percent of 1H and 4H legs
+  (twin 90 to 95). The limit at the 0.5 loses (1H -0.089R, 4H -0.119R), better than the twin (-0.171, -0.197). E6 at
+  chance. E4 on the 4H +0.035 and +0.077 on 171 and 113 trades (twin -0.012). The 5m CHoCH at the 0.5 of a 1H leg, the stop
+  beyond the retracement: +0.120R (+0.087 to +0.153) and +0.179R (+0.125 to +0.235), the twin +0.137 and +0.170: a general
+  mechanic. E3 loses. B on the 1H 5m +0.061 and +0.064 (twin +0.091). H2, H3, H3b, H6: no split above chance. H4: a higher
+  win rate from a nearer entry, chance moves with it. The daily and weekly: 81 and 97 percent of trades still open after
+  36 hours.
+- **Learned:** the fib is the story and the place, not the trigger. The limit at the 0.5 alone loses, the context splits
+  the atlas saw were the luck of 52 examples, the lower timeframe CHoCH with the tight stop pays and is a general mechanic,
+  the daily and weekly fib are the draw for day trades, not their entry leg.
+- **Done:** `docs/concepts/fibonacci.md` (check 7), the skill points at it (check 8). **Open for the research:** E4 on
+  more trades, the stop beyond the liquidity beyond the 1, a smallest leg, the accounts of the 5m CHoCH entry.
