@@ -1,8 +1,8 @@
 # The Fibonacci of a clean higher timeframe CHoCH
 
 State: **learning**. The rule of the 1 is open (see the open questions). Nothing here is coded as a rule until the
-trader confirms it. The study of 2026-11-16 (`fibonacci/study-2026-11-16.md`) used a rule for the 1 the trader later
-corrected: its numbers are a record, not this concept's verdict.
+trader confirms it. A first study on 2026-11-16 used a rule for the 1 the trader then corrected, so its numbers were
+dropped. Only what holds whatever the 1 is kept below.
 
 ## In the trader's words
 
@@ -27,7 +27,7 @@ The Cockpit's fib (`cockpit/web/draw-tools.js`), five levels: **1, 0.5, 0, -0.23
 | 1 | Drawn on the leg of a clean internal CHoCH of the 1H, 4H, daily or weekly (the swing leg too when it is clean) | the internal CHoCH of `engine/market.js`, sensitivity 1 | both drawings | written |
 | 2 | **The 1** is where the move that broke structure began | open, see question 1 | BTC daily, SUI 1H | **open** |
 | 3 | **The 0** is the move's extreme, following the leg until price comes back | the extreme from the 1 on | both drawings | written |
-| 4 | Valid until price breaks the 1. Redrawn only when a new leg breaks structure on that timeframe | (outside sources agree, `study-2026-11-16.md` sources) | not yet an example | written, to confirm |
+| 4 | Valid until price breaks the 1. Redrawn only when a new leg breaks structure on that timeframe | outside sources agree (Babypips "when Fibonacci fails", Backtrex ICT Fibonacci guides) | not yet an example | written, to confirm |
 | 5 | The fib is the map. The entry comes from the lower timeframe (the sweep, the change of character, the come back into the gap) | | the trader's words | written |
 | 6 | The two trades: the retracement 0 back to 0.5, the continuation from the 0.5 to -0.236 and -0.618 | | the SUI correction | written |
 | 7 | An FVG at the same spot as the 0.5 strengthens it | the FVG of `engine/fvg.js` holding the 0.5 | not yet an example | written, to confirm |
@@ -48,9 +48,8 @@ The Cockpit's fib (`cockpit/web/draw-tools.js`), five levels: **1, 0.5, 0, -0.23
 2. When the 0.5 is reached, what tells him the map still holds (a lower timeframe CHoCH, an FVG at the 0.5, the bias)?
 3. Is the -0.236 the target every time, or the -0.618 when the higher timeframe points there?
 
-## What is known about the levels (the study, under the old rule of the 1)
+## What is known about the levels
 
-From `fibonacci/study-2026-11-16.md`, true whatever the rule of the 1 (to be read again once rule 2 is confirmed): price
-comes back to the 0.5 of most 1H and 4H legs, so reaching it is normal and what price does there is the question. The
-daily and weekly legs need days to reach -0.236, so for day trades they are the story and the draw. Read every win rate
-with its chance: a nearer entry wins more by geometry.
+From the first study, true whatever the rule of the 1: price comes back to the 0.5 of most 1H and 4H legs, so reaching
+it is normal and what price does there is the question. Daily and weekly legs need days to reach -0.236, so for day
+trades they are the story and the draw. Read every win rate with its chance: a nearer entry wins more by geometry.
