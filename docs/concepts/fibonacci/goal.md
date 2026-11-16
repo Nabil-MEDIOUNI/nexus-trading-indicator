@@ -1,0 +1,32 @@
+# The Fibonacci of a clean higher timeframe CHoCH: the goal sheet
+
+The trader, 2026-11-16: "study Fibonacci use yourself right now on higher time frames and entry on low, we have the tool
+already, study it and make a conclusion and save the concept in main folder learnings on how to use the tool properly with
+bias included and liquidity and killzones and EMAs". And: "the fib I used for clean CHoCH of higher time frame used for
+internal structure, not swing leg necessarily, it can be both at the same time, but what's important used for clean CHoCH of
+higher time frame". Before any new idea starts.
+
+## The deciding test
+
+`docs/concepts/fibonacci.md` answers each question below with numbers from `cockpit/research/concepts/fib/` run on the 73
+markets of `cockpit/engine/markets.js` under the rules written in `rules.md` before the run: years 1 to 3 describe, year 4
+checks, year 5 stays sealed. Each answer stands against its chance (the 0.5 is a coin flip by geometry) and the random twin,
+with the count of tries, and says how to use the tool and when not to.
+
+## The checks
+
+| # | Check | Measure | State |
+|---|---|---|---|
+| 1 | Rules written and committed before any run | `rules.md` section with the clock read, a commit before the run's log | open |
+| 2 | The leg and the fib drawn right | 20 legs drawn on the desk's replay chart, the origin, the end and the 0.5 match what code says, 19 of 20 or better | open |
+| 3 | Q1: how often price comes back to the 0.5 of a clean 1H and 4H CHoCH leg before its origin breaks | rate by timeframe and clean flag, against the twin | open |
+| 4 | Q2: from the 0.5, the continuation (a new leg extreme) before the origin breaks | rate against 50 percent and the twin, years 1 to 3 then year 4 | open |
+| 5 | Q3: the lower timeframe entry at the 0.5 (the 5m CHoCH the leg's way, market and come back), stop beyond the 5m leg origin, target the leg's end, 1R or more | win rate, R a trade against chance and the twin, years 1 to 3 then 4 | open |
+| 6 | Q4: the context: the daily and 4H swing bias, the killzone of the touch, the EMA on the CHoCH timeframe, the liquidity taken at the origin | each split written before, its numbers on years 1 to 3 and 4 | open |
+| 7 | The concept saved in the main folder | `docs/concepts/fibonacci.md`: the definition, the numbers, how to use it, when not to, with bias, liquidity, killzones and EMAs | open |
+| 8 | The skill points at it and holds the outside research | `SKILL.md` and `trading-principles.md` name the concept file, the online research report is in the skill's references | open |
+| 9 | A fresh reviewer finds nothing blocking | a reviewer that never saw the reasoning reads the rules, the code and the document | open |
+
+## Out of scope
+
+A new idea, the chart drawing of the 0.5 (research only for now), the Pine script, order blocks, S/R, RSI, volume.
