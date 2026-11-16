@@ -126,3 +126,17 @@ of the same time frames or lower ones".** The break is the internal CHoCH of tha
 **swingToo**: the timeframes whose swing bias (pivot 10) flips the leg's way between the 1 and the CHoCH's close, the same
 timeframe and the lower ones (for the daily: 1d, 4h, 1h, for the 4H: 4h, 1h, for the 1H: 1h). Read as a split of every
 question, written now, before any try 4 number.
+
+## 2026-11-16 12:28 Berlin (06:28 New York): understanding before any conclusion
+
+The trader: "please analyze and understand it deeply with many examples, you can't conclude anything until you fully
+understood it". So, in this order, and no conclusion is written before step 3:
+1. **The definition:** 20 legs (1H, 4H, daily, internal and swing) checked on the chart, the fib where the trader draws it,
+   19 of 20 or better.
+2. **The atlas:** 60 legs from years 1 to 3 (year 4 stays the check), across markets, drawn by seed, half of them
+   continuing to -0.236 and half not, the reader told no outcome before it has written what it saw at the 0.5. Each read
+   top down and looking left on the Cockpit's replay chart: the 1 and the liquidity it took, the 0, the bias of the daily
+   and 4H, the killzone, the EMAs, the FVGs inside the leg, how price came to the 0.5 and what it did there (a wick, a
+   close beyond, a lower timeframe CHoCH), then what came after. Patterns are written as hypotheses with their counts.
+3. **The numbers:** each hypothesis of the atlas, written as a rule before its run, tested on years 1 to 3 against the
+   twin, then once on year 4.
