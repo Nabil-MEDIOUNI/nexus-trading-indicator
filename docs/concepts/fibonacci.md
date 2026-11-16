@@ -164,5 +164,8 @@ data home, `concepts/fib/atlas-notes.json`.
   percent open), more on the 4H (36 percent), and makes the daily and weekly rows unreadable as day trades.
 - **Year 4 was printed in the same table as years 1 to 3.** Nothing was chosen or tuned after it was seen. The sealed year
   was not read.
+- **The data is rebuilt, not kept:** `node cockpit/research/concepts/fib/legs.js all` (about 10 minutes, into the data home
+  `concepts/fib/`), then `node cockpit/research/concepts/fib/read.js` writes `fibonacci/read.md` again. Only the atlas's
+  notes and key are kept.
 - **The atlas reader's blind verdicts did not pick winners** (15 of 29 takes and 11 of 23 skips reached -0.236): reading
   the 0.5 by eye was not enough either.
