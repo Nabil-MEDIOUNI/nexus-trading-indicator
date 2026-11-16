@@ -65,7 +65,7 @@
   }
   const ago = (t) => (t ? when.format(new Date(t)) : "");
   const STEPS = [
-    { job: "backtest", title: "Run the backtest", what: "Tests every setup on the last four years. The ones that hold earn a place in shadow, the forward record decides live (docs/the-bar.md).", time: "About 2 hours", at: () => st.candidate && st.candidate.at },
+    { job: "backtest", title: "Run the backtest", what: "Tests every setup on the last four years. The ones that hold earn a place in shadow, the forward record decides live.", time: "About 2 hours", at: () => st.candidate && st.candidate.at },
     { job: "losses", title: "Improve from the losses", what: "For a setup whose last 30 forward trades sit clearly under its backtest, looks for a change that removes losses and keeps the winners.", time: "About 5 minutes", at: () => st.losses && st.losses.at },
     { job: "check", title: "Check the system", what: "Sets yesterday and today as Live showed them beside the same days replayed, and checks every forward entry and exit on the candles.", time: "About 2 minutes", at: () => st.check && (st.check.endedAt || st.check.startedAt) },
   ];

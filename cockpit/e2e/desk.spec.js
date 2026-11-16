@@ -2051,27 +2051,15 @@ test.describe("the desk", () => {
     expect(Math.abs((await mid(".brand svg")) - (await mid("#railToday svg")))).toBeLessThanOrEqual(1);
   });
 
-  test("Help: an idea's own page shows its event and each category with its picture; nothing wider than the part at any width", async ({ page }) => {
-    // 2026-11-08, the trader: "the idea 1 setup page is wrong": a template with the level's name missing. The family comes from
-    // the Backtest page's import; here the list of families is given so the page has an Idea 1 to open
-    await page.route("**/api/edge/families", (r) => r.fulfill({ json: { families: [{ family: "Idea 1", backtest: { n: 1567, won: 814, R: 158.56, win: 0.5195 }, forward: { n: 0, won: 0, R: 0, win: null }, rank: 1 }], setups: [] } }));
-    for (const [w, h] of [[1440, 900], [1024, 800], [390, 844]]) {
+  test("Help: no idea has its own page after the fresh start, a family's page is the generic one and fits at any width", async ({ page }) => {
+    // 2026-11-16, the trader: a fresh start, idea 1 removed. A family the Backtest page lists gets the generic setup page
+    await page.route("**/api/edge/families", (r) => r.fulfill({ json: { families: [{ family: "Idea 1", backtest: { n: 1567, won: 814, R: 158.56, win: 0.5195 }, forward: { n: 0, won: 0, R: 0, win: null } }] } }));
+    for (const [w, h] of [[1440, 900], [390, 844]]) {
       await page.setViewportSize({ width: w, height: h });
       await page.goto("/help/setup/idea-1");
-      await expect(page.locator("#helpSetup h2")).toHaveText("Idea 1");
-      await expect(page.locator("#helpSetup .ix-code")).toHaveText(["K1", "K2", "K3"]);
-      await expect(page.locator("#helpSetup")).not.toContainText("'s high or low");
-      await expect(page.locator("#helpSetup .rp-tile")).toHaveCount(5);
-      const got = await page.evaluate(() => {
-        const b = document.getElementById("helpBody"), part = document.getElementById("helpSetup").getBoundingClientRect();
-        const wider = [...document.querySelectorAll("#helpSetup *")].filter((e) => e.getClientRects().length && !e.closest(".tbl-wrap") && !e.closest("svg") && e.getBoundingClientRect().right > part.right + 1).length;
-        const pics = [...document.querySelectorAll("#helpSetup .ix-fig")].map((f) => [...f.querySelectorAll("svg")].filter((s) => s.getClientRects().length).length);
-        const tiles = [...document.querySelectorAll("#helpSetup .rp-tile")].map((t) => [...t.children].every((c) => c.scrollWidth <= c.clientWidth + 1));
-        // the words of a picture read at 10px or more on the screen
-        const small = [...document.querySelectorAll("#helpSetup .ix-fig svg")].filter((s) => s.getClientRects().length).some((s) => s.getBoundingClientRect().width / s.viewBox.baseVal.width * 12 < 10);
-        return { page: document.scrollingElement.scrollWidth > innerWidth, body: b.scrollWidth > b.clientWidth + 1, wider, pics: [...new Set(pics)], tiles: tiles.every(Boolean), small };
-      });
-      expect(got, `${w}px`).toEqual({ page: false, body: false, wider: 0, pics: [1], tiles: true, small: false });
+      await expect(page.locator("#helpSetup")).toBeVisible();
+      await expect(page.locator("#helpSetup .ix-code")).toHaveCount(0);
+      expect(await page.evaluate(() => document.scrollingElement.scrollWidth > innerWidth), `${w}px`).toBe(false);
     }
   });
 

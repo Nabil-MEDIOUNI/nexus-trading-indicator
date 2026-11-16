@@ -1,4 +1,4 @@
-// What price did after a moment, for every idea (docs/ideas/IDEA_TEMPLATE.md): read(ctx, T, level, high, range, atr,
+// What price did after a moment, for every idea (the skill studying-trade-ideas): read(ctx, T, level, high, range, atr,
 // moments, opposite) gives the closes at the moments, the farthest each way within 24 hours, the opposite level, the first
 // 1m, 5m and 15m change of character, a silence of the exchange making a reading unknown. chochList, silenceIn and rngOf
 // beside it. Moved here from the first study's lib/read.js, 2026-11-06.

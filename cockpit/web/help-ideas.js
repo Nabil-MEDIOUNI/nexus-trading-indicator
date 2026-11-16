@@ -1,8 +1,7 @@
-// The Help page of an idea the trader brought (2026-11-08, the trader: "the idea 1 setup page is wrong"): a family made by an
-// idea study has no variants in setups.json, so the generic page of help-view.js showed a template with the level's name missing.
-// Here each idea says what it really is, in the words of its report (docs/ideas/idea-01/report-phase8.md): the event, each
-// category with its own picture, the book of them together and what does not work. Every number is on the Cockpit's strict
-// player, all 15 coins, 2019 to 2026, in R. help-view.js asks HelpIdeas.has(family) and shows HelpIdeas.html(family) instead.
+// The Help page of an idea the trader brought: a family made by an idea study has no variants in setups.json, so the
+// generic page of help-view.js would show a template. Here each finished idea says what it really is, in the words of its
+// report: the event, each category with its own picture, the book and what does not work, every number in R.
+// help-view.js asks HelpIdeas.has(family) and shows HelpIdeas.html(family) instead.
 (function (root) {
   const esc = (s) => String(s == null ? "" : s).replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]);
   const said = (s) => (typeof plainText === "function" ? plainText(s) : String(s == null ? "" : s));
@@ -41,75 +40,8 @@
   const figure = (o) => `<figure class="ix-fig">${picture(o)}${picture(o, true)}</figure>`;
 
   // ---- the ideas. Words in the trader's own terms, numbers as the report gives them.
-  const IDEAS = {
-    "Idea 1": {
-      kicker: "London setup",
-      lead: "London takes one side of the Asia range. Three ways to trade that touch hold on all 15 coins and in every period since 2019. Each one has its own picture.",
-      tiles: [["Trades a year", "106", "the three together"], ["Won", "55.9%", "of every trade"], ["R a trade", "+0.245R", "on average"], ["Accounts", "21 passed", "1 failed, at 1% risk"], ["Losing run", "7", "losers in a row"]],
-      event: {
-        say: "Every trade of this idea starts from the same moment.",
-        steps: [
-          ["When", "London, 08:00 to 11:00 Berlin (02:00 to 05:00 New York)."],
-          ["The levels", "The Asia high and the Asia low. Both are untouched until London opens."],
-          ["The event", "London touches one of them. That touch starts every trade below."],
-          ["One a day", "One trade per coin and day, the first to fill."],
-        ],
-        pic: { label: "Both Asia levels stay untouched until London, then London touches the Asia high", price: [[172, 136], [192, 150], [212, 122], [230, 100], [246, 80], [262, 96], [282, 88], [306, 110], [330, 102], [352, 118]], touch: [246, 80], notes: [[246, 64, "the touch"]] },
-      },
-      cats: [
-        {
-          code: "K1", name: "The fake move continuation",
-          story: "London first moves the other way, then pushes back through the untaken Asia level. The trade goes with the push.",
-          steps: [
-            ["Entry", "A market order at the first 5m or 15m close beyond the level, or at the first 5m or 15m break with the push."],
-            ["Stop", "One 15m ATR past the far side of the level."],
-            ["Target", "1.2R."],
-            ["Skipped", "When 4 or more coins took the same side by the touch."],
-          ],
-          stats: [["Trades a year", "25 to 41", "for each entry"], ["Won", "55 to 63%", ""], ["R a trade", "+0.20 to +0.36R", ""]],
-          pic: { label: "The fake move continuation: London dips first, then pushes up through the Asia high, a long at the first close beyond", price: [[170, 160], [188, 172], [206, 150], [222, 118], [236, 92], [244, 72], [262, 82], [280, 60], [300, 48], [322, 31]], entry: [244, 72], stop: 106, target: 31, targetWord: "1.2R", notes: [[188, 196, "the fake move"]] },
-        },
-        {
-          code: "K2", name: "The pullback reversal",
-          story: "London pulled back before the touch, and the daily swing runs the trade's way. The trade goes against the sweep.",
-          steps: [
-            ["Entry", "A market order at the close of the 5m change of character against the sweep."],
-            ["Stop", "0.25 of a 15m ATR past the sweep."],
-            ["Target", "1.2R."],
-          ],
-          stats: [["Trades a year", "41", ""], ["Won", "52.5%", ""], ["R a trade", "+0.147R", ""]],
-          pic: { label: "The pullback reversal: London rises, pulls back, sweeps the Asia high, then a 5m change of character down is a short", price: [[168, 112], [184, 98], [200, 124], [214, 132], [230, 104], [244, 70], [256, 84], [266, 78], [278, 96], [296, 110], [314, 120], [334, 134]], entry: [278, 96], stop: 64, target: 134, targetWord: "1.2R", notes: [[207, 152, "the pullback"], [232, 58, "the sweep", "end"]] },
-        },
-        {
-          code: "K3", name: "The 15m reversal",
-          story: "A day that is not straight: London first moved the other way, or pulled back first. Then the 15m changes character against the sweep within 60 minutes.",
-          steps: [
-            ["Entry", "A market order at the close of that 15m change of character."],
-            ["Stop", "At half the sweep, between the level and the sweep's extreme."],
-            ["Target", "2R."],
-          ],
-          stats: [["Trades a year", "9", ""], ["Won", "53.6%", ""], ["R a trade", "+0.591R", ""]],
-          pic: { label: "The 15m reversal: London dips first, then sweeps the Asia high deep, a 15m change of character down is a short", price: [[168, 150], [186, 166], [204, 130], [222, 100], [238, 62], [252, 76], [262, 70], [280, 104], [298, 124], [316, 140], [336, 170]], entry: [280, 104], stop: 71, target: 170, targetWord: "2R", notes: [[186, 202, "the other way first"], [230, 52, "the sweep", "end"]] },
-        },
-      ],
-      book: {
-        say: "The three categories together, one trade per coin and day, the first to fill. Accounts in real order: 1% risk, the day stops after a 1% loss, +10% passes, -6% fails, the next account starts with the next trade. Accounts read passed / failed.",
-        head: ["Period", "Trades a year", "Won", "R a trade", "Accounts at 1%", "At 0.5%", "Losing run"],
-        rows: [
-          ["2019 to 2026", "106", "55.9%", "+0.245R", "21 / 1", "10 / 0", "7"],
-          ["2019 to 2021", "69", "53.4%", "+0.180R", "4 / 1", "2 / 0", "6"],
-          ["2022 to Nov 2025", "125", "57.1%", "+0.278R", "13 / 0", "6 / 0", "7"],
-          ["The last year", "146", "55.5%", "+0.228R", "3 / 0", "1 / 0", "5"],
-        ],
-        after: "Every period is above 0R, and so is each category on its own.",
-      },
-      noise: {
-        say: "Straight days. On about 75% of events London goes straight to the Asia level. There every trade type sits near 0R in every period: the continuation, the break, the 5m and the 15m reversal. The edge lives on the days London first moves the other way or pulls back.",
-        pic: { label: "A straight day: London goes straight up to the Asia high", price: [[172, 140], [196, 126], [218, 108], [238, 80], [256, 92], [276, 74], [300, 96], [326, 82], [352, 98]], touch: [238, 80], notes: [[214, 66, "straight to the level", "end"]] },
-      },
-      source: "Every number is on the Cockpit's strict player, all 15 coins, 2019 to 2026. Everything is in R.",
-    },
-  };
+  // Empty since the fresh start of 2026-11-16: an idea study adds its own entry here when its book is done.
+  const IDEAS = {};
 
   const tile = ([k, v, sub]) => `<div class="rp-tile"><p class="rp-k">${esc(k)}</p><p class="rp-v">${esc(v)}</p>${sub ? `<p class="rp-sub">${esc(said(sub))}</p>` : ""}</div>`;
   const dl = (rows) => `<dl class="help-steps-dl">${rows.map(([k, v]) => `<div><dt>${esc(k)}</dt><dd>${esc(said(v))}</dd></div>`).join("")}</dl>`;

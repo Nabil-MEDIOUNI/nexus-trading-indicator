@@ -1,4 +1,4 @@
-// The candles of a coin for every idea (docs/ideas/IDEA_TEMPLATE.md): load(db, coin, from, to) reads the raw Kraken 1m
+// The candles of a coin for every idea (the skill studying-trade-ideas): load(db, coin, from, to) reads the raw Kraken 1m
 // history and its 5m, 15m, 1H, 4H and Daily aggregates read only, with the warm up every series needs before `from` (BACK),
 // and two days after `to`. lastClosed(bars, ms, T) is the index of the last candle closed by T (nothing that closes after T
 // is ever read), nyamOpenOf(t) New York AM's open of t's New York date, TF_MS the timeframes' lengths. Moved here from the

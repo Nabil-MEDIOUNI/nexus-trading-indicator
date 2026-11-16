@@ -4,7 +4,7 @@
 // TradingView settings are the defaults. Kept on this computer (localStorage), like TradingView keeps a chart's indicators.
 //
 //   Indicators.DEFS[key]          { name, short, inputs: [{ id, label, type: int|float|bool|select|color, def, min, max, step, options, group }] }
-//   Indicators.added()            the keys on the chart, in order ("nexus", "volume")
+//   Indicators.added()            the keys on the chart, in order ("nexus", and "volume" when the trader adds it)
 //   Indicators.values(key)        the inputs, defaults filled in; a module key ("fvg", "liquidity", "srchannel", "rsi") gives that
 //                                 module's own inputs, without their prefix
 //   Indicators.shows(module)      whether a Nexus module is switched on
@@ -83,12 +83,12 @@ const Indicators = (function () {
       ],
     },
   };
-  const START = ["nexus", "volume"];
-  let st = { added: START.slice(), values: {}, v: 6 };
+  const START = ["nexus"]; // Volume off by default since 2026-11-16, the trader adds it from the Indicators menu
+  let st = { added: START.slice(), values: {}, v: 7 };
   try {
     const s = JSON.parse(localStorage.getItem(KEY) || "null");
     if (s && Array.isArray(s.added)) {
-      st = { added: s.added.filter((k) => DEFS[k]), values: s.values || {}, v: 6 };
+      st = { added: s.added.filter((k) => DEFS[k]), values: s.values || {}, v: 7 };
       if (!s.v || s.v < 2) {
         // until 2026-10-03 FVG, Liquidity Swings, S/R channels and RSI were indicators of their own: their values move into Nexus
         const nx = (st.values.nexus = st.values.nexus || {});
@@ -107,6 +107,9 @@ const Indicators = (function () {
       // 2026-11-15: fair value gaps hidden, once, also where they were shown before (the trader can show them again). The
       // wickless candles are gone from the platform, their setting with them
       if (!s.v || s.v < 6) { const nx = (st.values.nexus = st.values.nexus || {}); nx.fvg = false; delete nx.wickless; }
+      // 2026-11-16: Volume off, once, also where it was on before (the trader: "I don't want to use volume anymore"). The
+      // trader can add it again
+      if (!s.v || s.v < 7) st.added = st.added.filter((k) => k !== "volume");
     }
   } catch (e) { /* storage blocked */ }
   const subs = [];

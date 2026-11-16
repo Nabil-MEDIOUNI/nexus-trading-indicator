@@ -1,7 +1,7 @@
 """Every idea's current book to the Cockpit's Backtest page, in one import of the source "autopsy". The page shows that source
 only and an import replaces it whole, so the books are always posted together: each idea keeps `idea-<nn>/book_post.py` with
 a `findings()` that gives its book's trades (ids starting with its own `idea-<nn>|`), and this script gathers them all. Run it
-at the end of every research round (docs/ideas/IDEA_TEMPLATE.md, step 7).
+at the end of every research round (the skill studying-trade-ideas).
 
     python cockpit/research/ideas/lib/post_books.py           counts only
     python cockpit/research/ideas/lib/post_books.py --post    one write to the server on 1111

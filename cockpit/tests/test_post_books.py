@@ -65,8 +65,10 @@ class PostBooksTest(unittest.TestCase):
                         self.assertLessEqual(len(n.replace(".", "").lstrip("0")), 6, n)
 
     def test_the_real_books_load(self):
+        # since the fresh start of 2026-11-16 no idea has a book yet: the real folder loads, and holds no idea 1
         got = post_books.books()
-        self.assertIn("idea-01", got)
+        self.assertIsInstance(got, dict)
+        self.assertNotIn("idea-01", got)
 
 
 if __name__ == "__main__":

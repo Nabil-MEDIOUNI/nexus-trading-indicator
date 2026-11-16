@@ -251,6 +251,7 @@ test.describe("the chart", () => {
   });
 
   test("legend: the buttons stay a moment after the pointer leaves, and dragging a row reorders the indicators", async ({ page }) => {
+    await page.addInitScript(() => { try { if (!localStorage.getItem("nexusIndicators")) localStorage.setItem("nexusIndicators", JSON.stringify({ added: ["nexus", "volume"], values: {}, v: 7 })); } catch (e) { /* storage blocked */ } }); // Volume is off by default since 2026-11-16, this test adds it
     await openChart(page);
     await page.waitForFunction(() => ChartView.chart.state.ready === "ALGO|15m");
     const row = page.locator('#cvLegend .lg-row[data-lg="volume"]');
@@ -273,6 +274,7 @@ test.describe("the chart", () => {
   });
 
   test("every indicator has settings, can be removed and added back, and its settings are remembered", async ({ page }) => {
+    await page.addInitScript(() => { try { if (!localStorage.getItem("nexusIndicators")) localStorage.setItem("nexusIndicators", JSON.stringify({ added: ["nexus", "volume"], values: {}, v: 7 })); } catch (e) { /* storage blocked */ } }); // Volume is off by default since 2026-11-16, this test adds it
     await openChart(page);
     await page.waitForFunction(() => ChartView.chart.state.ready === "ALGO|15m");
     // the Nexus settings: switch the swings off; the chart drops them at once and remembers it
@@ -567,7 +569,7 @@ test.describe("the drawing tools", () => {
     expect(await page.evaluate(() => ChartView.tools.list.length)).toBe(0);
     await page.mouse.click(box.x + 500, box.y + 300, { button: "right" });
     await page.locator('#cvCtx [data-ctx="indicators"]').click();
-    expect(await page.evaluate(() => ["nexus", "volume"].every((k) => ChartView.chart.layers[k] === false))).toBe(true);
+    expect(await page.evaluate(() => Indicators.added().every((k) => ChartView.chart.layers[k] === false))).toBe(true);
     await page.mouse.click(box.x + 500, box.y + 300, { button: "right" });
     await expect(page.locator('#cvCtx [data-ctx="indicators"]')).toHaveText("Show all indicators");
     await page.keyboard.press("Escape");

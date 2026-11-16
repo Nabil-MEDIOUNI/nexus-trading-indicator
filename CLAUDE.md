@@ -40,7 +40,8 @@ time. It starts with no research results, no setups and no trades. Live starts p
   one for one. The one player of a position is `cockpit/server/lab_result.py` `play_strict`.
 - **Nothing moves by itself.** The detector starts paused and the trader starts it. Nothing improves, retires or replaces a
   setup without the trader's word. `cockpit/setups/setups.json` starts as `{"setups": []}`.
-- **The trader's words decide an idea's event, exactly.** Their example trades check the event, they are never evidence.
+- **The trader's words decide an idea's event, exactly.** Their own trades teach the checklist (the
+  skill's `teacher-trades-and-checklist.md`): the checklist must find them, and is proven only on days they did not pick.
   Every entry fills inside the window the idea names.
 - **Honest research.** Rules and thresholds are written before the run they govern. Every try is counted. P values come from
   whole days resampled. A random entry after the same event is the baseline. A sealed period is read once, at the end. A
@@ -63,11 +64,11 @@ time. It starts with no research results, no setups and no trades. Live starts p
 | `cockpit/server/` | `server.py` (pages, APIs, the detector's runner), `kraken_history.py` (the 1m history and its keeper), `lab_result.py` (the strict player), `live_detect.py`, `lab_store.py`, `trader_book.py`, `data_home.py` |
 | `cockpit/web/` | The page, plain JS with no framework. `index.html` holds the rail and `main.js` switches its pages: Live, Chart, Reviews, then Backtest, Forward, then Accounts, Statistics, Improve, then Help and Settings |
 | `cockpit/tools/` | The detector (`detect-live.js`), the candle loader, the history keeper, the TradingView bridge, the parity and stress tools |
-| `cockpit/research/ideas/` | `lib/` is the shared code of every idea. `idea-01/` is idea 1 and the worked example, its `event/` the event table code. `lib/post_books.py` posts every idea's current book (each idea's `book_post.py`) to the Backtest page in one import |
+| `cockpit/research/ideas/` | `lib/` is the shared code of every idea. `lib/post_books.py` posts every idea's current book (each idea's `book_post.py`) to the Backtest page in one import |
 | `cockpit/research/` (the rest) | Research code that the app, the tools and the tests import (`lib/`, `edge/`, `audit/`, `autopsy/`) |
 | `cockpit/tests/` | Unit tests (`*.test.js`), server tests (`test_*.py`), fixtures and TradingView captures |
 | `cockpit/e2e/` | Browser tests. Each test starts its own server on a free port with a temporary journal |
-| `docs/` | `trading-rules.md`, `the-bar.md` (history: the bar is now the trader's criteria in the skill `studying-trade-ideas`), `catalogue.json` (entries, stops, targets), `ideas/` (the template, the ideas, the families) |
+| `docs/` | `trading-rules.md`, `catalogue.json` (entries, stops, targets), `ideas/` (one folder per idea) |
 
 ## Data
 
@@ -112,7 +113,7 @@ the trader confirms they want it. Every idea has a real name (its window and its
 The trader tells the idea in one prompt in a session opened in the workspace. The skill `studying-trade-ideas` (the
 workspace's `.agents/skills/`) creates the idea's folder and files from its own templates, counts every possible trade,
 reads what the market did, and gives the `/loop` line. The trader's criteria in that skill are the bar for every idea:
-`docs/the-bar.md`, `docs/ideas/IDEA_TEMPLATE.md` and any forward test are history only. The research protocol, the
+The research protocol, the
 reading, the conclusions, the honesty and the clean implementation rules live in the skill, in one place.
 Its code is `cockpit/research/ideas/<idea>/` and its data
 `%LOCALAPPDATA%/nexus-trading-indicator/<idea>/`. Read `docs/trading-rules.md` and `docs/ideas/README.md` first.

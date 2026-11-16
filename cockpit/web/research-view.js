@@ -6,7 +6,7 @@
   const esc = (s) => String(s == null ? "" : s).replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]);
   // the shelves, in reading order; a file not named here is listed under Everything else
   const SHELVES = [
-    ["The system", [["docs/trading-rules.md", "The trading rules"], ["docs/ideas/README.md", "The ideas and their lessons"], ["docs/ideas/IDEA_TEMPLATE.md", "How an idea is studied"], ["docs/ideas/families.md", "The families"]]],
+    ["The system", [["docs/trading-rules.md", "The trading rules"], ["docs/ideas/README.md", "The ideas"]]],
     ["The questions", [["research/edge/questions.md", "Research questions"]]],
   ];
   let files = null;

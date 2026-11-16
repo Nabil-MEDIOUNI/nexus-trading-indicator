@@ -1,7 +1,7 @@
 # Trading rules
 
 The rules the trader follows. The indicator, the app and the research serve these rules and never replace them. How an
-idea becomes a setup, and the bar a setup must pass, is in [ideas/IDEA_TEMPLATE.md](ideas/IDEA_TEMPLATE.md).
+idea is studied, and the bar it must pass, is in the skill `studying-trade-ideas`.
 
 ## Goal
 
@@ -53,10 +53,10 @@ prior extreme overrides.
 Context, then an important level or liquidity, then clear confirmation, then a retracement to an entry zone, then the EMA
 check as confluence, then the risk and target check, then one planned trade. No clear story means no trade.
 
-The system's setups follow this sequence: a window takes a reference level (the session before it, yesterday's sessions,
-yesterday's range, two days ago), a closed 5m or 15m candle turns, the conditions of the setup hold, the entry is the turn's
-close or the middle of the turn, the stop sits past the sweep, the zone or the 15m swing, the target is 1.5R, 2R or the next
-untouched level when it pays 1.5R. The families that run are listed in [ideas/families.md](ideas/families.md).
+The system's setups follow this sequence (the trader, 2026-11-16): the higher timeframes give the bias and the story, a
+window (before, in or after London, NY AM or NY PM) takes liquidity, the lower timeframe shows a change of character the
+other way, the entry comes back into the gap or the zone it left, the stop sits beyond a valid level where the story is no
+longer right, the target is a real level the story points to. The R follows the levels, never under 1R.
 
 The retracement concept on 1H and higher: after a clear CHoCH (the breaking leg left an FVG and no wick came back into the
 origin area), the zones are the leg's 0.5, the FVG and the order block (the last opposite candle before the move). One is good,
@@ -105,7 +105,7 @@ location, the confirmation, the entry, the risk, the target, the EMA check and t
 weakness at a time, and never change the system because of one trade. A setup is reviewed only once it fades over 30 forward
 trades, winners and losers together, and the answer is to keep it or retire it, never to twist it.
 
-The bar a setup must pass before it goes to shadow, and from shadow to live, with its numbers, is in [the-bar.md](the-bar.md).
+The bar a setup must pass is the trader's criteria in the skill `studying-trade-ideas`.
 
 ## Words
 

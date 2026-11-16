@@ -35,6 +35,7 @@ test("every page of the rail opens fast, and faster the second time", async ({ p
 });
 
 test("the chart changes its timeframe and an indicator fast", async ({ page }) => {
+  await page.addInitScript(() => { try { if (!localStorage.getItem("nexusIndicators")) localStorage.setItem("nexusIndicators", JSON.stringify({ added: ["nexus", "volume"], values: {}, v: 7 })); } catch (e) { /* storage blocked */ } }); // Volume is off by default since 2026-11-16, this test adds it
   await openApp(page, { hash: "#tab=chart" });
   await page.waitForFunction(() => typeof ChartView !== "undefined" && ChartView.chart && ChartView.chart.bars.length > 50);
   const took = {};

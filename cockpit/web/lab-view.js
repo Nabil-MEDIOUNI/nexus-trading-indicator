@@ -2019,7 +2019,7 @@ const LabView = (function () {
     else if (id === "labFoundUntake") foundAction("/api/lab/findings/untake", { id: f.id }, () => { if (f.tradeId) trades = (trades || []).map((t) => (t.id === f.tradeId ? Object.assign({}, t, { deletedAt: Date.now() }) : t)); if (typeof toast === "function") toast("Removed from review. The trade stays here.", false); const b = $("labFoundTake"); if (b) b.focus(); }); // D158
   });
   const refilter = () => { page = 0; paintList(); };
-  // the bar of the chosen style at the top of its list (docs/the-bar.md section 6), from the style's profile
+  // the bar of the chosen style at the top of its list from the style's profile
   function paintStyleBar() {
     const el = $("labStyleBar"); if (!el) return;
     const k = styleNow(), p = k && NexusStyle.profile ? NexusStyle.profile(k) : null;

@@ -1,4 +1,4 @@
-// The exploration player of every idea (docs/ideas/IDEA_TEMPLATE.md): fast enough to read many variants, the same rules as
+// The exploration player of every idea (the skill studying-trade-ideas): fast enough to read many variants, the same rules as
 // the Cockpit's strict player where they matter. The trade an idea keeps is played again on the strict player
 // (lib/candles.py, server/lab_result.py play_strict) before any number of it is reported as the setup's.
 //   fillOf(m1, order, side, end)   a market fills at the open of the first minute at or after order.at, a limit on a trade

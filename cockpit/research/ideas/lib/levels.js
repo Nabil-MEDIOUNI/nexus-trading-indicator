@@ -1,4 +1,4 @@
-// The shared readings of a session level and its touch, for every idea (docs/ideas/IDEA_TEMPLATE.md). Every reading is the
+// The shared readings of a session level and its touch, for every idea (the skill studying-trade-ideas). Every reading is the
 // engine's, the same code the Cockpit chart draws with, never a second copy:
 //   cores(c, from, to)        the Asia box of every London and the first 1m touch of its high and low (engine/level-ledger.js)
 //   prepare(c, from, to)      a coin's ledger, session boxes, day levels, direction table series, ATRs and drawings
