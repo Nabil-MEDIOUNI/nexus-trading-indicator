@@ -49,3 +49,12 @@ new try, written here first, counted in the ledger.
 **How it is judged.** Q2 and Q3 hold when, on years 1 to 3 together and on year 4 alone, the rate is above its chance and
 its twin, with the 95 percent interval from whole days resampled above both. Q4's splits are read for the concept's how to
 use, each with its count. A result that does not hold is written with its numbers.
+
+## 2026-11-16 12:50 Berlin (06:50 New York): the internal origin, from the calibration, before any outcome is read
+
+The calibration (check 2) passed 13 of 20 legs: all 10 swing legs, 3 of 10 internal ones. The 7 misses all took the
+internal origin from the wrong candle (the broken pivot's own candle, a later higher low, a one candle leg). A trader draws
+it from the extreme since the last internal break the other way. So, for a bullish internal CHoCH: **the origin is the
+lowest low from the last bearish internal break (BOS or CHoCH, its candle) to the CHoCH candle** (a bearish one mirrors it).
+With no earlier break the other way the leg is skipped. Everything else stays. This is try 2 of the leg's definition,
+counted. The calibration is run again on 10 new internal legs drawn by a new seed, plus the 7 that missed.
