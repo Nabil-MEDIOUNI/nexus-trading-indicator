@@ -50,7 +50,7 @@ new try, written here first, counted in the ledger.
 its twin, with the 95 percent interval from whole days resampled above both. Q4's splits are read for the concept's how to
 use, each with its count. A result that does not hold is written with its numbers.
 
-## 2026-11-16 12:50 Berlin (06:50 New York): the internal origin, from the calibration, before any outcome is read
+## 2026-11-16 12:08 Berlin (06:08 New York): the internal origin, from the calibration, before any outcome is read
 
 The calibration (check 2) passed 13 of 20 legs: all 10 swing legs, 3 of 10 internal ones. The 7 misses all took the
 internal origin from the wrong candle (the broken pivot's own candle, a later higher low, a one candle leg). A trader draws
@@ -58,3 +58,48 @@ it from the extreme since the last internal break the other way. So, for a bulli
 lowest low from the last bearish internal break (BOS or CHoCH, its candle) to the CHoCH candle** (a bearish one mirrors it).
 With no earlier break the other way the leg is skipped. Everything else stays. This is try 2 of the leg's definition,
 counted. The calibration is run again on 10 new internal legs drawn by a new seed, plus the 7 that missed.
+
+## 2026-11-16 12:40 Berlin (06:40 New York): Q3's stop too tight, after its first read
+
+Q3's first read showed R a trade in the billions: some 5m legs put the stop one or two ticks from the entry, so one win
+pays thousands of R. The rules set no smallest risk. That is a fault of the rule, not a market result. Try 2 of Q3, counted:
+**a trade whose reward is more than 10R is skipped** (its stop is too tight to be a real 5m structure, the trader's trades
+run 1R to 3R and more, never a stop of a tick). Q3's win rates of try 1 are kept in the ledger with their chance. Nothing
+else changes. The read applies it, no new run is needed (every trade keeps its reward over risk).
+
+## 2026-11-16 12:18 Berlin (06:18 New York): R in the order's risk
+
+The come back entry still read in the billions: a limit filled at an open that jumped through it, close to the stop, and
+the player counts R on that filled risk. The trader sizes at the order. So the read counts **R in the order's planned
+risk: a target pays the trade's reward over risk, a stop costs 1R.** It is how the concept is read, not a new rule of the
+trade. The 10R cap of 12:40 above stays (its heading time was mistyped, it was written at 12:15 Berlin).
+
+## 2026-11-16 12:31 Berlin (06:31 New York): try 3, the trader's fib tool as it is
+
+The trader, 2026-11-16, with a picture of the Cockpit's fib tool: "goes from 1 to 0, trade the retracement back to 0.5
+and trade the 0.5 down to -0.236, and the same for the opposite direction". The tool's levels are 1, 0.5, 0, -0.236 and
+-0.618 (`cockpit/web/draw-tools.js`). Tries 1 and 2 aimed the continuation at the 0 (the leg's end): that is not the
+trader's trade, so Q2 and Q3 of tries 1 and 2 are not read for the concept. The trader's answers: test both stops, test
+both retracement entries.
+
+**The fib.** 1 is the leg's origin, 0 its end (the end follows the leg until the fill, as before). A level c is at
+end + c times (origin minus end): 0.5 the middle, -0.236 and -0.618 beyond the end.
+
+**Trade A, the continuation from the 0.5** (after the fill, the fib frozen at the fill), targets **-0.236** and **-0.618**:
+- A1: the limit at the 0.5 itself, the stop one tick beyond the 1.
+- A2: the first closed 5m internal CHoCH the leg's way after the fill (as Q3), entry at the next minute's open, the stop
+  one tick beyond the 1.
+- A3: the same entry as A2, the stop one tick beyond the retracement's extreme (the 5m leg's origin, the bounce's high
+  on a bearish leg).
+
+**Trade B, the retracement from the 0 back to the 0.5** (before the fill), target **the 0.5** of the fib at the entry,
+the stop one tick beyond the 0 (the leg's end at the entry):
+- B1: the first closed 5m internal CHoCH against the leg after the CHoCH close, while the 0.5 is not yet reached and the
+  origin holds, entry at the next minute's open.
+- B2: B1 only when the 0 took liquidity: beyond the previous UTC day's or the previous 4H candle's high (low on a bearish
+  leg), untouched from its making until the 0.
+
+Every trade: 1R to 10R at the order or skipped, R counted in the order's risk (a target pays reward over risk, a stop 1R),
+played by the strict player, 36 hours at most, the windows of Q3 (24 hours on the 1H, 72 on the 4H). The context of Q4 is
+read at each entry. The twins are read the same way. The judging of the 12:00 section holds: years 1 to 3 then year 4,
+above chance and the twin. This is try 3, 5 trades by 2 targets, each counted.
