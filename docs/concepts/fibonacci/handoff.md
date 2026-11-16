@@ -1,11 +1,9 @@
 # The Fibonacci study: the handoff
 
-State: waiting on the trader. All 52 atlas examples are on the Reviews page of the trader's Cockpit (port 1111), named
-"Fib Axx, COIN TF (drawn by Claude)". The trader corrects their fib and position. My own drawings are in
-`claude-drawings.json`.
+State: closed as a study, the concept is learning (`docs/concepts/fibonacci.md`). The study used a rule for the 1 the
+trader corrected (SUI 1H, A06). Its 51 other examples went to the Reviews page's bin (restorable), A06 stays with the
+trader's correction. My drawings are in `claude-drawings.json`.
 
-Next, when the trader says they are done: read every "Fib A" trade from `/api/lab/trades`, compare its fib points and its
-position with `claude-drawings.json` one by one, write in the ledger what each correction shows (where the 1 and the 0
-moved, where the stop and the target moved, and why), then write the rule of the 1 from his drawings in `rules.md`, hold
-the code to all of them (a test like `cockpit/tests/fib-leg.test.js`), and only then rebuild with `legs.js all` and
-`read.js`. The lesson (`docs/concepts/fibonacci.md`) is under review until then.
+Next: the concept grows from the trader's reviewed trades (the skill's `references/learning-from-reviews.md`). When the
+rule of the 1 is confirmed by him, the code is held to all his drawings, then the study can be run again with
+`legs.js all` and `read.js`.

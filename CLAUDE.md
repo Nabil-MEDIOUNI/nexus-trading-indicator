@@ -68,7 +68,7 @@ time. It starts with no research results, no setups and no trades. Live starts p
 | `cockpit/research/` (the rest) | Research code that the app, the tools and the tests import (`lib/`, `edge/`, `audit/`, `autopsy/`) |
 | `cockpit/tests/` | Unit tests (`*.test.js`), server tests (`test_*.py`), fixtures and TradingView captures |
 | `cockpit/e2e/` | Browser tests. Each test starts its own server on a free port with a temporary journal |
-| `docs/` | `trading-rules.md`, `catalogue.json` (entries, stops, targets), `ideas/` (one folder per idea) |
+| `docs/` | `trading-rules.md`, `catalogue.json` (entries, stops, targets), `concepts/` (the trader's concepts learned from his reviewed trades, one file a concept, `README.md` the index and states), `ideas/` (one folder per idea) |
 
 ## Data
 
@@ -101,6 +101,13 @@ time. It starts with no research results, no setups and no trades. Live starts p
 - An idea's long runs go through `cockpit/research/ideas/lib/pool.js`: one job a coin, side by side, a new one only while
   the free memory stays above the floor, below normal priority. `lib/state.js` answers the chart state from memory for a
   run that asks it for every event. A faster path is used only after it gives the slow path's files byte for byte.
+
+## How a concept is learned
+
+The trader teaches his methods through his own trades: he draws them on the Reviews page and writes why in the trade's
+conversation. The skill `studying-trade-ideas` reads each into `docs/concepts/` (`references/learning-from-reviews.md`):
+his words first, a rule from one example is never coded, an open question goes back to him in chart words. A concept is
+coded only after he confirms it, and an idea uses only confirmed concepts.
 
 ## How an idea is run
 
