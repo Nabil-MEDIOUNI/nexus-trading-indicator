@@ -17,7 +17,7 @@ test.describe("the lists", () => {
   test("an empty journal says so in both lists", async ({ page }) => {
     await openApp(page);
     await expect(page.locator("#openTable tbody")).toContainText("No open trades");
-    await page.locator("#jrClosed").scrollIntoViewIfNeeded(); // D148: Closed is a block of the Journal, always there
+    await page.locator("#jrClosed").scrollIntoViewIfNeeded(); // Closed is a block of the Journal, always there
     await expect(page.locator("#historyTable tbody")).toContainText("No closed trades yet");
   });
 
@@ -42,7 +42,7 @@ test.describe("the lists", () => {
     await expect(page.locator("#openTable tbody tr[data-k]")).toHaveCount(1);
     await expect(page.locator('[data-count="open"]')).toHaveText("1");
     await expect(page.locator('[data-count="history"]')).toHaveText("1");
-    await page.locator("#jrClosed").scrollIntoViewIfNeeded(); // D148: Closed is a block of the Journal, always there
+    await page.locator("#jrClosed").scrollIntoViewIfNeeded(); // Closed is a block of the Journal, always there
     const row = page.locator("#historyTable tbody tr[data-k]");
     await expect(row).toHaveCount(1);
     await expect(row).toContainText("Take profit");
@@ -78,7 +78,7 @@ test.describe("adding a trade", () => {
     await dlg.locator("#adTarget").fill("0.5");
     await expect(dlg.locator("#adSumRR")).toHaveText(/R$/);
     await dlg.locator("#adNote").fill("my own read");
-    await dlg.locator("#adSetup").fill("London Asia Sweep, 5m CHoCH 0.5"); // D143: the ledger's fields
+    await dlg.locator("#adSetup").fill("London Asia Sweep, 5m CHoCH 0.5"); // the ledger's fields
     await dlg.locator("#adEmotions").fill("calm, rushed");
     await dlg.locator("#adMistakes").fill("none");
     await dlg.getByRole("button", { name: "Add trade" }).click();
@@ -112,7 +112,7 @@ test.describe("a trade closes", () => {
     const [e] = await journalEntries(app);
     expect(e).toMatchObject({ outcome: "win", exitKind: "target", autoSettled: true });
     expect(e.resolvedTime).toBeGreaterThanOrEqual(t.time);
-    await page.locator("#jrClosed").scrollIntoViewIfNeeded(); // D148: Closed is a block of the Journal, always there
+    await page.locator("#jrClosed").scrollIntoViewIfNeeded(); // Closed is a block of the Journal, always there
     await expect(page.locator("#historyTable tbody tr[data-k]")).toContainText("Take profit");
   });
 

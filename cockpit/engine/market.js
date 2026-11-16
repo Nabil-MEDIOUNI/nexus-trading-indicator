@@ -14,7 +14,7 @@ const WATCHLIST = Object.keys(KRAKEN_PAIRS); // the coins of the Cockpit
 // ----------------------------------------------------------------------------
 
 // The daylight-saving window of the last year asked: the chart asks for every candle of every session on every drawing, and
-// the window changes once a year (a replay step spent 6 ms here, D56).
+// the window changes once a year (a replay step spent 6 ms here).
 let dstYear = null; // { from, to, start, end }: the year in ms and its daylight-saving window
 function nyOffsetHours(utcMs) {
   if (!dstYear || utcMs < dstYear.from || utcMs >= dstYear.to) {
@@ -179,9 +179,9 @@ function internalStructureSeries(bars, cbLength) {
     out[i] = { state: os, event: bullEvent || bearEvent, isChoch: (bullEvent && prevOs === -1) || (bearEvent && prevOs === 1), dir: bullEvent ? 1 : bearEvent ? -1 : 0, level: bullEvent ? upperVal : bearEvent ? lowerVal : null, pivotIdx: bullEvent ? upperIdx : bearEvent ? lowerIdx : null };
     prevClose = close;
   }
-  // D165: the price the next break needs, as of the last candle: a close above `up` breaks up, below `down` breaks down (null:
+  // the price the next break needs, as of the last candle: a close above `up` breaks up, below `down` breaks down (null:
   // that side's last swing point was already broken, a new one must form first). The forming rows say it in plain words.
-  // D181: and the candle each was made on (the trigger line of a setting up row starts there, on every timeframe)
+  // and the candle each was made on (the trigger line of a setting up row starts there, on every timeframe)
   out.pending = { up: upperCrossed ? null : upperVal, down: lowerCrossed ? null : lowerVal, upAt: upperCrossed || upperIdx < 0 ? null : bars[upperIdx].time, downAt: lowerCrossed || lowerIdx < 0 ? null : bars[lowerIdx].time };
   return out;
 }

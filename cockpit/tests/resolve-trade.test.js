@@ -13,7 +13,7 @@ test("outcome: a target touch after the entry is a win at the planned reward", (
   const r = resolveTrade(long, [bar(0, 100, 100, 100, 100), bar(1, 100, 100.4, 99.8, 100.2), bar(2, 100.2, 101.6, 100, 101.5)], now);
   assert.strictEqual(r.outcome, "win");
   assert.strictEqual(r.resolvedTime, T0 + 2 * MS5);
-  assert.strictEqual(r.rMultiple, 1.5); // D179: no fee is modeled
+  assert.strictEqual(r.rMultiple, 1.5); // no fee is modeled
 });
 
 test("outcome: a stop touch is a loss of one R", () => {

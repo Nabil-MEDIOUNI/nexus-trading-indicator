@@ -1,4 +1,4 @@
-// The Reports' numbers (D92, docs/cockpit.md 0.11 E): pure functions over the trader's own trades with a result, each
+// The Reports' numbers: pure functions over the trader's own trades with a result, each
 // { id, R, exitAt, name, ... }. Everything in R (1R is 1 percent of the account: the evaluation's +10% is +10R, its static floor
 // -6R, the trader's daily stop 1R). Every summary says how many trades it rests on; under SAMPLE_MIN it is too few to judge.
 (function (root, factory) {
@@ -45,7 +45,7 @@
       .sort((a, b) => b.n - a.n || b.totalR - a.totalR);
   }
 
-  // the record by any key of the trade (D143: the coin, the killzone, the timeframe, the weekday), the most trades first
+  // the record by any key of the trade (the coin, the killzone, the timeframe, the weekday), the most trades first
   function byKey(trades, keyOf, none = "None") {
     const groups = new Map();
     for (const t of byExit(trades)) { const k = keyOf(t) || none; if (!groups.has(k)) groups.set(k, []); groups.get(k).push(t); }
@@ -53,7 +53,7 @@
       .sort((a, b) => b.n - a.n || b.totalR - a.totalR);
   }
   const KZ_NAME = { Asia: "Asia", London: "London", NYAM: "New York AM", NYLunch: "New York Lunch", NYPM: "New York PM" };
-  // D157: each formatter made once (one made per trade cost 1.6 seconds on 9,000 trades, Statistics took 2.6 seconds to show)
+  // each formatter made once (one made per trade cost 1.6 seconds on 9,000 trades, Statistics took 2.6 seconds to show)
   const WEEKDAY = new Intl.DateTimeFormat("en-GB", { timeZone: "Europe/Berlin", weekday: "long" });
   const weekday = (ms) => (ms ? WEEKDAY.format(new Date(ms)) : null);
   const byCoin = (trades) => byKey(trades, (t) => t.coin, "No coin");
@@ -89,7 +89,7 @@
     };
   }
 
-  // D152: Van Tharp's System Quality Number: the mean R over its standard deviation, times the square root of the count, the
+  // Van Tharp's System Quality Number: the mean R over its standard deviation, times the square root of the count, the
   // count capped at 100 so a long record does not outscore a better one. Null under 2 trades or with no spread. With the words
   // of Tharp's bands.
   function sqn(trades) {
@@ -101,7 +101,7 @@
     const band = v < 1.6 ? "poor" : v < 2 ? "below average" : v < 2.5 ? "average" : v < 3 ? "good" : v < 5 ? "excellent" : v < 7 ? "superb" : "holy grail";
     return { value: r2(v), band, n };
   }
-  // D154: the won R over the lost R (null with no loss), the longest run of losses in a row, the record of each Berlin year
+  // the won R over the lost R (null with no loss), the longest run of losses in a row, the record of each Berlin year
   function profitFactor(trades) {
     let won = 0, lost = 0;
     for (const t of trades || []) if (Number.isFinite(t.R)) { if (t.R > 0) won += t.R; else lost -= t.R; }

@@ -2,7 +2,7 @@
 // Loaded after engine/market.js, engine/trade-state.js and engine/journal.js.
 
 const $ = (id) => document.getElementById(id);
-// ---- text the application shows (D105; the trader, 2026-10-11: "never have dashes or ; in any of the application text ever").
+// ---- text the application shows (the trader, 2026-10-11: "never have dashes or ; in any of the application text ever").
 // plainText: a dash used as punctuation becomes a comma, a semicolon a full stop with a capital after it. A minus sign in a
 // number (-0.236) and a hyphen inside a word stay; a list marker at a line's start stays (richText makes it a list).
 function plainText(s) {
@@ -72,7 +72,7 @@ function richText(s, opts) {
   return blocks.map((b) => (b.k === "p" ? `<p${b.q ? ' class="q"' : ""}>${b.html}</p>` : `<${b.k}>${b.html}</${b.k}>`)).join("");
 }
 if (typeof window !== "undefined") window.NexusText = { plainText, richText };
-const esc = (s) => escRaw(plainText(s)); // every text the page shows goes through plainText first (D105)
+const esc = (s) => escRaw(plainText(s)); // every text the page shows goes through plainText first
 const TF_MS_UI = { "1m": 60000, "5m": 300000, "15m": 900000, "1h": 3600000, "4h": 14400000, "1d": 86400000 };
 const SESS_NAME = { London: "London", NYAM: "NY AM", NYPM: "NY PM", Asia: "Asia" };
 
@@ -135,7 +135,7 @@ function setTitle(...parts) {
   if (document.title !== t) document.title = t;
 }
 
-// ---------------------------------------------------------------- separator rows that stack (D157)
+// ---------------------------------------------------------------- separator rows that stack
 // The trader: "when I scroll, the next separation takes its place below the one before it ... when I click one, the scroll goes
 // back to that separation; when I click it again, it closes". Live's family rows and the lists' day rows stick under each other:
 // each gets its slot (--stack) and its CSS sits it that many rows lower. The stack takes at most about 40 percent of its box, the
@@ -204,7 +204,7 @@ const Activity = (function () {
       if (btn) { btn.disabled = wasDisabled; btn.classList.remove("busy"); btn.removeAttribute("aria-busy"); }
     }
   }
-  // D169: a job the server runs (a backtest, a catch up) under its own key, set from what the server says, so a refresh
+  // a job the server runs (a backtest, a catch up) under its own key, set from what the server says, so a refresh
   // shows it again at once; a falsy label takes it away
   function set(key, label) { if (label) jobs.set(key, label); else jobs.delete(key); paint(); }
   return { run, set, get count() { return jobs.size; }, has: (key) => jobs.has(key) };
@@ -493,7 +493,7 @@ function makeTable(table, cols, o) {
     if (ctx.loading && !rows.length) { if (state !== "skeleton") { skeleton(); state = "skeleton"; } return; }
     if (!rows.length) {
       const txt = ctx.empty || "Nothing here";
-      if (state !== "empty" || emptyText !== txt) { tbody.textContent = ""; const tr = document.createElement("tr"); tr.className = "empty"; tr.innerHTML = `<td colspan="${o.colspan ? o.colspan() : cols.length}"><span class="msg">${esc(txt)}</span></td>`; /* the span: on a phone it sticks to the visible edge (D96) */ tbody.appendChild(tr); state = "empty"; emptyText = txt; }
+      if (state !== "empty" || emptyText !== txt) { tbody.textContent = ""; const tr = document.createElement("tr"); tr.className = "empty"; tr.innerHTML = `<td colspan="${o.colspan ? o.colspan() : cols.length}"><span class="msg">${esc(txt)}</span></td>`; /* the span: on a phone it sticks to the visible edge */ tbody.appendChild(tr); state = "empty"; emptyText = txt; }
       return;
     }
     if (state !== "rows") { tbody.textContent = ""; state = "rows"; }

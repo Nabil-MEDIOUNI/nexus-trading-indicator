@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 // Measures the Chart tab on the REAL server and the real Kraken history (no mocks): time from navigation to the first drawn candles,
-// and from a click on a timeframe or coin to the new candles on screen. Targets (plan 0.8): open under 1 s, switch under 0.3 s.
+// and from a click on a timeframe or coin to the new candles on screen. Targets: open under 1 s, switch under 0.3 s.
 //   node cockpit/tools/chart-speed.js [--coin JTO] [--port 8131] [--rounds 5]
 const { spawn, spawnSync } = require("child_process");
 const fs = require("fs");
@@ -16,7 +16,7 @@ async function main() {
   const coin = flag(argv, "--coin", "JTO"), port = Number(flag(argv, "--port", 8131)), rounds = Number(flag(argv, "--rounds", 5));
   const cockpit = path.resolve(__dirname, "..");
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), "nexus-speed-"));
-  // D162: the lists need trades: a copy of the lab's findings and trades (read only here, NEXUS_WARM=0)
+  // the lists need trades: a copy of the lab's findings and trades (read only here, NEXUS_WARM=0)
   try { fs.mkdirSync(path.join(dir, "lab")); for (const f of ["findings.json", "trades.json"]) fs.copyFileSync(path.join(cockpit, "data", "lab", f), path.join(dir, "lab", f)); } catch (e) { /* an empty lab: the lists stay empty */ }
   const proc = spawn(process.env.PYTHON || "python", [path.join(cockpit, "server", "server.py"), String(port)], {
     cwd: cockpit, env: { ...process.env, NEXUS_JOURNAL_DIR: dir, NEXUS_DEV_RELOAD: "0", NEXUS_WARM: "0" }, stdio: "ignore", windowsHide: true,
@@ -50,7 +50,7 @@ async function main() {
       await page.selectOption("#cvCoin", c); await ready("15m", c);
       coins.push([c, Date.now() - t0]);
     }
-    // D162 (14.7), the trader: "changing coins, changing pages, changing timeframes, opening a trade, the replay, everything
+    // the trader: "changing coins, changing pages, changing timeframes, opening a trade, the replay, everything
     // should be faster": the desk's pages, a trade opened from each list, and a replay step, measured on the same server
     const pages = {}, pageOf = { Live: "/", Forward: "/forward", Backtest: "/backtest", Reviews: "/reviews", Chart: "/chart", Statistics: "/stats" };
     const settled = (sel) => page.waitForFunction((q) => { const el = document.querySelector(q); return el && el.offsetParent !== null; }, sel, { timeout: 20000 });

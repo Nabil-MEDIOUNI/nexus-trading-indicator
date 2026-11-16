@@ -1,4 +1,4 @@
-"""D177, the trader's book: a trade is taken when its coin is free, the day's losses plus the open risk plus its own stay inside
+"""The trader's book: a trade is taken when its coin is free, the day's losses plus the open risk plus its own stay inside
 the day's budget, and the account minus that risk stays over its floor; the risk halves under the brake; of the forming trades
 that fit, the best one per coin and as many as the day's room holds are next."""
 
@@ -11,7 +11,7 @@ import trader_book as TB
 M = 60000
 DAY0 = (
     TB.day_start(1792000000000) + 60 * M
-)  # an hour into a day (D179: from midnight Berlin time)
+)  # an hour into a day (from midnight Berlin time)
 
 
 def t(i, coin, start, R=None, end=None, side=1):
@@ -67,7 +67,7 @@ class Budget(unittest.TestCase):
             t(6, "DOT", 23),
         ]
         b = TB.book(rows, CFG)
-        # D179: the day's loss is net: BTC lost 0.5, ETH won 0.75, the day is up; at 23 minutes 1.5 open (SOL, XRP, ADA)
+        # the day's loss is net: BTC lost 0.5, ETH won 0.75, the day is up; at 23 minutes 1.5 open (SOL, XRP, ADA)
         # and DOT's 0.5 fill the 2 percent exactly
         self.assertEqual(
             [b["marks"][r["id"]]["book"] for r in rows],
@@ -178,7 +178,7 @@ class OneAtATime(unittest.TestCase):
 
 
 class TheAccountGuard(unittest.TestCase):
-    """D179: the day from midnight Berlin, the day's loss net of the balance it started with, an account that passes or touches
+    """The day from midnight Berlin, the day's loss net of the balance it started with, an account that passes or touches
     its floor closed and the next one started at that minute, the floor never crossed."""
 
     ONE = {"riskPct": 1.0, "dayBudgetPct": 1.0, "maxOpen": 1, "brakeAtPct": -99}
@@ -230,7 +230,7 @@ class TheAccountGuard(unittest.TestCase):
     def test_with_less_room_than_a_risk_the_trade_risks_what_is_left_and_the_account_can_end(
         self,
     ):
-        # D179, found by the stop check: the account sat at -5.5, and a 1 percent trade could
+        # found by the stop check: the account sat at -5.5, and a 1 percent trade could
         # cross the floor: it was refused, every trade after it too, and the account froze for good
         rows = [t(i, "BTC", i * 24 * 60, -1, i * 24 * 60 + 5) for i in range(5)]
         rows.append(
@@ -257,78 +257,8 @@ class TheAccountGuard(unittest.TestCase):
         self.assertEqual(json.dumps(rows, sort_keys=True), before)
 
 
-class TheBestTrade(unittest.TestCase):
-    """D179: the value of a candidate and the ways of choosing (best_trade.py plays them over the four years)."""
-
-    AVG = {"p": 0.6, "winR": 1.5, "lossR": 1.0, "hours": 3.0}
-
-    def test_a_small_lucky_record_cannot_beat_a_long_good_one(self):
-        lucky = TB.value(
-            {"n": 3, "won": 3, "winR": 1.5, "lossR": None, "hours": 3}, self.AVG
-        )
-        long = TB.value(
-            {"n": 820, "won": 525, "winR": 1.5, "lossR": 1, "hours": 3}, self.AVG
-        )
-        self.assertLess(lucky["p"], 0.66)
-        self.assertGreater(long["value"], lucky["value"])
-
-    def test_value_is_chance_times_expected_r_over_hours(self):
-        v = TB.value(
-            {"n": 30, "won": 18, "winR": 1.5, "lossR": 1.0, "hours": 2},
-            self.AVG,
-            chance=0.5,
-        )
-        self.assertAlmostEqual(v["value"], 0.5 * (0.6 * 1.5 - 0.4) / 2)
-
-    def c(self, value, rank=(0,), t=0):
-        return {"value": value, "rank": rank, "t": t}
-
-    def test_first_come_takes_by_rank_best_takes_by_value(self):
-        a, b = self.c(0.1, (1,)), self.c(0.3, (2,))
-        self.assertIs(TB.choose([a, b], [], "A")[1], a)
-        self.assertIs(TB.choose([a, b], [], "B")[1], b)
-
-    def test_the_waiting_rule_waits_only_for_one_clearly_worth_more(self):
-        x, y_small, y_big = self.c(0.2), self.c(0.24, t=1000), self.c(0.26, t=1000)
-        self.assertEqual(TB.choose([x], [y_small], "C")[0], "take")
-        got = TB.choose([x], [y_big], "C", wait_min=30)
-        self.assertEqual((got[0], got[1], got[2]), ("wait", y_big, 1000 + 30 * M))
-
-    def test_nothing_entering_means_no_choice(self):
-        self.assertIsNone(TB.choose([], [self.c(1.0)], "C"))
-
-    def test_random_is_repeatable_with_its_seed(self):
-        import random
-
-        pool = [self.c(i / 10) for i in range(5)]
-        a = [
-            TB.choose(pool[:2], pool[2:], "D", rng=random.Random(7))[1]["value"]
-            for _ in range(3)
-        ]
-        b = [
-            TB.choose(pool[:2], pool[2:], "D", rng=random.Random(7))[1]["value"]
-            for _ in range(3)
-        ]
-        self.assertEqual(a, b)
-
-    def test_the_brakes(self):
-        bands = {"band": 0.2, "top": 0.4}
-        low, mid, top = self.c(0.1), self.c(0.3), self.c(0.5)
-        self.assertTrue(TB.brake_allows(low, 2.0, "none", bands, 0))
-        self.assertFalse(TB.brake_allows(low, 2.0, "gentle", bands, 0))
-        self.assertTrue(TB.brake_allows(mid, 2.0, "gentle", bands, 0))
-        self.assertTrue(TB.brake_allows(low, 3.5, "gentle", bands, 0))
-        self.assertFalse(TB.brake_allows(mid, 2.0, "strict", bands, 0))
-        self.assertTrue(TB.brake_allows(top, 2.0, "strict", bands, 0))
-        self.assertFalse(
-            TB.brake_allows(top, 2.0, "strict", bands, 1), "one trade a day under 3"
-        )
-        self.assertFalse(TB.brake_allows(low, 4.0, "strict", bands, 0))
-        self.assertTrue(TB.brake_allows(mid, 4.0, "strict", bands, 0))
-
-
 class TheScoutIsNeverWritten(unittest.TestCase):
-    """D179: the bodyguard only reads what the scout produced: running every reader of the book leaves each scout file byte for
+    """The bodyguard only reads what the scout produced: running every reader of the book leaves each scout file byte for
     byte as it was."""
 
     def test_the_book_leaves_every_scout_file_unchanged(self):
@@ -388,14 +318,14 @@ class TheScoutIsNeverWritten(unittest.TestCase):
             server._brief["at"] = 0
             server.account_brief()
             server.day_log()
-            server.watch_items(server.visible_findings())  # D179: Live's Closes today
+            server.watch_items(server.visible_findings())  # Live's Closes today
             self.assertEqual(digest(), before)
         finally:
             os.remove(path)
 
 
 class PauseAndStartFresh(unittest.TestCase):
-    """D179: Pause stops the detector looking (open trades still settle, the paused time is never looked back over); Start fresh
+    """Pause stops the detector looking (open trades still settle, the paused time is never looked back over); Start fresh
     takes the forward test, the reviews, the bin and the logs away after a backup, keeps the backtest and starts a new account."""
 
     def test_a_paused_detector_runs_nothing_and_settles_on(self):

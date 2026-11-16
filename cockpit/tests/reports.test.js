@@ -1,4 +1,4 @@
-// The Reports' numbers (engine/reports.js, D92): the evaluation meter in R, the equity curve and its drawdown, the spread of
+// The Reports' numbers (engine/reports.js): the evaluation meter in R, the equity curve and its drawdown, the spread of
 // results, the setups' records; every one says how many trades it rests on. Run: node --test cockpit/tests/reports.test.js
 const test = require("node:test");
 const assert = require("node:assert");
@@ -58,7 +58,7 @@ test("every summary says how many trades it rests on, and under 30 that it is to
   assert.deepStrictEqual(R.summary([]), { n: 0, wins: 0, winRate: null, expectancy: null, totalR: 0, enough: false });
 });
 
-// D152: the System Quality Number, checked against a hand computed case
+// the System Quality Number, checked against a hand computed case
 test("the System Quality Number is the mean R over its spread times the square root of the count, capped at 100", () => {
   // 1.5, -1, 1.5, -1: mean 0.25, sample sd sqrt(((1.25^2)*2 + (1.25^2)*2)/3) = 1.4434, sqrt(4) = 2: 0.25 / 1.4434 * 2 = 0.3464
   const q = R.sqn([1.5, -1, 1.5, -1]);
@@ -73,7 +73,7 @@ test("the System Quality Number is the mean R over its spread times the square r
   assert.ok(R.sqn(mix(100)).value > 3 && R.sqn(mix(100)).band === "excellent"); // 60 percent at 1.5R, a hundred trades
 });
 
-test("the profit factor, the longest run of losses and the record of each year (D154)", () => {
+test("the profit factor, the longest run of losses and the record of each year", () => {
   const T = (R, at) => ({ R, exitAt: at, entryTime: at });
   const y25 = Date.UTC(2025, 5, 1), y26 = Date.UTC(2026, 5, 1);
   const list = [T(1.5, y25), T(-1, y25 + 1), T(-1, y25 + 2), T(-1, y25 + 3), T(1.5, y26), T(-1, y26 + 1)];
@@ -84,12 +84,12 @@ test("the profit factor, the longest run of losses and the record of each year (
   assert.deepStrictEqual(R.byYear(list).map((x) => [x.name, x.n, x.totalR]), [["2025", 4, -1.5], ["2026", 2, 0.5]]);
 });
 
-// D157: Statistics took 2.6 seconds on the 9,000 backtest trades (a date formatter made for every trade): the breakdowns of
+// Statistics took 2.6 seconds on the 9,000 backtest trades (a date formatter made for every trade): the breakdowns of
 // 9,000 trades stay well under a quarter of a second
 test("the breakdowns of 9,000 trades take under 250 ms", () => {
   const t0 = Date.UTC(2022, 0, 1);
   const trades = Array.from({ length: 9000 }, (_, i) => ({ id: "t" + i, R: i % 3 ? 1.5 : -1, exitAt: t0 + i * 3600000, entryAt: t0 + i * 3600000 - 60000, coin: "BTC", kz: "London", tf: "5m", name: "S" + (i % 9) }));
-  // the best of three runs: the suite runs its files in parallel, one slow run is the machine, not the code (D160)
+  // the best of three runs: the suite runs its files in parallel, one slow run is the machine, not the code
   let best = Infinity;
   for (let k = 0; k < 3; k++) {
     const a = performance.now();

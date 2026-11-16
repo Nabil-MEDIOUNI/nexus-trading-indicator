@@ -113,9 +113,7 @@ class CandleEndpoint(base.ServerCase):
     def tearDown(self):
         server._candles["store"].close()
         server._candles["store"] = self.old
-        shutil.rmtree(
-            self.db, ignore_errors=True
-        )  # D157: no folder left in the temp folder
+        shutil.rmtree(self.db, ignore_errors=True)  # no folder left in the temp folder
 
     def test_a_range_is_answered_from_the_store_and_asked_from_kraken_once(self):
         q = f"/api/candles?coin=ALGO&tf=5m&from={self.t0}&to={self.t0 + 4 * MS5}&forming=0"
@@ -144,7 +142,7 @@ if __name__ == "__main__":
 
 
 class Ipv6Loopback(unittest.TestCase):
-    """D157: the page at http://localhost:8000 waited 200 ms a request while Windows tried ::1 first: the server answers there
+    """The page at http://localhost:8000 waited 200 ms a request while Windows tried ::1 first: the server answers there
     too, and only on the loopback."""
 
     def test_the_server_answers_on_the_ipv6_loopback(self):

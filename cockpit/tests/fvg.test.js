@@ -1,4 +1,4 @@
-// Fair value gaps (engine/fvg.js): the trader's definition (D19). The engine must find exactly the gaps of the definition the
+// Fair value gaps (engine/fvg.js): the trader's definition. The engine must find exactly the gaps of the definition the
 // 4-year study validated (engine/order-blocks.js findFVGs, learned from the trader's examples), know each one at the close of
 // its third candle (never earlier: cut test), and end it only when a candle closes through its far edge.
 // Run: node --test cockpit/tests/fvg.test.js
@@ -42,7 +42,7 @@ test("a gap whose third candle is still open is forming: shown, never touched or
   assert.deepStrictEqual(open.map((z) => [z.dir, z.forming]), [[1, true]]);
 });
 
-test("the trader's own reading (D15, ETH 1H, 2026-09-28): the two bullish FVGs at their exact prices", () => {
+test("the trader's own reading (ETH 1H, 2026-09-28): the two bullish FVGs at their exact prices", () => {
   const rows = JSON.parse(fs.readFileSync(path.join(__dirname, "fixtures", "kraken-eth-1h-2026-09-28.json"), "utf8"));
   const day = F.fvgs(bars(rows), 3600000).filter((z) => z.dir === 1 && z.t1 >= Date.UTC(2026, 8, 28, 9) && z.t1 < Date.UTC(2026, 8, 28, 13));
   assert.deepStrictEqual(day.map((z) => [z.lo, z.hi]), [[2658.46, 2664.07], [2668.61, 2679.7]]);

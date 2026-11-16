@@ -1,4 +1,4 @@
-"""The review follows what is there now (D104; the trader, 2026-10-11: "i deleted claude's message and mine and i changed the
+"""The review follows what is there now (the trader, 2026-10-11: "i deleted claude's message and mine and i changed the
 position place and then locked it again. it seems like the system and claude are not smart to random changes like i did, we
 need stress testing stuff like that random ... everything is connected to each other and we need to make sure everything
 updates itself by itself"). The trader's own sequence first, then a seeded random run of every action the page has, with what

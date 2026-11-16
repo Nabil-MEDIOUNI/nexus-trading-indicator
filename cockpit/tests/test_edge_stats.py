@@ -1,4 +1,4 @@
-"""The record of each setup family (D153, server/edge_stats.py): one trade counted once per family, the backtest from the
+"""The record of each setup family (server/edge_stats.py): one trade counted once per family, the backtest from the
 program's trades, the forward test from the detector's, hindsight stops left out, the rank by the evidence. Run with:
 npm run test:server"""
 
@@ -85,7 +85,7 @@ class Families(unittest.TestCase):
 
 
 class FourYearRecords(unittest.TestCase):
-    """D174: the rank the gate picked by is the rank Live picks by: the families' four year records written with the system
+    """The rank the gate picked by is the rank Live picks by: the families' four year records written with the system
     stand for the Backtest list's rows (the page holds a part of them), the forward test still counts."""
 
     def test_the_written_record_replaces_the_backtest_rows_and_the_forward_test_still_counts(
@@ -172,7 +172,7 @@ if __name__ == "__main__":
 
 class Pages(base.ServerCase):
     def test_every_list_and_trade_address_serves_the_app(self):
-        # D154: a reload on any page of the desk opens the app, a live trade's page included
+        # a reload on any page of the desk opens the app, a live trade's page included
         for p in (
             "/",
             "/live",
@@ -196,7 +196,7 @@ class Reports(base.ServerCase):
     def test_statistics_gets_the_backtest_once_per_family_and_never_a_hindsight_stop(
         self,
     ):
-        # D154: Statistics reads Forward, Backtest and the two as the System; one trade of a family counts once
+        # Statistics reads Forward, Backtest and the two as the System; one trade of a family counts once
         def row(i, setup, **kw):
             d = {
                 "id": f"found|ALGO|{i}|1",
@@ -246,7 +246,7 @@ class Reports(base.ServerCase):
 
 class Cache(base.ServerCase):
     def test_the_findings_cache_follows_the_file(self):
-        # D155: the parsed findings are kept until the file changes; a caller's list is its own
+        # the parsed findings are kept until the file changes; a caller's list is its own
         import lab_store
 
         lab_dir = base.server.LAB_DIR
@@ -278,7 +278,7 @@ class Cache(base.ServerCase):
 
 
 class Fading(unittest.TestCase):
-    """D179: the early warning: a setup's last 30 forward trades clearly under its backtest is flagged for the review, nothing
+    """The early warning: a setup's last 30 forward trades clearly under its backtest is flagged for the review, nothing
     more. Fewer than 30 forward trades, or a bad week, never flags."""
 
     def test_thirty_trades_clearly_under_the_backtest_are_flagged(self):

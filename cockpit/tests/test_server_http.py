@@ -16,7 +16,7 @@ server = base.server
 class RawApi:
     """One HTTP/1.1 connection with full control of the request headers."""
 
-    made = []  # D180: every connection a test opened, closed when the tests end (no ResourceWarning in the run)
+    made = []  # every connection a test opened, closed when the tests end (no ResourceWarning in the run)
 
     def __init__(self, port):
         self.conn = http.client.HTTPConnection("127.0.0.1", port, timeout=10)
@@ -49,7 +49,7 @@ class PerformanceTests(base.ServerCase):
     def test_the_lists_backtest_rows_come_lean_and_whole_one_by_one_and_large_answers_compressed(
         self,
     ):
-        # D179: the lists' load was 21 MB, nine tenths the backtest's facts and study text: a backtest row comes without them,
+        # the lists' load was 21 MB, nine tenths the backtest's facts and study text: a backtest row comes without them,
         # its whole record by /api/lab/findings/one, a large answer gzipped when the browser takes it
         os.makedirs(server.LAB_DIR, exist_ok=True)
         path = os.path.join(server.LAB_DIR, "findings.json")
@@ -118,7 +118,7 @@ class PerformanceTests(base.ServerCase):
             os.remove(path)
 
     def test_no_other_site_may_frame_the_page_or_guess_a_type(self):
-        # D180: a click inside a hidden frame on another site could press Start fresh
+        # a click inside a hidden frame on another site could press Start fresh
         for path in ("/", "/style.css", "/api/settings"):
             res, _ = self.raw().get(path)
             self.assertEqual(res.getheader("X-Frame-Options"), "DENY", path)

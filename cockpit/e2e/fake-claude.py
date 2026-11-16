@@ -5,18 +5,18 @@ import sys
 
 prompt = sys.stdin.read()
 args = sys.argv
-if "wait long" in prompt:  # D107: a slow answer, for the Stop test
+if "wait long" in prompt:  # a slow answer, for the Stop test
     import time
 
     time.sleep(30)
 if (
     "CHECK THE FLAG" in prompt
-):  # a flag checked again after its fix (/api/lab/flags/check, D123)
+):  # a flag checked again after its fix (/api/lab/flags/check)
     print("GONE: the sweep check now reads the Asia low taken at 05:00.")
     sys.exit(0)
 if (
     "REDO THIS REVIEW" in prompt
-):  # Claude's whole new review (/api/lab/trades/redo, D88); first: it carries the whole talk
+):  # Claude's whole new review (/api/lab/trades/redo); first: it carries the whole talk
     print("STORY: 05:00 | London took the Asia low and closed back above it")
     print("STORY: 05:30 | The 15m turned up and the rules bought")
     print("RIGHT: Real liquidity taken")
@@ -49,9 +49,7 @@ if (
     import time
 
     time.sleep(30)
-if (
-    "You write the trader's side" in prompt
-):  # D162: the trader's turn of the reviewer's talk
+if "You write the trader's side" in prompt:  # the trader's turn of the reviewer's talk
     talk = prompt.split("THE TALK SO FAR:", 1)[1]
     n = talk.count("TRADER:")
     if "(Claude says it is done)" in talk or n >= 2:
@@ -77,7 +75,7 @@ if "PROPOSE THE VERDICT" in prompt:  # the verdict (/api/lab/trades/verdict)
     print("BETTER: Chasing, no retracement")
     print("GRADE: A | A clean turn after a small sweep")
     print("NAME: London Asia low sweep")
-    if "RAISED BY THE SYSTEM" in prompt:  # D160: a system trade's lesson
+    if "RAISED BY THE SYSTEM" in prompt:  # a system trade's lesson
         print("CAUSE: stop | the stop sat inside the wick of the London high at 09:40")
         print("LESSON: same | 101.5 | same | past the wick")
         print("CONFIDENCE: medium | a second wick above")
@@ -124,7 +122,7 @@ print("CHECK: no | Stop beyond the sweep")
 print("Quick answers: clean sweep; 1H with the trade")
 print("SETTLED: must | The level is taken in London")
 print("SETTLED: invalid | Price trades beyond the sweep before the fill")
-if "flag it" in prompt:  # D100: the talk flags what the system missed
+if "flag it" in prompt:  # the talk flags what the system missed
     print(
         "SYSTEM: 05:00 | The checklist read the 5m swing where this setup trades the 5m internal"
     )

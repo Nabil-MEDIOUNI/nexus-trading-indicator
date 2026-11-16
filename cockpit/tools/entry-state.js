@@ -1,6 +1,6 @@
-// Every indicator on every timeframe at a trade's entry (D103), read from the Kraken history: the server's eyes for Claude.
+// Every indicator on every timeframe at a trade's entry, read from the Kraken history: the server's eyes for Claude.
 //   node cockpit/tools/entry-state.js <COIN> <entry ms> <entry price>     prints the state as JSON
-// Reads the history database read-only (NEXUS_KRAKEN_DB or the default place, D22); the candles of each timeframe up to the
+// Reads the history database read-only (NEXUS_KRAKEN_DB or the default place); the candles of each timeframe up to the
 // entry, enough of them for every indicator's warm-up. Node only.
 "use strict";
 const path = require("path");

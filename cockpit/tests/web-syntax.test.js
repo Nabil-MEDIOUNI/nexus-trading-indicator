@@ -1,5 +1,5 @@
 // Every script of the page parses (2026-10-11: one name declared twice in lab-view.js stopped the whole Review from loading;
-// 2026-10-20: a comment put inside a one line function swallowed its end and Live showed nothing, D166).
+// 2026-10-20: a comment put inside a one line function swallowed its end and Live showed nothing).
 // A plain script that does not parse breaks every page, so it is caught here, in seconds, before any browser test.
 const test = require("node:test");
 const assert = require("node:assert");

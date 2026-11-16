@@ -1,13 +1,13 @@
-// The Lab (web/lab-view.js, docs/cockpit.md D45): every trade the trader reviews, with its own address, the chart borrowed from the
+// The Lab (web/lab-view.js,): every trade the trader reviews, with its own address, the chart borrowed from the
 // Chart tab and replayed from the entry, the review as a conversation with Claude, grades, quick answers, the trader's own trades
 // drawn on the chart, deleting only after a yes and the bin.
 const { test, expect, ASOF } = require("./fixtures");
-const spacingAudit = require("./spacing-audit"); // D106: the Review's spacing, as the eye sees it
+const spacingAudit = require("./spacing-audit"); // the Review's spacing, as the eye sees it
 const fs = require("fs");
 const path = require("path");
-// D146: the Review is the Reviews view of the Journal tab (your trades) and the Found and Live now views of the Setups tab
-async function goFound(page) { await page.evaluate(() => { history.pushState({ nx: 1 }, "", "/backtest/found" + location.search); readHash(); }); } // D148: Found is the Backtest's list
-async function goReviews(page) { await page.locator("#railReviews").click(); await page.evaluate(() => { history.pushState({ nx: 1 }, "", "/review" + location.search); readHash(); }); } // D148: your trades' pages, the newest first
+// the Review is the Reviews view of the Journal tab (your trades) and the Found and Live now views of the Setups tab
+async function goFound(page) { await page.evaluate(() => { history.pushState({ nx: 1 }, "", "/backtest/found" + location.search); readHash(); }); } // Found is the Backtest's list
+async function goReviews(page) { await page.locator("#railReviews").click(); await page.evaluate(() => { history.pushState({ nx: 1 }, "", "/review" + location.search); readHash(); }); } // your trades' pages, the newest first
 
 const AT = ASOF - 4 * 3600000 - ((ASOF - 4 * 3600000) % 900000);
 const setup = (k, side = 1) => ({ id: `sweep|ALGO|15m|${AT - k * 900000}`, set: "sweep", setTitle: "Sweep then CHoCH", coin: "ALGO", kz: "London", trigTf: "15m", t: AT - k * 900000, side, entry: 0.0968, stop: side === 1 ? 0.0955 : 0.0981, target: side === 1 ? 0.099 : 0.0946, targetName: "PDH", plannedR: 1.7, outcome: { R: k % 2 ? 1.6 : -1.05, exit: k % 2 ? "target" : "stop", mins: 60 }, level: "Asia low", levelKind: "Asia" });
@@ -18,24 +18,24 @@ function seed(app, n = 3, labels) {
 }
 const idOf = (k) => `rules|sweep|ALGO|15m|${AT - k * 900000}`;
 const chartReady = () => typeof ChartView !== "undefined" && ChartView.lab && ChartView.chart && ChartView.chart.replay.on && ChartView.chart.state.ready;
-// D165, the trader: "I cannot have an empty chart": a list opens with nothing picked, so a test picks its first trade, as the trader does
+// the trader: "I cannot have an empty chart": a list opens with nothing picked, so a test picks its first trade, as the trader does
 const ready = async (page) => {
   await page.waitForFunction(() => !!document.querySelector("#labItems button[data-trade]") || (typeof ChartView !== "undefined" && ChartView.chart && ChartView.chart.state.ready));
   if (await page.locator(".lab.lab-nochart").count()) await page.locator("#labItems button[data-trade]").first().click();
   await page.waitForFunction(chartReady);
 };
 const trades = (page) => page.evaluate(() => fetch("/api/lab/trades").then((r) => r.json()).then((d) => d.trades));
-// the verdict's quick answers are Claude's proposal (D76): ask for it, unless it is there
+// the verdict's quick answers are Claude's proposal: ask for it, unless it is there
 const propose = async (page) => { if (!(await page.locator(".lab-quick-group").count())) await page.locator("#labPropose").click(); await expect(page.locator(".lab-quick-group").first()).toBeVisible({ timeout: 15000 }); };
-// the talk with Claude is a window of its own (D73): open it, unless it is open
+// the talk with Claude is a window of its own: open it, unless it is open
 const talk = async (page) => { if (!(await page.locator("#labTalk").isVisible())) await page.locator("#labTalkOpen").click(); await expect(page.locator("#labTalk")).toBeVisible(); };
-// D100: the verdict and the script show once the talk is done; a test that starts there seeds a finished talk first (the trader's word and Claude's done)
+// the verdict and the script show once the talk is done; a test that starts there seeds a finished talk first (the trader's word and Claude's done)
 const finished = async (page, id) => { await page.goto("/review?asof=" + ASOF); await ready(page); await page.evaluate((id) => fetch("/api/lab/trades/update", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ id, changes: { dialog: [{ from: "trader", text: "the sweep took the level" }, { from: "claude", text: "Done.", done: "I have what the script needs.", wrapped: true }] } }) }).then((r) => r.json()), id); };
 const openLab = async (page, rest = "") => { await page.goto(`/review${rest}?asof=${ASOF}`); await ready(page); };
 
 test.use({ serverEnv: { NEXUS_CLAUDE_CMD: path.join(__dirname, "fake-claude.py") } });
 
-// D168, the trader: "if they are going to use Claude, so be it. But it has to be clear that it's going to be using Claude": every
+// the trader: "if they are going to use Claude, so be it. But it has to be clear that it's going to be using Claude": every
 // button of a review that asks Claude names Claude on its face, through the steps of a review
 test("every button that asks Claude says Claude on its face", async ({ page, app }) => {
   const CLAUDE = ["#labSend", "#labStart", "#labPropose", "#labStoryAsk", "#labRedo", "#labFill", "#labFinish", "#labCheck", "#labRetry", "[data-phrase]"];
@@ -59,7 +59,7 @@ test("every button that asks Claude says Claude on its face", async ({ page, app
   expect(seen.size, [...seen].join(" ")).toBeGreaterThanOrEqual(3);
 });
 
-// D143, 10.10d: one trade, two records linked: a review logs the ledger's trade, and Similar trades shows the setup's record
+// one trade, two records linked: a review logs the ledger's trade, and Similar trades shows the setup's record
 test.describe("the review and the journal", () => {
   test("Similar trades under the position; a review carries no journal link", async ({ page, app }) => {
     const mk = (t, name) => page.evaluate(async ([t, name]) => {
@@ -75,7 +75,7 @@ test.describe("the review and the journal", () => {
     await expect(sim).toContainText("Your other trades of this setup: 1");
     await expect(sim.locator(`a[href="/trade/${encodeURIComponent(other)}"]`)).toHaveCount(1);
     await expect(sim).toContainText("Not in Found under this name");
-    await expect(page.locator("#labToJournal, .lab-journal-row")).toHaveCount(0); // D154: the journal is the forward test, no ledger link
+    await expect(page.locator("#labToJournal, .lab-journal-row")).toHaveCount(0); // the journal is the forward test, no ledger link
   });
 });
 
@@ -94,7 +94,7 @@ test.describe("the Lab", () => {
     // a trade's address opens that trade directly
     await openLab(page, "/" + encodeURIComponent(idOf(3)));
     expect(await page.evaluate(() => ChartView.lab.t.id)).toBe(idOf(3));
-    // the addresses it had before forward here (the tab is called Review, D55, and so is its address, D59): the first review
+    // the addresses it had before forward here (the tab is called Review, and so is its address): the first review
     // page, the Lab's and the Playbook's, each with its trade
     await page.goto(`/review.html`);
     await expect(page).toHaveURL(/\/(review|trade)(\/|\?|$)/); // then the newest trade's own address
@@ -104,7 +104,7 @@ test.describe("the Lab", () => {
     await expect(page).toHaveURL(new RegExp(`/trade/${encodeURIComponent(idOf(3)).replace(/[|]/g, "\\|")}\\?asof=${ASOF}`));
     await ready(page);
     expect(await page.evaluate(() => ChartView.lab.t.id)).toBe(idOf(3));
-    await page.goto(`/playbook`); // the Backtest now (D93, D148); /playbook/<trade> forwards, as above
+    await page.goto(`/playbook`); // the Backtest now; /playbook/<trade> forwards, as above
     await expect(page.locator("#railBacktest")).toHaveAttribute("aria-current", "page");
     await expect(page).toHaveURL(/\/backtest$/);
   });
@@ -116,7 +116,7 @@ test.describe("the Lab", () => {
     await page.locator("#railChart").click();
     await page.waitForFunction(() => document.getElementById("chartTab").contains(document.getElementById("cvRoot")) && !ChartView.lab && ChartView.chart.state.ready === "ALGO|5m");
     expect(await page.evaluate(() => ({ replay: ChartView.chart.replay.on, lab: document.body.classList.contains("lab-mode") }))).toEqual({ replay: false, lab: false });
-    await expect(page).toHaveURL(/\/chart(\?[^#]*)?(#.*)?$/); // the Chart's own address (D91, D148)
+    await expect(page).toHaveURL(/\/chart(\?[^#]*)?(#.*)?$/); // the Chart's own address
     await goReviews(page);
     await ready(page);
     expect(await page.evaluate(() => document.getElementById("labChart").contains(document.getElementById("cvRoot")))).toBe(true);
@@ -127,7 +127,7 @@ test.describe("the Lab", () => {
     await openLab(page);
     const id = idOf(1), saved = async () => (await trades(page)).find((t) => t.id === id);
     await expect(page.locator("#labSubmit")).toBeDisabled(); // a grade first
-    await expect(page.locator('[data-part="verdict"]')).toBeHidden(); // the talk first (D100)
+    await expect(page.locator('[data-part="verdict"]')).toBeHidden(); // the talk first
     // the first message is the why; Claude answers with the chart and the entry read
     await talk(page);
     await page.locator("#labAsk").fill("OLD WORDS the sweep took the Asia low");
@@ -152,10 +152,10 @@ test.describe("the Lab", () => {
     await expect.poll(async () => (await saved()).dialog.length).toBe(n - 1);
     await page.locator("#labUndoMsg").click();
     await expect.poll(async () => (await saved()).dialog.length).toBe(n);
-    // the talk finished: the verdict shows (D100); the grade, the quick answers and the name
+    // the talk finished: the verdict shows; the grade, the quick answers and the name
     await page.locator("#labFinish").click();
     await expect(page.locator(".lab-done")).toBeVisible({ timeout: 15000 });
-    // D115: the talk finished, Claude fills the review by itself: the grade, its why, the name and the quick answers
+    // the talk finished, Claude fills the review by itself: the grade, its why, the name and the quick answers
     await expect(page.locator("#labHint")).toContainText("Claude filled the review", { timeout: 30000 });
     let filledIn = await saved();
     expect([filledIn.grade, filledIn.name, filledIn.tags.includes("Real liquidity taken")]).toEqual(["A", "London Asia low sweep", true]);
@@ -170,7 +170,7 @@ test.describe("the Lab", () => {
     await expect(page.locator('[data-grade="A+"]')).toHaveAttribute("aria-pressed", "false");
     await page.locator('[data-grade="A"]').click();
     await propose(page);
-    await page.locator("summary.lab-quick-h").click(); // this setup won: what to do better is folded away (D68)
+    await page.locator("summary.lab-quick-h").click(); // this setup won: what to do better is folded away
     await page.getByRole("button", { name: "Sweep too small" }).click();
     await page.locator("#labName").fill("Asia low sweep");
     await expect.poll(async () => (await saved()).name).toBe("Asia low sweep");
@@ -190,7 +190,7 @@ test.describe("the Lab", () => {
     // 2026-10-05, the trader on Claude's review of the SOL sell: "it couldn't really see the chart ... less text, more tools,
     // drawing, faster call to action, interactivity ... i'm trying to teach it so we can come up with a common ground"
     seed(app, 1);
-    await finished(page, idOf(1)); // D100: the talk first; this test starts after it
+    await finished(page, idOf(1)); // the talk first; this test starts after it
     await openLab(page);
     const id = idOf(1), saved = async () => (await trades(page)).find((t) => t.id === id);
     await page.locator('[data-grade="A"]').click();
@@ -364,7 +364,7 @@ test.describe("the Lab", () => {
     await expect(page).toHaveURL(/\/trade\/mine/);
     let mine = (await trades(page)).find((t) => t.source === "mine");
     expect(mine.side).toBe(1);
-    // D87 (2026-10-08: "i'm just playing around the chart i need the system to wait for my confirmation go"): saved, not read
+    // (2026-10-08: "i'm just playing around the chart i need the system to wait for my confirmation go"): saved, not read
     expect([mine.ready, mine.entryChart]).toEqual([false, null]);
     await expect(page.locator("#labGo")).toBeVisible();
     for (const sel of ["#labEntry", '[data-part="talk"]', "#labStory", "#labLock", "#labPath"]) await expect(page.locator(sel)).toHaveCount(0);
@@ -409,7 +409,7 @@ test.describe("the Lab", () => {
     const mid = () => page.evaluate(() => { const c = ChartView.chart, d = ChartView.tools.list.find((x) => x.id === "trade-position"), r = document.getElementById("cvChart").getBoundingClientRect(); return { x: r.left + (c.xOf(d.points[0].t) + c.xOf(d.points[3].t)) / 2, y: r.top + c.series.priceToCoordinate((d.points[0].p + d.points[2].p) / 2) }; });
     const onChart = () => page.evaluate(() => ChartView.tools.list.some((d) => d.id === "trade-position"));
     const kept = async () => (await trades(page)).find((t) => t.id === mine.id);
-    await talk(page); await page.locator("#labAsk").fill("that is all"); await page.locator("#labSend").click(); await page.locator("#labWrap").click({ timeout: 15000 }); await expect(page.locator("#labHint")).toContainText("Claude filled the review", { timeout: 30000 }); // D115: filled by itself, then the trader works on // D100: the fields show once the talk is done
+    await talk(page); await page.locator("#labAsk").fill("that is all"); await page.locator("#labSend").click(); await page.locator("#labWrap").click({ timeout: 15000 }); await expect(page.locator("#labHint")).toContainText("Claude filled the review", { timeout: 30000 }); // filled by itself, then the trader works on // the fields show once the talk is done
     await page.locator("#labName").fill("My setup"); // a review in progress
     await expect.poll(async () => (await kept()).name).toBe("My setup");
     let m = await mid();
@@ -436,7 +436,7 @@ test.describe("the Lab", () => {
     await expect.poll(onChart).toBe(true);
     await expect(page.locator(".lab-nopos")).toHaveCount(0);
     expect((await trades(page)).filter((t) => t.source === "mine").length).toBe(1); // still one trade, not two
-    // a new position is read with Go before it is locked (D104)
+    // a new position is read with Go before it is locked
     await expect(page.locator(".lab-go")).toBeVisible();
     await page.locator("#labGo").click();
     // locked: the position stays, and the page says why
@@ -447,7 +447,7 @@ test.describe("the Lab", () => {
     expect(await onChart()).toBe(true);
     await page.locator("#labUnlock").click();
     await expect.poll(async () => (await kept()).locked).toBe(false);
-    // submitted: the position stays too. The fill went with the old position, so the talk and the fill run again (D115)
+    // submitted: the position stays too. The fill went with the old position, so the talk and the fill run again
     await talk(page); await page.locator("#labAsk").fill("that is all"); await page.locator("#labSend").click(); await page.locator("#labWrap").click({ timeout: 15000 }); await expect(page.locator("#labHint")).toContainText("Claude filled the review", { timeout: 30000 });
     await expect(page.locator('[data-grade="A"]')).toHaveAttribute("aria-pressed", "true");
     await page.locator("#labSubmit").click();
@@ -524,7 +524,7 @@ test.describe("the Lab", () => {
   });
 
   test("the review follows what is there now: lock, talk, delete both messages, unlock, move, Go again, talk; start the talk over; clean the review", async ({ page, app }) => {
-    // 2026-10-11 (D104): "i deleted claude's message and mine and i changed the position place and then locked it again. it
+    // 2026-10-11: "i deleted claude's message and mine and i changed the position place and then locked it again. it
     // seems like the system and claude are not smart to random changes like i did ... also i want the option to wipe the
     // entire conversation with one click ... or clean the review of a trade fully, unlike delete, keep the trade"
     const errors = []; page.on("pageerror", (e) => errors.push(e.message));
@@ -647,7 +647,7 @@ test.describe("the Lab", () => {
     const at = AT - 8 * 3600000, mine = { id: "mine|1|1", source: "mine", name: "", coin: "ALGO", tf: "15m", side: 1, entryTime: at, entry: 0.0968, stop: 0.0958, target: 0.0983, grade: null, tags: [], dialog: [], submitted: false, submittedAt: null, entryChart: null, drawings: [], rules: null, createdAt: at, updatedAt: at, deletedAt: null };
     fs.mkdirSync(path.join(app.dir, "lab"), { recursive: true });
     fs.writeFileSync(path.join(app.dir, "lab", "trades.json"), JSON.stringify([mine]));
-    await page.setViewportSize({ width: 1664, height: 900 }); // 1600 right of the rail (D148)
+    await page.setViewportSize({ width: 1664, height: 900 }); // 1600 right of the rail
     await openLab(page);
     const saved = async () => (await trades(page))[0];
     // a line drawn after the position is still painted under it, and a click where both lie takes the position
@@ -713,7 +713,7 @@ test.describe("the Lab", () => {
     const at = AT - 8 * 3600000, mine = { id: "mine|1|1", source: "mine", name: "", coin: "ALGO", tf: "15m", side: 1, entryTime: at, entry: 0.0968, stop: 0.0958, target: 0.0983, grade: null, tags: [], dialog: [], submitted: false, submittedAt: null, entryChart: null, drawings: [], rules: null, createdAt: at, updatedAt: at, deletedAt: null };
     fs.mkdirSync(path.join(app.dir, "lab"), { recursive: true });
     fs.writeFileSync(path.join(app.dir, "lab", "trades.json"), JSON.stringify([mine]));
-    await page.setViewportSize({ width: 1832, height: 900 }); // 1600 right of the rail (D148), the rail 232px wide since 2026-11-08
+    await page.setViewportSize({ width: 1832, height: 900 }); // 1600 right of the rail, the rail 232px wide since 2026-11-08
     await openLab(page);
     const where = (i, mid) => page.evaluate(([i, mid]) => { const c = ChartView.chart, d = ChartView.tools.list.find((x) => x.id === "trade-position"), r = document.getElementById("cvChart").getBoundingClientRect(); const x = mid ? r.left + (c.xOf(d.points[0].t) + c.xOf(d.points[3].t)) / 2 : r.left + c.xOf(d.points[0].t); return { x, y: r.top + c.series.priceToCoordinate(d.points[i].p) }; }, [i, mid]);
     // the crosshair on the chart's top canvas, by its own grey (#9C9C9C): the share of the column near x (the vertical line sits on a candle) and of the row at y painted in that grey
@@ -841,7 +841,7 @@ test.describe("the Lab", () => {
       return [...bar.children].filter((k) => !k.hidden && k.getBoundingClientRect().width > 0 && !k.classList.contains("sr")).filter((k) => { const b = k.getBoundingClientRect(); return b.left < r.left - 1 || b.right > r.right + 1; }).map((k) => k.id || k.tagName);
     });
     expect(out).toEqual([]);
-    // the buttons keep their full size and their words; the status is not cut either (D93: "At the en" at 1280px); the
+    // the buttons keep their full size and their words; the status is not cut either ("At the en" at 1280px); the
     // two worded buttons say it shorter instead (Entry, Real time), their full words in their names
     for (const id of ["#rpBack", "#rpPlay", "#rpStep"]) expect(await page.locator(id).evaluate((el) => Math.round(el.getBoundingClientRect().width))).toBe(30);
     for (const id of ["#rpEntry", "#rpResult", "#rpTime", "#rpSpeed"]) expect(await page.locator(id).evaluate((el) => el.scrollWidth <= el.clientWidth + 1), id).toBe(true);
@@ -861,11 +861,11 @@ test.describe("the Lab", () => {
   });
 
   test("Claude redoes the whole review; it is used whole or in parts; each review is kept in the history; start over", async ({ page, app }) => {
-    // 2026-10-08 (D88): "with one click it shall use all its capabilities to make the review so perfect and well aligned and it
+    // 2026-10-08: "with one click it shall use all its capabilities to make the review so perfect and well aligned and it
     // shall propose the new review fully before i submit it again and we shall have history at older review, and a feature like
     // to start the review all over again"
     seed(app, 1);
-    await finished(page, idOf(1)); // D100: the talk first; this test starts after it
+    await finished(page, idOf(1)); // the talk first; this test starts after it
     await openLab(page);
     await page.getByRole("button", { name: "Redo the review with Claude" }).click();
     await expect(page.locator("#labConfirmTitle")).toHaveText("Redo the review with Claude?"); await page.locator("#labConfirmYes").click();
@@ -913,7 +913,7 @@ test.describe("the Lab", () => {
     t = (await trades(page)).find((x) => x.id === idOf(1));
     expect([t.grade, t.name, (t.story || []).length, t.dialog.length, t.submitted]).toEqual([null, "", 0, 0, false]);
     expect(t.entry).toBeTruthy();
-    // D109 (the trader, 2026-10-11: "why can't i delete history?"): a version leaves the history, asked first
+    // (the trader, 2026-10-11: "why can't i delete history?"): a version leaves the history, asked first
     await page.getByRole("button", { name: "Delete version 2" }).click();
     await expect(page.locator("#labConfirmTitle")).toHaveText("Delete version 2?");
     await page.locator("#labConfirmNo").click();
@@ -924,7 +924,7 @@ test.describe("the Lab", () => {
     await expect.poll(async () => ((await trades(page)).find((x) => x.id === idOf(1)).versions || []).map((v) => v.n)).toEqual([1, 3]);
   });
 
-  test("Stop ends Claude's work at once: the talk keeps the message unanswered (D107)", async ({ page, app }) => {
+  test("Stop ends Claude's work at once: the talk keeps the message unanswered", async ({ page, app }) => {
     seed(app, 1);
     await finished(page, idOf(1));
     await openLab(page, "/" + encodeURIComponent(idOf(1)));
@@ -944,7 +944,7 @@ test.describe("the Lab", () => {
   });
 
   test("the entry checklist stands first: each check a fact at its minute, with, against or not read", async ({ page, app }) => {
-    // 2026-10-07 (D83): "make the system think like a human professional trader where we clearly mark a checklist of what
+    // 2026-10-07: "make the system think like a human professional trader where we clearly mark a checklist of what
     // happened to be convinced to enter a trade"
     seed(app, 1);
     const entry = AT - 900000;
@@ -956,7 +956,7 @@ test.describe("the Lab", () => {
     await page.route("**/api/lab/trades/read", async (route) => { const res = await route.fetch(), body = await res.json(); await route.fulfill({ response: res, json: Object.assign(body, { checks, moments: [{ t: entry, clock: "08:15", part: "entry", kind: "trade", text: "The rules bought" }] }) }); });
     await page.setViewportSize({ width: 1280, height: 800 }); // the page at its narrowest (340px): the facts wrap, nothing is cut
     await openLab(page);
-    // D100: the checklist shows once the talk is done (the talk leads); before that the page holds the talk only
+    // the checklist shows once the talk is done (the talk leads); before that the page holds the talk only
     await expect(page.locator('[data-part="talk"]')).toBeVisible();
     await expect(page.locator("#labEntry")).toBeHidden();
     await expect(page.locator("#labEntry .lab-entry-check")).toHaveCount(3); // read at Go all the same: Claude has it in the talk
@@ -969,7 +969,7 @@ test.describe("the Lab", () => {
     await expect(page.locator("#labEntry .lab-entry-check .sr")).toHaveText(["Against the rule:", "With the rule:", "Not read:"]);
     await expect(page.locator("#labEntry .lab-story-note")).toContainText("1 of 3 with the trading rules");
     await expect(page.locator('#labPath [data-go="checklist"] .st')).toHaveText("1 of 3");
-    // after the talk and what happened (D100), before the verdict
+    // after the talk and what happened, before the verdict
     const tops = await page.evaluate(() => ['[data-part="talk"]', "#labEntry", '[data-part="verdict"]'].map((sel) => document.querySelector(sel).getBoundingClientRect().top));
     expect(tops[0]).toBeLessThan(tops[1]);
     expect(tops[1]).toBeLessThan(tops[2]);
@@ -986,7 +986,7 @@ test.describe("the Lab", () => {
     await expect(page.locator("#labEntry .lab-entry-check").first()).toBeHidden();
   });
 
-  test("after the talk Claude fills the review by itself while the page waits, and the trader checks it (D115)", async ({ page, app }) => {
+  test("after the talk Claude fills the review by itself while the page waits, and the trader checks it", async ({ page, app }) => {
     // the trader, 2026-10-11: "when claude is filling, shouldn't everything be disabled to wait for claude? ... it has to fill
     // directly the best don't have to wait for me to add, so it's supposed to happen after the talk and i would just review"
     seed(app, 1);
@@ -1014,7 +1014,7 @@ test.describe("the Lab", () => {
     await expect(page.locator('.lab-verdict [data-grade="A"]')).toHaveAttribute("aria-pressed", "true");
     await expect(page.locator(".lab-step")).not.toHaveCount(0); // the script's lines are in, not waiting to be taken
     await expect(page.locator(".lab-draft li")).toHaveCount(0);
-    // D118 (2026-10-12: "i just want the review to be clean, not to have extra verdicts laying around"): only what is in it
+    // (2026-10-12: "i just want the review to be clean, not to have extra verdicts laying around"): only what is in it
     await expect(page.locator(".lab-draft-ask")).toHaveCount(0);
     await expect(page.locator('.lab-verdict-sec .lab-quick-group button[aria-pressed="false"]')).toHaveCount(0);
     await expect(page.locator(".lab-own .sugg")).toHaveCount(0);
@@ -1038,7 +1038,7 @@ test.describe("the Lab", () => {
     await openLab(page, "/" + encodeURIComponent(idOf(1)));
     await talk(page);
     await page.locator("#labAsk").fill("that is all, slow story"); await page.locator("#labSend").click(); // the story takes its time: the wait shows
-    await page.locator("#labWrap").click({ timeout: 15000 }); // D115: the fill starts by itself
+    await page.locator("#labWrap").click({ timeout: 15000 }); // the fill starts by itself
     await expect(page.locator(".lab-fillbar .lab-stop")).toBeVisible({ timeout: 5000 });
     for (const [w, h] of [[1280, 800], [1440, 900], [1100, 760]]) {
       await page.setViewportSize({ width: w, height: h });
@@ -1061,7 +1061,7 @@ test.describe("the Lab", () => {
   test("the Review breathes in every state: no two things closer than 6px, no text under 11px, nothing cut off", async ({ page, app }) => {
     // 2026-10-11, the trader: "all elements and text in review page has to have good spacing between other elements and good
     // font size, don't let buttons or text etc. be touching or almost touching ... make sure the full experience in reviewing
-    // has a solid good ui" (D106). The audit (e2e/spacing-audit.js) measures what the eye sees: a painted box by its box, any
+    // has a solid good ui". The audit (e2e/spacing-audit.js) measures what the eye sees: a painted box by its box, any
     // other element by its text.
     seed(app, 2);
     const audit = async (sel, label) => {
@@ -1083,10 +1083,10 @@ test.describe("the Lab", () => {
         await page.locator("#labAsk").fill("London took the Asia low and closed back above it, flag it"); await page.locator("#labSend").click();
         await expect(page.locator(".lab-msg.claude:not(.thinking)")).toHaveCount(1, { timeout: 15000 });
         await page.locator("#labAsk").fill("that is all"); await page.locator("#labSend").click();
-        await page.locator("#labWrap").click({ timeout: 15000 }); // D115: the fill starts by itself
+        await page.locator("#labWrap").click({ timeout: 15000 }); // the fill starts by itself
         await expect(page.locator("#labToScript")).toBeVisible({ timeout: 30000 });
         await page.keyboard.press("Escape");
-        await expect(page.locator("#labHint")).toContainText("Claude filled the review", { timeout: 30000 }); // D115: named, graded and scripted by Claude
+        await expect(page.locator("#labHint")).toContainText("Claude filled the review", { timeout: 30000 }); // named, graded and scripted by Claude
         await expect.poll(async () => (await trades(page)).find((x) => x.id === idOf(1)).name).toBe("London Asia low sweep");
         await expect(page.locator(".lab-step").first()).toBeVisible();
         await page.locator("#labSubmit").click();
@@ -1096,7 +1096,7 @@ test.describe("the Lab", () => {
       await page.evaluate(() => document.querySelectorAll(".lab details:not(.lab-more)").forEach((d) => (d.open = true)));
       await audit("#labDetail", `the review at ${w}`);
       await audit(".lab-side", `the list at ${w}`);
-      // D156: the filters drop down over the list: the panel is audited on its own
+      // the filters drop down over the list: the panel is audited on its own
       await page.evaluate(() => { document.querySelector(".lab-more").open = true; });
       await audit(".lab-tools .lab-filters", `the filters at ${w}`);
       await page.evaluate(() => { document.querySelector(".lab-more").open = false; });
@@ -1126,7 +1126,7 @@ test.describe("the Lab", () => {
 
   test("a message reads line by line: labels in bold on their own line, the question apart, lists, no dash or semicolon; the offers in labelled groups", async ({ page, app }) => {
     // 2026-10-11: "make sure conversation text is formatted correctly for all cases ... obviously the text has to return to line
-    // when needed like 'Against it:' ... never have dashes or ; in any of the application text ever" (D105)
+    // when needed like 'Against it:' ... never have dashes or ; in any of the application text ever"
     seed(app, 1);
     await finished(page, idOf(1));
     const text = "The checklist backs it: London took the Asia high to the tick, the 5m change of character closed at 09:20, and the entry sits at the 0.5 of the leg. Against it: Daily, 4H and 15m up \u2014 and the 1m internal turned up at 09:25; the stop sits above the PDH. Unlike Sun 4 Oct, the stop sits above the previous day's high. I assume you wanted it beyond that liquidity, right?";
@@ -1241,22 +1241,22 @@ test.describe("the Lab", () => {
     ];
     await page.route("**/api/lab/trades/read", async (route) => { const res = await route.fetch(), body = await res.json(); await route.fulfill({ response: res, json: Object.assign(body, { moments: line }) }); });
     await openLab(page);
-    // D84 (2026-10-08: "the what happened section should be filled after i do the talk with claude instead"): before the
+    // (2026-10-08: "the what happened section should be filled after i do the talk with claude instead"): before the
     // talk there is no story, only what the system saw, open; and Write it now for a trade not worth a talk
     await expect(page.locator("#labStory .lab-told-foot .k")).toHaveText("Claude writes what happened when your talk is done, from your words and everything the system saw.");
     await expect(page.locator("#labStory .lab-told")).toHaveCount(0);
-    // one What happened (D99; 2026-10-10: "why do we have 2 what happened sections? i just want one"): the system's own line
+    // one What happened (2026-10-10: "why do we have 2 what happened sections? i just want one"): the system's own line
     // of moments is Claude's input, never a second telling on the page
     await expect(page.locator("#labStory .lab-facts, #labStory .lab-moment, #labStory .lab-context")).toHaveCount(0);
-    // the talk leads (D100): before it is done the page shows the talk; what happened, the checklist, the verdict and the
+    // the talk leads: before it is done the page shows the talk; what happened, the checklist, the verdict and the
     // script wait below, hidden
     await expect(page.locator('[data-part="talk"]')).toBeVisible();
     await expect(page.locator(".lab-after")).toHaveText("After the talk: what happened, the checklist with what the talk found, your verdict and the script.");
     for (const sel of ["#labStory", "#labEntry", '[data-part="verdict"]', "#labScript"]) await expect(page.locator(sel)).toBeHidden();
     await page.waitForTimeout(800);
     expect(((await trades(page)).find((t) => t.id === idOf(1)).story || []).length).toBe(0); // nothing was asked of Claude on opening
-    await expect(page.locator(".lab-path button .nm")).toHaveText(["Talk", "Story", "Checklist", "Verdict", "Script"]); // the talk first (D100)
-    await expect(page.locator('.lab-path [data-go="story"] .st')).toHaveText("later"); // D102: nothing of it before the talk
+    await expect(page.locator(".lab-path button .nm")).toHaveText(["Talk", "Story", "Checklist", "Verdict", "Script"]); // the talk first
+    await expect(page.locator('.lab-path [data-go="story"] .st')).toHaveText("later"); // nothing of it before the talk
     // the talk can start with Claude: one click, no words needed first
     await talk(page);
     await page.locator("#labStart").click();
@@ -1267,17 +1267,17 @@ test.describe("the Lab", () => {
     // and eventually the setup, the story has to align ... so we have all the rest almost prefilled")
     await page.locator("#labAsk").fill("that is all, flag it");
     await page.locator("#labSend").click();
-    // D108: Claude proposes to wrap up, nothing more shows until the trader does
+    // Claude proposes to wrap up, nothing more shows until the trader does
     await expect(page.locator(".lab-ready")).toContainText("Claude has what the script needs", { timeout: 15000 });
     await expect(page.locator('[data-part="verdict"]')).toBeHidden();
-    // the flag stands in Claude's message, where the trader reads it (D102)
+    // the flag stands in Claude's message, where the trader reads it
     await expect(page.locator(".lab-msg.claude .lab-flags li").last()).toContainText("The checklist read the 5m swing");
-    // nothing is asked of Claude by itself before the trader wraps the talk up (D102: "the system should not do anything yet
+    // nothing is asked of Claude by itself before the trader wraps the talk up ("the system should not do anything yet
     // without me knowing about it"): no story, no verdict
     await page.waitForTimeout(1500);
     let saved = (await trades(page)).find((t) => t.id === idOf(1));
     expect([(saved.story || []).length, !!saved.proposal]).toEqual([0, false]);
-    await page.locator("#labWrap").click(); // D115: the wrap up is the word, Claude fills the review from it at once
+    await page.locator("#labWrap").click(); // the wrap up is the word, Claude fills the review from it at once
     await expect(page.locator("#labStory .lab-told .what")).toHaveText(["The Asia low was taken and price turned up", "The rules bought after the 15m turned"], { timeout: 20000 });
     // the talk is done: the rest of the review shows, and what the talk found the system missed stands under the checklist
     for (const sel of ["#labStory", "#labEntry", '[data-part="verdict"]', "#labScript"]) await expect(page.locator(sel)).toBeVisible();
@@ -1287,7 +1287,7 @@ test.describe("the Lab", () => {
     await expect(page.locator(".lab-quick-group").first()).toBeVisible({ timeout: 20000 });
     await expect(page.locator("#labStory .lab-told-foot .k")).toHaveText("Told by Claude after your talk. See a line otherwise? Discuss it.");
     await expect(page.locator('.lab-path [data-go="story"] .st')).toHaveText("2 lines");
-    // still one What happened: the story's lines are the only moments in it (D99)
+    // still one What happened: the story's lines are the only moments in it
     await expect(page.locator("#labStory .lab-facts")).toHaveCount(0);
     await expect(page.locator("#labStory .lab-moment")).toHaveCount(2);
     // one click on a line of the story goes to its moment, and the line is marked
@@ -1297,7 +1297,7 @@ test.describe("the Lab", () => {
     // the order of the page: the talk, what happened, then the verdict (quick answers, grade, name)
     const order = await page.evaluate(() => { const at = (sel) => document.querySelector(sel).getBoundingClientRect().top + document.querySelector("#labDetail").scrollTop; return ['[data-part="talk"]', "#labStory", ".lab-quick-group", ".lab-verdict", "#labName"].map(at); });
     expect([...order].sort((a, b) => a - b)).toEqual(order);
-    // this setup won: the quick answers ask what made it work and what you would still do better; Claude picked its own (D115)
+    // this setup won: the quick answers ask what made it work and what you would still do better; Claude picked its own
     await expect.poll(async () => !!(await trades(page)).find((x) => x.id === idOf(1)).filledAt, { timeout: 30000 }).toBe(true); // filled
     await expect(page.locator(".lab-quick-h")).toHaveText(["What made it work", "Anything you would still do better"]);
     await expect(page.getByRole("button", { name: "Chasing, no retracement", exact: true })).toHaveAttribute("aria-pressed", "true");
@@ -1311,7 +1311,7 @@ test.describe("the Lab", () => {
     await expect(page.locator("#labTalk")).toBeVisible();
     await expect(page.locator("#labAsk")).toHaveValue('About 05:00 ("The Asia low was taken and price turned up"): ');
     await expect(page.locator("#labAsk")).toBeFocused();
-    // the talk goes on: the story says it is out of date and is written again at the trader's word, after the whole talk (D102)
+    // the talk goes on: the story says it is out of date and is written again at the trader's word, after the whole talk
     await page.locator("#labAsk").pressSequentially("it was the London low");
     await page.locator("#labSend").click();
     await expect(page.locator(".lab-msg.claude:not(.thinking)")).toHaveCount(3, { timeout: 15000 });
@@ -1331,7 +1331,7 @@ test.describe("the Lab", () => {
 
   test("a losing trade asks what went wrong first and what was still right", async ({ page, app }) => {
     seed(app, 2);
-    await finished(page, idOf(2)); // D100: the talk first
+    await finished(page, idOf(2)); // the talk first
     await openLab(page, "/" + encodeURIComponent(idOf(2)));
     await propose(page);
     await expect(page.locator(".lab-quick-h")).toHaveText(["What went wrong", "What was still right"]);
@@ -1340,9 +1340,9 @@ test.describe("the Lab", () => {
   test("the story ends in the setup's script: steps in order, must or nice to have, when it still counts and when not, drafted by Claude and checked on the trade", async ({ page, app }) => {
     // 2026-10-05: "i want the review filling to feel like a story that leads to have a defined system with rules that helps
     // the system reproduce the trade ... how can the setup have different bias but still valid and when it isn't valid ...
-    // how important each one has over the script of the setup" (D69)
+    // how important each one has over the script of the setup"
     seed(app, 1);
-    await finished(page, idOf(1)); // D100: the talk first; this test starts after it
+    await finished(page, idOf(1)); // the talk first; this test starts after it
     await openLab(page);
     const script = () => page.evaluate(() => fetch("/api/lab/ground").then((r) => r.json()).then((d) => d.ground.map((g) => `${g.kind}|${g.must ? "must" : "nice"}|${g.text}`)));
     // no name yet: the script waits for it
@@ -1406,9 +1406,9 @@ test.describe("the Lab", () => {
   test("what the talk settled goes into the script with one click, Claude says what is still open and when it is done", async ({ page, app }) => {
     // 2026-10-06: "let the system know when it shall stop asking questions ... no repetition in things we say and show". The
     // trader's SOL review ran to 37 messages: Claude offered the same script line in five wordings, one per answer, and never
-    // said it was done (D72)
+    // said it was done
     seed(app, 1);
-    await finished(page, idOf(1)); // D100: the talk first; this test starts after it
+    await finished(page, idOf(1)); // the talk first; this test starts after it
     await openLab(page);
     await page.locator("#labName").fill("London Asia sweep");
     await expect.poll(async () => (await trades(page))[0].name).toBe("London Asia sweep");
@@ -1435,11 +1435,11 @@ test.describe("the Lab", () => {
     await page.locator("#labAsk").fill("that is all"); await page.locator("#labSend").click();
     await expect(page.locator(".lab-msg.claude:not(.thinking)")).toHaveCount(2, { timeout: 15000 });
     await expect(page.locator(".lab-ready")).toContainText("Claude has what the script needs");
-    await expect(page.locator("#labAsk")).toBeEditable(); // the trader may talk on (D108)
+    await expect(page.locator("#labAsk")).toBeEditable(); // the trader may talk on
     await page.locator("#labWrap").click();
     await expect(page.locator(".lab-done")).toContainText("I have what the script needs.");
     await expect(page.locator(".lab-open")).toHaveCount(0);
-    // D115: wrapped up, Claude fills the review by itself; then the script is one click away
+    // wrapped up, Claude fills the review by itself; then the script is one click away
     await page.locator("#labToScript").click({ timeout: 20000 });
     await expect.poll(() => page.evaluate(() => { const s = document.querySelector("#labScript").getBoundingClientRect(), d = document.querySelector("#labDetail").getBoundingClientRect(); return s.top >= d.top - 2 && s.top < d.bottom; })).toBe(true); // the script is in view
   });
@@ -1453,7 +1453,7 @@ test.describe("the Lab", () => {
     await expect(page.locator(".lab-msg.claude:not(.thinking)")).toHaveCount(1, { timeout: 15000 });
     await page.getByRole("button", { name: "Draw the zone, the 0.5 zone" }).click();
     await page.getByRole("button", { name: "Draw the leg, the leg" }).click();
-    // D116 (2026-10-12: "claude should use the Fib tool we have"): a fib is drawn with the trader's own Fib tool and levels
+    // (2026-10-12: "claude should use the Fib tool we have"): a fib is drawn with the trader's own Fib tool and levels
     await page.getByRole("button", { name: "Draw the fib, the fib of the leg" }).click();
     const mine = () => page.evaluate(() => ChartView.tools.list.filter((d) => d.by === "claude").map((d) => ({ tool: d.tool, text: d.style.text, prices: d.points.map((q) => q.p) })).sort((x, y) => (x.tool < y.tool ? 1 : -1)));
     await expect.poll(mine).toEqual([{ tool: "rect", text: "the 0.5 zone", prices: [0.097, 0.0966] }, { tool: "path", text: "the leg", prices: [0.0975, 0.096] }, { tool: "fib", text: "the fib of the leg", prices: [0.0975, 0.096] }]);
@@ -1481,11 +1481,11 @@ test.describe("the Lab", () => {
     // 2026-10-06: "make sure collapsible and sidebar closable, improve the ux of the application, things has to be fun and
     // easy to use"
     seed(app, 2);
-    await finished(page, idOf(2)); // D100: the talk first
-    await finished(page, idOf(1)); // D100: the talk first; this test starts after it
+    await finished(page, idOf(2)); // the talk first
+    await finished(page, idOf(1)); // the talk first; this test starts after it
     await openLab(page);
     // the path: the four parts of a review in their order, each one click away, each saying where it stands
-    await expect(page.locator(".lab-path button .nm")).toHaveText(["Talk", "Story", "Checklist", "Verdict", "Script"]); // the talk first (D100), the story before the checklist
+    await expect(page.locator(".lab-path button .nm")).toHaveText(["Talk", "Story", "Checklist", "Verdict", "Script"]); // the talk first, the story before the checklist
     // 9.60: the path is one row of five steps, and Redo with Claude stands in the title row, not as a block above it
     const tops = await page.locator(".lab-path button").evaluateAll((els) => els.map((e) => Math.round(e.getBoundingClientRect().top)));
     expect(new Set(tops).size).toBe(1);
@@ -1493,7 +1493,7 @@ test.describe("the Lab", () => {
     expect(redo.y).toBeGreaterThanOrEqual(head.y - 1);
     expect(redo.y + redo.height).toBeLessThanOrEqual(head.y + head.height + 1);
     expect(await page.evaluate(() => [...document.querySelectorAll(".lab-path *")].filter((e) => e.scrollWidth > e.clientWidth + 1).map((e) => e.textContent))).toEqual([]); // no word of it is cut off
-    await expect(page.locator('.lab-path button[data-done="true"]')).toHaveCount(1); // the talk (seeded done, D100)
+    await expect(page.locator('.lab-path button[data-done="true"]')).toHaveCount(1); // the talk (seeded done)
     await page.locator('[data-grade="A"]').click();
     await page.locator("#labName").fill("London Asia sweep");
     await expect(page.locator('.lab-path button[data-go="verdict"]')).toHaveAttribute("data-done", "true"); // graded and named
@@ -1545,7 +1545,7 @@ test.describe("the Lab", () => {
 
   test("the talk is a window of its own: the chart stays, the messages scroll inside it, the box to write in stays in place, and the trader can finish it", async ({ page, app }) => {
     // 2026-10-06: "i need the talk to become in a modal conversation instead, i can't have a never ending scrollable
-    // sidebar" and "seems like the talk is not finished, we need a way to finish it and not leave open questions" (D73)
+    // sidebar" and "seems like the talk is not finished, we need a way to finish it and not leave open questions"
     seed(app, 1);
     await openLab(page);
     // a long talk, the trader's message last and unanswered (as the SOL review stood)
@@ -1603,7 +1603,7 @@ test.describe("the Lab", () => {
     // 2026-10-06: "sidebar shall be adjustable in width where i can drag but chart should have a min width of course so
     // it's visible in a nice way"
     seed(app, 1);
-    await page.setViewportSize({ width: 1832, height: 900 }); // 1600 of room right of the rail (D148), the rail 232px wide since 2026-11-08
+    await page.setViewportSize({ width: 1832, height: 900 }); // 1600 of room right of the rail, the rail 232px wide since 2026-11-08
     await openLab(page);
     const w = (sel) => page.locator(sel).evaluate((el) => Math.round(el.getBoundingClientRect().width));
     const grip = async () => { const r = await page.locator("#labResize").boundingBox(); return { x: r.x + r.width / 2, y: r.y + r.height / 2 }; };
@@ -1653,7 +1653,7 @@ test.describe("the Lab", () => {
     // 2026-10-06: "the verdict section has to be claude generated and i choose them, i don't want static ones, and since claude
     // has an global overview it will be better, cause will help us with the review of the current setup and future ones"
     seed(app, 2);
-    await finished(page, idOf(1)); // D100: the talk first; this test starts after it
+    await finished(page, idOf(1)); // the talk first; this test starts after it
     // another trade already carries an answer of the trader's: it is offered here too, so one label means one thing everywhere
     await page.goto("/review?asof=" + ASOF); await ready(page);
     await page.evaluate(async (id) => { await fetch("/api/lab/trades/update", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ id, changes: { tags: ["Stop beyond the swing"] } }) }); }, idOf(2));
@@ -1733,7 +1733,7 @@ test.describe("the Lab", () => {
   });
 
   test("the chart at the entry keeps the Nexus table of the entry's minute, not the table painted before it", async ({ page, app }) => {
-    // D125, Claude's flag on the BTC buy of 6 Oct: "the line of moments and the facts read the 4H and 1H internal as up, but every
+    // Claude's flag on the BTC buy of 6 Oct: "the line of moments and the facts read the 4H and 1H internal as up, but every
     // timeframe at the entry has them down". Go put the replay at the entry and took the chart two frames later, with the table
     // painted for the moment the trader was on before (the table's own paint waits for its candles and for the replay's pace)
     const at = AT - 8 * 3600000, mine = { id: "mine|1|1", source: "mine", name: "", coin: "ALGO", tf: "15m", side: 1, entryTime: at, entry: 0.0968, stop: 0.0955, target: 0.099, grade: null, tags: [], dialog: [], submitted: false, submittedAt: null, entryChart: null, drawings: [], rules: null, ready: false, createdAt: at, updatedAt: at, deletedAt: null };
@@ -1762,11 +1762,11 @@ test.describe("the Lab", () => {
 
   test("Entry goes to where the position starts now, or to when the order was set; the trade's moments beside it; the order set there and by Claude's offer", async ({ page, app }) => {
     // the trader, 2026-10-13: "back to entry is should be adjustable cause right now it goes back to where i opened the chart
-    // initialy but that's not accurate ... make the system/claude smart and aware and i can adjust it" (D130)
+    // initialy but that's not accurate ... make the system/claude smart and aware and i can adjust it"
     const at = AT - 8 * 3600000, mine = { id: "mine|1|1", source: "mine", name: "", coin: "ALGO", tf: "15m", side: 1, entryTime: at, entry: 0.0968, stop: 0.0958, target: 0.0983, grade: null, tags: [], dialog: [], submitted: false, submittedAt: null, entryChart: null, drawings: [], rules: null, ready: false, createdAt: at, updatedAt: at, deletedAt: null };
     fs.mkdirSync(path.join(app.dir, "lab"), { recursive: true });
     fs.writeFileSync(path.join(app.dir, "lab", "trades.json"), JSON.stringify([mine]));
-    await page.setViewportSize({ width: 1664, height: 900 }); // 1600 right of the rail (D148)
+    await page.setViewportSize({ width: 1664, height: 900 }); // 1600 right of the rail
     await openLab(page);
     const saved = async () => (await trades(page))[0], moment = () => page.evaluate(() => ChartView.chart.replay.state().moment);
     // the left dot moved two candles on: Entry goes to the new start (it went back to the start the trade opened with)
@@ -1848,7 +1848,7 @@ test.describe("the Lab", () => {
   });
 
   test("Backtest: a trade opens on the chart at its close with its position, what the system saw, and goes to review by its button", async ({ page, app }) => {
-    // D157: the system's trades go to review with Add to review (no Take, no Not my setup); the review waits for Go
+    // the system's trades go to review with Add to review (no Take, no Not my setup); the review waits for Go
     const at = AT - 8 * 3600000, mk = (k, side) => ({ id: `found|ALGO|${at + k * 900000}|${side}`, coin: "ALGO", tf: "15m", side, kz: "London", setup: `London: Asia high reversal, ${k ? "sell" : "buy"}, 5m entry, stop past the sweep, 1.5R`, orderAt: at + k * 900000, touchAt: at + k * 900000 - 600000, entry: 0.0968, stop: side === 1 ? 0.0958 : 0.0978, target: side === 1 ? 0.0983 : 0.0953, facts: [{ t: at + k * 900000 - 600000, text: "Price touched the Asia high (0.0975)" }, { t: at + k * 900000, text: "5m change of character down closed" }], result: k ? { exit: "stop", R: -1, at: at + k * 900000 + 3600000 } : { exit: "target", R: 1.5, at: at + 3600000 } });
     await page.goto(`/review?asof=${ASOF}`); await expect(page.locator("h1")).toBeVisible(); // any page: the findings go in through the API
     await page.evaluate((list) => fetch("/api/lab/findings/import", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ findings: list, source: "backtest" }) }), [mk(0, 1), mk(1, -1)]);
@@ -1869,11 +1869,11 @@ test.describe("the Lab", () => {
     await expect(page.locator("#labTalkOpen")).toHaveCount(0);
     await expect(page.locator("#labFoundNot")).toHaveCount(0);
     expect(await page.evaluate(() => ChartView.tools.list.filter((d) => d.id === "trade-position").length)).toBe(1);
-    // D155: a closed trade opens at its entry (only a trade still open opens at the present)
+    // a closed trade opens at its entry (only a trade still open opens at the present)
     expect(await page.evaluate(() => ChartView.chart.moment())).toBe(at + 900000);
     const look = (sel) => page.locator(sel).first().evaluate((el) => { const c = getComputedStyle(el); return [c.height, c.fontSize, c.borderRadius, c.fontWeight]; });
     expect(await look("#labFoundTake")).toEqual(await page.evaluate(() => { const b = document.createElement("button"); b.className = "btn sm"; document.querySelector("#labDetail .lab-id").appendChild(b); const c = getComputedStyle(b), r = [c.height, c.fontSize, c.borderRadius, c.fontWeight]; b.remove(); return r; }));
-    await page.locator("#labFoundTake").click(); // D157: added, the trade stays; its review one click away
+    await page.locator("#labFoundTake").click(); // added, the trade stays; its review one click away
     await page.locator("#labFoundOpen").click();
     await expect(page).toHaveURL(/\/trade\/mine/);
     await expect(page.locator("#railReviews")).toHaveAttribute("aria-current", "page");
@@ -1888,7 +1888,7 @@ test.describe("the Lab", () => {
   });
 
   test("Backtest holds thousands: the list in pages of 100, the setup filter and the others in the shared look, its numbers short", async ({ page, app }) => {
-    // D137: the program puts thousands in the Backtest; D154: the program's trades only, each list with its own filters
+    // the program puts thousands in the Backtest; the program's trades only, each list with its own filters
     const at = AT - 8 * 3600000, mk = (k, setup) => ({ id: `found|ALGO|${at - k * 60000}|1|se${setup}`, coin: "ALGO", tf: "5m", side: 1, kz: "NYAM", setup: `Setup ${setup}`, orderAt: at - k * 60000, touchAt: at - k * 60000 - 600000, entry: 0.0968, stop: 0.0958, target: 0.0983, facts: [{ t: at - k * 60000, text: "Price reached the low (0.096)" }], result: { exit: "target", R: 1.5, at: at - k * 60000 + 3600000 } });
     const list = Array.from({ length: 450 }, (_, k) => mk(k, k % 3 ? "A" : "B"));
     await page.goto(`/review?asof=${ASOF}`); await expect(page.locator("h1")).toBeVisible(); // any page: the findings go in through the API
@@ -1921,7 +1921,7 @@ test.describe("the Lab", () => {
     await page.selectOption("#labResult", "");
     await expect(page.locator("#labCountSum")).toHaveText("100% won · +1.50R a trade · +675R");
     for (const id of ["#labResult", "#labCoin", "#labSide", "#labDays"]) expect(await look(id)).toEqual(await look("#labKz"));
-    expect((await look("#labWhen")).slice(0, 3)).toEqual((await look("#labSearch")).slice(0, 3)); // the date menu is the search box's twin (D129)
+    expect((await look("#labWhen")).slice(0, 3)).toEqual((await look("#labSearch")).slice(0, 3)); // the date menu is the search box's twin
     // a window outside the killzones and a trade closed after 36 hours, as the list and the page say them
     expect(await post({ findings: [{ ...mk(1000, "D"), id: "found|ALGO|7|1|e2s1", kz: "Out2", result: { exit: "time", R: 0.42, at: at + 36 * 3600000 } }], source: "backtest" })).toBe(200);
     await page.goto(`/backtest?asof=${ASOF}`);
@@ -1929,7 +1929,7 @@ test.describe("the Lab", () => {
     await page.selectOption("#labKz", "none");
     await page.keyboard.press("Escape"); // the panel closes, the list is free to click
     await expect(page.locator("#labCount")).toHaveText("1 trade");
-    await expect(page.locator("#labItems .lab-src")).toHaveCount(0); // D158: the window's name left the row (the trader: "I don't need the blue text")
+    await expect(page.locator("#labItems .lab-src")).toHaveCount(0); // the window's name left the row (the trader: "I don't need the blue text")
     await expect(page.locator("#labItems .res.win")).toHaveText(["+0.4R"]);
     await page.locator("#labItems button[data-found-id]").first().click();
     await expect(page.locator("#labDetail .lab-sub")).toContainText("Between New York AM and PM"); // it is on the trade's page
@@ -2047,7 +2047,7 @@ test.describe("the Lab", () => {
   });
 
   test("the replay goes past the last closed candle a minute at a time to the present, and back again", async ({ page }) => {
-    // D157, the trader: "it didn't show the stop loss hit and the play is stopping, I cannot play it anymore ... go back in time"
+    // the trader: "it didn't show the stop loss hit and the play is stopping, I cannot play it anymore ... go back in time"
     await page.addInitScript(() => { try { localStorage.setItem("nexusChartView", JSON.stringify({ coin: "ALGO", tf: "4h" })); } catch (e) { /* storage blocked */ } });
     await page.goto(`/chart?asof=${ASOF + 5 * 60000}`); // 08:36: the 4h candle of 08:00 is forming (built from its closed 5m candles: the saved candles have no 1m)
     await page.waitForFunction(() => typeof ChartView !== "undefined" && ChartView.chart && ChartView.chart.state.ready === "ALGO|4h");
@@ -2063,7 +2063,7 @@ test.describe("the Lab", () => {
   });
 
   test("a dozen trades forming in one check: only the ones your book takes speak, in one toast with one sound; the bell mutes", async ({ page }) => {
-    // D157, the trader: "dozens of setups occur, the beeping is annoying". D177: "to have 30 notifications in a minute, there
+    // the trader: "dozens of setups occur, the beeping is annoying". "to have 30 notifications in a minute, there
     // has to be some kind of filtering": only a trade to take alerts (it forms and fits today's budget), the rest is on Live
     const at = AT - 2 * 3600000;
     await page.goto(`/review?asof=${ASOF}`); await expect(page.locator("h1")).toBeVisible();
@@ -2096,7 +2096,7 @@ test.describe("the Lab", () => {
   });
 
   test("Live: a forming trade without a position waits for its turn, one waiting for entry has its position, only a trade to take alerts, once, with a link to it", async ({ page, app }) => {
-    // D143, D154: the detector's steps; the page polls the live findings and says a new step out loud, in the notification centre too
+    // the detector's steps; the page polls the live findings and says a new step out loud, in the notification centre too
     const at = AT - 2 * 3600000;
     await page.goto(`/review?asof=${ASOF}`); await expect(page.locator("h1")).toBeVisible(); // any page: the findings go in through the API
     const post = (body) => page.evaluate((b) => fetch("/api/lab/findings/import", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(b) }).then((r) => r.status), body);
@@ -2106,7 +2106,7 @@ test.describe("the Lab", () => {
     await page.goto(`/live/trade/${encodeURIComponent(forming.id)}?asof=${ASOF}`);
     await expect(page.locator("#railToday")).toHaveAttribute("aria-current", "page");
     await expect(page.locator(`#labItems button[data-found-id="${forming.id}"]`)).toHaveAttribute("aria-current", "true");
-    await expect(page.locator("#labDetail .lab-ticket-h")).toHaveText("Waiting for a 15m swing point to close past"); // D173: the ticket
+    await expect(page.locator("#labDetail .lab-ticket-h")).toHaveText("Waiting for a 15m swing point to close past"); // the ticket
     await expect(page.locator("#labDetail .lab-ticket")).toContainText("No position yet.");
     await expect(page.locator("#labFoundTake")).toHaveCount(0); // nothing to review before the confirmation
     await page.evaluate(() => NexusAlerts.pollLive());
@@ -2115,9 +2115,9 @@ test.describe("the Lab", () => {
     expect(await post({ findings: [entry], source: "live" })).toBe(200);
     await page.evaluate(() => NexusAlerts.pollLive());
     await page.evaluate(() => NexusAlerts.pollLive());
-    // D156, the trader: only a trade forming alerts; its entry, fill, win or loss close quietly
+    // the trader: only a trade forming alerts; its entry, fill, win or loss close quietly
     expect(await page.evaluate(() => NexusAlerts.inbox.filter((x) => /waiting for entry|in trade|won|lost/.test(x.text)).length)).toBe(0);
-    const other = { ...forming, id: "live|ALGO|f2|3|1", side: 1, setup: "London: Asia low break (forming)", orderAt: at + 900000, touchAt: at + 900000, plan: { level: 0.0962, need5: 0.0965, entry: 0.0965, stop: 0.0955, target: 0.098, expected: true, key: "L1" }, live: { state: "forming", since: at + 900000 } }; // D177: a trade to take: it forms with its position
+    const other = { ...forming, id: "live|ALGO|f2|3|1", side: 1, setup: "London: Asia low break (forming)", orderAt: at + 900000, touchAt: at + 900000, plan: { level: 0.0962, need5: 0.0965, entry: 0.0965, stop: 0.0955, target: 0.098, expected: true, key: "L1" }, live: { state: "forming", since: at + 900000 } }; // a trade to take: it forms with its position
     expect(await post({ findings: [forming, entry, other], source: "live" })).toBe(200);
     await page.evaluate(() => NexusAlerts.pollLive());
     await expect(page.getByText(/ALGO long: take it if it enters: (When a (5m|15m) candle closes (above|below) [0-9.]+. )?London: Asia low break/).locator("visible=true").first()).toBeVisible();
@@ -2129,13 +2129,13 @@ test.describe("the Lab", () => {
   });
 
   test("System fixes: Claude's flags by check, each with its trade and status; Check again asks Claude; Not a bug needs a why; the talk shows each flag's state", async ({ page, app }) => {
-    // the trader, 2026-10-13, on the flag loop (D123): the fixes listed, proved by a test, the trade read again, Claude confirms, the talk marked
+    // the trader, 2026-10-13, on the flag loop: the fixes listed, proved by a test, the trade read again, Claude confirms, the talk marked
     const at = AT - 8 * 3600000, sweep = "The sweep check misses the Asia low taken at 05:00", trig = "The trigger check misses the 15m CHoCH up at 05:30";
     const mine = { id: "mine|1|1", source: "mine", name: "", coin: "ALGO", tf: "15m", side: 1, entryTime: at, entry: 0.0968, stop: 0.0955, target: 0.099, grade: null, tags: [], dialog: [{ id: "a", from: "trader", text: "the sweep" }, { id: "c1", from: "claude", text: "I see the sweep.", system: [{ clock: "05:00", text: sweep }, { clock: "05:30", text: trig }] }], submitted: false, submittedAt: null, entryChart: null, drawings: [], rules: null, createdAt: at, updatedAt: at, deletedAt: null };
     fs.mkdirSync(path.join(app.dir, "lab"), { recursive: true });
     fs.writeFileSync(path.join(app.dir, "lab", "trades.json"), JSON.stringify([mine]));
     fs.writeFileSync(path.join(app.dir, "lab", "system-notes.json"), JSON.stringify([
-      { at: "2026-10-13T08:00:00", trade: mine.id, t: at, clock: "05:00", text: sweep, status: "fixed", fix: "D124: the sweep reads the touch, test_lab_checks" },
+      { at: "2026-10-13T08:00:00", trade: mine.id, t: at, clock: "05:00", text: sweep, status: "fixed", fix: "the sweep reads the touch, test_lab_checks" },
       { at: "2026-10-13T08:00:00", trade: mine.id, t: at, clock: "05:30", text: trig, status: "open", msg: "c1" },
     ]));
     await openLab(page);
@@ -2147,10 +2147,10 @@ test.describe("the Lab", () => {
     await page.locator("#labFlagsLink").click();
     const dlg = page.locator("#labFlags");
     expect(await page.locator("#labFlagsBody").evaluate((el) => el.scrollTop)).toBe(0); // it opens at its top
-    await expect(dlg.locator("li")).toHaveCount(1); // the open ones first (D129)
+    await expect(dlg.locator("li")).toHaveCount(1); // the open ones first
     await dlg.getByRole("button", { name: /^All/ }).click();
     await expect(dlg.locator("li .lab-flag-group")).toHaveText(["Trigger", "Sweep"]); // each says the check it names, the open one first
-    await expect(dlg).toContainText("Fix: D124: the sweep reads the touch");
+    await expect(dlg).toContainText("Fix: the sweep reads the touch");
     // Check again: Claude reads the trade as the code reads it now and says the flag is gone
     await dlg.locator("li", { hasText: "sweep check" }).getByRole("button", { name: "Check again" }).click();
     await expect(dlg.locator("li", { hasText: "sweep check" }).locator("[data-flag-status]")).toHaveText("fixed, Claude confirmed", { timeout: 20000 });
@@ -2170,7 +2170,7 @@ test.describe("the Lab", () => {
     const notes = JSON.parse(fs.readFileSync(path.join(app.dir, "lab", "system-notes.json"), "utf8"));
     expect(notes.map((n) => n.status)).toEqual(["confirmed", "not a bug"]);
     expect(notes[1].reason).toBe("The 15m CHoCH came after the entry");
-    const r = await page.evaluate(`(${spacingAudit.toString()})("#labFlags")`); // D113: the dialog's spacing as the eye sees it
+    const r = await page.evaluate(`(${spacingAudit.toString()})("#labFlags")`); // the dialog's spacing as the eye sees it
     expect([...r.near, ...r.small.map((x) => "small text " + x), ...r.cut.map((x) => "cut off " + x), ...r.room.map((x) => "room " + x)]).toEqual([]);
     // the trade's link opens it
     await dlg.locator("[data-flag-trade]").first().click();
@@ -2264,7 +2264,7 @@ test.describe("the Lab", () => {
   });
 
   test("the replay plays at 10 candles a second by default", async ({ page, app }) => {
-    // D179, the trader: "Replay should use 10 candles/s by default instead"
+    // the trader: "Replay should use 10 candles/s by default instead"
     seed(app, 1);
     await openLab(page);
     await expect(page.locator("#rpSpeed")).toHaveValue("10");
@@ -2301,7 +2301,7 @@ test.describe("the Lab", () => {
 
   test("the read, names from Claude, why the grade, lock and the result, delete forever", async ({ page, app }) => {
     seed(app, 1);
-    await finished(page, idOf(1)); // D100: the talk first; this test starts after it
+    await finished(page, idOf(1)); // the talk first; this test starts after it
     await openLab(page);
     const id = idOf(1), saved = async () => (await trades(page)).find((t) => t.id === id);
     // the read: what the entry, the stop and the target sit at (once the chart at the entry is stored)
@@ -2337,7 +2337,7 @@ test.describe("the Lab", () => {
     await page.getByRole("button", { name: "Draw a long" }).click();
     const pt = await page.evaluate(() => { const c = ChartView.chart, b = c.bars[c.bars.length - 3], r = document.getElementById("cvChart").getBoundingClientRect(); return { x: r.left + c.xOf(b.time), y: r.top + c.series.priceToCoordinate(b.close) }; });
     await page.mouse.click(pt.x, pt.y);
-    await page.locator("#labGo").click({ timeout: 10000 }); // D87: Go first, then the lock
+    await page.locator("#labGo").click({ timeout: 10000 }); // Go first, then the lock
     await expect(page.getByRole("button", { name: "Lock the position" })).toBeVisible({ timeout: 10000 });
     await page.getByRole("button", { name: "Lock the position" }).click();
     await expect(page.locator(".lab-outcome .lab-res")).toBeVisible({ timeout: 15000 });
@@ -2359,7 +2359,7 @@ test.describe("the Lab", () => {
   test("the review by keyboard: grade, next and previous, play, back to the entry, the fields; never while typing", async ({ page, app }) => {
     // 2026-10-05: "an easier approach": 1 2 3 grade, j k walk the trades, Space plays, e goes back to the entry, n w m the fields
     seed(app, 3);
-    await finished(page, idOf(1)); // D100: the talk first; this test starts after it
+    await finished(page, idOf(1)); // the talk first; this test starts after it
     await openLab(page);
     const id = idOf(1), saved = async (k = id) => (await trades(page)).find((t) => t.id === k);
     await page.locator("#labDetail h3").click(); // the page has the focus, no field
@@ -2430,8 +2430,8 @@ test.describe("the Lab", () => {
     // 2026-10-05: "Name and why setups inputs should be bigger inputs that adjust their height to the content so it's fully
     // visible. also the claude suggestions should be dismissable so i don't have them forever there"
     seed(app, 2);
-    await finished(page, idOf(2)); // D100: the talk first
-    await finished(page, idOf(1)); // D100: the talk first; this test starts after it
+    await finished(page, idOf(2)); // the talk first
+    await finished(page, idOf(1)); // the talk first; this test starts after it
     await page.setViewportSize({ width: 1600, height: 900 });
     await openLab(page);
     const id = idOf(1), saved = async (k = id) => (await trades(page)).find((t) => t.id === k);
@@ -2585,18 +2585,18 @@ test.describe("the Lab", () => {
     await page.locator("#railChart").click();
     await page.waitForFunction(() => !ChartView.lab && ChartView.chart.state.ready === "ALGO|5m");
     expect(await bar()).toEqual(review);
-    // D149: under the chart the bottom bar of ranges and the clock, then the card's border
+    // under the chart the bottom bar of ranges and the clock, then the card's border
     const chart = await page.evaluate(() => { const r = document.querySelector(".cv-wrap").getBoundingClientRect(), f = document.querySelector(".cv-foot").getBoundingClientRect(); return { left: Math.round(r.left), right: Math.round(r.right), bottom: Math.round(f.bottom) }; });
-    // the same frame as Review's, edge to edge and down to the bottom: the chart and, on its right, the watchlist (D91)
+    // the same frame as Review's, edge to edge and down to the bottom: the chart and, on its right, the watchlist
     const side = await page.evaluate(() => { const r = document.querySelector("#cvSide").getBoundingClientRect(); return { right: Math.round(r.right), bottom: Math.round(r.bottom) }; });
-    // since D95 the Chart tab is a card like Review's (9.69): card for card, the same edges; inside it the chart and the
+    // since then the Chart tab is a card like Review's: card for card, the same edges; inside it the chart and the
     // watchlist fill it to its border (an early rule left a 12px empty strip under the time axis, inside the border)
     const card = await page.evaluate(() => { const r = document.querySelector("#chartTab").getBoundingClientRect(); return { left: Math.round(r.left), right: Math.round(r.right), bottom: Math.round(r.bottom) }; });
     expect(card).toEqual(frame);
     expect(Math.abs(chart.left - card.left)).toBeLessThanOrEqual(1);
     expect(Math.abs(chart.bottom - card.bottom)).toBeLessThanOrEqual(1);
     const rail = await page.evaluate(() => { const r = document.querySelector("#cvRail").getBoundingClientRect(); return { left: Math.round(r.left), right: Math.round(r.right), bottom: Math.round(r.bottom) }; });
-    expect(Math.abs(side.right - rail.left)).toBeLessThanOrEqual(1); // D149: the panel rail on the far right
+    expect(Math.abs(side.right - rail.left)).toBeLessThanOrEqual(1); // the panel rail on the far right
     expect(Math.abs(rail.right - card.right)).toBeLessThanOrEqual(1);
     expect(Math.abs(side.bottom - card.bottom)).toBeLessThanOrEqual(1);
     expect(await page.evaluate(() => document.documentElement.scrollHeight > innerHeight)).toBe(false);
@@ -2608,7 +2608,7 @@ test.describe("the Lab", () => {
     // 2026-10-05: "i want a better layout, the content of the sidebar, the way inputs should match and buttons, and toolbar is
     // adjusted with the content of the page and have better name than playbook"
     seed(app, 2);
-    await finished(page, idOf(1)); // D100: the talk first; this test starts after it
+    await finished(page, idOf(1)); // the talk first; this test starts after it
     await page.setViewportSize({ width: 1600, height: 900 });
     await openLab(page);
     await expect(page.locator("#labTab")).toBeVisible();
@@ -2619,7 +2619,7 @@ test.describe("the Lab", () => {
     const brand = await box(".topbar .brand"), search = await box("#labSearch"), right = await box(".topbar .top-right"), lab = await box(".lab");
     const railR = await box("#rail");
     const railIcon = await box("#railToday svg"); // 2026-11-08: the rail shows its names beside the icons, the logo sits over the icons
-    expect(Math.abs(brand.x + 12 - (railIcon.x + railIcon.w / 2))).toBeLessThanOrEqual(1); // D154: the 24px logo over the rail's icons
+    expect(Math.abs(brand.x + 12 - (railIcon.x + railIcon.w / 2))).toBeLessThanOrEqual(1); // the 24px logo over the rail's icons
     expect(search.x).toBeGreaterThan(railR.r); // the sidebar's content right of the rail
     expect(Math.abs(right.r - lab.r)).toBeLessThanOrEqual(12);
     // one height for every control of the sidebar and the panel

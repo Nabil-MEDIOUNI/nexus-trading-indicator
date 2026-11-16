@@ -1,4 +1,4 @@
-// No dash used as punctuation and no semicolon in any text the application shows (D105; the trader, 2026-10-11: "never have
+// No dash used as punctuation and no semicolon in any text the application shows (the trader, 2026-10-11: "never have
 // dashes or ; in any of the application text ever"). Two guards: the fixed texts written in the page's code and the server's
 // messages, read from the source; and plainText and richText, the page's own cleaner and formatter, on many kinds of message.
 // (The rendered pages are swept in e2e/page.spec.js.) Run: node --test cockpit/tests/plain-text.test.js

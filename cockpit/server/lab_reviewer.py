@@ -1,11 +1,11 @@
-"""D160, the trader (2026-10-19): "create multiple agents that should run on all the losing setups of the forward tests ...
+"""The trader (2026-10-19): "create multiple agents that should run on all the losing setups of the forward tests ...
 Claude should review them and submit the reviews in the way they should have done it, or if they're not even valuable, or the
 way we need to improve the detection".
 
 Every forward loss in review is reviewed by Claude by itself, a few at a time: the verdict with its cause and its lesson (the
 position it should have been, lab_claude.lesson_ask), the lesson read on the same 1m candles as the system's own check, then
 the review filled in from it (grade, why, the quick answers) and submitted, marked as Claude's (reviewedBy). One trade's
-review never changes its setup: the setup's review reads all its lessons (D160 (4)).
+review never changes its setup: the setup's review reads all its lessons.
 
 The server passes the work in: pending() lists the trades to review, review(id) reviews one. Nothing here talks to Claude or
 the store directly, so the tests run it with fakes."""

@@ -23,7 +23,7 @@ const KEEP_OUT = new Set(["dev-reload.js"]); // hot reload is a development tool
 const kb = (n) => (n / 1024).toFixed(1) + " KB";
 const hash = (text) => crypto.createHash("sha256").update(text).digest("hex").slice(0, 8);
 // The page loads engine scripts as engine/<file> (served from cockpit/engine) and everything else from cockpit/web.
-const source = (file) => ((file = file.replace(/^\//, "")), file.startsWith("engine/") ? path.join(COCKPIT, file) : path.join(WEB, file)); // index.html roots its files at / (D45)
+const source = (file) => ((file = file.replace(/^\//, "")), file.startsWith("engine/") ? path.join(COCKPIT, file) : path.join(WEB, file)); // index.html roots its files at /
 const read = (file) => fs.readFileSync(source(file), "utf8");
 
 function fail(message) {
@@ -100,7 +100,7 @@ async function main() {
   fs.writeFileSync(path.join(DIST, cssName), css);
   fs.writeFileSync(path.join(DIST, "index.html"), page);
   fs.cpSync(path.join(WEB, "fonts"), path.join(DIST, "fonts"), { recursive: true });
-  if (fs.existsSync(path.join(WEB, "img"))) fs.cpSync(path.join(WEB, "img"), path.join(DIST, "img"), { recursive: true }); // D171: the pictures of How it works, gone since Help has none
+  if (fs.existsSync(path.join(WEB, "img"))) fs.cpSync(path.join(WEB, "img"), path.join(DIST, "img"), { recursive: true }); // the pictures of How it works, gone since Help has none
   // the installed app (round 6): the manifest and the icons as they are, the offline page and the service worker with the
   // bundled stylesheet's name, the worker's cache named after it so a new build drops the copies of before
   for (const f of ["manifest.json", "icon.svg", "icon-maskable.svg"]) fs.copyFileSync(path.join(WEB, f), path.join(DIST, f));

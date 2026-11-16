@@ -1,11 +1,11 @@
-// Statistics (D92, D153): what the trades with a result say, in R: the forward test (the detector's closed trades) or the
+// Statistics: what the trades with a result say, in R: the forward test (the detector's closed trades) or the
 // trader's reviews, and each setup family's forward record beside its backtest (/api/edge/families), the most trusted first. The evaluation meter, the equity
-// curve with the drawdown under it, the spread of results and the record by year, killzone, coin, timeframe and weekday (D157: the
+// curve with the drawdown under it, the spread of results and the record by year, killzone, coin, timeframe and weekday (the
 // setups are the edge table, the trades are on Forward and Backtest). Every part says how many trades it rests on; under 30 it says that is too few to judge. The numbers come from
 // engine/reports.js; the charts are plain SVG, one blue for the curve and blue and red for wins and losses (validated pair).
 (function (root) {
   const $ = (id) => document.getElementById(id);
-  const esc = (s) => String(window.NexusText ? NexusText.plainText(s) : s == null ? "" : s).replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]); // D105
+  const esc = (s) => String(window.NexusText ? NexusText.plainText(s) : s == null ? "" : s).replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]);
   const NS = "http://www.w3.org/2000/svg";
   const C = { line: "#0b5cad", win: "#2a78d6", loss: "#d03b3b", grid: "#e9ecf0", axis: "#5b6474", zero: "#c5cad3", surface: "#ffffff" };
   const KEY = "nexusReportsSource";
@@ -29,7 +29,7 @@
   // the equity curve in R by trade number, and under it how far each point stands below its peak
   function drawEquity(box, eq) {
     box.textContent = "";
-    const W = Math.max(280, box.clientWidth), Hh = 200, Hd = 64, padL = 50, padR = 12, padT = 10, gap = 34; // D176: the curve's lowest label clear of the drawdown's
+    const W = Math.max(280, box.clientWidth), Hh = 200, Hd = 64, padL = 50, padR = 12, padT = 10, gap = 34; // the curve's lowest label clear of the drawdown's
     const svg = el("svg", { width: W, height: Hh + gap + Hd + 22, role: "img", "aria-label": `The equity curve in R over ${eq.length} trades, and the drawdown under it` }, box);
     const xs = (n) => padL + (eq.length <= 1 ? (W - padL - padR) / 2 : ((n - 1) / (eq.length - 1)) * (W - padL - padR));
     const lo = Math.min(0, ...eq.map((x) => x.cum)), hi = Math.max(0, ...eq.map((x) => x.cum)), st = niceStep(hi - lo || 1);
@@ -46,7 +46,7 @@
     text(svg, padL, y0 - 5, "Drawdown from the peak", { "font-size": 11 });
     // ten labels at most, and one every 56px at least: on a phone ten ran into each other (2026-11-08)
     const room = Math.max(2, Math.floor((W - padL - padR) / 56)), step = eq.length > Math.min(20, room) ? Math.ceil(eq.length / Math.min(10, room)) : 1;
-    // D176: the last label ends at the chart's edge (centred, half of it was cut), a regular one too near it is left out
+    // the last label ends at the chart's edge (centred, half of it was cut), a regular one too near it is left out
     for (const x of eq) {
       const last = x.n === eq.length;
       if (!last && ((x.n - 1) % step !== 0 || (eq.length > 1 && xs(eq.length) - xs(x.n) < 48))) continue;
@@ -67,7 +67,7 @@
   // the spread of results in R: bars from one baseline, red where the trade lost, blue where it won
   function drawHistogram(box, bins) {
     box.textContent = "";
-    const max = Math.max(1, ...bins.map((b) => b.n)), W = Math.max(260, box.clientWidth), H = 170, padL = 14 + 7 * String(max).length, padB = 34, padT = 14; // D176: room for the biggest count
+    const max = Math.max(1, ...bins.map((b) => b.n)), W = Math.max(260, box.clientWidth), H = 170, padL = 14 + 7 * String(max).length, padB = 34, padT = 14; // room for the biggest count
     const svg = el("svg", { width: W, height: H, role: "img", "aria-label": "The spread of results in R, in steps of 0.5R" }, box);
     const slot = (W - padL - 8) / bins.length, bw = Math.min(24, slot - 4), ys = (n) => H - padB - (n / max) * (H - padB - padT);
     el("line", { x1: padL, x2: W - 8, y1: H - padB, y2: H - padB, stroke: C.zero }, svg);
@@ -97,13 +97,13 @@
     tip.style.left = `${x}px`; tip.style.top = `${e.clientY + 14}px`;
   }
 
-  // D154: three sources: the forward test (the live system's closed trades), the backtest (the program's trades) and the System
+  // three sources: the forward test (the live system's closed trades), the backtest (the program's trades) and the System
   // (both together, by the time they closed). The trader's reviews are judged in the review, not here.
-  // D157, the trader: "System first, then forward test, then backtest ... I'm not sure what statistics is doing, I don't want
+  // the trader: "System first, then forward test, then backtest ... I'm not sure what statistics is doing, I don't want
   // confusion": the order, and one line that says which trades are counted
   const SOURCES = [["system", "System"], ["forward", "Forward test"], ["backtest", "Backtest"]];
   const SAYS = { system: "Every trade the system took: the backtest until the forward test began, then the live forward test.", forward: "The trades the system took live since the detector started.", backtest: "The trades the setups found on the last 4 years of candles." };
-  // D169: the backtest's four years reach the forward test's days, the same trades of one engine: the System view takes the
+  // the backtest's four years reach the forward test's days, the same trades of one engine: the System view takes the
   // backtest before the forward test's first trade and the forward test from it, so no day is counted twice
   // The trading style (docs/styles/design.md): the top bar's switch (web/style-switch.js) always holds one style, and every
   // number here is of that style only (the Accounts page says each style beside the others). A trade with no style is a
@@ -121,10 +121,10 @@
   };
   function skeleton(head) {
     const bar = (w, h = 10) => `<span class="skel-bar" style="width:${w}%;height:${h}px"></span>`;
-    // D166, the trader: "make sure all skeletons apply to what the page layout has": the tiles' own labels (known before the data,
+    // the trader: "make sure all skeletons apply to what the page layout has": the tiles' own labels (known before the data,
     // so a label of two lines wraps as it will), grey where the numbers come, each line as tall as its text
     const inl = (w) => `<span class="skel-bar skel-in" style="width:${w}%"></span>`, labels = ["Total", "Won", "Average", "Profit factor", "Drawdown", "Losing run", "Quality"];
-    // D168: the System view's tiles hold the backtest and the forward value side by side: its skeleton has the same two columns
+    // the System view's tiles hold the backtest and the forward value side by side: its skeleton has the same two columns
     const two = source === "system", side = (w) => `<span><i>${w}</i><span>${inl(60)}</span></span>`; // each bar on a line of its own, as tall as the text
     const val = (i) => (two ? `<span class="rp-vs">${side("Backtest")}${side("Forward")}</span>` : inl(55));
     const sub = (i) => (two ? null : i === 6 ? `${inl(90)}<br>${inl(60)}` : inl(60));
@@ -136,7 +136,7 @@
     const trades = pick();
     const s = NexusReports.summary(trades), eq = NexusReports.equity(trades);
     const seg = `<div class="seg rp-src" role="group" aria-label="Which trades">${SOURCES.map(([k, t]) => `<button type="button" data-src="${k}" aria-pressed="${k === source}">${t}</button>`).join("")}</div>`;
-    // D165, the trader: "I'm not sure on how many years you are backtesting, it should be visible": the period the trades span
+    // the trader: "I'm not sure on how many years you are backtesting, it should be visible": the period the trades span
     const ts = trades.map((t) => t.entryTime || t.entryAt || t.exitAt).filter(Number.isFinite), d0 = ts.length ? Math.min(...ts) : null, d1 = ts.length ? Math.max(...ts) : null;
     const dayFmt = new Intl.DateTimeFormat("en-GB", { timeZone: "Europe/Berlin", day: "numeric", month: "short", year: "numeric" });
     const yrs = d0 != null ? (d1 - d0) / (365.25 * 864e5) : 0;
@@ -147,7 +147,7 @@
       body.innerHTML = head + `<div class="rp-empty"><p>${otherStyles() ? esc(`No ${styleName()} trade here yet. The switch at the top shows ${styleName()} trades only.`) : source === "forward" ? "No forward trade has closed yet." : source === "backtest" ? "No backtest trade yet." : "No trade yet."}</p></div>` + edgeHtml();
       return;
     }
-    // D168: the System view sets the backtest and the forward test side by side in every tile, so the two can be compared
+    // the System view sets the backtest and the forward test side by side in every tile, so the two can be compared
     const bt = trades.filter((t) => t.source === "backtest"), fw = trades.filter((t) => t.source === "forward"), two = source === "system";
     const M = (ts) => { const x = NexusReports.summary(ts), e = NexusReports.equity(ts); return { x, pf: NexusReports.profitFactor(ts), q: NexusReports.sqn(ts), dd: NexusReports.maxDrawdown(e), run: NexusReports.longestLosingRun(ts) }; };
     const mall = M(trades), mb = two ? M(bt) : null, mf = two ? M(fw) : null;
@@ -166,10 +166,10 @@
       + tilesHtml
       + `</div>`
       + edgeHtml()
-      // D157, the trader: "I don't like big tables with a big gap ... the cards are too big": the curve and the spread side by side,
+      // the trader: "I don't like big tables with a big gap ... the cards are too big": the curve and the spread side by side,
       // the short tables three to a row and never stretched to their neighbour's height. The setups are the edge table above
       // (By setup said it again) and the trades are on Forward and Backtest (the list of 200 here said them again).
-      // D176, the trader: "Text is overlapping, cards are small, tables are so big. There's so much space in between": the curve
+      // the trader: "Text is overlapping, cards are small, tables are so big. There's so much space in between": the curve
       // the full width, the spread and the short tables in columns, each card its own height (no row stretches it)
       + `<div class="rp-grid rp-grid-1">`
       + `<section class="rp-card"><div class="rp-card-h"><h3>The equity curve in R</h3><p class="k">${source === "system" ? "By the time each trade closed" : "In the order the trades closed"}</p></div><div class="rp-chart" id="rpEquity"></div></section>`
@@ -194,8 +194,8 @@
     if (!a.n) return '<p class="k">No trade after a loss yet.</p>';
     return `<table class="rp-table rp-key rp-key3"><thead><tr><th scope="col"><span class="sr">Which trades</span></th><th scope="col" class="num">Trades</th><th scope="col" class="num">Won</th><th scope="col" class="num">Average</th></tr></thead><tbody><tr><th scope="row">After a loss</th><td class="num">${a.n}</td><td class="num">${pct(a.winRate)}</td><td class="num">${Rs(a.expectancy)}</td></tr><tr><th scope="row">All trades</th><td class="num">${whole.n}</td><td class="num">${pct(whole.winRate)}</td><td class="num">${Rs(whole.expectancy)}</td></tr></tbody></table>`;
   }
-  // D153: each family, its forward record beside its backtest, the most trusted first: does the edge hold live?
-  // D168: grouped under Backtest and Forward, the order is the rank (the trusted first), a hyphen where there is no trade, the
+  // each family, its forward record beside its backtest, the most trusted first: does the edge hold live?
+  // grouped under Backtest and Forward, the order is the rank (the trusted first), a hyphen where there is no trade, the
   // first ten and a button for all (the trader: "the content feels like it's pushed from the side ... taking so much space")
   let edgeAll = false;
   function edgeHtml() {
@@ -205,14 +205,14 @@
     const cell = (p) => (p.n ? `<td class="num grp">${p.n}</td><td class="num">${pct(p.win)}</td><td class="num">${Rs(p.R / p.n)}</td>` : nil(" grp") + nil("") + nil(""));
     const gap = (f) => { if (!f.forward.n || !f.backtest.n) return nil(" grp"); const d = Math.round(100 * (f.forward.win - f.backtest.win)); return `<td class="num grp ${d >= 0 ? "up" : "down"}">${d > 0 ? "+" : ""}${d}</td>`; };
     const shown = edgeAll ? fams : fams.slice(0, 10);
-    // D179: the early warning, for the review only: the last 30 forward trades clearly under the backtest (it stops nothing)
+    // the early warning, for the review only: the last 30 forward trades clearly under the backtest (it stops nothing)
     const fade = (f) => (f.fade && f.fade.fading ? ` <span class="pill sm neg" data-tip="${esc(`Its last ${f.fade.n} forward trades won ${Math.round(100 * f.fade.win)} percent, under its backtest's ${Math.round(100 * f.fade.backtest)}: a chance of ${(100 * f.fade.chance).toFixed(1)} percent by luck. Review it with winners and losers together. Detection goes on.`)}">Fading</span>` : "");
     const rows = shown.map((f) => `<tr><th scope="row">${esc(f.family)}${fade(f)}</th>${cell(f.backtest)}${cell(f.forward)}${gap(f)}</tr>`).join("");
     const sub = `<th scope="col" class="num grp">Trades</th><th scope="col" class="num">Won</th><th scope="col" class="num">Average</th>`;
     const more = fams.length > 10 ? `<div class="rp-more"><button type="button" class="btn plain sm" data-edge-all>${edgeAll ? "Show the first 10" : `Show all ${fams.length} families`}</button></div>` : "";
     return `<section class="rp-card rp-edge"><div class="rp-card-h"><h3>Each family, backtest and forward</h3><p class="k">The most trusted first. Difference: the forward win rate minus the backtest's, in points.</p></div><div class="tbl-wrap"><table class="rp-table rp-edge-t"><thead><tr class="rp-groups"><th scope="col" rowspan="2">Setup family</th><th scope="colgroup" colspan="3" class="grp">Backtest</th><th scope="colgroup" colspan="3" class="grp">Forward</th><th scope="col" rowspan="2" class="num grp">Difference<button type="button" class="info-i" data-tip="The forward win rate minus the backtest win rate, in points. Near zero or above means the edge holds live." aria-label="The forward win rate minus the backtest win rate, in points. Near zero or above means the edge holds live."><svg class="ic" aria-hidden="true" focusable="false"><use href="#i-info"/></svg></button></th></tr><tr>${sub}${sub}</tr></thead><tbody>${rows}</tbody></table></div>${more}</section>`;
   }
-  // D179: a failed answer keeps what was shown and says so (it used to show an empty page of no trades)
+  // a failed answer keeps what was shown and says so (it used to show an empty page of no trades)
   let failed = "";
   async function load() {
     failed = "";

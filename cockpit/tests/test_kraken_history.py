@@ -62,7 +62,7 @@ class Store(unittest.TestCase):
         )
 
     def test_higher_timeframes_short_of_their_minutes_are_built_again(self):
-        # D134, 2026-10-16: BTC's 5m candles of 14 Oct 13:55 to 18:10 UTC were missing while every minute was there (the keeper
+        # 2026-10-16: BTC's 5m candles of 14 Oct 13:55 to 18:10 UTC were missing while every minute was there (the keeper
         # had filled two days from Kraken's trades); the chart showed the hole and called the range complete
         t0 = utc(2026, 10, 14, 12)
         self.h.insert_m1(
@@ -324,7 +324,7 @@ class ServedByTheCandleStore(unittest.TestCase):
             self.assertEqual(len(got["candles"]), 20)
             self.assertTrue(got["complete"])
             self.assertEqual(got["candles"][0][:5], [start, 1.0, 1.1, 0.9, 1.05])
-            # a range that starts before the market's first minute is still the history's (D97: the stress test found the
+            # a range that starts before the market's first minute is still the history's (the stress test found the
             # daily candles before 2024 missing on four coins because the time before the first trade counted as a gap)
             got = store.get(
                 "ALGO", "5m", start - 50 * MIN, now - ms, with_forming=False
@@ -1017,7 +1017,7 @@ class Audit(unittest.TestCase):
 
 
 class KeeperChecks(unittest.TestCase):
-    """The keeper checks the history against Kraken's own candles by itself while the server runs (D58): every 4th round one
+    """The keeper checks the history against Kraken's own candles by itself while the server runs: every 4th round one
     coin, each in turn, and never while it is filling a gap or waiting out Kraken's rate limit."""
 
     def setUp(self):

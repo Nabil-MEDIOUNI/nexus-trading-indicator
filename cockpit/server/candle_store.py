@@ -456,7 +456,7 @@ class CandleStore:
         end = min((to // ms) * ms, self.last_closed_open(tf, now))
         frm_a = (frm // ms) * ms
         asked_from = frm_a
-        # The local Kraken history (verified equal to Kraken's own candles, plan 0.8 phase 1) answers every candle it covers
+        # The local Kraken history (verified equal to Kraken's own candles) answers every candle it covers
         # without a call to Kraken; Kraken's API is asked only for the newest candles the history has not reached yet.
         pre = []
         if self.local is not None and tf in LOCAL_TFS and end >= frm_a:
@@ -464,7 +464,7 @@ class CandleStore:
             covered = spans[-1][1] if spans else 0
             first = (
                 spans[0][0] if spans else 0
-            )  # the market's first minute: before it there is nothing to cover (D97)
+            )  # the market's first minute: before it there is nothing to cover
             last_local = min(
                 end, ((covered // ms) * ms) - ms
             )  # the newest candle whose minutes are all covered

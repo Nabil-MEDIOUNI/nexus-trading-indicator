@@ -1,18 +1,14 @@
 // What price did after a moment, for every idea (the skill studying-trade-ideas): read(ctx, T, level, high, range, atr,
 // moments, opposite) gives the closes at the moments, the farthest each way within 24 hours, the opposite level, the first
-// 1m, 5m and 15m change of character, a silence of the exchange making a reading unknown. chochList, silenceIn and rngOf
-// beside it. Moved here from the first study's lib/read.js, 2026-11-06.
+// 1m, 5m and 15m change of character, a silence of the exchange making a reading unknown. prepare(c, silences) readies a
+// coin once. chochList, silenceIn, atrSeries and rngOf (a random number generator seeded by a string, for a baseline that
+// gives the same draw every run) beside it.
 "use strict";
-const fs = require("fs");
-const path = require("path");
 const M = require("../../../engine/market.js");
 const O = require("../../../engine/nexus-overlay.js");
-const SIL = require("../../../engine/silences.js");
-const E = require("./levels.js");
-const F = require("./find.js");
 
 const MIN = 60000, HOUR = 60 * MIN, DAY = 24 * HOUR;
-const HORIZON = 24 * HOUR, LEAVE = 0.25, SIX = 6 * HOUR;
+const HORIZON = 24 * HOUR, LEAVE = 0.25, ATR_LEN = 14;
 const ST = O.SETTINGS;
 const at = (bars, t) => { let lo = 0, hi = bars.length; while (lo < hi) { const m = (lo + hi) >> 1; if (bars[m].time < t) lo = m + 1; else hi = m; } return lo; };
 const r4 = (x) => (x == null || !Number.isFinite(x) ? null : Math.round(x * 1e4) / 1e4);
@@ -31,7 +27,7 @@ function silenceIn(sil, a, b) {
 
 // a coin prepared once for the forward reading
 function prepare(c, silences) {
-  return { coin: c.coin, m1: c.m1, b5: c.b5, atr5: E.atrSeries(c.b5), choch: { "1m": chochList(c.m1, MIN), "5m": chochList(c.b5, 5 * MIN), "15m": chochList(c.b15, 15 * MIN) }, silences };
+  return { coin: c.coin, m1: c.m1, b5: c.b5, atr5: atrSeries(c.b5), choch: { "1m": chochList(c.m1, MIN), "5m": chochList(c.b5, 5 * MIN), "15m": chochList(c.b15, 15 * MIN) }, silences };
 }
 
 // the reading from a reference price `level` at minute T, beyond on `high` side (true: above), the units range and atr
@@ -100,30 +96,16 @@ function rngOf(key) {
   let a = h >>> 0;
   return () => { a = (a + 0x6d2b79f5) >>> 0; let t = a; t = Math.imul(t ^ (t >>> 15), t | 1); t ^= t + Math.imul(t ^ (t >>> 7), t | 61); return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
 }
-// a random London minute of the coin and day whose range reaches neither Asia level, or null when none
-function randomMinute(ctx, ev) {
-  const m1 = ctx.m1, cands = [];
-  for (let i = at(m1, ev.london.start); i < m1.length && m1[i].time < ev.london.end; i++) { const b = m1[i]; if (b.high < ev.asia.high && b.low > ev.asia.low) cands.push(b); }
-  if (!cands.length) return null;
-  const r = rngOf(`${ev.coin}|${ev.day}|${ev.side}`);
-  return cands[Math.floor(r() * cands.length)];
-}
-function atr5At(ctx, t) { const k = F.lastClosed(ctx.b5, 5 * MIN, t); return k >= 0 && Number.isFinite(ctx.atr5[k]) ? ctx.atr5[k] : null; }
-
-// the forward line of one event
-function lineOf(ctx, ev) {
-  const high = ev.side === "high", T = ev.touchAt, range = ev.asia.range, atr = ev.at.atr5m;
-  const moments = { londonClose: ev.london.end, nyamOpen: ev.nyamOpen, h6: T + SIX, h24: T + HORIZON };
-  const out = { coin: ev.coin, day: ev.day, side: ev.side, touchAt: T, level: ev.level, range, atr5m: atr, fwd: read(ctx, T, ev.level, high, range, atr, moments, ev.other.level) };
-  const rm = randomMinute(ctx, ev);
-  if (rm) {
-    const t = rm.time, ratr = atr5At(ctx, t);
-    const mom = { londonClose: ev.london.end, nyamOpen: ev.nyamOpen, h6: t + SIX, h24: t + HORIZON };
-    out.random = { at: t, close: rm.close, atr5m: ratr, fwd: read(ctx, t, rm.close, high, range, ratr, mom, high ? ev.asia.low : ev.asia.high) };
-    // the same minute read against the Asia level, as the event is (rules.md 2026-11-06 round 2 point 3)
-    out.random.vsLevel = read(ctx, t, ev.level, high, range, ratr, mom, ev.other.level);
-  } else out.random = null;
+// the ATR (Wilder) of a series, as engine/fvg.js reads it: NaN before `len` candles
+function atrSeries(bars, len = ATR_LEN) {
+  const out = new Float64Array(bars.length).fill(NaN);
+  let a = null;
+  for (let i = 1; i < bars.length; i++) {
+    const tr = Math.max(bars[i].high - bars[i].low, Math.abs(bars[i].high - bars[i - 1].close), Math.abs(bars[i].low - bars[i - 1].close));
+    a = a === null ? tr : (a * (len - 1) + tr) / len;
+    if (i >= len) out[i] = a;
+  }
   return out;
 }
 
-module.exports = { prepare, read, lineOf, randomMinute, chochList, silenceIn, rngOf, HORIZON, LEAVE };
+module.exports = { prepare, read, chochList, silenceIn, atrSeries, rngOf, HORIZON, LEAVE };

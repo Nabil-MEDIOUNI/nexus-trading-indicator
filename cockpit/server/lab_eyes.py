@@ -91,7 +91,7 @@ def berlin(ms, day=True):
 
 
 def order_at(trade):
-    """When the order was set (D130): the moment of what the trader could know, the one the checklist, the line of moments, the
+    """When the order was set: the moment of what the trader could know, the one the checklist, the line of moments, the
     facts and the chart at the entry read to. The trader sets it on the chart, or Claude offers it; unset, the position's start."""
     o = trade.get("orderAt")
     if isinstance(o, (int, float)) and not isinstance(o, bool):
@@ -100,7 +100,7 @@ def order_at(trade):
 
 
 def fill_at(trade, m1, frm=None):
-    """The first minute price reached the entry from a moment on (D127, D130): where an order set then filled. None: never,
+    """The first minute price reached the entry from a moment on: where an order set then filled. None: never,
     within a day."""
     t0 = order_at(trade) if frm is None else frm
     e, side = trade["entry"], trade["side"]
@@ -200,7 +200,7 @@ PERIODS = (("4h", "P4HH", "P4HL"), ("1d", "PDH", "PDL"), ("1w", "PWH", "PWL"))
 
 
 def map_periods(market, at):
-    """The previous 4H, day and week high and low from the market map (D82), each from the close of its period: [(price, name,
+    """The previous 4H, day and week high and low from the market map, each from the close of its period: [(price, name,
     ms)], and the short labels the map gave (the snapshot's own give way to them)."""
     out, labels = [], set()
     for tf, hi, lo in PERIODS:
@@ -219,7 +219,7 @@ def map_periods(market, at):
     return out, labels
 
 
-# the timeframes whose gaps the map reader gives Claude, named as the chart names them (D101: the Daily and Weekly too; the
+# the timeframes whose gaps the map reader gives Claude, named as the chart names them (the Daily and Weekly too; the
 # reader stopped at 4H and Claude never saw a Daily gap unless the chart happened to draw it)
 SNAP_TF = {
     "1m": "1min",
@@ -239,11 +239,11 @@ def _iso(ms):
 
 
 def map_gaps(market, at, entry, chart_gaps=(), drawn=False):
-    """The FVGs open at the entry, from the market map where it has the timeframe (D82): complete by the entry (the close of the
+    """The FVGs open at the entry, from the market map where it has the timeframe: complete by the entry (the close of the
     third candle) and not closed through by then, the two nearest the entry on each side per timeframe, in the snapshot's shape
     ({name, top, bottom, since, knownAt, forming, dir}). The snapshot's gaps of a timeframe the map has give way to them; a gap
     still forming at the entry is not taken from the map (its third candle had not closed: it was no gap yet).
-    drawn (D111): the chart's gaps are the entry read's, by the chart's own rule (engine/drawn.js), so they are the answer: the
+    drawn: the chart's gaps are the entry read's, by the chart's own rule (engine/drawn.js), so they are the answer: the
     map holds no touch and would bring back gaps price had come back into, which the chart no longer draws."""
     if drawn:
         return list(chart_gaps or [])
@@ -291,8 +291,8 @@ def map_gaps(market, at, entry, chart_gaps=(), drawn=False):
 def level_names(chart, boxes, today=None, market=None, at=None, rows=None):
     """Every price level the trader can see at the entry, each with every name it carries, the sessions' names first (they are
     the trader's words): [{price, names}], highest first. A session older than the newest of its name is "the Asia before".
-    With the market map, the previous 4H, day and week come from it, from the close of their period (D82).
-    rows (D114): the 1m candles before the entry; a high or a low price traded through after it existed and before the entry
+    With the market map, the previous 4H, day and week come from it, from the close of their period.
+    rows: the 1m candles before the entry; a high or a low price traded through after it existed and before the entry
     gets takenAt, the minute of the first candle beyond it (the Nexus rule, "Until Mitigated": a high is taken by a high above
     it, a low by a low under it). The chart ends such a session level there: a taken level is in no target's way."""
     import lab_claude  # the chart's own levels and the trader's drawings (named there)
@@ -317,7 +317,7 @@ def level_names(chart, boxes, today=None, market=None, at=None, rows=None):
         seen.add(b["name"])
         to = running if b["running"] else done
         so_far = " so far" if b["running"] else ""
-        # a session of another day than the entry's says so: yesterday's New York is far behind today's Asia (D80)
+        # a session of another day than the entry's says so: yesterday's New York is far behind today's Asia
         old = "yesterday's " if today and b.get("day") and b["day"] != today else ""
         to.append((b["high"], f"{old}{b['name']} high{so_far}"))
         to.append((b["low"], f"{old}{b['name']} low{so_far}"))
@@ -344,7 +344,7 @@ def level_names(chart, boxes, today=None, market=None, at=None, rows=None):
         if when is not None:
             hit.setdefault("sinceOf", {}).setdefault(n, when)
             hit["since"] = min(hit["sinceOf"].values())
-    # D133: equal highs and lows count from when the map knew them (the chart's list has no time: never taken before)
+    # equal highs and lows count from when the map knew them (the chart's list has no time: never taken before)
     tfk = str((chart or {}).get("timeframe") or "").lower()
     eqs = [
         x
@@ -368,14 +368,14 @@ def level_names(chart, boxes, today=None, market=None, at=None, rows=None):
                 if when:
                     x.setdefault("sinceOf", {})[n] = max(when)
                     x["since"] = min(x["sinceOf"].values())
-    # D133: a liquidity level's side and its sweep, as the entry read gives them (Liquidity Swings: of a swing high or low)
+    # a liquidity level's side and its sweep, as the entry read gives them (Liquidity Swings: of a swing high or low)
     liq = [
         y
         for y in (chart or {}).get("liquidityLevels") or []
         if isinstance(y.get("price"), (int, float))
     ]
     if at is not None:
-        # D133: the 1H candles of the 30 days before the minutes read: a level taken before them is taken too (by the hour)
+        # the 1H candles of the 30 days before the minutes read: a level taken before them is taken too (by the hour)
         start = rows[0][0] if rows else at
         older = [r for r in (market or {}).get("older1h") or [] if r[0] + HOUR <= start]
         for x in out:
@@ -389,7 +389,7 @@ def level_names(chart, boxes, today=None, market=None, at=None, rows=None):
                 if isinstance(y.get("sweptAt"), (int, float)) and y["sweptAt"] < at
             ]
             p = x["price"]
-            # each name from its own time (D133: a price can carry an old level and a new one, today's Asia high made where
+            # each name from its own time (a price can carry an old level and a new one, today's Asia high made where
             # Saturday's liquidity was taken on Sunday): the price is taken once every name with a side is, at the last take
             takes, open_ = [], False
             for n in x["names"]:
@@ -398,7 +398,7 @@ def level_names(chart, boxes, today=None, market=None, at=None, rows=None):
                 )
                 since = (x.get("sinceOf") or {}).get(n)
                 if kind is None or since is None or " so far" in n:
-                    continue  # a session still running has no level yet (D70)
+                    continue  # a session still running has no level yet
 
                 def beyond(r, kind=kind):
                     return (r[2] > p if kind == "high" else r[3] < p) and not _same(
@@ -440,7 +440,7 @@ def level_names(chart, boxes, today=None, market=None, at=None, rows=None):
     return sorted(out, key=lambda x: -x["price"])
 
 
-# D133: the candle store, set by the server when it has a history (a test server has none): candles(coin, tf, frm, to) -> rows.
+# the candle store, set by the server when it has a history (a test server has none): candles(coin, tf, frm, to) -> rows.
 # A take older than the minutes read (the 1H candles of 30 days, a sweep of the entry read) is put on its minute with it.
 CANDLES = None
 
@@ -471,7 +471,7 @@ def _to_minute(coin, t, span, p, kind):
 
 
 def level_side(name):
-    """Whether a level's name makes it a high or a low (D114): "Asia high", "previous day's high (PDH)", "equal highs", "swing
+    """Whether a level's name makes it a high or a low: "Asia high", "previous day's high (PDH)", "equal highs", "swing
     LH" are highs; the mirror words lows. None for a zone, a line or a drawing."""
     n = (name or "").lower()
     if re.search(r"\bhighs?\b|\b(hh|lh)\b", n):
@@ -482,7 +482,7 @@ def level_side(name):
 
 
 def ends_when_taken(level):
-    """D133: a level whose line the chart ends where price trades through it: a session's high or low (D114), and on a lower
+    """A level whose line the chart ends where price trades through it: a session's high or low, and on a lower
     chart a higher timeframe's liquidity (the sweep takes it)."""
     return session_only(level) or all(
         str(n).startswith("Liq (") for n in level.get("names") or [None]
@@ -490,7 +490,7 @@ def ends_when_taken(level):
 
 
 def session_only(level):
-    """A level whose every name is a session's high or low: the chart ends its line where price trades through it (D114)."""
+    """A level whose every name is a session's high or low: the chart ends its line where price trades through it."""
     return all(
         any(
             n.split(" so far")[0].endswith(f"{s} {k}")
@@ -506,7 +506,7 @@ def away_from_top(x):
 
 
 def nearest_both_sides(levels, entry, reach, n=14):
-    """The levels Claude is told (D114): within reach of the entry, the nearest above and the nearest below, half each (the rest
+    """The levels Claude is told: within reach of the entry, the nearest above and the nearest below, half each (the rest
     from the other side when one side has fewer), highest first. The 14 highest alone left a sell without a level toward its
     target."""
 
@@ -524,7 +524,7 @@ def nearest_both_sides(levels, entry, reach, n=14):
 
 
 def live(levels):
-    """The levels price had not traded through by the entry (D114): the ones the chart still draws as levels."""
+    """The levels price had not traded through by the entry: the ones the chart still draws as levels."""
     return [x for x in levels or [] if not x.get("takenAt")]
 
 
@@ -642,7 +642,7 @@ def at_levels(rows, names, n=40, keep=6, raw=False):
             )
     out.sort(key=lambda x: -x["_t"])
 
-    # by rank (D80: today's sessions and the previous period first, yesterday's sessions last), then the most recent
+    # by rank (today's sessions and the previous period first, yesterday's sessions last), then the most recent
     def rank(x):
         return min(
             (_weight(n) for n in x["level"].split(" / ") if _weight(n) is not None),
@@ -676,7 +676,7 @@ def course(trade, rows, names, ms=None):
     r_of = lambda p: round((p - e) * side / risk, 2)  # noqa: E731
     opened = worst = best = exit_ = None
     touched, after, marks = [], [], []
-    import lab_result  # D135: the same opening as the trade's result (a minute that jumps over the entry)
+    import lab_result  # the same opening as the trade's result (a minute that jumps over the entry)
 
     prev = None
     for r in rows or []:
@@ -771,7 +771,7 @@ def _is_break(level):
 def surroundings(trade, chart, m1, by_tf, market=None):
     """Everything around the trade, as one picture for Claude. m1: 1m candles from about 30 hours before the entry to after the
     exit. by_tf: {"5m": rows, "15m": rows, "1h": rows} closed before the entry. Every clock time is Berlin time."""
-    at = order_at(trade)  # D130: what was known when the order was set
+    at = order_at(trade)  # what was known when the order was set
     before = [r for r in m1 or [] if r[0] < at]
     boxes = sessions(before, at, raw=True)
     names = level_names(
@@ -828,7 +828,7 @@ def surroundings(trade, chart, m1, by_tf, market=None):
         **({"orderSet": berlin(at)} if at != trade["entryTime"] else {}),
         "killzone": ((chart or {}).get("nexusTable") or {}).get("killzone"),
         "sessions": boxes,
-        # D114: a level price traded through before the entry says so, and from when: it was liquidity taken, not a level ahead
+        # a level price traded through before the entry says so, and from when: it was liquidity taken, not a level ahead
         "levels": [
             {
                 "price": x["price"],
@@ -856,7 +856,7 @@ def surroundings(trade, chart, m1, by_tf, market=None):
 
 
 def _weight(name):
-    """The rank of a level in the line of moments and in what Claude is told, lowest first (D80, top down): today's session
+    """The rank of a level in the line of moments and in what Claude is told, lowest first (top down): today's session
     highs and lows, the previous day's, 4H and week's levels and swing points (0); liquidity, equal highs and lows and the
     edges of zones (1); yesterday's sessions (2). The trader's own lines and the break lines are left out: the first are
     the trader's tools, the breaks have their own moments."""
@@ -889,7 +889,7 @@ def _said_one(name):
 
 def _said(label, most=2):
     """A level with every name it carries, as the line says it: "the Asia high (also the previous day's high and 15m
-    liquidity)". The names stand by rank (D80): yesterday's sessions are said only when the level has no other name; the
+    liquidity)". The names stand by rank: yesterday's sessions are said only when the level has no other name; the
     trader's own lines and the break lines are not among the names."""
     names = [
         (_weight(n.replace(" so far", "")), k, _said_one(n))
@@ -971,7 +971,7 @@ def _bars(m1, step):
 
 
 def order_blocks(bars, step, strong=1.3, lookback=20, max_run=4):
-    """The trader's order blocks, as engine/order-blocks.js finds them (findOrderBlocks, annotate; D127, checked against it by
+    """The trader's order blocks, as engine/order-blocks.js finds them (findOrderBlocks, annotate, checked against it by
     tests/test_lab_eyes_zones.py): a strong candle (its body 1.3 times the average of the 20 before) that closes beyond the
     run of at most 4 opposite candles right before it; the zone is that run, wick to wick, known when the strong candle closes,
     valid until a candle closes through its far edge. bars: [t, o, h, l, c, ...] closed candles. Each: dir (1 demand, -1
@@ -1014,7 +1014,7 @@ def order_blocks(bars, step, strong=1.3, lookback=20, max_run=4):
 
 
 def zones_at(trade, chart, m1, market=None, price=None, near=0.25):
-    """The zones a price sits in or just before (D127): the demand and supply zones (the order blocks of the trade's timeframe
+    """The zones a price sits in or just before: the demand and supply zones (the order blocks of the trade's timeframe
     and the 15m, valid at the entry) and the FVGs open at the entry, a forming one said as forming; within `near` R of the
     price on its far side from the entry. Each: {said, lo, hi}, the trade's timeframe first."""
     at, e, side = order_at(trade), trade["entry"], trade["side"]
@@ -1086,7 +1086,7 @@ def zones_at(trade, chart, m1, market=None, price=None, near=0.25):
             }
         )
     # what the price sits inside first, then the nearest past it (each list above keeps the trade's timeframe first); three
-    # at most (D127: SOL 5 Oct's 1H FVG, the target inside it, was cut for a 15m zone below it)
+    # at most (SOL 5 Oct's 1H FVG, the target inside it, was cut for a 15m zone below it)
     return sorted(
         out,
         key=lambda z: (
@@ -1122,7 +1122,7 @@ def _gap_known(z):
 def _wick_minute(m1, t, step, what):
     """For a wick or a touch read on a candle longer than a minute: the minute of that candle's high or low, when it is not the
     candle's own open (the trader, 2026-10-06: a sweep timed 09:00 by its 15m candle had its high at 09:08)."""
-    # D131: by how it starts, "wicked below it ... and closed back above" is a low (it once read "above" and said the high)
+    # by how it starts, "wicked below it ... and closed back above" is a low (it once read "above" and said the high)
     side = (
         "high"
         if what.startswith(("wicked above", "touched it to the tick and turned down"))
@@ -1144,7 +1144,7 @@ def _wick_minute(m1, t, step, what):
 
 
 def _taken_minute(m1, x, step):
-    """D131: the minute price took a session level, the first minute beyond its price from the session's end to the candle the
+    """The minute price took a session level, the first minute beyond its price from the session's end to the candle the
     map names (the trader, 2026-10-13: "it says that touch happened at 08:10 ... if you check with 1min, is that accurate?" The
     Asia low went under at 08:14, inside the 5m candle of 08:10). From the session's end, not the map's candle: Nexus ends a
     session's line only on candles outside a session of its name, so yesterday's Asia high was "taken" at 06:20 on the map
@@ -1170,7 +1170,7 @@ def _taken_minute(m1, x, step):
 
 
 def _gap_said(z, at):
-    """An FVG as the line says it (D82): its direction when known, its timeframe and the candle it started on, so two gaps of
+    """An FVG as the line says it: its direction when known, its timeframe and the candle it started on, so two gaps of
     one timeframe are told apart on the chart ("bearish 1H FVG of Fri 2 Oct 15:00")."""
     d = {1: "bullish ", -1: "bearish "}.get(z.get("dir"), "")
     t = _iso_ms(z.get("since"))
@@ -1192,7 +1192,7 @@ def _zone(name, word=""):
 
 
 def candles_text(trade, chart, m1, by_tf=None, market=None):
-    """The candles around a trade as plain rows for Claude (D77), so a story's times can be read off them: the trade's own
+    """The candles around a trade as plain rows for Claude, so a story's times can be read off them: the trade's own
     timeframe from four hours before the entry to an hour after the exit (two days at most), and every minute from forty
     minutes before the entry to twenty after."""
     at = trade["entryTime"]
@@ -1217,7 +1217,7 @@ def candles_text(trade, chart, m1, by_tf=None, market=None):
 
 
 def moments(trade, chart, m1, by_tf=None, market=None):
-    """The trade as a line of moments the trader walks through on the chart (D68, made exact in D70). Every moment is read
+    """The trade as a line of moments the trader walks through on the chart (made exact in). Every moment is read
     from what the chart itself is drawn from, and only from when it was known:
       the market map (market: {tf: {"events", "series"}}, server/market_map.py): structure breaks at the candle that broke,
         swing bias changes, session levels taken, equal highs and lows, the EMA channel
@@ -1231,7 +1231,7 @@ def moments(trade, chart, m1, by_tf=None, market=None):
     m1 = m1 or []
     at = order_at(
         trade
-    )  # D130: everything before the trade is read to when the order was set
+    )  # everything before the trade is read to when the order was set
     pos = int(trade["entryTime"])  # the position: where the trade itself starts
     tf = str(trade.get("tf") or "5m").lower()
     step = TF_MS.get(tf, 5 * MIN)
@@ -1320,7 +1320,7 @@ def moments(trade, chart, m1, by_tf=None, market=None):
             shown=at,
         )
 
-    # the levels around the entry, nearest first (D80): what the price is working, with the stop and the target marked
+    # the levels around the entry, nearest first: what the price is working, with the stop and the target marked
     def around_entry(side_up):
         near_ = [
             lv
@@ -1345,7 +1345,7 @@ def moments(trade, chart, m1, by_tf=None, market=None):
             at_edge = None
         # the three nearest, and the level the stop or the target sits on even when it is further
         near_ = [lv for lv in near_ if lv is at_edge or lv in near_[:3]]
-        # D127: the zone the target aims at, as the checklist says it ("the small demand zone of the red candle")
+        # the zone the target aims at, as the checklist says it ("the small demand zone of the red candle")
         zones = zones_at(trade, chart, m1, market) if word_ == "target" else []
         own = f"your {word_}" + (
             f", by {' and '.join(z['said'] for z in zones)}" if zones else ""
@@ -1353,7 +1353,7 @@ def moments(trade, chart, m1, by_tf=None, market=None):
         said = []
         for lv in near_:
             mark = f" ({own})" if lv is at_edge else ""
-            # D133: a level price traded through before the entry says so (the 4H liquidity of BTC 30 Sep was swept two days before)
+            # a level price traded through before the entry says so (the 4H liquidity of BTC 30 Sep was swept two days before)
             gone = (
                 f" (taken at {berlin(lv['takenAt'], day=berlin(lv['takenAt'])[:-6] != day)})"
                 if lv.get("takenAt")
@@ -1486,7 +1486,7 @@ def moments(trade, chart, m1, by_tf=None, market=None):
                 )
         # the session levels price took (Nexus: traded beyond), near the trade
         # (a session of the last 30 hours: an older one's level is not on the trader's chart any more)
-        # D131: each at the minute price went beyond it (_taken_minute)
+        # each at the minute price went beyond it (_taken_minute)
         took = sorted(
             (
                 dict(x, _took=_taken_minute(m1, x, step))
@@ -1539,7 +1539,7 @@ def moments(trade, chart, m1, by_tf=None, market=None):
                 )
     # ---- the entry, and what it sits in
     who = "The rules" if trade.get("source") == "rules" else "You"
-    if at != pos:  # D130: the order set at another minute than the position's start
+    if at != pos:  # the order set at another minute than the position's start
         add(at, "entry", "trade", "You set the order")
     add(pos, "entry", "trade", f"{who} {'bought' if side == 1 else 'sold'}")
     gaps = [
@@ -1702,7 +1702,7 @@ def moments(trade, chart, m1, by_tf=None, market=None):
             if usual > 0 and b[5] >= 2 * usual:
                 spikes.append((b[5] / usual, b))
     for ratio, b in sorted(spikes, key=lambda x: -x[0])[:3]:
-        # D130: before the order is before; a candle closed while the order waited for the position is the entry's
+        # before the order is before; a candle closed while the order waited for the position is the entry's
         part = (
             "before"
             if b[0] + step <= at
@@ -1743,7 +1743,7 @@ def moments(trade, chart, m1, by_tf=None, market=None):
     ):  # the entry and what it sits in first, as written; then by the minute, rows of one minute in one order
         first = (
             x["part"] == "entry" and x["_at"] == pos
-        )  # the order's own rows; the fill and the rest by their minute (D89)
+        )  # the order's own rows; the fill and the rest by their minute
         return (
             order[x["part"]],
             0 if x["part"] == "context" else x["_at"] - x["_at"] % step,

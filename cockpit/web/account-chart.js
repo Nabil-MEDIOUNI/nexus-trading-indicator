@@ -1,4 +1,4 @@
-// D179: the account's path, one small SVG for Live and the Accounts page: the balance in percent of the start by time, the floor
+// the account's path, one small SVG for Live and the Accounts page: the balance in percent of the start by time, the floor
 // and the target as dashed lines, the start at zero. One blue for the path (Statistics' own), red for the floor, green for the
 // target, nothing else coloured. A pointer over it reads the nearest point.
 (function (root) {

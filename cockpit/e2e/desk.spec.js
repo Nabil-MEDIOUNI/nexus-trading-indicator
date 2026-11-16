@@ -1,10 +1,10 @@
-// The desk of D153: Live (home), Forward, Backtest, Reviews, Chart, Statistics, Settings and How it works. Every page, every
+// The desk of Live (home), Forward, Backtest, Reviews, Chart, Statistics, Settings and How it works. Every page, every
 // link and every address: a row opens its own trade on the shared review page, the rail lights its area, the list keeps the
 // trade beside the chart, the browser's back goes where it was. Run: npx playwright test cockpit/e2e/desk.spec.js
 const { test, expect, ASOF, expectNoViolations } = require("./fixtures");
 const spacingAudit = require("./spacing-audit");
-const lineAudit = require("./line-audit"); // D158: every line single
-const iconAudit = require("./icon-audit"); // D179: every icon on its text's middle line
+const lineAudit = require("./line-audit"); // every line single
+const iconAudit = require("./icon-audit"); // every icon on its text's middle line
 
 const AT = ASOF - 4 * 3600000 - ((ASOF - 4 * 3600000) % 900000);
 // a card counts a trade whose order lies inside its window today (the today cohort): the open trade is London's, two hours ago
@@ -15,7 +15,7 @@ const SEED = {
   open: live({ id: "live|ALGO|a|1|-1", kz: "London", setup: `${FAM}, 5m entry, stop past the sweep, 1.5R`, orderAt: OPEN_AT, touchAt: OPEN_AT - 900000, entry: 0.0968, stop: 0.0978, target: 0.0953, live: { state: "active", since: OPEN_AT } }),
   forming: live({ id: "live|ALGO|b|2|1", side: 1, kz: "London", setup: "London: Asia high or low break (forming)", orderAt: OPEN_AT + 900000, touchAt: OPEN_AT + 900000, entry: null, stop: null, target: null, live: { state: "forming", since: OPEN_AT + 900000 } }),
   won: live({ id: "live|ALGO|c|3|-1", setup: `${FAM}, 5m entry, stop past the sweep, 1.5R`, orderAt: AT - 86400000, entry: 0.097, stop: 0.098, target: 0.0955, result: { exit: "target", R: 1.5, at: AT - 80000000 }, live: { state: "closed", since: AT - 86400000 } }),
-  // a forming row of a family without any record: Live shows only the setups it knows (D154)
+  // a forming row of a family without any record: Live shows only the setups it knows
   unknown: live({ id: "live|ALGO|u|5|1", side: 1, kz: "NYAM", setup: "Some new idea (forming)", orderAt: AT + 600000, entry: null, stop: null, target: null, live: { state: "forming", since: AT + 600000 } }),
   // the same trade seen by another variant of the family: one row
   twin: live({ id: "live|ALGO|d|3|-1", setup: `${FAM}, 15m entry, stop past the sweep, 1.5R`, orderAt: AT - 86400000, entry: 0.097, stop: 0.098, target: 0.0955, result: { exit: "target", R: 1.5, at: AT - 80000000 }, live: { state: "closed", since: AT - 86400000 } }),
@@ -31,7 +31,7 @@ async function home(page) { await page.goto(`/?asof=${ASOF}`); await expect(page
 const path = (page) => page.evaluate(() => decodeURIComponent(location.pathname));
 const current = (page) => page.locator('#rail [aria-current="page"]');
 
-// D168: the Improve page with everything it can show: a job's result, a candidate refused, a check failed, the history
+// the Improve page with everything it can show: a job's result, a candidate refused, a check failed, the history
 const IMPROVE_FULL = {
   on: true, running: null, jobs: {},
   candidate: { end: "2026-10-20", at: 1792521748288, bar: 0.62, now: { setups: 91, n: 7633, win: 0.611, years: [0.619, 0.6053, 0.6078, 0.6126], ok: false }, new: { setups: 44, n: 5025, win: 0.6233, years: [0.62, 0.6204, 0.62, 0.6327], ok: true }, added: [{ key: "L1", name: "After London: Asia high or low reversal, risk percent with the sweep stop at most 0.476" }], dropped: [{ key: "L2", name: "NY AM: 5m structure break, buy or sell, Monday" }], forward: { winners: [{ coin: "LTC", setup: "After London: Asia high or low reversal", orderAt: 1792500000000, R: 1.5 }], losers: [] }, usable: false, why: ["1 forward winners belong to setups that would leave"], used: false },
@@ -57,7 +57,7 @@ test.describe("the desk", () => {
     await expect(rows).toHaveCount(2);
     await expect(page.locator(`#dayTable tr[data-id="${SEED.open.id}"] .day-st`)).toHaveText("In trade");
     await expect(page.locator(`#dayTable tr[data-id="${SEED.forming.id}"] .day-st`)).toHaveText("Setting up");
-    // D166, the trader: "why 4 and not 3?": near the level, level taken, in trade (the turn's close is the entry)
+    // the trader: "why 4 and not 3?": near the level, level taken, in trade (the turn's close is the entry)
     await expect(page.locator(`#dayTable tr[data-id="${SEED.forming.id}"] .day-steps i`)).toHaveCount(3);
     await expect(page.locator(`#dayTable tr[data-id="${SEED.forming.id}"] .day-steps-k`)).toHaveText("2 of 3");
     await expect(page.locator(`#dayTable tr[data-id="${SEED.open.id}"]`)).toContainText("Short");
@@ -65,7 +65,7 @@ test.describe("the desk", () => {
     await expect(page.locator('#dayFilter [data-step="intrade"]')).toHaveText("In trade 1");
     await expect(page.locator('#dayFilter [data-step=""]')).toHaveText("All 2");
     // a family folds and opens from its row
-    // D155: the whole family row folds and opens, its empty middle too; its rank stands before its name
+    // the whole family row folds and opens, its empty middle too; its rank stands before its name
     await page.locator("#dayTable tr.grp").first().evaluate((e) => e.scrollIntoView({ block: "center" })); // the table scrolls under the footer
     const grp = page.locator("#dayTable tr.grp").first(), box = await grp.boundingBox();
     await page.mouse.click(box.x + box.width * 0.55, box.y + box.height / 2); await expect(rows).toHaveCount(1);
@@ -78,7 +78,7 @@ test.describe("the desk", () => {
     await expect(current(page)).toHaveText("Live");
     await expect.poll(() => page.evaluate(() => ChartView.view.coin)).toBe("ALGO");
     await expect(page.locator("#labItems button[data-found-id]")).toHaveCount(2); // the live list: the open trades beside the chart
-    await expect(page.locator("#labItems .lab-stage-row .d")).toHaveText(["In trade", "Setting up"]); // D173: in two sections, In trade first
+    await expect(page.locator("#labItems .lab-stage-row .d")).toHaveText(["In trade", "Setting up"]); // in two sections, In trade first
     await expect(page.locator(".lab-sidelinks")).toBeHidden(); // no System fixes on Live
     // the keyboard opens a row too
     await page.goBack();
@@ -86,7 +86,7 @@ test.describe("the desk", () => {
     await page.locator(`#dayTable tr[data-id="${SEED.forming.id}"]`).focus();
     await page.keyboard.press("Enter");
     await expect.poll(() => path(page)).toBe("/live/trade/" + SEED.forming.id);
-    await expect(page.locator("#labDetail .lab-ticket-h")).toHaveText(/^(Buy on a (5m|15m) close above|Waiting for a)/); // D173: the ticket, one line
+    await expect(page.locator("#labDetail .lab-ticket-h")).toHaveText(/^(Buy on a (5m|15m) close above|Waiting for a)/); // the ticket, one line
     await expect(page.locator("#labDetail")).toContainText(/no position yet/i);
   });
 
@@ -101,7 +101,7 @@ test.describe("the desk", () => {
     await page.locator("#railForward").click();
     await expect(current(page)).toHaveText("Forward");
     await expect(page.locator("#labItems button[data-found-id]")).toHaveCount(1); // the twin folds into its trade
-    // D165, the trader: "I cannot have an empty chart. Just don't show a chart at all": nothing picked, no chart
+    // the trader: "I cannot have an empty chart. Just don't show a chart at all": nothing picked, no chart
     await expect(page.locator(".lab")).toHaveClass(/lab-nochart/);
     await expect(page.locator(".lab-chart")).toBeHidden();
     await page.locator("#labItems button[data-found-id]").first().click();
@@ -111,7 +111,7 @@ test.describe("the desk", () => {
     await expect(page.locator("#labDetail")).not.toContainText("Not my setup");
     await expect(page.locator("#labFoundNot")).toHaveCount(0);
     await expect(page.locator(".lab-sidelinks")).toBeHidden();
-    // D157: Add to review keeps the trade in its list, a link goes to its review
+    // Add to review keeps the trade in its list, a link goes to its review
     const here = await path(page);
     await page.locator("#labFoundTake").click();
     await expect(page.locator("#labFoundOpen")).toHaveText("In review");
@@ -152,7 +152,7 @@ test.describe("the desk", () => {
     await home(page);
     for (const [id, word, want] of [["railForward", "Forward", /^\/forward/], ["railBacktest", "Backtest", /^\/backtest/], ["railReviews", "Reviews", /^\/(reviews|trade)/], ["railChart", "Chart", /^\/chart$/], ["railStats", "Statistics", /^\/stats$/], ["railToday", "Live", /^\/$/]]) {
       await page.locator("#" + id).click();
-      await expect(current(page)).toHaveAccessibleName(word); // D179: a phone's shorter word is in the link, hidden. 2026-11-08: the icon rail shows no word, the link keeps its name
+      await expect(current(page)).toHaveAccessibleName(word); // a phone's shorter word is in the link, hidden. 2026-11-08: the icon rail shows no word, the link keeps its name
       await expect.poll(() => path(page)).toMatch(want);
     }
   });
@@ -220,10 +220,10 @@ test.describe("the desk", () => {
   test("Statistics reads the system first, then the forward test, and sets each family's forward record beside its backtest", async ({ page }) => {
     await home(page); await seed(page);
     await page.goto(`/stats?asof=${ASOF}`);
-    await expect(page.locator('.rp-src [data-src="system"]')).toHaveAttribute("aria-pressed", "true"); // D157: the system first
+    await expect(page.locator('.rp-src [data-src="system"]')).toHaveAttribute("aria-pressed", "true"); // the system first
     await page.locator('.rp-src [data-src="forward"]').click();
     await expect(page.locator("#rpN")).toHaveText(/^1 trade/); // the twin is the same trade
-    // D174: the families of the running system are ranked from their four year records too: the seed's family is among them
+    // the families of the running system are ranked from their four year records too: the seed's family is among them
     if (await page.locator(".rp-edge [data-edge-all]").count()) await page.locator(".rp-edge [data-edge-all]").click();
     await expect(page.locator(".rp-edge")).toContainText(FAM);
     await expect(page.locator(".rp-tiles")).not.toContainText("The target is reached");
@@ -234,11 +234,11 @@ test.describe("the desk", () => {
   });
 
   test("How it works shows the loop as a ring of five steps with the criteria inside, one plain sentence a step; nothing overflows at 390 or 1440", async ({ page }) => {
-    // D162, the trader: "I want a diagram, make sure it's not buggy, the layout of making sure to understand how the system works"
+    // the trader: "I want a diagram, make sure it's not buggy, the layout of making sure to understand how the system works"
     await home(page);
     await page.locator("#helpBtn").click();
     await expect(page.locator("#helpPage .help-cycle .hc-node")).toHaveCount(5);
-    await expect(page.locator("#helpPage .help-cycle .hc-steps li")).toHaveCount(5); // D179: the scout and the bodyguard have their own tab
+    await expect(page.locator("#helpPage .help-cycle .hc-steps li")).toHaveCount(5); // the scout and the bodyguard have their own tab
     await expect(page.locator("#helpPage .help-cycle .hc-steps li").first()).toContainText("Backtest");
     for (const w of [1440, 390]) {
       await page.setViewportSize({ width: w, height: 900 });
@@ -246,9 +246,9 @@ test.describe("the desk", () => {
       expect(got, `${w}px`).toEqual({ over: false, cut: 0, arrows: 5, overlap: false });
     }
     await page.setViewportSize({ width: 1440, height: 900 });
-    await expect(page.locator("#helpPage .help-pages:not(.help-kz) li")).toHaveCount(8); // D168: Improve too, D179: Accounts
-    await expect(page.locator("#helpPage .help-kz li")).toHaveCount(4); // D174: Asia, London, NY AM, NY PM
-    await expect.poll(() => page.evaluate(() => location.pathname)).toBe("/help"); // D182: Help is a page
+    await expect(page.locator("#helpPage .help-pages:not(.help-kz) li")).toHaveCount(8); // Improve too, Accounts
+    await expect(page.locator("#helpPage .help-kz li")).toHaveCount(4); // Asia, London, NY AM, NY PM
+    await expect.poll(() => page.evaluate(() => location.pathname)).toBe("/help"); // Help is a page
   });
 
   test("a system trade's page draws how its setup works, the picture opens large", async ({ page }) => {
@@ -358,7 +358,7 @@ test.describe("the desk", () => {
 
   for (const width of [390, 900, 1440]) {
     test(`every page at ${width}px: no script error, nothing scrolls sideways`, async ({ page }) => {
-      // D154: a narrow window once stopped the Chart's setup (a panel opened before its state existed)
+      // a narrow window once stopped the Chart's setup (a panel opened before its state existed)
       const errors = [];
       page.on("pageerror", (e) => errors.push(String(e.message || e)));
       await page.setViewportSize({ width, height: 860 });
@@ -407,7 +407,7 @@ test.describe("the desk", () => {
   });
 
   for (const w of [1440, 390]) test(`Live's skeleton is the page's layout at ${w}px: every piece where it will be, nothing moves when the data comes`, async ({ page }) => {
-    // D166, the trader: "the skeletons shown in the main page on loading are horribly broken and awful"
+    // the trader: "the skeletons shown in the main page on loading are horribly broken and awful"
     await page.setViewportSize({ width: w, height: 900 });
     let release; const held = new Promise((r) => (release = r));
     await page.route(/\/api\/(lab\/findings|edge\/families|live\/status)/, async (route) => { await held; await route.continue(); });
@@ -433,7 +433,7 @@ test.describe("the desk", () => {
   });
 
   for (const w of [1440, 390]) test(`Statistics' skeleton is its layout at ${w}px: the tiles with their labels, where and as tall as they will be`, async ({ page }) => {
-    // D166, the trader: "make sure all skeletons apply to what the page layout has. In all pages, in all elements"
+    // the trader: "make sure all skeletons apply to what the page layout has. In all pages, in all elements"
     await page.setViewportSize({ width: w, height: 900 });
     await home(page); await seed(page);
     let release; const held = new Promise((r) => (release = r));
@@ -451,8 +451,8 @@ test.describe("the desk", () => {
   });
 
   test("Improve: three steps side by side, each with what it does, how long, no Claude and its state; one result at a time in tabs; Use it only when usable; a running job shows its steps; the history", async ({ page }) => {
-    // D168, the trader: "a path of buttons I should click, and to only have an expected result ... I don't want to be surprised".
-    // D171: "the improve page is so awfully long and not comprehensive at all": the steps in a row, the results in tabs
+    // the trader: "a path of buttons I should click, and to only have an expected result ... I don't want to be surprised".
+    // "the improve page is so awfully long and not comprehensive at all": the steps in a row, the results in tabs
     const cand = (usable) => ({ end: "2026-10-20", at: Date.now(), bar: 0.6, now: { setups: 91, n: 8771, win: 0.546, years: [0.567, 0.54, 0.535, 0.544], ok: false }, new: { setups: 51, n: 5124, win: 0.617, years: [0.612, 0.622, 0.618, 0.617], ok: true }, added: [{ key: "L1", name: "Fam: a" }], dropped: [{ key: "L2", name: "Fam: b" }], forward: { winners: usable ? [] : [{ coin: "BTC", setup: "Fam: b", orderAt: Date.now(), R: 1.5 }], losers: [] }, usable, why: usable ? [] : ["1 forward winners belong to setups that would leave"], used: false });
     let st = { on: true, running: null, jobs: {}, candidate: cand(false), check: null, history: [] };
     const asked = [];
@@ -471,7 +471,7 @@ test.describe("the desk", () => {
     await expect(page.locator(".im-card").nth(1).locator(".pill")).toHaveText("Not run yet");
     await expect(page.locator(".im-card").nth(1)).not.toContainText("Running"); // only the job that runs says it runs
     await expect(page.locator(".im-tabs [role=tab]")).toHaveText(["Backtest result", "Losses", "Check", "History"]);
-    await expect(page.locator(".im-sys h4")).toHaveText(["Running now", "The new candidate"]); // D176: never "this run" beside "running"
+    await expect(page.locator(".im-sys h4")).toHaveText(["Running now", "The new candidate"]); // never "this run" beside "running"
     await expect(page.locator(".im-sys").nth(0)).toContainText("Under 60% in a year");
     await expect(page.locator(".im-sys").nth(1)).toContainText("Meets your rules");
     await expect(page.locator(".im-sys").nth(1)).toContainText("3.5"); // a day, on average
@@ -497,7 +497,7 @@ test.describe("the desk", () => {
     await page.locator('[data-im-tab="backtest"]').click();
     await page.locator('[data-im-run="use"]').click();
     await expect.poll(() => asked).toEqual(["backtest", "use"]);
-    // D176, the trader: "There's this run and the running run. Makes no sense": once used, one box, the system that runs
+    // the trader: "There's this run and the running run. Makes no sense": once used, one box, the system that runs
     st = { ...st, candidate: { ...cand(true), used: true, usedAt: Date.now() } };
     await page.evaluate(() => ImproveView.show());
     await expect(page.locator(".im-sys")).toHaveCount(1);
@@ -507,7 +507,7 @@ test.describe("the desk", () => {
   });
 
   test("Improve from the losses: one line per setup, opened for why each loss stood apart and the best proposals with the forward rule, Use it only where both hold", async ({ page }) => {
-    // D169, the trader: "reviewing the trade that lost and understand why they lost ... this is where the self-improving is"
+    // the trader: "reviewing the trade that lost and understand why they lost ... this is where the self-improving is"
     const prop = (kind, usable, extra) => ({ kind, change: "with: 15m RSI at most 8", n: 140, win: 0.66, years: [[35, 0.65], [35, 0.66], [35, 0.66], [35, 0.67]], ok: true, better: usable, usable, forwardRule: { judged: 2, outside: 0, winnersKept: 1, winnersLost: [], losersGone: 1, losersWon: 0, losersStill: [], ok: usable }, ...extra });
     const st = { on: true, running: null, jobs: {}, candidate: null, check: null, history: [], losses: { at: Date.now(), usable: 1, tried: 9, setups: [
       { key: "L80", family: "After London: Asia high or low reversal", asItStands: { n: 170, win: 0.73 }, forward: { trades: 3, losses: 1, inData: 3 }, tried: 7, autopsy: [{ id: "x", coin: "JUP", orderAt: Date.now() - 86400000, facts: [{ say: "5m RSI against the trade 20, the setup's winners 5 to 8" }] }], proposals: [prop("exits", false, { change: "the target 2.0R", better: false, ok: false }), prop("condition", true)] },
@@ -536,7 +536,7 @@ test.describe("the desk", () => {
   });
 
   test("the top bar shows the server's job with its step, a refresh keeps it, a click opens Improve; a catch up says how far the candles are", async ({ page }) => {
-    // D169, the trader: "a loader spinner in the top bar ... refreshing the page should not affect it ... like an event stream"
+    // the trader: "a loader spinner in the top bar ... refreshing the page should not affect it ... like an event stream"
     await home(page);
     const pnow = await page.evaluate(() => Date.now()); // the page's own clock (the tests fix it at their moment)
     let st = { on: true, running: "backtest", startedAt: pnow - 12 * 60000, step: "build", plan: [], done: [], history: [] };
@@ -554,7 +554,7 @@ test.describe("the desk", () => {
     st = { ...st, running: null };
     live = { ...live, catchingUp: true, coveredUntil: pnow - 3 * 3600000 };
     await home(page);
-    // D182, the trader: "I just want one indication of it": the status chip says it, with how far the candles reach; no spinner
+    // the trader: "I just want one indication of it": the status chip says it, with how far the candles reach; no spinner
     await expect(page.locator("#liveChip")).toContainText("Catching up");
     await expect(page.locator("#liveChip")).toHaveAttribute("data-tip", /they reach \d\d:\d\d Berlin/);
     await expect(act).not.toContainText("Catching up");
@@ -562,7 +562,7 @@ test.describe("the desk", () => {
   });
 
   test("a live trade's ticket: its numbers sit inside the box, no line under them, a clear gap before the lines", async ({ page }) => {
-    // D176, the trader: "fix the line and spacing above Backtest: 63% of 320 trades won"
+    // the trader: "fix the line and spacing above Backtest: 63% of 320 trades won"
     await home(page); await seed(page);
     await page.goto(`/live/trade/${encodeURIComponent(SEED.open.id)}?asof=${ASOF}`);
     const nums = page.locator(".lab-ticket .lab-ticket-nums");
@@ -577,7 +577,7 @@ test.describe("the desk", () => {
   });
 
   test("Live: the account in tiles, your trade and what comes next as rows, the detector's table under it without your trade, one word a row, every section folds and Setting up shut by default", async ({ page }) => {
-    // D177, the trader: "I want it to be a table looking. And I also like the indicator where it shows how much profit I made
+    // the trader: "I want it to be a table looking. And I also like the indicator where it shows how much profit I made
     // today ... the forming trades should be collapsed, like closed by default ... I need to know what to enter, what to wait
     // for, when to not enter"
     await page.addInitScript(() => { sessionStorage.setItem("nx-default-forming", "1"); localStorage.removeItem("nexus-day-forming"); });
@@ -591,7 +591,7 @@ test.describe("the desk", () => {
     // the panel (the trader: "use the same rows style instead of text ... in a minified way", the account "better than just
     // text"): the account in tiles, the book's one trade as a row of the table's look, with what to do in its header
     const acct = page.locator("#dayAcct");
-    // D179: the head as a dashboard: the account with its path, today against the day limit, the forward test
+    // the head as a dashboard: the account with its path, today against the day limit, the forward test
     await expect(acct.locator(".acct-dash .l")).toHaveText([/^Account 1/, "Today", "Forward test"]);
     await expect(acct.locator(".acct-main")).toContainText("one at a time");
     const mine = page.locator(`#dayMine tr[data-id="${first.id}"]`);
@@ -603,7 +603,7 @@ test.describe("the desk", () => {
       return !!sp && sp.classList.contains("day-split") && bar.classList.contains("day-bar") && sp.getBoundingClientRect().height >= 20 && cs.backgroundColor !== tab.backgroundColor && cs.borderTopWidth === "1px" && cs.borderBottomWidth === "1px"; })).toBe(true);
     // the trader: "I'm already in it and I see it in the top section": the trade you are in is not in the detector's table again
     await expect(page.locator(`#dayTable tr[data-id="${first.id}"]`)).toHaveCount(0);
-    // D182: the second ALGO trade, which the system does not take (one trade per coin at a time), is not on Live, as Forward
+    // the second ALGO trade, which the system does not take (one trade per coin at a time), is not on Live, as Forward
     // leaves it out; Setting up shut
     await expect(page.locator(`#dayTable tr[data-id="${busy.id}"]`)).toHaveCount(0);
     const tog = page.locator('#dayTable [data-sec-toggle="forming"]');
@@ -634,7 +634,7 @@ test.describe("the desk", () => {
       expect(n, rowSel).toBeGreaterThan(0);
       for (let i = 0; i < n; i++) {
         for (const at of ["right", "left"]) {
-          await page.locator(rowSel).nth(i).scrollIntoViewIfNeeded(); // D179: Live's head is taller, a row may start below the fold
+          await page.locator(rowSel).nth(i).scrollIntoViewIfNeeded(); // Live's head is taller, a row may start below the fold
           const row = page.locator(rowSel).nth(i), b = await row.boundingBox(), was = await btnOf(row).getAttribute("aria-expanded");
           await page.mouse.click(at === "right" ? b.x + b.width - 12 : b.x + 3, b.y + b.height / 2);
           await expect(btnOf(page.locator(rowSel).nth(i)), `${rowSel} ${i} at its ${at}`).toHaveAttribute("aria-expanded", was === "true" ? "false" : "true");
@@ -671,7 +671,7 @@ test.describe("the desk", () => {
     // 35 minutes from the level taken to the entry: in the list and on its page
     await expect(item.locator(".lab-setup-t")).toHaveText("Set up 35m");
     await expect(item.locator(".lab-setup-t")).toHaveAttribute("data-tip", /^Setting up took 35 minutes: the level was taken at \d\d:\d\d, the trade entered at \d\d:\d\d$/);
-    // D179: the trade's timeline says it: the level taken, set up 35m, entered
+    // the trade's timeline says it: the level taken, set up 35m, entered
     await expect(page.locator("#labDetail .lab-timeline .lab-tl-gap").first()).toHaveText("Set up 35m");
     await expect(page.locator("#labDetail .lab-timeline")).toHaveAttribute("aria-label", /^Set up in 35 minutes/);
     // the row's last line never runs past the list
@@ -679,7 +679,7 @@ test.describe("the desk", () => {
   });
 
   test("Forward counts one trade per take: a second setup's reading of the same take stays on its own page and says why", async ({ page }) => {
-    // D176, the trader: "two forward tests with same coin and almost same time, make sure we don't have such bugs"
+    // the trader: "two forward tests with same coin and almost same time, make sure we don't have such bugs"
     await home(page);
     const take = AT - 86400000, base = { coin: "SOL", tf: "5m", side: 1, kz: "NYPM", setup: `${FAM}, 5m entry, stop past the sweep, 1.5R`, touchAt: take, entry: 108.9, stop: 106.05, target: 113.2, result: { exit: "stop", R: -1, at: take + 3600000 }, live: { state: "closed", since: take } };
     const a = { ...base, id: `live|SOL|L99|${take + 600000}|1`, orderAt: take + 600000 }, b = { ...base, id: `live|SOL|L57|${take + 900000}|1`, orderAt: take + 900000 };
@@ -688,11 +688,11 @@ test.describe("the desk", () => {
     await expect(page.locator(`#labItems [data-found-id="${a.id}"]`)).toHaveCount(1); // the first in the pick order
     await expect(page.locator(`#labItems [data-found-id="${b.id}"]`)).toHaveCount(0);
     await page.goto(`/forward/trade/${encodeURIComponent(b.id)}?asof=${ASOF}`);
-    await expect(page.locator("#labDetail .lab-note").filter({ hasText: "Not counted in the forward test" })).toContainText("another setup read the same take"); // D177: the one note says Take these and the forward test
+    await expect(page.locator("#labDetail .lab-note").filter({ hasText: "Not counted in the forward test" })).toContainText("another setup read the same take"); // the one note says Take these and the forward test
   });
 
   test("Forward shows only the setups that run: the trades of setups that left stay out, no button offers them", async ({ page }) => {
-    // D173, the trader: "I don't want to keep stuff that is coming from the past ... It doesn't have to be here"
+    // the trader: "I don't want to keep stuff that is coming from the past ... It doesn't have to be here"
     await home(page); await seed(page);
     const left = { ...SEED.won, id: "live|ALGO|z|8|-1", setup: "NY PM: NY AM high or low break, 5m entry, stop past the swing, 1.5R", orderAt: AT - 2 * 86400000, source: "live", archived: true };
     await page.route(/\/api\/lab\/findings\?archived=1/, async (r) => { const res = await r.fetch(), j = await res.json(); j.findings.push(left); await r.fulfill({ json: j }); });
@@ -704,24 +704,24 @@ test.describe("the desk", () => {
   });
 
   test("a forming trade's page says the close lets its conditions be read, lists each variant's conditions, and its chart line says so too", async ({ page }) => {
-    // D172, the trader: "I see two conditions ... if the candle closes ... beyond this 5 minutes, and it did ... I don't understand
+    // the trader: "I see two conditions ... if the candle closes ... beyond this 5 minutes, and it did ... I don't understand
     // how the forming to entry works": the close is not the entry by itself
     await home(page);
     const f = { ...SEED.forming, id: "live|ALGO|f|7|1", plan: { level: 0.0962, need15: 0.0975 }, facts: [{ t: AT, text: "Price reached the high (0.0962) of Asia: 1 variant of this setup waits for the 15m turn, then its conditions are read" }, { t: AT, text: "L162, on the 15m, needs at its turn: 4H RSI with the trade by more than 3.31, the Weekly turned more than 6 candles ago" }] };
     expect(await page.evaluate((b) => fetch("/api/lab/findings/import", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(b) }).then((r) => r.status), { findings: [...Object.values(SEED), f], source: "live" })).toBe(200);
     await page.goto(`/live/trade/${encodeURIComponent(f.id)}?asof=${ASOF}`);
-    // D173: the ticket says the close, the conditions stand open under it (no fold), one entry line on the chart
+    // the ticket says the close, the conditions stand open under it (no fold), one entry line on the chart
     const ticket = page.locator(".lab-ticket");
     await expect(page.locator(".lab-ticket-h")).toHaveText("Buy on a 15m close above 0.09750");
     await expect(ticket).not.toContainText(/(^|\s)5m candle/); // the family waits on the 15m only
     await expect(page.locator("#labDetail details")).toHaveCount(0);
-    // D173, the trader: "what's L99, L260, L274? ... this is a human reading": no setup codes, no condition lists on a live trade
+    // the trader: "what's L99, L260, L274? ... this is a human reading": no setup codes, no condition lists on a live trade
     await expect(page.locator("#labDetail")).not.toContainText("L162");
     await expect(page.locator("#labDetail")).not.toContainText("variant");
   });
 
   test("a forming trade that waits on the 5m and the 15m draws one entry line, the ticket's", async ({ page }) => {
-    // D173, the trader: "the chart is broken for the forming ... entry 5 minutes, entry 15 minutes, it's two lines"
+    // the trader: "the chart is broken for the forming ... entry 5 minutes, entry 15 minutes, it's two lines"
     await home(page);
     const f = { ...SEED.forming, id: "live|ALGO|f|8|1", plan: { level: 0.0962, need5: 0.0968, need15: 0.0975 } };
     expect(await page.evaluate((b) => fetch("/api/lab/findings/import", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(b) }).then((r) => r.status), { findings: [...Object.values(SEED), f], source: "live" })).toBe(200);
@@ -735,7 +735,7 @@ test.describe("the desk", () => {
   });
 
   test("Live's footer opens Today's log: every moment at its minute, the checks counted", async ({ page }) => {
-    // D168, the trader: "a couple of them was forming and then they disappeared all of a sudden ... no assurance"
+    // the trader: "a couple of them was forming and then they disappeared all of a sudden ... no assurance"
     const t = Date.now();
     await page.route(/\/api\/live\/log/, (r) => r.fulfill({ json: { day: "2026-10-20", checks: { n: 140, ok: 139, failed: 1, first: t - 9 * 3600000, last: t }, events: [
       { t: t - 60000, kind: "ended", coin: "JUP", side: 1, family: "After London: Asia high or low break", text: "The 5m turn up closed at 13:30 Berlin, but the conditions of its 2 variants did not hold: no trade" },
@@ -753,11 +753,11 @@ test.describe("the desk", () => {
   });
 
   test("Help is a page: How it works in three parts, then every setup family by rank, each with its picture, its steps and its variants at its own address; the page never scrolls, its two columns do", async ({ page }) => {
-    // D182, the trader: "i need an explanation of each family/setup ... help is becoming a page ... its diagram and its own
+    // the trader: "i need an explanation of each family/setup ... help is becoming a page ... its diagram and its own
     // explanation sorted ... no infinite scrolling or broken layouts", then "the sidebar has to be fixed or sticky, scrolling is
     // flaky ... it need bottom margin"
     await page.setViewportSize({ width: 1440, height: 900 });
-    // D183: the families come from the checkout's setups.json; with none (the 347 archived, no family passed yet) there is no family page to check
+    // the families come from the checkout's setups.json; with none (the 347 archived, no family passed yet) there is no family page to check
     await home(page);
     test.skip(!(await page.evaluate(() => fetch("/api/backtest/setups").then((r) => r.json()).then((j) => (j.setups || []).length))), "no setup in this checkout's setups.json");
     await home(page); await seed(page);
@@ -797,8 +797,8 @@ test.describe("the desk", () => {
   });
 
   test("How it works, What to do: who does what as a picture, eight steps each a sentence and a real part of the page, no button in the text", async ({ page }) => {
-    // D168, the trader: "a second tab that describes exactly what I should do, and it has pictures on what buttons I should click".
-    // D171: "I expected diagrams or images, like real images. At least not a lot of text ... and not buttons overlapping over text"
+    // the trader: "a second tab that describes exactly what I should do, and it has pictures on what buttons I should click".
+    // "I expected diagrams or images, like real images. At least not a lot of text ... and not buttons overlapping over text"
     await home(page);
     await page.locator("#helpBtn").click();
     await page.locator('#helpNav [data-help-part="do"]').click();
@@ -820,12 +820,12 @@ test.describe("the desk", () => {
     await expect(page.locator(".help-path")).toContainText("uses Claude");
     await page.locator('#helpNav [data-help-part="cycle"]').click();
     await expect(page.locator('[data-help-pane="cycle"]')).toBeVisible();
-    await expect(page.locator('[data-help-pane="cycle"] .hc-steps')).not.toContainText("every night"); // nothing runs by itself (D168)
+    await expect(page.locator('[data-help-pane="cycle"] .hc-steps')).not.toContainText("every night"); // nothing runs by itself
     await expect(page.locator(".help-cycle svg.hc-ring")).not.toContainText("every night");
   });
 
   test("Statistics' System view counts each day once: the backtest before the forward test's first day, the forward test from it", async ({ page }) => {
-    // D169: the backtest's four years reach the forward test's days, the same trades: never counted twice
+    // the backtest's four years reach the forward test's days, the same trades: never counted twice
     await home(page); await seed(page);
     // a backtest trade on the forward test's own days (the backtest rebuilt to today holds them)
     const late = { ...BACK[0], id: `found|ALGO|${AT - 3600000}|bt9`, orderAt: AT - 3600000, touchAt: AT - 3600000, result: { exit: "target", R: 1.5, at: AT - 1800000 } };
@@ -842,7 +842,7 @@ test.describe("the desk", () => {
   });
 
   test("Statistics' System view sets the backtest beside the forward test in every tile, the families grouped", async ({ page }) => {
-    // D168, the trader: "you're not separating backtesting and forward testing efficiently for the system page"
+    // the trader: "you're not separating backtesting and forward testing efficiently for the system page"
     await home(page); await seed(page);
     await page.goto(`/stats?asof=${ASOF}`);
     await page.locator('.rp-src [data-src="system"]').click();
@@ -854,7 +854,7 @@ test.describe("the desk", () => {
   });
 
   test("the top bar's chip always says whether the system works: Live, catching up, an error, late, the server gone", async ({ page }) => {
-    // D166, the trader: "an indication that the live detection is actually working ... if there's a warning or an error, I would know"
+    // the trader: "an indication that the live detection is actually working ... if there's a warning or an error, I would know"
     let st = null, down = false;
     await page.route(/\/api\/live\/status/, async (route) => { if (down) return route.abort(); const now = await page.evaluate(() => Date.now()); await route.fulfill({ json: { detector: true, catchingUp: false, behind: false, lastError: null, lastRunAt: now - 60000, ...(st || {}) } }); });
     await home(page);
@@ -879,7 +879,7 @@ test.describe("the desk", () => {
   });
 
   test("Live's empty line is plain text: the text cursor, no hover colour", async ({ page }) => {
-    // D166, the trader: "No trade open. The system checks the closed 5m candles every five minutes. still hoverable, why?"
+    // the trader: "No trade open. The system checks the closed 5m candles every five minutes. still hoverable, why?"
     await home(page);
     const empty = page.locator("#dayTable tbody tr").filter({ has: page.locator(".day-empty") });
     await expect(empty).toHaveCount(1);
@@ -897,7 +897,7 @@ test.describe("the desk", () => {
   });
 
   test("no sticky row leaves a gap a scrolled row shows through, on any page", async ({ page }) => {
-    // D156: a sticky row sticks to its scroll box's inner edge; a box with top padding showed rows above the stuck row
+    // a sticky row sticks to its scroll box's inner edge; a box with top padding showed rows above the stuck row
     await home(page); await seed(page);
     for (const p of ["/", "/forward", "/backtest", "/reviews", "/stats", "/improve", "/chart", "/settings", "/backtest/research", "/journal"]) {
       await page.goto(p + `?asof=${ASOF}`);
@@ -943,7 +943,7 @@ test.describe("the desk", () => {
 
   for (const w of [1440, 1024]) {
     test(`the pages and dialogs breathe at ${w}px: nothing closer than 6px, no text under 11px, nothing cut off`, async ({ page }) => {
-      // D156, the trader: "no truncated text, no text wrapped in a weird way, a beautiful layout ... in all dialogues, in all pages"
+      // the trader: "no truncated text, no text wrapped in a weird way, a beautiful layout ... in all dialogues, in all pages"
       test.setTimeout(120000);
       const found = {};
       const run = async (label, sel) => { const r = await page.evaluate(`(${spacingAudit.toString()})(${JSON.stringify(sel)}, 6, 11, ".sr, .cv-now-open")`); const all = [...r.near, ...r.small.map((x) => "small " + x), ...r.cut.map((x) => "cut " + x)]; if (all.length) found[label] = [...new Set(all)]; };
@@ -951,7 +951,7 @@ test.describe("the desk", () => {
       await home(page); await seed(page);
       await page.goto(`/?asof=${ASOF}`); await page.waitForTimeout(1500); await run("live", "#dayTab");
       await page.goto(`/stats?asof=${ASOF}`); await page.waitForTimeout(1500); await run("statistics", "#reportsBody");
-      // D168: the Improve page in its fullest state, How it works' second tab and Today's log
+      // the Improve page in its fullest state, How it works' second tab and Today's log
       await page.route(/\/api\/improve$/, (r) => r.fulfill({ json: IMPROVE_FULL }));
       await page.goto(`/improve?asof=${ASOF}`); await page.waitForTimeout(1200); await run("improve", "#improveBody");
       await page.unroute(/\/api\/improve$/);
@@ -998,10 +998,10 @@ test.describe("the desk", () => {
   });
 
   test("a setup family can be retired on its page and brought back; retired, it never alerts", async ({ page }) => {
-    // D157, the trader: "remove the losing setups from detection"
+    // the trader: "remove the losing setups from detection"
     await page.goto(`/backtest/setups?asof=${ASOF}`);
     const first = page.locator('.rs-nav a[data-setup^="a|"]').first();
-    test.skip(!(await first.count()), "no setup in this checkout's setups.json (D183)");
+    test.skip(!(await first.count()), "no setup in this checkout's setups.json");
     const name = (await first.getAttribute("data-setup")).slice(2);
     await first.click();
     await expect(page.locator(".set-retire")).toContainText("Detected live");
@@ -1040,7 +1040,7 @@ test.describe("the desk", () => {
   });
 
   test("Live's footer counts today's entries that closed exactly as Forward counts them: won, lost, their R; a reading Forward does not count is not counted", async ({ page }) => {
-    // the trader, 2026-10-19: "in the footer I need the total trades, how many won, how many lost ... only today". D182, the
+    // the trader, 2026-10-19: "in the footer I need the total trades, how many won, how many lost ... only today"., the
     // trader: "why footer says 8 wins and in forward says 5, make sure to keep footer only talking about today entry that closed"
     await home(page); await seed(page);
     const lostToday = live({ id: "live|ALGO|lt|4|-1", setup: `${FAM}, 5m entry, stop past the sweep, 1.5R`, orderAt: AT - 3600000, touchAt: AT - 4000000, entry: 0.0968, stop: 0.0978, target: 0.0953, result: { exit: "stop", R: -1, at: AT - 1800000 }, live: { state: "closed", since: AT - 3600000 } });
@@ -1060,7 +1060,7 @@ test.describe("the desk", () => {
   });
 
   test("every count of the day agrees: the window cards, the footer, the Setting up section and Forward's Today, with a trade entered after midnight in yesterday's last window, a reading Forward does not count and a setup whose level was taken the evening before", async ({ page }) => {
-    // D182, the trader: "they still don't match, what's going on here? are you confused with the overlapping? ... make sure
+    // the trader: "they still don't match, what's going on here? are you confused with the overlapping? ... make sure
     // everything is stress tested and handled"
     await home(page); await seed(page);
     const B = (d, h, m) => Date.UTC(2026, 8, d, h - 2, m); // Berlin summer time
@@ -1094,7 +1094,7 @@ test.describe("the desk", () => {
   });
 
   test("a setup near its level shows before the take: in the Forming section as Near the level, counted on the card and the footer, its page says so, no alert", async ({ page }) => {
-    // D162 (14.6), the trader: "I need forming trades to form way before ... it's meant for anticipating the trades"
+    // the trader: "I need forming trades to form way before ... it's meant for anticipating the trades"
     await home(page); await seed(page);
     const T = ASOF - 1800000; // inside London's window today
     const near = live({ id: "live|ALGO|near|9|1|London: Asia high or low break", setup: "London: Asia high or low break (near)", side: 1, kz: "London", orderAt: T, touchAt: null, entry: null, stop: null, target: null, plan: { level: 0.0975 }, facts: [{ t: T, text: "Price is 0.12 percent from the high (0.0975), not taken yet" }], live: { state: "near", since: T } });
@@ -1110,7 +1110,7 @@ test.describe("the desk", () => {
     await expect(page.locator("article.kz", { hasText: "London" }).first()).toContainText("1 near");
     expect(await page.evaluate(() => [...document.querySelectorAll(".toast, .nx-toast")].some((el) => /near|Asia high or low break/i.test(el.textContent)))).toBe(false); // a near row never alerts
     await row.click();
-    await expect(page.locator("#labDetail .lab-ticket-h")).toHaveText("Near 0.09750. Nothing to do yet."); // D173: the ticket
+    await expect(page.locator("#labDetail .lab-ticket-h")).toHaveText("Near 0.09750. Nothing to do yet."); // the ticket
     await expect(page.locator("#labDetail")).toContainText("not taken yet");
     await page.waitForFunction((id) => ChartView.lab && ChartView.lab.t.id === id && ChartView.chart.state.ready, near.id);
     const d = await page.evaluate(() => ChartView.tools.list.map((x) => [x.id, +x.points[0].p.toFixed(4)]));
@@ -1119,7 +1119,7 @@ test.describe("the desk", () => {
   });
 
   test("one take shows once: the best ranked reading is the row, the row carries no marker, the trade's page names the other setups", async ({ page }) => {
-    // D160, the trader: "the same coin triggers two or three forming trades and I don't know who to trust", then "having one
+    // the trader: "the same coin triggers two or three forming trades and I don't know who to trust", then "having one
     // setup says long plus one agrees, this is awful": the row stays clean, the others are named on the trade's page
     await home(page); await seed(page);
     const T = AT + 2700000;
@@ -1163,7 +1163,7 @@ test.describe("the desk", () => {
   });
 
   test("a trade's replay has Real time on every list: it goes to the present and follows it, back to the entry returns, an old trade's chart loads to the present; the moments menu wraps inside its box", async ({ page }) => {
-    // D160, the trader: "the forming, when I open them in the chart, the replay doesn't have a jump to real time option ... the
+    // the trader: "the forming, when I open them in the chart, the replay doesn't have a jump to real time option ... the
     // text is pushing through the edge ... make sure everything related to the replay is working ... everywhere"
     await home(page); await seed(page);
     for (const [addr, id] of [[`/live/trade/${encodeURIComponent(SEED.open.id)}`, SEED.open.id], [`/backtest/trade/${encodeURIComponent(BACK[1].id)}`, BACK[1].id]]) {
@@ -1213,7 +1213,7 @@ test.describe("the desk", () => {
   });
 
   test("a setting up row that ended stays on Live for 30 minutes in its own section, shut by default, with its reason; then it leaves", async ({ page }) => {
-    // D182, the trader: "some forming trades appear and disappear in the live table"
+    // the trader: "some forming trades appear and disappear in the live table"
     await home(page); await seed(page);
     const T = ASOF - 40 * 60000, why = "The 5m turn down closed at 13:10 Berlin, but the conditions of this setup did not hold: no trade.";
     const gone = (id, at) => live({ id, setup: `${FAM} (forming)`, orderAt: T, touchAt: T, entry: null, stop: null, target: null, plan: { level: 0.0975, need5: 0.0962 }, live: { state: "expired", since: T, expiredAt: at, why } });
@@ -1233,7 +1233,7 @@ test.describe("the desk", () => {
   });
 
   test("a setting up alert leaves the bell when its row no longer sets up, so an alert never opens a page that shows nothing", async ({ page }) => {
-    // D182, the trader: "it shows a forming and then the forming disappears then I'm left with nothing ... get rid of the alert"
+    // the trader: "it shows a forming and then the forming disappears then I'm left with nothing ... get rid of the alert"
     await home(page); await seed(page);
     const T = AT + 1800000;
     const on = live({ id: "live|ALGO|al|9|-1", setup: `${FAM} (forming)`, orderAt: T, touchAt: T, entry: null, stop: null, target: null, plan: { level: 0.0975, need5: 0.0962 }, live: { state: "forming", since: T } });
@@ -1250,7 +1250,7 @@ test.describe("the desk", () => {
   });
 
   test("a forming trade's lines start on the 1m minute that traded their price, not on the open of the 5m candle that made it", async ({ page }) => {
-    // D181, the trader: "the drawing is just floating out there ... accurate on the correct candles no matter the timeframe, seeing
+    // the trader: "the drawing is just floating out there ... accurate on the correct candles no matter the timeframe, seeing
     // from 1m up": the level taken and the swing point are stamped with their 5m candle's open; the line starts at the minute
     // inside that candle that traded the price (the fixtures hold no 1m candles: the page is served its own minutes)
     await home(page); await seed(page);
@@ -1270,14 +1270,14 @@ test.describe("the desk", () => {
   });
 
   test("Live: a forming trade draws no position, only the level taken and the closes it waits for; a trade in play is tinted by where it stands; empty cells show a hyphen", async ({ page }) => {
-    // D157, the trader: "the forming trades, when I open them in the chart, I don't see the position drawn ... light green if
+    // the trader: "the forming trades, when I open them in the chart, I don't see the position drawn ... light green if
     // winning, light red if losing, not aggressive ... many columns are empty, put a small dash"
     await home(page); await seed(page);
-    const plan = live({ id: "live|ALGO|p|9|-1", setup: `${FAM} (forming)`, orderAt: AT + 1800000, touchAt: AT + 1800000, entry: null, stop: null, target: null, plan: { level: 0.0975, entry: 0.097, stop: 0.0978, target: 0.0958, need5: 0.0962, need5At: AT + 900000 }, live: { state: "forming", since: AT + 1800000 } }); // a position an older detector sent: the server drops it (D166)
+    const plan = live({ id: "live|ALGO|p|9|-1", setup: `${FAM} (forming)`, orderAt: AT + 1800000, touchAt: AT + 1800000, entry: null, stop: null, target: null, plan: { level: 0.0975, entry: 0.097, stop: 0.0978, target: 0.0958, need5: 0.0962, need5At: AT + 900000 }, live: { state: "forming", since: AT + 1800000 } }); // a position an older detector sent: the server drops it
     expect(await page.evaluate((b) => fetch("/api/lab/findings/import", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(b) }).then((r) => r.status), { findings: [...Object.values(SEED), plan], source: "live" })).toBe(200);
     await home(page);
     const row = page.locator(`#dayTable tr[data-id="${plan.id}"]`);
-    // D166, the trader: "we cannot have any confusing parts": no guessed entry, stop or target before the turn closes
+    // the trader: "we cannot have any confusing parts": no guessed entry, stop or target before the turn closes
     await expect(row.locator(".planned")).toHaveCount(0);
     expect(await page.evaluate((id) => fetch("/api/lab/findings?live=1&brief=1").then((r) => r.json()).then((j) => j.findings.find((f) => f.id === id).plan), plan.id)).toEqual({ level: 0.0975, need5: 0.0962, need5At: AT + 900000 });
     await expect(row.locator(".nil").first()).toHaveText("-");
@@ -1300,13 +1300,13 @@ test.describe("the desk", () => {
     await expect(page.locator("#labDetail .lab-ticket")).toContainText("Sell on a 5m close below 0.0962");
     const d = await page.evaluate(() => ChartView.tools.list.map((x) => [x.id, x.tool, +x.points[0].p.toFixed(4)]));
     expect(d).toEqual([["plan-level", "horzray", 0.0975], ["plan-need5", "horzray", 0.0962]]);
-    // D181, the trader (BNB, 24 Oct): "the drawing is just floating out there": the close it waits for starts on the candle that
+    // the trader (BNB, 24 Oct): "the drawing is just floating out there": the close it waits for starts on the candle that
     // made its swing point, not at the take
     expect(await page.evaluate(() => ChartView.tools.list.find((x) => x.id === "plan-need5").points[0].t)).toBe(AT + 900000);
   });
 
   test("a trade's page keeps what happened through the live refresh, and a new trade arrives without a reload", async ({ page }) => {
-    // D157, the trader: "what the system saw is empty ... everything has to be live without a refresh"
+    // the trader: "what the system saw is empty ... everything has to be live without a refresh"
     await home(page); await seed(page); await home(page);
     await page.locator("#railForward").click();
     await page.locator("#labItems button[data-found-id]").first().click();
@@ -1316,7 +1316,7 @@ test.describe("the desk", () => {
     await expect(page.locator("#labDetail .lab-redo-lines li")).toHaveCount(1);
     await expect(page.locator("#labDetail .lab-redo-lines")).toContainText("The window took the London high");
     // the detector closes another trade: it joins Forward on the next poll, no reload
-    const more = live({ id: "live|ALGO|n|7|-1", setup: `${FAM}, 5m entry, stop past the sweep, 1.5R`, orderAt: AT - 3600000, touchAt: AT - 3900000 /* a take of its own (D176) */, entry: 0.097, stop: 0.098, target: 0.0955, result: { exit: "target", R: 1.5, at: AT - 1800000 }, live: { state: "closed", since: AT - 3600000 } });
+    const more = live({ id: "live|ALGO|n|7|-1", setup: `${FAM}, 5m entry, stop past the sweep, 1.5R`, orderAt: AT - 3600000, touchAt: AT - 3900000 /* a take of its own */, entry: 0.097, stop: 0.098, target: 0.0955, result: { exit: "target", R: 1.5, at: AT - 1800000 }, live: { state: "closed", since: AT - 3600000 } });
     expect(await page.evaluate((b) => fetch("/api/lab/findings/import", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(b) }).then((r) => r.status), { findings: [...Object.values(SEED), more], source: "live" })).toBe(200);
     await page.evaluate(() => NexusAlerts.pollLive());
     await expect(page.locator(`#labItems button[data-found-id="${more.id}"]`)).toHaveCount(1);
@@ -1325,7 +1325,7 @@ test.describe("the desk", () => {
   });
 
   test("a lost forward trade waits for the trader's pick, and its review ends with Keep, Improve or Retire", async ({ page }) => {
-    // D165, the trader: "Losing trades, going directly to review, that should also be removed. I will choose what I review."
+    // the trader: "Losing trades, going directly to review, that should also be removed. I will choose what I review."
     await home(page); await seed(page);
     const lost = live({ id: "live|ALGO|l|8|-1", setup: `${FAM}, 5m entry, stop past the sweep, 1.5R`, orderAt: AT - 7200000, entry: 0.097, stop: 0.098, target: 0.0955, result: { exit: "stop", R: -1, at: AT - 3600000 }, live: { state: "closed", since: AT - 7200000 } });
     expect(await page.evaluate((b) => fetch("/api/lab/findings/import", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(b) }).then((r) => r.json()), { findings: [...Object.values(SEED), lost], source: "live" })).toMatchObject({ toReview: 0 });
@@ -1355,13 +1355,13 @@ test.describe("the desk", () => {
   });
 
   test("Live's cards hold the windows between the killzones too, in the day's order", async ({ page }) => {
-    // D157, the trader: "what about the timing in between? we have trades that are open then"
+    // the trader: "what about the timing in between? we have trades that are open then"
     await home(page); await seed(page);
     // a running system: a fresh start is paused (CLAUDE.md), the trader started it
     await page.evaluate(() => fetch("/api/settings", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ paused: false }) }));
     await home(page);
-    // D182: the day from midnight: yesterday's After NY PM up to 02:00 is the first card
-    await expect(page.locator("#dayKz .kz h3")).toHaveText(["After NY PM", "Asia", "London", "After London", "NY AM", "NY midday", "NY PM", "After NY PM"]); // D174: Asia traded
+    // the day from midnight: yesterday's After NY PM up to 02:00 is the first card
+    await expect(page.locator("#dayKz .kz h3")).toHaveText(["After NY PM", "Asia", "London", "After London", "NY AM", "NY midday", "NY PM", "After NY PM"]); // Asia traded
     await expect(page.locator("#dayKz .kz .t").first()).toHaveText(/^00:00 to 02:00/);
     await expect(page.locator("#dayKz .kz.gap")).toHaveCount(4);
     await expect(page.locator('#dayKz .kz[aria-label="London"] .c')).toContainText("1 in trade"); // the seed's trade, in London's window today ("open means they entered")
@@ -1401,7 +1401,7 @@ test.describe("the desk", () => {
   });
 
   test("Live never waits for a catch up: its rows show and refresh while the server catches up, the status chip is the one indication; a detector behind says so", async ({ page }) => {
-    // D158, the trader: "it shows trades that already closed as still in trade ... no stale information". D182, the trader: "the
+    // the trader: "it shows trades that already closed as still in trade ... no stale information"., the trader: "the
     // catching up is so buggy and not smooth and blocks me and I just want one indication of it"
     await home(page); await seed(page);
     let st = { detector: true, catchingUp: true, lastRunAt: null };
@@ -1430,7 +1430,7 @@ test.describe("the desk", () => {
   });
 
   test("a trade in review says so on its page and its row, Reviews says where it comes from, and it can leave review without leaving Forward", async ({ page }) => {
-    // D158, the trader: "the button should indicate it's in review ... remove it from review, not delete the trade ... in review
+    // the trader: "the button should indicate it's in review ... remove it from review, not delete the trade ... in review
     // we need to know where it comes from"
     await home(page); await seed(page); await home(page);
     await page.locator("#railForward").click();
@@ -1472,7 +1472,7 @@ test.describe("the desk", () => {
       }
       await page.goto(`/?asof=${ASOF}`);
       for (const [open, sel] of [["#alertsBtn", "#inboxDlg"], ["#shortcutsBtn", "#shortcutsDialog"]]) {
-        if (!(await page.locator(open).isVisible())) continue; // D179: a phone has no keyboard shortcuts button
+        if (!(await page.locator(open).isVisible())) continue; // a phone has no keyboard shortcuts button
         await page.locator(open).click(); await page.waitForTimeout(300);
         const got = await run(sel); if (got.length) bad[`${sel} at ${w}`] = got;
         await page.keyboard.press("Escape");
@@ -1536,10 +1536,10 @@ test.describe("the desk", () => {
     expect(await page.locator("#cvPlus").evaluate((e) => getComputedStyle(e).backgroundColor)).toBe("rgb(19, 23, 34)");
   });
 
-  // ---- D179: the scout and the bodyguard, the account pages, the top bar, the log, the trade's chart
+  // ---- the scout and the bodyguard, the account pages, the top bar, the log, the trade's chart
   const setAcct = (page, b) => page.evaluate((x) => fetch("/api/settings", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(x) }).then((r) => r.status), b);
 
-  test("D179: Live's head is a dashboard: the account with its path from the floor to the target, today against the day limit, the forward test; the top bar's account shows off Live only", async ({ page }) => {
+  test("Live's head is a dashboard: the account with its path from the floor to the target, today against the day limit, the forward test; the top bar's account shows off Live only", async ({ page }) => {
     await home(page); await seed(page);
     expect(await setAcct(page, { account: { startAt: new Date(AT - 3 * 86400000).toISOString().slice(0, 10) } })).toBe(200);
     await home(page);
@@ -1564,7 +1564,7 @@ test.describe("the desk", () => {
     await expect(page.locator("#topAcctEq")).toHaveText(/%$/);
   });
 
-  test("D179: the Accounts page: the running account's tiles and path, every account, a row folds open to its trades under their own header, from the rail", async ({ page }) => {
+  test("the Accounts page: the running account's tiles and path, every account, a row folds open to its trades under their own header, from the rail", async ({ page }) => {
     await home(page); await seed(page);
     expect(await setAcct(page, { account: { startAt: new Date(AT - 3 * 86400000).toISOString().slice(0, 10) } })).toBe(200);
     await home(page);
@@ -1605,7 +1605,7 @@ test.describe("the desk", () => {
     await expect(page.locator("#accountsBody .ac-trades")).toHaveCount(0);
   });
 
-  test("D179: Pause beside Live: a fresh start is paused (CLAUDE.md: the trader starts the detector), pressed it resumes, pressed again the chip says Paused and the detector looks for nothing new; Settings shows it", async ({ page }) => {
+  test("Pause beside Live: a fresh start is paused (CLAUDE.md: the trader starts the detector), pressed it resumes, pressed again the chip says Paused and the detector looks for nothing new; Settings shows it", async ({ page }) => {
     await home(page);
     const pb = page.locator("#pauseBtn");
     await expect(pb).toHaveAttribute("aria-pressed", "true");
@@ -1622,7 +1622,7 @@ test.describe("the desk", () => {
     await expect(page.locator("#stPaused")).toBeChecked();
   });
 
-  test("D179: Start fresh in Settings: the typed words unlock it, the forward test and the reviews go, the backtest stays, a new account starts", async ({ page }) => {
+  test("Start fresh in Settings: the typed words unlock it, the forward test and the reviews go, the backtest stays, a new account starts", async ({ page }) => {
     await home(page); await seed(page);
     const counts = () => page.evaluate(() => fetch("/api/lab/findings?archived=1").then((r) => r.json()).then((j) => ({ live: j.findings.filter((f) => f.source === "live").length, other: j.findings.filter((f) => f.source !== "live").length })));
     const before = await counts();
@@ -1640,7 +1640,7 @@ test.describe("the desk", () => {
     expect(start).toBeGreaterThan(AT); // a new account from now (the server's clock)
   });
 
-  test("D179: Today's log: the day's arrows, filters by what happened with their counts, by coin and by words; your own trades marked", async ({ page }) => {
+  test("Today's log: the day's arrows, filters by what happened with their counts, by coin and by words; your own trades marked", async ({ page }) => {
     const t = Date.now();
     await page.route(/\/api\/live\/log/, (r) => r.fulfill({ json: { day: "2026-09-19", checks: { n: 12, ok: 12, failed: 0, first: t - 3600000, last: t }, events: [
       { t: t - 60000, kind: "entry", id: "live|ALGO|x|1|1", coin: "ALGO", side: 1, kz: "London", family: "London: Asia high or low break", text: "Entered at 0.097", mine: true },
@@ -1667,7 +1667,7 @@ test.describe("the desk", () => {
     await expect(page.locator("#dayLogTitle")).toHaveText("The day's log");
   });
 
-  test("D179: a live trade opens on the live price and follows it; played to the present the replay follows again; 10 candles a second; the set up drawn on the chart and the timeline beside it", async ({ page }) => {
+  test("a live trade opens on the live price and follows it; played to the present the replay follows again; 10 candles a second; the set up drawn on the chart and the timeline beside it", async ({ page }) => {
     await home(page); await seed(page);
     await page.goto(`/live/trade/${encodeURIComponent(SEED.open.id)}?asof=${ASOF}`);
     await page.waitForFunction((x) => ChartView.lab && ChartView.lab.t.id === x && ChartView.chart.state.ready && ChartView.chart.replay.on, SEED.open.id);
@@ -1689,7 +1689,7 @@ test.describe("the desk", () => {
     expect(await page.evaluate(() => ChartView.chart.replay.live)).toBe(true);
   });
 
-  test("D179: a live trade's position block moves with the live price: a candle from Kraken at the present moves where the block ends", async ({ page, socket }) => {
+  test("a live trade's position block moves with the live price: a candle from Kraken at the present moves where the block ends", async ({ page, socket }) => {
     await home(page); await seed(page);
     await page.goto(`/live/trade/${encodeURIComponent(SEED.open.id)}?asof=${ASOF}`);
     await page.waitForFunction((x) => ChartView.lab && ChartView.lab.t.id === x && ChartView.chart.state.ready && ChartView.chart.replay.live, SEED.open.id);
@@ -1702,7 +1702,7 @@ test.describe("the desk", () => {
     }
   });
 
-  test("D179: the chart never stands empty: a view found again over a price scale dragged elsewhere comes back on its candles, as Reset does", async ({ page }) => {
+  test("the chart never stands empty: a view found again over a price scale dragged elsewhere comes back on its candles, as Reset does", async ({ page }) => {
     // the trader: "i saw a bug where charts appear empty and will have to press reset chart": the chart is shared by the Chart tab
     // and every trade; a view found again kept a price scale dragged on other prices
     await home(page); await seed(page);
@@ -1717,7 +1717,7 @@ test.describe("the desk", () => {
     await expect.poll(shown).toBeGreaterThan(0);
   });
 
-  test("D179: on a phone a list with no trade picked takes the whole width; the pick note leaves", async ({ page }) => {
+  test("on a phone a list with no trade picked takes the whole width; the pick note leaves", async ({ page }) => {
     await page.setViewportSize({ width: 390, height: 844 });
     await home(page); await seed(page);
     for (const p of ["/forward", "/backtest"]) {
@@ -2090,7 +2090,7 @@ test.describe("the desk", () => {
   });
   });
 
-  test("D179: Statistics' tiles: a long backtest total never runs into the forward one", async ({ page }) => {
+  test("Statistics' tiles: a long backtest total never runs into the forward one", async ({ page }) => {
     await home(page); await seed(page);
     for (const width of [390, 1440]) {
       await page.setViewportSize({ width, height: 900 });

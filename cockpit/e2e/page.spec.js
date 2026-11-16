@@ -1,8 +1,8 @@
-// The page itself: the main tabs (Journal, Playbook, Chart: D47), the first frame, the keyboard, accessibility and every screen width.
+// The page itself: the main tabs (Journal, Playbook, Chart:), the first frame, the keyboard, accessibility and every screen width.
 const { test, expect, openApp, seedTrade, expectNoViolations, hasHorizontalOverflow } = require("./fixtures");
-const spacingAudit = require("./spacing-audit"); // D106, D113: the spacing as the eye sees it
+const spacingAudit = require("./spacing-audit"); // the spacing as the eye sees it
 
-test.describe("the desk (D154)", () => {
+test.describe("the desk", () => {
   test("a rail of eight areas in three groups, Live is home; the tabs of before are gone", async ({ page }) => {
     await page.goto("/");
     const rail = await page.locator("#rail a").evaluateAll((els) => els.map((e) => e.innerText.trim()));
@@ -24,7 +24,7 @@ test.describe("the desk (D154)", () => {
   });
 
   test("no dash used as punctuation and no semicolon in any text of any page, nor in a tooltip, a placeholder or a label", async ({ page, app }) => {
-    // 2026-10-11, the trader: "never have dashes or ; in any of the application text ever" (D105)
+    // 2026-10-11, the trader: "never have dashes or ; in any of the application text ever"
     await seedTrade(app);
     const sweep = () => page.evaluate(() => {
       const re = /[‒-―;]|\s-\s/, hits = new Set();
@@ -43,7 +43,7 @@ test.describe("the desk (D154)", () => {
     await page.goto("/?asof=1789806660000");
     await page.locator("#railToday").focus();
     await page.keyboard.press("ArrowDown");
-    await expect(page.locator("#railChart")).toBeFocused(); // D179: the rail's order
+    await expect(page.locator("#railChart")).toBeFocused(); // the rail's order
     await expect(page.locator("#railChart")).toHaveAttribute("aria-current", "page");
     await page.keyboard.press("End");
     await expect(page.locator("#railImprove")).toHaveAttribute("aria-current", "page");
@@ -58,7 +58,7 @@ test.describe("the desk (D154)", () => {
       await expect(page.locator("#" + area), path).toHaveAttribute("aria-current", "page");
       await expect(page.locator(panel), path).toBeVisible();
     }
-    // the addresses of before forward (D91, D93, D146, D148, D153)
+    // the addresses of before forward
     for (const [old, now] of [["/plan", /\/(\?|$)/], ["/today", /\/(\?|$)/], ["/trade", /\/chart/], ["/playbook", /\/backtest/], ["/setups/found", /\/backtest/], ["/research", /\/backtest\/research/], ["/analytics", /\/stats/], ["/journal/stats", /\/stats/]]) { await page.goto(old); await expect(page, old).toHaveURL(now); }
     await page.goto("/#tab=chart");
     await expect(page).toHaveURL(/\/chart(\?[^#]*)?$/);
@@ -75,13 +75,13 @@ test.describe("the desk (D154)", () => {
   });
 
   test("Settings: what is kept and where, export, clear the browser, delete only on the typed word; privacy, terms, credits", async ({ page }) => {
-    // D91: the trader's data and the honest pages; the chart library's attribution (its logo is hidden on the chart)
+    // the trader's data and the honest pages; the chart library's attribution (its logo is hidden on the chart)
     await page.goto("/settings?asof=1789806660000");
-    await expect(page.locator(".set-nav a")).toHaveText(["Trading", "Your data", "Privacy", "Terms", "About and credits"]); // D143: Trading first
+    await expect(page.locator(".set-nav a")).toHaveText(["Trading", "Your data", "Privacy", "Terms", "About and credits"]); // Trading first
     await expect(page.locator('.set-nav a[aria-current="page"]')).toHaveText("Trading");
     await page.locator('.set-nav a[data-part="data"]').click();
     await expect(page.locator('.set-nav a[aria-current="page"]')).toHaveText("Your data");
-    await expect(page.locator(".set-table tbody tr")).toHaveCount(5); // D157: folded under the actions
+    await expect(page.locator(".set-table tbody tr")).toHaveCount(5); // folded under the actions
     await expect(page.getByRole("link", { name: "Export", exact: true })).toHaveAttribute("href", "/api/data/export");
     const del = page.locator("#setDelete");
     await expect(del).toBeDisabled();
@@ -104,7 +104,7 @@ test.describe("the desk (D154)", () => {
   });
 
   test("Statistics' layout: every tile's value on one line, no chart label outside its chart or over another, the short tables in columns at their own heights", async ({ page }) => {
-    // D176, the trader: "the statistics layout. It's broken. Text is overlapping, cards are small, tables are so big"
+    // the trader: "the statistics layout. It's broken. Text is overlapping, cards are small, tables are so big"
     await page.setViewportSize({ width: 1440, height: 900 });
     const at = 1789806660000;
     await page.goto(`/stats?asof=${at}`);
@@ -144,10 +144,10 @@ test.describe("the desk (D154)", () => {
     expect(await post({ findings: [mk(1, 1.5, 30, "London: Asia high reversal, 5m entry"), mk(2, -1, 20, "London: Asia high reversal, 5m entry"), mk(3, 1.5, 10, "NY AM: London low break, 5m entry")], source: "backtest" })).toBe(200);
     await page.goto("/stats?asof=1789806660000");
     await expect(page.locator(".rp-head h2")).toHaveText("Statistics");
-    await expect(page.locator(".rp-src button")).toHaveText(["System", "Forward test", "Backtest"]); // D157: the system first
+    await expect(page.locator(".rp-src button")).toHaveText(["System", "Forward test", "Backtest"]); // the system first
     await expect(page.locator('.rp-src [data-src="system"]')).toHaveAttribute("aria-pressed", "true");
     await expect(page.locator("#rpSays")).toContainText("Every trade the system took: the backtest until the forward test began, then the live forward test.");
-    // D165, the trader: "I'm not sure on how many years are you backtesting ... it should be visible in the statistics"
+    // the trader: "I'm not sure on how many years are you backtesting ... it should be visible in the statistics"
     await expect(page.locator("#rpSpan")).toHaveText(/^(\d+\.\d years|1 day|\d+ days): \d+ \w+ \d{4} to \d+ \w+ \d{4}$/);
     await page.locator('.rp-src [data-src="forward"]').click();
     await expect(page.locator(".rp-empty")).toContainText("No forward trade has closed yet");
@@ -156,7 +156,7 @@ test.describe("the desk (D154)", () => {
     await expect(page.locator(".rp-tile .rp-k")).toHaveText(["Total", "Won", "Average", "Profit factor", "Drawdown", "Losing run", "Quality"]);
     await expect(page.locator(".rp-tile").first().locator(".rp-v")).toHaveText("+2R");
     await expect(page.locator("#rpEquity svg circle")).toHaveCount(3);
-    await expect(page.locator(".rp-trades")).toHaveCount(0); // D157: the trades are on Forward and Backtest
+    await expect(page.locator(".rp-trades")).toHaveCount(0); // the trades are on Forward and Backtest
     const c = await page.locator("#rpEquity svg circle").nth(1).boundingBox();
     await page.mouse.move(c.x + c.width / 2, c.y + c.height / 2);
     await expect(page.locator("#rpTip")).toContainText("Trade 2");
@@ -189,8 +189,8 @@ test.describe("the desk (D154)", () => {
 
   test("the killzone cards show the three killzones in Berlin time, with the windows between them", async ({ page }) => {
     await page.goto("/?asof=1789806660000");
-    await expect(page.locator("#dayKz .kz:not(.gap)")).toHaveCount(4); // D174: Asia, London, NY AM, NY PM
-    await expect(page.locator("#dayKz .kz.gap")).toHaveCount(4); // D157; D182: yesterday's After NY PM up to 02:00 first
+    await expect(page.locator("#dayKz .kz:not(.gap)")).toHaveCount(4); // Asia, London, NY AM, NY PM
+    await expect(page.locator("#dayKz .kz.gap")).toHaveCount(4); // yesterday's After NY PM up to 02:00 first
     await expect(page.locator("#dayKz")).toContainText("08:00 to 11:00");
     await expect(page.locator("#dayKz")).toContainText("15:30 to 17:00");
     await expect(page.locator("#dayKz")).toContainText("19:30 to 22:00");
@@ -264,7 +264,7 @@ test.describe("every page loads, reloads and holds still", () => {
   });
 });
 
-test.describe("the shell: the killzone now, nothing cut (D93)", () => {
+test.describe("the shell: the killzone now, nothing cut", () => {
   // the trader, 2026-11-06: "there is a gap alignment in the top bar right section between the elements". The clock, the
   // status's dot and word and the three buttons keep one 8px gap and one centre line, whatever the status says
   test("the top bar's right section: one gap and one centre line between its elements", async ({ page }) => {
@@ -322,7 +322,7 @@ test.describe("the shell: the killzone now, nothing cut (D93)", () => {
   for (const width of [1440, 1280, 1024]) {
     test(`every page breathes at ${width}px: nothing touching, no text under 11px, nothing cut or out of its box, room in every card`, async ({ page }) => {
       // the trader, 2026-10-11: "look on how text is broken ... again i want the full application to never have such bugs ... no
-      // spacing being applied at the bottom, no breathing space". The Review's audit (e2e/spacing-audit.js, D106) on every page.
+      // spacing being applied at the bottom, no breathing space". The Review's audit (e2e/spacing-audit.js) on every page.
       // Not measured: what the chart library draws, and the Nexus table (TradingView's own small table, the trader's look).
       await page.setViewportSize({ width, height: 800 });
       for (const path of ["/", "/journal/stats", "/chart", "/backtest", "/backtest/found", "/backtest/research", "/settings/data"]) {
@@ -354,10 +354,10 @@ test.describe("the shell: the killzone now, nothing cut (D93)", () => {
 
   test("a tooltip shows on hover after a moment, inside the window at the right edge, and goes on leaving", async ({ page }) => {
     await openApp(page);
-    await page.locator("#shortcutsBtn").hover(); // D157: the top bar's last button (Help has its words on the rail)
+    await page.locator("#shortcutsBtn").hover(); // the top bar's last button (Help has its words on the rail)
     await expect(page.locator("#tipLayer")).toBeVisible();
     await expect(page.locator("#tipLayer")).toHaveText("Shortcuts (?)");
-    expect((await page.locator("#tipLayer").boundingBox()).height).toBeLessThan(34); // one line (D157: tips no longer wrap at the edge)
+    expect((await page.locator("#tipLayer").boundingBox()).height).toBeLessThan(34); // one line (tips no longer wrap at the edge)
     const q = await page.locator("#tipLayer").boundingBox(), vw = page.viewportSize().width;
     expect(q.x + q.width).toBeLessThanOrEqual(vw - 7);
     await page.mouse.move(5, 400);
@@ -365,7 +365,7 @@ test.describe("the shell: the killzone now, nothing cut (D93)", () => {
   });
 });
 
-// D143, 10.10: the Research, Playbook and Plan pages, read from the research folder, the rules and the live data
+// the Research, Playbook and Plan pages, read from the research folder, the rules and the live data
 test.describe("the research pages", () => {
   // the question goes to a file of the test's own, never the repo's research/edge/questions.md
   const QFILE = require("path").join(require("os").tmpdir(), `nexus-questions-${process.pid}-${Date.now()}.md`);
@@ -387,17 +387,17 @@ test.describe("the research pages", () => {
     expect(require("fs").readFileSync(QFILE, "utf8")).toContain("- [ ] ");
     expect(require("fs").existsSync(require("path").join(__dirname, "..", "research", "edge", "questions.md"))).toBe(false); // the repo's file untouched
     require("fs").unlinkSync(QFILE);
-    // the controls are the shared ones (D129): the Ask button is a .btn like the page's others
-    const [a, b] = await Promise.all([page.locator("#rsAsk .btn").evaluate((e) => { const s = getComputedStyle(e); return [s.height, s.fontSize, s.borderRadius]; }), page.evaluate(() => { const t = document.createElement("button"); t.className = "btn"; document.querySelector("#rsAsk").appendChild(t); const f = getComputedStyle(t).fontSize; t.remove(); return f; })]); // D157: the twin is a shared .btn (the gear left the top bar)
+    // the controls are the shared ones: the Ask button is a .btn like the page's others
+    const [a, b] = await Promise.all([page.locator("#rsAsk .btn").evaluate((e) => { const s = getComputedStyle(e); return [s.height, s.fontSize, s.borderRadius]; }), page.evaluate(() => { const t = document.createElement("button"); t.className = "btn"; document.querySelector("#rsAsk").appendChild(t); const f = getComputedStyle(t).fontSize; t.remove(); return f; })]); // the twin is a shared .btn (the gear left the top bar)
     expect(a[1]).toBe(b);
   });
 
   test("Backtest draws the road and lists the families, a family page draws its chain and years, and its link opens Found filtered by the family", async ({ page }) => {
-    await page.goto("/backtest/setups?asof=1789806660000"); // D154: the families' pages beside the Backtest's trade list
-    // D148, D151: the home draws the road of the program and lists the families with their numbers
+    await page.goto("/backtest/setups?asof=1789806660000"); // the families' pages beside the Backtest's trade list
+    // the home draws the road of the program and lists the families with their numbers
     const nav = page.locator("#setupsTab .rs-nav");
     await expect(nav).toBeVisible(); // the menu comes with the families' files, after the skeleton
-    // D183: with no setup running the home says so instead of the table
+    // with no setup running the home says so instead of the table
     const families = await nav.locator('a[data-setup^="a|"]').count();
     if (families === 0) { await expect(page.locator("#setupsTab .set-lead")).toContainText("No setup runs at the moment"); await expect(page.locator("#setupsTab .dg-empty")).toBeVisible(); }
     else { await expect(page.locator("#setupsTab .set-lead")).toContainText("recounted to today"); await expect(page.locator("#setupsTab .dg-table tbody tr").first()).toBeVisible(); }
@@ -424,11 +424,11 @@ test.describe("the research pages", () => {
 
   test("the Chart's Plan of the day: the day's windows one row each, your day from the book, the setups now, and nothing that spills out of the panel", async ({ page, app }) => {
     await seedTrade(app);
-    await page.goto("/chart?asof=1789806660000"); // D148: the Plan page lives in the Chart's right rail
+    await page.goto("/chart?asof=1789806660000"); // the Plan page lives in the Chart's right rail
     await page.locator('#cvRail [data-panel="plan"]').click();
     await expect(page.locator('#cvRail [data-panel="plan"]')).toHaveAttribute("aria-pressed", "true");
     await expect(page.locator("#cvPlanHost #planBody")).toBeVisible();
-    // D179, the trader: "improve plan of the day layout, it's so broken and super complicated and overloaded with text"
+    // the trader: "improve plan of the day layout, it's so broken and super complicated and overloaded with text"
     await expect(page.locator("#planBody .plan-date")).toContainText("Berlin");
     await expect(page.locator("#planBody .plan-win li")).toHaveCount(await page.evaluate(() => NexusKillzones.day(Date.now()).length));
     await expect(page.locator("#planBody .plan-win li").first()).toContainText(/\d\d:\d\d to \d\d:\d\d/);
@@ -441,16 +441,16 @@ test.describe("the research pages", () => {
     await expectNoViolations(page, "the chart with its plan panel");
   });
 
-  test("Settings, Trading: sounds, the account, risk and the coins watched save and come back, in the shared look (D129)", async ({ page }) => {
+  test("Settings, Trading: sounds, the account, risk and the coins watched save and come back, in the shared look", async ({ page }) => {
     await page.goto("/settings/trading?asof=1789806660000");
     await expect(page.locator("#setTrading")).toBeVisible();
     await expect(page.locator("#stSounds")).toBeChecked();
     await page.locator("#stSounds").uncheck();
     await page.locator("#stRisk").fill("0.5");
-    // D154: every coin shows checked when all are watched; keep two
+    // every coin shows checked when all are watched; keep two
     for (const b of await page.locator('#stCoins input[name="coin"]').all()) await b.uncheck();
     await page.locator('#stCoins input[value="BTC"]').check();
-    await page.locator('#stCoins input[value="SOL"]').check(); // D157: every change saves by itself
+    await page.locator('#stCoins input[value="SOL"]').check(); // every change saves by itself
     await expect(page.locator("#stNote")).toHaveText("Saved.");
     await expect.poll(() => page.evaluate(() => fetch("/api/settings").then((r) => r.json()).then((j) => j.settings.coins))).toEqual(["BTC", "SOL"]);
     const mine = await page.locator("#stRisk").evaluate((e) => { const s = getComputedStyle(e); return [s.height, s.fontSize, s.borderRadius, s.borderTopColor]; });
@@ -463,7 +463,7 @@ test.describe("the research pages", () => {
     await page.locator("#stRisk").fill("9");
     await page.locator("#stRisk").press("Tab"); // a number saves when its field is left
     await expect(page.locator("#stNote")).toContainText("Not saved");
-    // the same input as the Your data page's (D129)
+    // the same input as the Your data page's
     await page.locator('.set-nav a[data-part="data"]').click();
     const twin = await page.locator("#setDeleteWord").evaluate((e) => { const s = getComputedStyle(e); return [s.height, s.fontSize, s.borderRadius, s.borderTopColor]; });
     expect(mine).toEqual(twin);
@@ -477,7 +477,7 @@ test.describe("the research pages", () => {
     await page.goto("/stats?asof=1789806660000");
     await page.locator('.rp-src [data-src="backtest"]').click();
     for (const h of ["By year", "By killzone", "By coin", "By timeframe", "By weekday", "After a loss"]) await expect(page.locator("#reportsBody h3", { hasText: h }).first()).toBeVisible();
-    await expect(page.locator("#reportsBody h3", { hasText: "By setup" })).toHaveCount(0); // D157: the edge table holds the setups
+    await expect(page.locator("#reportsBody h3", { hasText: "By setup" })).toHaveCount(0); // the edge table holds the setups
     await expect(page.locator("#reportsBody .rp-card", { hasText: "By coin" }).locator("tbody tr th").first()).toContainText("ALGO");
     await expect(page.locator("#reportsBody h3", { hasText: "What each mistake cost" })).toHaveCount(0);
   });

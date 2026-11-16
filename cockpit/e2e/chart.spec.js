@@ -22,7 +22,7 @@ const bar = (page, i) => page.evaluate((i) => { const b = ChartView.chart.bars; 
 
 test.describe("the chart", () => {
   test("the watchlist: every market in Majors, Altcoins, Meme coins, Metals, Energy and Indices with Kraken's ticker, a click and the keys open a coin, it sorts, resizes, folds and remembers", async ({ page, socket }) => {
-    // D91: TradingView's right panel
+    // TradingView's right panel
     await openChart(page);
     await page.waitForFunction(() => ChartView.chart.state.ready === "ALGO|15m");
     const rows = page.locator("#wlTable tbody tr:not(.wl-sec)");
@@ -92,7 +92,7 @@ test.describe("the chart", () => {
   });
 
   test("the crosshair says the date and time past the last candle too, as TradingView: the open of the candle that will stand there, in the time axis", async ({ page }) => {
-    // D182, the trader: "when the crosshair ... it should show date and time down ... even after last candle, timeline should be
+    // the trader: "when the crosshair ... it should show date and time down ... even after last candle, timeline should be
     // complete, check TradingView what it does"
     await openChart(page);
     await page.waitForFunction(() => ChartView.chart && String(ChartView.chart.state.ready).includes("|"));
@@ -326,7 +326,7 @@ test.describe("drawings sit on their candles", () => {
   });
 
   test("labels at one price are one label, whatever layers they come from", async ({ page }) => {
-    // 2026-10-08 (D86): "we cannot have overlapping labels or levels": a 4H liquidity level at the previous 4H low gave two
+    // 2026-10-08: "we cannot have overlapping labels or levels": a 4H liquidity level at the previous 4H low gave two
     // labels drawn over each other; now one label names both
     await openChart(page);
     await page.waitForFunction(() => ChartView.chart.state.ready === "ALGO|15m");
@@ -437,7 +437,7 @@ test.describe("the drawing tools", () => {
   test("the toolbar holds the trader's 7 favorites, the magnet, undo and redo", async ({ page }) => {
     await openChart(page);
     const names = await page.locator("#dtBar button").evaluateAll((bs) => bs.map((b) => b.getAttribute("aria-label")));
-    expect(names).toEqual(["Cursor", "Horizontal ray", "Path", "Rectangle", "Fib retracement", "Measure", "Long position", "Short position", "Weak magnet", "Undo", "Redo"]); // and the ruler (D57)
+    expect(names).toEqual(["Cursor", "Horizontal ray", "Path", "Rectangle", "Fib retracement", "Measure", "Long position", "Short position", "Weak magnet", "Undo", "Redo"]); // and the ruler
     await expect(page.locator('#dtBar [data-act="magnet"]')).toHaveAttribute("aria-pressed", "true");
   });
 
@@ -457,7 +457,7 @@ test.describe("the drawing tools", () => {
     await page.waitForFunction(() => ChartView.tools.list.length === 1);
     const d = await page.evaluate(() => ChartView.tools.list[0]);
     expect(d.tool).toBe("rect");
-    expect(d.style).toMatchObject({ fill: "rgba(247, 82, 95, 0.2)", extendRight: false, bold: true }); // D179, the trader: boxes are not extended by default
+    expect(d.style).toMatchObject({ fill: "rgba(247, 82, 95, 0.2)", extendRight: false, bold: true }); // the trader: boxes are not extended by default
     await expect(page.locator('#dtBar [data-tool="cursor"]')).toHaveAttribute("aria-pressed", "true"); // back to the cursor after a drawing
     await expect.poll(async () => (await (await fetch(app.url + "/api/drawings?coin=ALGO")).json()).drawings.length).toBe(1);
     await page.reload();
@@ -724,7 +724,7 @@ test.describe("the drawing tools", () => {
     const D = await page.evaluate(() => DrawTools.DEFAULTS);
     expect(D.horzray).toMatchObject({ color: "rgba(247, 82, 95, 1)", width: 1, dash: 0, showPrice: true, fontSize: 10 });
     expect(D.path).toMatchObject({ color: "rgba(0, 0, 0, 1)", width: 2, dash: 0 });
-    expect(D.rect).toMatchObject({ border: "rgba(0, 0, 0, 0)", width: 1, dash: 2, fill: "rgba(247, 82, 95, 0.2)", extendRight: false, fontSize: 10, bold: true }); // D179: not extended unless a template says so
+    expect(D.rect).toMatchObject({ border: "rgba(0, 0, 0, 0)", width: 1, dash: 2, fill: "rgba(247, 82, 95, 0.2)", extendRight: false, fontSize: 10, bold: true }); // not extended unless a template says so
     expect(D.fib.levels.map((l) => l.coeff)).toEqual([0, 0.5, 1, -0.236, -0.618]);
     expect(D.fib).toMatchObject({ width: 2, extendRight: true, showCoeffs: true, showPrices: false, fontSize: 10, trend: { color: "#808080", width: 2, dash: 2 } });
     expect(D.long).toMatchObject({ profit: "rgba(34, 171, 148, 0.22)", stop: "rgba(247, 82, 95, 0.22)", textColor: "#ffffff" });
@@ -840,12 +840,12 @@ test.describe("the drawing tools", () => {
     await expect.poll(() => page.evaluate(() => document.getElementById("cvChart").style.cursor)).toBe("pointer");
     expect(await page.evaluate(() => ChartView.tools.hovered && ChartView.tools.hovered.tool)).toBe("rect");
     await page.mouse.move(a.x, a.y);
-    await expect.poll(() => page.evaluate(() => document.getElementById("cvChart").style.cursor)).toBe("nwse-resize"); // a corner: its diagonal (D122)
+    await expect.poll(() => page.evaluate(() => document.getElementById("cvChart").style.cursor)).toBe("nwse-resize"); // a corner: its diagonal
   });
 
   test("each part of a drawing shows its own cursor: the pointer on its body, the way it moves on its dots, the axes' own", async ({ page }) => {
     // the trader, 2026-10-13: "why now i only see pointer cursor on the drawing tool? has to show the correct cursors on the dots
-    // and scale that drags" (D121 had made every dot the pointer)
+    // and scale that drags" (every dot was the pointer once)
     await openChart(page);
     const box = await page.locator("#cvChart").boundingBox();
     const cur = async (x, y) => { await page.mouse.move(x, y); await page.waitForTimeout(80); return page.evaluate(([x, y]) => getComputedStyle(document.elementFromPoint(x, y)).cursor, [x, y]); };
@@ -951,7 +951,7 @@ test.describe("the drawing tools", () => {
 
   test("a fib is grabbed by its lines only; the gaps between its levels stay free for the chart", async ({ page }) => {
     await openChart(page);
-    // a fib tall enough that the gap between its 0 and 0.5 levels is wider than a line's grab zone (the chart lost 36px to the row of views, D146)
+    // a fib tall enough that the gap between its 0 and 0.5 levels is wider than a line's grab zone (the chart lost 36px to the row of views)
     const b0 = await bar(page, -90), b1 = await bar(page, -20), a = await at(page, b0.time, b0.low), z = await at(page, b1.time, b1.high);
     await page.locator('#dtBar [data-tool="fib"]').click(); await page.mouse.click(a.x, a.y); await page.mouse.click(z.x, z.y);
     await page.waitForFunction(() => ChartView.tools.list.length === 1);
@@ -1066,14 +1066,14 @@ test.describe("the drawing tools", () => {
     });
     expect(set).toBeTruthy();
     const opened = await page.waitForFunction(() => { const r = ChartView.tools.tradeOf(ChartView.tools.list[0]); return r.entered != null ? r.entered : null; }, null, { timeout: 10000 }).then((h) => h.jsonValue());
-    // drawn from the entry's own hour, at the minute the wick touched it (D179: exact to the minute on every timeframe)
+    // drawn from the entry's own hour, at the minute the wick touched it (exact to the minute on every timeframe)
     expect(opened).toBeGreaterThanOrEqual(set.at);
     expect(opened).toBeLessThan(set.at + 3600000);
     expect(opened % 60000).toBe(0);
   });
 
   test("levels from 15m up: on 5m the 15m, 1H and 4H S/R channels and liquidity in their colours, named; on 15m the chart's own; S/R off by default", async ({ page }) => {
-    // 2026-10-04: "I don't need levels below 15min; the higher levels visible like the FVGs" (D46). 2026-11-06: "make a SNR channel
+    // 2026-10-04: "I don't need levels below 15min; the higher levels visible like the FVGs". 2026-11-06: "make a SNR channel
     // disabled by default in charts": off until the trader switches it on
     await openChart(page);
     await page.locator('#cvTfs [data-tf="5m"]').click();
@@ -1105,7 +1105,7 @@ test.describe("the drawing tools", () => {
   });
 
   test("on a lower chart no higher timeframe's liquidity is drawn once price traded beyond it, and no gap price came back into", async ({ page, socket }) => {
-    // D133, the trader on the BTC buy of 30 Sep: "why liq (4h) is shown in smaller timeframes here when it was already swept, where
+    // the trader on the BTC buy of 30 Sep: "why liq (4h) is shown in smaller timeframes here when it was already swept, where
     // candles touched it? ... such misleading info will lead to false trades". The 4H line ran on because no 4H candle closed
     // under it (the pine's rule on its own chart); every candle under the 4H had traded through it two days before.
     await openChart(page);
@@ -1184,13 +1184,13 @@ test.describe("Kraken unreachable", () => {
   });
 });
 
-test.describe("a setup in the Lab (it replaced the review page's frame, D45)", () => {
+test.describe("a setup in the Lab (it replaced the review page's frame)", () => {
   // 2026-10-04, the trader: the review's replay could not move forward (the frame held no candles after the decision), "Jump to
   // real time" put today's live candle at the end of a past chart, the target was off the chart. Review mode loads the setup's
   // whole day, starts the replay at the setup's candle, never connects the live feed, keeps stop and target in view, and replays
   // to a moment when the review page asks (no reload).
   const AT = ASOF - 4 * 3600000 - ((ASOF - 4 * 3600000) % 900000), END = ASOF - 30 * 60000;
-  // one setup at AT, opened in the Lab at its address (the review page and its ?review=1 frame became the Lab, D45)
+  // one setup at AT, opened in the Lab at its address (the review page and its ?review=1 frame became the Lab)
   const openSetup = async (page, app, o = {}) => {
     const s = { id: `sweep|ALGO|${o.tf || "15m"}|${AT}`, set: "sweep", setTitle: "Sweep", coin: "ALGO", kz: "London", trigTf: o.tf || "15m", t: AT, side: 1, entry: 0.0968, stop: 0.0935, target: 0.104, targetName: "PDH", plannedR: 2.2, outcome: { R: 1, exit: "target", mins: 30 }, level: "Asia low" };
     fs.mkdirSync(path.join(app.dir, "lab"), { recursive: true });
@@ -1206,7 +1206,7 @@ test.describe("a setup in the Lab (it replaced the review page's frame, D45)", (
     expect(await lastBar(page)).toBe(AT); // the replay moves into the trade
     const live = Date.now() - (Date.now() % 900000);
     socket.ohlc("ALGO/USD", 15, { time: live, open: 1, high: 1, low: 1, close: 1 }); // a live candle must never land here
-    // a review is always a replay: no Replay toggle, Escape does nothing; D160, the trader: "the replay doesn't have a jump to
+    // a review is always a replay: no Replay toggle, Escape does nothing, the trader: "the replay doesn't have a jump to
     // real time option": Real time is there and stays in the replay, at the present
     await expect(page.locator("#rpExit")).toBeVisible();
     await expect(page.locator("#cvReplay")).toBeHidden();
@@ -1232,7 +1232,7 @@ test.describe("replay you can steer (the trader, 2026-10-04)", () => {
   // candles); a chart of the past took its higher timeframes from today. The replay now keeps its moment and its play across a
   // timeframe switch, loads the next candles when it reaches the end, and a past chart's higher timeframes belong to that past.
   const AT = ASOF - 4 * 3600000 - ((ASOF - 4 * 3600000) % 900000), END = AT + 2 * 3600000;
-  // one setup at AT, opened in the Lab at its address (the review page and its ?review=1 frame became the Lab, D45)
+  // one setup at AT, opened in the Lab at its address (the review page and its ?review=1 frame became the Lab)
   const openSetup = async (page, app, o = {}) => {
     const s = { id: `sweep|ALGO|${o.tf || "15m"}|${AT}`, set: "sweep", setTitle: "Sweep", coin: "ALGO", kz: "London", trigTf: o.tf || "15m", t: AT, side: 1, entry: 0.0968, stop: 0.0935, target: 0.104, targetName: "PDH", plannedR: 2.2, outcome: { R: 1, exit: "target", mins: 30 }, level: "Asia low" };
     fs.mkdirSync(path.join(app.dir, "lab"), { recursive: true });
@@ -1248,7 +1248,7 @@ test.describe("replay you can steer (the trader, 2026-10-04)", () => {
     await page.locator("#rpStep").click(); await page.locator("#rpStep").click(); // two candles into the trade: 30 minutes after AT
     const moment = AT + 30 * 60000;
     expect(await lastBar(page)).toBe(moment - 900000);
-    await page.selectOption("#rpSpeed", "1"); // D179: at the default 10 a second it reaches the present and follows it by itself
+    await page.selectOption("#rpSpeed", "1"); // at the default 10 a second it reaches the present and follows it by itself
     await page.locator("#rpPlay").click();
     await page.locator('#cvTfs [data-tf="5m"]').click();
     await ready(page, "ALGO|5m");
@@ -1340,7 +1340,7 @@ test.describe("replay you can steer (the trader, 2026-10-04)", () => {
     await openSetup(page, app);
     await ready(page, "ALGO|15m");
     await page.selectOption("#rpSpeed", "10");
-    // D179: far from the present, so the replay never reaches it (and follows the live price by itself) inside the test
+    // far from the present, so the replay never reaches it (and follows the live price by itself) inside the test
     await page.evaluate(() => ChartView.chart.replay.startAt(ChartView.chart.replay.range().from + 5 * 900000));
     await page.waitForFunction(() => !ChartView.chart.replay.state().atEnd);
     const box = await page.locator("#rpPlay").boundingBox(), x = box.x + box.width / 2, y = box.y + box.height / 2;
@@ -1364,7 +1364,7 @@ test.describe("replay you can steer (the trader, 2026-10-04)", () => {
     await openSetup(page, app);
     await ready(page, "ALGO|15m");
     await page.evaluate((t) => ChartView.chart.replay.start(t), END - 2 * 900000); // two candles before the end of what was loaded
-    // D157: the replay never steps past the present (the fixture's clock): Step is pressed while it can be
+    // the replay never steps past the present (the fixture's clock): Step is pressed while it can be
     for (let i = 0; i < 6 && (await page.locator("#rpStep").isEnabled()); i++) { await page.locator("#rpStep").click(); await page.waitForTimeout(150); }
     // the page's clock is the fixture's END: the candle of END - 15m is the last one closed by then, and nothing later shows
     await page.waitForFunction((end) => ChartView.chart.state.bars[ChartView.chart.state.bars.length - 1].time >= end - 900000, END);

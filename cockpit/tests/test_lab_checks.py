@@ -1,4 +1,4 @@
-"""The entry checklist (docs/cockpit.md D83): ten checks from docs/trading-rules.md, each a fact with its minute, read from the
+"""The entry checklist (): ten checks from docs/trading-rules.md, each a fact with its minute, read from the
 market map and the 1m candles. Run with: npm run test:server"""
 
 import unittest
@@ -70,7 +70,7 @@ class Checklist(unittest.TestCase):
                     }
                 ]
             },
-            # the 4H dealing range (D90): the last swing high 121.6 and swing low 120.2 known at the entry; its 0.5 is 120.9
+            # the 4H dealing range: the last swing high 121.6 and swing low 120.2 known at the entry; its 0.5 is 120.9
             "4h": {
                 "events": [
                     {
@@ -189,15 +189,15 @@ class Checklist(unittest.TestCase):
         self.assertEqual(c["stop"]["fact"], "0.05 beyond the sweep's high (121.35)")
         self.assertEqual(
             c["target"]["fact"], "1.75R, in the way: the Asia low (121)"
-        )  # D90: the levels on its path
+        )  # the levels on its path
         self.assertEqual(
             c["range"]["fact"],
             "In the 4H premium: the entry above the 0.5 (120.9) of the range 120.2 to 121.6",
         )
-        self.assertNotIn("day", c)  # D117: the checklist never judges the trader's day
+        self.assertNotIn("day", c)  # the checklist never judges the trader's day
 
     def test_a_level_taken_before_the_entry_is_in_nobodys_way(self):
-        # D114, the SOL review of 5 Oct: "the new york both levels were already taken, how come claude/system are not seeing
+        # the SOL review of 5 Oct: "the new york both levels were already taken, how come claude/system are not seeing
         # this?" The checklist named yesterday's New York lunch low as in the target's way though New York PM had traded
         # through it hours before. The chart ends a session level when price trades through it (Nexus, "Until Mitigated").
         rows = with_bar(
@@ -263,7 +263,7 @@ class Checklist(unittest.TestCase):
         )
 
     def test_a_retest_after_the_trigger_keeps_the_sweeps_extreme_and_its_trigger(self):
-        # D124, Claude's flags (BTC 12 Oct: "the trigger check says there is no 5m change of character up after the sweep, but
+        # Claude's flags (BTC 12 Oct: "the trigger check says there is no 5m change of character up after the sweep, but
         # London took the Asia low at 08:05 and the 5m change of character up closed at 08:45"; SOL 4 Oct: "the stop check
         # measures from the 09:50 high, but the leg that swept the Asia high peaked at the 09:09 London high"): price came back
         # to the level after the change of character, a shallower touch; the sweep's extreme and its trigger stay
@@ -279,7 +279,7 @@ class Checklist(unittest.TestCase):
         self.assertEqual(c["stop"]["fact"], "0.05 beyond the sweep's high (121.35)")
         self.assertIn("the second time (the first at 09:05)", c["sweep"]["fact"])
 
-    # ---- D127, the flags of Claude's on the trader's trades (2026-10-13 review of every open flag)
+    # ----, the flags of Claude's on the trader's trades (2026-10-13 review of every open flag)
 
     def demand(self, rows, t, lo=120.78, hi=120.9, up=121.0):
         """A 5m demand zone: a red 5m candle (hi to lo) and the strong green one after it closing above it (at up)."""
@@ -479,7 +479,7 @@ class Checklist(unittest.TestCase):
             "5m change of character down, closed at 09:35, at the entry",
         )
         self.assertEqual(c["stop"]["fact"], "0.0061 beyond the sweep's high (121.35)")
-        # D131, the stress of 2026-10-13: four decimals for every coin said 0.0001 for ALGO's 0.000119 and 193.458 for BTC.
+        # the stress of 2026-10-13: four decimals for every coin said 0.0001 for ALGO's 0.000119 and 193.458 for BTC.
         # A distance has the decimals of its price, and two significant digits at least.
         self.assertEqual(C._dist(0.00011945378, 0.12352), "0.00012")
         self.assertEqual(C._dist(0.0004915179, 0.0924672), "0.0004915")
@@ -488,7 +488,7 @@ class Checklist(unittest.TestCase):
         self.assertEqual(C._dist(2.0, 121.35), "2")
 
     def test_a_sweep_closed_back_late_is_no_sweep_and_a_late_trigger_is_chasing(self):
-        # D89 (the stress test, 2026-10-08): "took the New York lunch low at 05:46, and the 15m candle of 07:30 closed back above
+        # (the stress test, 2026-10-08): "took the New York lunch low at 05:46, and the 15m candle of 07:30 closed back above
         # it": two hours beyond the level is acceptance and a later reclaim; a change of character 135 minutes before the order
         # is no trigger for it
         at, rows = self.at, list(self.rows)
@@ -536,7 +536,7 @@ class Checklist(unittest.TestCase):
         self.assertNotIn("the yesterday", c["target"]["fact"])
 
     def test_the_weekend_is_said_and_the_traders_day_is_no_check(self):
-        # D117: which trade of the day, the R before it: the trader's, never a check of the setup
+        # which trade of the day, the R before it: the trader's, never a check of the setup
         at = self.at
         others = [
             dict(
@@ -670,7 +670,7 @@ class Checklist(unittest.TestCase):
         )
 
     def test_a_sweep_takes_a_level_of_its_own_side_never_one_price_already_took(self):
-        # D131, the BTC buy of 30 Sep (the trader's flag): the Sweep check named the equal highs, 280 above the entry, as the
+        # the BTC buy of 30 Sep (the trader's flag): the Sweep check named the equal highs, 280 above the entry, as the
         # buy's sweep. Price had taken them at 07:31 and came down onto them at 07:48: a retest of highs already taken, never
         # the liquidity a buy sweeps (the stops of sellers sit above highs, of buyers under lows). Here the mirror: a sell,
         # equal lows at 121.32 above it that price is already over, and a wick up through them that closes back under.
@@ -693,7 +693,7 @@ class Checklist(unittest.TestCase):
         self.assertFalse(c["sweep"]["ok"], c["sweep"]["fact"])
 
     def test_a_level_taken_and_held_beyond_is_said_with_the_sweep_inside_its_move(self):
-        # D132, the BTC buy of 30 Sep (the trader's flag): London took the Asia low at 08:14 and held under it until the 5m
+        # the BTC buy of 30 Sep (the trader's flag): London took the Asia low at 08:14 and held under it until the 5m
         # candle of 09:15 closed back above; inside that move price took yesterday's New York PM low at 09:00 and closed back at
         # once. The trader: "the 08:10 touch counts, the change of character can come later". The check named the New York PM
         # low alone. The mirror here: the Asia high taken at 08:40 and held above it to the 5m candle of 09:10, the equal highs
@@ -716,7 +716,7 @@ class Checklist(unittest.TestCase):
             "Price took the Asia high (also previous day's high) at 08:40 and held above it until the 5m candle of 09:10 closed"
             " back under it. Inside that move price took the equal highs at 09:05, and the 5m candle of 09:05 closed back under it",
         )
-        # without the equal highs the Asia high alone is late, as before (D89)
+        # without the equal highs the Asia high alone is late, as before
         c = self.checks(rows=rows)
         self.assertFalse(c["sweep"]["ok"])
         self.assertIn("6 candles later: price held beyond it first", c["sweep"]["fact"])
@@ -724,7 +724,7 @@ class Checklist(unittest.TestCase):
     def test_a_continuation_is_read_as_one_a_level_broken_and_closed_beyond_then_the_pullback(
         self,
     ):
-        # D135 (the trader's checklist, docs/trading-rules.md step 6: "The candle closed beyond the old high or low: a continuation
+        # (the trader's checklist, docs/trading-rules.md step 6: "The candle closed beyond the old high or low: a continuation
         # setup, trade in the direction of the sweep"): the checklist knew only the reversal (taken and closed back), so a New York
         # continuation the Found list proposed was read as no sweep, its zone and its stop measured from a level it never used.
         # A buy: the Asia high 121.27 broken by the 5m candle of 09:05 (closed 121.32), the pullback's low 121.29 at 09:20, the buy

@@ -1,4 +1,4 @@
-"""The flags of Claude's as a loop (D123): each flag grouped by the check it names, fixed with its proof, checked again by Claude
+"""The flags of Claude's as a loop: each flag grouped by the check it names, fixed with its proof, checked again by Claude
 on the trade as the code reads it now, and kept fed to Claude while it still holds. A stand-in for Claude keeps every prompt.
 Run with: npm run test:server"""
 
@@ -110,7 +110,7 @@ class Flags(base.ServerCase):
             "/api/lab/flags/fixed",
             {
                 "ids": ids,
-                "fix": "D124: the sweep and trigger read the 5m, tests in test_lab_checks",
+                "fix": "the sweep and trigger read the 5m, tests in test_lab_checks",
             },
         )
         self.assertEqual(status, 200, got)
@@ -133,7 +133,7 @@ class Flags(base.ServerCase):
         p = [x for x in self.prompts() if "CHECK THE FLAG" in x][0]
         for want in (
             "The sweep check misses",
-            "D124: the sweep",
+            "the sweep",
             "ALGO buy on the 5m",
             "THE ENTRY CHECKLIST",
             "THE LINE OF MOMENTS",

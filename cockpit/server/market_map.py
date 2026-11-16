@@ -1,4 +1,4 @@
-"""The market map, read by the page: the concept events and series that tools/build-map.js wrote (docs/cockpit.md 0.4).
+"""The market map, read by the page: the concept events and series that tools/build-map.js wrote.
 
 GET /api/map?coin=BTC&tf=1h&from=<ms>&to=<ms>[&at=<ms>][&concepts=swing,internal]
   events  drawn in [from, to] and known at or before `at` (default: now), oldest first by known time
@@ -25,7 +25,7 @@ COINS = markets.COINS  # every market of engine/markets.js
 CONCEPTS = ("swing", "internal", "equal", "session", "period")
 ASKED_ONLY = (
     "fvg",
-)  # answered only when asked for (D82): the Review reads them, the default answer stays as it was
+)  # answered only when asked for: the Review reads them, the default answer stays as it was
 MAX_EVENTS = 20000
 
 

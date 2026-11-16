@@ -1,4 +1,4 @@
-"""What Claude is given to see a trade as the trader does (cockpit/server/lab_eyes.py, docs/cockpit.md D63): Berlin time, the
+"""What Claude is given to see a trade as the trader does (cockpit/server/lab_eyes.py,): Berlin time, the
 sessions with their highs and lows, every name a price carries, what each timeframe did at those levels, and how the trade
 went. The model is the trader's SOL sell of 2026-10-04: Claude had no Asia high (it had the same price as "P4HH"), spoke UTC
 where the trader thinks in Berlin time, and knew nothing of the trade after its entry.
@@ -243,7 +243,7 @@ class Course(unittest.TestCase):
 
 
 class LevelsTaken(unittest.TestCase):
-    """D114: every high and low knows whether price traded through it before the entry, by the Nexus rule."""
+    """Every high and low knows whether price traded through it before the entry, by the Nexus rule."""
 
     def test_highs_and_lows_by_their_names(self):
         said = {
@@ -284,10 +284,10 @@ class LevelsTaken(unittest.TestCase):
 
 
 class AcrossTimeframes(unittest.TestCase):
-    """D133, the trader on the BTC buy of 30 Sep: "why liq (4h) is shown in smaller timeframes here when it was already swept,
+    """The trader on the BTC buy of 30 Sep: "why liq (4h) is shown in smaller timeframes here when it was already swept,
     where candles touched it? ... i need the indicators and the system and claude to be aware of everything going on in all
     timeframes". The 4H liquidity 82832.3 was traded through on 28 Sep, two days before the entry; the system had no side and no
-    time for a liquidity level, so it was never taken (D114 asks the name for its side); equal highs had no time either; and a
+    time for a liquidity level, so it was never taken (the name says its side); equal highs had no time either; and a
     level taken more than 30 hours before the entry (the 1m candles read) was never taken."""
 
     def setUp(self):
@@ -544,7 +544,7 @@ class Surroundings(unittest.TestCase):
     def test_the_levels_claude_is_told_are_the_nearest_on_both_sides_not_the_highest(
         self,
     ):
-        # D114, the SOL sell of 5 Oct: the list kept the 14 highest levels in reach, so a sell lost every level between its
+        # the SOL sell of 5 Oct: the list kept the 14 highest levels in reach, so a sell lost every level between its
         # entry and its target (the New York lows, the Asia low): Claude never saw them
         at = utc(2026, 10, 4, 7, 35)
         m1 = flat(at - 30 * 3600000, at + 3 * 3600000, 121.0)
@@ -594,7 +594,7 @@ class Surroundings(unittest.TestCase):
 
 
 class Moments(unittest.TestCase):
-    """The line of moments the page shows (D68): the trade as a story the trader walks through on the chart."""
+    """The line of moments the page shows: the trade as a story the trader walks through on the chart."""
 
     def setUp(self):
         self.at = at = utc(2026, 10, 4, 7, 35)  # 09:35 Berlin
@@ -657,7 +657,7 @@ class Moments(unittest.TestCase):
                     "structure",
                     "Swing: 4H up, 1H down",
                 ),
-                # the levels around the entry, nearest first, the stop and the target marked (D80)
+                # the levels around the entry, nearest first, the stop and the target marked
                 (
                     "context",
                     "09:35",
@@ -695,12 +695,12 @@ class Moments(unittest.TestCase):
         self.assertTrue(all(isinstance(m["t"], int) for m in got))
 
     def test_the_trades_moments_stand_in_the_order_of_the_clock(self):
-        # D89 (the stress test): "16:47 Entry filled" stood before "16:45 5m break of structure down"; only the order's own rows
+        # (the stress test): "16:47 Entry filled" stood before "16:45 5m break of structure down"; only the order's own rows
         # (the order, what it sits in) come first, then every row by its minute
         at = self.at
         rows = with_bar(
             self.rows, at + MIN, 121.0, 121.0, 121.0, 121.0
-        )  # 09:36: not at the entry yet (D135: a minute jumping over a sell's price from under it fills it)
+        )  # 09:36: not at the entry yet (a minute jumping over a sell's price from under it fills it)
         rows = with_bar(
             rows, at + 2 * MIN, 121.11, 121.12, 121.08, 121.1
         )  # 09:37: the fill
@@ -776,7 +776,7 @@ class Moments(unittest.TestCase):
         self.assertEqual(E._weight("previous day's high (PDH)"), 0)
         self.assertEqual(
             E._weight("S/R (15min) bottom"), 1
-        )  # D80: the edges are in, after the sessions
+        )  # the edges are in, after the sessions
         self.assertEqual(E._weight("yesterday's New York lunch low"), 2)
         self.assertTrue(E.moments(self.trade, chart, self.rows, {}))
 
@@ -786,7 +786,7 @@ class Accuracy(unittest.TestCase):
     at 8 in the first place. system should be knowing everything about the nexus and the rsi and volume". Three causes: a
     level's "made" time was any earlier candle with the same price; a level was read on candles from before it existed (the
     candle that made it "came back to it and held"); the structure times were the chart's label places, not the candle that
-    broke. And the line knew nothing of EMA, RSI, volume and FVG (D70)."""
+    broke. And the line knew nothing of EMA, RSI, volume and FVG."""
 
     def setUp(self):
         # Sunday 4 Oct 2026, Berlin = UTC+2: Asia 02:00 to 06:00, London from 08:00; the entry at 09:35
@@ -1090,7 +1090,7 @@ class Fifteen(Accuracy):
         )
 
     def test_a_level_taken_is_said_at_the_minute_price_went_beyond_it(self):
-        # D131, the trader on the BTC buy of 30 Sep: "it says that touch happened at 08:10 ... if you check with 1min, is that
+        # the trader on the BTC buy of 30 Sep: "it says that touch happened at 08:10 ... if you check with 1min, is that
         # accurate?" The Asia low was first traded under at 08:14, inside the 5m candle of 08:10: the line said 08:10.
         at = self.at
         rows = with_bar(
@@ -1148,7 +1148,7 @@ class Fifteen(Accuracy):
         self.assertEqual(got, [("11:08", "after")])
 
     def test_a_wick_below_is_timed_by_its_low_though_it_closed_back_above(self):
-        # D131, the stress of 2026-10-13 (ATOM): "Price wicked below yesterday's Asia high and closed back above (a sweep),
+        # the stress of 2026-10-13 (ATOM): "Price wicked below yesterday's Asia high and closed back above (a sweep),
         # the high at 01:43": the words "closed back above" made it the candle's high
         t = self.at - 30 * MIN
         rows = [
@@ -1361,7 +1361,7 @@ class TopDown(unittest.TestCase):
     above it ... top down analysis". Cause: every session's high and low ranked first, yesterday's New York sessions included,
     and S/R edges were left out; the line and Claude followed. Now today's sessions, the previous period's levels and swing
     points come first, liquidity, equal highs and lows and S/R edges next, yesterday's sessions last; a level says its other
-    names; and the line starts with the structure of every timeframe and the levels above and below the entry (D80)."""
+    names; and the line starts with the structure of every timeframe and the levels above and below the entry."""
 
     def setUp(self):
         self.at = at = utc(2026, 10, 5, 7, 35)  # Monday 09:35 Berlin
@@ -1460,7 +1460,7 @@ class TopDown(unittest.TestCase):
         self.assertEqual(
             above,
             [
-                # D133: the Asia high of 05:40 (121.27) traded over the previous day's high: said as taken
+                # the Asia high of 05:40 (121.27) traded over the previous day's high: said as taken
                 "Above the entry: 121.266 the previous day's high (taken at 05:40) (your stop), 121.27 the Asia high (also 15m liquidity)"
             ],
         )
@@ -1648,7 +1648,7 @@ if __name__ == "__main__":
 
 
 class FromTheMap(unittest.TestCase):
-    """D82, 2026-10-07: the map holds every FVG and every previous 4H, day and week level with the minute it became known, but
+    """2026-10-07: the map holds every FVG and every previous 4H, day and week level with the minute it became known, but
     the Review read them from the chart's snapshot at the entry minute (the weekly ones with no time at all), because the server
     did not answer FVGs and the Review asked only the trade's timeframe, 15m and 1H."""
 
@@ -1712,7 +1712,7 @@ class FromTheMap(unittest.TestCase):
         self.assertEqual(got[125.0]["names"], ["previous week's high (PWH)"])
         self.assertEqual(
             got[125.0]["since"], utc(2026, 10, 5)
-        )  # the week had no time before (D82)
+        )  # the week had no time before
         # the snapshot's own previous-period levels give way to the map's
         snap = {
             "levels": [
@@ -1826,7 +1826,7 @@ class FromTheMap(unittest.TestCase):
             entry_rows(market), ["Entry inside the bearish 15m FVG of 08:05"]
         )
 
-    # D101 (the trader, 2026-10-10: "FVG of the Daily and weekly are not being shown ... i need them to be aware of all the
+    # (the trader, 2026-10-10: "FVG of the Daily and weekly are not being shown ... i need them to be aware of all the
     # indicators"): the map reader gave Claude the gaps of 1m to 4H only; a Daily or Weekly gap reached the talk only when the
     # chart happened to draw it. Now the reader covers the Daily and the Weekly, named as the chart names them.
 

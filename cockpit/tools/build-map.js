@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// Builds the market map (docs/cockpit.md section 0.4) from the Kraken history: every concept event of engine/concepts.js with
+// Builds the market map from the Kraken history: every concept event of engine/concepts.js with
 // its drawn time and its known time, and the EMA and RSI series, per coin and timeframe.
 //   node cockpit/tools/build-map.js                 every coin, every timeframe, continuing from where each one stopped
 //   node cockpit/tools/build-map.js --coins BTC,ETH --tfs 1h,4h --full   rebuild from the start
@@ -16,7 +16,7 @@ const { flag, run } = require("./cli-flags.js");
 const VERSION = "concepts-2026-10-03-b"; // + fair value gaps // change it when a concept changes: the map is then rebuilt from the start
 const COINS = require("../engine/markets.js").COINS; // every market of engine/markets.js
 const TFS = ["1m", "5m", "15m", "1h", "4h", "1d", "1w"];
-const ONE_M_DAYS = 400; // 1m is kept for the last 400 days only (the store size, docs/cockpit.md 0.4 risk 4)
+const ONE_M_DAYS = 400; // 1m is kept for the last 400 days only (the store size)
 const HOME = require("./data-home.js");
 const HIST = HOME.HISTORY_DB;
 const MAP = process.env.NEXUS_MAP_DB || HOME.dataHome("market-map.sqlite");

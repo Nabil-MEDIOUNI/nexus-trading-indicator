@@ -1,4 +1,4 @@
-"""A system trade's lesson (D160; the trader, 2026-10-19: "Claude should review them and submit the reviews in the way they
+"""A system trade's lesson (the trader, 2026-10-19: "Claude should review them and submit the reviews in the way they
 should have done it, or if they're not even valuable, or the way we need to improve the detection"). The verdict of a forward
 or backtest trade names its cause in one word, the evidence, the position it should have been and how sure; the lesson is kept
 with the proposal and read on the same 1m candles as the system's own check, from the same order.
@@ -176,13 +176,11 @@ VERDICT = (
 
 
 class Reviewer(base.ServerCase):
-    """D160: every forward loss in review reviewed by Claude, a few at a time, submitted as Claude's."""
+    """Every forward loss in review reviewed by Claude, a few at a time, submitted as Claude's."""
 
     def setUp(self):
         super().setUp()
-        os.environ["NEXUS_AUTO_TAKE"] = (
-            "1"  # D165: the optional auto take, off by default
-        )
+        os.environ["NEXUS_AUTO_TAKE"] = "1"  # the optional auto take, off by default
         os.makedirs(base.server.LAB_DIR, exist_ok=True)
         for f in os.listdir(base.server.LAB_DIR):
             if f.endswith((".json", ".jsonl")):
@@ -270,7 +268,7 @@ class Reviewer(base.ServerCase):
         self.assertEqual(self.api.call("GET", "/api/lab/reviewer")[1]["waiting"], 0)
 
     def test_the_reviewer_reviews_as_the_trader_does_talk_fill_lesson_submit(self):
-        # D162: Go, the talk with the app's Claude (the trader's side from the facts), the fill, the lesson, submitted
+        # Go, the talk with the app's Claude (the trader's side from the facts), the fill, the lesson, submitted
         base.server.ask_claude = self.was
         fake = os.path.join(
             os.path.dirname(os.path.abspath(__file__)), "..", "e2e", "fake-claude.py"
@@ -340,7 +338,7 @@ class Reviewer(base.ServerCase):
             base.server.CLAUDE_CMD = was_cmd
 
     def test_one_position_raised_by_two_variants_gets_one_review_for_both(self):
-        # D160, the second reader: two reviews of one BTC position at 18:00 said two different causes
+        # the second reader: two reviews of one BTC position at 18:00 said two different causes
         one = dict(
             ONE,
             id="live|SOL|L1|1|-1",

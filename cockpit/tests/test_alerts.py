@@ -1,4 +1,4 @@
-"""Price alerts (D143, Part 2 of the edge program): the trader sets an alert at a price on a coin with a name, lists, edits and
+"""Price alerts: the trader sets an alert at a price on a coin with a name, lists, edits and
 deletes them, and the page marks one fired when the live price crosses it. The store is one file, `data/alerts.json`, per coin
 by its coin field. Run with: npm run test:server"""
 
@@ -73,7 +73,7 @@ class Alerts(base.ServerCase):
         self.assertEqual(status, 200)
         self.assertNotRegex(
             got["alert"]["name"], r";| - "
-        )  # D105: no dash as punctuation, no semicolon shown
+        )  # no dash as punctuation, no semicolon shown
         self.assertEqual(self.post("/api/alerts/delete", {"id": "nope"})[0], 404)
         self.assertEqual(
             self.post("/api/alerts/fired", {"id": "nope", "at": 1, "price": 1})[0], 404

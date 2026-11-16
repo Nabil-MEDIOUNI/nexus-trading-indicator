@@ -1,4 +1,4 @@
-"""D180: what the server does when a file cannot be read, a script fails or a body is not what it says. A file another program
+"""What the server does when a file cannot be read, a script fails or a body is not what it says. A file another program
 holds is never saved over (the forward record, the settings), the page gets plain words and a code (never a traceback or a
 path), and only real images are kept. Run with: npm run test:server"""
 

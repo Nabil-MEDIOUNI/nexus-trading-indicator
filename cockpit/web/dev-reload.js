@@ -23,7 +23,7 @@
     source = new EventSource("/api/dev/reload");
     window.__devReloadSource = source; // the tests cut the stream through it
     // the stream is back after a drop: the page is loaded again only when the server restarted itself (a change under
-    // cockpit/server, D85), so it runs against the new code. The same server: the page stays as it is.
+    // cockpit/server), so it runs against the new code. The same server: the page stays as it is.
     source.onopen = () => {
       retry = 1000;
       if (!wasOpen) { wasOpen = true; startedAt().then((t) => { born = t; }); return; }

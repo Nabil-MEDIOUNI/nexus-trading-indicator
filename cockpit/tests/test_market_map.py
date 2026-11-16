@@ -70,7 +70,7 @@ class MapEndpoint(base.ServerCase):
         self.assertEqual([e["id"] for e in body["events"]], ["internal|1h|3000|1"])
 
     def test_fvgs_are_answered_only_when_asked_for(self):
-        # D82: the map holds every FVG; the Review asks for them, the default answer stays as it was
+        # the map holds every FVG; the Review asks for them, the default answer stays as it was
         db = sqlite3.connect(server.MAP.path)
         db.execute(
             "INSERT INTO events VALUES ('BTC','1h','fvg|1h|2000|-1','fvg','fvg',2000,4000,?)",

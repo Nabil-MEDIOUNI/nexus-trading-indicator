@@ -17,12 +17,12 @@ import urllib.request
 from http.server import ThreadingHTTPServer
 
 TMP = tempfile.mkdtemp(prefix="nexus-journal-test-")
-# D157: the temp folders are removed when the run ends (3,800 of them had piled up in the temp folder, about 3 GB)
+# the temp folders are removed when the run ends (3,800 of them had piled up in the temp folder, about 3 GB)
 atexit.register(shutil.rmtree, TMP, True)
 os.environ["NEXUS_JOURNAL_DIR"] = TMP
 os.environ.setdefault(
     "NEXUS_SETUPS_FILE", os.path.join(TMP, "setups.json")
-)  # D164: a test writes its own, or none
+)  # a test writes its own, or none
 os.environ["NEXUS_HISTORY"] = (
     "0"  # and never the real Kraken history: a test reads only what it made itself
 )
@@ -62,7 +62,9 @@ class Api:
                     else raw
                 )
         except urllib.error.HTTPError as err:
-            with err:  # D180: the error answer's connection closed, no ResourceWarning in the run
+            with (
+                err
+            ):  # the error answer's connection closed, no ResourceWarning in the run
                 raw = err.read()
             try:
                 return err.code, json.loads(raw)
@@ -81,7 +83,7 @@ class ServerCase(unittest.TestCase):
     @classmethod
     def tearDownClass(cls):
         cls.httpd.shutdown()
-        cls.httpd.server_close()  # D180: its socket closed too (a ResourceWarning per test class before)
+        cls.httpd.server_close()  # its socket closed too (a ResourceWarning per test class before)
 
     def setUp(self):
         for name in os.listdir(TMP):
@@ -435,7 +437,7 @@ class DevReloadTests(ServerCase):
     def test_the_supervisor_restarts_the_server_when_a_server_file_changes_and_not_otherwise(
         self,
     ):
-        # D85 (the trader, 2026-10-08: "i want my server to refresh itself when code changes"): the server runs as the child of
+        # (the trader, 2026-10-08: "i want my server to refresh itself when code changes"): the server runs as the child of
         # a supervisor that watches cockpit/server/*.py; a change ends the child and starts it again, nothing else does
         import sys
 

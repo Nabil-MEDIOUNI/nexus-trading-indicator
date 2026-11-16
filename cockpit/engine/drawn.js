@@ -8,10 +8,10 @@
 //                            included (the chart fades it; a reader skips it)
 //   liquidityShown(bars, opts) -> the Liquidity Swings levels the timeframe's own chart draws ({ y, t1, t2, live, ... })
 //   aroundPrice(list, lo, hi, p) -> on a lower chart, the higher timeframe's nearest one below price (or holding it) and above
-//   sweptAt(level, bars, tfMs, lower, upTo) -> D133: when price first traded beyond a Liquidity Swings level after its swing: the
+//   sweptAt(level, bars, tfMs, lower, upTo) -> when price first traded beyond a Liquidity Swings level after its swing: the
 //                                wicks of the timeframe's own candles closed by upTo, then the lower candles (`lower`, any
 //                                timeframe under it) after them; null while untouched
-//   touchedAfter(gap, lower, from, upTo) -> D133: the first lower candle from `from` to upTo that came back into a gap
+//   touchedAfter(gap, lower, from, upTo) -> the first lower candle from `from` to upTo that came back into a gap
 (function (root, factory) {
   if (typeof module === "object" && module.exports) module.exports = factory(require("./fvg.js"), require("./liquidity-swings.js"));
   else root.NexusDrawn = factory(root.NexusFvg, root.NexusLiquidity);
@@ -23,7 +23,7 @@
     const opt = { strongMult: s.strongMult || FVG.strongMult, lookback: s.lookback || FVG.lookback, minGapPct: (s.minGapPct == null ? FVG.minGapPct : s.minGapPct) / 100, now: o.now };
     const perSide = o.perSide || s.perSide || FVG.perSide;
     const list = F.fvgs(bars, tfMs, opt);
-    // D133: o.lower, the candles under this timeframe (the chart's own on a lower chart, the minutes in the entry read): a return
+    // o.lower, the candles under this timeframe (the chart's own on a lower chart, the minutes in the entry read): a return
     // into a gap they show counts before the gap's own candle closes, ahead of the nearest per side being picked
     if (o.lower) for (const z of list) if (!z.forming && z.firstTouchAt === null) { const t = touchedAfter(z, o.lower, z.knownAt, o.now == null ? Infinity : o.now); if (t !== null) z.firstTouchAt = t; }
     return F.active(list, perSide, o.price == null ? null : o.price, { fresh: s.fresh !== false, minAtr: s.minAtr == null ? FVG.minAtr : s.minAtr });
@@ -37,9 +37,9 @@
     }
     return [below, above].filter(Boolean);
   }
-  // D133 (the trader, 2026-10-16: "why liq (4h) is shown in smaller timeframes ... when it was already swept, where candles
+  // (the trader, 2026-10-16: "why liq (4h) is shown in smaller timeframes ... when it was already swept, where candles
   // touched it"): the pine crosses a level only by a close of its own timeframe, so a 4H line runs on through every wick under
-  // it; the liquidity is taken at the first price beyond it. A wick to the tick takes nothing (as a session level, D114).
+  // it; the liquidity is taken at the first price beyond it. A wick to the tick takes nothing (as a session level).
   const beyond = (high, y, b) => (high ? b.high > y : b.low < y);
   function sweptAt(level, bars, tfMs, lower, upTo = Infinity) {
     const from = level.t1 + tfMs; // the swing candle itself never goes beyond its own extreme

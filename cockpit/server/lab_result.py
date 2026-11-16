@@ -1,19 +1,19 @@
-"""How a position did (docs/cockpit.md D49, D51): played through 1m candles from its entry. Pure, no files: server.py gives it
+"""How a position did (): played through 1m candles from its entry. Pure, no files: server.py gives it
 the candles.
 
 The trade opens on the first minute that trades through the entry price (a wick counts), from the minute that holds the entry's
 moment on; it ends on the first minute that touches the stop or the target (both in one minute: the stop, like the rules).
-R only, no fees (D52): the trader's rule, so the panel and the replay show the same R.
+R only, no fees: the trader's rule, so the panel and the replay show the same R.
 
 market: a rules setup. It is in at its entry moment, at the trigger candle's close, wherever the price goes next (the study
 enters like that); a position the trader draws waits for its price. Without it a setup whose price left at once "entered"
-hours or days later, when the price came back: another trade (D60)."""
+hours or days later, when the price came back: another trade."""
 
 MIN = 60000
 
 
 def crossed(prev, h, lo, entry):
-    """D135: the minute reached the entry: its range holds it, or it jumped over it from the previous minute's close (BNB 21 Apr:
+    """The minute reached the entry: its range holds it, or it jumped over it from the previous minute's close (BNB 21 Apr:
     632.96 all minute after a close under a sell at 632.848). A minute that only starts beyond it from the entry itself has
     not crossed it."""
     if lo <= entry <= h:

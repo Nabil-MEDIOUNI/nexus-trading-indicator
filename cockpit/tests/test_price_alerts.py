@@ -1,4 +1,4 @@
-"""D182, the trader: "the application should be able to function fully without the browser": the server checks the price
+"""The trader: "the application should be able to function fully without the browser": the server checks the price
 alerts itself, on the newest minutes, and says a fired one with no page open."""
 
 import test_server  # noqa: F401  (first: the tests never touch the real cockpit/data)

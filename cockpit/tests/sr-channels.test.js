@@ -34,7 +34,7 @@ for (const f of fs.readdirSync(CAPS).filter((x) => x.endsWith(".json")).sort()) 
     const b = cap.candles.map((r) => ({ time: r[0], open: r[1], high: r[2], low: r[3], close: r[4] }));
     const ours = SR.srChannels(b), kind = { [SR.SETTINGS.res]: 0, [SR.SETTINGS.sup]: 1, [SR.SETTINGS.inCh]: 2 };
     // the same channels; compared as a set: every channel is drawn across the whole chart, so their order changes nothing on
-    // screen (on LINK 5m one channel comes first here and last on TradingView, not explained yet, docs/cockpit.md 0.8)
+    // screen (on LINK 5m one channel comes first here and last on TradingView, not explained yet)
     const key = (top, bottom) => `${top}-${bottom}`;
     assert.deepStrictEqual(ours.map((x) => key(x.top, x.bottom)).sort(), cap.boxes.map((x) => key(x.top, x.bottom)).sort());
     // the same colors: TradingView's palette index of each channel matches our kind of each channel one to one
@@ -44,7 +44,7 @@ for (const f of fs.readdirSync(CAPS).filter((x) => x.endsWith(".json")).sort()) 
   });
 }
 
-// the channels worked out on the last pivot bar only (D56) equal the bar-by-bar version on every cut of the candles: a replay
+// the channels worked out on the last pivot bar only equal the bar-by-bar version on every cut of the candles: a replay
 // asks for them at every step
 const REF = require("./fixtures/sr-channels-reference.js");
 test("the same channels as going through every bar, on every cut", () => {

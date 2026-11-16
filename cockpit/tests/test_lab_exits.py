@@ -1,4 +1,4 @@
-"""A forward trade's exit (D160; the trader, 2026-10-19: "if the trade is open, still running, never close it. It will close
+"""A forward trade's exit (the trader, 2026-10-19: "if the trade is open, still running, never close it. It will close
 itself ... a wick is enough for the entry, stop loss, or take profit ... it's important to know the timing and to know the
 price"). No time exit: a trade runs until a minute's wick reaches its stop or its target. The detector stamps an exit with
 the open of the 5m candle it fell in: the server puts it on its 1m minute, and the detector's next run does not take it back.

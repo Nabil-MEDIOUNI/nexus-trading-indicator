@@ -1,4 +1,4 @@
-// Price alerts and Add to Review (D143, Part 2 of the edge program): an alert set from the chart's right click at the price under
+// Price alerts and Add to Review: an alert set from the chart's right click at the price under
 // the pointer, drawn as a price line, fired by the live price with a toast, listed and editable from every page; a position
 // drawn on the chart becomes a trade of the trader's in the Review, waiting for Go.
 const { test, expect, openApp } = require("./fixtures");
@@ -28,14 +28,14 @@ test("price alerts: set at the price under the right click, drawn as a line, fir
   expect(Math.abs(pre - P) / P).toBeLessThan(0.005);
   await page.fill("#alertPrice", String(P));
   await page.fill("#alertName", "the Asia high");
-  // one look for every control (D129): the dialog's button is the page's primary button
+  // one look for every control: the dialog's button is the page's primary button
   expect(await look(page, "#alertSave")).toEqual(await page.evaluate(() => { const b = document.createElement("button"); b.className = "btn primary"; document.body.appendChild(b); const c = getComputedStyle(b), r = [c.height, c.fontSize, c.borderRadius, c.fontFamily]; b.remove(); return r; }));
   await page.locator("#alertSave").click();
   await expect(page.locator("#alertList .alert-row")).toHaveCount(1);
   await expect(page.locator("#alertList .alert-row .pill")).toHaveText("Armed");
   await expect(page.locator("#alertList .alert-row .nm")).toHaveText("the Asia high");
   await page.locator("#alertClose").click();
-  // the chart draws it; the bell counts what is new (D150), nothing yet
+  // the chart draws it; the bell counts what is new, nothing yet
   await expect(page.locator("#alertsBtn .badge")).toHaveText("");
   await expect.poll(() => page.evaluate(() => (ChartView.chart.state.alerts || []).map((a) => a.price))).toEqual([P]);
   // the live price crosses it from below: a toast, the alert fired and kept, the badge empty, the line gone
@@ -44,7 +44,7 @@ test("price alerts: set at the price under the right click, drawn as a line, fir
   await page.waitForTimeout(200);
   socket.emit({ channel: "ticker", type: "update", data: [{ symbol: "ALGO/USD", last: P * 1.002, change_pct: 0, volume: 1, vwap: P }] });
   await expect(page.getByText(/Alert: ALGO reached/).locator("visible=true").first()).toBeVisible(); // the toast, not its hidden status region
-  // the notification centre (D150): the bell counts it, opening the list shows it with its link and marks it seen
+  // the notification centre: the bell counts it, opening the list shows it with its link and marks it seen
   await expect(page.locator("#alertsBtn .badge")).toHaveText("1");
   await page.locator("#alertsBtn").click();
   await expect(page.locator("#inboxList li").first()).toContainText("ALGO reached");
@@ -59,7 +59,7 @@ test("price alerts: set at the price under the right click, drawn as a line, fir
   await page.goto("/journal");
   await page.waitForFunction(() => window.NexusAlerts && NexusAlerts.loaded);
   await page.locator("#alertsBtn").click();
-  await page.locator("#inboxAlerts").click(); // D150: the price alerts are one click inside the bell's list
+  await page.locator("#inboxAlerts").click(); // the price alerts are one click inside the bell's list
   await expect(page.locator("#alertList .alert-row.fired")).toHaveCount(1);
   await page.locator("#alertList [data-alert-edit]").click();
   await expect(page.locator("#alertSave")).toHaveText("Save");
@@ -89,5 +89,5 @@ test("Add to Review: a long position drawn on the chart becomes a trade of the t
   const trades = await page.evaluate(() => fetch("/api/lab/trades").then((r) => r.json()).then((j) => j.trades));
   const t = trades[trades.length - 1];
   expect([t.coin, t.tf, t.side, t.entry, t.stop, t.target, t.entryTime, t.ready]).toEqual(["ALGO", "15m", 1, d.points[0].p, d.points[1].p, d.points[2].p, d.points[0].t, false]);
-  await expect(page.locator("#labGo")).toBeVisible(); // nothing is read before Go (D87)
+  await expect(page.locator("#labGo")).toBeVisible(); // nothing is read before Go
 });

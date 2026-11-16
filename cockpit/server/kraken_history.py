@@ -524,7 +524,7 @@ class History:
                     raise
 
     def heal_agg(self, coin, frm, to, tfs=("5m", "15m", "1h", "4h", "1d")):
-        """D134: the higher timeframes of [frm, to) built again where they differ from the minutes under them: a candle missing
+        """The higher timeframes of [frm, to) built again where they differ from the minutes under them: a candle missing
         (2026-10-16: BTC's 5m candles of 14 Oct 13:55 to 18:10 UTC were missing while every minute was there) or a candle whose
         volume is not the sum of its minutes' (2026-11-15: minutes stored after their candle was built, BTC's hour of 10 Nov
         22:00 UTC and weeks of every coin). Returns the timeframes built again."""
@@ -628,7 +628,7 @@ class History:
             slow_at[coin] = time.monotonic()
         return len(new)
 
-    # ---- checked against Kraken's own candles, and repaired (D58)
+    # ---- checked against Kraken's own candles, and repaired
     def _meta(self, k, v=None):
         with self.lock:
             if v is None:
@@ -745,7 +745,7 @@ class History:
         log=None,
         interval=60,
     ):
-        """interval 240: the same with Kraken's 4-hour candles, which reach 120 days back where the hourly ones reach 30
+        """Interval 240: the same with Kraken's 4-hour candles, which reach 120 days back where the hourly ones reach 30
         (`hours` then counts 4-hour candles).
         The last `hours` closed hours against Kraken's own hourly candles (one request). An hour whose volume differs is
         repaired from Kraken's trades (repair_hour), at most `max_repairs` a call; each hour is tried once and remembered,
@@ -950,7 +950,7 @@ def fetch_futures(
 def take_lock(path):
     """An exclusive lock on a file, held as long as the returned file stays open (the system frees it when the process ends,
     however it ends), or None when another process holds it. The server that holds it does the background work of this
-    computer: the keeper, the candle warmer and the map builder (D58). Two servers each doing it wrote the same databases
+    computer: the keeper, the candle warmer and the map builder. Two servers each doing it wrote the same databases
     ("database is locked") and shared one Kraken limit ("Too many requests")."""
     os.makedirs(os.path.dirname(path) or ".", exist_ok=True)
     f = open(path, "a+b")
@@ -1069,7 +1069,7 @@ class Keeper(threading.Thread):
         """Every 4th round one coin's last 72 hours are checked against Kraken's own hourly candles and repaired where they
         differ (History.audit), each coin in turn: about once an hour each. Not while a coin is being filled or Kraken limits."""
         self.rounds += 1
-        # D134: every round, each coin's higher timeframes of the last 3 days against the minutes under them, built again where
+        # every round, each coin's higher timeframes of the last 3 days against the minutes under them, built again where
         # they are short (a hole the chart would show as complete)
         now = int(time.time() * 1000)
         for c in self.coins:

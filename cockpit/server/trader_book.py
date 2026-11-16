@@ -1,4 +1,4 @@
-"""D177, D179, the trader's book (the bodyguard): which of the system's trades the trader takes, under the account's limits.
+"""The trader's book (the bodyguard): which of the system's trades the trader takes, under the account's limits.
 
 The scout (the detector, the forward test, the backtest) keeps every trade and never reads this module. The book only reads
 what the scout produced. It takes a trade, in the order trades enter, only when (1) its coin has no trade in the book open,
@@ -6,17 +6,15 @@ what the scout produced. It takes a trade, in the order trades enter, only when 
 trade's risk stay inside the day's stop (so even if every open trade hit its stop at once, the day holds), and (4) the
 account, minus that same risk, stays above its floor. The risk a trade halves once the account is down to the brake.
 
-D179: the day starts at midnight Berlin time; the day's loss is the balance under the one the day started with, in percent
+the day starts at midnight Berlin time; the day's loss is the balance under the one the day started with, in percent
 of that balance; when the account passes (+10) or touches its floor (-6) a new account starts at that minute, and the book
-keeps every account with its trades (the Accounts page). `value` and `choose` are the best trade study's ways of choosing
-(research/autopsy/06_picks/best_trade.py plays them with this module).
+keeps every account with its trades (the Accounts page).
 
 One function for the page (Live), the alerts, and the research that plays it over the four years.
 All amounts are in percent of the account's start: a trade risks `risk` percent and ends at R times it.
 """
 
 import datetime as _dt
-import random as _random
 from zoneinfo import ZoneInfo
 
 DEFAULTS = {
@@ -27,14 +25,12 @@ DEFAULTS = {
     "brakeRiskPct": 0.5,
     "floorPct": -6.0,  # the static floor
     "targetPct": 10.0,  # the target that passes the account
-    "maxOpen": 1,  # D178, the trader: one trade at a time, the next after it closes
+    "maxOpen": 1,  # the trader: one trade at a time, the next after it closes
 }
 AFTER_SHOWN = 3  # the trades shown as what comes next
 DAY = 86400000
 EPS = 1e-9
 BERLIN = ZoneInfo("Europe/Berlin")
-PULL = 30  # D179: a win rate is pulled toward the average by 30 trades
-WAIT_MARGIN = 1.25  # D179: a setup still setting up must be worth 1.25 times the trade entering now
 
 
 def settings(account):
@@ -52,7 +48,7 @@ _days = {}
 
 
 def _day(t):
-    """The Berlin calendar day of minute t (an ordinal): the day starts and resets at midnight Berlin time (D179)."""
+    """The Berlin calendar day of minute t (an ordinal): the day starts and resets at midnight Berlin time."""
     k = int(t) // 3600000  # Berlin's offset is whole hours: one answer an hour
     d = _days.get(k)
     if d is None:
@@ -204,7 +200,7 @@ class _Book:
             }
         if after:
             s = dict(s, open=0.0)
-        # D179: a trade may at worst touch the floor (that ends the account, and the next starts), never cross it. With less room
+        # a trade may at worst touch the floor (that ends the account, and the next starts), never cross it. With less room
         # left above the floor than a trade's risk, the trade risks what is left: refusing it froze the account for good (found
         # twice: at -5 with 1 percent, then at -5.5 after a half point win)
         room = s["equity"] - s["open"] - self.cfg["floorPct"]
@@ -258,7 +254,7 @@ def book(items, account=None, now=None, start=None, rank=None):
             b.take(f, s["risk"])
             marks[f["id"]] = {"book": True, "risk": s["risk"], "account": b.acct["n"]}
     now = now if now is not None else (max((f["orderAt"] for f in entered), default=0))
-    # D177, the trader: "the system highlights the trades that I should really take now": of the forming trades that would
+    # the trader: "the system highlights the trades that I should really take now": of the forming trades that would
     # fit now, the best one per coin (the pick order: `rank`, smaller first), then the best across coins, as many as the day's
     # room holds; the others wait, each with why
     fitting, waiting, rank = (
@@ -360,88 +356,3 @@ def book(items, account=None, now=None, start=None, rank=None):
         "taken": b.count,
     }
     return {"marks": marks, "state": state, "accounts": b.accounts}
-
-
-# ---- D179, the best trade: what a candidate is worth, and the ways of choosing ------------------------------------------
-
-
-def record(trades):
-    """A setup's or a family's numbers from its closed trades: n, won, the mean R of its winners and of its losses, the median
-    hours from order to exit."""
-    rs = [
-        (f["result"]["R"], (f["result"]["at"] - f["orderAt"]) / 3600000.0)
-        for f in trades
-        if isinstance((f.get("result") or {}).get("R"), (int, float))
-        and (f.get("result") or {}).get("at")
-    ]
-    wins = [r for r, _ in rs if r > 0]
-    loss = [-r for r, _ in rs if r <= 0]
-    hours = sorted(h for _, h in rs)
-    return {
-        "n": len(rs),
-        "won": len(wins),
-        "winR": sum(wins) / len(wins) if wins else None,
-        "lossR": sum(loss) / len(loss) if loss else None,
-        "hours": hours[len(hours) // 2] if hours else None,
-    }
-
-
-def value(rec, avg, chance=1.0):
-    """D179: the chance it enters times the expected R at its target over the hours it usually holds the slot, its win rate
-    pulled toward the average (`avg`: the average record, its win rate `p`) by PULL trades."""
-    rec = rec or {}
-    n, won = rec.get("n") or 0, rec.get("won") or 0
-    p = (won + PULL * avg["p"]) / (n + PULL)
-    win_r = rec.get("winR") or avg["winR"]
-    loss_r = rec.get("lossR") or avg.get("lossR") or 1.0
-    hours = max(0.25, rec.get("hours") or avg["hours"])
-    return {
-        "value": chance * (p * win_r - (1 - p) * loss_r) / hours,
-        "p": p,
-        "n": n,
-        "chance": chance,
-        "hours": hours,
-        "winR": win_r,
-    }
-
-
-def choose(entering, setting, mode="A", wait_min=60, rng=None):
-    """D179: the trade to take now. `entering`: the trades entering on this candle, `setting`: the families setting up (each a
-    dict with "value"; entering ones with "rank", the order Live used before). Returns ("take", c), ("wait", c, until_ms) or
-    None. Modes: A first come (by rank), B the best value entering, C the waiting rule (B unless one setting up is worth
-    WAIT_MARGIN times it), D random (one candidate at random, a setting up one waited for as C)."""
-    if mode == "D":
-        pool = list(entering) + list(setting)
-        if not pool:
-            return None
-        c = (rng or _random).choice(pool)
-        return ("wait", c, c["t"] + wait_min * 60000) if c in setting else ("take", c)
-    if not entering:
-        return None
-    if mode == "A":
-        return ("take", min(entering, key=lambda c: c["rank"]))
-    best = min(
-        entering, key=lambda c: (-c["value"], c["rank"])
-    )  # ties: the order Live used before
-    if mode == "B" or not setting:
-        return ("take", best)
-    y = max(setting, key=lambda c: c["value"])
-    # "clearly more": 1.25 times it (and more than it at all when its value is not positive)
-    if y["value"] > best["value"] and y["value"] >= best["value"] + (
-        WAIT_MARGIN - 1
-    ) * abs(best["value"]):
-        return ("wait", y, y["t"] + wait_min * 60000)
-    return ("take", best)
-
-
-def brake_allows(c, room, cfg_brake, bands, taken_today):
-    """D179's brakes: `room` the balance over the floor; gentle: under 3 only the top band (at or over the 67th percentile of
-    the values); strict: under 3 only the top tenth and one trade a day, under 4.5 the top band."""
-    if cfg_brake == "gentle" and room < 3 - EPS:
-        return c["value"] >= bands["band"]
-    if cfg_brake == "strict":
-        if room < 3 - EPS:
-            return c["value"] >= bands["top"] and taken_today == 0
-        if room < 4.5 - EPS:
-            return c["value"] >= bands["band"]
-    return True

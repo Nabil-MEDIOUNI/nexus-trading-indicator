@@ -100,7 +100,7 @@ input:focus-visible, select:focus-visible, textarea:focus-visible { outline: 2px
 .icon-btn.done { color: var(--pos); background: rgba(23, 107, 61, 0.1); }
 .icon-btn.busy .ic { animation: spin .9s linear infinite; }
 .icon-btn.sm { width: 28px; height: 28px; }
-/* Tooltips ([data-tip]) are drawn by shell.js in one layer above the page (D93). The accessible name is the aria-label. */
+/* Tooltips ([data-tip]) are drawn by shell.js in one layer above the page. The accessible name is the aria-label. */
 .kbd { display: inline-block; min-width: 22px; padding: 1px 6px; border: 1px solid var(--field); border-bottom-width: 2px; border-radius: 5px; background: var(--surface); font-size: var(--text-xs); text-align: center; color: var(--ink); }
 
 /* Top bar ---------------------------------------------------------------------------- */
@@ -118,7 +118,7 @@ input:focus-visible, select:focus-visible, textarea:focus-visible { outline: 2px
 .seg button[aria-selected="true"] { color: var(--accent); background: var(--accent-soft); }
 .top-right { margin-left: auto; display: flex; align-items: center; gap: 8px; min-width: 0; }
 .live-status { display: flex; align-items: center; gap: 8px; color: var(--ink2); font-size: var(--text-sm); min-width: 0; }
-/* never cut (D93): the search gives way first. The clock and the status sit in one box with the bar's one 8px gap, no room
+/* never cut: the search gives way first. The clock and the status sit in one box with the bar's one 8px gap, no room
    kept for a longer word: room kept inside the right section shows as a gap (the trader, 2026-11-06, twice) */
 .top-status { display: flex; align-items: center; gap: 8px; font-size: var(--text-sm); }
 .live-status .txt { white-space: nowrap; }
@@ -160,24 +160,24 @@ input:focus-visible, select:focus-visible, textarea:focus-visible { outline: 2px
 .tabs button[aria-selected="true"] { color: var(--ink); border-bottom-color: var(--accent); font-weight: 600; }
 .tabs .count, .jr-block > h3 .count { font-family: var(--mono); font-size: var(--text-xs); font-weight: 500; color: var(--ink2); background: var(--hover); border-radius: 10px; padding: 1px 7px; }
 .tabs .count:empty, .jr-block > h3 .count:empty { display: none; }
-/* the rail of the desk (D148): the three areas on the left, under the top bar, the content to its right; the gear stays in the bar */
+/* the rail of the desk: the three areas on the left, under the top bar, the content to its right; the gear stays in the bar */
 #main, .foot { margin-left: var(--rail-w); }
 .foot.foot { width: auto; max-width: min(var(--max, 1400px), calc(100% - var(--rail-w))); box-sizing: border-box; } /* the room right of the rail, never wider */
-/* D153: the pages use the whole width right of the rail; a link that looks like a button is never underlined */
+/* the pages use the whole width right of the rail; a link that looks like a button is never underlined */
 #main > .wrap { max-width: none; }
-.foot.foot { display: none; } /* D153: less text; How it works is the top bar's help button */
+.foot.foot { display: none; } /* less text; How it works is the top bar's help button */
 a.btn, a.btn:hover, a.rail-btn { text-decoration: none; }
-/* Today (D153): the old Journal's killzone cards and table, the status in words */
+/* Today: the old Journal's killzone cards and table, the status in words */
 #dayTab .tbl-wrap { min-height: 160px; }
 .day-table .side.buy { color: var(--pos); } .day-table .side.sell { color: var(--neg); }
 .day-table .pos { color: var(--pos); font-weight: 600; } .day-table .neg { color: var(--neg); font-weight: 600; }
-/* D165, the trader: "when there are no trades the line in the table is hoverable and clickable for no reason": only a trade's
+/* the trader: "when there are no trades the line in the table is hoverable and clickable for no reason": only a trade's
    row points and lights; the empty line, the section lines and the skeleton stay still */
 .day-table tbody tr[data-id] { cursor: pointer; }
 .day-table tbody tr[data-id]:hover { background: var(--hover); }
 .day-table tbody tr:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
 .day-setup { max-width: 34ch; overflow: hidden; text-overflow: ellipsis; }
-/* Live (D154): neutral, one colour only where it means something (the side, the result); the step as an icon and a word,
+/* Live: neutral, one colour only where it means something (the side, the result); the step as an icon and a word,
    the columns of a fixed width so every row of every family lines up */
 .day-bar { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
 .day-seg { flex: 0 1 auto; }
@@ -204,15 +204,15 @@ a.btn, a.btn:hover, a.rail-btn { text-decoration: none; }
 .grp-n { color: var(--ink3); font-weight: 400; font-size: var(--text-sm); font-variant-numeric: tabular-nums; }
 .day-table .grp-meta { margin-left: auto; gap: 20px; flex-wrap: nowrap; }
 .day-rec { font-size: var(--text-sm); color: var(--ink2); white-space: nowrap; font-variant-numeric: tabular-nums; } .day-rec .k { color: var(--ink3); }
-/* the Journal of hand logged trades (out of the rail since D153): its two blocks */
+/* the Journal of hand logged trades (out of the rail since): its two blocks */
 .jr { display: block; }
 .jr-block { padding: 4px 0 28px; scroll-margin-top: calc(var(--topbar-h, 49px) + 12px); }
 /* the heading lines up with the toolbar and the table under it, 16px in from the card (2026-11-06: it sat on the edge) */
 .jr-block > h3 { margin: 0; padding: 16px 16px 0; font-size: var(--text-lg, 17px); font-weight: 600; }
-/* D148: the list the trade panel shows is decided by the area (the Journal's trades, the Backtest's Found), not by a switch */
+/* the list the trade panel shows is decided by the area (the Journal's trades, the Backtest's Found), not by a switch */
 .lab-switch:has(#labSrcK) { display: none; }
-/* the notification centre (D150): the shared dialog, one list */
-/* D154: the notification centre: a header with the count and four icon actions, one switch of filters, the rows by day; a row
+/* the notification centre: the shared dialog, one list */
+/* the notification centre: a header with the count and four icon actions, one switch of filters, the rows by day; a row
    is an icon, what happened and where, its time; unread rows carry a dot; a row removes itself with its x */
 .inbox-dlg { width: min(480px, calc(100vw - 32px)); padding: 0; }
 .inbox-head { display: flex; align-items: center; gap: 4px; padding: 12px 12px 12px 16px; border-bottom: 1px solid var(--line); }
@@ -238,22 +238,13 @@ a.btn, a.btn:hover, a.rail-btn { text-decoration: none; }
 .inbox-x { position: absolute; right: 8px; top: 50%; transform: translateY(-50%); opacity: 0; }
 .inbox-list li:hover .inbox-x, .inbox-x:focus-visible { opacity: 1; }
 .inbox-empty { margin: 0; padding: 32px 16px; text-align: center; color: var(--ink3); }
-/* the diagrams of the edge (D151) and the Backtest home's table of families */
-.dg-fig { margin: 16px 0 20px; }
-.dg-fig figcaption { font-size: var(--text-xs, 12px); color: var(--ink2); margin-top: 6px; }
-.dg { display: block; width: 100%; max-width: 880px; height: auto; border: 1px solid var(--line); border-radius: 10px; }
-.dg-chain, .dg-years { max-width: 560px; }
-.dg-table { width: 100%; border-collapse: collapse; font-size: var(--text-sm, 13px); margin-top: 8px; }
-.dg-table th { text-align: left; font-weight: 500; color: var(--ink2); padding: 8px 10px; border-bottom: 1px solid var(--line); }
-.dg-table td { padding: 8px 10px; border-bottom: 1px solid var(--line); }
-.dg-table tbody tr:hover { background: var(--hover); }
-/* the Chart in TradingView's anatomy (D149): the top bar, the left tool rail (dt-bar), the right rail of panels, the bottom bar */
-/* the trade page borrows the chart: the Chart's own controls stay on the Chart (D148) */
+/* the Chart in TradingView's anatomy: the top bar, the left tool rail (dt-bar), the right rail of panels, the bottom bar */
+/* the trade page borrows the chart: the Chart's own controls stay on the Chart */
 html.lab-on #cvAlert, html.lab-on #cvLayoutName, html.lab-on #cvShot, html.lab-on .cv-foot, html.lab-on #cvPlus { display: none; }
 .cv-layout { font-size: var(--text-xs, 12px); color: var(--ink2); padding: 0 6px; white-space: nowrap; }
 #cvShot, #cvFull { margin-left: 2px; }
-html[data-tab="chart"] .cv-bar.chart-bar { min-height: 44px; padding-top: 6px; padding-bottom: 6px; } /* room for the symbol button, 32px, with 6px around (D113) */
-/* Replay and Alert carry their icon as Indicators does, the same size and gap (D153) */
+html[data-tab="chart"] .cv-bar.chart-bar { min-height: 44px; padding-top: 6px; padding-bottom: 6px; } /* room for the symbol button, 32px, with 6px around */
+/* Replay and Alert carry their icon as Indicators does, the same size and gap */
 .rp-btn .ind-fx, #cvAlert .ind-fx { width: 18px; height: 18px; flex: none; }
 #cvAlert .ind-fx { width: 16px; height: 16px; }
 @media (max-width: 1279px) { .cv-layout { display: none; } #cvAlert span { display: none; } }
@@ -451,7 +442,7 @@ dialog.drawer[open] { display: flex; flex-direction: column; animation: slide-in
 .why[open] summary::after { transform: rotate(-135deg); margin-top: 4px; }
 .why[open] summary { margin-bottom: 12px; }
 .why summary:focus-visible { outline: 2px solid var(--accent); outline-offset: 4px; border-radius: 4px; }
-@media (max-width: 520px) {  }
+
 .checks { margin: 0; padding: 0; list-style: none; }
 .checks li { position: relative; padding-left: 22px; margin: 6px 0; color: var(--ink2); }
 .checks li::before { content: ""; position: absolute; left: 0; top: 3px; width: 14px; height: 14px; background: currentColor; -webkit-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M20 6 9 17l-5-5'/%3E%3C/svg%3E") center/contain no-repeat; mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M20 6 9 17l-5-5'/%3E%3C/svg%3E") center/contain no-repeat; }
@@ -650,7 +641,7 @@ dialog.dlg.dlg-wide { max-width: 760px; }
 
 /* One scrollbar at a time: while a dialog or the trade panel is open the page behind does not scroll, the dialog itself does not
    scroll, and only its own body does. The gutter stays reserved so nothing shifts when the page is locked. */
-/* D157, the trader: no scrollbar gutter on the page (it was html { scrollbar-gutter: stable })*/
+/* the trader: no scrollbar gutter on the page (it was html { scrollbar-gutter: stable })*/
 html:has(dialog[open]) { overflow: hidden; }
 dialog.dlg, dialog.drawer { overflow: hidden; }
 .dlg-body, .drawer-body { overflow-y: auto; overscroll-behavior: contain; scrollbar-gutter: stable; }
@@ -765,9 +756,9 @@ table.trades { width: 100%; table-layout: auto; border-collapse: collapse; }
 .menu-item.danger, .menu-item.danger .ic { color: var(--neg); }
 .menu-item.danger:hover, .menu-item.danger:focus-visible { background: #fbeeed; }
 .menu-sep { height: 1px; margin: 4px 6px; background: var(--line); }
-/* D130: the trade's moments beside Entry, the shared menu (.row-menu, .menu-item) with each moment's clock on the right */
+/* the trade's moments beside Entry, the shared menu (.row-menu, .menu-item) with each moment's clock on the right */
 .rp-moments { width: max-content; max-width: min(380px, calc(100vw - 16px)); }
-/* D160, the trader: "the text is pushing through the edge": a long moment wraps inside the menu, its clock stays on the right */
+/* the trader: "the text is pushing through the edge": a long moment wraps inside the menu, its clock stays on the right */
 .rp-moments .menu-item { white-space: normal; align-items: flex-start; }
 .rp-moments .menu-item > span:first-child { min-width: 0; overflow-wrap: anywhere; }
 .rp-moments .menu-item .clock { line-height: 1.3; }
@@ -878,7 +869,7 @@ dialog.drawer[open] { animation: pop-in .16s ease-out; }
 .trades tbody tr.in-sub > td:first-child { padding-left: 16px; }
 /* The night report */
 .idea { padding: 16px; border-radius: 10px; background: var(--surface); }
-@media (max-width: 767px) {  }
+
    /* night report: lessons and patterns */
  .pat { border: 1px solid var(--line); border-left: 4px solid var(--line); border-radius: 8px; padding: 12px 14px; background: var(--surface); }
  .pat { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 8px 16px; align-items: start; }
@@ -901,7 +892,7 @@ dialog.drawer[open] { animation: pop-in .16s ease-out; }
 :root { --forming: #7a5200; --forming-bg: #fdf1d6; --limit: #4a3aa0; --limit-bg: rgba(84, 66, 190, 0.11); }
 .tag { display: inline-flex; align-items: center; gap: 5px; height: 20px; padding: 0 7px; border-radius: 10px; font-size: 12px; font-weight: 600; letter-spacing: .01em; }
 @keyframes pulse { 0%, 100% { opacity: 1; transform: scale(1); } 50% { opacity: .35; transform: scale(.7); } }
-@media (prefers-reduced-motion: reduce) {  }
+
 tr.is-forming td { background: linear-gradient(90deg, rgba(201, 138, 0, .07), transparent 60%); }
 .left { display: inline-flex; flex-direction: column; align-items: flex-end; gap: 3px; min-width: 64px; }
 .left b { font-weight: 600; color: var(--ink); }
@@ -945,7 +936,7 @@ tr.is-forming td { background: linear-gradient(90deg, rgba(201, 138, 0, .07), tr
 }
 
 /* Evidence: the three killzones side by side */
-@media (max-width: 860px) {  }
+
 
 
 /* Backtesting: the note under the setups takes its own line and keeps a readable width */
@@ -1218,7 +1209,7 @@ html.booting #main, html.booting .foot { visibility: hidden; }
 html.top-wait .top-right { visibility: hidden; }
 html.booting *, html.booting *::before, html.booting *::after { transition: none !important; animation: none !important; }
 
-/* the Playbook (lab-view.js, docs/cockpit.md D45, D47): the list, the trade and its review, the chart it borrows. It fills the
+/* the Playbook (lab-view.js,): the list, the trade and its review, the chart it borrows. It fills the
    window below the header by layout, from the first frame (no height measured by script, so nothing shifts) */
 html.lab-on body { display: flex; flex-direction: column; height: 100dvh; overflow: hidden; }
 html.lab-on #main { flex: 1; min-height: 0; display: flex; flex-direction: column; }
@@ -1249,7 +1240,7 @@ html.lab-on .foot { display: none; }
 .lab-items { list-style: none; margin: 0; padding: 0; flex: 1; overflow-y: auto; overflow-x: hidden; }
 .lab-items button { all: unset; box-sizing: border-box; display: grid; gap: 2px; width: 100%; padding: 9px 12px; border-bottom: 1px solid var(--line); cursor: pointer; font-size: var(--text-sm); }
 .lab-items button:hover { background: var(--hover); }
-.lab-day-row { position: sticky; top: 0; z-index: 1; padding: 6px 12px; background: var(--bg); border-bottom: 1px solid var(--line); color: var(--ink2); font-size: var(--text-xs); font-weight: 600; } /* D153: the forward test by day */
+.lab-day-row { position: sticky; top: 0; z-index: 1; padding: 6px 12px; background: var(--bg); border-bottom: 1px solid var(--line); color: var(--ink2); font-size: var(--text-xs); font-weight: 600; } /* the forward test by day */
 .lab-items button[aria-current="true"] { background: var(--surface); box-shadow: inset 3px 0 0 var(--accent); }
 .lab-items button:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
 .lab-items .row1, .lab-items .row2, .lab-items .row3 { display: flex; gap: 8px; align-items: baseline; min-width: 0; }
@@ -1271,7 +1262,7 @@ html.lab-on .foot { display: none; }
 .lab-state.done { color: var(--pos); font-weight: 600; }
 .lab-src { color: var(--accent); }
 .lab-empty { padding: 20px 12px; color: var(--ink3); font-size: var(--text-sm); }
- /* D137: the Found list in pages, the next page on the shared button */
+ /* the Found list in pages, the next page on the shared button */
 .lab-panel { display: flex; flex-direction: column; min-width: 0; min-height: 0; border-right: 1px solid var(--line); }
 .lab-detail { position: relative; flex: 1; overflow-y: auto; overflow-x: hidden; padding: 14px 18px 18px; }
 .lab-bar { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; min-height: 84px; box-sizing: border-box; align-content: center; padding: 10px 18px; border-top: 1px solid var(--line); }
@@ -1302,7 +1293,7 @@ html.lab-on .foot { display: none; }
 .lab-nums b .k { font-weight: 400; }
 .lab .k { color: var(--ink3); font-size: var(--text-xs); }
 .lab-sec { margin-top: 16px; padding-top: 12px; border-top: 1px solid var(--line); }
-.lab-nums + .lab-sec, .lab-nums + .lab-outcome + .lab-sec { border-top: 0; } /* the numbers end with their own line (a Found setup, D134): never two lines a few pixels apart */
+.lab-nums + .lab-sec, .lab-nums + .lab-outcome + .lab-sec { border-top: 0; } /* the numbers end with their own line (a Found setup): never two lines a few pixels apart */
 .lab-sec h4 { margin: 0 0 8px; font-size: var(--text-sm); font-weight: 600; }
 .lab-btns { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; padding-bottom: 16px; }
 .lab-chips { display: flex; flex-wrap: wrap; gap: 6px; }
@@ -1356,7 +1347,7 @@ html.lab-on .foot { display: none; }
 .lab-dlg p { margin: 0 0 8px; line-height: 1.5; }
 .lab-dlg-btns { display: flex; justify-content: flex-end; gap: 8px; margin-top: 14px; }
 .lab-err { color: var(--neg); font-size: var(--text-sm); }
-/* the Playbook, second pass (D51): dropdowns, the deleted trades, the read, the result, names and the why, nothing wraps */
+/* the Playbook, second pass: dropdowns, the deleted trades, the read, the result, names and the why, nothing wraps */
 .lab-filters select, #labWhen { -webkit-appearance: none; appearance: none; padding-right: 22px; cursor: pointer; background: var(--surface) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='10' height='6' viewBox='0 0 10 6'%3E%3Cpath d='M1 1l4 4 4-4' fill='none' stroke='%235b6474' stroke-width='1.3'/%3E%3C/svg%3E") no-repeat right 8px center; }
 .lab-filters select:hover { border-color: var(--field); }
 .lab-filters select:focus-visible { outline: 2px solid var(--accent); outline-offset: -1px; }
@@ -1410,9 +1401,9 @@ html.lab-on .foot { display: none; }
 body.lab-mode #cvSymBtn, html.lab-on #cvSymBtn { pointer-events: none; }
 body.lab-mode #cvSymBtn .ic, body.lab-mode #cvReplay, body.lab-mode #cvLayersBtn, html.lab-on #cvSymBtn .ic, html.lab-on #cvReplay, html.lab-on #cvLayersBtn { display: none; }
 
-/* One layout for the Review page (D55, the trader 2026-10-05): the top bar lines up with the content below it, every control
+/* One layout for the Review page (the trader 2026-10-05): the top bar lines up with the content below it, every control
    of the sidebar and the panel has one height, corner and border, the name and the why are matching rows. */
-.topbar-in { max-width: none; min-height: 52px; padding: 4px 21px 4px 25px; } /* the same on every tab (D56): nothing moves on a change of tab; 25: Review's sidebar content edge, 21: its chart's */
+.topbar-in { max-width: none; min-height: 52px; padding: 4px 21px 4px 25px; } /* the same on every tab: nothing moves on a change of tab; 25: Review's sidebar content edge, 21: its chart's */
 html.lab-on #main > .wrap { padding-left: 12px; padding-right: 12px; }
 html.lab-on #labTab { padding-bottom: 12px; }
 .lab { --ctl: 32px; --ctl-r: 6px; margin-top: 12px; }
@@ -1462,7 +1453,7 @@ html.lab-on #labTab { padding-bottom: 12px; }
 .lab-outcome { flex-wrap: wrap; }
 .lab-outcome .lab-study { flex-basis: 100%; margin-top: 2px; line-height: 1.45; white-space: normal; }
 /* the name and the why: fields that grow with what is written, one line (32px, like every control) while it is short; each has
-   the panel's full width, its label and Suggest on the line above (D62) */
+   the panel's full width, its label and Suggest on the line above */
 .lab-form { gap: 12px; }
 .lab-form-row { display: block; }
 .lab-field-head { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; margin-bottom: 4px; }
@@ -1481,7 +1472,7 @@ html.lab-on #labTab { padding-bottom: 12px; }
 .lab-dismiss svg { width: 12px; height: 12px; }
 .lab-dismiss:hover { background: var(--hover); color: var(--ink); }
 .lab-dismiss:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
-/* what Claude offers with an answer (D63): replies in one click, things to do on the chart, the setup's rules checked */
+/* what Claude offers with an answer: replies in one click, things to do on the chart, the setup's rules checked */
 .lab-replies { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; }
 .lab-replies button { font: inherit; font-size: var(--text-xs); font-weight: 500; padding: 5px 11px; border: 1px solid var(--accent); border-radius: 14px; background: var(--surface); color: var(--accent); cursor: pointer; text-align: left; }
 .lab-replies button:hover { background: var(--accent-soft); }
@@ -1503,7 +1494,7 @@ html.lab-on #labTab { padding-bottom: 12px; }
 .lab-ground ul { list-style: none; margin: 6px 0 0; padding: 0; display: grid; gap: 4px; }
 .lab-ground li { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 10px; }
 .lab-ground li > span:first-child { flex: 1 1 200px; overflow-wrap: anywhere; color: var(--ink); }
-/* the Chart tab fills the window like Review (D56): no narrow column, no page scroll; a narrow window keeps the scrolling page */
+/* the Chart tab fills the window like Review: no narrow column, no page scroll; a narrow window keeps the scrolling page */
 @media (min-width: 768px) {
   html[data-tab="chart"] body { display: flex; flex-direction: column; height: 100dvh; overflow: hidden; }
   html[data-tab="chart"] #main { flex: 1; min-height: 0; display: flex; flex-direction: column; }
@@ -1514,7 +1505,7 @@ html.lab-on #labTab { padding-bottom: 12px; }
   html[data-tab="chart"] .foot { display: none; }
 }
 
-/* The review as a story (D68): what happened as a line of moments, the talk, the verdict last. */
+/* The review as a story: what happened as a line of moments, the talk, the verdict last. */
 .lab-story-note { margin: -4px 0 0; }
 .lab-part { margin: 12px 0 4px; font-size: var(--text-xs); font-weight: 600; color: var(--ink3); }
 .lab-moments { list-style: none; margin: 0 0 0 5px; padding: 0; border-left: 2px solid var(--line); }
@@ -1547,7 +1538,7 @@ details.lab-quick-group[open] > summary { margin-bottom: 6px; }
 .lab-compose .lab-phrase:has(> .lab-link) { flex: 1 0 auto; white-space: nowrap; }
 .lab-compose:has(#labStart) .lab-phrase { flex-basis: 100%; }
 
-/* The setup's script (D69): where the story of a trade leads. */
+/* The setup's script: where the story of a trade leads. */
 .lab-icon { all: unset; box-sizing: border-box; width: 26px; height: 26px; display: inline-grid; place-items: center; border-radius: 6px; color: var(--ink3); cursor: pointer; }
 .lab-icon svg { width: 15px; height: 15px; }
 .lab-icon:hover:not(:disabled) { background: var(--hover); color: var(--ink); }
@@ -1595,7 +1586,7 @@ button.lab-step-check:hover { text-decoration: underline; }
 .lab-step { grid-template-columns: 22px minmax(0, 1fr); padding-right: 8px; }
 .lab-step .meta .tools { margin-left: auto; }
 
-/* The line of moments, exact (D70): every dot is the same (the trader could not tell filled from empty), the word at the right
+/* The line of moments, exact: every dot is the same (the trader could not tell filled from empty), the word at the right
    says what the moment is read from; the moment the replay stands at is the highlighted row. */
 .lab-moment { grid-template-columns: auto minmax(0, 1fr) auto; }
 .lab-moment::before, .lab-moment.entry::before, .lab-moment[aria-current="true"]::before { width: 8px; height: 8px; left: -5px; top: 11px; background: var(--ink3); border: 0; }
@@ -1604,7 +1595,7 @@ button.lab-step-check:hover { text-decoration: underline; }
 .lab-moment .tag { align-self: start; margin-top: 2px; font-size: 11px; line-height: 16px; color: var(--ink3); white-space: nowrap; }
 .lab-context + .lab-context { margin-top: 2px; }
 
-/* The trade's page folds, shows its path, and the list of trades hides (D72). */
+/* The trade's page folds, shows its path, and the list of trades hides. */
 .lab.no-list { grid-template-columns: 400px minmax(0, 1fr); }
 .lab.no-list .lab-side { display: none; }
 .lab-bar .lab-icon { width: var(--ctl, 32px); height: var(--ctl, 32px); border: 1px solid var(--field); border-radius: var(--ctl-r, 6px); color: var(--ink2); flex: none; }
@@ -1645,7 +1636,7 @@ button.lab-step-check:hover { text-decoration: underline; }
 .stale-note { margin: 0; padding: 8px 16px; background: #fff4d6; color: #5c4400; border-bottom: 1px solid #ecd9a0; font-size: var(--text-sm); line-height: 1.45; text-align: center; }
 .stale-note[hidden] { display: none; }
 
-/* The talk's window (D73): a window floating over the list and the trade's page, which dim behind it; the chart stays whole
+/* The talk's window: a window floating over the list and the trade's page, which dim behind it; the chart stays whole
    and works beside it. The messages scroll inside it, the box to write in stays at its foot. */
 .lab { position: relative; }
 .lab-talk-back { position: absolute; z-index: 19; top: 0; bottom: 0; left: 0; width: 680px; background: rgba(19, 23, 34, 0.32); }
@@ -1677,7 +1668,7 @@ button.lab-step-check:hover { text-decoration: underline; }
 .lab-talk-body .lab-act { white-space: normal; text-align: left; line-height: 1.35; }
 .lab-talk-body .lab-compose .lab-phrase { flex: 1 1 100%; }
 
-/* The width of the trade's page (D74): the trader drags the line between the page and the chart; the chart keeps its room. */
+/* The width of the trade's page: the trader drags the line between the page and the chart; the chart keeps its room. */
 .lab { grid-template-columns: 280px var(--lab-panel, 400px) minmax(0, 1fr); }
 .lab.no-list { grid-template-columns: var(--lab-panel, 400px) minmax(0, 1fr); }
 .lab-resize { position: absolute; z-index: 6; top: 0; bottom: 0; left: calc(280px + var(--lab-panel, 400px) - 5px); width: 9px; cursor: col-resize; touch-action: none; }
@@ -1691,7 +1682,7 @@ body.lab-resizing { cursor: col-resize; user-select: none; }
 .lab.no-list .lab-talk-back { width: var(--lab-panel, 400px); }
 .lab.no-list .lab-talk { width: calc(var(--lab-panel, 400px) - 32px); }
 
-/* The verdict is Claude's proposal (D76): the way to ask, and the grade it would give. */
+/* The verdict is Claude's proposal: the way to ask, and the grade it would give. */
 .lab-propose { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 12px; margin-top: 10px; }
 .lab-propose .k { flex: 1 1 180px; line-height: 1.45; }
 .lab-grade-say { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; margin: 8px 0 0; padding: 8px 10px; border-radius: 8px; background: var(--bg); font-size: var(--text-sm); line-height: 1.45; }
@@ -1724,7 +1715,7 @@ body.lab-resizing { cursor: col-resize; user-select: none; }
 .lab-propose { margin-top: 0; }
 .lab-quick-group + .lab-propose { margin-top: 14px; }
 
-/* What happened, told by Claude (D77), and everything the system saw folded under it. */
+/* What happened, told by Claude, and everything the system saw folded under it. */
 .lab-told { margin-top: 4px; }
 .lab-moment.told { grid-template-columns: auto minmax(0, 1fr); padding-top: 8px; padding-bottom: 8px; }
 .lab-moment.told .what { font-size: var(--text-sm); line-height: 1.5; }
@@ -1733,11 +1724,11 @@ body.lab-resizing { cursor: col-resize; user-select: none; }
 .lab-facts > summary { cursor: pointer; font-size: var(--text-xs); font-weight: 600; color: var(--ink2); }
 .lab-facts[open] > summary { margin-bottom: 8px; }
 
-/* A trade of the trader's own that lost its position (D79): the review stays, a new position is one click away. */
+/* A trade of the trader's own that lost its position: the review stays, a new position is one click away. */
 .lab-nopos { margin-top: 14px; padding: 12px 14px; border-radius: 8px; background: var(--bg); }
 .lab-nopos p { margin: 0 0 10px; font-size: var(--text-sm); line-height: 1.5; }
 
-/* The entry checklist (D83): the ten checks of the trading rules, each a fact at its minute; the mark says with, against or
+/* The entry checklist: the ten checks of the trading rules, each a fact at its minute; the mark says with, against or
    not read, the name of the check is bold, the fact wraps under it on a narrow panel. */
 .lab-entry-sec { container-type: inline-size; }
 .lab-entry-list { list-style: none; margin: 0; padding: 0; }
@@ -1757,11 +1748,11 @@ body.lab-resizing { cursor: col-resize; user-select: none; }
 /* A narrow chart (the list open at a 1280px window leaves it 640px): the replay bar stays inside it. While there is room the
    status keeps its fixed 15ch, so the centred bar never moves while playing; on a narrow bar it may shrink, and only it. */
 .rp-bar { container-type: inline-size; }
-/* On a narrow bar the two worded buttons say it shorter (Entry, Real time); the status keeps its width and is never cut (D93). */
+/* On a narrow bar the two worded buttons say it shorter (Entry, Real time); the status keeps its width and is never cut. */
 .rp-bar .btn .sh { display: none; }
 @container (max-width: 700px) { .rp-bar .btn .lg { display: none; } .rp-bar .btn .sh { display: inline; } .rp-bar .rp-result { flex: none; } }
 
-/* What happened, after the talk (D84): each line beside its Discuss, which stays quiet until the row is pointed at or
+/* What happened, after the talk: each line beside its Discuss, which stays quiet until the row is pointed at or
    focused (always there on a touch screen). */
 .lab-told-row { display: flex; align-items: flex-start; gap: 6px; }
 .lab-told-row > .lab-moment { flex: 1 1 auto; min-width: 0; }
@@ -1769,13 +1760,13 @@ body.lab-resizing { cursor: col-resize; user-select: none; }
 .lab-told-row:hover > .lab-discuss, .lab-told-row:focus-within > .lab-discuss { opacity: 1; }
 @media (hover: none) { .lab-told-row > .lab-discuss { opacity: 1; } }
 
-/* A new trade waits for Go (D87): the words, then the one button; Go again after the position moved is quieter. */
+/* A new trade waits for Go: the words, then the one button; Go again after the position moved is quieter. */
 .lab-go { display: grid; gap: 10px; justify-items: start; margin: 14px 0 6px; padding: 14px 16px; border: 1px solid var(--line); border-radius: var(--radius); background: var(--accent-soft); }
 .lab-go p { margin: 0; font-size: var(--text-sm); line-height: 1.5; color: var(--ink2); }
 .lab-go .btn { min-width: 96px; }
 .lab-go.again { background: var(--surface); padding: 10px 12px; }
 
-/* Claude redoes the whole review, and its history (D88) */
+/* Claude redoes the whole review, and its history */
 .lab-redo-bar { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 12px; margin: 0 0 12px; }
 .lab-redo-sec { border: 1px solid var(--line); border-radius: var(--radius); padding: 4px 14px 12px; background: var(--accent-soft); }
 .lab-redo-part { padding: 10px 0; border-top: 1px solid var(--line); }
@@ -1817,7 +1808,7 @@ body.lab-resizing { cursor: col-resize; user-select: none; }
 .lab-flags-title h3 { margin: 0; }
 .lab-flags-head > p { margin: 6px 0 10px; }
 .lab-flags-filters { display: grid; grid-template-columns: minmax(0, 2fr) minmax(0, 1fr) minmax(0, 1fr) minmax(0, 1.2fr); gap: 8px; align-items: center; }
-.lab-flags-filters { margin-top: 0; } /* the Review's own controls (.lab-seg, .lab-filters select, the search box): D129 */
+.lab-flags-filters { margin-top: 0; } /* the Review's own controls (.lab-seg, .lab-filters select, the search box) */
 .lab-flags-filters select, #labFlagsSearch { width: 100%; min-width: 0; }
 .lab-flags-body { flex: 1 1 auto; overflow: auto; padding: 0 20px; }
 .lab-flags-foot { display: flex; align-items: center; gap: 12px; padding: 10px 20px; border-top: 1px solid var(--line); }
@@ -1837,16 +1828,16 @@ body.lab-resizing { cursor: col-resize; user-select: none; }
 .lab-ver-talk { max-height: 260px; overflow: auto; padding: 8px 10px; border: 1px solid var(--line); border-radius: 6px; }
 .lab-ver-talk p { margin: 0 0 6px; font-size: var(--text-sm); line-height: 1.45; overflow-wrap: anywhere; }
 
-/* The dashboard shell (D91): the pages not built yet say so in the tab and on their page; the Berlin clock in the top bar */
+/* The dashboard shell: the pages not built yet say so in the tab and on their page; the Berlin clock in the top bar */
 .seg button .soon { margin-left: 6px; padding: 1px 5px; border-radius: 4px; background: var(--hover); color: var(--ink3); font-size: 11px; font-weight: 500; vertical-align: 1px; }
 .berlin-clock { display: inline-block; min-width: 5ch; text-align: right; color: var(--ink2); font-size: var(--text-sm); font-variant-numeric: tabular-nums; } /* its width from the first frame: nothing beside it moves when it fills in */
 .soon-page { padding: 32px 0 48px; }
 #settingsBtn[aria-current="page"] { color: var(--accent); background: var(--accent-soft); }
 
-/* Settings (D91): a list of its parts on the left, the part on the right; text no wider than it reads well */
+/* Settings: a list of its parts on the left, the part on the right; text no wider than it reads well */
 .settings-page { padding: 24px 0 48px; }
 .set-wrap { display: grid; grid-template-columns: 200px minmax(0, 1fr); gap: 32px; max-width: 980px; margin: 0 auto; }
-.set-nav { display: flex; flex-direction: column; gap: 2px; position: sticky; top: 64px; align-self: start; } /* D182: under the fixed top bar (48px), not behind it */
+.set-nav { display: flex; flex-direction: column; gap: 2px; position: sticky; top: 64px; align-self: start; } /* under the fixed top bar (48px), not behind it */
 .set-nav a { padding: 8px 12px; border-radius: 6px; color: var(--ink2); text-decoration: none; font-size: var(--text-sm); }
 .set-nav a:hover { background: var(--hover); color: var(--ink); }
 .set-nav a[aria-current="page"] { background: var(--accent-soft); color: var(--accent); font-weight: 600; }
@@ -1868,11 +1859,11 @@ body.lab-resizing { cursor: col-resize; user-select: none; }
 .set-action p { margin: 0 0 12px; color: var(--ink2); font-size: var(--text-sm); line-height: 1.5; }
 .set-action.danger { border-color: rgba(179, 38, 30, 0.35); }
 .set-action label { display: block; margin-bottom: 6px; font-size: var(--text-sm); font-weight: 600; }
- /* the radius is the global input's (D129: one look, caught by the Trading page's twin test) */
+ /* the radius is the global input's (one look, caught by the Trading page's twin test) */
 .set-note { min-height: 1.5em; margin: 12px 0 0; color: var(--ink2); font-size: var(--text-sm); }
 @media (max-width: 767px) { .set-wrap { grid-template-columns: minmax(0, 1fr); gap: 16px; } .set-nav { position: static; flex-direction: row; flex-wrap: wrap; } }
 
-/* The Research, Playbook and Plan pages (D143, 10.10): the Settings layout, wider, the files' markdown in the shared .md look.
+/* The Research, Playbook and Plan pages: the Settings layout, wider, the files' markdown in the shared .md look.
    Every control is a shared one (.btn, .pill, .set-table, .kz, the global textarea). */
 .rs-wrap { max-width: 1240px; grid-template-columns: 260px minmax(0, 1fr); }
 .rs-nav { max-height: calc(100vh - 80px); overflow: auto; overscroll-behavior: contain; }
@@ -1892,15 +1883,11 @@ body.lab-resizing { cursor: col-resize; user-select: none; }
 .md a { color: var(--accent); }
 .rs-foot { margin-top: 24px; font-family: var(--mono); font-size: var(--text-xs); }
 .rs-csv { font-size: 12px; overflow: auto; }
-.rs-ask { margin: 0 0 20px; padding: 14px 16px; border: 1px solid var(--line); border-radius: 12px; background: var(--surface); display: grid; gap: 8px; }
-.rs-ask label { font-weight: 600; font-size: var(--text-sm); }
-.rs-ask textarea { width: 100%; }
-.rs-ask .lab-btns { padding-bottom: 0; }
-/* Settings, Trading (D143, 10.10d): the checks in a grid, each label on one line with its box */
+/* Settings, Trading: the checks in a grid, each label on one line with its box */
 .set-form h3 { margin-top: 22px; }
 .set-form .form-grid { margin-bottom: 8px; }
 .set-form .lab-btns { padding-top: 16px; }
-/* D179, the trader: "improve plan of the day layout, it's so broken and super complicated and overloaded with text": three short
+/* the trader: "improve plan of the day layout, it's so broken and super complicated and overloaded with text": three short
    parts in the Chart's panel, one line a fact, in the dashboard's label and value rows (.dash-kv) */
 .plan-body { display: grid; gap: 14px; }
 .plan-date { margin: 0; font-size: var(--text-xs); color: var(--ink3); }
@@ -1924,7 +1911,7 @@ body.lab-resizing { cursor: col-resize; user-select: none; }
 .plan-trades .k { color: var(--ink3); white-space: nowrap; }
 .plan-more { margin: 2px 0 0; font-size: var(--text-xs); }
 
-/* The Chart's watchlist (D91): the right panel, as on TradingView. Named grid areas: the chart's block comes and goes (the
+/* The Chart's watchlist: the right panel, as on TradingView. Named grid areas: the chart's block comes and goes (the
    Review borrows it), so the order of the elements never decides where each stands. */
 .cv-side { display: none; }
 @media (min-width: 768px) {
@@ -1988,7 +1975,7 @@ body.lab-resizing { cursor: col-resize; user-select: none; }
 .lab-path .nm { font-size: 12.5px; }
 .lab-path .st { text-align: center; white-space: normal; line-height: 1.25; font-size: 11px; }
 
-/* Reports (D92): a head with the choice of trades and the count, four tiles, the charts in cards, the trades as the table view */
+/* Reports: a head with the choice of trades and the count, four tiles, the charts in cards, the trades as the table view */
 .reports-page { padding: 20px 0 48px; }
 .rp-head { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 16px; margin-bottom: 16px; }
 .rp-head h2 { margin: 0; font-size: var(--text-xl); }
@@ -2023,13 +2010,13 @@ body.lab-resizing { cursor: col-resize; user-select: none; }
 .rp-tip p { margin: 0; line-height: 1.5; color: var(--ink2); }
 .rp-tip b { color: var(--ink); }
 
-/* The shell, second pass (D93): Kraken Pro's top bar in light: 48px, bold section names underlined when active, the
+/* The shell, second pass: Kraken Pro's top bar in light: 48px, bold section names underlined when active, the
    killzone now. The tooltips live in one layer above the page (shell.js); the CSS tooltips are gone. */
 .topbar-in { min-height: 48px; }
 @media (min-width: 768px) { .topbar-in { padding-top: 0; padding-bottom: 0; gap: 20px; } } /* one row at every width, the phone's own rule below */
 .brand h1 { font-size: 17px; }
 .brand svg { width: 24px; height: 24px; }
-/* price alerts (D143): the bell with the count of armed alerts, the list dialog on the shared dialog and controls */
+/* price alerts: the bell with the count of armed alerts, the list dialog on the shared dialog and controls */
 .alert-bell { position: relative; }
 .alert-bell .badge { position: absolute; top: 2px; right: 2px; min-width: 14px; height: 14px; padding: 0 3px; border-radius: 7px; background: var(--accent); color: #fff; font-size: 9px; line-height: 14px; font-weight: 600; text-align: center; }
 .alert-bell .badge:empty { display: none; }
@@ -2057,7 +2044,7 @@ body.lab-resizing { cursor: col-resize; user-select: none; }
 .top-right > * { flex: none; }
 .live-status { flex: none; }
 
-/* The layouts checked on every page at 360 to 1920px (D93, 2026-10-10). */
+/* The layouts checked on every page at 360 to 1920px (2026-10-10). */
 /* the legend ends before the Nexus table, so it wraps instead of running under it */
 .cv-wrap:has(> .nx-table:not([hidden]):not(:empty)) > .cv-legend { max-width: calc(100% - 56px - 80px - 252px); }
 /* a narrow replay bar: the speed goes first, then the time; the buttons and the result stay */
@@ -2073,9 +2060,9 @@ body.lab-resizing { cursor: col-resize; user-select: none; }
 /* thin, quiet scrollbars in the panels (Windows draws wide grey ones) */
 .lab-items, .lab-detail, .lab-talk-body > .lab-conv, .wl-scroll, .drawer-body, .dlg-body, .ind-body, .ind-nav, .sym-list { scrollbar-width: thin; scrollbar-color: #c3c7d1 transparent; }
 /* a phone: the trades table scrolls sideways, but its empty line stays in view */
-/* (the phone's empty trades line: see the Journal frame, D96) */
+/* (the phone's empty trades line: see the Journal frame) */
 
-/* The review's path (D93, the trader 2026-10-10: the five tiles "look weird"): one flat strip in the manner of Kraken Pro's
+/* The review's path (the trader 2026-10-10: the five tiles "look weird"): one flat strip in the manner of Kraken Pro's
    market strip, each part's name in small capitals over its state, a dot green when the part is done. Content widths, so
    nothing is ever cut; on a narrow panel a part wraps to a second row. These rules come last and replace the tiles above. */
 .lab-path { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 2px 0; margin: 12px -18px 0; padding: 6px 10px; border-top: 1px solid var(--line); border-bottom: 1px solid var(--line); } /* edge to edge, like Kraken Pro's strips */
@@ -2093,7 +2080,7 @@ body.lab-resizing { cursor: col-resize; user-select: none; }
 @media (max-width: 767px) { .cv-wrap > .nx-table { display: none; } .cv-wrap:has(> .nx-table:not([hidden]):not(:empty)) > .cv-legend { max-width: calc(100% - 56px - 80px); } }
 @media (max-width: 767px) { .cv-legend .lg-sym b { white-space: normal; } } /* the coin's title wraps on a phone */
 
-/* ---- The Review panel as one system (D94, the trader 2026-10-10: "make a better decision for a better ux/ui that works well
+/* ---- The Review panel as one system (the trader 2026-10-10: "make a better decision for a better ux/ui that works well
    for all devices ... more column alignment ... breathing in spacing and good choice of font sizes"). One left edge (20px), one
    type scale (the coin 20px, words 14px, side notes 13px, labels 10px small capitals), the data as flush strips that run edge
    to edge (the path, then the numbers under it, one rule between), a rule and 20px of air before each part, every number
@@ -2121,7 +2108,7 @@ body.lab-resizing { cursor: col-resize; user-select: none; }
 /* a 340px panel (a window up to 1300px): the strip's words a touch smaller and closer, so a fresh trade's five states (not yet) still share one row */
 @media (max-width: 1300px) { .lab-path { padding: 8px 12px; } .lab-path button { padding: 4px 4px; column-gap: 4px; } .lab-path .nm { font-size: 11px; letter-spacing: 0.02em; } .lab-path .st { font-size: 11px; } .lab-path .n { width: 6px; height: 6px; } }
 
-/* ---- The Chart in Kraken Pro's structure (D95): one frame, the chart and the watchlist flush and parted by a thin line, the
+/* ---- The Chart in Kraken Pro's structure: one frame, the chart and the watchlist flush and parted by a thin line, the
    market strip over the chart (the coin, then LAST PRICE, 24H CHANGE, 24H HIGH, 24H LOW, 24H VOLUME in small capitals over
    tabular numbers, from Kraken's ticker), the toolbar under it as a flat row in groups. A review has no strip (its chart is a
    replay at a past time): the coin picker sits in the toolbar there. */
@@ -2137,21 +2124,21 @@ html[data-tab="chart"] .chart-bar { margin: 0; min-height: 40px; box-sizing: bor
 html[data-tab="chart"] .chart-bar .cv-tfs { padding-right: 6px; margin-right: 2px; border-right: 1px solid var(--line); }
 html[data-tab="chart"] .chart-bar .layers-menu { margin-left: 0; padding-left: 0; border-left: 0; }
 html[data-tab="chart"] .chart-bar .tf { min-height: 28px; font-size: 12.5px; }
-html[data-tab="chart"] #chartTab { margin-top: 12px; border: 1px solid var(--line); border-radius: 8px; overflow: hidden; background: var(--surface); column-gap: 0; padding-bottom: 0; margin-bottom: 12px; } /* 9.69: the tab is the card since D95, so the space under it is a margin, as under the Review's card (it was padding inside the border: a 12px empty strip) */
+html[data-tab="chart"] #chartTab { margin-top: 12px; border: 1px solid var(--line); border-radius: 8px; overflow: hidden; background: var(--surface); column-gap: 0; padding-bottom: 0; margin-bottom: 12px; } /* 9.69: the tab is the card since, so the space under it is a margin, as under the Review's card (it was padding inside the border: a 12px empty strip) */
 html[data-tab="chart"] #chartTab > .cv-side { border: 0; border-left: 1px solid var(--line); border-radius: 0; }
 html[data-tab="chart"] #chartTab .cv-wrap { margin-top: 0; border: 0; border-radius: 0; }
 html[data-tab="chart"] .wl-head { height: 52px; } /* its line meets the strip's */
 @media (max-width: 767px) { .mk-strip { gap: 6px 14px; padding: 6px 10px; } .mk-stats { gap: 4px 14px; } .mk-stats dd { font-size: 13px; } }
 
-/* ---- The Journal in the same frame (D96): the three killzones as one strip parted by thin lines (the name in small capitals,
+/* ---- The Journal in the same frame: the three killzones as one strip parted by thin lines (the name in small capitals,
    the hours, the state at the right, the progress line under each), then the frame's own tab row (Open, History) with the count
    and the actions, then the table flush, its first and last cells on the frame's 16px edge. */
-#journalTab, #dayTab { margin-top: 12px; border: 1px solid var(--line); border-radius: 8px; background: var(--surface); overflow: hidden; } /* Today in the Journal's card (D153) */
+#journalTab, #dayTab { margin-top: 12px; border: 1px solid var(--line); border-radius: 8px; background: var(--surface); overflow: hidden; } /* Today in the Journal's card */
 .kz-cards { gap: 0; margin: 0; border-bottom: 1px solid var(--line); }
 .kz { border: 0; border-left: 1px solid var(--line); border-radius: 0; padding: 12px 16px 12px; row-gap: 3px; }
 .kz:first-child { border-left: 0; }
 .kz.active { border-color: var(--line); }
-.kz h3 { font-size: 11px; font-weight: 600; letter-spacing: 0.04em; text-transform: uppercase; color: var(--ink3); line-height: 1.2; margin-bottom: 4px; } /* 11px and room under it (D113) */
+.kz h3 { font-size: 11px; font-weight: 600; letter-spacing: 0.04em; text-transform: uppercase; color: var(--ink3); line-height: 1.2; margin-bottom: 4px; } /* 11px and room under it */
 .kz .t { font: 600 14px/1.2 var(--font); font-variant-numeric: tabular-nums; color: var(--ink); }
 .kz .s { font-size: 12.5px; }
 .kz .bar { margin-top: 10px; }
@@ -2197,7 +2184,7 @@ html[data-tab="chart"] .wl-head { height: 52px; } /* its line meets the strip's 
 .lab-talk-body .lab-msg:not(.editing) .lab-msg-acts { top: 8px; right: 6px; box-shadow: none; background: transparent; }
 .lab-talk-body .lab-msg-acts .lab-icon { width: 24px; height: 24px; }
 
-/* D104: the resets: Start the talk over in the talk window's head, Clean review beside Redo with Claude; an out-of-date proposal says so */
+/* the resets: Start the talk over in the talk window's head, Clean review beside Redo with Claude; an out-of-date proposal says so */
 .lab-talk-head-acts { display: flex; align-items: center; gap: 8px; flex: none; }
 .lab-top .lab-top-acts { display: flex; align-items: center; gap: 6px; margin-left: auto; order: 2; }
 .lab-top .lab-top-acts .btn.sm { padding: 0 8px; }
@@ -2206,7 +2193,7 @@ html[data-tab="chart"] .wl-head { height: 52px; } /* its line meets the strip's 
 .lab-top .lab-top-acts .lab-redo-btn { margin-left: 0; order: 0; }
 .lab-stale { margin: 0 0 8px; padding: 6px 10px; border-radius: 6px; background: #fff7e6; color: #8a5a00; font-size: var(--text-xs); }
 
-/* D105: a message as paragraphs, lists and its closing question apart; the offers in labelled groups */
+/* a message as paragraphs, lists and its closing question apart; the offers in labelled groups */
 .lab-msg .txt p { margin: 0; }
 .lab-msg .txt p + p, .lab-msg .txt p + ul, .lab-msg .txt p + ol, .lab-msg .txt ul + p, .lab-msg .txt ol + p { margin-top: 8px; }
 .lab-msg .txt ul, .lab-msg .txt ol { margin: 0; padding-left: 20px; }
@@ -2268,7 +2255,7 @@ html[data-tab="chart"] .wl-head { height: 52px; } /* its line meets the strip's 
 .lab-path .nm { text-transform: none; letter-spacing: 0; font-size: 12px; white-space: nowrap; }
 .lab-path .st { white-space: normal; overflow-wrap: normal; word-break: normal; line-height: 1.25; } /* between words only */
 .lab-path button { overflow: hidden; }
-/* D148: the rail takes 64px, the panel can sit at its 340px floor: the five names keep their letters */
+/* the rail takes 64px, the panel can sit at its 340px floor: the five names keep their letters */
 .lab-path button { padding-left: 3px; padding-right: 3px; }
 .lab-path .nm { font-size: 11.5px; }
 /* the open points in the talk window: one row of tags that wraps, with room above the conversation's end and the box */
@@ -2292,16 +2279,16 @@ html[data-tab="chart"] .wl-head { height: 52px; } /* its line meets the strip's 
 .lab-talk-body .lab-compose .lab-phrase:has(> .lab-link) { flex: 1 1 auto; }
 .lab-talk-body .lab-compose { margin-top: 8px; }
 
-/* D107: a wait on Claude with its Stop beside it */
+/* a wait on Claude with its Stop beside it */
 .lab-wait-row { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
 .lab-wait-row > .lab-wait { margin: 0; flex: 1 1 200px; }
 .lab-msg.thinking .lab-stop { margin-top: 8px; }
-/* D108: Claude proposes to wrap up, the trader decides: one quiet row, the box to write in stays the main thing */
+/* Claude proposes to wrap up, the trader decides: one quiet row, the box to write in stays the main thing */
 .lab-ready { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; padding: 8px 12px; border: 1px solid var(--line); border-radius: 8px; background: var(--bg); }
 .lab-ready > p { margin: 0; flex: 1 1 220px; font-size: var(--text-sm); line-height: 1.45; color: var(--ink2); }
 .lab-ready > p b { color: var(--ink); }
 
-/* D109: each version of the history with its delete beside it */
+/* each version of the history with its delete beside it */
 .lab-vers li.lab-ver-row { display: flex; align-items: flex-start; gap: 6px; }
 .lab-ver-row > .lab-ver { flex: 1 1 auto; min-width: 0; }
 .lab-ver-row > .lab-icon { flex: none; margin-top: 6px; }
@@ -2325,14 +2312,14 @@ html[data-tab="chart"] .wl-head { height: 52px; } /* its line meets the strip's 
 .lab-btns > .lab-wait-row { flex: 1 1 100%; min-width: 0; }
 .lab-wait-row > .lab-wait { min-width: 0; overflow-wrap: anywhere; }
 
-/* Analytics' list of what comes next: its lines apart (D113) */
+/* Analytics' list of what comes next: its lines apart */
 
-/* the trade panel breathes (D113): its icon buttons apart, the status line clear of its heading */
+/* the trade panel breathes: its icon buttons apart, the status line clear of its heading */
 .d-toolbar { display: flex; gap: 6px; }
 #chartFit + #chartReset { margin-left: 6px; }
 .d-status .sb { margin-top: 6px; }
 
-/* D115: while Claude fills the review the page waits, the steps said in a bar above it; the parts held and dimmed */
+/* while Claude fills the review the page waits, the steps said in a bar above it; the parts held and dimmed */
 .lab-fillbar { margin: 14px 0 14px; padding: 12px 14px; border: 1px solid var(--accent); border-radius: 10px; background: var(--accent-soft); }
 .lab-fillbar.done { border-color: var(--pos); background: rgba(23, 107, 61, 0.08); }
 .lab-fillbar-top { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
@@ -2344,19 +2331,19 @@ html[data-tab="chart"] .wl-head { height: 52px; } /* its line meets the strip's 
 .lab-fill-steps li.done { color: var(--pos); }
 .lab-held { opacity: 0.55; pointer-events: none; user-select: none; }
 
-/* D120: Try again in the chart's status line: a word in the line, clear of the buttons beside it */
+/* Try again in the chart's status line: a word in the line, clear of the buttons beside it */
 .cv-status .cv-retry { min-height: 0; height: auto; padding: 0; margin: 0 10px 0 4px; border: 0; background: none; color: var(--accent); font: inherit; line-height: inherit; text-decoration: underline; cursor: pointer; vertical-align: baseline; }
-/* D153: the system's two lists (the forward test, the backtest) carry no review links under them */
-html[data-area="forward"] .lab-sidelinks, html[data-area="backtest"] .lab-sidelinks, html[data-area="today"] .lab-sidelinks { display: none; } /* D173: the Reviews' own links show in Reviews only */
-/* D153: the top bar stays put while the page scrolls (the rail beside it is fixed), and its logo sits over the rail's icons:
+/* the system's two lists (the forward test, the backtest) carry no review links under them */
+html[data-area="forward"] .lab-sidelinks, html[data-area="backtest"] .lab-sidelinks, html[data-area="today"] .lab-sidelinks { display: none; } /* the Reviews' own links show in Reviews only */
+/* the top bar stays put while the page scrolls (the rail beside it is fixed), and its logo sits over the rail's icons:
    the logo sits over the rail's icons (the rail block at the end of this file) */
 .topbar { position: sticky; top: 0; z-index: 30; }
 .topbar-in { padding-left: 20px; }
-/* D153: the edge table spans the page above the cards */
+/* the edge table spans the page above the cards */
 .rp-edge { margin-top: 16px; }
 .rp-edge .rp-table th[scope="row"] { font-weight: 500; }
-/* D153: five tiles in one row on a wide screen, two on a narrow one */
-/* D154: How it works, a vertical loop of five steps and two short lists, one icon each, everything on one left edge */
+/* five tiles in one row on a wide screen, two on a narrow one */
+/* How it works, a vertical loop of five steps and two short lists, one icon each, everything on one left edge */
 .help-lead { margin: 0 0 16px; color: var(--ink2); }
 .help-ic { flex: none; display: inline-grid; place-items: center; width: 32px; height: 32px; border-radius: 8px; background: var(--hover); color: var(--ink2); }
 .help-ic .ic { width: 16px; height: 16px; }
@@ -2367,47 +2354,29 @@ html[data-area="forward"] .lab-sidelinks, html[data-area="backtest"] .lab-sideli
 .help-pages, .help-kz { list-style: none; margin: 0; padding: 0; display: grid; gap: 2px; }
 .help-pages li { display: grid; grid-template-columns: 32px 96px 1fr; align-items: center; gap: 12px; padding: 4px 0; }
 .help-pages li b { font-weight: 600; } .help-pages li span:last-child { color: var(--ink2); font-size: var(--text-sm); }
-/* D153: the setup's conditions under its picture, one per line with a check */
-.dg-conds { list-style: none; margin: 8px 0 0; padding: 0; display: grid; gap: 4px; font-size: var(--text-sm); color: var(--ink2); }
-.dg-conds li { position: relative; padding-left: 20px; }
-.dg-conds li::before { content: ""; position: absolute; left: 4px; top: 4px; width: 8px; height: 5px; border-left: 2px solid var(--pos); border-bottom: 2px solid var(--pos); transform: rotate(-45deg); }
-.lab-setup-pic .dg-chain { width: 100%; height: auto; display: block; }
-/* D151, D153: the diagrams' legends, a number or a swatch beside each line */
-.dg-legend { list-style: none; margin: 8px 0 0; padding: 0; display: grid; gap: 6px; font-size: var(--text-sm); color: var(--ink); }
-.dg-legend li { display: flex; align-items: flex-start; gap: 8px; line-height: 1.4; }
-.dg-legend-row { display: flex; flex-wrap: wrap; gap: 8px 16px; }
-.dg-n { flex: none; display: inline-grid; place-items: center; width: 18px; height: 18px; border-radius: 50%; color: #fff; font: 700 11px/1 var(--font); margin-top: 1px; }
-.dg-sw { flex: none; display: inline-block; width: 14px; height: 4px; border-radius: 2px; margin-top: 8px; }
-.dg-sw-dash { height: 0; border-top: 2px dashed; background: none !important; }
-.lab-setup-pic .dg-fig, .dg-dlg .dg-fig { margin: 0 0 8px; }
-.dg-zoom .dg { border: 0; }
-.dg-zoom { display: block; width: 100%; padding: 0; border: 1px solid var(--line); border-radius: 8px; background: var(--surface); cursor: zoom-in; }
-.dg-zoom:hover { border-color: var(--accent); }
-.dg-zoom:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
-.dg-dlg { width: min(860px, calc(100vw - 32px)); }
-.dg-dlg .dg-chain { width: 100%; height: auto; }
-/* D154: on a narrow screen a family's row wraps its record under its name and stays in view while the table scrolls sideways */
+/* the setup's conditions under its picture, one per line with a check */
+/* the diagrams' legends, a number or a swatch beside each line */
+/* on a narrow screen a family's row wraps its record under its name and stays in view while the table scrolls sideways */
 @media (max-width: 1279px) {
   .day-table .grp-row { flex-wrap: wrap; row-gap: 4px; padding: 8px 10px; position: sticky; left: 0; max-width: calc(100vw - 34px); box-sizing: border-box; }
   .day-table .grp-meta { margin-left: 0; gap: 2px 16px; }
 }
 @media (max-width: 1279px) { .day-table { min-width: 600px; } .day-table col.c-mkt { width: 26%; } .day-table col.c-side { width: 14%; } .day-table col.c-px { width: 15%; } .day-table col.c-r { width: 12%; } .day-table col.c-st { width: 18%; } }
-/* D154: the Live bar's switch and menu are one height; the family rows are white, a line above, no grey band */
+/* the Live bar's switch and menu are one height; the family rows are white, a line above, no grey band */
 #dayTab .day-bar .day-seg { height: 36px; box-sizing: border-box; border-radius: 8px; padding: 3px; }
 #dayTab .day-bar .day-seg button { border-radius: 6px; font-size: var(--text-sm); }
 #dayTab .day-bar .day-coin { height: 36px; margin-left: auto; }
 :is(#dayTable, #dayMine) tr.grp td { background: var(--surface); height: 44px; border-top: 1px solid var(--line); border-bottom: 1px solid var(--line); }
 :is(#dayTable, #dayMine) tr.grp .grp-row { background: transparent; }
 :is(#dayTable, #dayMine) tbody tr.grp:first-child td { border-top: 0; }
-/* D154: the old help list rules (indent, 6px margins) stay off the new lists */
+/* the old help list rules (indent, 6px margins) stay off the new lists */
 #helpPage .help-steps, #helpPage .help-pages, #helpPage .help-kz { padding-left: 0; margin: 0; color: var(--ink); }
 #helpPage .help-steps li, #helpPage .help-pages li, #helpPage .help-kz li { margin: 0; }
 #helpPage .help-h { margin: 20px 0 6px; font-size: var(--text-xs); }
 #helpPage .help-lead { margin: 0 0 12px; color: var(--ink2); }
 
-/* D154: the setup's sentence over its picture */
-.dg-say { margin: 0 0 8px; color: var(--ink); font-size: var(--text-sm); line-height: 1.5; }
-/* D154: the Chart's Live trades panel: a scope switch and a step menu on one row, cards with one line each, two actions */
+/* the setup's sentence over its picture */
+/* the Chart's Live trades panel: a scope switch and a step menu on one row, cards with one line each, two actions */
 .cv-now-bar { display: flex; gap: 8px; align-items: center; margin-bottom: 8px; }
 .cv-now-bar select { height: 32px; width: auto; flex: 0 1 auto; font-size: var(--text-xs); padding-top: 0; padding-bottom: 0; }
 .cv-now { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; }
@@ -2432,15 +2401,15 @@ html[data-area="forward"] .lab-sidelinks, html[data-area="backtest"] .lab-sideli
 #cvPanelNow { overflow-x: hidden; }
 .cv-now-bar { min-width: 0; }  .cv-now-bar select { min-width: 0; max-width: 46%; }
 .cv-now-item .r2 { white-space: normal; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; }
-/* D154: one skeleton for every page: grey bars where the content will be, a slow shine, still for reduced motion */
+/* one skeleton for every page: grey bars where the content will be, a slow shine, still for reduced motion */
 @keyframes skel-shine { 0% { background-position: 100% 0; } 100% { background-position: 0 0; } }
 .skel-bar, .kz.skel h3, .kz.skel .t, .kz.skel .c, .skel-block { display: block; height: 10px; border-radius: 4px; color: transparent !important; background: linear-gradient(90deg, var(--hover) 30%, #f5f6f8 50%, var(--hover) 70%); background-size: 300% 100%; animation: skel-shine 1.4s ease-in-out infinite; }
-.kz.skel h3 { width: 40%; height: 10px; } .kz.skel .t { width: 60%; height: 14px; margin-top: 6px; } .kz.skel .c { width: 30%; min-height: 0; height: 10px; margin-top: 8px; } .kz.skel .s { display: none; } /* D166: the loaded card has no such line: the skeleton is as tall as the card */
+.kz.skel h3 { width: 40%; height: 10px; } .kz.skel .t { width: 60%; height: 14px; margin-top: 6px; } .kz.skel .c { width: 30%; min-height: 0; height: 10px; margin-top: 8px; } .kz.skel .s { display: none; } /* the loaded card has no such line: the skeleton is as tall as the card */
 .day-seg .skel-n { display: inline-block; width: 10px; height: 10px; border-radius: 3px; vertical-align: -1px; background: var(--hover); }
 .day-foot-i .skel-bar { height: 10px; }
 .skel-in { display: inline-block; vertical-align: middle; height: 0.7em; } /* a bar inside a line of text: the line keeps its height */
 .skel-i { display: inline-block; width: 14px; height: 14px; }
-/* D166: each grey bar as tall as the line it stands for (the grey drawn thinner inside it), so nothing moves when the data comes:
+/* each grey bar as tall as the line it stands for (the grey drawn thinner inside it), so nothing moves when the data comes:
    measured on Live, loading against loaded, the card 98px at 1440 and 390 (tests: desk "Live's skeleton is the page's layout") */
 .kz.skel h3, .kz.skel .t, .kz.skel .c { box-sizing: border-box; background-clip: content-box; }
 .kz.skel h3 { height: 13px; padding: 1px 0; }
@@ -2450,7 +2419,7 @@ html[data-area="forward"] .lab-sidelinks, html[data-area="backtest"] .lab-sideli
 .day-empty > span { position: sticky; left: 16px; display: inline-block; max-width: calc(100vw - 64px); } /* on a phone the table scrolls sideways, the line stays on screen */
 .skel-row td { height: 52px; } .skel-row:hover { background: none !important; } .skel-row .skel-bar { max-width: 120px; }
 @media (prefers-reduced-motion: reduce) { .skel-bar, .kz.skel h3, .kz.skel .t, .kz.skel .c, .skel-block { animation: none; } }
-/* D154: Live is one card the height of the window: the killzone cards and the bar stay at the top, the table scrolls inside it,
+/* Live is one card the height of the window: the killzone cards and the bar stay at the top, the table scrolls inside it,
    its header row sticks, and each family's row sticks under the header until the next family pushes it on */
 #dayTab:not([hidden]) { display: flex; flex-direction: column; height: calc(100dvh - var(--topbar-h, 49px) - 24px); min-height: 420px; }
 #dayTab .kz-cards, #dayTab .day-bar { flex: none; }
@@ -2458,7 +2427,7 @@ html[data-area="forward"] .lab-sidelinks, html[data-area="backtest"] .lab-sideli
 #dayTab .tbl-wrap { flex: 1; min-height: 0; overflow: auto; }
 :is(#dayTable, #dayMine) thead th { position: sticky; top: 0; z-index: 3; background: var(--bg); }
 :is(#dayTable, #dayMine) tr.grp td { position: sticky; top: 40px; z-index: 2; }
-/* D154: a Live trades card is one button over its whole area (the chart opens on its coin), the Review link sits above it */
+/* a Live trades card is one button over its whole area (the chart opens on its coin), the Review link sits above it */
 .cv-now-item { position: relative; cursor: pointer; }
 .cv-now-item:hover { border-color: var(--ink3); }
 .cv-now-open { position: absolute; inset: 0; z-index: 0; width: 100%; border: 0; background: transparent; border-radius: 8px; cursor: pointer; }
@@ -2466,15 +2435,15 @@ html[data-area="forward"] .lab-sidelinks, html[data-area="backtest"] .lab-sideli
 .cv-now-item > :not(.cv-now-open) { position: relative; z-index: 1; pointer-events: none; }
 .cv-now-item .acts, .cv-now-item .acts * { pointer-events: auto; }
 .cv-now-bar select { max-width: 100%; width: 100%; }
-/* D154: seven tiles, as many to a row as fit */
+/* seven tiles, as many to a row as fit */
 .rp-tiles { grid-template-columns: repeat(auto-fit, minmax(160px, 1fr)) !important; }
 .rp-trades .tbl-wrap { max-height: 520px; overflow: auto; }
 .rp-trades thead th { position: sticky; top: 0; background: var(--surface); }
 #helpPage .help-kz .mono { font-family: var(--mono); font-variant-numeric: tabular-nums; }
 
-/* D154: a list row of the review page while the list loads */
+/* a list row of the review page while the list loads */
 .lab-skel { display: grid; gap: 8px; padding: 14px 12px; border-bottom: 1px solid var(--line); }
-/* D154: on a phone a wide table or a row of links scrolls inside its own box, never the page */
+/* on a phone a wide table or a row of links scrolls inside its own box, never the page */
 @media (max-width: 767px) {
   .rp-card, .rp-grid, .rs-body, .set-body { min-width: 0; max-width: 100%; }
   .rp-card > .rp-table, .rs-body table, .md table, .set-body table { display: block; max-width: 100%; overflow-x: auto; }
@@ -2482,9 +2451,9 @@ html[data-area="forward"] .lab-sidelinks, html[data-area="backtest"] .lab-sideli
   .set-nav, .rs-nav { max-width: 100%; overflow-x: auto; }
   .set-wrap { min-width: 0; }
 }
-/* D154: the research and families pages stack on a phone too (their wider grid came after the phone rule) */
+/* the research and families pages stack on a phone too (their wider grid came after the phone rule) */
 @media (max-width: 767px) { .rs-wrap { grid-template-columns: minmax(0, 1fr); gap: 16px; } .rs-nav { position: static; flex-direction: row; flex-wrap: nowrap; overflow-x: auto; } .rs-nav .rs-shelf { display: none; } .rs-nav a { white-space: nowrap; flex: none; } }
-/* D154: Live on a phone: the table keeps its natural width and scrolls sideways in its box, the Market column stays in view */
+/* Live on a phone: the table keeps its natural width and scrolls sideways in its box, the Market column stays in view */
 @media (max-width: 767px) {
   :is(#dayTable, #dayMine) { table-layout: auto !important; width: max-content !important; min-width: 100% !important; }
   :is(#dayTable, #dayMine) col { width: auto !important; }
@@ -2494,24 +2463,24 @@ html[data-area="forward"] .lab-sidelinks, html[data-area="backtest"] .lab-sideli
   :is(#dayTable, #dayMine) tr.grp td { left: 0; }
   :is(#dayTable, #dayMine) .grp-row { max-width: calc(100vw - 34px); }
 }
-/* D154: the stacking of Live's sticky parts: the header over everything, a family's row over the trades and their pinned column */
+/* the stacking of Live's sticky parts: the header over everything, a family's row over the trades and their pinned column */
 :is(#dayTable, #dayMine) tr.grp td { z-index: 3; }
 :is(#dayTable, #dayMine) thead th { z-index: 5; }
 @media (max-width: 767px) { :is(#dayTable, #dayMine) thead th:first-child { z-index: 6; } }
 :is(#dayTable, #dayMine) tr.grp td { top: calc(var(--day-th, 40px) - 1px); }
-/* D155: a family row is one click target, a thin tint apart from the trades, its rank before its name; the row covers the
+/* a family row is one click target, a thin tint apart from the trades, its rank before its name; the row covers the
    header's bottom line while stuck, so no pixel of a trade row shows through */
 :is(#dayTable, #dayMine) tr.grp { cursor: pointer; }
 :is(#dayTable, #dayMine) tr.grp td { background: #f9fafb; border-top: 0; border-bottom: 0; box-shadow: inset 0 1px 0 var(--line), inset 0 -1px 0 var(--line); top: calc(var(--day-th, 40px) - 1px); }
 :is(#dayTable, #dayMine) tr.grp:hover td { background: var(--hover); }
 :is(#dayTable, #dayMine) .day-rank { font: 600 var(--text-xs)/1 var(--mono); color: var(--ink2); padding: 3px 6px; border-radius: 4px; background: var(--surface); box-shadow: 0 0 0 1px var(--line); font-variant-numeric: tabular-nums; }
 :is(#dayTable, #dayMine) .grp-toggle { gap: 8px; }
-/* D156: a sticky row sticks to the scroll box's inner edge, so the box keeps no top padding (6px of trades showed above the
+/* a sticky row sticks to the scroll box's inner edge, so the box keeps no top padding (6px of trades showed above the
    day row of the review list); the side menus of Settings and Research stick under the sticky top bar, not behind it */
 #labItems { padding-top: 0; }
 .lab-day-row { top: 0; box-shadow: 0 1px 0 var(--line); border-bottom: 0; }
 .set-nav, .rs-nav { top: calc(var(--topbar-h, 49px) + 16px); }
-/* D156: the date menu under the search (a range of days opens two date fields), the pager under a list */
+/* the date menu under the search (a range of days opens two date fields), the pager under a list */
 .lab-when { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-top: 8px; }
 .lab-when > .ic { color: var(--ink3); flex: none; }
 .lab-when select { flex: 1 1 auto; min-width: 0; height: var(--ctl, 32px); }
@@ -2523,18 +2492,18 @@ html[data-area="forward"] .lab-sidelinks, html[data-area="backtest"] .lab-sideli
 .lab-pager .btn { display: inline-flex; align-items: center; gap: 4px; }
 .lab-pager .btn:disabled { opacity: .4; }
 .ic.flip { transform: scaleX(-1); }
-/* D156: the logo goes home */
+/* the logo goes home */
 a.brand { color: inherit; text-decoration: none; border-radius: 8px; }
 a.brand:hover h1 { color: var(--accent); }
 a.brand:focus-visible { outline: 2px solid var(--accent); outline-offset: 4px; }
-/* D156: the two date fields share the sidebar's width, never past its edge */
+/* the two date fields share the sidebar's width, never past its edge */
 .lab-when, .lab-range { min-width: 0; max-width: 100%; }
 .lab-range input { width: 0; flex: 1 1 0; padding: 0 6px; font-size: var(--text-xs); }
 .lab-range input::-webkit-calendar-picker-indicator { margin-left: 2px; padding: 0; }
 
-/* D156: the top of the trade sidebar: the search with its icon and a + for a new trade; the date menu and the Filters button on
+/* the top of the trade sidebar: the search with its icon and a + for a new trade; the date menu and the Filters button on
    one row (the filters drop down over the list, with the order and Clear); the figures as one row with icons; the day rows with
-   their won, lost and R. Neutral, the shared controls (D129). */
+   their won, lost and R. Neutral, the shared controls. */
 .lab-find { display: flex; gap: 8px; align-items: center; }
 .lab-search { position: relative; flex: 1 1 auto; min-width: 0; display: block; }
 .lab-search > .ic { position: absolute; left: 10px; top: 50%; transform: translateY(-50%); color: var(--ink3); pointer-events: none; }
@@ -2575,13 +2544,13 @@ a.brand:focus-visible { outline: 2px solid var(--accent); outline-offset: 4px; }
 .lab-tools .lab-more > summary::after, .lab-tools .lab-more > summary::before { content: none; display: none; } /* one arrow: the icon's */
 .lab-tools .lab-more > summary { height: var(--ctl, 32px); }
 
-/* D156: the info icon: a small circled i beside a number or a word that needs a line of explaining; its tip stays while hovered */
+/* the info icon: a small circled i beside a number or a word that needs a line of explaining; its tip stays while hovered */
 .info-i { display: inline-grid; place-items: center; width: 18px; height: 18px; padding: 0; margin: 0 0 0 4px; border: 0; border-radius: 50%; background: none; color: var(--ink3); cursor: help; vertical-align: middle; flex: none; }
 .info-i:hover, .info-i:focus-visible { color: var(--accent); background: var(--accent-soft); }
 .info-i .ic { width: 14px; height: 14px; }
 .tip-layer.held { pointer-events: auto; max-width: 320px; padding: 8px 10px; line-height: 1.45; }
 
-/* D156: the pager: two icon buttons and the page between them, never wrapped */
+/* the pager: two icon buttons and the page between them, never wrapped */
 .lab-pager .btn.icon-only { width: var(--ctl, 32px); padding: 0; justify-content: center; }
 .lab-pager span { white-space: nowrap; flex: 1; text-align: center; }
 /* the filters panel is as wide as its words need, over the list and the panel beside it */
@@ -2591,14 +2560,14 @@ a.brand:focus-visible { outline: 2px solid var(--accent); outline-offset: 4px; }
 .lab-day-row .d { font-weight: 600; }
 .rp-k .info-i { margin-left: 2px; } th .info-i { margin-left: 2px; }
 .inbox-head { gap: 8px; }
-/* D156: room the audit asks for: the two figure lines, a tile's value and its note */
+/* room the audit asks for: the two figure lines, a tile's value and its note */
 .lab-figs { gap: 6px; }
 .rp-tile .rp-v + .rp-sub { margin-top: 6px; }
 .lab-day-row > span { white-space: nowrap; } .lab-day-row .d { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
 .lab-figs #labCount .info-i { margin-left: 2px; }
 .day-rec { display: inline-flex; align-items: center; gap: 5px; } .day-rec > .ic { width: 14px; height: 14px; color: var(--ink3); }
 
-/* D157: separator rows that stack under each other while scrolling (ui-kit.js stackRows sets --stack), a click on a stuck one
+/* separator rows that stack under each other while scrolling (ui-kit.js stackRows sets --stack), a click on a stuck one
    scrolls back to it, a click in its place folds or opens its trades */
 :is(#dayTable, #dayMine) tr.grp td { top: calc(var(--day-th, 40px) - 1px + var(--stack, 0) * 44px); }
 :is(#dayTable, #dayMine) tr.grp .grp-toggle .ic { transition: transform .15s ease; }
@@ -2616,7 +2585,7 @@ a.brand:focus-visible { outline: 2px solid var(--accent); outline-offset: 4px; }
 .lab-items .lab-day-btn .ic { flex: none; color: var(--ink2); transition: transform .15s ease; }
 .lab-items .lab-day-btn[aria-expanded="false"] .ic { transform: rotate(-90deg); }
 @media (prefers-reduced-motion: reduce) { .lab-day-btn .ic, :is(#dayTable, #dayMine) tr.grp .grp-toggle .ic { transition: none; } }
-/* D157, the trader: "the add to review button looks awful, its place and its colour": a small neutral button at the right of the
+/* the trader: "the add to review button looks awful, its place and its colour": a small neutral button at the right of the
    trade's name; once added a quiet "In review" that opens the review */
 .lab-top-found .lab-id { display: flex; align-items: center; gap: 12px; flex: 1 1 auto; width: 100%; }
 .lab-top-found .lab-id h3 { margin-right: auto; }
@@ -2625,13 +2594,13 @@ a.brand:focus-visible { outline: 2px solid var(--accent); outline-offset: 4px; }
 .lab-rev-btn.in { background: transparent; border-color: transparent; color: var(--ink2); }
 .lab-rev-btn.in .ic { color: var(--pos); }
 .lab-rev-btn.in:hover { background: var(--hover); color: var(--ink); }
-/* D157: a setup family's live detection, on its page */
+/* a setup family's live detection, on its page */
 .set-retire { display: flex; align-items: center; gap: 12px; padding: 10px 12px; margin: 12px 0; border: 1px solid var(--line); border-radius: 8px; background: var(--surface); }
 .set-retire .k { display: inline-flex; align-items: center; gap: 8px; margin-right: auto; color: var(--ink); font-size: var(--text-sm); }
 .set-retire .k .ic { color: var(--pos); }
 .set-retire.off .k { color: var(--ink2); }
 .set-retire.off .k .ic { color: var(--ink2); }
-/* D157: Live's rows: a trade in play tinted softly by where it stands, a forming trade's plan in grey, a quiet hyphen for none */
+/* Live's rows: a trade in play tinted softly by where it stands, a forming trade's plan in grey, a quiet hyphen for none */
 :is(#dayTable, #dayMine) tbody tr.up td { background: rgba(34, 171, 148, 0.04); } /* the trader: "softer colours, they are a bit annoying" */
 :is(#dayTable, #dayMine) tbody tr.down td { background: rgba(247, 82, 95, 0.04); }
 :is(#dayTable, #dayMine) tbody tr.up:hover td { background: rgba(34, 171, 148, 0.07); }
@@ -2639,15 +2608,15 @@ a.brand:focus-visible { outline: 2px solid var(--accent); outline-offset: 4px; }
 :is(#dayTable, #dayMine) .planned { color: var(--ink2); font-style: italic; }
 :is(#dayTable, #dayMine) .nil, .lab-nums .nil { color: var(--line-strong, #c3c7cf); }
 .lab-planned { opacity: .75; }
-/* D157: a forming setup whose window ended without its turn: quiet, it leaves Live two hours later */
+/* a forming setup whose window ended without its turn: quiet, it leaves Live two hours later */
 :is(#dayTable, #dayMine) tbody tr.gone td { color: var(--ink2); }
 :is(#dayTable, #dayMine) tbody tr.gone .day-mkt b, :is(#dayTable, #dayMine) tbody tr.gone .side { opacity: .7; }
 .day-st.day-expired, .day-st.day-ended { color: var(--ink2); }
 #dayTable tr[data-id]:has(.day-ended) td { color: var(--ink3); }
-/* D157, the trader: "I don't like that the tooltips wrap, like the one of How it works": a tip takes its own width (a fixed
+/* the trader: "I don't like that the tooltips wrap, like the one of How it works": a tip takes its own width (a fixed
    box near the right edge used to shrink to the room left and wrap); a long one wraps only past 320px, at word breaks */
 .tip-layer { width: max-content; max-width: min(320px, calc(100vw - 16px)); overflow-wrap: normal; text-wrap: pretty; }
-/* D157: Live's footer, a slim line of live facts under the table */
+/* Live's footer, a slim line of live facts under the table */
 #dayTab .day-foot { flex: none; display: flex; align-items: center; gap: 8px 20px; flex-wrap: wrap; min-height: 40px; padding: 8px 16px; border-top: 1px solid var(--line); background: var(--surface); color: var(--ink2); font-size: var(--text-xs); }
 #dayTab .day-foot:empty { display: none; }
 .day-foot-i { display: inline-flex; align-items: center; gap: 6px; white-space: nowrap; font-variant-numeric: tabular-nums; line-height: 1; } /* the icon and the words on one middle line (the trader, 2026-10-19) */
@@ -2661,18 +2630,16 @@ a.brand:focus-visible { outline: 2px solid var(--accent); outline-offset: 4px; }
 .day-foot-i .ic { color: var(--ink3, #9aa0a6); }
 .day-foot-gap { flex: 1; }
 @media (max-width: 640px) { .day-foot-gap { display: none; } }
-/* D157: Statistics, compact: which trades in one line, the cards their own height, the short tables three to a row */
+/* Statistics, compact: which trades in one line, the cards their own height, the short tables three to a row */
 .rp-says { margin: -4px 0 12px; color: var(--ink2); font-size: var(--text-sm); }
 .rp-grid { align-items: start; margin-top: 12px; }
 .rp-card { padding: 12px 14px; }
 .rp-card-h { margin-bottom: 6px; }
 .rp-table th, .rp-table td { padding: 5px 8px; }
 .rp-tile { padding: 10px 12px; }
-@media (max-width: 767px) {  }
-/* D157: the setup picture's two lists, each with its title and one line on what it is */
-.dg-h { margin: 14px 0 2px; font-size: var(--text-sm); font-weight: 600; color: var(--ink); }
-.dg-note { margin: 0 0 6px; color: var(--ink2); font-size: var(--text-xs); }
-/* D157, the trader: "the settings look awful": the page on the whole width, the menu with icons as a card, the Trading part in
+
+/* the setup picture's two lists, each with its title and one line on what it is */
+/* the trader: "the settings look awful": the page on the whole width, the menu with icons as a card, the Trading part in
    cards (a title, one line on what it changes, the controls), a switch for the sound, chips for the coins, units in the fields */
 .set-wrap { max-width: 1100px; grid-template-columns: 220px minmax(0, 1fr); gap: 24px; padding-top: 8px; }
 .set-nav { padding: 6px; border: 1px solid var(--line); border-radius: 10px; background: var(--surface); }
@@ -2726,8 +2693,8 @@ label:has(> input[type="checkbox"]:not(:disabled)), label:has(> input[type="radi
 .set-none { font-size: var(--text-xs); }
 .set-nav a { display: flex; align-items: center; gap: 10px; } .set-nav a .ic { flex: none; color: currentColor; opacity: .8; }
 
-/* D157: Your data, three action cards in a row, where things are kept folded under them */
-.set-cards-2 { align-items: stretch; } /* D179: Your data's four action cards, two a row */
+/* Your data, three action cards in a row, where things are kept folded under them */
+.set-cards-2 { align-items: stretch; } /* Your data's four action cards, two a row */
 .set-action-card { display: flex; flex-direction: column; }
 .set-action-card > .btn { align-self: flex-start; margin-top: auto; }
 .set-action-card.danger { border-color: rgba(208, 59, 59, .35); }
@@ -2739,14 +2706,14 @@ label:has(> input[type="checkbox"]:not(:disabled)), label:has(> input[type="radi
 .set-where summary { cursor: pointer; color: var(--ink2); font-size: var(--text-sm); font-weight: 600; padding: 6px 0; }
 .set-where .set-table { margin-top: 8px; }
 .set-body .set-lead { margin: 0 0 16px; }
-/* D157: the trade read again on the 1m candles, under its result */
+/* the trade read again on the 1m candles, under its result */
 .lab-check { margin: 4px 0 0; font-size: var(--text-xs); }
 .lab-check span { display: inline-flex; align-items: center; gap: 6px; }
 .lab-check .ok { color: var(--ink2); } .lab-check .ok .ic { color: var(--pos); }
 .lab-check .bad { color: var(--neg); }
-/* D157: the windows between the killzones on Live's card row, in the day's order: slimmer and quieter than a killzone, the
+/* the windows between the killzones on Live's card row, in the day's order: slimmer and quieter than a killzone, the
    same facts (the time, the status, the trades open in it) */
-#dayTab .kz-cards { grid-template-columns: none; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); } /* D182: one row whatever the number of cards (the day from midnight adds the after midnight part) */ /* D174: Asia first, a killzone like the others; D177: every card one width, the windows between hold trades too */
+#dayTab .kz-cards { grid-template-columns: none; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); } /* one row whatever the number of cards (the day from midnight adds the after midnight part) */ /* Asia first, a killzone like the others; every card one width, the windows between hold trades too */
 #dayTab .kz.gap { background: var(--bg); }
 #dayTab .kz.gap h3 { color: var(--ink3); }
 #dayTab .kz.gap .t { color: var(--ink2); }
@@ -2754,7 +2721,7 @@ label:has(> input[type="checkbox"]:not(:disabled)), label:has(> input[type="radi
 #dayTab .kz.gap.active .s { color: var(--accent); }
 #dayTab .kz .tz { display: none; }
 @media (max-width: 1279px) { #dayTab .kz .s { grid-column: 1 / -1; grid-row: auto; text-align: left; font-size: var(--text-xs); } }
-/* D157: the cards of Live in one shape: the name, the time, now or when it starts, the trades open, the bar, all left aligned */
+/* the cards of Live in one shape: the name, the time, now or when it starts, the trades open, the bar, all left aligned */
 #dayTab .kz { display: flex; flex-direction: column; align-items: flex-start; gap: 6px; }
 #dayTab .kz h3 { margin-bottom: 2px; } #dayTab .kz .c { margin-top: 0; } #dayTab .kz .bar { margin-top: 4px; }
 #dayTab .kz .s { grid-column: auto; grid-row: auto; text-align: left; font-size: var(--text-xs); color: var(--ink2); min-height: 1.4em; }
@@ -2762,21 +2729,21 @@ label:has(> input[type="checkbox"]:not(:disabled)), label:has(> input[type="radi
 #dayTab .kz .c { margin-top: 2px; }
 #dayTab .kz .bar { align-self: stretch; margin-top: auto; }
 #dayTab .kz.finished h3, #dayTab .kz.finished .t { opacity: .7; }
-/* D157: the account fields breathe: room under the label and above the help line (the 6px audit) */
+/* the account fields breathe: room under the label and above the help line (the 6px audit) */
 .set-num label { display: block; margin-bottom: 6px; }
 .set-num .set-help { margin-top: 6px; }
 
-/* D158: Live while the system catches up after the computer was away: one line, the rows as grey bars */
+/* Live while the system catches up after the computer was away: one line, the rows as grey bars */
 :is(#dayTable, #dayMine) .day-catch td { padding: 12px 16px; color: var(--ink2); font-size: var(--text-sm); background: var(--bg); }
 :is(#dayTable, #dayMine) .day-catch td { display: table-cell; }
 :is(#dayTable, #dayMine) .day-catch .ic { width: 16px; height: 16px; margin-right: 8px; vertical-align: -3px; animation: spin 1s linear infinite; }
 @media (prefers-reduced-motion: reduce) { :is(#dayTable, #dayMine) .day-catch .ic { animation: none; } }
-/* D158: a list row's setup rank, as Live's family rows show it */
+/* a list row's setup rank, as Live's family rows show it */
 .lab-items .row2 { display: flex; align-items: baseline; gap: 6px; min-width: 0; }
 .lab-rank { flex: none; font: 600 11px/1 var(--mono); color: var(--ink2); padding: 3px 5px; border-radius: 4px; box-shadow: 0 0 0 1px var(--line); font-variant-numeric: tabular-nums; }
 .lab-items .row2 .lab-rank + .nm { flex: 1; min-width: 0; }
 
-/* D158: in review, and where a review comes from */
+/* in review, and where a review comes from */
 .lab-rev-pair { display: inline-flex; align-items: center; gap: 2px; margin-left: auto; }
 .lab-rev-pair .lab-rev-btn { margin-left: 0; }
 .lab-inrev-dot { display: inline-flex; color: var(--pos); }
@@ -2813,7 +2780,7 @@ label:has(> input[type="checkbox"]:not(:disabled)), label:has(> input[type="radi
 .day-checking { color: var(--ink2); } .day-checking .ic, .day-behind .ic[href] { animation: spin 1s linear infinite; }
 /* the trader: "the In trade and Forming rows should not be clickable, they are just separations" */
 :is(#dayTable, #dayMine) tbody tr.sec { cursor: auto; }
-/* D166, the trader: "No trade open ... still hoverable, why?": the shared .trades rules hover every row; on Live only a trade's
+/* the trader: "No trade open ... still hoverable, why?": the shared .trades rules hover every row; on Live only a trade's
    row (data-id) is a link, the empty line, the section rows and the skeletons are not */
 :is(#dayTable, #dayMine) tbody tr:not([data-id]) { cursor: auto; } /* plain text: the text cursor, never a link's hand */
 :is(#dayTable, #dayMine) tbody tr:not([data-id]):hover { background: transparent; }
@@ -2849,13 +2816,13 @@ label:has(> input[type="checkbox"]:not(:disabled)), label:has(> input[type="radi
 .lab-fate-card .k { flex: 1; min-width: 0; }
 
 
-/* D160: Real time in a trade's replay follows the present: pressed while it follows */
+/* Real time in a trade's replay follows the present: pressed while it follows */
 .rp-bar #rpExit[aria-pressed="true"] { color: var(--accent); border-color: var(--accent); }
-/* D160: one size on the replay bar: its buttons and its speed take the bar's 13px and 28px like its time and result */
+/* one size on the replay bar: its buttons and its speed take the bar's 13px and 28px like its time and result */
 #cvReplayBar .btn { font-size: 13px; min-height: 28px; height: 28px; }
 #cvReplayBar select#rpSpeed { height: 28px; min-height: 28px; font-size: 13px; }
 
-/* D160: a system trade's lesson under the verdict: its cause, the evidence, the better position and how it went */
+/* a system trade's lesson under the verdict: its cause, the evidence, the better position and how it went */
 .lab-lesson-card { margin: 10px 0 0; padding: 10px 12px; border: 1px solid var(--line); border-radius: 8px; background: var(--surface); display: grid; gap: 6px; }
 .lab-lesson-card p { margin: 0; }
 .lab-lesson-h { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; }
@@ -2863,31 +2830,31 @@ label:has(> input[type="checkbox"]:not(:disabled)), label:has(> input[type="radi
 .lab-lesson-res { font-weight: 600; }
 .lab-lesson-res.win { color: var(--pos); }
 .lab-lesson-res.loss { color: var(--neg); }
-/* D160: the other setups on a take, on the trade's page: one line each, its rank, its side and its name */
+/* the other setups on a take, on the trade's page: one line each, its rank, its side and its name */
 .lab-same-take ul { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; }
-.lab-same-take li { min-width: 0; } /* D173: never flex on an li that holds text: its parts are blocks */
+.lab-same-take li { min-width: 0; } /* never flex on an li that holds text: its parts are blocks */
 .lab-same-take .lab-take-head { display: flex; align-items: center; gap: 8px; margin-bottom: 2px; }
 .lab-same-take .lab-take-name { overflow-wrap: anywhere; }
 .lab-same-take .k { margin: 8px 0 0; }
-/* D160: Real time joined the replay bar: on a narrow bar the time and the result keep the room they need, not more, so every
+/* Real time joined the replay bar: on a narrow bar the time and the result keep the room they need, not more, so every
    control fits (lab.spec.js, the bar at a 1280px window with the list open) */
 @container (max-width: 700px) { .rp-bar .rp-time { min-width: 0; padding: 0 4px; } .rp-bar .rp-result { min-width: 11ch; padding: 3px 6px; } }
 
-/* D162: a version's Delete sits inside its card, top right (it stood outside the card): the row is the card, the button and the
+/* a version's Delete sits inside its card, top right (it stood outside the card): the row is the card, the button and the
    icon sit side by side inside its frame (the spacing audit counts an icon over the button as two things on top of each other) */
 .lab-vers li.lab-ver-row { border: 1px solid var(--line); border-radius: 8px; background: var(--surface); align-items: flex-start; gap: 0; }
 .lab-ver-row > .lab-ver { border: 0; border-radius: 0; background: none; padding-right: 6px; }
 .lab-ver-row > .lab-icon { margin: 6px 6px 0 0; }
-/* D162: one chip a row: the origin, Claude's mark inside it */
+/* one chip a row: the origin, Claude's mark inside it */
 .lab-ver-row:hover { border-color: var(--ink3); }
 .lab-ver-row > .lab-ver:hover { border-radius: 7px 0 0 7px; }
 /* the day's count on Live's footer: won green, lost red, the day's R by its sign */
 .day-foot-i .up { color: var(--pos); font-weight: 600; } .day-foot-i .down { color: var(--neg); font-weight: 600; }
-/* D162: How it works as a ring of six steps: three a row on a wide window, one under the other on a narrow one; the gate between
+/* How it works as a ring of six steps: three a row on a wide window, one under the other on a narrow one; the gate between
    two steps is said on the arrow */
  /* two a row: the dialog is 560px wide, three made thin columns */
 /* the gate on the arrow is the card's last row (it was laid over the card and ran out of narrow cards) */
-@media (max-width: 560px) {  }
+
 /* the trader, 2026-10-19: "visual bugs with a check mark next to text ... icons not aligned with the text": the list's icons sit
    on the text's middle line, not its baseline; the count line says the words, no check mark */
 .lab-items .row1 .lab-inrev-dot, .lab-items .row3 .lab-origin { align-self: center; }
@@ -2895,7 +2862,7 @@ label:has(> input[type="checkbox"]:not(:disabled)), label:has(> input[type="radi
 #labCountSum > span { display: inline-flex; align-items: center; gap: 4px; }
 #labCountSum .ic { width: 13px; height: 13px; flex: none; }
 
-/* D165: a setup's four steps before the trade (near the level, level taken, turn closed, in trade), the done ones filled */
+/* a setup's four steps before the trade (near the level, level taken, turn closed, in trade), the done ones filled */
 .day-steps { display: inline-flex; align-items: center; gap: 3px; }
 .day-steps i { width: 14px; height: 4px; border-radius: 2px; background: var(--line); }
 .day-steps i.on { background: var(--ink3); }
@@ -2904,7 +2871,7 @@ label:has(> input[type="checkbox"]:not(:disabled)), label:has(> input[type="radi
 .rp-span { display: inline-block; margin-left: 0; font-weight: 600; color: var(--ink); font-variant-numeric: tabular-nums; }
 @media (max-width: 639px) { .rp-span { display: block; } } /* a phone: the period on its own line, wherever the words above it end */
 
-/* D165: on a forming trade's page, the setup's four steps and the next one in words */
+/* on a forming trade's page, the setup's four steps and the next one in words */
 .lab-wait { margin: 10px 0 0; padding: 10px 12px; border: 1px solid var(--line); border-radius: 8px; background: var(--surface); }
 .lab-wait p { margin: 8px 0 0; font-size: var(--text-sm); line-height: 1.45; }
 .lab-wait-steps { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 4px; }
@@ -2912,17 +2879,15 @@ label:has(> input[type="checkbox"]:not(:disabled)), label:has(> input[type="radi
 .lab-wait-steps li.done { border-top-color: var(--ink3); color: var(--ink2); }
 .lab-wait-steps li.now { border-top-color: var(--accent); color: var(--ink); font-weight: 600; } /* the step reached; the ones to come stay grey */
 
-/* D165: a setup's change tested on the four years: the buttons in a wrapping row, the result table */
-.lab-ver-test { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 10px; }
-.lab-ver-table { margin-top: 10px; width: 100%; }
+/* a setup's change tested on the four years: the buttons in a wrapping row, the result table */
 
-/* D165: no trade picked, no chart: the list and the page share the width */
+/* no trade picked, no chart: the list and the page share the width */
 .lab.lab-nochart { grid-template-columns: 280px minmax(0, 1fr); }
 .lab.lab-nochart > .lab-chart, .lab.lab-nochart > .lab-resize { display: none; }
 .lab.lab-nochart > .lab-panel { border-right: 0; border-bottom: 0; } /* the last column: the frame's own border is its line */
 
-/* D168: Statistics. The System view's tiles: the backtest and the forward value side by side, each with its name */
-.rp-vs { display: flex; flex-wrap: wrap; gap: 4px 16px; } /* D179: a long backtest total (+7548.88R) ran into the forward one: the two wrap instead */
+/* Statistics. The System view's tiles: the backtest and the forward value side by side, each with its name */
+.rp-vs { display: flex; flex-wrap: wrap; gap: 4px 16px; } /* a long backtest total (+7548.88R) ran into the forward one: the two wrap instead */
 .rp-vs > span { display: grid; gap: 2px; min-width: 0; flex: 1 0 auto; }
 .rp-vs i { font-style: normal; font-size: var(--text-xs); font-weight: 500; color: var(--ink3); }
 .rp-tiles-vs .rp-v { font-size: 18px; }
@@ -2934,57 +2899,14 @@ label:has(> input[type="checkbox"]:not(:disabled)), label:has(> input[type="radi
 .rp-edge-t th[scope="row"] { white-space: nowrap; }
 .rp-more { display: flex; justify-content: center; padding-top: 8px; }
 
-/* D168: the Improve page, made of Statistics' pieces: the cards in a column, the steps of a job, the verdicts in words */
-.im-grid { display: grid; gap: 16px; margin-bottom: 16px; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); align-items: stretch; }
-/* D171: a step's card: the button at its foot, so the three line up whatever their words */
-.im-card { display: flex; flex-direction: column; }
-.im-card h3 { font-size: var(--text-base); margin: 0 0 6px; }
-.im-what { margin: 0 0 10px; font-size: var(--text-sm); line-height: 1.45; flex: 1; }
-.im-time { margin: 0 0 10px; font-size: var(--text-sm); }
-.im-card .im-act { margin: 8px 0 0; }
-.im-state { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin: 0 0 4px; }
-.im-state .k { font-size: var(--text-xs); }
-.im-wait { margin: 0; font-size: var(--text-xs); }
-.im-tabs { padding: 0; margin-bottom: 12px; }
-.im-pane > :first-child { margin-top: 0; }
-.im-vs { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 12px; margin: 12px 0; }
-.im-sys { padding: 12px 14px; border: 1px solid var(--line); border-radius: 8px; background: var(--bg); }
-.im-sys h4 { margin: 0 0 4px; font-size: var(--text-sm); color: var(--ink2); font-weight: 600; }
-.im-big { margin: 0 0 8px; font-size: 28px; font-weight: 700; font-variant-numeric: tabular-nums; }
-.im-big .k { font-size: var(--text-sm); font-weight: 400; }
-.im-dl { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; margin: 0 0 8px; }
-.im-dl dt { font-size: var(--text-xs); color: var(--ink2); }
-.im-dl dd { margin: 0; font-weight: 600; font-variant-numeric: tabular-nums; }
-.im-sys .im-yrs { justify-content: flex-start; gap: 4px; margin: 0; }
-.im-sys .im-ok, .im-sys .im-no { margin: 8px 0 0; font-size: var(--text-sm); font-weight: 600; }
-.im-card h3 { display: flex; align-items: center; gap: 8px; margin-bottom: 6px; } /* the number's circle hangs below the words: room before the text */
-.im-n { display: inline-flex; align-items: center; justify-content: center; width: 22px; height: 22px; border-radius: 50%; background: var(--hover); color: var(--ink2); font-size: var(--text-xs); font-weight: 700; }
-.im-auto { margin: 0 0 16px; }
-.im-act { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; margin: 12px 0; }
-.im-run { margin: 8px 0 12px; padding: 10px 12px; border: 1px solid var(--line); border-radius: 8px; background: var(--bg); }
-.im-run p { margin: 0 0 6px; }
-.im-steps { margin: 0; padding-left: 20px; color: var(--ink3); font-size: var(--text-sm); }
-.im-steps li.done { color: var(--ink2); }
-.im-steps li.now { color: var(--ink); font-weight: 600; }
-.im-table { max-width: 560px; margin: 8px 0; }
-.im-yrs { display: inline-flex; flex-wrap: wrap; justify-content: flex-end; gap: 2px 6px; }
-.im-yrs > span { white-space: nowrap; }
-@media (min-width: 600px) { .im-table th[scope="row"] { white-space: nowrap; } }
-.im-ok { color: var(--pos); margin: 8px 0; }
-.im-no { color: var(--neg); margin: 8px 0; }
-.im-more { margin: 8px 0; }
-.im-more summary { cursor: pointer; color: var(--ink2); font-size: var(--text-sm); }
-.im-cols { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 12px; }
-.im-cols h4 { margin: 8px 0 4px; font-size: var(--text-sm); }
-.im-list { margin: 0; padding-left: 18px; font-size: var(--text-sm); }
-.im-checks { margin: 8px 0 0; padding: 0; list-style: none; display: grid; gap: 4px; font-size: var(--text-sm); }
-.im-checks li::before { content: ""; display: inline-block; width: 8px; height: 8px; margin-right: 8px; border-radius: 50%; background: var(--pos); }
-.im-checks li.no::before { background: var(--neg); }
-.im-hist td { white-space: normal; }
+/* the Improve page, made of Statistics' pieces: the cards in a column, the steps of a job, the verdicts in words */
+/* a step's card: the button at its foot, so the three line up whatever their words */
+ /* the number's circle hangs below the words: room before the text */
 
-/* D168: How it works, the second tab: the path of buttons, each drawn with the page's own button, never pressable here */
+
+/* How it works, the second tab: the path of buttons, each drawn with the page's own button, never pressable here */
 .help-tabs { margin: 0 0 12px; max-width: 320px; }
-/* D171: What to do as a picture: the lanes of who does what, then each step a sentence and a real part of the page */
+/* What to do as a picture: the lanes of who does what, then each step a sentence and a real part of the page */
 .help-flow { margin: 0 0 20px; }
 .help-flow .hf { display: block; width: 100%; height: auto; max-width: 560px; margin: 0 auto; }
 .hf-lane rect { fill: var(--bg); stroke: none; }
@@ -3000,7 +2922,7 @@ label:has(> input[type="checkbox"]:not(:disabled)), label:has(> input[type="radi
 @media (max-width: 480px) { .help-path p { margin-left: 0; } }
 .help-claude { display: inline-block; padding: 0 6px; border-radius: 4px; background: var(--hover); color: var(--ink2); font-size: var(--text-xs); font-weight: 600; }
 
-/* D168: Today's log: a button like the footer's items, the dialog a list of moments at their minute */
+/* Today's log: a button like the footer's items, the dialog a list of moments at their minute */
 .day-log-btn { border: 0; background: none; padding: 0; font: inherit; color: var(--accent); cursor: pointer; }
 .day-log-btn:hover span { text-decoration: underline; }
 .day-log-dlg { width: min(900px, calc(100vw - 32px)); }
@@ -3012,57 +2934,45 @@ label:has(> input[type="checkbox"]:not(:disabled)), label:has(> input[type="radi
 .day-log-lost .day-log-k, .day-log-error .day-log-k { color: var(--neg); }
 @media (max-width: 480px) { .day-log li { grid-template-columns: 44px minmax(0, 1fr); } .day-log-t { grid-column: 2; } }
 
-/* D169: the activity line names a server job; a click on it opens the Improve page */
+/* the activity line names a server job; a click on it opens the Improve page */
 #activity { cursor: pointer; }
 
-/* D169: Improve from the losses: a block per setup, its proposals in a table */
-/* D171: the losses one line per setup, opened for the why and the best proposals */
-.im-setups { border-top: 1px solid var(--line); margin: 8px 0 12px; }
-.im-setup { border-bottom: 1px solid var(--line); }
-.im-setup > summary { display: grid; grid-template-columns: 56px minmax(0, 1fr) auto auto; gap: 12px; align-items: center; padding: 10px 4px; cursor: pointer; list-style: none; }
-.im-setup > summary::-webkit-details-marker { display: none; }
-.im-setup > summary:hover { background: var(--hover); }
-.im-key { font-family: var(--mono); font-weight: 600; }
-.im-fam { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.im-cnt { white-space: nowrap; }
-.im-in { padding: 4px 4px 12px 72px; }
-.im-in h4 { margin: 12px 0 4px; font-size: var(--text-sm); }
-@media (max-width: 640px) { .im-setup > summary { grid-template-columns: 48px minmax(0, 1fr); } .im-cnt, .im-setup > summary .pill { grid-column: 2; justify-self: start; } .im-in { padding-left: 4px; } }
-.im-props th[scope="row"] { font-weight: 600; }
-.im-props th[scope="row"] .k { display: block; font-weight: 400; font-size: var(--text-xs); }
+/* Improve from the losses: a block per setup, its proposals in a table */
+/* the losses one line per setup, opened for the why and the best proposals */
 
-/* D172: the conditions a forming setup reads at its turn, under its next step */
+
+/* the conditions a forming setup reads at its turn, under its next step */
 .lab-wait-conds { margin: 4px 0 0; padding-left: 18px; font-size: var(--text-sm); color: var(--ink2); line-height: 1.5; }
 .lab-wait-conds b { color: var(--ink); font-family: var(--mono); font-weight: 600; }
 
-/* D173: a trade shown later than its entry says so on its page */
+/* a trade shown later than its entry says so on its page */
 .lab-late { color: var(--neg); font-size: var(--text-sm); }
 
-/* D173, the trader: "the title is like wrapping in a weird way ... You can have column flex between the elements instead": a list
+/* the trader: "the title is like wrapping in a weird way ... You can have column flex between the elements instead": a list
    row's rank chip sits on its own line above the setup's name, the name runs the row's full width */
 .lab-items .row2:has(> .lab-rank) { flex-direction: column; align-items: flex-start; gap: 4px; }
 .lab-items .row2:has(> .lab-rank) > .nm { flex: none; width: 100%; }
 
-/* D173: the notes under a trade's subtitle (its place in the rank, the risk gate, shown late), as the subtitle looks */
+/* the notes under a trade's subtitle (its place in the rank, the risk gate, shown late), as the subtitle looks */
 .lab-note { margin: 2px 0 0; color: var(--ink3); font-size: var(--text-sm); }
 .lab-top > .lab-note { flex-basis: 100%; order: 3; margin: 0; white-space: normal; }
 .lab-note.lab-late { color: var(--neg); }
 
-/* D173: a forming row's expected position: in Live's columns marked, in the trade's next step said */
+/* a forming row's expected position: in Live's columns marked, in the trade's next step said */
 .day-exp { color: var(--ink3); font-style: italic; }
 .lab-wait-exp { margin: 6px 0 0; font-size: var(--text-sm); color: var(--ink2); line-height: 1.5; }
 
-/* D173, the trader: "It has to be comprehensive": a live trade's ticket on top of its page, plain sentences, the position under */
+/* the trader: "It has to be comprehensive": a live trade's ticket on top of its page, plain sentences, the position under */
 .lab-ticket { margin: 12px 0; padding: 12px 14px; border: 1px solid var(--line); border-radius: 10px; background: var(--surface); }
 .lab-ticket-forming, .lab-ticket-entry { border-color: var(--accent); }
 .lab-ticket-active { border-color: var(--pos); }
 .lab-ticket p { margin: 0 0 6px; line-height: 1.5; color: var(--ink2); }
 .lab-ticket p b { color: var(--ink); font-variant-numeric: tabular-nums; }
 .lab-ticket .lab-ticket-h { color: var(--ink); font-weight: 600; font-size: var(--text-base); margin-bottom: 8px; }
-.lab-ticket .lab-nums.lab-ticket-nums { margin: 10px 0; padding: 0; border-bottom: 0; } /* D176: inside the box, no line, a gap before the lines */
-.lab-stage-row[data-stage="in"] .d { color: var(--accent); } /* D173: Live in two sections, In trade first */
+.lab-ticket .lab-nums.lab-ticket-nums { margin: 10px 0; padding: 0; border-bottom: 0; } /* inside the box, no line, a gap before the lines */
+.lab-stage-row[data-stage="in"] .d { color: var(--accent); } /* Live in two sections, In trade first */
 #labItems .lab-stage-row { padding: 8px 12px; } /* the day row pads its button, a section title pads itself */
-/* D176, the trader: "the statistics layout. It's broken. Text is overlapping, cards are small, tables are so big. There's so much
+/* the trader: "the statistics layout. It's broken. Text is overlapping, cards are small, tables are so big. There's so much
    space in between": the tiles' names on one line (every value on one baseline), the curve the full width, the spread and the
    short tables in columns at their own heights (no card stretched to its row, no hole beside a short one) */
 .rp-k { white-space: nowrap; }
@@ -3071,10 +2981,10 @@ label:has(> input[type="checkbox"]:not(:disabled)), label:has(> input[type="radi
 .rp-flow > .rp-card { overflow-x: auto; }
 .rp-flow > .rp-card { display: block; break-inside: avoid; margin: 0 0 12px; }
 .rp-edge-t thead th { white-space: nowrap; }
-.im-vs.im-vs-one { grid-template-columns: minmax(0, 640px); } /* D176: once used, the one system that runs */
-/* D177, the layout the trader chose: the strip (two blocks in the killzone cards' type), then one scroll for Your trades, the
+ /* once used, the one system that runs */
+/* the layout the trader chose: the strip (two blocks in the killzone cards' type), then one scroll for Your trades, the
    filters and the detections (the detections' header sticks at its top), Forming shut, one word a row */
-.day-acct { flex: none; margin: 0; } /* D177: the account in tiles, then Your trade and Next in the table's look */
+.day-acct { flex: none; margin: 0; } /* the account in tiles, then Your trade and Next in the table's look */
 #dayTab .views { overflow: auto; } /* one scroller: the panel and the table move together */
 #dayTab .views > .tbl-wrap, #dayTab .day-acct .tbl-wrap { flex: none; min-height: 0; overflow: visible; }
 /* the trader (2026-10-22): "a clear separation between the top section and the bottom section": a band of the page's own
@@ -3108,7 +3018,7 @@ label:has(> input[type="checkbox"]:not(:disabled)), label:has(> input[type="radi
 .acct-s .skel-bar, #dayMine .skel-bar { display: inline-block; height: 10px; vertical-align: middle; } /* a grey bar inside a line keeps the line's height */
 .lab-items .row3 .lab-setup-t { color: var(--ink2); font-variant-numeric: tabular-nums; } /* how long the setup took to set up, from the level taken to the entry */
 
-/* ---- D179: the scout and the bodyguard. The top bar: the account beside the killzone, Pause beside Live ---- */
+/* ---- the scout and the bodyguard. The top bar: the account beside the killzone, Pause beside Live ---- */
 .dot.off { background: var(--ink3); }
 .top-acct { display: inline-flex; align-items: center; gap: 6px; padding: 3px 10px; border-radius: 999px; background: var(--hover); color: var(--ink2); font-size: var(--text-xs); white-space: nowrap; text-decoration: none; font-variant-numeric: tabular-nums; }
 .top-acct:hover { background: var(--line); color: var(--ink); }
@@ -3119,7 +3029,7 @@ label:has(> input[type="checkbox"]:not(:disabled)), label:has(> input[type="radi
 #pauseBtn[aria-pressed="true"] { color: var(--accent); background: var(--accent-soft); }
 @media (max-width: 767px) { .top-acct .l, .top-acct .ic { display: none; } }
 @media (max-width: 520px) { .top-acct-day { display: none; } #shortcutsBtn { display: none; } }
-/* D179: the Accounts page (accounts-view.js), Statistics' cards, tiles and table */
+/* the Accounts page (accounts-view.js), Statistics' cards, tiles and table */
 .accounts-page .rp-card + .rp-card { margin-top: 12px; }
 .ac-chart { width: 100%; min-height: 200px; overflow: hidden; }
 .ac-chart svg { display: block; font-family: var(--font); font-variant-numeric: tabular-nums; }
@@ -3134,7 +3044,7 @@ label:has(> input[type="checkbox"]:not(:disabled)), label:has(> input[type="radi
 .rp-v.up { color: var(--pos); } .rp-v.down { color: var(--neg); }
 .pill.pos { color: var(--pos); background: rgba(23, 107, 61, .09); } .pill.neg { color: var(--neg); background: rgba(179, 38, 30, .08); }
 @media (max-width: 520px) { .brand-sub, .berlin-clock { display: none; } }
-/* D179: Live's head as a dashboard in the panel's own cells: the account (wide, with its path), today, the forward test */
+/* Live's head as a dashboard in the panel's own cells: the account (wide, with its path), today, the forward test */
 .acct-stats.acct-dash { grid-template-columns: minmax(0, 2fr) minmax(0, 1fr) minmax(0, 1fr); }
 .acct-dash .acct-s { gap: 4px; padding: 12px 16px 14px; }
 .acct-dash .acct-s .k { font-size: var(--text-xs); color: var(--ink2); line-height: 1.35; }
@@ -3151,7 +3061,7 @@ label:has(> input[type="checkbox"]:not(:disabled)), label:has(> input[type="radi
 .meter > span { display: block; height: 100%; background: var(--ink3); border-radius: 3px; }
 .meter.full > span { background: var(--neg); }
 /* narrower: the account on its own row, today and the forward test side by side, then one under the other (these override the
-   five tiles' rules of D177 by being more specific) */
+   five tiles' rules by being more specific) */
 @media (max-width: 1279px) {
   .acct-stats.acct-dash { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
   .acct-dash .acct-s:nth-child(n) { grid-column: auto; border-left: 0; border-top: 0; }
@@ -3162,16 +3072,16 @@ label:has(> input[type="checkbox"]:not(:disabled)), label:has(> input[type="radi
   .acct-stats.acct-dash { grid-template-columns: minmax(0, 1fr); }
   .acct-dash .acct-s:nth-child(3) { border-left: 0; border-top: 1px solid var(--line); }
 }
-html[data-tab="day"] .top-acct { display: none; } /* D179: Live shows the account in its own head */
+html[data-tab="day"] .top-acct { display: none; } /* Live shows the account in its own head */
 .acct-dash .acct-line .k { white-space: normal; overflow: visible; text-overflow: clip; }
-/* D179: on a phone the top bar is one row: the brand's mark and name, the account, Live, Pause and the bell */
+/* on a phone the top bar is one row: the brand's mark and name, the account, Live, Pause and the bell */
 @media (max-width: 767px) { .topbar-in { flex-wrap: nowrap; gap: 8px; } .top-right { width: auto; flex: 1 1 auto; min-width: 0; justify-content: flex-end; gap: 4px; } .live-status { flex: none; margin-right: 0; } }
 
-/* D179: Today's log with its day, filters and counts; a row of the trader's own trade marked by a line at its left */
+/* Today's log with its day, filters and counts; a row of the trader's own trade marked by a line at its left */
 .day-log-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
 .day-log-head h3 { margin: 0; }
 .day-log-head { margin-bottom: 8px; }
-.set-toggle + .set-toggle { margin-top: 8px; } /* D179: Sound and Pause, one under the other */
+.set-toggle + .set-toggle { margin-top: 8px; } /* Sound and Pause, one under the other */
 .day-log-nav { display: inline-flex; align-items: center; gap: 6px; color: var(--ink2); font-size: var(--text-sm); }
 .day-log-nav .mono { min-width: 11ch; text-align: center; }
 .day-log-bar { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin: 8px 0 0; }
@@ -3184,25 +3094,25 @@ html[data-tab="day"] .top-acct { display: none; } /* D179: Live shows the accoun
 .day-log-x { overflow-wrap: anywhere; }
 .day-log li.skel-row { grid-template-columns: 48px 112px minmax(0, 1fr); }
 .day-log-none { margin: 16px 0; }
-/* D179: a trade's timeline on its page, top to bottom: the level taken, entered, closed; the time between them on a dashed line */
+/* a trade's timeline on its page, top to bottom: the level taken, entered, closed; the time between them on a dashed line */
 .lab-timeline { list-style: none; margin: 10px 0; padding: 0; font-size: var(--text-sm); color: var(--ink2); max-width: 340px; }
 .lab-timeline li { display: flex; justify-content: space-between; gap: 12px; }
 .lab-timeline .lab-tl-w { font-weight: 600; color: var(--ink2); }
 .lab-timeline li.on .lab-tl-w { color: var(--ink); }
 .lab-timeline .lab-tl-t { color: var(--ink3); font-variant-numeric: tabular-nums; }
 .lab-timeline .lab-tl-gap { margin: 2px 0 2px 5px; padding: 2px 0 2px 12px; border-left: 1px dashed var(--field); color: var(--ink3); font-size: var(--text-xs); }
-/* D179: a request that failed, said where its data would be (the last answer stays on screen) */
+/* a request that failed, said where its data would be (the last answer stays on screen) */
 .load-fail { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; margin: 0 0 12px; padding: 8px 12px; border: 1px solid rgba(179, 38, 30, .3); border-radius: var(--radius); background: rgba(179, 38, 30, .05); color: var(--neg); font-size: var(--text-sm); }
 .load-fail[hidden] { display: none; }
 #dayTab > .load-fail { margin: 8px 0 0; }
-/* D179: narrower than 1280px a list with no trade picked is one column: the list takes the width and the height, the "pick a
+/* narrower than 1280px a list with no trade picked is one column: the list takes the width and the height, the "pick a
    trade" note leaves (it was squeezed into a strip beside the list on a phone) */
 @media (max-width: 1279px) {
   .lab.lab-nochart { grid-template-columns: minmax(0, 1fr); }
   .lab.lab-nochart > .lab-panel { display: none; }
   .lab.lab-nochart > .lab-side { max-height: none; border-bottom: 0; }
 }
-@media (max-width: 560px) { .acct-dash .acct-line .k { flex-basis: 100%; min-height: calc(2 * 1.35em); } } /* D179: on a phone the account line is two lines, its skeleton too: nothing moves when the data comes */
+@media (max-width: 560px) { .acct-dash .acct-line .k { flex-basis: 100%; min-height: calc(2 * 1.35em); } } /* on a phone the account line is two lines, its skeleton too: nothing moves when the data comes */
 
 /* the trader, 2026-10-24: the Since column says the date and how long the trade has run, two short lines */
 .day-table col.c-since { width: 10%; }
@@ -3249,7 +3159,7 @@ html[data-tab="day"] .top-acct { display: none; } /* D179: Live shows the accoun
 /* the setup takes the room the other columns leave and ends in an ellipsis, never widening the table (2026-11-15: a longer
    style name made the accounts scroll sideways at 1024px) */
 @media (min-width: 1024px) { .ac-trades td.ac-fam { max-width: 0; } } /* the table layout only: narrower, the trades are cards */
-/* D179: Live's head, second pass: a headline number, aligned facts (labels left, values on one right edge) and one small
+/* Live's head, second pass: a headline number, aligned facts (labels left, values on one right edge) and one small
    picture a cell; the panel's own cells and colours, nothing new */
 .acct-dash .acct-line { align-items: baseline; }
 .dash-figs { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px 16px; margin-top: 2px; }
@@ -3309,7 +3219,7 @@ html[data-tab="day"] .top-acct { display: none; } /* D179: Live shows the accoun
 .lab-check span { align-items: flex-start; line-height: 18px; }
 .lab-check span .ic { margin-top: 2px; flex: none; }
 #dayMine .day-rank { margin-right: 6px; } /* the trader, 2026-10-24: "ranking for my trades and the next trades" */
-/* D179, the trader: "keep the trend and closes today", then "no need for trend, and keep the R next to progress": Closes today
+/* the trader: "keep the trend and closes today", then "no need for trend, and keep the R next to progress": Closes today
    before Open R, one short neutral line */
 #dayTable col.c-mkt { width: 12%; } #dayTable col.c-side { width: 7%; } #dayTable col.c-win { width: 9%; } #dayTable col.c-since { width: 9%; }
 #dayTable col.c-px { width: 7%; } #dayTable col.c-r { width: 7%; } #dayTable col.c-close { width: 9%; }
@@ -3325,9 +3235,9 @@ html[data-tab="day"] .top-acct { display: none; } /* D179: Live shows the accoun
 :is(#dayTable, #dayMine) .day-close.day-exp { font-style: normal; color: var(--ink3); }
 /* the trader, 2026-10-24: the header of Your trade and Next stays at the top while its rows scroll, as the table's below does */
 #dayMine thead th { position: sticky; top: 0; z-index: 3; background: var(--bg); }
-/* D179, the trader: "fix and improve the how it works dialog layout, all three tabs content and especially the diagrams": one
+/* the trader: "fix and improve the how it works dialog layout, all three tabs content and especially the diagrams": one
    height for every tab (the dialog never jumps when a tab is picked; its body scrolls), the arrows end at their boxes */
-/* D180, the trader: "improve the alerts content and icons": the row's icon carries its kind, a win green, a loss and the day
+/* the trader: "improve the alerts content and icons": the row's icon carries its kind, a win green, a loss and the day
    stopped red, one to take in the accent, an entry and a limit order in ink */
 .inbox-ic.k-won { background: rgba(23, 107, 61, .10); color: var(--pos); }
 .inbox-ic.k-lost, .inbox-ic.k-stopped { background: rgba(179, 38, 30, .10); color: var(--neg); }
@@ -3407,7 +3317,7 @@ html.rail-icons .rail-group:first-child .rail-h { display: none; }
 /* 2026-11-08, the trader: "improve the how it work pages ... better layout and diagram ... better split of page and fill gaps".
    Help as a documentation page: the contents on the left, plain on the page's background; the part on the right in one card at
    a reading width, its picture drawn at the size it shows (words at 13 to 17px) on a soft panel, the steps under it numbered as
-   the picture is. The page itself never scrolls (D182): the contents and the part scroll each on their own, a margin under both. */
+   the picture is. The page itself never scrolls: the contents and the part scroll each on their own, a margin under both. */
 #helpTab:not([hidden]) { height: calc(100vh - var(--topbar-h, 49px)); height: calc(100dvh - var(--topbar-h, 49px)); box-sizing: border-box; padding: 24px 0; display: flex; flex-direction: column; overflow: hidden; }
 #helpTab .help.rs-wrap { flex: 1 1 auto; min-height: 0; width: 100%; max-width: 1240px; margin: 0 auto; padding: 0; box-sizing: border-box; display: grid; grid-template-columns: 216px minmax(0, 1fr); gap: 32px; align-items: stretch; }
 #helpTab .help .rs-nav { position: static; top: auto; height: 100%; max-height: none; box-sizing: border-box; padding: 4px 8px 16px 0; border: 0; border-radius: 0; background: none; display: flex; flex-direction: column; gap: 1px; overflow-y: auto; overscroll-behavior: contain; scrollbar-gutter: stable; }
@@ -3523,39 +3433,18 @@ html.rail-icons .rail-group:first-child .rail-h { display: none; }
 @container helpbody (max-width: 600px) {
   .help-pic .hc-ring, .help-pic .hp:not(.hp-col) { display: none; }
   .help-pic .hc-col, .help-pic .hp-col { display: block; max-width: 360px; }
-  .ix-fig { padding: 6px; }
-  #helpPage .hc-steps li { padding-left: 40px; }
+    #helpPage .hc-steps li { padding-left: 40px; }
 }
-.help-grid { grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr); gap: 16px; margin: 0 0 16px; align-items: stretch; }
-.help-stack { display: grid; gap: 16px; margin-bottom: 24px; }
 .help-card { padding: 22px 24px; }
 .help-card + .help-card { margin-top: 0; }
 .help-card .rp-card-h { margin-bottom: 14px; }
 .help-card .rp-card-h h3 { margin: 0 0 6px; font-size: 16px; }
 .help-card .rp-card-h .k { margin: 0; line-height: 1.55; max-width: 72ch; }
-.help-card .dg-fig { margin: 0; }
-.help-card .dg-years { max-width: 760px; margin: 0; }
-.help-fig { margin-top: 4px; }
-.help-fig svg { width: 100%; height: auto; display: block; }
-.help-legend { margin-top: 18px; }
-.help-legend .dg-h { margin: 18px 0 6px; }
-.help-legend .dg-note { margin: 0 0 10px; }
-.help-legend .dg-legend li, .help-legend .dg-conds li { line-height: 1.5; }
-.help-steps-dl { display: grid; gap: 0; margin: 0; }
-.help-steps-dl > div { display: grid; grid-template-columns: 140px minmax(0, 1fr); gap: 20px; padding: 14px 0; border-bottom: 1px solid var(--line); }
-.help-steps-dl > div:first-child { padding-top: 4px; }
-.help-steps-dl > div:last-child { border-bottom: 0; }
-.help-steps-dl dt { font-weight: 600; color: var(--ink); }
-.help-steps-dl dd { margin: 0; color: var(--ink2); line-height: 1.55; }
-.help-vars th, .help-vars td { padding: 10px 12px; font-family: var(--font); }
-.help-vars th.num, .help-vars td.num { text-align: right; font-variant-numeric: tabular-nums; }
-.help-vars td:first-child { min-width: 260px; }
 @media (max-width: 1279px) {
   #helpTab .help.rs-wrap { grid-template-columns: 208px minmax(0, 1fr); gap: 20px; }
   #helpPage [data-help-pane]:not([data-help-pane="setup"]) { padding: 28px 28px 32px; }
   .help-pic, #helpPage .help-flow { padding: 14px; }
-  .help-grid { grid-template-columns: minmax(0, 1fr); }
-  #helpPage .help-path { grid-template-columns: minmax(0, 1fr); }
+    #helpPage .help-path { grid-template-columns: minmax(0, 1fr); }
 }
 @media (max-width: 1023px) {
   #helpTab:not([hidden]) { height: auto; overflow: visible; display: block; padding: 16px 0 32px; }
@@ -3567,70 +3456,13 @@ html.rail-icons .rail-group:first-child .rail-h { display: none; }
 @media (max-width: 767px) {
   #helpPage [data-help-pane]:not([data-help-pane="setup"]) { padding: 20px 16px 24px; }
   .help-pic, #helpPage .help-flow { padding: 8px; }
-  .help-steps-dl > div { grid-template-columns: minmax(0, 1fr); gap: 2px; }
-  .help .rs-nav a { white-space: normal; overflow-wrap: anywhere; }
+    .help .rs-nav a { white-space: normal; overflow-wrap: anywhere; }
 }
-/* 2026-11-08: an idea's own Help page (help-ideas.js): each category a card, its picture beside its rules, its numbers under them */
-#helpPage .ix-lead { margin: -6px 0 24px; max-width: 72ch; color: var(--ink2); font-size: 16px; line-height: 1.6; }
-.ix-code { display: inline-grid; place-items: center; min-width: 30px; height: 22px; margin-right: 10px; padding: 0 6px; border-radius: 6px; background: var(--accent); color: #fff; font: 700 12px/1 var(--font); vertical-align: 2px; box-sizing: border-box; }
-/* 2026-11-08, the trader: "the way layout looks is weird": the picture on its own full width band, its words under it in
-   two short columns (one where the part is narrow), never squeezed beside it */
-.ix-split { display: grid; grid-template-columns: minmax(0, 1fr); gap: 16px; }
-.ix-fig { margin: 0; padding: 16px; display: flex; justify-content: center; border: 1px solid var(--line); border-radius: 10px; background: var(--bg); }
-.ix-fig svg { max-width: 520px; }
-.ix { display: block; width: 100%; height: auto; font-family: var(--font); }
-.ix-fig .ix-narrow { display: none; }
-.ix-asia { fill: var(--ink3); fill-opacity: .07; }
-.ix-lon { fill: var(--accent); fill-opacity: .07; }
-.ix-band { font: 600 12px var(--font); fill: var(--ink2); }
-.ix-axis { font: 500 12px var(--font); font-variant-numeric: tabular-nums; fill: var(--ink3); }
-.ix-level { stroke: var(--ink2); stroke-width: 1.25; stroke-dasharray: 5 4; }
-.ix-lvl { font: 500 12px var(--font); fill: var(--ink2); }
-.ix-price { fill: none; stroke: var(--ink); stroke-width: 2; stroke-linejoin: round; stroke-linecap: round; }
-.ix-risk { fill: var(--neg); fill-opacity: .1; }
-.ix-reward { fill: var(--pos); fill-opacity: .1; }
-.ix-entry { stroke: var(--ink); stroke-width: 1.5; }
-.ix-stop { stroke: var(--neg); stroke-width: 1.5; }
-.ix-target { stroke: var(--pos); stroke-width: 1.5; }
-.ix-en, .ix-st, .ix-tg { font: 600 12px var(--font); }
-.ix-en { fill: var(--ink); } .ix-st { fill: var(--neg); } .ix-tg { fill: var(--pos); }
-.ix-dot { fill: var(--accent); stroke: var(--surface); stroke-width: 2; }
-.ix-ring { fill: none; stroke: var(--accent); stroke-width: 2; }
-.ix-note { font: 500 12px var(--font); fill: var(--accent); }
-.ix-split .help-steps-dl { grid-template-columns: repeat(2, minmax(0, 1fr)); column-gap: 32px; }
-.ix-split .help-steps-dl > div, .ix-split .help-steps-dl > div:first-child { display: block; padding: 12px 0; border-bottom: 0; border-top: 1px solid var(--line); }
-.ix-split .help-steps-dl dd { margin-top: 4px; max-width: 60ch; }
-.ix-split .help-steps-dl > div:first-child:nth-last-child(odd) { grid-column: 1 / -1; } /* an odd count: the first, the entry, takes the whole row */
-#helpPage .ix-split .ix-say { max-width: 72ch; }
-.ix-stats { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; margin: 20px 0 0; padding-top: 16px; border-top: 1px solid var(--line); }
-.ix-stats > div { min-width: 0; }
-.ix-stats dt { color: var(--ink3); font-size: 12px; font-weight: 600; letter-spacing: .04em; text-transform: uppercase; }
-.ix-stats dd { margin: 4px 0 0; color: var(--ink); font-size: 18px; font-weight: 600; font-variant-numeric: tabular-nums; }
-.ix-stats dd span { color: var(--ink3); font-size: 13px; font-weight: 400; }
-.ix-book th[scope="row"] { font-weight: 500; text-align: left; white-space: nowrap; }
-.ix-book td { white-space: nowrap; }
 .help-card .tbl-wrap { max-width: 100%; overflow-x: auto; }
-.ix-book .ix-all th, .ix-book .ix-all td { font-weight: 700; }
-#helpPage .ix-after { margin: 14px 0 0; color: var(--ink2); font-size: var(--text-sm); }
-#helpPage .ix-say { margin: 0; color: var(--ink2); font-size: 15px; line-height: 1.6; }
-#helpPage .ix-source { margin: 0; color: var(--ink3); font-size: var(--text-sm); }
-/* a narrow part (a phone): the idea's pictures drawn narrow, its numbers one per line */
+/* a narrow part (a phone): the cards closer to the edge */
 @container helpbody (max-width: 600px) {
-  .ix-fig .ix-wide { display: none; }
-  .ix-fig .ix-narrow { display: block; }
-  .ix-fig { padding: 6px; }
-  #helpPage .help-card { padding: 18px 16px; }
-  .ix-stats { grid-template-columns: minmax(0, 1fr); gap: 0; }
-  .ix-stats > div { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; padding: 8px 0; border-top: 1px solid var(--line); }
-  .ix-stats > div:first-child { border-top: 0; padding-top: 0; }
-  .ix-stats dd { margin: 0; font-size: 16px; text-align: right; }
-}
-/* the steps of a setup: the word beside its text where there is room, above it where the part is narrow */
-@container helpbody (max-width: 999px) { .help-grid { grid-template-columns: minmax(0, 1fr); } }
-@container helpbody (max-width: 680px) {
-  .ix-split .help-steps-dl { grid-template-columns: minmax(0, 1fr); }
-  .help-steps-dl > div { grid-template-columns: minmax(0, 1fr); gap: 4px; }
-}
+        #helpPage .help-card { padding: 18px 16px; }
+        }
 /* 2026-11-08, the trader: "looks weird and misaligned": the contents column has one left edge. Every row, the search and the
    window list start at the same edge, and every text inside them 10px in. The search and the list are the shared controls,
    only made the size of a side column. Narrow, the contents are one row of links above the part. */
@@ -4051,11 +3883,7 @@ html.rail-icons .rail-group:first-child .rail-h { display: none; }
 
 /* Improve: the three steps side by side where they fit, one under the other below. On a phone the result tabs share the row */
 #improveBody { container: imbody / inline-size; }
-@container imbody (max-width: 839px) { #improveBody .im-grid { grid-template-columns: minmax(0, 1fr); } }
-@media (max-width: 767px) {
-  .im-tabs .tabs { width: 100%; gap: 0; overflow-x: auto; scrollbar-width: none; }
-  .im-tabs .tabs button { flex: 1 0 auto; justify-content: center; min-height: 44px; padding: 0 10px; white-space: nowrap; }
-}
+
 
 /* 2026-11-09, device round 5: Settings, the dialogs and sheets, the notifications, the Journal's lists. */
 

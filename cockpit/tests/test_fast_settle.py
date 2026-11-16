@@ -1,4 +1,4 @@
-"""D180, the trader: "closing a trade should be accurate on time, alerted and updated ... a touch of wick is well enough": the
+"""The trader: "closing a trade should be accurate on time, alerted and updated ... a touch of wick is well enough": the
 trader's open trade ends the moment a wick of the minute still forming touches its stop or target (server.settle_mine), the
 stored minutes stay the record, and the alert says the level, the minute and the account. Run with: npm run test:server"""
 

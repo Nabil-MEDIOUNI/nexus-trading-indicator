@@ -45,7 +45,7 @@ test("volume text like Pine's format.volume", () => {
 });
 test("volume under 1000 is a whole number", () => { assert.strictEqual(LS.volText(878.395), "878"); });
 
-// D86 (the trader, 2026-10-08, on BTCUSD 1H: "i see 4H liq and idk where are they coming from cause when i switch to 4H i
+// (the trader, 2026-10-08, on BTCUSD 1H: "i see 4H liq and idk where are they coming from cause when i switch to 4H i
 // don't see them"): a level is live only while its own line still runs past the last candle and is not dashed. A lower chart
 // projects live levels only. On the BTC 4H candles of 2026-09-19 most levels that are not dashed had ended at the next pivot
 // of their side long before the last candle: the port marks closed-through on the newest level of a side only, as Pine does.

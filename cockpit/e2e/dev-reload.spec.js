@@ -1,4 +1,4 @@
-// Hot reload (D85): the page listens on /api/dev/reload; when its stream drops because the server restarted itself (a change
+// Hot reload: the page listens on /api/dev/reload; when its stream drops because the server restarted itself (a change
 // under cockpit/server), the page waits for the server to answer again and reloads itself, so the new code is on screen with
 // no hand on the browser (the trader, 2026-10-08: "i want my server to refresh itself when code changes and don't have to
 // empty the page application browser cache to see the results").

@@ -1,14 +1,14 @@
-// The level ledger (D183): one place that knows, for every level the system reads, when it was born and when price first
-// touched it, by the trader's rules (research/autopsy/00_rules.md, section Levels):
+// The level ledger: one place that knows, for every level the system reads, when it was born and when price first
+// touched it, by the trader's rules (docs/trading-rules.md):
 //   1. a level is used the moment price touches it: a wick that reaches it counts (a high at or above it, a low at or below it);
 //      touched and swept are one state, dead, for good
 //   2. touches are seen on 1m candles whatever timeframe owns the level (the 5m candles are built from them, so a 5m high is the
 //      highest 1m high of its five minutes: a test on 5m candles gives the same answer, the minute is read on the 1m when given)
 //   3. an untouched level stays alive until it is touched
-//   4. a zone (FVG, order block, S/R channel) is used on its first touch: a zone below price when a low reaches its top, a zone
+//   4. a zone (FVG, order block) is used on its first touch: a zone below price when a low reaches its top, a zone
 //      above when a high reaches its bottom
 // Touches count from the first candle that opens at or after the birth. The level itself (its price, its birth) is made where it
-// always was (sessions, the previous day, 4H and week, fvg.js, order-blocks.js, sr-channels.js, liquidity-swings.js, concepts.js);
+// always was (sessions, the previous day, 4H and week, fvg.js, order-blocks.js, liquidity-swings.js, concepts.js);
 // its state is read here only. Pure: candles in, times out.
 //
 //   const L = ledger(b5, minutes)    b5 the 5m candles oldest first, minutes(from, to) the 1m candles of [from, to) (optional)
@@ -18,7 +18,6 @@
 //   L.alive(price, high, born, t)    -> born by t and not touched before t (t a candle's close, or a take's candle open)
 //   L.zoneAlive(z, t)                -> the same for a zone
 //   L.at(t)                          -> the index of the first 5m candle at or after t
-//   channelTouch(...), channelTake(...) an S/R channel's first touch, and the same with the edge it reads (below)
 (function (root, factory) {
   if (typeof module === "object" && module.exports) module.exports = factory();
   else root.NexusLedger = factory();
@@ -91,32 +90,5 @@
     return touch;
   }
 
-  // An S/R channel's first touch (rule 4): from the close at which the pine first drew it with these edges (the run of closes back
-  // from k at which chansAt(j) holds the same channel, at most `look` candles), price reaching its near edge from the side that
-  // close was on. A channel drawn around the close is untouched until price has left it (a 5m candle wholly outside it, or a
-  // candle of its own timeframe before the 5m candles begin), its first touch the first return (D183, rule 7).
-  function channelTouch(c, k, bars, ms, chansAt, touch, tf, b5, look = 600) {
-    const x = channelTake(c, k, bars, ms, chansAt, touch, tf, b5, look);
-    return x ? x.t : null;
-  }
-  // The same reading with the edge it reads: { t (the first touch or null), price (the near edge), high (true: the edge above
-  // price, reached by a high), born (from when the edge counts) }, or null while price has not left a channel drawn around it.
-  // The liquidity turn reads a channel's edge as a level of its own (02_common/lturn_levels.js)
-  function channelTake(c, k, bars, ms, chansAt, touch, tf, b5, look = 600) {
-    let j = k;
-    while (j > 0 && k - j < look && chansAt(j - 1).some((q) => q.lo === c.lo && q.hi === c.hi)) j--;
-    const born = bars[j].time + ms, cl = bars[j].close;
-    if (cl < c.lo) return { t: touch(tf, c.lo, true, born), price: c.lo, high: true, born };
-    if (cl > c.hi) return { t: touch(tf, c.hi, false, born), price: c.hi, high: false, born };
-    const useFive = b5 && b5.length && b5[0].time <= born, src = useFive ? b5 : bars, step = useFive ? 5 * 60000 : ms;
-    let q = 0, lo = 0, hi = src.length;
-    while (lo < hi) { const m = (lo + hi) >> 1; if (src[m].time < born) lo = m + 1; else hi = m; }
-    for (q = lo; q < src.length; q++) {
-      const x = src[q];
-      if (x.low > c.hi) return { t: touch(tf, c.hi, false, x.time + step), price: c.hi, high: false, born: x.time + step };
-      if (x.high < c.lo) return { t: touch(tf, c.lo, true, x.time + step), price: c.lo, high: true, born: x.time + step };
-    }
-    return null;
-  }
-  return { ledger, multi, channelTouch, channelTake };
+  return { ledger, multi };
 });

@@ -1,4 +1,4 @@
-"""What the Lab's Claude reads about a trade (docs/cockpit.md D45): the entry read, worked out here from the chart at the entry
+"""What the Lab's Claude reads about a trade (): the entry read, worked out here from the chart at the entry
 so Claude does not have to, and the prompt. Pure: no files, no HTTP, no Claude call (server.py asks Claude with the prompt).
 
 The chart at the entry is the page's NexusChart.snapshot() plus the Nexus table, taken in the replay at the entry moment:
@@ -10,13 +10,6 @@ import re
 
 from lab_checks import checklist_text
 from datetime import datetime, timezone
-
-RULES = """How the lab's rules find a setup (docs/cockpit.md 0.10): killzones London 02:00 to 05:00, New York AM 09:30 to 11:00,
-New York PM 13:30 to 16:00 (New York time). Sweep then CHoCH: a candle wicks beyond a liquidity level and closes back inside,
-then within 12 trigger candles (5m or 15m) an internal change of character the other way; entry at its close. Break and
-continue: a candle closes beyond a level; entry at that close. Stop beyond the sweep's extreme (or the break candle) plus 0.1
-ATR. Target: the nearest Nexus level at least 1.5R away within one Daily ATR. The trader trades a prop account: 1% risk a
-trade, at least 1.5R, the trade runs to the stop or the target; grades A+ and A are the setups the edge is built from."""
 
 
 def _iso(ms):
@@ -30,7 +23,7 @@ def _pct(a, b):
 
 
 def drawing_levels(drawings):
-    """The trader's own drawings as named price levels: each fib level, a box's top and bottom, a horizontal line (D51)."""
+    """The trader's own drawings as named price levels: each fib level, a box's top and bottom, a horizontal line."""
     out = []
     for d in drawings or []:
         tool, pts = (
@@ -39,7 +32,7 @@ def drawing_levels(drawings):
         )
         who = (
             "Claude's" if d.get("by") == "claude" else "your"
-        )  # D116: Claude's own drawing is never the trader's
+        )  # Claude's own drawing is never the trader's
         if tool == "fib" and len(pts) >= 2:
             for c in d.get("levels") or [0, 0.5, 1, -0.236, -0.618]:
                 out.append((round(pts[1] + (pts[0] - pts[1]) * c, 8), f"{who} fib {c}"))
@@ -54,7 +47,7 @@ def drawing_levels(drawings):
 
 def _own(d, kind):
     """A drawing by the name the trader gave it: its text, else its template ("your FVG (1H)", "your Demand Zone", "your
-    Available Liquidity"), else "your box" or "your line". The system reads a drawing as what the trader says it is (D57)."""
+    Available Liquidity"), else "your box" or "your line". The system reads a drawing as what the trader says it is."""
     name = str(d.get("text") or "").strip() or str(d.get("template") or "").strip()
     if name in ("$",):  # the trader's liquidity line carries a dollar sign for a text
         name = str(d.get("template") or "liquidity").strip()
@@ -111,7 +104,7 @@ def story(trade, chart, rows):
         trade["stop"],
         trade["target"],
         trade["side"],
-        lab_eyes.order_at(trade),  # D130: to when the order was set
+        lab_eyes.order_at(trade),  # to when the order was set
     )
     rows = [r for r in rows or [] if r[0] < at][-60:]
     if len(rows) < 3 or e == s:
@@ -279,7 +272,7 @@ def story(trade, chart, rows):
 
 
 def facts(read, story_):
-    """What the system understood about the trade, in plain lines: [{key, text}]. Not shown in the panel since D61 (the trader
+    """What the system understood about the trade, in plain lines: [{key, text}]. Not shown in the panel since (the trader
     talks these through with Claude, which gets the story itself); kept, with its test, for when a short read is wanted again.
     From the entry read and the story before the entry; every number is one the chart gave."""
     out, st = [], story_ or {}
@@ -478,7 +471,7 @@ SNAP_NAME = {
 
 
 def fresh_chart(chart, state):
-    """The snapshot kept at Go with its FVG and liquidity lists worked out fresh from EVERY TIMEFRAME AT THE ENTRY (D103):
+    """The snapshot kept at Go with its FVG and liquidity lists worked out fresh from EVERY TIMEFRAME AT THE ENTRY:
     the kept lists are the chart of that day, for the timeframe open then (the SOL review of 4 Oct held a 15m liquidity level
     price had closed through 38 times since). Named as the chart names them, so the entry read and the line read them alike."""
     if not chart or not state:
@@ -503,7 +496,7 @@ def fresh_chart(chart, state):
                         "forming": False,
                     }
                 )
-        # D133: each level with the time of its swing, its side and, when price traded beyond it, the sweep (the pine's line
+        # each level with the time of its swing, its side and, when price traded beyond it, the sweep (the pine's line
         # runs on until a close, the liquidity is taken at the first price beyond it)
         got = f.get("liquidity") or {}
         for x in [got.get("above"), got.get("below")] + list(got.get("swept") or []):
@@ -522,8 +515,8 @@ def fresh_chart(chart, state):
                 if x.get("sweptAt") is not None:
                     one["sweptAt"] = x["sweptAt"]
                 liq.append(one)
-    # fvgsFrom: the gaps are the entry read's, by the chart's rule (D111): the readers take them, never the map's raw ones
-    # formingFvgs (D127): the gaps the chart drew still forming at the entry, the snapshot's own: no FVG yet (the entry state
+    # fvgsFrom: the gaps are the entry read's, by the chart's rule: the readers take them, never the map's raw ones
+    # formingFvgs: the gaps the chart drew still forming at the entry, the snapshot's own: no FVG yet (the entry state
     # has none), but the chart showed them, so the target's zones say them as forming
     forming = [g for g in chart.get("fvgs") or [] if g.get("forming")]
     return dict(
@@ -536,7 +529,7 @@ def fresh_chart(chart, state):
 
 
 def with_moves(talk, trade):
-    """The talk with the trader's moves of the position between its messages, by time (D104): what was said before a move
+    """The talk with the trader's moves of the position between its messages, by time: what was said before a move
     speaks of the old position. The position now is in THE ENTRY READ."""
     moves = []
     for x in trade.get("positionLog") or []:
@@ -564,7 +557,7 @@ def lab_eyes_berlin(ms):
 
 
 def with_trade_position(chart, trade):
-    """The snapshot with the trade's own position (D103): the snapshot is kept when the trader presses Go and the position can
+    """The snapshot with the trade's own position: the snapshot is kept when the trader presses Go and the position can
     move after it, so its drawing of the position can be an old one (the SOL review of 4 Oct: the snapshot held a stop of
     121.253, the trade 121.276). The trade's entry, stop and target are the truth; the drawing takes them."""
     if not chart or not chart.get("drawings"):
@@ -591,7 +584,7 @@ def _head(trade):
         "coin": trade["coin"],
         "timeframe": trade["tf"],
         "entryTime": _iso(trade["entryTime"]),
-        # D130: when the trader set the order, when it is not the position's start
+        # when the trader set the order, when it is not the position's start
         **(
             {"orderSet": _iso(trade["orderAt"])}
             if isinstance(trade.get("orderAt"), (int, float))
@@ -665,13 +658,13 @@ def _reviewed(t):
 
 
 def family(name):
-    """The family of a setup's name: what stands before " / " (D100: "Asia High Touch, 5min CHoCH 0.5 / 15m trigger" is a
+    """The family of a setup's name: what stands before " / " ("Asia High Touch, 5min CHoCH 0.5 / 15m trigger" is a
     variant of "Asia High Touch, 5min CHoCH 0.5"). A name without a variant is its own family."""
     return (name or "").strip().lower().split(" / ")[0].strip()
 
 
 def record_text(trade, others):
-    """The record of this trade's setup family across the trader's other reviewed trades (D100): how many, won and lost, the
+    """The record of this trade's setup family across the trader's other reviewed trades: how many, won and lost, the
     average R, and the steps most often broken, so Claude judges this trade against what the setup has done, not alone."""
     fam = family(trade.get("name"))
     if not fam:
@@ -724,13 +717,13 @@ def record_text(trade, others):
 
 
 def state_text(state, trade):
-    """Every indicator on every timeframe at the entry (D103, cockpit/tools/entry-state.js): computed from the candles that
+    """Every indicator on every timeframe at the entry (cockpit/tools/entry-state.js): computed from the candles that
     closed by the entry with the chart's own ports, whatever the chart showed. One block per timeframe, Berlin time."""
     import lab_eyes
 
     if not state:
         return "EVERY TIMEFRAME AT THE ENTRY: (not worked out: no candle history here)"
-    at = lab_eyes.order_at(trade)  # D130: the state is worked out to the order
+    at = lab_eyes.order_at(trade)  # the state is worked out to the order
 
     def when(ms):
         return lab_eyes.berlin(
@@ -830,7 +823,7 @@ entry with the chart's own ports, whatever the chart showed; above and below are
 
 
 def flag_check_prompt(flag, trade, checks, line):
-    """Does a flag still hold (D123)? Claude flagged that the system read this trade wrong; the system was fixed since. Claude
+    """Does a flag still hold? Claude flagged that the system read this trade wrong; the system was fixed since. Claude
     reads the system's reading of the trade as the code reads it now and says whether the flag still holds."""
     side = "buy" if trade.get("side") == 1 else "sell"
     return f"""You flagged a fault in how the Nexus Cockpit reads a trade. The system was changed since. CHECK THE FLAG AGAINST THE
@@ -866,7 +859,7 @@ def parse_flag_check(text):
 
 
 def notes_text(notes):
-    """The open system notes for the prompt (D100): what the system is already known to miss, so Claude flags each thing once."""
+    """The open system notes for the prompt: what the system is already known to miss, so Claude flags each thing once."""
     return (
         "\n".join(
             f"- {n.get('clock') or ''} {n.get('text')}".strip()
@@ -901,7 +894,7 @@ def others_text(trade, others):
             + (t.get("tf") == trade.get("tf"))
         )
 
-    # a trade with a result counts even before its review (D100: the trader's record is the trader's record)
+    # a trade with a result counts even before its review (the trader's record is the trader's record)
     has_result = lambda t: (t.get("result") or {}).get("exit") in ("target", "stop")  # noqa: E731
     rows = []
     for t in sorted(
@@ -988,7 +981,7 @@ def picture_text(
     state=None,
 ):
     """Everything Claude is given about a trade, the same for every button that asks it (the talk, the names, the why, the
-    draft of the script, the phrasing; D72): the trade, what the two agreed and the setup's script, the other reviewed trades,
+    draft of the script, the phrasing): the trade, what the two agreed and the setup's script, the other reviewed trades,
     what happened, the candles around it, the entry read, the chart at the entry and now, and the whole conversation with what
     it settled and what was already asked."""
     dump = lambda x: json.dumps(x, separators=(",", ":"))  # noqa: E731
@@ -1093,8 +1086,8 @@ def suggest_prompt(
     checks=None,
     state=None,
 ):
-    """The prompt for Claude's three names of a setup, or three lines of why for its grade (D54): precise, from the facts, and
-    from the same picture the conversation has (D72)."""
+    """The prompt for Claude's three names of a setup, or three lines of why for its grade: precise, from the facts, and
+    from the same picture the conversation has."""
     dump = lambda x: json.dumps(x, separators=(",", ":"))  # noqa: E731
     grade = trade.get("grade")
     if what == "names":
@@ -1118,14 +1111,11 @@ objective: every word must be true of this chart.
 
 NAMES IN USE: {dump(names)}
 
-{picture_text(trade, around, line, ground, others, story_, checks=checks, state=state)}
-
-HOW THE RULES' SETUPS ARE FOUND (only for a setup the rules found)
-{RULES}"""
+{picture_text(trade, around, line, ground, others, story_, checks=checks, state=state)}"""
 
 
 def told_text(trade):
-    """The story of the trade as Claude wrote it and the trader reads it (D77)."""
+    """The story of the trade as Claude wrote it and the trader reads it."""
     return (
         "\n".join(f"{x['clock']}  {x['text']}" for x in trade.get("story") or [])
         or "(not written yet)"
@@ -1144,7 +1134,7 @@ def story_prompt(
     picture=None,
     state=None,
 ):
-    """The prompt for what happened, told by Claude (D77): from the system's observations and the candles themselves, a few
+    """The prompt for what happened, told by Claude: from the system's observations and the candles themselves, a few
     lines the trader reads first, each at its exact moment."""
     return f"""{_eyes(picture)}You and a day trader review trades in the Nexus Cockpit. WRITE WHAT HAPPENED on this trade: the story a good
 trader would tell at the chart, from what led in to how it ended. The trader reads it first and clicks a line to see that
@@ -1161,7 +1151,7 @@ Read the chart top down, as the trader does: the structure of the higher timefra
 internal), then the levels nearest the price above and below it (today's sessions, the previous day's and 4H levels, the
 liquidity there), then the trade's own timeframe. Today's Asia and London are what count in a London trade;
 yesterday's New York sessions are far behind them and are named only when nothing of today is at that price.
-THE TALK IS THE TRADER'S OWN ACCOUNT (D84): when the two of you talked the trade through (THE CONVERSATION below), tell
+THE TALK IS THE TRADER'S OWN ACCOUNT: when the two of you talked the trade through (THE CONVERSATION below), tell
 the story along it: what the trader saw and why they took the trade, what you settled, in their words, each at its minute in
 the facts. Where the trader corrected you or the system, they are right. Where the facts show something the talk did not
 name, it may stand as one line.
@@ -1182,7 +1172,7 @@ HIT = r"(?:closes? |runs? |trades? |goes? |breaks? |pushes? )?(?:through|past|be
 
 
 def outcome_text(trade, line):
-    """The trade's outcome as fixed facts for the story (D81): the trade rows of the line (the fill, the worst point, the exit)
+    """The trade's outcome as fixed facts for the story: the trade rows of the line (the fill, the worst point, the exit)
     and what never happened (the stop on a trade that hit its target, the target on a stopped one)."""
     rows = [m for m in (line or []) if m.get("kind") == "trade"]
     if not rows:
@@ -1201,7 +1191,7 @@ def outcome_text(trade, line):
 
 
 def check_story(story, trade, line):
-    """The lines of a story that contradict the trade's outcome (D81), each with why: the stop hit on a trade that reached its
+    """The lines of a story that contradict the trade's outcome, each with why: the stop hit on a trade that reached its
     target (or the other way round), the exit at another minute than the one the candles gave, a loss deeper than the worst
     point. 2026-10-07: Claude told "through the stop, -1R" at 10:10 on a trade whose worst point was -0.7R and whose target
     was hit at 11:16; the 10:10 candle's high was 122.04 against a stop at 122.26."""
@@ -1250,7 +1240,7 @@ def check_story(story, trade, line):
 
 
 def wrong_text(wrong):
-    """What Claude is told when its story had wrong lines (D81): the lines and why, and the ask to tell it again."""
+    """What Claude is told when its story had wrong lines: the lines and why, and the ask to tell it again."""
     return (
         "YOUR LAST STORY HAD LINES THAT CONTRADICT THE OUTCOME. Tell the whole story again, with these put right:\n"
         + "\n".join(f"- {x['clock']} | {x['text']}  <- {why}" for x, why in wrong)
@@ -1270,7 +1260,7 @@ def redo_prompt(
     state=None,
     setup=None,
 ):
-    """The prompt for Claude's whole new review of a trade (D88): one answer with what happened, the verdict, the setup's script
+    """The prompt for Claude's whole new review of a trade: one answer with what happened, the verdict, the setup's script
     lines and what the system's own reading missed, from everything there is about the trade."""
     return f"""{_eyes(picture)}You and a day trader review trades in the Nexus Cockpit to define the trader's setups. REDO THIS REVIEW, WHOLE and
 clean, with everything below: the whole conversation (what the trader saw and why they took it, what you two settled; where the
@@ -1306,7 +1296,7 @@ THE CANDLES (Berlin time, open time of each candle, then open high low close vol
 
 
 def setup_text(setup):
-    """The trade's setup in the trader's words, for Claude's redo of a whole setup (D119): its name, given, and what makes it."""
+    """The trade's setup in the trader's words, for Claude's redo of a whole setup: its name, given, and what makes it."""
     if not setup:
         return ""
     return f"""
@@ -1318,7 +1308,7 @@ line so that it holds for a sell and a buy alike (the Asia high or low, the prev
 
 
 def setup_script_prompt(name, brief, trades, script=None, agreed=None):
-    """The one script of a setup (D119), written by Claude from every trade of it: the steps for both directions, merged, each
+    """The one script of a setup, written by Claude from every trade of it: the steps for both directions, merged, each
     rule once. trades: [{title, talk, settled, story, checks, outcome}] in the trader's words and the system's facts."""
 
     def block(x):
@@ -1378,7 +1368,7 @@ THE TRADES OF {name}:
 
 
 def parse_system(text, entry_ms):
-    """The SYSTEM lines of Claude's new review (D88): what the system's reading missed, each at its minute. A line whose time
+    """The SYSTEM lines of Claude's new review: what the system's reading missed, each at its minute. A line whose time
     cannot be read is dropped."""
     import lab_eyes
 
@@ -1397,7 +1387,7 @@ def parse_system(text, entry_ms):
 
 
 def parse_redo(text, entry_ms):
-    """Claude's whole new review told apart (D88)."""
+    """Claude's whole new review told apart."""
     sc = parse_script(text, entry_ms)
     return {
         "story": parse_story(text, entry_ms),
@@ -1445,8 +1435,8 @@ def verdict_prompt(
     state=None,
     system=None,
 ):
-    """The prompt for the verdict Claude proposes (D76): the short answers the trader picks from, and the grade it would give,
-    from the whole review of this trade and the trader's other trades. A system trade (D160) also gets its lesson asked."""
+    """The prompt for the verdict Claude proposes: the short answers the trader picks from, and the grade it would give,
+    from the whole review of this trade and the trader's other trades. A system trade also gets its lesson asked."""
     return f"""{_eyes(picture)}You and a day trader review trades in the Nexus Cockpit to define the trader's setups. PROPOSE THE VERDICT on this
 trade, for the trader to pick from. You know the whole review and the trader's other trades (below): judge this trade by the
 trader's own standards as they show there, not by yours, and judge the process before the result (a loss with the rules kept
@@ -1467,7 +1457,7 @@ of the setup's script is a BETTER line. No em dashes.
 {picture_text(trade, around, line, ground, others, story_, checks=checks, state=state)}"""
 
 
-# D160: why a system trade lost, in one of these words, so the setup's review can count them
+# why a system trade lost, in one of these words, so the setup's review can count them
 CAUSES = {
     "variance": "the setup was read right and its rules kept: the market did not follow",
     "detector": "the detector misread the chart: what it saw is not what the chart shows",
@@ -1480,7 +1470,7 @@ CAUSES = {
 
 
 def lesson_ask(system):
-    """The lines a system trade's verdict adds (D160): the cause, its evidence, the lesson position and how sure."""
+    """The lines a system trade's verdict adds: the cause, its evidence, the lesson position and how sure."""
     if not system:
         return ""
     causes = "\n".join(f"  {k}: {v}" for k, v in CAUSES.items())
@@ -1513,7 +1503,7 @@ LESSON position on the same minutes: name a cause only when changing that part w
 
 
 def trader_turn_prompt(trade, finding, dialog, line):
-    """D162: the trader's next message in the talk, written by Claude from the facts of a system trade (the trader, 2026-10-19:
+    """The trader's next message in the talk, written by Claude from the facts of a system trade (the trader, 2026-10-19:
     "review as if I'm the one reviewing it ... start, talk it through, wait for the Claude that exists in the application"). The
     first turn tells what the trader saw before the entry; later turns answer what the app's Claude asked, from the facts; when
     the app's Claude says it is done, or nothing is open, the answer is the single word FINISH."""
@@ -1559,7 +1549,7 @@ twice or more, write exactly FINISH. No em dashes, no semicolons, no lists."""
 
 
 def parse_lesson(text):
-    """A system trade's lesson told apart (D160): {cause, evidence, entry, stop, target, why, confidence, unsure}. None without
+    """A system trade's lesson told apart: {cause, evidence, entry, stop, target, why, confidence, unsure}. None without
     a known cause. A price written as same stays None (the system's own)."""
     out = {}
     for raw in (text or "").splitlines():
@@ -1641,7 +1631,7 @@ def phrase_prompt(
     state=None,
 ):
     """The prompt for phrasing what the trader wrote quickly: their own points in clear words, with the chart and the
-    conversation at hand so every name of a level and every clock time is the right one (D72)."""
+    conversation at hand so every name of a level and every clock time is the right one."""
     return f"""A day trader is reviewing a trade in the Nexus Cockpit's Review and wrote this quickly. Rewrite it clearly in the
 trader's own voice (first person), plain English, short sentences, no em dashes, at most 120 words; a question stays a question.
 Keep every point and its meaning; add nothing, no advice, no judgement; keep their trading terms (CHoCH, BOS, FVG, sweep,
@@ -1713,7 +1703,7 @@ after the fill.
 THE SCRIPT IS THE GOAL. This review ends in the setup's script: what a program needs to find such a trade by itself. It needs
 eight things: the level and how it is taken; the trigger; the entry; the stop; the target; the time window; what cancels the
 order before it fills; and which higher timeframe states still count. The system finds setups on the chart, it never judges the
-trader (D117): never ask about the trader before the entry (which trade of the day, the R before it, the risk planned, a loss
+trader: never ask about the trader before the entry (which trade of the day, the R before it, the risk planned, a loss
 before it, FOMO, revenge, anything chased or forced), and never make it a step of the script.
 - Judge the stop and the target after the fact, once, as what to try and never as blame: the stop by the room the worst point
   used of the 1R and by where the idea died (the sweep, the level, the leg); the target by what price did after the exit (the
@@ -1742,7 +1732,7 @@ SYSTEM: <Berlin HH:MM> | <what the system read wrong or missed at that minute, o
 - When the trader tells you to finish the talk, finish it in this answer: no question. For each point still open, write your
   best assumption from this chart and this conversation as a SETTLED line that begins with "Assumed:", so the trader can
   correct it in the script; then DONE, and no OPEN line.
-- THE TALK CONVERGES (D112; the trader, 2026-10-11: "talking with claude would ultimately lead to saying it has everything it
+- THE TALK CONVERGES (the trader, 2026-10-11: "talking with claude would ultimately lead to saying it has everything it
   needs, no i don't have an endless talks, but conversation has to be meaningful and complete so it has all facts"). Every
   answer moves the eight forward: take what the trader said into your list, then ask about the open point that matters most for
   the script, one question per answer. OPEN holds only the eight things, never a new topic: a detail of a point already settled
@@ -1774,7 +1764,7 @@ Quick answers: <label>; <label>"""
 
 def _agreed(trade, ground, others=None):
     """What the trader and Claude agreed, for the prompt: the sentences kept with Remember this, each with the trade it was
-    kept on (D102), and the rules of this trade's setup (by its name)."""
+    kept on, and the rules of this trade's setup (by its name)."""
     import lab_eyes
 
     ground = ground or []
@@ -1849,8 +1839,8 @@ def script_prompt(
     checks=None,
     state=None,
 ):
-    """The prompt for the draft of a setup's script (D69): from this trade's review, the steps that make the setup, so that
-    the system can later find such a trade by itself. The same picture as the conversation (D72)."""
+    """The prompt for the draft of a setup's script: from this trade's review, the steps that make the setup, so that
+    the system can later find such a trade by itself. The same picture as the conversation."""
     return f"""You and a day trader review trades in the Nexus Cockpit to define the trader's setups. WRITE THE SCRIPT of this
 trade's setup: the steps that make it, in the order they happen, in the trader's own words, exact enough that a program could
 later look for the same thing on a chart. Work from what the trader said and what the review settled (below: start from that
@@ -1905,7 +1895,7 @@ def parse_script(text, entry_ms):
 
 
 def _eyes(picture):
-    """The chart as the trader last saw it, for the prompts that get the picture (D100: the story, the verdict and the redo too)."""
+    """The chart as the trader last saw it, for the prompts that get the picture (the story, the verdict and the redo too)."""
     return (
         f"""THE CHART AS THE TRADER LAST SAW IT is the picture {picture} in this folder: look at it with the Read tool before you
 answer. The candles, the Nexus session boxes and levels, the trader's own lines and the position are there as the trader sees them.
@@ -1936,10 +1926,10 @@ def prompt(
     notes=None,
     state=None,
 ):
-    """The prompt for one answer (D63). around: lab_eyes.surroundings, the sessions, the names of every level, each timeframe
+    """The prompt for one answer. around: lab_eyes.surroundings, the sessions, the names of every level, each timeframe
     and how the trade went, in Berlin time. picture: the file name of the chart as the trader sees it now, which Claude looks
     at. ground: what the two agreed and the rules of the trade's setup. first: the first answer of this conversation. line:
-    lab_eyes.moments, the line of moments the page shows beside the chart (D68). others: the trader's other trades (D72)."""
+    lab_eyes.moments, the line of moments the page shows beside the chart. others: the trader's other trades."""
     eyes = (
         f"""THE CHART AS THE TRADER SEES IT NOW is the picture {picture} in this folder. Look at it first, with the Read tool: the
 candles, the Nexus session boxes and levels, the trader's own lines and the position. What you see there is what the trader is
@@ -1968,9 +1958,6 @@ THE CANDLES (Berlin time, the open time of each candle, then open high low close
 minute around the entry. Read a time off them before you say it.)
 {candles or "(no candles)"}
 
-HOW THE RULES' SETUPS ARE FOUND (for a setup the rules found; the trader's own trades follow the trader's rules above)
-{RULES}
-
 {COCKPIT}
 
 {VOICE}
@@ -1978,11 +1965,11 @@ HOW THE RULES' SETUPS ARE FOUND (for a setup the rules found; the trader's own t
 {pace}{start}"""
 
 
-TALK_BUDGET = 8  # D112: from the trader's 8th answer on, Claude finishes the talk with its assumptions (the trader wraps it up)
+TALK_BUDGET = 8  # from the trader's 8th answer on, Claude finishes the talk with its assumptions (the trader wraps it up)
 
 
 def pace_text(trade, first=False):
-    """Where the talk stands (D112): how many answers the trader gave, what Claude's last list still had open, and from the
+    """Where the talk stands: how many answers the trader gave, what Claude's last list still had open, and from the
     budget on the order to finish in this answer, every open point as an assumption the trader can correct in the script."""
     if first:
         return ""
@@ -2019,7 +2006,7 @@ def _price(x):
 
 
 def plain_text(text):
-    """No dash used as punctuation and no semicolon in anything the application shows (D105; the trader, 2026-10-11: "never
+    """No dash used as punctuation and no semicolon in anything the application shows (the trader, 2026-10-11: "never
     have dashes or ; in any of the application text ever"): a dash becomes a comma, a semicolon a full stop and a capital. A
     minus sign in a number and a hyphen inside a word stay; a list marker at a line's start stays. The lines that use ";" as a
     separator (REPLY:, Quick answers:) keep it there, it is never shown."""
@@ -2092,9 +2079,7 @@ def parse_reply(text, entry_ms):
                     actions.append(
                         {"do": "show", "label": a[0][:80], "price": price, "time": at}
                     )
-            elif (
-                kind == "order"
-            ):  # D130: when the order was set, the trader's click sets it
+            elif kind == "order":  # when the order was set, the trader's click sets it
                 at = lab_eyes.moment_of(a[0], entry_ms)
                 if at is not None:
                     actions.append(
@@ -2166,11 +2151,11 @@ def parse_reply(text, entry_ms):
         "replies": [x[:200] for x in replies],
         "actions": actions[:8],
         "checks": checks[:30],
-        # Claude's running list of what the review settled, what it still calls open, and its word that it is done (D72)
+        # Claude's running list of what the review settled, what it still calls open, and its word that it is done
         "settled": settled[:30],
         "open": still[:8],
         "done": done,
-        # what the system's own reading missed, as Claude saw it in this answer (D100)
+        # what the system's own reading missed, as Claude saw it in this answer
         "system": parse_system(text, entry_ms),
     }
 

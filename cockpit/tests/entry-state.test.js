@@ -1,4 +1,4 @@
-// Every indicator on every timeframe at a moment (D103, engine/entry-state.js): what it states is known at the moment (the cut
+// Every indicator on every timeframe at a moment (engine/entry-state.js): what it states is known at the moment (the cut
 // test: candles after the moment change nothing), every module is there on every timeframe, and it agrees with the ports it
 // runs. Run: node --test cockpit/tests/entry-state.test.js
 const test = require("node:test");
@@ -45,7 +45,7 @@ test("too few candles: the timeframe is left out, not guessed", () => {
   assert.deepStrictEqual(ES.stateAt({ "1h": bars.slice(0, 20) }, bars[19].time + H, 1), {});
 });
 
-// D133, the trader on the BTC buy of 30 Sep: "why liq (4h) is shown in smaller timeframes here when it was already swept, where
+// the trader on the BTC buy of 30 Sep: "why liq (4h) is shown in smaller timeframes here when it was already swept, where
 // candles touched it? ... i need the indicators and the system and claude to be aware of everything going on in all timeframes".
 // The 4H liquidity at 82832.3 (the low of 24 Sep 10:00) was traded through on 28 Sep at 07:38, every timeframe wicked under it,
 // no 4H candle closed under it: by the pine the 4H line runs on (crossed only by a close), and the read called it live liquidity
@@ -61,7 +61,7 @@ function liqBars(n, t0) {
 }
 const T0 = Date.UTC(2026, 8, 1);
 
-test("D133: a 4H liquidity level wicked through and closed back above is swept, not live", () => {
+test("a 4H liquidity level wicked through and closed back above is swept, not live", () => {
   const bars = liqBars(60, T0), at = bars[59].time + H4;
   assert.strictEqual(ES.frame(bars, H4, at, 100).liquidity.below.price, 90); // untouched: the level stands
   bars[52] = Object.assign({}, bars[52], { low: 89 }); // a wick under it (too late to be a swing of its own), the close back above (the pine's line runs on)
@@ -70,7 +70,7 @@ test("D133: a 4H liquidity level wicked through and closed back above is swept, 
   assert.deepStrictEqual(s.liquidity.swept.map((x) => [x.price, x.side, x.sweptAt]), [[90, "low", bars[52].time]]);
 });
 
-test("D133: a sweep inside the 4H candle still forming is read from the minutes", () => {
+test("a sweep inside the 4H candle still forming is read from the minutes", () => {
   const bars = liqBars(60, T0), formingAt = bars[59].time + H4, at = formingAt + 90 * MIN;
   bars.push({ time: formingAt, open: 100, high: 105, low: 89.5, close: 100, volume: 10 }); // forming: not read by the frame
   const minutes = [];
@@ -82,7 +82,7 @@ test("D133: a sweep inside the 4H candle still forming is read from the minutes"
   assert.strictEqual(ES.stateAt({ "4h": bars }, at, 100)["4h"].liquidity.below.price, 90);
 });
 
-test("D133: a 4H gap a minute came back into inside the forming candle is not fresh", () => {
+test("a 4H gap a minute came back into inside the forming candle is not fresh", () => {
   // a bullish gap: candle 30 high 100, candle 31 strong up, candle 32 low 103 (the gap 100 to 103), then price above it
   const bars = [];
   for (let i = 0; i < 60; i++) bars.push({ time: T0 + i * H4, open: 100, high: 100.5, low: 99.5, close: 100.2, volume: 10 });
@@ -97,7 +97,7 @@ test("D133: a 4H gap a minute came back into inside the forming candle is not fr
   assert.strictEqual(ES.stateAt({ "4h": bars, "1m": minutes }, at, 106)["4h"].fvg.below, null, "came back into at 00:20 of the forming candle");
 });
 
-test("D133: the chart's higher timeframe holds its forming candle: a lower wick inside it is the sweep", () => {
+test("the chart's higher timeframe holds its forming candle: a lower wick inside it is the sweep", () => {
   // the chart's 4H candles end with the one still forming, its low from before the 5m wick (the e2e chart test found it)
   const D = require("../engine/drawn.js");
   const bars = liqBars(60, T0), forming = bars[59];
@@ -107,7 +107,7 @@ test("D133: the chart's higher timeframe holds its forming candle: a lower wick 
   assert.strictEqual(D.sweptAt(level, bars, H4, []), null);
 });
 
-test("D133: a sweep older than the minutes kept is timed by the finest candles kept then (the hour, not the 4H candle)", () => {
+test("a sweep older than the minutes kept is timed by the finest candles kept then (the hour, not the 4H candle)", () => {
   // the stress of 2026-10-16 (DOT): a Daily liquidity swept at 17:54 was said at 02:00, the Daily candle's open
   const bars = liqBars(60, T0);
   bars[52] = Object.assign({}, bars[52], { low: 89 });

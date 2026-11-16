@@ -42,7 +42,7 @@ const Indicators = (function () {
         { id: "fvg_m15", label: "15m on 1m and 5m", type: "bool", def: true, group: "Fair value gaps" },
         { id: "fvg_h1", label: "1H on lower timeframes", type: "bool", def: true, group: "Fair value gaps" },
         { id: "fvg_h4", label: "4H on lower timeframes", type: "bool", def: true, group: "Fair value gaps" },
-        { id: "fvg_d", label: "Daily on lower timeframes", type: "bool", def: true, group: "Fair value gaps" }, // on since D101 (the trader, 2026-10-10: "i think they are important")
+        { id: "fvg_d", label: "Daily on lower timeframes", type: "bool", def: true, group: "Fair value gaps" }, // on since (the trader, 2026-10-10: "i think they are important")
         { id: "fvg_w", label: "Weekly on the Daily chart", type: "bool", def: true, group: "Fair value gaps" },
         { id: "fvg_forming", label: "The forming gap (faded)", type: "bool", def: true, group: "Fair value gaps" },
         { id: "fvg_maxPerSide", label: "Nearest gaps per side, chart timeframe", type: "int", def: 1, min: 1, max: 30, group: "Fair value gaps" },
@@ -99,8 +99,8 @@ const Indicators = (function () {
         }
         for (const k of START) if (!st.added.includes(k)) st.added.push(k);
       }
-      // 2026-10-04 (D46): S/R channels on, once, also where an earlier setting hid them; the trader can still switch them off
-      // 2026-11-06: S/R channels off, once, also where the setting of 2026-10-04 (D46) switched them on; the trader can switch them on
+      // 2026-10-04: S/R channels on, once, also where an earlier setting hid them; the trader can still switch them off
+      // 2026-11-06: S/R channels off, once, also where the setting of 2026-10-04 switched them on; the trader can switch them on
       if (!s.v || s.v < 4) { const nx = (st.values.nexus = st.values.nexus || {}); nx.srchannel = false; }
       // 2026-11-12: the RSI pane off, once, also where it was on before. The trader can switch it on again
       if (!s.v || s.v < 5) { const nx = (st.values.nexus = st.values.nexus || {}); nx.rsi = false; }

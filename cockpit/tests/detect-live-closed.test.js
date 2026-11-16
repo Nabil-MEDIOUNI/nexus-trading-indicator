@@ -1,4 +1,4 @@
-// D182: the live detector counts a candle as closed when its last minute is stored, not when the clock passed its end
+// the live detector counts a candle as closed when its last minute is stored, not when the clock passed its end
 // (XRP short, 24 Oct 20:10 Berlin: the run read the 20:05 candle before the keeper stored 20:09 and entered at the 20:08 close)
 const test = require("node:test");
 const assert = require("node:assert");

@@ -1,4 +1,4 @@
-// Live (D153, D154, the home page at /; the code keeps its first name, TodayView): the old Journal's killzone cards on top,
+// Live (the home page at /; the code keeps its first name, TodayView): the old Journal's killzone cards on top,
 // under them every trade of the detector that is still open, whatever day it started, from the setups the program knows. The
 // trades are grouped by their setup family, the families ranked by their record (/api/edge/families, the forward test first,
 // the backtest for the rest). Each row: the market, the side, the window, since when, the position, the live price, the open
@@ -17,11 +17,11 @@
   const runForLong = (ms) => { const m = Math.max(0, Math.floor(ms / 60000)), h = Math.floor(m / 60), d = Math.floor(h / 24); return d ? `${d} day${d === 1 ? "" : "s"} ${h % 24} hour${h % 24 === 1 ? "" : "s"}` : h ? `${h} hour${h === 1 ? "" : "s"} ${m % 60} minutes` : `${m} minutes`; };
   const sinceCell = (t) => { if (!Number.isFinite(t)) return '<span class="nil" aria-label="none">-</span>'; const now = Date.now(), today = dayKey.format(new Date(t)) === dayKey.format(new Date(now)); const tip = `Since ${fullWhen.format(new Date(t))} Berlin, running for ${runForLong(now - t)}`; return `<span class="day-since" data-tip="${esc(tip)}" aria-label="${esc(tip)}"><span>${esc(today ? hhmm.format(new Date(t)) : dateHhmm.format(new Date(t)).replace(",", ""))}</span><span class="day-since-for">${esc(runFor(now - t))}</span></span>`; };
   const dayKey = new Intl.DateTimeFormat("en-CA", { timeZone: "Europe/Berlin" });
-  const hm = (t) => (Number.isFinite(t) ? hhmm.format(new Date(t)) : "earlier"); // D176: a time for the badges
+  const hm = (t) => (Number.isFinite(t) ? hhmm.format(new Date(t)) : "earlier"); // a time for the badges
   const KZ = { London: "London", NYAM: "NY AM", NYPM: "NY PM", Out1: "After London", Out2: "NY midday", Out3: "After NY PM", Asia: "Asia" };
   const SESS = { London: "London", NYAM: "NY AM", NYPM: "NY PM" };
   // the steps: the class, the word, the order (the furthest first in a group), the icon
-  const STEP = { near: ["near", "Near the level", 0, "i-search"], forming: ["forming", "Setting up", 1, "i-hourglass"], entry: ["order", "Waiting for entry", 2, "i-clock"], active: ["intrade", "In trade", 3, "i-pulse"], expired: ["ended", "Ended", -1, "i-x"] }; // D162; the trader: "a better name than forming": near, before the take
+  const STEP = { near: ["near", "Near the level", 0, "i-search"], forming: ["forming", "Setting up", 1, "i-hourglass"], entry: ["order", "Waiting for entry", 2, "i-clock"], active: ["intrade", "In trade", 3, "i-pulse"], expired: ["ended", "Ended", -1, "i-x"] }; //; the trader: "a better name than forming": near, before the take
   const TIP = { near: "Price stands within a quarter percent of the window's reference level. Nothing is taken yet: the setup would start with the take and the turn.", forming: "The level was taken. The turn has not closed yet, so there is no position.", order: "The setup confirmed. The entry order waits for price to reach it.", intrade: "Price filled the entry. The trade runs to its stop or its target." };
   let loaded = false;
   const px = (p) => (Number.isFinite(p) ? String(+(+p).toPrecision(6)) : "");
@@ -29,7 +29,7 @@
   const pct = (x) => (x == null ? "" : Math.round(100 * x) + "%");
   const ic = (id) => `<svg class="ic sm" aria-hidden="true" focusable="false"><use href="#${id}"/></svg>`;
   const family = (s) => String(s || "").replace(/ \((forming|near)\)$/, "").split(", ")[0];
-  // D158, the trader: "I closed my laptop and when I reopened it it shows trades that already closed as still in trade ... no stale
+  // the trader: "I closed my laptop and when I reopened it it shows trades that already closed as still in trade ... no stale
   // information": the server says when its detector last ran and whether it is catching up (after a wake or a start); the page
   // shows Catching up only when the server says so (it was shut down or the computer slept): the page's own clock decides nothing
   // (the trader: "now every time I get out of the page it runs": a background tab's timers run once a minute), leaving the page
@@ -38,7 +38,7 @@
   // it shows the rows it has and says it is still catching up (with the detector's error, if one)
   let status = null, again = 0;
   const serverCatching = () => !!(status && status.detector && status.catchingUp);
-  // D182, the trader: "the catching up is so buggy and not smooth and blocks me and I just want one indication of it": Live never
+  // the trader: "the catching up is so buggy and not smooth and blocks me and I just want one indication of it": Live never
   // waits for it (its rows are already settled from the fresh minutes and refresh every 5 seconds while it runs), and the top
   // bar's status chip is its one indication (shell.js)
   let rows = [], done = [], ended = [], fams = new Map(), timer = 0, shown = false, feed = null, watchSig = "", step = "", coin = "";
@@ -62,23 +62,23 @@
   // one trade, several variants of a family: shown once (they see the same entry)
   function dedupe(list) {
     const by = new Map();
-    // D177: of a family's variants on one entry, the one the server counts and the book takes is the one kept
+    // of a family's variants on one entry, the one the server counts and the book takes is the one kept
     const score = (f) => (isMine(f) ? 2 : f.folded ? 0 : 1);
     for (const f of list) { const k = f.entry ? `${family(f.setup)}|${f.coin}|${f.side}|${f.orderAt}|${f.entry}` : `${family(f.setup)}|${f.coin}|${f.side}|${f.kz}|${f.touchAt || f.orderAt}`; if (!by.has(k) || score(f) > score(by.get(k))) by.set(k, f); }
     return [...by.values()];
   }
-  // D160 (1), the trader: "the same coin triggers two or three forming trades and I don't know who to trust". Measured on the 4
+  // the trader: "the same coin triggers two or three forming trades and I don't know who to trust". Measured on the 4
   // years' 9,000 trades: 6 percent of the takes (one coin, one level touched at one moment) are traded by more than one family,
   // 70 percent of those on opposite sides; the family the record ranks first won 56 percent of them, the others 50; when they
   // disagree the first one won 55 (51 in 2026), against 59 for a take one family has alone. So a take shows once: its best
   // ranked reading, the others under it, and a disagreement said on the row.
   const rankOf = (f) => (fams.get(family(f.setup)) || {}).rank || 1e9;
-  // D165, the trader: "the table shows one trade, when I click it the sidebar shows more trades": one fold for both, the variants
+  // the trader: "the table shows one trade, when I click it the sidebar shows more trades": one fold for both, the variants
   // of a family once, then one reading a take (rank: the family's rank, smaller first)
   function fold(list, rank) { const was = rankFn; rankFn = rank || null; try { return oneReading(dedupe(list)); } finally { rankFn = was; } }
   let rankFn = null;
   let book = null, all = [], loadFail = "";
-  // D177, the trader: "the forming trades should be collapsed ... in trade today also can be collapsed": each section folds,
+  // the trader: "the forming trades should be collapsed ... in trade today also can be collapsed": each section folds,
   // Setting up shut by default, the others open, each viewer's choice remembered
   const SEC_KEY = (sec) => `nexus-day-${sec === "forming" ? "forming" : `sec-${sec}`}`;
   const secOpen = (sec) => { try { const v = localStorage.getItem(SEC_KEY(sec)); if (v) return v === "open"; } catch (e) { /* storage blocked */ } return sec !== "forming" && sec !== "ended"; };
@@ -91,7 +91,7 @@
     paint();
     const nb = document.querySelector(`[data-sec-toggle="${sec}"]`); if (nb) nb.focus();
   });
-  // D177: why a trade the system entered is not one to take, in a few words
+  // why a trade the system entered is not one to take, in a few words
   const skipWhy = (f) => {
     const w = (f.book && f.book.why) || {}, t = (ms) => (Number.isFinite(ms) ? hhmm.format(new Date(ms)) : "earlier");
     if (f.folded) return f.folded.why === "same take" ? "Another setup read the same take: the system takes it once" : `${f.coin} already has a trade open`;
@@ -112,13 +112,13 @@
   const pct2 = (x) => `${x > 0 ? "+" : ""}${+(+x).toFixed(2)}%`;
   const sideW = (f) => (f.side === 1 ? "long" : "short");
   const fmtDay = new Intl.DateTimeFormat("en-GB", { timeZone: "Europe/Berlin", day: "numeric", month: "short" });
-  // D177: a trade the book takes: open in it, next (it fits now) or after (it fits once the open trade closes)
+  // a trade the book takes: open in it, next (it fits now) or after (it fits once the open trade closes)
   const isMine = (x) => !!(x && x.book && (x.book.book === "next" || x.book.book === "after" || (x.book.book === true && x.entry > 0 && !(x.result && Number.isFinite(x.result.R)))));
   const openMine = () => all.filter((f) => f.book && f.book.book === true && f.entry > 0 && !(f.result && Number.isFinite(f.result.R))).sort((x, y) => x.orderAt - y.orderAt);
-  // D179: the day starts at midnight Berlin time (the server's book says when the next one starts)
+  // the day starts at midnight Berlin time (the server's book says when the next one starts)
   const nextDay = () => (book && book.today && book.today.nextDay ? hhmm.format(new Date(book.today.nextDay)) : "00:00");
   const leftTo = (t) => { const m = Math.max(0, Math.round((t - Date.now()) / 60000)); return m >= 60 ? `${Math.floor(m / 60)}h ${String(m % 60).padStart(2, "0")}m` : `${m}m`; };
-  // D177, the trader: "the text is so summarized ... I trade with full account money", then "use the same rows style instead
+  // the trader: "the text is so summarized ... I trade with full account money", then "use the same rows style instead
   // of text ... in a minified way", and the account "better than just text": the account in tiles, then one small table in the
   // detector table's look with fewer columns: Your trade (what to do in its header) and Next (what is yours once it closes)
   const MINE_COLS = 10;
@@ -128,7 +128,7 @@
     const head = `<colgroup><col class="c-mkt"><col class="c-side"><col class="c-since"><col class="c-trig"><col class="c-px"><col class="c-px"><col class="c-px"><col class="c-close hide-narrow"><col class="c-r"><col class="c-prog"></colgroup><thead><tr><th scope="col">Market</th><th scope="col">Side</th><th scope="col">Since</th><th scope="col" class="num">Entry</th><th scope="col" class="num">Stop</th><th scope="col" class="num">Target</th><th scope="col" class="num">Price</th><th scope="col" class="num hide-narrow">Closes today${INFO("How often the backtest’s trades of this setup and stop size that ran this long closed before midnight Berlin, and by when half of them had. Grey: a setup not entered yet, read as if it entered now.")}</th><th scope="col" class="num">Open R</th><th scope="col">Progress</th></tr></thead>`;
     const sec = (name, icon, note) => `<tr class="sec"><td colspan="${MINE_COLS}"><span class="sec-name">${ic(icon)}${name}</span>${note ? `<span class="sec-note">${note}</span>` : ""}</td></tr>`;
     const empty = (t) => `<tr><td colspan="${MINE_COLS}" class="mine-empty"><span>${t}</span></td></tr>`;
-    // D179, the trader: "a feeling of dashboard with charts and cards ... reduce duplication", then "you can do way better and
+    // the trader: "a feeling of dashboard with charts and cards ... reduce duplication", then "you can do way better and
     // optimize and make it more comprehensive": three cells in the panel's own look, each a headline number, then its facts as
     // label and value rows on one grid (every value on one right edge), and one small picture: the account's path between the
     // floor and the target, today's use of the day limit, the forward test's last results as squares.
@@ -190,7 +190,7 @@
     }
   }
   function oneReading(list) {
-    // D176: the reading the server counts leads its take (server.forward_folds, the backtest's order); the others go under it
+    // the reading the server counts leads its take (server.forward_folds, the backtest's order); the others go under it
     const rankOf_ = (f) => (f.folded && f.folded.why === "same take" ? 1e12 : (rankFn || rankOf)(f));
     const by = new Map();
     for (const f of list) {
@@ -209,20 +209,20 @@
       ]);
       if (b && b.families) fams = new Map(b.families.map((x) => [x.family, x]));
       status = a.status || null;
-      book = a.book || null; // D177: the trader's book (server/trader_book.py): its account and today's budget
+      book = a.book || null; // the trader's book (server/trader_book.py): its account and today's budget
       all = (a.findings || []).filter((f) => f.source === "live");
-      // D154: only the setups the program knows (a family with a record); a row the detector could not name stays out
-      // D157: a retired setup's forming rows leave Live (a trade it already entered runs on to its end)
+      // only the setups the program knows (a family with a record); a row the detector could not name stays out
+      // a retired setup's forming rows leave Live (a trade it already entered runs on to its end)
       const retired = (root.NexusAlerts && NexusAlerts.settings && NexusAlerts.settings.retired) || [];
       const known = (f) => !fams.size || fams.has(family(f.setup));
-      // D157, the trader: "they're supposed to be forming but I see No trade, then why show them": a setup that ended without a
+      // the trader: "they're supposed to be forming but I see No trade, then why show them": a setup that ended without a
       // trade (its window over, or its turn closed without its conditions) leaves Live
-      // D182, the trader: "please solve the problem fully between forward, and topbar and footer and my trades and forming and next
+      // the trader: "please solve the problem fully between forward, and topbar and footer and my trades and forming and next
       // trades and carried over": Live shows and counts what the system trades, as Forward does (one trade per take, one per coin
       // at a time, server.forward_folds): a reading it does not count leaves Live's rows, cards and counts (its take's page names
       // it); your own trades always stay
       rows = oneReading(dedupe((a.findings || []).filter((f) => isOpen(f) && f.live.state !== "expired")).filter((f) => known(f) && !(retired.includes(family(f.setup)) && !(f.entry > 0)))).filter((f) => !f.folded || isMine(f));
-      // D182, the trader: "some forming trades appear and disappear in the live table": a setting up row that ended without a trade
+      // the trader: "some forming trades appear and disappear in the live table": a setting up row that ended without a trade
       // stays 30 minutes in its own section at the foot, shut by default, its reason on the row, then leaves
       const nowMs = Date.now();
       ended = oneReading(dedupe((a.findings || []).filter((f) => f.source === "live" && !(f.entry > 0) && f.live && f.live.state === "expired" && nowMs - (f.live.expiredAt || 0) < 30 * 60000)).filter((f) => known(f) && !retired.includes(family(f.setup))));
@@ -247,16 +247,16 @@
   function openOf(f) {
     const p = prices.get(f.coin);
     if (!(f.entry > 0) || !Number.isFinite(p) || typeof NexusTradeState === "undefined") return null;
-    return NexusTradeState.openPnl({ dir: f.side, entry: f.entry, stop: f.stop, target: f.target, gross: true }, p); // R only (D52)
+    return NexusTradeState.openPnl({ dir: f.side, entry: f.entry, stop: f.stop, target: f.target, gross: true }, p); // R only
   }
-  // D157, the trader: "many columns are empty, put a small dash there": an empty cell says so with a quiet hyphen
+  // the trader: "many columns are empty, put a small dash there": an empty cell says so with a quiet hyphen
   const NIL = '<span class="nil" aria-label="none">-</span>';
-  // D166: a forming or near row has a level and the closes it waits for, no position: its price shows beside them
+  // a forming or near row has a level and the closes it waits for, no position: its price shows beside them
   const planOf = (f) => (!(f.entry > 0) && f.live && (f.live.state === "forming" || f.live.state === "near") && f.plan && f.plan.level > 0 ? f.plan : null);
-  // D165, the trader: "it's not visible what it's waiting for ... a progress indicator for the forming": before the trade, the
+  // the trader: "it's not visible what it's waiting for ... a progress indicator for the forming": before the trade, the
   // Progress column is the setup's four steps (near the level, the level taken, the turn closed, in the trade), the ones done
   // filled, and the status says the next one in words
-  // D166, the trader: "why 4 and not 3?": every running setup enters at the close of its turn, so the turn closing and the trade
+  // the trader: "why 4 and not 3?": every running setup enters at the close of its turn, so the turn closing and the trade
   // starting are one moment: three steps (an order waiting for its price, the London setup's, counts as still at the level)
   const STEPS = ["Near the level", "Level taken", "In trade"];
   const stepNo = (f) => { const st = f.live && f.live.state; return st === "near" ? 1 : st === "forming" || st === "entry" ? 2 : st === "active" ? 3 : 0; };
@@ -268,7 +268,7 @@
     if (st === "near") return pl.level > 0 ? `Waits for price to take ${px(pl.level)}` : "Waits for the level to be taken";
     if (st === "forming") {
       const w = up ? "above" : "below", n5 = pl.need5 > 0 ? `5m close ${w} ${px(pl.need5)}` : "", n15 = pl.need15 > 0 ? `15m close ${w} ${px(pl.need15)}` : "";
-      const moved = pl.triggerFrom > 0 ? ` (moved from ${px(pl.triggerFrom)}${pl.movedAt ? ` at ${hhmm.format(new Date(pl.movedAt))}` : ""}, the position with it)` : ""; // D181
+      const moved = pl.triggerFrom > 0 ? ` (moved from ${px(pl.triggerFrom)}${pl.movedAt ? ` at ${hhmm.format(new Date(pl.movedAt))}` : ""}, the position with it)` : "";
       return n5 || n15 ? `Waits for a ${[n5, n15].filter(Boolean).join(" or ")}${moved}` : `Waits for a new ${up ? "swing high" : "swing low"} to close past`;
     }
     return st === "entry" ? `Waits for price at ${px(f.entry)}` : "";
@@ -281,12 +281,12 @@
       v && inTrade && typeof gaugeHtml === "function" ? gaugeHtml(v) : stepNo(f) && stepNo(f) < 3 ? stepsHtml(f) : v && typeof gaugeHtml === "function" ? gaugeHtml(v) : NIL,
     ];
   };
-  // D157: a trade in play is tinted by where it stands: light green above its entry, light red under it
+  // a trade in play is tinted by where it stands: light green above its entry, light red under it
   // the trader: "even if it's minus 0.01R it should be red ... below zero red, above zero green" (no dead band around the entry)
   const toneOf = (f) => { const v = openOf(f); return v && f.live && f.live.state === "active" && v.r !== 0 ? (v.r > 0 ? "up" : "down") : ""; };
   // the position's prices: the trade's own, a forming one's plan in grey (the position if the turn closed now), else a hyphen
-  // D173: a forming row shows its expected position in the same columns, marked as expected (the trade's own once it enters)
-  // D179, the trader: "keep the trend and closes today (improved for closes today)", then "no need for trend, and keep the R
+  // a forming row shows its expected position in the same columns, marked as expected (the trade's own once it enters)
+  // the trader: "keep the trend and closes today (improved for closes today)", then "no need for trend, and keep the R
   // next to progress": one short neutral line, the detail in the tooltip. Closes today: of the backtest's trades of its setup and stop size that ran this long, the share that closed
   // before midnight Berlin and by when half had (server/trade_watch.py); a setup not entered yet is read as if it entered now
   // at its planned stop, in grey
@@ -315,17 +315,17 @@
   }
   function paintBar() {
     const n = (k) => rows.filter((f) => (!coin || f.coin === coin) && (!k || stepOf(f)[0] === k)).length;
-    // D154: the program's setups enter at the confirmation's close (a market entry), so a trade goes from Forming to In trade; the
+    // the program's setups enter at the confirmation's close (a market entry), so a trade goes from Forming to In trade; the
     // step between (an entry at a price that must come back first) shows only while a trade is in it
     $("dayFilter").innerHTML = [["", "All"], ["forming", "Setting up"], ["order", "Waiting for entry"], ["intrade", "In trade"]].filter(([k]) => k !== "order" || n(k) || step === k).map(([k, w]) => `<button type="button" data-step="${k}" aria-pressed="${step === k}"${TIP[k] ? ` data-tip="${TIP[k]}"` : ""}>${w} <span class="n">${n(k)}</span></button>`).join("");
     const coins = [...new Set(rows.map((f) => f.coin))].sort(), sel = $("dayCoin");
     if (coin && !coins.includes(coin)) coin = "";
     sel.innerHTML = `<option value="">All coins</option>` + coins.map((c) => `<option${c === coin ? " selected" : ""}>${esc(c)}</option>`).join("");
   }
-  // D154: nothing is shown before it is known: until the first load the cards keep their skeleton, the bar and the table show
+  // nothing is shown before it is known: until the first load the cards keep their skeleton, the bar and the table show
   // grey bars where the rows will be
   function skeleton() {
-    // D166, the trader: "the skeletons ... are horribly broken": the loaded layout's own pieces, their numbers grey until known
+    // the trader: "the skeletons ... are horribly broken": the loaded layout's own pieces, their numbers grey until known
     $("dayFilter").innerHTML = [["All", true], ["Setting up"], ["In trade"]].map(([w, on]) => `<button type="button" disabled aria-pressed="${!!on}">${w} <span class="n skel-n"></span></button>`).join("");
     const sel = $("dayCoin"); if (sel && !sel.options.length) sel.innerHTML = `<option value="">All coins</option>`;
     const bar = (w) => `<span class="skel-bar" style="width:${w}%"></span>`, row = `<tr class="skel-row" aria-hidden="true">${[60, 50, 60, 40, 60, 60, 60, 60, 50, 50, 60, 70].map((w, i) => `<td${[2, 3, 5, 6, 8, 10].includes(i) ? ' class="hide-narrow"' : ""}>${bar(w)}</td>`).join("")}</tr>`;
@@ -335,7 +335,7 @@
     paintAcct();
     { const ft = $("dayFoot"), it = (w) => `<span class="day-foot-i"><span class="skel-bar" style="width:${w}px"></span></span>`; if (ft) ft.innerHTML = [200, 118, 150, 180, 96].map(it).join("") + `<span class="day-foot-gap"></span>` + it(133); } // the footer's items at their measured widths: they wrap as the loaded ones do
   }
-  // D182: the day's windows from midnight Berlin: the part of yesterday's After NY PM that runs past midnight (00:00 to 02:00) is
+  // the day's windows from midnight Berlin: the part of yesterday's After NY PM that runs past midnight (00:00 to 02:00) is
   // today's first card, so every trade entered today stands on a card, as the footer and Forward count it
   function cardsOf(now) {
     const list = NexusKillzones.day ? NexusKillzones.day(now) : NexusKillzones.board(now);
@@ -355,7 +355,7 @@
     if (root.NexusKillzones) {
       $("dayKz").innerHTML = cardsOf(now).map((c) => {
         const mine = (f) => inWindow(f, c);
-        // D182 (the trader: "what the hell is going on here"): a setup setting up belongs to the window it waits in, wherever its
+        // (the trader: "what the hell is going on here"): a setup setting up belongs to the window it waits in, wherever its
         // level was taken (a "before NY PM" setup took its level hours before); an entered trade to the window it entered in
         const waitsHere = (f) => (KZ[f.kz] === SESS[c.sess] || f.kz === c.sess) && c.status !== "finished" && !c.tail;
         // the trader: "open means they entered": the card counts the trades in, the orders waiting, the setups forming apart.
@@ -370,25 +370,25 @@
         const parts = [inTrade ? `<b>${inTrade}</b> in trade` : "", waiting ? `<b>${waiting}</b> waiting` : "", formingN ? `<b>${formingN}</b> setting up` : "", nearN ? `<b>${nearN}</b> near` : "", closed ? `<b>${closed}</b> closed${info}` : ""].filter(Boolean).map((x) => `<span class="nw">${x}</span>`);
         // the trader: a window that has not opened yet says "-", one that is open or over and had none says No trades
         const counts = parts.length ? parts.join('<span class="sep"> · </span>') : c.status === "upcoming" ? '<span class="nil" aria-label="not open yet">-</span>' : "No trades";
-        // D157, the trader: "they're not aligned ... no need to say finished ... I don't need the now": every card the same rows, the
+        // the trader: "they're not aligned ... no need to say finished ... I don't need the now": every card the same rows, the
         // name, the time, the trades open in it and the trades of today's window that closed; the bar says how far it is
         const fr = c.status === "active" ? Math.min(1, Math.max(0, (now - c.start) / (c.end - c.start))) : c.status === "finished" ? 1 : 0;
         return `<article class="kz ${c.status}${c.gap ? " gap" : ""}" aria-label="${esc(c.name)}${c.gap ? ", between the killzones" : ""}"><h3>${esc(c.name)}</h3><p class="t">${c.startText} to ${c.endText}<span class="tz"> Berlin</span></p><p class="c">${counts}</p><div class="bar" aria-hidden="true"><span style="width:${(fr * 100).toFixed(1)}%"></span></div></article>`;
       }).join("");
     }
     paintBar();
-    const mineOpen = new Set(openMine().map((f) => f.id)); // D177, the trader: "I'm already in it and I see it in the top section"
+    const mineOpen = new Set(openMine().map((f) => f.id)); // the trader: "I'm already in it and I see it in the top section"
     const list = rows.filter((f) => !mineOpen.has(f.id) && (!coin || f.coin === coin) && (!step || stepOf(f)[0] === step));
     const COLS = 12;
     const cols = `<colgroup><col class="c-mkt"><col class="c-side"><col class="c-win hide-narrow"><col class="c-since hide-narrow"><col class="c-px"><col class="c-px hide-narrow"><col class="c-px hide-narrow"><col class="c-px"><col class="c-close hide-narrow"><col class="c-r"><col class="c-prog hide-narrow"><col class="c-st"></colgroup>`;
     const head = `<thead><tr><th scope="col">Market</th><th scope="col">Side</th><th scope="col" class="hide-narrow">Window</th><th scope="col" class="hide-narrow">Since</th><th scope="col" class="num">Entry</th><th scope="col" class="num hide-narrow">Stop</th><th scope="col" class="num hide-narrow">Target</th><th scope="col" class="num">Price</th><th scope="col" class="num hide-narrow">Closes today${INFO("How often the backtest’s trades of this setup and stop size that ran this long closed before midnight Berlin, and by when half of them had. Grey: a setup not entered yet, read as if it entered now.")}</th><th scope="col" class="num">Open R</th><th scope="col" class="hide-narrow">Progress<button type="button" class="info-i" data-tip="Where price sits between the stop on the left and the target on the right. The thin line is the entry." aria-label="Where price sits between the stop on the left and the target on the right. The thin line is the entry."><svg class="ic" aria-hidden="true" focusable="false"><use href="#i-info"/></svg></button></th><th scope="col">Status</th></tr></thead>`;
-    // D156: Backtest and Forward each with its own icon (the rail's), its trades and the share won
+    // Backtest and Forward each with its own icon (the rail's), its trades and the share won
     const rec = (p, word, icon) => `<span class="day-rec" data-tip="${word}: ${p && p.n ? `${p.n} closed trades, ${pct(p.win)} won` : "no closed trade yet"}">${ic(icon)}<span class="k">${word}</span> ${p && p.n ? `${p.n} · ${pct(p.win)}` : "none yet"}</span>`;
     // the families of a part of the list, the most trusted first; sec keeps a family folded apart in each section
     const rowHtml = (f) => {
           const [cls, word, , icon] = stepOf(f), t = sinceOf(f), [p, r, gg] = liveCells(f);
           const tone = toneOf(f);
-          return `<tr data-id="${esc(f.id)}" data-coin="${esc(f.coin)}"${tone ? ` class="${tone}"` : ""} tabindex="0" aria-label="${esc(`${f.coin} ${f.side === 1 ? "long" : "short"}, ${word}, open the review`)}"><td><span class="day-mkt"><b>${esc(f.coin)}</b><span class="k">/USD</span><span class="tf">${esc(f.tf)}</span></span></td><td><span class="side ${f.side === 1 ? "buy" : "sell"}">${ic(f.side === 1 ? "i-arr-up" : "i-arr-down")}${f.side === 1 ? "Long" : "Short"}</span></td><td class="hide-narrow">${esc(KZ[f.kz] || f.kz)}</td><td class="mono hide-narrow">${sinceCell(t)}</td><td class="num">${posCell(f, "entry")}</td><td class="num hide-narrow">${posCell(f, "stop")}</td><td class="num hide-narrow">${posCell(f, "target")}</td><td class="num live">${p}</td>${extraCells(f)}<td class="num live">${r}</td><td class="live hide-narrow">${gg}</td><td><span class="day-st day-${cls}"${cls === "ended" && f.live.why ? ` data-tip="${esc(f.live.why)}"` : ""}>${ic(icon)}${word}</span>${callOf(f)}</td></tr>`; // D173 (19.5), D177
+          return `<tr data-id="${esc(f.id)}" data-coin="${esc(f.coin)}"${tone ? ` class="${tone}"` : ""} tabindex="0" aria-label="${esc(`${f.coin} ${f.side === 1 ? "long" : "short"}, ${word}, open the review`)}"><td><span class="day-mkt"><b>${esc(f.coin)}</b><span class="k">/USD</span><span class="tf">${esc(f.tf)}</span></span></td><td><span class="side ${f.side === 1 ? "buy" : "sell"}">${ic(f.side === 1 ? "i-arr-up" : "i-arr-down")}${f.side === 1 ? "Long" : "Short"}</span></td><td class="hide-narrow">${esc(KZ[f.kz] || f.kz)}</td><td class="mono hide-narrow">${sinceCell(t)}</td><td class="num">${posCell(f, "entry")}</td><td class="num hide-narrow">${posCell(f, "stop")}</td><td class="num hide-narrow">${posCell(f, "target")}</td><td class="num live">${p}</td>${extraCells(f)}<td class="num live">${r}</td><td class="live hide-narrow">${gg}</td><td><span class="day-st day-${cls}"${cls === "ended" && f.live.why ? ` data-tip="${esc(f.live.why)}"` : ""}>${ic(icon)}${word}</span>${callOf(f)}</td></tr>`;
     };
     const families = (part, sec) => {
       const groups = new Map();
@@ -411,12 +411,12 @@
     const gone = step && step !== "forming" ? [] : ended.filter((f) => !coin || f.coin === coin);
     const body = section("In trade today", "i-pulse", playing, "play") + section("Carried over", "i-clock", carried, "carried") + section("Setting up", "i-hourglass", forming, "forming") + section("Ended without a trade, last 30 minutes", "i-x", gone, "ended") || `<tr><td colspan="${COLS}" class="day-empty"><span>${rows.length ? "No trade matches this filter." : "No trade open. The system checks the closed 5m candles every five minutes."}</span></td></tr>`;
     $("dayTable").innerHTML = cols + head + `<tbody>${body}</tbody>`;
-    paintAcct(); // D177
+    paintAcct();
     const th = $("dayTable").tHead; if (th) $("dayTable").style.setProperty("--day-th", th.getBoundingClientRect().height + "px"); // a family row sticks right under the header
     restack();
     paintFoot();
   }
-  // D157, the trader: "we don't have a footer in Live, there used to be one": a slim line of live facts under the table, what is
+  // the trader: "we don't have a footer in Live, there used to be one": a slim line of live facts under the table, what is
   // open, when the page last asked, when the detector looks next (every five minutes, 40 seconds after each 5m candle closes,
   // server/live_detect.py)
   function paintFoot() {
@@ -425,15 +425,15 @@
     const carried = rows.filter((f) => !isToday(f) && stepOf(f)[0] === "intrade").length;
     const carriedWaiting = rows.filter((f) => !isToday(f) && stepOf(f)[0] === "order").length;
     const item = (icon, text, tip) => `<span class="day-foot-i"${tip ? ` data-tip="${tip}"` : ""}>${ic(icon)}${text}</span>`;
-    // D158: a detector that fell behind (its runs failing) or a catch up past four minutes says so here, with its last check and
+    // a detector that fell behind (its runs failing) or a catch up past four minutes says so here, with its last check and
     // its error; Live keeps showing what it has
     const err = status && status.lastError ? ` The last error: ${esc(String(status.lastError).slice(0, 160))}` : "";
     const since = status && status.lastRunAt ? hhmm.format(new Date(status.lastRunAt)) : "";
     const behind = serverCatching() ? ""
       : status && (status.behind || status.lastError) && status.lastRunAt ? `<span class="day-foot-i day-behind" data-tip="The system's last check is older than it should be. It keeps trying.${err}">${ic("i-x")}Last check ${since}</span>` : "";
-    // D179, the trader: "footer to be optimized and rich with content": the system's own state (the counts of the day are in the
+    // the trader: "footer to be optimized and rich with content": the system's own state (the counts of the day are in the
     // cards above): when it last checked, the prices, the log, when it checks next (the day's reset is in the Today card)
-    // the trader, 2026-10-19: "in the footer I need the total trades, how many won, how many lost ... only today". D182, the trader:
+    // the trader, 2026-10-19: "in the footer I need the total trades, how many won, how many lost ... only today"., the trader:
     // "why footer says 8 wins and in forward says 5 ... keep footer only talking about today entry that closed": the trades that
     // entered today (Berlin) and closed, counted as Forward counts them (one per take, one per coin at a time: a folded reading
     // is not counted, server.forward_folds)
@@ -444,18 +444,18 @@
     const paused = !!(status && status.paused);
     const checked = paused ? item("i-pause", "Paused: nothing new is detected", "You paused the system in the top bar. Open trades still close by themselves.") : since ? item("i-check", `Checked at ${since}`, "The detector read the closed 5m candles of every coin then") : "";
     const fs = typeof KrakenFeed !== "undefined" ? KrakenFeed.state : "off", feedW = { live: "Prices live from Kraken", polling: "Prices every 5 seconds", reconnecting: "Prices reconnecting", connecting: "Prices connecting" }[fs] || "Prices from Kraken";
-    // a setup near its level shows only here and on its card (D162): the Forward test card counts in trade and setting up
+    // a setup near its level shows only here and on its card: the Forward test card counts in trade and setting up
     const near = n("near") ? item("i-search", `${n("near")} near a level today`, TIP.near) : "";
     el.innerHTML = behind + day + near + checked + item("i-chart", feedW) + (carried ? item("i-clock", `${carried} carried over from earlier days`) : "") + (carriedWaiting ? item("i-clock", `${carriedWaiting} carried over waiting`) : "")
       + `<button type="button" class="day-foot-i day-log-btn" id="dayLogBtn">${ic("i-list")}<span>Today's log</span></button>`
       + `<span class="day-foot-gap"></span>`
       + (paused ? "" : item("i-zap", `<span>Next check in <span id="dayNext">${left(next - now)}</span></span>`, `The system checks the closed 5m candles every five minutes, next at ${hhmm.format(new Date(next))}`));
   }
-  // D168, the trader: "a couple of them was forming and then they disappeared all of a sudden. There's no assurance on what's
+  // the trader: "a couple of them was forming and then they disappeared all of a sudden. There's no assurance on what's
   // going on behind the scenes": the day of the system, each moment at its minute (GET /api/live/log): the checks, every setup
   // that started forming and how it ended, every entry and exit. Nothing on Live changes; the log is a dialog from the footer.
-  const LOG_KIND = { forming: ["i-hourglass", "Setting up"], ended: ["i-x", "No trade"], entry: ["i-pulse", "Entered"], won: ["i-check", "Won"], lost: ["i-x", "Lost"], check: ["i-zap", "Check"], error: ["i-x", "Check failed"], moved: ["i-zap", "Kept as shown"], late: ["i-clock", "Shown late"] }; // D173
-  // D179, the trader: "Today's log is so unfriendly it should be improved in its layout and have a comprehensive content and
+  const LOG_KIND = { forming: ["i-hourglass", "Setting up"], ended: ["i-x", "No trade"], entry: ["i-pulse", "Entered"], won: ["i-check", "Won"], lost: ["i-x", "Lost"], check: ["i-zap", "Check"], error: ["i-x", "Check failed"], moved: ["i-zap", "Kept as shown"], late: ["i-clock", "Shown late"] };
+  // the trader: "Today's log is so unfriendly it should be improved in its layout and have a comprehensive content and
   // more advanced with filters": the day of the system, any day (the arrows), filtered by what happened (your trades, setting
   // up, entered, closed, no trade, the checks), by coin and by words; counts on every filter; each event at its minute with its
   // market, side, window and setup, your own trades marked, a trade's setup a link to its page.
@@ -518,7 +518,7 @@
   });
   document.addEventListener("change", (e) => { if (e.target.id === "dayLogCoin") { logCoin = e.target.value; paintLog(); } });
   document.addEventListener("input", (e) => { if (e.target.id === "dayLogQ") { logQ = e.target.value.trim().toLowerCase(); paintLog(); } });
-  // D157, the trader: "the timing should be live, the seconds should tick": the footer's two clocks move every second
+  // the trader: "the timing should be live, the seconds should tick": the footer's two clocks move every second
   const left = (ms) => { const s = Math.max(0, Math.round(ms / 1000)); return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, "0")}`; };
   let tick = 0, lastTick = 0;
   document.addEventListener("visibilitychange", () => { if (shown && !document.hidden) load(); }); // back to the tab: fresh at once
@@ -534,19 +534,19 @@
     }, 1000);
   }
   const hms = new Intl.DateTimeFormat("en-GB", { timeZone: "Europe/Berlin", hour: "2-digit", minute: "2-digit", second: "2-digit" });
-  // D157: the family rows stack under each other while the table scrolls (ui-kit.js stackRows)
+  // the family rows stack under each other while the table scrolls (ui-kit.js stackRows)
   function restack() { if (typeof stackRows === "function") stackRows(document.querySelectorAll("#dayTable tr.grp"), 44); }
   addEventListener("resize", () => { if (shown) restack(); });
-  // D177: a row of the panel opens its trade, by mouse or key, as a row of the detector's table
+  // a row of the panel opens its trade, by mouse or key, as a row of the detector's table
   document.addEventListener("click", (e) => { const tr = e.target.closest && e.target.closest("#dayMine tr[data-id]"); if (tr) openRow(tr); });
   document.addEventListener("keydown", (e) => { if ((e.key === "Enter" || e.key === " ") && e.target.matches && e.target.matches("#dayMine tr[data-id]")) { e.preventDefault(); openRow(e.target); } });
   function openRow(tr) { if (!tr || !tr.dataset.id) return; history.pushState({ nx: 1 }, "", "/live/trade/" + encodeURIComponent(tr.dataset.id)); readHash(); }
   const table = $("dayTable");
   if (table) {
     table.addEventListener("click", (e) => {
-      // D155: the whole family row folds and opens it, not only its name
+      // the whole family row folds and opens it, not only its name
       const row = e.target.closest("tr.grp"), g = row && row.querySelector("[data-group]");
-      // D157: a family row stuck above its own place scrolls back to it first; in its place a click folds or opens it
+      // a family row stuck above its own place scrolls back to it first; in its place a click folds or opens it
       if (g && !closed.has(g.dataset.group) && typeof stickyJump === "function" && stickyJump(row.cells[0])) return;
       if (g) { const k = g.dataset.group; if (closed.has(k)) closed.delete(k); else closed.add(k); paint(); const b = [...document.querySelectorAll("#dayTable [data-group]")].find((x) => x.dataset.group === k); if (b) b.focus(); return; }
       openRow(e.target.closest("tr[data-id]"));
@@ -557,8 +557,8 @@
   if (bar) bar.addEventListener("click", (e) => { const b = e.target.closest("[data-step]"); if (!b) return; step = b.dataset.step; paint(); const nb = $("dayFilter").querySelector(`[data-step="${step}"]`); if (nb) nb.focus(); });
   const sel = $("dayCoin");
   if (sel) sel.addEventListener("change", () => { coin = sel.value; paint(); });
-  // D166: the skeleton at once, not after the first answer
-  function show() { shown = true; ticking(true); if (!loaded) skeleton(); load(); clearInterval(timer); let n = 0; timer = setInterval(() => { n++; if (!document.hidden && (openMine().length || n % 3 === 0)) load(); }, 10000); } // D180: every 10 seconds while your trade is open (its close shows at once), else every 30
+  // the skeleton at once, not after the first answer
+  function show() { shown = true; ticking(true); if (!loaded) skeleton(); load(); clearInterval(timer); let n = 0; timer = setInterval(() => { n++; if (!document.hidden && (openMine().length || n % 3 === 0)) load(); }, 10000); } // every 10 seconds while your trade is open (its close shows at once), else every 30
   function hide() { shown = false; clearInterval(timer); ticking(false); watch(); }
   root.TodayView = { show, hide, paint, fold, get rows() { return rows; }, _price(c, p) { prices.set(c, p); paintPrices(c); } }; // _price: the tests set a live price
 })(window);

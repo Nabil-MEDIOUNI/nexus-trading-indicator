@@ -1,4 +1,4 @@
-// The trading concepts of the market map (docs/cockpit.md section 0.4), per timeframe, as events that carry two times:
+// The trading concepts of the market map, per timeframe, as events that carry two times:
 //   drawnAt  where it sits on the chart (a swing high sits on the candle that made the high)
 //   knownAt  the moment it became known: the close of the candle that confirmed it. The map at time t is every event with
 //            knownAt <= t, so nothing ever uses what was not known yet (the cut test in tests/concepts-map.test.js proves it).
@@ -17,7 +17,7 @@
   const MIN = 60000;
   const TF_MS = { "1m": MIN, "5m": 5 * MIN, "15m": 15 * MIN, "1h": 60 * MIN, "4h": 240 * MIN, "1d": 1440 * MIN, "1w": 10080 * MIN };
   const ST = O.SETTINGS;
-  // The pivot length of the swing structure: the trader's chart uses 10 on every timeframe (decision D20).
+  // The pivot length of the swing structure: the trader's chart uses 10 on every timeframe (decision).
   const swingLen = (tf) => (TF_MS[tf] < 60 * MIN ? ST.lowerLen : ST.swingLen);
   // Candles after which a run started from a window gives the same events as the full history (measured by the warm-up test).
   const WARMUP = { swing: 400, internal: 50, equal: 1200, session: 0, period: 2, fvg: 25, ema: 300 };
@@ -127,7 +127,7 @@
     return bars.map((b) => ({ id: `period|${tf}|${b.time}`, concept: "period", kind: "period", tf, drawnAt: b.time, knownAt: b.time + TF_MS[tf], high: b.high, low: b.low }));
   }
 
-  // ---- fair value gaps (engine/fvg.js, the trader's definition D19): known at the third candle's close, ended at the close through
+  // ---- fair value gaps (engine/fvg.js, the trader's definition): known at the third candle's close, ended at the close through
   function fvgEvents(bars, tf) {
     const out = [];
     if (!F) return out;

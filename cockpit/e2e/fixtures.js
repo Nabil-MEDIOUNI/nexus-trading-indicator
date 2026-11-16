@@ -39,7 +39,7 @@ async function startServer(env) {
     // No candle warmer: a test server never reaches the real Kraken and never holds a database file open in its temp folder.
     cwd: COCKPIT, env: { ...process.env, NEXUS_JOURNAL_DIR: dir, NEXUS_DEV_RELOAD: "0", NEXUS_WARM: "0", NEXUS_HISTORY: "0", NEXUS_SETUPS_FILE: path.join(dir, "setups.json"), NEXUS_HOLDS: path.join(dir, "holds.json"), ...env }, stdio: "ignore", windowsHide: true,
   });
-  // D167: written down, so the next run stops it if this run is stopped before its clean up (global-setup.js)
+  // written down, so the next run stops it if this run is stopped before its clean up (global-setup.js)
   try { fs.mkdirSync(path.join(__dirname, ".tmp"), { recursive: true }); fs.appendFileSync(path.join(__dirname, ".tmp", "servers.txt"), `${proc.pid} ${port}
 `); } catch (e) { /* the list is a help, never a failure */ }
   const url = `http://127.0.0.1:${port}`;
@@ -148,7 +148,7 @@ const test = base.extend({
   app: async ({ tvMock, serverEnv }, use) => { const s = await startServer({ NEXUS_TV_BRIDGE_MOCK: tvMock, ...serverEnv }); await use(s); await s.stop(); },
   baseURL: async ({ app }, use) => { await use(app.url); },
   // Every page gets the fake Kraken REST and WebSocket, so a test never reaches the real Kraken.
-  // D177: Live's Forming section is shut by default; the tests that work its rows open it (one test checks the default)
+  // Live's Forming section is shut by default; the tests that work its rows open it (one test checks the default)
   page: async ({ page }, use) => { await page.addInitScript(() => { try { if (!sessionStorage.getItem("nx-default-forming")) localStorage.setItem("nexus-day-forming", "open"); } catch (e) { /* storage blocked */ } }); await installKraken(page); page.socketCtl = await installSocket(page); await use(page); },
   socket: async ({ page }, use) => { await use(page.socketCtl); },
 });

@@ -166,7 +166,7 @@ function popContent(kind) {
 const COLS = { open: columnsFor("open"), history: columnsFor("history") };
 const EMPTY = { open: "No open trades. Add a trade you took with Add trade.", history: "No closed trades yet." };
 const HINT = { open: "Running until the stop or the take profit.", history: "One group per day, newest first." };
-// D148: both tables are on the page at once, each with its own groups, columns and sort
+// both tables are on the page at once, each with its own groups, columns and sort
 const listGroups = { open: dayGroups(() => "open", () => renderList()), history: dayGroups(() => "history", () => renderList()) };
 // below 1280px the style hides one column of each table (.hide-narrow), below 1024px the Open list's Now too: a day's row and
 // the empty line span only the columns shown
@@ -188,7 +188,7 @@ function sortBy(id, view = liveView) {
 function openKey(key) { const r = findRow(key); if (r) openDetail(r); }
 function menuItemsFor(key) {
   const r = findRow(key); if (!r) return [];
-  // D148: the Cockpit's chart is the chart, nothing is drawn on TradingView from the Journal any more
+  // the Cockpit's chart is the chart, nothing is drawn on TradingView from the Journal any more
   const list = [{ id: "copytrade", label: "Copy trade", icon: "copy" }];
   const e = journalById[key];
   if (e && e.reviewId) list.push({ id: "review", label: "Open the trade page", icon: "chart" });
@@ -205,7 +205,7 @@ function rowAction(act, key, el) {
 
 // The list controls. History has its filters, both lists can add a trade and export.
 let toolsView = "";
-// D148: the Open block holds Add trade and Export, the Closed block its filters; both are on the page at once
+// the Open block holds Add trade and Export, the Closed block its filters; both are on the page at once
 function renderTools() {
   if (toolsView === "both") return;
   toolsView = "both";
@@ -296,7 +296,7 @@ function renderMore(total, shown) {
 }
 // The killzone clock: three cards, with the trades of today that were entered in each.
 function renderStrip() {
-  if (!$("kzBoard")) return; // D153: the killzone cards left the Journal (the top bar says the killzone)
+  if (!$("kzBoard")) return; // the killzone cards left the Journal (the top bar says the killzone)
   const now = Date.now(), rows = allRows();
   const html = NexusKillzones.board(now).map((c) => {
     const inKz = (r) => r.sess === c.sess && confirmedAt(r) >= c.start && confirmedAt(r) < c.end + 60000;
@@ -332,7 +332,7 @@ function syncWatch(open) {
 const FEED_UI = { connecting: ["busy", "Connecting…"], live: ["on", "Live"], reconnecting: ["warn", "Reconnecting…"], polling: ["busy", "Polling every 5 seconds"], paused: ["", "Paused"], off: ["", ""] };
 function renderFeedState() {
   const [cls, txt] = FEED_UI[feed.state] || ["", ""];
-  void cls; void txt; // D157: the top bar's price state is every feed's together (shell.js, nexus:feeds)
+  void cls; void txt; // the top bar's price state is every feed's together (shell.js, nexus:feeds)
   const show = !!detailRow && !isClosedRow(detailRow) && feed.state !== "off";
   $("chartLive").hidden = !show;
   if (!show) return;
@@ -391,14 +391,14 @@ function schedulePaintStatus() {
   statusPaintQueued = true;
   requestAnimationFrame(() => { statusPaintQueued = false; if (detailRow) paintStatus(findRow(detailRow.key) || detailRow); });
 }
-// comma separated words to a list, each plain and short (D105)
+// comma separated words to a list, each plain and short
 const words = (s) => String(s || "").split(",").map((x) => x.trim().slice(0, 40)).filter(Boolean).filter((x) => !/^none$/i.test(x)).slice(0, 12);
 function updateJournalUI(r) {
   const e = journalById[r.key];
   $("openTradeInfo").hidden = !e || e.status !== "open";
   $("closedTradeInfo").hidden = !e || e.status !== "closed";
   if (!e) return;
-  // D143: the setup, how it felt, what went wrong, and the review this trade carries
+  // the setup, how it felt, what went wrong, and the review this trade carries
   const meta = [e.setup && `Setup: ${e.setup}.`, (e.emotions || []).length && `Felt: ${e.emotions.join(", ")}.`, (e.mistakes || []).length && `Went wrong: ${e.mistakes.join(", ")}.`].filter(Boolean);
   const m = $("tradeMeta"); m.hidden = !meta.length && !e.reviewId;
   setHTML(m, `${esc(meta.join(" "))}${e.reviewId ? ` <a class="lab-link" href="/trade/${encodeURIComponent(e.reviewId)}">Open its review</a>` : ""}`);
@@ -506,7 +506,7 @@ function announceResolved(e) {
   announced.add(mark);
   const win = kind === "target", side = e.dir === 1 ? "long" : "short", price = win ? e.target : e.stop;
   toast(`${win ? "Take profit" : "Stop loss"} hit: ${e.coin} ${side} at ${fmtPrice(price)}`, !win);
-  if (window.NexusAlerts && NexusAlerts.pushInbox) NexusAlerts.pushInbox("closed", `${win ? "Take profit" : "Stop loss"}: ${e.coin} ${side} at ${fmtPrice(price)}`, e.reviewId ? "/trade/" + encodeURIComponent(e.reviewId) : "/#jrClosed"); // D150
+  if (window.NexusAlerts && NexusAlerts.pushInbox) NexusAlerts.pushInbox("closed", `${win ? "Take profit" : "Stop loss"}: ${e.coin} ${side} at ${fmtPrice(price)}`, e.reviewId ? "/trade/" + encodeURIComponent(e.reviewId) : "/#jrClosed");
   notify(`${win ? "TAKE PROFIT" : "STOP LOSS"}: ${e.coin} ${side}`, `Price touched ${fmtPrice(price)}. The trade is closed.`);
 }
 function notify(title, body) {
@@ -575,7 +575,7 @@ function openAddDialog() {
   $("adCoin").innerHTML = WATCHLIST.map((c) => `<option>${c}</option>`).join("");
   for (const id of ["adEntry", "adStop", "adTarget", "adNote", "adShot", "adSetup", "adEmotions", "adMistakes"]) $(id).value = "";
   setText($("adShotName"), "No screenshot yet");
-  // D143: the setups' names, Found's and the Review's, offered for the Setup field
+  // the setups' names, Found's and the Review's, offered for the Setup field
   fetch("/api/lab/setups", { cache: "no-store" }).then((r) => r.json()).then((j) => { $("adSetupList").innerHTML = (j.setups || []).map((x) => `<option value="${esc(x.name)}"></option>`).join(""); }).catch(() => {});
   $("adTime").value = berlinInputValue(Date.now() - 30 * 60000);
   $("adDir").value = "1";
@@ -597,7 +597,7 @@ async function saveAdded(ev) {
       const data = await journalRequest("POST", {
         id, coin, tf: "5m", time, sess: NexusMarket.sessionOf(time) || "", dir, entry, stop, target, rewardR: Math.abs(target - entry) / Math.abs(entry - stop),
         source: "manual", status: "open", entryNote: $("adNote").value.trim(), entryScreenshot: file ? await fileToBase64(file) : null,
-        setup: $("adSetup").value.trim().slice(0, 120), emotions: words($("adEmotions").value), mistakes: words($("adMistakes").value), // D143: the ledger's fields
+        setup: $("adSetup").value.trim().slice(0, 120), emotions: words($("adEmotions").value), mistakes: words($("adMistakes").value), // the ledger's fields
       });
       journalById[id] = data.entry;
       $("addDialog").close();
@@ -718,7 +718,7 @@ async function loadTvDrawings() {
 }
 function setTvMessage(msg, isError) { const el = $("tvState"); if (!el) return; el.hidden = !msg; setText(el, msg || ""); el.style.color = isError ? "var(--neg)" : ""; }
 function renderTv(r) {
-  if (!$("detailTvBtn")) return; // D148: the drawer has no TradingView buttons; the functions stay for the Chart's bridge
+  if (!$("detailTvBtn")) return; // the drawer has no TradingView buttons; the functions stay for the Chart's bridge
   const btn = $("detailTvBtn"), rm = $("detailTvRemoveBtn"), drawn = !!tvLocal.drawn[r.key], busy = tvLocal.busy.has(r.key);
   rm.hidden = !drawn; $("detailTvOpenBtn").hidden = !drawn;
   btn.disabled = busy; btn.classList.toggle("busy", busy); btn.setAttribute("aria-busy", String(busy));
@@ -768,10 +768,10 @@ async function openInTradingView(r, btn) {
   try { await Activity.run(`Opening ${r.coin} in TradingView`, () => tvRequest("/api/tradingview/open", { key: r.key, time: confirmedAt(r) }), btn || $("detailTvOpenBtn")); toast("Opened in TradingView"); }
   catch (err) { toast(err.message, true); setTvMessage(err.message + (err.fix ? " " + err.fix : ""), true); }
 }
-// D148: the drawer's TradingView buttons are gone; the functions above stay for the Chart's own bridge
+// the drawer's TradingView buttons are gone; the functions above stay for the Chart's own bridge
 
 // ---------------------------------------------------------------- list and panel events
-// D148: Open and Closed are two blocks of one page; the view names the block the address and the keys point at
+// Open and Closed are two blocks of one page; the view names the block the address and the keys point at
 function setView(v, push) {
   if (!VIEWS.includes(v)) v = "open";
   if (v !== liveView) viewState.shown = PAGE;
@@ -779,13 +779,13 @@ function setView(v, push) {
   renderList();
   if (push !== false) { writeHash(); const block = $(v === "history" ? "jrClosed" : "jrOpen"); if (block && !$("journalTab").hidden) block.scrollIntoView({ block: "start", behavior: "smooth" }); }
 }
-// D153: the Journal's menu of blocks is gone (the page holds Open and Closed only)
-(document.getElementById("viewTabs") || document.createElement("div")).addEventListener("keydown", (e) => { // D148: the Open and History tabs are gone, the keys stay for the two blocks
+// the Journal's menu of blocks is gone (the page holds Open and Closed only)
+(document.getElementById("viewTabs") || document.createElement("div")).addEventListener("keydown", (e) => { // the Open and History tabs are gone, the keys stay for the two blocks
   const i = VIEWS.indexOf(liveView);
   const j = e.key === "ArrowRight" ? (i + 1) % VIEWS.length : e.key === "ArrowLeft" ? (i + VIEWS.length - 1) % VIEWS.length : e.key === "Home" ? 0 : e.key === "End" ? VIEWS.length - 1 : -1;
   if (j >= 0) { e.preventDefault(); setView(VIEWS[j]); document.querySelector(`#viewTabs [data-view="${VIEWS[j]}"]`).focus(); }
 });
-$("histTools").addEventListener("input", (e) => { // D148: the filters sit on the Closed block
+$("histTools").addEventListener("input", (e) => { // the filters sit on the Closed block
   const map = { fSearch: "q", fCoin: "coin", fExit: "exit" }, k = map[e.target.id];
   if (!k) return;
   viewState.shown = PAGE; viewState[k] = e.target.value;

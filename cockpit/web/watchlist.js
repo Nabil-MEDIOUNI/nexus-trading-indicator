@@ -1,4 +1,4 @@
-// The Chart's watchlist (D91, docs/cockpit.md 0.11 B): TradingView's right panel. Every market of engine/markets.js in three
+// The Chart's watchlist: TradingView's right panel. Every market of engine/markets.js in three
 // groups (Majors, Coins, Commodities and indices), each price at the market's own Kraken decimals, each row the coin, the last price, the 24h change and the 24h volume from Kraken's ticker; a click opens the
 // coin on the chart, Up and Down move through the list, a header sorts it. The panel is 300px wide, 220 to 480 by dragging its
 // edge (or the arrow keys on it), a double click puts it back; Alt+B folds it. Width, fold and sort are kept in this browser.
@@ -73,7 +73,7 @@ const WatchList = (function () {
     }
     if (flashes.length) { void flashes[0][0].offsetWidth; for (const [tr, cls] of flashes) tr.classList.add(cls); } // one layout pass restarts every flash
   }
-  function strip(coin) { // the market strip over the chart (D95): the coin on the chart, from the same ticker as the list
+  function strip(coin) { // the market strip over the chart: the coin on the chart, from the same ticker as the list
     const d = live.get(coin || current()), set = (id, v, cls) => { const e = $(id); if (!e) return; e.textContent = v; if (cls !== undefined) e.className = cls; };
     const sc = coin || current();
     set("mkLast", d && d.last != null ? price(d.last, sc) : "");

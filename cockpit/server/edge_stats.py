@@ -1,4 +1,4 @@
-"""The record of each setup family (D153): how many trades the backtest and the forward test closed, how many won, the R.
+"""The record of each setup family: how many trades the backtest and the forward test closed, how many won, the R.
 
 One trade is counted once per family: variants of a family often see the same entry (the same coin, side, order time and
 entry price), so they are folded together before counting. The trust rank orders the families by the evidence behind
@@ -15,7 +15,7 @@ def family_of(name, by_name):
     """The family of a setup's name: setups.json's own family, else the part before the first comma."""
     name = (
         str(name or "").replace(" (forming)", "").replace(" (near)", "")
-    )  # D162: a near row is its family too
+    )  # a near row is its family too
     fam = by_name.get(name)
     return fam or name.split(", ")[0]
 
@@ -33,7 +33,7 @@ def lower_bound(won, n, z=1.64):
 
 def _closed(f):
     r = f.get("result") or {}
-    # a loser shown with the stop that would have held is hindsight (D137): it never counts in a record
+    # a loser shown with the stop that would have held is hindsight: it never counts in a record
     return (
         isinstance(r.get("R"), (int, float))
         and f.get("entry")
@@ -41,11 +41,11 @@ def _closed(f):
     )
 
 
-FADE_N = 30  # D179: the last 30 forward trades
+FADE_N = 30  # the last 30 forward trades
 
 
 def fading(results, backtest_win):
-    """D179 (00_rules.md, Improving setups safely 1, and the early warning): the last FADE_N forward results clearly below the
+    """The early warning: the last FADE_N forward results clearly below the
     backtest: more than 10 points under its win rate and a one sided binomial chance under 5 percent of doing that badly at the
     backtest's rate. Only a flag for the review: it stops nothing. None while there are fewer than FADE_N forward trades."""
     last = list(results)[-FADE_N:]
@@ -67,8 +67,8 @@ def fading(results, backtest_win):
 
 
 def families(findings, setups, backtest=None):
-    """The families with their backtest and forward record, ranked most trusted first. D174: `backtest`, the families' four
-    year records written when the system was applied (04_setups/family-backtest.json), stands for the Backtest list's rows (the
+    """The families with their backtest and forward record, ranked most trusted first. `backtest`, the families' four
+    year records written when the system was applied (family-backtest.json beside setups.json), stands for the Backtest list's rows (the
     page holds only the newest of them), so the rank the gate used is the rank Live picks by."""
     by_name = {s.get("name"): s.get("family") for s in setups or [] if s.get("name")}
     out, seen, fwd = {}, set(), {}
@@ -167,7 +167,7 @@ def setup_key(f):
 
 
 def setups_ranked(findings, setups, fams=None, own=False):
-    """D173 (19.4), the trader: "ranking from 1 to 100 ... we need to know the families, it has to be obvious": every running setup
+    """The trader: "ranking from 1 to 100 ... we need to know the families, it has to be obvious": every running setup
     with its own backtest and forward record, numbered by the same trust as the families (1 the most trusted), with its family
     and the family's number."""
     by_key = {str(s.get("key") or "").lower(): s for s in setups or [] if s.get("key")}
@@ -182,7 +182,7 @@ def setups_ranked(findings, setups, fams=None, own=False):
         }
         for k, s in by_key.items()
     }
-    if own:  # D174: each setup's own four year record (setups.json), not the newest rows the page holds
+    if own:  # each setup's own four year record (setups.json), not the newest rows the page holds
         for k, s in by_key.items():
             if s.get("n"):
                 b = out[k]["backtest"]

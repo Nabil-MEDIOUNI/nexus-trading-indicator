@@ -1,4 +1,4 @@
-"""The order blocks of lab_eyes (D127) are the engine's (engine/order-blocks.js findOrderBlocks and annotate): the same zones on
+"""The order blocks of lab_eyes are the engine's (engine/order-blocks.js findOrderBlocks and annotate): the same zones on
 the same candles, on saved real candles and on random ones. Run with: npm run test:server"""
 
 import json

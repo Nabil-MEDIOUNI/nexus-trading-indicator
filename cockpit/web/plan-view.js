@@ -1,11 +1,11 @@
-// Plan of the day (D143, D148; the Chart's panel, the code keeps its name PlanView). D179, the trader: "improve plan of the day
+// Plan of the day (the Chart's panel, the code keeps its name PlanView)., the trader: "improve plan of the day
 // layout, it's so broken and super complicated and overloaded with text": three short parts in the panel's width, one line a
 // fact. The day's windows (NexusKillzones.day, the cards of Live), your day from the trader's book (server/trader_book.py: today
 // against the day limit, your trade, what is next), and the setups now (the counts, the trades in play, each one opening on
 // the chart). Everything reads Live's own data (/api/lab/findings?live=1&brief=1), every 30 seconds while the panel is open.
 (function (root) {
   const $ = (id) => document.getElementById(id);
-  const esc = (s) => String(window.NexusText ? NexusText.plainText(s) : s == null ? "" : s).replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]); // D105
+  const esc = (s) => String(window.NexusText ? NexusText.plainText(s) : s == null ? "" : s).replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]);
   const longDay = new Intl.DateTimeFormat("en-GB", { timeZone: "Europe/Berlin", weekday: "long", day: "numeric", month: "long" });
   const hhmm = new Intl.DateTimeFormat("en-GB", { timeZone: "Europe/Berlin", hour: "2-digit", minute: "2-digit" });
   const pct = (x) => `${x > 0 ? "+" : ""}${+(+x || 0).toFixed(2)}%`;

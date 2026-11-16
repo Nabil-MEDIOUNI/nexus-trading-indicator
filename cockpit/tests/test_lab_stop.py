@@ -1,5 +1,5 @@
-"""Stop Claude (D107; the trader, 2026-10-11: "i need to be able to stop claude from doing its thing ... in all claude
-interactions") and the talk wrapped up at the trader's word (D108: "what if i want to continue? i want to be able to wrap up
+"""Stop Claude (the trader, 2026-10-11: "i need to be able to stop claude from doing its thing ... in all claude
+interactions") and the talk wrapped up at the trader's word ("what if i want to continue? i want to be able to wrap up
 myself"). A slow stand-in for Claude: a stop ends its process at once and nothing of its answer is kept.
 Run with: npm run test:server"""
 
@@ -115,7 +115,7 @@ class FixedFlags(base.ServerCase):
         )
         self.assertEqual(
             server.lab_store.fix_system_notes(
-                server.LAB_DIR, "daily fvg", "D111, tests/drawn.test.js"
+                server.LAB_DIR, "daily fvg", "tests/drawn.test.js"
             ),
             1,
         )
@@ -124,7 +124,7 @@ class FixedFlags(base.ServerCase):
             ["Another miss"],
         )
         fixed = server.lab_store.system_notes(server.LAB_DIR, "fixed")
-        self.assertEqual(fixed[0]["fix"], "D111, tests/drawn.test.js")
+        self.assertEqual(fixed[0]["fix"], "tests/drawn.test.js")
 
 
 if __name__ == "__main__":

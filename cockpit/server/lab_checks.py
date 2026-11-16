@@ -1,9 +1,9 @@
-"""The entry checklist of a trade (docs/cockpit.md D83): the ten checks of docs/trading-rules.md in their order, each a fact
+"""The entry checklist of a trade (): the ten checks of docs/trading-rules.md in their order, each a fact
 with its minute, read from the market map and the 1m candles, never from Claude. Each check says ok (True: with the rule,
-False: against it, None: not read) and the fact. Which checks a setup must pass is the setup's script (D69), not this list.
+False: against it, None: not read) and the fact. Which checks a setup must pass is the setup's script, not this list.
 
 checklist(trade, chart, m1, by_tf=None, market=None) has the signature of lab_eyes.moments, so the server reads it the same way
-(server.trade_surroundings). market: {tf: {"events", "series"}, "state": {"rows": [{tf, swing, internal, ema}]}} (D82)."""
+(server.trade_surroundings). market: {tf: {"events", "series"}, "state": {"rows": [{tf, swing, internal, ema}]}}."""
 
 import math
 import lab_eyes as E
@@ -12,9 +12,11 @@ MIN, HOUR = E.MIN, E.HOUR
 TRADE_IN = ("London", "New York AM", "New York PM")
 WAY = {1: "up", -1: "down", 0: "mixed"}
 ORDINAL = {2: "second", 3: "third", 4: "fourth"}
-MAX_BACK = 3  # D89: a sweep closes back within 3 candles of the trade's timeframe of the one that reached the level
+MAX_BACK = 3  # a sweep closes back within 3 candles of the trade's timeframe of the one that reached the level
 DAY = 24 * 60 * MIN
-MAX_TRIGGER = 6  # D89: a trigger closed within 6 candles of the trade's timeframe before the order
+MAX_TRIGGER = (
+    6  # a trigger closed within 6 candles of the trade's timeframe before the order
+)
 FROM_TABLE = {
     "Daily": "1d",
     "4H": "4h",
@@ -76,7 +78,7 @@ def _rows(market, chart):
 
 
 def _named(names):
-    """A level as the line says it, with "the" unless it is yesterday's (D89: "the yesterday's" was said)."""
+    """A level as the line says it, with "the" unless it is yesterday's ("the yesterday's" was said)."""
     said = E._said(" / ".join(names))
     return f"{E._the(said)}{said}"
 
@@ -113,7 +115,7 @@ def _levels(chart, m1, at, market):
 
 
 def _sweep(trade, m1, lines, step):
-    """The sweep before the entry (D83, rule 4): the best ranked named level on the far side of the trade that price reached in
+    """The sweep before the entry (rule 4): the best ranked named level on the far side of the trade that price reached in
     the 3 hours before the entry, coming from the trade's side, and that a candle of the trade's timeframe then closed back on
     the trade's side of, before the entry. The level, the minute it was reached, the candle that closed back, and the extreme
     of the move from the reach to the entry."""
@@ -125,7 +127,7 @@ def _sweep(trade, m1, lines, step):
         p = lv["price"]
         if not risk or abs(p - e) > 3 * risk:
             continue
-        # D131: a sell sweeps a high, a buy a low (the stops sit above highs and under lows); a level with only the other
+        # a sell sweeps a high, a buy a low (the stops sit above highs and under lows); a level with only the other
         # side's names is one price already took, a retest of it is no sweep. A zone's edge or a line has no side.
         kinds = {k for n in lv["names"] if (k := E.level_side(n))}
         if kinds == {"low" if side == -1 else "high"}:
@@ -135,7 +137,7 @@ def _sweep(trade, m1, lines, step):
             and lv.get("takenAt") is not None
             and lv["takenAt"] < at - 3 * HOUR
         ):
-            continue  # D114, D133: a session level or a liquidity level taken before the window is gone, no level to sweep
+            continue  # a session level or a liquidity level taken before the window is gone, no level to sweep
         # every move beyond the level: from the first minute that reached it, coming from the trade's side, to the first
         # candle of the trade's timeframe that closed back; the last whole move before the entry counts
         reach, back, cur, moves = None, None, None, []
@@ -159,7 +161,7 @@ def _sweep(trade, m1, lines, step):
                 moves.append(reach[0])
         if reach is None:
             continue
-        # D124: the extreme of every move beyond it, from the first: a shallower touch after the trigger is the retrace, it
+        # the extreme of every move beyond it, from the first: a shallower touch after the trigger is the retrace, it
         # neither moves the sweep's extreme nor hides the trigger
         after = [r for r in rows if r[0] >= moves[0]]
         ext = (
@@ -187,9 +189,9 @@ def _sweep(trade, m1, lines, step):
         if best is None or key < best["key"]:
             best = got
     if best is not None and not best["late"]:
-        # D132: a better ranked level price took and held beyond, the sweep coming inside that move (BTC 30 Sep: the Asia low
+        # a better ranked level price took and held beyond, the sweep coming inside that move (BTC 30 Sep: the Asia low
         # taken at 08:14, held under to the 5m candle of 09:15, yesterday's New York PM low swept at 09:00 inside it; the
-        # trader: "the 08:10 touch counts, the change of character can come later"). Said with the sweep, the check as D89.
+        # trader: "the 08:10 touch counts, the change of character can come later"). Said with the sweep, the check as.
         held = [
             x
             for x in found
@@ -202,7 +204,7 @@ def _sweep(trade, m1, lines, step):
     brk = _break(trade, rows, lines, step, at)
     if best is None or brk is None:
         return best or brk
-    # D135: both a reversal and a continuation in the 3 hours: the stop says which the trade is, the one whose extreme it
+    # both a reversal and a continuation in the 3 hours: the stop says which the trade is, the one whose extreme it
     # protects (between the entry and the stop), the nearer to the stop when it protects both; neither, the reversal
     stop = trade["stop"]
 
@@ -214,7 +216,7 @@ def _sweep(trade, m1, lines, step):
 
 
 def _break(trade, rows, lines, step, at):
-    """D135, the continuation (docs/trading-rules.md step 6, "closed beyond the old high or low: a continuation setup, trade in
+    """The continuation (docs/trading-rules.md step 6, "closed beyond the old high or low: a continuation setup, trade in
     the direction of the sweep"): in the 3 hours before the order, the best ranked named level a candle of the trade's
     timeframe closed beyond in the trade's direction, from the other side, with no candle closing back before the order; its
     extreme is the pullback's, the most against the trade after the break. None when no level was broken so."""
@@ -296,7 +298,7 @@ def _break(trade, rows, lines, step, at):
 
 def _at_level(lines, p, risk):
     """The named level within a tenth of an R of a price, the nearest."""
-    # a tenth of an R to the tick: 121.4 - 121.38 is 0.0200000000000102 in floating point (D127)
+    # a tenth of an R to the tick: 121.4 - 121.38 is 0.0200000000000102 in floating point
     near = [
         lv
         for lv in lines
@@ -306,7 +308,7 @@ def _at_level(lines, p, risk):
 
 
 def _dist(d, price):
-    """A distance as the page says it (D131): the decimals of the price it is measured from (said with :g), and two significant
+    """A distance as the page says it: the decimals of the price it is measured from (said with :g), and two significant
     digits at least (0.0061 by a SOL price of 121.35, 0.00012 by ALGO's 0.12352, 193.5 by BTC's 82920.1)."""
     d = abs(d)
     if not d:
@@ -326,7 +328,7 @@ def _ord(n):
 
 
 def _range(market, at):
-    """The 4H dealing range at the entry (D90): the last 4H swing high and swing low known by then."""
+    """The 4H dealing range at the entry: the last 4H swing high and swing low known by then."""
     evs = ((market or {}).get("4h") or {}).get("events") or []
     sw = [
         x
@@ -352,7 +354,7 @@ def _range(market, at):
 
 
 def _day(trade, others):
-    """The trader's own trades of the entry's Berlin day before it (D90): which trade this is, the R of those closed before
+    """The trader's own trades of the entry's Berlin day before it: which trade this is, the R of those closed before
     it, the last one closed."""
     at = trade["entryTime"]
     day = E.berlin(at)[:-6]
@@ -386,7 +388,7 @@ def checklist(trade, chart, m1, by_tf=None, market=None, others=None):
     at, tf = (
         E.order_at(trade),
         str(trade.get("tf") or "5m").lower(),
-    )  # D130: read to the order
+    )  # read to the order
     step, say = E.TF_MS.get(tf, 5 * MIN), E.TF_SAY.get(tf, tf)
     e, s, g, side = trade["entry"], trade["stop"], trade["target"], trade["side"]
     risk = abs(e - s)
@@ -426,11 +428,11 @@ def checklist(trade, chart, m1, by_tf=None, market=None, others=None):
             v == side,
             f"{say} swing {WAY[v]}"
             + ("" if v == side else f": against the {word}")
-            # D127: the internal said when it differs (the trader's 5m CHoCH setup reads the 5m internal)
+            # the internal said when it differs (the trader's 5m CHoCH setup reads the 5m internal)
             + (f" ({say} internal {WAY[iv]})" if iv is not None and iv != v else ""),
         )
 
-    # 1b the range: a sell from the 4H premium, a buy from its discount (D90)
+    # 1b the range: a sell from the 4H premium, a buy from its discount
     rg = _range(market, at)
     if rg is None:
         put("range", None, "Not read: no 4H swing high and low known at the entry")
@@ -558,10 +560,10 @@ def checklist(trade, chart, m1, by_tf=None, market=None, others=None):
                 got.append((t + step, kind))
     trig = (
         max(got)[0] if got else None
-    )  # the close of the trigger's candle, for the leg (D127)
+    )  # the close of the trigger's candle, for the leg
     if got:
         t, kind = max(got)
-        late = at - t > MAX_TRIGGER * step  # D89: chasing
+        late = at - t > MAX_TRIGGER * step  # chasing
         put(
             "trigger",
             not late,
@@ -584,7 +586,7 @@ def checklist(trade, chart, m1, by_tf=None, market=None, others=None):
 
     # 7 the entry zone: the 0.5 of the leg, an FVG of the trade's direction, the order block
     if sw:
-        # D127: the leg runs to its extreme before the order filled: the trader draws the fib to where the leg ended, inside
+        # the leg runs to its extreme before the order filled: the trader draws the fib to where the leg ended, inside
         # the entry candle too (JTO 10 Oct: "the fib runs to the 08:31 low", filled 08:33, the candle of 08:30)
         fill = E.fill_at(trade, m1, at) or at
         legs = [r for r in m1 if sw["extAt"] <= r[0] < max(fill, at)] or [
@@ -660,13 +662,13 @@ def checklist(trade, chart, m1, by_tf=None, market=None, others=None):
             + (f": against the {word}" if against else ""),
         )
 
-    # 9 the stop: beyond the sweep's extreme (D135: the pullback's in a continuation)
+    # 9 the stop: beyond the sweep's extreme (the pullback's in a continuation)
     if sw:
         whose = "pullback's" if sw.get("kind") == "break" else "sweep's"
         d = _dist(s - sw["ext"], sw["ext"])
         hl = "high" if side == -1 else "low"
         beyond = (s - sw["ext"]) * -side > 0
-        # D127: the level the stop sits by (the PD level stop: "the PDH became a high confluence level for my stop loss")
+        # the level the stop sits by (the PD level stop: "the PDH became a high confluence level for my stop loss")
         by = _at_level(
             [x for x in E.live(lines) if (x["price"] - sw["ext"]) * -side > 0], s, risk
         )
@@ -693,16 +695,16 @@ def checklist(trade, chart, m1, by_tf=None, market=None, others=None):
     if E.berlin(at)[:3] in (
         "Sat",
         "Sun",
-    ):  # D90: crypto is thin on a weekend; a fact, not a fail
+    ):  # crypto is thin on a weekend; a fact, not a fail
         out["timing"]["fact"] += ", on a weekend (thin market)"
 
     # 10 the target: at least 1.5R, and the level it sits at
     if risk:
         r = abs(g - e) / risk
-        # D114: only levels price had not traded through by the entry: a taken one is liquidity gone, in no target's way
+        # only levels price had not traded through by the entry: a taken one is liquidity gone, in no target's way
         ahead = E.live(lines)
         lv = _at_level(ahead, g, risk)
-        # the target's path (D90): up to two named levels between the entry and the target, nearest first
+        # the target's path: up to two named levels between the entry and the target, nearest first
         path = sorted(
             (x for x in ahead if x is not lv and min(e, g) < x["price"] < max(e, g)),
             key=lambda x: abs(x["price"] - e),
@@ -713,7 +715,7 @@ def checklist(trade, chart, m1, by_tf=None, market=None, others=None):
         )  # judged as the page shows it (1.498R is the 1.5R on the page)
         zones = E.zones_at(
             trade, chart, m1, market
-        )  # D127: the demand or supply zone and the FVG it aims at
+        )  # the demand or supply zone and the FVG it aims at
         put(
             "target",
             ok,
@@ -726,13 +728,13 @@ def checklist(trade, chart, m1, by_tf=None, market=None, others=None):
     else:
         put("target", None, "Not read: no stop")
 
-    # D117: no check of the trader's day: the checklist reads the setup on the chart, never the trader
+    # no check of the trader's day: the checklist reads the setup on the chart, never the trader
 
     return [dict(out[k], key=k, title=t, rule=rule) for k, t, rule in TITLES]
 
 
 def checklist_text(checks):
-    """The checklist as Claude reads it (D83): fixed facts, one line each."""
+    """The checklist as Claude reads it: fixed facts, one line each."""
     if not checks:
         return ""
     mark = {True: "with", False: "against", None: "not read"}

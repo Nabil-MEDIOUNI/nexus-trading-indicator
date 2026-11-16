@@ -1,4 +1,4 @@
-"""When the order was set (D130; the trader, 2026-10-13: "back to entry ... goes back to where i opened the chart initialy but
+"""When the order was set (the trader, 2026-10-13: "back to entry ... goes back to where i opened the chart initialy but
 that's not accurate ... make the system/claude smart and aware and i can adjust it"): the order moment is what the checklist,
 the line of moments and Claude's facts read to; the trade itself starts at its position and fills where the position fills.
 Run with: npm run test:server"""

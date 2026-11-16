@@ -1,4 +1,4 @@
-// Nothing is read that the chart does not draw (D111; the trader, 2026-10-11: "we need sustainable solution that check all
+// Nothing is read that the chart does not draw (the trader, 2026-10-11: "we need sustainable solution that check all
 // indicators in all timeframes making sure all being drawn correctly and no bugs"). The entry read (engine/entry-state.js) is
 // what Claude and the checklist are told; engine/drawn.js is what a timeframe's chart draws. On every captured timeframe, 1m to
 // Weekly, at many moments: every FVG, Liquidity Swings level and S/R channel the read states is one the chart draws then.
@@ -41,7 +41,7 @@ for (const f of files) {
       }
       // Liquidity Swings: the levels the chart draws, live ones
       const levels = D.liquidityShown(closed);
-      // D133: the swept ones too (the pine's line runs on until a close, the read says the sweep)
+      // the swept ones too (the pine's line runs on until a close, the read says the sweep)
       for (const [side, x] of [["above", s.liquidity.above], ["below", s.liquidity.below], ...s.liquidity.swept.map((x) => ["swept", x])]) if (x) { assert.ok(levels.some((l) => same(l.y, x.price)), `${tf} ${when}: the read's level ${side} ${x.price} is not drawn`); checked++; }
     }
     assert.ok(checked > 0, "something was read and checked");

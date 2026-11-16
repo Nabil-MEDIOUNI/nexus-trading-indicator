@@ -12,7 +12,7 @@
   if (typeof module === "object" && module.exports) module.exports = factory();
   else root.NexusTradeState = factory();
 })(typeof self !== "undefined" ? self : this, function () {
-  // D179, the trader's permanent rule: everything is in R, and no fee is ever modeled, said or suggested (the trader turns R
+  // the trader's permanent rule: everything is in R, and no fee is ever modeled, said or suggested (the trader turns R
   // into dollars). FEE stays 0 for the callers that still read it.
   const MS5 = 300000, FEE = 0;
 

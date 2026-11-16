@@ -1,11 +1,10 @@
-// Fair value gaps, the trader's definition (decision D19, learned from the trader's own examples and confirmed 8 of 8; the
-// 4-year study of docs/cockpit.md 0.5.2 kept it). Pure.
+// Fair value gaps, the trader's definition (learned from the trader's own examples and confirmed 8 of 8). Pure.
 //
 //   A candle is STRONG when its body is at least 1.3 times the average body of the 20 candles before it.
 //   Bullish FVG: three candles, the middle one strong and bullish, the third candle's low above the first candle's high, the
 //   gap at least 0.1 percent of the middle candle's close. Zone: first high to third low. Bearish is the mirror image.
 //   Known when the third candle closes. While the third candle is still open the gap is FORMING: shown faded, never an event
-//   (decision D11). Valid until a candle CLOSES through its far edge; a wick back into it is a retest, not the end.
+//   (decision). Valid until a candle CLOSES through its far edge; a wick back into it is a retest, not the end.
 //
 //   fvgs(bars, tfMs, { strongMult, lookback, minGapPct, now }) -> [{ dir, lo, hi, t1, tImpulse, t3, knownAt, forming,
 //                                                                    firstTouchAt, closedThroughAt, atr }]

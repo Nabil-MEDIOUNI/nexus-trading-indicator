@@ -19,7 +19,7 @@
 //     length (1m unless given).
 //
 // The rules: the trader's position opens on the first minute that trades through its entry (a wick counts), or that jumps over
-// it from the previous minute's close (D135). A market entry (a rules setup) is in at its moment. From the entry, the first
+// it from the previous minute's close. A market entry (a rules setup) is in at its moment. From the entry, the first
 // minute that touches the stop or the target ends it, a minute that touches both counts the stop. A missing minute is never
 // taken for a quiet market (2026-10-31: a BTC short showed "Entry price not reached" on minutes the history had not caught up).
 (function (root, factory) {
@@ -92,8 +92,7 @@
   // fill was at its open, else from the next one (the order inside the fill minute is not known). A minute touching both counts
   // the stop. trade.targetR sets the target from the fill instead of trade.target. R is measured on the risk from the fill.
   // The order's own rules, each asked for on the trade: cancelOnTarget (the best price from the order to the minute before the
-  // fill already a tick through the target: "cancelled"), expiresAt (minutes from it on no longer fill a limit). The builder
-  // (02_common/touches.js) plays by the same rules, tests/concepts-touches.test.js holds it to these cases.
+  // fill already a tick through the target: "cancelled"), expiresAt (minutes from it on no longer fill a limit).
   // stopEntry: the order is a stop entry, not a limit, the twin of lab_result.play_strict's stop_entry. It fills on the first
   // minute that touches its price from the other side (a buy stop when the high is at or above it, a sell stop when the low
   // is at or below it), at its price, or at the minute's open when that open is already past it (the worse of the two). The

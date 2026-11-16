@@ -40,10 +40,8 @@ class PostBooksTest(unittest.TestCase):
     def test_a_playground_posts_beside_the_ideas(self):
         with tempfile.TemporaryDirectory() as root:
             idea(root, "idea-01", ["idea-01|K1|sealed|ETH|1"])
-            idea(root, "play-wickless", ["play-wickless|W1|unseen|BTC|2"])
-            self.assertEqual(
-                sorted(post_books.books(root)), ["idea-01", "play-wickless"]
-            )
+            idea(root, "play-sample", ["play-sample|W1|unseen|BTC|2"])
+            self.assertEqual(sorted(post_books.books(root)), ["idea-01", "play-sample"])
 
     def test_a_foreign_id_is_refused(self):
         with tempfile.TemporaryDirectory() as root:

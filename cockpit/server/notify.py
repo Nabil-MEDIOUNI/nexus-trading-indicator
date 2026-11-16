@@ -1,6 +1,6 @@
-"""D173 (plan 19.3), the trader (2026-10-21): "Do I need the browser to get notifications ... Since I have the server running, so
+"""The trader (2026-10-21): "Do I need the browser to get notifications ... Since I have the server running, so
 why not?". The page's bell (web/alerts.js) rings only while a page is open; the server keeps detecting with no page, so it says
-the news itself: a Windows notification for the setups that started forming (D156, the trader: "I only want the forming trades to
+the news itself: a Windows notification for the setups that started forming (the trader: "I only want the forming trades to
 alert"), one per take, all of one detector run in one notification. While a page is open (it polled the live list in the last
 90 seconds) the page rings and the server stays quiet. The first run marks what is already forming as seen: no flood at start.
 NEXUS_NOTIFY=0 turns it off."""
@@ -150,12 +150,12 @@ class Notifier:
         lab_store.replace_file(tmp, self.path)
 
     def after_book(self, items, bk=None):
-        """D177, the trader: "to have 30 notifications in a minute, there has to be some kind of filtering": after each
+        """The trader: "to have 30 notifications in a minute, there has to be some kind of filtering": after each
         detector run, only the trades of Take these, each once a stage (it becomes one to take, it enters), in one
         notification, unless a page is open (it rings itself). The first run marks what is there as told."""
         if os.environ.get("NEXUS_NOTIFY") == "0":
             return None
-        # D179, the trader: "alerts from now should be only for the real trades forming/enter/close I'm taking": setting up
+        # the trader: "alerts from now should be only for the real trades forming/enter/close I'm taking": setting up
         # (Next), entered and closed, of the trader's own trades; the day stopped once. Every other detection is silent.
         steps = []
         for f in items or []:
@@ -197,7 +197,7 @@ class Notifier:
                     return f"{who(f)}: {'won' if r > 0 else 'lost'} {r:+.2f}R"
                 return "Day stopped: today's loss reached your limit"
 
-            # D180, the trader: "improve the alerts content": each says what to do or what happened, with its prices and minute
+            # the trader: "improve the alerts content": each says what to do or what happened, with its prices and minute
             acct = ((bk or {}).get("state") or {}).get("equityPct")
 
             def detail(f, k):

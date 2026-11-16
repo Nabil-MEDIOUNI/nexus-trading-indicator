@@ -1,9 +1,7 @@
-"""Live detection of the validated setups (D143, plan 10.9): the server that keeps the data (D58) runs `tools/detect-live.js`
+"""Live detection of the validated setups: the server that keeps the data runs `tools/detect-live.js`
 every five minutes, 40 seconds after the 5m close so the keeper has the candle, and imports what it prints into the Found list
 under the source "live" (lab_store.import_findings replaces the untouched live findings each time, a taken one keeps its state).
-One run at a time, four minutes at most.
-
-D158, the trader: "I closed my laptop and when I reopened it it shows trades that already closed as still in trade ... I can't
+One run at a time, four minutes at most., the trader: "I closed my laptop and when I reopened it it shows trades that already closed as still in trade ... I can't
 have the system miss the trades it could have detected". The loop ticks every 15 seconds on the wall clock: a jump of the wall
 clock is a wake, and then the detector waits for the keeper to bring every coin's minutes up to date (two minutes at most) and
 runs at once, reading back to its last run (14 days at most). Every minute, and after each run, the server ends the open trades
@@ -37,14 +35,16 @@ class Detector(threading.Thread):
         ready=None,
     ):
         super().__init__(daemon=True, name="live-detector")
-        # D173: what the server lets in of a run's rows (a retired family's new rows out, a setup's trades from before it ran
+        # what the server lets in of a run's rows (a retired family's new rows out, a setup's trades from before it ran
         # live out); the tests leave it None
         self.keep = keep
-        self.after = after  # D173: told the run's rows after each import (server notify.Notifier)
-        # D179: the trader paused the system (Settings, the top bar): no run, no catch up; the open trades still settle, and the
+        self.after = (
+            after  # told the run's rows after each import (server notify.Notifier)
+        )
+        # the trader paused the system (Settings, the top bar): no run, no catch up; the open trades still settle, and the
         # time paused is never looked back over (the mark moves on with the clock, so resuming starts from that minute)
         self.paused = paused or (lambda: False)
-        # D182 (XRP short, 24 Oct 20:10 Berlin: entered at 1.2737, the 20:08 minute's close, while the 5m candle closed at
+        # (XRP short, 24 Oct 20:10 Berlin: entered at 1.2737, the 20:08 minute's close, while the 5m candle closed at
         # 1.27573): a run on the clock read a coin whose last minute the keeper had not stored yet. A run waits until every coin's
         # minutes reach the 5m close it reads (ready(ms)), 90 seconds at most; the detector never reads past a coin's minutes
         self.ready = ready or (lambda at: True)
@@ -65,9 +65,9 @@ class Detector(threading.Thread):
         )  # True when every coin's minutes are up to date (the keeper caught up)
         self.tick = tick
         self.clock = clock or time.time
-        # D169: how far every coin's minutes reach (ms, the least of them), for the page's "candles to Tue 14:00"
+        # how far every coin's minutes reach (ms, the least of them), for the page's "candles to Tue 14:00"
         self.progress = progress or (lambda: None)
-        # D169: the start of the gap being caught up (the last run before it): every look back reaches it until the minutes
+        # the start of the gap being caught up (the last run before it): every look back reaches it until the minutes
         # are complete, so a week closed loses no trade
         self.gap_from = None
         self.catch_tries = 0
@@ -97,9 +97,9 @@ class Detector(threading.Thread):
             args,
             capture_output=True,
             text=True,
-            # D172: a run that makes a coin's zone seed from the whole history (a first start, a month closed) takes a few minutes
+            # a run that makes a coin's zone seed from the whole history (a first start, a month closed) takes a few minutes
             timeout=900,
-            # D182, the trader: "it takes time to switch between pages and coins": a run takes the computer's cores for about 14
+            # the trader: "it takes time to switch between pages and coins": a run takes the computer's cores for about 14
             # seconds every five minutes; below normal priority the page and the server answer first
             creationflags=getattr(subprocess, "BELOW_NORMAL_PRIORITY_CLASS", 0),
         )
@@ -144,7 +144,7 @@ class Detector(threading.Thread):
             "phase": (self.phase or "candles") if self.woke_at else None,
             "gapFrom": self.gap_from
             if self.woke_at
-            else None,  # D169: the look back reaches this moment
+            else None,  # the look back reaches this moment
             "coveredUntil": self.progress()
             if self.woke_at
             else None,  # the least of every coin's minutes
@@ -186,7 +186,7 @@ class Detector(threading.Thread):
         return self.last
 
     def record(self, **line):
-        """D168: every check in the day's log (Live's footer, Today's log): when, how many rows, how many new, any error. Kept in
+        """Every check in the day's log (Live's footer, Today's log): when, how many rows, how many new, any error. Kept in
         the lab folder, so a restart keeps the day; the file keeps its last 3000 lines."""
         path = os.path.join(self.lab_dir, "detector-runs.jsonl")
         try:
@@ -207,7 +207,7 @@ class Detector(threading.Thread):
             self.log(f"settling the open trades failed: {str(e)[-300:]}")
 
     def catch_up(self):
-        """After a wake or a start after a gap (D158, D169): the keeper's minutes first (two minutes at most, the first time),
+        """After a wake or a start after a gap: the keeper's minutes first (two minutes at most, the first time),
         then a run back over the whole gap. While some coin's minutes do not yet reach the present (a day or a week closed:
         the keeper fills them from Kraken's trades, which takes longer), the gap stays open and the next check looks back over
         it again; it closes only after a run back on complete minutes. True when it closed."""
@@ -242,7 +242,7 @@ class Detector(threading.Thread):
         return True
 
     def wait_ready(self, now, most=90):
-        """D182: waits until every coin's minutes reach the 5m close before `now`, `most` seconds at most. True when they do."""
+        """Waits until every coin's minutes reach the 5m close before `now`, `most` seconds at most. True when they do."""
         close = int(now - (now % self.cycle)) * 1000
         until = self.clock() + most
         while not self._halt.is_set() and self.clock() < until:

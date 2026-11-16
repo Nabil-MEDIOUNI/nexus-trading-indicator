@@ -41,5 +41,5 @@ test("a shared link with the trade opens its panel", async ({ app, page }) => {
   await expect(page.locator("#dStatus")).toContainText("Take profit hit");
 });
 
-// D148: the Journal draws nothing on TradingView any more (the Cockpit's chart is the chart); the drawer's TradingView buttons and their tests are gone
+// the Journal draws nothing on TradingView any more (the Cockpit's chart is the chart); the drawer's TradingView buttons and their tests are gone
 

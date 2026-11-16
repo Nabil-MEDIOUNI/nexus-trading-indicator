@@ -298,7 +298,7 @@ if __name__ == "__main__":
 
 
 class YourData(base.ServerCase):
-    """D91 (Settings): everything personal exported as one file, deleted for good on a typed word; the market data stays."""
+    """everything personal exported as one file, deleted for good on a typed word; the market data stays."""
 
     def test_export_holds_everything_personal_and_delete_needs_the_word(self):
         import json as j

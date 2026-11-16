@@ -1,4 +1,4 @@
-"""The Found list (D134; the trader, 2026-10-16: "a new list of automated findings ... only draw the position and don't run or
+"""The Found list (the trader, 2026-10-16: "a new list of automated findings ... only draw the position and don't run or
 talk into the conversation of that trade ... once I see the trades and if I see one is valid I will click the go"). A finding
 is a position the finder proposes; it stays out of the trader's trades until taken, then it is a trade of their own waiting
 for Go; set aside, it keeps the trader's reason; no outcome is ever kept.
@@ -33,9 +33,7 @@ ONE = {
 class Found(base.ServerCase):
     def setUp(self):
         super().setUp()
-        os.environ["NEXUS_AUTO_TAKE"] = (
-            "1"  # D165: the optional auto take, off by default
-        )
+        os.environ["NEXUS_AUTO_TAKE"] = "1"  # the optional auto take, off by default
         os.makedirs(server.LAB_DIR, exist_ok=True)
         for f in os.listdir(server.LAB_DIR):
             if f.endswith((".json", ".jsonl")):
@@ -119,7 +117,7 @@ class Found(base.ServerCase):
     def test_a_setups_file_with_no_setup_archives_every_forward_trade_a_missing_file_none(
         self,
     ):
-        # D183: the setups built on broken levels were archived and the detector runs an empty list until a family passes: every
+        # the setups built on broken levels were archived and the detector runs an empty list until a family passes: every
         # forward trade of the old setups leaves Forward, Live and Statistics; a missing file keeps them (nothing is known)
         import json
 
@@ -149,7 +147,7 @@ class Found(base.ServerCase):
         )  # the file gone again: kept again
 
     def test_a_forward_trade_of_a_setup_the_detector_no_longer_runs_is_archived(self):
-        # D164, the trader: "once we correct a setup ... the forward and backtesting have to be fresh ... get rid of them from
+        # the trader: "once we correct a setup ... the forward and backtesting have to be fresh ... get rid of them from
         # the forward tests as well": out of the lists and the records, kept when asked, no new review
         import json
 
@@ -195,7 +193,7 @@ class Found(base.ServerCase):
             os.remove(os.environ["NEXUS_SETUPS_FILE"])
 
     def test_by_default_no_loss_goes_to_review_by_itself(self):
-        # D165, the trader: "losing trades going directly to review, that should be removed, I will choose what I review"
+        # the trader: "losing trades going directly to review, that should be removed, I will choose what I review"
         os.environ.pop("NEXUS_AUTO_TAKE", None)
         lost = dict(
             ONE,
@@ -211,7 +209,7 @@ class Found(base.ServerCase):
         self.assertEqual(self.listed()[0]["status"], "new")
 
     def test_a_read_that_fails_is_never_cached(self):
-        # D162, 2026-10-19: a read that hit the file as it was replaced cached an empty list until the next write; every list
+        # 2026-10-19: a read that hit the file as it was replaced cached an empty list until the next write; every list
         # on the page stood empty for minutes
         import time
 
@@ -326,7 +324,7 @@ class Found(base.ServerCase):
             (f["checks"][0]["key"], f["claude"]["verdict"]), ("sweep", "TAKE")
         )
         self.assertFalse(f["adjusted"])
-        # D136: a loser shown with the stop that would have held is marked so, in hindsight
+        # a loser shown with the stop that would have held is marked so, in hindsight
         self.post(
             "/api/lab/findings/import",
             {"findings": [dict(one, id="found|SOL|2|1", adjusted=True)]},
@@ -397,7 +395,7 @@ class Found(base.ServerCase):
     def test_the_forward_record_keeps_a_detected_trade_and_drops_an_old_forming_one(
         self,
     ):
-        # D153: the detector sees two days; a trade it entered stays as the forward test, a forming one that left goes
+        # the detector sees two days; a trade it entered stays as the forward test, a forming one that left goes
         closed = dict(
             ONE,
             id="live|SOL|L1|1|-1",
@@ -428,7 +426,7 @@ class Found(base.ServerCase):
     def test_a_forward_loss_goes_to_review_by_itself_and_a_taken_trade_still_gets_its_result(
         self,
     ):
-        # D157, the trader: "the losing trades should go to review by default ... the winning ones, my choice"
+        # the trader: "the losing trades should go to review by default ... the winning ones, my choice"
         lost = dict(
             ONE,
             id="live|SOL|L1|1|-1",
@@ -486,7 +484,7 @@ class Found(base.ServerCase):
         self.assertEqual(len(self.api.call("GET", "/api/lab/trades")[1]["trades"]), 2)
 
     def test_a_retired_setup_raises_no_new_trade_and_its_open_one_runs_on(self):
-        # D157, the trader: "remove the losing setups from detection"
+        # the trader: "remove the losing setups from detection"
         running = dict(
             ONE, id="live|SOL|L1|1|-1", live={"state": "active", "since": AT}
         )
@@ -529,7 +527,7 @@ class Found(base.ServerCase):
     def test_a_forming_setup_whose_window_ended_stays_two_hours_as_expired_and_one_that_traded_gives_way(
         self,
     ):
-        # D157, the trader: "the forming trades, all of them gone after a refresh"
+        # the trader: "the forming trades, all of them gone after a refresh"
         forming = dict(
             ONE,
             id="live|SOL|forming|1|-1",
@@ -552,7 +550,7 @@ class Found(base.ServerCase):
         by = {f["id"]: f for f in self.listed()}
         self.assertEqual(
             by[forming["id"]]["plan"], {"level": 121.27}
-        )  # the level is kept, never a position (D167)
+        )  # the level is kept, never a position
         # the next run: the first became a trade, the second's window ended
         traded = dict(
             ONE,
@@ -579,8 +577,8 @@ class Found(base.ServerCase):
         self.assertNotIn(other["id"], {f["id"] for f in self.listed()})
 
     def test_live_findings_forming_without_a_position_and_the_live_filter(self):
-        # D143, 10.9: the detector's findings under the source live; a forming one has a side and a time, no position yet
-        # (London's rows, archived since D165 unless the London setup is switched on)
+        # the detector's findings under the source live; a forming one has a side and a time, no position yet
+        # (London's rows, archived since then unless the London setup is switched on)
         os.environ["NEXUS_LONDON_SETUP"] = "1"
         self.addCleanup(os.environ.pop, "NEXUS_LONDON_SETUP", None)
         forming = dict(
@@ -640,7 +638,7 @@ class Found(base.ServerCase):
     def test_the_server_ends_an_open_trade_from_the_minutes_and_a_stale_run_never_reopens_it(
         self,
     ):
-        # D158, the trader: "it shows trades that already closed as still in trade" after the laptop slept
+        # the trader: "it shows trades that already closed as still in trade" after the laptop slept
         import lab_store
 
         sell = dict(
@@ -690,7 +688,7 @@ class Found(base.ServerCase):
     def test_the_detector_catches_up_at_once_after_a_wake_and_reads_back_to_its_last_run(
         self,
     ):
-        # D158, the trader: "I can't have the system miss the trades it could have detected while the machine was closed"
+        # the trader: "I can't have the system miss the trades it could have detected while the machine was closed"
         import live_detect
 
         calls, t = [], [1_000_000.0]
@@ -722,7 +720,7 @@ class Found(base.ServerCase):
     def test_a_forward_loss_with_a_long_setup_name_goes_to_review_and_the_import_goes_through(
         self,
     ):
-        # D158: from 2026-10-18 22:06 every detection failed ("a text is longer than 120 characters"): a review's name holds
+        # from 2026-10-18 22:06 every detection failed ("a text is longer than 120 characters"): a review's name holds
         # 120 characters, the setup's name with its conditions up to 300
         name = "After NY PM: NY AM high or low reversal, " + ", ".join(
             f"condition number {k} holds" for k in range(9)
@@ -744,7 +742,7 @@ class Found(base.ServerCase):
         self.assertLessEqual(len(t["name"]), 120)
 
     def test_a_trade_taken_out_of_review_stays_in_forward_and_is_not_sent_back(self):
-        # D158, the trader: "remove it from review as well, and not delete the trade itself"
+        # the trader: "remove it from review as well, and not delete the trade itself"
         lost = dict(
             ONE,
             id="live|SOL|L1|12|-1",
@@ -772,7 +770,7 @@ class Found(base.ServerCase):
     def test_a_setup_the_detector_says_ended_without_a_trade_is_imported_with_its_reason(
         self,
     ):
-        # D169: from 22:46 on 2026-10-20 every check failed ("entry must be a number"): the import knew no expired state
+        # from 22:46 on 2026-10-20 every check failed ("entry must be a number"): the import knew no expired state
         ended = dict(
             ONE,
             id="live|SOL|forming|5|1|After London: London high or low break",
@@ -799,7 +797,7 @@ class Found(base.ServerCase):
     def test_a_day_or_a_week_closed_is_looked_back_over_until_every_coins_minutes_are_complete(
         self,
     ):
-        # D169, the trader: "imagine if I opened the laptop by the end of the day ... closed for a whole week ... how do I make
+        # the trader: "imagine if I opened the laptop by the end of the day ... closed for a whole week ... how do I make
         # the system recheck the full day trades": the keeper fills a week of minutes far slower than the two minutes the
         # detector waited, and the later checks look back two days only; the gap stays open until the minutes are complete
         import live_detect
@@ -846,7 +844,7 @@ class Found(base.ServerCase):
             self.assertIsNone(d.status()["gapFrom"])
 
     def test_a_run_waits_until_every_coins_last_minute_of_the_5m_close_is_stored(self):
-        # D182 (XRP short, 24 Oct 20:10 Berlin): the run on the clock read a 5m candle without its last minute and entered at the
+        # (XRP short, 24 Oct 20:10 Berlin): the run on the clock read a 5m candle without its last minute and entered at the
         # minute before's close; the run waits for the keeper, 90 seconds at most
         import live_detect
 
@@ -885,7 +883,7 @@ class Found(base.ServerCase):
         )
 
     def test_server_history_ready_reads_every_coins_minutes(self):
-        # D182: every coin's stored minutes reach the 5m close the run reads, a coin never imported holds nothing back
+        # every coin's stored minutes reach the 5m close the run reads, a coin never imported holds nothing back
         class Local:
             def __init__(self, ends):
                 self.ends = ends
@@ -952,7 +950,7 @@ class Found(base.ServerCase):
         self.assertEqual(self.post("/api/lab/findings/take", {"id": "nope"})[0], 400)
 
     def test_a_review_of_a_system_trade_ends_with_keep_improve_or_retire(self):
-        # D157, the trader: "see how to improve it if it's losing ... and remove the losing from detection"
+        # the trader: "see how to improve it if it's losing ... and remove the losing from detection"
         lost = dict(
             ONE,
             id="live|SOL|L1|1|-1",

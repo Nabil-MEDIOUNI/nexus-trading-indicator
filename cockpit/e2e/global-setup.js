@@ -1,4 +1,4 @@
-// D167: a browser run that was stopped from outside (the computer short of memory) never ran its tests' clean up, and 70 test
+// a browser run that was stopped from outside (the computer short of memory) never ran its tests' clean up, and 70 test
 // servers were left running on 2026-10-20, about 3 GB. Every server a test starts is written down (fixtures.js); a new run
 // first stops the ones still alive. A recorded process is stopped only when it is still that test server (its command line
 // holds server.py and its port), so a process that reused the number is never touched.

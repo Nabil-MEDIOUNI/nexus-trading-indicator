@@ -1,6 +1,6 @@
-// A small markdown renderer for the research pages (D143, 10.10): headings, paragraphs, bullet and numbered lists, tables, bold,
+// A small markdown renderer for the research pages: headings, paragraphs, bullet and numbered lists, tables, bold,
 // code spans and fenced code, links. The text is escaped first, so a file can never bring markup into the page. What it does
-// not know it shows as a paragraph. Each piece of text passes plainText (D105: no dash as punctuation and no semicolon on any
+// not know it shows as a paragraph. Each piece of text passes plainText (no dash as punctuation and no semicolon on any
 // page), after the markdown marks are read, so a list's dash and a table's rule stay what they are.
 const NexusMarkdown = (function () {
   const plain = (s) => (window.NexusText ? NexusText.plainText(s) : s);

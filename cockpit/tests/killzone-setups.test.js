@@ -38,7 +38,7 @@ test("the touch of a level is the first candle in the killzone that reaches it, 
 });
 
 test("a session with a gap of hours inside it is one box with the whole session's high and low (a thin coin)", () => {
-  // the audit of 2026-10-17 (D139): CRV on 26 Apr 2024 traded in 58 five minute slots; London's box started again after a gap of
+  // the audit of 2026-10-17: CRV on 26 Apr 2024 traded in 58 five minute slots; London's box started again after a gap of
   // more than two hours and the later part overwrote the session, so its high read 0.438 where the candles say 0.442
   const f = FIX.find((x) => x.day === "2026-10-05"), b5 = bars(f.b5), boxes = K.sessionBoxes(b5);
   const ldn = boxes.find((x) => x.key === "London" && x.start >= f.from), i0 = K.at(b5, ldn.start), i1 = K.at(b5, ldn.end);

@@ -7,7 +7,7 @@
 // Kept as the original does it, quirks included: the strength sort writes only one side of each swap.
 // Pine works the channels out again on every bar that confirms a pivot, and the last of those bars decides what is drawn. Only
 // that bar is worked out here (the pivots within the loopback before it are all it reads): the same channels as going through
-// every bar, at about a hundredth of the work on a chart of 1,000 candles (a replay step asks for them each time, D56).
+// every bar, at about a hundredth of the work on a chart of 1,000 candles (a replay step asks for them each time).
 // tests/sr-channels.test.js compares it with the bar-by-bar version (tests/fixtures/sr-channels-reference.js) on every cut.
 (function (root, factory) {
   if (typeof module === "object" && module.exports) module.exports = factory();

@@ -1,4 +1,4 @@
-"""The notes of the day on the Journal (D148): one text per Berlin day in `data/notes.json`, read and written through
+"""The notes of the day on the Journal: one text per Berlin day in `data/notes.json`, read and written through
 `/api/notes`, an empty text removes the day, a bad day or a long text is refused. Run with: npm run test:server"""
 
 import os

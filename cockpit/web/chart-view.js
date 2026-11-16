@@ -1,7 +1,7 @@
 // The Chart tab: one coin and timeframe on the Lightweight Charts chart (web/nexus-chart.js), the Nexus layers and the Nexus table.
 // The coin and timeframe you chose are remembered on this computer. The chart is created the first time the tab is shown.
 // The Lab (lab-view.js) borrows this chart for one trade at a time: openTrade(trade, on) moves it into the Lab and replays the
-// trade's day from its entry; closeTrade() gives it back to the Chart tab as it was (docs/cockpit.md D45).
+// trade's day from its entry; closeTrade() gives it back to the Chart tab as it was ().
 const ChartView = (function () {
   const KEY = "nexusChartView", TFS = ["1m", "5m", "15m", "1h", "4h", "1d", "1w", "1M"];
   let view = { coin: "BTC", tf: "15m" }, chartObj = null, tools = null, toolsCoin = null, tableTimer = 0;
@@ -11,7 +11,7 @@ const ChartView = (function () {
   // lab: the trade on the chart, or null. { t: { id, coin, tf, side, entryTime, entry, stop, target, rules, fixed, exitTime, drawings },
   // on: { ready(), position(p), newPosition(p), remove() -> Promise<boolean>, drawings(list) }, drawings, placed, end }
   let lab = null, userView = null;
-  // D159, the trader: "the chart page is not smart in its path: it should show the coin, the timeframe ... and a replay link I
+  // the trader: "the chart page is not smart in its path: it should show the coin, the timeframe ... and a replay link I
   // can open in a new browser at the exact moment". The address is /chart/<coin>/<timeframe>, with ?at=<UTC minute> while a
   // replay runs; opening it opens that coin, that timeframe and, with at, the replay at that moment.
   const iso = (ms) => new Date(ms).toISOString().slice(0, 16) + "Z";
@@ -44,8 +44,8 @@ const ChartView = (function () {
   function status(s) {
     const el = $("cvStatus");
     if (s.text !== undefined) { el.textContent = s.text; el.classList.toggle("err", !!s.error); el.title = s.title || ""; }
-    if (s.error) $("cvUpstream").hidden = true; // D120: the chart says what did not load: the Kraken note would only repeat it
-    if (s.retry) { const b = document.createElement("button"); b.type = "button"; b.className = "lab-link cv-retry"; b.textContent = "Try again"; b.addEventListener("click", () => { b.remove(); s.retry(); }); el.append(" ", b); } // D120
+    if (s.error) $("cvUpstream").hidden = true; // the chart says what did not load: the Kraken note would only repeat it
+    if (s.retry) { const b = document.createElement("button"); b.type = "button"; b.className = "lab-link cv-retry"; b.textContent = "Try again"; b.addEventListener("click", () => { b.remove(); s.retry(); }); el.append(" ", b); }
   }
   // Kraken unreachable: the newest candles may be missing; said in the header until a full answer comes (candle-client.js)
   window.addEventListener("nexus:upstream", (e) => {
@@ -53,9 +53,9 @@ const ChartView = (function () {
     if (e.detail) { el.textContent = "Kraken could not be reached: the newest candles may be missing. Retrying."; el.title = e.detail.message; el.hidden = $("cvStatus").classList.contains("err"); }
     else el.hidden = true;
   });
-  // D154: a detected trade shown on the Chart (the Now panel's Show on chart): its coin, its timeframe and its position lines,
+  // a detected trade shown on the Chart (the Now panel's Show on chart): its coin, its timeframe and its position lines,
   // until the trader picks another coin; a review keeps its own chart
-  // D179, the trader: "live trades in the chart page ... draw the position conditionally based on the selected trade and not
+  // the trader: "live trades in the chart page ... draw the position conditionally based on the selected trade and not
   // affect the real chart when I go out of live trades view": the coin and timeframe before the first pick are kept, and
   // clearPosition (leaving the panel, or the picked trade clicked again) takes the position off and puts them back
   let preview = null, before = null;
@@ -70,7 +70,7 @@ const ChartView = (function () {
     load(true);
     return true;
   }
-  // D181: a trade's own drawings set again in place (their starts read to the minute), the chart and the position untouched
+  // a trade's own drawings set again in place (their starts read to the minute), the chart and the position untouched
   function setLabDrawings(id, draw) {
     if (!lab || lab.t.id !== id) return false;
     const pos = lab.drawings.filter((d) => d.id === POS), keep = draw.filter((d) => d.id !== POS);
@@ -87,8 +87,8 @@ const ChartView = (function () {
   }
   function ensure() {
     if (chartObj) return chartObj;
-    chartObj = NexusChart.create($("cvChart"), { onStatus: status, onRender: () => Legend.paint(), onReplay: (s) => Replay.paint(s), onReady: () => { const lb = lab; if (!lab && preview && preview.coin === view.coin) { chartObj.setTrade({ time: preview.entryTime, dir: preview.side, entry: preview.entry, stop: preview.stop, target: preview.target }); if (!preview.framed) { preview.framed = true; const ms = (CandleClient.TF_MS || {})[view.tf] || 900000; chartObj.showLast(Math.max(Date.now() - preview.entryTime + 20 * ms, 80 * ms)); } } if (lab && lab.on.candles) lab.on.candles(); if (!lab && pendingAt != null) { const t = pendingAt; pendingAt = null; chartObj.replay.startAt(t); } paintTable().then(() => { if (lab && lab === lb) labReady(); }); } }); // candles: the moment the candles are in, before the table (D120: a new trade can be drawn then) // a Lab trade is ready with its table: the chart at the entry is stored whole
-    // D110: a drawing is deleted only after a yes (a lesson of the Review asks its own question when it goes)
+    chartObj = NexusChart.create($("cvChart"), { onStatus: status, onRender: () => Legend.paint(), onReplay: (s) => Replay.paint(s), onReady: () => { const lb = lab; if (!lab && preview && preview.coin === view.coin) { chartObj.setTrade({ time: preview.entryTime, dir: preview.side, entry: preview.entry, stop: preview.stop, target: preview.target }); if (!preview.framed) { preview.framed = true; const ms = (CandleClient.TF_MS || {})[view.tf] || 900000; chartObj.showLast(Math.max(Date.now() - preview.entryTime + 20 * ms, 80 * ms)); } } if (lab && lab.on.candles) lab.on.candles(); if (!lab && pendingAt != null) { const t = pendingAt; pendingAt = null; chartObj.replay.startAt(t); } paintTable().then(() => { if (lab && lab === lb) labReady(); }); } }); // candles: the moment the candles are in, before the table (a new trade can be drawn then) // a Lab trade is ready with its table: the chart at the entry is stored whole
+    // a drawing is deleted only after a yes (a lesson of the Review asks its own question when it goes)
     const confirmRemove = (d) => {
       if (!window.NexusConfirm || (lab && lessonsOf([d]).length)) return true;
       // the trader, 2026-11-12: on the Chart page a drawing goes without a question (Undo brings it back). Only alerts ask
@@ -124,7 +124,7 @@ const ChartView = (function () {
   //   on the trader's own trade, another long or short is not kept: its position is the trade (2026-10-05)
   //   the trader's own trade's position is the trade: moved, the trade follows; removed, the trade goes to the bin after a yes
   //   New trade (no position yet): the first long or short drawn becomes the trade
-  const lessonsOf = (l) => l.filter((d) => isPos(d) && d.id !== POS && !d.free); // free: a position drawn beside a locked trade's (D122)
+  const lessonsOf = (l) => l.filter((d) => isPos(d) && d.id !== POS && !d.free); // free: a position drawn beside a locked trade's
   const keepPositions = () => chartObj.keepInView(lab ? lab.drawings.filter(isPos).flatMap((d) => d.points.slice(0, 3).map((q) => q.p)) : []); // every position stays on the price scale
   function settle(l) {
     lab.drawings = l; keepPositions(); clearTable();
@@ -145,7 +145,7 @@ const ChartView = (function () {
       return;
     }
     // The trader's own trade lost its position and a long or a short is drawn (or the removal is undone): that is the
-    // trade's position again (D79).
+    // trade's position again.
     if (!before && lab.t.off && !lab.t.rules) {
       const back = now || lessonsOf(l).pop(); if (!back) { settle(l); return; }
       back.id = POS; lab.t.off = false; lab.drawings = l; keepPositions(); tools.setList(l);
@@ -178,8 +178,7 @@ const ChartView = (function () {
       return;
     }
     const seen = new Set(JSON.parse(lab.notesSeen || "[]").map((d) => d.id)), added = lessonsOf(l).filter((d) => !seen.has(d.id));
-    if (!lab.t.rules && added.length && lab.t.fixed) { // a locked trade: a new long or short is a drawing beside it, to compare (D122:
-      // "i can't draw new positions when there's a locked position"); never the trade, never a lesson
+    if (!lab.t.rules && added.length && lab.t.fixed) { // a locked trade: a new long or short is a drawing beside it, to compare (      // "i can't draw new positions when there's a locked position"); never the trade, never a lesson
       for (const d of added) d.free = true;
       settle(l); return;
     }
@@ -225,7 +224,7 @@ const ChartView = (function () {
     tools.setMemory({ load: () => lab.drawings, onChange: labChanged }, view.coin);
     load(true);
   }
-  // the coin picker lives in the market strip on the Chart tab (D95) and in the toolbar in a review (no strip there)
+  // the coin picker lives in the market strip on the Chart tab and in the toolbar in a review (no strip there)
   function pickHome() { const pick = $("cvSymBtn").closest(".sym-pick"), strip = $("cvStrip"); if (pick && strip) (lab ? document.querySelector(".chart-bar") : strip).prepend(pick); }
   function closeTrade() {
     if (!lab) return;
@@ -255,7 +254,7 @@ const ChartView = (function () {
     clearTable();
     if (!lab || lab.placed) return;
     lab.placed = true; // a timeframe switch later keeps the replay where the trader is (nexus-chart.js)
-    // D179: a trade still running (Live) opens at the present on the live price, following it
+    // a trade still running (Live) opens at the present on the live price, following it
     if (Number.isFinite(lab.t.openAt) && !Number.isFinite(lab.t.exitTime)) follow(true);
     if (lab.on.ready) lab.on.ready();
     reviewResult();
@@ -267,7 +266,7 @@ const ChartView = (function () {
     const drawings = (lab ? lab.drawings : tools.list).map((d) => ({ tool: d.id === POS ? `the trade's position (${d.tool})` : isPos(d) ? `the trader's own position, a lesson (${d.tool})` : d.tool, points: d.points.map((q) => ({ time: iso(q.t), price: +(+q.p).toPrecision(6) })), text: d.text || (d.style && d.style.text) || undefined, template: d.template || undefined, levels: d.tool === "fib" && d.style && d.style.levels ? d.style.levels.map((L) => L.coeff) : undefined, by: d.by || undefined, pane: d.pane === "rsi" ? "the RSI pane (its values are RSI, not prices)" : undefined })); // by: "claude" for what Claude offered to draw
     return Object.assign({}, chartObj.snapshot(), { nexusTable: lastTable && lastTable.key === tableKey(view.coin, chartObj.moment()) ? lastTable.table : null, drawings });
   }
-  // D125: the same, once the Nexus table of the chart's own moment is read: the chart at the entry and what Claude sees carry the
+  // the same, once the Nexus table of the chart's own moment is read: the chart at the entry and what Claude sees carry the
   // table of that minute (Go took the table painted for the moment before, which the table's own paint had not caught up with)
   async function contextAt() {
     if (!chartObj) return null;
@@ -276,18 +275,18 @@ const ChartView = (function () {
     const table = await tableAt(coin, moment);
     return coin === view.coin && moment === chartObj.moment() ? Object.assign(now, { nexusTable: table }) : context();
   }
-  // D130: the entry is when the order was set, or where the position starts now (it went back to the start the trade was
+  // the entry is when the order was set, or where the position starts now (it went back to the start the trade was
   // opened with, though the trader had moved the position since)
   function entryMoment() { if (!lab) return null; const p = tradePosition(); return Number.isFinite(lab.t.orderAt) ? lab.t.orderAt : p ? p.entryTime : lab.t.entryTime; }
   function backToEntry() { if (!lab || !chartObj) return; follow(false); jumpTo(entryMoment()); }
-  // D160, the trader: "the forming trades, when I open them in the chart, the replay doesn't have a jump to real time option":
+  // the trader: "the forming trades, when I open them in the chart, the replay doesn't have a jump to real time option":
   // a trade's chart is a replay (only what was known then is drawn), so Real time there goes to the present minute and follows
   // it, a minute at a time as the minutes close, the trade's position and the review staying. Outside a trade it ends the replay.
   let following = false, followTimer = 0;
   function follow(on) {
     following = !!on; clearInterval(followTimer); followTimer = 0;
     $("rpExit").setAttribute("aria-pressed", String(following));
-    if (chartObj && chartObj.replay.setLive) chartObj.replay.setLive(following); // D179: the live price while following
+    if (chartObj && chartObj.replay.setLive) chartObj.replay.setLive(following); // the live price while following
     if (!following) return;
     followTimer = setInterval(() => {
       if (!following || !lab || !chartObj || !chartObj.replay.on) { follow(false); return; }
@@ -295,7 +294,7 @@ const ChartView = (function () {
     }, 5000);
   }
   function toNow() { if (!lab || !chartObj) return; jumpTo(Date.now()); follow(true); }
-  // the trade's moments beside Entry (D130): each one goes there; the order is set at the replay's moment, or back to the start
+  // the trade's moments beside Entry: each one goes there; the order is set at the replay's moment, or back to the start
   const hm = new Intl.DateTimeFormat("en-GB", { timeZone: "Europe/Berlin", hour: "2-digit", minute: "2-digit" });
   function closeMoments() { const m = $("rpMomentsMenu"); try { m.hidePopover(); } catch (e) { m.removeAttribute("data-open"); } $("rpMoments").setAttribute("aria-expanded", "false"); }
   function openMoments() {
@@ -315,14 +314,14 @@ const ChartView = (function () {
     $("rpMoments").setAttribute("aria-expanded", "true");
     const first = m.querySelector(".menu-item:not(:disabled)"); if (first) first.focus();
   }
-  // ---- what Claude offers to do on the chart, when the trader clicks it (lab-view.js, D63)
+  // ---- what Claude offers to do on the chart, when the trader clicks it (lab-view.js)
   // the chart as the trader sees it now, as a picture: Claude looks at it (candles, the Nexus layers, the drawings, the position)
   function picture() { const c = chartObj && chartObj.shot(); try { const url = c ? c.toDataURL("image/png") : null; return url && url.length < 5 * 1024 * 1024 ? url : null; } catch (e) { return null; } }
   const CLAUDE_COLOR = "rgba(126, 87, 194, 1)";
   // a level Claude names: a labelled line from that moment on, in its own colour, kept with the trade like any drawing
   function mark(a) {
     if (!lab || !chartObj) return false;
-    // a zone or a leg (D72: "claude can draw with me so i can correct it"): a rectangle or a line between two points in
+    // a zone or a leg ("claude can draw with me so i can correct it"): a rectangle or a line between two points in
     // Claude's colour, kept with the trade; the trader moves it like any drawing, and Claude is told where it stands
     if (a.do === "box" || a.do === "leg" || a.do === "fib") {
       const ms0 = chartObj.tfMs(), at = (t) => Math.floor(t / 60000) * 60000, label = String(a.label || "").slice(0, 60); // the minute Claude named, never the open candle's time: on a higher timeframe a leg of minutes would be stored upright for good
@@ -332,7 +331,7 @@ const ChartView = (function () {
       if (a.do === "box") {
         if (!Number.isFinite(a.top) || !Number.isFinite(a.bottom)) return false;
         d = { tool: "rect", points: [{ t: at(a.time), p: a.top }, { t: at(t2), p: a.bottom }], style: Object.assign({}, DrawTools.DEFAULTS.rect, { fill: "rgba(126, 87, 194, 0.12)", border: CLAUDE_COLOR, color: CLAUDE_COLOR, textColor: CLAUDE_COLOR, dash: 2, text: label }) };
-      } else if (a.do === "fib") { // D116: the trader's Fib tool with the trader's levels, its leg in Claude's colour
+      } else if (a.do === "fib") { // the trader's Fib tool with the trader's levels, its leg in Claude's colour
         if (!Number.isFinite(a.price) || !Number.isFinite(a.price2) || !Number.isFinite(a.until)) return false;
         d = { tool: "fib", points: [{ t: at(a.time), p: a.price }, { t: at(a.until), p: a.price2 }], style: Object.assign({}, DrawTools.DEFAULTS.fib, { trend: { color: CLAUDE_COLOR, width: 2, dash: 2 }, text: label }) };
       } else {
@@ -352,7 +351,7 @@ const ChartView = (function () {
     return true;
   }
   function gotoMoment(t) { if (!lab || !chartObj || !Number.isFinite(t)) return false; follow(false); jumpTo(Math.min(t, lab.end)); return true; }
-  // D160, the trader: "make sure the replay ... is working correctly ... everywhere": a trade's chart holds the candles from before
+  // the trader: "make sure the replay ... is working correctly ... everywhere": a trade's chart holds the candles from before
   // its entry to a day past its end, and the replay moves only inside what it holds. A moment past them (Real time on a trade of
   // last year) or before them (back to the entry after that) loads the chart there first, as a trade opens: until that moment,
   // the replay at it. Asking the forming candle across months failed (a 1m range of 5000 candles at most).
@@ -365,7 +364,7 @@ const ChartView = (function () {
     chartObj.load(view.coin, view.tf, { keepView: false, fresh: true, centre: true, until: lab.until, replayAt: t });
   }
   // a position Claude suggests (another stop, another target): beside the trade's own, as a lesson, so its result can be compared
-  // a position beside the trade's, as a lesson: Claude's other stop (a talk's "try"), or a system trade's lesson (D160: its
+  // a position beside the trade's, as a lesson: Claude's other stop (a talk's "try"), or a system trade's lesson (its
   // entry, stop and target, each the trade's own where the lesson keeps it; drawn once by its id)
   function tryPosition(a) {
     const p = lab && tradePosition(); if (!p) return false;
@@ -388,7 +387,7 @@ const ChartView = (function () {
   let resultCache = null; // { key, promise }
   function minuteBars(from, to) {
     const key = `${view.coin}|${from}|${to}`;
-    // D160: in pieces of 4000 minutes (the store answers 5000 at most), so a trade that runs for days is read to the moment
+    // in pieces of 4000 minutes (the store answers 5000 at most), so a trade that runs for days is read to the moment
     const piece = 4000 * 60000, parts = [];
     // 2026-10-31: with the minutes the server has no candle for (holes), so a missing minute is never read as a quiet market.
     // A piece that could not be read at all is one hole.
@@ -404,7 +403,7 @@ const ChartView = (function () {
   async function reviewResult() {
     const el = $("rpResult"), p = lab && chartObj && chartObj.replay.on ? tradePosition() : null, m = chartObj && chartObj.moment(), seq = ++resultSeq;
     if (!p || m == null) { el.hidden = true; return; }
-    // D160: a forming setup's plan is no trade (no order stands): never scored as a win or a loss
+    // a forming setup's plan is no trade (no order stands): never scored as a win or a loss
     if (lab.t.plan) { el.hidden = false; el.className = "rp-result"; el.textContent = "Plan only, no order"; return; }
     const rr = Math.abs(p.target - p.entry) / Math.abs(p.entry - p.stop);
     let res = null;
@@ -430,14 +429,14 @@ const ChartView = (function () {
   function load(fresh, left) {
     ensure();
     const res = lab && lab.resume; if (lab) lab.resume = null;
-    const o = lab ? { keepView: !fresh, fresh: !!fresh, centre: true, until: Math.max(lab.end, lab.until || 0), replayAt: res ? res.moment : lab.placed && !fresh ? undefined : Number.isFinite(lab.t.openAt) ? Math.min(lab.t.openAt, lab.end) : entryMoment(), /* D154: a trade may open where it stands (openAt) */ view: res ? res.view : undefined } : { keepView: !fresh, fresh: !!fresh, view: left || undefined };
+    const o = lab ? { keepView: !fresh, fresh: !!fresh, centre: true, until: Math.max(lab.end, lab.until || 0), replayAt: res ? res.moment : lab.placed && !fresh ? undefined : Number.isFinite(lab.t.openAt) ? Math.min(lab.t.openAt, lab.end) : entryMoment(), /* a trade may open where it stands (openAt) */ view: res ? res.view : undefined } : { keepView: !fresh, fresh: !!fresh, view: left || undefined };
     if (res) lab.placed = true; // found again where it was left: its chart at the entry is stored already
     chartObj.load(view.coin, view.tf, o);
     if (toolsCoin !== view.coin) { toolsCoin = view.coin; tools.setCoin(view.coin); } // drawings belong to the coin, not the timeframe
   }
 
   // The Nexus table: per timeframe the internal structure, the swing structure and the EMA state, computed like TradingView's
-  // table with "Live Table Updates" on: the candles of each timeframe INCLUDING the one still forming (decision D27; checked
+  // table with "Live Table Updates" on: the candles of each timeframe INCLUDING the one still forming (checked
   // against TradingView's table on JTO on 2026-10-03, 21 of 21 cells equal). The map's history stays closed candles only.
   const TABLE_TFS = ["1w", "1d", "4h", "1h", "15m", "5m", "1m"]; // each row reads CandleClient.recent: 1000 candles, more than the swing (400) and EMA (300) warm-ups
   // moment: a replay's moment or a past chart's end: each timeframe's candles closed by then and the one forming then
@@ -554,7 +553,7 @@ const ChartView = (function () {
   let ctxPrice = null, ctxPos = null, ctxAt = null, ctxClientX = null;
   function openCtx(x, y, clientY) {
     const n = tools ? tools.list.length : 0, L = chartObj.layers, anyOn = Indicators.added().some((k) => L[k] !== false);
-    // the price under the pointer (D143: an alert set where the trader clicked) and the position under it (Add to Review)
+    // the price under the pointer (an alert set where the trader clicked) and the position under it (Add to Review)
     const box = $("cvChart").getBoundingClientRect(), p = clientY != null && chartObj.priceOf ? chartObj.priceOf(clientY - box.top) : null;
     ctxPrice = Number.isFinite(p) && p > 0 ? p : null;
     // the replay link: the candle under the pointer, replayed with it the last one closed (in a replay: the replay's moment)
@@ -594,7 +593,7 @@ const ChartView = (function () {
     const r = $("cvWrap").getBoundingClientRect(); ctxClientX = e.clientX; openCtx(e.clientX - r.left, e.clientY - r.top, e.clientY);
   });
   const fmtP = (p) => (window.NexusAlerts ? NexusAlerts.fmtPrice(p) : String(p));
-  // a position drawn on the chart becomes a trade of the trader's in the Review, waiting for Go (D143): the coin, the timeframe,
+  // a position drawn on the chart becomes a trade of the trader's in the Review, waiting for Go: the coin, the timeframe,
   // the side and the three prices from the drawing, its entry time the drawing's first point
   async function addToReview(d) {
     const p = { coin: view.coin, tf: view.tf, side: d.tool === "long" ? 1 : -1, entryTime: d.points[0].t, entry: d.points[0].p, stop: d.points[1].p, target: d.points[2].p };
@@ -818,7 +817,7 @@ const ChartView = (function () {
     function paint(s) {
       writeAddress();
       reviewResult();
-      // D179, the trader: "the replay reaches the latest possible candle it should enable the live price again by default"
+      // the trader: "the replay reaches the latest possible candle it should enable the live price again by default"
       if (lab && s.on && s.atEnd && !wasAtEnd && !following) { if (s.playing) chartObj.replay.pause(); follow(true); }
       else if (!lab && s.on && s.atEnd && !wasAtEnd && s.playing) { wasAtEnd = false; chartObj.replay.stop(); return; } // the Chart: played to the present, the live chart again
       wasAtEnd = !!(s.on && s.atEnd);
@@ -841,7 +840,7 @@ const ChartView = (function () {
   const Settings = (function () {
     const dlg = $("indDlg");
     let key = null, before = null;
-    const esc = (t) => String(window.NexusText ? NexusText.plainText(t) : t).replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]); // D105
+    const esc = (t) => String(window.NexusText ? NexusText.plainText(t) : t).replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]);
     function field(inp, v) {
       const id = `ind-${inp.id}`;
       if (inp.type === "bool") return `<label class="ind-f ind-bool" for="${id}"><input type="checkbox" id="${id}" data-in="${inp.id}"${v ? " checked" : ""}><span>${esc(inp.label)}</span></label>`;

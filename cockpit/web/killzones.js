@@ -3,7 +3,7 @@
 (function (root) {
   const E = root.NexusMarket;
   const pad = (n) => String(n).padStart(2, "0");
-  // D174: Asia is traded (the third search: Asia against yesterday's New York and yesterday's range). It runs 20:00 to 24:00
+  // Asia is traded (the third search: Asia against yesterday's New York and yesterday's range). It runs 20:00 to 24:00
   // New York, the evening before the Berlin day it falls in (02:00 to 06:00 Berlin), so its edges count from the day before
   const WINDOWS = [
     { sess: "Asia", name: "Asia", from: [-4, 0], to: [0, 0] },
@@ -34,7 +34,7 @@
         countdownText: status === "upcoming" ? "starts in " + countdown(w.start - now) : status === "active" ? "ends in " + countdown(w.end - now) : "finished" };
     });
   }
-  // D157, the trader: "what about the timing in between? we have trades open then": the windows between the killzones, as the
+  // the trader: "what about the timing in between? we have trades open then": the windows between the killzones, as the
   // program trades them (engine/session-edge2.js OUTSIDE, New York clock), in the day's order with the killzones: London, after
   // London, NY AM, NY midday, NY PM, after NY PM. Each has the same fields as a killzone, gap: true.
   const BETWEEN = [

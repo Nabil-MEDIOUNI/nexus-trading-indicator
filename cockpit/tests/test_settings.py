@@ -1,4 +1,4 @@
-"""The trader's settings (D143, 10.10d): sounds, the account numbers, risk per trade, the coins watched and the setups active,
+"""The trader's settings: sounds, the account numbers, risk per trade, the coins watched and the setups active,
 one file `data/settings.json`, every field checked. The setups' records (`/api/lab/setups`) and a trade's similar trades
 (`/api/lab/similar`), the same numbers for the Playbook, the Review and Analytics. The journal's new fields (setup, emotions,
 mistakes, reviewId) kept and given back by the reports. Run with: npm run test:server"""
@@ -26,7 +26,7 @@ class Settings(base.ServerCase):
         s = got["settings"]
         self.assertEqual(
             (s["sounds"], s["riskPct"], s["coins"], s["setups"], s["account"]["size"]),
-            (True, 1, [], [], 5000),  # D177: 1 percent a trade, the trader's rule,
+            (True, 1, [], [], 5000),  # 1 percent a trade, the trader's rule,
         )
         status, got = self.api.call(
             "POST",

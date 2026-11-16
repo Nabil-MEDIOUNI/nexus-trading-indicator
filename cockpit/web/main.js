@@ -1,6 +1,6 @@
 // Startup, the areas of the desk, the address bar and the keyboard shortcuts. The work is in ui-kit.js, chart.js, price-feed.js and journal-view.js.
 
-// The panels of the page, each its own section (D91). Since D153 they sit in five areas behind a left rail: Forward test (home, the
+// The panels of the page, each its own section. They sit in five areas behind a left rail: Forward test (home, the
 // detector's trades), Backtest (the families, the found trades, the research), Reviews (the trader's own trades), Chart and
 // Statistics, with Settings behind the gear. A trade of any list opens the same review page (the Review's panel, "lab"):
 // /forward/trade/<id>, /backtest/trade/<id>, /trade/<id>. The Journal of hand logged trades keeps its address, out of the rail.
@@ -14,13 +14,13 @@ const AREAS = {
   reviews: { btn: "railReviews", views: [["lab:all", "/reviews"]] },
   chart: { btn: "railChart", views: [["chart", "/chart"], ["today", "/chart"]] },
   stats: { btn: "railStats", views: [["reports", "/stats"]] },
-  improve: { btn: "railImprove", views: [["improve", "/improve"]] }, // D168: the trader improves the system by buttons
-  accounts: { btn: "railAccounts", views: [["accounts", "/accounts"]] }, // D179: every account the book played
+  improve: { btn: "railImprove", views: [["improve", "/improve"]] }, // the trader improves the system by buttons
+  accounts: { btn: "railAccounts", views: [["accounts", "/accounts"]] }, // every account the book played
   settings: { btn: "settingsBtn", views: [["settings", "/settings"]] },
-  help: { btn: "helpBtn", views: [["help", "/help"]] }, // D182: Help is a page, each setup family with its picture and its words
+  help: { btn: "helpBtn", views: [["help", "/help"]] }, // Help is a page, each setup family with its picture and its words
 };
 const PATH_VIEW = { "/": "day", "/live": "day", "/forward": "lab:forward", "/journal": "journal", "/backtest": "lab:found", "/backtest/found": "lab:found", "/backtest/research": "research", "/reviews": "lab:all", "/review": "lab:all", "/chart": "chart", "/stats": "reports", "/improve": "improve", "/accounts": "accounts", "/settings": "settings" };
-// the addresses of before D153, forwarded (D91, D93, D146, D148)
+// the addresses of before, forwarded
 const PAGE_ALIAS = { "/backtest/setups": "lab:found", "/plan": "day", "/today": "day", "/trade/plan": "day", "/setups/live": "day", "/journal/reviews": "lab:all", "/trade": "chart", "/playbook": "lab:found", "/setups": "lab:found", "/setups/found": "lab:found", "/research": "research", "/analytics": "reports", "/reports": "reports", "/journal/stats": "reports" };
 const tabNow = () => (MAIN_TABS.find(([, , panel]) => !$(panel).hidden) || MAIN_TABS[2])[0];
 // the view on screen: the panel, for the Review's panel with its list
@@ -45,14 +45,14 @@ function showView(view, push) {
 function showTab(name, push) {
   if (!MAIN_TABS.some(([n]) => n === name)) name = "lab";
   for (const [n, , panel] of MAIN_TABS) $(panel).hidden = n !== name;
-  if (window.TodayView) { if (name === "day") TodayView.show(); else TodayView.hide(); } // D153: the trades of today
+  if (window.TodayView) { if (name === "day") TodayView.show(); else TodayView.hide(); } // the trades of today
   if (name === "settings" && window.SettingsView) SettingsView.show();
   if (name === "reports" && window.ReportsView) ReportsView.show();
   if (window.ImproveView) { if (name === "improve") ImproveView.show(); else ImproveView.hide(); }
-  if (window.AccountsView) { if (name === "accounts") AccountsView.show(); else AccountsView.hide(); } // D179
-  if (name === "research" && window.ResearchView) ResearchView.show(); // D143: the research folder, read
-  if (window.HelpView) { if (name === "help") HelpView.show(); else HelpView.hide(); } // D182
-  if (window.PlanView) { if (name === "today" || (name === "chart" && window.ChartDesk && ChartDesk.panel === "plan")) PlanView.show(); else PlanView.hide(); } // D148: the plan lives in the Chart's Plan panel
+  if (window.AccountsView) { if (name === "accounts") AccountsView.show(); else AccountsView.hide(); }
+  if (name === "research" && window.ResearchView) ResearchView.show(); // the research folder, read
+  if (window.HelpView) { if (name === "help") HelpView.show(); else HelpView.hide(); }
+  if (window.PlanView) { if (name === "today" || (name === "chart" && window.ChartDesk && ChartDesk.panel === "plan")) PlanView.show(); else PlanView.hide(); } // the plan lives in the Chart's Plan panel
   document.documentElement.dataset.tab = name;
   if (name !== "journal" && detailRow) closeDetail();
   if (name === "lab") LabView.show(); else LabView.hide(); // the Lab borrows the chart and gives it back (lab-view.js)
@@ -102,7 +102,7 @@ function stateNow() {
   return { tab: tabNow(), view_: viewNow(), lab: LabView.path(), view: liveView, q: viewState.q, coin: viewState.coin, exit: viewState.exit, trade: detailRow ? detailRow.key : "", tf: chartTf };
 }
 function serialize(st) {
-  const p = new URLSearchParams(); // the page is in the path (D91); the hash holds the Journal's own state
+  const p = new URLSearchParams(); // the page is in the path; the hash holds the Journal's own state
   if (st.tab === "journal") {
     if (st.view !== "open") p.set("view", st.view);
     if (st.view === "history") for (const k of ["q", "coin", "exit"]) if (st[k]) p.set(k, st[k]);
@@ -117,12 +117,12 @@ function writeHash(kind) {
   paintTitle();
   const st = stateNow(), h = serialize(st);
   const push = kind ? kind === "push" : !lastState || lastState.view_ !== st.view_ || lastState.view !== st.view || (st.trade && st.trade !== lastState.trade) || (st.tab === "lab" && st.lab !== lastState.lab);
-  const sameTab = !lastState || lastState.view_ === st.view_; // a page's own query (?f=, ?s=, ?setup=: D143) stays with its page
+  const sameTab = !lastState || lastState.view_ === st.view_; // a page's own query (?f=, ?s=, ?setup=:) stays with its page
   lastState = st;
-  // every view has its address (D91, D148): a trade page keeps its own (/trade/<id>, /backtest/trade/<id>), the Journal its state in the hash
+  // every view has its address: a trade page keeps its own (/trade/<id>, /backtest/trade/<id>), the Journal its state in the hash
   const settingsPath = st.tab === "settings" && location.pathname.startsWith("/settings") ? location.pathname : "/settings";
-  if (st.tab === "help" && location.pathname.startsWith("/help")) { if (lastState && lastState.view_ !== "help" && push) history.pushState({ nx: 1 }, "", location.pathname); return; } // D182: Help writes its own part's address
-  if (st.view_ === "chart" && location.pathname.startsWith("/chart/")) return; // D159: the Chart writes its own address (coin, timeframe, replay)
+  if (st.tab === "help" && location.pathname.startsWith("/help")) { if (lastState && lastState.view_ !== "help" && push) history.pushState({ nx: 1 }, "", location.pathname); return; } // Help writes its own part's address
+  if (st.view_ === "chart" && location.pathname.startsWith("/chart/")) return; // the Chart writes its own address (coin, timeframe, replay)
   const labPath = st.tab === "lab" && st.lab && st.lab !== "/review" ? st.lab : null;
   const url = (labPath || (st.tab === "settings" ? settingsPath : pathOfView(st.view_))) + (sameTab ? location.search : "") + (st.tab === "journal" ? h : "");
   if (location.pathname + location.search + location.hash === url) return;
@@ -141,7 +141,7 @@ function readHash() {
     // a trade page: a taken trade (/trade/<id>, /review/<id> of before) or a found trade (/backtest/trade/<id>)
     const tradePage = PAGE_ALIAS[path] ? null : /^\/(trade|review)\/.+/.test(path) ? "lab:all" : /^\/forward\/trade\/.+/.test(path) ? "lab:forward" : /^\/live\/trade\/.+/.test(path) ? "lab:live" : /^\/backtest\/trade\/.+/.test(path) ? "lab:found" : null;
     // the view from the path; the old addresses (/#tab=chart, /plan, /playbook, /analytics, /review, ...) still open their page and are written anew
-    const byPath = (path === "/" && p.get("tab") ? null : PATH_VIEW[path]) || (path.startsWith("/settings/") ? "settings" : null) || (path === "/help" || path.startsWith("/help/") ? "help" : null) || (path.startsWith("/chart/") ? "chart" : null) || PAGE_ALIAS[path]; // D159: /chart/<coin>/<tf>
+    const byPath = (path === "/" && p.get("tab") ? null : PATH_VIEW[path]) || (path.startsWith("/settings/") ? "settings" : null) || (path === "/help" || path.startsWith("/help/") ? "help" : null) || (path.startsWith("/chart/") ? "chart" : null) || PAGE_ALIAS[path]; // /chart/<coin>/<tf>
     const legacy = path === "/" && p.get("tab") ? pick("tab", MAIN_TABS.map((t) => t[0]), "day") : "day";
     const view = tradePage || byPath || legacy;
     if (view.startsWith("lab:")) showView(view, false); else showTab(view, false);
@@ -164,7 +164,7 @@ function restoreTradeFromHash() {
 }
 window.addEventListener("popstate", () => readHash());
 
-// ---------------------------------------------------------------- links inside the desk stay inside it (D148)
+// ---------------------------------------------------------------- links inside the desk stay inside it
 // a plain link to one of the desk's own addresses changes the page in place, so the chart and the lists keep their state
 document.addEventListener("click", (e) => {
   if (e.defaultPrevented || e.button !== 0 || e.ctrlKey || e.metaKey || e.shiftKey || e.altKey) return;
@@ -186,7 +186,7 @@ document.addEventListener("click", (e) => {
 // ---------------------------------------------------------------- dialogs opened from the top bar
 function openDialog(id) { const d = $(id); if (!d.open) d.showModal(); }
 $("shortcutsBtn").addEventListener("click", () => openDialog("shortcutsDialog"));
-// D182: Help is a page (web/help-view.js); the rail's Help opens it on The cycle, the Journal's How it works too
+// Help is a page (web/help-view.js); the rail's Help opens it on The cycle, the Journal's How it works too
 $("footHelpBtn").addEventListener("click", () => { history.pushState({ nx: 1 }, "", "/help"); showView("help", false); });
 
 // ---------------------------------------------------------------- keyboard shortcuts

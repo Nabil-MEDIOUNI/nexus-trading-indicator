@@ -1,4 +1,4 @@
-"""The Lab's trades (docs/cockpit.md D45): every trade the trader reviews, the rules' setups and the trader's own, as one kind
+"""The Lab's trades (): every trade the trader reviews, the rules' setups and the trader's own, as one kind
 of record in trades.json, every change also appended to trades-log.jsonl so nothing is ever lost. Deleting moves a trade to the
 bin (deletedAt), from where it can be restored. Pure file storage, no HTTP: server.py maps the routes onto these functions.
 
@@ -43,7 +43,7 @@ class StoreError(ValueError):
 
 
 class StoreUnavailable(StoreError):
-    """D180: a file of the store that cannot be read or written now (another program holds it): the server's trouble, not a
+    """A file of the store that cannot be read or written now (another program holds it): the server's trouble, not a
     wrong request, said without its path."""
 
 
@@ -74,7 +74,7 @@ def replace_file(tmp, path, tries=20, wait=0.025):
     """os.replace that waits out a file another program holds for a moment. On Windows the rename is refused ("Access is
     denied") while a virus scanner, the indexer or OneDrive has the target open; a few milliseconds later it goes through
     (seen on 2026-10-05: one save in about 1,300 failed). Held for longer than half a second, the error is raised.
-    D180: the new file is on the disk before it takes the old one's place (a power cut never leaves an empty file)."""
+    the new file is on the disk before it takes the old one's place (a power cut never leaves an empty file)."""
     try:
         with open(tmp, "rb+") as f:
             os.fsync(f.fileno())
@@ -160,7 +160,7 @@ def _from_rules(setup, label):
             "updatedAt": t,
             "deletedAt": None,
         }
-    )  # the research's outcomes are after fees; the Playbook speaks R only (D52)
+    )  # the research's outcomes are after fees; the Playbook speaks R only
 
 
 def load(lab_dir):
@@ -170,10 +170,10 @@ def load(lab_dir):
         if trades is not None:
             fixed = [_without_fees(t) for t in trades]
             if fixed != trades:
-                _write(lab_dir, fixed, {"what": "results without fees (D52)"})
+                _write(lab_dir, fixed, {"what": "results without fees"})
             told = _story_talk(lab_dir, fixed)
             if told != fixed:
-                _write(lab_dir, told, {"what": "the talk each story followed (D84)"})
+                _write(lab_dir, told, {"what": "the talk each story followed"})
             return told
         sample = _read_json(os.path.join(lab_dir, "review-sample.json"), {"setups": []})
         labels = _read_json(os.path.join(lab_dir, "labels.json"), {})
@@ -188,7 +188,7 @@ def load(lab_dir):
 
 
 def _story_talk(lab_dir, trades):
-    """A story written before D84 has no storyTalk (how many messages of the talk it followed), and the page took it for 0: a
+    """A story written before then has no storyTalk (how many messages of the talk it followed), and the page took it for 0: a
     story Claude wrote after the whole talk read as out of date. The log has the minute each story was written: the messages
     sent by then are the talk it followed. A story the log does not have stays as it is."""
     need = {t["id"] for t in trades if t.get("story") and "storyTalk" not in t}
@@ -237,7 +237,7 @@ def _gross(R, exit, side, entry, stop, target):
 
 
 def _without_fees(t):
-    """D52: the Playbook speaks R only. A rules outcome or a locked result stored after fees is read without them, once; the
+    """The Playbook speaks R only. A rules outcome or a locked result stored after fees is read without them, once; the
     stored figure stays as afterFees, for the record."""
     if not _num(t.get("entry")) or not _num(t.get("stop")) or t["entry"] == t["stop"]:
         return t
@@ -266,7 +266,7 @@ def _read_json(path, default):
 
 
 def read_strict(path, default):
-    """D180: the read before a write. A missing file is the default; one that cannot be read now (OneDrive or a scanner holds
+    """The read before a write. A missing file is the default; one that cannot be read now (OneDrive or a scanner holds
     it, a write half done) is tried again and then refused, so the write that follows never saves the default over it."""
     for k in range(10):
         try:
@@ -361,7 +361,7 @@ def _check_dialog(dialog):
                     if isinstance(m.get("replies"), list)
                     else {}
                 ),
-                # what Claude offered to do and its check of the setup's rules (D63): kept as the server wrote them
+                # what Claude offered to do and its check of the setup's rules: kept as the server wrote them
                 **(
                     {"actions": _plain(m["actions"], 8)}
                     if isinstance(m.get("actions"), list)
@@ -372,7 +372,7 @@ def _check_dialog(dialog):
                     if isinstance(m.get("checks"), list)
                     else {}
                 ),
-                # Claude's running list of what the review settled, what it calls open and its word that it is done (D72)
+                # Claude's running list of what the review settled, what it calls open and its word that it is done
                 **(
                     {"settled": _plain(m["settled"], 30)}
                     if isinstance(m.get("settled"), list)
@@ -392,9 +392,9 @@ def _check_dialog(dialog):
                     if isinstance(m.get("done"), str) and m["done"]
                     else {}
                 ),
-                # D108: the trader wrapped the talk up on this answer (Claude's DONE alone is a proposal)
+                # the trader wrapped the talk up on this answer (Claude's DONE alone is a proposal)
                 **({"wrapped": True} if m.get("wrapped") and m.get("done") else {}),
-                # what the system's own reading missed, as Claude flagged it in this answer (D100)
+                # what the system's own reading missed, as Claude flagged it in this answer
                 **(
                     {"system": _plain(m["system"], 8)}
                     if isinstance(m.get("system"), list) and m["system"]
@@ -423,11 +423,11 @@ EDITABLE = (
     "positionOff",
     "ready",
     "settledHidden",
-    "orderAt",  # D130: when the trader set the order (None: the position's start)
-    "filledAt",  # D118: when Claude filled the review from the talk; the page then shows only what is in it
-    "journalId",  # D143: the journal trade this review belongs to (one trade, two records linked)
-    "outcome",  # D157: how the review of a system trade ends: keep, improve (with what to change) or retire
-    "reviewedBy",  # D160: "claude" when Claude reviewed and submitted it by itself (the trader may work on it again)
+    "orderAt",  # when the trader set the order (None: the position's start)
+    "filledAt",  # when Claude filled the review from the talk; the page then shows only what is in it
+    "journalId",  # the journal trade this review belongs to (one trade, two records linked)
+    "outcome",  # how the review of a system trade ends: keep, improve (with what to change) or retire
+    "reviewedBy",  # "claude" when Claude reviewed and submitted it by itself (the trader may work on it again)
 )
 OUTCOMES = ("keep", "improve", "retire")
 
@@ -484,7 +484,7 @@ def _apply(trade, changes):
                 raise StoreError("reviewedBy is claude or nothing")
             t[k] = v
         elif k == "positionOff":
-            # the trader took the position off their own trade (D79): the trade and its review stay, with no position until
+            # the trader took the position off their own trade: the trade and its review stay, with no position until
             # a new one is drawn. Never a rules setup's (it is what the rules did), never a locked one.
             if trade["source"] == "rules":
                 raise StoreError("a rules setup keeps its position")
@@ -492,11 +492,11 @@ def _apply(trade, changes):
                 raise StoreError("the position is locked. Unlock it to remove it")
             t[k] = bool(v)
         elif k == "ready":
-            t[k] = bool(v)  # D87: Go
+            t[k] = bool(v)  # Go
         elif k == "filledAt":
             t[k] = int(v) if _num(v) else None
         elif k == "orderAt":
-            # D130: a minute within a day before or after the position's start; None takes it back to the start
+            # a minute within a day before or after the position's start; None takes it back to the start
             if trade["source"] == "rules":
                 raise StoreError("a rules setup enters at its own moment")
             if v is None:
@@ -535,11 +535,11 @@ def _apply(trade, changes):
         _check_position(t)
         if "positionOff" not in changes:
             t["positionOff"] = False  # a position drawn: the trade has one again
-        # D104: the server knows the position moved, not only the page. After Go the read was of the old position: it goes
+        # the server knows the position moved, not only the page. After Go the read was of the old position: it goes
         # (ready false, the snapshot dropped, Go again before a lock), and the move is logged so the talk knows what was said
         # of which position
         moved = any(t.get(k) != trade.get(k) for k in pos_keys)
-        # D130: an order moment more than a day from the position's new start no longer belongs to it
+        # an order moment more than a day from the position's new start no longer belongs to it
         if (
             "orderAt" not in changes
             and _num(t.get("orderAt"))
@@ -580,9 +580,7 @@ def _apply(trade, changes):
         and "reviewedBy" not in changes
         and review & set(changes)
     ):
-        t["reviewedBy"] = (
-            None  # D160: the trader worked on Claude's review: it is theirs now
-        )
+        t["reviewedBy"] = None  # the trader worked on Claude's review: it is theirs now
     if t.get("submitted") and not trade.get("submitted"):
         t["submittedAt"] = _now()
     if not t.get("submitted"):
@@ -619,7 +617,7 @@ def create(lab_dir, body):
         "entryChart": None,
         "drawings": [],
         "rules": None,
-        "ready": False,  # D87: the trader says Go before the system reads the trade
+        "ready": False,  # the trader says Go before the system reads the trade
         "createdAt": t,
         "updatedAt": t,
         "deletedAt": None,
@@ -678,7 +676,7 @@ def update(lab_dir, trade_id, changes):
     else:
         trade = _change(lab_dir, trade_id, lambda t: _apply(t, changes), "updated")
     if "dialog" in changes:
-        # D104: the flags of a Claude message the trader deleted are withdrawn with it; an undo brings them back
+        # the flags of a Claude message the trader deleted are withdrawn with it; an undo brings them back
         now_ids, was_ids = set(talk_ids(trade)), set(talk_ids(before))
 
         def claude(d):
@@ -706,11 +704,11 @@ def update(lab_dir, trade_id, changes):
     if trade.get("submitted") and not before.get("submitted"):
         trade = add_version(
             lab_dir, trade_id, "submitted"
-        )  # D88: every submitted review is kept
+        )  # every submitted review is kept
     return trade
 
 
-# ---- versions of a review (D88): the review as it stood, kept when it is submitted, before Claude's new review is used, and
+# ---- versions of a review: the review as it stood, kept when it is submitted, before Claude's new review is used, and
 # when the trader starts over
 REVIEW_FIELDS = (
     "name",
@@ -756,7 +754,7 @@ def add_version(lab_dir, trade_id, why):
 
 
 def set_redo(lab_dir, trade_id, redo):
-    """Claude's whole new review (D88), kept beside the trader's as a proposal: what happened, the verdict, the setup's script
+    """Claude's whole new review, kept beside the trader's as a proposal: what happened, the verdict, the setup's script
     lines and what the system's own reading missed. The trader's review is not touched."""
     r = redo if isinstance(redo, dict) else {}
     v = r.get("verdict") or {}
@@ -831,7 +829,7 @@ def set_redo(lab_dir, trade_id, redo):
 
 
 def drop_version(lab_dir, trade_id, n):
-    """One version out of the trade's history, for good (D109). The review as it stands is not touched."""
+    """One version out of the trade's history, for good. The review as it stands is not touched."""
     if not _num(n):
         raise StoreError("send the version's number")
 
@@ -857,7 +855,7 @@ PARTS = ("story", "verdict", "script")
 
 
 def use_redo(lab_dir, trade_id, parts):
-    """Claude's new review used, whole or in parts (D88): the review before it becomes a version first. The verdict's labels
+    """Claude's new review used, whole or in parts: the review before it becomes a version first. The verdict's labels
     become the quick answers, its grade and why the trader's, its first name the setup's name when the trade has none; the
     script's lines go into that setup's script; the review is a draft again until it is submitted."""
     parts = [p for p in (parts or []) if p in PARTS]
@@ -931,7 +929,7 @@ def use_redo(lab_dir, trade_id, parts):
 
 
 def restart(lab_dir, trade_id, kind="review"):
-    """Start over (D88, D104), the review so far kept as a version first. kind "talk": the talk and everything written from it
+    """Start over, the review so far kept as a version first. kind "talk": the talk and everything written from it
     (what happened, Claude's proposal, its new review) start empty; the trader's own verdict, name and the position stay.
     kind "review": the trade as if just opened to look at a position: the talk, what happened, the verdict, the name, the lock,
     the result and the system's read all go (Go again); only the position and the trade itself stay."""
@@ -1001,7 +999,7 @@ def _reviewed(t):
 
 
 def system_notes(lab_dir, status=("open", "still there")):
-    """The system notes as kept (D88, D100): the open ones by default (with those a fix did not close, D123), newest last."""
+    """The system notes as kept: the open ones by default (with those a fix did not close), newest last."""
     items = _read_json(os.path.join(lab_dir, "system-notes.json"), [])
     items = items if isinstance(items, list) else []
     want = (status,) if isinstance(status, str) else status
@@ -1009,7 +1007,7 @@ def system_notes(lab_dir, status=("open", "still there")):
 
 
 def withdraw_system_notes(lab_dir, trade_id, msg_ids, texts=(), reopen=False):
-    """The flags of Claude's messages the trader deleted (D104): withdrawn, so they are no longer fed back as known. Matched by
+    """The flags of Claude's messages the trader deleted: withdrawn, so they are no longer fed back as known. Matched by
     the message's id, or by the trade and the text for notes kept before ids were."""
     path = os.path.join(lab_dir, "system-notes.json")
     msg_ids, texts = set(msg_ids or ()), set(texts or ())
@@ -1042,7 +1040,7 @@ def withdraw_system_notes(lab_dir, trade_id, msg_ids, texts=(), reopen=False):
         return n
 
 
-# D123: what a flag is about: the check of the system it names first ("The stop check ... the sweep" is about the stop)
+# what a flag is about: the check of the system it names first ("The stop check ... the sweep" is about the stop)
 FLAG_GROUPS = (
     ("trigger", ("trigger",)),
     ("sweep", ("sweep check", "the sweep", "took the asia", "swept")),
@@ -1078,14 +1076,14 @@ def _note_id(x):
 
 
 def flags(lab_dir):
-    """Every flag with its id and group (D123), newest last."""
+    """Every flag with its id and group, newest last."""
     items = _read_json(os.path.join(lab_dir, "system-notes.json"), [])
     items = items if isinstance(items, list) else []
     return [dict(x, id=_note_id(x), group=flag_group(x.get("text"))) for x in items]
 
 
 def set_flags(lab_dir, ids, status, **fields):
-    """A step of a flag's life (D123): fixed with its fix, confirmed or still there with Claude's reason, not a bug with the
+    """A step of a flag's life: fixed with its fix, confirmed or still there with Claude's reason, not a bug with the
     trader's. Returns the flags changed."""
     if status not in FLAG_STATES:
         raise StoreError("a flag is open, fixed, confirmed, still there, or not a bug")
@@ -1117,7 +1115,7 @@ def set_flags(lab_dir, ids, status, **fields):
 
 
 def fix_system_notes(lab_dir, contains, fix):
-    """A flag the system's fixes closed (D111): every open note whose text holds `contains` is marked fixed, with the fix (the
+    """A flag the system's fixes closed: every open note whose text holds `contains` is marked fixed, with the fix (the
     decision and its test), so it is no longer fed to Claude as a known miss. Returns how many were closed."""
     path = os.path.join(lab_dir, "system-notes.json")
     if not contains or not fix:
@@ -1142,7 +1140,7 @@ def fix_system_notes(lab_dir, contains, fix):
 
 
 def add_system_notes(lab_dir, trade_id, notes, msg_id=None):
-    """What the system's own reading missed or read wrong, as Claude found it on a trade (D88): the list the detection fixes are
+    """What the system's own reading missed or read wrong, as Claude found it on a trade: the list the detection fixes are
     worked from, each kept open until a fix with a test closes it."""
     if not notes:
         return []
@@ -1171,7 +1169,7 @@ def add_system_notes(lab_dir, trade_id, notes, msg_id=None):
 
 
 def _script_follows(lab_dir, old, new):
-    """A setup renamed keeps its script (D69): when the last trade with the old name gets a new one, the old name's lines move
+    """A setup renamed keeps its script: when the last trade with the old name gets a new one, the old name's lines move
     to the new name, unless that name has a script already."""
     low = lambda x: (x or "").strip().lower()  # noqa: E731
     if not low(old) or not low(new) or low(old) == low(new):
@@ -1217,7 +1215,7 @@ def restore(lab_dir, trade_id):
 
 
 def set_result(lab_dir, trade_id, locked, result):
-    """The trader's own trade locked (its position fixed) with how it did, or unlocked (D51). Only the server sets these."""
+    """The trader's own trade locked (its position fixed) with how it did, or unlocked. Only the server sets these."""
 
     def fn(t):
         if t["source"] != "mine":
@@ -1227,7 +1225,7 @@ def set_result(lab_dir, trade_id, locked, result):
         return dict(
             t,
             locked=bool(locked),
-            result=dict(result, noFees=True) if locked and result else None,  # D52
+            result=dict(result, noFees=True) if locked and result else None,
             updatedAt=_now(),
         )
 
@@ -1236,7 +1234,7 @@ def set_result(lab_dir, trade_id, locked, result):
 
 def set_ran(lab_dir, trade_id, result):
     """A rules setup's result under the trader's rule (run to the stop or the target, no time exit), worked out by the server
-    on the 1m history (D60). What the study did stays in rules.outcome."""
+    on the 1m history. What the study did stays in rules.outcome."""
 
     def fn(t):
         if t["source"] != "rules":
@@ -1247,17 +1245,17 @@ def set_ran(lab_dir, trade_id, result):
 
 
 def talk_ids(t):
-    """The talk as it stands, by its messages' ids (D104)."""
+    """The talk as it stands, by its messages' ids."""
     return [m.get("id") for m in t.get("dialog") or [] if isinstance(m, dict)]
 
 
 def position_of(t):
-    """The position as it stands (D104): what a story or a proposal was written for."""
+    """The position as it stands: what a story or a proposal was written for."""
     return [t.get(k) for k in ("side", "entryTime", "entry", "stop", "target")]
 
 
 def set_story(lab_dir, trade_id, story):
-    """What happened as Claude told it (D77), kept with the trade: [{t, clock, text}]."""
+    """What happened as Claude told it, kept with the trade: [{t, clock, text}]."""
     clean = [
         {
             "t": int(x["t"]),
@@ -1273,8 +1271,8 @@ def set_story(lab_dir, trade_id, story):
     return _change(
         lab_dir,
         trade_id,
-        # storyTalk: how many messages of the talk the story was written after (D84): the talk going on makes it out of date
-        # storyIds and storyPos (D104): the messages and the position it was written from; a deleted message or a moved
+        # storyTalk: how many messages of the talk the story was written after: the talk going on makes it out of date
+        # storyIds and storyPos: the messages and the position it was written from; a deleted message or a moved
         # position makes it out of date, not only a longer talk
         lambda t: dict(
             t,
@@ -1300,7 +1298,7 @@ LESSON_CAUSES = (
 
 
 def clean_lesson(x):
-    """D160: a system trade's lesson as it is kept: the cause, its evidence, the lesson's prices (None is the system's own), why,
+    """A system trade's lesson as it is kept: the cause, its evidence, the lesson's prices (None is the system's own), why,
     how sure, and its result on the minutes when it was checked."""
     if not isinstance(x, dict) or x.get("cause") not in LESSON_CAUSES:
         return None
@@ -1334,7 +1332,7 @@ def clean_lesson(x):
 
 
 def lesson_position(lesson, f):
-    """D160: the position a lesson proposes, the system's own prices where it keeps them; None when it moves nothing or it does
+    """The position a lesson proposes, the system's own prices where it keeps them; None when it moves nothing or it does
     not stand (the stop on the wrong side, under 1R of room)."""
     if (
         not lesson
@@ -1361,7 +1359,7 @@ def lesson_position(lesson, f):
 
 
 def check_lesson(lesson, f, rows, now, tick=None):
-    """D160: how the lesson's position would have gone from the same order, on the same minutes as the system's own check: an
+    """How the lesson's position would have gone from the same order, on the same minutes as the system's own check: an
     entry the lesson moves waits for its first touch. {exit, R, at, filledAt, rr} or None."""
     pos = lesson_position(lesson, f)
     if not pos:
@@ -1380,12 +1378,12 @@ def check_lesson(lesson, f, rows, now, tick=None):
     got = outcome_from_minutes(g, rows, now, tick)
     if got is None:
         return {"exit": "not filled", "R": 0, "rr": pos["rr"], "holds": False}
-    # D160, the second reader: a lesson whose own position also loses does not explain the loss
+    # the second reader: a lesson whose own position also loses does not explain the loss
     return dict(got, rr=pos["rr"], holds=got.get("exit") == "target")
 
 
 def set_lesson_result(lab_dir, trade_id, result):
-    """D160: the lesson's check kept with it."""
+    """The lesson's check kept with it."""
 
     def go(t):
         p = dict(t.get("proposal") or {})
@@ -1398,7 +1396,7 @@ def set_lesson_result(lab_dir, trade_id, result):
 
 
 def set_proposal(lab_dir, trade_id, proposal):
-    """Claude's proposal for the verdict (D76), kept with the trade for the trader to pick from: what was right, what to do
+    """Claude's proposal for the verdict, kept with the trade for the trader to pick from: what was right, what to do
     better, the grade it would give and why. The trader's own answers (tags, grade, gradeWhy) are not touched."""
     p = proposal if isinstance(proposal, dict) else {}
     clean = {
@@ -1412,10 +1410,10 @@ def set_proposal(lab_dir, trade_id, proposal):
         "why": _text(p.get("why") if isinstance(p.get("why"), str) else "", 300),
         "names": [
             _text(x, 60) for x in (p.get("names") or [])[:3] if isinstance(x, str)
-        ],  # the setup's name, proposed with the verdict (D84)
+        ],  # the setup's name, proposed with the verdict
         "lesson": clean_lesson(
             p.get("lesson")
-        ),  # D160: a system trade's cause and the position it should have been
+        ),  # a system trade's cause and the position it should have been
         "at": _now(),
     }
     if isinstance(p.get("samePositionAs"), str):
@@ -1423,7 +1421,7 @@ def set_proposal(lab_dir, trade_id, proposal):
     return _change(
         lab_dir,
         trade_id,
-        # the talk and the position it was proposed from (D104)
+        # the talk and the position it was proposed from
         lambda t: dict(
             t,
             proposal=dict(clean, ids=talk_ids(t), pos=position_of(t)),
@@ -1433,7 +1431,7 @@ def set_proposal(lab_dir, trade_id, proposal):
     )
 
 
-# ---- the common ground: what the trader taught Claude, kept for every trade; a rule belongs to a setup's name (D63)
+# ---- the common ground: what the trader taught Claude, kept for every trade; a rule belongs to a setup's name
 def _ground_path(lab_dir):
     return os.path.join(lab_dir, "common-ground.json")
 
@@ -1442,7 +1440,7 @@ KINDS = ("step", "valid", "invalid")
 
 
 def _whole(x):
-    """A kept sentence with every field: one from before the script (D69) is a step that must hold."""
+    """A kept sentence with every field: one from before the script is a step that must hold."""
     return dict(
         x,
         kind=x.get("kind") if x.get("kind") in KINDS else "step",
@@ -1452,7 +1450,7 @@ def _whole(x):
 
 
 def ground(lab_dir):
-    """What the trader and Claude agreed (D63), and each setup's script (D69). A sentence with no setup holds for every trade.
+    """What the trader and Claude agreed, and each setup's script. A sentence with no setup holds for every trade.
     One with a setup's name is a line of that setup's script: kind "step" (in the file's order, must or nice to have, on: the
     concept it rests on), "valid" (a case where the setup still counts) or "invalid" (what makes it not count)."""
     with _lock:
@@ -1503,7 +1501,7 @@ def ground_add(lab_dir, text, setup="", trade=None, kind="step", must=True, on="
                     "on": _text(on if isinstance(on, str) else "", 40).strip(),
                 }
             )
-            # D162: the cap is a setup's (60 lines, more is noise), not the whole file's (200 stopped Claude's reviews at the 24th
+            # the cap is a setup's (60 lines, more is noise), not the whole file's (200 stopped Claude's reviews at the 24th
             # family's first script); the file itself holds 2000 at most
             mine = sum(
                 1
@@ -1646,11 +1644,11 @@ if (
         )
 
 
-# ---- the Found list (D134): positions the system proposes from the trader's setups, never pressed Go, never talked about.
+# ---- the Found list: positions the system proposes from the trader's setups, never pressed Go, never talked about.
 # A separate file: nothing here is a trade of the trader's until the trader takes it to the review (a new trade of their own,
-# waiting for Go like any other, D87). No outcome is kept: the trader judges a setup before knowing how it went.
+# waiting for Go like any other). No outcome is kept: the trader judges a setup before knowing how it went.
 FINDING_STATES = ("new", "taken", "not mine")
-# the killzones and (D139) the windows outside them: after London, between New York AM and PM, after New York PM
+# the killzones and the windows outside them: after London, between New York AM and PM, after New York PM
 KILLZONES = (
     "London",
     "NYAM",
@@ -1666,7 +1664,7 @@ def _findings_path(lab_dir):
     return os.path.join(lab_dir, "findings.json")
 
 
-# D155: the findings file is 12 MB and read on every poll (Live, the alerts, the lists): parsed once, read again only when the
+# the findings file is 12 MB and read on every poll (Live, the alerts, the lists): parsed once, read again only when the
 # file changes (its time and size); callers get their own list, the rows are never changed in place (writers copy them)
 _findings_cache = {}
 
@@ -1687,12 +1685,12 @@ def findings(lab_dir):
     hit = _findings_cache.get(_findings_path(lab_dir))
     if key is not None and hit and hit[0] == key:
         return list(hit[1])
-    # D162: a read that fails (the file replaced under it, 2026-10-19: every list came back empty until the next write) is
+    # a read that fails (the file replaced under it, 2026-10-19: every list came back empty until the next write) is
     # never cached: it is tried again, and an empty answer for a file that is not empty is not kept
     items = None
     if not os.path.exists(_findings_path(lab_dir)):
-        return []  # D180: no file yet is no trade yet, at once (a missing file was retried as a failed read)
-    # D180: half a second at most, the time another thread needs to swap the file in
+        return []  # no file yet is no trade yet, at once (a missing file was retried as a failed read)
+    # half a second at most, the time another thread needs to swap the file in
     for _ in range(10):
         items = _read_json(_findings_path(lab_dir), None)
         if isinstance(items, list):
@@ -1700,7 +1698,7 @@ def findings(lab_dir):
         time.sleep(0.05)
     path = _findings_path(lab_dir)
     if not isinstance(items, list):
-        # D180: a file that holds rows but cannot be read now (OneDrive or a scanner has it) answers empty to the readers, and
+        # a file that holds rows but cannot be read now (OneDrive or a scanner has it) answers empty to the readers, and
         # no writer may save over it until a read succeeds again: an empty read once replaced the whole forward record with a
         # run's two days
         try:
@@ -1713,7 +1711,7 @@ def findings(lab_dir):
     items = sorted(items, key=lambda x: -(x.get("orderAt") or 0))
     if not items and key is not None and key[2] > 2:
         return []  # the file holds rows the read did not give: the next call reads again
-    for x in items:  # D157: the London setup is one setup among the others, its old rows said "Mine: " before the name
+    for x in items:  # older rows said "Mine: " before the setup's name
         if isinstance(x.get("setup"), str) and x["setup"].startswith("Mine: "):
             x["setup"] = x["setup"][6:]
     if key is not None:
@@ -1721,7 +1719,7 @@ def findings(lab_dir):
     return list(items)
 
 
-_findings_bad = set()  # the findings files whose last read failed (D180)
+_findings_bad = set()  # the findings files whose last read failed
 
 
 def _write_findings(lab_dir, items):
@@ -1739,7 +1737,7 @@ def _write_findings(lab_dir, items):
 
 
 def _log_moments(lab_dir, old, out, extra=()):
-    """D168, the trader: "a couple of them was forming and then they disappeared all of a sudden ... there's no assurance on
+    """The trader: "a couple of them was forming and then they disappeared all of a sudden ... there's no assurance on
     what's going on behind the scenes": each setup that starts forming and each that ends without a trade is written down when
     it happens (the store keeps an ended one two hours only), for Today's log. Entries and exits stay in the store for good."""
     lines = []
@@ -1776,7 +1774,7 @@ def _log_moments(lab_dir, old, out, extra=()):
                     text=why,
                 )
             )
-    # D173: one line a take: the variants of one take shown late (or read otherwise) together say it once
+    # one line a take: the variants of one take shown late (or read otherwise) together say it once
     said = set()
     for e in extra:
         k = (e.get("kind"), e.get("coin"), e.get("family"), e.get("text"), e.get("t"))
@@ -1795,7 +1793,7 @@ def _log_moments(lab_dir, old, out, extra=()):
 
 
 def _plan(p, side):
-    """A forming or near row's plan (D166): the level taken and the close each timeframe waits for. D173, the trader: "none of
+    """A forming or near row's plan: the level taken and the close each timeframe waits for., the trader: "none of
     them is showing the position drawn, i have no clue what am i waiting for exactly": with the expected position of its best
     waiting variant (the entry at its trigger, the stop and the target by its rules), kept only when it is a real position."""
     if not isinstance(p, dict) or side not in (1, -1):
@@ -1805,7 +1803,7 @@ def _plan(p, side):
         for k in ("level", "need5", "need15")
         if _num(p.get(k)) and p[k] > 0
     }
-    # D181, the trader (BNB, 24 Oct): "the drawing is just floating out there": the candle each trigger's swing point was made
+    # the trader (BNB, 24 Oct): "the drawing is just floating out there": the candle each trigger's swing point was made
     # on, so its line starts there and not at the take
     for k in ("need5At", "need15At"):
         if _num(p.get(k)) and p[k] > 0 and k[:-2] in out:
@@ -1826,7 +1824,7 @@ def _plan(p, side):
         )
         if p.get("wide"):
             out["wide"] = (
-                True  # D173: its stop is past 3 percent, no trade by the rules, drawn so the trader sees why
+                True  # its stop is past 3 percent, no trade by the rules, drawn so the trader sees why
             )
     elif isinstance(p.get("noPos"), str) and p["noPos"].strip():
         out["noPos"] = p["noPos"].strip()[:200]  # why no variant gives a position yet
@@ -1863,7 +1861,7 @@ def _finding(x):
         else None
     )
     if live and live["state"] == "expired":
-        # D166, D169: a setup that ended without a trade, said by the detector with its reason and its end
+        # a setup that ended without a trade, said by the detector with its reason and its end
         if _num(raw.get("expiredAt")):
             live["expiredAt"] = raw["expiredAt"]
         if isinstance(raw.get("why"), str) and raw["why"].strip():
@@ -1872,7 +1870,7 @@ def _finding(x):
         "near",
         "forming",
         "expired",
-    ):  # D162: near the level, before the take; D169: ended without a trade
+    ):  # near the level, before the take; ended without a trade
         # a forming setup has no position yet: the side and the time are enough
         if x.get("side") not in (1, -1) or not _num(x.get("orderAt")):
             raise StoreError("a forming setup needs its side and its time")
@@ -1898,14 +1896,14 @@ def _finding(x):
         "kz": x["kz"],
         "setup": _text(
             x.get("setup") or "", 300
-        ),  # D145: a setup's name carries its conditions
+        ),  # a setup's name carries its conditions
         "orderAt": x["orderAt"],
         "touchAt": x.get("touchAt") if _num(x.get("touchAt")) else None,
         "entry": pos["entry"],
         "stop": pos["stop"],
         "target": pos["target"],
         "live": live,
-        # D147: another trade of this coin is open when this one fires; the trader decides, the system hides nothing
+        # another trade of this coin is open when this one fires; the trader decides, the system hides nothing
         "busy": (
             {
                 "setup": _text(x["busy"].get("setup") or "", 300),
@@ -1929,11 +1927,10 @@ def _finding(x):
         "uses": [k for k in x["uses"] if k in INDICATOR_KEYS][: len(INDICATOR_KEYS)]
         if isinstance(x.get("uses"), list)
         else None,
-        # D157, the trader: "forming trades don't draw a position, I'm not sure forming where exactly": the level taken, and for a
+        # the trader: "forming trades don't draw a position, I'm not sure forming where exactly": the level taken, and for a
         # reversal the position if the confirmation closed now (entry at the last close, stop past the sweep, target 1.5R)
         "plan": _plan(x.get("plan"), x.get("side"))
-        if live
-        and live["state"] in ("forming", "near")  # D162: a near row carries its level
+        if live and live["state"] in ("forming", "near")  # a near row carries its level
         else None,
         "study": _text(x.get("study") or "", 400),
         # the second look: the system's checklist at the order, and Claude's view of it as the trader
@@ -1973,11 +1970,11 @@ def _finding(x):
                 "target",
                 "stop",
                 "time",
-            )  # D139: a day trade closed 36 hours after its fill
+            )  # a day trade closed 36 hours after its fill
             and _num(x["result"].get("R"))
             else None
         ),
-        # D136: a loser shown with the stop that would have held, in hindsight (its facts say what it was)
+        # a loser shown with the stop that would have held, in hindsight (its facts say what it was)
         "adjusted": bool(x.get("adjusted")),
         # which run found it: a posted book ("backtest") or the detector ("live")
         "source": x.get("source") if x.get("source") in FINDING_SOURCES else "backtest",
@@ -2011,16 +2008,16 @@ FINDING_SOURCES = (
 
 SHOWN_LATE_MS = (
     12 * 60000
-)  # D173: two detector runs and some: a trade shown later than this was not seen in time
+)  # two detector runs and some: a trade shown later than this was not seen in time
 
 
 def import_findings(lab_dir, items, source="backtest"):
-    """A run of one source (D137: the finder, the session edge program): its findings replace the ones of the same source the
+    """A run of one source (a posted book, the detector): its findings replace the ones of the same source the
     trader has not touched yet; a finding taken or set aside keeps its state, and the other source's findings stay. Returns the
     counts."""
     if source not in FINDING_SOURCES:
         raise StoreError("unknown source of findings")
-    # D174: the system's four years of trades, one per take (13,070 on 2026-10-22), go in as one list
+    # the system's four years of trades, one per take (13,070 on 2026-10-22), go in as one list
     if not isinstance(items, list) or len(items) > 50000:
         raise StoreError("findings come as a list of at most 50000")
     fresh = [
@@ -2034,7 +2031,7 @@ def import_findings(lab_dir, items, source="backtest"):
             for x in old.values()
             if x.get("status") != "new"
             or (x.get("source") or "backtest") != source
-            # D153: the forward record: a detected trade with a position stays when it leaves the detector's two day window
+            # the forward record: a detected trade with a position stays when it leaves the detector's two day window
             or (
                 source == "live"
                 and x["id"] not in fresh_ids
@@ -2042,7 +2039,7 @@ def import_findings(lab_dir, items, source="backtest"):
                 and (x.get("live") or {}).get("state") != "forming"
             )
         ]
-        # D157: a trade taken to review still gets the detector's news (its fill, its result); the trader's state stays
+        # a trade taken to review still gets the detector's news (its fill, its result); the trader's state stays
         fresh_by = {x["id"]: x for x in fresh}
         kept = [
             (
@@ -2050,7 +2047,7 @@ def import_findings(lab_dir, items, source="backtest"):
                     fresh_by[x["id"]],
                     **{k: x[k] for k in _TRADER_KEYS if k in x},
                     foundAt=x.get("foundAt"),
-                    # D158: an ended trade stays ended whatever a run on stale candles says
+                    # an ended trade stays ended whatever a run on stale candles says
                     **(
                         {"result": x["result"], "live": x.get("live")}
                         if (x.get("result") or {}).get("exit")
@@ -2063,11 +2060,11 @@ def import_findings(lab_dir, items, source="backtest"):
             )
             for x in kept
         ]
-        # D157, the trader: "the forming trades all gone after a refresh ... when the killzones finish". By the setups' rules the
+        # the trader: "the forming trades all gone after a refresh ... when the killzones finish". By the setups' rules the
         # turn must close inside the window, so a forming setup whose window ended can no longer trade: it stays two hours as
         # "expired" (Live says the window ended without the turn), then leaves. One that became a trade gives way to the trade.
         if source == "live":
-            # D160, the trader: "I need forming trades to form way before ... to take my time to review": when its forming row
+            # the trader: "I need forming trades to form way before ... to take my time to review": when its forming row
             # first showed, kept on the trade, so the forward test says how long each trade could be seen coming
             formed = {}
             for x in old.values():
@@ -2127,7 +2124,7 @@ def import_findings(lab_dir, items, source="backtest"):
                 continue
             seen.add(x["id"])
             was = old.get(x["id"], {})
-            # D173, the trader: "It has to be certain that if it's forming, showing forming, that means it's certain ... If not, then
+            # the trader: "It has to be certain that if it's forming, showing forming, that means it's certain ... If not, then
             # it's no longer forming": a forming row keeps the expected position it was first shown with; when a later run puts the
             # stop beyond it (price went past the expected stop before the turn closed), the row ends with that reason and stays ended
             xp, wp = x.get("plan") or {}, was.get("plan") or {}
@@ -2143,7 +2140,7 @@ def import_findings(lab_dir, items, source="backtest"):
                 ):
                     out.append(was)
                     continue
-                # D173, the trader: "The positions are gone again": a later run that gives no position ends the row as well
+                # the trader: "The positions are gone again": a later run that gives no position ends the row as well
                 if wp.get("entry") and not wp.get(
                     "wide"
                 ):  # a wide one is no trade: the next run may give the real one
@@ -2169,7 +2166,7 @@ def import_findings(lab_dir, items, source="backtest"):
                             ),
                         )
                     else:
-                        # D181, the trader (2026-10-24, BNB): "the forming trades and drawing are not accurate": the row kept the
+                        # the trader (2026-10-24, BNB): "the forming trades and drawing are not accurate": the row kept the
                         # position of the swing point it first waited for (717.21) while its trigger line followed the newer one
                         # (719.09, as TradingView's candles have it). The position stays as shown while the trigger stays; when the
                         # turn it waits for moves to a newer swing point, the position is the new trigger's, said on the row.
@@ -2210,7 +2207,7 @@ def import_findings(lab_dir, items, source="backtest"):
                                     },
                                 ),
                             )
-            # D173, the trader: "forming a trade, it should not be redrawing every time now and then": a trade once shown keeps
+            # the trader: "forming a trade, it should not be redrawing every time now and then": a trade once shown keeps
             # its entry, stop and target; a run that reads them otherwise is written down as moved, never shown
             if source == "live" and was.get("entry") and x.get("entry"):
                 moved = [
@@ -2238,9 +2235,9 @@ def import_findings(lab_dir, items, source="backtest"):
                     x = dict(x, **{k: was[k] for k in ("entry", "stop", "target")})
             if (
                 source == "live" and (x.get("result") or {}).get("exit") == "time"
-            ):  # D160: the engine's 36 hours end nothing forward
+            ):  # the engine's 36 hours end nothing forward
                 x = dict(x, result=None, live=dict(x.get("live") or {}, state="active"))
-            # D158: a trade the server already ended stays ended (the detector may have read candles the keeper had not caught
+            # a trade the server already ended stays ended (the detector may have read candles the keeper had not caught
             # up yet, after the computer slept)
             if (was.get("result") or {}).get("exit") and not (
                 x.get("result") or {}
@@ -2251,18 +2248,16 @@ def import_findings(lab_dir, items, source="backtest"):
                     live=was.get("live"),
                     settledBy=was.get("settledBy"),
                 )
-            if was.get(
-                "keptOut"
-            ):  # D158: taken out of review by the trader, it stays out
+            if was.get("keptOut"):  # taken out of review by the trader, it stays out
                 x = dict(x, keptOut=True)
-            # D160: the exit the server put on its 1m minute stays there (the detector stamps the 5m candle's open)
+            # the exit the server put on its 1m minute stays there (the detector stamps the 5m candle's open)
             wr, xr = was.get("result") or {}, x.get("result") or {}
             if wr.get("minute") and wr.get("exit") == xr.get("exit"):
                 x = dict(x, result=wr)
             if was.get("formingSince") and not x.get("formingSince"):
                 x = dict(x, formingSince=was["formingSince"])
             found_at = was.get("foundAt") or _now()
-            # D173: a trade first shown more than one run after its order says so (after the computer slept the detector
+            # a trade first shown more than one run after its order says so (after the computer slept the detector
             # catches up, and that is honest only when it is said): the minutes late, on the trade and in the day's log
             if (
                 source == "live"
@@ -2291,8 +2286,8 @@ def import_findings(lab_dir, items, source="backtest"):
         _write_findings(lab_dir, out)
         if source == "live":
             _log_moments(lab_dir, old, out, guards)
-    # D165, the trader (2026-10-20): "losing trades going directly to review, that should be removed, I will choose what I
-    # review": nothing goes to Reviews by itself (D157 took every forward loss there); NEXUS_AUTO_TAKE=1 brings it back
+    # the trader (2026-10-20): "losing trades going directly to review, that should be removed, I will choose what I
+    # review": nothing goes to Reviews by itself; NEXUS_AUTO_TAKE=1 brings it back
     auto = 0
     if source == "live" and os.environ.get("NEXUS_AUTO_TAKE") == "1":
         for x in out:
@@ -2345,7 +2340,7 @@ _TRADER_KEYS = (
 
 CAP_MS = (
     36 * 3600 * 1000
-)  # the research engine's 36 hours (engine/session-edge2.js CAP); D160: never a forward exit, only a reading window
+)  # the research engine's 36 hours (engine/session-edge2.js CAP); never a forward exit, only a reading window
 
 
 _TICKS = {}
@@ -2371,7 +2366,7 @@ def outcome_from_minutes(f, rows, now, tick=None, holes=None):
     at the open of the order's minute. An order that waits (live state "entry") is a limit, filled at the first minute that
     trades through it. The stop counts on a touch and fills at the worse of the stop and the minute's open, the target on a
     trade through by one tick, a minute reaching both counts the stop. A minute the store has no candle for (holes, or
-    rows.holes) is never read as a quiet market: the trade waits there. D160: no time exit. tick: the coin's tick, else read
+    rows.holes) is never read as a quiet market: the trade waits there. no time exit. tick: the coin's tick, else read
     from the rows. Returns {exit, at, R, filledAt}: exit None while a filled trade runs, "no trade" when the fill is already
     beyond its stop or target, None while the order waits."""
     side, entry, stop, target = (
@@ -2421,7 +2416,7 @@ def outcome_from_minutes(f, rows, now, tick=None, holes=None):
 
 
 def place_exits(lab_dir, minutes, now=None, limit=50):
-    """D160: a forward trade the detector ended carries the open of the 5m candle its exit fell in (16:00 for a target touched
+    """A forward trade the detector ended carries the open of the 5m candle its exit fell in (16:00 for a target touched
     at 16:02): the exit is put on its 1m minute, once, when the minutes agree on the exit. A trade a time exit closed (the
     engine's 36 hours) opens again and runs to its stop or target. Returns the ids changed."""
     now = int(time.time() * 1000) if now is None else now
@@ -2496,7 +2491,7 @@ def place_exits(lab_dir, minutes, now=None, limit=50):
 
 
 def settle_live(lab_dir, minutes, now=None):
-    """D158, the trader: "it shows trades that already closed as still in trade": the server ends every open forward trade itself
+    """The trader: "it shows trades that already closed as still in trade": the server ends every open forward trade itself
     from the stored 1m candles (minutes(coin, from, to) -> rows), whatever the detector last said and however old the trade
     is (the detector reads only its window). A loss goes to review as at import. Returns the trades ended."""
     now = int(time.time() * 1000) if now is None else now
@@ -2513,7 +2508,7 @@ def settle_live(lab_dir, minutes, now=None):
         try:
             rows = minutes(
                 x["coin"], int(x["orderAt"]), now
-            )  # D160: no time exit, every minute to now
+            )  # no time exit, every minute to now
         except Exception:  # noqa: BLE001 - a coin whose candles cannot be read waits for the next round
             continue
         got = outcome_from_minutes(
@@ -2552,8 +2547,7 @@ def settle_live(lab_dir, minutes, now=None):
             and not x.get("keptOut")
             and g["R"] is not None
             and g["R"] < 0
-            and os.environ.get("NEXUS_AUTO_TAKE")
-            == "1"  # D165: off, the trader chooses
+            and os.environ.get("NEXUS_AUTO_TAKE") == "1"  # off, the trader chooses
         ):
             _take_quietly(lab_dir, fid)
     return [fid for fid, g in ended.items() if g["exit"]]
@@ -2568,7 +2562,7 @@ def _review_name(setup, n=120):
 
 
 def _take_quietly(lab_dir, fid):
-    """A forward loss to review (D157); one that cannot be taken never stops the import or the settling (D158)."""
+    """A forward loss to review; one that cannot be taken never stops the import or the settling."""
     try:
         take_finding(lab_dir, fid, auto=True)
         return True
@@ -2580,7 +2574,7 @@ def _take_quietly(lab_dir, fid):
 
 
 def untake_finding(lab_dir, fid):
-    """D158, the trader: "I want to be able to remove it from review as well, and not delete the trade itself": the review copy
+    """The trader: "I want to be able to remove it from review as well, and not delete the trade itself": the review copy
     goes to the bin (Restore brings it back), the system's trade stays in Forward or Backtest, ready to be added again, and a
     loss taken out is not sent back to review by itself."""
     x = next((f for f in findings(lab_dir) if f.get("id") == fid), None)
@@ -2607,8 +2601,7 @@ def untake_finding(lab_dir, fid):
 
 
 def take_finding(lab_dir, fid, auto=False):
-    """The trader takes a finding to the review: a new trade of their own at its position, named as its setup, waiting for Go
-    (D87). The finding remembers the trade."""
+    """The trader takes a finding to the review: a new trade of their own at its position, named as its setup, waiting for Go. The finding remembers the trade."""
     x = next((f for f in findings(lab_dir) if f.get("id") == fid), None)
     if x is None:
         raise StoreError("unknown finding")
@@ -2624,12 +2617,12 @@ def take_finding(lab_dir, fid, auto=False):
             "entry": x["entry"],
             "stop": x["stop"],
             "target": x["target"],
-            # D158: a review's name holds 120 characters, a setup's name up to 300 (its conditions): the family, then as much of
+            # a review's name holds 120 characters, a setup's name up to 300 (its conditions): the family, then as much of
             # the rest as fits (a long name made every import fail from 2026-10-18 22:06 on)
             "name": _family(x.get("setup") or "")
             or _review_name(
                 x.get("setup") or ""
-            ),  # D162: the family, one name for every variant
+            ),  # the family, one name for every variant
         },
     )
     done = _set_finding(
@@ -2670,7 +2663,7 @@ def reopen_finding(lab_dir, fid):
     )
 
 
-# D179, the trader: "a reset button in settings where it deletes all forward tests and reviews and the deleted trades ... and
+# the trader: "a reset button in settings where it deletes all forward tests and reviews and the deleted trades ... and
 # delete accounts ... So it only keeps the system with its setups and families": the forward test (the live rows), every review
 # and the bin, the day's logs and what was notified go, each file copied whole into `backup_dir` first. The backtest rows,
 # the setups, the families, the common ground and the trader's hand journal stay.

@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// The parity stress test (D97): the candles and every indicator of the Cockpit against TradingView, coin by coin and timeframe
+// The parity stress test: the candles and every indicator of the Cockpit against TradingView, coin by coin and timeframe
 // by timeframe, with the edge cases that have bitten before. Fresh captures of the real indicators on the trader's TradingView
 // chart (tools/tv-capture.js: Nexus, Liquidity Swings, Support Resistance Channels), then, per capture:
 //   candles     every TradingView candle (Kraken's data) against the Cockpit's own history: same times, same open, high, low and
@@ -7,7 +7,7 @@
 //   nexus       what the Nexus indicator drew against engine/nexus-overlay.js (tools/tv-parity.js): swings, CHoCH and BOS,
 //               sessions, previous levels, equal highs and lows, the lower-timeframe overlay
 //   liquidity   Liquidity Swings: labels, zones and levels at the same candles, prices and text; and the live levels (the ones
-//               a lower chart may project, D86) exactly TradingView's lines that still run past the last candle, not dashed
+//               a lower chart may project) exactly TradingView's lines that still run past the last candle, not dashed
 //   sr          Support Resistance Channels: the same channels, the same colors
 //   cut         engine/concepts.js: everything known before a cut is the same when the later candles do not exist (ten cuts)
 // Run (TradingView Desktop open with the three indicators on the chart; the Cockpit server running):
@@ -107,7 +107,7 @@ function liquidityCheck(cap) {
   const lk = (l) => `${l.t1} ${end(l.t2)} ${l.y} ${l.dashed ? "dsh" : "sol"}`;
   const tvLines = cap.lines.filter((l) => l.color != null && (l.color >>> 24) > 0);
   const V = sets("levels", tvLines.filter((l) => inside(l.t1)).map((l) => lk({ t1: l.t1, t2: l.t2, y: l.y1, dashed: l.style === "dsh" })), out.levels.filter((l) => inside(l.t1)).map(lk));
-  // the live levels (D86): TradingView's lines that still run past the last candle and are not dashed
+  // the live levels: TradingView's lines that still run past the last candle and are not dashed
   const tvLive = tvLines.filter((l) => (l.t2 == null || l.t2 >= last) && l.style !== "dsh").map((l) => `${l.y1}`).sort();
   const usLive = out.levels.filter((l) => l.live).map((l) => `${l.y}`).sort();
   const LV = sets("live levels", tvLive, usLive);

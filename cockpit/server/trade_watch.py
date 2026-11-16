@@ -1,4 +1,4 @@
-"""D179, the trader: "keep the trend and closes today (improved)", then "no need for trend": one of Live's columns, read only.
+"""The trader: "keep the trend and closes today (improved)", then "no need for trend": one of Live's columns, read only.
 
 `Holds`: how long the backtest's trades of a setup family took to close, by the stop's size (under 1, 1 to 2, 2 percent and
 more of the entry). For a trade that has run `age` minutes with `left` minutes to midnight Berlin: the share of the backtest's

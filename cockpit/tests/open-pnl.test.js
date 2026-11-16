@@ -5,7 +5,7 @@ const { openPnl } = require("../engine/trade-state.js");
 const near = (a, b, eps = 1e-9) => assert.ok(Math.abs(a - b) < eps, `${a} is not ${b}`);
 const long = { dir: 1, entry: 100, stop: 99, target: 101.5, riskUsd: 50 };
 const short = { dir: -1, entry: 100, stop: 101, target: 98.5, riskUsd: 50 };
-const feeR = 0; // D179: no fee is ever modeled, the result is the price move in R
+const feeR = 0; // no fee is ever modeled, the result is the price move in R
 
 test("open pnl: a long at its entry is 0R", () => {
   const p = openPnl(long, 100);

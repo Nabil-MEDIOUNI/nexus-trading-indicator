@@ -19,9 +19,9 @@ const KrakenFeed = (function () {
   const POLL_MS = 5000, POLL_AFTER_FAILS = 3;
 
   // handlers: { onCandle(coin, tf, candle, type), onPrice(coin, price), onTicker(coin, ticker), onState(state), onResume(chart), poll(chart) }
-  // onTicker gets Kraken's whole ticker (last, change_pct, volume, vwap, high, low): the watchlist's columns (D91)
+  // onTicker gets Kraken's whole ticker (last, change_pct, volume, vwap, high, low): the watchlist's columns
   // states: off, connecting, live, reconnecting, polling, paused
-  // D157: every feed of the page together says one state for the top bar ("nexus:feeds"): live when one is live, else the
+  // every feed of the page together says one state for the top bar ("nexus:feeds"): live when one is live, else the
   // most telling of the others, off when no page needs a live price
   const feeds = new Set(), RANK = ["live", "polling", "reconnecting", "connecting", "paused", "off"];
   const overall = () => { let best = "off"; for (const f of feeds) if (RANK.indexOf(f.state) < RANK.indexOf(best)) best = f.state; return best; };

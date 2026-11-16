@@ -1,4 +1,4 @@
-// The shell's helpers (D93): one tooltip layer above the page and the killzone now in the top bar.
+// The shell's helpers: one tooltip layer above the page and the killzone now in the top bar.
 (function () {
   const $ = (id) => document.getElementById(id);
 
@@ -26,14 +26,14 @@
     layer.style.top = `${Math.round(Math.max(m, Math.min(vh - m - t.height, y)))}px`;
   }
   document.addEventListener("pointerover", (e) => {
-    if (layer && layer.contains(e.target)) { clearTimeout(leave); return; } // D156: on the tip itself it stays
+    if (layer && layer.contains(e.target)) { clearTimeout(leave); return; } // on the tip itself it stays
     const el = e.target.closest ? e.target.closest("[data-tip]") : null;
     if (el === cur) { clearTimeout(leave); return; } // back on its element: it stays
     if (!el) return; // off the element: the leave timer decides (a second for an info tip), so the pointer can reach the tip
     clearTimeout(leave); cur = el; hide();
     timer = setTimeout(() => place(el), 300);
   });
-  // D156: a tooltip stays long enough to read: it waits 250 ms before it goes, and an info tip (.info-i) stays while the pointer
+  // a tooltip stays long enough to read: it waits 250 ms before it goes, and an info tip (.info-i) stays while the pointer
   // is on the tip itself, so a longer text can be read in peace
   document.addEventListener("pointerout", (e) => {
     if (!cur || (e.relatedTarget && (cur.contains(e.relatedTarget) || (layer && layer.contains(e.relatedTarget))))) return;
@@ -61,7 +61,7 @@
   tick(); setInterval(tick, 20000);
 })();
 
-// D154: the top bar's real height (it wraps to two lines on a phone) for every layout that sits under it: the rail, Live's card
+// the top bar's real height (it wraps to two lines on a phone) for every layout that sits under it: the rail, Live's card
 (function () {
   const bar = document.querySelector(".topbar"); if (!bar) return;
   const set = () => document.documentElement.style.setProperty("--topbar-h", Math.round(bar.getBoundingClientRect().height) + "px");
@@ -69,9 +69,9 @@
   if (window.ResizeObserver) new ResizeObserver(set).observe(bar); else window.addEventListener("resize", set);
 })();
 
-// D166, the trader: "a feature ... in the top bar at the right ... an indication that the live detection is actually working: if
+// the trader: "a feature ... in the top bar at the right ... an indication that the live detection is actually working: if
 // there's a warning or an error, I would know thanks to the badge colour and the text". The chip is always there and says the
-// whole system's state: the detector first (its last check, a catch up, an error), then the prices (D157: in plain words).
+// whole system's state: the detector first (its last check, a catch up, an error), then the prices (in plain words).
 // Green: all is working. Blue: catching up or connecting. Red: something is wrong, the words say what.
 (function () {
   const FEED = { polling: ["warn", "Prices every 5 s", "Kraken's live feed is down: prices are asked every 5 seconds"], reconnecting: ["warn", "Prices reconnecting", "The live feed from Kraken dropped: reconnecting"], connecting: ["busy", "Connecting", "Connecting to Kraken's live prices"] };
@@ -99,7 +99,7 @@
     document.getElementById("liveStatus").textContent = s[1];
     chip.dataset.tip = s[2];
     chip.dataset.state = s[0];
-    // D179: Pause beside it, and the account in the top bar (the book's state, /api/live/status)
+    // Pause beside it, and the account in the top bar (the book's state, /api/live/status)
     const pb = document.getElementById("pauseBtn");
     if (pb) {
       const on = !!(det && det.paused);
@@ -143,30 +143,8 @@
     paint();
     requestAnimationFrame(() => document.documentElement.classList.remove("top-wait")); // shown with its first real state (index.html)
   }
-  // D169, the trader: "a loader spinner in the top bar so I can know that it's still happening. And refreshing the page
-  // should not affect it ... the server and the front end is just seeing where it is": the activity line says the server's
-  // jobs, asked every 10 seconds while one runs, every 30 seconds else
-  const STEP = { tables: "rebuilding the market tables", rebuild: "rebuilding the four years", judge: "judging the setups", candidates: "picking the candidates", build: "building their trades", gate: "keeping the system", compare: "comparing", apply: "switching the detector", import: "loading the Backtest list", losses: "reading the losses", search: "searching the fixes", judgeFixes: "judging the fixes" };
-  const JOB = { backtest: "Backtest", use: "Using the backtest", check: "Checking the system", losses: "Improving from the losses" };
-  let jobTimer = 0;
-  async function askJobs() {
-    clearTimeout(jobTimer);
-    let running = null;
-    try {
-      const j = await (await fetch("/api/improve", { cache: "no-store" })).json();
-      running = j && j.running;
-      const mins = running && j.startedAt ? Math.max(0, Math.round((Date.now() - j.startedAt) / 60000)) : 0;
-      if (typeof Activity !== "undefined") Activity.set("server-job", running ? `${JOB[running] || running}: ${STEP[j.step] || j.step || "running"}, ${mins} min` : null);
-    } catch (e) { /* the server does not answer: the chip says so */ }
-    if (typeof Activity !== "undefined") {
-      Activity.set("catch-up", null); // D182: the status chip is the catch up's one indication
-    }
-    jobTimer = setTimeout(askJobs, running || (det && det.catchingUp) ? 10000 : 30000);
-  }
-  document.addEventListener("click", (e) => {
-    const a = e.target.closest && e.target.closest("#activity");
-    if (a && typeof Activity !== "undefined" && Activity.has("server-job") && location.pathname !== "/improve") location.assign("/improve");
-  });
+  // the catch up's one indication is the status chip
+  function askJobs() { if (typeof Activity !== "undefined") Activity.set("catch-up", null); }
   window.addEventListener("nexus:feeds", (e) => { feed = (e.detail && e.detail.state) || "off"; paint(); });
   const first = () => { feed = typeof KrakenFeed !== "undefined" ? KrakenFeed.state : "off"; paint(); ask().then(askJobs); };
   if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", first); else first();

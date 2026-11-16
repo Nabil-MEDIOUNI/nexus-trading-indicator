@@ -1,4 +1,4 @@
-// D179, the trader: "I want the account to automatically start over when it reaches floor or the target, and we shall have a new
+// the trader: "I want the account to automatically start over when it reaches floor or the target, and we shall have a new
 // page for accounts history where we see the trades that has been taken for the account". The Accounts page (/accounts): the
 // account running now (its tiles and its path from the floor to the target), then every account the book played, newest first,
 // each row folding open to the trades it took. Read from /api/accounts (server/trader_book.py, the same book as Live's).

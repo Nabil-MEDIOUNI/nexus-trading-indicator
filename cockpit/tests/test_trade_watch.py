@@ -1,4 +1,4 @@
-"""Live's Closes today (D179, server/trade_watch.py): the share of the backtest's trades of a setup and stop size that ran as long
+"""Live's Closes today (server/trade_watch.py): the share of the backtest's trades of a setup and stop size that ran as long
 as a trade has and closed before midnight Berlin, and by when half had; a setup not entered yet read as if it entered now.
 Run with: npm run test:server"""
 

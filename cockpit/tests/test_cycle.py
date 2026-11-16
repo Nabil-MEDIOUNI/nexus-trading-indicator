@@ -15,7 +15,7 @@ lab_store = server.lab_store
 
 
 def dump_file(obj, path):
-    """D180: a JSON file written and closed (no ResourceWarning, never read back before it is flushed)."""
+    """A JSON file written and closed (no ResourceWarning, never read back before it is flushed)."""
     with open(path, "w", encoding="utf-8") as f:
         json.dump(obj, f)
 
@@ -97,7 +97,7 @@ class Routes(base.ServerCase):
 
 
 class ReviewHistory(base.ServerCase):
-    """The review page's history card: a version deleted for good, Claude's new review dismissed (D88, D109)."""
+    """The review page's history card: a version deleted for good, Claude's new review dismissed."""
 
     def setUp(self):
         super().setUp()
@@ -197,9 +197,9 @@ class NoBash(unittest.TestCase):
 
 
 class SetupSinceLive(base.ServerCase):
-    """D173, the trader: "it was forming since 11 a.m. Then boom, it was added to a trade ... it entered long time ago": a setup
+    """The trader: "it was forming since 11 a.m. Then boom, it was added to a trade ... it entered long time ago": a setup
     used during the day filled the forward test with that day's earlier trades. The forward test holds only what a setup took
-    after it ran live; a retired family stays out of the detector's own run too (D157 guarded only the HTTP import)."""
+    after it ran live; a retired family stays out of the detector's own run too (not only the HTTP import)."""
 
     def setUp(self):
         super().setUp()
@@ -298,7 +298,7 @@ class SetupSinceLive(base.ServerCase):
 
 
 class ShownTradeGuards(base.ServerCase):
-    """D173, the trader: "forming a trade, it should not be redrawing every time now and then ... it entered long time ago and
+    """The trader: "forming a trade, it should not be redrawing every time now and then ... it entered long time ago and
     it was never shown": a shown trade keeps its entry, stop and target, and a trade shown late says how late."""
 
     def setUp(self):
@@ -369,8 +369,8 @@ class ShownTradeGuards(base.ServerCase):
 
 
 class ServerNotifications(unittest.TestCase):
-    """D173, the trader: "Do I need the browser to get notifications ... Since I have the server running, so why not?": the
-    server tells the setups that start forming (D156: forming only), one per take, one notification a run, never on the first
+    """The trader: "Do I need the browser to get notifications ... Since I have the server running, so why not?": the
+    server tells the setups that start forming (forming only), one per take, one notification a run, never on the first
     run, and stays quiet while a page is open (the page rings itself)."""
 
     def setUp(self):
@@ -432,13 +432,13 @@ class ServerNotifications(unittest.TestCase):
 
 
 class RiskGate(unittest.TestCase):
-    """D173 (19.5): a label between a trade and "take it", the forward test keeps every trade. As if every trade shown was taken,
+    """A label between a trade and "take it", the forward test keeps every trade. As if every trade shown was taken,
     one a take: BLOCK when the prop day's losses reach the day stop, when the cap of trades is open on its side, or when the
     day already holds the cap of trades."""
 
     DAY0 = (
         __import__("trader_book").day_start(1792000000000) + 60 * M
-    )  # an hour into a day (D179: from midnight Berlin time)
+    )  # an hour into a day (from midnight Berlin time)
 
     def t(self, i, coin, side=1, start=0, R=None, at=None, touch=None):
         o = self.DAY0 + start * M
@@ -491,7 +491,7 @@ class RiskGate(unittest.TestCase):
         )
 
     def test_a_blocked_trade_is_skipped_and_never_counts_as_open(self):
-        # D176, the trader: "i really don't understand this blocked": ETH was blocked for 3 shorts open, then counted as open,
+        # the trader: "i really don't understand this blocked": ETH was blocked for 3 shorts open, then counted as open,
         # so LINK in the same minute read 4
         rows = [self.t(i, c, side=-1) for i, c in enumerate(["BTC", "SOL", "DOGE"])] + [
             self.t(7, "ETH", side=-1, start=5),
@@ -519,7 +519,7 @@ class RiskGate(unittest.TestCase):
 
 
 class ExpectedPosition(unittest.TestCase):
-    """D173, the trader: "none of them is showing the position drawn ... It has to be certain ... If not, then it's no longer
+    """The trader: "none of them is showing the position drawn ... It has to be certain ... If not, then it's no longer
     forming": a forming row carries its expected position, keeps it as first shown, and ends when price goes past its stop."""
 
     def setUp(self):
@@ -587,7 +587,7 @@ class ExpectedPosition(unittest.TestCase):
     def test_a_newer_swing_point_moves_the_trigger_and_the_position_with_it_said_on_the_row(
         self,
     ):
-        # D181, the trader (BNB, 24 Oct): the trigger line followed the newer swing low (719.09, as TradingView's candles have
+        # the trader (BNB, 24 Oct): the trigger line followed the newer swing low (719.09, as TradingView's candles have
         # it) while the drawn position stayed at the first one (717.21): the position goes with its trigger
         lab_store.import_findings(self.dir, [self.row(1.02)], "live")
         lab_store.import_findings(
@@ -608,7 +608,7 @@ class ExpectedPosition(unittest.TestCase):
         )
 
     def test_the_trigger_keeps_the_candle_its_swing_point_was_made_on(self):
-        # D181, the trader (BNB, 24 Oct): "the drawing is just floating out there": the store dropped need5At, so the entry
+        # the trader (BNB, 24 Oct): "the drawing is just floating out there": the store dropped need5At, so the entry
         # line started at the take (17:00) in the air instead of on the candle that made its swing point (19:10)
         r = self.row(1.02)
         r["plan"].update(need5At=END - 600000, need15=0.999, need15At=END - 900000)
@@ -625,7 +625,7 @@ class ExpectedPosition(unittest.TestCase):
         )
 
     def test_a_shown_position_that_a_later_run_drops_ends_the_row(self):
-        # D173, the trader: "The positions are gone again": a run without a position never wipes the drawing silently
+        # the trader: "The positions are gone again": a run without a position never wipes the drawing silently
         lab_store.import_findings(self.dir, [self.row(1.02)], "live")
         gone = self.row(1.02)
         gone["plan"] = {
@@ -650,7 +650,7 @@ class ExpectedPosition(unittest.TestCase):
 
 
 class ForwardFolds(unittest.TestCase):
-    """D176, the trader: "two forward tests with same coin and almost same time, make sure we don't have such bugs": the forward
+    """The trader: "two forward tests with same coin and almost same time, make sure we don't have such bugs": the forward
     test counts as the backtest does, one trade per take (the best ranked reading) and one per coin at a time; the other
     readings stay, marked with the trade they gave way to."""
 

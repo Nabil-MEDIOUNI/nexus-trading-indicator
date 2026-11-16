@@ -1,8 +1,8 @@
-// The Chart in TradingView's anatomy (D149): what the new controls of the top bar, the right rail and the bottom bar do.
+// The Chart in TradingView's anatomy: what the new controls of the top bar, the right rail and the bottom bar do.
 // The top bar: Alert (the alerts dialog at the chart's last price), the layout's name, Screenshot (a picture of the chart saved).
 // The right rail: one panel at a time beside the chart, Watchlist, Alerts (the list, a plus to add one), Now (the detector's rows,
 // this coin first), Plan (the day's plan). The plus at the price scale follows the crosshair, as on TradingView: a click sets an
-// alert at that price (D153). The bottom bar: the ranges and the Berlin clock. Everything else is chart-view.js.
+// alert at that price. The bottom bar: the ranges and the Berlin clock. Everything else is chart-view.js.
 (function (root) {
   const $ = (id) => document.getElementById(id);
   const chart = () => (typeof ChartView !== "undefined" && ChartView.chart) || null; // ChartView is a script const, not a window property
@@ -31,7 +31,7 @@
   function showPanel(name) {
     if (!side || !tab) return;
     if (name === panel) name = null; // the pressed panel again closes the side: the chart takes the width
-    if (panel === "now" && name !== "now" && typeof ChartView !== "undefined" && ChartView.clearPosition) ChartView.clearPosition(); // D179: out of Live trades, the chart is yours again
+    if (panel === "now" && name !== "now" && typeof ChartView !== "undefined" && ChartView.clearPosition) ChartView.clearPosition(); // out of Live trades, the chart is yours again
     panel = name;
     tab.classList.toggle("no-side", !name);
     const wl = name === "watchlist";
@@ -65,14 +65,14 @@
   // the legend on a phone shows the coin's line only: a tap on it shows the indicators' lines and the Nexus table, another hides them
   const legend = $("cvLegend");
   if (legend) legend.addEventListener("click", (e) => { if (e.target.closest(".lg-sym")) legend.classList.toggle("lg-open"); });
-  // the Plan's cards live in the Chart's panel now (D148: the Plan page is gone)
+  // the Plan's cards live in the Chart's panel now (the Plan page is gone)
   const planBody = $("planBody"), planHost = $("cvPlanHost");
   if (planBody && planHost) planHost.appendChild(planBody);
   // the Now panel follows the coin
   const sym = $("cvSymText");
   if (sym) new MutationObserver(() => { if (panel === "now") paintNow(); }).observe(sym, { childList: true, characterData: true, subtree: true });
 
-  // ---- the Live trades panel (D154): the detector's open trades of the known setups, this coin or every coin, by step; the
+  // ---- the Live trades panel: the detector's open trades of the known setups, this coin or every coin, by step; the
   // furthest step first, then the family's rank. Show on chart opens the trade's coin and timeframe with its position drawn,
   // Review opens its page. The data is Live's (the findings and the families' record), read every 30 seconds while open.
   const NSTEP = { expired: ["expired", "Window ended", 0, "i-x"], forming: ["forming", "Setting up", 1, "i-hourglass"], entry: ["order", "Waiting for entry", 2, "i-clock"], active: ["intrade", "In trade", 3, "i-pulse"] };
@@ -96,7 +96,7 @@
     const opt = document.querySelector('#cvNowStep option[value="order"]'); if (opt) opt.hidden = step !== "order" && !nowRows.some((f) => f.live && f.live.state === "entry"); // only while a trade waits
     const stepOf = (f) => NSTEP[f.live && f.live.state] || NSTEP.forming;
     if (!nowLoaded) { ul.innerHTML = `<li class="cv-now-item" aria-hidden="true"><span class="skel-bar" style="width:40%"></span><span class="skel-bar" style="width:80%"></span><span class="skel-bar" style="width:60%"></span></li>`.repeat(3); return; }
-    // every coin (D154: the trader, "just have the list of all coins, clicking one opens the chart in that coin"); this coin's first
+    // every coin (the trader, "just have the list of all coins, clicking one opens the chart in that coin"); this coin's first
     const list = nowRows.filter((f) => !step || stepOf(f)[0] === step)
       .sort((a, b) => (b.coin === coin) - (a.coin === coin) || stepOf(b)[2] - stepOf(a)[2] || ((nowFams.get(fam(a.setup)) || {}).rank || 1e9) - ((nowFams.get(fam(b.setup)) || {}).rank || 1e9) || b.orderAt - a.orderAt);
     const shown = typeof ChartView !== "undefined" && ChartView.preview ? ChartView.preview.id : null;
@@ -115,7 +115,7 @@
     const b = e.target.closest("[data-now-show]"); if (!b) return;
     const f = nowRows.find((x) => x.id === b.dataset.nowShow); if (!f || typeof ChartView === "undefined" || !ChartView.showPosition) return;
     if (ChartView.preview && ChartView.preview.id === f.id) { ChartView.clearPosition(); paintNow(); return; } // the picked trade again: off
-    const pl = !(f.entry > 0) && f.plan && f.plan.entry > 0 ? f.plan : null, now = Date.now(); // D157: a forming trade shows its plan
+    const pl = !(f.entry > 0) && f.plan && f.plan.entry > 0 ? f.plan : null, now = Date.now(); // a forming trade shows its plan
     ChartView.showPosition(pl ? { id: f.id, coin: f.coin, tf: f.tf, side: f.side, entryTime: now - (now % ((CandleClient.TF_MS || {})[f.tf] || 300000)) + ((CandleClient.TF_MS || {})[f.tf] || 300000), entry: pl.entry, stop: pl.stop, target: pl.target } : { id: f.id, coin: f.coin, tf: f.tf, side: f.side, entryTime: f.orderAt, entry: f.entry, stop: f.stop, target: f.target }); // a forming one opens its coin, without a position
     paintNow();
   });
@@ -160,7 +160,7 @@
   // ---- the plus at the price scale (TradingView's): it rides the crosshair's price on the main pane, a click sets the alert there
   const plus = $("cvPlus"), cvChart = $("cvChart");
   let plusPrice = null, plusTime = null, crossBound = null;
-  // the crosshair's time, so the plus can hold the crosshair where it was while the pointer sits on it (D154)
+  // the crosshair's time, so the plus can hold the crosshair where it was while the pointer sits on it
   function bindCross() {
     const c = chart(); if (!c || !c.chart || crossBound === c.chart) return;
     crossBound = c.chart;

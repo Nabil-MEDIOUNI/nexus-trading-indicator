@@ -1,4 +1,4 @@
-"""Claude redoes a whole setup (D119; the trader, 2026-10-12: "I would prefer London Asia sweep ... the reverse could happen
+"""Claude redoes a whole setup (the trader, 2026-10-12: "I would prefer London Asia sweep ... the reverse could happen
 ... you have to redo them with Claude and apply"). A stand-in for Claude keeps every prompt; the test reads what Claude was told
 and checks what was applied: the name, one script replacing the old lines, each trade redone and used, nothing left over.
 Run with: npm run test:server"""

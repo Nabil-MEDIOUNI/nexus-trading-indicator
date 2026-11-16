@@ -1,4 +1,4 @@
-// Settings (D91, docs/cockpit.md 0.11 C): the trader's data (what is kept and where, export everything, delete everything on a
+// Settings: the trader's data (what is kept and where, export everything, delete everything on a
 // typed word, clear this browser), privacy, terms, about and credits. Each part at its own address: /settings/data (the
 // first), /settings/privacy, /settings/terms, /settings/about. Plain text: what is true of this app, nothing more.
 (function (root) {
@@ -9,17 +9,17 @@
     ["terms", "Terms"],
     ["about", "About and credits"],
   ];
-  const NAV_IC = { trading: "i-zap", data: "i-download", privacy: "i-book", terms: "i-note", about: "i-info" }; // D157: the menu with icons
+  const NAV_IC = { trading: "i-zap", data: "i-download", privacy: "i-book", terms: "i-note", about: "i-info" }; // the menu with icons
   const $ = (id) => document.getElementById(id);
-  const esc = (s) => String(window.NexusText ? NexusText.plainText(s) : s == null ? "" : s).replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]); // D105
+  const esc = (s) => String(window.NexusText ? NexusText.plainText(s) : s == null ? "" : s).replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]);
   const partNow = () => { const m = location.pathname.match(/^\/settings\/([a-z]+)/); return m && PARTS.some(([k]) => k === m[1]) ? m[1] : "trading"; };
   const ext = (href, text) => `<a href="${href}" target="_blank" rel="noopener noreferrer">${text}</a>`;
 
-  // D143, 10.10d: the trader's settings, one file on the server (`/api/settings`), read by every page
+  // the trader's settings, one file on the server (`/api/settings`), read by every page
   let settings = null;
   const COINS = () => (typeof WATCHLIST !== "undefined" ? WATCHLIST : []);
   const BODY = {
-    // D157, the trader: "the settings look awful, do better on the layout and the content". Four cards, each with what it changes
+    // the trader: "the settings look awful, do better on the layout and the content". Four cards, each with what it changes
     // in one line: the sound, the account (with what its numbers mean in USD), the coins watched (chips), the setups retired.
     // Every change saves by itself: a switch or a chip at once, a number when its field is left.
     trading: () => {
@@ -64,7 +64,7 @@
         <button type="submit" id="stSave" hidden>Save</button>
       </form>` : '<div aria-busy="true">' + '<span class="skel-bar" style="width:60%;height:14px;margin:12px 0"></span>'.repeat(5) + '</div>'}`;
     },
-    // D157: Your data in three cards (export, clear this browser, delete everything), each one line; where each thing is kept
+    // Your data in three cards (export, clear this browser, delete everything), each one line; where each thing is kept
     // folds under them
     data: () => `
       <div class="set-headrow"><h2>Your data</h2></div>
@@ -147,7 +147,7 @@
   }
   async function wireTrading() {
     if (!settings) {
-      // D180: settings that could not be read are never shown as the defaults (the page saves by itself: the defaults would
+      // settings that could not be read are never shown as the defaults (the page saves by itself: the defaults would
       // replace the real ones, Pause and the retired setups with them); it says so and offers to try again
       let s = null, why = "";
       try { const r = await fetch("/api/settings", { cache: "no-store" }); const j = await r.json().catch(() => ({})); if (!r.ok || !j.settings) throw new Error(j.error || "The server did not answer."); s = j.settings; } catch (e) { why = e.message; }
@@ -170,9 +170,9 @@
       const my = ++seq;
       const body = {
         sounds: $("stSounds").checked, paused: $("stPaused").checked, riskPct: +$("stRisk").value,
-        account: { size: +$("stSize").value, passPct: +$("stPass").value, floorPct: +$("stFloor").value, dayBudgetPct: +$("stBudget").value, brakePct: +$("stBrake").value, maxOpen: +$("stOpen").value, ...($("stStart").value ? { startAt: $("stStart").value } : {}) }, // D177: the book's budget, brake and start
+        account: { size: +$("stSize").value, passPct: +$("stPass").value, floorPct: +$("stFloor").value, dayBudgetPct: +$("stBudget").value, brakePct: +$("stBrake").value, maxOpen: +$("stOpen").value, ...($("stStart").value ? { startAt: $("stStart").value } : {}) }, // the book's budget, brake and start
         coins: [...form.querySelectorAll('input[name="coin"]:checked')].map((i) => i.value),
-        setups: [], // every validated setup (D153: the list left the page)
+        setups: [], // every validated setup (the list left the page)
       };
       if (!body.coins.length) { $("stNote").textContent = "Pick one coin at least."; return; }
       if (body.coins.length === COINS().length) body.coins = []; // all of them: saved as every coin, new coins included
@@ -206,7 +206,7 @@
         const r = await fetch("/api/data/delete", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ confirm: "DELETE" }) });
         const b = await r.json();
         if (!r.ok) throw new Error(b.error || "Not deleted");
-        word.value = ""; say(`Deleted: ${(b.deleted || []).join(", ") || "there was nothing to delete"}.${b.kept && b.kept.length ? ` Not deleted, another program holds them: ${b.kept.join(", ")}. Close it and delete again.` : " Reload the page to start empty."}`); // D180
+        word.value = ""; say(`Deleted: ${(b.deleted || []).join(", ") || "there was nothing to delete"}.${b.kept && b.kept.length ? ` Not deleted, another program holds them: ${b.kept.join(", ")}. Close it and delete again.` : " Reload the page to start empty."}`);
       } catch (e) { say("Not deleted: " + e.message); del.disabled = false; }
     });
     const fw = $("setFreshWord"), fb = $("setFresh");

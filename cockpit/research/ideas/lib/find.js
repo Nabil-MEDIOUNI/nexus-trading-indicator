@@ -1,11 +1,10 @@
 // The candles of a coin for every idea (the skill studying-trade-ideas): load(db, coin, from, to) reads the raw Kraken 1m
 // history and its 5m, 15m, 1H, 4H and Daily aggregates read only, with the warm up every series needs before `from` (BACK),
-// and two days after `to`. lastClosed(bars, ms, T) is the index of the last candle closed by T (nothing that closes after T
-// is ever read), nyamOpenOf(t) New York AM's open of t's New York date, TF_MS the timeframes' lengths. Moved here from the
-// first study's finder, 2026-11-06.
+// and two days after `to`. prepare(c) builds a coin's ledger, session boxes, day levels, 5m CHoCHs and the direction table's
+// series once. lastClosed(bars, ms, T) is the index of the last candle closed by T (nothing that closes after T is ever read),
+// biasAt and emaStateAt read the direction table at a moment, dayAnd4h the previous day's and 4H extremes, nyamOpenOf(t) New
+// York AM's open of t's New York date, cutAt the candles closed by a moment for the cut test, TF_MS the timeframes' lengths.
 "use strict";
-const fs = require("fs");
-const path = require("path");
 const M = require("../../../engine/market.js");
 const K = require("../../../engine/killzone-setups.js");
 const LL = require("../../../engine/level-ledger.js");
@@ -15,9 +14,9 @@ const C = require("../../../engine/concepts.js");
 const MIN = 60000, HOUR = 60 * MIN, DAY = 24 * HOUR;
 const TF_MS = { "1m": MIN, "5m": 5 * MIN, "15m": 15 * MIN, "1h": HOUR, "4h": 4 * HOUR, "1d": DAY };
 const ST = O.SETTINGS;
-// what each timeframe of the direction table gives the rule (idea-01.json ranges.bias and ranges.ema)
+// what each timeframe of the direction table gives: its internal structure, its swing, its EMA channel
 const READ = { "1d": ["internal", "swing", "ema"], "4h": ["swing"], "1h": ["swing"], "15m": ["ema"], "5m": ["ema"], "1m": ["internal", "ema"] };
-// how far back each timeframe is loaded before the first London: the warm ups of engine/concepts.js (swing 400, EMA 300,
+// how far back each timeframe is loaded before `from`: the warm ups of engine/concepts.js (swing 400, EMA 300,
 // internal 50 candles) with room
 const BACK = { "1m": 2 * DAY, "5m": 20 * DAY, "15m": 20 * DAY, "1h": 60 * DAY, "4h": 200 * DAY, "1d": 1000 * DAY };
 
@@ -67,12 +66,11 @@ function minutesOf(m1) {
   return (a, z) => { const out = []; for (let i = at(m1, a); i < m1.length && m1[i].time < z; i++) out.push(m1[i]); return out; };
 }
 
-// New York 09:30 of the New York date of t (New York AM's open, the wait's second value)
+// New York 09:30 of the New York date of t (New York AM's open)
 function nyamOpenOf(t) {
   const off = M.nyOffsetHours(t), d = new Date(t - off * HOUR), mid = Date.UTC(d.getUTCFullYear(), d.getUTCMonth(), d.getUTCDate());
   return mid + 9.5 * HOUR + M.nyOffsetHours(mid + 14 * HOUR) * HOUR;
 }
-const nyDate = (t) => new Date(t - M.nyOffsetHours(t) * HOUR).toISOString().slice(0, 10);
 
 // prepare a coin's candles once: the boxes, the ledger, the 5m CHoCHs, the table's series
 function prepare(c) {
@@ -97,61 +95,6 @@ function dayAnd4h(ctx, T, high) {
   return out;
 }
 
-// one London box, one side: dir -1 a short after the Asia high, 1 a long after the Asia low. opts.emaAfterMin (round 2)
-// adds the EMA reading that many minutes after the signal's close
-function signalOf(ctx, asia, london, dir, opts = {}) {
-  const high = dir === -1, price = high ? asia.high : asia.low;
-  const base = { coin: ctx.coin, day: nyDate(london.start), side: dir, signal: false, asiaStart: asia.start, asiaEnd: asia.end, londonStart: london.start, londonEnd: london.end, nyamOpen: nyamOpenOf(london.start), asiaExtreme: price };
-  const sweep = ctx.L.touch(price, high, asia.end);
-  if (sweep == null) return Object.assign(base, { why: "the Asia extreme not touched yet" });
-  if (sweep < london.start) return Object.assign(base, { why: "the Asia extreme touched before London opened", touchedAt: sweep });
-  if (sweep >= london.end) return Object.assign(base, { why: "the Asia extreme not swept inside London", touchedAt: sweep });
-  // the first CHoCH against the sweep closed after the sweep minute
-  const list = ctx.ch[dir], b5 = ctx.b5, ms = TF_MS["5m"];
-  let lo = 0, hi = list.length;
-  while (lo < hi) { const m = (lo + hi) >> 1; if (b5[list[m]].time + ms <= sweep) lo = m + 1; else hi = m; }
-  const k = lo < list.length ? list[lo] : -1;
-  if (k < 0 || b5[k].time + ms > london.end) return Object.assign(base, { why: "no 5m change of character against the sweep by London's close", sweepAt: sweep });
-  const bar = b5[k], T = bar.time + ms, e = ctx.it5[k];
-  let leg = high ? -Infinity : Infinity, legAt = null;
-  for (const x of ctx.minutes(sweep, T)) if (high ? x.high > leg : x.low < leg) { leg = high ? x.high : x.low; legAt = x.time; }
-  // the levels flag: the previous day's and the previous 4H candle's extreme on the swept side, both taken by the sweep minute
-  // (a touch after the sweep minute is not known then: null, so the line never holds a later moment)
-  const swept = dayAnd4h(ctx, sweep, high).map((lv) => { const t = lv.born <= sweep ? ctx.L.touch(lv.price, high, lv.born) : null; return Object.assign(lv, { touch: t != null && t <= sweep ? t : null }); });
-  const levelsTaken = swept.length === 2 && swept.every((lv) => lv.touch != null);
-  // the next levels the trade's way, untaken at the CHoCH's close
-  const next = [{ name: high ? "Asia low" : "Asia high", price: high ? asia.low : asia.high, born: asia.end }].concat(dayAnd4h(ctx, T, !high))
-    .filter((lv) => ctx.L.alive(lv.price, !high, lv.born, T)).map((lv) => ({ name: lv.name, price: lv.price }));
-  const bias = biasAt(ctx.S, T);
-  const out = Object.assign(base, {
-    signal: true, why: null, sweepAt: sweep, chochOpen: bar.time, signalAt: T, close: bar.close, broken: e.level, brokenAt: b5[e.pivotIdx].time,
-    leg, legAt, bias, levelsTaken, sweptLevels: swept, emaFlat: bias.m5_ema === 0 && bias.m15_ema === 0, nextLevels: next,
-  });
-  if (opts.emaAfterMin) {
-    const T2 = T + opts.emaAfterMin * MIN, m5 = emaStateAt(ctx.S["5m"], T2, ctx.minutes), m15 = emaStateAt(ctx.S["15m"], T2, ctx.minutes);
-    out.emaAt5 = { minutes: opts.emaAfterMin, at: T2, m5_ema: m5, m15_ema: m15 };
-    out.emaFlat5 = m5 === 0 && m15 === 0;
-  }
-  return out;
-}
-
-// every signal line of a coin for the London boxes opening in [from, to). opts as signalOf
-function find(c, from, to, opts = {}) {
-  const ctx = prepare(c), out = [];
-  const asias = ctx.boxes.filter((x) => x.key === "Asia");
-  for (const london of ctx.boxes) {
-    if (london.key !== "London" || london.start < from || london.start >= to) continue;
-    // Asia of the same trading day: the box that ended last before London opened, within 12 hours
-    let asia = null;
-    for (const a of asias) if (a.end <= london.start && a.end > london.start - 12 * HOUR) asia = a;
-    for (const dir of [-1, 1]) {
-      if (!asia) { out.push({ coin: c.coin, day: nyDate(london.start), side: dir, signal: false, why: "no Asia box before this London", londonStart: london.start, londonEnd: london.end }); continue; }
-      out.push(signalOf(ctx, asia, london, dir, opts));
-    }
-  }
-  return out;
-}
-
 // ---- the candles from the history, read only
 function load(db, coin, from, to) {
   const agg = db.prepare("SELECT t, o, h, l, c FROM agg WHERE pair=? AND tf=? AND t>=? AND t<? ORDER BY t");
@@ -168,4 +111,4 @@ function cutAt(c, T) {
   return { coin: c.coin, m1: cut(c.m1, MIN), b5: cut(c.b5, TF_MS["5m"]), b15: cut(c.b15, TF_MS["15m"]), b1h: cut(c.b1h, HOUR), b4h: cut(c.b4h, TF_MS["4h"]), b1d: cut(c.b1d, DAY) };
 }
 
-module.exports = { find, prepare, signalOf, biasAt, emaStateAt, tableSeries, load, cutAt, nyamOpenOf, lastClosed, iso, READ, BACK, TF_MS };
+module.exports = { prepare, dayAnd4h, biasAt, emaStateAt, tableSeries, load, cutAt, nyamOpenOf, lastClosed, iso, READ, BACK, TF_MS };

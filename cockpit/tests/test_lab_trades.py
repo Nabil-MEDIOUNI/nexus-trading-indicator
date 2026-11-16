@@ -1,4 +1,4 @@
-"""The Lab's trades (docs/cockpit.md D45): the store, its log and its bin, and the move-in of the review sample and the labels.
+"""The Lab's trades (): the store, its log and its bin, and the move-in of the review sample and the labels.
 Run with: npm run test:server"""
 
 import json
@@ -151,7 +151,7 @@ class Trades(base.ServerCase):
     def test_a_trade_can_lose_its_position_and_keep_its_review(self):
         import lab_store
 
-        # D79 (the trader, 2026-10-06): "the position can be deleted if isn't locked yet and not cause the full trade to get
+        # (the trader, 2026-10-06): "the position can be deleted if isn't locked yet and not cause the full trade to get
         # deleted by it". The trade stays with its review; it has no position until a new one is drawn.
         rules = self.trades()[0]  # the review sample's setup, moved in
         t = self.api.call("POST", "/api/lab/trades", MINE)[1]["trade"]
@@ -316,7 +316,7 @@ if "WRITE WHAT HAPPENED" in prompt:
     print("STORY: 25:99 | no such time")
     print("STORY: 09:35 | You sold the 0.5 of the leg")
     if "THE OUTCOME" in prompt and "YOUR LAST STORY" not in prompt:
-        print("STORY: 09:50 | Price runs through the stop, -1R")  # wrong on a trade that hit its target (D81)
+        print("STORY: 09:50 | Price runs through the stop, -1R")  # wrong on a trade that hit its target
     if "YOUR LAST STORY" in prompt:
         print("STORY: 09:50 | Price runs over the London high, the worst point")
         print("STORY: 10:30 | Price reaches the target, +1.5R")  # still wrong: the target was hit at 10:38
@@ -417,7 +417,7 @@ class Conversation(base.ServerCase):
         self.assertIn("first", reply)
         self.assertIn("entry read seen", reply)
         self.assertEqual(d[1]["quick"], ["stop inside liquidity", "1H against"])
-        # what Claude can do is taken out of its words and kept as things the trader can click (D63): a level or a moment to
+        # what Claude can do is taken out of its words and kept as things the trader can click: a level or a moment to
         # show, a position to try, a why, something to remember, a rule of the setup; an unknown one is dropped
         self.assertNotIn("DO:", reply)
         self.assertNotIn("CHECK:", reply)
@@ -440,7 +440,7 @@ class Conversation(base.ServerCase):
             ],
         )
         self.assertIn("nothing agreed", reply)
-        # Claude's running list of what is settled, what is still open, and whether it is done (D72): kept with the answer
+        # Claude's running list of what is settled, what is still open, and whether it is done: kept with the answer
         self.assertEqual(
             d[1]["settled"],
             [
@@ -510,7 +510,7 @@ class Conversation(base.ServerCase):
     def test_a_setup_has_a_script_steps_in_order_must_or_nice_and_when_it_still_counts(
         self,
     ):
-        # D69: what the trader says about a setup becomes its script: steps in order, each a must or a nice to have, the
+        # what the trader says about a setup becomes its script: steps in order, each a must or a nice to have, the
         # cases where it still counts and the ones where it does not
         def add(**kw):
             return self.api.call(
@@ -747,7 +747,7 @@ class Conversation(base.ServerCase):
         )
 
     def test_claude_proposes_the_verdict_and_it_is_kept_with_the_trade(self):
-        # D76: the quick answers and the grade are Claude's proposal from the whole review and the other trades; the trader picks
+        # the quick answers and the grade are Claude's proposal from the whole review and the other trades; the trader picks
         other = self.api.call(
             "POST",
             "/api/lab/trades",
@@ -770,7 +770,7 @@ class Conversation(base.ServerCase):
         self.assertEqual(
             (pr["grade"], pr["why"]), ("A", "The turn was clean, the entry early")
         )
-        # D84: the names for the setup come with the verdict, once each, kept for the trader to pick
+        # the names for the setup come with the verdict, once each, kept for the trader to pick
         self.assertEqual(
             pr["names"], ["Asia High Touch, 5m CHoCH", "London Asia sweep"]
         )
@@ -784,7 +784,7 @@ class Conversation(base.ServerCase):
         self.assertIsNone(kept["grade"])
 
     def test_claude_writes_what_happened_and_it_is_kept_with_the_trade(self):
-        # D77: what happened is told by Claude from the facts and the candles, each line at its moment; kept with the trade
+        # what happened is told by Claude from the facts and the candles, each line at its moment; kept with the trade
         status, body = self.api.call(
             "POST", "/api/lab/trades/story", {"id": self.trade["id"]}
         )
@@ -804,7 +804,7 @@ class Conversation(base.ServerCase):
             if t["id"] == self.trade["id"]
         ][0]
         self.assertEqual(len(kept["story"]), 2)
-        # D84: the story keeps how many messages of the talk it was written after; the talk going on makes it out of date
+        # the story keeps how many messages of the talk it was written after; the talk going on makes it out of date
         self.assertEqual(kept["storyTalk"], 0)
         self.api.call(
             "POST",
@@ -836,7 +836,7 @@ class Conversation(base.ServerCase):
     def test_a_story_line_against_the_outcome_goes_back_to_claude_once_and_what_stays_wrong_is_dropped(
         self,
     ):
-        # D81: the fake tells "through the stop, -1R" on a trade that hit its target; asked again it puts that right but
+        # the fake tells "through the stop, -1R" on a trade that hit its target; asked again it puts that right but
         # places the target at 10:30 when it was hit at 10:45: that line is dropped
         import lab_eyes
         import lab_store
@@ -984,7 +984,7 @@ class Result(unittest.TestCase):
         ]
         r = lab_result.play(rows, 1, m, 10.0, 9.5, 11.5)
         self.assertEqual((r["exit"], r["at"], r["mins"]), ("target", 3 * m, 2))
-        self.assertEqual(r["R"], 3.0)  # R only, no fees (D52)
+        self.assertEqual(r["R"], 3.0)  # R only, no fees
         both = rows[:2] + [[2 * m, 10, 11.6, 9.4, 10, 1]]
         self.assertEqual(lab_result.play(both, 1, m, 10.0, 9.5, 11.5)["exit"], "stop")
         self.assertEqual(
@@ -995,7 +995,7 @@ class Result(unittest.TestCase):
         )
 
     def test_a_minute_that_jumps_over_the_entry_opens_the_trade(self):
-        # D135, the second look at the Found list (2026-10-16): BNB 21 Apr, a sell at 632.848; the minute of 09:19 traded only at
+        # the second look at the Found list (2026-10-16): BNB 21 Apr, a sell at 632.848; the minute of 09:19 traded only at
         # 632.96 (one price, the minute before closed under the entry): price crossed the entry between the two minutes, so the
         # order filled, but the result opened only when a minute's range held the entry, hours later
         import lab_result
@@ -1236,7 +1236,7 @@ class Story(unittest.TestCase):
 
 
 class Outcome(unittest.TestCase):
-    """D81, 2026-10-07: Claude told "through the stop, -1R" at 10:10 on a trade that hit its target at 11:16 with a worst point
+    """2026-10-07: Claude told "through the stop, -1R" at 10:10 on a trade that hit its target at 11:16 with a worst point
     of -0.7R, against a prompt that said so. The story is checked against the outcome and a wrong line goes back once."""
 
     def setUp(self):
@@ -1343,7 +1343,7 @@ class MarketAround(unittest.TestCase):
     def test_the_review_asks_the_map_for_every_timeframe_its_fvgs_and_the_bias_at_the_entry(
         self,
     ):
-        # D82: before, the trade's timeframe, 15m and 1H only, and no FVGs
+        # before, the trade's timeframe, 15m and 1H only, and no FVGs
         calls = []
 
         class Map:
@@ -1429,7 +1429,7 @@ class Voice(unittest.TestCase):
         self.assertIn("THE RULES OF THIS SETUP (London Asia sweep)", p)
         self.assertIn(
             "1. [must] Entry at the 0.5 of the 5m leg", p
-        )  # the setup's script, its steps numbered (D69)
+        )  # the setup's script, its steps numbered
         self.assertNotIn("Only in New York", p)  # another setup's rule
         self.assertIn("At most 70 words", p)
         self.assertIn("Berlin clock times", p)
@@ -1438,7 +1438,7 @@ class Voice(unittest.TestCase):
         self.assertNotIn("THIS IS THE FIRST ANSWER", later)
         self.assertIn("(no picture this time)", later)
         self.assertIn("(nothing yet)", later)
-        # the line of moments the page shows goes along, so both speak of the same moments (D68)
+        # the line of moments the page shows goes along, so both speak of the same moments
         line = [
             {
                 "t": 1,
@@ -1517,7 +1517,7 @@ class Memory(unittest.TestCase):
     """2026-10-06. The trader's review of their SOL trade ran to 37 messages: Claude asked which low sets the 0 of the leg
     twice, whether the order stays when the 5m flips back three times, and offered the same script line in five wordings. It
     read only the last 16 messages, kept no list of what was settled, and had to end every answer with a question. And the
-    names, the why, the draft and the phrasing each saw less than the conversation did (D72)."""
+    names, the why, the draft and the phrasing each saw less than the conversation did."""
 
     def setUp(self):
         import lab_claude
@@ -1582,7 +1582,7 @@ class Memory(unittest.TestCase):
                     "text": "Price touched the Asia high to the tick and turned down",
                 }
             ],
-            "checks": [  # D83: the entry checklist, fixed facts for every button
+            "checks": [  # the entry checklist, fixed facts for every button
                 {
                     "key": "trigger",
                     "title": "Trigger",
@@ -1668,7 +1668,7 @@ class Memory(unittest.TestCase):
             "- [must] The fib 0 is the low of the change of character candle", p
         )  # what is settled
         self.assertIn("ETH buy", p)  # the other trades
-        self.assertIn("THE ENTRY CHECKLIST", p)  # D83: the checklist, as fixed facts
+        self.assertIn("THE ENTRY CHECKLIST", p)  # the checklist, as fixed facts
         self.assertIn(
             "- Trigger (with): 5m change of character down, closed at 09:35, at the entry",
             p,
@@ -1732,7 +1732,7 @@ class Memory(unittest.TestCase):
     def test_the_talk_starts_from_the_facts_and_what_happened_is_told_along_the_talk(
         self,
     ):
-        # D84 (the trader, 2026-10-08: "the system already has all the fact and claude so that talking feel like smooth
+        # (the trader, 2026-10-08: "the system already has all the fact and claude so that talking feel like smooth
         # sailing"): the first answer reads the checklist and asks only what the facts cannot say; the story follows the talk
         p = self.C.prompt(self.trade, None, True, None, **self.ctx)
         self.assertIn("the entry checklist", p.lower())
@@ -1800,7 +1800,7 @@ class Memory(unittest.TestCase):
     def test_claude_draws_with_the_traders_fib_tool_and_knows_every_tool_and_indicator(
         self,
     ):
-        # D116 (the trader, 2026-10-12, on Claude's offer "Draw the leg: the leg for the fib": "claude should use the Fib tool
+        # (the trader, 2026-10-12, on Claude's offer "Draw the leg: the leg for the fib": "claude should use the Fib tool
         # we have ... make sure claude/system are aware of all the tools and indicators we have")
         at = 1791099300000
         got = self.C.parse_reply(
@@ -1980,7 +1980,7 @@ class Saving(unittest.TestCase):
 
 class GoFirst(base.ServerCase):
     def test_a_new_trade_waits_for_go_and_is_locked_only_after_it(self):
-        # D87 (the trader, 2026-10-08: "i need the system to wait for my confirmation go so it does its magic and then i can
+        # (the trader, 2026-10-08: "i need the system to wait for my confirmation go so it does its magic and then i can
         # lock in the position")
         import lab_store
 
@@ -2022,7 +2022,7 @@ class GoFirst(base.ServerCase):
 
 
 class Redo(base.ServerCase):
-    """D88: Claude redoes the whole review as a proposal; the trader uses it whole or in parts; versions keep each review."""
+    """Claude redoes the whole review as a proposal; the trader uses it whole or in parts; versions keep each review."""
 
     def setUp(self):
         super().setUp()
@@ -2208,13 +2208,13 @@ class Redo(base.ServerCase):
                 t.get("entryChart"),
             ),
             (MINE["entry"], MINE["stop"], MINE["target"], False, False, None),
-        )  # D104: the position stays; the lock and the read go, as if the trade were just opened (Go again)
+        )  # the position stays; the lock and the read go, as if the trade were just opened (Go again)
 
 
 class StoryTalk(unittest.TestCase):
     def test_a_story_from_before_d84_counts_the_talk_it_followed_from_the_log(self):
         # 2026-10-08, the trader: "why the story button is not marked as filled?" on a trade whose story Claude wrote at 20:50,
-        # after the talk's last message at 20:19: a story from before D84 had no storyTalk, and the page counted it as 0
+        # after the talk's last message at 20:19: a story from before then had no storyTalk, and the page counted it as 0
         import tempfile
 
         import lab_store
@@ -2320,7 +2320,7 @@ class LockPurgeNames(base.ServerCase):
             "POST",
             "/api/lab/trades/update",
             {"id": self.mine["id"], "changes": {"ready": True}},
-        )  # Go (D87)
+        )  # Go
 
     def tearDown(self):
         server.play_position = self._play
@@ -2357,10 +2357,10 @@ class LockPurgeNames(base.ServerCase):
         self.assertEqual(read["trade"]["result"]["R"], 3.0)
         self.assertNotIn(
             "facts", read
-        )  # the panel shows no lines of the read (D61): none are worked out for it
+        )  # the panel shows no lines of the read: none are worked out for it
         self.assertEqual(
             read["checks"], []
-        )  # D83: no candles here, so no checklist, and the read still answers
+        )  # no candles here, so no checklist, and the read still answers
         self.assertEqual(len(read["lessons"]), 1)
 
     def test_every_rules_setup_gets_its_result_under_the_traders_rule_once(self):
@@ -2465,7 +2465,7 @@ print("SETTLED: must | The level is taken in London")
 
 
 class Leads(base.ServerCase):
-    """D100 (2026-10-10): the talk leads the review. Claude's eyes in the talk hold the candles, the known system notes and the
+    """(2026-10-10): the talk leads the review. Claude's eyes in the talk hold the candles, the known system notes and the
     setup's record; the talk flags what the system missed; the trader's Finish finishes the talk."""
 
     def setUp(self):
@@ -2584,7 +2584,7 @@ class Leads(base.ServerCase):
 
 
 class Family(unittest.TestCase):
-    """D100: a setup's name may carry a variant after " / "; the family's record stands above the other trades."""
+    """A setup's name may carry a variant after " / "; the family's record stands above the other trades."""
 
     def test_the_family_of_a_name(self):
         import lab_claude
@@ -2662,7 +2662,7 @@ class Family(unittest.TestCase):
 
 
 class EveryTimeframe(unittest.TestCase):
-    """D103 (2026-10-11, the trader: "i don't think claude and system are doing great in having the full information of all
+    """(2026-10-11, the trader: "i don't think claude and system are doing great in having the full information of all
     indicators ... also all timeframes"): every indicator on every timeframe at the entry, from cockpit/tools/entry-state.js,
     goes into the prompt as one block per timeframe, Weekly first, and Claude is told to read the trade against all of it."""
 
@@ -2778,7 +2778,7 @@ class EveryTimeframe(unittest.TestCase):
 
 
 class FrozenSnapshot(unittest.TestCase):
-    """D103, found in a live talk on 2026-10-11: the snapshot kept at Go held the position as it stood then (stop 121.253),
+    """found in a live talk on 2026-10-11: the snapshot kept at Go held the position as it stood then (stop 121.253),
     the trade's stop was 121.276; Claude flagged the stop as under the Asia high. The trade's position replaces it."""
 
     def test_the_position_in_the_snapshot_is_the_trades_own(self):
@@ -2847,7 +2847,7 @@ class FrozenSnapshot(unittest.TestCase):
 
 
 class TalkConverges(unittest.TestCase):
-    """D112 (the trader, 2026-10-11: "talking with claude would ultimately lead to saying it has everything it needs, no i don't
+    """(the trader, 2026-10-11: "talking with claude would ultimately lead to saying it has everything it needs, no i don't
     have an endless talks"): the 4 Oct talk took 18 questions and two Finish presses. Claude is told where the talk stands and,
     from the trader's 8th answer, to finish with its assumptions."""
 
@@ -2885,14 +2885,14 @@ class TalkConverges(unittest.TestCase):
         )
         self.assertIn("THE TALK CONVERGES", L.VOICE)
         self.assertIn("never a new topic", L.VOICE)
-        # D117: the system finds setups, it never judges the trader: no question about the trader's day, no such step
+        # the system finds setups, it never judges the trader: no question about the trader's day, no such step
         self.assertIn("eight things", L.VOICE)
         self.assertNotIn("nine things", L.VOICE)
         self.assertIn("never ask about the trader before the entry", L.VOICE)
 
 
 class DrawnGapsOnly(unittest.TestCase):
-    """D111 (the SOL review of 5 Oct): the checklist and the line of moments took the market map's gaps, any gap not closed
+    """(the SOL review of 5 Oct): the checklist and the line of moments took the market map's gaps, any gap not closed
     through, touched or not; the chart draws only the ones price has not come back into. With the entry read the readers take
     its gaps (the chart's rule, engine/drawn.js); the map's raw gaps are the fallback without the history."""
 
@@ -2935,7 +2935,7 @@ class DrawnGapsOnly(unittest.TestCase):
     def test_a_gap_forming_at_the_entry_is_kept_apart_for_the_target_never_as_an_fvg(
         self,
     ):
-        # D127, SOL 5 Oct: "the chart drew a forming bullish 1H FVG below the entry, where the target sat, but the chart at the
+        # SOL 5 Oct: "the chart drew a forming bullish 1H FVG below the entry, where the target sat, but the chart at the
         # entry and the 1H reading list none there": the fresh chart dropped it with the snapshot's gaps
         import lab_claude
         import lab_eyes
@@ -2967,7 +2967,7 @@ class DrawnGapsOnly(unittest.TestCase):
 
 
 class FreshForEveryReader(unittest.TestCase):
-    """D103: the checklist, the line of moments, the facts and the entry read take the chart at the entry with the trade's own
+    """The checklist, the line of moments, the facts and the entry read take the chart at the entry with the trade's own
     position and the fresh FVG, liquidity and S/R lists (server.trade_chart), never the snapshot kept at Go as it is."""
 
     def test_every_reader_gets_the_fresh_chart(self):
@@ -3025,7 +3025,7 @@ class FreshForEveryReader(unittest.TestCase):
 
 
 class KeptElsewhere(unittest.TestCase):
-    """D102 (2026-10-11): a line kept with Remember this on one trade reached every later trade's prompt as "the trader taught
+    """(2026-10-11): a line kept with Remember this on one trade reached every later trade's prompt as "the trader taught
     you these; they hold for every trade", with no word of the trade it came from. It says its trade now, and Claude is told
     it was not said in this review."""
 
@@ -3070,7 +3070,7 @@ class KeptElsewhere(unittest.TestCase):
 
 
 class PlainText(unittest.TestCase):
-    """D105 (2026-10-11, the trader: "never have dashes or ; in any of the application text ever"): Claude's answer is cleaned
+    """(2026-10-11, the trader: "never have dashes or ; in any of the application text ever"): Claude's answer is cleaned
     before anything is parsed or kept."""
 
     def test_dashes_and_semicolons_go_numbers_and_words_stay(self):

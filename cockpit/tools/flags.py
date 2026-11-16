@@ -1,4 +1,4 @@
-"""The flags of Claude's from the command line (D123), through the running server, the one writer of the lab data.
+"""The flags of Claude's from the command line, through the running server, the one writer of the lab data.
 
   python cockpit/tools/flags.py list [--all]          the flags by check (open, fixed and still there; --all: every one)
   python cockpit/tools/flags.py fixed ID... --fix TEXT  mark fixed, with the decision and its test

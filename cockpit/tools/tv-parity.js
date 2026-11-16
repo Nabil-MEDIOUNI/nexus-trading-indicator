@@ -36,7 +36,7 @@ function compare(cap, opts = {}) {
   const SW = ["HH", "HL", "LH", "LL", "High", "Low"];
   // swing labels (the live one included) inside the chart range
   const tvSw = cap.labels.filter((l) => SW.includes(l.text) && settled(l.t));
-  // D181: labels are capped at 500 too (BNB 1H, 2026-10-24: 505 on TradingView, the oldest from 8 Jan, the chart from 1 Jan):
+  // labels are capped at 500 too (BNB 1H, 2026-10-24: 505 on TradingView, the oldest from 8 Jan, the chart from 1 Jan):
   // compared from TradingView's oldest surviving swing label on
   const labelsCapped = cap.labels.length >= 500, oldestSw = tvSw.length ? Math.min(...tvSw.map((l) => l.t)) : -Infinity;
   const usSw = ov.swings.labels.concat(ov.swings.live ? [{ t: ov.swings.live.t2, y: ov.swings.live.y2, text: ov.swings.live.text }] : []).filter((l) => settled(l.t) && (!labelsCapped || l.t >= oldestSw));

@@ -1,6 +1,6 @@
 // The drawing tools of the Chart tab: the trader's 7 TradingView favorites (cursor, horizontal ray, path, rectangle, fib
 // retracement, long and short position), with their saved TradingView defaults, their 13 templates (read through the MCP on
-// 2026-09-28, docs/cockpit.md 0.3 D2), the weak magnet, select, move, drag a point, delete, undo and redo.
+// 2026-09-28), the weak magnet, select, move, drag a point, delete, undo and redo.
 // Drawings belong to the coin, not the timeframe, and are saved on the server (/api/drawings).
 //
 //   const tools = DrawTools.attach(nexusChart, { toolbar, menu })
@@ -23,7 +23,7 @@ const DrawTools = (function () {
     },
     long: { width: 2, line: "#22ab94", profit: "rgba(34, 171, 148, 0.22)", stop: "rgba(247, 82, 95, 0.22)", textColor: "#ffffff" },
     short: { width: 2, line: "#22ab94", profit: "rgba(34, 171, 148, 0.22)", stop: "rgba(247, 82, 95, 0.22)", textColor: "#ffffff" },
-    // the ruler (D57): not one of the trader's TradingView favorites; like TradingView's Measure, blue up and red down
+    // the ruler: not one of the trader's TradingView favorites; like TradingView's Measure, blue up and red down
     measure: { up: "rgba(41, 98, 255, 0.14)", down: "rgba(247, 82, 95, 0.14)", textColor: "#ffffff", fontSize: 12 },
   };
   // ---- the trader's templates (TradingView drawing templates)
@@ -75,7 +75,7 @@ const DrawTools = (function () {
     // Saved on the server per coin, a moment after each change; a change still waiting is sent when the page closes (a refresh
     // never loses it). Nothing is saved for a coin whose drawings did not load: an empty list must never overwrite them.
     let saveTimer = 0, pending = null, loaded = false;
-    // D180: a save the server refuses, or one that cannot reach it, is said (the chart still shows the drawing, the server would
+    // a save the server refuses, or one that cannot reach it, is said (the chart still shows the drawing, the server would
     // not have it); a page that closes sends with keepalive, which browsers allow up to 64 KB, so a larger list goes as usual
     const send = (body, keepalive) => fetch("/api/drawings", { method: "POST", headers: { "Content-Type": "application/json" }, body, keepalive: keepalive && body.length < 60000 })
       .then(async (r) => { if (!r.ok) { const j = await r.json().catch(() => ({})); throw new Error(j.error || `the server answered ${r.status}`); } })
@@ -125,7 +125,7 @@ const DrawTools = (function () {
     const paneAt = (p) => { const top = nc.rsiTop ? nc.rsiTop() : null; return top != null && rsiSer() && p.y >= top ? "rsi" : "main"; };
     const into = (p, pane) => ({ x: p.x, y: p.y - topOf(pane) });
     // ---- coordinates: pixel <-> time / price, with the weak magnet
-    const xAt = (t) => (nc.xAt ? nc.xAt(t) : nc.xOf(t)); // D179: every drawing at its exact minute, on any timeframe
+    const xAt = (t) => (nc.xAt ? nc.xAt(t) : nc.xOf(t)); // every drawing at its exact minute, on any timeframe
     const px = (pt) => ({ x: xAt(pt.t), y: ser().priceToCoordinate(pt.p) });
     function pointAt(x, y, useMagnet) {
       let t = nc.timeOf(x), p = ser().coordinateToPrice(y);
@@ -228,7 +228,7 @@ const DrawTools = (function () {
         if (d === draft && hover) ctx.lineTo(hover.x, hover.y);
         ctx.stroke(); ctx.setLineDash([]);
         if (s.bracket && P.length === 2) {
-          // D179: a span of time (the set up): a tick at each end, so it is plainly bounded, the name centred above it
+          // a span of time (the set up): a tick at each end, so it is plainly bounded, the name centred above it
           ctx.strokeStyle = s.color; ctx.lineWidth = 1; ctx.beginPath();
           for (const q of P) { ctx.moveTo(q.x, q.y - 5); ctx.lineTo(q.x, q.y + 5); }
           ctx.stroke();
@@ -412,7 +412,7 @@ const DrawTools = (function () {
     // chart's candles after the entry's candle stand in.
     const minutes = new Map(); // key -> { bars, holes, bms }, or "loading", or "none"
     let minutesVer = 0; // grows when minutes arrive: the worked-out trades below are stale then
-    // D179, the trader: "the green/red color background of the tool is not being drawn live on the live trades": the minutes were
+    // the trader: "the green/red color background of the tool is not being drawn live on the live trades": the minutes were
     // asked once and kept for good, so on a trade still running the block stopped where the first answer ended. A window that
     // reaches the present is asked again every 20 seconds (the last answer stays until the new one is in).
     // 2026-10-31, the trader: "the position tool did not draw green background": the minutes were read while the history was
@@ -449,7 +449,7 @@ const DrawTools = (function () {
     }
     // The trade on a list of minutes, up to the limit (the chart's moment), played by the one player the review's badge and the
     // server use (engine/position-play.js, 2026-10-31: this drawing had its own copy, without the jump over the entry and
-    // without the holes): one point per chart candle, the last close inside it at that minute's own close (D179: exact to the
+    // without the holes): one point per chart candle, the last close inside it at that minute's own close (exact to the
     // minute on any timeframe, as the position's own edges). blind: the first missing minute the trade reached, nothing is
     // drawn past it.
     function playMinutes(fine, d, e, st, tg, up, limit) {
@@ -551,7 +551,7 @@ const DrawTools = (function () {
         // over an anchor point: the point can be dragged; over the drawing: it can be moved (locked: just selected)
         // a drawing under the pointer shows the pointer, its dots the way they move (the trader, 2026-10-13: "has to show the
         // correct cursors on the dots"): a position's as their direction, a rectangle's corner its diagonal, any other the move
-        // locked too, as in TradingView (D126): the dots keep their cursors, a drag moves nothing
+        // locked too, as in TradingView: the dots keep their cursors, a drag moves nothing
         el.style.cursor = tool !== "cursor" ? "crosshair" : !h ? "" : h.handle == null ? "pointer" : dotCursor(h.d, h.handle);
         if (hd !== hoverD) { hoverD = hd; redraw(); }
         return;
@@ -663,7 +663,7 @@ const DrawTools = (function () {
     function showAll() { if (!list.some((d) => d.hidden)) return; const before = snapshot(); list.forEach((d) => { delete d.hidden; }); commit(before); }
     function clear() { if (!list.length) return; const before = snapshot(); list = []; selected = null; commit(before); paintMenu(); } // undo brings them back
     function remove(d) { const before = snapshot(); list = list.filter((x) => x !== d); if (selected === d) selected = null; commit(before); paintMenu(); }
-    // D110: the trader's Delete asks first (the page's confirm); a drawing that is gone meanwhile stays gone
+    // the trader's Delete asks first (the page's confirm); a drawing that is gone meanwhile stays gone
     function askRemove(d) { Promise.resolve(ui.confirmRemove ? ui.confirmRemove(d) : true).then((yes) => { if (yes && list.includes(d)) remove(d); }); }
     function restore(json) { const id = selected && selected.id; list = JSON.parse(json); selected = list.find((x) => x.id === id) || null; save(); redraw(); paintMenu(); }
     function doUndo() { if (!undo.length) return; redo.push(snapshot()); restore(undo.pop()); }

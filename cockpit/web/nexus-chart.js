@@ -1,6 +1,6 @@
 // The chart, on TradingView's Lightweight Charts (web/vendor, v5.2.1, Apache-2.0), with the trader's TradingView theme and the
 // Nexus drawings computed from the candles on the chart by engine/nexus-overlay.js, the port that equals what the indicator draws
-// on TradingView (tests/nexus-overlay.test.js, decision D28). The market map (/api/map) is the honest history for research.
+// on TradingView (tests/nexus-overlay.test.js). The market map (/api/map) is the honest history for research.
 //
 //   const c = NexusChart.create(element, { onStatus })
 //   c.load(coin, tf)          candles from /api/candles (older ones load as you scroll back), live from the Kraken socket
@@ -23,12 +23,11 @@
   const NX = { structure: "#000000", bull: "#22ab94", bear: "#f7525f", emaSlow: "#22ab94", emaFast: "#f7525f", levels: "#000000", fill: "rgba(128,128,128,0.12)",
     sessions: { Asia: "#e91e63", London: "#2157f3", NYAM: "#ff5d00", NYLunch: "#878b94", NYPM: "#ff5d00" } };
   // the higher timeframes the levels and gaps come from, their colours (15m pink, 1H blue, 4H purple, Daily orange, Weekly teal)
-  // and names: one place for the FVGs, the S/R channels and the liquidity levels (D41, D46)
+  // and names: one place for the FVGs, the S/R channels and the liquidity levels
   const HTF_SETS = [["m15", 15 * 60000], ["h1", 60 * 60000], ["h4", 240 * 60000]];
   const HTF_TF = { 15: "216,27,96", 60: "41,98,255", 240: "156,39,176", 1440: "230,81,0", 10080: "0,121,107" };
   const HTF_NAME = { 15: "15min", 60: "1H", 240: "4H", 1440: "D", 10080: "W" };
-  // the higher timeframes' levels in play: the nearest one below price (or holding it) and the nearest above, at most two (D111:
-  // engine/drawn.js holds the one copy of what the chart draws, the entry read reads from it too)
+  // the higher timeframes' levels in play: the nearest one below price (or holding it) and the nearest above, at most two (  // engine/drawn.js holds the one copy of what the chart draws, the entry read reads from it too)
   const aroundPrice = (list, lo, hi, p) => root.NexusDrawn.aroundPrice(list, lo, hi, p);
   const DEFAULT_LAYERS = { nexus: true, volume: true, liquidity: true, srchannel: false, fvg: true, swings: true, breaks: true, ema: true, sessions: true, levels: true, equal: true, table: true, rsi: false, htf: true };
   const LAYER_KEY = "nexusLwcLayers";
@@ -55,7 +54,7 @@
     set(items) { this.items = items; if (this.p) this.p.requestUpdate(); }
     x(t) { return this.owner.xOf(t); }
     // an item marked exact (a trade's position and exit) sits at its true minute inside its candle, as every drawing tool does
-    // (xAt, D181): the trade's lines and the position drawn by draw-tools.js land on the same pixel on any timeframe
+    // (xAt): the trade's lines and the position drawn by draw-tools.js land on the same pixel on any timeframe
     xFor(it, t) { return it.exact && this.owner.xAt ? this.owner.xAt(t) : this.owner.xOf(t); }
     y(p) { return this.owner.series.priceToCoordinate(p); }
     // Drawn in device pixels, like TradingView: a 1 px line is one device pixel wide and sits on the pixel grid, so it stays thin
@@ -118,7 +117,7 @@
           ctx.fillStyle = t.color; ctx.textAlign = "right"; ctx.textBaseline = "middle"; ctx.fillText(t.text, t.x, y);
           ctx.restore();
         }
-        // labels at one price are one label, whatever layers they come from ("Liq (4H) · P4HL"; D86, the trader: "we cannot
+        // labels at one price are one label, whatever layers they come from ("Liq (4H) · P4HL", the trader: "we cannot
         // have overlapping labels or levels"): the first keeps its place and colour, the others' names join it
         const byPrice = new Map(), merged = [];
         for (const it of labels) {
@@ -218,7 +217,7 @@
       if (state.tf !== "1M") return t + n * TF_MS[state.tf];
       const d = new Date(t); return Date.UTC(d.getUTCFullYear(), d.getUTCMonth() + n, 1);
     };
-    // D182, the trader: "when the crosshair ... it should show date and time down ... even after last candle, timeline should be
+    // the trader: "when the crosshair ... it should show date and time down ... even after last candle, timeline should be
     // complete, check TradingView what it does", then "the timeline is not showing the remaining of the time": TradingView's time
     // axis runs on past the last
     // candle with its hours and days. The library draws its axis only over the times it holds, so a hidden series holds empty slots
@@ -253,7 +252,7 @@
     };
     // time -> x, like TradingView: a moment sits on the candle that contains it (a point drawn at 10:35 on 5m is on the 10:00 candle
     // of a 1H chart, not 58 % of the way to the next one). Before the first candle and after the last, whole steps of the timeframe.
-    // price alerts (D143): the armed alerts of the open coin as dashed price lines with their names, like TradingView's; set again
+    // price alerts: the armed alerts of the open coin as dashed price lines with their names, like TradingView's; set again
     // only when the list changed
     let alertLines = [], alertSig = "", alertById = new Map();
     // an alert's line moved while its tag is dragged (the saved price changes only after the trader's yes)
@@ -284,7 +283,7 @@
       return slotX(o + lo);
     };
 
-    // D179, the trader: "lines/boxes/entry of position ... at the exact candle super pixel perfect accurate ... rely on 1min up to
+    // the trader: "lines/boxes/entry of position ... at the exact candle super pixel perfect accurate ... rely on 1min up to
     // weekly": a drawing's or a trade's moment at its true place inside its candle. A candle's own open time stays on the
     // candle's centre (as xOf, as TradingView); any other minute sits at its share of the candle, from its left edge (open) to its
     // right edge (close): 08:55 on a 15m chart is two thirds through the 08:45 candle, not on its centre. The Nexus layers keep
@@ -435,13 +434,13 @@
         status({ loading: false, text: bars.length ? "" : `No ${tf} candles for ${coin}.` });
         state.ready = `${coin}|${tf}`;
         if (opts.onReady) opts.onReady();
-        requestAnimationFrame(() => requestAnimationFrame(healView)); // D179: never an empty chart (the range lands a frame late)
+        requestAnimationFrame(() => requestAnimationFrame(healView)); // never an empty chart (the range lands a frame late)
         if (quick) loadContext(); // the forming higher-timeframe candles (the live leg), a moment later
         // the full answer (Kraken asked for what the stored history has not reached yet) merges in quietly
         if (quick) fetchCandles(coin, tf, from, to, false).then(({ bars: full }) => { if (seq === state.seq && !rp.on && full.length) mergeBars(full); }, () => {});
       } catch (err) {
         if (seq !== state.seq) return;
-        // D120: the last coin's candles never stay under the new name (2026-10-13: ETHUSD on the button, JTO's candles drawn); the
+        // the last coin's candles never stay under the new name (2026-10-13: ETHUSD on the button, JTO's candles drawn); the
         // chart is empty, says which candles did not come, and offers to try again
         freeze(); clearSeries(); setBars([], false); state.ctx = {}; state.onChart = { coin, tf }; render(); uncover(); if (opts.onRender) opts.onRender(); // the legend names what is there: nothing
         status({ loading: false, error: true, text: "Did not load.", title: `${coin} ${tf}: ${err.message}`, retry: () => self.load(coin, tf, o) }); // short: the coin stands on the button beside it, the bar is full at 1024px
@@ -514,7 +513,7 @@
         if (opts.onReplay) opts.onReplay(self.replay.state());
       }, () => {}).finally(() => { rp.ext = null; });
     }
-    // D157, the trader: "it didn't show the stop loss hit and the play stops, I cannot play it anymore". Past the last closed
+    // the trader: "it didn't show the stop loss hit and the play stops, I cannot play it anymore". Past the last closed
     // candle the replay goes on a minute at a time: the candle forming then is built from the 1m candles up to the moment, and
     // at the present it waits for the next minute (Play keeps going), so a trade stopped inside a forming candle shows its stop.
     // A candle that closed meanwhile joins the closed ones.
@@ -566,7 +565,7 @@
       const ts = chart.timeScale(), lr = ts.getVisibleLogicalRange(), px = ts.width(), left = fresh && typeof fresh === "object" ? fresh : null;
       // rp.centre (a review's chart): the moment in the middle, clear of the Nexus table in the corner (the trader, 2026-10-05:
       // "the table hides the position"); else 20 candles of room on the right, like TradingView's replay
-      // D179: a chart placed while its box has no width yet (a trade opened before its panel is laid out) got a view of 0 candles
+      // a chart placed while its box has no width yet (a trade opened before its panel is laid out) got a view of 0 candles
       // and stayed empty until Reset chart: never fewer than 20 candles, and healView() places it again once the box has a size
       const width = Math.max(20, left ? left.width : fresh && px > 0 ? px / THEME.barSpacing : lr ? lr.to - lr.from : 120), gap = left ? left.gap : rp.centre ? width / 2 : 20;
       rp.on = true; rp.i = Math.max(1, i); rp.noMore = false; rp.partial = partial || null; rp.moment = moment; rp.tok++; feed.setChart(rp.live && WS_TF[state.tf] ? state.coin : null, WS_TF[state.tf] || "1m");
@@ -587,7 +586,7 @@
     }
     self.replay = {
       get on() { return rp.on; },
-      // D160: the moments the replay holds candles for ([first close, last close]): a moment outside needs the chart loaded there
+      // the moments the replay holds candles for ([first close, last close]): a moment outside needs the chart loaded there
       range() { const all = rp.on ? rp.all : state.bars, ms = TF_MS[state.tf]; return all && all.length > 1 ? { from: all[1].time + ms, to: all[all.length - 1].time + ms } : null; },
       state: () => ({ on: rp.on, playing: !!rp.timer, time: rp.on && state.bars.length ? state.bars[state.bars.length - 1].time : null, moment: rp.on ? rp.moment : null, atEnd: rp.on && rp.moment >= Date.now() - (Date.now() % MIN) }),
       // start(t): the candle that opened at or before t is the last one shown (the moment is its close)
@@ -628,7 +627,7 @@
       },
       play(perSecond = 1) { if (!rp.on) return; self.replay.pause(); rp.speed = perSecond; rp.timer = setInterval(() => self.replay.step(1), Math.max(50, 1000 / perSecond)); if (opts.onReplay) opts.onReplay(self.replay.state()); },
       pause() { clearInterval(rp.timer); rp.timer = 0; if (opts.onReplay && rp.on) opts.onReplay(self.replay.state()); },
-      // D179, the trader: "when I open a live trade it should be in the live price by default": a replay that stands at the
+      // the trader: "when I open a live trade it should be in the live price by default": a replay that stands at the
       // present takes Kraken's live candle into its forming one while live is on (a trade's Real time), nothing earlier
       setLive(on) { on = !!on; if (rp.live === on) return; rp.live = on; feed.setChart(on && WS_TF[state.tf] ? state.coin : null, WS_TF[state.tf] || "1m"); },
       get live() { return rp.live; },
@@ -648,7 +647,7 @@
       const ms = TF_MS[tf], realNow = Date.now(), now = Number.isFinite(end) ? Math.min(end, realNow) : realNow, past = Number.isFinite(end), want = {};
       if (ms < 15 * MIN) want.m15 = ["15m", Math.max(first - 200 * 15 * MIN, now - 4900 * 15 * MIN)]; // the 15m gaps on 1m and 5m (2026-10-04)
       if (ms < 60 * MIN) want.h1 = ["1h", Math.max(first - CTX_WARM_H * 3600000, now - 4900 * 3600000)];
-      if (ms <= 60 * MIN) want.h4 = ["4h", now - 320 * 14400000]; // enough for the 4H S/R channels and liquidity (D46)
+      if (ms <= 60 * MIN) want.h4 = ["4h", now - 320 * 14400000]; // enough for the 4H S/R channels and liquidity
       if (ms <= 240 * MIN) want.d = ["1d", now - 30 * 86400000];
       if (ms === 1440 * MIN) want.w = ["1w", now - 30 * 604800000];
       const got = await Promise.all(Object.entries(want).map(([k, [ctf, from]]) => (quick ? fetchCandles(coin, ctf, Math.floor(from / TF_MS[ctf]) * TF_MS[ctf], Math.floor(now / TF_MS[ctf]) * TF_MS[ctf] + TF_MS[ctf], false, true) : !past && from >= now - 999 * TF_MS[ctf] ? CandleClient.recent(coin, ctf) : fetchCandles(coin, ctf, from, past ? Math.floor(now / TF_MS[ctf]) * TF_MS[ctf] : now + TF_MS[ctf], !past)).then((r) => (past ? { bars: r.bars.filter((x) => x.time + TF_MS[ctf] <= now) } : r)).then((r) => [k, r.bars], () => [k, []])));
@@ -666,7 +665,7 @@
     }
 
     // ---- live candles
-    // D179: a replay at the present with live on: the live candle of its period replaces the forming one (its price moves with
+    // a replay at the present with live on: the live candle of its period replaces the forming one (its price moves with
     // Kraken's), a new period moves the replay's clock on (the candle that closed is read from the minutes as every step is)
     function liveReplay(coin, tf, c) {
       if (!rp.live || coin !== state.coin || tf !== WS_TF[state.tf] || !state.bars.length) return;
@@ -681,7 +680,7 @@
     }
     const feed = KrakenFeed.create({
       onCandle(coin, tf, c, type) {
-        if (rp.on) { if (type !== "tick") liveReplay(coin, tf, c); return; } // replay: the future stays out, the present only while live (D179)
+        if (rp.on) { if (type !== "tick") liveReplay(coin, tf, c); return; } // replay: the future stays out, the present only while live
         if (coin !== state.coin || tf !== WS_TF[state.tf] || !state.bars.length) return;
         const last = state.bars[state.bars.length - 1];
         if (c.time < last.time) return;
@@ -792,7 +791,7 @@
         } else { emaFast.setData([]); emaSlow.setData([]); }
       }
       // Liquidity Swings [LuxAlgo] with the trader's inputs (engine/liquidity-swings.js, equal to TradingView on the captures). Levels
-      // from 15m up (D46): on 15m and higher the chart's own; the 15m, 1H and 4H ones on lower charts, in their timeframe's colour,
+      // from 15m up: on 15m and higher the chart's own; the 15m, 1H and 4H ones on lower charts, in their timeframe's colour,
       // the nearest above and below price per timeframe, named
       state.lq = null; state.fvgs = []; state.liqHtf = []; state.sr = [];
       if (on.liquidity && root.NexusLiquidity) {
@@ -807,8 +806,8 @@
         if (!lv || lv.htf !== false) for (const [key, span] of HTF_SETS) {
           if (span <= ms || !ctx[key] || ctx[key].length < 40) continue;
           const c = HTF_TF[span / MIN], name = HTF_NAME[span / MIN], lq = NexusLiquidity.liquiditySwings(ctx[key], opts);
-          // live levels only, as that timeframe's own chart draws them now, each to its own end (D86: a level ended at the next
-          // pivot or closed through is no level), and not swept (D133: the trader, "why liq (4h) is shown in smaller timeframes
+          // live levels only, as that timeframe's own chart draws them now, each to its own end (a level ended at the next
+          // pivot or closed through is no level), and not swept (the trader, "why liq (4h) is shown in smaller timeframes
           // ... when it was already swept, where candles touched it": the pine's line runs on until a 4H close, the liquidity is
           // taken at the first price beyond it, on this chart's candles or the higher timeframe's wicks); the nearest above and below
           const unswept = lq.levels.filter((x) => x.live && !(root.NexusDrawn && NexusDrawn.sweptAt(x, ctx[key], span, b) !== null));
@@ -819,9 +818,9 @@
           }
         }
       }
-      // Fair value gaps (engine/fvg.js, the trader's definition D19) in the trader's FVG templates: the chart's own and, on lower
+      // Fair value gaps (engine/fvg.js, the trader's definition) in the trader's FVG templates: the chart's own and, on lower
       // timeframes, those of 1H, 4H and Daily (Weekly on the Daily chart); valid ones only (not closed through), the forming one
-      // faded (D11). In a replay the moment is the replay candle's close, so nothing later is known.
+      // faded. In a replay the moment is the replay candle's close, so nothing later is known.
       if (on.fvg && root.NexusDrawn) {
         const fv = val("fvg"), last = b[b.length - 1], nowRef = rp.on ? last.time + ms : Date.now();
         state.fvgs = [];
@@ -831,11 +830,11 @@
         for (const [key, span] of [["m15", 15 * MIN], ["h1", 60 * MIN], ["h4", 240 * MIN], ["d", 1440 * MIN], ["w", 10080 * MIN]]) if (span > ms && fv[key] && ctx[key] && ctx[key].length) sets.push([ctx[key], span]);
         for (const [list, span] of sets) {
           const name = `FVG (${NAME[span / MIN] || ""})`, small = span <= 15 * MIN, wide = span >= 10080 * MIN;
-          // D133: a higher timeframe's gap this chart's candles came back into is not fresh, before its own candle closes
+          // a higher timeframe's gap this chart's candles came back into is not fresh, before its own candle closes
           for (const z of NexusDrawn.fvgShown(list, span, { now: nowRef, price: last.close, perSide: span === ms ? fv.maxPerSide : fv.htfPerSide, settings: fv, lower: span === ms ? null : b })) {
             if (z.forming && fv.forming === false) continue;
             state.fvgs.push({ name, top: z.hi, bottom: z.lo, from: z.t1, knownAt: z.knownAt, forming: !!z.forming }); // knownAt: the close of its third candle, from when the gap is there
-            // the chart's own gaps in the trader's template (black, grey fill); each higher timeframe in a colour of its own (D39)
+            // the chart's own gaps in the trader's template (black, grey fill); each higher timeframe in a colour of its own
             const c = span === ms ? null : HTF_TF[span / MIN];
             const col = (a) => (c ? `rgba(${c},${a})` : `rgba(0,0,0,${a})`);
             items.unshift({ type: "box", extendRight: true, t1: z.t1, top: z.hi, bottom: z.lo, fill: c ? col(0.07) : wide ? "rgba(184,184,184,0.2)" : "rgba(219,219,219,0.2)", border: col(c ? 0.85 : 1), dash: "dashed", middle: col(c ? 0.55 : 1), text: name, textColor: col(1), textSize: small ? 8 : 10, bold: true, alpha: z.forming ? 0.45 : null });
@@ -843,7 +842,7 @@
         }
       }
       // Support Resistance Channels (SRchannel, engine/sr-channels.js): bands across the whole chart, colored by the last close. From
-      // 15m up (D46): the chart's own on 15m and higher; the 15m, 1H and 4H ones on lower charts, the nearest above and below price per timeframe (or the one price is in),
+      // 15m up: the chart's own on 15m and higher; the 15m, 1H and 4H ones on lower charts, the nearest above and below price per timeframe (or the one price is in),
       // outlined in their timeframe's colour and named
       if (on.srchannel && root.NexusSR) {
         const sv = REG ? val("srchannel") : undefined;
@@ -946,7 +945,7 @@
     };
     self.fit = () => fitCandles();
     // (the RSI pane's own scale too: the trader, 2026-10-06, "reset chart view should also reset the rsi")
-    // D179, the trader: "charts appear empty and will have to press reset chart": the chart is one for the Chart tab and every
+    // the trader: "charts appear empty and will have to press reset chart": the chart is one for the Chart tab and every
     // trade, and a view found again (o.view) kept the price scale as it was, though it may have been dragged on another coin's
     // prices: no candle in sight until Reset. After every load (and when the box gets its size) the chart checks that a candle
     // is in view, by time and by price; if none is, it does what Reset does: the view on the candles, the price scale on auto.
@@ -978,7 +977,7 @@
       const r = chart.timeScale().getVisibleLogicalRange(), w = r ? r.to - r.from : 120, o = base();
       chart.timeScale().setVisibleLogicalRange({ from: o + i - w / 2, to: o + i + w / 2 });
     };
-    // the last `ms` of the loaded candles fill the view (the bottom bar's ranges, D149); null fits everything
+    // the last `ms` of the loaded candles fill the view (the bottom bar's ranges); null fits everything
     self.showLast = (ms) => {
       const b = state.bars; if (!b.length) return;
       if (ms == null) { fitCandles(); return; }
