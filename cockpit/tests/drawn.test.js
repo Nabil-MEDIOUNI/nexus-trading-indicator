@@ -25,7 +25,7 @@ test("the captures cover every timeframe from 1m to Weekly", () => {
 
 for (const f of files) {
   const [tf, mins] = CAPS[f.match(/-(\w+)\.json$/)[1]], ms = mins * MIN, bars = load(f);
-  test(`${f}: every gap, level and channel the entry read states is drawn on the ${tf} chart at that moment`, () => {
+  test(`${f}: every gap and level the entry read states is drawn on the ${tf} chart at that moment`, () => {
     let checked = 0;
     for (let k = 0; k < 30; k++) {
       const i = 120 + Math.floor((k * (bars.length - 125)) / 30), at = bars[i].time + ms, price = bars[i].close;
@@ -43,9 +43,6 @@ for (const f of files) {
       const levels = D.liquidityShown(closed);
       // D133: the swept ones too (the pine's line runs on until a close, the read says the sweep)
       for (const [side, x] of [["above", s.liquidity.above], ["below", s.liquidity.below], ...s.liquidity.swept.map((x) => ["swept", x])]) if (x) { assert.ok(levels.some((l) => same(l.y, x.price)), `${tf} ${when}: the read's level ${side} ${x.price} is not drawn`); checked++; }
-      // S/R channels: the channels the chart draws
-      const ch = D.srShown(closed);
-      for (const [side, c] of Object.entries(s.sr)) if (c) { assert.ok(ch.some((x) => same(x.top, c.top) && same(x.bottom, c.bottom)), `${tf} ${when}: the read's S/R ${side} ${c.bottom} to ${c.top} is not drawn`); checked++; }
     }
     assert.ok(checked > 0, "something was read and checked");
   });

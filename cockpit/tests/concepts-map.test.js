@@ -60,7 +60,7 @@ for (const cap of caps) {
       assert.deepStrictEqual(strip(b), strip(a), `events at cut ${f}`);
       const sc = C.series(cut, cap.tf);
       assert.deepStrictEqual(sc.ema, ser.ema.filter((x) => x.knownAt <= T), `ema at cut ${f}`);
-      assert.deepStrictEqual(sc.rsi, ser.rsi.filter((x) => x.knownAt <= T), `rsi at cut ${f}`);
+      assert.strictEqual(sc.rsi, undefined, "the map holds no RSI");
     }
   });
 

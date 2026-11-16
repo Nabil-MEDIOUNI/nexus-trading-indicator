@@ -44,7 +44,7 @@ TITLES = (
     (
         "level",
         "Level behind it",
-        "The swept level is also a previous 4H, day or week level, equal highs or lows, or liquidity, or the sweep reached into an S/R zone",
+        "The swept level is also a previous 4H, day or week level, equal highs or lows, or liquidity",
     ),
     (
         "trigger",
@@ -511,42 +511,6 @@ def checklist(trade, chart, m1, by_tf=None, market=None, others=None):
             n for n in names if n.lower().startswith(("previous", "equal", "liq"))
         ]
         rest = names[1:]
-        # D128: the S/R zone the sweep's extreme reached into is a level behind it too (BTC 6 Oct: "price touched the S/R
-        # (1H) demand zone at 08:14. That is another confluence"), with the minute price entered it
-        hl = "high" if side == -1 else "low"
-        zones_in = []
-        for z in chart.get("srChannels") or []:
-            lo, hi = z.get("bottom"), z.get("top")
-            if not isinstance(lo, (int, float)) or not isinstance(hi, (int, float)):
-                continue
-            if lo <= sw["ext"] <= hi:
-                into = next(
-                    (
-                        r[0]
-                        for r in m1
-                        if sw["moves"][0] <= r[0] <= sw["extAt"]
-                        and ((r[2] >= lo) if side == -1 else (r[3] <= hi))
-                    ),
-                    sw["extAt"],
-                )
-                # D131: price may have been inside the zone before the sweep began (BTC 30 Sep: from 08:13, the sweep at
-                # 08:49): the stay is said from its first minute, every minute from it to the extreme inside the zone
-                stay = sw["extAt"]
-                for r in reversed(
-                    [r for r in m1 if at - 3 * HOUR <= r[0] < sw["extAt"]]
-                ):
-                    if r[3] > hi or r[2] < lo:
-                        break
-                    stay = r[0]
-                tf_ = (z.get("name") or "").replace("S/R", "").strip(" ()")
-                said_z = f"the {E.TF_SAY.get({v: k for k, v in E.SNAP_TF.items()}.get(tf_, tf_), tf_)} S/R zone ({lo:g} to {hi:g})"
-                zones_in.append(
-                    f"price was inside {said_z} from {_clock(stay, at)}, the sweep's {hl} ({sw['ext']:g}) at {_clock(sw['extAt'], at)} inside it"
-                    if stay < sw["moves"][0]
-                    else f"the sweep's {hl} ({sw['ext']:g}) reached into {said_z} at {_clock(into, at)}"
-                    if into == sw["extAt"]
-                    else f"the sweep reached into {said_z} at {_clock(into, at)}, its {hl} ({sw['ext']:g}) at {_clock(sw['extAt'], at)} inside it"
-                )
         base = (
             f"{_cap(_named([names[0]]))} is also {' and '.join(_named([n]) for n in names[1:])}"
             if rest
@@ -556,13 +520,8 @@ def checklist(trade, chart, m1, by_tf=None, market=None, others=None):
         )
         put(
             "level",
-            bool(behind) or bool(zones_in),
-            base
-            + (
-                (", but " if not (behind or rest) else ", and ") + zones_in[0]
-                if zones_in
-                else ""
-            ),
+            bool(behind),
+            base,
             sw["reach"],
         )
     else:

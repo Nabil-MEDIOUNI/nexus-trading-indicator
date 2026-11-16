@@ -60,7 +60,7 @@ class MapEndpoint(base.ServerCase):
             [e["id"] for e in body["events"]], ["internal|1h|3000|1", "swing|1h|1000|h"]
         )
         self.assertEqual(body["events"][1]["label"], "HH")
-        self.assertEqual(body["series"][0]["rsi"], 55)
+        self.assertNotIn("rsi", body["series"][0])  # the map gives no RSI to any reader
         self.assertEqual(body["builtTo"], 3000)
 
     def test_concepts_filter_and_range(self):

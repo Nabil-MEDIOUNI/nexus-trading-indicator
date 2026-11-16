@@ -301,7 +301,7 @@ const LabView = (function () {
   const rankHtml = (f) => { const x = rankOf(f); return x ? `<span class="lab-rank" data-tip="${recordTip(x)}">#${x.rank} · ${Math.round(100 * x.backtest.win)}%</span>` : ""; };
   // the setup's own number among the running setups (/api/edge/families setups), by its key
   let setupRank = null;
-  const keyOfTrade = (f) => { const p = String(f.id || "").split("|"); if (p[0] === "live") return p[2] === "autopsy" ? p[3].toLowerCase() : null; if (p[0] === "found") { const t = p[p.length - 1].toLowerCase(); return /^a\d+$/.test(t) ? "c" + t.slice(1) : t; } return null; };
+  const keyOfTrade = (f) => { const p = String(f.id || "").split("|"); if (p[0] === "live") return p.length > 3 ? p[2].toLowerCase() : null; if (p[0] === "found") return p[p.length - 1].toLowerCase(); return null; };
   const placeHtml = (f) => { const x = rankOf(f), s = setupRank && setupRank.get(keyOfTrade(f)); if (!x && !s) return ""; const nf = famRecord ? famRecord.size : 0, ns = setupRank ? setupRank.size : 0; return `<p class="lab-note lab-place">${x ? `Family #${x.rank} of ${nf}` : ""}${x && s ? ", " : ""}${s ? `setup ${esc(s.key)} #${s.rank} of ${ns} (${s.backtest.n} backtest trades, ${Math.round(100 * (s.backtest.win || 0))} percent won${s.forward.n ? `, forward ${s.forward.won} of ${s.forward.n}` : ""})` : ""}</p>`; };
   function knownFamily(f) {
     if (!famAsked) { famAsked = true; fetch("/api/edge/families", { cache: "no-store" }).then((r) => r.json()).then((j) => { famRecord = new Map((j.families || []).map((x) => [x.family, x])); setupRank = new Map((j.setups || []).map((x) => [String(x.key).toLowerCase(), x])); if (isFound()) paintList(); else paintDetail(); }).catch(() => { famRecord = null; }); }
@@ -340,7 +340,7 @@ const LabView = (function () {
       // D176, the trader: "two forward tests with same coin and almost same time": the forward test is one trade per take and
       // one per coin at a time, as the backtest counts; a second reading of a take stays on its own page, out of the list
       if (filter.kind === "forward" && f.folded) return false;
-      if (filter.kind === "forward" ? f.source !== "live" || !(f.result && Number.isFinite(f.result.R)) : filter.kind === "backtest" ? f.source !== "autopsy" || !f.entry : false) return false; // the backtest: the program's trades (D145)
+      if (filter.kind === "forward" ? f.source !== "live" || !(f.result && Number.isFinite(f.result.R)) : filter.kind === "backtest" ? f.source !== "backtest" || !f.entry : false) return false; // the backtest: the program's trades (D145)
       // D143: Live is what the detector sees now (forming, an order standing, a trade running); the other states are the trader's
       if (st === "live") { if (!(f.source === "live" && f.live && f.live.state !== "closed")) return false; }
       else if (st && f.status !== st) return false;
@@ -597,8 +597,8 @@ const LabView = (function () {
     // why, in one sentence: the setup's picture says what it reads (the first sentence of its words)
     if (!setupDefs) loadSetupDefs();
     const fam = shortSetup(f.setup), kk = String(pl.key || "").toLowerCase(), defs = setupDefs ? [...setupDefs.values()] : [];
-    const def = (setupDefs && setupDefs.get(String(f.setup || "").replace(/ \(forming\)$/, ""))) || defs.find((x) => kk && String(x.key).toLowerCase() === kk) || defs.find((x) => x.family === fam), o = def && window.NexusDiagrams && NexusDiagrams.fromSetup(def, f.side);
-    const why = o ? String(NexusDiagrams.sentence(o)).split(/(?<=\.)\s/)[0] : "";
+    const def = (setupDefs && setupDefs.get(String(f.setup || "").replace(/ \(forming\)$/, ""))) || defs.find((x) => kk && String(x.key).toLowerCase() === kk) || defs.find((x) => x.family === fam);
+    const why = def && def.what ? String(def.what).split(/(?<=\.)\s/)[0] : "";
     // how sure: the record of the setup it trades by (its backtest, its forward test when it has one), else its family's
     const k = String((st === "forming" || st === "near" ? pl.key : keyOfTrade(f)) || "").toLowerCase(), s = setupRank && k && setupRank.get(k), fr = rankOf(f), rec = (s || fr || {}).backtest, fw = (s || fr || {}).forward;
     const sure = rec && rec.n ? `Backtest: ${Math.round(100 * (rec.win || 0))}% of ${rec.n} trades won${fw && fw.n ? `. Forward: ${fw.won} of ${fw.n}` : ""}.` : "";
@@ -661,40 +661,18 @@ const LabView = (function () {
     followCur = true; showCur();
     if (active) ChartView.openTrade(foundChart(f), foundHandlers);
   }
-  // D153: how the setup works, drawn for a beginner (edge-diagrams.js), with its conditions; the program's setups read once
+  // the setups the detector runs (setups.json), read once: a setup's own words for its trades
   let setupDefs = null, setupDefsAsked = false;
   function loadSetupDefs() {
     if (setupDefsAsked) return; setupDefsAsked = true;
     fetch("/api/backtest/setups", { cache: "no-store" }).then((r) => r.json()).then((j) => { setupDefs = new Map((j.setups || []).map((x) => [x.name, x])); if (isFound() && curFound) paintDetail(); }).catch(() => { setupDefs = new Map(); });
   }
-  function setupPicture(f) {
-    if (!window.NexusDiagrams) return "";
-    if (!setupDefs) { loadSetupDefs(); return ""; }
-    const def = setupDefs.get(String(f.setup || "").replace(/ \(forming\)$/, "")), o = def && NexusDiagrams.fromSetup(def, f.side); // drawn for this trade's side (D154)
-    if (!o) return "";
-    o.condsNote = f.live && (f.live.state === "forming" || f.live.state === "expired") ? "Each one must be true when the turn closes, or there is no trade." : "Each one was true when this trade was entered."; // D157
-    const html = NexusDiagrams.chain(o), cut = html.indexOf("</svg>") + 6;
-    // the picture small in the panel, a click opens it large; the steps and the conditions stay readable under it
-    return `<section class="lab-sec lab-setup-pic" data-part="setup">${sec("setup", "How this setup works", `<p class="dg-say">${esc(NexusDiagrams.sentence(o))}</p><figure class="dg-fig"><button type="button" class="dg-zoom" id="labSetupZoom" aria-label="Show the picture large">${html.slice(0, cut)}</button>${html.slice(cut)}</figure>`)}</section>`;
-  }
-  function zoomSetup() {
-    const f = foundById(curFound), def = f && setupDefs && setupDefs.get(String(f.setup || "").replace(/ \(forming\)$/, "")), o = def && NexusDiagrams.fromSetup(def, f.side);
-    if (!o) return;
-    let d = document.getElementById("dgDlg");
-    if (!d) { d = document.createElement("dialog"); d.id = "dgDlg"; d.className = "lab-dlg dg-dlg"; d.setAttribute("aria-labelledby", "dgDlgTitle"); document.body.appendChild(d); d.addEventListener("click", (e) => { if (e.target === d || e.target.closest("[data-dg-close]")) d.close(); }); }
-    d.innerHTML = `<h3 id="dgDlgTitle">${esc(shortSetup(f.setup))}</h3><p class="dg-say">${esc(NexusDiagrams.sentence(o))}</p><figure class="dg-fig">${NexusDiagrams.chain(o)}</figure><div class="lab-dlg-btns"><button type="button" class="btn" data-dg-close>Close</button></div>`;
-    d.showModal();
-  }
   function foundHtml(f) {
     const pos = { entry: f.entry, stop: f.stop, target: f.target };
     // the shared line list (the redo's), each minute a link that moves the replay there
-    // D157: a condition among them reads as the setup picture says it (the detector writes the research's feature names)
-    const said = (t) => { if (!window.NexusDiagrams || !NexusDiagrams.plainCond) return t; const a = NexusDiagrams.plainCond(t); if (a !== t) return a; const low = t.charAt(0).toLowerCase() + t.slice(1), b = NexusDiagrams.plainCond(low); return b.toLowerCase() !== low.toLowerCase() ? b : t; };
-    // the conditions are listed under the setup's picture: here only the moments (the take, the turn, the entry), unless no picture
-    const pictured = !!(setupDefs && setupDefs.get(String(f.setup || "").replace(/ \(forming\)$/, "")));
     const liveNow = !!(f.live && ["near", "forming", "entry", "active"].includes(f.live.state));
     const shortFact = (s) => (liveNow ? String(s).replace(/: \d+ variants? of this setup waits? .*$/, "") : s);
-    const facts = (f.facts || []).filter((x) => (!pictured || said(x.text) === x.text) && !/^(The )?[A-Z]+\d+, on the (5m|15m), needs at its turn/.test(x.text || "")).map((x) => ({ ...x, text: shortFact(x.text) })).map((x) => `<li><span class="clock"><button type="button" class="lab-link" data-found-at="${x.t}">${esc(hhmm.format(new Date(x.t)))}</button></span><span>${esc(said(x.text))}</span></li>`).join("");
+    const facts = (f.facts || []).filter((x) => !!x.text).map((x) => ({ ...x, text: shortFact(x.text) })).map((x) => `<li><span class="clock"><button type="button" class="lab-link" data-found-at="${x.t}">${esc(hhmm.format(new Date(x.t)))}</button></span><span>${esc(x.text)}</span></li>`).join("");
     // D157, the trader: "a button that says add to review ... it doesn't remove it from the list, it just adds it to review". A
     // forward loss is there by itself. Nothing opens: the trade stays here, a link goes to its review.
     const acts = f.live && f.live.state === "expired" ? "" : f.live && f.live.state === "forming"
@@ -710,7 +688,6 @@ const LabView = (function () {
       ${f.live && ["near", "forming", "entry", "active"].includes(f.live.state) ? "" : false ? `<p class="lab-outcome"><span class="lab-res">Forming since ${esc(hhmm.format(new Date(f.live.since || f.orderAt)))}</span><span class="k"> ${f.plan && f.plan.entry > 0 ? "planned: the position if the turn closed now" : f.plan && f.plan.level > 0 ? `the level taken: ${esc(price(f.plan.level))}` : "no position yet, the confirmation has not closed"}</span></p>${f.plan && f.plan.entry > 0 ? `<div class="lab-nums lab-planned">${numsHtml({ entry: f.plan.entry, stop: f.plan.stop, target: f.plan.target })}</div>` : ""}` : pos && pos.entry > 0 ? `<div class="lab-nums">${numsHtml(pos)}</div>` : ""}
       ${leadHtml(f)}${sameTakeHtml(f)}${winnersHtml(f)}
       ${f.result ? `<p class="lab-outcome"><span class="lab-res ${resultClass(f.result)}">${resultText(f.result)}</span>${f.result.at ? `<span class="k"> ${esc(berlin.format(new Date(f.result.at)))}</span>` : ""}</p><p class="lab-check" id="labCheck" role="status" aria-live="polite">${checkHtml(checks.get(f.id))}</p>` : ""}
-      ${setupPicture(f)}
       ${facts || f.study ? `<section class="lab-sec"><h4 class="lab-sec-h">What happened</h4>${facts ? `<ol class="lab-redo-lines">${facts}</ol>` : ""}${f.study ? `<p class="k">${esc(f.study)}</p>` : ""}</section>` : ""}
       ${f.claude && f.claude.why ? `<section class="lab-sec"><h4 class="lab-sec-h">${f.adjusted ? "Claude's view of the order as found, before the stop was adjusted" : "Claude's view"}</h4><p class="lab-story">${f.claude.verdict === "TAKE" ? "Worth your look" : "Claude would skip it"}: ${esc(f.claude.why)}</p>${f.claude.against && f.claude.against !== "none" ? `<p class="k">Against it: ${esc(f.claude.against)}</p>` : ""}</section>` : ""}
       ${(f.checks || []).length ? `<section class="lab-sec"><h4 class="lab-sec-h">The checklist at the order</h4><p class="k lab-story-note">${f.checks.filter((c) => c.ok === true).length} of ${f.checks.length} with the trading rules, read to the order and no further: click a line and the chart goes there.</p><ol class="lab-entry-list">${f.checks.map((c) => { const [cls, said, icon] = ENTRY_SAY[String(c.ok === true || c.ok === false ? c.ok : null)]; return `<li><button type="button" class="lab-entry-check ${cls}" data-found-at="${Number(c.t) || f.orderAt}"><span class="mk">${IC[icon]}</span><span class="sr">${said}: </span><span class="nm">${esc(c.title || c.key)}</span><span class="what">${esc(c.fact)}</span></button></li>`; }).join("")}</ol></section>` : ""}
@@ -1457,7 +1434,7 @@ const LabView = (function () {
     return `<section class="lab-sec lab-fate" data-part="fate"><h4 class="lab-sec-h">What happens to this setup</h4>
       <p class="lab-fate-fam">${esc(fam)}</p>${meta ? `<p class="lab-fate-meta">${meta}</p>` : ""}
       <div class="lab-fate-cards" role="radiogroup" aria-label="What happens to this setup">${card("keep", "Keep", "check", "The record holds. It stays live.")}${card("improve", "Improve", "pencil", "Change its rule, then test it.")}${card("retire", "Retire", "stop", "Stop detecting it. Its record stays.")}</div>
-      ${o.choice === "improve" ? `<label class="lab-fate-l" for="labImprove">What to change</label><textarea id="labImprove" rows="3" maxlength="600" placeholder="In your words, the rule to change">${esc(o.why || "")}</textarea>${versionHtml(f)}` : ""}
+      ${o.choice === "improve" ? `<label class="lab-fate-l" for="labImprove">What to change</label><textarea id="labImprove" rows="3" maxlength="600" placeholder="In your words, the rule to change">${esc(o.why || "")}</textarea>` : ""}
       ${note ? `<p class="k lab-fate-say">${note}</p>` : ""}</section>`;
   }
   async function setOutcome(t, choice, why) {
@@ -1922,39 +1899,6 @@ const LabView = (function () {
     writeHash("replace");
   }
 
-  // D165, the trader: "I can adjust it in a way that creates a fresh backtesting, and if it scores great, it becomes a fresh start
-  // for that setup": each change tested on the four years by the program's own judge (POST /api/setups/test), the numbers
-  // beside the setup's own; one that passes and does better can be used (POST /api/setups/apply): a new version, its own
-  // backtest, its forward test from zero. No Claude.
-  const CHANGES = [["stop", "Another stop"], ["target", "Another target"], ["entry", "Another confirmation"], ["detector", "One condition less"], ["align", "Daily, 4H and 1H with the trade"]];
-  const versionTests = {}; // setup key -> "testing" | { result } | { error }
-  const keyOfFinding = (f) => { const p = String(f.id || "").split("|"); return p[2] === "autopsy" ? p[3] : p[0] === "found" ? (/^a\d+$/i.test(p[4]) ? "C" + p[4].slice(1) : p[4].charAt(0).toUpperCase() + p[4].slice(1)) : null; };
-  // D168: what a change does to the setup's forward trades: every winner must stay, every loser must go or win
-  const fwdCell = (x) => { if (!x) return "<td></td>"; const w = x.winnersKept + x.winnersLost.length, l = x.losersGone + x.losersWon + x.losersStill.length; return `<td>${w ? `${x.winnersKept} of ${w} winners stay` : "no winner"}, ${l ? `${x.losersGone + x.losersWon} of ${l} losers go or win` : "no loser"}${x.newer ? `, <b>${x.newer} newer than the research data: run the backtest first</b>` : ""}${x.outside ? `<span class="k">, ${x.outside} the research skips (one trade per setup and coin at a time)</span>` : ""}</td>`; };
-  function versionHtml(f) {
-    const key = keyOfFinding(f); if (!key) return "";
-    const st = versionTests[key], pc = (x) => `${Math.round(100 * x)}%`;
-    const btns = `<div class="lab-ver-test" role="group" aria-label="Test a change on the four years">${CHANGES.map(([k, w]) => `<button type="button" class="btn sm" data-vtest="${k}"${st === "testing" ? " disabled" : ""}>${w}</button>`).join("")}</div>`;
-    if (!st) return `<p class="k lab-fate-say">Test a change on the four years and on this setup's forward trades. No Claude. The setup changes only when a change passes your criteria, does better, keeps every forward winner and loses no forward loser it could have avoided.</p>${btns}`;
-    if (st === "testing") return btns + `<p class="k lab-fate-say">Testing on the four years and the forward trades, about 5 minutes.</p>`;
-    if (st.error) return btns + `<p class="k lab-fate-say">${esc(st.error)}</p>`;
-    const r = st.result, a = r.asItStands || {};
-    const row = (c) => `<tr><th scope="row">${esc(c.change)}</th><td class="num">${c.n}</td><td class="num">${pc(c.win)}</td><td class="num">${(c.years || []).map(([, w]) => pc(w)).join(" ")}</td><td>${fwdCell(c.forward)}<td>${c.usable ? `<button type="button" class="btn sm primary" data-vapply="${esc(c.change)}">Use it</button>` : `<span class="k">${!c.ok ? "fails the criteria" : !c.better ? "not better" : c.forward && c.forward.newer ? "run the backtest first" : "loses forward trades"}</span>`}</td></tr>`;
-    return btns + `<table class="rp-table lab-ver-table"><thead><tr><th scope="col">Version</th><th scope="col" class="num">Trades</th><th scope="col" class="num">Won</th><th scope="col" class="num">Each year</th><th scope="col">Forward</th><th scope="col"><span class="sr">Use</span></th></tr></thead><tbody><tr><th scope="row">As it stands</th><td class="num">${a.n}</td><td class="num">${pc(a.win || 0)}</td><td class="num">${(a.years || []).map(([, w]) => pc(w)).join(" ")}</td><td class="k">${r.forward ? `${r.forward.trades} closed` : ""}</td><td></td></tr>${(r.changes || []).map(row).join("")}</tbody></table><p class="k lab-fate-say">${esc(r.say || "")}</p>`;
-  }
-  $("labDetail").addEventListener("click", async (e) => {
-    const tb = e.target.closest("[data-vtest]"), ab = e.target.closest("[data-vapply]"); if (!tb && !ab) return;
-    const t = current(), f = t && systemOf(t); if (!f) return; const key = keyOfFinding(f); if (!key) return;
-    if (tb) {
-      versionTests[key] = "testing"; paintDetail();
-      try { versionTests[key] = { result: await api("POST", "/api/setups/test", { key, change: tb.dataset.vtest }) }; } catch (err) { versionTests[key] = { error: err.message }; }
-      paintDetail(); return;
-    }
-    if (!(await confirmDelete("Use this version?", `${ab.dataset.vapply}. The setup's new version gets its own backtest and starts its forward test from zero. The old version's forward trades leave the lists, their reviews stay.`, "Use it"))) return;
-    versionTests[key] = "testing"; paintDetail();
-    try { const got = await api("POST", "/api/setups/apply", { key, change: ab.dataset.vapply }); delete versionTests[key]; hint(`${got.key} runs now: ${got.n} trades on the four years, ${Math.round(100 * got.win)}% won.`); found = null; } catch (err) { versionTests[key] = { error: err.message }; }
-    paintDetail();
-  });
   // ---- events
   $("labDetail").addEventListener("click", (e) => {
     const b = e.target.closest("[data-outcome]"); if (!b) return;
@@ -2007,7 +1951,6 @@ const LabView = (function () {
     const at = e.target.closest("[data-found-at]");
     if (at) { ChartView.gotoMoment(+at.dataset.foundAt); return; }
     const id = e.target.closest("button") && e.target.closest("button").id;
-    if (id === "labSetupZoom") { zoomSetup(); return; }
     // D153: the review opens at once, on the Reviews page, at the trade's own address
     const openReview = (tid) => { if (typeof readHash === "function") { history.pushState({ nx: 1 }, "", "/trade/" + encodeURIComponent(tid)); readHash(); } else { filter.source = "all"; paintList(); select(tid); } };
     if (id === "labFoundTake") foundAction("/api/lab/findings/take", { id: f.id }, (d) => { trades = (trades || []).concat([d.trade]); if (typeof toast === "function") toast("Added to Reviews", false); const o = $("labFoundOpen"); if (o) o.focus(); });

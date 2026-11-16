@@ -15,7 +15,7 @@ lab_result = base.server.lab_result
 AT = 1791099300000
 M = 60000
 SHORT = {
-    "id": "live|SOL|autopsy|L1|1|-1",
+    "id": "live|SOL|L1|1|-1",
     "coin": "SOL",
     "tf": "5m",
     "side": -1,

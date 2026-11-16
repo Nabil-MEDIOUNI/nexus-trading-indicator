@@ -213,13 +213,13 @@ class Reviewer(base.ServerCase):
     ):
         lost = dict(
             ONE,
-            id="live|SOL|autopsy|L1|1|-1",
+            id="live|SOL|L1|1|-1",
             live={"state": "closed", "since": AT},
             result={"exit": "stop", "R": -1.0, "at": AT + 3600000},
         )
         won = dict(
             ONE,
-            id="live|SOL|autopsy|L1|2|-1",
+            id="live|SOL|L1|2|-1",
             live={"state": "closed", "since": AT},
             result={"exit": "target", "R": 1.5, "at": AT + 3600000},
         )
@@ -231,7 +231,7 @@ class Reviewer(base.ServerCase):
         self.api.call(
             "POST",
             "/api/lab/findings/import",
-            {"findings": [back], "source": "autopsy"},
+            {"findings": [back], "source": "backtest"},
         )
         self.api.call("POST", "/api/lab/findings/take", {"id": back["id"]})
         self.api.call(
@@ -280,7 +280,7 @@ class Reviewer(base.ServerCase):
         try:
             lost = dict(
                 ONE,
-                id="live|SOL|autopsy|L1|1|-1",
+                id="live|SOL|L1|1|-1",
                 live={"state": "closed", "since": AT},
                 result={"exit": "stop", "R": -1.0, "at": AT + 3600000},
                 facts=[
@@ -343,13 +343,13 @@ class Reviewer(base.ServerCase):
         # D160, the second reader: two reviews of one BTC position at 18:00 said two different causes
         one = dict(
             ONE,
-            id="live|SOL|autopsy|L1|1|-1",
+            id="live|SOL|L1|1|-1",
             live={"state": "closed", "since": AT},
             result={"exit": "stop", "R": -1.0, "at": AT + 3600000},
         )
         two = dict(
             one,
-            id="live|SOL|autopsy|L2|1|-1",
+            id="live|SOL|L2|1|-1",
             setup="After London: London high or low reversal, 15m entry",
         )
         self.api.call(
@@ -437,7 +437,7 @@ class LockOnMissingMinutes(base.ServerCase):
     def take(self, n):
         lost = dict(
             ONE,
-            id=f"live|SOL|autopsy|M|{n}|-1",
+            id=f"live|SOL|M|{n}|-1",
             live={"state": "closed", "since": AT},
             result={"exit": "stop", "R": -1.0, "at": AT + 3600000, "mins": 60},
         )

@@ -1,9 +1,7 @@
-// Help (D182, the trader: "i need an explanation of each family/setup we have ... help is becoming a page instead of just a dialog,
-// every one of them to have its diagram and its own explanation sorted ... don't lose current value of how it works ... no infinite
-// scrolling or broken layouts"). One page at /help: the contents on the left (How it works in its three parts, then every setup
-// family the detector runs, best ranked first, found by words or by window), one part at a time on the right, each at its own
-// address (/help, /help/what-to-do, /help/scout-and-bodyguard, /help/setup/<family>). A family's part: its rank and record, the
-// picture of its chain and the sentence that says it (edge-diagrams.js), what each step means, and its variants with their rules.
+// Help: one page at /help, the contents on the left (How it works in its parts, then every setup the detector runs, best
+// ranked first, found by words or by window), one part at a time on the right, each at its own address (/help,
+// /help/what-to-do, /help/scout-and-bodyguard, /help/trading-styles, /help/setup/<name>). A setup's part: its rank, its
+// record and what it trades, in the words of setups.json.
 (function (root) {
   const $ = (id) => document.getElementById(id);
   const esc = (s) => String(s == null ? "" : s).replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]);
@@ -56,41 +54,16 @@
     scrollFade(nav);
   }
 
-  // what each step of a family means, in words a beginner reads
-  function stepsOf(o, vs) {
-    const rev = o.kind !== "cont", lvl = o.first === -1 ? "low" : o.first === 1 ? "high" : "high or low";
-    const entries = [...new Set(vs.map((v) => ((v.rule || {}).conf === 2 ? "15m" : "5m")))].join(" or ");
-    const targets = [...new Set(vs.map((v) => { const t = (v.rule || {}).target; return t === 0 ? "the next level" : `${t || 1.5}R`; }))].join(", ");
-    const stops = [...new Set(vs.map((v) => ({ sweep: rev ? "past the sweep" : "past the pullback", swing: "past the 15m swing", zone: "past the zone" })[(v.rule || {}).stopKind] || (rev ? "past the sweep" : "past the pullback")))].join(", ");
-    return [
-      ["When", `${o.window || "Its window"}. Only then does it look. Outside it the setup waits.`],
-      ["The level", /last 5m swing/i.test(o.ref || "") ? "The last 5m swing high or low." : `${o.ref}'s ${lvl}.${o.first === 0 ? " Whichever side price takes first." : ""}`],
-      ["What it waits for", rev ? `Price takes the level, then turns back. It trades against the take: a taken high is a short, a taken low a long.` : `Price breaks the level and goes on. It trades with the break: a broken high is a long, a broken low a short.`],
-      ["The entry", `A ${entries} candle that closes ${rev ? "back inside" : "on through"}. Its close is the entry. Live shows the setup as setting up from the take until that close.`],
-      ["The stop", `${stops[0].toUpperCase()}${stops.slice(1)}. Never moved.`],
-      ["The target", `${targets}. The trade runs until the stop or the target is touched, a wick counts.`],
-    ];
-  }
-
-  // a family's part, laid out as the Statistics page is (its tiles, cards and table): the head, five numbers, the picture beside
-  // the steps in words, its variants, its years
+  // a setup's part: its record in the backtest and the forward test, its description from setups.json, a link to its trades
   function setupHtml(f) {
-    if (root.HelpIdeas && HelpIdeas.has(f.family)) return HelpIdeas.html(f.family); // an idea the trader brought says itself (help-ideas.js)
-    const vs = vars.filter((v) => (v.family || String(v.name).split(", ")[0]) === f.family).sort((a, b) => (b.n || 0) - (a.n || 0));
-    const o = root.NexusDiagrams ? NexusDiagrams.fromSetup(vs[0] || { family: f.family, rule: {} }) : null;
+    const v = vars.find((x) => (x.family || x.name) === f.family) || {};
     const b = f.backtest || {}, fw = f.forward || {}, off = retired.includes(f.family), win = windowOf(f.family);
-    const tile = (k, v, sub) => `<div class="rp-tile"><p class="rp-k">${k}</p><p class="rp-v">${v}</p>${sub ? `<p class="rp-sub">${sub}</p>` : ""}</div>`;
-    const tiles = `<div class="rp-tiles help-tiles">${tile("Rank", `#${f.rank || "-"}`, `of ${fams.length} families`)}${tile("Backtest won", b.n ? pct(b.win) : "-", b.n ? `${b.n} trades in 4 years` : "no trade")}${tile("R a trade", b.n ? `${b.R >= 0 ? "+" : ""}${(b.R / b.n).toFixed(2)}R` : "-", "backtest, as traded")}${tile("Forward", fw.n ? pct(fw.win) : "-", fw.n ? `${fw.won} of ${fw.n} won` : "no closed trade yet")}${tile("Variants", String(vs.length || "-"), "each one 60% or more every year")}</div>`;
-    const chain = o ? NexusDiagrams.chain(o) : "", cut = chain.indexOf("</svg>") + 6;
-    const pic = o ? `<section class="rp-card help-card"><div class="rp-card-h"><h3>The picture</h3><p class="k">${esc(said(NexusDiagrams.sentence(o)))}</p></div><figure class="dg-fig help-fig">${chain.slice(0, cut)}</figure><div class="help-legend">${chain.slice(cut)}</div></section>` : "";
-    const steps = o ? `<section class="rp-card help-card"><div class="rp-card-h"><h3>Step by step</h3><p class="k">What each part of the setup means, in the order it happens.</p></div><dl class="help-steps-dl">${stepsOf(o, vs.length ? vs : [{ rule: {} }]).map(([k, v]) => `<div><dt>${esc(k)}</dt><dd>${esc(said(v))}</dd></div>`).join("")}</dl></section>` : "";
-    const worst = (v) => (v.years || []).reduce((m, y) => Math.min(m, y[1]), 1);
-    const table = vs.length ? `<section class="rp-card help-card"><div class="rp-card-h"><h3>Its variants</h3><p class="k">The detector runs each one. A variant trades only when all its conditions hold as its entry candle closes.</p></div>
-      <div class="tbl-wrap"><table class="rp-table help-vars"><thead><tr><th scope="col">Conditions</th><th scope="col">Entry</th><th scope="col">Target</th><th scope="col" class="num">Trades</th><th scope="col" class="num">Won</th><th scope="col" class="num">Worst year</th></tr></thead><tbody>${vs.map((v) => { const r = v.rule || {}; return `<tr><td>${esc(said((r.words || []).join(", ") || "No condition beyond the chain"))}</td><td>${r.conf === 2 ? "15m" : "5m"}</td><td>${r.target === 0 ? "Next level" : `${r.target || 1.5}R`}</td><td class="num">${v.n || 0}</td><td class="num">${v.win != null ? pct(v.win) : "-"}</td><td class="num">${(v.years || []).length ? pct(worst(v)) : "-"}</td></tr>`; }).join("")}</tbody></table></div></section>` : "";
-    const years = vs.length && root.NexusDiagrams ? `<section class="rp-card help-card"><div class="rp-card-h"><h3>Each year</h3><p class="k">The best, the middle and the worst variant in each of the last 4 years, against random.</p></div><figure class="dg-fig">${NexusDiagrams.years(vs, ["2022 to 2023", "2023 to 2024", "2024 to 2025", "2025 to 2026"])}</figure></section>` : "";
+    const tile = (k, val, sub) => `<div class="rp-tile"><p class="rp-k">${k}</p><p class="rp-v">${val}</p>${sub ? `<p class="rp-sub">${sub}</p>` : ""}</div>`;
+    const tiles = `<div class="rp-tiles help-tiles">${tile("Rank", `#${f.rank || "-"}`, `of ${fams.length} setups`)}${tile("Backtest won", b.n ? pct(b.win) : "-", b.n ? `${b.n} trades` : "no trade")}${tile("R a trade", b.n ? `${b.R >= 0 ? "+" : ""}${(b.R / b.n).toFixed(2)}R` : "-", "backtest, as traded")}${tile("Forward", fw.n ? pct(fw.win) : "-", fw.n ? `${fw.won} of ${fw.n} won` : "no closed trade yet")}</div>`;
+    const what = v.what ? `<section class="rp-card help-card"><div class="rp-card-h"><h3>What it trades</h3></div><p>${esc(said(v.what))}</p></section>` : "";
     return `<header class="help-head"><div><p class="help-kicker">${esc(win)} setup${off ? ' <span class="pill sm">Retired: no new trades, no alerts</span>' : ""}</p><h2 tabindex="-1">${esc(said(f.family))}</h2></div>
       <div class="help-actions"><a class="btn sm" href="/backtest/found?setup=${encodeURIComponent(f.family)}">Its backtest trades</a></div></header>
-      ${tiles}<div class="rp-grid help-grid">${pic}${steps}</div><div class="help-stack">${table}${years}</div>`;
+      ${tiles}${what}`;
   }
 
   // ---- the trading styles, each from its profile (cockpit/styles/styles.json through /api/styles), so Help never says a

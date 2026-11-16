@@ -433,57 +433,14 @@ class Checklist(unittest.TestCase):
             fact,
         )
 
-    def test_the_level_behind_says_the_sr_zone_the_sweep_reached_into(self):
-        # D128, BTC 6 Oct: "price touched the S/R (1H) demand zone at 08:14. That is another confluence"; Claude: "the checklist
-        # names only the Asia low as the level behind the sweep"
+    def test_an_sr_channel_on_the_chart_is_never_read_by_the_checklist(self):
+        # the S/R channels are a chart layer only: a zone the sweep reached into is no level behind it
         chart = {"srChannels": [{"name": "S/R (1H)", "top": 121.4, "bottom": 121.3}]}
-        c = self.checks(chart=chart)
-        self.assertEqual(
-            c["level"]["fact"],
-            "The Asia high is also the previous day's high, and the sweep's high (121.35) reached into the 1H S/R zone (121.3 to 121.4) at 09:05",
-        )
-        # entered a minute before its extreme: both minutes said
-        rows = with_bar(self.rows, self.at - 31 * MIN, 121.1, 121.32, 121.1, 121.2)
-        self.assertTrue(
-            self.checks(rows=rows, chart=chart)["level"]["fact"].endswith(
-                "reached into the 1H S/R zone (121.3 to 121.4) at 09:04, its high (121.35) at 09:05 inside it"
-            )
-        )
-        # the zone alone is a level behind it
+        self.assertEqual(self.checks(chart=chart)["level"], self.checks()["level"])
         alone = {k: v for k, v in self.market.items() if k != "1d"}
         c = self.checks(market=alone, chart=chart)
-        self.assertTrue(c["level"]["ok"])
-        self.assertEqual(
-            c["level"]["fact"],
-            "The Asia high has no other name, but the sweep's high (121.35) reached into the 1H S/R zone (121.3 to 121.4) at 09:05",
-        )
-        self.assertFalse(
-            self.checks(market=alone)["level"]["ok"]
-        )  # without it, as before
-        # D131, BTC 30 Sep: price was inside the zone from 08:13 and the sweep came at 08:49 and 09:00 inside it; "the sweep
-        # reached into the zone at 08:49" was the start of the sweep, not of the stay. The stay is said from its first minute.
-        wide = {"srChannels": [{"name": "S/R (1H)", "top": 121.4, "bottom": 121.2}]}
-        rows = self.rows
-        for k in range(6):  # 08:58 to 09:03 inside the zone, under the Asia high
-            rows = with_bar(
-                rows, self.at - 37 * MIN + k * MIN, 121.15, 121.21, 121.15, 121.2
-            )
-        self.assertTrue(
-            self.checks(rows=rows, chart=wide)["level"]["fact"].endswith(
-                "price was inside the 1H S/R zone (121.2 to 121.4) from 08:58, the sweep's high (121.35) at 09:05 inside it"
-            ),
-            self.checks(rows=rows, chart=wide)["level"]["fact"],
-        )
-        # a minute out of it breaks the stay: from 09:01
-        rows = with_bar(rows, self.at - 35 * MIN, 121.1, 121.15, 121.1, 121.1)
-        self.assertIn(
-            "from 09:01,", self.checks(rows=rows, chart=wide)["level"]["fact"]
-        )
-        # a zone the sweep went through, its extreme beyond it, is not said
-        through = {
-            "srChannels": [{"name": "S/R (1H)", "top": 121.33, "bottom": 121.28}]
-        }
-        self.assertNotIn("S/R", self.checks(chart=through)["level"]["fact"])
+        self.assertFalse(c["level"]["ok"])
+        self.assertNotIn("S/R", c["level"]["fact"])
 
     def test_the_structure_says_the_internal_when_it_differs_from_the_swing(self):
         # SOL 4 Oct: "this setup reads the 5m internal, which had turned down with the 1m"
@@ -730,10 +687,10 @@ class Checklist(unittest.TestCase):
         c = self.checks(rows=rows, market=market, chart=eqh)
         self.assertTrue(c["sweep"]["ok"], c["sweep"]["fact"])
         self.assertIn("equal highs", c["sweep"]["fact"])
-        # a level with no side (an S/R zone's edge) is swept from either side
+        # an S/R channel's edge is no level: the chart layer is never read
         sr = {"srChannels": [{"name": "S/R (15min)", "top": 121.32, "bottom": 121.25}]}
         c = self.checks(rows=rows, market=market, chart=sr)
-        self.assertTrue(c["sweep"]["ok"], c["sweep"]["fact"])
+        self.assertFalse(c["sweep"]["ok"], c["sweep"]["fact"])
 
     def test_a_level_taken_and_held_beyond_is_said_with_the_sweep_inside_its_move(self):
         # D132, the BTC buy of 30 Sep (the trader's flag): London took the Asia low at 08:14 and held under it until the 5m

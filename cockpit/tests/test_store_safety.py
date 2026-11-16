@@ -4,7 +4,6 @@ path), and only real images are kept. Run with: npm run test:server"""
 
 import json
 import os
-import subprocess
 import unittest
 from unittest import mock
 
@@ -78,38 +77,6 @@ class PlainErrors(base.ServerCase):
         self.assertEqual(code, 503)
         self.assertEqual(body["code"], "store_unavailable")
         self.assertNotIn(":\\", body["error"])
-
-    def test_a_script_that_crashes_keeps_its_traceback_in_the_log(self):
-        crash = subprocess.CompletedProcess(
-            [],
-            1,
-            stdout="",
-            stderr='Traceback (most recent call last):\n  File "C:\\Users\\me\\x.py", line 1\nKeyError: 3',
-        )
-        with self.assertLogs(
-            "nexus", "WARNING"
-        ) as logged:  # the traceback goes to the server log
-            err = server.script_failed(crash, "The test")
-        self.assertIn("KeyError", logged.output[0])
-        self.assertEqual((err.status, err.code), (500, "script_failed"))
-        self.assertNotIn("Traceback", err.message)
-        refused = subprocess.CompletedProcess(
-            [], 1, stdout="", stderr='{"error": "No forward trade of this setup yet."}'
-        )
-        err = server.script_failed(refused, "The test")
-        self.assertEqual(
-            (err.status, err.message), (400, "No forward trade of this setup yet.")
-        )
-
-    def test_a_script_that_runs_too_long_is_a_504_in_words(self):
-        with mock.patch.object(
-            server.subprocess, "run", side_effect=subprocess.TimeoutExpired("x", 1)
-        ):
-            with self.assertRaises(HttpError) as got:
-                server.run_script(["x"], "The test", 1)
-        self.assertEqual(
-            (got.exception.status, got.exception.code), (504, "script_timeout")
-        )
 
 
 class OnlyRealImages(unittest.TestCase):

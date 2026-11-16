@@ -26,13 +26,13 @@ test("a candle still open at the moment is not read", () => {
   assert.strictEqual(s.closedTo, bars[i].time); // the last candle read is the one before it
 });
 
-test("every module stands on the frame, and the structure and RSI are the ports' own", () => {
+test("every module stands on the frame, the structure is the port's own, and no RSI or S/R channel is read", () => {
   const i = bars.length - 2, at = bars[i].time + H, s = ES.stateAt({ "1h": bars }, at, bars[i].close)["1h"];
-  for (const k of ["swing", "internal", "ema", "rsi", "fvg", "liquidity", "sr", "volume"]) assert.ok(k in s, k);
+  for (const k of ["swing", "internal", "ema", "fvg", "liquidity", "volume"]) assert.ok(k in s, k);
+  for (const k of ["rsi", "sr"]) assert.ok(!(k in s), `${k} is not read`);
   const closed = bars.slice(0, i + 1);
-  const bias = M.swingStructureSeries(closed, 10)[i].bias, rsi = M.rsiSeries(closed, 14)[i];
+  const bias = M.swingStructureSeries(closed, 10)[i].bias;
   assert.strictEqual(s.swing.bias, bias > 0 ? "up" : bias < 0 ? "down" : "mixed");
-  assert.strictEqual(s.rsi.value, Math.round(rsi * 10) / 10);
   // above is above and below is below the price the state is read from
   const p = bars[i].close;
   if (s.fvg.above) assert.ok(s.fvg.above.lo > p);

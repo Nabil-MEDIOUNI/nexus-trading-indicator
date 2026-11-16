@@ -53,7 +53,8 @@ class Found(base.ServerCase):
         )
         plain = dict(ONE, id="idea-01|K2|unseen|SOL|2")
         self.post(
-            "/api/lab/findings/import", {"findings": [used, plain], "source": "autopsy"}
+            "/api/lab/findings/import",
+            {"findings": [used, plain], "source": "backtest"},
         )
         by = {f["id"]: f for f in self.listed()}
         self.assertEqual(by["idea-01|K2|unseen|SOL|1"]["uses"], ["sessions", "breaks"])
@@ -65,7 +66,7 @@ class Found(base.ServerCase):
         odd = dict(ONE, id="idea-01|K2|unseen|SOL|3", style="made up")
         self.post(
             "/api/lab/findings/import",
-            {"findings": [fast, plain, odd], "source": "autopsy"},
+            {"findings": [fast, plain, odd], "source": "backtest"},
         )
         by = {f["id"]: f["style"] for f in self.listed()}
         self.assertEqual(by["idea-02|S|unseen|SOL|1"], "scalp")
@@ -79,14 +80,14 @@ class Found(base.ServerCase):
         # docs/styles/design.md, step 3: the pages filter by style, so every trade they read names its style
         fast = dict(
             ONE,
-            id="live|SOL|autopsy|L1|1|-1",
+            id="live|SOL|L1|1|-1",
             style="scalp",
             live={"state": "closed", "since": AT},
             result={"exit": "target", "R": 1.5, "at": AT + 3600000},
         )
         plain = dict(
             ONE,
-            id="live|SOL|autopsy|L1|2|-1",
+            id="live|SOL|L1|2|-1",
             orderAt=AT + 86400000,
             touchAt=AT + 86400000 - 600000,
             live={"state": "closed", "since": AT + 86400000},
@@ -124,14 +125,14 @@ class Found(base.ServerCase):
 
         old = dict(
             ONE,
-            id="live|SOL|autopsy|L9|3|-1",
+            id="live|SOL|L9|3|-1",
             setup="Old setup, 5m entry",
             live={"state": "closed", "since": AT},
             result={"exit": "stop", "R": -1.0, "at": AT + 3600000},
         )
         self.post("/api/lab/findings/import", {"findings": [old], "source": "live"})
         self.assertIn(old["id"], [f["id"] for f in self.listed()])  # no file: kept
-        with open(os.environ["NEXUS_AUTOPSY_SETUPS"], "w", encoding="utf-8") as f:
+        with open(os.environ["NEXUS_SETUPS_FILE"], "w", encoding="utf-8") as f:
             json.dump({"setups": []}, f)
         try:
             self.assertNotIn(
@@ -142,7 +143,7 @@ class Found(base.ServerCase):
             ]
             self.assertTrue({f["id"]: f for f in everything}[old["id"]].get("archived"))
         finally:
-            os.remove(os.environ["NEXUS_AUTOPSY_SETUPS"])
+            os.remove(os.environ["NEXUS_SETUPS_FILE"])
         self.assertIn(
             old["id"], [f["id"] for f in self.listed()]
         )  # the file gone again: kept again
@@ -152,7 +153,7 @@ class Found(base.ServerCase):
         # the forward tests as well": out of the lists and the records, kept when asked, no new review
         import json
 
-        with open(os.environ["NEXUS_AUTOPSY_SETUPS"], "w", encoding="utf-8") as f:
+        with open(os.environ["NEXUS_SETUPS_FILE"], "w", encoding="utf-8") as f:
             json.dump(
                 {"setups": [{"key": "L1", "name": "London Asia Sweep, 5m CHoCH 0.5"}]},
                 f,
@@ -160,13 +161,13 @@ class Found(base.ServerCase):
         try:
             kept = dict(
                 ONE,
-                id="live|SOL|autopsy|L1|1|-1",
+                id="live|SOL|L1|1|-1",
                 live={"state": "closed", "since": AT},
                 result={"exit": "stop", "R": -1.0, "at": AT + 3600000},
             )
             gone = dict(
                 ONE,
-                id="live|SOL|autopsy|L9|2|-1",
+                id="live|SOL|L9|2|-1",
                 setup="Old setup, 5m entry",
                 live={"state": "closed", "since": AT},
                 result={"exit": "stop", "R": -1.0, "at": AT + 3600000},
@@ -191,14 +192,14 @@ class Found(base.ServerCase):
                 len(server.pending_reviews()), 1
             )  # the archived loss gets no review
         finally:
-            os.remove(os.environ["NEXUS_AUTOPSY_SETUPS"])
+            os.remove(os.environ["NEXUS_SETUPS_FILE"])
 
     def test_by_default_no_loss_goes_to_review_by_itself(self):
         # D165, the trader: "losing trades going directly to review, that should be removed, I will choose what I review"
         os.environ.pop("NEXUS_AUTO_TAKE", None)
         lost = dict(
             ONE,
-            id="live|SOL|autopsy|L1|1|-1",
+            id="live|SOL|L1|1|-1",
             live={"state": "closed", "since": AT},
             result={"exit": "stop", "R": -1.0, "at": AT + 3600000},
         )
@@ -340,34 +341,35 @@ class Found(base.ServerCase):
         )
 
     def test_each_source_replaces_only_its_own_untouched_findings(self):
-        # D137: the session edge program's thousands beside the finder's list, neither wiping the other
-        edge = [dict(ONE, id=f"found|SOL|{k}|1|se") for k in range(3)]
-        self.post("/api/lab/findings/import", {"findings": [ONE]})
+        # the detector's rows beside the posted books, neither wiping the other
+        live = dict(ONE, id="live|SOL|s1|1|1", live={"state": "active", "since": AT})
+        server.lab_store.import_findings(server.LAB_DIR, [live], "live")
+        books = [dict(ONE, id=f"found|SOL|{k}|1|s1") for k in range(3)]
         status, got = self.post(
-            "/api/lab/findings/import", {"findings": edge, "source": "edge"}
+            "/api/lab/findings/import", {"findings": books, "source": "backtest"}
         )
         self.assertEqual((status, got["findings"]), (200, 4))
         self.assertEqual(
             sorted(f["source"] for f in self.listed()),
-            ["edge", "edge", "edge", "finder"],
+            ["backtest", "backtest", "backtest", "live"],
         )
-        # the finder's next run leaves the edge findings standing, the edge's next run replaces its own
-        self.post("/api/lab/findings/import", {"findings": []})
-        self.assertEqual([f["source"] for f in self.listed()], ["edge"] * 3)
-        self.post("/api/lab/findings/import", {"findings": edge[:1], "source": "edge"})
-        self.assertEqual(len(self.listed()), 1)
-        status, _ = self.post(
-            "/api/lab/findings/import", {"findings": [], "source": "other"}
+        # a book posted again replaces its own untouched rows, the detector's stay
+        self.post("/api/lab/findings/import", {"findings": books[:1]})
+        self.assertEqual(
+            sorted(f["source"] for f in self.listed()), ["backtest", "live"]
         )
-        self.assertEqual(status, 400)
-        many = [dict(ONE, id=f"found|SOL|{k}|1|se") for k in range(2500)]
+        for gone in ("other", "finder", "edge"):
+            status, _ = self.post(
+                "/api/lab/findings/import", {"findings": [], "source": gone}
+            )
+            self.assertEqual(status, 400, gone)
+        many = [dict(ONE, id=f"found|SOL|{k}|1|s1") for k in range(2500)]
         status, got = self.post(
-            "/api/lab/findings/import", {"findings": many, "source": "edge"}
+            "/api/lab/findings/import", {"findings": many, "source": "backtest"}
         )
-        self.assertEqual((status, got["findings"]), (200, 2500))
+        self.assertEqual((status, got["findings"]), (200, 2501))
 
     def test_a_window_outside_the_killzones_and_a_close_after_36_hours_are_kept(self):
-        # D139: the trader, "How can we trade the outside?" and "the trades should not take more than ... one day and a half"
         one = dict(
             ONE,
             id="found|SOL|9|1|e2s1",
@@ -375,7 +377,7 @@ class Found(base.ServerCase):
             result={"exit": "time", "R": 0.42, "at": AT + 36 * 3600000},
         )
         status, _ = self.post(
-            "/api/lab/findings/import", {"findings": [one], "source": "edge"}
+            "/api/lab/findings/import", {"findings": [one], "source": "backtest"}
         )
         self.assertEqual(status, 200)
         (f,) = self.listed()
@@ -385,13 +387,11 @@ class Found(base.ServerCase):
         status, _ = self.post(
             "/api/lab/findings/import",
             {
-                "findings": [dict(one, id="found|SOL|10|1", kz="Asia")],
-                "source": "autopsy",
+                "findings": [one, dict(one, id="found|SOL|10|1", kz="Asia")],
+                "source": "backtest",
             },
         )
-        self.assertEqual(
-            status, 200
-        )  # D145: the autopsy program's setups trade every window, Asia too
+        self.assertEqual(status, 200)  # a setup may trade any window, Asia too
         self.assertEqual(sorted(f["kz"] for f in self.listed()), ["Asia", "Out2"])
 
     def test_the_forward_record_keeps_a_detected_trade_and_drops_an_old_forming_one(
@@ -400,13 +400,13 @@ class Found(base.ServerCase):
         # D153: the detector sees two days; a trade it entered stays as the forward test, a forming one that left goes
         closed = dict(
             ONE,
-            id="live|SOL|autopsy|L1|1|-1",
+            id="live|SOL|L1|1|-1",
             live={"state": "closed", "since": AT},
             result={"exit": "target", "R": 1.5, "at": AT + 3600000},
         )
         forming = dict(
             ONE,
-            id="live|SOL|autopsy-forming|2|-1",
+            id="live|SOL|forming|2|-1",
             entry=None,
             stop=None,
             target=None,
@@ -416,9 +416,7 @@ class Found(base.ServerCase):
             "/api/lab/findings/import",
             {"findings": [closed, forming], "source": "live"},
         )
-        newer = dict(
-            ONE, id="live|SOL|autopsy|L1|3|-1", live={"state": "entry", "since": AT}
-        )
+        newer = dict(ONE, id="live|SOL|L1|3|-1", live={"state": "entry", "since": AT})
         self.post("/api/lab/findings/import", {"findings": [newer], "source": "live"})
         ids = {f["id"] for f in self.listed()}
         self.assertEqual(ids, {closed["id"], newer["id"]})
@@ -433,18 +431,18 @@ class Found(base.ServerCase):
         # D157, the trader: "the losing trades should go to review by default ... the winning ones, my choice"
         lost = dict(
             ONE,
-            id="live|SOL|autopsy|L1|1|-1",
+            id="live|SOL|L1|1|-1",
             live={"state": "closed", "since": AT},
             result={"exit": "stop", "R": -1.0, "at": AT + 3600000},
         )
         won = dict(
             ONE,
-            id="live|SOL|autopsy|L1|2|-1",
+            id="live|SOL|L1|2|-1",
             live={"state": "closed", "since": AT},
             result={"exit": "target", "R": 1.5, "at": AT + 3600000},
         )
         running = dict(
-            ONE, id="live|SOL|autopsy|L1|3|-1", live={"state": "active", "since": AT}
+            ONE, id="live|SOL|L1|3|-1", live={"state": "active", "since": AT}
         )
         backtest_loss = dict(
             ONE,
@@ -453,7 +451,7 @@ class Found(base.ServerCase):
         )
         self.post(
             "/api/lab/findings/import",
-            {"findings": [backtest_loss], "source": "autopsy"},
+            {"findings": [backtest_loss], "source": "backtest"},
         )
         status, got = self.post(
             "/api/lab/findings/import",
@@ -490,7 +488,7 @@ class Found(base.ServerCase):
     def test_a_retired_setup_raises_no_new_trade_and_its_open_one_runs_on(self):
         # D157, the trader: "remove the losing setups from detection"
         running = dict(
-            ONE, id="live|SOL|autopsy|L1|1|-1", live={"state": "active", "since": AT}
+            ONE, id="live|SOL|L1|1|-1", live={"state": "active", "since": AT}
         )
         self.post("/api/lab/findings/import", {"findings": [running], "source": "live"})
         status, got = self.post(
@@ -501,13 +499,13 @@ class Found(base.ServerCase):
         )
         fresh = dict(
             ONE,
-            id="live|SOL|autopsy|L1|2|-1",
+            id="live|SOL|L1|2|-1",
             orderAt=AT + 3600000,
             live={"state": "entry", "since": AT + 3600000},
         )
         forming = dict(
             ONE,
-            id="live|SOL|autopsy-forming|3|-1",
+            id="live|SOL|forming|3|-1",
             setup="London Asia Sweep (forming)",
             entry=None,
             stop=None,
@@ -534,7 +532,7 @@ class Found(base.ServerCase):
         # D157, the trader: "the forming trades, all of them gone after a refresh"
         forming = dict(
             ONE,
-            id="live|SOL|autopsy-forming|1|-1",
+            id="live|SOL|forming|1|-1",
             setup="London Asia Sweep (forming)",
             entry=None,
             stop=None,
@@ -544,7 +542,7 @@ class Found(base.ServerCase):
         )
         other = dict(
             forming,
-            id="live|SOL|autopsy-forming|2|-1",
+            id="live|SOL|forming|2|-1",
             touchAt=AT + 60000,
             setup="NY AM: London high reversal (forming)",
         )
@@ -558,7 +556,7 @@ class Found(base.ServerCase):
         # the next run: the first became a trade, the second's window ended
         traded = dict(
             ONE,
-            id="live|SOL|autopsy|L1|5|-1",
+            id="live|SOL|L1|5|-1",
             touchAt=forming["touchAt"],
             setup="London Asia Sweep, 5m entry",
             live={"state": "active", "since": AT},
@@ -647,12 +645,12 @@ class Found(base.ServerCase):
 
         sell = dict(
             ONE,
-            id="live|SOL|autopsy|L1|9|-1",
+            id="live|SOL|L1|9|-1",
             live={"state": "active", "since": AT},
         )
         waiting = dict(
             ONE,
-            id="live|SOL|autopsy|L1|10|-1",
+            id="live|SOL|L1|10|-1",
             orderAt=AT,
             entry=121.2,
             live={"state": "entry", "since": AT},
@@ -732,7 +730,7 @@ class Found(base.ServerCase):
         self.assertGreater(len(name), 200)
         lost = dict(
             ONE,
-            id="live|SOL|autopsy|L1|11|-1",
+            id="live|SOL|L1|11|-1",
             setup=name,
             live={"state": "closed", "since": AT},
             result={"exit": "stop", "R": -1.0, "at": AT + 3600000},
@@ -749,7 +747,7 @@ class Found(base.ServerCase):
         # D158, the trader: "remove it from review as well, and not delete the trade itself"
         lost = dict(
             ONE,
-            id="live|SOL|autopsy|L1|12|-1",
+            id="live|SOL|L1|12|-1",
             live={"state": "closed", "since": AT},
             result={"exit": "stop", "R": -1.0, "at": AT + 3600000},
         )
@@ -777,7 +775,7 @@ class Found(base.ServerCase):
         # D169: from 22:46 on 2026-10-20 every check failed ("entry must be a number"): the import knew no expired state
         ended = dict(
             ONE,
-            id="live|SOL|autopsy-forming|5|1|After London: London high or low break",
+            id="live|SOL|forming|5|1|After London: London high or low break",
             setup="After London: London high or low break (forming)",
             entry=None,
             stop=None,
@@ -957,7 +955,7 @@ class Found(base.ServerCase):
         # D157, the trader: "see how to improve it if it's losing ... and remove the losing from detection"
         lost = dict(
             ONE,
-            id="live|SOL|autopsy|L1|1|-1",
+            id="live|SOL|L1|1|-1",
             live={"state": "closed", "since": AT},
             result={"exit": "stop", "R": -1.0, "at": AT + 3600000},
         )

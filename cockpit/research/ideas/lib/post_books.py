@@ -75,7 +75,7 @@ def main():
     if a.post:
         req = urllib.request.Request(
             f"http://localhost:{a.port}/api/lab/findings/import",
-            json.dumps({"source": "autopsy", "findings": items}).encode("utf8"),
+            json.dumps({"source": "backtest", "findings": items}).encode("utf8"),
             {"Content-Type": "application/json"},
         )
         with urllib.request.urlopen(req, timeout=300) as r:

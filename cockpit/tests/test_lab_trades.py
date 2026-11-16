@@ -1848,12 +1848,15 @@ class Memory(unittest.TestCase):
             "Market Direction Table",
             "FVG",
             "Liquidity Swings",
-            "S/R channels",
-            "RSI",
-            "divergence",
             "Volume",
         ):
             self.assertIn(module, self.C.COCKPIT)
+        for layer in (
+            "S/R",
+            "RSI",
+            "divergence",
+        ):  # chart layers only, never read by Claude
+            self.assertNotIn(layer, self.C.COCKPIT)
         self.assertIn(
             self.C.COCKPIT,
             self.C.prompt(
@@ -2680,10 +2683,6 @@ class EveryTimeframe(unittest.TestCase):
                 },
             },
             "ema": {"state": "up", "fast": 118.6, "slow": 116.8},
-            "rsi": {
-                "value": 63.5,
-                "divergence": {"kind": "bearish", "known": 1789171200000},
-            },
             "fvg": {
                 "inside": {
                     "dir": "bearish",
@@ -2698,11 +2697,6 @@ class EveryTimeframe(unittest.TestCase):
             },
             "liquidity": {
                 "above": {"price": 123.5, "since": 1790000000000},
-                "below": None,
-            },
-            "sr": {
-                "inside": None,
-                "above": {"top": 125.0, "bottom": 123.9},
                 "below": None,
             },
             "volume": {"lastVsAverage": 1.4, "legs": {"last": "up", "ratio": 1.2}},
@@ -2721,10 +2715,8 @@ class EveryTimeframe(unittest.TestCase):
                 },
             },
             "ema": {"state": "mixed", "fast": 121.0, "slow": 121.0},
-            "rsi": {"value": 52.4, "divergence": None},
             "fvg": {"inside": None, "above": None, "below": None},
             "liquidity": {"above": None, "below": None},
-            "sr": {"inside": None, "above": None, "below": None},
             "volume": {"lastVsAverage": None, "legs": None},
         },
     }
@@ -2750,11 +2742,9 @@ class EveryTimeframe(unittest.TestCase):
             "swing up",
             "internal up, last BOS up through 119.78",
             "EMA channel up",
-            "RSI 63.5, last divergence bearish",
             "entry inside bearish 118.92 to 124.61",
             "price came back into it",
             "Liquidity Swings (untaken): above 123.5",
-            "S/R channels: above 123.9 to 125",
             "last candle 1.4 times the 20 before it",
             "the last leg (up) 1.2 times",
         ):
@@ -2763,10 +2753,11 @@ class EveryTimeframe(unittest.TestCase):
             "internal down, last CHoCH down through 121.02 on the 5m candle of 09:30",
             "FVG: none open near",
             "Liquidity Swings: none untaken near",
-            "S/R channels: none",
             "volume: last candle unknown",
         ):
             self.assertIn(want, five)
+        self.assertNotIn("RSI", text)
+        self.assertNotIn("S/R", text)
         self.assertIn("(not worked out", lab_claude.state_text(None, trade))
         # in the talk's prompt, with the rule to read the trade against all of it
         p = lab_claude.prompt(

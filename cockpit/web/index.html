@@ -28,12 +28,12 @@
     d.classList.add("top-wait"); setTimeout(function () { d.classList.remove("top-wait"); }, 2500);
     var tb = h.get("tab");
     /* the desk (D153): Live is home, Forward, Backtest, Reviews, Chart, Statistics, Settings; the addresses of before forward */
-    var pages = { "/": "day", "/live": "day", "/forward": "lab", "/journal": "journal", "/backtest": "lab", "/backtest/found": "lab", "/backtest/research": "research", "/backtest/setups": "setups", "/reviews": "lab", "/chart": "chart", "/stats": "reports", "/improve": "improve", "/accounts": "accounts", "/settings": "settings",
+    var pages = { "/": "day", "/live": "day", "/forward": "lab", "/journal": "journal", "/backtest": "lab", "/backtest/found": "lab", "/backtest/research": "research", "/backtest/setups": "lab", "/reviews": "lab", "/chart": "chart", "/stats": "reports", "/improve": "improve", "/accounts": "accounts", "/settings": "settings",
       "/plan": "day", "/today": "day", "/trade": "chart", "/trade/plan": "day", "/setups": "lab", "/setups/found": "lab", "/setups/live": "day", "/journal/reviews": "lab", "/review": "lab", "/research": "research", "/playbook": "lab", "/analytics": "reports", "/reports": "reports", "/journal/stats": "reports" };
     var tradePage = path !== "/trade/plan" && /^\/(trade|review|backtest\/trade|forward\/trade|live\/trade)\/./.test(path);
-    d.dataset.tab = tradePage ? "lab" : (path === "/" && tb && tb !== "lab" && /^(today|chart|journal|setups|reports|research|settings)$/.test(tb) ? tb : pages[path]) || (path.indexOf("/settings/") === 0 ? "settings" : "lab");
-    var areas = { day: "today", forward: "forward", journal: "forward", backtest: "backtest", setups: "backtest", research: "backtest", reviews: "reviews", chart: "chart", today: "chart", reports: "stats", improve: "improve", accounts: "accounts", settings: "settings" };
-    var fwd = path === "/forward" || path.indexOf("/forward/") === 0, bkt = /^\/(backtest|setups|playbook)/.test(path) && path !== "/backtest/research" && path !== "/backtest/setups";
+    d.dataset.tab = tradePage ? "lab" : (path === "/" && tb && tb !== "lab" && /^(today|chart|journal|reports|research|settings)$/.test(tb) ? tb : pages[path]) || (path.indexOf("/settings/") === 0 ? "settings" : "lab");
+    var areas = { day: "today", forward: "forward", journal: "forward", backtest: "backtest", research: "backtest", reviews: "reviews", chart: "chart", today: "chart", reports: "stats", improve: "improve", accounts: "accounts", settings: "settings" };
+    var fwd = path === "/forward" || path.indexOf("/forward/") === 0, bkt = /^\/(backtest|setups|playbook)/.test(path) && path !== "/backtest/research";
     d.dataset.area = d.dataset.tab === "lab" ? (path.indexOf("/live/") === 0 ? "today" : fwd ? "forward" : bkt ? "backtest" : "reviews") : areas[d.dataset.tab] || "forward";
     if (d.dataset.tab === "lab") d.classList.add("lab-on"); // its full-width layout from the first frame
     d.dataset.view = h.get("view") === "history" ? "history" : "open";
@@ -425,10 +425,6 @@
 
     <section id="todayTab" class="soon-page plan-page" role="tabpanel" aria-label="Plan" hidden>
       <div id="planBody" class="plan-body"><p class="k">Loading the plan…</p></div>
-    </section>
-
-    <section id="setupsTab" class="soon-page" role="tabpanel" aria-labelledby="tabSetupsBtn" hidden>
-      <div id="setupsBody"><p class="k">Loading the setups…</p></div>
     </section>
 
     <section id="improveTab" class="reports-page improve-page" role="tabpanel" aria-label="Improve" hidden>
@@ -891,7 +887,7 @@
       try {
         var d = document.documentElement, $ = function (id) { return document.getElementById(id); }, t = d.dataset.tab || "journal", v = d.dataset.view || "open";
         /* the panels by the tab, the rail by the area (D153) */
-        var ids = { day: "dayTab", today: "todayTab", chart: "chartTab", journal: "journalTab", lab: "labTab", setups: "setupsTab", reports: "reportsTab", improve: "improveTab", research: "researchTab" };
+        var ids = { day: "dayTab", today: "todayTab", chart: "chartTab", journal: "journalTab", lab: "labTab", reports: "reportsTab", improve: "improveTab", research: "researchTab" };
         Object.keys(ids).forEach(function (k) { $(ids[k]).hidden = k !== t; });
         var area = d.dataset.area || "forward";
         [["today", "railToday"], ["forward", "railForward"], ["backtest", "railBacktest"], ["reviews", "railReviews"], ["chart", "railChart"], ["stats", "railStats"], ["improve", "railImprove"]].forEach(function (x) { if (x[0] === area) $(x[1]).setAttribute("aria-current", "page"); else $(x[1]).removeAttribute("aria-current"); });
@@ -930,7 +926,6 @@
   <script src="/draw-tools.js"></script>
   <script src="/chart-view.js"></script>
   <script src="/chart-desk.js"></script>
-  <script src="/edge-diagrams.js"></script>
 <script src="/lab-view.js"></script>
   <script src="/shell.js"></script>
   <script src="/engine/reports.js"></script>
@@ -942,8 +937,6 @@
   <script src="/settings-view.js"></script>
   <script src="/markdown.js"></script>
   <script src="/research-view.js"></script>
-  <script src="/playbook-view.js"></script>
-  <script src="/help-ideas.js"></script>
   <script src="/help-view.js"></script>
   <script src="/plan-view.js"></script>
   <script src="/pwa.js"></script>

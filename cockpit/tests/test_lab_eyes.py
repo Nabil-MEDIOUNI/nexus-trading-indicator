@@ -139,8 +139,11 @@ class Sessions(unittest.TestCase):
         self.assertEqual(
             top["names"][:2], ["Asia high", "London high so far"]
         )  # the sessions first: the trader's words
-        for n in ("previous 4H high (P4HH)", "S/R (15min) top", "your fib 1"):
+        for n in ("previous 4H high (P4HH)", "your fib 1"):
             self.assertIn(n, top["names"])
+        self.assertFalse(
+            [n for n in top["names"] if "S/R" in n], "an S/R channel is no level"
+        )
         self.assertIn(
             "previous day's high (PDH)",
             next(x for x in names if x["price"] == 120.07)["names"],
@@ -856,7 +859,7 @@ class Accuracy(unittest.TestCase):
         got = [m["text"] for m in self.line(chart) if m["part"] == "before"]
         self.assertFalse([t for t in got if "swing HL" in t], got)
 
-    def test_with_the_market_map_the_line_has_structure_at_the_candle_that_broke_and_ema_rsi_volume_fvg(
+    def test_with_the_market_map_the_line_has_structure_at_the_candle_that_broke_and_ema_volume_fvg(
         self,
     ):
         at = self.at
@@ -963,10 +966,7 @@ class Accuracy(unittest.TestCase):
 
         self.assertEqual(
             [x for x in by("context") if x[1] in ("ema", "rsi")],
-            [
-                ("09:35", "ema", "EMA channel: 1H up, 15m up, 5m mixed"),
-                ("09:35", "rsi", "RSI: 1H 69, 15m 61, 5m 52"),
-            ],
+            [("09:35", "ema", "EMA channel: 1H up, 15m up, 5m mixed")],
         )
         before = by("before")
         self.assertIn(
@@ -976,13 +976,13 @@ class Accuracy(unittest.TestCase):
         self.assertIn(("09:00", "structure", "15m break of structure up"), before)
         self.assertIn(("04:35", "structure", "15m swing bias turned up"), before)
         self.assertIn(("09:30", "ema", "5m EMA channel turned mixed"), before)
-        self.assertIn(("09:20", "rsi", "5m RSI went above 70"), before)
+        self.assertFalse([x for x in before if x[1] == "rsi"], "no RSI is read")
         self.assertIn(("09:25", "volume", "Volume 9.0 times the usual"), before)
         self.assertIn(
             (
                 "09:25",
                 "level",
-                "Price touched the Asia high (also 15m S/R zone top) to the tick and turned down",
+                "Price touched the Asia high to the tick and turned down",
             ),
             before,
         )
@@ -995,11 +995,10 @@ class Accuracy(unittest.TestCase):
             sorted(m["clock"] for m in got if m["part"] == "before"),
         )
         self.assertEqual(
-            by("entry")[:3],
+            by("entry")[:2],
             [
                 ("09:35", "trade", "You sold"),
                 ("09:35", "fvg", "Entry inside the 4H FVG of Sat 3 Oct 10:00"),
-                ("09:35", "level", "Entry inside the 15m S/R zone"),
             ],
         )
         self.assertIn(("09:55", "structure", "5m change of character up"), by("during"))
@@ -1423,13 +1422,13 @@ class TopDown(unittest.TestCase):
         self.assertEqual(
             tap,
             [
-                "Price touched the Asia high (also 15m liquidity and 15m S/R zone top) to the tick and turned down"
+                "Price touched the Asia high (also 15m liquidity) to the tick and turned down"
             ],
         )
         self.assertFalse(
             [t for t in before if "lunch" in t], before
         )  # yesterday's New York lunch: not when today's Asia is there
-        # the S/R zone's edge is a level of the line
+        # an S/R channel's edge is no level of the line
         rows = with_bar(
             self.rows, self.at - 20 * MIN, 121.0, 121.0, 120.95, 120.97
         )  # a dip under the zone's bottom and back
@@ -1439,7 +1438,7 @@ class TopDown(unittest.TestCase):
             for m in self.line(self.chart, rows=[r[:5] + [100] for r in rows])
             if m["part"] == "before"
         ]
-        self.assertTrue([t for t in said if "15m S/R zone bottom" in t], said)
+        self.assertFalse([t for t in said if "S/R" in t], said)
 
     def test_the_line_opens_top_down_with_every_timeframes_structure_and_the_levels_around_the_entry(
         self,
@@ -1462,14 +1461,12 @@ class TopDown(unittest.TestCase):
             above,
             [
                 # D133: the Asia high of 05:40 (121.27) traded over the previous day's high: said as taken
-                "Above the entry: 121.266 the previous day's high (taken at 05:40) (your stop), 121.27 the Asia high (also 15m liquidity and 15m S/R zone top)"
+                "Above the entry: 121.266 the previous day's high (taken at 05:40) (your stop), 121.27 the Asia high (also 15m liquidity)"
             ],
         )
         self.assertEqual(
             below,
-            [
-                "Below the entry: 121 the Asia low, 120.98 the 15m S/R zone bottom, 120.864 (your target)"
-            ],
+            ["Below the entry: 121 the Asia low, 120.864 (your target)"],
         )
 
     def test_the_level_the_stop_sits_on_is_named_even_behind_three_nearer_ones_and_yesterday_has_no_the(

@@ -25,7 +25,7 @@ const BACK = [0, 1].map((i) => ({ id: `found|ALGO|${AT - (i + 2) * 86400000}|bt$
 async function seed(page) {
   const post = (body) => page.evaluate((b) => fetch("/api/lab/findings/import", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(b) }).then((r) => r.status), body);
   expect(await post({ findings: Object.values(SEED), source: "live" })).toBe(200);
-  expect(await post({ findings: BACK, source: "autopsy" })).toBe(200);
+  expect(await post({ findings: BACK, source: "backtest" })).toBe(200);
 }
 async function home(page) { await page.goto(`/?asof=${ASOF}`); await expect(page.locator("h1")).toBeVisible(); }
 const path = (page) => page.evaluate(() => decodeURIComponent(location.pathname));
@@ -377,7 +377,7 @@ test.describe("the desk", () => {
     const day = 86400000, base = Date.UTC(2026, 2, 2, 12); // 2 March 2026, midday Berlin
     const rows = [];
     for (let k = 0; k < 230; k++) rows.push({ id: `found|ALGO|${base - k * day}|1|d${k}`, coin: "ALGO", tf: "5m", side: 1, kz: "London", setup: "London: Asia high or low break, 5m entry", orderAt: base - k * day, touchAt: base - k * day, entry: 0.095, stop: 0.094, target: 0.0965, facts: [], result: { exit: "target", R: 1.5, at: base - k * day + 3600000 } });
-    expect(await page.evaluate((b) => fetch("/api/lab/findings/import", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(b) }).then((r) => r.status), { findings: rows, source: "autopsy" })).toBe(200);
+    expect(await page.evaluate((b) => fetch("/api/lab/findings/import", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(b) }).then((r) => r.status), { findings: rows, source: "backtest" })).toBe(200);
     await page.goto(`/backtest?asof=${ASOF}`);
     await expect(page.locator("#labCount")).toHaveText("230 trades");
     await expect(page.locator(".lab-pager span")).toHaveText("Page 1 of 3");
@@ -584,8 +584,8 @@ test.describe("the desk", () => {
     await home(page); await seed(page);
     const set = (b) => page.evaluate((x) => fetch("/api/settings", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(x) }).then((r) => r.status), b);
     expect(await set({ riskPct: 0.5, account: { dayBudgetPct: 2, startAt: new Date(OPEN_AT - 86400000).toISOString().slice(0, 10) } })).toBe(200);
-    const first = live({ id: `live|ALGO|autopsy|L1|${OPEN_AT}|-1`, setup: `${FAM}, 5m entry, stop past the sweep, 1.5R`, kz: "London", orderAt: OPEN_AT, touchAt: OPEN_AT - 600000, entry: 0.0968, stop: 0.0978, target: 0.0953, live: { state: "active", since: OPEN_AT } });
-    const busy = live({ id: `live|ALGO|autopsy|L2|${OPEN_AT + 900000}|-1`, setup: `${FAM}, 15m entry, stop past the sweep, 1.5R`, kz: "London", orderAt: OPEN_AT + 900000, touchAt: OPEN_AT + 300000, entry: 0.0965, stop: 0.0978, target: 0.0945, live: { state: "active", since: OPEN_AT + 900000 } });
+    const first = live({ id: `live|ALGO|L1|${OPEN_AT}|-1`, setup: `${FAM}, 5m entry, stop past the sweep, 1.5R`, kz: "London", orderAt: OPEN_AT, touchAt: OPEN_AT - 600000, entry: 0.0968, stop: 0.0978, target: 0.0953, live: { state: "active", since: OPEN_AT } });
+    const busy = live({ id: `live|ALGO|L2|${OPEN_AT + 900000}|-1`, setup: `${FAM}, 15m entry, stop past the sweep, 1.5R`, kz: "London", orderAt: OPEN_AT + 900000, touchAt: OPEN_AT + 300000, entry: 0.0965, stop: 0.0978, target: 0.0945, live: { state: "active", since: OPEN_AT + 900000 } });
     expect(await page.evaluate((b) => fetch("/api/lab/findings/import", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(b) }).then((r) => r.status), { findings: [...Object.values(SEED), first, busy], source: "live" })).toBe(200);
     await home(page);
     // the panel (the trader: "use the same rows style instead of text ... in a minified way", the account "better than just
@@ -658,7 +658,7 @@ test.describe("the desk", () => {
     // that got entered or already got closed, I need to know how long the forming took ... visible in the sidebar"
     await page.setViewportSize({ width: 1440, height: 900 });
     await home(page);
-    const many = Array.from({ length: 40 }, (_, i) => { const o = AT - (i + 1) * 3 * 3600000; return live({ id: `live|ALGO|autopsy|F${i}|${o}|-1`, setup: `${FAM}, 5m entry, stop past the sweep, 1.5R`, orderAt: o, touchAt: o - 35 * 60000, entry: 0.0968, stop: 0.0978, target: 0.0953, result: { exit: "target", R: 1.5, at: o + 3600000 }, live: { state: "closed", since: o } }); });
+    const many = Array.from({ length: 40 }, (_, i) => { const o = AT - (i + 1) * 3 * 3600000; return live({ id: `live|ALGO|F${i}|${o}|-1`, setup: `${FAM}, 5m entry, stop past the sweep, 1.5R`, orderAt: o, touchAt: o - 35 * 60000, entry: 0.0968, stop: 0.0978, target: 0.0953, result: { exit: "target", R: 1.5, at: o + 3600000 }, live: { state: "closed", since: o } }); });
     expect(await page.evaluate((b) => fetch("/api/lab/findings/import", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(b) }).then((r) => r.status), { findings: many, source: "live" })).toBe(200);
     const last = many[many.length - 1];
     await page.goto(`/forward/trade/${encodeURIComponent(last.id)}?asof=${ASOF}`);
@@ -682,7 +682,7 @@ test.describe("the desk", () => {
     // D176, the trader: "two forward tests with same coin and almost same time, make sure we don't have such bugs"
     await home(page);
     const take = AT - 86400000, base = { coin: "SOL", tf: "5m", side: 1, kz: "NYPM", setup: `${FAM}, 5m entry, stop past the sweep, 1.5R`, touchAt: take, entry: 108.9, stop: 106.05, target: 113.2, result: { exit: "stop", R: -1, at: take + 3600000 }, live: { state: "closed", since: take } };
-    const a = { ...base, id: `live|SOL|autopsy|L99|${take + 600000}|1`, orderAt: take + 600000 }, b = { ...base, id: `live|SOL|autopsy|L57|${take + 900000}|1`, orderAt: take + 900000 };
+    const a = { ...base, id: `live|SOL|L99|${take + 600000}|1`, orderAt: take + 600000 }, b = { ...base, id: `live|SOL|L57|${take + 900000}|1`, orderAt: take + 900000 };
     expect(await page.evaluate((x) => fetch("/api/lab/findings/import", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(x) }).then((r) => r.status), { findings: [a, b], source: "live" })).toBe(200);
     await page.goto(`/forward?asof=${ASOF}`);
     await expect(page.locator(`#labItems [data-found-id="${a.id}"]`)).toHaveCount(1); // the first in the pick order
@@ -829,7 +829,7 @@ test.describe("the desk", () => {
     await home(page); await seed(page);
     // a backtest trade on the forward test's own days (the backtest rebuilt to today holds them)
     const late = { ...BACK[0], id: `found|ALGO|${AT - 3600000}|bt9`, orderAt: AT - 3600000, touchAt: AT - 3600000, result: { exit: "target", R: 1.5, at: AT - 1800000 } };
-    expect(await page.evaluate((b) => fetch("/api/lab/findings/import", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(b) }).then((r) => r.status), { findings: [...BACK, late], source: "autopsy" })).toBe(200);
+    expect(await page.evaluate((b) => fetch("/api/lab/findings/import", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(b) }).then((r) => r.status), { findings: [...BACK, late], source: "backtest" })).toBe(200);
     const all = await page.evaluate(() => fetch("/api/reports/trades").then((r) => r.json()).then((j) => j.trades));
     const fw = all.filter((t) => t.source === "forward"), from = Math.min(...fw.map((t) => t.entryTime));
     const want = fw.length + all.filter((t) => t.source === "backtest" && t.entryTime < from).length;
@@ -1097,7 +1097,7 @@ test.describe("the desk", () => {
     // D162 (14.6), the trader: "I need forming trades to form way before ... it's meant for anticipating the trades"
     await home(page); await seed(page);
     const T = ASOF - 1800000; // inside London's window today
-    const near = live({ id: "live|ALGO|autopsy-near|9|1|London: Asia high or low break", setup: "London: Asia high or low break (near)", side: 1, kz: "London", orderAt: T, touchAt: null, entry: null, stop: null, target: null, plan: { level: 0.0975 }, facts: [{ t: T, text: "Price is 0.12 percent from the high (0.0975), not taken yet" }], live: { state: "near", since: T } });
+    const near = live({ id: "live|ALGO|near|9|1|London: Asia high or low break", setup: "London: Asia high or low break (near)", side: 1, kz: "London", orderAt: T, touchAt: null, entry: null, stop: null, target: null, plan: { level: 0.0975 }, facts: [{ t: T, text: "Price is 0.12 percent from the high (0.0975), not taken yet" }], live: { state: "near", since: T } });
     expect(await page.evaluate((x) => fetch("/api/lab/findings/import", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(x) }).then((r) => r.status), { findings: [...Object.values(SEED), near], source: "live" })).toBe(200);
     await home(page);
     const row = page.locator(`#dayTable tr[data-id="${near.id}"]`);
@@ -1899,7 +1899,7 @@ test.describe("the desk", () => {
     // the trader, 2026-10-24: "keep ... closes today (improved for closes today)", then "no need for trend, and keep the R next
     // to progress": the share of the backtest's trades of its setup and stop size that ran this long and closed before midnight
     await home(page); await seed(page);
-    const first = live({ id: `live|ALGO|autopsy|C1|${OPEN_AT}|-1`, setup: `${FAM}, 5m entry, stop past the sweep, 1.5R`, kz: "London", orderAt: OPEN_AT, touchAt: OPEN_AT - 600000, entry: 0.0968, stop: 0.0978, target: 0.0953, live: { state: "active", since: Date.now() - 600000 } }); // the server reads its own clock: filled 10 minutes ago
+    const first = live({ id: `live|ALGO|C1|${OPEN_AT}|-1`, setup: `${FAM}, 5m entry, stop past the sweep, 1.5R`, kz: "London", orderAt: OPEN_AT, touchAt: OPEN_AT - 600000, entry: 0.0968, stop: 0.0978, target: 0.0953, live: { state: "active", since: Date.now() - 600000 } }); // the server reads its own clock: filled 10 minutes ago
     expect(await page.evaluate((b) => fetch("/api/lab/findings/import", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(b) }).then((r) => r.status), { findings: [...Object.values(SEED), first], source: "live" })).toBe(200);
     // the server reads the backtest's holds in the background (a request never waits on them): the page asks until they are read
     await expect.poll(async () => { await home(page); await page.waitForTimeout(400); return page.locator(`tr[data-id="${first.id}"] .day-close`).count(); }, { timeout: 20000 }).toBeGreaterThan(0);

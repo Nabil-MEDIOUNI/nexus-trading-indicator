@@ -82,7 +82,7 @@ class MarketMap:
                 (coin, tf, frm, to, at, *concepts, MAX_EVENTS + 1),
             ).fetchall()
             ser = db.execute(
-                "SELECT t, known_at, fast, slow, state, rsi FROM series WHERE coin=? AND tf=? AND t>=? AND t<=? AND known_at<=? ORDER BY t",
+                "SELECT t, known_at, fast, slow, state FROM series WHERE coin=? AND tf=? AND t>=? AND t<=? AND known_at<=? ORDER BY t",
                 (coin, tf, frm, to, at),
             ).fetchall()
             built = db.execute(
@@ -115,7 +115,6 @@ class MarketMap:
                     "fast": r[2],
                     "slow": r[3],
                     "state": r[4],
-                    "rsi": r[5],
                 }
                 for r in ser
             ],

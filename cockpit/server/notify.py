@@ -241,9 +241,7 @@ class Notifier:
         forming = [
             r
             for r in rows or []
-            if isinstance(r, dict)
-            and (r.get("live") or {}).get("state") == "forming"
-            and "autopsy-forming" in str(r.get("id"))
+            if isinstance(r, dict) and (r.get("live") or {}).get("state") == "forming"
         ]
         with self._lock:
             seen = self._read()

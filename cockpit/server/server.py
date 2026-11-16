@@ -61,7 +61,6 @@ import live_detect
 import notify
 import console_log
 import lab_reviewer
-import backtest_refresh
 import market_map
 import trade_watch
 import http_utils
@@ -196,20 +195,16 @@ def save_drawings(coin, drawings):
 _drawings_lock = threading.Lock()
 
 
-# ---- the research folder for the Research and Playbook pages (D143, 10.10): the markdown and small csv files under
-# cockpit/research and docs, read only, by a path inside them; a question the trader asks is appended to one file
+# ---- the docs and the research folder for the Research page: the markdown and small csv files under cockpit/research and
+# docs, read only, by a path inside them
 RESEARCH_ROOTS = {
     "research": os.path.join(COCKPIT_DIR, "research"),
-    "setups": SETUPS_DIR,  # the families' own notes (setups.md), written with the first setup
     "docs": os.path.normpath(os.path.join(COCKPIT_DIR, "..", "docs")),
 }
-QUESTIONS_FILE = os.environ.get("NEXUS_QUESTIONS_FILE") or os.path.join(
-    COCKPIT_DIR, "research", "edge", "questions.md"
-)  # a test server writes its questions elsewhere
 
 
 def _research_path(rel):
-    """The file of a path like research/edge/summary.md or docs/trading-rules.md, inside its root, markdown or csv only."""
+    """The file of a path like docs/trading-rules.md, inside its root, markdown or csv only."""
     if not isinstance(rel, str) or ".." in rel.replace("\\", "/").split("/"):
         raise HttpError(400, "bad_request", "A path inside the research folder.")
     parts = rel.replace("\\", "/").split("/", 1)
@@ -221,7 +216,7 @@ def _research_path(rel):
     full = os.path.normpath(os.path.join(root, parts[1]))
     if not full.startswith(os.path.normpath(root) + os.sep) or not os.path.isfile(
         full
-    ):  # D180: inside the folder, never a sibling with the same start
+    ):  # inside the folder, never a sibling with the same start
         raise HttpError(404, "not_found", "No such file.")
     return full
 
@@ -254,13 +249,7 @@ def research_list():
 
 
 def research_file(rel, section=None):
-    if rel == "research/edge/questions.md":
-        # the questions live where this server writes them (a test server: elsewhere)
-        full = QUESTIONS_FILE
-        if not os.path.isfile(full):
-            raise HttpError(404, "not_found", "No question asked yet.")
-    else:
-        full = _research_path(rel)
+    full = _research_path(rel)
     with open(full, "r", encoding="utf-8", errors="replace") as f:
         text = f.read()
     if section:
@@ -272,26 +261,6 @@ def research_file(rel, section=None):
             n = re.search(r"(?m)^#{1," + str(depth) + r"}\s", rest)
             text = text[m.start() : m.end()] + (rest[: n.start()] if n else rest)
     return {"path": rel, "text": text}
-
-
-def research_question(body):
-    text = lab_claude.plain_text(
-        lab_store._text((body or {}).get("text") or "", 2000)
-    ).strip()
-    if len(text) < 8:
-        raise HttpError(400, "bad_request", "A question in a sentence or two.")
-    os.makedirs(os.path.dirname(QUESTIONS_FILE), exist_ok=True)
-    new = not os.path.exists(QUESTIONS_FILE)
-    with open(QUESTIONS_FILE, "a", encoding="utf-8") as f:
-        if new:
-            f.write(
-                "# Research questions\n\nAsked from the Research page. The next research session takes the first open one, "
-                "writes its rules before the run and answers it in a file of its own, then marks it answered here.\n\n"
-            )
-        f.write(
-            f"- [ ] {time.strftime('%Y-%m-%d %H:%M', time.localtime())} Berlin: {text}\n"
-        )
-    return research_file("research/edge/questions.md")
 
 
 # ---- the trader's settings (D143, 10.10d): one file, read by the pages (sounds, the coins watched, the setups active) and
@@ -474,9 +443,6 @@ def set_settings(body):
 # ---- D158: the open forward trades ended by the server itself, from the stored minutes
 DETECTOR = None  # the live detector of the server that keeps the data (None in the tests and on a second server)
 REVIEWER = None  # D160: Claude's reviews of the forward losses, on the server that keeps the data
-REFRESHER = (
-    None  # D164: the nightly backtest refresh, on the server that keeps the data
-)
 PORT = 1111  # this server's port (main sets it): the refresh posts its list here
 _settled = {"at": 0}
 _settle_lock = threading.Lock()
@@ -914,23 +880,6 @@ def live_status():
     except Exception as e:  # noqa: BLE001 (the status always answers: the chip must never go blank)
         log.warning("the account summary failed: %s", e)
         out["account"] = None
-    v = backtest_refresh.self_check_last()
-    out["selfCheck"] = (
-        {
-            "ok": bool(v.get("ok")),
-            "at": v.get("endedAt"),
-            "problems": v.get("problems") or [],
-        }
-        if v
-        else None
-    )
-    if REFRESHER is not None:
-        st = REFRESHER.status()
-        out["refresh"] = {
-            "failed": bool(st.get("failed") or st.get("lastError")),
-            "at": st.get("lastEndedAt"),
-            "error": (st.get("lastError") or "")[-200:] or None,
-        }
     return out
 
 
@@ -995,7 +944,7 @@ def setup_family(setup):
 
 
 SETUPS_FILE = (
-    os.environ.get("NEXUS_AUTOPSY_SETUPS") or os.path.join(SETUPS_DIR, "setups.json")
+    os.environ.get("NEXUS_SETUPS_FILE") or os.path.join(SETUPS_DIR, "setups.json")
 )  # the detector reads the same (tools/detect-live.js); the tests point it at an empty place
 _active = {"key": None, "keys": frozenset()}
 
@@ -1007,7 +956,7 @@ def running_setups():
     return got if isinstance(got, list) else []
 
 
-NO_SETUPS = backtest_refresh.NO_SETUPS  # one sentence for every page and API
+NO_SETUPS = "No setup runs yet. A setup comes from an idea the trader confirmed."  # one sentence for every page and API
 
 
 def active_setup_keys():
@@ -1027,238 +976,10 @@ def active_setup_keys():
     return _active["keys"]
 
 
-MAKE_VERSION = os.environ.get("NEXUS_MAKE_VERSION") or os.path.join(
-    SETUPS_DIR, "make_version.py"
-)  # the tests point both at stand-ins (tests/test_cycle.py)
-IMPORT_FOUND = os.environ.get("NEXUS_IMPORT_FOUND") or os.path.join(
-    SETUPS_DIR, "import_found.js"
-)  # neither is in the clean start: the research writes them with its first setup
-_version_lock = threading.Lock()
-
-
-def refresher_ready(job):
-    """A job of the Improve page needs a setup to rebuild or check (backtest_refresh.Refresher.missing), else a sentence."""
-    missing = getattr(REFRESHER, "missing", None)
-    say = missing(job) if missing else None
-    if say:
-        raise HttpError(409, "no_setups", say)
-
-
-def need_scripts():
-    """A setup's change needs the research's scripts beside the setups. Before they exist, a sentence, never a crash."""
-    if not (os.path.isfile(MAKE_VERSION) and os.path.isfile(IMPORT_FOUND)):
-        raise HttpError(409, "no_setups", NO_SETUPS)
-
-
-def improve_log(line):
-    """D168: one line of the Improve page's history (the jobs write theirs through backtest_refresh.Refresher.record)."""
-    try:
-        with open(
-            os.path.join(JOURNAL_DIR, "improve-history.jsonl"), "a", encoding="utf-8"
-        ) as f:
-            f.write(json.dumps(line) + chr(10))
-    except OSError:
-        pass
-
-
-def use_proposal(body):
-    """D169: Use it on a proposal of Improve from the losses: make_version.py apply-proposal reads the judge and the forward
-    rule again, writes the new version or the new setup, then the Backtest list takes its trades. Its line in the history."""
-    key, index = str((body or {}).get("key") or ""), (body or {}).get("index")
-    if not key or not isinstance(index, int):
-        raise HttpError(
-            400, "bad_request", "Send the setup's key and the proposal's number."
-        )
-    need_scripts()
-    path = os.path.join(backtest_refresh.LOCAL, "losses-last.json")
-    if not os.path.exists(path):
-        raise HttpError(409, "no_losses", "Run Improve from the losses first.")
-    if not _version_lock.acquire(blocking=False):
-        raise HttpError(
-            409, "busy", "Another change is being made. Try again in a minute."
-        )
-    t0 = int(time.time() * 1000)
-    try:
-        r = run_script(
-            [sys.executable, MAKE_VERSION, "apply-proposal", key, path, str(index)],
-            "Using the proposal",
-            3600,
-            env={**os.environ, "NEXUS_URL": f"http://127.0.0.1:{PORT}"},
-        )
-        got = _last_json(r.stdout)
-        if r.returncode != 0 or "error" in got:
-            fail = script_failed(r, "Using the proposal")
-            err = fail.message
-            improve_log(
-                {
-                    "job": "proposal-use",
-                    "startedAt": t0,
-                    "endedAt": int(time.time() * 1000),
-                    "ok": False,
-                    "key": key,
-                    "error": err[:300],
-                }
-            )
-            raise fail
-        imp = run_script(
-            ["node", IMPORT_FOUND, f"http://127.0.0.1:{PORT}", "--keep-edge"],
-            "Taking its trades into the Backtest list",
-            600,
-        )
-        if imp.returncode != 0:
-            log.warning(
-                "import-found failed: %s", (imp.stderr or imp.stdout or "")[-2000:]
-            )
-            raise HttpError(
-                500,
-                "import_failed",
-                f"{got.get('key')} is made and runs, but the Backtest list could not take its trades. The server log says why.",
-            )
-        improve_log(
-            {
-                "job": "proposal-use",
-                "startedAt": t0,
-                "endedAt": int(time.time() * 1000),
-                "ok": True,
-                "key": key,
-                "result": {
-                    k: got.get(k)
-                    for k in ("key", "from", "kind", "change", "n", "win", "trades")
-                },
-            }
-        )
-        return got
-    finally:
-        _version_lock.release()
-
-
-def setup_version(body, what):
-    """A change tested or used, and its line in the history, whatever happened (D168)."""
-    t0 = int(time.time() * 1000)
-    line = {
-        "job": "change-" + what,
-        "startedAt": t0,
-        "key": (body or {}).get("key"),
-        "change": (body or {}).get("change"),
-    }
-    try:
-        got = _setup_version(body, what)
-    except HttpError as e:
-        improve_log(
-            dict(
-                line,
-                endedAt=int(time.time() * 1000),
-                ok=False,
-                error=str(e.message)[:300],
-            )
-        )
-        raise
-    if what == "test":
-        res = {
-            "usable": any(c.get("usable") for c in got.get("changes") or []),
-            "changes": [
-                {k: c.get(k) for k in ("change", "n", "win", "usable", "better")}
-                | {
-                    "forward": {
-                        k: (len(v) if isinstance(v, list) else v)
-                        for k, v in (c.get("forward") or {}).items()
-                    }
-                }
-                for c in got.get("changes") or []
-            ],
-            "say": got.get("say"),
-        }
-    else:
-        res = {k: got.get(k) for k in ("key", "from", "n", "win", "trades")}
-    improve_log(dict(line, endedAt=int(time.time() * 1000), ok=True, result=res))
-    return got
-
-
-def _setup_version(body, what):
-    """D165, the trader: "reviewing a forward test that lost, I can adjust it in a way that creates a fresh backtesting, and if
-    it scores great, it becomes a fresh start for that setup": test one change of a setup on the four years, or apply a change
-    that passed (a new version, its own Backtest trades, the old version's forward trades archived). No Claude."""
-    key, change = (
-        str((body or {}).get("key") or ""),
-        str((body or {}).get("change") or ""),
-    )
-    if not key or not change:
-        raise HttpError(400, "bad_request", "Send the setup's key and the change.")
-    need_scripts()
-    if not _version_lock.acquire(blocking=False):
-        raise HttpError(409, "busy", "Another test is running. Try again in a minute.")
-    try:
-        # D168: its forward trades from this server; D166: a refusal is said as JSON on its error stream (SystemExit), read from
-        # there too, so the page shows the words, never the raw JSON
-        r = run_script(
-            [sys.executable, MAKE_VERSION, what, key, change],
-            "The test",
-            3600,
-            env={**os.environ, "NEXUS_URL": f"http://127.0.0.1:{PORT}"},
-        )
-        got = _last_json(r.stdout)
-        if r.returncode != 0 or "error" in got:
-            raise script_failed(r, "The test")
-        if what == "apply":
-            imp = run_script(
-                ["node", IMPORT_FOUND, f"http://127.0.0.1:{PORT}", "--keep-edge"],
-                "Taking its trades into the Backtest list",
-                600,
-            )
-            # D166: a version whose trades did not reach the Backtest list is said, never left stale without a word
-            if imp.returncode != 0:
-                log.warning(
-                    "import-found failed: %s", (imp.stderr or imp.stdout or "")[-2000:]
-                )
-                raise HttpError(
-                    500,
-                    "import_failed",
-                    f"Version {got.get('key')} is made and runs, but the Backtest list could not take its trades. The server log says why.",
-                )
-        return got
-    finally:
-        _version_lock.release()
-
-
-def _last_json(text):
-    """The last JSON object a script printed on a stream (its answer or its refusal), {} when none."""
-    for line in reversed((text or "").strip().splitlines()):
-        try:
-            v = json.loads(line)
-            return v if isinstance(v, dict) else {}
-        except ValueError:
-            continue
-    return {}
-
-
-def run_script(args, what, timeout, env=None):
-    """D180: a script the server runs for a request. A timeout is a 504 in words; the run itself is returned."""
-    try:
-        return subprocess.run(
-            args, env=env, capture_output=True, text=True, timeout=timeout
-        )
-    except subprocess.TimeoutExpired:
-        log.warning("%s ran longer than %s seconds and was stopped", what, timeout)
-        raise HttpError(
-            504, "script_timeout", f"{what} took too long and was stopped."
-        ) from None
-
-
-def script_failed(r, what):
-    """D180: a script that refused says why in its own words (400); one that crashed is a 500 in plain words, its traceback
-    in the server's log, never on the page."""
-    got = _last_json(r.stdout)
-    err = got.get("error") or _last_json(r.stderr).get("error")
-    if err:
-        return HttpError(400, "bad_request", str(err))
-    log.warning("%s failed (exit %s): %s", what, r.returncode, (r.stderr or "")[-2000:])
-    return HttpError(500, "script_failed", f"{what} failed. The server log says why.")
-
-
 def finding_key(f):
-    """The setup key a detector row was raised by (live|COIN|autopsy|KEY|...), or None for a forming, near or older row."""
+    """The setup key a detector row was raised by (live|COIN|KEY|...), or None for a row that is not the detector's."""
     parts = str(f.get("id") or "").split("|")
-    return parts[3].lower() if len(parts) > 4 and parts[2] == "autopsy" else None
+    return parts[2].lower() if len(parts) > 3 and parts[0] == "live" else None
 
 
 def archived(f):
@@ -1267,10 +988,6 @@ def archived(f):
     in the file, its review kept in Reviews."""
     if f.get("source") != "live":
         return False
-    if str(f.get("id") or "").split("|")[2:3] in (["london"], ["london-forming"]):
-        return (
-            os.environ.get("NEXUS_LONDON_SETUP") != "1"
-        )  # D165: the London setup left the detector
     k = finding_key(f)
     keys = active_setup_keys()
     # D183: a setups file that holds no setup (the archive of the setups built on broken levels) means every setup left; a
@@ -2109,7 +1826,7 @@ def report_trades():
                     "reviewId": e.get("reviewId"),
                 }
             )
-    # D153, D154: the forward test (the detector's trades, source live) and the backtest (the program's trades, source autopsy),
+    # D153, D154: the forward test (the detector's trades, source live) and the backtest (the program's trades, source backtest),
     # each with its result; the variants of a family that saw the same entry are one trade (edge_stats.families counts them the
     # same way), a stop moved in hindsight never counts
     out.extend(memo("report_findings", _report_findings))
@@ -2123,7 +1840,7 @@ def _report_findings():
     out = []
     seen = set()
     for f in forward_findings():  # D176: one trade per take and per coin at a time
-        part = {"live": "forward", "autopsy": "backtest"}.get(f.get("source"))
+        part = {"live": "forward", "backtest": "backtest"}.get(f.get("source"))
         if not part:
             continue
         r = f.get("result") or {}
@@ -2680,24 +2397,6 @@ def background_work(retry=60.0, started=None):
         FastSettle(
             log=console_log.job("settle")
         ).start()  # D180: the trader's own trade ends the moment a wick touches
-    # D164: the backtest refreshed once a day at 04:40 Berlin (tools/refresh-backtest.py), when the history exists
-    if (
-        candles().local is not None
-        and os.environ.get("NEXUS_BACKTEST_REFRESH", "1") != "0"
-    ):
-        global REFRESHER
-        REFRESHER = backtest_refresh.Refresher(
-            COCKPIT_DIR,
-            PORT,
-            fresh=history_fresh,
-            log=console_log.job("refresh"),
-            setups_file=SETUPS_FILE,
-        )
-        # D168, the trader: "I don't want stuff to be automatic anymore": the refresh runs at the trader's button (the Improve
-        # page); its daily clock only with NEXUS_REFRESH_DAILY=1
-        REFRESHER.history_path = os.path.join(JOURNAL_DIR, "improve-history.jsonl")
-        if os.environ.get("NEXUS_REFRESH_DAILY") == "1":
-            REFRESHER.start()
     # D160: every forward loss in review is reviewed by Claude by itself, a few at a time
     # D165, the trader (2026-10-20): "automatic review with Claude, that should be removed": off; NEXUS_AUTO_REVIEW=1 brings it back
     if os.environ.get("NEXUS_AUTO_REVIEW") == "1":
@@ -2889,11 +2588,9 @@ def entry_state(trade):
     kept beside the trade's picture, read again when the entry moves. None without a history (a test server)."""
     if not has_history():
         return None
-    # the version first: a state kept by an older engine is worked out again (v2: a break names its candle's open; v4 to v6: D133, the
-    # liquidity swept and the gaps come back into by the minutes; v3: the FVGs
-    # as the chart draws them, D111)
-    # D130: worked out to when the order was set
-    key = f"v6|{trade['coin']}|{lab_eyes.order_at(trade)}|{float(trade['entry']):.10g}"
+    # the version first: a state kept by an older engine is worked out again (v7: no RSI and no S/R channel), worked out to
+    # when the order was set
+    key = f"v7|{trade['coin']}|{lab_eyes.order_at(trade)}|{float(trade['entry']):.10g}"
     path = os.path.join(
         EYES_DIR,
         "state-" + re.sub(r"[^A-Za-z0-9]+", "_", str(trade["id"]))[:80] + ".json",
@@ -3697,7 +3394,7 @@ def reviewer_status():
 def finding_of_trade(trade_id):
     """D160: the system trade a review was made from (a forward or a backtest trade), or None for the trader's own."""
     for f in lab_store.findings(LAB_DIR):
-        if f.get("tradeId") == trade_id and f.get("source") in ("live", "autopsy"):
+        if f.get("tradeId") == trade_id and f.get("source") in ("live", "backtest"):
             return f
     return None
 
@@ -4200,24 +3897,6 @@ class AppHandler(BaseHTTPRequestHandler):
         ):  # D160: Claude's reviews of the forward losses
             self._json(200, reviewer_status())
         elif (
-            parsed.path == "/api/backtest/refresh"
-        ):  # D164: the nightly refresh's last run
-            self._json(
-                200,
-                dict(REFRESHER.status(), on=True)
-                if REFRESHER is not None
-                else {"on": False, "running": False},
-            )
-        elif (
-            parsed.path == "/api/improve"
-        ):  # D168: the Improve page: the job running, the last results, the history
-            self._json(
-                200,
-                dict(REFRESHER.improve_status(), on=True)
-                if REFRESHER is not None
-                else {"on": False, "running": None, "history": []},
-            )
-        elif (
             parsed.path == "/api/backtest/setups"
         ):  # D151: the setups the detector runs, for the Backtest's diagrams
             setups = running_setups()
@@ -4579,8 +4258,6 @@ class AppHandler(BaseHTTPRequestHandler):
             self._json(200, {"settings": set_settings(self.read_json_body())})
         elif parsed.path == "/api/notes":  # D148: the notes of the day
             self._json(200, set_note(self.read_json_body()))
-        elif parsed.path == "/api/research/question":
-            self._json(200, research_question(self.read_json_body()))
         elif parsed.path == "/api/alerts/fired":
             self._json(200, {"alert": alert_fired(self.read_json_body())})
         elif parsed.path == "/api/alerts/delete":
@@ -4609,81 +4286,28 @@ class AppHandler(BaseHTTPRequestHandler):
             self._json(200, propose_verdict(self.read_json_body()))
         elif (
             parsed.path == "/api/lab/findings/import"
-        ):  # D134: the finder's run (cockpit/tools/find-setups.js --post)
+        ):  # a book of an idea study (research/ideas/lib/post_books.py), or the detector's run
             # D174: the system's four years of trades (about 16 MB), sent from this computer by the research's import
             body = self.read_json_body(64 * 1024 * 1024) or {}
             items = body.get("findings")
-            if (body.get("source") or "finder") == "live" and isinstance(items, list):
+            if (body.get("source") or "backtest") == "live" and isinstance(items, list):
                 items = live_keep(items)
             self._json(
                 200,
                 lab_call(
                     lab_store.import_findings,
                     items,
-                    body.get("source") or "finder",
+                    body.get("source") or "backtest",
                 ),
             )
         elif parsed.path == "/api/lab/findings/take":
             body = self.read_json_body() or {}
             finding, trade = lab_call(lab_store.take_finding, body.get("id"))
             self._json(200, {"finding": finding, "trade": trade})
-        elif parsed.path in (
-            "/api/setups/test",
-            "/api/setups/apply",
-        ):  # D165: a change tested, a version applied
-            self._json(
-                200, setup_version(self.read_json_body(), parsed.path.rsplit("/", 1)[1])
-            )
         elif (
             parsed.path == "/api/lab/reviewer/reset"
         ):  # D162: the reviews deleted and done again
             self._json(200, reset_claude_reviews())
-        elif (
-            parsed.path == "/api/backtest/refresh"
-        ):  # D164: a refresh now, at the trader's word
-            body = self.read_json_body() or {}
-            if REFRESHER is None:
-                raise HttpError(
-                    409,
-                    "no_refresh",
-                    "This server does not keep the data: the refresh runs on the one that does.",
-                )
-            refresher_ready("backtest")
-            self._json(200, {"started": REFRESHER.start_now(dry=bool(body.get("dry")))})
-        elif (
-            parsed.path == "/api/improve/proposal"
-        ):  # D169: Use it on a proposal of Improve from the losses
-            self._json(200, use_proposal(self.read_json_body()))
-        elif (
-            parsed.path == "/api/improve/run"
-        ):  # D168: one of the trader's three buttons
-            job = str((self.read_json_body() or {}).get("job") or "")
-            if REFRESHER is None:
-                raise HttpError(
-                    409,
-                    "no_refresh",
-                    "This server does not keep the data: the jobs run on the one that does.",
-                )
-            if job not in backtest_refresh.JOBS:
-                raise HttpError(
-                    400, "bad_request", "Say which job: backtest, use or check."
-                )
-            if job == "use" and not (
-                (backtest_refresh.candidate_last() or {}).get("usable")
-            ):
-                raise HttpError(
-                    409,
-                    "not_usable",
-                    "There is no candidate to use: run the backtest first, or read why it is not usable.",
-                )
-            refresher_ready(job)
-            if not REFRESHER.start_job(job):
-                raise HttpError(
-                    409,
-                    "busy",
-                    f"{backtest_refresh.JOBS[REFRESHER.job]['name'] if REFRESHER.job else 'A job'} is running. Wait until it ends.",
-                )
-            self._json(200, {"started": job})
         elif (
             parsed.path == "/api/lab/findings/untake"
         ):  # D158: out of review, the system's trade stays

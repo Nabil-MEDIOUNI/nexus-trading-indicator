@@ -57,7 +57,7 @@ class PerformanceTests(base.ServerCase):
         rows = [
             {
                 "id": f"found|BTC|{i}|1|a",
-                "source": "autopsy",
+                "source": "backtest",
                 "coin": "BTC",
                 "side": 1,
                 "setup": "A: x, y",

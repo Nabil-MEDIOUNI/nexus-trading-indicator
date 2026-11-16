@@ -4,13 +4,13 @@
 // detector's trades), Backtest (the families, the found trades, the research), Reviews (the trader's own trades), Chart and
 // Statistics, with Settings behind the gear. A trade of any list opens the same review page (the Review's panel, "lab"):
 // /forward/trade/<id>, /backtest/trade/<id>, /trade/<id>. The Journal of hand logged trades keeps its address, out of the rail.
-const MAIN_TABS = [["day", "railToday", "dayTab"], ["today", "railChart", "todayTab"], ["chart", "railChart", "chartTab"], ["journal", "railForward", "journalTab"], ["lab", "railReviews", "labTab"], ["setups", "railBacktest", "setupsTab"], ["reports", "railStats", "reportsTab"], ["help", "helpBtn", "helpTab"], ["improve", "railImprove", "improveTab"], ["accounts", "railAccounts", "accountsTab"], ["research", "railBacktest", "researchTab"], ["settings", "settingsBtn", "settingsTab"]];
+const MAIN_TABS = [["day", "railToday", "dayTab"], ["today", "railChart", "todayTab"], ["chart", "railChart", "chartTab"], ["journal", "railForward", "journalTab"], ["lab", "railReviews", "labTab"], ["reports", "railStats", "reportsTab"], ["help", "helpBtn", "helpTab"], ["improve", "railImprove", "improveTab"], ["accounts", "railAccounts", "accountsTab"], ["research", "railBacktest", "researchTab"], ["settings", "settingsBtn", "settingsTab"]];
 // the three lists of trades share the review page (the trader, 2026-10-18: "the chart next to the trades, I can switch between
 // trades fast"): Forward test the detector's trades, Backtest the found ones, Reviews the trader's own
 const AREAS = {
   today: { btn: "railToday", views: [["day", "/"], ["lab:live", "/"]] }, // Live: the detector's open trades, each opens at /live/trade/<id>
   forward: { btn: "railForward", views: [["lab:forward", "/forward"], ["journal", "/journal"]] },
-  backtest: { btn: "railBacktest", views: [["lab:found", "/backtest"], ["research", "/backtest/research"], ["setups", "/backtest/setups"]] },
+  backtest: { btn: "railBacktest", views: [["lab:found", "/backtest"], ["research", "/backtest/research"]] },
   reviews: { btn: "railReviews", views: [["lab:all", "/reviews"]] },
   chart: { btn: "railChart", views: [["chart", "/chart"], ["today", "/chart"]] },
   stats: { btn: "railStats", views: [["reports", "/stats"]] },
@@ -19,9 +19,9 @@ const AREAS = {
   settings: { btn: "settingsBtn", views: [["settings", "/settings"]] },
   help: { btn: "helpBtn", views: [["help", "/help"]] }, // D182: Help is a page, each setup family with its picture and its words
 };
-const PATH_VIEW = { "/": "day", "/live": "day", "/forward": "lab:forward", "/journal": "journal", "/backtest": "lab:found", "/backtest/found": "lab:found", "/backtest/research": "research", "/backtest/setups": "setups", "/reviews": "lab:all", "/review": "lab:all", "/chart": "chart", "/stats": "reports", "/improve": "improve", "/accounts": "accounts", "/settings": "settings" };
+const PATH_VIEW = { "/": "day", "/live": "day", "/forward": "lab:forward", "/journal": "journal", "/backtest": "lab:found", "/backtest/found": "lab:found", "/backtest/research": "research", "/reviews": "lab:all", "/review": "lab:all", "/chart": "chart", "/stats": "reports", "/improve": "improve", "/accounts": "accounts", "/settings": "settings" };
 // the addresses of before D153, forwarded (D91, D93, D146, D148)
-const PAGE_ALIAS = { "/plan": "day", "/today": "day", "/trade/plan": "day", "/setups/live": "day", "/journal/reviews": "lab:all", "/trade": "chart", "/playbook": "lab:found", "/setups": "lab:found", "/setups/found": "lab:found", "/research": "research", "/analytics": "reports", "/reports": "reports", "/journal/stats": "reports" };
+const PAGE_ALIAS = { "/backtest/setups": "lab:found", "/plan": "day", "/today": "day", "/trade/plan": "day", "/setups/live": "day", "/journal/reviews": "lab:all", "/trade": "chart", "/playbook": "lab:found", "/setups": "lab:found", "/setups/found": "lab:found", "/research": "research", "/analytics": "reports", "/reports": "reports", "/journal/stats": "reports" };
 const tabNow = () => (MAIN_TABS.find(([, , panel]) => !$(panel).hidden) || MAIN_TABS[2])[0];
 // the view on screen: the panel, for the Review's panel with its list
 function viewNow() {
@@ -51,7 +51,6 @@ function showTab(name, push) {
   if (window.ImproveView) { if (name === "improve") ImproveView.show(); else ImproveView.hide(); }
   if (window.AccountsView) { if (name === "accounts") AccountsView.show(); else AccountsView.hide(); } // D179
   if (name === "research" && window.ResearchView) ResearchView.show(); // D143: the research folder, read
-  if (name === "setups" && window.PlaybookView) PlaybookView.show();
   if (window.HelpView) { if (name === "help") HelpView.show(); else HelpView.hide(); } // D182
   if (window.PlanView) { if (name === "today" || (name === "chart" && window.ChartDesk && ChartDesk.panel === "plan")) PlanView.show(); else PlanView.hide(); } // D148: the plan lives in the Chart's Plan panel
   document.documentElement.dataset.tab = name;
@@ -74,7 +73,7 @@ const AREA_TITLE = { today: "Live", forward: "Forward", backtest: "Backtest", re
 const CHART_TF_NAME = { "1h": "1H", "4h": "4H", "1d": "D", "1w": "W", "1M": "M" };
 function paintTitle() {
   const tab = tabNow();
-  if (tab === "settings" || tab === "help" || tab === "setups" || tab === "research") return; // these pages name their part themselves
+  if (tab === "settings" || tab === "help" || tab === "research") return; // these pages name their part themselves
   if (tab === "journal") return setTitle("Journal");
   if (tab === "chart" || tab === "today") { const v = typeof ChartView !== "undefined" && ChartView.view; return setTitle(v && v.coin ? `${v.coin}USD ${CHART_TF_NAME[v.tf] || v.tf}` : "", "Chart"); }
   if (tab === "lab") return setTitle(typeof LabView !== "undefined" && LabView.titlePart ? LabView.titlePart() : "", AREA_TITLE[areaOf(viewNow())]);

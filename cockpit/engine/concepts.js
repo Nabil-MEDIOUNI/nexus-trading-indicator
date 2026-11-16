@@ -2,13 +2,13 @@
 //   drawnAt  where it sits on the chart (a swing high sits on the candle that made the high)
 //   knownAt  the moment it became known: the close of the candle that confirmed it. The map at time t is every event with
 //            knownAt <= t, so nothing ever uses what was not known yet (the cut test in tests/concepts-map.test.js proves it).
-// Continuous values (EMA channel, RSI) are series: one value per closed candle, known at its close.
+// The EMA channel is a series: one value per closed candle, known at its close.
 //
 // Every concept runs the Nexus maths already proven against TradingView (engine/market.js, engine/nexus-overlay.js), on closed
 // candles of one timeframe, oldest first: { time, open, high, low, close }. Pure, no DOM, no network, no clock.
 //
 //   events(bars, tf)  -> [{ id, concept, kind, tf, drawnAt, knownAt, ... }], sorted by knownAt then id
-//   series(bars, tf)  -> { ema: [{ t, knownAt, fast, slow, state }], rsi: [{ t, knownAt, value }] }
+//   series(bars, tf)  -> { ema: [{ t, knownAt, fast, slow, state }] }
 //   warmupBars(concept, tf)  candles before which a run started from a window may still differ from the full history
 (function (root, factory) {
   if (typeof module === "object" && module.exports) module.exports = factory(require("./market.js"), require("./nexus-overlay.js"), require("./fvg.js"));
@@ -20,7 +20,7 @@
   // The pivot length of the swing structure: the trader's chart uses 10 on every timeframe (decision D20).
   const swingLen = (tf) => (TF_MS[tf] < 60 * MIN ? ST.lowerLen : ST.swingLen);
   // Candles after which a run started from a window gives the same events as the full history (measured by the warm-up test).
-  const WARMUP = { swing: 400, internal: 50, equal: 1200, session: 0, period: 2, fvg: 25, ema: 300, rsi: 300 };
+  const WARMUP = { swing: 400, internal: 50, equal: 1200, session: 0, period: 2, fvg: 25, ema: 300 };
   // Sessions need days, not candles: a session's high or low stays open until it is taken, for its 3 most recent sessions of
   // each kind (the indicator's Session Pivot Line Limit), so 4 days of candles hold everything a session event depends on.
   const WARMUP_MS = { session: 4 * 86400000 };
@@ -148,11 +148,8 @@
   }
 
   function series(bars, tf) {
-    const ms = TF_MS[tf], e = E.emaChannelSeries(bars, ST.emaSlow, ST.emaFast), r = E.rsiSeries(bars, 14);
-    return {
-      ema: bars.map((b, i) => ({ t: b.time, knownAt: b.time + ms, fast: e[i].fast, slow: e[i].slow, state: e[i].state })),
-      rsi: bars.map((b, i) => ({ t: b.time, knownAt: b.time + ms, value: r[i] })).filter((x) => x.value !== null),
-    };
+    const ms = TF_MS[tf], e = E.emaChannelSeries(bars, ST.emaSlow, ST.emaFast);
+    return { ema: bars.map((b, i) => ({ t: b.time, knownAt: b.time + ms, fast: e[i].fast, slow: e[i].slow, state: e[i].state })) };
   }
 
   // The map at time t, for one timeframe: what was known then. events: the output of events(); series: the output of series().
@@ -161,7 +158,7 @@
     const last = (arr) => { let lo = 0, hi = arr.length; while (lo < hi) { const m = (lo + hi) >> 1; if (arr[m].knownAt <= t) lo = m + 1; else hi = m; } return lo ? arr[lo - 1] : null; };
     const lastOf = (pred) => { for (let i = known.length - 1; i >= 0; i--) if (pred(known[i])) return known[i]; return null; };
     const bias = lastOf((e) => e.kind === "bias"), brk = lastOf((e) => e.kind === "choch" || e.kind === "bos"), ema = ser ? last(ser.ema) : null;
-    return { t, events: known, swingBias: bias ? bias.dir : 0, internal: brk ? brk.dir : 0, ema: ema ? ema.state : null, emaValues: ema, rsi: ser ? last(ser.rsi) : null };
+    return { t, events: known, swingBias: bias ? bias.dir : 0, internal: brk ? brk.dir : 0, ema: ema ? ema.state : null, emaValues: ema };
   }
 
   // The chart candle inside an hour that made its extreme (the indicator's f_ms_projectTime): below 1H a 1H swing is drawn on it.

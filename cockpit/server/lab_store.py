@@ -1659,7 +1659,7 @@ KILLZONES = (
     "Out2",
     "Out3",
     "Asia",
-)  # Asia: the autopsy program's setups trade every window (D145)
+)
 
 
 def _findings_path(lab_dir):
@@ -1979,8 +1979,8 @@ def _finding(x):
         ),
         # D136: a loser shown with the stop that would have held, in hindsight (its facts say what it was)
         "adjusted": bool(x.get("adjusted")),
-        # D137: which run found it ("finder": the London and New York finder, "edge": the session edge program)
-        "source": x.get("source") if x.get("source") in FINDING_SOURCES else "finder",
+        # which run found it: a posted book ("backtest") or the detector ("live")
+        "source": x.get("source") if x.get("source") in FINDING_SOURCES else "backtest",
         # the trading style (docs/styles/design.md): Quick, Intraday or Multi-day. A trade that names none is an Intraday trade
         "style": styles.style_of(x),
         "status": "new",
@@ -2004,11 +2004,9 @@ INDICATOR_KEYS = (
 )
 
 FINDING_SOURCES = (
-    "finder",
-    "edge",
-    "autopsy",  # the autopsy program's setups (D145)
-    "live",
-)  # D143: "live" is the detector's, forming, entry, active or closed
+    "backtest",  # the books an idea study posts (cockpit/research/ideas/lib/post_books.py)
+    "live",  # the detector's, forming, entry, active or closed
+)
 
 
 SHOWN_LATE_MS = (
@@ -2016,7 +2014,7 @@ SHOWN_LATE_MS = (
 )  # D173: two detector runs and some: a trade shown later than this was not seen in time
 
 
-def import_findings(lab_dir, items, source="finder"):
+def import_findings(lab_dir, items, source="backtest"):
     """A run of one source (D137: the finder, the session edge program): its findings replace the ones of the same source the
     trader has not touched yet; a finding taken or set aside keeps its state, and the other source's findings stay. Returns the
     counts."""
@@ -2035,7 +2033,7 @@ def import_findings(lab_dir, items, source="finder"):
             x
             for x in old.values()
             if x.get("status") != "new"
-            or (x.get("source") or "finder") != source
+            or (x.get("source") or "backtest") != source
             # D153: the forward record: a detected trade with a position stays when it leaves the detector's two day window
             or (
                 source == "live"
@@ -2073,7 +2071,7 @@ def import_findings(lab_dir, items, source="finder"):
             # first showed, kept on the trade, so the forward test says how long each trade could be seen coming
             formed = {}
             for x in old.values():
-                if "autopsy-forming" in str(x.get("id")) and x.get("foundAt"):
+                if not x.get("entry") and x.get("touchAt") and x.get("foundAt"):
                     k = (x["coin"], x.get("touchAt"), _family(x.get("setup")))
                     formed[k] = min(formed.get(k, x["foundAt"]), x["foundAt"])
             fresh = [

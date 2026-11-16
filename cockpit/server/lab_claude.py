@@ -2,7 +2,8 @@
 so Claude does not have to, and the prompt. Pure: no files, no HTTP, no Claude call (server.py asks Claude with the prompt).
 
 The chart at the entry is the page's NexusChart.snapshot() plus the Nexus table, taken in the replay at the entry moment:
-swingPoints, breaks, levels, equalHighsLows, fvgs, liquidityLevels, rsi14, volume, lastCandles, nexusTable, drawings."""
+swingPoints, breaks, levels, equalHighsLows, fvgs, liquidityLevels, volume, lastCandles, nexusTable, drawings. The RSI pane and
+the S/R channels are chart layers only: Claude never reads them."""
 
 import json
 import re
@@ -77,9 +78,6 @@ def named_levels(chart, drawings=None):
                 + (" (closed through)" if x.get("closedThrough") else ""),
             )
         )
-    for x in chart.get("srChannels") or []:
-        levels.append((x["top"], f"{x.get('name') or 'S/R'} top"))
-        levels.append((x["bottom"], f"{x.get('name') or 'S/R'} bottom"))
     for x in chart.get("breaks") or []:
         levels.append((x["price"], f"{x['label']} {x.get('direction', '')}".strip()))
     levels += drawing_levels(
@@ -418,10 +416,7 @@ def entry_read(trade, chart, drawings=None):
         return out
     levels = named_levels(chart, drawings)
     gaps = chart.get("fvgs") or []
-    zones = [(g["name"], g["bottom"], g["top"]) for g in gaps] + [
-        (x.get("name") or "S/R", x["bottom"], x["top"])
-        for x in chart.get("srChannels") or []
-    ]
+    zones = [(g["name"], g["bottom"], g["top"]) for g in gaps]
     out["entryIn"] = [n for n, lo, hi in zones if lo <= e <= hi][:4]
     out["targetIn"] = [n for n, lo, hi in zones if lo <= t <= hi][:4]
     out["stopIn"] = [n for n, lo, hi in zones if lo <= s <= hi][:4]
@@ -466,8 +461,8 @@ def compact_chart(chart):
     """The chart without what Claude does not need (the drawings stay: they are the trader's notes)."""
     if not chart:
         return None
-    keep = ("moment", "timeframe", "nexusTable", "rsi14", "volume", "lastCandles", "fvgs", "levels", "breaks", "swingPoints",
-            "liquidityLevels", "srChannels", "equalHighsLows", "drawings")  # fmt: skip
+    keep = ("moment", "timeframe", "nexusTable", "volume", "lastCandles", "fvgs", "levels", "breaks", "swingPoints",
+            "liquidityLevels", "equalHighsLows", "drawings")  # fmt: skip
     return {k: chart[k] for k in keep if chart.get(k) not in (None, [], {})}
 
 
@@ -483,15 +478,15 @@ SNAP_NAME = {
 
 
 def fresh_chart(chart, state):
-    """The snapshot kept at Go with its FVG, liquidity and S/R lists worked out fresh from EVERY TIMEFRAME AT THE ENTRY (D103):
+    """The snapshot kept at Go with its FVG and liquidity lists worked out fresh from EVERY TIMEFRAME AT THE ENTRY (D103):
     the kept lists are the chart of that day, for the timeframe open then (the SOL review of 4 Oct held a 15m liquidity level
     price had closed through 38 times since). Named as the chart names them, so the entry read and the line read them alike."""
     if not chart or not state:
         return chart
-    fvgs, liq, sr = [], [], []
+    fvgs, liq = [], []
     for tf, f in state.items():
         nm = SNAP_NAME.get(tf)
-        # what the chart draws: FVG, Liquidity Swings and S/R from 15m up (below it they are noise the chart never shows; Claude
+        # what the chart draws: FVG and Liquidity Swings from 15m up (below it they are noise the chart never shows; Claude
         # still reads every timeframe in EVERY TIMEFRAME AT THE ENTRY)
         if not nm or tf in ("1m", "5m"):
             continue
@@ -527,11 +522,6 @@ def fresh_chart(chart, state):
                 if x.get("sweptAt") is not None:
                     one["sweptAt"] = x["sweptAt"]
                 liq.append(one)
-        for c in (f.get("sr") or {}).values():
-            if c:
-                sr.append(
-                    {"name": f"S/R ({nm})", "top": c["top"], "bottom": c["bottom"]}
-                )
     # fvgsFrom: the gaps are the entry read's, by the chart's rule (D111): the readers take them, never the map's raw ones
     # formingFvgs (D127): the gaps the chart drew still forming at the entry, the snapshot's own: no FVG yet (the entry state
     # has none), but the chart showed them, so the target's zones say them as forming
@@ -540,7 +530,6 @@ def fresh_chart(chart, state):
         chart,
         fvgs=fvgs,
         liquidityLevels=liq,
-        srChannels=sr,
         fvgsFrom="state",
         formingFvgs=forming,
     )
@@ -762,7 +751,7 @@ def state_text(state, trade):
         f = state.get(tf)
         if not f:
             continue
-        sw, it, em, rsi = f["swing"], f["internal"], f["ema"], f["rsi"]
+        sw, it, em = f["swing"], f["internal"], f["ema"]
         piv = ", ".join(
             f"{x['label']} {x['price']:g} ({when(x['at'])})"
             for x in sw.get("last") or []
@@ -777,12 +766,7 @@ def state_text(state, trade):
                 if br
                 else ""
             ),
-            f"EMA channel {em['state']}; RSI {rsi['value']}"
-            + (
-                f", last divergence {rsi['divergence']['kind']} (known {when(rsi['divergence']['known'])})"
-                if rsi.get("divergence")
-                else ""
-            ),
+            f"EMA channel {em['state']}",
         ]
         g = f["fvg"]
 
@@ -823,22 +807,6 @@ def state_text(state, trade):
             )
             if any(lq.values())
             else "Liquidity Swings: none untaken near"
-        )
-        sr = f["sr"]
-        z = lambda c: f"{c['bottom']:g} to {c['top']:g}"  # noqa: E731
-        rows.append(
-            "S/R channels: "
-            + "; ".join(
-                x
-                for x in [
-                    f"entry inside {z(sr['inside'])}" if sr.get("inside") else "",
-                    f"above {z(sr['above'])}" if sr.get("above") else "",
-                    f"below {z(sr['below'])}" if sr.get("below") else "",
-                ]
-                if x
-            )
-            if any(sr.values())
-            else "S/R channels: none"
         )
         v = f["volume"]
         legs = v.get("legs")
@@ -1025,7 +993,7 @@ def picture_text(
     it settled and what was already asked."""
     dump = lambda x: json.dumps(x, separators=(",", ":"))  # noqa: E731
     now = compact_chart(chart_now)
-    # D103: the snapshot kept at Go with the trade's own position and its FVG, liquidity and S/R lists worked out fresh
+    # the snapshot kept at Go with the trade's own position and its FVG and liquidity lists worked out fresh
     entry_chart = fresh_chart(
         with_trade_position(trade.get("entryChart"), trade), state
     )
@@ -1077,7 +1045,7 @@ story of the trade along this line)
 {moments_text(line)}
 
 AROUND THE TRADE (worked out from the candles, exact; every clock time is Berlin time: the sessions with their highs and lows,
-every name each price carries, what each timeframe last did at those levels, the EMA channel and the RSI of each timeframe at
+every name each price carries, what each timeframe last did at those levels, the EMA channel of each timeframe at
 the entry, and how the trade went after its entry. The part after the entry is hindsight: use it to teach, never to judge the
 entry.)
 {dump(around) if around else "(no candles)"}
@@ -1092,7 +1060,7 @@ THE ENTRY READ (where the entry, the stop and the target sit against the chart a
 {dump(story_) if story_ else "(no candles)"}
 
 THE CHART AT THE ENTRY (Nexus and the other indicators as data: structure, levels, FVGs with whether each was still forming,
-liquidity, S/R, EMA, RSI, volume, the trader's drawings; times here are UTC; nothing after the entry. It was kept when the
+liquidity, EMA, volume, the trader's drawings; times here are UTC; nothing after the entry. It was kept when the
 trader pressed Go, by the chart of that day and for the timeframe open then: where it differs from EVERY TIMEFRAME AT THE
 ENTRY, that one holds, it is worked out fresh; the position in it is the trade's own)
 {dump(at_entry) if at_entry else "(not stored yet)"}
@@ -1191,7 +1159,7 @@ and what price did after when that teaches something. Say a timeframe when it ma
 what does not belong to this trade's idea, even when the system saw it.
 Read the chart top down, as the trader does: the structure of the higher timeframes first (Daily, 4H, 1H swing and
 internal), then the levels nearest the price above and below it (today's sessions, the previous day's and 4H levels, the
-liquidity and the S/R zones there), then the trade's own timeframe. Today's Asia and London are what count in a London trade;
+liquidity there), then the trade's own timeframe. Today's Asia and London are what count in a London trade;
 yesterday's New York sessions are far behind them and are named only when nothing of today is at that price.
 THE TALK IS THE TRADER'S OWN ACCOUNT (D84): when the two of you talked the trade through (THE CONVERSATION below), tell
 the story along it: what the trader saw and why they took the trade, what you settled, in their words, each at its minute in
@@ -1677,7 +1645,7 @@ def phrase_prompt(
     return f"""A day trader is reviewing a trade in the Nexus Cockpit's Review and wrote this quickly. Rewrite it clearly in the
 trader's own voice (first person), plain English, short sentences, no em dashes, at most 120 words; a question stays a question.
 Keep every point and its meaning; add nothing, no advice, no judgement; keep their trading terms (CHoCH, BOS, FVG, sweep,
-liquidity, killzone, HH, HL, LH, LL, S/R). Use what is below only to get the names of levels, the timeframes and the clock
+liquidity, killzone, HH, HL, LH, LL). Use what is below only to get the names of levels, the timeframes and the clock
 times right where the trader meant them: never to add a point they did not make. Answer with the rewritten text only.
 
 {picture_text(trade, around, line, ground, others, story_, checks=checks, state=state)}
@@ -1693,8 +1661,7 @@ COCKPIT = """THE COCKPIT: what the trader and you have. Read everything by these
   previous 4H, previous day and previous week high and low. The equal highs and equal lows. The Market Direction Table: one row per
   timeframe from Weekly to 1m with internal, swing and EMA.
 - Also in Nexus: the trader's FVG (a strong middle candle and a gap of at least 0.1 percent, drawn until price comes back into
-  it), Liquidity Swings (levels drawn until taken), S/R channels, and the RSI pane (RSI 14 with its divergence). Volume under the
-  chart.
+  it), Liquidity Swings (levels drawn until taken). Volume under the chart.
 - The drawing tools, the trader's and yours: horizontal ray (DO: show), zone (DO: box), leg, a line between two points (DO:
   leg), fib with the trader's levels, 1 at the leg's start, 0 at its end, 0.5 the entry, -0.236 and -0.618 the targets (DO: fib),
   long and short position (the trade's own, DO: try for another stop or target), and measure (price, percent, candles, time and R
@@ -1710,7 +1677,7 @@ You are at the chart with the trader. They know this trade: never describe it ba
 - Lay it out one point a line: a point with a label leads with it ("The checklist backs it:", "Against it:", "Unlike Sun 4
   Oct,"), each on its own line; the closing question alone on the last line.
 - Read top down, as the trader does: higher timeframes' structure, then the levels nearest the price above and below it
-  (today's sessions, the previous day's and 4H levels, the liquidity and the S/R zones), then the trade's timeframe.
+  (today's sessions, the previous day's and 4H levels, the liquidity), then the trade's timeframe.
   Yesterday's New York sessions are far behind today's Asia and London: name them only when nothing of today is there.
 - Say things by their names (the Asia high, the 5m change of character, the 0.5 of the leg) and by Berlin clock times, as
   the trader does. At most one price in the whole answer, and only when the price is the point. No ATR, no percentages.
@@ -1752,7 +1719,7 @@ before it, FOMO, revenge, anything chased or forced), and never make it a step o
   used of the 1R and by where the idea died (the sweep, the level, the leg); the target by what price did after the exit (the
   next hour's R your way is in the facts). A stop or a target that sits in noise or leaves R on the table is a DO: try.
 - EVERY TIMEFRAME AT THE ENTRY (below) is the whole chart, Weekly down to 1m, whatever the trader had open: structure, FVG,
-  Liquidity Swings, S/R, EMA, RSI and its divergence, volume. Before you say done you have read the trade against all of it:
+  Liquidity Swings, EMA, volume. Before you say done you have read the trade against all of it:
   say once, by name and timeframe, what stood against the trade or what it traded into (a Daily FVG overhead, untaken 4H
   liquidity behind the stop, a 1H bearish divergence), and when everything agreed, say that in a few words. Never list
   indicators; name only what matters for this trade.
@@ -1869,7 +1836,7 @@ DOES NOT COUNT WHEN
 {lines(sc["invalid"])}"""
 
 
-CONCEPTS = "session level, previous period level, liquidity, structure, FVG, S/R, EMA, RSI, the trader's fib, time of day, risk"
+CONCEPTS = "session level, previous period level, liquidity, structure, FVG, EMA, the trader's fib, time of day, risk"
 
 
 def script_prompt(

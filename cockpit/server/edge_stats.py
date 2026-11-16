@@ -95,8 +95,8 @@ def families(findings, setups, backtest=None):
             continue
         fam = family_of(f.get("setup"), by_name)
         style_of_fam.setdefault(fam, styles.style_of(f, known))
-        # the forward test is the detector's (live), the backtest the program's (autopsy, D145); the older Found rows are left out
-        part = {"live": "forward", "autopsy": "backtest"}.get(f.get("source"))
+        # the forward test is the detector's (live), the backtest the imported books' (backtest)
+        part = {"live": "forward", "backtest": "backtest"}.get(f.get("source"))
         # the written records stand for the rows of the families they list; another family reads its rows as before
         if not part or (part == "backtest" and fam in written):
             continue
@@ -156,14 +156,13 @@ def families(findings, setups, backtest=None):
 
 
 def setup_key(f):
-    """The setup a trade belongs to: a backtest trade's tag (found|COIN|ORDER|SIDE|TAG, base C's a1 to a5 are C1 to C5), a forward
-    trade's key (live|COIN|autopsy|KEY|ORDER|SIDE)."""
+    """The setup a trade belongs to: a backtest trade's tag (found|COIN|ORDER|SIDE|KEY), a forward trade's key
+    (live|COIN|KEY|...)."""
     p = str(f.get("id") or "").split("|")
     if p[0] == "live":
-        return p[3].lower() if len(p) > 4 and p[2] == "autopsy" else None
+        return p[2].lower() if len(p) > 3 else None
     if p[0] == "found" and len(p) >= 5:
-        t = p[-1].lower()
-        return "c" + t[1:] if t.startswith("a") and t[1:].isdigit() else t
+        return p[-1].lower()
     return None
 
 
@@ -194,7 +193,7 @@ def setups_ranked(findings, setups, fams=None, own=False):
         if not _closed(f):
             continue
         k = setup_key(f)
-        part = {"live": "forward", "autopsy": "backtest"}.get(f.get("source"))
+        part = {"live": "forward", "backtest": "backtest"}.get(f.get("source"))
         if k not in out or not part or (own and part == "backtest"):
             continue
         r = f["result"]["R"]

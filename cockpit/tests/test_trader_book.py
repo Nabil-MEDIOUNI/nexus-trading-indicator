@@ -17,7 +17,7 @@ DAY0 = (
 def t(i, coin, start, R=None, end=None, side=1):
     o = DAY0 + start * M
     return {
-        "id": f"live|{coin}|autopsy|L{i}|{o}|{side}",
+        "id": f"live|{coin}|L{i}|{o}|{side}",
         "coin": coin,
         "side": side,
         "orderAt": o,
@@ -29,7 +29,7 @@ def t(i, coin, start, R=None, end=None, side=1):
 
 def forming(i, coin, setup="A, x"):
     return {
-        "id": f"live|{coin}|autopsy-forming|{i}|1|{setup}",
+        "id": f"live|{coin}|forming|{i}|1|{setup}",
         "coin": coin,
         "side": 1,
         "setup": setup,
@@ -458,7 +458,7 @@ class PauseAndStartFresh(unittest.TestCase):
             },
             {
                 "id": "found|ALGO|1|1",
-                "source": "autopsy",
+                "source": "backtest",
                 "coin": "ALGO",
                 "orderAt": DAY0 - 86400000,
                 "entry": 1.0,

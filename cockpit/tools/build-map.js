@@ -55,7 +55,7 @@ function buildOne(hist, map, coin, tf, full, log) {
   const prev = map.prepare("SELECT version, to_t FROM built WHERE coin=? AND tf=?").get(coin, tf);
   const fresh = full || !prev || prev.version !== VERSION;
   const floor = tf === "1m" ? Date.now() - ONE_M_DAYS * 86400000 : 0;
-  const warm = Math.max(...C.CONCEPTS.map((c) => C.warmupBars(c, tf)), C.WARMUP.ema, C.WARMUP.rsi);
+  const warm = Math.max(...C.CONCEPTS.map((c) => C.warmupBars(c, tf)), C.WARMUP.ema);
   // continue: start the run a warm-up before where the last one ended; only what follows the warm-up is written
   const from = fresh ? floor : Math.max(floor, prev.to_t - (warm + 5) * ms);
   const bars = candles(hist, coin, tf, from);
@@ -89,9 +89,8 @@ function buildOne(hist, map, coin, tf, full, log) {
         }
       }
     }
-    const rsi = new Map(ser.rsi.map((x) => [x.t, x.value]));
     const sins = map.prepare("INSERT OR REPLACE INTO series VALUES (?,?,?,?,?,?,?,?)");
-    for (const x of ser.ema) if (x.t >= keepFrom) sins.run(coin, tf, x.t, x.knownAt, x.fast, x.slow, x.state, rsi.has(x.t) ? rsi.get(x.t) : null);
+    for (const x of ser.ema) if (x.t >= keepFrom) sins.run(coin, tf, x.t, x.knownAt, x.fast, x.slow, x.state, null); // the rsi column of older maps stays empty
     if (tf === "1m") map.prepare("DELETE FROM events WHERE coin=? AND tf='1m' AND drawn_at<?").run(coin, floor);
     map.prepare("INSERT OR REPLACE INTO built VALUES (?,?,?,?)").run(coin, tf, VERSION, bars[bars.length - 1].time);
     map.exec("COMMIT");

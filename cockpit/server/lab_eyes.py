@@ -1,14 +1,9 @@
-"""What Claude is given to see a trade as the trader does (docs/cockpit.md D63). Pure: no files, no HTTP (server.py gives it the
-candles).
+"""What Claude is given to see a trade as the trader does. Pure: no files, no HTTP (server.py gives it the candles).
 
-Found on the trader's SOL sell of 2026-10-04: Claude was told the price 121.27 as "P4HH" and as an S/R channel's top, never as
-the Asia high (the chart's snapshot holds no sessions), so it answered "the Asian high is not among the levels I have". It spoke
-UTC ("07:25") where the trader thinks in Berlin time ("9:25"), had five 5m candles of a trade entered on the 1m chart, and
-nothing of what the trade did after its entry.
-
-So, from the candles and exact:
+The chart's snapshot holds no sessions, speaks UTC and holds only the candles of the timeframe open then. So, from the
+candles and exact, in Berlin time as the trader reads the chart:
   sessions(rows1m, upto)        the session boxes before the entry (Asia, London, New York AM, lunch, PM) with their highs and lows
-  level_names(chart, sessions)  every name a price carries (121.27: Asia high, previous 4H high, S/R (15min) top, your fib 1)
+  level_names(chart, sessions)  every name a price carries (121.27: Asia high, previous 4H high, your fib 1)
   at_levels(rows, names)        what a timeframe's candles last did at those levels (touched to the tick, swept, closed through)
   course(trade, rows1m, names)  how the trade went: the fill, the worst and the best moment, the exit, what came after
   surroundings(...)             all of it, as one picture for the prompt
@@ -855,15 +850,15 @@ def surroundings(trade, chart, m1, by_tf, market=None):
         ],
         "timeframes": frames,
         "theTradeAfterItsEntry": course(trade, m1, live(names)),
-        # the EMA channel and the RSI of each timeframe at the entry, from the market map the chart is drawn from
-        "emaAndRsiAtTheEntry": _state(market, at) or "(no market map)",
+        # the EMA channel of each timeframe at the entry, from the market map the chart is drawn from
+        "emaAtTheEntry": _state(market, at) or "(no market map)",
     }
 
 
 def _weight(name):
     """The rank of a level in the line of moments and in what Claude is told, lowest first (D80, top down): today's session
     highs and lows, the previous day's, 4H and week's levels and swing points (0); liquidity, equal highs and lows and the
-    edges of S/R zones (1); yesterday's sessions (2). The trader's own lines and the break lines are left out: the first are
+    edges of zones (1); yesterday's sessions (2). The trader's own lines and the break lines are left out: the first are
     the trader's tools, the breaks have their own moments."""
     low = name.lower()
     if low.startswith(("your ", "bos", "choch")):
@@ -883,11 +878,6 @@ def _said_one(name):
     name = re.sub(
         r"^Liq \((\w+)\)$",
         lambda m: f"{m.group(1).replace('min', 'm')} liquidity",
-        name,
-    )
-    name = re.sub(
-        r"^S/R \((\w+)\) (top|bottom)$",
-        lambda m: f"{m.group(1).replace('min', 'm')} S/R zone {m.group(2)}",
         name,
     )
     name = re.sub(
@@ -950,7 +940,7 @@ BREAKS = {"bos": "break of structure", "choch": "change of character"}
 
 
 def _known(market, tf, at):
-    """The newest EMA and RSI of a timeframe known at a moment (the market map's series)."""
+    """The newest EMA of a timeframe known at a moment (the market map's series)."""
     for x in reversed(((market or {}).get(tf) or {}).get("series") or []):
         if x.get("knownAt") is not None and x["knownAt"] <= at:
             return x
@@ -962,10 +952,7 @@ def _state(market, at):
     for tf in ("4h", "1h", "15m", "5m", "1m"):
         x = _known(market, tf, at)
         if x:
-            out[TF_SAY[tf]] = {
-                "emaChannel": WAY.get(x.get("state"), "mixed"),
-                "rsi": None if x.get("rsi") is None else round(x["rsi"], 1),
-            }
+            out[TF_SAY[tf]] = {"emaChannel": WAY.get(x.get("state"), "mixed")}
     return out
 
 
@@ -1196,7 +1183,7 @@ def _gap_said(z, at):
 
 
 def _zone(name, word=""):
-    """ "FVG (4H)" said as "4H FVG", "S/R (15min)" as "15m S/R zone", "FVG (D)" as "Daily FVG"."""
+    """ "FVG (4H)" said as "4H FVG", "FVG (D)" as "Daily FVG"."""
     m = re.match(r"^(.*?)\s*\((.+)\)$", name or "")
     tf = m.group(2).replace("min", "m") if m else ""
     tf = {"D": "Daily", "W": "Weekly", "M": "Monthly"}.get(tf, tf)
@@ -1233,13 +1220,13 @@ def moments(trade, chart, m1, by_tf=None, market=None):
     """The trade as a line of moments the trader walks through on the chart (D68, made exact in D70). Every moment is read
     from what the chart itself is drawn from, and only from when it was known:
       the market map (market: {tf: {"events", "series"}}, server/market_map.py): structure breaks at the candle that broke,
-        swing bias changes, session levels taken, equal highs and lows, the EMA channel and the RSI
+        swing bias changes, session levels taken, equal highs and lows, the EMA channel
       the 1m candles (m1, with volume): what price did at each named level from the moment that level existed, when a
         session made its high and low, volume against the 20 candles before, the trade itself
-      the chart at the entry (chart): the names of the levels, the FVGs and the S/R zones
+      the chart at the entry (chart): the names of the levels and the FVGs
     Each: t (where the replay goes: the close of that candle), clock (Berlin time, of the candle itself), part (context,
-    before, entry, during, exit, after), kind (structure, level, ema, rsi, volume, fvg, trade) and text, in plain words with no
-    prices. A session still running has no level yet; the trader's own lines, break lines and S/R edges are left out."""
+    before, entry, during, exit, after), kind (structure, level, ema, volume, fvg, trade) and text, in plain words with no
+    prices. A session still running has no level yet; the trader's own lines and break lines are left out."""
     chart = chart or {}
     m1 = m1 or []
     at = order_at(
@@ -1390,11 +1377,6 @@ def moments(trade, chart, m1, by_tf=None, market=None):
                 f"{TF_SAY[k]} {WAY.get(x.get('state'), 'mixed')}" for k, x in state
             ),
         )
-        rsi = [
-            f"{TF_SAY[k]} {x['rsi']:.0f}" for k, x in state if x.get("rsi") is not None
-        ]
-        if rsi:
-            add(at, "context", "rsi", "RSI: " + ", ".join(rsi))
     for word, side_up in (("Above", True), ("Below", False)):
         said = around_entry(side_up)
         if said:
@@ -1525,7 +1507,7 @@ def moments(trade, chart, m1, by_tf=None, market=None):
                 f"Price took the {SESSION_SAY.get(x.get('key'), x.get('key'))} {x.get('side')}",
                 shown=t,
             )
-        # the EMA channel's last turn and the RSI's last extreme, on the trade's timeframe
+        # the EMA channel's last turn, on the trade's timeframe
         ser = [
             x for x in (market.get(tf) or {}).get("series") or [] if x["knownAt"] <= at
         ]
@@ -1540,26 +1522,6 @@ def moments(trade, chart, m1, by_tf=None, market=None):
                     shown=b["t"],
                 )
                 break
-        recent = [
-            x for x in ser if x["t"] >= at - 3 * HOUR and x.get("rsi") is not None
-        ]
-        for edge, word, beyond in (
-            (70, "above 70", lambda v: v >= 70),
-            (30, "below 30", lambda v: v <= 30),
-        ):
-            hits = [
-                b
-                for a, b in zip([None] + recent, recent)
-                if beyond(b["rsi"]) and (a is None or not beyond(a["rsi"]))
-            ]
-            if hits:
-                add(
-                    hits[-1]["knownAt"],
-                    "before",
-                    "rsi",
-                    f"{say} RSI went {word}",
-                    shown=hits[-1]["t"],
-                )
     else:
         # no market map: the structure breaks the chart showed at the entry, on the chart's own timeframe
         ctf = str(chart.get("timeframe") or tf)
@@ -1599,18 +1561,6 @@ def moments(trade, chart, m1, by_tf=None, market=None):
                 f"Entry inside a {_gap_said(z, pos)} that is still forming"
                 if still
                 else f"Entry inside the {_gap_said(z, pos)}",
-            )
-    for z in chart.get("srChannels") or []:
-        if (
-            isinstance(z.get("top"), (int, float))
-            and isinstance(z.get("bottom"), (int, float))
-            and z["bottom"] <= e <= z["top"]
-        ):
-            add(
-                pos,
-                "entry",
-                "level",
-                f"Entry inside the {_zone(z.get('name'), 'zone')}",
             )
     ms = {}
     if risk:
@@ -1785,7 +1735,6 @@ def moments(trade, chart, m1, by_tf=None, market=None):
         "fvg": 1,
         "structure": 2,
         "ema": 3,
-        "rsi": 4,
         "volume": 5,
     }  # rows of one candle: one order
 

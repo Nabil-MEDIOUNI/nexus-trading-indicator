@@ -1,18 +1,17 @@
-// D173 (plan 19.2), the trader: "The full cycle has to be stress tested. The forming to entering to closing ... I don't want you to
-// run this thing that you take hours". The day as Live recorded it, set beside the day replayed: the detector run once at the
-// day's end (it reads yesterday's and today's windows, so every trade of the day is in it) on the stored closed candles, every
-// trade it takes beside the trades the live store holds for that day, by coin, setup, side and order minute. About a minute.
+// The day as Live recorded it, set beside the day replayed: the detector run once at the day's end (it reads yesterday's and
+// today's windows, so every trade of the day is in it) on the stored closed candles, every trade it takes beside the trades the
+// live store holds for that day, by coin, setup, side and order minute. About a minute.
 //   same       Live showed it, with the replay's entry, stop and target
 //   missed     the replay takes it, Live never showed it (a run failed, the computer slept and the catch up missed it)
 //   extra      Live showed it, the replay does not take it (Live read something the closed candles do not hold)
 //   moved      both hold it, at another entry, stop or target
 //   late       Live showed it more than two runs after its order (shownLate on the trade)
-// Trades of setups that left the detector or ordered before their setup ran live (D164, D173) are history and not counted.
+// Trades of setups that left the detector or ordered before their setup ran live are history and not counted.
 //     node cockpit/tools/day-check.js [--day YYYY-MM-DD] [--coins BTC,SOL] [--out file.json]
 "use strict";
 const fs = require("fs"), path = require("path");
 const D = require("./detect-live.js");
-const T = require("./find-setups.js");
+const T = require("./history-candles.js");
 
 const DAY = 864e5;
 const a = process.argv.slice(2), arg = (k, d) => (a.includes(k) ? a[a.indexOf(k) + 1] : d);
@@ -23,7 +22,7 @@ const coins = arg("--coins") ? arg("--coins").split(",") : T.COINS;
 const read = (p, d) => { try { return JSON.parse(fs.readFileSync(p, "utf8")); } catch (e) { return d; } };
 const keys = new Set((read(path.join(SET, "setups.json"), { setups: [] }).setups || []).map((s) => String(s.key).toLowerCase()));
 const since = read(path.join(LAB, "setup-since.json"), {});
-const keyOf = (id) => { const p = String(id).split("|"); return p[0] === "live" && p[2] === "autopsy" ? p[3].toLowerCase() : null; };
+const keyOf = (id) => { const p = String(id).split("|"); return p[0] === "live" && p[2] ? p[2].toLowerCase() : null; };
 const sig = (x) => `${x.coin}|${keyOf(x.id)}|${x.side}|${x.orderAt}`;
 const said = (x) => +(+x).toPrecision(6);
 const counts = (x) => { const k = keyOf(x.id); return k && keys.has(k) && x.entry && x.orderAt >= day && x.orderAt < end && coins.includes(x.coin) && x.orderAt >= (since[k] || 0); };

@@ -3,12 +3,10 @@ answers with an empty list and a plain sentence, never an error. Run with: npm r
 
 import json
 import os
-import tempfile
 
 import test_server as base  # the shared server setup (never the real cockpit/data)
 
 server = base.server
-backtest_refresh = server.backtest_refresh
 HERE = os.path.dirname(os.path.abspath(__file__))
 COCKPIT = os.path.normpath(os.path.join(HERE, ".."))
 
@@ -45,7 +43,7 @@ class TheSetupsHome(base.ServerCase):
             json.dump({"setups": []}, f)
         code, got = self.api.call("GET", "/api/backtest/setups")
         self.assertEqual((code, got["setups"]), (200, []))
-        self.assertEqual(got["say"], backtest_refresh.NO_SETUPS)
+        self.assertEqual(got["say"], server.NO_SETUPS)
         self.assertNotIn(";", got["say"])
         code, got = self.api.call("GET", "/api/edge/families")
         self.assertEqual(code, 200)
@@ -61,64 +59,19 @@ class TheSetupsHome(base.ServerCase):
         for path in (
             "/api/lab/findings",
             "/api/live/status",
-            "/api/improve",
-            "/api/backtest/refresh",
+            "/api/edge/families",
             "/api/research/list",
         ):
             code, _ = self.api.call("GET", path)
             self.assertEqual(code, 200, path)
 
-    def test_a_change_or_a_proposal_before_the_research_is_a_sentence(self):
-        saved = (server.MAKE_VERSION, server.IMPORT_FOUND)
-        d = tempfile.mkdtemp(prefix="nexus-clean-")
-        server.MAKE_VERSION, server.IMPORT_FOUND = (
-            os.path.join(d, "make_version.py"),
-            os.path.join(d, "import_found.js"),
-        )
-        try:
-            for path, body in (
-                ("/api/setups/test", {"key": "F1", "change": "x"}),
-                ("/api/setups/apply", {"key": "F1", "change": "x"}),
-                ("/api/improve/proposal", {"key": "F1", "index": 0}),
-            ):
-                code, got = self.api.call("POST", path, body)
-                self.assertEqual(code, 409, path)
-                self.assertIn("No setup runs yet", json.dumps(got), path)
-        finally:
-            server.MAKE_VERSION, server.IMPORT_FOUND = saved
-
-    def test_the_improve_jobs_refuse_in_a_sentence_while_no_setup_runs(self):
-        was, backtest_refresh.LOCAL = (
-            backtest_refresh.LOCAL,
-            tempfile.mkdtemp(prefix="nexus-clean-"),
-        )
-        saved = server.REFRESHER
-        empty = os.path.join(backtest_refresh.LOCAL, "setups.json")
-        with open(empty, "w", encoding="utf-8") as f:
-            json.dump({"setups": []}, f)
-        try:
-            server.REFRESHER = backtest_refresh.Refresher(
-                COCKPIT,
-                8999,
-                fresh=lambda: True,
-                log=lambda *a: None,
-                setups_file=empty,
-            )
-            server.REFRESHER.history_path = os.path.join(
-                backtest_refresh.LOCAL, "h.jsonl"
-            )
-            for job in ("backtest", "check", "losses"):
-                code, got = self.api.call("POST", "/api/improve/run", {"job": job})
-                self.assertEqual(code, 409, job)
-                self.assertIn("No setup runs yet", json.dumps(got), job)
-            code, got = self.api.call("POST", "/api/backtest/refresh", {})
-            self.assertEqual(code, 409)
-            self.assertFalse(server.REFRESHER.running)
-            self.assertEqual(
-                server.REFRESHER.missing("backtest"), backtest_refresh.NO_SETUPS
-            )
-            with open(empty, "w", encoding="utf-8") as f:
-                json.dump({"setups": [{"key": "F1"}]}, f)
-            self.assertIsNone(server.REFRESHER.missing("backtest"))
-        finally:
-            server.REFRESHER, backtest_refresh.LOCAL = saved, was
+    def test_the_old_research_routes_are_gone(self):
+        for method, path in (
+            ("GET", "/api/improve"),
+            ("GET", "/api/backtest/refresh"),
+            ("POST", "/api/improve/run"),
+            ("POST", "/api/setups/test"),
+            ("POST", "/api/research/question"),
+        ):
+            code, _ = self.api.call(method, path, {} if method == "POST" else None)
+            self.assertEqual(code, 404, path)

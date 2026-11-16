@@ -30,17 +30,17 @@ class Families(unittest.TestCase):
             {"name": "A: x, 15m entry", "family": "A: x"},
         ]
         rows = [
-            f("autopsy", "A: x, 5m entry", 1.5, at=1),
+            f("backtest", "A: x, 5m entry", 1.5, at=1),
             f(
-                "autopsy", "A: x, 15m entry", 1.5, at=1
+                "backtest", "A: x, 15m entry", 1.5, at=1
             ),  # the same trade, another variant: once
-            f("autopsy", "A: x, 5m entry", -1, at=2),
+            f("backtest", "A: x, 5m entry", -1, at=2),
             f("live", "A: x, 5m entry (forming)", 1.5, at=3),
             f(
                 "live", "A: x, 5m entry", -1, at=4, adjusted=True
             ),  # hindsight: never counted
             f(None, "A: x, 5m entry", 1.5, at=5),  # the old Found list: left out
-            f("autopsy", "A: x, 5m entry", 1.5, at=6, result=None),  # not closed
+            f("backtest", "A: x, 5m entry", 1.5, at=6, result=None),  # not closed
         ]
         rows[-1]["result"] = None
         (a,) = edge_stats.families(rows, S)
@@ -55,10 +55,10 @@ class Families(unittest.TestCase):
         # docs/styles/design.md: Statistics filters the families by style. A setup's own style first, else its trades'
         S = [{"name": "Fast: a, 1m entry", "family": "Fast: a", "style": "scalp"}]
         rows = [
-            f("autopsy", "Fast: a, 1m entry", 1.5, at=1),
-            f("autopsy", "Slow: b", 1.5, at=2, style="position"),
-            f("autopsy", "Plain: c", 1.5, at=3),
-            f("autopsy", "Odd: d", 1.5, at=4, style="made up"),
+            f("backtest", "Fast: a, 1m entry", 1.5, at=1),
+            f("backtest", "Slow: b", 1.5, at=2, style="position"),
+            f("backtest", "Plain: c", 1.5, at=3),
+            f("backtest", "Odd: d", 1.5, at=4, style="made up"),
         ]
         got = {x["family"]: x["style"] for x in edge_stats.families(rows, S)}
         self.assertEqual(
@@ -75,9 +75,9 @@ class Families(unittest.TestCase):
         self.assertEqual(e["style"], "day")
 
     def test_a_large_sample_outranks_a_small_lucky_one(self):
-        rows = [f("autopsy", "Small: y", 1.5, at=i) for i in range(3)]
+        rows = [f("backtest", "Small: y", 1.5, at=i) for i in range(3)]
         rows += [
-            f("autopsy", "Big: z", 1.5 if i % 10 < 7 else -1, at=i) for i in range(300)
+            f("backtest", "Big: z", 1.5 if i % 10 < 7 else -1, at=i) for i in range(300)
         ]
         ranked = edge_stats.families(rows, [])
         self.assertEqual([r["family"] for r in ranked], ["Big: z", "Small: y"])
@@ -91,7 +91,7 @@ class FourYearRecords(unittest.TestCase):
     def test_the_written_record_replaces_the_backtest_rows_and_the_forward_test_still_counts(
         self,
     ):
-        rows = [f("autopsy", "A, x", 1.5, at=i) for i in range(3)] + [
+        rows = [f("backtest", "A, x", 1.5, at=i) for i in range(3)] + [
             f("live", "A, x", -1, at=99)
         ]
         written = [{"family": "A", "n": 400, "won": 260, "R": 250.0}]
@@ -105,14 +105,14 @@ class FourYearRecords(unittest.TestCase):
         )
 
     def test_a_family_the_records_do_not_list_reads_its_rows(self):
-        rows = [f("autopsy", "C, x", 1.5, at=i) for i in range(4)]
+        rows = [f("backtest", "C, x", 1.5, at=i) for i in range(4)]
         written = [{"family": "A", "n": 400, "won": 260, "R": 250.0}]
         got = {x["family"]: x for x in edge_stats.families(rows, [], written)}
         self.assertEqual(got["C"]["backtest"]["n"], 4)
         self.assertEqual(got["A"]["backtest"]["n"], 400)
 
     def test_a_family_with_more_evidence_ranks_first_whatever_the_rows_held(self):
-        rows = [f("autopsy", "B, x", 1.5, at=i) for i in range(50)]
+        rows = [f("backtest", "B, x", 1.5, at=i) for i in range(50)]
         written = [
             {"family": "A", "n": 900, "won": 600, "R": 500.0},
             {"family": "B", "n": 50, "won": 33, "R": 40.0},
@@ -233,7 +233,7 @@ class Reports(base.ServerCase):
             ),
         ]
         status, _ = self.api.call(
-            "POST", "/api/lab/findings/import", {"findings": rows, "source": "autopsy"}
+            "POST", "/api/lab/findings/import", {"findings": rows, "source": "backtest"}
         )
         self.assertEqual(status, 200)
         status, got = self.api.call("GET", "/api/reports/trades")
@@ -264,12 +264,12 @@ class Cache(base.ServerCase):
             "target": 1.15,
             "facts": [],
         }
-        lab_store.import_findings(lab_dir, [row], "autopsy")
+        lab_store.import_findings(lab_dir, [row], "backtest")
         a = lab_store.findings(lab_dir)
         a.append({"id": "mine"})  # the caller's own list
         self.assertEqual(len(lab_store.findings(lab_dir)), 1)
         lab_store.import_findings(
-            lab_dir, [row, dict(row, id="found|ALGO|2|1", orderAt=2)], "autopsy"
+            lab_dir, [row, dict(row, id="found|ALGO|2|1", orderAt=2)], "backtest"
         )
         self.assertEqual(
             [x["id"] for x in lab_store.findings(lab_dir)],

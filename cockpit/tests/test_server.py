@@ -21,7 +21,7 @@ TMP = tempfile.mkdtemp(prefix="nexus-journal-test-")
 atexit.register(shutil.rmtree, TMP, True)
 os.environ["NEXUS_JOURNAL_DIR"] = TMP
 os.environ.setdefault(
-    "NEXUS_AUTOPSY_SETUPS", os.path.join(TMP, "setups.json")
+    "NEXUS_SETUPS_FILE", os.path.join(TMP, "setups.json")
 )  # D164: a test writes its own, or none
 os.environ["NEXUS_HISTORY"] = (
     "0"  # and never the real Kraken history: a test reads only what it made itself

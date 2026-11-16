@@ -1,13 +1,11 @@
-// The Research page: the record that stands (the trading rules, the ideas with their lessons, how an idea is studied, the families), each rendered from its markdown (markdown.js) through the server's read only file API. A question the trader
-// asks goes to `research/edge/questions.md` for the next research session.
-// Address: /research, the file in ?f=.
+// The Research page: the trader's docs (the trading rules, the concepts, the ideas), each rendered from its markdown
+// (markdown.js) through the server's read only file API. Address: /backtest/research, the file in ?f=.
 (function (root) {
   const $ = (id) => document.getElementById(id);
   const esc = (s) => String(s == null ? "" : s).replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]);
   // the shelves, in reading order; a file not named here is listed under Everything else
   const SHELVES = [
-    ["The system", [["docs/trading-rules.md", "The trading rules"], ["docs/ideas/README.md", "The ideas"]]],
-    ["The questions", [["research/edge/questions.md", "Research questions"]]],
+    ["The system", [["docs/trading-rules.md", "The trading rules"], ["docs/concepts/README.md", "The concepts"], ["docs/ideas/README.md", "The ideas"]]],
   ];
   let files = null;
   const fileParam = () => new URLSearchParams(location.search).get("f") || "docs/trading-rules.md";
@@ -29,16 +27,12 @@
     if (!files) { try { files = (await api("/api/research/list")).files; } catch (e) { files = []; } }
     el.innerHTML = `<div class="set-wrap rs-wrap"><nav class="set-nav rs-nav" aria-label="Research">${navHtml(cur)}</nav><article class="set-body rs-body md" id="rsDoc"><div aria-busy="true"><span class="skel-bar" style="width:40%;height:18px;margin:4px 0 16px"></span><span class="skel-bar" style="width:100%;margin:10px 0"></span><span class="skel-bar" style="width:92%;margin:10px 0"></span><span class="skel-bar" style="width:96%;margin:10px 0"></span><span class="skel-bar" style="width:70%;margin:10px 0"></span></div></article></div>`;
     setTitle("Research", "Backtest");
-    const doc = $("rsDoc"), [path, section] = cur.split("#"), asking = path === "research/edge/questions.md";
-    // the questions page always offers the form: the file is born with the first question
-    const ask = asking ? `<form class="rs-ask" id="rsAsk"><label for="rsQ">A new research question, built on the saved data</label><textarea id="rsQ" rows="3" maxlength="2000" placeholder="For example: does the London reversal at the Asia level hold on the 15m with the stop behind the previous day's level?"></textarea><div class="lab-btns"><button type="submit" class="btn primary">Ask</button></div><p class="k">The next research session takes the first open question, writes its rules before the run, answers it in a file of its own and marks it answered here.</p></form>` : "";
+    const doc = $("rsDoc"), [path, section] = cur.split("#");
     try {
       const j = await api(`/api/research/file?path=${encodeURIComponent(path)}${section ? `&section=${encodeURIComponent(section)}` : ""}`);
-      doc.innerHTML = `${ask}${NexusMarkdown.render(j.text)}${path.endsWith(".csv") ? "" : `<p class="k rs-foot">${esc(path)}${section ? ", section " + esc(section) : ""}</p>`}`;
+      doc.innerHTML = `${NexusMarkdown.render(j.text)}${path.endsWith(".csv") ? "" : `<p class="k rs-foot">${esc(path)}${section ? ", section " + esc(section) : ""}</p>`}`;
       if (path.endsWith(".csv")) doc.innerHTML = `<pre class="rs-csv">${esc(j.text.split("\n").slice(0, 400).join("\n"))}</pre><p class="k rs-foot">${esc(path)}, the first 400 lines</p>`;
-    } catch (e) { doc.innerHTML = asking ? `${ask}<p class="k">No question asked yet.</p>` : `<p class="lab-empty">This file could not be read: ${esc(e.message)}</p>`; }
-    const form = $("rsAsk");
-    if (form) form.addEventListener("submit", async (e) => { e.preventDefault(); const q = $("rsQ").value.trim(); if (!q) return; try { await api("/api/research/question", { text: q }); $("rsQ").value = ""; render(); } catch (err) { toast("Not saved: " + err.message, true); } });
+    } catch (e) { doc.innerHTML = `<p class="lab-empty">This file could not be read: ${esc(e.message)}</p>`; }
   }
   document.addEventListener("click", (e) => {
     const a = e.target.closest && e.target.closest(".rs-nav a[data-file]"); if (!a) return;

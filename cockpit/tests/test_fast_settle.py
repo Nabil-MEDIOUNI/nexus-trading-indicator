@@ -20,7 +20,7 @@ T0 = 1792824900000  # an order on a minute
 def trade(**kw):
     return dict(
         {
-            "id": "live|ETH|autopsy|N16|1|-1",
+            "id": "live|ETH|N16|1|-1",
             "source": "live",
             "coin": "ETH",
             "side": -1,
@@ -81,7 +81,7 @@ class FastClose(unittest.TestCase):
         got = lab_store.settle_live(
             server.LAB_DIR, server.tail_minutes({"ETH"}, now=now), now=now
         )
-        self.assertEqual(got, ["live|ETH|autopsy|N16|1|-1"])
+        self.assertEqual(got, ["live|ETH|N16|1|-1"])
         f = lab_store.findings(server.LAB_DIR)[0]
         self.assertEqual(f["result"]["exit"], "target")
         self.assertEqual(

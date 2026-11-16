@@ -120,7 +120,7 @@ class SetupRecords(base.ServerCase):
                 }
                 for k in range(4)
             ],
-            "edge",
+            "backtest",
         )
         a = self._trade("NY AM: Judas swing over the London high, sell", 1.5)
         b = self._trade(

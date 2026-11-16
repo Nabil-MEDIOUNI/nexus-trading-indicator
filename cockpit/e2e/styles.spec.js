@@ -18,7 +18,7 @@ const FORWARD = [fw(1, 1.5, "scalp"), fw(2, -1), fw(3, 1.5)];
 async function open(page, path) { await page.goto(`${path}?asof=${ASOF}`); await expect(page.locator("html")).not.toHaveClass(/booting/); await expect(page.locator("html")).not.toHaveClass(/top-wait/); }
 async function seed(page) {
   await open(page, "/settings");
-  expect(await post(page, { findings: BACKTEST, source: "autopsy" })).toBe(200);
+  expect(await post(page, { findings: BACKTEST, source: "backtest" })).toBe(200);
   expect(await post(page, { findings: FORWARD, source: "live" })).toBe(200);
 }
 
