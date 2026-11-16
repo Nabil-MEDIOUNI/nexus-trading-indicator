@@ -74,7 +74,7 @@ the player counts R on that filled risk. The trader sizes at the order. So the r
 risk: a target pays the trade's reward over risk, a stop costs 1R.** It is how the concept is read, not a new rule of the
 trade. The 10R cap of 12:40 above stays (its heading time was mistyped, it was written at 12:15 Berlin).
 
-## 2026-11-16 12:31 Berlin (06:31 New York): try 3, the trader's fib tool as it is
+## 2026-11-16 12:21 Berlin (06:21 New York): try 3, the trader's fib tool as it is
 
 The trader, 2026-11-16, with a picture of the Cockpit's fib tool: "goes from 1 to 0, trade the retracement back to 0.5
 and trade the 0.5 down to -0.236, and the same for the opposite direction". The tool's levels are 1, 0.5, 0, -0.236 and
@@ -103,3 +103,26 @@ Every trade: 1R to 10R at the order or skipped, R counted in the order's risk (a
 played by the strict player, 36 hours at most, the windows of Q3 (24 hours on the 1H, 72 on the 4H). The context of Q4 is
 read at each entry. The twins are read the same way. The judging of the 12:00 section holds: years 1 to 3 then year 4,
 above chance and the twin. This is try 3, 5 trades by 2 targets, each counted.
+
+## 2026-11-16 12:23 Berlin (06:23 New York): try 4, the 1 where the breaking leg starts, and the daily
+
+The trader drew the fib on the Cockpit (BTC daily, 2026-10-09): **1 at the 2026-10-05 high 86973.6, 0 at the 2026-10-08
+low 80328.6**, the CHoCH down closing on 2026-10-08, the 1 near the previous week's high. Try 2's origin (the extreme since
+the last break the other way) would put the 1 at 87446.7 (2026-09-21): wrong. The 1 is **the start of the leg that broke
+structure: the latest confirmed internal pivot the other way before the CHoCH candle (sensitivity 1, a high above the
+candle before and after it on a bearish leg), with nothing beyond it from there to the CHoCH**. The 0 is the leg's extreme
+from the 1 to the CHoCH, following the leg until the fill, as before. The same one miss of the second calibration (G13) is
+this shape. The example is in the sealed year: it checks the definition only, never a result.
+
+**The deciding check of the leg:** the code must draw exactly the trader's fib on BTC daily on 2026-10-08 (1 at 86973.6,
+0 at 80328.6). Then 20 legs are checked again on the chart (all kinds, 1H, 4H, daily).
+
+**The daily is added** (the trader drew this one on the daily): the time limit 30 days, the lower timeframe entry on the
+15m internal CHoCH within 5 days (on the 1H and 4H the 5m as before). This is try 4 of the leg, counted. Trades A1 to A3
+and B1, B2 stay as in try 3.
+
+**Added 12:25 Berlin, the trader: "when you say break you mean internal choch? cause sometimes it matches the swing leg
+of the same time frames or lower ones".** The break is the internal CHoCH of that timeframe. Each internal leg gets a flag
+**swingToo**: the timeframes whose swing bias (pivot 10) flips the leg's way between the 1 and the CHoCH's close, the same
+timeframe and the lower ones (for the daily: 1d, 4h, 1h, for the 4H: 4h, 1h, for the 1H: 1h). Read as a split of every
+question, written now, before any try 4 number.
