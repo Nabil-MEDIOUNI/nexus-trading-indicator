@@ -66,3 +66,21 @@
   the daily and weekly fib are the draw for day trades, not their entry leg.
 - **Done:** `docs/concepts/fibonacci.md` (check 7), the skill points at it (check 8). **Open for the research:** E4 on
   more trades, the stop beyond the liquidity beyond the 1, a smallest leg, the accounts of the 5m CHoCH entry.
+
+## Round 5, 2026-11-16 14:00 Berlin: the trader corrects the drawings
+
+- **The fresh review** found five blocking problems (rules 13:43): numbers outside `read.js`, a false "before their
+  numbers", the 5m entry recommended against the study's own rule, 63 markets not named, the old aim in the skill. Fixed:
+  `read.js` prints every quoted fact, the lesson says the 5m entry does not hold by this study's rule, the 10 markets
+  that start inside the sealed year are named, the skill's aim lines corrected.
+- **The trader: the fib is the map, not the trade.** The lesson and the skill reframed (validity: until the 1 breaks,
+  redrawn only when a new leg breaks structure, the lower timeframe gives the entry, with sources).
+- **The trader corrected SUI 1H (A06):** the 1 at the sweep low 1.7447 (18:00 UTC), not the last pivot 1.791. His position
+  (entry 1.7963 at the 0.5, stop 1.7424 under the 1, target 1.8718 at -0.236) filled at 05:46 UTC, its lowest price after
+  1.789, the target at 08:17: +1.40R. My last pivot rule drew the 1 too close. No simple rule tested gives both of his
+  drawings (BTC daily and SUI 1H): the last pivot, the extreme since the broken pivot, the extreme since the last lower
+  timeframe break each fail one.
+- **Done:** all 52 atlas examples on the Reviews page (`drawn by Claude`), my drawings saved in
+  `fibonacci/claude-drawings.json`. The study's data deleted (rebuilt by `legs.js all`).
+- **Next:** when the trader has corrected the 52, compare his fib and position with mine one by one, name each mistake,
+  then write the rule of the 1 from his drawings, test it on all of them, and only then rerun the study.

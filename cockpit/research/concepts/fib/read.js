@@ -47,7 +47,22 @@ function tradesOf(x) {
 }
 
 const YRS = [["Y1 to 3", (l) => l.year <= 3], ["Y4", (l) => l.year === 4]];
-const out = ["# The fib study: the numbers", "", `Read ${new Date().toISOString().slice(0, 10)} by \`cockpit/research/concepts/fib/read.js\` from ${L.length} legs on ${new Set(L.map((l) => l.coin)).size} markets, internal CHoCHs. Each cell: the value, its 95 percent interval from whole days resampled, the count. R in the order's risk. Y1 to 3 describe, Y4 checks, Y5 sealed.`, ""];
+const out = ["# The fib study: the numbers", "", `Read ${new Date().toISOString().slice(0, 10)} by \`cockpit/research/concepts/fib/read.js\` from ${L.length} legs (internal and swing CHoCHs) on ${new Set(L.map((l) => l.coin)).size} markets: the other ${M.WATCHLIST.length - new Set(L.map((l) => l.coin)).size} (${M.WATCHLIST.filter((m) => !L.some((l) => l.coin === m)).join(", ")}) start inside the sealed year. The tables read the internal legs. Each cell: the value, its 95 percent interval from whole days resampled, the count. R in the order's risk. Y1 to 3 describe, Y4 checks, Y5 sealed.`, ""];
+// the facts the lesson quotes (the review of 2026-11-16): the come back, the trades still open after 36 hours, swingToo
+out.push("## The come back to the 0.5 before the 1 breaks (internal legs)", "", "| Timeframe | Years | Legs | Reached the 0.5, percent | Twin reached, percent |", "|---|---|---|---|---|");
+for (const tf of ["1h", "4h", "1d", "1w"]) for (const [yn, yf] of YRS) {
+  const xs = L.filter((l) => l.tf === tf && l.kind === "internal" && yf(l)), tw = xs.flatMap((l) => (l.twins || []).filter(Boolean));
+  out.push(`| ${tf} | ${yn} | ${xs.length} | ${(100 * xs.filter((l) => l.q1 === "filled").length / Math.max(1, xs.length)).toFixed(1)} | ${(100 * tw.filter((t) => t.q1 === "filled").length / Math.max(1, tw.length)).toFixed(1)} |`);
+}
+out.push("", "## How the limit at the 0.5 ended (E1, the stop beyond the 1, target -0.236, internal legs, years 1 to 4)", "", "| Timeframe | Target | Stop | Still open after 36 hours | Not filled | Open, percent of filled |", "|---|---|---|---|---|---|");
+for (const tf of ["1h", "4h", "1d", "1w"]) {
+  const ex = {}; for (const l of L) if (l.tf === tf && l.kind === "internal" && l.E1 && typeof l.E1.t236 === "object") ex[l.E1.t236.exit] = (ex[l.E1.t236.exit] || 0) + 1;
+  const filled = (ex.target || 0) + (ex.stop || 0) + (ex.open || 0);
+  out.push(`| ${tf} | ${ex.target || 0} | ${ex.stop || 0} | ${ex.open || 0} | ${ex["not triggered"] || 0} | ${(100 * (ex.open || 0) / Math.max(1, filled)).toFixed(1)} |`);
+}
+out.push("", "## The internal leg that is also a swing leg (swingToo: the swing bias flips the leg's way on that timeframe or a lower one)", "", "| Timeframe | Legs | Also a swing leg, percent |", "|---|---|---|");
+for (const tf of ["1h", "4h", "1d", "1w"]) { const xs = L.filter((l) => l.tf === tf && l.kind === "internal"); out.push(`| ${tf} | ${xs.length} | ${(100 * xs.filter((l) => l.swingToo && l.swingToo.length).length / Math.max(1, xs.length)).toFixed(1)} |`); }
+out.push("");
 out.push("## Every entry method", "", "| Timeframe | Method | Stop | Target | Years | Win rate | Chance | R a trade | Twin R a trade |", "|---|---|---|---|---|---|---|---|---|");
 for (const tf of ["1h", "4h", "1d", "1w"]) {
   const legs = L.filter((l) => l.tf === tf && l.kind === "internal");

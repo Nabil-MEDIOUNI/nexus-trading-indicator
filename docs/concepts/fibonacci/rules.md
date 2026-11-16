@@ -185,3 +185,18 @@ the twin, then once on year 4, by the judging of 12:00. The counts below are the
 - **H6, expected not to help** (the atlas saw no difference): the sweep at the 1, the FVG at the 0.5 (E4), the EMA. Read
   to confirm.
 News candles were seen in 5 of 52 and are not tested (no news data in the Cockpit).
+
+## 2026-11-16 13:43 Berlin (07:43 New York): the fresh review, and what it corrects
+
+Written after every number of the study was seen, as a record, not a new rule. A reviewer who never saw the work found:
+
+- **The two readings of R** (12:15, the 10R cap, and 12:18, R in the order's risk) were written after Q3's first read
+  showed the fault, not before. They are counted as tries 2 and 3 of the reading of Q3.
+- **By this study's own rule (12:00, "above its chance and its twin")** the 5m CHoCH entry at the 0.5 of a 1H leg does not
+  hold: it beats its chance but not the random leg. The lesson says so. The skill's gate of 2026-11-16 (the twin a label)
+  belongs to the trader's ideas and is not applied to this concept study after the fact.
+- **E5** (12:31, E2 only when an FVG holds the 0.5) was written and never run: it stays a counted try with no result.
+- **The liquidity flag "previous 4H"** skips the untouched check the 12:00 section asks for. Nothing in the lesson rests on
+  that flag (the sweep at the 1 moved nothing either way).
+- **Numbers the lesson quoted from a check outside `read.js`** are now printed by `read.js` (the come back, the trades
+  still open after 36 hours, swingToo), from the data rebuilt by the same code.

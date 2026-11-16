@@ -1,6 +1,37 @@
 # The fib study: the numbers
 
-Read 2026-11-16 by `cockpit/research/concepts/fib/read.js` from 167207 legs on 63 markets, internal CHoCHs. Each cell: the value, its 95 percent interval from whole days resampled, the count. R in the order's risk. Y1 to 3 describe, Y4 checks, Y5 sealed.
+Read 2026-11-16 by `cockpit/research/concepts/fib/read.js` from 167207 legs (internal and swing CHoCHs) on 63 markets: the other 10 (BRENTOIL, CL, COPPER, GOLD, HYPE, LIGHTER, MON, NATGAS, SILVER, XYZ100) start inside the sealed year. The tables read the internal legs. Each cell: the value, its 95 percent interval from whole days resampled, the count. R in the order's risk. Y1 to 3 describe, Y4 checks, Y5 sealed.
+
+## The come back to the 0.5 before the 1 breaks (internal legs)
+
+| Timeframe | Years | Legs | Reached the 0.5, percent | Twin reached, percent |
+|---|---|---|---|---|
+| 1h | Y1 to 3 | 65738 | 95.2 | 89.5 |
+| 1h | Y4 | 38840 | 95.5 | 90.4 |
+| 4h | Y1 to 3 | 14856 | 95.3 | 95.2 |
+| 4h | Y4 | 8897 | 95.8 | 95.2 |
+| 1d | Y1 to 3 | 2440 | 92.1 | 96.9 |
+| 1d | Y4 | 1597 | 94.1 | 97.5 |
+| 1w | Y1 to 3 | 340 | 86.8 | 91.2 |
+| 1w | Y4 | 230 | 83.0 | 96.4 |
+
+## How the limit at the 0.5 ended (E1, the stop beyond the 1, target -0.236, internal legs, years 1 to 4)
+
+| Timeframe | Target | Stop | Still open after 36 hours | Not filled | Open, percent of filled |
+|---|---|---|---|---|---|
+| 1h | 32350 | 54174 | 9400 | 3731 | 9.8 |
+| 4h | 5132 | 8966 | 7821 | 762 | 35.7 |
+| 1d | 166 | 533 | 2950 | 100 | 80.8 |
+| 1w | 1 | 10 | 466 | 9 | 97.7 |
+
+## The internal leg that is also a swing leg (swingToo: the swing bias flips the leg's way on that timeframe or a lower one)
+
+| Timeframe | Legs | Also a swing leg, percent |
+|---|---|---|
+| 1h | 104578 | 7.1 |
+| 4h | 23753 | 51.4 |
+| 1d | 4037 | 97.4 |
+| 1w | 570 | 99.8 |
 
 ## Every entry method
 

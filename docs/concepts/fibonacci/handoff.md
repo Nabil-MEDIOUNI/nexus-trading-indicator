@@ -1,10 +1,11 @@
 # The Fibonacci study: the handoff
 
-State: open, step 1 of rules.md 12:28 (the definition). Run with the skill until-done, this folder is its state.
+State: waiting on the trader. All 52 atlas examples are on the Reviews page of the trader's Cockpit (port 1111), named
+"Fib Axx, COIN TF (drawn by Claude)". The trader corrects their fib and position. My own drawings are in
+`claude-drawings.json`.
 
-Running: calibration 3 (a reader on the desk at port 1113, its result in the session's scratchpad `fib-cal3-result.json`),
-and `node cockpit/research/concepts/fib/legs.js all` (try 4, log `%LOCALAPPDATA%/nexus-trading-indicator/concepts/fib/run-all.log`).
-
-Next: if calibration 3 passes 19 of 20, the atlas (step 2): 60 legs of years 1 to 3 across markets read on the chart, the
-patterns as hypotheses. Then step 3. Stop the desk on 1113 when the reading is done
-(`python cockpit/research/ideas/lib/idea_desk.py off concepts-fib 1113`). No conclusion before step 3.
+Next, when the trader says they are done: read every "Fib A" trade from `/api/lab/trades`, compare its fib points and its
+position with `claude-drawings.json` one by one, write in the ledger what each correction shows (where the 1 and the 0
+moved, where the stop and the target moved, and why), then write the rule of the 1 from his drawings in `rules.md`, hold
+the code to all of them (a test like `cockpit/tests/fib-leg.test.js`), and only then rebuild with `legs.js all` and
+`read.js`. The lesson (`docs/concepts/fibonacci.md`) is under review until then.

@@ -5,6 +5,12 @@ ledger, the numbers in `read.md`). Every number is from the Cockpit's own engine
 `cockpit/engine/markets.js`, years 1 to 3 (2021-11-16 to 2024-11-15) to describe and year 4 (to 2025-11-15) to check. The
 last year is sealed and was not read. R is in the order's risk: a target pays its reward over risk, a stop costs 1R.
 
+**Under review (2026-11-16, 14:00 Berlin).** The trader corrected the SUI 1H example: the 1 belongs at the low that swept
+liquidity and started the move (1.7447), not at the last pivot inside it (1.791). On his fib the plain limit at the 0.5,
+the stop under the 1 and the target -0.236 made +1.40R, where mine was stopped. Every number below uses the last pivot
+rule and may be wrong for that reason. All 52 atlas examples are on the Reviews page for the trader to correct, and my
+drawings are kept in `fibonacci/claude-drawings.json` to compare with his. Nothing below is to be trusted until then.
+
 ## 1. The tool
 
 The Cockpit's fib (`cockpit/web/draw-tools.js`) has five levels: **1, 0.5, 0, -0.236, -0.618**.
@@ -26,10 +32,33 @@ not the 1.
 **Checked on the chart:** 20 of 20 legs drawn the trader's way (1H, 4H, daily, internal and swing, calibration 3), after two
 earlier definitions failed (13 of 20, then 16 of 17).
 
-The leg is often a swing leg too, on the same timeframe or a lower one: nearly every daily internal leg is also a 4H or 1H
-swing leg.
+The leg is often a swing leg too, on the same timeframe or a lower one (`read.md`, swingToo).
 
-## 2. The two trades
+**When a fib is valid** (the trader's tool, and the same in every source read, `references/outside-research.md` of the
+skill and the sources below):
+- It is drawn only on a leg that **broke structure** (the CHoCH). A swing that never broke structure gives levels with no
+  meaning.
+- It stays valid **until price breaks its 1**. Beyond the swing that started the move, the retracement idea is dead.
+- It is **redrawn only when a new leg breaks structure** on that timeframe, never after the fact to fit the outcome. The 0
+  follows the leg while it runs, until price comes back.
+- A fib drawn hours or days ago on the 4H or the daily is still on the chart and still in play while the 5m and 15m trade.
+
+## 2. How the trader uses it: the map, not the trade
+
+**The fib does not give the entry.** It is the map the lower timeframe trades inside. At any moment on the 5m or 15m the
+trader reads the live fib of each higher timeframe (1H, 4H, daily, weekly: the latest leg that broke structure, its 1
+unbroken) and asks four things:
+- **Direction:** the leg's way. The continuation is traded with it, the retracement against it until the 0.5.
+- **Location:** where price is in the leg: between the 1 and the 0.5 (the retracement zone, premium for a short, discount
+  for a long), at the 0.5, between the 0 and -0.236 (the target zone is near).
+- **Invalidation:** the 1. Beyond it the map is gone, and the stop of a trade built on it belongs beyond the liquidity
+  past the 1.
+- **The draw:** -0.236 and -0.618, the targets the continuation points to.
+Then the lower timeframe gives the entry (the sweep, the change of character, the come back into the gap), as the trader
+taught. The fibs of several timeframes are read together: a 4H 0.5 inside the discount of the daily leg tells a stronger
+story than either alone.
+
+## 2b. The two trades
 
 From the trader's picture: "goes from 1 to 0, trade the retracement back to 0.5, and trade the 0.5 down to -0.236, and the
 same for the opposite direction."
@@ -38,7 +67,12 @@ same for the opposite direction."
   stop beyond the 0.
 - **The continuation (A):** from the 0.5, the targets -0.236 and -0.618, the stop beyond a level where the story is wrong.
 
-## 3. What the data says
+## 3. What the data says about the levels
+
+**Read this as facts about the levels, not a verdict on the tool.** The study below measured each fib as if it were a
+trade on its own (the wrong question for a map, the trader 2026-11-16). What it says about the levels stays true: how often
+price comes back to the 0.5, how often it goes on to -0.236, how the daily and weekly legs fit day trading. How the map
+helps a lower timeframe setup is the open question (section 6).
 
 ### The come back to the 0.5
 
@@ -130,7 +164,7 @@ data home, `concepts/fib/atlas-notes.json`.
 | A05 | BTC weekly, bullish, CHoCH 2022-10-31 | 1 at 18163.1, 0 at 21074.4 | a sell off faster into the 0.5, three 4H breaks down, the 1 in 15 hours | a sell off that speeds up into the 0.5 is a continuation of the other way, skip it |
 | A08 | ATOM 1H, bullish, CHoCH 2023-05-30 04:00 | 1 at 10.7378, 0 at 10.8046 | -0.236 and -0.618 within 5 hours | a 0.66 percent leg: -0.236 is 0.16 percent away, reaching it says little. **The leg must be big enough to matter** |
 
-## 5. How to use it
+## 5. How to read it
 
 1. **Draw it right:** on the internal CHoCH of the 1H to the weekly, the 1 where the breaking leg started, the 0 at its
    extreme, the 0 moving with the leg until the 0.5.
@@ -138,9 +172,9 @@ data home, `concepts/fib/atlas-notes.json`.
    Their -0.236 is a swing target, not a day target.
 3. **Do not buy the 0.5 blind.** Price reaches it 95 percent of the time, and the limit at the 0.5 loses 0.07 to 0.12R a
    trade on the 1H and 4H.
-4. **Wait at the 0.5 for the lower timeframe CHoCH the leg's way** (the 5m on a 1H leg), enter at market, the stop beyond
-   the retracement's extreme, the target -0.236. It paid +0.12 to +0.18R a trade, a general mechanic that a random leg
-   shares.
+4. **The entry comes from the lower timeframe**, inside the map: at the 0.5 of a 1H leg, the 5m CHoCH the leg's way with
+   the stop beyond the retracement's extreme paid +0.12R and +0.18R a trade, but a random leg paid as much. By this
+   study's rule (above chance and the random leg) it does not hold as the fib's own edge.
 5. **Skip the V and the flush:** a return to the 0.5 that is fast, against the higher trend, or reaches the 0.618 in its
    first half hour keeps going.
 6. **Put the stop beyond the liquidity, not on the level:** winners often went to 0.73 to 0.89 and a hair past the 1.
@@ -148,12 +182,29 @@ data home, `concepts/fib/atlas-notes.json`.
 
 ## 6. What is open, for the research
 
+- **The map at the moment of a lower timeframe setup:** for each setup of an idea (a sweep and a change of character in a
+  window), the live fib of the 1H, 4H, daily and weekly (the latest leg that broke structure, its 1 unbroken), where price
+  sits in each, whether their 0.5 was tested. Does the setup do better where the map says so? This is the question the
+  study above did not ask.
+
 - **The FVG at the 0.5 on the 4H** (E4): above chance and the twin in both periods, on too few trades. Grow it (more
   markets, the 1H's FVGs on a 4H leg) before trusting it.
 - **The stop beyond the liquidity beyond the 1** (A06, A17): not tested yet. Written as a rule before its run.
 - **A smallest leg** (A08): legs too thin to matter, not tested yet.
 - **The 5m CHoCH at the 0.5 with the tight stop**: positive in both periods. Its accounts through `trader_book.py` against
   accounts of random legs are the next question, by the gate of 2026-11-16.
+
+## Sources
+
+- Babypips, why Fibonacci retracements fail: https://www.babypips.com/learn/forex/when-fibonacci-fails
+- Backtrex, ICT Fibonacci settings and OTE: https://backtrex.com/en/blog/ict-fibonacci-settings-levels-complete-guide and
+  https://backtrex.com/en/blog/ict-optimal-trade-entry-ote-fibonacci-guide
+- FXNX, the ICT Fibonacci retracement: https://fxnx.com/en/blog/mastering-the-ict-fibonacci-retracement-a-traders-guide
+- Premium and discount, the higher timeframe zone and the lower timeframe trigger:
+  https://forexmt4systems.com/education/smart-money-concepts/premium-and-discount/ and
+  https://innercircletrader.net/tutorials/ict-fibonacci-levels/
+- Extensions as targets: https://nexusfi.com/a/indicators/fibonacci-retracement-extension and the CHoCH based fib of
+  https://www.tradingview.com/script/d7i2KmxR-Fibonacci-Structure-Engine-WillyAlgoTrader/
 
 ## 7. The honesty of it
 

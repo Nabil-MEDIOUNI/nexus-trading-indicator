@@ -1,0 +1,1253 @@
+{
+ "about": "My (Claude) fib and position for each of the 52 atlas examples, as put on the Reviews page on 2026-11-16, before the trader corrected them. The 1 by the last pivot rule (rules.md 12:23, try 4), the 0 at the leg extreme when price reached the 0.5, entry at the 0.5, stop at the 1, target -0.236. Kept to compare with the trader corrections.",
+ "drawings": [
+  {
+   "id": "A01",
+   "coin": "LINK",
+   "tf": "4h",
+   "side": -1,
+   "chochClose": 1676980800000,
+   "fib": {
+    "one": {
+     "t": 1676937600000,
+     "p": 8.06909
+    },
+    "zero": {
+     "t": 1677084840000,
+     "p": 7.30725
+    }
+   },
+   "position": {
+    "entryTime": 1677106860000,
+    "entry": 7.6881699999999995,
+    "stop": 8.06909,
+    "target": 7.12745576
+   },
+   "atlasLesson": "A V from the 0 with every lower timeframe up, into a 0.5 against the daily trend, is not a retracement. The first lower timeframe CHoCH inside a V is a trap."
+  },
+  {
+   "id": "A02",
+   "coin": "DOT",
+   "tf": "1d",
+   "side": 1,
+   "chochClose": 1719360000000,
+   "fib": {
+    "one": {
+     "t": 1719187200000,
+     "p": 5.39
+    },
+    "zero": {
+     "t": 1719958320000,
+     "p": 6.5948
+    }
+   },
+   "position": {
+    "entryTime": 1720055700000,
+    "entry": 5.9924,
+    "stop": 5.39,
+    "target": 6.879132800000001
+   },
+   "atlasLesson": "The swept 1 and the gaps meant nothing against a one day flush with the weekly EMAs down. A flush that reaches 0.618 in the first half hour keeps going."
+  },
+  {
+   "id": "A03",
+   "coin": "STX",
+   "tf": "1w",
+   "side": -1,
+   "chochClose": 1717372800000,
+   "fib": {
+    "one": {
+     "t": 1716163200000,
+     "p": 2.2768
+    },
+    "zero": {
+     "t": 1717172340000,
+     "p": 1.8
+    }
+   },
+   "position": {
+    "entryTime": 1717511100000,
+    "entry": 2.0384,
+    "stop": 2.2768,
+    "target": 1.6874752
+   },
+   "atlasLesson": "With trend and in a killzone, still wrong: the stair up had four days of momentum and the weekly fib needed its 1 taken first. On a weekly leg the stop has to live beyond the 1 or not at all."
+  },
+  {
+   "id": "A04",
+   "coin": "BCH",
+   "tf": "1d",
+   "side": -1,
+   "chochClose": 1696896000000,
+   "fib": {
+    "one": {
+     "t": 1696636800000,
+     "p": 236.32
+    },
+    "zero": {
+     "t": 1696991700000,
+     "p": 206.59
+    }
+   },
+   "position": {
+    "entryTime": 1697433420000,
+    "entry": 221.45499999999998,
+    "stop": 236.32,
+    "target": 199.57372
+   },
+   "atlasLesson": "A daily CHoCH down inside a weekly and daily uptrend is a pullback that ends at the gap. The fresh gap gave one 15m turn and nothing more."
+  },
+  {
+   "id": "A05",
+   "coin": "BTC",
+   "tf": "1w",
+   "side": 1,
+   "chochClose": 1667174400000,
+   "fib": {
+    "one": {
+     "t": 1665360000000,
+     "p": 18163.1
+    },
+    "zero": {
+     "t": 1667618520000,
+     "p": 21469.3
+    }
+   },
+   "position": {
+    "entryTime": 1667880660000,
+    "entry": 19816.199999999997,
+    "stop": 18163.1,
+    "target": 22249.5632
+   },
+   "atlasLesson": "A sell off that gets faster into the 0.5, with three 4h breaks down, is a continuation. Skipping was right."
+  },
+  {
+   "id": "A06",
+   "coin": "SUI",
+   "tf": "1h",
+   "side": 1,
+   "chochClose": 1728597600000,
+   "fib": {
+    "one": {
+     "t": 1728590400000,
+     "p": 1.791
+    },
+    "zero": {
+     "t": 1728602700000,
+     "p": 1.8483
+    }
+   },
+   "position": {
+    "entryTime": 1728606720000,
+    "entry": 1.81965,
+    "stop": 1.791,
+    "target": 1.8618228
+   },
+   "atlasLesson": "The 1 was not the swept low, the real sweep (1.7447) sat under it. Price came for the stops under the 1 and then did everything the fib said. The stop belongs under the swept low, not under the 1."
+  },
+  {
+   "id": "A07",
+   "coin": "ETHFI",
+   "tf": "1h",
+   "side": 1,
+   "chochClose": 1727452800000,
+   "fib": {
+    "one": {
+     "t": 1727442000000,
+     "p": 1.664
+    },
+    "zero": {
+     "t": 1727452020000,
+     "p": 1.749
+    }
+   },
+   "position": {
+    "entryTime": 1727454240000,
+    "entry": 1.7065000000000001,
+    "stop": 1.664,
+    "target": 1.76906
+   },
+   "atlasLesson": "Every timeframe up, a gap ending on the 0.5, the broken previous day high under it, touched minutes after the CHoCH: a limit works, no confirmation needed."
+  },
+  {
+   "id": "A08",
+   "coin": "ATOM",
+   "tf": "1h",
+   "side": 1,
+   "chochClose": 1685419200000,
+   "fib": {
+    "one": {
+     "t": 1685408400000,
+     "p": 10.7378
+    },
+    "zero": {
+     "t": 1685421180000,
+     "p": 10.8084
+    }
+   },
+   "position": {
+    "entryTime": 1685423460000,
+    "entry": 10.7731,
+    "stop": 10.7378,
+    "target": 10.825061600000002
+   },
+   "atlasLesson": "It worked, but -0.236 of a 0.66 percent leg is 0.16 percent away. Reaching it says little."
+  },
+  {
+   "id": "A09",
+   "coin": "LDO",
+   "tf": "1d",
+   "side": 1,
+   "chochClose": 1703289600000,
+   "fib": {
+    "one": {
+     "t": 1702857600000,
+     "p": 1.982
+    },
+    "zero": {
+     "t": 1703485860000,
+     "p": 2.71
+    }
+   },
+   "position": {
+    "entryTime": 1703612340000,
+    "entry": 2.346,
+    "stop": 1.982,
+    "target": 2.881808
+   },
+   "atlasLesson": "In a daily uptrend from a swept higher low, a flush through the previous day low into the 0.5 is the entry. Waiting for the gap under the 0.5 missed it."
+  },
+  {
+   "id": "A10",
+   "coin": "LDO",
+   "tf": "1d",
+   "side": 1,
+   "chochClose": 1718496000000,
+   "fib": {
+    "one": {
+     "t": 1718323200000,
+     "p": 1.815
+    },
+    "zero": {
+     "t": 1718553840000,
+     "p": 2.242
+    }
+   },
+   "position": {
+    "entryTime": 1718618580000,
+    "entry": 2.0285,
+    "stop": 1.815,
+    "target": 2.342772
+   },
+   "atlasLesson": "Steady return into gaps with the daily: the 15m CHoCH gave a tight stop. Taking -0.236 mattered, the move died right after."
+  },
+  {
+   "id": "A11",
+   "coin": "SOL",
+   "tf": "4h",
+   "side": -1,
+   "chochClose": 1689480000000,
+   "fib": {
+    "one": {
+     "t": 1689408000000,
+     "p": 29.08
+    },
+    "zero": {
+     "t": 1689474060000,
+     "p": 26.56
+    }
+   },
+   "position": {
+    "entryTime": 1689489420000,
+    "entry": 27.82,
+    "stop": 29.08,
+    "target": 25.96528
+   },
+   "atlasLesson": "The 0.5 was not the level, the fresh 4h gap above it was. Skipping the 0.5 was right, the short was from the gap with the stop over the 1."
+  },
+  {
+   "id": "A12",
+   "coin": "ZEC",
+   "tf": "1d",
+   "side": 1,
+   "chochClose": 1672704000000,
+   "fib": {
+    "one": {
+     "t": 1672531200000,
+     "p": 36.54
+    },
+    "zero": {
+     "t": 1672819800000,
+     "p": 41.5
+    }
+   },
+   "position": {
+    "entryTime": 1673003160000,
+    "entry": 39.019999999999996,
+    "stop": 36.54,
+    "target": 42.67056
+   },
+   "atlasLesson": "A swept low, a wide fresh daily gap on the 0.5 and a slow drift back: the limit works even against the weekly trend."
+  },
+  {
+   "id": "A13",
+   "coin": "LINK",
+   "tf": "1h",
+   "side": 1,
+   "chochClose": 1675418400000,
+   "fib": {
+    "one": {
+     "t": 1675411200000,
+     "p": 7.07624
+    },
+    "zero": {
+     "t": 1675425720000,
+     "p": 7.23588
+    }
+   },
+   "position": {
+    "entryTime": 1675431000000,
+    "entry": 7.15606,
+    "stop": 7.07624,
+    "target": 7.27355504
+   },
+   "atlasLesson": "A news spike goes much deeper than the 0.5, here to 0.83. A limit with a stop at 0.786 dies, the turn after the spike with the stop under it wins."
+  },
+  {
+   "id": "A14",
+   "coin": "ETC",
+   "tf": "1d",
+   "side": 1,
+   "chochClose": 1690588800000,
+   "fib": {
+    "one": {
+     "t": 1690329600000,
+     "p": 17.92
+    },
+    "zero": {
+     "t": 1690731240000,
+     "p": 19.084
+    }
+   },
+   "position": {
+    "entryTime": 1690747320000,
+    "entry": 18.502000000000002,
+    "stop": 17.92,
+    "target": 19.358704
+   },
+   "atlasLesson": "A 0 made by a weekend spike that is sold the same evening has no buyers behind it. Skipping was right."
+  },
+  {
+   "id": "A15",
+   "coin": "BTC",
+   "tf": "1d",
+   "side": -1,
+   "chochClose": 1694476800000,
+   "fib": {
+    "one": {
+     "t": 1694304000000,
+     "p": 26040.7
+    },
+    "zero": {
+     "t": 1694462520000,
+     "p": 24925
+    }
+   },
+   "position": {
+    "entryTime": 1694488560000,
+    "entry": 25482.85,
+    "stop": 26040.7,
+    "target": 24661.6948
+   },
+   "atlasLesson": "A short whose 0 sits right on a weekly floor has no room. The sharp candle up from that floor was the real signal. Waiting for the turn inside the zone kept me out."
+  },
+  {
+   "id": "A16",
+   "coin": "SUI",
+   "tf": "1h",
+   "side": -1,
+   "chochClose": 1689429600000,
+   "fib": {
+    "one": {
+     "t": 1689415200000,
+     "p": 0.6973
+    },
+    "zero": {
+     "t": 1689428760000,
+     "p": 0.6796
+    }
+   },
+   "position": {
+    "entryTime": 1689448200000,
+    "entry": 0.68845,
+    "stop": 0.6973,
+    "target": 0.6754228
+   },
+   "atlasLesson": "It worked, in a market with missing candles on a Saturday. Nothing I could have executed with confidence."
+  },
+  {
+   "id": "A17",
+   "coin": "ETH",
+   "tf": "4h",
+   "side": -1,
+   "chochClose": 1640390400000,
+   "fib": {
+    "one": {
+     "t": 1640361600000,
+     "p": 4135.98
+    },
+    "zero": {
+     "t": 1640387700000,
+     "p": 4012.08
+    }
+   },
+   "position": {
+    "entryTime": 1640394660000,
+    "entry": 4074.0299999999997,
+    "stop": 4135.98,
+    "target": 3982.8396
+   },
+   "atlasLesson": "The read was right and the stop was wrong by 0.02 of the leg. The previous day high at the 1 was liquidity, and the 4155 high sat just above. The stop belongs over the level beyond the 1."
+  },
+  {
+   "id": "A18",
+   "coin": "CRV",
+   "tf": "1h",
+   "side": 1,
+   "chochClose": 1670652000000,
+   "fib": {
+    "one": {
+     "t": 1670644800000,
+     "p": 0.642
+    },
+    "zero": {
+     "t": 1670655240000,
+     "p": 0.649
+    }
+   },
+   "position": {
+    "entryTime": 1670663700000,
+    "entry": 0.6455,
+    "stop": 0.642,
+    "target": 0.650652
+   },
+   "atlasLesson": "A 1 percent leg in a thin market: the fib levels are inside the spread."
+  },
+  {
+   "id": "A19",
+   "coin": "INJ",
+   "tf": "4h",
+   "side": -1,
+   "chochClose": 1690660800000,
+   "fib": {
+    "one": {
+     "t": 1690617600000,
+     "p": 8.089
+    },
+    "zero": {
+     "t": 1690657320000,
+     "p": 7.718
+    }
+   },
+   "position": {
+    "entryTime": 1690660800000,
+    "entry": 7.9035,
+    "stop": 8.089,
+    "target": 7.630444
+   },
+   "atlasLesson": "With a flash wick as the 0, the fib is stretched: the real retracement was to 0.84. It still paid from the 5m CHoCH."
+  },
+  {
+   "id": "A20",
+   "coin": "XLM",
+   "tf": "1h",
+   "side": -1,
+   "chochClose": 1637719200000,
+   "fib": {
+    "one": {
+     "t": 1637708400000,
+     "p": 0.342576
+    },
+    "zero": {
+     "t": 1637726400000,
+     "p": 0.332291
+    }
+   },
+   "position": {
+    "entryTime": 1637739480000,
+    "entry": 0.3374335,
+    "stop": 0.342576,
+    "target": 0.32986374
+   },
+   "atlasLesson": "London killzone, 4h and daily down, gap above the 0.5: the killzone spike fills the higher gap first (0.85), then the move comes. Stop over the 1, entry on the turn."
+  },
+  {
+   "id": "A21",
+   "coin": "SUI",
+   "tf": "1d",
+   "side": -1,
+   "chochClose": 1707004800000,
+   "fib": {
+    "one": {
+     "t": 1706572800000,
+     "p": 1.6482
+    },
+    "zero": {
+     "t": 1706950680000,
+     "p": 1.389
+    }
+   },
+   "position": {
+    "entryTime": 1707039960000,
+    "entry": 1.5186000000000002,
+    "stop": 1.6482,
+    "target": 1.3278288
+   },
+   "atlasLesson": "Against a weekly and daily uptrend with no gap on the 0.5, the fall to 0.25 was all there was. A sweep of an all time high does not turn a trend by itself."
+  },
+  {
+   "id": "A22",
+   "coin": "DOGE",
+   "tf": "1h",
+   "side": -1,
+   "chochClose": 1730444400000,
+   "fib": {
+    "one": {
+     "t": 1730437200000,
+     "p": 0.1602195
+    },
+    "zero": {
+     "t": 1730444940000,
+     "p": 0.1539776
+    }
+   },
+   "position": {
+    "entryTime": 1730448720000,
+    "entry": 0.15709855,
+    "stop": 0.1602195,
+    "target": 0.1525045116
+   },
+   "atlasLesson": "The limit in a London killzone inside a wide gap: price used the whole gap and the 1. The daily and weekly were up, the 4h down move was only a pullback. A limit needs the daily with it."
+  },
+  {
+   "id": "A23",
+   "coin": "DOT",
+   "tf": "4h",
+   "side": 1,
+   "chochClose": 1696608000000,
+   "fib": {
+    "one": {
+     "t": 1696420800000,
+     "p": 3.9908
+    },
+    "zero": {
+     "t": 1696669200000,
+     "p": 4.112
+    }
+   },
+   "position": {
+    "entryTime": 1696706940000,
+    "entry": 4.0514,
+    "stop": 3.9908,
+    "target": 4.1406032
+   },
+   "atlasLesson": "A slow weak leg against the daily and weekly gives a bounce of a few hours, nothing more."
+  },
+  {
+   "id": "A24",
+   "coin": "PEPE",
+   "tf": "1d",
+   "side": -1,
+   "chochClose": 1710633600000,
+   "fib": {
+    "one": {
+     "t": 1710374400000,
+     "p": 0.000010867
+    },
+    "zero": {
+     "t": 1710660120000,
+     "p": 0.000006862
+    }
+   },
+   "position": {
+    "entryTime": 1710751920000,
+    "entry": 0.0000088645,
+    "stop": 0.000010867,
+    "target": 0.0000059168199999999995
+   },
+   "atlasLesson": "When the lower timeframes already point the leg's way, a spike into the 0.5 is filled and gone. A resting limit is the only way to have it."
+  },
+  {
+   "id": "A25",
+   "coin": "DOT",
+   "tf": "4h",
+   "side": 1,
+   "chochClose": 1704384000000,
+   "fib": {
+    "one": {
+     "t": 1704355200000,
+     "p": 7.5185
+    },
+    "zero": {
+     "t": 1704400680000,
+     "p": 8.0099
+    }
+   },
+   "position": {
+    "entryTime": 1704419220000,
+    "entry": 7.764200000000001,
+    "stop": 7.5185,
+    "target": 8.1258704
+   },
+   "atlasLesson": "A fresh 4h gap does not hold when the leg is a recovery after a flush and the daily internal is down. The first candle through 0.786 said so."
+  },
+  {
+   "id": "A26",
+   "coin": "ARB",
+   "tf": "1d",
+   "side": -1,
+   "chochClose": 1691971200000,
+   "fib": {
+    "one": {
+     "t": 1691798400000,
+     "p": 1.1695
+    },
+    "zero": {
+     "t": 1691980080000,
+     "p": 1.1246
+    }
+   },
+   "position": {
+    "entryTime": 1692026160000,
+    "entry": 1.1470500000000001,
+    "stop": 1.1695,
+    "target": 1.1140036
+   },
+   "atlasLesson": "Right idea, stop too tight. The 1 held. Of the trades that worked, many went to 0.73 to 0.89 first. The stop that survives is over the 1."
+  },
+  {
+   "id": "A27",
+   "coin": "PEPE",
+   "tf": "4h",
+   "side": -1,
+   "chochClose": 1688500800000,
+   "fib": {
+    "one": {
+     "t": 1688472000000,
+     "p": 0.000001785
+    },
+    "zero": {
+     "t": 1688493480000,
+     "p": 0.000001694
+    }
+   },
+   "position": {
+    "entryTime": 1688502420000,
+    "entry": 0.0000017395,
+    "stop": 0.000001785,
+    "target": 0.000001672524
+   },
+   "atlasLesson": "No gap on the 0.5 and a sharp return: the 0.5 gave a bounce only, the real turn was near 0.8."
+  },
+  {
+   "id": "A28",
+   "coin": "INJ",
+   "tf": "4h",
+   "side": 1,
+   "chochClose": 1693108800000,
+   "fib": {
+    "one": {
+     "t": 1693065600000,
+     "p": 7.191
+    },
+    "zero": {
+     "t": 1693115400000,
+     "p": 7.321
+    }
+   },
+   "position": {
+    "entryTime": 1693117620000,
+    "entry": 7.256,
+    "stop": 7.191,
+    "target": 7.35168
+   },
+   "atlasLesson": "A 1.8 percent leg in a thin Sunday market: every level is hit in both directions within hours."
+  },
+  {
+   "id": "A29",
+   "coin": "ICP",
+   "tf": "4h",
+   "side": 1,
+   "chochClose": 1683936000000,
+   "fib": {
+    "one": {
+     "t": 1683907200000,
+     "p": 4.973
+    },
+    "zero": {
+     "t": 1683935100000,
+     "p": 5.24
+    }
+   },
+   "position": {
+    "entryTime": 1684025040000,
+    "entry": 5.1065000000000005,
+    "stop": 4.973,
+    "target": 5.303012000000001
+   },
+   "atlasLesson": "It worked against every higher timeframe after a slow 28 hour return. The slow return was the tell I gave too little weight."
+  },
+  {
+   "id": "A30",
+   "coin": "ETH",
+   "tf": "1w",
+   "side": -1,
+   "chochClose": 1686528000000,
+   "fib": {
+    "one": {
+     "t": 1685318400000,
+     "p": 1929.26
+    },
+    "zero": {
+     "t": 1686821520000,
+     "p": 1620.06
+    }
+   },
+   "position": {
+    "entryTime": 1687283280000,
+    "entry": 1774.6599999999999,
+    "stop": 1929.26,
+    "target": 1547.0888
+   },
+   "atlasLesson": "Weekly and daily down, two fresh gaps, a swept previous week high, a killzone: every box ticked and it failed. A five day stair up with 4h BOS up was stronger than a two week old weekly CHoCH. On weekly legs the return's own structure decides."
+  },
+  {
+   "id": "A31",
+   "coin": "DOT",
+   "tf": "1d",
+   "side": 1,
+   "chochClose": 1676505600000,
+   "fib": {
+    "one": {
+     "t": 1676246400000,
+     "p": 5.8872
+    },
+    "zero": {
+     "t": 1676573100000,
+     "p": 6.7358
+    }
+   },
+   "position": {
+    "entryTime": 1676592060000,
+    "entry": 6.3115000000000006,
+    "stop": 5.8872,
+    "target": 6.936069600000001
+   },
+   "atlasLesson": "Daily up, the 1 a swept higher low, fresh daily gap on the 0.5: the dump stopped on the level to the tick. A limit would have paid more than the CHoCH."
+  },
+  {
+   "id": "A32",
+   "coin": "CRV",
+   "tf": "1w",
+   "side": 1,
+   "chochClose": 1699228800000,
+   "fib": {
+    "one": {
+     "t": 1697414400000,
+     "p": 0.41
+    },
+    "zero": {
+     "t": 1699543080000,
+     "p": 0.593
+    }
+   },
+   "position": {
+    "entryTime": 1699546320000,
+    "entry": 0.5015,
+    "stop": 0.41,
+    "target": 0.636188
+   },
+   "atlasLesson": "Daily and 4h trend up over a weekly fib: the weekly 0.5 is a level for a resting limit."
+  },
+  {
+   "id": "A33",
+   "coin": "ETC",
+   "tf": "1h",
+   "side": 1,
+   "chochClose": 1699437600000,
+   "fib": {
+    "one": {
+     "t": 1699423200000,
+     "p": 18.034
+    },
+    "zero": {
+     "t": 1699439520000,
+     "p": 18.25
+    }
+   },
+   "position": {
+    "entryTime": 1699449780000,
+    "entry": 18.142,
+    "stop": 18.034,
+    "target": 18.300976
+   },
+   "atlasLesson": "A 1.2 percent leg. It worked after going to 0.79, which a tight stop would not have survived."
+  },
+  {
+   "id": "A34",
+   "coin": "AAVE",
+   "tf": "1d",
+   "side": 1,
+   "chochClose": 1659744000000,
+   "fib": {
+    "one": {
+     "t": 1659398400000,
+     "p": 88.59
+    },
+    "zero": {
+     "t": 1659960540000,
+     "p": 106.83
+    }
+   },
+   "position": {
+    "entryTime": 1660053540000,
+    "entry": 97.71000000000001,
+    "stop": 88.59,
+    "target": 111.13463999999999
+   },
+   "atlasLesson": "The first CHoCH low was swept by a hair before the real move. A stop right under the first turn's low is where the second dip goes. 0.786 would have held."
+  },
+  {
+   "id": "A35",
+   "coin": "SOL",
+   "tf": "1d",
+   "side": 1,
+   "chochClose": 1708992000000,
+   "fib": {
+    "one": {
+     "t": 1708732800000,
+     "p": 98.54
+    },
+    "zero": {
+     "t": 1708998420000,
+     "p": 112.93
+    }
+   },
+   "position": {
+    "entryTime": 1709050140000,
+    "entry": 105.73500000000001,
+    "stop": 98.54,
+    "target": 116.32604
+   },
+   "atlasLesson": "Weekly and daily up from a swept week low: the 0.5 held to the tick even with a sharp return."
+  },
+  {
+   "id": "A36",
+   "coin": "ALGO",
+   "tf": "1h",
+   "side": 1,
+   "chochClose": 1642309200000,
+   "fib": {
+    "one": {
+     "t": 1642298400000,
+     "p": 1.36764
+    },
+    "zero": {
+     "t": 1642309620000,
+     "p": 1.3955
+    }
+   },
+   "position": {
+    "entryTime": 1642312800000,
+    "entry": 1.38157,
+    "stop": 1.36764,
+    "target": 1.40207496
+   },
+   "atlasLesson": "The fresh 1h gap on the 0.5 held. A small leg on a Sunday that I left alone."
+  },
+  {
+   "id": "A37",
+   "coin": "ZRO",
+   "tf": "4h",
+   "side": 1,
+   "chochClose": 1725624000000,
+   "fib": {
+    "one": {
+     "t": 1725595200000,
+     "p": 3.152
+    },
+    "zero": {
+     "t": 1725627000000,
+     "p": 3.363
+    }
+   },
+   "position": {
+    "entryTime": 1725631980000,
+    "entry": 3.2575000000000003,
+    "stop": 3.152,
+    "target": 3.412796
+   },
+   "atlasLesson": "A leg made by a news candle is given back. Skipping was right."
+  },
+  {
+   "id": "A38",
+   "coin": "ALGO",
+   "tf": "1h",
+   "side": -1,
+   "chochClose": 1667311200000,
+   "fib": {
+    "one": {
+     "t": 1667178000000,
+     "p": 0.38
+    },
+    "zero": {
+     "t": 1667383620000,
+     "p": 0.3436
+    }
+   },
+   "position": {
+    "entryTime": 1667413620000,
+    "entry": 0.3618,
+    "stop": 0.38,
+    "target": 0.3350096
+   },
+   "atlasLesson": "A news candle into the 0.5 with the daily up: the first reaction down is sold into within hours."
+  },
+  {
+   "id": "A39",
+   "coin": "FLOKI",
+   "tf": "1w",
+   "side": 1,
+   "chochClose": 1731283200000,
+   "fib": {
+    "one": {
+     "t": 1725235200000,
+     "p": 0.0001115
+    },
+    "zero": {
+     "t": 1731372900000,
+     "p": 0.0002169
+    }
+   },
+   "position": {
+    "entryTime": 1731408120000,
+    "entry": 0.00016419999999999998,
+    "stop": 0.0001115,
+    "target": 0.0002417744
+   },
+   "atlasLesson": "Third time: daily and 4h trend the leg's way, fresh gaps on the 0.5, and the touch is a one minute spike. The resting limit is the trade."
+  },
+  {
+   "id": "A40",
+   "coin": "STX",
+   "tf": "4h",
+   "side": -1,
+   "chochClose": 1716984000000,
+   "fib": {
+    "one": {
+     "t": 1716955200000,
+     "p": 2.0073
+    },
+    "zero": {
+     "t": 1716970620000,
+     "p": 1.9502
+    }
+   },
+   "position": {
+    "entryTime": 1716985020000,
+    "entry": 1.9787499999999998,
+    "stop": 2.0073,
+    "target": 1.9367244
+   },
+   "atlasLesson": "A weak, choppy return that cannot leave the 0.5, with the daily and the EMAs the leg's way, is the cleanest limit."
+  },
+  {
+   "id": "A41",
+   "coin": "ZRO",
+   "tf": "1h",
+   "side": 1,
+   "chochClose": 1723122000000,
+   "fib": {
+    "one": {
+     "t": 1723107600000,
+     "p": 3.116
+    },
+    "zero": {
+     "t": 1723120500000,
+     "p": 3.277
+    }
+   },
+   "position": {
+    "entryTime": 1723122360000,
+    "entry": 3.1965000000000003,
+    "stop": 3.116,
+    "target": 3.3149960000000003
+   },
+   "atlasLesson": "A one candle leg in a thin market retraced 80 percent before going. Not a 0.5 trade."
+  },
+  {
+   "id": "A42",
+   "coin": "CRV",
+   "tf": "4h",
+   "side": 1,
+   "chochClose": 1690387200000,
+   "fib": {
+    "one": {
+     "t": 1690358400000,
+     "p": 0.717
+    },
+    "zero": {
+     "t": 1690388280000,
+     "p": 0.732
+    }
+   },
+   "position": {
+    "entryTime": 1690391460000,
+    "entry": 0.7244999999999999,
+    "stop": 0.717,
+    "target": 0.73554
+   },
+   "atlasLesson": "A 2 percent leg: -0.236 is half a percent away. It reached it, it says little."
+  },
+  {
+   "id": "A43",
+   "coin": "DOT",
+   "tf": "1d",
+   "side": -1,
+   "chochClose": 1658793600000,
+   "fib": {
+    "one": {
+     "t": 1658620800000,
+     "p": 7.5771
+    },
+    "zero": {
+     "t": 1658862600000,
+     "p": 6.5275
+    }
+   },
+   "position": {
+    "entryTime": 1658944920000,
+    "entry": 7.0523,
+    "stop": 7.5771,
+    "target": 6.2797944
+   },
+   "atlasLesson": "A news candle into the 0.5 in the NY PM killzone ran through a wide fresh daily gap. Waiting for the turn kept me out."
+  },
+  {
+   "id": "A44",
+   "coin": "AAVE",
+   "tf": "1d",
+   "side": -1,
+   "chochClose": 1721692800000,
+   "fib": {
+    "one": {
+     "t": 1721347200000,
+     "p": 101.31
+    },
+    "zero": {
+     "t": 1721911440000,
+     "p": 85.83
+    }
+   },
+   "position": {
+    "entryTime": 1721917920000,
+    "entry": 93.57,
+    "stop": 101.31,
+    "target": 82.17672
+   },
+   "atlasLesson": "A V from the 0 through fresh gaps in a killzone is a low being made. Same lesson as LINK: sharp returns with lower timeframe BOS are not retracements."
+  },
+  {
+   "id": "A45",
+   "coin": "AAVE",
+   "tf": "1w",
+   "side": -1,
+   "chochClose": 1730678400000,
+   "fib": {
+    "one": {
+     "t": 1728864000000,
+     "p": 165.61
+    },
+    "zero": {
+     "t": 1730757420000,
+     "p": 125.68
+    }
+   },
+   "position": {
+    "entryTime": 1730860140000,
+    "entry": 145.645,
+    "stop": 165.61,
+    "target": 116.25652000000001
+   },
+   "atlasLesson": "A news run against a weekly uptrend. Skipping was right."
+  },
+  {
+   "id": "A46",
+   "coin": "ETC",
+   "tf": "4h",
+   "side": 1,
+   "chochClose": 1682467200000,
+   "fib": {
+    "one": {
+     "t": 1682438400000,
+     "p": 19.125
+    },
+    "zero": {
+     "t": 1682512920000,
+     "p": 20.375
+    }
+   },
+   "position": {
+    "entryTime": 1682537520000,
+    "entry": 19.75,
+    "stop": 19.125,
+    "target": 20.67
+   },
+   "atlasLesson": "The equal lows under the 1 were the target. When liquidity rests just beyond the 1 untouched, the 0.5 is not the level."
+  },
+  {
+   "id": "A47",
+   "coin": "JUP",
+   "tf": "1h",
+   "side": 1,
+   "chochClose": 1707307200000,
+   "fib": {
+    "one": {
+     "t": 1707289200000,
+     "p": 0.51239
+    },
+    "zero": {
+     "t": 1707320760000,
+     "p": 0.62929
+    }
+   },
+   "position": {
+    "entryTime": 1707326580000,
+    "entry": 0.57084,
+    "stop": 0.51239,
+    "target": 0.6568784
+   },
+   "atlasLesson": "The fresh 1h gap was deep at 0.72 to 0.89 and the leg stopped under an untaken 4h high. A one week old market with no daily structure: nothing above to lean on."
+  },
+  {
+   "id": "A48",
+   "coin": "AAVE",
+   "tf": "4h",
+   "side": 1,
+   "chochClose": 1727452800000,
+   "fib": {
+    "one": {
+     "t": 1727424000000,
+     "p": 163.85
+    },
+    "zero": {
+     "t": 1727451060000,
+     "p": 172.21
+    }
+   },
+   "position": {
+    "entryTime": 1727464200000,
+    "entry": 168.03,
+    "stop": 163.85,
+    "target": 174.18296
+   },
+   "atlasLesson": "Every timeframe up and it still only made the 0. Price was at the top of the weekly range (0.91) on a Friday evening. The 0 is a real target, -0.236 needs room above."
+  },
+  {
+   "id": "A49",
+   "coin": "TRX",
+   "tf": "1h",
+   "side": -1,
+   "chochClose": 1688392800000,
+   "fib": {
+    "one": {
+     "t": 1688385600000,
+     "p": 0.077789
+    },
+    "zero": {
+     "t": 1688392560000,
+     "p": 0.077068
+    }
+   },
+   "position": {
+    "entryTime": 1688394480000,
+    "entry": 0.0774285,
+    "stop": 0.077789,
+    "target": 0.07689784399999999
+   },
+   "atlasLesson": "A 0.9 percent leg against the 4h and daily trend. Skipping was right."
+  },
+  {
+   "id": "A50",
+   "coin": "LDO",
+   "tf": "4h",
+   "side": -1,
+   "chochClose": 1711454400000,
+   "fib": {
+    "one": {
+     "t": 1711425600000,
+     "p": 3.371
+    },
+    "zero": {
+     "t": 1711480680000,
+     "p": 3.104
+    }
+   },
+   "position": {
+    "entryTime": 1711502220000,
+    "entry": 3.2375,
+    "stop": 3.371,
+    "target": 3.040988
+   },
+   "atlasLesson": "No gap on the 0.5 and a fresh one above: price went to the gap (0.59 to 0.72), turned there, and the 1 was never in danger. Entering on the 5m CHoCH inside the gap would have paid 4.7R."
+  },
+  {
+   "id": "A51",
+   "coin": "LDO",
+   "tf": "1h",
+   "side": -1,
+   "chochClose": 1712606400000,
+   "fib": {
+    "one": {
+     "t": 1712599200000,
+     "p": 2.991
+    },
+    "zero": {
+     "t": 1712607720000,
+     "p": 2.942
+    }
+   },
+   "position": {
+    "entryTime": 1712612040000,
+    "entry": 2.9665,
+    "stop": 2.991,
+    "target": 2.9304360000000003
+   },
+   "atlasLesson": "A 1.6 percent leg against a strong 4h move: both ends hit within an hour of each other."
+  },
+  {
+   "id": "A52",
+   "coin": "LTC",
+   "tf": "1w",
+   "side": 1,
+   "chochClose": 1667779200000,
+   "fib": {
+    "one": {
+     "t": 1665360000000,
+     "p": 48.43
+    },
+    "zero": {
+     "t": 1667785980000,
+     "p": 73.14
+    }
+   },
+   "position": {
+    "entryTime": 1667931600000,
+    "entry": 60.785,
+    "stop": 48.43,
+    "target": 78.97156
+   },
+   "atlasLesson": "Weekly and daily up and the story was right, but the low of the 1 had to be taken first. The CHoCH after the sweep of the 1 was the entry, not the 0.5."
+  }
+ ]
+}
