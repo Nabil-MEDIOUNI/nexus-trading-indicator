@@ -60,7 +60,7 @@ function tableSeries(bars, tf) {
   out.internal = M.internalStructureSeries(bars, ST.cbLength).map((x) => (x ? x.state : 0));
   const sw = M.swingStructureSeries(bars, C.swingLen(tf));
   out.swing = Array.from(sw, (x) => (x ? x.bias : 0));
-  out.trend = Array.from(sw, (x) => (x ? x.trend : 0)); // the last break of the swing structure (the catalogue's bias:break)
+  out.trend = Array.from(sw, (x) => (x ? x.trend : 0)); // the last break of the swing structure
   out.ema = M.emaChannelSeries(bars, ST.emaSlow, ST.emaFast).map((x) => x.state);
   return out;
 }
@@ -331,7 +331,7 @@ function lineOf(ctx, core, side, others, ref) {
   };
   // the take itself: the touch minute's wick beyond the level (known at the touch minute's close, which the cut keeps)
   { const m = ctx.minutes(T, T + MIN)[0], atr = base.at.atr5m, d = m ? (high ? m.high - level : level - m.low) : null; base.at.atClose = { wickBeyond: d, wickBeyondAtr: d != null && atr > 0 ? Math.round((d / atr) * 1e4) / 1e4 : null, wickBeyondRange: d != null && asia.high - asia.low > 0 ? Math.round((d / (asia.high - asia.low)) * 1e4) / 1e4 : null }; }
-  // the level in yesterday's range (the catalogue's F06)
+  // the level in yesterday's range
   { const pd = pd4h.pd; base.at.pdPosition = !pd ? null : level > pd.high ? "above" : level < pd.low ? "below" : level >= (pd.high + pd.low) / 2 ? "upper half" : "lower half"; }
   return base;
 }

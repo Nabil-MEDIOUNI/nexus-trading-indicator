@@ -79,7 +79,6 @@ The repo holds no trades, no setups, no research results, no concepts and no ide
 | `docs/concepts/` | The trader's concepts, one file each, `README.md` the index and the states |
 | `docs/ideas/` | One folder per idea, `README.md` says what it holds |
 | `docs/styles/design.md` | The trading styles: what is shared, what is per style |
-| `docs/catalogue.json` | The research cells (window, level, take, CHoCH timeframe, side, in words) the code in `cockpit/research/autopsy/` and its tests read. Written by `cockpit/tools/catalogue.py` |
 
 ## Data
 
