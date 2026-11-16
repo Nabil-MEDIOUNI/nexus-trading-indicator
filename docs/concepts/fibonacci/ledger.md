@@ -38,3 +38,13 @@
 - **The trader: understand deeply with many examples before any conclusion** (rules 12:28): definition, a 60 leg atlas
   read on the chart, then numbers.
 - **Running:** calibration 3 (20 legs, all timeframes), the full run of try 4 on 73 markets.
+
+## Round 3, 2026-11-16 12:45 Berlin: the definition holds, the entry methods coded
+
+- **Calibration 3** (try 4, 1H, 4H, daily, internal and swing): **20 of 20** on the chart. Check 2 passes. The weekly is
+  new and is checked in the atlas.
+- **Done:** `legs.js` rewritten for rules 12:31: the 1H to the weekly (weeks from Monday UTC, `weeksOf`), the lower
+  timeframes of each, the entry methods E1 to E4 with both stops and both targets, the retracement B on each lower
+  timeframe, the FVG at the 0.5, the context at every entry (weekly, daily, 4H bias, EMA, killzone). BTC: 4,276 legs in
+  30 seconds. The fib's test passes (3 of 3).
+- **Running:** the full run of 73 markets. **Next:** the atlas (rules 12:28 step 2).
