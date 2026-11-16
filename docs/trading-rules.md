@@ -50,7 +50,10 @@ uses a dead level: a level touched before the window opened is dead for that win
 - **FVGs.**
 - **The higher timeframe Fibonacci,** drawn on the leg of a clean higher timeframe CHoCH.
 
-Never used: RSI, volume, order blocks, supply and demand, S/R channels. They stay in the code and are off on the chart.
+Volume is on the chart and the fair value gaps are always on. Volume is read only where the trader's reviewed trades use it.
+
+Never used: RSI, order blocks, supply and demand, S/R channels. RSI and the S/R channels stay in the code, off on the chart, one
+setting away.
 
 ## The trade
 

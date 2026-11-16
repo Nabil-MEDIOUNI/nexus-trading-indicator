@@ -4,7 +4,7 @@
 // TradingView settings are the defaults. Kept on this computer (localStorage), like TradingView keeps a chart's indicators.
 //
 //   Indicators.DEFS[key]          { name, short, inputs: [{ id, label, type: int|float|bool|select|color, def, min, max, step, options, group }] }
-//   Indicators.added()            the keys on the chart, in order ("nexus", and "volume" when the trader adds it)
+//   Indicators.added()            the keys on the chart, in order ("nexus", "volume")
 //   Indicators.values(key)        the inputs, defaults filled in; a module key ("fvg", "liquidity", "srchannel", "rsi") gives that
 //                                 module's own inputs, without their prefix
 //   Indicators.shows(module)      whether a Nexus module is switched on
@@ -33,7 +33,7 @@ const Indicators = (function () {
         show("equal", "Equal highs / lows"),
         { id: "eqThreshold", label: "Threshold (ATR)", type: "float", def: 0.1, min: 0.01, max: 1, step: 0.01, group: "Equal highs / lows" },
         show("table", "Market direction table"),
-        show("fvg", "Fair value gaps", false), // hidden by default (the trader, 2026-11-15), still read by the research
+        show("fvg", "Fair value gaps"), // on by default, the trader: "keep FVG enabled always"
         { id: "fvg_strongMult", label: "Strong candle: body at least x the average", type: "float", def: 1.3, min: 1, max: 5, step: 0.1, group: "Fair value gaps" },
         { id: "fvg_lookback", label: "Average body over candles", type: "int", def: 20, min: 5, max: 200, group: "Fair value gaps" },
         { id: "fvg_minGapPct", label: "Minimum gap (% of price)", type: "float", def: 0.1, min: 0, max: 5, step: 0.01, group: "Fair value gaps" },
@@ -83,12 +83,12 @@ const Indicators = (function () {
       ],
     },
   };
-  const START = ["nexus"]; // Volume off by default since 2026-11-16, the trader adds it from the Indicators menu
-  let st = { added: START.slice(), values: {}, v: 7 };
+  const START = ["nexus", "volume"];
+  let st = { added: START.slice(), values: {}, v: 9 };
   try {
     const s = JSON.parse(localStorage.getItem(KEY) || "null");
     if (s && Array.isArray(s.added)) {
-      st = { added: s.added.filter((k) => DEFS[k]), values: s.values || {}, v: 7 };
+      st = { added: s.added.filter((k) => DEFS[k]), values: s.values || {}, v: 9 };
       if (!s.v || s.v < 2) {
         // until 2026-10-03 FVG, Liquidity Swings, S/R channels and RSI were indicators of their own: their values move into Nexus
         const nx = (st.values.nexus = st.values.nexus || {});
@@ -110,6 +110,10 @@ const Indicators = (function () {
       // 2026-11-16: Volume off, once, also where it was on before (the trader: "I don't want to use volume anymore"). The
       // trader can add it again
       if (!s.v || s.v < 7) st.added = st.added.filter((k) => k !== "volume");
+      // the trader brought Volume back: on again, once, also where the step above took it off. The trader can remove it
+      if (!s.v || s.v < 8) { if (!st.added.includes("volume")) st.added.push("volume"); }
+      // the fair value gaps on again, once, also where an earlier step hid them (the trader: "keep FVG enabled always")
+      if (!s.v || s.v < 9) { const nx = (st.values.nexus = st.values.nexus || {}); nx.fvg = true; }
     }
   } catch (e) { /* storage blocked */ }
   const subs = [];

@@ -355,10 +355,9 @@ test.describe("drawings sit on their candles", () => {
     expect(layout.map((x) => x.text).sort()).toEqual(["FVG (1H)", "FVG (4H)"]);
     const [a, b] = layout.sort((x, y) => x.top - y.top);
     expect(b.top).toBeGreaterThanOrEqual(a.bottom); // one under the other, not on top of each other
-    // the real gaps: hidden by default (the trader, 2026-11-15), shown here as the trader would in the settings. The 1H and 4H
-    // ones on a 15m chart are drawn in their own colours, the chart's own in the trader's black
-    expect(await page.evaluate(() => ChartView.chart.shown().fvg)).toBe(false);
-    expect(await page.evaluate(() => ChartView.chart.state.baseItems.filter((i) => /^FVG/.test(i.text || "")).length)).toBe(0);
+    // the real gaps: on by default (the trader: "keep FVG enabled always"). The 1H and 4H ones on a 15m chart are drawn in
+    // their own colours, the chart's own in the trader's black
+    expect(await page.evaluate(() => ChartView.chart.shown().fvg)).toBe(true);
     await page.evaluate(() => Indicators.set("nexus", { fvg: true }));
     await page.waitForFunction(() => ChartView.chart.shown().fvg);
     await page.evaluate(() => ChartView.chart.render());

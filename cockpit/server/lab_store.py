@@ -1936,7 +1936,7 @@ def _finding(x):
         and live["state"] in ("forming", "near")  # D162: a near row carries its level
         else None,
         "study": _text(x.get("study") or "", 400),
-        # the second look (tools/vet_findings.py): the system's checklist at the order, and Claude's view of it as the trader
+        # the second look: the system's checklist at the order, and Claude's view of it as the trader
         "checks": [
             {
                 "key": _text(c.get("key") or "", 20),

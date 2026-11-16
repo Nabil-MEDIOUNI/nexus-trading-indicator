@@ -1,5 +1,5 @@
-// The chart's indicators start without Volume (the trader, 2026-11-16: "I don't want to use volume anymore ... have them
-// disabled by default"), and a setting saved before keeps the trader's other choices but loses Volume once. RSI stays off.
+// The chart's indicators start with Nexus and Volume, the fair value gaps on, the RSI pane and the S/R channels off. A setting saved while Volume was off gets it back
+// once, the trader's other choices stay. Volume removed by the trader after that stays removed.
 // Run: node --test cockpit/tests/indicators-defaults.test.js
 const test = require("node:test");
 const assert = require("node:assert");
@@ -14,19 +14,26 @@ function load(saved) {
   return ctx.Indicators;
 }
 
-test("a fresh chart has Nexus only, no Volume, and the RSI pane off", () => {
+test("a fresh chart has Nexus and Volume, the fair value gaps on, the RSI pane and the S/R channels off", () => {
   const I = load();
-  assert.deepStrictEqual([...I.added()], ["nexus"]);
+  assert.deepStrictEqual([...I.added()], ["nexus", "volume"]);
+  assert.strictEqual(I.shows("fvg"), true);
   assert.strictEqual(I.shows("rsi"), false);
+  assert.strictEqual(I.shows("srchannel"), false);
 });
 
-test("a setting saved with Volume on loses it once, the other choices stay", () => {
-  const I = load({ added: ["volume", "nexus"], values: { nexus: { ema: false } }, v: 6 });
-  assert.deepStrictEqual([...I.added()], ["nexus"]);
+test("a setting saved with the gaps hidden shows them again, once", () => {
+  const I = load({ added: ["nexus", "volume"], values: { nexus: { fvg: false } }, v: 8 });
+  assert.strictEqual(I.shows("fvg"), true);
+});
+
+test("a setting saved while Volume was off gets it back once, the other choices stay", () => {
+  const I = load({ added: ["nexus"], values: { nexus: { ema: false } }, v: 7 });
+  assert.deepStrictEqual([...I.added()], ["nexus", "volume"]);
   assert.strictEqual(I.shows("ema"), false);
 });
 
-test("Volume added again by the trader after the change stays", () => {
-  const I = load({ added: ["nexus", "volume"], values: {}, v: 7 });
-  assert.deepStrictEqual([...I.added()], ["nexus", "volume"]);
+test("Volume removed by the trader after that stays removed", () => {
+  const I = load({ added: ["nexus"], values: {}, v: 9 });
+  assert.deepStrictEqual([...I.added()], ["nexus"]);
 });
