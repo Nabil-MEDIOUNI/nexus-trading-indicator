@@ -1,25 +1,27 @@
 # Trading rules
 
-The rules the trader follows. The indicator, the app and the research serve these rules and never replace them. How an
-idea is studied, and the bar it must pass, is in the skill `studying-trade-ideas`.
+The rules the trader follows. The Cockpit and the research serve these rules and never replace them. How an idea is
+studied, and the bar it must pass, is in the skill `studying-trade-ideas`.
 
 ## Goal
 
 Pass the 5,000 dollar Kraken evaluation, activate the funded account, trade the same system until the payout conditions are
 met, receive the first payout. The evaluation is the first gate, the payout is the real goal.
 
-## Daily process
+## The account
 
-1. Write the Daily bias.
-2. Mark the important levels and the liquidity. A level that was touched is gone.
-3. Wait for a window. The system watches every window of the day, the trader trades London, New York AM and New York PM.
-4. Watch price without forcing a trade.
-5. Take a clear setup, or wait.
-6. Review the result, and judge the process before the outcome.
+- Everything is measured in R. Fees are never mentioned, modeled or suggested. The trader converts R to money.
+- Every trade risks 1 percent of the account. On the 5,000 dollar evaluation, 1R is 50 dollars.
+- The day runs from midnight Berlin. It stops when its result reaches -1 percent of the balance it started with. A win
+  never ends the day.
+- An account passes at +10 percent and fails at -6 percent under its starting balance. The floor does not move. An account
+  that passes or fails is closed and the next one starts.
+- The account numbers live in `cockpit/data/settings.json`.
 
 ## Sessions and windows
 
-The windows follow New York time, so the Berlin times shift by one hour for a few weeks in March and October.
+Clock times are Berlin time, with New York time beside them. The windows follow New York time, so the Berlin times shift by
+one hour for a few weeks in March and October.
 
 | Window | New York time | Berlin time (most of the year) |
 |---|---|---|
@@ -31,90 +33,69 @@ The windows follow New York time, so the Berlin times shift by one hour for a fe
 | New York PM | 13:30 to 16:00 | 19:30 to 22:00 |
 | After New York PM | 16:00 to 20:00 | 22:00 to 02:00 |
 
-No fill in a window's first 30 minutes (the fake move) or its last 10.
+The trader trades before, in and after London, NY AM and NY PM. A killzone is where price moves fast, so the 15m and 5m
+tell its story, read inside the higher timeframe story.
 
 ## Levels
 
 A level is used the moment a 1m wick reaches it, on every timeframe, and is dead for good. Touched and swept are one state.
-A supply or demand zone and an S/R channel are used on their first touch. An untouched level stays alive until it is
-touched, it never dies by age. A setup never uses a dead level, and its take happens inside the window it trades: a level
-touched before the window opened is dead for that window.
+A zone is used on its first touch. An untouched level stays alive until it is touched, it never dies by age. A trade never
+uses a dead level: a level touched before the window opened is dead for that window.
 
-## Daily bias
+## The tools
 
-Write the Daily bias before looking for an entry. It gives a preferred direction and explains the current phase. It is based
-on the market story, not on the EMA state. Use 4H and 1H internal and swing structure to understand context.
+- **The Nexus features:** swing and internal structure, CHoCH, BOS, the swings of 1H to weekly, the EMAs as confirmation,
+  the killzones and their windows, the levels of the day, the previous day, the previous 4H and the sessions.
+- **The liquidity indicator.**
+- **FVGs.**
+- **The higher timeframe Fibonacci,** drawn on the leg of a clean higher timeframe CHoCH.
 
-Market structure means the last leg and the one before it. HH and HL is up, LH and LL is down. A live leg that breaks the
-prior extreme overrides.
+Never used: RSI, volume, order blocks, supply and demand, S/R channels. They stay in the code and are off on the chart.
 
-## The trade sequence
+## The trade
 
-Context, then an important level or liquidity, then clear confirmation, then a retracement to an entry zone, then the EMA
-check as confluence, then the risk and target check, then one planned trade. No clear story means no trade.
+1. The higher timeframes give the bias and the story. Market structure means the last leg and the one before it: HH and
+   HL is up, LH and LL is down. A live leg that breaks the prior extreme overrides.
+2. A window takes liquidity.
+3. The lower timeframe shows a change of character the other way. A CHoCH or BOS counts only on a closed candle.
+4. The entry comes back into the gap or the zone the move left. Never chase an extended move.
+5. The EMAs confirm. They never create the bias.
+6. The stop sits beyond a valid level where the story is no longer right. The target is a real level the story points to.
+   The R follows the levels and is never under 1R.
 
-The system's setups follow this sequence (the trader, 2026-11-16): the higher timeframes give the bias and the story, a
-window (before, in or after London, NY AM or NY PM) takes liquidity, the lower timeframe shows a change of character the
-other way, the entry comes back into the gap or the zone it left, the stop sits beyond a valid level where the story is no
-longer right, the target is a real level the story points to. The R follows the levels, never under 1R.
-
-The retracement concept on 1H and higher: after a clear CHoCH (the breaking leg left an FVG and no wick came back into the
-origin area), the zones are the leg's 0.5, the FVG and the order block (the last opposite candle before the move). One is good,
-two better, all three best.
-
-## Entry rules
-
-- The entry comes from a retracement zone or a closed turn. Do not chase an extended move.
-- Use 5m or 15m confirmation according to what the market gives you. A CHoCH or BOS counts only on a closed candle.
-- Check the EMAs before entry as confluence. They never create the Daily bias.
-- The first realistic target must offer at least 1.5R. A stop beyond 3 percent is no trade.
-- If the bias, location, confirmation, retracement, EMA check, risk or target is unclear, wait.
-
-## Risk rules
-
-- Everything is measured in R. 1R is 1 percent of the account. On the 5,000 dollar evaluation, 1R is 50 dollars. Think in
-  percentages, never pips.
-- Every trade risks 1R. One trade at a time on the account, one trade per coin at a time in the system.
-- The day runs from midnight Berlin. After 1R lost on the day, no new trade until the next day.
-- Pass at +10 percent. The floor is 6 percent under the starting balance and does not move. An account that passes or touches
-  the floor is closed and the next one starts.
-- Never overleverage, average into a loser, increase risk after a loss, or increase risk after a win.
-- The next trade is allowed only when risk remains, a setup is fresh, and confidence comes from the setup rather than the
-  previous result.
+No clear story means no trade. No trade is forced to fill a count.
 
 ## Trade management
 
-One stop loss and one take profit, both set before entry, never moved. No break even by default. No adding, reducing or
-averaging. The trade runs until price touches the stop or the take profit, a wick counts, even past the New York close or
-midnight: there is no time exit. One candle touching both counts the stop.
+- Day trades: holds of hours, a day and a half at most.
+- One stop and one target, both set before entry, never moved. No break even, no adding, reducing or averaging.
+- The trade runs until price touches the stop or the target, a wick counts. There is no time exit. One candle touching
+  both counts the stop.
+- One trade at a time on the account, one trade per coin at a time in the system.
+- Never overleverage, average into a loser, or change the risk after a loss or a win.
 
 ## Psychology
 
-No FOMO. No revenge trading. No forced trades. No greed-based risk increase. No trade taken to recover money. Not knowing is
-not failure, acting without clarity is the mistake.
+No FOMO. No revenge trading. No forced trades. No trade taken to win money back. Not knowing is not failure, acting without
+clarity is the mistake.
 
 **Process first.** A planned loss is a normal result in a probability game. A loss where the rules were followed is a good
-trade. Professional trading is not the day you stop losing. It is the day losing stops changing the way you trade: the same
-plan, the same size, no revenge, no trying to win the money back. After a loss, the next trade has to pass the same checklist
-as any other, and the daily stop still applies.
+trade. After a loss, the next trade passes the same checklist as any other, and the day stop still applies.
 
 ## Review
 
-Review the setup before judging the result. Separate normal losses from rule violations. Record the setup, the bias, the
-location, the confirmation, the entry, the risk, the target, the EMA check and the emotional state. Improve one repeated
-weakness at a time, and never change the system because of one trade. A setup is reviewed only once it fades over 30 forward
-trades, winners and losers together, and the answer is to keep it or retire it, never to twist it.
-
-The bar a setup must pass is the trader's criteria in the skill `studying-trade-ideas`.
+Review the setup before the result. Separate normal losses from rule violations. Record the setup, the bias, the location,
+the confirmation, the entry, the risk, the target, the EMA check and the emotional state. Never change the system because of
+one trade. A setup is reviewed only once it fades over 30 forward trades, winners and losers together, and the answer is to
+keep it or retire it, never to twist it.
 
 ## Words
 
 - **Window, session, killzone:** a fixed time window each day. Nexus draws each one as a box on the chart.
-- **Sweep, take:** price pushes past an old high or low to trigger other traders' stop orders. This old money is called
+- **Sweep, take:** price pushes past an old high or low to trigger other traders' stop orders. This resting money is called
   **liquidity**. The level is used from that moment.
-- **Fake move:** the first push of a window often goes the wrong way before the real move.
-- **Swing structure:** the pattern of highs and lows. HH and HL is an uptrend, LH and LL a downtrend.
-- **CHoCH, BOS:** the short-term trend changed (Change of Character, Break of Structure). Wait for the close.
+- **Swing and internal structure:** the pattern of highs and lows on the big legs and inside them.
+- **CHoCH, BOS:** the short-term trend changed (Change of Character) or went on (Break of Structure). Wait for the close.
 - **PDH, PDL, P4HH, P4HL, PWH, PWL:** the previous day's, 4H's and week's high and low.
 - **EQH, EQL:** equal highs and lows, a row of highs or lows at almost the same price, liquidity waiting to be taken.
-- **FVG, order block:** the gap a strong candle leaves, and the last opposite candle before a move.
+- **FVG:** the gap a strong candle leaves between the candles beside it.
