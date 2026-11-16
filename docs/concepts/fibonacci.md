@@ -39,9 +39,15 @@ The Cockpit's fib (`cockpit/web/draw-tools.js`), five levels: **1, 0.5, 0, -0.23
 | BTC daily, CHoCH down closing 2026-10-08 (drawn by the trader on the Cockpit) | 1 at the 2026-10-05 high 86973.6, 0 at the 2026-10-08 low 80328.6 | none drawn | the 1 is the last high before the fall, near the previous week's high (87229 on 2026-10-02 is not the 1) |
 | SUI 1H, CHoCH up closing 2024-10-10 22:00 UTC (corrected by the trader on the Reviews page) | 1 at the 2024-10-10 18:00 UTC low 1.7447, 0 at the 23:25 UTC high 1.8483 | entry 1.7963 at the 0.5, stop 1.7424 under the 1, target 1.8718 at -0.236. Filled 05:46 UTC, lowest price after 1.789, target 08:17 UTC: +1.40R | the 1 is the low that swept the earlier lows and launched the move, not the higher low at 20:00 (1.791) inside it |
 
+The SUI example has the trader's correction and no words yet. Its Reviews page id is `mine|1794833409819|187165`
+(learned 2026-11-16). Claude drew 51 other examples on 2026-11-16 and removed them itself in the fresh start: the trader
+did not delete them.
+
 ## Open questions for the trader
 
-1. **Where exactly is the 1?** On SUI it is the sweep low that launched the move (18:00), not a later higher low (20:00).
+1. **Where exactly is the 1?** One reading fits both drawings (the dry run of 2026-11-16): the 1 is the day's low (SUI,
+   1.7447 the low of 2024-10-10) or the week's high (BTC, 86973.6 the high of that week) the breaking move started from.
+   Is it that? On SUI it is the sweep low that launched the move (18:00), not a later higher low (20:00).
    On BTC it is the 2026-10-05 high, not the higher 2026-10-02 high (the previous week's high). What makes 2026-10-05 the
    start of the fall and 2024-10-10 18:00 the start of the rise? (Tested and wrong for one of the two: the last pivot
    before the break, the extreme since the pivot the CHoCH broke, the extreme since the last lower timeframe break.)
