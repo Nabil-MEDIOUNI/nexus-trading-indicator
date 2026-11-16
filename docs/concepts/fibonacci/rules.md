@@ -165,3 +165,23 @@ order's risk. The retracement trade B (0 back to 0.5) stays as in try 3, its con
 **Every entry is read with its context, all at the entry:** the weekly, daily and 4H swing bias, the EMA on the leg's
 timeframe and on the confirmation's, the liquidity the 1 took (swept a level or a pivot), swingToo, the killzone, the FVG
 at the 0.5. The atlas reads them on the chart first, the numbers come after.
+
+## 2026-11-16 13:20 Berlin (07:20 New York): the atlas's hypotheses, written before their numbers
+
+The atlas (52 legs of years 1 to 3, 26 that reached -0.236 before the 1 and 26 that did not, read blind on the chart, notes
+in the data home `concepts/fib/atlas-notes.json`) named these. Each is tested on years 1 to 3 against its own complement and
+the twin, then once on year 4, by the judging of 12:00. The counts below are the atlas's, a small sample.
+
+- **H1, the first reaction holds the 0.5** (19 of 26 that reached against 9 of 26): after the fill, price trades back to the
+  0.382 before the 0.618. Tested as **E6**: the entry at the 0.382 when it is reached before the 0.618 (the next minute's
+  open), the stop beyond the 1, the targets -0.236 and -0.618.
+- **H2, the killzone** (touch inside 6 of 26 against 13, New York 2 against 10): E1 split by the fill's killzone (London,
+  NY AM, NY PM, none).
+- **H3, the bias** (with 13 against 9, against 7 against 11): E1 split by the daily and 4H swing bias at the fill: both with
+  the leg, both against, mixed. **H3b:** both with and the fill outside a killzone (11 against 3).
+- **H4, the lower timeframe CHoCH before the 0.618** (14 against 7): E2 split by whether price reached the 0.618 between the
+  fill and the CHoCH.
+- **H5, the stop:** E2 beyond the 1 against beyond the retracement (winners went to 0.73 to 0.89 and held the 1).
+- **H6, expected not to help** (the atlas saw no difference): the sweep at the 1, the FVG at the 0.5 (E4), the EMA. Read
+  to confirm.
+News candles were seen in 5 of 52 and are not tested (no news data in the Cockpit).
