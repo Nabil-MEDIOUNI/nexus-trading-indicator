@@ -23,9 +23,13 @@ with the count of tries, and says how to use the tool and when not to.
 | 4 | Q2: from the 0.5, the continuation (a new leg extreme) before the origin breaks | rate against 50 percent and the twin, years 1 to 3 then year 4 | open |
 | 5 | Q3: the lower timeframe entry at the 0.5 (the 5m CHoCH the leg's way, market and come back), stop beyond the 5m leg origin, target the leg's end, 1R or more | win rate, R a trade against chance and the twin, years 1 to 3 then 4 | open |
 | 6 | Q4: the context: the daily and 4H swing bias, the killzone of the touch, the EMA on the CHoCH timeframe, the liquidity taken at the origin | each split written before, its numbers on years 1 to 3 and 4 | open |
-| 7 | The concept saved in the main folder | `docs/concepts/fibonacci.md`: the definition, the numbers, how to use it, when not to, with bias, liquidity, killzones and EMAs | open |
-| 8 | The skill points at it and holds the outside research | `SKILL.md` and `trading-principles.md` name the concept file, the online research report is in the skill's references | open |
-| 9 | A fresh reviewer finds nothing blocking | a reviewer that never saw the reasoning reads the rules, the code and the document | open |
+| 7 | The lesson written in the main folder, with examples | `docs/concepts/fibonacci.md`: how to draw the fib (the trader's example and 6 or more atlas examples with their dates and prices), the trades (retracement, continuation), the entry methods and when each works, the stops, the targets, the context (bias, EMAs, liquidity, killzones, FVG at the 0.5), the numbers, when not to use it | open |
+| 8 | The skill points at it and holds the outside research | `SKILL.md` and `trading-principles.md` name `docs/concepts/fibonacci.md`, `references/outside-research.md` is listed | open |
+| 9 | The main folder clean | `git status` clean in the main folder and the workspace, no stray files (`.playwright-mcp`, scratch), unit, server and lint pass, the fib test passes | open |
+| 10 | The skill clean | no reference contradicts the tools of 2026-11-16 or the teacher method, every file it names exists | open |
+| 11 | The new folder clean and current | `play-killzones-top-down` on the latest main commit, its desk starts, no idea files yet | open |
+| 12 | A fresh reviewer finds nothing blocking | a reviewer that never saw the reasoning reads the rules, the code, the lesson and the skill changes | open |
+| 13 | The prompt for the new session | given to the trader last, naming the folder, the desk, the lesson and the skill | open |
 
 ## Out of scope
 
