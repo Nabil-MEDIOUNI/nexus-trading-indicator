@@ -2338,9 +2338,7 @@ _TRADER_KEYS = (
 )
 
 
-CAP_MS = (
-    36 * 3600 * 1000
-)  # the research engine's 36 hours (engine/session-edge2.js CAP); never a forward exit, only a reading window
+CAP_MS = 36 * 3600 * 1000  # 36 hours: never a forward exit, only a reading window
 
 
 _TICKS = {}

@@ -100,7 +100,7 @@ test.describe("the browser's title", () => {
       ["/backtest", `Backtest | ${APP}`],
       ["/backtest/trade/" + encodeURIComponent(back.id), `ALGO buy, ${day(back.orderAt)} | Backtest | ${APP}`],
       ["/backtest/research", `Research | Backtest | ${APP}`],
-      ["/backtest/setups", `Setups | Backtest | ${APP}`],
+      ["/backtest/setups", `Backtest | ${APP}`], // the old families address opens the trade list
       ["/forward", `Forward | ${APP}`],
       ["/forward/trade/" + encodeURIComponent(fwd.id), `ALGO sell, ${day(fwd.orderAt)} | Forward | ${APP}`],
       ["/accounts", `Accounts | ${APP}`],

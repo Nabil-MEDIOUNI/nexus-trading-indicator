@@ -1894,7 +1894,6 @@ test.describe("the Lab", () => {
     await page.goto(`/review?asof=${ASOF}`); await expect(page.locator("h1")).toBeVisible(); // any page: the findings go in through the API
     const post = (body) => page.evaluate((b) => fetch("/api/lab/findings/import", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(b) }).then((r) => r.status), body);
     expect(await post({ findings: list, source: "backtest" })).toBe(200);
-    expect(await post({ findings: [{ ...mk(999, "C"), id: "found|ALGO|1|1" }] })).toBe(200); // the older Found list stays out
     await page.goto(`/backtest?asof=${ASOF}`);
     await expect(page.locator("#labCount")).toHaveText("450 trades");
     await expect(page.locator("#labItems button[data-found-id]")).toHaveCount(100);

@@ -53,7 +53,7 @@ test.describe("the desk", () => {
   });
 
   test("every place has its address, the old ones forward, and the gear opens Settings", async ({ page }) => {
-    for (const [path, area, panel] of [["/", "railToday", "#dayTab"], ["/forward", "railForward", "#labTab"], ["/backtest", "railBacktest", "#labTab"], ["/reviews", "railReviews", "#labTab"], ["/stats", "railStats", "#reportsTab"], ["/improve", "railImprove", "#improveTab"], ["/chart", "railChart", "#chartTab"], ["/backtest/research", "railBacktest", "#researchTab"], ["/backtest/setups", "railBacktest", "#setupsTab"]]) {
+    for (const [path, area, panel] of [["/", "railToday", "#dayTab"], ["/forward", "railForward", "#labTab"], ["/backtest", "railBacktest", "#labTab"], ["/reviews", "railReviews", "#labTab"], ["/stats", "railStats", "#reportsTab"], ["/improve", "railImprove", "#improveTab"], ["/chart", "railChart", "#chartTab"], ["/backtest/research", "railBacktest", "#researchTab"], ["/backtest/setups", "railBacktest", "#labTab"]]) {
       await page.goto(path + "?asof=1789806660000");
       await expect(page.locator("#" + area), path).toHaveAttribute("aria-current", "page");
       await expect(page.locator(panel), path).toBeVisible();
@@ -365,61 +365,30 @@ test.describe("the shell: the killzone now, nothing cut", () => {
   });
 });
 
-// the Research, Playbook and Plan pages, read from the research folder, the rules and the live data
+// the Research and Plan pages, read from the docs, the rules and the live data
 test.describe("the research pages", () => {
-  // the question goes to a file of the test's own, never the repo's research/edge/questions.md
-  const QFILE = require("path").join(require("os").tmpdir(), `nexus-questions-${process.pid}-${Date.now()}.md`);
-  test.use({ serverEnv: { NEXUS_QUESTIONS_FILE: QFILE } });
-  test("Research shows the rules first, any file of the shelves on a click, and takes a question", async ({ page, app }) => {
+  test("Research shows the rules first and any file of the shelves on a click, with no question form", async ({ page }) => {
     await page.goto("/research?asof=1789806660000");
     const doc = page.locator("#rsDoc");
     await expect(doc.locator("h2.md-top").first()).toContainText(/trading rules/i);
-    expect(await page.locator("h1").count()).toBe(1); // a file's "# title" is an h2 with the h1's look (round 6): one h1, the app's name
+    expect(await page.locator("h1").count()).toBe(1); // a file's "# title" is an h2 with the h1's look: one h1, the app's name
     await expect(page.locator(".rs-nav a[aria-current=page]")).toHaveText("The trading rules");
     await page.locator('.rs-nav a[data-file="docs/ideas/README.md"]').click();
     await expect(page).toHaveURL(/f=docs%2Fideas%2FREADME.md/);
     await expect(doc.locator("h2.md-top").first()).toContainText(/ideas/i);
-    await expect(doc).not.toContainText("0.6 The concept research program");
-    await page.locator(".rs-nav a", { hasText: "Research questions" }).click();
-    await page.locator("#rsQ").fill("Does the London reversal at the Asia level hold on the 15m?");
-    await page.getByRole("button", { name: "Ask" }).click();
-    await expect(doc).toContainText("Does the London reversal at the Asia level hold on the 15m?");
-    expect(require("fs").readFileSync(QFILE, "utf8")).toContain("- [ ] ");
-    expect(require("fs").existsSync(require("path").join(__dirname, "..", "research", "edge", "questions.md"))).toBe(false); // the repo's file untouched
-    require("fs").unlinkSync(QFILE);
-    // the controls are the shared ones: the Ask button is a .btn like the page's others
-    const [a, b] = await Promise.all([page.locator("#rsAsk .btn").evaluate((e) => { const s = getComputedStyle(e); return [s.height, s.fontSize, s.borderRadius]; }), page.evaluate(() => { const t = document.createElement("button"); t.className = "btn"; document.querySelector("#rsAsk").appendChild(t); const f = getComputedStyle(t).fontSize; t.remove(); return f; })]); // the twin is a shared .btn (the gear left the top bar)
-    expect(a[1]).toBe(b);
+    await page.locator('.rs-nav a[data-file="docs/concepts/README.md"]').click();
+    await expect(doc.locator("h2.md-top").first()).toBeVisible();
+    await expect(page.locator(".rs-nav a", { hasText: "Research questions" })).toHaveCount(0);
+    await expect(page.locator("#rsAsk")).toHaveCount(0);
   });
 
-  test("Backtest draws the road and lists the families, a family page draws its chain and years, and its link opens Found filtered by the family", async ({ page }) => {
-    await page.goto("/backtest/setups?asof=1789806660000"); // the families' pages beside the Backtest's trade list
-    // the home draws the road of the program and lists the families with their numbers
-    const nav = page.locator("#setupsTab .rs-nav");
-    await expect(nav).toBeVisible(); // the menu comes with the families' files, after the skeleton
-    // with no setup running the home says so instead of the table
-    const families = await nav.locator('a[data-setup^="a|"]').count();
-    if (families === 0) { await expect(page.locator("#setupsTab .set-lead")).toContainText("No setup runs at the moment"); await expect(page.locator("#setupsTab .dg-empty")).toBeVisible(); }
-    else { await expect(page.locator("#setupsTab .set-lead")).toContainText("recounted to today"); await expect(page.locator("#setupsTab .dg-table tbody tr").first()).toBeVisible(); }
-    if (families > 0) await expect(nav.locator(".rs-shelf").first()).toContainText("The families the detector runs");
-    expect(await nav.locator("a").count()).toBeGreaterThanOrEqual(3); // the road, Found and Research at least
-    // a family page: its setups in one table with the record of each, and its Found link filters the whole family through the search box
-    if (families > 0) {
-      const fam = nav.locator('a[data-setup^="a|"]').first(), family = (await fam.textContent()).trim();
-      await fam.click();
-      await expect(page.locator("#setupsTab .rs-body h2").first()).toHaveText(family);
-      await expect(page.locator("#setupsTab .dg-chain")).toBeVisible();
-      await expect(page.locator("#setupsTab .dg-years")).toBeVisible();
-      await expect(page.locator("#setupsTab .rs-body table").first()).toContainText("Setup");
-      await expect(page.locator("#setupsTab .rs-body table tfoot")).toContainText("The family");
-      await page.locator("#setupsTab .rs-body a.btn", { hasText: "Every trade of this setup in Found" }).click();
-      await expect(page).toHaveURL(/\/backtest\/found\?setup=/);
-      await expect(page.locator("#labSearch")).toHaveValue(family);
-      await page.goto("/backtest/setups?asof=1789806660000");
-    }
+  test("the old families address opens the Backtest's trade list, and the rail stays on Backtest", async ({ page }) => {
+    await page.goto("/backtest/setups?asof=1789806660000");
+    await expect(page.locator("#labTab")).toBeVisible();
+    await expect(page.locator("#setupsTab")).toHaveCount(0);
     await expect(page.locator("#railBacktest")).toHaveAttribute("aria-current", "page");
     await page.locator("#railChart").click();
-    await expect(page).toHaveURL(/\/chart(\?asof=[^&#]*)?(#.*)?$/); // the Found list's query stays with it
+    await expect(page).toHaveURL(/\/chart(\?asof=[^&#]*)?(#.*)?$/);
   });
 
   test("the Chart's Plan of the day: the day's windows one row each, your day from the book, the setups now, and nothing that spills out of the panel", async ({ page, app }) => {

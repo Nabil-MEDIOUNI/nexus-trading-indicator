@@ -31,12 +31,14 @@ async function home(page) { await page.goto(`/?asof=${ASOF}`); await expect(page
 const path = (page) => page.evaluate(() => decodeURIComponent(location.pathname));
 const current = (page) => page.locator('#rail [aria-current="page"]');
 
-// the Improve page with everything it can show: a job's result, a candidate refused, a check failed, the history
+// the Improve page with everything it can show: a fading setup, one that holds, one still short of 30 forward trades
 const IMPROVE_FULL = {
-  on: true, running: null, jobs: {},
-  candidate: { end: "2026-10-20", at: 1792521748288, bar: 0.62, now: { setups: 91, n: 7633, win: 0.611, years: [0.619, 0.6053, 0.6078, 0.6126], ok: false }, new: { setups: 44, n: 5025, win: 0.6233, years: [0.62, 0.6204, 0.62, 0.6327], ok: true }, added: [{ key: "L1", name: "After London: Asia high or low reversal, risk percent with the sweep stop at most 0.476" }], dropped: [{ key: "L2", name: "NY AM: 5m structure break, buy or sell, Monday" }], forward: { winners: [{ coin: "LTC", setup: "After London: Asia high or low reversal", orderAt: 1792500000000, R: 1.5 }], losers: [] }, usable: false, why: ["1 forward winners belong to setups that would leave"], used: false },
-  check: { ok: false, endedAt: 1792518572114, problems: ["1 forward trades are not in the Backtest list of their days"], replay: { span: "Tue 17:40 to Tue 19:40 Berlin, every 5 minutes, 15 coins, 25 runs in 284 s", gone: 0, moved: 0, silent: 0 }, entries: { trades: 26, entryWrong: 0, exitWrong: 0 }, backtest: { same: 12, differ: 0, missing: 1, after: 13 } },
-  history: [{ job: "check", ok: true, endedAt: 1792518572114, result: { ok: false, problems: ["1 forward trades are not in the Backtest list of their days"] } }, { job: "backtest", ok: true, endedAt: 1792521748288, result: { usable: false, why: ["1 forward winners belong to setups that would leave"] } }, { job: "change-test", key: "L80", change: "stop", ok: true, endedAt: 1792520000000, result: { usable: false } }],
+  families: [
+    { family: "London: Asia high reversal", rank: 1, backtest: { n: 412, won: 251, R: 120.5 }, forward: { n: 34, won: 12, R: -4 }, fade: { n: 30, won: 10, win: 0.33, backtest: 0.61, chance: 0.001, fading: true } },
+    { family: "NY AM: London low break", rank: 2, backtest: { n: 230, won: 131, R: 66 }, forward: { n: 31, won: 18, R: 9 }, fade: { n: 30, won: 18, win: 0.6, backtest: 0.57, chance: 0.7, fading: false } },
+    { family: "NY PM: AM high reversal", rank: 3, backtest: { n: 120, won: 66, R: 30 }, forward: { n: 4, won: 2, R: 1 }, fade: null },
+  ],
+  setups: [],
 };
 
 test.describe("the desk", () => {
@@ -251,20 +253,6 @@ test.describe("the desk", () => {
     await expect.poll(() => page.evaluate(() => location.pathname)).toBe("/help"); // Help is a page
   });
 
-  test("a system trade's page draws how its setup works, the picture opens large", async ({ page }) => {
-    await home(page); await seed(page);
-    // the setup's definition comes from the program's setups.json: a trade of a setup in it gets the picture
-    const name = await page.evaluate(() => fetch("/api/backtest/setups").then((r) => r.json()).then((j) => (j.setups[0] || {}).name));
-    test.skip(!name, "no setups.json in this checkout");
-    const post = (b) => page.evaluate((x) => fetch("/api/lab/findings/import", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(x) }).then((r) => r.status), b);
-    expect(await post({ findings: [{ ...SEED.won, id: "live|ALGO|e|9|-1", setup: name, orderAt: AT - 3 * 86400000 }], source: "live" })).toBe(200);
-    await page.goto(`/forward/trade/${encodeURIComponent("live|ALGO|e|9|-1")}?asof=${ASOF}`);
-    await expect(page.locator(".lab-setup-pic svg.dg-chain")).toBeVisible();
-    await expect(page.locator(".lab-setup-pic .dg-legend li")).toHaveCount(4);
-    await page.locator("#labSetupZoom").click();
-    await expect(page.locator("#dgDlg svg.dg-chain")).toBeVisible();
-    await page.keyboard.press("Escape");
-  });
   test("the Chart's Live trades: every coin, this coin's first, by step; a card opens its coin and timeframe with its position", async ({ page }) => {
     await home(page); await seed(page);
     await page.addInitScript(() => { try { localStorage.setItem("nexusChartView", JSON.stringify({ coin: "BTC", tf: "1h" })); } catch (e) { /* storage blocked */ } });
@@ -340,20 +328,15 @@ test.describe("the desk", () => {
     await expect(page.locator(".inbox-empty")).toHaveText("No notifications");
   });
 
-  test("a running trade opens on the chart at the present; the picture is drawn for its side", async ({ page }) => {
+  test("a running trade opens on the chart at the present", async ({ page }) => {
     await home(page); await seed(page);
-    const name = await page.evaluate(() => fetch("/api/backtest/setups").then((r) => r.json()).then((j) => (j.setups.find((x) => / reversal$/.test(x.family)) || {}).name));
-    test.skip(!name, "no setups.json in this checkout");
     const post = (b) => page.evaluate((x) => fetch("/api/lab/findings/import", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(x) }).then((r) => r.status), b);
-    const running = { ...SEED.open, id: "live|ALGO|r|7|-1", setup: name, side: -1 };
+    const running = { ...SEED.open, id: "live|ALGO|r|7|-1", setup: "London: Asia high reversal, 5m entry", side: -1 };
     expect(await post({ findings: [running], source: "live" })).toBe(200);
     await page.goto(`/live/trade/${encodeURIComponent(running.id)}?asof=${ASOF}`);
     await page.waitForFunction((id) => ChartView.lab && ChartView.lab.t.id === id && ChartView.chart.state.ready, running.id);
     const now = await page.evaluate(() => Date.now()), m = await page.evaluate(() => ChartView.chart.moment());
     expect(now - m).toBeLessThan(15 * 60000); // at the present: the newest candles
-    await expect(page.locator(".lab-setup-pic .dg-legend li").first()).toContainText("the trade is a short");
-    await expect(page.locator(".lab-setup-pic .dg-say")).toContainText("short entry");
-    await expect(page.locator(".lab-setup-pic .dg-say")).toContainText("high, then price turns back"); // a short reversal took the high
   });
 
   for (const width of [390, 900, 1440]) {
@@ -363,7 +346,7 @@ test.describe("the desk", () => {
       page.on("pageerror", (e) => errors.push(String(e.message || e)));
       await page.setViewportSize({ width, height: 860 });
       await home(page); await seed(page);
-      for (const p of ["/", "/forward", "/backtest", "/reviews", "/chart", "/stats", "/improve", "/settings", "/backtest/setups", "/backtest/research"]) {
+      for (const p of ["/", "/forward", "/backtest", "/reviews", "/chart", "/stats", "/improve", "/settings", "/backtest/research"]) {
         await page.goto(p + `?asof=${ASOF}`);
         await page.waitForTimeout(1200);
         expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth), p).toBeLessThanOrEqual(0);
@@ -450,115 +433,31 @@ test.describe("the desk", () => {
     expect(Math.abs(before[1] - after[1]), "a tile's height").toBeLessThanOrEqual(2);
   });
 
-  test("Improve: three steps side by side, each with what it does, how long, no Claude and its state; one result at a time in tabs; Use it only when usable; a running job shows its steps; the history", async ({ page }) => {
-    // the trader: "a path of buttons I should click, and to only have an expected result ... I don't want to be surprised".
-    // "the improve page is so awfully long and not comprehensive at all": the steps in a row, the results in tabs
-    const cand = (usable) => ({ end: "2026-10-20", at: Date.now(), bar: 0.6, now: { setups: 91, n: 8771, win: 0.546, years: [0.567, 0.54, 0.535, 0.544], ok: false }, new: { setups: 51, n: 5124, win: 0.617, years: [0.612, 0.622, 0.618, 0.617], ok: true }, added: [{ key: "L1", name: "Fam: a" }], dropped: [{ key: "L2", name: "Fam: b" }], forward: { winners: usable ? [] : [{ coin: "BTC", setup: "Fam: b", orderAt: Date.now(), R: 1.5 }], losers: [] }, usable, why: usable ? [] : ["1 forward winners belong to setups that would leave"], used: false });
-    let st = { on: true, running: null, jobs: {}, candidate: cand(false), check: null, history: [] };
-    const asked = [];
-    await page.setViewportSize({ width: 1440, height: 900 });
-    await page.route(/\/api\/improve$/, (r) => r.fulfill({ json: st }));
-    await page.route(/\/api\/improve\/run/, async (r) => { asked.push(JSON.parse(r.request().postData()).job); await r.fulfill({ json: { started: true } }); });
-    await page.goto(`/improve?asof=${ASOF}`);
-    await expect(page.locator("#railImprove")).toHaveAttribute("aria-current", "page");
-    await expect(page.locator(".im-card h3")).toHaveText(["1Run the backtest", "2Improve from the losses", "3Check the system"]);
-    const tops = await page.locator(".im-card").evaluateAll((els) => els.map((e) => Math.round(e.getBoundingClientRect().top)));
-    expect(new Set(tops).size, "the three steps in one row").toBe(1);
-    const btns = await page.locator(".im-card [data-im-run]").evaluateAll((els) => els.map((e) => Math.round(e.getBoundingClientRect().top)));
-    expect(new Set(btns).size, "their buttons on one line").toBe(1);
-    await expect(page.locator(".im-card").nth(0)).toContainText("About 2 hours, no Claude.");
-    await expect(page.locator(".im-card").nth(0).locator(".pill")).toHaveText("Not used");
-    await expect(page.locator(".im-card").nth(1).locator(".pill")).toHaveText("Not run yet");
-    await expect(page.locator(".im-card").nth(1)).not.toContainText("Running"); // only the job that runs says it runs
-    await expect(page.locator(".im-tabs [role=tab]")).toHaveText(["Backtest result", "Losses", "Check", "History"]);
-    await expect(page.locator(".im-sys h4")).toHaveText(["Running now", "The new candidate"]); // never "this run" beside "running"
-    await expect(page.locator(".im-sys").nth(0)).toContainText("Under 60% in a year");
-    await expect(page.locator(".im-sys").nth(1)).toContainText("Meets your rules");
-    await expect(page.locator(".im-sys").nth(1)).toContainText("3.5"); // a day, on average
-    await expect(page.locator('[data-im-run="use"]')).toHaveCount(0); // not usable: no Use it, the reason in words
-    await expect(page.locator("#imPane")).toContainText("Not used. 1 forward winners belong to setups that would leave. The setups that run now stay.");
-    expect(await page.evaluate(() => document.scrollingElement.scrollHeight), "the page fits one screen").toBeLessThanOrEqual(900);
-    await page.locator('[data-im-run="backtest"]').click();
-    await expect.poll(() => asked).toEqual(["backtest"]);
-    st = { ...st, running: "backtest", startedAt: Date.now() - 120000, plan: ["rebuild", "judge", "build"], step: "judge", done: ["rebuild"], candidate: cand(true) };
-    await page.evaluate(() => ImproveView.show());
-    await expect(page.locator(".im-card").nth(0).locator(".pill")).toHaveText("Running");
-    await expect(page.locator(".im-steps li")).toHaveText(["Rebuilding the four years from the candles", "Judging every setup again", "Building their trades"]);
-    await expect(page.locator(".im-steps li.now")).toHaveText("Judging every setup again");
-    await expect(page.locator('[data-im-run="check"]')).toBeDisabled(); // one job at a time
-    st = { ...st, running: null, history: [{ job: "backtest", ok: true, endedAt: Date.now(), result: { usable: true, now: { win: 0.611 }, new: { win: 0.623 } } }, { job: "check", ok: true, endedAt: Date.now() - 3600000, result: { ok: false, problems: ["2 trades changed after they were shown"] } }] };
-    await page.evaluate(() => ImproveView.show());
-    await expect(page.locator(".im-card").nth(0).locator(".pill")).toHaveText("Ready to use");
-    await expect(page.locator('[data-im-run="use"]')).toHaveText("Use it");
-    await page.locator('[data-im-tab="history"]').click();
-    await expect(page.locator('[data-im-tab="history"]')).toHaveAttribute("aria-selected", "true");
-    await expect(page.locator(".im-hist tbody tr")).toHaveCount(2);
-    await expect(page.locator(".im-hist")).toContainText("Failed: 2 trades changed after they were shown");
-    await page.locator('[data-im-tab="backtest"]').click();
-    await page.locator('[data-im-run="use"]').click();
-    await expect.poll(() => asked).toEqual(["backtest", "use"]);
-    // the trader: "There's this run and the running run. Makes no sense": once used, one box, the system that runs
-    st = { ...st, candidate: { ...cand(true), used: true, usedAt: Date.now() } };
-    await page.evaluate(() => ImproveView.show());
-    await expect(page.locator(".im-sys")).toHaveCount(1);
-    await expect(page.locator(".im-sys h4")).toHaveText(/^Running now, used on /);
-    await expect(page.locator("#imPane")).toContainText("It replaced");
-    await expect(page.locator("#imPane")).not.toContainText("This run");
-  });
-
-  test("Improve from the losses: one line per setup, opened for why each loss stood apart and the best proposals with the forward rule, Use it only where both hold", async ({ page }) => {
-    // the trader: "reviewing the trade that lost and understand why they lost ... this is where the self-improving is"
-    const prop = (kind, usable, extra) => ({ kind, change: "with: 15m RSI at most 8", n: 140, win: 0.66, years: [[35, 0.65], [35, 0.66], [35, 0.66], [35, 0.67]], ok: true, better: usable, usable, forwardRule: { judged: 2, outside: 0, winnersKept: 1, winnersLost: [], losersGone: 1, losersWon: 0, losersStill: [], ok: usable }, ...extra });
-    const st = { on: true, running: null, jobs: {}, candidate: null, check: null, history: [], losses: { at: Date.now(), usable: 1, tried: 9, setups: [
-      { key: "L80", family: "After London: Asia high or low reversal", asItStands: { n: 170, win: 0.73 }, forward: { trades: 3, losses: 1, inData: 3 }, tried: 7, autopsy: [{ id: "x", coin: "JUP", orderAt: Date.now() - 86400000, facts: [{ say: "5m RSI against the trade 20, the setup's winners 5 to 8" }] }], proposals: [prop("exits", false, { change: "the target 2.0R", better: false, ok: false }), prop("condition", true)] },
-      { key: "C3", family: "NY AM: 5m structure break", asItStands: { n: 137, win: 0.64 }, forward: { trades: 1, losses: 1, inData: 0 }, tried: 0, autopsy: [], proposals: [], note: "Its forward trades are newer than the research data: run the backtest first." } ] } };
-    let asked = null;
-    await page.route(/\/api\/improve$/, (r) => r.fulfill({ json: st }));
-    await page.route(/\/api\/improve\/proposal/, async (r) => { asked = JSON.parse(r.request().postData()); await r.fulfill({ json: { key: "L80v1" } }); });
-    await page.goto(`/improve?asof=${ASOF}`);
-    await expect(page.locator(".im-card").nth(1)).toContainText("About 5 minutes, no Claude.");
-    await expect(page.locator(".im-card").nth(1).locator(".pill")).toHaveText("1 fix to use");
-    await page.locator('[data-im-tab="losses"]').click();
-    const pane = page.locator("#imPane");
-    await expect(pane.locator(".im-setup .im-key")).toHaveText(["L80", "C3"]);
-    await expect(pane.locator(".im-setup").nth(0).locator("summary .pill")).toHaveText("1 fix to use");
-    await expect(pane.locator(".im-setup").nth(1).locator("summary .pill")).toHaveText("Run the backtest first");
-    await expect(pane.locator(".im-props").first()).toBeHidden(); // closed until opened: one line per setup
-    await pane.locator(".im-setup").first().locator("summary").click();
-    await expect(pane.locator(".im-setup").first()).toContainText("5m RSI against the trade 20, the setup's winners 5 to 8");
-    await expect(pane.locator(".im-props tbody tr")).toHaveCount(2);
-    await expect(pane.locator(".im-props tbody tr").first()).toContainText("One condition more"); // the usable first
-    await expect(pane.locator("[data-im-prop]")).toHaveCount(1); // only the usable one can be used
-    await expect(pane.locator(".im-props tbody tr").nth(1)).toContainText("fails the criteria");
-    await expect(pane).toContainText("7 tried. The more tried, the more one passes by chance.");
-    await pane.locator("[data-im-prop]").click();
-    await expect.poll(() => asked).toEqual({ key: "L80", index: 1 }); // the proposal's own place in the list, not its row
-  });
-
-  test("the top bar shows the server's job with its step, a refresh keeps it, a click opens Improve; a catch up says how far the candles are", async ({ page }) => {
-    // the trader: "a loader spinner in the top bar ... refreshing the page should not affect it ... like an event stream"
+  test("a catch up says how far the candles are on the status chip, and nothing else spins", async ({ page }) => {
+    // the trader: "I just want one indication of it": the status chip says it, with how far the candles reach; no spinner
     await home(page);
     const pnow = await page.evaluate(() => Date.now()); // the page's own clock (the tests fix it at their moment)
-    let st = { on: true, running: "backtest", startedAt: pnow - 12 * 60000, step: "build", plan: [], done: [], history: [] };
-    let live = { detector: true, catchingUp: false, lastRunAt: pnow - 60000 };
-    await page.route(/\/api\/improve$/, (r) => r.fulfill({ json: st }));
+    const live = { detector: true, catchingUp: true, lastRunAt: pnow - 60000, coveredUntil: pnow - 3 * 3600000 };
     await page.route(/\/api\/live\/status/, (r) => r.fulfill({ json: live }));
     await home(page);
-    const act = page.locator("#activity");
-    await expect(act).toBeVisible();
-    await expect(act).toContainText("Backtest: building their trades, 12 min");
-    await page.reload();
-    await expect(act).toContainText("Backtest: building their trades"); // a refresh asks the server again: still there
-    await act.click();
-    await expect.poll(() => page.evaluate(() => location.pathname)).toBe("/improve");
-    st = { ...st, running: null };
-    live = { ...live, catchingUp: true, coveredUntil: pnow - 3 * 3600000 };
-    await home(page);
-    // the trader: "I just want one indication of it": the status chip says it, with how far the candles reach; no spinner
     await expect(page.locator("#liveChip")).toContainText("Catching up");
     await expect(page.locator("#liveChip")).toHaveAttribute("data-tip", /they reach \d\d:\d\d Berlin/);
-    await expect(act).not.toContainText("Catching up");
-    await expect(act).not.toContainText("Backtest");
+    await expect(page.locator("#activity")).not.toContainText("Catching up");
+  });
+
+  test("Improve lists every setup's record, a fading one first and said in words; with no setup a clean empty state", async ({ page }) => {
+    await page.goto(`/improve?asof=${ASOF}`);
+    await expect(page.locator("#improveBody .rp-empty")).toContainText("No setup runs yet");
+    await expect(page.locator("#improveBody table")).toHaveCount(0);
+    await page.route(/\/api\/edge\/families$/, (r) => r.fulfill({ json: IMPROVE_FULL }));
+    await page.goto(`/improve?asof=${ASOF}`);
+    const rows = page.locator("#improveBody tbody tr");
+    await expect(rows).toHaveCount(3);
+    await expect(rows.first().locator("th")).toHaveText("London: Asia high reversal");
+    await expect(rows.first().locator(".pill")).toHaveText("Fading: review it");
+    await expect(rows.nth(1).locator(".pill")).toHaveText("Holds");
+    await expect(rows.nth(2).locator(".pill")).toHaveText("4 of 30 forward trades");
+    await expect(page.locator("#improveBody button")).toHaveCount(0); // it reads, it never changes a setup
   });
 
   test("a live trade's ticket: its numbers sit inside the box, no line under them, a clear gap before the lines", async ({ page }) => {
@@ -703,11 +602,11 @@ test.describe("the desk", () => {
     await expect(page.locator(`#labItems [data-found-id="${left.id}"]`)).toHaveCount(0);
   });
 
-  test("a forming trade's page says the close lets its conditions be read, lists each variant's conditions, and its chart line says so too", async ({ page }) => {
+  test("a forming trade's page says the close it waits for, opens no fold, and draws one entry line", async ({ page }) => {
     // the trader: "I see two conditions ... if the candle closes ... beyond this 5 minutes, and it did ... I don't understand
     // how the forming to entry works": the close is not the entry by itself
     await home(page);
-    const f = { ...SEED.forming, id: "live|ALGO|f|7|1", plan: { level: 0.0962, need15: 0.0975 }, facts: [{ t: AT, text: "Price reached the high (0.0962) of Asia: 1 variant of this setup waits for the 15m turn, then its conditions are read" }, { t: AT, text: "L162, on the 15m, needs at its turn: 4H RSI with the trade by more than 3.31, the Weekly turned more than 6 candles ago" }] };
+    const f = { ...SEED.forming, id: "live|ALGO|f|7|1", plan: { level: 0.0962, need15: 0.0975 }, facts: [{ t: AT, text: "Price reached the high (0.0962) of Asia: the 15m close above 0.0975 is the entry" }] };
     expect(await page.evaluate((b) => fetch("/api/lab/findings/import", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(b) }).then((r) => r.status), { findings: [...Object.values(SEED), f], source: "live" })).toBe(200);
     await page.goto(`/live/trade/${encodeURIComponent(f.id)}?asof=${ASOF}`);
     // the ticket says the close, the conditions stand open under it (no fold), one entry line on the chart
@@ -715,9 +614,7 @@ test.describe("the desk", () => {
     await expect(page.locator(".lab-ticket-h")).toHaveText("Buy on a 15m close above 0.09750");
     await expect(ticket).not.toContainText(/(^|\s)5m candle/); // the family waits on the 15m only
     await expect(page.locator("#labDetail details")).toHaveCount(0);
-    // the trader: "what's L99, L260, L274? ... this is a human reading": no setup codes, no condition lists on a live trade
-    await expect(page.locator("#labDetail")).not.toContainText("L162");
-    await expect(page.locator("#labDetail")).not.toContainText("variant");
+    await expect(page.locator("#labDetail")).toContainText("the 15m close above 0.0975 is the entry"); // the setup's own words
   });
 
   test("a forming trade that waits on the 5m and the 15m draws one entry line, the ticket's", async ({ page }) => {
@@ -752,14 +649,14 @@ test.describe("the desk", () => {
     await expect(page.locator("#dayLog")).toBeHidden();
   });
 
-  test("Help is a page: How it works in three parts, then every setup family by rank, each with its picture, its steps and its variants at its own address; the page never scrolls, its two columns do", async ({ page }) => {
+  test("Help is a page: How it works in its parts, then every setup by rank, each with its record and its words at its own address; the page never scrolls, its two columns do", async ({ page }) => {
     // the trader: "i need an explanation of each family/setup ... help is becoming a page ... its diagram and its own
     // explanation sorted ... no infinite scrolling or broken layouts", then "the sidebar has to be fixed or sticky, scrolling is
     // flaky ... it need bottom margin"
     await page.setViewportSize({ width: 1440, height: 900 });
-    // the families come from the checkout's setups.json; with none (the 347 archived, no family passed yet) there is no family page to check
-    await home(page);
-    test.skip(!(await page.evaluate(() => fetch("/api/backtest/setups").then((r) => r.json()).then((j) => (j.setups || []).length))), "no setup in this checkout's setups.json");
+    // the setups and their records as the server gives them once a setup runs
+    await page.route(/\/api\/edge\/families$/, (r) => r.fulfill({ json: IMPROVE_FULL }));
+    await page.route(/\/api\/backtest\/setups$/, (r) => r.fulfill({ json: { setups: [{ key: "s1", name: "London: Asia high reversal", what: "London takes the Asia high and turns back. A short on the 5m close back under it." }] } }));
     await home(page); await seed(page);
     await page.locator("#helpBtn").click();
     await expect.poll(() => page.evaluate(() => location.pathname)).toBe("/help");
@@ -772,10 +669,9 @@ test.describe("the desk", () => {
     await page.locator("#helpList a").first().click();
     await expect.poll(() => page.evaluate(() => location.pathname)).toMatch(/^\/help\/setup\/[a-z0-9-]+$/);
     await expect(page.locator("#helpSetup h2")).toHaveText(fams[0]);
-    await expect(page.locator("#helpSetup .rp-tile")).toHaveCount(5);
-    await expect(page.locator("#helpSetup .help-fig svg")).toBeVisible();
-    await expect(page.locator("#helpSetup .help-steps-dl dt")).toHaveText(["When", "The level", "What it waits for", "The entry", "The stop", "The target"]);
-    await expect(page.locator("#helpSetup .help-vars tbody tr").first()).toBeVisible();
+    await expect(page.locator("#helpSetup .rp-tile")).toHaveCount(4);
+    await expect(page.locator("#helpSetup")).toContainText("London takes the Asia high and turns back"); // its own words
+    await expect(page.locator("#helpSetup svg")).toHaveCount(0); // no picture of an old rule format
     const addr = await page.evaluate(() => location.pathname);
     await page.reload();
     await expect(page.locator("#helpSetup h2")).toHaveText(fams[0]); // the address opens the same part
@@ -796,7 +692,7 @@ test.describe("the desk", () => {
     expect(addr).toMatch(/^\/help\/setup\//);
   });
 
-  test("How it works, What to do: who does what as a picture, eight steps each a sentence and a real part of the page, no button in the text", async ({ page }) => {
+  test("How it works, What to do: who does what as a picture, five steps each a sentence and a real part of the page, no button in the text", async ({ page }) => {
     // the trader: "a second tab that describes exactly what I should do, and it has pictures on what buttons I should click".
     // "I expected diagrams or images, like real images. At least not a lot of text ... and not buttons overlapping over text"
     await home(page);
@@ -812,7 +708,7 @@ test.describe("the desk", () => {
       expect(got, `${w}px`).toEqual({ over: false, cut: 0, overlap: false });
     }
     await page.setViewportSize({ width: 1440, height: 900 });
-    await expect(page.locator(".help-path > li h4")).toHaveText(["Look at Live", "Missed something?", "A trade closed", "Learn from a trade", "Run the backtest", "Read the result", "Improve from the losses", "Check the system"]);
+    await expect(page.locator(".help-path > li h4")).toHaveText(["Look at Live", "Missed something?", "A trade closed", "Learn from a trade", "Read Improve"]);
     expect(await page.locator('[data-help-pane="do"] .btn').count(), "no button drawn inside the text").toBe(0);
     for (const p of await page.locator(".help-path > li p").all()) expect((await p.innerText()).split(/\s+/).length, "one short sentence a step").toBeLessThanOrEqual(22);
     // 2026-11-06: the trader wants no pictures in the repo, the steps are words beside the one drawn picture
@@ -952,9 +848,9 @@ test.describe("the desk", () => {
       await page.goto(`/?asof=${ASOF}`); await page.waitForTimeout(1500); await run("live", "#dayTab");
       await page.goto(`/stats?asof=${ASOF}`); await page.waitForTimeout(1500); await run("statistics", "#reportsBody");
       // the Improve page in its fullest state, How it works' second tab and Today's log
-      await page.route(/\/api\/improve$/, (r) => r.fulfill({ json: IMPROVE_FULL }));
+      await page.route(/\/api\/edge\/families$/, (r) => r.fulfill({ json: IMPROVE_FULL }));
       await page.goto(`/improve?asof=${ASOF}`); await page.waitForTimeout(1200); await run("improve", "#improveBody");
-      await page.unroute(/\/api\/improve$/);
+      await page.unroute(/\/api\/edge\/families$/);
       await page.goto(`/?asof=${ASOF}`); await page.waitForTimeout(1200);
       await page.goto(`/help/what-to-do?asof=${ASOF}`); await page.waitForTimeout(600); await run("help, what to do", "#helpPage");
       await page.goto(`/?asof=${ASOF}`); await page.waitForTimeout(1200);
@@ -1462,7 +1358,7 @@ test.describe("the desk", () => {
     const bad = {};
     for (const w of [1440, 1024, 390]) {
       await page.setViewportSize({ width: w, height: 900 });
-      for (const [url, sel] of [["/", "#dayTab"], ["/forward", "#labTab"], ["/backtest", "#labTab"], ["/reviews", "#labTab"], ["/stats", "#reportsTab"], ["/improve", "#improveTab"], ["/settings", "#settingsTab"], ["/settings/data", "#settingsTab"], ["/chart", "#chartTab"], ["/backtest/setups", "#setupsTab"]]) {
+      for (const [url, sel] of [["/", "#dayTab"], ["/forward", "#labTab"], ["/backtest", "#labTab"], ["/reviews", "#labTab"], ["/stats", "#reportsTab"], ["/improve", "#improveTab"], ["/settings", "#settingsTab"], ["/settings/data", "#settingsTab"], ["/chart", "#chartTab"]]) {
         await page.goto(`${url}?asof=${ASOF}`); await page.waitForTimeout(700);
         const got = await run(sel); if (got.length) bad[`${url} at ${w}`] = got;
         // scrolled: the sticky rows stacked on each other
@@ -2277,24 +2173,9 @@ test.describe("the desk", () => {
     await expect(state.locator(".t")).toHaveText("No forward trade yet");
   });
 
-  test("Improve on a phone: the steps one under the other, the result tabs share the row, each 44px tall", async ({ page }) => {
-    await page.setViewportSize({ width: 390, height: 844 });
-    await page.route(/\/api\/improve$/, (r) => r.fulfill({ json: IMPROVE_FULL }));
-    await page.goto(`/improve?asof=${ASOF}`);
-    await expect(page.locator("[data-im-tab]")).toHaveCount(4);
-    const tabs = await page.locator("[data-im-tab]").evaluateAll((els) => els.map((e) => e.getBoundingClientRect()).map((r) => ({ top: Math.round(r.top), h: r.height, right: r.right })));
-    for (const t of tabs) expect(t.h).toBeGreaterThanOrEqual(44);
-    expect(new Set(tabs.map((t) => t.top)).size).toBe(1);
-    const row = await page.locator(".im-tabs").evaluate((e) => e.getBoundingClientRect());
-    expect(Math.abs(tabs[3].right - row.right)).toBeLessThanOrEqual(1); // they share the row to its end
-    const cards = await page.locator(".im-grid > .im-card").evaluateAll((els) => els.map((e) => Math.round(e.getBoundingClientRect().left)));
-    expect(new Set(cards).size).toBe(1); // one under the other
-    expect(await page.evaluate(() => document.documentElement.scrollWidth > document.documentElement.clientWidth)).toBe(false);
-  });
-
 });
 
-// 2026-11-09, device round 5: the dialogs and sheets, the top bar, Settings, the keyboard
+// device round 5: the dialogs and sheets, the top bar, Settings, the keyboard
 test.describe("round 5: dialogs, the top bar and Settings on every device", () => {
   // what opens each dialog of the round, from Live or the Journal. Nothing is saved
   const OPEN = [

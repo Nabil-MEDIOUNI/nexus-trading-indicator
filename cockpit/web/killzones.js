@@ -34,8 +34,8 @@
         countdownText: status === "upcoming" ? "starts in " + countdown(w.start - now) : status === "active" ? "ends in " + countdown(w.end - now) : "finished" };
     });
   }
-  // the trader: "what about the timing in between? we have trades open then": the windows between the killzones, as the
-  // program trades them (engine/session-edge2.js OUTSIDE, New York clock), in the day's order with the killzones: London, after
+  // the trader: "what about the timing in between? we have trades open then": the windows between the killzones, on the
+  // New York clock, in the day's order with the killzones: London, after
   // London, NY AM, NY midday, NY PM, after NY PM. Each has the same fields as a killzone, gap: true.
   const BETWEEN = [
     { sess: "Out1", name: "After London", from: [5, 0], to: [9, 30], after: "London" },

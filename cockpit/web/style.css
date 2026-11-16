@@ -3318,6 +3318,7 @@ html.rail-icons .rail-group:first-child .rail-h { display: none; }
    Help as a documentation page: the contents on the left, plain on the page's background; the part on the right in one card at
    a reading width, its picture drawn at the size it shows (words at 13 to 17px) on a soft panel, the steps under it numbered as
    the picture is. The page itself never scrolls: the contents and the part scroll each on their own, a margin under both. */
+html[data-tab="help"] #main { padding-bottom: 0; } /* the Help page fills the window to its foot: the page itself never scrolls, its columns do */
 #helpTab:not([hidden]) { height: calc(100vh - var(--topbar-h, 49px)); height: calc(100dvh - var(--topbar-h, 49px)); box-sizing: border-box; padding: 24px 0; display: flex; flex-direction: column; overflow: hidden; }
 #helpTab .help.rs-wrap { flex: 1 1 auto; min-height: 0; width: 100%; max-width: 1240px; margin: 0 auto; padding: 0; box-sizing: border-box; display: grid; grid-template-columns: 216px minmax(0, 1fr); gap: 32px; align-items: stretch; }
 #helpTab .help .rs-nav { position: static; top: auto; height: 100%; max-height: none; box-sizing: border-box; padding: 4px 8px 16px 0; border: 0; border-radius: 0; background: none; display: flex; flex-direction: column; gap: 1px; overflow-y: auto; overscroll-behavior: contain; scrollbar-gutter: stable; }
