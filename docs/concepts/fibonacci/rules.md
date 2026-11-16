@@ -148,8 +148,8 @@ and market structure and liquidity, there's many to help you learn, and FVG at t
 methods here". Added before any try 4 number:
 
 **The timeframes of the leg:** 1H, 4H, daily and **weekly** (weeks from Monday 00:00 UTC, built from the daily candles),
-the weekly's time limit 90 days. **The lower timeframe of the confirmation**, one step down and two: 1H on 5m and 15m, 4H on
-15m and 1H... read as the 15m and the 1H, daily on the 1H and 4H... read as the 15m and the 1H, weekly on the 1H and the 4H.
+the weekly's time limit 90 days. **The lower timeframes of the confirmation**, each read: the 1H leg on the 5m and the 15m, the 4H
+leg on the 15m and the 1H, the daily leg on the 1H and the 4H, the weekly leg on the 4H and the 1H.
 
 **The entry methods, each counted, the study is about learning which holds and when:**
 - E1: the limit at the 0.5.
