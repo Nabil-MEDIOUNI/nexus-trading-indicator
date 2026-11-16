@@ -2512,7 +2512,7 @@ def trade_surroundings(trade, see=None):
         return None
     if len(m1) < 3:
         return None
-    # the market map around the trade (what the chart is drawn from): structure, session levels taken, EMA and RSI, on the
+    # the market map around the trade (what the chart is drawn from): structure, session levels taken, the EMA, on the
     # trade's timeframe, 15m and 1H, as known by the end of the candles read
     market = None
     try:

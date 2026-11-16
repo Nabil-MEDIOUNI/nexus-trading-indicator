@@ -2,7 +2,7 @@
 
 GET /api/map?coin=BTC&tf=1h&from=<ms>&to=<ms>[&at=<ms>][&concepts=swing,internal]
   events  drawn in [from, to] and known at or before `at` (default: now), oldest first by known time
-  series  the EMA channel and RSI of the candles in [from, to], known at or before `at`
+  series  the EMA channel of the candles in [from, to], known at or before `at`
 The map at a moment is everything known by then (known_at <= at), so the page and every later study read the same honest past.
 
 The refresher keeps the map current while the server runs: once a minute it runs the builder, which continues each series from

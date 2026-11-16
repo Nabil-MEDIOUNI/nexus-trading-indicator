@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 // Builds the market map from the Kraken history: every concept event of engine/concepts.js with
-// its drawn time and its known time, and the EMA and RSI series, per coin and timeframe.
+// its drawn time and its known time, and the EMA series, per coin and timeframe.
 //   node cockpit/tools/build-map.js                 every coin, every timeframe, continuing from where each one stopped
 //   node cockpit/tools/build-map.js --coins BTC,ETH --tfs 1h,4h --full   rebuild from the start
 // Reads NEXUS_KRAKEN_DB (default %LOCALAPPDATA%\nexus-cockpit\kraken-history.sqlite), writes NEXUS_MAP_DB (default

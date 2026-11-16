@@ -9,7 +9,7 @@ const ES = require("../engine/entry-state.js");
 
 const MIN = 60000;
 const HISTORY = require("./data-home.js").HISTORY_DB;
-// how many candles each timeframe reads before the entry (S/R reads 290, the swing structure needs its legs, EMA and RSI settle)
+// how many candles each timeframe reads before the entry (the swing structure needs its legs, the EMA settles)
 const BACK = { "1m": 1500, "5m": 1200, "15m": 900, "1h": 800, "4h": 700, "1d": 700, "1w": 400 };
 
 function load(db, coin, tf, mins, at) {
