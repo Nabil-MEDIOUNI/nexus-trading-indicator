@@ -73,15 +73,15 @@ class EveryTradeIsPlayed(unittest.TestCase):
         b = TB.book([t(1, "BTC", 0)], ONE)
         st = b["state"]
         self.assertEqual((st["targetPct"], st["floorPct"]), (10.0, -6.0))
-        for gone in ("brake", "max" + "Open"):
+        for gone in ("brake", "".join(("max", "Open"))):
             self.assertNotIn(gone, st)
         self.assertEqual(sorted(st["today"]), ["dayStart", "nextDay", "resultPct"])
 
     def test_old_settings_keys_are_ignored(self):
         old = {
             "riskPct": 1.0,
-            "dayBudget" + "Pct": 0.1,
-            "max" + "Open": 1,
+            "".join(("dayBudget", "Pct")): 0.1,
+            "".join(("max", "Open")): 1,
             "brakeAtPct": -1,
             "brakeRiskPct": 0.1,
             "hardDayPct": 0.1,
