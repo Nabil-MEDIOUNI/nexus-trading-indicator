@@ -1473,6 +1473,8 @@ def trader_turn_prompt(trade, finding, dialog, line):
     "review as if I'm the one reviewing it ... start, talk it through, wait for the Claude that exists in the application"). The
     first turn tells what the trader saw before the entry; later turns answer what the app's Claude asked, from the facts; when
     the app's Claude says it is done, or nothing is open, the answer is the single word FINISH."""
+    import lab_eyes
+
     facts = (
         "\n".join(
             f"  {lab_eyes.berlin(x['t'], day=False) if isinstance(x.get('t'), (int, float)) else ''}  {x.get('text')}"

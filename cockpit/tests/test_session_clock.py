@@ -109,6 +109,20 @@ class TheTimeZoneDatabase(unittest.TestCase):
         self.assertEqual(E.berlin(utc(2026, 10, 25, 0, 59), day=False), "02:59")
         self.assertEqual(E.berlin(utc(2026, 10, 25, 1, 0), day=False), "02:00")
 
+    def test_the_times_claude_is_given_as_berlin_are_berlin(self):
+        # the order's minute and the facts' minutes of the trader's turn were UTC clock times, one of them said to be Berlin
+        import lab_claude
+
+        at = utc(2026, 7, 15, 7, 35)  # 09:35 Berlin, summer time
+        trade = {"coin": "BTC", "side": 1, "tf": "5m", "entry": 1, "stop": 0.9}
+        trade.update(target=1.2, entryTime=at)
+        finding = {"setup": "A", "facts": [{"t": at - 10 * MIN, "text": "a fact"}]}
+        p = lab_claude.trader_turn_prompt(trade, finding, [], [])
+        self.assertIn("the order at 09:35 Berlin", p)
+        self.assertIn("  09:25  a fact", p)
+        self.assertNotIn("07:35", p)
+        self.assertNotIn("07:25", p)
+
 
 if __name__ == "__main__":
     unittest.main()
