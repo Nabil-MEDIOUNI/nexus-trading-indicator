@@ -4,9 +4,10 @@ The trader's trading platform for Kraken: the TradingView indicator and the Nexu
 and tool: Live, the chart with the indicator ports, Reviews, Backtest, Forward, Accounts, Statistics, Improve, Help and
 Settings. It starts with no setups and no trades. The only data it reads is the raw
 Kraken 1m history, and the firm's account numbers in `cockpit/data/settings.json`. It holds no trading rules: it measures
-the chart, plays positions, and plays the account against the firm's target and floor.
+the chart, plays positions, and plays the account against the firm's three limits (the target, the static floor and the
+daily loss limit).
 
-Everything is measured in R.
+Everything is measured in R. Every clock time is Berlin time.
 
 ## What is in it
 
@@ -14,7 +15,7 @@ Everything is measured in R.
 - `cockpit/engine/`: the market engine (structure, sessions, levels, the indicator ports), shared by the page, the backtest and Live.
 - `cockpit/server/`: the local Python server, the pages, the APIs and the detector's runner.
 - `cockpit/web/`: the page.
-- `cockpit/tools/`: the detector, the candle loader, the history keeper, the TradingView bridge and parity tools.
+- `cockpit/tools/`: the detector, the candle loader, the history keeper, the TradingView bridge, the parity and stress tools.
 - `cockpit/setups/setups.json`: the setups the detector runs, each read by the module it names. It starts as `{"setups": []}`.
 
 ## Install
@@ -99,8 +100,8 @@ minutes, and the server says once an hour how far the history reaches. Everythin
   keeping it at once.
 - Everything this repo builds goes to `%LOCALAPPDATA%/nexus-trading-indicator/`: the logs, the market map and the detector's
   zone cache. The one constant is in `cockpit/server/data_home.py` and `cockpit/tools/data-home.js`.
-- The firm's account numbers (`settings.json`), the trader's reviewed trades, the journal, the candle cache of the chart and the screenshots
-  are in `cockpit/data`, which is never in git.
+- The firm's account numbers (`cockpit/data/settings.json`), the trader's reviewed trades, the journal, the candle cache of
+  the chart and the screenshots are in `cockpit/data`, which is never in git.
 
 ## Tests
 

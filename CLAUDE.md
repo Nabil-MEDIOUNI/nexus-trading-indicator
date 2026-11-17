@@ -7,9 +7,10 @@ The Nexus Cockpit is a local trading desk with ten pages: Live, Chart, Reviews, 
 Improve, Help and Settings. Its market engine (`cockpit/engine/`) is shared by the page, the backtest and Live. Its server is
 `cockpit/server/`. The Pine indicator in `indicator/` is left alone unless the trader asks: the Cockpit is the platform.
 
-The repo holds no trades, no setups, no trading rules, no trading styles and no limits of the trader's own: the platform
-measures the chart and plays positions, and knows nothing about how to trade. The only limits it knows are the firm's: the
-account passes at +10 percent and ends at its static floor of -6 percent. Live starts paused.
+The repo holds facts and platform features only: no trades, no setups, no trading rules and no limits of the trader's
+own. The platform measures the chart and plays positions, and knows nothing about how to trade. The only limits it knows are
+the firm's three: the account passes at +10 percent, ends at its static floor of -6 percent, and ends on a day that loses 3
+percent of the balance that day started with. Live starts paused.
 
 ## Commands
 
@@ -43,7 +44,15 @@ account passes at +10 percent and ends at its static floor of -6 percent. Live s
 - **No lookahead.** A value known at a candle's close never changes when later candles arrive.
   `cockpit/tests/engine-edge-cases.test.js` holds every series to it.
 - **One code for the backtest, the forward test and Live.** `cockpit/tools/live-vs-backtest.js` must give the same trades
-  one for one. The one player of a position is `cockpit/server/lab_result.py` `play_strict`.
+  one for one. The one player of a position is `cockpit/server/lab_result.py` `play_strict`. Every trade the detector
+  enters counts: the forward test, the records and the account leave none out.
+- **The scout and the bodyguard.** The detector, the forward test and the backtest (the scout) find and measure every
+  trade and know nothing about the account. `cockpit/server/trader_book.py` (the bodyguard) plays every entered trade in
+  entry order at `riskPct` as a Kraken account, against the firm's three limits and nothing else. It only reads the
+  scout's rows.
+- **A style is a label.** `cockpit/engine/holding-style.js` names a trade with a result by how long it was held: Scalping
+  under 60 minutes, Day trading when it closed the same Berlin day or within 24 hours, Swing trading when it ran longer.
+  The thresholds live in that file only. The pages filter and group by the label, nothing decides by it.
 - **Nothing moves by itself.** The detector starts paused and the trader starts it. Nothing adds, changes, retires or
   replaces a setup without the trader's word.
 - **The Backtest page takes its trades in one import** (`/api/lab/findings/import`): an import replaces every untouched
@@ -59,15 +68,16 @@ account passes at +10 percent and ends at its static floor of -6 percent. Live s
 
 | Path | What |
 |---|---|
-| `cockpit/engine/` | The market engine: `markets.js` (the 73 markets of the trader's Kraken prop list, 66 coins and 7 futures, the one list every part reads), `market.js` (structure, EMA, RSI, the New York offset), `nexus-overlay.js` (what the indicator draws), `killzone-setups.js` (sessions, killzones, day levels), `level-ledger.js`, `fvg.js`, `liquidity-swings.js`, `sr-channels.js`, `rsi-divergence.js`, `drawn.js`, `map-events.js` (the market map's events), `entry-state.js`, `order-blocks.js` (the zone reference the tests hold Claude's reading to), `silences.js`, `position-play.js`, `trade-state.js`, `journal.js`, `reports.js`, `prop-math.js`, `canonical.js` |
+| `cockpit/engine/` | The market engine: `markets.js` (the 73 markets of the trader's Kraken prop list, 66 coins and 7 futures, the one list every part reads), `market.js` (structure, EMA, RSI, the sessions' clock), `nexus-overlay.js` (what the indicator draws), `killzone-setups.js` (sessions, killzones, day levels), `level-ledger.js`, `fvg.js`, `liquidity-swings.js`, `sr-channels.js`, `rsi-divergence.js`, `drawn.js`, `map-events.js` (the market map's events), `entry-state.js`, `order-blocks.js` (the zone reference the tests hold Claude's reading to), `position-play.js`, `trade-state.js`, `journal.js`, `reports.js`, `prop-math.js`, `holding-style.js` (a trade's style label) |
 | Chart layers | The RSI pane and the S/R channels are chart layers only, off by default, one setting away. Nothing else reads them: no detector, no backtest, no Claude reading. Volume and the FVGs stay on |
-| `cockpit/server/` | `server.py` (pages, APIs, the detector's runner), `kraken_history.py` (the 1m history and its keeper), `candle_store.py`, `lab_result.py` (the strict player), `live_detect.py`, `lab_store.py` (Reviews, the Backtest and Forward lists), `lab_claude.py` and `lab_eyes.py` (what Claude reads about a trade), `trader_book.py` (the account: every trade played against the firm's target and floor), `edge_stats.py` (each setup's record), `market_map.py`, `notify.py`, `trade_watch.py`, `data_home.py`, `console_log.py` |
+| `cockpit/server/` | `server.py` (pages, APIs, the detector's runner), `kraken_history.py` (the 1m history and its keeper), `candle_store.py`, `lab_result.py` (the strict player), `live_detect.py`, `lab_store.py` (Reviews, the Backtest and Forward lists), `lab_claude.py` and `lab_eyes.py` (what Claude reads about a trade), `lab_reviewer.py` (Claude's own reviews of forward losses, off unless `NEXUS_AUTO_REVIEW=1`), `trader_book.py` (the account: every trade played against the firm's three limits), `edge_stats.py` (each setup's record), `market_map.py`, `silences.py` (the exchange's silences), `notify.py`, `trade_watch.py`, `markets.py`, `http_utils.py`, `tls.py`, `data_home.py`, `console_log.py` |
 | `cockpit/web/` | The page, plain JS with no framework. `index.html` holds the rail and `main.js` switches its pages |
-| `cockpit/tools/` | The detector (`detect-live.js`), the candle loader (`history-candles.js`), the history keeper (`kraken_history.py`), the market map builder (`build-map.js`), the entry read (`entry-state.js`), the TradingView bridge (`tradingview.js`, `tv-capture.js`, `tv-switch.js`), the parity tools (`tv-parity.js`, `parity-table.js`, `parity-stress.js`) and the stress tools (`live-vs-backtest.js`, `day-check.js`, `stress-forming.js`, `position-play-stress.py`, `chart-speed.js`) |
+| `cockpit/tools/` | The detector (`detect-live.js`), the candle loader (`history-candles.js`), the history keeper (`kraken_history.py`), the market map builder (`build-map.js`), the entry read (`entry-state.js`), the TradingView bridge (`tradingview.js`, `tv-capture.js`, `tv-switch.js`), the parity tools (`tv-parity.js`, `parity-table.js`, `parity-stress.js`), the stress tools (`live-vs-backtest.js`, `day-check.js`, `stress-forming.js`, `position-play-stress.py`, `chart-speed.js`), Claude's flags from the command line (`flags.py`), the background server (`background.py`, `tray.ps1`) and the bundler (`build.js`) |
 | `cockpit/setups/setups.json` | The setups the detector watches, `{"setups": []}` until the trader adds one. Each setup names the module that reads it (`tools/detect-live.js` says the format) |
-| `cockpit/tests/` | Unit tests (`*.test.js`), server tests (`test_*.py`), fixtures and TradingView captures |
+| `cockpit/tests/` | Unit tests (`*.test.js`), server tests (`test_*.py`), fixtures and TradingView captures (`fixtures/`) |
 | `cockpit/e2e/` | Browser tests. Each test starts its own server on a free port with a temporary journal |
 | `indicator/nexus.pine` | The indicator, Pine v6, one file. Never delete or reorder an `input.*`: new inputs go at the end |
+| `indicator/` (the rest) | The Pine sources the chart's ports are checked against: `liquidity.pine`, `rsi.pine`, `sp-rs.pine`, and `validate.sh` |
 
 ## Data
 
@@ -75,7 +85,7 @@ account passes at +10 percent and ends at its static floor of -6 percent. Live s
   market from its first trade (a futures market from the day Kraken listed it). Only the history keeper inside the server
   writes it. Everything else opens it read only. A new spot market comes in with
   `python cockpit/tools/kraken_history.py import <COIN>` then `fill`.
-- The firm's account numbers (size, the gain that passes, the static floor) and the risk a trade are in
+- The firm's account numbers (`size`, `passPct`, `floorPct`, `dayLossPct`) and the risk a trade (`riskPct`) are in
   `cockpit/data/settings.json`. Never delete it. A key the file still has from before is ignored.
 - The trader's own data (journal, reviews, accounts, the chart's candle cache) lives in `cockpit/data/`, never in git. No
   picture of any kind goes into git.
