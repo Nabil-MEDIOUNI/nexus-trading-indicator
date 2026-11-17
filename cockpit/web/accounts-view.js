@@ -15,18 +15,8 @@
   let data = null, open = new Set(), shown = false, timer = 0, failed = "";
 
   const days = (a) => ((a.end || Date.now()) - a.start) / 86400000;
-  // The trading style (docs/styles/design.md): an account holds every style, so this page never follows the top bar's
-  // switch. It always says the whole account, and one small table says each style beside the others. A trade with no style
-  // is a Day trade.
   const mine = (a) => a.trades || [];
   const closed = (a) => mine(a).filter((t) => Number.isFinite(t.R));
-  // each style's line: its trades, its R a trade, and the accounts it traded in that passed or touched the floor
-  function byStyle(list) {
-    const rows = NexusStyle.accounts(list);
-    if (!rows.length) return "";
-    const trs = rows.map((x) => `<tr data-style="${esc(x.key)}"><th scope="row">${esc(x.name)}</th><td class="num" data-l="Trades">${x.trades}</td><td class="num" data-l="Won">${x.closed ? `${Math.round((100 * x.won) / x.closed)}%` : NIL}</td><td class="num ${tone(x.avgR)}" data-l="R a trade">${x.closed ? Rs(x.avgR) : NIL}</td><td class="num ${tone(x.totalR)}" data-l="Total">${x.closed ? Rs(x.totalR) : NIL}</td><td class="num" data-l="Accounts">${x.accounts}</td><td class="num" data-l="Passed">${x.passed}</td><td class="num" data-l="Floor touched">${x.failed}</td></tr>`).join("");
-    return `<section class="rp-card" id="acByStyle"><div class="rp-card-h"><h3>By style</h3><p class="k">Each style beside the others. Passed and Floor touched count the accounts a style took a trade in.</p></div><div class="ac-styles-wrap"><table class="rp-table ac-styles"><thead><tr><th scope="col">Style</th><th scope="col" class="num">Trades</th><th scope="col" class="num">Won</th><th scope="col" class="num">R a trade</th><th scope="col" class="num">Total</th><th scope="col" class="num">Accounts</th><th scope="col" class="num">Passed</th><th scope="col" class="num">Floor touched</th></tr></thead><tbody>${trs}</tbody></table></div></section>`;
-  }
   const RESULT = { passed: ["Passed", "pos"], failed: ["Floor touched", "neg"] };
 
   function tile(label, value, sub, cls) { return `<div class="rp-tile"><p class="rp-k">${label}</p><p class="rp-v ${cls || ""}">${value}</p>${sub ? `<p class="rp-sub">${sub}</p>` : ""}</div>`; }
@@ -68,7 +58,7 @@
       return row + inner;
     }).join("");
     const table = `<section class="rp-card"><div class="rp-card-h"><h3>Every account</h3><p class="k">Newest first. Open one to see the trades it took, each at the risk your book gave it.</p></div><div class="tbl-wrap"><table class="rp-table ac-table"><thead><tr><th scope="col">Account</th><th scope="col">Started</th><th scope="col" class="hide-narrow">Ended</th><th scope="col" class="num hide-narrow">Days</th><th scope="col">Result</th><th scope="col" class="num">Trades</th><th scope="col" class="num hide-narrow">Won</th><th scope="col" class="num">Balance</th><th scope="col" class="num hide-narrow">Highest</th><th scope="col" class="num hide-narrow">Lowest</th></tr></thead><tbody>${rows}</tbody></table></div></section>`;
-    el.innerHTML = head + tiles + chart + byStyle(list) + table;
+    el.innerHTML = head + tiles + chart + table;
     if (window.NexusAccountChart) NexusAccountChart.draw($("acChart"), { start: cur.start, now: Date.now(), points: c.map((t) => [t.exitAt, t.pnlPct]), floorPct: st.floorPct, targetPct: st.targetPct, height: 200 });
   }
   async function load() {

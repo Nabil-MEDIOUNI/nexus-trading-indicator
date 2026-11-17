@@ -8,8 +8,6 @@ so a small sample cannot outrank a large one by luck).
 
 import math
 
-import styles
-
 
 def family_of(name, by_name):
     """The family of a setup's name: setups.json's own family, else the part before the first comma."""
@@ -72,14 +70,6 @@ def families(findings, setups, backtest=None):
     page holds only the newest of them), so the rank the gate used is the rank Live picks by."""
     by_name = {s.get("name"): s.get("family") for s in setups or [] if s.get("name")}
     out, seen, fwd = {}, set(), {}
-    # the trading style of each family (docs/styles/design.md): its setup's, else its first trade's, else Day
-    known = styles.load()
-    style_of_fam = {}
-    for s in setups or []:
-        if s.get("name"):
-            style_of_fam.setdefault(
-                family_of(s["name"], by_name), styles.style_of(s, known)
-            )
     written = {b["family"] for b in backtest or []}
     for b in backtest or []:
         out[b["family"]] = {
@@ -94,7 +84,6 @@ def families(findings, setups, backtest=None):
         if not _closed(f):
             continue
         fam = family_of(f.get("setup"), by_name)
-        style_of_fam.setdefault(fam, styles.style_of(f, known))
         # the forward test is the detector's (live), the backtest the imported books' (backtest)
         part = {"live": "forward", "backtest": "backtest"}.get(f.get("source"))
         # the written records stand for the rows of the families they list; another family reads its rows as before
@@ -126,7 +115,6 @@ def families(findings, setups, backtest=None):
         rec[part]["won"] += 1 if r > 0 else 0
         rec[part]["R"] += r
     for rec in out.values():
-        rec["style"] = style_of_fam.get(rec["family"], known["default"])
         for part in ("backtest", "forward"):
             p = rec[part]
             p["R"] = round(p["R"], 2)

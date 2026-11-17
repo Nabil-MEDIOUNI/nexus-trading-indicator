@@ -105,13 +105,7 @@
   const SAYS = { system: "Every trade the system took: the backtest until the forward test began, then the live forward test.", forward: "The trades the system took live since the detector started.", backtest: "The trades the setups found on the last 4 years of candles." };
   // the backtest's four years reach the forward test's days, the same trades of one engine: the System view takes the
   // backtest before the forward test's first trade and the forward test from it, so no day is counted twice
-  // The trading style (docs/styles/design.md): the top bar's switch (web/style-switch.js) always holds one style, and every
-  // number here is of that style only (the Accounts page says each style beside the others). A trade with no style is a
-  // Day trade.
-  const styleNow = () => NexusStyle.get(), styleName = () => NexusStyle.name(styleNow());
-  const mine = () => NexusStyle.only(all), famsMine = () => NexusStyle.only(fams);
-  // an empty page says the style only when another style has trades of this source
-  const otherStyles = () => (source === "system" ? all.length > 0 : all.some((t) => t.source === source));
+  const mine = () => all, famsMine = () => fams;
   const forwardFrom = (list) => list.reduce((m, t) => (t.source === "forward" && Number.isFinite(t.entryTime) && t.entryTime < m ? t.entryTime : m), Infinity);
   const pick = () => {
     const list = mine();
@@ -141,10 +135,10 @@
     const dayFmt = new Intl.DateTimeFormat("en-GB", { timeZone: "Europe/Berlin", day: "numeric", month: "short", year: "numeric" });
     const yrs = d0 != null ? (d1 - d0) / (365.25 * 864e5) : 0;
     const span = d0 != null ? ` <span class="rp-span" id="rpSpan">${yrs >= 1 ? `${yrs.toFixed(1)} years` : ((n) => `${n} day${n === 1 ? "" : "s"}`)(Math.max(1, Math.round((d1 - d0) / 864e5)))}: ${dayFmt.format(new Date(d0))} to ${dayFmt.format(new Date(d1))}</span>` : "";
-    const head = `<div class="rp-head"><h2>Statistics</h2>${seg}<p class="rp-n${s.enough ? "" : " few"}" id="rpN">${loaded ? sampleNote(s.n) : '<span class="skel-bar skel-in" style="width:80px"></span>'}</p></div><p class="rp-says" id="rpSays"><b id="rpStyle">${esc(`${styleName()} trades only.`)}</b> ${SAYS[source]}${loaded ? span : ' <span class="rp-span"><span class="skel-bar skel-in" style="width:250px"></span></span>'}</p>`;
+    const head = `<div class="rp-head"><h2>Statistics</h2>${seg}<p class="rp-n${s.enough ? "" : " few"}" id="rpN">${loaded ? sampleNote(s.n) : '<span class="skel-bar skel-in" style="width:80px"></span>'}</p></div><p class="rp-says" id="rpSays">${SAYS[source]}${loaded ? span : ' <span class="rp-span"><span class="skel-bar skel-in" style="width:250px"></span></span>'}</p>`;
     if (!loaded) { body.innerHTML = skeleton(head); return; }
     if (!s.n) {
-      body.innerHTML = head + `<div class="rp-empty"><p>${otherStyles() ? esc(`No ${styleName()} trade here yet. The switch at the top shows ${styleName()} trades only.`) : source === "forward" ? "No forward trade has closed yet." : source === "backtest" ? "No backtest trade yet." : "No trade yet."}</p></div>` + edgeHtml();
+      body.innerHTML = head + `<div class="rp-empty"><p>${source === "forward" ? "No forward trade has closed yet." : source === "backtest" ? "No backtest trade yet." : "No trade yet."}</p></div>` + edgeHtml();
       return;
     }
     // the System view sets the backtest and the forward test side by side in every tile, so the two can be compared
@@ -199,7 +193,7 @@
   // first ten and a button for all (the trader: "the content feels like it's pushed from the side ... taking so much space")
   let edgeAll = false;
   function edgeHtml() {
-    const fams = famsMine(); // the families of the style the top bar shows
+    const fams = famsMine();
     if (!fams.length) return "";
     const nil = (c) => `<td class="num k${c}">-</td>`;
     const cell = (p) => (p.n ? `<td class="num grp">${p.n}</td><td class="num">${pct(p.win)}</td><td class="num">${Rs(p.R / p.n)}</td>` : nil(" grp") + nil("") + nil(""));
@@ -228,7 +222,6 @@
     const b = e.target.closest && e.target.closest(".rp-src [data-src]"); if (!b) return;
     source = b.dataset.src; try { localStorage.setItem(KEY, source); } catch (err) { /* storage blocked */ } render();
   });
-  window.addEventListener(NexusStyle.EVENT, () => { const t = $("reportsTab"); if (t && !t.hidden) render(); });
   let resizeT = 0;
   window.addEventListener("resize", () => { clearTimeout(resizeT); resizeT = setTimeout(() => { const t = $("reportsTab"); if (t && !t.hidden && loaded) render(); }, 150); });
   root.ReportsView = { show() { render(); load(); } };

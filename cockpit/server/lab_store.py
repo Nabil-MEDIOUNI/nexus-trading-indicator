@@ -30,7 +30,6 @@ import time
 
 import lab_result
 import markets
-import styles
 
 GRADES = (None, "A+", "A", "Skip")
 COINS = set(markets.COINS)  # every market of engine/markets.js
@@ -1967,8 +1966,6 @@ def _finding(x):
         "adjusted": bool(x.get("adjusted")),
         # which run found it: a posted book ("backtest") or the detector ("live")
         "source": x.get("source") if x.get("source") in FINDING_SOURCES else "backtest",
-        # the trading style (docs/styles/design.md): Quick, Intraday or Multi-day. A trade that names none is an Intraday trade
-        "style": styles.style_of(x),
         "status": "new",
     }
 

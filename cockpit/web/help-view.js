@@ -1,12 +1,12 @@
 // Help: one page at /help, the contents on the left (How it works in its parts, then every setup the detector runs, best
 // ranked first, found by words or by window), one part at a time on the right, each at its own address (/help,
-// /help/what-to-do, /help/scout-and-bodyguard, /help/trading-styles, /help/setup/<name>). A setup's part: its rank, its
+// /help/what-to-do, /help/scout-and-bodyguard, /help/setup/<name>). A setup's part: its rank, its
 // record and what it trades, in the words of setups.json.
 (function (root) {
   const $ = (id) => document.getElementById(id);
   const esc = (s) => String(s == null ? "" : s).replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]);
   const said = (s) => (typeof plainText === "function" ? plainText(s) : String(s == null ? "" : s));
-  const PARTS = [["cycle", "The cycle", ""], ["do", "What to do", "what-to-do"], ["parts", "Scout and bodyguard", "scout-and-bodyguard"], ["styles", "Trading styles", "trading-styles"]];
+  const PARTS = [["cycle", "The cycle", ""], ["do", "What to do", "what-to-do"], ["parts", "Scout and bodyguard", "scout-and-bodyguard"]];
   const slug = (s) => String(s).toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "");
   const pct = (x) => `${Math.round(100 * x)}%`;
   let fams = null, vars = [], retired = [], loading = null, shown = false;
@@ -66,29 +66,6 @@
       ${tiles}${what}`;
   }
 
-  // ---- the trading styles, each from its profile (cockpit/styles/styles.json through /api/styles), so Help never says a
-  // number the platform does not use
-  const span = (h) => (h >= 336 ? `${Math.round(h / 168)} weeks` : h >= 48 ? `${Math.round(h / 24)} days` : `${h} hours`);
-  const mins = (m) => (m >= 1440 ? `${Math.round(m / 1440)} day${m >= 2880 ? "s" : ""}` : m >= 120 ? `${Math.round(m / 60)} hours` : `${m} minutes`);
-  const ORDER = { stop: "a stop order through the level, placed for you", market: "a market order at the close of the trigger candle", limit: "a limit order at the level" };
-  function styleHtml(p) {
-    const lines = [
-      p.forming_min > 0 ? `Seen forming: the setup is on screen ${mins(p.forming_min)} or more before its order.` : "No forming time: the order is placed for you the moment the setup is there.",
-      `Not too fast: at most ${Math.round(100 * p.fast_close.max_share)} percent of its trades close within ${mins(p.fast_close.within_min)}.`,
-      `Its order: ${ORDER[p.order] || p.order}.`,
-      `Its timeframes: ${p.tf.bias} for the bias, ${p.tf.setup} for the setup, ${p.tf.trigger} for the trigger.`,
-      `A trade runs to its stop or its target. One still open after ${span(p.open_after_h)} is read apart, never closed by the clock.`,
-      `Its bar asks ${p.trades_a_year} trades a year or more.`,
-    ];
-    return `<h3>${esc(said(p.name))}</h3><p>${esc(said(p.what))}</p><ul>${lines.map((l) => `<li>${esc(said(l))}</li>`).join("")}</ul>`;
-  }
-  let styleBook = null;
-  async function paintStyles() {
-    const box = $("helpStyles"); if (!box) return;
-    if (!styleBook) { try { styleBook = await api("/api/styles"); } catch (e) { box.innerHTML = '<p class="k">The styles could not be read. Open this page again.</p>'; return; } }
-    box.innerHTML = Object.values(styleBook.styles || {}).map(styleHtml).join("");
-  }
-
   async function render(focus) {
     if (!shown) return;
     const now = partNow();
@@ -103,7 +80,6 @@
     } else {
       setTitle((PARTS.find(([p]) => p === now.part) || PARTS[0])[1], "Help");
       if (!fams) load().then(() => { if (shown) paintNav(partNow()); });
-      if (now.part === "styles") paintStyles();
     }
     const body = $("helpBody"); if (body) body.scrollTop = 0; // a new part opens at its top; the contents column keeps its place
     scrollTo(0, 0);

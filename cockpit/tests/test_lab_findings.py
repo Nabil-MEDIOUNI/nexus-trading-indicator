@@ -56,24 +56,8 @@ class Found(base.ServerCase):
         self.assertEqual(by["book|A|SOL|1"]["uses"], ["sessions", "breaks"])
         self.assertIsNone(by["book|A|SOL|2"]["uses"])
 
-    def test_a_trade_keeps_its_style_and_one_without_is_a_session_trade(self):
-        fast = dict(ONE, id="book|B|SOL|1", style="scalp")
-        plain = dict(ONE, id="book|A|SOL|2")
-        odd = dict(ONE, id="book|A|SOL|3", style="made up")
-        self.post(
-            "/api/lab/findings/import",
-            {"findings": [fast, plain, odd], "source": "backtest"},
-        )
-        by = {f["id"]: f["style"] for f in self.listed()}
-        self.assertEqual(by["book|B|SOL|1"], "scalp")
-        self.assertEqual(by["book|A|SOL|2"], "day")
-        self.assertEqual(by["book|A|SOL|3"], "day")
-        code, got = self.api.call("GET", "/api/styles")
-        self.assertEqual(code, 200)
-        self.assertEqual(list(got["styles"]), ["scalp", "day", "position"])
-
-    def test_statistics_and_accounts_get_each_trades_style(self):
-        # docs/styles/design.md, step 3: the pages filter by style, so every trade they read names its style
+    def test_no_record_carries_a_trading_style(self):
+        # the trader, 2026-11-17: "nothing as concepts of trading": a style an import names is dropped, and no page reads one
         fast = dict(
             ONE,
             id="live|SOL|L1|1|-1",
@@ -81,36 +65,21 @@ class Found(base.ServerCase):
             live={"state": "closed", "since": AT},
             result={"exit": "target", "R": 1.5, "at": AT + 3600000},
         )
-        plain = dict(
-            ONE,
-            id="live|SOL|L1|2|-1",
-            orderAt=AT + 86400000,
-            touchAt=AT + 86400000 - 600000,
-            live={"state": "closed", "since": AT + 86400000},
-            result={"exit": "stop", "R": -1.0, "at": AT + 90000000},
-        )
-        self.post(
-            "/api/lab/findings/import", {"findings": [fast, plain], "source": "live"}
-        )
+        self.post("/api/lab/findings/import", {"findings": [fast], "source": "live"})
         server.set_settings({"account": {"startAt": AT - 86400000}})
         server._MEMO.clear()
+        self.assertTrue(all("style" not in f for f in self.listed()))
         got = self.api.call("GET", "/api/reports/trades")[1]["trades"]
-        self.assertEqual(
-            {t["id"]: t["style"] for t in got if t["source"] == "forward"},
-            {fast["id"]: "scalp", plain["id"]: "day"},
-        )
+        self.assertTrue(got and all("style" not in t for t in got))
         taken = [
             t
             for a in self.api.call("GET", "/api/accounts")[1]["accounts"]
             for t in a["trades"]
         ]
-        self.assertTrue(taken)
-        want = {fast["id"]: "scalp", plain["id"]: "day"}
-        for t in taken:
-            self.assertEqual(t["style"], want[t["id"]])
+        self.assertTrue(taken and all("style" not in t for t in taken))
         fams = self.api.call("GET", "/api/edge/families")[1]["families"]
-        self.assertTrue(fams)
-        self.assertTrue(all(x["style"] in ("scalp", "day") for x in fams))
+        self.assertTrue(fams and all("style" not in x for x in fams))
+        self.assertEqual(self.api.call("GET", "/api/styles")[0], 404)
 
     def test_a_setups_file_with_no_setup_archives_every_forward_trade_a_missing_file_none(
         self,

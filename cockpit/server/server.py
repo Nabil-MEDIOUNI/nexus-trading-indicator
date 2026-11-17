@@ -55,7 +55,6 @@ import lab_result
 import edge_stats
 import trader_book
 import lab_store
-import styles
 import live_detect
 import notify
 import console_log
@@ -1013,7 +1012,6 @@ def accounts_api():
                     tf=f.get("tf"),
                     kz=f.get("kz"),
                     family=setup_family(f.get("setup")),
-                    style=styles.style_of(f),  # a trade with no style is a Day one
                     entry=f.get("entry"),
                     stop=f.get("stop"),
                     target=f.get("target"),
@@ -1812,7 +1810,6 @@ def _report_findings():
                     "name": fam,
                     "grade": None,
                     "sess": sess_of(f.get("orderAt")),
-                    "style": styles.style_of(f),
                 }
             )
             seen.add(key)
@@ -3893,9 +3890,6 @@ class AppHandler(BaseHTTPRequestHandler):
                 )
                 return
             self._json(200, {"entries": entries})
-        elif parsed.path == "/api/styles":
-            # the trading styles and their profiles (cockpit/styles/styles.json), one file for the page and the server
-            self._json(200, styles.load())
         elif parsed.path == "/api/version":
             self._json(200, code_version())
         elif parsed.path == "/api/lab/trades":

@@ -162,12 +162,6 @@ const LabView = (function () {
     paintList(); paintDetail();
     if (active) ChartView.openTrade(foundChart(g), foundHandlers);
   }
-  // the trading style of a trade: its own, else Day (everything before the styles). The choice is the top bar's switch
-  // (web/style-switch.js): Backtest and Forward show the chosen style only. Live and the trader's own reviews show every style
-  const styleOf = (f) => NexusStyle.styleOf(f);
-  const styleName = (k) => NexusStyle.name(k);
-  let everyStyle = false; // set while the list is counted without the switch (an empty list says whether another style has trades)
-  const styleNow = () => (!everyStyle && isFound() && filter.kind !== "live" ? NexusStyle.get() : "");
   async function loadFoundNow() {
     // the archived forward trades too, for the reviews (the lists leave them out)
     try { found = (await api("GET", "/api/lab/findings?archived=1&lean=1")).findings || []; } catch (e) { found = []; hint("The found setups could not be loaded: " + e.message); }
@@ -295,13 +289,11 @@ const LabView = (function () {
     backtest: ["backtest", "No backtest trade yet", "The backtest's trades come here in one import."],
   };
   function emptyState() {
-    const sty = styleNow(); let styled = false;
-    if (sty && !filtersOn()) { everyStyle = true; try { styled = filteredFound().length > 0; } finally { everyStyle = false; } }
-    const [icon, title, why] = filtersOn() ? ["filter", "No trade matches these filters", "Clear the filters or pick another date."] : styled ? ["filter", `No ${styleName(sty)} trade here`, `The switch at the top shows ${styleName(sty)} trades only. Another style has trades.`] : EMPTY[filter.kind] || EMPTY.backtest;
+    const [icon, title, why] = filtersOn() ? ["filter", "No trade matches these filters", "Clear the filters or pick another date."] : EMPTY[filter.kind] || EMPTY.backtest;
     return `<div class="lab-empty-state"><span class="lab-empty-ic">${ICN(icon)}</span><p class="t">${esc(title)}</p><p class="why">${esc(why)}</p>${filtersOn() ? '<button type="button" class="btn sm" data-lab-clear-all>Clear the filters</button>' : ""}</div>`;
   }
   function filteredFound(anyResult, anyDate) {
-    const q = $("labSearch").value.trim().toLowerCase(), kz = $("labKz").value, tf = $("labTf").value, st = filter.found, su = $("labSetup").value, sty = styleNow();
+    const q = $("labSearch").value.trim().toLowerCase(), kz = $("labKz").value, tf = $("labTf").value, st = filter.found, su = $("labSetup").value;
     const rng = anyDate ? null : whenRange(), res = anyResult ? "" : $("labResult").value, yr = $("labYear").value, coin = $("labCoin").value, side = $("labSide").value, days = $("labDays").value;
     // the live list holds exactly the rows Live's table shows (the same fold: a family's variants once, one reading a take)
     const liveShown = filter.kind === "live" && typeof TodayView !== "undefined" && TodayView.fold
@@ -323,7 +315,6 @@ const LabView = (function () {
       if (st === "live") { if (!(f.source === "live" && f.live && f.live.state !== "closed")) return false; }
       else if (st && f.status !== st) return false;
       if (su && f.setup !== su) return false;
-      if (sty && styleOf(f) !== sty) return false;
       if (res && st !== "live" && resultOf(f) !== res) return false; // a live row has no result yet: the Live view shows them all
       if (yr && yearOf(f.orderAt) !== yr) return false;
       if (rng && !(f.orderAt >= rng[0] && f.orderAt < rng[1])) return false;
@@ -735,7 +726,7 @@ const LabView = (function () {
     paintListBody();
     const box = $("labItems").closest(".lab"); if (box) box.classList.toggle("lab-is-empty", isFound() && !!filter.kind && listEmpty); // the frame as tall as its words
     // the trade's place says why the list is empty: painted again when that changes and no trade is open
-    const emptyKey = isFound() && filter.kind && listEmpty ? `${filter.kind}|${filtersOn()}|${styleNow()}` : "";
+    const emptyKey = isFound() && filter.kind && listEmpty ? `${filter.kind}|${filtersOn()}` : "";
     if (emptyKey !== lastEmptyKey) { lastEmptyKey = emptyKey; if (isFound() && filter.kind && !curFound && active) paintDetail(); }
     restackDays();
     if (followCur) showCur();
@@ -1903,17 +1894,6 @@ const LabView = (function () {
     else if (id === "labFoundUntake") foundAction("/api/lab/findings/untake", { id: f.id }, () => { if (f.tradeId) trades = (trades || []).map((t) => (t.id === f.tradeId ? Object.assign({}, t, { deletedAt: Date.now() }) : t)); if (typeof toast === "function") toast("Removed from review. The trade stays here.", false); const b = $("labFoundTake"); if (b) b.focus(); });
   });
   const refilter = () => { page = 0; paintList(); };
-  // the bar of the chosen style at the top of its list from the style's profile
-  function paintStyleBar() {
-    const el = $("labStyleBar"); if (!el) return;
-    const k = styleNow(), p = k && NexusStyle.profile ? NexusStyle.profile(k) : null;
-    el.hidden = !p; if (!p) { el.textContent = ""; return; }
-    const mins = (m) => (m >= 1440 ? `${Math.round(m / 1440)} day` : m >= 120 ? `${Math.round(m / 60)} hours` : `${m} minutes`);
-    const s = `The ${p.name} bar: ${p.forming_min > 0 ? `seen forming ${mins(p.forming_min)} or more before the order` : "no forming time"}, at most ${Math.round(100 * p.fast_close.max_share)} percent of trades closed within ${mins(p.fast_close.within_min)}, ${p.trades_a_year} trades a year or more.`;
-    el.textContent = typeof plainText === "function" ? plainText(s) : s;
-  }
-  window.addEventListener(NexusStyle.EVENT + "-profiles", paintStyleBar);
-  window.addEventListener(NexusStyle.EVENT, () => { if (active && isFound()) refilter(); paintStyleBar(); });
   document.addEventListener("click", (e) => { // the empty list's Clear the filters: the search, the date and every filter
     if (!(e.target.closest && e.target.closest("[data-lab-clear-all]"))) return;
     $("labSearch").value = ""; $("labWhen").value = ""; $("labRange").hidden = true; $("labClear").click();
