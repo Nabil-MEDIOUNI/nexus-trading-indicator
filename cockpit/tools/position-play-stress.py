@@ -1,4 +1,4 @@
-"""Stress test of the position players (2026-10-31): the server's (server/lab_result.py) and the chart's
+"""Stress test of the position players (2026-10-31): the server's (server/position_result.py) and the chart's
 (engine/position-play.js), on random positions over the real Kraken 1m history (read only).
 
 Three checks, each must hold on every position:
@@ -23,7 +23,7 @@ import sys
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, os.path.join(HERE, "..", "server"))
 import data_home  # noqa: E402
-import lab_result  # noqa: E402
+import position_result  # noqa: E402
 import markets  # noqa: E402
 
 MIN = 60000
@@ -83,7 +83,7 @@ def make_case(rng, con, coins):
 
 def py_play(c, rows, holes):
     tr = c["trade"]
-    return lab_result.play(
+    return position_result.play(
         [r + [1.0] for r in rows],
         tr["side"],
         tr["entryTime"],
@@ -181,7 +181,7 @@ def main():
                 }
             )
         res, holes = cut[i][2], cut[i][1]
-        blind = lab_result.blind_from(holes, c["trade"]["entryTime"])
+        blind = position_result.blind_from(holes, c["trade"]["entryTime"])
         decided_before = full[i]["exit"] in ("stop", "target") and (
             blind is None or full[i]["at"] < blind
         )

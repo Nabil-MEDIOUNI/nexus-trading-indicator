@@ -87,11 +87,11 @@ test.describe("the browser's title", () => {
   test("every page and sub page names itself: the part, the page, then Nexus Cockpit", async ({ page }) => {
     await page.goto(`/?asof=${ASOF}`);
     // a trade of the trader's own, a backtest trade and a forward trade, each with its own page
-    const mine = (await post(page, "/api/lab/trades", { coin: "ALGO", tf: "5m", side: 1, entryTime: AT, entry: 0.0968, stop: 0.0955, target: 0.099 })).trade;
+    const mine = (await post(page, "/api/reviews/trades", { coin: "ALGO", tf: "5m", side: 1, entryTime: AT, entry: 0.0968, stop: 0.0955, target: 0.099 })).trade;
     const back = { id: `found|ALGO|${AT - 2 * 86400000}|bt0`, coin: "ALGO", tf: "5m", side: 1, kz: "London", setup: "London: Asia high or low break, 5m entry, stop past the swing, 1.5R", orderAt: AT - 2 * 86400000, touchAt: AT - 2 * 86400000, entry: 0.095, stop: 0.094, target: 0.0965, result: { exit: "target", R: 1.5, at: AT - 2 * 86400000 + 3600000 }, facts: [] };
     const fwd = { id: "live|ALGO|c|3|-1", coin: "ALGO", tf: "5m", side: -1, kz: "Out1", setup: "After London: London high or low reversal, 5m entry, stop past the sweep, 1.5R", orderAt: AT - 86400000, touchAt: AT - 86400000, entry: 0.097, stop: 0.098, target: 0.0955, result: { exit: "target", R: 1.5, at: AT - 80000000 }, facts: [], live: { state: "closed", since: AT - 86400000 } };
-    await post(page, "/api/lab/findings/import", { findings: [back], source: "backtest" });
-    await post(page, "/api/lab/findings/import", { findings: [fwd], source: "live" });
+    await post(page, "/api/backtest/trades/import", { findings: [back], source: "backtest" });
+    await post(page, "/api/backtest/trades/import", { findings: [fwd], source: "live" });
     const pages = [
       ["/", `Live | ${APP}`],
       ["/chart/ALGO/1h", `ALGOUSD 1H | Chart | ${APP}`],
@@ -131,7 +131,7 @@ test.describe("the browser's title", () => {
     // the open trade in a list: picked from the Backtest list, then back to the list
     await page.locator("#railBacktest").click();
     await expect(page).toHaveTitle(`Backtest | ${APP}`);
-    await page.locator(`#labItems button[data-found-id="${back.id}"]`).click();
+    await page.locator(`#reviewItems button[data-found-id="${back.id}"]`).click();
     await expect(page).toHaveTitle(`ALGO buy, ${day(back.orderAt)} | Backtest | ${APP}`);
   });
 });

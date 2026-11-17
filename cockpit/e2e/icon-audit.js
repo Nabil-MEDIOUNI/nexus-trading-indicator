@@ -7,7 +7,7 @@ module.exports = function iconAudit() {
   const pathOf = (e) => { const p = []; for (let x = e; x && x !== document.body && p.length < 4; x = x.parentElement) p.unshift(name(x)); return p.join(" > "); };
   for (const ic of document.querySelectorAll("svg")) {
     if (!(ic.classList.contains("ic") || ic.closest("button, a, .pill, .side, .day-st, .day-foot-i, .sec-name, label"))) continue;
-    if (ic.closest("symbol, defs, .hc, .acct-chart, .ac-chart, .rp-chart, #cvChart, .lab-setup-pic, canvas")) continue;
+    if (ic.closest("symbol, defs, .hc, .acct-chart, .ac-chart, .rp-chart, #cvChart, .review-setup-pic, canvas")) continue;
     const r = ic.getBoundingClientRect(); if (r.width < 6 || r.height < 6 || r.width > 40) continue;
     const st = getComputedStyle(ic); if (st.visibility === "hidden" || ic.closest("[hidden]") || !ic.getClientRects().length) continue;
     // the text beside it: the text nodes of its parent (and the parent's next text children) on the icon's own line

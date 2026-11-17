@@ -1,11 +1,11 @@
 """Live detection of the validated setups: the server that keeps the data runs `tools/detect-live.js`
 every five minutes, 40 seconds after the 5m close so the keeper has the candle, and imports what it prints into the Found list
-under the source "live" (lab_store.import_findings replaces the untouched live findings each time, a taken one keeps its state).
+under the source "live" (reviews_store.import_findings replaces the untouched live findings each time, a taken one keeps its state).
 One run at a time, four minutes at most., the trader: "I closed my laptop and when I reopened it it shows trades that already closed as still in trade ... I can't
 have the system miss the trades it could have detected". The loop ticks every 15 seconds on the wall clock: a jump of the wall
 clock is a wake, and then the detector waits for the keeper to bring every coin's minutes up to date (two minutes at most) and
 runs at once, reading back to its last run (14 days at most). Every minute, and after each run, the server ends the open trades
-itself from the stored minutes (settle, lab_store.settle_live). `status()` says when it last ran and whether it is catching up."""
+itself from the stored minutes (settle, reviews_store.settle_live). `status()` says when it last ran and whether it is catching up."""
 
 import json
 import os
@@ -13,14 +13,14 @@ import subprocess
 import threading
 import time
 
-import lab_store
+import reviews_store
 
 
 class Detector(threading.Thread):
     def __init__(
         self,
         cockpit_dir,
-        lab_dir,
+        reviews_dir,
         cycle=300.0,
         log=None,
         run=None,
@@ -49,7 +49,7 @@ class Detector(threading.Thread):
         # minutes reach the 5m close it reads (ready(ms)), 90 seconds at most; the detector never reads past a coin's minutes
         self.ready = ready or (lambda at: True)
         self.script = os.path.join(cockpit_dir, "tools", "detect-live.js")
-        self.lab_dir = lab_dir
+        self.reviews_dir = reviews_dir
         self.cycle = cycle
         self.log = log or (lambda m: None)
         self._halt = threading.Event()
@@ -73,7 +73,7 @@ class Detector(threading.Thread):
         self.catch_tries = 0
         # the wall clock (ms) of the last run that imported, kept on disk: a restart that missed no run is not a gap (the trader,
         # 2026-10-19: "the catching up is stuck forever": every restart had counted as one)
-        self._mark = os.path.join(lab_dir, "detector.json")
+        self._mark = os.path.join(reviews_dir, "detector.json")
         self.last_ok = self._read_mark()
         self.last_error = None  # the last failure in words, for the page (None once a run went through)
         self.retry_at = (
@@ -120,7 +120,7 @@ class Detector(threading.Thread):
             tmp = self._mark + ".tmp"
             with open(tmp, "w", encoding="utf-8") as f:
                 json.dump({"lastRunAt": self.last_ok}, f)
-            lab_store.replace_file(tmp, self._mark)
+            reviews_store.replace_file(tmp, self._mark)
         except OSError:
             pass  # the next run writes it again
 
@@ -166,7 +166,7 @@ class Detector(threading.Thread):
             self.log(f"live detection skipped a coin: {e}")
         if self.keep:
             findings = self.keep(findings)
-        counts = lab_store.import_findings(self.lab_dir, findings, "live")
+        counts = reviews_store.import_findings(self.reviews_dir, findings, "live")
         if self.after:
             try:
                 self.after(findings)
@@ -187,8 +187,8 @@ class Detector(threading.Thread):
 
     def record(self, **line):
         """Every check in the day's log (Live's footer, Today's log): when, how many rows, how many new, any error. Kept in
-        the lab folder, so a restart keeps the day; the file keeps its last 3000 lines."""
-        path = os.path.join(self.lab_dir, "detector-runs.jsonl")
+        the reviews folder, so a restart keeps the day; the file keeps its last 3000 lines."""
+        path = os.path.join(self.reviews_dir, "detector-runs.jsonl")
         try:
             with open(path, "a", encoding="utf-8") as f:
                 f.write(json.dumps(dict(line, at=int(time.time() * 1000))) + chr(10))

@@ -86,8 +86,8 @@ test("Add to Review: a long position drawn on the chart becomes a trade of the t
   await expect(item).toHaveText("Add this long to Review");
   await item.click();
   await page.waitForURL(/\/trade\//);
-  const trades = await page.evaluate(() => fetch("/api/lab/trades").then((r) => r.json()).then((j) => j.trades));
+  const trades = await page.evaluate(() => fetch("/api/reviews/trades").then((r) => r.json()).then((j) => j.trades));
   const t = trades[trades.length - 1];
   expect([t.coin, t.tf, t.side, t.entry, t.stop, t.target, t.entryTime, t.ready]).toEqual(["ALGO", "15m", 1, d.points[0].p, d.points[1].p, d.points[2].p, d.points[0].t, false]);
-  await expect(page.locator("#labGo")).toBeVisible(); // nothing is read before Go
+  await expect(page.locator("#reviewGo")).toBeVisible(); // nothing is read before Go
 });

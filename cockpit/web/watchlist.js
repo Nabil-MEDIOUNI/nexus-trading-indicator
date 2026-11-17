@@ -108,9 +108,9 @@ const WatchList = (function () {
     });
     const grip = $("wlGrip");
     let from = null;
-    grip.addEventListener("pointerdown", (e) => { if (e.button !== 0) return; e.preventDefault(); from = { x: e.clientX, w: clamp(st.w) }; grip.setPointerCapture(e.pointerId); document.body.classList.add("lab-resizing"); });
+    grip.addEventListener("pointerdown", (e) => { if (e.button !== 0) return; e.preventDefault(); from = { x: e.clientX, w: clamp(st.w) }; grip.setPointerCapture(e.pointerId); document.body.classList.add("review-resizing"); });
     grip.addEventListener("pointermove", (e) => { if (from) setWidth(from.w - (e.clientX - from.x), false); }); // the panel is on the right: dragging left widens it
-    const end = () => { if (!from) return; from = null; document.body.classList.remove("lab-resizing"); keep(); };
+    const end = () => { if (!from) return; from = null; document.body.classList.remove("review-resizing"); keep(); };
     grip.addEventListener("pointerup", end); grip.addEventListener("pointercancel", end);
     grip.addEventListener("dblclick", () => setWidth(W.std, true));
     grip.addEventListener("keydown", (e) => { const d = e.key === "ArrowLeft" ? 16 : e.key === "ArrowRight" ? -16 : 0; if (d) { e.preventDefault(); setWidth(st.w + d, true); } });

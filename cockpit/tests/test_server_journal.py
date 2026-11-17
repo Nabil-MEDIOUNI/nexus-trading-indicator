@@ -304,13 +304,15 @@ class YourData(base.ServerCase):
         import json as j
 
         self.open_trade("mine-1", source="manual")
-        os.makedirs(server.LAB_DIR, exist_ok=True)
+        os.makedirs(server.REVIEWS_DIR, exist_ok=True)
         with open(
-            os.path.join(server.LAB_DIR, "trades.json"), "w", encoding="utf-8"
+            os.path.join(server.REVIEWS_DIR, "trades.json"), "w", encoding="utf-8"
         ) as f:
             j.dump([{"id": "r1", "source": "mine"}], f)
         with open(
-            os.path.join(server.LAB_DIR, "common-ground.json"), "w", encoding="utf-8"
+            os.path.join(server.REVIEWS_DIR, "common-ground.json"),
+            "w",
+            encoding="utf-8",
         ) as f:
             j.dump([{"id": "g1", "text": "a step"}], f)
         os.makedirs(server.SCREENSHOT_DIR, exist_ok=True)
@@ -341,8 +343,8 @@ class YourData(base.ServerCase):
             server.JOURNAL_FILE,
             server.SCREENSHOT_DIR,
             os.path.join(server.JOURNAL_DIR, "backups"),
-            os.path.join(server.LAB_DIR, "trades.json"),
-            os.path.join(server.LAB_DIR, "common-ground.json"),
+            os.path.join(server.REVIEWS_DIR, "trades.json"),
+            os.path.join(server.REVIEWS_DIR, "common-ground.json"),
         ):
             self.assertFalse(os.path.exists(path), path)
         self.assertTrue(os.path.exists(market))  # public market data stays

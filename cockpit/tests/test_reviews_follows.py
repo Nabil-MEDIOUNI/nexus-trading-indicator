@@ -65,11 +65,11 @@ def SNAP(t):
 class Follows(base.ServerCase):
     def setUp(self):
         super().setUp()
-        os.makedirs(server.LAB_DIR, exist_ok=True)
-        for f in os.listdir(server.LAB_DIR):
+        os.makedirs(server.REVIEWS_DIR, exist_ok=True)
+        for f in os.listdir(server.REVIEWS_DIR):
             if f.endswith((".json", ".jsonl", ".txt", ".py")):
-                os.remove(os.path.join(server.LAB_DIR, f))
-        self.fake_dir = os.path.join(server.LAB_DIR, "fake")
+                os.remove(os.path.join(server.REVIEWS_DIR, f))
+        self.fake_dir = os.path.join(server.REVIEWS_DIR, "fake")
         os.makedirs(self.fake_dir, exist_ok=True)
         for f in os.listdir(self.fake_dir):
             os.remove(os.path.join(self.fake_dir, f))
@@ -84,9 +84,9 @@ class Follows(base.ServerCase):
             "at": p["entryTime"] + 60000,
             "mins": 1,
         }
-        self.t = self.api.call("POST", "/api/lab/trades", dict(MINE, source="mine"))[1][
-            "trade"
-        ]
+        self.t = self.api.call(
+            "POST", "/api/reviews/trades", dict(MINE, source="mine")
+        )[1]["trade"]
         self.tok = 0
 
     def tearDown(self):
@@ -101,21 +101,21 @@ class Follows(base.ServerCase):
     def trade(self):
         return [
             x
-            for x in self.api.call("GET", "/api/lab/trades")[1]["trades"]
+            for x in self.api.call("GET", "/api/reviews/trades")[1]["trades"]
             if x["id"] == self.t["id"]
         ][0]
 
     def go(self):
         t = self.trade()
         return self.call(
-            "/api/lab/trades/update",
+            "/api/reviews/trades/update",
             {"changes": {"ready": True, "entryChart": SNAP(t)}},
         )
 
     def ask(self):
         self.tok += 1
         return self.call(
-            "/api/lab/trades/ask", {"message": f"tok{self.tok} what do you see"}
+            "/api/reviews/trades/ask", {"message": f"tok{self.tok} what do you see"}
         ), f"tok{self.tok}"
 
     def last_prompt(self):
@@ -125,12 +125,12 @@ class Follows(base.ServerCase):
 
     def delete(self, ids):
         d = [m for m in self.trade()["dialog"] if m["id"] not in ids]
-        return self.call("/api/lab/trades/update", {"changes": {"dialog": d}})
+        return self.call("/api/reviews/trades/update", {"changes": {"dialog": d}})
 
     def move(self, dp):
         t = self.trade()
         return self.call(
-            "/api/lab/trades/update",
+            "/api/reviews/trades/update",
             {
                 "changes": {
                     "entry": t["entry"] + dp,
@@ -141,10 +141,10 @@ class Follows(base.ServerCase):
         )
 
     def lock(self, on):
-        return self.call("/api/lab/trades/lock", {"locked": on})
+        return self.call("/api/reviews/trades/lock", {"locked": on})
 
     def notes(self):
-        p = os.path.join(server.LAB_DIR, "system-notes.json")
+        p = os.path.join(server.REVIEWS_DIR, "system-notes.json")
         return (
             json.loads(pathlib.Path(p).read_text(encoding="utf-8"))
             if os.path.exists(p)
@@ -165,7 +165,7 @@ class Follows(base.ServerCase):
         self.assertEqual([n["status"] for n in self.notes()], ["withdrawn"])
         # an undo brings the messages back, and the flag with them; then they are deleted again
         self.assertEqual(
-            self.call("/api/lab/trades/update", {"changes": {"dialog": d}})[0], 200
+            self.call("/api/reviews/trades/update", {"changes": {"dialog": d}})[0], 200
         )
         self.assertEqual([n["status"] for n in self.notes()], ["open"])
         self.delete([m["id"] for m in d])
@@ -198,13 +198,13 @@ class Follows(base.ServerCase):
     def test_the_story_and_the_proposal_know_what_they_were_written_from(self):
         self.go()
         (st, body), tok1 = self.ask()
-        t = self.call("/api/lab/trades/story")[1]["trade"]
+        t = self.call("/api/reviews/trades/story")[1]["trade"]
         ids = [m["id"] for m in t["dialog"]]
         self.assertEqual(
             (t["storyIds"], t["storyPos"]),
             (ids, [1, MINE["entryTime"], 50.0, 49.0, 53.0]),
         )
-        t = self.call("/api/lab/trades/verdict")[1]["trade"]
+        t = self.call("/api/reviews/trades/verdict")[1]["trade"]
         self.assertEqual(
             (t["proposal"]["ids"], t["proposal"]["pos"]), (ids, t["storyPos"])
         )
@@ -218,12 +218,12 @@ class Follows(base.ServerCase):
         self.go()
         self.ask()
         self.call(
-            "/api/lab/trades/update",
+            "/api/reviews/trades/update",
             {"changes": {"name": "London sweep", "grade": "A", "gradeWhy": "clean"}},
         )
-        self.call("/api/lab/trades/story")
+        self.call("/api/reviews/trades/story")
         self.lock(True)
-        t = self.call("/api/lab/trades/restart", {"kind": "talk"})[1]["trade"]
+        t = self.call("/api/reviews/trades/restart", {"kind": "talk"})[1]["trade"]
         self.assertEqual(
             (t["dialog"], t["story"], t.get("proposal"), t.get("redo")),
             ([], [], None, None),
@@ -233,7 +233,7 @@ class Follows(base.ServerCase):
             ("London sweep", "A", "clean", True, True),
         )
         self.assertEqual(t["versions"][-1]["why"], "started the talk over")
-        t = self.call("/api/lab/trades/restart", {"kind": "review"})[1]["trade"]
+        t = self.call("/api/reviews/trades/restart", {"kind": "review"})[1]["trade"]
         self.assertEqual(
             (
                 t["name"],
@@ -250,7 +250,7 @@ class Follows(base.ServerCase):
             [v["why"] for v in t["versions"]], ["started the talk over", "cleaned"]
         )
         self.assertEqual(
-            self.call("/api/lab/trades/restart", {"kind": "everything"})[0], 400
+            self.call("/api/reviews/trades/restart", {"kind": "everything"})[0], 400
         )
 
     # ---- the random run: every action in any order; what must hold after each step
@@ -335,14 +335,14 @@ class Follows(base.ServerCase):
             elif act == "unlock":
                 st = self.lock(False)[0]
             elif act == "story":
-                st = self.call("/api/lab/trades/story")[0]
+                st = self.call("/api/reviews/trades/story")[0]
                 if st == 200:
                     now = self.trade()
                     self.assertEqual(now["storyIds"], [m["id"] for m in now["dialog"]])
             elif act == "verdict":
-                st = self.call("/api/lab/trades/verdict")[0]
+                st = self.call("/api/reviews/trades/verdict")[0]
             elif act == "talk-over":
-                st = self.call("/api/lab/trades/restart", {"kind": "talk"})[0]
+                st = self.call("/api/reviews/trades/restart", {"kind": "talk"})[0]
                 now = self.trade()
                 self.assertEqual(
                     (now["dialog"], now["story"], now.get("proposal")), ([], [], None)
@@ -354,7 +354,7 @@ class Follows(base.ServerCase):
                 )
                 # their flags stay open: the talk was started over, its flags were not withdrawn by the trader
             else:  # clean
-                st = self.call("/api/lab/trades/restart", {"kind": "review"})[0]
+                st = self.call("/api/reviews/trades/restart", {"kind": "review"})[0]
                 now = self.trade()
                 self.assertEqual(
                     (now["ready"], now["locked"], now["name"], now["dialog"]),

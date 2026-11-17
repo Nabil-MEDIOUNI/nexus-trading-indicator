@@ -12,7 +12,7 @@ import subprocess
 import threading
 import time
 
-import lab_store
+import reviews_store
 
 PAGE_QUIET_MS = 90000
 _page = {"t": 0}
@@ -129,8 +129,8 @@ def _family(setup):
 class Notifier:
     """After each detector run: the forming rows not told yet, one per take, told in one notification (unless a page is open)."""
 
-    def __init__(self, lab_dir, send=None, clock=None):
-        self.path = os.path.join(lab_dir, "notified.json")
+    def __init__(self, reviews_dir, send=None, clock=None):
+        self.path = os.path.join(reviews_dir, "notified.json")
         self.send = send or deliver
         self.clock = clock or time.time
         self._lock = threading.Lock()
@@ -147,7 +147,7 @@ class Notifier:
         tmp = self.path + ".tmp"
         with open(tmp, "w", encoding="utf-8") as fh:
             json.dump(sorted(ids)[-5000:], fh)
-        lab_store.replace_file(tmp, self.path)
+        reviews_store.replace_file(tmp, self.path)
 
     def after_book(self, items, bk=None):
         """The trader: "to have 30 notifications in a minute, there has to be some kind of filtering": after each

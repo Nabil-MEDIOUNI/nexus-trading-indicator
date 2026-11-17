@@ -401,7 +401,7 @@ function updateJournalUI(r) {
   // the setup, how it felt, what went wrong, and the review this trade carries
   const meta = [e.setup && `Setup: ${e.setup}.`, (e.emotions || []).length && `Felt: ${e.emotions.join(", ")}.`, (e.mistakes || []).length && `Went wrong: ${e.mistakes.join(", ")}.`].filter(Boolean);
   const m = $("tradeMeta"); m.hidden = !meta.length && !e.reviewId;
-  setHTML(m, `${esc(meta.join(" "))}${e.reviewId ? ` <a class="lab-link" href="/trade/${encodeURIComponent(e.reviewId)}">Open its review</a>` : ""}`);
+  setHTML(m, `${esc(meta.join(" "))}${e.reviewId ? ` <a class="review-link" href="/trade/${encodeURIComponent(e.reviewId)}">Open its review</a>` : ""}`);
   const thumb = (img, p) => { img.hidden = !p; if (img.parentElement.parentElement.classList.contains("thumbs")) img.parentElement.hidden = !p; const src = p ? "/" + p + "?t=" + (e.editedAt || e.openedAt || 0) : ""; if (p && img.getAttribute("src") !== src) img.src = src; };
   if (e.status === "open") {
     setText($("openedAtText"), "You are in this trade" + (e.openedAt ? ", saved " + berlinFmt(e.openedAt * 1000, { day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" }) + " Berlin." : "."));
@@ -575,7 +575,7 @@ function openAddDialog() {
   for (const id of ["adEntry", "adStop", "adTarget", "adNote", "adShot", "adSetup", "adEmotions", "adMistakes"]) $(id).value = "";
   setText($("adShotName"), "No screenshot yet");
   // the setups' names, Found's and the Review's, offered for the Setup field
-  fetch("/api/lab/setups", { cache: "no-store" }).then((r) => r.json()).then((j) => { $("adSetupList").innerHTML = (j.setups || []).map((x) => `<option value="${esc(x.name)}"></option>`).join(""); }).catch(() => {});
+  fetch("/api/reviews/setups", { cache: "no-store" }).then((r) => r.json()).then((j) => { $("adSetupList").innerHTML = (j.setups || []).map((x) => `<option value="${esc(x.name)}"></option>`).join(""); }).catch(() => {});
   $("adTime").value = berlinInputValue(Date.now() - 30 * 60000);
   $("adDir").value = "1";
   $("addError").hidden = true; updateAddRR();

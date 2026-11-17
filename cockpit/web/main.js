@@ -2,16 +2,16 @@
 
 // The panels of the page, each its own section. They sit in five areas behind a left rail: Forward test (home, the
 // detector's trades), Backtest (the families and the found trades), Reviews (the trader's own trades), Chart and
-// Statistics, with Settings behind the gear. A trade of any list opens the same review page (the Review's panel, "lab"):
+// Statistics, with Settings behind the gear. A trade of any list opens the same review page (the Review's panel, "reviews"):
 // /forward/trade/<id>, /backtest/trade/<id>, /trade/<id>. The Journal of hand logged trades keeps its address, out of the rail.
-const MAIN_TABS = [["day", "railToday", "dayTab"], ["today", "railChart", "todayTab"], ["chart", "railChart", "chartTab"], ["journal", "railForward", "journalTab"], ["lab", "railReviews", "labTab"], ["reports", "railStats", "reportsTab"], ["help", "helpBtn", "helpTab"], ["improve", "railImprove", "improveTab"], ["accounts", "railAccounts", "accountsTab"], ["settings", "settingsBtn", "settingsTab"]];
+const MAIN_TABS = [["day", "railToday", "dayTab"], ["today", "railChart", "todayTab"], ["chart", "railChart", "chartTab"], ["journal", "railForward", "journalTab"], ["reviews", "railReviews", "reviewsTab"], ["reports", "railStats", "reportsTab"], ["help", "helpBtn", "helpTab"], ["improve", "railImprove", "improveTab"], ["accounts", "railAccounts", "accountsTab"], ["settings", "settingsBtn", "settingsTab"]];
 // the three lists of trades share the review page (the trader, 2026-10-18: "the chart next to the trades, I can switch between
 // trades fast"): Forward test the detector's trades, Backtest the found ones, Reviews the trader's own
 const AREAS = {
-  today: { btn: "railToday", views: [["day", "/"], ["lab:live", "/"]] }, // Live: the detector's open trades, each opens at /live/trade/<id>
-  forward: { btn: "railForward", views: [["lab:forward", "/forward"], ["journal", "/journal"]] },
-  backtest: { btn: "railBacktest", views: [["lab:found", "/backtest"]] },
-  reviews: { btn: "railReviews", views: [["lab:all", "/reviews"]] },
+  today: { btn: "railToday", views: [["day", "/"], ["reviews:live", "/"]] }, // Live: the detector's open trades, each opens at /live/trade/<id>
+  forward: { btn: "railForward", views: [["reviews:forward", "/forward"], ["journal", "/journal"]] },
+  backtest: { btn: "railBacktest", views: [["reviews:found", "/backtest"]] },
+  reviews: { btn: "railReviews", views: [["reviews:all", "/reviews"]] },
   chart: { btn: "railChart", views: [["chart", "/chart"], ["today", "/chart"]] },
   stats: { btn: "railStats", views: [["reports", "/stats"]] },
   improve: { btn: "railImprove", views: [["improve", "/improve"]] }, // the trader improves the system by buttons
@@ -19,31 +19,31 @@ const AREAS = {
   settings: { btn: "settingsBtn", views: [["settings", "/settings"]] },
   help: { btn: "helpBtn", views: [["help", "/help"]] }, // Help is a page, each setup family with its picture and its words
 };
-const PATH_VIEW = { "/": "day", "/live": "day", "/forward": "lab:forward", "/journal": "journal", "/backtest": "lab:found", "/backtest/found": "lab:found", "/reviews": "lab:all", "/review": "lab:all", "/chart": "chart", "/stats": "reports", "/improve": "improve", "/accounts": "accounts", "/settings": "settings" };
+const PATH_VIEW = { "/": "day", "/live": "day", "/forward": "reviews:forward", "/journal": "journal", "/backtest": "reviews:found", "/backtest/found": "reviews:found", "/reviews": "reviews:all", "/review": "reviews:all", "/chart": "chart", "/stats": "reports", "/improve": "improve", "/accounts": "accounts", "/settings": "settings" };
 // the one address of before that the page itself still links to (Settings, Help): the families page, now the trade list
-const PAGE_ALIAS = { "/backtest/setups": "lab:found" };
+const PAGE_ALIAS = { "/backtest/setups": "reviews:found" };
 const tabNow = () => (MAIN_TABS.find(([, , panel]) => !$(panel).hidden) || MAIN_TABS[2])[0];
 // the view on screen: the panel, for the Review's panel with its list
 function viewNow() {
   const tab = tabNow();
-  if (tab !== "lab") return tab;
-  const src = typeof LabView !== "undefined" && LabView.source ? LabView.source() : {}; // LabView is a const of lab-view.js, not a window property
-  return src.source === "found" ? (src.kind === "forward" ? "lab:forward" : src.kind === "live" ? "lab:live" : "lab:found") : "lab:all";
+  if (tab !== "reviews") return tab;
+  const src = typeof ReviewsView !== "undefined" && ReviewsView.source ? ReviewsView.source() : {}; // ReviewsView is a const of reviews-view.js, not a window property
+  return src.source === "found" ? (src.kind === "forward" ? "reviews:forward" : src.kind === "live" ? "reviews:live" : "reviews:found") : "reviews:all";
 }
 const areaOf = (view) => {
-  if (view === "lab:forward") return "forward";
-  if (view === "lab:live") return "today";
-  if (view === "lab:found") return "backtest";
-  if (view === "lab:all") return "reviews";
+  if (view === "reviews:forward") return "forward";
+  if (view === "reviews:live") return "today";
+  if (view === "reviews:found") return "backtest";
+  if (view === "reviews:all") return "reviews";
   return Object.keys(AREAS).find((k) => AREAS[k].views.some(([v]) => v === view)) || "forward";
 };
 function showView(view, push) {
   const [panel, list] = view.split(":");
-  if (panel === "lab" && typeof LabView !== "undefined" && LabView.setSource) LabView.setSource(list === "forward" ? { source: "found", found: "", kind: "forward" } : list === "live" ? { source: "found", found: "", kind: "live" } : list === "found" ? { source: "found", found: "", kind: "backtest" } : { source: "all" });
+  if (panel === "reviews" && typeof ReviewsView !== "undefined" && ReviewsView.setSource) ReviewsView.setSource(list === "forward" ? { source: "found", found: "", kind: "forward" } : list === "live" ? { source: "found", found: "", kind: "live" } : list === "found" ? { source: "found", found: "", kind: "backtest" } : { source: "all" });
   showTab(panel, push);
 }
 function showTab(name, push) {
-  if (!MAIN_TABS.some(([n]) => n === name)) name = "lab";
+  if (!MAIN_TABS.some(([n]) => n === name)) name = "reviews";
   for (const [n, , panel] of MAIN_TABS) $(panel).hidden = n !== name;
   if (window.TodayView) { if (name === "day") TodayView.show(); else TodayView.hide(); } // the trades of today
   if (name === "settings" && window.SettingsView) SettingsView.show();
@@ -54,7 +54,7 @@ function showTab(name, push) {
   if (window.PlanView) { if (name === "today" || (name === "chart" && window.ChartDesk && ChartDesk.panel === "plan")) PlanView.show(); else PlanView.hide(); } // the plan lives in the Chart's Plan panel
   document.documentElement.dataset.tab = name;
   if (name !== "journal" && detailRow) closeDetail();
-  if (name === "lab") LabView.show(); else LabView.hide(); // the Lab borrows the chart and gives it back (lab-view.js)
+  if (name === "reviews") ReviewsView.show(); else ReviewsView.hide(); // Reviews borrows the chart and gives it back (reviews-view.js)
   if (name === "chart") ChartView.show();
   if (typeof WatchList !== "undefined") { if (name === "chart") WatchList.show(); else WatchList.hide(); } // its prices only while the Chart is on screen
   paintRail();
@@ -75,7 +75,7 @@ function paintTitle() {
   if (tab === "settings" || tab === "help") return; // these pages name their part themselves
   if (tab === "journal") return setTitle("Journal");
   if (tab === "chart" || tab === "today") { const v = typeof ChartView !== "undefined" && ChartView.view; return setTitle(v && v.coin ? `${v.coin}USD ${CHART_TF_NAME[v.tf] || v.tf}` : "", "Chart"); }
-  if (tab === "lab") return setTitle(typeof LabView !== "undefined" && LabView.titlePart ? LabView.titlePart() : "", AREA_TITLE[areaOf(viewNow())]);
+  if (tab === "reviews") return setTitle(typeof ReviewsView !== "undefined" && ReviewsView.titlePart ? ReviewsView.titlePart() : "", AREA_TITLE[areaOf(viewNow())]);
   setTitle(AREA_TITLE[areaOf(viewNow())]);
 }
 for (const [k, a] of Object.entries(AREAS)) { const b = $(a.btn); if (b) b.addEventListener("click", (e) => { e.preventDefault(); showView(a.views[0][0]); }); }
@@ -98,7 +98,7 @@ $("rail").addEventListener("keydown", (e) => {
 // Anything invalid falls back to its default. Only what differs from the default is written.
 let lastState = null, applying = false, hashTrade = null;
 function stateNow() {
-  return { tab: tabNow(), view_: viewNow(), lab: LabView.path(), view: liveView, q: viewState.q, coin: viewState.coin, exit: viewState.exit, trade: detailRow ? detailRow.key : "", tf: chartTf };
+  return { tab: tabNow(), view_: viewNow(), review: ReviewsView.path(), view: liveView, q: viewState.q, coin: viewState.coin, exit: viewState.exit, trade: detailRow ? detailRow.key : "", tf: chartTf };
 }
 function serialize(st) {
   const p = new URLSearchParams(); // the page is in the path; the hash holds the Journal's own state
@@ -115,15 +115,15 @@ function writeHash(kind) {
   if (applying) return;
   paintTitle();
   const st = stateNow(), h = serialize(st);
-  const push = kind ? kind === "push" : !lastState || lastState.view_ !== st.view_ || lastState.view !== st.view || (st.trade && st.trade !== lastState.trade) || (st.tab === "lab" && st.lab !== lastState.lab);
+  const push = kind ? kind === "push" : !lastState || lastState.view_ !== st.view_ || lastState.view !== st.view || (st.trade && st.trade !== lastState.trade) || (st.tab === "reviews" && st.review !== lastState.review);
   const sameTab = !lastState || lastState.view_ === st.view_; // a page's own query (?f=, ?s=, ?setup=:) stays with its page
   lastState = st;
   // every view has its address: a trade page keeps its own (/trade/<id>, /backtest/trade/<id>), the Journal its state in the hash
   const settingsPath = st.tab === "settings" && location.pathname.startsWith("/settings") ? location.pathname : "/settings";
   if (st.tab === "help" && location.pathname.startsWith("/help")) { if (lastState && lastState.view_ !== "help" && push) history.pushState({ nx: 1 }, "", location.pathname); return; } // Help writes its own part's address
   if (st.view_ === "chart" && location.pathname.startsWith("/chart/")) return; // the Chart writes its own address (coin, timeframe, replay)
-  const labPath = st.tab === "lab" && st.lab && st.lab !== "/review" ? st.lab : null;
-  const url = (labPath || (st.tab === "settings" ? settingsPath : pathOfView(st.view_))) + (sameTab ? location.search : "") + (st.tab === "journal" ? h : "");
+  const reviewPath = st.tab === "reviews" && st.review && st.review !== "/review" ? st.review : null;
+  const url = (reviewPath || (st.tab === "settings" ? settingsPath : pathOfView(st.view_))) + (sameTab ? location.search : "") + (st.tab === "journal" ? h : "");
   if (location.pathname + location.search + location.hash === url) return;
   if (push) history.pushState({ nx: 1, trade: !!st.trade }, "", url); else history.replaceState(history.state, "", url);
 }
@@ -138,13 +138,13 @@ function readHash() {
     paintTfTabs();
     const path = location.pathname;
     // a trade page: a taken trade (/trade/<id>, /review/<id> of before) or a found trade (/backtest/trade/<id>)
-    const tradePage = PAGE_ALIAS[path] ? null : /^\/(trade|review)\/.+/.test(path) ? "lab:all" : /^\/forward\/trade\/.+/.test(path) ? "lab:forward" : /^\/live\/trade\/.+/.test(path) ? "lab:live" : /^\/backtest\/trade\/.+/.test(path) ? "lab:found" : null;
+    const tradePage = PAGE_ALIAS[path] ? null : /^\/(trade|review)\/.+/.test(path) ? "reviews:all" : /^\/forward\/trade\/.+/.test(path) ? "reviews:forward" : /^\/live\/trade\/.+/.test(path) ? "reviews:live" : /^\/backtest\/trade\/.+/.test(path) ? "reviews:found" : null;
     // the view from the path; /#tab=chart, /review and /backtest/setups still open their page and are written anew
     const byPath = (path === "/" && p.get("tab") ? null : PATH_VIEW[path]) || (path.startsWith("/settings/") ? "settings" : null) || (path === "/help" || path.startsWith("/help/") ? "help" : null) || (path.startsWith("/chart/") ? "chart" : null) || PAGE_ALIAS[path]; // /chart/<coin>/<tf>
     const legacy = path === "/" && p.get("tab") ? pick("tab", MAIN_TABS.map((t) => t[0]), "day") : "day";
     const view = tradePage || byPath || legacy;
-    if (view.startsWith("lab:")) showView(view, false); else showTab(view, false);
-    if (tradePage) LabView.route(path); else if (view === "lab:all") LabView.route("/trade/"); // your trades open on the newest // /review of before: your newest trade
+    if (view.startsWith("reviews:")) showView(view, false); else showTab(view, false);
+    if (tradePage) ReviewsView.route(path); else if (view === "reviews:all") ReviewsView.route("/trade/"); // your trades open on the newest // /review of before: your newest trade
     setView(path === "/journal/closed" ? "history" : pick("view", VIEWS, "open"), false);
     toolsView = ""; renderTools(); syncFilterControls();
     hashTrade = (p.get("trade") || "").slice(0, 300) || null;
@@ -201,7 +201,7 @@ document.addEventListener("keydown", (e) => {
   if (dlg && dlg.id !== "drawer") return;
   if (t && t.closest && t.closest("#chartWrap") && ["+", "-", "=", "_", "0", "f", "F", "ArrowUp", "ArrowDown", "ArrowLeft", "ArrowRight", "Home", "End"].includes(e.key)) return; // the chart has its own keys
   const k = e.key;
-  if (document.documentElement.dataset.tab === "lab" && k !== "?") return; // the trade page has its own keys (lab-view.js): n is the name there, not Add trade
+  if (document.documentElement.dataset.tab === "reviews" && k !== "?") return; // the trade page has its own keys (reviews-view.js): n is the name there, not Add trade
   if (goPending && Date.now() < goPending) {
     goPending = 0;
     const v = { o: "open", h: "history" }[k.toLowerCase()];

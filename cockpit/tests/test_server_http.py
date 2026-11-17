@@ -50,9 +50,9 @@ class PerformanceTests(base.ServerCase):
         self,
     ):
         # the lists' load was 21 MB, nine tenths the backtest's facts and study text: a backtest row comes without them,
-        # its whole record by /api/lab/findings/one, a large answer gzipped when the browser takes it
-        os.makedirs(server.LAB_DIR, exist_ok=True)
-        path = os.path.join(server.LAB_DIR, "findings.json")
+        # its whole record by /api/backtest/trades/one, a large answer gzipped when the browser takes it
+        os.makedirs(server.REVIEWS_DIR, exist_ok=True)
+        path = os.path.join(server.REVIEWS_DIR, "findings.json")
         facts = [{"t": 1, "text": "x" * 200}] * 8
         rows = [
             {
@@ -89,7 +89,7 @@ class PerformanceTests(base.ServerCase):
             json.dump(rows, f)
         try:
             res, body = self.raw().get(
-                "/api/lab/findings?archived=1&lean=1", {"Accept-Encoding": "gzip"}
+                "/api/backtest/trades?archived=1&lean=1", {"Accept-Encoding": "gzip"}
             )
             self.assertEqual(res.status, 200)
             self.assertEqual(res.getheader("Content-Encoding"), "gzip")
@@ -102,15 +102,15 @@ class PerformanceTests(base.ServerCase):
                 len(got["live|BTC|a|1|1"]["facts"]), 8
             )  # a live row keeps its facts
             res, body = self.raw().get(
-                "/api/lab/findings/one?id=" + "found%7CBTC%7C7%7C1%7Ca"
+                "/api/backtest/trades/one?id=" + "found%7CBTC%7C7%7C1%7Ca"
             )
             one = json.loads(body)["finding"]
             self.assertEqual(len(one["facts"]), 8)
             self.assertEqual(one["study"], "s" * 300)
-            res, _ = self.raw().get("/api/lab/findings/one?id=nope")
+            res, _ = self.raw().get("/api/backtest/trades/one?id=nope")
             self.assertEqual(res.status, 404)
             res, body = self.raw().get(
-                "/api/lab/findings?archived=1&lean=1"
+                "/api/backtest/trades?archived=1&lean=1"
             )  # no gzip asked: plain
             self.assertIsNone(res.getheader("Content-Encoding"))
             self.assertIn("findings", json.loads(body))

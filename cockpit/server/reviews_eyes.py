@@ -295,7 +295,7 @@ def level_names(chart, boxes, today=None, market=None, at=None, rows=None):
     rows: the 1m candles before the entry; a high or a low price traded through after it existed and before the entry
     gets takenAt, the minute of the first candle beyond it (the Nexus rule, "Until Mitigated": a high is taken by a high above
     it, a low by a low under it). The chart ends such a session level there: a taken level is in no target's way."""
-    import lab_claude  # the chart's own levels and the trader's drawings (named there)
+    import reviews_claude  # the chart's own levels and the trader's drawings (named there)
 
     periods, labels = (
         map_periods(market, at) if market and at is not None else ([], set())
@@ -324,7 +324,7 @@ def level_names(chart, boxes, today=None, market=None, at=None, rows=None):
     pairs = (
         done + running
     )  # a finished session's level before the one still being made: "the Asia high", then "London's so far"
-    for p, n in lab_claude.named_levels(chart or {}):
+    for p, n in reviews_claude.named_levels(chart or {}):
         pairs.append((p, LONG.get(n, n)))
     pairs += [(p, n) for p, n, _ in periods]
     since = _since(chart or {}, boxes or []) + periods
@@ -656,7 +656,7 @@ def course(trade, rows, names, ms=None):
     r_of = lambda p: round((p - e) * side / risk, 2)  # noqa: E731
     opened = worst = best = exit_ = None
     touched, after, marks = [], [], []
-    import lab_result  # the same opening as the trade's result (a minute that jumps over the entry)
+    import position_result  # the same opening as the trade's result (a minute that jumps over the entry)
 
     prev = None
     for r in rows or []:
@@ -669,7 +669,7 @@ def course(trade, rows, names, ms=None):
                 after.append(r)
             continue
         if opened is None:
-            if market or lab_result.crossed(prev, h, lo, e):
+            if market or position_result.crossed(prev, h, lo, e):
                 opened = max(t, at)
             else:
                 prev = r[4]
@@ -944,7 +944,7 @@ def _bars(m1, step):
 
 def order_blocks(bars, step, strong=1.3, lookback=20, max_run=4):
     """The trader's order blocks, as engine/order-blocks.js finds them (findOrderBlocks, annotate, checked against it by
-    tests/test_lab_eyes_zones.py): a strong candle (its body 1.3 times the average of the 20 before) that closes beyond the
+    tests/test_reviews_eyes_zones.py): a strong candle (its body 1.3 times the average of the 20 before) that closes beyond the
     run of at most 4 opposite candles right before it; the zone is that run, wick to wick, known when the strong candle closes,
     valid until a candle closes through its far edge. bars: [t, o, h, l, c, ...] closed candles. Each: dir (1 demand, -1
     supply), lo, hi, start (the run's first candle), last (its last), known, closedAt (None while it holds)."""

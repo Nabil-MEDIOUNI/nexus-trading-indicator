@@ -34,7 +34,7 @@ percent of the balance that day started with. Live starts paused.
   so their Berlin hours are one hour earlier in the weeks when the US and Europe change clocks on different dates. The
   offsets are worked out per date (`cockpit/tests/session-clock.test.js`, `cockpit/tests/test_session_clock.py`).
 - **Everything is measured in R. Fees are never mentioned, modeled or suggested.**
-- Text the application shows goes through `plainText` (web) or `lab_claude.plain_text` (server).
+- Text the application shows goes through `plainText` (web) or `reviews_claude.plain_text` (server).
   `cockpit/tests/plain-text.test.js` guards it.
 
 ## Rules that must hold
@@ -44,7 +44,7 @@ percent of the balance that day started with. Live starts paused.
 - **No lookahead.** A value known at a candle's close never changes when later candles arrive.
   `cockpit/tests/engine-edge-cases.test.js` holds every series to it.
 - **One code for the backtest, the forward test and Live.** `cockpit/tools/live-vs-backtest.js` must give the same trades
-  one for one. The one player of a position is `cockpit/server/lab_result.py` `play_strict`. Every trade the detector
+  one for one. The one player of a position is `cockpit/server/position_result.py` `play_strict`. Every trade the detector
   enters counts: the forward test, the records and the account leave none out.
 - **The scout and the bodyguard.** The detector, the forward test and the backtest (the scout) find and measure every
   trade and know nothing about the account. `cockpit/server/trader_book.py` (the bodyguard) plays every entered trade in
@@ -55,10 +55,10 @@ percent of the balance that day started with. Live starts paused.
   The thresholds live in that file only. The pages filter and group by the label, nothing decides by it.
 - **Nothing moves by itself.** The detector starts paused and the trader starts it. Nothing adds, changes, retires or
   replaces a setup without the trader's word.
-- **The Backtest page takes its trades in one import** (`/api/lab/findings/import`): an import replaces every untouched
+- **The Backtest page takes its trades in one import** (`/api/backtest/trades/import`): an import replaces every untouched
   trade of its source. Nothing goes to the Reviews page unless the trader asks.
-- **One look for every control.** Reuse the shared classes in `cockpit/web/style.css` (`.btn`, `.pill`, `.tabs`, `.lab-seg`,
-  `.lab-dlg`, the global `input` and `select`). Never style a control from scratch.
+- **One look for every control.** Reuse the shared classes in `cockpit/web/style.css` (`.btn`, `.pill`, `.tabs`, `.review-seg`,
+  `.review-dlg`, the global `input` and `select`). Never style a control from scratch.
 - **The chart matches TradingView.** The chart's drawings and the indicator ports are checked against MCP captures in
   `cockpit/tests/fixtures`. Inspect TradingView through the MCP tools. Never change the trader's chart without restoring it.
 - **Done means tested.** A fix comes with a test that fails without it. Run unit, server, lint and every browser file before
@@ -70,7 +70,7 @@ percent of the balance that day started with. Live starts paused.
 |---|---|
 | `cockpit/engine/` | The market engine: `markets.js` (the 73 markets of the trader's Kraken prop list, 66 coins and 7 futures, the one list every part reads), `market.js` (structure, EMA, RSI, the sessions' clock), `nexus-overlay.js` (what the indicator draws), `killzone-setups.js` (sessions, killzones, day levels), `level-ledger.js`, `fvg.js`, `liquidity-swings.js`, `sr-channels.js`, `rsi-divergence.js`, `drawn.js`, `map-events.js` (the market map's events), `entry-state.js`, `order-blocks.js` (the zone reference the tests hold Claude's reading to), `position-play.js`, `trade-state.js`, `journal.js`, `reports.js`, `prop-math.js`, `holding-style.js` (a trade's style label) |
 | Chart layers | The RSI pane and the S/R channels are chart layers only, off by default, one setting away. Nothing else reads them: no detector, no backtest, no Claude reading. Volume and the FVGs stay on |
-| `cockpit/server/` | `server.py` (pages, APIs, the detector's runner), `kraken_history.py` (the 1m history and its keeper), `candle_store.py`, `lab_result.py` (the strict player), `live_detect.py`, `lab_store.py` (Reviews, the Backtest and Forward lists), `lab_claude.py` and `lab_eyes.py` (what Claude reads about a trade), `lab_reviewer.py` (Claude's own reviews of forward losses, off unless `NEXUS_AUTO_REVIEW=1`), `trader_book.py` (the account: every trade played against the firm's three limits), `edge_stats.py` (each setup's record), `market_map.py`, `silences.py` (the exchange's silences), `notify.py`, `trade_watch.py`, `markets.py`, `http_utils.py`, `tls.py`, `data_home.py`, `console_log.py` |
+| `cockpit/server/` | `server.py` (pages, APIs, the detector's runner), `kraken_history.py` (the 1m history and its keeper), `candle_store.py`, `position_result.py` (the strict player), `live_detect.py`, `reviews_store.py` (Reviews, the Backtest and Forward lists), `reviews_claude.py` and `reviews_eyes.py` (what Claude reads about a trade), `reviews_reviewer.py` (Claude's own reviews of forward losses, off unless `NEXUS_AUTO_REVIEW=1`), `trader_book.py` (the account: every trade played against the firm's three limits), `edge_stats.py` (each setup's record), `market_map.py`, `silences.py` (the exchange's silences), `notify.py`, `trade_watch.py`, `markets.py`, `http_utils.py`, `tls.py`, `data_home.py`, `console_log.py` |
 | `cockpit/web/` | The page, plain JS with no framework. `index.html` holds the rail and `main.js` switches its pages |
 | `cockpit/tools/` | The detector (`detect-live.js`), the candle loader (`history-candles.js`), the history keeper (`kraken_history.py`), the market map builder (`build-map.js`), the entry read (`entry-state.js`), the TradingView bridge (`tradingview.js`, `tv-capture.js`, `tv-switch.js`), the parity tools (`tv-parity.js`, `parity-table.js`, `parity-stress.js`), the stress tools (`live-vs-backtest.js`, `day-check.js`, `stress-forming.js`, `position-play-stress.py`, `chart-speed.js`), Claude's flags from the command line (`flags.py`), the background server (`background.py`, `tray.ps1`) and the bundler (`build.js`) |
 | `cockpit/setups/setups.json` | The setups the detector watches, `{"setups": []}` until the trader adds one. Each setup names the module that reads it (`tools/detect-live.js` says the format) |

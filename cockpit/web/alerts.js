@@ -97,14 +97,14 @@ const NexusAlerts = (function () {
   function inboxDialog() {
     let d = $("inboxDlg"); if (d) return d;
     d = document.createElement("dialog");
-    d.id = "inboxDlg"; d.className = "lab-dlg inbox-dlg"; d.setAttribute("aria-labelledby", "inboxTitle");
+    d.id = "inboxDlg"; d.className = "review-dlg inbox-dlg"; d.setAttribute("aria-labelledby", "inboxTitle");
     d.innerHTML = `<div class="inbox-head"><h2 id="inboxTitle" tabindex="-1">Notifications</h2><span class="inbox-n" id="inboxN" role="status"></span>
       <button type="button" class="icon-btn sm" id="inboxMute"></button>
       <button type="button" class="icon-btn sm" id="inboxRead" aria-label="Mark all read" data-tip="Mark all read">${icon("i-check")}</button>
       <button type="button" class="icon-btn sm" id="inboxClear" aria-label="Clear all" data-tip="Clear all">${icon("i-trash")}</button>
       <button type="button" class="icon-btn sm" id="inboxAlerts" aria-label="Price alerts" data-tip="Price alerts">${icon("i-bell")}</button>
       <button type="button" class="icon-btn sm" id="inboxClose" aria-label="Close" data-tip="Close (Esc)" data-tip-align="left">${icon("i-x")}</button></div>
-      <div class="lab-seg inbox-seg" role="group" aria-label="Show" id="inboxSeg"></div><div class="inbox-body" id="inboxList"></div>`;
+      <div class="review-seg inbox-seg" role="group" aria-label="Show" id="inboxSeg"></div><div class="inbox-body" id="inboxList"></div>`;
     document.body.appendChild(d);
     d.addEventListener("click", (e) => {
       const btn = e.target.closest("button"), id = btn && btn.id;
@@ -170,8 +170,8 @@ const NexusAlerts = (function () {
         <label>Name <input id="alertName" type="text" maxlength="60" placeholder="PDH, Asia high, the 0.5" value="${esc((pre && pre.name) || "")}"></label>
         <input type="hidden" id="alertId" value="${esc((pre && pre.id) || "")}">
         <button type="submit" class="btn primary" id="alertSave">${pre && pre.id ? "Save" : "Set alert"}</button></div>
-      <ul class="alert-list" id="alertList">${rows || '<li class="lab-empty">No alerts yet. Right click the chart at a price, or set one here.</li>'}</ul>
-      <div class="lab-dlg-btns"><button type="button" class="btn" id="alertClose">Close</button></div></form>`;
+      <ul class="alert-list" id="alertList">${rows || '<li class="review-empty">No alerts yet. Right click the chart at a price, or set one here.</li>'}</ul>
+      <div class="review-dlg-btns"><button type="button" class="btn" id="alertClose">Close</button></div></form>`;
     for (const a of list) if (a.firedAt) a.seen = true;
     paintBell();
   }
@@ -211,7 +211,7 @@ const NexusAlerts = (function () {
   }
   async function pollLive() {
     try {
-      const j = await api("GET", "/api/lab/findings?live=1&brief=1"), list = j.findings || [];
+      const j = await api("GET", "/api/backtest/trades?live=1&brief=1"), list = j.findings || [];
       const fresh = []; // the trades that formed since the last check, said together
       // one alert per take (one coin, one level at one moment): its best ranked reading; the others are said in the centre's row
       if (!famRank) { try { famRank = new Map(((await api("GET", "/api/edge/families")).families || []).map((x) => [x.family, x.rank])); } catch (e) { famRank = new Map(); } }

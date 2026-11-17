@@ -9,9 +9,9 @@ import unittest
 
 import test_server as base  # the shared server setup (never the real cockpit/data)
 
-lab_claude = base.server.lab_claude
-lab_store = base.server.lab_store
-lab_reviewer = base.server.lab_reviewer
+reviews_claude = base.server.reviews_claude
+reviews_store = base.server.reviews_store
+reviews_reviewer = base.server.reviews_reviewer
 
 AT = 1791099300000
 SHORT = {
@@ -31,7 +31,7 @@ def minute(i, o, h, lo, c):
 
 class Lesson(unittest.TestCase):
     def test_the_verdict_of_a_system_trade_asks_and_reads_its_cause_and_lesson(self):
-        text = lab_claude.verdict_prompt(
+        text = reviews_claude.verdict_prompt(
             {
                 "id": "x",
                 "coin": "SOL",
@@ -50,7 +50,7 @@ class Lesson(unittest.TestCase):
         self.assertIn("RAISED BY THE SYSTEM", text)
         self.assertNotIn(
             "CAUSE:",
-            lab_claude.verdict_prompt(
+            reviews_claude.verdict_prompt(
                 {
                     "id": "x",
                     "coin": "SOL",
@@ -65,7 +65,7 @@ class Lesson(unittest.TestCase):
                 [],
             ),
         )
-        got = lab_claude.parse_verdict(
+        got = reviews_claude.parse_verdict(
             "RIGHT: took the sweep\nGRADE: A | fine\nCAUSE: stop | the stop sat inside the London high's wick at 09:40\n"
             "LESSON: same | 101.6 | same | past the wick of the high\nCONFIDENCE: medium | a second wick above"
         )
@@ -84,16 +84,16 @@ class Lesson(unittest.TestCase):
         )
 
     def test_an_unknown_cause_is_no_lesson_and_variance_moves_nothing(self):
-        self.assertIsNone(lab_claude.parse_lesson("CAUSE: bad luck | x"))
-        got = lab_claude.parse_lesson(
+        self.assertIsNone(reviews_claude.parse_lesson("CAUSE: bad luck | x"))
+        got = reviews_claude.parse_lesson(
             "CAUSE: variance | the rules held\nLESSON: 1 | 2 | 3 | no"
         )
         self.assertEqual((got["entry"], got["stop"], got["target"]), (None, None, None))
-        self.assertIsNone(lab_store.lesson_position(got, SHORT))
+        self.assertIsNone(reviews_store.lesson_position(got, SHORT))
 
     def test_the_lesson_is_kept_clean(self):
-        self.assertIsNone(lab_store.clean_lesson({"cause": "luck"}))
-        got = lab_store.clean_lesson(
+        self.assertIsNone(reviews_store.clean_lesson({"cause": "luck"}))
+        got = reviews_store.clean_lesson(
             {"cause": "target", "target": -1, "stop": True, "confidence": "sure"}
         )
         self.assertEqual(
@@ -109,9 +109,9 @@ class Lesson(unittest.TestCase):
             minute(3, 101, 101.1, 99, 99.2),
             minute(4, 99.2, 99.3, 98.2, 98.4),
         ]
-        own = lab_store.outcome_from_minutes(SHORT, rows, AT + 10 * 60000)
+        own = reviews_store.outcome_from_minutes(SHORT, rows, AT + 10 * 60000)
         self.assertEqual(own["exit"], "stop")
-        got = lab_store.check_lesson(
+        got = reviews_store.check_lesson(
             {"cause": "stop", "entry": None, "stop": 101.5, "target": None},
             SHORT,
             rows,
@@ -123,10 +123,10 @@ class Lesson(unittest.TestCase):
         )  # the same target over a wider stop is less reward a risk
         # a stop on the wrong side is no position
         self.assertIsNone(
-            lab_store.check_lesson({"cause": "stop", "stop": 99.0}, SHORT, rows, AT)
+            reviews_store.check_lesson({"cause": "stop", "stop": 99.0}, SHORT, rows, AT)
         )
         # a moved entry waits for its touch, and one never reached is not filled
-        got = lab_store.check_lesson(
+        got = reviews_store.check_lesson(
             {"cause": "entry", "entry": 102.0, "stop": 103.0, "target": None},
             SHORT,
             rows,
@@ -135,8 +135,8 @@ class Lesson(unittest.TestCase):
         self.assertEqual(got["exit"], "not filled")
 
     def test_the_result_is_kept_with_the_lesson(self):
-        t = lab_store.create(
-            base.server.LAB_DIR,
+        t = reviews_store.create(
+            base.server.REVIEWS_DIR,
             {
                 "coin": "SOL",
                 "tf": "5m",
@@ -147,9 +147,11 @@ class Lesson(unittest.TestCase):
                 "target": 98.5,
             },
         )
-        d = base.server.LAB_DIR
-        lab_store.set_proposal(d, t["id"], {"lesson": {"cause": "stop", "stop": 101.5}})
-        got = lab_store.set_lesson_result(
+        d = base.server.REVIEWS_DIR
+        reviews_store.set_proposal(
+            d, t["id"], {"lesson": {"cause": "stop", "stop": 101.5}}
+        )
+        got = reviews_store.set_lesson_result(
             d, t["id"], {"exit": "target", "R": 1.0, "rr": 1.0}
         )
         self.assertEqual(got["proposal"]["lesson"]["result"]["exit"], "target")
@@ -181,10 +183,10 @@ class Reviewer(base.ServerCase):
     def setUp(self):
         super().setUp()
         os.environ["NEXUS_AUTO_TAKE"] = "1"  # the optional auto take, off by default
-        os.makedirs(base.server.LAB_DIR, exist_ok=True)
-        for f in os.listdir(base.server.LAB_DIR):
+        os.makedirs(base.server.REVIEWS_DIR, exist_ok=True)
+        for f in os.listdir(base.server.REVIEWS_DIR):
             if f.endswith((".json", ".jsonl")):
-                os.remove(os.path.join(base.server.LAB_DIR, f))
+                os.remove(os.path.join(base.server.REVIEWS_DIR, f))
         self.was = base.server.ask_claude
         base.server.ask_claude = lambda text, look_in=None, **kw: VERDICT
         # the test server holds no 1m history, and a lock is never worked out on missing minutes (2026-10-31, lock_trade
@@ -228,23 +230,23 @@ class Reviewer(base.ServerCase):
         )
         self.api.call(
             "POST",
-            "/api/lab/findings/import",
+            "/api/backtest/trades/import",
             {"findings": [back], "source": "backtest"},
         )
-        self.api.call("POST", "/api/lab/findings/take", {"id": back["id"]})
+        self.api.call("POST", "/api/backtest/trades/take", {"id": back["id"]})
         self.api.call(
             "POST",
-            "/api/lab/findings/import",
+            "/api/backtest/trades/import",
             {"findings": [lost, won], "source": "live"},
         )
-        self.api.call("POST", "/api/lab/findings/take", {"id": won["id"]})
+        self.api.call("POST", "/api/backtest/trades/take", {"id": won["id"]})
         (tid,) = base.server.pending_reviews()
         prompts = []
         base.server.ask_claude = lambda text, look_in=None, **kw: (
             prompts.append(text),
             VERDICT,
         )[1]
-        r = lab_reviewer.Reviewer(
+        r = reviews_reviewer.Reviewer(
             base.server.pending_reviews,
             base.server.claude_review,
             workers=3,
@@ -254,7 +256,7 @@ class Reviewer(base.ServerCase):
         self.assertTrue(
             any("RAISED BY THE SYSTEM" in x for x in prompts)
         )  # the verdict, after the talk
-        t = lab_store.get(base.server.LAB_DIR, tid)
+        t = reviews_store.get(base.server.REVIEWS_DIR, tid)
         self.assertEqual(
             (t["submitted"], t["reviewedBy"], t["grade"]), (True, "claude", "A")
         )
@@ -265,7 +267,7 @@ class Reviewer(base.ServerCase):
         )
         self.assertEqual(base.server.pending_reviews(), [])
         self.assertEqual(r.run_once(), 0)  # once, never twice
-        self.assertEqual(self.api.call("GET", "/api/lab/reviewer")[1]["waiting"], 0)
+        self.assertEqual(self.api.call("GET", "/api/reviews/reviewer")[1]["waiting"], 0)
 
     def test_the_reviewer_reviews_as_the_trader_does_talk_fill_lesson_submit(self):
         # Go, the talk with the app's Claude (the trader's side from the facts), the fill, the lesson, submitted
@@ -287,18 +289,18 @@ class Reviewer(base.ServerCase):
             )
             self.api.call(
                 "POST",
-                "/api/lab/findings/import",
+                "/api/backtest/trades/import",
                 {"findings": [lost], "source": "live"},
             )
             (tid,) = base.server.pending_reviews()
-            r = lab_reviewer.Reviewer(
+            r = reviews_reviewer.Reviewer(
                 base.server.pending_reviews,
                 base.server.claude_review,
                 workers=1,
                 log=print,
             )
             self.assertEqual(r.run_once(), 1, r.status())
-            t = lab_store.get(base.server.LAB_DIR, tid)
+            t = reviews_store.get(base.server.REVIEWS_DIR, tid)
             self.assertEqual(
                 t["name"], "After London: London high or low reversal"
             )  # the family, not the rule
@@ -325,7 +327,7 @@ class Reviewer(base.ServerCase):
             self.assertEqual(t["proposal"]["lesson"]["cause"], "stop")
             lines = [
                 g
-                for g in lab_store.ground(base.server.LAB_DIR)
+                for g in reviews_store.ground(base.server.REVIEWS_DIR)
                 if g.get("setup") == t["name"]
             ]
             self.assertTrue(
@@ -352,18 +354,22 @@ class Reviewer(base.ServerCase):
         )
         self.api.call(
             "POST",
-            "/api/lab/findings/import",
+            "/api/backtest/trades/import",
             {"findings": [one, two], "source": "live"},
         )
         self.assertEqual(len(base.server.pending_reviews()), 1)
-        r = lab_reviewer.Reviewer(
+        r = reviews_reviewer.Reviewer(
             base.server.pending_reviews,
             base.server.claude_review,
             workers=2,
             log=lambda *a: None,
         )
         self.assertEqual(r.run_once(), 1)
-        ts = [t for t in lab_store.load(base.server.LAB_DIR) if not t.get("deletedAt")]
+        ts = [
+            t
+            for t in reviews_store.load(base.server.REVIEWS_DIR)
+            if not t.get("deletedAt")
+        ]
         self.assertEqual(len(ts), 2)
         self.assertEqual(
             {(t["submitted"], t["reviewedBy"], t["grade"]) for t in ts},
@@ -384,7 +390,7 @@ class Reviewer(base.ServerCase):
                 raise RuntimeError("no grade")
             done.add(tid)
 
-        r = lab_reviewer.Reviewer(
+        r = reviews_reviewer.Reviewer(
             lambda: [i for i in ids if i not in done],
             review,
             workers=3,
@@ -408,10 +414,10 @@ class LockOnMissingMinutes(base.ServerCase):
 
     def setUp(self):
         super().setUp()
-        os.makedirs(base.server.LAB_DIR, exist_ok=True)
-        for f in os.listdir(base.server.LAB_DIR):
+        os.makedirs(base.server.REVIEWS_DIR, exist_ok=True)
+        for f in os.listdir(base.server.REVIEWS_DIR):
             if f.endswith((".json", ".jsonl")):
-                os.remove(os.path.join(base.server.LAB_DIR, f))
+                os.remove(os.path.join(base.server.REVIEWS_DIR, f))
         self.was_play, self.was_history = (
             base.server.play_position,
             base.server.has_history,
@@ -440,12 +446,14 @@ class LockOnMissingMinutes(base.ServerCase):
             result={"exit": "stop", "R": -1.0, "at": AT + 3600000, "mins": 60},
         )
         self.api.call(
-            "POST", "/api/lab/findings/import", {"findings": [lost], "source": "live"}
+            "POST",
+            "/api/backtest/trades/import",
+            {"findings": [lost], "source": "live"},
         )
-        self.api.call("POST", "/api/lab/findings/take", {"id": lost["id"]})
+        self.api.call("POST", "/api/backtest/trades/take", {"id": lost["id"]})
         return next(
             t["id"]
-            for t in lab_store.load(base.server.LAB_DIR)
+            for t in reviews_store.load(base.server.REVIEWS_DIR)
             if not t.get("deletedAt")
             and base.server.finding_of_trade(t["id"])
             and base.server.finding_of_trade(t["id"])["id"] == lost["id"]
@@ -453,19 +461,21 @@ class LockOnMissingMinutes(base.ServerCase):
 
     def test_the_system_position_keeps_the_scouts_result_and_a_moved_one_waits(self):
         tid = self.take(1)
-        if lab_store.get(base.server.LAB_DIR, tid).get("locked"):
+        if reviews_store.get(base.server.REVIEWS_DIR, tid).get("locked"):
             base.server.lock_trade({"id": tid, "locked": False})
-        lab_store.update(base.server.LAB_DIR, tid, {"ready": True})
+        reviews_store.update(base.server.REVIEWS_DIR, tid, {"ready": True})
         got = base.server.lock_trade({"id": tid, "locked": True})
         self.assertTrue(got["locked"])
         self.assertEqual(
             (got["result"]["exit"], got["result"]["R"]), ("stop", -1.0)
         )  # the scout's own
         base.server.lock_trade({"id": tid, "locked": False})
-        lab_store.update(
-            base.server.LAB_DIR, tid, {"stop": 101.4}
+        reviews_store.update(
+            base.server.REVIEWS_DIR, tid, {"stop": 101.4}
         )  # the trader moved it
-        lab_store.update(base.server.LAB_DIR, tid, {"ready": True})  # and read it again
+        reviews_store.update(
+            base.server.REVIEWS_DIR, tid, {"ready": True}
+        )  # and read it again
         with self.assertRaises(base.server.HttpError) as e:
             base.server.lock_trade({"id": tid, "locked": True})
         self.assertEqual(e.exception.status, 409)
@@ -475,11 +485,11 @@ class LockOnMissingMinutes(base.ServerCase):
             False
         )  # a test or probe server: nothing can be known
         tid = self.take(2)
-        lab_store.update(
-            base.server.LAB_DIR, tid, {"stop": 101.4}
+        reviews_store.update(
+            base.server.REVIEWS_DIR, tid, {"stop": 101.4}
         )  # not the system's position any more
-        lab_store.update(base.server.LAB_DIR, tid, {"ready": True})
-        if lab_store.get(base.server.LAB_DIR, tid).get("locked"):
+        reviews_store.update(base.server.REVIEWS_DIR, tid, {"ready": True})
+        if reviews_store.get(base.server.REVIEWS_DIR, tid).get("locked"):
             base.server.lock_trade({"id": tid, "locked": False})
         got = base.server.lock_trade({"id": tid, "locked": True})
         self.assertTrue(got["locked"])

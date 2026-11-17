@@ -242,7 +242,7 @@ class TheScoutIsNeverWritten(unittest.TestCase):
 
         import server
 
-        os.makedirs(server.LAB_DIR, exist_ok=True)
+        os.makedirs(server.REVIEWS_DIR, exist_ok=True)
         now = int(time.time() * 1000)
         rows = [
             dict(
@@ -263,7 +263,7 @@ class TheScoutIsNeverWritten(unittest.TestCase):
                 touchAt=now - 10 * M,
             ),
         ]
-        path = os.path.join(server.LAB_DIR, "findings.json")
+        path = os.path.join(server.REVIEWS_DIR, "findings.json")
         with open(path, "w", encoding="utf-8") as f:
             json.dump(rows, f)
         sdir = os.path.dirname(server.SETUPS_FILE)
@@ -311,7 +311,7 @@ class PauseAndStartFresh(unittest.TestCase):
         calls, t = [], [2_000_000.0]
         d = live_detect.Detector(
             server.COCKPIT_DIR,
-            server.LAB_DIR,
+            server.REVIEWS_DIR,
             run=lambda since=None: (
                 calls.append("run") or {"findings": [], "errors": []}
             ),
@@ -350,7 +350,7 @@ class PauseAndStartFresh(unittest.TestCase):
 
         import server
 
-        os.makedirs(server.LAB_DIR, exist_ok=True)
+        os.makedirs(server.REVIEWS_DIR, exist_ok=True)
         rows = [
             {
                 "id": "live|ALGO|a|1|1",
@@ -368,15 +368,17 @@ class PauseAndStartFresh(unittest.TestCase):
             },
         ]
         with open(
-            os.path.join(server.LAB_DIR, "findings.json"), "w", encoding="utf-8"
+            os.path.join(server.REVIEWS_DIR, "findings.json"), "w", encoding="utf-8"
         ) as f:
             json.dump(rows, f)
         with open(
-            os.path.join(server.LAB_DIR, "trades.json"), "w", encoding="utf-8"
+            os.path.join(server.REVIEWS_DIR, "trades.json"), "w", encoding="utf-8"
         ) as f:
             json.dump([{"id": "TRADE|ALGO|x", "name": "a review"}], f)
         with open(
-            os.path.join(server.LAB_DIR, "live-moments.jsonl"), "w", encoding="utf-8"
+            os.path.join(server.REVIEWS_DIR, "live-moments.jsonl"),
+            "w",
+            encoding="utf-8",
         ) as f:
             f.write("{}\n")
         with self.assertRaises(server.HttpError):
@@ -384,13 +386,15 @@ class PauseAndStartFresh(unittest.TestCase):
         got = server.start_fresh({"confirm": "start fresh"})
         self.assertEqual((got["forward"], got["reviews"]), (1, 1))
         self.assertEqual(
-            [x["id"] for x in server.lab_store.findings(server.LAB_DIR)],
+            [x["id"] for x in server.reviews_store.findings(server.REVIEWS_DIR)],
             ["found|ALGO|1|1"],
         )
-        with open(os.path.join(server.LAB_DIR, "trades.json"), encoding="utf-8") as f:
+        with open(
+            os.path.join(server.REVIEWS_DIR, "trades.json"), encoding="utf-8"
+        ) as f:
             self.assertEqual(json.load(f), [])
         self.assertFalse(
-            os.path.exists(os.path.join(server.LAB_DIR, "live-moments.jsonl"))
+            os.path.exists(os.path.join(server.REVIEWS_DIR, "live-moments.jsonl"))
         )
         for name in ("findings.json", "trades.json", "live-moments.jsonl"):
             self.assertTrue(os.path.exists(os.path.join(got["backup"], name)), name)

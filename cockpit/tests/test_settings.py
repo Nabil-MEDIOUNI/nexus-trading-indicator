@@ -1,6 +1,6 @@
 """The trader's settings: sounds, the account numbers, risk per trade, the coins watched and the setups retired,
-one file `data/settings.json`, every field checked. The setups' records (`/api/lab/setups`) and a trade's similar trades
-(`/api/lab/similar`), the same numbers for Backtest, Reviews and Statistics. The journal's new fields (setup, emotions,
+one file `data/settings.json`, every field checked. The setups' records (`/api/reviews/setups`) and a trade's similar trades
+(`/api/reviews/similar`), the same numbers for Backtest, Reviews and Statistics. The journal's new fields (setup, emotions,
 mistakes, reviewId) kept and given back by the reports. Run with: npm run test:server"""
 
 import os
@@ -9,7 +9,7 @@ import unittest
 import test_server as base  # the shared server setup (never the real cockpit/data)
 
 server = base.server
-lab_store = server.lab_store
+reviews_store = server.reviews_store
 
 # the names of the trader's old limits, as a settings file from before still holds them. Written in two halves so a search
 # of the code for a limit's name finds nothing.
@@ -152,7 +152,7 @@ class SetupRecords(base.ServerCase):
     def _trade(self, name, R=None, coin="SOL", t=1758700000000):
         status, got = self.api.call(
             "POST",
-            "/api/lab/trades",
+            "/api/reviews/trades",
             {
                 "coin": coin,
                 "tf": "5m",
@@ -165,10 +165,10 @@ class SetupRecords(base.ServerCase):
         )
         self.assertEqual(status, 200, got)
         tid = got["trade"]["id"]
-        lab_store.update(server.LAB_DIR, tid, {"name": name})
+        reviews_store.update(server.REVIEWS_DIR, tid, {"name": name})
         if R is not None:
-            lab_store.set_result(
-                server.LAB_DIR,
+            reviews_store.set_result(
+                server.REVIEWS_DIR,
                 tid,
                 True,
                 {"exit": "target" if R > 0 else "stop", "R": R, "at": t + 3600000},
@@ -176,8 +176,8 @@ class SetupRecords(base.ServerCase):
         return tid
 
     def test_records_and_similar(self):
-        lab_store.import_findings(
-            server.LAB_DIR,
+        reviews_store.import_findings(
+            server.REVIEWS_DIR,
             [
                 {
                     "id": f"x|{k}",
@@ -203,7 +203,7 @@ class SetupRecords(base.ServerCase):
             "NY AM: Judas swing over the London high, sell", -1, t=1758800000000
         )
         self._trade("Something else", None, t=1758900000000)
-        status, got = self.api.call("GET", "/api/lab/setups")
+        status, got = self.api.call("GET", "/api/reviews/setups")
         self.assertEqual(status, 200)
         by = {x["name"]: x for x in got["setups"]}
         judas = by["NY AM: Judas swing over the London high, sell, target 1.5R"]
@@ -214,7 +214,7 @@ class SetupRecords(base.ServerCase):
         mine = by["NY AM: Judas swing over the London high, sell"]
         self.assertEqual((mine["mine"]["n"], mine["mine"]["won"]), (2, 1))
         # similar: the other trade of the same name, and Found's record by the stem
-        status, got = self.api.call("GET", f"/api/lab/similar?id={a}")
+        status, got = self.api.call("GET", f"/api/reviews/similar?id={a}")
         self.assertEqual(status, 200)
         self.assertEqual([x["id"] for x in got["mine"]], [b])
         self.assertEqual(got["mine"][0]["R"], -1)
@@ -223,7 +223,7 @@ class SetupRecords(base.ServerCase):
             got["found"]["name"],
             "NY AM: Judas swing over the London high, sell, target 1.5R",
         )
-        status, got = self.api.call("GET", "/api/lab/similar?id=nope")
+        status, got = self.api.call("GET", "/api/reviews/similar?id=nope")
         self.assertEqual(status, 404)
 
 

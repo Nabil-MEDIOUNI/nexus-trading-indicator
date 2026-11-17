@@ -57,7 +57,7 @@ class TheSetupsHome(base.ServerCase):
 
     def test_the_pages_that_list_trades_answer_with_empty_lists(self):
         for path in (
-            "/api/lab/findings",
+            "/api/backtest/trades",
             "/api/live/status",
             "/api/edge/families",
         ):

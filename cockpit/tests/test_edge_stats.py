@@ -210,7 +210,9 @@ class Reports(base.ServerCase):
             ),
         ]
         status, _ = self.api.call(
-            "POST", "/api/lab/findings/import", {"findings": rows, "source": "backtest"}
+            "POST",
+            "/api/backtest/trades/import",
+            {"findings": rows, "source": "backtest"},
         )
         self.assertEqual(status, 200)
         status, got = self.api.call("GET", "/api/reports/trades")
@@ -224,9 +226,9 @@ class Reports(base.ServerCase):
 class Cache(base.ServerCase):
     def test_the_findings_cache_follows_the_file(self):
         # the parsed findings are kept until the file changes; a caller's list is its own
-        import lab_store
+        import reviews_store
 
-        lab_dir = base.server.LAB_DIR
+        reviews_dir = base.server.REVIEWS_DIR
         row = {
             "id": "found|ALGO|1|1",
             "coin": "ALGO",
@@ -241,15 +243,15 @@ class Cache(base.ServerCase):
             "target": 1.15,
             "facts": [],
         }
-        lab_store.import_findings(lab_dir, [row], "backtest")
-        a = lab_store.findings(lab_dir)
+        reviews_store.import_findings(reviews_dir, [row], "backtest")
+        a = reviews_store.findings(reviews_dir)
         a.append({"id": "mine"})  # the caller's own list
-        self.assertEqual(len(lab_store.findings(lab_dir)), 1)
-        lab_store.import_findings(
-            lab_dir, [row, dict(row, id="found|ALGO|2|1", orderAt=2)], "backtest"
+        self.assertEqual(len(reviews_store.findings(reviews_dir)), 1)
+        reviews_store.import_findings(
+            reviews_dir, [row, dict(row, id="found|ALGO|2|1", orderAt=2)], "backtest"
         )
         self.assertEqual(
-            [x["id"] for x in lab_store.findings(lab_dir)],
+            [x["id"] for x in reviews_store.findings(reviews_dir)],
             ["found|ALGO|2|1", "found|ALGO|1|1"],
         )
 

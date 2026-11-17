@@ -8,9 +8,9 @@ import unittest
 
 import test_server as base  # the shared server setup (never the real cockpit/data)
 
-import lab_claude
-import lab_eyes as E
-from test_lab_eyes import MIN, flat, utc, with_bar
+import reviews_claude
+import reviews_eyes as E
+from test_reviews_eyes import MIN, flat, utc, with_bar
 
 server = base.server
 
@@ -148,7 +148,7 @@ class Reading(unittest.TestCase):
         )
 
     def test_claude_offers_the_order_moment_and_the_trade_head_carries_it(self):
-        got = lab_claude.parse_reply(
+        got = reviews_claude.parse_reply(
             "Your fib runs to the 08:31 low.\nDO: order | 08:32 | after the 08:31 low",
             self.at,
         )
@@ -163,11 +163,13 @@ class Reading(unittest.TestCase):
             ],
         )
         self.assertEqual(
-            lab_claude.parse_reply("DO: order | soon | x", self.at)["actions"], []
+            reviews_claude.parse_reply("DO: order | soon | x", self.at)["actions"], []
         )  # no minute, no offer
-        head = lab_claude._head(dict(self.trade, orderAt=self.at - 10 * MIN, name="x"))
+        head = reviews_claude._head(
+            dict(self.trade, orderAt=self.at - 10 * MIN, name="x")
+        )
         self.assertEqual(head["orderSet"], "2026-10-05 07:25 UTC")
-        self.assertNotIn("orderSet", lab_claude._head(dict(self.trade, name="x")))
+        self.assertNotIn("orderSet", reviews_claude._head(dict(self.trade, name="x")))
 
 
 MINE = {
@@ -185,15 +187,17 @@ MINE = {
 class Store(base.ServerCase):
     def setUp(self):
         super().setUp()
-        os.makedirs(server.LAB_DIR, exist_ok=True)
-        for f in os.listdir(server.LAB_DIR):
+        os.makedirs(server.REVIEWS_DIR, exist_ok=True)
+        for f in os.listdir(server.REVIEWS_DIR):
             if f.endswith((".json", ".jsonl")):
-                os.remove(os.path.join(server.LAB_DIR, f))
-        self.t = self.api.call("POST", "/api/lab/trades", MINE)[1]["trade"]
+                os.remove(os.path.join(server.REVIEWS_DIR, f))
+        self.t = self.api.call("POST", "/api/reviews/trades", MINE)[1]["trade"]
 
     def update(self, **changes):
         return self.api.call(
-            "POST", "/api/lab/trades/update", {"id": self.t["id"], "changes": changes}
+            "POST",
+            "/api/reviews/trades/update",
+            {"id": self.t["id"], "changes": changes},
         )
 
     def test_the_order_is_a_minute_within_a_day_and_none_takes_it_back(self):
@@ -249,11 +253,11 @@ class Store(base.ServerCase):
             server.has_history, server.candles = keep
 
     def test_a_rules_setup_keeps_its_own_moment(self):
-        rules = lab_claude  # noqa: F841 (the store refuses before any reading)
-        import lab_store
+        rules = reviews_claude  # noqa: F841 (the store refuses before any reading)
+        import reviews_store
 
-        with self.assertRaises(lab_store.StoreError):
-            lab_store._apply(
+        with self.assertRaises(reviews_store.StoreError):
+            reviews_store._apply(
                 dict(self.t, source="rules"), {"orderAt": MINE["entryTime"]}
             )
 

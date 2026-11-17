@@ -1,4 +1,4 @@
-"""What Claude is given to see a trade as the trader does (cockpit/server/lab_eyes.py,): Berlin time, the
+"""What Claude is given to see a trade as the trader does (cockpit/server/reviews_eyes.py,): Berlin time, the
 sessions with their highs and lows, every name a price carries, what each timeframe did at those levels, and how the trade
 went. The model is the trader's SOL sell of 2026-10-04: Claude had no Asia high (it had the same price as "P4HH"), spoke UTC
 where the trader thinks in Berlin time, and knew nothing of the trade after its entry.
@@ -9,7 +9,7 @@ import unittest
 
 import test_server as base  # noqa: F401 - imported first so no test ever touches the real cockpit/data
 
-import lab_eyes as E
+import reviews_eyes as E
 
 MIN = 60000
 
@@ -457,7 +457,7 @@ class AcrossTimeframes(unittest.TestCase):
         )
 
     def test_the_entry_read_gives_each_liquidity_level_its_time_side_and_sweep(self):
-        import lab_claude
+        import reviews_claude
 
         state = {
             "4h": {
@@ -479,7 +479,7 @@ class AcrossTimeframes(unittest.TestCase):
                 }
             }
         }
-        got = lab_claude.fresh_chart({"timeframe": "5m"}, state)["liquidityLevels"]
+        got = reviews_claude.fresh_chart({"timeframe": "5m"}, state)["liquidityLevels"]
         self.assertEqual(
             got,
             [

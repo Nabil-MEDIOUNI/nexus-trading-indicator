@@ -1,5 +1,5 @@
 // The chart's position player (engine/position-play.js) on the shared cases of fixtures/position-play-cases.json, the same
-// cases the server's player (server/lab_result.py) is held to in tests/test_position_play.py. 2026-10-31: a BTC short showed
+// cases the server's player (server/position_result.py) is held to in tests/test_position_play.py. 2026-10-31: a BTC short showed
 // "Entry price not reached" while the 15m candle had traded through its entry, on minutes the history had not caught up.
 // Run: node --test cockpit/tests/position-play.test.js
 const test = require("node:test");
@@ -82,10 +82,10 @@ for (const c of strict.cases) {
   });
 }
 
-// The stop entry of the strict mode (trade.stopEntry, the twin of lab_result.play_strict's stop_entry): the order fills when a
+// The stop entry of the strict mode (trade.stopEntry, the twin of position_result.play_strict's stop_entry): the order fills when a
 // minute touches its price from the other side, at its price, or at the minute's open when that open is already past it.
 // Held to fixtures/position-play-stop-entry-cases.json, the same cases tests/test_position_play.py holds the server's player
-// to. Its first cases are the server's own tests (tests/test_lab_exits.py AStopEntry), with the same candles.
+// to. Its first cases are the server's own tests (tests/test_reviews_exits.py AStopEntry), with the same candles.
 const stopEntry = JSON.parse(fs.readFileSync(path.join(__dirname, "fixtures", "position-play-stop-entry-cases.json"), "utf8"));
 function stopEntryCase(c) {
   const base = stopEntry.base, tr = c.trade;

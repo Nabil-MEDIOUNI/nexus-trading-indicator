@@ -1,4 +1,4 @@
-"""The order blocks of lab_eyes are the engine's (engine/order-blocks.js findOrderBlocks and annotate): the same zones on
+"""The order blocks of reviews_eyes are the engine's (engine/order-blocks.js findOrderBlocks and annotate): the same zones on
 the same candles, on saved real candles and on random ones. Run with: npm run test:server"""
 
 import json
@@ -9,7 +9,7 @@ import unittest
 
 import test_server as base  # noqa: F401 - imported first so no test ever touches the real cockpit/data
 
-import lab_eyes as E
+import reviews_eyes as E
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 ENGINE = os.path.join(HERE, "..", "engine", "order-blocks.js").replace("\\", "/")

@@ -9,7 +9,7 @@ module.exports = function spacingAudit(root, min = 6, minFont = 11, skip = null)
   // skip: a selector of parts drawn by a library of their own (the chart's canvas and axes), not measured
   const R = typeof root === "string" ? document.querySelector(root) : root;
   if (!R) return { near: [], small: [], cut: [] };
-  const SEL = "button, input, textarea, select, a, summary, h3, h4, h5, h6, p, li, label, img, .lab-grade, .lab-res";
+  const SEL = "button, input, textarea, select, a, summary, h3, h4, h5, h6, p, li, label, img, .review-grade, .review-res";
   const clipOk = (el, r) => {
     for (let p = el.parentElement; p && p !== document.body; p = p.parentElement) {
       const s = getComputedStyle(p);
@@ -31,9 +31,9 @@ module.exports = function spacingAudit(root, min = 6, minFont = 11, skip = null)
     if (!parts.length) return r;
     return { left: Math.min(...parts.map((q) => q.left)), right: Math.max(...parts.map((q) => q.right)), top: Math.min(...parts.map((q) => q.top)), bottom: Math.max(...parts.map((q) => q.bottom)) };
   };
-  const joined = (el) => el.closest(".lab-seg, [role=tablist], .lab-verdict, .lab-path, .lab-replies, .lab-chips");
+  const joined = (el) => el.closest(".review-seg, [role=tablist], .review-verdict, .review-path, .review-replies, .review-chips");
   // rows of one divided list (the trades: a line between rows, the padding inside each) meet edge to edge by design
-  const rows = (el) => el.closest(".lab-items, .day-log"); // Today's log is a divided list too
+  const rows = (el) => el.closest(".review-items, .day-log"); // Today's log is a divided list too
   const els = [...R.querySelectorAll(SEL)].filter(vis);
   const name = (el) => `${el.tagName.toLowerCase()}${el.id ? "#" + el.id : ""}${typeof el.className === "string" && el.className.trim() ? "." + el.className.trim().split(/\s+/).slice(0, 2).join(".") : ""} "${(el.innerText || el.value || el.getAttribute("aria-label") || "").trim().replace(/\s+/g, " ").slice(0, 32)}"`;
   // only what is seen: an element half scrolled out of a scrolling parent counts by its visible part
@@ -99,7 +99,7 @@ module.exports = function spacingAudit(root, min = 6, minFont = 11, skip = null)
   // other blocks keeps at least `min` px between its edge and what it holds, and about as much below as above
   const room = [];
   for (const c of R.querySelectorAll("div, section, article, aside, li, dialog, form, details")) {
-    if (!vis(c) || joined(c) || c.matches("button, .lab-msg *, [role=tabpanel], main, body > *, aside, .lab")) continue; // a page or a tab panel is the frame, no card (the review page's frame too: since 2026-11-08 an empty list's frame on a tablet is as tall as its words, its panels run to its edges)
+    if (!vis(c) || joined(c) || c.matches("button, .review-msg *, [role=tabpanel], main, body > *, aside, .review")) continue; // a page or a tab panel is the frame, no card (the review page's frame too: since 2026-11-08 an empty list's frame on a tablet is as tall as its words, its panels run to its edges)
     const s = getComputedStyle(c); if (!/^(block|flex|grid|list-item)$/.test(s.display)) continue;
     // a card: a fill of its own, a border all round or a shadow (a section with a dividing line is no card)
     const fill = s.backgroundColor && !/rgba\(0, 0, 0, 0\)|transparent/.test(s.backgroundColor), ring = ["Top", "Right", "Bottom", "Left"].every((k) => parseFloat(s[`border${k}Width`]) > 0 && s[`border${k}Style`] !== "none");

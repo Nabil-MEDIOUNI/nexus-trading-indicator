@@ -1,4 +1,4 @@
-"""The Lab's trades (): the store, its log and its bin, and the move-in of the review sample and the labels.
+"""Reviews' trades (): the store, its log and its bin, and the move-in of the review sample and the labels.
 Run with: npm run test:server"""
 
 import json
@@ -43,33 +43,35 @@ MINE = {
 class Trades(base.ServerCase):
     def setUp(self):
         super().setUp()
-        os.makedirs(server.LAB_DIR, exist_ok=True)
+        os.makedirs(server.REVIEWS_DIR, exist_ok=True)
         for f in ("trades.json", "trades-log.jsonl", "labels.json"):
-            p = os.path.join(server.LAB_DIR, f)
+            p = os.path.join(server.REVIEWS_DIR, f)
             if os.path.exists(p):
                 os.remove(p)
         with open(
-            os.path.join(server.LAB_DIR, "review-sample.json"), "w", encoding="utf-8"
+            os.path.join(server.REVIEWS_DIR, "review-sample.json"),
+            "w",
+            encoding="utf-8",
         ) as f:
             json.dump({"madeAt": "x", "setups": [SETUP]}, f)
 
     def trades(self):
-        return self.api.call("GET", "/api/lab/trades")[1]["trades"]
+        return self.api.call("GET", "/api/reviews/trades")[1]["trades"]
 
     def upd(self, tid, changes):
         return self.api.call(
-            "POST", "/api/lab/trades/update", {"id": tid, "changes": changes}
+            "POST", "/api/reviews/trades/update", {"id": tid, "changes": changes}
         )
 
     def log(self):
         with open(
-            os.path.join(server.LAB_DIR, "trades-log.jsonl"), encoding="utf-8"
+            os.path.join(server.REVIEWS_DIR, "trades-log.jsonl"), encoding="utf-8"
         ) as f:
             return [json.loads(x) for x in f if x.strip()]
 
     def test_the_review_sample_and_the_labels_move_in_once(self):
         with open(
-            os.path.join(server.LAB_DIR, "labels.json"), "w", encoding="utf-8"
+            os.path.join(server.REVIEWS_DIR, "labels.json"), "w", encoding="utf-8"
         ) as f:
             json.dump(
                 {
@@ -104,7 +106,7 @@ class Trades(base.ServerCase):
         self.assertEqual(self.log()[0]["what"], "moved in")
 
     def test_a_drawn_trade_is_created_reviewed_submitted_deleted_and_restored(self):
-        status, body = self.api.call("POST", "/api/lab/trades", MINE)
+        status, body = self.api.call("POST", "/api/reviews/trades", MINE)
         self.assertEqual(status, 200, body)
         t = body["trade"]
         self.assertEqual(t["source"], "mine")
@@ -136,10 +138,10 @@ class Trades(base.ServerCase):
         self.assertEqual(self.upd(tid, {"stop": 48.5})[1]["trade"]["stop"], 48.5)
         # delete: to the bin, restore brings it back
         q = urllib.parse.quote(t["id"], safe="")
-        self.assertEqual(self.api.call("DELETE", f"/api/lab/trades?id={q}")[0], 200)
+        self.assertEqual(self.api.call("DELETE", f"/api/reviews/trades?id={q}")[0], 200)
         mine = [x for x in self.trades() if x["id"] == t["id"]][0]
         self.assertIsNotNone(mine["deletedAt"])
-        self.api.call("POST", "/api/lab/trades/restore", {"id": t["id"]})
+        self.api.call("POST", "/api/reviews/trades/restore", {"id": t["id"]})
         mine = [x for x in self.trades() if x["id"] == t["id"]][0]
         self.assertIsNone(mine["deletedAt"])
         self.assertEqual(mine["name"], "Asia sweep")
@@ -149,16 +151,16 @@ class Trades(base.ServerCase):
         self.assertIn("created", whats)
 
     def test_a_trade_can_lose_its_position_and_keep_its_review(self):
-        import lab_store
+        import reviews_store
 
         # (the trader, 2026-10-06): "the position can be deleted if isn't locked yet and not cause the full trade to get
         # deleted by it". The trade stays with its review; it has no position until a new one is drawn.
         rules = self.trades()[0]  # the review sample's setup, moved in
-        t = self.api.call("POST", "/api/lab/trades", MINE)[1]["trade"]
+        t = self.api.call("POST", "/api/reviews/trades", MINE)[1]["trade"]
 
         def upd(**kw):
             return self.api.call(
-                "POST", "/api/lab/trades/update", {"id": t["id"], "changes": kw}
+                "POST", "/api/reviews/trades/update", {"id": t["id"], "changes": kw}
             )
 
         upd(grade="A", name="London sweep", tags=["late"])
@@ -183,7 +185,7 @@ class Trades(base.ServerCase):
         # without a position it cannot be locked or submitted
         self.assertEqual(
             self.api.call(
-                "POST", "/api/lab/trades/lock", {"id": t["id"], "locked": True}
+                "POST", "/api/reviews/trades/lock", {"id": t["id"], "locked": True}
             )[0],
             400,
         )
@@ -193,14 +195,14 @@ class Trades(base.ServerCase):
         self.assertFalse(got["positionOff"])
         self.assertEqual(got["side"], -1)
         # a locked position stays; so does a rules setup's
-        lab_store.set_result(
-            server.LAB_DIR, t["id"], True, None
+        reviews_store.set_result(
+            server.REVIEWS_DIR, t["id"], True, None
         )  # locked (without asking the candles for its result)
         self.assertEqual(upd(positionOff=True)[0], 400)
         self.assertEqual(
             self.api.call(
                 "POST",
-                "/api/lab/trades/update",
+                "/api/reviews/trades/update",
                 {"id": rules["id"], "changes": {"positionOff": True}},
             )[0],
             400,
@@ -216,7 +218,7 @@ class Trades(base.ServerCase):
             "positionOff": True,
             "name": "London reaches the Asia low",
         }
-        status, body = self.api.call("POST", "/api/lab/trades", bare)
+        status, body = self.api.call("POST", "/api/reviews/trades", bare)
         self.assertEqual(status, 200, body)
         t = body["trade"]
         self.assertTrue(t["positionOff"])
@@ -228,7 +230,7 @@ class Trades(base.ServerCase):
         self.assertEqual(
             self.api.call(
                 "POST",
-                "/api/lab/trades",
+                "/api/reviews/trades",
                 {"coin": "SOL", "tf": "5m", "positionOff": True},
             )[0],
             400,
@@ -236,13 +238,13 @@ class Trades(base.ServerCase):
 
         def upd(tid, **kw):
             return self.api.call(
-                "POST", "/api/lab/trades/update", {"id": tid, "changes": kw}
+                "POST", "/api/reviews/trades/update", {"id": tid, "changes": kw}
             )
 
         # without a position it cannot be locked or submitted
         self.assertEqual(
             self.api.call(
-                "POST", "/api/lab/trades/lock", {"id": t["id"], "locked": True}
+                "POST", "/api/reviews/trades/lock", {"id": t["id"], "locked": True}
             )[0],
             400,
         )
@@ -252,7 +254,7 @@ class Trades(base.ServerCase):
         self.assertFalse(got["positionOff"])
         self.assertEqual(got["side"], 1)
         # a trade that had a placeholder position is cleared to the same bare state
-        other = self.api.call("POST", "/api/lab/trades", MINE)[1]["trade"]
+        other = self.api.call("POST", "/api/reviews/trades", MINE)[1]["trade"]
         status, body = upd(
             other["id"], positionOff=True, side=None, entry=None, stop=None, target=None
         )
@@ -274,7 +276,7 @@ class Trades(base.ServerCase):
         self.assertEqual(
             self.api.call(
                 "POST",
-                "/api/lab/trades/update",
+                "/api/reviews/trades/update",
                 {"id": "nope", "changes": {"grade": "A"}},
             )[0],
             404,
@@ -286,7 +288,9 @@ class Trades(base.ServerCase):
             dict(MINE, entry="x"),
             dict(MINE, side=0),
         ):
-            self.assertEqual(self.api.call("POST", "/api/lab/trades", bad)[0], 400, bad)
+            self.assertEqual(
+                self.api.call("POST", "/api/reviews/trades", bad)[0], 400, bad
+            )
 
 
 if __name__ == "__main__":
@@ -372,17 +376,17 @@ print("DONE: I have what the script needs." if "that is all" in prompt else "not
 class Conversation(base.ServerCase):
     def setUp(self):
         super().setUp()
-        os.makedirs(server.LAB_DIR, exist_ok=True)
+        os.makedirs(server.REVIEWS_DIR, exist_ok=True)
         for f in (
             "trades.json",
             "trades-log.jsonl",
             "review-sample.json",
             "common-ground.json",
         ):
-            p = os.path.join(server.LAB_DIR, f)
+            p = os.path.join(server.REVIEWS_DIR, f)
             if os.path.exists(p):
                 os.remove(p)
-        fake = os.path.join(server.LAB_DIR, "fake_claude.py")
+        fake = os.path.join(server.REVIEWS_DIR, "fake_claude.py")
         with open(fake, "w", encoding="utf-8") as f:
             f.write(FAKE)
         server.CLAUDE_CMD = fake
@@ -392,7 +396,7 @@ class Conversation(base.ServerCase):
             "levels": [{"label": "PDH", "price": 52.9}],
         }
         self.trade = self.api.call(
-            "POST", "/api/lab/trades", dict(MINE, entryChart=chart)
+            "POST", "/api/reviews/trades", dict(MINE, entryChart=chart)
         )[1]["trade"]
 
     def tearDown(self):
@@ -401,7 +405,7 @@ class Conversation(base.ServerCase):
 
     def ask(self, **kw):
         return self.api.call(
-            "POST", "/api/lab/trades/ask", dict({"id": self.trade["id"]}, **kw)
+            "POST", "/api/reviews/trades/ask", dict({"id": self.trade["id"]}, **kw)
         )
 
     def test_the_conversation_is_saved_on_the_trade_and_claude_reads_it_as_it_stands(
@@ -463,14 +467,14 @@ class Conversation(base.ServerCase):
         d[0] = dict(d[0], text="the sweep took the Asia low", edited=True)
         self.api.call(
             "POST",
-            "/api/lab/trades/update",
+            "/api/reviews/trades/update",
             {"id": self.trade["id"], "changes": {"dialog": d}},
         )
         # what the two agreed is kept and given to Claude with every trade from then on; a rule belongs to the setup's name
-        self.assertEqual(self.api.call("GET", "/api/lab/ground")[1]["ground"], [])
+        self.assertEqual(self.api.call("GET", "/api/reviews/ground")[1]["ground"], [])
         g = self.api.call(
             "POST",
-            "/api/lab/ground",
+            "/api/reviews/ground",
             {
                 "text": "A tap of a session high to the tick counts as a sweep",
                 "trade": self.trade["id"],
@@ -480,7 +484,7 @@ class Conversation(base.ServerCase):
         self.assertEqual(
             self.api.call(
                 "POST",
-                "/api/lab/ground",
+                "/api/reviews/ground",
                 {
                     "text": "Entry at the 0.5 of the 5m leg",
                     "setup": "London Asia sweep",
@@ -489,7 +493,7 @@ class Conversation(base.ServerCase):
             "London Asia sweep",
         )
         self.assertEqual(
-            self.api.call("POST", "/api/lab/ground", {"text": " "})[0], 400
+            self.api.call("POST", "/api/reviews/ground", {"text": " "})[0], 400
         )
         # the picture of the chart as the trader sees it goes with the message (a PNG), and Claude is told to look at it
         png = "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg=="
@@ -504,7 +508,7 @@ class Conversation(base.ServerCase):
             self.ask(message="x", picture="data:text/html;base64,AAAA")[0], 400
         )  # only a picture
         gid = g[0]["id"]
-        left = self.api.call("DELETE", "/api/lab/ground?id=" + gid)[1]["ground"]
+        left = self.api.call("DELETE", "/api/reviews/ground?id=" + gid)[1]["ground"]
         self.assertEqual([x["text"] for x in left], ["Entry at the 0.5 of the 5m leg"])
 
     def test_a_setup_has_a_script_steps_in_order_must_or_nice_and_when_it_still_counts(
@@ -514,7 +518,9 @@ class Conversation(base.ServerCase):
         # cases where it still counts and the ones where it does not
         def add(**kw):
             return self.api.call(
-                "POST", "/api/lab/ground", dict({"setup": "London Asia sweep"}, **kw)
+                "POST",
+                "/api/reviews/ground",
+                dict({"setup": "London Asia sweep"}, **kw),
             )
 
         add(text="London takes the Asia high", on="session level")
@@ -531,7 +537,7 @@ class Conversation(base.ServerCase):
         self.assertEqual(add(text="x", kind="dance")[0], 400)
         self.assertEqual(
             self.api.call(
-                "POST", "/api/lab/ground", {"text": "no setup", "kind": "valid"}
+                "POST", "/api/reviews/ground", {"text": "no setup", "kind": "valid"}
             )[0],
             400,
         )  # belongs to a setup
@@ -539,7 +545,7 @@ class Conversation(base.ServerCase):
         # changed in place: the words, must or nice, and its place among the steps
         def upd(gid, **kw):
             return self.api.call(
-                "POST", "/api/lab/ground/update", {"id": gid, "changes": kw}
+                "POST", "/api/reviews/ground/update", {"id": gid, "changes": kw}
             )
 
         g = upd(
@@ -564,9 +570,9 @@ class Conversation(base.ServerCase):
         self.assertEqual(upd("nope", text="x")[0], 400)
         self.assertEqual(upd(g[0]["id"], text=" ")[0], 400)
         # a sentence kept before the script existed is a step that must hold
-        import lab_store
+        import reviews_store
 
-        old = lab_store.ground(server.LAB_DIR) + [
+        old = reviews_store.ground(server.REVIEWS_DIR) + [
             {
                 "id": "g-old",
                 "text": "An old rule",
@@ -575,15 +581,15 @@ class Conversation(base.ServerCase):
                 "at": 1,
             }
         ]
-        lab_store._ground_write(server.LAB_DIR, old)
-        got = self.api.call("GET", "/api/lab/ground")[1]["ground"][-1]
+        reviews_store._ground_write(server.REVIEWS_DIR, old)
+        got = self.api.call("GET", "/api/reviews/ground")[1]["ground"][-1]
         self.assertEqual((got["kind"], got["must"]), ("step", True))
 
     def test_a_setup_renamed_keeps_its_script(self):
         def name(n):
             return self.api.call(
                 "POST",
-                "/api/lab/trades/update",
+                "/api/reviews/trades/update",
                 {"id": self.trade["id"], "changes": {"name": n}},
             )
 
@@ -591,17 +597,17 @@ class Conversation(base.ServerCase):
             return sorted(
                 {
                     g["setup"]
-                    for g in self.api.call("GET", "/api/lab/ground")[1]["ground"]
+                    for g in self.api.call("GET", "/api/reviews/ground")[1]["ground"]
                 }
             )
 
         name("London Asia sweep")
         self.api.call(
             "POST",
-            "/api/lab/ground",
+            "/api/reviews/ground",
             {"text": "London takes the Asia high", "setup": "London Asia sweep"},
         )
-        self.api.call("POST", "/api/lab/ground", {"text": "Holds for every trade"})
+        self.api.call("POST", "/api/reviews/ground", {"text": "Holds for every trade"})
         name("London Asia sweep, 5m turn")
         self.assertEqual(
             setups(), ["", "London Asia sweep, 5m turn"]
@@ -609,18 +615,20 @@ class Conversation(base.ServerCase):
         # a name that has a script already keeps its own: the two are not mixed
         self.api.call(
             "POST",
-            "/api/lab/ground",
+            "/api/reviews/ground",
             {"text": "Another setup's step", "setup": "NY reversal"},
         )
         name("NY reversal")
         self.assertEqual(setups(), ["", "London Asia sweep, 5m turn", "NY reversal"])
         # another trade still carries the name: the script stays with it
         other = self.api.call(
-            "POST", "/api/lab/trades", dict(MINE, entryTime=MINE["entryTime"] + 3600000)
+            "POST",
+            "/api/reviews/trades",
+            dict(MINE, entryTime=MINE["entryTime"] + 3600000),
         )[1]["trade"]
         self.api.call(
             "POST",
-            "/api/lab/trades/update",
+            "/api/reviews/trades/update",
             {"id": other["id"], "changes": {"name": "NY reversal"}},
         )
         name("Something new")
@@ -628,23 +636,23 @@ class Conversation(base.ServerCase):
 
     def test_claude_drafts_the_script_of_a_named_setup_and_saves_nothing(self):
         self.assertEqual(
-            self.api.call("POST", "/api/lab/trades/script", {"id": self.trade["id"]})[
-                0
-            ],
+            self.api.call(
+                "POST", "/api/reviews/trades/script", {"id": self.trade["id"]}
+            )[0],
             400,
         )  # name it first
         self.api.call(
             "POST",
-            "/api/lab/trades/update",
+            "/api/reviews/trades/update",
             {"id": self.trade["id"], "changes": {"name": "London Asia sweep"}},
         )
         self.api.call(
             "POST",
-            "/api/lab/ground",
+            "/api/reviews/ground",
             {"text": "Entry at the 0.5 of the 5m leg", "setup": "London Asia sweep"},
         )
         status, body = self.api.call(
-            "POST", "/api/lab/trades/script", {"id": self.trade["id"]}
+            "POST", "/api/reviews/trades/script", {"id": self.trade["id"]}
         )
         self.assertEqual(status, 200, body)
         d = body["draft"]
@@ -666,11 +674,11 @@ class Conversation(base.ServerCase):
         )
         self.assertEqual(d["ask"], "Does the entry have to be on 1m?")
         self.assertEqual(
-            len(self.api.call("GET", "/api/lab/ground")[1]["ground"]), 1
+            len(self.api.call("GET", "/api/reviews/ground")[1]["ground"]), 1
         )  # nothing saved: the trader accepts each line
 
     def test_the_script_goes_to_claude_in_its_order_and_claude_writes_into_it(self):
-        import lab_claude
+        import reviews_claude
 
         ground = [
             {"text": "Entry at the 0.5 of the 5m leg", "setup": "London Asia sweep"},
@@ -700,13 +708,13 @@ class Conversation(base.ServerCase):
             entryChart=None,
             drawings=[],
         )
-        p = lab_claude.prompt(trade, None, False, None, ground=ground)
+        p = reviews_claude.prompt(trade, None, False, None, ground=ground)
         self.assertIn("1. [must] Entry at the 0.5 of the 5m leg", p)
         self.assertIn("2. [nice to have] A 1H FVG behind the entry", p)
         self.assertIn("STILL COUNTS WHEN\n- Against the 4H when the 1H has turned", p)
         self.assertIn("DOES NOT COUNT WHEN\n- The sweep closes beyond the level", p)
         at = 1791099300000
-        got = lab_claude.parse_reply(
+        got = reviews_claude.parse_reply(
             "Words.\nDO: rule | A must step\nDO: nice | A nice step\nDO: valid | Still counts\nDO: invalid | Does not count\n"
             "CHECK: yes | Entry at the 0.5 of the 5m leg | 09:25\nCHECK: no | Another | \n",
             at,
@@ -727,12 +735,12 @@ class Conversation(base.ServerCase):
     def test_claude_says_when_it_is_done_and_sees_the_other_trades(self):
         other = self.api.call(
             "POST",
-            "/api/lab/trades",
+            "/api/reviews/trades",
             dict(MINE, coin="ETH", entryTime=MINE["entryTime"] + 86400000),
         )[1]["trade"]
         self.api.call(
             "POST",
-            "/api/lab/trades/update",
+            "/api/reviews/trades/update",
             {"id": other["id"], "changes": {"name": "London Asia sweep", "grade": "A"}},
         )
         d = self.ask(message="that is all")[1]["trade"]["dialog"]
@@ -740,7 +748,7 @@ class Conversation(base.ServerCase):
         self.assertIn("others seen", d[1]["text"])
         self.assertNotIn("DONE:", d[1]["text"])
         # a trade in the bin teaches nothing
-        self.api.call("DELETE", "/api/lab/trades?id=" + other["id"])
+        self.api.call("DELETE", "/api/reviews/trades?id=" + other["id"])
         self.assertIn(
             "no other trade",
             self.ask(message="and now")[1]["trade"]["dialog"][-1]["text"],
@@ -750,16 +758,16 @@ class Conversation(base.ServerCase):
         # the quick answers and the grade are Claude's proposal from the whole review and the other trades; the trader picks
         other = self.api.call(
             "POST",
-            "/api/lab/trades",
+            "/api/reviews/trades",
             dict(MINE, coin="ETH", entryTime=MINE["entryTime"] + 86400000),
         )[1]["trade"]
         self.api.call(
             "POST",
-            "/api/lab/trades/update",
+            "/api/reviews/trades/update",
             {"id": other["id"], "changes": {"tags": ["Stop beyond the swing"]}},
         )
         status, body = self.api.call(
-            "POST", "/api/lab/trades/verdict", {"id": self.trade["id"]}
+            "POST", "/api/reviews/trades/verdict", {"id": self.trade["id"]}
         )
         self.assertEqual(status, 200, body)
         pr = body["trade"]["proposal"]
@@ -776,7 +784,7 @@ class Conversation(base.ServerCase):
         )
         kept = [
             t
-            for t in self.api.call("GET", "/api/lab/trades")[1]["trades"]
+            for t in self.api.call("GET", "/api/reviews/trades")[1]["trades"]
             if t["id"] == self.trade["id"]
         ][0]
         self.assertEqual(kept["proposal"]["right"], pr["right"])
@@ -786,7 +794,7 @@ class Conversation(base.ServerCase):
     def test_claude_writes_what_happened_and_it_is_kept_with_the_trade(self):
         # what happened is told by Claude from the facts and the candles, each line at its moment; kept with the trade
         status, body = self.api.call(
-            "POST", "/api/lab/trades/story", {"id": self.trade["id"]}
+            "POST", "/api/reviews/trades/story", {"id": self.trade["id"]}
         )
         self.assertEqual(status, 200, body)
         story = body["trade"]["story"]
@@ -800,7 +808,7 @@ class Conversation(base.ServerCase):
         self.assertTrue(all(isinstance(x["t"], int) and x["clock"] for x in story))
         kept = [
             t
-            for t in self.api.call("GET", "/api/lab/trades")[1]["trades"]
+            for t in self.api.call("GET", "/api/reviews/trades")[1]["trades"]
             if t["id"] == self.trade["id"]
         ][0]
         self.assertEqual(len(kept["story"]), 2)
@@ -808,7 +816,7 @@ class Conversation(base.ServerCase):
         self.assertEqual(kept["storyTalk"], 0)
         self.api.call(
             "POST",
-            "/api/lab/trades/update",
+            "/api/reviews/trades/update",
             {
                 "id": self.trade["id"],
                 "changes": {
@@ -829,7 +837,7 @@ class Conversation(base.ServerCase):
             },
         )
         _, body = self.api.call(
-            "POST", "/api/lab/trades/story", {"id": self.trade["id"]}
+            "POST", "/api/reviews/trades/story", {"id": self.trade["id"]}
         )
         self.assertEqual(body["trade"]["storyTalk"], 2)
 
@@ -838,14 +846,14 @@ class Conversation(base.ServerCase):
     ):
         # the fake tells "through the stop, -1R" on a trade that hit its target; asked again it puts that right but
         # places the target at 10:30 when it was hit at 10:45: that line is dropped
-        import lab_eyes
-        import lab_store
+        import reviews_eyes
+        import reviews_store
 
         at = self.trade["entryTime"]
 
         def row(clock, part, text):
             return {
-                "t": lab_eyes.moment_of(clock, at),
+                "t": reviews_eyes.moment_of(clock, at),
                 "clock": clock,
                 "part": part,
                 "kind": "trade",
@@ -857,8 +865,8 @@ class Conversation(base.ServerCase):
             row("10:12", "during", "Worst point: -0.7R"),
             row("10:45", "exit", "Target hit, +1.5R"),
         ]
-        lab_store.set_result(
-            server.LAB_DIR,
+        reviews_store.set_result(
+            server.REVIEWS_DIR,
             self.trade["id"],
             True,
             {"exit": "target", "R": 1.5, "at": line[2]["t"], "mins": 70},
@@ -867,7 +875,7 @@ class Conversation(base.ServerCase):
         server.claude_picture = lambda trade: dict(real(trade), line=line)
         try:
             status, body = self.api.call(
-                "POST", "/api/lab/trades/story", {"id": self.trade["id"]}
+                "POST", "/api/reviews/trades/story", {"id": self.trade["id"]}
             )
         finally:
             server.claude_picture = real
@@ -882,18 +890,20 @@ class Conversation(base.ServerCase):
         )
 
     def test_phrasing_works_on_any_text_of_a_trade_and_saves_nothing(self):
-        before = self.api.call("GET", "/api/lab/trades")[1]["trades"]
+        before = self.api.call("GET", "/api/reviews/trades")[1]["trades"]
         status, body = self.api.call(
             "POST",
-            "/api/lab/phrase",
+            "/api/reviews/phrase",
             {"id": self.trade["id"], "text": "sweep small no story"},
         )
         self.assertEqual(status, 200, body)
         self.assertIn("model claude-opus-5-5", body["text"])
-        self.assertEqual(self.api.call("GET", "/api/lab/trades")[1]["trades"], before)
+        self.assertEqual(
+            self.api.call("GET", "/api/reviews/trades")[1]["trades"], before
+        )
         self.assertEqual(
             self.api.call(
-                "POST", "/api/lab/phrase", {"id": self.trade["id"], "text": " "}
+                "POST", "/api/reviews/phrase", {"id": self.trade["id"], "text": " "}
             )[0],
             400,
         )
@@ -901,7 +911,7 @@ class Conversation(base.ServerCase):
 
 class EntryRead(unittest.TestCase):
     def test_the_stop_and_the_target_against_the_chart_at_the_entry(self):
-        import lab_claude
+        import reviews_claude
 
         trade = {"entry": 50.0, "stop": 49.0, "target": 53.0, "side": 1}
         chart = {
@@ -916,7 +926,7 @@ class EntryRead(unittest.TestCase):
             "fvgs": [{"name": "FVG (1H)", "top": 51.2, "bottom": 50.8}],
             "liquidityLevels": [{"price": 48.5, "closedThrough": False}],
         }
-        r = lab_claude.entry_read(trade, chart)
+        r = reviews_claude.entry_read(trade, chart)
         self.assertEqual(r["reward"], 3.0)
         self.assertEqual(r["stopDistancePct"], 2.0)
         self.assertEqual(
@@ -934,9 +944,9 @@ class Import(base.ServerCase):
     def test_a_new_sample_replaces_the_unreviewed_rules_setups_and_keeps_the_reviewed_ones(
         self,
     ):
-        import lab_store
+        import reviews_store
 
-        d = server.LAB_DIR
+        d = server.REVIEWS_DIR
         for f in ("trades.json", "trades-log.jsonl"):
             p = os.path.join(d, f)
             if os.path.exists(p):
@@ -947,16 +957,16 @@ class Import(base.ServerCase):
         ]
         with open(os.path.join(d, "review-sample.json"), "w", encoding="utf-8") as f:
             json.dump({"setups": two}, f)
-        lab_store.load(d)
-        lab_store.update(
+        reviews_store.load(d)
+        reviews_store.update(
             d, "rules|sweep|SOL|15m|1000", {"grade": "Skip"}
         )  # reviewed: stays
-        mine = lab_store.create(d, MINE)
-        got = lab_store.import_rules(
+        mine = reviews_store.create(d, MINE)
+        got = reviews_store.import_rules(
             d, [dict(SETUP, id="hp|BTC|5m|9", coin="BTC", t=9)]
         )
         self.assertEqual(got, {"kept": 2, "removed": 1, "added": 1})
-        ids = {t["id"] for t in lab_store.load(d)}
+        ids = {t["id"] for t in reviews_store.load(d)}
         self.assertEqual(
             ids, {"rules|sweep|SOL|15m|1000", mine["id"], "rules|hp|BTC|5m|9"}
         )
@@ -970,7 +980,7 @@ class Import(base.ServerCase):
 
 class Result(unittest.TestCase):
     def test_a_wick_opens_the_trade_and_one_minute_touching_both_counts_the_stop(self):
-        import lab_result
+        import position_result
 
         m = 60000
         rows = [
@@ -979,23 +989,25 @@ class Result(unittest.TestCase):
             [2 * m, 10.3, 10.5, 10.2, 10.4, 1],
             [3 * m, 10.4, 11.6, 10.3, 11.5, 1],  # the target 11.5
         ]
-        r = lab_result.play(rows, 1, m, 10.0, 9.5, 11.5)
+        r = position_result.play(rows, 1, m, 10.0, 9.5, 11.5)
         self.assertEqual((r["exit"], r["at"], r["mins"]), ("target", 3 * m, 2))
         self.assertEqual(r["R"], 3.0)  # R only, no fees
         both = rows[:2] + [[2 * m, 10, 11.6, 9.4, 10, 1]]
-        self.assertEqual(lab_result.play(both, 1, m, 10.0, 9.5, 11.5)["exit"], "stop")
         self.assertEqual(
-            lab_result.play(rows, 1, m, 12.0, 11.8, 12.5)["exit"], "not triggered"
+            position_result.play(both, 1, m, 10.0, 9.5, 11.5)["exit"], "stop"
         )
         self.assertEqual(
-            lab_result.play(rows[:3], 1, m, 10.0, 9.5, 11.5)["exit"], "open"
+            position_result.play(rows, 1, m, 12.0, 11.8, 12.5)["exit"], "not triggered"
+        )
+        self.assertEqual(
+            position_result.play(rows[:3], 1, m, 10.0, 9.5, 11.5)["exit"], "open"
         )
 
     def test_a_minute_that_jumps_over_the_entry_opens_the_trade(self):
         # the second look at the Found list (2026-10-16): BNB 21 Apr, a sell at 632.848; the minute of 09:19 traded only at
         # 632.96 (one price, the minute before closed under the entry): price crossed the entry between the two minutes, so the
         # order filled, but the result opened only when a minute's range held the entry, hours later
-        import lab_result
+        import position_result
 
         m = 60000
         rows = [
@@ -1010,7 +1022,7 @@ class Result(unittest.TestCase):
                 1,
             ],  # the target, the whole minute under the entry
         ]
-        r = lab_result.play(rows, -1, 0, 632.848, 633.5, 631.87)
+        r = position_result.play(rows, -1, 0, 632.848, 633.5, 631.87)
         self.assertEqual((r["exit"], r["at"]), ("target", 2 * m))
         # a minute that only starts beyond it, from the entry itself, has not crossed it (a buy at 36326, 36326.1 after)
         same = [
@@ -1018,7 +1030,8 @@ class Result(unittest.TestCase):
             [m, 36326.1, 36327, 36326.1, 36327, 1],
         ]
         self.assertEqual(
-            lab_result.play(same, 1, m, 36326, 36300, 36400)["exit"], "not triggered"
+            position_result.play(same, 1, m, 36326, 36300, 36400)["exit"],
+            "not triggered",
         )
 
     def test_a_rules_setup_is_in_at_its_entry_moment_a_drawn_position_waits_for_its_price(
@@ -1027,7 +1040,7 @@ class Result(unittest.TestCase):
         # 2026-10-05: BTC 5m, 2023-11-18 07:30 UTC, entry 36326 at the trigger's close; the next minutes traded 36326.1 and up
         # and never 36326 again that day. The replay waited for the entry price, so it "entered" days later: another trade.
         # The backtest enters at market at the close (37 of 41 setups then agree to the minute).
-        import lab_result
+        import position_result
 
         m = 60000
         rows = [
@@ -1043,17 +1056,19 @@ class Result(unittest.TestCase):
             [2 * m, 36336.9, 36349.8, 36336.9, 36349.7, 1],
             [3 * m, 36349.8, 36630.0, 36349.7, 36620.0, 1],  # the target 36623.3
         ]
-        at_market = lab_result.play(rows, 1, m, 36326.0, 36220.2, 36623.3, market=True)
+        at_market = position_result.play(
+            rows, 1, m, 36326.0, 36220.2, 36623.3, market=True
+        )
         self.assertEqual(
             (at_market["exit"], at_market["mins"], at_market["R"]), ("target", 2, 2.81)
         )
         self.assertEqual(
-            lab_result.play(rows, 1, m, 36326.0, 36220.2, 36623.3)["exit"],
+            position_result.play(rows, 1, m, 36326.0, 36220.2, 36623.3)["exit"],
             "not triggered",
         )  # a drawn position
         # at market the entry's own minute counts: a stop in it stops the trade
         self.assertEqual(
-            lab_result.play(
+            position_result.play(
                 [[m, 36326.1, 36327, 36200.0, 36210, 1]],
                 1,
                 m,
@@ -1066,7 +1081,7 @@ class Result(unittest.TestCase):
         )
 
     def test_the_read_names_the_traders_drawings(self):
-        import lab_claude
+        import reviews_claude
 
         drawings = [
             {
@@ -1077,7 +1092,7 @@ class Result(unittest.TestCase):
             {"tool": "rect", "points": [{"price": 10.2}, {"price": 9.9}]},
             {"tool": "horzray", "points": [{"price": 9.4}], "text": "Asia low"},
         ]
-        r = lab_claude.entry_read(
+        r = reviews_claude.entry_read(
             {"entry": 10.0, "stop": 9.5, "target": 11.0, "side": 1},
             {"fvgs": []},
             drawings,
@@ -1098,7 +1113,7 @@ class Story(unittest.TestCase):
     def test_the_story_before_the_entry_says_what_the_level_did_and_where_the_stop_and_target_sit(
         self,
     ):
-        import lab_claude
+        import reviews_claude
 
         m = 60000
         rows = [
@@ -1132,7 +1147,7 @@ class Story(unittest.TestCase):
             "side": 1,
             "entryTime": 3 * m,
         }
-        st = lab_claude.story(trade, chart, rows)
+        st = reviews_claude.story(trade, chart, rows)
         self.assertEqual(st["candlesRead"], 3)
         lv = st["atTheLevels"][0]
         self.assertEqual(
@@ -1157,17 +1172,17 @@ class Story(unittest.TestCase):
             **trade,
         }
         for text in (
-            lab_claude.suggest_prompt(t, "why", st, []),
-            lab_claude.suggest_prompt(t, "names", st, []),
-            lab_claude.prompt(t, None, True, st),
+            reviews_claude.suggest_prompt(t, "why", st, []),
+            reviews_claude.suggest_prompt(t, "names", st, []),
+            reviews_claude.prompt(t, None, True, st),
         ):
             self.assertIn('"atTheLevels"', text)
-        self.assertIn("why it is A+", lab_claude.suggest_prompt(t, "why", st, []))
+        self.assertIn("why it is A+", reviews_claude.suggest_prompt(t, "why", st, []))
 
     def test_the_facts_in_plain_lines_and_what_the_trader_sees_differently(self):
         # 2026-10-05: "helping me and the system understand each other": the system says what it understood, the trader marks
         # a line they see differently, Claude is told
-        import lab_claude
+        import reviews_claude
 
         m = 60000
         rows = [
@@ -1203,12 +1218,12 @@ class Story(unittest.TestCase):
             "side": 1,
             "entryTime": 3 * m,
         }
-        st = lab_claude.story(trade, chart, rows)
+        st = reviews_claude.story(trade, chart, rows)
         kinds = {x["level"]: x["lastKind"] for x in st["atTheLevels"]}
         self.assertEqual(
             (kinds["Asia low"], kinds["your Demand Zone top"]), ("sweep", "touch")
         )  # a touch is not a sweep
-        fs = lab_claude.facts(lab_claude.entry_read(trade, chart), st)
+        fs = reviews_claude.facts(reviews_claude.entry_read(trade, chart), st)
         by = {f["key"].split(":")[0]: f["text"] for f in fs}
         self.assertEqual(
             [f["key"].split(":")[0] for f in fs],
@@ -1226,7 +1241,9 @@ class Story(unittest.TestCase):
         self.assertEqual(
             [
                 f["key"]
-                for f in lab_claude.facts(lab_claude.entry_read(trade, chart), None)
+                for f in reviews_claude.facts(
+                    reviews_claude.entry_read(trade, chart), None
+                )
             ],
             ["entry", "stop", "target"],
         )
@@ -1237,10 +1254,10 @@ class Outcome(unittest.TestCase):
     of -0.7R, against a prompt that said so. The story is checked against the outcome and a wrong line goes back once."""
 
     def setUp(self):
-        import lab_claude
-        import lab_eyes
+        import reviews_claude
+        import reviews_eyes
 
-        self.C = lab_claude
+        self.C = reviews_claude
         at = 1791185400000  # Mon 5 Oct 2026 09:30 Berlin
         self.trade = {
             "id": "x",
@@ -1259,7 +1276,7 @@ class Outcome(unittest.TestCase):
         def row(t, part, text):
             return {
                 "t": at + t * m,
-                "clock": lab_eyes.berlin(at + t * m, day=False),
+                "clock": reviews_eyes.berlin(at + t * m, day=False),
                 "part": part,
                 "kind": "trade",
                 "text": text,
@@ -1382,7 +1399,7 @@ class Voice(unittest.TestCase):
     def test_the_prompt_gives_claude_the_surroundings_what_was_agreed_the_picture_and_how_to_talk(
         self,
     ):
-        import lab_claude
+        import reviews_claude
 
         trade = {
             "id": "mine|1",
@@ -1410,7 +1427,7 @@ class Voice(unittest.TestCase):
             {"text": "Entry at the 0.5 of the 5m leg", "setup": "London Asia sweep"},
             {"text": "Only in New York", "setup": "Another setup"},
         ]
-        p = lab_claude.prompt(
+        p = reviews_claude.prompt(
             trade,
             None,
             True,
@@ -1431,7 +1448,7 @@ class Voice(unittest.TestCase):
         self.assertIn("At most 70 words", p)
         self.assertIn("Berlin clock times", p)
         self.assertIn("CHECK: yes | <the rule>", p)
-        later = lab_claude.prompt(trade, None, False, None, around=around)
+        later = reviews_claude.prompt(trade, None, False, None, around=around)
         self.assertNotIn("THIS IS THE FIRST ANSWER", later)
         self.assertIn("(no picture this time)", later)
         self.assertIn("(nothing yet)", later)
@@ -1444,7 +1461,7 @@ class Voice(unittest.TestCase):
                 "text": "Price touched the Asia high to the tick and turned down",
             }
         ]
-        with_line = lab_claude.prompt(
+        with_line = reviews_claude.prompt(
             trade, None, False, None, around=around, line=line
         )
         self.assertIn(
@@ -1453,10 +1470,10 @@ class Voice(unittest.TestCase):
         self.assertIn("along this line", with_line)
 
     def test_claudes_words_and_what_it_offers_to_do_are_told_apart(self):
-        import lab_claude
+        import reviews_claude
 
         at = 1791099300000  # Sun 4 Oct 2026 09:35 Berlin
-        got = lab_claude.parse_reply(
+        got = reviews_claude.parse_reply(
             "Yes, London tapped the Asia high and turned.\n\nDO: show | the Asia high | 121.27 | 05:40\nDO: goto | 9:25 | the tap\n**DO: remember | A tap to the tick counts as a sweep**\nDO: try | 121.3 |  | stop above the Asia high\nDO: name | x\nDO: show | no price here |  | \nCHECK: unsure | Stop beyond the sweep\nREPLY: A tag is enough; It needs a wick through\nQuick answers: clean tap; tight stop",
             at,
         )
@@ -1495,7 +1512,7 @@ class Voice(unittest.TestCase):
             got["checks"], [{"ok": "unsure", "rule": "Stop beyond the sweep"}]
         )
         self.assertEqual(
-            lab_claude.parse_reply("Just words.", at),
+            reviews_claude.parse_reply("Just words.", at),
             {
                 "text": "Just words.",
                 "quick": [],
@@ -1517,9 +1534,9 @@ class Memory(unittest.TestCase):
     names, the why, the draft and the phrasing each saw less than the conversation did."""
 
     def setUp(self):
-        import lab_claude
+        import reviews_claude
 
-        self.C = lab_claude
+        self.C = reviews_claude
         talk = [
             {
                 "id": "t0",
@@ -1922,7 +1939,7 @@ class Saving(unittest.TestCase):
         # scanner, the indexer) held trades.json; the save failed and the trader would read "Not saved"
         import tempfile
 
-        import lab_store
+        import reviews_store
 
         d, real, calls = tempfile.mkdtemp(), os.replace, []
 
@@ -1932,56 +1949,56 @@ class Saving(unittest.TestCase):
                 raise PermissionError(5, "Access is denied")
             return real(a, b)
 
-        lab_store.os.replace = held
+        reviews_store.os.replace = held
         try:
-            lab_store._write(d, [{"id": "x"}], {"what": "test"})
+            reviews_store._write(d, [{"id": "x"}], {"what": "test"})
         finally:
-            lab_store.os.replace = real
+            reviews_store.os.replace = real
         self.assertEqual(len(calls), 3)
-        self.assertEqual(lab_store._read(d), [{"id": "x"}])
+        self.assertEqual(reviews_store._read(d), [{"id": "x"}])
 
         def never(a, b):
             raise PermissionError(5, "Access is denied")
 
-        lab_store.os.replace = never
+        reviews_store.os.replace = never
         try:
             with self.assertRaises(
                 PermissionError
             ):  # held for good: the error is not hidden
-                lab_store.replace_file(
+                reviews_store.replace_file(
                     os.path.join(d, "a.tmp"), os.path.join(d, "a"), tries=3, wait=0.001
                 )
         finally:
-            lab_store.os.replace = real
+            reviews_store.os.replace = real
 
 
 class GoFirst(base.ServerCase):
     def test_a_new_trade_waits_for_go_and_is_locked_only_after_it(self):
         # (the trader, 2026-10-08: "i need the system to wait for my confirmation go so it does its magic and then i can
         # lock in the position")
-        import lab_store
+        import reviews_store
 
-        os.makedirs(server.LAB_DIR, exist_ok=True)
-        t = self.api.call("POST", "/api/lab/trades", dict(MINE))[1]["trade"]
+        os.makedirs(server.REVIEWS_DIR, exist_ok=True)
+        t = self.api.call("POST", "/api/reviews/trades", dict(MINE))[1]["trade"]
         self.assertIs(t["ready"], False)
         self.assertIsNone(t["entryChart"])  # no snapshot before Go
         # moved freely: saved, still waiting
         t = self.api.call(
             "POST",
-            "/api/lab/trades/update",
+            "/api/reviews/trades/update",
             {"id": t["id"], "changes": {"target": 54.0}},
         )[1]["trade"]
         self.assertIs(t["ready"], False)
         # no lock before Go
         status, body = self.api.call(
-            "POST", "/api/lab/trades/lock", {"id": t["id"], "locked": True}
+            "POST", "/api/reviews/trades/lock", {"id": t["id"], "locked": True}
         )
         self.assertEqual(status, 400, body)
         self.assertIn("Go", body["error"])
         # Go: the snapshot and ready together
         t = self.api.call(
             "POST",
-            "/api/lab/trades/update",
+            "/api/reviews/trades/update",
             {
                 "id": t["id"],
                 "changes": {
@@ -1992,10 +2009,10 @@ class GoFirst(base.ServerCase):
         )[1]["trade"]
         self.assertIs(t["ready"], True)
         self.assertEqual(t["entryChart"]["moment"], "2026-10-08T07:30Z")
-        lab_store.set_result(
-            server.LAB_DIR, t["id"], True, None
+        reviews_store.set_result(
+            server.REVIEWS_DIR, t["id"], True, None
         )  # locked (the candles' result is not asked for here)
-        self.assertTrue(lab_store.get(server.LAB_DIR, t["id"])["locked"])
+        self.assertTrue(reviews_store.get(server.REVIEWS_DIR, t["id"])["locked"])
 
 
 class Redo(base.ServerCase):
@@ -2003,7 +2020,7 @@ class Redo(base.ServerCase):
 
     def setUp(self):
         super().setUp()
-        os.makedirs(server.LAB_DIR, exist_ok=True)
+        os.makedirs(server.REVIEWS_DIR, exist_ok=True)
         for f in (
             "trades.json",
             "trades-log.jsonl",
@@ -2011,21 +2028,21 @@ class Redo(base.ServerCase):
             "common-ground.json",
             "system-notes.json",
         ):
-            p = os.path.join(server.LAB_DIR, f)
+            p = os.path.join(server.REVIEWS_DIR, f)
             if os.path.exists(p):
                 os.remove(p)
-        fake = os.path.join(server.LAB_DIR, "fake_claude.py")
+        fake = os.path.join(server.REVIEWS_DIR, "fake_claude.py")
         with open(fake, "w", encoding="utf-8") as f:
             f.write(FAKE)
         server.CLAUDE_CMD = fake
         self.t = self.api.call(
-            "POST", "/api/lab/trades", dict(MINE, entryTime=1791143700000)
+            "POST", "/api/reviews/trades", dict(MINE, entryTime=1791143700000)
         )[1]["trade"]
         self.call = lambda path, body: self.api.call(
             "POST", path, dict({"id": self.t["id"]}, **body)
         )
         self.call(
-            "/api/lab/trades/update",
+            "/api/reviews/trades/update",
             {
                 "changes": {
                     "ready": True,
@@ -2043,7 +2060,7 @@ class Redo(base.ServerCase):
     def test_claude_redoes_the_whole_review_as_a_proposal_and_says_what_the_system_missed(
         self,
     ):
-        status, body = self.call("/api/lab/trades/redo", {})
+        status, body = self.call("/api/reviews/trades/redo", {})
         self.assertEqual(status, 200, body)
         r = body["trade"]["redo"]
         self.assertEqual(
@@ -2074,7 +2091,7 @@ class Redo(base.ServerCase):
             (t["grade"], t["name"], t.get("story") or []), (None, "", [])
         )  # nothing of the trader's is touched
         with open(
-            os.path.join(server.LAB_DIR, "system-notes.json"), encoding="utf-8"
+            os.path.join(server.REVIEWS_DIR, "system-notes.json"), encoding="utf-8"
         ) as f:
             notes = json.load(f)
         self.assertEqual(
@@ -2092,12 +2109,14 @@ class Redo(base.ServerCase):
         self,
     ):
         self.call(
-            "/api/lab/trades/update",
+            "/api/reviews/trades/update",
             {"changes": {"name": "", "grade": "A", "gradeWhy": "mine"}},
         )
-        self.call("/api/lab/trades/redo", {})
+        self.call("/api/reviews/trades/redo", {})
         # the verdict only: the trader's story and script stay as they are
-        t = self.call("/api/lab/trades/redo/use", {"parts": ["verdict"]})[1]["trade"]
+        t = self.call("/api/reviews/trades/redo/use", {"parts": ["verdict"]})[1][
+            "trade"
+        ]
         self.assertEqual(
             (t["grade"], t["gradeWhy"], t["name"]),
             ("A+", "The touch and the turn as the script says", "London Asia sweep"),
@@ -2108,7 +2127,7 @@ class Redo(base.ServerCase):
             t["redo"]["used"], ["verdict"]
         )  # the rest stays to be used later
         # the script next, from the same proposal: no second version for it
-        t = self.call("/api/lab/trades/redo/use", {"parts": ["script"]})[1]["trade"]
+        t = self.call("/api/reviews/trades/redo/use", {"parts": ["script"]})[1]["trade"]
         self.assertEqual(len(t["versions"]), 1)
         self.assertEqual(t["redo"]["used"], ["script", "verdict"])
         self.assertEqual(
@@ -2119,13 +2138,13 @@ class Redo(base.ServerCase):
             [(1, "before Claude's new review was used", "A", "mine")],
         )
         # again, whole: what happened and the script lines of the setup too
-        self.call("/api/lab/trades/redo", {})
+        self.call("/api/reviews/trades/redo", {})
         t = self.call(
-            "/api/lab/trades/redo/use", {"parts": ["story", "verdict", "script"]}
+            "/api/reviews/trades/redo/use", {"parts": ["story", "verdict", "script"]}
         )[1]["trade"]
         self.assertEqual(len(t["story"]), 2)
         self.assertEqual(t["storyTalk"], len(t["dialog"]))
-        ground = self.api.call("GET", "/api/lab/ground")[1]["ground"]
+        ground = self.api.call("GET", "/api/reviews/ground")[1]["ground"]
         mine = [
             (g["kind"], g["text"], g["must"])
             for g in ground
@@ -2135,14 +2154,14 @@ class Redo(base.ServerCase):
         self.assertIn(("invalid", "The 5m closes above the Asia high", True), mine)
         self.assertEqual(len(t["versions"]), 2)
         self.assertEqual(
-            self.call("/api/lab/trades/redo/use", {"parts": ["story"]})[0], 400
+            self.call("/api/reviews/trades/redo/use", {"parts": ["story"]})[0], 400
         )  # no proposal left
 
     def test_a_submit_keeps_a_version_and_start_over_empties_the_review_but_not_the_position(
         self,
     ):
         self.call(
-            "/api/lab/trades/update",
+            "/api/reviews/trades/update",
             {
                 "changes": {
                     "name": "London Asia sweep",
@@ -2151,14 +2170,14 @@ class Redo(base.ServerCase):
                 }
             },
         )
-        t = self.call("/api/lab/trades/update", {"changes": {"submitted": True}})[1][
-            "trade"
-        ]
+        t = self.call("/api/reviews/trades/update", {"changes": {"submitted": True}})[
+            1
+        ]["trade"]
         self.assertEqual(
             [(v["n"], v["why"], v["review"]["name"]) for v in t["versions"]],
             [(1, "submitted", "London Asia sweep")],
         )
-        t = self.call("/api/lab/trades/restart", {})[1]["trade"]
+        t = self.call("/api/reviews/trades/restart", {})[1]["trade"]
         self.assertEqual([v["why"] for v in t["versions"]], ["submitted", "cleaned"])
         self.assertEqual(
             t["versions"][1]["review"]["dialog"][0]["text"], "London took the Asia high"
@@ -2194,7 +2213,7 @@ class StoryTalk(unittest.TestCase):
         # after the talk's last message at 20:19: a story from before then had no storyTalk, and the page counted it as 0
         import tempfile
 
-        import lab_store
+        import reviews_store
 
         d = tempfile.mkdtemp()
         talk = [
@@ -2232,14 +2251,14 @@ class StoryTalk(unittest.TestCase):
                 )
                 + "\n"
             )  # after 3 of the 4
-        got = {t["id"]: t for t in lab_store.load(d)}
+        got = {t["id"]: t for t in reviews_store.load(d)}
         self.assertEqual(got["a"]["storyTalk"], 3)
         self.assertNotIn(
             "storyTalk", got["b"]
         )  # nothing to read it from: left as it was
         self.assertNotIn("storyTalk", got["c"])
         self.assertEqual(
-            {t["id"]: t.get("storyTalk") for t in lab_store._read(d)}["a"], 3
+            {t["id"]: t.get("storyTalk") for t in reviews_store._read(d)}["a"], 3
         )  # kept, so it is read once
 
 
@@ -2249,12 +2268,12 @@ class NoFees(unittest.TestCase):
     ):
         import tempfile
 
-        import lab_store
+        import reviews_store
 
         d = tempfile.mkdtemp()
         out = lambda R, exit: {"R": R, "exit": exit, "mins": 30}  # noqa: E731
         rules = lambda i, o: dict(  # noqa: E731
-            lab_store._from_rules(dict(SETUP, id=f"s{i}"), None),
+            reviews_store._from_rules(dict(SETUP, id=f"s{i}"), None),
             rules=dict(plannedR=3.0, outcome=o),
         )
         # sell 100, stop 101, target 97: fees 0.0005 a side on 1.0 of risk
@@ -2263,7 +2282,7 @@ class NoFees(unittest.TestCase):
             rules(2, out(2.9015, "target")),
             rules(3, out(round(0.5 - 0.0005 * (100 + 99.5) / 1.0, 6), "time")),
             dict(
-                lab_store._from_rules(dict(SETUP, id="s4"), None),
+                reviews_store._from_rules(dict(SETUP, id="s4"), None),
                 id="mine|4",
                 source="mine",
                 rules=None,
@@ -2271,31 +2290,31 @@ class NoFees(unittest.TestCase):
                 result={"exit": "target", "R": 2.9015, "at": 9, "mins": 3},
             ),
         ]
-        lab_store._write(d, trades, {"what": "test"})
-        got = lab_store.load(d)
+        reviews_store._write(d, trades, {"what": "test"})
+        got = reviews_store.load(d)
         self.assertEqual(
             [t["rules"]["outcome"]["R"] for t in got[:3]], [-1.0, 3.0, 0.5]
         )
         self.assertEqual(got[3]["result"]["R"], 3.0)
         self.assertEqual(got[0]["rules"]["outcome"]["afterFees"], -1.1005)  # the record
-        self.assertEqual(lab_store.load(d), got)  # once
+        self.assertEqual(reviews_store.load(d), got)  # once
 
 
 class LockPurgeNames(base.ServerCase):
     def setUp(self):
         super().setUp()
-        os.makedirs(server.LAB_DIR, exist_ok=True)
+        os.makedirs(server.REVIEWS_DIR, exist_ok=True)
         for f in ("trades.json", "trades-log.jsonl", "review-sample.json"):
-            p = os.path.join(server.LAB_DIR, f)
+            p = os.path.join(server.REVIEWS_DIR, f)
             if os.path.exists(p):
                 os.remove(p)
         self.played = {"exit": "target", "R": 3.0, "at": 9, "mins": 30}
         self._play = server.play_position
         server.play_position = lambda coin, p, market=False: self.played  # noqa: E731 (the candles are Kraken's; here a stand-in)
-        self.mine = self.api.call("POST", "/api/lab/trades", MINE)[1]["trade"]
+        self.mine = self.api.call("POST", "/api/reviews/trades", MINE)[1]["trade"]
         self.api.call(
             "POST",
-            "/api/lab/trades/update",
+            "/api/reviews/trades/update",
             {"id": self.mine["id"], "changes": {"ready": True}},
         )  # Go
 
@@ -2306,29 +2325,31 @@ class LockPurgeNames(base.ServerCase):
 
     def test_lock_fixes_the_position_and_shows_how_it_did_unlock_frees_it(self):
         t = self.api.call(
-            "POST", "/api/lab/trades/lock", {"id": self.mine["id"], "locked": True}
+            "POST", "/api/reviews/trades/lock", {"id": self.mine["id"], "locked": True}
         )[1]["trade"]
         self.assertEqual((t["locked"], t["result"]["R"]), (True, 3.0))
         upd = {"id": self.mine["id"], "changes": {"stop": 48.0}}
         self.assertEqual(
-            self.api.call("POST", "/api/lab/trades/update", upd)[0], 400
+            self.api.call("POST", "/api/reviews/trades/update", upd)[0], 400
         )  # locked: it cannot move
         self.assertEqual(
             self.api.call(
                 "POST",
-                "/api/lab/trades/update",
+                "/api/reviews/trades/update",
                 {"id": self.mine["id"], "changes": {"gradeWhy": "clean"}},
             )[0],
             200,
         )
         t = self.api.call(
-            "POST", "/api/lab/trades/lock", {"id": self.mine["id"], "locked": False}
+            "POST", "/api/reviews/trades/lock", {"id": self.mine["id"], "locked": False}
         )[1]["trade"]
         self.assertEqual((t["locked"], t["result"]), (False, None))
-        self.assertEqual(self.api.call("POST", "/api/lab/trades/update", upd)[0], 200)
+        self.assertEqual(
+            self.api.call("POST", "/api/reviews/trades/update", upd)[0], 200
+        )
         read = self.api.call(
             "POST",
-            "/api/lab/trades/read",
+            "/api/reviews/trades/read",
             {"id": self.mine["id"], "positions": [dict(MINE, target=54.0)]},
         )[1]
         self.assertEqual(read["trade"]["result"]["R"], 3.0)
@@ -2341,10 +2362,12 @@ class LockPurgeNames(base.ServerCase):
     def test_every_rules_setup_gets_its_result_under_the_traders_rule_once(self):
         # 2026-10-05: 4 of the 41 setups were closed "at the day's end" by the study; the trader's rule is no time exit (a trade
         # runs to its stop or its target), and under it two of them end at the target and two at the stop
-        import lab_store
+        import reviews_store
 
         with open(
-            os.path.join(server.LAB_DIR, "review-sample.json"), "w", encoding="utf-8"
+            os.path.join(server.REVIEWS_DIR, "review-sample.json"),
+            "w",
+            encoding="utf-8",
         ) as f:
             json.dump(
                 {
@@ -2354,7 +2377,7 @@ class LockPurgeNames(base.ServerCase):
                 },
                 f,
             )
-        os.remove(os.path.join(server.LAB_DIR, "trades.json"))
+        os.remove(os.path.join(server.REVIEWS_DIR, "trades.json"))
         played = []
         server.play_position = lambda coin, p, market=False: (
             played.append((coin, market))
@@ -2363,7 +2386,7 @@ class LockPurgeNames(base.ServerCase):
         real = server.has_history
         server.has_history = lambda: True
         try:
-            trades = self.api.call("GET", "/api/lab/trades")[1]["trades"]
+            trades = self.api.call("GET", "/api/reviews/trades")[1]["trades"]
             t = next(x for x in trades if x["source"] == "rules")
             self.assertEqual(
                 (t["result"]["exit"], t["result"]["R"], t["result"]["mins"]),
@@ -2373,54 +2396,61 @@ class LockPurgeNames(base.ServerCase):
                 t["rules"]["outcome"]["exit"], "time"
             )  # what the study did stays on record
             self.assertEqual(played, [("SOL", True)])  # at market, as the rules enter
-            self.api.call("GET", "/api/lab/trades")
+            self.api.call("GET", "/api/reviews/trades")
             self.assertEqual(len(played), 1)  # once
-            self.assertIsNone(lab_store.load(server.LAB_DIR)[0].get("locked"))
+            self.assertIsNone(reviews_store.load(server.REVIEWS_DIR)[0].get("locked"))
         finally:
             server.has_history = real
 
     def test_only_a_trade_in_the_bin_is_deleted_for_good_and_the_log_keeps_it(self):
         tid = self.mine["id"]
         self.assertEqual(
-            self.api.call("POST", "/api/lab/trades/purge", {"id": tid})[0], 400
+            self.api.call("POST", "/api/reviews/trades/purge", {"id": tid})[0], 400
         )
         self.api.call(
-            "DELETE", "/api/lab/trades?id=" + urllib.parse.quote(tid, safe="")
+            "DELETE", "/api/reviews/trades?id=" + urllib.parse.quote(tid, safe="")
         )
         self.assertEqual(
-            self.api.call("POST", "/api/lab/trades/purge", {"id": tid})[0], 200
+            self.api.call("POST", "/api/reviews/trades/purge", {"id": tid})[0], 200
         )
         self.assertNotIn(
-            tid, [t["id"] for t in self.api.call("GET", "/api/lab/trades")[1]["trades"]]
+            tid,
+            [t["id"] for t in self.api.call("GET", "/api/reviews/trades")[1]["trades"]],
         )
         with open(
-            os.path.join(server.LAB_DIR, "trades-log.jsonl"), encoding="utf-8"
+            os.path.join(server.REVIEWS_DIR, "trades-log.jsonl"), encoding="utf-8"
         ) as f:
             last = json.loads(f.read().strip().splitlines()[-1])
         self.assertEqual((last["what"], last["trade"]["id"]), ("deleted for good", tid))
 
     def test_claude_suggests_three_names(self):
-        fake = os.path.join(server.LAB_DIR, "fake_claude.py")
+        fake = os.path.join(server.REVIEWS_DIR, "fake_claude.py")
         with open(fake, "w", encoding="utf-8") as f:
             f.write(
                 "import sys\nsys.stdin.read()\nprint('1. London Asia sweep')\nprint('2. NY AM retrace')\nprint('121.27 swept')\nprint('4. extra')\n"
             )
         server.CLAUDE_CMD = fake
-        got = self.api.call("POST", "/api/lab/trades/names", {"id": self.mine["id"]})[1]
+        got = self.api.call(
+            "POST", "/api/reviews/trades/names", {"id": self.mine["id"]}
+        )[1]
         self.assertEqual(
             got["names"], ["London Asia sweep", "NY AM retrace", "121.27 swept"]
         )
         # the why of the grade, the same way; only once the trade is graded
         self.assertEqual(
-            self.api.call("POST", "/api/lab/trades/why", {"id": self.mine["id"]})[0],
+            self.api.call("POST", "/api/reviews/trades/why", {"id": self.mine["id"]})[
+                0
+            ],
             400,
         )
         self.api.call(
             "POST",
-            "/api/lab/trades/update",
+            "/api/reviews/trades/update",
             {"id": self.mine["id"], "changes": {"grade": "A"}},
         )
-        got = self.api.call("POST", "/api/lab/trades/why", {"id": self.mine["id"]})[1]
+        got = self.api.call("POST", "/api/reviews/trades/why", {"id": self.mine["id"]})[
+            1
+        ]
         self.assertEqual(
             got["whys"], ["London Asia sweep", "NY AM retrace", "121.27 swept"]
         )
@@ -2445,18 +2475,18 @@ class Leads(base.ServerCase):
 
     def setUp(self):
         super().setUp()
-        os.makedirs(server.LAB_DIR, exist_ok=True)
+        os.makedirs(server.REVIEWS_DIR, exist_ok=True)
         for f in (
             "trades.json",
             "trades-log.jsonl",
             "review-sample.json",
             "common-ground.json",
         ):
-            p = os.path.join(server.LAB_DIR, f)
+            p = os.path.join(server.REVIEWS_DIR, f)
             if os.path.exists(p):
                 os.remove(p)
         with open(
-            os.path.join(server.LAB_DIR, "system-notes.json"), "w", encoding="utf-8"
+            os.path.join(server.REVIEWS_DIR, "system-notes.json"), "w", encoding="utf-8"
         ) as f:
             json.dump(
                 [
@@ -2479,13 +2509,13 @@ class Leads(base.ServerCase):
                 ],
                 f,
             )
-        fake = os.path.join(server.LAB_DIR, "fake_claude.py")
+        fake = os.path.join(server.REVIEWS_DIR, "fake_claude.py")
         with open(fake, "w", encoding="utf-8") as f:
             f.write(LEADS_FAKE)
         server.CLAUDE_CMD = fake
         self.t = self.api.call(
             "POST",
-            "/api/lab/trades",
+            "/api/reviews/trades",
             dict(MINE, entryTime=1791143700000, name="Asia High Touch / 15m"),
         )[1]["trade"]
 
@@ -2495,12 +2525,12 @@ class Leads(base.ServerCase):
 
     def ask(self, message):
         return self.api.call(
-            "POST", "/api/lab/trades/ask", {"id": self.t["id"], "message": message}
+            "POST", "/api/reviews/trades/ask", {"id": self.t["id"], "message": message}
         )
 
     def notes(self):
         with open(
-            os.path.join(server.LAB_DIR, "system-notes.json"), encoding="utf-8"
+            os.path.join(server.REVIEWS_DIR, "system-notes.json"), encoding="utf-8"
         ) as f:
             return json.load(f)
 
@@ -2513,10 +2543,10 @@ class Leads(base.ServerCase):
         for want in ("candles seen", "notes seen", "record seen", "nine seen"):
             self.assertIn(want, text)
         # only the open notes go back to Claude
-        import lab_store
+        import reviews_store
 
         self.assertEqual(
-            [n["text"] for n in lab_store.system_notes(server.LAB_DIR)],
+            [n["text"] for n in reviews_store.system_notes(server.REVIEWS_DIR)],
             ["The line reads only wicks beyond the level"],
         )
 
@@ -2562,17 +2592,17 @@ class Family(unittest.TestCase):
     """A setup's name may carry a variant after " / "; the family's record stands above the other trades."""
 
     def test_the_family_of_a_name(self):
-        import lab_claude
+        import reviews_claude
 
         self.assertEqual(
-            lab_claude.family("Asia High Touch / 15m trigger"), "asia high touch"
+            reviews_claude.family("Asia High Touch / 15m trigger"), "asia high touch"
         )
-        self.assertEqual(lab_claude.family("Asia High Touch"), "asia high touch")
-        self.assertEqual(lab_claude.family(""), "")
-        self.assertEqual(lab_claude.family(None), "")
+        self.assertEqual(reviews_claude.family("Asia High Touch"), "asia high touch")
+        self.assertEqual(reviews_claude.family(""), "")
+        self.assertEqual(reviews_claude.family(None), "")
 
     def test_the_record_of_the_family_and_the_ranking_of_the_other_trades(self):
-        import lab_claude
+        import reviews_claude
 
         def t(name, R, coin="SOL", broken=None, k=1):
             return {
@@ -2607,22 +2637,22 @@ class Family(unittest.TestCase):
             t("London FVG", 2.0, k=3),
             t("", 1.0, k=4),
         ]
-        rec = lab_claude.record_text(trade, others)
+        rec = reviews_claude.record_text(trade, others)
         self.assertIn(
             '("asia high touch", this trade apart): 2 reviewed trades, 1 won, 1 lost, +0.25R a trade',
             rec,
         )
         self.assertIn("Steps broken there: Stop beyond the sweep (1).", rec)
         self.assertEqual(
-            lab_claude.record_text(dict(trade, name=""), others),
+            reviews_claude.record_text(dict(trade, name=""), others),
             "THE SETUP'S RECORD: (the trade has no name yet, so no record)",
         )
         self.assertIn(
             "no other reviewed trade of this family yet",
-            lab_claude.record_text(dict(trade, name="NY sweep"), others),
+            reviews_claude.record_text(dict(trade, name="NY sweep"), others),
         )
         # the ranking: the same name first, then the family, then the rest by side, coin and timeframe
-        rows = lab_claude.others_text(
+        rows = reviews_claude.others_text(
             trade, others + [t("Asia High Touch / 15m", 0.5, coin="BTC", k=5)]
         ).splitlines()
         self.assertIn("BTC", rows[0])
@@ -2697,7 +2727,7 @@ class EveryTimeframe(unittest.TestCase):
     }
 
     def test_the_block_says_every_module_of_every_timeframe_weekly_first(self):
-        import lab_claude
+        import reviews_claude
 
         trade = {
             "id": "mine|1",
@@ -2710,7 +2740,7 @@ class EveryTimeframe(unittest.TestCase):
             "target": 120.86,
             "source": "mine",
         }
-        text = lab_claude.state_text(self.STATE, trade)
+        text = reviews_claude.state_text(self.STATE, trade)
         daily, five = [x for x in text.splitlines() if x.startswith(("Daily", "5m"))]
         self.assertLess(text.index("Daily ("), text.index("5m ("))  # top down
         for want in (
@@ -2733,9 +2763,9 @@ class EveryTimeframe(unittest.TestCase):
             self.assertIn(want, five)
         self.assertNotIn("RSI", text)
         self.assertNotIn("S/R", text)
-        self.assertIn("(not worked out", lab_claude.state_text(None, trade))
+        self.assertIn("(not worked out", reviews_claude.state_text(None, trade))
         # in the talk's prompt, with the rule to read the trade against all of it
-        p = lab_claude.prompt(
+        p = reviews_claude.prompt(
             dict(trade, dialog=[{"from": "trader", "text": "x"}]),
             None,
             True,
@@ -2746,8 +2776,8 @@ class EveryTimeframe(unittest.TestCase):
         self.assertIn("is the whole chart, Weekly down to 1m", p)
         self.assertIn(daily, p)
         # and in the story's and the verdict's
-        self.assertIn(daily, lab_claude.story_prompt(trade, "x", state=self.STATE))
-        self.assertIn(daily, lab_claude.verdict_prompt(trade, [], state=self.STATE))
+        self.assertIn(daily, reviews_claude.story_prompt(trade, "x", state=self.STATE))
+        self.assertIn(daily, reviews_claude.verdict_prompt(trade, [], state=self.STATE))
 
 
 class FrozenSnapshot(unittest.TestCase):
@@ -2755,7 +2785,7 @@ class FrozenSnapshot(unittest.TestCase):
     the trade's stop was 121.276; Claude flagged the stop as under the Asia high. The trade's position replaces it."""
 
     def test_the_position_in_the_snapshot_is_the_trades_own(self):
-        import lab_claude
+        import reviews_claude
 
         chart = {
             "drawings": [
@@ -2772,7 +2802,7 @@ class FrozenSnapshot(unittest.TestCase):
             ]
         }
         trade = {"entry": 121.1112, "stop": 121.2761, "target": 120.8641}
-        got = lab_claude.with_trade_position(chart, trade)
+        got = reviews_claude.with_trade_position(chart, trade)
         self.assertEqual(
             [x["price"] for x in got["drawings"][1]["points"]],
             [121.1112, 121.2761, 120.8641, 121.1112],
@@ -2804,7 +2834,9 @@ class FrozenSnapshot(unittest.TestCase):
                 "levels": [{"label": "AH", "price": 121.27}],
             },
         )
-        with_state = lab_claude.prompt(t, None, True, None, state=EveryTimeframe.STATE)
+        with_state = reviews_claude.prompt(
+            t, None, True, None, state=EveryTimeframe.STATE
+        )
         self.assertNotIn(
             "121.67", with_state
         )  # neither in the snapshot nor in the entry read
@@ -2812,10 +2844,10 @@ class FrozenSnapshot(unittest.TestCase):
             '"name":"Liq (D)","price":123.5', with_state
         )  # the fresh ones, named as the chart names them
         self.assertIn('"AH"', with_state)
-        self.assertIn("121.67", lab_claude.prompt(t, None, True, None))
+        self.assertIn("121.67", reviews_claude.prompt(t, None, True, None))
         same = {"levels": []}
         self.assertIs(
-            lab_claude.with_trade_position(same, trade), same
+            reviews_claude.with_trade_position(same, trade), same
         )  # no drawings: the snapshot as it is
 
 
@@ -2839,7 +2871,7 @@ class TalkConverges(unittest.TestCase):
         return out
 
     def test_the_pace_says_where_the_talk_stands_and_ends_it_at_the_budget(self):
-        import lab_claude as L
+        import reviews_claude as L
 
         self.assertEqual(L.pace_text({"dialog": self.talk(2)}, first=True), "")
         early = L.pace_text({"dialog": self.talk(2)})
@@ -2886,22 +2918,22 @@ class DrawnGapsOnly(unittest.TestCase):
     }
 
     def test_the_entry_reads_gaps_win_over_the_maps(self):
-        import lab_claude
-        import lab_eyes
+        import reviews_claude
+        import reviews_eyes
 
-        chart = lab_claude.fresh_chart(
+        chart = reviews_claude.fresh_chart(
             {"levels": []},
             {"1d": {"fvg": {"inside": None, "above": None, "below": None}}},
         )
         self.assertEqual(chart["fvgsFrom"], "state")
-        got = lab_eyes.map_gaps(
+        got = reviews_eyes.map_gaps(
             self.MARKET, 10, 121.6, chart["fvgs"], chart.get("fvgsFrom") == "state"
         )
         self.assertEqual(
             got, []
         )  # the touched Daily gap of the map is not read: the chart does not draw it
         # without the entry read the map is the fallback
-        got = lab_eyes.map_gaps(self.MARKET, 10, 121.6, [])
+        got = reviews_eyes.map_gaps(self.MARKET, 10, 121.6, [])
         self.assertEqual([(z["bottom"], z["top"]) for z in got], [(118.92, 124.61)])
 
     def test_a_gap_forming_at_the_entry_is_kept_apart_for_the_target_never_as_an_fvg(
@@ -2909,11 +2941,11 @@ class DrawnGapsOnly(unittest.TestCase):
     ):
         # SOL 5 Oct: "the chart drew a forming bullish 1H FVG below the entry, where the target sat, but the chart at the
         # entry and the 1H reading list none there": the fresh chart dropped it with the snapshot's gaps
-        import lab_claude
-        import lab_eyes
+        import reviews_claude
+        import reviews_eyes
 
         forming = {"name": "FVG (1H)", "top": 121.35, "bottom": 120.52, "forming": True}
-        chart = lab_claude.fresh_chart(
+        chart = reviews_claude.fresh_chart(
             {
                 "levels": [],
                 "fvgs": [forming, dict(forming, top=99.0, bottom=98.0, forming=False)],
@@ -2934,7 +2966,7 @@ class DrawnGapsOnly(unittest.TestCase):
             "side": -1,
             "tf": "5m",
         }
-        said = [z["said"] for z in lab_eyes.zones_at(trade, chart, [], None)]
+        said = [z["said"] for z in reviews_eyes.zones_at(trade, chart, [], None)]
         self.assertEqual(said, ["the forming 1H FVG (120.52 to 121.35)"])
 
 
@@ -3002,7 +3034,7 @@ class KeptElsewhere(unittest.TestCase):
     it was not said in this review."""
 
     def test_a_kept_line_says_the_trade_it_came_from(self):
-        import lab_claude
+        import reviews_claude
 
         sol = {
             "id": "mine|1",
@@ -3030,7 +3062,7 @@ class KeptElsewhere(unittest.TestCase):
             {"id": "g2", "text": "Mine here", "setup": "", "trade": "mine|2"},
             {"id": "g3", "text": "No source", "setup": "", "trade": ""},
         ]
-        text = lab_claude._agreed(new, ground, [sol, new])
+        text = reviews_claude._agreed(new, ground, [sol, new])
         self.assertIn("WHAT YOU AGREED ON OTHER TRADES", text)
         self.assertIn(
             '- A touch to the tick counts as a sweep (kept on the SOL sell of Sun 4 Oct 09:35, "Asia High Touch")',
@@ -3046,9 +3078,9 @@ class PlainText(unittest.TestCase):
     before anything is parsed or kept."""
 
     def test_dashes_and_semicolons_go_numbers_and_words_stay(self):
-        import lab_claude
+        import reviews_claude
 
-        got = lab_claude.plain_text(
+        got = reviews_claude.plain_text(
             "Price swept \u2014 then turned; the 1H held - fine \u2013 really.\n"
             "Target -0.236 and a pre-entry note; done\n"
             "- a list line; with two parts\n"
@@ -3065,6 +3097,6 @@ class PlainText(unittest.TestCase):
                 "Quick answers: one; two",
             ],
         )
-        r = lab_claude.parse_reply(got, 1791099300000)
+        r = reviews_claude.parse_reply(got, 1791099300000)
         self.assertEqual(r["replies"], ["Yes", "No"])
         self.assertNotRegex(r["text"], "[;\u2013\u2014]")

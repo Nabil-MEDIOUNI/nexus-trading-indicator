@@ -56,7 +56,7 @@
         </section>
         <section class="set-card" aria-labelledby="stRetH">
           <div class="set-card-h">${ic("i-stop")}<div><h3 id="stRetH">Retired setups</h3><p>No new trades and no alerts. Their trades so far stay in Forward and Backtest.</p></div></div>
-          ${retired.length ? `<ul class="set-retired">${retired.map((r) => `<li><span>${esc(r)}</span><button type="button" class="btn sm" data-unretire="${esc(r)}">Detect again</button></li>`).join("")}</ul>` : `<p class="k set-none">None. A setup is retired on its page in <a class="lab-link" href="/backtest/setups">Backtest</a>.</p>`}
+          ${retired.length ? `<ul class="set-retired">${retired.map((r) => `<li><span>${esc(r)}</span><button type="button" class="btn sm" data-unretire="${esc(r)}">Detect again</button></li>`).join("")}</ul>` : `<p class="k set-none">None. A setup is retired on its page in <a class="review-link" href="/backtest/setups">Backtest</a>.</p>`}
         </section>
         </div>
         <button type="submit" id="stSave" hidden>Save</button>
@@ -93,7 +93,7 @@
         <thead><tr><th scope="col">What</th><th scope="col">Where</th></tr></thead>
         <tbody>
           <tr><td>Trades logged by hand and their screenshots</td><td><code>cockpit/data/journal.json</code>, <code>cockpit/data/screenshots</code></td></tr>
-          <tr><td>Reviews, talks, verdicts, scripts</td><td><code>cockpit/data/lab</code></td></tr>
+          <tr><td>Reviews, talks, verdicts, scripts</td><td><code>cockpit/data/reviews</code></td></tr>
           <tr><td>The Cockpit's copies of them</td><td><code>cockpit/data/backups</code></td></tr>
           <tr><td>Kraken's candles and the market map</td><td><code>cockpit/data/candles.sqlite</code>, the 1m history <code>nexus-cockpit/kraken-history.sqlite</code> and everything built from it in <code>nexus-trading-indicator</code>, both in your local app data</td></tr>
           <tr><td>Your chart view and panel sizes</td><td>This browser's storage</td></tr>

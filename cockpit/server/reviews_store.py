@@ -1,4 +1,4 @@
-"""The Lab's trades (): every trade the trader reviews, the rules' setups and the trader's own, as one kind
+"""Reviews' trades (): every trade the trader reviews, the rules' setups and the trader's own, as one kind
 of record in trades.json, every change also appended to trades-log.jsonl so nothing is ever lost. Deleting moves a trade to the
 bin (deletedAt), from where it can be restored. Pure file storage, no HTTP: server.py maps the routes onto these functions.
 
@@ -28,7 +28,7 @@ import random
 import threading
 import time
 
-import lab_result
+import position_result
 import markets
 
 GRADES = (None, "A+", "A", "Skip")
@@ -50,14 +50,14 @@ def _now():
     return int(time.time() * 1000)
 
 
-def _paths(lab_dir):
-    return os.path.join(lab_dir, "trades.json"), os.path.join(
-        lab_dir, "trades-log.jsonl"
+def _paths(reviews_dir):
+    return os.path.join(reviews_dir, "trades.json"), os.path.join(
+        reviews_dir, "trades-log.jsonl"
     )
 
 
-def _read(lab_dir):
-    path, _ = _paths(lab_dir)
+def _read(reviews_dir):
+    path, _ = _paths(reviews_dir)
     try:
         with open(path, "r", encoding="utf-8") as f:
             return json.load(f)
@@ -89,10 +89,10 @@ def replace_file(tmp, path, tries=20, wait=0.025):
             time.sleep(wait)
 
 
-def _write(lab_dir, trades, change):
+def _write(reviews_dir, trades, change):
     """Saves every trade and appends the change to the log (one JSON line: when, what, which trade, the trade after)."""
-    os.makedirs(lab_dir, exist_ok=True)
-    path, log = _paths(lab_dir)
+    os.makedirs(reviews_dir, exist_ok=True)
+    path, log = _paths(reviews_dir)
     tmp = path + ".tmp"
     with open(tmp, "w", encoding="utf-8") as f:
         json.dump(trades, f, indent=1)
@@ -162,38 +162,40 @@ def _from_rules(setup, label):
     )  # an outcome stored after fees is read without them: Reviews speaks R only
 
 
-def load(lab_dir):
+def load(reviews_dir):
     """Every trade (the bin included). The first time, the review sample and the trader's labels are moved in."""
     with _lock:
-        trades = _read(lab_dir)
+        trades = _read(reviews_dir)
         if trades is not None:
             fixed = [_without_fees(t) for t in trades]
             if fixed != trades:
-                _write(lab_dir, fixed, {"what": "results without fees"})
-            told = _story_talk(lab_dir, fixed)
+                _write(reviews_dir, fixed, {"what": "results without fees"})
+            told = _story_talk(reviews_dir, fixed)
             if told != fixed:
-                _write(lab_dir, told, {"what": "the talk each story followed"})
+                _write(reviews_dir, told, {"what": "the talk each story followed"})
             return told
-        sample = _read_json(os.path.join(lab_dir, "review-sample.json"), {"setups": []})
-        labels = _read_json(os.path.join(lab_dir, "labels.json"), {})
+        sample = _read_json(
+            os.path.join(reviews_dir, "review-sample.json"), {"setups": []}
+        )
+        labels = _read_json(os.path.join(reviews_dir, "labels.json"), {})
         trades = [
             _from_rules(s, labels.get(s["id"]))
             for s in sample.get("setups", [])
             if s.get("id")
         ]
         if trades:
-            _write(lab_dir, trades, {"what": "moved in", "count": len(trades)})
+            _write(reviews_dir, trades, {"what": "moved in", "count": len(trades)})
         return trades
 
 
-def _story_talk(lab_dir, trades):
+def _story_talk(reviews_dir, trades):
     """A story written before then has no storyTalk (how many messages of the talk it followed), and the page took it for 0: a
     story Claude wrote after the whole talk read as out of date. The log has the minute each story was written: the messages
     sent by then are the talk it followed. A story the log does not have stays as it is."""
     need = {t["id"] for t in trades if t.get("story") and "storyTalk" not in t}
     if not need:
         return trades
-    _, log_path = _paths(lab_dir)
+    _, log_path = _paths(reviews_dir)
     when = {}
     try:
         with open(log_path, "r", encoding="utf-8") as f:
@@ -588,7 +590,7 @@ def _apply(trade, changes):
     return t
 
 
-def create(lab_dir, body):
+def create(reviews_dir, body):
     """A trade the trader drew: coin, timeframe, side, entry time and the three prices; the rest starts empty."""
     if not isinstance(body, dict):
         raise StoreError("a trade must be an object")
@@ -634,35 +636,39 @@ def create(lab_dir, body):
     if extra:
         trade = _apply(trade, extra)
     with _lock:
-        trades = _read(lab_dir) or []
+        trades = _read(reviews_dir) or []
         trades.append(trade)
-        _write(lab_dir, trades, {"what": "created", "id": trade["id"], "trade": trade})
+        _write(
+            reviews_dir, trades, {"what": "created", "id": trade["id"], "trade": trade}
+        )
     return trade
 
 
-def _change(lab_dir, trade_id, fn, what):
+def _change(reviews_dir, trade_id, fn, what):
     with _lock:
-        trades = _read(lab_dir) or []
+        trades = _read(reviews_dir) or []
         for i, t in enumerate(trades):
             if t["id"] == trade_id:
                 trades[i] = fn(t)
                 _write(
-                    lab_dir, trades, {"what": what, "id": trade_id, "trade": trades[i]}
+                    reviews_dir,
+                    trades,
+                    {"what": what, "id": trade_id, "trade": trades[i]},
                 )
                 return trades[i]
     raise StoreError("unknown trade")
 
 
-def update(lab_dir, trade_id, changes):
+def update(reviews_dir, trade_id, changes):
     if not isinstance(changes, dict) or not changes:
         raise StoreError("nothing to change")
-    before = get(lab_dir, trade_id)
+    before = get(reviews_dir, trade_id)
     old = before.get("name") if "name" in changes else None
     if changes.get("positionOff") is True and before.get("source") == "mine":
         # 2026-11-07, the trader: "make sure the trade review reflects when I delete the drawn position and delete
         # everything with it so it is clean for a new review": the side and the prices go, and the review with them (kept
         # as a version when there was one). The name stays, it was there before the position.
-        items = ground(lab_dir) if _reviewed(before) else None
+        items = ground(reviews_dir) if _reviewed(before) else None
 
         def fn(t):
             t = _apply(t, changes)
@@ -671,9 +677,11 @@ def update(lab_dir, trade_id, changes):
                 _wiped(t, "review", items, keep_name=True) if items is not None else t
             )
 
-        trade = _change(lab_dir, trade_id, fn, "the position removed with its review")
+        trade = _change(
+            reviews_dir, trade_id, fn, "the position removed with its review"
+        )
     else:
-        trade = _change(lab_dir, trade_id, lambda t: _apply(t, changes), "updated")
+        trade = _change(reviews_dir, trade_id, lambda t: _apply(t, changes), "updated")
     if "dialog" in changes:
         # the flags of a Claude message the trader deleted are withdrawn with it; an undo brings them back
         now_ids, was_ids = set(talk_ids(trade)), set(talk_ids(before))
@@ -685,24 +693,24 @@ def update(lab_dir, trade_id, changes):
         back = [m for m in claude(trade.get("dialog")) if m.get("id") not in was_ids]
         if gone:
             withdraw_system_notes(
-                lab_dir,
+                reviews_dir,
                 trade_id,
                 [m["id"] for m in gone],
                 [x.get("text") for m in gone for x in m["system"]],
             )
         if back:
             withdraw_system_notes(
-                lab_dir,
+                reviews_dir,
                 trade_id,
                 [m["id"] for m in back],
                 [x.get("text") for m in back for x in m["system"]],
                 reopen=True,
             )
     if "name" in changes:
-        _script_follows(lab_dir, old, trade.get("name"))
+        _script_follows(reviews_dir, old, trade.get("name"))
     if trade.get("submitted") and not before.get("submitted"):
         trade = add_version(
-            lab_dir, trade_id, "submitted"
+            reviews_dir, trade_id, "submitted"
         )  # every submitted review is kept
     return trade
 
@@ -742,17 +750,17 @@ def _versioned(t, why, ground_items):
     return dict(t, versions=versions[-MAX_VERSIONS:])
 
 
-def add_version(lab_dir, trade_id, why):
-    items = ground(lab_dir)
+def add_version(reviews_dir, trade_id, why):
+    items = ground(reviews_dir)
     return _change(
-        lab_dir,
+        reviews_dir,
         trade_id,
         lambda t: _versioned(t, why, items),
         f"a version of the review: {why}",
     )
 
 
-def set_redo(lab_dir, trade_id, redo):
+def set_redo(reviews_dir, trade_id, redo):
     """Claude's whole new review, kept beside the trader's as a proposal: what happened, the verdict, the setup's script
     lines and what the system's own reading missed. The trader's review is not touched."""
     r = redo if isinstance(redo, dict) else {}
@@ -820,14 +828,14 @@ def set_redo(lab_dir, trade_id, redo):
         ],
     }
     return _change(
-        lab_dir,
+        reviews_dir,
         trade_id,
         lambda t: dict(t, redo=clean, updatedAt=_now()),
         "Claude's whole new review",
     )
 
 
-def drop_version(lab_dir, trade_id, n):
+def drop_version(reviews_dir, trade_id, n):
     """One version out of the trade's history, for good. The review as it stands is not touched."""
     if not _num(n):
         raise StoreError("send the version's number")
@@ -838,12 +846,12 @@ def drop_version(lab_dir, trade_id, n):
             raise StoreError(f"there is no version {n}")
         return dict(t, versions=[v for v in vs if v.get("n") != n])
 
-    return _change(lab_dir, trade_id, drop, f"version {n} deleted")
+    return _change(reviews_dir, trade_id, drop, f"version {n} deleted")
 
 
-def drop_redo(lab_dir, trade_id):
+def drop_redo(reviews_dir, trade_id):
     return _change(
-        lab_dir,
+        reviews_dir,
         trade_id,
         lambda t: dict(t, redo=None, updatedAt=_now()),
         "Claude's new review dismissed",
@@ -853,18 +861,18 @@ def drop_redo(lab_dir, trade_id):
 PARTS = ("story", "verdict", "script")
 
 
-def use_redo(lab_dir, trade_id, parts):
+def use_redo(reviews_dir, trade_id, parts):
     """Claude's new review used, whole or in parts: the review before it becomes a version first. The verdict's labels
     become the quick answers, its grade and why the trader's, its first name the setup's name when the trade has none; the
     script's lines go into that setup's script; the review is a draft again until it is submitted."""
     parts = [p for p in (parts or []) if p in PARTS]
     if not parts:
         raise StoreError("say which part of Claude's review to use")
-    t0 = get(lab_dir, trade_id)
+    t0 = get(reviews_dir, trade_id)
     r = t0.get("redo")
     if not r:
         raise StoreError("Claude has no new review for this trade: ask for one first")
-    items = ground(lab_dir)
+    items = ground(reviews_dir)
 
     used = list(r.get("used") or [])
 
@@ -899,7 +907,7 @@ def use_redo(lab_dir, trade_id, parts):
         return t
 
     trade = _change(
-        lab_dir, trade_id, fn, f"Claude's new review used: {', '.join(parts)}"
+        reviews_dir, trade_id, fn, f"Claude's new review used: {', '.join(parts)}"
     )
     name = (trade.get("name") or "").strip()
     if "script" in parts and name:
@@ -914,7 +922,7 @@ def use_redo(lab_dir, trade_id, parts):
         for text, kind, must, on in lines:
             try:
                 ground_add(
-                    lab_dir,
+                    reviews_dir,
                     text,
                     setup=name,
                     trade=trade_id,
@@ -927,17 +935,17 @@ def use_redo(lab_dir, trade_id, parts):
     return trade
 
 
-def restart(lab_dir, trade_id, kind="review"):
+def restart(reviews_dir, trade_id, kind="review"):
     """Start over, the review so far kept as a version first. kind "talk": the talk and everything written from it
     (what happened, Claude's proposal, its new review) start empty; the trader's own verdict, name and the position stay.
     kind "review": the trade as if just opened to look at a position: the talk, what happened, the verdict, the name, the lock,
     the result and the system's read all go (Go again); only the position and the trade itself stay."""
     if kind not in ("talk", "review"):
         raise StoreError("start over the talk or the review")
-    items = ground(lab_dir)
+    items = ground(reviews_dir)
 
     return _change(
-        lab_dir,
+        reviews_dir,
         trade_id,
         lambda t: _wiped(t, kind, items),
         "the talk started over" if kind == "talk" else "the review cleaned",
@@ -997,18 +1005,18 @@ def _reviewed(t):
     )
 
 
-def system_notes(lab_dir, status=("open", "still there")):
+def system_notes(reviews_dir, status=("open", "still there")):
     """The system notes as kept: the open ones by default (with those a fix did not close), newest last."""
-    items = _read_json(os.path.join(lab_dir, "system-notes.json"), [])
+    items = _read_json(os.path.join(reviews_dir, "system-notes.json"), [])
     items = items if isinstance(items, list) else []
     want = (status,) if isinstance(status, str) else status
     return [n for n in items if not status or n.get("status") in want]
 
 
-def withdraw_system_notes(lab_dir, trade_id, msg_ids, texts=(), reopen=False):
+def withdraw_system_notes(reviews_dir, trade_id, msg_ids, texts=(), reopen=False):
     """The flags of Claude's messages the trader deleted: withdrawn, so they are no longer fed back as known. Matched by
     the message's id, or by the trade and the text for notes kept before ids were."""
-    path = os.path.join(lab_dir, "system-notes.json")
+    path = os.path.join(reviews_dir, "system-notes.json")
     msg_ids, texts = set(msg_ids or ()), set(texts or ())
     if not msg_ids and not texts:
         return 0
@@ -1074,14 +1082,14 @@ def _note_id(x):
     return f"f{x.get('at')}-{hashlib.sha1(key).hexdigest()[:8]}"
 
 
-def flags(lab_dir):
+def flags(reviews_dir):
     """Every flag with its id and group, newest last."""
-    items = _read_json(os.path.join(lab_dir, "system-notes.json"), [])
+    items = _read_json(os.path.join(reviews_dir, "system-notes.json"), [])
     items = items if isinstance(items, list) else []
     return [dict(x, id=_note_id(x), group=flag_group(x.get("text"))) for x in items]
 
 
-def set_flags(lab_dir, ids, status, **fields):
+def set_flags(reviews_dir, ids, status, **fields):
     """A step of a flag's life: fixed with its fix, confirmed or still there with Claude's reason, not a bug with the
     trader's. Returns the flags changed."""
     if status not in FLAG_STATES:
@@ -1089,7 +1097,7 @@ def set_flags(lab_dir, ids, status, **fields):
     ids = set(ids or [])
     if not ids:
         raise StoreError("say which flags")
-    path = os.path.join(lab_dir, "system-notes.json")
+    path = os.path.join(reviews_dir, "system-notes.json")
     with _lock:
         items = _read_json(path, [])
         items = items if isinstance(items, list) else []
@@ -1113,12 +1121,12 @@ def set_flags(lab_dir, ids, status, **fields):
         ]
 
 
-def add_system_notes(lab_dir, trade_id, notes, msg_id=None):
+def add_system_notes(reviews_dir, trade_id, notes, msg_id=None):
     """What the system's own reading missed or read wrong, as Claude found it on a trade: the list the detection fixes are
     worked from, each kept open until a fix with a test closes it."""
     if not notes:
         return []
-    path = os.path.join(lab_dir, "system-notes.json")
+    path = os.path.join(reviews_dir, "system-notes.json")
     with _lock:
         items = _read_json(path, [])
         items = items if isinstance(items, list) else []
@@ -1134,7 +1142,7 @@ def add_system_notes(lab_dir, trade_id, notes, msg_id=None):
                     **({"msg": msg_id} if msg_id else {}),
                 }
             )
-        os.makedirs(lab_dir, exist_ok=True)
+        os.makedirs(reviews_dir, exist_ok=True)
         tmp = path + ".tmp"
         with open(tmp, "w", encoding="utf-8") as f:
             json.dump(items[-500:], f, indent=1)
@@ -1142,7 +1150,7 @@ def add_system_notes(lab_dir, trade_id, notes, msg_id=None):
         return items
 
 
-def _script_follows(lab_dir, old, new):
+def _script_follows(reviews_dir, old, new):
     """A setup renamed keeps its script: when the last trade with the old name gets a new one, the old name's lines move
     to the new name, unless that name has a script already."""
     low = lambda x: (x or "").strip().lower()  # noqa: E731
@@ -1151,17 +1159,17 @@ def _script_follows(lab_dir, old, new):
     with _lock:
         if any(
             low(t.get("name")) == low(old) and not t.get("deletedAt")
-            for t in _read(lab_dir) or []
+            for t in _read(reviews_dir) or []
         ):
             return
-        items = _read_json(_ground_path(lab_dir), [])
+        items = _read_json(_ground_path(reviews_dir), [])
         if not isinstance(items, list) or any(
             low(x.get("setup")) == low(new) for x in items
         ):
             return
         if any(low(x.get("setup")) == low(old) for x in items):
             _ground_write(
-                lab_dir,
+                reviews_dir,
                 [
                     dict(x, setup=new.strip()) if low(x.get("setup")) == low(old) else x
                     for x in items
@@ -1169,26 +1177,26 @@ def _script_follows(lab_dir, old, new):
             )
 
 
-def delete(lab_dir, trade_id):
+def delete(reviews_dir, trade_id):
     """To the bin: the trade stays in the file with deletedAt, the list hides it, restore brings it back."""
     return _change(
-        lab_dir,
+        reviews_dir,
         trade_id,
         lambda t: dict(t, deletedAt=_now(), updatedAt=_now()),
         "deleted",
     )
 
 
-def restore(lab_dir, trade_id):
+def restore(reviews_dir, trade_id):
     return _change(
-        lab_dir,
+        reviews_dir,
         trade_id,
         lambda t: dict(t, deletedAt=None, updatedAt=_now()),
         "restored",
     )
 
 
-def set_result(lab_dir, trade_id, locked, result):
+def set_result(reviews_dir, trade_id, locked, result):
     """The trader's own trade locked (its position fixed) with how it did, or unlocked. Only the server sets these."""
 
     def fn(t):
@@ -1203,10 +1211,10 @@ def set_result(lab_dir, trade_id, locked, result):
             updatedAt=_now(),
         )
 
-    return _change(lab_dir, trade_id, fn, "locked" if locked else "unlocked")
+    return _change(reviews_dir, trade_id, fn, "locked" if locked else "unlocked")
 
 
-def set_ran(lab_dir, trade_id, result):
+def set_ran(reviews_dir, trade_id, result):
     """A rules setup's result under the trader's rule (run to the stop or the target, no time exit), worked out by the server
     on the 1m history. What the study did stays in rules.outcome."""
 
@@ -1215,7 +1223,7 @@ def set_ran(lab_dir, trade_id, result):
             raise StoreError("only a rules setup gets this result")
         return dict(t, result=dict(result, noFees=True), updatedAt=_now())
 
-    return _change(lab_dir, trade_id, fn, "result under the trader's rule")
+    return _change(reviews_dir, trade_id, fn, "result under the trader's rule")
 
 
 def talk_ids(t):
@@ -1228,7 +1236,7 @@ def position_of(t):
     return [t.get(k) for k in ("side", "entryTime", "entry", "stop", "target")]
 
 
-def set_story(lab_dir, trade_id, story):
+def set_story(reviews_dir, trade_id, story):
     """What happened as Claude told it, kept with the trade: [{t, clock, text}]."""
     clean = [
         {
@@ -1243,7 +1251,7 @@ def set_story(lab_dir, trade_id, story):
         and x["text"].strip()
     ]
     return _change(
-        lab_dir,
+        reviews_dir,
         trade_id,
         # storyTalk: how many messages of the talk the story was written after: the talk going on makes it out of date
         # storyIds and storyPos: the messages and the position it was written from; a deleted message or a moved
@@ -1356,7 +1364,7 @@ def check_lesson(lesson, f, rows, now, tick=None):
     return dict(got, rr=pos["rr"], holds=got.get("exit") == "target")
 
 
-def set_lesson_result(lab_dir, trade_id, result):
+def set_lesson_result(reviews_dir, trade_id, result):
     """The lesson's check kept with it."""
 
     def go(t):
@@ -1366,10 +1374,10 @@ def set_lesson_result(lab_dir, trade_id, result):
         p["lesson"] = dict(p["lesson"], result=result)
         return dict(t, proposal=p, updatedAt=_now())
 
-    return _change(lab_dir, trade_id, go, "the lesson checked on the minutes")
+    return _change(reviews_dir, trade_id, go, "the lesson checked on the minutes")
 
 
-def set_proposal(lab_dir, trade_id, proposal):
+def set_proposal(reviews_dir, trade_id, proposal):
     """Claude's proposal for the verdict, kept with the trade for the trader to pick from: what was right, what to do
     better, the grade it would give and why. The trader's own answers (tags, grade, gradeWhy) are not touched."""
     p = proposal if isinstance(proposal, dict) else {}
@@ -1393,7 +1401,7 @@ def set_proposal(lab_dir, trade_id, proposal):
     if isinstance(p.get("samePositionAs"), str):
         clean["samePositionAs"] = p["samePositionAs"][:80]
     return _change(
-        lab_dir,
+        reviews_dir,
         trade_id,
         # the talk and the position it was proposed from
         lambda t: dict(
@@ -1406,8 +1414,8 @@ def set_proposal(lab_dir, trade_id, proposal):
 
 
 # ---- the common ground: what the trader taught Claude, kept for every trade; a rule belongs to a setup's name
-def _ground_path(lab_dir):
-    return os.path.join(lab_dir, "common-ground.json")
+def _ground_path(reviews_dir):
+    return os.path.join(reviews_dir, "common-ground.json")
 
 
 KINDS = ("step", "valid", "invalid")
@@ -1423,12 +1431,12 @@ def _whole(x):
     )
 
 
-def ground(lab_dir):
+def ground(reviews_dir):
     """What the trader and Claude agreed, and each setup's script. A sentence with no setup holds for every trade.
     One with a setup's name is a line of that setup's script: kind "step" (in the file's order, must or nice to have, on: what
     it rests on), "valid" (a case where the setup still counts) or "invalid" (what makes it not count)."""
     with _lock:
-        got = _read_json(_ground_path(lab_dir), [])
+        got = _read_json(_ground_path(reviews_dir), [])
         return (
             [_whole(x) for x in got if isinstance(x, dict)]
             if isinstance(got, list)
@@ -1436,15 +1444,15 @@ def ground(lab_dir):
         )
 
 
-def _ground_write(lab_dir, items):
-    os.makedirs(lab_dir, exist_ok=True)
-    tmp = _ground_path(lab_dir) + ".tmp"
+def _ground_write(reviews_dir, items):
+    os.makedirs(reviews_dir, exist_ok=True)
+    tmp = _ground_path(reviews_dir) + ".tmp"
     with open(tmp, "w", encoding="utf-8") as f:
         json.dump(items, f, indent=1)
-    replace_file(tmp, _ground_path(lab_dir))
+    replace_file(tmp, _ground_path(reviews_dir))
 
 
-def ground_add(lab_dir, text, setup="", trade=None, kind="step", must=True, on=""):
+def ground_add(reviews_dir, text, setup="", trade=None, kind="step", must=True, on=""):
     text = _text(text if isinstance(text, str) else "", 400).strip()
     setup = _text(setup if isinstance(setup, str) else "", 120).strip()
     kind = "step" if kind is None else kind
@@ -1457,7 +1465,7 @@ def ground_add(lab_dir, text, setup="", trade=None, kind="step", must=True, on="
     if kind != "step" and not setup:
         raise StoreError("name the setup first: this belongs to a setup's script")
     with _lock:
-        items = read_strict(_ground_path(lab_dir), [])
+        items = read_strict(_ground_path(reviews_dir), [])
         if not any(
             x["text"].lower() == text.lower()
             and (x.get("setup") or "").lower() == setup.lower()
@@ -1488,16 +1496,16 @@ def ground_add(lab_dir, text, setup="", trade=None, kind="step", must=True, on="
                 )
             if len(items) > 2000:
                 raise StoreError("2000 sentences are kept at most: remove one first")
-            _ground_write(lab_dir, items)
+            _ground_write(reviews_dir, items)
         return [_whole(x) for x in items]
 
 
-def ground_update(lab_dir, ground_id, changes):
+def ground_update(reviews_dir, ground_id, changes):
     """One line changed in place: its words, must or nice to have, what it rests on, or its place (move: -1 up, 1 down, among
     the lines of the same setup and kind)."""
     changes = changes if isinstance(changes, dict) else {}
     with _lock:
-        items = [_whole(x) for x in read_strict(_ground_path(lab_dir), [])]
+        items = [_whole(x) for x in read_strict(_ground_path(reviews_dir), [])]
         i = next((k for k, x in enumerate(items) if x.get("id") == ground_id), None)
         if i is None:
             raise StoreError("that sentence is not there any more")
@@ -1526,39 +1534,39 @@ def ground_update(lab_dir, ground_id, changes):
             if 0 <= at < len(same):
                 j = same[at]
                 items[i], items[j] = items[j], items[i]
-        _ground_write(lab_dir, items)
+        _ground_write(reviews_dir, items)
         return items
 
 
-def ground_remove(lab_dir, ground_id):
+def ground_remove(reviews_dir, ground_id):
     with _lock:
-        items = read_strict(_ground_path(lab_dir), [])
+        items = read_strict(_ground_path(reviews_dir), [])
         left = [x for x in items if x.get("id") != ground_id]
         if len(left) == len(items):
             raise StoreError("that sentence is not there any more")
-        _ground_write(lab_dir, left)
+        _ground_write(reviews_dir, left)
         return [_whole(x) for x in left]
 
 
-def purge(lab_dir, trade_id):
+def purge(reviews_dir, trade_id):
     """A trade in the bin deleted for good: gone from trades.json, kept whole in the log."""
     with _lock:
-        trades = _read(lab_dir) or []
+        trades = _read(reviews_dir) or []
         t = next((x for x in trades if x["id"] == trade_id), None)
         if t is None:
             raise StoreError("unknown trade")
         if not t.get("deletedAt"):
             raise StoreError("only a trade in the bin can be deleted for good")
         _write(
-            lab_dir,
+            reviews_dir,
             [x for x in trades if x["id"] != trade_id],
             {"what": "deleted for good", "id": trade_id, "trade": t},
         )
         return {"id": trade_id}
 
 
-def get(lab_dir, trade_id):
-    for t in load(lab_dir):
+def get(reviews_dir, trade_id):
+    for t in load(reviews_dir):
         if t["id"] == trade_id:
             return t
     raise StoreError("unknown trade")
@@ -1576,11 +1584,11 @@ def _reviewed(t):
     )
 
 
-def import_rules(lab_dir, setups):
+def import_rules(reviews_dir, setups):
     """A new review sample of rules setups: the rules setups not reviewed yet give way to it, the reviewed
     ones and the trader's own trades stay. Every trade removed is in the log, whole."""
     with _lock:
-        trades = _read(lab_dir) or []
+        trades = _read(reviews_dir) or []
         keep, gone = [], []
         for t in trades:
             (gone if t["source"] == "rules" and not _reviewed(t) else keep).append(t)
@@ -1591,7 +1599,7 @@ def import_rules(lab_dir, setups):
             if s.get("id") and "rules|" + s["id"] not in have
         ]
         _write(
-            lab_dir,
+            reviews_dir,
             keep + new,
             {"what": "sample replaced", "removed": gone, "added": len(new)},
         )
@@ -1600,7 +1608,7 @@ def import_rules(lab_dir, setups):
 
 if (
     __name__ == "__main__"
-):  # python cockpit/server/lab_store.py import <review-sample.json> [lab dir]
+):  # python cockpit/server/reviews_store.py import <review-sample.json> [reviews dir]
     import sys
 
     if len(sys.argv) >= 3 and sys.argv[1] == "import":
@@ -1608,13 +1616,13 @@ if (
         target = (
             sys.argv[3]
             if len(sys.argv) > 3
-            else os.path.join(here, "..", "data", "lab")
+            else os.path.join(here, "..", "data", "reviews")
         )
         with open(sys.argv[2], encoding="utf-8") as f:
             print(json.dumps(import_rules(target, json.load(f)["setups"])))
     else:
         print(
-            "usage: python cockpit/server/lab_store.py import <review-sample.json> [lab dir]"
+            "usage: python cockpit/server/reviews_store.py import <review-sample.json> [reviews dir]"
         )
 
 
@@ -1630,8 +1638,8 @@ KILLZONES = (
 )
 
 
-def _findings_path(lab_dir):
-    return os.path.join(lab_dir, "findings.json")
+def _findings_path(reviews_dir):
+    return os.path.join(reviews_dir, "findings.json")
 
 
 # the findings file is 12 MB and read on every poll (Live, the alerts, the lists): parsed once, read again only when the
@@ -1639,9 +1647,9 @@ def _findings_path(lab_dir):
 _findings_cache = {}
 
 
-def findings_key(lab_dir):
+def findings_key(reviews_dir):
     """The file's version: its path, time and size (None when it does not exist), for caches built on the findings."""
-    path = _findings_path(lab_dir)
+    path = _findings_path(reviews_dir)
     try:
         st = os.stat(path)
     except OSError:
@@ -1649,24 +1657,24 @@ def findings_key(lab_dir):
     return (path, st.st_mtime_ns, st.st_size)
 
 
-def findings(lab_dir):
+def findings(reviews_dir):
     """Every finding, newest order first."""
-    key = findings_key(lab_dir)
-    hit = _findings_cache.get(_findings_path(lab_dir))
+    key = findings_key(reviews_dir)
+    hit = _findings_cache.get(_findings_path(reviews_dir))
     if key is not None and hit and hit[0] == key:
         return list(hit[1])
     # a read that fails (the file replaced under it, 2026-10-19: every list came back empty until the next write) is
     # never cached: it is tried again, and an empty answer for a file that is not empty is not kept
     items = None
-    if not os.path.exists(_findings_path(lab_dir)):
+    if not os.path.exists(_findings_path(reviews_dir)):
         return []  # no file yet is no trade yet, at once (a missing file was retried as a failed read)
     # half a second at most, the time another thread needs to swap the file in
     for _ in range(10):
-        items = _read_json(_findings_path(lab_dir), None)
+        items = _read_json(_findings_path(reviews_dir), None)
         if isinstance(items, list):
             break
         time.sleep(0.05)
-    path = _findings_path(lab_dir)
+    path = _findings_path(reviews_dir)
     if not isinstance(items, list):
         # a file that holds rows but cannot be read now (OneDrive or a scanner has it) answers empty to the readers, and
         # no writer may save over it until a read succeeds again: an empty read once replaced the whole forward record with a
@@ -1685,28 +1693,28 @@ def findings(lab_dir):
         if isinstance(x.get("setup"), str) and x["setup"].startswith("Mine: "):
             x["setup"] = x["setup"][6:]
     if key is not None:
-        _findings_cache[_findings_path(lab_dir)] = (key, items)
+        _findings_cache[_findings_path(reviews_dir)] = (key, items)
     return list(items)
 
 
 _findings_bad = set()  # the findings files whose last read failed
 
 
-def _write_findings(lab_dir, items):
-    path = _findings_path(lab_dir)
+def _write_findings(reviews_dir, items):
+    path = _findings_path(reviews_dir)
     if path in _findings_bad:
         raise StoreUnavailable(
             "The trades could not be read just now, so nothing was saved. The next run tries again."
         )
     _findings_cache.pop(path, None)
-    os.makedirs(lab_dir, exist_ok=True)
+    os.makedirs(reviews_dir, exist_ok=True)
     tmp = path + ".tmp"
     with open(tmp, "w", encoding="utf-8") as f:
         json.dump(items, f, indent=1)
     replace_file(tmp, path)
 
 
-def _log_moments(lab_dir, old, out, extra=()):
+def _log_moments(reviews_dir, old, out, extra=()):
     """The trader: "a couple of them was forming and then they disappeared all of a sudden ... there's no assurance on
     what's going on behind the scenes": each setup that starts forming and each that ends without a trade is written down when
     it happens (the store keeps an ended one two hours only), for Today's log. Entries and exits stay in the store for good."""
@@ -1753,7 +1761,7 @@ def _log_moments(lab_dir, old, out, extra=()):
             lines.append(e)
     if not lines:
         return
-    path = os.path.join(lab_dir, "live-moments.jsonl")
+    path = os.path.join(reviews_dir, "live-moments.jsonl")
     try:
         with open(path, "a", encoding="utf-8") as f:
             for ln in lines:
@@ -1968,7 +1976,7 @@ SHOWN_LATE_MS = (
 )  # two detector runs and some: a trade shown later than this was not seen in time
 
 
-def import_findings(lab_dir, items, source="backtest"):
+def import_findings(reviews_dir, items, source="backtest"):
     """A run of one source (a posted book, the detector): its findings replace the ones of the same source the
     trader has not touched yet; a finding taken or set aside keeps its state, and the other source's findings stay. Returns the
     counts."""
@@ -1981,7 +1989,7 @@ def import_findings(lab_dir, items, source="backtest"):
         _finding(dict(x, source=source) if isinstance(x, dict) else x) for x in items
     ]
     with _lock:
-        old = {x["id"]: x for x in findings(lab_dir)}
+        old = {x["id"]: x for x in findings(reviews_dir)}
         fresh_ids = {x["id"] for x in fresh}
         kept = [
             x
@@ -2240,9 +2248,9 @@ def import_findings(lab_dir, items, source="backtest"):
                 x = dict(x, shownLate=was["shownLate"])
             out.append(dict(x, foundAt=found_at))
             added += 0 if x["id"] in old else 1
-        _write_findings(lab_dir, out)
+        _write_findings(reviews_dir, out)
         if source == "live":
-            _log_moments(lab_dir, old, out, guards)
+            _log_moments(reviews_dir, old, out, guards)
     # the trader (2026-10-20): "losing trades going directly to review, that should be removed, I will choose what I
     # review": nothing goes to Reviews by itself; NEXUS_AUTO_TAKE=1 brings it back
     auto = 0
@@ -2258,18 +2266,18 @@ def import_findings(lab_dir, items, source="backtest"):
                 and isinstance(r, (int, float))
                 and r < 0
             ):
-                if _take_quietly(lab_dir, x["id"]):
+                if _take_quietly(reviews_dir, x["id"]):
                     auto += 1
     return {"findings": len(out), "added": added, "kept": len(kept), "toReview": auto}
 
 
-def _set_finding(lab_dir, fid, fn):
+def _set_finding(reviews_dir, fid, fn):
     with _lock:
-        items = findings(lab_dir)
+        items = findings(reviews_dir)
         for i, x in enumerate(items):
             if x.get("id") == fid:
                 items[i] = fn(dict(x))
-                _write_findings(lab_dir, items)
+                _write_findings(reviews_dir, items)
                 return items[i]
     raise StoreError("unknown finding")
 
@@ -2301,18 +2309,18 @@ TICK_DAYS = 30
 
 def coin_tick(coin, minutes, before):
     """The coin's tick for the strict player: the smallest price step of its 1m candles over the 30 days before `before`
-    (lab_result.tick_of_rows). Kept per coin once it is read from a full month."""
+    (position_result.tick_of_rows). Kept per coin once it is read from a full month."""
     if coin in _TICKS:
         return _TICKS[coin]
     rows = minutes(coin, int(before) - TICK_DAYS * 86400000, int(before)) or []
-    tick = lab_result.tick_of_rows(rows)
+    tick = position_result.tick_of_rows(rows)
     if tick and len(rows) >= TICK_DAYS * 1440 // 2:
         _TICKS[coin] = tick
     return tick
 
 
 def outcome_from_minutes(f, rows, now, tick=None, holes=None):
-    """Task 2.10: how a system trade went, played by the strict player of the backtest (lab_result.play_strict), on the 1m
+    """Task 2.10: how a system trade went, played by the strict player of the backtest (position_result.play_strict), on the 1m
     candles [[t, o, h, l, c, v], ...] from its order. A trade in at its order (live state "active") is a market entry, filled
     at the open of the order's minute. An order that waits (live state "entry") is a limit, filled at the first minute that
     trades through it. The stop counts on a touch and fills at the worse of the stop and the minute's open, the target on a
@@ -2331,10 +2339,10 @@ def outcome_from_minutes(f, rows, now, tick=None, holes=None):
     start = int(f["orderAt"])
     market = (f.get("live") or {}).get("state") != "entry"
     holes = list(getattr(rows, "holes", ()) if holes is None else holes)
-    tick = tick or lab_result.tick_of_rows(rows)
+    tick = tick or position_result.tick_of_rows(rows)
     if not tick:
         return None
-    got = lab_result.play_strict(
+    got = position_result.play_strict(
         rows, side, start, entry, stop, target, market, holes, tick, None
     )
     filled = None
@@ -2366,14 +2374,14 @@ def outcome_from_minutes(f, rows, now, tick=None, holes=None):
     return None
 
 
-def place_exits(lab_dir, minutes, now=None, limit=50):
+def place_exits(reviews_dir, minutes, now=None, limit=50):
     """A forward trade the detector ended carries the open of the 5m candle its exit fell in (16:00 for a target touched
     at 16:02): the exit is put on its 1m minute, once, when the minutes agree on the exit. A trade a time exit closed (the
     engine's 36 hours) opens again and runs to its stop or target. Returns the ids changed."""
     now = int(time.time() * 1000) if now is None else now
     todo = [
         x
-        for x in findings(lab_dir)
+        for x in findings(reviews_dir)
         if x.get("source") == "live"
         and x.get("entry")
         and (x.get("result") or {}).get("exit")
@@ -2422,7 +2430,7 @@ def place_exits(lab_dir, minutes, now=None, limit=50):
     if not got:
         return []
     with _lock:
-        items = findings(lab_dir)
+        items = findings(reviews_dir)
         for i, x in enumerate(items):
             g = got.get(x["id"])
             if not g:
@@ -2437,18 +2445,18 @@ def place_exits(lab_dir, minutes, now=None, limit=50):
                     result=g["result"],
                     live=dict(x.get("live") or {}, state="closed"),
                 )
-        _write_findings(lab_dir, items)
+        _write_findings(reviews_dir, items)
     return list(got)
 
 
-def settle_live(lab_dir, minutes, now=None):
+def settle_live(reviews_dir, minutes, now=None):
     """The trader: "it shows trades that already closed as still in trade": the server ends every open forward trade itself
     from the stored 1m candles (minutes(coin, from, to) -> rows), whatever the detector last said and however old the trade
     is (the detector reads only its window). A loss goes to review as at import. Returns the trades ended."""
     now = int(time.time() * 1000) if now is None else now
     opened = [
         x
-        for x in findings(lab_dir)
+        for x in findings(reviews_dir)
         if x.get("source") == "live"
         and x.get("entry")
         and not (x.get("result") or {}).get("exit")
@@ -2471,7 +2479,7 @@ def settle_live(lab_dir, minutes, now=None):
     if not ended:
         return []
     with _lock:
-        items = findings(lab_dir)
+        items = findings(reviews_dir)
         for i, x in enumerate(items):
             g = ended.get(x["id"])
             if not g or (x.get("result") or {}).get("exit"):
@@ -2488,9 +2496,9 @@ def settle_live(lab_dir, minutes, now=None):
                     x,
                     live=dict(x.get("live") or {}, state="active", since=g["filledAt"]),
                 )
-        _write_findings(lab_dir, items)
+        _write_findings(reviews_dir, items)
     for fid, g in ended.items():
-        x = next((f for f in findings(lab_dir) if f["id"] == fid), None)
+        x = next((f for f in findings(reviews_dir) if f["id"] == fid), None)
         if (
             g["exit"]
             and x
@@ -2500,7 +2508,7 @@ def settle_live(lab_dir, minutes, now=None):
             and g["R"] < 0
             and os.environ.get("NEXUS_AUTO_TAKE") == "1"  # off, the trader chooses
         ):
-            _take_quietly(lab_dir, fid)
+            _take_quietly(reviews_dir, fid)
     return [fid for fid, g in ended.items() if g["exit"]]
 
 
@@ -2512,10 +2520,10 @@ def _review_name(setup, n=120):
     return cut if len(cut) >= 20 else s[:n]
 
 
-def _take_quietly(lab_dir, fid):
+def _take_quietly(reviews_dir, fid):
     """A forward loss to review; one that cannot be taken never stops the import or the settling."""
     try:
-        take_finding(lab_dir, fid, auto=True)
+        take_finding(reviews_dir, fid, auto=True)
         return True
     except Exception as e:  # noqa: BLE001 - logged by the caller's next run, the trade stays in Forward
         logging.getLogger("nexus").warning(
@@ -2524,20 +2532,20 @@ def _take_quietly(lab_dir, fid):
         return False
 
 
-def untake_finding(lab_dir, fid):
+def untake_finding(reviews_dir, fid):
     """The trader: "I want to be able to remove it from review as well, and not delete the trade itself": the review copy
     goes to the bin (Restore brings it back), the system's trade stays in Forward or Backtest, ready to be added again, and a
     loss taken out is not sent back to review by itself."""
-    x = next((f for f in findings(lab_dir) if f.get("id") == fid), None)
+    x = next((f for f in findings(reviews_dir) if f.get("id") == fid), None)
     if x is None:
         raise StoreError("unknown finding")
     if x.get("tradeId"):
         try:
-            delete(lab_dir, x["tradeId"])
+            delete(reviews_dir, x["tradeId"])
         except StoreError:
             pass  # the review was gone already
     return _set_finding(
-        lab_dir,
+        reviews_dir,
         fid,
         lambda f: dict(
             {
@@ -2551,15 +2559,15 @@ def untake_finding(lab_dir, fid):
     )
 
 
-def take_finding(lab_dir, fid, auto=False):
+def take_finding(reviews_dir, fid, auto=False):
     """The trader takes a finding to the review: a new trade of their own at its position, named as its setup, waiting for Go. The finding remembers the trade."""
-    x = next((f for f in findings(lab_dir) if f.get("id") == fid), None)
+    x = next((f for f in findings(reviews_dir) if f.get("id") == fid), None)
     if x is None:
         raise StoreError("unknown finding")
     if x.get("status") == "taken" and x.get("tradeId"):
-        return x, get(lab_dir, x["tradeId"])
+        return x, get(reviews_dir, x["tradeId"])
     trade = create(
-        lab_dir,
+        reviews_dir,
         {
             "coin": x["coin"],
             "tf": x["tf"],
@@ -2577,7 +2585,7 @@ def take_finding(lab_dir, fid, auto=False):
         },
     )
     done = _set_finding(
-        lab_dir,
+        reviews_dir,
         fid,
         lambda f: dict(
             f,
@@ -2590,21 +2598,21 @@ def take_finding(lab_dir, fid, auto=False):
     return done, trade
 
 
-def dismiss_finding(lab_dir, fid, why):
+def dismiss_finding(reviews_dir, fid, why):
     """Not the trader's setup, with the reason in their words (what the finder must learn)."""
     why = _text(why or "", 400).strip()
     if not why:
         raise StoreError("say why it is not your setup")
     return _set_finding(
-        lab_dir,
+        reviews_dir,
         fid,
         lambda f: dict(f, status="not mine", why=why, dismissedAt=_now()),
     )
 
 
-def reopen_finding(lab_dir, fid):
+def reopen_finding(reviews_dir, fid):
     return _set_finding(
-        lab_dir,
+        reviews_dir,
         fid,
         lambda f: {
             k: v
@@ -2629,26 +2637,26 @@ FRESH_FILES = (
 )
 
 
-def start_fresh(lab_dir, backup_dir):
+def start_fresh(reviews_dir, backup_dir):
     import shutil
 
     with _lock:
         os.makedirs(backup_dir, exist_ok=True)
         for name in FRESH_FILES:
-            src = os.path.join(lab_dir, name)
+            src = os.path.join(reviews_dir, name)
             if os.path.exists(src):
                 shutil.copy2(src, os.path.join(backup_dir, name))
-        old = findings(lab_dir)
+        old = findings(reviews_dir)
         kept = [x for x in old if x.get("source") != "live"]
-        _write_findings(lab_dir, kept)
-        path, log = _paths(lab_dir)
+        _write_findings(reviews_dir, kept)
+        path, log = _paths(reviews_dir)
         tmp = path + ".tmp"
         with open(tmp, "w", encoding="utf-8") as f:
             json.dump([], f)
         replace_file(tmp, path)
         for name in FRESH_FILES[2:]:
             try:
-                os.remove(os.path.join(lab_dir, name))
+                os.remove(os.path.join(reviews_dir, name))
             except FileNotFoundError:
                 pass
         return {"forward": len(old) - len(kept), "kept": len(kept)}

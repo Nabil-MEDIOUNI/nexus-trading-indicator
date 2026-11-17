@@ -377,7 +377,7 @@
       // a replay keeps its moment and its play across a timeframe switch (the trader looks deeper without losing the place)
       // a chart of the past stays one: asked with an end in the past, or a replay on one kept across a switch (2026-10-04: the
       // replay's reach, the moment plus 400 candles, capped at now, made a review chart live, its higher timeframes from today)
-      // o.fresh: another trade (the Lab): nothing of the replay before is kept
+      // o.fresh: another trade (Reviews): nothing of the replay before is kept
       const pending = !o.fresh && !rp.on && state.pendingWas && coin === state.coin ? state.pendingWas : null; // a replay a load in progress was to place
       const keepPast = (Number.isFinite(o.until) && o.until < Date.now()) || (!o.fresh && (rp.on || pending) && state.live === false && coin === state.coin);
       const was = !o.fresh && rp.on && state.bars.length && coin === state.coin ? { t: rp.moment, playing: !!rp.timer, speed: rp.speed || 1 } : pending ? pending : Number.isFinite(o.replayAt) ? { t: o.replayAt, playing: false, speed: 1 } : null;

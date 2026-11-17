@@ -49,16 +49,16 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
 import candle_store
 import kraken_history
-import lab_claude
-import lab_eyes
-import lab_result
+import reviews_claude
+import reviews_eyes
+import position_result
 import edge_stats
 import trader_book
-import lab_store
+import reviews_store
 import live_detect
 import notify
 import console_log
-import lab_reviewer
+import reviews_reviewer
 import market_map
 import trade_watch
 import http_utils
@@ -186,7 +186,7 @@ def save_drawings(coin, drawings):
         tmp = path + ".tmp"
         with open(tmp, "w", encoding="utf-8") as f:
             json.dump(drawings, f)
-        lab_store.replace_file(tmp, path)
+        reviews_store.replace_file(tmp, path)
     return len(drawings)
 
 
@@ -218,7 +218,7 @@ _settings_lock = threading.Lock()
 
 def load_settings(strict=False):
     got = (
-        lab_store.read_strict(SETTINGS_FILE, {})
+        reviews_store.read_strict(SETTINGS_FILE, {})
         if strict
         else read_json_file(SETTINGS_FILE, {})
     )
@@ -294,14 +294,17 @@ def set_settings(body):
             if s is None or len(s) > 200 or any(not isinstance(x, str) for x in s):
                 raise HttpError(400, "bad_request", "Retired: a list of setup names.")
             cur["retired"] = sorted(
-                {lab_claude.plain_text(lab_store._text(x, 120)).strip() for x in s}
+                {
+                    reviews_claude.plain_text(reviews_store._text(x, 120)).strip()
+                    for x in s
+                }
                 - {""}
             )
         os.makedirs(os.path.dirname(SETTINGS_FILE), exist_ok=True)
         tmp = SETTINGS_FILE + ".tmp"
         with open(tmp, "w", encoding="utf-8") as f:
             json.dump(cur, f, indent=1)
-        lab_store.replace_file(tmp, SETTINGS_FILE)
+        reviews_store.replace_file(tmp, SETTINGS_FILE)
     return cur
 
 
@@ -354,15 +357,15 @@ def watch_items(items):
 
 
 def settle_live():
-    """Ends every open forward trade the stored minutes have ended (lab_store.settle_live). One at a time."""
+    """Ends every open forward trade the stored minutes have ended (reviews_store.settle_live). One at a time."""
     if not _settle_lock.acquire(blocking=False):
         return []
     try:
         _settled["at"] = time.time()
-        lab_store.place_exits(
-            LAB_DIR, minutes_of
+        reviews_store.place_exits(
+            REVIEWS_DIR, minutes_of
         )  # every exit on its minute, no time exit
-        got = lab_store.settle_live(LAB_DIR, minutes_of)
+        got = reviews_store.settle_live(REVIEWS_DIR, minutes_of)
         if got and REVIEWER is not None:
             REVIEWER.poke()  # a loss may have gone to review
         return got
@@ -374,12 +377,12 @@ def settle_live():
 # everywhere, and a touch of wick is well enough": the stored minutes come once a minute and the page asks every 30 seconds, so a
 # close showed 1 to 3 minutes late. While the trader's book holds an open trade, its coin's newest minutes, the one still forming
 # included (a wick that touched is a touch), are read from Kraken every 10 seconds and the trade ends at once; the stored minutes
-# stay the record and the check (lab_store.place_exits puts every exit on its minute).
+# stay the record and the check (reviews_store.place_exits puts every exit on its minute).
 FAST_SETTLE_S = 10
 
 
 def tail_minutes(coins, now=None):
-    """minutes(coin, frm, to) for lab_store.settle_live: the stored minutes, and for `coins` the last 10 minutes from Kraken with
+    """minutes(coin, frm, to) for reviews_store.settle_live: the stored minutes, and for `coins` the last 10 minutes from Kraken with
     the one still forming."""
 
     def minutes(coin, frm, to):
@@ -429,7 +432,7 @@ def settle_mine():
     if not coins or not _settle_lock.acquire(blocking=False):
         return []
     try:
-        got = lab_store.settle_live(LAB_DIR, tail_minutes(coins))
+        got = reviews_store.settle_live(REVIEWS_DIR, tail_minutes(coins))
     finally:
         _settle_lock.release()
     if got:
@@ -618,7 +621,7 @@ def day_log(day=None):
     inside = lambda t: isinstance(t, (int, float)) and t0 <= t < t1  # noqa: E731
     runs = [
         r
-        for r in _jsonl(os.path.join(LAB_DIR, "detector-runs.jsonl"))
+        for r in _jsonl(os.path.join(REVIEWS_DIR, "detector-runs.jsonl"))
         if inside(r.get("at"))
     ]
     events = []
@@ -639,7 +642,7 @@ def day_log(day=None):
                     "text": f"A check found {r['added']} new {'row' if r['added'] == 1 else 'rows'}",
                 }
             )
-    for m in _jsonl(os.path.join(LAB_DIR, "live-moments.jsonl")):
+    for m in _jsonl(os.path.join(REVIEWS_DIR, "live-moments.jsonl")):
         if inside(m.get("t")):
             events.append(m)
     # which rows were the trader's own (the book took them), so the log can show them apart
@@ -752,7 +755,9 @@ def check_finding(fid):
     """The trader: "review it, make sure it's accurate": a system trade read again on the 1m candles. From the order (a
     market entry at the confirmation's close) the first minute that reaches the stop or the target ends it; a minute that
     reaches both counts the stop (the journal's rule). The answer says what the candles say and whether the record agrees."""
-    f = next((x for x in lab_store.findings(LAB_DIR) if x.get("id") == fid), None)
+    f = next(
+        (x for x in reviews_store.findings(REVIEWS_DIR) if x.get("id") == fid), None
+    )
     if f is None:
         raise HttpError(404, "not_found", "No such trade.")
     side, entry, stop, target = (
@@ -772,8 +777,8 @@ def check_finding(fid):
     if not rows:
         return {"checked": False, "why": "no 1m candles"}
     got = (
-        lab_store.outcome_from_minutes(
-            f, rows, now, lab_store.coin_tick(f["coin"], minutes_of, start)
+        reviews_store.outcome_from_minutes(
+            f, rows, now, reviews_store.coin_tick(f["coin"], minutes_of, start)
         )
         or {}
     )
@@ -956,10 +961,10 @@ def start_fresh(body):
     if os.path.exists(SETTINGS_FILE):
         shutil.copy2(SETTINGS_FILE, os.path.join(backup, "settings.json"))
     try:
-        reviews = len(lab_store.load(LAB_DIR))
+        reviews = len(reviews_store.load(REVIEWS_DIR))
     except Exception:  # noqa: BLE001 (a file that cannot be read is still backed up and cleared)
         reviews = 0
-    got = lab_call(lab_store.start_fresh, backup)
+    got = reviews_call(reviews_store.start_fresh, backup)
     now_ms = int(time.time() * 1000)
     set_settings({"account": {"startAt": now_ms}})
     _MEMO.clear()
@@ -978,12 +983,12 @@ def start_fresh(body):
     }
 
 
-NOTIFIER = None  # set where the detector starts (notify.Notifier on LAB_DIR)
+NOTIFIER = None  # set where the detector starts (notify.Notifier on REVIEWS_DIR)
 
 
 def visible_findings():
     """The findings the pages read: the archived forward trades left out."""
-    return [f for f in lab_call(lab_store.findings) if not archived(f)]
+    return [f for f in reviews_call(reviews_store.findings) if not archived(f)]
 
 
 def forward_findings():
@@ -995,12 +1000,12 @@ def forward_findings():
 # the trader: "it was forming since 11 a.m. Then boom, it was added to a trade ... it entered long time ago": a setup that
 # joined the detector during the day (ATOM L201, used at 15:01 on 2026-10-21) brought that day's trades from before it ran, its
 # 11:40 order shown at 15:06 as a forward trade already near its stop. The forward test holds what the system took live: each
-# setup's first moment live is kept (data/lab/setup-since.json, stamped the first time the server sees its key) and a trade
+# setup's first moment live is kept (data/reviews/setup-since.json, stamped the first time the server sees its key) and a trade
 # ordered before it never enters.
 def _since_path():
     return os.path.join(
-        LAB_DIR, "setup-since.json"
-    )  # LAB_DIR is set further down (and by the tests)
+        REVIEWS_DIR, "setup-since.json"
+    )  # REVIEWS_DIR is set further down (and by the tests)
 
 
 def setup_since(now=None):
@@ -1019,7 +1024,7 @@ def setup_since(now=None):
         tmp = path + ".tmp"
         with open(tmp, "w", encoding="utf-8") as fh:
             json.dump(have, fh, indent=1, sort_keys=True)
-        lab_store.replace_file(tmp, path)
+        reviews_store.replace_file(tmp, path)
     return have
 
 
@@ -1049,7 +1054,7 @@ def drop_before_live(items):
         k = finding_key(x) if isinstance(x, dict) else None
         if k and x.get("entry") and (x.get("orderAt") or 0) < since.get(k, 0):
             if have is None:
-                have = {f.get("id") for f in lab_store.findings(LAB_DIR)}
+                have = {f.get("id") for f in reviews_store.findings(REVIEWS_DIR)}
             if x.get("id") not in have:
                 continue
         out.append(x)
@@ -1068,7 +1073,7 @@ def drop_retired(items):
     retired = set(load_settings().get("retired") or [])
     if not retired:
         return items
-    have = {x.get("id") for x in lab_store.findings(LAB_DIR)}
+    have = {x.get("id") for x in reviews_store.findings(REVIEWS_DIR)}
     return [
         x
         for x in items
@@ -1097,13 +1102,13 @@ def _stem(name):
 
 def setup_records():
     found, mine = {}, {}
-    for f in lab_store.findings(LAB_DIR):
+    for f in reviews_store.findings(REVIEWS_DIR):
         name = (f.get("setup") or "").replace(" (forming)", "").replace(" (near)", "")
         if not name:
             continue
         r = (f.get("result") or {}).get("R")
         found.setdefault(name, []).append(r if isinstance(r, (int, float)) else None)
-    for t in lab_store.load(LAB_DIR):
+    for t in reviews_store.load(REVIEWS_DIR):
         if t.get("deletedAt") or t.get("source") != "mine" or not t.get("name"):
             continue
         r = (t.get("result") or {}).get("R")
@@ -1127,7 +1132,7 @@ def setup_records():
 def similar_trades(trade_id):
     """The trades that carry the same name as this one: the trader's own (each listed) and Found's record under the name,
     exact or by its stem (the name before ", target")."""
-    trades = lab_store.load(LAB_DIR)
+    trades = reviews_store.load(REVIEWS_DIR)
     t = next((x for x in trades if x.get("id") == trade_id), None)
     if t is None:
         raise HttpError(404, "not_found", "No such trade.")
@@ -1175,7 +1180,7 @@ _alerts_lock = threading.Lock()
 
 def load_alerts(strict=False):
     items = (
-        lab_store.read_strict(ALERTS_FILE, [])
+        reviews_store.read_strict(ALERTS_FILE, [])
         if strict
         else read_json_file(ALERTS_FILE, [])
     )
@@ -1187,7 +1192,7 @@ def _write_alerts(items):
     tmp = ALERTS_FILE + ".tmp"
     with open(tmp, "w", encoding="utf-8") as f:
         json.dump(items, f)
-    lab_store.replace_file(tmp, ALERTS_FILE)
+    reviews_store.replace_file(tmp, ALERTS_FILE)
 
 
 def set_alert(body):
@@ -1199,7 +1204,9 @@ def set_alert(body):
         raise HttpError(400, "bad_request", "Unknown coin.")
     if not _is_number(price) or not price > 0:
         raise HttpError(400, "bad_request", "An alert needs a price above zero.")
-    name = lab_claude.plain_text(lab_store._text(body.get("name") or "", 60)).strip()
+    name = reviews_claude.plain_text(
+        reviews_store._text(body.get("name") or "", 60)
+    ).strip()
     with _alerts_lock:
         items = load_alerts(strict=True)
         aid = body.get("id") if isinstance(body.get("id"), str) else None
@@ -1398,7 +1405,7 @@ def _recover_journal():
     tmp = JOURNAL_FILE + ".tmp"
     with open(tmp, "w", encoding="utf-8") as f:
         json.dump(recovered, f, indent=2)
-    lab_store.replace_file(tmp, JOURNAL_FILE)
+    reviews_store.replace_file(tmp, JOURNAL_FILE)
     log.warning("journal.json was unreadable, restored %d trades", len(recovered))
     return recovered
 
@@ -1424,7 +1431,7 @@ def read_json_file(path, default):
 
 # ---- the trader's data (Settings): everything personal exported as one file, or deleted for good on a typed word. The
 # market data (the candle store, the history, the map) is public and stays.
-PERSONAL_LAB_FILES = (
+PERSONAL_REVIEWS_FILES = (
     "trades.json",
     "trades-log.jsonl",
     "common-ground.json",
@@ -1435,14 +1442,16 @@ PERSONAL_LAB_FILES = (
 
 
 def export_data():
-    lab = {}
+    reviews = {}
     for name in ("trades.json", "common-ground.json", "system-notes.json"):
-        lab[name.rsplit(".", 1)[0]] = read_json_file(os.path.join(LAB_DIR, name), [])
+        reviews[name.rsplit(".", 1)[0]] = read_json_file(
+            os.path.join(REVIEWS_DIR, name), []
+        )
     return {
         "exportedAt": int(time.time() * 1000),
         "about": "Everything the Nexus Cockpit keeps about you: the journal, the reviews with their talks and versions, the setups' scripts and what the system missed. The market data is public and not in it.",
         "journal": load_journal(),
-        "review": lab,
+        "review": reviews,
     }
 
 
@@ -1472,8 +1481,8 @@ def delete_data(body):
                 (kept if os.path.isdir(folder) else gone).append(
                     os.path.basename(folder)
                 )
-        for name in PERSONAL_LAB_FILES:
-            remove(os.path.join(LAB_DIR, name), "lab/" + name)
+        for name in PERSONAL_REVIEWS_FILES:
+            remove(os.path.join(REVIEWS_DIR, name), "reviews/" + name)
     log.warning(
         "the trader deleted everything personal: %s%s",
         ", ".join(gone) or "nothing was there",
@@ -1487,7 +1496,7 @@ _MEMO = {}
 
 def memo(name, build):
     """An answer computed from the findings, kept until the findings file changes (Live and the pages poll it)."""
-    key = lab_store.findings_key(LAB_DIR)
+    key = reviews_store.findings_key(REVIEWS_DIR)
     hit = _MEMO.get(name)
     if key is not None and hit and hit[0] == key:
         return hit[1]
@@ -1500,7 +1509,7 @@ def report_trades():
     """The trader's own trades with a result, for the Reports: the reviewed trades whose position is locked (their result
     is in R without fees) and the journal's closed trades (their R after fees, as the Journal shows it)."""
     out = []
-    for t in lab_store.load(LAB_DIR):
+    for t in reviews_store.load(REVIEWS_DIR):
         r = t.get("result") or {}
         if (
             t.get("source") == "mine"
@@ -1631,14 +1640,14 @@ def save_journal(entries):
         shutil.copyfile(
             JOURNAL_FILE, JOURNAL_FILE + ".bak"
         )  # one step back if an edit or delete was a mistake
-    lab_store.replace_file(tmp, JOURNAL_FILE)
+    reviews_store.replace_file(tmp, JOURNAL_FILE)
 
 
-# ---- the Lab (): every trade the trader reviews, the rules' setups and the trader's own (server/lab_store.py),
-# and the conversation with Claude about each one (server/lab_claude.py builds what Claude reads).
-LAB_DIR = os.path.join(JOURNAL_DIR, "lab")
+# ---- Reviews (): every trade the trader reviews, the rules' setups and the trader's own (server/reviews_store.py),
+# and the conversation with Claude about each one (server/reviews_claude.py builds what Claude reads).
+REVIEWS_DIR = os.path.join(JOURNAL_DIR, "reviews")
 CLAUDE_CMD = os.environ.get("NEXUS_CLAUDE_CMD", "claude")  # tests set a stand-in
-CLAUDE_MODEL = "claude-opus-5-5"  # the Lab's Claude: Opus 5.5, named, never the CLI's default (the trader, 2026-10-04)
+CLAUDE_MODEL = "claude-opus-5-5"  # Reviews' Claude: Opus 5.5, named, never the CLI's default (the trader, 2026-10-04)
 CLAUDE_EFFORT = (
     "high"  # it observes and speaks with high effort (the trader, 2026-10-04)
 )
@@ -1716,7 +1725,7 @@ def ask_claude(prompt, look_in=None, effort=None):
             stderr=subprocess.PIPE,
             text=True,
             encoding="utf-8",
-            cwd=look_in or LAB_DIR,
+            cwd=look_in or REVIEWS_DIR,
         )
     except (OSError, subprocess.SubprocessError) as e:
         raise HttpError(
@@ -1761,16 +1770,18 @@ def ask_claude(prompt, look_in=None, effort=None):
             f"Claude did not answer (exit {p.returncode}): {why[:160]}",
         )
     # no dash and no semicolon in anything the application shows, whichever prompt asked
-    return lab_claude.plain_text(text)
+    return reviews_claude.plain_text(text)
 
 
-def lab_call(fn, *args):
-    """A Lab store call; its refusals become 400 (404 for a trade that does not exist), in the trader's words."""
+def reviews_call(fn, *args):
+    """A Reviews store call; its refusals become 400 (404 for a trade that does not exist), in the trader's words."""
     try:
-        return fn(LAB_DIR, *args)
-    except lab_store.StoreUnavailable as e:  # the server's trouble, not the request's
+        return fn(REVIEWS_DIR, *args)
+    except (
+        reviews_store.StoreUnavailable
+    ) as e:  # the server's trouble, not the request's
         raise HttpError(503, "store_unavailable", str(e)) from None
-    except lab_store.StoreError as e:
+    except reviews_store.StoreError as e:
         raise HttpError(
             404 if str(e) == "unknown trade" else 400, "bad_request", str(e)
         ) from None
@@ -1784,15 +1795,15 @@ def phrase(body):
         raise HttpError(
             400, "bad_request", "Write a few words first (at most 4000 characters)."
         )
-    trade = lab_call(lab_store.get, body.get("id"))
-    prompt = lab_claude.phrase_prompt(
+    trade = reviews_call(reviews_store.get, body.get("id"))
+    prompt = reviews_claude.phrase_prompt(
         trade, text, story_=trade_story(trade), **claude_picture(trade)
     )
     return {"text": ask_claude(prompt)}
 
 
 def play_position(coin, p, market=False):
-    """How a position did on the Kraken history: 1m candles from its entry, up to 7 days (lab_result.py). market: a rules
+    """How a position did on the Kraken history: 1m candles from its entry, up to 7 days (position_result.py). market: a rules
     setup, in at its entry moment."""
     rows, start, end = (
         [],
@@ -1807,11 +1818,11 @@ def play_position(coin, p, market=False):
         got = candles().get(coin, "1m", start, stop, with_forming=False)
         rows += got.get("candles", []) if isinstance(got, dict) else got
         holes += got.get("holes", []) if isinstance(got, dict) else []
-        res = lab_result.play(rows, *args, market=market, holes=holes)
+        res = position_result.play(rows, *args, market=market, holes=holes)
         if res["exit"] in ("stop", "target", "unknown"):
             return res
         start = stop + 60000
-    return lab_result.play(rows, *args, market=market, holes=holes)
+    return position_result.play(rows, *args, market=market, holes=holes)
 
 
 def has_history():
@@ -1821,19 +1832,19 @@ def has_history():
     )
 
 
-def lab_trades():
+def reviews_trades():
     """Every trade of the Review tab. A rules setup gets its result under the trader's rule once: in at its entry moment
     and run to its stop or its target on the 1m history, no time exit (the study closed some at the day's end; what it did
     stays in rules.outcome). Only with the Kraken history at hand."""
     with _results_lock:  # the server starts on it (main); a page that asks meanwhile waits for the same pass, not a second one
-        return _lab_trades()
+        return _reviews_trades()
 
 
 _results_lock = threading.Lock()
 
 
-def _lab_trades():
-    trades = lab_call(lab_store.load)
+def _reviews_trades():
+    trades = reviews_call(reviews_store.load)
     todo = [
         t
         for t in trades
@@ -1847,8 +1858,8 @@ def _lab_trades():
         except Exception as e:  # noqa: BLE001 - one setup without candles never stops the list
             log.warning("no result for %s: %s", t["id"], e)
             continue
-        lab_call(lab_store.set_ran, t["id"], res)
-    return lab_call(lab_store.load)
+        reviews_call(reviews_store.set_ran, t["id"], res)
+    return reviews_call(reviews_store.load)
 
 
 def _position(x):
@@ -1873,14 +1884,14 @@ def read_trade(body):
     and the trader's drawings) and how each did on the Kraken history."""
     if not isinstance(body, dict):
         raise HttpError(400, "bad_request", "Send the trade's id.")
-    trade = lab_call(lab_store.get, body.get("id"))
+    trade = reviews_call(reviews_store.get, body.get("id"))
     positions = [_position(x) for x in (body.get("positions") or [])][:20]
     drawings = body.get("drawings") if isinstance(body.get("drawings"), list) else None
     out, chart_now_ = [], trade_chart(trade)
     for p in [
         {k: trade[k] for k in ("side", "entryTime", "entry", "stop", "target")}
     ] + positions:
-        read = lab_claude.entry_read(p, chart_now_, drawings)
+        read = reviews_claude.entry_read(p, chart_now_, drawings)
         # the setup itself is in at its entry moment; a position the trader drew waits for its price
         read["result"] = play_position(
             trade["coin"], p, market=not out and trade["source"] == "rules"
@@ -1891,8 +1902,8 @@ def read_trade(body):
             trade_surroundings(
                 trade,
                 lambda *a: {
-                    "moments": lab_eyes.moments(*a),
-                    "fill": lab_eyes.fill_at(a[0], a[2]),  # where the order filled
+                    "moments": reviews_eyes.moments(*a),
+                    "fill": reviews_eyes.fill_at(a[0], a[2]),  # where the order filled
                 },
             )
             or {}
@@ -1905,13 +1916,13 @@ def read_trade(body):
         "lessons": out[1:],
         "moments": both.get("moments") or [],
         "fill": both.get("fill"),
-        "orderAt": lab_eyes.order_at(trade),
+        "orderAt": reviews_eyes.order_at(trade),
     }
 
 
 def lock_trade(body):
     """The trader's own trade locked: its position fixed and its result worked out; or unlocked again."""
-    trade = lab_call(lab_store.get, (body or {}).get("id"))
+    trade = reviews_call(reviews_store.get, (body or {}).get("id"))
     locked = bool((body or {}).get("locked"))
     if locked and trade.get("ready") is False:  # a trade not read yet is not locked
         raise HttpError(
@@ -1947,13 +1958,13 @@ def lock_trade(body):
             409,
             "not_ready",
             "The 1m candles from "
-            + lab_eyes.berlin(result["from"])
+            + reviews_eyes.berlin(result["from"])
             + " Berlin"
             + " are not in the history yet, so the result cannot be known. Lock it again once they are in.",
         )
     # without a history at all (a test or probe server, NEXUS_HISTORY=0) nothing can be known: the lock is kept with the result
     # "unknown", which the page says in words, never a result read from no minutes
-    return lab_call(lab_store.set_result, trade["id"], locked, result)
+    return reviews_call(reviews_store.set_result, trade["id"], locked, result)
 
 
 _work_lock = None  # the open lock file: this server does the computer's background work while it lives
@@ -2089,10 +2100,10 @@ def background_work(retry=60.0, started=None):
     # Runs the validated setups on the live candles every five minutes and keeps the Found list's live rows.
     if candles().local is not None and os.environ.get("NEXUS_LIVE_DETECT", "1") != "0":
         global DETECTOR, NOTIFIER
-        NOTIFIER = notify.Notifier(LAB_DIR)
+        NOTIFIER = notify.Notifier(REVIEWS_DIR)
         DETECTOR = live_detect.Detector(
             COCKPIT_DIR,
-            LAB_DIR,
+            REVIEWS_DIR,
             log=console_log.job("detector"),
             settle=settle_live,
             fresh=history_fresh,
@@ -2110,7 +2121,7 @@ def background_work(retry=60.0, started=None):
     # the trader (2026-10-20): "automatic review with Claude, that should be removed": off; NEXUS_AUTO_REVIEW=1 brings it back
     if os.environ.get("NEXUS_AUTO_REVIEW") == "1":
         global REVIEWER
-        REVIEWER = lab_reviewer.Reviewer(
+        REVIEWER = reviews_reviewer.Reviewer(
             pending_reviews,
             claude_review,
             workers=int(os.environ.get("NEXUS_REVIEW_WORKERS", "2")),
@@ -2121,7 +2132,7 @@ def background_work(retry=60.0, started=None):
 
 
 def trade_story(trade):
-    """What the price did before the entry (lab_claude.story), from the 60 candles of the trade's timeframe closed before it."""
+    """What the price did before the entry (reviews_claude.story), from the 60 candles of the trade's timeframe closed before it."""
     tf = str(trade.get("tf") or "15m").lower()
     ms = candle_store.TF_MS.get(tf)
     if not ms:
@@ -2133,7 +2144,7 @@ def trade_story(trade):
         log.warning("no story before the entry of %s: %s", trade.get("id"), e)
         return None
     rows = got.get("candles", []) if isinstance(got, dict) else got
-    st = lab_claude.story(trade, trade.get("entryChart"), rows)
+    st = reviews_claude.story(trade, trade.get("entryChart"), rows)
     if st is None:
         log.warning(
             "no story before the entry of %s: %d candles",
@@ -2171,7 +2182,7 @@ def market_around(trade, at, end):
         for k in tfs
     }
     out["state"] = MAP.state(trade["coin"], at)
-    # the 1H candles of the 30 days before the entry, for a level taken before the minutes read (lab_eyes.level_names)
+    # the 1H candles of the 30 days before the entry, for a level taken before the minutes read (reviews_eyes.level_names)
     try:
         if (
             has_history()
@@ -2188,27 +2199,27 @@ def market_around(trade, at, end):
 def trade_chart(trade):
     """The chart at the trade's entry as every reader takes it: the snapshot kept at Go with the trade's own position and
     its FVG, liquidity and S/R lists worked out fresh from every timeframe at the entry; the snapshot as it is without a history."""
-    return lab_claude.fresh_chart(
-        lab_claude.with_trade_position(trade.get("entryChart"), trade),
+    return reviews_claude.fresh_chart(
+        reviews_claude.with_trade_position(trade.get("entryChart"), trade),
         entry_state(trade),
     )
 
 
 def _store_candles(coin, tf, frm, to):
-    """The candle store's closed candles of a stretch, for lab_eyes (a take put on its minute)."""
+    """The candle store's closed candles of a stretch, for reviews_eyes (a take put on its minute)."""
     got = candles().get(coin, tf, frm, to, with_forming=False)
     return got.get("candles", []) if isinstance(got, dict) else got
 
 
 def trade_surroundings(trade, see=None):
-    """Everything around the trade for Claude (lab_eyes.surroundings): 1m candles from 30 hours before the entry to 2 days
+    """Everything around the trade for Claude (reviews_eyes.surroundings): 1m candles from 30 hours before the entry to 2 days
     after it, and the 5m, 15m and 1h candles before it."""
     if not has_history():
         return (
             None  # a test server, or no history yet: Claude works from the chart alone
         )
     at = int(trade["entryTime"])
-    lab_eyes.CANDLES = (
+    reviews_eyes.CANDLES = (
         _store_candles  # a take older than the minutes read, on its minute
     )
     get = lambda tf, frm, to: (  # noqa: E731
@@ -2233,12 +2244,12 @@ def trade_surroundings(trade, see=None):
         market = market_around(trade, at, end)
     except Exception as e:  # noqa: BLE001 (no map: the line is read from the candles and the chart alone)
         log.warning("no market map for %s: %s", trade.get("id"), e)
-    # see: another view of the same candles (lab_eyes.moments, the line of moments the page shows)
+    # see: another view of the same candles (reviews_eyes.moments, the line of moments the page shows)
     # the line of moments and the facts read the fresh chart, never the frozen snapshot
-    return (see or lab_eyes.surroundings)(trade, trade_chart(trade), m1, by, market)
+    return (see or reviews_eyes.surroundings)(trade, trade_chart(trade), m1, by, market)
 
 
-EYES_DIR = os.path.join(LAB_DIR, "eyes")
+EYES_DIR = os.path.join(REVIEWS_DIR, "eyes")
 
 
 def save_picture(trade_id, picture):
@@ -2299,7 +2310,7 @@ def entry_state(trade):
         return None
     # the version first: a state kept by an older engine is worked out again (v7: no RSI and no S/R channel), worked out to
     # when the order was set
-    key = f"v7|{trade['coin']}|{lab_eyes.order_at(trade)}|{float(trade['entry']):.10g}"
+    key = f"v7|{trade['coin']}|{reviews_eyes.order_at(trade)}|{float(trade['entry']):.10g}"
     path = os.path.join(
         EYES_DIR,
         "state-" + re.sub(r"[^A-Za-z0-9]+", "_", str(trade["id"]))[:80] + ".json",
@@ -2314,7 +2325,7 @@ def entry_state(trade):
                 "--no-warnings",
                 ENTRY_STATE,
                 trade["coin"],
-                str(lab_eyes.order_at(trade)),
+                str(reviews_eyes.order_at(trade)),
                 str(trade["entry"]),
             ],
             capture_output=True,
@@ -2328,12 +2339,12 @@ def entry_state(trade):
     if state:
         # a sweep the entry read could time only by an older candle (the history it reads) is put on its minute from the
         # store (LINK: a weekly level swept on Fri 5 Jun at 18:11 was said at the week's open)
-        lab_eyes.CANDLES = _store_candles
+        reviews_eyes.CANDLES = _store_candles
         for tf, f in state.items():
             span = {"15m": 15, "1h": 60, "4h": 240, "1d": 1440, "1w": 10080}.get(tf)
             for x in ((f or {}).get("liquidity") or {}).get("swept") or []:
                 if span and isinstance(x.get("sweptAt"), (int, float)):
-                    x["sweptAt"] = lab_eyes._to_minute(
+                    x["sweptAt"] = reviews_eyes._to_minute(
                         trade["coin"],
                         x["sweptAt"],
                         span * 60000,
@@ -2352,11 +2363,11 @@ def claude_picture(trade):
     return {
         "state": entry_state(trade),
         "around": trade_surroundings(trade),
-        "line": trade_surroundings(trade, lab_eyes.moments),
-        "ground": lab_store.ground(LAB_DIR),
+        "line": trade_surroundings(trade, reviews_eyes.moments),
+        "ground": reviews_store.ground(REVIEWS_DIR),
         "others": [
             t
-            for t in lab_store.load(LAB_DIR)
+            for t in reviews_store.load(REVIEWS_DIR)
             if t["id"] != trade["id"] and not t.get("deletedAt")
         ],
     }
@@ -2365,7 +2376,7 @@ def claude_picture(trade):
 def suggest(body, what):
     """Claude suggests three names for a trade's setup, or three lines of why for its grade, from the trade, the
     entry read, what the price did before the entry, the conversation and the names in use."""
-    trade = lab_call(lab_store.get, (body or {}).get("id"))
+    trade = reviews_call(reviews_store.get, (body or {}).get("id"))
     if what == "why" and not trade.get("grade"):
         raise HttpError(
             400,
@@ -2375,11 +2386,11 @@ def suggest(body, what):
     names = sorted(
         {
             t.get("name")
-            for t in lab_store.load(LAB_DIR)
+            for t in reviews_store.load(REVIEWS_DIR)
             if t.get("name") and not t.get("deletedAt")
         }
     )
-    text = lab_claude.suggest_prompt(
+    text = reviews_claude.suggest_prompt(
         trade, what, trade_story(trade), names, **claude_picture(trade)
     )
     # a list marker at the start goes ("1. ", "2) ", "- "), a line's own digits stay ("1H FVG reclaim", "121.27 swept")
@@ -2406,32 +2417,33 @@ def ask_about_trade(body):
         not isinstance(chart, dict) or len(json.dumps(chart)) > 60000
     ):
         raise HttpError(400, "bad_request", "chart must be the chart's snapshot.")
-    trade = lab_call(lab_store.get, body.get("id"))
+    trade = reviews_call(reviews_store.get, body.get("id"))
     dialog = list(trade.get("dialog") or [])
     now = int(time.time() * 1000)
     if message and message.strip():
         dialog.append(
             {"id": f"t{now}", "from": "trader", "text": message.strip(), "at": now}
         )
-        trade = lab_call(lab_store.update, trade["id"], {"dialog": dialog})
+        trade = reviews_call(reviews_store.update, trade["id"], {"dialog": dialog})
     if not any(m["from"] == "trader" for m in dialog):
         raise HttpError(400, "bad_request", "Write what you see first.")
     first = not any(m["from"] == "claude" for m in dialog)
     name = save_picture(trade["id"], picture) if picture else picture_of(trade["id"])
     reply = ask_claude(
-        lab_claude.prompt(
+        reviews_claude.prompt(
             trade,
             chart,
             first,
             trade_story(trade),
             picture=name,
-            candles=trade_surroundings(trade, lab_eyes.candles_text) or "(no candles)",
-            notes=lab_store.system_notes(LAB_DIR),
+            candles=trade_surroundings(trade, reviews_eyes.candles_text)
+            or "(no candles)",
+            notes=reviews_store.system_notes(REVIEWS_DIR),
             **claude_picture(trade),
         ),
         look_in=EYES_DIR if name else None,
     )
-    got = lab_claude.parse_reply(reply, int(trade["entryTime"]))
+    got = reviews_claude.parse_reply(reply, int(trade["entryTime"]))
     # the trader's Finish finishes the talk even when Claude forgets its DONE line
     finish = bool(body.get("finish")) or (message or "").strip().lower().startswith(
         "finish the talk now"
@@ -2459,15 +2471,19 @@ def ask_about_trade(body):
     if finish:  # the trader finished it, so the talk is wrapped up (Claude's DONE alone only proposes it)
         answer["wrapped"] = True
     if got["system"]:
-        lab_call(lab_store.add_system_notes, trade["id"], got["system"], answer["id"])
-    return lab_call(lab_store.update, trade["id"], {"dialog": dialog + [answer]})
+        reviews_call(
+            reviews_store.add_system_notes, trade["id"], got["system"], answer["id"]
+        )
+    return reviews_call(
+        reviews_store.update, trade["id"], {"dialog": dialog + [answer]}
+    )
 
 
 def flags_api(body=None):
     """The flags of Claude's: each with its trade's coin, side and moment, for the page's System fixes."""
-    trades = {t["id"]: t for t in lab_store.load(LAB_DIR)}
+    trades = {t["id"]: t for t in reviews_store.load(REVIEWS_DIR)}
     out = []
-    for x in lab_store.flags(LAB_DIR):
+    for x in reviews_store.flags(REVIEWS_DIR):
         t = trades.get(x.get("trade")) or {}
         out.append(
             dict(
@@ -2485,14 +2501,16 @@ def flags_api(body=None):
 def check_flag(body):
     """Check a flag again: the trade read with the code of now, and Claude says whether the flag still holds."""
     fid = (body or {}).get("id") if isinstance(body, dict) else None
-    flag = next((x for x in lab_store.flags(LAB_DIR) if x["id"] == fid), None)
+    flag = next((x for x in reviews_store.flags(REVIEWS_DIR) if x["id"] == fid), None)
     if not flag:
         raise HttpError(404, "not_found", "No such flag.")
-    trade = lab_call(lab_store.get, flag["trade"])
-    line = trade_surroundings(trade, lab_eyes.moments)
-    got = lab_claude.parse_flag_check(
+    trade = reviews_call(reviews_store.get, flag["trade"])
+    line = trade_surroundings(trade, reviews_eyes.moments)
+    got = reviews_claude.parse_flag_check(
         ask_claude(
-            lab_claude.flag_check_prompt(flag, trade, lab_claude.moments_text(line))
+            reviews_claude.flag_check_prompt(
+                flag, trade, reviews_claude.moments_text(line)
+            )
         )
     )
     if not got:
@@ -2503,7 +2521,9 @@ def check_flag(body):
         )
     status, why = got
     return {
-        "flags": lab_call(lambda d: lab_store.set_flags(d, [fid], status, checked=why))
+        "flags": reviews_call(
+            lambda d: reviews_store.set_flags(d, [fid], status, checked=why)
+        )
     }
 
 
@@ -2521,8 +2541,8 @@ def set_flags_api(body, status):
     if status == "not a bug" and not (b.get("reason") or "").strip():
         raise HttpError(400, "bad_request", "Say why it is not a bug.")
     return {
-        "flags": lab_call(
-            lambda d: lab_store.set_flags(
+        "flags": reviews_call(
+            lambda d: reviews_store.set_flags(
                 d, ids, status, fix=b.get("fix"), reason=b.get("reason")
             )
         )
@@ -2534,7 +2554,7 @@ def check_order(trade_id, changes):
     from the position's start, so the result, the fill and the reading agree. Refused in the trader's words otherwise."""
     if not isinstance(changes, dict) or changes.get("orderAt") is None:
         return
-    trade = lab_call(lab_store.get, trade_id)
+    trade = reviews_call(reviews_store.get, trade_id)
     if trade.get("source") == "rules" or not isinstance(
         changes["orderAt"], (int, float)
     ):
@@ -2558,9 +2578,9 @@ def check_order(trade_id, changes):
     m1 = (got.get("candles", []) if isinstance(got, dict) else got) or []
     if not m1:
         return
-    a, b = lab_eyes.fill_at(t, m1, order), lab_eyes.fill_at(t, m1, start)
+    a, b = reviews_eyes.fill_at(t, m1, order), reviews_eyes.fill_at(t, m1, start)
     if a != b:
-        clock = lambda ms: lab_eyes.berlin(ms, day=False)  # noqa: E731
+        clock = lambda ms: reviews_eyes.berlin(ms, day=False)  # noqa: E731
         if a is not None and a < start:
             msg = f"An order set at {clock(order)} fills at {clock(a)}, before the position starts. Move the position's start to it first."
         else:
@@ -2575,21 +2595,23 @@ def check_order(trade_id, changes):
 def ground_api(method, body, query):
     """What the trader and Claude agreed: the list, one more sentence (a rule when it names a setup), one removed."""
     if method == "GET":
-        return {"ground": lab_store.ground(LAB_DIR)}
+        return {"ground": reviews_store.ground(REVIEWS_DIR)}
     if method == "DELETE":
         return {
-            "ground": lab_call(lab_store.ground_remove, (query.get("id") or [""])[0])
+            "ground": reviews_call(
+                reviews_store.ground_remove, (query.get("id") or [""])[0]
+            )
         }
     body = body if isinstance(body, dict) else {}
     if method == "UPDATE":
         return {
-            "ground": lab_call(
-                lab_store.ground_update, body.get("id"), body.get("changes")
+            "ground": reviews_call(
+                reviews_store.ground_update, body.get("id"), body.get("changes")
             )
         }
     return {
-        "ground": lab_call(
-            lab_store.ground_add,
+        "ground": reviews_call(
+            reviews_store.ground_add,
             body.get("text"),
             body.get("setup") or "",
             body.get("trade"),
@@ -2602,69 +2624,74 @@ def ground_api(method, body, query):
 
 def tell_story(body):
     """What happened on a trade, told by Claude from the system's observations and the candles. Kept with the trade."""
-    trade = lab_call(lab_store.get, (body or {}).get("id"))
-    candles_ = trade_surroundings(trade, lab_eyes.candles_text) or "(no candles)"
+    trade = reviews_call(reviews_store.get, (body or {}).get("id"))
+    candles_ = trade_surroundings(trade, reviews_eyes.candles_text) or "(no candles)"
     picture = claude_picture(trade)
     pic = picture_of(trade["id"])
-    text = lab_claude.story_prompt(
+    text = reviews_claude.story_prompt(
         trade, candles_, story_=trade_story(trade), picture=pic, **picture
     )
     at = int(trade["entryTime"])
     look = EYES_DIR if pic else None
-    story = lab_claude.parse_story(ask_claude(text, look_in=look), at)
+    story = reviews_claude.parse_story(ask_claude(text, look_in=look), at)
     # a line that contradicts the outcome goes back to Claude once, with why; what is still wrong is dropped
-    wrong = lab_claude.check_story(story, trade, picture["line"])
+    wrong = reviews_claude.check_story(story, trade, picture["line"])
     if wrong:
         log.warning(
             "story of %s: %d wrong lines, asking again", trade["id"], len(wrong)
         )
-        story = lab_claude.parse_story(
-            ask_claude(text + "\n\n" + lab_claude.wrong_text(wrong), look_in=look), at
+        story = reviews_claude.parse_story(
+            ask_claude(text + "\n\n" + reviews_claude.wrong_text(wrong), look_in=look),
+            at,
         )
-        bad = [x for x, _ in lab_claude.check_story(story, trade, picture["line"])]
+        bad = [x for x, _ in reviews_claude.check_story(story, trade, picture["line"])]
         story = [x for x in story if x not in bad]
-    return {"trade": lab_call(lab_store.set_story, trade["id"], story)}
+    return {"trade": reviews_call(reviews_store.set_story, trade["id"], story)}
 
 
 def redo_review(body, setup=None):
     """Claude's whole new review of a trade, from everything there is about it; kept as a proposal beside the trader's.
     What happened is checked against the outcome; what the system missed goes to the list the detection fixes are
     worked from. setup: {name, brief}, the trade's setup in the trader's words, when a whole setup is redone."""
-    trade = lab_call(lab_store.get, (body or {}).get("id"))
-    candles_ = trade_surroundings(trade, lab_eyes.candles_text) or "(no candles)"
+    trade = reviews_call(reviews_store.get, (body or {}).get("id"))
+    candles_ = trade_surroundings(trade, reviews_eyes.candles_text) or "(no candles)"
     picture = claude_picture(trade)
     pic = picture_of(trade["id"])
-    text = lab_claude.redo_prompt(
+    text = reviews_claude.redo_prompt(
         trade, candles_, story_=trade_story(trade), picture=pic, setup=setup, **picture
     )
     at = int(trade["entryTime"])
     look = EYES_DIR if pic else None
-    redo = lab_claude.parse_redo(ask_claude(text, look_in=look), at)
-    wrong = lab_claude.check_story(redo["story"], trade, picture["line"])
+    redo = reviews_claude.parse_redo(ask_claude(text, look_in=look), at)
+    wrong = reviews_claude.check_story(redo["story"], trade, picture["line"])
     if wrong:
         log.warning(
             "redo of %s: %d wrong story lines, asking again", trade["id"], len(wrong)
         )
-        redo = lab_claude.parse_redo(
-            ask_claude(text + "\n\n" + lab_claude.wrong_text(wrong), look_in=look), at
+        redo = reviews_claude.parse_redo(
+            ask_claude(text + "\n\n" + reviews_claude.wrong_text(wrong), look_in=look),
+            at,
         )
         bad = [
-            x for x, _ in lab_claude.check_story(redo["story"], trade, picture["line"])
+            x
+            for x, _ in reviews_claude.check_story(
+                redo["story"], trade, picture["line"]
+            )
         ]
         redo["story"] = [x for x in redo["story"] if x not in bad]
-    got = lab_call(lab_store.set_redo, trade["id"], redo)
-    lab_call(lab_store.add_system_notes, trade["id"], got["redo"]["system"])
+    got = reviews_call(reviews_store.set_redo, trade["id"], redo)
+    reviews_call(reviews_store.add_system_notes, trade["id"], got["redo"]["system"])
     return {"trade": got}
 
 
 def propose_verdict(body):
     """Claude's proposal for a trade's verdict: short answers to pick from and the grade it would give, from the whole
     review and the trader's other trades. Kept with the trade; the trader's own answers are not touched."""
-    trade = lab_call(lab_store.get, (body or {}).get("id"))
+    trade = reviews_call(reviews_store.get, (body or {}).get("id"))
     labels = sorted(
         {
             q
-            for t in lab_store.load(LAB_DIR)
+            for t in reviews_store.load(REVIEWS_DIR)
             if not t.get("deletedAt")
             for q in t.get("tags") or []
         }
@@ -2680,7 +2707,7 @@ def propose_verdict(body):
             if isinstance(r, (int, float))
             else None,
         }
-    text = lab_claude.verdict_prompt(
+    text = reviews_claude.verdict_prompt(
         trade,
         labels,
         story_=trade_story(trade),
@@ -2688,10 +2715,12 @@ def propose_verdict(body):
         system=system,
         **claude_picture(trade),
     )
-    got = lab_call(
-        lab_store.set_proposal,
+    got = reviews_call(
+        reviews_store.set_proposal,
         trade["id"],
-        lab_claude.parse_verdict(ask_claude(text, look_in=EYES_DIR if pic else None)),
+        reviews_claude.parse_verdict(
+            ask_claude(text, look_in=EYES_DIR if pic else None)
+        ),
     )
     lesson = (got.get("proposal") or {}).get("lesson")
     if f and lesson:
@@ -2701,9 +2730,13 @@ def propose_verdict(body):
 
 def pending_reviews():
     """The forward losses in review Claude has not reviewed yet, the oldest first: not submitted, not deleted."""
-    trades = {t["id"]: t for t in lab_store.load(LAB_DIR) if not t.get("deletedAt")}
+    trades = {
+        t["id"]: t for t in reviews_store.load(REVIEWS_DIR) if not t.get("deletedAt")
+    }
     out, seen = [], set()
-    for f in sorted(lab_store.findings(LAB_DIR), key=lambda x: x.get("orderAt") or 0):
+    for f in sorted(
+        reviews_store.findings(REVIEWS_DIR), key=lambda x: x.get("orderAt") or 0
+    ):
         t = trades.get(f.get("tradeId"))
         r = (f.get("result") or {}).get("R")
         if (
@@ -2741,19 +2774,25 @@ FINISH_LINE = "Finish the talk now. No more questions: for anything still open, 
 
 
 def claude_talk(trade_id, finding):
-    """The talk as the trader has it, both sides by Claude: the trader's side from the facts (lab_claude.trader_turn_prompt),
+    """The talk as the trader has it, both sides by Claude: the trader's side from the facts (reviews_claude.trader_turn_prompt),
     the app's Claude through ask_about_trade, until the app's Claude says it is done, then wrapped up like the page's Finish."""
-    line = trade_surroundings(lab_call(lab_store.get, trade_id), lab_eyes.moments) or []
+    line = (
+        trade_surroundings(
+            reviews_call(reviews_store.get, trade_id), reviews_eyes.moments
+        )
+        or []
+    )
     for turn in range(TALK_TURNS):
-        trade = lab_call(lab_store.get, trade_id)
+        trade = reviews_call(reviews_store.get, trade_id)
         dialog = trade.get("dialog") or []
         last = next((m for m in reversed(dialog) if m.get("from") == "claude"), None)
         if last and last.get("done"):
             break
         said = ask_claude(
-            lab_claude.trader_turn_prompt(trade, finding, dialog, line), effort="low"
+            reviews_claude.trader_turn_prompt(trade, finding, dialog, line),
+            effort="low",
         ).strip()
-        words = lab_claude.plain_text(said.strip().strip('"').strip())
+        words = reviews_claude.plain_text(said.strip().strip('"').strip())
         finish = (
             turn == TALK_TURNS - 1 or words.upper().startswith("FINISH") or not words
         )
@@ -2762,7 +2801,7 @@ def claude_talk(trade_id, finding):
         if finish:
             break
     # wrapped up (the page's Wrap up: the fill starts from a wrapped talk)
-    trade = lab_call(lab_store.get, trade_id)
+    trade = reviews_call(reviews_store.get, trade_id)
     dialog = list(trade.get("dialog") or [])
     for i in range(len(dialog) - 1, -1, -1):
         if dialog[i].get("from") == "claude":
@@ -2772,13 +2811,13 @@ def claude_talk(trade_id, finding):
                     wrapped=True,
                     done=dialog[i].get("done") or "Finished by the reviewer.",
                 )
-                trade = lab_call(lab_store.update, trade_id, {"dialog": dialog})
+                trade = reviews_call(reviews_store.update, trade_id, {"dialog": dialog})
             break
     return trade
 
 
 def claude_fill(trade_id):
-    """The fill as the page fills after the talk (lab-view.js afterTalk): the story, the verdict with the lesson, the grade,
+    """The fill as the page fills after the talk (reviews-view.js afterTalk): the story, the verdict with the lesson, the grade,
     its why and the quick answers where none stand, the settled lines and the drafted script into the family's script, filledAt."""
     tell_story({"id": trade_id})
     got = propose_verdict({"id": trade_id})["trade"]
@@ -2797,10 +2836,10 @@ def claude_fill(trade_id):
                 tags.append(q)
         ch["tags"] = tags[:8]
     if ch:
-        got = lab_call(lab_store.update, trade_id, ch)
+        got = reviews_call(reviews_store.update, trade_id, ch)
     name = (got.get("name") or "").strip()
     if name:
-        ground = lab_store.ground(LAB_DIR)
+        ground = reviews_store.ground(REVIEWS_DIR)
         same = lambda a, b: (a or "").strip().lower() == (b or "").strip().lower()  # noqa: E731
         have = {
             g.get("text", "").strip().lower()
@@ -2822,7 +2861,9 @@ def claude_fill(trade_id):
 
         def add_line(text, kind, must, on):
             try:  # a full script never fails the review (the store's cap)
-                lab_call(lab_store.ground_add, text, name, trade_id, kind, must, on)
+                reviews_call(
+                    reviews_store.ground_add, text, name, trade_id, kind, must, on
+                )
             except HttpError as e:
                 log.warning("a script line of %s was not kept: %s", name, e)
 
@@ -2861,16 +2902,18 @@ def claude_fill(trade_id):
                 if text.strip().lower() not in have:
                     add_line(text, kind, True, "")
                     have.add(text.strip().lower())
-    return lab_call(lab_store.update, trade_id, {"filledAt": int(time.time() * 1000)})
+    return reviews_call(
+        reviews_store.update, trade_id, {"filledAt": int(time.time() * 1000)}
+    )
 
 
 def claude_review(trade_id):
     """One forward loss reviewed by Claude as the trader reviews: Go (ready, locked), the talk, the fill, the lesson checked
     on the minutes, submitted and marked as Claude's; the same review copied to the variants that raised the same position."""
-    trade = lab_call(lab_store.get, trade_id)
+    trade = reviews_call(reviews_store.get, trade_id)
     f = finding_of_trade(trade_id)
     if trade.get("ready") is False:
-        trade = lab_call(lab_store.update, trade_id, {"ready": True})
+        trade = reviews_call(reviews_store.update, trade_id, {"ready": True})
     if not trade.get("locked"):
         lock_trade({"id": trade_id, "locked": True})
     if not any(m.get("from") == "trader" for m in trade.get("dialog") or []) or not any(
@@ -2881,13 +2924,13 @@ def claude_review(trade_id):
     pr = got.get("proposal") or {}
     if f and pr.get("lesson"):
         got = check_trade_lesson(got, f) or got
-    out = lab_call(
-        lab_store.update, trade_id, {"reviewedBy": "claude", "submitted": True}
+    out = reviews_call(
+        reviews_store.update, trade_id, {"reviewedBy": "claude", "submitted": True}
     )
     # the same position raised by the family's other variants: the same review, said as such
     if f:
         k = position_key(f)
-        for g in lab_store.findings(LAB_DIR):
+        for g in reviews_store.findings(REVIEWS_DIR):
             tid = g.get("tradeId")
             if (
                 not tid
@@ -2896,17 +2939,21 @@ def claude_review(trade_id):
                 or position_key(g) != k
             ):
                 continue
-            twin = next((t for t in lab_store.load(LAB_DIR) if t["id"] == tid), None)
+            twin = next(
+                (t for t in reviews_store.load(REVIEWS_DIR) if t["id"] == tid), None
+            )
             if not twin or twin.get("deletedAt") or twin.get("submitted"):
                 continue
             if twin.get("ready") is False:
-                lab_call(lab_store.update, tid, {"ready": True})
+                reviews_call(reviews_store.update, tid, {"ready": True})
             if not twin.get("locked"):
                 lock_trade({"id": tid, "locked": True})
-            lab_call(lab_store.set_story, tid, out.get("story") or [])
-            lab_call(lab_store.set_proposal, tid, dict(pr, samePositionAs=trade_id))
-            lab_call(
-                lab_store.update,
+            reviews_call(reviews_store.set_story, tid, out.get("story") or [])
+            reviews_call(
+                reviews_store.set_proposal, tid, dict(pr, samePositionAs=trade_id)
+            )
+            reviews_call(
+                reviews_store.update,
                 tid,
                 {
                     "dialog": out.get("dialog") or [],
@@ -2925,9 +2972,9 @@ def reset_claude_reviews():
     """The trader: "manually delete all the review trades and review again": every review copy Claude made or that went
     to Reviews by itself is purged, its finding is new again (not kept out), so the next detector run takes the losses back to
     Reviews and the reviewer reviews them the page's way. The trader's own reviews are not touched."""
-    trades = {t["id"]: t for t in lab_store.load(LAB_DIR)}
+    trades = {t["id"]: t for t in reviews_store.load(REVIEWS_DIR)}
     gone, reset = 0, 0
-    for f in lab_store.findings(LAB_DIR):
+    for f in reviews_store.findings(REVIEWS_DIR):
         tid = f.get("tradeId")
         t = trades.get(tid) if tid else None
         if not t or not (t.get("reviewedBy") == "claude" or f.get("autoTaken")):
@@ -2939,11 +2986,11 @@ def reset_claude_reviews():
         ):
             continue  # the trader worked on it
         if not t.get("deletedAt"):
-            lab_call(lab_store.delete, tid)
-        lab_call(lab_store.purge, tid)
+            reviews_call(reviews_store.delete, tid)
+        reviews_call(reviews_store.purge, tid)
         gone += 1
-        lab_store._set_finding(  # noqa: SLF001 - the store's own setter
-            LAB_DIR,
+        reviews_store._set_finding(  # noqa: SLF001 - the store's own setter
+            REVIEWS_DIR,
             f["id"],
             lambda x: dict(
                 {
@@ -2970,7 +3017,7 @@ def reviewer_status():
 
 def finding_of_trade(trade_id):
     """The system trade a review was made from (a forward or a backtest trade), or None for the trader's own."""
-    for f in lab_store.findings(LAB_DIR):
+    for f in reviews_store.findings(REVIEWS_DIR):
         if f.get("tradeId") == trade_id and f.get("source") in ("live", "backtest"):
             return f
     return None
@@ -2979,34 +3026,38 @@ def finding_of_trade(trade_id):
 def check_trade_lesson(trade, f):
     """The lesson's position read on the 1m candles from the system's order, the same rule as the system's own check."""
     lesson = (trade.get("proposal") or {}).get("lesson")
-    if not lesson or not lab_store.lesson_position(lesson, f):
+    if not lesson or not reviews_store.lesson_position(lesson, f):
         return None
     frm = int(f.get("orderAt") or 0)
     rows = minutes_of(f["coin"], frm, int(time.time() * 1000))
-    res = lab_store.check_lesson(
+    res = reviews_store.check_lesson(
         lesson,
         f,
         rows,
         int(time.time() * 1000),
-        lab_store.coin_tick(f["coin"], minutes_of, frm),
+        reviews_store.coin_tick(f["coin"], minutes_of, frm),
     )
-    return lab_call(lab_store.set_lesson_result, trade["id"], res) if res else None
+    return (
+        reviews_call(reviews_store.set_lesson_result, trade["id"], res) if res else None
+    )
 
 
 def draft_script(body):
     """Claude's draft of the script of a trade's setup, from the review of this trade. Nothing is saved: the trader takes
     the lines they agree with."""
-    trade = lab_call(lab_store.get, (body or {}).get("id"))
+    trade = reviews_call(reviews_store.get, (body or {}).get("id"))
     if not (trade.get("name") or "").strip():
         raise HttpError(
             400,
             "bad_request",
             "Name the setup first: a script belongs to a setup's name.",
         )
-    text = lab_claude.script_prompt(
+    text = reviews_claude.script_prompt(
         trade, story_=trade_story(trade), **claude_picture(trade)
     )
-    return {"draft": lab_claude.parse_script(ask_claude(text), int(trade["entryTime"]))}
+    return {
+        "draft": reviews_claude.parse_script(ask_claude(text), int(trade["entryTime"]))
+    }
 
 
 EDITABLE_TEXT = [
@@ -3159,7 +3210,7 @@ def save_tv_drawings(data):
     tmp = TV_DRAWINGS_FILE + ".tmp"
     with open(tmp, "w", encoding="utf-8") as f:
         json.dump(data, f, indent=2)
-    lab_store.replace_file(tmp, TV_DRAWINGS_FILE)
+    reviews_store.replace_file(tmp, TV_DRAWINGS_FILE)
 
 
 class TvBridge:
@@ -3410,9 +3461,9 @@ class AppHandler(BaseHTTPRequestHandler):
         except (BrokenPipeError, ConnectionResetError, ConnectionAbortedError):
             self.close_connection = True  # the browser left, nothing to answer
         except (
-            lab_store.StoreError
-        ) as e:  # a store refusal outside lab_call, in the same words and shape
-            unavailable = isinstance(e, lab_store.StoreUnavailable)
+            reviews_store.StoreError
+        ) as e:  # a store refusal outside reviews_call, in the same words and shape
+            unavailable = isinstance(e, reviews_store.StoreUnavailable)
             try:
                 self._error(
                     HttpError(
@@ -3470,7 +3521,7 @@ class AppHandler(BaseHTTPRequestHandler):
         ):  # when the detector last ran, whether it is catching up
             self._json(200, live_status())
         elif (
-            parsed.path == "/api/lab/reviewer"
+            parsed.path == "/api/reviews/reviewer"
         ):  # Claude's reviews of the forward losses
             self._json(200, reviewer_status())
         elif (
@@ -3510,13 +3561,13 @@ class AppHandler(BaseHTTPRequestHandler):
                 },
             )
         elif (
-            parsed.path == "/api/lab/setups"
+            parsed.path == "/api/reviews/setups"
         ):  # every setup's record, Found and the trader's
-            self._json(200, {"setups": lab_call(lambda _d: setup_records())})
-        elif parsed.path == "/api/lab/similar":
+            self._json(200, {"setups": reviews_call(lambda _d: setup_records())})
+        elif parsed.path == "/api/reviews/similar":
             q = urllib.parse.parse_qs(parsed.query)
             self._json(
-                200, lab_call(lambda _d: similar_trades((q.get("id") or [""])[0]))
+                200, reviews_call(lambda _d: similar_trades((q.get("id") or [""])[0]))
             )
         elif parsed.path == "/api/drawings":
             coin = (urllib.parse.parse_qs(parsed.query).get("coin") or [""])[0]
@@ -3548,28 +3599,29 @@ class AppHandler(BaseHTTPRequestHandler):
             self._json(200, {"entries": entries})
         elif parsed.path == "/api/version":
             self._json(200, code_version())
-        elif parsed.path == "/api/lab/trades":
-            self._json(200, {"trades": lab_trades()})
-        elif parsed.path == "/api/lab/ground":
+        elif parsed.path == "/api/reviews/trades":
+            self._json(200, {"trades": reviews_trades()})
+        elif parsed.path == "/api/reviews/ground":
             self._json(200, ground_api("GET", None, {}))
-        elif parsed.path == "/api/lab/flags":
+        elif parsed.path == "/api/reviews/flags":
             self._json(200, flags_api())
         elif (
-            parsed.path == "/api/lab/findings/check"
+            parsed.path == "/api/backtest/trades/check"
         ):  # a system trade read again on the 1m candles
             fid = (urllib.parse.parse_qs(parsed.query).get("id") or [""])[0]
             self._json(200, check_finding(fid))
         elif (
-            parsed.path == "/api/lab/findings/one"
+            parsed.path == "/api/backtest/trades/one"
         ):  # one trade's whole record (a lean list's row, when it is opened)
             fid = (urllib.parse.parse_qs(parsed.query).get("id") or [""])[0]
             got = next(
-                (f for f in lab_call(lab_store.findings) if f.get("id") == fid), None
+                (f for f in reviews_call(reviews_store.findings) if f.get("id") == fid),
+                None,
             )
             if got is None:
                 raise HttpError(404, "not_found", "No such trade.")
             self._json(200, {"finding": got})
-        elif parsed.path == "/api/lab/findings":  # the Found list
+        elif parsed.path == "/api/backtest/trades":  # the Found list
             live = (urllib.parse.parse_qs(parsed.query).get("live") or [""])[0] == "1"
             if live and "brief=1" in (parsed.query or ""):
                 notify.page_seen()  # a page is open, it rings itself (alerts.js), the server stays quiet
@@ -3581,7 +3633,7 @@ class AppHandler(BaseHTTPRequestHandler):
             ] == "1":  # the archived forward trades too, each marked (the Reviews page)
                 items = [
                     dict(f, archived=True) if archived(f) else f
-                    for f in lab_call(lab_store.findings)
+                    for f in reviews_call(reviews_store.findings)
                 ]
             else:
                 items = visible_findings()
@@ -3631,7 +3683,7 @@ class AppHandler(BaseHTTPRequestHandler):
             elif (q.get("lean") or [""])[0] == "1":
                 # the trader: "production ready and fast in all aspects changing pages": the lists' load was 21 MB, nine
                 # tenths of it the backtest's facts and study text, read only on the trade that is opened: a backtest row comes
-                # without them (lean), its whole record from /api/lab/findings/one when it is opened
+                # without them (lean), its whole record from /api/backtest/trades/one when it is opened
                 items = [
                     f
                     if f.get("source") == "live"
@@ -3754,24 +3806,25 @@ class AppHandler(BaseHTTPRequestHandler):
                 200,
                 {"ok": True, "saved": save_drawings(d.get("coin"), d.get("drawings"))},
             )
-        elif parsed.path == "/api/lab/trades":
+        elif parsed.path == "/api/reviews/trades":
             self._json(
-                200, {"trade": lab_call(lab_store.create, self.read_json_body())}
+                200,
+                {"trade": reviews_call(reviews_store.create, self.read_json_body())},
             )
-        elif parsed.path == "/api/lab/ground":
+        elif parsed.path == "/api/reviews/ground":
             self._json(200, ground_api("POST", self.read_json_body(), {}))
-        elif parsed.path == "/api/lab/ground/update":
+        elif parsed.path == "/api/reviews/ground/update":
             self._json(200, ground_api("UPDATE", self.read_json_body(), {}))
         elif parsed.path == "/api/data/delete":
             self._json(200, delete_data(self.read_json_body()))
         elif parsed.path == "/api/data/fresh":  # Start fresh
             self._json(200, start_fresh(self.read_json_body()))
-        elif parsed.path == "/api/lab/trades/story":
+        elif parsed.path == "/api/reviews/trades/story":
             self._json(200, tell_story(self.read_json_body()))
-        elif parsed.path == "/api/lab/trades/verdict":
+        elif parsed.path == "/api/reviews/trades/verdict":
             self._json(200, propose_verdict(self.read_json_body()))
         elif (
-            parsed.path == "/api/lab/findings/import"
+            parsed.path == "/api/backtest/trades/import"
         ):  # the backtest's trades in one go, or the detector's run
             # four years of trades (about 16 MB), sent from this computer
             body = self.read_json_body(64 * 1024 * 1024) or {}
@@ -3780,116 +3833,136 @@ class AppHandler(BaseHTTPRequestHandler):
                 items = live_keep(items)
             self._json(
                 200,
-                lab_call(
-                    lab_store.import_findings,
+                reviews_call(
+                    reviews_store.import_findings,
                     items,
                     body.get("source") or "backtest",
                 ),
             )
-        elif parsed.path == "/api/lab/findings/take":
+        elif parsed.path == "/api/backtest/trades/take":
             body = self.read_json_body() or {}
-            finding, trade = lab_call(lab_store.take_finding, body.get("id"))
+            finding, trade = reviews_call(reviews_store.take_finding, body.get("id"))
             self._json(200, {"finding": finding, "trade": trade})
         elif (
-            parsed.path == "/api/lab/reviewer/reset"
+            parsed.path == "/api/reviews/reviewer/reset"
         ):  # the reviews deleted and done again
             self._json(200, reset_claude_reviews())
         elif (
-            parsed.path == "/api/lab/findings/untake"
+            parsed.path == "/api/backtest/trades/untake"
         ):  # out of review, the system's trade stays
             body = self.read_json_body() or {}
             self._json(
-                200, {"finding": lab_call(lab_store.untake_finding, body.get("id"))}
+                200,
+                {"finding": reviews_call(reviews_store.untake_finding, body.get("id"))},
             )
-        elif parsed.path == "/api/lab/findings/dismiss":
+        elif parsed.path == "/api/backtest/trades/dismiss":
             body = self.read_json_body() or {}
             self._json(
                 200,
                 {
-                    "finding": lab_call(
-                        lab_store.dismiss_finding, body.get("id"), body.get("why")
+                    "finding": reviews_call(
+                        reviews_store.dismiss_finding, body.get("id"), body.get("why")
                     )
                 },
             )
-        elif parsed.path == "/api/lab/findings/reopen":
+        elif parsed.path == "/api/backtest/trades/reopen":
             body = self.read_json_body() or {}
             self._json(
-                200, {"finding": lab_call(lab_store.reopen_finding, body.get("id"))}
+                200,
+                {"finding": reviews_call(reviews_store.reopen_finding, body.get("id"))},
             )
-        elif parsed.path == "/api/lab/flags/check":
+        elif parsed.path == "/api/reviews/flags/check":
             self._json(200, check_flag(self.read_json_body()))
-        elif parsed.path == "/api/lab/flags/fixed":
+        elif parsed.path == "/api/reviews/flags/fixed":
             self._json(200, set_flags_api(self.read_json_body(), "fixed"))
-        elif parsed.path == "/api/lab/flags/not-a-bug":
+        elif parsed.path == "/api/reviews/flags/not-a-bug":
             self._json(200, set_flags_api(self.read_json_body(), "not a bug"))
-        elif parsed.path == "/api/lab/flags/open":
+        elif parsed.path == "/api/reviews/flags/open":
             self._json(200, set_flags_api(self.read_json_body(), "open"))
-        elif parsed.path == "/api/lab/trades/redo":
+        elif parsed.path == "/api/reviews/trades/redo":
             self._json(200, redo_review(self.read_json_body()))
-        elif parsed.path == "/api/lab/trades/redo/use":
+        elif parsed.path == "/api/reviews/trades/redo/use":
             b = self.read_json_body() or {}
-            self._json(
-                200,
-                {"trade": lab_call(lab_store.use_redo, b.get("id"), b.get("parts"))},
-            )
-        elif parsed.path == "/api/lab/trades/version/delete":
-            b = self.read_json_body() or {}
-            self._json(
-                200,
-                {"trade": lab_call(lab_store.drop_version, b.get("id"), b.get("n"))},
-            )
-        elif parsed.path == "/api/lab/trades/redo/dismiss":
             self._json(
                 200,
                 {
-                    "trade": lab_call(
-                        lab_store.drop_redo, (self.read_json_body() or {}).get("id")
+                    "trade": reviews_call(
+                        reviews_store.use_redo, b.get("id"), b.get("parts")
                     )
                 },
             )
-        elif parsed.path == "/api/lab/trades/restart":
+        elif parsed.path == "/api/reviews/trades/version/delete":
+            b = self.read_json_body() or {}
+            self._json(
+                200,
+                {
+                    "trade": reviews_call(
+                        reviews_store.drop_version, b.get("id"), b.get("n")
+                    )
+                },
+            )
+        elif parsed.path == "/api/reviews/trades/redo/dismiss":
+            self._json(
+                200,
+                {
+                    "trade": reviews_call(
+                        reviews_store.drop_redo, (self.read_json_body() or {}).get("id")
+                    )
+                },
+            )
+        elif parsed.path == "/api/reviews/trades/restart":
             self._json(
                 200,
                 {
                     "trade": (
-                        lambda b: lab_call(
-                            lab_store.restart, b.get("id"), b.get("kind") or "review"
+                        lambda b: reviews_call(
+                            reviews_store.restart,
+                            b.get("id"),
+                            b.get("kind") or "review",
                         )
                     )(self.read_json_body() or {})
                 },
             )
-        elif parsed.path == "/api/lab/trades/script":
+        elif parsed.path == "/api/reviews/trades/script":
             self._json(200, draft_script(self.read_json_body()))
-        elif parsed.path == "/api/lab/trades/read":
+        elif parsed.path == "/api/reviews/trades/read":
             self._json(200, read_trade(self.read_json_body()))
-        elif parsed.path == "/api/lab/trades/lock":
+        elif parsed.path == "/api/reviews/trades/lock":
             self._json(200, {"trade": lock_trade(self.read_json_body())})
-        elif parsed.path == "/api/lab/trades/purge":
+        elif parsed.path == "/api/reviews/trades/purge":
             self._json(
-                200, lab_call(lab_store.purge, (self.read_json_body() or {}).get("id"))
+                200,
+                reviews_call(
+                    reviews_store.purge, (self.read_json_body() or {}).get("id")
+                ),
             )
-        elif parsed.path in ("/api/lab/trades/names", "/api/lab/trades/why"):
+        elif parsed.path in ("/api/reviews/trades/names", "/api/reviews/trades/why"):
             what = "names" if parsed.path.endswith("names") else "why"
             self._json(200, suggest(self.read_json_body(), what))
-        elif parsed.path in ("/api/lab/trades/update", "/api/lab/trades/restore"):
+        elif parsed.path in (
+            "/api/reviews/trades/update",
+            "/api/reviews/trades/restore",
+        ):
             b = self.read_json_body() or {}
             if parsed.path.endswith("update"):
                 check_order(b.get("id"), b.get("changes"))
                 self._json(
                     200,
                     {
-                        "trade": lab_call(
-                            lab_store.update, b.get("id"), b.get("changes")
+                        "trade": reviews_call(
+                            reviews_store.update, b.get("id"), b.get("changes")
                         )
                     },
                 )
             else:
-                self._json(200, {"trade": lab_call(lab_store.restore, b.get("id"))})
-        elif parsed.path == "/api/lab/phrase":
+                self._json(
+                    200, {"trade": reviews_call(reviews_store.restore, b.get("id"))}
+                )
+        elif parsed.path == "/api/reviews/phrase":
             self._json(200, phrase(self.read_json_body()))
-        elif parsed.path == "/api/lab/stop":
+        elif parsed.path == "/api/reviews/stop":
             self._json(200, stop_claude(self.read_json_body()))
-        elif parsed.path == "/api/lab/trades/ask":
+        elif parsed.path == "/api/reviews/trades/ask":
             self._json(200, {"trade": ask_about_trade(self.read_json_body())})
         elif parsed.path == "/api/tradingview/position":
             self.handle_tv_position()
@@ -3904,12 +3977,13 @@ class AppHandler(BaseHTTPRequestHandler):
         parsed = urllib.parse.urlparse(self.path)
         if parsed.path == "/api/journal":
             self.handle_journal_delete()
-        elif parsed.path == "/api/lab/trades":
+        elif parsed.path == "/api/reviews/trades":
             q = urllib.parse.parse_qs(parsed.query)
             self._json(
-                200, {"trade": lab_call(lab_store.delete, (q.get("id") or [""])[0])}
+                200,
+                {"trade": reviews_call(reviews_store.delete, (q.get("id") or [""])[0])},
             )
-        elif parsed.path == "/api/lab/ground":
+        elif parsed.path == "/api/reviews/ground":
             self._json(
                 200, ground_api("DELETE", None, urllib.parse.parse_qs(parsed.query))
             )
@@ -4379,7 +4453,7 @@ class AppHandler(BaseHTTPRequestHandler):
         tmp = filepath + ".tmp"
         with open(tmp, "wb") as f:
             f.write(raw)
-        lab_store.replace_file(tmp, filepath)
+        reviews_store.replace_file(tmp, filepath)
         return f"screenshots/{filename}"
 
     def handle_journal_edit(self, data):
@@ -4830,7 +4904,7 @@ def main(argv=None):
         ).start()
     # the rules setups' results under the trader's rule, worked out once (about 9 s for 41): now, not at the first page load
     threading.Thread(
-        target=lambda: lab_trades(), daemon=True, name="lab-results"
+        target=lambda: reviews_trades(), daemon=True, name="review-results"
     ).start()
     rows = start_rows(args.port, mode, warm, color, awake)
     log.debug(

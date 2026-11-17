@@ -9,7 +9,7 @@ import unittest
 import test_server as base  # the shared server setup (never the real cockpit/data)
 
 server = base.server
-lab_store = server.lab_store
+reviews_store = server.reviews_store
 
 FAKE = r"""import sys, os
 prompt = sys.stdin.read()
@@ -42,11 +42,11 @@ MINE = {
 class Flags(base.ServerCase):
     def setUp(self):
         super().setUp()
-        os.makedirs(server.LAB_DIR, exist_ok=True)
-        for f in os.listdir(server.LAB_DIR):
+        os.makedirs(server.REVIEWS_DIR, exist_ok=True)
+        for f in os.listdir(server.REVIEWS_DIR):
             if f.endswith((".json", ".jsonl")):
-                os.remove(os.path.join(server.LAB_DIR, f))
-        self.fake_dir = os.path.join(server.LAB_DIR, "fake")
+                os.remove(os.path.join(server.REVIEWS_DIR, f))
+        self.fake_dir = os.path.join(server.REVIEWS_DIR, "fake")
         os.makedirs(self.fake_dir, exist_ok=True)
         for f in os.listdir(self.fake_dir):
             os.remove(os.path.join(self.fake_dir, f))
@@ -54,9 +54,9 @@ class Flags(base.ServerCase):
         with open(fake, "w", encoding="utf-8") as f:
             f.write(FAKE)
         server.CLAUDE_CMD = fake
-        self.trade = self.api.call("POST", "/api/lab/trades", MINE)[1]["trade"]
-        lab_store.add_system_notes(
-            server.LAB_DIR,
+        self.trade = self.api.call("POST", "/api/reviews/trades", MINE)[1]["trade"]
+        reviews_store.add_system_notes(
+            server.REVIEWS_DIR,
             self.trade["id"],
             [
                 {
@@ -79,7 +79,7 @@ class Flags(base.ServerCase):
         super().tearDown()
 
     def flags(self):
-        status, got = self.api.call("GET", "/api/lab/flags")
+        status, got = self.api.call("GET", "/api/reviews/flags")
         self.assertEqual(status, 200, got)
         return got["flags"]
 
@@ -103,30 +103,30 @@ class Flags(base.ServerCase):
     def test_fixed_then_checked_again_confirms_or_keeps_it_open_for_claude(self):
         ids = [f["id"] for f in self.flags()[:2]]
         self.assertEqual(
-            self.api.call("POST", "/api/lab/flags/fixed", {"ids": ids})[0], 400
+            self.api.call("POST", "/api/reviews/flags/fixed", {"ids": ids})[0], 400
         )  # a fix says what was done
         status, got = self.api.call(
             "POST",
-            "/api/lab/flags/fixed",
+            "/api/reviews/flags/fixed",
             {
                 "ids": ids,
-                "fix": "the sweep and trigger read the 5m, tests in test_lab_eyes",
+                "fix": "the sweep and trigger read the 5m, tests in test_reviews_eyes",
             },
         )
         self.assertEqual(status, 200, got)
         self.assertEqual([f["status"] for f in got["flags"]], ["fixed", "fixed"])
         self.assertEqual(
-            len(lab_store.system_notes(server.LAB_DIR)), 1
+            len(reviews_store.system_notes(server.REVIEWS_DIR)), 1
         )  # fixed flags are no longer fed as known misses
 
-        status, got = self.api.call("POST", "/api/lab/flags/check", {"id": ids[0]})
+        status, got = self.api.call("POST", "/api/reviews/flags/check", {"id": ids[0]})
         self.assertEqual(status, 200, got)
         self.assertEqual(got["flags"][0]["status"], "confirmed")
         self.assertIn("08:05", got["flags"][0]["checked"])
-        status, got = self.api.call("POST", "/api/lab/flags/check", {"id": ids[1]})
+        status, got = self.api.call("POST", "/api/reviews/flags/check", {"id": ids[1]})
         self.assertEqual(got["flags"][0]["status"], "still there")
         self.assertEqual(
-            [n["text"] for n in lab_store.system_notes(server.LAB_DIR)][0],
+            [n["text"] for n in reviews_store.system_notes(server.REVIEWS_DIR)][0],
             "The trigger check misses the 5m CHoCH up at 08:45",
         )  # a fix that did not hold is fed to Claude again
 
@@ -142,27 +142,31 @@ class Flags(base.ServerCase):
 
     def test_no_answer_from_claude_changes_nothing(self):
         f = self.flags()[2]
-        status, _ = self.api.call("POST", "/api/lab/flags/check", {"id": f["id"]})
+        status, _ = self.api.call("POST", "/api/reviews/flags/check", {"id": f["id"]})
         self.assertEqual(status, 502)
         self.assertEqual(self.flags()[2]["status"], "open")
 
     def test_not_a_bug_needs_a_reason_and_stops_feeding_it(self):
         f = self.flags()[2]
         self.assertEqual(
-            self.api.call("POST", "/api/lab/flags/not-a-bug", {"ids": [f["id"]]})[0],
+            self.api.call("POST", "/api/reviews/flags/not-a-bug", {"ids": [f["id"]]})[
+                0
+            ],
             400,
         )
         status, got = self.api.call(
             "POST",
-            "/api/lab/flags/not-a-bug",
+            "/api/reviews/flags/not-a-bug",
             {"ids": [f["id"]], "reason": "The 1H internal was read right"},
         )
         self.assertEqual(status, 200, got)
         self.assertEqual(got["flags"][0]["reason"], "The 1H internal was read right")
-        self.assertEqual(len(lab_store.system_notes(server.LAB_DIR)), 2)
-        status, got = self.api.call("POST", "/api/lab/flags/open", {"ids": [f["id"]]})
+        self.assertEqual(len(reviews_store.system_notes(server.REVIEWS_DIR)), 2)
+        status, got = self.api.call(
+            "POST", "/api/reviews/flags/open", {"ids": [f["id"]]}
+        )
         self.assertEqual(got["flags"][0]["status"], "open")  # opened again
-        self.assertEqual(len(lab_store.system_notes(server.LAB_DIR)), 3)
+        self.assertEqual(len(reviews_store.system_notes(server.REVIEWS_DIR)), 3)
 
     def test_a_flag_is_grouped_by_the_check_it_names_first(self):
         # Claude's own words on the trader's trades, 2026-10-04 to 10-13
@@ -194,15 +198,15 @@ class Flags(base.ServerCase):
             ("The line of moments read the 4H and 1H internal as up", "structure"),
             ("Something else entirely", "other"),
         ):
-            self.assertEqual(lab_store.flag_group(text), want, text)
+            self.assertEqual(reviews_store.flag_group(text), want, text)
 
     def test_unknown_flags_are_refused(self):
         self.assertEqual(
-            self.api.call("POST", "/api/lab/flags/check", {"id": "nope"})[0], 404
+            self.api.call("POST", "/api/reviews/flags/check", {"id": "nope"})[0], 404
         )
         self.assertEqual(
             self.api.call(
-                "POST", "/api/lab/flags/fixed", {"ids": ["nope"], "fix": "x"}
+                "POST", "/api/reviews/flags/fixed", {"ids": ["nope"], "fix": "x"}
             )[0],
             400,
         )

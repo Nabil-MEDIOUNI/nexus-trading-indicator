@@ -28,17 +28,17 @@
     d.classList.add("top-wait"); setTimeout(function () { d.classList.remove("top-wait"); }, 2500);
     var tb = h.get("tab");
     /* the desk: Live is home, Forward, Backtest, Reviews, Chart, Statistics, Settings */
-    var pages = { "/": "day", "/live": "day", "/forward": "lab", "/journal": "journal", "/backtest": "lab", "/backtest/found": "lab", "/backtest/setups": "lab", "/reviews": "lab", "/chart": "chart", "/stats": "reports", "/improve": "improve", "/accounts": "accounts", "/settings": "settings", "/review": "lab" };
+    var pages = { "/": "day", "/live": "day", "/forward": "reviews", "/journal": "journal", "/backtest": "reviews", "/backtest/found": "reviews", "/backtest/setups": "reviews", "/reviews": "reviews", "/chart": "chart", "/stats": "reports", "/improve": "improve", "/accounts": "accounts", "/settings": "settings", "/review": "reviews" };
     var tradePage = /^\/(trade|review|backtest\/trade|forward\/trade|live\/trade)\/./.test(path);
-    d.dataset.tab = tradePage ? "lab" : (path === "/" && tb && tb !== "lab" && /^(today|chart|journal|reports|settings)$/.test(tb) ? tb : pages[path]) || (path.indexOf("/settings/") === 0 ? "settings" : "lab");
+    d.dataset.tab = tradePage ? "reviews" : (path === "/" && tb && tb !== "reviews" && /^(today|chart|journal|reports|settings)$/.test(tb) ? tb : pages[path]) || (path.indexOf("/settings/") === 0 ? "settings" : "reviews");
     var areas = { day: "today", forward: "forward", journal: "forward", backtest: "backtest", reviews: "reviews", chart: "chart", today: "chart", reports: "stats", improve: "improve", accounts: "accounts", settings: "settings" };
     var fwd = path === "/forward" || path.indexOf("/forward/") === 0, bkt = /^\/backtest/.test(path);
-    d.dataset.area = d.dataset.tab === "lab" ? (path.indexOf("/live/") === 0 ? "today" : fwd ? "forward" : bkt ? "backtest" : "reviews") : areas[d.dataset.tab] || "forward";
-    if (d.dataset.tab === "lab") d.classList.add("lab-on"); // its full-width layout from the first frame
+    d.dataset.area = d.dataset.tab === "reviews" ? (path.indexOf("/live/") === 0 ? "today" : fwd ? "forward" : bkt ? "backtest" : "reviews") : areas[d.dataset.tab] || "forward";
+    if (d.dataset.tab === "reviews") d.classList.add("review-on"); // its full-width layout from the first frame
     d.dataset.view = h.get("view") === "history" ? "history" : "open";
     /* the rail's icons only (shell.js keeps it): from 768 to 1279px, folded by the trader, or a page that needs the width below 1680px */
     var railPref = ""; try { railPref = localStorage.getItem("nexusRail") || ""; } catch (e) { /* storage blocked: the default */ }
-    var vw = window.innerWidth, bigChart = d.classList.contains("lab-on") || d.dataset.tab === "chart" || d.dataset.tab === "reports";
+    var vw = window.innerWidth, bigChart = d.classList.contains("review-on") || d.dataset.tab === "chart" || d.dataset.tab === "reports";
     if (vw >= 768 && (vw < 1280 || railPref === "mini" || (railPref !== "full" && bigChart && vw < 1680))) d.classList.add("rail-icons");
   } catch (e) { /* the app still starts on the journal */ }
 })();
@@ -270,108 +270,108 @@
       </nav>
     </section>
 
-    <section id="labTab" role="tabpanel" aria-label="Reviews" hidden>
+    <section id="reviewsTab" role="tabpanel" aria-label="Reviews" hidden>
       <h2 class="sr">Review</h2>
-      <div class="lab">
-        <aside class="lab-side" aria-label="Trades">
-          <div class="lab-head">
-            <div class="lab-find">
-              <label class="sr" for="labSearch">Search the trades</label>
-              <span class="lab-search"><svg class="ic sm" aria-hidden="true" focusable="false"><use href="#i-search"/></svg><input id="labSearch" type="search" placeholder="Search" autocomplete="off" spellcheck="false"></span>
-              <button type="button" class="btn lab-newbtn" id="labNewBtn" aria-label="New trade" data-tip="New trade"><svg class="ic sm" aria-hidden="true" focusable="false"><use href="#i-plus"/></svg><span>New</span></button>
+      <div class="reviews">
+        <aside class="review-side" aria-label="Trades">
+          <div class="review-head">
+            <div class="review-find">
+              <label class="sr" for="reviewSearch">Search the trades</label>
+              <span class="review-search"><svg class="ic sm" aria-hidden="true" focusable="false"><use href="#i-search"/></svg><input id="reviewSearch" type="search" placeholder="Search" autocomplete="off" spellcheck="false"></span>
+              <button type="button" class="btn review-newbtn" id="reviewNewBtn" aria-label="New trade" data-tip="New trade"><svg class="ic sm" aria-hidden="true" focusable="false"><use href="#i-plus"/></svg><span>New</span></button>
             </div>
 
-            <div class="lab-switch"><span id="labSrcK">Trades</span><div class="lab-seg lab-src-seg" role="group" aria-labelledby="labSrcK"><button type="button" data-source="all" data-tip="The trades you drew and reviewed">My trades</button><button type="button" data-source="found" data-tip="Positions the system found from your setups. Nothing is read or talked about until you take one to review">Found</button></div></div>
-            <div class="lab-switch" id="labFoundRow" hidden><span id="labFoundK">Found</span><div class="lab-seg lab-found-seg" role="group" aria-labelledby="labFoundK"><button type="button" data-found="live">Live</button><button type="button" data-found="new">New</button><button type="button" data-found="taken">Taken</button><button type="button" data-found="">All</button></div></div>
-            <div class="lab-switch" id="labStateRow"><span id="labStateK">Review</span><div class="lab-seg lab-state-seg" role="group" aria-labelledby="labStateK"><button type="button" data-state="todo" data-tip="Trades not submitted yet">To review</button><button type="button" data-state="done" data-tip="Trades you submitted">Submitted</button><button type="button" data-state="">All</button></div></div>
-            <div class="lab-switch" id="labLockRow" hidden><span id="labLockK">Lock</span><div class="lab-seg lab-lock-seg" role="group" aria-labelledby="labLockK"><button type="button" data-lock="open" data-tip="Trades whose position is not locked yet: draw it and lock it">To draw</button><button type="button" data-lock="locked" data-tip="Trades with a locked position, waiting for the review">Ready</button><button type="button" data-lock="">Both</button></div></div>
-            <div class="lab-tools">
-              <span class="lab-when"><svg class="ic sm" aria-hidden="true" focusable="false"><use href="#i-calendar"/></svg><label class="sr" for="labWhen">Dates</label><select id="labWhen"><option value="">Any date</option></select></span>
-            <details class="lab-more">
-              <summary aria-label="Filters"><svg class="ic sm" aria-hidden="true" focusable="false"><use href="#i-filter"/></svg><span>Filters</span><span class="lab-on-count" id="labFiltersOn"></span><svg class="ic sm lab-chev" aria-hidden="true" focusable="false"><use href="#i-down"/></svg></summary>
-              <div class="lab-filters">
-                <label class="sr" for="labGrade">Grade</label>
-                <select id="labGrade"><option value="">Any grade</option><option>A+</option><option>A</option><option>Skip</option><option value="none">Not graded</option></select>
-                <label class="sr" for="labSetup">Setup</label>
-                <select id="labSetup" hidden data-found-only><option value="">Any setup</option></select>
-                <label class="sr" for="labResult">Result</label>
-                <select id="labResult" hidden data-found-only><option value="won" selected>Won</option><option value="lost">Lost</option><option value="">Any result</option><option value="open">Not ended</option></select>
-                <label class="sr" for="labYear">Year</label>
-                <select id="labYear" hidden><option value="">Any year</option></select>
-                <label class="sr" for="labCoin">Coin</label>
-                <select id="labCoin" hidden data-found-only><option value="">Any coin</option></select>
-                <label class="sr" for="labSide">Side</label>
-                <select id="labSide" hidden data-found-only><option value="">Both sides</option><option value="1">Buy</option><option value="-1">Sell</option></select>
-                <label class="sr" for="labDays">Days</label>
-                <select id="labDays" hidden data-found-only><option value="">Every day</option><option value="weekday">Weekdays</option><option value="weekend">Weekends</option></select>
-                <label class="sr" for="labStyle">Style</label>
-                <select id="labStyle" hidden data-found-only data-tip="By how long a trade was held"><option value="">Any style</option><option value="scalp">Scalping</option><option value="day">Day trading</option><option value="swing">Swing trading</option></select>
-                <label class="sr" for="labKz">Killzone</label>
-                <select id="labKz"><option value="">Any window</option><option value="London">London</option><option value="New York AM">New York AM</option><option value="New York PM">New York PM</option><option value="none">Outside</option></select>
-                <label class="sr" for="labTf">Timeframe</label>
-                <select id="labTf"><option value="">Any TF</option><option>1m</option><option>5m</option><option>15m</option><option value="1h">1H</option><option value="4h">4H</option></select>
-                <label class="sr" for="labSort">Order</label>
-                <select id="labSort" class="lab-sort"><option value="new">Newest first</option><option value="old">Oldest first</option><option value="grade">Best grade first</option><option value="r">Best result first</option></select>
-                <button type="button" class="btn sm plain lab-clear" id="labClear"><svg class="ic sm" aria-hidden="true" focusable="false"><use href="#i-x"/></svg>Clear the filters</button>
+            <div class="review-switch"><span id="reviewSrcK">Trades</span><div class="review-seg review-src-seg" role="group" aria-labelledby="reviewSrcK"><button type="button" data-source="all" data-tip="The trades you drew and reviewed">My trades</button><button type="button" data-source="found" data-tip="Positions the system found from your setups. Nothing is read or talked about until you take one to review">Found</button></div></div>
+            <div class="review-switch" id="reviewFoundRow" hidden><span id="reviewFoundK">Found</span><div class="review-seg review-found-seg" role="group" aria-labelledby="reviewFoundK"><button type="button" data-found="live">Live</button><button type="button" data-found="new">New</button><button type="button" data-found="taken">Taken</button><button type="button" data-found="">All</button></div></div>
+            <div class="review-switch" id="reviewStateRow"><span id="reviewStateK">Review</span><div class="review-seg review-state-seg" role="group" aria-labelledby="reviewStateK"><button type="button" data-state="todo" data-tip="Trades not submitted yet">To review</button><button type="button" data-state="done" data-tip="Trades you submitted">Submitted</button><button type="button" data-state="">All</button></div></div>
+            <div class="review-switch" id="reviewLockRow" hidden><span id="reviewLockK">Lock</span><div class="review-seg review-lock-seg" role="group" aria-labelledby="reviewLockK"><button type="button" data-lock="open" data-tip="Trades whose position is not locked yet: draw it and lock it">To draw</button><button type="button" data-lock="locked" data-tip="Trades with a locked position, waiting for the review">Ready</button><button type="button" data-lock="">Both</button></div></div>
+            <div class="review-tools">
+              <span class="review-when"><svg class="ic sm" aria-hidden="true" focusable="false"><use href="#i-calendar"/></svg><label class="sr" for="reviewWhen">Dates</label><select id="reviewWhen"><option value="">Any date</option></select></span>
+            <details class="review-more">
+              <summary aria-label="Filters"><svg class="ic sm" aria-hidden="true" focusable="false"><use href="#i-filter"/></svg><span>Filters</span><span class="review-on-count" id="reviewFiltersOn"></span><svg class="ic sm review-chev" aria-hidden="true" focusable="false"><use href="#i-down"/></svg></summary>
+              <div class="review-filters">
+                <label class="sr" for="reviewGrade">Grade</label>
+                <select id="reviewGrade"><option value="">Any grade</option><option>A+</option><option>A</option><option>Skip</option><option value="none">Not graded</option></select>
+                <label class="sr" for="reviewSetup">Setup</label>
+                <select id="reviewSetup" hidden data-found-only><option value="">Any setup</option></select>
+                <label class="sr" for="reviewResult">Result</label>
+                <select id="reviewResult" hidden data-found-only><option value="won" selected>Won</option><option value="lost">Lost</option><option value="">Any result</option><option value="open">Not ended</option></select>
+                <label class="sr" for="reviewYear">Year</label>
+                <select id="reviewYear" hidden><option value="">Any year</option></select>
+                <label class="sr" for="reviewCoin">Coin</label>
+                <select id="reviewCoin" hidden data-found-only><option value="">Any coin</option></select>
+                <label class="sr" for="reviewSide">Side</label>
+                <select id="reviewSide" hidden data-found-only><option value="">Both sides</option><option value="1">Buy</option><option value="-1">Sell</option></select>
+                <label class="sr" for="reviewDays">Days</label>
+                <select id="reviewDays" hidden data-found-only><option value="">Every day</option><option value="weekday">Weekdays</option><option value="weekend">Weekends</option></select>
+                <label class="sr" for="reviewStyle">Style</label>
+                <select id="reviewStyle" hidden data-found-only data-tip="By how long a trade was held"><option value="">Any style</option><option value="scalp">Scalping</option><option value="day">Day trading</option><option value="swing">Swing trading</option></select>
+                <label class="sr" for="reviewKz">Killzone</label>
+                <select id="reviewKz"><option value="">Any window</option><option value="London">London</option><option value="New York AM">New York AM</option><option value="New York PM">New York PM</option><option value="none">Outside</option></select>
+                <label class="sr" for="reviewTf">Timeframe</label>
+                <select id="reviewTf"><option value="">Any TF</option><option>1m</option><option>5m</option><option>15m</option><option value="1h">1H</option><option value="4h">4H</option></select>
+                <label class="sr" for="reviewSort">Order</label>
+                <select id="reviewSort" class="review-sort"><option value="new">Newest first</option><option value="old">Oldest first</option><option value="grade">Best grade first</option><option value="r">Best result first</option></select>
+                <button type="button" class="btn sm plain review-clear" id="reviewClear"><svg class="ic sm" aria-hidden="true" focusable="false"><use href="#i-x"/></svg>Clear the filters</button>
               </div>
             </details>
             </div>
-            <div class="lab-range" id="labRange" hidden><svg class="ic sm" aria-hidden="true" focusable="false"><use href="#i-calendar"/></svg><label class="sr" for="labFrom">From</label><input type="date" id="labFrom" aria-label="From"><span aria-hidden="true">to</span><label class="sr" for="labTo">To</label><input type="date" id="labTo" aria-label="To"></div>
+            <div class="review-range" id="reviewRange" hidden><svg class="ic sm" aria-hidden="true" focusable="false"><use href="#i-calendar"/></svg><label class="sr" for="reviewFrom">From</label><input type="date" id="reviewFrom" aria-label="From"><span aria-hidden="true">to</span><label class="sr" for="reviewTo">To</label><input type="date" id="reviewTo" aria-label="To"></div>
           </div>
-          <div class="lab-figs"><p class="lab-count" id="labCount" role="status"></p><p class="lab-count lab-sum" id="labCountSum" hidden></p><p class="lab-count lab-left" id="labLeft" hidden></p></div>
-          <ul class="lab-items" id="labItems"></ul>
-          <div class="lab-sidelinks"><button type="button" class="lab-binlink" id="labFlagsLink">System fixes</button><button type="button" class="lab-binlink" id="labBinLink">Deleted trades</button></div>
+          <div class="review-figs"><p class="review-count" id="reviewCount" role="status"></p><p class="review-count review-sum" id="reviewCountSum" hidden></p><p class="review-count review-left" id="reviewLeft" hidden></p></div>
+          <ul class="review-items" id="reviewItems"></ul>
+          <div class="review-sidelinks"><button type="button" class="review-binlink" id="reviewFlagsLink">System fixes</button><button type="button" class="review-binlink" id="reviewBinLink">Deleted trades</button></div>
         </aside>
-        <section class="lab-panel" aria-label="The trade">
-          <button type="button" class="btn sm lab-back" id="labBack"><svg class="ic sm" aria-hidden="true" focusable="false"><use href="#i-back"/></svg>Back to the list</button>
-          <div class="lab-detail" id="labDetail"></div>
-          <div class="lab-bar" id="labBar"></div>
+        <section class="review-panel" aria-label="The trade">
+          <button type="button" class="btn sm review-back" id="reviewBack"><svg class="ic sm" aria-hidden="true" focusable="false"><use href="#i-back"/></svg>Back to the list</button>
+          <div class="review-detail" id="reviewDetail"></div>
+          <div class="review-bar" id="reviewBar"></div>
         </section>
-        <div class="lab-resize" id="labResize" role="separator" aria-orientation="vertical" aria-label="Width of the trade's page: drag, or use the arrow keys" aria-valuemin="340" aria-valuenow="400" tabindex="0" title="Drag to change the width. Double click puts it back."></div>
-        <div class="lab-talk-back" id="labTalkBack" hidden></div>
-        <section class="lab-talk" id="labTalk" role="dialog" aria-labelledby="labTalkTitle" hidden>
-          <header class="lab-talk-head">
-            <div><h3 id="labTalkTitle">The talk with Claude</h3><p class="k" id="labTalkSub"></p></div>
-            <div class="lab-talk-head-acts"><div class="lab-talk-agreed" id="labTalkAgreed"></div><button type="button" class="btn ghost sm" id="labTalkRestart" hidden>Start the talk over</button>
-            <button type="button" class="lab-icon" id="labTalkClose" aria-label="Close the talk" title="Close (Esc)"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M4 4l8 8M12 4l-8 8" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/></svg></button></div>
+        <div class="review-resize" id="reviewResize" role="separator" aria-orientation="vertical" aria-label="Width of the trade's page: drag, or use the arrow keys" aria-valuemin="340" aria-valuenow="400" tabindex="0" title="Drag to change the width. Double click puts it back."></div>
+        <div class="review-talk-back" id="reviewTalkBack" hidden></div>
+        <section class="review-talk" id="reviewTalk" role="dialog" aria-labelledby="reviewTalkTitle" hidden>
+          <header class="review-talk-head">
+            <div><h3 id="reviewTalkTitle">The talk with Claude</h3><p class="k" id="reviewTalkSub"></p></div>
+            <div class="review-talk-head-acts"><div class="review-talk-agreed" id="reviewTalkAgreed"></div><button type="button" class="btn ghost sm" id="reviewTalkRestart" hidden>Start the talk over</button>
+            <button type="button" class="review-icon" id="reviewTalkClose" aria-label="Close the talk" title="Close (Esc)"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M4 4l8 8M12 4l-8 8" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/></svg></button></div>
           </header>
-          <div class="lab-talk-body" id="labTalkBody"></div>
-          <p class="lab-talk-hint" id="labTalkHint" role="status"></p>
+          <div class="review-talk-body" id="reviewTalkBody"></div>
+          <p class="review-talk-hint" id="reviewTalkHint" role="status"></p>
         </section>
-        <div class="lab-chart" id="labChart"></div>
+        <div class="review-chart" id="reviewChart"></div>
       </div>
-      <dialog class="lab-dlg lab-flags-dlg" id="labFlags" aria-labelledby="labFlagsTitle">
-        <header class="lab-flags-head">
-          <div class="lab-flags-title"><h3 id="labFlagsTitle">System fixes</h3><p class="k" id="labFlagsSum" role="status"></p></div>
+      <dialog class="review-dlg review-flags-dlg" id="reviewFlags" aria-labelledby="reviewFlagsTitle">
+        <header class="review-flags-head">
+          <div class="review-flags-title"><h3 id="reviewFlagsTitle">System fixes</h3><p class="k" id="reviewFlagsSum" role="status"></p></div>
           <p class="k">What Claude found the system read wrong on your trades. A fix is done when Claude reads the trade again and the flag is gone.</p>
-          <div class="lab-filters lab-flags-filters">
-            <div class="lab-seg" role="group" aria-label="Status" id="labFlagsState"><button type="button" data-fstate="open">Open</button><button type="button" data-fstate="fixed">To check</button><button type="button" data-fstate="done">Done</button><button type="button" data-fstate="">All</button></div>
-            <label class="sr" for="labFlagsGroup">Check</label><select id="labFlagsGroup"></select>
-            <label class="sr" for="labFlagsCoin">Coin</label><select id="labFlagsCoin"></select>
-            <label class="sr" for="labFlagsSearch">Search the flags</label><input id="labFlagsSearch" type="search" placeholder="Search" autocomplete="off" spellcheck="false">
+          <div class="review-filters review-flags-filters">
+            <div class="review-seg" role="group" aria-label="Status" id="reviewFlagsState"><button type="button" data-fstate="open">Open</button><button type="button" data-fstate="fixed">To check</button><button type="button" data-fstate="done">Done</button><button type="button" data-fstate="">All</button></div>
+            <label class="sr" for="reviewFlagsGroup">Check</label><select id="reviewFlagsGroup"></select>
+            <label class="sr" for="reviewFlagsCoin">Coin</label><select id="reviewFlagsCoin"></select>
+            <label class="sr" for="reviewFlagsSearch">Search the flags</label><input id="reviewFlagsSearch" type="search" placeholder="Search" autocomplete="off" spellcheck="false">
           </div>
         </header>
-        <div class="lab-flags-body" id="labFlagsBody"></div>
-        <footer class="lab-flags-foot">
-          <span class="k" id="labFlagsShown"></span>
-          <nav class="lab-flags-pages" id="labFlagsPages" aria-label="Pages of flags"></nav>
-          <button type="button" class="btn" id="labFlagsClose">Close</button>
+        <div class="review-flags-body" id="reviewFlagsBody"></div>
+        <footer class="review-flags-foot">
+          <span class="k" id="reviewFlagsShown"></span>
+          <nav class="review-flags-pages" id="reviewFlagsPages" aria-label="Pages of flags"></nav>
+          <button type="button" class="btn" id="reviewFlagsClose">Close</button>
         </footer>
       </dialog>
-      <dialog class="lab-dlg lab-ver-dlg" id="labVersion" aria-labelledby="labVersionTitle">
-        <h3 id="labVersionTitle">Version</h3>
-        <div id="labVersionBody"></div>
-        <div class="lab-dlg-btns"><button type="button" class="btn" id="labVersionClose">Close</button></div>
+      <dialog class="review-dlg review-ver-dlg" id="reviewVersion" aria-labelledby="reviewVersionTitle">
+        <h3 id="reviewVersionTitle">Version</h3>
+        <div id="reviewVersionBody"></div>
+        <div class="review-dlg-btns"><button type="button" class="btn" id="reviewVersionClose">Close</button></div>
       </dialog>
     </section>
 
     <section id="dayTab" role="tabpanel" aria-label="Live" hidden>
-      <dialog class="lab-dlg day-log-dlg" id="dayLog" aria-labelledby="dayLogTitle">
+      <dialog class="review-dlg day-log-dlg" id="dayLog" aria-labelledby="dayLogTitle">
         <div class="day-log-head"><h3 id="dayLogTitle">Today's log</h3><div class="day-log-nav"><button type="button" class="icon-btn sm" id="dayLogPrev" aria-label="The day before" data-tip="The day before"><svg class="ic sm" aria-hidden="true" focusable="false"><use href="#i-back"/></svg></button><span id="dayLogDay" class="mono"></span><button type="button" class="icon-btn sm" id="dayLogNext" aria-label="The day after" data-tip="The day after"><svg class="ic sm flip" aria-hidden="true" focusable="false"><use href="#i-back"/></svg></button></div></div>
         <p class="k" id="dayLogSum" role="status"></p>
-        <div class="toolbar day-log-bar" id="dayLogBar"><div class="lab-seg" role="group" aria-label="Show the events" id="dayLogKinds"></div><label class="sr" for="dayLogCoin">Coin</label><select id="dayLogCoin"><option value="">All coins</option></select><label class="sr" for="dayLogQ">Search the log</label><input id="dayLogQ" type="search" placeholder="Search" autocomplete="off" spellcheck="false"></div>
+        <div class="toolbar day-log-bar" id="dayLogBar"><div class="review-seg" role="group" aria-label="Show the events" id="dayLogKinds"></div><label class="sr" for="dayLogCoin">Coin</label><select id="dayLogCoin"><option value="">All coins</option></select><label class="sr" for="dayLogQ">Search the log</label><input id="dayLogQ" type="search" placeholder="Search" autocomplete="off" spellcheck="false"></div>
         <div id="dayLogBody"></div>
-        <div class="lab-dlg-btns"><button type="button" class="btn" id="dayLogClose">Close</button></div>
+        <div class="review-dlg-btns"><button type="button" class="btn" id="dayLogClose">Close</button></div>
       </dialog>
       <h2 class="sr">Live trades</h2>
       <p class="load-fail" id="dayFail" role="alert" hidden></p>
@@ -379,7 +379,7 @@
       <div class="views">
         <section class="day-acct" id="dayAcct" aria-label="Your trade, what comes next and your account"></section>
         <div class="day-split" aria-hidden="true"></div>
-        <div class="toolbar day-bar"><h3 class="day-all-h">All detections</h3><div class="lab-seg day-seg" role="group" aria-label="Show the trades" id="dayFilter"></div><label class="sr" for="dayCoin">Coin</label><select id="dayCoin" class="day-coin"></select></div>
+        <div class="toolbar day-bar"><h3 class="day-all-h">All detections</h3><div class="review-seg day-seg" role="group" aria-label="Show the trades" id="dayFilter"></div><label class="sr" for="dayCoin">Coin</label><select id="dayCoin" class="day-coin"></select></div>
         <div class="tbl-wrap" tabindex="0" role="region" aria-label="Live trades"><table id="dayTable" class="trades day-table"></table></div>
       </div>
       <footer class="day-foot" id="dayFoot" aria-label="Live status"></footer>
@@ -653,7 +653,7 @@
     </div>
   </dialog>
 
-  <dialog class="lab-dlg alerts-dlg" id="alertsDlg" aria-label="Price alerts"></dialog>
+  <dialog class="review-dlg alerts-dlg" id="alertsDlg" aria-label="Price alerts"></dialog>
   <dialog class="dlg dlg-wide" id="editDialog" aria-labelledby="editTitle">
     <form method="dialog" id="editForm" novalidate class="dlg-form">
       <div class="dlg-head"><div><h2 id="editTitle">Edit journal entry</h2><p class="dlg-sub">Change anything about this trade. Your changes are saved to the journal on this computer.</p></div><button class="icon-btn" type="button" data-close="editDialog" aria-label="Close" data-tip="Close (Esc)" data-tip-align="left"><svg class="ic" aria-hidden="true" focusable="false"><use href="#i-x"/></svg></button></div>
@@ -825,10 +825,10 @@
   <div id="infoPop" class="info-pop" popover="manual" role="tooltip"><div class="info-pop-body" id="infoPopBody"></div><span class="info-pop-arrow" aria-hidden="true"></span></div>
 
   <!-- the one confirm dialog of every page, before the scripts that use it -->
-  <dialog class="lab-dlg" id="labConfirm" aria-labelledby="labConfirmTitle">
-        <h3 id="labConfirmTitle">Delete this trade?</h3>
-        <p id="labConfirmText"></p>
-        <div class="lab-dlg-btns"><button type="button" class="btn ghost" id="labConfirmNo">Keep it</button><button type="button" class="btn danger" id="labConfirmYes">Delete</button></div>
+  <dialog class="review-dlg" id="reviewConfirm" aria-labelledby="reviewConfirmTitle">
+        <h3 id="reviewConfirmTitle">Delete this trade?</h3>
+        <p id="reviewConfirmText"></p>
+        <div class="review-dlg-btns"><button type="button" class="btn ghost" id="reviewConfirmNo">Keep it</button><button type="button" class="btn danger" id="reviewConfirmYes">Delete</button></div>
       </dialog>
   <script>
     /* Runs before the first paint, after the markup exists: the tab and the list are already right in the first frame. */
@@ -836,13 +836,13 @@
       try {
         var d = document.documentElement, $ = function (id) { return document.getElementById(id); }, t = d.dataset.tab || "journal", v = d.dataset.view || "open";
         /* the panels by the tab, the rail by the area */
-        var ids = { day: "dayTab", today: "todayTab", chart: "chartTab", journal: "journalTab", lab: "labTab", reports: "reportsTab", improve: "improveTab" };
+        var ids = { day: "dayTab", today: "todayTab", chart: "chartTab", journal: "journalTab", review: "reviewsTab", reports: "reportsTab", improve: "improveTab" };
         Object.keys(ids).forEach(function (k) { $(ids[k]).hidden = k !== t; });
         var area = d.dataset.area || "forward";
         [["today", "railToday"], ["forward", "railForward"], ["backtest", "railBacktest"], ["reviews", "railReviews"], ["chart", "railChart"], ["stats", "railStats"], ["improve", "railImprove"]].forEach(function (x) { if (x[0] === area) $(x[1]).setAttribute("aria-current", "page"); else $(x[1]).removeAttribute("aria-current"); });
         $("settingsTab").hidden = t !== "settings"; if (t === "settings") $("settingsBtn").setAttribute("aria-current", "page");
         /* the trade panel of the Backtest shows the Found filters from the first frame */
-        if (t === "lab" && (area === "backtest" || area === "forward" || area === "today")) { $("labStateRow").hidden = true; $("labNewBtn").hidden = true; } /* the two lists of the system, no review state row */
+        if (t === "reviews" && (area === "backtest" || area === "forward" || area === "today")) { $("reviewStateRow").hidden = true; $("reviewNewBtn").hidden = true; } /* the two lists of the system, no review state row */
       } catch (e) { /* the app fills everything in when it starts */ }
     })();
   </script>
@@ -874,7 +874,7 @@
   <script src="/draw-tools.js"></script>
   <script src="/chart-view.js"></script>
   <script src="/chart-desk.js"></script>
-<script src="/lab-view.js"></script>
+<script src="/reviews-view.js"></script>
   <script src="/shell.js"></script>
   <script src="/engine/reports.js"></script>
   <script src="/reports-view.js"></script>

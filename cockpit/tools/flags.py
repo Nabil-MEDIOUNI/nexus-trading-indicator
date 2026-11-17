@@ -1,4 +1,4 @@
-"""The flags of Claude's from the command line, through the running server, the one writer of the lab data.
+"""The flags of Claude's from the command line, through the running server, the one writer of the reviews data.
 
   python cockpit/tools/flags.py list [--all]          the flags by check (open, fixed and still there; --all: every one)
   python cockpit/tools/flags.py fixed ID... --fix TEXT  mark fixed, with the decision and its test
@@ -47,7 +47,7 @@ def main():
     if a.cmd == "list":
         flags = [
             f
-            for f in call("GET", "/api/lab/flags")["flags"]
+            for f in call("GET", "/api/reviews/flags")["flags"]
             if a.all or f.get("status") in LIVE
         ]
         for g in sorted({f["group"] for f in flags}):
@@ -67,13 +67,13 @@ def main():
         sys.exit("say which flags")
     if a.cmd == "check":
         for i in a.ids:
-            f = call("POST", "/api/lab/flags/check", {"id": i})["flags"][0]
+            f = call("POST", "/api/reviews/flags/check", {"id": i})["flags"][0]
             print(f"{i}: {f['status']}: {f.get('checked')}")
         return
     path, body = {
-        "fixed": ("/api/lab/flags/fixed", {"ids": a.ids, "fix": a.fix}),
-        "nobug": ("/api/lab/flags/not-a-bug", {"ids": a.ids, "reason": a.why}),
-        "open": ("/api/lab/flags/open", {"ids": a.ids}),
+        "fixed": ("/api/reviews/flags/fixed", {"ids": a.ids, "fix": a.fix}),
+        "nobug": ("/api/reviews/flags/not-a-bug", {"ids": a.ids, "reason": a.why}),
+        "open": ("/api/reviews/flags/open", {"ids": a.ids}),
     }[a.cmd]
     for f in call("POST", path, body)["flags"]:
         print(f"{f['id']}: {f['status']}")

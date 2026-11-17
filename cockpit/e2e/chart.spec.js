@@ -514,24 +514,24 @@ test.describe("the drawing tools", () => {
     const dragBy = async (dy) => { const b = await row.boundingBox(); await page.mouse.move(b.x + 40, b.y + b.height / 2); await page.mouse.down(); await page.mouse.move(b.x + 40, b.y + b.height / 2 + dy / 2, { steps: 4 }); await page.mouse.move(b.x + 40, b.y + b.height / 2 + dy, { steps: 4 }); await page.mouse.up(); };
     // a drag asks first, a no puts it back
     await dragBy(-60);
-    await expect(page.locator("#labConfirmTitle")).toHaveText("Move the alert?");
-    await page.locator("#labConfirmNo").click();
+    await expect(page.locator("#reviewConfirmTitle")).toHaveText("Move the alert?");
+    await page.locator("#reviewConfirmNo").click();
     expect(await stored()).toEqual([price]);
     expect(await onLine()).toBeLessThan(2);
     // a yes moves it: the saved price is higher (the tag went up), the tag on the new line
     await dragBy(-60);
-    await expect(page.locator("#labConfirmTitle")).toHaveText("Move the alert?");
-    await page.locator("#labConfirmYes").click();
+    await expect(page.locator("#reviewConfirmTitle")).toHaveText("Move the alert?");
+    await page.locator("#reviewConfirmYes").click();
     await expect.poll(async () => (await stored())[0]).toBeGreaterThan(price);
     await expect.poll(onLine).toBeLessThan(2);
     // the bin asks, a no keeps it, a yes deletes it
     const bin = async () => { const b = await row.boundingBox(); await page.mouse.move(b.x + b.width / 2, b.y + b.height / 2); await tag.locator(".cv-alert-bin").click(); };
     await bin();
-    await expect(page.locator("#labConfirmTitle")).toHaveText("Delete the alert?");
-    await page.locator("#labConfirmNo").click();
+    await expect(page.locator("#reviewConfirmTitle")).toHaveText("Delete the alert?");
+    await page.locator("#reviewConfirmNo").click();
     await expect(row).toHaveCount(1);
     await bin();
-    await page.locator("#labConfirmYes").click();
+    await page.locator("#reviewConfirmYes").click();
     await expect(row).toHaveCount(0);
     expect(await stored()).toEqual([]);
   });
@@ -676,7 +676,7 @@ test.describe("the drawing tools", () => {
     // 2026-11-12, the trader: on the Chart page a drawing is deleted without a question (only alerts ask), Undo brings it back
     await page.keyboard.press("Delete");
     await page.waitForFunction(() => ChartView.tools.list.length === 0);
-    await expect(page.locator("#labConfirm")).toBeHidden();
+    await expect(page.locator("#reviewConfirm")).toBeHidden();
     await page.keyboard.press("Control+z");
     await page.waitForFunction(() => ChartView.tools.list.length === 1);
     await page.keyboard.press("Control+y");
@@ -1206,17 +1206,17 @@ test.describe("Kraken unreachable", () => {
   });
 });
 
-test.describe("a setup in the Lab (it replaced the review page's frame)", () => {
+test.describe("a setup in Reviews (it replaced the review page's frame)", () => {
   // 2026-10-04, the trader: the review's replay could not move forward (the frame held no candles after the decision), "Jump to
   // real time" put today's live candle at the end of a past chart, the target was off the chart. Review mode loads the setup's
   // whole day, starts the replay at the setup's candle, never connects the live feed, keeps stop and target in view, and replays
   // to a moment when the review page asks (no reload).
   const AT = ASOF - 4 * 3600000 - ((ASOF - 4 * 3600000) % 900000), END = ASOF - 30 * 60000;
-  // one setup at AT, opened in the Lab at its address (the review page and its ?review=1 frame became the Lab)
+  // one setup at AT, opened in Reviews at its address (the review page and its ?review=1 frame became Reviews)
   const openSetup = async (page, app, o = {}) => {
     const s = { id: `sweep|ALGO|${o.tf || "15m"}|${AT}`, set: "sweep", setTitle: "Sweep", coin: "ALGO", kz: "London", trigTf: o.tf || "15m", t: AT, side: 1, entry: 0.0968, stop: 0.0935, target: 0.104, targetName: "PDH", plannedR: 2.2, outcome: { R: 1, exit: "target", mins: 30 }, level: "Asia low" };
-    fs.mkdirSync(path.join(app.dir, "lab"), { recursive: true });
-    fs.writeFileSync(path.join(app.dir, "lab", "review-sample.json"), JSON.stringify({ madeAt: "test", setups: [s] }));
+    fs.mkdirSync(path.join(app.dir, "reviews"), { recursive: true });
+    fs.writeFileSync(path.join(app.dir, "reviews", "review-sample.json"), JSON.stringify({ madeAt: "test", setups: [s] }));
     await page.goto(`/review/${encodeURIComponent("rules|" + s.id)}?asof=${o.asof || END}`);
   };
   const lastBar = (page) => page.evaluate(() => { const b = ChartView.chart.state.bars; return b[b.length - 1].time; });
@@ -1254,11 +1254,11 @@ test.describe("replay you can steer (the trader, 2026-10-04)", () => {
   // candles); a chart of the past took its higher timeframes from today. The replay now keeps its moment and its play across a
   // timeframe switch, loads the next candles when it reaches the end, and a past chart's higher timeframes belong to that past.
   const AT = ASOF - 4 * 3600000 - ((ASOF - 4 * 3600000) % 900000), END = AT + 2 * 3600000;
-  // one setup at AT, opened in the Lab at its address (the review page and its ?review=1 frame became the Lab)
+  // one setup at AT, opened in Reviews at its address (the review page and its ?review=1 frame became Reviews)
   const openSetup = async (page, app, o = {}) => {
     const s = { id: `sweep|ALGO|${o.tf || "15m"}|${AT}`, set: "sweep", setTitle: "Sweep", coin: "ALGO", kz: "London", trigTf: o.tf || "15m", t: AT, side: 1, entry: 0.0968, stop: 0.0935, target: 0.104, targetName: "PDH", plannedR: 2.2, outcome: { R: 1, exit: "target", mins: 30 }, level: "Asia low" };
-    fs.mkdirSync(path.join(app.dir, "lab"), { recursive: true });
-    fs.writeFileSync(path.join(app.dir, "lab", "review-sample.json"), JSON.stringify({ madeAt: "test", setups: [s] }));
+    fs.mkdirSync(path.join(app.dir, "reviews"), { recursive: true });
+    fs.writeFileSync(path.join(app.dir, "reviews", "review-sample.json"), JSON.stringify({ madeAt: "test", setups: [s] }));
     await page.goto(`/review/${encodeURIComponent("rules|" + s.id)}?asof=${o.asof || END}`);
   };
   const lastBar = (page) => page.evaluate(() => { const b = ChartView.chart.state.bars; return b[b.length - 1].time; });

@@ -9,7 +9,7 @@ from unittest import mock
 
 import test_server as base  # the shared server setup first, never the real cockpit/data
 
-import lab_store
+import reviews_store
 import server
 
 HttpError = server.HttpError
@@ -17,46 +17,52 @@ HttpError = server.HttpError
 
 class TheStoreNeverSavesOverWhatItCouldNotRead(unittest.TestCase):
     def setUp(self):
-        os.makedirs(server.LAB_DIR, exist_ok=True)
-        self.path = os.path.join(server.LAB_DIR, "findings.json")
+        os.makedirs(server.REVIEWS_DIR, exist_ok=True)
+        self.path = os.path.join(server.REVIEWS_DIR, "findings.json")
         rows = [
             {"id": f"live|BTC|a|{i}|1", "source": "live", "orderAt": i, "coin": "BTC"}
             for i in range(50)
         ]
         with open(self.path, "w", encoding="utf-8") as f:
             json.dump(rows, f)
-        lab_store._findings_cache.clear()
-        lab_store._findings_bad.clear()
+        reviews_store._findings_cache.clear()
+        reviews_store._findings_bad.clear()
 
     def tearDown(self):
-        lab_store._findings_bad.clear()
-        lab_store._findings_cache.clear()
+        reviews_store._findings_bad.clear()
+        reviews_store._findings_cache.clear()
         if os.path.exists(self.path):
             os.remove(self.path)
 
     def test_an_unreadable_findings_file_answers_empty_and_refuses_the_write_until_it_reads_again(
         self,
     ):
-        real = lab_store._read_json
+        real = reviews_store._read_json
         with mock.patch.object(
-            lab_store, "_read_json", lambda p, d: None if p == self.path else real(p, d)
+            reviews_store,
+            "_read_json",
+            lambda p, d: None if p == self.path else real(p, d),
         ):
-            self.assertEqual(lab_store.findings(server.LAB_DIR), [])
-            with self.assertRaises(lab_store.StoreUnavailable):
-                lab_store._write_findings(server.LAB_DIR, [{"id": "only-the-run"}])
+            self.assertEqual(reviews_store.findings(server.REVIEWS_DIR), [])
+            with self.assertRaises(reviews_store.StoreUnavailable):
+                reviews_store._write_findings(
+                    server.REVIEWS_DIR, [{"id": "only-the-run"}]
+                )
         with open(self.path, encoding="utf-8") as f:
             self.assertEqual(len(json.load(f)), 50, "the forward record is whole")
         self.assertEqual(
-            len(lab_store.findings(server.LAB_DIR)), 50
+            len(reviews_store.findings(server.REVIEWS_DIR)), 50
         )  # read again: writes are allowed again
-        lab_store._write_findings(server.LAB_DIR, lab_store.findings(server.LAB_DIR))
+        reviews_store._write_findings(
+            server.REVIEWS_DIR, reviews_store.findings(server.REVIEWS_DIR)
+        )
 
     def test_unreadable_settings_are_never_replaced_by_the_defaults(self):
         os.makedirs(os.path.dirname(server.SETTINGS_FILE), exist_ok=True)
         with open(server.SETTINGS_FILE, "w", encoding="utf-8") as f:
             f.write('{"paused": true, "retired": ["A: x"], ')  # half written
         try:
-            with self.assertRaises(lab_store.StoreUnavailable):
+            with self.assertRaises(reviews_store.StoreUnavailable):
                 server.set_settings({"sounds": False})
             with open(server.SETTINGS_FILE, encoding="utf-8") as f:
                 self.assertIn('"paused": true', f.read())
@@ -69,7 +75,7 @@ class PlainErrors(base.ServerCase):
         with mock.patch.object(
             server,
             "set_settings",
-            side_effect=lab_store.StoreUnavailable(
+            side_effect=reviews_store.StoreUnavailable(
                 "settings.json could not be read just now, so nothing was changed. Try again in a moment."
             ),
         ):

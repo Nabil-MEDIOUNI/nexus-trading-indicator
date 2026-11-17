@@ -118,7 +118,7 @@
     const kv = (rows) => `<dl class="dash-kv">${rows.map(([k, v, cls]) => `<div><dt>${k}</dt><dd class="${cls || ""}">${v}</dd></div>`).join("")}</dl>`;
     const cellA = (title, link, big, side, figs, chart) => `<div class="acct-s acct-main"><span class="acct-top"><span class="l">${title}</span>${link}</span><span class="acct-line">${big}${side}</span><div class="dash-figs">${figs.map(([k, v, cls]) => `<div><span class="k">${k}</span><b class="${cls || ""}">${v}</b></div>`).join("")}</div>${chart}</div>`;
     const cellB = (title, big, pic, rows) => `<div class="acct-s"><span class="l">${title}</span><span class="acct-line">${big}</span>${pic}${kv(rows)}</div>`;
-    const dashSk = `<div class="acct-stats acct-dash" aria-busy="true">${cellA("Account", '<span class="lab-link">All accounts</span>', `<b class="big">${sk(80)}</b>`, `<span class="k">${sk(90)}</span>`, [["To the target", sk(50)], ["Above the floor", sk(50)], ["Risk a trade", sk(70)]], '<div class="acct-chart"></div>')}${cellB("Today", `<b class="big">${sk(60)}</b>`, "", [["Entered today", sk(40)], ["Closed of them", sk(90)], ["The day ends", sk(80)]])}${cellB("Forward test", `<b class="big">${sk(80)}</b><span class="k">${sk(90)}</span>`, `<div class="dash-strip">${'<i class="sk"></i>'.repeat(20)}</div>`, [["In trade now", sk(20)], ["Setting up", sk(20)], ["Counted", sk(90)]])}</div>`;
+    const dashSk = `<div class="acct-stats acct-dash" aria-busy="true">${cellA("Account", '<span class="review-link">All accounts</span>', `<b class="big">${sk(80)}</b>`, `<span class="k">${sk(90)}</span>`, [["To the target", sk(50)], ["Above the floor", sk(50)], ["Risk a trade", sk(70)]], '<div class="acct-chart"></div>')}${cellB("Today", `<b class="big">${sk(60)}</b>`, "", [["Entered today", sk(40)], ["Closed of them", sk(90)], ["The day ends", sk(80)]])}${cellB("Forward test", `<b class="big">${sk(80)}</b><span class="k">${sk(90)}</span>`, `<div class="dash-strip">${'<i class="sk"></i>'.repeat(20)}</div>`, [["In trade now", sk(20)], ["Setting up", sk(20)], ["Counted", sk(90)]])}</div>`;
     if (!loaded || !book) { // the loaded panel's own pieces, grey until known (the layout never moves)
       el.innerHTML = `${dashSk}
         <div class="tbl-wrap" tabindex="0" role="region" aria-label="Your trade and the next"><table id="dayMine" class="trades day-table day-mine">${head}<tbody aria-busy="true">${sec("Your trade", "i-check", sk(260))}${empty(sk(200))}${sec("Next", "i-hourglass", sk(260))}${empty(sk(200))}</tbody></table></div>`;
@@ -137,7 +137,7 @@
     const isToday = todayCohort(Date.now()), nIn = rows.filter((f) => isToday(f) && stepOf(f)[0] === "intrade").length, nSet = rows.filter((f) => stepOf(f)[0] === "forming").length;
     const last = fwd.slice(-20), dayW = new Intl.DateTimeFormat("en-GB", { timeZone: "Europe/Berlin", day: "numeric", month: "short" });
     const strip = `<div class="dash-strip" role="img" aria-label="${esc(`The last ${last.length} forward trades: ${last.filter((f) => f.result.R > 0).length} won`)}">${last.map((f) => `<i class="${f.result.R > 0 ? "w" : "l"}" data-tip="${esc(`${f.coin} ${f.side === 1 ? "long" : "short"}, ${dayW.format(new Date(f.result.at))}: ${f.result.R > 0 ? "won" : "lost"} ${R(f.result.R)}`)}"></i>`).join("")}${'<i class="sk"></i>'.repeat(Math.max(0, 20 - last.length))}</div>`;
-    const stats = cellA(`Account ${B.account || 1}${since ? `<span class="k"> since ${esc(since)}</span>` : ""}`, '<a class="lab-link" href="/accounts">All accounts</a>', `<b class="big ${tone(eq)}">${pct2(eq)}</b>`, `<span class="k">of a +${B.targetPct}% target</span>`,
+    const stats = cellA(`Account ${B.account || 1}${since ? `<span class="k"> since ${esc(since)}</span>` : ""}`, '<a class="review-link" href="/accounts">All accounts</a>', `<b class="big ${tone(eq)}">${pct2(eq)}</b>`, `<span class="k">of a +${B.targetPct}% target</span>`,
       [["To the target", `${+(B.targetPct - eq).toFixed(2)}%`], ["Above the floor", `${+(eq - B.floorPct).toFixed(2)}%`, eq - B.floorPct < 2 ? "down" : ""], ["Risk a trade", `${B.riskPct}%`]], '<div class="acct-chart" id="dayAcctChart"></div>')
       + cellB("Today", `<b class="big ${tone(todayPct)}">${pct2(todayPct)}</b>`, "",
         [["Entered today", `${mineToday.length}${openToday ? `, ${openToday} open` : ""}`], ["Closed of them", closedMine.length ? `<span data-tip="${esc(closedMine.map((f) => `${f.coin} ${f.side === 1 ? "long" : "short"}, entered ${hhmm.format(new Date(f.orderAt))}, closed ${dateHhmm.format(new Date(f.result.at)).replace(",", "")}: ${R(f.result.R)}`).join(". "))}">${closedWon} won, ${closedMine.length - closedWon} lost, <span class="${closedR > 0 ? "up" : closedR < 0 ? "down" : ""}">${R(closedR)}</span></span>` : "none yet"], ["The day ends", `${nextDay()}, in ${leftTo(T.nextDay)}`]])
@@ -185,7 +185,7 @@
   async function load() {
     try {
       const [a, b] = await Promise.all([
-        fetch("/api/lab/findings?live=1&brief=1", { cache: "no-store" }).then((r) => r.json()),
+        fetch("/api/backtest/trades?live=1&brief=1", { cache: "no-store" }).then((r) => r.json()),
         fams.size ? null : fetch("/api/edge/families", { cache: "no-store" }).then((r) => r.json()).catch(() => null),
       ]);
       if (b && b.families) fams = new Map(b.families.map((x) => [x.family, x]));
@@ -453,7 +453,7 @@
         const k = LOG_KIND[e.kind] || ["i-zap", e.kind];
         const who = e.coin ? `<span class="day-log-who"><b>${esc(e.coin)}</b>${e.side ? `<span class="side ${e.side === 1 ? "buy" : "sell"}">${ic(e.side === 1 ? "i-arr-up" : "i-arr-down")}${e.side === 1 ? "Long" : "Short"}</span>` : ""}${e.kz ? `<span class="k">${esc(KZ[e.kz] || e.kz)}</span>` : ""}${e.mine ? `<span class="pill sm day-call call-take">Yours</span>` : ""}</span>` : "";
         const href = e.id ? ((e.kind === "won" || e.kind === "lost" ? "/forward/trade/" : "/live/trade/") + encodeURIComponent(e.id)) : "";
-        return `<li class="day-log-${esc(e.kind)}${e.mine ? " mine" : ""}"><time>${hhmm.format(new Date(e.t))}</time><span class="day-log-k">${ic(k[0])}${k[1]}</span><span class="day-log-t">${who}${e.family ? `<span class="day-log-fam">${href ? `<a class="lab-link" href="${href}">${esc(e.family)}</a>` : esc(e.family)}</span>` : ""}<span class="day-log-x">${esc(e.text || "")}</span></span></li>`;
+        return `<li class="day-log-${esc(e.kind)}${e.mine ? " mine" : ""}"><time>${hhmm.format(new Date(e.t))}</time><span class="day-log-k">${ic(k[0])}${k[1]}</span><span class="day-log-t">${who}${e.family ? `<span class="day-log-fam">${href ? `<a class="review-link" href="${href}">${esc(e.family)}</a>` : esc(e.family)}</span>` : ""}<span class="day-log-x">${esc(e.text || "")}</span></span></li>`;
       }).join("")}</ol>`
       : `<p class="k day-log-none">${ev.length ? "Nothing matches these filters." : "Nothing happened that day: no setup formed, no trade entered or closed."}</p>`;
   }

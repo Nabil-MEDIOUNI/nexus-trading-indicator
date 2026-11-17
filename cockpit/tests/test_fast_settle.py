@@ -9,7 +9,7 @@ import unittest
 
 import test_server as base  # noqa: F401  (the shared server setup first, never the real cockpit/data)
 
-import lab_store
+import reviews_store
 import notify
 import server
 
@@ -43,16 +43,16 @@ def bar(t, high, low):
 
 class FastClose(unittest.TestCase):
     def setUp(self):
-        os.makedirs(server.LAB_DIR, exist_ok=True)
-        self.path = os.path.join(server.LAB_DIR, "findings.json")
+        os.makedirs(server.REVIEWS_DIR, exist_ok=True)
+        self.path = os.path.join(server.REVIEWS_DIR, "findings.json")
         self.saved = (server.minutes_of, server.candles)
-        lab_store._TICKS["ETH"] = (
+        reviews_store._TICKS["ETH"] = (
             0.01  # the coin's tick (task 2.10), never read from the few minutes here
         )
 
     def tearDown(self):
         server.minutes_of, server.candles = self.saved
-        lab_store._TICKS.pop("ETH", None)
+        reviews_store._TICKS.pop("ETH", None)
         if os.path.exists(self.path):
             os.remove(self.path)
 
@@ -78,11 +78,11 @@ class FastClose(unittest.TestCase):
         self.kraken([bar(T0 + 10 * M, 2360, 2307.5)])
         self.stores([trade()])
         now = T0 + 10 * M + 20000
-        got = lab_store.settle_live(
-            server.LAB_DIR, server.tail_minutes({"ETH"}, now=now), now=now
+        got = reviews_store.settle_live(
+            server.REVIEWS_DIR, server.tail_minutes({"ETH"}, now=now), now=now
         )
         self.assertEqual(got, ["live|ETH|N16|1|-1"])
-        f = lab_store.findings(server.LAB_DIR)[0]
+        f = reviews_store.findings(server.REVIEWS_DIR)[0]
         self.assertEqual(f["result"]["exit"], "target")
         self.assertEqual(
             f["result"]["at"], T0 + 10 * M
@@ -98,12 +98,12 @@ class FastClose(unittest.TestCase):
         self.stores([trade()])
         now = T0 + 10 * M + 20000
         self.assertEqual(
-            lab_store.settle_live(
-                server.LAB_DIR, server.tail_minutes({"ETH"}, now=now), now=now
+            reviews_store.settle_live(
+                server.REVIEWS_DIR, server.tail_minutes({"ETH"}, now=now), now=now
             ),
             [],
         )
-        self.assertIsNone(lab_store.findings(server.LAB_DIR)[0].get("result"))
+        self.assertIsNone(reviews_store.findings(server.REVIEWS_DIR)[0].get("result"))
 
     def test_only_the_coins_asked_read_kraken(self):
         stored = [bar(T0, 2380, 2350)]

@@ -7,8 +7,8 @@
 //   tools.setCoin(coin)   load that coin's drawings
 //   tools.select(tool)    "cursor" | "horzray" | "path" | "rect" | "fib" | "long" | "short" | "measure"
 //   ui.risk() -> the price distance of 1R (the trade under review), or null: the ruler then reads in R too
-//   ui.memory { load(coin) -> list, onChange(list) }: drawings kept in memory, never loaded from or saved to the server (a Lab
-//   trade's position and notes, lab-view.js, which saves them with the trade); tools.setList(list) replaces them;
+//   ui.memory { load(coin) -> list, onChange(list) }: drawings kept in memory, never loaded from or saved to the server (a Reviews
+//   trade's position and notes, reviews-view.js, which saves them with the trade); tools.setList(list) replaces them;
 //   tools.setMemory(memory or null, coin) switches between a trade's drawings and the coin's saved ones at runtime
 const DrawTools = (function () {
   const BULL = "#22ab94", BEAR = "#f7525f";
@@ -635,7 +635,7 @@ const DrawTools = (function () {
       draft = null; block(false); if (ok) commit(before); select("cursor"); paintMenu(); redraw();
     }
     document.addEventListener("keydown", (e) => {
-      // the chart wherever it is shown (the Chart tab or the Lab: 2026-10-04 Delete did nothing in the Lab, the Chart tab was hidden)
+      // the chart wherever it is shown (the Chart tab or Reviews: 2026-10-04 Delete did nothing in Reviews, the Chart tab was hidden)
       if (el.offsetParent === null || (e.target && e.target.closest && e.target.closest("input, textarea, select"))) return;
       if (e.key === "Escape" && draft) { if (draft.tool === "path" && draft.points.length >= 2) finishDraft(); else { draft = null; block(false); select("cursor"); redraw(); } e.preventDefault(); }
       else if (e.key === "Enter" && draft && draft.tool === "path") { e.preventDefault(); finishDraft(); }

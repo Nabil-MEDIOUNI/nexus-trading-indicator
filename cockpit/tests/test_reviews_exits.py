@@ -10,8 +10,8 @@ import unittest
 
 import test_server as base  # the shared server setup (never the real cockpit/data)
 
-lab_store = base.server.lab_store
-lab_result = base.server.lab_result
+reviews_store = base.server.reviews_store
+position_result = base.server.position_result
 AT = 1791099300000
 M = 60000
 SHORT = {
@@ -38,7 +38,7 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 
 
 class TheForwardSettleIsTheStrictPlayer(unittest.TestCase):
-    """Task 2.10: the forward test settles a trade with the same strict player as the backtest (lab_result.play_strict), held to
+    """Task 2.10: the forward test settles a trade with the same strict player as the backtest (position_result.play_strict), held to
     every case of tests/fixtures/position-play-strict-cases.json that a forward order can be: a market entry at its order (live
     state "active") or a limit that waits (live state "entry"), with a target price."""
 
@@ -68,7 +68,7 @@ class TheForwardSettleIsTheStrictPlayer(unittest.TestCase):
                     "orderAt": base_ms + int(round(tr["entryTime"] * M)),
                     "live": {"state": "active" if tr.get("market") else "entry"},
                 }
-                got = lab_store.outcome_from_minutes(
+                got = reviews_store.outcome_from_minutes(
                     f, rows, rows[-1][0], data["tick"], holes
                 )
                 want = case["expect"]
@@ -86,7 +86,7 @@ class TheForwardSettleIsTheStrictPlayer(unittest.TestCase):
         self.assertGreaterEqual(seen, 15)
 
     def test_the_tick_is_the_smallest_step_of_the_prices(self):
-        tick_of_rows = base.server.lab_result.tick_of_rows
+        tick_of_rows = base.server.position_result.tick_of_rows
         self.assertEqual(
             tick_of_rows(
                 [[0, 100, 100.4, 99.6, 100.1], [1, 100.1, 100.3, 100.05, 100.2]]
@@ -101,13 +101,14 @@ class TheForwardSettleIsTheStrictPlayer(unittest.TestCase):
             [AT + M, 100, 100.2, 98.5, 100.1, 1],
         ]  # touches 98.5, never trades through
         self.assertEqual(
-            lab_store.outcome_from_minutes(SHORT, rows, AT + 2 * M, 0.01)["exit"], None
+            reviews_store.outcome_from_minutes(SHORT, rows, AT + 2 * M, 0.01)["exit"],
+            None,
         )
 
 
 class Exits(unittest.TestCase):
     def setUp(self):
-        self.dir = base.server.LAB_DIR
+        self.dir = base.server.REVIEWS_DIR
         os.makedirs(self.dir, exist_ok=True)
         for f in os.listdir(self.dir):
             if f.endswith((".json", ".jsonl")):
@@ -116,15 +117,17 @@ class Exits(unittest.TestCase):
     def test_no_time_exit_a_trade_runs_until_a_wick_reaches_its_stop_or_target(self):
         rows = [flat(i) for i in range(0, 60 * 60)]  # 60 hours inside the range
         self.assertEqual(
-            lab_store.outcome_from_minutes(SHORT, rows, AT + 60 * 3600 * 1000, 0.01)[
-                "exit"
-            ],
+            reviews_store.outcome_from_minutes(
+                SHORT, rows, AT + 60 * 3600 * 1000, 0.01
+            )["exit"],
             None,
         )
         rows.append(
             [AT + 3600 * M, 100, 100.2, 98.49, 100.1, 1]
         )  # a wick reaches the target 60 hours in, the close does not
-        got = lab_store.outcome_from_minutes(SHORT, rows, AT + 61 * 3600 * 1000, 0.01)
+        got = reviews_store.outcome_from_minutes(
+            SHORT, rows, AT + 61 * 3600 * 1000, 0.01
+        )
         self.assertEqual(
             (got["exit"], got["at"], got["R"]), ("target", AT + 3600 * M, 1.5)
         )
@@ -135,24 +138,25 @@ class Exits(unittest.TestCase):
             live={"state": "closed", "since": AT},
             result={"exit": "target", "R": 1.5, "at": AT},
         )  # stamped at 16:00
-        lab_store.import_findings(self.dir, [five], source="live")
+        reviews_store.import_findings(self.dir, [five], source="live")
         rows = [flat(0), flat(1), [AT + 2 * M, 100, 100.1, 98.4, 98.6, 1]]
         self.assertEqual(
-            lab_store.place_exits(self.dir, lambda c, a, b: rows, now=AT + 10 * M),
+            reviews_store.place_exits(self.dir, lambda c, a, b: rows, now=AT + 10 * M),
             [five["id"]],
         )
-        (f,) = [x for x in lab_store.findings(self.dir) if x["id"] == five["id"]]
+        (f,) = [x for x in reviews_store.findings(self.dir) if x["id"] == five["id"]]
         self.assertEqual(
             (f["result"]["at"], f["result"]["at5"], f["result"]["minute"]),
             (AT + 2 * M, AT, True),
         )
-        lab_store.import_findings(
+        reviews_store.import_findings(
             self.dir, [five], source="live"
         )  # the detector says 16:00 again
-        (f,) = [x for x in lab_store.findings(self.dir) if x["id"] == five["id"]]
+        (f,) = [x for x in reviews_store.findings(self.dir) if x["id"] == five["id"]]
         self.assertEqual(f["result"]["at"], AT + 2 * M)
         self.assertEqual(
-            lab_store.place_exits(self.dir, lambda c, a, b: rows, now=AT + 10 * M), []
+            reviews_store.place_exits(self.dir, lambda c, a, b: rows, now=AT + 10 * M),
+            [],
         )  # once
 
     def test_a_time_exit_of_the_detector_ends_nothing(self):
@@ -161,8 +165,8 @@ class Exits(unittest.TestCase):
             live={"state": "closed", "since": AT},
             result={"exit": "time", "R": 0.4, "at": AT + 36 * 3600 * 1000},
         )
-        lab_store.import_findings(self.dir, [timed], source="live")
-        (f,) = lab_store.findings(self.dir)
+        reviews_store.import_findings(self.dir, [timed], source="live")
+        (f,) = reviews_store.findings(self.dir)
         self.assertEqual((f["result"], f["live"]["state"]), (None, "active"))
 
 
@@ -171,7 +175,7 @@ if __name__ == "__main__":
 
 
 class AStopEntry(unittest.TestCase):
-    """lab_result.play_strict(stop_entry=True): a sell stop fills when a minute touches its price from above, at the worse of
+    """position_result.play_strict(stop_entry=True): a sell stop fills when a minute touches its price from above, at the worse of
     its price and the minute's open, and plays as any fill after."""
 
     def test_a_sell_stop_fills_on_the_touch_at_its_price_or_the_open_below_it(self):
@@ -187,14 +191,14 @@ class AStopEntry(unittest.TestCase):
                 99.0,
             ),  # the target 99.0 (1R) traded through by a tick
         ]
-        got = lab_result.play_strict(
+        got = position_result.play_strict(
             rows, -1, 0, 100.0, 101.0, None, False, (), 0.1, 1.0, stop_entry=True
         )
         self.assertEqual((got["exit"], got["R"], got["at"]), ("target", 1.0, 2 * M))
         gap = [
             (0, 99.5, 99.6, 97.8, 98.2)
         ]  # opens below the order: filled at the open, worse for a short
-        got = lab_result.play_strict(
+        got = position_result.play_strict(
             gap, -1, 0, 100.0, 101.0, None, False, (), 0.1, 1.0, stop_entry=True
         )
         self.assertEqual(
@@ -204,7 +208,7 @@ class AStopEntry(unittest.TestCase):
 
     def test_without_it_the_same_order_is_a_limit_as_before(self):
         rows = [(0, 101.0, 101.5, 100.5, 101.0)]
-        got = lab_result.play_strict(
+        got = position_result.play_strict(
             rows, -1, 0, 100.0, 101.5, None, False, (), 0.1, 1.0
         )
         self.assertNotEqual(

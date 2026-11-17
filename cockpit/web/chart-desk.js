@@ -81,7 +81,7 @@
   async function loadNow() {
     clearInterval(nowTimer); nowTimer = setInterval(() => { if (!document.hidden && panel === "now") loadNow(); }, 30000);
     try {
-      const [a, b] = await Promise.all([fetch("/api/lab/findings?live=1&brief=1", { cache: "no-store" }).then((r) => r.json()), nowFams.size ? null : fetch("/api/edge/families", { cache: "no-store" }).then((r) => r.json()).catch(() => null)]);
+      const [a, b] = await Promise.all([fetch("/api/backtest/trades?live=1&brief=1", { cache: "no-store" }).then((r) => r.json()), nowFams.size ? null : fetch("/api/edge/families", { cache: "no-store" }).then((r) => r.json()).catch(() => null)]);
       if (b && b.families) nowFams = new Map(b.families.map((x) => [x.family, x]));
       const seen = new Set();
       nowRows = (a.findings || []).filter((f) => f.source === "live" && !(f.result && Number.isFinite(f.result.R)) && f.live && f.live.state !== "closed" && f.live.state !== "expired" && (!nowFams.size || nowFams.has(fam(f.setup))))
@@ -167,7 +167,7 @@
     c.chart.subscribeCrosshairMove((p) => { if (p && p.time != null) plusTime = p.time; });
   }
   function placePlus(clientY) {
-    const c = chart(); if (!plus || !cvChart || !c || !c.priceOf || document.documentElement.classList.contains("lab-on")) { if (plus) plus.hidden = true; return; }
+    const c = chart(); if (!plus || !cvChart || !c || !c.priceOf || document.documentElement.classList.contains("review-on")) { if (plus) plus.hidden = true; return; }
     bindCross();
     const box = cvChart.getBoundingClientRect(), y = clientY - box.top;
     let paneH = box.height, scaleW = 0;

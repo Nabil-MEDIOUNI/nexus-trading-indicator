@@ -1,5 +1,5 @@
-// Order blocks and fair value gaps with their status: the reference the zones Claude reads (server/lab_eyes.py order_blocks)
-// and engine/fvg.js are held to (tests/test_lab_eyes_zones.py, tests/fvg.test.js). Definitions (the trader's own examples):
+// Order blocks and fair value gaps with their status: the reference the zones Claude reads (server/reviews_eyes.py order_blocks)
+// and engine/fvg.js are held to (tests/test_reviews_eyes_zones.py, tests/fvg.test.js). Definitions (the trader's own examples):
 //  - A candle is STRONG when its body is at least 1.3 times the average body of the previous 20 candles.
 //  - FVG (bullish): three candles where the third candle's low is above the first candle's high and the middle
 //    candle is a strong bullish candle. The gap must be at least 0.1 percent of price. Zone = first high to third low.

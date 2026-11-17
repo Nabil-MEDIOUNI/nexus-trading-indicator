@@ -1,5 +1,5 @@
 """A stand-in for the local Claude in the browser tests (the server's NEXUS_CLAUDE_CMD): it answers at once and says what the
-prompt held, so a test can check what the Lab sent (server/lab_claude.py builds the prompt)."""
+prompt held, so a test can check what Reviews sent (server/reviews_claude.py builds the prompt)."""
 
 import sys
 
@@ -11,12 +11,12 @@ if "wait long" in prompt:  # a slow answer, for the Stop test
     time.sleep(30)
 if (
     "CHECK THE FLAG" in prompt
-):  # a flag checked again after its fix (/api/lab/flags/check)
+):  # a flag checked again after its fix (/api/reviews/flags/check)
     print("GONE: the sweep check now reads the Asia low taken at 05:00.")
     sys.exit(0)
 if (
     "REDO THIS REVIEW" in prompt
-):  # Claude's whole new review (/api/lab/trades/redo); first: it carries the whole talk
+):  # Claude's whole new review (/api/reviews/trades/redo); first: it carries the whole talk
     print("STORY: 05:00 | London took the Asia low and closed back above it")
     print("STORY: 05:30 | The 15m turned up and the rules bought")
     print("RIGHT: Real liquidity taken")
@@ -33,12 +33,14 @@ if (
         "SYSTEM: 05:00 | The line missed that the sweep candle closed back above the Asia low"
     )
     sys.exit(0)
-if "Suggest three short names" in prompt:  # names (/api/lab/trades/names)
+if "Suggest three short names" in prompt:  # names (/api/reviews/trades/names)
     print("1. London Asia sweep")
     print("2. 1H FVG reclaim")
     print("3. NY AM retrace")
     sys.exit(0)
-if "Suggest three different one-line reasons" in prompt:  # whys (/api/lab/trades/why)
+if (
+    "Suggest three different one-line reasons" in prompt
+):  # whys (/api/reviews/trades/why)
     print("1. Swept the Asia low and closed back")
     print("2. With the 4H and 1H")
     print("3. Stop beyond the leg")
@@ -63,11 +65,11 @@ if "You write the trader's side" in prompt:  # the trader's turn of the reviewer
             "The target sat under the 15m zone, the facts say nothing more about it. My doubt is the stop, it was tight."
         )
     sys.exit(0)
-if "WRITE WHAT HAPPENED" in prompt:  # the story of a trade (/api/lab/trades/story)
+if "WRITE WHAT HAPPENED" in prompt:  # the story of a trade (/api/reviews/trades/story)
     print("STORY: 05:00 | The Asia low was taken and price turned up")
     print("STORY: 05:30 | The rules bought after the 15m turned")
     sys.exit(0)
-if "PROPOSE THE VERDICT" in prompt:  # the verdict (/api/lab/trades/verdict)
+if "PROPOSE THE VERDICT" in prompt:  # the verdict (/api/reviews/trades/verdict)
     print("RIGHT: Real liquidity taken")
     print("RIGHT: Clean CHoCH")
     print("BETTER: Sweep too small")
@@ -82,14 +84,14 @@ if "PROPOSE THE VERDICT" in prompt:  # the verdict (/api/lab/trades/verdict)
     sys.exit(0)
 if (
     "WRITE THE SCRIPT" in prompt
-):  # the draft of a setup's script (/api/lab/trades/script)
+):  # the draft of a setup's script (/api/reviews/trades/script)
     print("STEP: must | The level is taken in the killzone | 05:00 | session level")
     print("STEP: nice | The 1H is with the trade | | structure")
     print("VALID: Against the 4H when the 1H has turned")
     print("INVALID: The sweep closes beyond the level")
     print("ASK: Does the entry wait for the retrace?")
     sys.exit(0)
-if "THE TRADER'S TEXT" in prompt:  # phrasing (/api/lab/phrase)
+if "THE TRADER'S TEXT" in prompt:  # phrasing (/api/reviews/phrase)
     print("Phrased: " + prompt.split("THE TRADER'S TEXT", 1)[1].strip()[:80])
     sys.exit(0)
 print(

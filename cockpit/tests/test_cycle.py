@@ -11,7 +11,7 @@ import unittest
 import test_server as base  # the shared server setup (never the real cockpit/data)
 
 server = base.server
-lab_store = server.lab_store
+reviews_store = server.reviews_store
 
 
 def dump_file(obj, path):
@@ -29,7 +29,7 @@ class Routes(base.ServerCase):
     def setUp(self):
         super().setUp()
         self.saved = (server.DETECTOR, server.minutes_of)
-        self.dir = server.LAB_DIR
+        self.dir = server.REVIEWS_DIR
         os.makedirs(self.dir, exist_ok=True)
         for f in os.listdir(self.dir):
             if f.endswith((".json", ".jsonl")):
@@ -76,13 +76,13 @@ class Routes(base.ServerCase):
             "live": {"state": "closed", "since": AT},
             "result": {"exit": "target", "R": 1.5, "at": AT + 2 * M},
         }
-        lab_store.import_findings(self.dir, [f], source="live")
+        reviews_store.import_findings(self.dir, [f], source="live")
         server.minutes_of = lambda coin, a, b: [
             [AT, 100, 100.4, 99.6, 100, 1],
             [AT + M, 100, 100.2, 99.9, 100, 1],
             [AT + 2 * M, 100, 100.1, 98.4, 98.6, 1],
         ]
-        code, got = self.api.call("GET", "/api/lab/findings/check?id=" + f["id"])
+        code, got = self.api.call("GET", "/api/backtest/trades/check?id=" + f["id"])
         self.assertEqual(
             (code, got["exit"], got["at"], got["agrees"]),
             (200, "target", AT + 2 * M, True),
@@ -90,9 +90,9 @@ class Routes(base.ServerCase):
         server.minutes_of = lambda coin, a, b: [
             [AT, 100, 101.2, 99.6, 100, 1]
         ]  # the stop came first: the record disagrees
-        code, got = self.api.call("GET", "/api/lab/findings/check?id=" + f["id"])
+        code, got = self.api.call("GET", "/api/backtest/trades/check?id=" + f["id"])
         self.assertEqual((got["exit"], got["agrees"]), ("stop", False))
-        code, _ = self.api.call("GET", "/api/lab/findings/check?id=nope")
+        code, _ = self.api.call("GET", "/api/backtest/trades/check?id=nope")
         self.assertEqual(code, 404)
 
 
@@ -101,14 +101,14 @@ class ReviewHistory(base.ServerCase):
 
     def setUp(self):
         super().setUp()
-        self.dir = server.LAB_DIR
+        self.dir = server.REVIEWS_DIR
 
     def test_a_version_is_deleted_and_a_redo_dismissed_the_review_as_it_stands_untouched(
         self,
     ):
         code, got = self.api.call(
             "POST",
-            "/api/lab/trades",
+            "/api/reviews/trades",
             {
                 "coin": "ALGO",
                 "tf": "5m",
@@ -121,7 +121,7 @@ class ReviewHistory(base.ServerCase):
         )
         self.assertEqual(code, 200, got)
         tid = got["trade"]["id"]
-        lab_store._change(
+        reviews_store._change(
             self.dir,
             tid,
             lambda t: dict(
@@ -133,7 +133,7 @@ class ReviewHistory(base.ServerCase):
             "seeded",
         )
         code, got = self.api.call(
-            "POST", "/api/lab/trades/version/delete", {"id": tid, "n": 1}
+            "POST", "/api/reviews/trades/version/delete", {"id": tid, "n": 1}
         )
         self.assertEqual(
             (
@@ -145,19 +145,24 @@ class ReviewHistory(base.ServerCase):
         )
         self.assertEqual(
             self.api.call(
-                "POST", "/api/lab/trades/version/delete", {"id": tid, "n": 9}
+                "POST", "/api/reviews/trades/version/delete", {"id": tid, "n": 9}
             )[0],
             400,
         )
         self.assertEqual(
-            self.api.call("POST", "/api/lab/trades/version/delete", {"id": tid})[0], 400
+            self.api.call("POST", "/api/reviews/trades/version/delete", {"id": tid})[0],
+            400,
         )
-        code, got = self.api.call("POST", "/api/lab/trades/redo/dismiss", {"id": tid})
+        code, got = self.api.call(
+            "POST", "/api/reviews/trades/redo/dismiss", {"id": tid}
+        )
         self.assertEqual(
             (code, got["trade"]["redo"], got["trade"]["gradeWhy"]), (200, None, "mine")
         )
         self.assertNotEqual(
-            self.api.call("POST", "/api/lab/trades/redo/dismiss", {"id": "nope"})[0],
+            self.api.call("POST", "/api/reviews/trades/redo/dismiss", {"id": "nope"})[
+                0
+            ],
             200,
         )
 
@@ -167,7 +172,7 @@ class Plan(unittest.TestCase):
         self,
     ):
         self.assertEqual(
-            lab_store._plan(
+            reviews_store._plan(
                 {
                     "level": 0.0975,
                     "entry": 0.097,
@@ -179,8 +184,8 @@ class Plan(unittest.TestCase):
             ),
             {"level": 0.0975, "need5": 0.0962},
         )
-        self.assertIsNone(lab_store._plan({"entry": 1}, 1))
-        self.assertIsNone(lab_store._plan({"level": 1}, 0))
+        self.assertIsNone(reviews_store._plan({"entry": 1}, 1))
+        self.assertIsNone(reviews_store._plan({"level": 1}, 0))
 
 
 if __name__ == "__main__":
@@ -203,7 +208,7 @@ class SetupSinceLive(base.ServerCase):
 
     def setUp(self):
         super().setUp()
-        self.dir = server.LAB_DIR
+        self.dir = server.REVIEWS_DIR
         os.makedirs(self.dir, exist_ok=True)
         for f in os.listdir(self.dir):
             if f.endswith((".json", ".jsonl")):
@@ -219,7 +224,7 @@ class SetupSinceLive(base.ServerCase):
         server._active.update(key=None, keys=frozenset())
         for f in os.listdir(
             self.dir
-        ):  # the shared folder left as it was found: empty of the lab's files
+        ):  # the shared folder left as it was found: empty of the reviews' files
             if f.endswith((".json", ".jsonl")):
                 os.remove(os.path.join(self.dir, f))
 
@@ -278,7 +283,7 @@ class SetupSinceLive(base.ServerCase):
             [x["id"] for x in kept], [rows[1]["id"], rows[2]["id"], rows[3]["id"]]
         )
         # one that got in before the rule existed is archived: out of Forward, kept in the file
-        lab_store.import_findings(self.dir, [rows[0]], "live")
+        reviews_store.import_findings(self.dir, [rows[0]], "live")
         self.assertTrue(server.archived(dict(rows[0], source="live")))
         self.assertFalse(server.archived(dict(rows[1], source="live")))
 
@@ -294,7 +299,7 @@ class SetupSinceLive(base.ServerCase):
             keep=server.live_keep,
         )
         d.once()
-        self.assertEqual([f["id"] for f in lab_store.findings(self.dir)], [])
+        self.assertEqual([f["id"] for f in reviews_store.findings(self.dir)], [])
 
 
 class ShownTradeGuards(base.ServerCase):
@@ -306,10 +311,10 @@ class ShownTradeGuards(base.ServerCase):
         self.dir = tempfile.mkdtemp(
             prefix="nexus-guards-"
         )  # its own folder: the shared one stays as the next test expects
-        self.saved_now = lab_store._now
+        self.saved_now = reviews_store._now
 
     def tearDown(self):
-        lab_store._now = self.saved_now
+        reviews_store._now = self.saved_now
 
     def row(self, order, entry=1.0, stop=0.9, target=1.15):
         return {
@@ -341,25 +346,29 @@ class ShownTradeGuards(base.ServerCase):
     def test_a_shown_trade_keeps_its_levels_and_a_run_that_reads_them_otherwise_is_written_down(
         self,
     ):
-        lab_store._now = lambda: END + 5 * M
-        lab_store.import_findings(self.dir, [self.row(END)], "live")
-        lab_store._now = lambda: END + 10 * M
-        lab_store.import_findings(self.dir, [self.row(END, stop=0.95)], "live")
-        f = lab_store.findings(self.dir)[0]
+        reviews_store._now = lambda: END + 5 * M
+        reviews_store.import_findings(self.dir, [self.row(END)], "live")
+        reviews_store._now = lambda: END + 10 * M
+        reviews_store.import_findings(self.dir, [self.row(END, stop=0.95)], "live")
+        f = reviews_store.findings(self.dir)[0]
         self.assertEqual((f["entry"], f["stop"], f["target"]), (1.0, 0.9, 1.15))
         moved = [m for m in self.moments() if m["kind"] == "moved"]
         self.assertEqual(len(moved), 1)
         self.assertIn("stop", moved[0]["text"])
 
     def test_a_trade_shown_late_says_how_late_and_one_in_time_says_nothing(self):
-        lab_store._now = lambda: END + 5 * M
-        lab_store.import_findings(self.dir, [self.row(END)], "live")
-        self.assertNotIn("shownLate", lab_store.findings(self.dir)[0])
-        lab_store._now = lambda: END + 206 * M  # ATOM L201: ordered 11:40, shown 15:06
-        lab_store.import_findings(
+        reviews_store._now = lambda: END + 5 * M
+        reviews_store.import_findings(self.dir, [self.row(END)], "live")
+        self.assertNotIn("shownLate", reviews_store.findings(self.dir)[0])
+        reviews_store._now = lambda: (
+            END + 206 * M
+        )  # ATOM L201: ordered 11:40, shown 15:06
+        reviews_store.import_findings(
             self.dir, [self.row(END), self.row(END + 6 * M)], "live"
         )
-        late = {f["orderAt"]: f.get("shownLate") for f in lab_store.findings(self.dir)}
+        late = {
+            f["orderAt"]: f.get("shownLate") for f in reviews_store.findings(self.dir)
+        }
         self.assertEqual(late[END], None, "the one shown in time keeps no mark")
         self.assertEqual(late[END + 6 * M], 200)
         self.assertEqual(
@@ -401,22 +410,22 @@ class ExpectedPosition(unittest.TestCase):
         }
 
     def plan(self):
-        f = lab_store.findings(self.dir)[0]
+        f = reviews_store.findings(self.dir)[0]
         return f["plan"], f["live"]
 
     def test_the_first_shown_position_stays_and_a_stop_beyond_it_ends_the_row(self):
-        lab_store.import_findings(self.dir, [self.row(1.02)], "live")
+        reviews_store.import_findings(self.dir, [self.row(1.02)], "live")
         pl, live = self.plan()
         self.assertEqual(
             (pl["entry"], pl["stop"], pl["target"], pl["key"]), (1.0, 1.02, 0.97, "L99")
         )
-        lab_store.import_findings(self.dir, [self.row(1.02, target=0.969)], "live")
+        reviews_store.import_findings(self.dir, [self.row(1.02, target=0.969)], "live")
         self.assertEqual(
             self.plan()[0]["target"],
             0.97,
             "a run that reads it otherwise does not redraw it",
         )
-        lab_store.import_findings(
+        reviews_store.import_findings(
             self.dir, [self.row(1.025)], "live"
         )  # a sell: price went above the expected stop
         pl, live = self.plan()
@@ -429,7 +438,7 @@ class ExpectedPosition(unittest.TestCase):
         self.assertEqual(
             pl["stop"], 1.02, "the ended row shows the position it promised"
         )
-        lab_store.import_findings(self.dir, [self.row(1.025)], "live")
+        reviews_store.import_findings(self.dir, [self.row(1.025)], "live")
         self.assertEqual(
             self.plan()[1]["state"], "expired", "it does not come back as forming"
         )
@@ -439,15 +448,15 @@ class ExpectedPosition(unittest.TestCase):
     ):
         # the trader (BNB, 24 Oct): the trigger line followed the newer swing low (719.09, as TradingView's candles have
         # it) while the drawn position stayed at the first one (717.21): the position goes with its trigger
-        lab_store.import_findings(self.dir, [self.row(1.02)], "live")
-        lab_store.import_findings(
+        reviews_store.import_findings(self.dir, [self.row(1.02)], "live")
+        reviews_store.import_findings(
             self.dir, [self.row(1.02, entry=0.995, target=0.96)], "live"
         )
         pl, live = self.plan()
         self.assertEqual(live["state"], "forming")
         self.assertEqual((pl["need5"], pl["entry"], pl["target"]), (0.995, 0.995, 0.96))
         self.assertEqual((pl["movedFrom"], pl["triggerFrom"]), (1.0, 1.0))
-        lab_store.import_findings(
+        reviews_store.import_findings(
             self.dir, [self.row(1.02, entry=0.995, target=0.959)], "live"
         )
         self.assertEqual(
@@ -462,12 +471,12 @@ class ExpectedPosition(unittest.TestCase):
         # line started at the take (17:00) in the air instead of on the candle that made its swing point (19:10)
         r = self.row(1.02)
         r["plan"].update(need5At=END - 600000, need15=0.999, need15At=END - 900000)
-        lab_store.import_findings(self.dir, [r], "live")
+        reviews_store.import_findings(self.dir, [r], "live")
         pl = self.plan()[0]
         self.assertEqual((pl["need5At"], pl["need15At"]), (END - 600000, END - 900000))
         moved = self.row(1.02, entry=0.995, target=0.96)
         moved["plan"].update(need5At=END - 300000)
-        lab_store.import_findings(self.dir, [moved], "live")
+        reviews_store.import_findings(self.dir, [moved], "live")
         self.assertEqual(
             self.plan()[0]["need5At"],
             END - 300000,
@@ -476,26 +485,26 @@ class ExpectedPosition(unittest.TestCase):
 
     def test_a_shown_position_that_a_later_run_drops_ends_the_row(self):
         # the trader: "The positions are gone again": a run without a position never wipes the drawing silently
-        lab_store.import_findings(self.dir, [self.row(1.02)], "live")
+        reviews_store.import_findings(self.dir, [self.row(1.02)], "live")
         gone = self.row(1.02)
         gone["plan"] = {
             "level": 1.01,
             "need5": 1.0,
             "noPos": "L99: its stop would be more than 3 percent away",
         }
-        lab_store.import_findings(self.dir, [gone], "live")
+        reviews_store.import_findings(self.dir, [gone], "live")
         pl, live = self.plan()
         self.assertEqual(live["state"], "expired")
         self.assertTrue(live["why"].startswith("The shown position no longer holds"))
         self.assertEqual(pl["stop"], 1.02, "the ended row keeps the position it showed")
-        lab_store.import_findings(self.dir, [gone], "live")
+        reviews_store.import_findings(self.dir, [gone], "live")
         self.assertEqual(
             self.plan()[1]["state"], "expired", "it does not come back as forming"
         )
 
     def test_a_plan_without_a_real_position_keeps_its_lines_only(self):
         bad = self.row(0.99)  # a sell with its stop under the entry is no position
-        lab_store.import_findings(self.dir, [bad], "live")
+        reviews_store.import_findings(self.dir, [bad], "live")
         self.assertEqual(sorted(self.plan()[0]), ["level", "need5"])
 
 

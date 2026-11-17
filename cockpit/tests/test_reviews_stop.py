@@ -22,8 +22,8 @@ print("too late")
 class Stop(base.ServerCase):
     def setUp(self):
         super().setUp()
-        os.makedirs(server.LAB_DIR, exist_ok=True)
-        self.fake = os.path.join(server.LAB_DIR, "slow_claude.py")
+        os.makedirs(server.REVIEWS_DIR, exist_ok=True)
+        self.fake = os.path.join(server.REVIEWS_DIR, "slow_claude.py")
         with open(self.fake, "w", encoding="utf-8") as f:
             f.write(SLOW)
         server.CLAUDE_CMD = self.fake
@@ -70,16 +70,18 @@ class Stop(base.ServerCase):
         self.assertEqual(out["err"].code, "stopped")
 
     def test_the_stop_route_needs_a_call(self):
-        status, body = self.api.call("POST", "/api/lab/stop", {})
+        status, body = self.api.call("POST", "/api/reviews/stop", {})
         self.assertEqual(status, 400)
-        status, body = self.api.call("POST", "/api/lab/stop", {"call": "nothing-runs"})
+        status, body = self.api.call(
+            "POST", "/api/reviews/stop", {"call": "nothing-runs"}
+        )
         self.assertEqual((status, body), (200, {"stopped": False}))
         server._claude_stopped.discard("nothing-runs")
 
 
 class Wrapped(unittest.TestCase):
     def test_wrapped_is_kept_only_on_a_done_answer(self):
-        got = server.lab_store._check_dialog(
+        got = server.reviews_store._check_dialog(
             [
                 {
                     "id": "c1",

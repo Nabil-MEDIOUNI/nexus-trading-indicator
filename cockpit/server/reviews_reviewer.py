@@ -3,7 +3,7 @@ Claude should review them and submit the reviews in the way they should have don
 way we need to improve the detection".
 
 Every forward loss in review is reviewed by Claude by itself, a few at a time: the verdict with its cause and its lesson (the
-position it should have been, lab_claude.lesson_ask), the lesson read on the same 1m candles as the system's own check, then
+position it should have been, reviews_claude.lesson_ask), the lesson read on the same 1m candles as the system's own check, then
 the review filled in from it (grade, why, the quick answers) and submitted, marked as Claude's (reviewedBy). One trade's
 review never changes its setup: the setup's review reads all its lessons.
 
@@ -105,5 +105,5 @@ class Reviewer:
             self.wake.clear()
 
     def start(self):
-        threading.Thread(target=self.loop, name="lab-reviewer", daemon=True).start()
+        threading.Thread(target=self.loop, name="review-reviewer", daemon=True).start()
         return self

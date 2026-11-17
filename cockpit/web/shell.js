@@ -164,7 +164,7 @@
   const phone = window.matchMedia("(max-width: 767px)");
   const pref = () => { try { return localStorage.getItem("nexusRail") || ""; } catch (e) { return ""; } };
   function wanted() {
-    const w = window.innerWidth, p = pref(), bigChart = d.classList.contains("lab-on") || d.dataset.tab === "chart" || d.dataset.tab === "reports";
+    const w = window.innerWidth, p = pref(), bigChart = d.classList.contains("review-on") || d.dataset.tab === "chart" || d.dataset.tab === "reports";
     return w >= 768 && (w < 1280 || p === "mini" || (p !== "full" && bigChart && w < 1680));
   }
   function paint() {
@@ -189,8 +189,8 @@
   });
   let frame = 0;
   window.addEventListener("resize", () => { cancelAnimationFrame(frame); frame = requestAnimationFrame(paint); });
-  // a page with a big chart opens or closes: data-tab, or the class lab-on (only its change counts, not the rail's own class)
-  new MutationObserver((list) => { if (list.some((x) => x.attributeName === "data-tab" || String(x.oldValue || "").split(" ").includes("lab-on") !== d.classList.contains("lab-on"))) paint(); })
+  // a page with a big chart opens or closes: data-tab, or the class review-on (only its change counts, not the rail's own class)
+  new MutationObserver((list) => { if (list.some((x) => x.attributeName === "data-tab" || String(x.oldValue || "").split(" ").includes("review-on") !== d.classList.contains("review-on"))) paint(); })
     .observe(d, { attributes: true, attributeFilter: ["class", "data-tab"], attributeOldValue: true });
   function sheet(open) { rail.classList.toggle("more-open", open); if (more) more.setAttribute("aria-expanded", String(open)); }
   if (more) more.addEventListener("click", () => sheet(!rail.classList.contains("more-open")));

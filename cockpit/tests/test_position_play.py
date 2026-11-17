@@ -1,4 +1,4 @@
-"""The server's position player (cockpit/server/lab_result.py) on the shared cases of fixtures/position-play-cases.json, the
+"""The server's position player (cockpit/server/position_result.py) on the shared cases of fixtures/position-play-cases.json, the
 same cases the chart's player (cockpit/engine/position-play.js) is held to in tests/position-play.test.js, so the trade page
 and the chart can never disagree. 2026-10-31, the trader: a BTC short on /trade/mine|1793438234215|327603 showed "not
 triggered" while the 15m candle at 07:30 UTC had traded through its entry: the 1m minutes of those hours were not in the
@@ -15,7 +15,7 @@ import random
 import subprocess
 import unittest
 
-import lab_result
+import position_result
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 MIN = 60000
@@ -34,7 +34,7 @@ def play_case(base_ms, case):
         [base_ms + int(r[0]) * MIN, r[1], r[2], r[3], r[4], 1.0] for r in case["rows"]
     ]
     holes = [[base_ms + a * MIN, base_ms + b * MIN] for a, b in case["holes"]]
-    return lab_result.play(
+    return position_result.play(
         rows,
         tr["side"],
         base_ms + int(round(tr["entryTime"] * MIN)),
@@ -117,7 +117,7 @@ class StrictCases(unittest.TestCase):
                 holes = [
                     [base_ms + a * MIN, base_ms + b * MIN] for a, b in case["holes"]
                 ]
-                got = lab_result.play(
+                got = position_result.play(
                     rows,
                     tr["side"],
                     base_ms + int(round(tr["entryTime"] * MIN)),
@@ -140,11 +140,11 @@ class StrictCases(unittest.TestCase):
 
     def test_strict_needs_the_tick(self):
         with self.assertRaises(ValueError):
-            lab_result.play([], 1, 0, 100, 98, 103, strict=True)
+            position_result.play([], 1, 0, 100, 98, 103, strict=True)
 
     def test_strict_needs_a_target(self):
         with self.assertRaises(ValueError):
-            lab_result.play([], 1, 0, 100, 98, None, strict=True, tick=0.1)
+            position_result.play([], 1, 0, 100, 98, None, strict=True, tick=0.1)
 
 
 def stop_entry_cases():
@@ -226,7 +226,7 @@ def random_stop_entry_cases(n, seed):
 
 def py_strict(case):
     tr = case["trade"]
-    return lab_result.play_strict(
+    return position_result.play_strict(
         [[*r, 1.0] for r in case["rows"]],
         tr["side"],
         tr["entryTime"],

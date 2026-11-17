@@ -53,7 +53,7 @@ test.describe("the desk", () => {
   });
 
   test("every place has its address, an address of a page that no longer exists is not found, and the gear opens Settings", async ({ page }) => {
-    for (const [path, area, panel] of [["/", "railToday", "#dayTab"], ["/forward", "railForward", "#labTab"], ["/backtest", "railBacktest", "#labTab"], ["/reviews", "railReviews", "#labTab"], ["/stats", "railStats", "#reportsTab"], ["/improve", "railImprove", "#improveTab"], ["/chart", "railChart", "#chartTab"], ["/backtest/setups", "railBacktest", "#labTab"]]) {
+    for (const [path, area, panel] of [["/", "railToday", "#dayTab"], ["/forward", "railForward", "#reviewsTab"], ["/backtest", "railBacktest", "#reviewsTab"], ["/reviews", "railReviews", "#reviewsTab"], ["/stats", "railStats", "#reportsTab"], ["/improve", "railImprove", "#improveTab"], ["/chart", "railChart", "#chartTab"], ["/backtest/setups", "railBacktest", "#reviewsTab"]]) {
       await page.goto(path + "?asof=1789806660000");
       await expect(page.locator("#" + area), path).toHaveAttribute("aria-current", "page");
       await expect(page.locator(panel), path).toBeVisible();
@@ -110,7 +110,7 @@ test.describe("the desk", () => {
     await page.goto(`/stats?asof=${at}`);
     // a year of backtest trades on three coins, a loss in every fifth: enough rows for every card and for a 4-digit count
     const rows = Array.from({ length: 1200 }, (_, k) => { const coin = ["ALGO", "BTC", "SOL"][k % 3], t = at - (k + 1) * 6 * 3600000; return { id: `found|${coin}|${t}|1|s${k}`, coin, tf: k % 2 ? "15m" : "5m", side: 1, kz: ["London", "NYAM", "NYPM", "Asia"][k % 4], setup: "London: Asia high reversal, 5m entry", orderAt: t, touchAt: t, entry: 1, stop: 0.99, target: 1.015, facts: [], result: { exit: k % 5 ? "target" : "stop", R: k % 5 ? 1.5 : -1, at: t + 3600000 } }; });
-    expect(await page.evaluate((x) => fetch("/api/lab/findings/import", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(x) }).then((r) => r.status), { findings: rows, source: "backtest" })).toBe(200);
+    expect(await page.evaluate((x) => fetch("/api/backtest/trades/import", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(x) }).then((r) => r.status), { findings: rows, source: "backtest" })).toBe(200);
     await page.goto(`/stats?asof=${at}`);
     await expect(page.locator(".rp-tile .rp-v").first()).toBeVisible();
     await page.locator('.rp-src [data-src="backtest"]').click();
@@ -139,7 +139,7 @@ test.describe("the desk", () => {
 
   test("Statistics: the backtest in R, seven tiles, the equity curve and the spread, each with its count; the System first, the forward test and the backtest", async ({ page }) => {
     await page.goto("/stats?asof=1789806660000");
-    const at = 1789806660000, post = (b) => page.evaluate((x) => fetch("/api/lab/findings/import", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(x) }).then((r) => r.status), b);
+    const at = 1789806660000, post = (b) => page.evaluate((x) => fetch("/api/backtest/trades/import", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(x) }).then((r) => r.status), b);
     const mk = (k, R, h, setup, coin = "ALGO") => ({ id: `found|${coin}|${at - h * 3600000}|1|s${k}`, coin, tf: "15m", side: 1, kz: "London", setup, orderAt: at - h * 3600000, touchAt: at - h * 3600000, entry: 0.0968, stop: 0.0958, target: 0.0983, facts: [], result: { exit: R > 0 ? "target" : "stop", R, at: at - (h - 1) * 3600000 } });
     expect(await post({ findings: [mk(1, 1.5, 30, "London: Asia high reversal, 5m entry"), mk(2, -1, 20, "London: Asia high reversal, 5m entry"), mk(3, 1.5, 10, "NY AM: London low break, 5m entry")], source: "backtest" })).toBe(200);
     await page.goto("/stats?asof=1789806660000");
@@ -171,8 +171,8 @@ test.describe("the desk", () => {
   });
 
   test("the address bar decides the first frame, before the app scripts arrive", async ({ page }) => {
-    await page.route(/journal-view\.js|chart-view\.js|lab-view\.js|main\.js|today-view\.js/, (route) => route.abort());
-    for (const [path, rail, panel] of [["/#tab=chart", "#railChart", "#chartTab"], ["/forward", "#railForward", "#labTab"], ["/backtest", "#railBacktest", "#labTab"], ["/live/trade/x", "#railToday", "#labTab"], ["/stats", "#railStats", "#reportsTab"], ["/", "#railToday", "#dayTab"]]) {
+    await page.route(/journal-view\.js|chart-view\.js|reviews-view\.js|main\.js|today-view\.js/, (route) => route.abort());
+    for (const [path, rail, panel] of [["/#tab=chart", "#railChart", "#chartTab"], ["/forward", "#railForward", "#reviewsTab"], ["/backtest", "#railBacktest", "#reviewsTab"], ["/live/trade/x", "#railToday", "#reviewsTab"], ["/stats", "#railStats", "#reportsTab"], ["/", "#railToday", "#dayTab"]]) {
       await page.goto(path);
       await expect(page.locator(rail), path).toHaveAttribute("aria-current", "page");
       await expect(page.locator(panel), path).toBeVisible();
@@ -269,8 +269,8 @@ test.describe("every page loads, reloads and holds still", () => {
   test("each address loads and reloads with no script error and no layout shift", async ({ page, app }) => {
     const fs = require("fs"), path = require("path");
     const AT = Date.UTC(2026, 8, 19, 4, 30);
-    fs.mkdirSync(path.join(app.dir, "lab"), { recursive: true });
-    fs.writeFileSync(path.join(app.dir, "lab", "review-sample.json"), JSON.stringify({ madeAt: "t", setups: [{ id: `sweep|ALGO|15m|${AT}`, set: "sweep", setTitle: "Sweep", coin: "ALGO", kz: "London", trigTf: "15m", t: AT, side: 1, entry: 0.0968, stop: 0.0955, target: 0.099, targetName: "PDH", plannedR: 1.7, outcome: { R: 1.6, exit: "target", mins: 60 }, level: "Asia low" }] }));
+    fs.mkdirSync(path.join(app.dir, "reviews"), { recursive: true });
+    fs.writeFileSync(path.join(app.dir, "reviews", "review-sample.json"), JSON.stringify({ madeAt: "t", setups: [{ id: `sweep|ALGO|15m|${AT}`, set: "sweep", setTitle: "Sweep", coin: "ALGO", kz: "London", trigTf: "15m", t: AT, side: 1, entry: 0.0968, stop: 0.0955, target: 0.099, targetName: "PDH", plannedR: 1.7, outcome: { R: 1.6, exit: "target", mins: 60 }, level: "Asia low" }] }));
     const errors = [];
     page.on("pageerror", (e) => errors.push(e.message));
     await page.addInitScript(() => { window.__shift = 0; new PerformanceObserver((l) => { for (const e of l.getEntries()) if (!e.hadRecentInput) window.__shift += e.value; }).observe({ type: "layout-shift", buffered: true }); });
@@ -392,7 +392,7 @@ test.describe("the shell: the killzone now, nothing cut", () => {
 test.describe("the old address and the Plan", () => {
   test("the old families address opens the Backtest's trade list, and the rail stays on Backtest", async ({ page }) => {
     await page.goto("/backtest/setups?asof=1789806660000");
-    await expect(page.locator("#labTab")).toBeVisible();
+    await expect(page.locator("#reviewsTab")).toBeVisible();
     await expect(page.locator("#setupsTab")).toHaveCount(0);
     await expect(page.locator("#railBacktest")).toHaveAttribute("aria-current", "page");
     await page.locator("#railChart").click();
@@ -442,7 +442,7 @@ test.describe("the old address and the Plan", () => {
     await expect(page.locator("#stSounds")).not.toBeChecked();
     await expect(page.locator("#stRisk")).toHaveValue("0.5");
     await expect(page.locator("#stDayLoss")).toHaveValue("4");
-    expect(await page.evaluate(() => fetch("/api/lab/findings?live=1&brief=1").then((r) => r.json()).then((j) => j.book.dayLossPct))).toBe(4); // the account is played with it
+    expect(await page.evaluate(() => fetch("/api/backtest/trades?live=1&brief=1").then((r) => r.json()).then((j) => j.book.dayLossPct))).toBe(4); // the account is played with it
     await expect(page.locator('#stCoins input:checked')).toHaveCount(2);
     expect(await page.evaluate(() => NexusAlerts.settings.coins)).toEqual(["BTC", "SOL"]);
     // the refusal reads in plain words and nothing changes
@@ -457,7 +457,7 @@ test.describe("the old address and the Plan", () => {
 
   test("Statistics: by year, killzone, coin, timeframe, weekday and after a loss, on the backtest", async ({ page }) => {
     await page.goto("/stats?asof=1789806660000");
-    const at = 1789806660000, post = (b) => page.evaluate((x) => fetch("/api/lab/findings/import", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(x) }).then((r) => r.status), b);
+    const at = 1789806660000, post = (b) => page.evaluate((x) => fetch("/api/backtest/trades/import", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(x) }).then((r) => r.status), b);
     const mk = (k, R, h, setup, coin = "ALGO") => ({ id: `found|${coin}|${at - h * 3600000}|1|s${k}`, coin, tf: "15m", side: 1, kz: "London", setup, orderAt: at - h * 3600000, touchAt: at - h * 3600000, entry: 0.0968, stop: 0.0958, target: 0.0983, facts: [], result: { exit: R > 0 ? "target" : "stop", R, at: at - (h - 1) * 3600000 } });
     expect(await post({ findings: [mk(1, 1.5, 26, "London: Asia high reversal, 5m entry"), mk(2, -1, 5, "NY AM: London low break, 5m entry")], source: "backtest" })).toBe(200);
     await page.goto("/stats?asof=1789806660000");

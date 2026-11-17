@@ -15,20 +15,20 @@ const T = require("./history-candles.js");
 
 const DAY = 864e5;
 const a = process.argv.slice(2), arg = (k, d) => (a.includes(k) ? a[a.indexOf(k) + 1] : d);
-const LAB = process.env.NEXUS_LAB_DIR || path.join(__dirname, "..", "data", "lab");
+const REVIEWS = process.env.NEXUS_REVIEWS_DIR || path.join(__dirname, "..", "data", "reviews");
 const SET = process.env.NEXUS_SETUPS_DIR || path.join(__dirname, "..", "setups");
 const today = Date.now() - (Date.now() % DAY), day = arg("--day") ? Date.parse(arg("--day")) : today - DAY, end = day + DAY;
 const coins = arg("--coins") ? arg("--coins").split(",") : T.COINS;
 const read = (p, d) => { try { return JSON.parse(fs.readFileSync(p, "utf8")); } catch (e) { return d; } };
 const keys = new Set((read(path.join(SET, "setups.json"), { setups: [] }).setups || []).map((s) => String(s.key).toLowerCase()));
-const since = read(path.join(LAB, "setup-since.json"), {});
+const since = read(path.join(REVIEWS, "setup-since.json"), {});
 const keyOf = (id) => { const p = String(id).split("|"); return p[0] === "live" && p[2] ? p[2].toLowerCase() : null; };
 const sig = (x) => `${x.coin}|${keyOf(x.id)}|${x.side}|${x.orderAt}`;
 const said = (x) => +(+x).toPrecision(6);
 const counts = (x) => { const k = keyOf(x.id); return k && keys.has(k) && x.entry && x.orderAt >= day && x.orderAt < end && coins.includes(x.coin) && x.orderAt >= (since[k] || 0); };
 
 const t0 = Date.now();
-const stored = read(path.join(LAB, "findings.json"), []), list = Array.isArray(stored) ? stored : stored.findings || [];
+const stored = read(path.join(REVIEWS, "findings.json"), []), list = Array.isArray(stored) ? stored : stored.findings || [];
 const live = new Map(list.filter((x) => x.source === "live" && counts(x)).map((x) => [sig(x), x]));
 const res = D.run({ coins, now: Math.min(end + 5 * 60000, Date.now()) });
 const replay = new Map(res.findings.filter(counts).map((x) => [sig(x), x]));

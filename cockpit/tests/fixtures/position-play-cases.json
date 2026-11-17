@@ -1,5 +1,5 @@
 {
-  "note": "The cases both position players are held to: the server's (cockpit/server/lab_result.py) and the chart's (cockpit/engine/position-play.js). Times are minutes after the base minute, rows are [minute, open, high, low, close]. holes are [from, to] minute ranges with no known candles. A result is {exit, R, at (minute), mins, from (minute, only for unknown)}.",
+  "note": "The cases both position players are held to: the server's (cockpit/server/position_result.py) and the chart's (cockpit/engine/position-play.js). Times are minutes after the base minute, rows are [minute, open, high, low, close]. holes are [from, to] minute ranges with no known candles. A result is {exit, R, at (minute), mins, from (minute, only for unknown)}.",
   "base": 1789999980000,
   "cases": [
     {
