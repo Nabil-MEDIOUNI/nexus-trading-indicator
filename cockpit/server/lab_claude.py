@@ -1286,64 +1286,6 @@ line so that it holds for a sell and a buy alike.
 """
 
 
-def setup_script_prompt(name, brief, trades, script=None, agreed=None):
-    """The one script of a setup, written by Claude from every trade of it: the steps for both directions, merged, each
-    rule once. trades: [{title, talk, settled, story, outcome}] in the trader's words and the system's facts."""
-
-    def block(x):
-        settled = (
-            "\n".join(f"  {s['kind']} | {s['text']}" for s in x.get("settled") or [])
-            or "  (none)"
-        )
-        return f"""--- {x["title"]}
-THE TALK (the trader's words are the truth about what they saw and why):
-{x["talk"] or "(no talk)"}
-WHAT THE TALK SETTLED:
-{settled}
-WHAT HAPPENED:
-{x["story"] or "(not written)"}
-{x["outcome"] or ""}"""
-
-    now = (
-        "\n".join(
-            f"  {g['kind']} | {'must' if g.get('must', True) else 'nice'} | {g['text']}"
-            for g in script or []
-        )
-        or "  (none)"
-    )
-    common = "\n".join(f"  {g['text']}" for g in agreed or []) or "  (none)"
-    return f"""You and a day trader define the trader's setups in the Nexus Cockpit. WRITE THE ONE SCRIPT of the setup {name}: the
-steps that make it, in the order they happen, exact enough that a program could later find the same thing on a chart, from
-every trade of it below. This is a rewrite: the script as it stands (below) holds the same rule two and three times in other
-words and some lines contradict each other. Merge them: each rule once, in its clearest wording, the trader's own words first;
-where two lines disagree, the trader's latest words hold.
-
-THE SETUP, IN THE TRADER'S WORDS (it holds over anything else below):
-{brief}
-
-BOTH DIRECTIONS: the setup trades both ways. Every line holds for a sell and a buy alike: write "the high or low", "the
-other way", never one side alone. Never a price, never a
-date, never a time of a trade (the steps leave the time empty).
-
-Answer with these lines only, nothing before or after:
-STEP: must | <the step, one plain sentence> | | <what it rests on, one of: {RESTS_ON}>
-STEP: nice | <a step that makes the setup better but that it can do without> | | <what it rests on>
-VALID: <a case where the setup still counts>
-INVALID: <what makes it not this setup, or cancels the order>
-Five to ten steps, each at most 24 words; up to six VALID and six INVALID lines, each at most 22 words, one condition a line.
-Mark as must only what the trader treats as needed. Never the trader's state before the entry (which trade of the day, the R
-before it, the risk): the script finds setups on the chart, it never judges the trader. No em dashes.
-
-THE SCRIPT AS IT STANDS (to merge, not to repeat):
-{now}
-
-AGREED FOR EVERY TRADE (true here too, no need to repeat it unless it is a step of this setup):
-{common}
-
-THE TRADES OF {name}:
-{chr(10).join(block(x) for x in trades)}"""
-
-
 def parse_system(text, entry_ms):
     """The SYSTEM lines of Claude's new review: what the system's reading missed, each at its minute. A line whose time
     cannot be read is dropped."""
@@ -2116,16 +2058,3 @@ def parse_reply(text, entry_ms):
         # what the system's own reading missed, as Claude saw it in this answer
         "system": parse_system(text, entry_ms),
     }
-
-
-def quick_answers(text):
-    """The labels Claude proposed on its "Quick answers:" line."""
-    for line in reversed(text.splitlines()):
-        line = line.strip().strip("*")
-        if line.lower().startswith("quick answers:"):
-            return [
-                x.strip(" .*")
-                for x in line.split(":", 1)[1].split(";")
-                if x.strip(" .*")
-            ][:6]
-    return []

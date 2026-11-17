@@ -275,13 +275,6 @@ class LevelsTaken(unittest.TestCase):
             },
         )
 
-    def test_a_session_level_alone_ends_on_the_chart_a_previous_days_level_stays(self):
-        self.assertTrue(E.session_only({"names": ["Asia high"]}))
-        self.assertTrue(E.session_only({"names": ["yesterday's New York lunch low"]}))
-        self.assertFalse(
-            E.session_only({"names": ["Asia high", "previous day's high (PDH)"]})
-        )
-
 
 class AcrossTimeframes(unittest.TestCase):
     """The trader on the BTC buy of 30 Sep: "why liq (4h) is shown in smaller timeframes here when it was already swept,

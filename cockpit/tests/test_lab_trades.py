@@ -928,9 +928,6 @@ class EntryRead(unittest.TestCase):
         )
         self.assertEqual(r["fvgsInTheWay"][0]["name"], "FVG (1H)")
         self.assertEqual(r["targetAtLevel"], ["PDH"])
-        self.assertEqual(
-            lab_claude.quick_answers("x\nQuick answers: a; b ;c."), ["a", "b", "c"]
-        )
 
 
 class Import(base.ServerCase):

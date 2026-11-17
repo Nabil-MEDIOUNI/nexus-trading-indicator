@@ -368,69 +368,6 @@ class ShownTradeGuards(base.ServerCase):
         )
 
 
-class ServerNotifications(unittest.TestCase):
-    """The trader: "Do I need the browser to get notifications ... Since I have the server running, so why not?": the
-    server tells the setups that start forming (forming only), one per take, one notification a run, never on the first
-    run, and stays quiet while a page is open (the page rings itself)."""
-
-    def setUp(self):
-        import notify
-
-        self.notify = notify
-        self.dir = tempfile.mkdtemp(prefix="nexus-notify-")
-        self.told = []
-        self.n = notify.Notifier(
-            self.dir,
-            send=lambda t, b: self.told.append((t, b)),
-            clock=lambda: END / 1000,
-        )
-        notify._page["t"] = 0
-
-    def row(self, coin, touch, fam="London: Asia high or low reversal", side=-1):
-        return {
-            "id": f"live|{coin}|forming|0|{touch}|{fam}",
-            "coin": coin,
-            "side": side,
-            "touchAt": touch,
-            "setup": f"{fam} (forming)",
-            "live": {"state": "forming"},
-        }
-
-    def test_the_first_run_is_quiet_a_new_take_is_told_once_and_a_run_is_one_notification(
-        self,
-    ):
-        self.n.after_run([self.row("BTC", END - M)])
-        self.assertEqual(self.told, [], "what forms when the server starts is not news")
-        self.n.after_run([self.row("BTC", END - M), self.row("ETH", END)])
-        self.assertEqual(
-            self.told, [("ETH short forming", "London: Asia high or low reversal")]
-        )
-        self.n.after_run([self.row("BTC", END - M), self.row("ETH", END)])
-        self.assertEqual(len(self.told), 1, "told once")
-        two = [
-            self.row("SOL", END),
-            self.row("SOL", END, "London: Asia high or low break", 1),
-            self.row("XRP", END),
-        ]
-        self.n.after_run(two)
-        self.assertEqual(
-            self.told[-1],
-            ("2 setups forming", "SOL short, XRP short"),
-            "one per take, one notification for the run",
-        )
-
-    def test_an_open_page_rings_itself_and_the_server_stays_quiet(self):
-        self.n.after_run([])
-        self.notify.page_seen(END - 30000)
-        self.n.after_run([self.row("ETH", END)])
-        self.assertEqual(self.told, [])
-        self.notify._page["t"] = END - 200000  # the page closed three minutes ago
-        self.n.after_run([self.row("ETH", END), self.row("DOT", END)])
-        self.assertEqual(
-            self.told, [("DOT short forming", "London: Asia high or low reversal")]
-        )
-
-
 class ExpectedPosition(unittest.TestCase):
     """The trader: "none of them is showing the position drawn ... It has to be certain ... If not, then it's no longer
     forming": a forming row carries its expected position, keeps it as first shown, and ends when price goes past its stop."""

@@ -27,13 +27,12 @@
     /* the top bar's right side waits for the detector's first state (shell.js), so its words never push the pills aside */
     d.classList.add("top-wait"); setTimeout(function () { d.classList.remove("top-wait"); }, 2500);
     var tb = h.get("tab");
-    /* the desk: Live is home, Forward, Backtest, Reviews, Chart, Statistics, Settings; the addresses of before forward */
-    var pages = { "/": "day", "/live": "day", "/forward": "lab", "/journal": "journal", "/backtest": "lab", "/backtest/found": "lab", "/backtest/setups": "lab", "/reviews": "lab", "/chart": "chart", "/stats": "reports", "/improve": "improve", "/accounts": "accounts", "/settings": "settings",
-      "/plan": "day", "/today": "day", "/trade": "chart", "/trade/plan": "day", "/setups": "lab", "/setups/found": "lab", "/setups/live": "day", "/journal/reviews": "lab", "/review": "lab", "/playbook": "lab", "/analytics": "reports", "/reports": "reports", "/journal/stats": "reports" };
-    var tradePage = path !== "/trade/plan" && /^\/(trade|review|backtest\/trade|forward\/trade|live\/trade)\/./.test(path);
+    /* the desk: Live is home, Forward, Backtest, Reviews, Chart, Statistics, Settings */
+    var pages = { "/": "day", "/live": "day", "/forward": "lab", "/journal": "journal", "/backtest": "lab", "/backtest/found": "lab", "/backtest/setups": "lab", "/reviews": "lab", "/chart": "chart", "/stats": "reports", "/improve": "improve", "/accounts": "accounts", "/settings": "settings", "/review": "lab" };
+    var tradePage = /^\/(trade|review|backtest\/trade|forward\/trade|live\/trade)\/./.test(path);
     d.dataset.tab = tradePage ? "lab" : (path === "/" && tb && tb !== "lab" && /^(today|chart|journal|reports|settings)$/.test(tb) ? tb : pages[path]) || (path.indexOf("/settings/") === 0 ? "settings" : "lab");
     var areas = { day: "today", forward: "forward", journal: "forward", backtest: "backtest", reviews: "reviews", chart: "chart", today: "chart", reports: "stats", improve: "improve", accounts: "accounts", settings: "settings" };
-    var fwd = path === "/forward" || path.indexOf("/forward/") === 0, bkt = /^\/(backtest|setups|playbook)/.test(path);
+    var fwd = path === "/forward" || path.indexOf("/forward/") === 0, bkt = /^\/backtest/.test(path);
     d.dataset.area = d.dataset.tab === "lab" ? (path.indexOf("/live/") === 0 ? "today" : fwd ? "forward" : bkt ? "backtest" : "reviews") : areas[d.dataset.tab] || "forward";
     if (d.dataset.tab === "lab") d.classList.add("lab-on"); // its full-width layout from the first frame
     d.dataset.view = h.get("view") === "history" ? "history" : "open";
@@ -613,7 +612,6 @@
         <div class="d-status" id="dStatus" role="status"></div>
         <div class="prices" id="dPrices" role="group" aria-label="Price levels"></div>
         <div class="d-meta" id="dMeta"></div>
-        <p class="tv-state" id="tvState" role="status" aria-live="polite" hidden></p>
         <div class="sec" id="openTradeInfo" hidden>
           <p class="banner" id="openedAtText">This trade is open.</p>
           <div class="thumbs"><div><img id="entryThumb" width="1860" height="1080" loading="lazy" hidden alt="Screenshot taken at entry"></div></div>

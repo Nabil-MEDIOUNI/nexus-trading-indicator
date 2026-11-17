@@ -94,19 +94,6 @@ test.describe("the Lab", () => {
     // a trade's address opens that trade directly
     await openLab(page, "/" + encodeURIComponent(idOf(3)));
     expect(await page.evaluate(() => ChartView.lab.t.id)).toBe(idOf(3));
-    // the addresses it had before forward here (the tab is called Review, and so is its address): /review.html,
-    // /lab/<trade> and /playbook/<trade>, each with its trade
-    await page.goto(`/review.html`);
-    await expect(page).toHaveURL(/\/(review|trade)(\/|\?|$)/); // then the newest trade's own address
-    await page.goto(`/lab/${encodeURIComponent(idOf(2))}?asof=${ASOF}`);
-    await expect(page).toHaveURL(/\/trade\/rules/);
-    await page.goto(`/playbook/${encodeURIComponent(idOf(3))}?asof=${ASOF}`);
-    await expect(page).toHaveURL(new RegExp(`/trade/${encodeURIComponent(idOf(3)).replace(/[|]/g, "\\|")}\\?asof=${ASOF}`));
-    await ready(page);
-    expect(await page.evaluate(() => ChartView.lab.t.id)).toBe(idOf(3));
-    await page.goto(`/playbook`); // the Backtest now; /playbook/<trade> forwards, as above
-    await expect(page.locator("#railBacktest")).toHaveAttribute("aria-current", "page");
-    await expect(page).toHaveURL(/\/backtest$/);
   });
 
   test("the chart goes back to the Chart tab as the trader left it, and the Lab gets it again", async ({ page, app }) => {

@@ -1113,31 +1113,6 @@ def set_flags(lab_dir, ids, status, **fields):
         ]
 
 
-def fix_system_notes(lab_dir, contains, fix):
-    """A flag the system's fixes closed: every open note whose text holds `contains` is marked fixed, with the fix (the
-    decision and its test), so it is no longer fed to Claude as a known miss. Returns how many were closed."""
-    path = os.path.join(lab_dir, "system-notes.json")
-    if not contains or not fix:
-        return 0
-    with _lock:
-        items = _read_json(path, [])
-        items = items if isinstance(items, list) else []
-        n = 0
-        for x in items:
-            if (
-                x.get("status") == "open"
-                and contains.lower() in (x.get("text") or "").lower()
-            ):
-                x["status"], x["fixedAt"], x["fix"] = "fixed", _now(), fix
-                n += 1
-        if n:
-            tmp = path + ".tmp"
-            with open(tmp, "w", encoding="utf-8") as f:
-                json.dump(items[-500:], f, indent=1)
-            replace_file(tmp, path)
-        return n
-
-
 def add_system_notes(lab_dir, trade_id, notes, msg_id=None):
     """What the system's own reading missed or read wrong, as Claude found it on a trade: the list the detection fixes are
     worked from, each kept open until a fix with a test closes it."""
@@ -1643,10 +1618,6 @@ if (
         )
 
 
-# ---- the Found list: positions the system proposes from the trader's setups, never pressed Go, never talked about.
-# A separate file: nothing here is a trade of the trader's until the trader takes it to the review (a new trade of their own,
-# waiting for Go like any other). No outcome is kept: the trader judges a setup before knowing how it went.
-FINDING_STATES = ("new", "taken", "not mine")
 # the killzones and the windows outside them: after London, between New York AM and PM, after New York PM
 KILLZONES = (
     "London",
@@ -2324,17 +2295,13 @@ _TRADER_KEYS = (
 )
 
 
-CAP_MS = 36 * 3600 * 1000  # 36 hours: never a forward exit, only a reading window
-
-
 _TICKS = {}
 TICK_DAYS = 30
 
 
 def coin_tick(coin, minutes, before):
-    """Task 2.10: the coin's tick for the strict player, the smallest price step of its 1m candles over the 30 days before
-    `before` (touches.js tickOf's rule, read back from the trade instead of forward from the set's start). Kept per coin once
-    it is read from a full month."""
+    """The coin's tick for the strict player: the smallest price step of its 1m candles over the 30 days before `before`
+    (lab_result.tick_of_rows). Kept per coin once it is read from a full month."""
     if coin in _TICKS:
         return _TICKS[coin]
     rows = minutes(coin, int(before) - TICK_DAYS * 86400000, int(before)) or []

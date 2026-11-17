@@ -193,7 +193,7 @@ def save_drawings(coin, drawings):
 _drawings_lock = threading.Lock()
 
 
-# ---- the trader's settings: one file, read by the pages (sounds, the coins watched, the setups active) and
+# ---- the trader's settings: one file, read by the pages (sounds, the coins watched, the setups retired) and
 # shown in Settings. The account holds the firm's numbers only: its size, the gain that passes it, its static floor and
 # its daily loss limit.
 # A key the file still has from before (a day stop, a cap) is ignored, never an error.
@@ -210,54 +210,10 @@ SETTINGS_DEFAULTS = {
     },
     "riskPct": 1,  # what a trade risks, so the account can say R in percent
     "coins": [],  # empty: every coin
-    "setups": [],  # empty: every validated setup
     "retired": [],  # the setup families the trader retired: no new trade, no alert, their record kept
     "paused": True,  # CLAUDE.md: a fresh start is paused, the trader starts it. the trader paused the system: the detector looks for nothing new until resumed
 }
 _settings_lock = threading.Lock()
-
-# the notes of the day on the Journal (one text per Berlin day, saved as the trader types)
-NOTES_FILE = os.path.join(JOURNAL_DIR, "notes.json")
-_notes_lock = threading.Lock()
-
-
-def load_notes(strict=False):
-    got = (
-        lab_store.read_strict(NOTES_FILE, {})
-        if strict
-        else read_json_file(NOTES_FILE, {})
-    )
-    return got if isinstance(got, dict) else {}
-
-
-def note_of(day):
-    if not isinstance(day, str) or not re.fullmatch(r"\d{4}-\d{2}-\d{2}", day):
-        raise HttpError(400, "bad_request", "A day is written YYYY-MM-DD.")
-    return {"day": day, "text": str(load_notes().get(day) or "")}
-
-
-def set_note(body):
-    if not isinstance(body, dict):
-        raise HttpError(400, "bad_request", "A note is an object.")
-    day, text = body.get("day"), body.get("text")
-    if not isinstance(day, str) or not re.fullmatch(r"\d{4}-\d{2}-\d{2}", day):
-        raise HttpError(400, "bad_request", "A day is written YYYY-MM-DD.")
-    if not isinstance(text, str) or len(text) > 2000:
-        raise HttpError(
-            400, "bad_request", "A note is text of at most 2000 characters."
-        )
-    with _notes_lock:
-        notes = load_notes(strict=True)
-        if text.strip():
-            notes[day] = text
-        else:
-            notes.pop(day, None)
-        os.makedirs(os.path.dirname(NOTES_FILE), exist_ok=True)
-        tmp = NOTES_FILE + ".tmp"
-        with open(tmp, "w", encoding="utf-8") as f:
-            json.dump(notes, f, indent=1)
-        lab_store.replace_file(tmp, NOTES_FILE)
-    return {"day": day, "text": text}
 
 
 def load_settings(strict=False):
@@ -333,14 +289,6 @@ def set_settings(body):
                     400, "bad_request", "Coins: a list of the Cockpit's coins."
                 )
             cur["coins"] = sorted(set(coins))
-        if "setups" in body:
-            s = body["setups"] if isinstance(body["setups"], list) else None
-            if s is None or len(s) > 50 or any(not isinstance(x, str) for x in s):
-                raise HttpError(400, "bad_request", "Setups: a list of names.")
-            cur["setups"] = sorted(
-                {lab_claude.plain_text(lab_store._text(x, 120)).strip() for x in s}
-                - {""}
-            )
         if "retired" in body:
             s = body["retired"] if isinstance(body["retired"], list) else None
             if s is None or len(s) > 200 or any(not isinstance(x, str) for x in s):
@@ -965,10 +913,6 @@ def book_now():
         dict(f, book=bk["marks"][f["id"]]) if f.get("id") in bk["marks"] else f
         for f in items
     ], bk
-
-
-def book_items():
-    return book_now()[0]
 
 
 def accounts_api():
@@ -2519,123 +2463,6 @@ def ask_about_trade(body):
     return lab_call(lab_store.update, trade["id"], {"dialog": dialog + [answer]})
 
 
-def redo_setup(body):
-    """Claude redoes a whole setup: {name, ids, brief, retire}. The trades take the name; Claude writes the one script
-    of the name from every trade of it, for both directions, and it replaces the lines of the name and of the names it retires;
-    then each trade's whole review is redone with the setup in the trader's words and used (the review before it is a version
-    of the trade's history), and the trade is filled. Nothing is half done silently: the first refusal stops it."""
-    b = body if isinstance(body, dict) else {}
-    name, ids, brief = (
-        (b.get("name") or "").strip(),
-        b.get("ids"),
-        (b.get("brief") or "").strip(),
-    )
-    retire = [
-        x.strip() for x in b.get("retire") or [] if isinstance(x, str) and x.strip()
-    ]
-    if (
-        not name
-        or len(name) > 120
-        or not isinstance(ids, list)
-        or not ids
-        or len(ids) > 12
-        or not brief
-        or len(brief) > 4000
-    ):
-        raise HttpError(
-            400,
-            "bad_request",
-            "Send the setup's name, its trades and what makes it in the trader's words.",
-        )
-    trades = [lab_call(lab_store.get, i) for i in ids]
-    # the script first, from the trades as they were reviewed
-    parts = []
-    for t in trades:
-        line = trade_surroundings(t, lab_eyes.moments)
-        talk = "\n".join(
-            f"{'trader' if m['from'] == 'trader' else 'Claude'}: {m['text'][:1500]}"
-            for m in t.get("dialog") or []
-        )
-        last = next(
-            (
-                m
-                for m in reversed(t.get("dialog") or [])
-                if m.get("from") == "claude" and m.get("settled")
-            ),
-            {},
-        )
-        parts.append(
-            {
-                "title": f"{t['coin']} {'sell' if t['side'] == -1 else 'buy'}, {lab_eyes.berlin(int(t['entryTime']))}",
-                "talk": talk,
-                "settled": last.get("settled") or [],
-                "story": "\n".join(
-                    f"{x.get('clock')}  {x.get('text')}" for x in t.get("story") or []
-                ),
-                "outcome": lab_claude.outcome_text(t, line),
-            }
-        )
-    low = {x.lower() for x in [name, *retire]}
-    ground = lab_store.ground(LAB_DIR)
-    old = [g for g in ground if (g.get("setup") or "").strip().lower() in low]
-    agreed = [g for g in ground if not (g.get("setup") or "").strip()]
-    sc = lab_claude.parse_script(
-        ask_claude(lab_claude.setup_script_prompt(name, brief, parts, old, agreed)),
-        int(trades[0]["entryTime"]),
-    )
-    lines = [
-        (x["text"], "step", x.get("must") is not False, x.get("on") or "")
-        for x in sc["steps"]
-    ]
-    lines += [(x, "valid", True, "") for x in sc["valid"]] + [
-        (x, "invalid", True, "") for x in sc["invalid"]
-    ]
-    if len([x for x in lines if x[1] == "step"]) < 3:
-        raise HttpError(
-            502,
-            "claude_unavailable",
-            "Claude wrote no script for the setup. Nothing was changed.",
-        )
-    # the trades take the name, the script replaces the old lines
-    for t in trades:
-        lab_call(lab_store.update, t["id"], {"name": name})
-    for g in lab_store.ground(LAB_DIR):
-        if (g.get("setup") or "").strip().lower() in low:
-            lab_call(lab_store.ground_remove, g["id"])
-    for text, kind, must, on in lines:
-        lab_call(lab_store.ground_add, text, name, trades[0]["id"], kind, must, on)
-    # each trade's whole review, redone with the setup, used, filled
-    done = []
-    for t in trades:
-        got = redo_review({"id": t["id"]}, setup={"name": name, "brief": brief})[
-            "trade"
-        ]
-        if not got.get("redo"):
-            raise HttpError(
-                502,
-                "claude_unavailable",
-                f"Claude's review of {t['coin']} did not come. The script is in, the rest stays as it was.",
-            )
-        got = lab_call(lab_store.use_redo, t["id"], ["story", "verdict"])
-        lab_call(
-            lab_store.drop_redo, t["id"]
-        )  # its script part is the setup's script now: nothing left over
-        got = lab_call(
-            lab_store.update,
-            t["id"],
-            {"name": name, "filledAt": int(time.time() * 1000)},
-        )
-        done.append(
-            {
-                "id": got["id"],
-                "grade": got.get("grade"),
-                "story": len(got.get("story") or []),
-                "tags": len(got.get("tags") or []),
-            }
-        )
-    return {"name": name, "script": len(lines), "trades": done}
-
-
 def flags_api(body=None):
     """The flags of Claude's: each with its trade's coin, side and moment, for the page's System fixes."""
     trades = {t["id"]: t for t in lab_store.load(LAB_DIR)}
@@ -3658,7 +3485,7 @@ class AppHandler(BaseHTTPRequestHandler):
             parsed.path == "/api/edge/families"
         ):  # each family's backtest and forward record, ranked by trust
             setups = running_setups()
-            # the families' four year records, written with the system (the rank the gate picked by); the file's time in
+            # the families' four year records, written with the system (each with its rank); the file's time in
             # the cache key, so a system just applied ranks by its own records at once
             fb_path = os.path.join(
                 os.path.dirname(SETUPS_FILE), "family-backtest.json"
@@ -3682,11 +3509,6 @@ class AppHandler(BaseHTTPRequestHandler):
                     ),
                 },
             )
-        elif parsed.path == "/api/notes":  # the notes of the day on the Journal
-            self._json(
-                200,
-                note_of((urllib.parse.parse_qs(parsed.query).get("day") or [""])[0]),
-            )
         elif (
             parsed.path == "/api/lab/setups"
         ):  # every setup's record, Found and the trader's
@@ -3699,16 +3521,6 @@ class AppHandler(BaseHTTPRequestHandler):
         elif parsed.path == "/api/drawings":
             coin = (urllib.parse.parse_qs(parsed.query).get("coin") or [""])[0]
             self._json(200, {"coin": coin, "drawings": load_drawings(coin)})
-        elif parsed.path == "/api/map/state":
-            q = urllib.parse.parse_qs(parsed.query)
-            at = (q.get("at") or [""])[0]
-            try:
-                at = int(at) if at else None
-            except ValueError:
-                raise HttpError(
-                    400, "bad_request", "at must be milliseconds."
-                ) from None
-            self._json(200, MAP.state((q.get("coin") or [""])[0], at))
         elif parsed.path == "/api/health":
             self._json(
                 200,
@@ -3888,23 +3700,10 @@ class AppHandler(BaseHTTPRequestHandler):
                 "/improve",
                 "/accounts",
                 "/help",
-                "/journal/stats",
                 "/chart",
                 "/backtest",
                 "/backtest/found",
                 "/settings",
-                # the addresses of before, which the app forwards
-                "/trade",
-                "/trade/plan",
-                "/setups",
-                "/setups/found",
-                "/setups/live",
-                "/journal/reviews",
-                "/plan",
-                "/playbook",
-                "/analytics",
-                "/today",
-                "/reports",
             )
             or parsed.path.startswith("/settings/")
             or parsed.path.startswith("/help/")
@@ -3917,34 +3716,11 @@ class AppHandler(BaseHTTPRequestHandler):
                 "/chart/"
             )  # the Chart at a coin, a timeframe and a replay moment
         ):
-            # the desk's pages (the names of before too, which the app writes as the new ones): the app
+            # the desk's pages: the app
             self.serve_static("/index.html")
         elif parsed.path == "/review" or parsed.path.startswith("/review/"):
             # Review's own addresses (/review, /review/<trade id>, /review/new): the app, which routes by its path
             self.serve_static("/index.html")
-        elif parsed.path == "/review.html" or any(
-            parsed.path == old or parsed.path.startswith(old + "/")
-            for old in ("/lab", "/playbook")
-        ):  # bare /playbook opens the app (caught above), /playbook/<trade> forwards
-            # the review page's addresses of before forward here, each with its trade
-            old = next(
-                (
-                    o
-                    for o in ("/lab", "/playbook")
-                    if parsed.path == o or parsed.path.startswith(o + "/")
-                ),
-                None,
-            )
-            rest = parsed.path[len(old) :] if old else ""
-            self._send(
-                302,
-                {
-                    "Location": "/review"
-                    + rest
-                    + (("?" + parsed.query) if parsed.query else ""),
-                    "Content-Length": "0",
-                },
-            )
         else:
             self.serve_static(parsed.path)
 
@@ -3968,8 +3744,6 @@ class AppHandler(BaseHTTPRequestHandler):
             self._json(200, {"alert": set_alert(self.read_json_body())})
         elif parsed.path == "/api/settings":
             self._json(200, {"settings": set_settings(self.read_json_body())})
-        elif parsed.path == "/api/notes":  # the notes of the day
-            self._json(200, set_note(self.read_json_body()))
         elif parsed.path == "/api/alerts/fired":
             self._json(200, {"alert": alert_fired(self.read_json_body())})
         elif parsed.path == "/api/alerts/delete":
@@ -4050,8 +3824,6 @@ class AppHandler(BaseHTTPRequestHandler):
             self._json(200, set_flags_api(self.read_json_body(), "not a bug"))
         elif parsed.path == "/api/lab/flags/open":
             self._json(200, set_flags_api(self.read_json_body(), "open"))
-        elif parsed.path == "/api/lab/setups/redo":
-            self._json(200, redo_setup(self.read_json_body()))
         elif parsed.path == "/api/lab/trades/redo":
             self._json(200, redo_review(self.read_json_body()))
         elif parsed.path == "/api/lab/trades/redo/use":

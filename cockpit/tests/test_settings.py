@@ -1,4 +1,4 @@
-"""The trader's settings: sounds, the account numbers, risk per trade, the coins watched and the setups active,
+"""The trader's settings: sounds, the account numbers, risk per trade, the coins watched and the setups retired,
 one file `data/settings.json`, every field checked. The setups' records (`/api/lab/setups`) and a trade's similar trades
 (`/api/lab/similar`), the same numbers for Backtest, Reviews and Statistics. The journal's new fields (setup, emotions,
 mistakes, reviewId) kept and given back by the reports. Run with: npm run test:server"""
@@ -85,8 +85,8 @@ class Settings(base.ServerCase):
         self.assertEqual(status, 200)
         s = got["settings"]
         self.assertEqual(
-            (s["sounds"], s["riskPct"], s["coins"], s["setups"], s["account"]["size"]),
-            (True, 1, [], [], 5000),
+            (s["sounds"], s["riskPct"], s["coins"], s["account"]["size"]),
+            (True, 1, [], 5000),
         )
         status, got = self.api.call(
             "POST",
@@ -95,6 +95,7 @@ class Settings(base.ServerCase):
                 "sounds": False,
                 "riskPct": 0.5,
                 "coins": ["SOL", "BTC"],
+                # a key the Settings page saved before (the setups active): ignored, never an error
                 "setups": ["NY AM: Judas swing over the London high, sell"],
                 "account": {"size": 10000, **{k: 2 for k in OLD_LIMITS}},
             },
@@ -105,6 +106,7 @@ class Settings(base.ServerCase):
             (s["sounds"], s["riskPct"], s["coins"]), (False, 0.5, ["BTC", "SOL"])
         )
         self.assertEqual(s["account"]["size"], 10000)
+        self.assertNotIn("setups", s)
         # the account holds the firm's numbers and its first day only: a limit of the trader's own is ignored, never an error
         self.assertEqual(
             sorted(s["account"]),
@@ -138,7 +140,6 @@ class Settings(base.ServerCase):
             {"coins": ["NOPE"]},
             {"coins": "BTC"},
             {"account": {"size": 1}},
-            {"setups": [1, 2]},
         ):
             status, got = self.api.call("POST", "/api/settings", bad)
             self.assertEqual(status, 400, bad)

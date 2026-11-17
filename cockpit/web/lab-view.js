@@ -5,7 +5,7 @@
 // first message is the why, every message can be edited or deleted, Claude (Opus 5.5, high effort) reads the trade, the entry read
 // and the chart as the trader sees it (server/lab_claude.py). Submit closes the review. New trade: pick the coin, the timeframe and
 // the moment, draw a long or a short, and the trade is the trader's own. Deleting always asks; a trade goes to the bin.
-// Addresses: /review, /review/<trade id>, /review/new (main.js routes them; /playbook, /lab and review.html forward here).
+// Addresses: /review, /review/<trade id>, /review/new (main.js routes them).
 const LabView = (function () {
   const GRADES = ["A+", "A", "Skip"], GRADE_RANK = { "A+": 0, A: 1, Skip: 2 };
   // quick answers both ways (the trader, 2026-10-05: "why the Quick answers are all related to losses?"): each right one mirrors a wrong one
@@ -552,27 +552,6 @@ const LabView = (function () {
     const moved = st === "forming" && pl.triggerFrom > 0 && trig > 0 ? `The swing point it waits for moved from ${esc(price(pl.triggerFrom))} to ${esc(price(trig))}${pl.movedAt ? ` at ${esc(hhmm.format(new Date(pl.movedAt)))}` : ""}. The position moved with it.` : "";
     const small = [why && st !== "active" ? `Why: ${esc(why)}` : "", sure, line, moved].filter(Boolean);
     return `<section class="lab-ticket lab-ticket-${st}" aria-label="What to do"><p class="lab-ticket-h">${head}</p>${nums}${small.map((x) => `<p class="k">${x}</p>`).join("")}</section>`;
-  }
-  // the setup's conditions at the entry candle's close, open under the ticket (the trader: a fold "made it worse")
-  function condsHtml(f) {
-    const st = f.live && f.live.state, conds = st === "forming" ? (f.facts || []).map((x) => /^(\w+), on the (5m|15m), needs at its turn: (.+)$/.exec(x.text || "")).filter(Boolean) : [];
-    return conds.length ? `<section class="lab-wait" aria-label="The conditions"><p><b>At that close the trade needs every condition of one variant:</b></p><ul class="lab-wait-conds">${conds.map((m) => `<li><b>${esc(m[1])}</b> after the ${esc(m[2])} close: ${esc(m[3])}</li>`).join("")}</ul></section>` : "";
-  }
-  function waitHtml(f) {
-    const st = f.live && f.live.state; if (st !== "near" && st !== "forming" && st !== "entry") return "";
-    const up = f.side === 1, pl = f.plan || {}, w = up ? "above" : "below";
-    // three steps, the turn's close is the entry; the steps that happened are marked, the last of them strongest
-    const steps = ["Near the level", "Level taken", "In trade"], k = st === "near" ? 1 : 2;
-    const next = st === "near" ? `Price takes ${pl.level > 0 ? esc(price(pl.level)) : "the level"} (it stands within a quarter percent of it now).`
-      : st === "forming" ? (pl.need5 > 0 || pl.need15 > 0 ? `A ${[pl.need5 > 0 ? `5m candle closes ${w} ${esc(price(pl.need5))}` : "", pl.need15 > 0 ? `15m candle closes ${w} ${esc(price(pl.need15))}` : ""].filter(Boolean).join(", or a ")}. At that close the conditions below are read: if they hold, that close is the entry, ${up ? "a long" : "a short"} at its price. If not, there is no trade.` : `A new ${up ? "swing high" : "swing low"} forms, then a candle closes past it. At that close the conditions below are read: if they hold, it is the entry.`)
-      : `Price reaches ${esc(price(f.entry))}: a wick is enough, the order fills there.`;
-    // the trader: "I see two conditions ... it did [close], but there's another line ... I don't understand how the forming
-    // to entry works": the close lets the conditions be read, it is not the entry by itself; each waiting variant's conditions
-    // (the detector's facts "KEY, on the 15m, needs at its turn: ...") are listed under the next step
-    const conds = st === "forming" ? (f.facts || []).map((x) => /^(\w+), on the (5m|15m), needs at its turn: (.+)$/.exec(x.text || "")).filter(Boolean) : [];
-    const expHtml = st === "forming" && pl.expected && pl.entry > 0 ? `<p class="lab-wait-exp"><b>Expected position</b>${pl.key ? ` (${esc(pl.key)}'s rules)` : ""}: entry ${esc(price(pl.entry))} at that close, stop ${esc(price(pl.stop))}, target ${esc(price(pl.target))}. It stays as shown. If price goes past its stop before the turn, this row ends.</p>` : "";
-    const condHtml = conds.length ? `<ul class="lab-wait-conds">${conds.map((m) => `<li><b>${esc(m[1])}</b> after the ${esc(m[2])} close: ${esc(m[3])}</li>`).join("")}</ul>` : "";
-    return `<section class="lab-wait" aria-label="What the setup waits for"><ol class="lab-wait-steps">${steps.map((x, i) => `<li class="${i < k ? "done" : ""}${i === k - 1 ? " now" : ""}"${i === k - 1 ? ' aria-current="step"' : ""}>${x}</li>`).join("")}</ol><p><b>Next:</b> ${next}</p>${expHtml}${condHtml}</section>`;
   }
   document.addEventListener("click", (e) => { if (e.target.closest && e.target.closest("#labLeftBtn")) { showLeft = !showLeft; page = 0; paintFoundList(); } });
   const foundHandlers = {

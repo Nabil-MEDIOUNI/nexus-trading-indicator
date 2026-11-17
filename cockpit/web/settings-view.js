@@ -110,7 +110,7 @@
       <ul class="set-list">
         <li><b>Kraken</b> (${ext("https://www.kraken.com", "kraken.com")}): the prices and candles of the coins you open, from its public API and price socket, and its public archive of past trades. Kraken gets which coin and timeframe were asked, as for anyone; no account, no key.</li>
         <li><b>Claude</b> (Anthropic): only when you press a Claude button. The Cockpit runs the Claude Code program on this computer with that trade's review and a picture of the chart. It reaches Anthropic under your own Claude account's terms.</li>
-        <li><b>TradingView</b>: only through your own TradingView Desktop app, when you press Draw on TradingView or compare drawings.</li>
+        <li><b>TradingView</b>: only through your own TradingView Desktop app, when a tool compares the chart with it.</li>
       </ul>`,
     terms: () => `
       <h2>Terms</h2>
@@ -170,7 +170,6 @@
         sounds: $("stSounds").checked, paused: $("stPaused").checked, riskPct: +$("stRisk").value,
         account: { size: +$("stSize").value, passPct: +$("stPass").value, floorPct: +$("stFloor").value, dayLossPct: +$("stDayLoss").value, ...($("stStart").value ? { startAt: $("stStart").value } : {}) }, // the firm's numbers and the account's first day
         coins: [...form.querySelectorAll('input[name="coin"]:checked')].map((i) => i.value),
-        setups: [], // every validated setup (the list left the page)
       };
       if (!body.coins.length) { $("stNote").textContent = "Pick one coin at least."; return; }
       if (body.coins.length === COINS().length) body.coins = []; // all of them: saved as every coin, new coins included

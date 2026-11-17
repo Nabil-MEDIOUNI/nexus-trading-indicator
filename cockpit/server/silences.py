@@ -1,8 +1,7 @@
 """The exchange's silences: a
 stretch of 15 minutes or more inside the covered history in which BTC, the most liquid coin, has no 1m candle, or of 3 minutes
 or more in which BTC and ETH both have none (the exchange stopped, not the coins). It is a hole for every coin: what price did
-meanwhile is not known, so a trade not decided before it is unknown. The twin of engine/silences.js, both held to
-tests/fixtures/silences-cases.json.
+meanwhile is not known, so a trade not decided before it is unknown. Held to tests/fixtures/silences-cases.json.
 
 silences_of(times, frm, to, min_run=15) -> [[a, b]]: the open times of the first and the last minute without a candle, cut at
 the ends of [frm, to), as the candle store's holes are written. The one coin reader: the 15 minute rule alone.

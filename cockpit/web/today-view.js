@@ -64,7 +64,7 @@
     const by = new Map();
     // of a family's variants on one entry, the one in the account is the one kept
     const score = (f) => (isMine(f) ? 2 : 1);
-    for (const f of list) { const k = f.entry ? `${family(f.setup)}|${f.coin}|${f.side}|${f.orderAt}|${f.entry}` : `${family(f.setup)}|${f.coin}|${f.side}|${f.kz}|${f.touchAt || f.orderAt}`; if (!by.has(k) || score(f) > score(by.get(k))) by.set(k, f); }
+    for (const f of list) { const k = f.entry ? `${family(f.setup)}|${f.coin}|${f.side}|${f.orderAt}|${f.entry}` : `${family(f.setup)}|${f.coin}|${f.side}|${f.kz}|${f.touchAt || f.orderAt}`; const g = by.get(k); if (!g || score(f) > score(g) || (score(f) === score(g) && String(f.id) < String(g.id))) by.set(k, f); } // two alike: the same one every time, by its id
     return [...by.values()];
   }
   // the trader: "the same coin triggers two or three forming trades and I don't know who to trust". Measured on the 4
@@ -240,18 +240,6 @@
   const STEPS = ["Near the level", "Level taken", "In trade"];
   const stepNo = (f) => { const st = f.live && f.live.state; return st === "near" ? 1 : st === "forming" || st === "entry" ? 2 : st === "active" ? 3 : 0; };
   const stepsHtml = (f) => { const k = stepNo(f); return `<span class="day-steps" role="img" aria-label="Step ${k} of 3: ${STEPS[k - 1] || ""}">${STEPS.map((w, i) => `<i class="${i < k ? "on" : ""}${i === k - 1 ? " now" : ""}"></i>`).join("")}<span class="day-steps-k">${k} of 3</span></span>`; };
-  // what the row waits for, in plain words: near, the level to be taken; forming, a 5m (or 15m) candle to close past the price of
-  // the last swing point the trade's way (the plan's need5, need15); an order, price to reach the entry
-  const waitOf = (f) => {
-    const st = f.live && f.live.state, up = f.side === 1, pl = f.plan || {};
-    if (st === "near") return pl.level > 0 ? `Waits for price to take ${px(pl.level)}` : "Waits for the level to be taken";
-    if (st === "forming") {
-      const w = up ? "above" : "below", n5 = pl.need5 > 0 ? `5m close ${w} ${px(pl.need5)}` : "", n15 = pl.need15 > 0 ? `15m close ${w} ${px(pl.need15)}` : "";
-      const moved = pl.triggerFrom > 0 ? ` (moved from ${px(pl.triggerFrom)}${pl.movedAt ? ` at ${hhmm.format(new Date(pl.movedAt))}` : ""}, the position with it)` : "";
-      return n5 || n15 ? `Waits for a ${[n5, n15].filter(Boolean).join(" or ")}${moved}` : `Waits for a new ${up ? "swing high" : "swing low"} to close past`;
-    }
-    return st === "entry" ? `Waits for price at ${px(f.entry)}` : "";
-  };
   const liveCells = (f) => {
     const v = openOf(f), inTrade = f.live && f.live.state === "active", p = prices.get(f.coin);
     return [

@@ -198,17 +198,15 @@ const NexusAlerts = (function () {
   const seenLive = new Set();
   let famRank = null; // the families' ranks, to say each take once by its best reading
   let liveFirst = true;
-  // ---- the trader's settings: sounds, the coins watched and the setups active decide what is said out loud;
+  // ---- the trader's settings: sounds, the coins watched and the setups retired decide what is said out loud;
   // the Plan filters its coins by them. Settings saves them and says "nexus-settings"; the defaults until they are read.
-  let settings = { sounds: true, coins: [], setups: [], riskPct: 1, account: { size: 5000, passPct: 10, floorPct: 6, dayLossPct: 3 } };
+  let settings = { sounds: true, coins: [], riskPct: 1, account: { size: 5000, passPct: 10, floorPct: 6, dayLossPct: 3 } };
   async function loadSettings() { try { settings = (await api("GET", "/api/settings")).settings || settings; } catch (e) { /* the defaults */ } return settings; }
   document.addEventListener("nexus-settings", (e) => { if (e.detail && e.detail.settings) { settings = e.detail.settings; paintMute(); } });
-  const stem = (s) => String(s || "").toLowerCase().replace(/ \((forming|near)\)$/, "").replace(/,\s*target.*$/, "");
-  // watched: the coin is among the coins watched (none picked: every coin) and the setup among the setups active (none: every one)
+  // watched: the coin is among the coins watched (none picked: every coin) and the setup is not retired
   function watched(f) {
     if ((settings.retired || []).includes(String(f.setup || "").replace(/ \(forming\)$/, "").split(", ")[0])) return false; // a retired setup never alerts
     if (settings.coins && settings.coins.length && !settings.coins.includes(f.coin)) return false;
-    if (settings.setups && settings.setups.length && !settings.setups.some((s) => stem(s) === stem(f.setup))) return false;
     return true;
   }
   async function pollLive() {

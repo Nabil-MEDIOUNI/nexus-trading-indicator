@@ -88,7 +88,6 @@ const fmtNum = (n, d, group) => nf(d, d, group).format(n);
 const fmtBerlin = (ms) => berlinFmt(ms, { day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" });
 const berlinHM = (ms) => berlinFmt(ms, { hour: "2-digit", minute: "2-digit" });
 const berlinDay = (ms) => berlinFmt(ms, { day: "2-digit", month: "2-digit" });
-const fmtUsd = (n) => (n >= 0 ? "+$" : "-$") + nf(0, 0, true).format(Math.abs(n));
 const fmtR = (n) => nf(2, 2, false, "always").format(n) + "R";
 
 // Decimals for a price, never scientific notation. The same coin always gets the same decimals.
@@ -97,7 +96,6 @@ function priceDecimals(p) {
   return a >= 1000 ? 2 : a >= 10 ? 3 : a >= 1 ? 4 : a >= 0.1 ? 5 : 6;
 }
 const fmtPrice = (p) => (Number.isFinite(p) ? fmtNum(p, priceDecimals(p)) : "-");
-const fmtSize = (s) => (Number.isFinite(s) ? fmtNum(s, s >= 100 ? 1 : s >= 1 ? 3 : 5) : "-");
 const pct = (a, b) => fmtNum((Math.abs(a - b) / b) * 100, 2) + "%";
 
 // Berlin wall clock string for an input[type=datetime-local], and back.
@@ -182,7 +180,7 @@ function scrollFade(row, current) {
 
 // ---------------------------------------------------------------- work that runs in the background
 // Activity.run(label, fn, button): while fn runs, the button is disabled and marked busy, and the activity line in the top bar says what
-// is happening (with a spinner), so a click on "Draw on TradingView" or "Save" never leaves you waiting without a sign. Several jobs can run.
+// is happening (with a spinner), so a click on "Save" never leaves you waiting without a sign. Several jobs can run.
 const Activity = (function () {
   const jobs = new Map();
   let seq = 0;
@@ -237,9 +235,7 @@ function tradeText(r) {
 // confirmation candle instead (exactEntry false), entered at its close.
 const confirmedAt = (r) => (r.entryTime != null ? r.entryTime : r.time) + (r.exactEntry ? 0 : TF_MS_UI[r.tf] || 900000);
 // The candle the trade was confirmed on, as a timestamp that falls inside that candle on any chart timeframe.
-const markTime = (r) => (r.exactEntry ? (r.entryTime != null ? r.entryTime : r.time) : confirmedAt(r) - 1);
 // A zone of an old entry (a swept or broken level): the price of the level itself. Only the chart reads it.
-const levelOf = (z, dir) => (z.kind === "level" ? (dir === 1 ? z.lo : z.hi) : (dir === -1 ? z.lo : z.hi));
 
 // ---------------------------------------------------------------- day groups: Today, Yesterday, then Fri 18 Sep
 const DAY_WEEKDAYS = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"], DAY_MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
@@ -582,8 +578,6 @@ function makeTable(table, cols, o) {
 // ---------------------------------------------------------------- open result (live P&L) of a running trade
 // The sign is always shown. Dollars are whole, with cents under $10. A value that rounds to zero has no sign.
 const pnlR = (r) => { const x = Math.round(r * 100) / 100; return (x > 0 ? "+" : x < 0 ? "-" : "") + Math.abs(x).toFixed(2) + "R"; };
-const pnlUsd = (n) => { const a = Math.abs(n), x = a < 10 ? Math.round(a * 100) / 100 : Math.round(a); return (n > 0 && x > 0 ? "+$" : n < 0 && x > 0 ? "-$" : "$") + (a < 10 ? x.toFixed(2) : String(x)); };
-const pnlText = (v) => (v ? pnlR(v.r) : "");
 // The page speaks R and R:R only (the trader, 2026-09-25): risk is shown as a share of the account, never in dollars.
 const GAUGE_PX = 56, GAUGE_DOT = 4;
 

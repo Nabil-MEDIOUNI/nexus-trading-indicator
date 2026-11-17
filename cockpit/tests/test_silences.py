@@ -1,6 +1,4 @@
-"""The exchange's silences (cockpit/server/silences.py) on the shared cases of fixtures/silences-cases.json, the same cases
-tests/silences.test.js holds the chart's reader to. Run: python -m unittest discover -s cockpit/tests -p "test_silences.py"
-"""
+"""The exchange's silences (cockpit/server/silences.py) on the cases of fixtures/silences-cases.json. Run: python -m unittest discover -s cockpit/tests -p "test_silences.py" """
 
 import test_server as base  # noqa: F401  (the shared server setup: never the real cockpit/data)
 

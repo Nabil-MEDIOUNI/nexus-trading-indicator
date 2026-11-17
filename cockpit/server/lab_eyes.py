@@ -481,26 +481,6 @@ def level_side(name):
     return None
 
 
-def ends_when_taken(level):
-    """A level whose line the chart ends where price trades through it: a session's high or low, and on a lower
-    chart a higher timeframe's liquidity (the sweep takes it)."""
-    return session_only(level) or all(
-        str(n).startswith("Liq (") for n in level.get("names") or [None]
-    )
-
-
-def session_only(level):
-    """A level whose every name is a session's high or low: the chart ends its line where price trades through it."""
-    return all(
-        any(
-            n.split(" so far")[0].endswith(f"{s} {k}")
-            for s, _, _ in SESSIONS
-            for k in ("high", "low")
-        )
-        for n in level.get("names") or []
-    )
-
-
 def away_from_top(x):
     return -x["price"]
 
@@ -913,14 +893,6 @@ def _the(said):
 def _plain(label):
     """A level's first name as the line says it: a running session's "so far" is left out."""
     return _said_one(label.split(" / ")[0])
-
-
-def _made(rows, price):
-    """The first candle whose high or low is this price: when the level was made."""
-    for r in rows:
-        if _same(r[2], price) or _same(r[3], price):
-            return r[0]
-    return None
 
 
 TF_SAY = {"1m": "1m", "5m": "5m", "15m": "15m", "1h": "1H", "4h": "4H", "1d": "Daily"}

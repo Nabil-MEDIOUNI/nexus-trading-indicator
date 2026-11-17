@@ -42,8 +42,8 @@ EPS = 0.02  # in ticks: float noise, far under any real price step (the same in 
 
 
 def tick_of_rows(rows):
-    """Task 2.10: a coin's tick read from its 1m candles, the smallest positive step between any two of their prices (open,
-    high, low, close), touches.js tickOf's rule on the rows given. 0 when they show no step."""
+    """A coin's tick read from its 1m candles: the smallest positive step between any two of their prices (open, high,
+    low, close). 0 when they show no step."""
     vals = sorted({float(v) for r in rows for v in r[1:5]})
     best = min((b - a for a, b in zip(vals, vals[1:])), default=0)
     return float(f"{best:.6g}") if best > 0 else 0

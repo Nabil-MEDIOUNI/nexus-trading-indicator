@@ -52,14 +52,14 @@ test.describe("the desk", () => {
     await expect(page.locator("#railToday")).toHaveAttribute("aria-current", "page");
   });
 
-  test("every place has its address, the old ones forward, and the gear opens Settings", async ({ page }) => {
+  test("every place has its address, an address of a page that no longer exists is not found, and the gear opens Settings", async ({ page }) => {
     for (const [path, area, panel] of [["/", "railToday", "#dayTab"], ["/forward", "railForward", "#labTab"], ["/backtest", "railBacktest", "#labTab"], ["/reviews", "railReviews", "#labTab"], ["/stats", "railStats", "#reportsTab"], ["/improve", "railImprove", "#improveTab"], ["/chart", "railChart", "#chartTab"], ["/backtest/setups", "railBacktest", "#labTab"]]) {
       await page.goto(path + "?asof=1789806660000");
       await expect(page.locator("#" + area), path).toHaveAttribute("aria-current", "page");
       await expect(page.locator(panel), path).toBeVisible();
     }
-    // the addresses of before forward
-    for (const [old, now] of [["/plan", /\/(\?|$)/], ["/today", /\/(\?|$)/], ["/trade", /\/chart/], ["/playbook", /\/backtest/], ["/setups/found", /\/backtest/], ["/analytics", /\/stats/], ["/journal/stats", /\/stats/]]) { await page.goto(old); await expect(page, old).toHaveURL(now); }
+    // the pages of before are gone, and so are their addresses: the server answers not found
+    for (const old of ["/plan", "/today", "/playbook", "/setups", "/setups/found", "/analytics", "/reports", "/journal/stats", "/lab", "/review.html"]) expect((await page.request.get(old)).status(), old).toBe(404);
     await page.goto("/#tab=chart");
     await expect(page).toHaveURL(/\/chart(\?[^#]*)?$/);
     await page.goto("/");
@@ -315,7 +315,7 @@ test.describe("the shell: the killzone now, nothing cut", () => {
     test(`every page at ${width}px: each tooltip lies whole inside the window, no visible text is clipped`, async ({ page }) => {
       // the trader, 2026-10-10: "make sure none of the text is cut, or tooltips are cut on hovering"
       await page.setViewportSize({ width, height: 800 });
-      for (const path of ["/", "/journal/stats", "/chart", "/backtest", "/backtest/found", "/settings/data"]) {
+      for (const path of ["/", "/stats", "/chart", "/backtest", "/backtest/found", "/settings/data"]) {
         await page.goto(path + "?asof=1789806660000");
         await expect(page.locator("html")).not.toHaveClass(/booting/);
         await page.waitForTimeout(path === "/chart" ? 1500 : 400);
@@ -348,7 +348,7 @@ test.describe("the shell: the killzone now, nothing cut", () => {
       // spacing being applied at the bottom, no breathing space". The Review's audit (e2e/spacing-audit.js) on every page.
       // Not measured: what the chart library draws, and the Nexus table (TradingView's own small table, the trader's look).
       await page.setViewportSize({ width, height: 800 });
-      for (const path of ["/", "/journal/stats", "/chart", "/backtest", "/backtest/found", "/settings/data"]) {
+      for (const path of ["/", "/stats", "/chart", "/backtest", "/backtest/found", "/settings/data"]) {
         await page.goto(path + "?asof=1789806660000");
         await expect(page.locator("html")).not.toHaveClass(/booting/);
         await page.waitForTimeout(path === "/chart" ? 1500 : 500);

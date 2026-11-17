@@ -429,7 +429,6 @@ function drawerContent(r) {
   meta.push("Logged by hand");
   setHTML($("dMeta"), meta.map((m) => `<span>${esc(m)}</span>`).join(""));
   paintStatus(r);
-  renderTv(r);
   updateJournalUI(r);
   paintExitPreview();
 }
@@ -442,7 +441,7 @@ function openDetail(r) {
     setText($("closeStatus"), "");
     ["exitPriceInput", "exitScreenshotInput", "exitNoteInput"].forEach((id) => { $(id).value = ""; });
     $("followedRulesInput").checked = true;
-    $("drawerBody").scrollTop = 0; setTvMessage("");
+    $("drawerBody").scrollTop = 0;
   }
   drawerContent(r);
   drawChart();
@@ -709,66 +708,6 @@ function exportJournal() {
   document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 1000);
   toast("Journal exported");
 }
-
-// ---------------------------------------------------------------- draw the position on TradingView
-// The server keeps a record of the drawings this app made (cockpit/data/tv-drawings.json), so "Remove" only ever deletes our own.
-const tvLocal = { drawn: {}, busy: new Set() };
-async function loadTvDrawings() {
-  try { tvLocal.drawn = (await (await fetch("/api/tradingview/drawings", { cache: "no-store" })).json()).drawings || {}; } catch (e) { tvLocal.drawn = {}; }
-}
-function setTvMessage(msg, isError) { const el = $("tvState"); if (!el) return; el.hidden = !msg; setText(el, msg || ""); el.style.color = isError ? "var(--neg)" : ""; }
-function renderTv(r) {
-  if (!$("detailTvBtn")) return; // the drawer has no TradingView buttons; the functions stay for the Chart's bridge
-  const btn = $("detailTvBtn"), rm = $("detailTvRemoveBtn"), drawn = !!tvLocal.drawn[r.key], busy = tvLocal.busy.has(r.key);
-  rm.hidden = !drawn; $("detailTvOpenBtn").hidden = !drawn;
-  btn.disabled = busy; btn.classList.toggle("busy", busy); btn.setAttribute("aria-busy", String(busy));
-  const label = busy ? "Drawing on TradingView…" : drawn ? "Redraw on TradingView" : "Draw on TradingView";
-  btn.setAttribute("aria-label", label); btn.setAttribute("data-tip", label + " (D)");
-  btn.querySelector("use").setAttribute("href", busy ? "#i-loader" : "#i-chart");
-  const lbl = btn.querySelector(".lbl"); if (lbl) setText(lbl, busy ? "Drawing…" : label);
-}
-async function tvRequest(path, body) {
-  const res = await fetch(path, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
-  let data = {}; try { data = await res.json(); } catch (e) { /* empty body */ }
-  if (!res.ok || data.ok === false) throw Object.assign(new Error(data.message || "TradingView did not accept the request."), { fix: data.fix || "", code: data.code || "" });
-  return data;
-}
-async function drawOnTradingView(r, rowBtn) {
-  if (!r || !Number.isFinite(r.entry) || tvLocal.busy.has(r.key)) return;
-  tvLocal.busy.add(r.key);
-  if (detailRow && detailRow.key === r.key) { renderTv(r); setTvMessage("Drawing on TradingView…"); }
-  try {
-    await Activity.run(`Drawing ${r.coin} on TradingView`, async () => {
-      const tf = ["5m", "15m", "1h", "4h", "1d"].includes(r.tf) ? r.tf : "15m";
-      const data = await tvRequest("/api/tradingview/position", { key: r.key, coin: r.coin, tf, dir: r.dir, entry: r.entry, stop: r.stop, target: r.target, time: confirmedAt(r) });
-      tvLocal.drawn[r.key] = { id: data.entity_id, symbol: data.symbol, tf };
-      toast("Drawn on TradingView");
-      if (detailRow && detailRow.key === r.key) setTvMessage(`Drawn on TradingView as ${data.symbol}.`);
-      if (rowBtn) flashDone(rowBtn);
-    }, rowBtn);
-  } catch (err) {
-    toast(err.message, true);
-    if (detailRow && detailRow.key === r.key) setTvMessage(err.message + (err.fix ? " " + err.fix : ""), true);
-  } finally {
-    tvLocal.busy.delete(r.key);
-    if (detailRow && detailRow.key === r.key) renderTv(r);
-  }
-}
-async function removeFromTradingView(r) {
-  if (!r || !tvLocal.drawn[r.key]) return;
-  try {
-    await Activity.run(`Removing the ${r.coin} drawing from TradingView`, () => tvRequest("/api/tradingview/remove", { key: r.key }), $("detailTvRemoveBtn"));
-    delete tvLocal.drawn[r.key];
-    toast("Removed from TradingView"); setTvMessage("");
-  } catch (err) { toast(err.message, true); setTvMessage(err.message + (err.fix ? " " + err.fix : ""), true); }
-  if (detailRow && detailRow.key === r.key) renderTv(r);
-}
-async function openInTradingView(r, btn) {
-  if (!r || !tvLocal.drawn[r.key]) return;
-  try { await Activity.run(`Opening ${r.coin} in TradingView`, () => tvRequest("/api/tradingview/open", { key: r.key, time: confirmedAt(r) }), btn || $("detailTvOpenBtn")); toast("Opened in TradingView"); }
-  catch (err) { toast(err.message, true); setTvMessage(err.message + (err.fix ? " " + err.fix : ""), true); }
-}
-// the drawer's TradingView buttons are gone; the functions above stay for the Chart's own bridge
 
 // ---------------------------------------------------------------- list and panel events
 // Open and Closed are two blocks of one page; the view names the block the address and the keys point at

@@ -67,7 +67,7 @@ def fading(results, backtest_win):
 def families(findings, setups, backtest=None):
     """The families with their backtest and forward record, ranked most trusted first. `backtest`, the families' four
     year records written when the system was applied (family-backtest.json beside setups.json), stands for the Backtest list's rows (the
-    page holds only the newest of them), so the rank the gate used is the rank Live picks by."""
+    page holds only the newest of them), so the rank written with the records is the rank Live orders by."""
     by_name = {s.get("name"): s.get("family") for s in setups or [] if s.get("name")}
     out, seen, fwd = {}, set(), {}
     written = {b["family"] for b in backtest or []}
@@ -77,7 +77,7 @@ def families(findings, setups, backtest=None):
             "backtest": {"n": b["n"], "won": b["won"], "R": b["R"]},
             "forward": {"n": 0, "won": 0, "R": 0.0},
         }
-        # the record shown is the system's own trades of the family; the rank reads the record the gate picked by
+        # the record shown is the system's own trades of the family; the rank reads the record written beside it
         if b.get("rank"):
             out[b["family"]]["rankBy"] = b["rank"]
     for f in findings or []:
