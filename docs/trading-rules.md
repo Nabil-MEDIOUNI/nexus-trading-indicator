@@ -1,7 +1,6 @@
 # Trading rules
 
-The rules the trader follows. The Cockpit and the research serve these rules and never replace them. How an idea is
-studied, and the bar it must pass, is in the skill `studying-trade-ideas`.
+The rules the trader follows. The Cockpit serves these rules and never replaces them.
 
 ## Goal
 

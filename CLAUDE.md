@@ -7,7 +7,7 @@ The Nexus Cockpit is a local trading desk with ten pages: Live, Chart, Reviews, 
 Improve, Help and Settings. Its market engine (`cockpit/engine/`) is shared by the page, the backtest and Live. Its server is
 `cockpit/server/`. The Pine indicator in `indicator/` is left alone unless the trader asks: the Cockpit is the platform.
 
-The repo holds no trades, no setups, no research results, no concepts and no ideas. Live starts paused.
+The repo holds no trades and no setups. Live starts paused.
 
 ## Commands
 
@@ -43,16 +43,8 @@ The repo holds no trades, no setups, no research results, no concepts and no ide
   one for one. The one player of a position is `cockpit/server/lab_result.py` `play_strict`.
 - **Nothing moves by itself.** The detector starts paused and the trader starts it. Nothing adds, changes, retires or
   replaces a setup without the trader's word.
-- **Concepts before code.** Nothing is coded or backtested from a concept before the trader confirms its written rules.
-  An idea is built only from confirmed concepts.
-- **The trader's words decide an idea's event, exactly.** His own trades teach the checklist (the skill's
-  `teacher-trades-and-checklist.md`): the checklist must find them, and is proven only on days he did not pick. Every entry
-  fills inside the window the idea names.
-- **Honest research.** Rules and thresholds are written before the run they govern. Every try is counted. P values come from
-  whole days resampled. A random entry after the same event is the baseline. A sealed period is read once, at the end. A
-  result that does not hold is reported with its numbers.
-- **The Backtest page takes an idea's trades in one import** (`/api/lab/findings/import`): an import replaces every untouched
-  finding of its source. Nothing goes to the Reviews page unless the trader asks.
+- **The Backtest page takes its trades in one import** (`/api/lab/findings/import`): an import replaces every untouched
+  trade of its source. Nothing goes to the Reviews page unless the trader asks.
 - **One look for every control.** Reuse the shared classes in `cockpit/web/style.css` (`.btn`, `.pill`, `.tabs`, `.lab-seg`,
   `.lab-dlg`, the global `input` and `select`). Never style a control from scratch.
 - **The chart matches TradingView.** The chart's drawings and the indicator ports are checked against MCP captures in
@@ -64,20 +56,17 @@ The repo holds no trades, no setups, no research results, no concepts and no ide
 
 | Path | What |
 |---|---|
-| `cockpit/engine/` | The market engine: `markets.js` (the 73 markets of the trader's Kraken prop list, 66 coins and 7 futures, the one list every part reads), `market.js` (structure, EMA, RSI, the New York offset), `nexus-overlay.js` (what the indicator draws), `killzone-setups.js` (sessions, killzones, day levels), `level-ledger.js`, `fvg.js`, `liquidity-swings.js`, `sr-channels.js`, `rsi-divergence.js`, `drawn.js`, `concepts.js`, `entry-state.js`, `order-blocks.js` (the zone reference the tests hold Claude's reading to), `silences.js`, `position-play.js`, `trade-state.js`, `journal.js`, `reports.js`, `prop-math.js`, `styles.js`, `canonical.js` |
-| Chart layers | The RSI pane and the S/R channels are chart layers only, off by default, one setting away. Nothing else reads them: no detector, no research, no Claude reading. Volume and the FVGs stay on |
+| `cockpit/engine/` | The market engine: `markets.js` (the 73 markets of the trader's Kraken prop list, 66 coins and 7 futures, the one list every part reads), `market.js` (structure, EMA, RSI, the New York offset), `nexus-overlay.js` (what the indicator draws), `killzone-setups.js` (sessions, killzones, day levels), `level-ledger.js`, `fvg.js`, `liquidity-swings.js`, `sr-channels.js`, `rsi-divergence.js`, `drawn.js`, `map-events.js` (the market map's events), `entry-state.js`, `order-blocks.js` (the zone reference the tests hold Claude's reading to), `silences.js`, `position-play.js`, `trade-state.js`, `journal.js`, `reports.js`, `prop-math.js`, `styles.js`, `canonical.js` |
+| Chart layers | The RSI pane and the S/R channels are chart layers only, off by default, one setting away. Nothing else reads them: no detector, no backtest, no Claude reading. Volume and the FVGs stay on |
 | `cockpit/server/` | `server.py` (pages, APIs, the detector's runner), `kraken_history.py` (the 1m history and its keeper), `candle_store.py`, `lab_result.py` (the strict player), `live_detect.py`, `lab_store.py` (Reviews, the Backtest and Forward lists), `lab_claude.py`, `lab_eyes.py` and `lab_checks.py` (what Claude reads about a trade), `trader_book.py` (the account's day), `edge_stats.py` (each setup's record), `market_map.py`, `notify.py`, `trade_watch.py`, `styles.py`, `data_home.py`, `console_log.py` |
 | `cockpit/web/` | The page, plain JS with no framework. `index.html` holds the rail and `main.js` switches its pages |
 | `cockpit/tools/` | The detector (`detect-live.js`), the candle loader (`history-candles.js`), the history keeper (`kraken_history.py`), the market map builder (`build-map.js`), the entry read (`entry-state.js`), the TradingView bridge (`tradingview.js`, `tv-capture.js`, `tv-switch.js`), the parity tools (`tv-parity.js`, `parity-table.js`, `parity-stress.js`) and the stress tools (`live-vs-backtest.js`, `day-check.js`, `stress-forming.js`, `position-play-stress.py`, `chart-speed.js`) |
 | `cockpit/styles/styles.json` | The trading styles (Quick, Intraday, Multi-day) and their numbers. See `docs/styles/design.md` |
 | `cockpit/setups/setups.json` | The setups the detector watches, `{"setups": []}` until the trader adds one. Each setup names the module that reads it (`tools/detect-live.js` says the format) |
-| `cockpit/research/ideas/lib/` | The shared code of every idea: `find.js` (the candles and the direction table), `read.js` (what price did after a moment), `sim.js` (the fast player), `swings.js`, `candles.py` (the strict player's candles), `pool.js`, `state.js`, `idea_desk.py`, `post_books.py` (posts every idea's book to the Backtest page in one import, source `backtest`) |
 | `cockpit/tests/` | Unit tests (`*.test.js`), server tests (`test_*.py`), fixtures and TradingView captures |
 | `cockpit/e2e/` | Browser tests. Each test starts its own server on a free port with a temporary journal |
 | `indicator/nexus.pine` | The indicator, Pine v6, one file. Never delete or reorder an `input.*`: new inputs go at the end |
 | `docs/trading-rules.md` | The trader's rules: the account, the windows, the tools, the trade |
-| `docs/concepts/` | The trader's concepts, one file each, `README.md` the index and the states |
-| `docs/ideas/` | One folder per idea, `README.md` says what it holds |
 | `docs/styles/design.md` | The trading styles: what is shared, what is per style |
 
 ## Data
@@ -94,10 +83,8 @@ The repo holds no trades, no setups, no research results, no concepts and no ide
 
 ## Gotchas
 
-- **The trader's server is the one on 1111.** An idea worked in its own folder has one server of its own, on its own port
-  with its own data (`python cockpit/research/ideas/lib/idea_desk.py on|status|off <idea> <port>`, no history keeper and no
-  detector). Any other probe server runs with `NEXUS_WARM=0` and a copy of the data (`NEXUS_JOURNAL_DIR`) on another port
-  and is stopped by its pid when done.
+- **The trader's server is the one on 1111.** Any other probe server runs with `NEXUS_WARM=0` and a copy of the data
+  (`NEXUS_JOURNAL_DIR`) on another port and is stopped by its pid when done.
 - The server serves `cockpit/web` live: a web change needs a reload. Started by hand, it restarts itself when a file in
   `cockpit/server` changes, so editing the server restarts the trader's running server.
 - The server's log is `server/console_log.py`: a background job gets `console_log.job("<name>")`, and its level is read from
@@ -109,22 +96,6 @@ The repo holds no trades, no setups, no research results, no concepts and no ide
   and `html.top-wait`). `page.spec.js` fails on a layout shift of 0.001 or more.
 - Commit headers are 100 characters at most (commitlint). Husky runs the hooks, never skip them.
 - Never check out or restore a file with uncommitted edits. Move data you cannot rebuild instead of deleting it.
-- Long jobs (history downloads, stress runs, an idea's runs) run detached and write their log to a file.
-- An idea's long runs go through `cockpit/research/ideas/lib/pool.js`: one job a coin, side by side, a new one only while
-  the free memory stays above the floor, below normal priority. `lib/state.js` answers the chart state from memory for a
-  run that asks it for every event. A faster path is used only after it gives the slow path's files byte for byte.
+- Long jobs (history downloads, stress runs) run detached and write their log to a file.
 
-## How the trader teaches
-
-1. He draws his own trades on the Reviews page and writes why in the trade's conversation. His first message is the why.
-2. The skill `studying-trade-ideas` (the workspace's `.agents/skills/`, its `references/learning-from-reviews.md`) learns
-   each trade into `docs/concepts/`, one file a concept. His words come first, a rule from one example is never coded, an
-   open question goes back to him in chart words.
-3. A concept is coded only after he confirms it.
-4. An idea is built only from confirmed concepts, worked by the same skill in its own git worktree beside the main folder
-   (`<workspace>/play-<name>/`, its own branch, server and data). Its files are `docs/ideas/<idea>/`, its code
-   `cockpit/research/ideas/<idea>/`, its data `%LOCALAPPDATA%/nexus-trading-indicator/<idea>/`. It comes into the main
-   folder only when the trader confirms. See `docs/ideas/README.md`.
-
-The research method, the bar an idea must pass and the honesty rules live in the skill, in one place. Read
-`docs/trading-rules.md` before any trading work.
+Read `docs/trading-rules.md` before any trading work.

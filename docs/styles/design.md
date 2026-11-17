@@ -2,7 +2,7 @@
 
 One platform, three styles: **Quick** (minutes), **Intraday** (inside a session or a day) and **Multi-day** (days). Their
 keys in every record are `scalp`, `day` and `position`. Each style has its own numbers and its own bar. All three share the
-big rules. An idea, a setup, a trade and a finding each belong to exactly one style. A record with no style is an Intraday
+big rules. A setup and a trade each belong to exactly one style. A record with no style is an Intraday
 one.
 
 ## What is shared, what is per style
@@ -13,7 +13,7 @@ one.
 | Everything in R, fees never | How fast a trade may close, and when an open trade is read apart |
 | The strict player (`lab_result.py` `play_strict`) and its JS twin (`engine/position-play.js`) | The order type and the fill model (a market order at a close, a stop or limit at a price, the tape for Quick) |
 | The level ledger, no lookahead, the engine | The timeframes: bias, setup, trigger |
-| The research honesty rules, the sealed year | How often the detector looks, and how loud its alert is |
+| The same backtest for every style | How often the detector looks, and how loud its alert is |
 | A trade runs to its stop or its target, with no time exit | Trades a year expected, and the bar to accept a setup |
 
 Every order and signal carries its style, each style has its own risk budget under the one account limit, and one desk
@@ -37,8 +37,6 @@ One file, `cockpit/styles/styles.json`, read by the server (`server/styles.py`),
 | `detector_s`, `alert` | how often the detector looks, and the alert (`now`, `forming`, `digest`) |
 | `trades_a_year` | the trades a year the style expects |
 
-The bar of each style in words is in the skill `studying-trade-ideas` (`references/trading-styles.md`).
-
 ## One account, three styles
 
 1. **One day stop for the account:** closed R plus the open loss of the day, every style summed.
@@ -54,7 +52,7 @@ The bar of each style in words is in the skill `studying-trade-ideas` (`referenc
 | Where | With styles |
 |---|---|
 | The top bar | one switch (`web/style-switch.js`): Quick, Intraday, Multi-day, with no All. One style is always chosen, Intraday at first, kept per browser. The account strip always shows the whole account |
-| Backtest | the top bar's switch is its style filter, each idea named with its style, the style's bar at the top of its list |
+| Backtest | the top bar's switch is its style filter, the style's bar at the top of its list |
 | Forward | filtered by style, each style judged by its own bar |
 | Statistics | the chosen style's numbers only |
 | Accounts | always the whole account, with a table by style and each trade's style beside its setup |
