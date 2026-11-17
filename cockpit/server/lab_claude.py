@@ -1332,7 +1332,7 @@ VALID: <a case where the setup still counts>
 INVALID: <what makes it not this setup, or cancels the order>
 Five to ten steps, each at most 24 words; up to six VALID and six INVALID lines, each at most 22 words, one condition a line.
 Mark as must only what the trader treats as needed. Never the trader's state before the entry (which trade of the day, the R
-before it, the risk, FOMO, revenge): the script finds setups on the chart, it never judges the trader. No em dashes.
+before it, the risk): the script finds setups on the chart, it never judges the trader. No em dashes.
 
 THE SCRIPT AS IT STANDS (to merge, not to repeat):
 {now}

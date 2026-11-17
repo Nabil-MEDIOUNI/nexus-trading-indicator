@@ -498,7 +498,9 @@ test.describe("the desk", () => {
     await expect(acct.locator(".meter")).toHaveCount(0);
     const mine = page.locator(`#dayMine tr[data-id="${first.id}"]`);
     await expect(mine).toContainText("0.0978");
-    await expect(page.locator("#dayMine tr.sec").first()).toContainText("Leave it until the stop or the target is hit.");
+    await expect(page.locator("#dayMine tr.sec").first()).toContainText("It runs until its stop or its target is touched.");
+    await expect(page.locator("#dayTab .day-call")).toHaveCount(0); // no Take, Wait or Skip pill: a trade shows its facts only
+    await expect(page.locator("#dayTab")).not.toContainText(/Enter now|Leave it|Take it/);
     await expect(page.locator("#dayMine thead th")).toHaveText(["Market", "Side", "Since", "Entry", "Stop", "Target", "Price", "Closes today", "Open R", "Progress"]);
     // the trader: "a clear separation between the top section and the bottom section": a band of the page's grey between them
     expect(await page.evaluate(() => { const a = document.getElementById("dayAcct"), sp = a.nextElementSibling, bar = sp && sp.nextElementSibling, cs = sp && getComputedStyle(sp), tab = getComputedStyle(document.getElementById("dayTab"));
@@ -580,17 +582,20 @@ test.describe("the desk", () => {
     expect(await page.locator("#labItems .row3").evaluateAll((rs) => rs.filter((r) => r.scrollWidth > r.clientWidth + 1).length)).toBe(0);
   });
 
-  test("Forward counts one trade per take: a second setup's reading of the same take stays on its own page and says why", async ({ page }) => {
-    // the trader: "two forward tests with same coin and almost same time, make sure we don't have such bugs"
+  test("Forward counts every trade: a second reading of one take, on a coin that already has a trade open, is a trade too", async ({ page }) => {
+    // the trader, 2026-11-17: every trade counts. No reading gives way to another
     await home(page);
     const take = AT - 86400000, base = { coin: "SOL", tf: "5m", side: 1, kz: "NYPM", setup: `${FAM}, 5m entry, stop past the sweep, 1.5R`, touchAt: take, entry: 108.9, stop: 106.05, target: 113.2, result: { exit: "stop", R: -1, at: take + 3600000 }, live: { state: "closed", since: take } };
     const a = { ...base, id: `live|SOL|L99|${take + 600000}|1`, orderAt: take + 600000 }, b = { ...base, id: `live|SOL|L57|${take + 900000}|1`, orderAt: take + 900000 };
     expect(await page.evaluate((x) => fetch("/api/lab/findings/import", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(x) }).then((r) => r.status), { findings: [a, b], source: "live" })).toBe(200);
     await page.goto(`/forward?asof=${ASOF}`);
-    await expect(page.locator(`#labItems [data-found-id="${a.id}"]`)).toHaveCount(1); // the first in the pick order
-    await expect(page.locator(`#labItems [data-found-id="${b.id}"]`)).toHaveCount(0);
+    await expect(page.locator(`#labItems [data-found-id="${a.id}"]`)).toHaveCount(1);
+    await expect(page.locator(`#labItems [data-found-id="${b.id}"]`)).toHaveCount(1);
     await page.goto(`/forward/trade/${encodeURIComponent(b.id)}?asof=${ASOF}`);
-    await expect(page.locator("#labDetail .lab-note").filter({ hasText: "Not counted in the forward test" })).toContainText("another setup read the same take"); // the one note says Take these and the forward test
+    await expect(page.locator("#labDetail .lab-note").filter({ hasText: "Not counted" })).toHaveCount(0);
+    // neither gives way to the other, and both are in the records (the account's own counting: test_cycle.py)
+    const got = await page.evaluate(async (ids) => { const j = await (await fetch("/api/lab/findings?live=1")).json(), t = (await (await fetch("/api/reports/trades")).json()).trades; return { book: j.findings.filter((f) => ids.includes(f.id)).map((f) => !("folded" in f)), stats: t.filter((x) => ids.includes(x.id)).length }; }, [a.id, b.id]);
+    expect(got).toEqual({ book: [true, true], stats: 2 });
   });
 
   test("Forward shows only the setups that run: the trades of setups that left stay out, no button offers them", async ({ page }) => {
@@ -972,7 +977,7 @@ test.describe("the desk", () => {
     expect(await page.locator("#labItems .lab-origin svg use").evaluateAll((us) => us.map((u) => u.getAttribute("href")))).not.toContain("#i-check");
   });
 
-  test("Live's footer counts today's entries that closed exactly as Forward counts them: won, lost, their R; a reading Forward does not count is not counted", async ({ page }) => {
+  test("Live's footer counts today's entries that closed exactly as Forward counts them: won, lost, their R; a second reading of one take is counted too", async ({ page }) => {
     // the trader, 2026-10-19: "in the footer I need the total trades, how many won, how many lost ... only today"., the
     // trader: "why footer says 8 wins and in forward says 5, make sure to keep footer only talking about today entry that closed"
     await home(page); await seed(page);
@@ -980,19 +985,18 @@ test.describe("the desk", () => {
     const wonToday = live({ id: "live|ALGO|wt|4|-1", setup: `${FAM}, 15m entry, stop past the sweep, 1.5R`, orderAt: AT - 7200000, touchAt: AT - 7500000, entry: 0.097, stop: 0.098, target: 0.0955, result: { exit: "target", R: 1.5, at: AT - 5400000 }, live: { state: "closed", since: AT - 7200000 } });
     const sameTake = live({ id: "live|ALGO|st|5|-1", setup: "London: Asia high or low break, 15m entry, stop past the sweep, 1.5R", orderAt: AT - 7200000, touchAt: AT - 7500000, entry: 0.097, stop: 0.098, target: 0.0955, result: { exit: "target", R: 1.5, at: AT - 5400000 }, live: { state: "closed", since: AT - 7200000 } });
     expect(await page.evaluate((x) => fetch("/api/lab/findings/import", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(x) }).then((r) => r.status), { findings: [...Object.values(SEED), lostToday, wonToday, sameTake], source: "live" })).toBe(200);
-    // what Forward counts: today's entries that closed, the folded readings out (server.forward_folds)
-    const want = await page.evaluate(async (ids) => { const j = await (await fetch("/api/lab/findings?live=1")).json(); const today = new Intl.DateTimeFormat("en-CA", { timeZone: "Europe/Berlin" }).format(new Date()); const c = j.findings.filter((f) => ids.includes(f.id) && !f.folded && new Intl.DateTimeFormat("en-CA", { timeZone: "Europe/Berlin" }).format(new Date(f.orderAt)) === today); return { n: c.length, won: c.filter((f) => f.result.R > 0).length, lost: c.filter((f) => f.result.R < 0).length, folded: j.findings.filter((f) => ids.includes(f.id) && f.folded).length }; }, [lostToday.id, wonToday.id, sameTake.id, SEED.won.id]);
-    expect(want.folded).toBeGreaterThan(0); // the test holds a reading Forward does not count
+    // what Forward counts: today's entries that closed, every one
+    const want = await page.evaluate(async (ids) => { const j = await (await fetch("/api/lab/findings?live=1")).json(); const today = new Intl.DateTimeFormat("en-CA", { timeZone: "Europe/Berlin" }).format(new Date()); const c = j.findings.filter((f) => ids.includes(f.id) && new Intl.DateTimeFormat("en-CA", { timeZone: "Europe/Berlin" }).format(new Date(f.orderAt)) === today); return { n: c.length, won: c.filter((f) => f.result.R > 0).length, lost: c.filter((f) => f.result.R < 0).length, folded: j.findings.filter((f) => ids.includes(f.id) && f.folded).length }; }, [lostToday.id, wonToday.id, sameTake.id, SEED.won.id]);
     await home(page);
     const foot = page.locator("#dayFoot");
     await expect(foot).toContainText(`Forward test today ${want.n} closed`);
     await expect(foot).toContainText(`${want.won} won`);
     await expect(foot).toContainText(`${want.lost} lost`);
-    expect(want).toEqual({ n: 2, won: 1, lost: 1, folded: 1 });
-    await expect(foot).toContainText("+0.50R");
+    expect(want).toEqual({ n: 3, won: 2, lost: 1, folded: 0 }); // no reading is left out
+    await expect(foot).toContainText("+2.00R");
   });
 
-  test("every count of the day agrees: the window cards, the footer, the Setting up section and Forward's Today, with a trade entered after midnight in yesterday's last window, a reading Forward does not count and a setup whose level was taken the evening before", async ({ page }) => {
+  test("every count of the day agrees: the window cards, the footer, the Setting up section and Forward's Today, with a trade entered after midnight in yesterday's last window, a second reading of one take and a setup whose level was taken the evening before", async ({ page }) => {
     // the trader: "they still don't match, what's going on here? are you confused with the overlapping? ... make sure
     // everything is stress tested and handled"
     await home(page); await seed(page);
@@ -1016,7 +1020,7 @@ test.describe("the desk", () => {
     expect(r.cards[0].t).toMatch(/^00:00 to 02:00/); // the part of yesterday's last window after midnight is today's first card
     expect(r.cards[0].c).toContain("1 closed");
     expect(r.closed).toBe(r.foot); // the cards and the footer count the same trades
-    expect(r.foot).toBe(2); // after midnight and London; the reading of the same take is not counted
+    expect(r.foot).toBe(3); // after midnight, London, and the other reading of London's take: every trade counts
     expect(r.settingUp).toBe(r.secSetting); // a setup is on the card of the window it waits in
     expect(r.settingUp).toBeGreaterThanOrEqual(1);
     await page.goto(`/forward?asof=${ASOF}`);
@@ -1173,8 +1177,8 @@ test.describe("the desk", () => {
     expect(await page.evaluate((b) => fetch("/api/lab/findings/import", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(b) }).then((r) => r.status), { findings: [...Object.values(SEED), on], source: "live" })).toBe(200);
     await home(page);
     const left = await page.evaluate(async (id) => {
-      NexusAlerts.pushInbox("forming", "ALGO short: take it if it enters", "/live/trade/" + encodeURIComponent(id), "still setting up");
-      NexusAlerts.pushInbox("forming", "ALGO long: take it if it enters", "/live/trade/" + encodeURIComponent("live|ALGO|gone|9|1"), "its row ended");
+      NexusAlerts.pushInbox("forming", "ALGO short: setting up", "/live/trade/" + encodeURIComponent(id), "still setting up");
+      NexusAlerts.pushInbox("forming", "ALGO long: setting up", "/live/trade/" + encodeURIComponent("live|ALGO|gone|9|1"), "its row ended");
       NexusAlerts.pushInbox("won", "ALGO short: won +1.50R", "/forward/trade/x", "a close stays");
       await NexusAlerts.pollLive();
       return NexusAlerts.inbox.filter((x) => x.detail === "still setting up" || x.detail === "its row ended" || x.detail === "a close stays").map((x) => x.detail).sort();

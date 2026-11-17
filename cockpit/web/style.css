@@ -2961,9 +2961,6 @@ label:has(> input[type="checkbox"]:not(:disabled)), label:has(> input[type="radi
 #dayMine .mine-trig { font-family: var(--mono); color: var(--ink2); }
 #dayMine .mine-empty { padding: 12px 16px; color: var(--ink2); font-size: var(--text-sm); }
 :is(#dayTable, #dayMine) tr.sec .sec-note { margin-left: 12px; font-size: var(--text-sm); color: var(--ink); text-transform: none; letter-spacing: 0; }
-.day-call.call-take { background: rgba(23, 107, 61, 0.1); color: var(--pos); }
-.day-call.call-wait { background: var(--accent-soft); color: var(--accent); }
-.day-call.call-skip { background: var(--hover); color: var(--ink2); }
 .day-all-h { margin: 0 12px 0 0; font-size: var(--text-xs); font-weight: 600; text-transform: uppercase; letter-spacing: 0.04em; color: var(--ink2); }
 :is(#dayTable, #dayMine) tr.sec .sec-toggle { all: unset; box-sizing: border-box; display: flex; width: 100%; align-items: center; gap: 6px; cursor: pointer; }
 :is(#dayTable, #dayMine) tr.sec:has(.sec-toggle) { cursor: pointer; } /* the trader: "fully clickable, not only just on the text" */

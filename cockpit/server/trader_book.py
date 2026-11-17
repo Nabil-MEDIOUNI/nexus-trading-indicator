@@ -178,12 +178,12 @@ class _Book:
         }
 
 
-def book(items, account=None, now=None, start=None, rank=None):
+def book(items, account=None, now=None, start=None):
     """{"marks": {id: {"book": True | "next", "risk": r, "account": n}}, "state": {...}, "accounts": [...]} for the
     live trades.
 
     Every trade entered (an entry price, its order minute) is in the account from its order minute, in the order they
-    entered (`rank` only orders two trades of the same minute). A forming one with its expected position (not wide) is
+    entered (two of the same minute by their id). A forming one with its expected position (not wide) is
     marked "next": it enters the account when it enters. `start`: the first account's first minute."""
     cfg = settings(account)
     start = start or 0
@@ -195,10 +195,9 @@ def book(items, account=None, now=None, start=None, rank=None):
             if f.get("entry")
             and isinstance(f.get("orderAt"), (int, float))
             and f["orderAt"] >= start
-            and not f.get("folded")
             and not f.get("archived")
         ),
-        key=lambda f: (f["orderAt"], (rank or (lambda g: str(g.get("id"))))(f)),
+        key=lambda f: (f["orderAt"], str(f.get("id"))),
     )
     marks = {}
     for f in entered:

@@ -68,7 +68,7 @@ function scan(coin, c, now, from, setups = setupsOf()) {
     const mine = stats[f.setup], theirs = stats[other.setup], known = mine && theirs && Number.isFinite(mine.win) && Number.isFinite(theirs.win);
     f.busy = { setup: other.setup, since: other.orderAt, higherWin: known ? mine.win > theirs.win : null, longerBacktest: known ? mine.n > theirs.n : null };
     const cmp = known ? ` This setup has the ${mine.win > theirs.win ? "higher" : "lower"} win rate (${Math.round(100 * mine.win)} against ${Math.round(100 * theirs.win)} percent) and the ${mine.n > theirs.n ? "longer" : "shorter"} backtest (${mine.n} against ${theirs.n} trades).` : "";
-    f.facts = (f.facts || []).concat([{ t: f.orderAt, text: `Another trade of this coin is open: ${other.setup}, since ${berlin(other.orderAt)} Berlin.${cmp} Your call.`.slice(0, 300) }]);
+    f.facts = (f.facts || []).concat([{ t: f.orderAt, text: `Another trade of this coin is open: ${other.setup}, since ${berlin(other.orderAt)} Berlin.${cmp}`.slice(0, 300) }]);
   }
   return out;
 }

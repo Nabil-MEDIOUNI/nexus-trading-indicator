@@ -70,7 +70,7 @@
     return [...groups.entries()].map(([name, list]) => { const s = summary(list); return { name, n: s.n, winRate: s.winRate, avgR: s.expectancy, totalR: s.totalR, enough: s.enough }; })
       .sort((a, b) => a.totalR - b.totalR || b.n - a.n);
   }
-  // after a loss: how the next trade went (revenge and tilt show here)
+  // after a loss: how the next trade went
   function afterLoss(trades) {
     const list = byExit(trades), next = [];
     for (let k = 1; k < list.length; k++) if (list[k - 1].R < 0) next.push(list[k]);

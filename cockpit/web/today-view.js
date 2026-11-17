@@ -62,8 +62,8 @@
   // one trade, several variants of a family: shown once (they see the same entry)
   function dedupe(list) {
     const by = new Map();
-    // of a family's variants on one entry, the one the server counts and the book takes is the one kept
-    const score = (f) => (isMine(f) ? 2 : f.folded ? 0 : 1);
+    // of a family's variants on one entry, the one in the account is the one kept
+    const score = (f) => (isMine(f) ? 2 : 1);
     for (const f of list) { const k = f.entry ? `${family(f.setup)}|${f.coin}|${f.side}|${f.orderAt}|${f.entry}` : `${family(f.setup)}|${f.coin}|${f.side}|${f.kz}|${f.touchAt || f.orderAt}`; if (!by.has(k) || score(f) > score(by.get(k))) by.set(k, f); }
     return [...by.values()];
   }
@@ -91,15 +91,6 @@
     paint();
     const nb = document.querySelector(`[data-sec-toggle="${sec}"]`); if (nb) nb.focus();
   });
-  // why the system counts another trade for this one, in a few words
-  const skipWhy = (f) => (f.folded && f.folded.why === "same take" ? "Another setup read the same take: the system takes it once" : `${f.coin} already has a trade open`);
-  function callOf(f) {
-    const b = f.book && f.book.book;
-    if (b === true && isMine(f)) return ` <span class="pill sm day-call call-take" data-tip="${esc(`In the account at ${f.book.risk}% risk`)}">Take</span>`;
-    if (b === "next") return ` <span class="pill sm day-call call-wait" data-tip="Setting up: it is in the account once it enters">Wait</span>`;
-    if (f.entry > 0 && !(f.result && Number.isFinite(f.result.R)) && f.folded) return ` <span class="pill sm day-call call-skip" data-tip="${esc(`Skip: ${skipWhy(f)}. The system still records it for the forward test.`)}">Skip</span>`;
-    return "";
-  }
   const pct2 = (x) => `${x > 0 ? "+" : ""}${+(+x).toFixed(2)}%`;
   const sideW = (f) => (f.side === 1 ? "long" : "short");
   const fmtDay = new Intl.DateTimeFormat("en-GB", { timeZone: "Europe/Berlin", day: "numeric", month: "short" });
@@ -142,7 +133,7 @@
     const closedMine = mineToday.filter((f) => f.result && Number.isFinite(f.result.R));
     const closedR = closedMine.reduce((a, f) => a + f.result.R, 0), closedWon = closedMine.filter((f) => f.result.R > 0).length;
     const todayPct = closedMine.reduce((a, f) => a + f.result.R * ((f.book && f.book.risk) || B.riskPct), 0);
-    const fwd = done.filter((f) => !f.folded).sort((a, b) => a.result.at - b.result.at), fwdWon = fwd.filter((f) => f.result.R > 0).length, fwdR = fwd.reduce((a, f) => a + f.result.R, 0);
+    const fwd = done.slice().sort((a, b) => a.result.at - b.result.at), fwdWon = fwd.filter((f) => f.result.R > 0).length, fwdR = fwd.reduce((a, f) => a + f.result.R, 0);
     const isToday = todayCohort(Date.now()), nIn = rows.filter((f) => isToday(f) && stepOf(f)[0] === "intrade").length, nSet = rows.filter((f) => stepOf(f)[0] === "forming").length;
     const last = fwd.slice(-20), dayW = new Intl.DateTimeFormat("en-GB", { timeZone: "Europe/Berlin", day: "numeric", month: "short" });
     const strip = `<div class="dash-strip" role="img" aria-label="${esc(`The last ${last.length} forward trades: ${last.filter((f) => f.result.R > 0).length} won`)}">${last.map((f) => `<i class="${f.result.R > 0 ? "w" : "l"}" data-tip="${esc(`${f.coin} ${f.side === 1 ? "long" : "short"}, ${dayW.format(new Date(f.result.at))}: ${f.result.R > 0 ? "won" : "lost"} ${R(f.result.R)}`)}"></i>`).join("")}${'<i class="sk"></i>'.repeat(Math.max(0, 20 - last.length))}</div>`;
@@ -159,8 +150,8 @@
     const row = (f, cells) => `<tr data-id="${esc(f.id)}" data-coin="${esc(f.coin)}" tabindex="0" aria-label="${esc(`${f.coin} ${sideW(f)}, open the trade`)}">${cells}</tr>`;
     const yours = open.map((f) => { const [p, r, g] = liveCells(f), tn = toneOf(f); return row(f, `<td>${mkt(f)}</td><td>${side(f)}</td><td class="mono">${sinceCell(f.orderAt)}</td><td class="num">${px(f.entry)}</td><td class="num">${px(f.stop)}</td><td class="num">${px(f.target)}</td><td class="num live">${p}</td>${extraCells(f)}<td class="num live">${r}</td><td class="live">${g}</td>`).replace("<tr ", `<tr${tn ? ` class="${tn}"` : ""} `); }).join("");
     const st = open[0] && open[0].live && open[0].live.state;
-    const yourNote = !open.length ? "" : st === "entry" ? `Place a limit order at ${esc(px(open[0].entry))}. It fills only if price comes back to it.`
-      : `${Date.now() - open[0].orderAt < 15 * 60000 ? "Not in yet? Enter now at market. " : ""}Leave it until the stop or the target is hit.`;
+    const yourNote = !open.length ? "" : st === "entry" ? `A limit order stands at ${esc(px(open[0].entry))}. It fills only if price comes back to it.`
+      : "It runs until its stop or its target is touched.";
     const nexts = all.filter((f) => f.book && f.book.book === "next").sort((x, y) => rankOf(x) - rankOf(y));
     const trig = (f) => { const pl = f.plan || {}, w = f.side === 1 ? "above" : "below", t = pl.need5 > 0 ? `5m close ${w} ${px(pl.need5)}` : pl.need15 > 0 ? `15m close ${w} ${px(pl.need15)}` : "the turn's close"; return `<span class="mine-trig">${esc(t)}</span>`; };
     const nextRows = nexts.map((f) => { const pl = f.plan || {}, p = prices.get(f.coin); return row(f, `<td>${mkt(f)}</td><td>${side(f)}</td><td>${esc(KZ[f.kz] || f.kz || "")}</td><td class="num">${trig(f)}</td><td class="num">${pl.stop > 0 ? px(pl.stop) : NIL}</td><td class="num">${pl.target > 0 ? px(pl.target) : NIL}</td><td class="num live">${Number.isFinite(p) ? px(p) : NIL}</td>${extraCells(f)}<td class="num">${NIL}</td><td>${stepsHtml(f)}</td>`); }).join("");
@@ -179,8 +170,9 @@
     }
   }
   function oneReading(list) {
-    // the reading the server counts leads its take (server.forward_folds, the backtest's order); the others go under it
-    const rankOf_ = (f) => (f.folded && f.folded.why === "same take" ? 1e12 : (rankFn || rankOf)(f));
+    // a take shows once on Live: its best ranked reading leads, the others go under it. Every reading is still a trade of
+    // its own in Forward, Statistics and the account
+    const rankOf_ = (f) => (rankFn || rankOf)(f);
     const by = new Map();
     for (const f of list) {
       const k = `${f.coin}|${f.touchAt || f.orderAt}|${f.entry > 0 ? "in" : f.live && f.live.state === "near" ? `near|${f.side}` : "forming"}`, g = by.get(k); // a trade entered is never folded under a plan
@@ -207,16 +199,14 @@
       // the trader: "they're supposed to be forming but I see No trade, then why show them": a setup that ended without a
       // trade (its window over, or its turn closed without its conditions) leaves Live
       // the trader: "please solve the problem fully between forward, and topbar and footer and my trades and forming and next
-      // trades and carried over": Live shows and counts what the system trades, as Forward does (one trade per take, one per coin
-      // at a time, server.forward_folds): a reading it does not count leaves Live's rows, cards and counts (its take's page names
-      // it); your own trades always stay
-      rows = oneReading(dedupe((a.findings || []).filter((f) => isOpen(f) && f.live.state !== "expired")).filter((f) => known(f) && !(retired.includes(family(f.setup)) && !(f.entry > 0)))).filter((f) => !f.folded || isMine(f));
+      // trades and carried over": Live shows what the system trades, as Forward does: every trade counts
+      rows = oneReading(dedupe((a.findings || []).filter((f) => isOpen(f) && f.live.state !== "expired")).filter((f) => known(f) && !(retired.includes(family(f.setup)) && !(f.entry > 0))));
       // the trader: "some forming trades appear and disappear in the live table": a setting up row that ended without a trade
       // stays 30 minutes in its own section at the foot, shut by default, its reason on the row, then leaves
       const nowMs = Date.now();
       ended = oneReading(dedupe((a.findings || []).filter((f) => f.source === "live" && !(f.entry > 0) && f.live && f.live.state === "expired" && nowMs - (f.live.expiredAt || 0) < 30 * 60000)).filter((f) => known(f) && !retired.includes(family(f.setup))));
       // the trades that ended, for the cards ("if trades of that session closed, say so")
-      done = dedupe((a.findings || []).filter((f) => f.source === "live" && f.entry > 0 && f.result && Number.isFinite(f.result.R))).filter(known).filter((f) => !f.folded);
+      done = dedupe((a.findings || []).filter((f) => f.source === "live" && f.entry > 0 && f.result && Number.isFinite(f.result.R))).filter(known);
       loaded = true; loadFail = "";
     } catch (e) { loadFail = "The server does not answer. Live shows what it had and asks again every 30 seconds."; } // the last list stays
     const lf = $("dayFail"); if (lf) { lf.hidden = !loadFail; lf.textContent = loadFail; }
@@ -377,7 +367,7 @@
     const rowHtml = (f) => {
           const [cls, word, , icon] = stepOf(f), t = sinceOf(f), [p, r, gg] = liveCells(f);
           const tone = toneOf(f);
-          return `<tr data-id="${esc(f.id)}" data-coin="${esc(f.coin)}"${tone ? ` class="${tone}"` : ""} tabindex="0" aria-label="${esc(`${f.coin} ${f.side === 1 ? "long" : "short"}, ${word}, open the review`)}"><td><span class="day-mkt"><b>${esc(f.coin)}</b><span class="k">/USD</span><span class="tf">${esc(f.tf)}</span></span></td><td><span class="side ${f.side === 1 ? "buy" : "sell"}">${ic(f.side === 1 ? "i-arr-up" : "i-arr-down")}${f.side === 1 ? "Long" : "Short"}</span></td><td class="hide-narrow">${esc(KZ[f.kz] || f.kz)}</td><td class="mono hide-narrow">${sinceCell(t)}</td><td class="num">${posCell(f, "entry")}</td><td class="num hide-narrow">${posCell(f, "stop")}</td><td class="num hide-narrow">${posCell(f, "target")}</td><td class="num live">${p}</td>${extraCells(f)}<td class="num live">${r}</td><td class="live hide-narrow">${gg}</td><td><span class="day-st day-${cls}"${cls === "ended" && f.live.why ? ` data-tip="${esc(f.live.why)}"` : ""}>${ic(icon)}${word}</span>${callOf(f)}</td></tr>`;
+          return `<tr data-id="${esc(f.id)}" data-coin="${esc(f.coin)}"${tone ? ` class="${tone}"` : ""} tabindex="0" aria-label="${esc(`${f.coin} ${f.side === 1 ? "long" : "short"}, ${word}, open the review`)}"><td><span class="day-mkt"><b>${esc(f.coin)}</b><span class="k">/USD</span><span class="tf">${esc(f.tf)}</span></span></td><td><span class="side ${f.side === 1 ? "buy" : "sell"}">${ic(f.side === 1 ? "i-arr-up" : "i-arr-down")}${f.side === 1 ? "Long" : "Short"}</span></td><td class="hide-narrow">${esc(KZ[f.kz] || f.kz)}</td><td class="mono hide-narrow">${sinceCell(t)}</td><td class="num">${posCell(f, "entry")}</td><td class="num hide-narrow">${posCell(f, "stop")}</td><td class="num hide-narrow">${posCell(f, "target")}</td><td class="num live">${p}</td>${extraCells(f)}<td class="num live">${r}</td><td class="live hide-narrow">${gg}</td><td><span class="day-st day-${cls}"${cls === "ended" && f.live.why ? ` data-tip="${esc(f.live.why)}"` : ""}>${ic(icon)}${word}</span></td></tr>`;
     };
     const families = (part, sec) => {
       const groups = new Map();
@@ -424,10 +414,9 @@
     // cards above): when it last checked, the prices, the log, when it checks next (the day's reset is in the Today card)
     // the trader, 2026-10-19: "in the footer I need the total trades, how many won, how many lost ... only today"., the trader:
     // "why footer says 8 wins and in forward says 5 ... keep footer only talking about today entry that closed": the trades that
-    // entered today (Berlin) and closed, counted as Forward counts them (one per take, one per coin at a time: a folded reading
-    // is not counted, server.forward_folds)
+    // entered today (Berlin) and closed, counted as Forward counts them: every trade
     const n = (k) => rows.filter((f) => isToday(f) && stepOf(f)[0] === k).length;
-    const today = dayKey.format(new Date(now)), closedToday = done.filter((f) => !f.folded && dayKey.format(new Date(f.orderAt)) === today);
+    const today = dayKey.format(new Date(now)), closedToday = done.filter((f) => dayKey.format(new Date(f.orderAt)) === today);
     const won = closedToday.filter((f) => f.result.R > 0).length, lost = closedToday.length - won, dayR = closedToday.reduce((a, f) => a + f.result.R, 0);
     const day = item("i-calendar", closedToday.length ? `<span>Forward test today <b>${closedToday.length}</b> closed <span class="k">·</span> <span class="${won ? "up" : ""}">${won} won</span> <span class="k">·</span> <span class="${lost ? "down" : ""}">${lost} lost</span> <span class="k">·</span> <span class="${dayR > 0 ? "up" : dayR < 0 ? "down" : ""}">${dayR > 0 ? "+" : ""}${dayR.toFixed(2)}R</span></span>` : "<span>Forward test today: no trade closed yet</span>", "The trades that entered today and closed, counted as Forward counts them: one trade per take, one per coin at a time");
     const paused = !!(status && status.paused);

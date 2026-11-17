@@ -2057,7 +2057,7 @@ test.describe("the Lab", () => {
     const before = await page.evaluate(() => NexusAlerts.sounded);
     expect(await post({ findings: coins.map((c, k) => mk(c, k)), source: "live" })).toBe(200);
     await page.evaluate(() => NexusAlerts.pollLive());
-    const said = await page.evaluate(() => NexusAlerts.inbox.filter((x) => /: take it if it enters$/.test(x.text)).map((x) => x.text));
+    const said = await page.evaluate(() => NexusAlerts.inbox.filter((x) => /: setting up$/.test(x.text)).map((x) => x.text));
     expect(said.length, "every forming trade is one of the account's: no day limit and no cap picks among them").toBe(12);
     expect(await page.evaluate(() => NexusAlerts.sounded)).toBe(before + 1);
     await expect(page.locator("#toast")).toHaveText(/^12 trades to take: /);
@@ -2101,9 +2101,9 @@ test.describe("the Lab", () => {
     const other = { ...forming, id: "live|ALGO|f2|3|1", side: 1, setup: "London: Asia low break (forming)", orderAt: at + 900000, touchAt: at + 900000, plan: { level: 0.0962, need5: 0.0965, entry: 0.0965, stop: 0.0955, target: 0.098, expected: true, key: "L1" }, live: { state: "forming", since: at + 900000 } }; // a trade to take: it forms with its position
     expect(await post({ findings: [forming, entry, other], source: "live" })).toBe(200);
     await page.evaluate(() => NexusAlerts.pollLive());
-    await expect(page.getByText(/ALGO long: take it if it enters: (When a (5m|15m) candle closes (above|below) [0-9.]+. )?London: Asia low break/).locator("visible=true").first()).toBeVisible();
+    await expect(page.getByText(/ALGO long: setting up: (When a (5m|15m) candle closes (above|below) [0-9.]+. )?London: Asia low break/).locator("visible=true").first()).toBeVisible();
     await page.evaluate(() => NexusAlerts.pollLive()); // once
-    expect(await page.evaluate(() => NexusAlerts.inbox.filter((x) => x.text === "ALGO long: take it if it enters").map((x) => x.href))).toEqual(["/live/trade/" + encodeURIComponent(other.id)]);
+    expect(await page.evaluate(() => NexusAlerts.inbox.filter((x) => x.text === "ALGO long: setting up").map((x) => x.href))).toEqual(["/live/trade/" + encodeURIComponent(other.id)]);
     await page.goto(`/live/trade/${encodeURIComponent(entry.id)}?asof=${ASOF}`);
     await expect(page.locator("#labDetail .lab-ticket-h")).toHaveText("Limit sell at 0.09680");
     await expect(page.locator("#labFoundTake")).toBeVisible();

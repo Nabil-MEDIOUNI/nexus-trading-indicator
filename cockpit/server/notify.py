@@ -185,22 +185,22 @@ class Notifier:
 
             def said(f, k):
                 if k == "next":
-                    return f"{who(f)}: take it if it enters"
+                    return f"{who(f)}: setting up"
                 if k == "enter":
                     st = (f.get("live") or {}).get("state")
-                    return f"{who(f)}: {'place your limit order at' if st == 'entry' else 'entered at'} {_px(f.get('entry'))}"
+                    return f"{who(f)}: {'a limit order stands at' if st == 'entry' else 'entered at'} {_px(f.get('entry'))}"
                 if k == "closed":
                     r = f["result"]["R"]
                     return f"{who(f)}: {'won' if r > 0 else 'lost'} {r:+.2f}R"
                 return who(f)
 
-            # the trader: "improve the alerts content": each says what to do or what happened, with its prices and minute
+            # the trader: "improve the alerts content": each says what happened, with its prices and minute
             acct = ((bk or {}).get("state") or {}).get("equityPct")
 
             def detail(f, k):
                 fam = _family(f.get("setup"))
                 if k == "enter":
-                    return f"Stop {_px(f.get('stop'))}, target {_px(f.get('target'))}. Leave it until one is touched. {fam}"
+                    return f"Stop {_px(f.get('stop'))}, target {_px(f.get('target'))}. {fam}"
                 if k == "closed":
                     res, r = f["result"], f["result"]["R"]
                     lvl = f.get("target") if r > 0 else f.get("stop")

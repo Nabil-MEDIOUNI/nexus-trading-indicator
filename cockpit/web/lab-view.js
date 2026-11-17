@@ -310,9 +310,6 @@ const LabView = (function () {
       // "it's been 2 days now, I didn't see any trade enter ... they're gone": 43 trades of two days left the list with their
       // setups and nothing said so. Forward offers them, each marked, when the trader asks.
       if (f.archived && !(showLeft && filter.kind === "forward")) return false;
-      // the trader: "two forward tests with same coin and almost same time": the forward test is one trade per take and
-      // one per coin at a time, as the backtest counts; a second reading of a take stays on its own page, out of the list
-      if (filter.kind === "forward" && f.folded) return false;
       if (filter.kind === "forward" ? f.source !== "live" || !(f.result && Number.isFinite(f.result.R)) : filter.kind === "backtest" ? f.source !== "backtest" || !f.entry : false) return false; // the backtest: the program's trades
       // Live is what the detector sees now (forming, an order standing, a trade running); the other states are the trader's
       if (st === "live") { if (!(f.source === "live" && f.live && f.live.state !== "closed")) return false; }
@@ -481,11 +478,11 @@ const LabView = (function () {
     return `<span class="lab-setup-t" data-tip="${esc(tip)}" aria-label="${esc(tip)}">Set up ${span(ms)}</span>`;
   }
   // the trader: "Shown 92 minutes after its entry ... don't know how to deal with that": one calm line that says what happened
-  // and what to do with it, the details on hover. A trade still open: take it only near its entry price, as it was planned.
+  // with its entry price, the details on hover.
   function lateHtml(f) {
     const m = +f.shownLate, late = m >= 60 ? `${Math.floor(m / 60)}h ${String(m % 60).padStart(2, "0")}m` : `${m} min`, open = !(f.result && Number.isFinite(f.result.R));
     const tip = `The system was off or a check failed at ${berlin.format(new Date(f.orderAt))}, so this trade showed ${late} after its entry. Its numbers are the planned ones, from that moment.`;
-    return `<p class="lab-note lab-late" data-tip="${esc(tip)}"><svg class="ic sm" aria-hidden="true" focusable="false"><use href="#i-clock"/></svg><span>Seen ${esc(late)} late${open ? `. Take it only if price is still near its entry, ${esc(String(+(+f.entry).toPrecision(6)))}` : ", the system was off at its entry"}.</span></p>`;
+    return `<p class="lab-note lab-late" data-tip="${esc(tip)}"><svg class="ic sm" aria-hidden="true" focusable="false"><use href="#i-clock"/></svg><span>Seen ${esc(late)} late${open ? `. Its entry was ${esc(String(+(+f.entry).toPrecision(6)))}` : ", the system was off at its entry"}.</span></p>`;
   }
   // narrower than 1280px: Back to the list shows the list again; picking a trade (or a new address) puts its page back
   document.addEventListener("click", (e) => {

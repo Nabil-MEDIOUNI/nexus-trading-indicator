@@ -562,10 +562,9 @@ class ExpectedPosition(unittest.TestCase):
         self.assertEqual(sorted(self.plan()[0]), ["level", "need5"])
 
 
-class ForwardFolds(unittest.TestCase):
-    """The trader: "two forward tests with same coin and almost same time, make sure we don't have such bugs": the forward
-    test counts as the backtest does, one trade per take (the best ranked reading) and one per coin at a time; the other
-    readings stay, marked with the trade they gave way to."""
+class EveryForwardTradeCounts(unittest.TestCase):
+    """The trader, 2026-11-17: every trade counts. The forward test, the records and the account take each trade the
+    detector entered: a second reading of one take and a trade on a coin that already has one open are trades too."""
 
     def t(self, key, coin, touch, order, R=None, exit_at=None):
         return {
@@ -581,32 +580,22 @@ class ForwardFolds(unittest.TestCase):
             else None,
         }
 
-    def test_one_trade_per_take_the_other_readings_folded_into_it(self):
+    def test_readings_of_one_take_and_trades_on_a_busy_coin_are_all_counted(self):
+        import trader_book
+
         a = self.t("L99", "SOL", END, END + 10 * M, -1, END + 600 * M)
-        b = self.t("L57", "SOL", END, END + 15 * M, -1, END + 600 * M)
-        c = self.t("L274", "SOL", END, END + 10 * M, -1, END + 600 * M)
-        folds = server.forward_folds([a, b, c])
-        self.assertEqual(len(folds), 2, "three readings of one take are one trade")
-        kept = ({a["id"], b["id"], c["id"]} - set(folds)).pop()
-        self.assertTrue(
-            all(v == {"into": kept, "why": "same take"} for v in folds.values())
-        )
-
-    def test_a_take_while_the_coin_trades_is_skipped_and_the_next_one_after_it_counts(
-        self,
-    ):
-        first = self.t("L1", "LTC", END, END + 5 * M, 1.5, END + 60 * M)
-        during = self.t("L2", "LTC", END + 20 * M, END + 30 * M, -1, END + 90 * M)
-        after = self.t("L3", "LTC", END + 70 * M, END + 75 * M, -1, END + 120 * M)
-        other = self.t("L2", "BTC", END + 20 * M, END + 30 * M, -1, END + 90 * M)
-        folds = server.forward_folds([first, during, after, other])
-        self.assertEqual(
-            folds, {during["id"]: {"into": first["id"], "why": "busy coin"}}
-        )
-
-    def test_an_open_trade_holds_its_coin(self):
-        open_ = self.t("L1", "ETH", END, END + 5 * M)
-        later = self.t("L2", "ETH", END + 100 * M, END + 110 * M, 1.5, END + 200 * M)
-        self.assertEqual(
-            server.forward_folds([open_, later])[later["id"]]["why"], "busy coin"
-        )
+        b = self.t("L57", "SOL", END, END + 15 * M, 1.5, END + 600 * M)  # same take
+        c = self.t(
+            "L2", "SOL", END + 20 * M, END + 30 * M, -1, END + 90 * M
+        )  # busy coin
+        d = self.t("L3", "SOL", END + 40 * M, END + 45 * M)  # still open, beside them
+        rows = [a, b, c, d]
+        self.assertFalse(hasattr(server, "forward_folds"))
+        bk = trader_book.book(rows, {"riskPct": 1.0}, now=END + 700 * M)
+        self.assertEqual([bk["marks"][r["id"]]["book"] for r in rows], [True] * 4)
+        self.assertEqual(bk["state"]["taken"], 4)
+        self.assertEqual(bk["state"]["equityPct"], -0.5)  # -1 +1.5 -1, every one played
+        # a row that says it is folded (a file from before) is a trade like any other
+        old = dict(a, folded={"into": b["id"], "why": "same take"})
+        bk = trader_book.book([old, b], {"riskPct": 1.0}, now=END + 700 * M)
+        self.assertEqual(bk["state"]["taken"], 2)

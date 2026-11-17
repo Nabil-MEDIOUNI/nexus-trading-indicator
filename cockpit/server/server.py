@@ -946,7 +946,7 @@ def book_start(now_ms):
 
 
 def book_of(items, now_ms=None):
-    """The account over the live trades (`items` already folded): the marks, the state and every account.
+    """The account over the live trades: the marks, the state and every account.
     It only reads the detector's rows and never writes to them."""
     now_ms = now_ms or int(time.time() * 1000)
     return trader_book.book(
@@ -954,17 +954,12 @@ def book_of(items, now_ms=None):
         book_config(),
         now=now_ms,
         start=book_start(now_ms),
-        rank=_pick_order(),  # its order: the family's four year record, then the setup's trades
     )
 
 
 def book_now():
     """The live trades as the page reads them, each with the book's verdict, and the book's state."""
     items = [f for f in visible_findings() if f.get("source") == "live"]
-    folds = forward_folds(items)
-    items = [
-        dict(f, folded=folds[f["id"]]) if f.get("id") in folds else f for f in items
-    ]
     bk = book_of(items)
     return [
         dict(f, book=bk["marks"][f["id"]]) if f.get("id") in bk["marks"] else f
@@ -1047,76 +1042,10 @@ def visible_findings():
     return [f for f in lab_call(lab_store.findings) if not archived(f)]
 
 
-def _pick_order():
-    """The order a take's readings are picked in, the backtest's own (system_gate.system_of): the family's four year
-    record (its lower bound, family-backtest.json), then the setup with more backtest trades. Fixed by the backtest, never by
-    the forward results, so the forward test cannot pick its own winners."""
-    fb = (
-        read_json_file(
-            os.path.join(os.path.dirname(SETUPS_FILE), "family-backtest.json"), {}
-        )
-        or {}
-    ).get("families") or []
-    lb = {
-        b["family"]: edge_stats.lower_bound(
-            (b.get("rank") or b)["won"], (b.get("rank") or b)["n"]
-        )
-        for b in fb
-    }
-    n = {
-        str(s.get("key") or "").lower(): s.get("n") or 0
-        for s in (read_json_file(SETUPS_FILE, {}) or {}).get("setups") or []
-    }
-    return lambda f: (
-        -lb.get(setup_family(f.get("setup")), 0.0),
-        -n.get(finding_key(f) or "", 0),
-        f.get("orderAt") or 0,
-        str(f.get("id")),
-    )
-
-
-def forward_folds(items):
-    """The trader: "two forward tests with same coin and almost same time": the forward test as the backtest counts it.
-    Per take (one coin, one level taken at one moment) one trade, the best ranked reading; per coin one trade at a time (a take
-    while the coin's trade runs is skipped). The others: {id: {"into": the trade kept, "why": "same take" or "busy coin"}}."""
-    trades = [
-        f
-        for f in items
-        if f.get("source") == "live" and f.get("entry") and not f.get("archived")
-    ]
-    order = _pick_order()
-    by_take = {}
-    for f in trades:
-        by_take.setdefault(
-            (f.get("coin"), f.get("touchAt") or f.get("orderAt")), []
-        ).append(f)
-    out, picked = {}, []
-    for xs in by_take.values():
-        xs.sort(key=order)
-        picked.append(xs[0])
-        for x in xs[1:]:
-            out[x["id"]] = {"into": xs[0]["id"], "why": "same take"}
-    picked.sort(key=lambda f: (f.get("orderAt") or 0, str(f.get("id"))))
-    busy = {}
-    for f in picked:
-        held = busy.get(f.get("coin"))
-        if held and (f.get("orderAt") or 0) < held[1]:
-            out[f["id"]] = {"into": held[0], "why": "busy coin"}
-            continue
-        r = f.get("result") or {}
-        busy[f.get("coin")] = (
-            f["id"],
-            r.get("at") if isinstance(r.get("at"), (int, float)) else float("inf"),
-        )
-    return out
-
-
 def forward_findings():
-    """The findings the records read (Statistics, the families, the setups' ranks): the visible ones without the folded
-    forward readings."""
-    items = visible_findings()
-    folds = forward_folds(items)
-    return [f for f in items if f.get("id") not in folds]
+    """The findings the records read (Statistics, the families, the setups' ranks): the visible ones. Every trade
+    counts."""
+    return visible_findings()
 
 
 # the trader: "it was forming since 11 a.m. Then boom, it was added to a trade ... it entered long time ago": a setup that
@@ -1684,7 +1613,7 @@ def _report_findings():
     # longer runs is archived), never every row ever recorded
     out = []
     seen = set()
-    for f in forward_findings():  # one trade per take and per coin at a time
+    for f in forward_findings():
         part = {"live": "forward", "backtest": "backtest"}.get(f.get("source"))
         if not part:
             continue
@@ -3847,12 +3776,6 @@ class AppHandler(BaseHTTPRequestHandler):
             if live:
                 # the detector's findings only (the page polls them every 30 seconds)
                 items = [f for f in items if f.get("source") == "live"]
-            folds = forward_folds(items)  # one trade per take, one per coin at a time
-            if folds:
-                items = [
-                    dict(f, folded=folds[f["id"]]) if f.get("id") in folds else f
-                    for f in items
-                ]
             # the account: every live trade's mark and the account's state (Live's panel and its path)
             bk = book_of(items)
             if bk["marks"]:
@@ -3888,7 +3811,6 @@ class AppHandler(BaseHTTPRequestHandler):
                     "keptOut",
                     "formingSince",  # when its forming row first showed
                     "archived",
-                    "folded",  # the system counts another trade for it (same take, busy coin)
                     "book",  # in the account, or next
                     "shownLate",
                     "closes",  # the odds of closing today
