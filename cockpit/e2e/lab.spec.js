@@ -1978,7 +1978,7 @@ test.describe("the Lab", () => {
     expect(await page.evaluate((b) => fetch("/api/lab/findings/import", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(b) }).then((r) => r.status), { findings: list, source: "backtest" })).toBe(200);
     await page.goto(`/backtest?asof=${ASOF}`);
     await expect(page.locator("#labCount")).toHaveText("5 trades");
-    await expect(page.locator("#styleSeg, #styleSelect, .style-switch, #labStyleBar")).toHaveCount(0);
+    await expect(page.locator("#styleSeg, #styleSelect, #labStyleBar")).toHaveCount(0);
     expect(await page.evaluate(() => typeof window.NexusStyle)).toBe("undefined");
   });
 
@@ -1998,13 +1998,14 @@ test.describe("the Lab", () => {
     await expect.poll(() => page.evaluate(() => ChartView.chart.replay.state().moment)).toBeLessThan(s.moment);
   });
 
-  test("a dozen trades forming in one check: only the ones your book takes speak, in one toast with one sound; the bell mutes", async ({ page }) => {
+  test("a dozen trades forming in one check speak in one toast with one sound; the bell mutes", async ({ page }) => {
     // the trader: "dozens of setups occur, the beeping is annoying". "to have 30 notifications in a minute, there
-    // has to be some kind of filtering": only a trade to take alerts (it forms and fits today's budget), the rest is on Live
+    // has to be some kind of filtering": one toast and one sound a check. The account has no limit of the trader's own, so
+    // every forming trade with its position is one of its trades
     const at = AT - 2 * 3600000;
     await page.goto(`/review?asof=${ASOF}`); await expect(page.locator("h1")).toBeVisible();
     const post = (body) => page.evaluate((b) => fetch("/api/lab/findings/import", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(b) }).then((r) => r.status), body);
-    expect(await page.evaluate(() => fetch("/api/settings", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ riskPct: 0.5, account: { dayBudgetPct: 2, maxOpen: 10 } }) }).then((r) => r.status))).toBe(200);
+    expect(await page.evaluate(() => fetch("/api/settings", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ riskPct: 0.5 }) }).then((r) => r.status))).toBe(200);
     const coins = ["BTC", "ETH", "SOL", "XRP", "DOGE", "LTC", "ADA", "ALGO", "BNB", "DOT", "LINK", "ATOM"];
     const mk = (c, k) => ({ id: `live|${c}|forming|${k}|1|London: Asia low break`, coin: c, tf: "5m", side: 1, kz: "London", setup: "London: Asia low break (forming)", orderAt: at + k, touchAt: at + k, entry: null, stop: null, target: null, facts: [], plan: { level: 1, need5: 1.01, entry: 1.01, stop: 0.99, target: 1.04, expected: true, key: "L1" }, live: { state: "forming", since: at + k } });
     await page.evaluate(() => NexusAlerts.pollLive()); // the first check is what was there already
@@ -2012,14 +2013,13 @@ test.describe("the Lab", () => {
     expect(await post({ findings: coins.map((c, k) => mk(c, k)), source: "live" })).toBe(200);
     await page.evaluate(() => NexusAlerts.pollLive());
     const said = await page.evaluate(() => NexusAlerts.inbox.filter((x) => /: take it if it enters$/.test(x.text)).map((x) => x.text));
-    expect(said.length, "room for four at 0.5 percent in a 2 percent day").toBe(4);
-    expect(await page.evaluate(() => NexusAlerts.inbox.filter((x) => / long forming$/.test(x.text)).length)).toBe(0); // the others are silent
+    expect(said.length, "every forming trade is one of the account's: no day limit and no cap picks among them").toBe(12);
     expect(await page.evaluate(() => NexusAlerts.sounded)).toBe(before + 1);
-    await expect(page.locator("#toast")).toHaveText(/^4 trades to take: /);
-    // the next check: a new forming trade with no room left says nothing
+    await expect(page.locator("#toast")).toHaveText(/^12 trades to take: /);
+    // the next check: only the new forming trade speaks, inside the 30 seconds of quiet, so without a sound
     expect(await post({ findings: [...coins.map((c, k) => mk(c, k)), mk("JUP", 20)], source: "live" })).toBe(200);
     await page.evaluate(() => NexusAlerts.pollLive());
-    expect(await page.evaluate(() => NexusAlerts.inbox.filter((x) => /JUP/.test(x.text)).length)).toBe(0);
+    expect(await page.evaluate(() => NexusAlerts.inbox.filter((x) => /JUP/.test(x.text)).length)).toBe(1);
     expect(await page.evaluate(() => NexusAlerts.sounded)).toBe(before + 1);
     // the bell's mute is the Settings' Sounds switch, saved
     await page.locator("#alertsBtn").click();

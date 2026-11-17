@@ -115,8 +115,8 @@
         const pc = (x) => `${x > 0 ? "+" : ""}${(+x).toFixed(2)}%`, tone = (x) => (x > 0 ? "up" : x < 0 ? "down" : "");
         const eq = document.getElementById("topAcctEq"), dy = document.getElementById("topAcctDay");
         eq.textContent = pc(a.equityPct); eq.className = tone(a.equityPct);
-        dy.textContent = a.stopped ? "stopped" : pc(a.todayPct); dy.className = a.stopped ? "down" : tone(a.todayPct);
-        ta.dataset.tip = `Account ${a.n}: ${pc(a.equityPct)}, ${+(a.targetPct - a.equityPct).toFixed(2)}% to the target, ${+(a.equityPct - a.floorPct).toFixed(2)}% above the floor. Today ${pc(a.todayPct)}${a.stopped ? ", stopped by your day limit" : `, ${+(+a.lostPct).toFixed(2)}% lost of your ${a.budgetPct}% limit`}. Open your accounts`;
+        dy.textContent = pc(a.todayPct); dy.className = tone(a.todayPct);
+        ta.dataset.tip = `Account ${a.n}: ${pc(a.equityPct)}, ${+(a.targetPct - a.equityPct).toFixed(2)}% to the target, ${+(a.equityPct - a.floorPct).toFixed(2)}% above the floor. Today ${pc(a.todayPct)}. Open your accounts`;
       }
     }
   }

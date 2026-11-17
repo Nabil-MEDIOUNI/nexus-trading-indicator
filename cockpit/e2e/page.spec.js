@@ -386,7 +386,7 @@ test.describe("the old address and the Plan", () => {
     await expect(page.locator("#planBody .plan-date")).toContainText("Berlin");
     await expect(page.locator("#planBody .plan-win li")).toHaveCount(await page.evaluate(() => NexusKillzones.day(Date.now()).length));
     await expect(page.locator("#planBody .plan-win li").first()).toContainText(/\d\d:\d\d to \d\d:\d\d/);
-    await expect(page.locator('#planBody [aria-label="Your day"] dt')).toHaveText(["Today", "Day limit used", "Account", "Your trade", "Next"]);
+    await expect(page.locator('#planBody [aria-label="Your day"] dt')).toHaveText(["Today", "Account", "Your trade", "Next"]);
     await expect(page.locator('#planBody [aria-label="Setups now"] dt')).toHaveText(["In trade", "Setting up"]);
     // every line inside the panel: no text runs past its right edge
     const spill = await page.evaluate(() => { const box = document.querySelector("#cvPanelPlan").getBoundingClientRect(); return [...document.querySelectorAll("#planBody *")].filter((e) => e.getClientRects().length && e.getBoundingClientRect().right > box.right + 0.5).map((e) => e.className || e.tagName); });

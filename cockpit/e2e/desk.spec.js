@@ -240,7 +240,7 @@ test.describe("the desk", () => {
     await home(page);
     await page.locator("#helpBtn").click();
     await expect(page.locator("#helpPage .help-cycle .hc-node")).toHaveCount(5);
-    await expect(page.locator("#helpPage .help-cycle .hc-steps li")).toHaveCount(5); // the scout and the bodyguard have their own tab
+    await expect(page.locator("#helpPage .help-cycle .hc-steps li")).toHaveCount(5);
     await expect(page.locator("#helpPage .help-cycle .hc-steps li").first()).toContainText("Backtest");
     for (const w of [1440, 390]) {
       await page.setViewportSize({ width: w, height: 900 });
@@ -482,7 +482,7 @@ test.describe("the desk", () => {
     await page.addInitScript(() => { sessionStorage.setItem("nx-default-forming", "1"); localStorage.removeItem("nexus-day-forming"); });
     await home(page); await seed(page);
     const set = (b) => page.evaluate((x) => fetch("/api/settings", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(x) }).then((r) => r.status), b);
-    expect(await set({ riskPct: 0.5, account: { dayBudgetPct: 2, startAt: new Date(OPEN_AT - 86400000).toISOString().slice(0, 10) } })).toBe(200);
+    expect(await set({ riskPct: 0.5, account: { startAt: new Date(OPEN_AT - 86400000).toISOString().slice(0, 10) } })).toBe(200);
     const first = live({ id: `live|ALGO|L1|${OPEN_AT}|-1`, setup: `${FAM}, 5m entry, stop past the sweep, 1.5R`, kz: "London", orderAt: OPEN_AT, touchAt: OPEN_AT - 600000, entry: 0.0968, stop: 0.0978, target: 0.0953, live: { state: "active", since: OPEN_AT } });
     const busy = live({ id: `live|ALGO|L2|${OPEN_AT + 900000}|-1`, setup: `${FAM}, 15m entry, stop past the sweep, 1.5R`, kz: "London", orderAt: OPEN_AT + 900000, touchAt: OPEN_AT + 300000, entry: 0.0965, stop: 0.0978, target: 0.0945, live: { state: "active", since: OPEN_AT + 900000 } });
     expect(await page.evaluate((b) => fetch("/api/lab/findings/import", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(b) }).then((r) => r.status), { findings: [...Object.values(SEED), first, busy], source: "live" })).toBe(200);
@@ -490,12 +490,15 @@ test.describe("the desk", () => {
     // the panel (the trader: "use the same rows style instead of text ... in a minified way", the account "better than just
     // text"): the account in tiles, the book's one trade as a row of the table's look, with what to do in its header
     const acct = page.locator("#dayAcct");
-    // the head as a dashboard: the account with its path, today against the day limit, the forward test
+    // the head as a dashboard: the account with its path, today's result, the forward test
     await expect(acct.locator(".acct-dash .l")).toHaveText([/^Account 1/, "Today", "Forward test"]);
-    await expect(acct.locator(".acct-main")).toContainText("one at a time");
+    // the firm's numbers and the risk a trade, and no limit of the trader's own
+    await expect(acct.locator(".acct-main .dash-figs .k")).toHaveText(["To the target", "Above the floor", "Risk a trade"]);
+    await expect(acct).not.toContainText(/one at a time|limit|halved|Stopped/);
+    await expect(acct.locator(".meter")).toHaveCount(0);
     const mine = page.locator(`#dayMine tr[data-id="${first.id}"]`);
     await expect(mine).toContainText("0.0978");
-    await expect(page.locator("#dayMine tr.sec").first()).toContainText("No new trade until it closes.");
+    await expect(page.locator("#dayMine tr.sec").first()).toContainText("Leave it until the stop or the target is hit.");
     await expect(page.locator("#dayMine thead th")).toHaveText(["Market", "Side", "Since", "Entry", "Stop", "Target", "Price", "Closes today", "Open R", "Progress"]);
     // the trader: "a clear separation between the top section and the bottom section": a band of the page's grey between them
     expect(await page.evaluate(() => { const a = document.getElementById("dayAcct"), sp = a.nextElementSibling, bar = sp && sp.nextElementSibling, cs = sp && getComputedStyle(sp), tab = getComputedStyle(document.getElementById("dayTab"));
@@ -1432,10 +1435,10 @@ test.describe("the desk", () => {
     expect(await page.locator("#cvPlus").evaluate((e) => getComputedStyle(e).backgroundColor)).toBe("rgb(19, 23, 34)");
   });
 
-  // ---- the scout and the bodyguard, the account pages, the top bar, the log, the trade's chart
+  // ---- the account pages, the top bar, the log, the trade's chart
   const setAcct = (page, b) => page.evaluate((x) => fetch("/api/settings", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(x) }).then((r) => r.status), b);
 
-  test("Live's head is a dashboard: the account with its path from the floor to the target, today against the day limit, the forward test; the top bar's account shows off Live only", async ({ page }) => {
+  test("Live's head is a dashboard: the account with its path from the floor to the target, today's result, the forward test; the top bar's account shows off Live only", async ({ page }) => {
     await home(page); await seed(page);
     expect(await setAcct(page, { account: { startAt: new Date(AT - 3 * 86400000).toISOString().slice(0, 10) } })).toBe(200);
     await home(page);
@@ -1443,8 +1446,7 @@ test.describe("the desk", () => {
     await expect(acct.locator(".l")).toHaveText([/^Account 1/, "Today", "Forward test"]);
     await expect(acct.locator("#dayAcctChart svg path")).toHaveCount(1); // the path
     await expect(acct.locator("#dayAcctChart svg line")).toHaveCount(4); // the target, zero, the floor, the pointer's line
-    await expect(acct.locator(".meter")).toHaveCount(1);
-    await expect(acct.locator(".acct-s").nth(1).locator(".dash-meter")).toContainText("limit 1%");
+    await expect(acct.locator(".meter, .dash-meter")).toHaveCount(0); // no day limit of the trader's own
     await expect(acct.locator(".acct-s").nth(1).locator("dt")).toHaveText(["Entered today", "Closed of them", "The day ends"]);
     await expect(acct.locator(".acct-s").nth(2).locator(".dash-strip i")).toHaveCount(20); // the last 20 forward results
     await expect(acct.locator(".acct-s").nth(2).locator("dd").last()).toHaveText("every detection, taken or not");
@@ -1862,7 +1864,7 @@ test.describe("the desk", () => {
     await home(page);
     await page.locator("#helpBtn").click();
     const heights = [], bad = {};
-    for (const tab of ["cycle", "do", "parts"]) {
+    for (const tab of ["cycle", "do"]) {
       await page.locator(`#helpNav [data-help-part="${tab}"]`).click();
       await expect(page.locator(`[data-help-pane="${tab}"]`)).toBeVisible();
       heights.push(await page.locator("#helpPage").evaluate((d) => Math.round(d.getBoundingClientRect().height)));
@@ -2000,7 +2002,7 @@ test.describe("the desk", () => {
 
   test("Live on a phone: one column that scrolls with the page, the account first, the killzones two to a row, nothing cut", async ({ page }) => {
     // 2026-11-08, round 2: at 390px Live was a box of the window's height with its own scrollbars, the killzones scrolled
-    // sideways in a strip and "Risk a trade 1%, one at a time" was cut
+    // sideways in a strip and the account's figures were cut
     await page.setViewportSize({ width: 390, height: 844 });
     await home(page); await seed(page);
     await page.goto(`/?asof=${ASOF}`);
@@ -2021,7 +2023,7 @@ test.describe("the desk", () => {
     expect(r.cut).toEqual([]);
     expect(r.row).toBe(true); // two to a row
     expect(r.kzSideways).toBe(false);
-    await expect(page.locator("#dayAcct .dash-figs")).toContainText("one at a time");
+    await expect(page.locator("#dayAcct .dash-figs")).toContainText("Risk a trade");
   });
 
   for (const [w, h] of [[768, 1024], [1024, 768]]) test(`Live on a tablet at ${w}px: the killzones four to a row, each time on one line`, async ({ page }) => {
@@ -2108,7 +2110,7 @@ test.describe("the desk", () => {
     const H = 3600000, t0 = ASOF - 20 * 24 * H;
     const tr = (k, coin, side, R, family) => ({ id: "x" + k, coin, tf: "5m", side, family, orderAt: t0 + k * 30 * H, exitAt: R == null ? null : t0 + k * 30 * H + 3 * H, R, pnlPct: R });
     return {
-      state: { targetPct: 10, floorPct: -6, today: { dayStart: ASOF - 5 * H, stopped: false, lostPct: 0, budgetPct: 1 } },
+      state: { targetPct: 10, floorPct: -6, today: { dayStart: ASOF - 5 * H } },
       accounts: [
         { n: 3, start: ASOF - 6 * 24 * H, end: null, result: null, equityPct: 2.35, peakPct: 3.1, lowPct: -1.2, trades: [tr(14, "BTC", 1, 1.5, "London Asia sweep, wick fill"), tr(15, "ETH", -1, -1, "London Asia sweep"), tr(16, "SOL", 1, null, "London Asia sweep")] },
         { n: 2, start: t0, end: ASOF - 6 * 24 * H, result: "passed", equityPct: 10.2, peakPct: 10.2, lowPct: -2.4, trades: [tr(1, "XRP", 1, 1.5, "Setup A")] },

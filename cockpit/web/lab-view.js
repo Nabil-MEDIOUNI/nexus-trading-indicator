@@ -357,7 +357,6 @@ const LabView = (function () {
     // setups that left stay in the file (Statistics' place), Forward shows the setups that run
     const left = 0;
     $("labLeft").hidden = !left;
-    paintStyleBar();
     $("labLeft").innerHTML = left ? `<button type="button" class="lab-link" id="labLeftBtn" aria-pressed="${showLeft}">${showLeft ? `Hide the ${left} trade${left === 1 ? "" : "s"} of setups that left` : `Show the ${left} trade${left === 1 ? "" : "s"} of setups that left`}</button>` : "";
     paintWhen(filteredFound(true, true).map((f) => f.orderAt));
     // the trader: "there's no separation between the forming and the entered": Live's list in two sections, In trade first
@@ -519,21 +518,12 @@ const LabView = (function () {
   // needs, with its price (a 5m or 15m candle closing past the last swing point the trade's way, tools/detect-live.js need5)
   // the trader: "this is a human reading ... The text in the sidebar has to be minimum ... The chart is the important
   // part": the live trade's ticket is one line (what to wait for) and its numbers. No setup codes, no condition lists.
-  // the trader's book on the trade's page: your trade, next, or why not, in one line (the names of Live's panel)
+  // the account on the trade's page: in it, or next, in one line (the names of Live's panel)
   function bookNote(f) {
     const b = f.book; if (!b || !String(f.id).startsWith("live|")) return "";
-    if (b.book === true) return `<p class="lab-note">Your trade: your book took it at ${b.risk}% risk.</p>`;
-    if (b.book === "next") return `<p class="lab-note">Next: take it if it enters, at ${b.risk}% risk.</p>`;
-    if (b.book === "after") return `<p class="lab-note">Next, after your open trade: take it if it enters once that trade has closed.</p>`;
-    const w = b.why || {}, t = (ms) => (Number.isFinite(ms) ? hhmm.format(new Date(ms)) : "earlier");
-    const say = w.code === "coin" ? `${esc(f.coin)} already had a trade in your book (since ${t(w.since)})`
-      : w.code === "open" ? (w.later ? "stronger setups come first once your open trade closes" : `you had a trade open since ${t(w.since)}: one at a time`)
-      : w.code === "budget" ? `your day limit of ${w.budget}% was in use (${w.lost}% lost today, ${w.open}% at risk in open trades)`
-      : w.code === "floor" ? `it would take the account to its floor of ${w.floor}%`
-      : w.code === "better" ? "a stronger setup's reading of this coin comes first"
-      : w.code === "room" ? "a stronger setup comes first"
-      : "it does not fit your limits";
-    return `<p class="lab-note">Not for you: ${say}. The system still records it for the forward test.</p>`;
+    if (b.book === true) return `<p class="lab-note">In the account at ${b.risk}% risk.</p>`;
+    if (b.book === "next") return `<p class="lab-note">Next: in the account once it enters, at ${b.risk}% risk.</p>`;
+    return "";
   }
   function ticketHtml(f) {
     const st = f.live && f.live.state; if (!["near", "forming", "entry", "active"].includes(st)) return "";

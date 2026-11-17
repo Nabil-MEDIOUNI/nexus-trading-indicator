@@ -156,7 +156,7 @@ class Notifier:
         if os.environ.get("NEXUS_NOTIFY") == "0":
             return None
         # the trader: "alerts from now should be only for the real trades forming/enter/close I'm taking": setting up
-        # (Next), entered and closed, of the trader's own trades; the day stopped once. Every other detection is silent.
+        # (Next), entered and closed, of the trades in the account. Every other detection is silent.
         steps = []
         for f in items or []:
             b = (f.get("book") or {}).get("book")
@@ -168,9 +168,6 @@ class Notifier:
                 steps.append((f, "enter"))
             elif b is True and closed:
                 steps.append((f, "closed"))
-        today = ((bk or {}).get("state") or {}).get("today") or {}
-        if today.get("stopped") and today.get("dayStart"):
-            steps.append(({"id": f"day|{today['dayStart']}"}, "stopped"))
         with self._lock:
             seen = self._read()
             first = seen is None
@@ -195,14 +192,12 @@ class Notifier:
                 if k == "closed":
                     r = f["result"]["R"]
                     return f"{who(f)}: {'won' if r > 0 else 'lost'} {r:+.2f}R"
-                return "Day stopped: today's loss reached your limit"
+                return who(f)
 
             # the trader: "improve the alerts content": each says what to do or what happened, with its prices and minute
             acct = ((bk or {}).get("state") or {}).get("equityPct")
 
             def detail(f, k):
-                if k == "stopped":
-                    return "Nothing new until tomorrow, 00:00 Berlin"
                 fam = _family(f.get("setup"))
                 if k == "enter":
                     return f"Stop {_px(f.get('stop'))}, target {_px(f.get('target'))}. Leave it until one is touched. {fam}"

@@ -1,7 +1,7 @@
 // Plan of the day (the Chart's panel, the code keeps its name PlanView)., the trader: "improve plan of the day
 // layout, it's so broken and super complicated and overloaded with text": three short parts in the panel's width, one line a
-// fact. The day's windows (NexusKillzones.day, the cards of Live), your day from the trader's book (server/trader_book.py: today
-// against the day limit, your trade, what is next), and the setups now (the counts, the trades in play, each one opening on
+// fact. The day's windows (NexusKillzones.day, the cards of Live), your day from the account (server/trader_book.py: today's
+// result, your trade, what is next), and the setups now (the counts, the trades in play, each one opening on
 // the chart). Everything reads Live's own data (/api/lab/findings?live=1&brief=1), every 30 seconds while the panel is open.
 (function (root) {
   const $ = (id) => document.getElementById(id);
@@ -25,22 +25,21 @@
       return `<li class="${c.status}${c.gap ? " gap" : ""}"><span class="n">${esc(c.name)}</span><span class="t">${c.startText} to ${c.endText}</span><span class="s">${st}</span></li>`;
     }).join("")}</ol>`;
   }
-  // your day: the trades that started today against the day limit, your trade, what comes next
+  // your day: the result of the trades that started today, your trade, what comes next
   function yourDay() {
-    if (!data) return failed ? '<p class="k">The server does not answer. It asks again in 30 seconds.</p>' : kv([["Today", sk(60)], ["Day limit used", sk(80)], ["Your trade", sk(110)], ["Next", sk(110)]]);
+    if (!data) return failed ? '<p class="k">The server does not answer. It asks again in 30 seconds.</p>' : kv([["Today", sk(60)], ["Account", sk(80)], ["Your trade", sk(110)], ["Next", sk(110)]]);
     const B = data.book || {}, T = B.today || {}, all = data.findings || [];
     const mine = all.filter((f) => f.book && f.book.book === true && f.entry > 0);
     const started = mine.filter((f) => T.dayStart && f.orderAt >= T.dayStart), closed = started.filter((f) => f.result && Number.isFinite(f.result.R));
     const todayPct = closed.reduce((a, f) => a + f.result.R * ((f.book && f.book.risk) || B.riskPct || 1), 0);
     const open = mine.filter((f) => !(f.result && Number.isFinite(f.result.R)));
-    const next = all.filter((f) => f.book && (f.book.book === "next" || f.book.book === "after"));
+    const next = all.filter((f) => f.book && f.book.book === "next");
     const tradeW = open.length ? open.map((f) => `<a class="lab-link" href="/live/trade/${encodeURIComponent(f.id)}">${esc(f.coin)} ${side(f)}</a>`).join(", ") : "None open";
     return kv([
-      ["Today", T.stopped ? "Stopped" : pct(todayPct), T.stopped ? "down" : todayPct > 0 ? "up" : todayPct < 0 ? "down" : ""],
-      ["Day limit used", `${+(+T.lostPct || 0).toFixed(2)}% of ${T.budgetPct || 1}%`],
+      ["Today", pct(todayPct), todayPct > 0 ? "up" : todayPct < 0 ? "down" : ""],
       ["Account", `${pct(B.equityPct)} of +${B.targetPct || 10}%`],
       ["Your trade", tradeW],
-      ["Next", T.stopped ? `After ${T.nextDay ? hhmm.format(new Date(T.nextDay)) : "00:00"}` : next.length ? `${esc(next[0].coin)} ${side(next[0])}${next.length > 1 ? ` and ${next.length - 1} more` : ""}` : "Nothing setting up"],
+      ["Next", next.length ? `${esc(next[0].coin)} ${side(next[0])}${next.length > 1 ? ` and ${next.length - 1} more` : ""}` : "Nothing setting up"],
     ]);
   }
   // the setups now: in trade and setting up, the trades in play listed (each opens on the chart, as Live trades does)

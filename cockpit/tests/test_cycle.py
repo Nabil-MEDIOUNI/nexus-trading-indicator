@@ -1,5 +1,5 @@
 """The cycle's parts: the routes the cycle runs on (the detector's status the top bar reads, the 1m check of a closed trade),
-a forming row's plan (no position), the setups' live start, the shown trades' guards, the notifications, the risk gate, the
+a forming row's plan (no position), the setups' live start, the shown trades' guards, the notifications, the
 expected position and the forward folds. Run with: npm run test:server"""
 
 import json
@@ -428,93 +428,6 @@ class ServerNotifications(unittest.TestCase):
         self.n.after_run([self.row("ETH", END), self.row("DOT", END)])
         self.assertEqual(
             self.told, [("DOT short forming", "London: Asia high or low reversal")]
-        )
-
-
-class RiskGate(unittest.TestCase):
-    """A label between a trade and "take it", the forward test keeps every trade. As if every trade shown was taken,
-    one a take: BLOCK when the prop day's losses reach the day stop, when the cap of trades is open on its side, or when the
-    day already holds the cap of trades."""
-
-    DAY0 = (
-        __import__("trader_book").day_start(1792000000000) + 60 * M
-    )  # an hour into a day (from midnight Berlin time)
-
-    def t(self, i, coin, side=1, start=0, R=None, at=None, touch=None):
-        o = self.DAY0 + start * M
-        return {
-            "id": f"live|{coin}|L{i}|{o}|{side}",
-            "source": "live",
-            "coin": coin,
-            "side": side,
-            "orderAt": o,
-            "touchAt": touch or o,
-            "entry": 1.0,
-            "result": {"R": R, "at": self.DAY0 + at * M} if R is not None else None,
-        }
-
-    def test_the_day_stop_blocks_once_the_losses_are_known(self):
-        g = server.risk_gate(
-            [
-                self.t(1, "BTC", R=-1.0, at=30),
-                self.t(2, "ETH", start=20),
-                self.t(3, "SOL", start=40),
-            ],
-            {"dayStopR": 1, "sameSideMax": 9, "perDayMax": 9},
-        )
-        self.assertTrue(
-            g[f"live|ETH|L2|{self.DAY0 + 20 * M}|1"]["ok"],
-            "the loss was not known yet",
-        )
-        self.assertEqual(
-            g[f"live|SOL|L3|{self.DAY0 + 40 * M}|1"]["why"],
-            ["today's loss already reached your limit of 1R"],
-        )
-
-    def test_the_same_side_cap_and_the_day_cap(self):
-        rows = [self.t(i, c) for i, c in enumerate(["BTC", "ETH", "SOL"])] + [
-            self.t(9, "XRP", start=5),
-            self.t(8, "ADA", side=-1, start=6),
-        ]
-        g = server.risk_gate(rows, {"dayStopR": 1, "sameSideMax": 3, "perDayMax": 3})
-        self.assertEqual(
-            g[rows[3]["id"]]["why"],
-            [
-                "3 longs were open when it entered (BTC, ETH and SOL) and your limit is 3 at once",
-                "3 trades were already taken today and your limit is 3 a day",
-            ],
-        )
-        self.assertEqual(
-            g[rows[4]["id"]]["why"],
-            ["3 trades were already taken today and your limit is 3 a day"],
-            "a short is not on the long side, but the day is full (the blocked XRP takes no place)",
-        )
-
-    def test_a_blocked_trade_is_skipped_and_never_counts_as_open(self):
-        # the trader: "i really don't understand this blocked": ETH was blocked for 3 shorts open, then counted as open,
-        # so LINK in the same minute read 4
-        rows = [self.t(i, c, side=-1) for i, c in enumerate(["BTC", "SOL", "DOGE"])] + [
-            self.t(7, "ETH", side=-1, start=5),
-            self.t(8, "LINK", side=-1, start=5),
-        ]
-        g = server.risk_gate(rows, {"dayStopR": 9, "sameSideMax": 3, "perDayMax": 9})
-        for r in rows[3:]:
-            self.assertEqual(
-                g[r["id"]]["why"],
-                [
-                    "3 shorts were open when it entered (BTC, DOGE and SOL) and your limit is 3 at once"
-                ],
-            )
-
-    def test_one_take_counts_once(self):
-        a, b = self.t(1, "BTC", touch=self.DAY0), self.t(2, "BTC", touch=self.DAY0)
-        g = server.risk_gate(
-            [a, b, self.t(3, "ETH", start=1)],
-            {"dayStopR": 1, "sameSideMax": 2, "perDayMax": 9},
-        )
-        self.assertTrue(
-            g[f"live|ETH|L3|{self.DAY0 + M}|1"]["ok"],
-            "two readings of one take fill one place",
         )
 
 

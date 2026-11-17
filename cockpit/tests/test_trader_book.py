@@ -1,6 +1,5 @@
-"""The trader's book: a trade is taken when its coin is free, the day's losses plus the open risk plus its own stay inside
-the day's budget, and the account minus that risk stays over its floor; the risk halves under the brake; of the forming trades
-that fit, the best one per coin and as many as the day's room holds are next."""
+"""The account: every trade the system entered is played in entry order against the firm's two limits, the target that
+passes the account and its static floor. Nothing else decides: no day stop, no cap on open trades, no brake."""
 
 import unittest
 
@@ -39,175 +38,94 @@ def forming(i, coin, setup="A, x"):
     }
 
 
-CFG = {
-    "riskPct": 0.5,
-    "dayBudgetPct": 2.0,
-    "maxOpen": 10,
-}  # several open, the budget decides
+ONE = {"riskPct": 1.0}
 
 
-class Budget(unittest.TestCase):
-    def test_open_trades_at_their_stops_fill_the_day(self):
-        rows = [t(i, c, i) for i, c in enumerate(["BTC", "ETH", "SOL", "XRP", "ADA"])]
-        b = TB.book(rows, CFG)
-        self.assertEqual(
-            [b["marks"][r["id"]]["book"] for r in rows], [True, True, True, True, False]
-        )
-        self.assertEqual(b["marks"][rows[4]["id"]]["why"]["code"], "budget")
+class EveryTradeIsPlayed(unittest.TestCase):
+    """The trader, 2026-11-17: "keep only the firm's limits". The account takes every trade it is given."""
 
-    def test_a_closed_loss_counts_against_the_day_and_a_closed_win_frees_its_place(
-        self,
-    ):
+    def test_trades_open_together_on_one_coin_and_after_a_losing_day_are_all_in(self):
         rows = [
-            t(1, "BTC", 0, -1, 10),
-            t(2, "ETH", 1, 1.5, 11),
-            t(3, "SOL", 20),
-            t(4, "XRP", 21),
-            t(5, "ADA", 22),
-            t(6, "DOT", 23),
+            t(1, "BTC", 0, -1, 30),
+            t(2, "BTC", 5, -1, 40),  # the same coin, while the first runs
+            t(3, "ETH", 6),  # a third open at once
+            t(4, "SOL", 50),  # after two losses today
+            t(5, "XRP", 60),
         ]
-        b = TB.book(rows, CFG)
-        # the day's loss is net: BTC lost 0.5, ETH won 0.75, the day is up; at 23 minutes 1.5 open (SOL, XRP, ADA)
-        # and DOT's 0.5 fill the 2 percent exactly
+        b = TB.book(rows, ONE)
         self.assertEqual(
-            [b["marks"][r["id"]]["book"] for r in rows],
-            [True, True, True, True, True, True],
+            [b["marks"][r["id"]]["book"] for r in rows], [True] * 5, b["marks"]
         )
-        rows.append(t(7, "LINK", 24))
-        b = TB.book(rows, CFG)
-        self.assertEqual(b["marks"][rows[-1]["id"]]["why"]["code"], "budget")
+        self.assertTrue(all(b["marks"][r["id"]]["risk"] == 1.0 for r in rows))
+        self.assertEqual(b["state"]["taken"], 5)
+        self.assertEqual(b["state"]["open"], 3)
+        self.assertEqual(b["state"]["equityPct"], -2.0)
+        self.assertEqual(b["state"]["today"]["resultPct"], -2.0)
 
-    def test_one_trade_per_coin_until_it_closes(self):
-        rows = [t(1, "BTC", 0, 1.5, 30), t(2, "BTC", 10), t(3, "BTC", 40)]
-        b = TB.book(rows, CFG)
-        self.assertEqual(b["marks"][rows[1]["id"]]["why"]["code"], "coin")
-        self.assertTrue(b["marks"][rows[2]["id"]]["book"])
+    def test_the_risk_is_the_settings_and_never_halves(self):
+        rows = [t(i, "BTC", i * 30, -1, i * 30 + 10) for i in range(5)]
+        b = TB.book(rows + [t(9, "ETH", 200)], {"riskPct": 0.5})
+        self.assertEqual({m["risk"] for m in b["marks"].values()}, {0.5})
+        self.assertEqual(b["state"]["equityPct"], -2.5)
+        self.assertEqual(b["state"]["riskPct"], 0.5)
 
-    def test_a_skipped_trade_takes_no_place(self):
-        rows = [
-            t(i, c, i) for i, c in enumerate(["BTC", "ETH", "SOL", "XRP", "ADA"])
-        ] + [t(9, "ADA", 6)]  # one a minute: same-minute trades go in by id
-        b = TB.book(rows, CFG)
+    def test_the_state_holds_the_firms_numbers_and_no_limit_of_the_trader(self):
+        b = TB.book([t(1, "BTC", 0)], ONE)
+        st = b["state"]
+        self.assertEqual((st["targetPct"], st["floorPct"]), (10.0, -6.0))
+        for gone in ("brake", "max" + "Open"):
+            self.assertNotIn(gone, st)
+        self.assertEqual(sorted(st["today"]), ["dayStart", "nextDay", "resultPct"])
+
+    def test_old_settings_keys_are_ignored(self):
+        old = {
+            "riskPct": 1.0,
+            "dayBudget" + "Pct": 0.1,
+            "max" + "Open": 1,
+            "brakeAtPct": -1,
+            "brakeRiskPct": 0.1,
+            "hardDayPct": 0.1,
+        }
+        rows = [t(1, "BTC", 0, -1, 30), t(2, "ETH", 5), t(3, "SOL", 40)]
+        b = TB.book(rows, old)
+        self.assertEqual([b["marks"][r["id"]]["book"] for r in rows], [True] * 3)
         self.assertEqual(
-            b["marks"][rows[5]["id"]]["why"]["code"],
-            "budget",
-            "ADA was skipped, it holds no coin",
+            TB.settings(old), {"riskPct": 1.0, "floorPct": -6.0, "targetPct": 10.0}
         )
 
-
-class Account(unittest.TestCase):
-    def test_the_brake_halves_the_risk_and_the_floor_stops_new_trades(self):
-        losses = [
-            t(i, f"C{i}", i * 60, -1, i * 60 + 1) for i in range(7)
-        ]  # 7 losses of 0.5: -3.5, past the brake of -3
-        later = t(99, "BTC", 2 * 24 * 60)
-        b = TB.book(losses + [later], dict(CFG, dayBudgetPct=3.0))
-        self.assertEqual(b["marks"][later["id"]]["risk"], 0.25)
-        self.assertTrue(b["state"]["brake"])
-        floor = TB.book(
-            losses + [later], dict(CFG, dayBudgetPct=3.0, floorPct=-3.2)
-        )  # six losses fit the 3% day (-3.0, the brake on): 0.2 is left above the floor, so the next risks 0.2, never past it
-        self.assertEqual(floor["marks"][later["id"]]["risk"], 0.2)
-
-    def test_the_state_says_the_room_left_today(self):
-        rows = [t(1, "BTC", 0), t(2, "ETH", 1)]
-        s = TB.book(rows, CFG, now=DAY0 + 5 * M)["state"]
-        self.assertEqual(
-            (s["today"]["openRiskPct"], s["today"]["leftPct"], s["today"]["canTake"]),
-            (1.0, 1.0, 2),
-        )
+    def test_every_forming_trade_with_a_position_is_next(self):
+        wide = dict(forming(3, "SOL"), plan={"expected": True, "wide": True})
+        bare = dict(forming(4, "XRP"), plan={"level": 1.0})
+        rows = [t(1, "BTC", 0), forming(1, "BTC"), forming(2, "ETH"), wide, bare]
+        b = TB.book(rows, ONE, now=DAY0 + 20 * M)
+        self.assertEqual(b["marks"][rows[1]["id"]], {"book": "next", "risk": 1.0})
+        self.assertEqual(b["marks"][rows[2]["id"]], {"book": "next", "risk": 1.0})
+        self.assertNotIn(wide["id"], b["marks"])
+        self.assertNotIn(bare["id"], b["marks"])
 
 
-class Next(unittest.TestCase):
-    def test_the_best_forming_trade_per_coin_and_only_as_many_as_the_room(self):
-        rows = [t(1, "BTC", 0), t(2, "ETH", 1), t(3, "SOL", 2)]  # 1.5 open: room for 1
-        f1, f2, f3 = (
-            forming(1, "XRP", "B, x"),
-            forming(2, "XRP", "A, x"),
-            forming(3, "ADA", "C, x"),
-        )
-        rank = lambda f: str(f.get("setup"))  # noqa: E731  A before B before C
-        b = TB.book(rows + [f1, f2, f3], CFG, now=DAY0 + 5 * M, rank=rank)
-        self.assertEqual(b["marks"][f2["id"]]["book"], "next")
-        self.assertEqual(b["marks"][f1["id"]]["why"]["code"], "better")
-        self.assertEqual(b["marks"][f3["id"]]["why"]["code"], "room")
-
-    def test_a_wide_or_positionless_forming_trade_is_never_next(self):
-        f = forming(1, "XRP")
-        f["plan"]["wide"] = True
-        self.assertNotIn(f["id"], TB.book([f], CFG, now=DAY0)["marks"])
-
-
-class OneAtATime(unittest.TestCase):
-    """The trader (2026-10-22): one trade open at a time, the next only after it closes."""
-
-    ONE = {"riskPct": 1.0, "dayBudgetPct": 1.0, "maxOpen": 1}
-
-    def test_a_second_trade_waits_until_the_first_closes(self):
-        rows = [t(1, "BTC", 0, 1.5, 30), t(2, "ETH", 10), t(3, "SOL", 40)]
-        b = TB.book(rows, dict(self.ONE, dayBudgetPct=3.0))
-        self.assertEqual(b["marks"][rows[1]["id"]]["why"]["code"], "open")
-        self.assertTrue(b["marks"][rows[2]["id"]]["book"])
-
-    def test_forming_trades_come_after_the_open_trade(self):
-        rows = [t(1, "BTC", 0)]
-        fs = [
-            forming(i, c, f"{k}, x")
-            for i, (c, k) in enumerate(
-                [("ETH", "A"), ("SOL", "B"), ("XRP", "C"), ("ADA", "D"), ("ETH", "E")]
-            )
-        ]
-        rank = lambda f: str(f.get("setup"))  # noqa: E731
-        b = TB.book(rows + fs, self.ONE, now=DAY0 + 5 * M, rank=rank)
-        marks = [b["marks"][f["id"]]["book"] for f in fs]
-        self.assertEqual(marks, ["after", "after", "after", False, False])
-        self.assertEqual((b["state"]["open"], b["state"]["today"]["canTake"]), (1, 0))
-
-    def test_with_no_trade_open_the_best_forming_trade_is_next(self):
-        fs = [forming(1, "ETH", "B, x"), forming(2, "SOL", "A, x")]
-        b = TB.book(fs, self.ONE, now=DAY0, rank=lambda f: str(f.get("setup")))
-        self.assertEqual([b["marks"][f["id"]]["book"] for f in fs], [False, "next"])
-        self.assertEqual(b["marks"][fs[0]["id"]]["why"]["code"], "room")
-
-    def test_after_a_loss_the_day_is_done(self):
-        rows = [t(1, "BTC", 0, -1, 10)]
-        f = forming(1, "ETH")
-        b = TB.book(rows + [f], self.ONE, now=DAY0 + 20 * M)
-        self.assertEqual(b["marks"][f["id"]]["why"]["code"], "budget")
-        self.assertTrue(b["state"]["today"]["stopped"])
-
-
-class TheAccountGuard(unittest.TestCase):
-    """The day from midnight Berlin, the day's loss net of the balance it started with, an account that passes or touches
-    its floor closed and the next one started at that minute, the floor never crossed."""
-
-    ONE = {"riskPct": 1.0, "dayBudgetPct": 1.0, "maxOpen": 1, "brakeAtPct": -99}
+class PassAndFloor(unittest.TestCase):
+    """The day from midnight Berlin, an account that reaches its target or its floor closed and the next one started at
+    that minute."""
 
     def test_the_day_starts_at_midnight_berlin(self):
         mid = TB.next_day(DAY0)  # the next midnight in Berlin
         self.assertEqual(TB._day(mid - 1) + 1, TB._day(mid))
-        # a loss closed at 23:50 Berlin stops that day; a trade at 00:10 Berlin the next day fits
         loss = t(1, "BTC", (mid - 30 * M - DAY0) // M, -1, (mid - 10 * M - DAY0) // M)
         nxt = t(2, "ETH", (mid + 10 * M - DAY0) // M)
-        b = TB.book([loss, nxt], self.ONE)
-        self.assertTrue(b["marks"][nxt["id"]]["book"])
-        late = t(3, "SOL", (mid - 5 * M - DAY0) // M)
-        b = TB.book([loss, late], self.ONE)
-        self.assertEqual(b["marks"][late["id"]]["why"]["code"], "budget")
-
-    def test_a_win_then_a_loss_leaves_the_day_open(self):
-        rows = [t(1, "BTC", 0, 1.5, 10), t(2, "ETH", 20, -1, 30), t(3, "SOL", 40)]
-        b = TB.book(rows, self.ONE)
-        self.assertTrue(
-            b["marks"][rows[2]["id"]]["book"], "the day is up 0.5: not stopped"
-        )
+        b = TB.book([loss, nxt], ONE)
+        self.assertEqual(b["state"]["today"]["dayStart"], mid)
+        self.assertEqual(
+            b["state"]["today"]["resultPct"], 0.0
+        )  # the loss is yesterday's
+        self.assertEqual(b["state"]["equityPct"], -1.0)
 
     def test_an_account_that_passes_closes_and_the_next_starts(self):
         wins = [
             t(i, f"C{i}", i * 30, 2.5, i * 30 + 10) for i in range(4)
         ]  # +2.5 each: +10 at the fourth
         later = t(9, "BTC", 5 * 30)
-        b = TB.book(wins + [later], dict(self.ONE, dayBudgetPct=3.0))
+        b = TB.book(wins + [later], ONE)
         a = b["accounts"]
         self.assertEqual(a[0]["result"], "passed")
         self.assertEqual(a[0]["end"], wins[3]["result"]["at"])
@@ -217,49 +135,37 @@ class TheAccountGuard(unittest.TestCase):
         self.assertEqual(b["state"]["account"], 2)
         self.assertEqual(b["state"]["equityPct"], 0.0)
 
-    def test_the_floor_is_never_crossed_and_touching_it_starts_a_new_account(self):
-        # one loss a day for nine days: at -6 the account ends, never below it
-        rows = [t(i, "BTC", i * 24 * 60, -1, i * 24 * 60 + 5) for i in range(9)]
-        b = TB.book(rows, self.ONE)
+    def test_an_account_that_reaches_its_floor_closes_and_the_next_starts(self):
+        # six losses in one day: at -6 the account ends, and the seventh trade is the next account's
+        rows = [t(i, "BTC", i * 30, -1, i * 30 + 5) for i in range(9)]
+        b = TB.book(rows, ONE)
         a0 = b["accounts"][0]
         self.assertEqual(a0["result"], "failed")
         self.assertEqual(a0["lowPct"], -6.0)
-        self.assertGreaterEqual(min(x["lowPct"] for x in b["accounts"]), -6.0)
+        self.assertEqual(len(a0["trades"]), 6)
         self.assertEqual(b["accounts"][1]["start"], rows[5]["result"]["at"])
+        self.assertEqual(b["marks"][rows[6]["id"]]["account"], 2)
 
-    def test_with_less_room_than_a_risk_the_trade_risks_what_is_left_and_the_account_can_end(
-        self,
-    ):
-        # found by the stop check: the account sat at -5.5, and a 1 percent trade could
-        # cross the floor: it was refused, every trade after it too, and the account froze for good
-        rows = [t(i, "BTC", i * 24 * 60, -1, i * 24 * 60 + 5) for i in range(5)]
-        rows.append(
-            t(5, "BTC", 5 * 24 * 60, -0.5, 5 * 24 * 60 + 5)
-        )  # a trade closed at half its stop: -5.5
-        nxt = t(6, "ETH", 6 * 24 * 60, -1, 6 * 24 * 60 + 5)
-        later = t(7, "SOL", 7 * 24 * 60)
-        b = TB.book(rows + [nxt, later], self.ONE)
-        self.assertEqual(
-            b["marks"][nxt["id"]]["risk"], 0.5
-        )  # what was left above the floor
-        self.assertEqual(b["accounts"][0]["result"], "failed")
-        self.assertEqual(b["accounts"][0]["lowPct"], -6.0)  # touched, never crossed
-        self.assertEqual(
-            b["marks"][later["id"]]["account"], 2
-        )  # and a new account started
+    def test_a_trade_still_open_when_its_account_ends_settles_into_that_account(self):
+        rows = [t(i, f"C{i}", i * 30, 2.5, i * 30 + 10) for i in range(4)]
+        late = t(8, "ETH", 5, -1, 500)  # entered in account 1, closed after it passed
+        b = TB.book(rows + [late], ONE, now=DAY0 + 600 * M)
+        self.assertEqual(b["marks"][late["id"]]["account"], 1)
+        self.assertEqual(b["accounts"][0]["equityPct"], 9.0)
+        self.assertEqual(b["state"]["equityPct"], 0.0)
 
     def test_the_book_never_changes_the_rows_it_reads(self):
         import json
 
         rows = [t(1, "BTC", 0, 1.5, 10), forming(2, "ETH")]
         before = json.dumps(rows, sort_keys=True)
-        TB.book(rows, self.ONE, now=DAY0 + 20 * M)
+        TB.book(rows, ONE, now=DAY0 + 20 * M)
         self.assertEqual(json.dumps(rows, sort_keys=True), before)
 
 
 class TheScoutIsNeverWritten(unittest.TestCase):
-    """The bodyguard only reads what the scout produced: running every reader of the book leaves each scout file byte for
-    byte as it was."""
+    """The account only reads what the detector produced: running every reader of it leaves each of the detector's files
+    byte for byte as it was."""
 
     def test_the_book_leaves_every_scout_file_unchanged(self):
         import hashlib

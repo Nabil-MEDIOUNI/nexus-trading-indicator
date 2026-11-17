@@ -34,7 +34,7 @@
         <div class="set-col">
         <section class="set-card" aria-labelledby="stAlertsH">
           <div class="set-card-h">${ic("i-bell")}<div><h3 id="stAlertsH">Alerts</h3><p>Your trades say so in the bell and with a toast. Every other detection stays silent.</p></div></div>
-          <label class="set-toggle" for="stSounds"><span><b>Sound</b><span class="k">Only your own trades speak: one to take, entered, closed, and the day stopped.</span></span><input type="checkbox" role="switch" class="set-switch" id="stSounds"${s.sounds ? " checked" : ""}></label>
+          <label class="set-toggle" for="stSounds"><span><b>Sound</b><span class="k">Only the account's trades speak: one setting up, entered and closed.</span></span><input type="checkbox" role="switch" class="set-switch" id="stSounds"${s.sounds ? " checked" : ""}></label>
           <label class="set-toggle" for="stPaused"><span><b>Pause the system</b><span class="k">The detector looks for nothing new until you resume. Open trades still close by themselves.</span></span><input type="checkbox" role="switch" class="set-switch" id="stPaused"${s.paused ? " checked" : ""}></label>
         </section>
         <section class="set-card" aria-labelledby="stCoinsH">          <div class="set-card-h">${ic("i-chart")}<div><h3 id="stCoinsH">Coins watched</h3><p>Live, the alerts and the Chart's list show these coins. <span id="stCoinsN"></span></p></div><button type="button" class="btn sm" id="stAll">All</button></div>
@@ -43,13 +43,10 @@
         </div>
         <div class="set-col">
         <section class="set-card" aria-labelledby="stAccH">
-          <div class="set-card-h">${ic("i-stats")}<div><h3 id="stAccH">Prop account</h3><p>The evaluation's rules. Statistics and the plan read them.</p></div></div>
+          <div class="set-card-h">${ic("i-stats")}<div><h3 id="stAccH">Prop account</h3><p>The firm's numbers. The Accounts page plays every trade against them.</p></div></div>
           <div class="set-grid">
             ${num("stSize", "Size", "USD", acc.size, 100, 10000000, 100, "The account's nominal capital")}
             ${num("stRisk", "Risk a trade", "%", s.riskPct, 0.1, 5, 0.1, "1R, the loss when a stop is hit")}
-            ${num("stBudget", "Day stop", "%", acc.dayBudgetPct == null ? 1 : acc.dayBudgetPct, 0.1, 3, 0.1, "Nothing new once the day has lost this much. The day starts at 00:00 Berlin")}
-            ${num("stOpen", "Trades open at once", "", acc.maxOpen == null ? 1 : acc.maxOpen, 1, 10, 1, "Your book takes the next trade only when one closes")}
-            ${num("stBrake", "Brake from", "% down", acc.brakePct == null ? 3 : acc.brakePct, 0.5, 50, 0.5, "From here down a trade risks half")}
             ${num("stPass", "Target", "%", acc.passPct, 1, 100, 0.5, "The gain that passes the evaluation")}
             ${num("stFloor", "Floor", "%", acc.floorPct, 1, 100, 0.5, "The loss that ends it")}
             <div class="field set-num set-wide"><label for="stStart">Evaluation started</label><div class="set-unit"><input id="stStart" type="date" value="${esc(acc.startAt ? new Date(acc.startAt).toISOString().slice(0, 10) : "")}" aria-describedby="stStartH"></div><p class="set-help" id="stStartH">Your account on Live counts from this day</p></div>
@@ -162,7 +159,7 @@
     }
     const form = $("setTrading"); if (!form) return;
     const usd = (x) => Math.round(x).toLocaleString("en-US");
-    const sum = () => { const z = +$("stSize").value, r = +$("stRisk").value, p = +$("stPass").value, f = +$("stFloor").value, d = +$("stBudget").value; $("stSum").textContent = z > 0 ? `1R is ${usd((z * r) / 100)} USD. A day may lose at most ${usd((z * d) / 100)} USD, the evaluation passes at ${usd(z * (1 + p / 100))} USD and ends at ${usd(z * (1 - f / 100))} USD.` : ""; };
+    const sum = () => { const z = +$("stSize").value, r = +$("stRisk").value, p = +$("stPass").value, f = +$("stFloor").value; $("stSum").textContent = z > 0 ? `1R is ${usd((z * r) / 100)} USD. The evaluation passes at ${usd(z * (1 + p / 100))} USD and ends at ${usd(z * (1 - f / 100))} USD.` : ""; };
     const count = () => { const n = form.querySelectorAll('input[name="coin"]:checked').length; $("stCoinsN").textContent = `${n} of ${COINS().length}.`; };
     sum(); count();
     let seq = 0;
@@ -170,7 +167,7 @@
       const my = ++seq;
       const body = {
         sounds: $("stSounds").checked, paused: $("stPaused").checked, riskPct: +$("stRisk").value,
-        account: { size: +$("stSize").value, passPct: +$("stPass").value, floorPct: +$("stFloor").value, dayBudgetPct: +$("stBudget").value, brakePct: +$("stBrake").value, maxOpen: +$("stOpen").value, ...($("stStart").value ? { startAt: $("stStart").value } : {}) }, // the book's budget, brake and start
+        account: { size: +$("stSize").value, passPct: +$("stPass").value, floorPct: +$("stFloor").value, ...($("stStart").value ? { startAt: $("stStart").value } : {}) }, // the firm's numbers and the account's first day
         coins: [...form.querySelectorAll('input[name="coin"]:checked')].map((i) => i.value),
         setups: [], // every validated setup (the list left the page)
       };

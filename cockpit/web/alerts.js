@@ -200,7 +200,7 @@ const NexusAlerts = (function () {
   let liveFirst = true;
   // ---- the trader's settings: sounds, the coins watched and the setups active decide what is said out loud;
   // the Plan filters its coins by them. Settings saves them and says "nexus-settings"; the defaults until they are read.
-  let settings = { sounds: true, coins: [], setups: [], riskPct: 1, account: { size: 5000, passPct: 10, floorPct: 6, dayStopR: 1 } };
+  let settings = { sounds: true, coins: [], setups: [], riskPct: 1, account: { size: 5000, passPct: 10, floorPct: 6 } };
   async function loadSettings() { try { settings = (await api("GET", "/api/settings")).settings || settings; } catch (e) { /* the defaults */ } return settings; }
   document.addEventListener("nexus-settings", (e) => { if (e.detail && e.detail.settings) { settings = e.detail.settings; paintMute(); } });
   const stem = (s) => String(s || "").toLowerCase().replace(/ \((forming|near)\)$/, "").replace(/,\s*target.*$/, "");
@@ -220,8 +220,8 @@ const NexusAlerts = (function () {
       const best = new Map();
       for (const f of list) { if (!(f.live && f.live.state === "forming") || !watched(f)) continue; const k = `${f.coin}|${f.touchAt || f.orderAt}`, r = famRank.get(String(f.setup || "").replace(/ \(forming\)$/, "").split(", ")[0]) || 1e9, g = best.get(k); if (!g || r < g.r) best.set(k, { id: f.id, r }); }
       // the trader: "the alert system is also overwhelming. Like, to have 30 notifications in a minute, there has to be
-      // some kind of filtering": only the trades of Take these speak, each once a stage: when it becomes one to take (forming,
-      // it fits today's budget) and when it enters. Every other detection is on Live and in the forward test, silent.
+      // some kind of filtering": only the account's trades speak, each once a stage: when it sets up with its position
+      // and when it enters. Every other detection is on Live and in the forward test, silent.
       for (const f of list) {
         const st = f.live && f.live.state, b = f.book && f.book.book; if (!st) continue;
         const who = `${f.coin} ${f.side === 1 ? "long" : "short"}`, fam = String(f.setup || "").replace(/ \((forming|near)\)$/, "").split(", ")[0];
@@ -251,15 +251,6 @@ const NexusAlerts = (function () {
         pushInbox(kind, title, href, detail);
         fresh.push({ title, fam: detail, href, step, kind, id: f.id });
       }
-      // the day stopped by the trader's own limit, said once a day
-      const today = j.book && j.book.today;
-      if (today && today.stopped && today.dayStart) {
-        const key = `day|${today.dayStart}`;
-        if (!seenLive.has(key)) {
-          seenLive.add(key);
-          if (!liveFirst) { const title = "Day stopped: today's loss reached your limit"; pushInbox("stopped", title, "/", "Nothing new until tomorrow, 00:00 Berlin"); fresh.push({ title, fam: "Nothing new until tomorrow, 00:00 Berlin", href: "/", kind: "lost" }); }
-        }
-      }
       if (fresh.length) announce(fresh);
       liveFirst = false;
       syncFired();
@@ -269,7 +260,7 @@ const NexusAlerts = (function () {
       const byId = new Map(list.map((f) => [f.id, f])), idOf = (x) => { const m = /^\/live\/trade\/(.+)$/.exec(x.href || ""); return m ? decodeURIComponent(m[1]) : null; };
       const keep = inbox.filter((x) => { if (x.kind !== "forming" && x.kind !== "expired") return true; const id = idOf(x); if (!id) return true; const f = byId.get(id); return x.kind === "forming" ? !!(f && f.live && f.live.state === "forming") : !!f; });
       if (keep.length !== inbox.length) { inbox = keep; saveInbox(); paintBell(); const dlg = $("inboxDlg"); if (dlg && dlg.open) paintInbox(); }
-      // while a trade of your book is open (or one is next), every 10 seconds: its close is said within seconds
+      // while a trade of the account is open (or one is next), every 10 seconds: its close is said within seconds
       const yours = list.some((f) => f.book && (f.book.book === "next" || (f.book.book === true && f.entry > 0 && !(f.result && Number.isFinite(f.result.R)))));
       schedule(yours ? 10000 : 30000);
       document.dispatchEvent(new CustomEvent("nexus-live", { detail: { list } }));
@@ -297,7 +288,7 @@ const NexusAlerts = (function () {
     const now = Date.now(), loud = own.length > 0; // your own trade's close or entry always sounds
     if ((loud || now - lastSound >= QUIET_MS) && settings.sounds !== false) { lastSound = now; chime(fresh.find((x) => x.step === "closed") || own[0] || fresh[0]); }
   }
-  // a sound for each kind: a rising two notes for a win, a low one for a loss or the day stopped, a bright one for an entry
+  // a sound for each kind: a rising two notes for a win, a low one for a loss, a bright one for an entry
   function chime(x) {
     const k = x && x.kind;
     if (k === "won") { beep(784, 0.14); setTimeout(() => beep(1046, 0.22), 160); }

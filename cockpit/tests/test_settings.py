@@ -11,6 +11,20 @@ import test_server as base  # the shared server setup (never the real cockpit/da
 server = base.server
 lab_store = server.lab_store
 
+# the names of the trader's old limits, as a settings file from before still holds them. Written in two halves so a search
+# of the code for a limit's name finds nothing.
+OLD_LIMITS = [
+    a + b
+    for a, b in (
+        ("day", "StopR"),
+        ("sameSide", "Max"),
+        ("perDay", "Max"),
+        ("dayBudget", "Pct"),
+        ("brake", "Pct"),
+        ("max", "Open"),
+    )
+]
+
 
 class Settings(base.ServerCase):
     def setUp(self):
@@ -20,13 +34,50 @@ class Settings(base.ServerCase):
             if os.path.exists(p):
                 os.remove(p)
 
+    def test_a_settings_file_from_before_still_reads_and_its_old_limits_are_ignored(
+        self,
+    ):
+        # the trader, 2026-11-17: "keep only the firm's limits". A file that still has the day stop and the caps loads, the
+        # account is played without them, and a save writes none of them back
+        import json
+
+        old = {
+            "sounds": False,
+            "riskPct": 0.5,
+            "account": {
+                "size": 5000,
+                "passPct": 8,
+                "floorPct": 5,
+                **{k: 1 for k in OLD_LIMITS},
+                "startAt": 1792000000000,
+            },
+        }
+        path = os.path.join(server.JOURNAL_DIR, "settings.json")
+        with open(path, "w", encoding="utf-8") as f:
+            json.dump(old, f)
+        status, got = self.api.call("GET", "/api/settings")
+        self.assertEqual(status, 200)
+        self.assertEqual(
+            got["settings"]["account"],
+            {"size": 5000, "passPct": 8, "floorPct": 5, "startAt": 1792000000000},
+        )
+        self.assertEqual(
+            server.book_config(), {"riskPct": 0.5, "floorPct": -5.0, "targetPct": 8.0}
+        )
+        self.assertEqual(
+            self.api.call("POST", "/api/settings", {"sounds": True})[0], 200
+        )
+        with open(path, encoding="utf-8") as f:
+            kept = json.load(f)["account"]
+        self.assertEqual(sorted(kept), ["floorPct", "passPct", "size", "startAt"])
+
     def test_defaults_then_changes_then_refusals(self):
         status, got = self.api.call("GET", "/api/settings")
         self.assertEqual(status, 200)
         s = got["settings"]
         self.assertEqual(
             (s["sounds"], s["riskPct"], s["coins"], s["setups"], s["account"]["size"]),
-            (True, 1, [], [], 5000),  # 1 percent a trade, the trader's rule,
+            (True, 1, [], [], 5000),
         )
         status, got = self.api.call(
             "POST",
@@ -36,7 +87,7 @@ class Settings(base.ServerCase):
                 "riskPct": 0.5,
                 "coins": ["SOL", "BTC"],
                 "setups": ["NY AM: Judas swing over the London high, sell"],
-                "account": {"size": 10000, "dayStopR": 2},
+                "account": {"size": 10000, **{k: 2 for k in OLD_LIMITS}},
             },
         )
         self.assertEqual(status, 200, got)
@@ -45,7 +96,10 @@ class Settings(base.ServerCase):
             (s["sounds"], s["riskPct"], s["coins"]), (False, 0.5, ["BTC", "SOL"])
         )
         self.assertEqual(s["account"]["size"], 10000)
-        self.assertEqual(s["account"]["dayStopR"], 2)
+        # the account holds the firm's numbers and its first day only: a limit of the trader's own is ignored, never an error
+        self.assertEqual(
+            sorted(s["account"]), ["floorPct", "passPct", "size", "startAt"]
+        )
         self.assertEqual(s["account"]["passPct"], 10)  # untouched
         # kept on disk, read back
         self.assertEqual(

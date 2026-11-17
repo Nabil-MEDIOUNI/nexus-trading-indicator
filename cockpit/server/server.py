@@ -194,26 +194,19 @@ _drawings_lock = threading.Lock()
 
 
 # ---- the trader's settings: one file, read by the pages (sounds, the coins watched, the setups active) and
-# shown in Settings. The account numbers are kept for the record: the pages speak R.
+# shown in Settings. The account holds the firm's numbers only: its size, the gain that passes it and its static floor.
+# A key the file still has from before (a day stop, a cap) is ignored, never an error.
 SETTINGS_FILE = os.path.join(JOURNAL_DIR, "settings.json")
 SETTINGS_DEFAULTS = {
     "sounds": True,
-    # the risk gate's caps beside the day stop: trades open on one side at once, trades a prop day
     "account": {
         "size": 5000,
         "passPct": 10,
         "floorPct": 6,
-        "dayStopR": 1,
-        "sameSideMax": 3,
-        "perDayMax": 5,
-        # the trader's book: the most a day may lose with the open trades at their stops, the brake (a trade risks
-        # half from this far down), the evaluation's first day (its first minute, set by the trader or the book's first day)
-        "dayBudgetPct": 1,  # the trader's own rule, 1R a day at 1 percent a trade
-        "brakePct": 3,
-        "maxOpen": 1,  # one trade at a time
+        # the evaluation's first day (its first minute, set by the trader or the account's first day)
         "startAt": None,
     },
-    "riskPct": 1,
+    "riskPct": 1,  # what a trade risks, so the account can say R in percent
     "coins": [],  # empty: every coin
     "setups": [],  # empty: every validated setup
     "retired": [],  # the setup families the trader retired: no new trade, no alert, their record kept
@@ -306,15 +299,6 @@ def set_settings(body):
                 "size": (100, 10000000),
                 "passPct": (1, 100),
                 "floorPct": (1, 100),
-                "dayStopR": (0.1, 10),
-                "sameSideMax": (1, len(candle_store.PAIRS)),
-                "perDayMax": (1, 50),
-                "dayBudgetPct": (
-                    0.1,
-                    3,
-                ),  # never more than the prop's own day loss
-                "brakePct": (0.5, 50),
-                "maxOpen": (1, 10),
             }
             for k, (lo, hi) in lim.items():
                 if k in a:
@@ -789,9 +773,6 @@ def account_brief():
         "targetPct": st["targetPct"],
         "floorPct": st["floorPct"],
         "todayPct": round(today_pct, 4),
-        "lostPct": st["today"]["lostPct"],
-        "budgetPct": st["today"]["budgetPct"],
-        "stopped": st["today"]["stopped"],
         "open": st["open"],
     }
     _brief.update(at=time.time(), v=v)
@@ -936,20 +917,13 @@ def archived(f):
 
 
 def book_config():
-    """The book's settings from the trader's: risk a trade, the day's budget, the brake, the target and the floor."""
+    """The account's numbers from the settings: the risk a trade, the firm's target and its floor."""
     st = load_settings()
     a = st.get("account") or {}
-    risk = float(st.get("riskPct") or trader_book.DEFAULTS["riskPct"])
     return {
-        "riskPct": risk,
-        "dayBudgetPct": float(
-            a.get("dayBudgetPct") or trader_book.DEFAULTS["dayBudgetPct"]
-        ),
-        "brakeAtPct": -float(a.get("brakePct") or 3),
-        "brakeRiskPct": risk / 2,
+        "riskPct": float(st.get("riskPct") or trader_book.DEFAULTS["riskPct"]),
         "floorPct": -float(a.get("floorPct") or 6),
         "targetPct": float(a.get("passPct") or 10),
-        "maxOpen": int(a.get("maxOpen") or 1),
     }
 
 
@@ -967,8 +941,8 @@ def book_start(now_ms):
 
 
 def book_of(items, now_ms=None):
-    """The trader's book over the live trades (`items` already folded): the marks, the state and every account.
-    It only reads the scout's rows (the bodyguard never writes to them)."""
+    """The account over the live trades (`items` already folded): the marks, the state and every account.
+    It only reads the detector's rows and never writes to them."""
     now_ms = now_ms or int(time.time() * 1000)
     return trader_book.book(
         [f for f in items if f.get("source") == "live" and not f.get("archived")],
@@ -1208,71 +1182,6 @@ def live_keep(items):
     """What the server lets in of the detector's rows: a retired family's new rows out (it was only applied to the
     HTTP import, never to the detector's own run), a setup's trades from before it ran live out."""
     return drop_before_live(drop_retired(items))
-
-
-def risk_gate(items, account):
-    """The trader: a gate between a trade and "take it", as a label (the forward test keeps every trade). Each live
-    trade, in the order it came, as if every trade the system showed was taken, one per take: BLOCK when the prop day's losses
-    already reach the day stop, when as many trades are already open on its side as the cap, or when the day already holds the
-    cap of trades. Returns {id: {"ok": bool, "why": [..]}}."""
-    day_stop = float(account.get("dayStopR") or 1)
-    side_max = int(account.get("sameSideMax") or 3)
-    day_max = int(account.get("perDayMax") or 5)
-    # the trades the system takes (one per take, one per coin at a time); a folded reading carries no verdict of its own
-    folds = forward_folds(items)
-    rows = sorted(
-        (
-            f
-            for f in items
-            if f.get("source") == "live"
-            and f.get("entry")
-            and isinstance(f.get("orderAt"), (int, float))
-            and f.get("id") not in folds
-        ),
-        key=lambda f: (f["orderAt"], str(f.get("id"))),
-    )
-    taken, out = [], {}
-    for f in rows:
-        t = f["orderAt"]
-        day = trader_book._day(t)  # the day starts at midnight Berlin time
-        today = [g for g in taken if trader_book._day(g["orderAt"]) == day]
-        lost = -sum(
-            (g.get("result") or {}).get("R") or 0
-            for g in today
-            if ((g.get("result") or {}).get("R") or 0) < 0
-            and ((g.get("result") or {}).get("at") or 0) <= t
-        )
-        opened = [
-            g
-            for g in taken
-            if g.get("side") == f.get("side")
-            and g["orderAt"] <= t
-            and not (((g.get("result") or {}).get("at") or float("inf")) <= t)
-        ]
-        open_side = len(opened)
-        # the trades by name, as they stood when this one entered (one of them may have closed since)
-        names = [g.get("coin") for g in opened]
-        named = (
-            ", ".join(names[:-1]) + " and " + names[-1]
-            if len(names) > 1
-            else "".join(names)
-        )
-        why = []
-        side = "longs" if f.get("side") == 1 else "shorts"
-        if lost >= day_stop:
-            why.append(f"today's loss already reached your limit of {day_stop:g}R")
-        if open_side >= side_max:
-            why.append(
-                f"{open_side} {side} were open when it entered ({named}) and your limit is {side_max} at once"
-            )
-        if len(today) >= day_max:
-            why.append(
-                f"{len(today)} trades were already taken today and your limit is {day_max} a day"
-            )
-        out[f["id"]] = {"ok": not why, "why": why}
-        if not why:  # a blocked trade is one you skip: it is not open and takes no place in the day
-            taken.append(f)
-    return out
 
 
 def drop_retired(items):
@@ -3938,17 +3847,7 @@ class AppHandler(BaseHTTPRequestHandler):
                     dict(f, folded=folds[f["id"]]) if f.get("id") in folds else f
                     for f in items
                 ]
-            # every live trade with the risk gate's verdict, as a label
-            gates = risk_gate(
-                [f for f in items if not f.get("archived")],
-                load_settings().get("account") or {},
-            )  # an archived trade was never live: it takes no place in a day
-            if gates:
-                items = [
-                    dict(f, gate=gates[f["id"]]) if f.get("id") in gates else f
-                    for f in items
-                ]
-            # the trader's book, every live trade's verdict and the account's state (Live's Your trades and its path)
+            # the account: every live trade's mark and the account's state (Live's panel and its path)
             bk = book_of(items)
             if bk["marks"]:
                 items = [
@@ -3983,9 +3882,8 @@ class AppHandler(BaseHTTPRequestHandler):
                     "keptOut",
                     "formingSince",  # when its forming row first showed
                     "archived",
-                    "gate",
                     "folded",  # the system counts another trade for it (same take, busy coin)
-                    "book",  # in the trader's book, next, or not and why
+                    "book",  # in the account, or next
                     "shownLate",
                     "closes",  # the odds of closing today
                 )

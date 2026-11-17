@@ -1,12 +1,12 @@
 // Help: one page at /help, the contents on the left (How it works in its parts, then every setup the detector runs, best
 // ranked first, found by words or by window), one part at a time on the right, each at its own address (/help,
-// /help/what-to-do, /help/scout-and-bodyguard, /help/setup/<name>). A setup's part: its rank, its
+// /help/what-to-do, /help/setup/<name>). A setup's part: its rank, its
 // record and what it trades, in the words of setups.json.
 (function (root) {
   const $ = (id) => document.getElementById(id);
   const esc = (s) => String(s == null ? "" : s).replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]);
   const said = (s) => (typeof plainText === "function" ? plainText(s) : String(s == null ? "" : s));
-  const PARTS = [["cycle", "The cycle", ""], ["do", "What to do", "what-to-do"], ["parts", "Scout and bodyguard", "scout-and-bodyguard"]];
+  const PARTS = [["cycle", "The cycle", ""], ["do", "What to do", "what-to-do"]];
   const slug = (s) => String(s).toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "");
   const pct = (x) => `${Math.round(100 * x)}%`;
   let fams = null, vars = [], retired = [], loading = null, shown = false;

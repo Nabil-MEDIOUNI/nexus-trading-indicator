@@ -3,7 +3,8 @@
 The trader's trading platform for Kraken: the TradingView indicator and the Nexus Cockpit, the local trading desk. Every page
 and tool: Live, the chart with the indicator ports, Reviews, Backtest, Forward, Accounts, Statistics, Improve, Help and
 Settings. It starts with no setups and no trades. The only data it reads is the raw
-Kraken 1m history, and the account rules in `cockpit/data/settings.json`.
+Kraken 1m history, and the firm's account numbers in `cockpit/data/settings.json`. It holds no trading rules: it measures
+the chart, plays positions, and plays the account against the firm's target and floor.
 
 Everything is measured in R.
 
@@ -98,7 +99,7 @@ minutes, and the server says once an hour how far the history reaches. Everythin
   keeping it at once.
 - Everything this repo builds goes to `%LOCALAPPDATA%/nexus-trading-indicator/`: the logs, the market map and the detector's
   zone cache. The one constant is in `cockpit/server/data_home.py` and `cockpit/tools/data-home.js`.
-- The account rules (`settings.json`), the trader's reviewed trades, the journal, the candle cache of the chart and the screenshots
+- The firm's account numbers (`settings.json`), the trader's reviewed trades, the journal, the candle cache of the chart and the screenshots
   are in `cockpit/data`, which is never in git.
 
 ## Tests
