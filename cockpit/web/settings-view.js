@@ -49,6 +49,7 @@
             ${num("stRisk", "Risk a trade", "%", s.riskPct, 0.1, 5, 0.1, "1R, the loss when a stop is hit")}
             ${num("stPass", "Target", "%", acc.passPct, 1, 100, 0.5, "The gain that passes the evaluation")}
             ${num("stFloor", "Floor", "%", acc.floorPct, 1, 100, 0.5, "The loss that ends it")}
+            ${num("stDayLoss", "Daily loss limit", "%", acc.dayLossPct == null ? 3 : acc.dayLossPct, 0.1, 100, 0.5, "A day that loses this much ends it. The day starts at 00:00 Berlin")}
             <div class="field set-num set-wide"><label for="stStart">Evaluation started</label><div class="set-unit"><input id="stStart" type="date" value="${esc(acc.startAt ? new Date(acc.startAt).toISOString().slice(0, 10) : "")}" aria-describedby="stStartH"></div><p class="set-help" id="stStartH">Your account on Live counts from this day</p></div>
           </div>
           <p class="set-sum" id="stSum"></p>
@@ -159,7 +160,7 @@
     }
     const form = $("setTrading"); if (!form) return;
     const usd = (x) => Math.round(x).toLocaleString("en-US");
-    const sum = () => { const z = +$("stSize").value, r = +$("stRisk").value, p = +$("stPass").value, f = +$("stFloor").value; $("stSum").textContent = z > 0 ? `1R is ${usd((z * r) / 100)} USD. The evaluation passes at ${usd(z * (1 + p / 100))} USD and ends at ${usd(z * (1 - f / 100))} USD.` : ""; };
+    const sum = () => { const z = +$("stSize").value, r = +$("stRisk").value, p = +$("stPass").value, f = +$("stFloor").value, d = +$("stDayLoss").value; $("stSum").textContent = z > 0 ? `1R is ${usd((z * r) / 100)} USD. The evaluation passes at ${usd(z * (1 + p / 100))} USD. It ends at ${usd(z * (1 - f / 100))} USD, or on a day that loses ${usd((z * d) / 100)} USD.` : ""; };
     const count = () => { const n = form.querySelectorAll('input[name="coin"]:checked').length; $("stCoinsN").textContent = `${n} of ${COINS().length}.`; };
     sum(); count();
     let seq = 0;
@@ -167,7 +168,7 @@
       const my = ++seq;
       const body = {
         sounds: $("stSounds").checked, paused: $("stPaused").checked, riskPct: +$("stRisk").value,
-        account: { size: +$("stSize").value, passPct: +$("stPass").value, floorPct: +$("stFloor").value, ...($("stStart").value ? { startAt: $("stStart").value } : {}) }, // the firm's numbers and the account's first day
+        account: { size: +$("stSize").value, passPct: +$("stPass").value, floorPct: +$("stFloor").value, dayLossPct: +$("stDayLoss").value, ...($("stStart").value ? { startAt: $("stStart").value } : {}) }, // the firm's numbers and the account's first day
         coins: [...form.querySelectorAll('input[name="coin"]:checked')].map((i) => i.value),
         setups: [], // every validated setup (the list left the page)
       };

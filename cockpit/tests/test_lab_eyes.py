@@ -986,6 +986,13 @@ class Accuracy(unittest.TestCase):
             ),
             before,
         )
+        # the replay's moments menu reads two chart events before the order: a structure break that closed on the trade's
+        # own timeframe is marked, a break of another timeframe and every other moment is not
+        self.assertEqual(
+            [m["text"] for m in got if m.get("event") == "break"],
+            ["5m break of structure up", "5m change of character down"],
+        )
+        self.assertFalse([m for m in got if m.get("event") == "sweep"])
         # where the replay goes for a break: the close of the candle that broke
         self.assertEqual(
             [m["t"] for m in got if m["text"] == "5m change of character down"], [at]
@@ -1106,7 +1113,7 @@ class Fifteen(Accuracy):
             "price": 121.27,
         }
         got = [
-            (m["clock"], m["t"])
+            (m["clock"], m["t"], m.get("event"))
             for m in self.line(
                 rows=[r[:5] + [100] for r in rows],
                 market={"5m": {"events": [taken], "series": []}},
@@ -1114,8 +1121,8 @@ class Fifteen(Accuracy):
             if m["text"] == "Price took the Asia high"
         ]
         self.assertEqual(
-            got, [("09:08", at - 26 * MIN)]
-        )  # known at that minute's close
+            got, [("09:08", at - 26 * MIN, "sweep")]
+        )  # known at that minute's close, and marked for the replay's moments menu
         # the stress of 2026-10-13 (SOL 23 Sep): Nexus ends a session's line only outside a session of its name, so the map
         # said yesterday's Asia high was taken at 06:20 though today's Asia had traded over it at 05:40. The line says when
         # price went beyond it: the first minute from the session's end (06:00 here, the Asia of 4 Oct).

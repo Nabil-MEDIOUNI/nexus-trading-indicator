@@ -1,11 +1,13 @@
-"""The account: every trade the system entered, in the order they entered, played against the firm's two limits.
+"""The account (the bodyguard): every trade the system entered, in the order they entered, played against the firm's
+three limits.
 
 Each trade risks `riskPct` percent of the account's start and ends at R times it. When the account reaches its target
-(+10 percent) it passed, when it reaches its floor (-6 percent, the floor does not move) it failed. Either way a new account
-starts at that minute, and every account is kept with its trades (the Accounts page).
+(+10 percent) it passed. It failed when it reaches its floor (-6 percent, the floor does not move) or when one day loses
+`dayLossPct` (3 percent) of the balance that day started with. Either way a new account starts at that minute, and every
+account is kept with its trades (the Accounts page). It knows no other limit and picks no trade.
 
-The detector, the forward test and the backtest keep every trade and never read this module. It only reads their rows and
-never writes to them. The day here is the Berlin calendar day, used to say today's result.
+The detector, the forward test and the backtest (the scout) keep every trade and never read this module. It only reads
+their rows and never writes to them. The day is the Berlin calendar day, from midnight to midnight.
 
 One function for the page (Live), the alerts and the Accounts page.
 All amounts are in percent of the account's start.
@@ -18,6 +20,7 @@ DEFAULTS = {
     "riskPct": 1.0,  # what a trade risks, so R can be said in percent of the account
     "floorPct": -6.0,  # the firm's static floor
     "targetPct": 10.0,  # the firm's target that passes the account
+    "dayLossPct": 3.0,  # the firm's daily loss limit, of the balance the day started with
 }
 DAY = 86400000
 EPS = 1e-9
@@ -25,7 +28,7 @@ BERLIN = ZoneInfo("Europe/Berlin")
 
 
 def settings(account):
-    """The three numbers the account is played with. Any other key (an old settings file) is ignored."""
+    """The four numbers the account is played with. Any other key (an old settings file) is ignored."""
     out = dict(DEFAULTS)
     for k in DEFAULTS:
         v = (account or {}).get(k)
@@ -72,12 +75,13 @@ def _exit(f):
 
 class _Book:
     """The account in time order: its closed trades folded into the balance and the day once, its open trades kept, an
-    account that reaches its target or its floor closed and the next one started at that minute."""
+    account that reaches its target, its floor or the daily loss limit closed and the next one started at that minute."""
 
     def __init__(self, cfg, start=0):
         self.cfg = cfg
         self.open = []  # (trade, risk, account) still running
         self.eq = 0.0
+        self.day_eq = {}  # the balance each day started with (percent over the account's start)
         self.pnl_by_day = {}
         self.count = 0
         self.accounts = [self._new(1, start)]
@@ -89,6 +93,7 @@ class _Book:
             "start": start,
             "end": None,
             "result": None,
+            "endedBy": None,  # "target", "floor" or "dayLoss"
             "equityPct": 0.0,
             "peakPct": 0.0,
             "lowPct": 0.0,
@@ -125,23 +130,32 @@ class _Book:
             a["equityPct"] = round(a["equityPct"] + pnl, 4)
             return
         d = _day(x)
+        self.day_eq.setdefault(d, self.eq)
         self.eq += pnl
         self.pnl_by_day[d] = self.pnl_by_day.get(d, 0.0) + pnl
         a["equityPct"] = round(self.eq, 4)
         a["peakPct"] = round(max(a["peakPct"], self.eq), 4)
         a["lowPct"] = round(min(a["lowPct"], self.eq), 4)
-        done = (
-            "passed"
+        by = (
+            "target"
             if self.eq >= self.cfg["targetPct"] - EPS
-            else "failed"
+            else "floor"
             if self.eq <= self.cfg["floorPct"] + EPS
+            else "dayLoss"
+            if self.day_lost(d) >= self.cfg["dayLossPct"] - EPS
             else None
         )
-        if done:
-            a.update(end=x, result=done)
+        if by:
+            a.update(end=x, result="passed" if by == "target" else "failed", endedBy=by)
             self.accounts.append(self._new(a["n"] + 1, x))
             self.eq = 0.0
+            self.day_eq = {}
             self.pnl_by_day = {}
+
+    def day_lost(self, d):
+        """What day d lost so far, in percent of the balance the day started with (0 when the day is up)."""
+        start_eq = self.day_eq.get(d, self.eq)
+        return max(0.0, (start_eq - self.eq) * 100.0 / (100.0 + start_eq))
 
     def state(self, t):
         """The account at minute t (t never goes back): its balance and today's result."""
@@ -159,6 +173,7 @@ class _Book:
         return {
             "equity": self.eq,
             "day": self.pnl_by_day.get(_day(t), 0.0),
+            "lost": self.day_lost(_day(t)),
             "risk": self.cfg["riskPct"],
         }
 
@@ -210,11 +225,13 @@ def book(items, account=None, now=None, start=None, rank=None):
         "equityPct": round(s["equity"], 4),
         "targetPct": cfg["targetPct"],
         "floorPct": cfg["floorPct"],
+        "dayLossPct": cfg["dayLossPct"],
         "riskPct": s["risk"],
         "today": {
             "dayStart": day_start(now) if now else None,
             "nextDay": next_day(now) if now else None,
             "resultPct": round(s["day"], 4),
+            "lostPct": round(s["lost"], 4),  # of the balance the day started with
         },
         "open": len(b.open),
         "openIds": [f["id"] for f, _, _ in b.open],

@@ -752,6 +752,40 @@ test.describe("the desk", () => {
     await expect(page.locator(".rp-tiles-vs")).toHaveCount(0); // one source: one value a tile
   });
 
+  test("Statistics filters by the style label of a trade (how long it was held), and Help says the scout, the bodyguard and the firm's three limits", async ({ page }) => {
+    // the trader, 2026-11-17: the styles as names only, worked out from the holding time. No switch in the top bar
+    await home(page); await seed(page);
+    await page.goto(`/stats?asof=${ASOF}`);
+    await page.locator('.rp-src [data-src="system"]').click();
+    const all = await page.evaluate(() => fetch("/api/reports/trades").then((r) => r.json()).then((j) => j.trades.map((t) => ({ source: t.source, entryTime: t.entryTime, style: NexusHoldingStyle.of(t.entryTime, t.exitAt) }))));
+    const from = Math.min(...all.filter((t) => t.source === "forward").map((t) => t.entryTime));
+    const counted = all.filter((t) => t.source === "forward" || !(t.entryTime >= from));
+    expect(counted.length).toBeGreaterThan(0);
+    await expect(page.locator("#rpStyle option")).toHaveText(["Any style", "Scalping", "Day trading", "Swing trading"]);
+    await expect(page.locator("#rpN")).toContainText(String(counted.length));
+    for (const k of ["scalp", "day", "swing"]) {
+      const n = counted.filter((t) => t.style === k).length;
+      await page.selectOption("#rpStyle", k);
+      if (n) await expect(page.locator("#rpN")).toContainText(String(n)); else await expect(page.locator(".rp-empty")).toContainText(/^No (Scalping|Day trading|Swing trading) trade here\.$/);
+      await expect(page.locator("#rpStyle")).toHaveValue(k); // the choice stays through the repaint
+    }
+    expect(counted.filter((t) => t.style).length).toBe(counted.length); // every counted trade has a label
+    await page.selectOption("#rpStyle", "");
+    await expect(page.locator("#rpN")).toContainText(String(counted.length));
+    await expect(page.locator("#styleSeg, #styleSelect, .style-switch")).toHaveCount(0);
+    // Help: the scout and the bodyguard, in words, with the three limits and no limit of the trader's own
+    await page.goto(`/help/scout-and-bodyguard?asof=${ASOF}`);
+    const pane = page.locator('#helpBody [data-help-pane="parts"]');
+    await expect(pane.locator("h2")).toHaveText("Scout and bodyguard");
+    await expect(pane.locator(".hc-steps li b")).toHaveText(["The scout.", "The bodyguard.", "The firm's limits.", "One way."]);
+    await expect(pane).toContainText("passes at +10%");
+    await expect(pane).toContainText("floor of -6%");
+    await expect(pane).toContainText("loses 3% of the balance that day started with");
+    await expect(pane.locator("svg")).toHaveCount(0);
+    for (const gone of [/one trade at a time/i, /1% a day/i, /take, wait/i, /brake/i]) await expect(pane).not.toContainText(gone);
+    await expect(page.locator('#helpNav [data-help-part="parts"]')).toHaveAttribute("aria-current", "page");
+  });
+
   test("the top bar's chip always says whether the system works: Live, catching up, an error, late, the server gone", async ({ page }) => {
     // the trader: "an indication that the live detection is actually working ... if there's a warning or an error, I would know"
     let st = null, down = false;
@@ -2110,11 +2144,11 @@ test.describe("the desk", () => {
     const H = 3600000, t0 = ASOF - 20 * 24 * H;
     const tr = (k, coin, side, R, family) => ({ id: "x" + k, coin, tf: "5m", side, family, orderAt: t0 + k * 30 * H, exitAt: R == null ? null : t0 + k * 30 * H + 3 * H, R, pnlPct: R });
     return {
-      state: { targetPct: 10, floorPct: -6, today: { dayStart: ASOF - 5 * H } },
+      state: { targetPct: 10, floorPct: -6, dayLossPct: 3, today: { dayStart: ASOF - 5 * H } },
       accounts: [
         { n: 3, start: ASOF - 6 * 24 * H, end: null, result: null, equityPct: 2.35, peakPct: 3.1, lowPct: -1.2, trades: [tr(14, "BTC", 1, 1.5, "London Asia sweep, wick fill"), tr(15, "ETH", -1, -1, "London Asia sweep"), tr(16, "SOL", 1, null, "London Asia sweep")] },
         { n: 2, start: t0, end: ASOF - 6 * 24 * H, result: "passed", equityPct: 10.2, peakPct: 10.2, lowPct: -2.4, trades: [tr(1, "XRP", 1, 1.5, "Setup A")] },
-        { n: 1, start: t0 - 30 * 24 * H, end: t0, result: "failed", equityPct: -6.1, peakPct: 1.5, lowPct: -6.1, trades: [] },
+        { n: 1, start: t0 - 30 * 24 * H, end: t0, result: "failed", endedBy: "dayLoss", equityPct: -3.1, peakPct: 1.5, lowPct: -3.1, trades: [] },
       ],
     };
   })();
@@ -2125,6 +2159,16 @@ test.describe("the desk", () => {
     await page.route(/\/api\/accounts$/, (r) => r.fulfill({ json: ACCOUNTS }));
     await page.goto(`/accounts?asof=${ASOF}`);
     await expect(page.locator("#accountsBody tr.ac-trade").first()).toBeVisible();
+    // the firm's three limits: the target and the floor in their tiles, the daily loss limit under Today, and an account
+    // that a day's loss ended says so
+    await expect(page.locator("#accountsBody > .rp-tiles")).toContainText("target +10%");
+    await expect(page.locator("#accountsBody > .rp-tiles")).toContainText("floor -6%");
+    await expect(page.locator("#accountsBody > .rp-tiles")).toContainText("daily loss limit 3%");
+    await expect(page.locator("#accountsBody tr.ac-row .pill")).toHaveText(["Running", "Passed", "Daily loss limit"]);
+    // by style: the closed trades by how long they were held (each of these three hours: Day trading)
+    await expect(page.locator("#acByStyle tbody tr th")).toHaveText(["Day trading"]);
+    await expect(page.locator('#acByStyle tr[data-style="day"] td').first()).toHaveText("3");
+    await expect(page.locator("#accountsBody tr.ac-trade .ac-sty").first()).toHaveText("Day trading");
     expect(await page.evaluate(() => document.documentElement.classList.contains("lab-on"))).toBe(false);
     const left = await page.locator("#accountsBody h2").evaluate((e) => e.getBoundingClientRect().left);
     expect(left).toBeGreaterThanOrEqual(12);

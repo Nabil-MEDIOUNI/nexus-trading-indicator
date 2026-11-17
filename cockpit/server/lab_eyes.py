@@ -1226,7 +1226,8 @@ def moments(trade, chart, m1, by_tf=None, market=None):
       the chart at the entry (chart): the names of the levels and the FVGs
     Each: t (where the replay goes: the close of that candle), clock (Berlin time, of the candle itself), part (context,
     before, entry, during, exit, after), kind (structure, level, ema, volume, fvg, trade) and text, in plain words with no
-    prices. A session still running has no level yet; the trader's own lines and break lines are left out."""
+    prices. Two chart events before the order carry an "event" the replay's moments menu reads: "sweep" (price took a
+    session's high or low) and "break" (a structure break closed on the trade's own timeframe). A session still running has no level yet; the trader's own lines and break lines are left out."""
     chart = chart or {}
     m1 = m1 or []
     at = order_at(
@@ -1271,10 +1272,11 @@ def moments(trade, chart, m1, by_tf=None, market=None):
     day = berlin(at)[:-6]
     out = []
 
-    def add(t, part, kind, text, shown=None):
+    def add(t, part, kind, text, shown=None, event=None):
         shown = t if shown is None else shown
         out.append(
             {
+                **({"event": event} if event else {}),
                 "t": int(t),
                 "clock": berlin(shown, day=berlin(shown)[:-6] != day),
                 "part": part,
@@ -1437,6 +1439,7 @@ def moments(trade, chart, m1, by_tf=None, market=None):
             "structure",
             f"{TF_SAY[tfk]} {BREAKS[x['kind']]} {WAY.get(x.get('dir'), '')}".strip(),
             shown=x["drawnAt"],
+            event="break" if part == "before" and tfk == tf else None,
         )
 
     took = []
@@ -1506,6 +1509,7 @@ def moments(trade, chart, m1, by_tf=None, market=None):
                 "level",
                 f"Price took the {SESSION_SAY.get(x.get('key'), x.get('key'))} {x.get('side')}",
                 shown=t,
+                event="sweep",
             )
         # the EMA channel's last turn, on the trade's timeframe
         ser = [
@@ -1536,6 +1540,7 @@ def moments(trade, chart, m1, by_tf=None, market=None):
                     "structure",
                     f"{ctf} {kind} {br.get('direction') or ''}".strip(),
                     shown=t,
+                    event="break",
                 )
     # ---- the entry, and what it sits in
     who = "The rules" if trade.get("source") == "rules" else "You"

@@ -282,7 +282,7 @@ const LabView = (function () {
   // 2026-11-08, device round 4: an empty Forward, Live or Backtest list says why it is empty and what fills it, centred in
   // its frame on a phone and a tablet, in the trade's place from 1280 (the list keeps the title only)
   let listEmpty = false, lastEmptyKey = "";
-  const filtersOn = () => !!($("labSearch").value.trim() || $("labWhen").value || ["labKz", "labTf", "labSetup", "labResult", "labYear", "labCoin", "labSide", "labDays"].some((id) => $(id).value));
+  const filtersOn = () => !!($("labSearch").value.trim() || $("labWhen").value || ["labKz", "labTf", "labSetup", "labResult", "labYear", "labCoin", "labSide", "labDays", "labStyle"].some((id) => $(id).value));
   const EMPTY = {
     forward: ["pulse", "No forward trade yet", "Each trade the detector closes live shows here. The detector starts with the play button at the top."],
     live: ["live", "No live trade now", "The trades the detector is forming or holding show here while it runs."],
@@ -292,9 +292,12 @@ const LabView = (function () {
     const [icon, title, why] = filtersOn() ? ["filter", "No trade matches these filters", "Clear the filters or pick another date."] : EMPTY[filter.kind] || EMPTY.backtest;
     return `<div class="lab-empty-state"><span class="lab-empty-ic">${ICN(icon)}</span><p class="t">${esc(title)}</p><p class="why">${esc(why)}</p>${filtersOn() ? '<button type="button" class="btn sm" data-lab-clear-all>Clear the filters</button>' : ""}</div>`;
   }
+  // the style label of a trade with a result, from how long it was held (engine/holding-style.js). A filter of Backtest and
+  // Forward, and a word beside the result
+  const styleOf = (f) => (f && f.result && Number.isFinite(f.result.R) ? NexusHoldingStyle.of(f.orderAt, f.result.at) : null);
   function filteredFound(anyResult, anyDate) {
     const q = $("labSearch").value.trim().toLowerCase(), kz = $("labKz").value, tf = $("labTf").value, st = filter.found, su = $("labSetup").value;
-    const rng = anyDate ? null : whenRange(), res = anyResult ? "" : $("labResult").value, yr = $("labYear").value, coin = $("labCoin").value, side = $("labSide").value, days = $("labDays").value;
+    const rng = anyDate ? null : whenRange(), res = anyResult ? "" : $("labResult").value, yr = $("labYear").value, coin = $("labCoin").value, side = $("labSide").value, days = $("labDays").value, sty = filter.kind === "live" ? "" : $("labStyle").value;
     // the live list holds exactly the rows Live's table shows (the same fold: a family's variants once, one reading a take)
     const liveShown = filter.kind === "live" && typeof TodayView !== "undefined" && TodayView.fold
       ? new Set(TodayView.fold((found || []).filter((f) => f.source === "live" && !(f.result && Number.isFinite(f.result.R)) && f.live && f.live.state !== "closed" && f.live.state !== "expired" && knownFamily(f)), (f) => { const r = rankOf(f); return r ? r.rank : 1e9; }).map((f) => f.id))
@@ -321,6 +324,7 @@ const LabView = (function () {
       if (coin && f.coin !== coin) return false;
       if (side && f.side !== +side) return false;
       if (days && (days === "weekend") !== weekendOf(f.orderAt)) return false;
+      if (sty && styleOf(f) !== sty) return false;
       if (filter.kind === "live" && liveShown && !liveShown.has(f.id)) return false; // the rows Live's table shows, no more
       if (kz && (kz === "none" ? !/^Out/.test(f.kz) : KZ_NAMES[f.kz] !== kz)) return false;
       if (tf && f.tf !== tf) return false;
@@ -625,7 +629,7 @@ const LabView = (function () {
       ${ticketHtml(f)}
       ${f.live && ["near", "forming", "entry", "active"].includes(f.live.state) ? "" : false ? `<p class="lab-outcome"><span class="lab-res">Forming since ${esc(hhmm.format(new Date(f.live.since || f.orderAt)))}</span><span class="k"> ${f.plan && f.plan.entry > 0 ? "planned: the position if the turn closed now" : f.plan && f.plan.level > 0 ? `the level taken: ${esc(price(f.plan.level))}` : "no position yet, the confirmation has not closed"}</span></p>${f.plan && f.plan.entry > 0 ? `<div class="lab-nums lab-planned">${numsHtml({ entry: f.plan.entry, stop: f.plan.stop, target: f.plan.target })}</div>` : ""}` : pos && pos.entry > 0 ? `<div class="lab-nums">${numsHtml(pos)}</div>` : ""}
       ${leadHtml(f)}${sameTakeHtml(f)}
-      ${f.result ? `<p class="lab-outcome"><span class="lab-res ${resultClass(f.result)}">${resultText(f.result)}</span>${f.result.at ? `<span class="k"> ${esc(berlin.format(new Date(f.result.at)))}</span>` : ""}</p><p class="lab-check" id="labCheck" role="status" aria-live="polite">${checkHtml(checks.get(f.id))}</p>` : ""}
+      ${f.result ? `<p class="lab-outcome"><span class="lab-res ${resultClass(f.result)}">${resultText(f.result)}</span>${f.result.at ? `<span class="k"> ${esc(berlin.format(new Date(f.result.at)))}</span>` : ""}${styleOf(f) ? `<span class="k" id="labStyleOf" data-style="${styleOf(f)}">, ${esc(NexusHoldingStyle.name(styleOf(f)))}</span>` : ""}</p><p class="lab-check" id="labCheck" role="status" aria-live="polite">${checkHtml(checks.get(f.id))}</p>` : ""}
       ${facts || f.study ? `<section class="lab-sec"><h4 class="lab-sec-h">What happened</h4>${facts ? `<ol class="lab-redo-lines">${facts}</ol>` : ""}${f.study ? `<p class="k">${esc(f.study)}</p>` : ""}</section>` : ""}
       ${f.claude && f.claude.why ? `<section class="lab-sec"><h4 class="lab-sec-h">${f.adjusted ? "Claude's view of the order as found, before the stop was adjusted" : "Claude's view"}</h4><p class="lab-story">${f.claude.verdict === "TAKE" ? "Worth your look" : "Claude would skip it"}: ${esc(f.claude.why)}</p>${f.claude.against && f.claude.against !== "none" ? `<p class="k">Against it: ${esc(f.claude.against)}</p>` : ""}</section>` : ""}
 `;
@@ -664,7 +668,7 @@ const LabView = (function () {
     $("labFoundRow").hidden = !isFound() || !!filter.kind; // Forward and Backtest need no New, Taken or Not mine
     $("labStateRow").hidden = isFound(); $("labNewBtn").hidden = isFound(); $("labLockRow").hidden = isFound() || filter.state !== "todo"; // the Lock row belongs to To review
     $("labGrade").hidden = isFound(); for (const el of document.querySelectorAll("#labTab [data-found-only]")) el.hidden = !isFound(); if (!isFound()) $("labCountSum").hidden = true; for (const o of $("labSort").options) o.hidden = isFound() && o.value === "grade";
-    const n = ["labGrade", "labKz", "labTf", "labSetup", "labResult", "labYear", "labCoin", "labSide", "labDays"].filter((id) => $(id).value && !$(id).hidden).length + ($("labSort").value !== "new" ? 1 : 0);
+    const n = ["labGrade", "labKz", "labTf", "labSetup", "labResult", "labYear", "labCoin", "labSide", "labDays", "labStyle"].filter((id) => $(id).value && !$(id).hidden).length + ($("labSort").value !== "new" ? 1 : 0);
     $("labFiltersOn").textContent = n ? String(n) : "";
   }
   // every list reads by day, the newest first: a day row between the days with the day's won, lost and R (its trades
@@ -1576,6 +1580,11 @@ const LabView = (function () {
     const out = [{ label: Number.isFinite(t.orderAt) ? "Order set, by you" : t.source === "mine" ? "Order set, at the start" : "The entry", time: orderOf(t), current: true }];
     if (Number.isFinite(t.orderAt) && t.orderAt !== t.entryTime) out.push({ label: "The position's start", time: t.entryTime });
     if (rd && Number.isFinite(rd.fill)) out.push({ label: "Filled", time: rd.fill });
+    // two chart events before the order, from the line of moments (server/lab_eyes.py marks them): the last time price
+    // took a session's high or low, and the last structure break that closed on the trade's own timeframe
+    const last = (ev) => ((rd && rd.moments) || []).filter((m) => m.event === ev && Number.isFinite(m.t) && m.t <= orderOf(t)).pop();
+    const sw = last("sweep"); if (sw) out.push({ label: "Sweep", time: sw.t, tip: sw.text });
+    const br = last("break"); if (br) out.push({ label: "Structure break closed", time: br.t, tip: br.text });
     return out.sort((a, b) => a.time - b.time);
   }
   const handlers = {
@@ -1856,7 +1865,7 @@ const LabView = (function () {
   });
   const source = () => ({ source: filter.source, found: filter.found, kind: filter.kind });
   // each list keeps its own filters (the forward test, the backtest, the reviews); a list opens with any result, all trades
-  const FILTER_IDS = ["labGrade", "labKz", "labTf", "labSort", "labSetup", "labResult", "labYear", "labCoin", "labSide", "labDays", "labWhen", "labFrom", "labTo"];
+  const FILTER_IDS = ["labGrade", "labKz", "labTf", "labSort", "labSetup", "labResult", "labYear", "labCoin", "labSide", "labDays", "labStyle", "labWhen", "labFrom", "labTo"];
   const listFilters = {};
   function swapFilters(from, to) {
     listFilters[from || "reviews"] = Object.fromEntries(FILTER_IDS.map((id) => [id, $(id).value]));
@@ -1888,13 +1897,13 @@ const LabView = (function () {
     if (!(e.target.closest && e.target.closest("[data-lab-clear-all]"))) return;
     $("labSearch").value = ""; $("labWhen").value = ""; $("labRange").hidden = true; $("labClear").click();
   });
-  $("labClear").addEventListener("click", () => { for (const id of ["labGrade", "labKz", "labTf", "labSetup", "labResult", "labYear", "labCoin", "labSide", "labDays"]) $(id).value = ""; $("labSort").value = "new"; refilter(); });
+  $("labClear").addEventListener("click", () => { for (const id of ["labGrade", "labKz", "labTf", "labSetup", "labResult", "labYear", "labCoin", "labSide", "labDays", "labStyle"]) $(id).value = ""; $("labSort").value = "new"; refilter(); });
   document.addEventListener("click", (e) => { const d = document.querySelector("#labTab .lab-more"); if (d && d.open && !d.contains(e.target)) d.open = false; });
   document.addEventListener("keydown", (e) => { const d = document.querySelector("#labTab .lab-more"); if (e.key === "Escape" && d && d.open) { d.open = false; d.querySelector("summary").focus(); } });
   // the date menu and its range
   $("labWhen").addEventListener("change", () => { $("labRange").hidden = $("labWhen").value !== "range"; if ($("labWhen").value === "range" && !$("labFrom").value) { const d = bDay.format(new Date()); $("labFrom").value = d; $("labTo").value = d; } refilter(); });
   for (const id of ["labFrom", "labTo"]) $(id).addEventListener("change", refilter);
-  for (const id of ["labGrade", "labKz", "labTf", "labSort", "labSetup", "labResult", "labYear", "labCoin", "labSide", "labDays"]) $(id).addEventListener("change", refilter);
+  for (const id of ["labGrade", "labKz", "labTf", "labSort", "labSetup", "labResult", "labYear", "labCoin", "labSide", "labDays", "labStyle"]) $(id).addEventListener("change", refilter);
   $("labSearch").addEventListener("input", refilter);
   $("labNewBtn").addEventListener("click", openNew);
   $("labBinLink").addEventListener("click", () => { filter.source = filter.source === "bin" ? "all" : "bin"; paintList(); const first = filtered(false)[0]; if (first) select(first.id); });

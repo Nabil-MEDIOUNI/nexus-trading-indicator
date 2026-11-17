@@ -399,6 +399,13 @@ test.describe("the old address and the Plan", () => {
     await page.goto("/settings/trading?asof=1789806660000");
     await expect(page.locator("#setTrading")).toBeVisible();
     await expect(page.locator("#stSounds")).toBeChecked();
+    // the firm's three limits: the target, the floor and the daily loss limit, and what they are in dollars
+    await expect(page.locator("#stPass")).toHaveValue("10");
+    await expect(page.locator("#stFloor")).toHaveValue("6");
+    await expect(page.locator("#stDayLoss")).toHaveValue("3");
+    await expect(page.locator('label[for="stDayLoss"]')).toHaveText("Daily loss limit");
+    await expect(page.locator("#stSum")).toHaveText("1R is 50 USD. The evaluation passes at 5,500 USD. It ends at 4,700 USD, or on a day that loses 150 USD.");
+    await page.locator("#stDayLoss").fill("4");
     await page.locator("#stSounds").uncheck();
     await page.locator("#stRisk").fill("0.5");
     // every coin shows checked when all are watched; keep two
@@ -411,6 +418,8 @@ test.describe("the old address and the Plan", () => {
     await page.reload();
     await expect(page.locator("#stSounds")).not.toBeChecked();
     await expect(page.locator("#stRisk")).toHaveValue("0.5");
+    await expect(page.locator("#stDayLoss")).toHaveValue("4");
+    expect(await page.evaluate(() => fetch("/api/lab/findings?live=1&brief=1").then((r) => r.json()).then((j) => j.book.dayLossPct))).toBe(4); // the account is played with it
     await expect(page.locator('#stCoins input:checked')).toHaveCount(2);
     expect(await page.evaluate(() => NexusAlerts.settings.coins)).toEqual(["BTC", "SOL"]);
     // the refusal reads in plain words and nothing changes

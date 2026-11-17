@@ -1,5 +1,6 @@
-"""The account: every trade the system entered is played in entry order against the firm's two limits, the target that
-passes the account and its static floor. Nothing else decides: no day stop, no cap on open trades, no brake."""
+"""The account: every trade the system entered is played in entry order against the firm's three limits, the target
+that passes the account, its static floor and its daily loss limit. Nothing else decides: no limit of the trader's own, no
+cap on open trades, no brake."""
 
 import unittest
 
@@ -39,6 +40,7 @@ def forming(i, coin, setup="A, x"):
 
 
 ONE = {"riskPct": 1.0}
+LATE = DAY0 + 200 * M  # later the same day, after every trade of a test closed
 
 
 class EveryTradeIsPlayed(unittest.TestCase):
@@ -72,10 +74,14 @@ class EveryTradeIsPlayed(unittest.TestCase):
     def test_the_state_holds_the_firms_numbers_and_no_limit_of_the_trader(self):
         b = TB.book([t(1, "BTC", 0)], ONE)
         st = b["state"]
-        self.assertEqual((st["targetPct"], st["floorPct"]), (10.0, -6.0))
+        self.assertEqual(
+            (st["targetPct"], st["floorPct"], st["dayLossPct"]), (10.0, -6.0, 3.0)
+        )
         for gone in ("brake", "".join(("max", "Open"))):
             self.assertNotIn(gone, st)
-        self.assertEqual(sorted(st["today"]), ["dayStart", "nextDay", "resultPct"])
+        self.assertEqual(
+            sorted(st["today"]), ["dayStart", "lostPct", "nextDay", "resultPct"]
+        )
 
     def test_old_settings_keys_are_ignored(self):
         old = {
@@ -84,13 +90,14 @@ class EveryTradeIsPlayed(unittest.TestCase):
             "".join(("max", "Open")): 1,
             "brakeAtPct": -1,
             "brakeRiskPct": 0.1,
-            "hardDayPct": 0.1,
+            "hardDayPct": 0.1,  # the daily loss limit's old name: only dayLossPct is read
         }
         rows = [t(1, "BTC", 0, -1, 30), t(2, "ETH", 5), t(3, "SOL", 40)]
         b = TB.book(rows, old)
         self.assertEqual([b["marks"][r["id"]]["book"] for r in rows], [True] * 3)
         self.assertEqual(
-            TB.settings(old), {"riskPct": 1.0, "floorPct": -6.0, "targetPct": 10.0}
+            TB.settings(old),
+            {"riskPct": 1.0, "floorPct": -6.0, "targetPct": 10.0, "dayLossPct": 3.0},
         )
 
     def test_every_forming_trade_with_a_position_is_next(self):
@@ -127,7 +134,7 @@ class PassAndFloor(unittest.TestCase):
         later = t(9, "BTC", 5 * 30)
         b = TB.book(wins + [later], ONE)
         a = b["accounts"]
-        self.assertEqual(a[0]["result"], "passed")
+        self.assertEqual((a[0]["result"], a[0]["endedBy"]), ("passed", "target"))
         self.assertEqual(a[0]["end"], wins[3]["result"]["at"])
         self.assertEqual(len(a[0]["trades"]), 4)
         self.assertEqual(a[1]["start"], a[0]["end"])
@@ -136,15 +143,75 @@ class PassAndFloor(unittest.TestCase):
         self.assertEqual(b["state"]["equityPct"], 0.0)
 
     def test_an_account_that_reaches_its_floor_closes_and_the_next_starts(self):
-        # six losses in one day: at -6 the account ends, and the seventh trade is the next account's
-        rows = [t(i, "BTC", i * 30, -1, i * 30 + 5) for i in range(9)]
+        # six losses, one a day: at -6 the account ends, and the seventh trade is the next account's
+        rows = [t(i, "BTC", i * 1440, -1, i * 1440 + 5) for i in range(9)]
         b = TB.book(rows, ONE)
         a0 = b["accounts"][0]
-        self.assertEqual(a0["result"], "failed")
+        self.assertEqual((a0["result"], a0["endedBy"]), ("failed", "floor"))
         self.assertEqual(a0["lowPct"], -6.0)
         self.assertEqual(len(a0["trades"]), 6)
         self.assertEqual(b["accounts"][1]["start"], rows[5]["result"]["at"])
         self.assertEqual(b["marks"][rows[6]["id"]]["account"], 2)
+
+    def test_a_day_that_loses_the_daily_limit_ends_the_account_and_the_next_starts(
+        self,
+    ):
+        # three losses of 1 percent in one Berlin day: the day lost 3 percent of the balance it started with
+        rows = [t(i, "BTC", i * 30, -1, i * 30 + 5) for i in range(5)]
+        b = TB.book(rows, ONE, now=LATE)
+        a0 = b["accounts"][0]
+        self.assertEqual((a0["result"], a0["endedBy"]), ("failed", "dayLoss"))
+        self.assertEqual(a0["equityPct"], -3.0)
+        self.assertEqual(a0["end"], rows[2]["result"]["at"])
+        self.assertEqual(len(a0["trades"]), 3)
+        self.assertEqual(b["accounts"][1]["start"], a0["end"])
+        self.assertEqual(b["marks"][rows[3]["id"]]["account"], 2)
+        # the next account starts its own day at zero: two more losses do not end it
+        self.assertEqual(b["state"]["account"], 2)
+        self.assertEqual(b["state"]["equityPct"], -2.0)
+        self.assertEqual(b["state"]["today"]["lostPct"], 2.0)
+
+    def test_the_daily_loss_is_measured_from_the_balance_the_day_started_with(self):
+        mid = (TB.next_day(DAY0) - DAY0) // M  # minutes to the next Berlin midnight
+        # the day before: two losses (2 percent, under the limit). The new day: two wins, then losses
+        before = [
+            t(i, "BTC", mid - 200 + i * 30, -1, mid - 190 + i * 30) for i in range(2)
+        ]
+        wins = [
+            t(10 + i, "ETH", mid + 10 + i * 30, 2, mid + 20 + i * 30) for i in range(2)
+        ]
+        # the day started at -2 and stands at +2: three losses bring it to -1, which is 1.02 percent under its start
+        losses = [
+            t(20 + i, "SOL", mid + 100 + i * 30, -1, mid + 110 + i * 30)
+            for i in range(3)
+        ]
+        b = TB.book(before + wins + losses, ONE, now=DAY0 + (mid + 600) * M)
+        self.assertEqual(len(b["accounts"]), 1)
+        self.assertEqual(b["state"]["equityPct"], -1.0)
+        self.assertEqual(b["state"]["today"]["lostPct"], 0.0)  # the day is up 1 point
+        # two more losses: -3 against a day that started at -2 is 1.0204 percent of 98, still the same account
+        more = [
+            t(30 + i, "XRP", mid + 300 + i * 30, -1, mid + 310 + i * 30)
+            for i in range(2)
+        ]
+        b = TB.book(before + wins + losses + more, ONE, now=DAY0 + (mid + 600) * M)
+        self.assertEqual(len(b["accounts"]), 1)
+        self.assertEqual(b["state"]["today"]["lostPct"], 1.0204)
+        # a loss spread over two days never counts as one day: 2 yesterday and 2 today is the same account
+        two = [
+            t(40 + i, "ADA", mid + 10 + i * 30, -1, mid + 20 + i * 30) for i in range(2)
+        ]
+        b = TB.book(before + two, ONE, now=DAY0 + (mid + 600) * M)
+        self.assertEqual(len(b["accounts"]), 1)
+        self.assertEqual(b["state"]["equityPct"], -4.0)
+
+    def test_the_daily_limit_is_the_settings_number(self):
+        rows = [t(i, "BTC", i * 30, -1, i * 30 + 5) for i in range(5)]
+        b = TB.book(rows, {"riskPct": 1.0, "dayLossPct": 5.0}, now=LATE)
+        self.assertEqual(b["accounts"][0]["endedBy"], "dayLoss")
+        self.assertEqual(len(b["accounts"][0]["trades"]), 5)
+        b = TB.book(rows[:4], {"riskPct": 1.0, "dayLossPct": 5.0}, now=LATE)
+        self.assertEqual(len(b["accounts"]), 1)
 
     def test_a_trade_still_open_when_its_account_ends_settles_into_that_account(self):
         rows = [t(i, f"C{i}", i * 30, 2.5, i * 30 + 10) for i in range(4)]

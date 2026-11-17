@@ -200,7 +200,7 @@ const NexusAlerts = (function () {
   let liveFirst = true;
   // ---- the trader's settings: sounds, the coins watched and the setups active decide what is said out loud;
   // the Plan filters its coins by them. Settings saves them and says "nexus-settings"; the defaults until they are read.
-  let settings = { sounds: true, coins: [], setups: [], riskPct: 1, account: { size: 5000, passPct: 10, floorPct: 6 } };
+  let settings = { sounds: true, coins: [], setups: [], riskPct: 1, account: { size: 5000, passPct: 10, floorPct: 6, dayLossPct: 3 } };
   async function loadSettings() { try { settings = (await api("GET", "/api/settings")).settings || settings; } catch (e) { /* the defaults */ } return settings; }
   document.addEventListener("nexus-settings", (e) => { if (e.detail && e.detail.settings) { settings = e.detail.settings; paintMute(); } });
   const stem = (s) => String(s || "").toLowerCase().replace(/ \((forming|near)\)$/, "").replace(/,\s*target.*$/, "");

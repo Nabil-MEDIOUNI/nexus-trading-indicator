@@ -194,7 +194,8 @@ _drawings_lock = threading.Lock()
 
 
 # ---- the trader's settings: one file, read by the pages (sounds, the coins watched, the setups active) and
-# shown in Settings. The account holds the firm's numbers only: its size, the gain that passes it and its static floor.
+# shown in Settings. The account holds the firm's numbers only: its size, the gain that passes it, its static floor and
+# its daily loss limit.
 # A key the file still has from before (a day stop, a cap) is ignored, never an error.
 SETTINGS_FILE = os.path.join(JOURNAL_DIR, "settings.json")
 SETTINGS_DEFAULTS = {
@@ -203,6 +204,7 @@ SETTINGS_DEFAULTS = {
         "size": 5000,
         "passPct": 10,
         "floorPct": 6,
+        "dayLossPct": 3,  # the firm's daily loss limit, of the balance the day started with
         # the evaluation's first day (its first minute, set by the trader or the account's first day)
         "startAt": None,
     },
@@ -299,6 +301,7 @@ def set_settings(body):
                 "size": (100, 10000000),
                 "passPct": (1, 100),
                 "floorPct": (1, 100),
+                "dayLossPct": (0.1, 100),
             }
             for k, (lo, hi) in lim.items():
                 if k in a:
@@ -772,6 +775,7 @@ def account_brief():
         "equityPct": st["equityPct"],
         "targetPct": st["targetPct"],
         "floorPct": st["floorPct"],
+        "dayLossPct": st["dayLossPct"],
         "todayPct": round(today_pct, 4),
         "open": st["open"],
     }
@@ -917,13 +921,14 @@ def archived(f):
 
 
 def book_config():
-    """The account's numbers from the settings: the risk a trade, the firm's target and its floor."""
+    """The account's numbers from the settings: the risk a trade, the firm's target, floor and daily loss limit."""
     st = load_settings()
     a = st.get("account") or {}
     return {
         "riskPct": float(st.get("riskPct") or trader_book.DEFAULTS["riskPct"]),
         "floorPct": -float(a.get("floorPct") or 6),
         "targetPct": float(a.get("passPct") or 10),
+        "dayLossPct": float(a.get("dayLossPct") or 3),
     }
 
 

@@ -1735,6 +1735,36 @@ test.describe("the Lab", () => {
     expect((await trades(page))[0].entryChart.moment).toBe(new Date(at).toISOString().slice(0, 16) + "Z");
   });
 
+  test("the replay's moments menu holds two chart events before the order: the last sweep and the last structure break that closed", async ({ page, app }) => {
+    // read from the line of moments (server/lab_eyes.py marks them), with no checklist: plain chart events
+    seed(app, 1);
+    const entry = AT - 900000, M = 60000;
+    const line = [
+      { t: entry - 50 * M, clock: "07:25", part: "before", kind: "level", text: "Price took the Asia low", event: "sweep" },
+      { t: entry - 40 * M, clock: "07:35", part: "before", kind: "structure", text: "15m break of structure down", event: "break" },
+      { t: entry - 20 * M, clock: "07:55", part: "before", kind: "level", text: "Price took the Asia high", event: "sweep" },
+      { t: entry - 15 * M, clock: "08:00", part: "before", kind: "structure", text: "15m change of character up", event: "break" },
+      { t: entry - 10 * M, clock: "08:05", part: "before", kind: "structure", text: "1H break of structure up" }, // another timeframe: no event
+      { t: entry, clock: "08:15", part: "entry", kind: "trade", text: "The rules bought" },
+      { t: entry + 20 * M, clock: "08:35", part: "during", kind: "level", text: "Price took the London high", event: "sweep" }, // after the order: not offered
+    ];
+    await page.route("**/api/lab/trades/read", async (route) => { const res = await route.fetch(), body = await res.json(); await route.fulfill({ response: res, json: Object.assign(body, { moments: line }) }); });
+    await page.setViewportSize({ width: 1664, height: 900 });
+    await openLab(page);
+    const moment = () => page.evaluate(() => ChartView.chart.replay.state().moment);
+    const menu = page.locator("#rpMomentsMenu");
+    // the menu is written when it opens: opened again until the trade's read has come
+    await expect(async () => { if (await menu.isVisible()) await page.keyboard.press("Escape"); await page.locator("#rpMoments").click(); await expect(menu.locator(".menu-item", { hasText: "Sweep" })).toHaveCount(1, { timeout: 1000 }); }).toPass({ timeout: 15000 });
+    await expect(menu.locator(".menu-item span:first-child")).toHaveText(["Sweep", "Structure break closed", "The entry"]); // in the order of the clock
+    await expect(menu.locator(".menu-item", { hasText: "Sweep" })).toHaveAttribute("data-tip", "Price took the Asia high"); // the last one before the order
+    await expect(menu.locator(".menu-item", { hasText: "Structure break closed" })).toHaveAttribute("data-tip", "15m change of character up");
+    await menu.locator(".menu-item", { hasText: "Sweep" }).click();
+    await expect.poll(moment).toBe(entry - 20 * M);
+    await page.locator("#rpMoments").click();
+    await menu.locator(".menu-item", { hasText: "Structure break closed" }).click();
+    await expect.poll(moment).toBe(entry - 15 * M);
+  });
+
   test("Entry goes to where the position starts now, or to when the order was set; the trade's moments beside it; the order set there and by Claude's offer", async ({ page, app }) => {
     // the trader, 2026-10-13: "back to entry is should be adjustable cause right now it goes back to where i opened the chart
     // initialy but that's not accurate ... make the system/claude smart and aware and i can adjust it"
@@ -1970,16 +2000,31 @@ test.describe("the Lab", () => {
     expect((await shown()).swings).toBe(true);
   });
 
-  test("Backtest shows every trade: no trading style, no switch in the top bar", async ({ page }) => {
-    // the trader, 2026-11-17: "nothing as concepts of trading". A style an import names is dropped and filters nothing
-    const at = AT - 8 * 3600000, mk = (k, style) => ({ id: `book|${k}|ALGO|${at - k * 60000}`, coin: "ALGO", tf: "15m", side: 1, kz: "London", setup: `Setup ${k}`, orderAt: at - k * 60000, touchAt: at - k * 60000 - 600000, entry: 0.0968, stop: 0.0958, target: 0.0978, facts: [], result: { exit: "target", R: 1, at: at - k * 60000 + 3600000 }, ...(style ? { style } : {}) });
+  test("Backtest filters by the style label of a trade, worked out from how long it was held, with no switch in the top bar", async ({ page }) => {
+    // the trader, 2026-11-17: the styles as names only. Scalping under 60 minutes, Day trading the same day or under 24
+    // hours, Swing trading longer. A style an import names is dropped: only the holding time decides
+    const at = AT - 8 * 24 * 3600000, M = 60000;
+    const mk = (k, heldMin, style) => ({ id: `book|${k}|ALGO|${at - k * M}`, coin: "ALGO", tf: "15m", side: 1, kz: "London", setup: `Setup ${k}`, orderAt: at - k * M, touchAt: at - k * M - 600000, entry: 0.0968, stop: 0.0958, target: 0.0978, facts: [], result: { exit: "target", R: 1, at: at - k * M + heldMin * M }, ...(style ? { style } : {}) });
     await page.goto(`/review?asof=${ASOF}`); await expect(page.locator("h1")).toBeVisible();
-    const list = [mk(1), mk(2, "day"), mk(3, "scalp"), mk(6, "position"), mk(7, "made up")];
+    const list = [mk(1, 20), mk(2, 59, "position"), mk(3, 60), mk(4, 300, "scalp"), mk(5, 3 * 24 * 60, "made up")];
     expect(await page.evaluate((b) => fetch("/api/lab/findings/import", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(b) }).then((r) => r.status), { findings: list, source: "backtest" })).toBe(200);
     await page.goto(`/backtest?asof=${ASOF}`);
+    await expect(page.locator("#labCount")).toHaveText("5 trades"); // every trade until a style is picked
+    await expect(page.locator("#styleSeg, #styleSelect, .style-switch, #labStyleBar")).toHaveCount(0); // no mode of the desk
+    await expect(page.locator("#labStyle option")).toHaveText(["Any style", "Scalping", "Day trading", "Swing trading"]);
+    const look = (sel) => page.locator(sel).evaluate((el) => { const c = getComputedStyle(el); return [c.fontSize, c.borderRadius, c.fontFamily, c.color, c.height]; });
+    await page.locator("#labTab .lab-more summary").click();
+    expect(await look("#labStyle")).toEqual(await look("#labKz")); // the shared menu
+    for (const [k, n] of [["scalp", "2 trades"], ["day", "2 trades"], ["swing", "1 trade"]]) { await page.selectOption("#labStyle", k); await expect(page.locator("#labCount")).toHaveText(n); }
+    await page.keyboard.press("Escape"); // the filters' menu closes
+    // the trade's page says its label beside its result
+    await page.locator("#labItems button[data-found-id]").first().click();
+    await expect(page.locator("#labStyleOf")).toHaveText(", Swing trading");
+    await page.locator("#labTab .lab-more summary").click();
+    await page.selectOption("#labStyle", "");
     await expect(page.locator("#labCount")).toHaveText("5 trades");
-    await expect(page.locator("#styleSeg, #styleSelect, #labStyleBar")).toHaveCount(0);
-    expect(await page.evaluate(() => typeof window.NexusStyle)).toBe("undefined");
+    await goReviews(page);
+    await expect(page.locator("#labStyle")).toBeHidden(); // the trader's own reviews have no style filter
   });
 
   test("the replay goes past the last closed candle a minute at a time to the present, and back again", async ({ page }) => {

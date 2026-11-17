@@ -59,17 +59,26 @@ class Settings(base.ServerCase):
         self.assertEqual(status, 200)
         self.assertEqual(
             got["settings"]["account"],
-            {"size": 5000, "passPct": 8, "floorPct": 5, "startAt": 1792000000000},
+            {
+                "size": 5000,
+                "passPct": 8,
+                "floorPct": 5,
+                "dayLossPct": 3,  # the firm's daily loss limit, the default when the file has none
+                "startAt": 1792000000000,
+            },
         )
         self.assertEqual(
-            server.book_config(), {"riskPct": 0.5, "floorPct": -5.0, "targetPct": 8.0}
+            server.book_config(),
+            {"riskPct": 0.5, "floorPct": -5.0, "targetPct": 8.0, "dayLossPct": 3.0},
         )
         self.assertEqual(
             self.api.call("POST", "/api/settings", {"sounds": True})[0], 200
         )
         with open(path, encoding="utf-8") as f:
             kept = json.load(f)["account"]
-        self.assertEqual(sorted(kept), ["floorPct", "passPct", "size", "startAt"])
+        self.assertEqual(
+            sorted(kept), ["dayLossPct", "floorPct", "passPct", "size", "startAt"]
+        )
 
     def test_defaults_then_changes_then_refusals(self):
         status, got = self.api.call("GET", "/api/settings")
@@ -98,8 +107,20 @@ class Settings(base.ServerCase):
         self.assertEqual(s["account"]["size"], 10000)
         # the account holds the firm's numbers and its first day only: a limit of the trader's own is ignored, never an error
         self.assertEqual(
-            sorted(s["account"]), ["floorPct", "passPct", "size", "startAt"]
+            sorted(s["account"]),
+            ["dayLossPct", "floorPct", "passPct", "size", "startAt"],
         )
+        # the firm's daily loss limit is a setting: saved, read back by the account, a wrong one refused
+        status, got = self.api.call(
+            "POST", "/api/settings", {"account": {"dayLossPct": 4}}
+        )
+        self.assertEqual((status, got["settings"]["account"]["dayLossPct"]), (200, 4))
+        self.assertEqual(server.book_config()["dayLossPct"], 4.0)
+        self.assertEqual(
+            self.api.call("POST", "/api/settings", {"account": {"dayLossPct": 0}})[0],
+            400,
+        )
+        self.api.call("POST", "/api/settings", {"account": {"dayLossPct": 3}})
         self.assertEqual(s["account"]["passPct"], 10)  # untouched
         # kept on disk, read back
         self.assertEqual(

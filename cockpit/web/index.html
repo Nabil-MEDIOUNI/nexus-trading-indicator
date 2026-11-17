@@ -305,6 +305,8 @@
                 <select id="labSide" hidden data-found-only><option value="">Both sides</option><option value="1">Buy</option><option value="-1">Sell</option></select>
                 <label class="sr" for="labDays">Days</label>
                 <select id="labDays" hidden data-found-only><option value="">Every day</option><option value="weekday">Weekdays</option><option value="weekend">Weekends</option></select>
+                <label class="sr" for="labStyle">Style</label>
+                <select id="labStyle" hidden data-found-only data-tip="By how long a trade was held"><option value="">Any style</option><option value="scalp">Scalping</option><option value="day">Day trading</option><option value="swing">Swing trading</option></select>
                 <label class="sr" for="labKz">Killzone</label>
                 <select id="labKz"><option value="">Any window</option><option value="London">London</option><option value="New York AM">New York AM</option><option value="New York PM">New York PM</option><option value="none">Outside</option></select>
                 <label class="sr" for="labTf">Timeframe</label>
@@ -488,6 +490,18 @@
       </ul>
       </section>
       </div>
+      </div>
+      <!-- the two parts of the system in words: the scout measures, the bodyguard plays the account against the firm's
+           limits. No picture -->
+      <div data-help-pane="parts" hidden>
+      <header class="help-intro"><p class="help-kicker">How it works</p><h2 tabindex="-1">Scout and bodyguard</h2>
+        <p class="help-lead">Two parts. The scout finds and measures every trade. The bodyguard plays those trades as a Kraken account. Information goes one way only.</p></header>
+        <ol class="hc-steps">
+          <li><b>The scout.</b> The detector finds every setup as it sets up and enters. Forward plays each trade to its stop or its target and keeps its result in R. Statistics and Improve measure each setup from those results. Each closed trade gets a style label from how long it was held: Scalping under 60 minutes, Day trading when it closed the same Berlin day or within 24 hours, Swing trading when it ran longer. The scout knows nothing about the account.</li>
+          <li><b>The bodyguard.</b> It takes every trade the scout entered, in the order they entered, each at the risk a trade set in Settings, and plays them as a Kraken account. It picks no trade and holds none back.</li>
+          <li><b>The firm's limits.</b> The bodyguard knows three numbers, all in Settings: the account passes at +10%, it ends at the floor of -6%, and it ends on a day that loses 3% of the balance that day started with. The day starts at 00:00 Berlin. A new account starts the minute one ends, and Accounts keeps every one.</li>
+          <li><b>One way.</b> The bodyguard only reads what the scout found. Nothing in the account changes a detection, a forward trade or a record.</li>
+        </ol>
       </div>
       <div data-help-pane="do" hidden>
       <header class="help-intro"><p class="help-kicker">How it works</p><h2 tabindex="-1">What to do</h2>
@@ -838,6 +852,7 @@
   <script src="/engine/trade-state.js"></script>
   <script src="/engine/position-play.js"></script>
   <script src="/engine/journal.js"></script>
+  <script src="/engine/holding-style.js"></script>
   <script src="/vendor/lightweight-charts.standalone.production.js"></script>
   <script src="/engine/nexus-overlay.js"></script>
   <script src="/engine/liquidity-swings.js"></script>

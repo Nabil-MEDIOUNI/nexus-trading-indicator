@@ -300,7 +300,8 @@ const ChartView = (function () {
   function openMoments() {
     if (!lab || !chartObj) return;
     const m = $("rpMomentsMenu"), list = ((lab.on.moments ? lab.on.moments() : []) || []).slice().sort((a, b) => a.time - b.time), now = chartObj.replay.state().moment, at = Number.isFinite(now) ? now - (now % 60000) : null;
-    const item = (x, k) => `<button type="button" class="menu-item" role="menuitem" data-moment="${k}"${x.current ? ' aria-current="true"' : ""}><span>${x.label}</span><span class="clock">${hm.format(new Date(x.time))}</span></button>`;
+    const tip = (s) => String(window.NexusText ? NexusText.plainText(s) : s).replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]);
+    const item = (x, k) => `<button type="button" class="menu-item" role="menuitem" data-moment="${k}"${x.current ? ' aria-current="true"' : ""}${x.tip ? ` data-tip="${tip(x.tip)}"` : ""}><span>${x.label}</span><span class="clock">${hm.format(new Date(x.time))}</span></button>`;
     const own = lab.on.setOrder && !lab.t.rules;
     m.innerHTML = list.map(item).join("")
       + (own ? `<div class="menu-sep" role="separator"></div><button type="button" class="menu-item" role="menuitem" data-order-here${at == null ? " disabled" : ""}><span>Set the order here</span><span class="clock">${at == null ? "" : hm.format(new Date(at))}</span></button>`
