@@ -3334,9 +3334,8 @@ html[data-tab="help"] #main { padding-bottom: 0; } /* the Help page fills the wi
 #helpPage .help-pages li b { font-weight: 600; }
 #helpPage .help-pages li > span:last-child { color: var(--ink2); }
 #helpPage .help-kz li { grid-template-columns: 32px 72px minmax(0, 1fr); }
-#helpPage .help-kz li .help-ic, #helpPage .help-kz li b { grid-row: span 2; }
 #helpPage .help-kz .mono { font-family: var(--mono); font-size: 13px; font-variant-numeric: tabular-nums; color: var(--ink); }
-#helpPage .help-kz li > .help-ny { grid-column: 3; font-size: 12px; color: var(--ink3); }
+#helpPage .help-kz-note { margin: 10px 0 0; max-width: 46ch; font-size: 12px; line-height: 1.5; color: var(--ink3); }
 /* What to do: the lanes, then the eight steps two to a row */
 #helpPage .help-flow { margin: 0 0 28px; }
 #helpPage .help-path { list-style: none; margin: 0 0 20px; padding: 0; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }

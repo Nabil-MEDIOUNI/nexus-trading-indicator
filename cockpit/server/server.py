@@ -2074,7 +2074,8 @@ def lock_trade(body):
             409,
             "not_ready",
             "The 1m candles from "
-            + time.strftime("%Y-%m-%d %H:%M UTC", time.gmtime(result["from"] / 1000))
+            + lab_eyes.berlin(result["from"])
+            + " Berlin"
             + " are not in the history yet, so the result cannot be known. Lock it again once they are in.",
         )
     # without a history at all (a test or probe server, NEXUS_HISTORY=0) nothing can be known: the lock is kept with the result

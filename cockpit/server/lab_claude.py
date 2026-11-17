@@ -1475,7 +1475,7 @@ def trader_turn_prompt(trade, finding, dialog, line):
     the app's Claude says it is done, or nothing is open, the answer is the single word FINISH."""
     facts = (
         "\n".join(
-            f"  {_iso(x.get('t'))[11:16] if isinstance(x.get('t'), (int, float)) else ''}  {x.get('text')}"
+            f"  {lab_eyes.berlin(x['t'], day=False) if isinstance(x.get('t'), (int, float)) else ''}  {x.get('text')}"
             for x in (finding or {}).get("facts") or []
         )
         or "  (none)"
@@ -1496,7 +1496,7 @@ trader's own system (the setup below), it ran by the system's rules and it {"los
 reviews it with the Cockpit's Claude to learn why: they are honest about the loss, never defensive, never inventing a feeling or
 a fact that is not below.
 
-THE TRADE: {trade.get("coin")} {"buy" if trade.get("side") == 1 else "sell"} on the {trade.get("tf")}, entry {trade.get("entry")}, stop {trade.get("stop")}, target {trade.get("target")}, the order at {_iso(trade.get("orderAt") or trade.get("entryTime"))[11:16]} Berlin.
+THE TRADE: {trade.get("coin")} {"buy" if trade.get("side") == 1 else "sell"} on the {trade.get("tf")}, entry {trade.get("entry")}, stop {trade.get("stop")}, target {trade.get("target")}, the order at {lab_eyes.berlin(trade.get("orderAt") or trade.get("entryTime"), day=False)} Berlin.
 THE SETUP: {(finding or {}).get("setup") or trade.get("name") or "(unnamed)"}
 THE FACTS THE SYSTEM RECORDED AT THE ORDER (the only facts you may use):
 {facts}

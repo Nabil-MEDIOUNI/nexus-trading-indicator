@@ -29,7 +29,9 @@ account passes at +10 percent and ends at its static floor of -6 percent. Live s
 ## Writing
 
 - Plain English, short sentences. No em dash or en dash, no semicolon in text.
-- Berlin time for clock times. Put New York time beside it wherever sessions are involved.
+- Berlin time for every clock time, and only Berlin time. The sessions stay on the clock the Nexus indicator anchors them to,
+  so their Berlin hours are one hour earlier in the weeks when the US and Europe change clocks on different dates. The
+  offsets are worked out per date (`cockpit/tests/session-clock.test.js`, `cockpit/tests/test_session_clock.py`).
 - **Everything is measured in R. Fees are never mentioned, modeled or suggested.**
 - Text the application shows goes through `plainText` (web) or `lab_claude.plain_text` (server).
   `cockpit/tests/plain-text.test.js` guards it.

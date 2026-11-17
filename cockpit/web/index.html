@@ -481,13 +481,16 @@
         <li><span class="help-ic" aria-hidden="true"><svg class="ic" focusable="false"><use href="#i-improve"/></svg></span><b>Improve</b><span>Each setup's record, a fading one first</span></li>
       </ul>
       </section>
+      <!-- the session hours in Berlin time only. The hours written here are the usual ones: help-view.js writes today's
+           (web/killzones.js), which are one hour earlier in the weeks the US and Europe are on different clocks -->
       <section><h3 class="help-h">Killzones, Berlin time</h3>
-      <ul class="help-pages help-kz">
-        <li><span class="help-ic" aria-hidden="true"><svg class="ic" focusable="false"><use href="#i-clock"/></svg></span><b>Asia</b><span class="mono">02:00 to 06:00</span><span class="help-ny mono">New York 20:00 to 00:00</span></li>
-        <li><span class="help-ic" aria-hidden="true"><svg class="ic" focusable="false"><use href="#i-clock"/></svg></span><b>London</b><span class="mono">08:00 to 11:00</span><span class="help-ny mono">New York 02:00 to 05:00</span></li>
-        <li><span class="help-ic" aria-hidden="true"><svg class="ic" focusable="false"><use href="#i-clock"/></svg></span><b>NY AM</b><span class="mono">15:30 to 17:00</span><span class="help-ny mono">New York 09:30 to 11:00</span></li>
-        <li><span class="help-ic" aria-hidden="true"><svg class="ic" focusable="false"><use href="#i-clock"/></svg></span><b>NY PM</b><span class="mono">19:30 to 22:00</span><span class="help-ny mono">New York 13:30 to 16:00</span></li>
+      <ul class="help-pages help-kz" id="helpKz">
+        <li><span class="help-ic" aria-hidden="true"><svg class="ic" focusable="false"><use href="#i-clock"/></svg></span><b>Asia</b><span class="mono" data-kz="Asia">02:00 to 06:00</span></li>
+        <li><span class="help-ic" aria-hidden="true"><svg class="ic" focusable="false"><use href="#i-clock"/></svg></span><b>London</b><span class="mono" data-kz="London">08:00 to 11:00</span></li>
+        <li><span class="help-ic" aria-hidden="true"><svg class="ic" focusable="false"><use href="#i-clock"/></svg></span><b>NY AM</b><span class="mono" data-kz="NYAM">15:30 to 17:00</span></li>
+        <li><span class="help-ic" aria-hidden="true"><svg class="ic" focusable="false"><use href="#i-clock"/></svg></span><b>NY PM</b><span class="mono" data-kz="NYPM">19:30 to 22:00</span></li>
       </ul>
+      <p class="k help-kz-note">Today's hours. They are one hour earlier in the weeks when the US and Europe change their clocks on different dates: in March, and from late October to early November.</p>
       </section>
       </div>
       </div>

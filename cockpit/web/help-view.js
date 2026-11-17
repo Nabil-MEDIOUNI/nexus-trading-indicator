@@ -66,8 +66,16 @@
       ${tiles}${what}`;
   }
 
+  // the session hours of today in Berlin time, from the same windows as Live's cards (web/killzones.js): the hours follow
+  // the clock changes by themselves. Each text is as wide as the one it replaces, so nothing moves
+  function paintKz() {
+    if (!root.NexusKillzones) return;
+    for (const k of NexusKillzones.board(Date.now())) { const el = document.querySelector(`#helpKz [data-kz="${k.sess}"]`); if (el) el.textContent = `${k.startText} to ${k.endText}`; }
+  }
+
   async function render(focus) {
     if (!shown) return;
+    paintKz();
     const now = partNow();
     for (const p of document.querySelectorAll("#helpBody [data-help-pane]")) p.hidden = now.setup ? p.dataset.helpPane !== "setup" : p.dataset.helpPane !== now.part;
     paintNav(now);

@@ -197,6 +197,29 @@ test.describe("the desk", () => {
   });
 });
 
+// the trader, 2026-11-17: "we only need Berlin time all the time, which should be really smart to adjust timing accordingly
+// cause sometimes +/- 1 hour changes". The sessions sit on the clock the Nexus indicator anchors them to, so their Berlin
+// hours are one hour earlier in the weeks the US and Europe are on different clocks. One date in each of the four regimes
+test.describe("Berlin time only, in every clock regime", () => {
+  const USUAL = ["02:00 to 06:00", "08:00 to 11:00", "15:30 to 17:00", "19:30 to 22:00"], EARLY = ["01:00 to 05:00", "07:00 to 10:00", "14:30 to 16:00", "18:30 to 21:00"];
+  for (const [day, what, want] of [["2026-01-14", "both on winter time", USUAL], ["2026-03-18", "the US on summer time, Europe on winter time", EARLY], ["2026-07-15", "both on summer time", USUAL], ["2026-10-28", "Europe on winter time, the US on summer time", EARLY]]) {
+    test(`${day}, ${what}: Live's cards and Help's table say the day's Berlin hours, and no New York time`, async ({ page }) => {
+      const asof = Date.parse(`${day}T11:00:00Z`);
+      await page.goto(`/?asof=${asof}`);
+      await expect(page.locator("#dayKz .kz:not(.gap)")).toHaveCount(4);
+      for (const w of want) await expect(page.locator("#dayKz")).toContainText(w);
+      await expect(page.locator("#dayKz")).not.toContainText(/New York \d|UTC/);
+      await page.goto(`/help?asof=${asof}`);
+      await expect(page.locator("#helpKz li .mono")).toHaveText(want);
+      await expect(page.locator(".help-cols")).not.toContainText(/New York|UTC/);
+      await expect(page.locator(".help-kz-note")).toContainText("one hour earlier in the weeks when the US and Europe change their clocks on different dates");
+      // the top bar's killzone chip and the page agree with the engine on that day
+      const now = await page.evaluate(() => { const b = NexusKillzones.board(Date.now()); return b.every((k) => NexusMarket.sessionOf(k.start) === k.sess && NexusMarket.sessionOf(k.end - 60000) === k.sess); });
+      expect(now).toBe(true);
+    });
+  }
+});
+
 test.describe("keyboard shortcuts", () => {
   test("? opens the list, g h goes to History, n opens Add trade", async ({ page }) => {
     await openApp(page);
